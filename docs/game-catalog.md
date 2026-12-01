@@ -22,6 +22,7 @@ boundaries already allow it, nothing is built. **later** = needs new design.
 | 8   | Co-op arcade or racing (2-4 players)                          | Real-time                                                 | Low latency, client prediction, clock sync                                                                                 |
 | 9   | Space trading sim                                             | Single-player first, long-running simulation              | Runs with no server at all, save games, a simulation tick that outlives the page                                           |
 | 10  | Classic two-player abstract (tic-tac-toe, connect-four style) | Turn-based, 2 players                                     | The smallest possible game. It is the template agents copy.                                                                |
+| 11  | **Boxed In** (planned, see [boxed-in-plan.md](boxed-in-plan.md)) | Real-time, 2-20 friends, canvas, phone and desktop     | One shared snapshot under the relay's rate limit, results that survive a host change mid-fight, a host that goes silent    |
 
 ## What that demands from the core
 
