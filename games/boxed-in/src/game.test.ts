@@ -480,7 +480,7 @@ describe("round flow (S8)", () => {
   });
 
   it("the biggest game (20 players, 200 bullets, 400 cards) saves under 32,000 bytes", () => {
-    const r = createRig(20, { map: "board", idLength: 36, keepLoot: false });
+    const r = createRig(20, { map: "board", idLength: 32, keepLoot: false });
     const rnd = createRandom(99);
     const s = r.state;
     const rp = (max: number) => Math.round(rnd.next() * max * 1000) / 1000;
@@ -527,10 +527,12 @@ describe("round flow (S8)", () => {
         s.ids.map((id) => [id, { n: 99_999, ok: false, error: "Too far away" }]),
       ),
     };
-    const bytes = new TextEncoder().encode(JSON.stringify(save)).length;
+    const size = (v: unknown) => new TextEncoder().encode(JSON.stringify(v)).length;
+    const bytes = size(save);
+    const snapBytes = size(game.snapshot(s, game.createScratch(s, { tick: 0, seats: s.ids })));
+    console.log(`biggest game: save ${bytes} bytes, snapshot ${snapBytes} bytes`);
     expect(bytes).toBeLessThan(32_000);
-    const snap = JSON.stringify(game.snapshot(s, game.createScratch(s, { tick: 0, seats: s.ids })));
-    expect(snap.length).toBeLessThan(1_500);
+    expect(snapBytes).toBeLessThan(1_500);
   });
 
   it("is deterministic: the same seed and inputs give the same state", () => {

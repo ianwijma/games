@@ -56,7 +56,7 @@ export const game = defineRealtimeGame<State, Controls, Action, Config, Snapshot
       }
       case "melee": {
         checkSwing(state, seat, ctx.tick);
-        swing(state, scratch, seat, ctx.tick);
+        swing(state, scratch, seat, ctx.tick, ctx.timing);
         settle(state, ctx);
         break;
       }

@@ -1,0 +1,946 @@
+/**
+ * `createRealtimeSession` (plan R7 to R10, page side): the core session with an internal real-time
+ * driver in its slot. The driver does three jobs on one device:
+ *
+ * - Host: owns the simulation (a worker), checks guest messages against round, epoch, relay sender,
+ *   generation and order, forwards them, broadcasts what the simulation produces and commits its saves.
+ * - Guest: keeps a copy of the round from full games and batches, buffers snapshots, predicts, sends
+ *   controls and actions. The host's own page uses this same path for its simulation's output.
+ * - Both: freeze and show an overlay when the link or the host is gone.
+ *
+ * Every simulation message is tied to the session term (connection, host change, phase), the epoch
+ * and the run id it started under, and is dropped when any of them changed.
+ */
+import {
+  createRandom,
+  createSessionCore,
+  type DriverContext,
+  type LiveDriver,
+  type Phase,
+  type PlayDriver,
+  type PlayerId,
+} from "@games/game";
+import { memoryStorage } from "@games/net";
+import type { Json, PeerInfo } from "@games/protocol";
+import { type Clock, systemClock } from "@games/relay-core";
+import { ActionQueue, type ActionStore, type SavedActions } from "./actions";
+import type {
+  ActionAnswer,
+  ConnectionOverlay,
+  RealtimeHandle,
+  RealtimeSession,
+  RealtimeSessionOptions,
+  RealtimeView,
+  SpectateInfo,
+  Visibility,
+} from "./client";
+import { type FrameSink, pickFollowing, Replica } from "./replica";
+import {
+  CONTROLS_PER_SECOND,
+  HERE_EVERY_MS,
+  IN_FRONT_STALE_MS,
+  MAX_ACTIONS_PER_SECOND,
+  type Muzzle,
+  type RealtimeGameDefinition,
+  type RealtimeResult,
+  type RoundState,
+  type ShotTiming,
+} from "./types";
+import type { BatchMessage, FullGameMessage, SnapshotMessage } from "./wire";
+import { inProcessSimulation, type SimToPage, type SimulationPort } from "./worker";
+
+/** Nothing arrived from the host for this long: show "waiting". */
+const WAITING_AFTER_MS = 1000;
+/** A control sample stamped further than this into the future is dropped. */
+const FUTURE_SLACK_MS = 500;
+/** How often the host refreshes the simulation's relay-clock offset. */
+const CLOCK_EVERY_MS = 1000;
+
+const json = (value: unknown) => value as Json;
+const isRec = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null;
+const isInt = (value: unknown): value is number => Number.isInteger(value);
+const clone = <T>(value: T): T => structuredClone(value);
+
+function validShot(value: unknown): value is ShotTiming {
+  if (!isRec(value)) return false;
+  return ["x", "y", "aim", "from", "to", "frac"].every(
+    (key) => typeof value[key] === "number" && Number.isFinite(value[key]),
+  );
+}
+
+function documentVisibility(): Visibility {
+  const doc = typeof document === "undefined" ? null : document;
+  return {
+    visible: () => (doc ? doc.visibilityState !== "hidden" : true),
+    subscribe(listener) {
+      if (!doc) return () => {};
+      doc.addEventListener("visibilitychange", listener);
+      return () => doc.removeEventListener("visibilitychange", listener);
+    },
+  };
+}
+
+/** One simulation run on this device (a host term). */
+interface Run {
+  port: SimulationPort;
+  id: number;
+  term: number;
+  epoch: number;
+  round: number;
+  seats: Set<PlayerId>;
+  /** The next `full` from the simulation is the shared copy for everyone. */
+  first: boolean;
+  /** That copy is a restore (x: 1), not a fresh Start. */
+  restore: boolean;
+  off: () => void;
+}
+
+export function createRealtimeSession<
+  State,
+  Controls,
+  Action extends { type: string },
+  Config,
+  Snapshot,
+  Event,
+  Scratch,
+>(
+  definition: RealtimeGameDefinition<State, Controls, Action, Config, Snapshot, Event, Scratch>,
+  options: RealtimeSessionOptions,
+): RealtimeSession<State, Controls, Action, Config, Snapshot, Event> {
+  type Round = RoundState<State>;
+  type Handle = RealtimeHandle<State, Controls, Action, Snapshot, Event>;
+
+  const clock: Clock = options.clock ?? systemClock;
+  const now =
+    options.now ??
+    (options.clock
+      ? () => clock.now()
+      : typeof performance === "undefined"
+        ? () => Date.now()
+        : () => performance.now());
+  const storage = options.storage ?? memoryStorage();
+  const visibility = options.visibility ?? documentVisibility();
+  const createSim: () => SimulationPort =
+    options.createSimulation ?? (() => inProcessSimulation(definition, { clock }));
+
+  let attachHandle: (() => Handle) | null = null;
+
+  const driver: PlayDriver<Round, RealtimeView<State>, Config> = {
+    mode: "realtime",
+    maxPeers: (game) => game.maxPlayers,
+    seatsAtStart: "connected",
+    setup({ players, config, random, round }) {
+      const gameRandom = createRandom(random.int(0x7fffffff));
+      const game = definition.setup({
+        players: players.map((p) => ({ id: p.id, name: p.name })),
+        config,
+        random: gameRandom,
+        round,
+      });
+      return {
+        f: 1,
+        round,
+        tick: 0,
+        rng: gameRandom.state,
+        seats: players.map((p) => p.id),
+        game,
+        batch: 0,
+        acts: {},
+      };
+    },
+    isOver: () => false,
+    view: () => null,
+    live(ctx) {
+      const built = makeLive(ctx);
+      attachHandle = built.attach;
+      return built.live;
+    },
+  };
+
+  function makeLive(ctx: DriverContext<Round>): {
+    live: LiveDriver<Round, RealtimeView<State>>;
+    attach: () => Handle;
+  } {
+    const replica = new Replica<State, Controls, Snapshot, Event>(definition);
+    const store: ActionStore = {
+      read() {
+        const code = ctx.room()?.code;
+        if (!code) return null;
+        try {
+          const raw = storage.get(`games:rt-actions:${definition.id}:${code}`);
+          return raw === null ? null : (JSON.parse(raw) as SavedActions);
+        } catch {
+          return null;
+        }
+      },
+      write(value) {
+        const code = ctx.room()?.code;
+        if (!code) return;
+        const key = `games:rt-actions:${definition.id}:${code}`;
+        if (value === null) storage.remove(key);
+        else storage.set(key, JSON.stringify(value));
+      },
+    };
+    const actions = new ActionQueue<Action>(store);
+
+    let disposed = false;
+    /** Last phase the driver was told about; null until the first news. */
+    let phaseSeen: Phase | null = null;
+
+    // -- guest state -----------------------------------------------------------------
+    /** Waiting for a full game: nothing else from the host is applied meanwhile. */
+    let needFull = false;
+    /** The relay named a new host since the copy was installed. */
+    let hostChanged = false;
+    let lastHostMsg = now();
+    let overlay: ConnectionOverlay = null;
+    let frozenAt: number | null = null;
+    /** Input generation: relay ms when this connection opened. */
+    let generation = 0;
+    let controlN = 0;
+    let held: { controls: Controls; shot?: Muzzle } = { controls: definition.neutralControls };
+    let roundResult: RealtimeResult | null = null;
+    let followed: PlayerId | null = null;
+    let followOrder: PlayerId[] = [];
+    let viewCache: RealtimeView<State> | null = null;
+    let viewDirty = true;
+    let lastHere = Number.NEGATIVE_INFINITY;
+    let lastClock = Number.NEGATIVE_INFINITY;
+
+    // -- host state ------------------------------------------------------------------
+    let run: Run | null = null;
+    let runCounter = 0;
+    /** The newest state the host knows: its last save, or the round as restored. */
+    let latest: Round | null = null;
+    /** Devices that were sent a full game in this term: only they may send controls and actions. */
+    const ready = new Set<PlayerId>();
+    const tracks = new Map<PlayerId, { g: number; n: number }>();
+    const fronts = new Map<PlayerId, { front: boolean; at: number }>();
+    const actionTimes = new Map<PlayerId, number[]>();
+    const fullFor = new Set<PlayerId>();
+    let fullInflight = false;
+    const commitTicks = new Map<number, number>();
+
+    // -- small helpers ---------------------------------------------------------------
+
+    const me = () => ctx.me();
+    const hostId = () => ctx.room()?.hostId ?? null;
+    const playingPhase = () => ctx.phase() === "playing";
+    const roundPhase = () => {
+      const phase = ctx.phase();
+      return phase === "playing" || phase === "ended";
+    };
+
+    /** My seat index in the round, or null when I wait for the next lobby. */
+    const mySeat = (): number | null => {
+      const id = me();
+      if (id === null || !roundPhase()) return null;
+      const seats = replica.game?.seats ?? ctx.players().map((p) => p.id);
+      const index = seats.indexOf(id);
+      return index < 0 ? null : index;
+    };
+
+    const invalidate = () => {
+      viewDirty = true;
+      if (!disposed) ctx.refresh();
+    };
+
+    const updateResult = () => {
+      const game = replica.game;
+      roundResult = game ? definition.result(game.game) : null;
+    };
+
+    const computeOverlay = (): ConnectionOverlay => {
+      if (mySeat() === null || !playingPhase()) return null;
+      if (ctx.status() !== "connected") return "reconnecting";
+      if (needFull && hostChanged) return "switching-host";
+      if (hostId() === null) return "waiting";
+      if (now() - lastHostMsg > WAITING_AFTER_MS) return "waiting";
+      return null;
+    };
+
+    const inputEnabled = (): boolean =>
+      mySeat() !== null &&
+      replica.game !== null &&
+      !needFull &&
+      overlay === null &&
+      playingPhase() &&
+      roundResult === null;
+
+    /** Moves the overlay and the frozen frame time; true when the overlay changed. */
+    const recompute = () => {
+      const next = computeOverlay();
+      const frozen = next !== null || (needFull && mySeat() !== null && playingPhase());
+      if (frozen && frozenAt === null) frozenAt = now();
+      if (!frozen) frozenAt = null;
+      if (next !== overlay) {
+        overlay = next;
+        invalidate();
+      }
+    };
+
+    // -- host: simulation ------------------------------------------------------------
+
+    const roundSeats = (): Set<PlayerId> => new Set(run ? run.seats : (latest?.seats ?? []));
+
+    const stopRun = () => {
+      const current = run;
+      run = null;
+      fullFor.clear();
+      fullInflight = false;
+      commitTicks.clear();
+      if (!current) return;
+      current.off();
+      current.port.terminate();
+    };
+
+    const sendFull = (to: PlayerId | "all", state: Round, restore: boolean) =>
+      ctx.send(to, json({ k: "f", e: ctx.epoch(), x: restore ? 1 : 0, s: state }), "reliable");
+
+    const runValid = (r: Run) =>
+      run === r && ctx.isHost() && ctx.term() === r.term && ctx.epoch() === r.epoch;
+
+    const startRun = (state: Round, restore: boolean) => {
+      stopRun();
+      const room = ctx.room();
+      const peers = room?.peers ?? [];
+      const present = new Set(peers.map((p) => p.id));
+      const r: Run = {
+        port: createSim(),
+        id: ++runCounter,
+        term: ctx.term(),
+        epoch: ctx.epoch(),
+        round: state.round,
+        seats: new Set(state.seats),
+        first: true,
+        restore,
+        off: () => {},
+      };
+      run = r;
+      r.off = r.port.listen((message) => onSim(r, message));
+      // A new host compares its seats with the relay's: all missing seats are knocked out together.
+      const missing = state.seats.filter((id) => !present.has(id));
+      lastClock = now();
+      r.port.post({
+        t: "load",
+        sim: r.id,
+        state: clone(state),
+        offset: ctx.serverNow() - clock.now(),
+        missing,
+      });
+      if (run !== r) return;
+      for (const peer of peers) {
+        if (!peer.connected && peer.id !== me() && r.seats.has(peer.id)) {
+          r.port.post({ t: "connected", player: peer.id, connected: false });
+        }
+      }
+    };
+
+    function onSim(r: Run, message: SimToPage) {
+      if (disposed || run !== r || message.sim !== r.id) return;
+      if (!runValid(r)) {
+        stopRun();
+        return;
+      }
+      const epoch = r.epoch;
+      switch (message.t) {
+        case "full": {
+          const state = message.state as Round;
+          if (r.first) {
+            r.first = false;
+            latest = state;
+            sendFull("all", state, r.restore);
+            ready.clear();
+            for (const peer of ctx.room()?.peers ?? []) {
+              if (peer.connected && peer.id !== me() && r.seats.has(peer.id)) ready.add(peer.id);
+            }
+            guestFull(clone(state), r.restore);
+          } else {
+            fullInflight = false;
+            const peers = ctx.room()?.peers ?? [];
+            for (const id of fullFor) {
+              if (!peers.some((p) => p.id === id && p.connected)) continue;
+              sendFull(id, state, true);
+              ready.add(id);
+            }
+            fullFor.clear();
+          }
+          return;
+        }
+        case "snapshot": {
+          const m: SnapshotMessage<Snapshot> = {
+            k: "s",
+            r: r.round,
+            e: epoch,
+            t: message.tick,
+            a: message.acks,
+            d: message.snapshot as Snapshot,
+          };
+          ctx.send("all", json(m), "volatile");
+          guestSnapshot(m);
+          return;
+        }
+        case "batch": {
+          const m: BatchMessage<Event> = {
+            k: "b",
+            r: r.round,
+            e: epoch,
+            b: message.b,
+            ev: message.events as [number, Event][],
+            v: message.verdicts,
+          };
+          ctx.send("all", json(m), "reliable");
+          guestBatch(m);
+          return;
+        }
+        case "save": {
+          const state = message.state as Round;
+          latest = state;
+          const seq = ctx.commit(state);
+          if (seq !== null) commitTicks.set(seq, state.tick);
+          return;
+        }
+        case "over": {
+          latest = message.state as Round;
+          ctx.end(latest);
+          return;
+        }
+        case "error":
+          console.error(`realtime simulation failed: ${message.message}`);
+          stopRun();
+          return;
+        default:
+      }
+    }
+
+    // -- host: messages from guests ----------------------------------------------------
+
+    const onControls = (from: PlayerId, d: Record<string, unknown>) => {
+      const r = run;
+      if (!r || !runValid(r)) return;
+      if (d.r !== r.round || d.e !== r.epoch || !r.seats.has(from) || !ready.has(from)) return;
+      const { n, g, t } = d;
+      if (!isInt(n) || n < 1 || !isInt(g) || typeof t !== "number" || !Number.isFinite(t)) return;
+      if (t > ctx.serverNow() + FUTURE_SLACK_MS) return;
+      let track = tracks.get(from);
+      if (!track || g > track.g) {
+        track = { g, n: 0 };
+        tracks.set(from, track);
+      } else if (g < track.g) return;
+      if (n <= track.n) return;
+      track.n = n;
+      fronts.set(from, { front: d.f === 1, at: now() });
+      r.port.post({
+        t: "controls",
+        player: from,
+        n,
+        at: t,
+        controls: d.c,
+        ...(validShot(d.s) && { shot: d.s }),
+      });
+    };
+
+    const onAction = (from: PlayerId, d: Record<string, unknown>) => {
+      const r = run;
+      if (!r || !runValid(r)) return;
+      if (d.r !== r.round || d.e !== r.epoch || !r.seats.has(from) || !ready.has(from)) return;
+      if (!isInt(d.n) || d.n < 1) return;
+      const t = now();
+      const times = (actionTimes.get(from) ?? []).filter((x) => t - x < 1000);
+      if (times.length >= MAX_ACTIONS_PER_SECOND) return;
+      times.push(t);
+      actionTimes.set(from, times);
+      r.port.post({
+        t: "action",
+        player: from,
+        n: d.n,
+        action: d.a,
+        ...(validShot(d.s) && { shot: d.s }),
+      });
+    };
+
+    /** One full-game copy to one device; repeated requests are merged into one answer. */
+    const requestFull = (from: PlayerId) => {
+      if (!ctx.isHost() || !roundSeats().has(from)) return;
+      if (run) {
+        fullFor.add(from);
+        if (!fullInflight) {
+          fullInflight = true;
+          run.port.post({ t: "full" });
+        }
+        return;
+      }
+      if (ctx.phase() === "ended" && latest) {
+        sendFull(from, latest, true);
+        ready.add(from);
+      }
+    };
+
+    // -- guest: messages from the host ---------------------------------------------------
+
+    /** Messages count only from the host the relay names, on the current epoch and connection. */
+    const fromHost = (from: PlayerId, e: unknown) =>
+      from === hostId() && e === ctx.epoch() && ctx.status() === "connected" && roundPhase();
+
+    function guestFull(state: Round, restore: boolean) {
+      replica.install(state, restore);
+      needFull = false;
+      hostChanged = false;
+      lastHostMsg = now();
+      frozenAt = null;
+      updateResult();
+      const id = me();
+      if (id !== null && mySeat() !== null) actions.adopt(state, id);
+      recompute();
+      invalidate();
+    }
+
+    function guestSnapshot(m: SnapshotMessage<Snapshot>) {
+      const game = replica.game;
+      if (needFull || !game || m.r !== game.round) return;
+      if (!isInt(m.t) || !Array.isArray(m.a)) return;
+      lastHostMsg = now();
+      replica.snapshot(m, now());
+    }
+
+    function guestBatch(m: BatchMessage<Event>) {
+      const game = replica.game;
+      if (needFull || !game || m.r !== game.round) return;
+      lastHostMsg = now();
+      const id = me();
+      const result = replica.batch(m, (v) => {
+        if (v.p === id) actions.verdict(v);
+      });
+      if (result === "gap") {
+        needFull = true;
+        sendRequestFull();
+      } else if (result === "applied") {
+        updateResult();
+        invalidate();
+      }
+    }
+
+    function sendRequestFull() {
+      if (ctx.isHost()) return;
+      ctx.send(
+        "host",
+        json({ k: "rf", r: replica.game?.round ?? null, b: replica.game?.batch ?? 0 }),
+        "reliable",
+      );
+    }
+
+    // -- sending: controls, actions, "I am here" -------------------------------------------
+
+    const inFront = () => visibility.visible();
+
+    const sendControls = () => {
+      const game = replica.game;
+      const id = me();
+      if (!game || id === null) return;
+      const enabled = inputEnabled();
+      const controls = enabled ? held.controls : definition.neutralControls;
+      const muzzle = enabled ? held.shot : undefined;
+      const timing = muzzle ? replica.timing(muzzle, now()) : undefined;
+      const n = ++controlN;
+      const t = ctx.serverNow();
+      replica.noteSample(n, controls);
+      const r = run;
+      if (r && runValid(r)) {
+        r.port.post({
+          t: "controls",
+          player: id,
+          n,
+          at: t,
+          controls,
+          ...(timing && { shot: timing }),
+        });
+      } else if (!ctx.isHost()) {
+        ctx.send(
+          "host",
+          json({
+            k: "c",
+            r: game.round,
+            e: ctx.epoch(),
+            g: generation,
+            n,
+            t,
+            f: inFront() ? 1 : 0,
+            c: controls,
+            ...(timing && { s: timing }),
+          }),
+          "volatile",
+        );
+      }
+    };
+
+    const sendAction = (n: number, round: number, action: Action, timing: ShotTiming | null) => {
+      const id = me();
+      const r = run;
+      if (r && runValid(r) && id !== null) {
+        r.port.post({
+          t: "action",
+          player: id,
+          n,
+          action,
+          ...(timing && { shot: timing }),
+        });
+      } else {
+        ctx.send(
+          "host",
+          json({ k: "a", r: round, e: ctx.epoch(), n, a: action, ...(timing && { s: timing }) }),
+          "reliable",
+        );
+      }
+    };
+
+    const step = () => {
+      recompute();
+      const t = now();
+      const connected = ctx.status() === "connected";
+      const active = connected && mySeat() !== null && playingPhase();
+      if (active && replica.game && !needFull) sendControls();
+      actions.pump(
+        t,
+        active && replica.game !== null && !needFull && roundResult === null,
+        sendAction,
+      );
+      if (active && !ctx.isHost() && inFront() && t - lastHere >= HERE_EVERY_MS) {
+        const waiting =
+          needFull || hostId() === null || overlay === "waiting" || overlay === "switching-host";
+        if (waiting) {
+          lastHere = t;
+          ctx.send("host", json({ k: "here" }), "volatile");
+          if (needFull && hostId() !== null) sendRequestFull();
+        }
+      }
+      const r = run;
+      if (r && runValid(r) && t - lastClock >= CLOCK_EVERY_MS) {
+        lastClock = t;
+        r.port.post({ t: "clock", offset: ctx.serverNow() - clock.now() });
+      }
+    };
+
+    // -- the loop that drives sampling ---------------------------------------------------
+
+    let pump: unknown = null;
+    const startPump = () => {
+      if (pump !== null || disposed) return;
+      const tick = () => {
+        pump = null;
+        if (disposed || !playingPhase()) return;
+        step();
+        pump = clock.setTimer(tick, 1000 / CONTROLS_PER_SECOND);
+      };
+      pump = clock.setTimer(tick, 1000 / CONTROLS_PER_SECOND);
+    };
+    const stopPump = () => {
+      if (pump !== null) clock.clearTimer(pump);
+      pump = null;
+    };
+
+    // -- hidden tab ----------------------------------------------------------------------
+
+    const pickHandoff = (): PlayerId | null => {
+      const t = now();
+      const peers: PeerInfo[] = ctx.room()?.peers ?? [];
+      for (const peer of peers) {
+        if (peer.id === me() || !peer.connected || !peer.canHost) continue;
+        const f = fronts.get(peer.id);
+        if (f?.front && t - f.at < IN_FRONT_STALE_MS) return peer.id;
+      }
+      return null;
+    };
+
+    const offVisibility = visibility.subscribe(() => {
+      if (disposed || !ctx.isHost() || !playingPhase()) return;
+      if (!inFront()) {
+        if (!run) return;
+        const to = pickHandoff();
+        stopRun(); // nobody in front: stop simulating and let the watchdog move on
+        if (to !== null) ctx.handoff(to);
+      } else if (!run && latest) {
+        startRun(latest, true);
+      }
+    });
+
+    // -- the live driver -----------------------------------------------------------------
+
+    const resetHostTerm = () => {
+      stopRun();
+      ready.clear();
+      tracks.clear();
+      fronts.clear();
+      actionTimes.clear();
+    };
+
+    const live: LiveDriver<Round, RealtimeView<State>> = {
+      host(event) {
+        resetHostTerm();
+        if (event.phase !== null) phaseSeen ??= event.phase;
+        const inRound = event.phase === "playing" || event.phase === "ended";
+        if (event.phase === "lobby" || event.phase === null) {
+          replica.clear();
+          latest = null;
+        }
+        if (event.isHost && event.play && inRound) {
+          latest = event.play;
+          if (event.phase === "playing") {
+            needFull = mySeat() !== null;
+            hostChanged = true;
+            lastHostMsg = now();
+            // A hidden tab that gets the role does nothing; the relay's watchdog moves on.
+            if (inFront()) startRun(event.play, true);
+          } else {
+            // Results: nothing to simulate; serve the final copy and offer back to lobby.
+            guestFull(clone(event.play), true);
+          }
+        } else if (inRound) {
+          latest = null;
+          if (event.phase === "playing" && mySeat() !== null) {
+            needFull = true;
+            hostChanged = true;
+            lastHostMsg = now();
+            replica.clearPrediction();
+          }
+        }
+        recompute();
+        invalidate();
+      },
+
+      status(status) {
+        resetHostTerm();
+        if (status === "connected") {
+          generation = Math.floor(ctx.serverNow());
+          if (playingPhase() && mySeat() !== null) {
+            needFull = true;
+            lastHostMsg = now();
+          }
+        } else {
+          replica.clearPrediction();
+        }
+        recompute();
+        invalidate();
+      },
+
+      peer({ ev, peer }) {
+        if (!ctx.isHost()) return;
+        const id = peer.id;
+        const r = run;
+        if (ev === "drop") {
+          ready.delete(id);
+          fronts.delete(id);
+          fullFor.delete(id);
+          r?.port.post({ t: "connected", player: id, connected: false });
+        } else if (ev === "leave" || ev === "kick") {
+          ready.delete(id);
+          fronts.delete(id);
+          fullFor.delete(id);
+          r?.port.post({ t: "gone", player: id });
+        } else if (r) {
+          // Join or rejoin: a new input sequence starts, and the device needs the whole game.
+          ready.delete(id);
+          tracks.delete(id);
+          r.port.post({ t: "connected", player: id, connected: false });
+          if (peer.connected) r.port.post({ t: "connected", player: id, connected: true });
+          requestFull(id);
+        } else if (ctx.phase() === "ended") {
+          requestFull(id);
+        }
+      },
+
+      message(from, d) {
+        if (disposed || !isRec(d) || typeof d.k !== "string") return;
+        switch (d.k) {
+          case "c":
+            onControls(from, d);
+            return;
+          case "a":
+            onAction(from, d);
+            return;
+          case "rf":
+            requestFull(from);
+            return;
+          case "s":
+            if (fromHost(from, d.e)) guestSnapshot(d as unknown as SnapshotMessage<Snapshot>);
+            return;
+          case "b":
+            if (fromHost(from, d.e)) guestBatch(d as unknown as BatchMessage<Event>);
+            return;
+          case "f":
+            if (fromHost(from, d.e) && isRec(d.s) && isInt(d.s.round)) {
+              const m = d as unknown as FullGameMessage<State>;
+              guestFull(m.s, m.x === 1);
+            }
+            return;
+          default:
+        }
+      },
+
+      committed(seq) {
+        const r = run;
+        if (!r || !runValid(r)) return;
+        let tick = -1;
+        for (const [q, t] of commitTicks) {
+          if (q <= seq) {
+            tick = Math.max(tick, t);
+            commitTicks.delete(q);
+          }
+        }
+        if (tick >= 0) r.port.post({ t: "confirmed", tick });
+      },
+
+      phase({ phase, play }: { phase: Phase; play: Round | null }) {
+        resetHostTerm();
+        // A session whose first news is "playing" rejoined a running round (a reload): the stored
+        // action stays until the first full game says whether it still counts.
+        const rejoin = phaseSeen === null;
+        phaseSeen = phase;
+        needFull = false;
+        hostChanged = false;
+        lastHostMsg = now();
+        frozenAt = null;
+        if (phase === "playing") {
+          if (!rejoin) actions.cancelAll();
+          replica.clear();
+          roundResult = null;
+          followed = null;
+          followOrder = [];
+          needFull = mySeat() !== null;
+          startPump();
+          if (play && ctx.isHost()) {
+            latest = play;
+            if (inFront()) startRun(play, false);
+          }
+        } else {
+          stopPump();
+          actions.cancelAll();
+          if (phase === "ended") {
+            if (play && ctx.isHost()) latest = play;
+            needFull = replica.game === null && mySeat() !== null;
+          } else {
+            replica.clear();
+            roundResult = null;
+            latest = null;
+            followed = null;
+            followOrder = [];
+          }
+        }
+        overlay = null;
+        recompute();
+        invalidate();
+      },
+
+      save: () => latest,
+
+      snapshot() {
+        const phase = ctx.phase();
+        if (phase === null || phase === "lobby") return null;
+        if (viewDirty || viewCache === null) {
+          viewCache = buildView();
+          viewDirty = false;
+        }
+        return viewCache;
+      },
+
+      dispose() {
+        if (disposed) return;
+        disposed = true;
+        stopRun();
+        stopPump();
+        offVisibility();
+        actions.close();
+      },
+    };
+
+    function buildView(): RealtimeView<State> {
+      const seat = mySeat();
+      const game = replica.game;
+      const id = me();
+      let spectate: SpectateInfo | null = null;
+      if (seat !== null && game && id !== null && definition.spectate) {
+        const candidates = definition.spectate(game.game, id);
+        if (candidates) {
+          followed = pickFollowing(followed, followOrder, candidates);
+          followOrder = candidates;
+          spectate = { following: followed, candidates };
+        } else {
+          followed = null;
+          followOrder = [];
+        }
+      }
+      return {
+        round: game?.round ?? 0,
+        seat,
+        game: seat === null ? null : game,
+        result: seat === null ? null : roundResult,
+        overlay: seat === null ? null : overlay,
+        inputEnabled: inputEnabled(),
+        spectate,
+      };
+    }
+
+    // -- the board's handle ----------------------------------------------------------------
+
+    const attach = (): Handle => {
+      const sink: FrameSink = { events: [], restored: false };
+      let attached = true;
+      replica.sinks.add(sink);
+      return {
+        setControls(controls, shot) {
+          if (!attached) return;
+          held = { controls, ...(shot && { shot }) };
+        },
+        act(action, shot): Promise<ActionAnswer> {
+          if (!attached || disposed || mySeat() === null || !playingPhase()) {
+            return Promise.resolve({ outcome: "cancelled" });
+          }
+          return actions.enqueue(action, shot ? replica.timing(shot, now()) : null);
+        },
+        frame() {
+          const at = frozenAt ?? now();
+          const f = replica.frame(sink, at, mySeat(), inputEnabled());
+          return { ...f, now: now() };
+        },
+        follow(target) {
+          const cands = followOrder;
+          if (cands.length === 0) return;
+          if (target === "next") {
+            const at = followed === null ? -1 : cands.indexOf(followed);
+            followed = cands[(at + 1) % cands.length] ?? null;
+          } else if (cands.includes(target)) followed = target;
+          invalidate();
+        },
+        detach() {
+          if (!attached) return;
+          attached = false;
+          replica.sinks.delete(sink);
+          if (replica.sinks.size === 0) {
+            held = { controls: definition.neutralControls };
+            if (!disposed && mySeat() !== null && replica.game && !needFull) sendControls();
+          }
+        },
+      };
+    };
+
+    return { live, attach };
+  }
+
+  const core = createSessionCore<never, Round, RealtimeView<State>, Config>({
+    game: definition,
+    driver,
+    transport: options.transport,
+    storage,
+    ...(options.clock && { clock: options.clock }),
+    ...(options.seed !== undefined && { seed: options.seed }),
+    ...(options.reconnect && { reconnect: options.reconnect }),
+  });
+
+  return {
+    ...core,
+    attach() {
+      if (!attachHandle) throw new Error("real-time session is not ready");
+      return attachHandle();
+    },
+  };
+}

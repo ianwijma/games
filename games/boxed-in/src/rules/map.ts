@@ -6,12 +6,17 @@
 import type { Point } from "@games/realtime";
 import type { MapId } from "./types";
 
+/** What a wall looks like. Only for drawing; all kinds are solid. */
+export type WallKind = "building" | "crate" | "lowwall" | "hedge";
+
 /** Axis-aligned wall, top-left corner and size. */
 export interface Rect {
   x: number;
   y: number;
   w: number;
   h: number;
+  /** Drawing style; missing means "building". */
+  kind?: WallKind;
 }
 
 export interface Town {

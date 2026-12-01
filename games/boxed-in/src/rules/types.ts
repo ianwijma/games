@@ -229,7 +229,9 @@ export type Event =
 
 /**
  * The shared 15/s message. `p[seat]` = `[x*32, y*32, aim (0..255 turns), hp, armour, flags]` with
- * flags = alive 1 | gliding 2 | reloading 4 | (active gun kind + 1) * 8 | rulebook 64.
+ * flags = alive 1 | gliding 2 | reloading 4 | (active gun kind + 1) * 8 | rulebook 64, then `mag`
+ * (rounds in the active gun, 0 without one) and `ammo` (the reserve). Rows are
+ * `[x, y, aim, hp, armour, flags, mag, ammo]`.
  * `b` = shots since the previous snapshot `[x*32, y*32, angle*1000, gun, seat, tick]`,
  * `m` = swings `[seat, angle*1000, tick, melee kind]`.
  */
@@ -243,7 +245,7 @@ export const FLAG = { alive: 1, gliding: 2, reloading: 4, gunShift: 8, rulebook:
 
 /** Host-only, never saved. */
 export interface Scratch {
-  /** Per seat `[tick, x, y, aim]`, oldest first. Filled by lag compensation (S4). */
+  /** Per seat a ring of 16 entries `[tick, x, y, aim]`, entry of tick T at slot `T mod 16` (S4). */
   history: number[][][];
   shots: number[][];
   swings: number[][];

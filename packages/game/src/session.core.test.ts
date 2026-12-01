@@ -154,6 +154,9 @@ describe("session core with a live driver", () => {
     await run(resumed.resume(code));
     expect(drivers[0]?.log).toContain("peer:resume");
     expect(room()?.checkpoint?.seq).toBe(startSeq);
+    // The fresh page still learns the phase and the players, without any commit.
+    expect(resumed.getSnapshot().phase).toBe("playing");
+    expect(resumed.getSnapshot().players.map((p) => p.name)).toEqual(["A", "B"]);
 
     // The driver's own commit goes out as the next seq.
     drivers[0]?.set({ n: 5, seats: [], round: startSeq });

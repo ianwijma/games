@@ -1,0 +1,360 @@
+import { GameError } from "@games/game";
+import { describe, expect, it } from "vitest";
+import { createRealtimeTable, type RealtimeTable } from "./testing";
+import { defineRealtimeGame, type RoundState, TICK_MS } from "./types";
+
+// -- a small dummy game ------------------------------------------------------
+
+interface S {
+  x: number[];
+  total: number;
+  endAt: number;
+}
+type C = { dx: number };
+type A = { type: "add"; v: number };
+type Ev = { type: "add"; v: number } | { type: "tick"; n: number };
+type Snap = { x: number[] };
+
+const dummy = defineRealtimeGame<S, C, A, { endAt?: number }, Snap, Ev>({
+  id: "dummy",
+  version: 1,
+  minPlayers: 2,
+  maxPlayers: 4,
+  defaultConfig: {},
+  neutralControls: { dx: 0 },
+  parseControls: (raw) => (typeof (raw as C)?.dx === "number" ? (raw as C) : null),
+  parseAction(raw) {
+    const a = raw as A;
+    if (a?.type !== "add" || typeof a.v !== "number") throw new GameError("bad action");
+    return a;
+  },
+  setup: ({ players, config }) => ({ x: players.map(() => 0), total: 0, endAt: config.endAt ?? 0 }),
+  createScratch: () => null,
+  tick(state, _scratch, inputs, ctx) {
+    inputs.forEach((input, i) => {
+      state.x[i] = (state.x[i] as number) + input.controls.dx;
+    });
+    if (ctx.tick % 10 === 0) ctx.emit({ type: "tick", n: ctx.tick });
+  },
+  action(state, _scratch, _actor, action, ctx) {
+    if (action.v < 0) throw new GameError("negative");
+    state.total += action.v;
+    ctx.emit({ type: "add", v: action.v });
+  },
+  playerGone() {},
+  result: (state) =>
+    state.endAt > 0 && state.total >= state.endAt ? { winner: null, placements: [] } : null,
+  snapshot: (state) => ({ x: [...state.x] }),
+  applyEvent(state, event) {
+    if (event.type === "add") state.total += event.v;
+  },
+  predict: (snapshot, seat, controls) => ({
+    x: (snapshot.x[seat] as number) + controls.reduce((sum, c) => sum + c.dx, 0),
+    y: 0,
+  }),
+});
+
+type Table = RealtimeTable<S, C, A, { endAt?: number }, Snap, Ev>;
+
+const make = (players = 2) => createRealtimeTable(dummy, { players, seed: 5 });
+const idOf = (t: Table, i: number) => t.sessions[i]?.getSnapshot().me as string;
+const host = (t: Table) => t.hostGame() as RoundState<S>;
+const kind = (k: string) => (m: { data: unknown }) => (m.data as { k?: string }).k === k;
+const tickOf = (t: Table, i: number) => t.sessions[i]?.attach().frame().latest?.tick as number;
+
+describe("real-time table", () => {
+  it("starts a round and both players receive advancing snapshots", async () => {
+    const t = await make();
+    await t.start();
+    await t.ticks(30);
+    const first = [tickOf(t, 0), tickOf(t, 1)];
+    expect(first.every((n) => n >= 20)).toBe(true);
+    await t.ticks(30);
+    expect(tickOf(t, 0)).toBeGreaterThan(first[0] as number);
+    expect(tickOf(t, 1)).toBeGreaterThan(first[1] as number);
+    // The relay was told the round is playing and holds a recent save.
+    expect(t.savedGame()?.tick).toBeGreaterThan(0);
+  });
+
+  it("carries a guest's controls to the simulation and acks them", async () => {
+    const t = await make();
+    const watcher = t.sessions[1]?.attach();
+    await t.start();
+    t.setControls(1, { dx: 1 });
+    await t.ticks(30);
+    expect(host(t).game.x[1]).toBeGreaterThan(10);
+    expect(host(t).game.x[0]).toBe(0);
+    const frame = watcher?.frame();
+    expect(frame?.latest?.acks[1]).toBeGreaterThan(0);
+    // Own movement is predicted from the newest snapshot plus unacknowledged samples.
+    expect(frame?.predicted?.x).toBeGreaterThanOrEqual(
+      (frame?.latest?.snapshot.x[1] as number) ?? 0,
+    );
+    expect(frame?.shown?.from.tick).toBeLessThanOrEqual(frame?.shown?.to.tick as number);
+  });
+
+  it("ends held controls within 250 ms when the 'stop' sample is lost", async () => {
+    const t = await make();
+    await t.start();
+    t.setControls(1, { dx: 1 });
+    await t.ticks(15);
+    t.dropVolatile(1, (m) => m.from === idOf(t, 1));
+    t.setControls(1, { dx: 0 }); // never arrives
+    const before = host(t).game.x[1] as number;
+    await t.advance(300);
+    const stopped = host(t).game.x[1] as number;
+    expect(stopped - before).toBeLessThanOrEqual(8);
+    await t.advance(500);
+    expect(host(t).game.x[1]).toBe(stopped);
+  });
+
+  it("accepts and refuses actions, applying each once on every device", async () => {
+    const t = await make();
+    await t.start();
+    expect(await t.act(1, { type: "add", v: 2 })).toEqual({ outcome: "accepted" });
+    expect(await t.act(1, { type: "add", v: -1 })).toEqual({
+      outcome: "refused",
+      message: "negative",
+    });
+    expect(await t.act(0, { type: "add", v: 3 })).toEqual({ outcome: "accepted" });
+    await t.ticks(10);
+    expect(host(t).game.total).toBe(5);
+    expect(t.game(0)?.game.total).toBe(5);
+    expect(t.game(1)?.game.total).toBe(5);
+  });
+
+  it("retries an action lost on the way and one whose answer was lost, applying each once", async () => {
+    const t = await make();
+    await t.start();
+    const handle = t.sessions[1]?.attach();
+    if (!handle) throw new Error("no handle");
+    const guest = idOf(t, 1);
+
+    // Lost before the host saw it.
+    const undo = t.delay(1, "up", 60);
+    const lost = handle.act({ type: "add", v: 4 });
+    let dropped = false;
+    for (let i = 0; i < 20 && !dropped; i++) {
+      await t.advance(10);
+      dropped = t.loseQueued((m) => kind("a")(m) && m.from === guest);
+    }
+    expect(dropped).toBe(true);
+    undo();
+    await t.advance(1000);
+    expect(await lost).toEqual({ outcome: "accepted" });
+    expect(host(t).game.total).toBe(4);
+
+    // Handled, but the batch with the answer is lost.
+    const slow = t.delay(1, "down", 80);
+    const unanswered = handle.act({ type: "add", v: 6 });
+    let gone = false;
+    for (let i = 0; i < 100 && !gone; i++) {
+      await t.advance(10);
+      gone =
+        host(t).game.total === 10 &&
+        t.loseQueued(
+          (m) => kind("b")(m) && m.to === guest && (m.data as { v: unknown[] }).v.length > 0,
+        );
+    }
+    expect(gone).toBe(true);
+    slow();
+    await t.advance(1500);
+    expect(await unanswered).toEqual({ outcome: "accepted" });
+    expect(host(t).game.total).toBe(10);
+    await t.ticks(30);
+    expect(host(t).game.total).toBe(10);
+  });
+
+  it("answers a guest's outstanding action after a reload and gets it a full game", async () => {
+    const t = await make();
+    await t.start();
+    const handle = t.sessions[1]?.attach();
+    t.delay(1, "down", 300);
+    void handle?.act({ type: "add", v: 7 });
+    await t.advance(120);
+    expect(host(t).game.total).toBe(7);
+    await t.reload(1);
+    await t.advance(800);
+    expect(t.game(1)?.acts[idOf(t, 1)]?.n).toBe(1);
+    expect(t.game(1)?.game.total).toBe(7);
+    // The next action continues the numbering and nothing was applied twice.
+    expect(await t.act(1, { type: "add", v: 1 })).toEqual({ outcome: "accepted" });
+    expect(host(t).game.total).toBe(8);
+    expect(host(t).acts[idOf(t, 1)]?.n).toBe(2);
+  });
+
+  it("recovers from a killed host: the next player loads the save, everyone restores, at most 0.5 s is replayed", async () => {
+    const t = await make(3);
+    await t.start();
+    const frames = [1, 2].map((i) => t.sessions[i]?.attach());
+    t.setControls(1, { dx: 1 });
+    await t.ticks(40);
+    const old = host(t).tick;
+    const saved = t.savedGame()?.tick as number;
+    expect(old - saved).toBeLessThanOrEqual(15);
+    const next = await t.killHost();
+    expect(next).toBeGreaterThan(0);
+    await t.ticks(2);
+    for (const f of frames) expect(f?.frame().restored).toBe(true);
+    for (const i of [1, 2]) expect(t.game(i)?.tick).toBeLessThanOrEqual(old);
+    expect(t.game(1)?.tick).toBe(t.game(2)?.tick);
+    expect(t.game(1)?.tick as number).toBeGreaterThanOrEqual(saved);
+    expect(old - (t.game(1)?.tick as number)).toBeLessThanOrEqual(15);
+    await t.ticks(30);
+    expect(host(t).tick).toBeGreaterThan(saved + 20);
+    expect(tickOf(t, next === 1 ? 2 : 1)).toBeGreaterThan(saved + 20);
+  });
+
+  it("replaces a frozen host that keeps its socket, and lets it return as a guest", async () => {
+    const t = await make(3);
+    await t.start();
+    await t.ticks(20);
+    const frozen = t.hostIndex();
+    t.freeze(frozen);
+    await t.advance(3500);
+    const roomHost = t.hub.snapshot().rooms[0]?.hostId;
+    expect(roomHost).not.toBe(idOf(t, frozen));
+    const before = host(t).tick;
+    await t.ticks(30);
+    expect(host(t).tick).toBeGreaterThan(before + 20);
+    await t.wake(frozen);
+    await t.ticks(20);
+    expect(t.sessions[frozen]?.getSnapshot().isHost).toBe(false);
+    expect(t.game(frozen)?.tick).toBe(t.game(roomHost === idOf(t, 1) ? 2 : 1)?.tick);
+  });
+
+  it("ignores a worker's late output after A to B to A", async () => {
+    const t = await make(3);
+    await t.start();
+    await t.ticks(20);
+    t.freezeSimulation(0); // A's worker stops; its page lives
+    await t.advance(3500);
+    expect(t.hub.snapshot().rooms[0]?.hostId).not.toBe(idOf(t, 0));
+    await t.ticks(10);
+    const hostB = t.hostIndex();
+    await t.disconnect(hostB); // B is gone; A returns as host
+    await t.advance(500);
+    expect(t.hub.snapshot().rooms[0]?.hostId).toBe(idOf(t, 0));
+    const saved = t.savedGame()?.tick as number;
+    await t.wakeSimulation(0); // the first term's late callbacks
+    await t.ticks(30);
+    expect(t.savedGame()?.tick).toBeGreaterThan(saved);
+    expect(host(t).tick).toBeGreaterThan(saved);
+  });
+
+  it("pauses the host instead of running ahead while a confirmation is held", async () => {
+    const t = await make();
+    await t.start();
+    await t.ticks(30);
+    const release = t.holdConfirmations();
+    const start = host(t).tick;
+    await t.advance(1500);
+    expect(host(t).tick - start).toBeLessThanOrEqual(15 + 7);
+    const paused = host(t).tick;
+    await release();
+    await t.advance(500);
+    expect(host(t).tick).toBeGreaterThan(paused + 10);
+  });
+
+  it("asks for a full game when a batch number is missing", async () => {
+    const t = await make();
+    await t.start();
+    const watcher = t.sessions[1]?.attach();
+    const guest = idOf(t, 1);
+    t.delay(1, "down", 50);
+    let lost = false;
+    for (let i = 0; i < 100 && !lost; i++) {
+      await t.advance(10);
+      lost = t.loseQueued((m) => kind("b")(m) && m.to === guest);
+    }
+    expect(lost).toBe(true);
+    watcher?.frame(); // drain
+    await t.advance(1500);
+    expect(watcher?.frame().restored).toBe(true);
+    expect(t.game(1)?.batch).toBeGreaterThan(0);
+    expect(Math.abs((t.game(1)?.batch as number) - (host(t).batch as number))).toBeLessThanOrEqual(
+      1,
+    );
+  });
+
+  it("keeps a seat that returns after Start out of the round until the next lobby", async () => {
+    const t = await make(3);
+    await t.disconnect(2);
+    await t.start();
+    await t.reconnect(2);
+    await t.ticks(20);
+    const late = t.sessions[2]?.getSnapshot();
+    expect(late?.phase).toBe("playing");
+    expect(late?.view?.seat).toBeNull();
+    expect(late?.view?.game).toBeNull();
+    expect(late?.view?.inputEnabled).toBe(false);
+    expect(t.game(0)?.seats).toHaveLength(2);
+    await t.backToLobby();
+    expect(t.sessions[2]?.getSnapshot().phase).toBe("lobby");
+  });
+
+  it("plays a second round after the first ended; leftovers of round one do nothing", async () => {
+    const t = await make();
+    await run(t, () => t.sessions[0]?.configure({ endAt: 10 }));
+    await t.start();
+    const round = t.game(0)?.round as number;
+    const handle = t.sessions[1]?.attach();
+    const first = handle?.act({ type: "add", v: 10 });
+    const second = handle?.act({ type: "add", v: 1 });
+    await t.advance(1500);
+    expect(await first).toEqual({ outcome: "accepted" });
+    expect(await second).toEqual({ outcome: "cancelled" });
+    for (const i of [0, 1]) {
+      expect(t.sessions[i]?.getSnapshot().phase).toBe("ended");
+      expect(t.sessions[i]?.getSnapshot().view?.result).not.toBeNull();
+    }
+    await t.backToLobby();
+    expect(t.sessions[1]?.getSnapshot().view).toBeNull();
+    await t.start();
+    expect(t.game(0)?.round).not.toBe(round);
+    t.setControls(1, { dx: 1 });
+    await t.ticks(60);
+    expect(host(t).game.total).toBe(0);
+    expect(t.game(1)?.game.total).toBe(0);
+    expect(t.game(1)?.acts).toEqual({});
+    expect(t.sessions[1]?.getSnapshot().view?.result).toBeNull();
+  });
+
+  it("ends a relay restart with everyone on the saved game", async () => {
+    const t = await make(3);
+    await t.start();
+    t.setControls(1, { dx: 1 });
+    await t.ticks(60);
+    const file = t.snapshot();
+    const saved = file.rooms[0]?.checkpoint?.state as unknown as { game: RoundState<S> };
+    const savedTick = saved.game.tick;
+    await t.ticks(30); // play on, then the relay "crashes" back to the file
+    await t.restart({ snapshot: file });
+    expect(t.hostIndex()).toBeGreaterThanOrEqual(0);
+    for (const i of [0, 1, 2]) expect(t.game(i)?.tick).toBe(savedTick);
+    await t.ticks(30);
+    expect(host(t).tick).toBeGreaterThan(savedTick + 20);
+  });
+
+  it("hands the role to a player in front when the host's tab is hidden", async () => {
+    const t = await make(3);
+    await t.start();
+    await t.ticks(20);
+    const old = t.hostIndex();
+    await t.setVisible(old, false);
+    await t.ticks(5);
+    expect(t.hub.snapshot().rooms[0]?.hostId).not.toBe(idOf(t, old));
+    const saved = t.savedGame()?.tick as number;
+    await t.ticks(30);
+    expect(host(t).tick).toBeGreaterThan(saved + 20);
+    expect(t.sessions[old]?.getSnapshot().isHost).toBe(false);
+  });
+});
+
+/** Runs a session call to its end, like `table.run`, for calls that return a promise. */
+async function run(t: Table, call: () => Promise<void> | undefined) {
+  const pending = call();
+  if (pending) await t.run(pending);
+}
+
+void TICK_MS;

@@ -11,7 +11,7 @@ import type {
   SessionPlayer,
   SessionSnapshot,
 } from "@games/game";
-import type { Muzzle, Point, RealtimeGameDefinition, RealtimeResult, RoundState } from "./types";
+import type { Muzzle, Point, RealtimeResult, RoundState } from "./types";
 import type { CreateSimulation } from "./worker";
 
 /** How a queued one-off action ended. */
@@ -154,25 +154,22 @@ export interface RealtimeSession<State, Controls, Action, Config, Snapshot, Even
 /** What the lobby and results screens read; the same shape as the turn-based snapshot. */
 export type RealtimeSessionSnapshot<State, Config> = SessionSnapshot<RealtimeView<State>, Config>;
 
+/** Whether the tab is in front. Injected so tests can drive it; the default reads `document`. */
+export interface Visibility {
+  /** True while the tab is visible (also the "in front" flag sent with controls). */
+  visible(): boolean;
+  /** Calls `listener` on every change. Returns an unsubscribe function. */
+  subscribe(listener: () => void): () => void;
+}
+
 export interface RealtimeSessionOptions extends SessionOptions {
   /** Makes the host's simulation. Default: in-process on `clock` (tests, local play). */
   createSimulation?: CreateSimulation;
-  /** Local ms for frames and receive times. Default: performance.now(). */
+  /** Local ms for frames and receive times. Default: the clock's `now` when `clock` is given, else performance.now(). */
   now?: () => number;
+  /** Default: `document.visibilityState` (always visible without a document). */
+  visibility?: Visibility;
 }
 
 /** Opens rooms in "realtime" mode with MAX_SEATS seats. */
-export function createRealtimeSession<
-  State,
-  Controls,
-  Action extends { type: string },
-  Config,
-  Snapshot,
-  Event,
-  Scratch,
->(
-  _definition: RealtimeGameDefinition<State, Controls, Action, Config, Snapshot, Event, Scratch>,
-  _options: RealtimeSessionOptions,
-): RealtimeSession<State, Controls, Action, Config, Snapshot, Event> {
-  throw new Error("not implemented");
-}
+export { createRealtimeSession } from "./session";

@@ -4,6 +4,7 @@
  * Health, armour and positions are in the snapshot instead.
  */
 import type { Point } from "@games/realtime";
+import { newHistory } from "./lagcomp";
 import { applyInventory } from "./loot";
 import { walkAll } from "./movement";
 import {
@@ -17,8 +18,9 @@ import {
 } from "./types";
 import { mapOf } from "./world";
 
-export function createScratchFor(state: State): Scratch {
-  return { history: state.players.map(() => []), shots: [], swings: [] };
+/** A new host's scratch: the whole history holds the (restored) positions of `ctx.tick`. */
+export function createScratchFor(state: State, ctx?: { tick: number }): Scratch {
+  return { history: newHistory(state, ctx?.tick ?? 0), shots: [], swings: [] };
 }
 
 const TURN = Math.PI * 2;
@@ -44,6 +46,8 @@ export function snapshotOf(state: State, scratch: Scratch): Snapshot {
       o.alive ? Math.ceil(Math.max(0, o.hp)) : 0,
       o.armour,
       flags,
+      gun ? gun[1] : 0,
+      o.ammo,
     ];
   });
   return { p, b: scratch.shots.splice(0), m: scratch.swings.splice(0) };

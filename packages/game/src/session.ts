@@ -516,6 +516,15 @@ export function createSessionCore<A, P, Slice, C>(
     }),
     client.on("peer", (event) => {
       if (refused) return;
+      // While a live driver plays there is no commit for a returning device, and a reloaded page
+      // has no view yet: give it one now, before the driver's own messages.
+      if (
+        livePlaying() &&
+        (event.ev === "join" || event.ev === "resume") &&
+        event.peer.id !== client.me
+      ) {
+        sendView(event.peer.id);
+      }
       live?.peer(event);
       reconcileAndCommit();
     }),

@@ -146,9 +146,12 @@ export function runRealtimeWorker(
   scope.addEventListener("message", (event) => simulation.handle(event.data as PageToSim));
 }
 
-/** The worker's own monotonic clock; the page's `offset` maps it to relay time. */
+/**
+ * The worker's clock in epoch ms (`timeOrigin + now()`, monotonic but on the same scale as the
+ * page's `Date.now()`), so the page's `offset` (relay time minus its own clock) is right for it too.
+ */
 const workerClock: Clock = {
-  now: () => performance.now(),
+  now: () => performance.timeOrigin + performance.now(),
   setTimer: (fn, ms) => setTimeout(fn, ms),
   clearTimer: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
 };

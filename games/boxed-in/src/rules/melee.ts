@@ -4,7 +4,9 @@
  * available; Rulebook replaces it from the melee slot.
  */
 import { GameError } from "@games/game";
+import type { ShotTiming } from "@games/realtime";
 import { dealDamage } from "./damage";
+import { positionAt, shooterPose, shownTime } from "./lagcomp";
 import { moveCircle } from "./movement";
 import { KIND, type Scratch, type State } from "./types";
 import { MELEE, RULES } from "./weapons";
@@ -22,28 +24,41 @@ export function checkSwing(state: State, seat: number, tick: number): void {
   if (tick < p.nextMelee) throw new GameError("Not ready");
 }
 
-/** The swing itself. Call `checkSwing` first. Returns the seats hit. */
-export function swing(state: State, scratch: Scratch, seat: number, tick: number): number[] {
+/**
+ * The swing itself. Call `checkSwing` first. Returns the seats hit. With `timing` (S4) it is judged
+ * at the moment the swinger was shown: targets at their past positions, the swinger at the reported
+ * pose when believable. The knock-back still moves the target from where it is now.
+ */
+export function swing(
+  state: State,
+  scratch: Scratch,
+  seat: number,
+  tick: number,
+  timing: ShotTiming | null = null,
+): number[] {
   const p = pl(state, seat);
   const spec = meleeSpec(p.melee);
   p.nextMelee = tick + spec.cooldown;
-  scratch.swings.push([seat, Math.round(p.aim * 1000), tick, p.melee]);
+  const shown = timing ? shownTime(timing, tick) : null;
+  const pose = shooterPose(state, scratch, seat, timing, tick);
+  scratch.swings.push([seat, Math.round(pose.aim * 1000), tick, p.melee]);
   if (scratch.swings.length > 100) scratch.swings.shift();
   const map = mapOf(state);
   const hit: number[] = [];
   state.players.forEach((o, i) => {
     if (i === seat || !o.alive || o.gliding) return;
-    const dx = o.x - p.x;
-    const dy = o.y - p.y;
+    const at = shown === null ? o : positionAt(state, scratch, i, shown, tick);
+    const dx = at.x - pose.x;
+    const dy = at.y - pose.y;
     const dist = Math.hypot(dx, dy);
     if (dist > spec.reach + RULES.tokenRadius) return;
-    const off = dist < 1e-9 ? 0 : Math.abs(wrapAngle(Math.atan2(dy, dx) - p.aim));
+    const off = dist < 1e-9 ? 0 : Math.abs(wrapAngle(Math.atan2(dy, dx) - pose.aim));
     if (off > spec.arc / 2) return;
     dealDamage(state, i, spec.damage, seat);
     hit.push(i);
     // Push away from the swinger (along the aim when exactly on top).
-    const ux = dist < 1e-9 ? Math.cos(p.aim) : dx / dist;
-    const uy = dist < 1e-9 ? Math.sin(p.aim) : dy / dist;
+    const ux = dist < 1e-9 ? Math.cos(pose.aim) : dx / dist;
+    const uy = dist < 1e-9 ? Math.sin(pose.aim) : dy / dist;
     const [nx, ny] = moveCircle(map, o.x, o.y, ux * spec.knockback, uy * spec.knockback);
     o.x = q3(nx);
     o.y = q3(ny);

@@ -5,15 +5,15 @@
  * age, so the saved state is tiny and exact: after `age` ticks it is `MUZZLE + speed * age / 30`
  * from the origin (the shooter's centre when it fired).
  *
- * Lag compensation (S4) hooks in here: `fireGun` takes the muzzle pose and the target positions to
- * test the muzzle segment against, and `sweepBullet` moves one bullet over a span of ages against
- * the targets of that moment, so S4 can fire with a rewound pose and fly the bullet through
- * rewound targets up to now.
+ * Lag compensation (S4, see lagcomp.ts): `fireGun` takes the reported muzzle pose, the targets as
+ * the shooter was shown them, and a `rewind` that flies each bullet through the targets of the
+ * following ticks up to now (`sweepBullet` over spans of ages) before it flies normally.
  */
 import type { Random } from "@games/game";
-import type { Muzzle } from "@games/realtime";
+import type { Muzzle, ShotTiming } from "@games/realtime";
 import { dealDamage, type Target } from "./damage";
-import { type BulletRec, type Player, type State, TICK_RATE } from "./types";
+import { rewindShot } from "./lagcomp";
+import { type BulletRec, type Player, type Scratch, type State, TICK_RATE } from "./types";
 import { GUNS, RULES } from "./weapons";
 import {
   mapOf,
@@ -102,6 +102,7 @@ export function fireGun(
   targets: readonly Target[],
   random: Random,
   tick: number,
+  rewind?: { age: number; targetsAtAge(a: number): readonly Target[] },
 ): BulletRec[] {
   const spec = GUNS[gun];
   if (!spec) return [];
@@ -111,7 +112,20 @@ export function fireGun(
     const b: BulletRec = [q3(from.x), q3(from.y), angle, tick, gun, seat];
     fired.push(b);
     // Age -1 .. 0 is the muzzle segment: from the centre (d = 0) to the muzzle (d = MUZZLE).
-    if (!sweepMuzzle(state, b, targets)) state.bullets.push(b);
+    if (sweepMuzzle(state, b, targets)) continue;
+    // Lag compensation: it was born `age` ticks ago (fractional); fly it through the targets of
+    // that time.
+    let spent = false;
+    if (rewind && rewind.age > 0) {
+      b[3] = Math.round((tick - rewind.age) * 1000) / 1000;
+      // One tick of flight at a time; the last piece ends exactly at now (live targets).
+      for (let from = 0; !spent && from < rewind.age; ) {
+        const to = Math.min(from + 1, rewind.age);
+        spent = sweepBullet(state, b, from, to, rewind.targetsAtAge(to));
+        from = to;
+      }
+    }
+    if (!spent) state.bullets.push(b);
   }
   while (state.bullets.length > RULES.maxBullets) state.bullets.shift();
   return fired;
@@ -186,6 +200,8 @@ export function triggerStep(
   random: Random,
   tick: number,
   onInventory: () => void,
+  shot: ShotTiming | null = null,
+  scratch?: Scratch,
 ): BulletRec[] {
   const p = pl(state, seat);
   if (!wantsFire || !p.alive || p.gliding || p.reloadAt !== 0) return [];
@@ -203,5 +219,8 @@ export function triggerStep(
   if (tick < p.nextFire) return [];
   g[1] -= 1;
   p.nextFire = tick + spec.cooldown;
+  // The shot's own timing (S4); without one (or a malformed one) it fires from current positions.
+  const lag = shot && scratch ? rewindShot(state, scratch, seat, shot, tick) : null;
+  if (lag) return fireGun(state, seat, g[0], lag.pose, lag.targets, random, tick, lag);
   return fireGun(state, seat, g[0], { x: p.x, y: p.y, aim: p.aim }, targets, random, tick);
 }

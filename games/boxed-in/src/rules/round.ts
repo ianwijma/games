@@ -11,6 +11,7 @@ import type { RealtimeContext, RealtimeResult, RealtimeSetup, TickInput } from "
 import { currentTargets } from "./damage";
 import { glidePos, planGlide, stepGliders } from "./dropin";
 import { finishReload, stepBullets, triggerStep } from "./guns";
+import { recordHistory } from "./lagcomp";
 import { autoPickup, dropEverything, emitInventory, spawnInitialLoot } from "./loot";
 import { walk } from "./movement";
 import {
@@ -186,6 +187,8 @@ export function stepRound(
       ctx.random,
       t,
       () => emitInventory(state, ctx, seat),
+      input.shots[0] ?? null,
+      scratch,
     );
     for (const b of fired) recordShot(scratch, b, t);
   }
@@ -193,6 +196,7 @@ export function stepRound(
   autoPickup(state, ctx);
   stepZone(state, ctx);
   settle(state, ctx);
+  recordHistory(state, scratch, t);
 }
 
 function recordShot(scratch: Scratch, b: BulletRec, tick: number): void {

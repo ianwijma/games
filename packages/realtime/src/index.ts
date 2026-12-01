@@ -13,6 +13,7 @@ export {
   type RealtimeView,
   type ReceivedSnapshot,
   type SpectateInfo,
+  type Visibility,
 } from "./client";
 export {
   type ActionContext,
