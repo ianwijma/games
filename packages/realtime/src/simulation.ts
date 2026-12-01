@@ -25,6 +25,8 @@ import type { PageToSim, SimToPage } from "./worker";
 
 /** Float slack when comparing a clock reading with a tick's due time, ms. */
 const EPS = 1e-6;
+/** Ticks in a row that may throw before the run fails (one second). */
+const MAX_TICK_FAILURES = 30;
 
 interface Seat {
   id: PlayerId;
@@ -87,6 +89,9 @@ export class RealtimeSimulation {
 
   private outbox: SimToPage[] = [];
   private flushing = false;
+  /** Consecutive ticks whose rules threw. */
+  private tickFailures = 0;
+  private readonly reported = new Set<string>();
 
   constructor(
     private readonly definition: AnyRealtimeGame,
@@ -296,9 +301,14 @@ export class RealtimeSimulation {
         : defaultParseAction(m.action);
       this.definition.action(state.game, this.scratch, m.player, action, ctx);
     } catch (error) {
-      if (!isGameError(error)) throw error;
       record.ok = false;
-      record.error = error.message;
+      if (isGameError(error)) record.error = error.message;
+      else {
+        // A rules bug must not stop the round, and a retry must not crash the next host as well:
+        // the action is refused with a generic message and the loop goes on.
+        this.report("an action threw", error);
+        record.error = "Something went wrong";
+      }
     } finally {
       ctx.done();
     }
@@ -317,6 +327,8 @@ export class RealtimeSimulation {
     const ctx = this.context(state.tick, null);
     try {
       this.definition.playerGone(state.game, this.scratch, player, ctx);
+    } catch (error) {
+      this.report("playerGone threw", error);
     } finally {
       ctx.done();
     }
@@ -342,6 +354,8 @@ export class RealtimeSimulation {
     const ctx = this.context(state.tick, null);
     try {
       batch.call(this.definition, state.game, this.scratch, list, ctx);
+    } catch (error) {
+      this.report("playersGone threw", error);
     } finally {
       ctx.done();
     }
@@ -438,6 +452,12 @@ export class RealtimeSimulation {
     const ctx = this.context(state.tick + 1, null);
     try {
       this.definition.tick(state.game, this.scratch, inputs, ctx);
+      this.tickFailures = 0;
+    } catch (error) {
+      // The tick counts anyway (time moves on) and the loop continues; a tick that throws every
+      // time for a whole second (30 ticks in a row) fails the run as before.
+      this.report("a tick threw", error);
+      if (++this.tickFailures >= MAX_TICK_FAILURES) throw error;
     } finally {
       ctx.done();
     }
@@ -529,6 +549,13 @@ export class RealtimeSimulation {
     } finally {
       this.flushing = false;
     }
+  }
+
+  /** Logs a rules exception once per simulation, not 30 times a second. */
+  private report(what: string, error: unknown): void {
+    if (this.reported.has(what)) return;
+    this.reported.add(what);
+    console.error(`realtime: ${what}; the round goes on`, error);
   }
 
   private fail(error: unknown): void {

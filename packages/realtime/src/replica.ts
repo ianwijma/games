@@ -44,6 +44,8 @@ export class Replica<State, Controls, Snapshot, Event> {
   readonly sinks = new Set<FrameSink>();
   /** Samples sent and not yet acknowledged by a snapshot, oldest first. */
   private samples: { n: number; controls: Controls }[] = [];
+  /** An `applyEvent` failure was logged already (once per replica, not per batch). */
+  private applyFailed = false;
 
   constructor(private readonly definition: AnyRealtimeGame) {}
 
@@ -86,8 +88,14 @@ export class Replica<State, Controls, Snapshot, Event> {
     for (const [tick, event] of m.ev) {
       try {
         this.definition.applyEvent(game.game, event);
-      } catch {
-        // A rules bug must not stop the page; the next full game repairs the copy.
+      } catch (error) {
+        // The copy is now wrong, and the batch number must not advance over it: report a gap, so
+        // the page asks for a full game at once instead of waiting for a number that never skips.
+        if (!this.applyFailed) {
+          this.applyFailed = true;
+          console.error("realtime: applying an event failed; asking for a full game", error);
+        }
+        return "gap";
       }
       for (const sink of this.sinks) {
         sink.events.push({ tick, event });

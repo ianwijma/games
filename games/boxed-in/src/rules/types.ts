@@ -225,6 +225,11 @@ export type Event =
   /** A card left the ground. `by` is the seat that took it, -1 when it was pruned. */
   | { t: "take"; id: number; by: number }
   | { t: "inv"; seat: number; inv: Inventory }
+  /**
+   * A pick-up that was answered "accepted" (the claim was registered) did not get the card: another
+   * seat's claim was resolved first, or the card changed before the tick. The UI toasts it.
+   */
+  | { t: "claimLost"; seat: number; loot: number }
   | { t: "ko"; seat: number; place: number }
   | { t: "lid"; stage: number }
   | { t: "land"; seat: number; x: number; y: number }
@@ -260,4 +265,6 @@ export interface Scratch {
    * Lost on a host change (an action in the replayed window can be undone anyway).
    */
   claims: [seat: number, loot: number, slot: SlotId][];
+  /** Seats that left or were kicked since the last tick; settled with that tick's knock-outs. */
+  leaving: number[];
 }

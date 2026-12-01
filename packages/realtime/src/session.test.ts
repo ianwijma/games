@@ -677,6 +677,214 @@ describe("review fixes (second review)", () => {
   });
 });
 
+describe("review fixes (third review)", () => {
+  it("1: a retried Back to lobby from an older round does not abort the round the relay was restored to", async () => {
+    const t = await make(2);
+    await t.start();
+    await t.ticks(10);
+    const file = t.snapshot(); // round A, playing
+    await t.backToLobby();
+    await t.start(); // round B
+    await t.ticks(10);
+    t.holdConfirmations(); // the relay never stores what the owner does next
+    const owner = t.sessions[0] as NonNullable<(typeof t.sessions)[0]>;
+    const outcome = owner.backToLobby().then(
+      () => "ok",
+      (error: Error) => error.name,
+    );
+    await t.advance(40);
+    await t.restart({ snapshot: file }); // back to round A
+    await t.advance(3000);
+    expect(owner.getSnapshot().phase).toBe("playing");
+    const saved = file.rooms[0]?.checkpoint?.state as unknown as { game: RoundState<S> };
+    expect(t.game(0)?.round).toBe(saved.game.round);
+    expect(await outcome).toBe("GameError");
+  });
+
+  it("2: a seat that missed Start hosts the room when it comes to the front after every tab was hidden", async () => {
+    const t = await make(3);
+    await t.disconnect(2);
+    await t.start();
+    await t.reconnect(2);
+    await t.ticks(10);
+    for (const i of [0, 1, 2]) await t.setVisible(i, false);
+    await t.advance(20_000); // the watchdog runs out of candidates
+    await t.setVisible(2, true);
+    await t.advance(4_000);
+    expect(t.hostIndex()).toBe(2);
+    // It hosts without getting a gameplay view of its own.
+    expect(t.sessions[2]?.getSnapshot().view?.game).toBeNull();
+    await t.ticks(30);
+    expect(host(t).tick).toBeGreaterThan(10);
+  });
+
+  it("4: gameplay broadcasts name the round's seats, never 'all' (the relay's roster may be newer)", async () => {
+    const t = await make(2);
+    await t.start();
+    const h = t.hostIndex();
+    const to: unknown[] = [];
+    t.dropVolatile(h, (m) => {
+      if ((m.data as { k?: string }).k === "s") to.push(m.to);
+      return false;
+    });
+    await t.ticks(10);
+    expect(to.length).toBeGreaterThan(0);
+    expect(to.every((x) => Array.isArray(x) && x.length === 1)).toBe(true);
+  });
+
+  it("7: a tap whose trigger was released before the sample fires one shot, not a held burst", async () => {
+    const t = await make();
+    await t.start();
+    await t.ticks(3);
+    const g = 1 - t.hostIndex();
+    t.setControls(g, { dx: 1 }, { x: 0, y: 0, aim: 0 });
+    t.setControls(g, { dx: 0 }); // released before any sample was taken
+    await t.ticks(15);
+    expect(host(t).game.x[g]).toBe(1000); // one shot, and no held dx afterwards
+  });
+
+  it("8: after a rollback to an older round's results, a player who won a later round sees the older result", async () => {
+    const withTotal = {
+      ...dummy,
+      result: (s: S) =>
+        s.endAt > 0 && s.total >= s.endAt
+          ? { winner: null, placements: [`total ${s.total}`] }
+          : null,
+    };
+    const t = await createRealtimeTable(withTotal, { players: 3, seed: 5 });
+    await run(t, () => t.sessions[0]?.configure({ endAt: 10 }));
+    await t.disconnect(2);
+    await t.start(); // round A: seats 0 and 1, seat 2 waits
+    await t.reconnect(2);
+    await t.ticks(10);
+    expect(await t.act(1, { type: "add", v: 10 })).toEqual({ outcome: "accepted" });
+    await t.ticks(30);
+    expect(t.sessions[2]?.getSnapshot().phase).toBe("ended");
+    const file = t.snapshot(); // round A's results
+    await t.backToLobby();
+    await run(t, () => t.sessions[0]?.configure({ endAt: 12 }));
+    await t.start(); // round B: seat 2 plays
+    await t.ticks(10);
+    expect(await t.act(2, { type: "add", v: 12 })).toEqual({ outcome: "accepted" });
+    await t.ticks(30);
+    expect(t.sessions[2]?.getSnapshot().view?.result?.placements).toEqual(["total 12"]);
+    await t.restart({ snapshot: file });
+    await t.advance(3000);
+    for (const i of [0, 1, 2]) {
+      expect(t.sessions[i]?.getSnapshot().view?.result?.placements).toEqual(["total 10"]);
+    }
+  });
+
+  it("9: a guest that reloads at results gets the final board, not only the result", async () => {
+    const t = await createRealtimeTable(
+      { ...dummy, result: (s: S) => (s.total >= 1 ? { winner: null, placements: [] } : null) },
+      { players: 2, seed: 5 },
+    );
+    await t.start();
+    await t.ticks(10);
+    const g = 1 - t.hostIndex();
+    await Promise.race([t.act(g, { type: "add", v: 1 }), t.ticks(60)]);
+    await t.ticks(10);
+    await t.reload(g);
+    await t.advance(3000);
+    const copy = t.game(g);
+    expect(copy).not.toBeNull();
+    expect(copy?.game.total).toBe(1);
+  });
+
+  it("10: after a host change a stationary player's neutral default is sent as a stand-in until the board supplies controls", async () => {
+    const t = await make(3);
+    await t.start();
+    await t.ticks(10);
+    const sent: { from: string; z: unknown }[] = [];
+    for (const i of [0, 1, 2]) {
+      t.dropVolatile(i, (m) => {
+        const d = m.data as { k?: string; z?: unknown };
+        if (d.k === "c") sent.push({ from: m.from, z: d.z });
+        return false;
+      });
+    }
+    for (const i of [0, 1, 2]) t.setControls(i, { dx: 0 });
+    await t.ticks(5);
+    await t.killHost();
+    await t.ticks(30);
+    const g = [0, 1, 2].find(
+      (i) => i !== t.hostIndex() && t.sessions[i]?.getSnapshot().status === "connected",
+    ) as number;
+    const mark = sent.length;
+    await t.ticks(10);
+    const after = sent.slice(mark).filter((m) => m.from === idOf(t, g));
+    expect(after.length).toBeGreaterThan(3);
+    expect(after.every((m) => m.z === 1)).toBe(true);
+    t.setControls(g, { dx: 0 });
+    const mark2 = sent.length;
+    await t.ticks(10);
+    const fresh = sent.slice(mark2).filter((m) => m.from === idOf(t, g));
+    expect(fresh.length).toBeGreaterThan(3);
+    expect(fresh.every((m) => m.z === undefined)).toBe(true);
+  });
+
+  it("12: an event that fails to apply on a guest is repaired by a full game, not skipped", async () => {
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      let failed = false;
+      const fragile = {
+        ...dummy,
+        applyEvent(state: S, event: Ev) {
+          if (event.type === "add" && event.v === 13 && !failed) {
+            failed = true;
+            throw new Error("rules bug");
+          }
+          (dummy.applyEvent as (s: S, e: Ev) => void)(state, event);
+        },
+      } as typeof dummy;
+      const t = await createRealtimeTable(fragile, { players: 2, seed: 5 });
+      await t.start();
+      await t.ticks(10);
+      const g = 1 - t.hostIndex();
+      expect(await t.act(1 - g, { type: "add", v: 13 })).toEqual({ outcome: "accepted" });
+      await t.advance(3000);
+      expect(failed).toBe(true);
+      expect(t.game(g)?.game.total).toBe(13);
+      expect(t.game(g)?.batch).toBe(host(t).batch);
+      expect(
+        errors.mock.calls.filter((c) => String(c[0]).includes("applying an event")),
+      ).toHaveLength(1);
+    } finally {
+      errors.mockRestore();
+    }
+  });
+
+  it("12: a rules exception in an action refuses it and one in a tick is logged; the round goes on", async () => {
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const rough = {
+        ...dummy,
+        tick(state: S, scratch: unknown, inputs: never, ctx: never) {
+          if ((ctx as { tick: number }).tick === 12) throw new Error("tick bug");
+          (dummy.tick as (...a: unknown[]) => void)(state, scratch, inputs, ctx);
+        },
+        action(state: S, scratch: unknown, actor: string, action: A, ctx: never) {
+          if (action.v === 99) throw new Error("action bug");
+          (dummy.action as (...a: unknown[]) => void)(state, scratch, actor, action, ctx);
+        },
+      } as typeof dummy;
+      const t = await createRealtimeTable(rough, { players: 2, seed: 5 });
+      await t.start();
+      expect(await t.act(1, { type: "add", v: 99 })).toEqual({
+        outcome: "refused",
+        message: "Something went wrong",
+      });
+      await t.ticks(60);
+      expect(host(t).tick).toBeGreaterThan(40);
+      expect(t.savedGame()?.tick).toBeGreaterThan(14);
+      expect(await t.act(1, { type: "add", v: 2 })).toEqual({ outcome: "accepted" });
+    } finally {
+      errors.mockRestore();
+    }
+  });
+});
+
 /** Runs a session call to its end, like `table.run`, for calls that return a promise. */
 async function run(t: Table, call: () => Promise<void> | undefined) {
   const pending = call();

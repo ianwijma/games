@@ -467,6 +467,21 @@ export function Board(props: BoardProps) {
         const p = propsRef.current;
         const frame = p.handle.frame();
         last.frame = frame;
+        // A new round or a restored game starts from nothing: send the real state again. Read
+        // before any early return: `frame.restored` is true for one frame only, and the runtime
+        // has already cleared its held controls.
+        if (frame.restored || p.view.round !== roundSeen) {
+          roundSeen = p.view.round;
+          sent = null;
+        }
+        // A pick-up answered "accepted" can still lose the card to a lower seat in the same tick.
+        if (!frame.restored) {
+          for (const fe of frame.events) {
+            if (fe.event.t === "claimLost" && fe.event.seat === p.view.seat) {
+              showToast("Someone got it first");
+            }
+          }
+        }
         const game = frame.game;
         const latest = frame.latest;
         // Nothing to show yet, or nothing new: the last picture stays on the canvas.
@@ -535,11 +550,6 @@ export function Board(props: BoardProps) {
         last.scene = scene;
 
         // Controls.
-        // A new round or a restored game starts from nothing: send the real state again.
-        if (frame.restored || p.view.round !== roundSeen) {
-          roundSeen = p.view.round;
-          sent = null;
-        }
         if (on) {
           const send = inp.aimed ? aim : ownKnown ? ownRow.aim : aim;
           // A press and release between two frames still fires once (the latch is read here).

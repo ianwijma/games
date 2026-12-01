@@ -10,9 +10,11 @@ export {
   turnDriver,
 } from "./driver";
 export {
+  LIVE_MAX_REJECTS,
   MAX_REJECTS,
   type RejectedAction,
   type SessionState,
+  trimRejects,
   viewOutgoing,
 } from "./engine";
 export { createRandom, type Random } from "./random";

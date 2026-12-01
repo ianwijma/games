@@ -259,7 +259,13 @@ export function createRealtimeSession<
     const clearHeld = () => {
       held = { controls: definition.neutralControls };
       latched = null;
+      supplied = false;
     };
+    /**
+     * The board has given controls since the last `clearHeld`. Until then the neutral default is
+     * sent as a stand-in (its aim means nothing), also while input is enabled.
+     */
+    let supplied = false;
     let roundResult: RealtimeResult | null = null;
     let followed: PlayerId | null = null;
     let followOrder: PlayerId[] = [];
@@ -267,6 +273,8 @@ export function createRealtimeSession<
     let viewDirty = true;
     let sharedSeen: Json | null = null;
     let lastHere = Number.NEGATIVE_INFINITY;
+    /** A host's full game that arrived while this page had no view yet (see `message` "f"). */
+    let earlyFull: { from: PlayerId; m: FullGameMessage<State> } | null = null;
     let lastClock = Number.NEGATIVE_INFINITY;
 
     // -- host state ------------------------------------------------------------------
@@ -378,18 +386,18 @@ export function createRealtimeSession<
 
     /**
      * Who gameplay broadcasts go to: the round's seats only (a seat that waits for the next lobby
-     * must never see positions). "all" when everyone else in the room is a seat, null when nobody is.
+     * must never see positions), always as explicit ids and never "all": the relay would expand
+     * "all" against its own, newer roster, which can already hold a guest whose join raced Start.
+     * Null when nobody else is a seat.
      */
-    const audience = (r: Run): "all" | PlayerId[] | null => {
-      const others = (ctx.room()?.peers ?? []).filter((p) => p.id !== me());
-      const seated = others.filter((p) => r.seats.has(p.id));
-      if (seated.length === 0) return null;
-      return seated.length === others.length ? "all" : seated.map((p) => p.id);
+    const audience = (r: Run): PlayerId[] | null => {
+      const seated = (ctx.room()?.peers ?? []).filter((p) => p.id !== me() && r.seats.has(p.id));
+      return seated.length === 0 ? null : seated.map((p) => p.id);
     };
 
     /** Sends a full game unless the whole encoded message is over the limit. `bytes`: the state's JSON size. */
     const sendFull = (
-      to: PlayerId | PlayerId[] | "all",
+      to: PlayerId | PlayerId[],
       state: Round,
       restore: boolean,
       bytes: number | undefined,
@@ -397,13 +405,15 @@ export function createRealtimeSession<
       const data = json({ k: "f", e: ctx.epoch(), x: restore ? 1 : 0, s: state });
       if (bytes !== undefined) {
         // The relay's `send` envelope plus the message around the state, then the state itself.
+        // Measured in UTF-8 bytes (the envelope holds ids and numbers, but a string length is not
+        // a byte count in general).
         const shell = JSON.stringify({
           t: "send",
           to,
           d: { k: "f", e: ctx.epoch(), x: restore ? 1 : 0, s: null },
           ch: "reliable",
         });
-        const total = shell.length - "null".length + bytes;
+        const total = new TextEncoder().encode(shell).length - "null".length + bytes;
         if (total > MAX_FULL_GAME_BYTES) {
           reportTooBig("full game", total, MAX_FULL_GAME_BYTES);
           return false;
@@ -480,6 +490,11 @@ export function createRealtimeSession<
             fullInflight = false;
             const peers = ctx.room()?.peers ?? [];
             for (const id of fullFor) {
+              if (id === me()) {
+                // The host's own page repairing its copy (a failed `applyEvent`).
+                guestFull(clone(state), true);
+                continue;
+              }
               if (!peers.some((p) => p.id === id && p.connected)) continue;
               if (sendFull(id, state, true, message.bytes)) ready.add(id);
             }
@@ -666,8 +681,13 @@ export function createRealtimeSession<
         if (v.p === id) actions.verdict(v);
       });
       if (result === "gap") {
+        // A missing batch, or one whose events failed to apply: the copy is wrong until a full game.
         needFull = true;
-        sendRequestFull();
+        if (ctx.isHost()) {
+          if (id !== null) requestFull(id, true); // our own simulation repairs our own page
+        } else sendRequestFull();
+        recompute();
+        invalidate();
       } else if (result === "applied") {
         updateResult();
         invalidate();
@@ -692,14 +712,20 @@ export function createRealtimeSession<
       const id = me();
       if (!game || id === null) return;
       const enabled = inputEnabled();
-      // A latched fresh press goes out as this sample (the next sample carries the held controls).
+      // A latched press (pressed and released between two samples) adds its one shot timing to
+      // this sample; the controls are always the newest held ones, so a released trigger is not
+      // sent as still held (the host would keep firing for the hold window).
       const fresh = enabled ? latched : null;
       latched = null;
-      const source = fresh ?? held;
-      const controls = enabled ? source.controls : definition.neutralControls;
-      const muzzle = enabled ? source.shot : undefined;
-      // Resent with every sample while held, always with the pair captured when the shot was set.
-      const timing = muzzle ? (source.timing ?? replica.timing(muzzle, now())) : undefined;
+      const controls = enabled ? held.controls : definition.neutralControls;
+      // While the trigger is held the pair captured when the shot was set is resent with every
+      // sample.
+      const muzzle = enabled ? held.shot : undefined;
+      const timing = enabled
+        ? (fresh?.timing ?? (muzzle ? (held.timing ?? replica.timing(muzzle, now())) : undefined))
+        : undefined;
+      // Neutral stand-in: input is off, or the board has not supplied controls since the last clear.
+      const standIn = !enabled || !supplied;
       const n = ++controlN;
       const t = ctx.serverNow();
       replica.noteSample(n, controls);
@@ -712,7 +738,7 @@ export function createRealtimeSession<
           at: t,
           controls,
           ...(timing && { shot: timing }),
-          ...(!enabled && { standIn: true }),
+          ...(standIn && { standIn: true }),
         });
       } else if (!ctx.isHost()) {
         ctx.send(
@@ -727,7 +753,7 @@ export function createRealtimeSession<
             f: inFront() ? 1 : 0,
             c: controls,
             ...(timing && { s: timing }),
-            ...(!enabled && { z: 1 }),
+            ...(standIn && { z: 1 }),
           }),
           "volatile",
         );
@@ -768,13 +794,18 @@ export function createRealtimeSession<
         active && replica.game !== null && !needFull && roundResult === null,
         sendAction,
       );
-      if (active && !ctx.isHost() && inFront() && t - lastHere >= HERE_EVERY_MS) {
+      // "I am here": any visible, connected device says so about once a second while it waits for
+      // a host or a full game, and while the room has no host at all, whether or not it plays in
+      // the round (a seat that missed Start can host: it loads the save and serves it). Without
+      // this, a room whose candidates all were hidden stays without a host.
+      if (connected && !ctx.isHost() && inFront() && t - lastHere >= HERE_EVERY_MS) {
+        const noHost = hostId() === null;
         const waiting =
-          needFull || hostId() === null || overlay === "waiting" || overlay === "switching-host";
+          noHost || (active && (needFull || overlay === "waiting" || overlay === "switching-host"));
         if (waiting) {
           lastHere = t;
           ctx.send("host", json({ k: "here" }), "volatile");
-          if (needFull && hostId() !== null) sendRequestFull();
+          if (active && needFull && !noHost) sendRequestFull();
         }
       }
       const r = run;
@@ -885,6 +916,7 @@ export function createRealtimeSession<
 
       status(status) {
         resetHostTerm();
+        earlyFull = null;
         if (status === "connected") {
           generation = Math.floor(ctx.serverNow());
           if (playingPhase() && mySeat() !== null) {
@@ -944,9 +976,18 @@ export function createRealtimeSession<
             if (fromHost(from, d.e)) guestBatch(d as unknown as BatchMessage<Event>);
             return;
           case "f":
-            if (fromHost(from, d.e) && isRec(d.s) && isInt(d.s.round)) {
+            if (isRec(d.s) && isInt(d.s.round)) {
               const m = d as unknown as FullGameMessage<State>;
-              guestFull(m.s, m.x === 1);
+              if (fromHost(from, d.e)) guestFull(m.s, m.x === 1);
+              else if (
+                ctx.phase() === null &&
+                from === hostId() &&
+                d.e === ctx.epoch() &&
+                ctx.status() === "connected"
+              ) {
+                // No view yet (a reload): keep it for the phase that is about to arrive.
+                earlyFull = { from, m };
+              }
             }
             return;
           default:
@@ -991,6 +1032,10 @@ export function createRealtimeSession<
         hostChanged = false;
         lastHostMsg = now();
         frozenAt = null;
+        // Called on every phase and every round change: a result cached for another round (a
+        // rollback to an older round's results) must not outlive it. The committed result at
+        // "ended" (`sharedResult`) is preferred in the view anyway.
+        roundResult = null;
         if (phase === "playing") {
           if (!rejoin) actions.cancelAll();
           replica.clear();
@@ -1008,6 +1053,8 @@ export function createRealtimeSession<
           actions.cancelAll();
           if (phase === "ended") {
             if (play && ctx.isHost()) latest = play;
+            // Our own copy is only good for the round that ended; keep its result then.
+            if (play && replica.game?.round === play.round) updateResult();
             needFull = replica.game === null && mySeat() !== null;
             // The pump is stopped at results, so nothing else would ask: a reloaded guest may
             // have dropped the host's full game because it arrived before this phase did.
@@ -1021,6 +1068,13 @@ export function createRealtimeSession<
           }
         }
         overlay = null;
+        // A full game that arrived before this phase did (a reload: the host's answer can beat the
+        // view): install it now instead of waiting for a request the limiter may suppress.
+        const early = earlyFull;
+        earlyFull = null;
+        if (early && phase !== "lobby" && fromHost(early.from, early.m.e)) {
+          guestFull(early.m.s, early.m.x === 1);
+        }
         recompute();
         invalidate();
       },
@@ -1087,7 +1141,8 @@ export function createRealtimeSession<
         round: game?.round ?? 0,
         seat,
         game: seat === null ? null : game,
-        result: roundResult ?? sharedResult(),
+        // At results the committed result (the same for everyone) wins over a locally cached one.
+        result: sharedResult() ?? roundResult,
         overlay: seat === null ? null : overlay,
         inputEnabled: inputEnabled(),
         spectate,
@@ -1120,6 +1175,7 @@ export function createRealtimeSession<
       return {
         setControls(controls, shot) {
           if (!attached) return;
+          supplied = true;
           held = { controls, ...(shot && { shot, timing: shotTiming(shot) }) };
           // `shot` is only given with a firing sample: keep the newest until a sample consumed it.
           if (shot && held.timing) latched = { controls, shot, timing: held.timing };

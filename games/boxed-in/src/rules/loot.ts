@@ -213,6 +213,8 @@ export function resolveClaims(state: State, scratch: Scratch, ctx: Ctx): void {
       pickUp(state, ctx, c[0], c[1], c[2]);
     } catch (error) {
       if (!(error instanceof GameError)) throw error;
+      // The action was answered "accepted" when it was registered; this is its real outcome.
+      ctx.emit({ t: "claimLost", seat: c[0], loot: c[1] });
     }
   }
 }

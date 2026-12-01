@@ -9,11 +9,11 @@
  */
 
 import {
+  LIVE_MAX_REJECTS,
   MAX_REJECTS,
-  type PlayDriver,
   type PlayerId,
   type SessionState,
-  viewOutgoing,
+  trimRejects,
 } from "@games/game";
 import {
   localTransport,
@@ -31,7 +31,7 @@ import {
   type HubSnapshot,
 } from "@games/relay-core";
 import type { ActionAnswer, RealtimeHandle, RealtimeSession } from "./client";
-import { createRealtimeSession, roundViewOf } from "./session";
+import { createRealtimeSession } from "./session";
 import { RealtimeSimulation } from "./simulation";
 import { type Muzzle, type RealtimeGameDefinition, type RoundState, TICK_MS } from "./types";
 import type { SimToPage, SimulationPort } from "./worker";
@@ -627,13 +627,13 @@ export async function createRealtimeTable<
 }
 
 /**
- * The real `commit` message a host sends for `round` while playing, built with the session core's
- * own function for the view entries: the whole session envelope (player names, owner, config,
- * every peer's action answers and the shared view body in `out`), not just the round. For size
- * checks of the largest allowed game. `players` are the round's seats in order (the host first).
+ * The real `commit` message a host sends for `round` while playing: the whole session envelope
+ * (player names, owner, config, every peer's action answers), not just the round. A driver commit
+ * carries no view entries (a changed roster is sent apart), so `out` is empty. For size checks of
+ * the largest allowed game. `players` are the round's seats in order (the host first).
  */
 export function realtimeCommitMessage<State, Config>(
-  definition: Pick<
+  _definition: Pick<
     RealtimeGameDefinition<State, never, never, Config, never, never, never>,
     "result"
   >,
@@ -671,24 +671,14 @@ export function realtimeCommitMessage<State, Config>(
       ]),
     ),
   };
-  const driver = {
-    view: (play: RoundState<State>) => roundViewOf(definition, play),
-    roundOf: (play: RoundState<State>) => play.round,
-  } as unknown as PlayDriver<RoundState<State>, never, Config>;
-  const out = viewOutgoing(
-    driver,
-    state,
-    options.seq,
-    players[0]?.id ?? null,
-    players.map((p) => p.id),
-    true,
-  );
+  // What the session does to a commit of the driver's own: it keeps `LIVE_MAX_REJECTS` refusals per
+  // seat, and sends a changed roster as separate views, not inside the commit.
+  trimRejects(state, LIVE_MAX_REJECTS);
   return {
     t: "commit",
     epoch: options.epoch,
     seq: options.seq,
     state: state as unknown as Json,
-    out,
-    realtimePhase: "playing",
+    out: [],
   };
 }

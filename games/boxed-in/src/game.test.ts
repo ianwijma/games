@@ -1,4 +1,4 @@
-import { createRandom, GameError } from "@games/game";
+import { createRandom, GameError, MAX_REJECTS } from "@games/game";
 import { MAX_SAVE_BYTES } from "@games/realtime";
 import { realtimeCommitMessage } from "@games/realtime/testing";
 import { describe, expect, it } from "vitest";
@@ -306,6 +306,7 @@ describe("loot and inventory (S5)", () => {
       r.place(2, 60, 60);
       player(r, 0).ammo = reserve;
       r.gone(0);
+      r.step(); // a live leave is settled at the end of the next tick
       const card = r.state.loot.find((l) => l[1] === KIND.ammo);
       expect(card?.[4]).toBe(reserve);
       r.place(1, card?.[2] as number, card?.[3] as number);
@@ -545,14 +546,70 @@ describe("round flow (S8)", () => {
 
   it("playerGone knocks out once and keeps the earlier placement", () => {
     const r = createRig(3);
-    expect(r.gone(1).filter((e) => e.t === "ko")).toEqual([{ t: "ko", seat: 1, place: 3 }]);
+    // A live leave is queued and settled at the end of the next tick, like every knock-out.
     expect(r.gone(1)).toEqual([]);
+    expect(r.gone(1)).toEqual([]);
+    expect(r.step().filter((e) => e.t === "ko")).toEqual([{ t: "ko", seat: 1, place: 3 }]);
     expect(game.result(r.state)).toBeNull();
     expect(game.spectate?.(r.state, "p1")).toEqual(["p0", "p2"]);
     r.gone(2);
+    r.step();
     expect(player(r, 1).place).toBe(3);
     expect(game.result(r.state)).toEqual({ winner: "p0", placements: ["p0", "p2", "p1"] });
-    expect(r.gone(0)).toEqual([]); // the round is decided
+    r.gone(0);
+    expect(r.step()).toEqual([]); // the round is decided
+  });
+
+  it("a third player leaving between two same-tick swings does not decide which swing counts", () => {
+    const outcome = (leaveFirst: boolean) => {
+      const r = createRig(3);
+      r.place(0, 30, 50, 0);
+      r.place(1, 30.6, 50, Math.PI);
+      r.place(2, 80, 80);
+      player(r, 0).hp = 15;
+      player(r, 1).hp = 10;
+      if (leaveFirst) r.gone(2);
+      r.act(0, { type: "melee" }); // takes seat 1 to 0 health (10 dealt)
+      if (!leaveFirst) r.gone(2);
+      r.act(1, { type: "melee" }); // still counts: takes seat 0 below 0 (15 dealt)
+      expect(r.state.over).toBe(false);
+      r.step();
+      return game.result(r.state);
+    };
+    expect(outcome(true)).toEqual({ winner: "p1", placements: ["p1", "p0", "p2"] });
+    expect(outcome(false)).toEqual(outcome(true));
+  });
+
+  it("two seats claiming one card: both are answered, the lower seat gets it, the other is told", () => {
+    const r = createRig(2);
+    r.place(0, 30, 50, 0);
+    r.place(1, 30.2, 50, 0);
+    const card = r.putLoot(KIND.rulebook, 30.1, 50);
+    r.act(1, { type: "pickUp", loot: card, slot: 2 }); // registered ("accepted")
+    r.act(0, { type: "pickUp", loot: card, slot: 2 });
+    const events = r.step();
+    expect(player(r, 0).melee).toBe(KIND.rulebook);
+    expect(player(r, 1).melee).not.toBe(KIND.rulebook);
+    expect(events).toContainEqual({ t: "claimLost", seat: 1, loot: card });
+    expect(events.filter((e) => e.t === "claimLost")).toHaveLength(1);
+  });
+
+  it("a tapped trigger (a shot with fire released) fires once and still obeys cooldown and magazine", () => {
+    const r = createRig(2, { zeroSpread: true });
+    r.place(0, 30, 50, 0);
+    r.place(1, 60, 80);
+    player(r, 0).guns[0] = [1, 30];
+    const shot = { x: 30, y: 50, aim: 0, from: 0, to: 0, frac: 0 };
+    const tap = (): void => {
+      r.step([{ x: 0, y: 0, aim: 0, fire: false }], [[shot]]);
+    };
+    tap();
+    expect(player(r, 0).guns[0]?.[1]).toBe(29);
+    tap(); // inside the cooldown: nothing
+    expect(player(r, 0).guns[0]?.[1]).toBe(29);
+    r.step();
+    r.step();
+    expect(player(r, 0).guns[0]?.[1]).toBe(29);
   });
 
   it("playersGone: the last two alive both missing, the list order decides nothing", () => {
@@ -686,9 +743,9 @@ describe("round flow (S8)", () => {
     expect(snapBytes).toBeLessThan(1_500);
   });
 
-  it("the whole commit of the biggest game, session envelope and view included, stays under 32,000", () => {
-    // The relay's own id length; names at the 32-character limit; acks for every seat; the view body
-    // in `out` (what a commit carries when the owner or the player list changed during play).
+  it("the whole commit of the biggest game, session envelope included, stays under 32,000", () => {
+    // The relay's own id length; names at the 32-character limit; acks for every seat. A driver
+    // commit carries no view entries: a changed roster is sent apart.
     const { save, state } = biggestRound(11);
     const players = state.ids.map((id, i) => ({
       id,
@@ -702,9 +759,31 @@ describe("round flow (S8)", () => {
     }) as { out: unknown[] };
     const commit = size(message);
     console.log(`biggest game: commit ${commit} bytes (out ${size(message.out)})`);
-    expect(message.out.length).toBeGreaterThan(0);
-    expect(commit).toBeGreaterThan(size(save) + size(message.out));
+    expect(commit).toBeGreaterThan(size(save));
     expect(commit).toBeLessThan(MAX_SAVE_BYTES);
+  });
+
+  it("the worst legal commit (20 names of 32 three-byte characters, MAX_REJECTS refusals per seat) stays under 32,000 bytes with margin", () => {
+    const { save, state } = biggestRound(11);
+    const players = state.ids.map((id, i) => ({
+      id,
+      // 32 CJK characters: 96 bytes in UTF-8, so a name's string length understates its size.
+      name: `${"漢".repeat(31)}${i % 2 === 0 ? "字" : "語"}`,
+    }));
+    expect(new TextEncoder().encode(players[0]?.name ?? "").length).toBe(96);
+    const message = realtimeCommitMessage(game, save as never, {
+      players,
+      config: { map: "board" },
+      epoch: 99_999,
+      seq: 9_999_999,
+      rejects: MAX_REJECTS,
+      // The longest refusal text any rule can give.
+      rejectText: "Not possible right now",
+    }) as { out: unknown[] };
+    const commit = size(message);
+    console.log(`worst legal commit: ${commit} bytes (out ${size(message.out)})`);
+    expect(message.out).toEqual([]);
+    expect(commit).toBeLessThan(MAX_SAVE_BYTES - 1_000);
   });
 
   it("is deterministic: the same seed and inputs give the same state", () => {

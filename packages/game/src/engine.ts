@@ -33,6 +33,38 @@ export interface RejectedAction {
 
 export const MAX_REJECTS = 8;
 
+/**
+ * Refused actions kept per peer while a live driver plays. A checkpoint of the largest real-time
+ * game has to stay under its size limit; during play the session's own actions are only the
+ * lobby's, so one remembered refusal is enough.
+ */
+export const LIVE_MAX_REJECTS = 1;
+
+/** Keeps only the newest `max` refusals of every peer. Mutates `state`. */
+export function trimRejects<S, C>(state: Pick<SessionState<S, C>, "rejects">, max: number) {
+  for (const id of Object.keys(state.rejects ?? {})) {
+    const list = state.rejects[id];
+    if (list && list.length > max) state.rejects[id] = list.slice(-max);
+  }
+}
+
+/**
+ * True when a command that was issued in round `issued` (`@lobby` carries it) would hit another
+ * round now: a retry that arrives after the relay was restored to an older checkpoint must not
+ * abort a round its sender never saw. `null`/absent `issued` means the sender knew no round.
+ */
+export function staleRoundCommand<S, Sl, C>(
+  driver: PlayDriver<S, Sl, C>,
+  state: SessionState<S, C>,
+  action: { type: string },
+  issued: number | null | undefined,
+): boolean {
+  if (action.type !== "@lobby" || issued === null || issued === undefined) return false;
+  if (state.phase === "lobby" || state.game === null) return false;
+  const current = driver.roundOf?.(state.game) ?? null;
+  return current !== null && current !== issued;
+}
+
 export type BuiltInAction =
   | { type: "@ready"; ready: boolean }
   | { type: "@config"; config: unknown }

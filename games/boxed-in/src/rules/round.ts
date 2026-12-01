@@ -116,11 +116,15 @@ export function settle(state: State, ctx: Ctx, leaving: readonly number[] = []):
   }
 }
 
-/** `playerGone`: knocked out once; an earlier placement stands. */
-export function leave(state: State, ctx: Ctx, player: PlayerId): void {
+/**
+ * `playerGone` (a live leave or kick): knocked out once; an earlier placement stands. Like every
+ * other knock-out it is settled at the end of the next tick, together with that tick's, so a
+ * leave between two same-tick swings cannot decide which of them counts first.
+ */
+export function leave(state: State, scratch: Scratch, player: PlayerId): void {
   const seat = state.ids.indexOf(player);
-  if (seat < 0 || !pl(state, seat).alive) return;
-  settle(state, ctx, [seat]);
+  if (state.over || seat < 0 || !pl(state, seat).alive || scratch.leaving.includes(seat)) return;
+  scratch.leaving.push(seat);
 }
 
 /**
@@ -216,7 +220,9 @@ export function stepRound(
 
   autoPickup(state, ctx);
   stepZone(state, ctx);
-  settle(state, ctx);
+  const leaving = scratch.leaving;
+  scratch.leaving = [];
+  settle(state, ctx, leaving);
   recordHistory(state, scratch, t);
 }
 

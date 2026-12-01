@@ -6,6 +6,7 @@ import type { DriverContext, SessionCoreOptions } from "./driver";
 import {
   type AckMessage,
   initialState,
+  LIVE_MAX_REJECTS,
   MAX_REJECTS,
   OWNER_GRACE_MS,
   pruneAnswers,
@@ -13,7 +14,9 @@ import {
   reconcile,
   runDeadline,
   type SessionState,
+  staleRoundCommand,
   stepWith,
+  trimRejects,
   turnDriver,
   type ViewMessage,
   viewMessage,
@@ -105,6 +108,11 @@ interface Pending {
   action: { type: string };
   /** Assigned on first send, never changed, so retries are recognised as duplicates. */
   n?: number;
+  /**
+   * The round the sender was in when it issued a command that must not outlive it (`@lobby`).
+   * Sent with every retry; the host refuses it when it now runs another round.
+   */
+  round?: number | null;
   resolve(): void;
   reject(error: Error): void;
 }
@@ -193,6 +201,7 @@ export function createSessionCore<A, P, Slice, C>(
     if (client.status === "closed") return Promise.reject(new SessionClosedError("Not connected"));
     return new Promise<void>((resolve, reject) => {
       const entry: Pending = { action, resolve, reject };
+      if (action.type === "@lobby") entry.round = currentRound();
       pending.push(entry);
       transmit(entry);
     });
@@ -203,8 +212,24 @@ export function createSessionCore<A, P, Slice, C>(
     if (view === null || client.status !== "connected") return;
     if (host === null && client.isHost) return; // host event not processed yet; it flushes afterwards
     entry.n ??= ++counter;
-    if (host) handleAct(client.me as PlayerId, entry.n, entry.action);
-    else client.send("host", { k: "act", n: entry.n, a: entry.action as unknown as Json });
+    if (host) handleAct(client.me as PlayerId, entry.n, entry.action, entry.round);
+    else {
+      client.send("host", {
+        k: "act",
+        n: entry.n,
+        a: entry.action as unknown as Json,
+        ...(typeof entry.round === "number" && { r: entry.round }),
+      });
+    }
+  };
+
+  /** The round this device is in now (host: its own state; guest: its last view), or null. */
+  const currentRound = (): number | null => {
+    if (host) {
+      const play = host.state.game;
+      return play === null ? null : (driver.roundOf?.(play as P) ?? null);
+    }
+    return view?.v.round ?? null;
   };
 
   /** `all`: also re-send actions already sent (after a host change or reconnect). */
@@ -382,17 +407,24 @@ export function createSessionCore<A, P, Slice, C>(
     const seq = h.seq + 1;
     const next: State = { ...h.state, game: play };
     pruneAnswers(next, client.room.peers);
-    // Owner or player changes noticed during play ride on this commit as a view (they were only
-    // kept in memory so far); our own copy is applied when the relay confirms it.
+    trimRejects(next, LIVE_MAX_REJECTS);
+    // Owner or player changes noticed during play (they were only kept in memory so far) go out as
+    // a view right after this commit, not inside it: the roster would otherwise be in the commit
+    // twice (checkpoint and view body) and the largest game would not fit its size limit. A lost
+    // view is repaired by the next host's takeover commit; a returning peer gets its own. Our own
+    // copy is applied when the relay confirms the commit.
     const viewChanged = h.viewKey !== undefined && h.viewKey !== viewKey(next);
-    const sent = viewChanged ? [...out, ...viewOut(next, seq)] : out;
-    if (!client.commit(seq, asJson(next), sent)) return null;
+    if (!client.commit(seq, asJson(next), out)) return null;
     h.state = next;
     h.seq = seq;
     if (viewChanged) {
       h.viewKey = viewKey(next);
       const me = client.me as PlayerId;
       h.unconfirmed.push([seq, structuredClone(viewMessage(driver, next, seq, me))]);
+      for (const entry of viewOut(next, seq)) {
+        if (isRecord(entry.d) && entry.d.k === "ack") continue; // peers learn answers on a retry
+        client.send(entry.to, entry.d, "reliable");
+      }
     }
     syncOwnerAlarm(h);
     return seq;
@@ -437,13 +469,16 @@ export function createSessionCore<A, P, Slice, C>(
     if (h.ownerAlarm !== due && client.setAlarm("owner", due)) h.ownerAlarm = due;
   };
 
-  const handleAct = (from: PlayerId, n: number, action: unknown) => {
+  const handleAct = (from: PlayerId, n: number, action: unknown, round?: number | null) => {
     const h = host;
     if (!h) return;
     if (n <= (h.state.acks[from] ?? 0)) return void sendView(from);
     try {
       if (!isRecord(action) || typeof action.type !== "string")
         throw new GameError("Invalid action");
+      if (staleRoundCommand(driver, h.state, action as { type: string }, round)) {
+        throw new GameError("That round is already over");
+      }
       const next = stepWith(game, driver, h.state, from, action as { type: string }, {
         now: Math.floor(client.serverNow()),
         round: h.seq + 1,
@@ -510,16 +545,9 @@ export function createSessionCore<A, P, Slice, C>(
     commitOverhead(out = []) {
       const h = host;
       if (!h) return 0;
-      const state = { ...h.state, game: null };
-      const seq = h.seq + 1;
-      const viewChanged = h.viewKey !== undefined && h.viewKey !== viewKey(state);
-      const message = {
-        t: "commit",
-        epoch: client.epoch,
-        seq,
-        state,
-        out: viewChanged ? [...out, ...viewOut(state, seq)] : out,
-      };
+      const state = { ...h.state, game: null, rejects: { ...h.state.rejects } };
+      trimRejects(state, LIVE_MAX_REJECTS);
+      const message = { t: "commit", epoch: client.epoch, seq: h.seq + 1, state, out };
       return new TextEncoder().encode(JSON.stringify(message)).length - "null".length;
     },
     end: driverEnd,
@@ -609,9 +637,12 @@ export function createSessionCore<A, P, Slice, C>(
     client.on("peer", (event) => {
       if (refused) return;
       // While a live driver plays there is no commit for a returning device, and a reloaded page
-      // has no view yet: give it one now, before the driver's own messages.
+      // has no view yet: give it one now, before the driver's own messages. At results the commit
+      // that follows would come after the driver's full game for the device, which a page without
+      // a view drops; the view goes first there too.
       if (
-        livePlaying() &&
+        live !== undefined &&
+        (host?.state.phase === "playing" || host?.state.phase === "ended") &&
         (event.ev === "join" || event.ev === "resume") &&
         event.peer.id !== client.me
       ) {
@@ -639,7 +670,7 @@ export function createSessionCore<A, P, Slice, C>(
       if (refused) return;
       if (isRecord(d) && d.k === "act") {
         if (!Number.isInteger(d.n) || (d.n as number) < 1) return;
-        handleAct(from, d.n as number, d.a);
+        handleAct(from, d.n as number, d.a, Number.isInteger(d.r) ? (d.r as number) : undefined);
       } else if (isRecord(d) && (d.k === "view" || d.k === "ack")) {
         // Only the host the relay names may speak for the room, and never to the host itself: its
         // own view comes through its confirmed commits.

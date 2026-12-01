@@ -84,8 +84,8 @@ export const game = defineRealtimeGame<State, Controls, Action, Config, Snapshot
     }
   },
 
-  playerGone(state, _scratch, player, ctx) {
-    leave(state, ctx, player);
+  playerGone(state, scratch, player) {
+    leave(state, scratch, player);
   },
   playersGone(state, _scratch, players, ctx) {
     leaveAll(state, ctx, players);

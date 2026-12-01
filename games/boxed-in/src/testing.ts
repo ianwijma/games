@@ -3,7 +3,7 @@
  * `game.setup`, steps it with given inputs and collects events.
  */
 import { createRandom, type Random } from "@games/game";
-import type { ActionContext, RealtimeContext, TickInput } from "@games/realtime";
+import type { ActionContext, RealtimeContext, ShotTiming, TickInput } from "@games/realtime";
 import { game } from "./game";
 import {
   type Action,
@@ -43,7 +43,8 @@ export interface Rig {
   /** Every event emitted so far, in order. */
   events: Event[];
   disconnected: Set<number>;
-  step(controls?: (Controls | undefined)[]): Event[];
+  /** `shots[seat]`: the latched shot timings handled this tick (a tap with fire released). */
+  step(controls?: (Controls | undefined)[], shots?: (ShotTiming[] | undefined)[]): Event[];
   /** Runs `n` ticks with the same controls; returns all events. */
   run(n: number, controls?: (Controls | undefined)[]): Event[];
   act(seat: number, action: Action): Event[];
@@ -81,7 +82,7 @@ export function createRig(players: number, options: RigOptions = {}): Rig {
     tick: 0,
     events,
     disconnected: new Set(),
-    step(controls = []) {
+    step(controls = [], shots = []) {
       const from = events.length;
       rig.tick += 1;
       const inputs: TickInput<Controls>[] = ids.map((player, seat) => ({
@@ -89,7 +90,7 @@ export function createRig(players: number, options: RigOptions = {}): Rig {
         seat,
         controls: controls[seat] ?? NEUTRAL_CONTROLS,
         fresh: controls[seat] !== undefined,
-        shots: [],
+        shots: shots[seat] ?? [],
         connected: !rig.disconnected.has(seat),
       }));
       game.tick(state, scratch, inputs, ctxFor());
