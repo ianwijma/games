@@ -5,6 +5,11 @@
  */
 export const catalog = [
   {
+    slug: "boxed-in",
+    title: "Boxed In",
+    description: "Drop in, loot up and be the last token standing. 2 to 20 players.",
+  },
+  {
     slug: "ohno",
     title: "Ohno!",
     description: "Match the colour or the figure and empty your hand first. 2 to 12 players.",

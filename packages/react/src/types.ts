@@ -1,4 +1,5 @@
 import type { GameDefinition, PlayerId, SessionPlayer } from "@games/game";
+import type { RealtimeBoardProps, RealtimeGameDefinition } from "@games/realtime";
 import type { ComponentType } from "react";
 
 /** The props every game's main component receives. */
@@ -15,17 +16,65 @@ export interface GameProps<A, V, C> {
   serverNow(): number;
 }
 
-/** Everything the site needs to list and mount a game. */
+/** Lobby settings editor; `disabled` for everyone but the owner. */
+export type SettingsComponent<C> = ComponentType<{
+  config: C;
+  onChange(config: C): void;
+  disabled: boolean;
+}>;
+
+/** Everything the site needs to list and mount a turn-based game. */
 export interface GameModule<S, A extends { type: string }, V, C> {
+  /** Absent or "turn". */
+  kind?: "turn";
   definition: GameDefinition<S, A, V, C>;
   title: string;
   description: string;
   Board: ComponentType<GameProps<A, V, C>>;
   /** Optional settings editor shown in the lobby; `disabled` for everyone but the owner. */
-  Settings?: ComponentType<{ config: C; onChange(config: C): void; disabled: boolean }>;
+  Settings?: SettingsComponent<C>;
   /**
    * Optional per-device options (colour-blind aids, sound), shown to every player in the lobby.
    * They are the player's own: the component stores them itself and nothing is sent to the room.
    */
   Preferences?: ComponentType;
+}
+
+/** Everything the site needs to list and mount a real-time game. */
+export interface RealtimeGameModule<
+  State,
+  Controls,
+  Action extends { type: string },
+  C,
+  Snapshot = unknown,
+  Event = unknown,
+  Scratch = unknown,
+> {
+  kind: "realtime";
+  definition: RealtimeGameDefinition<State, Controls, Action, C, Snapshot, Event, Scratch>;
+  title: string;
+  description: string;
+  /** Edge to edge; gets a handle for controls, actions and frames, never `act()` or a view. */
+  Board: ComponentType<RealtimeBoardProps<State, Controls, Action, C, Snapshot, Event>>;
+  /**
+   * Starts the game's simulation worker (an entry file calling `runRealtimeWorker`), e.g.
+   * `() => new Worker(new URL("./worker.ts", import.meta.url), { type: "module" })`.
+   */
+  createWorker: () => Worker;
+  Settings?: SettingsComponent<C>;
+  Preferences?: ComponentType;
+}
+
+/** Either kind of game; `kind` tells them apart. */
+export type AnyGameModule =
+  // biome-ignore lint/suspicious/noExplicitAny: the shell is generic over every game
+  | GameModule<any, any, any, any>
+  // biome-ignore lint/suspicious/noExplicitAny: the shell is generic over every game
+  | RealtimeGameModule<any, any, any, any, any, any, any>;
+
+export function isRealtimeModule(
+  game: AnyGameModule,
+  // biome-ignore lint/suspicious/noExplicitAny: the shell is generic over every game
+): game is RealtimeGameModule<any, any, any, any, any, any, any> {
+  return game.kind === "realtime";
 }

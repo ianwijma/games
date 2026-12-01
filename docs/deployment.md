@@ -334,6 +334,25 @@ images. Both images move together, so every stable release restarts the relay
    or pin any earlier `X.Y.Z` or `sha-…` tag by hand. Nothing to migrate. A
    relay from before the state file ignores it and starts empty.
 
+### Enabling Boxed In
+
+Boxed In is the first real-time game. It needs a relay that knows the optional
+`realtimePhase` field on `commit` (no `PROTOCOL_VERSION` change), and it is
+only safe to play with `STATE_FILE` set. Do these in order:
+
+1. **Deploy a relay that knows the new field first.** The site does not show
+   the game yet, and `boxed-in` is not in `ALLOWED_GAMES` yet.
+2. **Check that it saves to a file.** `STATE_FILE` is set and the volume is
+   writable. Open `/healthz`: `snapshot.savedAt` must move while a room is open.
+3. **Only then** add `boxed-in` to `ALLOWED_GAMES` in the homelab repo and
+   release the site with the game shown.
+4. **Rollback:** switch the game off first (remove `boxed-in` from the site and
+   from `ALLOWED_GAMES`), then go back to an older relay. An older relay does not
+   know the field and would not lock or watch a real-time room.
+
+Without `STATE_FILE`, a relay restart ends every Boxed In round. After a relay
+crash a round returns to the last file save, which can be several seconds old.
+
 ## How much server does it need?
 
 ### Measured
@@ -356,8 +375,8 @@ A 10,000-room run did not finish connecting within the time limit on this
 machine, so there is no figure for it.
 
 **Real-time** (8 players per room, 20 snapshots a second of 1 KB each, inputs
-at 20 a second). The real-time runtime is not built; this is the relay carrying
-that traffic shape:
+at 20 a second). This is the relay carrying that traffic shape, measured before
+`@games/realtime` was built; it is not a measurement of Boxed In:
 
 | Rooms | Players | Relay memory | Relay CPU (one core) | Outbound traffic | Latency p50 / p99 |
 | ----: | ------: | -----------: | -------------------: | ---------------: | ----------------: |

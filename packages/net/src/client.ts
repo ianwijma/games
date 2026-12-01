@@ -10,6 +10,7 @@ import type {
   PeerEvent,
   PeerId,
   PeerInfo,
+  RealtimePhase,
   Recipient,
   RoomInfo,
   RoomMode,
@@ -145,8 +146,15 @@ export class RoomClient {
   }
 
   /** Host only. Stores `state` as the checkpoint and delivers `out`, atomically. */
-  commit(seq: number, state: Json, out: Outgoing[]): boolean {
-    return this.hostOnly((epoch) => ({ t: "commit", epoch, seq, state, out }));
+  commit(seq: number, state: Json, out: Outgoing[], realtimePhase?: RealtimePhase): boolean {
+    return this.hostOnly((epoch) => ({
+      t: "commit",
+      epoch,
+      seq,
+      state,
+      out,
+      ...(realtimePhase !== undefined && { realtimePhase }),
+    }));
   }
 
   /** Host only. Wake the current host at relay-clock time `at`; null cancels. */
@@ -183,6 +191,48 @@ export class RoomClient {
     if (this.status === "connected") this.link?.send({ t: "leave" });
     this.forgetToken();
     this.shutdown("closed", { reason: "local" });
+  }
+
+  /**
+   * Gives up the seat on the live connection and resolves only when the relay confirmed it (its
+   * `bye: left`, or the seat is gone for another reason: kicked, room closed). The token stays until
+   * then. Rejects, with the seat and token untouched, when there is no live connection, the link is
+   * lost or nothing answers within `timeoutMs`; a later `resume` plus `leave` can finish it.
+   */
+  leaveConfirmed(timeoutMs = 8000): Promise<void> {
+    if (this.status !== "connected" || !this.link) {
+      return Promise.reject(new RelayError("closed", "not connected"));
+    }
+    return new Promise<void>((resolve, reject) => {
+      let settled = false;
+      const offs: (() => void)[] = [];
+      let timer: unknown;
+      const settle = (error?: Error) => {
+        if (settled) return;
+        settled = true;
+        this.clock.clearTimer(timer);
+        for (const off of offs) off();
+        if (error) reject(error);
+        else resolve();
+      };
+      offs.push(
+        this.on("closed", ({ reason }) => {
+          if (reason === "left" || reason === "kicked" || reason === "room-closed") settle();
+          else settle(new RelayError("closed", "connection closed before the relay answered"));
+        }),
+        this.on("status", (status) => {
+          // "closed" is not a loss here: the `closed` event with the reason follows it at once.
+          if (status === "reconnecting" || status === "idle") {
+            settle(new RelayError("closed", "connection lost before the relay answered"));
+          }
+        }),
+      );
+      timer = this.clock.setTimer(
+        () => settle(new RelayError("closed", "the relay did not answer")),
+        timeoutMs,
+      );
+      this.link?.send({ t: "leave" });
+    });
   }
 
   /** Closes the socket but keeps the seat (the token) so `resume` still works. No reconnect. */

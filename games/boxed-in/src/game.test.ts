@@ -1,0 +1,797 @@
+import { createRandom, GameError, MAX_REJECTS } from "@games/game";
+import { MAX_SAVE_BYTES } from "@games/realtime";
+import { realtimeCommitMessage } from "@games/realtime/testing";
+import { describe, expect, it } from "vitest";
+import { game } from "./game";
+import { board } from "./rules/board";
+import { testMap } from "./rules/map";
+import { moveCircle } from "./rules/movement";
+import { applyEventTo } from "./rules/sync";
+import { type Controls, type Event, KIND, type State } from "./rules/types";
+import { isFree, pointInPolygon } from "./rules/world";
+import { LID_CLOSED_TICK, LID_PHASES } from "./rules/zone";
+import { createRig } from "./testing";
+
+const walk = (x: number, y: number, aim = 0): Controls => ({ x, y, aim, fire: false });
+const fire = (aim = 0): Controls => ({ x: 0, y: 0, aim, fire: true });
+function must<T>(v: T | undefined): T {
+  if (v === undefined) throw new Error("missing");
+  return v;
+}
+const player = (r: ReturnType<typeof createRig>, seat: number) => must(r.state.players[seat]);
+const finalPoint = (r: ReturnType<typeof createRig>) => {
+  const last = must(r.state.lid.r[r.state.lid.r.length - 1]);
+  return [must(last[0]), must(last[1])] as const;
+};
+const kinds = (s: State) => s.players.map((p) => p.guns.map((g) => g?.[0] ?? null));
+
+/** The smallest distance between any two tokens. */
+function minGap(s: State): number {
+  let m = Number.POSITIVE_INFINITY;
+  for (let i = 0; i < s.players.length; i++)
+    for (let j = i + 1; j < s.players.length; j++) {
+      const a = must(s.players[i]);
+      const b = must(s.players[j]);
+      m = Math.min(m, Math.hypot(a.x - b.x, a.y - b.y));
+    }
+  return m;
+}
+
+function distToRect(x: number, y: number, w: { x: number; y: number; w: number; h: number }) {
+  const cx = Math.max(w.x, Math.min(x, w.x + w.w));
+  const cy = Math.max(w.y, Math.min(y, w.y + w.h));
+  return Math.hypot(x - cx, y - cy);
+}
+
+describe("movement and commands (S1)", () => {
+  it("slides along a wall face at full tangential speed", () => {
+    // Wall x 20..30, y 20..24. Walking diagonally into its left face: x stays at 19.5, and y moves
+    // 4 units/s * (1/sqrt 2) * 1 s = 2.83.
+    const r = createRig(2);
+    r.place(0, 19.5, 21);
+    r.place(1, 50, 50);
+    r.run(30, [walk(1, 1)]);
+    expect(player(r, 0).x).toBeCloseTo(19.5, 2);
+    expect(player(r, 0).y).toBeCloseTo(21 + 2.828, 1);
+  });
+
+  it("rounds a wall corner and never enters the wall", () => {
+    const r = createRig(2);
+    r.place(0, 19.5, 23.5);
+    r.place(1, 50, 50);
+    const wall = must(testMap.walls[0]);
+    let minDist = 9;
+    for (let i = 0; i < 90; i++) {
+      r.step([walk(1, 1)]);
+      minDist = Math.min(minDist, distToRect(player(r, 0).x, player(r, 0).y, wall));
+    }
+    expect(minDist).toBeGreaterThan(0.499);
+    expect(player(r, 0).x).toBeGreaterThan(21);
+    expect(player(r, 0).y).toBeGreaterThan(24);
+  });
+
+  it("stays inside the cut corner of the outline, and a long push does not tunnel", () => {
+    const r = createRig(2);
+    r.place(0, 50, 50);
+    r.run(90, [walk(1, 1)]);
+    expect(isFree(testMap, player(r, 0).x, player(r, 0).y)).toBe(true);
+    expect(pointInPolygon(testMap.outline, player(r, 0).x, player(r, 0).y)).toBe(true);
+    // A 6-unit shove straight at the 2-wide wall x 40..42 stops at its face.
+    const [x] = moveCircle(testMap, 38, 20, 6, 0);
+    expect(x).toBeCloseTo(39.5, 3);
+  });
+
+  it("validates untrusted controls and actions", () => {
+    expect(game.parseControls?.({ x: Number.NaN, y: 0, aim: 0, fire: false })).toBeNull();
+    expect(game.parseControls?.({ x: 3, y: 4, aim: 0, fire: true })).toMatchObject({ fire: true });
+    const c = game.parseControls?.({ x: 3, y: 4, aim: 1, fire: false }) as Controls;
+    expect(Math.hypot(c.x, c.y)).toBeCloseTo(1, 6);
+    expect(game.parseAction?.({ type: "pickUp", loot: 7, slot: 1 })).toEqual({
+      type: "pickUp",
+      loot: 7,
+      slot: 1,
+    });
+    for (const bad of [{ type: "nope" }, { type: "use", slot: 9 }, { type: "swap", a: 0 }, 5]) {
+      expect(() => game.parseAction?.(bad)).toThrow(GameError);
+    }
+  });
+});
+
+describe("guns (S2)", () => {
+  // Shooter at x=30, target 5 units away at x=35, spread zero, both on y=50. The bullet starts
+  // 0.6 from the shooter's centre and meets the target's edge when 0.6 + speed*age/30 >= 4.5, so
+  // age >= 117/speed. A shot at tick T hits at tick T+age. Cooldowns are in ticks, first shot at 1.
+  //   Pea Pistol  v40: age 3 -> first hit 4;  18 dmg, 6 hits; shots 1,9,..,41 -> KO 41+3 = 44
+  //   Popper      v35: age 4 -> first hit 5;  11 dmg, 10 hits; shots 1,4,..,28 -> KO 28+4 = 32
+  //   Scatter     v30: age 4 -> first hit 5;  8x9 = 72, 2 volleys; second at 1+27 = 28 -> KO 32
+  //   Dart Rifle  v50: age 3 -> first hit 4;  16 dmg, 7 hits; shots 1,5,..,25 -> KO 28
+  //   Longshot    v90: age 2 -> first hit 3;  70 dmg, 2 hits; shots 1, 1+38 = 39 -> KO 41
+  const table: [string, number, number, number][] = [
+    ["pea-pistol", 0, 4, 44],
+    ["popper", 1, 5, 32],
+    ["scatter", 2, 5, 32],
+    ["dart-rifle", 3, 4, 28],
+    ["longshot", 4, 3, 41],
+  ];
+  it.each(table)("%s: first hit and knock-out tick", (_name, kind, firstHit, ko) => {
+    const r = createRig(2, { zeroSpread: true });
+    r.place(0, 30, 50, 0);
+    r.place(1, 35, 50);
+    player(r, 0).guns[0] = [kind, 30];
+    player(r, 0).ammo = 99;
+    let hit = 0;
+    let out = 0;
+    for (let i = 0; i < 100 && !out; i++) {
+      const events = r.step([fire()]);
+      if (!hit && player(r, 1).hp < 100) hit = r.tick;
+      if (events.some((e) => e.t === "ko" && e.seat === 1)) out = r.tick;
+    }
+    expect([hit, out]).toEqual([firstHit, ko]);
+  });
+
+  it("empties the magazine, reloads by itself while fire is held, and uses the shared reserve", () => {
+    const r = createRig(2, { zeroSpread: true });
+    r.place(0, 5, 55, 0);
+    r.place(1, 55, 5);
+    player(r, 0).guns[0] = [4, 2]; // two Longshot rounds left
+    player(r, 0).ammo = 10;
+    r.run(80, [fire()]); // shots at 1 and 39, then the empty magazine starts a reload
+    expect(player(r, 0).guns[0]?.[1]).toBe(0);
+    expect(player(r, 0).reloadAt).toBeGreaterThan(0);
+    r.run(80, [walk(0, 0, 0)]);
+    expect(player(r, 0).guns[0]?.[1]).toBe(4);
+    expect(player(r, 0).ammo).toBe(6); // a full magazine of 4 came out of the reserve of 10
+    expect(() => r.act(0, { type: "reload" })).toThrow(GameError); // full magazine
+  });
+
+  it("stops bullets at walls", () => {
+    // The wall x 40..42, y 10..30 stands between the shooter and the target.
+    const r = createRig(2, { zeroSpread: true });
+    r.place(0, 30, 20, 0);
+    r.place(1, 45, 20);
+    player(r, 0).guns[0] = [3, 24];
+    r.run(60, [fire()]);
+    expect(player(r, 1).hp).toBe(100);
+    expect(
+      r.state.bullets.every((b) => b[0] + Math.cos(b[2]) * 10 < 41 || b[3] > r.tick - 40),
+    ).toBe(true);
+  });
+
+  it("keeps at most 200 bullets in flight", () => {
+    // Scatter fires 8 pellets a shot; 30 shots would be 240. Bullets are kept young so none expire.
+    const s = createRig(2);
+    s.place(0, 5, 5, 0);
+    s.place(1, 55, 5);
+    for (let i = 0; i < 30; i++) {
+      player(s, 0).guns[0] = [2, 5];
+      player(s, 0).nextFire = 0;
+      s.step([fire(0.5)]);
+      for (const b of s.state.bullets) b[3] = s.tick;
+    }
+    expect(s.state.bullets).toHaveLength(200);
+  });
+});
+
+describe("melee (S3)", () => {
+  // Flick: arc 1.75 rad (half 0.875), reach 1.2 (+0.5 target radius), 20 dmg, knock-back 0.8.
+  const swingAt = (angle: number) => {
+    const r = createRig(2);
+    r.place(0, 30, 50, 0);
+    r.place(1, 30 + Math.cos(angle), 50 + Math.sin(angle));
+    r.act(0, { type: "melee" });
+    return player(r, 1).hp;
+  };
+
+  it("hits inside the arc edge and misses just outside it", () => {
+    expect(swingAt(0.87)).toBe(80);
+    expect(swingAt(-0.87)).toBe(80);
+    expect(swingAt(0.88)).toBe(100);
+  });
+
+  it("hits once per swing, and the cooldown refuses a second swing", () => {
+    const r = createRig(2);
+    r.place(0, 30, 50, 0);
+    r.place(1, 31, 50);
+    r.act(0, { type: "melee" });
+    expect(player(r, 1).hp).toBe(80);
+    r.place(1, 31, 50);
+    expect(() => r.act(0, { type: "melee" })).toThrow(GameError);
+    expect(player(r, 1).hp).toBe(80);
+    r.run(12);
+    r.place(1, 31, 50);
+    r.act(0, { type: "melee" });
+    expect(player(r, 1).hp).toBe(60);
+  });
+
+  it("knocks back by the table distance, and a wall stops it", () => {
+    const open = createRig(2);
+    open.place(0, 30, 50, 0);
+    open.place(1, 31, 50);
+    open.act(0, { type: "melee" });
+    expect(player(open, 1).x).toBeCloseTo(31.8, 2);
+
+    // Rulebook knock-back 3 against the wall face at x=40.
+    const walled = createRig(2);
+    walled.place(0, 38, 20, 0);
+    walled.place(1, 39, 20);
+    player(walled, 0).melee = KIND.rulebook;
+    walled.act(0, { type: "melee" });
+    expect(player(walled, 1).hp).toBe(55);
+    expect(player(walled, 1).x).toBeCloseTo(39.5, 3);
+  });
+
+  it("does not hit through a wall", () => {
+    // A thin wall between two tokens that are well inside reach and arc of each other.
+    const thin = { x: 30.55, y: 48, w: 0.1, h: 4 };
+    testMap.walls.push(thin);
+    try {
+      const r = createRig(2);
+      r.place(0, 30, 50, 0);
+      r.place(1, 31.2, 50);
+      r.act(0, { type: "melee" });
+      expect(player(r, 1).hp).toBe(100);
+      expect(player(r, 1).x).toBeCloseTo(31.2, 3);
+    } finally {
+      testMap.walls.splice(testMap.walls.indexOf(thin), 1);
+    }
+  });
+});
+
+describe("loot and inventory (S5)", () => {
+  it("picks up ammo, better armour and the bag by walking; the lower seat wins a clash", () => {
+    const r = createRig(2);
+    r.place(0, 30, 50);
+    r.place(1, 30, 50);
+    const armour = r.putLoot(KIND.armour2, 30.4, 50);
+    r.putLoot(KIND.ammo, 30, 50.8);
+    r.putLoot(KIND.diceBag, 45, 50);
+    const events = r.step();
+    expect(player(r, 0).armour).toBe(2);
+    expect(player(r, 1).armour).toBe(0);
+    expect(player(r, 0).ammo).toBe(30);
+    expect(player(r, 1).ammo).toBe(0);
+    expect(events).toContainEqual({ t: "take", id: armour, by: 0 });
+    // Worse armour is left on the ground; the bag adds four slots.
+    r.putLoot(KIND.armour1, 30, 50);
+    r.place(1, 45, 50);
+    r.step();
+    expect(player(r, 0).armour).toBe(2);
+    expect(r.state.loot.some((l) => l[1] === KIND.armour1)).toBe(true);
+    expect(player(r, 1).bag).toBe(true);
+    expect(player(r, 1).items).toHaveLength(4);
+  });
+
+  it("swaps a held gun with a ground card in one step and puts the old one down there", () => {
+    const r = createRig(2);
+    r.place(0, 30, 50);
+    r.place(1, 50, 50);
+    player(r, 0).guns[0] = [0, 5];
+    const card = r.putLoot(1, 31, 50, 30);
+    const before = JSON.stringify(r.state);
+    expect(() => r.act(0, { type: "pickUp", loot: card, slot: 2 })).toThrow(GameError);
+    expect(() => r.act(1, { type: "pickUp", loot: card, slot: 0 })).toThrow(GameError); // too far
+    expect(JSON.stringify(r.state)).toBe(before); // refusals change nothing
+    // Accepted now, taken at the start of the next tick (S5: claims resolve together).
+    r.act(0, { type: "pickUp", loot: card, slot: 0 });
+    expect(player(r, 0).guns[0]).toEqual([0, 5]);
+    const events = r.step();
+    expect(player(r, 0).guns[0]).toEqual([1, 30]);
+    const down = r.state.loot.find((l) => l[1] === 0);
+    expect(down?.slice(2)).toEqual([31, 50, 5]);
+    expect(r.state.loot).toHaveLength(1);
+    expect(events.map((e) => e.t)).toEqual(["take", "spawn", "inv"]);
+    // A second take of the same card is refused: it is gone.
+    expect(() => r.act(0, { type: "pickUp", loot: card, slot: 0 })).toThrow(GameError);
+  });
+
+  it("two pick-ups of one card in one tick: the lower seat gets it, whoever asked first", () => {
+    const r = createRig(3);
+    r.place(0, 30, 50);
+    r.place(1, 31, 50);
+    r.place(2, 60, 60);
+    const card = r.putLoot(1, 30.5, 50, 30);
+    r.act(1, { type: "pickUp", loot: card, slot: 0 }); // both accepted at request time
+    r.act(0, { type: "pickUp", loot: card, slot: 0 });
+    r.step();
+    expect(player(r, 0).guns[0]).toEqual([1, 30]);
+    expect(player(r, 1).guns[0]).toBeNull();
+    expect(r.state.loot).toHaveLength(0);
+  });
+
+  it("a dropped reserve keeps its size and gives that much on pickup", () => {
+    for (const reserve of [1, 150]) {
+      const r = createRig(3);
+      r.place(0, 30, 50);
+      r.place(1, 40, 50);
+      r.place(2, 60, 60);
+      player(r, 0).ammo = reserve;
+      r.gone(0);
+      r.step(); // a live leave is settled at the end of the next tick
+      const card = r.state.loot.find((l) => l[1] === KIND.ammo);
+      expect(card?.[4]).toBe(reserve);
+      r.place(1, card?.[2] as number, card?.[3] as number);
+      r.step();
+      expect(player(r, 1).ammo).toBe(reserve);
+    }
+  });
+
+  it("uses a bandage (+25, capped) and keeps it at full health", () => {
+    const r = createRig(2);
+    const p = player(r, 0);
+    p.bag = true;
+    p.items = [KIND.bandage, KIND.bandage, null, null];
+    expect(() => r.act(0, { type: "use", slot: 0 })).toThrow(GameError);
+    expect(p.items[0]).toBe(KIND.bandage);
+    p.hp = 50;
+    r.act(0, { type: "use", slot: 0 });
+    expect([p.hp, p.items[0]]).toEqual([75, null]);
+    p.hp = 90;
+    r.act(0, { type: "use", slot: 1 });
+    expect(p.hp).toBe(100);
+    expect(() => r.act(0, { type: "use", slot: 2 })).toThrow(GameError); // empty slot
+  });
+
+  it("drops, swaps bag slots, and a full bag swaps with the ground card", () => {
+    const r = createRig(2);
+    r.place(0, 30, 50, 0);
+    r.place(1, 50, 50);
+    const p = player(r, 0);
+    p.bag = true;
+    p.items = [KIND.bandage, KIND.bandage, KIND.bandage, KIND.bandage];
+    p.guns = [
+      [3, 24],
+      [0, 12],
+    ];
+    const card = r.putLoot(KIND.bandage, 30.5, 50);
+    r.act(0, { type: "pickUp", loot: card, slot: 4 }); // slot 4 = bag slot 1, occupied
+    expect(r.state.loot).toHaveLength(1); // the old bandage lies there now
+    r.act(0, { type: "drop", slot: 0 });
+    expect(p.guns).toEqual([null, [0, 12]]);
+    expect(p.slot).toBe(1); // the empty active slot moved to the other gun
+    expect(r.state.loot.filter((l) => l[1] === 3)).toHaveLength(1);
+    p.items = [KIND.bandage, null, null, null];
+    r.act(0, { type: "swap", a: 3, b: 5 });
+    expect(p.items).toEqual([null, null, KIND.bandage, null]);
+    expect(() => r.act(0, { type: "swap", a: 1, b: 1 })).toThrow(GameError); // already in hand
+    expect(() => r.act(0, { type: "swap", a: 0, b: 0 })).toThrow(GameError); // empty slot
+    p.guns[0] = [3, 24];
+    r.act(0, { type: "swap", a: 0, b: 0 }); // selects the gun slot
+    expect(p.slot).toBe(0);
+    expect(() => r.act(0, { type: "swap", a: 0, b: 3 })).toThrow(GameError);
+    expect(() => r.act(0, { type: "drop", slot: 2 })).toThrow(GameError); // bare hands
+  });
+
+  it("keeps at most 400 cards: the oldest dropped card goes first", () => {
+    const r = createRig(2);
+    r.place(0, 30, 50, 0);
+    r.place(1, 50, 50);
+    for (let i = 0; i < 400; i++) r.putLoot(KIND.ammo, 5 + (i % 50), 5 + Math.floor(i / 50));
+    r.state.firstDrop = r.state.nextLoot;
+    const oldest = r.state.loot[0]?.[0] as number;
+    player(r, 0).guns = [
+      [0, 12],
+      [1, 30],
+    ];
+    const first = r.act(0, { type: "drop", slot: 0 });
+    expect(r.state.loot).toHaveLength(400);
+    // No dropped card yet besides the new one: the oldest card on the board goes.
+    expect(first).toContainEqual({ t: "take", id: oldest, by: -1 });
+    const droppedId = r.state.nextLoot - 1;
+    r.act(0, { type: "drop", slot: 1 });
+    expect(r.state.loot).toHaveLength(400);
+    expect(r.state.loot.some((l) => l[0] === droppedId)).toBe(false);
+    expect(r.state.loot.some((l) => l[0] === oldest + 1)).toBe(true);
+  });
+});
+
+describe("the box lid (S6)", () => {
+  it("fits in six minutes", () => {
+    expect(LID_CLOSED_TICK).toBeLessThanOrEqual(5 * 60 * 30);
+    expect(LID_PHASES.map((p) => p.kind).slice(0, 2)).toEqual(["warn", "shrink"]);
+  });
+
+  it("runs the whole schedule: a token in the centre and one at the edge both take lethal damage", () => {
+    const r = createRig(2);
+    // Seat 0 sits exactly where the lid ends; seat 1 in the middle of the board, which the lid
+    // leaves earlier. Both stand still. The lid closes completely, so both die.
+    r.place(0, ...finalPoint(r));
+    r.place(1, 30, 30);
+    const lidEvents: number[] = [];
+    for (let i = 0; i < 10_800 && (player(r, 0).hp > 0 || player(r, 1).hp > 0); i++) {
+      for (const e of r.step()) if (e.t === "lid") lidEvents.push(e.stage);
+    }
+    expect(player(r, 0).hp).toBeLessThanOrEqual(0);
+    expect(player(r, 1).hp).toBeLessThanOrEqual(0);
+    expect(lidEvents).toEqual(LID_PHASES.slice(1).map((_, i) => i + 1));
+    // 100 health at 25 a second is 120 ticks of closed lid.
+    expect(r.tick).toBeLessThanOrEqual(LID_CLOSED_TICK + 125);
+    expect(game.result(r.state)).not.toBeNull();
+  });
+
+  it("two motionless players at the same spot: exactly one wins, by the tie-break", () => {
+    const r = createRig(2);
+    r.place(0, ...finalPoint(r));
+    r.place(1, ...finalPoint(r));
+    for (let i = 0; i < 10_800 && !game.result(r.state); i++) r.step();
+    // They fall in the same tick with equal damage dealt: seat order decides.
+    expect(game.result(r.state)).toEqual({ winner: "p0", placements: ["p0", "p1"] });
+    expect(r.events.filter((e) => e.t === "ko")).toHaveLength(2);
+  });
+});
+
+describe("drop-in (S7)", () => {
+  it("lands everyone on the board, outside walls, with no input at all", () => {
+    for (const [map, n, data] of [
+      ["test", 8, testMap],
+      ["board", 20, board],
+    ] as const) {
+      const r = createRig(n, { map, gliding: true });
+      const landed: Event[] = [];
+      for (let i = 0; i < r.state.glideTicks + 3; i++) landed.push(...r.step());
+      expect(landed.filter((e) => e.t === "land")).toHaveLength(n);
+      for (const p of r.state.players) {
+        expect(p.gliding).toBe(false);
+        expect(isFree(data, p.x, p.y)).toBe(true);
+      }
+      const spots = r.state.players.map((p) => `${p.x},${p.y}`);
+      expect(new Set(spots).size).toBe(n); // no stacking
+      expect(minGap(r.state)).toBeGreaterThanOrEqual(1.25); // no two tokens overlap
+    }
+  });
+
+  it("tokens that hop off at the same spot, or land together at the end, stay apart and outside walls", () => {
+    for (const [map, n, data] of [
+      ["test", 8, testMap],
+      ["board", 20, board],
+    ] as const) {
+      const r = createRig(n, { map, gliding: true });
+      // Everyone hops off in the same tick, from card positions that are already spread.
+      for (let seat = 0; seat < n; seat++) r.act(seat, { type: "hopOff" });
+      expect(minGap(r.state)).toBeGreaterThanOrEqual(1.25);
+      for (const p of r.state.players) expect(isFree(data, p.x, p.y)).toBe(true);
+      // Same again with every card forced onto one point: the search spreads them out.
+      const s = createRig(n, { map, gliding: true });
+      for (const p of s.state.players) {
+        p.x = 30;
+        p.y = 30;
+      }
+      for (let seat = 0; seat < n; seat++) s.act(seat, { type: "hopOff" });
+      expect(minGap(s.state)).toBeGreaterThanOrEqual(1.25);
+      for (const p of s.state.players) expect(isFree(data, p.x, p.y)).toBe(true);
+      // Deterministic: the same start lands the same way.
+      const t = createRig(n, { map, gliding: true });
+      for (const p of t.state.players) {
+        p.x = 30;
+        p.y = 30;
+      }
+      for (let seat = 0; seat < n; seat++) t.act(seat, { type: "hopOff" });
+      expect(t.state.players.map((p) => [p.x, p.y])).toEqual(
+        s.state.players.map((p) => [p.x, p.y]),
+      );
+    }
+  });
+
+  it("hop off lands you where you are; no shooting while gliding", () => {
+    const r = createRig(3, { gliding: true });
+    player(r, 0).guns[0] = [0, 12];
+    r.run(20, [fire()]);
+    expect(r.state.bullets).toHaveLength(0);
+    expect(player(r, 0).guns[0]?.[1]).toBe(12);
+    const where = { x: player(r, 1).x, y: player(r, 1).y };
+    const events = r.act(1, { type: "hopOff" });
+    expect(events).toMatchObject([{ t: "land", seat: 1 }]);
+    expect(player(r, 1).gliding).toBe(false);
+    expect(Math.hypot(player(r, 1).x - where.x, player(r, 1).y - where.y)).toBeLessThan(3);
+    expect(player(r, 0).gliding).toBe(true);
+    expect(() => r.act(1, { type: "hopOff" })).toThrow(GameError);
+  });
+});
+
+describe("round flow (S8)", () => {
+  it("a scripted round ends with one winner, placements and dropped loot", () => {
+    const r = createRig(3, { zeroSpread: true });
+    r.place(0, 30, 50, 0);
+    r.place(1, 35, 50);
+    r.place(2, 30, 55);
+    player(r, 0).guns[0] = [4, 4];
+    player(r, 1).guns[0] = [0, 12];
+    for (let i = 0; i < 400 && !game.result(r.state); i++) {
+      r.step([fire(player(r, 1).alive ? 0 : Math.PI / 2)]);
+    }
+    expect(game.result(r.state)).toEqual({ winner: "p0", placements: ["p0", "p2", "p1"] });
+    expect(r.state.loot.some((l) => l[1] === 0)).toBe(true); // the Pea Pistol of the first KO
+    expect(player(r, 1).guns).toEqual([null, null]);
+    expect(game.spectate?.(r.state, "p1")).toEqual(["p0"]);
+    expect(game.spectate?.(r.state, "p0")).toBeNull();
+  });
+
+  it("the last two falling in one tick: more damage dealt wins, then seat order", () => {
+    const a = createRig(2);
+    for (const p of a.state.players) p.hp = 0;
+    player(a, 1).dealt = 30;
+    a.step();
+    expect(game.result(a.state)).toEqual({ winner: "p1", placements: ["p1", "p0"] });
+
+    const b = createRig(2);
+    for (const p of b.state.players) p.hp = 0;
+    b.step();
+    expect(game.result(b.state)).toEqual({ winner: "p0", placements: ["p0", "p1"] });
+  });
+
+  it("two finalists who both swing in one tick: both swings count, more damage dealt wins", () => {
+    const r = createRig(2);
+    r.place(0, 30, 50, 0);
+    r.place(1, 30.6, 50, Math.PI); // close enough to stay in reach after the knock-back
+    player(r, 0).hp = 15;
+    player(r, 1).hp = 10;
+    r.act(0, { type: "melee" }); // takes seat 1 to 0 health (10 dealt)
+    r.act(1, { type: "melee" }); // still counts: takes seat 0 to below 0 (15 dealt)
+    expect(r.state.over).toBe(false); // nothing is settled between ticks
+    r.step();
+    expect(r.state.over).toBe(true);
+    expect(player(r, 1).place).toBe(1);
+    expect(player(r, 0).place).toBe(2);
+  });
+
+  it("a stationary aim of exactly 0 (due east) turns the token", () => {
+    const r = createRig(2);
+    r.place(0, 30, 50, Math.PI / 2);
+    r.place(1, 50, 50);
+    r.step([walk(0, 0, 0)]);
+    expect(player(r, 0).aim).toBe(0);
+    r.place(0, 30, 50, Math.PI / 2);
+    r.step(); // no sample at all: the old aim stays
+    expect(player(r, 0).aim).toBeCloseTo(Math.PI / 2, 3);
+  });
+
+  it("playerGone knocks out once and keeps the earlier placement", () => {
+    const r = createRig(3);
+    // A live leave is queued and settled at the end of the next tick, like every knock-out.
+    expect(r.gone(1)).toEqual([]);
+    expect(r.gone(1)).toEqual([]);
+    expect(r.step().filter((e) => e.t === "ko")).toEqual([{ t: "ko", seat: 1, place: 3 }]);
+    expect(game.result(r.state)).toBeNull();
+    expect(game.spectate?.(r.state, "p1")).toEqual(["p0", "p2"]);
+    r.gone(2);
+    r.step();
+    expect(player(r, 1).place).toBe(3);
+    expect(game.result(r.state)).toEqual({ winner: "p0", placements: ["p0", "p2", "p1"] });
+    r.gone(0);
+    expect(r.step()).toEqual([]); // the round is decided
+  });
+
+  it("a third player leaving between two same-tick swings does not decide which swing counts", () => {
+    const outcome = (leaveFirst: boolean) => {
+      const r = createRig(3);
+      r.place(0, 30, 50, 0);
+      r.place(1, 30.6, 50, Math.PI);
+      r.place(2, 80, 80);
+      player(r, 0).hp = 15;
+      player(r, 1).hp = 10;
+      if (leaveFirst) r.gone(2);
+      r.act(0, { type: "melee" }); // takes seat 1 to 0 health (10 dealt)
+      if (!leaveFirst) r.gone(2);
+      r.act(1, { type: "melee" }); // still counts: takes seat 0 below 0 (15 dealt)
+      expect(r.state.over).toBe(false);
+      r.step();
+      return game.result(r.state);
+    };
+    expect(outcome(true)).toEqual({ winner: "p1", placements: ["p1", "p0", "p2"] });
+    expect(outcome(false)).toEqual(outcome(true));
+  });
+
+  it("two seats claiming one card: both are answered, the lower seat gets it, the other is told", () => {
+    const r = createRig(2);
+    r.place(0, 30, 50, 0);
+    r.place(1, 30.2, 50, 0);
+    const card = r.putLoot(KIND.rulebook, 30.1, 50);
+    r.act(1, { type: "pickUp", loot: card, slot: 2 }); // registered ("accepted")
+    r.act(0, { type: "pickUp", loot: card, slot: 2 });
+    const events = r.step();
+    expect(player(r, 0).melee).toBe(KIND.rulebook);
+    expect(player(r, 1).melee).not.toBe(KIND.rulebook);
+    expect(events).toContainEqual({ t: "claimLost", seat: 1, loot: card });
+    expect(events.filter((e) => e.t === "claimLost")).toHaveLength(1);
+  });
+
+  it("a tapped trigger (a shot with fire released) fires once and still obeys cooldown and magazine", () => {
+    const r = createRig(2, { zeroSpread: true });
+    r.place(0, 30, 50, 0);
+    r.place(1, 60, 80);
+    player(r, 0).guns[0] = [1, 30];
+    const shot = { x: 30, y: 50, aim: 0, from: 0, to: 0, frac: 0 };
+    const tap = (): void => {
+      r.step([{ x: 0, y: 0, aim: 0, fire: false }], [[shot]]);
+    };
+    tap();
+    expect(player(r, 0).guns[0]?.[1]).toBe(29);
+    tap(); // inside the cooldown: nothing
+    expect(player(r, 0).guns[0]?.[1]).toBe(29);
+    r.step();
+    r.step();
+    expect(player(r, 0).guns[0]?.[1]).toBe(29);
+  });
+
+  it("playersGone: the last two alive both missing, the list order decides nothing", () => {
+    for (const order of [
+      [0, 1],
+      [1, 0],
+    ] as const) {
+      const r = createRig(2);
+      player(r, 1).dealt = 30;
+      const ids = order.map((seat) => `p${seat}`.padEnd(2, "x"));
+      game.playersGone?.(r.state, r.scratch, ids, {
+        tick: 0,
+        random: createRandom(1),
+        seats: ids,
+        emit: (e) => r.events.push(e),
+      });
+      expect(game.result(r.state)).toEqual({ winner: "p1", placements: ["p1", "p0"] });
+      expect(r.events.filter((e) => e.t === "ko")).toHaveLength(2);
+    }
+  });
+
+  it("a dropped seat stands still and can be hit", () => {
+    const r = createRig(2, { zeroSpread: true });
+    r.place(0, 30, 50, 0);
+    r.place(1, 35, 50);
+    player(r, 0).guns[0] = [4, 4];
+    r.disconnected.add(1);
+    r.run(10, [fire(), walk(1, 0, 3)]);
+    expect(player(r, 1).x).toBe(35);
+    expect(player(r, 1).hp).toBe(30);
+  });
+
+  it("applying a round's events to a copy of the Start state gives the host's loot and inventories", () => {
+    const r = createRig(3, { zeroSpread: true });
+    r.place(0, 30, 50, 0);
+    r.place(1, 35, 50);
+    r.place(2, 55, 5);
+    player(r, 1).bag = true;
+    player(r, 1).items = [KIND.bandage, null, null, null];
+    player(r, 1).guns[0] = [1, 30];
+    player(r, 0).guns[0] = [4, 4];
+    r.putLoot(KIND.ammo, 30.3, 50);
+    r.putLoot(KIND.armour3, 29.8, 50);
+    const gun = r.putLoot(4, 31, 50, 4);
+    r.putLoot(KIND.bandage, 55, 6);
+    const start = structuredClone(r.state);
+    const guest = structuredClone(start);
+    // Host play: walk over cards, pick up, drop, use, shoot to a KO, then let the lid move.
+    r.step();
+    r.act(0, { type: "pickUp", loot: gun, slot: 1 });
+    r.step(); // the claim is taken at the start of this tick
+    r.act(0, { type: "drop", slot: 1 });
+    player(r, 1).hp = 50;
+    r.act(1, { type: "use", slot: 0 });
+    for (let i = 0; i < 200 && player(r, 1).alive; i++) r.step([fire(), undefined, walk(0, 0)]);
+    r.run(1500);
+    expect(r.events.some((e) => e.t === "lid")).toBe(true);
+    for (const e of r.events) applyEventTo(guest, e);
+    expect(guest.loot).toEqual(r.state.loot);
+    expect(guest.nextLoot).toBe(r.state.nextLoot);
+    expect(kinds(guest)).toEqual(kinds(r.state));
+    const pick = (s: State) =>
+      s.players.map((p) => [p.alive, p.place, p.armour, p.melee, p.bag, p.items, p.slot]);
+    expect(pick(guest)).toEqual(pick(r.state));
+    expect([guest.lid.n, guest.over]).toEqual([r.state.lid.n, r.state.over]);
+    expect(start.loot).not.toEqual(r.state.loot); // the copy really was the Start state
+  });
+
+  /** The largest allowed round: 20 seats, 200 bullets in flight, 400 cards, everything at its widest. */
+  function biggestRound(idLength: number) {
+    const r = createRig(20, { map: "board", idLength, keepLoot: false });
+    const rnd = createRandom(99);
+    const s = r.state;
+    const rp = (max: number) => Math.round(rnd.next() * max * 1000) / 1000;
+    for (const p of s.players) {
+      Object.assign(p, {
+        x: rp(240),
+        y: rp(240),
+        aim: -2.512,
+        hp: 99.9667,
+        armour: 3,
+        guns: [
+          [4, 4],
+          [3, 24],
+        ],
+        slot: 1,
+        melee: KIND.rulebook,
+        bag: true,
+        items: [12, 12, 12, 12],
+        ammo: 150,
+        reloadAt: 10_799,
+        nextFire: 10_799,
+        nextMelee: 10_799,
+        dealt: 1234.5678,
+        place: 0,
+        gliding: false,
+      });
+    }
+    for (let i = 0; i < 200; i++) {
+      s.bullets.push([rp(240), rp(240), -2.5123, 10_000 + i, 4, i % 20]);
+    }
+    for (let i = 0; i < 400; i++) {
+      s.nextLoot++;
+      s.loot.push([10_000 + i, i % 5, rp(240), rp(240), 24]);
+    }
+    const save = {
+      f: 1,
+      round: 123_456,
+      tick: 10_799,
+      rng: 4_294_967_295,
+      seats: s.ids,
+      game: s,
+      batch: 99_999,
+      acts: Object.fromEntries(
+        s.ids.map((id) => [id, { n: 99_999, ok: false, error: "Too far away" }]),
+      ),
+    };
+    return { save, state: s };
+  }
+
+  const size = (v: unknown) => new TextEncoder().encode(JSON.stringify(v)).length;
+
+  it("the biggest game (20 players, 200 bullets, 400 cards) saves under 32,000 bytes", () => {
+    // 32-character ids: wider than the relay's (`p` + 10 symbols), so the round alone has room.
+    const { save, state } = biggestRound(32);
+    const snapBytes = size(
+      game.snapshot(state, game.createScratch(state, { tick: 0, seats: state.ids })),
+    );
+    console.log(`biggest game: save ${size(save)} bytes, snapshot ${snapBytes} bytes`);
+    expect(size(save)).toBeLessThan(32_000);
+    expect(snapBytes).toBeLessThan(1_500);
+  });
+
+  it("the whole commit of the biggest game, session envelope included, stays under 32,000", () => {
+    // The relay's own id length; names at the 32-character limit; acks for every seat. A driver
+    // commit carries no view entries: a changed roster is sent apart.
+    const { save, state } = biggestRound(11);
+    const players = state.ids.map((id, i) => ({
+      id,
+      name: `${"Player".padEnd(30, "x")}${String(i).padStart(2, "0")}`,
+    }));
+    const message = realtimeCommitMessage(game, save as never, {
+      players,
+      config: { map: "board" },
+      epoch: 99_999,
+      seq: 9_999_999,
+    }) as { out: unknown[] };
+    const commit = size(message);
+    console.log(`biggest game: commit ${commit} bytes (out ${size(message.out)})`);
+    expect(commit).toBeGreaterThan(size(save));
+    expect(commit).toBeLessThan(MAX_SAVE_BYTES);
+  });
+
+  it("the worst legal commit (20 names of 32 three-byte characters, MAX_REJECTS refusals per seat) stays under 32,000 bytes with margin", () => {
+    const { save, state } = biggestRound(11);
+    const players = state.ids.map((id, i) => ({
+      id,
+      // 32 CJK characters: 96 bytes in UTF-8, so a name's string length understates its size.
+      name: `${"漢".repeat(31)}${i % 2 === 0 ? "字" : "語"}`,
+    }));
+    expect(new TextEncoder().encode(players[0]?.name ?? "").length).toBe(96);
+    const message = realtimeCommitMessage(game, save as never, {
+      players,
+      config: { map: "board" },
+      epoch: 99_999,
+      seq: 9_999_999,
+      rejects: MAX_REJECTS,
+      // The longest refusal text any rule can give.
+      rejectText: "Not possible right now",
+    }) as { out: unknown[] };
+    const commit = size(message);
+    console.log(`worst legal commit: ${commit} bytes (out ${size(message.out)})`);
+    expect(message.out).toEqual([]);
+    expect(commit).toBeLessThan(MAX_SAVE_BYTES - 1_000);
+  });
+
+  it("is deterministic: the same seed and inputs give the same state", () => {
+    const run = () => {
+      const r = createRig(4, { keepLoot: true, gliding: true });
+      for (let i = 0; i < 300; i++) r.step([walk(1, 0, 0.3), fire(1), walk(0, 1, 2)]);
+      return JSON.stringify([r.state, r.events]);
+    };
+    expect(run()).toBe(run());
+  });
+});

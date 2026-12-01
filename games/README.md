@@ -40,7 +40,7 @@ supplies rooms, lobby, ready/start, host migration, reconnects and timers. Read
 - Face-down cards use `CardBack` from `@games/react`; the site mark is `Logo`. Do not draw your own.
 - End a game with `GameOver` from `@games/react`: a paper slip with your headline, optional detail as children, and the owner's "Back to lobby" button.
 - Import only `@games/game` and `@games/react`. Never `@games/protocol`, `@games/relay-core`,
-  `@games/net` or another game.
+  `@games/net` or another game. A real-time game may also import `@games/realtime`.
 - `Board` gets `view`, never `state`. `act()` rejects with `GameError` and the shell already shows
   it, so use `act(...).catch(() => {})` unless you need to react.
 - Time in the UI comes from `serverNow()`, not `Date.now()`.
@@ -61,3 +61,117 @@ session call hangs because nothing is delivered until the table settles.
 4. Kill the host after every move (`table.killHost()` then `table.reconnect(oldHost)`) and assert
    the game still finishes with the same result.
 5. Deadlines, if any: `table.advance(ms)` fires `onDeadline`.
+
+## Adding a real-time game
+
+For games where players act continuously (movement, shooting), not in turns. Read the
+"Real-time games" section of `docs/architecture.md` first, then `docs/realtime-contract.md`.
+The worked example is `games/boxed-in`. Start from `games/tic-tac-toe` for the package files
+(`package.json`, `tsconfig.json`), then add `"@games/realtime": "*"` to its dependencies.
+
+### Files
+
+| File            | What                                                                                                                                                                |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/game.ts`   | One `defineRealtimeGame` export. Pure rules. Keep `exports["./game"]` in `package.json`.                                                                            |
+| `src/worker.ts` | Two lines: `import { game } from "./game"; runRealtimeWorker(game);` (`runRealtimeWorker` is from `@games/realtime`).                                               |
+| `src/Board.tsx` | `"use client"`. The canvas board. Props `RealtimeBoardProps<...>` from `@games/realtime`.                                                                           |
+| `src/module.ts` | The `RealtimeGameModule` the site mounts: `kind: "realtime"`, `definition`, `title`, `description`, `Board`, `createWorker`, optional `Settings` and `Preferences`. |
+| `src/index.ts`  | Exports the module (and `game`).                                                                                                                                    |
+
+`createWorker` must be written exactly like this, in a file next to `worker.ts`, so the
+bundler finds the worker:
+
+```ts
+createWorker: () => new Worker(new URL("./worker.ts", import.meta.url), { type: "module" }),
+```
+
+### The definition
+
+`defineRealtimeGame<State, Controls, Action, Config, Snapshot, Event, Scratch>({ ... })`.
+`id`, `version`, `minPlayers`, `maxPlayers` (at most 20), `defaultConfig` and `neutralControls`
+are plain fields; `validateConfig` is optional. The hooks:
+
+| Hook                       | One line                                                                                                                                         |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `setup`                    | Builds the round's `State` at Start from `players` (seat order), `config`, `random`, `round`.                                                    |
+| `createScratch`            | Builds host-only data (for example position history) from a state, at Start and on a new host. Never saved.                                      |
+| `tick`                     | One fixed step (1/30 s). Gets one `TickInput` per seat (controls, shots, connected). Must not throw.                                             |
+| `action`                   | One one-off action (pick up, melee). Throw `GameError` to refuse. Check everything before the first change.                                      |
+| `playerGone`               | A player left or was kicked: knock them out. Called at most once per player per round.                                                           |
+| `playersGone` (optional)   | Same, for all missing seats at once after a host change, so the seat order decides nothing.                                                      |
+| `result`                   | `null` while the round runs, else `{ winner, placements }`. Checked after every tick, action and `playerGone`.                                   |
+| `snapshot`                 | The shared 15-a-second message: positions, aim, shots since the last one. Aim for 1,500 bytes at 20 players.                                     |
+| `applyEvent`               | Guests apply each event the rules emitted (`ctx.emit`) to their copy: inventory, loot, knock-outs. Write one for every event.                    |
+| `predict` (optional)       | Own movement: from your pose in the snapshot, replay your unhandled controls against the page's copy of the round. Returns a position or `null`. |
+| `spectate` (optional)      | Who a knocked-out viewer may follow, in switching order; `null` while the viewer still plays.                                                    |
+| `parseControls` (optional) | Checks untrusted controls from a guest; `null` drops the sample. Default: accept as is.                                                          |
+| `parseAction` (optional)   | Checks an untrusted action; throw `GameError` to refuse. Default: needs a string `type`.                                                         |
+
+### Rules
+
+- Pure and deterministic: no `Math.random()`, `Date.now()`, timers or I/O. Use `ctx.random`
+  and `ctx.tick`.
+- Mutate `state` and `scratch` in place. The worker does not copy them.
+- Validate before the first change. A `GameError` thrown after a change leaves that change.
+- State, Controls, Action, Config, Snapshot and Event are plain JSON.
+- Events are things that are not in the snapshot. Controls are what is held now, not a history.
+- Bump `version` when State, Controls, Action, Snapshot or Event change shape.
+- Sizes: the whole encoded save and the whole full-game message must each stay under 32,000
+  bytes. A snapshot should stay near 1,500 bytes at the largest room. Bound everything that
+  grows (Boxed In caps bullets at 200 and loot at 400).
+- Import `@games/game`, `@games/react` and `@games/realtime` only.
+
+### What the Board gets
+
+`RealtimeBoardProps`: `handle`, `view`, `me`, `players`, `config`, `phase`, `isOwner`,
+`backToLobby()`, `leave()`, `serverNow()`.
+
+| Call                           | Use                                                                                                                                                                                        |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `handle.setControls(c, shot?)` | Whenever input changes. Pass the muzzle `{ x, y, aim }` on firing samples. Send neutral controls on blur and pointer cancel.                                                               |
+| `handle.act(action, shot?)`    | A one-off action. Resolves `{ outcome: "accepted" \| "refused" \| "cancelled", message? }`. Pass `shot` for a melee swing.                                                                 |
+| `handle.frame()`               | Call once per animation frame. Gives `latest`, `shown` (draw others from `shown.from` to `shown.to` at `shown.frac`), `predicted` (your token), `events` (drained), `restored` and `game`. |
+| `handle.follow(target)`        | Spectate: a player id or `"next"`.                                                                                                                                                         |
+| `view`                         | Low rate: round, your seat, result, `overlay`, `inputEnabled`, `spectate`. Use it for HUD and overlays, never per frame.                                                                   |
+
+When `frame.restored` is true, clear every effect, smoothing and animation. Never put frames
+in React state. The shell mounts the board with its own handle and ends it on unmount; do not
+create a session yourself. Sound: read `useSound()` from `@games/react`; play nothing while it
+is off. The shell shows the toggle in the lobby.
+
+### Tests
+
+Two levels:
+
+1. **The pure rules**, by calling the definition directly (`game.setup`, `game.tick`,
+   `game.action`, `game.result`). `games/boxed-in/src/testing.ts` is a small rig for this. Write
+   expected numbers by hand.
+2. **The whole runtime**, with `createRealtimeTable(game, { players: n })` from
+   `@games/realtime/testing`: simulated players on one fake clock. `await table.start()`,
+   `table.setControls(i, controls)`, `await table.act(i, action)`, `await table.ticks(n)`,
+   `table.game(i)` (a player's copy), `table.hostGame()`, `table.savedGame()`,
+   `await table.killHost()`, `await table.reload(i)`, `table.freeze(i)`,
+   `await table.restart()`, `await table.backToLobby()`.
+
+Required tests for a real-time game:
+
+1. A full round to the end through the table: right winner, `phase` "ended".
+2. Kill the host during play (`killHost`): everyone ends on the same game, at most 0.5 s
+   (15 ticks) replayed, and the round still finishes.
+3. Reload a guest and reload the host (`reload`): same seat, same game.
+4. Refused actions: knocked-out actor, item not held, action after the end.
+5. Every event has an `applyEvent`: applying a round's batches to its Start copy equals the host.
+
+### Register it in the web app
+
+Same three places as a turn-based game: `apps/web/src/catalog.ts`, `apps/web/src/games.ts`
+(`() => import("@games/<name>").then((m) => m.<module>)`) and `apps/web/app/Cover.tsx`. Then:
+
+- Add `@games/<name>` to `apps/web/package.json` and run `npm install`.
+- Add `@games/<name>` and `@games/realtime` to `transpilePackages` in
+  `apps/web/next.config.ts`. This is what lets Turbopack bundle the worker: it bundles
+  `new Worker(new URL("./worker.ts", import.meta.url), { type: "module" })` from the
+  transpiled package, in dev and in the static export.
+- Add the id to the relay's `ALLOWED_GAMES` last, and only as `docs/deployment.md` says
+  ("Enabling Boxed In").

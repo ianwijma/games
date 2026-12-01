@@ -1,0 +1,154 @@
+/**
+ * Messages between guests and the host during a real-time round (plan R7–R9). They travel as
+ * the `d` of a relay `send`. Field names are short because controls go 30 times a second and
+ * snapshots 15. Every message has `k`; "act" and "view" belong to the session core.
+ *
+ * Common fields:
+ * - `r` round id (RoundState.round). Anything for another round is ignored.
+ * - `e` host epoch the sender believes in. The host drops guest messages for another epoch;
+ *   guests drop host messages unless `from` is the host the relay names and `e` is its epoch.
+ *
+ * The sender is always the relay's `from`, never a payload field.
+ */
+import type { PlayerId } from "@games/game";
+import type { RoundState, ShotTiming } from "./types";
+
+// -- guest -> host -----------------------------------------------------------
+
+/** Current held controls. Volatile, 30 a second; the host applies its own directly. */
+export interface ControlsMessage<Controls> {
+  k: "c";
+  r: number;
+  e: number;
+  /**
+   * Input generation: the relay-clock ms at which this page's connection last opened. Only grows,
+   * also across a reload. A higher one than the host knows resets the seat's sequence.
+   */
+  g: number;
+  /** Sequence within the generation, from 1. The host ignores doubles, older and future ones. */
+  n: number;
+  /** Relay-clock ms the sample was taken. Hold expiry is measured from this. */
+  t: number;
+  /** 1 if the tab is in front (visible and focused). Stale after IN_FRONT_STALE_MS. */
+  f: 0 | 1;
+  c: Controls;
+  /** Present on a firing sample (R10). */
+  s?: ShotTiming;
+  /** 1 when `c` is the neutral stand-in sent while input is off, not what the player holds. */
+  z?: 1;
+}
+
+/**
+ * A one-off action. Reliable, retried with the same `n` until answered; at most one outstanding
+ * per player, at most MAX_ACTIONS_PER_SECOND sent including retries. Its id is (`r`, `n`). The
+ * host accepts any `n` above the stored one (numbers may be skipped) and answers a repeat with
+ * the stored verdict.
+ */
+export interface ActionMessage<Action> {
+  k: "a";
+  r: number;
+  e: number;
+  /** Action number within the round, from 1. */
+  n: number;
+  a: Action;
+  /** Present on a melee swing, also on a resend. */
+  s?: ShotTiming;
+}
+
+/** Asks for one full-game copy (gap in batch numbers, unknown round). The host merges repeats. */
+export interface RequestFullMessage {
+  k: "rf";
+  /** Round the guest has, or null. */
+  r: number | null;
+  /** Last batch number it applied (0 = none). */
+  b: number;
+}
+
+/**
+ * "I am here": sent to "host" about once a second (HERE_EVERY_MS) by a device in the foreground
+ * that waits for a host or for the full game, also when knocked out. The relay counts it as a sign
+ * of life (plan R4); the host ignores it.
+ */
+export interface HereMessage {
+  k: "here";
+}
+
+export type GuestMessage<Controls, Action> =
+  | ControlsMessage<Controls>
+  | ActionMessage<Action>
+  | RequestFullMessage
+  | HereMessage;
+
+// -- host -> guests ----------------------------------------------------------
+
+/** One shared snapshot. Volatile, to "all", every SNAPSHOT_EVERY ticks. Guests keep only newer ticks. */
+export interface SnapshotMessage<Snapshot> {
+  k: "s";
+  r: number;
+  e: number;
+  /** Tick the snapshot shows. */
+  t: number;
+  /**
+   * Last handled control sequence per seat (index = seat), 0 if none in the current generation.
+   * A guest drops its own predicted samples up to this number.
+   */
+  a: number[];
+  /** The game's snapshot, shots fired since the previous one included. */
+  d: Snapshot;
+}
+
+/** The answer to one action. */
+export interface Verdict {
+  /** Player who sent it. */
+  p: PlayerId;
+  /** Action number. */
+  n: number;
+  ok: boolean;
+  /** Refusal message. */
+  m?: string;
+}
+
+/**
+ * Events and action answers since the previous batch. Reliable, to "all", at most one per
+ * snapshot interval, numbered from 1 per round. A guest applies each number once, in order; a gap
+ * makes it send `rf`.
+ */
+export interface BatchMessage<Event> {
+  k: "b";
+  r: number;
+  e: number;
+  /** Batch number. */
+  b: number;
+  /** Events in order, each with the tick it happened on. */
+  ev: [tick: number, event: Event][];
+  v: Verdict[];
+}
+
+/**
+ * The whole round: "this is the game now". Reliable. One shared copy to "all" at every Start and
+ * after a host change; one copy to a single device on join, rejoin, a batch gap or `rf`. A device
+ * installs it whole, also when round or tick go backwards, clears prediction, smoothing and
+ * effects, then applies batches from `s.batch + 1`. Controls from a device are accepted only
+ * after it was sent one.
+ */
+export interface FullGameMessage<State> {
+  k: "f";
+  e: number;
+  /** 1 = a restore (no effects replay). 0 only for the copy sent at Start. */
+  x: 0 | 1;
+  /** Includes round, tick, seats, the last batch number and every seat's last action and verdict. */
+  s: RoundState<State>;
+}
+
+export type HostMessage<State, Snapshot, Event> =
+  | SnapshotMessage<Snapshot>
+  | BatchMessage<Event>
+  | FullGameMessage<State>;
+
+export type RealtimeMessage<State, Controls, Action, Snapshot, Event> =
+  | GuestMessage<Controls, Action>
+  | HostMessage<State, Snapshot, Event>;
+
+/** Every `k` used here; the session core forwards these to the real-time driver. */
+export const REALTIME_KINDS = ["c", "a", "rf", "here", "s", "b", "f"] as const;
+export type RealtimeKind = (typeof REALTIME_KINDS)[number];

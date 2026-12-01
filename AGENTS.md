@@ -23,13 +23,15 @@ multiplayer game quick to build. npm workspaces, Turborepo, TypeScript.
 | `packages/relay-core` | Rooms, host election, checkpoints. Pure logic. | protocol             |
 | `packages/net`        | Client connection, reconnect, transports       | protocol, relay-core |
 | `packages/game`       | `defineGame`, turn-based runtime, test harness | net                  |
-| `packages/react`      | `GameShell` (entry, lobby), hooks              | game                 |
+| `packages/realtime`   | `defineRealtimeGame`, tick loop, snapshots     | game, net            |
+| `packages/react`      | `GameShell` (entry, lobby), hooks              | game, realtime       |
 | `games/*`             | One package per game                           | game, react          |
 | `apps/relay`          | Node WebSocket server around relay-core        | relay-core           |
 | `apps/web`            | The site. Next.js static export.               | react, games         |
 
 Imports go down this table only. A game imports `@games/game` and
-`@games/react`, nothing else from the workspace, and never another game.
+`@games/react`, nothing else from the workspace, and never another game. A
+real-time game may also import `@games/realtime`.
 
 ## Commands
 

@@ -1,0 +1,298 @@
+/**
+ * The rules side of a real-time game (plan R5, used by S1–S8).
+ *
+ * Rules are pure and deterministic. They run at a fixed step of 1/30 s inside a worker on the
+ * host's device. No `Math.random()`, `Date.now()`, timers or I/O anywhere in a definition: use
+ * `ctx.random` and `ctx.tick`. State, Controls, Action, Config, Snapshot and Event are plain JSON.
+ */
+import type { PlayerId, Random } from "@games/game";
+
+// -- timing ------------------------------------------------------------------
+
+/** Simulation steps per second. */
+export const TICK_RATE = 30;
+/** Length of one step, ms. */
+export const TICK_MS = 1000 / TICK_RATE;
+/** One shared snapshot (and at most one event batch) every this many ticks: 15 a second. */
+export const SNAPSHOT_EVERY = 2;
+/** The host commits the whole round every this many ticks (233 ms, about 4.3 a second). */
+export const SAVE_EVERY = 7;
+/** The host never sends or plays game time more than this past the last save the relay confirmed. */
+export const MAX_AHEAD_MS = 500;
+/** `MAX_AHEAD_MS` in ticks. */
+export const MAX_AHEAD_TICKS = 15;
+/** Held movement and fire end this long after the newest control sample, by sample age. */
+export const CONTROL_HOLD_MS = 250;
+/** After a stall the loop runs at most this many ticks at once; a longer gap is not simulated. */
+export const MAX_CATCHUP_TICKS = 5;
+/** One-off actions a player may send per second, retries included. */
+export const MAX_ACTIONS_PER_SECOND = 10;
+/** Guests send controls this often per second. */
+export const CONTROLS_PER_SECOND = 30;
+/** The host treats a guest's "my tab is in front" flag as stale after this long. */
+export const IN_FRONT_STALE_MS = 1000;
+/** A foreground device waiting for a host or a full game sends "I am here" this often. */
+export const HERE_EVERY_MS = 1000;
+/** How much position history the host keeps for lag compensation. */
+export const HISTORY_MS = 500;
+/** Other players are drawn this far behind the newest received snapshot. */
+export const INTERPOLATION_DELAY_MS = 100;
+/** Seats in a real-time room. */
+export const MAX_SEATS = 20;
+
+// -- sizes -------------------------------------------------------------------
+
+/** Encoded size of a whole `commit` message (the save), bytes. */
+export const MAX_SAVE_BYTES = 32_000;
+/** Encoded size of a whole full-game message, bytes. */
+export const MAX_FULL_GAME_BYTES = 32_000;
+/** Target size of one snapshot for 20 players, bytes. Not enforced; checked in P2. */
+export const SNAPSHOT_TARGET_BYTES = 1_500;
+
+// -- the saved round ---------------------------------------------------------
+
+/** The last handled action of one seat and its verdict. Saved, so a retry learns the answer. */
+export interface ActionRecord {
+  /** Action number within the round. */
+  n: number;
+  ok: boolean;
+  /** Refusal message (from GameError) when `ok` is false. */
+  error?: string;
+}
+
+/**
+ * Everything about a running round: what the host saves every `SAVE_EVERY` ticks and what the
+ * full-game message carries. The runtime owns these fields; the game owns `game`.
+ */
+export interface RoundState<S> {
+  /** Format of this envelope. */
+  f: 1;
+  /** Round id: the seq of the commit that started it (see DriverSetup.round). */
+  round: number;
+  /** Ticks simulated so far. Tick 0 is the state `setup` returned. */
+  tick: number;
+  /** State of the seeded generator behind `ctx.random`. */
+  rng: number;
+  /** The round's players in seat order, fixed at Start. A seat index is a position here. */
+  seats: PlayerId[];
+  /** The game's own state. */
+  game: S;
+  /** Number of the last event batch whose events this state already contains (0 = none). */
+  batch: number;
+  /** Per player: last handled action and its verdict. */
+  acts: Record<PlayerId, ActionRecord>;
+}
+
+// -- shot timing (R10, S4) ---------------------------------------------------
+
+/** Muzzle position and aim as drawn on the shooter's screen. The board passes this when firing. */
+export interface Muzzle {
+  /** World units. */
+  x: number;
+  y: number;
+  /** Radians, in the game's own convention. */
+  aim: number;
+}
+
+/**
+ * What the shooter was shown when firing or swinging. Sent with every firing control sample and
+ * every melee action, also on a resend. The host rewinds targets to `from`..`to` at `frac`.
+ */
+export interface ShotTiming extends Muzzle {
+  /** Older of the two snapshot ticks being shown. */
+  from: number;
+  /** Newer of the two snapshot ticks being shown. */
+  to: number;
+  /** How far between them, 0..1. */
+  frac: number;
+}
+
+/** One seat's input for one tick. */
+export interface TickInput<Controls> {
+  player: PlayerId;
+  seat: number;
+  /**
+   * Held controls: the newest valid sample if younger than `CONTROL_HOLD_MS` (by sample time),
+   * else `neutralControls`. Neutral while disconnected and after a host change or restore until a
+   * fresh sample arrives.
+   */
+  controls: Controls;
+  /**
+   * True when `controls` is a real, current sample (also one that happens to equal the neutral
+   * value); false when it stands in for none: expired, disconnected, or not yet received. Optional
+   * so hand-built inputs in tests keep working: absent means "treat the controls as given".
+   */
+  fresh?: boolean;
+  /** Timing of each firing sample handled since the previous tick, oldest first. Usually 0 or 1. */
+  shots: ShotTiming[];
+  /** The relay says the seat is connected. A dropped seat's token stands still and can be hit. */
+  connected: boolean;
+}
+
+// -- contexts ----------------------------------------------------------------
+
+export interface RealtimeContext<Event> {
+  /** The tick being simulated (state.tick + 1 inside `tick`; the current tick elsewhere). */
+  readonly tick: number;
+  /** Seeded; its state is saved as `RoundState.rng`. */
+  readonly random: Random;
+  /** Seat order of the round. */
+  readonly seats: readonly PlayerId[];
+  /**
+   * Records an event for this tick. Events are things not in snapshots (loot taken, inventory,
+   * knock-out, lid stage, winner). They go to every device in the next numbered reliable batch and
+   * guests apply them with `applyEvent`.
+   */
+  emit(event: Event): void;
+}
+
+export interface ActionContext<Event> extends RealtimeContext<Event> {
+  /** Shot timing sent with the action (melee swing), else null. */
+  readonly timing: ShotTiming | null;
+}
+
+export interface RealtimeSetup<Config> {
+  /** Seat order, fixed for the round. */
+  players: { id: PlayerId; name: string }[];
+  config: Config;
+  /** Seeded from the session's generator. */
+  random: Random;
+  /** Round id. */
+  round: number;
+}
+
+/** How a round ended. */
+export interface RealtimeResult {
+  winner: PlayerId | null;
+  /** Every seat, best first; `placements[0]` is the winner. */
+  placements: PlayerId[];
+}
+
+/** A position, world units. */
+export interface Point {
+  x: number;
+  y: number;
+}
+
+// -- the definition ----------------------------------------------------------
+
+/**
+ * A real-time game. Mutate `state` and `scratch` in place: the worker owns them and does not copy.
+ * `tick` must not throw. `action` must check everything before its first change: a GameError
+ * thrown after a change leaves that change in place.
+ *
+ * Generic parameters: State (the game's part of the round), Controls (held input, sampled 30/s),
+ * Action (one-off commands), Config (lobby settings), Snapshot (the shared 15/s message), Event
+ * (reliable changes), Scratch (host-only, never saved).
+ */
+export interface RealtimeGameDefinition<
+  State,
+  Controls,
+  Action extends { type: string },
+  Config = Record<string, never>,
+  Snapshot = unknown,
+  Event = unknown,
+  Scratch = unknown,
+> {
+  /** Lowercase letters, digits and dashes. */
+  id: string;
+  /** Bump when State, Controls, Action, Snapshot or Event change shape. */
+  version: number;
+  minPlayers: number;
+  /** At most `MAX_SEATS`. */
+  maxPlayers: number;
+  defaultConfig: Config;
+  validateConfig?(config: unknown): Config;
+
+  /** Controls of a player with nothing pressed. Used when a sample is stale, on drop and restore. */
+  neutralControls: Controls;
+  /** Checks untrusted controls from a guest; null drops the sample. Default: accept as-is. */
+  parseControls?(raw: unknown): Controls | null;
+  /** Checks an untrusted action; throw GameError to refuse it. Default: needs a string `type`. */
+  parseAction?(raw: unknown): Action;
+
+  /** Builds the round at Start. */
+  setup(ctx: RealtimeSetup<Config>): State;
+  /**
+   * Builds the host-only scratch (lag-compensation history) from a state: at Start, and on a new
+   * host from the restored state, which fills its history with the restored positions.
+   */
+  createScratch(state: State, ctx: { tick: number; seats: readonly PlayerId[] }): Scratch;
+  /** One fixed step. `inputs` has one entry per seat, in seat order. */
+  tick(
+    state: State,
+    scratch: Scratch,
+    inputs: readonly TickInput<Controls>[],
+    ctx: RealtimeContext<Event>,
+  ): void;
+  /** A one-off action (pick up, swap, use, drop, reload, hop off, melee). Throw GameError to refuse. */
+  action(
+    state: State,
+    scratch: Scratch,
+    actor: PlayerId,
+    action: Action,
+    ctx: ActionContext<Event>,
+  ): void;
+  /**
+   * The player left or was kicked: knock them out. Called at most once per player per round, also
+   * by a new host for seats missing from the relay (all missing seats first, then `result`).
+   */
+  playerGone(state: State, scratch: Scratch, player: PlayerId, ctx: RealtimeContext<Event>): void;
+  /**
+   * Optional. When present, a new host calls it once with all seats missing from the relay instead
+   * of `playerGone` once per seat, so a game can knock them out together and only then pick the
+   * winner (the order of the relay's seat list must decide nothing). Each id is a seat of the round
+   * that is not knocked out yet, listed once.
+   */
+  playersGone?(
+    state: State,
+    scratch: Scratch,
+    players: readonly PlayerId[],
+    ctx: RealtimeContext<Event>,
+  ): void;
+  /** Null while the round runs; checked after every tick, action and playerGone. */
+  result(state: State): RealtimeResult | null;
+  /** The shared volatile snapshot: positions, aim, shots fired since the previous one. */
+  snapshot(state: State, scratch: Scratch): Snapshot;
+
+  /**
+   * Guests (and the host's own page) keep a copy of the round from the last full-game message and
+   * apply each event to it, so inventories, loot and the lid stay current between full games.
+   * Positions in that copy go stale; snapshots carry those.
+   */
+  applyEvent(state: State, event: Event): void;
+  /**
+   * Own-movement prediction (R10). From the viewer's pose in `snapshot`, replay `controls` (the
+   * samples the host has not handled yet, one tick each, oldest first) against `world` (the
+   * page's copy of the round, for walls). Null when the viewer has no token to move.
+   */
+  predict?(
+    snapshot: Snapshot,
+    seat: number,
+    controls: readonly Controls[],
+    world: State,
+  ): Point | null;
+  /**
+   * Who `viewer` may follow as a spectator, in switching order; null while the viewer still plays.
+   * Absent: nobody spectates.
+   */
+  spectate?(state: State, viewer: PlayerId): PlayerId[] | null;
+}
+
+/** Identity helper for full type inference. */
+export function defineRealtimeGame<
+  State,
+  Controls,
+  Action extends { type: string },
+  Config = Record<string, never>,
+  Snapshot = unknown,
+  Event = unknown,
+  Scratch = unknown,
+>(
+  definition: RealtimeGameDefinition<State, Controls, Action, Config, Snapshot, Event, Scratch>,
+): RealtimeGameDefinition<State, Controls, Action, Config, Snapshot, Event, Scratch> {
+  return definition;
+}
+
+// biome-ignore lint/suspicious/noExplicitAny: generic over every real-time game
+export type AnyRealtimeGame = RealtimeGameDefinition<any, any, any, any, any, any, any>;

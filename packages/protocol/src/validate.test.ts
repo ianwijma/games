@@ -155,6 +155,21 @@ describe("limits", () => {
   });
 });
 
+describe("commit realtimePhase", () => {
+  const commit = { t: "commit", epoch: 1, seq: 1, state: 1, out: [] };
+  it("accepts the three phases, or none, and refuses anything else", () => {
+    for (const p of ["lobby", "playing", "ended"]) {
+      expect(parseClientMessage({ ...commit, realtimePhase: p })).toMatchObject({
+        realtimePhase: p,
+      });
+    }
+    expect(parseClientMessage(commit)).not.toHaveProperty("realtimePhase");
+    for (const bad of ["Playing", "", 1, null, true]) {
+      expect(parseClientMessage({ ...commit, realtimePhase: bad })).toBeNull();
+    }
+  });
+});
+
 describe("integers", () => {
   it("refuses integers too large to count with exactly", () => {
     const big = 2 ** 60;

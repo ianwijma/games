@@ -1,0 +1,239 @@
+/**
+ * Round flow (plan S8): setup, one tick, knock-outs and placements, the winner, spectating.
+ *
+ * Knock-outs are settled together at the end of every tick (and on a leave). Actions, melee
+ * included, only take health; a swing between two ticks is settled with that next tick's:
+ * the ones falling now are ranked best first by damage dealt, then seat order, and take the places
+ * just below the survivors. A tick that leaves one player alive crowns them; a tick that leaves
+ * nobody crowns the best of those who fell. Placements across ticks give "later tick wins".
+ */
+import type { PlayerId } from "@games/game";
+import type { RealtimeContext, RealtimeResult, RealtimeSetup, TickInput } from "@games/realtime";
+import { currentTargets } from "./damage";
+import { glidePos, planGlide, stepGliders } from "./dropin";
+import { finishReload, stepBullets, triggerStep } from "./guns";
+import { recordHistory } from "./lagcomp";
+import { autoPickup, dropEverything, emitInventory, resolveClaims, spawnInitialLoot } from "./loot";
+import { walk } from "./movement";
+import {
+  type BulletRec,
+  type Config,
+  type Controls,
+  type Event,
+  KIND,
+  NEUTRAL_CONTROLS,
+  type Player,
+  type Scratch,
+  type State,
+} from "./types";
+import { RULES } from "./weapons";
+import { mapById, mapOf, pl, q3, wrapAngle } from "./world";
+import { buildLid, stepZone } from "./zone";
+
+type Ctx = RealtimeContext<Event>;
+
+function newPlayer(): Player {
+  return {
+    x: 0,
+    y: 0,
+    aim: 0,
+    hp: RULES.health,
+    armour: 0,
+    guns: [null, null],
+    slot: 0,
+    melee: KIND.flick,
+    bag: false,
+    items: [],
+    ammo: 0,
+    reloadAt: 0,
+    nextFire: 0,
+    nextMelee: 0,
+    dealt: 0,
+    place: 0,
+    alive: true,
+    gliding: true,
+  };
+}
+
+/** Builds the round: loot on the board, the drop-in path, the lid, everyone on their card. */
+export function setupRound(ctx: RealtimeSetup<Config>): State {
+  const map = mapById(ctx.config.map);
+  const state: State = {
+    map: map.id,
+    ids: ctx.players.map((p) => p.id),
+    players: ctx.players.map(() => newPlayer()),
+    loot: [],
+    nextLoot: 1,
+    firstDrop: 1,
+    bullets: [],
+    lid: { n: 0, r: [] },
+    path: [0, 0, 0, 0],
+    glideTicks: 1,
+    over: false,
+  };
+  spawnInitialLoot(state, ctx.random);
+  planGlide(state, ctx.random);
+  state.lid.r = buildLid(state, ctx.random);
+  if (ctx.config.pace !== undefined && ctx.config.pace > 1) state.lid.pace = ctx.config.pace;
+  state.players.forEach((p, seat) => {
+    [p.x, p.y] = glidePos(state, seat, 0);
+  });
+  return state;
+}
+
+// -- knock-outs --------------------------------------------------------------
+
+/** Knocks out everyone at 0 health (and the seats in `leaving`), settles placements and the winner. */
+export function settle(state: State, ctx: Ctx, leaving: readonly number[] = []): void {
+  if (state.over) return;
+  const dying: number[] = [];
+  let aliveBefore = 0;
+  state.players.forEach((p, seat) => {
+    if (!p.alive) return;
+    aliveBefore++;
+    if (p.hp <= 0 || leaving.includes(seat)) dying.push(seat);
+  });
+  if (dying.length === 0) return;
+  dying.sort((a, b) => pl(state, b).dealt - pl(state, a).dealt || a - b);
+  const survivors = aliveBefore - dying.length;
+  dying.forEach((seat, k) => {
+    const p = pl(state, seat);
+    p.place = survivors + 1 + k;
+    p.alive = false;
+    p.gliding = false;
+    p.hp = Math.max(0, p.hp);
+    ctx.emit({ t: "ko", seat, place: p.place });
+    dropEverything(state, ctx, seat);
+  });
+  if (survivors === 1) {
+    const seat = state.players.findIndex((p) => p.alive);
+    pl(state, seat).place = 1;
+    state.over = true;
+    ctx.emit({ t: "win", seat });
+  } else if (survivors === 0) {
+    state.over = true;
+    ctx.emit({ t: "win", seat: dying[0] as number });
+  }
+}
+
+/**
+ * `playerGone` (a live leave or kick): knocked out once; an earlier placement stands. Like every
+ * other knock-out it is settled at the end of the next tick, together with that tick's, so a
+ * leave between two same-tick swings cannot decide which of them counts first.
+ */
+export function leave(state: State, scratch: Scratch, player: PlayerId): void {
+  const seat = state.ids.indexOf(player);
+  if (state.over || seat < 0 || !pl(state, seat).alive || scratch.leaving.includes(seat)) return;
+  scratch.leaving.push(seat);
+}
+
+/**
+ * `playersGone`: several seats missing on a new host, knocked out together in one settle, so the
+ * order of the list decides nothing; the winner is then chosen with the normal tie-break.
+ */
+export function leaveAll(state: State, ctx: Ctx, players: readonly PlayerId[]): void {
+  const seats = players
+    .map((id) => state.ids.indexOf(id))
+    .filter((seat) => seat >= 0 && pl(state, seat).alive);
+  if (seats.length > 0) settle(state, ctx, seats);
+}
+
+export function resultOf(state: State): RealtimeResult | null {
+  if (!state.over) return null;
+  const order = state.ids
+    .map((id, seat) => ({ id, place: pl(state, seat).place || 99, seat }))
+    .sort((a, b) => a.place - b.place || a.seat - b.seat);
+  const first = order[0];
+  return { winner: first ? first.id : null, placements: order.map((o) => o.id) };
+}
+
+/** Who a knocked-out viewer may follow: the living, in seat order. Null while the viewer plays. */
+export function spectateOf(state: State, viewer: PlayerId): PlayerId[] | null {
+  const seat = state.ids.indexOf(viewer);
+  if (seat < 0 || pl(state, seat).alive) return null;
+  return state.ids.filter((_, i) => pl(state, i).alive);
+}
+
+// -- one tick ----------------------------------------------------------------
+
+/**
+ * Whether a sample says nothing about aim: all zero. With `fresh` (the runtime says it is a real
+ * current sample) a stationary aim of exactly 0 (due east) is a valid aim; without the flag all
+ * zero is taken as "nothing pressed".
+ */
+function isNeutral(c: Controls, fresh: boolean | undefined): boolean {
+  if (fresh === true) return false;
+  return c.x === 0 && c.y === 0 && c.aim === 0 && !c.fire;
+}
+
+/** The whole simulation step. Never throws for valid seats. */
+export function stepRound(
+  state: State,
+  scratch: Scratch,
+  inputs: readonly TickInput<Controls>[],
+  ctx: Ctx,
+): void {
+  const t = ctx.tick;
+  const map = mapOf(state);
+  const n = state.players.length;
+
+  resolveClaims(state, scratch, ctx);
+  for (let seat = 0; seat < n; seat++) {
+    const p = pl(state, seat);
+    if (p.alive && finishReload(p, t)) emitInventory(state, ctx, seat);
+  }
+  stepGliders(state, ctx);
+
+  // Held controls: aim and walking. A dropped seat stands still.
+  const held: Controls[] = [];
+  for (let seat = 0; seat < n; seat++) {
+    const p = pl(state, seat);
+    const input = inputs[seat];
+    const c = input?.connected ? input.controls : NEUTRAL_CONTROLS;
+    held.push(c);
+    if (!p.alive || p.gliding) continue;
+    if (!isNeutral(c, input?.connected ? input.fresh : false)) p.aim = q3(wrapAngle(c.aim));
+    [p.x, p.y] = walk(map, p.x, p.y, c.x, c.y);
+  }
+
+  stepBullets(state, t, currentTargets(state));
+
+  const targets = currentTargets(state);
+  for (let seat = 0; seat < n; seat++) {
+    const input = inputs[seat];
+    const c = held[seat];
+    if (!input?.connected || !c) continue;
+    const fired = triggerStep(
+      state,
+      seat,
+      c.fire || input.shots.length > 0,
+      targets,
+      ctx.random,
+      t,
+      () => emitInventory(state, ctx, seat),
+      // The shot that actually fires is the newest one, so it gets the newest timing.
+      input.shots[input.shots.length - 1] ?? null,
+      scratch,
+    );
+    for (const b of fired) recordShot(scratch, b, t);
+  }
+
+  autoPickup(state, ctx);
+  stepZone(state, ctx);
+  const leaving = scratch.leaving;
+  scratch.leaving = [];
+  settle(state, ctx, leaving);
+  recordHistory(state, scratch, t);
+}
+
+function recordShot(scratch: Scratch, b: BulletRec, tick: number): void {
+  scratch.shots.push([
+    Math.round(b[0] * 32),
+    Math.round(b[1] * 32),
+    Math.round(b[2] * 1000),
+    b[4],
+    b[5],
+    tick,
+  ]);
+  if (scratch.shots.length > 200) scratch.shots.shift();
+}

@@ -1,0 +1,220 @@
+/**
+ * The simulation and how the host's page talks to it (plan R5, R9).
+ *
+ * The simulation runs in a Web Worker that the game supplies: an entry file that imports its pure
+ * rules and calls `runRealtimeWorker`:
+ *
+ * ```ts
+ * // games/boxed-in/src/worker.ts
+ * import { runRealtimeWorker } from "@games/realtime";
+ * import { game } from "./game";
+ * runRealtimeWorker(game);
+ * ```
+ *
+ * and the game module creates it: `createWorker: () => new Worker(new URL("./worker.ts",
+ * import.meta.url), { type: "module" })`. The page wraps it with `workerPort`. Tests and local
+ * play use `inProcessSimulation`, the same loop on an injected clock with no worker.
+ *
+ * Only the host's page runs a simulation. Its own page then receives snapshots, batches and full
+ * games locally, through the same code path as a guest.
+ */
+import type { PlayerId } from "@games/game";
+import type { Clock } from "@games/relay-core";
+import { RealtimeSimulation } from "./simulation";
+import type { AnyRealtimeGame, RealtimeResult, RoundState, ShotTiming } from "./types";
+import type { Verdict } from "./wire";
+
+/**
+ * Page -> simulation. `sim` is the id the page gave the run in `start` or `load`; the simulation
+ * echoes it on everything it sends, and the page drops messages from any other run, so a worker
+ * from an older connection, round or epoch can never speak.
+ */
+export type PageToSim =
+  /** A new round. The simulation builds the state with `setup` and tick 0. */
+  | {
+      t: "start";
+      sim: number;
+      players: { id: PlayerId; name: string }[];
+      config: unknown;
+      /** Seeds RoundState.rng. */
+      seed: number;
+      round: number;
+      /** Relay clock minus the simulation's clock, ms (see `clock`). */
+      offset: number;
+    }
+  /** Continue a saved round (new host, reload of the host). Held controls start neutral. */
+  | {
+      t: "load";
+      sim: number;
+      state: RoundState<unknown>;
+      offset: number;
+      /** Additive: seats of the round that the relay no longer has. All are knocked out first. */
+      missing?: PlayerId[];
+    }
+  /** Additive: asks for the current round; answered with a `full` message (after a pending batch). */
+  | { t: "full" }
+  /** Fresh relay-clock offset; the simulation's relay time is `clock.now() + offset`. */
+  | { t: "clock"; offset: number }
+  /** A control sample that passed the page's wire checks (round, epoch, generation, order). */
+  | {
+      t: "controls";
+      player: PlayerId;
+      /** Echoed per seat in snapshots as the last handled sequence. */
+      n: number;
+      /** Relay-clock ms of the sample. */
+      at: number;
+      /** Raw; the simulation runs `parseControls`. */
+      controls: unknown;
+      shot?: ShotTiming;
+      /** True when `controls` is the page's neutral stand-in (input off), not the player's sample. */
+      standIn?: boolean;
+    }
+  /** An action that passed the wire checks. The simulation judges it, or answers a repeat. */
+  | { t: "action"; player: PlayerId; n: number; action: unknown; shot?: ShotTiming }
+  /** Relay says the seat dropped or came back. On drop its held controls become neutral. */
+  | { t: "connected"; player: PlayerId; connected: boolean }
+  /** The seat left or was kicked: `playerGone`, once. */
+  | { t: "gone"; player: PlayerId }
+  /** The relay confirmed the save of this tick. The simulation may run MAX_AHEAD_TICKS past it. */
+  | { t: "confirmed"; tick: number }
+  /** Stop ticking for good (round over, host lost, tab hidden). */
+  | { t: "stop" };
+
+/** Simulation -> page. Every message carries the `sim` of the run that produced it. */
+export type SimToPage<State = unknown, Snapshot = unknown, Event = unknown> =
+  /** Every SNAPSHOT_EVERY ticks. `acks[seat]` = last handled control sequence. */
+  | { t: "snapshot"; sim: number; tick: number; acks: number[]; snapshot: Snapshot }
+  /** Events and verdicts since the previous batch; only sent when there is something. */
+  | {
+      t: "batch";
+      sim: number;
+      b: number;
+      events: [tick: number, event: Event][];
+      verdicts: Verdict[];
+    }
+  /**
+   * Additive. The whole round for a full-game message. Sent right after `start` and `load` (before
+   * the first tick; after a load it already contains the knock-outs of missing seats) and in
+   * answer to `full`. `state.batch` is the last batch number it contains: pending events are
+   * flushed as a batch before it.
+   */
+  | { t: "full"; sim: number; state: RoundState<State>; bytes?: number }
+  /**
+   * Every SAVE_EVERY ticks: the page commits it. The state already counts batch `state.batch`.
+   * `bytes` is the UTF-8 size of the state's JSON, measured on the string the copy was made
+   * from, so the page can check the whole message size without encoding the state again.
+   */
+  | { t: "save"; sim: number; state: RoundState<State>; bytes?: number }
+  /** The round ended on this state; the simulation stopped. The page calls `DriverContext.end`. */
+  | { t: "over"; sim: number; state: RoundState<State>; result: RealtimeResult }
+  /** Paused because it is MAX_AHEAD_TICKS past the last confirmed save. */
+  | { t: "waiting"; sim: number; tick: number }
+  /** A rules exception; the simulation stopped. */
+  | { t: "error"; sim: number; message: string };
+
+/** The page's handle on one simulation, worker or in-process. */
+export interface SimulationPort {
+  post(message: PageToSim): void;
+  /** Returns an unsubscribe function. */
+  listen(listener: (message: SimToPage) => void): () => void;
+  /** Ends it at once; no message arrives afterwards. */
+  terminate(): void;
+}
+
+/** Makes a fresh simulation. Called once per host term; the old one is terminated first. */
+export type CreateSimulation = () => SimulationPort;
+
+/** The parts of a worker's global scope the loop uses. */
+export interface WorkerScope {
+  postMessage(message: unknown): void;
+  addEventListener(type: "message", listener: (event: { data: unknown }) => void): void;
+}
+
+export interface RunWorkerOptions {
+  /** Default: the worker's global scope. */
+  scope?: WorkerScope;
+  /** Default: the system clock. */
+  clock?: Clock;
+}
+
+/**
+ * Runs the tick loop inside a worker. Fixed step of TICK_MS on `clock`; after a stall it catches
+ * up at most MAX_CATCHUP_TICKS and skips the rest of the gap.
+ */
+export function runRealtimeWorker(
+  definition: AnyRealtimeGame,
+  options: RunWorkerOptions = {},
+): void {
+  const scope = options.scope ?? (globalThis as unknown as WorkerScope);
+  const simulation = new RealtimeSimulation(definition, options.clock ?? workerClock, (message) =>
+    scope.postMessage(message),
+  );
+  scope.addEventListener("message", (event) => simulation.handle(event.data as PageToSim));
+}
+
+/**
+ * The worker's clock in epoch ms (`timeOrigin + now()`, monotonic but on the same scale as the
+ * page's `Date.now()`), so the page's `offset` (relay time minus its own clock) is right for it too.
+ */
+const workerClock: Clock = {
+  now: () => performance.timeOrigin + performance.now(),
+  setTimer: (fn, ms) => setTimeout(fn, ms),
+  clearTimer: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
+};
+
+/** Wraps a Worker running `runRealtimeWorker`. */
+export function workerPort(worker: Worker): SimulationPort {
+  const listeners = new Set<(message: SimToPage) => void>();
+  let ended = false;
+  const onMessage = (event: MessageEvent) => {
+    if (ended) return;
+    for (const listener of [...listeners]) listener(event.data as SimToPage);
+  };
+  worker.addEventListener("message", onMessage);
+  return {
+    post(message) {
+      if (!ended) worker.postMessage(message);
+    },
+    listen(listener) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    terminate() {
+      if (ended) return;
+      ended = true;
+      listeners.clear();
+      worker.removeEventListener("message", onMessage);
+      worker.terminate();
+    },
+  };
+}
+
+/** The same loop in this thread, for tests (fake clock) and play without workers. */
+export function inProcessSimulation(
+  definition: AnyRealtimeGame,
+  options: { clock: Clock },
+): SimulationPort {
+  const listeners = new Set<(message: SimToPage) => void>();
+  let ended = false;
+  const simulation = new RealtimeSimulation(definition, options.clock, (message) => {
+    for (const listener of [...listeners]) if (!ended) listener(message);
+  });
+  return {
+    post(message) {
+      if (!ended) simulation.handle(message);
+    },
+    listen(listener) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    terminate() {
+      ended = true;
+      listeners.clear();
+      simulation.dispose();
+    },
+  };
+}

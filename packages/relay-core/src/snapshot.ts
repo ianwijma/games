@@ -1,4 +1,4 @@
-import type { Checkpoint, PeerInfo, RoomMode } from "@games/protocol";
+import type { Checkpoint, PeerInfo, RealtimePhase, RoomMode } from "@games/protocol";
 import { LIMITS, normalizeCode, PROTOCOL_VERSION } from "@games/protocol";
 
 /** Bump when the shape below changes in a way an older or newer relay cannot read. */
@@ -12,6 +12,8 @@ export interface RoomSnapshot {
   hostId: string | null;
   epoch: number;
   locked: boolean;
+  /** Absent in files written before the watchdog existed: treated as "lobby" (watchdog off). */
+  realtimePhase?: RealtimePhase;
   maxPeers: number;
   /** In seat (insertion) order, the tie-break for host election. Tokens are secrets. */
   seats: { info: PeerInfo; token: string }[];
@@ -107,6 +109,12 @@ function roomProblem(r: unknown): string | null {
   if (r.hostId !== null && !isStr(r.hostId)) return "hostId";
   if (!isInt(r.epoch) || r.epoch < 0 || r.epoch > MAX_COUNTER) return "epoch";
   if (typeof r.locked !== "boolean") return "locked";
+  if (
+    r.realtimePhase !== undefined &&
+    !["lobby", "playing", "ended"].includes(r.realtimePhase as string)
+  ) {
+    return "realtimePhase";
+  }
   if (!isInt(r.maxPeers) || r.maxPeers < 1 || r.maxPeers > LIMITS.maxPeersPerRoom) {
     return "maxPeers";
   }

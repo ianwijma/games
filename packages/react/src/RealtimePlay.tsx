@@ -1,0 +1,151 @@
+"use client";
+import type { SessionPlayer, SessionSnapshot } from "@games/game";
+import type { RealtimeHandle, RealtimeSession, RealtimeView } from "@games/realtime";
+import { type CSSProperties, useEffect, useState } from "react";
+import { roundScreen } from "./lobby";
+import type { RealtimeGameModule } from "./types";
+import { Button, cardClass } from "./ui";
+
+// biome-ignore lint/suspicious/noExplicitAny: the shell is generic over every game
+type AnyRealtimeModule = RealtimeGameModule<any, any, any, any, any, any, any>;
+// biome-ignore lint/suspicious/noExplicitAny: the shell is generic over every game
+type AnyRealtimeSession = RealtimeSession<any, any, any, any, any, any>;
+// biome-ignore lint/suspicious/noExplicitAny: the shell is generic over every game
+type AnyHandle = RealtimeHandle<any, any, any, any, any>;
+
+/** The label of the way out: while the link is down nobody can remove the seat, so it is kept. */
+export const leaveLabel = (status: string) =>
+  status === "reconnecting" ? "Close for now" : "Leave";
+
+/**
+ * A real-time game outside the lobby: the board fills the screen, with no table chrome around it.
+ * A seat that is not in this round waits instead.
+ */
+export function RealtimePlay({
+  game,
+  session,
+  snap,
+  leave,
+}: {
+  game: AnyRealtimeModule;
+  session: AnyRealtimeSession;
+  snap: SessionSnapshot<RealtimeView<unknown>, unknown>;
+  leave(): Promise<void>;
+}) {
+  const phase = snap.phase === "ended" ? "ended" : "playing";
+  const screen = roundScreen(phase, snap.view);
+  if (screen === "waiting") {
+    return <Waiting players={snap.players} status={snap.status} onLeave={() => void leave()} />;
+  }
+  if (screen === "loading" || snap.view === null) {
+    return (
+      <div className="flex flex-1 flex-col items-center justify-center gap-4 text-center">
+        <p role="status" className="pill">
+          Loading the round...
+        </p>
+        <Button onClick={() => void leave()}>{leaveLabel(snap.status)}</Button>
+      </div>
+    );
+  }
+  return (
+    <AttachedBoard
+      game={game}
+      session={session}
+      snap={snap}
+      view={snap.view}
+      phase={phase}
+      leave={leave}
+    />
+  );
+}
+
+/** Mounts the board with a handle: attached when it appears, detached when it goes. */
+function AttachedBoard({
+  game,
+  session,
+  snap,
+  view,
+  phase,
+  leave,
+}: {
+  game: AnyRealtimeModule;
+  session: AnyRealtimeSession;
+  snap: SessionSnapshot<RealtimeView<unknown>, unknown>;
+  view: RealtimeView<unknown>;
+  phase: "playing" | "ended";
+  leave(): Promise<void>;
+}) {
+  const [handle, setHandle] = useState<AnyHandle | null>(null);
+  useEffect(() => {
+    // StrictMode mounts, unmounts and mounts again: each attach is paired with its own detach.
+    const attached = session.attach();
+    setHandle(attached);
+    return () => {
+      attached.detach();
+      setHandle(null);
+    };
+  }, [session]);
+  if (!handle || snap.config === null) return null;
+  return (
+    <div className="rt-board">
+      <game.Board
+        handle={handle}
+        view={view}
+        me={snap.me}
+        players={snap.players}
+        config={snap.config}
+        phase={phase}
+        isOwner={snap.isOwner}
+        backToLobby={() => session.backToLobby()}
+        leave={leave}
+        serverNow={session.serverNow}
+      />
+    </div>
+  );
+}
+
+function Waiting({
+  players,
+  status,
+  onLeave,
+}: {
+  players: SessionPlayer[];
+  status: string;
+  onLeave(): void;
+}) {
+  return (
+    <div className="flex flex-1 flex-col items-center justify-center gap-4">
+      <section className={`${cardClass} narrow flex flex-col gap-3`}>
+        <h1 className="text-xl" role="status">
+          Round in progress: you are in for the next one
+        </h1>
+        {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops list semantics when list-style is none */}
+        <ul className="seats" role="list" aria-label="Players">
+          {players.map((p, i) => (
+            <li key={p.id} className="seat">
+              <div
+                className={`token${p.connected ? "" : " away"}`}
+                style={{ "--c": `var(--p${(i % 4) + 1})` } as CSSProperties}
+                aria-hidden="true"
+              >
+                {Array.from(p.name)[0]?.toUpperCase() ?? "?"}
+              </div>
+              <span className="tag">
+                <span className="name">{p.name}</span>
+                {(p.isYou || !p.connected) && (
+                  <span className="suffix">
+                    {p.isYou ? " · you" : ""}
+                    {p.connected ? "" : " · away"}
+                  </span>
+                )}
+              </span>
+            </li>
+          ))}
+        </ul>
+        <Button variant="danger" onClick={onLeave}>
+          {leaveLabel(status)}
+        </Button>
+      </section>
+    </div>
+  );
+}

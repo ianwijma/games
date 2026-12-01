@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Boxed In: art set preview</title>
+<style>
+  :root { --felt: #1f6b4a; --felt-dark: #154a34; --cream: #fffaf0; --brass: #e0ab45; --wood: #6e4527; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 20px 16px 48px; background: var(--felt); color: var(--cream);
+    font: 500 15px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 1120px; margin: 0 auto; }
+  h1 { margin: 0 0 4px; font: 700 30px Georgia, serif; }
+  h2 { margin: 36px 0 4px; font: 700 20px Georgia, serif; color: var(--brass); }
+  p.note { margin: 0 0 14px; color: #cfe6d8; font-size: 14px; max-width: 70ch; }
+  .grid { display: flex; flex-wrap: wrap; gap: 12px; }
+  figure { margin: 0; padding: 10px; border: 2px solid var(--felt-dark); border-radius: 12px;
+    background: rgb(0 0 0 / .12); display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+  .pair { display: flex; gap: 14px; align-items: flex-end; }
+  figcaption { font: 700 13px ui-monospace, Menlo, Consolas, monospace; color: var(--cream); }
+  figcaption small { display: block; font: 500 12px system-ui, sans-serif; color: #cfe6d8; }
+  svg { display: block; overflow: visible; }
+  .scene { border: 8px solid var(--wood); border-radius: 20px; box-shadow: 0 5px 0 #442a17; max-width: 100%; height: auto; }
+  /* shared paint for the hand-drawn groups below */
+  .ln { stroke: #fffaf0; stroke-width: 4; stroke-linejoin: round; stroke-linecap: round; }
+  .hd { fill: #f0d2a4; stroke: #fffaf0; stroke-width: 3.5; stroke-linejoin: round; }
+  .sk { fill: none; stroke: #2b211a; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Boxed In: art set preview</h1>
+  <p class="note">Style "Punchboard": flat cardboard, cream die-cut edge, hard offset shadow (3, 4), top-down. Each piece is shown at 1x (1 token = 60 px) and 3x. Source: <code>games/boxed-in/src/art/sprites.ts</code>. In this page the shadow is drawn with a filter instead of a second copy, so the shapes below are the normal pass of the same drawings.</p>
+
+  <h2>On the board</h2>
+  <p class="note">A sample: board surface, cover, a roof, loot card backs (the site's CardBack, not part of this set), tokens holding guns, a bullet, a tracer, a flash and a heard ring.</p>
+  <div id="scene"></div>
+
+  <div id="sections"></div>
+</main>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+<defs>
+  <filter id="sh" x="-20%" y="-20%" width="140%" height="140%"><feFlood flood-color="#2b211a"/><feComposite in2="SourceAlpha" operator="in"/></filter>
+  <g id="tsh"><circle cx="3" cy="4" r="30" fill="#2b211a" stroke="#2b211a" stroke-width="6" opacity=".35"/></g>
+  <g id="tring"><circle r="22" fill="none" stroke="#2b211a" stroke-opacity=".16" stroke-width="1.5"/></g>
+  <g id="chrome"><rect x=".75" y=".75" width="98.5" height="138.5" rx="10" fill="#fffaf0" stroke="#d8cba9" stroke-width="1.5"/><rect x="7" y="7" width="86" height="126" rx="6" fill="#f7f0e1"/></g>
+
+  <!-- weapons: gun part and hands, top-down, token-local, pointing right -->
+  <g id="g-pea-pistol"><rect class="ln" x="28" y="-4.5" width="26" height="9" rx="2.5" fill="#2fa5a0"/><rect class="ln" style="stroke-width:3" x="52" y="-3" width="6" height="6" rx="1" fill="#e8843c"/><path class="sk" d="M32 0H46"/></g>
+  <g id="h-pea-pistol"><circle class="hd" cx="35" cy="4" r="6"/><circle class="hd" cx="41" cy="-4" r="6"/></g>
+  <g id="g-popper"><rect class="ln" x="50" y="-4" width="12" height="8" rx="2" fill="#b8601f"/><rect class="ln" x="28" y="-8" width="26" height="16" rx="5" fill="#e8843c"/><circle cx="39" r="7" fill="#b8601f" stroke="#2b211a" stroke-width="2.5"/><circle cx="39" r="2" fill="#2b211a"/></g>
+  <g id="h-popper"><circle class="hd" cx="33" cy="-9" r="6"/><circle class="hd" cx="46" cy="9" r="6"/></g>
+  <g id="g-scatter"><rect class="ln" x="28" y="-9.5" width="32" height="8.5" rx="3" fill="#8b5fbf"/><rect class="ln" x="28" y="1" width="32" height="8.5" rx="3" fill="#8b5fbf"/><path class="ln" d="M58-13L70-18V18L58 13Z" fill="#6a4396"/><circle cx="65.5" cy="-6" r="2.4" fill="#2b211a"/><circle cx="65.5" cy="6" r="2.4" fill="#2b211a"/></g>
+  <g id="h-scatter"><circle class="hd" cx="36" cy="-8" r="6"/><circle class="hd" cx="50" cy="8" r="6"/></g>
+  <g id="g-dart-rifle"><rect class="ln" x="43" y="3" width="9" height="14" rx="2" fill="#f7f0e1"/><path d="M45 8H50M45 11.5H50M45 15H50" fill="none" stroke="#e8843c" stroke-width="1.8" stroke-linecap="round"/><rect class="ln" x="60" y="-2.5" width="36" height="5" rx="2" fill="#2a639b"/><rect class="ln" x="28" y="-5.5" width="36" height="11" rx="3.5" fill="#3b82c4"/><circle cx="94" r="1.6" fill="#2b211a"/></g>
+  <g id="h-dart-rifle"><circle class="hd" cx="35" cy="1" r="6"/><circle class="hd" cx="72" cy="-1" r="6"/></g>
+  <g id="g-longshot"><rect class="ln" x="52" y="-2" width="48" height="4" rx="2" fill="#e0ab45"/><rect class="ln" x="28" y="-4.5" width="28" height="9" rx="3.5" fill="#e0ab45"/><circle class="ln" cx="58" r="8.5" fill="#b98a2f"/><circle cx="58" r="5" fill="#2b211a"/><circle cx="56.3" cy="-1.7" r="1.7" fill="#f7f0e1"/></g>
+  <g id="h-longshot"><circle class="hd" cx="35" cy="1" r="6"/><circle class="hd" cx="80" cy="0" r="6"/></g>
+  <g id="g-flick"><circle class="hd" cx="46" cy="-10" r="8"/><path d="M48-16Q52-12 50-8M44-17Q47-13 45-9" fill="none" stroke="#2b211a" stroke-width="1.6" stroke-linecap="round"/></g>
+  <g id="h-flick"><circle class="hd" cx="4" cy="31" r="6"/></g>
+  <g id="g-rulebook"><rect x="28" y="-7" width="34" height="14" rx="7" fill="#f7f0e1"/><rect x="42" y="-7" width="8" height="14" fill="#c44a32"/><rect class="ln" x="28" y="-7" width="34" height="14" rx="7" fill="none"/><circle cx="56" r="3" fill="none" stroke="#c9b48a" stroke-width="2"/></g>
+  <g id="h-rulebook"><circle class="hd" cx="34" cy="3" r="6"/><circle class="hd" cx="46" cy="-3" r="6"/></g>
+
+  <symbol id="s-pea-pistol" viewBox="24 -14 40 30"><g transform="translate(3 4)" opacity=".35" filter="url(#sh)"><use href="#g-pea-pistol"/><use href="#h-pea-pistol"/></g><use href="#g-pea-pistol"/><use href="#h-pea-pistol"/></symbol>
+  <symbol id="b-pea-pistol" viewBox="24 -10 40 24"><g transform="translate(3 4)" opacity=".35" filter="url(#sh)"><use href="#g-pea-pistol"/></g><use href="#g-pea-pistol"/></symbol>
+  <symbol id="s-popper" viewBox="24 -22 44 44"><g transform="translate(3 4)" opacity=".35" filter="url(#sh)"><use href="#g-popper"/><use href="#h-popper"/></g><use href="#g-popper"/><use href="#h-popper"/></symbol>
+  <symbol id="b-popper" viewBox="24 -12 44 28"><g transform="translate(3 4)" opacity=".35" filter="url(#sh)"><use href="#g-popper"/></g><use href="#g-popper"/></symbol>
+  <symbol id="s-scatter" viewBox="24 -24 52 50"><g transform="translate(3 4)" opacity=".35" filter="url(#sh)"><use href="#g-scatter"/><use href="#h-scatter"/></g><use href="#g-scatter"/><use href="#h-scatter"/></symbol>
+  <symbol id="b-scatter" viewBox="24 -22 52 50"><g transform="translate(3 4)" opacity=".35" filter="url(#sh)"><use href="#g-scatter"/></g><use href="#g-scatter"/></symbol>
+  <symbol id="s-dart-rifle" viewBox="24 -14 80 38"><g transform="translate(3 4)" opacity=".35" filter="url(#sh)"><use href="#g-dart-rifle"/><use href="#h-dart-rifle"/></g><use href="#g-dart-rifle"/><use href="#h-dart-rifle"/></symbol>
+  <symbol id="b-dart-rifle" viewBox="24 -10 78 34"><g transform="translate(3 4)" opacity=".35" filter="url(#sh)"><use href="#g-dart-rifle"/></g><use href="#g-dart-rifle"/></symbol>
+  <symbol id="s-longshot" viewBox="24 -16 82 36"><g transform="translate(3 4)" opacity=".35" filter="url(#sh)"><use href="#g-longshot"/><use href="#h-longshot"/></g><use href="#g-longshot"/><use href="#h-longshot"/></symbol>
+  <symbol id="b-longshot" viewBox="24 -14 80 32"><g transform="translate(3 4)" opacity=".35" filter="url(#sh)"><use href="#g-longshot"/></g><use href="#g-longshot"/></symbol>
+  <symbol id="s-flick" viewBox="-4 -22 62 66"><g transform="translate(3 4)" opacity=".35" filter="url(#sh)"><use href="#g-flick"/><use href="#h-flick"/></g><use href="#g-flick"/><use href="#h-flick"/></symbol>
+  <symbol id="b-flick" viewBox="34 -22 30 34"><g transform="translate(3 4)" opacity=".35" filter="url(#sh)"><use href="#g-flick"/></g><use href="#g-flick"/></symbol>
+  <symbol id="s-rulebook" viewBox="24 -14 44 30"><g transform="translate(3 4)" opacity=".35" filter="url(#sh)"><use href="#g-rulebook"/><use href="#h-rulebook"/></g><use href="#g-rulebook"/><use href="#h-rulebook"/></symbol>
+  <symbol id="b-rulebook" viewBox="24 -12 44 26"><g transform="translate(3 4)" opacity=".35" filter="url(#sh)"><use href="#g-rulebook"/></g><use href="#g-rulebook"/></symbol>
+
+  <!-- items -->
+  <g id="d-ammo"><rect class="ln" x="-17" y="-13" width="34" height="26" rx="4" fill="#b8763e"/><path class="sk" style="stroke-width:2" d="M-17-5H17"/><g fill="#e0ab45" stroke="#2b211a" stroke-width="1.5"><circle cx="-9" cy="4" r="3.6"/><circle cx="0" cy="4" r="3.6"/><circle cx="9" cy="4" r="3.6"/></g><g fill="#2b211a"><circle cx="-9" cy="4" r="1.2"/><circle cx="0" cy="4" r="1.2"/><circle cx="9" cy="4" r="1.2"/></g></g>
+  <g id="d-armour-1"><path class="ln" d="M-17-16H17V4Q17 17 0 23Q-17 17-17 4Z" fill="#a9a39a"/><path class="sk" d="M-8 -4L0 2L8 -4"/></g>
+  <g id="d-armour-2"><path class="ln" d="M-17-16H17V4Q17 17 0 23Q-17 17-17 4Z" fill="#3b82c4"/><path class="sk" d="M-8 -8L0 -2L8 -8M-8 2L0 8L8 2"/></g>
+  <g id="d-armour-3"><path class="ln" d="M-17-16H17V4Q17 17 0 23Q-17 17-17 4Z" fill="#e0ab45"/><path class="sk" d="M-8 -10L0 -4L8 -10M-8 -2L0 4L8 -2M-8 6L0 12L8 6"/></g>
+  <g id="d-dice-bag"><circle class="ln" cy="3" r="16" fill="#b8763e"/><rect class="ln" style="stroke-width:3" x="-6" y="-16" width="12" height="9" rx="3" fill="#b8763e"/><path class="sk" style="stroke-width:2" d="M-7-10H7"/><circle cy="-10" r="3" fill="#e0ab45" stroke="#2b211a" stroke-width="1.4"/><rect x="-7" y="1" width="14" height="14" rx="3" fill="#fffaf0" stroke="#2b211a" stroke-width="1.5"/><g fill="#2b211a"><circle cx="-3" cy="5" r="1.4"/><circle cx="0" cy="8" r="1.4"/><circle cx="3" cy="11" r="1.4"/></g></g>
+  <g id="d-bandage"><g transform="rotate(-35)"><rect class="ln" x="-19" y="-8" width="38" height="16" rx="8" fill="#f0d2a4"/><rect x="-7" y="-8" width="14" height="16" fill="#fff"/><path d="M0-4V4M-4 0H4" fill="none" stroke="#c44a32" stroke-width="2.5" stroke-linecap="round"/></g></g>
+  <symbol id="s-ammo" viewBox="-24 -24 54 56"><g transform="translate(3 4)" opacity=".35" filter="url(#sh)"><use href="#d-ammo"/></g><use href="#d-ammo"/></symbol>
+  <symbol id="s-armour-1" viewBox="-24 -24 54 56"><g transform="translate(3 4)" opacity=".35" filter="url(#sh)"><use href="#d-armour-1"/></g><use href="#d-armour-1"/></symbol>
+  <symbol id="s-armour-2" viewBox="-24 -24 54 56"><g transform="translate(3 4)" opacity=".35" filter="url(#sh)"><use href="#d-armour-2"/></g><use href="#d-armour-2"/></symbol>
+  <symbol id="s-armour-3" viewBox="-24 -24 54 56"><g transform="translate(3 4)" opacity=".35" filter="url(#sh)"><use href="#d-armour-3"/></g><use href="#d-armour-3"/></symbol>
+  <symbol id="s-dice-bag" viewBox="-24 -24 54 56"><g transform="translate(3 4)" opacity=".35" filter="url(#sh)"><use href="#d-dice-bag"/></g><use href="#d-dice-bag"/></symbol>
+  <symbol id="s-bandage" viewBox="-24 -24 54 56"><g transform="translate(3 4)" opacity=".35" filter="url(#sh)"><use href="#d-bandage"/></g><use href="#d-bandage"/></symbol>
+
+  <!-- loot card faces: chrome, accent band, and the piece -->
+  <symbol id="s-face-pea-pistol" viewBox="0 0 100 140"><use href="#chrome"/><path d="M7 13Q7 7 13 7H87Q93 7 93 13V27H7Z" fill="#2fa5a0"/><circle cx="20" cy="17" r="4" fill="#fffaf0"/><use href="#b-pea-pistol" x="12" y="38" width="76" height="76"/></symbol>
+  <symbol id="s-face-popper" viewBox="0 0 100 140"><use href="#chrome"/><path d="M7 13Q7 7 13 7H87Q93 7 93 13V27H7Z" fill="#e8843c"/><circle cx="20" cy="17" r="4" fill="#fffaf0"/><use href="#b-popper" x="12" y="38" width="76" height="76"/></symbol>
+  <symbol id="s-face-scatter" viewBox="0 0 100 140"><use href="#chrome"/><path d="M7 13Q7 7 13 7H87Q93 7 93 13V27H7Z" fill="#8b5fbf"/><circle cx="20" cy="17" r="4" fill="#fffaf0"/><use href="#b-scatter" x="12" y="38" width="76" height="76"/></symbol>
+  <symbol id="s-face-dart-rifle" viewBox="0 0 100 140"><use href="#chrome"/><path d="M7 13Q7 7 13 7H87Q93 7 93 13V27H7Z" fill="#3b82c4"/><circle cx="20" cy="17" r="4" fill="#fffaf0"/><use href="#b-dart-rifle" x="12" y="38" width="76" height="76"/></symbol>
+  <symbol id="s-face-longshot" viewBox="0 0 100 140"><use href="#chrome"/><path d="M7 13Q7 7 13 7H87Q93 7 93 13V27H7Z" fill="#e0ab45"/><circle cx="20" cy="17" r="4" fill="#fffaf0"/><use href="#b-longshot" x="12" y="38" width="76" height="76"/></symbol>
+  <symbol id="s-face-flick" viewBox="0 0 100 140"><use href="#chrome"/><path d="M7 13Q7 7 13 7H87Q93 7 93 13V27H7Z" fill="#c44a32"/><circle cx="20" cy="17" r="4" fill="#fffaf0"/><use href="#b-flick" x="12" y="38" width="76" height="76"/></symbol>
+  <symbol id="s-face-rulebook" viewBox="0 0 100 140"><use href="#chrome"/><path d="M7 13Q7 7 13 7H87Q93 7 93 13V27H7Z" fill="#c44a32"/><circle cx="20" cy="17" r="4" fill="#fffaf0"/><use href="#b-rulebook" x="12" y="38" width="76" height="76"/></symbol>
+  <symbol id="s-face-ammo" viewBox="0 0 100 140"><use href="#chrome"/><path d="M7 13Q7 7 13 7H87Q93 7 93 13V27H7Z" fill="#b8763e"/><circle cx="20" cy="17" r="4" fill="#fffaf0"/><use href="#s-ammo" x="12" y="38" width="76" height="76"/></symbol>
+  <symbol id="s-face-armour-1" viewBox="0 0 100 140"><use href="#chrome"/><path d="M7 13Q7 7 13 7H87Q93 7 93 13V27H7Z" fill="#a9a39a"/><circle cx="20" cy="17" r="4" fill="#fffaf0"/><use href="#s-armour-1" x="12" y="38" width="76" height="76"/></symbol>
+  <symbol id="s-face-armour-2" viewBox="0 0 100 140"><use href="#chrome"/><path d="M7 13Q7 7 13 7H87Q93 7 93 13V27H7Z" fill="#3b82c4"/><circle cx="20" cy="17" r="4" fill="#fffaf0"/><use href="#s-armour-2" x="12" y="38" width="76" height="76"/></symbol>
+  <symbol id="s-face-armour-3" viewBox="0 0 100 140"><use href="#chrome"/><path d="M7 13Q7 7 13 7H87Q93 7 93 13V27H7Z" fill="#e0ab45"/><circle cx="20" cy="17" r="4" fill="#fffaf0"/><use href="#s-armour-3" x="12" y="38" width="76" height="76"/></symbol>
+  <symbol id="s-face-dice-bag" viewBox="0 0 100 140"><use href="#chrome"/><path d="M7 13Q7 7 13 7H87Q93 7 93 13V27H7Z" fill="#b8763e"/><circle cx="20" cy="17" r="4" fill="#fffaf0"/><use href="#s-dice-bag" x="12" y="38" width="76" height="76"/></symbol>
+  <symbol id="s-face-bandage" viewBox="0 0 100 140"><use href="#chrome"/><path d="M7 13Q7 7 13 7H87Q93 7 93 13V27H7Z" fill="#e5b98a"/><circle cx="20" cy="17" r="4" fill="#fffaf0"/><use href="#s-bandage" x="12" y="38" width="76" height="76"/></symbol>
+  <!-- biome-ignore lint/a11y/noSvgWithoutTitle: decorative nested svg inside a symbol -->
+  <symbol id="s-drop-card"viewBox="0 0 100 140"><use href="#chrome"/><path d="M7 13Q7 7 13 7H87Q93 7 93 13V27H7Z" fill="#e0ab45"/><circle cx="20" cy="17" r="4" fill="#fffaf0"/><svg x="12" y="38" width="76" height="76" viewBox="-24 -24 54 56"><path d="M-14-12L0 0L14-12M-14 2L0 14L14 2" fill="none" stroke="#2b211a" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><path d="M-14-12L0 0L14-12M-14 2L0 14L14 2" fill="none" stroke="#e0ab45" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg></symbol>
+
+  <!-- effects -->
+  <symbol id="s-glider-shadow" viewBox="0 0 40 56"><rect x="2" y="2" width="36" height="52" rx="5" fill="#2b211a" opacity=".3"/></symbol>
+  <g id="d-bullet"><circle class="ln" style="stroke-width:2.2" r="3.6" fill="#e0ab45"/></g>
+  <g id="d-pellet"><circle class="ln" style="stroke-width:2" r="3" fill="#8b5fbf"/></g>
+  <symbol id="s-bullet" viewBox="-7 -7 18 18"><g transform="translate(3 4)" opacity=".35" filter="url(#sh)"><use href="#d-bullet"/></g><use href="#d-bullet"/></symbol>
+  <symbol id="s-pellet" viewBox="-6 -6 16 16"><g transform="translate(3 4)" opacity=".35" filter="url(#sh)"><use href="#d-pellet"/></g><use href="#d-pellet"/></symbol>
+  <symbol id="s-tracer" viewBox="-26 -5 30 10"><path d="M-24 0L0-2.5V2.5Z" fill="#fffaf0" opacity=".9"/><circle r="2.6" fill="#fffaf0"/></symbol>
+  <symbol id="s-muzzle-flash" viewBox="-14 -14 28 28"><polygon points="10,0 3.9,1.6 7.1,7.1 1.6,3.9 0,10 -1.6,3.9 -7.1,7.1 -3.9,1.6 -10,0 -3.9,-1.6 -7.1,-7.1 -1.6,-3.9 0,-10 1.6,-3.9 7.1,-7.1 3.9,-1.6" fill="#e0ab45" stroke="#fffaf0" stroke-width="3" stroke-linejoin="round"/><polygon points="4.5,0 1.8,0.7 3.2,3.2 0.7,1.8 0,4.5 -0.7,1.8 -3.2,3.2 -1.8,0.7 -4.5,0 -1.8,-0.7 -3.2,-3.2 -0.7,-1.8 0,-4.5 0.7,-1.8 3.2,-3.2 1.8,-0.7" fill="#fffaf0"/></symbol>
+  <symbol id="s-hit-spark" viewBox="-16 -16 32 32"><polygon points="0,-13 2.5,-4.3 11.3,-6.5 5,0 11.3,6.5 2.5,4.3 0,13 -2.5,4.3 -11.3,6.5 -5,0 -11.3,-6.5 -2.5,-4.3" fill="#fffaf0" stroke="#c44a32" stroke-width="2.5" stroke-linejoin="round"/><circle r="3" fill="#c44a32"/></symbol>
+  <symbol id="s-knock-out" viewBox="-36 -36 76 76"><use href="#tsh"/><circle r="30" fill="#1c1715" stroke="#fffaf0" stroke-width="6"/><circle r="20" fill="none" stroke="#e0ab45" stroke-width="1.6"/><circle r="12" fill="none" stroke="#e0ab45" stroke-width="3.6"/><circle r="3" fill="#e0ab45"/></symbol>
+  <symbol id="s-heard-ring" viewBox="-34 -34 68 68"><circle r="30" fill="none" stroke="#2b211a" stroke-opacity=".45" stroke-width="7"/><circle r="30" fill="none" stroke="#fffaf0" stroke-width="4" stroke-dasharray="7 6" stroke-linecap="round"/></symbol>
+
+  <!-- board pieces -->
+  <g id="d-wall-block"><rect class="ln" style="stroke-width:5" x="2.5" y="2.5" width="55" height="55" rx="6" fill="#b8763e"/><rect x="14" y="14" width="32" height="32" rx="3" fill="none" stroke="#8f5a2d" stroke-width="2.5"/><path d="M14 14L46 46M46 14L14 46" fill="none" stroke="#8f5a2d" stroke-width="2" stroke-linecap="round"/><g fill="#e0ab45"><circle cx="9" cy="9" r="2"/><circle cx="51" cy="9" r="2"/><circle cx="9" cy="51" r="2"/><circle cx="51" cy="51" r="2"/></g></g>
+  <g id="d-roof-tile"><rect class="ln" style="stroke-width:5" x="2.5" y="2.5" width="115" height="115" rx="8" fill="#c44a32"/><path d="M5 60H115V108Q115 115 108 115H12Q5 115 5 108Z" fill="#9c3a27"/><path d="M5 22H115M5 40H115" fill="none" stroke="#9c3a27" stroke-width="2"/><path d="M5 80H115M5 98H115" fill="none" stroke="#7a2c1d" stroke-width="2"/><rect x="5" y="55" width="110" height="9" fill="#fffaf0"/><rect class="ln" style="stroke-width:3" x="86" y="12" width="18" height="18" rx="2" fill="#6e4527"/></g>
+  <symbol id="s-wall-block" viewBox="0 0 64 64"><g transform="translate(3 4)" opacity=".35" filter="url(#sh)"><use href="#d-wall-block"/></g><use href="#d-wall-block"/></symbol>
+  <symbol id="s-roof-tile" viewBox="0 0 124 124"><g transform="translate(3 4)" opacity=".35" filter="url(#sh)"><use href="#d-roof-tile"/></g><use href="#d-roof-tile"/></symbol>
+  <symbol id="s-board-felt" viewBox="0 0 40 40"><rect width="40" height="40" fill="#1f6b4a"/><g fill="#2f8f63" opacity=".5"><circle cx="6" cy="8" r="1.2"/><circle cx="26" cy="4" r="1"/><circle cx="34" cy="22" r="1.2"/><circle cx="14" cy="30" r="1"/></g><g fill="#154a34" opacity=".6"><circle cx="18" cy="14" r="1.2"/><circle cx="36" cy="34" r="1"/><circle cx="4" cy="22" r="1"/><circle cx="26" cy="36" r="1.2"/></g></symbol>
+  <symbol id="s-board-surface" viewBox="0 0 20 20"><rect width="20" height="20" fill="#8fd66f"/><circle cx="5" cy="5" r="1.6" fill="#fffaf0" opacity=".3"/><circle cx="15" cy="15" r="1.6" fill="#fffaf0" opacity=".3"/></symbol>
+  <!-- biome-ignore lint/a11y/noSvgWithoutTitle: decorative nested svg inside a symbol -->
+  <symbol id="s-lid-edge"viewBox="0 0 40 24"><rect width="40" height="24" fill="#b8763e"/><svg width="40" height="24" viewBox="0 0 40 24"><g fill="#8f5a2d"><polygon points="-20,24 -10,24 14,0 4,0"/><polygon points="0,24 10,24 34,0 24,0"/><polygon points="20,24 30,24 54,0 44,0"/><polygon points="40,24 50,24 74,0 64,0"/></g></svg><rect y="5" width="40" height="2" fill="#2b211a" opacity=".35"/><rect width="40" height="5" fill="#fffaf0"/></symbol>
+
+  <!-- tokens: disc, cream edge, inner shape -->
+  <symbol id="s-token-red" viewBox="-36 -36 76 76"><use href="#tsh"/><circle r="30" fill="#c44a32" stroke="#fffaf0" stroke-width="6"/><use href="#tring"/><circle r="11" fill="#fffaf0"/></symbol>
+  <symbol id="s-token-blue" viewBox="-36 -36 76 76"><use href="#tsh"/><circle r="30" fill="#3b82c4" stroke="#fffaf0" stroke-width="6"/><use href="#tring"/><rect x="-10" y="-10" width="20" height="20" rx="2.5" fill="#fffaf0"/></symbol>
+  <symbol id="s-token-green" viewBox="-36 -36 76 76"><use href="#tsh"/><circle r="30" fill="#2f9e5f" stroke="#fffaf0" stroke-width="6"/><use href="#tring"/><polygon points="0,-13 13,10 -13,10" fill="#fffaf0" stroke="#fffaf0" stroke-width="2" stroke-linejoin="round"/></symbol>
+  <symbol id="s-token-gold" viewBox="-36 -36 76 76"><use href="#tsh"/><circle r="30" fill="#e0ab45" stroke="#fffaf0" stroke-width="6"/><use href="#tring"/><polygon points="0,-14 3.5,-4.9 13.3,-4.3 5.7,1.9 8.2,11.3 0,6 -8.2,11.3 -5.7,1.9 -13.3,-4.3 -3.5,-4.9" fill="#2b211a"/></symbol>
+  <symbol id="s-token-purple" viewBox="-36 -36 76 76"><use href="#tsh"/><circle r="30" fill="#8b5fbf" stroke="#fffaf0" stroke-width="6"/><use href="#tring"/><polygon points="0,-14 12,0 0,14 -12,0" fill="#fffaf0"/></symbol>
+  <symbol id="s-token-orange" viewBox="-36 -36 76 76"><use href="#tsh"/><circle r="30" fill="#e8843c" stroke="#fffaf0" stroke-width="6"/><use href="#tring"/><path d="M-9-9L9 9M9-9L-9 9" fill="none" stroke="#fffaf0" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="s-token-teal" viewBox="-36 -36 76 76"><use href="#tsh"/><circle r="30" fill="#2fa5a0" stroke="#fffaf0" stroke-width="6"/><use href="#tring"/><circle r="9.5" fill="none" stroke="#fffaf0" stroke-width="5"/></symbol>
+  <symbol id="s-token-magenta" viewBox="-36 -36 76 76"><use href="#tsh"/><circle r="30" fill="#c0479a" stroke="#fffaf0" stroke-width="6"/><use href="#tring"/><polygon points="13,0 6.5,11.3 -6.5,11.3 -13,0 -6.5,-11.3 6.5,-11.3" fill="#fffaf0"/></symbol>
+  <symbol id="s-token-lime" viewBox="-36 -36 76 76"><use href="#tsh"/><circle r="30" fill="#8fbf3f" stroke="#fffaf0" stroke-width="6"/><use href="#tring"/><polygon points="0,-13 12.4,-4 7.6,10.5 -7.6,10.5 -12.4,-4" fill="#2b211a"/></symbol>
+  <symbol id="s-token-pink" viewBox="-36 -36 76 76"><use href="#tsh"/><circle r="30" fill="#f08fb0" stroke="#fffaf0" stroke-width="6"/><use href="#tring"/><path d="M0 12C-14 3-12-9-5-9C-2-9 0-6 0-4C0-6 2-9 5-9C12-9 14 3 0 12Z" fill="#2b211a"/></symbol>
+  <symbol id="s-token-indigo" viewBox="-36 -36 76 76"><use href="#tsh"/><circle r="30" fill="#4b53b8" stroke="#fffaf0" stroke-width="6"/><use href="#tring"/><path d="M3-13A13 13 0 1 0 13 6A10 10 0 0 1 3-13Z" fill="#fffaf0"/></symbol>
+  <symbol id="s-token-sky" viewBox="-36 -36 76 76"><use href="#tsh"/><circle r="30" fill="#5fb4e6" stroke="#fffaf0" stroke-width="6"/><use href="#tring"/><polygon points="3,-14 -9,2 -1,2 -4,14 9,-3 1,-3" fill="#2b211a"/></symbol>
+  <symbol id="s-token-brown" viewBox="-36 -36 76 76"><use href="#tsh"/><circle r="30" fill="#8a5a35" stroke="#fffaf0" stroke-width="6"/><use href="#tring"/><path d="M-3-12H3V-3H12V3H3V12H-3V3H-12V-3H-3Z" fill="#fffaf0"/></symbol>
+  <symbol id="s-token-maroon" viewBox="-36 -36 76 76"><use href="#tsh"/><circle r="30" fill="#7e2f3a" stroke="#fffaf0" stroke-width="6"/><use href="#tring"/><path d="M-12-11H12V-6H-12ZM-12-2.5H12V2.5H-12ZM-12 6H12V11H-12Z" fill="#fffaf0"/></symbol>
+  <symbol id="s-token-mint" viewBox="-36 -36 76 76"><use href="#tsh"/><circle r="30" fill="#6fd1a8" stroke="#fffaf0" stroke-width="6"/><use href="#tring"/><circle cy="-7" r="4.2" fill="#2b211a"/><circle cx="-8" cy="6" r="4.2" fill="#2b211a"/><circle cx="8" cy="6" r="4.2" fill="#2b211a"/></symbol>
+  <symbol id="s-token-charcoal" viewBox="-36 -36 76 76"><use href="#tsh"/><circle r="30" fill="#3a3330" stroke="#fffaf0" stroke-width="6"/><use href="#tring"/><path d="M0-14C8-4 11 1 11 5A11 11 0 0 1-11 5C-11 1-8-4 0-14Z" fill="#fffaf0"/></symbol>
+  <symbol id="s-token-olive" viewBox="-36 -36 76 76"><use href="#tsh"/><circle r="30" fill="#8c8a2f" stroke="#fffaf0" stroke-width="6"/><use href="#tring"/><path d="M-11-4L0-13L11-4M-11 7L0-2L11 7" fill="none" stroke="#fffaf0" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="s-token-peach" viewBox="-36 -36 76 76"><use href="#tsh"/><circle r="30" fill="#f2a77a" stroke="#fffaf0" stroke-width="6"/><use href="#tring"/><path d="M-13-9L0 0L-13 9ZM13-9L0 0L13 9Z" fill="#2b211a"/></symbol>
+  <symbol id="s-token-slate" viewBox="-36 -36 76 76"><use href="#tsh"/><circle r="30" fill="#5b7083" stroke="#fffaf0" stroke-width="6"/><use href="#tring"/><path d="M-12 5A12 12 0 0 1 12 5Z" fill="#fffaf0"/></symbol>
+  <symbol id="s-token-silver" viewBox="-36 -36 76 76"><use href="#tsh"/><circle r="30" fill="#a9a39a" stroke="#fffaf0" stroke-width="6"/><use href="#tring"/><path d="M0-13L11 0H5V12H-5V0H-11Z" fill="#2b211a"/></symbol>
+
+  <!-- HUD icons, 24 px -->
+  <symbol id="s-hud-health" viewBox="0 0 24 24"><path d="M12 21C4 15 2.5 10.5 4.5 7C6.5 4 10 4.5 12 8C14 4.5 17.5 4 19.5 7C21.5 10.5 20 15 12 21Z" fill="#c44a32" stroke="#2b211a" stroke-width="1.6" stroke-linejoin="round"/><path d="M6.5 8.5Q8 7 9.5 8" fill="none" stroke="#fffaf0" stroke-width="1.6" stroke-linecap="round"/></symbol>
+  <symbol id="s-hud-armour" viewBox="0 0 24 24"><path d="M12 2.5L20 5.5V12C20 17 16 20.5 12 22C8 20.5 4 17 4 12V5.5Z" fill="#3b82c4" stroke="#2b211a" stroke-width="1.6" stroke-linejoin="round"/><path d="M8 10L12 13.5L16 10" fill="none" stroke="#2b211a" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 10L12 13.5L16 10" fill="none" stroke="#fffaf0" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="s-hud-ammo" viewBox="0 0 24 24"><path d="M9 20V10Q9 4.5 12 2.5Q15 4.5 15 10V20Z" fill="#e0ab45" stroke="#2b211a" stroke-width="1.6" stroke-linejoin="round"/><path d="M8 20H16V22H8Z" fill="#b98a2f" stroke="#2b211a" stroke-width="1.6" stroke-linejoin="round"/><path d="M9 14.5H15" stroke="#2b211a" stroke-width="1.6"/></symbol>
+  <symbol id="s-hud-reload" viewBox="0 0 24 24"><path d="M19 12A7 7 0 1 1 15 5.8" fill="none" stroke="#2b211a" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M19 12A7 7 0 1 1 15 5.8" fill="none" stroke="#fffaf0" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M21 2.5V9.5H14Z" fill="#fffaf0" stroke="#2b211a" stroke-width="1.6" stroke-linejoin="round"/></symbol>
+  <symbol id="s-hud-melee" viewBox="0 0 24 24"><path d="M5.5 11.5Q5.5 8 9 8H17Q19.5 8 19.5 10.5V15Q19.5 20 14.5 20H10Q5.5 20 5.5 15Z" fill="#fffaf0" stroke="#2b211a" stroke-width="1.6" stroke-linejoin="round"/><path d="M10 8V12M13.5 8V12M17 8.5V12" fill="none" stroke="#2b211a" stroke-width="1.4" stroke-linecap="round"/></symbol>
+  <symbol id="s-hud-hop-off" viewBox="0 0 24 24"><path d="M8 2.5H16Q17 2.5 17 3.5V12.5Q17 13.5 16 13.5H8Q7 13.5 7 12.5V3.5Q7 2.5 8 2.5Z" fill="#e0ab45" stroke="#2b211a" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 15.5V21M8.5 18L12 21.5L15.5 18" fill="none" stroke="#2b211a" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 15.5V21M8.5 18L12 21.5L15.5 18" fill="none" stroke="#fffaf0" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="s-hud-bag" viewBox="0 0 24 24"><path d="M12 8C6 8 4 13 4.5 17C5 21 8 22 12 22C16 22 19 21 19.5 17C20 13 18 8 12 8Z" fill="#b8763e" stroke="#2b211a" stroke-width="1.6" stroke-linejoin="round"/><path d="M9 8L8 4.5H16L15 8Z" fill="#b8763e" stroke="#2b211a" stroke-width="1.6" stroke-linejoin="round"/><circle cx="12" cy="9" r="1.9" fill="#e0ab45" stroke="#2b211a" stroke-width="1.2"/></symbol>
+  <symbol id="s-hud-players-left" viewBox="0 0 24 24"><path d="M14 20Q14 14.5 18.5 14.5Q22 14.5 22 20Z" fill="#cfc3a4" stroke="#2b211a" stroke-width="1.6" stroke-linejoin="round"/><circle cx="18" cy="9.5" r="3" fill="#cfc3a4" stroke="#2b211a" stroke-width="1.5"/><path d="M2.5 20Q2.5 13 9 13Q15.5 13 15.5 20Z" fill="#fffaf0" stroke="#2b211a" stroke-width="1.6" stroke-linejoin="round"/><circle cx="9" cy="8" r="3.6" fill="#fffaf0" stroke="#2b211a" stroke-width="1.5"/></symbol>
+  <symbol id="s-hud-sound-on" viewBox="0 0 24 24"><path d="M3 9H7L12 5V19L7 15H3Z" fill="#fffaf0" stroke="#2b211a" stroke-width="1.6" stroke-linejoin="round"/><path d="M15.5 9.5Q17.5 12 15.5 14.5M18 7Q22 12 18 17" fill="none" stroke="#2b211a" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M15.5 9.5Q17.5 12 15.5 14.5M18 7Q22 12 18 17" fill="none" stroke="#fffaf0" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="s-hud-sound-off" viewBox="0 0 24 24"><path d="M3 9H7L12 5V19L7 15H3Z" fill="#fffaf0" stroke="#2b211a" stroke-width="1.6" stroke-linejoin="round"/><path d="M16 9.5L21.5 15M21.5 9.5L16 15" fill="none" stroke="#2b211a" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M16 9.5L21.5 15M21.5 9.5L16 15" fill="none" stroke="#fffaf0" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="s-hud-leave" viewBox="0 0 24 24"><path d="M10 4H5V20H10" fill="none" stroke="#2b211a" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 4H5V20H10" fill="none" stroke="#fffaf0" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 12H20M16.5 8.5L20 12L16.5 15.5" fill="none" stroke="#2b211a" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 12H20M16.5 8.5L20 12L16.5 15.5" fill="none" stroke="#fffaf0" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</defs>
+</svg>
+
+<script>
+(() => {
+  var SVGNS = "http://www.w3.org/2000/svg";
+  var SECTIONS = [
+    ["Player tokens: 20 colour + shape pairs", "Every colour has its own inner shape, so colour is never the only signal.",
+      "red circle,blue square,green triangle,gold star,purple diamond,orange cross,teal ring,magenta hexagon,lime pentagon,pink heart,indigo moon,sky bolt,brown plus,maroon bars,mint dots,charcoal drop,olive chevron,peach bowtie,slate half,silver arrow".split(",").map((s) => { var p = s.split(" "); return [`token-${p[0]}`, p[1]]; })],
+    ["Guns and melee, held (top-down, pointing right)", "Drawn in token coordinates: place at the token centre and rotate with it. Hands are neutral cardboard so they work for every player colour.",
+      ["pea-pistol", "popper", "scatter", "dart-rifle", "longshot", "flick", "rulebook"].map((i) => [i, ""])],
+    ["Items", "Armour tiers are told apart by grey, blue, brass and by one, two or three chevrons.",
+      ["ammo", "armour-1", "armour-2", "armour-3", "dice-bag", "bandage"].map((i) => [i, ""])],
+    ["Loot card faces (5:7, shown after the flip)", "Loot on the board is the site's CardBack. These are what the card turns into.",
+      ["face-pea-pistol", "face-popper", "face-scatter", "face-dart-rifle", "face-longshot", "face-flick", "face-rulebook", "face-ammo", "face-armour-1", "face-armour-2", "face-armour-3", "face-dice-bag", "face-bandage", "drop-card"].map((i) => [i, ""])],
+    ["Shots and effects", "Muzzle flash, hit spark, tracer, bullet and pellet are unshadowed or lightly shadowed so they read as light and speed. The Scatter shows 8 pellets (see motion.ts).",
+      ["bullet", "pellet", "tracer", "muzzle-flash", "hit-spark", "knock-out", "heard-ring", "glider-shadow"].map((i) => [i, ""])],
+    ["Board pieces and patterns", "Wall block is one cell, roof tile is 2 x 2 cells. The three patterns repeat; the strips below show them tiled.",
+      ["wall-block", "roof-tile", "board-felt", "board-surface", "lid-edge"].map((i) => [i, ""])],
+    ["HUD icons (24 px)", "Shown on felt at 1x (24 px) and 3x. Cream and flat colour with an ink outline, so they read on any background.",
+      ["hud-health", "hud-armour", "hud-ammo", "hud-reload", "hud-melee", "hud-hop-off", "hud-bag", "hud-players-left", "hud-sound-on", "hud-sound-off", "hud-leave"].map((i) => [i, ""])]
+  ];
+
+  function el(name, attrs, parent) {
+    var n = document.createElementNS(SVGNS, name);
+    for (var k in attrs) n.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(n);
+    return n;
+  }
+  function vbOf(id) {
+    var s = document.getElementById(`s-${id}`);
+    return s.getAttribute("viewBox").split(" ").map(Number);
+  }
+  function draw(id, scale) {
+    var v = vbOf(id);
+    var svg = el("svg", { width: v[2] * scale, height: v[3] * scale, viewBox: v.join(" "), role: "img", "aria-label": id });
+    el("use", { href: `#s-${id}`, x: v[0], y: v[1], width: v[2], height: v[3] }, svg);
+    return svg;
+  }
+
+  var host = document.getElementById("sections");
+  SECTIONS.forEach((sec) => {
+    var h = document.createElement("h2"); h.textContent = sec[0]; host.appendChild(h);
+    var p = document.createElement("p"); p.className = "note"; p.textContent = sec[1]; host.appendChild(p);
+    var grid = document.createElement("div"); grid.className = "grid"; host.appendChild(grid);
+    sec[2].forEach((item) => {
+      var id = item[0], f = document.createElement("figure");
+      var pair = document.createElement("div"); pair.className = "pair";
+      pair.appendChild(draw(id, 1)); pair.appendChild(draw(id, 3));
+      var c = document.createElement("figcaption"); c.textContent = id;
+      if (item[1]) { const s = document.createElement("small"); s.textContent = item[1]; c.appendChild(s); }
+      f.appendChild(pair); f.appendChild(c); grid.appendChild(f);
+    });
+    if (sec[0].indexOf("Board pieces") === 0) {
+      const strips = document.createElement("div"); strips.className = "grid"; strips.style.marginTop = "12px"; host.appendChild(strips);
+      [["board-felt", 40, 40], ["board-surface", 20, 20], ["lid-edge", 40, 24]].forEach((t) => {
+        var f = document.createElement("figure");
+        var svg = el("svg", { width: 280, height: 96 });
+        var defs = el("defs", {}, svg);
+        var pat = el("pattern", { id: `pat-${t[0]}`, width: t[1], height: t[2], patternUnits: "userSpaceOnUse" }, defs);
+        el("use", { href: `#s-${t[0]}`, width: t[1], height: t[2] }, pat);
+        el("rect", { width: 280, height: 96, fill: `url(#pat-${t[0]})` }, svg);
+        var c = document.createElement("figcaption"); c.textContent = `${t[0]} tiled`;
+        f.appendChild(svg); f.appendChild(c); strips.appendChild(f);
+      });
+    }
+  });
+
+  // a small sample board
+  var W = 560, H = 300;
+  var scene = el("svg", { class: "scene", width: W, height: H, viewBox: `0 0 ${W} ${H}` });
+  var defs = el("defs", {}, scene);
+  var pat = el("pattern", { id: "pat-scene", width: 20, height: 20, patternUnits: "userSpaceOnUse" }, defs);
+  el("use", { href: "#s-board-surface", width: 20, height: 20 }, pat);
+  el("rect", { width: W, height: H, fill: "url(#pat-scene)" }, scene);
+  function put(id, x, y, rot, s) {
+    var v = vbOf(id);
+    var g = el("g", { transform: `translate(${x} ${y}) rotate(${rot || 0}) scale(${s || 1})` }, scene);
+    el("use", { href: `#s-${id}`, x: v[0], y: v[1], width: v[2], height: v[3] }, g);
+  }
+  function putAtTopLeft(id, x, y) { put(id, x - vbOf(id)[0], y - vbOf(id)[1], 0, 1); }
+  putAtTopLeft("roof-tile", 330, 24);
+  putAtTopLeft("wall-block", 230, 150); putAtTopLeft("wall-block", 290, 150); putAtTopLeft("wall-block", 290, 210);
+  // lid edge along the bottom
+  var lid = el("g", { transform: `translate(0 ${H - 24})` }, scene);
+  for (let x = 0; x < W; x += 40) el("use", { href: "#s-lid-edge", x: x, y: 0, width: 40, height: 24 }, lid);
+  put("token-red", 90, 90, 0, 1); put("pea-pistol", 90, 90, 0, 1);
+  put("token-blue", 170, 190, 200, 1); put("scatter", 170, 190, 200, 1);
+  put("token-gold", 440, 190, -150, 1); put("longshot", 440, 190, -150, 1);
+  put("token-teal", 90, 215, 40, 1); put("flick", 90, 215, 40, 1);
+  put("knock-out", 520, 120, 0, 1);
+  put("heard-ring", 170, 190, 0, 1.6);
+  put("muzzle-flash", 148, 90, 0, 1.2); put("tracer", 215, 90, 0, 1.6); put("bullet", 232, 90, 0, 1);
+  put("hit-spark", 440, 160, 0, 1);
+  // card backs as loot: drawn locally with the same colours as the shared CardBack
+  [[40, 30], [490, 40], [420, 90]].forEach((p, i) => {
+    var g = el("g", { transform: `translate(${p[0]} ${p[1]}) rotate(${i * 12 - 10}) scale(.4)` }, scene);
+    el("rect", { x: 3, y: 4, width: 98, height: 138, rx: 10, fill: "#2b211a", opacity: ".35" }, g);
+    el("rect", { x: .75, y: .75, width: 98.5, height: 138.5, rx: 10, fill: "#fffaf0", stroke: "#d8cba9", "stroke-width": 1.5 }, g);
+    el("rect", { x: 5, y: 5, width: 90, height: 130, rx: 7, fill: "#1c1715" }, g);
+    el("rect", { x: 8, y: 8, width: 84, height: 124, rx: 5, fill: "none", stroke: "#e0ab45", "stroke-width": 1.6 }, g);
+    el("circle", { cx: 50, cy: 70, r: 28, fill: "#1c1715", stroke: "#e0ab45", "stroke-width": 2.2 }, g);
+  });
+  document.getElementById("scene").appendChild(scene);
+})();
+</script>
+</body>
+</html>

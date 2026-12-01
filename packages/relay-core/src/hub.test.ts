@@ -2,7 +2,7 @@ import type { ClientMessage, ServerMessage } from "@games/protocol";
 import { CODE_ALPHABET, CODE_LENGTH, LIMITS, PROTOCOL_VERSION } from "@games/protocol";
 import { describe, expect, it } from "vitest";
 import { createFakeClock } from "./clock";
-import { type Connection, Hub, type HubOptions, type Session } from "./hub";
+import { type Connection, Hub, type HubOptions, type Session, WATCHDOG_MS } from "./hub";
 
 class FakeConn implements Connection {
   sent: ServerMessage[] = [];
@@ -976,6 +976,149 @@ describe("commit acknowledgement", () => {
     expect(host.conn.of("committed")).toEqual([{ t: "committed", seq: 1 }]);
     host.send({ t: "commit", epoch: 9, seq: 2, state: 2, out: [] });
     expect(host.conn.of("committed")).toHaveLength(1);
+  });
+});
+
+describe("round phase and watchdog", () => {
+  const rt = { mode: "realtime" };
+  const epoch = (c: Client) => c.conn.of("host").at(-1)?.epoch ?? 0;
+  const seqs = new WeakMap<Client, number>();
+  const commit = (c: Client, realtimePhase?: string) => {
+    const seq = (seqs.get(c) ?? 0) + 1;
+    seqs.set(c, seq);
+    c.send({
+      t: "commit",
+      epoch: epoch(c),
+      seq,
+      state: seq,
+      out: [],
+      ...(realtimePhase && { realtimePhase }),
+    });
+  };
+  const hostOf = (c: Client) => {
+    for (const m of [...c.conn.sent].reverse()) {
+      if (m.t === "host") return m.hostId;
+      if (m.t === "welcome") return m.room.hostId;
+    }
+    return undefined;
+  };
+  /** A real-time room in the "playing" phase: host plus the given number of others. */
+  function playing(others: number) {
+    const { hub, clock } = setup();
+    const host = create(hub, rt);
+    const rest: Client[] = [];
+    for (let i = 0; i < others; i++) {
+      clock.advance(10);
+      rest.push(join(hub, host.code, `p${i}`));
+    }
+    commit(host, "playing");
+    return { hub, clock, host, rest };
+  }
+
+  it("locks the room and keeps an idle lobby host forever", () => {
+    const { hub, clock } = setup();
+    const host = create(hub, rt);
+    const other = join(hub, host.code);
+    commit(host, "lobby");
+    clock.advance(60_000);
+    expect(hostOf(other)).toBe(host.id);
+    expect(clock.pendingTimers()).toBe(0);
+    commit(host, "playing");
+    expect(other.conn.of("room").at(-1)).toMatchObject({ locked: true });
+    expect(join(hub, host.code, "late").conn.of("error").at(-1)?.code).toBe("room-locked");
+    commit(host, "lobby");
+    expect(other.conn.of("room").at(-1)).toMatchObject({ locked: false });
+  });
+
+  it("ignores an invalid or absent phase and replaces nothing in a turn room", () => {
+    const { hub, clock } = setup();
+    const host = create(hub, rt);
+    const other = join(hub, host.code);
+    host.send({ t: "commit", epoch: epoch(host), seq: 1, state: 1, out: [], realtimePhase: "x" });
+    expect(host.conn.of("error").at(-1)?.code).toBe("bad-message");
+    expect(host.conn.of("committed")).toHaveLength(0);
+    commit(host, "playing");
+    commit(host); // no field: no change
+    expect(other.conn.of("room").at(-1)).toMatchObject({ locked: true });
+
+    const t = create(hub, { mode: "turn" });
+    const tp = join(hub, t.code);
+    t.send({ t: "commit", epoch: 1, seq: 1, state: 1, out: [], realtimePhase: "playing" });
+    clock.advance(10_000);
+    expect(hostOf(tp)).toBe(t.id);
+    expect(tp.conn.of("room")).toHaveLength(0);
+  });
+
+  it("replaces a frozen host with a live socket after 3 s, and commits keep it alive", () => {
+    const { clock, host, rest } = playing(1);
+    clock.advance(WATCHDOG_MS - 100);
+    commit(host);
+    clock.advance(WATCHDOG_MS - 100);
+    expect(hostOf(rest[0] as Client)).toBe(host.id);
+    clock.advance(100);
+    expect(hostOf(rest[0] as Client)).toBe(rest[0]?.id);
+    expect(rest[0]?.conn.of("host").at(-1)?.checkpoint).toMatchObject({ state: 2 });
+  });
+
+  it("moves on through frozen successors to a live player, then restarts for the new host", () => {
+    const { clock, host, rest } = playing(2);
+    const [p1, p2] = rest as [Client, Client];
+    clock.advance(WATCHDOG_MS);
+    expect(hostOf(p2)).toBe(p1.id);
+    clock.advance(WATCHDOG_MS - 1);
+    expect(hostOf(p2)).toBe(p1.id);
+    clock.advance(1);
+    expect(hostOf(p2)).toBe(p2.id);
+    commit(p2);
+    clock.advance(WATCHDOG_MS - 1);
+    expect(hostOf(p2)).toBe(p2.id);
+    expect(hostOf(host)).toBe(p2.id);
+  });
+
+  it("two stuck hosts whose pages answer do not ping-pong: the untried third player gets the role", () => {
+    const { clock, host, rest } = playing(2);
+    const [p1, p2] = rest as [Client, Client];
+    clock.advance(WATCHDOG_MS);
+    expect(hostOf(p2)).toBe(p1.id);
+    commit(p1); // the page's takeover commit; its worker is stuck, so nothing else follows
+    host.send({ t: "send", to: "host", d: "here" }); // the first host's page is alive and says so
+    clock.advance(WATCHDOG_MS);
+    expect(hostOf(p2)).toBe(p2.id); // not back to the first host, which joined earlier
+    // Once every candidate was tried, it goes back to one that woke up.
+    p1.send({ t: "send", to: "host", d: "here" });
+    clock.advance(WATCHDOG_MS);
+    expect([host.id, p1.id]).toContain(hostOf(p2));
+  });
+
+  it("with everyone frozen, the room has no host until one wakes with a game message", () => {
+    const { clock, host, rest } = playing(1);
+    const p1 = rest[0] as Client;
+    clock.advance(WATCHDOG_MS * 2);
+    expect(hostOf(p1)).toBeNull();
+    p1.send({ t: "ping", n: 1 });
+    expect(hostOf(p1)).toBeNull();
+    p1.send({ t: "send", to: "host", d: "here" });
+    expect(hostOf(p1)).toBe(p1.id);
+    expect(epoch(host)).toBe(epoch(p1));
+  });
+
+  it("keeps the phase in a snapshot, and reads old files as a lobby", () => {
+    const { hub, host } = playing(1);
+    const snap = hub.snapshot();
+    expect(snap.rooms[0]?.realtimePhase).toBe("playing");
+    const clock = createFakeClock();
+    const next = new Hub({ clock });
+    expect(next.restore(JSON.parse(JSON.stringify(snap))).ok).toBe(true);
+    const back = client(next);
+    back.send({ t: "resume", v: PROTOCOL_VERSION, code: host.code, token: host.token });
+    clock.advance(WATCHDOG_MS);
+    expect(back.conn.of("host").at(-1)?.hostId).toBeNull();
+
+    const old = JSON.parse(JSON.stringify(snap));
+    old.rooms[0].realtimePhase = undefined;
+    const third = new Hub({ clock: createFakeClock() });
+    expect(third.restore(old).ok).toBe(true);
+    expect(third.snapshot().rooms[0]?.realtimePhase).toBe("lobby");
   });
 });
 

@@ -3,14 +3,16 @@ import { GameError, type Session } from "@games/game";
 import { type CSSProperties, useCallback, useEffect, useRef, useState } from "react";
 import { inviteLink } from "./code";
 import { copyText } from "./copy";
-import type { GameModule } from "./types";
+import { playersNeeded } from "./lobby";
+import { leaveLabel, RealtimePlay } from "./RealtimePlay";
+import { SoundToggle } from "./SoundToggle";
+import { type AnyGameModule, isRealtimeModule } from "./types";
 import { Button, cardClass } from "./ui";
 import { useSession } from "./useSession";
 
 // biome-ignore lint/suspicious/noExplicitAny: the shell is generic over every game
 type AnySession = Session<any, any, any>;
-// biome-ignore lint/suspicious/noExplicitAny: the shell is generic over every game
-type AnyGame = GameModule<any, any, any, any>;
+type AnyGame = AnyGameModule;
 
 const messageOf = (error: unknown) =>
   error instanceof GameError || error instanceof Error ? error.message : "Something went wrong";
@@ -73,10 +75,16 @@ export function Room({
   game,
   session,
   onExit,
+  onLeave,
 }: {
   game: AnyGame;
   session: AnySession;
   onExit(left?: boolean): void;
+  /**
+   * Real-time rooms: leave (or close for now while reconnecting). Resolves when the shell has
+   * handled it, rejects when the relay could not be reached; the shell shows what to do then.
+   */
+  onLeave?(): Promise<void>;
 }) {
   const snap = useSession(session);
   const [toast, setToast] = useState<string | null>(null);
@@ -122,10 +130,28 @@ export function Room({
     );
   }
 
-  const leave = () => {
-    session.leave();
-    onExit(true);
-  };
+  const realtime = isRealtimeModule(game);
+  const turnGame = isRealtimeModule(game) ? null : game;
+  if (realtime && onLeave && (snap.phase === "playing" || snap.phase === "ended")) {
+    return (
+      <RealtimePlay
+        game={game}
+        // biome-ignore lint/suspicious/noExplicitAny: the session is the real-time one for a real-time module
+        session={session as any}
+        // biome-ignore lint/suspicious/noExplicitAny: the view is the real-time view for a real-time module
+        snap={snap as any}
+        leave={onLeave}
+      />
+    );
+  }
+
+  const leave =
+    realtime && onLeave
+      ? () => void onLeave().catch(() => {})
+      : () => {
+          session.leave();
+          onExit(true);
+        };
   const away = snap.players.filter((p) => !p.connected && !p.isYou).map((p) => p.name);
   const you = snap.players.find((p) => p.isYou);
   const owner = snap.players.find((p) => p.isOwner);
@@ -134,7 +160,7 @@ export function Room({
   const reconnecting = snap.status === "reconnecting";
   const guests = snap.players.filter((p) => !p.isOwner);
   const readyCount = guests.filter((p) => p.ready).length;
-  const needed = minPlayers - snap.players.length;
+  const needed = playersNeeded(snap.players, minPlayers, realtime);
 
   let lobbyStatus: string;
   if (needed > 0) {
@@ -245,14 +271,13 @@ export function Room({
               </section>
             )}
 
-            {game.Preferences && (
-              <section className="paper slip">
-                <fieldset className="flex flex-col gap-2">
-                  <legend>On this device</legend>
-                  <game.Preferences />
-                </fieldset>
-              </section>
-            )}
+            <section className="paper slip">
+              <fieldset className="flex flex-col gap-2">
+                <legend>On this device</legend>
+                <SoundToggle />
+                {game.Preferences && <game.Preferences />}
+              </fieldset>
+            </section>
           </div>
 
           <p className="pill self-center" role="status">
@@ -261,7 +286,7 @@ export function Room({
 
           <div className="row actions sticky-bar mt-auto">
             <Button variant="danger" onClick={leave}>
-              Leave
+              {realtime ? leaveLabel(snap.status) : "Leave"}
             </Button>
             <span className="grow" />
             {you && !snap.isOwner && (
@@ -291,17 +316,19 @@ export function Room({
             className={`stage flex flex-1 flex-col justify-center gap-4${reconnecting ? " dimmed" : ""}`}
             inert={reconnecting}
           >
-            <game.Board
-              view={snap.view}
-              me={snap.me}
-              players={snap.players}
-              config={snap.config}
-              phase={snap.phase}
-              isOwner={snap.isOwner}
-              act={act}
-              backToLobby={backToLobby}
-              serverNow={session.serverNow}
-            />
+            {turnGame && (
+              <turnGame.Board
+                view={snap.view}
+                me={snap.me}
+                players={snap.players}
+                config={snap.config}
+                phase={snap.phase}
+                isOwner={snap.isOwner}
+                act={act}
+                backToLobby={backToLobby}
+                serverNow={session.serverNow}
+              />
+            )}
           </div>
           <div className="row actions center">
             {confirmLeave && snap.phase === "playing" ? (

@@ -4,6 +4,7 @@ import type {
   JoinOptions,
   Json,
   Outgoing,
+  RealtimePhase,
   Recipient,
   RoomMode,
 } from "./index";
@@ -50,6 +51,9 @@ function parseJoinFields(o: Obj): JoinOptions | null {
   }
   return out;
 }
+
+const isPhase = (v: unknown): v is RealtimePhase =>
+  v === "lobby" || v === "playing" || v === "ended";
 
 const isGame = (v: unknown): v is string =>
   isStr(v) && v.length > 0 && v.length <= LIMITS.maxGameIdLength && /^[a-z0-9-]+$/.test(v);
@@ -113,7 +117,18 @@ export function parseClientMessage(value: unknown): ClientMessage | null {
         if (!parsed) return null;
         out.push(parsed);
       }
-      return { t: "commit", epoch: o.epoch, seq: o.seq, state: o.state as never, out };
+      const msg: ClientMessage = {
+        t: "commit",
+        epoch: o.epoch,
+        seq: o.seq,
+        state: o.state as never,
+        out,
+      };
+      if (o.realtimePhase !== undefined) {
+        if (!isPhase(o.realtimePhase)) return null;
+        msg.realtimePhase = o.realtimePhase;
+      }
+      return msg;
     }
     case "alarm": {
       if (!isInt(o.epoch) || !isStr(o.id)) return null;

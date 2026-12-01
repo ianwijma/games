@@ -1,0 +1,591 @@
+/**
+ * The simulation core (plan R5, R7, R8, R9, host side). One class, used by the worker entry and by
+ * the in-process port, so tests run the code that ships. It owns `RoundState` and the game's
+ * scratch, steps at 1/30 s on an injected clock, and talks to the page with `PageToSim` and
+ * `SimToPage`. Nothing here reads a system clock or `Math.random`.
+ */
+import { createRandom, GameError, type PlayerId } from "@games/game";
+import type { Clock } from "@games/relay-core";
+import {
+  type ActionRecord,
+  type AnyRealtimeGame,
+  CONTROL_HOLD_MS,
+  MAX_AHEAD_TICKS,
+  MAX_CATCHUP_TICKS,
+  type RealtimeResult,
+  type RoundState,
+  SAVE_EVERY,
+  type ShotTiming,
+  SNAPSHOT_EVERY,
+  TICK_MS,
+  type TickInput,
+} from "./types";
+import type { Verdict } from "./wire";
+import type { PageToSim, SimToPage } from "./worker";
+
+/** Float slack when comparing a clock reading with a tick's due time, ms. */
+const EPS = 1e-6;
+/** Ticks in a row that may throw before the run fails (one second). */
+const MAX_TICK_FAILURES = 30;
+
+interface Seat {
+  id: PlayerId;
+  /** Last handled control sequence; 0 = none in the current generation. */
+  lastN: number;
+  /** Newest valid held sample and its relay time. */
+  controls: unknown;
+  at: number;
+  hasSample: boolean;
+  /** The newest sample is the page's neutral stand-in: its aim means nothing. */
+  standIn: boolean;
+  /** Shots waiting for the next tick, each with the relay time of the sample that carried it. */
+  shots: { timing: ShotTiming; at: number }[];
+  connected: boolean;
+}
+
+const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
+
+/** UTF-8 length of a string without allocating. */
+function utf8Length(text: string): number {
+  let bytes = 0;
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i);
+    if (c < 0x80) bytes += 1;
+    else if (c < 0x800) bytes += 2;
+    else if (c >= 0xd800 && c <= 0xdbff) {
+      bytes += 4; // a surrogate pair is 4 bytes in all
+      i++;
+    } else bytes += 3;
+  }
+  return bytes;
+}
+
+/** A copy made through JSON, and the encoded size of that JSON: one stringify serves both. */
+function cloneSized<T>(value: T): { copy: T; bytes: number } {
+  const text = JSON.stringify(value);
+  return { copy: JSON.parse(text) as T, bytes: utf8Length(text) };
+}
+
+export class RealtimeSimulation {
+  private sim = 0;
+  private state: RoundState<unknown> | null = null;
+  private scratch: unknown = null;
+  private seats: Seat[] = [];
+  private seatOf = new Map<PlayerId, Seat>();
+  private gone = new Set<PlayerId>();
+  private offset = 0;
+
+  private events: [number, unknown][] = [];
+  private verdicts: Verdict[] = [];
+  private confirmedTick = 0;
+
+  private running = false;
+  private paused = false;
+  private disposed = false;
+  private timer: unknown = null;
+  /** Tick due times are `anchor + (sinceAnchor + 1) * TICK_MS`. */
+  private anchor = 0;
+  private sinceAnchor = 0;
+
+  private outbox: SimToPage[] = [];
+  private flushing = false;
+  /** Consecutive ticks whose rules threw. */
+  private tickFailures = 0;
+  private readonly reported = new Set<string>();
+
+  constructor(
+    private readonly definition: AnyRealtimeGame,
+    private readonly clock: Clock,
+    private readonly send: (message: SimToPage) => void,
+  ) {}
+
+  // -- entry points ----------------------------------------------------------
+
+  /** Handles one page message. */
+  handle(message: PageToSim): void {
+    if (this.disposed) return;
+    try {
+      this.process(message);
+    } catch (error) {
+      this.fail(error);
+    }
+    this.afterWork();
+  }
+
+  /** Ends the simulation at once; nothing is sent afterwards. */
+  dispose(): void {
+    this.disposed = true;
+    this.running = false;
+    this.outbox = [];
+    this.cancelTimer();
+  }
+
+  /** The current round (for tests), or null. */
+  current(): RoundState<unknown> | null {
+    return this.state;
+  }
+
+  // -- messages --------------------------------------------------------------
+
+  private process(m: PageToSim): void {
+    switch (m.t) {
+      case "start":
+        this.begin(m);
+        return;
+      case "load":
+        this.restore(m);
+        return;
+      case "clock":
+        this.offset = m.offset;
+        return;
+      case "stop":
+        this.running = false;
+        this.paused = false;
+        this.cancelTimer();
+        return;
+      case "confirmed":
+        this.confirmedTick = Math.max(this.confirmedTick, m.tick);
+        if (this.paused && this.ahead() < MAX_AHEAD_TICKS) {
+          this.paused = false;
+          this.reanchor();
+        }
+        return;
+      default:
+    }
+    if (!this.state || this.sim === 0) return;
+    switch (m.t) {
+      case "controls":
+        this.onControls(m);
+        return;
+      case "action":
+        this.onAction(m);
+        return;
+      case "connected": {
+        const seat = this.seatOf.get(m.player);
+        if (!seat) return;
+        seat.connected = m.connected;
+        if (!m.connected) this.clearHeld(seat);
+        return;
+      }
+      case "gone":
+        if (this.running && this.knockOut(m.player)) this.checkResult();
+        return;
+      case "full":
+        this.flushBatch();
+        this.emitState("full", this.state);
+        return;
+      default:
+    }
+  }
+
+  private begin(m: Extract<PageToSim, { t: "start" }>): void {
+    this.cancelTimer();
+    const def = this.definition;
+    const random = createRandom(m.seed);
+    const game = def.setup({ players: m.players, config: m.config, random, round: m.round });
+    const state: RoundState<unknown> = {
+      f: 1,
+      round: m.round,
+      tick: 0,
+      rng: random.state,
+      seats: m.players.map((p) => p.id),
+      game,
+      batch: 0,
+      acts: {},
+    };
+    this.install(m.sim, state, m.offset);
+    this.emitState("full", state);
+    this.launch();
+  }
+
+  private restore(m: Extract<PageToSim, { t: "load" }>): void {
+    this.cancelTimer();
+    const state = clone(m.state);
+    this.install(m.sim, state, m.offset);
+    // All missing seats first, then the result (the order of the relay's list decides nothing).
+    // Their events are already part of the state we hand out, so they are not batched.
+    this.knockOutMany(m.missing ?? []);
+    this.events = [];
+    this.verdicts = [];
+    const result = this.definition.result(state.game);
+    this.emitState("full", state);
+    if (result) {
+      this.running = false;
+      this.emit({ t: "over", sim: this.sim, state: clone(state), result });
+      return;
+    }
+    this.launch();
+  }
+
+  private install(sim: number, state: RoundState<unknown>, offset: number): void {
+    this.sim = sim;
+    this.state = state;
+    this.offset = offset;
+    this.scratch = this.definition.createScratch(state.game, {
+      tick: state.tick,
+      seats: state.seats,
+    });
+    this.seats = state.seats.map((id) => ({
+      id,
+      lastN: 0,
+      controls: this.definition.neutralControls,
+      at: 0,
+      hasSample: false,
+      standIn: false,
+      shots: [],
+      connected: true,
+    }));
+    this.seatOf = new Map(this.seats.map((s) => [s.id, s]));
+    this.gone = new Set();
+    this.events = [];
+    this.verdicts = [];
+    this.confirmedTick = state.tick;
+    this.paused = false;
+  }
+
+  private launch(): void {
+    this.running = true;
+    this.reanchor();
+  }
+
+  // -- controls (R7) ---------------------------------------------------------
+
+  private onControls(m: Extract<PageToSim, { t: "controls" }>): void {
+    const seat = this.seatOf.get(m.player);
+    if (!seat || this.gone.has(m.player)) return;
+    if (m.n <= seat.lastN) return;
+    let parsed: unknown;
+    try {
+      parsed = this.definition.parseControls
+        ? this.definition.parseControls(m.controls)
+        : m.controls;
+    } catch {
+      return;
+    }
+    if (parsed === null || parsed === undefined) return;
+    seat.lastN = m.n;
+    seat.controls = parsed;
+    seat.at = m.at;
+    seat.hasSample = true;
+    seat.standIn = m.standIn === true;
+    if (m.shot) {
+      seat.shots.push({ timing: m.shot, at: m.at });
+      if (seat.shots.length > 32) seat.shots.shift(); // a stalled loop must not let this grow
+    }
+  }
+
+  private clearHeld(seat: Seat): void {
+    seat.controls = this.definition.neutralControls;
+    seat.hasSample = false;
+    seat.standIn = false;
+    seat.shots = [];
+    seat.lastN = 0;
+  }
+
+  // -- actions (R8) ----------------------------------------------------------
+
+  private onAction(m: Extract<PageToSim, { t: "action" }>): void {
+    const state = this.state as RoundState<unknown>;
+    if (!this.running || !this.seatOf.has(m.player)) return;
+    const stored = state.acts[m.player];
+    if (stored && m.n < stored.n) return;
+    if (stored && m.n === stored.n) {
+      this.verdicts.push(verdictOf(m.player, stored));
+      return;
+    }
+    const record: ActionRecord = { n: m.n, ok: true };
+    const ctx = this.context(state.tick, m.shot ?? null);
+    try {
+      const action = this.definition.parseAction
+        ? this.definition.parseAction(m.action)
+        : defaultParseAction(m.action);
+      this.definition.action(state.game, this.scratch, m.player, action, ctx);
+    } catch (error) {
+      record.ok = false;
+      if (isGameError(error)) record.error = error.message;
+      else {
+        // A rules bug must not stop the round, and a retry must not crash the next host as well:
+        // the action is refused with a generic message and the loop goes on.
+        this.report("an action threw", error);
+        record.error = "Something went wrong";
+      }
+    } finally {
+      ctx.done();
+    }
+    state.acts[m.player] = record;
+    this.verdicts.push(verdictOf(m.player, record));
+    this.checkResult();
+  }
+
+  private knockOut(player: PlayerId): boolean {
+    const state = this.state as RoundState<unknown>;
+    const seat = this.seatOf.get(player);
+    if (!seat || this.gone.has(player)) return false;
+    this.gone.add(player);
+    this.clearHeld(seat);
+    seat.connected = false;
+    const ctx = this.context(state.tick, null);
+    try {
+      this.definition.playerGone(state.game, this.scratch, player, ctx);
+    } catch (error) {
+      this.report("playerGone threw", error);
+    } finally {
+      ctx.done();
+    }
+    return true;
+  }
+
+  /** Knocks out several seats at once, each once: through `playersGone` when the game has it. */
+  private knockOutMany(players: readonly PlayerId[]): void {
+    const list = [...new Set(players)].filter((p) => this.seatOf.has(p) && !this.gone.has(p));
+    const batch = this.definition.playersGone;
+    if (!batch) {
+      for (const player of list) this.knockOut(player);
+      return;
+    }
+    if (list.length === 0) return;
+    const state = this.state as RoundState<unknown>;
+    for (const player of list) {
+      this.gone.add(player);
+      const seat = this.seatOf.get(player) as Seat;
+      this.clearHeld(seat);
+      seat.connected = false;
+    }
+    const ctx = this.context(state.tick, null);
+    try {
+      batch.call(this.definition, state.game, this.scratch, list, ctx);
+    } catch (error) {
+      this.report("playersGone threw", error);
+    } finally {
+      ctx.done();
+    }
+  }
+
+  // -- the loop (R5, R9) -----------------------------------------------------
+
+  private ahead(): number {
+    return (this.state?.tick ?? 0) - this.confirmedTick;
+  }
+
+  private reanchor(): void {
+    this.anchor = this.clock.now();
+    this.sinceAnchor = 0;
+  }
+
+  private due(): number {
+    return this.anchor + (this.sinceAnchor + 1) * TICK_MS;
+  }
+
+  private cancelTimer(): void {
+    if (this.timer !== null) this.clock.clearTimer(this.timer);
+    this.timer = null;
+  }
+
+  private afterWork(): void {
+    if (this.running && !this.paused && !this.disposed) {
+      // Handle anything already due, then wait for the next tick.
+      this.advance();
+      this.schedule();
+    }
+    this.flushOutbox();
+  }
+
+  private schedule(): void {
+    if (this.timer !== null || !this.running || this.paused || this.disposed) return;
+    const wait = Math.max(0, this.due() - this.clock.now() - EPS);
+    this.timer = this.clock.setTimer(() => {
+      this.timer = null;
+      if (this.disposed) return;
+      this.afterWork();
+    }, wait);
+  }
+
+  /** Runs every due tick, at most MAX_CATCHUP_TICKS, and drops the rest of a longer gap. */
+  private advance(): void {
+    const now = this.clock.now();
+    let ran = 0;
+    try {
+      while (this.running && now + EPS >= this.due()) {
+        if (this.ahead() >= MAX_AHEAD_TICKS) {
+          this.paused = true;
+          this.emit({ t: "waiting", sim: this.sim, tick: this.state?.tick ?? 0 });
+          return;
+        }
+        if (ran >= MAX_CATCHUP_TICKS) {
+          this.reanchor();
+          return;
+        }
+        this.runTick(now);
+        ran++;
+        this.sinceAnchor++;
+      }
+    } catch (error) {
+      this.fail(error);
+    }
+  }
+
+  private runTick(now: number): void {
+    const state = this.state as RoundState<unknown>;
+    const relayNow = now + this.offset;
+    const inputs: TickInput<unknown>[] = this.seats.map((seat, index) => {
+      const live =
+        seat.connected &&
+        seat.hasSample &&
+        relayNow - seat.at < CONTROL_HOLD_MS &&
+        !this.gone.has(seat.id);
+      const input: TickInput<unknown> = {
+        player: seat.id,
+        seat: index,
+        controls: live ? seat.controls : this.definition.neutralControls,
+        fresh: live && !seat.standIn,
+        // A firing sample older than the hold time is stale (a late "fire"): it must not fire, however
+        // fresh the newest sample is. Each shot is judged by its own sample time.
+        shots:
+          seat.connected && !this.gone.has(seat.id)
+            ? seat.shots.filter((s) => relayNow - s.at < CONTROL_HOLD_MS).map((s) => s.timing)
+            : [],
+        connected: seat.connected,
+      };
+      seat.shots = [];
+      return input;
+    });
+    const ctx = this.context(state.tick + 1, null);
+    try {
+      this.definition.tick(state.game, this.scratch, inputs, ctx);
+      this.tickFailures = 0;
+    } catch (error) {
+      // The tick counts anyway (time moves on) and the loop continues; a tick that throws every
+      // time for a whole second (30 ticks in a row) fails the run as before.
+      this.report("a tick threw", error);
+      if (++this.tickFailures >= MAX_TICK_FAILURES) throw error;
+    } finally {
+      ctx.done();
+    }
+    state.tick += 1;
+    if (this.checkResult()) return;
+    if (state.tick % SNAPSHOT_EVERY === 0) this.flushSnapshot();
+    if (state.tick % SAVE_EVERY === 0) {
+      this.emitState("save", state);
+    }
+  }
+
+  /** A `full` or `save` message: a copy of the round and its encoded size. */
+  private emitState(t: "full" | "save", state: RoundState<unknown>): void {
+    const { copy, bytes } = cloneSized(state);
+    this.emit({ t, sim: this.sim, state: copy, bytes });
+  }
+
+  // -- output ----------------------------------------------------------------
+
+  /** Context whose `random` writes its state back on `done()`. */
+  private context(tick: number, timing: ShotTiming | null) {
+    const state = this.state as RoundState<unknown>;
+    const random = createRandom(state.rng);
+    return {
+      tick,
+      random,
+      seats: state.seats,
+      timing,
+      emit: (event: unknown) => {
+        this.events.push([tick, event]);
+      },
+      done: () => {
+        state.rng = random.state;
+      },
+    };
+  }
+
+  /** After a tick, action or playerGone: ends the round if the rules say so. */
+  private checkResult(): boolean {
+    const state = this.state as RoundState<unknown>;
+    const result: RealtimeResult | null = this.definition.result(state.game);
+    if (!result) return false;
+    this.running = false;
+    this.cancelTimer();
+    this.flushSnapshot();
+    this.emit({ t: "over", sim: this.sim, state: clone(state), result });
+    return true;
+  }
+
+  private flushSnapshot(): void {
+    const state = this.state as RoundState<unknown>;
+    this.emit({
+      t: "snapshot",
+      sim: this.sim,
+      tick: state.tick,
+      acks: this.seats.map((s) => s.lastN),
+      snapshot: this.definition.snapshot(state.game, this.scratch),
+    });
+    this.flushBatch();
+  }
+
+  /** One numbered batch if there are events or verdicts. */
+  private flushBatch(): void {
+    if (this.events.length === 0 && this.verdicts.length === 0) return;
+    const state = this.state as RoundState<unknown>;
+    state.batch += 1;
+    this.emit({
+      t: "batch",
+      sim: this.sim,
+      b: state.batch,
+      events: this.events,
+      verdicts: this.verdicts,
+    });
+    this.events = [];
+    this.verdicts = [];
+  }
+
+  private emit(message: SimToPage): void {
+    this.outbox.push(message);
+  }
+
+  private flushOutbox(): void {
+    if (this.flushing) return;
+    this.flushing = true;
+    try {
+      while (this.outbox.length > 0 && !this.disposed) {
+        this.send(this.outbox.shift() as SimToPage);
+      }
+    } finally {
+      this.flushing = false;
+    }
+  }
+
+  /** Logs a rules exception once per simulation, not 30 times a second. */
+  private report(what: string, error: unknown): void {
+    if (this.reported.has(what)) return;
+    this.reported.add(what);
+    console.error(`realtime: ${what}; the round goes on`, error);
+  }
+
+  private fail(error: unknown): void {
+    this.running = false;
+    this.cancelTimer();
+    this.emit({
+      t: "error",
+      sim: this.sim,
+      message: error instanceof Error ? error.message : String(error),
+    });
+  }
+}
+
+function verdictOf(p: PlayerId, record: ActionRecord): Verdict {
+  const verdict: Verdict = { p, n: record.n, ok: record.ok };
+  if (record.error !== undefined) verdict.m = record.error;
+  return verdict;
+}
+
+function isGameError(error: unknown): error is Error {
+  return error instanceof GameError || (error instanceof Error && error.name === "GameError");
+}
+
+function defaultParseAction(raw: unknown): { type: string } {
+  if (
+    typeof raw === "object" &&
+    raw !== null &&
+    typeof (raw as { type?: unknown }).type === "string"
+  ) {
+    return raw as { type: string };
+  }
+  throw new GameError("invalid action");
+}

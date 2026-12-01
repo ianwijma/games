@@ -1,17 +1,26 @@
 import { RoomClient, type RoomStatus, type TokenStorage, type Transport } from "@games/net";
-import type { Checkpoint, Json } from "@games/protocol";
+import type { Checkpoint, Json, Outgoing } from "@games/protocol";
 import { LIMITS } from "@games/protocol";
 import type { Clock } from "@games/relay-core";
+import type { DriverContext, SessionCoreOptions } from "./driver";
 import {
+  type AckMessage,
   initialState,
+  LIVE_MAX_REJECTS,
   MAX_REJECTS,
   OWNER_GRACE_MS,
+  pruneAnswers,
+  type RejectedAction,
   reconcile,
   runDeadline,
   type SessionState,
-  step,
+  staleRoundCommand,
+  stepWith,
+  trimRejects,
+  turnDriver,
   type ViewMessage,
   viewMessage,
+  viewOutgoing,
 } from "./engine";
 import {
   type GameDefinition,
@@ -68,8 +77,15 @@ export interface Session<A, V, C> {
   /** Reclaims the seat stored for `code` (after a reload). */
   resume(code: string): Promise<void>;
   hasSeat(code: string): boolean;
-  /** Gives up the seat for good. */
+  /** Gives up the seat for good. Does not wait for the relay; see `leaveConfirmed`. */
   leave(): void;
+  /**
+   * Gives up the seat on the live connection and resolves only when the relay confirmed it (then
+   * the session is done, like after `leave`). Rejects when the link is lost or nothing answers; the
+   * seat is then kept and the session still open, so the caller can `destroy` it and finish the
+   * leave later from the stored seat token.
+   */
+  leaveConfirmed(): Promise<void>;
   /** Closes the connection but keeps the seat; stops all listeners and timers. */
   destroy(): void;
   /** Referentially stable between changes (suits React's useSyncExternalStore). */
@@ -92,19 +108,26 @@ interface Pending {
   action: { type: string };
   /** Assigned on first send, never changed, so retries are recognised as duplicates. */
   n?: number;
+  /**
+   * The round the sender was in when it issued a command that must not outlive it (`@lobby`).
+   * Sent with every retry; the host refuses it when it now runs another round.
+   */
+  round?: number | null;
   resolve(): void;
   reject(error: Error): void;
 }
 
-interface HostState<S, C, V> {
-  state: SessionState<S, C>;
+interface HostState<P, C> {
+  state: SessionState<P, C>;
   seq: number;
   /** Deadline last armed by this host instance; undefined = never (a new host always arms once). */
   alarm: number | null | undefined;
   /** Time of the owner-grace alarm last armed by this host instance. */
   ownerAlarm?: number | null;
   /** Our own views by seq. Applied only once the relay confirms the commit, so we never act on a state it did not store. */
-  unconfirmed: [number, ViewMessage<V, C>][];
+  unconfirmed: [number, ViewMessage<Json, C>][];
+  /** `viewKey` of the state the peers last received a view of. */
+  viewKey?: string;
 }
 
 const asJson = (value: unknown) => value as Json;
@@ -115,23 +138,39 @@ export function createSession<S, A extends { type: string }, V, C>(
   game: GameDefinition<S, A, V, C>,
   options: SessionOptions,
 ): Session<A, V, C> {
-  type State = SessionState<S, C>;
-  type View = ViewMessage<V, C>;
-  const anyGame = game as unknown as GameDefinition<S, { type: string }, V, C>;
+  return createSessionCore<A, S, V, C>({ game, driver: turnDriver(game), ...options });
+}
+
+/**
+ * The session with a driver slot: one connection, one commit sequence, for lobby, play and results.
+ * Only the host commits. See driver.ts for what a driver may do.
+ */
+export function createSessionCore<A, P, Slice, C>(
+  options: SessionCoreOptions<P, Slice, C>,
+): Session<A, Slice, C> {
+  type State = SessionState<P, C>;
+  type View = ViewMessage<Json, C>;
+  const { game, driver } = options;
 
   const client = new RoomClient({
     transport: options.transport,
     game: game.id,
     gameVersion: game.version,
-    mode: "turn",
+    mode: driver.mode,
     ...(options.storage && { storage: options.storage }),
     ...(options.clock && { clock: options.clock }),
     ...(options.reconnect && { reconnect: options.reconnect }),
   });
 
   const listeners = new Set<() => void>();
-  let closedInfo: SessionSnapshot<V, C>["closed"] = null;
+  let closedInfo: SessionSnapshot<Slice, C>["closed"] = null;
   let destroyed = false;
+  /** Set when the room runs another game, mode or version: everything from it is ignored from then on. */
+  let refused = false;
+  /** True while the first `join` is in flight (a seat taken in the wrong room is given back). */
+  let joining = false;
+  /** The pending `leaveConfirmed`, shared by concurrent callers. */
+  let leaving: Promise<void> | null = null;
 
   // -- replica -------------------------------------------------------------
 
@@ -146,6 +185,11 @@ export function createSession<S, A extends { type: string }, V, C>(
    * from a snapshot taken before our latest view). Within one link and one host, `seq` only grows.
    */
   let resync = false;
+  /** Last phase reported to the driver. */
+  let lastPhase: Phase | null = null;
+  /** Round id reported with it (`PlayDriver.roundOf`); null for turn games and outside a round. */
+  let lastRound: number | null = null;
+  let termCounter = 0;
 
   const rejectAll = (message: string) => {
     const all = pending;
@@ -157,6 +201,7 @@ export function createSession<S, A extends { type: string }, V, C>(
     if (client.status === "closed") return Promise.reject(new SessionClosedError("Not connected"));
     return new Promise<void>((resolve, reject) => {
       const entry: Pending = { action, resolve, reject };
+      if (action.type === "@lobby") entry.round = currentRound();
       pending.push(entry);
       transmit(entry);
     });
@@ -166,32 +211,83 @@ export function createSession<S, A extends { type: string }, V, C>(
   const transmit = (entry: Pending) => {
     if (view === null || client.status !== "connected") return;
     if (host === null && client.isHost) return; // host event not processed yet; it flushes afterwards
+    // During live play a guest has one session command outstanding: the checkpoint keeps only the
+    // newest refusal per peer, so two outstanding ones could lose the older one's refusal.
+    if (
+      live !== undefined &&
+      !host &&
+      entry.action.type.startsWith("@") &&
+      view?.v.phase === "playing"
+    ) {
+      const first = pending.find((p) => p.action.type.startsWith("@"));
+      if (first !== entry) return;
+    }
     entry.n ??= ++counter;
-    if (host) handleAct(client.me as PlayerId, entry.n, entry.action);
-    else client.send("host", { k: "act", n: entry.n, a: entry.action as unknown as Json });
+    if (host) handleAct(client.me as PlayerId, entry.n, entry.action, entry.round);
+    else {
+      client.send("host", {
+        k: "act",
+        n: entry.n,
+        a: entry.action as unknown as Json,
+        ...(typeof entry.round === "number" && { r: entry.round }),
+      });
+    }
   };
+
+  /**
+   * The round of the confirmed view the UI shows, or null. The host's own state is deliberately
+   * not used: after a relay rollback it can run another round than the one the user is looking at.
+   */
+  const currentRound = (): number | null => view?.v.round ?? null;
 
   /** `all`: also re-send actions already sent (after a host change or reconnect). */
   const flush = (all: boolean) => {
     for (const entry of [...pending]) if (all || entry.n === undefined) transmit(entry);
   };
 
-  const onView = (message: View) => {
+  /** Tells the driver about a phase change, once per change, wherever it was noticed first. */
+  const notePhase = (phase: Phase, play: P | null, round: number | null = null) => {
+    // A new round under the same phase (back to lobby and a new Start happened while we were away)
+    // is a change too.
+    if (phase === lastPhase && round === lastRound) return;
+    lastPhase = phase;
+    lastRound = round;
+    termCounter++;
+    live?.phase({ phase, play });
+  };
+
+  /** What the host says about our actions: everything up to `ack` is decided; `rej` lists the refusals. */
+  const applyAck = (ack: number, rej: RejectedAction[] | undefined) => {
+    counter = Math.max(counter, ack);
+    const done = pending.filter((p) => p.n !== undefined && p.n <= ack);
+    if (done.length === 0) return;
+    pending = pending.filter((p) => !done.includes(p));
+    for (const p of done) {
+      const refusal = rej?.find((r) => r.n === p.n);
+      if (refusal) p.reject(new GameError(refusal.error));
+      else p.resolve();
+    }
+  };
+
+  /**
+   * `own`: the host's own view, applied once the relay confirmed its commit. It updates the UI and
+   * resolves actions, nothing more: a confirmation can be older than the commits after it, so the
+   * driver's phase is driven from the host's own state (`commit`, `initHost`), never from here.
+   */
+  const onView = (message: View, own = false) => {
     if (view && message.seq < view.seq && !resync) return;
     resync = false;
     view = message;
-    counter = Math.max(counter, message.ack);
-    const done = pending.filter((p) => p.n !== undefined && p.n <= message.ack);
-    if (done.length > 0) {
-      pending = pending.filter((p) => !done.includes(p));
-      for (const p of done) {
-        const refused = message.rej?.find((r) => r.n === p.n);
-        if (refused) p.reject(new GameError(refused.error));
-        else p.resolve();
-      }
-    }
+    applyAck(message.ack, message.rej);
+    if (!own) notePhase(message.v.phase, null, message.v.round ?? null);
     flush(false);
     refresh();
+  };
+
+  /** A per-recipient answer that travels apart from the shared view body. */
+  const onAck = (message: AckMessage) => {
+    applyAck(message.ack, message.rej);
+    flush(false);
   };
 
   const onReject = (n: number, error: string) => {
@@ -203,89 +299,205 @@ export function createSession<S, A extends { type: string }, V, C>(
 
   // -- host ----------------------------------------------------------------
 
-  let host: HostState<S, C, V> | null = null;
+  let host: HostState<P, C> | null = null;
 
   const randomSeed = () => globalThis.crypto.getRandomValues(new Uint32Array(1))[0] as number;
 
-  const initHost = (checkpoint: Checkpoint | null) => {
-    host = {
-      state: checkpoint
-        ? structuredClone(checkpoint.state as unknown as State)
-        : initialState(anyGame, options.seed ?? randomSeed()),
-      seq: checkpoint?.seq ?? 0,
-      alarm: undefined,
-      unconfirmed: [],
-    };
-    host.state.acks ??= {};
-    host.state.rejects ??= {};
-    reconcileAndCommit();
+  const connectedIds = () =>
+    new Set((client.room?.peers ?? []).filter((p) => p.connected).map((p) => p.id));
+
+  /** The relay named us host: take over the checkpoint and commit once. */
+  const initHost = (hostId: string | null, epoch: number, checkpoint: Checkpoint | null) => {
+    const state: State = checkpoint
+      ? structuredClone(checkpoint.state as unknown as State)
+      : initialState<P, C>(game, options.seed ?? randomSeed());
+    state.acks ??= {};
+    state.rejects ??= {};
+    host = { state, seq: checkpoint?.seq ?? 0, alarm: undefined, unconfirmed: [] };
+    const round = state.game === null ? null : (driver.roundOf?.(state.game as P) ?? null);
+    // A checkpoint of another phase or round than the one this page last knew (the relay was
+    // restored from an older save): tell the driver first, so it drops what belonged to the old one.
+    const changed = lastPhase !== null && (state.phase !== lastPhase || round !== lastRound);
+    lastPhase = state.phase;
+    lastRound = round;
+    termCounter++;
+    if (changed) live?.phase({ phase: state.phase, play: null });
+    live?.host({
+      isHost: true,
+      hostId,
+      epoch,
+      phase: state.phase,
+      play: state.phase === "lobby" ? null : (state.game as P | null),
+    });
+    reconcileAndCommit({ takeover: true });
   };
 
-  const reconcileAndCommit = () => {
-    if (!host || !client.room) return;
-    const next = structuredClone(host.state);
-    reconcile(anyGame, next, client.room.peers, Math.floor(client.serverNow()));
-    commit(next);
+  /** True while a live driver runs the round: the session then commits only when the driver does. */
+  const livePlaying = () => live !== undefined && host?.state.phase === "playing";
+
+  const reconcileAndCommit = (opts: { takeover?: boolean; now?: number } = {}) => {
+    const h = host;
+    const room = client.room;
+    if (!h || !room) return;
+    const now = opts.now ?? Math.floor(client.serverNow());
+    if (!opts.takeover && livePlaying()) {
+      // Peer and owner changes wait in memory for the driver's next commit.
+      reconcile(game, h.state, room.peers, now);
+      syncOwnerAlarm(h);
+      return;
+    }
+    const next = structuredClone(h.state);
+    reconcile(game, next, room.peers, now);
+    if (live && next.phase !== "lobby") {
+      const saved = live.save();
+      if (saved !== null) next.game = saved;
+    }
+    commit(next, { apart: opts.takeover === true && live !== undefined });
   };
+
+  /** What a peer's view shows of the session itself; a change during play needs a view of its own. */
+  const viewKey = (state: State) => JSON.stringify([state.ownerId, state.players]);
+
+  /**
+   * The view messages of one commit, for every peer but us. Peers whose view is identical share one
+   * Outgoing: a per-peer copy of the player list would make a commit grow with the square of the
+   * player count. A live driver's body is the same for all and its per-peer ack/rej travel as
+   * separate tiny entries (only for peers that have something to learn), so peers with different
+   * action histories still share the body. Turn games keep one message per distinct view: their
+   * views can differ (hidden hands), and those are never merged.
+   */
+  const viewOut = (next: State, seq: number): Outgoing[] =>
+    viewOutgoing(
+      driver,
+      next,
+      seq,
+      client.me,
+      (client.room?.peers ?? []).map((p) => p.id),
+      live !== undefined,
+    );
 
   /** Stores `next` as the checkpoint, sends every peer its view, and applies our own locally. */
-  const commit = (next: State): boolean => {
+  const commit = (next: State, opts: { apart?: boolean } = {}): boolean => {
     const h = host;
     const room = client.room;
     const me = client.me;
     if (!h || !room || me === null) return false;
     const seq = h.seq + 1;
-    const out = room.peers
-      .filter((p) => p.id !== me)
-      .map((p) => ({ to: p.id, d: asJson(viewMessage(anyGame, next, seq, p.id)) }));
-    if (!client.commit(seq, asJson(next), out)) return false;
+    const before = h.state.phase;
+    pruneAnswers(next, room.peers);
+    // `apart`: the views follow the commit as reliable messages instead of riding in it (a live
+    // driver's takeover commit already holds the largest save, and the roster would be in it twice).
+    const out = opts.apart ? [] : viewOut(next, seq);
+    const realtimePhase =
+      driver.mode === "realtime" && (next.phase !== before || next.phase === "lobby")
+        ? next.phase
+        : undefined;
+    if (!client.commit(seq, asJson(next), out, realtimePhase)) return false;
     h.state = next;
     h.seq = seq;
+    h.viewKey = viewKey(next);
+    // A real-time room is locked by the relay itself, from `realtimePhase`.
     const locked = next.phase !== "lobby";
-    if (room.locked !== locked) client.setRoom({ locked });
+    if (driver.mode !== "realtime" && room.locked !== locked) client.setRoom({ locked });
     syncAlarm(h, next);
+    syncOwnerAlarm(h);
     // Deep copy: the UI must never hold a reference into the authoritative state.
-    h.unconfirmed.push([seq, structuredClone(viewMessage(anyGame, next, seq, me))]);
+    h.unconfirmed.push([seq, structuredClone(viewMessage(driver, next, seq, me))]);
+    // Same entries and order as inside a commit: acks first, then the body.
+    if (opts.apart)
+      for (const entry of viewOut(next, seq)) client.send(entry.to, entry.d, "reliable");
+    if (next.phase !== before) {
+      const round = next.game === null ? null : (driver.roundOf?.(next.game) ?? null);
+      notePhase(next.phase, structuredClone(next.game), round);
+    }
     return true;
+  };
+
+  /** The driver's own commit while "playing": its play state plus the session's lobby fields. */
+  const driverCommit = (play: P, out: Outgoing[] = []): number | null => {
+    const h = host;
+    if (!h || !client.room || client.me === null || h.state.phase !== "playing") return null;
+    const seq = h.seq + 1;
+    const next: State = { ...h.state, game: play };
+    pruneAnswers(next, client.room.peers);
+    trimRejects(next, LIVE_MAX_REJECTS);
+    // Owner or player changes noticed during play (they were only kept in memory so far) go out as
+    // a view right after this commit, not inside it: the roster would otherwise be in the commit
+    // twice (checkpoint and view body) and the largest game would not fit its size limit. A lost
+    // view is repaired by the next host's takeover commit; a returning peer gets its own. Our own
+    // copy is applied when the relay confirms the commit.
+    const viewChanged = h.viewKey !== undefined && h.viewKey !== viewKey(next);
+    if (!client.commit(seq, asJson(next), out)) return null;
+    h.state = next;
+    h.seq = seq;
+    if (viewChanged) {
+      h.viewKey = viewKey(next);
+      const me = client.me as PlayerId;
+      h.unconfirmed.push([seq, structuredClone(viewMessage(driver, next, seq, me))]);
+      for (const entry of viewOut(next, seq)) {
+        if (isRecord(entry.d) && entry.d.k === "ack") continue; // peers learn answers on a retry
+        client.send(entry.to, entry.d, "reliable");
+      }
+    }
+    syncOwnerAlarm(h);
+    return seq;
+  };
+
+  const driverEnd = (play: P): number | null => {
+    const h = host;
+    const room = client.room;
+    if (!h || !room || client.me === null || h.state.phase !== "playing") return null;
+    const next: State = { ...h.state, game: play, phase: "ended" };
+    reconcile(game, next, room.peers, Math.floor(client.serverNow()));
+    return commit(next) ? h.seq : null;
   };
 
   /** The relay stored every commit up to `seq`: only now may the host see (and resolve) its own view. */
   const onCommitted = (seq: number) => {
     const h = host;
-    if (!h) return;
-    const ready = h.unconfirmed.filter(([s]) => s <= seq);
-    if (ready.length === 0) return;
-    h.unconfirmed = h.unconfirmed.filter(([s]) => s > seq);
-    onView((ready[ready.length - 1] as [number, ViewMessage<V, C>])[1]);
+    if (h) {
+      const ready = h.unconfirmed.filter(([s]) => s <= seq);
+      if (ready.length > 0) {
+        h.unconfirmed = h.unconfirmed.filter(([s]) => s > seq);
+        onView((ready[ready.length - 1] as [number, View])[1], true);
+      }
+    }
+    live?.committed(seq);
   };
 
   /** One alarm per deadline, named by it, so a stale or queued alarm can be recognised and ignored. */
-  const syncAlarm = (h: HostState<S, C, V>, state: State) => {
-    const due = state.phase === "playing" && game.deadline ? game.deadline(state.game as S) : null;
+  const syncAlarm = (h: HostState<P, C>, state: State) => {
+    const due =
+      state.phase === "playing" && driver.deadline ? driver.deadline(state.game as P) : null;
     if (h.alarm !== undefined && h.alarm === due) return;
     if (typeof h.alarm === "number") client.setAlarm(`deadline:${h.alarm}`, null);
     const ok = due === null ? true : client.setAlarm(`deadline:${due}`, due);
     if (ok) h.alarm = due;
-    // Wake up when a disconnected owner's grace period ends, to pass the role on.
-    const ownerDue =
-      typeof state.ownerAwaySince === "number" ? state.ownerAwaySince + OWNER_GRACE_MS : null;
-    if (h.ownerAlarm !== ownerDue && client.setAlarm("owner", ownerDue)) h.ownerAlarm = ownerDue;
   };
 
-  const handleAct = (from: PlayerId, n: number, action: unknown) => {
+  /** Wakes the host when a disconnected owner's grace period ends, to pass the role on. Any phase. */
+  const syncOwnerAlarm = (h: HostState<P, C>) => {
+    const since = h.state.ownerAwaySince;
+    const due = typeof since === "number" ? since + OWNER_GRACE_MS : null;
+    if (h.ownerAlarm !== due && client.setAlarm("owner", due)) h.ownerAlarm = due;
+  };
+
+  const handleAct = (from: PlayerId, n: number, action: unknown, round?: number | null) => {
     const h = host;
     if (!h) return;
     if (n <= (h.state.acks[from] ?? 0)) return void sendView(from);
     try {
       if (!isRecord(action) || typeof action.type !== "string")
         throw new GameError("Invalid action");
-      const next = step(
-        anyGame,
-        h.state,
-        from,
-        action as { type: string },
-        Math.floor(client.serverNow()),
-      );
+      if (staleRoundCommand(driver, h.state, action as { type: string }, round)) {
+        throw new GameError("That round is already over");
+      }
+      const next = stepWith(game, driver, h.state, from, action as { type: string }, {
+        now: Math.floor(client.serverNow()),
+        round: h.seq + 1,
+        connected: connectedIds(),
+        peers: client.room?.peers ?? [],
+      });
       next.acks[from] = n;
       commit(next); // if not connected the sender simply retries after the next host event
     } catch (error) {
@@ -308,30 +520,94 @@ export function createSession<S, A extends { type: string }, V, C>(
     if (to === client.me) {
       // Our own view waits for the relay's confirmation, which resolves our actions on its own.
       if (host.unconfirmed.length === 0) {
-        onView(structuredClone(viewMessage(anyGame, host.state, host.seq, to)));
+        onView(structuredClone(viewMessage(driver, host.state, host.seq, to)), true);
       }
       return;
     }
-    client.send(to, asJson(viewMessage(anyGame, host.state, host.seq, to)));
+    client.send(to, asJson(viewMessage(driver, host.state, host.seq, to)));
   };
 
   const onDeadlineAlarm = (at: number) => {
     const h = host;
     if (!h) return;
-    if (h.state.phase !== "playing" || !game.deadline) return;
-    if (game.deadline(h.state.game as S) !== at) return; // stale alarm for an older deadline
+    if (h.state.phase !== "playing" || !driver.deadline) return;
+    if (driver.deadline(h.state.game as P) !== at) return; // stale alarm for an older deadline
     try {
-      const next = runDeadline(anyGame, h.state, Math.floor(client.serverNow()));
+      const next = runDeadline(driver, h.state, Math.floor(client.serverNow()));
       if (next) commit(next);
     } catch (error) {
       console.error(error);
     }
   };
 
+  // -- live driver ---------------------------------------------------------
+
+  const ctx: DriverContext<P> = {
+    status: () => client.status,
+    me: () => client.me,
+    room: () => client.room,
+    isHost: () => client.isHost && client.status === "connected" && host !== null,
+    epoch: () => client.epoch,
+    term: () => termCounter,
+    phase: () => host?.state.phase ?? view?.v.phase ?? null,
+    players: () => host?.state.players ?? view?.v.players ?? [],
+    shared: () => (view?.v.game ?? null) as Json | null,
+    round: () => view?.v.round ?? null,
+    serverNow: () => client.serverNow(),
+    send: (to, data, channel) => client.send(to, data, channel),
+    commit: driverCommit,
+    commitOverhead(out = []) {
+      const h = host;
+      if (!h) return 0;
+      const state = { ...h.state, game: null, rejects: { ...h.state.rejects } };
+      trimRejects(state, LIVE_MAX_REJECTS);
+      const message = { t: "commit", epoch: client.epoch, seq: h.seq + 1, state, out };
+      return new TextEncoder().encode(JSON.stringify(message)).length - "null".length;
+    },
+    end: driverEnd,
+    handoff: (to) => client.handoff(to),
+    refresh: () => refresh(),
+  };
+  const live = driver.live?.(ctx);
+  let liveDisposed = false;
+  const disposeLive = () => {
+    if (liveDisposed) return;
+    liveDisposed = true;
+    live?.dispose();
+  };
+
   // -- wiring --------------------------------------------------------------
+
+  const mismatch = () => {
+    const room = client.room;
+    return (
+      room !== null &&
+      (room.game !== game.id || room.mode !== driver.mode || room.gameVersion !== game.version)
+    );
+  };
+
+  /** Called from inside the client's welcome handling, so the actual close waits one microtask. */
+  const refuse = () => {
+    refused = true;
+    host = null;
+    const message =
+      "This room runs a different game or version than this page. Reload the page to update, then rejoin.";
+    closedInfo = { reason: "game-mismatch", message };
+    rejectAll(message);
+    disposeLive();
+    const giveBack = joining;
+    queueMicrotask(() => {
+      if (giveBack) client.leave();
+      else client.close(); // keeps the seat for a rejoin after the update
+      refresh();
+    });
+  };
 
   const unsubscribe = [
     client.on("status", (status) => {
+      if (refused) return;
+      if (status === "connected" && mismatch()) return refuse();
+      termCounter++;
       if (status === "reconnecting") wasReconnecting = true;
       if (status !== "connected") resync = true;
       if (status === "connected" && wasReconnecting) {
@@ -340,45 +616,97 @@ export function createSession<S, A extends { type: string }, V, C>(
       }
       // Without a link we cannot be sure we are still host; only a `host` event grants the role.
       if (status !== "connected") host = null;
+      live?.status(status);
       refresh();
     }),
-    client.on("room", () => refresh()),
+    client.on("room", () => {
+      if (!refused) refresh();
+    }),
     client.on("closed", ({ reason, message }) => {
-      if (reason === "local") return;
+      if (reason === "local" || refused) return;
       closedInfo = { reason, ...(message !== undefined && { message }) };
       host = null;
       rejectAll(message ?? "Disconnected");
+      disposeLive();
       refresh();
     }),
     client.on("host", (event) => {
+      if (refused) return;
       resync = true;
+      termCounter++;
       if (event.isHost) {
-        initHost(event.checkpoint);
+        initHost(event.hostId, event.epoch, event.checkpoint);
       } else {
         host = null;
+        live?.host({
+          isHost: false,
+          hostId: event.hostId,
+          epoch: event.epoch,
+          phase: view?.v.phase ?? null,
+          play: null,
+        });
       }
       flush(true);
     }),
-    client.on("peer", () => reconcileAndCommit()),
-    client.on("alarm", (id) => {
-      if (id.startsWith("deadline:")) onDeadlineAlarm(Number(id.slice("deadline:".length)));
-      else if (id === "owner") reconcileAndCommit();
+    client.on("peer", (event) => {
+      if (refused) return;
+      // While a live driver plays there is no commit for a returning device, and a reloaded page
+      // has no view yet: give it one now, before the driver's own messages. At results the commit
+      // that follows would come after the driver's full game for the device, which a page without
+      // a view drops; the view goes first there too.
+      if (
+        live !== undefined &&
+        (host?.state.phase === "playing" || host?.state.phase === "ended") &&
+        (event.ev === "join" || event.ev === "resume") &&
+        event.peer.id !== client.me
+      ) {
+        sendView(event.peer.id);
+      }
+      live?.peer(event);
+      reconcileAndCommit();
     }),
-    client.on("committed", onCommitted),
-    client.on("message", ({ from, d }) => {
-      if (!isRecord(d)) return;
-      if (d.k === "act") {
+    client.on("alarm", (id) => {
+      if (refused) return;
+      if (id.startsWith("deadline:")) onDeadlineAlarm(Number(id.slice("deadline:".length)));
+      else if (id === "owner") {
+        // The relay's clock can be a moment ahead of our estimate: never act before the grace is over.
+        const since = host?.state.ownerAwaySince;
+        const now = Math.floor(client.serverNow());
+        reconcileAndCommit({
+          now: typeof since === "number" ? Math.max(now, since + OWNER_GRACE_MS) : now,
+        });
+      }
+    }),
+    client.on("committed", (seq) => {
+      if (!refused) onCommitted(seq);
+    }),
+    client.on("message", ({ from, ch, d }) => {
+      if (refused) return;
+      if (isRecord(d) && d.k === "act") {
         if (!Number.isInteger(d.n) || (d.n as number) < 1) return;
-        handleAct(from, d.n as number, d.a);
-      } else if (d.k === "view" && isRecord(d.v)) {
-        onView(d as unknown as View);
+        handleAct(from, d.n as number, d.a, Number.isInteger(d.r) ? (d.r as number) : undefined);
+      } else if (isRecord(d) && (d.k === "view" || d.k === "ack")) {
+        // Only the host the relay names may speak for the room, and never to the host itself: its
+        // own view comes through its confirmed commits.
+        if (client.isHost || host !== null || from !== client.room?.hostId) return;
+        if (d.k === "view") {
+          if (isRecord(d.v)) onView(d as unknown as View);
+        } else if (
+          Number.isInteger(d.ack) &&
+          Array.isArray(d.rej) &&
+          d.rej.every((r) => isRecord(r) && Number.isInteger(r.n) && typeof r.error === "string")
+        ) {
+          onAck(d as unknown as AckMessage);
+        }
+      } else {
+        live?.message(from, d, ch);
       }
     }),
   ];
 
   // -- snapshot ------------------------------------------------------------
 
-  const build = (): SessionSnapshot<V, C> => {
+  const build = (): SessionSnapshot<Slice, C> => {
     const room = client.room;
     const me = client.me;
     const v = view?.v;
@@ -398,7 +726,7 @@ export function createSession<S, A extends { type: string }, V, C>(
       phase: v?.phase ?? null,
       players,
       config: v?.config ?? null,
-      view: v?.game ?? null,
+      view: live ? live.snapshot() : ((v?.game ?? null) as Slice | null),
       closed: closedInfo,
     };
   };
@@ -416,29 +744,58 @@ export function createSession<S, A extends { type: string }, V, C>(
     host = null;
   };
 
+  /** A join or resume that the room's identity check refused must not look like success. */
+  const afterConnect = () => {
+    if (refused) throw new SessionClosedError(closedInfo?.message ?? "Room refused");
+  };
+
   return {
     async create({ name }) {
       const room = await client.create({
         name,
-        maxPeers: Math.min(game.maxPlayers + 8, LIMITS.maxPeersPerRoom),
+        maxPeers: Math.min(driver.maxPeers(game), LIMITS.maxPeersPerRoom),
       });
       return room.code;
     },
     async join(code, { name }) {
-      await client.join(code, { name });
+      joining = true;
+      try {
+        await client.join(code, { name });
+      } finally {
+        joining = false;
+      }
+      afterConnect();
     },
     async resume(code) {
       await client.resume(code);
+      afterConnect();
     },
     hasSeat: (code) => client.hasSeat(code),
     leave() {
       rejectAll("You left");
       client.leave();
+      disposeLive();
       stop();
+    },
+    leaveConfirmed() {
+      // A second call while the first is pending shares it instead of starting another leave.
+      leaving ??= (async () => {
+        try {
+          await client.leaveConfirmed();
+        } catch (error) {
+          leaving = null;
+          throw error;
+        }
+        rejectAll("You left");
+        disposeLive();
+        stop();
+      })();
+      return leaving;
     },
     destroy() {
       rejectAll("Session closed");
       client.close();
+      disposeLive();
       stop();
     },
     getSnapshot: () => snapshot,
@@ -446,7 +803,7 @@ export function createSession<S, A extends { type: string }, V, C>(
       listeners.add(listener);
       return () => void listeners.delete(listener);
     },
-    act: (action) => submit(action),
+    act: (action) => submit(action as unknown as { type: string }),
     setReady: (ready) => submit({ type: "@ready", ready } as { type: string }),
     configure: (config) => submit({ type: "@config", config } as { type: string }),
     start: () => submit({ type: "@start" }),

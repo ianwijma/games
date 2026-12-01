@@ -1,11 +1,10 @@
 "use client";
-import { type GameModule, GameShell } from "@games/react";
+import { type AnyGameModule, GameShell } from "@games/react";
 import { useEffect, useState } from "react";
 import { findGame } from "../../src/games";
 import { relayUrl } from "../../src/relay";
 
-// biome-ignore lint/suspicious/noExplicitAny: generic over every game
-type AnyModule = GameModule<any, any, any, any>;
+type AnyModule = AnyGameModule;
 
 const readHash = () => decodeURIComponent(location.hash.slice(1)) || null;
 

@@ -2,12 +2,22 @@ import type { NextConfig } from "next";
 
 const config: NextConfig = {
   output: "export",
+  // Files named `page.dev.tsx` are routes only in `next dev` (the Boxed In renderer demo at
+  // /dev/boxed-in); a production build does not see them, so the static export has no /dev.
+  pageExtensions:
+    process.env.NODE_ENV === "production"
+      ? ["tsx", "ts", "jsx", "js"]
+      : ["dev.tsx", "tsx", "ts", "jsx", "js"],
   // Directory-style output (/tic-tac-toe/index.html) works on any plain static file server.
   trailingSlash: true,
+  // The dev-mode "N" badge is not ours and covers the board in screenshots.
+  devIndicators: false,
   // Workspace packages are TypeScript source, so Next has to compile all of them (also the
   // transitive ones).
   transpilePackages: [
     "@games/react",
+    "@games/boxed-in",
+    "@games/realtime",
     "@games/tic-tac-toe",
     "@games/ohno",
     "@games/game",
