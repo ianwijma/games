@@ -394,7 +394,9 @@ const ITEMS: Record<ItemId, { piece: Piece; accent: string }> = {
       ITEM_VB,
       mk(BROWN, BROWN),
       (p) =>
-        `<rect x="-17" y="-13" width="34" height="26" rx="4" fill="${p.a}" ${ln(p)}/><path d="M-17-5H17" ${sk(p, 2)}/>${[-9, 0, 9]
+        `<rect x="-17" y="-13" width="34" height="26" rx="4" fill="${p.a}" ${ln(p)}/><path d="M-17-5H17" ${sk(p, 2)}/>${[
+          -9, 0, 9,
+        ]
           .map(
             (x) =>
               `<circle cx="${x}" cy="4" r="3.6" fill="${tint(p, BRASS)}" stroke="${p.k}" stroke-width="1.5"/><circle cx="${x}" cy="4" r="1.2" fill="${p.k}"/>`,
@@ -526,9 +528,16 @@ const EFFECT_PIECES: Record<EffectId, Piece> = {
   /** The box lid's edge as a strip. Tile 40 x 24, repeats along x; the cream rim faces the safe area. */
   "lid-edge": plain(
     [0, 0, 40, 24],
-    `<rect width="40" height="24" fill="${BROWN}"/><svg width="40" height="24" viewBox="0 0 40 24"><g fill="#8f5a2d">${[-1, 0, 1, 2]
-      .map((i) => `<polygon points="${i * 20},24 ${i * 20 + 10},24 ${i * 20 + 34},0 ${i * 20 + 24},0"/>`)
-      .join("")}</g></svg><rect y="5" width="40" height="2" fill="${INK}" opacity=".35"/><rect width="40" height="5" fill="${CREAM}"/>`,
+    `<rect width="40" height="24" fill="${BROWN}"/><svg width="40" height="24" viewBox="0 0 40 24"><g fill="#8f5a2d">${[
+      -1, 0, 1, 2,
+    ]
+      .map(
+        (i) =>
+          `<polygon points="${i * 20},24 ${i * 20 + 10},24 ${i * 20 + 34},0 ${i * 20 + 24},0"/>`,
+      )
+      .join(
+        "",
+      )}</g></svg><rect y="5" width="40" height="2" fill="${INK}" opacity=".35"/><rect width="40" height="5" fill="${CREAM}"/>`,
   ),
 };
 
@@ -582,7 +591,10 @@ const HUD_PIECES: Record<HudId, Piece> = {
     HUD_VB,
     `${filled(SPEAKER, CREAM)}${stroked("M16 9.5L21.5 15M21.5 9.5L16 15")}`,
   ),
-  "hud-leave": plain(HUD_VB, `${stroked("M10 4H5V20H10")}${stroked("M10 12H20M16.5 8.5L20 12L16.5 15.5")}`),
+  "hud-leave": plain(
+    HUD_VB,
+    `${stroked("M10 4H5V20H10")}${stroked("M10 12H20M16.5 8.5L20 12L16.5 15.5")}`,
+  ),
 };
 
 // ---------------------------------------------------------------- the record

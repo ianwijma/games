@@ -28,8 +28,7 @@ import type {
 } from "@games/protocol";
 import type { Clock } from "@games/relay-core";
 import type { Random } from "./random";
-import type { Session } from "./session";
-import type { GameDefinition, LobbyPlayer, Phase, PlayerId } from "./types";
+import type { LobbyPlayer, Phase, PlayerId } from "./types";
 
 /** What the session needs to know about a game, whatever drives its play. */
 export interface SessionGame<C> {
@@ -194,19 +193,9 @@ export interface SessionCoreOptions<P, Slice, C> {
   reconnect?: { minMs: number; maxMs: number };
 }
 
-/**
- * The session with a driver slot. `createSession(game, options)` becomes
- * `createSessionCore({ game, driver: turnDriver(game), ...options })` (R2).
- */
-export function createSessionCore<A, P, Slice, C>(
-  _options: SessionCoreOptions<P, Slice, C>,
-): Session<A, Slice, C> {
-  throw new Error("not implemented");
-}
-
-/** The turn-based rules as the first driver: no live part, play state = the game's state. */
-export function turnDriver<S, A extends { type: string }, V, C>(
-  _game: GameDefinition<S, A, V, C>,
-): PlayDriver<S, V, C> {
-  throw new Error("not implemented");
-}
+// The session with a driver slot (`createSession(game, options)` is
+// `createSessionCore({ game, driver: turnDriver(game), ...options })`) lives in session.ts, the
+// turn-based rules as the first driver in engine.ts. Re-exported here so this file stays the one
+// place to import the driver contract from.
+export { turnDriver } from "./engine";
+export { createSessionCore } from "./session";

@@ -20,6 +20,7 @@
  */
 import type { PlayerId } from "@games/game";
 import type { Clock } from "@games/relay-core";
+import { RealtimeSimulation } from "./simulation";
 import type { AnyRealtimeGame, RealtimeResult, RoundState, ShotTiming } from "./types";
 import type { Verdict } from "./wire";
 
@@ -42,7 +43,16 @@ export type PageToSim =
       offset: number;
     }
   /** Continue a saved round (new host, reload of the host). Held controls start neutral. */
-  | { t: "load"; sim: number; state: RoundState<unknown>; offset: number }
+  | {
+      t: "load";
+      sim: number;
+      state: RoundState<unknown>;
+      offset: number;
+      /** Additive: seats of the round that the relay no longer has. All are knocked out first. */
+      missing?: PlayerId[];
+    }
+  /** Additive: asks for the current round; answered with a `full` message (after a pending batch). */
+  | { t: "full" }
   /** Fresh relay-clock offset; the simulation's relay time is `clock.now() + offset`. */
   | { t: "clock"; offset: number }
   /** A control sample that passed the page's wire checks (round, epoch, generation, order). */
@@ -80,6 +90,13 @@ export type SimToPage<State = unknown, Snapshot = unknown, Event = unknown> =
       events: [tick: number, event: Event][];
       verdicts: Verdict[];
     }
+  /**
+   * Additive. The whole round for a full-game message. Sent right after `start` and `load` (before
+   * the first tick; after a load it already contains the knock-outs of missing seats) and in
+   * answer to `full`. `state.batch` is the last batch number it contains: pending events are
+   * flushed as a batch before it.
+   */
+  | { t: "full"; sim: number; state: RoundState<State> }
   /** Every SAVE_EVERY ticks: the page commits it. The state already counts batch `state.batch`. */
   | { t: "save"; sim: number; state: RoundState<State> }
   /** The round ended on this state; the simulation stopped. The page calls `DriverContext.end`. */
@@ -119,21 +136,76 @@ export interface RunWorkerOptions {
  * up at most MAX_CATCHUP_TICKS and skips the rest of the gap.
  */
 export function runRealtimeWorker(
-  _definition: AnyRealtimeGame,
-  _options: RunWorkerOptions = {},
+  definition: AnyRealtimeGame,
+  options: RunWorkerOptions = {},
 ): void {
-  throw new Error("not implemented");
+  const scope = options.scope ?? (globalThis as unknown as WorkerScope);
+  const simulation = new RealtimeSimulation(definition, options.clock ?? workerClock, (message) =>
+    scope.postMessage(message),
+  );
+  scope.addEventListener("message", (event) => simulation.handle(event.data as PageToSim));
 }
 
+/** The worker's own monotonic clock; the page's `offset` maps it to relay time. */
+const workerClock: Clock = {
+  now: () => performance.now(),
+  setTimer: (fn, ms) => setTimeout(fn, ms),
+  clearTimer: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
+};
+
 /** Wraps a Worker running `runRealtimeWorker`. */
-export function workerPort(_worker: Worker): SimulationPort {
-  throw new Error("not implemented");
+export function workerPort(worker: Worker): SimulationPort {
+  const listeners = new Set<(message: SimToPage) => void>();
+  let ended = false;
+  const onMessage = (event: MessageEvent) => {
+    if (ended) return;
+    for (const listener of [...listeners]) listener(event.data as SimToPage);
+  };
+  worker.addEventListener("message", onMessage);
+  return {
+    post(message) {
+      if (!ended) worker.postMessage(message);
+    },
+    listen(listener) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    terminate() {
+      if (ended) return;
+      ended = true;
+      listeners.clear();
+      worker.removeEventListener("message", onMessage);
+      worker.terminate();
+    },
+  };
 }
 
 /** The same loop in this thread, for tests (fake clock) and play without workers. */
 export function inProcessSimulation(
-  _definition: AnyRealtimeGame,
-  _options: { clock: Clock },
+  definition: AnyRealtimeGame,
+  options: { clock: Clock },
 ): SimulationPort {
-  throw new Error("not implemented");
+  const listeners = new Set<(message: SimToPage) => void>();
+  let ended = false;
+  const simulation = new RealtimeSimulation(definition, options.clock, (message) => {
+    for (const listener of [...listeners]) if (!ended) listener(message);
+  });
+  return {
+    post(message) {
+      if (!ended) simulation.handle(message);
+    },
+    listen(listener) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    terminate() {
+      ended = true;
+      listeners.clear();
+      simulation.dispose();
+    },
+  };
 }

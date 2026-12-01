@@ -133,7 +133,14 @@ export const recoil: Record<WeaponId, RecoilSpec> = {
   "dart-rifle": { ms: 160, easing: "ease-out", kick: 0.08, push: 0.02 },
   longshot: { ms: 500, easing: "ease-out", kick: 0.15, push: 0.07 },
   flick: { ms: 260, easing: "cubic-bezier(.6,0,.4,1)", kick: 0, push: 0, arc: 90, windup: 0.2 },
-  rulebook: { ms: 420, easing: "cubic-bezier(.6,0,.4,1)", kick: 0, push: 0, arc: 120, windup: 0.25 },
+  rulebook: {
+    ms: 420,
+    easing: "cubic-bezier(.6,0,.4,1)",
+    kick: 0,
+    push: 0,
+    arc: 120,
+    windup: 0.25,
+  },
 };
 
 export const recoilReduced = {
@@ -571,7 +578,5 @@ export type MotionKey = keyof typeof MOTION;
 
 /** Returns true when the player prefers reduced motion. Safe to call outside a browser. */
 export function prefersReducedMotion(): boolean {
-  return (
-    typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches
-  );
+  return typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 }

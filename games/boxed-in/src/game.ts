@@ -1,0 +1,89 @@
+/**
+ * Boxed In: the pure rules. One `defineRealtimeGame` export; the logic lives in `rules/*`.
+ * Deterministic: only `ctx.random` and `ctx.tick`, no clocks, no I/O.
+ */
+import { GameError } from "@games/game";
+import { defineRealtimeGame } from "@games/realtime";
+import { hopOff } from "./rules/dropin";
+import { canReload, startReload } from "./rules/guns";
+import { dropSlot, emitInventory, pickUp, swapSlots, useItem } from "./rules/loot";
+import { checkSwing, swing } from "./rules/melee";
+import { parseAction, parseControls } from "./rules/parse";
+import { leave, resultOf, settle, setupRound, spectateOf, stepRound } from "./rules/round";
+import { applyEventTo, createScratchFor, predictFrom, snapshotOf } from "./rules/sync";
+import {
+  type Action,
+  type Config,
+  type Controls,
+  type Event,
+  NEUTRAL_CONTROLS,
+  type Scratch,
+  type Snapshot,
+  type State,
+} from "./rules/types";
+import { pl } from "./rules/world";
+
+export const game = defineRealtimeGame<State, Controls, Action, Config, Snapshot, Event, Scratch>({
+  id: "boxed-in",
+  version: 1,
+  minPlayers: 2,
+  maxPlayers: 20,
+  defaultConfig: { map: "board" },
+  validateConfig(raw) {
+    const map = (raw as { map?: unknown } | null)?.map;
+    return { map: map === "test" ? "test" : "board" };
+  },
+  neutralControls: NEUTRAL_CONTROLS,
+  parseControls,
+  parseAction,
+
+  setup: setupRound,
+  createScratch: createScratchFor,
+  tick: stepRound,
+
+  action(state, scratch, actor, action, ctx) {
+    const seat = state.ids.indexOf(actor);
+    if (seat < 0) throw new GameError("You are not in this round");
+    const p = pl(state, seat);
+    if (!p.alive) throw new GameError("You are out");
+    switch (action.type) {
+      case "reload": {
+        if (p.gliding) throw new GameError("Hop off first");
+        if (!canReload(p)) throw new GameError("Nothing to reload");
+        startReload(p, ctx.tick);
+        emitInventory(state, ctx, seat);
+        break;
+      }
+      case "melee": {
+        checkSwing(state, seat, ctx.tick);
+        swing(state, scratch, seat, ctx.tick);
+        settle(state, ctx);
+        break;
+      }
+      case "pickUp":
+        pickUp(state, ctx, seat, action.loot, action.slot);
+        break;
+      case "swap":
+        swapSlots(state, ctx, seat, action.a, action.b);
+        break;
+      case "use":
+        useItem(state, ctx, seat, action.slot);
+        break;
+      case "drop":
+        dropSlot(state, ctx, seat, action.slot);
+        break;
+      case "hopOff":
+        hopOff(state, ctx, seat);
+        break;
+    }
+  },
+
+  playerGone(state, _scratch, player, ctx) {
+    leave(state, ctx, player);
+  },
+  result: resultOf,
+  snapshot: snapshotOf,
+  applyEvent: applyEventTo,
+  predict: predictFrom,
+  spectate: spectateOf,
+});

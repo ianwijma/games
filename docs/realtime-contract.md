@@ -60,21 +60,21 @@ controls on blur and pointer cancel. HUD, overlay and spectate read `view` (low 
 
 ## Decisions
 
-| Decision                                                                 | Why                                                                                        |
-| ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------ |
-| Checkpoint stays `SessionState`; the play state sits in `game`           | Turn checkpoints keep their shape; one writer, one seq                                     |
-| Driver = pure hooks + optional live part                                 | The turn engine is just the pure hooks; only real-time needs a loop                        |
-| Round id = seq of the Start commit                                       | Unique and growing per room, also after a restore (seq gap); no new checkpoint field       |
-| Runtime owns `tick`, `rng`, `seats`, `batch`, `acts`; the game owns `game` | Verdicts, numbering and determinism are the same for every real-time game                |
-| Guests apply events with `applyEvent`                                    | The plan installs a full game then applies batches; inventories must stay current          |
-| Board passes only muzzle and aim; the runtime adds `from`, `to`, `frac`  | Shot timing then always matches what `frame()` showed                                      |
-| Frames are pulled per animation frame                                    | 60 fps data never goes through React state                                                 |
-| Input generation = relay ms when the connection opened                   | Only grows across reloads, so the host can tell new from late                              |
-| Verdicts go in the shared batch to everyone                              | One message instead of 20; verdicts are small                                              |
-| `act` resolves `{ outcome, message? }`                                   | The plan's three outcomes, plus the refusal text for a toast                               |
-| Rules mutate in place; no copy per action                                | 20 players × 10 actions/s × 32 KB copies is too much; rule: validate first                 |
-| Room size = `maxPlayers` (20) for real-time                              | The relay refuses seat 21 by itself                                                        |
-| `"I am here"` goes to `"host"` also when there is none                   | R4: the relay counts any game message as a sign of life before dropping it                 |
+| Decision                                                                   | Why                                                                                  |
+| -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| Checkpoint stays `SessionState`; the play state sits in `game`             | Turn checkpoints keep their shape; one writer, one seq                               |
+| Driver = pure hooks + optional live part                                   | The turn engine is just the pure hooks; only real-time needs a loop                  |
+| Round id = seq of the Start commit                                         | Unique and growing per room, also after a restore (seq gap); no new checkpoint field |
+| Runtime owns `tick`, `rng`, `seats`, `batch`, `acts`; the game owns `game` | Verdicts, numbering and determinism are the same for every real-time game            |
+| Guests apply events with `applyEvent`                                      | The plan installs a full game then applies batches; inventories must stay current    |
+| Board passes only muzzle and aim; the runtime adds `from`, `to`, `frac`    | Shot timing then always matches what `frame()` showed                                |
+| Frames are pulled per animation frame                                      | 60 fps data never goes through React state                                           |
+| Input generation = relay ms when the connection opened                     | Only grows across reloads, so the host can tell new from late                        |
+| Verdicts go in the shared batch to everyone                                | One message instead of 20; verdicts are small                                        |
+| `act` resolves `{ outcome, message? }`                                     | The plan's three outcomes, plus the refusal text for a toast                         |
+| Rules mutate in place; no copy per action                                  | 20 players × 10 actions/s × 32 KB copies is too much; rule: validate first           |
+| Room size = `maxPlayers` (20) for real-time                                | The relay refuses seat 21 by itself                                                  |
+| `"I am here"` goes to `"host"` also when there is none                     | R4: the relay counts any game message as a sign of life before dropping it           |
 
 ## Ambiguities in the plan and how they are resolved
 

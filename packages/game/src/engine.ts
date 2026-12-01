@@ -1,4 +1,5 @@
-import type { PeerId, PeerInfo } from "@games/protocol";
+import type { Json, PeerId, PeerInfo } from "@games/protocol";
+import type { PlayDriver, SessionGame } from "./driver";
 import { createRandom } from "./random";
 import {
   type GameDefinition,
@@ -8,7 +9,7 @@ import {
   type PlayerId,
 } from "./types";
 
-/** What the host checkpoints. */
+/** What the host checkpoints. `S` is the driver's play state (the game's own state for turn games). */
 export interface SessionState<S, C> {
   phase: Phase;
   players: LobbyPlayer[];
@@ -58,7 +59,7 @@ export interface ViewMessage<V, C> {
 
 type AnyGame<S, C> = GameDefinition<S, { type: string }, unknown, C>;
 
-export function initialState<S, C>(game: AnyGame<S, C>, rng: number): SessionState<S, C> {
+export function initialState<S, C>(game: SessionGame<C>, rng: number): SessionState<S, C> {
   return {
     phase: "lobby",
     players: [],
@@ -71,15 +72,20 @@ export function initialState<S, C>(game: AnyGame<S, C>, rng: number): SessionSta
   };
 }
 
-/** Brings the player list and owner in line with who is in the room. Mutates `state`. */
 /**
  * How long a disconnected owner keeps the role. A page reload is a disconnect of a second or two;
  * without this the owner would lose Start and the settings every time they refreshed.
  */
 export const OWNER_GRACE_MS = 15_000;
 
+/**
+ * Brings the player list and owner in line with who is in the room. Mutates `state`.
+ *
+ * The owner is a player, or at the results screen any peer. An owner whose seat is gone (left or
+ * kicked) loses the role at once; only a disconnected owner whose seat is kept gets the grace period.
+ */
 export function reconcile<S, C>(
-  game: AnyGame<S, C>,
+  game: { maxPlayers: number },
   state: SessionState<S, C>,
   peers: PeerInfo[],
   now: number,
@@ -93,34 +99,54 @@ export function reconcile<S, C>(
       .map((p) => ({ id: p.id, name: p.name, ready: before.get(p.id)?.ready ?? false }));
   }
   const connected = (id: PeerId) => byId.get(id)?.connected === true;
-  const owner = state.players.find((p) => p.id === state.ownerId);
+  const isPlayer = (id: PeerId) => state.players.some((p) => p.id === id);
+  /** Who may hold the role, in order of preference. Seats whose peer is gone never can. */
+  const eligible: PeerId[] = state.players.filter((p) => byId.has(p.id)).map((p) => p.id);
+  if (state.phase === "ended") {
+    const others = [...peers]
+      .sort((a, b) => a.joinedAt - b.joinedAt)
+      .filter((p) => !isPlayer(p.id));
+    eligible.push(...others.map((p) => p.id));
+  }
+  const ownerId = state.ownerId;
+  const kept = ownerId !== null && eligible.includes(ownerId);
   const away =
-    owner !== undefined &&
-    !connected(owner.id) &&
-    state.players.some((p) => p.id !== owner.id && connected(p.id));
+    kept && !connected(ownerId) && eligible.some((id) => id !== ownerId && connected(id));
   if (!away) state.ownerAwaySince = null;
   else state.ownerAwaySince ??= now;
   const expired = away && now - (state.ownerAwaySince as number) >= OWNER_GRACE_MS;
-  if (!owner || expired) {
-    state.ownerId = (state.players.find((p) => connected(p.id)) ?? state.players[0])?.id ?? null;
+  if (!kept || expired) {
+    state.ownerId = eligible.find(connected) ?? eligible[0] ?? null;
     state.ownerAwaySince = null;
   }
+}
+
+export interface StepEnv {
+  /** Relay clock, ms. */
+  now: number;
+  /** Id of the round a Start would begin: the seq of the commit that applies it. */
+  round: number;
+  /** Peers connected right now; used when the driver starts with `seatsAtStart: "connected"`. */
+  connected?: ReadonlySet<PeerId>;
 }
 
 /**
  * Applies one action and returns the new state; `state` itself is never modified, so any throw
  * leaves everything (including the rng) untouched. Throws GameError for rejections.
  */
-export function step<S, C>(
-  game: AnyGame<S, C>,
+export function stepWith<S, Sl, C>(
+  game: SessionGame<C>,
+  driver: PlayDriver<S, Sl, C>,
   state: SessionState<S, C>,
   actor: PlayerId,
   action: { type: string },
-  now: number,
+  env: StepEnv,
 ): SessionState<S, C> {
   const next = structuredClone(state);
+  const { now } = env;
   const player = next.players.find((p) => p.id === actor);
-  if (!player) throw new GameError("You are not a player in this game");
+  // An owner who is not in the player list (a spectator at the results screen) may still act as owner.
+  if (!player && next.ownerId !== actor) throw new GameError("You are not a player in this game");
   const requireOwner = () => {
     if (next.ownerId !== actor) throw new GameError("Only the room owner can do that");
   };
@@ -131,6 +157,7 @@ export function step<S, C>(
   switch (action.type) {
     case "@ready":
       requirePhase("lobby");
+      if (!player) throw new GameError("You are not a player in this game");
       player.ready = (action as { ready?: unknown }).ready === true;
       return next;
     case "@config":
@@ -143,18 +170,25 @@ export function step<S, C>(
     case "@start": {
       requireOwner();
       requirePhase("lobby");
-      if (next.players.length < game.minPlayers) {
+      const connected = env.connected;
+      const seats =
+        driver.seatsAtStart === "connected" && connected
+          ? next.players.filter((p) => connected.has(p.id))
+          : next.players;
+      if (seats.length < game.minPlayers) {
         throw new GameError(`At least ${game.minPlayers} players are needed`);
       }
       const random = createRandom(next.rng);
-      next.game = game.setup({
+      next.game = driver.setup({
         now,
         random,
-        players: next.players.map((p) => p.id),
+        players: seats,
         config: next.config,
+        round: env.round,
       });
+      next.players = seats;
       next.rng = random.state;
-      next.phase = game.isOver?.(next.game) ? "ended" : "playing";
+      next.phase = driver.isOver(next.game) ? "ended" : "playing";
       return next;
     }
     case "@lobby":
@@ -167,38 +201,48 @@ export function step<S, C>(
   }
   if (action.type.startsWith("@")) throw new GameError("Unknown action");
   requirePhase("playing");
+  if (!driver.act) throw new GameError("Unknown action");
   const random = createRandom(next.rng);
-  const draft = next.game as S;
-  next.game = game.apply(draft, action, { now, random, actor }) ?? draft;
+  next.game = driver.act(next.game as S, actor, action, { now, random });
   next.rng = random.state;
-  if (game.isOver?.(next.game)) next.phase = "ended";
+  if (driver.isOver(next.game)) next.phase = "ended";
   return next;
 }
 
-/** Runs the game's deadline handler. Returns null when there is nothing due. */
-export function runDeadline<S, C>(
+/** `stepWith` for a plain game definition (turn rules). */
+export function step<S, C>(
   game: AnyGame<S, C>,
+  state: SessionState<S, C>,
+  actor: PlayerId,
+  action: { type: string },
+  now: number,
+): SessionState<S, C> {
+  return stepWith(game, turnDriver(game), state, actor, action, { now, round: 0 });
+}
+
+/** Runs the driver's deadline handler. Returns null when there is nothing due. */
+export function runDeadline<S, Sl, C>(
+  driver: PlayDriver<S, Sl, C>,
   state: SessionState<S, C>,
   now: number,
 ): SessionState<S, C> | null {
-  if (state.phase !== "playing" || !game.deadline || !game.onDeadline) return null;
-  const due = game.deadline(state.game as S);
+  if (state.phase !== "playing" || !driver.deadline || !driver.onDeadline) return null;
+  const due = driver.deadline(state.game as S);
   if (due === null) return null;
   const next = structuredClone(state);
   const random = createRandom(next.rng);
-  const draft = next.game as S;
-  next.game = game.onDeadline(draft, { now: Math.max(now, due), random }) ?? draft;
+  next.game = driver.onDeadline(next.game as S, { now: Math.max(now, due), random });
   next.rng = random.state;
-  if (game.isOver?.(next.game)) next.phase = "ended";
+  if (driver.isOver(next.game)) next.phase = "ended";
   return next;
 }
 
-export function viewMessage<S, C, V>(
-  game: GameDefinition<S, { type: string }, V, C>,
+export function viewMessage<S, Sl, C>(
+  driver: PlayDriver<S, Sl, C>,
   state: SessionState<S, C>,
   seq: number,
   peer: PeerId,
-): ViewMessage<V, C> {
+): ViewMessage<Json, C> {
   const isPlayer = state.players.some((p) => p.id === peer);
   return {
     k: "view",
@@ -210,7 +254,32 @@ export function viewMessage<S, C, V>(
       players: state.players,
       ownerId: state.ownerId,
       config: state.config,
-      game: state.game === null ? null : game.view(state.game, isPlayer ? peer : null),
+      game: state.game === null ? null : driver.view(state.game, isPlayer ? peer : null),
     },
+  };
+}
+
+/** The turn-based rules as the first driver: no live part, play state = the game's state. */
+export function turnDriver<S, A extends { type: string }, V, C>(
+  game: GameDefinition<S, A, V, C>,
+): PlayDriver<S, V, C> {
+  return {
+    mode: "turn",
+    maxPeers: (g) => g.maxPlayers + 8,
+    seatsAtStart: "all",
+    setup: ({ players, config, random, now }) =>
+      game.setup({ players: players.map((p) => p.id), config, random, now }),
+    act(play, actor, action, ctx) {
+      return game.apply(play, action as A, { now: ctx.now, random: ctx.random, actor }) ?? play;
+    },
+    ...(game.deadline && {
+      deadline: (play: S) => (game.deadline as (s: S) => number | null)(play),
+    }),
+    ...(game.onDeadline && {
+      onDeadline: (play: S, ctx: { now: number; random: ReturnType<typeof createRandom> }) =>
+        (game.onDeadline as NonNullable<typeof game.onDeadline>)(play, ctx) ?? play,
+    }),
+    isOver: (play) => game.isOver?.(play) ?? false,
+    view: (play, viewer) => game.view(play, viewer) as unknown as Json,
   };
 }
