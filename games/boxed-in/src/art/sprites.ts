@@ -482,7 +482,7 @@ const EFFECT_PIECES: Record<EffectId, Piece> = {
   ),
   tracer: plain(
     [-26, -5, 30, 10],
-    `<path d="M-24 0L0-2.5V2.5Z" fill="${CREAM}" opacity=".9"/><circle r="2.6" fill="${CREAM}"/>`,
+    `<path d="M-24 0L0-3V3Z" fill="${CREAM}" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/><circle r="3" fill="${CREAM}" stroke="${INK}" stroke-width="1.6"/><path d="M-22 0L0-1.4V1.4Z" fill="${CREAM}"/>`,
   ),
   "muzzle-flash": plain(
     [-14, -14, 28, 28],

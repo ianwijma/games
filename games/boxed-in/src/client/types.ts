@@ -170,7 +170,8 @@ export type EffectKind =
   | "pickup"
   | "dropcard"
   | "hopcard"
-  | "dust";
+  | "dust"
+  | "burst";
 
 /** One short effect. The `computed` block is refreshed by the animation each frame. */
 export interface AnimEffect {

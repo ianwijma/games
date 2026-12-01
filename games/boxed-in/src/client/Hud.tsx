@@ -59,7 +59,7 @@ function Icon({ id }: { id: HudId }) {
 }
 
 /** Leave, with a second tap to confirm so a stray thumb cannot drop you out of the round. */
-function LeaveButton({ leave }: { leave(): Promise<void> }) {
+function LeaveButton({ leave, offline }: { leave(): Promise<void>; offline: boolean }) {
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
@@ -67,6 +67,25 @@ function LeaveButton({ leave }: { leave(): Promise<void> }) {
     const t = setTimeout(() => setConfirm(false), 5000);
     return () => clearTimeout(t);
   }, [confirm]);
+  if (offline) {
+    // No link: nobody to tell, the seat is kept. One tap closes the page for now; nothing is lost.
+    return (
+      <button
+        type="button"
+        className="bx-btn bx-leave"
+        disabled={busy}
+        onClick={() => {
+          setBusy(true);
+          leave()
+            .catch(() => {})
+            .finally(() => setBusy(false));
+        }}
+      >
+        <Icon id="hud-leave" />
+        <span>Close for now</span>
+      </button>
+    );
+  }
   if (!confirm) {
     return (
       <button type="button" className="bx-btn bx-leave" onClick={() => setConfirm(true)}>
@@ -106,9 +125,12 @@ export function TopHud({
   leave,
   minimapRef,
   spectating,
+  offline = false,
 }: {
   stats: HudStats;
   leave(): Promise<void>;
+  /** The link is down (`view.overlay === "reconnecting"`): Leave becomes "Close for now". */
+  offline?: boolean;
   minimapRef: RefObject<HTMLCanvasElement | null>;
   /** Hides the health bar while following someone else. */
   spectating: boolean;
@@ -118,7 +140,7 @@ export function TopHud({
     <div className="bx-top">
       <div className="bx-top-left">
         <div className="bx-row">
-          <LeaveButton leave={leave} />
+          <LeaveButton leave={leave} offline={offline} />
           <div className="bx-chip" role="status" aria-label={`${stats.left} players left`}>
             <Icon id="hud-players-left" />
             <b>{stats.left}</b>

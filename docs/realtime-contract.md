@@ -1,101 +1,181 @@
 # Real-time contract
 
-The fixed interfaces the Boxed In agents build against, in parallel. The plan is
-[boxed-in-plan.md](boxed-in-plan.md). Changing an exported type here needs the lead's OK.
+The fixed interfaces of the real-time runtime, as built. Background:
+[architecture.md](architecture.md), "Real-time games". The first game on it is Boxed In
+([boxed-in-plan.md](boxed-in-plan.md)). How to write a game: [games/README.md](../games/README.md).
+Changing an exported type here changes every real-time game.
 
-| File                               | What it fixes                                                    |
-| ---------------------------------- | ---------------------------------------------------------------- |
-| `packages/game/src/driver.ts`      | `PlayDriver`, `LiveDriver`, `DriverContext`, `createSessionCore` |
-| `packages/realtime/src/types.ts`   | `defineRealtimeGame`, `RoundState`, constants                    |
-| `packages/realtime/src/wire.ts`    | Every guest ⇄ host message                                       |
-| `packages/realtime/src/worker.ts`  | Page ⇄ simulation messages, `runRealtimeWorker`, ports           |
-| `packages/realtime/src/client.ts`  | `RealtimeHandle`, `RealtimeFrame`, `createRealtimeSession`       |
-| `packages/realtime/src/testing.ts` | `createRealtimeTable`                                            |
-| `packages/react/src/types.ts`      | `RealtimeGameModule`, `isRealtimeModule`                         |
+| File                               | What it fixes                                                                        |
+| ---------------------------------- | ------------------------------------------------------------------------------------ |
+| `packages/game/src/driver.ts`      | `PlayDriver`, `LiveDriver`, `DriverContext`, `createSessionCore`                     |
+| `packages/realtime/src/types.ts`   | `defineRealtimeGame`, `RoundState`, constants                                        |
+| `packages/realtime/src/wire.ts`    | Every guest ⇄ host message                                                           |
+| `packages/realtime/src/worker.ts`  | Page ⇄ simulation messages, `runRealtimeWorker`, `workerPort`, `inProcessSimulation` |
+| `packages/realtime/src/client.ts`  | `RealtimeHandle`, `RealtimeFrame`, `RealtimeView`, `RealtimeBoardProps`              |
+| `packages/realtime/src/testing.ts` | `createRealtimeTable`                                                                |
+| `packages/react/src/types.ts`      | `RealtimeGameModule`, `isRealtimeModule`                                             |
+| `packages/protocol/src/index.ts`   | `RealtimePhase`, the optional `realtimePhase` on `commit`                            |
 
-## Who builds what
+## Layers
 
-**R2/R3, session core** (`packages/game/src/{driver,session,engine}.ts`).
-Implement `createSessionCore` and `turnDriver`. `createSession(game, o)` becomes
-`createSessionCore({ game, driver: turnDriver(game), ...o })`. The existing turn tests,
-`createTable` and a checkpoint from the old code must work unchanged. The core:
-routes room messages with `k` "act" and "view" to itself and all others to `live.message`;
-passes `realtimePhase` on its own commits when `driver.mode === "realtime"` (Start "playing",
-end "ended", back to lobby or abort "lobby", lobby changes "lobby"); never commits by itself
-while a live driver is "playing" (peer and owner changes stay in memory and go out with the
-driver's next `ctx.commit`); calls `live.host` before its takeover commit and saves
-`live.save()` in it; sets `SessionSnapshot.view` to `live.snapshot()` when a live part exists,
-else to the view message's `game`. Round id = seq of the Start commit. R3 then works in the
-same files, after R2.
+| Layer                 | Does                                                                                                                           |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Session core (`game`) | One connection, one commit sequence, lobby, Start, End, back to lobby. Hands play to a `PlayDriver`.                           |
+| Real-time driver      | Built inside `createRealtimeSession`. `mode: "realtime"`, `seatsAtStart: "connected"`, `maxPeers = maxPlayers`, `view = null`. |
+| Page                  | Checks the wire, owns the worker, commits saves, sends and applies messages.                                                   |
+| Worker                | Runs `parseControls`, `parseAction` and the rules. Owns `RoundState`. Numbers batches.                                         |
+| Board (`react`)       | Draws. Talks only to a `RealtimeHandle`.                                                                                       |
 
-**R5–R10, runtime** (`packages/realtime/src/*`). Implement `runRealtimeWorker`,
-`workerPort`, `inProcessSimulation`, `createRealtimeSession` (core + an internal real-time
-`PlayDriver<RoundState<S>, RealtimeView<S>, C>` with `seatsAtStart: "connected"`,
-`maxPeers = maxPlayers`, `view = null`, `isOver = false`) and `createRealtimeTable`. The page
-checks the wire (round, epoch, sender from the relay, generation, order, action rate); the
-worker runs `parseControls`, `parseAction` and the rules, owns `RoundState` and numbers
-batches. The host's own page consumes its worker's snapshots, batches and full games through
-the guest path. Until R2 lands, build against `driver.ts` and test with in-process ports.
+## The driver slot (`driver.ts`)
 
-**S1–S8, rules** (`games/boxed-in/src/game.ts`, rules modules, `src/worker.ts`). One
-`defineRealtimeGame` export. `tick` never throws; `action` checks everything before its first
-change. Shots fired since the last snapshot go in your `Snapshot`. Write `applyEvent` for every
-event (guests rely on it), `createScratch` that fills the history from the given state (S4),
-`playerGone` that knocks out once, `result` with the S8 tie-break, `spectate`, and `predict`
-(movement only). Test the pure functions directly; use `createRealtimeTable` once R6 exists.
-Player ids are relay peer ids; seat index = position in `RoundState.seats`.
+- The checkpoint stays `SessionState`. The driver's play state sits in its `game` field.
+- Messages with `k` "act" and "view" belong to the session; every other `k` goes to `live.message`.
+- In a "realtime" driver, the session's own commits carry `realtimePhase`: Start "playing",
+  End "ended", abort or back to lobby "lobby", lobby changes "lobby".
+- While a live driver is "playing" the session makes no commit of its own. Peer and owner
+  changes stay in memory and go out with the driver's next `ctx.commit`.
+- `live.host` runs before the session's takeover commit; the session then saves `live.save()`.
+- `SessionSnapshot.view` is `live.snapshot()` when a live part exists.
+- `DriverContext.commit(play, out?)` saves during play (no `realtimePhase`). `commitOverhead(out?)`
+  gives the bytes of the commit message without the play state, so the driver can check the
+  whole size without encoding the state twice. `end(play)` commits once with phase "ended".
+- `DriverContext.term()` changes on every link loss, reconnect, host change and phase change.
+  Capture it when work starts and drop the work if it differs when it goes out.
+- `PlayDriver.roundOf(play)` puts the round id in every view message, so a device that was
+  away across back to lobby and a new Start sees a different round and calls `live.phase` again.
+- Round id = `seq` of the Start commit.
 
-**R11, shell** (`packages/react/src/*`). `GameShell` branches on `isRealtimeModule`. For a
-real-time module: `createRealtimeSession(module.definition, { createSimulation: () =>
-workerPort(module.createWorker()), ... })`, reuse `Room`'s lobby, count only connected seats
-for Start, render `Board` edge to edge with `RealtimeBoardProps`; `session.attach()` on mount,
-`handle.detach()` on unmount (StrictMode: still one socket, one writer, one worker; the
-worker belongs to the session, not the board). Local play: omit `createSimulation`.
+## Constants (`types.ts`)
 
-**C1–C9, client** (`games/boxed-in/src/Board.tsx`, `src/client/*`). Use only
-`RealtimeBoardProps`. Call `handle.frame()` once per animation frame and draw others with
-`shown.from → shown.to` at `shown.frac`, your token at `predicted`. On `restored` clear every
-effect. Call `setControls` whenever input changes, with a `Muzzle` on firing samples; neutral
-controls on blur and pointer cancel. HUD, overlay and spectate read `view` (low rate).
+| Constant                 | Value   | Meaning                                                                   |
+| ------------------------ | ------- | ------------------------------------------------------------------------- |
+| `TICK_RATE`              | 30      | Simulation steps a second (`TICK_MS` 33.3 ms)                             |
+| `SNAPSHOT_EVERY`         | 2 ticks | One snapshot and at most one batch: 15 a second                           |
+| `SAVE_EVERY`             | 7 ticks | A save every 233 ms, about 4.3 a second                                   |
+| `MAX_AHEAD_MS`           | 500     | Never send or play more than this past the last confirmed save (15 ticks) |
+| `CONTROL_HOLD_MS`        | 250     | Held controls end this long after the newest sample, by sample age        |
+| `MAX_CATCHUP_TICKS`      | 5       | After a stall; a longer gap is not simulated                              |
+| `CONTROLS_PER_SECOND`    | 30      | Guest samples                                                             |
+| `MAX_ACTIONS_PER_SECOND` | 10      | One-off actions, retries included                                         |
+| `IN_FRONT_STALE_MS`      | 1000    | A guest's "tab in front" flag counts for this long                        |
+| `HERE_EVERY_MS`          | 1000    | "I am here" from a device that waits for a host or a full game            |
+| `HISTORY_MS`             | 500     | Position history for lag compensation                                     |
+| `INTERPOLATION_DELAY_MS` | 100     | Others are drawn this far behind the newest snapshot                      |
+| `MAX_SEATS`              | 20      | Room size                                                                 |
+| `MAX_SAVE_BYTES`         | 32,000  | Whole encoded `commit`                                                    |
+| `MAX_FULL_GAME_BYTES`    | 32,000  | Whole encoded full-game message                                           |
+| `SNAPSHOT_TARGET_BYTES`  | 1,500   | Target for 20 players; not enforced                                       |
+
+The page also drops a control sample stamped more than 500 ms in the future, and shows
+"waiting" after 1 s without anything from the host.
+
+## `RoundState` (what a save and a full game carry)
+
+`{ f: 1, round, tick, rng, seats, game, batch, acts }`. The runtime owns every field except
+`game`. `seats` is the round's players in seat order, fixed at Start; a seat index is a position
+in it. `batch` is the last batch number the state already contains. `acts` is each player's last
+handled action and verdict.
+
+## Messages (`wire.ts`)
+
+Sent as the `d` of a relay `send`. The sender is the relay's `from`, never a payload field.
+`r` = round id, `e` = host epoch.
+
+| `k`    | From → to         | Channel  | Rate         | Carries                                                                                |
+| ------ | ----------------- | -------- | ------------ | -------------------------------------------------------------------------------------- |
+| `c`    | guest → host      | volatile | 30 / s       | `r e g n t f c s?`: generation, sequence, sample time, in front, controls, shot timing |
+| `a`    | guest → host      | reliable | up to 10 / s | `r e n a s?`: action number, action, shot timing for melee                             |
+| `rf`   | guest → host      | reliable | on a gap     | Round it has and last batch applied; asks for a full game                              |
+| `here` | guest → "host"    | reliable | about 1 / s  | Nothing. The relay counts it as a sign of life, also when there is no host             |
+| `s`    | host → all        | volatile | 15 / s       | `r e t a d`: tick, last handled control per seat, the game's snapshot                  |
+| `b`    | host → all        | reliable | up to 15 / s | `r e b ev v`: batch number, events with ticks, verdicts                                |
+| `f`    | host → all or one | reliable | when needed  | `e x s`: the whole `RoundState`. `x` 1 = a restore, 0 only at Start                    |
+
+Checks:
+
+- The host drops guest messages for another round, another epoch, a seat that is not in the
+  round, an older input generation, doubles, older and future sequence numbers, and anything
+  from a device it has not sent a full game in this term.
+- Guests accept host messages only when `from` is the host the relay names and `e` is its epoch.
+- Input generation `g` = relay ms when the page's connection opened. It only grows, also across
+  a reload, so the host can tell new from late.
+- A guest applies each batch number once, in order. A gap sends `rf`.
+- Both `x` values clear effects; only `x: 1` sets `frame.restored`.
+
+## Page ⇄ simulation (`worker.ts`)
+
+Every message carries `sim`, the id of the run. The page drops anything from another run.
+
+| Page → simulation                                                                   | Simulation → page                                                |
+| ----------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| `start` (new round), `load` (saved round, with `missing` seats)                     | `snapshot` (every 2 ticks), `batch` (when there is something)    |
+| `full` (asks for the current round)                                                 | `full` (after `start`, after `load`, on request)                 |
+| `controls`, `action` (already checked by the page)                                  | `save` (every 7 ticks), `over` (round ended), `waiting`, `error` |
+| `connected`, `gone`, `confirmed` (relay stored the save of a tick), `clock`, `stop` |                                                                  |
+
+- A `load` knocks out every missing seat first, then checks the winner.
+- `SimulationPort` is `post`, `listen`, `terminate`. `workerPort(worker)` wraps a real `Worker`;
+  `inProcessSimulation(definition, { clock })` is the same loop with no worker, for tests and
+  local play.
+- A `save` and a `full` carry `bytes`, the UTF-8 size of the state, so the page can check the
+  whole message size without encoding the state again.
+- The game's worker file is two lines: `runRealtimeWorker(game)`. The module names it with
+  `createWorker`.
+
+## The board (`client.ts`)
+
+- `handle.setControls(controls, shot?)`: held controls; the runtime samples the newest 30 times
+  a second. `shot` is only the muzzle and aim; the runtime adds the two shown snapshot ticks and
+  `frac`.
+- `handle.act(action, shot?)`: resolves `{ outcome, message? }`; outcome is "accepted",
+  "refused" or "cancelled".
+- `handle.frame()`: once per animation frame. `latest`, `shown { from, to, frac }`, `predicted`,
+  `events` (drained), `restored`, `game`.
+- `handle.follow(target | "next")`, `handle.detach()` (safe twice).
+- `RealtimeView` (low rate): `round`, `seat` (null = waits for the next lobby), `game`, `result`,
+  `overlay` ("waiting", "switching-host", "reconnecting" or null), `inputEnabled`, `spectate`.
+- `GameShell` branches on `isRealtimeModule`. It calls `createRealtimeSession(definition,
+  { createSimulation: () => workerPort(module.createWorker()) })` online and omits
+  `createSimulation` for local play. `session.attach()` on mount and `handle.detach()` on unmount;
+  under StrictMode there is still one socket, one writer and one worker. The worker belongs to
+  the session, not to the board.
 
 ## Decisions
 
-| Decision                                                                   | Why                                                                                  |
-| -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| Checkpoint stays `SessionState`; the play state sits in `game`             | Turn checkpoints keep their shape; one writer, one seq                               |
-| Driver = pure hooks + optional live part                                   | The turn engine is just the pure hooks; only real-time needs a loop                  |
-| Round id = seq of the Start commit                                         | Unique and growing per room, also after a restore (seq gap); no new checkpoint field |
-| Runtime owns `tick`, `rng`, `seats`, `batch`, `acts`; the game owns `game` | Verdicts, numbering and determinism are the same for every real-time game            |
-| Guests apply events with `applyEvent`                                      | The plan installs a full game then applies batches; inventories must stay current    |
-| Board passes only muzzle and aim; the runtime adds `from`, `to`, `frac`    | Shot timing then always matches what `frame()` showed                                |
-| Frames are pulled per animation frame                                      | 60 fps data never goes through React state                                           |
-| Input generation = relay ms when the connection opened                     | Only grows across reloads, so the host can tell new from late                        |
-| Verdicts go in the shared batch to everyone                                | One message instead of 20; verdicts are small                                        |
-| `act` resolves `{ outcome, message? }`                                     | The plan's three outcomes, plus the refusal text for a toast                         |
-| Rules mutate in place; no copy per action                                  | 20 players × 10 actions/s × 32 KB copies is too much; rule: validate first           |
-| Room size = `maxPlayers` (20) for real-time                                | The relay refuses seat 21 by itself                                                  |
-| `"I am here"` goes to `"host"` also when there is none                     | R4: the relay counts any game message as a sign of life before dropping it           |
+| Decision                                                                      | Why                                                                                                                   |
+| ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Checkpoint stays `SessionState`; the play state sits in `game`                | Turn checkpoints keep their shape; one writer, one seq                                                                |
+| Driver = pure hooks + optional live part                                      | The turn engine is just the pure hooks; only real-time needs a loop                                                   |
+| Round id = seq of the Start commit                                            | Unique and growing per room, also after a restore (seq gap); no new checkpoint field                                  |
+| Runtime owns `tick`, `rng`, `seats`, `batch`, `acts`; the game owns `game`    | Verdicts, numbering and determinism are the same for every real-time game                                             |
+| Guests apply events with `applyEvent`                                         | A full game is installed, then batches are applied; inventories must stay current                                     |
+| Board passes only muzzle and aim; the runtime adds `from`, `to`, `frac`       | Shot timing then always matches what `frame()` showed                                                                 |
+| Frames are pulled per animation frame                                         | 60 fps data never goes through React state                                                                            |
+| Input generation = relay ms when the connection opened                        | Only grows across reloads, so the host can tell new from late                                                         |
+| Verdicts go in the shared batch to everyone                                   | One message instead of 20; verdicts are small                                                                         |
+| `act` resolves `{ outcome, message? }`                                        | Three outcomes, plus the refusal text for a toast                                                                     |
+| Rules mutate in place; no copy per action                                     | 20 players × 10 actions/s × 32 KB copies is too much; rule: validate first                                            |
+| Room size = `maxPlayers` (20) for real-time                                   | The relay refuses seat 21 by itself                                                                                   |
+| `here` goes to `"host"` also when there is none                               | The relay counts any game message as a sign of life before dropping it                                                |
+| `playersGone` is optional and replaces `playerGone` after a host change       | A new host knocks out all missing seats together, then picks the winner; seat-list order decides nothing              |
+| `roundOf` puts the round id in the view message                               | A device away across back to lobby and a new Start notices the new round                                              |
+| `commitOverhead` on `DriverContext`                                           | The driver checks the whole message size without encoding the state twice                                             |
+| Save and full game are checked against 32,000 bytes encoded                   | Too big: logged once, not sent; the host keeps running but its save does not advance (it pauses at `MAX_AHEAD_MS`)    |
+| Who stores action verdicts: the runtime, in `RoundState.acts`                 | They are saved with the round, so a retry after a restore learns the answer                                           |
+| Abort = the owner's back to lobby during "playing"                            | One rule for end and abort                                                                                            |
+| Who may be followed is the rules' `spectate`; the camera is runtime state     | `view.spectate` and `handle.follow`                                                                                   |
+| `predict` returns only a position                                             | Aim is local and needs no prediction                                                                                  |
+| Several firing samples in one tick: `TickInput.shots` lists all, oldest first | Most games use the last                                                                                               |
+| Watchdog's tried-set clears on the host's second accepted commit in an epoch  | The first commit is the takeover commit any live page makes, even with a stuck worker; only the second shows progress |
 
-## Ambiguities in the plan and how they are resolved
+## Worker bundling
 
-- "The full-game message is marked as a restore": every copy has `x: 1` except the one sent at
-  Start (`x: 0`). Both clear effects; only `x: 1` sets `frame.restored`.
-- "100 ms behind the newest snapshot" vs "the two snapshot ticks being shown": the runtime
-  picks the pair around `newest − INTERPOLATION_DELAY_MS` and gives it as `frame.shown`.
-- Several firing samples per tick: `TickInput.shots` lists all, oldest first; most games use
-  the last.
-- Who stores action verdicts: the runtime, in `RoundState.acts`, not the game.
-- Abort = the owner's back to lobby during "playing".
-- Spectating: who may be followed is the rules' `spectate`; the camera choice is runtime state
-  (`view.spectate`, `handle.follow`).
-- Owner grace during play: tracked in memory, saved with the next driver save, announced at
-  results through the normal view messages.
-- `predict` returns only a position; aim is local and needs no prediction.
+Turbopack bundles `new Worker(new URL("./worker.ts", import.meta.url), { type: "module" })` from the
+transpiled game package, in `next dev` and in the static export. Requirements: the game package
+and `@games/realtime` are in `transpilePackages` (`apps/web/next.config.ts`), and the
+`new Worker(new URL(...))` expression sits in the game's own module file, written exactly that way.
 
-## Open risks
+## Known soft spot
 
-- Next 16 must bundle `new Worker(new URL("./worker.ts", import.meta.url))` from a
-  transpiled workspace package. Check early (R11/A4); fallback: a worker file under `apps/web`.
-- R2 and R3 both edit `session.ts`; run them one after the other.
-- `applyEvent` duplicates rule logic on guests; a missed event means a stale HUD until the next
-  full game. S8 should test that applying a round's batches to its Start copy equals the host.
+`applyEvent` repeats rule logic on guests; a missed event means a stale HUD until the next full
+game. Boxed In has a test that applies a round's events to a Start copy and compares the result.

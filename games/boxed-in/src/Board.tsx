@@ -62,6 +62,9 @@ import { mapById } from "./rules/world";
 
 export { DemoBoard } from "./client/DemoBoard";
 
+/** The bundler replaces `process.env.NODE_ENV`; this package does not load Node's types. */
+declare const process: { env: { NODE_ENV?: string } };
+
 export type BoardProps = RealtimeBoardProps<State, Controls, Action, Config, Snapshot, Event>;
 type Frame = RealtimeFrame<State, Snapshot, Event>;
 
@@ -351,11 +354,14 @@ export function Board(props: BoardProps) {
       if (soundOnRef.current && gestured.current) b.sound.enable();
       const mini = miniRef.current ? createMinimap(miniRef.current, map) : null;
 
-      // Test hook for browser scripts: only with localStorage.bxDebug set. Read only.
+      // Test hook for browser scripts: never in a production build; else only with
+      // localStorage.bxDebug set. Read only.
       let debugOn = false;
-      try {
-        debugOn = localStorage.getItem("bxDebug") === "1";
-      } catch {}
+      if (process.env.NODE_ENV !== "production") {
+        try {
+          debugOn = localStorage.getItem("bxDebug") === "1";
+        } catch {}
+      }
       if (debugOn) {
         (window as unknown as { __bx: unknown }).__bx = {
           snap: () => ({
@@ -458,7 +464,24 @@ export function Board(props: BoardProps) {
         const game = frame.game;
         const latest = frame.latest;
         // Nothing to show yet, or nothing new: the last picture stays on the canvas.
-        if (!game || !latest) return;
+        if (!game) return;
+        if (!latest) {
+          // No snapshot (reload on the results screen): the round copy's last frame, all tokens.
+          const sc = b.build(frame, {
+            ownSeat: p.view.seat,
+            viewSeat: null,
+            names: namesRef.current,
+            localAim: null,
+          });
+          last.scene = sc;
+          r.draw(sc, frame.now);
+          mini?.draw(sc);
+          if (hudPrev.left !== sc.alive) {
+            hudPrev = { ...hudPrev, left: sc.alive };
+            setStats(hudPrev);
+          }
+          return;
+        }
 
         const v = p.view;
         const ownSeat = v.seat;
@@ -646,7 +669,13 @@ export function Board(props: BoardProps) {
       <div className="bx-visuals" ref={visualsRef} aria-hidden="true" />
       <div className="bx-probe" ref={probeRef} aria-hidden="true" />
       <div className="bx-hud">
-        <TopHud stats={stats} leave={props.leave} minimapRef={miniRef} spectating={spectating} />
+        <TopHud
+          stats={stats}
+          leave={props.leave}
+          minimapRef={miniRef}
+          spectating={spectating}
+          offline={view.overlay === "reconnecting"}
+        />
         {spectating && !ended && (
           <SpectateChip
             name={nameOf(view.spectate?.following ?? null)}
@@ -658,7 +687,7 @@ export function Board(props: BoardProps) {
           touch={touch}
           gliding={stats.gliding && !spectating}
           reloading={stats.reloading}
-          alive={stats.alive && !spectating && view.seat !== null}
+          alive={stats.alive && !spectating && !ended && view.seat !== null}
           onReload={() => api.current?.run({ type: "reload" })}
           onMelee={() => api.current?.run({ type: "melee" }, true)}
           onHopOff={() => api.current?.run({ type: "hopOff" })}

@@ -132,6 +132,8 @@ export type MapId = "test" | "board";
 
 export interface Config {
   map: MapId;
+  /** Speeds up the lid schedule (and its damage) by this factor. Default 1. For tests. */
+  pace?: number;
 }
 
 // -- state -------------------------------------------------------------------
@@ -194,7 +196,7 @@ export interface State {
   firstDrop: number;
   bullets: BulletRec[];
   /** Lid phase and the nested target rectangles `[x0, y0, x1, y1]`. */
-  lid: { n: number; r: number[][] };
+  lid: { n: number; r: number[][]; pace?: number };
   /** Drop-in path `[fromX, fromY, toX, toY]` and how many ticks the glide lasts. */
   path: [number, number, number, number];
   glideTicks: number;

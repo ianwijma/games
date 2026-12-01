@@ -123,15 +123,27 @@ them.
   the rules to run on the server (catalog games 3 and 7).
 - **Two hops.** A player's action goes player → relay → host → relay → player.
   Fine for turn-based. For real-time, every non-host player sees roughly double
-  the latency of a dedicated server, and the host has an advantage.
+  the latency of a dedicated server, and the host has an advantage. What
+  `@games/realtime` does about it:
+  - Your own movement is shown at once (`predict`) and corrected quietly.
+  - Other players are drawn 100 ms behind the newest snapshot, smoothed.
+  - Your shot shows at once; the host rewinds targets to what you were shown,
+    up to 0.5 s (`HISTORY_MS`).
+  - It does not remove the delay, and the host still sees everything first.
 - **Hidden tabs and phones.** Browsers throttle timers in background tabs and
   phones suspend pages entirely. The turn-based host is driven only by incoming
   messages and relay alarms, so throttling does not stall it, and a suspended
-  phone simply drops and the relay migrates. A real-time host must hand off
-  when its tab is hidden. Verify browser behaviour on real devices before
-  shipping a real-time game.
-- **Migration is not free in real-time.** Up to one checkpoint interval of
-  simulation is lost and everyone sees a short pause.
+  phone simply drops and the relay migrates. A real-time host whose tab is
+  hidden hands the role to a player whose tab is in front, or stops simulating
+  if there is none. A host that freezes with its socket alive is replaced by
+  the relay's watchdog after 3 s; each further frozen successor costs 3 s more.
+  The handoff is tested on a fake clock only. **Verify it on real phones before
+  you rely on it** (plan task P3, not done yet).
+- **Migration is not free in real-time.** The new host replays at most 0.5 s of
+  play, normally about 0.25 s, and a pickup or knock-out inside that window can
+  be undone. Everyone sees "Waiting..." and then "Switching host..." until the
+  full-game message arrives (up to 32,000 bytes). If nobody can host, the game
+  pauses until someone returns.
 - **An action can be lost with its host.** If the host dies after receiving an
   action but before committing it, the player's client resends it to the new
   host. This is built and tested, but it is why actions carry sequence numbers.
@@ -146,7 +158,8 @@ them.
     snapshot format, or when the file is lost or damaged.
   - Rooms whose 30 minutes without players ran out while the relay was down.
   - Messages in flight. Actions are resent, so in turn-based games nothing is
-    missed; a real-time game drops back to its last checkpoint.
+    missed; a real-time game drops back to its last checkpoint (after a crash,
+    to the last file save, which can be several seconds old).
     The file is one JSON document rewritten whole, about 9 KB per room at 8 KB
     of game state. That suits thousands of rooms on one relay, not more, and
     one file means one relay process.
@@ -211,9 +224,79 @@ them.
 - **Third-party assets** (fonts, sounds, icons) need their licence recorded
   next to the file or in the asset manifest.
 
+## Boxed In: known limits
+
+Boxed In (`games/boxed-in`) is the first real-time game. Limits that come from
+its design, not bugs:
+
+| Limit             | What it means                                                                                                                                  |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| Friends can cheat | The host and every client hold every position. A modified client can read the whole board and send false controls within what the rules allow. |
+| Fog of war        | Drawn on the client only. Everyone receives every position.                                                                                    |
+| 20 seats          | `maxPlayers` is 20 (`MAX_SEATS`). The relay refuses seat 21. Start needs 2 to 20 connected players.                                            |
+| Late joiners      | A seat that is not on the list at Start waits for the next lobby: no view, no spectating.                                                      |
+| Relay rate limit  | 60 messages a second per connection, burst 120. Controls are 30 a second and one-off actions at most 10 a second, so a guest stays under it.   |
+| Save size         | A save and a full-game message are each at most 32,000 bytes encoded (`MAX_SAVE_BYTES`). Over that, the host logs an error and sends nothing.  |
+| Message size      | The relay caps one message at 256 KB (262,144 bytes).                                                                                          |
+| Round limits      | At most 200 bullets in flight and 400 loot items on the board.                                                                                 |
+| Real devices      | Handover on real phones is not tested yet (plan task P3).                                                                                      |
+
+## Boxed In: measured
+
+Measured 2026-12-02 by `npm run loadtest:boxed-in -w @games/relay` (plan P2) and
+`npm run handover:boxed-in -w @games/relay` (the automatable part of P3). **These come from
+one development machine, on loopback (about 0 ms ping), with a headless Chromium as the host
+and Node guests, while other work ran on the same machine.** They show the design holds; they
+are not what a phone on wifi will see. Real-device and real-network runs (a locked hosting
+phone, pulled wifi, the real upload) are still to be done by the owner (plan P3).
+
+**Load test**: 20 players on the real board, the host a real browser tab, 19 guests joining
+through the real relay (state file every 2 s), a 30 s window of 900 ticks after an 8 s warm-up.
+
+| What                                                               | Measured                                                                                                         |
+| ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
+| Host up (normal play)                                              | 62.4 kB/s (about 52 kB/s of that is the 4.3 saves a second at about 12 kB each)                                  |
+| Host down (19 guests' controls)                                    | 127.4 kB/s                                                                                                       |
+| Each guest down                                                    | 12.3 kB/s                                                                                                        |
+| Host change, other guests down (first 5 s)                         | 73.9 kB each (14.8 kB/s); the new host received 621 kB (the controls of 18 guests) and sent 326 kB               |
+| Snapshots at each guest                                            | all 450 of 450 at all 19 guests; gap p50 67 ms, p99 71 ms, max 72 ms                                             |
+| Host tick spacing (per snapshot, 2 ticks)                          | p50 66.7 ms, p99 70.7 ms, max 70.8 ms; 900 ticks took 30,000 ms                                                  |
+| Catch-up bursts, stalls over 200 ms, pauses                        | 0, 0, 0                                                                                                          |
+| Save confirmation (130 saves)                                      | p50 0.4 ms, p99 0.7 ms, max 0.7 ms                                                                               |
+| Relay event loop (window)                                          | worst second 6.6 ms (idle reads about 5 ms)                                                                      |
+| Relay state file write                                             | serialise 0.34 ms, longest block 0.26 ms, write 1.6 ms; file 15.4 kB; 16 saves in 30 s                           |
+| Largest commit during play / full game                             | 12.1 kB / 9.6 kB                                                                                                 |
+| Largest commit of the run (the Start commit)                       | 12,310 B with 8-character names, 13,206 B with 32-character names                                                |
+| Largest allowed game (20 names of 32 chars, 200 bullets, 400 loot) | commit 23,956 B, event batch 12,625 B (200 events), full-game message 23,944 B, snapshot 871 B: all under 32,000 |
+
+**All gates pass, including "every commit under 32,000 bytes" (lobby and Start included), with
+8- and 32-character names** (`--name-length 32`: 0 commits over). Before, a commit made by the
+session itself (a join, a ready, Start) carried one view message per other player, each with
+the whole player list, so it grew with the square of the player count: the Start commit with 19
+guests was 33,329 to 34,106 B with short names and 43,220 B with 32-character names. Now
+`commit` in `packages/game/src/session.ts` sends one `Outgoing` per group of peers whose view
+message is identical (`to` is an id list, or `"all"` when it is everyone), so a live room's
+lobby commits are a few kB larger than the state. Turn games with hidden hands still get
+separate messages, because their views differ.
+
+**Handover** (3 browser contexts: desktop host, phone-sized guest with touch, desktop guest;
+test map; each case in a fresh room). Times are from the relay seeing the close, or from the
+last save it accepted, to the first restored frame that accepts input on each guest:
+
+| Case                                                  | Guests playable after         | Gate | Phone touch afterwards | Old host                           |
+| ----------------------------------------------------- | ----------------------------- | ---- | ---------------------- | ---------------------------------- |
+| Host tab closed                                       | 10 ms (34 ms after the close) | 1 s  | token moved            | gone                               |
+| Host frozen, socket open (`Debugger.pause`)           | 3.04 s (the 3 s watchdog)     | 4 s  | token moved            | got the game 18 ms after resuming  |
+| Network pulled (`setOffline`; the socket stayed open) | 3.1 to 3.14 s                 | 4 s  | token moved            | got the game 20 ms after returning |
+
+The full-game message at the relay was 1.4 kB on the test map. The old host's messages after it
+returns (sent before it learns it was replaced) are rejected by the relay as `not-host`, 7 to 8
+errors per return; harmless, but they would show in a relay error count.
+`Page.setWebLifecycleState` "frozen" did not freeze headless Chromium, so the script pauses
+the debugger instead. Locking a hosting phone and real wifi loss cannot be automated.
+
 ## Not built yet (tracked here so it is not forgotten)
 
-- Real-time runtime (`@games/realtime`)
 - Server-side authority and matchmaking
 - Per-IP rate limit on join attempts
 - Spectators, bots, save and resume

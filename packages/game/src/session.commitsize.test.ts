@@ -1,0 +1,138 @@
+import { localTransport, memoryStorage, type Transport } from "@games/net";
+import type { ClientMessage } from "@games/protocol";
+import { createFakeClock, Hub } from "@games/relay-core";
+import { describe, expect, it } from "vitest";
+import { createSessionCore, type PlayDriver } from "./driver";
+import { createTable } from "./testing";
+import { defineGame } from "./types";
+
+const SEATS = 20;
+const MAX_COMMIT_BYTES = 32_000;
+
+interface Play {
+  seats: string[];
+  round: number;
+}
+
+/** A live driver: the game view is null, so view messages differ only in ack and rej. */
+const liveDriver: PlayDriver<Play, Play, Record<string, never>> = {
+  mode: "realtime",
+  maxPeers: (g) => g.maxPlayers,
+  seatsAtStart: "connected",
+  setup: ({ players, round }) => ({ seats: players.map((p) => p.id), round }),
+  isOver: () => false,
+  view: () => null,
+  live: () => ({
+    host: () => {},
+    status: () => {},
+    peer: () => {},
+    message: () => {},
+    committed: () => {},
+    phase: () => {},
+    save: () => null,
+    snapshot: () => ({ seats: [], round: 0 }),
+    dispose: () => {},
+  }),
+};
+
+describe("commit size", () => {
+  it("a 20-seat lobby with 32-character names stays under the limit for ready and Start", async () => {
+    const clock = createFakeClock();
+    const queue: (() => void)[] = [];
+    const hub = new Hub({ clock });
+    const base = localTransport(hub, { defer: (f) => void queue.push(f) });
+    const commits: { bytes: number; out: ClientMessage & { t: "commit" } }[] = [];
+    const transport: Transport = {
+      open(handlers) {
+        const link = base.open(handlers);
+        return {
+          send(message) {
+            if (message.t === "commit") {
+              commits.push({ bytes: JSON.stringify(message).length, out: message });
+            }
+            link.send(message);
+          },
+          close: () => link.close(),
+        };
+      },
+    };
+    const settle = async () => {
+      for (let idle = 0; idle < 3; ) {
+        if (queue.length > 0) {
+          idle = 0;
+          while (queue.length > 0) queue.shift()?.();
+        } else idle++;
+        await Promise.resolve();
+      }
+    };
+    const game = {
+      id: "big",
+      version: 1,
+      minPlayers: 2,
+      maxPlayers: SEATS,
+      defaultConfig: {},
+    };
+    const sessions = Array.from({ length: SEATS }, () =>
+      createSessionCore<{ type: string }, Play, Play, Record<string, never>>({
+        game,
+        driver: liveDriver,
+        transport,
+        storage: memoryStorage(),
+        clock,
+        seed: 1,
+        reconnect: { minMs: 1, maxMs: 1 },
+      }),
+    );
+    const name = (i: number) => `${String(i).padStart(2, "0")}${"n".repeat(30)}`;
+    const code = sessions[0]?.create({ name: name(0) }) as Promise<string>;
+    await settle();
+    const roomCode = await code;
+    for (let i = 1; i < SEATS; i++) {
+      const joined = sessions[i]?.join(roomCode, { name: name(i) }) as Promise<void>;
+      await settle();
+      await joined;
+    }
+    await settle();
+    const ready = Promise.all(sessions.map((s) => s.setReady(true)));
+    await settle();
+    await ready;
+    const started = sessions[0]?.start() as Promise<void>;
+    await settle();
+    await started;
+    expect(sessions[1]?.getSnapshot().phase).toBe("playing");
+    expect(commits.length).toBeGreaterThan(SEATS);
+    const largest = Math.max(...commits.map((c) => c.bytes));
+    expect(largest).toBeLessThan(MAX_COMMIT_BYTES);
+    // Everyone still got the view with their own ack.
+    for (const s of sessions) expect(s.getSnapshot().players).toHaveLength(SEATS);
+    for (const s of sessions) s.destroy();
+  });
+});
+
+describe("view fan-out", () => {
+  it("still sends different views to players with different hidden information", async () => {
+    const hidden = defineGame<
+      { hands: Record<string, number> },
+      { type: "noop" },
+      { mine: number | null },
+      Record<string, never>
+    >({
+      id: "hidden",
+      version: 1,
+      minPlayers: 2,
+      maxPlayers: 3,
+      defaultConfig: {},
+      setup: ({ players }) => ({
+        hands: Object.fromEntries(players.map((p, i) => [p, 100 + i])),
+      }),
+      apply() {},
+      view: (state, viewer) => ({ mine: viewer === null ? null : (state.hands[viewer] ?? null) }),
+      isOver: () => false,
+    });
+    const table = await createTable(hidden, { players: 3 });
+    await table.start();
+    const mine = [0, 1, 2].map((i) => table.view(i).mine);
+    expect(new Set(mine).size).toBe(3);
+    expect(mine.every((m) => m !== null)).toBe(true);
+  });
+});

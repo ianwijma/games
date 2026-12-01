@@ -22,6 +22,7 @@ import {
   type Game,
   gameAlive,
   gameAliveCount,
+  gameLidPace,
   gameLidRects,
   gameLoot,
   gameMap,
@@ -240,6 +241,46 @@ export function createSceneBuilder(options: { anim?: Animator; sound?: Sound } =
 
     const game: Game | null = frame.game;
     const latest = frame.latest;
+    if (game && !latest) {
+      // No snapshots (a reload on the results screen): the round copy's last known frame.
+      const map = gameMap(game);
+      scene.map = map;
+      scene.cam.x = map.width / 2;
+      scene.cam.y = map.height / 2;
+      const ps = game.game.players;
+      for (let seat = 0; seat < Math.min(MAX_SEATS, ps.length); seat++) {
+        const p = ps[seat];
+        if (!p) continue;
+        const t = all[seat] as SceneToken;
+        t.x = p.x;
+        t.y = p.y;
+        t.aim = p.aim;
+        t.hp = p.hp;
+        t.armour = p.armour;
+        t.alive = p.alive;
+        t.gliding = false;
+        t.reloading = false;
+        const g = p.guns[p.slot];
+        t.gun = g ? g[0] : -1;
+        t.melee = p.melee;
+        t.mag = null;
+        t.self = seat === input.ownSeat;
+        t.name = input.names?.[seat] ?? `P${seat + 1}`;
+        t.style = seat;
+        t.speed = 0;
+        present[seat] = true;
+        scene.tokens.push(t);
+        if (p.place === 1) {
+          // The winner sits above the result slip, which covers the middle of the screen.
+          scene.cam.x = p.x;
+          scene.cam.y = p.y + 8;
+        }
+      }
+      scene.loot = gameLoot(game);
+      scene.alive = gameAliveCount(game);
+      anim.update(scene, now);
+      return scene;
+    }
     if (!game || !latest) {
       anim.update(scene, now);
       return scene;
@@ -475,7 +516,7 @@ export function createSceneBuilder(options: { anim?: Animator; sound?: Sound } =
     }
     const rects = gameLidRects(game);
     if (rects.length > 0) {
-      const l = lidAt(rects, shownTick);
+      const l = lidAt(rects, shownTick, gameLidPace(game));
       const ph = LID_PHASES[l.phase];
       lid.rect = l.rect;
       lid.kind = ph?.kind ?? "closed";

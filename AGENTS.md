@@ -23,7 +23,7 @@ multiplayer game quick to build. npm workspaces, Turborepo, TypeScript.
 | `packages/relay-core` | Rooms, host election, checkpoints. Pure logic. | protocol             |
 | `packages/net`        | Client connection, reconnect, transports       | protocol, relay-core |
 | `packages/game`       | `defineGame`, turn-based runtime, test harness | net                  |
-| `packages/realtime`   | `defineRealtimeGame`, tick loop, snapshots     | game                 |
+| `packages/realtime`   | `defineRealtimeGame`, tick loop, snapshots     | game, net            |
 | `packages/react`      | `GameShell` (entry, lobby), hooks              | game, realtime       |
 | `games/*`             | One package per game                           | game, react          |
 | `apps/relay`          | Node WebSocket server around relay-core        | relay-core           |

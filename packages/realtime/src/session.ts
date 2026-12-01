@@ -30,6 +30,7 @@ import type {
   RealtimeHandle,
   RealtimeSession,
   RealtimeSessionOptions,
+  RealtimeStats,
   RealtimeView,
   SpectateInfo,
   Visibility,
@@ -127,6 +128,30 @@ export function createRealtimeSession<
     options.createSimulation ?? (() => inProcessSimulation(definition, { clock }));
 
   let attachHandle: (() => Handle) | null = null;
+
+  // Debug counters (see RealtimeStats): off unless asked for, so a normal session pays nothing.
+  const stats: RealtimeStats | null =
+    (options.stats ?? (globalThis as { __RT_STATS__?: unknown }).__RT_STATS__ === true)
+      ? {
+          pauses: 0,
+          saves: 0,
+          saveBytes: 0,
+          maxSaveBytes: 0,
+          saveLatencies: [],
+          snapshots: [],
+          fulls: [],
+          restoredFrames: [],
+          pose: null,
+        }
+      : null;
+  if (stats) (globalThis as { __rtStats?: RealtimeStats }).__rtStats = stats;
+  const wall = () =>
+    typeof performance === "undefined" ? Date.now() : performance.timeOrigin + performance.now();
+  const keep = <T>(list: T[], item: T) => {
+    list.push(item);
+    if (list.length > 6000) list.splice(0, 3000);
+  };
+  const commitSentAt = new Map<number, number>();
 
   const driver: PlayDriver<Round, RealtimeView<State>, Config> = {
     mode: "realtime",
@@ -425,6 +450,7 @@ export function createRealtimeSession<
             d: message.snapshot as Snapshot,
           };
           ctx.send("all", json(m), "volatile");
+          if (stats) keep(stats.snapshots, [message.tick, wall()]);
           guestSnapshot(m);
           return;
         }
@@ -455,9 +481,18 @@ export function createRealtimeSession<
           if (seq !== null) {
             commitTicks.set(seq, state.tick);
             sentSaves.set(seq, state);
+            if (stats) {
+              commitSentAt.set(seq, wall());
+              stats.saves++;
+              stats.saveBytes += bytes;
+              stats.maxSaveBytes = Math.max(stats.maxSaveBytes, bytes);
+            }
           }
           return;
         }
+        case "waiting":
+          if (stats) stats.pauses++;
+          return;
         case "over": {
           latest = message.state as Round;
           ctx.end(latest);
@@ -542,6 +577,7 @@ export function createRealtimeSession<
       from === hostId() && e === ctx.epoch() && ctx.status() === "connected" && roundPhase();
 
     function guestFull(state: Round, restore: boolean) {
+      if (stats) keep(stats.fulls, { at: wall(), restore });
       replica.install(state, restore);
       needFull = false;
       hostChanged = false;
@@ -846,6 +882,14 @@ export function createRealtimeSession<
       },
 
       committed(seq) {
+        if (stats && commitSentAt.size > 0) {
+          const at = wall();
+          for (const [q, sent] of commitSentAt) {
+            if (q > seq) continue;
+            keep(stats.saveLatencies, at - sent);
+            commitSentAt.delete(q);
+          }
+        }
         for (const [q, state] of sentSaves) {
           if (q > seq) continue;
           if (!confirmed || state.round !== confirmed.round || state.tick >= confirmed.tick) {
@@ -978,6 +1022,17 @@ export function createRealtimeSession<
         frame() {
           const at = frozenAt ?? now();
           const f = replica.frame(sink, at, mySeat(), inputEnabled());
+          if (stats) {
+            if (f.restored && inputEnabled()) keep(stats.restoredFrames, wall());
+            if (f.predicted) {
+              stats.pose = {
+                x: f.predicted.x,
+                y: f.predicted.y,
+                tick: f.latest?.tick ?? -1,
+                at: wall(),
+              };
+            }
+          }
           return { ...f, now: now() };
         },
         follow(target) {
@@ -1020,5 +1075,6 @@ export function createRealtimeSession<
       if (!attachHandle) throw new Error("real-time session is not ready");
       return attachHandle();
     },
+    stats: () => stats,
   };
 }

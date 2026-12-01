@@ -1,6 +1,6 @@
 # Boxed In: plan
 
-Status: plan, no code yet. Reviewed in eight rounds on 2026-12-01; rounds six to eight were exhaustive passes. After round six the host-change rule was simplified (see "The one rule"). The eighth round's findings are applied but were not reviewed again.
+Status: implemented on branch `t3/implement-boxed-in-battle-royale`. Still needing the owner: A1, A2 and A3 (approval of the art and the board), P1 (the gun-feel sign-off) and P3 (real devices). One deviation from the text below: the watchdog's tried-set clears on the host's second accepted commit in an epoch (the first is only the takeover commit that any live page makes), not on the first. Plan reviewed in eight rounds on 2026-12-01; rounds six to eight were exhaustive passes. After round six the host-change rule was simplified (see "The one rule"). The eighth round's findings are applied but were not reviewed again.
 
 Boxed In is a top-down battle royale on a game board, for 2 to 20 friends, on phone and desktop. Its real job is to prove that real-time games work on the relay with one player's browser as host (see "Two modes, one concept" in [architecture.md](architecture.md)). Friends cheating on friends is accepted.
 

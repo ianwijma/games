@@ -23,6 +23,18 @@ const finalPoint = (r: ReturnType<typeof createRig>) => {
 };
 const kinds = (s: State) => s.players.map((p) => p.guns.map((g) => g?.[0] ?? null));
 
+/** The smallest distance between any two tokens. */
+function minGap(s: State): number {
+  let m = Number.POSITIVE_INFINITY;
+  for (let i = 0; i < s.players.length; i++)
+    for (let j = i + 1; j < s.players.length; j++) {
+      const a = must(s.players[i]);
+      const b = must(s.players[j]);
+      m = Math.min(m, Math.hypot(a.x - b.x, a.y - b.y));
+    }
+  return m;
+}
+
 function distToRect(x: number, y: number, w: { x: number; y: number; w: number; h: number }) {
   const cx = Math.max(w.x, Math.min(x, w.x + w.w));
   const cy = Math.max(w.y, Math.min(y, w.y + w.h));
@@ -387,6 +399,39 @@ describe("drop-in (S7)", () => {
       }
       const spots = r.state.players.map((p) => `${p.x},${p.y}`);
       expect(new Set(spots).size).toBe(n); // no stacking
+      expect(minGap(r.state)).toBeGreaterThanOrEqual(1.25); // no two tokens overlap
+    }
+  });
+
+  it("tokens that hop off at the same spot, or land together at the end, stay apart and outside walls", () => {
+    for (const [map, n, data] of [
+      ["test", 8, testMap],
+      ["board", 20, board],
+    ] as const) {
+      const r = createRig(n, { map, gliding: true });
+      // Everyone hops off in the same tick, from card positions that are already spread.
+      for (let seat = 0; seat < n; seat++) r.act(seat, { type: "hopOff" });
+      expect(minGap(r.state)).toBeGreaterThanOrEqual(1.25);
+      for (const p of r.state.players) expect(isFree(data, p.x, p.y)).toBe(true);
+      // Same again with every card forced onto one point: the search spreads them out.
+      const s = createRig(n, { map, gliding: true });
+      for (const p of s.state.players) {
+        p.x = 30;
+        p.y = 30;
+      }
+      for (let seat = 0; seat < n; seat++) s.act(seat, { type: "hopOff" });
+      expect(minGap(s.state)).toBeGreaterThanOrEqual(1.25);
+      for (const p of s.state.players) expect(isFree(data, p.x, p.y)).toBe(true);
+      // Deterministic: the same start lands the same way.
+      const t = createRig(n, { map, gliding: true });
+      for (const p of t.state.players) {
+        p.x = 30;
+        p.y = 30;
+      }
+      for (let seat = 0; seat < n; seat++) t.act(seat, { type: "hopOff" });
+      expect(t.state.players.map((p) => [p.x, p.y])).toEqual(
+        s.state.players.map((p) => [p.x, p.y]),
+      );
     }
   });
 

@@ -295,9 +295,26 @@ export function createSessionCore<A, P, Slice, C>(
     if (!h || !room || me === null) return false;
     const seq = h.seq + 1;
     const before = h.state.phase;
-    const out = room.peers
-      .filter((p) => p.id !== me)
-      .map((p) => ({ to: p.id, d: asJson(viewMessage(driver, next, seq, p.id)) }));
+    // Peers whose view message is identical share one Outgoing: a per-peer copy of the player list
+    // would make a commit grow with the square of the player count.
+    const others = room.peers.filter((p) => p.id !== me).map((p) => p.id);
+    const groups = new Map<string, { to: string[]; d: Json }>();
+    for (const id of others) {
+      const d = asJson(viewMessage(driver, next, seq, id));
+      const key = JSON.stringify(d);
+      const group = groups.get(key);
+      if (group) group.to.push(id);
+      else groups.set(key, { to: [id], d });
+    }
+    const out: Outgoing[] = [...groups.values()].map((g) => ({
+      to:
+        g.to.length === others.length && g.to.length > 1
+          ? "all"
+          : g.to.length === 1
+            ? (g.to[0] as string)
+            : g.to,
+      d: g.d,
+    }));
     const realtimePhase =
       driver.mode === "realtime" && (next.phase !== before || next.phase === "lobby")
         ? next.phase

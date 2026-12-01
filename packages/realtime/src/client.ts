@@ -149,6 +149,8 @@ export interface RealtimeSession<State, Controls, Action, Config, Snapshot, Even
   extends Session<never, RealtimeView<State>, Config> {
   /** A handle for one mounted board. The same session serves every attach. */
   attach(): RealtimeHandle<State, Controls, Action, Snapshot, Event>;
+  /** Debug counters, or null when they are off (the default). */
+  stats(): RealtimeStats | null;
 }
 
 /** What the lobby and results screens read; the same shape as the turn-based snapshot. */
@@ -162,7 +164,34 @@ export interface Visibility {
   subscribe(listener: () => void): () => void;
 }
 
+/**
+ * Debug counters for load and handover tests. Off by default (`session.stats()` is null). On when
+ * `RealtimeSessionOptions.stats` is true or `globalThis.__RT_STATS__ === true` when the session is
+ * made; then the session also publishes the object as `globalThis.__rtStats`. Times are wall ms
+ * (`performance.timeOrigin + performance.now()`), the same scale as `Date.now()`.
+ */
+export interface RealtimeStats {
+  /** Host: the simulation paused for a missing save confirmation (`waiting`). */
+  pauses: number;
+  /** Host: saves committed and their total encoded size (state plus commit envelope). */
+  saves: number;
+  saveBytes: number;
+  maxSaveBytes: number;
+  /** Host: ms from sending a commit to its `committed`, one entry per save (capped). */
+  saveLatencies: number[];
+  /** Host: `[tick, wall ms]` for each snapshot the simulation produced (capped, newest kept). */
+  snapshots: [number, number][];
+  /** Device: wall ms of each full game installed, and whether it was a restore. */
+  fulls: { at: number; restore: boolean }[];
+  /** Device: wall ms of each frame that was restored and accepted input (first frame after a full game). */
+  restoredFrames: number[];
+  /** Device: the newest frame's predicted position and newest snapshot tick, if any. */
+  pose: { x: number; y: number; tick: number; at: number } | null;
+}
+
 export interface RealtimeSessionOptions extends SessionOptions {
+  /** Count debug figures (see `RealtimeStats`). Default: on only when `globalThis.__RT_STATS__ === true`. */
+  stats?: boolean;
   /** Makes the host's simulation. Default: in-process on `clock` (tests, local play). */
   createSimulation?: CreateSimulation;
   /** Local ms for frames and receive times. Default: the clock's `now` when `clock` is given, else performance.now(). */

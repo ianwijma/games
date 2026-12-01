@@ -5,20 +5,25 @@ import { useSound } from "./sound";
 export function SoundToggle() {
   const [on, setOn] = useSound();
   return (
-    <div className="flex items-start gap-3">
+    <label className="switch" htmlFor="games-pref-sound">
       <input
         id="games-pref-sound"
         type="checkbox"
+        role="switch"
         checked={on}
+        aria-checked={on}
         aria-describedby="games-pref-sound-detail"
         onChange={(e) => setOn(e.target.checked)}
       />
-      <div>
-        <label htmlFor="games-pref-sound">Sound</label>
-        <p id="games-pref-sound-detail" className="muted">
-          Off until you switch it on. Only this device.
-        </p>
-      </div>
-    </div>
+      <span className="switch-track" aria-hidden="true">
+        <span className="switch-knob" />
+      </span>
+      <span className="switch-text">
+        <span className="switch-name">Sound</span>
+        <span id="games-pref-sound-detail" className="muted">
+          {on ? "On" : "Off"}. Only this device.
+        </span>
+      </span>
+    </label>
   );
 }

@@ -53,7 +53,10 @@ function draw() {
   }
   const path = () => {
     g.beginPath();
-    board.outline.forEach(([x, y], i) => (i ? g.lineTo(X(x), X(y)) : g.moveTo(X(x), X(y))));
+    board.outline.forEach(([x, y], i) => {
+      if (i) g.lineTo(X(x), X(y));
+      else g.moveTo(X(x), X(y));
+    });
     g.closePath();
   };
   // shadow + board

@@ -38,8 +38,12 @@ export const game = defineRealtimeGame<State, Controls, Action, Config, Snapshot
   maxPlayers: 20,
   defaultConfig: { map: "board" },
   validateConfig(raw) {
-    const map = (raw as { map?: unknown } | null)?.map;
-    return { map: map === "test" ? "test" : "board" };
+    const { map, pace } = (raw ?? {}) as { map?: unknown; pace?: unknown };
+    const ok = typeof pace === "number" && Number.isFinite(pace) && pace > 1;
+    return {
+      map: map === "test" ? "test" : "board",
+      ...(ok && { pace: Math.min(pace, 100) }),
+    };
   },
   neutralControls: NEUTRAL_CONTROLS,
   parseControls,

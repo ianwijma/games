@@ -73,6 +73,7 @@ export function setupRound(ctx: RealtimeSetup<Config>): State {
   spawnInitialLoot(state, ctx.random);
   planGlide(state, ctx.random);
   state.lid.r = buildLid(state, ctx.random);
+  if (ctx.config.pace !== undefined && ctx.config.pace > 1) state.lid.pace = ctx.config.pace;
   state.players.forEach((p, seat) => {
     [p.x, p.y] = glidePos(state, seat, 0);
   });

@@ -92,7 +92,8 @@ export interface LidNow {
 }
 
 /** Where the lid is at `tick`, given the state's rectangles. Also used by the client to draw it. */
-export function lidAt(rects: readonly number[][], tick: number): LidNow {
+export function lidAt(rects: readonly number[][], realTick: number, pace = 1): LidNow {
+  const tick = realTick * pace;
   let i = 0;
   while (i < LID_PHASES.length - 1 && tick >= (LID_PHASES[i] as LidPhase).end) i++;
   const ph = LID_PHASES[i] as LidPhase;
@@ -127,13 +128,14 @@ export function insideLid(rect: readonly number[], x: number, y: number): boolea
 
 /** One tick of the lid: phase change event and damage outside it. */
 export function stepZone(state: State, ctx: Ctx): void {
-  const now = lidAt(state.lid.r, ctx.tick);
+  const pace = state.lid.pace ?? 1;
+  const now = lidAt(state.lid.r, ctx.tick, pace);
   if (now.phase !== state.lid.n) {
     state.lid.n = now.phase;
     ctx.emit({ t: "lid", stage: now.phase });
   }
   if (now.dps <= 0) return;
-  const dmg = now.dps / TICK_RATE;
+  const dmg = (now.dps * pace) / TICK_RATE;
   for (let seat = 0; seat < state.players.length; seat++) {
     const p = pl(state, seat);
     if (!p.alive || p.gliding || insideLid(now.rect, p.x, p.y)) continue;

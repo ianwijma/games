@@ -144,6 +144,11 @@ export function gameLidRects(g: Game): readonly number[][] {
   return g.game.lid?.r ?? [];
 }
 
+/** The Config `pace` the round's lid runs at (1 when absent). */
+export function gameLidPace(g: Game): number {
+  return g.game.lid?.pace ?? 1;
+}
+
 export function gameAlive(g: Game, seat: number): boolean {
   return g.game.players[seat]?.alive ?? false;
 }

@@ -11,7 +11,9 @@
     "ramp": "tsx scripts/ramp.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --passWithNoTests",
-    "restart-check": "tsx scripts/restart-check.ts"
+    "restart-check": "tsx scripts/restart-check.ts",
+    "loadtest:boxed-in": "tsx scripts/boxed-in-load.ts",
+    "handover:boxed-in": "tsx scripts/boxed-in-handover.ts"
   },
   "dependencies": {
     "@games/protocol": "*",
@@ -19,12 +21,15 @@
     "ws": "8.23.0"
   },
   "devDependencies": {
+    "@games/boxed-in": "*",
     "@games/game": "*",
     "@games/net": "*",
+    "@games/realtime": "*",
     "@games/tic-tac-toe": "*",
     "@types/node": "^22.19.0",
     "@types/ws": "8.18.2",
     "esbuild": "0.28.2",
+    "playwright": "1.65.1",
     "tsx": "4.23.15",
     "typescript": "5.9.3",
     "vitest": "5.1.0"

@@ -287,6 +287,14 @@ export function createAnimator(options: { reducedMotion?: boolean } = {}): Anima
             e.seat = ev.seat;
           }
         }
+        if (ev.value === 2) {
+          const bm = pick(MOTION.scatterPellets, reduced) ?? MOTION.scatterPellets.full;
+          const e = spawn("burst", now, bm.ms, ev.x, ev.y);
+          if (e) {
+            e.angle = ev.angle;
+            e.n = ev.value;
+          }
+        }
         const tr = MOTION.tracerLife.byGun[id as keyof typeof MOTION.tracerLife.byGun];
         if (tr) {
           const e = spawn("tracer", now, tr.ms, ev.x, ev.y);
@@ -519,6 +527,13 @@ export function createAnimator(options: { reducedMotion?: boolean } = {}): Anima
         e.scale = val(sample(k.keys, u, "scale", k.easing), 1);
         e.alpha = val(sample(k.keys, u, "alpha", k.easing), 0);
         e.rot = val(sample(k.keys, u, "rot", k.easing), 0) * DEG;
+        return;
+      }
+      case "burst": {
+        const m = pick(MOTION.scatterPellets, reduced) ?? MOTION.scatterPellets.full;
+        e.ox = val(sample(m.tracks.pellet, u, "x", m.easing), 0);
+        e.scale = val(sample(m.tracks.pellet, u, "scale", m.easing), 1);
+        e.alpha = val(sample(m.tracks.pellet, u, "alpha", m.easing), 0);
         return;
       }
       case "tracer": {

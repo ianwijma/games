@@ -10,6 +10,7 @@ export {
   type RealtimeSession,
   type RealtimeSessionOptions,
   type RealtimeSessionSnapshot,
+  type RealtimeStats,
   type RealtimeView,
   type ReceivedSnapshot,
   type SpectateInfo,

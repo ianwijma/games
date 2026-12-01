@@ -10,7 +10,7 @@
  * board is cached per tile (least recently used tiles are dropped), everything is culled by the
  * camera rectangle, sprites are placed with one `setTransform` and no save/restore, no shadowBlur.
  */
-import { lidClosingEdge } from "../art/motion";
+import { lidClosingEdge, SCATTER_PELLET_ANGLES } from "../art/motion";
 import { ARMOUR_RING, PLAYER_STYLES, SPRITE_META, type SpriteId, TOKEN_UNIT } from "../art/sprites";
 import type { MapData, Rect } from "../rules/map";
 import { type ItemId, idOf } from "../rules/types";
@@ -254,6 +254,10 @@ export function createRenderer(
   }
 
   /** world * translate(x, y) * rotate(rot) * scale(sx, sy), without allocating. */
+  /** A length in CSS pixels as world units at the current zoom. */
+  const cssWorld = (css: number): number => (css * dpr) / ppu;
+  const scatterDotCss = 6;
+
   function place(x: number, y: number, rot: number, sx: number, sy: number): void {
     const c = Math.cos(rot) * ppu;
     const s = Math.sin(rot) * ppu;
@@ -403,12 +407,12 @@ export function createRenderer(
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     const sx = tx + wx * ppu;
     const sy = ty + wy * ppu;
-    ctx.font = `700 ${Math.round(13 * dpr)}px system-ui, sans-serif`;
+    ctx.font = `800 ${Math.round(14 * dpr)}px system-ui, sans-serif`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.lineJoin = "round";
-    ctx.lineWidth = 3.2 * dpr;
-    ctx.strokeStyle = "rgba(28,23,21,0.85)";
+    ctx.lineWidth = 4.4 * dpr;
+    ctx.strokeStyle = "#2b211a";
     ctx.strokeText(text, sx, sy);
     ctx.fillStyle = CREAM;
     ctx.fillText(text, sx, sy);
@@ -556,20 +560,23 @@ export function createRenderer(
     const bullet = spr("bullet");
     const pellet = spr("pellet");
     const tracerLen = 24 / TOKEN_UNIT;
+    // Sizes in screen pixels, so a shot reads at 360 px wide as well as on a desktop.
+    const thick = Math.max(1.8, cssWorld(5.5) / ((2 * 3.8) / TOKEN_UNIT));
+    const dot = Math.max(1.7, cssWorld(scatterDotCss) / (2 * (3.8 / TOKEN_UNIT)));
     for (let i = 0; i < scene.bullets.length; i++) {
       const b = scene.bullets[i];
       if (!b) continue;
       const scatter = b.gun === 2;
       if (tracer && !scatter) {
         const len = b.gun === 4 ? 1.8 : b.gun === 3 ? 0.8 : b.gun === 1 ? 0.35 : 0.5;
-        ctx.globalAlpha = 0.85;
-        place(b.x, b.y, b.angle, len / tracerLen, 1.8);
+        const minLen = cssWorld(14);
+        ctx.globalAlpha = 0.95;
+        place(b.x, b.y, b.angle, Math.max(len, minLen) / tracerLen, thick);
         blit(tracer);
         ctx.globalAlpha = 1;
       }
       const r = scatter ? pellet : bullet;
-      // Bullets are small on a phone (about 16 px per token): draw them a bit bigger than life.
-      place(b.x, b.y, b.angle, 1.7, 1.7);
+      place(b.x, b.y, b.angle, dot, dot);
       if (r) blit(r);
       else {
         ctx.fillStyle = scatter ? "#8b5fbf" : "#e0ab45";
@@ -603,10 +610,12 @@ export function createRenderer(
           const size = flashSize(e);
           if (!r) break;
           ctx.globalAlpha = Math.max(0, Math.min(1, e.alpha));
-          const f = (size * e.scale) / (20 / TOKEN_UNIT);
+          // At least 22 CSS px across at full size, whatever the zoom.
+          const f = (Math.max(size, cssWorld(22) / 1.15) * e.scale) / (20 / TOKEN_UNIT);
+          const ahead = Math.max(0.1, cssWorld(8));
           place(
-            e.x + Math.cos(e.angle) * 0.1,
-            e.y + Math.sin(e.angle) * 0.1,
+            e.x + Math.cos(e.angle) * ahead,
+            e.y + Math.sin(e.angle) * ahead,
             e.angle + e.rot,
             f,
             f,
@@ -620,14 +629,32 @@ export function createRenderer(
           if (!r) break;
           ctx.globalAlpha = Math.max(0, e.alpha);
           const tail = 24 / TOKEN_UNIT;
+          const len = Math.max(e.len * 1.2, cssWorld(18));
+          const thick = Math.max(1.8, cssWorld(5.5) / ((2 * 3.8) / TOKEN_UNIT));
           place(
-            e.x + Math.cos(e.angle) * (e.len * 1.2),
-            e.y + Math.sin(e.angle) * (e.len * 1.2),
+            e.x + Math.cos(e.angle) * len,
+            e.y + Math.sin(e.angle) * len,
             e.angle,
-            (e.len * 1.2) / tail,
-            1,
+            len / tail,
+            thick,
           );
           blit(r);
+          ctx.globalAlpha = 1;
+          break;
+        }
+        case "burst": {
+          // The Scatter's eight pellets, fanned out of the muzzle (motion sheet).
+          const r = spr("pellet");
+          if (!r || e.alpha < 0.01) break;
+          const d = Math.max(1.7, cssWorld(scatterDotCss) / (2 * (3.8 / TOKEN_UNIT))) * e.scale;
+          ctx.globalAlpha = Math.min(1, e.alpha);
+          // Fans out from 28 to 64 CSS px so the eight dots stay apart, a phone included.
+          const dist = cssWorld(28 + 36 * Math.min(1, e.ox / 0.7));
+          for (let k = 0; k < SCATTER_PELLET_ANGLES.length; k++) {
+            const a = e.angle + ((SCATTER_PELLET_ANGLES[k] as number) * Math.PI) / 180;
+            place(e.x + Math.cos(a) * dist, e.y + Math.sin(a) * dist, a, d, d);
+            blit(r);
+          }
           ctx.globalAlpha = 1;
           break;
         }
