@@ -35,7 +35,7 @@ import type {
   SpectateInfo,
   Visibility,
 } from "./client";
-import { type FrameSink, pickFollowing, Replica } from "./replica";
+import { type FrameSink, pickFollowing, Replica, type Shown } from "./replica";
 import {
   CONTROLS_PER_SECOND,
   HERE_EVERY_MS,
@@ -227,7 +227,10 @@ export function createRealtimeSession<
     /** Input generation: relay ms when this connection opened. */
     let generation = 0;
     let controlN = 0;
-    let held: { controls: Controls; shot?: Muzzle } = { controls: definition.neutralControls };
+    /** `timing`: the shot's muzzle with the pair the shooter was shown when it was set (see `shotTiming`). */
+    let held: { controls: Controls; shot?: Muzzle; timing?: ShotTiming } = {
+      controls: definition.neutralControls,
+    };
     let roundResult: RealtimeResult | null = null;
     let followed: PlayerId | null = null;
     let followOrder: PlayerId[] = [];
@@ -635,7 +638,8 @@ export function createRealtimeSession<
       const enabled = inputEnabled();
       const controls = enabled ? held.controls : definition.neutralControls;
       const muzzle = enabled ? held.shot : undefined;
-      const timing = muzzle ? replica.timing(muzzle, now()) : undefined;
+      // Resent with every sample while held, always with the pair captured when the shot was set.
+      const timing = muzzle ? (held.timing ?? replica.timing(muzzle, now())) : undefined;
       const n = ++controlN;
       const t = ctx.serverNow();
       replica.noteSample(n, controls);
@@ -672,6 +676,9 @@ export function createRealtimeSession<
       const id = me();
       const r = run;
       if (r && runValid(r) && id !== null) {
+        // The host's own action is held to the round like a guest's (`onAction`): one made for
+        // another round must not run in this one; the queue cancels it when it adopts this round.
+        if (round !== r.round) return;
         r.port.post({
           t: "action",
           player: id,
@@ -1007,21 +1014,39 @@ export function createRealtimeSession<
     const attach = (): Handle => {
       const sink: FrameSink = { events: [], restored: false };
       let attached = true;
+      /** The snapshot pair of the frame this board was last given: what its player saw. */
+      let shownLast: Shown<Snapshot> | null = null;
+      /**
+       * Timing of a shot at the moment the board reports it: the muzzle the board drew plus the pair
+       * of its last frame. The input pump runs later and a snapshot may have arrived meanwhile.
+       */
+      const shotTiming = (muzzle: Muzzle): ShotTiming =>
+        shownLast
+          ? {
+              x: muzzle.x,
+              y: muzzle.y,
+              aim: muzzle.aim,
+              from: shownLast.from.tick,
+              to: shownLast.to.tick,
+              frac: shownLast.frac,
+            }
+          : replica.timing(muzzle, now());
       replica.sinks.add(sink);
       return {
         setControls(controls, shot) {
           if (!attached) return;
-          held = { controls, ...(shot && { shot }) };
+          held = { controls, ...(shot && { shot, timing: shotTiming(shot) }) };
         },
         act(action, shot): Promise<ActionAnswer> {
           if (!attached || disposed || mySeat() === null || !playingPhase()) {
             return Promise.resolve({ outcome: "cancelled" });
           }
-          return actions.enqueue(action, shot ? replica.timing(shot, now()) : null);
+          return actions.enqueue(action, shot ? shotTiming(shot) : null);
         },
         frame() {
           const at = frozenAt ?? now();
           const f = replica.frame(sink, at, mySeat(), inputEnabled());
+          shownLast = f.shown;
           if (stats) {
             if (f.restored && inputEnabled()) keep(stats.restoredFrames, wall());
             if (f.predicted) {

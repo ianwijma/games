@@ -153,6 +153,11 @@ export function gameAlive(g: Game, seat: number): boolean {
   return g.game.players[seat]?.alive ?? false;
 }
 
+/** True once a winner is decided: the round is over and nothing in it is hidden any more. */
+export function gameOver(g: Game): boolean {
+  return g.game.over === true;
+}
+
 export function gameAliveCount(g: Game): number {
   let n = 0;
   for (const p of g.game.players) if (p.alive) n++;

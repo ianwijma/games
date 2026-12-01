@@ -221,6 +221,36 @@ describe("RoomClient", () => {
     expect(a.c.room?.peers.map((p) => p.name)).toEqual(["A"]);
   });
 
+  it("leaveConfirmed resolves on the relay's answer and keeps the token until then", async () => {
+    const { flush, client } = setup();
+    const a = client();
+    const b = client();
+    const code = await Promise.all([a.c.create({ name: "A" }), flush()]).then(([r]) => r.code);
+    await Promise.all([b.c.join(code, { name: "B" }), flush()]);
+    const left = b.c.leaveConfirmed();
+    expect(b.c.hasSeat(code)).toBe(true); // nothing answered yet
+    await flush();
+    await expect(left).resolves.toBeUndefined();
+    expect(b.c.status).toBe("closed");
+    expect(b.c.hasSeat(code)).toBe(false);
+    expect(a.c.room?.peers.map((p) => p.name)).toEqual(["A"]);
+  });
+
+  it("leaveConfirmed rejects and keeps the seat when the link is lost before an answer", async () => {
+    const { flush, client } = setup();
+    const a = client();
+    const b = client();
+    const code = await Promise.all([a.c.create({ name: "A" }), flush()]).then(([r]) => r.code);
+    await Promise.all([b.c.join(code, { name: "B" }), flush()]);
+    const left = b.c.leaveConfirmed();
+    const failure = expect(left).rejects.toBeInstanceOf(RelayError);
+    b.transport.kill();
+    await flush();
+    await failure;
+    expect(b.c.hasSeat(code)).toBe(true);
+    await expect(b.c.leaveConfirmed()).rejects.toBeInstanceOf(RelayError); // not connected
+  });
+
   it("rejects with the relay's error code", async () => {
     const { flush, client } = setup();
     const a = client();

@@ -89,7 +89,7 @@ export const OWNER_GRACE_MS = 15_000;
 export function reconcile<S, C>(
   game: { maxPlayers: number },
   state: SessionState<S, C>,
-  peers: PeerInfo[],
+  peers: readonly PeerInfo[],
   now: number,
 ) {
   const byId = new Map(peers.map((p) => [p.id, p]));
@@ -130,6 +130,8 @@ export interface StepEnv {
   round: number;
   /** Peers connected right now; used when the driver starts with `seatsAtStart: "connected"`. */
   connected?: ReadonlySet<PeerId>;
+  /** The relay's current seats; back to lobby rebuilds the roster from them. */
+  peers?: readonly PeerInfo[];
 }
 
 /**
@@ -198,6 +200,9 @@ export function stepWith<S, Sl, C>(
       if (next.phase === "lobby") throw new GameError("Not possible right now");
       next.phase = "lobby";
       next.game = null;
+      // The lobby is rebuilt from the relay's current seats, so a seat that was not in the round
+      // (it was away at Start) is back for the next one. Ready flags are cleared either way.
+      if (env.peers) reconcile(game, next, env.peers, now);
       for (const p of next.players) p.ready = false;
       return next;
   }
@@ -237,6 +242,28 @@ export function runDeadline<S, Sl, C>(
   next.rng = random.state;
   if (driver.isOver(next.game)) next.phase = "ended";
   return next;
+}
+
+/**
+ * Host -> peer: only what the peer's own actions have learned, for drivers that send the view body
+ * once to everybody (`ViewMessage` with `ack` 0). Arrival order against the body does not matter.
+ */
+export interface AckMessage {
+  k: "ack";
+  seq: number;
+  ack: number;
+  rej: RejectedAction[];
+}
+
+/** The ack entry for `peer`, or null when it has nothing to learn (no action ever answered). */
+export function ackMessage<S, C>(
+  state: SessionState<S, C>,
+  seq: number,
+  peer: PeerId,
+): AckMessage | null {
+  const ack = state.acks[peer] ?? 0;
+  const rej = state.rejects?.[peer] ?? [];
+  return ack === 0 && rej.length === 0 ? null : { k: "ack", seq, ack, rej };
 }
 
 export function viewMessage<S, Sl, C>(

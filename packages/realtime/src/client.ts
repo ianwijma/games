@@ -106,8 +106,9 @@ export interface RealtimeView<State> {
 export interface RealtimeHandle<State, Controls, Action, Snapshot, Event> {
   /**
    * The current held controls, whenever input changes. The runtime samples the newest 30 times a
-   * second. Pass `shot` (muzzle and aim as drawn) on firing samples; the runtime adds the shown
-   * snapshot pair. Ignored while input is off.
+   * second. Pass `shot` (muzzle and aim as drawn) on firing samples; the runtime adds the snapshot
+   * pair of the last `frame()` this handle returned, taken at the moment of this call, so the shot
+   * describes the frame the player saw. Ignored while input is off.
    */
   setControls(controls: Controls, shot?: Muzzle): void;
   /**

@@ -129,7 +129,7 @@ export interface DriverContext<P> {
   players(): LobbyPlayer[];
   /** Relay clock estimate, ms. */
   serverNow(): number;
-  /** Sends on the room. Messages must not use `k: "act"` or `k: "view"` (the session's own). */
+  /** Sends on the room. Messages must not use `k: "act"`, `k: "view"` or `k: "ack"` (the session's own). */
   send(to: Recipient, data: Json, channel?: Channel): boolean;
   /**
    * Host, while "playing": saves `play` as the checkpoint, with the session's current lobby fields,
@@ -162,7 +162,9 @@ export interface LiveDriver<P, Slice> {
    * The relay named a host (also on the first `host` event after a reconnect). When we became host
    * during "playing" or "ended", `play` is the play state restored from the checkpoint; otherwise
    * null. Runs before the session's own takeover commit, which then saves `save()`, so a driver
-   * can settle seats that vanished (plan R9) before anything is sent.
+   * can settle seats that vanished (plan R9) before anything is sent. When the checkpoint is of
+   * another phase or round than this page last knew (the relay was restored from an older save),
+   * `phase` is called first, with `play` null, so the driver drops what belonged to the old one.
    */
   host(event: {
     isHost: boolean;

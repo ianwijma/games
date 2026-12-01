@@ -34,7 +34,8 @@ interface Seat {
   controls: unknown;
   at: number;
   hasSample: boolean;
-  shots: ShotTiming[];
+  /** Shots waiting for the next tick, each with the relay time of the sample that carried it. */
+  shots: { timing: ShotTiming; at: number }[];
   connected: boolean;
 }
 
@@ -258,7 +259,10 @@ export class RealtimeSimulation {
     seat.controls = parsed;
     seat.at = m.at;
     seat.hasSample = true;
-    if (m.shot) seat.shots.push(m.shot);
+    if (m.shot) {
+      seat.shots.push({ timing: m.shot, at: m.at });
+      if (seat.shots.length > 32) seat.shots.shift(); // a stalled loop must not let this grow
+    }
   }
 
   private clearHeld(seat: Seat): void {
@@ -414,8 +418,12 @@ export class RealtimeSimulation {
         player: seat.id,
         seat: index,
         controls: live ? seat.controls : this.definition.neutralControls,
-        // A firing sample older than the hold time is stale (a late "fire"): it must not fire.
-        shots: live ? seat.shots : [],
+        // A firing sample older than the hold time is stale (a late "fire"): it must not fire, however
+        // fresh the newest sample is. Each shot is judged by its own sample time.
+        shots:
+          seat.connected && !this.gone.has(seat.id)
+            ? seat.shots.filter((s) => relayNow - s.at < CONTROL_HOLD_MS).map((s) => s.timing)
+            : [],
         connected: seat.connected,
       };
       seat.shots = [];

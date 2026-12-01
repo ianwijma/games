@@ -4,9 +4,12 @@ import { LIMITS } from "@games/protocol";
 import type { Clock } from "@games/relay-core";
 import type { DriverContext, SessionCoreOptions } from "./driver";
 import {
+  type AckMessage,
+  ackMessage,
   initialState,
   MAX_REJECTS,
   OWNER_GRACE_MS,
+  type RejectedAction,
   reconcile,
   runDeadline,
   type SessionState,
@@ -70,8 +73,15 @@ export interface Session<A, V, C> {
   /** Reclaims the seat stored for `code` (after a reload). */
   resume(code: string): Promise<void>;
   hasSeat(code: string): boolean;
-  /** Gives up the seat for good. */
+  /** Gives up the seat for good. Does not wait for the relay; see `leaveConfirmed`. */
   leave(): void;
+  /**
+   * Gives up the seat on the live connection and resolves only when the relay confirmed it (then
+   * the session is done, like after `leave`). Rejects when the link is lost or nothing answers; the
+   * seat is then kept and the session still open, so the caller can `destroy` it and finish the
+   * leave later from the stored seat token.
+   */
+  leaveConfirmed(): Promise<void>;
   /** Closes the connection but keeps the seat; stops all listeners and timers. */
   destroy(): void;
   /** Referentially stable between changes (suits React's useSyncExternalStore). */
@@ -107,6 +117,8 @@ interface HostState<P, C> {
   ownerAlarm?: number | null;
   /** Our own views by seq. Applied only once the relay confirms the commit, so we never act on a state it did not store. */
   unconfirmed: [number, ViewMessage<Json, C>][];
+  /** `viewKey` of the state the peers last received a view of. */
+  viewKey?: string;
 }
 
 const asJson = (value: unknown) => value as Json;
@@ -208,23 +220,38 @@ export function createSessionCore<A, P, Slice, C>(
     live?.phase({ phase, play });
   };
 
-  const onView = (message: View) => {
+  /** What the host says about our actions: everything up to `ack` is decided; `rej` lists the refusals. */
+  const applyAck = (ack: number, rej: RejectedAction[] | undefined) => {
+    counter = Math.max(counter, ack);
+    const done = pending.filter((p) => p.n !== undefined && p.n <= ack);
+    if (done.length === 0) return;
+    pending = pending.filter((p) => !done.includes(p));
+    for (const p of done) {
+      const refusal = rej?.find((r) => r.n === p.n);
+      if (refusal) p.reject(new GameError(refusal.error));
+      else p.resolve();
+    }
+  };
+
+  /**
+   * `own`: the host's own view, applied once the relay confirmed its commit. It updates the UI and
+   * resolves actions, nothing more: a confirmation can be older than the commits after it, so the
+   * driver's phase is driven from the host's own state (`commit`, `initHost`), never from here.
+   */
+  const onView = (message: View, own = false) => {
     if (view && message.seq < view.seq && !resync) return;
     resync = false;
     view = message;
-    counter = Math.max(counter, message.ack);
-    const done = pending.filter((p) => p.n !== undefined && p.n <= message.ack);
-    if (done.length > 0) {
-      pending = pending.filter((p) => !done.includes(p));
-      for (const p of done) {
-        const refusal = message.rej?.find((r) => r.n === p.n);
-        if (refusal) p.reject(new GameError(refusal.error));
-        else p.resolve();
-      }
-    }
-    notePhase(message.v.phase, null, message.v.round ?? null);
+    applyAck(message.ack, message.rej);
+    if (!own) notePhase(message.v.phase, null, message.v.round ?? null);
     flush(false);
     refresh();
+  };
+
+  /** A per-recipient answer that travels apart from the shared view body. */
+  const onAck = (message: AckMessage) => {
+    applyAck(message.ack, message.rej);
+    flush(false);
   };
 
   const onReject = (n: number, error: string) => {
@@ -251,9 +278,14 @@ export function createSessionCore<A, P, Slice, C>(
     state.acks ??= {};
     state.rejects ??= {};
     host = { state, seq: checkpoint?.seq ?? 0, alarm: undefined, unconfirmed: [] };
+    const round = state.game === null ? null : (driver.roundOf?.(state.game as P) ?? null);
+    // A checkpoint of another phase or round than the one this page last knew (the relay was
+    // restored from an older save): tell the driver first, so it drops what belonged to the old one.
+    const changed = lastPhase !== null && (state.phase !== lastPhase || round !== lastRound);
     lastPhase = state.phase;
-    lastRound = state.game === null ? null : (driver.roundOf?.(state.game as P) ?? null);
+    lastRound = round;
     termCounter++;
+    if (changed) live?.phase({ phase: state.phase, play: null });
     live?.host({
       isHost: true,
       hostId,
@@ -287,24 +319,32 @@ export function createSessionCore<A, P, Slice, C>(
     commit(next);
   };
 
-  /** Stores `next` as the checkpoint, sends every peer its view, and applies our own locally. */
-  const commit = (next: State): boolean => {
-    const h = host;
-    const room = client.room;
+  /** What a peer's view shows of the session itself; a change during play needs a view of its own. */
+  const viewKey = (state: State) => JSON.stringify([state.ownerId, state.players]);
+
+  /**
+   * The view messages of one commit, for every peer but us. Peers whose view is identical share one
+   * Outgoing: a per-peer copy of the player list would make a commit grow with the square of the
+   * player count. A live driver's body is the same for all and its per-peer ack/rej travel as
+   * separate tiny entries (only for peers that have something to learn), so peers with different
+   * action histories still share the body. Turn games keep one message per distinct view: their
+   * views can differ (hidden hands), and those are never merged.
+   */
+  const viewOut = (next: State, seq: number): Outgoing[] => {
     const me = client.me;
-    if (!h || !room || me === null) return false;
-    const seq = h.seq + 1;
-    const before = h.state.phase;
-    // Peers whose view message is identical share one Outgoing: a per-peer copy of the player list
-    // would make a commit grow with the square of the player count.
-    const others = room.peers.filter((p) => p.id !== me).map((p) => p.id);
+    const others = (client.room?.peers ?? []).filter((p) => p.id !== me).map((p) => p.id);
+    const split = live !== undefined;
     const groups = new Map<string, { to: string[]; d: Json }>();
+    const acks: Outgoing[] = [];
     for (const id of others) {
-      const d = asJson(viewMessage(driver, next, seq, id));
+      const full = viewMessage(driver, next, seq, id);
+      const d = asJson(split ? { ...full, ack: 0, rej: [] } : full);
       const key = JSON.stringify(d);
       const group = groups.get(key);
       if (group) group.to.push(id);
       else groups.set(key, { to: [id], d });
+      const answer = split ? ackMessage(next, seq, id) : null;
+      if (answer) acks.push({ to: id, d: asJson(answer) });
     }
     const out: Outgoing[] = [...groups.values()].map((g) => ({
       to:
@@ -315,6 +355,18 @@ export function createSessionCore<A, P, Slice, C>(
             : g.to,
       d: g.d,
     }));
+    return [...out, ...acks];
+  };
+
+  /** Stores `next` as the checkpoint, sends every peer its view, and applies our own locally. */
+  const commit = (next: State): boolean => {
+    const h = host;
+    const room = client.room;
+    const me = client.me;
+    if (!h || !room || me === null) return false;
+    const seq = h.seq + 1;
+    const before = h.state.phase;
+    const out = viewOut(next, seq);
     const realtimePhase =
       driver.mode === "realtime" && (next.phase !== before || next.phase === "lobby")
         ? next.phase
@@ -322,6 +374,7 @@ export function createSessionCore<A, P, Slice, C>(
     if (!client.commit(seq, asJson(next), out, realtimePhase)) return false;
     h.state = next;
     h.seq = seq;
+    h.viewKey = viewKey(next);
     // A real-time room is locked by the relay itself, from `realtimePhase`.
     const locked = next.phase !== "lobby";
     if (driver.mode !== "realtime" && room.locked !== locked) client.setRoom({ locked });
@@ -342,9 +395,18 @@ export function createSessionCore<A, P, Slice, C>(
     if (!h || !client.room || client.me === null || h.state.phase !== "playing") return null;
     const seq = h.seq + 1;
     const next: State = { ...h.state, game: play };
-    if (!client.commit(seq, asJson(next), out)) return null;
+    // Owner or player changes noticed during play ride on this commit as a view (they were only
+    // kept in memory so far); our own copy is applied when the relay confirms it.
+    const viewChanged = h.viewKey !== undefined && h.viewKey !== viewKey(next);
+    const sent = viewChanged ? [...out, ...viewOut(next, seq)] : out;
+    if (!client.commit(seq, asJson(next), sent)) return null;
     h.state = next;
     h.seq = seq;
+    if (viewChanged) {
+      h.viewKey = viewKey(next);
+      const me = client.me as PlayerId;
+      h.unconfirmed.push([seq, structuredClone(viewMessage(driver, next, seq, me))]);
+    }
     syncOwnerAlarm(h);
     return seq;
   };
@@ -365,7 +427,7 @@ export function createSessionCore<A, P, Slice, C>(
       const ready = h.unconfirmed.filter(([s]) => s <= seq);
       if (ready.length > 0) {
         h.unconfirmed = h.unconfirmed.filter(([s]) => s > seq);
-        onView((ready[ready.length - 1] as [number, View])[1]);
+        onView((ready[ready.length - 1] as [number, View])[1], true);
       }
     }
     live?.committed(seq);
@@ -399,6 +461,7 @@ export function createSessionCore<A, P, Slice, C>(
         now: Math.floor(client.serverNow()),
         round: h.seq + 1,
         connected: connectedIds(),
+        peers: client.room?.peers ?? [],
       });
       next.acks[from] = n;
       commit(next); // if not connected the sender simply retries after the next host event
@@ -422,7 +485,7 @@ export function createSessionCore<A, P, Slice, C>(
     if (to === client.me) {
       // Our own view waits for the relay's confirmation, which resolves our actions on its own.
       if (host.unconfirmed.length === 0) {
-        onView(structuredClone(viewMessage(driver, host.state, host.seq, to)));
+        onView(structuredClone(viewMessage(driver, host.state, host.seq, to)), true);
       }
       return;
     }
@@ -459,12 +522,15 @@ export function createSessionCore<A, P, Slice, C>(
     commitOverhead(out = []) {
       const h = host;
       if (!h) return 0;
+      const state = { ...h.state, game: null };
+      const seq = h.seq + 1;
+      const viewChanged = h.viewKey !== undefined && h.viewKey !== viewKey(state);
       const message = {
         t: "commit",
         epoch: client.epoch,
-        seq: h.seq + 1,
-        state: { ...h.state, game: null },
-        out,
+        seq,
+        state,
+        out: viewChanged ? [...out, ...viewOut(state, seq)] : out,
       };
       return new TextEncoder().encode(JSON.stringify(message)).length - "null".length;
     },
@@ -586,8 +652,19 @@ export function createSessionCore<A, P, Slice, C>(
       if (isRecord(d) && d.k === "act") {
         if (!Number.isInteger(d.n) || (d.n as number) < 1) return;
         handleAct(from, d.n as number, d.a);
-      } else if (isRecord(d) && d.k === "view") {
-        if (isRecord(d.v)) onView(d as unknown as View);
+      } else if (isRecord(d) && (d.k === "view" || d.k === "ack")) {
+        // Only the host the relay names may speak for the room, and never to the host itself: its
+        // own view comes through its confirmed commits.
+        if (client.isHost || host !== null || from !== client.room?.hostId) return;
+        if (d.k === "view") {
+          if (isRecord(d.v)) onView(d as unknown as View);
+        } else if (
+          Number.isInteger(d.ack) &&
+          Array.isArray(d.rej) &&
+          d.rej.every((r) => isRecord(r) && Number.isInteger(r.n) && typeof r.error === "string")
+        ) {
+          onAck(d as unknown as AckMessage);
+        }
       } else {
         live?.message(from, d, ch);
       }
@@ -664,6 +741,12 @@ export function createSessionCore<A, P, Slice, C>(
     leave() {
       rejectAll("You left");
       client.leave();
+      disposeLive();
+      stop();
+    },
+    async leaveConfirmed() {
+      await client.leaveConfirmed();
+      rejectAll("You left");
       disposeLive();
       stop();
     },

@@ -3,10 +3,10 @@ import { PROTOCOL_VERSION, type ServerMessage } from "@games/protocol";
 
 /**
  * Leaving a real-time room. The core session's `leave()` sends the message and closes at once, so it
- * cannot say whether the relay removed the seat. This does it step by step with the seat token kept
- * until the relay's answer: reconnect with the token, send `leave`, wait for `bye: left`. A mark in
- * storage ("leaving") stays until then, so a leave whose answer was lost is finished the next time
- * the room is resumed, before play resumes.
+ * cannot say whether the relay removed the seat. This sends Leave on the connection that works and
+ * waits for `bye: left` (`Session.leaveConfirmed`). A mark in storage ("leaving") stays until then;
+ * when the answer was lost, the stored seat token is used to reconnect, send `leave` and wait again
+ * (`finishLeave`), also the next time the room is resumed, before play resumes.
  */
 
 /** Mirrors the key `RoomClient` keeps the seat token under. */
@@ -86,13 +86,18 @@ export function finishLeave({
 
 export interface LeaverSession {
   getSnapshot(): { status: string; code: string | null };
+  /** Sends Leave on the live connection; resolves when the relay confirmed, rejects otherwise. */
+  leaveConfirmed(): Promise<void>;
   destroy(): void;
 }
 
 /**
- * What "Leave" does. Connected: mark, close, finish the leave with the relay ("left"). Anything
- * else (reconnecting): there is no one to tell, so close for now and keep the seat ("paused").
- * `leave` rejects when the relay could not be reached; the mark then stays for `finishLeave`.
+ * What "Leave" does. Connected: send Leave on the connection that works and wait for the relay's
+ * answer ("left"); the stored seat token is not needed for that, so blocked browser storage cannot
+ * make a leave look done. Only when no answer came (the link was lost) the stored token is used to
+ * ask again from a new connection. Anything else (reconnecting): there is no one to tell, so close
+ * for now and keep the seat ("paused"). `leave` rejects when the relay could not be reached; the
+ * mark then stays for `finishLeave`.
  */
 export function createLeaver(options: {
   session: LeaverSession;
@@ -101,19 +106,37 @@ export function createLeaver(options: {
   gameId: string;
 }) {
   const { session, storage, gameId } = options;
-  /** Tries the leave (again, after a failure). */
+  /** Recovery after a lost connection, and the "Try again" button: ask from the stored token. */
   const retry = async (code: string): Promise<"left"> => {
+    if (storage.get(seatKey(gameId, code)) === null) {
+      // Nothing to resume with (storage blocked) and the relay has not said it removed the seat.
+      throw new Error("The relay did not confirm that you left");
+    }
     await finishLeave({ transport: options.transport(), storage, gameId, code });
     return "left";
   };
   return {
     async leave(): Promise<"left" | "paused"> {
       const { status, code } = session.getSnapshot();
-      session.destroy();
-      if (code === null) return "left";
-      if (status !== "connected") return "paused";
+      if (code === null) {
+        session.destroy();
+        return "left";
+      }
+      if (status !== "connected") {
+        session.destroy();
+        return "paused";
+      }
       storage.set(leavingKey(gameId, code), "1");
-      return retry(code);
+      try {
+        await session.leaveConfirmed();
+      } catch {
+        session.destroy();
+        return retry(code);
+      }
+      session.destroy();
+      storage.remove(seatKey(gameId, code));
+      storage.remove(leavingKey(gameId, code));
+      return "left";
     },
     retry,
   };

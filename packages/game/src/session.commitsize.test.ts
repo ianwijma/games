@@ -109,6 +109,78 @@ describe("commit size", () => {
   });
 });
 
+describe("commit size with different acks", () => {
+  it("20 players with 20 different ack histories: Start still fits, everyone learns their own ack", async () => {
+    const clock = createFakeClock();
+    const queue: (() => void)[] = [];
+    const hub = new Hub({ clock });
+    const base = localTransport(hub, { defer: (f) => void queue.push(f) });
+    let largest = 0;
+    const transport: Transport = {
+      open(handlers) {
+        const link = base.open(handlers);
+        return {
+          send(message) {
+            if (message.t === "commit") largest = Math.max(largest, JSON.stringify(message).length);
+            link.send(message);
+          },
+          close: () => link.close(),
+        };
+      },
+    };
+    const settle = async () => {
+      for (let idle = 0; idle < 3; ) {
+        if (queue.length > 0) {
+          idle = 0;
+          while (queue.length > 0) queue.shift()?.();
+        } else idle++;
+        await Promise.resolve();
+      }
+    };
+    const game = { id: "big", version: 1, minPlayers: 2, maxPlayers: SEATS, defaultConfig: {} };
+    const sessions = Array.from({ length: SEATS }, () =>
+      createSessionCore<{ type: string }, Play, Play, Record<string, never>>({
+        game,
+        driver: liveDriver,
+        transport,
+        storage: memoryStorage(),
+        clock,
+        seed: 1,
+        reconnect: { minMs: 1, maxMs: 1 },
+      }),
+    );
+    const name = (i: number) => `${String(i).padStart(2, "0")}${"n".repeat(30)}`;
+    const code = sessions[0]?.create({ name: name(0) }) as Promise<string>;
+    await settle();
+    const roomCode = await code;
+    for (let i = 1; i < SEATS; i++) {
+      const joined = sessions[i]?.join(roomCode, { name: name(i) }) as Promise<void>;
+      await settle();
+      await joined;
+    }
+    await settle();
+    // Player i sends i + 1 numbered actions, so every player's ack differs.
+    // (One burst per player, then a pause: the relay limits how fast a host may commit.)
+    const all: Promise<void>[] = [];
+    for (const [i, s] of sessions.entries()) {
+      all.push(...Array.from({ length: i + 1 }, (_, k) => s.setReady(k % 2 === 0)));
+      await settle();
+      clock.advance(3000);
+      await settle();
+    }
+    await Promise.all(all);
+    largest = 0;
+    const started = sessions[0]?.start() as Promise<void>;
+    await settle();
+    await started;
+    expect(sessions[19]?.getSnapshot().phase).toBe("playing");
+    expect(largest).toBeGreaterThan(0);
+    expect(largest).toBeLessThan(MAX_COMMIT_BYTES);
+    for (const s of sessions) expect(s.getSnapshot().players).toHaveLength(SEATS);
+    for (const s of sessions) s.destroy();
+  });
+});
+
 describe("view fan-out", () => {
   it("still sends different views to players with different hidden information", async () => {
     const hidden = defineGame<

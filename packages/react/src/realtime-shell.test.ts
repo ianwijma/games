@@ -1,5 +1,7 @@
-import { memoryStorage, type Transport } from "@games/net";
+import { createSession, defineGame } from "@games/game";
+import { localTransport, memoryStorage, type TokenStorage, type Transport } from "@games/net";
 import type { ServerMessage } from "@games/protocol";
+import { createFakeClock, Hub } from "@games/relay-core";
 import { expect, test } from "vitest";
 import { createLeaver, finishLeave, isLeaving, leavingKey, seatKey } from "./leave";
 import { playersNeeded, roundScreen } from "./lobby";
@@ -7,6 +9,20 @@ import { createSoundStore, SOUND_KEY } from "./sound";
 
 const GAME = "boxed-in";
 const CODE = "ABCDEF";
+
+const counter = defineGame<{ n: number }, { type: "add" }, { n: number }, Record<string, never>>({
+  id: "leave-test",
+  version: 1,
+  minPlayers: 2,
+  maxPlayers: 2,
+  defaultConfig: {},
+  setup: () => ({ n: 0 }),
+  apply(state) {
+    state.n += 1;
+  },
+  view: (state) => ({ n: state.n }),
+  isOver: () => false,
+});
 
 /** A relay that answers a resume with a welcome and a leave with `bye: left`, or drops the link. */
 function fakeRelay(answer: "ok" | "lost") {
@@ -40,10 +56,13 @@ const seated = () => {
   storage.set(seatKey(GAME, CODE), "token");
   return storage;
 };
-const session = (status: string) => {
+/** A session double; `answer` is what the relay says to a Leave sent on its connection. */
+const session = (status: string, answer: "ok" | "lost" = "ok") => {
   let destroyed = 0;
   return {
     getSnapshot: () => ({ status, code: CODE }),
+    leaveConfirmed: () =>
+      answer === "ok" ? Promise.resolve() : Promise.reject(new Error("link lost")),
     destroy: () => void destroyed++,
     destroyedCount: () => destroyed,
   };
@@ -99,7 +118,7 @@ test("a leave whose answer was lost is finished on the next resume", async () =>
   const storage = seated();
   const lost = fakeRelay("lost");
   const leaver = createLeaver({
-    session: session("connected"),
+    session: session("connected", "lost"),
     storage,
     transport: () => lost.transport,
     gameId: GAME,
@@ -113,6 +132,41 @@ test("a leave whose answer was lost is finished on the next resume", async () =>
   await finishLeave({ transport: ok.transport, storage, gameId: GAME, code: CODE });
   expect(storage.get(seatKey(GAME, CODE))).toBeNull();
   expect(isLeaving(storage, GAME, CODE)).toBe(false);
+});
+
+test("7: with storage blocked, leave still asks the relay on the working connection", async () => {
+  const hub = new Hub({ clock: createFakeClock() });
+  const transport = localTransport(hub);
+  // Writes are discarded, like a browser that blocks storage.
+  const blocked: TokenStorage = { get: () => null, set() {}, remove() {} };
+  const owner = createSession(counter, { transport, clock: createFakeClock() });
+  const guest = createSession(counter, { transport, clock: createFakeClock() });
+  const code = await owner.create({ name: "Owner" });
+  await guest.join(code, { name: "Guest" });
+  const peers = () => hub.stats().peers;
+  expect(peers()).toBe(2);
+  const leaver = createLeaver({
+    session: guest,
+    storage: blocked,
+    transport: () => transport,
+    gameId: counter.id,
+  });
+  await expect(leaver.leave()).resolves.toBe("left");
+  expect(peers()).toBe(1);
+  owner.destroy();
+});
+
+test("7: with storage blocked and no answer, leave does not claim to be done", async () => {
+  const blocked: TokenStorage = { get: () => null, set() {}, remove() {} };
+  const relay = fakeRelay("ok");
+  const leaver = createLeaver({
+    session: session("connected", "lost"),
+    storage: blocked,
+    transport: () => relay.transport,
+    gameId: GAME,
+  });
+  await expect(leaver.leave()).rejects.toThrow();
+  expect(relay.opened).toHaveLength(0);
 });
 
 test("the sound switch is off by default and keeps its value", () => {

@@ -26,6 +26,7 @@ import {
   gameLidRects,
   gameLoot,
   gameMap,
+  gameOver,
   newSeatRow,
   readRow,
   readShots,
@@ -242,12 +243,30 @@ export function createSceneBuilder(options: { anim?: Animator; sound?: Sound } =
     const game: Game | null = frame.game;
     const latest = frame.latest;
     if (game && !latest) {
-      // No snapshots (a reload on the results screen): the round copy's last known frame.
+      // No snapshots yet: the round copy's last known frame (a reload at the results screen, or a
+      // restore during play, which clears the snapshots until the next one arrives).
       const map = gameMap(game);
       scene.map = map;
       scene.cam.x = map.width / 2;
       scene.cam.y = map.height / 2;
       const ps = game.game.players;
+      // Only a finished round shows everyone. During play the same restored positions go through
+      // the viewer's field of view, like any frame with a snapshot would.
+      const open = gameOver(game);
+      const vSeat = input.viewSeat ?? input.ownSeat;
+      let fallbackViewer: Viewer | null = null;
+      if (!open && vSeat !== null) {
+        const vp = ps[vSeat];
+        if (vp?.alive) {
+          const vg = vp.guns[vp.slot];
+          fallbackViewer = createViewer(map, { x: vp.x, y: vp.y }, vp.aim, vg ? vg[0] : -1);
+          scene.viewer = fallbackViewer;
+          scene.viewerSeat = vSeat;
+          scene.following = vSeat !== input.ownSeat;
+          scene.cam.x = vp.x;
+          scene.cam.y = vp.y;
+        }
+      }
       for (let seat = 0; seat < Math.min(MAX_SEATS, ps.length); seat++) {
         const p = ps[seat];
         if (!p) continue;
@@ -269,8 +288,15 @@ export function createSceneBuilder(options: { anim?: Animator; sound?: Sound } =
         t.style = seat;
         t.speed = 0;
         present[seat] = true;
-        scene.tokens.push(t);
-        if (p.place === 1) {
+        if (
+          open ||
+          seat === input.ownSeat ||
+          seat === vSeat ||
+          (fallbackViewer?.canSeeXY(t.x, t.y, 0.5) ?? false)
+        ) {
+          scene.tokens.push(t);
+        }
+        if (open && p.place === 1) {
           // The winner sits above the result slip, which covers the middle of the screen.
           scene.cam.x = p.x;
           scene.cam.y = p.y + 8;

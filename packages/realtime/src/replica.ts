@@ -19,6 +19,10 @@ import type { BatchMessage, SnapshotMessage, Verdict } from "./wire";
 const KEEP_SNAPSHOTS = 30;
 /** How many unacknowledged control samples are replayed for prediction. */
 const KEEP_SAMPLES = 60;
+/** Visual events a board may leave undrained; older ones are dropped. */
+const MAX_PENDING_EVENTS = 256;
+/** When drained, events older than this (in ticks, 2 s) behind the newest news are stale effects. */
+const STALE_EVENT_TICKS = 60;
 
 /** One board's pull state: events and the restored flag are drained per handle. */
 export interface FrameSink {
@@ -85,7 +89,12 @@ export class Replica<State, Controls, Snapshot, Event> {
       } catch {
         // A rules bug must not stop the page; the next full game repairs the copy.
       }
-      for (const sink of this.sinks) sink.events.push({ tick, event });
+      for (const sink of this.sinks) {
+        sink.events.push({ tick, event });
+        // A board that is not drawing (hidden tab) must not collect effects without bound. The
+        // game state above is always applied; only the visual queue is capped.
+        if (sink.events.length > MAX_PENDING_EVENTS) sink.events.shift();
+      }
     }
     for (const v of m.v) {
       game.acts[v.p] = { n: v.n, ok: v.ok, ...(v.m !== undefined && { error: v.m }) };
@@ -161,8 +170,14 @@ export class Replica<State, Controls, Snapshot, Event> {
     live: boolean,
   ): RealtimeFrame<State, Snapshot, Event> {
     const latest = this.snaps[this.snaps.length - 1] ?? null;
-    const events = sink.events as FrameEvent<Event>[];
+    let events = sink.events as FrameEvent<Event>[];
     sink.events = [];
+    const last = events[events.length - 1];
+    if (last) {
+      // Returning to a hidden tab: drop effects from long ago instead of playing them all at once.
+      const newest = Math.max(latest?.tick ?? 0, last.tick);
+      events = events.filter((e) => newest - e.tick <= STALE_EVENT_TICKS);
+    }
     const restored = sink.restored;
     sink.restored = false;
     return {

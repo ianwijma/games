@@ -484,6 +484,133 @@ describe("review fixes (results)", () => {
   });
 });
 
+describe("review fixes (second review)", () => {
+  it("2: a restore to an older round cancels queued actions instead of applying them to it", async () => {
+    const t = await make(2);
+    await t.start();
+    await t.ticks(10);
+    const file = t.snapshot(); // round A is saved here
+    await t.backToLobby();
+    await t.start(); // round B
+    await t.ticks(10);
+    const outcomes: string[] = [];
+    for (const i of [0, 1]) {
+      const handle = t.sessions[i]?.attach();
+      // The first goes out at once; the second waits behind it, queued for round B.
+      void handle?.act({ type: "add", v: 1 }).then((a) => outcomes.push(a.outcome));
+      void handle?.act({ type: "add", v: 100 }).then((a) => outcomes.push(`b:${a.outcome}`));
+    }
+    await t.advance(40);
+    await t.restart({ snapshot: file });
+    await t.advance(3000);
+    // Nothing queued for round B may run in round A.
+    expect(host(t).game.total).toBeLessThan(100);
+    expect(outcomes.filter((o) => o.startsWith("b:") && o !== "b:cancelled")).toEqual([]);
+    expect(outcomes.filter((o) => o === "b:cancelled")).toHaveLength(2);
+  });
+
+  it("2: a restore to the lobby answers queued actions as cancelled", async () => {
+    const t = await make(2);
+    const file = t.snapshot(); // lobby
+    await t.start();
+    await t.ticks(10);
+    let answered = 0;
+    for (const i of [0, 1]) {
+      const handle = t.sessions[i]?.attach();
+      for (let k = 0; k < 2; k++) void handle?.act({ type: "add", v: 1 }).then(() => answered++);
+    }
+    await t.advance(40);
+    await t.restart({ snapshot: file });
+    await t.advance(3000);
+    expect(answered).toBe(4);
+    for (const i of [0, 1]) expect(t.sessions[i]?.getSnapshot().phase).toBe("lobby");
+  });
+
+  it("3: a late lobby confirmation does not stop the round the next Start began", async () => {
+    const t = await createRealtimeTable(dummy, { players: 2, seed: 5, latencyMs: 25 });
+    const owner = t.sessions[0] as NonNullable<(typeof t.sessions)[0]>;
+    await t.run(Promise.all([owner.configure({}), owner.start()]));
+    await t.ticks(30);
+    expect(owner.getSnapshot().phase).toBe("playing");
+    expect(t.hostGame()).not.toBeNull();
+    expect(host(t).tick).toBeGreaterThan(10);
+    expect(t.savedGame()?.tick).toBeGreaterThan(0);
+    expect(t.game(1)).not.toBeNull();
+    expect(tickOf(t, 1)).toBeGreaterThan(10);
+  });
+
+  it("4: a seat that was away at Start and returned during play joins the next round", async () => {
+    const t = await make(3);
+    await t.disconnect(2);
+    await t.start();
+    await t.reconnect(2);
+    await t.ticks(10);
+    expect(t.game(0)?.seats).toHaveLength(2);
+    await t.backToLobby();
+    await t.start();
+    expect(t.game(0)?.seats).toHaveLength(3);
+    expect(t.sessions[2]?.getSnapshot().view?.seat).toBe(2);
+  });
+
+  it("9: a shot reports the pair its board was shown, not one worked out later", async () => {
+    const t = await make();
+    await t.start();
+    await t.ticks(30);
+    const seen: { from: number; to: number; frac: number }[] = [];
+    t.dropVolatile(1, (m) => {
+      const d = m.data as { k?: string; s?: { from: number; to: number; frac: number } };
+      if (m.from === idOf(t, 1) && d.k === "c" && d.s) seen.push(d.s);
+      return false;
+    });
+    const handle = t.sessions[1]?.attach() as NonNullable<
+      ReturnType<Table["sessions"][0]["attach"]>
+    >;
+    const shown = handle.frame().shown;
+    expect(shown).not.toBeNull();
+    handle.setControls({ dx: 0 }, { x: 1, y: 2, aim: 3 });
+    await t.advance(150); // more snapshots arrive and time moves before and between the samples
+    expect(seen.length).toBeGreaterThan(2);
+    for (const s of seen) {
+      expect(s).toMatchObject({ from: shown?.from.tick, to: shown?.to.tick, frac: shown?.frac });
+    }
+  });
+
+  it("11: a hidden board keeps the game state current but not an unbounded effect queue", async () => {
+    const t = await make();
+    await t.start();
+    const hidden = t.sessions[1]?.attach() as NonNullable<
+      ReturnType<Table["sessions"][0]["attach"]>
+    >;
+    await t.ticks(3300); // 110 s: 330 "tick" events, never drawn
+    expect(t.game(1)?.tick).toBeDefined();
+    const events = hidden.frame().events;
+    expect(events.length).toBeGreaterThan(0);
+    expect(events.length).toBeLessThanOrEqual(8); // about 2 s of effects
+    const newest = events[events.length - 1] as { tick: number };
+    const latest = hidden.frame().latest?.tick as number;
+    expect(latest - newest.tick).toBeLessThanOrEqual(15);
+  }, 30_000);
+
+  it("6: a successor owner sees the role during play, after the owner was away for 15 s", async () => {
+    const t = await make(3);
+    await t.start();
+    await t.ticks(10);
+    const first = t.hostIndex();
+    expect(t.sessions[first]?.getSnapshot().isOwner).toBe(true);
+    await t.disconnect(first);
+    await t.advance(16_500);
+    const owners = [0, 1, 2]
+      .filter((i) => i !== first)
+      .map((i) => t.sessions[i]?.getSnapshot().isOwner);
+    expect(owners.filter(Boolean)).toHaveLength(1);
+    const next = [0, 1, 2].find((i) => i !== first && t.sessions[i]?.getSnapshot().isOwner);
+    for (const i of [0, 1, 2].filter((j) => j !== first)) {
+      const known = t.sessions[i]?.getSnapshot().players.find((p) => p.isOwner);
+      expect(known?.id).toBe(idOf(t, next as number));
+    }
+  });
+});
+
 /** Runs a session call to its end, like `table.run`, for calls that return a promise. */
 async function run(t: Table, call: () => Promise<void> | undefined) {
   const pending = call();

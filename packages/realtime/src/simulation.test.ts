@@ -336,4 +336,42 @@ describe("realtime simulation", () => {
     fake.advance(TICK_MS * 2);
     expect(seen.reduce((a, b) => a + b, 0)).toBe(1);
   });
+
+  it("10: a fresh neutral sample does not revive an expired shot that arrived before it", () => {
+    const seen: number[] = [];
+    const spy = {
+      ...dummy,
+      tick(state: S, scratch: unknown, inputs: readonly { shots: unknown[] }[], ctx: unknown) {
+        seen.push(inputs[0]?.shots.length ?? 0);
+        (dummy.tick as (...a: unknown[]) => void)(state, scratch, inputs, ctx);
+      },
+    } as typeof dummy;
+    const fake = createFakeClock(5_000);
+    const port = inProcessSimulation(spy, { clock: fake });
+    port.listen((m) => {
+      if (m.t === "save")
+        port.post({ t: "confirmed", tick: (m.state as RoundState<unknown>).tick });
+    });
+    port.post({
+      t: "start",
+      sim: 1,
+      players: [{ id: "a", name: "a" }],
+      config: {},
+      seed: 7,
+      round: 3,
+      offset: 0,
+    });
+    const shot = { x: 0, y: 0, aim: 0, from: 1, to: 2, frac: 0 };
+    // Both reach the host before the next tick: a stale "fire" (sampled 1 s ago) and a fresh
+    // neutral one. Only the shot's own sample time decides whether it is still valid.
+    port.post({ ...controls("a", 1, fake.now() - 1000, 1), shot } as PageToSim);
+    port.post(controls("a", 2, fake.now(), 0));
+    fake.advance(TICK_MS * 2);
+    expect(seen.reduce((a, b) => a + b, 0)).toBe(0);
+    // A fresh shot followed by a fresh neutral sample still fires once.
+    port.post({ ...controls("a", 3, fake.now(), 1), shot } as PageToSim);
+    port.post(controls("a", 4, fake.now(), 0));
+    fake.advance(TICK_MS * 2);
+    expect(seen.reduce((a, b) => a + b, 0)).toBe(1);
+  });
 });
