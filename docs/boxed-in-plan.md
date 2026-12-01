@@ -9,15 +9,15 @@ relay with one player's browser as host (see "Two modes, one concept" in
 
 ## Decisions
 
-| Topic           | Decision                                                                          |
-| --------------- | --------------------------------------------------------------------------------- |
-| Name            | Boxed In (`games/boxed-in`)                                                       |
-| Art style       | "Punchboard": flat cardboard tokens, thick cream die-cut edge, hard offset shadow |
-| Devices         | Phone and desktop are equal targets                                               |
-| Sound           | Synthesised in the browser, no audio files                                        |
-| Protocol        | One new optional field (watchdog). No `PROTOCOL_VERSION` bump                     |
-| Fog of war      | Drawn on the client. Everyone receives every position                             |
-| Spectating      | After a knock-out you follow a living player, with that player's view             |
+| Topic      | Decision                                                                          |
+| ---------- | --------------------------------------------------------------------------------- |
+| Name       | Boxed In (`games/boxed-in`)                                                       |
+| Art style  | "Punchboard": flat cardboard tokens, thick cream die-cut edge, hard offset shadow |
+| Devices    | Phone and desktop are equal targets                                               |
+| Sound      | Synthesised in the browser, no audio files                                        |
+| Protocol   | One new optional field (watchdog). No `PROTOCOL_VERSION` bump                     |
+| Fog of war | Drawn on the client. Everyone receives every position                             |
+| Spectating | After a knock-out you follow a living player, with that player's view             |
 
 Theme: the island is an oddly shaped game board on the felt. Players are round
 tokens. You drop in gliding on a face-down card. Loot lies on the board as
@@ -26,23 +26,23 @@ backpack is a dice bag. The shrinking zone is the box lid closing.
 
 ## Goals
 
-| #   | Goal                              | Done when                                                                                                                                                                                                                          |
-| --- | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| G1  | Real-time works on the relay      | 20 players get 15 snapshots a second in the relay load test                                                                                                                                                                        |
-| G2  | The host can vanish at any moment | Host tab closed: play resumes within 1 s. Host frozen: within 4 s if the next player responds. Positions rewind under 0.2 s, at worst 1 s. No result a player saw is undone. A relay crash can lose more: back to its last save    |
-| G3  | Guns and melee feel good          | With shooter and host both at 150 ms ping to the relay, hits land where the shooter saw them                                                                                                                                       |
-| G4  | A full round plays                | Drop in, loot, box lid closes, one winner, the rest spectate                                                                                                                                                                       |
-| G5  | Phone and desktop are equal       | A phone player can win against desktop players, inventory included                                                                                                                                                                 |
-| G6  | It belongs on the site            | Punchboard art, the shared card back as loot, the table lobby around it                                                                                                                                                            |
+| #   | Goal                              | Done when                                                                                                                                                                                                                       |
+| --- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| G1  | Real-time works on the relay      | 20 players get 15 snapshots a second in the relay load test                                                                                                                                                                     |
+| G2  | The host can vanish at any moment | Host tab closed: play resumes within 1 s. Host frozen: within 4 s if the next player responds. Positions rewind under 0.2 s, at worst 1 s. No result a player saw is undone. A relay crash can lose more: back to its last save |
+| G3  | Guns and melee feel good          | With shooter and host both at 150 ms ping to the relay, hits land where the shooter saw them                                                                                                                                    |
+| G4  | A full round plays                | Drop in, loot, box lid closes, one winner, the rest spectate                                                                                                                                                                    |
+| G5  | Phone and desktop are equal       | A phone player can win against desktop players, inventory included                                                                                                                                                              |
+| G6  | It belongs on the site            | Punchboard art, the shared card back as loot, the table lobby around it                                                                                                                                                         |
 
 ## Network design
 
-| Flow                                                | Rate               | Channel           |
-| --------------------------------------------------- | ------------------ | ----------------- |
-| Player to host: current controls, sequenced         | 30 / s             | volatile          |
-| Player to host: swap, pick up, use (with an id)     | when it happens    | reliable, retried |
-| Host to all: one shared snapshot, shots included    | 15 / s, about 1.5 KB | volatile        |
-| Host: lasting results together with their checkpoint | 1 to 4 / s         | `commit`          |
+| Flow                                                 | Rate                 | Channel           |
+| ---------------------------------------------------- | -------------------- | ----------------- |
+| Player to host: current controls, sequenced          | 30 / s               | volatile          |
+| Player to host: swap, pick up, use (with an id)      | when it happens      | reliable, retried |
+| Host to all: one shared snapshot, shots included     | 15 / s, about 1.5 KB | volatile          |
+| Host: lasting results together with their checkpoint | 1 to 4 / s           | `commit`          |
 
 - The relay allows 60 messages a second per connection. The host stays under
   30, also when all 20 players fire, because shots ride inside snapshots.
@@ -84,76 +84,76 @@ to P5.
 
 ### 1. Runtime (`packages/realtime`, `packages/game`, `relay-core`)
 
-| Id  | Task                              | Needs          | Done when                                                                                                                                              |
-| --- | --------------------------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| R1  | Catalog row and design note       |                | Row exists. Import rule recorded: a real-time game may import `@games/realtime`, which sits between `game` and `react`                                 |
+| Id  | Task                              | Needs          | Done when                                                                                                                                               |
+| --- | --------------------------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| R1  | Catalog row and design note       |                | Row exists. Import rule recorded: a real-time game may import `@games/realtime`, which sits between `game` and `react`                                  |
 | R5  | One session for both modes        | R1             | One session, connection and checkpoint sequence with a driver interface; turn-based is the first driver. Existing game tests pass, old checkpoints load |
-| R2  | Runtime skeleton and tick loop    | R1, R5         | `defineRealtimeGame`; a dummy game ticks at a steady 30 Hz on a fake clock                                                                             |
-| R8  | Test table for real-time          | R2             | Simulated players; drop a chosen message, kill the host, restart the relay at any tick                                                                 |
-| R3  | Controls and snapshot streams     | R2, R8         | Lost "stop firing" ends within 250 ms; doubled swap applies once; input from before a handover is ignored                                              |
-| R4  | Lasting results and checkpoints   | R2, R3         | Host under 30 messages a second with 20 players firing; acknowledged-then-lost swap is retried; stored-but-unanswered swap is not applied twice        |
-| R6  | Host handover                     | R3, R4, R8     | Fresh snapshot: rewind under 0.2 s. No snapshot or reload: at most 1 s. Both tested                                                                    |
-| R7  | Relay replaces a silent host      | R1             | Idle lobby host never replaced; frozen host replaced after 3 s; frozen successor also caught; old and new clients and snapshot files mix               |
-| R9  | Smoothing and own-move prediction | R3             | No visible snapping at 150 ms ping with 5% loss                                                                                                        |
-| R10 | Lobby, play and results hand-offs | R2, R4, R6, R7 | `GameShell` picks the driver and opens a real-time room; the whole flow works across a host change and with the watchdog                               |
+| R2  | Runtime skeleton and tick loop    | R1, R5         | `defineRealtimeGame`; a dummy game ticks at a steady 30 Hz on a fake clock                                                                              |
+| R8  | Test table for real-time          | R2             | Simulated players; drop a chosen message, kill the host, restart the relay at any tick                                                                  |
+| R3  | Controls and snapshot streams     | R2, R8         | Lost "stop firing" ends within 250 ms; doubled swap applies once; input from before a handover is ignored                                               |
+| R4  | Lasting results and checkpoints   | R2, R3         | Host under 30 messages a second with 20 players firing; acknowledged-then-lost swap is retried; stored-but-unanswered swap is not applied twice         |
+| R6  | Host handover                     | R3, R4, R8     | Fresh snapshot: rewind under 0.2 s. No snapshot or reload: at most 1 s. Both tested                                                                     |
+| R7  | Relay replaces a silent host      | R1             | Idle lobby host never replaced; frozen host replaced after 3 s; frozen successor also caught; old and new clients and snapshot files mix                |
+| R9  | Smoothing and own-move prediction | R3             | No visible snapping at 150 ms ping with 5% loss                                                                                                         |
+| R10 | Lobby, play and results hand-offs | R2, R4, R6, R7 | `GameShell` picks the driver and opens a real-time room; the whole flow works across a host change and with the watchdog                                |
 
 ### 2. Rules (pure, tested, no drawing)
 
-| Id  | Task                             | Needs              | Done when                                                                                                             |
-| --- | -------------------------------- | ------------------ | --------------------------------------------------------------------------------------------------------------------- |
-| S1  | World, walls and movement        | R2                 | Tests for sliding along walls and corners                                                                             |
-| S2  | Guns                             | S1                 | Each gun's time to knock-out matches the weapon table                                                                 |
-| S3  | Melee                            | S1                 | Swing arc, one hit per swing, knock-back as in the table                                                              |
-| S4  | Lag compensation                 | S2, S3, R9         | 150/150 ms case with smoothing and a shot between ticks; a moving target crossing cover with unequal legs             |
-| S5  | Loot and inventory               | S1                 | Two gun slots, melee slot, armour, dice bag of 4; every pickup and swap case tested                                   |
-| S6  | The box lid (zone)               | S1                 | A full shrink schedule runs in a test                                                                                 |
-| S7  | Drop-in on a card                | S1                 | Everyone lands on the board, nobody inside a wall                                                                     |
-| S8  | Round flow and spectate          | S2, S3, S5, S6, S7 | A scripted round ends with one winner                                                                                 |
-| S9  | Full-round tests with host kills | S8, S5, R8, R6     | Host loss: all agree, nothing shown is undone, both delivery orders. Relay crash: all converge on the saved file      |
+| Id  | Task                             | Needs              | Done when                                                                                                        |
+| --- | -------------------------------- | ------------------ | ---------------------------------------------------------------------------------------------------------------- |
+| S1  | World, walls and movement        | R2                 | Tests for sliding along walls and corners                                                                        |
+| S2  | Guns                             | S1                 | Each gun's time to knock-out matches the weapon table                                                            |
+| S3  | Melee                            | S1                 | Swing arc, one hit per swing, knock-back as in the table                                                         |
+| S4  | Lag compensation                 | S2, S3, R9         | 150/150 ms case with smoothing and a shot between ticks; a moving target crossing cover with unequal legs        |
+| S5  | Loot and inventory               | S1                 | Two gun slots, melee slot, armour, dice bag of 4; every pickup and swap case tested                              |
+| S6  | The box lid (zone)               | S1                 | A full shrink schedule runs in a test                                                                            |
+| S7  | Drop-in on a card                | S1                 | Everyone lands on the board, nobody inside a wall                                                                |
+| S8  | Round flow and spectate          | S2, S3, S5, S6, S7 | A scripted round ends with one winner                                                                            |
+| S9  | Full-round tests with host kills | S8, S5, R8, R6     | Host loss: all agree, nothing shown is undone, both delivery orders. Relay crash: all converge on the saved file |
 
 ### 3. Client
 
-| Id  | Task                             | Needs           | Done when                                                 |
-| --- | -------------------------------- | --------------- | --------------------------------------------------------- |
-| C1  | Canvas drawing and camera        | S1, R9          | 60 frames a second on a mid-range phone                   |
-| C2  | Field of view                    | C1              | An enemy behind a wall is never drawn                     |
-| C3  | Desktop controls                 | C1              | WASD, mouse, number keys, from one data table             |
-| C4  | Touch controls                   | C1              | Twin sticks in portrait and landscape, targets 44 px      |
-| C5  | HUD and inventory                | S5, C1          | A swap takes two taps                                     |
-| C6  | Sound and heard-not-seen rings   | C2, S2          | Sound is off until the player turns it on                 |
-| C7  | Spectate camera                  | S8, C2, R6      | Works through a host change                               |
-| C8  | Host-switch loader and end screen | R6, C1, S8, R10 | The overlay never stays longer than the switch            |
-| C9  | Token animation                  | C1, A2          | Walk, sway, recoil, hit, knock-out flip; reduced motion   |
+| Id  | Task                              | Needs           | Done when                                               |
+| --- | --------------------------------- | --------------- | ------------------------------------------------------- |
+| C1  | Canvas drawing and camera         | S1, R9          | 60 frames a second on a mid-range phone                 |
+| C2  | Field of view                     | C1              | An enemy behind a wall is never drawn                   |
+| C3  | Desktop controls                  | C1              | WASD, mouse, number keys, from one data table           |
+| C4  | Touch controls                    | C1              | Twin sticks in portrait and landscape, targets 44 px    |
+| C5  | HUD and inventory                 | S5, C1          | A swap takes two taps                                   |
+| C6  | Sound and heard-not-seen rings    | C2, S2          | Sound is off until the player turns it on               |
+| C7  | Spectate camera                   | S8, C2, R6      | Works through a host change                             |
+| C8  | Host-switch loader and end screen | R6, C1, S8, R10 | The overlay never stays longer than the switch          |
+| C9  | Token animation                   | C1, A2          | Walk, sway, recoil, hit, knock-out flip; reduced motion |
 
 ### 4. Art and map (SVG only)
 
-| Id  | Task                        | Needs   | Done when                                            |
-| --- | --------------------------- | ------- | ---------------------------------------------------- |
-| A1  | Token, weapon and item set  |         | Whole set under 500 KB                               |
-| A2  | Motion sheet                | A1      | Approved                                             |
-| A3  | The board: island and towns | S1, A1  | 5 or 6 towns; crossing on foot takes about 90 s      |
-| A4  | Box cover and site entry    | A1, R10 | A room can be created and joined from the game page  |
+| Id  | Task                        | Needs   | Done when                                           |
+| --- | --------------------------- | ------- | --------------------------------------------------- |
+| A1  | Token, weapon and item set  |         | Whole set under 500 KB                              |
+| A2  | Motion sheet                | A1      | Approved                                            |
+| A3  | The board: island and towns | S1, A1  | 5 or 6 towns; crossing on foot takes about 90 s     |
+| A4  | Box cover and site entry    | A1, R10 | A room can be created and joined from the game page |
 
 ### 5. Prove it
 
-| Id  | Task                           | Needs                                 | Done when                                                                                                   |
-| --- | ------------------------------ | ------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| P1  | 20-player load test            | S9, A3, S4                            | Real rules, board and relay with `STATE_FILE`; numbers in `limitations.md`; largest commit under 32 KB      |
-| P2  | Real-device handover test      | C8, P1, R7, R10, A4, C4               | Locked phone, hidden tab and pulled wifi all continue                                                       |
-| P3  | Gun-feel tuning                | C3, C4, S4, C9, A4                    | Guns and melee feel good                                                                                    |
-| P4  | Docs                           | P1, R10                               | A new real-time game can be started from the docs alone                                                     |
-| P5  | Full suite, build, pull request | P2, P3, P4, A3, A4, C5, C6, C7        | CI passes. Release note: the live relay must allow `boxed-in` in `ALLOWED_GAMES` and deploy before the site |
+| Id  | Task                            | Needs                          | Done when                                                                                                   |
+| --- | ------------------------------- | ------------------------------ | ----------------------------------------------------------------------------------------------------------- |
+| P1  | 20-player load test             | S9, A3, S4                     | Real rules, board and relay with `STATE_FILE`; numbers in `limitations.md`; largest commit under 32 KB      |
+| P2  | Real-device handover test       | C8, P1, R7, R10, A4, C4        | Locked phone, hidden tab and pulled wifi all continue                                                       |
+| P3  | Gun-feel tuning                 | C3, C4, S4, C9, A4             | Guns and melee feel good                                                                                    |
+| P4  | Docs                            | P1, R10                        | A new real-time game can be started from the docs alone                                                     |
+| P5  | Full suite, build, pull request | P2, P3, P4, A3, A4, C5, C6, C7 | CI passes. Release note: the live relay must allow `boxed-in` in `ALLOWED_GAMES` and deploy before the site |
 
 ## Weapons (proposal)
 
-| Weapon     | Role                              | Damage | Fire rate | Range | Magazine |
-| ---------- | --------------------------------- | ------ | --------- | ----- | -------- |
-| Pea Pistol | Reliable starter                  | 2      | 3         | 3     | 12       |
-| Popper     | Sprays up close                   | 1      | 5         | 2     | 30       |
-| Scatter    | One big cone of pellets           | 5      | 1         | 1     | 5        |
-| Dart Rifle | All-rounder                       | 3      | 4         | 4     | 24       |
+| Weapon     | Role                               | Damage | Fire rate | Range | Magazine |
+| ---------- | ---------------------------------- | ------ | --------- | ----- | -------- |
+| Pea Pistol | Reliable starter                   | 2      | 3         | 3     | 12       |
+| Popper     | Sprays up close                    | 1      | 5         | 2     | 30       |
+| Scatter    | One big cone of pellets            | 5      | 1         | 1     | 5        |
+| Dart Rifle | All-rounder                        | 3      | 4         | 4     | 24       |
 | Longshot   | Slow, hits hard, narrows your view | 5      | 1         | 5     | 4        |
-| Flick      | Default melee (bare hands)        | 2      | 3         | melee |          |
-| Rulebook   | Wide swing, big knock-back        | 4      | 2         | melee |          |
+| Flick      | Default melee (bare hands)         | 2      | 3         | melee |          |
+| Rulebook   | Wide swing, big knock-back         | 4      | 2         | melee |          |
 
 Scores are 1 to 5. Real numbers live in the weapon data table (S2, P3).
