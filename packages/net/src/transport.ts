@@ -25,18 +25,30 @@ export function webSocketTransport(url: string, WebSocketCtor?: typeof WebSocket
       const Ctor = WebSocketCtor ?? WebSocket;
       const socket = new Ctor(url);
       let closed = false;
-      socket.onopen = () => handlers.onOpen();
+      const end = () => {
+        if (closed) return;
+        closed = true;
+        // After an `error` the socket can still be connecting; make sure it cannot open later.
+        try {
+          socket.close();
+        } catch {
+          // already closed
+        }
+        handlers.onClose();
+      };
+      socket.onopen = () => {
+        if (!closed) handlers.onOpen();
+      };
       socket.onmessage = (event) => {
-        if (typeof event.data !== "string") return;
+        if (closed || typeof event.data !== "string") return;
         const message = decode(event.data);
         if (message) handlers.onMessage(message as ServerMessage);
       };
-      socket.onerror = () => {}; // `close` always follows
-      socket.onclose = () => {
-        if (closed) return;
-        closed = true;
-        handlers.onClose();
-      };
+      // Either event ends the link. Browsers always follow `error` with `close`, but Node 22.23's
+      // WebSocket (undici 6.29) fires only `error` when a handshake fails (refused, reset, or a
+      // non-101 answer), which would leave the client waiting for its handshake timeout.
+      socket.onerror = end;
+      socket.onclose = end;
       return {
         send(message) {
           if (socket.readyState === 1) socket.send(encode(message));
