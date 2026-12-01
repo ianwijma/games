@@ -40,6 +40,27 @@ interface Seat {
 
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 
+/** UTF-8 length of a string without allocating. */
+function utf8Length(text: string): number {
+  let bytes = 0;
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i);
+    if (c < 0x80) bytes += 1;
+    else if (c < 0x800) bytes += 2;
+    else if (c >= 0xd800 && c <= 0xdbff) {
+      bytes += 4; // a surrogate pair is 4 bytes in all
+      i++;
+    } else bytes += 3;
+  }
+  return bytes;
+}
+
+/** A copy made through JSON, and the encoded size of that JSON: one stringify serves both. */
+function cloneSized<T>(value: T): { copy: T; bytes: number } {
+  const text = JSON.stringify(value);
+  return { copy: JSON.parse(text) as T, bytes: utf8Length(text) };
+}
+
 export class RealtimeSimulation {
   private sim = 0;
   private state: RoundState<unknown> | null = null;
@@ -143,7 +164,7 @@ export class RealtimeSimulation {
         return;
       case "full":
         this.flushBatch();
-        this.emit({ t: "full", sim: this.sim, state: clone(this.state) });
+        this.emitState("full", this.state);
         return;
       default:
     }
@@ -165,7 +186,7 @@ export class RealtimeSimulation {
       acts: {},
     };
     this.install(m.sim, state, m.offset);
-    this.emit({ t: "full", sim: this.sim, state: clone(state) });
+    this.emitState("full", state);
     this.launch();
   }
 
@@ -175,11 +196,11 @@ export class RealtimeSimulation {
     this.install(m.sim, state, m.offset);
     // All missing seats first, then the result (the order of the relay's list decides nothing).
     // Their events are already part of the state we hand out, so they are not batched.
-    for (const player of m.missing ?? []) this.knockOut(player);
+    this.knockOutMany(m.missing ?? []);
     this.events = [];
     this.verdicts = [];
     const result = this.definition.result(state.game);
-    this.emit({ t: "full", sim: this.sim, state: clone(state) });
+    this.emitState("full", state);
     if (result) {
       this.running = false;
       this.emit({ t: "over", sim: this.sim, state: clone(state), result });
@@ -293,6 +314,30 @@ export class RealtimeSimulation {
     return true;
   }
 
+  /** Knocks out several seats at once, each once: through `playersGone` when the game has it. */
+  private knockOutMany(players: readonly PlayerId[]): void {
+    const list = [...new Set(players)].filter((p) => this.seatOf.has(p) && !this.gone.has(p));
+    const batch = this.definition.playersGone;
+    if (!batch) {
+      for (const player of list) this.knockOut(player);
+      return;
+    }
+    if (list.length === 0) return;
+    const state = this.state as RoundState<unknown>;
+    for (const player of list) {
+      this.gone.add(player);
+      const seat = this.seatOf.get(player) as Seat;
+      this.clearHeld(seat);
+      seat.connected = false;
+    }
+    const ctx = this.context(state.tick, null);
+    try {
+      batch.call(this.definition, state.game, this.scratch, list, ctx);
+    } finally {
+      ctx.done();
+    }
+  }
+
   // -- the loop (R5, R9) -----------------------------------------------------
 
   private ahead(): number {
@@ -369,7 +414,8 @@ export class RealtimeSimulation {
         player: seat.id,
         seat: index,
         controls: live ? seat.controls : this.definition.neutralControls,
-        shots: seat.shots,
+        // A firing sample older than the hold time is stale (a late "fire"): it must not fire.
+        shots: live ? seat.shots : [],
         connected: seat.connected,
       };
       seat.shots = [];
@@ -385,8 +431,14 @@ export class RealtimeSimulation {
     if (this.checkResult()) return;
     if (state.tick % SNAPSHOT_EVERY === 0) this.flushSnapshot();
     if (state.tick % SAVE_EVERY === 0) {
-      this.emit({ t: "save", sim: this.sim, state: clone(state) });
+      this.emitState("save", state);
     }
+  }
+
+  /** A `full` or `save` message: a copy of the round and its encoded size. */
+  private emitState(t: "full" | "save", state: RoundState<unknown>): void {
+    const { copy, bytes } = cloneSized(state);
+    this.emit({ t, sim: this.sim, state: copy, bytes });
   }
 
   // -- output ----------------------------------------------------------------

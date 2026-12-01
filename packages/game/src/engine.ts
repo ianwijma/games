@@ -45,6 +45,8 @@ export interface ViewPayload<V, C> {
   ownerId: PlayerId | null;
   config: C;
   game: V | null;
+  /** Round id from `PlayDriver.roundOf`; absent for turn games and outside a round. */
+  round?: number;
 }
 
 /** Host -> peer, inside a commit. */
@@ -244,6 +246,7 @@ export function viewMessage<S, Sl, C>(
   peer: PeerId,
 ): ViewMessage<Json, C> {
   const isPlayer = state.players.some((p) => p.id === peer);
+  const round = state.game === null ? null : (driver.roundOf?.(state.game) ?? null);
   return {
     k: "view",
     seq,
@@ -255,6 +258,7 @@ export function viewMessage<S, Sl, C>(
       ownerId: state.ownerId,
       config: state.config,
       game: state.game === null ? null : driver.view(state.game, isPlayer ? peer : null),
+      ...(round !== null && { round }),
     },
   };
 }

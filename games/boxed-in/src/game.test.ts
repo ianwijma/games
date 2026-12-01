@@ -205,6 +205,22 @@ describe("melee (S3)", () => {
     expect(player(walled, 1).hp).toBe(55);
     expect(player(walled, 1).x).toBeCloseTo(39.5, 3);
   });
+
+  it("does not hit through a wall", () => {
+    // A thin wall between two tokens that are well inside reach and arc of each other.
+    const thin = { x: 30.55, y: 48, w: 0.1, h: 4 };
+    testMap.walls.push(thin);
+    try {
+      const r = createRig(2);
+      r.place(0, 30, 50, 0);
+      r.place(1, 31.2, 50);
+      r.act(0, { type: "melee" });
+      expect(player(r, 1).hp).toBe(100);
+      expect(player(r, 1).x).toBeCloseTo(31.2, 3);
+    } finally {
+      testMap.walls.splice(testMap.walls.indexOf(thin), 1);
+    }
+  });
 });
 
 describe("loot and inventory (S5)", () => {
@@ -431,6 +447,25 @@ describe("round flow (S8)", () => {
     expect(player(r, 1).place).toBe(3);
     expect(game.result(r.state)).toEqual({ winner: "p0", placements: ["p0", "p2", "p1"] });
     expect(r.gone(0)).toEqual([]); // the round is decided
+  });
+
+  it("playersGone: the last two alive both missing, the list order decides nothing", () => {
+    for (const order of [
+      [0, 1],
+      [1, 0],
+    ] as const) {
+      const r = createRig(2);
+      player(r, 1).dealt = 30;
+      const ids = order.map((seat) => `p${seat}`.padEnd(2, "x"));
+      game.playersGone?.(r.state, r.scratch, ids, {
+        tick: 0,
+        random: createRandom(1),
+        seats: ids,
+        emit: (e) => r.events.push(e),
+      });
+      expect(game.result(r.state)).toEqual({ winner: "p1", placements: ["p1", "p0"] });
+      expect(r.events.filter((e) => e.t === "ko")).toHaveLength(2);
+    }
   });
 
   it("a dropped seat stands still and can be hit", () => {

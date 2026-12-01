@@ -57,6 +57,8 @@ export interface SceneInput {
   names?: readonly string[];
   /** Your local aim in radians (the host's echo of it lags); else the snapshot's aim. */
   localAim?: number | null;
+  /** Dev demo only: draw every token, fog or not. */
+  seeAll?: boolean;
 }
 
 export interface SceneBuilder {
@@ -328,7 +330,12 @@ export function createSceneBuilder(options: { anim?: Animator; sound?: Sound } =
       for (let seat = 0; seat < MAX_SEATS; seat++) {
         if (!present[seat]) continue;
         const t = all[seat] as SceneToken;
-        if (seat === vs || seat === input.ownSeat || viewer.canSeeXY(t.x, t.y, 0.5)) {
+        if (
+          input.seeAll ||
+          seat === vs ||
+          seat === input.ownSeat ||
+          viewer.canSeeXY(t.x, t.y, 0.5)
+        ) {
           scene.tokens.push(t);
         }
       }

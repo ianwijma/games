@@ -351,6 +351,42 @@ export function Board(props: BoardProps) {
       if (soundOnRef.current && gestured.current) b.sound.enable();
       const mini = miniRef.current ? createMinimap(miniRef.current, map) : null;
 
+      // Test hook for browser scripts: only with localStorage.bxDebug set. Read only.
+      let debugOn = false;
+      try {
+        debugOn = localStorage.getItem("bxDebug") === "1";
+      } catch {}
+      if (debugOn) {
+        (window as unknown as { __bx: unknown }).__bx = {
+          snap: () => ({
+            rows: (() => {
+              const out: unknown[] = [];
+              const lt = last.frame?.latest;
+              const tmp = newSeatRow();
+              for (let s = 0; lt && s < 20; s++) {
+                if (readRow(lt.snapshot, s, tmp)) out.push({ ...tmp });
+                else break;
+              }
+              return out;
+            })(),
+            pos: last.pos,
+            aim: inp.lastAim,
+            tick: last.frame?.game?.tick ?? null,
+            players: last.frame?.game?.game.players ?? null,
+            loot: last.frame?.game?.game.loot ?? null,
+            tokens: last.scene?.tokens.map((t) => ({ seat: t.seat, x: t.x, y: t.y, hp: t.hp })),
+            bullets: last.scene?.bullets.length ?? 0,
+            cam: { x: r.camera.x, y: r.camera.y, scale: r.camera.scale },
+            seat: propsRef.current.view.seat,
+          }),
+          w2s: (x: number, y: number) => {
+            const s = r.worldToScreen(x, y);
+            const rc = (canvas as HTMLCanvasElement).getBoundingClientRect();
+            return { x: s.x + rc.left, y: s.y + rc.top };
+          },
+        };
+      }
+
       const updateLayout = (): void => {
         r.resize();
         mini?.resize();
@@ -611,7 +647,7 @@ export function Board(props: BoardProps) {
       <div className="bx-probe" ref={probeRef} aria-hidden="true" />
       <div className="bx-hud">
         <TopHud stats={stats} leave={props.leave} minimapRef={miniRef} spectating={spectating} />
-        {spectating && (
+        {spectating && !ended && (
           <SpectateChip
             name={nameOf(view.spectate?.following ?? null)}
             onNext={() => props.handle.follow("next")}

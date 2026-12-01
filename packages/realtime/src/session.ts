@@ -40,6 +40,8 @@ import {
   HERE_EVERY_MS,
   IN_FRONT_STALE_MS,
   MAX_ACTIONS_PER_SECOND,
+  MAX_FULL_GAME_BYTES,
+  MAX_SAVE_BYTES,
   type Muzzle,
   type RealtimeGameDefinition,
   type RealtimeResult,
@@ -151,6 +153,7 @@ export function createRealtimeSession<
     },
     isOver: () => false,
     view: () => null,
+    roundOf: (play) => play.round,
     live(ctx) {
       const built = makeLive(ctx);
       attachHandle = built.attach;
@@ -221,6 +224,10 @@ export function createRealtimeSession<
     const fullFor = new Set<PlayerId>();
     let fullInflight = false;
     const commitTicks = new Map<number, number>();
+    /** Saves sent and not yet confirmed, by commit seq. Survives `stopRun`: a late confirmation still counts. */
+    const sentSaves = new Map<number, Round>();
+    /** The newest state the relay confirmed (or that came from its checkpoint): where a restart begins. */
+    let confirmed: Round | null = null;
 
     // -- small helpers ---------------------------------------------------------------
 
@@ -236,8 +243,9 @@ export function createRealtimeSession<
     const mySeat = (): number | null => {
       const id = me();
       if (id === null || !roundPhase()) return null;
-      const seats = replica.game?.seats ?? ctx.players().map((p) => p.id);
-      const index = seats.indexOf(id);
+      // The session's player list is the round's seat list in seat order and always the current
+      // round's; an old copy in the replica (a missed Start) must not decide who plays.
+      const index = ctx.players().findIndex((p) => p.id === id);
       return index < 0 ? null : index;
     };
 
@@ -295,8 +303,44 @@ export function createRealtimeSession<
       current.port.terminate();
     };
 
-    const sendFull = (to: PlayerId | "all", state: Round, restore: boolean) =>
-      ctx.send(to, json({ k: "f", e: ctx.epoch(), x: restore ? 1 : 0, s: state }), "reliable");
+    /** Sizes already reported as too big, so a repeating problem logs once, not 4 times a second. */
+    let saveTooBig = false;
+    let fullTooBig = false;
+    const reportTooBig = (what: "save" | "full game", bytes: number, max: number) => {
+      const seen = what === "save" ? saveTooBig : fullTooBig;
+      if (what === "save") saveTooBig = true;
+      else fullTooBig = true;
+      if (seen) return;
+      console.error(
+        `realtime: the ${what} message is ${bytes} bytes, over the limit of ${max}; it was not sent`,
+      );
+    };
+
+    /** Sends a full game unless the whole encoded message is over the limit. `bytes`: the state's JSON size. */
+    const sendFull = (
+      to: PlayerId | "all",
+      state: Round,
+      restore: boolean,
+      bytes: number | undefined,
+    ): boolean => {
+      const data = json({ k: "f", e: ctx.epoch(), x: restore ? 1 : 0, s: state });
+      if (bytes !== undefined) {
+        // The relay's `send` envelope plus the message around the state, then the state itself.
+        const shell = JSON.stringify({
+          t: "send",
+          to,
+          d: { k: "f", e: ctx.epoch(), x: restore ? 1 : 0, s: null },
+          ch: "reliable",
+        });
+        const total = shell.length - "null".length + bytes;
+        if (total > MAX_FULL_GAME_BYTES) {
+          reportTooBig("full game", total, MAX_FULL_GAME_BYTES);
+          return false;
+        }
+        fullTooBig = false;
+      }
+      return ctx.send(to, data, "reliable");
+    };
 
     const runValid = (r: Run) =>
       run === r && ctx.isHost() && ctx.term() === r.term && ctx.epoch() === r.epoch;
@@ -318,6 +362,8 @@ export function createRealtimeSession<
         off: () => {},
       };
       run = r;
+      confirmed = state;
+      sentSaves.clear();
       r.off = r.port.listen((message) => onSim(r, message));
       // A new host compares its seats with the relay's: all missing seats are knocked out together.
       const missing = state.seats.filter((id) => !present.has(id));
@@ -350,10 +396,12 @@ export function createRealtimeSession<
           if (r.first) {
             r.first = false;
             latest = state;
-            sendFull("all", state, r.restore);
+            const sent = sendFull("all", state, r.restore, message.bytes);
             ready.clear();
             for (const peer of ctx.room()?.peers ?? []) {
-              if (peer.connected && peer.id !== me() && r.seats.has(peer.id)) ready.add(peer.id);
+              if (sent && peer.connected && peer.id !== me() && r.seats.has(peer.id)) {
+                ready.add(peer.id);
+              }
             }
             guestFull(clone(state), r.restore);
           } else {
@@ -361,8 +409,7 @@ export function createRealtimeSession<
             const peers = ctx.room()?.peers ?? [];
             for (const id of fullFor) {
               if (!peers.some((p) => p.id === id && p.connected)) continue;
-              sendFull(id, state, true);
-              ready.add(id);
+              if (sendFull(id, state, true, message.bytes)) ready.add(id);
             }
             fullFor.clear();
           }
@@ -396,9 +443,19 @@ export function createRealtimeSession<
         }
         case "save": {
           const state = message.state as Round;
+          const bytes = (message.bytes ?? 0) + ctx.commitOverhead();
+          if (message.bytes !== undefined && bytes > MAX_SAVE_BYTES) {
+            // Not sent: no commit, so no confirmation, and the simulation pauses 500 ms ahead.
+            reportTooBig("save", bytes, MAX_SAVE_BYTES);
+            return;
+          }
+          saveTooBig = false;
           latest = state;
           const seq = ctx.commit(state);
-          if (seq !== null) commitTicks.set(seq, state.tick);
+          if (seq !== null) {
+            commitTicks.set(seq, state.tick);
+            sentSaves.set(seq, state);
+          }
           return;
         }
         case "over": {
@@ -472,8 +529,9 @@ export function createRealtimeSession<
         return;
       }
       if (ctx.phase() === "ended" && latest) {
-        sendFull(from, latest, true);
-        ready.add(from);
+        // Results: the state's JSON is not at hand, so measure it here (a rare, single request).
+        const bytes = new TextEncoder().encode(JSON.stringify(latest)).length;
+        if (sendFull(from, latest, true, bytes)) ready.add(from);
       }
     };
 
@@ -659,8 +717,11 @@ export function createRealtimeSession<
         const to = pickHandoff();
         stopRun(); // nobody in front: stop simulating and let the watchdog move on
         if (to !== null) ctx.handoff(to);
-      } else if (!run && latest) {
-        startRun(latest, true);
+      } else if (!run && (confirmed ?? latest)) {
+        // Restart from what the relay confirmed: the last save sent may never have arrived.
+        const from = (confirmed ?? latest) as Round;
+        latest = from;
+        startRun(from, true);
       }
     });
 
@@ -668,6 +729,8 @@ export function createRealtimeSession<
 
     const resetHostTerm = () => {
       stopRun();
+      sentSaves.clear();
+      confirmed = null;
       ready.clear();
       tracks.clear();
       fronts.clear();
@@ -678,6 +741,9 @@ export function createRealtimeSession<
       host(event) {
         resetHostTerm();
         if (event.phase !== null) phaseSeen ??= event.phase;
+        // A page whose first news is "playing" (host named again after a reload) never gets
+        // `phase`: start the input loop here. `startPump` runs at most once.
+        if (event.phase === "playing") startPump();
         const inRound = event.phase === "playing" || event.phase === "ended";
         if (event.phase === "lobby" || event.phase === null) {
           replica.clear();
@@ -702,6 +768,8 @@ export function createRealtimeSession<
             hostChanged = true;
             lastHostMsg = now();
             replica.clearPrediction();
+          } else if (event.phase === "ended" && needFull && hostId() !== null) {
+            sendRequestFull();
           }
         }
         recompute();
@@ -778,6 +846,13 @@ export function createRealtimeSession<
       },
 
       committed(seq) {
+        for (const [q, state] of sentSaves) {
+          if (q > seq) continue;
+          if (!confirmed || state.round !== confirmed.round || state.tick >= confirmed.tick) {
+            confirmed = state;
+          }
+          sentSaves.delete(q);
+        }
         const r = run;
         if (!r || !runValid(r)) return;
         let tick = -1;
@@ -818,6 +893,9 @@ export function createRealtimeSession<
           if (phase === "ended") {
             if (play && ctx.isHost()) latest = play;
             needFull = replica.game === null && mySeat() !== null;
+            // The pump is stopped at results, so nothing else would ask: a reloaded guest may
+            // have dropped the host's full game because it arrived before this phase did.
+            if (needFull && !ctx.isHost() && hostId() !== null) sendRequestFull();
           } else {
             replica.clear();
             roundResult = null;

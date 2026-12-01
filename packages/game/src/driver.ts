@@ -101,6 +101,12 @@ export interface PlayDriver<P, Slice, C> {
    * the game's `view`. Real-time: null; its game data travels on the driver's own messages.
    */
   view(play: P, viewer: PlayerId | null): Json | null;
+  /**
+   * Optional: the id of the round `play` belongs to. It travels in every view message (`round`),
+   * so a device that was away across back-to-lobby and a new Start sees a different round under
+   * the same phase and calls `LiveDriver.phase` again. Turn games leave it out.
+   */
+  roundOf?(play: P): number | null;
   /** Creates the live part, once per session (also under React StrictMode). */
   live?(ctx: DriverContext<P>): LiveDriver<P, Slice>;
 }
@@ -131,6 +137,13 @@ export interface DriverContext<P> {
    * null when not host or not connected. The relay's confirmation arrives as `LiveDriver.committed`.
    */
   commit(play: P, out?: Outgoing[]): number | null;
+  /**
+   * Bytes of the whole encoded `commit` message that `commit(play, out)` would send, without the
+   * play state itself (the session's lobby fields, the envelope and `out`). Add the encoded size
+   * of `play` to get the total, so a driver that already holds the play state's JSON need not
+   * encode it again. 0 when not host.
+   */
+  commitOverhead(out?: Outgoing[]): number;
   /**
    * Host, while "playing": the round is over. The session commits `play` once with phase "ended"
    * (and `realtimePhase: "ended"`), sends the view messages and tells the driver via `phase`.

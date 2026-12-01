@@ -82,6 +82,15 @@ interface Room {
   watchdog: { handle: unknown; epoch: number } | null;
   /** Hosts the watchdog removed; not candidates until they resume or send a game message. */
   removed: Set<PeerId>;
+  /**
+   * Hosts the watchdog already tried in this run of timeouts. The next host is taken from the
+   * candidates not in this set; when every candidate was tried the set restarts. Cleared when the
+   * host shows progress (a second accepted commit within one epoch: the first is only the
+   * takeover commit that any live page makes, even when its worker is stuck).
+   */
+  tried: Set<PeerId>;
+  /** Accepted commits since the host last changed. */
+  epochCommits: number;
   maxPeers: number;
   /** Insertion order is the tie-break for host election. */
   seats: Map<PeerId, Seat>;
@@ -219,6 +228,8 @@ export class Hub {
         phase: snap.mode === "realtime" ? (snap.realtimePhase ?? "lobby") : "lobby",
         watchdog: null,
         removed: new Set(),
+        tried: new Set(),
+        epochCommits: 0,
         maxPeers: snap.maxPeers,
         seats: new Map(
           snap.seats.map((s) => [
@@ -384,6 +395,8 @@ export class Hub {
       phase: "lobby",
       watchdog: null,
       removed: new Set(),
+      tried: new Set(),
+      epochCommits: 0,
       maxPeers: Math.min(Math.max(requested, 1), LIMITS.maxPeersPerRoom),
       seats: new Map(),
       checkpoint: null,
@@ -538,6 +551,7 @@ export class Hub {
   private setHost(room: Room, hostId: PeerId | null) {
     room.epoch += 1;
     room.hostId = hostId;
+    room.epochCommits = 0;
     this.armWatchdog(room);
     for (const seat of this.connectedSeats(room)) {
       if (seat.info.id === hostId) {
@@ -575,7 +589,16 @@ export class Hub {
     room.watchdog = null;
     this.changes++;
     room.removed.add(room.hostId);
-    this.setHost(room, this.candidates(room)[0]?.info.id ?? null);
+    room.tried.add(room.hostId);
+    const pool = this.candidates(room);
+    // Every candidate not tried in this run of timeouts goes first; only when all were tried does
+    // the relay go back to one that woke up (and the run starts over).
+    let next = pool.find((s) => !room.tried.has(s.info.id));
+    if (!next) {
+      room.tried.clear();
+      next = pool[0];
+    }
+    this.setHost(room, next?.info.id ?? null);
   }
 
   // -- in-room traffic -----------------------------------------------------
@@ -615,7 +638,10 @@ export class Hub {
     if (room.mode === "realtime") {
       if (msg.realtimePhase !== undefined) {
         room.phase = msg.realtimePhase;
-        if (room.phase !== "playing") room.removed.clear();
+        if (room.phase !== "playing") {
+          room.removed.clear();
+          room.tried.clear();
+        }
         const locked = room.phase !== "lobby";
         if (locked !== room.locked) {
           room.locked = locked;
@@ -623,6 +649,9 @@ export class Hub {
         }
       }
       this.armWatchdog(room);
+      // The host's first commit is the page's takeover commit; a later one means it makes progress.
+      room.epochCommits += 1;
+      if (room.epochCommits >= 2) room.tried.clear();
     }
     for (const out of msg.out) {
       const targets =

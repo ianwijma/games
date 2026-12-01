@@ -164,6 +164,8 @@ export function createSessionCore<A, P, Slice, C>(
   let resync = false;
   /** Last phase reported to the driver. */
   let lastPhase: Phase | null = null;
+  /** Round id reported with it (`PlayDriver.roundOf`); null for turn games and outside a round. */
+  let lastRound: number | null = null;
   let termCounter = 0;
 
   const rejectAll = (message: string) => {
@@ -196,9 +198,12 @@ export function createSessionCore<A, P, Slice, C>(
   };
 
   /** Tells the driver about a phase change, once per change, wherever it was noticed first. */
-  const notePhase = (phase: Phase, play: P | null) => {
-    if (phase === lastPhase) return;
+  const notePhase = (phase: Phase, play: P | null, round: number | null = null) => {
+    // A new round under the same phase (back to lobby and a new Start happened while we were away)
+    // is a change too.
+    if (phase === lastPhase && round === lastRound) return;
     lastPhase = phase;
+    lastRound = round;
     termCounter++;
     live?.phase({ phase, play });
   };
@@ -217,7 +222,7 @@ export function createSessionCore<A, P, Slice, C>(
         else p.resolve();
       }
     }
-    notePhase(message.v.phase, null);
+    notePhase(message.v.phase, null, message.v.round ?? null);
     flush(false);
     refresh();
   };
@@ -247,6 +252,7 @@ export function createSessionCore<A, P, Slice, C>(
     state.rejects ??= {};
     host = { state, seq: checkpoint?.seq ?? 0, alarm: undefined, unconfirmed: [] };
     lastPhase = state.phase;
+    lastRound = state.game === null ? null : (driver.roundOf?.(state.game as P) ?? null);
     termCounter++;
     live?.host({
       isHost: true,
@@ -306,7 +312,10 @@ export function createSessionCore<A, P, Slice, C>(
     syncOwnerAlarm(h);
     // Deep copy: the UI must never hold a reference into the authoritative state.
     h.unconfirmed.push([seq, structuredClone(viewMessage(driver, next, seq, me))]);
-    if (next.phase !== before) notePhase(next.phase, structuredClone(next.game));
+    if (next.phase !== before) {
+      const round = next.game === null ? null : (driver.roundOf?.(next.game) ?? null);
+      notePhase(next.phase, structuredClone(next.game), round);
+    }
     return true;
   };
 
@@ -430,6 +439,18 @@ export function createSessionCore<A, P, Slice, C>(
     serverNow: () => client.serverNow(),
     send: (to, data, channel) => client.send(to, data, channel),
     commit: driverCommit,
+    commitOverhead(out = []) {
+      const h = host;
+      if (!h) return 0;
+      const message = {
+        t: "commit",
+        epoch: client.epoch,
+        seq: h.seq + 1,
+        state: { ...h.state, game: null },
+        out,
+      };
+      return new TextEncoder().encode(JSON.stringify(message)).length - "null".length;
+    },
     end: driverEnd,
     handoff: (to) => client.handoff(to),
     refresh: () => refresh(),

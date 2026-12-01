@@ -232,6 +232,18 @@ export interface RealtimeGameDefinition<
    * by a new host for seats missing from the relay (all missing seats first, then `result`).
    */
   playerGone(state: State, scratch: Scratch, player: PlayerId, ctx: RealtimeContext<Event>): void;
+  /**
+   * Optional. When present, a new host calls it once with all seats missing from the relay instead
+   * of `playerGone` once per seat, so a game can knock them out together and only then pick the
+   * winner (the order of the relay's seat list must decide nothing). Each id is a seat of the round
+   * that is not knocked out yet, listed once.
+   */
+  playersGone?(
+    state: State,
+    scratch: Scratch,
+    players: readonly PlayerId[],
+    ctx: RealtimeContext<Event>,
+  ): void;
   /** Null while the round runs; checked after every tick, action and playerGone. */
   result(state: State): RealtimeResult | null;
   /** The shared volatile snapshot: positions, aim, shots fired since the previous one. */

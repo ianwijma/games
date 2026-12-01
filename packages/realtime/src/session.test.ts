@@ -1,7 +1,13 @@
 import { GameError } from "@games/game";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createRealtimeTable, type RealtimeTable } from "./testing";
-import { defineRealtimeGame, type RoundState, TICK_MS } from "./types";
+import {
+  defineRealtimeGame,
+  MAX_AHEAD_TICKS,
+  MAX_SAVE_BYTES,
+  type RoundState,
+  TICK_MS,
+} from "./types";
 
 // -- a small dummy game ------------------------------------------------------
 
@@ -348,6 +354,133 @@ describe("real-time table", () => {
     await t.ticks(30);
     expect(host(t).tick).toBeGreaterThan(saved + 20);
     expect(t.sessions[old]?.getSnapshot().isHost).toBe(false);
+  });
+});
+
+describe("review fixes", () => {
+  it("1: a page whose first news is 'you are host' during play still sends its own controls and actions", async () => {
+    const t = await make(2);
+    await t.start();
+    await t.ticks(30);
+    const h = t.hostIndex();
+    await t.disconnect(1 - h);
+    await t.reload(h);
+    await t.ticks(10);
+    expect(t.hostIndex()).toBe(h);
+    t.setControls(h, { dx: 1 });
+    const before = host(t).game.x[h] as number;
+    await t.ticks(30);
+    expect((host(t).game.x[h] as number) - before).toBeGreaterThan(10);
+    const answer = await Promise.race([
+      t.act(h, { type: "add", v: 1 }),
+      t.ticks(60).then(() => "no answer"),
+    ]);
+    expect(answer).toEqual({ outcome: "accepted" });
+  });
+});
+
+describe("review fixes (sizes)", () => {
+  it("9: a save over the size limit is not sent, is logged once, and the host pauses", async () => {
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const big = {
+        ...dummy,
+        tick(state: S, scratch: unknown, inputs: never, ctx: never) {
+          (dummy.tick as (...a: unknown[]) => void)(state, scratch, inputs, ctx);
+          if ((ctx as { tick: number }).tick === 10) {
+            (state as S & { pad?: string }).pad = "x".repeat(MAX_SAVE_BYTES);
+          }
+        },
+      } as typeof dummy;
+      const t = await createRealtimeTable(big, { players: 2, seed: 5 });
+      await t.start();
+      await t.ticks(90);
+      expect(t.savedGame()?.tick).toBe(7);
+      expect(host(t).tick).toBeLessThanOrEqual(7 + MAX_AHEAD_TICKS);
+      const logged = errors.mock.calls.filter((c) => String(c[0]).includes("save message"));
+      expect(logged).toHaveLength(1);
+      expect(String(logged[0]?.[0])).toMatch(/\d{5,} bytes/);
+    } finally {
+      errors.mockRestore();
+    }
+  });
+});
+
+describe("review fixes (rounds)", () => {
+  it("2: a guest offline across back-to-lobby and a new Start drops the old round and waits", async () => {
+    const t = await make(3);
+    await t.start();
+    await t.ticks(30);
+    const h = t.hostIndex();
+    const g = [0, 1, 2].find((i) => i !== h) as number;
+    const oldRound = t.game(g)?.round;
+    await t.disconnect(g);
+    await t.backToLobby();
+    await t.start(); // the offline seat is not connected, so it has no seat in round two
+    await t.ticks(30);
+    await t.reconnect(g);
+    await t.advance(5000);
+    const view = t.sessions[g]?.getSnapshot().view;
+    expect(view?.seat ?? null).toBeNull();
+    expect(view?.game ?? null).toBeNull();
+    expect(view?.round).not.toBe(oldRound);
+  });
+});
+
+describe("review fixes (stuck hosts)", () => {
+  it("3: two stuck-worker hosts in a row, then a working third gets the role", async () => {
+    const t = await make(3);
+    await t.start();
+    await t.ticks(30);
+    const a = t.hostIndex();
+    t.freezeSimulation(a);
+    await t.advance(3500);
+    const b = t.hostIndex();
+    t.freezeSimulation(b);
+    const seen: number[] = [];
+    for (let i = 0; i < 4; i++) {
+      await t.advance(3500);
+      seen.push(t.hostIndex());
+    }
+    expect(seen).toContain([0, 1, 2].find((i) => i !== a && i !== b));
+  });
+});
+
+describe("review fixes (host tab)", () => {
+  it("8: a host whose tab returns restarts from the last confirmed save, not the last one sent", async () => {
+    const t = await make(2);
+    await t.start();
+    const h = t.hostIndex();
+    await t.setVisible(1 - h, false); // nobody in front to take the role
+    await t.ticks(5);
+    const release = t.holdConfirmations();
+    await t.ticks(10); // the save at tick 7 is sent and stays unconfirmed
+    expect(host(t).tick).toBeGreaterThanOrEqual(7);
+    await t.setVisible(h, false);
+    await t.setVisible(h, true);
+    expect(t.hostIndex()).toBe(h);
+    expect(host(t).tick).toBeLessThan(7);
+    await release();
+  });
+});
+
+describe("review fixes (results)", () => {
+  it("4: a guest that reloads at the results screen gets the result", async () => {
+    const t = await createRealtimeTable(
+      { ...dummy, result: (s: S) => (s.total >= 1 ? { winner: null, placements: [] } : null) },
+      { players: 2, seed: 5 },
+    );
+    await t.start();
+    await t.ticks(10);
+    const g = 1 - t.hostIndex();
+    await Promise.race([t.act(g, { type: "add", v: 1 }), t.ticks(60)]);
+    await t.ticks(10);
+    expect(t.sessions[g]?.getSnapshot().phase).toBe("ended");
+    await t.reload(g);
+    await t.advance(3000);
+    const snap = t.sessions[g]?.getSnapshot();
+    expect(snap?.phase).toBe("ended");
+    expect(snap?.view?.result ?? null).not.toBeNull();
   });
 });
 

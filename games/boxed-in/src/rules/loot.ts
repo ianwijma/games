@@ -259,7 +259,7 @@ export function swapSlots(state: State, ctx: Ctx, seat: number, a: SlotId, b: Sl
 }
 
 /** Uses the item in bag slot `bagSlot` (0..3). A bandage heals 25, refused at full health. */
-export function useItem(state: State, ctx: Ctx, seat: number, bagSlot: number): void {
+export function applyUse(state: State, ctx: Ctx, seat: number, bagSlot: number): void {
   const p = pl(state, seat);
   mustAct(p);
   if (!p.bag) throw new GameError("You need a dice bag");

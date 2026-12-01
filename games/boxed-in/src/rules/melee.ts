@@ -10,7 +10,7 @@ import { positionAt, shooterPose, shownTime } from "./lagcomp";
 import { moveCircle } from "./movement";
 import { KIND, type Scratch, type State } from "./types";
 import { MELEE, RULES } from "./weapons";
-import { mapOf, pl, q3, wrapAngle } from "./world";
+import { mapOf, pl, q3, segmentWallHit, wrapAngle } from "./world";
 
 export function meleeSpec(kind: number) {
   return MELEE[kind - KIND.flick] ?? (MELEE[0] as (typeof MELEE)[number]);
@@ -54,6 +54,8 @@ export function swing(
     if (dist > spec.reach + RULES.tokenRadius) return;
     const off = dist < 1e-9 ? 0 : Math.abs(wrapAngle(Math.atan2(dy, dx) - pose.aim));
     if (off > spec.arc / 2) return;
+    // A wall between the swinger and the position being judged (now, or rewound) stops the hit.
+    if (segmentWallHit(map, pose.x, pose.y, at.x, at.y) !== null) return;
     dealDamage(state, i, spec.damage, seat);
     hit.push(i);
     // Push away from the swinger (along the aim when exactly on top).

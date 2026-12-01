@@ -96,9 +96,13 @@ export type SimToPage<State = unknown, Snapshot = unknown, Event = unknown> =
    * answer to `full`. `state.batch` is the last batch number it contains: pending events are
    * flushed as a batch before it.
    */
-  | { t: "full"; sim: number; state: RoundState<State> }
-  /** Every SAVE_EVERY ticks: the page commits it. The state already counts batch `state.batch`. */
-  | { t: "save"; sim: number; state: RoundState<State> }
+  | { t: "full"; sim: number; state: RoundState<State>; bytes?: number }
+  /**
+   * Every SAVE_EVERY ticks: the page commits it. The state already counts batch `state.batch`.
+   * `bytes` is the UTF-8 size of the state's JSON, measured on the string the copy was made
+   * from, so the page can check the whole message size without encoding the state again.
+   */
+  | { t: "save"; sim: number; state: RoundState<State>; bytes?: number }
   /** The round ended on this state; the simulation stopped. The page calls `DriverContext.end`. */
   | { t: "over"; sim: number; state: RoundState<State>; result: RealtimeResult }
   /** Paused because it is MAX_AHEAD_TICKS past the last confirmed save. */

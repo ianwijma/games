@@ -6,10 +6,18 @@ import { GameError } from "@games/game";
 import { defineRealtimeGame } from "@games/realtime";
 import { hopOff } from "./rules/dropin";
 import { canReload, startReload } from "./rules/guns";
-import { dropSlot, emitInventory, pickUp, swapSlots, useItem } from "./rules/loot";
+import { applyUse, dropSlot, emitInventory, pickUp, swapSlots } from "./rules/loot";
 import { checkSwing, swing } from "./rules/melee";
 import { parseAction, parseControls } from "./rules/parse";
-import { leave, resultOf, settle, setupRound, spectateOf, stepRound } from "./rules/round";
+import {
+  leave,
+  leaveAll,
+  resultOf,
+  settle,
+  setupRound,
+  spectateOf,
+  stepRound,
+} from "./rules/round";
 import { applyEventTo, createScratchFor, predictFrom, snapshotOf } from "./rules/sync";
 import {
   type Action,
@@ -67,7 +75,7 @@ export const game = defineRealtimeGame<State, Controls, Action, Config, Snapshot
         swapSlots(state, ctx, seat, action.a, action.b);
         break;
       case "use":
-        useItem(state, ctx, seat, action.slot);
+        applyUse(state, ctx, seat, action.slot);
         break;
       case "drop":
         dropSlot(state, ctx, seat, action.slot);
@@ -80,6 +88,9 @@ export const game = defineRealtimeGame<State, Controls, Action, Config, Snapshot
 
   playerGone(state, _scratch, player, ctx) {
     leave(state, ctx, player);
+  },
+  playersGone(state, _scratch, players, ctx) {
+    leaveAll(state, ctx, players);
   },
   result: resultOf,
   snapshot: snapshotOf,

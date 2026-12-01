@@ -1075,6 +1075,21 @@ describe("round phase and watchdog", () => {
     expect(hostOf(host)).toBe(p2.id);
   });
 
+  it("two stuck hosts whose pages answer do not ping-pong: the untried third player gets the role", () => {
+    const { clock, host, rest } = playing(2);
+    const [p1, p2] = rest as [Client, Client];
+    clock.advance(WATCHDOG_MS);
+    expect(hostOf(p2)).toBe(p1.id);
+    commit(p1); // the page's takeover commit; its worker is stuck, so nothing else follows
+    host.send({ t: "send", to: "host", d: "here" }); // the first host's page is alive and says so
+    clock.advance(WATCHDOG_MS);
+    expect(hostOf(p2)).toBe(p2.id); // not back to the first host, which joined earlier
+    // Once every candidate was tried, it goes back to one that woke up.
+    p1.send({ t: "send", to: "host", d: "here" });
+    clock.advance(WATCHDOG_MS);
+    expect([host.id, p1.id]).toContain(hostOf(p2));
+  });
+
   it("with everyone frozen, the room has no host until one wakes with a game message", () => {
     const { clock, host, rest } = playing(1);
     const p1 = rest[0] as Client;

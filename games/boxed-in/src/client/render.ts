@@ -19,7 +19,8 @@ import { CARD_BACK_SVG } from "./cardback";
 import type { AnimEffect, Scene, SceneToken, TokenPose } from "./types";
 
 /** Visible width of the world in token widths. */
-export const VIEW_WIDTH_PORTRAIT = 22;
+export const VIEW_WIDTH_PORTRAIT = 17;
+export const VIEW_WIDTH_LANDSCAPE_PHONE = 26;
 export const VIEW_WIDTH_LANDSCAPE = 34;
 export const MAX_DPR = 2;
 /** Static board tile size in world units, and how many tiles stay cached. */
@@ -184,7 +185,13 @@ export function createRenderer(
     if (canvas.height !== ph) canvas.height = ph;
     W = pw;
     H = ph;
-    const visible = cssW >= cssH ? VIEW_WIDTH_LANDSCAPE : VIEW_WIDTH_PORTRAIT;
+    // A phone shows fewer units so a token stays big enough to read; a desktop window shows more.
+    const visible =
+      cssW >= cssH
+        ? cssW < 900
+          ? VIEW_WIDTH_LANDSCAPE_PHONE
+          : VIEW_WIDTH_LANDSCAPE
+        : VIEW_WIDTH_PORTRAIT;
     const next = W / visible;
     if (Math.abs(next - ppu) / ppu > 0.005) {
       ppu = next;
@@ -556,12 +563,13 @@ export function createRenderer(
       if (tracer && !scatter) {
         const len = b.gun === 4 ? 1.8 : b.gun === 3 ? 0.8 : b.gun === 1 ? 0.35 : 0.5;
         ctx.globalAlpha = 0.85;
-        place(b.x, b.y, b.angle, len / tracerLen, 1);
+        place(b.x, b.y, b.angle, len / tracerLen, 1.8);
         blit(tracer);
         ctx.globalAlpha = 1;
       }
       const r = scatter ? pellet : bullet;
-      place(b.x, b.y, b.angle, 1, 1);
+      // Bullets are small on a phone (about 16 px per token): draw them a bit bigger than life.
+      place(b.x, b.y, b.angle, 1.7, 1.7);
       if (r) blit(r);
       else {
         ctx.fillStyle = scatter ? "#8b5fbf" : "#e0ab45";
@@ -727,7 +735,7 @@ export function createRenderer(
       else ctx.lineTo(p.x, p.y);
     }
     ctx.closePath();
-    ctx.fillStyle = "rgba(10,28,22,0.55)";
+    ctx.fillStyle = "rgba(12,30,40,0.34)";
     ctx.fill("evenodd");
   }
 
@@ -1011,6 +1019,9 @@ export function createRenderer(
   }
 
   syncSize();
+  // Until the first frame arrives (a reload, a slow host) show felt, not a black box.
+  ctx.fillStyle = "#1f6b4a";
+  ctx.fillRect(0, 0, W, H);
 
   return {
     resize: syncSize,

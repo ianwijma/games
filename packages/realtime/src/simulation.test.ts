@@ -272,4 +272,68 @@ describe("realtime simulation", () => {
     g.port.post({ t: "gone", player: "c" });
     expect(g.full().game.gone).toEqual(["c"]);
   });
+
+  it("5: all missing seats go through one playersGone call when the game has it", () => {
+    const calls: string[][] = [];
+    const batch = {
+      ...dummy,
+      playersGone(state: S, _scratch: unknown, players: readonly string[]) {
+        calls.push([...players]);
+        for (const p of players) {
+          state.alive = state.alive.filter((a) => a !== p);
+          state.gone.push(p);
+        }
+      },
+    } as typeof dummy;
+    const fake = createFakeClock(5_000);
+    const port = inProcessSimulation(batch, { clock: fake });
+    port.listen(() => {});
+    const saved: RoundState<S> = {
+      f: 1,
+      round: 3,
+      tick: 40,
+      rng: 1,
+      seats: ["a", "b", "c"],
+      game: { x: [0, 0, 0], noise: 0, total: 0, alive: ["a", "b", "c"], gone: [], endAt: 0 },
+      batch: 0,
+      acts: {},
+    };
+    port.post({ t: "load", sim: 2, state: saved, offset: 0, missing: ["c", "b", "b", "zz"] });
+    expect(calls).toEqual([["c", "b"]]);
+  });
+
+  it("7: a firing sample older than the hold time does not reach the tick", () => {
+    const seen: number[] = [];
+    const spy = {
+      ...dummy,
+      tick(state: S, scratch: unknown, inputs: readonly { shots: unknown[] }[], ctx: unknown) {
+        seen.push(inputs[0]?.shots.length ?? 0);
+        (dummy.tick as (...a: unknown[]) => void)(state, scratch, inputs, ctx);
+      },
+    } as typeof dummy;
+    const fake = createFakeClock(5_000);
+    const port = inProcessSimulation(spy, { clock: fake });
+    port.listen((m) => {
+      if (m.t === "save")
+        port.post({ t: "confirmed", tick: (m.state as RoundState<unknown>).tick });
+    });
+    port.post({
+      t: "start",
+      sim: 1,
+      players: [{ id: "a", name: "a" }],
+      config: {},
+      seed: 7,
+      round: 3,
+      offset: 0,
+    });
+    const shot = { x: 0, y: 0, aim: 0, from: 1, to: 2, frac: 0 };
+    // Sampled 1 s ago, arriving only now: stale.
+    port.post({ ...controls("a", 1, fake.now() - 1000, 1), shot } as PageToSim);
+    fake.advance(TICK_MS * 2);
+    expect(seen.every((n) => n === 0)).toBe(true);
+    // A fresh one goes through once.
+    port.post({ ...controls("a", 2, fake.now(), 1), shot } as PageToSim);
+    fake.advance(TICK_MS * 2);
+    expect(seen.reduce((a, b) => a + b, 0)).toBe(1);
+  });
 });

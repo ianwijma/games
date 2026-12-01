@@ -121,6 +121,17 @@ export function leave(state: State, ctx: Ctx, player: PlayerId): void {
   settle(state, ctx, [seat]);
 }
 
+/**
+ * `playersGone`: several seats missing on a new host, knocked out together in one settle, so the
+ * order of the list decides nothing; the winner is then chosen with the normal tie-break.
+ */
+export function leaveAll(state: State, ctx: Ctx, players: readonly PlayerId[]): void {
+  const seats = players
+    .map((id) => state.ids.indexOf(id))
+    .filter((seat) => seat >= 0 && pl(state, seat).alive);
+  if (seats.length > 0) settle(state, ctx, seats);
+}
+
 export function resultOf(state: State): RealtimeResult | null {
   if (!state.over) return null;
   const order = state.ids
@@ -187,7 +198,8 @@ export function stepRound(
       ctx.random,
       t,
       () => emitInventory(state, ctx, seat),
-      input.shots[0] ?? null,
+      // The shot that actually fires is the newest one, so it gets the newest timing.
+      input.shots[input.shots.length - 1] ?? null,
       scratch,
     );
     for (const b of fired) recordShot(scratch, b, t);

@@ -33,7 +33,12 @@ const CENTRES: readonly (readonly [number, number])[] = [
   [26, 52],
 ];
 
-export const DEMO_OWN_SEAT = 0;
+/** Whose view the demo shows; `?own=N` in the URL picks another seat (0 to 19). */
+export let DEMO_OWN_SEAT = 0;
+if (typeof location !== "undefined") {
+  const n = Number(new URLSearchParams(location.search).get("own"));
+  if (Number.isInteger(n) && n >= 0 && n < 20) DEMO_OWN_SEAT = n;
+}
 
 function orbit(seat: number): { cx: number; cy: number; r: number; w: number; p: number } {
   const c = CENTRES[seat % CENTRES.length] as readonly [number, number];
@@ -283,6 +288,7 @@ export function mountDemo(
     const start = performance.now();
     let prev = 0;
     const times: number[] = [];
+    const work: number[] = [];
     let last = performance.now();
 
     const loop = () => {
@@ -301,18 +307,27 @@ export function mountDemo(
         ownSeat: demo.ownSeat,
         viewSeat: demo.ownSeat,
         names: demo.names,
+        seeAll: true,
       });
       renderer.draw(scene, t);
       mini?.draw(scene);
+      work.push(performance.now() - now);
+      if (work.length > 60) work.shift();
       if (ctx) {
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.font = "700 14px ui-monospace, monospace";
         ctx.textAlign = "left";
         ctx.textBaseline = "top";
         ctx.fillStyle = "rgba(28,23,21,0.75)";
-        ctx.fillRect(8, 8, 118, 24);
+        ctx.fillRect(8, 8, 190, 24);
         ctx.fillStyle = "#fffaf0";
-        ctx.fillText(`${fps.toFixed(0)} fps  ${scene.tokens.length}/${DEMO_SEATS}`, 14, 13);
+        const ms = work.reduce((a, b) => a + b, 0) / Math.max(1, work.length);
+        ctx.fillText(
+          `${fps.toFixed(0)} fps ${ms.toFixed(1)}ms ${scene.tokens.length}/${DEMO_SEATS}`,
+          14,
+          13,
+        );
+        (window as unknown as { __bxDemo?: unknown }).__bxDemo = { fps, ms };
       }
       raf = requestAnimationFrame(loop);
     };
