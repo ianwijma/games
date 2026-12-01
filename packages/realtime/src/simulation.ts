@@ -34,6 +34,8 @@ interface Seat {
   controls: unknown;
   at: number;
   hasSample: boolean;
+  /** The newest sample is the page's neutral stand-in: its aim means nothing. */
+  standIn: boolean;
   /** Shots waiting for the next tick, each with the relay time of the sample that carried it. */
   shots: { timing: ShotTiming; at: number }[];
   connected: boolean;
@@ -224,6 +226,7 @@ export class RealtimeSimulation {
       controls: this.definition.neutralControls,
       at: 0,
       hasSample: false,
+      standIn: false,
       shots: [],
       connected: true,
     }));
@@ -259,6 +262,7 @@ export class RealtimeSimulation {
     seat.controls = parsed;
     seat.at = m.at;
     seat.hasSample = true;
+    seat.standIn = m.standIn === true;
     if (m.shot) {
       seat.shots.push({ timing: m.shot, at: m.at });
       if (seat.shots.length > 32) seat.shots.shift(); // a stalled loop must not let this grow
@@ -268,6 +272,7 @@ export class RealtimeSimulation {
   private clearHeld(seat: Seat): void {
     seat.controls = this.definition.neutralControls;
     seat.hasSample = false;
+    seat.standIn = false;
     seat.shots = [];
     seat.lastN = 0;
   }
@@ -418,6 +423,7 @@ export class RealtimeSimulation {
         player: seat.id,
         seat: index,
         controls: live ? seat.controls : this.definition.neutralControls,
+        fresh: live && !seat.standIn,
         // A firing sample older than the hold time is stale (a late "fire"): it must not fire, however
         // fresh the newest sample is. Each shot is judged by its own sample time.
         shots:

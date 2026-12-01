@@ -6,7 +6,7 @@
 import { GameError } from "@games/game";
 import type { ShotTiming } from "@games/realtime";
 import { dealDamage } from "./damage";
-import { positionAt, shooterPose, shownTime } from "./lagcomp";
+import { glidingAt, positionAt, shooterPose, shownTime } from "./lagcomp";
 import { moveCircle } from "./movement";
 import { KIND, type Scratch, type State } from "./types";
 import { MELEE, RULES } from "./weapons";
@@ -46,7 +46,9 @@ export function swing(
   const map = mapOf(state);
   const hit: number[] = [];
   state.players.forEach((o, i) => {
-    if (i === seat || !o.alive || o.gliding) return;
+    if (i === seat || !o.alive) return;
+    // Eligible as it was at the moment judged: a token that landed after it cannot be hit then.
+    if (shown === null ? o.gliding : glidingAt(state, scratch, i, shown, tick)) return;
     const at = shown === null ? o : positionAt(state, scratch, i, shown, tick);
     const dx = at.x - pose.x;
     const dy = at.y - pose.y;

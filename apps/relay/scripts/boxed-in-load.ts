@@ -31,6 +31,7 @@ import {
   MAX_SAVE_BYTES,
   type RealtimeStats,
 } from "@games/realtime";
+import { realtimeCommitMessage } from "@games/realtime/testing";
 import { type Browser, chromium, type Page } from "playwright";
 import {
   argValue,
@@ -132,14 +133,16 @@ function largestGame(): Gate[] {
       ]),
     ),
   };
-  const commit = encode({
-    t: "commit",
-    epoch: 99_999,
-    seq: 9_999_999,
-    state: round as never,
-    out: [],
-    realtimePhase: "playing",
-  });
+  // The real commit: the session envelope (names, owner, config, acks for all 20) around the round,
+  // with the shared view body in `out` (what a save carries when the player list changed).
+  const commit = encode(
+    realtimeCommitMessage(game, round as never, {
+      players: ids.map((id, i) => ({ id, name: names[i] as string })),
+      config: { map: "board" },
+      epoch: 99_999,
+      seq: 9_999_999,
+    }),
+  );
   const full = encode({
     t: "send",
     to: "all",

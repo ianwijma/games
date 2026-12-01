@@ -8,7 +8,13 @@
  * settles promises after each, so it never skips an interleaving.
  */
 
-import type { PlayerId } from "@games/game";
+import {
+  MAX_REJECTS,
+  type PlayDriver,
+  type PlayerId,
+  type SessionState,
+  viewOutgoing,
+} from "@games/game";
 import {
   localTransport,
   memoryStorage,
@@ -16,7 +22,7 @@ import {
   type Transport,
   type TransportLink,
 } from "@games/net";
-import type { ClientMessage, ServerMessage } from "@games/protocol";
+import type { ClientMessage, Json, ServerMessage } from "@games/protocol";
 import {
   type Clock,
   createFakeClock,
@@ -25,7 +31,7 @@ import {
   type HubSnapshot,
 } from "@games/relay-core";
 import type { ActionAnswer, RealtimeHandle, RealtimeSession } from "./client";
-import { createRealtimeSession } from "./session";
+import { createRealtimeSession, roundViewOf } from "./session";
 import { RealtimeSimulation } from "./simulation";
 import { type Muzzle, type RealtimeGameDefinition, type RoundState, TICK_MS } from "./types";
 import type { SimToPage, SimulationPort } from "./worker";
@@ -617,5 +623,72 @@ export async function createRealtimeTable<
       }
       await settle();
     },
+  };
+}
+
+/**
+ * The real `commit` message a host sends for `round` while playing, built with the session core's
+ * own function for the view entries: the whole session envelope (player names, owner, config,
+ * every peer's action answers and the shared view body in `out`), not just the round. For size
+ * checks of the largest allowed game. `players` are the round's seats in order (the host first).
+ */
+export function realtimeCommitMessage<State, Config>(
+  definition: Pick<
+    RealtimeGameDefinition<State, never, never, Config, never, never, never>,
+    "result"
+  >,
+  round: RoundState<State>,
+  options: {
+    players: { id: PlayerId; name: string }[];
+    config: Config;
+    epoch: number;
+    seq: number;
+    /**
+     * Refused session actions kept per peer (at most `MAX_REJECTS`; default 0: during play the
+     * session's own actions are only the lobby's and rarely refused).
+     */
+    rejects?: number;
+    /** Text of each refusal. Default 22 characters. */
+    rejectText?: string;
+  },
+): ClientMessage {
+  const { players, config } = options;
+  const text = options.rejectText ?? "Not possible right now";
+  const kept = Math.min(MAX_REJECTS, options.rejects ?? 0);
+  const state: SessionState<RoundState<State>, Config> = {
+    phase: "playing",
+    players: players.map((p) => ({ id: p.id, name: p.name, ready: true })),
+    ownerId: players[0]?.id ?? null,
+    ownerAwaySince: 1_700_000_000_000,
+    config,
+    game: round,
+    rng: 4_000_000_000,
+    acks: Object.fromEntries(players.map((p, i) => [p.id, 999_990 + i])),
+    rejects: Object.fromEntries(
+      players.map((p) => [
+        p.id,
+        Array.from({ length: kept }, (_, k) => ({ n: 999_900 + k, error: text })),
+      ]),
+    ),
+  };
+  const driver = {
+    view: (play: RoundState<State>) => roundViewOf(definition, play),
+    roundOf: (play: RoundState<State>) => play.round,
+  } as unknown as PlayDriver<RoundState<State>, never, Config>;
+  const out = viewOutgoing(
+    driver,
+    state,
+    options.seq,
+    players[0]?.id ?? null,
+    players.map((p) => p.id),
+    true,
+  );
+  return {
+    t: "commit",
+    epoch: options.epoch,
+    seq: options.seq,
+    state: state as unknown as Json,
+    out,
+    realtimePhase: "playing",
   };
 }

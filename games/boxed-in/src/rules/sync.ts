@@ -20,7 +20,7 @@ import { mapOf } from "./world";
 
 /** A new host's scratch: the whole history holds the (restored) positions of `ctx.tick`. */
 export function createScratchFor(state: State, ctx?: { tick: number }): Scratch {
-  return { history: newHistory(state, ctx?.tick ?? 0), shots: [], swings: [] };
+  return { history: newHistory(state, ctx?.tick ?? 0), shots: [], swings: [], claims: [] };
 }
 
 const TURN = Math.PI * 2;

@@ -141,7 +141,10 @@ export interface Config {
 /** `[kind, rounds in the magazine]`, or null for an empty slot. */
 export type GunSlot = [kind: number, mag: number] | null;
 
-/** `[id, kind, x, y, mag?]`. `mag` only on guns. Oldest first. */
+/**
+ * `[id, kind, x, y, extra?]`. `extra` is the magazine of a gun, or the rounds on an ammo card
+ * (absent on an ammo card from the map: `RULES.ammoPerCard`). Oldest first.
+ */
 export type LootEntry = [id: number, kind: number, x: number, y: number, mag?: number];
 
 /** `[originX, originY, angle, bornTick, gunKind, ownerSeat]`. Position is derived from age. */
@@ -251,4 +254,10 @@ export interface Scratch {
   history: number[][][];
   shots: number[][];
   swings: number[][];
+  /**
+   * Pick-ups asked for since the last tick, `[seat, loot id, slot]`. Resolved together in seat order
+   * at the start of the next tick, so the lower seat gets a card two players asked for at once.
+   * Lost on a host change (an action in the replayed window can be undone anyway).
+   */
+  claims: [seat: number, loot: number, slot: SlotId][];
 }

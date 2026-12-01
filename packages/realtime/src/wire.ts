@@ -34,6 +34,8 @@ export interface ControlsMessage<Controls> {
   c: Controls;
   /** Present on a firing sample (R10). */
   s?: ShotTiming;
+  /** 1 when `c` is the neutral stand-in sent while input is off, not what the player holds. */
+  z?: 1;
 }
 
 /**

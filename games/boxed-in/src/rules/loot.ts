@@ -17,6 +17,7 @@ import {
   KIND,
   type LootEntry,
   type Player,
+  type Scratch,
   type SlotId,
   type State,
 } from "./types";
@@ -70,6 +71,8 @@ export function fullMag(kind: number): number | undefined {
 function pushLoot(state: State, kind: number, x: number, y: number, mag?: number): LootEntry {
   const e: LootEntry = [state.nextLoot++, kind, q2(x), q2(y)];
   if (isGunKind(kind)) e.push(mag ?? fullMag(kind) ?? 0);
+  // A dropped reserve keeps its size; a card from the map carries nothing (the default amount).
+  else if (kind === KIND.ammo && mag !== undefined) e.push(mag);
   state.loot.push(e);
   return e;
 }
@@ -149,7 +152,7 @@ export function autoPickup(state: State, ctx: Ctx): void {
       if ((e[2] - p.x) ** 2 + (e[3] - p.y) ** 2 > r2) continue;
       if (kind === KIND.ammo) {
         if (p.ammo >= RULES.ammoCap) continue;
-        p.ammo = Math.min(RULES.ammoCap, p.ammo + RULES.ammoPerCard);
+        p.ammo = Math.min(RULES.ammoCap, p.ammo + (e[4] ?? RULES.ammoPerCard));
         removeLoot(state, ctx, e[0], seat);
       } else if (isArmourKind(kind)) {
         const tier = kind - KIND.ammo;
@@ -177,8 +180,45 @@ function mustAct(p: Player): void {
   if (p.gliding) throw new GameError("Hop off first");
 }
 
-/** Takes the card `lootId` into `slot`; the old content of the slot lands on the ground there. */
+/** Takes the card `lootId` into `slot` at once; the old content of the slot lands on the ground there. */
 export function pickUp(state: State, ctx: Ctx, seat: number, lootId: number, slot: SlotId): void {
+  const e = checkPickUp(state, seat, lootId, slot);
+  takeCard(state, ctx, seat, e, slot);
+}
+
+/**
+ * The action's way in: checks like `pickUp` (nothing changes, GameError when refused) and then
+ * queues the claim. All claims of a tick are resolved together by `resolveClaims`, in seat order.
+ */
+export function claimPickUp(
+  state: State,
+  scratch: Scratch,
+  seat: number,
+  lootId: number,
+  slot: SlotId,
+): void {
+  checkPickUp(state, seat, lootId, slot);
+  scratch.claims.push([seat, lootId, slot]);
+}
+
+/** Start of a tick: the queued claims, lowest seat first (arrival order within a seat). A claim whose card or conditions are gone does nothing. */
+export function resolveClaims(state: State, scratch: Scratch, ctx: Ctx): void {
+  if (scratch.claims.length === 0) return;
+  const claims = scratch.claims
+    .map((c, i) => ({ c, i }))
+    .sort((a, b) => a.c[0] - b.c[0] || a.i - b.i);
+  scratch.claims = [];
+  for (const { c } of claims) {
+    try {
+      pickUp(state, ctx, c[0], c[1], c[2]);
+    } catch (error) {
+      if (!(error instanceof GameError)) throw error;
+    }
+  }
+}
+
+/** Throws (GameError) before any change when `seat` cannot take card `lootId` into `slot`. */
+function checkPickUp(state: State, seat: number, lootId: number, slot: SlotId): LootEntry {
   const p = pl(state, seat);
   mustAct(p);
   const e = state.loot.find((l) => l[0] === lootId);
@@ -199,7 +239,13 @@ export function pickUp(state: State, ctx: Ctx, seat: number, lootId: number, slo
   } else if (kind === KIND.ammo) {
     if (p.ammo >= RULES.ammoCap) throw new GameError("Ammo is full");
   } else throw new GameError("Cannot pick that up");
+  return e;
+}
 
+function takeCard(state: State, ctx: Ctx, seat: number, e: LootEntry, slot: SlotId): void {
+  const p = pl(state, seat);
+  const lootId = e[0];
+  const kind = e[1];
   const [x, y] = [e[2], e[3]];
   const mag = e[4];
   removeLoot(state, ctx, lootId, seat);
@@ -228,7 +274,7 @@ export function pickUp(state: State, ctx: Ctx, seat: number, lootId: number, slo
     p.bag = true;
     p.items = Array.from({ length: BAG_SLOTS }, () => null);
   } else {
-    p.ammo = Math.min(RULES.ammoCap, p.ammo + RULES.ammoPerCard);
+    p.ammo = Math.min(RULES.ammoCap, p.ammo + (mag ?? RULES.ammoPerCard));
   }
   emitInventory(state, ctx, seat);
 }
@@ -315,7 +361,7 @@ export function dropEverything(state: State, ctx: Ctx, seat: number): void {
   if (p.armour > 0) put(KIND.ammo + p.armour);
   if (p.bag) put(KIND.diceBag);
   for (const item of p.items) if (item !== null) put(item);
-  if (p.ammo > 0) put(KIND.ammo);
+  if (p.ammo > 0) put(KIND.ammo, p.ammo);
   p.guns = [null, null];
   p.slot = 0;
   p.melee = KIND.flick;

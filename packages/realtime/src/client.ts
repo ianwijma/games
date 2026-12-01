@@ -202,4 +202,4 @@ export interface RealtimeSessionOptions extends SessionOptions {
 }
 
 /** Opens rooms in "realtime" mode with MAX_SEATS seats. */
-export { createRealtimeSession } from "./session";
+export { createRealtimeSession, roundViewOf } from "./session";

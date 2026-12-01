@@ -35,6 +35,46 @@ const line = (x: number, y: number, vx: number, vy: number): Path =>
 /** `a` up to and including tick `k`, `b` after. */
 const jump = (a: P, b: P, k: number): Path => at((t) => (t <= k ? a : b));
 
+describe("eligibility at the rewound time", () => {
+  it("a swing judged before the target landed does not hit it; one judged after does", () => {
+    const hitFor = (shown: number) => {
+      const r = createRig(2);
+      const [a, b] = [r.state.players[0], r.state.players[1]] as [
+        (typeof r.state.players)[number],
+        (typeof r.state.players)[number],
+      ];
+      r.state.glideTicks = 1_000_000;
+      b.gliding = true;
+      r.run(3);
+      b.gliding = false; // landed after tick 3
+      r.place(0, 30, 50, 0);
+      r.place(1, 31, 50);
+      r.run(3);
+      r.place(0, 30, 50, 0);
+      r.place(1, 31, 50);
+      a.nextMelee = 0;
+      const ids = r.state.ids;
+      const t = timing({ x: 30, y: 50, aim: 0 }, shown, shown, 0);
+      game.action(
+        r.state,
+        r.scratch,
+        ids[0] as string,
+        { type: "melee" },
+        {
+          tick: r.tick,
+          random: zeroSpreadRandom,
+          seats: ids,
+          emit: () => {},
+          timing: t,
+        },
+      );
+      return b.hp < 100;
+    };
+    expect(hitFor(2)).toBe(false); // shown while the target still glided
+    expect(hitFor(5)).toBe(true);
+  });
+});
+
 function timing(m: { x: number; y: number; aim: number }, from: number, to: number, frac: number) {
   return { ...m, from, to, frac } satisfies ShotTiming;
 }

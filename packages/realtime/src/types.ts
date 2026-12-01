@@ -117,6 +117,12 @@ export interface TickInput<Controls> {
    * fresh sample arrives.
    */
   controls: Controls;
+  /**
+   * True when `controls` is a real, current sample (also one that happens to equal the neutral
+   * value); false when it stands in for none: expired, disconnected, or not yet received. Optional
+   * so hand-built inputs in tests keep working: absent means "treat the controls as given".
+   */
+  fresh?: boolean;
   /** Timing of each firing sample handled since the previous tick, oldest first. Usually 0 or 1. */
   shots: ShotTiming[];
   /** The relay says the seat is connected. A dropped seat's token stands still and can be hit. */

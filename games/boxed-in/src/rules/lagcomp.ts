@@ -28,7 +28,9 @@ const slot = (tick: number) => ((tick % RING) + RING) % RING;
 export function newHistory(state: State, tick: number): number[][][] {
   return state.players.map((p) => {
     const ring: number[][] = new Array(RING);
-    for (let t = tick - HISTORY_TICKS; t <= tick; t++) ring[slot(t)] = [t, p.x, p.y, p.aim];
+    for (let t = tick - HISTORY_TICKS; t <= tick; t++) {
+      ring[slot(t)] = [t, p.x, p.y, p.aim, p.gliding ? 1 : 0];
+    }
     return ring;
   });
 }
@@ -39,13 +41,35 @@ export function recordHistory(state: State, scratch: Scratch, tick: number): voi
     const ring = scratch.history[seat];
     if (!ring) return;
     const e = ring[slot(tick)];
+    const gliding = p.gliding ? 1 : 0;
     if (e) {
       e[0] = tick;
       e[1] = p.x;
       e[2] = p.y;
       e[3] = p.aim;
-    } else ring[slot(tick)] = [tick, p.x, p.y, p.aim];
+      e[4] = gliding;
+    } else ring[slot(tick)] = [tick, p.x, p.y, p.aim, gliding];
   });
+}
+
+/**
+ * Whether `seat` was still gliding at `time` (fractional ticks, same window and rounding down as
+ * `positionAt`). A shot or swing judged at a past moment must not hit a token that had not landed
+ * yet, whatever its flag says now. Time at `now` or later uses the live flag.
+ */
+export function glidingAt(
+  state: State,
+  scratch: Scratch,
+  seat: number,
+  time: number,
+  now: number,
+): boolean {
+  const live = pl(state, seat).gliding;
+  const t = Math.min(now, Math.max(now - HISTORY_TICKS, time));
+  const lo = Math.floor(t);
+  if (lo >= now) return live;
+  const e = scratch.history[seat]?.[slot(lo)];
+  return e && e[0] === lo && e[4] !== undefined ? e[4] === 1 : live;
 }
 
 function pointAtTick(state: State, scratch: Scratch, seat: number, tick: number, now: number) {
@@ -77,7 +101,9 @@ export function positionAt(
 export function targetsAt(state: State, scratch: Scratch, time: number, now: number): Target[] {
   const out: Target[] = [];
   state.players.forEach((p, seat) => {
-    if (p.alive && !p.gliding) out.push({ seat, ...positionAt(state, scratch, seat, time, now) });
+    if (p.alive && !glidingAt(state, scratch, seat, time, now)) {
+      out.push({ seat, ...positionAt(state, scratch, seat, time, now) });
+    }
   });
   return out;
 }

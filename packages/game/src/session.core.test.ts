@@ -175,6 +175,91 @@ describe("session core with a live driver", () => {
   });
 });
 
+/** A room of live-driver sessions on a manual queue. */
+function liveRoom(count: number) {
+  const clock = createFakeClock();
+  const queue: (() => void)[] = [];
+  const hub = new Hub({ clock });
+  const transport = localTransport(hub, { defer: (f) => void queue.push(f) });
+  const settle = async () => {
+    for (let idle = 0; idle < 3; ) {
+      if (queue.length > 0) {
+        idle = 0;
+        while (queue.length > 0) queue.shift()?.();
+      } else idle++;
+      await Promise.resolve();
+    }
+  };
+  const game = { id: "fake", version: 1, minPlayers: 2, maxPlayers: 20, defaultConfig: {} };
+  const storages = Array.from({ length: count }, () => memoryStorage());
+  const make = (i: number) =>
+    createSessionCore<{ type: string }, Play, Play, Record<string, never>>({
+      game,
+      driver: fakeLive().driver,
+      transport,
+      storage: storages[i],
+      clock,
+      seed: 1,
+      reconnect: { minMs: 1, maxMs: 1 },
+    });
+  const run = async <T>(p: Promise<T>) => {
+    await settle();
+    return p;
+  };
+  return { hub, settle, make, run, clock };
+}
+
+describe("session core: answers of a live driver", () => {
+  it("a reloaded guest's queued action gets a fresh number, not the old one", async () => {
+    const r = liveRoom(2);
+    const a = r.make(0);
+    const code = await r.run(a.create({ name: "A" }));
+    const b = r.make(1);
+    await r.run(b.join(code, { name: "B" }));
+    await r.run(b.setReady(true)); // host acks action 1 for B
+    b.destroy();
+    await r.settle();
+    const b2 = r.make(1);
+    const resumed = b2.resume(code);
+    const undo = b2.setReady(false); // queued before the first view
+    await r.run(resumed);
+    await r.run(undo);
+    expect(a.getSnapshot().players.find((p) => p.name === "B")?.ready).toBe(false);
+  });
+
+  it("forgets the answers of a seat that left, in every later checkpoint", async () => {
+    const r = liveRoom(3);
+    const a = r.make(0);
+    const code = await r.run(a.create({ name: "A" }));
+    const b = r.make(1);
+    await r.run(b.join(code, { name: "B" }));
+    const c = r.make(2);
+    await r.run(c.join(code, { name: "C" }));
+    await r.run(b.setReady(true));
+    await r.run(c.setReady(true));
+    const state = () =>
+      r.hub.snapshot().rooms[0]?.checkpoint?.state as unknown as SessionState<unknown, unknown>;
+    expect(Object.keys(state().acks)).toHaveLength(2);
+    b.leave();
+    await r.settle();
+    await r.run(c.setReady(false));
+    expect(Object.keys(state().acks)).toHaveLength(1);
+    expect(Object.keys(state().rejects)).toHaveLength(0);
+  });
+
+  it("leaveConfirmed twice shares one pending promise", async () => {
+    const r = liveRoom(2);
+    const a = r.make(0);
+    const code = await r.run(a.create({ name: "A" }));
+    const b = r.make(1);
+    await r.run(b.join(code, { name: "B" }));
+    const first = b.leaveConfirmed();
+    const second = b.leaveConfirmed();
+    expect(second).toBe(first);
+    await r.run(first);
+  });
+});
+
 // -- R2: old checkpoints ---------------------------------------------------------------
 
 describe("checkpoints", () => {

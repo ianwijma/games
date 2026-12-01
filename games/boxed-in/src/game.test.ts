@@ -1,4 +1,6 @@
 import { createRandom, GameError } from "@games/game";
+import { MAX_SAVE_BYTES } from "@games/realtime";
+import { realtimeCommitMessage } from "@games/realtime/testing";
 import { describe, expect, it } from "vitest";
 import { game } from "./game";
 import { board } from "./rules/board";
@@ -269,7 +271,10 @@ describe("loot and inventory (S5)", () => {
     expect(() => r.act(0, { type: "pickUp", loot: card, slot: 2 })).toThrow(GameError);
     expect(() => r.act(1, { type: "pickUp", loot: card, slot: 0 })).toThrow(GameError); // too far
     expect(JSON.stringify(r.state)).toBe(before); // refusals change nothing
-    const events = r.act(0, { type: "pickUp", loot: card, slot: 0 });
+    // Accepted now, taken at the start of the next tick (S5: claims resolve together).
+    r.act(0, { type: "pickUp", loot: card, slot: 0 });
+    expect(player(r, 0).guns[0]).toEqual([0, 5]);
+    const events = r.step();
     expect(player(r, 0).guns[0]).toEqual([1, 30]);
     const down = r.state.loot.find((l) => l[1] === 0);
     expect(down?.slice(2)).toEqual([31, 50, 5]);
@@ -277,6 +282,36 @@ describe("loot and inventory (S5)", () => {
     expect(events.map((e) => e.t)).toEqual(["take", "spawn", "inv"]);
     // A second take of the same card is refused: it is gone.
     expect(() => r.act(0, { type: "pickUp", loot: card, slot: 0 })).toThrow(GameError);
+  });
+
+  it("two pick-ups of one card in one tick: the lower seat gets it, whoever asked first", () => {
+    const r = createRig(3);
+    r.place(0, 30, 50);
+    r.place(1, 31, 50);
+    r.place(2, 60, 60);
+    const card = r.putLoot(1, 30.5, 50, 30);
+    r.act(1, { type: "pickUp", loot: card, slot: 0 }); // both accepted at request time
+    r.act(0, { type: "pickUp", loot: card, slot: 0 });
+    r.step();
+    expect(player(r, 0).guns[0]).toEqual([1, 30]);
+    expect(player(r, 1).guns[0]).toBeNull();
+    expect(r.state.loot).toHaveLength(0);
+  });
+
+  it("a dropped reserve keeps its size and gives that much on pickup", () => {
+    for (const reserve of [1, 150]) {
+      const r = createRig(3);
+      r.place(0, 30, 50);
+      r.place(1, 40, 50);
+      r.place(2, 60, 60);
+      player(r, 0).ammo = reserve;
+      r.gone(0);
+      const card = r.state.loot.find((l) => l[1] === KIND.ammo);
+      expect(card?.[4]).toBe(reserve);
+      r.place(1, card?.[2] as number, card?.[3] as number);
+      r.step();
+      expect(player(r, 1).ammo).toBe(reserve);
+    }
   });
 
   it("uses a bandage (+25, capped) and keeps it at full health", () => {
@@ -482,6 +517,32 @@ describe("round flow (S8)", () => {
     expect(game.result(b.state)).toEqual({ winner: "p0", placements: ["p0", "p1"] });
   });
 
+  it("two finalists who both swing in one tick: both swings count, more damage dealt wins", () => {
+    const r = createRig(2);
+    r.place(0, 30, 50, 0);
+    r.place(1, 30.6, 50, Math.PI); // close enough to stay in reach after the knock-back
+    player(r, 0).hp = 15;
+    player(r, 1).hp = 10;
+    r.act(0, { type: "melee" }); // takes seat 1 to 0 health (10 dealt)
+    r.act(1, { type: "melee" }); // still counts: takes seat 0 to below 0 (15 dealt)
+    expect(r.state.over).toBe(false); // nothing is settled between ticks
+    r.step();
+    expect(r.state.over).toBe(true);
+    expect(player(r, 1).place).toBe(1);
+    expect(player(r, 0).place).toBe(2);
+  });
+
+  it("a stationary aim of exactly 0 (due east) turns the token", () => {
+    const r = createRig(2);
+    r.place(0, 30, 50, Math.PI / 2);
+    r.place(1, 50, 50);
+    r.step([walk(0, 0, 0)]);
+    expect(player(r, 0).aim).toBe(0);
+    r.place(0, 30, 50, Math.PI / 2);
+    r.step(); // no sample at all: the old aim stays
+    expect(player(r, 0).aim).toBeCloseTo(Math.PI / 2, 3);
+  });
+
   it("playerGone knocks out once and keeps the earlier placement", () => {
     const r = createRig(3);
     expect(r.gone(1).filter((e) => e.t === "ko")).toEqual([{ t: "ko", seat: 1, place: 3 }]);
@@ -542,6 +603,7 @@ describe("round flow (S8)", () => {
     // Host play: walk over cards, pick up, drop, use, shoot to a KO, then let the lid move.
     r.step();
     r.act(0, { type: "pickUp", loot: gun, slot: 1 });
+    r.step(); // the claim is taken at the start of this tick
     r.act(0, { type: "drop", slot: 1 });
     player(r, 1).hp = 50;
     r.act(1, { type: "use", slot: 0 });
@@ -559,8 +621,9 @@ describe("round flow (S8)", () => {
     expect(start.loot).not.toEqual(r.state.loot); // the copy really was the Start state
   });
 
-  it("the biggest game (20 players, 200 bullets, 400 cards) saves under 32,000 bytes", () => {
-    const r = createRig(20, { map: "board", idLength: 32, keepLoot: false });
+  /** The largest allowed round: 20 seats, 200 bullets in flight, 400 cards, everything at its widest. */
+  function biggestRound(idLength: number) {
+    const r = createRig(20, { map: "board", idLength, keepLoot: false });
     const rnd = createRandom(99);
     const s = r.state;
     const rp = (max: number) => Math.round(rnd.next() * max * 1000) / 1000;
@@ -607,12 +670,41 @@ describe("round flow (S8)", () => {
         s.ids.map((id) => [id, { n: 99_999, ok: false, error: "Too far away" }]),
       ),
     };
-    const size = (v: unknown) => new TextEncoder().encode(JSON.stringify(v)).length;
-    const bytes = size(save);
-    const snapBytes = size(game.snapshot(s, game.createScratch(s, { tick: 0, seats: s.ids })));
-    console.log(`biggest game: save ${bytes} bytes, snapshot ${snapBytes} bytes`);
-    expect(bytes).toBeLessThan(32_000);
+    return { save, state: s };
+  }
+
+  const size = (v: unknown) => new TextEncoder().encode(JSON.stringify(v)).length;
+
+  it("the biggest game (20 players, 200 bullets, 400 cards) saves under 32,000 bytes", () => {
+    // 32-character ids: wider than the relay's (`p` + 10 symbols), so the round alone has room.
+    const { save, state } = biggestRound(32);
+    const snapBytes = size(
+      game.snapshot(state, game.createScratch(state, { tick: 0, seats: state.ids })),
+    );
+    console.log(`biggest game: save ${size(save)} bytes, snapshot ${snapBytes} bytes`);
+    expect(size(save)).toBeLessThan(32_000);
     expect(snapBytes).toBeLessThan(1_500);
+  });
+
+  it("the whole commit of the biggest game, session envelope and view included, stays under 32,000", () => {
+    // The relay's own id length; names at the 32-character limit; acks for every seat; the view body
+    // in `out` (what a commit carries when the owner or the player list changed during play).
+    const { save, state } = biggestRound(11);
+    const players = state.ids.map((id, i) => ({
+      id,
+      name: `${"Player".padEnd(30, "x")}${String(i).padStart(2, "0")}`,
+    }));
+    const message = realtimeCommitMessage(game, save as never, {
+      players,
+      config: { map: "board" },
+      epoch: 99_999,
+      seq: 9_999_999,
+    }) as { out: unknown[] };
+    const commit = size(message);
+    console.log(`biggest game: commit ${commit} bytes (out ${size(message.out)})`);
+    expect(message.out.length).toBeGreaterThan(0);
+    expect(commit).toBeGreaterThan(size(save) + size(message.out));
+    expect(commit).toBeLessThan(MAX_SAVE_BYTES);
   });
 
   it("is deterministic: the same seed and inputs give the same state", () => {

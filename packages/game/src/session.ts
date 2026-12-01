@@ -5,10 +5,10 @@ import type { Clock } from "@games/relay-core";
 import type { DriverContext, SessionCoreOptions } from "./driver";
 import {
   type AckMessage,
-  ackMessage,
   initialState,
   MAX_REJECTS,
   OWNER_GRACE_MS,
+  pruneAnswers,
   type RejectedAction,
   reconcile,
   runDeadline,
@@ -17,6 +17,7 @@ import {
   turnDriver,
   type ViewMessage,
   viewMessage,
+  viewOutgoing,
 } from "./engine";
 import {
   type GameDefinition,
@@ -160,6 +161,8 @@ export function createSessionCore<A, P, Slice, C>(
   let refused = false;
   /** True while the first `join` is in flight (a seat taken in the wrong room is given back). */
   let joining = false;
+  /** The pending `leaveConfirmed`, shared by concurrent callers. */
+  let leaving: Promise<void> | null = null;
 
   // -- replica -------------------------------------------------------------
 
@@ -330,33 +333,15 @@ export function createSessionCore<A, P, Slice, C>(
    * action histories still share the body. Turn games keep one message per distinct view: their
    * views can differ (hidden hands), and those are never merged.
    */
-  const viewOut = (next: State, seq: number): Outgoing[] => {
-    const me = client.me;
-    const others = (client.room?.peers ?? []).filter((p) => p.id !== me).map((p) => p.id);
-    const split = live !== undefined;
-    const groups = new Map<string, { to: string[]; d: Json }>();
-    const acks: Outgoing[] = [];
-    for (const id of others) {
-      const full = viewMessage(driver, next, seq, id);
-      const d = asJson(split ? { ...full, ack: 0, rej: [] } : full);
-      const key = JSON.stringify(d);
-      const group = groups.get(key);
-      if (group) group.to.push(id);
-      else groups.set(key, { to: [id], d });
-      const answer = split ? ackMessage(next, seq, id) : null;
-      if (answer) acks.push({ to: id, d: asJson(answer) });
-    }
-    const out: Outgoing[] = [...groups.values()].map((g) => ({
-      to:
-        g.to.length === others.length && g.to.length > 1
-          ? "all"
-          : g.to.length === 1
-            ? (g.to[0] as string)
-            : g.to,
-      d: g.d,
-    }));
-    return [...out, ...acks];
-  };
+  const viewOut = (next: State, seq: number): Outgoing[] =>
+    viewOutgoing(
+      driver,
+      next,
+      seq,
+      client.me,
+      (client.room?.peers ?? []).map((p) => p.id),
+      live !== undefined,
+    );
 
   /** Stores `next` as the checkpoint, sends every peer its view, and applies our own locally. */
   const commit = (next: State): boolean => {
@@ -366,6 +351,7 @@ export function createSessionCore<A, P, Slice, C>(
     if (!h || !room || me === null) return false;
     const seq = h.seq + 1;
     const before = h.state.phase;
+    pruneAnswers(next, room.peers);
     const out = viewOut(next, seq);
     const realtimePhase =
       driver.mode === "realtime" && (next.phase !== before || next.phase === "lobby")
@@ -395,6 +381,7 @@ export function createSessionCore<A, P, Slice, C>(
     if (!h || !client.room || client.me === null || h.state.phase !== "playing") return null;
     const seq = h.seq + 1;
     const next: State = { ...h.state, game: play };
+    pruneAnswers(next, client.room.peers);
     // Owner or player changes noticed during play ride on this commit as a view (they were only
     // kept in memory so far); our own copy is applied when the relay confirms it.
     const viewChanged = h.viewKey !== undefined && h.viewKey !== viewKey(next);
@@ -516,6 +503,7 @@ export function createSessionCore<A, P, Slice, C>(
     term: () => termCounter,
     phase: () => host?.state.phase ?? view?.v.phase ?? null,
     players: () => host?.state.players ?? view?.v.players ?? [],
+    shared: () => (view?.v.game ?? null) as Json | null,
     serverNow: () => client.serverNow(),
     send: (to, data, channel) => client.send(to, data, channel),
     commit: driverCommit,
@@ -744,11 +732,20 @@ export function createSessionCore<A, P, Slice, C>(
       disposeLive();
       stop();
     },
-    async leaveConfirmed() {
-      await client.leaveConfirmed();
-      rejectAll("You left");
-      disposeLive();
-      stop();
+    leaveConfirmed() {
+      // A second call while the first is pending shares it instead of starting another leave.
+      leaving ??= (async () => {
+        try {
+          await client.leaveConfirmed();
+        } catch (error) {
+          leaving = null;
+          throw error;
+        }
+        rejectAll("You left");
+        disposeLive();
+        stop();
+      })();
+      return leaving;
     },
     destroy() {
       rejectAll("Session closed");

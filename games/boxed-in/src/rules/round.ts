@@ -1,7 +1,8 @@
 /**
  * Round flow (plan S8): setup, one tick, knock-outs and placements, the winner, spectating.
  *
- * Knock-outs are settled together at the end of every tick (and after a melee kill or a leave):
+ * Knock-outs are settled together at the end of every tick (and on a leave). Actions, melee
+ * included, only take health; a swing between two ticks is settled with that next tick's:
  * the ones falling now are ranked best first by damage dealt, then seat order, and take the places
  * just below the survivors. A tick that leaves one player alive crowns them; a tick that leaves
  * nobody crowns the best of those who fell. Placements across ticks give "later tick wins".
@@ -12,7 +13,7 @@ import { currentTargets } from "./damage";
 import { glidePos, planGlide, stepGliders } from "./dropin";
 import { finishReload, stepBullets, triggerStep } from "./guns";
 import { recordHistory } from "./lagcomp";
-import { autoPickup, dropEverything, emitInventory, spawnInitialLoot } from "./loot";
+import { autoPickup, dropEverything, emitInventory, resolveClaims, spawnInitialLoot } from "./loot";
 import { walk } from "./movement";
 import {
   type BulletRec,
@@ -151,7 +152,13 @@ export function spectateOf(state: State, viewer: PlayerId): PlayerId[] | null {
 
 // -- one tick ----------------------------------------------------------------
 
-function isNeutral(c: Controls): boolean {
+/**
+ * Whether a sample says nothing about aim: all zero. With `fresh` (the runtime says it is a real
+ * current sample) a stationary aim of exactly 0 (due east) is a valid aim; without the flag all
+ * zero is taken as "nothing pressed".
+ */
+function isNeutral(c: Controls, fresh: boolean | undefined): boolean {
+  if (fresh === true) return false;
   return c.x === 0 && c.y === 0 && c.aim === 0 && !c.fire;
 }
 
@@ -166,6 +173,7 @@ export function stepRound(
   const map = mapOf(state);
   const n = state.players.length;
 
+  resolveClaims(state, scratch, ctx);
   for (let seat = 0; seat < n; seat++) {
     const p = pl(state, seat);
     if (p.alive && finishReload(p, t)) emitInventory(state, ctx, seat);
@@ -180,7 +188,7 @@ export function stepRound(
     const c = input?.connected ? input.controls : NEUTRAL_CONTROLS;
     held.push(c);
     if (!p.alive || p.gliding) continue;
-    if (!isNeutral(c)) p.aim = q3(wrapAngle(c.aim));
+    if (!isNeutral(c, input?.connected ? input.fresh : false)) p.aim = q3(wrapAngle(c.aim));
     [p.x, p.y] = walk(map, p.x, p.y, c.x, c.y);
   }
 

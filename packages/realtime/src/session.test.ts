@@ -38,7 +38,7 @@ const dummy = defineRealtimeGame<S, C, A, { endAt?: number }, Snap, Ev>({
   createScratch: () => null,
   tick(state, _scratch, inputs, ctx) {
     inputs.forEach((input, i) => {
-      state.x[i] = (state.x[i] as number) + input.controls.dx;
+      state.x[i] = (state.x[i] as number) + input.controls.dx + 1000 * input.shots.length;
     });
     if (ctx.tick % 10 === 0) ctx.emit({ type: "tick", n: ctx.tick });
   },
@@ -297,6 +297,72 @@ describe("real-time table", () => {
     expect(t.game(0)?.seats).toHaveLength(2);
     await t.backToLobby();
     expect(t.sessions[2]?.getSnapshot().phase).toBe("lobby");
+  });
+
+  it("a seat that waits gets no gameplay frames, also after it became host", async () => {
+    const t = await make(3);
+    await t.disconnect(2);
+    await t.start();
+    await t.reconnect(2);
+    const seen: string[] = [];
+    t.dropVolatile(2, (m) => {
+      seen.push((m.data as { k?: string }).k ?? "");
+      return false;
+    });
+    await t.ticks(30);
+    expect(seen.filter((k) => k === "s")).toEqual([]);
+    expect(t.sessions[2]?.attach().frame().latest).toBeNull();
+    for (let i = 0; i < 2 && t.hostIndex() !== 2; i++) await t.killHost();
+    await t.ticks(30);
+    expect(t.hostIndex()).toBe(2);
+    const frame = t.sessions[2]?.attach().frame();
+    expect(frame?.latest).toBeNull();
+    expect(frame?.game).toBeNull();
+    expect(t.sessions[2]?.getSnapshot().view?.game).toBeNull();
+  });
+
+  it("a seat that waited still sees the winner and placements at results", async () => {
+    const t = await make(3);
+    await run(t, () => t.sessions[0]?.configure({ endAt: 10 }));
+    await t.disconnect(2);
+    await t.start();
+    await t.reconnect(2);
+    await t.ticks(10);
+    const answer = t.sessions[1]?.attach().act({ type: "add", v: 10 });
+    await t.advance(1500);
+    expect(await answer).toEqual({ outcome: "accepted" });
+    const waiting = t.sessions[2]?.getSnapshot();
+    expect(waiting?.phase).toBe("ended");
+    expect(waiting?.view?.seat).toBeNull();
+    expect(waiting?.view?.result).not.toBeNull();
+    expect(waiting?.view?.result).toEqual(t.sessions[0]?.getSnapshot().view?.result);
+  });
+
+  it("a press replaced before the next control sample is still sent once", async () => {
+    const t = await make();
+    await t.start();
+    await t.ticks(3);
+    for (const player of [0, 1]) {
+      t.setControls(player, { dx: 1 }, { x: 0, y: 0, aim: 0 });
+      t.setControls(player, { dx: 0 }); // released before any sample was taken
+    }
+    await t.ticks(6);
+    expect(host(t).game.x.map((v) => v >= 1000)).toEqual([true, true]);
+  });
+
+  it("held controls do not cross into the next round", async () => {
+    const t = await make();
+    await run(t, () => t.sessions[0]?.configure({ endAt: 10 }));
+    await t.start();
+    t.setControls(1, { dx: 1 });
+    await t.ticks(5);
+    const answer = t.sessions[1]?.attach().act({ type: "add", v: 10 });
+    await t.advance(1500);
+    expect(await answer).toEqual({ outcome: "accepted" });
+    await t.backToLobby();
+    await t.start();
+    await t.ticks(60);
+    expect(host(t).game.x).toEqual([0, 0]);
   });
 
   it("plays a second round after the first ended; leftovers of round one do nothing", async () => {

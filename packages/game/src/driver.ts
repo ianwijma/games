@@ -98,7 +98,7 @@ export interface PlayDriver<P, Slice, C> {
   isOver(play: P): boolean;
   /**
    * What `viewer` gets inside the session's view messages (`null` viewer = spectator). Turn:
-   * the game's `view`. Real-time: null; its game data travels on the driver's own messages.
+   * the game's `view`. Real-time: only the round's result (or null); its game data travels on the driver's own messages.
    */
   view(play: P, viewer: PlayerId | null): Json | null;
   /**
@@ -127,6 +127,11 @@ export interface DriverContext<P> {
   phase(): Phase | null;
   /** The round's players in seat order (the lobby list outside a round). */
   players(): LobbyPlayer[];
+  /**
+   * What `PlayDriver.view` last returned for this device, from the session's own view message (the
+   * same for every room member, also one that is not in the round). Null before the first view.
+   */
+  shared(): Json | null;
   /** Relay clock estimate, ms. */
   serverNow(): number;
   /** Sends on the room. Messages must not use `k: "act"`, `k: "view"` or `k: "ack"` (the session's own). */

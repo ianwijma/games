@@ -44,6 +44,14 @@ Changing an exported type here changes every real-time game.
 - `PlayDriver.roundOf(play)` puts the round id in every view message, so a device that was
   away across back to lobby and a new Start sees a different round and calls `live.phase` again.
 - Round id = `seq` of the Start commit.
+- A live driver's view body is the same for everyone; each peer's `ack`/`rej` travel as separate
+  `k: "ack"` entries placed before the body in `out`, so a recipient raises its action counter
+  before the body flushes its queued actions. Answers (`acks`, `rejects`) of seats the relay has
+  removed are pruned before every commit.
+- `PlayDriver.view` of the real-time driver carries only the round's result (null while it runs),
+  so a seat that waits for the next lobby sees the same results. `DriverContext.shared()` reads it.
+- `viewOutgoing(driver, state, seq, me, peerIds, split)` builds the `out` of a commit; it is also
+  what size checks use (`realtimeCommitMessage` in `@games/realtime/testing`).
 
 ## Constants (`types.ts`)
 
@@ -101,6 +109,16 @@ Checks:
   a reload, so the host can tell new from late.
 - A guest applies each batch number once, in order. A gap sends `rf`.
 - Both `x` values clear effects; only `x: 1` sets `frame.restored`.
+- Controls carry `z: 1` when they are the neutral stand-in sent while input is off; the simulation
+  then reports `TickInput.fresh: false`. `fresh` is also false for an expired, missing or
+  disconnected sample, so a game can tell "aim 0" from "no sample".
+- Gameplay broadcasts (`s`, `b`, `f` at Start) go to the round's seats only; a seat that waits for
+  the next lobby gets none, keeps no round copy, and its frames are empty.
+- A seat gets at most one requested full game a second (a join or rejoin is always served);
+  requests that arrive while the worker is copying share that copy.
+- `setControls` with a shot latches it: the next control sample sends it once even if the board
+  already replaced it. Held controls and the latch are cleared on every round change, restore,
+  end and link change.
 
 ## Page ⇄ simulation (`worker.ts`)
 

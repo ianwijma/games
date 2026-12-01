@@ -81,6 +81,8 @@ interface InputState {
   mx: number;
   my: number;
   fire: boolean;
+  /** A press happened since the last frame, even if it is already released: one shot is owed. */
+  fireLatch: boolean;
   /** Mouse pointer in canvas pixels, or null. */
   pointer: { x: number; y: number } | null;
   /** Stick aim in radians, or null. */
@@ -186,6 +188,7 @@ export function Board(props: BoardProps) {
       mx: 0,
       my: 0,
       fire: false,
+      fireLatch: false,
       pointer: null,
       aimFixed: null,
       assist: false,
@@ -293,6 +296,7 @@ export function Board(props: BoardProps) {
       },
       fire(on) {
         inp.fire = on;
+        if (on) inp.fireLatch = true;
       },
       command,
       tap: doTap,
@@ -310,6 +314,7 @@ export function Board(props: BoardProps) {
       inp.mx = 0;
       inp.my = 0;
       inp.fire = false;
+      inp.fireLatch = false;
       sent = { ...NEUTRAL_CONTROLS, aim: inp.lastAim };
       propsRef.current.handle.setControls(sent);
     };
@@ -426,6 +431,7 @@ export function Board(props: BoardProps) {
       let firedTick = -1;
       let firedSince = 0;
       let nextLocalShot = 0;
+      let roundSeen = propsRef.current.view.round;
 
       const updateMarks = (frame: Frame, scene: Scene, on: boolean): void => {
         let n = 0;
@@ -529,9 +535,17 @@ export function Board(props: BoardProps) {
         last.scene = scene;
 
         // Controls.
+        // A new round or a restored game starts from nothing: send the real state again.
+        if (frame.restored || p.view.round !== roundSeen) {
+          roundSeen = p.view.round;
+          sent = null;
+        }
         if (on) {
           const send = inp.aimed ? aim : ownKnown ? ownRow.aim : aim;
-          const c: Controls = { x: inp.mx, y: inp.my, aim: send, fire: inp.fire };
+          // A press and release between two frames still fires once (the latch is read here).
+          const firing = inp.fire || inp.fireLatch;
+          inp.fireLatch = false;
+          const c: Controls = { x: inp.mx, y: inp.my, aim: send, fire: firing };
           const s = sent;
           const changed =
             !s ||
@@ -544,7 +558,7 @@ export function Board(props: BoardProps) {
             sent = c;
           }
           // Your shot shows at once: tracer and recoil, approximated from the weapon table.
-          if (inp.fire && ownSeat !== null && pos && ownKnown && ownRow.alive && !ownRow.gliding) {
+          if (firing && ownSeat !== null && pos && ownKnown && ownRow.alive && !ownRow.gliding) {
             const spec2 = ownRow.gun >= 0 ? GUNS[ownRow.gun] : undefined;
             if (latest.tick !== firedTick) {
               firedTick = latest.tick;

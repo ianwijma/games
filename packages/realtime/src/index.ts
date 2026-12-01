@@ -13,6 +13,7 @@ export {
   type RealtimeStats,
   type RealtimeView,
   type ReceivedSnapshot,
+  roundViewOf,
   type SpectateInfo,
   type Visibility,
 } from "./client";

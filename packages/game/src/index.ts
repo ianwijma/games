@@ -9,6 +9,12 @@ export {
   type SessionGame,
   turnDriver,
 } from "./driver";
+export {
+  MAX_REJECTS,
+  type RejectedAction,
+  type SessionState,
+  viewOutgoing,
+} from "./engine";
 export { createRandom, type Random } from "./random";
 export {
   createSession,

@@ -6,18 +6,10 @@ import { GameError } from "@games/game";
 import { defineRealtimeGame } from "@games/realtime";
 import { hopOff } from "./rules/dropin";
 import { canReload, startReload } from "./rules/guns";
-import { applyUse, dropSlot, emitInventory, pickUp, swapSlots } from "./rules/loot";
+import { applyUse, claimPickUp, dropSlot, emitInventory, swapSlots } from "./rules/loot";
 import { checkSwing, swing } from "./rules/melee";
 import { parseAction, parseControls } from "./rules/parse";
-import {
-  leave,
-  leaveAll,
-  resultOf,
-  settle,
-  setupRound,
-  spectateOf,
-  stepRound,
-} from "./rules/round";
+import { leave, leaveAll, resultOf, setupRound, spectateOf, stepRound } from "./rules/round";
 import { applyEventTo, createScratchFor, predictFrom, snapshotOf } from "./rules/sync";
 import {
   type Action,
@@ -68,12 +60,14 @@ export const game = defineRealtimeGame<State, Controls, Action, Config, Snapshot
       }
       case "melee": {
         checkSwing(state, seat, ctx.tick);
+        // Only marks the damage: knock-outs are settled once per tick (end of the next `tick`), so
+        // a second swing, shot or the lid in the same tick still counts for the tie-break.
         swing(state, scratch, seat, ctx.tick, ctx.timing);
-        settle(state, ctx);
         break;
       }
       case "pickUp":
-        pickUp(state, ctx, seat, action.loot, action.slot);
+        // Checked now, taken at the start of the next tick together with the other claims.
+        claimPickUp(state, scratch, seat, action.loot, action.slot);
         break;
       case "swap":
         swapSlots(state, ctx, seat, action.a, action.b);

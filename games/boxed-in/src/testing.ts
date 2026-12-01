@@ -88,6 +88,7 @@ export function createRig(players: number, options: RigOptions = {}): Rig {
         player,
         seat,
         controls: controls[seat] ?? NEUTRAL_CONTROLS,
+        fresh: controls[seat] !== undefined,
         shots: [],
         connected: !rig.disconnected.has(seat),
       }));

@@ -66,6 +66,8 @@ export type PageToSim =
       /** Raw; the simulation runs `parseControls`. */
       controls: unknown;
       shot?: ShotTiming;
+      /** True when `controls` is the page's neutral stand-in (input off), not the player's sample. */
+      standIn?: boolean;
     }
   /** An action that passed the wire checks. The simulation judges it, or answers a repeat. */
   | { t: "action"; player: PlayerId; n: number; action: unknown; shot?: ShotTiming }

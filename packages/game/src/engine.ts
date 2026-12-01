@@ -1,4 +1,4 @@
-import type { Json, PeerId, PeerInfo } from "@games/protocol";
+import type { Json, Outgoing, PeerId, PeerInfo } from "@games/protocol";
 import type { PlayDriver, SessionGame } from "./driver";
 import { createRandom } from "./random";
 import {
@@ -80,6 +80,16 @@ export function initialState<S, C>(game: SessionGame<C>, rng: number): SessionSt
  */
 export const OWNER_GRACE_MS = 15_000;
 
+/** Forgets the action answers of seats the relay has removed, so a checkpoint cannot grow with turnover. */
+export function pruneAnswers<S, C>(
+  state: Pick<SessionState<S, C>, "acks" | "rejects">,
+  peers: readonly PeerInfo[],
+) {
+  const ids = new Set(peers.map((p) => p.id));
+  for (const id of Object.keys(state.acks ?? {})) if (!ids.has(id)) delete state.acks[id];
+  for (const id of Object.keys(state.rejects ?? {})) if (!ids.has(id)) delete state.rejects[id];
+}
+
 /**
  * Brings the player list and owner in line with who is in the room. Mutates `state`.
  *
@@ -93,6 +103,7 @@ export function reconcile<S, C>(
   now: number,
 ) {
   const byId = new Map(peers.map((p) => [p.id, p]));
+  pruneAnswers(state, peers);
   if (state.phase === "lobby") {
     const before = new Map(state.players.map((p) => [p.id, p]));
     state.players = [...peers]
@@ -264,6 +275,47 @@ export function ackMessage<S, C>(
   const ack = state.acks[peer] ?? 0;
   const rej = state.rejects?.[peer] ?? [];
   return ack === 0 && rej.length === 0 ? null : { k: "ack", seq, ack, rej };
+}
+
+/**
+ * The view messages of one commit, for every peer but `me`. Peers whose view is identical share one
+ * Outgoing: a per-peer copy of the player list would make a commit grow with the square of the
+ * player count. With `split` (a live driver) the body is the same for all and each peer's ack/rej
+ * travel as separate small entries (only for peers that have something to learn); they go first,
+ * so a recipient raises its action counter before the body flushes its queued actions. Turn games
+ * keep one message per distinct view: their views can differ (hidden hands), and are never merged.
+ */
+export function viewOutgoing<S, Sl, C>(
+  driver: PlayDriver<S, Sl, C>,
+  next: SessionState<S, C>,
+  seq: number,
+  me: PeerId | null,
+  peerIds: readonly PeerId[],
+  split: boolean,
+): Outgoing[] {
+  const others = peerIds.filter((id) => id !== me);
+  const groups = new Map<string, { to: string[]; d: Json }>();
+  const acks: Outgoing[] = [];
+  for (const id of others) {
+    const full = viewMessage(driver, next, seq, id);
+    const d = (split ? { ...full, ack: 0, rej: [] } : full) as unknown as Json;
+    const key = JSON.stringify(d);
+    const group = groups.get(key);
+    if (group) group.to.push(id);
+    else groups.set(key, { to: [id], d });
+    const answer = split ? ackMessage(next, seq, id) : null;
+    if (answer) acks.push({ to: id, d: answer as unknown as Json });
+  }
+  const out: Outgoing[] = [...groups.values()].map((g) => ({
+    to:
+      g.to.length === others.length && g.to.length > 1
+        ? "all"
+        : g.to.length === 1
+          ? (g.to[0] as string)
+          : g.to,
+    d: g.d,
+  }));
+  return [...acks, ...out];
 }
 
 export function viewMessage<S, Sl, C>(

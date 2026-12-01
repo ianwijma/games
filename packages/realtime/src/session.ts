@@ -56,6 +56,8 @@ import { inProcessSimulation, type SimToPage, type SimulationPort } from "./work
 const WAITING_AFTER_MS = 1000;
 /** A control sample stamped further than this into the future is dropped. */
 const FUTURE_SLACK_MS = 500;
+/** A seat gets at most one full game this often, however often it asks. */
+const FULL_MIN_GAP_MS = 1000;
 /** How often the host refreshes the simulation's relay-clock offset. */
 const CLOCK_EVERY_MS = 1000;
 
@@ -82,6 +84,21 @@ function documentVisibility(): Visibility {
       return () => doc.removeEventListener("visibilitychange", listener);
     },
   };
+}
+
+/**
+ * What the session's own view message carries of a round, the same for every room member: the
+ * result once there is one, else null. Exported so size checks can build the real commit envelope.
+ */
+export function roundViewOf<State>(
+  definition: Pick<
+    RealtimeGameDefinition<State, never, never, never, never, never, never>,
+    "result"
+  >,
+  play: RoundState<State>,
+): Json | null {
+  const result = definition.result(play.game);
+  return result ? json({ winner: result.winner, placements: result.placements }) : null;
 }
 
 /** One simulation run on this device (a host term). */
@@ -177,7 +194,9 @@ export function createRealtimeSession<
       };
     },
     isOver: () => false,
-    view: () => null,
+    // The only thing every room member learns from the session's own view: how the round ended,
+    // so a seat that waited for the next lobby sees the same results (null while the round runs).
+    view: (play) => roundViewOf(definition, play),
     roundOf: (play) => play.round,
     live(ctx) {
       const built = makeLive(ctx);
@@ -231,11 +250,22 @@ export function createRealtimeSession<
     let held: { controls: Controls; shot?: Muzzle; timing?: ShotTiming } = {
       controls: definition.neutralControls,
     };
+    /**
+     * A fire sample the board set since the last control sample: it is sent once even when the board
+     * has already replaced it (a press and release between two samples is still one shot).
+     */
+    let latched: { controls: Controls; shot: Muzzle; timing: ShotTiming } | null = null;
+    /** Held controls never cross a round, a restore, an end or a link change. */
+    const clearHeld = () => {
+      held = { controls: definition.neutralControls };
+      latched = null;
+    };
     let roundResult: RealtimeResult | null = null;
     let followed: PlayerId | null = null;
     let followOrder: PlayerId[] = [];
     let viewCache: RealtimeView<State> | null = null;
     let viewDirty = true;
+    let sharedSeen: Json | null = null;
     let lastHere = Number.NEGATIVE_INFINITY;
     let lastClock = Number.NEGATIVE_INFINITY;
 
@@ -251,6 +281,8 @@ export function createRealtimeSession<
     const actionTimes = new Map<PlayerId, number[]>();
     const fullFor = new Set<PlayerId>();
     let fullInflight = false;
+    /** When each seat's last full-game request was accepted (see `requestFull`). */
+    const fullAt = new Map<PlayerId, number>();
     const commitTicks = new Map<number, number>();
     /** Saves sent and not yet confirmed, by commit seq. Survives `stopRun`: a late confirmation still counts. */
     const sentSaves = new Map<number, Round>();
@@ -344,9 +376,20 @@ export function createRealtimeSession<
       );
     };
 
+    /**
+     * Who gameplay broadcasts go to: the round's seats only (a seat that waits for the next lobby
+     * must never see positions). "all" when everyone else in the room is a seat, null when nobody is.
+     */
+    const audience = (r: Run): "all" | PlayerId[] | null => {
+      const others = (ctx.room()?.peers ?? []).filter((p) => p.id !== me());
+      const seated = others.filter((p) => r.seats.has(p.id));
+      if (seated.length === 0) return null;
+      return seated.length === others.length ? "all" : seated.map((p) => p.id);
+    };
+
     /** Sends a full game unless the whole encoded message is over the limit. `bytes`: the state's JSON size. */
     const sendFull = (
-      to: PlayerId | "all",
+      to: PlayerId | PlayerId[] | "all",
       state: Round,
       restore: boolean,
       bytes: number | undefined,
@@ -424,7 +467,8 @@ export function createRealtimeSession<
           if (r.first) {
             r.first = false;
             latest = state;
-            const sent = sendFull("all", state, r.restore, message.bytes);
+            const to = audience(r);
+            const sent = to === null ? false : sendFull(to, state, r.restore, message.bytes);
             ready.clear();
             for (const peer of ctx.room()?.peers ?? []) {
               if (sent && peer.connected && peer.id !== me() && r.seats.has(peer.id)) {
@@ -452,7 +496,8 @@ export function createRealtimeSession<
             a: message.acks,
             d: message.snapshot as Snapshot,
           };
-          ctx.send("all", json(m), "volatile");
+          const to = audience(r);
+          if (to !== null) ctx.send(to, json(m), "volatile");
           if (stats) keep(stats.snapshots, [message.tick, wall()]);
           guestSnapshot(m);
           return;
@@ -466,7 +511,8 @@ export function createRealtimeSession<
             ev: message.events as [number, Event][],
             v: message.verdicts,
           };
-          ctx.send("all", json(m), "reliable");
+          const to = audience(r);
+          if (to !== null) ctx.send(to, json(m), "reliable");
           guestBatch(m);
           return;
         }
@@ -533,6 +579,7 @@ export function createRealtimeSession<
         at: t,
         controls: d.c,
         ...(validShot(d.s) && { shot: d.s }),
+        ...(d.z === 1 && { standIn: true }),
       });
     };
 
@@ -556,8 +603,14 @@ export function createRealtimeSession<
     };
 
     /** One full-game copy to one device; repeated requests are merged into one answer. */
-    const requestFull = (from: PlayerId) => {
+    const requestFull = (from: PlayerId, force = false) => {
       if (!ctx.isHost() || !roundSeats().has(from)) return;
+      // A guest that keeps asking gets one full game a second at most (each is a 32 KB copy and a
+      // reliable send, paid from the host's relay allowance). It asks again while it still waits.
+      const t = now();
+      const last = fullAt.get(from);
+      if (!force && last !== undefined && t - last < FULL_MIN_GAP_MS) return;
+      fullAt.set(from, t);
       if (run) {
         fullFor.add(from);
         if (!fullInflight) {
@@ -580,7 +633,10 @@ export function createRealtimeSession<
       from === hostId() && e === ctx.epoch() && ctx.status() === "connected" && roundPhase();
 
     function guestFull(state: Round, restore: boolean) {
+      // A seat that waits for the next lobby keeps no copy of the round: nothing gameplay on its handle.
+      if (mySeat() === null) return;
       if (stats) keep(stats.fulls, { at: wall(), restore });
+      if (restore || replica.game?.round !== state.round) clearHeld();
       replica.install(state, restore);
       needFull = false;
       hostChanged = false;
@@ -595,7 +651,7 @@ export function createRealtimeSession<
 
     function guestSnapshot(m: SnapshotMessage<Snapshot>) {
       const game = replica.game;
-      if (needFull || !game || m.r !== game.round) return;
+      if (needFull || !game || m.r !== game.round || mySeat() === null) return;
       if (!isInt(m.t) || !Array.isArray(m.a)) return;
       lastHostMsg = now();
       replica.snapshot(m, now());
@@ -603,7 +659,7 @@ export function createRealtimeSession<
 
     function guestBatch(m: BatchMessage<Event>) {
       const game = replica.game;
-      if (needFull || !game || m.r !== game.round) return;
+      if (needFull || !game || m.r !== game.round || mySeat() === null) return;
       lastHostMsg = now();
       const id = me();
       const result = replica.batch(m, (v) => {
@@ -636,10 +692,14 @@ export function createRealtimeSession<
       const id = me();
       if (!game || id === null) return;
       const enabled = inputEnabled();
-      const controls = enabled ? held.controls : definition.neutralControls;
-      const muzzle = enabled ? held.shot : undefined;
+      // A latched fresh press goes out as this sample (the next sample carries the held controls).
+      const fresh = enabled ? latched : null;
+      latched = null;
+      const source = fresh ?? held;
+      const controls = enabled ? source.controls : definition.neutralControls;
+      const muzzle = enabled ? source.shot : undefined;
       // Resent with every sample while held, always with the pair captured when the shot was set.
-      const timing = muzzle ? (held.timing ?? replica.timing(muzzle, now())) : undefined;
+      const timing = muzzle ? (source.timing ?? replica.timing(muzzle, now())) : undefined;
       const n = ++controlN;
       const t = ctx.serverNow();
       replica.noteSample(n, controls);
@@ -652,6 +712,7 @@ export function createRealtimeSession<
           at: t,
           controls,
           ...(timing && { shot: timing }),
+          ...(!enabled && { standIn: true }),
         });
       } else if (!ctx.isHost()) {
         ctx.send(
@@ -666,6 +727,7 @@ export function createRealtimeSession<
             f: inFront() ? 1 : 0,
             c: controls,
             ...(timing && { s: timing }),
+            ...(!enabled && { z: 1 }),
           }),
           "volatile",
         );
@@ -778,6 +840,8 @@ export function createRealtimeSession<
       tracks.clear();
       fronts.clear();
       actionTimes.clear();
+      fullAt.clear();
+      clearHeld();
     };
 
     const live: LiveDriver<Round, RealtimeView<State>> = {
@@ -842,6 +906,7 @@ export function createRealtimeSession<
           ready.delete(id);
           fronts.delete(id);
           fullFor.delete(id);
+          fullAt.delete(id);
           r?.port.post({ t: "connected", player: id, connected: false });
         } else if (ev === "leave" || ev === "kick") {
           ready.delete(id);
@@ -854,9 +919,9 @@ export function createRealtimeSession<
           tracks.delete(id);
           r.port.post({ t: "connected", player: id, connected: false });
           if (peer.connected) r.port.post({ t: "connected", player: id, connected: true });
-          requestFull(id);
+          requestFull(id, true);
         } else if (ctx.phase() === "ended") {
-          requestFull(id);
+          requestFull(id, true);
         }
       },
 
@@ -965,6 +1030,12 @@ export function createRealtimeSession<
       snapshot() {
         const phase = ctx.phase();
         if (phase === null || phase === "lobby") return null;
+        // At results the view also depends on the session's shared result, which arrives apart.
+        const shared = phase === "ended" ? ctx.shared() : null;
+        if (shared !== sharedSeen) {
+          sharedSeen = shared;
+          viewDirty = true;
+        }
         if (viewDirty || viewCache === null) {
           viewCache = buildView();
           viewDirty = false;
@@ -981,6 +1052,20 @@ export function createRealtimeSession<
         actions.close();
       },
     };
+
+    /** The final result from the session's view, for every room member; only at the results screen. */
+    function sharedResult(): RealtimeResult | null {
+      if (ctx.phase() !== "ended") return null;
+      const v = ctx.shared();
+      if (
+        !isRec(v) ||
+        !Array.isArray(v.placements) ||
+        !v.placements.every((p) => typeof p === "string")
+      )
+        return null;
+      if (v.winner !== null && typeof v.winner !== "string") return null;
+      return { winner: v.winner as PlayerId | null, placements: v.placements as PlayerId[] };
+    }
 
     function buildView(): RealtimeView<State> {
       const seat = mySeat();
@@ -1002,7 +1087,7 @@ export function createRealtimeSession<
         round: game?.round ?? 0,
         seat,
         game: seat === null ? null : game,
-        result: seat === null ? null : roundResult,
+        result: roundResult ?? sharedResult(),
         overlay: seat === null ? null : overlay,
         inputEnabled: inputEnabled(),
         spectate,
@@ -1036,6 +1121,8 @@ export function createRealtimeSession<
         setControls(controls, shot) {
           if (!attached) return;
           held = { controls, ...(shot && { shot, timing: shotTiming(shot) }) };
+          // `shot` is only given with a firing sample: keep the newest until a sample consumed it.
+          if (shot && held.timing) latched = { controls, shot, timing: held.timing };
         },
         act(action, shot): Promise<ActionAnswer> {
           if (!attached || disposed || mySeat() === null || !playingPhase()) {
@@ -1045,6 +1132,20 @@ export function createRealtimeSession<
         },
         frame() {
           const at = frozenAt ?? now();
+          if (mySeat() === null) {
+            // Waits for the next lobby: no positions, no round copy, no effects.
+            sink.events = [];
+            sink.restored = false;
+            return {
+              now: now(),
+              latest: null,
+              shown: null,
+              predicted: null,
+              events: [],
+              restored: false,
+              game: null,
+            };
+          }
           const f = replica.frame(sink, at, mySeat(), inputEnabled());
           shownLast = f.shown;
           if (stats) {
@@ -1074,7 +1175,7 @@ export function createRealtimeSession<
           attached = false;
           replica.sinks.delete(sink);
           if (replica.sinks.size === 0) {
-            held = { controls: definition.neutralControls };
+            clearHeld();
             if (!disposed && mySeat() !== null && replica.game && !needFull) sendControls();
           }
         },
