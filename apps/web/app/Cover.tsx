@@ -104,7 +104,64 @@ function TicTacToeCover() {
   );
 }
 
+/** A cardboard box lid with a few round tokens dropping in, in the game's Punchboard style. */
+function BoxedInCover() {
+  const token = (x: number, y: number, fill: string) => (
+    <g transform={`translate(${x} ${y})`}>
+      <circle cx="3" cy="4" r="13" fill="#000" opacity="0.28" />
+      <circle r="13" fill="#f7f0e1" stroke="#d8cba9" strokeWidth="1" />
+      <circle r="10" fill={fill} />
+      <circle cx="-3" cy="-3" r="3" fill="#fff" opacity="0.4" />
+    </g>
+  );
+  return (
+    <svg className="cover-art" viewBox="0 0 160 120" aria-hidden="true" focusable="false">
+      <rect x="29" y="32" width="108" height="76" rx="6" fill="#000" opacity="0.28" />
+      <rect
+        x="26"
+        y="28"
+        width="108"
+        height="76"
+        rx="6"
+        fill="#b98a55"
+        stroke="#8d6638"
+        strokeWidth="2"
+      />
+      <rect x="34" y="36" width="92" height="60" rx="3" fill="#a77a48" />
+      <path d="M26 40 H134" stroke="#8d6638" strokeWidth="2" />
+      <g fill="none" stroke="#f7f0e1" strokeWidth="2.4" strokeLinecap="round" strokeDasharray="1 6">
+        <rect x="40" y="46" width="80" height="42" rx="2" />
+      </g>
+      {token(62, 66, "#2b7fd4")}
+      {token(92, 60, "#e0562f")}
+      {token(100, 82, "#2e9d57")}
+      <rect
+        x="52"
+        y="14"
+        width="56"
+        height="20"
+        rx="3"
+        fill="#f7f0e1"
+        stroke="#d8cba9"
+        strokeWidth="1"
+      />
+      <text
+        x="80"
+        y="28.5"
+        textAnchor="middle"
+        fontSize="12"
+        fontWeight={900}
+        fill={INK}
+        style={{ fontFamily: "var(--font-ui)" }}
+      >
+        Boxed In
+      </text>
+    </svg>
+  );
+}
+
 const COVERS: Record<Slug, { color: string; art: () => ReactNode }> = {
+  "boxed-in": { color: "#7a5a3a", art: BoxedInCover },
   ohno: { color: "#c44a32", art: OhnoCover },
   "tic-tac-toe": { color: "#3f8fd9", art: TicTacToeCover },
 };

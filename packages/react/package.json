@@ -15,6 +15,7 @@
   "dependencies": {
     "@games/game": "*",
     "@games/net": "*",
+    "@games/protocol": "*",
     "@games/realtime": "*",
     "@games/relay-core": "*",
     "react": "19.3.1"

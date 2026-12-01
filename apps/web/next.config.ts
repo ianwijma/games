@@ -8,6 +8,8 @@ const config: NextConfig = {
   // transitive ones).
   transpilePackages: [
     "@games/react",
+    "@games/boxed-in",
+    "@games/realtime",
     "@games/tic-tac-toe",
     "@games/ohno",
     "@games/game",

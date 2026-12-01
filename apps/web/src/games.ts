@@ -1,14 +1,14 @@
-import type { GameModule } from "@games/react";
+import type { AnyGameModule } from "@games/react";
 import { catalog, type Slug } from "./catalog";
 
-// biome-ignore lint/suspicious/noExplicitAny: the registry holds games of every shape
-type AnyModule = GameModule<any, any, any, any>;
+type AnyModule = AnyGameModule;
 
 /**
  * The registry: how to load each game in `catalog.ts`. Import this only from client components.
  * Every game has its own dynamic import, so its code lives in its own chunk.
  */
 const loaders: Record<Slug, () => Promise<AnyModule>> = {
+  "boxed-in": () => import("@games/boxed-in").then((m) => m.boxedIn),
   ohno: () => import("@games/ohno").then((m) => m.ohno),
   "tic-tac-toe": () => import("@games/tic-tac-toe").then((m) => m.ticTacToe),
 };

@@ -1,5 +1,6 @@
-/** Rules only for now; the Board and the game module are added by the client tasks. */
+export { DemoBoard } from "./Board";
 export { game } from "./game";
+export { boxedIn } from "./module";
 export { board } from "./rules/board";
 export { type DropPath, type MapData, type Rect, type Town, testMap } from "./rules/map";
 export { parseAction, parseControls } from "./rules/parse";

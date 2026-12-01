@@ -31,8 +31,10 @@ export interface SeatRow {
   /** Active gun kind code (0..4), or -1 for none. */
   gun: number;
   rulebook: boolean;
-  /** Rounds in the active magazine, or null while the snapshot does not carry it. */
+  /** Rounds in the active magazine, or null when the row does not carry it. */
   mag: number | null;
+  /** The shared ammo reserve, or null when the row does not carry it. */
+  ammo: number | null;
 }
 
 export function newSeatRow(): SeatRow {
@@ -48,6 +50,7 @@ export function newSeatRow(): SeatRow {
     gun: -1,
     rulebook: false,
     mag: null,
+    ammo: null,
   };
 }
 
@@ -70,8 +73,8 @@ export function readRow(s: Snapshot, seat: number, out: SeatRow): boolean {
   out.reloading = (flags & FLAG.reloading) !== 0;
   out.gun = ((flags >> 3) & 7) - 1;
   out.rulebook = (flags & FLAG.rulebook) !== 0;
-  // The per-seat magazine count is being added to the snapshot; decode it here when it lands.
-  out.mag = null;
+  out.mag = typeof row[6] === "number" ? row[6] : null;
+  out.ammo = typeof row[7] === "number" ? row[7] : null;
   return true;
 }
 

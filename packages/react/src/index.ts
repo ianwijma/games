@@ -2,6 +2,7 @@ export { CardBack, Logo } from "./brand";
 export { cleanCodeInput, inviteLink, parseCode } from "./code";
 export { GameOver } from "./GameOver";
 export { GameShell } from "./GameShell";
+export { SOUND_KEY, type SoundStore, soundStore, useSound } from "./sound";
 export {
   type AnyGameModule,
   type GameModule,

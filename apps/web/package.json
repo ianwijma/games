@@ -9,10 +9,12 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@games/boxed-in": "*",
     "@games/game": "*",
     "@games/net": "*",
     "@games/ohno": "*",
     "@games/react": "*",
+    "@games/realtime": "*",
     "@games/tic-tac-toe": "*",
     "next": "16.4.6",
     "react": "19.3.1",

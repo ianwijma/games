@@ -669,6 +669,18 @@ input.code {
   max-width: 640px;
   margin: 0 auto;
 }
+/* A real-time board: covers the whole screen, safe areas included, with no table chrome around it. */
+.rt-board {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  background: var(--room, #1a1411);
+}
 .paper.narrow {
   width: min(100%, 440px);
   margin: 0 auto;

@@ -103,10 +103,16 @@ function ready(src: CanvasImageSource | undefined): src is CanvasImageSource {
   return true;
 }
 
-/** Is this wall a building (roof) rather than cover? */
+/** Is this wall a building (roof) rather than cover? A wall without a kind is a building. */
 export function isBuilding(r: Rect): boolean {
-  return Math.min(r.w, r.h) >= 4;
+  return (r.kind ?? "building") === "building";
 }
+
+/** Tint laid over the cover sprite of a kind, so a hedge and a low wall differ from a crate. */
+const COVER_TINT: Partial<Record<NonNullable<Rect["kind"]>, string>> = {
+  hedge: "rgba(62,140,70,0.6)",
+  lowwall: "rgba(255,250,240,0.4)",
+};
 
 const DASH: number[] = [0.5, 0.4];
 const NO_DASH: number[] = [];
@@ -293,6 +299,11 @@ export function createRenderer(
       const dh = (ch / cell) * r.h;
       for (let j = 0; j < ny; j++) {
         for (let i = 0; i < nx; i++) g.drawImage(r.c, w.x + i * cw, w.y + j * ch, dw, dh);
+      }
+      const tint = w.kind ? COVER_TINT[w.kind] : undefined;
+      if (tint) {
+        g.fillStyle = tint;
+        g.fillRect(w.x, w.y, w.w, w.h);
       }
     }
   }
