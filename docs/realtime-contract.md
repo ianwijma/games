@@ -39,11 +39,22 @@ Changing an exported type here changes every real-time game.
   next host's takeover commit. These carry no per-peer `ack` entries.
 - During play the checkpoint keeps only `LIVE_MAX_REJECTS` (1) refused session action per peer
   (`MAX_REJECTS` otherwise): that is what keeps the worst legal commit (20 names of 32 three-byte
-  characters) at 30,204 bytes. A retry whose refusal was trimmed learns "accepted" for an action
-  that did nothing; only lobby actions sent during play can be affected.
-- The session's `@lobby` command carries the round id it was issued in (`r` on the `act`
-  message). The host refuses it (`GameError`, "That round is already over") when it now runs
-  another round, so a retry after the relay was restored cannot abort a round its sender never saw.
+  characters) at 30,204 bytes. To make one kept refusal enough, a guest has at most one session
+  command (`@ready`, `@config`, `@start`, `@lobby`) outstanding while its confirmed view is
+  "playing": the next is sent only after the previous was answered (in order, retries included),
+  so a refused command is never reported as accepted.
+- The session's `@lobby` command carries the round id of the confirmed view the UI shows (`r` on
+  the `act` message), never the host state's round (a host just promoted after a relay rollback
+  can run another one). The host refuses it (`GameError`, "That round is already over") when it
+  now runs another round, so neither a retry nor a click before the takeover is confirmed can
+  abort a round its sender never saw.
+- A live driver's takeover commit carries no `out`: the roster view and the per-peer `ack`
+  entries follow it as separate reliable messages, acks first, then the body (as for roster
+  changes during play), so it is as small as a periodic commit (30,202 bytes in the worst case,
+  tested under 31,000). Turn-based takeover stays one atomic commit.
+- At results a host that took over sends the authoritative final game (`f`, `x: 1`) to the
+  round's connected seats; a guest's results check needs a copy of the round the result belongs
+  to (`DriverContext.round()`), else it asks for a full game.
 - `live.host` runs before the session's takeover commit; the session then saves `live.save()`.
 - `SessionSnapshot.view` is `live.snapshot()` when a live part exists.
 - `DriverContext.commit(play, out?)` saves during play (no `realtimePhase`). `commitOverhead(out?)`

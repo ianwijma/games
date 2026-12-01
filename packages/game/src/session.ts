@@ -211,6 +211,17 @@ export function createSessionCore<A, P, Slice, C>(
   const transmit = (entry: Pending) => {
     if (view === null || client.status !== "connected") return;
     if (host === null && client.isHost) return; // host event not processed yet; it flushes afterwards
+    // During live play a guest has one session command outstanding: the checkpoint keeps only the
+    // newest refusal per peer, so two outstanding ones could lose the older one's refusal.
+    if (
+      live !== undefined &&
+      !host &&
+      entry.action.type.startsWith("@") &&
+      view?.v.phase === "playing"
+    ) {
+      const first = pending.find((p) => p.action.type.startsWith("@"));
+      if (first !== entry) return;
+    }
     entry.n ??= ++counter;
     if (host) handleAct(client.me as PlayerId, entry.n, entry.action, entry.round);
     else {
@@ -223,14 +234,11 @@ export function createSessionCore<A, P, Slice, C>(
     }
   };
 
-  /** The round this device is in now (host: its own state; guest: its last view), or null. */
-  const currentRound = (): number | null => {
-    if (host) {
-      const play = host.state.game;
-      return play === null ? null : (driver.roundOf?.(play as P) ?? null);
-    }
-    return view?.v.round ?? null;
-  };
+  /**
+   * The round of the confirmed view the UI shows, or null. The host's own state is deliberately
+   * not used: after a relay rollback it can run another round than the one the user is looking at.
+   */
+  const currentRound = (): number | null => view?.v.round ?? null;
 
   /** `all`: also re-send actions already sent (after a host change or reconnect). */
   const flush = (all: boolean) => {
@@ -344,7 +352,7 @@ export function createSessionCore<A, P, Slice, C>(
       const saved = live.save();
       if (saved !== null) next.game = saved;
     }
-    commit(next);
+    commit(next, { apart: opts.takeover === true && live !== undefined });
   };
 
   /** What a peer's view shows of the session itself; a change during play needs a view of its own. */
@@ -369,7 +377,7 @@ export function createSessionCore<A, P, Slice, C>(
     );
 
   /** Stores `next` as the checkpoint, sends every peer its view, and applies our own locally. */
-  const commit = (next: State): boolean => {
+  const commit = (next: State, opts: { apart?: boolean } = {}): boolean => {
     const h = host;
     const room = client.room;
     const me = client.me;
@@ -377,7 +385,9 @@ export function createSessionCore<A, P, Slice, C>(
     const seq = h.seq + 1;
     const before = h.state.phase;
     pruneAnswers(next, room.peers);
-    const out = viewOut(next, seq);
+    // `apart`: the views follow the commit as reliable messages instead of riding in it (a live
+    // driver's takeover commit already holds the largest save, and the roster would be in it twice).
+    const out = opts.apart ? [] : viewOut(next, seq);
     const realtimePhase =
       driver.mode === "realtime" && (next.phase !== before || next.phase === "lobby")
         ? next.phase
@@ -393,6 +403,9 @@ export function createSessionCore<A, P, Slice, C>(
     syncOwnerAlarm(h);
     // Deep copy: the UI must never hold a reference into the authoritative state.
     h.unconfirmed.push([seq, structuredClone(viewMessage(driver, next, seq, me))]);
+    // Same entries and order as inside a commit: acks first, then the body.
+    if (opts.apart)
+      for (const entry of viewOut(next, seq)) client.send(entry.to, entry.d, "reliable");
     if (next.phase !== before) {
       const round = next.game === null ? null : (driver.roundOf?.(next.game) ?? null);
       notePhase(next.phase, structuredClone(next.game), round);
@@ -539,6 +552,7 @@ export function createSessionCore<A, P, Slice, C>(
     phase: () => host?.state.phase ?? view?.v.phase ?? null,
     players: () => host?.state.players ?? view?.v.players ?? [],
     shared: () => (view?.v.game ?? null) as Json | null,
+    round: () => view?.v.round ?? null,
     serverNow: () => client.serverNow(),
     send: (to, data, channel) => client.send(to, data, channel),
     commit: driverCommit,

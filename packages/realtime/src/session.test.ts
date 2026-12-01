@@ -885,6 +885,93 @@ describe("review fixes (third review)", () => {
   });
 });
 
+describe("review fixes (fourth review)", () => {
+  it("1: Back to lobby is stamped with the round the UI shows, not the round a fresh host restored", async () => {
+    const t = await make(2);
+    await t.start();
+    await t.ticks(10);
+    const file = t.snapshot(); // round A, playing
+    await t.backToLobby();
+    await t.start(); // round B: the owner's confirmed view shows B
+    await t.ticks(10);
+    const roundB = t.game(0)?.round;
+    await t.disconnect(1); // only the owner comes back, so it is named host
+    const release = t.holdConfirmations(); // the takeover confirmation never reaches the owner yet
+    await t.restart({ snapshot: file }); // the owner is promoted host and restores round A
+    expect(t.hostIndex()).toBe(0);
+    expect(t.game(0)?.round).not.toBe(roundB);
+    const owner = t.sessions[0] as NonNullable<(typeof t.sessions)[0]>;
+    const outcome = owner.backToLobby().then(
+      () => "ok",
+      (error: Error) => error.name,
+    );
+    await t.advance(100);
+    await release();
+    await t.advance(3000);
+    expect(await outcome).toBe("GameError");
+    expect(owner.getSnapshot().phase).toBe("playing");
+    const saved = file.rooms[0]?.checkpoint?.state as unknown as { game: RoundState<S> };
+    expect(host(t).round).toBe(saved.game.round);
+  });
+
+  it("2: a guest that kept another round's live board gets the results round's final game from the next host", async () => {
+    // Round A ends, the relay saves its results, round B starts, then the relay is restored to A's
+    // results.
+    const scenario = async () => {
+      const t = await make(3);
+      await t.run(t.sessions[0]?.configure({ endAt: 5 }) as Promise<void>);
+      await t.start();
+      await t.ticks(10);
+      await t.act(t.hostIndex(), { type: "add", v: 10 });
+      await t.ticks(10);
+      expect(t.sessions[0]?.getSnapshot().phase).toBe("ended");
+      const file = t.snapshot(); // results of round A
+      const savedA = file.rooms[0]?.checkpoint?.state as unknown as { game: RoundState<S> };
+      const roundA = savedA.game.round;
+      await t.backToLobby();
+      await t.start(); // round B: every guest holds its live board
+      await t.ticks(10);
+      expect(t.game(0)?.round).not.toBe(roundA);
+      await t.setVisible(2, false); // a hidden tab never asks for a full game itself
+      const undo = [0, 1, 2].map((i) => t.delay(i, "up", 1500)); // all replies come late
+      await t.restart({ snapshot: file });
+      const first = t.hostIndex();
+      await t.killHost(); // the first replacement host is gone before it delivered
+      for (const f of undo) f();
+      await t.advance(20_000);
+      return { t, first, roundA };
+    };
+    const { t, first, roundA } = await scenario();
+    const left = [0, 1, 2].filter((i) => i !== first);
+    for (const i of left) {
+      expect(t.sessions[i]?.getSnapshot().phase).toBe("ended");
+      expect(t.game(i)?.round).toBe(roundA);
+    }
+  });
+
+  it("4: a refused session command is never reported as accepted when the relay restarts before the answers", async () => {
+    const t = await make(2);
+    await t.start();
+    await t.ticks(10);
+    const g = 1 - t.hostIndex();
+    const guest = t.sessions[g] as NonNullable<(typeof t.sessions)[0]>;
+    const undo = t.delay(g, "down", 5000); // the answers are still on the way
+    const outcomes: string[] = [];
+    for (const ready of [false, true]) {
+      void guest.setReady(ready).then(
+        () => outcomes.push("ok"),
+        (error: Error) => outcomes.push(error.name),
+      );
+    }
+    await t.advance(600); // the host handled what reached it and saved
+    const file = t.snapshot();
+    undo();
+    await t.restart({ snapshot: file }); // in-flight answers die with the relay
+    await t.advance(6000);
+    expect(outcomes).toEqual(["GameError", "GameError"]);
+  });
+});
+
 /** Runs a session call to its end, like `table.run`, for calls that return a promise. */
 async function run(t: Table, call: () => Promise<void> | undefined) {
   const pending = call();

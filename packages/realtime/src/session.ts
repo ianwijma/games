@@ -896,8 +896,18 @@ export function createRealtimeSession<
             // A hidden tab that gets the role does nothing; the relay's watchdog moves on.
             if (inFront()) startRun(event.play, true);
           } else {
-            // Results: nothing to simulate; serve the final copy and offer back to lobby.
+            // Results: nothing to simulate; serve the final copy and offer back to lobby. The
+            // round's connected seats get the authoritative final game now: a guest may still
+            // hold the live board of another round and would not ask.
             guestFull(clone(event.play), true);
+            const seats = new Set(event.play.seats);
+            const to = (ctx.room()?.peers ?? [])
+              .filter((p) => p.connected && p.id !== me() && seats.has(p.id))
+              .map((p) => p.id);
+            if (to.length > 0) {
+              const bytes = new TextEncoder().encode(JSON.stringify(event.play)).length;
+              if (sendFull(to, event.play, true, bytes)) for (const id of to) ready.add(id);
+            }
           }
         } else if (inRound) {
           latest = null;
@@ -1055,7 +1065,13 @@ export function createRealtimeSession<
             if (play && ctx.isHost()) latest = play;
             // Our own copy is only good for the round that ended; keep its result then.
             if (play && replica.game?.round === play.round) updateResult();
-            needFull = replica.game === null && mySeat() !== null;
+            // The copy must be of the round whose result is shown: a restore to another round's
+            // results leaves a guest with the live board of the round it was playing.
+            const resultRound = play?.round ?? ctx.round();
+            needFull =
+              (replica.game === null ||
+                (resultRound !== null && replica.game.round !== resultRound)) &&
+              mySeat() !== null;
             // The pump is stopped at results, so nothing else would ask: a reloaded guest may
             // have dropped the host's full game because it arrived before this phase did.
             if (needFull && !ctx.isHost() && hostId() !== null) sendRequestFull();

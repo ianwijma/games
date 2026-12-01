@@ -132,6 +132,8 @@ export interface DriverContext<P> {
    * same for every room member, also one that is not in the round). Null before the first view.
    */
   shared(): Json | null;
+  /** Round id (`PlayDriver.roundOf`) of the confirmed view the UI shows; null before one or outside a round. */
+  round(): number | null;
   /** Relay clock estimate, ms. */
   serverNow(): number;
   /** Sends on the room. Messages must not use `k: "act"`, `k: "view"` or `k: "ack"` (the session's own). */

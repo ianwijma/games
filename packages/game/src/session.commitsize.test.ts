@@ -8,6 +8,8 @@ import { defineGame } from "./types";
 
 const SEATS = 20;
 const MAX_COMMIT_BYTES = 32_000;
+/** Padding that makes a periodic commit of 20 seats with 96-byte names about 30,200 bytes. */
+const SAVE_PAD = 26_860;
 
 interface Play {
   seats: string[];
@@ -177,6 +179,97 @@ describe("commit size with different acks", () => {
     expect(largest).toBeGreaterThan(0);
     expect(largest).toBeLessThan(MAX_COMMIT_BYTES);
     for (const s of sessions) expect(s.getSnapshot().players).toHaveLength(SEATS);
+    for (const s of sessions) s.destroy();
+  });
+});
+
+describe("takeover commit size", () => {
+  it("20 multibyte names and the largest save: the takeover commit stays under 31,000 bytes and everyone still learns view and ack", async () => {
+    const clock = createFakeClock();
+    const queue: (() => void)[] = [];
+    const hub = new Hub({ clock });
+    const base = localTransport(hub, { defer: (f) => void queue.push(f) });
+    const bytes = (v: unknown) => new TextEncoder().encode(JSON.stringify(v)).length;
+    const commits: number[] = [];
+    const transport: Transport = {
+      open(handlers) {
+        const link = base.open(handlers);
+        return {
+          send(message) {
+            if (message.t === "commit") commits.push(bytes(message));
+            link.send(message);
+          },
+          close: () => link.close(),
+        };
+      },
+    };
+    const settle = async () => {
+      for (let idle = 0; idle < 3; ) {
+        if (queue.length > 0) {
+          idle = 0;
+          while (queue.length > 0) queue.shift()?.();
+        } else idle++;
+        await Promise.resolve();
+      }
+    };
+    // The saved play state is as large as a periodic commit may be (30,204 bytes with these names).
+    const save = { seats: [] as string[], round: 0, pad: "x".repeat(SAVE_PAD) };
+    const driver: PlayDriver<Play, Play, Record<string, never>> = {
+      ...liveDriver,
+      live: (ctx) => ({
+        ...(liveDriver.live?.(ctx) as NonNullable<ReturnType<NonNullable<typeof liveDriver.live>>>),
+        save: () => save,
+      }),
+    };
+    const game = { id: "big", version: 1, minPlayers: 2, maxPlayers: SEATS, defaultConfig: {} };
+    const sessions = Array.from({ length: SEATS }, () =>
+      createSessionCore<{ type: string }, Play, Play, Record<string, never>>({
+        game,
+        driver,
+        transport,
+        storage: memoryStorage(),
+        clock,
+        seed: 1,
+        reconnect: { minMs: 1, maxMs: 1 },
+      }),
+    );
+    // 32 CJK characters: 96 bytes in UTF-8.
+    const name = (i: number) => `${"漢".repeat(31)}${i % 2 === 0 ? "字" : "語"}`;
+    const code = sessions[0]?.create({ name: name(0) }) as Promise<string>;
+    await settle();
+    const roomCode = await code;
+    for (let i = 1; i < SEATS; i++) {
+      const joined = sessions[i]?.join(roomCode, { name: name(i) }) as Promise<void>;
+      await settle();
+      await joined;
+    }
+    await settle();
+    // Every seat has a numbered action answered, so every seat has an ack to carry.
+    const all: Promise<void>[] = [];
+    for (const [i, s] of sessions.entries()) {
+      all.push(s.setReady(i % 2 === 0));
+      await settle();
+      clock.advance(3000);
+      await settle();
+    }
+    await Promise.all(all);
+    const started = sessions[0]?.start() as Promise<void>;
+    await settle();
+    await started;
+    expect(sessions[1]?.getSnapshot().phase).toBe("playing");
+    commits.length = 0;
+    sessions[0]?.destroy(); // the host dies: the next one commits the takeover
+    await settle();
+    clock.advance(3000);
+    await settle();
+    expect(commits.length).toBeGreaterThan(0);
+    console.log(`takeover commit: ${Math.max(...commits)} bytes`);
+    expect(Math.max(...commits)).toBeLessThan(31_000);
+    // The roster and the acknowledgements arrive after the commit.
+    for (const s of sessions.slice(1)) {
+      expect(s.getSnapshot().players).toHaveLength(SEATS);
+      expect(s.getSnapshot().phase).toBe("playing");
+    }
     for (const s of sessions) s.destroy();
   });
 });
