@@ -98,11 +98,14 @@ export function makePlayer(url: string): Player {
   };
 }
 
-/** Polls until `condition` holds; throws with `what` after `timeoutMs`. */
+/**
+ * Polls until `condition` holds; throws with `what` after `timeoutMs`. The default stays below
+ * vitest's 5 s test timeout, so a hang names the wait that never finished.
+ */
 export async function waitFor(
   what: string,
   condition: () => boolean | Promise<boolean>,
-  timeoutMs = 5000,
+  timeoutMs = 3000,
 ): Promise<void> {
   const deadline = Date.now() + timeoutMs;
   for (;;) {

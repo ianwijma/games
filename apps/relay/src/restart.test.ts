@@ -207,7 +207,8 @@ describe("a state file the relay cannot use", () => {
   for (const [name, content] of cases) {
     it(`${name}: starts empty, keeps the file as .rejected, then writes a good one`, async () => {
       writeFileSync(file, content);
-      const relay = await start({ port: 0 });
+      // No periodic writes here: one in flight would leave `state.json.tmp` in the listing below.
+      const relay = await start({ port: 0, snapshotIntervalMs: 600_000 });
       expect(await healthz(relay.port)).toMatchObject({ rooms: 0 });
       expect(
         logs.some((l) => l.level === "error" && l.message.includes("ignoring state file")),
