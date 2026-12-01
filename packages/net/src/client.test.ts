@@ -26,10 +26,11 @@ function setup() {
       kill: () => link?.close(),
     };
   }
-  function client(storage: TokenStorage = memoryStorage()) {
+  function client(storage: TokenStorage = memoryStorage(), mode?: "turn" | "realtime") {
     const transport = killable();
     const c = new RoomClient({
       transport,
+      ...(mode && { mode }),
       game: "toy",
       gameVersion: 1,
       clock,
@@ -93,6 +94,17 @@ describe("RoomClient", () => {
     await flush();
     expect(atA).toEqual([{ from: b.c.me, ch: "reliable", d: { hi: 1 } }]);
     expect(atB).toEqual([{ from: a.c.me, ch: "reliable", d: "view" }]);
+  });
+
+  it("passes the round phase of a commit through to the relay", async () => {
+    const { flush, client } = setup();
+    const a = client(undefined, "realtime");
+    const b = client(undefined, "realtime");
+    const code = await Promise.all([a.c.create({ name: "A" }), flush()]).then(([r]) => r.code);
+    await Promise.all([b.c.join(code, { name: "B" }), flush()]);
+    a.c.commit(1, { s: 1 }, [], "playing");
+    await flush();
+    expect(b.c.room?.locked).toBe(true);
   });
 
   it("resumes with a stored token after a reload", async () => {

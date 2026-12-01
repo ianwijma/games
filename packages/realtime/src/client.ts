@@ -1,0 +1,178 @@
+/**
+ * What the page gets (plan R10, R11): a session like the turn-based one for the lobby and results
+ * screens, plus a handle for the board. The board samples input, queues actions and pulls one
+ * frame per animation frame. Frames never go through React state.
+ */
+import type {
+  Phase,
+  PlayerId,
+  Session,
+  SessionOptions,
+  SessionPlayer,
+  SessionSnapshot,
+} from "@games/game";
+import type { Muzzle, Point, RealtimeGameDefinition, RealtimeResult, RoundState } from "./types";
+import type { CreateSimulation } from "./worker";
+
+/** How a queued one-off action ended. */
+export type ActionOutcome = "accepted" | "refused" | "cancelled";
+
+export interface ActionAnswer {
+  /** "cancelled": the round ended, was aborted or restored to before it, or the session closed. */
+  outcome: ActionOutcome;
+  /** Refusal message from the rules, for a toast. */
+  message?: string;
+}
+
+/**
+ * Shown over the frozen last frame while gameplay input is off. "waiting": nothing arrives from
+ * the host. "switching-host": the relay named a new host, its full game has not arrived.
+ * "reconnecting": our own link is down. Null: playing normally.
+ */
+export type ConnectionOverlay = "waiting" | "switching-host" | "reconnecting" | null;
+
+/** A snapshot as received, with the local time it arrived. */
+export interface ReceivedSnapshot<Snapshot> {
+  tick: number;
+  /** Local ms on the session's clock (same clock as `RealtimeFrame.now`). */
+  at: number;
+  /** Last handled control sequence per seat. */
+  acks: number[];
+  snapshot: Snapshot;
+}
+
+/** One event as applied to the page's copy of the round. */
+export interface FrameEvent<Event> {
+  tick: number;
+  event: Event;
+}
+
+/** Everything the canvas needs for one animation frame. */
+export interface RealtimeFrame<State, Snapshot, Event> {
+  /** Local ms on the session's clock when the frame was built. */
+  now: number;
+  /** Newest snapshot received, or null before the first. */
+  latest: ReceivedSnapshot<Snapshot> | null;
+  /**
+   * What to draw other players from: the two snapshots around `INTERPOLATION_DELAY_MS` behind the
+   * newest, and how far between them (0..1). Lerp `from` -> `to` by `frac`. The runtime stamps the
+   * same three values into shot timing, so what you draw is what the host rewinds to.
+   */
+  shown: {
+    from: ReceivedSnapshot<Snapshot>;
+    to: ReceivedSnapshot<Snapshot>;
+    frac: number;
+  } | null;
+  /** Your own token: newest snapshot plus your unhandled samples, via `definition.predict`. */
+  predicted: Point | null;
+  /** Events applied since the previous frame, in order. Drained by `frame()`. */
+  events: FrameEvent<Event>[];
+  /**
+   * True when the round copy was replaced since the previous frame (Start, host change, rejoin,
+   * restore). Clear effects, smoothing and animations; do not replay anything older.
+   */
+  restored: boolean;
+  /** The page's copy of the round (last full game plus applied batches). */
+  game: RoundState<State> | null;
+}
+
+/** Spectating after a knock-out (C7). Null while you still play. */
+export interface SpectateInfo {
+  /** Who the camera follows now; null when nobody is left to follow. */
+  following: PlayerId | null;
+  /** Who you may follow, in switching order (from `definition.spectate`). */
+  candidates: PlayerId[];
+}
+
+/**
+ * The low-rate part, the session's `view` while a round runs. Changes on a full game, a batch,
+ * an overlay or spectate change; never per frame.
+ */
+export interface RealtimeView<State> {
+  round: number;
+  /** Your seat index in the round, or null when you wait for the next lobby. */
+  seat: number | null;
+  /** The page's copy of the round. Null until the first full game. */
+  game: RoundState<State> | null;
+  /** Set once the round has a result. */
+  result: RealtimeResult | null;
+  overlay: ConnectionOverlay;
+  /** False while frozen (overlay, no full game yet, not in the round, round over). */
+  inputEnabled: boolean;
+  spectate: SpectateInfo | null;
+}
+
+/** The board's handle. Owned by the session; `detach` ends one board's use of it. */
+export interface RealtimeHandle<State, Controls, Action, Snapshot, Event> {
+  /**
+   * The current held controls, whenever input changes. The runtime samples the newest 30 times a
+   * second. Pass `shot` (muzzle and aim as drawn) on firing samples; the runtime adds the shown
+   * snapshot pair. Ignored while input is off.
+   */
+  setControls(controls: Controls, shot?: Muzzle): void;
+  /**
+   * Queues a one-off action. In order, one outstanding at a time, kept across a reload until
+   * answered or the round ends. Pass `shot` for a melee swing.
+   */
+  act(action: Action, shot?: Muzzle): Promise<ActionAnswer>;
+  /** Builds the frame for this animation frame. Call once per frame; it drains `events`. */
+  frame(): RealtimeFrame<State, Snapshot, Event>;
+  /** Spectate: follow this player, or the next candidate. */
+  follow(target: PlayerId | "next"): void;
+  /** Sends neutral controls and stops draining events for this board. Safe to call twice. */
+  detach(): void;
+}
+
+/** Props of a real-time game's Board (packages/react passes these). */
+export interface RealtimeBoardProps<State, Controls, Action, Config, Snapshot, Event> {
+  handle: RealtimeHandle<State, Controls, Action, Snapshot, Event>;
+  view: RealtimeView<State>;
+  me: PlayerId | null;
+  players: SessionPlayer[];
+  config: Config;
+  phase: Exclude<Phase, "lobby">;
+  isOwner: boolean;
+  /** Owner only, at results; also aborts a running round. */
+  backToLobby(): Promise<void>;
+  /** Leave for good. Resolves once the relay removed the seat. */
+  leave(): Promise<void>;
+  serverNow(): number;
+}
+
+/**
+ * The real-time session: the core session (lobby, ready, config, owner, start, results, back to
+ * lobby) with the real-time driver in its slot. `getSnapshot().view` is the RealtimeView while a
+ * round runs or has ended, null in the lobby, so packages/react's lobby works unchanged.
+ * `act` is not used: actions go through the handle.
+ */
+export interface RealtimeSession<State, Controls, Action, Config, Snapshot, Event>
+  extends Session<never, RealtimeView<State>, Config> {
+  /** A handle for one mounted board. The same session serves every attach. */
+  attach(): RealtimeHandle<State, Controls, Action, Snapshot, Event>;
+}
+
+/** What the lobby and results screens read; the same shape as the turn-based snapshot. */
+export type RealtimeSessionSnapshot<State, Config> = SessionSnapshot<RealtimeView<State>, Config>;
+
+export interface RealtimeSessionOptions extends SessionOptions {
+  /** Makes the host's simulation. Default: in-process on `clock` (tests, local play). */
+  createSimulation?: CreateSimulation;
+  /** Local ms for frames and receive times. Default: performance.now(). */
+  now?: () => number;
+}
+
+/** Opens rooms in "realtime" mode with MAX_SEATS seats. */
+export function createRealtimeSession<
+  State,
+  Controls,
+  Action extends { type: string },
+  Config,
+  Snapshot,
+  Event,
+  Scratch,
+>(
+  _definition: RealtimeGameDefinition<State, Controls, Action, Config, Snapshot, Event, Scratch>,
+  _options: RealtimeSessionOptions,
+): RealtimeSession<State, Controls, Action, Config, Snapshot, Event> {
+  throw new Error("not implemented");
+}

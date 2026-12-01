@@ -10,6 +10,7 @@ import type {
   PeerEvent,
   PeerId,
   PeerInfo,
+  RealtimePhase,
   Recipient,
   RoomInfo,
   RoomMode,
@@ -145,8 +146,15 @@ export class RoomClient {
   }
 
   /** Host only. Stores `state` as the checkpoint and delivers `out`, atomically. */
-  commit(seq: number, state: Json, out: Outgoing[]): boolean {
-    return this.hostOnly((epoch) => ({ t: "commit", epoch, seq, state, out }));
+  commit(seq: number, state: Json, out: Outgoing[], realtimePhase?: RealtimePhase): boolean {
+    return this.hostOnly((epoch) => ({
+      t: "commit",
+      epoch,
+      seq,
+      state,
+      out,
+      ...(realtimePhase !== undefined && { realtimePhase }),
+    }));
   }
 
   /** Host only. Wake the current host at relay-clock time `at`; null cancels. */

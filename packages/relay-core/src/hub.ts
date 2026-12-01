@@ -4,6 +4,7 @@ import type {
   ErrorCode,
   PeerId,
   PeerInfo,
+  RealtimePhase,
   RoomInfo,
   RoomMode,
   ServerMessage,
@@ -75,6 +76,12 @@ interface Room {
   hostId: PeerId | null;
   epoch: number;
   locked: boolean;
+  /** Only real-time rooms leave "lobby". "playing" turns the host watchdog on. */
+  phase: RealtimePhase;
+  /** Watchdog timer, tied to the epoch it was armed under. Separate from the game alarms. */
+  watchdog: { handle: unknown; epoch: number } | null;
+  /** Hosts the watchdog removed; not candidates until they resume or send a game message. */
+  removed: Set<PeerId>;
   maxPeers: number;
   /** Insertion order is the tie-break for host election. */
   seats: Map<PeerId, Seat>;
@@ -96,6 +103,9 @@ interface Room {
  * a reconnect or a host change (the turn-based runtime does).
  */
 export const RESTORE_SEQ_GAP = 1_000_000;
+
+/** A host of a "playing" real-time room that commits nothing for this long is replaced. */
+export const WATCHDOG_MS = 3000;
 
 const ID_ALPHABET = "0123456789abcdefghjkmnpqrstvwxyz";
 
@@ -154,6 +164,7 @@ export class Hub {
         hostId: room.hostId,
         epoch: room.epoch,
         locked: room.locked,
+        realtimePhase: room.phase,
         maxPeers: room.maxPeers,
         seats: [...room.seats.values()].map((s) => ({ info: { ...s.info }, token: s.token })),
         checkpoint: room.checkpoint,
@@ -205,6 +216,9 @@ export class Hub {
         hostId: null,
         epoch: snap.epoch + 1,
         locked: snap.locked,
+        phase: snap.mode === "realtime" ? (snap.realtimePhase ?? "lobby") : "lobby",
+        watchdog: null,
+        removed: new Set(),
         maxPeers: snap.maxPeers,
         seats: new Map(
           snap.seats.map((s) => [
@@ -297,6 +311,12 @@ export class Hub {
     if (msg.t === "create" || msg.t === "join" || msg.t === "resume") {
       return this.fail(ctx, "bad-message", "already in a room");
     }
+    // A game message shows the page is alive: a host the watchdog removed is a candidate again.
+    // Handled before anything can drop the message because the host is missing.
+    if (msg.t !== "ping" && msg.t !== "leave" && room.removed.delete(seat.info.id)) {
+      this.changes++;
+      this.elect(room);
+    }
     if (hostOnlyTypes.has(msg.t)) {
       if (room.hostId !== seat.info.id)
         return this.fail(ctx, "not-host", "only the host may do that");
@@ -361,6 +381,9 @@ export class Hub {
       hostId: null,
       epoch: 0,
       locked: false,
+      phase: "lobby",
+      watchdog: null,
+      removed: new Set(),
       maxPeers: Math.min(Math.max(requested, 1), LIMITS.maxPeersPerRoom),
       seats: new Map(),
       checkpoint: null,
@@ -409,6 +432,7 @@ export class Hub {
       old.conn.close();
     }
     this.cancelEmptyTimer(room);
+    room.removed.delete(seat.info.id);
     seat.ctx = ctx;
     seat.info.connected = true;
     ctx.seat = seat;
@@ -498,7 +522,7 @@ export class Hub {
   private candidates(room: Room): Seat[] {
     // Array.prototype.sort is stable, so equal joinedAt keeps insertion order.
     return this.connectedSeats(room)
-      .filter((s) => s.info.canHost)
+      .filter((s) => s.info.canHost && !room.removed.has(s.info.id))
       .sort((a, b) => a.info.joinedAt - b.info.joinedAt);
   }
 
@@ -514,6 +538,7 @@ export class Hub {
   private setHost(room: Room, hostId: PeerId | null) {
     room.epoch += 1;
     room.hostId = hostId;
+    this.armWatchdog(room);
     for (const seat of this.connectedSeats(room)) {
       if (seat.info.id === hostId) {
         seat.ctx?.conn.send({ t: "host", hostId, epoch: room.epoch, checkpoint: room.checkpoint });
@@ -526,6 +551,31 @@ export class Hub {
       for (const id of room.dueAlarms) host.ctx.conn.send({ t: "alarm", id });
       room.dueAlarms.clear();
     }
+  }
+
+  // -- host watchdog -------------------------------------------------------
+
+  private cancelWatchdog(room: Room) {
+    if (room.watchdog) this.clock.clearTimer(room.watchdog.handle);
+    room.watchdog = null;
+  }
+
+  /** (Re)starts the watchdog for the current host and epoch, or leaves it off. */
+  private armWatchdog(room: Room) {
+    this.cancelWatchdog(room);
+    if (room.phase !== "playing" || room.hostId === null) return;
+    const epoch = room.epoch;
+    const handle = this.clock.setTimer(() => this.watchdogFired(room, epoch), WATCHDOG_MS);
+    room.watchdog = { handle, epoch };
+  }
+
+  private watchdogFired(room: Room, epoch: number) {
+    // A timer of an earlier epoch, or of a room that is gone, does nothing.
+    if (this.rooms.get(room.code) !== room || room.epoch !== epoch || room.hostId === null) return;
+    room.watchdog = null;
+    this.changes++;
+    room.removed.add(room.hostId);
+    this.setHost(room, this.candidates(room)[0]?.info.id ?? null);
   }
 
   // -- in-room traffic -----------------------------------------------------
@@ -562,6 +612,18 @@ export class Hub {
     if (msg.seq < min) return this.fail(ctx, "bad-message", "seq must increase");
     room.checkpoint = { seq: msg.seq, state: msg.state };
     ctx.conn.send({ t: "committed", seq: msg.seq });
+    if (room.mode === "realtime") {
+      if (msg.realtimePhase !== undefined) {
+        room.phase = msg.realtimePhase;
+        if (room.phase !== "playing") room.removed.clear();
+        const locked = room.phase !== "lobby";
+        if (locked !== room.locked) {
+          room.locked = locked;
+          this.broadcast(room, { t: "room", locked, maxPeers: room.maxPeers });
+        }
+      }
+      this.armWatchdog(room);
+    }
     for (const out of msg.out) {
       const targets =
         out.to === "all"
@@ -639,6 +701,7 @@ export class Hub {
 
   private deleteRoom(room: Room) {
     this.cancelEmptyTimer(room);
+    this.cancelWatchdog(room);
     for (const { handle } of room.alarms.values()) this.clock.clearTimer(handle);
     room.alarms.clear();
     room.dueAlarms.clear();

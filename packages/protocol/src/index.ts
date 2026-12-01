@@ -26,6 +26,11 @@ export type RoomCode = string;
 export type RoomMode = "turn" | "realtime";
 
 /**
+ * Round phase of a real-time room, carried by `commit`. The relay locks the room outside `lobby`
+ * and watches the host's commits during `playing`.
+ */
+export type RealtimePhase = "lobby" | "playing" | "ended";
+/**
  * `reliable`: ordered, never dropped.
  * `volatile`: latest-wins. The relay may drop a volatile message when the
  * recipient's socket is backed up. Use for inputs and snapshots.
@@ -100,8 +105,16 @@ export type ClientMessage =
    * Host only. Atomically stores `state` as the room checkpoint and delivers
    * `out`. Because both happen in one step, no peer ever sees a state newer
    * than the checkpoint a future host will resume from.
+   * `realtimePhase` (real-time rooms only, absent = no change) sets the round phase.
    */
-  | { t: "commit"; epoch: number; seq: number; state: Json; out: Outgoing[] }
+  | {
+      t: "commit";
+      epoch: number;
+      seq: number;
+      state: Json;
+      out: Outgoing[];
+      realtimePhase?: RealtimePhase;
+    }
   /**
    * Host only. Ask the relay to send `alarm` to whoever is host at time `at`
    * (relay clock). Survives host migration. `at: null` cancels. Setting an

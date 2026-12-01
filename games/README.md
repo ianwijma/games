@@ -40,7 +40,7 @@ supplies rooms, lobby, ready/start, host migration, reconnects and timers. Read
 - Face-down cards use `CardBack` from `@games/react`; the site mark is `Logo`. Do not draw your own.
 - End a game with `GameOver` from `@games/react`: a paper slip with your headline, optional detail as children, and the owner's "Back to lobby" button.
 - Import only `@games/game` and `@games/react`. Never `@games/protocol`, `@games/relay-core`,
-  `@games/net` or another game.
+  `@games/net` or another game. A real-time game may also import `@games/realtime`.
 - `Board` gets `view`, never `state`. `act()` rejects with `GameError` and the shell already shows
   it, so use `act(...).catch(() => {})` unless you need to react.
 - Time in the UI comes from `serverNow()`, not `Date.now()`.
