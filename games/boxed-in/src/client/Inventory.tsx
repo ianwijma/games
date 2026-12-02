@@ -114,6 +114,8 @@ export interface InventoryProps {
   ammo: number | null;
   /** Health now, from the latest snapshot: the bandage slot dims at full health. */
   hp: number;
+  /** Maximum health in this round. */
+  maxHp: number;
   /** A bandage is being applied. */
   healing: boolean;
   /** Desktop (shows key badges). */
@@ -131,6 +133,7 @@ export function Inventory({
   mag,
   ammo,
   hp,
+  maxHp,
   healing,
   touch,
   selected,
@@ -209,7 +212,7 @@ export function Inventory({
           ghost={KIND.bandage}
           badge={`${kit.heals}/${healCap}`}
           keyHint={touch ? undefined : slotKey(HEAL_SLOT)}
-          dim={hp >= RULES.health && !healing}
+          dim={hp >= maxHp && !healing}
           busy={healing}
           onTap={onTapSlot}
           onHold={onHoldSlot}

@@ -23,6 +23,8 @@ export const FOV = {
   /** The Longshot: longer and narrower. */
   longshotRange: 30,
   longshotHalf: 0.3,
+  /** "Full view": everything this close counts as seen (a screen shows at most about 22 from its middle). */
+  fullRange: 24,
 } as const;
 
 /** Gun kind code of the Longshot (index into the rules' gun table). */
@@ -45,6 +47,8 @@ export interface Viewer {
   readonly near: number;
   readonly range: number;
   readonly half: number;
+  /** Full view: everything is seen and nothing is fogged. */
+  readonly full: boolean;
   /** True when `point`, or any part of a circle of `radius` around it, is seen. */
   canSee(point: ViewPoint, radius?: number): boolean;
   /** Same without allocating a point. */
@@ -111,6 +115,8 @@ export function createViewer(
   pos: ViewPoint,
   aim: number,
   weapon?: ViewerWeapon,
+  /** The "Full view" room setting: nothing is hidden, so there is no fog. */
+  full = false,
 ): Viewer {
   const longshot = isLongshot(weapon);
   const range = longshot ? FOV.longshotRange : FOV.range;
@@ -224,6 +230,12 @@ export function createViewer(
     );
   }
 
+  /** Full view: everything within `FOV.fullRange` (more than any screen shows), walls or not. */
+  function seen(x: number, y: number, radius = 0): boolean {
+    if (full) return Math.hypot(x - px, y - py) <= FOV.fullRange + radius;
+    return canSeeXY(x, y, radius);
+  }
+
   let cached: ViewPoint[] | null = null;
   function buildPolygon(): ViewPoint[] {
     const angles: number[] = [];
@@ -259,9 +271,11 @@ export function createViewer(
     near,
     range,
     half,
-    canSee: (point, radius = 0) => canSeeXY(point.x, point.y, radius),
-    canSeeXY,
+    full,
+    canSee: (point, radius = 0) => seen(point.x, point.y, radius),
+    canSeeXY: seen,
     get polygon() {
+      if (full) return [];
       if (!cached) cached = buildPolygon();
       return cached;
     },

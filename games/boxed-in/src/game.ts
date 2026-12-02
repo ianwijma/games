@@ -4,6 +4,7 @@
  */
 import { GameError } from "@games/game";
 import { defineRealtimeGame } from "@games/realtime";
+import { normaliseConfig } from "./rules/config";
 import { hopOff } from "./rules/dropin";
 import { canReload, startReload } from "./rules/guns";
 import { applyUse, claimPickUp, dropSlot, emitInventory, swapSlots } from "./rules/loot";
@@ -29,16 +30,8 @@ export const game = defineRealtimeGame<State, Controls, Action, Config, Snapshot
   version: 2,
   minPlayers: 2,
   maxPlayers: 20,
-  defaultConfig: { map: "board", lid: "normal" },
-  validateConfig(raw) {
-    const { map, pace, lid } = (raw ?? {}) as { map?: unknown; pace?: unknown; lid?: unknown };
-    const ok = typeof pace === "number" && Number.isFinite(pace) && pace > 1;
-    return {
-      map: map === "test" ? "test" : "board",
-      lid: lid === "slow" || lid === "fast" ? lid : "normal",
-      ...(ok && { pace: Math.min(pace, 100) }),
-    };
-  },
+  defaultConfig: normaliseConfig(undefined),
+  validateConfig: normaliseConfig,
   neutralControls: NEUTRAL_CONTROLS,
   parseControls,
   parseAction,

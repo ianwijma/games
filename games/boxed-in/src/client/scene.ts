@@ -14,6 +14,7 @@
  */
 import type { Muzzle, RealtimeFrame } from "@games/realtime";
 import { TICK_RATE } from "@games/realtime";
+import { DEFAULT_RULES, RADAR_NEAR, type RoundRules } from "../rules/config";
 import type { MapData } from "../rules/map";
 import { type Event, KIND, type LootEntry, type Snapshot, type State } from "../rules/types";
 import { GUNS } from "../rules/weapons";
@@ -22,12 +23,14 @@ import {
   type Game,
   gameAlive,
   gameAliveCount,
+  gameLidOff,
   gameLidPace,
   gameLidRects,
   gameLidTiming,
   gameLoot,
   gameMap,
   gameOver,
+  gameRules,
   newSeatRow,
   readRow,
   readShots,
@@ -156,6 +159,8 @@ export function createSceneBuilder(options: { anim?: Animator; sound?: Sound } =
     viewer: null,
     cam: { x: 0, y: 0 },
     tokens: [],
+    radar: [],
+    maxHp: 100,
     bullets: sceneBullets,
     loot: [],
     lid: null,
@@ -243,12 +248,30 @@ export function createSceneBuilder(options: { anim?: Animator; sound?: Sound } =
     }
   }
 
+  /**
+   * "Players on the map": the minimap also shows living players the viewer cannot see, those within
+   * `RADAR_NEAR` tokens ("near") or all of them ("all"). Every snapshot already carries every seat's
+   * position, so this is only a choice of what to draw.
+   */
+  function fillRadar(rules: RoundRules, viewSeat: number | null): void {
+    if (rules.radar === "off" || viewSeat === null) return;
+    const me = all[viewSeat];
+    if (!me || !present[viewSeat]) return;
+    for (let seat = 0; seat < MAX_SEATS; seat++) {
+      const t = all[seat] as SceneToken;
+      if (seat === viewSeat || !present[seat] || !t.alive || scene.tokens.includes(t)) continue;
+      if (rules.radar === "near" && Math.hypot(t.x - me.x, t.y - me.y) > RADAR_NEAR) continue;
+      scene.radar.push(t);
+    }
+  }
+
   function build(frame: RealtimeFrame<State, Snapshot, Event>, input: SceneInput): Scene {
     const now = frame.now;
     if (frame.restored) reset();
     scene.now = now;
     scene.events.length = 0;
     scene.tokens.length = 0;
+    scene.radar.length = 0;
     sceneBullets.length = 0;
     scene.viewer = null;
     scene.viewerSeat = null;
@@ -259,6 +282,9 @@ export function createSceneBuilder(options: { anim?: Animator; sound?: Sound } =
 
     const game: Game | null = frame.game;
     const latest = frame.latest;
+    const rules = game ? gameRules(game) : DEFAULT_RULES;
+    const fullView = rules.vision === "full";
+    scene.maxHp = rules.maxHp;
     if (game && !latest) {
       // No snapshots yet: the round copy's last known frame (a reload at the results screen, or a
       // restore during play, which clears the snapshots until the next one arrives).
@@ -276,7 +302,13 @@ export function createSceneBuilder(options: { anim?: Animator; sound?: Sound } =
         const vp = ps[vSeat];
         if (vp?.alive) {
           const vg = vp.guns[vp.slot];
-          fallbackViewer = createViewer(map, { x: vp.x, y: vp.y }, vp.aim, vg ? vg[0] : -1);
+          fallbackViewer = createViewer(
+            map,
+            { x: vp.x, y: vp.y },
+            vp.aim,
+            vg ? vg[0] : -1,
+            fullView,
+          );
           scene.viewer = fallbackViewer;
           scene.viewerSeat = vSeat;
           scene.following = vSeat !== input.ownSeat;
@@ -321,6 +353,7 @@ export function createSceneBuilder(options: { anim?: Animator; sound?: Sound } =
       }
       scene.loot = gameLoot(game);
       scene.alive = gameAliveCount(game);
+      fillRadar(rules, vSeat);
       anim.update(scene, now);
       return scene;
     }
@@ -400,7 +433,7 @@ export function createSceneBuilder(options: { anim?: Animator; sound?: Sound } =
     const vt = vs !== null ? all[vs] : undefined;
     let viewer: Viewer | null = null;
     if (vs !== null && vt && present[vs]) {
-      viewer = createViewer(map, { x: vt.x, y: vt.y }, vt.aim, vt.gun);
+      viewer = createViewer(map, { x: vt.x, y: vt.y }, vt.aim, vt.gun, fullView);
       scene.viewer = viewer;
       scene.viewerSeat = vs;
       scene.following = vs !== input.ownSeat;
@@ -425,6 +458,7 @@ export function createSceneBuilder(options: { anim?: Animator; sound?: Sound } =
           scene.tokens.push(t);
         }
       }
+      fillRadar(rules, vs);
     }
 
     // -- shots and swings from snapshots ------------------------------------
@@ -560,7 +594,8 @@ export function createSceneBuilder(options: { anim?: Animator; sound?: Sound } =
       lootSize = loot.length;
     }
     const rects = gameLidRects(game);
-    if (rects.length > 0) {
+    // Lid off: no rectangles, so no lid on screen, no countdown chip and no warnings.
+    if (rects.length > 0 && !gameLidOff(game)) {
       const pace = gameLidPace(game);
       const { k, at } = gameLidTiming(game);
       const l = lidAt(rects, shownTick, pace, k, at);

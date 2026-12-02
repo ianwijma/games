@@ -38,11 +38,6 @@ export interface GameModule<S, A extends { type: string }, V, C> {
    * They are the player's own: the component stores them itself and nothing is sent to the room.
    */
   Preferences?: ComponentType;
-  /**
-   * Optional how-to-play screen. The lobby shows a "How to play" button, opens it by itself the
-   * first time on a device, and closes it when the round starts. Call `onClose` to leave it.
-   */
-  Tutorial?: ComponentType<{ onClose(): void }>;
 }
 
 /** Everything the site needs to list and mount a real-time game. */
@@ -68,8 +63,6 @@ export interface RealtimeGameModule<
   createWorker: () => Worker;
   Settings?: SettingsComponent<C>;
   Preferences?: ComponentType;
-  /** Same as `GameModule.Tutorial`. */
-  Tutorial?: ComponentType<{ onClose(): void }>;
 }
 
 /** Either kind of game; `kind` tells them apart. */

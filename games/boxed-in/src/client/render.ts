@@ -792,7 +792,8 @@ export function createRenderer(
 
   function drawFog(scene: Scene, l: number, t: number, r: number, b: number): void {
     const v = scene.viewer;
-    if (!v) return;
+    // Full view: no dark mask at all.
+    if (!v || v.full) return;
     base();
     ctx.beginPath();
     ctx.rect(l - 1, t - 1, r - l + 2, b - t + 2);
@@ -1035,7 +1036,7 @@ export function createRenderer(
       const tk = tokens[i] as SceneToken;
       if (!tk.alive || tk.self || tk.x < l - 2 || tk.x > r + 2 || tk.y < t - 2 || tk.y > b + 2)
         continue;
-      drawLabel(tk);
+      drawLabel(tk, scene.maxHp);
     }
 
     // 7. fog, rings, lid
@@ -1045,7 +1046,7 @@ export function createRenderer(
     ctx.setTransform(1, 0, 0, 1, 0, 0);
   }
 
-  function drawLabel(tk: SceneToken): void {
+  function drawLabel(tk: SceneToken, maxHp: number): void {
     label(tk.name, tk.x, tk.y - 0.95);
     // health bar under the token
     base();
@@ -1055,7 +1056,7 @@ export function createRenderer(
     const y = tk.y + 0.78;
     ctx.fillStyle = "rgba(28,23,21,0.7)";
     ctx.fillRect(x - 0.04, y - 0.04, w + 0.08, h + 0.08);
-    const f = Math.max(0, Math.min(1, tk.hp / 100));
+    const f = Math.max(0, Math.min(1, tk.hp / maxHp));
     ctx.fillStyle = f > 0.5 ? "#6fd16f" : f > 0.25 ? "#e0ab45" : "#d8483a";
     ctx.fillRect(x, y, w * f, h);
   }

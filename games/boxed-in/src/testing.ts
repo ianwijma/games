@@ -7,6 +7,7 @@ import type { ActionContext, RealtimeContext, ShotTiming, TickInput } from "@gam
 import { game } from "./game";
 import {
   type Action,
+  type Config,
   type Controls,
   type Event,
   NEUTRAL_CONTROLS,
@@ -24,6 +25,8 @@ export const zeroSpreadRandom: Random = {
 
 export interface RigOptions {
   map?: "test" | "board";
+  /** Room settings beyond the map (`validateConfig` is not applied: `setup` fills the defaults). */
+  config?: Partial<Config>;
   /** Constant-0.5 random during play: no spread. */
   zeroSpread?: boolean;
   /** Keep the initial loot. Default: cleared. */
@@ -59,11 +62,12 @@ export function createRig(players: number, options: RigOptions = {}): Rig {
   const setupRandom = createRandom(options.seed ?? 12345);
   const state = game.setup({
     players: ids.map((id) => ({ id, name: id })),
-    config: { map: options.map ?? "test" },
+    config: { map: options.map ?? "test", ...options.config },
     random: setupRandom,
     round: 1,
   });
   if (!options.keepLoot) state.loot = [];
+  // Landed already (a "ground" drop-in keeps the spots it chose).
   if (!options.gliding) for (const p of state.players) p.gliding = false;
   const scratch = game.createScratch(state, { tick: 0, seats: ids });
   const random = options.zeroSpread ? zeroSpreadRandom : createRandom((options.seed ?? 12345) + 1);

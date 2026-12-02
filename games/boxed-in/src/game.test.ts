@@ -2,12 +2,16 @@ import { createRandom, GameError, MAX_REJECTS } from "@games/game";
 import { MAX_SAVE_BYTES } from "@games/realtime";
 import { realtimeCommitMessage } from "@games/realtime/testing";
 import { describe, expect, it } from "vitest";
+import { type Game, gameMaxHp, gameRules, gameTutorial } from "./client/accessors";
+import { createViewer, FOV } from "./client/fov";
 import { game } from "./game";
 import { board } from "./rules/board";
+import { dealDamage } from "./rules/damage";
 import { testMap } from "./rules/map";
 import { moveCircle } from "./rules/movement";
 import { applyEventTo } from "./rules/sync";
-import { type Controls, type Event, KIND, type State } from "./rules/types";
+import { type Config, type Controls, type Event, KIND, type State } from "./rules/types";
+import { GUNS, RULES } from "./rules/weapons";
 import { isFree, pointInPolygon } from "./rules/world";
 import { buildLid, LID_CLOSED_TICK, LID_PHASES, LID_STAGES, lidAt } from "./rules/zone";
 import { createRig } from "./testing";
@@ -473,6 +477,212 @@ describe("loot and inventory (S5)", () => {
     expect(r.state.loot).toHaveLength(400);
     expect(r.state.loot.some((l) => l[0] === droppedId)).toBe(false);
     expect(r.state.loot.some((l) => l[0] === oldest + 1)).toBe(true);
+  });
+});
+
+describe("room settings", () => {
+  const validate = game.validateConfig as (raw: unknown) => Config;
+  const setupWith = (raw: unknown, players = 2, seed = 5) =>
+    game.setup({
+      players: Array.from({ length: players }, (_, i) => ({ id: `p${i}`, name: `n${i}` })),
+      config: validate(raw),
+      random: createRandom(seed),
+      round: 1,
+    });
+  const asGame = (state: State) => ({ game: state }) as unknown as Game;
+
+  it("validates each option, fills defaults and rejects junk", () => {
+    expect(validate(undefined)).toEqual({
+      map: "board",
+      lid: "normal",
+      dropIn: "glide",
+      tutorial: false,
+      health: 100,
+      damage: "normal",
+      start: "empty",
+      loot: "normal",
+      vision: "cone",
+      radar: "off",
+    });
+    expect(game.defaultConfig).toEqual(validate(undefined));
+    const good: Partial<Record<keyof Config, unknown[]>> = {
+      lid: ["off", "slow", "normal", "fast"],
+      dropIn: ["glide", "ground"],
+      tutorial: [true, false],
+      health: [100, 150, 200],
+      damage: ["low", "normal", "high"],
+      start: ["empty", "armed"],
+      loot: ["scarce", "normal", "plenty"],
+      vision: ["cone", "full"],
+      radar: ["off", "near", "all"],
+    };
+    for (const [key, values] of Object.entries(good))
+      for (const v of values) expect(validate({ [key]: v })[key as keyof Config]).toBe(v);
+    const junk = validate({
+      lid: 3,
+      dropIn: "fly",
+      tutorial: "yes",
+      health: 999,
+      damage: "huge",
+      start: 1,
+      loot: null,
+      vision: [],
+      radar: "some",
+    });
+    expect(junk).toEqual(validate(undefined));
+  });
+
+  it("tutorial mode: 300 health and an extra slow lid, whatever else is chosen", () => {
+    const s = setupWith({ tutorial: true, lid: "fast", health: 100 });
+    expect(s.players.every((p) => p.hp === 300)).toBe(true);
+    expect(s.lid.k).toBe(2.5);
+    expect(s.lid.at).toBe(s.glideTicks + 90 * 30);
+    expect(gameTutorial(asGame(s))).toBe(true);
+    expect(gameMaxHp(asGame(s))).toBe(300);
+    expect(gameTutorial(asGame(setupWith({})))).toBe(false);
+    const off = setupWith({ tutorial: true, lid: "off" });
+    expect(off.lid.off).toBeUndefined();
+    expect(off.lid.r.length).toBeGreaterThan(0);
+  });
+
+  it("health: everyone starts at it and a bandage never heals past it", () => {
+    for (const health of [100, 150, 200] as const) {
+      const r = createRig(2, { config: { health } });
+      expect(player(r, 0).hp).toBe(health);
+      expect(gameMaxHp(asGame(r.state))).toBe(health);
+    }
+    const r = createRig(2, { config: { health: 150 } });
+    const p = player(r, 0);
+    p.heals = 2;
+    p.hp = 140;
+    r.act(0, { type: "use" });
+    r.run(RULES.healTicks + 1);
+    expect(p.hp).toBe(150);
+    expect(p.heals).toBe(1);
+    expect(() => r.act(0, { type: "use" })).toThrow("Already at full health");
+    p.hp = 100;
+    r.act(0, { type: "use" }); // below the new maximum: allowed
+    // At 100 health the default round is full already.
+    const d = createRig(2);
+    expect(() => d.act(0, { type: "use" })).toThrow("Already at full health");
+  });
+
+  it("cards on the board: scarce < normal < plenty, within the 400 cap", () => {
+    const n = (loot: string) => setupWith({ loot }).loot.length;
+    const normal = n("normal");
+    expect(normal).toBe(board.lootSpots.length);
+    expect(n("scarce")).toBeLessThan(normal);
+    expect(n("scarce")).toBeGreaterThan(normal * 0.4);
+    expect(n("plenty")).toBeGreaterThan(normal);
+    expect(n("plenty")).toBeLessThanOrEqual(400);
+    for (let seed = 1; seed <= 10; seed++)
+      expect(setupWith({ loot: "plenty" }, 2, seed).loot.length).toBeLessThanOrEqual(400);
+  });
+
+  it("start with a gun: the weakest gun, full, and one spare magazine", () => {
+    const armed = setupWith({ start: "armed" });
+    for (const p of armed.players) {
+      expect(p.guns).toEqual([[0, GUNS[0]?.magazine], null]);
+      expect(p.ammo).toBe(GUNS[0]?.magazine);
+    }
+    for (const p of setupWith({}).players) {
+      expect(p.guns).toEqual([null, null]);
+      expect(p.ammo).toBe(0);
+    }
+  });
+
+  it("damage scales gun and melee hits, not the lid", () => {
+    const hit = (damage: string, raw: number) => {
+      const r = createRig(2, { config: { damage: damage as never } });
+      return dealDamage(r.state, 1, raw, 0);
+    };
+    expect(hit("normal", 20)).toBe(20);
+    expect(hit("low", 20)).toBe(14);
+    expect(hit("high", 20)).toBe(30);
+    // A real flick (20 damage) through the rules.
+    const r = createRig(2, { config: { damage: "high" } });
+    r.place(0, 10, 10, 0);
+    r.place(1, 11, 10, Math.PI);
+    r.act(0, { type: "melee" });
+    r.step();
+    expect(player(r, 1).hp).toBe(70);
+    // Lid damage is the same at any setting.
+    const lidHp = (damage: string) => {
+      const q = createRig(2, { config: { damage: damage as never }, map: "test" });
+      const p = player(q, 0);
+      const before = p.hp;
+      q.place(0, 10, 10);
+      q.state.lid.r = [[0, 0, 1, 1]];
+      q.state.lid.at = 0;
+      q.state.lid.pace = 20;
+      q.run(300);
+      return before - p.hp;
+    };
+    expect(lidHp("low")).toBeGreaterThan(0);
+    expect(lidHp("low")).toBe(lidHp("high"));
+  });
+
+  it("drop-in on the ground: landed, on free spots, not stacked, lid grace from tick 0", () => {
+    for (const mapId of ["test", "board"] as const) {
+      for (let seed = 1; seed <= 50; seed++) {
+        const s = setupWith({ dropIn: "ground", map: mapId }, 20, seed);
+        const map = mapId === "board" ? board : testMap;
+        expect(s.players.every((p) => !p.gliding && p.alive)).toBe(true);
+        for (const p of s.players) {
+          expect(pointInPolygon(map.outline, p.x, p.y)).toBe(true);
+          expect(isFree(map, p.x, p.y)).toBe(true);
+        }
+        expect(minGap(s)).toBeGreaterThanOrEqual(1);
+        expect(s.lid.at).toBe(30 * 30);
+      }
+    }
+    // The same seed gives the same spots.
+    const a = setupWith({ dropIn: "ground" }, 6, 9);
+    const b = setupWith({ dropIn: "ground" }, 6, 9);
+    expect(a.players.map((p) => [p.x, p.y])).toEqual(b.players.map((p) => [p.x, p.y]));
+    // And the round just runs: nobody is gliding, so there is no landing.
+    const r = createRig(4, { map: "board", config: { dropIn: "ground" }, gliding: true });
+    const events = r.run(60);
+    expect(events.some((e) => e.t === "land")).toBe(false);
+    expect(r.state.players.every((p) => !p.gliding)).toBe(true);
+  });
+
+  it("lid off: it never closes, no lid events and no lid damage over a long round", () => {
+    const r = createRig(3, { config: { lid: "off" } });
+    expect(r.state.lid.off).toBe(true);
+    expect(r.state.lid.r).toEqual([]);
+    const events = r.run(30 * 60 * 12);
+    expect(events.some((e) => e.t === "lid")).toBe(false);
+    expect(r.state.lid.n).toBe(0);
+    expect(r.state.players.every((p) => p.hp === 100 && p.alive)).toBe(true);
+    expect(game.result(r.state)).toBeNull();
+  });
+
+  it("radar and vision: the round carries them for the client", () => {
+    const s = setupWith({ radar: "all", vision: "full" });
+    expect(gameRules(asGame(s)).radar).toBe("all");
+    expect(gameRules(asGame(s)).vision).toBe("full");
+    const d = setupWith({});
+    expect(gameRules(asGame(d))).toMatchObject({ radar: "off", vision: "cone" });
+    // A save without the field reads as the defaults.
+    const old = { ...d, rules: undefined } as State;
+    expect(gameRules(asGame(old))).toEqual({
+      maxHp: 100,
+      dmg: 1,
+      tutorial: false,
+      vision: "cone",
+      radar: "off",
+    });
+    // Full view sees everything on screen, walls or not; the cone does not.
+    const wall = testMap.walls[0];
+    expect(wall).toBeDefined();
+    const pos = { x: 10, y: 10 };
+    const cone = createViewer(testMap, pos, 0, -1);
+    const full = createViewer(testMap, pos, 0, -1, true);
+    expect(cone.canSeeXY(0, 10)).toBe(false); // behind the viewer
+    expect(full.canSeeXY(0, 10)).toBe(true);
+    expect(full.canSeeXY(10 + FOV.fullRange + 5, 10)).toBe(false);
+    expect(full.polygon).toEqual([]);
   });
 });
 

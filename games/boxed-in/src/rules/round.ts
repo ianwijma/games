@@ -9,8 +9,16 @@
  */
 import type { PlayerId } from "@games/game";
 import type { RealtimeContext, RealtimeResult, RealtimeSetup, TickInput } from "@games/realtime";
+import {
+  LOOT_FACTOR,
+  maxHpOf,
+  normaliseConfig,
+  roundRulesOf,
+  STARTER_GUN,
+  TUTORIAL,
+} from "./config";
 import { currentTargets } from "./damage";
-import { glidePos, planGlide, stepGliders } from "./dropin";
+import { glidePos, planGlide, planGround, stepGliders } from "./dropin";
 import { finishReload, stepBullets, triggerStep } from "./guns";
 import { recordHistory } from "./lagcomp";
 import {
@@ -34,25 +42,27 @@ import {
   type State,
   TICK_RATE,
 } from "./types";
-import { RULES } from "./weapons";
+import { GUNS } from "./weapons";
 import { mapById, mapOf, pl, q3, wrapAngle } from "./world";
 import { buildLid, LID_GRACE_S, LID_K, stepZone } from "./zone";
 
 type Ctx = RealtimeContext<Event>;
 
-function newPlayer(): Player {
+function newPlayer(maxHp: number, armed: boolean): Player {
+  const gun = GUNS[STARTER_GUN];
   return {
     x: 0,
     y: 0,
     aim: 0,
-    hp: RULES.health,
+    hp: maxHp,
     armour: 0,
-    guns: [null, null],
+    // "A gun": the weakest gun, a full magazine and one spare magazine.
+    guns: [armed && gun ? [STARTER_GUN, gun.magazine] : null, null],
     slot: 0,
     melee: KIND.flick,
     bag: false,
     heals: 0,
-    ammo: 0,
+    ammo: armed && gun ? gun.magazine : 0,
     reloadAt: 0,
     healAt: 0,
     nextFire: 0,
@@ -66,30 +76,46 @@ function newPlayer(): Player {
 
 /** Builds the round: loot on the board, the drop-in path, the lid, everyone on their card. */
 export function setupRound(ctx: RealtimeSetup<Config>): State {
-  const map = mapById(ctx.config.map);
+  const cfg = normaliseConfig(ctx.config);
+  const rules = roundRulesOf(cfg);
+  const map = mapById(cfg.map);
   const state: State = {
     map: map.id,
     ids: ctx.players.map((p) => p.id),
-    players: ctx.players.map(() => newPlayer()),
+    players: ctx.players.map(() => newPlayer(rules.maxHp, cfg.start === "armed")),
     loot: [],
     nextLoot: 1,
     firstDrop: 1,
     bullets: [],
     lid: { n: 0, r: [], k: 1, at: 0 },
+    rules,
     path: [0, 0, 0, 0],
     glideTicks: 1,
     over: false,
   };
-  spawnInitialLoot(state, ctx.random);
+  spawnInitialLoot(state, ctx.random, LOOT_FACTOR[cfg.loot]);
   planGlide(state, ctx.random);
   state.lid.r = buildLid(state, ctx.random);
-  const speed = ctx.config.lid ?? "normal";
-  state.lid.k = LID_K[speed];
-  state.lid.at = state.glideTicks + LID_GRACE_S[speed] * TICK_RATE;
-  if (ctx.config.pace !== undefined && ctx.config.pace > 1) state.lid.pace = ctx.config.pace;
-  state.players.forEach((p, seat) => {
-    [p.x, p.y] = glidePos(state, seat, 0);
-  });
+  // Tutorial mode overrides the lid choice: extra slow, with a long grace period.
+  const speed = cfg.lid === "off" ? "normal" : cfg.lid;
+  const k = cfg.tutorial ? TUTORIAL.lidK : LID_K[speed];
+  const graceS = cfg.tutorial ? TUTORIAL.graceS : LID_GRACE_S[speed];
+  const ground = cfg.dropIn === "ground";
+  state.lid.k = k;
+  // On the ground there is no glide: the grace period starts at tick 0.
+  state.lid.at = (ground ? 0 : state.glideTicks) + graceS * TICK_RATE;
+  if (cfg.pace !== undefined) state.lid.pace = cfg.pace;
+  if (cfg.lid === "off" && !cfg.tutorial) {
+    // The lid never closes: no rectangles, so no damage, events or warnings anywhere.
+    state.lid.off = true;
+    state.lid.r = [];
+  }
+  if (ground) planGround(state, ctx.random);
+  else {
+    state.players.forEach((p, seat) => {
+      [p.x, p.y] = glidePos(state, seat, 0);
+    });
+  }
   return state;
 }
 
@@ -193,7 +219,7 @@ export function stepRound(
   for (let seat = 0; seat < n; seat++) {
     const p = pl(state, seat);
     if (p.alive && finishReload(p, t)) emitInventory(state, ctx, seat);
-    if (p.alive && finishHeal(p, t)) emitInventory(state, ctx, seat);
+    if (p.alive && finishHeal(p, t, maxHpOf(state))) emitInventory(state, ctx, seat);
   }
   stepGliders(state, ctx);
 

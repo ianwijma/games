@@ -110,6 +110,10 @@ export interface Scene {
   cam: { x: number; y: number };
   /** Visible tokens only (and always the viewer's own). Reused between builds. */
   tokens: SceneToken[];
+  /** Living players outside the view that the room's "Players on the map" setting shows on the minimap. */
+  radar: SceneToken[];
+  /** Everyone's maximum health in this round (health bars are drawn against it). */
+  maxHp: number;
   /** Visible bullets in flight. Reused between builds. */
   bullets: SceneBullet[];
   /** All loot of the round copy (the renderer culls by camera). Not copied. */

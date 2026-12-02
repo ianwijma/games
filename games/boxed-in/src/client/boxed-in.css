@@ -634,3 +634,94 @@
   top: calc(env(safe-area-inset-top, 0px) + 8px);
   right: calc(env(safe-area-inset-right, 0px) + 8px);
 }
+
+/*
+ * The coach (Coach.tsx): a paper slip under the top HUD, never near the thumbs or the slots. Taps fall
+ * through to the playfield; only the button catches them. `data-coach` on .bx names the control the
+ * tip talks about, and the selectors below pulse it.
+ */
+.bx-coach {
+  position: absolute;
+  z-index: 5;
+  top: 112px;
+  left: 8px;
+  right: 8px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 6px 6px 12px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #fffaf0, var(--bx-paper, #f7f0e1));
+  border: 2px solid var(--bx-edge);
+  color: var(--bx-ink);
+  box-shadow: 0 3px 0 rgb(43 33 26 / 0.35);
+  pointer-events: none;
+}
+.bx-coach[hidden] {
+  display: none;
+}
+.bx-coach.crowded {
+  top: 160px;
+}
+.bx-coach-text {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font: 700 16px / 1.25 var(--font-ui, system-ui, sans-serif);
+}
+.bx-coach-tick {
+  color: #2f7d4f;
+}
+.bx-coach-hide {
+  flex: none;
+  padding: 0 10px;
+}
+
+@keyframes bxc-pulse {
+  50% {
+    box-shadow:
+      0 0 0 6px rgb(224 171 69 / 0.95),
+      0 3px 0 var(--bx-edge, #d8cba9);
+  }
+}
+@keyframes bxc-ring {
+  50% {
+    box-shadow:
+      0 0 0 6px rgb(224 171 69 / 0.95),
+      0 0 0 2px rgb(43 33 26 / 0.55);
+  }
+}
+.bx[data-coach="hop"] .bx-actions .hop,
+.bx[data-coach="reload"] .bx-slot.active .bx-badge,
+.bx[data-coach="reload"] .bx-actions .bx-round:not(.hop):first-child,
+.bx[data-coach="ammo"] .bx-slot.active .bx-badge,
+.bx[data-coach="swap"] .bx-slot[data-slot="0"]:not(.active):not(.empty),
+.bx[data-coach="swap"] .bx-slot[data-slot="1"]:not(.active):not(.empty),
+.bx[data-coach="heal"] .bx-slot[data-slot="3"],
+.bx[data-coach="melee"] .bx-actions .bx-round:not(.hop):nth-child(2),
+.bx[data-coach="map"] .bx-minimap,
+.bx[data-coach="next"] .bx-spectate .bx-btn {
+  animation: bxc-pulse 0.9s ease-in-out infinite;
+}
+.bx[data-coach="card"] .bx-mark {
+  animation: bxc-ring 0.9s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .bx[data-coach="hop"] .bx-actions .hop,
+  .bx[data-coach="reload"] .bx-slot.active .bx-badge,
+  .bx[data-coach="reload"] .bx-actions .bx-round:not(.hop):first-child,
+  .bx[data-coach="ammo"] .bx-slot.active .bx-badge,
+  .bx[data-coach="swap"] .bx-slot[data-slot="0"]:not(.active):not(.empty),
+  .bx[data-coach="swap"] .bx-slot[data-slot="1"]:not(.active):not(.empty),
+  .bx[data-coach="heal"] .bx-slot[data-slot="3"],
+  .bx[data-coach="melee"] .bx-actions .bx-round:not(.hop):nth-child(2),
+  .bx[data-coach="map"] .bx-minimap,
+  .bx[data-coach="next"] .bx-spectate .bx-btn,
+  .bx[data-coach="card"] .bx-mark {
+    animation: none;
+    box-shadow:
+      0 0 0 5px rgb(224 171 69 / 0.95),
+      0 3px 0 var(--bx-edge, #d8cba9);
+  }
+}

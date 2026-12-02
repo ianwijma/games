@@ -5,6 +5,7 @@
  */
 import type { PlayerId } from "@games/game";
 import { TICK_RATE } from "@games/realtime";
+import type { RoundRules } from "./config";
 
 export { TICK_RATE };
 /** Seconds per tick. */
@@ -127,12 +128,38 @@ export type Action =
 
 export type MapId = "test" | "board";
 
+export type LidSetting = "off" | "slow" | "normal" | "fast";
+export type DropInSetting = "glide" | "ground";
+export type HealthSetting = 100 | 150 | 200;
+export type DamageSetting = "low" | "normal" | "high";
+export type StartSetting = "empty" | "armed";
+export type LootSetting = "scarce" | "normal" | "plenty";
+export type VisionSetting = "cone" | "full";
+export type RadarSetting = "off" | "near" | "all";
+
+/** The room settings. Everything but `map` may be missing (the default); see `rules/config.ts`. */
 export interface Config {
   map: MapId;
   /** Speeds up the lid schedule (and its damage) by this factor. Default 1. For tests. */
   pace?: number;
-  /** How fast the box lid closes: slow, normal or fast. Default normal. */
-  lid?: "slow" | "normal" | "fast";
+  /** How fast the box lid closes, or "off" (it never closes). Default normal. */
+  lid?: LidSetting;
+  /** Glide in on a card (default) or start on the ground. */
+  dropIn?: DropInSetting;
+  /** Extra slow lid and 300 health for everyone, and coaching tips. Default off. */
+  tutorial?: boolean;
+  /** Starting (and maximum) health. Default 100. */
+  health?: HealthSetting;
+  /** Gun and melee damage factor: 0.7, 1 or 1.5. */
+  damage?: DamageSetting;
+  /** Bare hands (default) or the weakest gun with a spare magazine. */
+  start?: StartSetting;
+  /** Cards on the board at the start: x0.6, x1 or x1.6. */
+  loot?: LootSetting;
+  /** The visibility cone (default) or everything on screen. */
+  vision?: VisionSetting;
+  /** Other players on the minimap: none (default), nearby or everyone. */
+  radar?: RadarSetting;
 }
 
 // -- state -------------------------------------------------------------------
@@ -202,7 +229,9 @@ export interface State {
   bullets: BulletRec[];
   /** Lid phase and the nested target rectangles `[x0, y0, x1, y1]`. */
   /** `k` scales the schedule's time, `at` is the tick it starts (after the glide and grace). */
-  lid: { n: number; r: number[][]; pace?: number; k: number; at: number };
+  lid: { n: number; r: number[][]; pace?: number; k: number; at: number; off?: boolean };
+  /** What the room settings mean for this round (absent in an old save: the defaults). */
+  rules?: RoundRules;
   /** Drop-in path `[fromX, fromY, toX, toY]` and how many ticks the glide lasts. */
   path: [number, number, number, number];
   glideTicks: number;

@@ -6,6 +6,7 @@
  * Everything is read defensively: a missing row or field gives a neutral value, never a throw.
  */
 import type { RoundState } from "@games/realtime";
+import { DEFAULT_RULES, type RoundRules } from "../rules/config";
 import type { MapData } from "../rules/map";
 import { FLAG, type LootEntry, type Snapshot, type State } from "../rules/types";
 import { mapById } from "../rules/world";
@@ -156,6 +157,26 @@ export function gameLidPace(g: Game): number {
 /** The lid's time factor `k` and the tick `at` its schedule starts. */
 export function gameLidTiming(g: Game): { k: number; at: number } {
   return { k: g.game.lid?.k ?? 1, at: g.game.lid?.at ?? 0 };
+}
+
+/** Tutorial mode is on in this round (the coach shows its tips only then). */
+export function gameTutorial(g: Game): boolean {
+  return g.game.rules?.tutorial === true;
+}
+
+/** Room settings as the round runs them (defaults for a round saved without them). */
+export function gameRules(g: Game): RoundRules {
+  return g.game.rules ?? DEFAULT_RULES;
+}
+
+/** Everyone's starting and maximum health. */
+export function gameMaxHp(g: Game): number {
+  return gameRules(g).maxHp;
+}
+
+/** The box lid never closes in this round. */
+export function gameLidOff(g: Game): boolean {
+  return g.game.lid?.off === true;
 }
 
 export function gameAlive(g: Game, seat: number): boolean {

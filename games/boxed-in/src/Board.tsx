@@ -15,7 +15,7 @@ import type { RealtimeBoardProps, RealtimeFrame } from "@games/realtime";
 import { TICK_RATE } from "@games/realtime";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { loadSprites } from "./art/sprites";
-import { newSeatRow, readRow } from "./client/accessors";
+import { gameMaxHp, gameTutorial, newSeatRow, readRow } from "./client/accessors";
 import {
   CARD_IDLE_MS,
   type Card,
@@ -35,6 +35,8 @@ import {
 import { assistAim } from "./client/assist";
 import { type CommandId, helpLine } from "./client/bindings";
 import "./client/boxed-in.css";
+import { CoachSlip } from "./client/Coach";
+import { type CoachEvent, type CoachView, createCoach } from "./client/coach";
 import { angleDiff } from "./client/fov";
 import {
   ActionButtons,
@@ -57,6 +59,7 @@ import { createRenderer } from "./client/render";
 import { createSceneBuilder, type SceneBuilder } from "./client/scene";
 import { createPoseSmoother, type PoseSmoother, pointerAim } from "./client/smooth";
 import type { Sound } from "./client/sound";
+import { useTips } from "./client/tips";
 import type { Scene } from "./client/types";
 import {
   type Action,
@@ -126,6 +129,12 @@ export function Board(props: BoardProps) {
   const gestured = useRef(
     typeof navigator !== "undefined" && navigator.userActivation?.hasBeenActive === true,
   );
+
+  // Coaching tips: only in tutorial rounds, and only while this device has them on.
+  const [tipsOn] = useTips();
+  const tipsOnRef = useRef(tipsOn);
+  tipsOnRef.current = tipsOn;
+  const [coachView, setCoachView] = useState<CoachView | null>(null);
 
   const rootRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -245,6 +254,9 @@ export function Board(props: BoardProps) {
     const muzzle = () =>
       last.pos ? { x: last.pos.x, y: last.pos.y, aim: inp.lastAim } : undefined;
 
+    // What the player did, for the coach: filled here and by the loop, drained by the loop.
+    const coachEvents: CoachEvent[] = [];
+
     const run = (action: Action, withShot = false): void => {
       if (!enabled()) return;
       const shot = withShot ? muzzle() : undefined;
@@ -253,6 +265,12 @@ export function Board(props: BoardProps) {
           if (ans.outcome === "refused") {
             const r = refusalText(action, ans.message);
             showToast(r.text, r.hint);
+          } else if (
+            action.type === "reload" ||
+            action.type === "swap" ||
+            action.type === "melee"
+          ) {
+            coachEvents.push({ t: action.type });
           }
         },
         () => {},
@@ -507,6 +525,8 @@ export function Board(props: BoardProps) {
       let nextLocalShot = 0;
       let dryToasted = false;
       let roundSeen = propsRef.current.view.round;
+      const coach = createCoach();
+      let coachShown = "";
 
       const updateMarks = (frame: Frame, scene: Scene, on: boolean): void => {
         let n = 0;
@@ -554,6 +574,7 @@ export function Board(props: BoardProps) {
         // before any early return: `frame.restored` is true for one frame only, and the runtime
         // has already cleared its held controls.
         if (frame.restored || p.view.round !== roundSeen) {
+          if (p.view.round !== roundSeen) coach.reset();
           roundSeen = p.view.round;
           sent = null;
         }
@@ -562,6 +583,9 @@ export function Board(props: BoardProps) {
           for (const fe of frame.events) {
             if (fe.event.t === "claimLost" && fe.event.seat === p.view.seat) {
               showToast("Someone got it first");
+            }
+            if (fe.event.t === "take" && fe.event.by === p.view.seat) {
+              coachEvents.push({ t: "take" });
             }
             if (fe.event.t === "ko" && fe.event.seat === p.view.seat) {
               showKoSlip(koSlipText(fe.event.place, p.view.game?.seats.length ?? 0));
@@ -689,6 +713,7 @@ export function Board(props: BoardProps) {
             if (spec2 && !ownRow.reloading && mag > 0 && frame.now >= nextLocalShot) {
               nextLocalShot = frame.now + spec2.cooldown * MS_PER_TICK;
               firedSince++;
+              coachEvents.push({ t: "fire" });
               b.localShot(
                 {
                   x: (ownPos ?? pos).x + Math.cos(aim) * RULES.muzzle,
@@ -726,12 +751,56 @@ export function Board(props: BoardProps) {
         mini?.draw(scene);
         updateMarks(frame, scene, on);
 
+        // The coach: tips in a tutorial round, from what is already on screen.
+        const evs = coachEvents.splice(0);
+        const over = p.phase === "ended" || v.result !== null;
+        const kitRow = ownSeat !== null ? game.game.players[ownSeat] : undefined;
+        let tip: CoachView | null = null;
+        if (gameTutorial(game) && !over && ownSeat !== null && kitRow && ownKnown) {
+          const pos2 = pos ?? { x: ownRow.x, y: ownRow.y };
+          tip = coach.update(
+            {
+              tick: latest.tick,
+              out: spec || !ownRow.alive,
+              alive: ownRow.alive,
+              x: pos2.x,
+              y: pos2.y,
+              hp: ownRow.hp,
+              maxHp: gameMaxHp(game),
+              gliding: ownRow.gliding,
+              healing: ownRow.healing,
+              gunInHand: ownRow.gun >= 0,
+              mag: ownRow.mag,
+              ammo: ownRow.ammo,
+              gunsHeld: kitRow.guns.filter((g) => g !== null).length,
+              heals: kitRow.heals,
+              loot: game.game.loot,
+              tokens: scene.tokens,
+              ownSeat,
+              lid: scene.lid,
+              lidStage: game.game.lid?.n ?? 0,
+            },
+            evs,
+            frame.now,
+          );
+        } else coach.update(null, evs, frame.now);
+        if (!tipsOnRef.current) tip = null;
+        const shownKey = tip ? `${tip.tip.id}|${tip.done}` : "";
+        if (shownKey !== coachShown) {
+          coachShown = shownKey;
+          setCoachView(tip);
+          const hl = tip?.tip.highlight;
+          if (hl) rootRef.current?.setAttribute("data-coach", hl);
+          else rootRef.current?.removeAttribute("data-coach");
+        }
+
         // The HUD numbers, about 10 times a second.
         if (frame.now - hudAt >= HUD_MS) {
           hudAt = frame.now;
           const ok = ownSeat !== null && readRow(latest.snapshot, ownSeat, row);
           const next: HudStats = {
             hp: ok ? row.hp : hudPrev.hp,
+            maxHp: scene.maxHp,
             armour: ok ? row.armour : hudPrev.armour,
             mag: ok ? row.mag : null,
             ammo: ok ? row.ammo : null,
@@ -842,6 +911,11 @@ export function Board(props: BoardProps) {
           />
         )}
         <ConnectionNote overlay={view.overlay} />
+        <CoachSlip
+          view={coachView}
+          touch={touch}
+          crowded={spectating || stats.outside || stats.lid !== null}
+        />
         <ActionButtons
           touch={touch}
           gliding={stats.gliding && !spectating}
@@ -861,6 +935,7 @@ export function Board(props: BoardProps) {
               mag={stats.mag}
               ammo={stats.ammo}
               hp={stats.hp}
+              maxHp={stats.maxHp}
               healing={stats.healing}
               touch={touch}
               selected={selected}

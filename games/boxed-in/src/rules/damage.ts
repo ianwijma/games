@@ -1,4 +1,5 @@
 /** Taking and dealing damage. Health and armour travel in the snapshot, not in events. */
+import { rulesOf } from "./config";
 import type { State } from "./types";
 import { ARMOUR_REDUCTION } from "./weapons";
 import { pl, q4 } from "./world";
@@ -27,7 +28,8 @@ export function dealDamage(state: State, victim: number, raw: number, attacker: 
   const v = pl(state, victim);
   if (!v.alive || v.gliding) return 0;
   const reduction = ARMOUR_REDUCTION[v.armour] ?? 0;
-  const amount = Math.max(1, Math.round(raw * (1 - reduction)));
+  // The room's damage setting scales weapons and melee (not the lid, which does not come here).
+  const amount = Math.max(1, Math.round(raw * rulesOf(state).dmg * (1 - reduction)));
   const taken = Math.min(amount, Math.max(0, v.hp));
   v.hp = q4(v.hp - amount);
   if (attacker >= 0 && attacker !== victim) {

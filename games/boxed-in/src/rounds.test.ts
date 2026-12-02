@@ -499,11 +499,16 @@ async function scenario(players: number, seed: number, fault: Fault, bravePhase 
 describe("config pace", () => {
   it("validates pace and shortens the lid schedule by that factor", () => {
     const validate = game.validateConfig as (raw: unknown) => Config;
-    expect(validate({ map: "test" })).toEqual({ map: "test", lid: "normal" });
-    expect(validate({ map: "test", pace: 4 })).toEqual({ map: "test", lid: "normal", pace: 4 });
-    expect(validate({ map: "test", pace: -3 })).toEqual({ map: "test", lid: "normal" });
-    expect(validate({ map: "test", pace: "fast" })).toEqual({ map: "test", lid: "normal" });
-    expect(validate({ map: "test", pace: 1e9 })).toEqual({
+    expect(validate({ map: "test" })).toMatchObject({ map: "test", lid: "normal" });
+    expect(validate({ map: "test" })).not.toHaveProperty("pace");
+    expect(validate({ map: "test", pace: 4 })).toMatchObject({
+      map: "test",
+      lid: "normal",
+      pace: 4,
+    });
+    expect(validate({ map: "test", pace: -3 })).not.toHaveProperty("pace");
+    expect(validate({ map: "test", pace: "fast" })).not.toHaveProperty("pace");
+    expect(validate({ map: "test", pace: 1e9 })).toMatchObject({
       map: "test",
       lid: "normal",
       pace: 100,

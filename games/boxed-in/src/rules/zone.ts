@@ -173,6 +173,7 @@ export function insideLid(rect: readonly number[], x: number, y: number): boolea
 
 /** One tick of the lid: phase change event and damage outside it. */
 export function stepZone(state: State, ctx: Ctx): void {
+  if (state.lid.off) return;
   const pace = state.lid.pace ?? 1;
   const now = lidAt(state.lid.r, ctx.tick, pace, state.lid.k, state.lid.at);
   if (now.phase !== state.lid.n) {

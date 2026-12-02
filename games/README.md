@@ -140,16 +140,6 @@ in React state. The shell mounts the board with its own handle and ends it on un
 create a session yourself. Sound: read `useSound()` from `@games/react`; play nothing while it
 is off (it is on by default; a stored choice wins). The shell shows the toggle in the lobby.
 
-### Optional tutorial
-
-A module (turn-based or real-time) may set `Tutorial?: ComponentType<{ onClose(): void }>`. When
-present, the lobby shows a secondary "How to play" button under the invite code. The first time
-a device reaches the lobby of that game the tutorial opens by itself; after it closes
-(`onClose` or "Back to lobby") it stays closed on that device (`games:tutorial:<gameId>` in
-localStorage). It renders full screen over the lobby with a slim status pill and a "Back to
-lobby" button, and closes by itself when the room leaves the lobby. Call `onClose()` from your
-own finish button. Games without a `Tutorial` are unchanged.
-
 ### Tests
 
 Two levels:

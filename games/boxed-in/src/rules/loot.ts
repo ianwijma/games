@@ -7,6 +7,7 @@
  */
 import { GameError, type Random } from "@games/game";
 import type { RealtimeContext } from "@games/realtime";
+import { maxHpOf } from "./config";
 import {
   type Event,
   type GunSlot,
@@ -106,10 +107,10 @@ export function removeLoot(state: State, ctx: Ctx, id: number, by: number): void
 }
 
 /** The initial loot: one card at every loot spot, kind from the weight table. */
-export function spawnInitialLoot(state: State, random: Random): void {
+export function spawnInitialLoot(state: State, random: Random, factor = 1): void {
   const map = mapOf(state);
   const total = LOOT_WEIGHTS.reduce((s, [, w]) => s + w, 0);
-  for (const spot of map.lootSpots.slice(0, RULES.maxLoot)) {
+  const draw = (): number => {
     let r = random.next() * total;
     let kind = LOOT_WEIGHTS[0]?.[0] ?? KIND.ammo;
     for (const [k, w] of LOOT_WEIGHTS) {
@@ -117,7 +118,23 @@ export function spawnInitialLoot(state: State, random: Random): void {
       r -= w;
       if (r < 0) break;
     }
-    pushLoot(state, kind, spot.x, spot.y);
+    return kind;
+  };
+  for (const spot of map.lootSpots.slice(0, RULES.maxLoot)) {
+    // Fewer cards: a spot stays empty with the missing share. (At factor 1 nothing extra is drawn.)
+    if (factor < 1 && random.next() >= factor) continue;
+    pushLoot(state, draw(), spot.x, spot.y);
+    // More cards: a spot gets a second card next to the first with the extra share.
+    if (factor > 1 && state.loot.length < RULES.maxLoot && random.next() < factor - 1) {
+      const a = random.next() * Math.PI * 2;
+      const [x, y] = resolveCircle(
+        map,
+        spot.x + Math.cos(a) * 0.7,
+        spot.y + Math.sin(a) * 0.7,
+        CARD_RADIUS,
+      );
+      pushLoot(state, draw(), x, y);
+    }
   }
   state.firstDrop = state.nextLoot;
 }
@@ -312,7 +329,7 @@ export function swapSlots(state: State, ctx: Ctx, seat: number, a: SlotId, b: Sl
 export function applyUse(state: State, ctx: Ctx, seat: number): void {
   const p = pl(state, seat);
   mustAct(p);
-  if (p.hp >= RULES.health) throw new GameError("Already at full health");
+  if (p.hp >= maxHpOf(state)) throw new GameError("Already at full health");
   if (p.heals <= 0) throw new GameError("No bandages");
   if (p.healAt !== 0) throw new GameError("Already healing");
   if (p.reloadAt !== 0) throw new GameError("Reloading");
@@ -326,14 +343,14 @@ export function cancelHeal(p: Player): void {
 }
 
 /** Completes a due heal. Returns true when the tick changed the inventory. */
-export function finishHeal(p: Player, tick: number): boolean {
+export function finishHeal(p: Player, tick: number, maxHp: number = RULES.health): boolean {
   if (p.healAt === 0 || tick < p.healAt) return false;
   p.healAt = 0;
   // Not at 0 health: damage dealt since the last tick is settled later this tick, and a heal must
   // not bring a knocked-out token back.
-  if (p.heals > 0 && p.hp > 0 && p.hp < RULES.health) {
+  if (p.heals > 0 && p.hp > 0 && p.hp < maxHp) {
     p.heals -= 1;
-    p.hp = Math.min(RULES.health, p.hp + RULES.bandageHeal);
+    p.hp = Math.min(maxHp, p.hp + RULES.bandageHeal);
   }
   return true;
 }

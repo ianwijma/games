@@ -10,6 +10,8 @@ import { type HudId, spriteDataUrl } from "../art/sprites";
 
 export interface HudStats {
   hp: number;
+  /** Maximum health in this round (the room's Health setting; 300 in tutorial mode). */
+  maxHp: number;
   armour: number;
   /** Rounds in the gun in hand, null when the snapshot does not say. */
   mag: number | null;
@@ -44,6 +46,7 @@ export function lidChipText(
 
 export const EMPTY_STATS: HudStats = {
   hp: 100,
+  maxHp: 100,
   armour: 0,
   mag: null,
   ammo: null,
@@ -59,6 +62,7 @@ export const EMPTY_STATS: HudStats = {
 export function sameStats(a: HudStats, b: HudStats): boolean {
   return (
     a.hp === b.hp &&
+    a.maxHp === b.maxHp &&
     a.armour === b.armour &&
     a.mag === b.mag &&
     a.ammo === b.ammo &&
@@ -179,7 +183,9 @@ export function TopHud({
   /** Hides the health bar while following someone else. */
   spectating: boolean;
 }) {
-  const hp = Math.max(0, Math.min(100, Math.round(stats.hp)));
+  const maxHp = Math.max(1, stats.maxHp);
+  const hp = Math.max(0, Math.min(maxHp, Math.round(stats.hp)));
+  const pct = (hp / maxHp) * 100;
   return (
     <div className="bx-top">
       <div className="bx-top-left">
@@ -208,12 +214,12 @@ export function TopHud({
               role="progressbar"
               aria-label="Health"
               aria-valuemin={0}
-              aria-valuemax={100}
+              aria-valuemax={maxHp}
               aria-valuenow={hp}
             >
               <Icon id="hud-health" />
               <div className="bx-bar">
-                <div className={`bx-fill${hp <= 30 ? " low" : ""}`} style={{ width: `${hp}%` }} />
+                <div className={`bx-fill${pct <= 30 ? " low" : ""}`} style={{ width: `${pct}%` }} />
               </div>
               <b>{hp}</b>
             </div>
