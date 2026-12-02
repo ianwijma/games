@@ -7,12 +7,13 @@
 #   VERSION, TAG, PRERELEASE     from scripts/next-version.mjs (PRERELEASE: true|false)
 #   BUMP, RELEASE_TYPE, DRY_RUN  the workflow inputs
 #   IMAGE_RELAY, IMAGE_WEB       the image repositories, e.g. ghcr.io/ianwijma/games-relay
+#   GAMES                        the relay's ALLOWED_GAMES after the release (scripts/game-ids.mjs)
 #   GH_TOKEN                     for the gh CLI
 #   GITHUB_STEP_SUMMARY, GITHUB_REF_NAME  set by GitHub Actions
 set -euo pipefail
 
 : "${VERSION:?}" "${TAG:?}" "${PRERELEASE:?}" "${BUMP:?}" "${RELEASE_TYPE:?}" "${DRY_RUN:?}"
-: "${IMAGE_RELAY:?}" "${IMAGE_WEB:?}"
+: "${IMAGE_RELAY:?}" "${IMAGE_WEB:?}" "${GAMES:?}"
 summary="${GITHUB_STEP_SUMMARY:-/dev/stdout}"
 cd "$(dirname "$0")/../.."
 
@@ -95,6 +96,7 @@ if [[ "$last_tag" == none ]]; then range=HEAD; else range="${last_tag}..HEAD"; f
   echo "- **Commit:** \`$(git rev-parse --short HEAD)\` on \`${GITHUB_REF_NAME:-HEAD}\`"
   echo "- **Images pushed by the release:** \`${IMAGE_RELAY}:${VERSION}\` and \`${IMAGE_WEB}:${VERSION}\` (linux/amd64)"
   echo "- **Deployed to production:** ${production}"
+  echo "- **Games in this release:** \`${GAMES//,/\`, \`}\`. A deployment lets the relay accept exactly these."
   echo
   echo "### Blockers"
   if (( ${#blockers[@]} )); then
