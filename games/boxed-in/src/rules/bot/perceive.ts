@@ -145,7 +145,11 @@ export function perceive(
         if (d <= HEAR.shot && (!heard || d < heard.d)) heard = { seat: owner, x, y, d };
         // Coming this way: where it is hurt from.
         const toMe = Math.atan2(me.y - y, me.x - x);
-        if (d > 0.5 && Math.abs(angleDiff((s[5] as number) / 1000, toMe)) < 0.25) {
+        if (
+          d > 0.5 &&
+          d <= HEAR.shot &&
+          Math.abs(angleDiff((s[5] as number) / 1000, toMe)) < 0.25
+        ) {
           if (!shooter || d < shooter.d) shooter = { seat: owner, x, y, d };
         }
       } else if (d <= reachOf(s[3] as number) && (!heard || d < heard.d)) {
