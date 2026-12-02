@@ -5,6 +5,7 @@
  */
 import type { PlayerId } from "@games/game";
 import { TICK_RATE } from "@games/realtime";
+import type { BotMem } from "./bot/types";
 import type { RoundRules } from "./config";
 
 export { TICK_RATE };
@@ -115,7 +116,17 @@ export interface HopOffAction {
   type: "hopOff";
 }
 
+/**
+ * Back a bot to win. Only for a knocked-out person, while the bets are open (`State.bet`); `seat`
+ * is a bot that is still alive. May be sent again to change the pick until the bets close.
+ */
+export interface BetAction {
+  type: "bet";
+  seat: number;
+}
+
 export type Action =
+  | BetAction
   | ReloadAction
   | MeleeAction
   | PickUpAction
@@ -136,6 +147,7 @@ export type StartSetting = "empty" | "armed";
 export type LootSetting = "scarce" | "normal" | "plenty";
 export type VisionSetting = "cone" | "full";
 export type RadarSetting = "off" | "near" | "all";
+export type BotLevel = "easy" | "normal" | "hard";
 
 /** The room settings. Everything but `map` may be missing (the default); see `rules/config.ts`. */
 export interface Config {
@@ -160,6 +172,10 @@ export interface Config {
   vision?: VisionSetting;
   /** Other players on the minimap: none (default), nearby or everyone. */
   radar?: RadarSetting;
+  /** Fill every seat no person took with a bot when the round starts. Default off. */
+  bots?: boolean;
+  /** How sharp the bots are: reaction time and aim. Default normal. */
+  botLevel?: BotLevel;
 }
 
 // -- state -------------------------------------------------------------------
@@ -237,6 +253,25 @@ export interface State {
   glideTicks: number;
   /** A winner is decided. */
   over: boolean;
+  /**
+   * The bots' memory, one entry per bot. Bots sit in the last seats: bot `i` is seat
+   * `ids.length - bots.length + i`. Absent in a round without bots. Saved, so it survives a host
+   * change.
+   */
+  bots?: BotMem[];
+  /**
+   * Set once every person is knocked out and at least two bots still play. The people who are
+   * still in the room back a bot until tick `until` (or until all of them have picked); then the
+   * rush starts (`rush` = its first tick, 0 while the bets are open): the lid closes much faster and
+   * the round is cut off after `RUSH_MAX_S`. `picks[seat]` is the bot seat a person backs, -1 for
+   * none; it has one entry per person's seat.
+   */
+  bet?: { until: number; rush: number; picks: number[] };
+  /**
+   * Person seats that left or were kicked (never knocked out in play): they cannot back a bot.
+   * Absent while empty. In `bet.picks` such a seat reads -2.
+   */
+  gone?: number[];
 }
 
 /** What `inv` events carry: everything about what a seat holds. */
@@ -267,7 +302,13 @@ export type Event =
   | { t: "ko"; seat: number; place: number }
   | { t: "lid"; stage: number }
   | { t: "land"; seat: number; x: number; y: number }
-  | { t: "win"; seat: number };
+  | { t: "win"; seat: number }
+  /** Only bots are left: the bets are open until tick `until`. */
+  | { t: "bet"; until: number }
+  /** `picks[seat]` of a person changed: `on` is a bot seat, -1 no pick (any more), -2 left the room. */
+  | { t: "pick"; seat: number; on: number }
+  /** The bets are closed and the rush to the end has started, its first tick being `tick`. */
+  | { t: "rush"; tick: number };
 
 // -- snapshot and scratch ----------------------------------------------------
 
@@ -295,12 +336,22 @@ export const FLAG = {
   healing: 128,
 } as const;
 
+/** Kinds of `Scratch.heard` entries. */
+export const SOUND = { shot: 0, swing: 1 } as const;
+/** Ticks a sound stays in `Scratch.heard`. */
+export const HEARD_TICKS = 10;
+
 /** Host-only, never saved. */
 export interface Scratch {
   /** Per seat a ring of 16 entries `[tick, x, y, aim]`, entry of tick T at slot `T mod 16` (S4). */
   history: number[][][];
   shots: number[][];
   swings: number[][];
+  /**
+   * Sounds the bots may hear, `[tick, x*32, y*32, kind, seat, angle*1000]` (`SOUND` kinds), newest
+   * last. Unlike `shots` and `swings` the snapshot never drains it; `stepRound` prunes it by tick.
+   */
+  heard: number[][];
   /**
    * Pick-ups asked for since the last tick, `[seat, loot id, slot]`. Resolved together in seat order
    * at the start of the next tick, so the lower seat gets a card two players asked for at once.

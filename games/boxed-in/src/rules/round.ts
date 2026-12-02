@@ -7,11 +7,23 @@
  * just below the survivors. A tick that leaves one player alive crowns them; a tick that leaves
  * nobody crowns the best of those who fell. Placements across ticks give "later tick wins".
  */
-import type { PlayerId } from "@games/game";
-import type { RealtimeContext, RealtimeResult, RealtimeSetup, TickInput } from "@games/realtime";
+import { GameError, type PlayerId, type Random } from "@games/game";
+import {
+  MAX_SEATS,
+  type RealtimeContext,
+  type RealtimeResult,
+  type RealtimeSetup,
+  type TickInput,
+} from "@games/realtime";
+import { applyAction } from "./act";
+import { afterSettle, dropPicks, markGone, stepBet } from "./bet";
+import { type BotOutput, newBotMem, stepBots } from "./bot/brain";
+import { BOT_NAMES, botId } from "./bot/names";
+import { firstBotSeat } from "./bot/seats";
+import { PERSONALITIES } from "./bot/types";
 import {
   LOOT_FACTOR,
-  maxHpOf,
+  maxHpOfSeat,
   normaliseConfig,
   roundRulesOf,
   STARTER_GUN,
@@ -35,16 +47,20 @@ import {
   type Config,
   type Controls,
   type Event,
+  HEARD_TICKS,
   KIND,
   NEUTRAL_CONTROLS,
   type Player,
   type Scratch,
+  SOUND,
   type State,
   TICK_RATE,
 } from "./types";
 import { GUNS } from "./weapons";
 import { mapById, mapOf, pl, q3, wrapAngle } from "./world";
 import { buildLid, LID_GRACE_S, LID_K, stepZone } from "./zone";
+
+export { BET_S, backersOf, RUSH_LID, RUSH_MAX_S } from "./bet";
 
 type Ctx = RealtimeContext<Event>;
 
@@ -77,6 +93,7 @@ function newPlayer(maxHp: number, armed: boolean): Player {
 /** Builds the round: loot on the board, the drop-in path, the lid, everyone on their card. */
 export function setupRound(ctx: RealtimeSetup<Config>): State {
   const cfg = normaliseConfig(ctx.config);
+  if (!cfg.bots && ctx.players.length < 2) throw new GameError("At least 2 players are needed");
   const rules = roundRulesOf(cfg);
   const map = mapById(cfg.map);
   const state: State = {
@@ -110,13 +127,31 @@ export function setupRound(ctx: RealtimeSetup<Config>): State {
     state.lid.off = true;
     state.lid.r = [];
   }
+  // Bot seats come after the people. They are in `players` before the spots are planned, and get
+  // their ids and memory below, after every draw a round without bots makes.
+  const humans = state.ids.length;
+  const botCount = cfg.bots ? Math.max(0, MAX_SEATS - humans) : 0;
+  const botHp = rules.botHp ?? rules.maxHp;
+  for (let i = 0; i < botCount; i++) state.players.push(newPlayer(botHp, cfg.start === "armed"));
   if (ground) planGround(state, ctx.random);
   else {
     state.players.forEach((p, seat) => {
       [p.x, p.y] = glidePos(state, seat, 0);
     });
   }
+  if (botCount > 0) addBots(state, botCount, ctx.random);
   return state;
+}
+
+/** Names the bot seats (no repeats) and deals the personalities evenly. Draws from `random`. */
+function addBots(state: State, count: number, random: Random): void {
+  const names = random.shuffle(Array.from({ length: BOT_NAMES.length }, (_, i) => i));
+  const kinds = random.shuffle(Array.from({ length: count }, (_, i) => i % PERSONALITIES.length));
+  state.bots = [];
+  for (let i = 0; i < count; i++) {
+    state.ids.push(botId(names[i] as number));
+    state.bots.push(newBotMem(kinds[i] as number, Math.floor(random.next() * 4294967296)));
+  }
 }
 
 // -- knock-outs --------------------------------------------------------------
@@ -142,6 +177,8 @@ export function settle(state: State, ctx: Ctx, leaving: readonly number[] = []):
     p.hp = Math.max(0, p.hp);
     ctx.emit({ t: "ko", seat, place: p.place });
     dropEverything(state, ctx, seat);
+    // Someone who left cannot back a bot afterwards.
+    if (leaving.includes(seat)) markGone(state, ctx, seat);
   });
   if (survivors === 1) {
     const seat = state.players.findIndex((p) => p.alive);
@@ -151,6 +188,9 @@ export function settle(state: State, ctx: Ctx, leaving: readonly number[] = []):
   } else if (survivors === 0) {
     state.over = true;
     ctx.emit({ t: "win", seat: dying[0] as number });
+  } else {
+    dropPicks(state, ctx, dying);
+    afterSettle(state, ctx);
   }
 }
 
@@ -159,9 +199,15 @@ export function settle(state: State, ctx: Ctx, leaving: readonly number[] = []):
  * other knock-out it is settled at the end of the next tick, together with that tick's, so a
  * leave between two same-tick swings cannot decide which of them counts first.
  */
-export function leave(state: State, scratch: Scratch, player: PlayerId): void {
+export function leave(state: State, scratch: Scratch, player: PlayerId, ctx: Ctx): void {
   const seat = state.ids.indexOf(player);
-  if (state.over || seat < 0 || !pl(state, seat).alive || scratch.leaving.includes(seat)) return;
+  if (seat < 0) return;
+  if (!pl(state, seat).alive) {
+    // Already out: it only costs the right to back a bot.
+    markGone(state, ctx, seat);
+    return;
+  }
+  if (state.over || scratch.leaving.includes(seat)) return;
   scratch.leaving.push(seat);
 }
 
@@ -170,9 +216,9 @@ export function leave(state: State, scratch: Scratch, player: PlayerId): void {
  * order of the list decides nothing; the winner is then chosen with the normal tie-break.
  */
 export function leaveAll(state: State, ctx: Ctx, players: readonly PlayerId[]): void {
-  const seats = players
-    .map((id) => state.ids.indexOf(id))
-    .filter((seat) => seat >= 0 && pl(state, seat).alive);
+  const all = players.map((id) => state.ids.indexOf(id)).filter((seat) => seat >= 0);
+  for (const seat of all) if (!pl(state, seat).alive) markGone(state, ctx, seat);
+  const seats = all.filter((seat) => pl(state, seat).alive);
   if (seats.length > 0) settle(state, ctx, seats);
 }
 
@@ -208,18 +254,28 @@ function isNeutral(c: Controls, fresh: boolean | undefined): boolean {
 export function stepRound(
   state: State,
   scratch: Scratch,
-  inputs: readonly TickInput<Controls>[],
+  runtimeInputs: readonly TickInput<Controls>[],
   ctx: Ctx,
 ): void {
   const t = ctx.tick;
   const map = mapOf(state);
   const n = state.players.length;
 
+  // Sounds older than a few ticks are forgotten (snapshots never touch this list).
+  const heard = scratch.heard;
+  let stale = 0;
+  while (stale < heard.length && (heard[stale]?.[0] as number) < t - HEARD_TICKS) stale++;
+  if (stale > 0) heard.splice(0, stale);
+
+  // The bots think first: their actions go through the same rules as a person's, their held
+  // controls join the people's below.
+  const inputs = withBots(state, scratch, runtimeInputs, ctx);
+
   resolveClaims(state, scratch, ctx);
   for (let seat = 0; seat < n; seat++) {
     const p = pl(state, seat);
     if (p.alive && finishReload(p, t)) emitInventory(state, ctx, seat);
-    if (p.alive && finishHeal(p, t, maxHpOf(state))) emitInventory(state, ctx, seat);
+    if (p.alive && finishHeal(p, t, maxHpOfSeat(state, seat))) emitInventory(state, ctx, seat);
   }
   stepGliders(state, ctx);
 
@@ -262,7 +318,52 @@ export function stepRound(
   const leaving = scratch.leaving;
   scratch.leaving = [];
   settle(state, ctx, leaving);
+  stepBet(state, ctx);
   recordHistory(state, scratch, t);
+}
+
+/**
+ * Runs the bots' brains and applies their actions (a refused one is dropped). Returns the inputs of
+ * every seat: the runtime's for the people, then one per bot. Without bots: the runtime's own.
+ */
+function withBots(
+  state: State,
+  scratch: Scratch,
+  inputs: readonly TickInput<Controls>[],
+  ctx: Ctx,
+): readonly TickInput<Controls>[] {
+  if (!state.bots?.length) return inputs;
+  const humans = firstBotSeat(state);
+  const people = inputs.slice(0, humans);
+  if (state.over) return people;
+  let out: BotOutput;
+  try {
+    out = stepBots(state, ctx.tick, scratch);
+  } catch {
+    // A brain bug must never end a round: the bots stand still for this tick.
+    out = { controls: [], actions: [] };
+  }
+  const actionCtx = { ...ctx, timing: null };
+  for (const [seat, action] of out.actions) {
+    if (!state.players[seat]?.alive) continue;
+    try {
+      applyAction(state, scratch, seat, action, actionCtx);
+    } catch {
+      // Refused or buggy: drop this action; one bot must never stop the round.
+    }
+  }
+  const botInputs: TickInput<Controls>[] = state.bots.map((_, i) => {
+    const seat = humans + i;
+    return {
+      player: state.ids[seat] as PlayerId,
+      seat,
+      controls: out.controls[i] ?? NEUTRAL_CONTROLS,
+      connected: true,
+      fresh: true,
+      shots: [],
+    };
+  });
+  return [...people, ...botInputs];
 }
 
 function recordShot(scratch: Scratch, b: BulletRec, tick: number): void {
@@ -275,4 +376,12 @@ function recordShot(scratch: Scratch, b: BulletRec, tick: number): void {
     tick,
   ]);
   if (scratch.shots.length > 200) scratch.shots.shift();
+  scratch.heard.push([
+    tick,
+    Math.round(b[0] * 32),
+    Math.round(b[1] * 32),
+    SOUND.shot,
+    b[5],
+    Math.round(b[2] * 1000),
+  ]);
 }

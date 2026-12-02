@@ -21,9 +21,15 @@ export const boxedIn: RealtimeGameModule<
   kind: "realtime",
   definition: game,
   title: "Boxed In",
-  description: "Drop in, loot up and be the last token standing. 2 to 20 players.",
+  description:
+    "Drop in, loot up and be the last token standing. 1 to 20 players, bots fill the empty seats.",
   Board,
   Settings,
+  lobby: {
+    minPlayers: (config) => (config.bots === true ? 1 : 2),
+    openSeat: (config) =>
+      config.bots === true ? { label: "Bot", hint: "Empty seats will be bots" } : null,
+  },
   Preferences: TipsPreference,
   createWorker: () => new Worker(new URL("./worker.ts", import.meta.url), { type: "module" }),
 };

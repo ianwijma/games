@@ -171,6 +171,17 @@ export function insideLid(rect: readonly number[], x: number, y: number): boolea
   );
 }
 
+/**
+ * Runs the rest of the schedule `factor` times faster from `tick` on, without a jump: the schedule
+ * clock `(tick - at) / k` is the same at `tick`, and ticks every `factor` times faster after. Damage
+ * a second per phase is unchanged (it is the schedule's time that is scaled). No lid, nothing to do.
+ */
+export function speedUpLid(lid: State["lid"], tick: number, factor: number): void {
+  if (lid.off) return;
+  lid.at = tick - (tick - lid.at) / factor;
+  lid.k /= factor;
+}
+
 /** One tick of the lid: phase change event and damage outside it. */
 export function stepZone(state: State, ctx: Ctx): void {
   if (state.lid.off) return;

@@ -75,6 +75,8 @@ export const ACTION_BINDINGS: Record<Action["type"], readonly CommandId[]> = {
   use: ["heal"],
   drop: ["dropActive"],
   hopOff: ["hopOff"],
+  // Backing a bot is a tap on the betting panel: no key.
+  bet: [],
 };
 
 export interface HeldBinding {

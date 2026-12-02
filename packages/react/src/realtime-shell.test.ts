@@ -4,7 +4,7 @@ import type { ServerMessage } from "@games/protocol";
 import { createFakeClock, Hub } from "@games/relay-core";
 import { expect, test } from "vitest";
 import { createLeaver, finishLeave, isLeaving, leavingKey, seatKey } from "./leave";
-import { playersNeeded, roundScreen } from "./lobby";
+import { minPlayersFor, openSeatCount, playersNeeded, roundScreen, startLabel } from "./lobby";
 import { createSoundStore, SOUND_KEY } from "./sound";
 
 const GAME = "boxed-in";
@@ -74,6 +74,26 @@ test("Start needs 2 connected players; a turn game counts everyone", () => {
   expect(playersNeeded([here, away], 2, true)).toBe(1);
   expect(playersNeeded([here, here], 2, true)).toBe(0);
   expect(playersNeeded([here, away], 2, false)).toBe(0);
+});
+
+test("a game's lobby hook sets the minimum and the Start label", () => {
+  const lobby = { minPlayers: (c: { bots: boolean }) => (c.bots ? 1 : 2) };
+  expect(minPlayersFor(2, undefined, { bots: true })).toBe(2);
+  expect(minPlayersFor(2, lobby, { bots: true })).toBe(1);
+  expect(minPlayersFor(2, lobby, { bots: false })).toBe(2);
+  expect(minPlayersFor(2, lobby, null)).toBe(2);
+  // Config not known yet: the larger of the definition's minimum and the hook for the default.
+  expect(minPlayersFor(1, lobby, null, { bots: false })).toBe(2);
+  expect(minPlayersFor(2, lobby, null, { bots: true })).toBe(2);
+  expect(minPlayersFor(1, lobby, null, { bots: true })).toBe(1);
+  expect(startLabel(1, 2)).toBe("Start (needs 2 players)");
+  expect(startLabel(1, 1)).toBe("Start (needs 1 player)");
+  expect(startLabel(0, 2)).toBe("Start");
+});
+
+test("every seat up to maxPlayers is drawn, people first", () => {
+  expect(openSeatCount(20, 3)).toBe(17);
+  expect(openSeatCount(4, 6)).toBe(0);
 });
 
 test("a seat that is not in the running round waits; at results everyone sees the board", () => {

@@ -53,6 +53,7 @@ boundaries already allow it, nothing is built. **later** = needs new design.
 | Per-device sound option, on by default, shown in the lobby                           | 2, 8, 11        | v1             | `react` (`useSound`, `soundStore`)                                          |
 | Rooms of up to 20 seats                                                              | 11              | v1             | `maxPlayers` 20 (`MAX_SEATS` in `@games/realtime`)                          |
 | Clock sync (relay time, round-trip estimate)                                         | 5, 8            | v1 (ping/pong) | `net`                                                                       |
+| Lobby minimum and open-seat label set from the game's config (bots fill seats)       | 11              | v1             | optional `lobby` hook on the game module (`@games/react`)                   |
 | Save and resume beyond the life of a room                                            | 6, 9            | designed       | host exports the checkpoint to IndexedDB, new room is created from it       |
 | Simultaneous secret submissions                                                      | 5, 7            | works today    | plain actions plus `view` hiding until reveal                               |
 | Private messages between two players                                                 | 6, 7            | works today    | state plus `view`                                                           |

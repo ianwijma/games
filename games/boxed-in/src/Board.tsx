@@ -33,7 +33,21 @@ import {
   tapSlot,
 } from "./client/actions";
 import { assistAim } from "./client/assist";
+import { type BetBot, BetPanel, RushChip } from "./client/Bet";
 import { type CommandId, helpLine } from "./client/bindings";
+import {
+  type BetUi,
+  backerCounts,
+  backersOf,
+  betFromState,
+  betKey,
+  canVote,
+  nameFor,
+  personCount,
+  pickOf,
+  roundIds,
+  seatNames,
+} from "./client/bots";
 import "./client/boxed-in.css";
 import { CoachSlip } from "./client/Coach";
 import { type CoachEvent, type CoachView, createCoach } from "./client/coach";
@@ -61,6 +75,7 @@ import { createPoseSmoother, type PoseSmoother, pointerAim } from "./client/smoo
 import type { Sound } from "./client/sound";
 import { useTips } from "./client/tips";
 import type { Scene } from "./client/types";
+import { maxHpOfSeat } from "./rules/config";
 import {
   type Action,
   type Config,
@@ -159,13 +174,23 @@ export function Board(props: BoardProps) {
   touchRef.current = touch;
   const keyLine = useMemo(() => helpLine(), []);
 
-  const seats = view.game?.seats ?? [];
-  const names = useMemo(
-    () => seats.map((id, i) => players.find((p) => p.id === id)?.name ?? `Player ${i + 1}`),
-    [seats, players],
-  );
+  // The round's seats: the people, then the bots (which are not lobby players).
+  const roundSeats = roundIds(view.game);
+  const { names, bots } = useMemo(() => seatNames(roundSeats, players), [roundSeats, players]);
   const namesRef = useRef(names);
   namesRef.current = names;
+  const botsRef = useRef(bots);
+  botsRef.current = bots;
+
+  // Bets (only bots left): read from the replica's round state every frame.
+  const [bet, setBet] = useState<BetUi | null>(null);
+  const betRef = useRef<BetUi | null>(null);
+  const [betBots, setBetBots] = useState<BetBot[]>([]);
+  const tickRef = useRef({ tick: 0, at: 0 });
+  const getTick = useCallback(() => {
+    const t = tickRef.current;
+    return t.tick + Math.min(2, (performance.now() - t.at) / MS_PER_TICK);
+  }, []);
 
   const spectating = view.spectate !== null;
   const ended = props.phase === "ended" || view.result !== null;
@@ -525,6 +550,10 @@ export function Board(props: BoardProps) {
       let nextLocalShot = 0;
       let dryToasted = false;
       let roundSeen = propsRef.current.view.round;
+      let betKeyShown = "";
+      let botsKey = "";
+      let lastTick = -1;
+      const botRow = newSeatRow();
       const coach = createCoach();
       let coachShown = "";
 
@@ -588,7 +617,7 @@ export function Board(props: BoardProps) {
               coachEvents.push({ t: "take" });
             }
             if (fe.event.t === "ko" && fe.event.seat === p.view.seat) {
-              showKoSlip(koSlipText(fe.event.place, p.view.game?.seats.length ?? 0));
+              showKoSlip(koSlipText(fe.event.place, roundIds(p.view.game).length));
             }
           }
         }
@@ -596,12 +625,34 @@ export function Board(props: BoardProps) {
         const latest = frame.latest;
         // Nothing to show yet, or nothing new: the last picture stays on the canvas.
         if (!game) return;
+
+        // The bets: read from the replica's round state every frame (events may be missed by a
+        // backgrounded tab; the state never is).
+        {
+          const nb = betFromState(game.game);
+          betRef.current = nb;
+          const key = betKey(nb);
+          if (key !== betKeyShown) {
+            betKeyShown = key;
+            setBet(nb);
+            if (nb === null) {
+              botsKey = "";
+              setBetBots([]);
+            }
+          }
+          const tickNow = Math.max(game.tick, latest?.tick ?? 0);
+          if (tickNow !== lastTick) {
+            lastTick = tickNow;
+            tickRef.current = { tick: tickNow, at: performance.now() };
+          }
+        }
         if (!latest) {
           // No snapshot (reload on the results screen): the round copy's last frame, all tokens.
           const sc = b.build(frame, {
             ownSeat: p.view.seat,
             viewSeat: null,
             names: namesRef.current,
+            bots: botsRef.current,
             localAim: null,
           });
           last.scene = sc;
@@ -620,7 +671,7 @@ export function Board(props: BoardProps) {
         let viewSeat = ownSeat;
         if (spec) {
           const f = v.spectate?.following ?? null;
-          const i = f === null ? -1 : game.seats.indexOf(f);
+          const i = f === null ? -1 : roundIds(game).indexOf(f);
           viewSeat = i >= 0 ? i : null;
         }
         const on = enabled();
@@ -674,6 +725,7 @@ export function Board(props: BoardProps) {
           ownSeat,
           viewSeat,
           names: namesRef.current,
+          bots: botsRef.current,
           localAim: on && inp.aimed ? aim : null,
           ownPos,
           selectedLoot: selectedRef.current
@@ -821,6 +873,28 @@ export function Board(props: BoardProps) {
             hudPrev = next;
             setStats(next);
           }
+          // The bots still in, for the betting sheet.
+          const openBet = betRef.current;
+          if (openBet && !openBet.rushed) {
+            const ids = roundIds(game);
+            const counts = backerCounts(openBet.picks);
+            const list: BetBot[] = [];
+            for (let seat = personCount(ids); seat < ids.length; seat++) {
+              if (!readRow(latest.snapshot, seat, botRow) || !botRow.alive) continue;
+              list.push({
+                seat,
+                name: namesRef.current[seat] ?? `Bot ${seat + 1}`,
+                hp: botRow.hp,
+                maxHp: maxHpOfSeat(game.game, seat),
+                backers: counts.get(seat) ?? 0,
+              });
+            }
+            const key = list.map((b) => `${b.seat}:${b.hp}:${b.maxHp}:${b.backers}`).join("|");
+            if (key !== botsKey) {
+              botsKey = key;
+              setBetBots(list);
+            }
+          }
         }
       };
       raf = requestAnimationFrame(loop);
@@ -885,8 +959,35 @@ export function Board(props: BoardProps) {
     if (action) api.current?.run(action);
   }, []);
 
-  const nameOf = (id: PlayerId | null): string | null =>
-    id === null ? null : (players.find((p) => p.id === id)?.name ?? null);
+  const onBet = useCallback(
+    (seat: number) => {
+      const action: Action = { type: "bet", seat };
+      propsRef.current.handle.act(action).then(
+        (ans) => {
+          if (ans.outcome === "refused") {
+            const r = refusalText(action, ans.message);
+            showToast(r.text, r.hint);
+          }
+        },
+        () => {},
+      );
+    },
+    [showToast],
+  );
+
+  const followed = view.spectate?.following ?? null;
+  const followedName = followed === null ? null : nameFor(followed, players);
+  const mine = pickOf(bet, view.seat);
+  // Someone who left the room and came back has picks[seat] === -2: no vote, no sheet.
+  const betOpen = bet !== null && !bet.rushed && spectating && !ended && canVote(bet, view.seat);
+  const rushOn = bet !== null && bet.rushed && spectating && !ended;
+  const winnerSeat = view.result?.winner ? roundSeats.indexOf(view.result.winner) : -1;
+  const backers =
+    ended && bet && winnerSeat >= 0
+      ? backersOf(bet.picks, winnerSeat)
+          .map((s) => roundSeats[s])
+          .filter((id): id is PlayerId => id !== undefined)
+      : [];
 
   return (
     <div className="bx" ref={rootRef}>
@@ -903,19 +1004,24 @@ export function Board(props: BoardProps) {
           spectating={spectating}
           offline={view.overlay === "reconnecting"}
         />
-        {spectating && !ended && (
-          <SpectateChip
-            name={nameOf(view.spectate?.following ?? null)}
-            out={view.seat !== null}
-            onNext={() => props.handle.follow("next")}
+        <div className="bx-notes">
+          <CoachSlip
+            view={coachView}
+            touch={touch}
+            crowded={spectating || stats.outside || stats.lid !== null}
           />
-        )}
-        <ConnectionNote overlay={view.overlay} />
-        <CoachSlip
-          view={coachView}
-          touch={touch}
-          crowded={spectating || stats.outside || stats.lid !== null}
-        />
+          <KoSlip text={koSlip} />
+          {spectating && !ended && (
+            <SpectateChip
+              name={followedName?.name ?? null}
+              bot={followedName?.bot ?? false}
+              out={view.seat !== null}
+              onNext={() => props.handle.follow("next")}
+            />
+          )}
+          {rushOn && <RushChip backing={mine >= 0 ? (names[mine] ?? null) : null} />}
+          <ConnectionNote overlay={view.overlay} />
+        </div>
         <ActionButtons
           touch={touch}
           gliding={stats.gliding && !spectating}
@@ -925,7 +1031,16 @@ export function Board(props: BoardProps) {
           onMelee={() => api.current?.run({ type: "melee" }, true)}
           onHopOff={() => api.current?.run({ type: "hopOff" })}
         />
-        <KoSlip text={koSlip} />
+        {betOpen && bet && (
+          <BetPanel
+            bots={betBots}
+            mine={mine}
+            mineName={mine >= 0 ? (names[mine] ?? null) : null}
+            until={bet.until}
+            getTick={getTick}
+            onPick={onBet}
+          />
+        )}
         <Toast text={toast?.text ?? null} hint={toast?.hint ?? false} />
         <div className="bx-bottom" ref={bottomRef}>
           {!spectating && !touch && stats.alive && !ended && <KeyHints line={keyLine} />}
@@ -954,6 +1069,8 @@ export function Board(props: BoardProps) {
           me={me}
           players={players}
           isOwner={props.isOwner}
+          backers={backers}
+          backedWinner={me !== null && backers.includes(me)}
           backToLobby={props.backToLobby}
           leave={props.leave}
         />

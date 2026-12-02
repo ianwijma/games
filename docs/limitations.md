@@ -233,7 +233,7 @@ its design, not bugs:
 | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
 | Friends can cheat | The host and every client hold every position. A modified client can read the whole board and send false controls within what the rules allow. |
 | Fog of war        | Drawn on the client only. Everyone receives every position.                                                                                    |
-| 20 seats          | `maxPlayers` is 20 (`MAX_SEATS`). The relay refuses seat 21. Start needs 2 to 20 connected players.                                            |
+| 20 seats          | `maxPlayers` is 20 (`MAX_SEATS`). The relay refuses seat 21. Start needs 2 to 20 connected players (1 in a room with bots on).                 |
 | Late joiners      | A seat that is not on the list at Start waits for the next lobby: no view, no spectating.                                                      |
 | Relay rate limit  | 60 messages a second per connection, burst 120. Controls are 30 a second and one-off actions at most 10 a second, so a guest stays under it.   |
 | Save size         | A save and a full-game message are each at most 32,000 bytes encoded (`MAX_SAVE_BYTES`). Over that, the host logs an error and sends nothing.  |
@@ -299,4 +299,4 @@ the debugger instead. Locking a hosting phone and real wifi loss cannot be autom
 
 - Server-side authority and matchmaking
 - Per-IP rate limit on join attempts
-- Spectators, bots, save and resume
+- Spectators, save and resume

@@ -283,16 +283,37 @@
   background: var(--bx-danger);
 }
 
+/*
+ * The top-centre notices share one vertical stack under the top HUD, so none covers another:
+ * coach tip, knocked-out slip, spectate chip, rush chip, connection note.
+ */
+.bx-notes {
+  position: absolute;
+  z-index: 5;
+  top: 112px;
+  left: 8px;
+  right: 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
+}
+.bx-notes > * {
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.bx-notes > .bx-coach,
+.bx-notes > .bx-coach.crowded {
+  position: static;
+  align-self: stretch;
+}
+
 /* notes: connection, spectate */
 .bx-note {
-  position: absolute;
-  left: 50%;
-  top: 116px;
-  transform: translateX(-50%);
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  max-width: calc(100% - 16px);
   padding: 6px 12px;
   border-radius: 12px;
   background: rgb(43 33 26 / 0.88);
@@ -303,8 +324,18 @@
 .bx-spectate {
   padding: 4px 4px 4px 12px;
 }
-.bx-spectate ~ .bx-conn {
-  top: 164px;
+.bx-spectate-text {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 1 auto;
+  min-width: 0;
+  white-space: pre;
+}
+.bx-spectate-text .bx-nm {
+  white-space: nowrap;
+}
+.bx-spectate .bx-btn {
+  flex: none;
 }
 .bx-toast {
   position: absolute;
@@ -319,6 +350,7 @@
   font: 700 14px / 1.2 var(--font-ui, system-ui, sans-serif);
   text-align: center;
   pointer-events: none;
+  z-index: 5;
 }
 .bx-toast.hint {
   background: rgb(247 240 225 / 0.96);
@@ -338,19 +370,15 @@
 
 /* knocked out: a slip at the top for three seconds */
 .bx-ko-slip {
-  position: absolute;
-  left: 50%;
-  top: 116px;
-  transform: translateX(-50%);
-  max-width: calc(100% - 16px);
-  padding: 8px 16px;
+  padding: 6px 16px;
   border-radius: 12px;
   background: var(--bx-ink);
   color: #fffaf0;
   font: 800 16px / 1.2 var(--font-ui, system-ui, sans-serif);
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   pointer-events: none;
-  z-index: 2;
 }
 
 /* desktop: the keys, one line above the slots */
@@ -571,10 +599,25 @@
   overflow: auto;
   touch-action: pan-y;
 }
+/* the placements scroll inside the card; the headline and the buttons stay in view */
 .bx-result .slip {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  flex: 0 1 auto;
   width: min(100%, 360px);
+  min-height: 0;
   max-height: calc(100% - 64px);
-  overflow: auto;
+  overflow: hidden;
+}
+.bx-result .slip > * {
+  flex: none;
+}
+.bx-result .slip > .bx-places {
+  flex: 1 1 auto;
+  min-height: 96px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 .bx-result .btn {
   min-height: 44px;
@@ -621,6 +664,182 @@
   font-size: 12px;
   text-transform: uppercase;
   letter-spacing: 0.05em;
+}
+
+/* bots: the BOT pill beside every name */
+.bx-bot {
+  flex: none;
+  display: inline-block;
+  margin-left: 6px;
+  padding: 2px 6px;
+  border-radius: 99px;
+  background: var(--bx-ink);
+  color: #fffaf0;
+  font: 800 11px / 1.1 var(--font-ui, system-ui, sans-serif);
+  letter-spacing: 0.08em;
+  vertical-align: middle;
+}
+.bx-places li.me .bx-bot,
+.bx-note .bx-bot {
+  box-shadow: 0 0 0 1.5px #fffaf0;
+}
+.bx-nm {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bx-backers {
+  margin: 0 0 12px;
+  text-align: left;
+  font-size: 14px;
+}
+
+/* betting: a bottom sheet for people who are out while only bots are left */
+.bx-bet {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 3;
+  box-sizing: border-box;
+  max-height: 60%;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 10px calc(10px + env(safe-area-inset-bottom, 0px));
+  border-radius: 16px 16px 0 0;
+  background: var(--bx-paper);
+  border: 2px solid var(--bx-edge);
+  border-bottom: 0;
+  box-shadow: 0 -6px 16px rgb(0 0 0 / 0.35);
+  pointer-events: auto;
+  touch-action: pan-y;
+}
+.bx-bet-head {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 4px 10px;
+  font: 800 16px / 1.2 var(--font-ui, system-ui, sans-serif);
+}
+.bx-bet-secs {
+  font-variant-numeric: tabular-nums;
+}
+.bx-bet-bar {
+  grid-column: 1 / -1;
+  height: 8px;
+  border-radius: 6px;
+  background: rgb(43 33 26 / 0.18);
+  overflow: hidden;
+}
+.bx-bet-bar i {
+  display: block;
+  height: 100%;
+  background: var(--bx-brass);
+}
+.bx-bet-sub {
+  margin: 0;
+  font: 700 14px / 1.2 var(--font-ui, system-ui, sans-serif);
+}
+.bx-bet-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  flex: 1 1 auto;
+  min-height: 0;
+  align-content: start;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+.bx-bet-head,
+.bx-bet-sub {
+  flex: none;
+}
+.bx-bet-bot.mine .bx-bet-meta {
+  font-weight: 800;
+  opacity: 1;
+}
+.bx-bet-bot {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 56px;
+  padding: 6px 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: 4px;
+  border-radius: 12px;
+  border: 2px solid var(--bx-edge);
+  background: #fffaf0;
+  color: var(--bx-ink);
+  font: 700 14px / 1.15 var(--font-ui, system-ui, sans-serif);
+  text-align: left;
+  cursor: pointer;
+}
+.bx-bet-bot.mine {
+  border-color: var(--bx-ink);
+  background: color-mix(in srgb, var(--bx-brass), #fffaf0 55%);
+  box-shadow: 0 0 0 2px var(--bx-brass);
+}
+.bx-bet-name {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.bx-bet-hp {
+  display: block;
+  width: 100%;
+}
+.bx-bet-hp .bx-fill {
+  display: block;
+}
+.bx-bet-meta {
+  min-height: 1em;
+  font-size: 12px;
+  font-weight: 700;
+  opacity: 0.8;
+}
+/* two lines, each on one line: the title, then who you back (the name ellipsizes) */
+.bx-rush {
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  text-align: center;
+}
+.bx-rush-title {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bx-rush-pick {
+  display: flex;
+  align-items: center;
+  max-width: 100%;
+  min-width: 0;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.bx-rush-pick > span:first-child {
+  flex: none;
+  margin-right: 4px;
+}
+@media (min-width: 700px) {
+  .bx-bet {
+    left: 50%;
+    right: auto;
+    width: min(100%, 560px);
+    transform: translateX(-50%);
+  }
+  .bx-bet-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 
 /* the dev demo */

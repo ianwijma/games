@@ -8,6 +8,7 @@ export {
   type GameModule,
   type GameProps,
   isRealtimeModule,
+  type LobbyHooks,
   type RealtimeGameModule,
   type SettingsComponent,
 } from "./types";

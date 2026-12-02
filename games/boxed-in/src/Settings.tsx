@@ -1,6 +1,7 @@
 "use client";
 import type { ReactNode } from "react";
 import type {
+  BotLevel,
   Config,
   DamageSetting,
   DropInSetting,
@@ -56,6 +57,12 @@ const RADARS: Option<RadarSetting>[] = [
   { id: "off", label: "Hidden" },
   { id: "near", label: "Nearby" },
   { id: "all", label: "Everyone" },
+];
+
+const BOT_LEVELS: Option<BotLevel>[] = [
+  { id: "easy", label: "Easy" },
+  { id: "normal", label: "Normal" },
+  { id: "hard", label: "Hard" },
 ];
 
 const groupStyle = { display: "grid", gap: 12 } as const;
@@ -133,6 +140,7 @@ export function Settings({
   const set = <K extends keyof Config>(key: K, value: Config[K]) =>
     onChange({ ...config, [key]: value });
   const tutorial = config.tutorial === true;
+  const bots = config.bots === true;
   return (
     <div style={groupStyle}>
       <Group title="Round">
@@ -245,6 +253,38 @@ export function Settings({
           options={RADARS}
           disabled={disabled}
           onPick={(v) => set("radar", v)}
+        />
+      </Group>
+      <Group title="Bots">
+        <label className="switch" htmlFor="bx-bots">
+          <input
+            id="bx-bots"
+            type="checkbox"
+            role="switch"
+            checked={bots}
+            aria-checked={bots}
+            aria-describedby="bx-bots-hint"
+            disabled={disabled}
+            onChange={(e) => set("bots", e.target.checked)}
+          />
+          <span className="switch-track" aria-hidden="true">
+            <span className="switch-knob" />
+          </span>
+          <span className="switch-text">
+            <span className="switch-name">Fill with bots</span>
+            <span id="bx-bots-hint" className="muted">
+              Every empty seat (up to 20) is played by a bot. You can start alone.
+            </span>
+          </span>
+        </label>
+        <Choice
+          id="bx-bot-level"
+          label="Bot level"
+          hint="How fast bots react and how well they aim."
+          value={config.botLevel ?? "normal"}
+          options={BOT_LEVELS}
+          disabled={disabled || !bots}
+          onPick={(v) => set("botLevel", v)}
         />
       </Group>
     </div>

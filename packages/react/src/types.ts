@@ -23,6 +23,17 @@ export type SettingsComponent<C> = ComponentType<{
   disabled: boolean;
 }>;
 
+/**
+ * Optional lobby hooks, driven by the room's settings. A game that fills empty seats itself (with
+ * bots, say) can lower the minimum and label what an open seat will become.
+ */
+export interface LobbyHooks<C> {
+  /** Players Start needs for this config; defaults to `definition.minPlayers`. */
+  minPlayers?(config: C): number;
+  /** What an open seat will become (drawn as a filled-in placeholder), or null for "+ Open". */
+  openSeat?(config: C): { label: string; hint?: string } | null;
+}
+
 /** Everything the site needs to list and mount a turn-based game. */
 export interface GameModule<S, A extends { type: string }, V, C> {
   /** Absent or "turn". */
@@ -38,6 +49,7 @@ export interface GameModule<S, A extends { type: string }, V, C> {
    * They are the player's own: the component stores them itself and nothing is sent to the room.
    */
   Preferences?: ComponentType;
+  lobby?: LobbyHooks<C>;
 }
 
 /** Everything the site needs to list and mount a real-time game. */
@@ -63,6 +75,7 @@ export interface RealtimeGameModule<
   createWorker: () => Worker;
   Settings?: SettingsComponent<C>;
   Preferences?: ComponentType;
+  lobby?: LobbyHooks<C>;
 }
 
 /** Either kind of game; `kind` tells them apart. */

@@ -460,6 +460,68 @@ input.code {
   color: #f2d9a0;
 }
 
+/* A seat a game fills itself (a bot): a solid token, quieter than a person's. */
+.token.filler {
+  font-size: 1.5rem;
+  background: rgb(0 0 0 / 0.3);
+  box-shadow: inset 0 0 0 2px var(--felt-line);
+  filter: grayscale(0.6);
+}
+
+/* Many seats (more than 8): a tight grid, name under the token, list scrolls instead of growing. */
+.seats.compact {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(52px, 1fr));
+  align-items: start;
+  justify-items: center;
+  gap: 10px 4px;
+  max-height: min(42vh, 22rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 4px 0;
+}
+.seats.compact .seat {
+  min-width: 0;
+  max-width: 100%;
+  gap: 3px;
+  font-size: 0.8125rem;
+}
+.seats.compact .token {
+  width: 40px;
+  height: 40px;
+  font-size: 1.05rem;
+}
+.seats.compact .token.filler {
+  font-size: 1.2rem;
+}
+/* The real name, one line, ellipsized; "you" / "away" go on a small second line. */
+.seats.compact .seat .tag {
+  flex-direction: column;
+  align-items: center;
+  box-sizing: border-box;
+  max-width: 100%;
+  min-width: 0;
+  padding: 1px 5px;
+  border-radius: 10px;
+}
+.seats.compact .seat .tag .name {
+  max-width: 100%;
+}
+.seats.compact .seat .tag .suffix {
+  display: flex;
+  gap: 4px;
+  font-size: 0.6875rem;
+  line-height: 1.1;
+  opacity: 0.85;
+}
+.seats.compact .seat .tag .sep {
+  display: none;
+}
+.seats.compact .seat .state {
+  padding: 0 5px;
+  font-size: 0.75rem;
+}
+
 /* ---- overview: games are boxes lying on the table ---- */
 .shelf {
   display: grid;

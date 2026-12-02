@@ -403,7 +403,7 @@ export function createRenderer(
 
   // -- labels ------------------------------------------------------------------
 
-  function label(text: string, wx: number, wy: number): void {
+  function label(text: string, wx: number, wy: number, bot = false): void {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     const sx = tx + wx * ppu;
     const sy = ty + wy * ppu;
@@ -413,9 +413,34 @@ export function createRenderer(
     ctx.lineJoin = "round";
     ctx.lineWidth = 4.4 * dpr;
     ctx.strokeStyle = "#2b211a";
-    ctx.strokeText(text, sx, sy);
+    let nameX = sx;
+    if (bot) {
+      // A small "BOT" pill before the name; the pair is centred over the token.
+      const nameW = ctx.measureText(text).width;
+      const pillFont = `900 ${Math.round(10 * dpr)}px system-ui, sans-serif`;
+      const gap = 4 * dpr;
+      const padX = 4 * dpr;
+      const pillH = 14 * dpr;
+      ctx.font = pillFont;
+      const pillW = ctx.measureText("BOT").width + padX * 2;
+      const left = sx - (pillW + gap + nameW) / 2;
+      ctx.fillStyle = "#2b211a";
+      ctx.beginPath();
+      ctx.roundRect(left, sy - pillH / 2, pillW, pillH, pillH / 2);
+      ctx.fill();
+      ctx.lineWidth = 1.5 * dpr;
+      ctx.strokeStyle = CREAM;
+      ctx.stroke();
+      ctx.fillStyle = CREAM;
+      ctx.fillText("BOT", left + pillW / 2, sy + 0.5 * dpr);
+      ctx.font = `800 ${Math.round(14 * dpr)}px system-ui, sans-serif`;
+      ctx.lineWidth = 4.4 * dpr;
+      ctx.strokeStyle = "#2b211a";
+      nameX = left + pillW + gap + nameW / 2;
+    }
+    ctx.strokeText(text, nameX, sy);
     ctx.fillStyle = CREAM;
-    ctx.fillText(text, sx, sy);
+    ctx.fillText(text, nameX, sy);
   }
 
   // -- tokens ------------------------------------------------------------------
@@ -1036,7 +1061,7 @@ export function createRenderer(
       const tk = tokens[i] as SceneToken;
       if (!tk.alive || tk.self || tk.x < l - 2 || tk.x > r + 2 || tk.y < t - 2 || tk.y > b + 2)
         continue;
-      drawLabel(tk, scene.maxHp);
+      drawLabel(tk, tk.maxHp);
     }
 
     // 7. fog, rings, lid
@@ -1047,7 +1072,7 @@ export function createRenderer(
   }
 
   function drawLabel(tk: SceneToken, maxHp: number): void {
-    label(tk.name, tk.x, tk.y - 0.95);
+    label(tk.name, tk.x, tk.y - 0.95, tk.bot);
     // health bar under the token
     base();
     const w = 1.0;
@@ -1056,7 +1081,7 @@ export function createRenderer(
     const y = tk.y + 0.78;
     ctx.fillStyle = "rgba(28,23,21,0.7)";
     ctx.fillRect(x - 0.04, y - 0.04, w + 0.08, h + 0.08);
-    const f = Math.max(0, Math.min(1, tk.hp / maxHp));
+    const f = Math.max(0, Math.min(1, tk.hp / Math.max(1, maxHp)));
     ctx.fillStyle = f > 0.5 ? "#6fd16f" : f > 0.25 ? "#e0ab45" : "#d8483a";
     ctx.fillRect(x, y, w * f, h);
   }
