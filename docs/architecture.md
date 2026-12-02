@@ -184,7 +184,7 @@ shows it as it arrives.
 - **Saves.** The worker hands the page the whole round every 7 ticks and the page
   commits it. The host never sends or plays more than 0.5 s of game time past
   the last save the relay confirmed: it pauses until the confirmation arrives.
-  A save is at most 32,000 bytes encoded.
+  A save is at most 48,000 bytes encoded.
 - **Full-game message.** "This is the game now." One shared copy goes to
   everyone at Start and after a host change; one copy goes to a device that joins,
   rejoins, finds a gap in batch numbers or asks. A device installs it whole,

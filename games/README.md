@@ -117,7 +117,7 @@ are plain fields; `validateConfig` is optional. The hooks:
 - State, Controls, Action, Config, Snapshot and Event are plain JSON.
 - Events are things that are not in the snapshot. Controls are what is held now, not a history.
 - Bump `version` when State, Controls, Action, Snapshot or Event change shape.
-- Sizes: the whole encoded save and the whole full-game message must each stay under 32,000
+- Sizes: the whole encoded save and the whole full-game message must each stay under 48,000
   bytes. A snapshot should stay near 1,500 bytes at the largest room. Bound everything that
   grows (Boxed In caps bullets at 200 and loot at 400).
 - Import `@games/game`, `@games/react` and `@games/realtime` only.

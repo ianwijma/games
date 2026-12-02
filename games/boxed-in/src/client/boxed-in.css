@@ -226,28 +226,61 @@
   color: #fff;
 }
 /* dev cheats: small, on the left edge, halfway down */
-.bx-dev {
+.bx-dev-toggle {
   position: absolute;
   z-index: 6;
-  left: 6px;
-  top: 50%;
-  transform: translateY(-50%);
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  opacity: 0.85;
-}
-.bx-dev-btn {
+  /* Under the top-left stack: buttons, lid chip, health bar. */
+  top: calc(env(safe-area-inset-top, 0px) + 146px);
+  left: calc(env(safe-area-inset-left, 0px) + 8px);
   pointer-events: auto;
-  box-sizing: border-box;
-  min-height: 34px;
-  padding: 0 8px;
+  min-height: 28px;
+  padding: 0 10px;
   border-radius: 8px;
   border: 2px dashed var(--bx-edge);
   background: var(--bx-paper);
   color: var(--bx-ink);
   font: 700 12px / 1 var(--font-ui, system-ui, sans-serif);
+  opacity: 0.85;
   cursor: pointer;
+}
+.bx-dev-back {
+  position: absolute;
+  z-index: 9;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgb(0 0 0 / 0.45);
+  pointer-events: auto;
+}
+.bx-dev-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(260px, 80%);
+  padding: 14px;
+  border-radius: 14px;
+  border: 2px dashed var(--bx-edge);
+  background: var(--bx-paper);
+  color: var(--bx-ink);
+}
+.bx-dev-title {
+  font: 800 16px / 1.2 var(--font-ui, system-ui, sans-serif);
+  text-align: center;
+}
+.bx-dev-btn {
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 2px solid var(--bx-edge);
+  background: var(--bx-paper);
+  color: var(--bx-ink);
+  font: 700 15px / 1 var(--font-ui, system-ui, sans-serif);
+  cursor: pointer;
+}
+.bx-dev-close {
+  border-style: dashed;
+  opacity: 0.8;
 }
 .bx-dev-btn:active {
   transform: translateY(1px);
