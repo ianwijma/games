@@ -38,22 +38,21 @@ export function startLabel(needed: number, minPlayers: number): string {
 
 /** Seats the lobby draws when a game has not asked for all of them. */
 export const DEFAULT_LOBBY_SEATS = 6;
-/** With all seats drawn, more than this many get the compact grid. */
+/** More drawn seats than this get the compact grid. */
 export const COMPACT_SEATS_ABOVE = 8;
 
 /**
- * How the lobby draws its seats. By default: up to `DEFAULT_LOBBY_SEATS`, normal size, whatever
- * the game's `maxPlayers`. A game opts in to every seat (and the compact grid for many) with
- * `lobby.allSeats`, so one game's lobby never changes another's.
+ * How the lobby draws its seats. A game states the number with `lobby.seats` (never more than its
+ * `maxPlayers`); without it, up to `DEFAULT_LOBBY_SEATS`. So one game's lobby never changes
+ * another's.
  */
 export function seatLayout(
   maxPlayers: number,
   seated: number,
-  lobby?: { allSeats?: boolean },
+  lobby?: { seats?: number },
 ): { open: number; compact: boolean } {
-  const all = lobby?.allSeats === true;
-  const shown = all ? maxPlayers : Math.min(maxPlayers, DEFAULT_LOBBY_SEATS);
-  return { open: Math.max(0, shown - seated), compact: all && maxPlayers > COMPACT_SEATS_ABOVE };
+  const shown = Math.min(maxPlayers, lobby?.seats ?? DEFAULT_LOBBY_SEATS);
+  return { open: Math.max(0, shown - seated), compact: shown > COMPACT_SEATS_ABOVE };
 }
 
 /**

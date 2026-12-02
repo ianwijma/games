@@ -91,16 +91,18 @@ test("a game's lobby hook sets the minimum and the Start label", () => {
   expect(startLabel(0, 2)).toBe("Start");
 });
 
-test("a game that asks for all seats gets them, compact when there are many", () => {
-  expect(seatLayout(20, 3, { allSeats: true })).toEqual({ open: 17, compact: true });
-  expect(seatLayout(8, 3, { allSeats: true })).toEqual({ open: 5, compact: false });
-  expect(seatLayout(4, 6, { allSeats: true })).toEqual({ open: 0, compact: false });
+test("a game that states its seats gets that many, compact above eight, never past maxPlayers", () => {
+  expect(seatLayout(20, 3, { seats: 20 })).toEqual({ open: 17, compact: true });
+  expect(seatLayout(20, 3, { seats: 10 })).toEqual({ open: 7, compact: true });
+  expect(seatLayout(8, 3, { seats: 8 })).toEqual({ open: 5, compact: false });
+  expect(seatLayout(4, 2, { seats: 20 })).toEqual({ open: 2, compact: false });
+  expect(seatLayout(4, 6, { seats: 4 })).toEqual({ open: 0, compact: false });
 });
 
 test("a game that does not ask keeps the lobby it always had: at most six seats, never compact", () => {
   // The rule every lobby had before any game could change it.
   const before = (max: number, seated: number) => Math.max(0, Math.min(max, 6) - seated);
-  for (const lobby of [undefined, {}, { allSeats: false }]) {
+  for (const lobby of [undefined, {}]) {
     for (const max of [2, 4, 6, 8, 12, 20]) {
       for (let seated = 1; seated <= max; seated++) {
         expect(seatLayout(max, seated, lobby)).toEqual({

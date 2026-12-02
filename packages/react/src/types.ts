@@ -29,10 +29,10 @@ export type SettingsComponent<C> = ComponentType<{
  */
 export interface LobbyHooks<C> {
   /**
-   * Draw every seat up to `maxPlayers` (a compact grid when there are many). Default: at most six
-   * seats at normal size.
+   * How many seats the lobby draws (a compact grid above eight; never more than `maxPlayers`).
+   * Default: six.
    */
-  allSeats?: boolean;
+  seats?: number;
   /** Players Start needs for this config; defaults to `definition.minPlayers`. */
   minPlayers?(config: C): number;
   /** What an open seat will become (drawn as a filled-in placeholder), or null for "+ Open". */

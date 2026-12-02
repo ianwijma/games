@@ -26,7 +26,7 @@ export const boxedIn: RealtimeGameModule<
   Board,
   Settings,
   lobby: {
-    allSeats: true,
+    seats: 20,
     minPlayers: (config) => (config.bots === true ? 1 : 2),
     openSeat: (config) =>
       config.bots === true ? { label: "Bot", hint: "Empty seats will be bots" } : null,
