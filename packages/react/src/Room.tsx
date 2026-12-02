@@ -94,17 +94,21 @@ export function Room({
   const [tutorialAsked, setTutorialAsked] = useState(false);
   const [tutorialSeen, markTutorialSeen] = useTutorialSeen(game.definition.id);
   const closeTutorial = useCallback(() => {
+    tutorialWasOpen.current = false;
     setTutorialAsked(false);
     markTutorialSeen();
   }, [markTutorialSeen]);
   // A round that starts over an open tutorial closes it for good: it must not come back after
   // the round.
+  // (Only when it really was open: the phase is not "lobby" yet while the room connects.)
   const inLobby = snap.phase === "lobby";
+  const tutorialWasOpen = useRef(false);
   useEffect(() => {
-    if (inLobby || game.Tutorial === undefined) return;
+    if (inLobby || !tutorialWasOpen.current) return;
+    tutorialWasOpen.current = false;
     setTutorialAsked(false);
     markTutorialSeen();
-  }, [inLobby, game.Tutorial, markTutorialSeen]);
+  }, [inLobby, markTutorialSeen]);
 
   const showError = useCallback((error: unknown) => {
     setToast(messageOf(error));
@@ -202,6 +206,7 @@ export function Room({
     seen: tutorialSeen,
     asked: tutorialAsked,
   });
+  if (showTutorial) tutorialWasOpen.current = true;
 
   return (
     <div className="relative flex flex-1 flex-col gap-3">
