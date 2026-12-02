@@ -316,8 +316,9 @@ images. Both images move together, so every stable release restarts the relay
 (3 below), also when only the site changed.
 
 1. **Site** (UI, a new game): players in a game keep playing on the old code
-   until they reload. A new game's id must be in the relay's `ALLOWED_GAMES`
-   in the homelab repo before the release.
+   until they reload. The release sets the relay's `ALLOWED_GAMES` in the
+   homelab repo to the games in the catalog, so a new game is allowed by the
+   release that ships it ([releasing.md](releasing.md), "Deployment").
 2. **A game's state or action shape changed**: bump that game's `version`.
    Rooms refuse to mix versions, so old tabs get "refresh to update" on their
    next join instead of corrupting a game.
@@ -340,14 +341,16 @@ Boxed In is the first real-time game. It needs a relay that knows the optional
 `realtimePhase` field on `commit` (no `PROTOCOL_VERSION` change), and it is
 only safe to play with `STATE_FILE` set. Do these in order:
 
-1. **Deploy a relay that knows the new field first.** The site does not show
-   the game yet, and `boxed-in` is not in `ALLOWED_GAMES` yet.
+1. **Deploy a relay that knows the new field first.** The game is not in the
+   catalog yet, so the site does not show it and the release leaves `boxed-in`
+   out of `ALLOWED_GAMES`.
 2. **Check that it saves to a file.** `STATE_FILE` is set and the volume is
    writable. Open `/healthz`: `snapshot.savedAt` must move while a room is open.
-3. **Only then** add `boxed-in` to `ALLOWED_GAMES` in the homelab repo and
-   release the site with the game shown.
-4. **Rollback:** switch the game off first (remove `boxed-in` from the site and
-   from `ALLOWED_GAMES`), then go back to an older relay. An older relay does not
+3. **Only then** release the site with the game in the catalog: that release
+   also adds `boxed-in` to `ALLOWED_GAMES`.
+4. **Rollback:** switch the game off first (release without `boxed-in` in the
+   catalog, or take it out of `ALLOWED_GAMES` in the homelab repo by hand),
+   then go back to an older relay. An older relay does not
    know the field and would not lock or watch a real-time room.
 
 Without `STATE_FILE`, a relay restart ends every Boxed In round. After a relay

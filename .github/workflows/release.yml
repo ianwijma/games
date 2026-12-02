@@ -21,8 +21,10 @@ run-name: Release ${{ inputs.version_bump }} ${{ inputs.release_type }}${{ input
 #    top of the notes.
 # 5. `deploy`, for a stable release only (never a prerelease or a dry run), sets `newTag: X.Y.Z`
 #    for both images in kubernetes/apps/games/production/kustomization.yaml on the `develop`
-#    branch of ianwijma/homelab and pushes it with the HOMELAB_DEPLOY_KEY deploy key. Argo CD
-#    then rolls production to the new images.
+#    branch of ianwijma/homelab, and in the same commit sets the relay's ALLOWED_GAMES in
+#    kubernetes/apps/games/production/relay-games.yaml to the games in the catalog
+#    (scripts/game-ids.mjs), so a new game is allowed by the release that ships it. It pushes
+#    with the HOMELAB_DEPLOY_KEY deploy key. Argo CD then rolls production to the new images.
 #
 # A dry run stops after `version`, which commits and tags on the runner only: nothing is
 # pushed, released or deployed. The images were already built, unpushed, by `image-check`.
@@ -91,6 +93,7 @@ jobs:
       version: ${{ steps.next.outputs.version }}
       tag: ${{ steps.next.outputs.tag }}
       prerelease: ${{ steps.next.outputs.prerelease }}
+      games: ${{ steps.games.outputs.games }}
     steps:
       # Running a workflow already needs write access to the repository. This also limits
       # releases to the logins in the RELEASE_ACTORS repository variable (space- or
@@ -143,9 +146,20 @@ jobs:
           echo "tag=v${version}" >> "$GITHUB_OUTPUT"
           echo "prerelease=$([[ "$version" == *-* ]] && echo true || echo false)" >> "$GITHUB_OUTPUT"
 
+      # The relay's ALLOWED_GAMES for this release: the catalog's game ids, sorted. The `version`
+      # job only changes package.json, so the tag ships the same games. Fails here, before
+      # anything is tagged, when a catalog entry has no game with that id.
+      - name: List the games this release ships
+        id: games
+        run: |
+          games="$(node scripts/game-ids.mjs)"
+          echo "games=${games}" >> "$GITHUB_OUTPUT"
+          echo "The relay will allow: ${games}"
+
       - name: Summarize the release and check for blockers
         env:
           GH_TOKEN: ${{ github.token }}
+          GAMES: ${{ steps.games.outputs.games }}
           BUMP: ${{ inputs.version_bump }}
           RELEASE_TYPE: ${{ inputs.release_type }}
           DRY_RUN: ${{ inputs.dry_run }}
@@ -321,7 +335,8 @@ jobs:
         run: scripts/release/publish.sh
 
   # Production runs from the homelab repository: Argo CD syncs kubernetes/apps/games/production
-  # from its `develop` branch. This job pins the new images there. Prereleases and dry runs
+  # from its `develop` branch. This job pins the new images there and sets the games the relay
+  # accepts to the ones this release ships. Prereleases and dry runs
   # never deploy. The `production` environment has no reviewers either: it only holds the
   # deploy key, limits it to the default branch, and records the deployment.
   deploy:
@@ -339,6 +354,9 @@ jobs:
       VERSION: ${{ needs.plan.outputs.version }}
       TAG: ${{ needs.plan.outputs.tag }}
       KUSTOMIZATION: kubernetes/apps/games/production/kustomization.yaml
+      # A patch on the relay Deployment that holds production's ALLOWED_GAMES.
+      RELAY_GAMES: kubernetes/apps/games/production/relay-games.yaml
+      GAMES: ${{ needs.plan.outputs.games }}
       HOMELAB_BRANCH: develop
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
     steps:
@@ -353,10 +371,31 @@ jobs:
           fetch-depth: 0
           ssh-key: ${{ secrets.HOMELAB_DEPLOY_KEY }}
 
-      - name: Set both production image tags to ${{ needs.plan.outputs.version }}
+      - name: Set both production image tags to ${{ needs.plan.outputs.version }} and the relay's allowed games
         id: edit
         run: |
           # yq (mikefarah v4) is preinstalled on ubuntu-latest. It keeps the comments.
+          # The games first: nothing is changed when the list or its file is not usable.
+          allowed='.spec.template.spec.containers[] | select(.name == "relay") | .env[] | select(.name == "ALLOWED_GAMES") | .value'
+          if [[ ! "$GAMES" =~ ^[a-z0-9-]+(,[a-z0-9-]+)*$ ]]; then
+            echo "::error::Not a list of game ids: '${GAMES}' (from scripts/game-ids.mjs in the plan job)."
+            exit 1
+          fi
+          if [[ ! -f "$RELAY_GAMES" ]]; then
+            echo "::error::ianwijma/homelab has no ${RELAY_GAMES}: the relay's ALLOWED_GAMES cannot be set."
+            exit 1
+          fi
+          previous_games="$(yq "$allowed" "$RELAY_GAMES")"
+          if [[ -z "$previous_games" || "$previous_games" == "null" ]]; then
+            echo "::error::${RELAY_GAMES} has no ALLOWED_GAMES value for the relay container."
+            exit 1
+          fi
+          GAMES="$GAMES" yq -i "(${allowed}) = strenv(GAMES)" "$RELAY_GAMES"
+          after="$(yq "$allowed" "$RELAY_GAMES")"
+          if [[ "$after" != "$GAMES" ]]; then
+            echo "::error::Could not set ALLOWED_GAMES to ${GAMES} in ${RELAY_GAMES} (it holds '${after}')."
+            exit 1
+          fi
           tag_of() { IMAGE="$1" yq '.images[] | select(.name == strenv(IMAGE)) | .newTag' "$KUSTOMIZATION"; }
           previous=()
           for image in "$IMAGE_RELAY" "$IMAGE_WEB"; do
@@ -374,15 +413,16 @@ jobs:
               exit 1
             fi
           done
-          # A re-run after the push: production already has this version.
-          if git diff --quiet -- "$KUSTOMIZATION"; then
-            echo "Production already runs ${VERSION}; nothing to commit."
+          # A re-run after the push: production already has this version and these games.
+          if git diff --quiet -- "$KUSTOMIZATION" "$RELAY_GAMES"; then
+            echo "Production already runs ${VERSION} with these games; nothing to commit."
             echo "changed=false" >> "$GITHUB_OUTPUT"
-            echo "sha=$(git log -1 --format=%H -- "$KUSTOMIZATION")" >> "$GITHUB_OUTPUT"
+            echo "sha=$(git log -1 --format=%H -- "$KUSTOMIZATION" "$RELAY_GAMES")" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          git diff -- "$KUSTOMIZATION"
+          git diff -- "$KUSTOMIZATION" "$RELAY_GAMES"
           echo "previous=${previous[*]}" >> "$GITHUB_OUTPUT"
+          echo "previous_games=${previous_games}" >> "$GITHUB_OUTPUT"
           echo "changed=true" >> "$GITHUB_OUTPUT"
 
       - name: Commit and push to ${{ env.HOMELAB_BRANCH }}
@@ -392,7 +432,7 @@ jobs:
           # The same identity as the `version` job.
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "Games: deploy ${TAG}" -m "Release run: ${RUN_URL}" -- "$KUSTOMIZATION"
+          git commit -m "Games: deploy ${TAG}" -m "Release run: ${RUN_URL}" -- "$KUSTOMIZATION" "$RELAY_GAMES"
           # Someone else may push to develop meanwhile: rebase on it and try again.
           for attempt in 1 2 3 4; do
             if git push origin "HEAD:refs/heads/${HOMELAB_BRANCH}"; then
@@ -410,6 +450,7 @@ jobs:
         env:
           CHANGED: ${{ steps.edit.outputs.changed }}
           PREVIOUS: ${{ steps.edit.outputs.previous }}
+          PREVIOUS_GAMES: ${{ steps.edit.outputs.previous_games }}
           SHA: ${{ steps.push.outputs.sha || steps.edit.outputs.sha }}
         run: |
           {
@@ -418,13 +459,15 @@ jobs:
               echo
               echo "\`${IMAGE_RELAY}:${VERSION}\` and \`${IMAGE_WEB}:${VERSION}\` (was \`${PREVIOUS}\`), in \`${KUSTOMIZATION}\` on ianwijma/homelab \`${HOMELAB_BRANCH}\`."
               echo
+              echo "The relay accepts \`${GAMES}\` (was \`${PREVIOUS_GAMES}\`), in \`${RELAY_GAMES}\`."
+              echo
               echo "Homelab commit: https://github.com/ianwijma/homelab/commit/${SHA}"
               echo
               echo "Argo CD syncs it from there within a few minutes. To roll back, revert that commit."
             else
               echo "## Production already runs ${TAG}"
               echo
-              echo "\`${KUSTOMIZATION}\` on ianwijma/homelab \`${HOMELAB_BRANCH}\` already pins both images at \`${VERSION}\`; nothing was committed."
+              echo "\`${KUSTOMIZATION}\` on ianwijma/homelab \`${HOMELAB_BRANCH}\` already pins both images at \`${VERSION}\`, and \`${RELAY_GAMES}\` already allows \`${GAMES}\`; nothing was committed."
               echo
               echo "Last homelab commit to it: https://github.com/ianwijma/homelab/commit/${SHA}"
             fi

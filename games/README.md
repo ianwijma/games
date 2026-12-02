@@ -173,5 +173,7 @@ Same three places as a turn-based game: `apps/web/src/catalog.ts`, `apps/web/src
   `apps/web/next.config.ts`. This is what lets Turbopack bundle the worker: it bundles
   `new Worker(new URL("./worker.ts", import.meta.url), { type: "module" })` from the
   transpiled package, in dev and in the static export.
-- Add the id to the relay's `ALLOWED_GAMES` last, and only as `docs/deployment.md` says
-  ("Enabling Boxed In").
+- The catalog entry is what lets production's relay accept the game: the next stable release
+  sets `ALLOWED_GAMES` from the catalog. The slug must be the game's `id`
+  (`node scripts/game-ids.mjs` checks it, in `npm run check`). Add the entry last, and only as
+  `docs/deployment.md` says ("Enabling Boxed In").

@@ -78,9 +78,10 @@ Release candidates, step by step (keep the same **Version bump** each time):
 A stable release restarts the relay and replaces the site, so check what the
 change needs ([deployment.md](deployment.md), "Rolling out a change"):
 
-- **A new game:** its id must be in the relay's `ALLOWED_GAMES` in the homelab
-  repository (`kubernetes/apps/games/base/games.yaml`) before the release, or
-  the relay refuses its rooms. The workflow does not change that list.
+- **A new game:** nothing to do by hand. The Deploy job sets the relay's
+  `ALLOWED_GAMES` to the games in the catalog (`apps/web/src/catalog.ts`), so
+  the release that ships a game also allows it. A game that must not be
+  playable in production yet stays out of the catalog.
 - **Open rooms:** every stable release restarts the relay, also when only the
   site changed. With `STATE_FILE` set the games pause for a few seconds and
   continue; without it every open room ends. A release that changes
@@ -91,8 +92,9 @@ change needs ([deployment.md](deployment.md), "Rolling out a change"):
 
 ### What the workflow does
 
-- **Plan:** works out the new version (`scripts/next-version.mjs`) and writes
-  the summary. It stops on a blocker: the tag or GitHub Release already exists,
+- **Plan:** works out the new version (`scripts/next-version.mjs`) and the
+  games the release ships (`scripts/game-ids.mjs`), and writes the summary. It
+  stops when a catalog entry has no game with that id, and on a blocker: the tag or GitHub Release already exists,
   or a stable version isn't newer than the latest stable GitHub Release.
 - **Checks:** once the plan is green, the CI workflow (lint, checks, typecheck,
   tests, build) and a build of each image without push run at the same time.
@@ -105,8 +107,9 @@ change needs ([deployment.md](deployment.md), "Rolling out a change"):
   `NEXT_PUBLIC_RELAY_URL=wss://games-relay.wijma.cloud/ws`.
 - **Release:** creates the GitHub Release with the image references, their
   digests and the generated notes (`scripts/release/publish.sh`).
-- **Deploy:** for a stable release only, sets both production image tags in the
-  homelab repository and pushes it ([Deployment](#deployment)).
+- **Deploy:** for a stable release only, sets both production image tags and
+  the relay's allowed games in the homelab repository and pushes it
+  ([Deployment](#deployment)).
 
 The longer steps live in `scripts/release/` (`plan.sh`, `publish.sh`); each
 documents the environment variables it reads at the top.
@@ -150,10 +153,25 @@ images:
     newTag: 1.3.0
 ```
 
+The games the relay accepts are next to it, in
+`kubernetes/apps/games/production/relay-games.yaml`, a patch on the relay
+Deployment:
+
+```yaml
+env:
+  - name: ALLOWED_GAMES
+    value: "boxed-in,ohno,tic-tac-toe"
+```
+
 The workflow's last job, **Deploy**, changes both `newTag` values to the new
-version (without the `v`) with `yq`, commits them as `github-actions[bot]` with
-the message `Games: deploy vX.Y.Z` and a link to the release run, and pushes to
-`develop`. The run summary links the homelab commit.
+version (without the `v`) and `ALLOWED_GAMES` to the catalog's game ids, sorted
+(`node scripts/game-ids.mjs` prints them), with `yq`. It commits both files as
+`github-actions[bot]` with the message `Games: deploy vX.Y.Z` and a link to the
+release run, and pushes to `develop`. The run summary links the homelab commit.
+
+The list is replaced, not added to: a game taken out of the catalog is refused
+by the relay from that release on, and a game added by hand in the homelab is
+dropped by the next release unless the catalog has it.
 
 | Run                                                        | Deploys?                                                           |
 | ---------------------------------------------------------- | ------------------------------------------------------------------ |
@@ -163,8 +181,9 @@ the message `Games: deploy vX.Y.Z` and a link to the release run, and pushes to
 | Push to `develop` (the `sha-…` and `develop` image tags)   | No. Those images reach production only if someone pins one by hand |
 | PR with the `preview` label                                | No. It gets its own preview deployment                             |
 
-It fails if it can't find or change a `newTag`, unless the file already holds
-the version: then it commits nothing and succeeds, so a re-run is safe.
+It fails if it can't find or change a `newTag` or the `ALLOWED_GAMES` value.
+If both files already hold the version and the games, it commits nothing and
+succeeds, so a re-run is safe.
 
 **Access:** the job checks out and pushes to `ianwijma/homelab` with the secret
 `HOMELAB_DEPLOY_KEY`, an ed25519 private key whose public half is a **write**
@@ -184,7 +203,8 @@ stored copies.
 
 **Roll back:** revert the `Games: deploy vX.Y.Z` commit on the homelab
 repository's `develop` branch (`git revert <sha>` and push, or revert it on
-GitHub). Argo CD syncs production back to the previous tags. The release itself
+GitHub). Argo CD syncs production back to the previous tags and the previous
+list of games. The release itself
 (tag, images, GitHub Release) stays; the next stable release deploys over the
 revert as usual. To run any other version, set both `newTag` values by hand: a
 released `X.Y.Z` or a `sha-…` tag from `develop`.
@@ -205,8 +225,8 @@ This is in place; the list is for checking it or redoing it.
 4. **The deploy key** on `ianwijma/homelab` (**Settings → Deploy keys**), with
    write access.
 5. **The homelab's production kustomization** has an `images` entry with a
-   `newTag` for both images; the Deploy job changes them and fails if one is
-   missing.
+   `newTag` for both images, and `relay-games.yaml` next to it has the relay's
+   `ALLOWED_GAMES`; the Deploy job changes them and fails if one is missing.
 6. **Optional, allow other people to release:** a repository variable
    `RELEASE_ACTORS` with a list of GitHub logins (`ianwijma otheruser`). They
    also need write access to the repository.
