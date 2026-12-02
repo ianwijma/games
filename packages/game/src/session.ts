@@ -2,6 +2,16 @@ import { RoomClient, type RoomStatus, type TokenStorage, type Transport } from "
 import type { Checkpoint, Json, Outgoing } from "@games/protocol";
 import { LIMITS } from "@games/protocol";
 import type { Clock } from "@games/relay-core";
+import {
+  CHAT,
+  type ChatChannel,
+  type ChatMessage,
+  chatNumber,
+  cleanChatText,
+  createChatBudget,
+  mergeChat,
+  parseChatMessage,
+} from "./chat";
 import type { DriverContext, SessionCoreOptions } from "./driver";
 import {
   type AckMessage,
@@ -102,6 +112,8 @@ export interface Session<A, V, C> {
   backToLobby(): Promise<void>;
   /** Relay clock estimate, ms. */
   serverNow(): number;
+  /** Room chat, in every phase. Kept apart from the snapshot so a message never re-renders the game. */
+  chat: ChatChannel;
 }
 
 interface Pending {
@@ -540,6 +552,149 @@ export function createSessionCore<A, P, Slice, C>(
     }
   };
 
+  // -- chat ----------------------------------------------------------------
+  // Not game state: no commit, no checkpoint. The host stamps a message and sends it to everyone;
+  // every device keeps the last ones, so whoever is host can hand them to a device that comes back.
+
+  let chatLog: readonly ChatMessage[] = [];
+  /** A guest's own messages the host has not passed on yet. A host that goes takes them along. */
+  let chatWaiting: readonly ChatMessage[] = [];
+  /** What the chat shows: the log, then what is still waiting. */
+  let chatShown: readonly ChatMessage[] = chatLog;
+  const chatListeners = new Set<() => void>();
+  let chatCounter = 0;
+  let chatNumbers = 0;
+  /** The host's guard over every sender, and each device's guard over itself. */
+  const chatBudget = createChatBudget();
+
+  const chatChanged = () => {
+    chatShown = chatWaiting.length === 0 ? chatLog : [...chatLog, ...chatWaiting];
+    for (const listener of [...chatListeners]) listener();
+  };
+
+  const addChat = (incoming: readonly ChatMessage[]) => {
+    const next = mergeChat(chatLog, incoming);
+    const me = client.me;
+    const arrived = new Set(incoming.flatMap((m) => (m.from === me && m.n ? m.n : [])));
+    const waiting = chatWaiting.filter((w) => !arrived.has(w.n ?? ""));
+    if (next === chatLog && waiting.length === chatWaiting.length) return;
+    chatLog = next;
+    chatWaiting = waiting;
+    chatChanged();
+  };
+
+  /** Host only: stamps a message of `from` and passes it on to everyone. */
+  const hostSay = (from: PlayerId, raw: unknown, n: string | null = null): boolean => {
+    const peers = client.room?.peers ?? [];
+    const peer = peers.find((p) => p.id === from);
+    if (!host || !peer) return false;
+    // Sent again because the host changed, but the host before us did pass it on.
+    if (n !== null && chatLog.some((m) => m.from === from && m.n === n)) return true;
+    const refuse = () => {
+      if (n !== null && from !== client.me) client.send(from, { k: "nay", n });
+      return false;
+    };
+    const text = cleanChatText(raw);
+    if (text === null) return refuse();
+    const now = Math.floor(client.serverNow());
+    chatBudget.keep(peers.map((p) => p.id));
+    if (!chatBudget.take(from, now)) return refuse();
+    const message: ChatMessage = {
+      // The epoch changes with every host, so two hosts never hand out the same id.
+      id: `${client.epoch}-${++chatCounter}`,
+      from,
+      name: host.state.players.find((p) => p.id === from)?.name ?? peer.name,
+      text,
+      at: now,
+      ...(n !== null && { n }),
+    };
+    client.send("all", { k: "say", m: asJson(message) });
+    addChat([message]);
+    return true;
+  };
+
+  /** The host changed, or the link came back: what still waits goes to whoever is host now. */
+  const resendChat = () => {
+    const me = client.me;
+    const waiting = chatWaiting.filter((w) => w.state === "sending");
+    if (me === null || waiting.length === 0 || client.status !== "connected") return;
+    if (!client.isHost) {
+      for (const w of waiting) client.send("host", { k: "chat", t: w.text, n: w.n ?? "" });
+      return;
+    }
+    if (!host) return;
+    // We are host now: say them ourselves. What we may not say (too many at once) failed.
+    for (const w of waiting) hostSay(me, w.text, w.n ?? null);
+    if (chatWaiting.some((w) => w.state === "sending")) {
+      chatWaiting = chatWaiting.map((w) => ({ ...w, state: "failed" }));
+      chatChanged();
+    }
+  };
+
+  const chat: ChatChannel = {
+    send(raw) {
+      const text = cleanChatText(raw);
+      if (text === null) return "empty";
+      const me = client.me;
+      if (destroyed || me === null || client.status !== "connected") return "offline";
+      if (client.isHost) {
+        if (!host) return "offline"; // host event not processed yet
+        return hostSay(me, text) ? "sent" : "slow";
+      }
+      if (client.room?.hostId == null) return "offline";
+      const now = Math.floor(client.serverNow());
+      if (!chatBudget.take(me, now)) return "slow";
+      const n = `${now.toString(36)}-${++chatNumbers}`;
+      if (!client.send("host", { k: "chat", t: text, n })) return "offline";
+      const mine: ChatMessage = {
+        id: `~${n}`,
+        from: me,
+        name: client.room.peers.find((p) => p.id === me)?.name ?? "",
+        text,
+        at: now,
+        n,
+        state: "sending",
+      };
+      // A new message clears the ones that failed: they had their moment.
+      chatWaiting = [...chatWaiting.filter((w) => w.state === "sending"), mine].slice(
+        -CHAT.waiting,
+      );
+      chatChanged();
+      return "sent";
+    },
+    getSnapshot: () => chatShown,
+    subscribe(listener) {
+      chatListeners.add(listener);
+      return () => void chatListeners.delete(listener);
+    },
+  };
+
+  /** True for a message of the host the relay names, received by a device that is not host. */
+  const fromHost = (from: PlayerId) =>
+    !client.isHost && host === null && from === client.room?.hostId;
+
+  /** Handles a chat message; false when `d` is something else. */
+  const onChat = (from: PlayerId, d: Record<string, unknown>): boolean => {
+    if (d.k === "chat") {
+      hostSay(from, d.t, chatNumber(d.n));
+    } else if (d.k === "nay") {
+      // The host refused one of ours (too many at once on its count).
+      const n = chatNumber(d.n);
+      if (n !== null && fromHost(from) && chatWaiting.some((w) => w.n === n)) {
+        chatWaiting = chatWaiting.map((w) => (w.n === n ? { ...w, state: "failed" } : w));
+        chatChanged();
+      }
+    } else if (d.k === "say") {
+      const message = parseChatMessage(d.m);
+      if (message && fromHost(from)) addChat([message]);
+    } else if (d.k === "says") {
+      if (Array.isArray(d.l) && fromHost(from)) {
+        addChat(d.l.slice(-CHAT.backlog).flatMap((m) => parseChatMessage(m) ?? []));
+      }
+    } else return false;
+    return true;
+  };
+
   // -- live driver ---------------------------------------------------------
 
   const ctx: DriverContext<P> = {
@@ -613,6 +768,7 @@ export function createSessionCore<A, P, Slice, C>(
       if (status === "connected" && wasReconnecting) {
         wasReconnecting = false;
         flush(true);
+        resendChat();
       }
       // Without a link we cannot be sure we are still host; only a `host` event grants the role.
       if (status !== "connected") host = null;
@@ -647,6 +803,7 @@ export function createSessionCore<A, P, Slice, C>(
         });
       }
       flush(true);
+      resendChat();
     }),
     client.on("peer", (event) => {
       if (refused) return;
@@ -661,6 +818,15 @@ export function createSessionCore<A, P, Slice, C>(
         event.peer.id !== client.me
       ) {
         sendView(event.peer.id);
+      }
+      // A device that joins or comes back (a reload forgets everything) gets the recent chat.
+      if (
+        host !== null &&
+        chatLog.length > 0 &&
+        (event.ev === "join" || event.ev === "resume") &&
+        event.peer.id !== client.me
+      ) {
+        client.send(event.peer.id, { k: "says", l: asJson(chatLog.slice(-CHAT.backlog)) });
       }
       live?.peer(event);
       reconcileAndCommit();
@@ -698,6 +864,8 @@ export function createSessionCore<A, P, Slice, C>(
         ) {
           onAck(d as unknown as AckMessage);
         }
+      } else if (isRecord(d) && onChat(from, d)) {
+        // chat: handled
       } else {
         live?.message(from, d, ch);
       }
@@ -809,5 +977,6 @@ export function createSessionCore<A, P, Slice, C>(
     start: () => submit({ type: "@start" }),
     backToLobby: () => submit({ type: "@lobby" }),
     serverNow: () => client.serverNow(),
+    chat,
   };
 }

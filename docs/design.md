@@ -138,6 +138,7 @@ The vocabulary every game shares. Names match the classes in `table.css`.
 | `pile`                                 | A few cards stacked                         | Draw and discard piles                                                         |
 | `printed` and `felt-label`             | Pale lines and capitals on the cloth        | Grouping and labelling areas of the table                                      |
 | `box` (overview only)                  | A game box seen from above                  | One game in the catalogue                                                      |
+| `chat` and `chat-fab`                  | A notepad, and a round cream piece          | The room's chat. Brass only on its unread count. The shell places it.          |
 
 Before inventing a new component, check whether one of these is the right
 physical object.

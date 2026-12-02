@@ -1,0 +1,296 @@
+"use client";
+import { CHAT, type ChatChannel, type PlayerId, type SessionPlayer } from "@games/game";
+import {
+  type CSSProperties,
+  type FormEvent,
+  type KeyboardEvent,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import { createPortal } from "react-dom";
+import { CHAT_DOCK_QUERY, lastPassedOn, sendNote, unreadCount, unreadLabel } from "./chat-helpers";
+
+/** What outlives one screen of a room (lobby, round, results): what was read, and since when. */
+interface Reading {
+  seen: string | null;
+  since: number;
+}
+const readings = new WeakMap<ChatChannel, Reading>();
+
+function useMediaQuery(query: string): boolean {
+  return useSyncExternalStore(
+    (notify) => {
+      const list = window.matchMedia(query);
+      list.addEventListener("change", notify);
+      return () => list.removeEventListener("change", notify);
+    },
+    () => window.matchMedia(query).matches,
+    () => false,
+  );
+}
+
+const Bubble = () => (
+  <svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor" aria-hidden="true">
+    <path d="M4 4h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H10l-5 4v-4H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z" />
+  </svg>
+);
+
+/**
+ * The room's chat as a notepad (docs/design.md). Closed, it is a round button with the number of
+ * unread messages. Open, it is a paper slip: beside the table on a wide screen when `dock` is set,
+ * otherwise a sheet over the bottom of the screen.
+ */
+export function Chat({
+  chat,
+  players,
+  me,
+  now,
+  dock = false,
+  fabSlot,
+  colours,
+}: {
+  chat: ChatChannel;
+  players: SessionPlayer[];
+  me: PlayerId | null;
+  /** Relay clock, ms (`session.serverNow`). */
+  now(): number;
+  /** Sit beside the table, open by default, when the screen is wide enough. */
+  dock?: boolean;
+  /**
+   * A `.chat-slot` in a row of actions (the lobby's bar). On a phone the closed button sits in it,
+   * as one of the row, so it never floats over what the page shows.
+   */
+  fabSlot?: HTMLElement | null;
+  /** A colour per seat, when the game on screen has its own; otherwise the lobby's. */
+  colours?: readonly string[];
+}) {
+  const messages = useSyncExternalStore(chat.subscribe, chat.getSnapshot, chat.getSnapshot);
+  const wide = useMediaQuery(CHAT_DOCK_QUERY);
+  const docked = dock && wide;
+  /** The player's own choice; null until they open or close it. */
+  const [choice, setChoice] = useState<boolean | null>(null);
+  const open = choice ?? docked;
+
+  let reading = readings.get(chat);
+  if (!reading) {
+    reading = { seen: null, since: now() };
+    readings.set(chat, reading);
+  }
+  const [seen, setSeen] = useState(reading.seen);
+  const last = messages[messages.length - 1]?.id ?? null;
+  /** The last message the host passed on: one of my own still being sent has no lasting id. */
+  const lastSaid = lastPassedOn(messages);
+  // Open means read. Runs after paint, so the count never flashes on an open chat.
+  useEffect(() => {
+    if (!open || lastSaid === null) return;
+    setSeen(lastSaid);
+    const kept = readings.get(chat);
+    if (kept) kept.seen = lastSaid;
+  }, [open, lastSaid, chat]);
+  const unread = open ? 0 : unreadCount(messages, seen, me, reading.since);
+
+  const [draft, setDraft] = useState("");
+  const [note, setNote] = useState<string | null>(null);
+  const titleId = useId();
+  const logRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const fabRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLElement | null>(null);
+  /** Follow new messages unless the player scrolled up to read. */
+  const stick = useRef(true);
+  /** Set by the player's own open or close, so focus follows only their action. */
+  const moved = useRef<"opened" | "closed" | null>(null);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `last` is the trigger: scroll when a message arrives
+  useEffect(() => {
+    const log = logRef.current;
+    if (open && log && stick.current) log.scrollTop = log.scrollHeight;
+  }, [open, last]);
+
+  useEffect(() => {
+    if (moved.current === "opened" && open) {
+      // A keyboard that pops up over the messages helps nobody: focus the field only with a mouse.
+      if (window.matchMedia("(pointer: fine)").matches) inputRef.current?.focus();
+      else panelRef.current?.focus();
+    } else if (moved.current === "closed" && !open) fabRef.current?.focus();
+    moved.current = null;
+  }, [open]);
+
+  // A sheet must stay above the on-screen keyboard, which a fixed element does not do by itself.
+  const sheet = open && !docked;
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    const panel = panelRef.current;
+    if (!sheet || !viewport || !panel) return;
+    const place = () => {
+      const hidden = Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop);
+      panel.style.setProperty("--chat-kb", `${Math.round(hidden)}px`);
+      panel.style.setProperty("--chat-vvh", `${Math.round(viewport.height)}px`);
+    };
+    place();
+    viewport.addEventListener("resize", place);
+    viewport.addEventListener("scroll", place);
+    return () => {
+      viewport.removeEventListener("resize", place);
+      viewport.removeEventListener("scroll", place);
+    };
+  }, [sheet]);
+
+  const show = (next: boolean) => {
+    moved.current = next ? "opened" : "closed";
+    if (next) stick.current = true;
+    setChoice(next);
+  };
+
+  if (!open) {
+    const fab = (
+      <button
+        ref={fabRef}
+        type="button"
+        className="chat-fab"
+        aria-label={unread > 0 ? `Chat, ${unread} unread` : "Chat"}
+        aria-expanded="false"
+        onClick={() => show(true)}
+      >
+        <Bubble />
+        {unread > 0 && <span className="chat-badge">{unreadLabel(unread)}</span>}
+      </button>
+    );
+    return fabSlot ? createPortal(fab, fabSlot) : fab;
+  }
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    const result = chat.send(draft);
+    if (result === "sent") {
+      setDraft("");
+      stick.current = true;
+    }
+    setNote(sendNote(result));
+  };
+  // Keys typed here are for the chat alone: a game listening on the window must not move on them.
+  const keys = (event: KeyboardEvent) => {
+    event.stopPropagation();
+    if (event.type === "keydown" && event.key === "Escape") show(false);
+  };
+
+  const body = (
+    <>
+      <div className="chat-head">
+        <h2 id={titleId}>Chat</h2>
+        <button
+          type="button"
+          className="chat-x"
+          aria-label="Close chat"
+          onClick={() => show(false)}
+        >
+          ✕
+        </button>
+      </div>
+      <div
+        ref={logRef}
+        className="chat-log"
+        role="log"
+        aria-live="polite"
+        aria-label="Messages"
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling region must be reachable by keyboard
+        tabIndex={0}
+        onScroll={(event) => {
+          const el = event.currentTarget;
+          stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+        }}
+      >
+        {messages.length === 0 ? (
+          <p className="chat-empty">No messages yet. Say hi!</p>
+        ) : (
+          <ol>
+            {messages.map((m) => {
+              const seat = players.findIndex((p) => p.id === m.from);
+              return (
+                <li key={m.id} className={`chat-msg${m.state ? ` ${m.state}` : ""}`}>
+                  <span
+                    className={`token${seat < 0 ? " gone" : ""}`}
+                    style={
+                      seat < 0
+                        ? undefined
+                        : ({
+                            "--c": colours?.[seat % colours.length] ?? `var(--p${(seat % 4) + 1})`,
+                          } as CSSProperties)
+                    }
+                    aria-hidden="true"
+                  >
+                    {Array.from(m.name)[0]?.toUpperCase() ?? "?"}
+                  </span>
+                  <p>
+                    <b>{m.from === me ? "You" : m.name}</b>
+                    {m.text}
+                    {m.state === "sending" && <span className="sr-only"> (sending)</span>}
+                    {m.state === "failed" && <span className="chat-fail"> Not sent</span>}
+                  </p>
+                </li>
+              );
+            })}
+          </ol>
+        )}
+      </div>
+      {note && (
+        <p className="chat-note" role="status">
+          {note}
+        </p>
+      )}
+      {/* No Enter handler: the form's own submit already waits for a text being composed (IME). */}
+      <form className="chat-send" onSubmit={submit}>
+        <input
+          ref={inputRef}
+          value={draft}
+          onChange={(event) => {
+            setDraft(event.target.value);
+            setNote(null);
+          }}
+          maxLength={CHAT.maxLength}
+          placeholder="Say something…"
+          aria-label="Message"
+          autoComplete="off"
+          enterKeyHint="send"
+        />
+        <button type="submit" className="btn small">
+          Send
+        </button>
+      </form>
+    </>
+  );
+
+  if (docked) {
+    return (
+      <aside
+        ref={panelRef}
+        className="chat paper docked"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+        onKeyDown={keys}
+        onKeyUp={keys}
+      >
+        {body}
+      </aside>
+    );
+  }
+  return (
+    // Not modal: the game goes on behind it. Rendered open, so it never enters the top layer.
+    <dialog
+      ref={(el) => {
+        panelRef.current = el;
+      }}
+      open
+      className="chat paper sheet"
+      aria-labelledby={titleId}
+      tabIndex={-1}
+      onKeyDown={keys}
+      onKeyUp={keys}
+    >
+      {body}
+    </dialog>
+  );
+}

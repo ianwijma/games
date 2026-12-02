@@ -45,6 +45,7 @@ boundaries already allow it, nothing is built. **later** = needs new design.
 | Spectators and late joiners                                                          | 4, 5, 7         | designed       | a peer that is in the room but not seated in the game                       |
 | Bots that fill seats                                                                 | 1, 6            | designed       | run on the host, state is in the checkpoint, so they migrate for free       |
 | Ephemeral streams that bypass state (strokes, cursors, emotes)                       | 4               | designed       | host `send` without commit; a direct peer broadcast needs a new room option |
+| Room chat in every phase, with unread count per device                               | 4, 11, all      | v1             | `game` (`session.chat`, host passes messages on), `react` (`Chat`)          |
 | Volatile channel, dropped when a socket is backed up                                 | 2, 8, 11        | v1             | `relay-core`, used by `@games/realtime`                                     |
 | Real-time runtime: fixed tick, inputs, snapshots, interpolation, periodic checkpoint | 2, 8, 11        | v1             | `@games/realtime` (worker simulation, `createRealtimeTable` test table)     |
 | Host that is silent but connected is replaced (watchdog on the round phase)          | 2, 8, 11        | v1             | `relay-core`, optional `realtimePhase` on `commit`                          |

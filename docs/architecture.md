@@ -262,6 +262,38 @@ test can make moves, drop any player, kill the host mid-game, and assert the
 game is still consistent. Every new game should have a "kill the host at every
 step" test; it is a few lines.
 
+## Chat
+
+Every room has a chat, in every phase, for every game (`session.chat` in
+`@games/game`, the `Chat` component in `@games/react`). A game does nothing to
+get it.
+
+- **It is not game state.** No commit, no checkpoint, no view. A message goes
+  to the host, who stamps it (id, sender, name, relay time) and sends it to
+  everyone. That is the star topology as it is: no relay or protocol change.
+- **Every device keeps the last 100 messages.** The host hands the last 50 to a
+  device that joins or comes back, so a reload does not empty the chat, and a
+  new host still has the history. Ids hold the host's epoch, so two hosts never
+  collide and a message is never shown twice.
+- **A message survives a host change.** The sender numbers it and shows it at
+  once, faded, until the host passed it on. When the host changes or the link
+  comes back, what still waits is sent again; a host that already holds that
+  number from that sender ignores it, so it shows once. A message the host
+  refuses (too many at once) is marked "Not sent". A reload forgets what was
+  waiting, and if every device leaves, the history is gone.
+- **Limits:** one line of 200 characters; 5 messages at once, then one per
+  1.5 s. The sender's device and the host both check.
+- **Unread is counted on the device** and never sent: messages from others that
+  arrived while the chat was closed.
+- **Screen:** a notepad (paper slip). Beside the table and open from 1000 px
+  wide; otherwise behind a round button, bottom right. In a phone's lobby the
+  button is the last piece of the action bar, so it covers nothing. In a
+  real-time round the button is top right unless the game moves it with
+  `--chat-fab-top` and `--chat-fab-right` on `.rt-board` (Boxed In puts it under
+  its minimap); on a large screen the chat opens there too, clear of the bottom
+  corners. A real-time game's `seatColours` give the chat the board's colours
+  during a round. No chat when playing on one device.
+
 ## Behaviour players can rely on
 
 These came out of fixing `uno-web` by hand. Here the platform provides them, so

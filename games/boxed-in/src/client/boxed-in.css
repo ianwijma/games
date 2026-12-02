@@ -197,6 +197,17 @@
     height: 104px;
   }
 }
+/* The shell's chat button: under the minimap, its right edge in line with it. The bottom right
+   corner belongs to Reload and Melee. */
+.rt-board:has(> .bx) {
+  --chat-fab-top: calc(env(safe-area-inset-top, 0px) + 8px + 96px + 8px);
+  --chat-fab-right: calc(env(safe-area-inset-right, 0px) + 8px);
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .rt-board:has(> .bx) {
+    --chat-fab-top: calc(env(safe-area-inset-top, 0px) + 8px + 104px + 8px);
+  }
+}
 
 .bx-btn {
   pointer-events: auto;
