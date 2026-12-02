@@ -115,7 +115,7 @@ export function GameShell({ game, relayUrl, initialCode, onCodeChange }: GameShe
       title={game.title}
       description={game.description}
       online={relayUrl !== null}
-      solo={game.definition.minPlayers === 1}
+      solo={game.definition.minPlayers === 1 && !game.lobby?.minPlayers}
       prefillCode={prefill}
       error={error}
       notice={notice}

@@ -4,6 +4,8 @@
  * Health, armour and positions are in the snapshot instead.
  */
 import type { Point } from "@games/realtime";
+import { startRush } from "./bet";
+import { firstBotSeat } from "./bot/seats";
 import { newHistory } from "./lagcomp";
 import { applyInventory } from "./loot";
 import { walkAll } from "./movement";
@@ -24,6 +26,7 @@ export function createScratchFor(state: State, ctx?: { tick: number }): Scratch 
     history: newHistory(state, ctx?.tick ?? 0),
     shots: [],
     swings: [],
+    heard: [],
     claims: [],
     leaving: [],
   };
@@ -98,6 +101,28 @@ export function applyEventTo(state: State, e: Event): void {
       }
       break;
     }
+    case "bet":
+      // `picks` has one entry per person's seat (the bots sit after them).
+      state.bet = {
+        until: e.until,
+        rush: 0,
+        picks: Array.from({ length: firstBotSeat(state) }, (_, seat) =>
+          state.gone?.includes(seat) ? -2 : -1,
+        ),
+      };
+      break;
+    case "pick":
+      // -2: the person left the room (the host's `markGone`); keep the same list here.
+      if (e.on === -2 && state.bots) {
+        const gone = state.gone ?? [];
+        if (!gone.includes(e.seat)) gone.push(e.seat);
+        state.gone = gone;
+      }
+      if (state.bet) state.bet.picks[e.seat] = e.on;
+      break;
+    case "rush":
+      startRush(state, e.tick);
+      break;
     case "win": {
       const p = state.players[e.seat];
       if (p) p.place = 1;

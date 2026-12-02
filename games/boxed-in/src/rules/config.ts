@@ -3,7 +3,9 @@
  * the rules. `normaliseConfig` fills every field, so `setup` and `validateConfig` read the same
  * thing from a missing, partial or junk config.
  */
+import { isBotSeat } from "./bot/seats";
 import type {
+  BotLevel,
   Config,
   DamageSetting,
   DropInSetting,
@@ -16,6 +18,9 @@ import type {
   State,
   VisionSetting,
 } from "./types";
+
+/** The bundler replaces `process.env.NODE_ENV`; this package does not load Node's types. */
+declare const process: { env: { NODE_ENV?: string } };
 
 export const HEALTH_CHOICES: readonly HealthSetting[] = [100, 150, 200];
 export const LOOT_FACTOR: Record<LootSetting, number> = { scarce: 0.6, normal: 1, plenty: 1.6 };
@@ -38,6 +43,12 @@ export interface RoundRules {
   tutorial: boolean;
   vision: VisionSetting;
   radar: RadarSetting;
+  /** Set in a round with bots: how sharp they are. */
+  bots?: BotLevel;
+  /** Starting and maximum health of a bot when it differs from `maxHp` (tutorial rounds). */
+  botHp?: number;
+  /** Dev cheats are allowed in this round (never set in a production build). */
+  dev?: boolean;
 }
 
 export const DEFAULT_RULES: RoundRules = {
@@ -55,6 +66,12 @@ export function rulesOf(state: Pick<State, "rules">): RoundRules {
 /** Starting and maximum health of this round. */
 export function maxHpOf(state: Pick<State, "rules">): number {
   return rulesOf(state).maxHp;
+}
+
+/** Starting and maximum health of one seat: bots may differ from people (tutorial rounds). */
+export function maxHpOfSeat(state: Pick<State, "rules" | "bots" | "ids">, seat: number): number {
+  const r = rulesOf(state);
+  return isBotSeat(state, seat) ? (r.botHp ?? r.maxHp) : r.maxHp;
 }
 
 /** Every field filled, junk replaced by the default. */
@@ -77,6 +94,10 @@ export function normaliseConfig(raw: unknown): FullConfig {
     loot: pick<LootSetting>(c.loot, ["scarce", "normal", "plenty"], "normal"),
     vision: pick<VisionSetting>(c.vision, ["cone", "full"], "cone"),
     radar: pick<RadarSetting>(c.radar, ["off", "near", "all"], "off"),
+    bots: c.bots === true,
+    botLevel: pick<BotLevel>(c.botLevel, ["easy", "normal", "hard"], "normal"),
+    // Dev cheats exist only outside a production build.
+    dev: c.dev === true && process.env.NODE_ENV !== "production",
     ...(paced && { pace: Math.min(pace as number, 100) }),
   };
 }
@@ -88,5 +109,9 @@ export function roundRulesOf(c: FullConfig): RoundRules {
     tutorial: c.tutorial,
     vision: c.vision,
     radar: c.radar,
+    ...(c.bots && { bots: c.botLevel }),
+    // Tutorial health is a perk for people only.
+    ...(c.bots && c.tutorial && { botHp: c.health }),
+    ...(c.dev && { dev: true }),
   };
 }

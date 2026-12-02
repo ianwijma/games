@@ -119,6 +119,8 @@ const REFUSAL_FALLBACK: Record<Action["type"], string> = {
   use: "Cannot use a bandage now",
   drop: "Nothing to drop",
   hopOff: "Cannot hop off yet",
+  bet: "Cannot back that bot",
+  cheat: "Cheat refused",
 };
 
 /** The line shown for a refused action, and whether it is a hint (neutral) or an error (red). */

@@ -51,6 +51,8 @@ export interface SceneToken {
   /** Radians. */
   aim: number;
   hp: number;
+  /** This seat's maximum (bots may differ from people). */
+  maxHp: number;
   armour: number;
   alive: boolean;
   gliding: boolean;
@@ -62,6 +64,8 @@ export interface SceneToken {
   /** The viewer's own token. */
   self: boolean;
   name: string;
+  /** A bot: its name tag carries a BOT mark. */
+  bot: boolean;
   /** Index into PLAYER_STYLES. */
   style: number;
   /** Estimated speed, units a second. */

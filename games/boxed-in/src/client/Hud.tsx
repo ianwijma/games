@@ -7,6 +7,7 @@
 import { useSound } from "@games/react";
 import { type ReactNode, type RefObject, useEffect, useState } from "react";
 import { type HudId, spriteDataUrl } from "../art/sprites";
+import { NameWithBadge } from "./Bet";
 
 export interface HudStats {
   hp: number;
@@ -305,11 +306,14 @@ export function KeyHints({ line }: { line: string }) {
 /** The spectate chip with a Next button (tapping anywhere also switches). */
 export function SpectateChip({
   name,
+  bot = false,
   onNext,
   out = false,
   children,
 }: {
   name: string | null;
+  /** The followed seat is a bot: its name gets the BOT pill. */
+  bot?: boolean;
   onNext(): void;
   /** You were knocked out (as opposed to joining as a spectator). */
   out?: boolean;
@@ -317,12 +321,15 @@ export function SpectateChip({
 }) {
   return (
     <div className="bx-note bx-spectate" role="status">
-      <span>
-        {name
-          ? out
-            ? `You're out · watching ${name}`
-            : `Spectating ${name}`
-          : "Nobody left to follow"}
+      <span className="bx-spectate-text">
+        {name ? (
+          <>
+            {out ? "You're out · watching " : "Spectating "}
+            <NameWithBadge name={name} bot={bot} />
+          </>
+        ) : (
+          "Nobody left to follow"
+        )}
       </span>
       <button type="button" className="bx-btn" onClick={onNext}>
         Next

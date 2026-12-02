@@ -142,7 +142,7 @@ them.
 - **Migration is not free in real-time.** The new host replays at most 0.5 s of
   play, normally about 0.25 s, and a pickup or knock-out inside that window can
   be undone. Everyone sees "Waiting..." and then "Switching host..." until the
-  full-game message arrives (up to 32,000 bytes). If nobody can host, the game
+  full-game message arrives (up to 48,000 bytes). If nobody can host, the game
   pauses until someone returns.
 - **An action can be lost with its host.** If the host dies after receiving an
   action but before committing it, the player's client resends it to the new
@@ -233,13 +233,14 @@ its design, not bugs:
 | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
 | Friends can cheat | The host and every client hold every position. A modified client can read the whole board and send false controls within what the rules allow. |
 | Fog of war        | Drawn on the client only. Everyone receives every position.                                                                                    |
-| 20 seats          | `maxPlayers` is 20 (`MAX_SEATS`). The relay refuses seat 21. Start needs 2 to 20 connected players.                                            |
+| 20 seats          | `maxPlayers` is 20 (`MAX_SEATS`). The relay refuses seat 21. Start needs 2 to 20 connected players (1 in a room with bots on).                 |
 | Late joiners      | A seat that is not on the list at Start waits for the next lobby: no view, no spectating.                                                      |
 | Relay rate limit  | 60 messages a second per connection, burst 120. Controls are 30 a second and one-off actions at most 10 a second, so a guest stays under it.   |
-| Save size         | A save and a full-game message are each at most 32,000 bytes encoded (`MAX_SAVE_BYTES`). Over that, the host logs an error and sends nothing.  |
+| Save size         | A save and a full-game message are each at most 48,000 bytes encoded (`MAX_SAVE_BYTES`). Over that, the host logs an error and sends nothing.  |
 | Message size      | The relay caps one message at 256 KB (262,144 bytes).                                                                                          |
 | Round limits      | At most 200 bullets in flight and 400 loot items on the board.                                                                                 |
 | Real devices      | Handover on real phones is not tested yet (plan task P3).                                                                                      |
+| Dev cheats        | The "Dev cheats" setting (dev builds only, dropped in production) adds buttons to knock yourself out, heal, thin the bots and end the round.   |
 
 ## Boxed In: measured
 
@@ -299,4 +300,4 @@ the debugger instead. Locking a hosting phone and real wifi loss cannot be autom
 
 - Server-side authority and matchmaking
 - Per-IP rate limit on join attempts
-- Spectators, bots, save and resume
+- Spectators, save and resume

@@ -8,7 +8,7 @@ import type { ShotTiming } from "@games/realtime";
 import { dealDamage } from "./damage";
 import { glidingAt, positionAt, shooterPose, shownTime } from "./lagcomp";
 import { moveCircle } from "./movement";
-import { KIND, type Scratch, type State } from "./types";
+import { KIND, type Scratch, SOUND, type State } from "./types";
 import { MELEE, RULES } from "./weapons";
 import { mapOf, pl, q3, segmentWallHit, wrapAngle } from "./world";
 
@@ -45,6 +45,14 @@ export function swing(
   const pose = shooterPose(state, scratch, seat, timing, tick);
   scratch.swings.push([seat, Math.round(pose.aim * 1000), tick, p.melee]);
   if (scratch.swings.length > 100) scratch.swings.shift();
+  scratch.heard.push([
+    tick,
+    Math.round(pose.x * 32),
+    Math.round(pose.y * 32),
+    SOUND.swing,
+    seat,
+    Math.round(pose.aim * 1000),
+  ]);
   const map = mapOf(state);
   const hit: number[] = [];
   state.players.forEach((o, i) => {

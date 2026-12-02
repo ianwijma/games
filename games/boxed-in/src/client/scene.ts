@@ -14,7 +14,7 @@
  */
 import type { Muzzle, RealtimeFrame } from "@games/realtime";
 import { TICK_RATE } from "@games/realtime";
-import { DEFAULT_RULES, RADAR_NEAR, type RoundRules } from "../rules/config";
+import { DEFAULT_RULES, maxHpOfSeat, RADAR_NEAR, type RoundRules } from "../rules/config";
 import type { MapData } from "../rules/map";
 import { type Event, KIND, type LootEntry, type Snapshot, type State } from "../rules/types";
 import { GUNS } from "../rules/weapons";
@@ -61,6 +61,8 @@ export interface SceneInput {
   viewSeat: number | null;
   /** Names by seat. */
   names?: readonly string[];
+  /** Which seats are bots (marked with a BOT tag over the token). */
+  bots?: readonly boolean[];
   /** Your local aim in radians (the host's echo of it lags); else the snapshot's aim. */
   localAim?: number | null;
   /**
@@ -111,6 +113,7 @@ function newToken(seat: number): SceneToken {
     y: 0,
     aim: 0,
     hp: 0,
+    maxHp: 100,
     armour: 0,
     alive: false,
     gliding: false,
@@ -119,6 +122,7 @@ function newToken(seat: number): SceneToken {
     melee: KIND.flick,
     self: false,
     name: "",
+    bot: false,
     style: seat,
     speed: 0,
     mag: null,
@@ -289,7 +293,8 @@ export function createSceneBuilder(options: { anim?: Animator; sound?: Sound } =
     const latest = frame.latest;
     const rules = game ? gameRules(game) : DEFAULT_RULES;
     const fullView = rules.vision === "full";
-    scene.maxHp = rules.maxHp;
+    scene.maxHp =
+      game && input.ownSeat !== null ? maxHpOfSeat(game.game, input.ownSeat) : rules.maxHp;
     if (game && !latest) {
       // No snapshots yet: the round copy's last known frame (a reload at the results screen, or a
       // restore during play, which clears the snapshots until the next one arrives).
@@ -332,6 +337,7 @@ export function createSceneBuilder(options: { anim?: Animator; sound?: Sound } =
         t.y = p.y;
         t.aim = p.aim;
         t.hp = p.hp;
+        t.maxHp = maxHpOfSeat(game.game, seat);
         t.armour = p.armour;
         t.alive = p.alive;
         t.gliding = false;
@@ -342,6 +348,7 @@ export function createSceneBuilder(options: { anim?: Animator; sound?: Sound } =
         t.mag = null;
         t.self = seat === input.ownSeat;
         t.name = input.names?.[seat] ?? `P${seat + 1}`;
+        t.bot = input.bots?.[seat] === true;
         t.style = seat;
         t.speed = 0;
         present[seat] = true;
@@ -409,6 +416,7 @@ export function createSceneBuilder(options: { anim?: Animator; sound?: Sound } =
       t.y = a.y + (b.y - a.y) * frac;
       t.aim = lerpAngle(a.aim, b.aim, frac);
       t.hp = pickRow.hp;
+      t.maxHp = game ? maxHpOfSeat(game.game, seat) : rules.maxHp;
       t.armour = pickRow.armour;
       t.alive = pickRow.alive && gameAlive(game, seat);
       t.gliding = pickRow.gliding;
@@ -418,6 +426,7 @@ export function createSceneBuilder(options: { anim?: Animator; sound?: Sound } =
       t.mag = pickRow.mag;
       t.self = seat === input.ownSeat;
       t.name = input.names?.[seat] ?? `P${seat + 1}`;
+      t.bot = input.bots?.[seat] === true;
       t.style = seat;
       t.speed = 0;
     }

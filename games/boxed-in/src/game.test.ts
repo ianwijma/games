@@ -530,6 +530,9 @@ describe("room settings", () => {
       loot: "normal",
       vision: "cone",
       radar: "off",
+      bots: false,
+      botLevel: "normal",
+      dev: false,
     });
     expect(game.defaultConfig).toEqual(validate(undefined));
     const good: Partial<Record<keyof Config, unknown[]>> = {

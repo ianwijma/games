@@ -620,7 +620,7 @@ export function createRealtimeSession<
     /** One full-game copy to one device; repeated requests are merged into one answer. */
     const requestFull = (from: PlayerId, force = false) => {
       if (!ctx.isHost() || !roundSeats().has(from)) return;
-      // A guest that keeps asking gets one full game a second at most (each is a 32 KB copy and a
+      // A guest that keeps asking gets one full game a second at most (each is a copy of up to 48 KB and a
       // reliable send, paid from the host's relay allowance). It asks again while it still waits.
       const t = now();
       const last = fullAt.get(from);

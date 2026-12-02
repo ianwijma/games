@@ -1,6 +1,7 @@
 "use client";
 import { type ReactNode, useEffect, useState } from "react";
 import type {
+  BotLevel,
   Config,
   DamageSetting,
   DropInSetting,
@@ -12,6 +13,9 @@ import type {
   StartSetting,
   VisionSetting,
 } from "./rules/types";
+
+/** The bundler replaces `process.env.NODE_ENV`; this package does not load Node's types. */
+declare const process: { env: { NODE_ENV?: string } };
 
 type Option<T> = { id: T; label: string };
 
@@ -56,6 +60,12 @@ const RADARS: Option<RadarSetting>[] = [
   { id: "off", label: "Only in sight" },
   { id: "near", label: "Nearby too" },
   { id: "all", label: "Everyone" },
+];
+
+const BOT_LEVELS: Option<BotLevel>[] = [
+  { id: "easy", label: "Easy" },
+  { id: "normal", label: "Normal" },
+  { id: "hard", label: "Hard" },
 ];
 
 const groupStyle = { display: "grid", gap: 12 } as const;
@@ -163,6 +173,7 @@ export function Settings({
     onChange({ ...config, [key]: value });
   };
   const tutorial = config.tutorial === true;
+  const bots = config.bots === true;
   return (
     <div style={groupStyle}>
       <Group title="Round">
@@ -279,6 +290,60 @@ export function Settings({
           onPick={(v) => set("radar", v)}
         />
       </Group>
+      <Group title="Bots">
+        <label className="switch" htmlFor="bx-bots">
+          <input
+            id="bx-bots"
+            type="checkbox"
+            role="switch"
+            checked={bots}
+            aria-checked={bots}
+            aria-describedby="bx-bots-hint"
+            disabled={disabled}
+            onChange={(e) => set("bots", e.target.checked)}
+          />
+          <span className="switch-track" aria-hidden="true">
+            <span className="switch-knob" />
+          </span>
+          <span className="switch-text">
+            <span className="switch-name">Fill with bots</span>
+            <span id="bx-bots-hint" className="muted">
+              Every empty seat (up to 20) is played by a bot. You can start alone.
+            </span>
+          </span>
+        </label>
+        <Choice
+          id="bx-bot-level"
+          label="Bot level"
+          hint="How fast bots react and how well they aim."
+          value={config.botLevel ?? "normal"}
+          options={BOT_LEVELS}
+          disabled={disabled || !bots}
+          onPick={(v) => set("botLevel", v)}
+        />
+      </Group>
+      {process.env.NODE_ENV !== "production" && (
+        <Group title="Dev">
+          <label className="switch" htmlFor="bx-dev">
+            <input
+              id="bx-dev"
+              type="checkbox"
+              role="switch"
+              checked={config.dev === true}
+              aria-checked={config.dev === true}
+              disabled={disabled}
+              onChange={(e) => set("dev", e.target.checked)}
+            />
+            <span className="switch-track" aria-hidden="true">
+              <span className="switch-knob" />
+            </span>
+            <span className="switch-text">
+              <span className="switch-name">Dev cheats</span>
+              <span className="muted">Buttons in the round to knock out, heal and end it.</span>
+            </span>
+          </label>
+        </Group>
+      )}
     </div>
   );
 }

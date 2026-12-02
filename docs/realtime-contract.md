@@ -92,8 +92,8 @@ Changing an exported type here changes every real-time game.
 | `HISTORY_MS`             | 500     | Position history for lag compensation                                                                               |
 | `INTERPOLATION_DELAY_MS` | 100     | Others are drawn this far behind the newest snapshot                                                                |
 | `MAX_SEATS`              | 20      | Room size                                                                                                           |
-| `MAX_SAVE_BYTES`         | 32,000  | Whole encoded `commit`                                                                                              |
-| `MAX_FULL_GAME_BYTES`    | 32,000  | Whole encoded full-game message                                                                                     |
+| `MAX_SAVE_BYTES`         | 48,000  | Whole encoded `commit`                                                                                              |
+| `MAX_FULL_GAME_BYTES`    | 48,000  | Whole encoded full-game message                                                                                     |
 | `SNAPSHOT_TARGET_BYTES`  | 1,500   | Target for 20 players; not enforced                                                                                 |
 
 The page also drops a control sample stamped more than 500 ms in the future, and shows
@@ -212,7 +212,7 @@ Every message carries `sim`, the id of the run. The page drops anything from ano
 | `playersGone` is optional and replaces `playerGone` after a host change                                             | A new host knocks out all missing seats together, then picks the winner; seat-list order decides nothing              |
 | `roundOf` puts the round id in the view message                                                                     | A device away across back to lobby and a new Start notices the new round                                              |
 | `commitOverhead` on `DriverContext`                                                                                 | The driver checks the whole message size without encoding the state twice                                             |
-| Save and full game are checked against 32,000 bytes encoded                                                         | Too big: logged once, not sent; the host keeps running but its save does not advance (it pauses at `MAX_AHEAD_MS`)    |
+| Save and full game are checked against 48,000 bytes encoded                                                         | Too big: logged once, not sent; the host keeps running but its save does not advance (it pauses at `MAX_AHEAD_MS`)    |
 | Who stores action verdicts: the runtime, in `RoundState.acts`                                                       | They are saved with the round, so a retry after a restore learns the answer                                           |
 | A throwing `action` is refused ("Something went wrong"); a throwing `tick` is logged once and the tick still counts | A retry must not crash every next host; 30 throwing ticks in a row (1 s) fail the run as before                       |
 | An action's verdict is "registered", not always "got it" (Boxed In pick-ups)                                        | The game emits an event (`claimLost`) to the loser; a deferred verdict would need a bigger contract                   |

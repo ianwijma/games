@@ -7,7 +7,7 @@
  */
 import { GameError, type Random } from "@games/game";
 import type { RealtimeContext } from "@games/realtime";
-import { maxHpOf } from "./config";
+import { maxHpOfSeat } from "./config";
 import {
   type Event,
   type GunSlot,
@@ -332,7 +332,7 @@ export function swapSlots(state: State, ctx: Ctx, seat: number, a: SlotId, b: Sl
 export function applyUse(state: State, ctx: Ctx, seat: number): void {
   const p = pl(state, seat);
   mustAct(p);
-  if (p.hp >= maxHpOf(state)) throw new GameError("Already at full health");
+  if (p.hp >= maxHpOfSeat(state, seat)) throw new GameError("Already at full health");
   if (p.heals <= 0) throw new GameError("No bandages");
   if (p.healAt !== 0) throw new GameError("Already healing");
   if (p.reloadAt !== 0) throw new GameError("Reloading");

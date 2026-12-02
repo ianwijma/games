@@ -3,7 +3,7 @@ import { GameError, type Session } from "@games/game";
 import { type CSSProperties, useCallback, useEffect, useRef, useState } from "react";
 import { inviteLink } from "./code";
 import { copyText } from "./copy";
-import { playersNeeded } from "./lobby";
+import { minPlayersFor, playersNeeded, seatLayout, startLabel } from "./lobby";
 import { leaveLabel, RealtimePlay } from "./RealtimePlay";
 import { SoundToggle } from "./SoundToggle";
 import { type AnyGameModule, isRealtimeModule } from "./types";
@@ -160,7 +160,14 @@ export function Room({
   const reconnecting = snap.status === "reconnecting";
   const guests = snap.players.filter((p) => !p.isOwner);
   const readyCount = guests.filter((p) => p.ready).length;
-  const needed = playersNeeded(snap.players, minPlayers, realtime);
+  const minNeeded = minPlayersFor(
+    minPlayers,
+    game.lobby,
+    snap.config,
+    game.definition.defaultConfig,
+  );
+  const needed = playersNeeded(snap.players, minNeeded, realtime);
+  const openSeat = snap.config === null ? null : (game.lobby?.openSeat?.(snap.config) ?? null);
 
   let lobbyStatus: string;
   if (needed > 0) {
@@ -170,7 +177,9 @@ export function Room({
     const waiting = guests.filter((p) => !p.ready);
     lobbyStatus =
       waiting.length === 0
-        ? "Everyone's ready"
+        ? openSeat?.hint && guests.length === 0
+          ? openSeat.hint
+          : "Everyone's ready"
         : waiting.length === 1 && guests.length === 1
           ? `${waiting[0]?.name} isn't ready yet`
           : `${readyCount} of ${guests.length} ready`;
@@ -179,7 +188,7 @@ export function Room({
   } else {
     lobbyStatus = `Waiting for ${ownerName} to start`;
   }
-  const openSeats = Math.max(0, Math.min(maxPlayers, 6) - snap.players.length);
+  const { open: openSeats, compact } = seatLayout(maxPlayers, snap.players.length, game.lobby);
 
   return (
     <div className="relative flex flex-1 flex-col gap-3">
@@ -214,7 +223,7 @@ export function Room({
             <section className="printed">
               <div className="felt-label mb-3">Players</div>
               {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops list semantics when list-style is none */}
-              <ul className="seats" role="list" aria-label="Players">
+              <ul className={`seats${compact ? " compact" : ""}`} role="list" aria-label="Players">
                 {snap.players.map((p, i) => (
                   <li key={p.id} className="seat">
                     <div
@@ -233,8 +242,16 @@ export function Room({
                       <span className="name">{p.name}</span>
                       {(p.isYou || !p.connected) && (
                         <span className="suffix">
-                          {p.isYou ? " · you" : ""}
-                          {p.connected ? "" : " · away"}
+                          {p.isYou && (
+                            <span>
+                              <span className="sep"> · </span>you
+                            </span>
+                          )}
+                          {!p.connected && (
+                            <span>
+                              <span className="sep"> · </span>away
+                            </span>
+                          )}
                         </span>
                       )}
                     </span>
@@ -250,11 +267,25 @@ export function Room({
                 {Array.from({ length: openSeats }, (_, i) => (
                   // biome-ignore lint/suspicious/noArrayIndexKey: open seats are interchangeable
                   <li key={`open-${i}`} className="seat" aria-hidden="true">
-                    <div className="token empty">+</div>
-                    <span className="tag">Open</span>
+                    {openSeat ? (
+                      <>
+                        <div className="token filler">{"\u{1F916}"}</div>
+                        <span className="tag">
+                          <span className="name">{openSeat.label}</span>
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <div className="token empty">+</div>
+                        <span className="tag">Open</span>
+                      </>
+                    )}
                   </li>
                 ))}
               </ul>
+              {openSeat?.hint && openSeats > 0 && openSeat.hint !== lobbyStatus && (
+                <p className="muted mt-3">{openSeat.hint}</p>
+              )}
             </section>
 
             {game.Settings && snap.config !== null && (
@@ -305,7 +336,7 @@ export function Room({
                 disabled={needed > 0}
                 onClick={() => quiet(session.start())}
               >
-                {needed > 0 ? `Start (needs ${minPlayers} players)` : "Start"}
+                {startLabel(needed, minNeeded)}
               </Button>
             )}
           </div>
