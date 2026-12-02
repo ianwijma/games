@@ -90,25 +90,36 @@ export function buildLid(state: Pick<State, "map">, random: Random): number[][] 
     let nx = 0;
     let ny = 0;
     let found = false;
+    // A token can stand at the centre of the rectangle as stored (rounded).
+    const centreFree = (px: number, py: number): boolean =>
+      onBoard(map, (q3(px) + q3(px + w)) / 2, (q3(py) + q3(py + h)) / 2);
     // The opening's centre must be on the board (the outline is not a rectangle).
     for (let tries = 0; tries < 8 && !found; tries++) {
       nx = (x0 as number) + random.next() * spanX;
       ny = (y0 as number) + random.next() * spanY;
-      found = onBoard(map, nx + w / 2, ny + h / 2);
+      found = centreFree(nx, ny);
     }
     if (!found) {
-      // Nearest town centre to the last try, kept inside the previous rectangle.
+      // Town centres, nearest to the last try first, kept inside the previous rectangle. A town
+      // centre pulled in by the clamp must still be free where the opening ends up.
       const cx = nx + w / 2;
       const cy = ny + h / 2;
-      let best: { x: number; y: number } | undefined;
-      for (const t of map.towns) {
-        if (!onBoard(map, t.x, t.y)) continue;
-        if (!best || Math.hypot(t.x - cx, t.y - cy) < Math.hypot(best.x - cx, best.y - cy))
-          best = t;
+      const towns = map.towns
+        .filter((t) => onBoard(map, t.x, t.y))
+        .sort((a, b) => Math.hypot(a.x - cx, a.y - cy) - Math.hypot(b.x - cx, b.y - cy));
+      for (const t of towns) {
+        const tx = Math.min(Math.max(t.x - w / 2, x0 as number), (x0 as number) + spanX);
+        const ty = Math.min(Math.max(t.y - h / 2, y0 as number), (y0 as number) + spanY);
+        if (!centreFree(tx, ty)) continue;
+        nx = tx;
+        ny = ty;
+        found = true;
+        break;
       }
-      if (best) {
-        nx = Math.min(Math.max(best.x - w / 2, x0 as number), (x0 as number) + spanX);
-        ny = Math.min(Math.max(best.y - h / 2, y0 as number), (y0 as number) + spanY);
+      if (!found) {
+        // The previous opening's centre (verified, or the board's) stays the centre.
+        nx = ((x0 as number) + (x1 as number)) / 2 - w / 2;
+        ny = ((y0 as number) + (y1 as number)) / 2 - h / 2;
       }
     }
     rects.push([q3(nx), q3(ny), q3(nx + w), q3(ny + h)]);

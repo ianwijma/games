@@ -9,7 +9,7 @@
  *
  * Copy is written for two ways to play (touch, desktop) and takes its key names from bindings.ts.
  */
-import { isGunKind, type LootEntry } from "../rules/types";
+import { isGunKind, KIND, type LootEntry } from "../rules/types";
 import { RULES } from "../rules/weapons";
 import { insideLid } from "../rules/zone";
 import { COMMANDS, commandKey, keyLabel, MOVE_KEYS } from "./bindings";
@@ -92,8 +92,8 @@ export type CoachEvent =
   | { t: "reload" }
   | { t: "swap" }
   | { t: "melee" }
-  /** The player took a card from the ground. */
-  | { t: "take" };
+  /** The player took a card from the ground; `kind` is its kind code when known. */
+  | { t: "take"; kind?: number };
 
 /** Health fraction at or under which "hurt" tips show. */
 export const HURT_FRACTION = 0.6;
@@ -259,7 +259,13 @@ export const TIPS: readonly Tip[] = [
     desktop: `Click the card or press ${key("pickUpNearest")} to flip it, again to take it.`,
     highlight: "card",
     when: (o) => o.playing && o.cardNear,
-    done: (p, _n, e) => p.cardNear && has(e, "take"),
+    // Only the cards that are flipped first (a gun or the rulebook); walking over ammo is no lesson.
+    done: (p, _n, e) =>
+      p.cardNear &&
+      e.some(
+        (x) =>
+          x.t === "take" && x.kind !== undefined && (isGunKind(x.kind) || x.kind === KIND.rulebook),
+      ),
   },
   {
     id: "melee",

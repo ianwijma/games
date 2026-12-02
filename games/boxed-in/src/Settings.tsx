@@ -1,5 +1,5 @@
 "use client";
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import type {
   BotLevel,
   Config,
@@ -54,8 +54,8 @@ const VISIONS: Option<VisionSetting>[] = [
   { id: "full", label: "Full view" },
 ];
 const RADARS: Option<RadarSetting>[] = [
-  { id: "off", label: "Hidden" },
-  { id: "near", label: "Nearby" },
+  { id: "off", label: "Only in sight" },
+  { id: "near", label: "Nearby too" },
   { id: "all", label: "Everyone" },
 ];
 
@@ -91,6 +91,7 @@ function Choice<T extends string | number>({
   value,
   options,
   disabled,
+  locked,
   onPick,
 }: {
   id: string;
@@ -99,8 +100,23 @@ function Choice<T extends string | number>({
   value: T;
   options: Option<T>[];
   disabled: boolean;
+  /** Shown instead of the choice while another setting overrides it. */
+  locked?: string;
   onPick(value: T): void;
 }) {
+  if (locked !== undefined) {
+    return (
+      <div>
+        <label htmlFor={id}>{label}</label>
+        <select id={id} disabled aria-describedby={`${id}-hint`} value="locked">
+          <option value="locked">{locked}</option>
+        </select>
+        <span id={`${id}-hint`} className="muted">
+          {hint}
+        </span>
+      </div>
+    );
+  }
   return (
     <div>
       <label htmlFor={id}>{label}</label>
@@ -129,7 +145,7 @@ function Choice<T extends string | number>({
 
 /** Lobby settings: the round's rules, in three groups. Only the owner can change them. */
 export function Settings({
-  config,
+  config: saved,
   onChange,
   disabled,
 }: {
@@ -137,8 +153,22 @@ export function Settings({
   onChange(config: Config): void;
   disabled: boolean;
 }) {
-  const set = <K extends keyof Config>(key: K, value: Config[K]) =>
+  // Every change sends the whole config, so edits made before the room answers are kept here and
+  // sent along with the next one; otherwise a quick second edit would undo the first.
+  const [pending, setPending] = useState<Partial<Config>>({});
+  useEffect(() => {
+    setPending((p) => {
+      const keys = Object.keys(p) as (keyof Config)[];
+      const left = keys.filter((k) => saved[k] !== p[k]);
+      if (left.length === keys.length) return p;
+      return Object.fromEntries(left.map((k) => [k, p[k]])) as Partial<Config>;
+    });
+  }, [saved]);
+  const config: Config = { ...saved, ...pending };
+  const set = <K extends keyof Config>(key: K, value: Config[K]) => {
+    setPending((p) => ({ ...p, [key]: value }));
     onChange({ ...config, [key]: value });
+  };
   const tutorial = config.tutorial === true;
   const bots = config.bots === true;
   return (
@@ -163,7 +193,8 @@ export function Settings({
           }
           value={config.lid ?? "normal"}
           options={LIDS}
-          disabled={disabled || tutorial}
+          disabled={disabled}
+          locked={tutorial ? "Extra slow" : undefined}
           onPick={(v) => set("lid", v)}
         />
         <Choice
@@ -204,7 +235,8 @@ export function Settings({
           hint={tutorial ? "300 in tutorial mode." : "How much everyone starts with."}
           value={config.health ?? 100}
           options={HEALTHS}
-          disabled={disabled || tutorial}
+          disabled={disabled}
+          locked={tutorial ? "300" : undefined}
           onPick={(v) => set("health", v)}
         />
         <Choice
@@ -248,7 +280,7 @@ export function Settings({
         <Choice
           id="bx-radar"
           label="Players on the map"
-          hint="Show other players on the minimap: nearby (25 tiles) or everyone."
+          hint="Which other players show as dots on the map."
           value={config.radar ?? "off"}
           options={RADARS}
           disabled={disabled}

@@ -24,7 +24,7 @@ export interface HudStats {
   gliding: boolean;
   /** Players still in play. */
   left: number;
-  /** Lid countdown text ("Lid moves in 0:25"), null when there is nothing to count down. */
+  /** Lid countdown text ("Lid closes in 0:25"), null when there is nothing to count down. */
   lid: string | null;
   /** Outside the lid's opening while it is hurting you. */
   outside: boolean;
@@ -35,12 +35,13 @@ function clock(ms: number): string {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
 
-/** The lid chip: the grace period, then each warning before the lid closes. */
-export function lidChipText(
-  lid: { kind: string; warnLeftMs: number; startsInMs: number } | null,
-): string | null {
+/**
+ * The lid chip: time until the lid starts to close. The scene's `warnLeftMs` already runs from the
+ * grace period through the first warning (the schedule is in its first warning, not started, until
+ * `at`), so one countdown covers both and nothing jumps when the grace period ends.
+ */
+export function lidChipText(lid: { kind: string; warnLeftMs: number } | null): string | null {
   if (!lid) return null;
-  if (lid.startsInMs > 0) return `Lid moves in ${clock(lid.startsInMs)}`;
   if (lid.kind === "warn") return `Lid closes in ${clock(lid.warnLeftMs)}`;
   return null;
 }

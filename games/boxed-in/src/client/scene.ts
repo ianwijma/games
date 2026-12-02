@@ -72,6 +72,11 @@ export interface SceneInput {
   ownPos?: { x: number; y: number } | null;
   /** The card flipped face up to look at, and since when (local ms). */
   selectedLoot?: { id: number; since: number } | null;
+  /**
+   * "Full view" only: how far the screen reaches left/right and up/down of the viewer, in world
+   * units. Everything inside it counts as seen. Default: within `FOV.fullRange`.
+   */
+  viewRadius?: { hw: number; hh: number };
   /** Dev demo only: draw every token, fog or not. */
   seeAll?: boolean;
 }
@@ -313,6 +318,7 @@ export function createSceneBuilder(options: { anim?: Animator; sound?: Sound } =
             vp.aim,
             vg ? vg[0] : -1,
             fullView,
+            input.viewRadius,
           );
           scene.viewer = fallbackViewer;
           scene.viewerSeat = vSeat;
@@ -321,6 +327,8 @@ export function createSceneBuilder(options: { anim?: Animator; sound?: Sound } =
           scene.cam.y = vp.y;
         }
       }
+      // Seats left over from a bigger earlier round are not in this one.
+      for (let seat = ps.length; seat < MAX_SEATS; seat++) present[seat] = false;
       for (let seat = 0; seat < Math.min(MAX_SEATS, ps.length); seat++) {
         const p = ps[seat];
         if (!p) continue;
@@ -442,7 +450,7 @@ export function createSceneBuilder(options: { anim?: Animator; sound?: Sound } =
     const vt = vs !== null ? all[vs] : undefined;
     let viewer: Viewer | null = null;
     if (vs !== null && vt && present[vs]) {
-      viewer = createViewer(map, { x: vt.x, y: vt.y }, vt.aim, vt.gun, fullView);
+      viewer = createViewer(map, { x: vt.x, y: vt.y }, vt.aim, vt.gun, fullView, input.viewRadius);
       scene.viewer = viewer;
       scene.viewerSeat = vs;
       scene.following = vs !== input.ownSeat;

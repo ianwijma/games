@@ -865,6 +865,9 @@
   top: 112px;
   left: 8px;
   right: 8px;
+  /* A slip, not a banner, on a wide screen. */
+  max-width: 480px;
+  margin-inline: auto;
   box-sizing: border-box;
   display: flex;
   align-items: center;

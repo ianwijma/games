@@ -16,6 +16,7 @@ import type { MapData, Rect } from "../rules/map";
 import { type ItemId, idOf } from "../rules/types";
 import { sample, WEAPON_BY_KIND } from "./anim";
 import { CARD_BACK_SVG } from "./cardback";
+import { CARD_H, CARD_W, lootRotation } from "./hit";
 import type { AnimEffect, Scene, SceneToken, TokenPose } from "./types";
 
 /** Visible width of the world in token widths. */
@@ -28,8 +29,6 @@ export const TILE_SIZE = 32;
 const MAX_TILES = 12;
 /** Largest device pixels per unit used inside a tile (keeps tile memory bounded). */
 const TILE_MAX_K = 32;
-const CARD_W = 1;
-const CARD_H = 1.4;
 const SHADOW_X = 0.08;
 const SHADOW_Y = 0.1;
 const BOARD_SHADOW = 0.45;
@@ -459,7 +458,7 @@ export function createRenderer(
         continue;
       }
       if (x < l || x > r || y < t || y > b) continue;
-      const rot = ((((e[0] as number) * 37) % 17) / 17) * 0.5 - 0.25;
+      const rot = lootRotation(e[0] as number);
       if (cr) {
         place(x, y, rot, 1, 1);
         blit(cr);

@@ -24,7 +24,7 @@ export const FOV = {
   /** The Longshot: longer and narrower. */
   longshotRange: 30,
   longshotHalf: 0.3,
-  /** "Full view": everything this close counts as seen (a screen shows at most about 22 from its middle). */
+  /** "Full view": at least this close counts as seen; the real bound is the screen's (see `createViewer`). */
   fullRange: 24,
 } as const;
 
@@ -118,6 +118,11 @@ export function createViewer(
   weapon?: ViewerWeapon,
   /** The "Full view" room setting: nothing is hidden, so there is no fog. */
   full = false,
+  /**
+   * Full view: how far the screen reaches left/right and up/down of the viewer (world units).
+   * Without it, everything within `FOV.fullRange` counts.
+   */
+  screen?: { hw: number; hh: number },
 ): Viewer {
   const longshot = isLongshot(weapon);
   const range = longshot ? FOV.longshotRange : FOV.range;
@@ -231,8 +236,11 @@ export function createViewer(
     );
   }
 
-  /** Full view: everything within `FOV.fullRange` (more than any screen shows), walls or not. */
+  /** Full view: exactly what the screen shows, walls or not (so the map shows no one off-screen). */
   function seen(x: number, y: number, radius = 0): boolean {
+    if (full && screen) {
+      return Math.abs(x - px) <= screen.hw + radius && Math.abs(y - py) <= screen.hh + radius;
+    }
     if (full) return Math.hypot(x - px, y - py) <= FOV.fullRange + radius;
     return canSeeXY(x, y, radius);
   }

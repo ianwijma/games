@@ -435,6 +435,33 @@ describe("loot and inventory (S5)", () => {
     expect(() => r.act(1, { type: "drop", slot: 3 })).toThrow(GameError); // none held
   });
 
+  it("a bandage dropped at the map edge is not taken straight back", () => {
+    const r = createRig(2);
+    r.place(0, 0.5, 30, Math.PI); // facing left, into the edge
+    r.place(1, 50, 50);
+    const p = player(r, 0);
+    p.heals = 3;
+    r.act(0, { type: "drop", slot: 3 });
+    expect(p.heals).toBe(2);
+    const card = must(r.state.loot.find((l) => l[1] === KIND.bandage));
+    expect(Math.hypot(card[2] - p.x, card[3] - p.y)).toBeGreaterThan(RULES.autoPickupRadius);
+    r.step();
+    expect(p.heals).toBe(2);
+    expect(r.state.loot.filter((l) => l[1] === KIND.bandage)).toHaveLength(1);
+  });
+
+  it("a bandage dropped diagonally into the edge is measured where the card is stored", () => {
+    const r = createRig(2);
+    r.place(0, 0.5, 10.001, 2.363);
+    r.place(1, 50, 50);
+    const p = player(r, 0);
+    p.heals = 3;
+    r.act(0, { type: "drop", slot: 3 });
+    r.step();
+    expect(p.heals).toBe(2);
+    expect(r.state.loot.filter((l) => l[1] === KIND.bandage)).toHaveLength(1);
+  });
+
   it("drops guns, and swapping guns works", () => {
     const r = createRig(2);
     r.place(0, 30, 50, 0);
@@ -581,6 +608,12 @@ describe("room settings", () => {
       expect(setupWith({ loot: "plenty" }, 2, seed).loot.length).toBeLessThanOrEqual(400);
   });
 
+  it("plenty never passes the 400 cap, also where bonus cards crowd the last spots", () => {
+    expect(setupWith({ loot: "plenty" }, 2, 16).loot.length).toBeLessThanOrEqual(400);
+    for (let seed = 1; seed <= 100; seed++)
+      expect(setupWith({ loot: "plenty" }, 2, seed).loot.length).toBeLessThanOrEqual(400);
+  });
+
   it("start with a gun: the weakest gun, full, and one spare magazine", () => {
     const armed = setupWith({ start: "armed" });
     for (const p of armed.players) {
@@ -685,6 +718,13 @@ describe("room settings", () => {
     expect(full.canSeeXY(0, 10)).toBe(true);
     expect(full.canSeeXY(10 + FOV.fullRange + 5, 10)).toBe(false);
     expect(full.polygon).toEqual([]);
+    // A tall phone screen shows about 26 tiles above and below the viewer: the bound follows it.
+    const tall = createViewer(testMap, pos, 0, -1, true, { hw: 8.5, hh: 28 });
+    expect(tall.canSeeXY(10, 10 + 26)).toBe(true);
+    expect(tall.canSeeXY(10, 10 + 29)).toBe(false);
+    // Off the side of the screen is not seen, so the map shows no dot for it.
+    expect(tall.canSeeXY(10 + 8, 10)).toBe(true);
+    expect(tall.canSeeXY(10 + 20, 10)).toBe(false);
   });
 });
 
@@ -781,10 +821,10 @@ describe("the box lid (S6)", () => {
     }
   });
 
-  it("always opens the lid over the playable board (200 seeds)", () => {
+  it("always opens the lid over the playable board (3000 seeds)", () => {
     for (const id of ["board", "test"] as const) {
       const map = id === "board" ? board : testMap;
-      for (let seed = 1; seed <= 200; seed++) {
+      for (let seed = 1; seed <= 3000; seed++) {
         const rects = buildLid({ map: id }, createRandom(seed));
         for (const rect of rects.slice(1)) {
           const cx = (must(rect[0]) + must(rect[2])) / 2;
@@ -792,6 +832,15 @@ describe("the box lid (S6)", () => {
           expect(isFree(map, cx, cy)).toBe(true);
         }
       }
+    }
+  });
+
+  it("test map, seed 2312: the last opening is not on a wall", () => {
+    const rects = buildLid({ map: "test" }, createRandom(2312));
+    for (const rect of rects.slice(1)) {
+      const cx = (must(rect[0]) + must(rect[2])) / 2;
+      const cy = (must(rect[1]) + must(rect[3])) / 2;
+      expect(isFree(testMap, cx, cy)).toBe(true);
     }
   });
 
