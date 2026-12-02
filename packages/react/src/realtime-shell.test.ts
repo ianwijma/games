@@ -4,7 +4,7 @@ import type { ServerMessage } from "@games/protocol";
 import { createFakeClock, Hub } from "@games/relay-core";
 import { expect, test } from "vitest";
 import { createLeaver, finishLeave, isLeaving, leavingKey, seatKey } from "./leave";
-import { minPlayersFor, openSeatCount, playersNeeded, roundScreen, startLabel } from "./lobby";
+import { minPlayersFor, playersNeeded, roundScreen, seatLayout, startLabel } from "./lobby";
 import { createSoundStore, SOUND_KEY } from "./sound";
 
 const GAME = "boxed-in";
@@ -91,9 +91,25 @@ test("a game's lobby hook sets the minimum and the Start label", () => {
   expect(startLabel(0, 2)).toBe("Start");
 });
 
-test("every seat up to maxPlayers is drawn, people first", () => {
-  expect(openSeatCount(20, 3)).toBe(17);
-  expect(openSeatCount(4, 6)).toBe(0);
+test("a game that asks for all seats gets them, compact when there are many", () => {
+  expect(seatLayout(20, 3, { allSeats: true })).toEqual({ open: 17, compact: true });
+  expect(seatLayout(8, 3, { allSeats: true })).toEqual({ open: 5, compact: false });
+  expect(seatLayout(4, 6, { allSeats: true })).toEqual({ open: 0, compact: false });
+});
+
+test("a game that does not ask keeps the lobby it always had: at most six seats, never compact", () => {
+  // The rule every lobby had before any game could change it.
+  const before = (max: number, seated: number) => Math.max(0, Math.min(max, 6) - seated);
+  for (const lobby of [undefined, {}, { allSeats: false }]) {
+    for (const max of [2, 4, 6, 8, 12, 20]) {
+      for (let seated = 1; seated <= max; seated++) {
+        expect(seatLayout(max, seated, lobby)).toEqual({
+          open: before(max, seated),
+          compact: false,
+        });
+      }
+    }
+  }
 });
 
 test("a seat that is not in the running round waits; at results everyone sees the board", () => {

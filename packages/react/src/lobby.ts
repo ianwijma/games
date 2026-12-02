@@ -36,13 +36,25 @@ export function startLabel(needed: number, minPlayers: number): string {
   return `Start (needs ${minPlayers} ${minPlayers === 1 ? "player" : "players"})`;
 }
 
-/** Seats to draw as open: all of them up to `maxPlayers`. */
-export function openSeatCount(maxPlayers: number, seated: number): number {
-  return Math.max(0, maxPlayers - seated);
-}
-
-/** Many seats get the compact grid. */
+/** Seats the lobby draws when a game has not asked for all of them. */
+export const DEFAULT_LOBBY_SEATS = 6;
+/** With all seats drawn, more than this many get the compact grid. */
 export const COMPACT_SEATS_ABOVE = 8;
+
+/**
+ * How the lobby draws its seats. By default: up to `DEFAULT_LOBBY_SEATS`, normal size, whatever
+ * the game's `maxPlayers`. A game opts in to every seat (and the compact grid for many) with
+ * `lobby.allSeats`, so one game's lobby never changes another's.
+ */
+export function seatLayout(
+  maxPlayers: number,
+  seated: number,
+  lobby?: { allSeats?: boolean },
+): { open: number; compact: boolean } {
+  const all = lobby?.allSeats === true;
+  const shown = all ? maxPlayers : Math.min(maxPlayers, DEFAULT_LOBBY_SEATS);
+  return { open: Math.max(0, shown - seated), compact: all && maxPlayers > COMPACT_SEATS_ABOVE };
+}
 
 /**
  * What a real-time page shows while the room is not in the lobby. A seat that is not in the running

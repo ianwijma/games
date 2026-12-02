@@ -28,6 +28,11 @@ export type SettingsComponent<C> = ComponentType<{
  * bots, say) can lower the minimum and label what an open seat will become.
  */
 export interface LobbyHooks<C> {
+  /**
+   * Draw every seat up to `maxPlayers` (a compact grid when there are many). Default: at most six
+   * seats at normal size.
+   */
+  allSeats?: boolean;
   /** Players Start needs for this config; defaults to `definition.minPlayers`. */
   minPlayers?(config: C): number;
   /** What an open seat will become (drawn as a filled-in placeholder), or null for "+ Open". */

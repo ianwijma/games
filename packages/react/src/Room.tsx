@@ -3,13 +3,7 @@ import { GameError, type Session } from "@games/game";
 import { type CSSProperties, useCallback, useEffect, useRef, useState } from "react";
 import { inviteLink } from "./code";
 import { copyText } from "./copy";
-import {
-  COMPACT_SEATS_ABOVE,
-  minPlayersFor,
-  openSeatCount,
-  playersNeeded,
-  startLabel,
-} from "./lobby";
+import { minPlayersFor, playersNeeded, seatLayout, startLabel } from "./lobby";
 import { leaveLabel, RealtimePlay } from "./RealtimePlay";
 import { SoundToggle } from "./SoundToggle";
 import { type AnyGameModule, isRealtimeModule } from "./types";
@@ -194,8 +188,7 @@ export function Room({
   } else {
     lobbyStatus = `Waiting for ${ownerName} to start`;
   }
-  const openSeats = openSeatCount(maxPlayers, snap.players.length);
-  const compact = maxPlayers > COMPACT_SEATS_ABOVE;
+  const { open: openSeats, compact } = seatLayout(maxPlayers, snap.players.length, game.lobby);
 
   return (
     <div className="relative flex flex-1 flex-col gap-3">
