@@ -84,6 +84,7 @@ function Choice<T extends string | number>({
   value,
   options,
   disabled,
+  locked,
   onPick,
 }: {
   id: string;
@@ -92,8 +93,23 @@ function Choice<T extends string | number>({
   value: T;
   options: Option<T>[];
   disabled: boolean;
+  /** Shown instead of the choice while another setting overrides it. */
+  locked?: string;
   onPick(value: T): void;
 }) {
+  if (locked !== undefined) {
+    return (
+      <div>
+        <label htmlFor={id}>{label}</label>
+        <select id={id} disabled aria-describedby={`${id}-hint`} value="locked">
+          <option value="locked">{locked}</option>
+        </select>
+        <span id={`${id}-hint`} className="muted">
+          {hint}
+        </span>
+      </div>
+    );
+  }
   return (
     <div>
       <label htmlFor={id}>{label}</label>
@@ -155,7 +171,8 @@ export function Settings({
           }
           value={config.lid ?? "normal"}
           options={LIDS}
-          disabled={disabled || tutorial}
+          disabled={disabled}
+          locked={tutorial ? "Extra slow" : undefined}
           onPick={(v) => set("lid", v)}
         />
         <Choice
@@ -196,7 +213,8 @@ export function Settings({
           hint={tutorial ? "300 in tutorial mode." : "How much everyone starts with."}
           value={config.health ?? 100}
           options={HEALTHS}
-          disabled={disabled || tutorial}
+          disabled={disabled}
+          locked={tutorial ? "300" : undefined}
           onPick={(v) => set("health", v)}
         />
         <Choice
