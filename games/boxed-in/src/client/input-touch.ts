@@ -8,7 +8,7 @@ import { FIRE_PULL } from "./bindings";
 import type { InputHost, InputModule } from "./input-desktop";
 
 /** Stick radius in CSS pixels. */
-export const STICK_RADIUS = 56;
+export const STICK_RADIUS = 72;
 /** Below this fraction of the radius a stick reads as centred. */
 const DEAD = 0.15;
 /** A touch is a tap when it moved less than this (px) and ended within TAP_MS. */
@@ -43,6 +43,25 @@ export function readStick(
   return { x: Math.cos(angle) * mag, y: Math.sin(angle) * mag, pull, angle };
 }
 
+/**
+ * Follow the thumb: when the finger is farther than `radius` from the origin, the origin moves toward
+ * it by the excess, so the finger stays on the rim instead of the direction jumping when it drifts.
+ */
+export function followThumb(
+  ox: number,
+  oy: number,
+  px: number,
+  py: number,
+  radius = STICK_RADIUS,
+): [number, number] {
+  const dx = px - ox;
+  const dy = py - oy;
+  const dist = Math.hypot(dx, dy);
+  if (dist <= radius) return [ox, oy];
+  const k = (dist - radius) / dist;
+  return [ox + dx * k, oy + dy * k];
+}
+
 /** Does this pull fire? */
 export function firesAt(pull: number): boolean {
   return pull >= FIRE_PULL;
@@ -51,12 +70,25 @@ export function firesAt(pull: number): boolean {
 interface Finger {
   id: number;
   side: "left" | "right" | "tap";
+  /** Stick origin (follows the thumb), client px. */
   ox: number;
   oy: number;
+  /** Where the finger landed, for the tap slop. */
+  sx: number;
+  sy: number;
+  /** Layer offset, to place the ring. */
+  rx: number;
+  ry: number;
   t0: number;
   moved: boolean;
   ring: HTMLElement | null;
   knob: HTMLElement | null;
+}
+
+function placeRing(f: Finger): void {
+  if (f.ring) {
+    f.ring.style.transform = `translate(${f.ox - f.rx - STICK_RADIUS}px, ${f.oy - f.ry - STICK_RADIUS}px)`;
+  }
 }
 
 function makeStick(parent: HTMLElement, side: "left" | "right", x: number, y: number) {
@@ -65,6 +97,14 @@ function makeStick(parent: HTMLElement, side: "left" | "right", x: number, y: nu
   ring.style.width = `${STICK_RADIUS * 2}px`;
   ring.style.height = `${STICK_RADIUS * 2}px`;
   ring.style.transform = `translate(${x - STICK_RADIUS}px, ${y - STICK_RADIUS}px)`;
+  if (side === "right") {
+    // Inner ring at the fire radius: pull past it to shoot.
+    const fire = document.createElement("div");
+    fire.className = "bx-stick-fire";
+    fire.style.width = `${FIRE_PULL * STICK_RADIUS * 2}px`;
+    fire.style.height = `${FIRE_PULL * STICK_RADIUS * 2}px`;
+    ring.appendChild(fire);
+  }
   const knob = document.createElement("div");
   knob.className = "bx-knob";
   ring.appendChild(knob);
@@ -110,23 +150,26 @@ export function createTouchInput(
       if (wantLeft && leftId === null) side = "left";
       else if (!wantLeft && rightId === null) side = "right";
     }
+    // The origin is where the thumb lands, even near an edge: moving it would start the stick
+    // already pulled (and firing).
     const f: Finger = {
       id: e.pointerId,
       side,
       ox: x,
       oy: y,
+      sx: x,
+      sy: y,
+      rx: rect.left,
+      ry: rect.top,
       t0: e.timeStamp,
       moved: false,
       ring: null,
       knob: null,
     };
-    if (side !== "tap") {
-      const s = makeStick(visuals, side, x - rect.left, y - rect.top);
-      f.ring = s.ring;
-      f.knob = s.knob;
-      if (side === "left") leftId = f.id;
-      else rightId = f.id;
-    }
+    // The ring appears once the finger moves past the tap slop (see onMove), so a tap on a card
+    // does not flash one.
+    if (side === "left") leftId = f.id;
+    else if (side === "right") rightId = f.id;
     fingers.set(f.id, f);
   }
 
@@ -134,16 +177,25 @@ export function createTouchInput(
     const f = fingers.get(e.pointerId);
     if (!f) return;
     e.preventDefault();
-    if (Math.hypot(e.clientX - f.ox, e.clientY - f.oy) > TAP_SLOP) f.moved = true;
+    if (Math.hypot(e.clientX - f.sx, e.clientY - f.sy) > TAP_SLOP) f.moved = true;
     if (f.side === "tap") return;
     if (!host.enabled()) {
       release(f);
       return;
     }
+    if (!f.moved) return; // still a possible tap: no ring, no input
+    [f.ox, f.oy] = followThumb(f.ox, f.oy, e.clientX, e.clientY);
+    if (!f.ring) {
+      const s0 = makeStick(visuals, f.side, 0, 0);
+      f.ring = s0.ring;
+      f.knob = s0.knob;
+    }
+    placeRing(f);
     const s = readStick(f.ox, f.oy, e.clientX, e.clientY);
     if (f.knob) {
       const k = Math.min(1, s.pull) * STICK_RADIUS;
       f.knob.style.transform = `translate(${Math.cos(s.angle) * k}px, ${Math.sin(s.angle) * k}px)`;
+      f.knob.classList.toggle("bx-knob-fire", f.side === "right" && firesAt(s.pull));
     }
     if (f.side === "left") {
       host.move(s.x, s.y);

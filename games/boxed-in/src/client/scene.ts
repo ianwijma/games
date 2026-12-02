@@ -24,6 +24,7 @@ import {
   gameAliveCount,
   gameLidPace,
   gameLidRects,
+  gameLidTiming,
   gameLoot,
   gameMap,
   gameOver,
@@ -59,6 +60,13 @@ export interface SceneInput {
   names?: readonly string[];
   /** Your local aim in radians (the host's echo of it lags); else the snapshot's aim. */
   localAim?: number | null;
+  /**
+   * Your own smoothed position, drawn instead of `frame.predicted` for your token, vision cone and
+   * camera. Gameplay still uses the raw predicted position.
+   */
+  ownPos?: { x: number; y: number } | null;
+  /** The card flipped face up to look at, and since when (local ms). */
+  selectedLoot?: { id: number; since: number } | null;
   /** Dev demo only: draw every token, fog or not. */
   seeAll?: boolean;
 }
@@ -151,11 +159,19 @@ export function createSceneBuilder(options: { anim?: Animator; sound?: Sound } =
     bullets: sceneBullets,
     loot: [],
     lid: null,
+    selectedLoot: null,
     events: [],
     alive: 0,
     fx: anim,
   };
-  const lid: SceneLid = { rect: [0, 0, 0, 0], next: null, kind: "warn", warnLeftMs: 0 };
+  const lid: SceneLid = {
+    rect: [0, 0, 0, 0],
+    next: null,
+    kind: "warn",
+    warnLeftMs: 0,
+    startsInMs: 0,
+    damaging: false,
+  };
 
   function reset(): void {
     bullets.length = 0;
@@ -239,6 +255,7 @@ export function createSceneBuilder(options: { anim?: Animator; sound?: Sound } =
     scene.following = false;
     scene.lid = null;
     scene.loot = [];
+    scene.selectedLoot = input.selectedLoot ?? null;
 
     const game: Game | null = frame.game;
     const latest = frame.latest;
@@ -367,9 +384,11 @@ export function createSceneBuilder(options: { anim?: Animator; sound?: Sound } =
     // Your own token is where you predict it, and faces where you aim.
     const own = input.ownSeat !== null ? all[input.ownSeat] : undefined;
     if (own && input.ownSeat !== null && present[input.ownSeat] && own.alive) {
-      if (frame.predicted && !own.gliding) {
-        own.x = frame.predicted.x;
-        own.y = frame.predicted.y;
+      // `ownPos` is the smoothed position (client/smooth.ts): token, cone and camera share it.
+      const at = input.ownPos ?? frame.predicted;
+      if (at && !own.gliding) {
+        own.x = at.x;
+        own.y = at.y;
       }
       if (typeof input.localAim === "number" && Number.isFinite(input.localAim)) {
         own.aim = input.localAim;
@@ -542,7 +561,9 @@ export function createSceneBuilder(options: { anim?: Animator; sound?: Sound } =
     }
     const rects = gameLidRects(game);
     if (rects.length > 0) {
-      const l = lidAt(rects, shownTick, gameLidPace(game));
+      const pace = gameLidPace(game);
+      const { k, at } = gameLidTiming(game);
+      const l = lidAt(rects, shownTick, pace, k, at);
       const ph = LID_PHASES[l.phase];
       lid.rect = l.rect;
       lid.kind = ph?.kind ?? "closed";
@@ -550,8 +571,13 @@ export function createSceneBuilder(options: { anim?: Animator; sound?: Sound } =
       lid.next = target
         ? [target[0] as number, target[1] as number, target[2] as number, target[3] as number]
         : null;
+      // Phase times are in schedule time; real ticks = phase end * k / pace + at.
       lid.warnLeftMs =
-        ph?.kind === "warn" ? Math.max(0, ((ph.end - shownTick) / TICK_RATE) * 1000) : 0;
+        ph?.kind === "warn"
+          ? Math.max(0, (((ph.end * k) / pace + at - shownTick) / TICK_RATE) * 1000)
+          : 0;
+      lid.startsInMs = Math.max(0, ((at - shownTick) / TICK_RATE) * 1000);
+      lid.damaging = (ph?.dps ?? 0) > 0;
       scene.lid = lid;
     }
     scene.alive = gameAliveCount(game);

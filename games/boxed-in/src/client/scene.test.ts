@@ -1,5 +1,6 @@
 import type { RealtimeFrame } from "@games/realtime";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, test } from "vitest";
+import { snapshotOf } from "../rules/sync";
 import type { Event, Snapshot, State } from "../rules/types";
 import { createRig } from "../testing";
 import type { Game } from "./accessors";
@@ -27,6 +28,38 @@ function restoredFrame(state: State): RealtimeFrame<State, Snapshot, Event> {
     game,
   };
 }
+
+describe("scene own position", () => {
+  test("ownPos drives the own token, the viewer and the camera instead of predicted", () => {
+    const r = createRig(2);
+    r.place(0, 10, 10, 0);
+    r.place(1, 70, 70);
+    const base = restoredFrame(r.state);
+    const snap = snapshotOf(r.state, r.scratch);
+    const rec = { tick: 1, at: 0, acks: [0, 0], snapshot: snap };
+    const frame: RealtimeFrame<State, Snapshot, Event> = {
+      ...base,
+      restored: false,
+      latest: rec,
+      shown: { from: rec, to: rec, frac: 0 },
+      predicted: { x: 10.4, y: 10 },
+    };
+    const input = { ownSeat: 0, viewSeat: 0 };
+    const b = createSceneBuilder();
+    const raw = b.build(frame, input);
+    expect(raw.tokens.find((t) => t.self)?.x).toBeCloseTo(10.4);
+    expect(raw.cam.x).toBeCloseTo(10.4);
+
+    const s = createSceneBuilder().build(frame, { ...input, ownPos: { x: 10.25, y: 10.1 } });
+    const own = s.tokens.find((t) => t.self);
+    expect(own?.x).toBeCloseTo(10.25);
+    expect(own?.y).toBeCloseTo(10.1);
+    expect(s.cam.x).toBeCloseTo(10.25);
+    expect(s.cam.y).toBeCloseTo(10.1);
+    expect(s.viewer?.pos.x).toBeCloseTo(10.25);
+    expect(s.viewer?.pos.y).toBeCloseTo(10.1);
+  });
+});
 
 describe("scene after a restore, before the first snapshot", () => {
   const rig = () => {

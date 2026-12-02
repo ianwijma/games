@@ -50,7 +50,8 @@ boundaries already allow it, nothing is built. **later** = needs new design.
 | Host that is silent but connected is replaced (watchdog on the round phase)          | 2, 8, 11        | v1             | `relay-core`, optional `realtimePhase` on `commit`                          |
 | Voluntary host handoff when the host tab is hidden                                   | 2, 8, 11        | v1             | `handoff` message, used by `@games/realtime`                                |
 | Canvas game: board fills the screen, frames pulled per animation frame               | 2, 8, 11        | v1             | `RealtimeGameModule` in `react`, `handle.frame()`                           |
-| Per-device sound option, off by default, shown in the lobby                          | 2, 8, 11        | v1             | `react` (`useSound`, `soundStore`)                                          |
+| Per-device sound option, on by default, shown in the lobby                           | 2, 8, 11        | v1             | `react` (`useSound`, `soundStore`)                                          |
+| Lobby tutorial slot: optional `Tutorial` component, opens once per device            | 11              | v1             | `react` (`useTutorialSeen`), `Tutorial` on the game module                  |
 | Rooms of up to 20 seats                                                              | 11              | v1             | `maxPlayers` 20 (`MAX_SEATS` in `@games/realtime`)                          |
 | Clock sync (relay time, round-trip estimate)                                         | 5, 8            | v1 (ping/pong) | `net`                                                                       |
 | Save and resume beyond the life of a room                                            | 6, 9            | designed       | host exports the checkpoint to IndexedDB, new room is created from it       |

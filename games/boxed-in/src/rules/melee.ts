@@ -39,6 +39,8 @@ export function swing(
   const p = pl(state, seat);
   const spec = meleeSpec(p.melee);
   p.nextMelee = tick + spec.cooldown;
+  // Swinging cancels a running heal; the bandage is kept. (The next inventory event syncs guests.)
+  p.healAt = 0;
   const shown = timing ? shownTime(timing, tick) : null;
   const pose = shooterPose(state, scratch, seat, timing, tick);
   scratch.swings.push([seat, Math.round(pose.aim * 1000), tick, p.melee]);

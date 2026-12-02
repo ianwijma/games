@@ -153,8 +153,8 @@ physical object.
 - **A restored game does not replay.** After a reload the table appears as it
   is. Only moves that happen while you watch are animated.
 - **`prefers-reduced-motion` is honoured**: pieces jump to their place.
-- **Sound is off until the player turns it on**, and every game uses the same
-  toggle.
+- **Sound is on until the player turns it off**, and every game uses the same
+  toggle. A stored choice always wins.
 
 ## Ohno! card faces
 

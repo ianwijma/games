@@ -6,6 +6,7 @@ import { copyText } from "./copy";
 import { playersNeeded } from "./lobby";
 import { leaveLabel, RealtimePlay } from "./RealtimePlay";
 import { SoundToggle } from "./SoundToggle";
+import { tutorialOpen, useTutorialSeen } from "./tutorial";
 import { type AnyGameModule, isRealtimeModule } from "./types";
 import { Button, cardClass } from "./ui";
 import { useSession } from "./useSession";
@@ -90,6 +91,20 @@ export function Room({
   const [toast, setToast] = useState<string | null>(null);
   const [confirmLeave, setConfirmLeave] = useState(false);
   const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const [tutorialAsked, setTutorialAsked] = useState(false);
+  const [tutorialSeen, markTutorialSeen] = useTutorialSeen(game.definition.id);
+  const closeTutorial = useCallback(() => {
+    setTutorialAsked(false);
+    markTutorialSeen();
+  }, [markTutorialSeen]);
+  // A round that starts over an open tutorial closes it for good: it must not come back after
+  // the round.
+  const inLobby = snap.phase === "lobby";
+  useEffect(() => {
+    if (inLobby || game.Tutorial === undefined) return;
+    setTutorialAsked(false);
+    markTutorialSeen();
+  }, [inLobby, game.Tutorial, markTutorialSeen]);
 
   const showError = useCallback((error: unknown) => {
     setToast(messageOf(error));
@@ -180,6 +195,13 @@ export function Room({
     lobbyStatus = `Waiting for ${ownerName} to start`;
   }
   const openSeats = Math.max(0, Math.min(maxPlayers, 6) - snap.players.length);
+  const Tutorial = game.Tutorial;
+  const showTutorial = tutorialOpen({
+    hasTutorial: Tutorial !== undefined,
+    inLobby: snap.phase === "lobby",
+    seen: tutorialSeen,
+    asked: tutorialAsked,
+  });
 
   return (
     <div className="relative flex flex-1 flex-col gap-3">
@@ -208,6 +230,11 @@ export function Room({
                 }
               />
             </div>
+            {Tutorial && (
+              <Button size="small" onClick={() => setTutorialAsked(true)}>
+                How to play
+              </Button>
+            )}
           </div>
 
           <div className="lobby">
@@ -309,6 +336,41 @@ export function Room({
               </Button>
             )}
           </div>
+          {Tutorial && showTutorial && (
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label="How to play"
+              style={{
+                position: "fixed",
+                inset: 0,
+                zIndex: 50,
+                display: "flex",
+                flexDirection: "column",
+                background: "var(--room, #1a1411)",
+              }}
+            >
+              <div
+                className="row"
+                style={{
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: 8,
+                  padding: "8px 12px",
+                }}
+              >
+                <p className="pill" role="status">
+                  {lobbyStatus}
+                </p>
+                <Button size="small" onClick={closeTutorial} style={{ minHeight: 44 }}>
+                  Back to lobby
+                </Button>
+              </div>
+              <div style={{ flex: 1, minHeight: 0, overflow: "auto" }}>
+                <Tutorial onClose={closeTutorial} />
+              </div>
+            </div>
+          )}
         </>
       ) : (
         <>

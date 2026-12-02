@@ -18,6 +18,7 @@ import {
   type Snapshot,
   type State,
 } from "./rules/types";
+import { RULES } from "./rules/weapons";
 import { mapOf, segmentWallHit } from "./rules/world";
 import { lidAt } from "./rules/zone";
 
@@ -117,7 +118,7 @@ function think(t: Table, bot: Bot): void {
   if (!p) return;
   const lid = g.lid;
   const tickNow = frame.latest?.tick ?? round.tick;
-  const now_ = lidAt(lid.r, tickNow, lid.pace ?? 1);
+  const now_ = lidAt(lid.r, tickNow, lid.pace ?? 1, lid.k, lid.at);
   const next = (lid.r[Math.min(lid.r.length - 1, Math.floor(now_.phase / 2) + 1)] ?? [
     0, 0, 60, 60,
   ]) as number[];
@@ -145,10 +146,7 @@ function think(t: Table, bot: Bot): void {
   // Nobody fights before the lid has started to close: rounds then reach every phase.
   const brave = now_.phase >= bot.bravePhase;
   if (brave && foe && foe[2] < 1.8 && (!gun || gun[1] === 0)) act({ type: "melee" });
-  if (p.hp < 60 && p.bag) {
-    const slot = p.items.indexOf(KIND.bandage);
-    if (slot >= 0) act({ type: "use", slot });
-  }
+  if (p.hp < 60 && p.heals > 0 && p.healAt === 0) act({ type: "use" });
   if (gun && gun[1] === 0 && p.ammo > 0 && p.reloadAt === 0 && (flags & 4) === 0) {
     act({ type: "reload" });
   }
@@ -164,16 +162,15 @@ function think(t: Table, bot: Bot): void {
     let slot: number | null = null;
     if (kind < 5) slot = p.guns[0] === null ? 0 : p.guns[1] === null ? 1 : null;
     else if (kind === KIND.rulebook) slot = p.melee === KIND.rulebook ? null : 2;
-    else if (kind === KIND.bandage) slot = p.bag ? p.items.indexOf(null) : null;
+    else if (kind === KIND.bandage)
+      slot = p.heals < (p.bag ? RULES.healCapBag : RULES.healCap) ? -1 : null;
     else if (kind === KIND.ammo) slot = p.ammo < 100 ? -1 : null;
     else if (kind === KIND.diceBag) slot = p.bag ? null : -1;
     else slot = kind - KIND.ammo > p.armour ? -1 : null;
-    if (slot === null || (kind === KIND.bandage && slot < 0)) continue;
+    if (slot === null) continue;
     best = key;
     want = [lx, ly];
-    if (slot >= 0 && d < 1.5) {
-      act({ type: "pickUp", loot: id, slot: (kind === KIND.bandage ? slot + 3 : slot) as 0 });
-    }
+    if (slot >= 0 && d < 1.5) act({ type: "pickUp", loot: id, slot: slot as 0 });
   }
 
   // Where to: the lid first, then loot, then somebody to shoot, then a random spot.
@@ -241,7 +238,7 @@ function census(g: State): Census {
     if (p.melee === KIND.rulebook) add(KIND.rulebook);
     if (p.armour > 0) add(KIND.ammo + p.armour);
     if (p.bag) add(KIND.diceBag);
-    for (const item of p.items) if (item !== null) add(item);
+    for (let i = 0; i < p.heals; i++) add(KIND.bandage);
   }
   return out;
 }
@@ -285,7 +282,7 @@ const inventoryOfPlayer = (p: State["players"][number]) => ({
   slot: p.slot,
   melee: p.melee,
   bag: p.bag,
-  items: p.items,
+  heals: p.heals,
   armour: p.armour,
   alive: p.alive,
   place: p.place,
@@ -502,11 +499,15 @@ async function scenario(players: number, seed: number, fault: Fault, bravePhase 
 describe("config pace", () => {
   it("validates pace and shortens the lid schedule by that factor", () => {
     const validate = game.validateConfig as (raw: unknown) => Config;
-    expect(validate({ map: "test" })).toEqual({ map: "test" });
-    expect(validate({ map: "test", pace: 4 })).toEqual({ map: "test", pace: 4 });
-    expect(validate({ map: "test", pace: -3 })).toEqual({ map: "test" });
-    expect(validate({ map: "test", pace: "fast" })).toEqual({ map: "test" });
-    expect(validate({ map: "test", pace: 1e9 })).toEqual({ map: "test", pace: 100 });
+    expect(validate({ map: "test" })).toEqual({ map: "test", lid: "normal" });
+    expect(validate({ map: "test", pace: 4 })).toEqual({ map: "test", lid: "normal", pace: 4 });
+    expect(validate({ map: "test", pace: -3 })).toEqual({ map: "test", lid: "normal" });
+    expect(validate({ map: "test", pace: "fast" })).toEqual({ map: "test", lid: "normal" });
+    expect(validate({ map: "test", pace: 1e9 })).toEqual({
+      map: "test",
+      lid: "normal",
+      pace: 100,
+    });
     const rects = [[0, 0, 10, 10]];
     expect(lidAt(rects, 100, 4).phase).toBe(lidAt(rects, 400).phase);
   });

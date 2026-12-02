@@ -2,7 +2,7 @@
 import { useSyncExternalStore } from "react";
 
 /**
- * The shared sound switch: one per-device option for every game, off until the player turns it on.
+ * The shared sound switch: one per-device option for every game, on until the player turns it off.
  * It lives in this browser only (nothing goes to the room). The lobby shows the toggle; a game reads
  * it with `useSound()` or `soundStore` and plays nothing while it is off. No sound code lives here.
  */
@@ -29,9 +29,10 @@ export function createSoundStore(storage?: () => KeyValue | undefined): SoundSto
   };
   const read = () => {
     try {
-      return area()?.getItem(SOUND_KEY) === "1";
+      // Only an explicit "0" turns it off; nothing stored means on.
+      return area()?.getItem(SOUND_KEY) !== "0";
     } catch {
-      return false;
+      return true;
     }
   };
   const emit = () => {
@@ -71,7 +72,10 @@ export function createSoundStore(storage?: () => KeyValue | undefined): SoundSto
 /** The store every game shares. */
 export const soundStore: SoundStore = createSoundStore();
 
-/** `[on, setOn]`. Server render and the first client render say off, so hydration always matches. */
+/**
+ * `[on, setOn]`. Server render and the first client render say off (the server cannot know the
+ * stored choice), so hydration always matches; the real value follows right after hydration.
+ */
 export function useSound(): readonly [boolean, (on: boolean) => void] {
   const on = useSyncExternalStore(soundStore.subscribe, soundStore.get, () => false);
   return [on, soundStore.set] as const;

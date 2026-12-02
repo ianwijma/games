@@ -28,6 +28,8 @@ export interface SeatRow {
   alive: boolean;
   gliding: boolean;
   reloading: boolean;
+  /** A bandage is being applied. */
+  healing: boolean;
   /** Active gun kind code (0..4), or -1 for none. */
   gun: number;
   rulebook: boolean;
@@ -47,6 +49,7 @@ export function newSeatRow(): SeatRow {
     alive: false,
     gliding: false,
     reloading: false,
+    healing: false,
     gun: -1,
     rulebook: false,
     mag: null,
@@ -71,6 +74,7 @@ export function readRow(s: Snapshot, seat: number, out: SeatRow): boolean {
   out.alive = (flags & FLAG.alive) !== 0;
   out.gliding = (flags & FLAG.gliding) !== 0;
   out.reloading = (flags & FLAG.reloading) !== 0;
+  out.healing = (flags & FLAG.healing) !== 0;
   out.gun = ((flags >> 3) & 7) - 1;
   out.rulebook = (flags & FLAG.rulebook) !== 0;
   out.mag = typeof row[6] === "number" ? row[6] : null;
@@ -147,6 +151,11 @@ export function gameLidRects(g: Game): readonly number[][] {
 /** The Config `pace` the round's lid runs at (1 when absent). */
 export function gameLidPace(g: Game): number {
   return g.game.lid?.pace ?? 1;
+}
+
+/** The lid's time factor `k` and the tick `at` its schedule starts. */
+export function gameLidTiming(g: Game): { k: number; at: number } {
+  return { k: g.game.lid?.k ?? 1, at: g.game.lid?.at ?? 0 };
 }
 
 export function gameAlive(g: Game, seat: number): boolean {

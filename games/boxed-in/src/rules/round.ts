@@ -13,7 +13,14 @@ import { currentTargets } from "./damage";
 import { glidePos, planGlide, stepGliders } from "./dropin";
 import { finishReload, stepBullets, triggerStep } from "./guns";
 import { recordHistory } from "./lagcomp";
-import { autoPickup, dropEverything, emitInventory, resolveClaims, spawnInitialLoot } from "./loot";
+import {
+  autoPickup,
+  dropEverything,
+  emitInventory,
+  finishHeal,
+  resolveClaims,
+  spawnInitialLoot,
+} from "./loot";
 import { walk } from "./movement";
 import {
   type BulletRec,
@@ -25,10 +32,11 @@ import {
   type Player,
   type Scratch,
   type State,
+  TICK_RATE,
 } from "./types";
 import { RULES } from "./weapons";
 import { mapById, mapOf, pl, q3, wrapAngle } from "./world";
-import { buildLid, stepZone } from "./zone";
+import { buildLid, LID_GRACE_S, LID_K, stepZone } from "./zone";
 
 type Ctx = RealtimeContext<Event>;
 
@@ -43,9 +51,10 @@ function newPlayer(): Player {
     slot: 0,
     melee: KIND.flick,
     bag: false,
-    items: [],
+    heals: 0,
     ammo: 0,
     reloadAt: 0,
+    healAt: 0,
     nextFire: 0,
     nextMelee: 0,
     dealt: 0,
@@ -66,7 +75,7 @@ export function setupRound(ctx: RealtimeSetup<Config>): State {
     nextLoot: 1,
     firstDrop: 1,
     bullets: [],
-    lid: { n: 0, r: [] },
+    lid: { n: 0, r: [], k: 1, at: 0 },
     path: [0, 0, 0, 0],
     glideTicks: 1,
     over: false,
@@ -74,6 +83,9 @@ export function setupRound(ctx: RealtimeSetup<Config>): State {
   spawnInitialLoot(state, ctx.random);
   planGlide(state, ctx.random);
   state.lid.r = buildLid(state, ctx.random);
+  const speed = ctx.config.lid ?? "normal";
+  state.lid.k = LID_K[speed];
+  state.lid.at = state.glideTicks + LID_GRACE_S[speed] * TICK_RATE;
   if (ctx.config.pace !== undefined && ctx.config.pace > 1) state.lid.pace = ctx.config.pace;
   state.players.forEach((p, seat) => {
     [p.x, p.y] = glidePos(state, seat, 0);
@@ -181,6 +193,7 @@ export function stepRound(
   for (let seat = 0; seat < n; seat++) {
     const p = pl(state, seat);
     if (p.alive && finishReload(p, t)) emitInventory(state, ctx, seat);
+    if (p.alive && finishHeal(p, t)) emitInventory(state, ctx, seat);
   }
   stepGliders(state, ctx);
 

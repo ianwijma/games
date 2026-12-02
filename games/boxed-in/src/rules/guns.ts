@@ -172,6 +172,8 @@ export function startReload(p: Player, tick: number): void {
   const g = activeGun(p);
   const spec = g ? GUNS[g[0]] : undefined;
   if (spec) p.reloadAt = tick + spec.reloadTicks;
+  // Reloading takes over from a running heal (the bandage is not used).
+  p.healAt = 0;
 }
 
 /** Completes a due reload. Returns true when it did. */
@@ -217,6 +219,11 @@ export function triggerStep(
     return [];
   }
   if (tick < p.nextFire) return [];
+  // Shooting cancels a running heal; the bandage is kept.
+  if (p.healAt !== 0) {
+    p.healAt = 0;
+    onInventory();
+  }
   g[1] -= 1;
   p.nextFire = tick + spec.cooldown;
   // The shot's own timing (S4); without one (or a malformed one) it fires from current positions.

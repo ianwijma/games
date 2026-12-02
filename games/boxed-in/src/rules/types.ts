@@ -62,10 +62,9 @@ export function isItemId(raw: unknown): raw is ItemId {
 
 // -- slots -------------------------------------------------------------------
 
-/** 0 and 1: gun slots. 2: the melee slot. 3..6: bag slots 0..3 (only with a dice bag). */
-export type SlotId = 0 | 1 | 2 | 3 | 4 | 5 | 6;
-export const SLOT = { gun0: 0, gun1: 1, melee: 2, bag0: 3 } as const;
-export const BAG_SLOTS = 4;
+/** 0 and 1: gun slots. 2: the melee slot. 3: the bandages. */
+export type SlotId = 0 | 1 | 2 | 3;
+export const SLOT = { gun0: 0, gun1: 1, melee: 2, heal: 3 } as const;
 
 // -- commands (S1) -----------------------------------------------------------
 
@@ -96,18 +95,16 @@ export interface PickUpAction {
   slot: SlotId;
 }
 /**
- * Two different gun slots: exchange them. The same gun slot twice: make it the active gun. Two bag
- * slots: exchange them.
+ * Two different gun slots: exchange them. The same gun slot twice: make it the active gun.
  */
 export interface SwapAction {
   type: "swap";
   a: SlotId;
   b: SlotId;
 }
-/** Use the item in bag slot `slot` (0..3). */
+/** Start healing with a bandage (takes `RULES.healTicks`; firing or swinging cancels it). */
 export interface UseAction {
   type: "use";
-  slot: number;
 }
 export interface DropAction {
   type: "drop";
@@ -134,6 +131,8 @@ export interface Config {
   map: MapId;
   /** Speeds up the lid schedule (and its damage) by this factor. Default 1. For tests. */
   pace?: number;
+  /** How fast the box lid closes: slow, normal or fast. Default normal. */
+  lid?: "slow" | "normal" | "fast";
 }
 
 // -- state -------------------------------------------------------------------
@@ -169,13 +168,16 @@ export interface Player {
   slot: 0 | 1;
   /** Kind code of the melee weapon (`KIND.flick` when bare-handed). */
   melee: number;
+  /** The dice bag: raises the bandage limit. */
   bag: boolean;
-  /** Bag contents: empty without a bag, else `BAG_SLOTS` entries (kind or null). */
-  items: (number | null)[];
+  /** Bandages held. */
+  heals: number;
   /** The one shared ammo reserve. */
   ammo: number;
   /** Tick the running reload completes, 0 when not reloading. */
   reloadAt: number;
+  /** Tick the running heal completes, 0 when not healing. */
+  healAt: number;
   /** First tick a gun shot is allowed again. */
   nextFire: number;
   /** First tick a swing is allowed again. */
@@ -199,7 +201,8 @@ export interface State {
   firstDrop: number;
   bullets: BulletRec[];
   /** Lid phase and the nested target rectangles `[x0, y0, x1, y1]`. */
-  lid: { n: number; r: number[][]; pace?: number };
+  /** `k` scales the schedule's time, `at` is the tick it starts (after the glide and grace). */
+  lid: { n: number; r: number[][]; pace?: number; k: number; at: number };
   /** Drop-in path `[fromX, fromY, toX, toY]` and how many ticks the glide lasts. */
   path: [number, number, number, number];
   glideTicks: number;
@@ -213,7 +216,9 @@ export interface Inventory {
   slot: 0 | 1;
   melee: number;
   bag: boolean;
-  items: (number | null)[];
+  heals: number;
+  /** Tick the running heal completes, 0 when not healing. */
+  healAt: number;
   ammo: number;
   armour: number;
 }
@@ -239,7 +244,8 @@ export type Event =
 
 /**
  * The shared 15/s message. `p[seat]` = `[x*32, y*32, aim (0..255 turns), hp, armour, flags]` with
- * flags = alive 1 | gliding 2 | reloading 4 | (active gun kind + 1) * 8 | rulebook 64, then `mag`
+ * flags = alive 1 | gliding 2 | reloading 4 | (active gun kind + 1) * 8 | rulebook 64 | healing 128 (the
+ * gun kind field is 3 bits wide: 8..56), then `mag`
  * (rounds in the active gun, 0 without one) and `ammo` (the reserve). Rows are
  * `[x, y, aim, hp, armour, flags, mag, ammo]`.
  * `b` = shots since the previous snapshot `[x*32, y*32, angle*1000, gun, seat, tick]`,
@@ -251,7 +257,14 @@ export interface Snapshot {
   m: number[][];
 }
 
-export const FLAG = { alive: 1, gliding: 2, reloading: 4, gunShift: 8, rulebook: 64 } as const;
+export const FLAG = {
+  alive: 1,
+  gliding: 2,
+  reloading: 4,
+  gunShift: 8,
+  rulebook: 64,
+  healing: 128,
+} as const;
 
 /** Host-only, never saved. */
 export interface Scratch {

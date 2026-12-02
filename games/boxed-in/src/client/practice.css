@@ -1,0 +1,104 @@
+/*
+ * The practice round inside the lobby (Practice.tsx). The real Board is `position: fixed`; here it is
+ * pinned to the box the lobby gives the tutorial, so the lobby's status pill above it stays visible.
+ * The coach slip sits under the top HUD (never near the thumbs). The control a step talks about
+ * pulses: `data-coach` on the root names it, the selectors below find it in the real HUD.
+ */
+.bx-practice {
+  position: relative;
+  height: 100%;
+  min-height: 420px;
+  overflow: hidden;
+}
+.bx-practice .bx {
+  position: absolute;
+}
+
+.bx-coach {
+  position: absolute;
+  z-index: 20;
+  top: calc(env(safe-area-inset-top, 0px) + 112px);
+  left: calc(env(safe-area-inset-left, 0px) + 8px);
+  right: calc(env(safe-area-inset-right, 0px) + 8px);
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 8px 8px 12px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #fffaf0, var(--paper, #f7f0e1));
+  color: var(--ink, #2b211a);
+  box-shadow: 0 4px 10px rgb(0 0 0 / 0.35);
+  /* Taps fall through to the playfield; only the buttons catch them. */
+  pointer-events: none;
+}
+/* The lid chip is on screen during the lid step: make room. */
+.bx-practice[data-step="lid"] .bx-coach {
+  top: calc(env(safe-area-inset-top, 0px) + 152px);
+}
+.bx-coach-body {
+  flex: 1;
+  min-width: 0;
+}
+.bx-coach-text {
+  margin: 0;
+  font: 700 16px / 1.25 var(--font-ui, system-ui, sans-serif);
+}
+.bx-coach-dots {
+  margin: 2px 0 0;
+  font: 800 14px / 1.2 var(--font-ui, system-ui, sans-serif);
+  color: var(--ink-soft, #6b5a4a);
+}
+.bx-coach .btn {
+  pointer-events: auto;
+  flex: none;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 4px 14px;
+  font-size: 14px;
+}
+
+/* the control the step talks about */
+@keyframes bxc-pulse {
+  50% {
+    box-shadow:
+      0 0 0 6px rgb(224 171 69 / 0.95),
+      0 3px 0 var(--bx-edge, #d8cba9);
+  }
+}
+@keyframes bxc-ring {
+  50% {
+    box-shadow:
+      0 0 0 6px rgb(224 171 69 / 0.95),
+      0 0 0 2px rgb(43 33 26 / 0.55);
+  }
+}
+.bx-practice[data-coach="hop"] .bx-actions .hop,
+.bx-practice[data-coach="reload"] .bx-slot.active .bx-badge,
+.bx-practice[data-coach="reload"] .bx-actions .bx-round:not(.hop):first-of-type,
+.bx-practice[data-coach="swap"] .bx-slot[data-slot="0"]:not(.active):not(.empty),
+.bx-practice[data-coach="swap"] .bx-slot[data-slot="1"]:not(.active):not(.empty),
+.bx-practice[data-coach="heal"] .bx-slot[data-slot="3"],
+.bx-practice[data-coach="melee"] .bx-actions .bx-round:not(.hop):nth-of-type(2),
+.bx-practice[data-coach="lid"] .bx-lid-chip {
+  animation: bxc-pulse 0.9s ease-in-out infinite;
+}
+.bx-practice[data-coach="card"] .bx-mark {
+  animation: bxc-ring 0.9s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .bx-practice[data-coach="hop"] .bx-actions .hop,
+  .bx-practice[data-coach="reload"] .bx-slot.active .bx-badge,
+  .bx-practice[data-coach="reload"] .bx-actions .bx-round:not(.hop):first-of-type,
+  .bx-practice[data-coach="swap"] .bx-slot[data-slot="0"]:not(.active):not(.empty),
+  .bx-practice[data-coach="swap"] .bx-slot[data-slot="1"]:not(.active):not(.empty),
+  .bx-practice[data-coach="heal"] .bx-slot[data-slot="3"],
+  .bx-practice[data-coach="melee"] .bx-actions .bx-round:not(.hop):nth-of-type(2),
+  .bx-practice[data-coach="lid"] .bx-lid-chip,
+  .bx-practice[data-coach="card"] .bx-mark {
+    animation: none;
+    box-shadow:
+      0 0 0 5px rgb(224 171 69 / 0.95),
+      0 3px 0 var(--bx-edge, #d8cba9);
+  }
+}

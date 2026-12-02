@@ -1,7 +1,6 @@
 /** Validation of untrusted input from guests: finite numbers, clamped vector, known ids. */
 import { GameError } from "@games/game";
 import type { Action, Controls, SlotId } from "./types";
-import { BAG_SLOTS } from "./types";
 import { wrapAngle } from "./world";
 
 function isRecord(v: unknown): v is Record<string, unknown> {
@@ -50,14 +49,14 @@ export function parseAction(raw: unknown): Action {
       if (!Number.isInteger(raw.loot) || (raw.loot as number) < 0) {
         throw new GameError("Unknown card");
       }
-      return { type: "pickUp", loot: raw.loot as number, slot: slot(raw.slot, 6) as SlotId };
+      return { type: "pickUp", loot: raw.loot as number, slot: slot(raw.slot, 3) as SlotId };
     }
     case "swap":
-      return { type: "swap", a: slot(raw.a, 6) as SlotId, b: slot(raw.b, 6) as SlotId };
+      return { type: "swap", a: slot(raw.a, 3) as SlotId, b: slot(raw.b, 3) as SlotId };
     case "use":
-      return { type: "use", slot: slot(raw.slot, BAG_SLOTS - 1) };
+      return { type: "use" };
     case "drop":
-      return { type: "drop", slot: slot(raw.slot, 6) as SlotId };
+      return { type: "drop", slot: slot(raw.slot, 3) as SlotId };
     default:
       throw new GameError("Unknown action");
   }

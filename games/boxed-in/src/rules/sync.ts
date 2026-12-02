@@ -43,6 +43,7 @@ export function snapshotOf(state: State, scratch: Scratch): Snapshot {
       (o.alive ? FLAG.alive : 0) |
       (o.gliding ? FLAG.gliding : 0) |
       (o.reloadAt > 0 ? FLAG.reloading : 0) |
+      (o.healAt > 0 ? FLAG.healing : 0) |
       ((gun ? gun[0] + 1 : 0) * FLAG.gunShift) |
       (o.melee === KIND.rulebook ? FLAG.rulebook : 0);
     return [

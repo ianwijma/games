@@ -10,11 +10,11 @@
  * board is cached per tile (least recently used tiles are dropped), everything is culled by the
  * camera rectangle, sprites are placed with one `setTransform` and no save/restore, no shadowBlur.
  */
-import { lidClosingEdge, SCATTER_PELLET_ANGLES } from "../art/motion";
+import { lidClosingEdge, MOTION, SCATTER_PELLET_ANGLES } from "../art/motion";
 import { ARMOUR_RING, PLAYER_STYLES, SPRITE_META, type SpriteId, TOKEN_UNIT } from "../art/sprites";
 import type { MapData, Rect } from "../rules/map";
 import { type ItemId, idOf } from "../rules/types";
-import { WEAPON_BY_KIND } from "./anim";
+import { sample, WEAPON_BY_KIND } from "./anim";
 import { CARD_BACK_SVG } from "./cardback";
 import type { AnimEffect, Scene, SceneToken, TokenPose } from "./types";
 
@@ -423,10 +423,16 @@ export function createRenderer(
   function drawLoot(scene: Scene, l: number, t: number, r: number, b: number): void {
     const cr = card();
     const loot = scene.loot;
+    const selId = scene.selectedLoot?.id ?? -1;
+    let selected: readonly number[] | null = null;
     for (let i = 0; i < loot.length; i++) {
       const e = loot[i] as readonly number[];
       const x = e[2] as number;
       const y = e[3] as number;
+      if (e[0] === selId) {
+        selected = e;
+        continue;
+      }
       if (x < l || x > r || y < t || y > b) continue;
       const rot = ((((e[0] as number) * 37) % 17) / 17) * 0.5 - 0.25;
       if (cr) {
@@ -440,6 +446,42 @@ export function createRenderer(
         ctx.fillRect(-CARD_W / 2 + 0.1, -CARD_H / 2 + 0.1, CARD_W - 0.2, CARD_H - 0.2);
       }
     }
+    if (selected && scene.selectedLoot) drawFlipped(scene, selected, scene.selectedLoot.since);
+  }
+
+  /**
+   * The card the player is looking at: flipped face up with the pick-up motion (back squashes to a
+   * line, face opens), upright, at 1.15 times its size, on top of the other cards.
+   */
+  function drawFlipped(scene: Scene, e: readonly number[], since: number): void {
+    const x = e[2] as number;
+    const y = e[3] as number;
+    const reduced = scene.fx.reduced;
+    const m = (reduced ? MOTION.pickupFlip.reduced : null) ?? MOTION.pickupFlip.full;
+    const end = reduced ? 1 : 0.525;
+    const u = Math.max(0, Math.min(end, (scene.now - since) / m.ms));
+    const v = (keys: Parameters<typeof sample>[0], prop: "alpha" | "scaleX" | "scale", d: number) =>
+      sample(keys, u, prop, m.easing) ?? d;
+    const backAlpha = v(m.tracks.back, "alpha", 1);
+    const backX = Math.max(0.001, v(m.tracks.back, "scaleX", 1));
+    const faceAlpha = v(m.tracks.face, "alpha", 0);
+    const faceX = Math.max(0.001, v(m.tracks.face, "scaleX", 1));
+    // The back grows to 1.15 while it squashes; the face is 1.15 from then on.
+    const size = reduced || u >= 0.225 ? 1.15 : v(m.tracks.back, "scale", 1);
+    const cr = card();
+    const id = idOf(e[1] as number) as ItemId | null;
+    const face = id ? spr(`face-${id}` as SpriteId) : null;
+    if (cr && backAlpha > 0.01) {
+      ctx.globalAlpha = backAlpha;
+      place(x, y, 0, backX * size, size);
+      blit(cr);
+    }
+    if (face && faceAlpha > 0.01) {
+      ctx.globalAlpha = faceAlpha;
+      place(x, y, 0, faceX * 1.15, 1.15);
+      ctx.drawImage(face.c, -CARD_W / 2, -CARD_H / 2, CARD_W, CARD_H);
+    }
+    ctx.globalAlpha = 1;
   }
 
   function tokenSprite(t: SceneToken): Raster | null {
