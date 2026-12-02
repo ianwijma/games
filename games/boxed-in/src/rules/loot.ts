@@ -120,12 +120,15 @@ export function spawnInitialLoot(state: State, random: Random, factor = 1): void
     }
     return kind;
   };
-  for (const spot of map.lootSpots.slice(0, RULES.maxLoot)) {
+  const spots = map.lootSpots.slice(0, RULES.maxLoot);
+  spots.forEach((spot, i) => {
     // Fewer cards: a spot stays empty with the missing share. (At factor 1 nothing extra is drawn.)
-    if (factor < 1 && random.next() >= factor) continue;
+    if (factor < 1 && random.next() >= factor) return;
     pushLoot(state, draw(), spot.x, spot.y);
-    // More cards: a spot gets a second card next to the first with the extra share.
-    if (factor > 1 && state.loot.length < RULES.maxLoot && random.next() < factor - 1) {
+    // More cards: a spot gets a second card next to the first with the extra share, but never one
+    // that would leave a later spot without room under the cap.
+    const later = spots.length - i - 1;
+    if (factor > 1 && state.loot.length + later < RULES.maxLoot && random.next() < factor - 1) {
       const a = random.next() * Math.PI * 2;
       const [x, y] = resolveCircle(
         map,
@@ -135,7 +138,7 @@ export function spawnInitialLoot(state: State, random: Random, factor = 1): void
       );
       pushLoot(state, draw(), x, y);
     }
-  }
+  });
   state.firstDrop = state.nextLoot;
 }
 
@@ -355,6 +358,25 @@ export function finishHeal(p: Player, tick: number, maxHp: number = RULES.health
   return true;
 }
 
+/**
+ * Where a dropped bandage lands: in front of the token, but outside the walk-over radius even after
+ * a wall pushed it back. Tries the other directions in a fixed order; refuses when none fits.
+ */
+function bandageSpot(state: State, p: Player): [number, number] {
+  const dist = RULES.autoPickupRadius + 0.4;
+  for (const turn of [0, 2, -2, 4, 1, -1, 3, -3]) {
+    const a = p.aim + (turn * Math.PI) / 4;
+    const [x, y] = resolveCircle(
+      mapOf(state),
+      p.x + Math.cos(a) * dist,
+      p.y + Math.sin(a) * dist,
+      CARD_RADIUS,
+    );
+    if (Math.hypot(x - p.x, y - p.y) > RULES.autoPickupRadius) return [x, y];
+  }
+  throw new GameError("No room to drop that here");
+}
+
 /** Puts the content of `slot` on the ground in front of the token. */
 export function dropSlot(state: State, ctx: Ctx, seat: number, slot: SlotId): void {
   const p = pl(state, seat);
@@ -377,7 +399,7 @@ export function dropSlot(state: State, ctx: Ctx, seat: number, slot: SlotId): vo
   } else {
     if (p.heals <= 0) throw new GameError("That slot is empty");
     // Past the walk-over radius, or the next tick would pick it straight back up.
-    const [x, y] = inFront(state, p, RULES.autoPickupRadius + 0.4);
+    const [x, y] = bandageSpot(state, p);
     p.heals -= 1;
     if (p.heals === 0) p.healAt = 0;
     addLoot(state, ctx, KIND.bandage, x, y);

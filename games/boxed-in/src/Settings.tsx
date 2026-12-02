@@ -53,8 +53,8 @@ const VISIONS: Option<VisionSetting>[] = [
   { id: "full", label: "Full view" },
 ];
 const RADARS: Option<RadarSetting>[] = [
-  { id: "off", label: "Hidden" },
-  { id: "near", label: "Nearby" },
+  { id: "off", label: "Only in sight" },
+  { id: "near", label: "Nearby too" },
   { id: "all", label: "Everyone" },
 ];
 
@@ -258,7 +258,7 @@ export function Settings({
         <Choice
           id="bx-radar"
           label="Players on the map"
-          hint="Show other players on the minimap: nearby (25 tiles) or everyone."
+          hint="Which other players show as dots on the map."
           value={config.radar ?? "off"}
           options={RADARS}
           disabled={disabled}

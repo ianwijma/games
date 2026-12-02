@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { KIND } from "../rules/types";
 import { COMMANDS, MOVE_KEYS } from "./bindings";
 import {
   buildObs,
@@ -221,8 +222,18 @@ describe("completedBy", () => {
   });
   it("a card is done when taken from within reach", () => {
     const near = o({ loot: [[1, 0, 10, 10]] });
-    expect(done(near, o(), "take")).toContain("card");
-    expect(done(o(), o(), "take")).not.toContain("card");
+    const take = (kind?: number): CoachEvent[] => [{ t: "take", kind }];
+    const doneWith = (p: Obs, e: CoachEvent[]) => completedBy(p, o(), e);
+    expect(doneWith(near, take(0))).toContain("card");
+    expect(doneWith(near, take(KIND.rulebook))).toContain("card");
+    expect(doneWith(o(), take(0))).not.toContain("card");
+  });
+  it("walking over ammo or a bandage next to a gun does not finish the card tip", () => {
+    const near = o({ loot: [[1, 0, 10, 10]] });
+    const doneWith = (e: CoachEvent[]) => completedBy(near, o(), e);
+    expect(doneWith([{ t: "take", kind: KIND.ammo }])).not.toContain("card");
+    expect(doneWith([{ t: "take", kind: KIND.bandage }])).not.toContain("card");
+    expect(doneWith([{ t: "take" }])).not.toContain("card");
   });
   it("walk is done after three tiles", () => {
     expect(done(o(), { ...o(), walked: WALK_TILES })).toContain("walk");

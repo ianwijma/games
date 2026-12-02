@@ -50,6 +50,7 @@ import {
   Toast,
   TopHud,
 } from "./client/Hud";
+import { hitCard, lootRotation } from "./client/hit";
 import { Inventory, itemName } from "./client/Inventory";
 import { createDesktopInput, type InputHost } from "./client/input-desktop";
 import { createTouchInput } from "./client/input-touch";
@@ -256,6 +257,7 @@ export function Board(props: BoardProps) {
 
     // What the player did, for the coach: filled here and by the loop, drained by the loop.
     const coachEvents: CoachEvent[] = [];
+    const cardKinds = new Map<number, number>();
 
     const run = (action: Action, withShot = false): void => {
       if (!enabled()) return;
@@ -309,22 +311,36 @@ export function Board(props: BoardProps) {
 
     api.current = { run, command, select };
 
+    /** World units from the camera centre to the farthest corner of the canvas (Full view's reach). */
+    const screenRadius = (): number => {
+      if (!renderer) return 0;
+      const { cx, cy, scale } = renderer.camera;
+      const rect = canvas.getBoundingClientRect();
+      if (scale <= 0) return 0;
+      return Math.hypot(Math.max(cx, rect.width - cx), Math.max(cy, rect.height - cy)) / scale;
+    };
+
     /** The card within pick-up reach under a canvas point, or null. */
     const cardAt = (cx: number, cy: number, precise = false): Card | null => {
       if (!renderer || !last.pos || !last.frame?.game) return null;
       const rect = canvas.getBoundingClientRect();
       const x = cx - rect.left;
       const y = cy - rect.top;
-      // A finger gets a generous radius; a mouse has to be on the card itself.
-      const reachPx = precise
-        ? Math.max(20, renderer.camera.scale * 0.7)
-        : Math.max(32, renderer.camera.scale * 1.2);
+      // A finger gets a generous radius; a mouse has to be on the card as it is drawn.
+      const reachPx = Math.max(32, renderer.camera.scale * 1.2);
       let best: Card | null = null;
       let bestD = reachPx;
       for (const l of last.frame.game.game.loot) {
         if (Math.hypot(l[2] - last.pos.x, l[3] - last.pos.y) > UI_REACH) continue;
         const s = renderer.worldToScreen(l[2], l[3]);
         const d = Math.hypot(s.x - x, s.y - y);
+        if (precise) {
+          if (d < bestD && hitCard(x, y, s.x, s.y, renderer.camera.scale, lootRotation(l[0]))) {
+            bestD = d;
+            best = cardOf(l);
+          }
+          continue;
+        }
         if (d <= bestD) {
           bestD = d;
           best = cardOf(l);
@@ -577,15 +593,27 @@ export function Board(props: BoardProps) {
           if (p.view.round !== roundSeen) coach.reset();
           roundSeen = p.view.round;
           sent = null;
+          if (frame.restored) {
+            // The smoothed position belongs to the old game: do not aim from it under the new camera.
+            smoother?.reset();
+            drawnPos = null;
+          }
         }
         // A pick-up answered "accepted" can still lose the card to a lower seat in the same tick.
         if (!frame.restored) {
+          // Kinds of the cards seen so far: a "take" event only names the card by id.
+          const seenLoot = frame.game?.game.loot;
+          if (seenLoot) for (const l of seenLoot) cardKinds.set(l[0], l[1]);
+          for (const fe of frame.events) {
+            if (fe.event.t === "spawn") cardKinds.set(fe.event.loot[0], fe.event.loot[1]);
+          }
+          if (cardKinds.size > 2000) cardKinds.clear();
           for (const fe of frame.events) {
             if (fe.event.t === "claimLost" && fe.event.seat === p.view.seat) {
               showToast("Someone got it first");
             }
             if (fe.event.t === "take" && fe.event.by === p.view.seat) {
-              coachEvents.push({ t: "take" });
+              coachEvents.push({ t: "take", kind: cardKinds.get(fe.event.id) });
             }
             if (fe.event.t === "ko" && fe.event.seat === p.view.seat) {
               showKoSlip(koSlipText(fe.event.place, p.view.game?.seats.length ?? 0));
@@ -603,6 +631,7 @@ export function Board(props: BoardProps) {
             viewSeat: null,
             names: namesRef.current,
             localAim: null,
+            viewRadius: screenRadius(),
           });
           last.scene = sc;
           r.draw(sc, frame.now);
@@ -675,6 +704,7 @@ export function Board(props: BoardProps) {
           viewSeat,
           names: namesRef.current,
           localAim: on && inp.aimed ? aim : null,
+          viewRadius: screenRadius(),
           ownPos,
           selectedLoot: selectedRef.current
             ? { id: selectedRef.current.id, since: selectedRef.current.since }
