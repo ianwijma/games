@@ -1,7 +1,8 @@
 "use client";
 import type { SessionPlayer, SessionSnapshot } from "@games/game";
 import type { RealtimeHandle, RealtimeSession, RealtimeView } from "@games/realtime";
-import { type CSSProperties, useEffect, useState } from "react";
+import { type CSSProperties, type ReactNode, useEffect, useState } from "react";
+import { Chat } from "./Chat";
 import { roundScreen } from "./lobby";
 import type { RealtimeGameModule } from "./types";
 import { Button, cardClass } from "./ui";
@@ -34,8 +35,23 @@ export function RealtimePlay({
 }) {
   const phase = snap.phase === "ended" ? "ended" : "playing";
   const screen = roundScreen(phase, snap.view);
+  // Never docked here: a round owns the whole screen, so the chat waits behind its button.
+  const chat = (colours?: readonly string[]) => (
+    <Chat
+      chat={session.chat}
+      players={snap.players}
+      me={snap.me}
+      now={session.serverNow}
+      colours={colours}
+    />
+  );
   if (screen === "waiting") {
-    return <Waiting players={snap.players} status={snap.status} onLeave={() => void leave()} />;
+    return (
+      <>
+        <Waiting players={snap.players} status={snap.status} onLeave={() => void leave()} />
+        {chat()}
+      </>
+    );
   }
   if (screen === "loading" || snap.view === null) {
     return (
@@ -55,6 +71,8 @@ export function RealtimePlay({
       view={snap.view}
       phase={phase}
       leave={leave}
+      // In the round a player is the colour the board gives them.
+      chat={chat(game.seatColours)}
     />
   );
 }
@@ -67,6 +85,7 @@ function AttachedBoard({
   view,
   phase,
   leave,
+  chat,
 }: {
   game: AnyRealtimeModule;
   session: AnyRealtimeSession;
@@ -74,6 +93,8 @@ function AttachedBoard({
   view: RealtimeView<unknown>;
   phase: "playing" | "ended";
   leave(): Promise<void>;
+  /** The shell's chat, laid over the board. */
+  chat: ReactNode;
 }) {
   const [handle, setHandle] = useState<AnyHandle | null>(null);
   useEffect(() => {
@@ -100,6 +121,7 @@ function AttachedBoard({
         leave={leave}
         serverNow={session.serverNow}
       />
+      {chat}
     </div>
   );
 }

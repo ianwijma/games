@@ -1,6 +1,7 @@
 "use client";
 import { GameError, type Session } from "@games/game";
 import { type CSSProperties, useCallback, useEffect, useRef, useState } from "react";
+import { Chat } from "./Chat";
 import { inviteLink } from "./code";
 import { copyText } from "./copy";
 import { minPlayersFor, playersNeeded, seatLayout, startLabel } from "./lobby";
@@ -76,10 +77,13 @@ export function Room({
   session,
   onExit,
   onLeave,
+  chat = true,
 }: {
   game: AnyGame;
   session: AnySession;
   onExit(left?: boolean): void;
+  /** False for play on one device, where there is nobody to talk to. */
+  chat?: boolean;
   /**
    * Real-time rooms: leave (or close for now while reconnecting). Resolves when the shell has
    * handled it, rejects when the relay could not be reached; the shell shows what to do then.
@@ -89,6 +93,7 @@ export function Room({
   const snap = useSession(session);
   const [toast, setToast] = useState<string | null>(null);
   const [confirmLeave, setConfirmLeave] = useState(false);
+  const [chatSlot, setChatSlot] = useState<HTMLElement | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   const showError = useCallback((error: unknown) => {
@@ -191,204 +196,224 @@ export function Room({
   const { open: openSeats, compact } = seatLayout(maxPlayers, snap.players.length, game.lobby);
 
   return (
-    <div className="relative flex flex-1 flex-col gap-3">
-      {(reconnecting || away.length > 0) && (
-        <div className="notice-slot">
-          <p role="status" className="pill warn">
-            {reconnecting ? "Reconnecting…" : `${away.join(", ")} disconnected`}
-          </p>
-        </div>
-      )}
-
-      {snap.phase === "lobby" ? (
-        <>
-          <div className="flex flex-col items-center gap-2 text-center">
-            <h1 className="felt-label nowrap">{game.title} · lobby</h1>
-            <div className="plaque">
-              <small>Invite code</small>
-              <strong>{snap.code}</strong>
-            </div>
-            <div className="row center">
-              <CopyButton label="Copy code" text={snap.code} />
-              <CopyButton
-                label="Copy link"
-                text={
-                  typeof location === "undefined" ? snap.code : inviteLink(location.href, snap.code)
-                }
-              />
-            </div>
+    <div className="with-chat">
+      <div className="room-main relative flex flex-1 flex-col gap-3">
+        {(reconnecting || away.length > 0) && (
+          <div className="notice-slot">
+            <p role="status" className="pill warn">
+              {reconnecting ? "Reconnecting…" : `${away.join(", ")} disconnected`}
+            </p>
           </div>
+        )}
 
-          <div className="lobby">
-            <section className="printed">
-              <div className="felt-label mb-3">Players</div>
-              {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops list semantics when list-style is none */}
-              <ul className={`seats${compact ? " compact" : ""}`} role="list" aria-label="Players">
-                {snap.players.map((p, i) => (
-                  <li key={p.id} className="seat">
-                    <div
-                      className={`token${p.connected ? "" : " away"}`}
-                      style={{ "--c": `var(--p${(i % 4) + 1})` } as CSSProperties}
-                      aria-hidden="true"
-                    >
-                      {Array.from(p.name)[0]?.toUpperCase() ?? "?"}
-                    </div>
-                    <span
-                      className="sr-only"
-                      role="img"
-                      aria-label={p.connected ? "connected" : "disconnected"}
-                    />
-                    <span className="tag">
-                      <span className="name">{p.name}</span>
-                      {(p.isYou || !p.connected) && (
-                        <span className="suffix">
-                          {p.isYou && (
-                            <span>
-                              <span className="sep"> · </span>you
-                            </span>
-                          )}
-                          {!p.connected && (
-                            <span>
-                              <span className="sep"> · </span>away
-                            </span>
-                          )}
+        {snap.phase === "lobby" ? (
+          <>
+            <div className="flex flex-col items-center gap-2 text-center">
+              <h1 className="felt-label nowrap">{game.title} · lobby</h1>
+              <div className="plaque">
+                <small>Invite code</small>
+                <strong>{snap.code}</strong>
+              </div>
+              <div className="row center">
+                <CopyButton label="Copy code" text={snap.code} />
+                <CopyButton
+                  label="Copy link"
+                  text={
+                    typeof location === "undefined"
+                      ? snap.code
+                      : inviteLink(location.href, snap.code)
+                  }
+                />
+              </div>
+            </div>
+
+            <div className="lobby">
+              <section className="printed">
+                <div className="felt-label mb-3">Players</div>
+                <ul
+                  className={`seats${compact ? " compact" : ""}`}
+                  // biome-ignore lint/a11y/noRedundantRoles: Safari drops list semantics when list-style is none
+                  role="list"
+                  aria-label="Players"
+                >
+                  {snap.players.map((p, i) => (
+                    <li key={p.id} className="seat">
+                      <div
+                        className={`token${p.connected ? "" : " away"}`}
+                        style={{ "--c": `var(--p${(i % 4) + 1})` } as CSSProperties}
+                        aria-hidden="true"
+                      >
+                        {Array.from(p.name)[0]?.toUpperCase() ?? "?"}
+                      </div>
+                      <span
+                        className="sr-only"
+                        role="img"
+                        aria-label={p.connected ? "connected" : "disconnected"}
+                      />
+                      <span className="tag">
+                        <span className="name">{p.name}</span>
+                        {(p.isYou || !p.connected) && (
+                          <span className="suffix">
+                            {p.isYou && (
+                              <span>
+                                <span className="sep"> · </span>you
+                              </span>
+                            )}
+                            {!p.connected && (
+                              <span>
+                                <span className="sep"> · </span>away
+                              </span>
+                            )}
+                          </span>
+                        )}
+                      </span>
+                      {p.isOwner ? (
+                        <span className="state host">Host</span>
+                      ) : (
+                        <span className={`state${p.ready ? "" : " wait"}`}>
+                          {p.ready ? "✓ Ready" : "Not ready"}
                         </span>
                       )}
-                    </span>
-                    {p.isOwner ? (
-                      <span className="state host">Host</span>
-                    ) : (
-                      <span className={`state${p.ready ? "" : " wait"}`}>
-                        {p.ready ? "✓ Ready" : "Not ready"}
-                      </span>
-                    )}
-                  </li>
-                ))}
-                {Array.from({ length: openSeats }, (_, i) => (
-                  // biome-ignore lint/suspicious/noArrayIndexKey: open seats are interchangeable
-                  <li key={`open-${i}`} className="seat" aria-hidden="true">
-                    {openSeat ? (
-                      <>
-                        <div className="token filler">{"\u{1F916}"}</div>
-                        <span className="tag">
-                          <span className="name">{openSeat.label}</span>
-                        </span>
-                      </>
-                    ) : (
-                      <>
-                        <div className="token empty">+</div>
-                        <span className="tag">Open</span>
-                      </>
-                    )}
-                  </li>
-                ))}
-              </ul>
-              {openSeat?.hint && openSeats > 0 && openSeat.hint !== lobbyStatus && (
-                <p className="muted mt-3">{openSeat.hint}</p>
-              )}
-            </section>
+                    </li>
+                  ))}
+                  {Array.from({ length: openSeats }, (_, i) => (
+                    // biome-ignore lint/suspicious/noArrayIndexKey: open seats are interchangeable
+                    <li key={`open-${i}`} className="seat" aria-hidden="true">
+                      {openSeat ? (
+                        <>
+                          <div className="token filler">{"\u{1F916}"}</div>
+                          <span className="tag">
+                            <span className="name">{openSeat.label}</span>
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          <div className="token empty">+</div>
+                          <span className="tag">Open</span>
+                        </>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+                {openSeat?.hint && openSeats > 0 && openSeat.hint !== lobbyStatus && (
+                  <p className="muted mt-3">{openSeat.hint}</p>
+                )}
+              </section>
 
-            {game.Settings && snap.config !== null && (
+              {game.Settings && snap.config !== null && (
+                <section className="paper slip">
+                  <fieldset className="flex flex-col gap-2" disabled={!snap.isOwner}>
+                    <legend>Settings</legend>
+                    <game.Settings
+                      config={snap.config}
+                      disabled={!snap.isOwner}
+                      onChange={(config: unknown) => quiet(session.configure(config))}
+                    />
+                    {!snap.isOwner && <p className="muted">Only {ownerName} can change these.</p>}
+                  </fieldset>
+                </section>
+              )}
+
               <section className="paper slip">
-                <fieldset className="flex flex-col gap-2" disabled={!snap.isOwner}>
-                  <legend>Settings</legend>
-                  <game.Settings
-                    config={snap.config}
-                    disabled={!snap.isOwner}
-                    onChange={(config: unknown) => quiet(session.configure(config))}
-                  />
-                  {!snap.isOwner && <p className="muted">Only {ownerName} can change these.</p>}
+                <fieldset className="flex flex-col gap-2">
+                  <legend>On this device</legend>
+                  <SoundToggle />
+                  {game.Preferences && <game.Preferences />}
                 </fieldset>
               </section>
-            )}
+            </div>
 
-            <section className="paper slip">
-              <fieldset className="flex flex-col gap-2">
-                <legend>On this device</legend>
-                <SoundToggle />
-                {game.Preferences && <game.Preferences />}
-              </fieldset>
-            </section>
-          </div>
+            <p className="pill self-center" role="status">
+              {lobbyStatus}
+            </p>
 
-          <p className="pill self-center" role="status">
-            {lobbyStatus}
-          </p>
-
-          <div className="row actions sticky-bar mt-auto">
-            <Button variant="danger" onClick={leave}>
-              {realtime ? leaveLabel(snap.status) : "Leave"}
-            </Button>
-            <span className="grow" />
-            {you && !snap.isOwner && (
-              <Button
-                variant={you.ready ? "secondary" : "primary"}
-                aria-pressed={you.ready}
-                onClick={() => quiet(session.setReady(!you.ready))}
-              >
-                {you.ready ? "Undo ready" : "I'm ready"}
+            <div className="row actions sticky-bar mt-auto">
+              <Button variant="danger" onClick={leave}>
+                {realtime ? leaveLabel(snap.status) : "Leave"}
               </Button>
-            )}
-            {!you && <p className="pill">The game is full; you are watching.</p>}
-            {snap.isOwner && (
-              <Button
-                variant="primary"
-                disabled={needed > 0}
-                onClick={() => quiet(session.start())}
-              >
-                {startLabel(needed, minNeeded)}
-              </Button>
-            )}
-          </div>
-        </>
-      ) : (
-        <>
-          <div
-            className={`stage flex flex-1 flex-col justify-center gap-4${reconnecting ? " dimmed" : ""}`}
-            inert={reconnecting}
-          >
-            {turnGame && (
-              <turnGame.Board
-                view={snap.view}
-                me={snap.me}
-                players={snap.players}
-                config={snap.config}
-                phase={snap.phase}
-                isOwner={snap.isOwner}
-                act={act}
-                backToLobby={backToLobby}
-                serverNow={session.serverNow}
-              />
-            )}
-          </div>
-          <div className="row actions center">
-            {confirmLeave && snap.phase === "playing" ? (
-              <>
-                <span className="pill">Leave the game?</span>
-                <Button onClick={() => setConfirmLeave(false)}>Stay</Button>
-                <Button variant="danger" onClick={leave}>
+              <span className="grow" />
+              {you && !snap.isOwner && (
+                <Button
+                  variant={you.ready ? "secondary" : "primary"}
+                  aria-pressed={you.ready}
+                  onClick={() => quiet(session.setReady(!you.ready))}
+                >
+                  {you.ready ? "Undo ready" : "I'm ready"}
+                </Button>
+              )}
+              {!you && <p className="pill">The game is full; you are watching.</p>}
+              {snap.isOwner && (
+                <Button
+                  variant="primary"
+                  disabled={needed > 0}
+                  onClick={() => quiet(session.start())}
+                >
+                  {startLabel(needed, minNeeded)}
+                </Button>
+              )}
+              {/* On a phone the closed chat's button is one of this row (Chat's `fabSlot`). */}
+              {chat && <span ref={setChatSlot} className="chat-slot" />}
+            </div>
+          </>
+        ) : (
+          <>
+            <div
+              className={`stage flex flex-1 flex-col justify-center gap-4${reconnecting ? " dimmed" : ""}`}
+              inert={reconnecting}
+            >
+              {turnGame && (
+                <turnGame.Board
+                  view={snap.view}
+                  me={snap.me}
+                  players={snap.players}
+                  config={snap.config}
+                  phase={snap.phase}
+                  isOwner={snap.isOwner}
+                  act={act}
+                  backToLobby={backToLobby}
+                  serverNow={session.serverNow}
+                />
+              )}
+            </div>
+            <div className="row actions center">
+              {confirmLeave && snap.phase === "playing" ? (
+                <>
+                  <span className="pill">Leave the game?</span>
+                  <Button onClick={() => setConfirmLeave(false)}>Stay</Button>
+                  <Button variant="danger" onClick={leave}>
+                    Leave
+                  </Button>
+                </>
+              ) : (
+                <Button
+                  variant="danger"
+                  onClick={() => (snap.phase === "playing" ? setConfirmLeave(true) : leave())}
+                >
                   Leave
                 </Button>
-              </>
-            ) : (
-              <Button
-                variant="danger"
-                onClick={() => (snap.phase === "playing" ? setConfirmLeave(true) : leave())}
-              >
-                Leave
-              </Button>
-            )}
-          </div>
-        </>
-      )}
+              )}
+            </div>
+          </>
+        )}
 
-      {toast && (
-        <div role="alert" className="toast">
-          <span className="flex-1">{toast}</span>
-          <button type="button" className="btn small" onClick={() => setToast(null)}>
-            Dismiss
-          </button>
-        </div>
+        {toast && (
+          <div role="alert" className="toast">
+            <span className="flex-1">{toast}</span>
+            <button type="button" className="btn small" onClick={() => setToast(null)}>
+              Dismiss
+            </button>
+          </div>
+        )}
+      </div>
+      {chat && (
+        <Chat
+          chat={session.chat}
+          players={snap.players}
+          me={snap.me}
+          now={session.serverNow}
+          dock
+          fabSlot={chatSlot}
+        />
       )}
     </div>
   );

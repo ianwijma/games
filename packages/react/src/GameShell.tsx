@@ -301,6 +301,7 @@ function Active({
       game={game}
       session={session}
       onExit={(left) => onExit(undefined, undefined, left)}
+      chat={run.op.kind !== "local"}
       {...(leaver.current && { onLeave: leave })}
     />
   );

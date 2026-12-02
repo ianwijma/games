@@ -1,4 +1,5 @@
 import type { RealtimeGameModule } from "@games/react";
+import { PLAYER_STYLES } from "./art/sprites";
 import { Board } from "./Board";
 import { TipsPreference } from "./client/Preferences";
 import { game } from "./game";
@@ -32,5 +33,6 @@ export const boxedIn: RealtimeGameModule<
       config.bots === true ? { label: "Bot", hint: "Empty seats will be bots" } : null,
   },
   Preferences: TipsPreference,
+  seatColours: PLAYER_STYLES.map((style) => style.colour),
   createWorker: () => new Worker(new URL("./worker.ts", import.meta.url), { type: "module" }),
 };

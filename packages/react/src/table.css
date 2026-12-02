@@ -1009,3 +1009,238 @@ fieldset.paper {
     flex: none;
   }
 }
+
+/* ---- chat: a notepad lying on the table (Chat.tsx) ---- */
+/* The room and, on a wide screen, the chat beside it. */
+.with-chat {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  gap: clamp(12px, 2vw, 22px);
+}
+.with-chat > .room-main {
+  min-width: 0;
+}
+.chat {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  padding: 14px;
+  /* Inside a real-time board, which switches these off for the game. */
+  touch-action: auto;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.chat.docked {
+  flex: none;
+  width: 300px;
+  align-self: flex-start;
+  position: sticky;
+  top: 12px;
+  height: min(620px, calc(100dvh - 150px));
+  transform: rotate(-0.3deg);
+}
+/* Over the bottom of the screen, above the on-screen keyboard (--chat-kb, --chat-vvh: Chat.tsx). */
+.chat.sheet {
+  position: fixed;
+  z-index: 20;
+  inset: auto;
+  left: max(8px, env(safe-area-inset-left));
+  right: max(8px, env(safe-area-inset-right));
+  bottom: calc(max(8px, env(safe-area-inset-bottom)) + var(--chat-kb, 0px));
+  width: auto;
+  max-width: none;
+  height: min(60dvh, 520px, calc(var(--chat-vvh, 100dvh) - 16px));
+  margin: 0;
+  border: 0;
+  border-radius: 16px;
+}
+@media (min-width: 560px) {
+  .chat.sheet {
+    left: auto;
+    right: max(16px, env(safe-area-inset-right));
+    bottom: calc(max(16px, env(safe-area-inset-bottom)) + var(--chat-kb, 0px));
+    width: 340px;
+  }
+}
+.chat-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.chat-head h2 {
+  flex: 1;
+}
+.chat-x {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  margin: -8px -8px -8px 0;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 1.3rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+.chat :focus-visible {
+  outline-color: var(--ink);
+}
+.chat-log {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+/* Few messages lie at the bottom, next to the field. */
+.chat-log ol {
+  list-style: none;
+  margin: auto 0 0;
+  padding: 0;
+}
+.chat-msg {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 6px 0;
+  border-bottom: 1px dashed var(--paper-edge);
+}
+.chat-msg p {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.chat-msg b {
+  margin-right: 6px;
+}
+.chat-msg .token {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  font-size: 0.8rem;
+  box-shadow: 0 2px 0 color-mix(in srgb, var(--c), #000 45%);
+}
+/* My own message on its way to the others, and one the host refused. */
+.chat-msg.sending {
+  opacity: 0.55;
+}
+.chat-fail {
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--danger);
+}
+/* Someone who left the room. */
+.chat-msg .token.gone {
+  --c: #8a7f73;
+}
+.chat-empty {
+  margin: auto;
+  color: var(--ink-soft);
+  text-align: center;
+}
+.chat-note {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--danger);
+}
+.chat-send {
+  display: flex;
+  gap: 8px;
+}
+.chat-send input {
+  flex: 1;
+  min-width: 0;
+}
+/* The button the chat hides behind: a cream piece, bottom right. */
+.chat-fab {
+  position: fixed;
+  z-index: 7;
+  right: max(14px, env(safe-area-inset-right));
+  bottom: max(14px, env(safe-area-inset-bottom));
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  color: var(--ink);
+  background: linear-gradient(180deg, #fffdf6, var(--paper));
+  box-shadow:
+    0 3px 0 var(--paper-edge),
+    0 6px 10px rgb(0 0 0 / 0.3);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.chat-fab:active {
+  transform: translateY(2px);
+}
+/* Where the lobby's bar takes the button in on a phone (below); nothing by itself. */
+.chat-slot {
+  display: contents;
+}
+@media (max-width: 559px) {
+  /* One of the row: it scrolls nothing and covers nothing. */
+  .chat-slot .chat-fab {
+    position: relative;
+    inset: auto;
+    flex: none;
+    width: 48px;
+    height: 48px;
+  }
+}
+/* Unread messages: brass, the thing to notice. */
+.chat-badge {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  min-width: 26px;
+  height: 26px;
+  padding: 0 6px;
+  display: grid;
+  place-items: center;
+  border-radius: 99px;
+  color: #3b2a08;
+  background: linear-gradient(180deg, #f6d588, var(--brass));
+  font: 800 0.9375rem var(--font-ui);
+  box-shadow:
+    0 2px 0 var(--brass-dark),
+    0 3px 6px rgb(0 0 0 / 0.4);
+}
+/* In a real-time round the game owns the corners: it says where the button goes. */
+.rt-board .chat-fab {
+  position: absolute;
+  z-index: 20;
+  top: var(--chat-fab-top, max(8px, env(safe-area-inset-top)));
+  right: var(--chat-fab-right, max(8px, env(safe-area-inset-right)));
+  bottom: auto;
+  width: 48px;
+  height: 48px;
+}
+.rt-board .chat.sheet {
+  z-index: 21;
+}
+/* With room to spare it opens where its button was, clear of the controls in the bottom corners. */
+@media (min-width: 560px) and (min-height: 521px) {
+  .rt-board .chat.sheet {
+    position: absolute;
+    top: var(--chat-fab-top, max(8px, env(safe-area-inset-top)));
+    right: var(--chat-fab-right, max(8px, env(safe-area-inset-right)));
+    bottom: auto;
+    width: 320px;
+    height: min(420px, calc(100% - var(--chat-fab-top, 8px) - 130px));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .chat-fab:active {
+    transform: none;
+  }
+}

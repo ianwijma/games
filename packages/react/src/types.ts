@@ -81,6 +81,11 @@ export interface RealtimeGameModule<
   Settings?: SettingsComponent<C>;
   Preferences?: ComponentType;
   lobby?: LobbyHooks<C>;
+  /**
+   * The board's colour for each seat of a round (CSS colours, by seat index). The chat uses them
+   * during a round, so a player is the same colour there as on the board.
+   */
+  seatColours?: readonly string[];
 }
 
 /** Either kind of game; `kind` tells them apart. */

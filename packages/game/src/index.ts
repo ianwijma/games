@@ -1,3 +1,4 @@
+export { CHAT, type ChatChannel, type ChatMessage, type ChatSendResult } from "./chat";
 export {
   createSessionCore,
   type DriverContext,
