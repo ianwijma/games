@@ -19,6 +19,11 @@ export interface InputHost {
   command(id: CommandId): void;
   /** A tap without a drag (touch), or any mouse press while input is off (spectating). */
   tap(clientX: number, clientY: number, kind: "touch" | "mouse"): void;
+  /**
+   * A left click while input is on. True when it landed on a card in reach and was used to look at
+   * or take it (so it does not fire); false otherwise (it fires and the host drops any selection).
+   */
+  cardClick?(clientX: number, clientY: number): boolean;
 }
 
 export interface InputModule {
@@ -94,6 +99,7 @@ export function createDesktopInput(layer: HTMLElement, host: InputHost): InputMo
       return;
     }
     if (e.button === 0) {
+      if (host.cardClick?.(e.clientX, e.clientY)) return;
       firing = true;
       layer.setPointerCapture?.(e.pointerId);
       host.fire(true);

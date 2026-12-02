@@ -1,7 +1,8 @@
 /**
- * Minimap (plan C2, C5): the board outline, towns, the box lid, yourself and VISIBLE players only,
- * on a small canvas. It reads the same scene as the main renderer, whose token list is already
- * filtered by the field of view, so an unseen enemy cannot show up here.
+ * Minimap (plan C2, C5): the board outline, towns, the box lid, yourself and VISIBLE players, on a
+ * small canvas. It reads the same scene as the main renderer, whose token list is already
+ * filtered by the field of view, so an unseen enemy cannot show up here, unless the room setting
+ * "Players on the map" asks for it (`scene.radar`, built by the scene builder).
  */
 import { PLAYER_STYLES } from "../art/sprites";
 import type { MapData } from "../rules/map";
@@ -120,7 +121,7 @@ export function createMinimap(canvas: HTMLCanvasElement, map: MapData): Minimap 
 
       // What the viewer sees: the cone, drawn faintly.
       const v = scene.viewer;
-      if (v) {
+      if (v && !v.full) {
         g.beginPath();
         g.moveTo(v.pos.x, v.pos.y);
         g.arc(v.pos.x, v.pos.y, v.range, v.aim - v.half, v.aim + v.half);
@@ -129,7 +130,10 @@ export function createMinimap(canvas: HTMLCanvasElement, map: MapData): Minimap 
         g.fill();
       }
 
-      // Visible players only, the viewer on top with a ring.
+      // The "Players on the map" setting: living players outside the view, as dots.
+      for (const t of scene.radar) dot(t, px * 0.75);
+
+      // Visible players, the viewer on top with a ring.
       let self: SceneToken | null = null;
       for (const t of scene.tokens) {
         if (t.seat === scene.viewerSeat) self = t;

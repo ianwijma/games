@@ -1,14 +1,14 @@
 /**
  * Loot and inventory (plan S5). Loot lies on the board as cards `[id, kind, x, y, mag?]`. Two gun
- * slots, one melee slot, armour in three tiers, one dice bag that adds four item slots. Ammo,
- * better armour and the bag are picked up by walking over them (`autoPickup`, seat order, so the
+ * slots, one melee slot, armour in three tiers, a bandage count (3, or 6 with the dice bag). Ammo,
+ * bandages, better armour and the bag are picked up by walking over them (`autoPickup`, seat order, so the
  * lower seat wins a clash). Everything else goes through the actions below, which check first and
  * change after.
  */
 import { GameError, type Random } from "@games/game";
 import type { RealtimeContext } from "@games/realtime";
+import { maxHpOf } from "./config";
 import {
-  BAG_SLOTS,
   type Event,
   type GunSlot,
   type Inventory,
@@ -42,7 +42,8 @@ export function inventoryOf(p: Player): Inventory {
     slot: p.slot,
     melee: p.melee,
     bag: p.bag,
-    items: [...p.items],
+    heals: p.heals,
+    healAt: p.healAt,
     ammo: p.ammo,
     armour: p.armour,
   };
@@ -53,7 +54,8 @@ export function applyInventory(p: Player, inv: Inventory): void {
   p.slot = inv.slot;
   p.melee = inv.melee;
   p.bag = inv.bag;
-  p.items = [...inv.items];
+  p.heals = inv.heals;
+  p.healAt = inv.healAt;
   p.ammo = inv.ammo;
   p.armour = inv.armour;
 }
@@ -105,10 +107,10 @@ export function removeLoot(state: State, ctx: Ctx, id: number, by: number): void
 }
 
 /** The initial loot: one card at every loot spot, kind from the weight table. */
-export function spawnInitialLoot(state: State, random: Random): void {
+export function spawnInitialLoot(state: State, random: Random, factor = 1): void {
   const map = mapOf(state);
   const total = LOOT_WEIGHTS.reduce((s, [, w]) => s + w, 0);
-  for (const spot of map.lootSpots.slice(0, RULES.maxLoot)) {
+  const draw = (): number => {
     let r = random.next() * total;
     let kind = LOOT_WEIGHTS[0]?.[0] ?? KIND.ammo;
     for (const [k, w] of LOOT_WEIGHTS) {
@@ -116,8 +118,27 @@ export function spawnInitialLoot(state: State, random: Random): void {
       r -= w;
       if (r < 0) break;
     }
-    pushLoot(state, kind, spot.x, spot.y);
-  }
+    return kind;
+  };
+  const spots = map.lootSpots.slice(0, RULES.maxLoot);
+  spots.forEach((spot, i) => {
+    // Fewer cards: a spot stays empty with the missing share. (At factor 1 nothing extra is drawn.)
+    if (factor < 1 && random.next() >= factor) return;
+    pushLoot(state, draw(), spot.x, spot.y);
+    // More cards: a spot gets a second card next to the first with the extra share, but never one
+    // that would leave a later spot without room under the cap.
+    const later = spots.length - i - 1;
+    if (factor > 1 && state.loot.length + later < RULES.maxLoot && random.next() < factor - 1) {
+      const a = random.next() * Math.PI * 2;
+      const [x, y] = resolveCircle(
+        map,
+        spot.x + Math.cos(a) * 0.7,
+        spot.y + Math.sin(a) * 0.7,
+        CARD_RADIUS,
+      );
+      pushLoot(state, draw(), x, y);
+    }
+  });
   state.firstDrop = state.nextLoot;
 }
 
@@ -128,18 +149,23 @@ function around(state: State, p: Player, n: number): [number, number] {
   return resolveCircle(mapOf(state), p.x + Math.cos(a) * r, p.y + Math.sin(a) * r, CARD_RADIUS);
 }
 
-function inFront(state: State, p: Player): [number, number] {
+function inFront(state: State, p: Player, dist = 0.9): [number, number] {
   return resolveCircle(
     mapOf(state),
-    p.x + Math.cos(p.aim) * 0.9,
-    p.y + Math.sin(p.aim) * 0.9,
+    p.x + Math.cos(p.aim) * dist,
+    p.y + Math.sin(p.aim) * dist,
     CARD_RADIUS,
   );
 }
 
 // -- walking over cards ------------------------------------------------------
 
-/** Ammo, better armour and the bag, picked up by walking over them. Seat order decides clashes. */
+/** The most bandages `p` can carry. */
+export function healCapOf(p: Player): number {
+  return p.bag ? RULES.healCapBag : RULES.healCap;
+}
+
+/** Ammo, bandages, better armour and the bag, picked up by walking over them. Seat order decides clashes. */
 export function autoPickup(state: State, ctx: Ctx): void {
   if (state.loot.length === 0) return;
   const r2 = RULES.autoPickupRadius * RULES.autoPickupRadius;
@@ -148,9 +174,13 @@ export function autoPickup(state: State, ctx: Ctx): void {
     let changed = false;
     for (const e of [...state.loot]) {
       const kind = e[1];
-      if (kind < KIND.ammo || kind === KIND.bandage) continue;
+      if (kind < KIND.ammo) continue;
       if ((e[2] - p.x) ** 2 + (e[3] - p.y) ** 2 > r2) continue;
-      if (kind === KIND.ammo) {
+      if (kind === KIND.bandage) {
+        if (p.heals >= healCapOf(p)) continue;
+        p.heals += 1;
+        removeLoot(state, ctx, e[0], seat);
+      } else if (kind === KIND.ammo) {
         if (p.ammo >= RULES.ammoCap) continue;
         p.ammo = Math.min(RULES.ammoCap, p.ammo + (e[4] ?? RULES.ammoPerCard));
         removeLoot(state, ctx, e[0], seat);
@@ -164,7 +194,6 @@ export function autoPickup(state: State, ctx: Ctx): void {
       } else if (kind === KIND.diceBag) {
         if (p.bag) continue;
         p.bag = true;
-        p.items = Array.from({ length: BAG_SLOTS }, () => null);
         removeLoot(state, ctx, e[0], seat);
       } else continue;
       changed = true;
@@ -228,12 +257,11 @@ function checkPickUp(state: State, seat: number, lootId: number, slot: SlotId): 
   if (Math.hypot(e[2] - p.x, e[3] - p.y) > RULES.pickupReach) throw new GameError("Too far away");
   const kind = e[1];
   if (isGunKind(kind)) {
-    if (slot > 1) throw new GameError("Pick a gun slot");
+    if (slot > 1) throw new GameError("Guns go in Gun 1 or Gun 2");
   } else if (kind === KIND.rulebook) {
-    if (slot !== 2) throw new GameError("Pick the melee slot");
+    if (slot !== 2) throw new GameError("The rulebook goes in Melee");
   } else if (kind === KIND.bandage) {
-    if (!p.bag) throw new GameError("You need a dice bag");
-    if (slot < 3) throw new GameError("Pick a bag slot");
+    if (p.heals >= healCapOf(p)) throw new GameError("Bandages are full");
   } else if (isArmourKind(kind)) {
     if (kind - KIND.ammo <= p.armour) throw new GameError("You wear better armour");
   } else if (kind === KIND.diceBag) {
@@ -264,17 +292,13 @@ function takeCard(state: State, ctx: Ctx, seat: number, e: LootEntry, slot: Slot
     p.melee = KIND.rulebook;
     if (old === KIND.rulebook) addLoot(state, ctx, old, x, y);
   } else if (kind === KIND.bandage) {
-    const i = slot - 3;
-    const old = p.items[i] ?? null;
-    p.items[i] = kind;
-    if (old !== null) addLoot(state, ctx, old, x, y);
+    p.heals += 1;
   } else if (isArmourKind(kind)) {
     const old = p.armour;
     p.armour = kind - KIND.ammo;
     if (old > 0) addLoot(state, ctx, KIND.ammo + old, x, y);
   } else if (kind === KIND.diceBag) {
     p.bag = true;
-    p.items = Array.from({ length: BAG_SLOTS }, () => null);
   } else {
     p.ammo = Math.min(RULES.ammoCap, p.ammo + (mag ?? RULES.ammoPerCard));
   }
@@ -294,30 +318,64 @@ export function swapSlots(state: State, ctx: Ctx, seat: number, a: SlotId, b: Sl
       [p.guns[0], p.guns[1]] = [p.guns[1], p.guns[0]];
     }
     p.reloadAt = 0;
-  } else if (a >= 3 && b >= 3) {
-    if (!p.bag) throw new GameError("You need a dice bag");
-    if (a === b) throw new GameError("Pick two different slots");
-    const i = a - 3;
-    const j = b - 3;
-    [p.items[i], p.items[j]] = [p.items[j] ?? null, p.items[i] ?? null];
   } else {
     throw new GameError("Those slots do not swap");
   }
   emitInventory(state, ctx, seat);
 }
 
-/** Uses the item in bag slot `bagSlot` (0..3). A bandage heals 25, refused at full health. */
-export function applyUse(state: State, ctx: Ctx, seat: number, bagSlot: number): void {
+/**
+ * Starts a heal: it completes `RULES.healTicks` later (`finishHeal`) and gives 25 health for one
+ * bandage. Refused at full health, without bandages, while reloading or when already healing.
+ * Like a reload it is cancelled by shooting or swinging (`cancelHeal`).
+ */
+export function applyUse(state: State, ctx: Ctx, seat: number): void {
   const p = pl(state, seat);
   mustAct(p);
-  if (!p.bag) throw new GameError("You need a dice bag");
-  const item = p.items[bagSlot];
-  if (item === undefined || item === null) throw new GameError("That slot is empty");
-  if (item !== KIND.bandage) throw new GameError("Cannot use that");
-  if (p.hp >= RULES.health) throw new GameError("Health is full");
-  p.hp = Math.min(RULES.health, p.hp + RULES.bandageHeal);
-  p.items[bagSlot] = null;
+  if (p.hp >= maxHpOf(state)) throw new GameError("Already at full health");
+  if (p.heals <= 0) throw new GameError("No bandages");
+  if (p.healAt !== 0) throw new GameError("Already healing");
+  if (p.reloadAt !== 0) throw new GameError("Reloading");
+  p.healAt = ctx.tick + RULES.healTicks;
   emitInventory(state, ctx, seat);
+}
+
+/** Drops a running heal; the bandage is not used. */
+export function cancelHeal(p: Player): void {
+  p.healAt = 0;
+}
+
+/** Completes a due heal. Returns true when the tick changed the inventory. */
+export function finishHeal(p: Player, tick: number, maxHp: number = RULES.health): boolean {
+  if (p.healAt === 0 || tick < p.healAt) return false;
+  p.healAt = 0;
+  // Not at 0 health: damage dealt since the last tick is settled later this tick, and a heal must
+  // not bring a knocked-out token back.
+  if (p.heals > 0 && p.hp > 0 && p.hp < maxHp) {
+    p.heals -= 1;
+    p.hp = Math.min(maxHp, p.hp + RULES.bandageHeal);
+  }
+  return true;
+}
+
+/**
+ * Where a dropped bandage lands: in front of the token, but outside the walk-over radius even after
+ * a wall pushed it back. Tries the other directions in a fixed order; refuses when none fits.
+ */
+function bandageSpot(state: State, p: Player): [number, number] {
+  const dist = RULES.autoPickupRadius + 0.4;
+  for (const turn of [0, 2, -2, 4, 1, -1, 3, -3]) {
+    const a = p.aim + (turn * Math.PI) / 4;
+    const [x, y] = resolveCircle(
+      mapOf(state),
+      p.x + Math.cos(a) * dist,
+      p.y + Math.sin(a) * dist,
+      CARD_RADIUS,
+    );
+    // Measured where the card is stored (rounded), with a margin for the token's own rounding.
+    if (Math.hypot(q2(x) - p.x, q2(y) - p.y) > RULES.autoPickupRadius + 0.02) return [x, y];
+  }
+  throw new GameError("No room to drop that here");
 }
 
 /** Puts the content of `slot` on the ground in front of the token. */
@@ -340,12 +398,12 @@ export function dropSlot(state: State, ctx: Ctx, seat: number, slot: SlotId): vo
     p.melee = KIND.flick;
     addLoot(state, ctx, KIND.rulebook, x, y);
   } else {
-    const i = slot - 3;
-    const item = p.items[i];
-    if (!p.bag || item === undefined || item === null) throw new GameError("That slot is empty");
-    const [x, y] = inFront(state, p);
-    p.items[i] = null;
-    addLoot(state, ctx, item, x, y);
+    if (p.heals <= 0) throw new GameError("That slot is empty");
+    // Past the walk-over radius, or the next tick would pick it straight back up.
+    const [x, y] = bandageSpot(state, p);
+    p.heals -= 1;
+    if (p.heals === 0) p.healAt = 0;
+    addLoot(state, ctx, KIND.bandage, x, y);
   }
   emitInventory(state, ctx, seat);
 }
@@ -362,13 +420,14 @@ export function dropEverything(state: State, ctx: Ctx, seat: number): void {
   if (p.melee === KIND.rulebook) put(KIND.rulebook);
   if (p.armour > 0) put(KIND.ammo + p.armour);
   if (p.bag) put(KIND.diceBag);
-  for (const item of p.items) if (item !== null) put(item);
+  for (let i = 0; i < p.heals; i++) put(KIND.bandage);
   if (p.ammo > 0) put(KIND.ammo, p.ammo);
   p.guns = [null, null];
   p.slot = 0;
   p.melee = KIND.flick;
   p.bag = false;
-  p.items = [];
+  p.heals = 0;
+  p.healAt = 0;
   p.ammo = 0;
   p.armour = 0;
   p.reloadAt = 0;

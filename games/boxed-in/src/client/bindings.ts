@@ -15,16 +15,15 @@ export type CommandId =
   | "selectGun0"
   | "selectGun1"
   | "swapGuns"
-  | "use0"
-  | "use1"
-  | "use2"
-  | "use3"
+  | "heal"
   | "dropActive"
   | "hopOff";
 
 export interface Binding {
   /** What the player sees in help text. */
   label: string;
+  /** One or two words for the desktop key hint line; commands without one are not listed there. */
+  short?: string;
   /** `KeyboardEvent.code` values. */
   keys: readonly string[];
   /** Mouse button, when the command has one. */
@@ -35,21 +34,35 @@ export interface Binding {
 
 /** One row per command. */
 export const COMMANDS: Record<CommandId, Binding> = {
-  reload: { label: "Reload", keys: ["KeyR"], touch: "Reload button" },
-  melee: { label: "Melee", keys: ["KeyF"], mouse: "right", touch: "Melee button" },
+  reload: { label: "Reload", short: "reload", keys: ["KeyR"], touch: "Reload button" },
+  melee: {
+    label: "Melee",
+    short: "melee",
+    keys: ["KeyF"],
+    mouse: "right",
+    touch: "Melee button",
+  },
   pickUpNearest: {
-    label: "Pick up the nearest card",
+    label: "Look at, then pick up, the nearest card",
+    short: "pick up",
     keys: ["KeyE"],
-    touch: "Tap the card, then tap a slot",
+    touch: "Tap the card to flip it, tap it again to take it",
   },
   selectGun0: { label: "Hold gun 1", keys: ["Digit1"], touch: "Tap gun slot 1" },
   selectGun1: { label: "Hold gun 2", keys: ["Digit2"], touch: "Tap gun slot 2" },
-  swapGuns: { label: "Swap guns", keys: ["KeyQ"], touch: "Tap the gun slot that is not in hand" },
-  use0: { label: "Use bag item 1", keys: ["Digit3"], touch: "Tap bag slot 1" },
-  use1: { label: "Use bag item 2", keys: ["Digit4"], touch: "Tap bag slot 2" },
-  use2: { label: "Use bag item 3", keys: ["Digit5"], touch: "Tap bag slot 3" },
-  use3: { label: "Use bag item 4", keys: ["Digit6"], touch: "Tap bag slot 4" },
-  dropActive: { label: "Drop the gun in hand", keys: ["KeyG"], touch: "Hold a slot, tap Drop" },
+  swapGuns: {
+    label: "Swap guns",
+    short: "swap",
+    keys: ["KeyQ"],
+    touch: "Tap the gun slot that is not in hand",
+  },
+  heal: { label: "Use a bandage", short: "heal", keys: ["KeyH"], touch: "Tap the bandage slot" },
+  dropActive: {
+    label: "Drop the gun in hand",
+    short: "drop",
+    keys: ["KeyG"],
+    touch: "Hold a slot, tap Drop",
+  },
   hopOff: { label: "Hop off the card", keys: ["Space"], touch: "Hop off button (while gliding)" },
 };
 
@@ -59,7 +72,7 @@ export const ACTION_BINDINGS: Record<Action["type"], readonly CommandId[]> = {
   melee: ["melee"],
   pickUp: ["pickUpNearest"],
   swap: ["selectGun0", "selectGun1", "swapGuns"],
-  use: ["use0", "use1", "use2", "use3"],
+  use: ["heal"],
   drop: ["dropActive"],
   hopOff: ["hopOff"],
 };
@@ -76,11 +89,11 @@ export const HELD_BINDINGS: Record<keyof Controls, HeldBinding> = {
   x: { desktop: "A / D or left / right arrow", touch: "Left stick, sideways" },
   y: { desktop: "W / S or up / down arrow", touch: "Left stick, up and down" },
   aim: { desktop: "Mouse position", touch: "Right stick direction" },
-  fire: { desktop: "Hold the left mouse button", touch: "Right stick pulled past 70%" },
+  fire: { desktop: "Hold the left mouse button", touch: "Right stick pulled past 60%" },
 };
 
 /** Fraction of the right stick's radius past which it fires. */
-export const FIRE_PULL = 0.7;
+export const FIRE_PULL = 0.6;
 
 const KEY_TO_COMMAND = new Map<string, CommandId>();
 for (const [id, b] of Object.entries(COMMANDS) as [CommandId, Binding][]) {
@@ -90,6 +103,53 @@ for (const [id, b] of Object.entries(COMMANDS) as [CommandId, Binding][]) {
 /** The command a key press raises, or null. */
 export function commandForKey(code: string): CommandId | null {
   return KEY_TO_COMMAND.get(code) ?? null;
+}
+
+/** A key code as the player reads it: "KeyE" is "E", "Digit1" is "1". */
+export function keyLabel(code: string): string {
+  if (code.startsWith("Key")) return code.slice(3);
+  if (code.startsWith("Digit")) return code.slice(5);
+  return code;
+}
+
+/** The key that raises a command, as a label, or undefined. */
+export function commandKey(id: CommandId): string | undefined {
+  const k = COMMANDS[id].keys[0];
+  return k ? keyLabel(k) : undefined;
+}
+
+/** The slot a number or letter key chooses: gun 1, gun 2, bandages. Melee has no key. */
+const SLOT_COMMAND: Partial<Record<0 | 1 | 2 | 3, CommandId>> = {
+  0: "selectGun0",
+  1: "selectGun1",
+  3: "heal",
+};
+
+/** The key label shown on a slot, or undefined when the slot has none. */
+export function slotKey(slot: 0 | 1 | 2 | 3): string | undefined {
+  const id = SLOT_COMMAND[slot];
+  return id ? commandKey(id) : undefined;
+}
+
+/** The order of the desktop hint line. */
+const HELP_ORDER: readonly CommandId[] = [
+  "pickUpNearest",
+  "reload",
+  "melee",
+  "swapGuns",
+  "dropActive",
+  "heal",
+];
+
+/** "E pick up · R reload · F melee · Q swap · G drop · H heal", built from the table above. */
+export function helpLine(): string {
+  const parts: string[] = [];
+  for (const id of HELP_ORDER) {
+    const key = commandKey(id);
+    const short = COMMANDS[id].short;
+    if (key && short) parts.push(`${key} ${short}`);
+  }
+  return parts.join(" · ");
 }
 
 /** Move keys: [code, dx, dy]. */

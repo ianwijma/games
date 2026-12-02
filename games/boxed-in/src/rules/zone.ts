@@ -4,13 +4,13 @@
  * (armour does not help). After the last shrink the lid is closed completely, nobody is inside,
  * and everyone left keeps taking damage until one remains.
  *
- * The whole schedule runs from tick 0 of the round: about 4.5 minutes, then a few seconds of
- * closed-lid damage.
+ * The schedule starts after the drop-in glide plus a grace period (`lid.at`), then runs about
+ * 7 minutes at normal speed (`lid.k` scales its time), then a few seconds of closed-lid damage.
  */
 import type { Random } from "@games/game";
 import type { RealtimeContext } from "@games/realtime";
 import { type Event, type State, TICK_RATE } from "./types";
-import { mapOf, pl, q3, q4 } from "./world";
+import { isFree, mapOf, pl, q3, q4 } from "./world";
 
 type Ctx = RealtimeContext<Event>;
 
@@ -25,13 +25,21 @@ export interface LidStage {
   frac: number;
 }
 
+/** The "normal" schedule. The room setting scales its time (never its damage) by `LID_K`. */
 export const LID_STAGES: readonly LidStage[] = [
-  { warn: 45, shrink: 30, dps: 2, frac: 0.65 },
-  { warn: 30, shrink: 25, dps: 4, frac: 0.6 },
-  { warn: 25, shrink: 25, dps: 7, frac: 0.55 },
-  { warn: 20, shrink: 20, dps: 11, frac: 0.5 },
-  { warn: 15, shrink: 20, dps: 16, frac: 0 },
+  { warn: 60, shrink: 60, dps: 2, frac: 0.65 },
+  { warn: 45, shrink: 50, dps: 4, frac: 0.6 },
+  { warn: 40, shrink: 40, dps: 6, frac: 0.55 },
+  { warn: 30, shrink: 35, dps: 9, frac: 0.5 },
+  { warn: 25, shrink: 30, dps: 14, frac: 0 },
 ];
+
+export type LidSpeed = "slow" | "normal" | "fast";
+export const LID_SPEEDS: readonly LidSpeed[] = ["slow", "normal", "fast"];
+/** Time factor per setting: the schedule's seconds are multiplied by this. */
+export const LID_K: Record<LidSpeed, number> = { slow: 1.4, normal: 1, fast: 0.65 };
+/** Real seconds after the drop-in glide before the schedule starts (not scaled by `LID_K`). */
+export const LID_GRACE_S: Record<LidSpeed, number> = { slow: 45, normal: 30, fast: 15 };
 /** Damage a second everywhere once the lid is closed. */
 export const CLOSED_DPS = 25;
 
@@ -77,11 +85,50 @@ export function buildLid(state: Pick<State, "map">, random: Random): number[][] 
     const [x0, y0, x1, y1] = rects[rects.length - 1] as number[];
     const w = ((x1 as number) - (x0 as number)) * s.frac;
     const h = ((y1 as number) - (y0 as number)) * s.frac;
-    const nx = (x0 as number) + random.next() * ((x1 as number) - (x0 as number) - w);
-    const ny = (y0 as number) + random.next() * ((y1 as number) - (y0 as number) - h);
+    const spanX = (x1 as number) - (x0 as number) - w;
+    const spanY = (y1 as number) - (y0 as number) - h;
+    let nx = 0;
+    let ny = 0;
+    let found = false;
+    // A token can stand at the centre of the rectangle as stored (rounded).
+    const centreFree = (px: number, py: number): boolean =>
+      onBoard(map, (q3(px) + q3(px + w)) / 2, (q3(py) + q3(py + h)) / 2);
+    // The opening's centre must be on the board (the outline is not a rectangle).
+    for (let tries = 0; tries < 8 && !found; tries++) {
+      nx = (x0 as number) + random.next() * spanX;
+      ny = (y0 as number) + random.next() * spanY;
+      found = centreFree(nx, ny);
+    }
+    if (!found) {
+      // Town centres, nearest to the last try first, kept inside the previous rectangle. A town
+      // centre pulled in by the clamp must still be free where the opening ends up.
+      const cx = nx + w / 2;
+      const cy = ny + h / 2;
+      const towns = map.towns
+        .filter((t) => onBoard(map, t.x, t.y))
+        .sort((a, b) => Math.hypot(a.x - cx, a.y - cy) - Math.hypot(b.x - cx, b.y - cy));
+      for (const t of towns) {
+        const tx = Math.min(Math.max(t.x - w / 2, x0 as number), (x0 as number) + spanX);
+        const ty = Math.min(Math.max(t.y - h / 2, y0 as number), (y0 as number) + spanY);
+        if (!centreFree(tx, ty)) continue;
+        nx = tx;
+        ny = ty;
+        found = true;
+        break;
+      }
+      if (!found) {
+        // The previous opening's centre (verified, or the board's) stays the centre.
+        nx = ((x0 as number) + (x1 as number)) / 2 - w / 2;
+        ny = ((y0 as number) + (y1 as number)) / 2 - h / 2;
+      }
+    }
     rects.push([q3(nx), q3(ny), q3(nx + w), q3(ny + h)]);
   }
   return rects;
+}
+
+function onBoard(map: ReturnType<typeof mapOf>, x: number, y: number): boolean {
+  return isFree(map, x, y);
 }
 
 export interface LidNow {
@@ -91,22 +138,31 @@ export interface LidNow {
   dps: number;
 }
 
-/** Where the lid is at `tick`, given the state's rectangles. Also used by the client to draw it. */
-export function lidAt(rects: readonly number[][], realTick: number, pace = 1): LidNow {
-  const tick = realTick * pace;
+/**
+ * Where the lid is at `tick`, given the state's rectangles, the time factor `k` and the start tick
+ * `at`. Before `at` it is phase 0: full board, no damage. Also used by the client to draw it.
+ */
+export function lidAt(
+  rects: readonly number[][],
+  realTick: number,
+  pace = 1,
+  k = 1,
+  at = 0,
+): LidNow {
+  const tick = (Math.max(0, realTick - at) / k) * pace;
   let i = 0;
   while (i < LID_PHASES.length - 1 && tick >= (LID_PHASES[i] as LidPhase).end) i++;
   const ph = LID_PHASES[i] as LidPhase;
-  const at = (k: number) => (rects[k] ?? rects[0] ?? [0, 0, 0, 0]) as number[];
+  const rectAt = (n: number) => (rects[n] ?? rects[0] ?? [0, 0, 0, 0]) as number[];
   let rect: number[];
   if (ph.kind === "closed") {
-    rect = at(LID_STAGES.length);
+    rect = rectAt(LID_STAGES.length);
   } else if (ph.kind === "warn") {
-    rect = at(ph.stage - 1);
+    rect = rectAt(ph.stage - 1);
   } else {
     const f = Math.max(0, Math.min(1, (tick - ph.start) / (ph.end - ph.start)));
-    const a = at(ph.stage - 1);
-    const b = at(ph.stage);
+    const a = rectAt(ph.stage - 1);
+    const b = rectAt(ph.stage);
     rect = a.map((v, k) => v + ((b[k] as number) - v) * f);
   }
   return {
@@ -128,8 +184,9 @@ export function insideLid(rect: readonly number[], x: number, y: number): boolea
 
 /** One tick of the lid: phase change event and damage outside it. */
 export function stepZone(state: State, ctx: Ctx): void {
+  if (state.lid.off) return;
   const pace = state.lid.pace ?? 1;
-  const now = lidAt(state.lid.r, ctx.tick, pace);
+  const now = lidAt(state.lid.r, ctx.tick, pace, state.lid.k, state.lid.at);
   if (now.phase !== state.lid.n) {
     state.lid.n = now.phase;
     ctx.emit({ t: "lid", stage: now.phase });

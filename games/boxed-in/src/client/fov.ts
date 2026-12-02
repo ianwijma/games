@@ -23,6 +23,8 @@ export const FOV = {
   /** The Longshot: longer and narrower. */
   longshotRange: 30,
   longshotHalf: 0.3,
+  /** "Full view": at least this close counts as seen; the real bound is the screen's (see `createViewer`). */
+  fullRange: 24,
 } as const;
 
 /** Gun kind code of the Longshot (index into the rules' gun table). */
@@ -45,6 +47,8 @@ export interface Viewer {
   readonly near: number;
   readonly range: number;
   readonly half: number;
+  /** Full view: everything is seen and nothing is fogged. */
+  readonly full: boolean;
   /** True when `point`, or any part of a circle of `radius` around it, is seen. */
   canSee(point: ViewPoint, radius?: number): boolean;
   /** Same without allocating a point. */
@@ -111,6 +115,13 @@ export function createViewer(
   pos: ViewPoint,
   aim: number,
   weapon?: ViewerWeapon,
+  /** The "Full view" room setting: nothing is hidden, so there is no fog. */
+  full = false,
+  /**
+   * Full view: how far the screen reaches left/right and up/down of the viewer (world units).
+   * Without it, everything within `FOV.fullRange` counts.
+   */
+  screen?: { hw: number; hh: number },
 ): Viewer {
   const longshot = isLongshot(weapon);
   const range = longshot ? FOV.longshotRange : FOV.range;
@@ -224,6 +235,15 @@ export function createViewer(
     );
   }
 
+  /** Full view: exactly what the screen shows, walls or not (so the map shows no one off-screen). */
+  function seen(x: number, y: number, radius = 0): boolean {
+    if (full && screen) {
+      return Math.abs(x - px) <= screen.hw + radius && Math.abs(y - py) <= screen.hh + radius;
+    }
+    if (full) return Math.hypot(x - px, y - py) <= FOV.fullRange + radius;
+    return canSeeXY(x, y, radius);
+  }
+
   let cached: ViewPoint[] | null = null;
   function buildPolygon(): ViewPoint[] {
     const angles: number[] = [];
@@ -259,9 +279,11 @@ export function createViewer(
     near,
     range,
     half,
-    canSee: (point, radius = 0) => canSeeXY(point.x, point.y, radius),
-    canSeeXY,
+    full,
+    canSee: (point, radius = 0) => seen(point.x, point.y, radius),
+    canSeeXY: seen,
     get polygon() {
+      if (full) return [];
       if (!cached) cached = buildPolygon();
       return cached;
     },

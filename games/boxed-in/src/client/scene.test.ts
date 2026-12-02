@@ -1,8 +1,11 @@
 import type { RealtimeFrame } from "@games/realtime";
-import { describe, expect, it } from "vitest";
-import type { Event, Snapshot, State } from "../rules/types";
+import { describe, expect, it, test } from "vitest";
+import { snapshotOf } from "../rules/sync";
+import { type Event, type Snapshot, type State, TICK_RATE } from "../rules/types";
+import { LID_PHASES } from "../rules/zone";
 import { createRig } from "../testing";
 import type { Game } from "./accessors";
+import { lidChipText } from "./Hud";
 import { createSceneBuilder } from "./scene";
 
 /** A frame as the board gets it right after a restore: the round copy, no snapshot yet. */
@@ -27,6 +30,74 @@ function restoredFrame(state: State): RealtimeFrame<State, Snapshot, Event> {
     game,
   };
 }
+
+describe("lid countdown", () => {
+  test("one countdown runs from the grace period into the first warning without a jump", () => {
+    const r = createRig(2);
+    const at = r.state.lid.at;
+    const warnMs =
+      (LID_PHASES[0]?.end ?? 0) * (r.state.lid.k / (r.state.lid.pace ?? 1)) * (1000 / TICK_RATE);
+    const at0 = (tick: number) => {
+      const base = restoredFrame(r.state);
+      const rec = { tick, at: 0, acks: [0, 0], snapshot: snapshotOf(r.state, r.scratch) };
+      const frame: RealtimeFrame<State, Snapshot, Event> = {
+        ...base,
+        restored: false,
+        latest: rec,
+        shown: { from: rec, to: rec, frac: 0 },
+      };
+      return createSceneBuilder().build(frame, { ownSeat: 0, viewSeat: 0 }).lid;
+    };
+    const text = (ms: number) => {
+      const s = Math.ceil(Math.round(ms) / 1000);
+      return `Lid closes in ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+    };
+    // At the start: grace plus the whole first warning.
+    const start = at0(0);
+    expect(start?.kind).toBe("warn");
+    expect(start?.warnLeftMs).toBeCloseTo((at * 1000) / TICK_RATE + warnMs, 3);
+    expect(lidChipText(start)).toBe(text((at * 1000) / TICK_RATE + warnMs));
+    // At the handover (grace over) the whole first warning is left, one tick on from the last
+    // grace tick: no jump, no restart.
+    const before = at0(at - 1);
+    const after = at0(at);
+    expect(after?.warnLeftMs).toBeCloseTo(warnMs, 3);
+    expect((before?.warnLeftMs ?? 0) - (after?.warnLeftMs ?? 0)).toBeCloseTo(1000 / TICK_RATE, 3);
+    expect(lidChipText(after)).toBe(text(warnMs));
+  });
+});
+
+describe("scene own position", () => {
+  test("ownPos drives the own token, the viewer and the camera instead of predicted", () => {
+    const r = createRig(2);
+    r.place(0, 10, 10, 0);
+    r.place(1, 70, 70);
+    const base = restoredFrame(r.state);
+    const snap = snapshotOf(r.state, r.scratch);
+    const rec = { tick: 1, at: 0, acks: [0, 0], snapshot: snap };
+    const frame: RealtimeFrame<State, Snapshot, Event> = {
+      ...base,
+      restored: false,
+      latest: rec,
+      shown: { from: rec, to: rec, frac: 0 },
+      predicted: { x: 10.4, y: 10 },
+    };
+    const input = { ownSeat: 0, viewSeat: 0 };
+    const b = createSceneBuilder();
+    const raw = b.build(frame, input);
+    expect(raw.tokens.find((t) => t.self)?.x).toBeCloseTo(10.4);
+    expect(raw.cam.x).toBeCloseTo(10.4);
+
+    const s = createSceneBuilder().build(frame, { ...input, ownPos: { x: 10.25, y: 10.1 } });
+    const own = s.tokens.find((t) => t.self);
+    expect(own?.x).toBeCloseTo(10.25);
+    expect(own?.y).toBeCloseTo(10.1);
+    expect(s.cam.x).toBeCloseTo(10.25);
+    expect(s.cam.y).toBeCloseTo(10.1);
+    expect(s.viewer?.pos.x).toBeCloseTo(10.25);
+    expect(s.viewer?.pos.y).toBeCloseTo(10.1);
+  });
+});
 
 describe("scene after a restore, before the first snapshot", () => {
   const rig = () => {

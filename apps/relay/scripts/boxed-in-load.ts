@@ -93,7 +93,8 @@ function largestGame(): Gate[] {
     ];
     p.melee = 6;
     p.bag = true;
-    p.items = [12, 12, 12, 12];
+    p.heals = 6;
+    p.healAt = 99999;
     p.ammo = 150;
     p.reloadAt = 99999;
     p.nextFire = 99999;
@@ -161,7 +162,8 @@ function largestGame(): Gate[] {
           slot: 1,
           melee: 6,
           bag: true,
-          items: [12, 12, 12, 12],
+          heals: 6,
+          healAt: 99999,
           ammo: 150,
           armour: 3,
         },

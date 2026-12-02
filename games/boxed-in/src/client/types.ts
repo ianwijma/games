@@ -88,6 +88,10 @@ export interface SceneLid {
   kind: "warn" | "shrink" | "closed";
   /** Milliseconds until a warning ends; 0 outside a warning. */
   warnLeftMs: number;
+  /** Milliseconds until the lid schedule starts (the grace period); 0 once it has. */
+  startsInMs: number;
+  /** The lid hurts anyone outside the opening in this phase. */
+  damaging: boolean;
 }
 
 export interface Scene {
@@ -106,11 +110,17 @@ export interface Scene {
   cam: { x: number; y: number };
   /** Visible tokens only (and always the viewer's own). Reused between builds. */
   tokens: SceneToken[];
+  /** Living players outside the view that the room's "Players on the map" setting shows on the minimap. */
+  radar: SceneToken[];
+  /** Everyone's maximum health in this round (health bars are drawn against it). */
+  maxHp: number;
   /** Visible bullets in flight. Reused between builds. */
   bullets: SceneBullet[];
   /** All loot of the round copy (the renderer culls by camera). Not copied. */
   loot: readonly LootEntry[];
   lid: SceneLid | null;
+  /** The card the player flipped to look at (drawn face up), or null. `since` is local ms. */
+  selectedLoot: { id: number; since: number } | null;
   /** Everything that happened since the previous build. Reused between builds. */
   events: FxEvent[];
   /** Players still in play. */

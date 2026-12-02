@@ -167,6 +167,11 @@ export function createSound(options: SoundOptions = {}): Sound {
           data[i] = (seed / 2147483648 - 1) * 0.9;
         }
       }
+      if (on && master) {
+        // Already running (every tap calls this): do not rebuild the master, that cuts off sounds.
+        if (ctx.state === "suspended") void ctx.resume();
+        return true;
+      }
       on = true;
       makeMaster();
       void ctx.resume();

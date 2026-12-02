@@ -66,13 +66,13 @@ export const GUNS: readonly GunSpec[] = [
     id: "dart-rifle",
     damage: 16,
     pellets: 1,
-    shotsPerSecond: 7,
-    cooldown: 4, // 7.5 a second
+    shotsPerSecond: 5,
+    cooldown: 6, // 5 a second
     speed: 50,
     spread: 0.05,
     range: 22,
     reloadTicks: 60, // 2.0 s
-    magazine: 24,
+    magazine: 20,
   },
   {
     id: "longshot",
@@ -114,13 +114,18 @@ export const ARMOUR_REDUCTION: readonly number[] = [0, 0.2, 0.35, 0.5];
 export const RULES = {
   health: 100,
   bandageHeal: 25,
+  /** Ticks a heal takes (1.5 s). */
+  healTicks: 45,
+  /** Bandages carried: without the dice bag, and with it. */
+  healCap: 3,
+  healCapBag: 6,
   ammoPerCard: 30,
   ammoCap: 150,
   /** Muzzle distance from the token centre, token widths. */
   muzzle: 0.6,
   maxBullets: 200,
   maxLoot: 400,
-  /** Walk over a card closer than this to pick up ammo, better armour or the bag. */
+  /** Walk over a card closer than this to pick up ammo, bandages, better armour or the bag. */
   autoPickupRadius: 1.0,
   /** A pickUp action works within this distance of the card. */
   pickupReach: 2.0,

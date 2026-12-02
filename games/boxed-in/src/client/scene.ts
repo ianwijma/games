@@ -14,6 +14,7 @@
  */
 import type { Muzzle, RealtimeFrame } from "@games/realtime";
 import { TICK_RATE } from "@games/realtime";
+import { DEFAULT_RULES, RADAR_NEAR, type RoundRules } from "../rules/config";
 import type { MapData } from "../rules/map";
 import { type Event, KIND, type LootEntry, type Snapshot, type State } from "../rules/types";
 import { GUNS } from "../rules/weapons";
@@ -22,11 +23,14 @@ import {
   type Game,
   gameAlive,
   gameAliveCount,
+  gameLidOff,
   gameLidPace,
   gameLidRects,
+  gameLidTiming,
   gameLoot,
   gameMap,
   gameOver,
+  gameRules,
   newSeatRow,
   readRow,
   readShots,
@@ -59,6 +63,18 @@ export interface SceneInput {
   names?: readonly string[];
   /** Your local aim in radians (the host's echo of it lags); else the snapshot's aim. */
   localAim?: number | null;
+  /**
+   * Your own smoothed position, drawn instead of `frame.predicted` for your token, vision cone and
+   * camera. Gameplay still uses the raw predicted position.
+   */
+  ownPos?: { x: number; y: number } | null;
+  /** The card flipped face up to look at, and since when (local ms). */
+  selectedLoot?: { id: number; since: number } | null;
+  /**
+   * "Full view" only: how far the screen reaches left/right and up/down of the viewer, in world
+   * units. Everything inside it counts as seen. Default: within `FOV.fullRange`.
+   */
+  viewRadius?: { hw: number; hh: number };
   /** Dev demo only: draw every token, fog or not. */
   seeAll?: boolean;
 }
@@ -148,14 +164,24 @@ export function createSceneBuilder(options: { anim?: Animator; sound?: Sound } =
     viewer: null,
     cam: { x: 0, y: 0 },
     tokens: [],
+    radar: [],
+    maxHp: 100,
     bullets: sceneBullets,
     loot: [],
     lid: null,
+    selectedLoot: null,
     events: [],
     alive: 0,
     fx: anim,
   };
-  const lid: SceneLid = { rect: [0, 0, 0, 0], next: null, kind: "warn", warnLeftMs: 0 };
+  const lid: SceneLid = {
+    rect: [0, 0, 0, 0],
+    next: null,
+    kind: "warn",
+    warnLeftMs: 0,
+    startsInMs: 0,
+    damaging: false,
+  };
 
   function reset(): void {
     bullets.length = 0;
@@ -227,21 +253,43 @@ export function createSceneBuilder(options: { anim?: Animator; sound?: Sound } =
     }
   }
 
+  /**
+   * "Players on the map": the minimap also shows living players the viewer cannot see, those within
+   * `RADAR_NEAR` tokens ("near") or all of them ("all"). Every snapshot already carries every seat's
+   * position, so this is only a choice of what to draw.
+   */
+  function fillRadar(rules: RoundRules, viewSeat: number | null): void {
+    if (rules.radar === "off" || viewSeat === null) return;
+    const me = all[viewSeat];
+    if (!me || !present[viewSeat]) return;
+    for (let seat = 0; seat < MAX_SEATS; seat++) {
+      const t = all[seat] as SceneToken;
+      if (seat === viewSeat || !present[seat] || !t.alive || scene.tokens.includes(t)) continue;
+      if (rules.radar === "near" && Math.hypot(t.x - me.x, t.y - me.y) > RADAR_NEAR) continue;
+      scene.radar.push(t);
+    }
+  }
+
   function build(frame: RealtimeFrame<State, Snapshot, Event>, input: SceneInput): Scene {
     const now = frame.now;
     if (frame.restored) reset();
     scene.now = now;
     scene.events.length = 0;
     scene.tokens.length = 0;
+    scene.radar.length = 0;
     sceneBullets.length = 0;
     scene.viewer = null;
     scene.viewerSeat = null;
     scene.following = false;
     scene.lid = null;
     scene.loot = [];
+    scene.selectedLoot = input.selectedLoot ?? null;
 
     const game: Game | null = frame.game;
     const latest = frame.latest;
+    const rules = game ? gameRules(game) : DEFAULT_RULES;
+    const fullView = rules.vision === "full";
+    scene.maxHp = rules.maxHp;
     if (game && !latest) {
       // No snapshots yet: the round copy's last known frame (a reload at the results screen, or a
       // restore during play, which clears the snapshots until the next one arrives).
@@ -259,7 +307,14 @@ export function createSceneBuilder(options: { anim?: Animator; sound?: Sound } =
         const vp = ps[vSeat];
         if (vp?.alive) {
           const vg = vp.guns[vp.slot];
-          fallbackViewer = createViewer(map, { x: vp.x, y: vp.y }, vp.aim, vg ? vg[0] : -1);
+          fallbackViewer = createViewer(
+            map,
+            { x: vp.x, y: vp.y },
+            vp.aim,
+            vg ? vg[0] : -1,
+            fullView,
+            input.viewRadius,
+          );
           scene.viewer = fallbackViewer;
           scene.viewerSeat = vSeat;
           scene.following = vSeat !== input.ownSeat;
@@ -267,6 +322,8 @@ export function createSceneBuilder(options: { anim?: Animator; sound?: Sound } =
           scene.cam.y = vp.y;
         }
       }
+      // Seats left over from a bigger earlier round are not in this one.
+      for (let seat = ps.length; seat < MAX_SEATS; seat++) present[seat] = false;
       for (let seat = 0; seat < Math.min(MAX_SEATS, ps.length); seat++) {
         const p = ps[seat];
         if (!p) continue;
@@ -304,6 +361,7 @@ export function createSceneBuilder(options: { anim?: Animator; sound?: Sound } =
       }
       scene.loot = gameLoot(game);
       scene.alive = gameAliveCount(game);
+      fillRadar(rules, vSeat);
       anim.update(scene, now);
       return scene;
     }
@@ -367,9 +425,11 @@ export function createSceneBuilder(options: { anim?: Animator; sound?: Sound } =
     // Your own token is where you predict it, and faces where you aim.
     const own = input.ownSeat !== null ? all[input.ownSeat] : undefined;
     if (own && input.ownSeat !== null && present[input.ownSeat] && own.alive) {
-      if (frame.predicted && !own.gliding) {
-        own.x = frame.predicted.x;
-        own.y = frame.predicted.y;
+      // `ownPos` is the smoothed position (client/smooth.ts): token, cone and camera share it.
+      const at = input.ownPos ?? frame.predicted;
+      if (at && !own.gliding) {
+        own.x = at.x;
+        own.y = at.y;
       }
       if (typeof input.localAim === "number" && Number.isFinite(input.localAim)) {
         own.aim = input.localAim;
@@ -381,7 +441,7 @@ export function createSceneBuilder(options: { anim?: Animator; sound?: Sound } =
     const vt = vs !== null ? all[vs] : undefined;
     let viewer: Viewer | null = null;
     if (vs !== null && vt && present[vs]) {
-      viewer = createViewer(map, { x: vt.x, y: vt.y }, vt.aim, vt.gun);
+      viewer = createViewer(map, { x: vt.x, y: vt.y }, vt.aim, vt.gun, fullView, input.viewRadius);
       scene.viewer = viewer;
       scene.viewerSeat = vs;
       scene.following = vs !== input.ownSeat;
@@ -406,6 +466,7 @@ export function createSceneBuilder(options: { anim?: Animator; sound?: Sound } =
           scene.tokens.push(t);
         }
       }
+      fillRadar(rules, vs);
     }
 
     // -- shots and swings from snapshots ------------------------------------
@@ -541,8 +602,11 @@ export function createSceneBuilder(options: { anim?: Animator; sound?: Sound } =
       lootSize = loot.length;
     }
     const rects = gameLidRects(game);
-    if (rects.length > 0) {
-      const l = lidAt(rects, shownTick, gameLidPace(game));
+    // Lid off: no rectangles, so no lid on screen, no countdown chip and no warnings.
+    if (rects.length > 0 && !gameLidOff(game)) {
+      const pace = gameLidPace(game);
+      const { k, at } = gameLidTiming(game);
+      const l = lidAt(rects, shownTick, pace, k, at);
       const ph = LID_PHASES[l.phase];
       lid.rect = l.rect;
       lid.kind = ph?.kind ?? "closed";
@@ -550,8 +614,13 @@ export function createSceneBuilder(options: { anim?: Animator; sound?: Sound } =
       lid.next = target
         ? [target[0] as number, target[1] as number, target[2] as number, target[3] as number]
         : null;
+      // Phase times are in schedule time; real ticks = phase end * k / pace + at.
       lid.warnLeftMs =
-        ph?.kind === "warn" ? Math.max(0, ((ph.end - shownTick) / TICK_RATE) * 1000) : 0;
+        ph?.kind === "warn"
+          ? Math.max(0, (((ph.end * k) / pace + at - shownTick) / TICK_RATE) * 1000)
+          : 0;
+      lid.startsInMs = Math.max(0, ((at - shownTick) / TICK_RATE) * 1000);
+      lid.damaging = (ph?.dps ?? 0) > 0;
       scene.lid = lid;
     }
     scene.alive = gameAliveCount(game);

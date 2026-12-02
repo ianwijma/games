@@ -1,9 +1,22 @@
 import { describe, expect, test } from "vitest";
 import { parseAction } from "../rules/parse";
 import { type Action, KIND, type SlotId } from "../rules/types";
-import { type Card, type Kit, tapCard, tapSlot } from "./actions";
+import {
+  CARD_IDLE_MS,
+  type Card,
+  cardPress,
+  commandAction,
+  type Kit,
+  koSlipText,
+  ordinal,
+  refusalText,
+  type Selected,
+  slotHint,
+  tapCard,
+  tapSlot,
+} from "./actions";
 import { assistAim } from "./assist";
-import { ACTION_BINDINGS, COMMANDS, HELD_BINDINGS } from "./bindings";
+import { ACTION_BINDINGS, COMMANDS, HELD_BINDINGS, helpLine, slotKey } from "./bindings";
 import { createPress, type PressTimers } from "./press";
 
 /** One valid sample of every action type the rules accept. */
@@ -12,7 +25,7 @@ const SAMPLES: Action[] = [
   { type: "melee" },
   { type: "pickUp", loot: 1, slot: 0 },
   { type: "swap", a: 0, b: 1 },
-  { type: "use", slot: 0 },
+  { type: "use" },
   { type: "drop", slot: 0 },
   { type: "hopOff" },
 ];
@@ -106,7 +119,7 @@ const kit: Kit = {
   slot: 0,
   melee: KIND.flick,
   bag: true,
-  items: [KIND.bandage, null, null, null],
+  heals: 2,
 };
 
 describe("inventory taps", () => {
@@ -115,23 +128,19 @@ describe("inventory taps", () => {
     expect(tapCard(card)).toBeNull();
     expect(tapSlot(1, card, kit)).toEqual({ type: "pickUp", loot: 42, slot: 1 });
     expect(tapSlot(0, card, kit)).toEqual({ type: "pickUp", loot: 42, slot: 0 });
-    // A gun does not go into the melee or bag slots.
-    for (const s of [2, 3, 4] as SlotId[]) expect(tapSlot(s, card, kit)).toBeNull();
+    // A gun does not go into the melee or bandage slots.
+    for (const s of [2, 3] as SlotId[]) expect(tapSlot(s, card, kit)).toBeNull();
   });
 
-  test("a bandage card goes into a bag slot only, and a no-slot card is taken at once", () => {
-    expect(tapSlot(3, { id: 7, kind: KIND.bandage }, kit)).toEqual({
-      type: "pickUp",
-      loot: 7,
-      slot: 3,
-    });
-    expect(tapSlot(0, { id: 7, kind: KIND.bandage }, kit)).toBeNull();
+  test("a bandage card needs no slot: tapping it picks it up at once", () => {
+    expect(tapCard({ id: 7, kind: KIND.bandage })).toEqual({ type: "pickUp", loot: 7, slot: 0 });
+    expect(tapSlot(3, { id: 7, kind: KIND.bandage }, kit)).toBeNull();
     expect(tapCard({ id: 9, kind: KIND.ammo })).toEqual({ type: "pickUp", loot: 9, slot: 0 });
   });
 
-  test("tapping a bag item uses it; tapping a gun not in hand makes it active", () => {
-    expect(tapSlot(3, null, kit)).toEqual({ type: "use", slot: 0 });
-    expect(tapSlot(4, null, kit)).toBeNull();
+  test("tapping the bandage slot heals; tapping a gun not in hand makes it active", () => {
+    expect(tapSlot(3, null, kit)).toEqual({ type: "use" });
+    expect(commandAction("heal", kit, null)).toEqual({ type: "use" });
     const two: Kit = {
       ...kit,
       guns: [
@@ -141,6 +150,169 @@ describe("inventory taps", () => {
     };
     expect(tapSlot(1, null, two)).toEqual({ type: "swap", a: 1, b: 1 });
     expect(tapSlot(0, null, two)).toBeNull();
+  });
+});
+
+describe("looking at a card before taking it", () => {
+  const gun: Card = { id: 42, kind: 3 };
+  const both: Kit = {
+    ...kit,
+    guns: [
+      [0, 12],
+      [1, 30],
+    ],
+    slot: 1,
+  };
+  const flipped = (c: Card, since: number): Selected => ({ ...c, since });
+
+  test("the first press on a gun or rulebook flips it", () => {
+    expect(cardPress(null, gun, kit, 1000)).toEqual({ type: "select" });
+    expect(cardPress(null, { id: 5, kind: KIND.rulebook }, kit, 1000)).toEqual({ type: "select" });
+    // Another card flipped before: this one is only looked at.
+    expect(cardPress(flipped({ id: 7, kind: 2 }, 900), gun, kit, 1000)).toEqual({
+      type: "select",
+    });
+  });
+
+  test("the second press on the same card takes it into the first empty gun slot", () => {
+    expect(cardPress(flipped(gun, 1000), gun, kit, 2000)).toEqual({ type: "take", slot: 1 });
+    expect(cardPress(flipped(gun, 1000), gun, { ...kit, guns: [null, [1, 30]] }, 2000)).toEqual({
+      type: "take",
+      slot: 0,
+    });
+    const book: Card = { id: 5, kind: KIND.rulebook };
+    expect(cardPress(flipped(book, 1000), book, kit, 2000)).toEqual({ type: "take", slot: 2 });
+  });
+
+  test("with both gun slots full the second press swaps the gun in hand", () => {
+    expect(cardPress(flipped(gun, 1000), gun, both, 2000)).toEqual({ type: "take", slot: 1 });
+  });
+
+  test("a flipped card that sat too long is flipped again, not taken", () => {
+    expect(cardPress(flipped(gun, 1000), gun, kit, 1000 + CARD_IDLE_MS)).toEqual({
+      type: "take",
+      slot: 1,
+    });
+    expect(cardPress(flipped(gun, 1000), gun, kit, 1001 + CARD_IDLE_MS)).toEqual({
+      type: "select",
+    });
+  });
+
+  test("a press on nothing deselects; cards without a slot choice are taken at once", () => {
+    expect(cardPress(flipped(gun, 1000), null, kit, 1500)).toEqual({ type: "deselect" });
+    expect(cardPress(null, { id: 9, kind: KIND.ammo }, kit, 0)).toEqual({ type: "take", slot: 0 });
+    expect(cardPress(null, { id: 7, kind: KIND.bandage }, kit, 0)).toEqual({
+      type: "take",
+      slot: 0,
+    });
+  });
+
+  test("keys 1 and 2 put a flipped gun into that slot; without a card they pick the gun", () => {
+    expect(commandAction("selectGun1", kit, null, gun)).toEqual({
+      type: "pickUp",
+      loot: 42,
+      slot: 1,
+    });
+    expect(commandAction("selectGun0", both, null, gun)).toEqual({
+      type: "pickUp",
+      loot: 42,
+      slot: 0,
+    });
+    // A flipped rulebook has no gun slot: the key keeps its usual meaning.
+    expect(commandAction("selectGun0", both, null, { id: 5, kind: KIND.rulebook })).toEqual({
+      type: "swap",
+      a: 0,
+      b: 0,
+    });
+    expect(commandAction("selectGun0", both, null)).toEqual({ type: "swap", a: 0, b: 0 });
+    expect(commandAction("selectGun1", both, null)).toBeNull();
+  });
+});
+
+describe("slot hints", () => {
+  const full: Kit = {
+    ...kit,
+    guns: [
+      [0, 12],
+      [1, 30],
+    ],
+    slot: 1,
+  };
+
+  test("name the slot a card goes in", () => {
+    expect(slotHint(3, kit)).toBe("Guns go in Gun 1 or Gun 2");
+    expect(slotHint(KIND.rulebook, kit)).toBe("The rulebook goes in Melee");
+    expect(slotHint(KIND.rulebook, full, true)).toBe("The rulebook goes in Melee");
+  });
+
+  test("with both gun slots full, say which gun a swap takes out", () => {
+    expect(slotHint(3, full)).toBe("Click again to swap for your Popper");
+    expect(slotHint(3, full, true)).toBe("Tap again to swap for your Popper");
+    expect(slotHint(3, { ...full, slot: 0 }, true)).toBe("Tap again to swap for your Pea Pistol");
+  });
+
+  test("cards that need no slot have no hint", () => {
+    expect(slotHint(KIND.ammo, kit)).toBeNull();
+    expect(slotHint(KIND.bandage, kit)).toBeNull();
+  });
+});
+
+describe("refusal text", () => {
+  test("a refusal without a message gets a line for its action", () => {
+    expect(refusalText({ type: "reload" }, undefined)).toEqual({
+      text: "Nothing to reload",
+      hint: true,
+    });
+    expect(refusalText({ type: "use" }, "").text).toBe("Cannot use a bandage now");
+    expect(refusalText({ type: "pickUp", loot: 1, slot: 0 }, undefined).text).toBe(
+      "Cannot take that card",
+    );
+  });
+
+  test("advice is a hint, a plain failure is an error", () => {
+    const pick: Action = { type: "pickUp", loot: 1, slot: 0 };
+    expect(refusalText(pick, "Guns go in Gun 1 or Gun 2")).toEqual({
+      text: "Guns go in Gun 1 or Gun 2",
+      hint: true,
+    });
+    expect(refusalText(pick, "Too far away").hint).toBe(false);
+    expect(refusalText(pick, "That card is gone").hint).toBe(false);
+  });
+});
+
+describe("desktop key hints", () => {
+  test("the hint line comes from the bindings table", () => {
+    expect(helpLine()).toBe("E pick up · R reload · F melee · Q swap · G drop · H heal");
+  });
+
+  test("slots show their keys; melee has none", () => {
+    expect(slotKey(0)).toBe("1");
+    expect(slotKey(1)).toBe("2");
+    expect(slotKey(2)).toBeUndefined();
+    expect(slotKey(3)).toBe("H");
+  });
+});
+
+describe("knock-out slip", () => {
+  test("names the place and the player count", () => {
+    expect(koSlipText(7, 12)).toBe("Knocked out · 7th of 12");
+    expect(koSlipText(2, 4)).toBe("Knocked out · 2nd of 4");
+  });
+
+  test("ordinals", () => {
+    expect([1, 2, 3, 4, 11, 12, 13, 21, 22, 23, 101].map(ordinal)).toEqual([
+      "1st",
+      "2nd",
+      "3rd",
+      "4th",
+      "11th",
+      "12th",
+      "13th",
+      "21st",
+      "22nd",
+      "23rd",
+      "101st",
+    ]);
   });
 });
 

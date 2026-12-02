@@ -1,7 +1,7 @@
 "use client";
 import { useSound } from "./sound";
 
-/** The shared sound switch, shown in every game's lobby under "On this device". Off by default. */
+/** The shared sound switch, shown in every game's lobby under "On this device". On by default. */
 export function SoundToggle() {
   const [on, setOn] = useSound();
   return (

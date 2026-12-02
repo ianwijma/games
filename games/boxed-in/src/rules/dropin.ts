@@ -21,6 +21,36 @@ export function planGlide(state: State, random: Random): void {
   state.glideTicks = Math.max(1, Math.ceil((len / RULES.glideSpeed) * TICK_RATE));
 }
 
+/**
+ * Drop-in "ground": nobody glides. Every token starts landed on a random free spot of the board,
+ * as far from the others as the board allows (the wanted distance halves after 100 failed tries).
+ * Deterministic from `random`. Tokens face the middle of the board.
+ */
+export function planGround(state: State, random: Random): void {
+  const map = mapOf(state);
+  const placed: [number, number][] = [];
+  let sep = 16;
+  for (let seat = 0; seat < state.players.length; seat++) {
+    const p = pl(state, seat);
+    let spot: [number, number] | null = null;
+    let last: [number, number] = [map.width / 2, map.height / 2];
+    for (let attempt = 1; attempt <= 500 && !spot; attempt++) {
+      if (attempt % 100 === 0) sep = Math.max(2, sep / 2);
+      const x = q3(random.next() * map.width);
+      const y = q3(random.next() * map.height);
+      last = [x, y];
+      if (!isFree(map, x, y)) continue;
+      if (placed.every(([px, py]) => Math.hypot(px - x, py - y) >= sep)) spot = [x, y];
+    }
+    // Nothing fit: the nearest free spot that is not on top of a token already down.
+    spot ??= freeSpot(state, last[0], last[1], seat);
+    [p.x, p.y] = spot;
+    p.gliding = false;
+    p.aim = q3(Math.atan2(map.height / 2 - p.y, map.width / 2 - p.x));
+    placed.push(spot);
+  }
+}
+
 /** Where a seat's card is at `tick` (before landing). */
 export function glidePos(state: State, seat: number, tick: number): [number, number] {
   const [fx, fy, tx, ty] = state.path;

@@ -138,7 +138,7 @@ are plain fields; `validateConfig` is optional. The hooks:
 When `frame.restored` is true, clear every effect, smoothing and animation. Never put frames
 in React state. The shell mounts the board with its own handle and ends it on unmount; do not
 create a session yourself. Sound: read `useSound()` from `@games/react`; play nothing while it
-is off. The shell shows the toggle in the lobby.
+is off (it is on by default; a stored choice wins). The shell shows the toggle in the lobby.
 
 ### Tests
 

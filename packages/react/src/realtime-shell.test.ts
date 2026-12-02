@@ -169,26 +169,28 @@ test("7: with storage blocked and no answer, leave does not claim to be done", a
   expect(relay.opened).toHaveLength(0);
 });
 
-test("the sound switch is off by default and keeps its value", () => {
+test("the sound switch is on by default and keeps its value", () => {
   const backing = new Map<string, string>();
   const area = () => ({
     getItem: (key: string) => backing.get(key) ?? null,
     setItem: (key: string, value: string) => void backing.set(key, value),
   });
   const first = createSoundStore(area);
-  expect(first.get()).toBe(false);
+  expect(first.get()).toBe(true);
   let calls = 0;
   first.subscribe(() => calls++);
-  first.set(true);
+  first.set(false);
   expect(calls).toBe(1);
-  expect(backing.get(SOUND_KEY)).toBe("1");
+  expect(backing.get(SOUND_KEY)).toBe("0");
   // A fresh page reads the stored value.
+  expect(createSoundStore(area).get()).toBe(false);
+  backing.set(SOUND_KEY, "1");
   expect(createSoundStore(area).get()).toBe(true);
-  // Blocked storage: off, and setting still works for the visit.
+  // Blocked storage: on, and setting still works for the visit.
   const blocked = createSoundStore(() => {
     throw new Error("blocked");
   });
-  expect(blocked.get()).toBe(false);
-  blocked.set(true);
   expect(blocked.get()).toBe(true);
+  blocked.set(false);
+  expect(blocked.get()).toBe(false);
 });

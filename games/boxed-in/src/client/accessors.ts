@@ -6,6 +6,7 @@
  * Everything is read defensively: a missing row or field gives a neutral value, never a throw.
  */
 import type { RoundState } from "@games/realtime";
+import { DEFAULT_RULES, type RoundRules } from "../rules/config";
 import type { MapData } from "../rules/map";
 import { FLAG, type LootEntry, type Snapshot, type State } from "../rules/types";
 import { mapById } from "../rules/world";
@@ -28,6 +29,8 @@ export interface SeatRow {
   alive: boolean;
   gliding: boolean;
   reloading: boolean;
+  /** A bandage is being applied. */
+  healing: boolean;
   /** Active gun kind code (0..4), or -1 for none. */
   gun: number;
   rulebook: boolean;
@@ -47,6 +50,7 @@ export function newSeatRow(): SeatRow {
     alive: false,
     gliding: false,
     reloading: false,
+    healing: false,
     gun: -1,
     rulebook: false,
     mag: null,
@@ -71,6 +75,7 @@ export function readRow(s: Snapshot, seat: number, out: SeatRow): boolean {
   out.alive = (flags & FLAG.alive) !== 0;
   out.gliding = (flags & FLAG.gliding) !== 0;
   out.reloading = (flags & FLAG.reloading) !== 0;
+  out.healing = (flags & FLAG.healing) !== 0;
   out.gun = ((flags >> 3) & 7) - 1;
   out.rulebook = (flags & FLAG.rulebook) !== 0;
   out.mag = typeof row[6] === "number" ? row[6] : null;
@@ -147,6 +152,31 @@ export function gameLidRects(g: Game): readonly number[][] {
 /** The Config `pace` the round's lid runs at (1 when absent). */
 export function gameLidPace(g: Game): number {
   return g.game.lid?.pace ?? 1;
+}
+
+/** The lid's time factor `k` and the tick `at` its schedule starts. */
+export function gameLidTiming(g: Game): { k: number; at: number } {
+  return { k: g.game.lid?.k ?? 1, at: g.game.lid?.at ?? 0 };
+}
+
+/** Tutorial mode is on in this round (the coach shows its tips only then). */
+export function gameTutorial(g: Game): boolean {
+  return g.game.rules?.tutorial === true;
+}
+
+/** Room settings as the round runs them (defaults for a round saved without them). */
+export function gameRules(g: Game): RoundRules {
+  return g.game.rules ?? DEFAULT_RULES;
+}
+
+/** Everyone's starting and maximum health. */
+export function gameMaxHp(g: Game): number {
+  return gameRules(g).maxHp;
+}
+
+/** The box lid never closes in this round. */
+export function gameLidOff(g: Game): boolean {
+  return g.game.lid?.off === true;
 }
 
 export function gameAlive(g: Game, seat: number): boolean {

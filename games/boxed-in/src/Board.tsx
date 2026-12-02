@@ -15,29 +15,42 @@ import type { RealtimeBoardProps, RealtimeFrame } from "@games/realtime";
 import { TICK_RATE } from "@games/realtime";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { loadSprites } from "./art/sprites";
-import { newSeatRow, readRow } from "./client/accessors";
+import { gameMaxHp, gameTutorial, newSeatRow, readRow } from "./client/accessors";
 import {
+  CARD_IDLE_MS,
   type Card,
+  type CardPress,
   cardOf,
+  cardPress,
   commandAction,
   dropSlotAction,
+  koSlipText,
   nearestInReach,
-  tapCard,
+  needsSlot,
+  refusalText,
+  type Selected,
+  slotHint,
   tapSlot,
 } from "./client/actions";
 import { assistAim } from "./client/assist";
-import type { CommandId } from "./client/bindings";
+import { type CommandId, helpLine } from "./client/bindings";
 import "./client/boxed-in.css";
+import { CoachSlip } from "./client/Coach";
+import { type CoachEvent, type CoachView, createCoach } from "./client/coach";
 import { angleDiff } from "./client/fov";
 import {
   ActionButtons,
   EMPTY_STATS,
   type HudStats,
+  KeyHints,
+  KoSlip,
+  lidChipText,
   SpectateChip,
   sameStats,
   Toast,
   TopHud,
 } from "./client/Hud";
+import { hitCard, lootRotation } from "./client/hit";
 import { Inventory, itemName } from "./client/Inventory";
 import { createDesktopInput, type InputHost } from "./client/input-desktop";
 import { createTouchInput } from "./client/input-touch";
@@ -45,7 +58,9 @@ import { createMinimap } from "./client/minimap";
 import { ConnectionNote, ResultSlip } from "./client/Overlay";
 import { createRenderer } from "./client/render";
 import { createSceneBuilder, type SceneBuilder } from "./client/scene";
+import { createPoseSmoother, type PoseSmoother, pointerAim } from "./client/smooth";
 import type { Sound } from "./client/sound";
+import { useTips } from "./client/tips";
 import type { Scene } from "./client/types";
 import {
   type Action,
@@ -59,6 +74,7 @@ import {
 } from "./rules/types";
 import { GUNS, RULES } from "./rules/weapons";
 import { mapById } from "./rules/world";
+import { insideLid } from "./rules/zone";
 
 export { DemoBoard } from "./client/DemoBoard";
 
@@ -72,6 +88,7 @@ type Frame = RealtimeFrame<State, Snapshot, Event>;
 const UI_REACH = RULES.pickupReach - 0.1;
 const MAX_MARKS = 8;
 const TOAST_MS = 2600;
+const KO_SLIP_MS = 3000;
 const HUD_MS = 100;
 const MS_PER_TICK = 1000 / TICK_RATE;
 /** Mouse aim ignores a pointer closer than this many pixels to the token. */
@@ -97,7 +114,7 @@ interface InputState {
 interface Api {
   run(action: Action, withShot?: boolean): void;
   command(id: CommandId): void;
-  select(card: Card | null): void;
+  select(card: Selected | null): void;
 }
 
 export function Board(props: BoardProps) {
@@ -109,7 +126,16 @@ export function Board(props: BoardProps) {
   const soundOnRef = useRef(soundOn);
   soundOnRef.current = soundOn;
   const soundRef = useRef<Sound | null>(null);
-  const gestured = useRef(false);
+  // A tap in the lobby already counts: browsers remember the page was touched.
+  const gestured = useRef(
+    typeof navigator !== "undefined" && navigator.userActivation?.hasBeenActive === true,
+  );
+
+  // Coaching tips: only in tutorial rounds, and only while this device has them on.
+  const [tipsOn] = useTips();
+  const tipsOnRef = useRef(tipsOn);
+  tipsOnRef.current = tipsOn;
+  const [coachView, setCoachView] = useState<CoachView | null>(null);
 
   const rootRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -122,12 +148,17 @@ export function Board(props: BoardProps) {
   const api = useRef<Api | null>(null);
 
   const [stats, setStats] = useState<HudStats>(EMPTY_STATS);
-  const [selected, setSelectedState] = useState<Card | null>(null);
-  const selectedRef = useRef<Card | null>(null);
+  const [selected, setSelectedState] = useState<Selected | null>(null);
+  const selectedRef = useRef<Selected | null>(null);
   const [dropFor, setDropFor] = useState<SlotId | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ text: string; hint: boolean } | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [koSlip, setKoSlip] = useState<string | null>(null);
+  const koTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [touch, setTouch] = useState(false);
+  const touchRef = useRef(false);
+  touchRef.current = touch;
+  const keyLine = useMemo(() => helpLine(), []);
 
   const seats = view.game?.seats ?? [];
   const names = useMemo(
@@ -141,13 +172,19 @@ export function Board(props: BoardProps) {
   const ended = props.phase === "ended" || view.result !== null;
   const kit = view.seat !== null ? (view.game?.game.players[view.seat] ?? null) : null;
 
-  const showToast = useCallback((text: string) => {
-    setToast(text);
+  const showToast = useCallback((text: string, hint = false) => {
+    setToast({ text, hint });
     if (toastTimer.current) clearTimeout(toastTimer.current);
     toastTimer.current = setTimeout(() => setToast(null), TOAST_MS);
   }, []);
 
-  const select = useCallback((card: Card | null) => {
+  const showKoSlip = useCallback((text: string) => {
+    setKoSlip(text);
+    if (koTimer.current) clearTimeout(koTimer.current);
+    koTimer.current = setTimeout(() => setKoSlip(null), KO_SLIP_MS);
+  }, []);
+
+  const select = useCallback((card: Selected | null) => {
     selectedRef.current = card;
     setSelectedState(card);
   }, []);
@@ -155,6 +192,7 @@ export function Board(props: BoardProps) {
   useEffect(
     () => () => {
       if (toastTimer.current) clearTimeout(toastTimer.current);
+      if (koTimer.current) clearTimeout(koTimer.current);
     },
     [],
   );
@@ -217,15 +255,41 @@ export function Board(props: BoardProps) {
     const muzzle = () =>
       last.pos ? { x: last.pos.x, y: last.pos.y, aim: inp.lastAim } : undefined;
 
+    // What the player did, for the coach: filled here and by the loop, drained by the loop.
+    const coachEvents: CoachEvent[] = [];
+    const cardKinds = new Map<number, number>();
+
     const run = (action: Action, withShot = false): void => {
       if (!enabled()) return;
       const shot = withShot ? muzzle() : undefined;
       propsRef.current.handle.act(action, shot).then(
         (ans) => {
-          if (ans.outcome === "refused") showToast(ans.message ?? "Not now");
+          if (ans.outcome === "refused") {
+            const r = refusalText(action, ans.message);
+            showToast(r.text, r.hint);
+          } else if (
+            action.type === "reload" ||
+            action.type === "swap" ||
+            action.type === "melee"
+          ) {
+            coachEvents.push({ t: action.type });
+          }
         },
         () => {},
       );
+    };
+
+    /** The frame clock, which `Selected.since` and the idle timeout use. */
+    const clockNow = (): number => last.frame?.now ?? 0;
+    let lastFireAt = Number.NEGATIVE_INFINITY;
+
+    /** Does what `cardPress` decided for `card`. */
+    const applyPress = (press: CardPress, card: Card | null): void => {
+      if (press.type === "select" && card) select({ ...card, since: clockNow() });
+      else if (press.type === "take" && card) {
+        select(null);
+        run({ type: "pickUp", loot: card.id, slot: press.slot });
+      } else select(null);
     };
 
     const command = (id: CommandId): void => {
@@ -233,22 +297,39 @@ export function Board(props: BoardProps) {
       if (!k) return;
       const loot = last.frame?.game?.game.loot ?? [];
       const nearest = last.pos ? nearestInReach(loot, last.pos.x, last.pos.y, UI_REACH) : null;
-      const action = commandAction(id, k, nearest);
-      if (action) run(action, action.type === "melee");
+      if (id === "pickUpNearest") {
+        // First press flips the nearest card, a second within 4 s takes it.
+        if (nearest) applyPress(cardPress(selectedRef.current, nearest, k, clockNow()), nearest);
+        return;
+      }
+      const action = commandAction(id, k, nearest, selectedRef.current);
+      if (action) {
+        if (action.type === "pickUp") select(null);
+        run(action, action.type === "melee");
+      }
     };
 
     api.current = { run, command, select };
 
-    const doTap = (cx: number, cy: number, kind: "touch" | "mouse"): void => {
-      const p = propsRef.current;
-      if (p.view.spectate) {
-        p.handle.follow("next");
-        return;
-      }
-      if (kind !== "touch" || !enabled() || !renderer || !last.pos || !last.frame?.game) return;
+    /** World units from the camera centre to the canvas edges (Full view's reach). */
+    const screenRadius = (): { hw: number; hh: number } | undefined => {
+      if (!renderer) return undefined;
+      const { cx, cy, scale } = renderer.camera;
+      const rect = canvas.getBoundingClientRect();
+      if (scale <= 0) return undefined;
+      return {
+        hw: Math.max(cx, rect.width - cx) / scale,
+        hh: Math.max(cy, rect.height - cy) / scale,
+      };
+    };
+
+    /** The card within pick-up reach under a canvas point, or null. */
+    const cardAt = (cx: number, cy: number, precise = false): Card | null => {
+      if (!renderer || !last.pos || !last.frame?.game) return null;
       const rect = canvas.getBoundingClientRect();
       const x = cx - rect.left;
       const y = cy - rect.top;
+      // A finger gets a generous radius; a mouse has to be on the card as it is drawn.
       const reachPx = Math.max(32, renderer.camera.scale * 1.2);
       let best: Card | null = null;
       let bestD = reachPx;
@@ -256,24 +337,47 @@ export function Board(props: BoardProps) {
         if (Math.hypot(l[2] - last.pos.x, l[3] - last.pos.y) > UI_REACH) continue;
         const s = renderer.worldToScreen(l[2], l[3]);
         const d = Math.hypot(s.x - x, s.y - y);
+        if (precise) {
+          // A flipped card is drawn upright and larger: hit-test it as drawn.
+          const flipped = selectedRef.current?.id === l[0];
+          const sc = renderer.camera.scale * (flipped ? 1.15 : 1);
+          if (d < bestD && hitCard(x, y, s.x, s.y, sc, flipped ? 0 : lootRotation(l[0]))) {
+            bestD = d;
+            best = cardOf(l);
+          }
+          continue;
+        }
         if (d <= bestD) {
           bestD = d;
           best = cardOf(l);
         }
       }
-      if (!best) {
+      return best;
+    };
+
+    /** A touch tap or a mouse click on the board: look at a card, take it, or drop the selection. */
+    const pressAt = (cx: number, cy: number, mouse = false): boolean => {
+      const k = kitNow();
+      let card = cardAt(cx, cy, mouse);
+      // A mouse click is a shot first: it only counts as a card press on a card that needs a look
+      // (walk-over cards never), and never in the middle of shooting.
+      if (mouse && card && (!needsSlot(card.kind) || clockNow() - lastFireAt < 500)) card = null;
+      if (!k || !card) {
         select(null);
+        return false;
+      }
+      applyPress(cardPress(selectedRef.current, card, k, clockNow()), card);
+      return true;
+    };
+
+    const doTap = (cx: number, cy: number, kind: "touch" | "mouse"): void => {
+      const p = propsRef.current;
+      if (p.view.spectate) {
+        p.handle.follow("next");
         return;
       }
-      if (selectedRef.current?.id === best.id) {
-        select(null);
-        return;
-      }
-      const action = tapCard(best);
-      if (action) {
-        select(null);
-        run(action);
-      } else select(best);
+      if (kind !== "touch" || !enabled()) return;
+      pressAt(cx, cy);
     };
 
     const host: InputHost = {
@@ -297,9 +401,11 @@ export function Board(props: BoardProps) {
       fire(on) {
         inp.fire = on;
         if (on) inp.fireLatch = true;
+        lastFireAt = clockNow();
       },
       command,
       tap: doTap,
+      cardClick: (cx, cy) => pressAt(cx, cy, true),
     };
     const desktop = createDesktopInput(layer, host);
     const touchIn = createTouchInput(layer, host, visuals);
@@ -330,6 +436,10 @@ export function Board(props: BoardProps) {
       gestured.current = true;
       if (soundOnRef.current) soundRef.current?.enable();
     };
+    const onEscape = (e: KeyboardEvent): void => {
+      if (e.key === "Escape" && selectedRef.current) select(null);
+    };
+    window.addEventListener("keydown", onEscape);
     window.addEventListener("blur", onBlur);
     document.addEventListener("visibilitychange", onVisibility);
     layer.addEventListener("pointercancel", neutral);
@@ -428,10 +538,17 @@ export function Board(props: BoardProps) {
       const ownRow = newSeatRow();
       let hudAt = -1e9;
       let hudPrev: HudStats = EMPTY_STATS;
+      let smoother: PoseSmoother | null = null;
+      let smootherMap: string | null = null;
+      let drawnPos: { x: number; y: number } | null = null;
+      let smoothAt = 0;
       let firedTick = -1;
       let firedSince = 0;
       let nextLocalShot = 0;
+      let dryToasted = false;
       let roundSeen = propsRef.current.view.round;
+      const coach = createCoach();
+      let coachShown = "";
 
       const updateMarks = (frame: Frame, scene: Scene, on: boolean): void => {
         let n = 0;
@@ -452,13 +569,21 @@ export function Board(props: BoardProps) {
             el.style.height = `${size}px`;
             el.style.transform = `translate(${s.x - size / 2}px, ${s.y - size / 2}px)`;
             el.className = isSel ? "bx-mark sel" : "bx-mark";
-            if (isSel) el.dataset.label = itemName(l[1]);
+            if (isSel) {
+              el.dataset.label = itemName(l[1]);
+              const k = kitNow();
+              const hint = k ? slotHint(l[1], k, touchRef.current) : null;
+              if (hint) el.dataset.hint = hint;
+              else delete el.dataset.hint;
+            } else {
+              delete el.dataset.hint;
+            }
           }
         }
         for (let i = n; i < markEls.length; i++)
           (markEls[i] as HTMLDivElement).style.display = "none";
-        if (sel && !selSeen) select(null);
-        void scene;
+        // Out of reach, or nothing pressed for a while: look away.
+        if (sel && (!selSeen || scene.now - sel.since > CARD_IDLE_MS)) select(null);
       };
 
       const loop = (): void => {
@@ -471,14 +596,33 @@ export function Board(props: BoardProps) {
         // before any early return: `frame.restored` is true for one frame only, and the runtime
         // has already cleared its held controls.
         if (frame.restored || p.view.round !== roundSeen) {
+          if (p.view.round !== roundSeen) coach.reset();
           roundSeen = p.view.round;
           sent = null;
+          if (frame.restored) {
+            // The smoothed position belongs to the old game: do not aim from it under the new camera.
+            smoother?.reset();
+            drawnPos = null;
+          }
         }
         // A pick-up answered "accepted" can still lose the card to a lower seat in the same tick.
         if (!frame.restored) {
+          // Kinds of the cards seen so far: a "take" event only names the card by id.
+          const seenLoot = frame.game?.game.loot;
+          if (seenLoot) for (const l of seenLoot) cardKinds.set(l[0], l[1]);
+          for (const fe of frame.events) {
+            if (fe.event.t === "spawn") cardKinds.set(fe.event.loot[0], fe.event.loot[1]);
+          }
+          if (cardKinds.size > 2000) cardKinds.clear();
           for (const fe of frame.events) {
             if (fe.event.t === "claimLost" && fe.event.seat === p.view.seat) {
               showToast("Someone got it first");
+            }
+            if (fe.event.t === "take" && fe.event.by === p.view.seat) {
+              coachEvents.push({ t: "take", kind: cardKinds.get(fe.event.id) });
+            }
+            if (fe.event.t === "ko" && fe.event.seat === p.view.seat) {
+              showKoSlip(koSlipText(fe.event.place, p.view.game?.seats.length ?? 0));
             }
           }
         }
@@ -487,12 +631,16 @@ export function Board(props: BoardProps) {
         // Nothing to show yet, or nothing new: the last picture stays on the canvas.
         if (!game) return;
         if (!latest) {
+          // Until the first snapshot, act from where the restored game has me, not the old spot.
+          const mine = p.view.seat !== null ? game.game.players[p.view.seat] : undefined;
+          if (frame.restored && mine) last.pos = { x: mine.x, y: mine.y };
           // No snapshot (reload on the results screen): the round copy's last frame, all tokens.
           const sc = b.build(frame, {
             ownSeat: p.view.seat,
             viewSeat: null,
             names: namesRef.current,
             localAim: null,
+            viewRadius: screenRadius(),
           });
           last.scene = sc;
           r.draw(sc, frame.now);
@@ -526,11 +674,15 @@ export function Board(props: BoardProps) {
         let aim = inp.lastAim;
         if (on && pos) {
           if (inp.pointer) {
-            const s = r.worldToScreen(pos.x, pos.y);
-            const dx = inp.pointer.x - s.x;
-            const dy = inp.pointer.y - s.y;
-            if (Math.hypot(dx, dy) > AIM_DEAD_PX) {
-              aim = Math.atan2(dy, dx);
+            // The camera follows your token, so it sits at the screen centre (the camera position
+            // lags a frame behind `pos`, which made the aim swing with every step).
+            // Aim from the token as drawn: last frame's smooth position under last frame's camera,
+            // so the two agree and the aim does not swing with every simulation step.
+            const from = (!spec && drawnPos) || pos;
+            const at = r.worldToScreen(from.x, from.y);
+            const a = pointerAim(inp.pointer.x, inp.pointer.y, at.x, at.y, AIM_DEAD_PX);
+            if (a !== null) {
+              aim = a;
               inp.aimed = true;
             }
           } else if (inp.aimFixed !== null) {
@@ -541,11 +693,31 @@ export function Board(props: BoardProps) {
         }
         inp.lastAim = aim;
 
+        // A smooth position for drawing (token, cone, camera); `pos` stays the raw one for gameplay.
+        let ownPos: { x: number; y: number } | null = null;
+        if (!spec && frame.predicted) {
+          if (frame.restored || !smoother || smootherMap !== game.game.map) {
+            smoother = createPoseSmoother(mapById(game.game.map));
+            smootherMap = game.game.map;
+          }
+          const dtMs = Math.min(100, Math.max(0, frame.now - smoothAt));
+          ownPos = smoother.update(dtMs, on ? inp.mx : 0, on ? inp.my : 0, frame.predicted);
+        } else {
+          smoother?.reset();
+        }
+        smoothAt = frame.now;
+        drawnPos = ownPos;
+
         const scene = b.build(frame, {
           ownSeat,
           viewSeat,
           names: namesRef.current,
           localAim: on && inp.aimed ? aim : null,
+          viewRadius: screenRadius(),
+          ownPos,
+          selectedLoot: selectedRef.current
+            ? { id: selectedRef.current.id, since: selectedRef.current.since }
+            : null,
         });
         last.scene = scene;
 
@@ -555,6 +727,8 @@ export function Board(props: BoardProps) {
           // A press and release between two frames still fires once (the latch is read here).
           const firing = inp.fire || inp.fireLatch;
           inp.fireLatch = false;
+          // Firing means looking away from the card.
+          if (firing && selectedRef.current) select(null);
           const c: Controls = { x: inp.mx, y: inp.my, aim: send, fire: firing };
           const s = sent;
           const changed =
@@ -578,10 +752,11 @@ export function Board(props: BoardProps) {
             if (spec2 && !ownRow.reloading && mag > 0 && frame.now >= nextLocalShot) {
               nextLocalShot = frame.now + spec2.cooldown * MS_PER_TICK;
               firedSince++;
+              coachEvents.push({ t: "fire" });
               b.localShot(
                 {
-                  x: pos.x + Math.cos(aim) * RULES.muzzle,
-                  y: pos.y + Math.sin(aim) * RULES.muzzle,
+                  x: (ownPos ?? pos).x + Math.cos(aim) * RULES.muzzle,
+                  y: (ownPos ?? pos).y + Math.sin(aim) * RULES.muzzle,
                   aim,
                 },
                 ownRow.gun,
@@ -589,6 +764,20 @@ export function Board(props: BoardProps) {
                 frame.now,
               );
             }
+          }
+          // Trigger pulled on an empty magazine with nothing in reserve: say so, once per pull.
+          if (!firing) dryToasted = false;
+          else if (
+            !dryToasted &&
+            ownKnown &&
+            ownRow.alive &&
+            !ownRow.gliding &&
+            ownRow.gun >= 0 &&
+            ownRow.mag === 0 &&
+            ownRow.ammo === 0
+          ) {
+            dryToasted = true;
+            showToast("No spare ammo");
           }
           wasEnabled = true;
         } else if (wasEnabled) {
@@ -601,19 +790,71 @@ export function Board(props: BoardProps) {
         mini?.draw(scene);
         updateMarks(frame, scene, on);
 
+        // The coach: tips in a tutorial round, from what is already on screen.
+        const evs = coachEvents.splice(0);
+        const over = p.phase === "ended" || v.result !== null;
+        const kitRow = ownSeat !== null ? game.game.players[ownSeat] : undefined;
+        let tip: CoachView | null = null;
+        if (gameTutorial(game) && !over && ownSeat !== null && kitRow && ownKnown) {
+          const pos2 = pos ?? { x: ownRow.x, y: ownRow.y };
+          tip = coach.update(
+            {
+              tick: latest.tick,
+              out: spec || !ownRow.alive,
+              alive: ownRow.alive,
+              x: pos2.x,
+              y: pos2.y,
+              hp: ownRow.hp,
+              maxHp: gameMaxHp(game),
+              gliding: ownRow.gliding,
+              healing: ownRow.healing,
+              gunInHand: ownRow.gun >= 0,
+              mag: ownRow.mag,
+              ammo: ownRow.ammo,
+              gunsHeld: kitRow.guns.filter((g) => g !== null).length,
+              heals: kitRow.heals,
+              loot: game.game.loot,
+              tokens: scene.tokens,
+              ownSeat,
+              lid: scene.lid,
+              lidStage: game.game.lid?.n ?? 0,
+            },
+            evs,
+            frame.now,
+          );
+        } else coach.update(null, evs, frame.now);
+        if (!tipsOnRef.current) tip = null;
+        const shownKey = tip ? `${tip.tip.id}|${tip.done}` : "";
+        if (shownKey !== coachShown) {
+          coachShown = shownKey;
+          setCoachView(tip);
+          const hl = tip?.tip.highlight;
+          if (hl) rootRef.current?.setAttribute("data-coach", hl);
+          else rootRef.current?.removeAttribute("data-coach");
+        }
+
         // The HUD numbers, about 10 times a second.
         if (frame.now - hudAt >= HUD_MS) {
           hudAt = frame.now;
           const ok = ownSeat !== null && readRow(latest.snapshot, ownSeat, row);
           const next: HudStats = {
             hp: ok ? row.hp : hudPrev.hp,
+            maxHp: scene.maxHp,
             armour: ok ? row.armour : hudPrev.armour,
             mag: ok ? row.mag : null,
             ammo: ok ? row.ammo : null,
             reloading: ok ? row.reloading : false,
+            healing: ok ? row.healing : false,
             alive: ok ? row.alive : true,
             gliding: ok ? row.gliding && row.alive : false,
             left: scene.alive,
+            lid: lidChipText(scene.lid),
+            outside:
+              ok &&
+              row.alive &&
+              !row.gliding &&
+              scene.lid?.damaging === true &&
+              !insideLid(scene.lid.rect, row.x, row.y),
           };
           if (!sameStats(hudPrev, next)) {
             hudPrev = next;
@@ -640,6 +881,7 @@ export function Board(props: BoardProps) {
       teardown();
       desktop.destroy();
       touchIn.destroy();
+      window.removeEventListener("keydown", onEscape);
       window.removeEventListener("blur", onBlur);
       document.removeEventListener("visibilitychange", onVisibility);
       layer.removeEventListener("pointercancel", neutral);
@@ -651,7 +893,7 @@ export function Board(props: BoardProps) {
       void renderer;
       void builder;
     };
-  }, [config.map, select, showToast]);
+  }, [config.map, select, showToast, showKoSlip]);
 
   // -- HUD handlers ----------------------------------------------------------
 
@@ -665,7 +907,7 @@ export function Board(props: BoardProps) {
       if (action) {
         select(null);
         api.current?.run(action);
-      } else if (card) showToast("That card does not go there");
+      } else if (card) showToast(slotHint(card.kind, k, touchRef.current) ?? "Not that slot", true);
     },
     [select, showToast],
   );
@@ -703,10 +945,16 @@ export function Board(props: BoardProps) {
         {spectating && !ended && (
           <SpectateChip
             name={nameOf(view.spectate?.following ?? null)}
+            out={view.seat !== null}
             onNext={() => props.handle.follow("next")}
           />
         )}
         <ConnectionNote overlay={view.overlay} />
+        <CoachSlip
+          view={coachView}
+          touch={touch}
+          crowded={spectating || stats.outside || stats.lid !== null}
+        />
         <ActionButtons
           touch={touch}
           gliding={stats.gliding && !spectating}
@@ -716,13 +964,19 @@ export function Board(props: BoardProps) {
           onMelee={() => api.current?.run({ type: "melee" }, true)}
           onHopOff={() => api.current?.run({ type: "hopOff" })}
         />
-        <Toast text={toast} />
+        <KoSlip text={koSlip} />
+        <Toast text={toast?.text ?? null} hint={toast?.hint ?? false} />
         <div className="bx-bottom" ref={bottomRef}>
+          {!spectating && !touch && stats.alive && !ended && <KeyHints line={keyLine} />}
           {!spectating && (
             <Inventory
               kit={kit}
               mag={stats.mag}
               ammo={stats.ammo}
+              hp={stats.hp}
+              maxHp={stats.maxHp}
+              healing={stats.healing}
+              touch={touch}
               selected={selected}
               dropFor={dropFor}
               onTapSlot={onTapSlot}

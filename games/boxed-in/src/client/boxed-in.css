@@ -87,8 +87,27 @@
   border-radius: 8px;
   background: var(--bx-ink);
   color: #fffaf0;
-  font: 700 12px / 1.2 var(--font-ui, system-ui, sans-serif);
+  font: 700 14px / 1.2 var(--font-ui, system-ui, sans-serif);
   white-space: nowrap;
+}
+/* where the card goes: a neutral chip between the card and its name */
+.bx-mark.sel[data-hint]::before {
+  content: attr(data-hint);
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  margin-bottom: 4px;
+  padding: 3px 8px;
+  border-radius: 8px;
+  border: 2px solid var(--bx-edge);
+  background: rgb(247 240 225 / 0.96);
+  color: var(--bx-ink);
+  font: 700 14px / 1.2 var(--font-ui, system-ui, sans-serif);
+  white-space: nowrap;
+}
+.bx-mark.sel[data-hint]::after {
+  margin-bottom: 38px;
 }
 
 /* floating sticks */
@@ -108,12 +127,26 @@
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 44px;
-  height: 44px;
-  margin: -22px 0 0 -22px;
+  width: 56px;
+  height: 56px;
+  margin: -28px 0 0 -28px;
   border-radius: 50%;
   background: rgb(255 250 240 / 0.88);
   box-shadow: 0 2px 0 rgb(43 33 26 / 0.4);
+}
+/* The aim stick's fire radius: pull the knob past it to shoot. */
+.bx-stick-fire {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  box-sizing: border-box;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 2px dashed rgb(224 171 69 / 0.7);
+  pointer-events: none;
+}
+.bx-knob.bx-knob-fire {
+  background: var(--bx-brass);
 }
 
 /* HUD: inside the safe area */
@@ -287,8 +320,49 @@
   text-align: center;
   pointer-events: none;
 }
+.bx-toast.hint {
+  background: rgb(247 240 225 / 0.96);
+  border: 2px solid var(--bx-edge);
+  color: var(--bx-ink);
+}
 .bx-toast:empty {
   display: none;
+}
+
+/* the lid is hurting you */
+.bx-outside-chip {
+  background: var(--bx-danger);
+  border-color: #8f3320;
+  color: #fff;
+}
+
+/* knocked out: a slip at the top for three seconds */
+.bx-ko-slip {
+  position: absolute;
+  left: 50%;
+  top: 116px;
+  transform: translateX(-50%);
+  max-width: calc(100% - 16px);
+  padding: 8px 16px;
+  border-radius: 12px;
+  background: var(--bx-ink);
+  color: #fffaf0;
+  font: 800 16px / 1.2 var(--font-ui, system-ui, sans-serif);
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 2;
+}
+
+/* desktop: the keys, one line above the slots */
+.bx-keys-line {
+  max-width: calc(100% - 16px);
+  padding: 4px 10px;
+  border-radius: 10px;
+  background: rgb(43 33 26 / 0.8);
+  color: #fffaf0;
+  font: 700 14px / 1.2 var(--font-ui, system-ui, sans-serif);
+  text-align: center;
+  pointer-events: none;
 }
 
 /* touch buttons, right edge above the slots */
@@ -304,11 +378,11 @@
 .bx-round {
   flex-direction: column;
   gap: 2px;
-  width: 60px;
-  height: 60px;
+  width: 64px;
+  height: 64px;
   padding: 0;
   border-radius: 50%;
-  font-size: 11px;
+  font-size: 14px;
 }
 .bx-round.hop {
   background: var(--bx-brass);
@@ -325,7 +399,9 @@
   right: 0;
   bottom: 8px;
   display: flex;
-  justify-content: center;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
   pointer-events: none;
 }
 .bx-inv {
@@ -336,8 +412,7 @@
   gap: 8px;
   pointer-events: none;
 }
-.bx-guns,
-.bx-bag {
+.bx-guns {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -407,20 +482,45 @@
   border-radius: 6px;
   background: rgb(43 33 26 / 0.88);
   color: #fffaf0;
-  font: 800 12px / 1.2 var(--font-ui, system-ui, sans-serif);
+  font: 800 14px / 1.2 var(--font-ui, system-ui, sans-serif);
   pointer-events: none;
 }
-.bx-ammo {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  min-height: 36px;
-  padding: 0 8px;
-  border-radius: 10px;
-  background: rgb(247 240 225 / 0.92);
-  border: 2px solid var(--bx-edge);
-  font: 800 14px / 1 var(--font-ui, system-ui, sans-serif);
+.bx-slot.dim {
+  opacity: 0.55;
+}
+.bx-slot.empty img {
+  opacity: 0.35;
+}
+.bx-key {
+  position: absolute;
+  left: 3px;
+  top: 1px;
+  font: 800 14px / 1.2 var(--font-ui, system-ui, sans-serif);
+  color: var(--bx-edge);
   pointer-events: none;
+}
+/* The heal running: a fill that rises over the 1.5 s it takes. */
+.bx-heal-fill {
+  position: absolute;
+  inset: 0;
+  border-radius: 9px;
+  background: rgb(46 157 87 / 0.45);
+  transform-origin: bottom;
+  animation: bx-heal 1.5s linear forwards;
+  pointer-events: none;
+}
+@keyframes bx-heal {
+  from {
+    transform: scaleY(0);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bx-heal-fill {
+    animation: none;
+  }
 }
 .bx-drop {
   position: absolute;
@@ -533,4 +633,98 @@
   position: absolute;
   top: calc(env(safe-area-inset-top, 0px) + 8px);
   right: calc(env(safe-area-inset-right, 0px) + 8px);
+}
+
+/*
+ * The coach (Coach.tsx): a paper slip under the top HUD, never near the thumbs or the slots. Taps fall
+ * through to the playfield; only the button catches them. `data-coach` on .bx names the control the
+ * tip talks about, and the selectors below pulse it.
+ */
+.bx-coach {
+  position: absolute;
+  z-index: 5;
+  top: 112px;
+  left: 8px;
+  right: 8px;
+  /* A slip, not a banner, on a wide screen. */
+  max-width: 480px;
+  margin-inline: auto;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 6px 6px 12px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #fffaf0, var(--bx-paper, #f7f0e1));
+  border: 2px solid var(--bx-edge);
+  color: var(--bx-ink);
+  box-shadow: 0 3px 0 rgb(43 33 26 / 0.35);
+  pointer-events: none;
+}
+.bx-coach[hidden] {
+  display: none;
+}
+.bx-coach.crowded {
+  top: 160px;
+}
+.bx-coach-text {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font: 700 16px / 1.25 var(--font-ui, system-ui, sans-serif);
+}
+.bx-coach-tick {
+  color: #2f7d4f;
+}
+.bx-coach-hide {
+  flex: none;
+  padding: 0 10px;
+}
+
+@keyframes bxc-pulse {
+  50% {
+    box-shadow:
+      0 0 0 6px rgb(224 171 69 / 0.95),
+      0 3px 0 var(--bx-edge, #d8cba9);
+  }
+}
+@keyframes bxc-ring {
+  50% {
+    box-shadow:
+      0 0 0 6px rgb(224 171 69 / 0.95),
+      0 0 0 2px rgb(43 33 26 / 0.55);
+  }
+}
+.bx[data-coach="hop"] .bx-actions .hop,
+.bx[data-coach="reload"] .bx-slot.active .bx-badge,
+.bx[data-coach="reload"] .bx-actions .bx-round:not(.hop):first-child,
+.bx[data-coach="ammo"] .bx-slot.active .bx-badge,
+.bx[data-coach="swap"] .bx-slot[data-slot="0"]:not(.active):not(.empty),
+.bx[data-coach="swap"] .bx-slot[data-slot="1"]:not(.active):not(.empty),
+.bx[data-coach="heal"] .bx-slot[data-slot="3"],
+.bx[data-coach="melee"] .bx-actions .bx-round:not(.hop):nth-child(2),
+.bx[data-coach="map"] .bx-minimap,
+.bx[data-coach="next"] .bx-spectate .bx-btn {
+  animation: bxc-pulse 0.9s ease-in-out infinite;
+}
+.bx[data-coach="card"] .bx-mark {
+  animation: bxc-ring 0.9s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .bx[data-coach="hop"] .bx-actions .hop,
+  .bx[data-coach="reload"] .bx-slot.active .bx-badge,
+  .bx[data-coach="reload"] .bx-actions .bx-round:not(.hop):first-child,
+  .bx[data-coach="ammo"] .bx-slot.active .bx-badge,
+  .bx[data-coach="swap"] .bx-slot[data-slot="0"]:not(.active):not(.empty),
+  .bx[data-coach="swap"] .bx-slot[data-slot="1"]:not(.active):not(.empty),
+  .bx[data-coach="heal"] .bx-slot[data-slot="3"],
+  .bx[data-coach="melee"] .bx-actions .bx-round:not(.hop):nth-child(2),
+  .bx[data-coach="map"] .bx-minimap,
+  .bx[data-coach="next"] .bx-spectate .bx-btn,
+  .bx[data-coach="card"] .bx-mark {
+    animation: none;
+    box-shadow:
+      0 0 0 5px rgb(224 171 69 / 0.95),
+      0 3px 0 var(--bx-edge, #d8cba9);
+  }
 }

@@ -1,15 +1,17 @@
 "use client";
 /**
- * The slots at the bottom of the screen (plan C5): two guns, the melee weapon, and the dice bag's
- * four slots when you have the bag. Tap a slot (with a ground card selected: swap it in); tap a bag
- * item to use it; hold any slot (450 ms) to be offered "Drop", which never also uses it.
+ * The slots at the bottom of the screen (plan C5): two guns, the melee weapon, and the bandages
+ * (always shown; the count is the badge). Gun badges read `magazine/reserve`. Tap a slot (with a
+ * ground card selected: swap it in); tap the bandage slot to heal; hold any slot (450 ms) to be
+ * offered "Drop", which never also uses it.
  * Every target is at least 44 px.
  */
 import { useEffect, useMemo, useRef } from "react";
 import { type FaceId, spriteDataUrl } from "../art/sprites";
-import { ITEM_IDS, type SlotId } from "../rules/types";
-import { BAG_FIRST, BAG_SLOT_IDS, type Card, type Kit, slotHolds, slotsAccepting } from "./actions";
-import { hudIcon } from "./Hud";
+import { ITEM_IDS, KIND, type SlotId } from "../rules/types";
+import { RULES } from "../rules/weapons";
+import { type Card, HEAL_SLOT, itemName, type Kit, slotsAccepting } from "./actions";
+import { slotKey } from "./bindings";
 import { createPress } from "./press";
 
 const faceUrls = new Map<number, string>();
@@ -26,15 +28,7 @@ export function faceUrl(kind: number): string | null {
   return url;
 }
 
-/** "pea-pistol" becomes "Pea Pistol". */
-export function itemName(kind: number): string {
-  const id = ITEM_IDS[kind];
-  if (!id) return "Card";
-  return id
-    .split("-")
-    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-    .join(" ");
-}
+export { itemName };
 
 function SlotButton({
   slot,
@@ -44,6 +38,10 @@ function SlotButton({
   active,
   target,
   big,
+  ghost,
+  keyHint,
+  dim,
+  busy,
   onTap,
   onHold,
 }: {
@@ -55,6 +53,14 @@ function SlotButton({
   /** A card is selected and fits here. */
   target?: boolean;
   big?: boolean;
+  /** Kind drawn faintly when the slot is empty, so players learn what goes here. */
+  ghost?: number;
+  /** Desktop key shown in the corner. */
+  keyHint?: string;
+  /** Nothing useful to do with it right now. */
+  dim?: boolean;
+  /** An action on this slot is running (the heal): shows a fill over its duration. */
+  busy?: boolean;
   onTap(slot: SlotId): void;
   onHold(slot: SlotId): void;
 }) {
@@ -69,11 +75,11 @@ function SlotButton({
     [slot],
   );
   useEffect(() => () => press.cancel(), [press]);
-  const url = kind === null ? null : faceUrl(kind);
+  const url = kind === null ? (ghost === undefined ? null : faceUrl(ghost)) : faceUrl(kind);
   return (
     <button
       type="button"
-      className={`bx-slot${big ? " big" : ""}${active ? " active" : ""}${target ? " target" : ""}${kind === null ? " empty" : ""}`}
+      className={`bx-slot${big ? " big" : ""}${active ? " active" : ""}${target ? " target" : ""}${kind === null ? " empty" : ""}${dim ? " dim" : ""}${busy ? " busy" : ""}`}
       aria-label={kind === null ? `${label}, empty` : `${label}, ${itemName(kind)}`}
       aria-pressed={active ?? false}
       data-slot={slot}
@@ -92,8 +98,10 @@ function SlotButton({
         }
       }}
     >
+      {busy ? <span className="bx-heal-fill" aria-hidden="true" /> : null}
       {url ? <img src={url} alt="" draggable={false} /> : null}
       {badge ? <span className="bx-badge">{badge}</span> : null}
+      {keyHint ? <span className="bx-key">{keyHint}</span> : null}
     </button>
   );
 }
@@ -102,7 +110,16 @@ export interface InventoryProps {
   kit: Kit | null;
   /** Rounds in the gun in hand, from the latest snapshot (fresher than the kit's). */
   mag: number | null;
+  /** The shared reserve, shown next to each gun's magazine as `mag/reserve`. */
   ammo: number | null;
+  /** Health now, from the latest snapshot: the bandage slot dims at full health. */
+  hp: number;
+  /** Maximum health in this round. */
+  maxHp: number;
+  /** A bandage is being applied. */
+  healing: boolean;
+  /** Desktop (shows key badges). */
+  touch: boolean;
   selected: Card | null;
   dropFor: SlotId | null;
   onTapSlot(slot: SlotId): void;
@@ -115,6 +132,10 @@ export function Inventory({
   kit,
   mag,
   ammo,
+  hp,
+  maxHp,
+  healing,
+  touch,
   selected,
   dropFor,
   onTapSlot,
@@ -127,8 +148,9 @@ export function Inventory({
   const gunBadge = (i: 0 | 1): string | undefined => {
     const g = kit.guns[i];
     if (!g) return undefined;
-    return String(i === kit.slot && mag !== null ? mag : g[1]);
+    return `${i === kit.slot && mag !== null ? mag : g[1]}/${ammo ?? 0}`;
   };
+  const healCap = kit.bag ? RULES.healCapBag : RULES.healCap;
   return (
     <div className="bx-inv">
       {dropFor !== null && (
@@ -149,21 +171,6 @@ export function Inventory({
           </div>
         </>
       )}
-      {kit.bag && (
-        <div className="bx-bag">
-          {BAG_SLOT_IDS.map((s) => (
-            <SlotButton
-              key={s}
-              slot={s}
-              label={`Bag ${s - BAG_FIRST + 1}`}
-              kind={slotHolds(s, kit) ? (kit.items[s - BAG_FIRST] ?? null) : null}
-              target={fits.includes(s)}
-              onTap={onTapSlot}
-              onHold={onHoldSlot}
-            />
-          ))}
-        </div>
-      )}
       <div className="bx-guns">
         <SlotButton
           slot={0}
@@ -172,6 +179,7 @@ export function Inventory({
           badge={gunBadge(0)}
           active={kit.slot === 0}
           target={fits.includes(0)}
+          keyHint={touch ? undefined : slotKey(0)}
           big
           onTap={onTapSlot}
           onHold={onHoldSlot}
@@ -183,6 +191,7 @@ export function Inventory({
           badge={gunBadge(1)}
           active={kit.slot === 1}
           target={fits.includes(1)}
+          keyHint={touch ? undefined : slotKey(1)}
           big
           onTap={onTapSlot}
           onHold={onHoldSlot}
@@ -196,10 +205,18 @@ export function Inventory({
           onTap={onTapSlot}
           onHold={onHoldSlot}
         />
-        <span className="bx-ammo" role="img" aria-label={`Spare ammo ${ammo ?? 0}`}>
-          <img className="bx-icon" src={hudIcon("hud-ammo")} alt="" draggable={false} />
-          {ammo ?? 0}
-        </span>
+        <SlotButton
+          slot={HEAL_SLOT}
+          label="Bandages"
+          kind={kit.heals > 0 ? KIND.bandage : null}
+          ghost={KIND.bandage}
+          badge={`${kit.heals}/${healCap}`}
+          keyHint={touch ? undefined : slotKey(HEAL_SLOT)}
+          dim={hp >= maxHp && !healing}
+          busy={healing}
+          onTap={onTapSlot}
+          onHold={onHoldSlot}
+        />
       </div>
     </div>
   );
