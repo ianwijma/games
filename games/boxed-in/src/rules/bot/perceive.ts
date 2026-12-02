@@ -4,7 +4,7 @@
  *
  * - Players: only those its own view (pose, aim, active gun, the round's vision setting) shows,
  *   the dots the minimap shows (positions only), and what it hears.
- * - Sounds: the client's sound rings (gun shots, swings) give a place to turn towards.
+ * - Sounds: the client's sound rings (gun shots, swings, hits, knock-outs) give a place to turn towards.
  * - The lid: the current and the next rectangle and the countdown, as the HUD shows them.
  * - Cards are handled in `brain.ts` (`CARD_SIGHT`, `CARD_FLIP`).
  */
@@ -19,6 +19,19 @@ import { LID_PHASES, lidAt } from "../zone";
  * copied here because the rules must not import the client. Keep the two in step.
  */
 export const HEAR = { shot: 38, swing: 14, hit: 16, ko: 24 } as const;
+/** How far a swing, a hit or a knock-out carries (a shot is handled on its own). */
+function reachOf(kind: number): number {
+  switch (kind) {
+    case SOUND.swing:
+      return HEAR.swing;
+    case SOUND.hit:
+      return HEAR.hit;
+    case SOUND.ko:
+      return HEAR.ko;
+    default:
+      return 0;
+  }
+}
 /** A person sees face-down cards anywhere on screen (walls do not hide them). */
 export const CARD_SIGHT = 24;
 /** A card shows what it is once the token is this close (it flips). */
@@ -39,6 +52,8 @@ export interface LidView {
   shrinking: boolean;
   /** Real ticks until the next shrink starts; 0 while shrinking or closed. */
   left: number;
+  /** Real ticks the warning lasts in all (0 outside a warning): `1 - left / span` is how far along it is. */
+  span: number;
   /** 1-based stage (6 when closed). */
   stage: number;
 }
@@ -68,11 +83,13 @@ export function lidView(state: State, tick: number): LidView | null {
   const closed = !ph || ph.kind === "closed";
   const next = closed ? null : (lid.r[ph.stage] ?? null);
   const left = ph?.kind === "warn" ? Math.max(0, (ph.end * lid.k) / pace + lid.at - tick) : 0;
+  const span = ph?.kind === "warn" ? ((ph.end - ph.start) * lid.k) / pace : 0;
   return {
     cur: now.rect,
     next,
     shrinking: ph?.kind === "shrink",
     left,
+    span,
     stage: ph?.stage ?? 6,
   };
 }
@@ -131,7 +148,7 @@ export function perceive(
         if (d > 0.5 && Math.abs(angleDiff((s[5] as number) / 1000, toMe)) < 0.25) {
           if (!shooter || d < shooter.d) shooter = { seat: owner, x, y, d };
         }
-      } else if (d <= HEAR.swing && (!heard || d < heard.d)) {
+      } else if (d <= reachOf(s[3] as number) && (!heard || d < heard.d)) {
         heard = { seat: owner, x, y, d };
       }
     }

@@ -1,7 +1,7 @@
 /** Validation of untrusted input from guests: finite numbers, clamped vector, known ids. */
 import { GameError } from "@games/game";
 import { MAX_SEATS } from "@games/realtime";
-import type { Action, Controls, SlotId } from "./types";
+import { type Action, CHEAT_IDS, type CheatId, type Controls, type SlotId } from "./types";
 import { wrapAngle } from "./world";
 
 function isRecord(v: unknown): v is Record<string, unknown> {
@@ -63,6 +63,9 @@ export function parseAction(raw: unknown): Action {
       }
       return { type: "bet", seat: seat as number };
     }
+    case "cheat":
+      if (!CHEAT_IDS.includes(raw.id as CheatId)) throw new GameError("Unknown cheat");
+      return { type: "cheat", id: raw.id as CheatId };
     case "drop":
       return { type: "drop", slot: slot(raw.slot, 3) as SlotId };
     default:

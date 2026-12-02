@@ -5,6 +5,7 @@
 import { GameError } from "@games/game";
 import type { ActionContext } from "@games/realtime";
 import { placeBet } from "./bet";
+import { applyCheat } from "./cheat";
 import { hopOff } from "./dropin";
 import { canReload, startReload } from "./guns";
 import { applyUse, claimPickUp, dropSlot, emitInventory, swapSlots } from "./loot";
@@ -24,6 +25,11 @@ export function applyAction(
   // Betting is for the ones who are out, so it comes before the "You are out" check.
   if (action.type === "bet") {
     placeBet(state, ctx, seat, action.seat);
+    return;
+  }
+  // Dev cheats work for the ones who are out, too.
+  if (action.type === "cheat") {
+    applyCheat(state, ctx, seat, action.id);
     return;
   }
   const p = pl(state, seat);

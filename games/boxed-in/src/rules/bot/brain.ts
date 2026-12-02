@@ -46,6 +46,8 @@ import { type BotMem, IGNORE_MAX, MODE } from "./types";
 export const THINK = 3;
 /** Ticks between two progress checks (stuck detection). A multiple of `THINK`. */
 const CHECK = 30;
+/** Ticks without a foe in sight before it bandages up (breaking line of sight comes first). */
+const HEAL_HOLDOFF = 9;
 const TAU = Math.PI * 2;
 
 export { firstBotSeat, isBotSeat };
@@ -394,11 +396,18 @@ function think(
     look = angleTo(p, foe.x, foe.y);
   }
 
-  // Bandage up when nobody is in sight (for a while).
+  // Bandage up when it is out of the line of fire: nobody in sight for a moment, or only someone far
+  // off that has not been shooting at it. (Walking on while it heals is fine: only shooting, swinging
+  // and reloading cancel a heal, for a person too.)
   const quiet = !foe && (!m.t || tick - m.t[3] > 20);
+  const calm = foe
+    ? !(isHurt(m, tick) && (m.n?.[1] ?? 0) - tick > 60) && foe.d >= persona.calm
+    : !m.t || tick - m.t[3] > HEAL_HOLDOFF;
+  // Long out of trouble: top up without waiting for the threshold, once no health is wasted.
+  const topUp = !foe && (!m.t || tick - m.t[3] > 90) && p.hp <= maxHp - RULES.bandageHeal;
   const wantsHeal =
-    hpF < persona.heal || (m.k === P.patcher && p.hp <= maxHp - RULES.bandageHeal * 0.8);
-  if (quiet && wantsHeal && p.heals > 0 && !healing && p.reloadAt === 0 && p.hp < maxHp && inLid) {
+    hpF < persona.heal || topUp || (m.k === P.patcher && p.hp <= maxHp - RULES.bandageHeal * 0.8);
+  if (calm && wantsHeal && p.heals > 0 && !healing && p.reloadAt === 0 && p.hp < maxHp && inLid) {
     out.push([seat, { type: "use" }]);
     mode = MODE.heal;
   }
@@ -409,7 +418,8 @@ function think(
     const wanted = late ? null : cardGoal(mind, lid);
     const hunter =
       late || m.k === P.brawler || (m.k === P.wildcard && Math.floor(tick / 300 + seat) % 2 === 0);
-    if (m.t && !foe && (persona.agg >= 0.5 || rush)) {
+    // Not while it bandages up: it stays out of sight for those seconds.
+    if (m.t && !foe && (rush || (persona.agg >= 0.5 && mode !== MODE.heal && !healing))) {
       // Go where it last saw them.
       mode = MODE.chase;
       goal = [m.t[1], m.t[2]];
@@ -420,12 +430,16 @@ function think(
       goal = [m.g[0], m.g[1]];
     } else if (rush) {
       mode = MODE.chase;
+      // Towards the nearest dot, but only while that one is in the next opening: the lid is fast
+      // now, so meet them inside instead of dying on the way out to them.
       const dot = per.dots[0];
-      goal = dot
-        ? [dot.x, dot.y]
-        : lid
-          ? centreOf(lid.next ?? lid.cur)
-          : [map.width / 2, map.height / 2];
+      const open = lid ? (lid.next ?? lid.cur) : null;
+      goal =
+        dot && (!open || inside(open, dot.x, dot.y, 1))
+          ? [dot.x, dot.y]
+          : open
+            ? centreOf(open)
+            : [map.width / 2, map.height / 2];
     } else if (wanted) {
       card = wanted;
       mode = MODE.loot;
@@ -461,11 +475,30 @@ function think(
 
   // The lid outranks everything but a fight it can finish where it stands.
   const lidGoal = lidTarget(lid, p, persona, rush);
+  let ease = 1;
   if (lidGoal && !(stance === FIGHT && inLid && foe && foe.d < 6 && !lid?.shrinking)) {
     goal = lidGoal;
     arrive = 0.6;
     mv = null;
     if (stance !== FIGHT) mode = MODE.lid;
+  } else if (
+    !lidGoal &&
+    !rush &&
+    stance !== FIGHT &&
+    stance !== FLEE &&
+    mode !== MODE.chase &&
+    mode !== MODE.unstick &&
+    mode !== MODE.heal
+  ) {
+    // Not urgent yet: between errands, ease towards the next opening (slowly, a few at a time).
+    const drift = lidDrift(lid, p, persona, seat);
+    if (drift) {
+      goal = drift;
+      arrive = 1.5;
+      mv = null;
+      ease = 0.6;
+      mode = MODE.lid;
+    }
   }
 
   // Stuck: trying to move for a second without getting anywhere.
@@ -497,10 +530,16 @@ function think(
     mx -= ((foe.x - p.x) / foe.d) * 0.7;
     my -= ((foe.y - p.y) / foe.d) * 0.7;
   }
-  const len = Math.hypot(mx, my);
+  let len = Math.hypot(mx, my);
   if (len > 1) {
     mx /= len;
     my /= len;
+    len = 1;
+  }
+  if (ease < 1 && goal) {
+    mx *= ease;
+    my *= ease;
+    len *= ease;
   }
 
   // Eyes and trigger.
@@ -597,6 +636,10 @@ function decide(
   if (late) return hpF < persona.flee * 0.5 && !cornered && foe.d > 6 ? FLEE : FIGHT;
   if (hpF < persona.flee && !cornered) return foe.d < 12 ? FLEE : AVOID;
   const hurt = isHurt(m, mind.tick);
+  // Losing with a bandage in the bag: break line of sight first (healing in the open gets it shot).
+  // The hot-heads (brawler, wildcard) hold on longer.
+  const retreatAt = persona.heal * (persona.agg >= 0.8 ? 0.7 : 1);
+  if (p.heals > 0 && hurt && hpF < retreatAt && !cornered && foe.d > 4) return FLEE;
   if (m.k === P.patcher && hurt && p.heals > 0 && hpF < persona.heal && !cornered) return FLEE;
   if (m.k === P.scavenger && hurt && !cornered && foe.d > 4) return FLEE;
   // The gun in someone's hands shows (snapshots carry the active gun kind).
@@ -648,14 +691,20 @@ function flee(mind: Mind, foe: Seen, lid: LidView | null): [number, number] {
   const away = angleTo(foe, p.x, p.y);
   let best: [number, number] | null = null;
   let bestScore = Number.NEGATIVE_INFINITY;
-  for (let i = 0; i < 7; i++) {
-    const a = away + (i - 3) * 0.45;
-    const cx = p.x + Math.cos(a) * 7;
-    const cy = p.y + Math.sin(a) * 7;
+  // With a bandage to use, getting out of sight matters most: look further and wider for cover.
+  const bandaged = p.heals > 0;
+  const reach = bandaged ? 9 : 7;
+  for (let i = 0; i < 9; i++) {
+    const a = away + (i - 4) * (bandaged ? 0.4 : 0.35);
+    const cx = p.x + Math.cos(a) * reach;
+    const cy = p.y + Math.sin(a) * reach;
     if (box && !inside(box, cx, cy, 1)) continue;
     if (!isFree(map, cx, cy)) continue;
     const hidden = segmentWallHit(map, foe.x, foe.y, cx, cy) !== null;
-    const score = Math.hypot(cx - foe.x, cy - foe.y) + (hidden ? 6 : 0) - Math.abs(i - 3) * 0.3;
+    const score =
+      Math.hypot(cx - foe.x, cy - foe.y) +
+      (hidden ? (bandaged ? 12 : 6) : 0) -
+      Math.abs(i - 4) * 0.3;
     if (score > bestScore) {
       bestScore = score;
       best = [cx, cy];
@@ -683,6 +732,49 @@ function lidTarget(
   return null;
 }
 
+/** How far along the lid's warning is, 0..1 (1 while it shrinks). */
+function warnFrac(lid: LidView): number {
+  if (lid.shrinking) return 1;
+  return lid.span > 0 ? clamp(1 - lid.left / lid.span, 0, 1) : 0;
+}
+
+/**
+ * How much the next opening weighs in its errands, 0..1: faint in the first stage, near full by the
+ * last, and growing through every warning. It makes cards and spots outside the opening cost extra.
+ */
+function lidWeight(lid: LidView | null): number {
+  if (!lid?.next) return 0;
+  return clamp((Math.min(lid.stage, 5) - 1) * 0.2 + warnFrac(lid) * 0.3, 0, 1);
+}
+
+/**
+ * The point in a warning (0..1) at which this bot starts easing towards the next opening. Spread
+ * out by seat and by personality (a camper wants its spot early, a brawler stays late), and earlier
+ * the further into the round, so they trickle in instead of all leaving at once.
+ */
+export function driftStart(lid: LidView, persona: Persona, seat: number): number {
+  const spread = ((seat * 37) % 19) / 18;
+  const lazy = clamp(1 - persona.margin / 70, 0, 1);
+  const u = 0.55 * spread + 0.45 * lazy;
+  return clamp((0.03 + 0.55 * u) * (1.15 - 0.2 * (Math.min(lid.stage, 5) - 1)), 0.02, 0.7);
+}
+
+/**
+ * A goal inside the next opening for a bot that is outside it and has no urgent errand, once its
+ * turn comes (see `driftStart`). It walks there slowly (the caller eases the pace); the hard rule in
+ * `lidTarget` still takes over when travel time runs short.
+ */
+function lidDrift(
+  lid: LidView | null,
+  p: Player,
+  persona: Persona,
+  seat: number,
+): [number, number] | null {
+  if (!lid?.next || lid.shrinking || inside(lid.next, p.x, p.y, 1.5)) return null;
+  if (warnFrac(lid) < driftStart(lid, persona, seat)) return null;
+  return innerPoint(lid.next, p.x, p.y, 4);
+}
+
 /** The nearest card in sight worth walking to. */
 function cardGoal(mind: Mind, lid: LidView | null): LootEntry | null {
   const { state, p, m, persona } = mind;
@@ -691,9 +783,13 @@ function cardGoal(mind: Mind, lid: LidView | null): LootEntry | null {
   const need = needsLoot(p, persona, m.k) || (p.heals === 0 && hpF < persona.heal);
   let bestD = need ? CARD_SIGHT : 3 + persona.greed * 10;
   let best: LootEntry | null = null;
+  // A card outside the next opening costs extra walking, more so as the round goes on.
+  const weight = lidWeight(lid);
+  const next = lid?.next ?? null;
   for (const e of state.loot) {
     const d = Math.hypot(e[2] - p.x, e[3] - p.y);
-    if (d >= bestD) continue;
+    const cost = next && weight > 0 ? d + weight * 2.5 * rectDistance(next, e[2], e[3]) : d;
+    if (cost >= bestD) continue;
     if (m.x?.includes(e[0])) continue;
     if (lid && !inside(lid.cur, e[2], e[3], 0.5)) continue;
     if (d <= CARD_FLIP) {
@@ -702,7 +798,7 @@ function cardGoal(mind: Mind, lid: LidView | null): LootEntry | null {
       if (w === null || (w >= 0 && d <= RULES.pickupReach - 0.05)) continue;
     }
     best = e;
-    bestD = d;
+    bestD = cost;
   }
   return best;
 }
@@ -804,7 +900,7 @@ function roamSpot(mind: Mind, lid: LidView | null): [number, number] {
     return [m.g[0], m.g[1]];
   }
   const box = lid
-    ? m.k === P.wildcard || !lid.next
+    ? !lid.next || (m.k === P.wildcard && roll(m) >= lidWeight(lid))
       ? lid.cur
       : lid.next
     : [0, 0, map.width, map.height];

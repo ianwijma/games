@@ -225,6 +225,33 @@
   border-color: #8f3320;
   color: #fff;
 }
+/* dev cheats: small, on the left edge, halfway down */
+.bx-dev {
+  position: absolute;
+  z-index: 6;
+  left: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  opacity: 0.85;
+}
+.bx-dev-btn {
+  pointer-events: auto;
+  box-sizing: border-box;
+  min-height: 34px;
+  padding: 0 8px;
+  border-radius: 8px;
+  border: 2px dashed var(--bx-edge);
+  background: var(--bx-paper);
+  color: var(--bx-ink);
+  font: 700 12px / 1 var(--font-ui, system-ui, sans-serif);
+  cursor: pointer;
+}
+.bx-dev-btn:active {
+  transform: translateY(1px);
+}
 .bx-btn:disabled {
   opacity: 0.6;
 }

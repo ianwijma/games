@@ -19,6 +19,9 @@ import type {
   VisionSetting,
 } from "./types";
 
+/** The bundler replaces `process.env.NODE_ENV`; this package does not load Node's types. */
+declare const process: { env: { NODE_ENV?: string } };
+
 export const HEALTH_CHOICES: readonly HealthSetting[] = [100, 150, 200];
 export const LOOT_FACTOR: Record<LootSetting, number> = { scarce: 0.6, normal: 1, plenty: 1.6 };
 export const DAMAGE_FACTOR: Record<DamageSetting, number> = { low: 0.7, normal: 1, high: 1.5 };
@@ -44,6 +47,8 @@ export interface RoundRules {
   bots?: BotLevel;
   /** Starting and maximum health of a bot when it differs from `maxHp` (tutorial rounds). */
   botHp?: number;
+  /** Dev cheats are allowed in this round (never set in a production build). */
+  dev?: boolean;
 }
 
 export const DEFAULT_RULES: RoundRules = {
@@ -91,6 +96,8 @@ export function normaliseConfig(raw: unknown): FullConfig {
     radar: pick<RadarSetting>(c.radar, ["off", "near", "all"], "off"),
     bots: c.bots === true,
     botLevel: pick<BotLevel>(c.botLevel, ["easy", "normal", "hard"], "normal"),
+    // Dev cheats exist only outside a production build.
+    dev: c.dev === true && process.env.NODE_ENV !== "production",
     ...(paced && { pace: Math.min(pace as number, 100) }),
   };
 }
@@ -105,5 +112,6 @@ export function roundRulesOf(c: FullConfig): RoundRules {
     ...(c.bots && { bots: c.botLevel }),
     // Tutorial health is a perk for people only.
     ...(c.bots && c.tutorial && { botHp: c.health }),
+    ...(c.dev && { dev: true }),
   };
 }

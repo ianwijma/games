@@ -48,6 +48,7 @@ import {
   type Controls,
   type Event,
   HEARD_TICKS,
+  HIT_SOUND_MIN,
   KIND,
   NEUTRAL_CONTROLS,
   type Player,
@@ -260,6 +261,8 @@ export function stepRound(
   const t = ctx.tick;
   const map = mapOf(state);
   const n = state.players.length;
+  // Health at the start of the tick: what drops by its end was a hit (or a knock-out) the bots hear.
+  const hp0 = state.bots?.length ? state.players.map((p) => (p.alive ? p.hp : -1)) : null;
 
   // Sounds older than a few ticks are forgotten (snapshots never touch this list).
   const heard = scratch.heard;
@@ -318,6 +321,7 @@ export function stepRound(
   const leaving = scratch.leaving;
   scratch.leaving = [];
   settle(state, ctx, leaving);
+  if (hp0) recordHurt(state, scratch, hp0, t);
   stepBet(state, ctx);
   recordHistory(state, scratch, t);
 }
@@ -364,6 +368,20 @@ function withBots(
     };
   });
   return [...people, ...botInputs];
+}
+
+/**
+ * The sounds a person hears from a health drop and a knock-out (the client's `hit` and `ko`): they
+ * go where the token was, for the bots to turn towards. Own sounds are skipped by the listener.
+ */
+function recordHurt(state: State, scratch: Scratch, hp0: readonly number[], tick: number): void {
+  state.players.forEach((p, seat) => {
+    const before = hp0[seat] ?? -1;
+    if (before < 0) return;
+    const kind = !p.alive ? SOUND.ko : before - p.hp >= HIT_SOUND_MIN ? SOUND.hit : -1;
+    if (kind < 0) return;
+    scratch.heard.push([tick, Math.round(p.x * 32), Math.round(p.y * 32), kind, seat, 0]);
+  });
 }
 
 function recordShot(scratch: Scratch, b: BulletRec, tick: number): void {

@@ -240,6 +240,7 @@ its design, not bugs:
 | Message size      | The relay caps one message at 256 KB (262,144 bytes).                                                                                          |
 | Round limits      | At most 200 bullets in flight and 400 loot items on the board.                                                                                 |
 | Real devices      | Handover on real phones is not tested yet (plan task P3).                                                                                      |
+| Dev cheats        | The "Dev cheats" setting (dev builds only, dropped in production) adds buttons to knock yourself out, heal, thin the bots and end the round.   |
 
 ## Boxed In: measured
 

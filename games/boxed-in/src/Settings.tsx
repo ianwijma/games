@@ -14,6 +14,9 @@ import type {
   VisionSetting,
 } from "./rules/types";
 
+/** The bundler replaces `process.env.NODE_ENV`; this package does not load Node's types. */
+declare const process: { env: { NODE_ENV?: string } };
+
 type Option<T> = { id: T; label: string };
 
 const MAPS: Option<MapId>[] = [
@@ -319,6 +322,28 @@ export function Settings({
           onPick={(v) => set("botLevel", v)}
         />
       </Group>
+      {process.env.NODE_ENV !== "production" && (
+        <Group title="Dev">
+          <label className="switch" htmlFor="bx-dev">
+            <input
+              id="bx-dev"
+              type="checkbox"
+              role="switch"
+              checked={config.dev === true}
+              aria-checked={config.dev === true}
+              disabled={disabled}
+              onChange={(e) => set("dev", e.target.checked)}
+            />
+            <span className="switch-track" aria-hidden="true">
+              <span className="switch-knob" />
+            </span>
+            <span className="switch-text">
+              <span className="switch-name">Dev cheats</span>
+              <span className="muted">Buttons in the round to knock out, heal and end it.</span>
+            </span>
+          </label>
+        </Group>
+      )}
     </div>
   );
 }

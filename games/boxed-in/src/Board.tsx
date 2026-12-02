@@ -51,6 +51,7 @@ import {
 import "./client/boxed-in.css";
 import { CoachSlip } from "./client/Coach";
 import { type CoachEvent, type CoachView, createCoach } from "./client/coach";
+import { DevPanel } from "./client/DevPanel";
 import { angleDiff } from "./client/fov";
 import {
   ActionButtons,
@@ -79,6 +80,7 @@ import type { Scene } from "./client/types";
 import { maxHpOfSeat } from "./rules/config";
 import {
   type Action,
+  type CheatId,
   type Config,
   type Controls,
   type Event,
@@ -1014,6 +1016,19 @@ export function Board(props: BoardProps) {
     [showToast],
   );
 
+  const onCheat = useCallback(
+    (id: CheatId) => {
+      const action: Action = { type: "cheat", id };
+      propsRef.current.handle.act(action).then(
+        (ans) => {
+          if (ans.outcome === "refused") showToast(ans.message ?? "Cheat refused", true);
+        },
+        () => {},
+      );
+    },
+    [showToast],
+  );
+
   const followed = view.spectate?.following ?? null;
   const followedName = followed === null ? null : nameFor(followed, players);
   const mine = pickOf(bet, view.seat);
@@ -1080,6 +1095,7 @@ export function Board(props: BoardProps) {
             onPick={onBet}
           />
         )}
+        {view.game?.game.rules?.dev === true && !ended && <DevPanel onCheat={onCheat} />}
         <Toast text={toast?.text ?? null} hint={toast?.hint ?? false} />
         <div className="bx-bottom" ref={bottomRef}>
           {!spectating && !touch && stats.alive && !ended && <KeyHints line={keyLine} />}

@@ -125,7 +125,17 @@ export interface BetAction {
   seat: number;
 }
 
+export const CHEAT_IDS = ["ko", "heal", "thin", "win"] as const;
+export type CheatId = (typeof CHEAT_IDS)[number];
+
+/** A dev cheat (see `rules/cheat.ts`). Refused unless the room was made with `Config.dev`. */
+export interface CheatAction {
+  type: "cheat";
+  id: CheatId;
+}
+
 export type Action =
+  | CheatAction
   | BetAction
   | ReloadAction
   | MeleeAction
@@ -176,6 +186,8 @@ export interface Config {
   bots?: boolean;
   /** How sharp the bots are: reaction time and aim. Default normal. */
   botLevel?: BotLevel;
+  /** Dev cheats for testing (knock yourself out, heal, thin the bots). Ignored in a production build. */
+  dev?: boolean;
 }
 
 // -- state -------------------------------------------------------------------
@@ -337,7 +349,9 @@ export const FLAG = {
 } as const;
 
 /** Kinds of `Scratch.heard` entries. */
-export const SOUND = { shot: 0, swing: 1 } as const;
+export const SOUND = { shot: 0, swing: 1, hit: 2, ko: 3 } as const;
+/** Health a token must lose within a tick to make a "hit" sound (the client's `HIT_MIN`). */
+export const HIT_SOUND_MIN = 4;
 /** Ticks a sound stays in `Scratch.heard`. */
 export const HEARD_TICKS = 10;
 

@@ -2,12 +2,23 @@
 import { describe, expect, it, vi } from "vitest";
 import { game } from "../../game";
 import { createRig, type Rig } from "../../testing";
-import { type Config, type Event, isGunKind, KIND, type MapId, TICK_RATE } from "../types";
+import {
+  type Config,
+  type Event,
+  isGunKind,
+  KIND,
+  type MapId,
+  type Player,
+  SOUND,
+  TICK_RATE,
+} from "../types";
 import { angleDiff } from "../vision";
 import { LID_PHASES } from "../zone";
+import { driftStart } from "./brain";
 import { clearRoutes } from "./nav";
-import { LEVELS, P } from "./personality";
-import { type BotMem, PERSONALITIES } from "./types";
+import { HEAR, type LidView } from "./perceive";
+import { LEVELS, P, PERSONAS } from "./personality";
+import { type BotMem, MODE, PERSONALITIES } from "./types";
 
 const timing = vi.hoisted(() => ({ ms: 0, calls: 0, boom: false }));
 
@@ -261,6 +272,208 @@ describe("personalities", () => {
       t++;
     }
     expect(inside()).toBe(true);
+  });
+});
+
+describe("bandages", () => {
+  /** A hurt bot with two bandages and a gun; seat 0 stands `d` tokens away to its east. */
+  function hurtWithFoe(personality: number, d: number) {
+    const a = arena(personality);
+    arm(a.r, a.bot);
+    const p = a.r.state.players[a.bot] as Player;
+    p.hp = 45;
+    p.heals = 2;
+    a.r.place(a.bot, 8, 8, 0);
+    a.r.place(0, 8 + d, 8);
+    return { ...a, p };
+  }
+
+  /** Whether the bot started a heal within `ticks`. */
+  function heals(a: { r: Rig; p: Player }, ticks: number): boolean {
+    for (let i = 0; i < ticks; i++) {
+      a.r.step();
+      if (a.p.healAt !== 0 || a.p.heals < 2) return true;
+    }
+    return false;
+  }
+
+  it("heals with a foe in view that is far off and has not been shooting at it", () => {
+    // The view reaches 16 tokens: this one is seen.
+    const a = hurtWithFoe(P.prepper, 14);
+    a.r.step();
+    expect(a.mem.t?.[0]).toBe(0);
+    expect(heals(a, 2 * TICK_RATE)).toBe(true);
+  });
+
+  it("does not start a heal with a foe in its face", () => {
+    expect(heals(hurtWithFoe(P.prepper, 5), 2 * TICK_RATE)).toBe(false);
+  });
+
+  it("a brawler waits until nobody is in view, a patcher does not", () => {
+    expect(heals(hurtWithFoe(P.patcher, 10), 2 * TICK_RATE)).toBe(true);
+    const brawler = hurtWithFoe(P.brawler, 14);
+    brawler.p.hp = 30;
+    expect(heals(brawler, 2 * TICK_RATE)).toBe(false);
+  });
+
+  it("heals soon after the foe is out of sight, and walking on does not cancel it", () => {
+    const a = hurtWithFoe(P.scavenger, 5);
+    // The foe leaves the picture (and nothing shoots at the bot).
+    a.r.place(0, 59, 59);
+    const start = { x: a.p.x, y: a.p.y };
+    let healing = false;
+    for (let i = 0; i < 2 * TICK_RATE; i++) {
+      a.r.step();
+      if (a.p.healAt !== 0) healing = true;
+    }
+    expect(healing).toBe(true);
+    expect(a.p.heals).toBe(1);
+    expect(a.p.hp).toBeGreaterThan(45);
+    expect(Math.hypot(a.p.x - start.x, a.p.y - start.y)).toBeGreaterThan(0.5);
+  });
+
+  it("a bot hurt in a fight with a bandage in the bag backs off instead of trading on", () => {
+    const a = hurtWithFoe(P.prepper, 8);
+    a.p.hp = 40;
+    // Hurt by someone just now: it counts as shot at.
+    a.mem.n = [0, a.r.tick + 90, 1];
+    a.mem.h = 100;
+    const x0 = a.p.x;
+    a.r.run(TICK_RATE);
+    // Away from the foe in the east, not towards it.
+    expect(a.p.x).toBeLessThan(x0 + 0.5);
+    expect(a.mem.m).toBe(MODE.flee);
+  });
+});
+
+describe("hearing", () => {
+  /** A bot walking about with nobody near; a sound is pushed in `dx` tokens west of it. */
+  function listen(kind: number, d: number): { n: BotMem["n"]; toward: number } {
+    const { r, bot, mem } = arena(P.scavenger, { vision: "cone" });
+    arm(r, bot);
+    r.place(bot, 40, 40, 0);
+    r.place(0, 59, 59);
+    r.run(6);
+    const p = r.state.players[bot] as Player;
+    const sx = p.x - d;
+    const sy = p.y;
+    r.scratch.heard.push([r.tick + 1, Math.round(sx * 32), Math.round(sy * 32), kind, 0, 0]);
+    r.run(4);
+    return { n: mem.n, toward: Math.atan2(sy - p.y, sx - p.x) };
+  }
+
+  for (const [name, kind, reach] of [
+    ["a hit", SOUND.hit, HEAR.hit],
+    ["a knock-out", SOUND.ko, HEAR.ko],
+    ["a swing", SOUND.swing, HEAR.swing],
+  ] as const) {
+    it(`${name} is heard inside its range, as a direction only`, () => {
+      const near = listen(kind, reach - 3);
+      expect(near.n).toBeDefined();
+      expect(Math.abs(angleDiff(near.n?.[0] ?? 0, near.toward))).toBeLessThan(0.6);
+      // Heard, not hurt: it does not count as shot at.
+      expect(near.n?.[2]).toBeUndefined();
+    });
+
+    it(`${name} is not heard beyond its range`, () => {
+      expect(listen(kind, reach + 3).n).toBeUndefined();
+    });
+  }
+
+  it("a hit and a knock-out leave a sound in the round, where the token was", () => {
+    const { r } = arena(P.scavenger);
+    r.place(0, 59, 59);
+    r.place(5, 12, 40);
+    (r.state.players[5] as Player).hp = 0;
+    r.step();
+    const ko = r.scratch.heard.find((h) => h[3] === SOUND.ko);
+    expect(ko).toBeDefined();
+    expect([ko?.[1], ko?.[2], ko?.[4]]).toEqual([12 * 32, 40 * 32, 5]);
+    // A shot that lands: seat 1 stands still in front of seat 0's gun.
+    arm(r, 0, 3);
+    r.place(0, 10, 10, Math.PI / 2);
+    r.place(1, 10, 15);
+    let hit: number[] | undefined;
+    for (let i = 0; i < TICK_RATE && !hit; i++) {
+      r.step([{ x: 0, y: 0, aim: Math.PI / 2, fire: true }]);
+      hit = r.scratch.heard.find((h) => h[3] === SOUND.hit && h[4] === 1);
+    }
+    expect(hit).toBeDefined();
+  });
+});
+
+describe("the lid", () => {
+  /** Nested openings with simple numbers: stage `n` closes to `RECTS[n]`. */
+  const RECTS = [
+    [0, 0, 60, 60],
+    [0, 0, 56, 56],
+    [0, 0, 50, 50],
+    [0, 0, 30, 16],
+    [0, 0, 14, 10],
+    [0, 0, 2, 2],
+  ];
+
+  /** A normal-lid arena paused `frac` of the way into the warning of `stage` (1-based). */
+  function inWarning(
+    personality: number,
+    stage: number,
+    frac: number,
+    config: Partial<Config> = {},
+  ) {
+    const a = arena(personality, { lid: "normal", ...config });
+    const lid = a.r.state.lid;
+    lid.r = RECTS.map((x) => [...x]);
+    const ph = LID_PHASES[(stage - 1) * 2] as (typeof LID_PHASES)[number];
+    lid.at = a.r.tick - (ph.start + frac * (ph.end - ph.start)) * lid.k;
+    a.r.place(0, 59, 59);
+    return a;
+  }
+
+  it("prefers a card inside the next opening to a nearer one outside it, late in the round", () => {
+    const heading = (lid: boolean) => {
+      const a = lid ? inWarning(P.scavenger, 4, 0.05) : arena(P.scavenger, { lid: "off" });
+      arm(a.r, a.bot);
+      a.r.place(a.bot, 22, 12, 0);
+      // Nearer, but 11 outside the next opening; farther, but inside it.
+      a.r.putLoot(KIND.bandage, 27, 12);
+      a.r.putLoot(KIND.bandage, 10, 12);
+      a.r.run(TICK_RATE);
+      return (a.r.state.players[a.bot] as Player).x;
+    };
+    expect(heading(false)).toBeGreaterThan(22.5);
+    expect(heading(true)).toBeLessThan(21.5);
+  });
+
+  it("eases towards the next opening before it has to, at a slow walk", () => {
+    const a = inWarning(P.brawler, 3, 0.6);
+    arm(a.r, a.bot);
+    // Inside the lid now, 12 outside the next opening: plenty of time, so not urgent.
+    // (A bot checks once a second whether it got anywhere; let that first check pass before moving it.)
+    a.r.run(11);
+    a.r.place(a.bot, 42, 6, Math.PI);
+    a.mem.p = [42, 6];
+    a.r.run(5);
+    const p = a.r.state.players[a.bot] as Player;
+    const [x0, y0] = [p.x, p.y];
+    a.r.run(TICK_RATE);
+    const moved = Math.hypot(p.x - x0, p.y - y0);
+    expect(p.x).toBeLessThan(x0 - 1);
+    // A full-speed walk is 4 a second.
+    expect(moved).toBeLessThan(3.4);
+  });
+
+  it("the bots trickle in: not all of them leave at the start of a warning", () => {
+    const starts = new Set<number>();
+    for (let seat = 1; seat < 20; seat++) {
+      for (const k of [P.brawler, P.camper, P.scavenger]) {
+        const persona = PERSONAS[k] as (typeof PERSONAS)[number];
+        const at = driftStart({ stage: 3 } as LidView, persona, seat);
+        expect(at).toBeGreaterThanOrEqual(0.02);
+        expect(at).toBeLessThanOrEqual(0.7);
+        starts.add(Math.round(at * 100));
+      }
+    }
+    expect(starts.size).toBeGreaterThan(10);
   });
 });
 

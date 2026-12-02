@@ -17,6 +17,11 @@ export interface Persona {
   flee: number;
   /** Health fraction below which it bandages up when nobody is in sight. */
   heal: number;
+  /**
+   * Tokens a foe in sight must be away (and not have hurt it lately) for it to bandage up anyway.
+   * Small: heals even with someone in view; huge: only once nobody is in sight.
+   */
+  calm: number;
   /** 0..1, how far it walks for cards it does not need (0: only next to it, 1: anything in sight). */
   greed: number;
   /** Seconds to spare when it walks into the next lid rectangle. */
@@ -42,6 +47,7 @@ export const PERSONAS: readonly Persona[] = [
     range: 3.5,
     flee: 0.12,
     heal: 0.35,
+    calm: 99,
     greed: 0.35,
     margin: 8,
     chase: 6,
@@ -57,6 +63,7 @@ export const PERSONAS: readonly Persona[] = [
     range: 10,
     flee: 0.65,
     heal: 0.7,
+    calm: 11,
     greed: 1,
     margin: 20,
     chase: 0.5,
@@ -72,6 +79,7 @@ export const PERSONAS: readonly Persona[] = [
     range: 8,
     flee: 0.35,
     heal: 0.7,
+    calm: 12,
     greed: 0.85,
     margin: 30,
     chase: 3,
@@ -87,6 +95,7 @@ export const PERSONAS: readonly Persona[] = [
     range: 9,
     flee: 0.5,
     heal: 0.8,
+    calm: 8,
     greed: 0.6,
     margin: 25,
     chase: 2,
@@ -102,6 +111,7 @@ export const PERSONAS: readonly Persona[] = [
     range: 14,
     flee: 0.3,
     heal: 0.6,
+    calm: 14,
     greed: 0.5,
     margin: 60,
     chase: 1.5,
@@ -117,6 +127,7 @@ export const PERSONAS: readonly Persona[] = [
     range: 2.5,
     flee: 0.08,
     heal: 0.4,
+    calm: 18,
     greed: 0.35,
     margin: 12,
     chase: 4,

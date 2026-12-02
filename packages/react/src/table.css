@@ -990,6 +990,11 @@ fieldset.paper {
     z-index: 5;
     flex-wrap: nowrap;
     gap: 8px;
+    /* A solid strip of dark felt, edge to edge, so what scrolls under it stays hidden. */
+    margin-inline: calc(-1 * clamp(12px, 3vw, 28px));
+    padding: 10px clamp(12px, 3vw, 28px) max(10px, env(safe-area-inset-bottom));
+    background: var(--felt-dark);
+    box-shadow: 0 -6px 12px rgb(0 0 0 / 0.35);
   }
   .actions.sticky-bar .grow {
     display: none;
