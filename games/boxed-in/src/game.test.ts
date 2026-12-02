@@ -450,6 +450,18 @@ describe("loot and inventory (S5)", () => {
     expect(r.state.loot.filter((l) => l[1] === KIND.bandage)).toHaveLength(1);
   });
 
+  it("a bandage dropped diagonally into the edge is measured where the card is stored", () => {
+    const r = createRig(2);
+    r.place(0, 0.5, 10.001, 2.363);
+    r.place(1, 50, 50);
+    const p = player(r, 0);
+    p.heals = 3;
+    r.act(0, { type: "drop", slot: 3 });
+    r.step();
+    expect(p.heals).toBe(2);
+    expect(r.state.loot.filter((l) => l[1] === KIND.bandage)).toHaveLength(1);
+  });
+
   it("drops guns, and swapping guns works", () => {
     const r = createRig(2);
     r.place(0, 30, 50, 0);
@@ -705,12 +717,12 @@ describe("room settings", () => {
     expect(full.canSeeXY(10 + FOV.fullRange + 5, 10)).toBe(false);
     expect(full.polygon).toEqual([]);
     // A tall phone screen shows about 26 tiles above and below the viewer: the bound follows it.
-    const tall = createViewer(testMap, pos, 0, -1, true, 28);
+    const tall = createViewer(testMap, pos, 0, -1, true, { hw: 8.5, hh: 28 });
     expect(tall.canSeeXY(10, 10 + 26)).toBe(true);
     expect(tall.canSeeXY(10, 10 + 29)).toBe(false);
-    expect(createViewer(testMap, pos, 0, -1, true, 5).canSeeXY(10 + FOV.fullRange - 1, 10)).toBe(
-      true,
-    );
+    // Off the side of the screen is not seen, so the map shows no dot for it.
+    expect(tall.canSeeXY(10 + 8, 10)).toBe(true);
+    expect(tall.canSeeXY(10 + 20, 10)).toBe(false);
   });
 });
 

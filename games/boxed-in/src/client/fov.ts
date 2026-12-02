@@ -117,10 +117,12 @@ export function createViewer(
   weapon?: ViewerWeapon,
   /** The "Full view" room setting: nothing is hidden, so there is no fog. */
   full = false,
-  /** Full view: how far the screen reaches from the viewer (world units); at least `FOV.fullRange`. */
-  screenRadius = 0,
+  /**
+   * Full view: how far the screen reaches left/right and up/down of the viewer (world units).
+   * Without it, everything within `FOV.fullRange` counts.
+   */
+  screen?: { hw: number; hh: number },
 ): Viewer {
-  const fullRange = Math.max(FOV.fullRange, screenRadius);
   const longshot = isLongshot(weapon);
   const range = longshot ? FOV.longshotRange : FOV.range;
   const half = longshot ? FOV.longshotHalf : FOV.half;
@@ -233,9 +235,12 @@ export function createViewer(
     );
   }
 
-  /** Full view: everything the screen shows (within `fullRange` of the viewer), walls or not. */
+  /** Full view: exactly what the screen shows, walls or not (so the map shows no one off-screen). */
   function seen(x: number, y: number, radius = 0): boolean {
-    if (full) return Math.hypot(x - px, y - py) <= fullRange + radius;
+    if (full && screen) {
+      return Math.abs(x - px) <= screen.hw + radius && Math.abs(y - py) <= screen.hh + radius;
+    }
+    if (full) return Math.hypot(x - px, y - py) <= FOV.fullRange + radius;
     return canSeeXY(x, y, radius);
   }
 

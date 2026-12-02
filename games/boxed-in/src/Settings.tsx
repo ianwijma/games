@@ -1,5 +1,5 @@
 "use client";
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import type {
   Config,
   DamageSetting,
@@ -138,7 +138,7 @@ function Choice<T extends string | number>({
 
 /** Lobby settings: the round's rules, in three groups. Only the owner can change them. */
 export function Settings({
-  config,
+  config: saved,
   onChange,
   disabled,
 }: {
@@ -146,8 +146,22 @@ export function Settings({
   onChange(config: Config): void;
   disabled: boolean;
 }) {
-  const set = <K extends keyof Config>(key: K, value: Config[K]) =>
+  // Every change sends the whole config, so edits made before the room answers are kept here and
+  // sent along with the next one; otherwise a quick second edit would undo the first.
+  const [pending, setPending] = useState<Partial<Config>>({});
+  useEffect(() => {
+    setPending((p) => {
+      const keys = Object.keys(p) as (keyof Config)[];
+      const left = keys.filter((k) => saved[k] !== p[k]);
+      if (left.length === keys.length) return p;
+      return Object.fromEntries(left.map((k) => [k, p[k]])) as Partial<Config>;
+    });
+  }, [saved]);
+  const config: Config = { ...saved, ...pending };
+  const set = <K extends keyof Config>(key: K, value: Config[K]) => {
+    setPending((p) => ({ ...p, [key]: value }));
     onChange({ ...config, [key]: value });
+  };
   const tutorial = config.tutorial === true;
   return (
     <div style={groupStyle}>

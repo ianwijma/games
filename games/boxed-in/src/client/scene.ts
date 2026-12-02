@@ -71,10 +71,10 @@ export interface SceneInput {
   /** The card flipped face up to look at, and since when (local ms). */
   selectedLoot?: { id: number; since: number } | null;
   /**
-   * "Full view" only: how far from the viewer the screen reaches, in world units (its farthest
-   * corner). Everything inside it counts as seen. Default `FOV.fullRange`.
+   * "Full view" only: how far the screen reaches left/right and up/down of the viewer, in world
+   * units. Everything inside it counts as seen. Default: within `FOV.fullRange`.
    */
-  viewRadius?: number;
+  viewRadius?: { hw: number; hh: number };
   /** Dev demo only: draw every token, fog or not. */
   seeAll?: boolean;
 }

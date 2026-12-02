@@ -311,13 +311,16 @@ export function Board(props: BoardProps) {
 
     api.current = { run, command, select };
 
-    /** World units from the camera centre to the farthest corner of the canvas (Full view's reach). */
-    const screenRadius = (): number => {
-      if (!renderer) return 0;
+    /** World units from the camera centre to the canvas edges (Full view's reach). */
+    const screenRadius = (): { hw: number; hh: number } | undefined => {
+      if (!renderer) return undefined;
       const { cx, cy, scale } = renderer.camera;
       const rect = canvas.getBoundingClientRect();
-      if (scale <= 0) return 0;
-      return Math.hypot(Math.max(cx, rect.width - cx), Math.max(cy, rect.height - cy)) / scale;
+      if (scale <= 0) return undefined;
+      return {
+        hw: Math.max(cx, rect.width - cx) / scale,
+        hh: Math.max(cy, rect.height - cy) / scale,
+      };
     };
 
     /** The card within pick-up reach under a canvas point, or null. */
@@ -335,7 +338,10 @@ export function Board(props: BoardProps) {
         const s = renderer.worldToScreen(l[2], l[3]);
         const d = Math.hypot(s.x - x, s.y - y);
         if (precise) {
-          if (d < bestD && hitCard(x, y, s.x, s.y, renderer.camera.scale, lootRotation(l[0]))) {
+          // A flipped card is drawn upright and larger: hit-test it as drawn.
+          const flipped = selectedRef.current?.id === l[0];
+          const sc = renderer.camera.scale * (flipped ? 1.15 : 1);
+          if (d < bestD && hitCard(x, y, s.x, s.y, sc, flipped ? 0 : lootRotation(l[0]))) {
             bestD = d;
             best = cardOf(l);
           }
@@ -625,6 +631,9 @@ export function Board(props: BoardProps) {
         // Nothing to show yet, or nothing new: the last picture stays on the canvas.
         if (!game) return;
         if (!latest) {
+          // Until the first snapshot, act from where the restored game has me, not the old spot.
+          const mine = p.view.seat !== null ? game.game.players[p.view.seat] : undefined;
+          if (frame.restored && mine) last.pos = { x: mine.x, y: mine.y };
           // No snapshot (reload on the results screen): the round copy's last frame, all tokens.
           const sc = b.build(frame, {
             ownSeat: p.view.seat,

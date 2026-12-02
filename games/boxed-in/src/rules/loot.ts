@@ -372,7 +372,8 @@ function bandageSpot(state: State, p: Player): [number, number] {
       p.y + Math.sin(a) * dist,
       CARD_RADIUS,
     );
-    if (Math.hypot(x - p.x, y - p.y) > RULES.autoPickupRadius) return [x, y];
+    // Measured where the card is stored (rounded), with a margin for the token's own rounding.
+    if (Math.hypot(q2(x) - p.x, q2(y) - p.y) > RULES.autoPickupRadius + 0.02) return [x, y];
   }
   throw new GameError("No room to drop that here");
 }
