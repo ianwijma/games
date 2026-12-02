@@ -316,6 +316,8 @@ export function createSceneBuilder(options: { anim?: Animator; sound?: Sound } =
           scene.cam.y = vp.y;
         }
       }
+      // Seats left over from a bigger earlier round are not in this one.
+      for (let seat = ps.length; seat < MAX_SEATS; seat++) present[seat] = false;
       for (let seat = 0; seat < Math.min(MAX_SEATS, ps.length); seat++) {
         const p = ps[seat];
         if (!p) continue;
