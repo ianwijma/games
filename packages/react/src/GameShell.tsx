@@ -8,8 +8,11 @@ import { parseCode } from "./code";
 import { Entry } from "./Entry";
 import { createLeaver, finishLeave, isLeaving } from "./leave";
 import { Room } from "./Room";
+import { createActiveMark, localMarkStorage, prepareReload } from "./room-mark";
 import { type AnyGameModule, isRealtimeModule } from "./types";
+import { UpdateNotice } from "./UpdateNotice";
 import { Button, cardClass } from "./ui";
+import { useSession } from "./useSession";
 
 type Op =
   | { kind: "create" }
@@ -64,15 +67,34 @@ export function GameShell({ game, relayUrl, initialCode, onCodeChange }: GameShe
   const [prefill, setPrefill] = useState(initialCode ?? "");
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  /** The relay refused because this page is older than it (or it is being replaced): reload. */
+  const [outdated, setOutdated] = useState(false);
   const nextId = useRef(1);
 
   const start = (name: string, op: Op) => {
     setError(null);
     setNotice(null);
+    setOutdated(false);
     setRun({ id: nextId.current++, name, op });
   };
-  const exit = (message?: string, code?: string, left?: boolean) => {
+  /**
+   * Forgets the remembered room first: the next page load decides from that key which site version
+   * to use. This tab's "in a room" mark is already gone (see RoomMark); another tab's stays.
+   */
+  const reload = () => {
+    lastRoom.set(gameId, null);
+    prepareReload(gameId, localMarkStorage());
+    window.location.reload();
+  };
+  const exit = (message?: string, code?: string, left?: boolean, stale?: boolean) => {
     setRun(null);
+    if (stale) {
+      lastRoom.set(gameId, null);
+      setOutdated(true);
+      setError(null);
+      setNotice(null);
+      return;
+    }
     if (left) {
       // A room you left on purpose is gone: do not offer its code again.
       setPrefill("");
@@ -105,6 +127,7 @@ export function GameShell({ game, relayUrl, initialCode, onCodeChange }: GameShe
         relayUrl={relayUrl}
         run={run}
         onExit={exit}
+        onReload={reload}
         onPause={pause}
         {...(onCodeChange && { onCodeChange })}
       />
@@ -119,6 +142,8 @@ export function GameShell({ game, relayUrl, initialCode, onCodeChange }: GameShe
       prefillCode={prefill}
       error={error}
       notice={notice}
+      outdated={outdated}
+      onReload={reload}
       onCreate={(name) => start(name, { kind: "create" })}
       onJoin={(name, code) => start(name, { kind: "join", code })}
       onLocal={(name) => start(name, { kind: "local" })}
@@ -132,13 +157,15 @@ function Active({
   relayUrl,
   run,
   onExit,
+  onReload,
   onPause,
   onCodeChange,
 }: {
   game: GameShellProps["game"];
   relayUrl: string | null;
   run: Run;
-  onExit(message?: string, code?: string, left?: boolean): void;
+  onExit(message?: string, code?: string, left?: boolean, outdated?: boolean): void;
+  onReload(): void;
   onPause(code: string, message: string): void;
   onCodeChange?(code: string | null): void;
 }) {
@@ -213,7 +240,7 @@ function Active({
         }
         const code = op.kind === "create" || op.kind === "local" ? undefined : op.code;
         const message = error instanceof Error ? error.message : "Could not connect";
-        latest.current.onExit(message, code);
+        latest.current.onExit(message, code, false, isOutdatedError(error));
       }
     }, 0);
 
@@ -297,14 +324,69 @@ function Active({
   }
   if (!session) return null;
   return (
-    <Room
-      game={game}
-      session={session}
-      onExit={(left) => onExit(undefined, undefined, left)}
-      chat={run.op.kind !== "local"}
-      {...(leaver.current && { onLeave: leave })}
-    />
+    <>
+      <Room
+        game={game}
+        session={session}
+        onExit={(left) => onExit(undefined, undefined, left)}
+        onReload={onReload}
+        chat={run.op.kind !== "local"}
+        {...(leaver.current && { onLeave: leave })}
+      />
+      {/* One notice for every game, turn-based or real-time, over whatever the room shows. */}
+      <UpdateNoticeFor session={session} />
+      {/* Local (single-device) play has no relay and nothing to update under: no mark. */}
+      {run.op.kind !== "local" && <RoomMark session={session} gameId={game.definition.id} />}
+    </>
   );
+}
+
+/**
+ * Keeps the "in a live room" mark (see room-mark.ts) while the session has a room that is not
+ * closed. Renders nothing. Unmounting (leave, back to the entry screen) removes the mark too.
+ */
+// biome-ignore lint/suspicious/noExplicitAny: generic over every game
+function RoomMark({ session, gameId }: { session: Session<any, any, any>; gameId: string }) {
+  const snap = useSession(session);
+  const active = snap.code !== null && !snap.closed;
+  useEffect(() => {
+    if (!active) return;
+    const mark = createActiveMark(
+      localMarkStorage(),
+      {
+        now: () => Date.now(),
+        setTimer: (fn, ms) => setTimeout(fn, ms),
+        clearTimer: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
+      },
+      gameId,
+    );
+    mark.start();
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") mark.touch();
+    };
+    const onHide = () => mark.touch();
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("pagehide", onHide);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("pagehide", onHide);
+      mark.stop();
+    };
+  }, [active, gameId]);
+  return null;
+}
+
+/** The shell's "new version is out" notice for one session. */
+// biome-ignore lint/suspicious/noExplicitAny: generic over every game
+function UpdateNoticeFor({ session }: { session: Session<any, any, any> }) {
+  const { drainAt } = useSession(session);
+  return <UpdateNotice drainAt={drainAt} serverNow={session.serverNow} />;
+}
+
+/** A refusal that only a newer page fixes: the relay is being replaced, or speaks a newer protocol. */
+function isOutdatedError(error: unknown): boolean {
+  const code = (error as { code?: unknown } | null)?.code;
+  return code === "draining" || code === "unsupported-version";
 }
 
 /** A leave that did not finish; its mark stays in storage for the next open. */

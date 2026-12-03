@@ -19,6 +19,8 @@ const saveName = (name: string) => {
   }
 };
 
+export const OUTDATED_TEXT = "A new version is out. Reload to keep playing.";
+
 export interface EntryProps {
   title: string;
   description: string;
@@ -29,6 +31,10 @@ export interface EntryProps {
   error: string | null;
   /** A neutral note above the form, such as "You left the game.". */
   notice?: string | null;
+  /** The relay refused because it is being replaced or is newer than this page: only a reload helps. */
+  outdated?: boolean;
+  /** Forgets the remembered room and reloads the page. */
+  onReload?(): void;
   onCreate(name: string): void;
   onJoin(name: string, code: string): void;
   onLocal(name: string): void;
@@ -70,6 +76,20 @@ export function Entry(props: EntryProps) {
       {touched && trimmed === "" && <p className="notice field">Enter a name first.</p>}
     </div>
   );
+
+  if (props.outdated && props.onReload) {
+    return (
+      <div className={`${cardClass} narrow flex flex-col gap-4`}>
+        <h1 className="text-2xl">{props.title}</h1>
+        <p role="alert" className="notice neutral">
+          {OUTDATED_TEXT}
+        </p>
+        <Button variant="primary" className="w-full" onClick={props.onReload}>
+          Reload
+        </Button>
+      </div>
+    );
+  }
 
   if (invited) {
     return (

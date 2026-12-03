@@ -149,13 +149,34 @@ export type ErrorCode =
   | "stale-epoch"
   | "rate-limited"
   | "too-large"
-  | "server-full";
+  | "server-full"
+  /** This relay is being replaced by a newer version and opens no new rooms. */
+  | "draining";
 
 export type ByeReason = "kicked" | "left" | "replaced" | "room-closed" | "error";
 
+/**
+ * Why a room was closed. `"update"`: the relay is being replaced by a newer
+ * version (see `drain`). Optional, so a client that does not know it shows a
+ * plain "room closed".
+ */
+export type ByeWhy = "update";
+
 export type ServerMessage =
-  /** Reply to create/join/resume. `token` is the secret used to `resume`. */
-  | { t: "welcome"; you: PeerId; token: string; room: RoomInfo; now: number }
+  /**
+   * Reply to create/join/resume. `token` is the secret used to `resume`.
+   * `drainAt` is set when the relay is draining: see `drain`.
+   */
+  | { t: "welcome"; you: PeerId; token: string; room: RoomInfo; now: number; drainAt?: number }
+  /**
+   * The relay is being replaced by a newer version. `at` is the relay-clock
+   * time at which it closes this room; `null` means the drain was called off.
+   * Sent to every peer of a room with a game in progress when the drain starts
+   * or its time changes. A room in the lobby is closed at once instead
+   * (`bye` with `why: "update"`). Clients that do not know this message ignore
+   * it, so it needs no `PROTOCOL_VERSION` change.
+   */
+  | { t: "drain"; at: number | null }
   | { t: "peer"; ev: PeerEvent; peer: PeerInfo }
   /**
    * Sent to everyone on every host change. The peer that became host also gets
@@ -175,7 +196,7 @@ export type ServerMessage =
   | { t: "pong"; n: number; now: number }
   | { t: "error"; code: ErrorCode; message: string }
   /** The relay closes the connection right after this. Do not auto-reconnect. */
-  | { t: "bye"; reason: ByeReason; message?: string };
+  | { t: "bye"; reason: ByeReason; message?: string; why?: ByeWhy };
 
 // ---------------------------------------------------------------------------
 // Constants and helpers

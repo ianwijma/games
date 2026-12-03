@@ -364,7 +364,7 @@ describe("6. disconnect and empty rooms", () => {
       peer: { id: h.id, connected: false },
     });
     expect(p.conn.sent[1]).toMatchObject({ t: "host", hostId: p.id, epoch: 2, checkpoint: null });
-    expect(hub.stats()).toEqual({ rooms: 1, peers: 2, connected: 1 });
+    expect(hub.stats()).toEqual({ rooms: 1, peers: 2, connected: 1, draining: null });
     h.session.disconnected();
     expect(p.conn.sent).toHaveLength(2);
   });
@@ -1133,5 +1133,227 @@ describe("close", () => {
     other.session.disconnected();
     expect(clock.pendingTimers()).toBe(0);
     expect(hub.stats().rooms).toBe(0);
+  });
+});
+
+describe("19. drain", () => {
+  const HOUR = 3_600_000;
+  const UPDATE_BYE = {
+    t: "bye",
+    reason: "room-closed",
+    why: "update",
+    message: "A new version is out. This room was closed.",
+  };
+  const drains = (c: Client) => c.conn.of("drain");
+  let seq = 0;
+  const commit = (c: Client, realtimePhase?: string) => {
+    seq += 1;
+    c.send({
+      t: "commit",
+      epoch: epochOf(c),
+      seq,
+      state: seq,
+      out: [],
+      ...(realtimePhase && { realtimePhase }),
+    });
+  };
+  /** A locked turn-based room with a host and one peer. */
+  function locked(hub: Hub) {
+    const host = create(hub);
+    const other = join(hub, host.code);
+    host.send({ t: "room", epoch: epochOf(host), locked: true });
+    return { host, other };
+  }
+
+  it("refuses create and join with draining", () => {
+    const { hub, clock } = setup();
+    const open = create(hub);
+    hub.drain(clock.now() + HOUR);
+    const c = client(hub);
+    c.send({ t: "create", ...base, mode: "turn", name: "x" });
+    expect(err(c)).toBe("draining");
+    expect(c.conn.of("error")[0]?.message).toBe("a new version is out: reload the page");
+    expect(c.conn.closed).toBe(true);
+    const j = join(hub, open.code);
+    expect(err(j)).toBe("draining");
+    expect(hub.stats().rooms).toBe(0);
+  });
+
+  it("never lets a join succeed into a room in progress", () => {
+    const { hub, clock } = setup();
+    const { host } = locked(hub);
+    hub.drain(clock.now() + HOUR);
+    const j = join(hub, host.code);
+    expect(j.conn.of("welcome")).toHaveLength(0);
+    expect(err(j)).toBe("draining");
+  });
+
+  it("closes lobby rooms at once with the update reason", () => {
+    const { hub, clock } = setup();
+    const host = create(hub);
+    const other = join(hub, host.code);
+    hub.drain(clock.now() + HOUR);
+    for (const c of [host, other]) {
+      expect(c.conn.last()).toEqual(UPDATE_BYE);
+      expect(c.conn.closed).toBe(true);
+    }
+    expect(hub.stats().rooms).toBe(0);
+    expect(clock.pendingTimers()).toBe(1); // only the drain deadline
+  });
+
+  it("warns a locked turn-based room and lets it live", () => {
+    const { hub, clock } = setup();
+    const { host, other } = locked(hub);
+    const at = clock.now() + HOUR;
+    hub.drain(at);
+    for (const c of [host, other]) {
+      expect(drains(c)).toEqual([{ t: "drain", at }]);
+      expect(c.conn.closed).toBe(false);
+    }
+    expect(hub.stats()).toMatchObject({ rooms: 1, draining: at });
+  });
+
+  it("warns a real-time room that is playing, closes one in the lobby", () => {
+    const { hub, clock } = setup();
+    const playing = create(hub, { mode: "realtime" });
+    commit(playing, "playing");
+    const lobby = create(hub, { mode: "realtime" });
+    const at = clock.now() + HOUR;
+    hub.drain(at);
+    expect(drains(playing)).toEqual([{ t: "drain", at }]);
+    expect(playing.conn.closed).toBe(false);
+    expect(lobby.conn.last()).toEqual(UPDATE_BYE);
+    expect(hub.stats().rooms).toBe(1);
+  });
+
+  it("closes a locked room that unlocks during the drain", () => {
+    const { hub, clock } = setup();
+    const { host, other } = locked(hub);
+    hub.drain(clock.now() + HOUR);
+    host.send({ t: "room", epoch: epochOf(host), locked: false });
+    for (const c of [host, other]) {
+      expect(c.conn.last()).toEqual(UPDATE_BYE);
+      expect(c.conn.closed).toBe(true);
+    }
+    expect(hub.stats().rooms).toBe(0);
+  });
+
+  it("closes a real-time room that returns to the lobby during the drain", () => {
+    const { hub, clock } = setup();
+    const host = create(hub, { mode: "realtime" });
+    commit(host, "playing");
+    hub.drain(clock.now() + HOUR);
+    commit(host, "lobby");
+    expect(host.conn.last()).toEqual(UPDATE_BYE);
+    expect(hub.stats().rooms).toBe(0);
+    expect(clock.pendingTimers()).toBe(1);
+  });
+
+  it("lets a peer resume during the drain and tells it the deadline", () => {
+    const { hub, clock } = setup();
+    const { host, other } = locked(hub);
+    const at = clock.now() + HOUR;
+    hub.drain(at);
+    other.session.disconnected();
+    const back = client(hub);
+    back.send({ t: "resume", v: PROTOCOL_VERSION, code: host.code, token: other.token });
+    expect(back.conn.of("welcome").at(-1)?.drainAt).toBe(at);
+    expect(back.conn.closed).toBe(false);
+  });
+
+  it("closes every room left at the deadline and leaves no timers", () => {
+    const { hub, clock } = setup();
+    const { host, other } = locked(hub);
+    const rt = create(hub, { mode: "realtime" });
+    commit(rt, "playing");
+    host.send({ t: "alarm", epoch: epochOf(host), id: "a", at: clock.now() + 2 * HOUR });
+    hub.drain(clock.now() + HOUR);
+    clock.advance(HOUR - 1);
+    expect(hub.stats().rooms).toBe(2);
+    clock.advance(1);
+    for (const c of [host, other, rt]) {
+      expect(c.conn.last()).toEqual(UPDATE_BYE);
+      expect(c.conn.closed).toBe(true);
+    }
+    expect(hub.stats().rooms).toBe(0);
+    expect(clock.pendingTimers()).toBe(0);
+  });
+
+  it("closes rooms with no connected peers at the deadline too", () => {
+    const { hub, clock } = setup();
+    const { host, other } = locked(hub);
+    host.session.disconnected();
+    other.session.disconnected();
+    hub.drain(clock.now() + HOUR);
+    expect(hub.stats().rooms).toBe(1);
+    clock.advance(HOUR);
+    expect(hub.stats().rooms).toBe(0);
+    expect(clock.pendingTimers()).toBe(0);
+  });
+
+  it("closes everything at once when the deadline is already past", () => {
+    const { hub, clock } = setup();
+    const { host } = locked(hub);
+    hub.drain(clock.now() - 1);
+    expect(host.conn.last()).toEqual(UPDATE_BYE);
+    expect(hub.stats()).toMatchObject({ rooms: 0 });
+    expect(clock.pendingTimers()).toBe(0);
+    expect(err(join(hub, host.code))).toBe("draining");
+  });
+
+  it("calling it off tells the rooms and accepts creates and joins again", () => {
+    const { hub, clock } = setup();
+    const { host, other } = locked(hub);
+    const gone = create(hub);
+    hub.drain(clock.now() + HOUR);
+    hub.drain(null);
+    for (const c of [host, other]) expect(drains(c).at(-1)).toEqual({ t: "drain", at: null });
+    expect(gone.conn.closed).toBe(true); // already closed stays closed
+    expect(hub.stats()).toMatchObject({ rooms: 1, draining: null });
+    expect(clock.pendingTimers()).toBe(0);
+    clock.advance(2 * HOUR);
+    expect(hub.stats().rooms).toBe(1);
+    const fresh = create(hub);
+    expect(fresh.conn.of("welcome")).toHaveLength(1);
+    host.send({ t: "room", epoch: epochOf(host), locked: false });
+    expect(host.conn.closed).toBe(false);
+  });
+
+  it("re-arms the timer when the time changes and tells rooms in progress", () => {
+    const { hub, clock } = setup();
+    const { host } = locked(hub);
+    const t0 = clock.now();
+    hub.drain(t0 + HOUR);
+    hub.drain(t0 + 2 * HOUR);
+    expect(drains(host)).toEqual([
+      { t: "drain", at: t0 + HOUR },
+      { t: "drain", at: t0 + 2 * HOUR },
+    ]);
+    expect(clock.pendingTimers()).toBe(1);
+    clock.advance(HOUR);
+    expect(hub.stats().rooms).toBe(1);
+    clock.advance(HOUR);
+    expect(hub.stats().rooms).toBe(0);
+  });
+
+  it("sends nothing again for the same value", () => {
+    const { hub, clock } = setup();
+    const { host } = locked(hub);
+    const at = clock.now() + HOUR;
+    hub.drain(at);
+    hub.drain(at);
+    expect(drains(host)).toHaveLength(1);
+    hub.drain(null);
+    hub.drain(null);
+    expect(drains(host)).toHaveLength(2);
+    expect(clock.pendingTimers()).toBe(0);
+  });
+
+  it("close() clears the deadline timer", () => {
+    const { hub, clock } = setup();
+    locked(hub);
+    hub.drain(clock.now() + HOUR);
+    hub.close();
+    expect(clock.pendingTimers()).toBe(0);
   });
 });

@@ -184,7 +184,13 @@ describe("periodic snapshots", () => {
   it("/healthz has no snapshot field, and no file is touched, without a state file", async () => {
     const relay = await startRelay({ host: "127.0.0.1" });
     relays.push(relay);
-    expect(await healthz(relay.port)).toEqual({ rooms: 0, peers: 0, connected: 0 });
+    expect(await healthz(relay.port)).toEqual({
+      rooms: 0,
+      peers: 0,
+      connected: 0,
+      version: null,
+      draining: null,
+    });
     expect(readdirSync(dir)).toEqual([]);
     await relay.saveNow(); // a no-op
     expect(relay.snapshotInfo()).toBeNull();

@@ -80,6 +80,7 @@ jobs:
           sha: ${{ env.HEAD_SHA }}
           tags: pr-${{ env.PR }}-${{ env.HEAD_SHA }}
           relay-url: wss://games-relay-pr-${{ env.PR }}.wijma.cloud/ws
+          site-version: pr-${{ env.PR }}-${{ env.HEAD_SHA }}
           # The label makes a preview's digest differ from any develop image built from the same
           # commit, so deleting a preview version can never delete a develop one.
           labels: cloud.wijma.games.preview=pr-${{ env.PR }}

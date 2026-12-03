@@ -41,6 +41,12 @@ export interface Table<A, V, C> {
   reload(player: number): Promise<void>;
   /** Moves the fake clock forward and settles. */
   advance(ms: number): Promise<void>;
+  /**
+   * Starts a relay drain closing at relay-clock time `at` (`clock.now()` is the relay clock here);
+   * `null` calls it off. Settles. `drain(clock.now() + 3_600_000)` is the one-hour release drain.
+   * The drain is not carried over a `restart`.
+   */
+  drain(at: number | null): Promise<void>;
   /** The hub's snapshot right now, passed through JSON (a deep copy). */
   snapshot(): HubSnapshot;
   /** Delivers exactly one queued delivery, then flushes microtasks. False if the queue was empty. */
@@ -187,6 +193,10 @@ export async function createTable<S, A extends { type: string }, V, C>(
     },
     async advance(ms) {
       clock.advance(ms);
+      await settle();
+    },
+    async drain(at) {
+      relay.hub.drain(at);
       await settle();
     },
     snapshot: () => jsonCopy(relay.hub.snapshot()),

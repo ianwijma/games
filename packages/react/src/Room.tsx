@@ -27,15 +27,39 @@ const closedText: Record<string, string> = {
   error: "The connection failed.",
 };
 
+/** Closed because a newer version replaced the relay, or refused to reconnect an old page: reloading is the way on. */
+export const isUpdateClose = (reason: string, why?: string) =>
+  why === "update" || reason === "outdated";
+
 export function Closed({
   reason,
   message,
+  why,
   onExit,
+  onReload,
 }: {
   reason: string;
   message?: string | undefined;
+  why?: string | undefined;
   onExit(): void;
+  /** Forgets the room, then reloads the page. Without it an update close offers "Back to start". */
+  onReload?: (() => void) | undefined;
 }) {
+  if (onReload && isUpdateClose(reason, why)) {
+    return (
+      <div className={`${cardClass} narrow flex flex-col gap-3`} role="alert">
+        <h1 className="text-xl">New version</h1>
+        <p>
+          {reason === "outdated"
+            ? "A new version is out. Reload to keep playing."
+            : "A new version is out. This room was closed."}
+        </p>
+        <Button variant="primary" onClick={onReload}>
+          Reload
+        </Button>
+      </div>
+    );
+  }
   return (
     <div className={`${cardClass} narrow flex flex-col gap-3`} role="alert">
       <h1 className="text-xl">Disconnected</h1>
@@ -77,11 +101,14 @@ export function Room({
   session,
   onExit,
   onLeave,
+  onReload,
   chat = true,
 }: {
   game: AnyGame;
   session: AnySession;
   onExit(left?: boolean): void;
+  /** Forgets the remembered room and reloads the page (the closed screen after an update). */
+  onReload?(): void;
   /** False for play on one device, where there is nobody to talk to. */
   chat?: boolean;
   /**
@@ -122,7 +149,15 @@ export function Room({
   const quiet = (promise: Promise<void>) => promise.catch(showError);
 
   if (snap.closed) {
-    return <Closed reason={snap.closed.reason} message={snap.closed.message} onExit={onExit} />;
+    return (
+      <Closed
+        reason={snap.closed.reason}
+        message={snap.closed.message}
+        why={snap.closed.why}
+        onExit={onExit}
+        onReload={onReload}
+      />
+    );
   }
   if (snap.code === null || snap.phase === null) {
     return (

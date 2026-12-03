@@ -184,7 +184,13 @@ describe("relay server", () => {
     relay = await startRelay({ port: 0, host: "127.0.0.1" });
     const res = await fetch(`http://127.0.0.1:${relay.port}/healthz`);
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ rooms: 0, peers: 0, connected: 0 });
+    expect(await res.json()).toEqual({
+      rooms: 0,
+      peers: 0,
+      connected: 0,
+      version: null,
+      draining: null,
+    });
     expect((await fetch(`http://127.0.0.1:${relay.port}/nope`)).status).toBe(404);
   });
 });

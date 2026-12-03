@@ -43,6 +43,7 @@ jobs:
           image: ${{ matrix.image }}
           sha: ${{ env.SHA }}
           relay-url: wss://games-relay.wijma.cloud/ws
+          site-version: sha-${{ env.SHA_SHORT }}
           tags: |
             sha-${{ env.SHA_SHORT }}
             develop

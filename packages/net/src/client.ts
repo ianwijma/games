@@ -1,5 +1,6 @@
 import type {
   ByeReason,
+  ByeWhy,
   Channel,
   Checkpoint,
   ClientMessage,
@@ -61,7 +62,18 @@ export interface RoomEvents {
   /** The relay stored the host's commit with this `seq` (host only). */
   committed: number;
   error: { code: ErrorCode; message: string };
-  closed: { reason: ByeReason | "resume-failed" | "local"; message?: string };
+  /**
+   * `why: "update"`: the relay closed the room because a newer version replaces it (only with
+   * `reason: "room-closed"`). `reason: "outdated"`: a reconnect was refused because this page is too
+   * old for the relay (`unsupported-version`) or the relay is draining; reloading the page fixes it.
+   */
+  closed: {
+    reason: ByeReason | "resume-failed" | "outdated" | "local";
+    message?: string;
+    why?: ByeWhy;
+  };
+  /** The relay-clock time at which the relay closes this room for an update; null = called off. */
+  drain: number | null;
 }
 
 const HANDSHAKE_TIMEOUT_MS = 10_000;
@@ -73,6 +85,8 @@ export class RoomClient {
   status: RoomStatus = "idle";
   room: RoomInfo | null = null;
   me: PeerId | null = null;
+  /** Relay-clock ms at which the relay closes this room for an update (see `serverNow`); null = no drain. */
+  drainAt: number | null = null;
   private readonly options: RoomClientOptions;
   private readonly clock: Clock;
   private readonly storage: TokenStorage;
@@ -333,8 +347,19 @@ export class RoomClient {
       return;
     }
     if (this.status === "closed" || this.status === "idle") return;
+    // The relay's drain time is over: it (or the room) is gone, retrying cannot help. This is the
+    // old relay removed after its hour; only a newer page can go on.
+    if (this.pastDrain()) {
+      this.shutdown("closed", { reason: "outdated", message: message });
+      return;
+    }
     this.setStatus("reconnecting");
     this.scheduleReconnect();
+  }
+
+  /** True when a drain time is known and the relay's clock has passed it. */
+  private pastDrain(): boolean {
+    return this.drainAt !== null && this.serverNow() >= this.drainAt;
   }
 
   private scheduleReconnect() {
@@ -378,6 +403,7 @@ export class RoomClient {
         return this.shutdown("closed", {
           reason: message.reason,
           ...(message.message !== undefined && { message: message.message }),
+          ...(message.why !== undefined && { why: message.why }),
         });
     }
     const room = this.room;
@@ -411,6 +437,9 @@ export class RoomClient {
       case "room":
         this.updateRoom({ ...room, locked: message.locked, maxPeers: message.maxPeers });
         return;
+      case "drain":
+        this.setDrain(typeof message.at === "number" ? message.at : null);
+        return;
       case "msg":
         this.emit("message", { from: message.from, ch: message.ch, d: message.d });
         return;
@@ -432,6 +461,7 @@ export class RoomClient {
     if (this.handshakeTimer !== undefined) this.clock.clearTimer(this.handshakeTimer);
     this.handshakeTimer = undefined;
     this.setStatus("connected");
+    this.setDrain(typeof message.drainAt === "number" ? message.drainAt : null);
     this.emit("room", message.room);
     const { hostId, epoch } = message.room;
     // Host changes that happened while we were away. If we are host, the relay follows up with `host` + checkpoint.
@@ -470,6 +500,14 @@ export class RoomClient {
     if (this.handshakeTimer !== undefined) this.clock.clearTimer(this.handshakeTimer);
     this.handshakeTimer = undefined;
     if (this.pending) {
+      // A first resume (`code` is only set for one) that the relay refuses for good: the stored
+      // seat is stale, so forget it instead of offering it again on every reload.
+      if (
+        this.code !== null &&
+        (message.code === "bad-token" || message.code === "room-not-found")
+      ) {
+        this.forgetToken();
+      }
       this.pending.reject(new RelayError(message.code, message.message));
       this.pending = null;
       this.abandonLink();
@@ -480,7 +518,14 @@ export class RoomClient {
     // An error while reconnecting means the resume was refused (the relay closes the socket after it).
     if (this.status === "reconnecting") {
       if (message.code === "bad-token" || message.code === "room-not-found") {
-        this.resumeFailed(message.message);
+        if (this.pastDrain()) {
+          // The room was closed for the update while this peer was away, so it never got the bye.
+          this.forgetToken();
+          this.shutdown("closed", { reason: "outdated", message: message.message });
+        } else this.resumeFailed(message.message);
+      } else if (message.code === "unsupported-version" || message.code === "draining") {
+        // Retrying cannot help: only a newer page can. The seat is kept for that page.
+        this.shutdown("closed", { reason: "outdated", message: message.message });
       } else {
         this.abandonLink();
         this.scheduleReconnect();
@@ -513,6 +558,12 @@ export class RoomClient {
     if (this.status === status) return;
     this.status = status;
     this.emit("status", status);
+  }
+
+  private setDrain(at: number | null) {
+    if (this.drainAt === at) return;
+    this.drainAt = at;
+    this.emit("drain", at);
   }
 
   private updateRoom(room: RoomInfo) {

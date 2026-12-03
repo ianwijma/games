@@ -1,5 +1,5 @@
 # Build context: repository root.
-#   docker build -f apps/web/Dockerfile --build-arg NEXT_PUBLIC_RELAY_URL=wss://games-relay.wijma.cloud/ws .
+#   docker build -f apps/web/Dockerfile --build-arg NEXT_PUBLIC_RELAY_URL=wss://games-relay.wijma.cloud/ws --build-arg SITE_VERSION=0.2.3 .
 FROM node:22.23.5-alpine3.24 AS build
 WORKDIR /repo
 # npm needs every workspace manifest to match the lockfile, so copy the repo (see .dockerignore)
@@ -10,6 +10,10 @@ RUN npm ci --workspace @games/web --include-workspace-root
 # site offers only "Play on this device".
 ARG NEXT_PUBLIC_RELAY_URL=""
 ENV NEXT_PUBLIC_RELAY_URL=${NEXT_PUBLIC_RELAY_URL} NEXT_TELEMETRY_DISABLED=1
+# The site version (the release version, or a preview name). The service worker keeps a browser
+# that is in a game on the version it has, and it is written to out/version.json. "dev" when unset.
+ARG SITE_VERSION=""
+ENV NEXT_PUBLIC_SITE_VERSION=${SITE_VERSION}
 RUN npm run build --workspace @games/web
 
 FROM nginxinc/nginx-unprivileged:1.30.6-alpine3.24

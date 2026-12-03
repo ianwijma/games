@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import type { IncomingMessage } from "node:http";
 import { createServer } from "node:http";
 import type { Duplex } from "node:stream";
@@ -5,6 +6,7 @@ import type { ServerMessage } from "@games/protocol";
 import { decode, encode, HEARTBEAT_INTERVAL_MS, LIMITS } from "@games/protocol";
 import { Hub, type HubOptions, systemClock } from "@games/relay-core";
 import { WebSocket, WebSocketServer } from "ws";
+import { decideDrain, VERSION_PATTERN } from "./live";
 import {
   errorText,
   loadState,
@@ -42,6 +44,18 @@ export interface RelayOptions {
   stateFile?: string;
   /** How often to check whether the state changed and write it. Default 5000. */
   snapshotIntervalMs?: number;
+  /**
+   * The version of this relay (for example `0.2.4`). When set, the WebSocket is also served on
+   * `/<version>/ws` and the health check on `/<version>/healthz`, and `/healthz` reports it.
+   */
+  version?: string;
+  /**
+   * File that says which version is live (see `live.ts`). Needs `version`. Read at start and
+   * every `livePollMs`; the relay drains when its version is not the live one.
+   */
+  liveFile?: string;
+  /** How often to read the live file. Default 5000. */
+  livePollMs?: number;
   /** Where log lines go. Default: console. */
   log?: (level: "info" | "error", message: string) => void;
 }
@@ -71,6 +85,8 @@ export interface RunningRelay {
   saveNow(): Promise<void>;
   /** The last successful write, or null (also null when persistence is off). */
   snapshotInfo(): SnapshotInfo | null;
+  /** Reads the live file and applies it now; the same thing the poll timer does. No-op without one. */
+  pollLive(): void;
 }
 
 export interface CloseOptions {
@@ -88,6 +104,21 @@ export async function startRelay(options: RelayOptions = {}): Promise<RunningRel
     ...options.hub,
     ...(options.allowedGames && { allowedGames: options.allowedGames }),
   });
+  const version = options.version || undefined;
+  if (version !== undefined && !VERSION_PATTERN.test(version)) {
+    throw new Error(`version must match ${VERSION_PATTERN}: ${version}`);
+  }
+  const liveFile = options.liveFile || undefined;
+  const livePollMs = options.livePollMs ?? 5000;
+  if (liveFile) {
+    if (version === undefined) throw new Error("liveFile needs a version");
+    if (!Number.isInteger(livePollMs) || livePollMs <= 0) {
+      throw new Error(`livePollMs must be a positive integer: ${livePollMs}`);
+    }
+  }
+  const prefixes = version === undefined ? [""] : ["", `/${version}`];
+  const wsPaths = prefixes.map((p) => `${p}/ws`);
+  const healthPaths = prefixes.map((p) => `${p}/healthz`);
   const maxPerIp = options.maxConnectionsPerIp ?? 32;
   const origins = options.allowedOrigins ?? [];
   const perIp = new Map<string, number>();
@@ -144,6 +175,58 @@ export async function startRelay(options: RelayOptions = {}): Promise<RunningRel
       );
     }
   }
+
+  // -- live file (drain) -----------------------------------------------------------
+  const clock = options.hub?.clock ?? systemClock;
+  /** What was applied last: "live" or the deadline. Used to log changes and skip repeats. */
+  let applied: "live" | number = "live";
+  /** This process has been told to drain: from then on only an explicit `live` lifts it. */
+  let everDrained = false;
+  let lastLiveError: string | undefined;
+
+  function pollLive(): void {
+    if (!liveFile || version === undefined || closing) return;
+    let text: string;
+    try {
+      text = readFileSync(liveFile, "utf8");
+    } catch (error) {
+      liveProblem(`cannot read ${liveFile}: ${errorText(error)}`);
+      return;
+    }
+    const now = clock.now();
+    const decision = decideDrain(text, version, now);
+    if (decision.kind === "invalid") {
+      liveProblem(`${liveFile}: ${decision.reason}`);
+      return;
+    }
+    lastLiveError = undefined;
+    if (decision.kind === "unlisted" && everDrained) {
+      // Dropped from the file shortly before this pod is deleted: not a reason to take rooms again.
+      return;
+    }
+    if (decision.kind === "live" || decision.kind === "unlisted") {
+      if (applied !== "live") log("info", "relay: live again");
+      applied = "live";
+      hub.drain(null);
+      return;
+    }
+    if (applied !== decision.at) {
+      log("info", `relay: draining until ${new Date(decision.at).toISOString()}`);
+    }
+    everDrained = true;
+    applied = decision.at;
+    hub.drain(decision.at);
+  }
+
+  function liveProblem(reason: string): void {
+    if (reason === lastLiveError) return;
+    lastLiveError = reason;
+    log("error", `relay: live file ignored, nothing changed: ${reason}`);
+  }
+
+  pollLive();
+  const liveTimer = liveFile ? setInterval(pollLive, livePollMs) : undefined;
+  liveTimer?.unref();
 
   /** Takes the snapshot and serialises it in one go. Used at shutdown, when nothing else is running. */
   function capture() {
@@ -221,9 +304,15 @@ export async function startRelay(options: RelayOptions = {}): Promise<RunningRel
   snapshotTimer?.unref();
 
   const http = createServer((req, res) => {
-    if (req.method === "GET" && req.url?.split("?")[0] === "/healthz") {
+    if (req.method === "GET" && healthPaths.includes(req.url?.split("?")[0] ?? "")) {
+      const { draining, ...stats } = hub.stats();
+      const body = {
+        ...stats,
+        version: version ?? null,
+        draining: draining === null ? null : new Date(draining).toISOString(),
+      };
       res.writeHead(200, { "content-type": "application/json" });
-      res.end(JSON.stringify(stateFile ? { ...hub.stats(), snapshot: lastInfo } : hub.stats()));
+      res.end(JSON.stringify(stateFile ? { ...body, snapshot: lastInfo } : body));
       return;
     }
     res.writeHead(404).end();
@@ -262,7 +351,7 @@ export async function startRelay(options: RelayOptions = {}): Promise<RunningRel
   http.on("upgrade", (req, socket, head) => {
     if (closing) return reject(socket, "503 Service Unavailable");
     const path = req.url?.split("?")[0];
-    if (path !== "/ws") return reject(socket, "404 Not Found");
+    if (path === undefined || !wsPaths.includes(path)) return reject(socket, "404 Not Found");
     const origin = req.headers.origin;
     if (origins.length > 0 && origin !== undefined && !origins.includes(origin)) {
       return reject(socket, "403 Forbidden");
@@ -339,6 +428,7 @@ export async function startRelay(options: RelayOptions = {}): Promise<RunningRel
       // Never started: stop the timers, so a relay that could not bind does not touch the file.
       clearInterval(heartbeat);
       if (snapshotTimer) clearInterval(snapshotTimer);
+      if (liveTimer) clearInterval(liveTimer);
       hub.close();
       reject(error);
     });
@@ -362,6 +452,7 @@ export async function startRelay(options: RelayOptions = {}): Promise<RunningRel
     closing = stateFile !== undefined;
     clearInterval(heartbeat);
     if (snapshotTimer) clearInterval(snapshotTimer);
+    if (liveTimer) clearInterval(liveTimer);
     // 2. Snapshot and serialise in this same tick, before any socket is touched.
     let final: ReturnType<typeof capture> | undefined;
     let failure: unknown;
@@ -406,5 +497,6 @@ export async function startRelay(options: RelayOptions = {}): Promise<RunningRel
     },
     saveNow,
     snapshotInfo: () => lastInfo,
+    pollLive,
   };
 }
