@@ -518,7 +518,9 @@ describe("config pace", () => {
   });
 });
 
-describe("S9 full rounds under failure", () => {
+// Each case plays two whole rounds: about a second of CPU here, several on a busy CI runner
+// (the first case also pays for the cold start). The default 5 s is too tight there.
+describe("S9 full rounds under failure", { timeout: 30_000 }, () => {
   it("host killed during drop-in", async () => {
     await scenario(5, 1, { when: "dropIn", run: killAndReturn });
   });
