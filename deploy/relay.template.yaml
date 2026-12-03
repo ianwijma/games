@@ -1,0 +1,117 @@
+# One relay for one site version. scripts/release/deploy-homelab.mjs fills in the placeholders and
+# writes the result to kubernetes/apps/games/production/relays/relay-__SLUG__.yaml in the homelab
+# repository (see deploy/README.md). Do not edit that copy by hand: the next release renders it again.
+#
+# Same conventions as the base relay in the homelab's kubernetes/apps/games/base/games.yaml
+# (security context, probes, resources, the env, the Ingress annotations). The base's NetworkPolicy
+# `public-app` selects every pod in the namespace, so these pods are covered by it.
+#
+# Exactly one replica and Recreate, for the same reason as the base relay: rooms live in one process.
+# The image tag is written out in full: do not list games-relay in the kustomization's `images`,
+# it would retag every relay to the same version.
+#
+# Sync waves, in this order: this relay (Deployment, Service, Ingress: wave -1) must be ready, then
+# the site (wave 0, default) is rolled out, and only then the relay-live ConfigMap (wave 1) moves the
+# `live` pointer. A relay that live.json does not mention serves normally, so this relay is fully
+# usable before the pointer moves and the old one keeps serving until it does. The pod mounts
+# relay-live, which already exists from the migration; it only changes (wave 1) after the site.
+# If this relay never gets ready, Argo CD stops before the site and the pointer: production stays
+# on the old version.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: relay-__SLUG__
+  namespace: games
+  labels:
+    app: games-relay-__SLUG__
+    games.wijma.cloud/component: relay
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  strategy: { type: Recreate }
+  selector:
+    matchLabels: { app: games-relay-__SLUG__ }
+  template:
+    metadata:
+      labels:
+        app: games-relay-__SLUG__
+        games.wijma.cloud/component: relay
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: relay
+          image: ghcr.io/ianwijma/games-relay:__VERSION__
+          env:
+            - { name: PORT, value: "6767" }
+            - { name: ALLOWED_ORIGINS, value: https://games.wijma.cloud }
+            # The games this release ships (the catalog's ids).
+            - { name: ALLOWED_GAMES, value: "__GAMES__" }
+            - { name: CLIENT_IP_HEADER, value: cf-connecting-ip }
+            # Serves /__VERSION__/ws and /__VERSION__/healthz. Who is live or draining comes from
+            # the relay-live ConfigMap (kubernetes/apps/games/production/relay-live.yaml).
+            - { name: RELAY_VERSION, value: "__VERSION__" }
+            - { name: LIVE_FILE, value: /live/live.json }
+          ports:
+            - { containerPort: 6767, name: http }
+          resources:
+            requests: { cpu: 50m, memory: 96Mi }
+            limits: { memory: 256Mi }
+          readinessProbe:
+            httpGet: { path: /healthz, port: http }
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+            failureThreshold: 5
+            periodSeconds: 20
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            # The whole directory, no subPath: Kubernetes updates the files in place, so a new
+            # live.json reaches the running pod without a restart.
+            - { name: live, mountPath: /live, readOnly: true }
+      volumes:
+        - name: live
+          configMap: { name: relay-live }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: relay-__SLUG__
+  namespace: games
+  labels:
+    games.wijma.cloud/component: relay
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  selector: { app: games-relay-__SLUG__ }
+  ports:
+    - { port: 80, targetPort: http, name: http }
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: relay-__SLUG__
+  namespace: games
+  labels:
+    games.wijma.cloud/component: relay
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+    traefik.ingress.kubernetes.io/router.entrypoints: public # only the tunnel reaches this entrypoint
+    homelab.wijma.cloud/public: "true" # ExternalDNS opt-in
+    external-dns.kubernetes.io/target: 10517949-65d0-4346-b3f6-30174a87f70f.cfargotunnel.com
+    external-dns.kubernetes.io/cloudflare-proxied: "true"
+spec:
+  rules:
+    - host: games-relay.wijma.cloud
+      http:
+        paths:
+          - path: /__VERSION__
+            pathType: Prefix
+            backend:
+              service: { name: relay-__SLUG__, port: { name: http } }

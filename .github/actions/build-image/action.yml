@@ -19,6 +19,12 @@ inputs:
     description: NEXT_PUBLIC_RELAY_URL baked into games-web. Ignored for games-relay.
     required: false
     default: wss://games-relay.wijma.cloud/ws
+  site-version:
+    description: >-
+      SITE_VERSION build arg of games-web (the release version, `sha-<short>` or `pr-<n>-<sha>`).
+      Ignored for games-relay. Empty passes no build arg.
+    required: false
+    default: ""
   labels:
     description: Extra OCI labels, one `key=value` per line.
     required: false
@@ -60,6 +66,7 @@ runs:
         IMAGE: ${{ inputs.image }}
         TAGS: ${{ inputs.tags }}
         RELAY_URL: ${{ inputs.relay-url }}
+        SITE_VERSION: ${{ inputs.site-version }}
         VERSION: ${{ inputs.version }}
       run: |
         case "$IMAGE" in
@@ -71,13 +78,17 @@ runs:
             dockerfile=apps/web/Dockerfile
             description="The games site, a static export served by nginx"
             # Baked into the static build.
-            build_args="NEXT_PUBLIC_RELAY_URL=$RELAY_URL" ;;
+            build_args="NEXT_PUBLIC_RELAY_URL=$RELAY_URL"
+            # One build arg per line.
+            if [ -n "$SITE_VERSION" ]; then build_args="$build_args"$'\n'"SITE_VERSION=$SITE_VERSION"; fi ;;
           *) echo "::error::unknown image $IMAGE"; exit 1 ;;
         esac
         {
           echo "dockerfile=$dockerfile"
           echo "description=$description"
-          echo "build-args=$build_args"
+          echo "build-args<<BUILD_ARGS_EOF"
+          echo "$build_args"
+          echo "BUILD_ARGS_EOF"
           echo "created=$(git log -1 --format=%cI)"
           if [ -n "$VERSION" ]; then echo "version-label=org.opencontainers.image.version=$VERSION"; fi
           echo "tags<<EOF"

@@ -139,6 +139,7 @@ The vocabulary every game shares. Names match the classes in `table.css`.
 | `printed` and `felt-label`             | Pale lines and capitals on the cloth        | Grouping and labelling areas of the table                                      |
 | `box` (overview only)                  | A game box seen from above                  | One game in the catalogue                                                      |
 | `chat` and `chat-fab`                  | A notepad, and a round cream piece          | The room's chat. Brass only on its unread count. The shell places it.          |
+| `toast` and `update-notice`            | A dark slip, brass edge, at the top         | "A new version is out" with a time left. **Dismiss**, or swipe up. Shell only. |
 
 Before inventing a new component, check whether one of these is the right
 physical object.
@@ -288,9 +289,10 @@ Done:
 
 1. The room, table and felt wrap every page, and the tokens are the custom
    properties in `table.css`.
-2. The shared entry screen, lobby, disconnected state and banners in
-   `packages/react` use paper, plaque, seats and buttons. Every game gets the
-   look from this step alone.
+2. The shared entry screen, lobby, disconnected state, "New version" screen and
+   banners in `packages/react` use paper, plaque, seats and buttons. Every game
+   gets the look from this step alone. The "New version" screen is the
+   disconnected card with a **Reload** button.
 3. (half) Tic-tac-toe is restyled as the template.
 
 Not done:

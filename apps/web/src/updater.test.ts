@@ -1,0 +1,157 @@
+import { describe, expect, it } from "vitest";
+import { HOLD_MS, pinAction, roomIsLive, shouldUpdate, switchPlan, trackSeen } from "./updater";
+
+describe("pinAction", () => {
+  it("writes the pin only while a room needs this version", () => {
+    expect(pinAction({ hasRoom: true, due: false })).toBe("write");
+    expect(pinAction({ hasRoom: true, due: true })).toBe("remove");
+    expect(pinAction({ hasRoom: false, due: false })).toBe("remove");
+    expect(pinAction({ hasRoom: false, due: true })).toBe("remove");
+  });
+});
+
+describe("switchPlan", () => {
+  it("reloads at once when the controlling worker is already the newest", () => {
+    expect(switchPlan({ controllerVersion: "v2", latest: "v2", hasPending: false })).toBe("reload");
+    expect(switchPlan({ controllerVersion: "v2", latest: "v2", hasPending: true })).toBe("reload");
+  });
+
+  it("activates a waiting or installing worker", () => {
+    expect(switchPlan({ controllerVersion: "v1", latest: "v2", hasPending: true })).toBe(
+      "activate",
+    );
+    expect(switchPlan({ controllerVersion: null, latest: "v2", hasPending: true })).toBe(
+      "activate",
+    );
+  });
+
+  it("checks for a new worker when none is known", () => {
+    expect(switchPlan({ controllerVersion: "v1", latest: "v2", hasPending: false })).toBe("check");
+    expect(switchPlan({ controllerVersion: null, latest: "v2", hasPending: false })).toBe("check");
+  });
+});
+
+const built = Date.parse("2026-12-03T10:00:00.000Z");
+/** `built` is when this browser first saw v2. */
+const base = { mine: "v1", latest: "v2", firstSeenAt: built, now: built, hasRoom: false };
+
+describe("roomIsLive", () => {
+  const now = Date.parse("2026-12-03T12:00:00.000Z");
+  const ago = (ms: number) => String(now - ms);
+
+  it("counts a fresh heartbeat", () => {
+    expect(roomIsLive([String(now)], now)).toBe(true);
+    expect(roomIsLive([ago(60_000)], now)).toBe(true);
+    expect(roomIsLive([ago(HOLD_MS - 1)], now)).toBe(true);
+  });
+
+  it("does not count a heartbeat older than the hold", () => {
+    expect(roomIsLive([ago(HOLD_MS)], now)).toBe(false);
+    expect(roomIsLive([ago(80 * 60 * 1000)], now)).toBe(false);
+  });
+
+  it("does not count unparsable, empty or absurd values", () => {
+    for (const value of ["", "  ", "abc", "NaN", "Infinity", null, String(now + 10 * 60 * 1000)]) {
+      expect(roomIsLive([value], now)).toBe(false);
+    }
+  });
+
+  it("is true when any one value is fresh, false for none", () => {
+    expect(roomIsLive([ago(HOLD_MS * 2), "x", ago(1000)], now)).toBe(true);
+    expect(roomIsLive([], now)).toBe(false);
+  });
+});
+
+describe("trackSeen", () => {
+  const now = 1_000_000;
+  const input = { mine: "v1", latest: "v2", now };
+
+  it("stores the first sight of a newer version", () => {
+    expect(trackSeen({ ...input, stored: null })).toEqual({
+      firstSeenAt: now,
+      write: { version: "v2", at: now },
+      clear: false,
+    });
+  });
+
+  it("keeps the first sight while the newest version stays the same", () => {
+    const stored = JSON.stringify({ version: "v2", at: 500 });
+    expect(trackSeen({ ...input, stored })).toEqual({
+      firstSeenAt: 500,
+      write: null,
+      clear: false,
+    });
+  });
+
+  it("starts over when a newer version than the stored one appears", () => {
+    const stored = JSON.stringify({ version: "v2", at: 500 });
+    expect(trackSeen({ ...input, latest: "v3", stored })).toEqual({
+      firstSeenAt: now,
+      write: { version: "v3", at: now },
+      clear: false,
+    });
+  });
+
+  it("treats garbage as not stored", () => {
+    for (const stored of ["{", "null", "[]", '{"version":"v2"}', '{"version":"v2","at":"x"}']) {
+      expect(trackSeen({ ...input, stored }).write).toEqual({ version: "v2", at: now });
+    }
+  });
+
+  it("does not trust a first sight in the future", () => {
+    const stored = JSON.stringify({ version: "v2", at: now + HOLD_MS });
+    expect(trackSeen({ ...input, stored }).firstSeenAt).toBe(now);
+  });
+
+  it("clears the stored value once on the latest version", () => {
+    const stored = JSON.stringify({ version: "v2", at: 500 });
+    expect(trackSeen({ ...input, latest: "v1", stored })).toEqual({
+      firstSeenAt: null,
+      write: null,
+      clear: true,
+    });
+    expect(trackSeen({ ...input, latest: "v1", stored: null }).clear).toBe(false);
+  });
+});
+
+describe("shouldUpdate", () => {
+  it("is false when already on the latest version, room or not", () => {
+    expect(shouldUpdate({ ...base, latest: "v1" })).toBe(false);
+    expect(shouldUpdate({ ...base, latest: "v1", hasRoom: true, now: built + 10 * HOLD_MS })).toBe(
+      false,
+    );
+  });
+
+  it("is false when the latest version is unknown", () => {
+    expect(shouldUpdate({ ...base, latest: null })).toBe(false);
+    expect(shouldUpdate({ ...base, latest: undefined })).toBe(false);
+    expect(shouldUpdate({ ...base, latest: "" })).toBe(false);
+  });
+
+  it("is true without a room, however fresh the release", () => {
+    expect(shouldUpdate(base)).toBe(true);
+    expect(shouldUpdate({ ...base, now: built - 1000 })).toBe(true);
+  });
+
+  it("holds a browser with a room for 75 minutes after the release", () => {
+    expect(HOLD_MS).toBe(75 * 60 * 1000);
+    expect(shouldUpdate({ ...base, hasRoom: true })).toBe(false);
+    expect(shouldUpdate({ ...base, hasRoom: true, now: built + 74 * 60 * 1000 })).toBe(false);
+  });
+
+  it("releases the hold only after the 75 minute edge", () => {
+    expect(shouldUpdate({ ...base, hasRoom: true, now: built + HOLD_MS - 1 })).toBe(false);
+    expect(shouldUpdate({ ...base, hasRoom: true, now: built + HOLD_MS })).toBe(false);
+    expect(shouldUpdate({ ...base, hasRoom: true, now: built + HOLD_MS + 1 })).toBe(true);
+  });
+
+  it("updates when the first sight is unknown (no storage), room or not", () => {
+    for (const firstSeenAt of [null, undefined, Number.NaN]) {
+      expect(shouldUpdate({ ...base, hasRoom: true, firstSeenAt })).toBe(true);
+    }
+  });
+
+  it("holds a browser with a room when the first sight is in the future", () => {
+    expect(shouldUpdate({ ...base, hasRoom: true, now: built - HOLD_MS })).toBe(false);
+  });
+});

@@ -1,3 +1,4 @@
+import { VERSION_PATTERN } from "./live";
 import { startRelay } from "./server";
 
 const list = (value: string | undefined) =>
@@ -22,6 +23,25 @@ if (!Number.isInteger(snapshotIntervalMs) || snapshotIntervalMs <= 0) {
   );
   process.exit(1);
 }
+const version = env.RELAY_VERSION?.trim() || undefined;
+if (version !== undefined && !VERSION_PATTERN.test(version)) {
+  console.error(
+    `relay: RELAY_VERSION must match ${VERSION_PATTERN} (for example 0.2.4), got "${env.RELAY_VERSION}"`,
+  );
+  process.exit(1);
+}
+const liveFile = env.LIVE_FILE?.trim() || undefined;
+if (liveFile && version === undefined) {
+  console.error("relay: LIVE_FILE needs RELAY_VERSION to be set");
+  process.exit(1);
+}
+const livePollMs = env.LIVE_POLL_MS?.trim() ? Number(env.LIVE_POLL_MS) : 5000;
+if (!Number.isInteger(livePollMs) || livePollMs <= 0) {
+  console.error(
+    `relay: LIVE_POLL_MS must be a positive integer (milliseconds), got "${env.LIVE_POLL_MS}"`,
+  );
+  process.exit(1);
+}
 const clientIpSource =
   clientIpHeader ?? (trustProxy > 0 ? `x-forwarded-for, ${trustProxy} proxies` : "socket");
 
@@ -34,11 +54,13 @@ const relay = await startRelay({
   ...(clientIpHeader && { clientIpHeader }),
   trustProxy,
   ...(stateFile && { stateFile, snapshotIntervalMs }),
+  ...(version && { version }),
+  ...(liveFile && { liveFile, livePollMs }),
   ...(env.MAX_ROOMS && { hub: { maxRooms: Number(env.MAX_ROOMS) } }),
 });
 
 console.log(
-  `relay listening on :${relay.port} (origins: ${allowedOrigins?.join(",") ?? "any"}, games: ${allowedGames?.join(",") ?? "any"}, client ip: ${clientIpSource}, state file: ${stateFile ? `${stateFile} every ${snapshotIntervalMs} ms` : "none"})`,
+  `relay listening on :${relay.port} (origins: ${allowedOrigins?.join(",") ?? "any"}, games: ${allowedGames?.join(",") ?? "any"}, client ip: ${clientIpSource}, state file: ${stateFile ? `${stateFile} every ${snapshotIntervalMs} ms` : "none"}, version: ${version ?? "none"}, live file: ${liveFile ? `${liveFile} every ${livePollMs} ms` : "none"})`,
 );
 
 let stopping = false;

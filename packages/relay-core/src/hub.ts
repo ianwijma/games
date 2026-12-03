@@ -118,6 +118,8 @@ export const WATCHDOG_MS = 3000;
 
 const ID_ALPHABET = "0123456789abcdefghjkmnpqrstvwxyz";
 
+const DRAINING_TEXT = "a new version is out: reload the page";
+
 const hostOnlyTypes = new Set(["commit", "alarm", "room", "kick", "handoff"]);
 
 export class Hub {
@@ -131,6 +133,9 @@ export class Hub {
   private readonly volatileDropBytes: number;
   private readonly rate: { burst: number; perSecond: number };
   private changes = 0;
+  /** Relay-clock time at which every remaining room is closed; null while not draining. */
+  private drainAt: number | null = null;
+  private drainTimer: unknown;
 
   constructor(options: HubOptions = {}) {
     this.clock = options.clock ?? systemClock;
@@ -146,7 +151,87 @@ export class Hub {
 
   /** Cancels every timer and forgets all rooms. Call when shutting the relay down. */
   close() {
+    this.clearDrainTimer();
     for (const room of [...this.rooms.values()]) this.deleteRoom(room);
+  }
+
+  /**
+   * Drain: a newer relay version is live and this one is going away. `at` is a time on the hub's
+   * clock; `null` calls the drain off. Calling it again with the same value does nothing, so a
+   * shell can call it on every poll.
+   *
+   * While draining no room is created or joined (`resume` still works). Rooms not in progress
+   * (turn-based: unlocked; real-time: phase "lobby") are closed at once with `bye { why: "update" }`
+   * and so is any room that stops being in progress later. Rooms in progress are told `drain`
+   * and live until `at`, when every room left is closed. An `at` in the past closes everything now.
+   * The drain state is not part of a snapshot: the shell applies it again after a restart.
+   */
+  drain(at: number | null): void {
+    if (at === this.drainAt) return;
+    this.clearDrainTimer();
+    this.drainAt = at;
+    if (at === null) {
+      for (const room of this.rooms.values()) this.broadcast(room, { t: "drain", at: null });
+      return;
+    }
+    const wait = at - this.clock.now();
+    if (wait <= 0) {
+      this.closeAllForUpdate();
+      return;
+    }
+    this.drainTimer = this.clock.setTimer(() => {
+      this.drainTimer = undefined;
+      this.closeAllForUpdate();
+    }, wait);
+    this.applyDrain();
+  }
+
+  private clearDrainTimer() {
+    if (this.drainTimer === undefined) return;
+    this.clock.clearTimer(this.drainTimer);
+    this.drainTimer = undefined;
+  }
+
+  /** Turn-based: locked. Real-time: past the lobby. */
+  private inProgress(room: Room): boolean {
+    return room.mode === "turn" ? room.locked : room.phase !== "lobby";
+  }
+
+  /** Closes rooms not in progress, tells the others when they end. */
+  private applyDrain() {
+    if (this.drainAt === null) return;
+    for (const room of [...this.rooms.values()]) {
+      if (this.inProgress(room)) this.broadcast(room, { t: "drain", at: this.drainAt });
+      else this.closeForUpdate(room);
+    }
+  }
+
+  private closeAllForUpdate() {
+    for (const room of [...this.rooms.values()]) this.closeForUpdate(room);
+  }
+
+  /** Call after a room's lock or phase may have changed. */
+  private checkDrained(room: Room) {
+    if (this.drainAt !== null && !this.inProgress(room) && this.rooms.get(room.code) === room) {
+      this.closeForUpdate(room);
+    }
+  }
+
+  private closeForUpdate(room: Room) {
+    this.changes++;
+    for (const seat of this.connectedSeats(room)) {
+      const ctx = seat.ctx as Ctx;
+      ctx.conn.send({
+        t: "bye",
+        reason: "room-closed",
+        why: "update",
+        message: "A new version is out. This room was closed.",
+      });
+      seat.ctx = null;
+      seat.info.connected = false;
+      this.detach(ctx);
+    }
+    this.deleteRoom(room);
   }
 
   /**
@@ -257,6 +342,8 @@ export class Hub {
       );
     }
     this.changes++;
+    // A draining hub keeps only rooms in progress; restored rooms have no peers to warn.
+    this.applyDrain();
     return {
       ok: true,
       rooms: this.rooms.size,
@@ -266,14 +353,14 @@ export class Hub {
     };
   }
 
-  stats(): { rooms: number; peers: number; connected: number } {
+  stats(): { rooms: number; peers: number; connected: number; draining: number | null } {
     let peers = 0;
     let connected = 0;
     for (const room of this.rooms.values()) {
       peers += room.seats.size;
       connected += this.connectedSeats(room).length;
     }
-    return { rooms: this.rooms.size, peers, connected };
+    return { rooms: this.rooms.size, peers, connected, draining: this.drainAt };
   }
 
   connect(connection: Connection): Session {
@@ -379,6 +466,7 @@ export class Hub {
   private create(ctx: Ctx, msg: Extract<ClientMessage, { t: "create" }>) {
     if (msg.v !== PROTOCOL_VERSION)
       return this.fail(ctx, "unsupported-version", "unsupported protocol version");
+    if (this.drainAt !== null) return this.fail(ctx, "draining", DRAINING_TEXT);
     if (this.allowedGames && !this.allowedGames.includes(msg.game)) {
       return this.fail(ctx, "game-mismatch", "game not allowed on this relay");
     }
@@ -414,6 +502,7 @@ export class Hub {
   private join(ctx: Ctx, msg: Extract<ClientMessage, { t: "join" }>) {
     if (msg.v !== PROTOCOL_VERSION)
       return this.fail(ctx, "unsupported-version", "unsupported protocol version");
+    if (this.drainAt !== null) return this.fail(ctx, "draining", DRAINING_TEXT);
     const code = normalizeCode(msg.code);
     const room = code ? this.rooms.get(code) : undefined;
     if (!room) return this.fail(ctx, "room-not-found", "no such room");
@@ -664,6 +753,7 @@ export class Hub {
         target.ctx?.conn.send({ t: "msg", from: seat.info.id, ch: "reliable", d: out.d });
       }
     }
+    this.checkDrained(room);
   }
 
   private alarm(ctx: Ctx, room: Room, msg: Extract<ClientMessage, { t: "alarm" }>) {
@@ -702,6 +792,7 @@ export class Hub {
       room.maxPeers = Math.min(Math.max(msg.maxPeers, room.seats.size, 1), LIMITS.maxPeersPerRoom);
     }
     this.broadcast(room, { t: "room", locked: room.locked, maxPeers: room.maxPeers });
+    this.checkDrained(room);
   }
 
   // -- room bookkeeping ----------------------------------------------------
@@ -775,6 +866,7 @@ export class Hub {
       token: seat.token,
       room: info,
       now: this.clock.now(),
+      ...(this.drainAt !== null && { drainAt: this.drainAt }),
     });
   }
 

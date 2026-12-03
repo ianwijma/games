@@ -15,6 +15,11 @@ Each release is:
 | The GitHub Release `vX.Y.Z`                                                            | Its notes start with both image references and their digests, followed by GitHub's generated notes. |
 | Production on `X.Y.Z` (stable releases only)                                           | A `Games: deploy vX.Y.Z` commit on the homelab repository's `develop` branch, which Argo CD syncs.  |
 
+What a stable release does to the running relay depends on the homelab's layout
+([Deployment](#deployment)). In the per-version layout it **adds** a relay for the
+new version and the old ones drain for one hour. In the old layout it replaces
+the one relay.
+
 The site and the relay always get the same version, even when only one of them
 changed. A release does not move the `develop` or `sha-…` image tags and there
 is no `latest` tag: those are the Images workflow's
@@ -75,18 +80,31 @@ Release candidates, step by step (keep the same **Version bump** each time):
 
 ### Before a stable release
 
-A stable release restarts the relay and replaces the site, so check what the
+A stable release replaces the site and the relay's version, so check what the
 change needs ([deployment.md](deployment.md), "Rolling out a change"):
 
 - **A new game:** nothing to do by hand. The Deploy job sets the relay's
   `ALLOWED_GAMES` to the games in the catalog (`apps/web/src/catalog.ts`), so
   the release that ships a game also allows it. A game that must not be
   playable in production yet stays out of the catalog.
-- **Open rooms:** every stable release restarts the relay, also when only the
-  site changed. With `STATE_FILE` set the games pause for a few seconds and
-  continue; without it every open room ends. A release that changes
-  `PROTOCOL_VERSION` ends every room either way. `GET
-  https://games-relay.wijma.cloud/healthz` shows how many rooms are open.
+- **Open rooms:** every stable release replaces the relay, also when only the
+  site changed. What that does to rooms depends on the layout:
+  - **One relay per version** (the homelab has `relay-live.yaml`): the release
+    adds a relay and restarts nothing. The previous relay drains for 60 minutes.
+    It takes no new rooms and closes lobbies at once. Games in progress keep
+    running and the players get a notice. Whatever is left closes when the hour
+    ends. Several releases within the hour leave several relays draining side by
+    side, each on its own time. Details:
+    [deployment.md](deployment.md), "Replacing the relay at a release".
+    A `PROTOCOL_VERSION` change does not end games in progress by itself: the
+    old site keeps talking to the old relay.
+  - **One relay** (until the homelab is migrated): every release restarts it.
+    Production does not set `STATE_FILE`, so every open room ends. With
+    `STATE_FILE` set the games would pause for a few seconds and continue. A
+    `PROTOCOL_VERSION` change ends every room either way.
+  - `GET https://games-relay.wijma.cloud/healthz` shows how many rooms the old
+    single relay has. In the per-version layout use
+    `https://games-relay.wijma.cloud/<version>/healthz` for each relay.
 - **To try a change first,** use a preview deployment (the `preview` label on
   the PR), not a prerelease: prerelease images are pushed but run nowhere.
 
@@ -103,13 +121,24 @@ change needs ([deployment.md](deployment.md), "Rolling out a change"):
   instead.
 - **Build images:** checks out the tag, builds both images and pushes them as
   `X.Y.Z`, with the version, the commit and the commit time as
-  `org.opencontainers.image.*` labels. The site is built with
-  `NEXT_PUBLIC_RELAY_URL=wss://games-relay.wijma.cloud/ws`.
+  `org.opencontainers.image.*` labels. The site gets two build args:
+  - `NEXT_PUBLIC_RELAY_URL`: `wss://games-relay.wijma.cloud/ws`, or
+    `wss://games-relay.wijma.cloud/<version>/ws` when the repository variable
+    `RELAY_PER_VERSION` is `true`. The Plan job works this out once. The dry run,
+    the build and the Deploy job all use that value.
+  - `SITE_VERSION`: the release version. It ends up in `version.json` and in the
+    site's service worker.
 - **Release:** creates the GitHub Release with the image references, their
   digests and the generated notes (`scripts/release/publish.sh`).
-- **Deploy:** for a stable release only, sets both production image tags and
-  the relay's allowed games in the homelab repository and pushes it
-  ([Deployment](#deployment)).
+- **Deploy:** for a stable release only, changes the homelab repository and
+  pushes it ([Deployment](#deployment)). It looks for
+  `production/relay-live.yaml` there:
+  - **Not found** (old layout): sets both production image tags and the relay's
+    allowed games.
+  - **Found** (per-version layout): runs `scripts/release/deploy-homelab.mjs`. It
+    adds a relay for the new version, marks the previous live one as draining
+    until now plus 60 minutes, removes relays whose time is over, and sets the
+    site's image tag. It refuses a version older than the live one.
 
 The longer steps live in `scripts/release/` (`plan.sh`, `publish.sh`); each
 documents the environment variables it reads at the top.
@@ -125,6 +154,33 @@ the checks.
   rejected (someone else pushing to the homelab's `develop`) is retried 3 times
   after a `git pull --rebase`; a rebase conflict on the same lines needs a look
   at the homelab repository first.
+- **Deploy failed: "RELAY_PER_VERSION is 'true', so this site talks to
+  /<version>/ws, but the homelab has no `relay-live.yaml`":** no relay would
+  serve the site, so the job stops before it changes anything. Migrate the
+  homelab ([deploy/README.md](../deploy/README.md)), then **Re-run failed
+  jobs**. Unsetting the variable now does not help: the images are already built
+  with the versioned address.
+- **Deploy failed: "RELAY_PER_VERSION is not 'true', so this site was built for
+  plain /ws ... but the homelab already has `relay-live.yaml`":** the site would
+  talk to the old single relay and nobody updates it any more. The homelab is
+  private, so only the Deploy job can see this: it is found after the images and
+  the GitHub Release exist. Set the repository variable to `true` and release a
+  **new version**. A re-run fails the same way: the images are built for plain
+  `/ws`. Nothing was committed to the homelab.
+- **Deploy failed: "Production already has X live, which is newer than Y":**
+  the job was run for an older release. It refuses, so an old release cannot
+  make itself live again, and it changes nothing. To go back on purpose, run
+  `node scripts/release/deploy-homelab.mjs ... --allow-downgrade` by hand
+  (see "Roll back"). Normally revert the deploy commit instead.
+- **Deploy failed: "`relay-live.yaml` needs the annotation
+  `argocd.argoproj.io/sync-wave: "1"`":** the pointer must move after the new
+  relay and the site. Add the annotation in the homelab
+  ([deploy/README.md](../deploy/README.md)), then **Re-run failed jobs**.
+- **Deploy failed: the script refuses because `kustomization.yaml` still has an
+  `images` entry for `ghcr.io/ianwijma/games-relay`:** it would retag every
+  per-version relay. Delete that entry in the homelab (keep the `games-web`
+  one; migration step 2 in [deploy/README.md](../deploy/README.md)), then
+  **Re-run failed jobs**.
 - **Build images or Release failed:** click **Re-run failed jobs**. It builds
   the tag that was already pushed, without bumping again. A release that was
   already created is kept; if the images were built again, the digests in its
@@ -142,8 +198,79 @@ the checks.
 
 Production runs from the homelab repository (`ianwijma/homelab`, default
 branch `develop`). Argo CD syncs `kubernetes/apps/games/production` from
-`develop` automatically, and both image tags are pinned there in
-`kubernetes/apps/games/production/kustomization.yaml`:
+`develop` automatically. The workflow's last job, **Deploy**, commits to it as
+`github-actions[bot]` with the message `Games: deploy vX.Y.Z` and a link to the
+release run, and pushes to `develop`. The run summary links the homelab commit.
+
+The homelab has one of two layouts. The Deploy job tells them apart by one file:
+
+| `production/relay-live.yaml` | Layout                                                           |
+| ---------------------------- | ---------------------------------------------------------------- |
+| Present                      | [One relay per version](#one-relay-per-version)                  |
+| Absent                       | [One relay](#one-relay-the-layout-until-the-homelab-is-migrated) |
+
+The homelab has to be migrated by hand once, and until then production is the
+second layout. The steps are in [deploy/README.md](../deploy/README.md); the
+YAML is not copied here.
+
+### One relay per version
+
+A release **adds** a relay for the new version next to the running ones. Each
+site version is built with its own relay address,
+`wss://games-relay.wijma.cloud/<version>/ws`, so a tab opened before the release
+keeps its game on the relay it started on. How the old relays drain is in
+[deployment.md](deployment.md), "Replacing the relay at a release".
+
+Files in `kubernetes/apps/games/production/`:
+
+| Path                       | Written by                    | Content                                                                     |
+| -------------------------- | ----------------------------- | --------------------------------------------------------------------------- |
+| `relays/relay-<slug>.yaml` | Deploy job, one per version   | Deployment, Service and Ingress `relay-<slug>` (`0.2.4` gives slug `0-2-4`) |
+| `relay-live.yaml`          | You once, then the Deploy job | ConfigMap `relay-live`, key `live.json`, mounted at `/live` in every relay  |
+| `kustomization.yaml`       | Deploy job                    | `resources` gains and loses the `relays/` entries; the `games-web` `newTag` |
+| `relay-games.yaml`         | Not touched                   | Patch on the old single relay only                                          |
+
+`live.json` after `0.2.5` followed `0.2.4`:
+
+```json
+{ "live": "0.2.5", "draining": { "0.2.4": "2026-12-03T21:40:00Z" } }
+```
+
+What the Deploy job does (`scripts/release/deploy-homelab.mjs`, with tests):
+
+- Writes `relays/relay-<slug>.yaml` from `deploy/relay.template.yaml`. The
+  release's games, the catalog's ids sorted, become that relay's `ALLOWED_GAMES`.
+- Sets `live` to the new version. The previous live version goes under
+  `draining`, with a time 60 minutes from now.
+- Keeps `draining` entries whose time is still ahead. Releases within the hour
+  leave several relays draining, each on its own time.
+- Deletes the file and the `resources` entry of every relay whose time has
+  passed. This happens at a release: a relay whose hour is over keeps running,
+  empty, until the next release removes it.
+- Sets the `games-web` `newTag`.
+- Never writes a `games-relay` entry in `images`. It stops with an error when
+  the kustomization has one: kustomize would give every relay the same version.
+
+Argo CD sync waves keep the order:
+
+| Wave | What                                         |
+| ---- | -------------------------------------------- |
+| `-1` | The new relay (Deployment, Service, Ingress) |
+| `0`  | The site                                     |
+| `1`  | `relay-live`: the `live` pointer moves last  |
+
+Argo waits for each wave to be healthy. The old relay keeps serving until the
+new relay and the new site are up. A relay that `live.json` does not mention
+serves normally. If the new relay never gets ready, Argo stops there and
+production stays on the old version. `relay-live.yaml` must carry
+`argocd.argoproj.io/sync-wave: "1"`; the script refuses it otherwise.
+
+**A re-run changes nothing** once production has the version: deadlines do not
+move, and the job commits nothing.
+
+### One relay (the layout until the homelab is migrated)
+
+Both image tags are pinned in `production/kustomization.yaml`:
 
 ```yaml
 images:
@@ -154,8 +281,7 @@ images:
 ```
 
 The games the relay accepts are next to it, in
-`kubernetes/apps/games/production/relay-games.yaml`, a patch on the relay
-Deployment:
+`production/relay-games.yaml`, a patch on the relay Deployment:
 
 ```yaml
 env:
@@ -163,15 +289,15 @@ env:
     value: "boxed-in,ohno,tic-tac-toe"
 ```
 
-The workflow's last job, **Deploy**, changes both `newTag` values to the new
-version (without the `v`) and `ALLOWED_GAMES` to the catalog's game ids, sorted
-(`node scripts/game-ids.mjs` prints them), with `yq`. It commits both files as
-`github-actions[bot]` with the message `Games: deploy vX.Y.Z` and a link to the
-release run, and pushes to `develop`. The run summary links the homelab commit.
+**Deploy** changes both `newTag` values to the new version (without the `v`)
+and `ALLOWED_GAMES` to the catalog's game ids, sorted (`node scripts/game-ids.mjs`
+prints them), with `yq`, and commits both files.
 
 The list is replaced, not added to: a game taken out of the catalog is refused
 by the relay from that release on, and a game added by hand in the homelab is
 dropped by the next release unless the catalog has it.
+
+### Which runs deploy
 
 | Run                                                        | Deploys?                                                           |
 | ---------------------------------------------------------- | ------------------------------------------------------------------ |
@@ -181,9 +307,10 @@ dropped by the next release unless the catalog has it.
 | Push to `develop` (the `sha-…` and `develop` image tags)   | No. Those images reach production only if someone pins one by hand |
 | PR with the `preview` label                                | No. It gets its own preview deployment                             |
 
-It fails if it can't find or change a `newTag` or the `ALLOWED_GAMES` value.
-If both files already hold the version and the games, it commits nothing and
-succeeds, so a re-run is safe.
+In the old layout the job fails if it can't find or change a `newTag` or the
+`ALLOWED_GAMES` value. If both files already hold the version and the games, it
+commits nothing and succeeds, so a re-run is safe. In the per-version layout it
+fails if there is no `newTag` for `games-web`.
 
 **Access:** the job checks out and pushes to `ianwijma/homelab` with the secret
 `HOMELAB_DEPLOY_KEY`, an ed25519 private key whose public half is a **write**
@@ -203,11 +330,23 @@ stored copies.
 
 **Roll back:** revert the `Games: deploy vX.Y.Z` commit on the homelab
 repository's `develop` branch (`git revert <sha>` and push, or revert it on
-GitHub). Argo CD syncs production back to the previous tags and the previous
-list of games. The release itself
-(tag, images, GitHub Release) stays; the next stable release deploys over the
-revert as usual. To run any other version, set both `newTag` values by hand: a
-released `X.Y.Z` or a `sha-…` tag from `develop`.
+GitHub). The release itself (tag, images, GitHub Release) stays; the next stable
+release deploys over the revert as usual.
+
+- **One relay:** Argo CD syncs production back to the previous tags and the
+  previous list of games. To run any other version, set both `newTag` values by
+  hand: a released `X.Y.Z` or a `sha-…` tag from `develop`.
+- **One relay per version:** Argo CD removes the relay of `X.Y.Z`, so rooms on
+  it end, and puts the site back on the previous tag. `live.json` goes back
+  too: the previous version is live again, and its relay is back if the release
+  had pruned it. A relay that was draining logs "live again" and takes new rooms
+  again. Rooms it already closed stay closed. The ConfigMap takes up to about a
+  minute to reach the pod.
+- **Going back to an older release on purpose** (per-version layout): the
+  Deploy job refuses a version older than the live one. By hand, in a homelab
+  checkout: `node scripts/release/deploy-homelab.mjs --homelab <checkout>
+  --version X.Y.Z --games <ids> --allow-downgrade`, then commit and push. The
+  older version becomes `live` and the newer one drains for 60 minutes.
 
 ## Setup
 
@@ -224,10 +363,17 @@ This is in place; the list is for checking it or redoing it.
    `HOMELAB_DEPLOY_KEY`.
 4. **The deploy key** on `ianwijma/homelab` (**Settings → Deploy keys**), with
    write access.
-5. **The homelab's production kustomization** has an `images` entry with a
-   `newTag` for both images, and `relay-games.yaml` next to it has the relay's
-   `ALLOWED_GAMES`; the Deploy job changes them and fails if one is missing.
-6. **Optional, allow other people to release:** a repository variable
+5. **The homelab's production kustomization** (one-relay layout) has an `images`
+   entry with a `newTag` for both images, and `relay-games.yaml` next to it has
+   the relay's `ALLOWED_GAMES`; the Deploy job changes them and fails if one is
+   missing. In the per-version layout only `games-web` has an `images` entry.
+6. **Per-version relays, not done yet.** Migrate the homelab by hand once, then
+   set the repository variable `RELAY_PER_VERSION` to `true` (**Settings →
+   Secrets and variables → Actions → Variables**). Do it in this order: migrate
+   the homelab, set the variable, release. Run no release between the first
+   two. Until then a release behaves as in the one-relay layout. The steps are in
+   [deploy/README.md](../deploy/README.md), "One-time migration".
+7. **Optional, allow other people to release:** a repository variable
    `RELEASE_ACTORS` with a list of GitHub logins (`ianwijma otheruser`). They
    also need write access to the repository.
 

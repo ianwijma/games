@@ -71,9 +71,10 @@ session with `receive(message)` and `disconnected()`. Time comes from an
 injected clock. That makes every behaviour testable in milliseconds with a fake
 clock, and lets the browser run the same code in-process (see "Local play").
 
-`apps/relay` is the thin Node shell: one HTTP server, WebSocket on `/ws`,
-`/healthz`, origin allowlist, per-IP connection cap, heartbeat pings, and the
-snapshot file (see "Surviving a relay restart").
+`apps/relay` is the thin Node shell: one HTTP server, WebSocket on `/ws` (and on
+`/<version>/ws` when `RELAY_VERSION` is set), `/healthz`, origin allowlist,
+per-IP connection cap, heartbeat pings, the snapshot file (see "Surviving a
+relay restart") and the live file (see "Replacing the relay").
 
 Rules the relay enforces (the full list is the doc comments in
 `packages/protocol/src/index.ts`):
@@ -100,6 +101,9 @@ Rules the relay enforces (the full list is the doc comments in
   frozen. See "Real-time games".
 - **Rooms expire** 30 minutes after the last peer disconnects. Time the relay
   spent not running counts.
+- **Draining.** Told that a newer relay version is live (`hub.drain(at)`), the
+  relay takes no new rooms, closes rooms that are not in progress, and closes
+  every room left at time `at`. See "Replacing the relay".
 
 ## Surviving a relay restart
 
@@ -139,6 +143,68 @@ then the same room, seat and game.
   moves it to `<file>.rejected` and starts empty. So rooms do not survive a
   protocol change. A single room the relay cannot use (damaged, or a game no
   longer in `ALLOWED_GAMES`) is left out and logged; the others are restored.
+
+## Replacing the relay
+
+A release does not have to end games. A new relay version starts next to the old
+one. The old one **drains**: it keeps the games in progress for one hour and
+refuses everything new. Several relays can drain side by side, each on its own
+deadline.
+
+- **What drain is, in `relay-core`.** `hub.drain(at)`: `at` is a time on the
+  hub's clock, `null` calls the drain off, the same value twice does nothing.
+  While draining:
+  - `create` and `join` fail with the error code `draining`. `resume` still works.
+  - A room that is not in progress is closed at once: `bye` with `why: "update"`.
+    Not in progress means unlocked for a turn-based game and phase `"lobby"`
+    for a real-time game.
+  - A room in progress gets `{ t: "drain", at }`. A peer that joins or resumes
+    later gets the time in `welcome.drainAt`.
+  - A room that stops being in progress (the lock is released, or the phase goes
+    back to the lobby) is closed at that moment.
+  - At `at`, every room left is closed. An `at` in the past closes them all now.
+  - The drain is not part of a snapshot. The shell applies it again after a restart.
+- **How the shell learns it.** The hub knows no versions and no files.
+  `apps/relay` reads `LIVE_FILE` every `LIVE_POLL_MS`; `decideDrain` (pure, in
+  `live.ts`) turns it into "live", "drain until `at`" or "unusable, change
+  nothing", and the shell calls `hub.drain`. Only a `draining` entry with the
+  relay's own version makes it drain. A version the file does not mention serves
+  normally: a new relay starts before the `live` pointer moves to it. A file
+  with no `live`, bad JSON or a bad date is ignored. The file format is in
+  [deployment.md](deployment.md), "Replacing the relay at a release".
+- **How the client reacts.**
+  - `RoomClient.drainAt` follows `welcome.drainAt` and `drain`; the session's
+    snapshot has `drainAt`. The shell mounts one `UpdateNotice` over every game,
+    turn-based or real-time. It is a toast at the top: shown when the drain is
+    learned, then at 50, 40, 30, 20, 15, 10, 5, 4, 3, 2 and 1 minutes left.
+    **Dismiss** or a swipe up hides it. A tab that slept shows only the next one.
+  - `bye` with `why: "update"` ends the session with `closed.why: "update"`. The
+    shell shows "New version" and a **Reload** button.
+  - A `create` or `join` refused with `draining` or `unsupported-version`, or a
+    reconnect refused the same way, shows the same message ("A new version is out.
+    Reload to keep playing.") and no retry: only a newer page can help. A refused
+    reconnect keeps the seat for that page.
+  - Once the known drain time has passed, retrying cannot help: the old relay
+    is gone or the room is closed. A failed reconnect, a lost link,
+    `room-not-found` or `bad-token` then ends on the "New version" screen, not
+    on "Reconnecting" or "Disconnected" (`pastDrain` in `packages/net`).
+  - **Reload** forgets the remembered room, removes the room mark
+    `games:active:<gameId>`, sets `sessionStorage["games:force-update"]` and
+    reloads the page. The next load moves to the newest site at once. A first
+    resume that the relay refuses for good (`bad-token`, `room-not-found`)
+    forgets the stored seat too: it is stale.
+- **No `PROTOCOL_VERSION` bump.** The `drain` message, `welcome.drainAt`,
+  `bye.why` and the `draining` code are optional additions. An old client ignores
+  them and shows a plain "room closed".
+- **The site version and the relay version stay paired.** The site of version
+  `X` is built with the relay address `.../X/ws`, so it only ever talks to the
+  relay of its own version. A reload inside a game must therefore stay on site
+  `X`. A service worker does that: while the browser has a room (a fresh
+  `games:active:<gameId>` key, written by the shell about once a minute), it
+  serves the site from its cache of `X`, until 75 minutes after this browser
+  first saw the newer version. Everyone else gets the newest site on load. See [deployment.md](deployment.md), "Site
+  configuration". Without that pin, a reload would land on the new site, whose
+  relay does not know the seat.
 
 ## Two modes, one concept
 
@@ -316,6 +382,18 @@ a game gets them without writing anything. Each is covered by a test.
   turn-based promise. Real-time games make the promises below instead.
 - **Nobody can join a game in progress**; seated players can always come back.
 
+Once production runs one relay per version (it does not yet), a release adds
+this for every game:
+
+- **A lobby does not survive a release.** The old relay closes it at once. The
+  players see "New version" and **Reload**, and land on the new version.
+- **A game in progress survives a release for up to an hour.** It keeps running
+  on the old relay. Every player gets the notice with the time left. When the
+  hour ends, or the game goes back to its lobby, the room is closed.
+- **A reload during that hour returns you to your game**: same seat, same
+  state. The browser stays on the old site version, so it reaches the old relay.
+  This needs service worker support ([limitations.md](limitations.md)).
+
 Real-time games (`kind: "realtime"`) promise this instead:
 
 - **A host change replays at most 0.5 s of play**, normally about 0.25 s. A pickup
@@ -328,29 +406,41 @@ Real-time games (`kind: "realtime"`) promise this instead:
 
 Not provided yet, and `uno-web` has them: animation cues that play for live
 moves but not when a state is restored, a "flaky" presence state between
-connected and disconnected, and toasts for connection lost and restored. Opening
+connected and disconnected, and toasts for connection lost and restored. (The one
+toast the shell has is the update notice during a drain.) Opening
 the same room in two tabs of one browser moves the seat to the newest tab, where
 `uno-web` treated each tab as a separate player.
 
 ## Compatibility
 
-A deployed relay will meet old cached clients. Three numbers guard this:
+A deployed relay will meet old cached clients. Three things guard this:
 
 - `PROTOCOL_VERSION`: relay and client must match, else `unsupported-version`.
-  A relay also ignores a snapshot file written under another version, so a
-  bump ends the rooms open at that deploy.
+  A relay also ignores a snapshot file written under another version, so with
+  one relay a bump ends the rooms open at that deploy. With one relay per
+  version the old relay keeps its rooms and its protocol.
 - `gameVersion` (from the game definition): everyone in a room must match, else
   `game-mismatch`. Bump it when the state or action shape changes.
-- The web app serves hashed assets, so a reload always gets the current client.
+- The site version is paired with a relay version. A site is built for the relay
+  address of its own version. The pages are not cached by the browser and the
+  assets are hashed, so a page load gets the newest client, with one exception:
+  a browser that has a room stays on the site version it has until 75
+  minutes after it first saw a newer one, so it keeps reaching its relay (service worker,
+  "Replacing the relay"). A page that is too old for a relay is told "A new
+  version is out. Reload to keep playing."
 
 ## Decisions and their reasons
 
-| Decision                                             | Reason                                                                                                                                                                    |
-| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| npm workspaces + Turborepo                           | npm ships with Node, so there is nothing extra to install. A CI check keeps one version of each dependency across all games. Turbo caches and runs only what changed.     |
-| TypeScript 5.9, not 7.0                              | 7.0 is weeks old. All three existing repos and Next 16.4 are on 5.x.                                                                                                      |
-| Packages as source, no package builds                | Least configuration, nothing stale. Revisit if type-checking gets slow.                                                                                                   |
-| One Next.js app with a route per game, static export | Simplest for 10-30 small games. A game is a plain React package, so moving a heavy one to its own app later is cheap.                                                     |
-| No Effect in `protocol`, `relay-core`, `net`, `game` | Game rules are pure functions. Effect would add bundle size and a learning step to the layer agents write against. It remains an option for the relay shell and app code. |
-| JSON text frames                                     | Fine for turn-based. All encoding sits behind `encode`/`decode` for a later binary format.                                                                                |
-| Biome for lint and format                            | One fast tool, one config.                                                                                                                                                |
+| Decision                                             | Reason                                                                                                                                                                                                                                                        |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| npm workspaces + Turborepo                           | npm ships with Node, so there is nothing extra to install. A CI check keeps one version of each dependency across all games. Turbo caches and runs only what changed.                                                                                         |
+| TypeScript 5.9, not 7.0                              | 7.0 is weeks old. All three existing repos and Next 16.4 are on 5.x.                                                                                                                                                                                          |
+| Packages as source, no package builds                | Least configuration, nothing stale. Revisit if type-checking gets slow.                                                                                                                                                                                       |
+| One Next.js app with a route per game, static export | Simplest for 10-30 small games. A game is a plain React package, so moving a heavy one to its own app later is cheap.                                                                                                                                         |
+| No Effect in `protocol`, `relay-core`, `net`, `game` | Game rules are pure functions. Effect would add bundle size and a learning step to the layer agents write against. It remains an option for the relay shell and app code.                                                                                     |
+| JSON text frames                                     | Fine for turn-based. All encoding sits behind `encode`/`decode` for a later binary format.                                                                                                                                                                    |
+| A relay per version, not an in-place restart         | A restart ends the rooms (production has no state file) or pauses them. A new relay next to the old one ends nothing: the old one only has to stay up for an hour.                                                                                            |
+| The version in the URL path (`/<version>/ws`)        | Each site version is built with the address of its own relay, so a tab can only reach the relay it started on. The route is a plain path rule per relay.                                                                                                      |
+| A file says who is live, not a signal or an endpoint | Argo CD already applies files. The relay polls it, so a new `live.json` needs no restart. A relay that restarts reads the file again, so the drain is not stored.                                                                                             |
+| A service worker pins the site version               | The relay address is baked into the site. A reload inside a game on a newer site would reach the wrong relay and lose the seat. The worker keeps the old site for a browser that has a room, until 75 minutes after that browser first saw the newer version. |
+| Biome for lint and format                            | One fast tool, one config.                                                                                                                                                                                                                                    |

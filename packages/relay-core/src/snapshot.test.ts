@@ -207,7 +207,7 @@ describe("round trip", () => {
     const saved = clock.now();
     const next = reboot(snap, saved + 5_000);
     expect(next.result).toEqual({ ok: true, rooms: 5, expired: 0, skipped: [], savedAt: saved });
-    expect(next.hub.stats()).toEqual({ rooms: 5, peers: 9, connected: 0 });
+    expect(next.hub.stats()).toEqual({ rooms: 5, peers: 9, connected: 0, draining: null });
 
     for (const room of rooms) {
       const code = (room.clients[0] as Client).code;
@@ -635,5 +635,28 @@ describe("revision", () => {
     clock.advance(MIN);
     expect(hub.stats().rooms).toBe(0);
     bumped("expiry");
+  });
+});
+
+describe("restore while draining", () => {
+  it("keeps only rooms in progress, and never lets a join in", () => {
+    const hub = new Hub({ clock: createFakeClock(START) });
+    const lobby = create(hub, START);
+    const busy = create(hub, START);
+    busy.send({ t: "room", epoch: 1, locked: true });
+    const snap = hub.snapshot();
+
+    const clock = createFakeClock(START + MIN);
+    const next = new Hub({ clock });
+    next.drain(clock.now() + 60 * MIN);
+    expect(next.restore(copy(snap)).ok).toBe(true);
+    expect(next.stats()).toMatchObject({ rooms: 1, draining: clock.now() + 60 * MIN });
+    expect(errCode(join(next, clock.now(), busy.code, "late"))).toBe("draining");
+    const back = resume(next, busy);
+    expect(back.conn.of("welcome")[0]?.drainAt).toBe(clock.now() + 60 * MIN);
+    const gone = resume(next, lobby);
+    expect(errCode(gone)).toBe("room-not-found");
+    clock.advance(60 * MIN);
+    expect(next.stats().rooms).toBe(0);
   });
 });

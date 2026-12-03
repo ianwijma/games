@@ -76,8 +76,17 @@ export interface SessionSnapshot<V, C> {
   config: C | null;
   /** This player's view of the game; null in the lobby. */
   view: V | null;
-  /** Set when the session ended for good (kicked, room closed, seat lost...). */
-  closed: { reason: string; message?: string } | null;
+  /**
+   * Set when the session ended for good (kicked, room closed, seat lost...).
+   * `why: "update"`: the room was closed because a newer version replaces the relay.
+   * `reason: "outdated"`: a reconnect was refused because this page is too old; reload it.
+   */
+  closed: { reason: string; message?: string; why?: "update" } | null;
+  /**
+   * Relay-clock ms (compare with `Session.serverNow()`) at which the relay will close this room
+   * for an update; null when it is not draining, the drain was called off, or the session ended.
+   */
+  drainAt: number | null;
 }
 
 export interface Session<A, V, C> {
@@ -778,9 +787,16 @@ export function createSessionCore<A, P, Slice, C>(
     client.on("room", () => {
       if (!refused) refresh();
     }),
-    client.on("closed", ({ reason, message }) => {
+    client.on("drain", () => {
+      if (!refused) refresh();
+    }),
+    client.on("closed", ({ reason, message, why }) => {
       if (reason === "local" || refused) return;
-      closedInfo = { reason, ...(message !== undefined && { message }) };
+      closedInfo = {
+        reason,
+        ...(message !== undefined && { message }),
+        ...(why !== undefined && { why }),
+      };
       host = null;
       rejectAll(message ?? "Disconnected");
       disposeLive();
@@ -896,6 +912,7 @@ export function createSessionCore<A, P, Slice, C>(
       config: v?.config ?? null,
       view: live ? live.snapshot() : ((v?.game ?? null) as Slice | null),
       closed: closedInfo,
+      drainAt: closedInfo === null ? client.drainAt : null,
     };
   };
 

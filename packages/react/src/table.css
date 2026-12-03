@@ -793,6 +793,28 @@ input.code {
   color: var(--paper);
   border: 2px solid rgb(255 255 255 / 0.4);
 }
+/*
+ * The platform notice ("a new version is out"): the same toast, at the top, above every board
+ * (a real-time board is z-index 100) and its chat. Swiping it up dismisses it (UpdateNotice.tsx),
+ * so the browser must leave the gesture alone.
+ */
+.update-notice {
+  z-index: 200;
+  top: max(10px, env(safe-area-inset-top));
+  bottom: auto;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: transform 150ms ease-out;
+}
+.update-notice.dragging {
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .update-notice {
+    transition: none;
+  }
+}
 
 /* ---- layout helpers shared by the lobby and the games ---- */
 .stack {

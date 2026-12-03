@@ -117,6 +117,8 @@ export interface RealtimeTable<State, Controls, Action, Config, Snapshot, Event>
   /** Holds the relay's `committed` answers to the host until the returned release is called. */
   holdConfirmations(): () => Promise<void>;
 
+  /** Starts a relay drain closing at relay-clock time `at` (the table's clock); `null` calls it off. Settles. */
+  drain(at: number | null): Promise<void>;
   /** The hub's snapshot now, deep-copied: the "file" for `restart`. */
   snapshot(): HubSnapshot;
   /**
@@ -597,6 +599,10 @@ export async function createRealtimeTable<
       };
     },
 
+    async drain(at) {
+      relay.hub.drain(at);
+      await settle();
+    },
     snapshot: () => jsonCopy(relay.hub.snapshot()),
     async restart(restartOptions = {}) {
       const taken =

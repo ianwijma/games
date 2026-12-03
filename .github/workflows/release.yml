@@ -25,6 +25,13 @@ run-name: Release ${{ inputs.version_bump }} ${{ inputs.release_type }}${{ input
 #    kubernetes/apps/games/production/relay-games.yaml to the games in the catalog
 #    (scripts/game-ids.mjs), so a new game is allowed by the release that ships it. It pushes
 #    with the HOMELAB_DEPLOY_KEY deploy key. Argo CD then rolls production to the new images.
+#    Once the homelab has production/relay-live.yaml (deploy/README.md) it does something else:
+#    it ADDS a relay for the new version next to the running ones, moves the `live` pointer and
+#    pins only the site (scripts/release/deploy-homelab.mjs). The repository variable
+#    RELAY_PER_VERSION=true makes the site use that relay's address (/<version>/ws). The variable
+#    and the homelab layout must agree, or `deploy` fails (the homelab repo is private, so only
+#    `deploy` can see which layout it has). Argo CD rolls the new relay (wave -1), then the site
+#    (wave 0), then moves the pointer (wave 1). The script refuses to move `live` backwards.
 #
 # A dry run stops after `version`, which commits and tags on the runner only: nothing is
 # pushed, released or deployed. The images were already built, unpushed, by `image-check`.
@@ -94,6 +101,8 @@ jobs:
       tag: ${{ steps.next.outputs.tag }}
       prerelease: ${{ steps.next.outputs.prerelease }}
       games: ${{ steps.games.outputs.games }}
+      relay-url: ${{ steps.relay-url.outputs.relay-url }}
+      per-version: ${{ steps.relay-url.outputs.per-version }}
     steps:
       # Running a workflow already needs write access to the repository. This also limits
       # releases to the logins in the RELEASE_ACTORS repository variable (space- or
@@ -145,6 +154,24 @@ jobs:
           echo "version=${version}" >> "$GITHUB_OUTPUT"
           echo "tag=v${version}" >> "$GITHUB_OUTPUT"
           echo "prerelease=$([[ "$version" == *-* ]] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
+      # The relay address baked into this release's site. Until production runs one relay per
+      # version (deploy/README.md) the site keeps the plain /ws; the repository variable
+      # RELAY_PER_VERSION=true switches it to /<version>/ws. The dry run, the `images` job and the
+      # `deploy` job all use this one value.
+      - name: Work out the site's relay address
+        id: relay-url
+        env:
+          PER_VERSION: ${{ vars.RELAY_PER_VERSION }}
+          VERSION: ${{ steps.next.outputs.version }}
+        run: |
+          if [[ "$PER_VERSION" == "true" ]]; then
+            echo "per-version=true" >> "$GITHUB_OUTPUT"
+            echo "relay-url=wss://games-relay.wijma.cloud/${VERSION}/ws" >> "$GITHUB_OUTPUT"
+          else
+            echo "per-version=false" >> "$GITHUB_OUTPUT"
+            echo "relay-url=wss://games-relay.wijma.cloud/ws" >> "$GITHUB_OUTPUT"
+          fi
 
       # The relay's ALLOWED_GAMES for this release: the catalog's game ids, sorted. The `version`
       # job only changes package.json, so the tag ships the same games. Fails here, before
@@ -198,6 +225,9 @@ jobs:
           sha: ${{ github.sha }}
           version: ${{ needs.plan.outputs.version }}
           tags: ${{ needs.plan.outputs.version }}
+          # The same build args as the `images` job (the relay ignores them).
+          relay-url: ${{ needs.plan.outputs.relay-url }}
+          site-version: ${{ needs.plan.outputs.version }}
           push: "false"
           token: ${{ secrets.GITHUB_TOKEN }}
 
@@ -290,7 +320,8 @@ jobs:
           sha: ${{ steps.commit.outputs.sha }}
           version: ${{ needs.plan.outputs.version }}
           tags: ${{ needs.plan.outputs.version }}
-          relay-url: wss://games-relay.wijma.cloud/ws
+          relay-url: ${{ needs.plan.outputs.relay-url }}
+          site-version: ${{ needs.plan.outputs.version }}
           token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Summarize the images
@@ -353,7 +384,10 @@ jobs:
     env:
       VERSION: ${{ needs.plan.outputs.version }}
       TAG: ${{ needs.plan.outputs.tag }}
+      PRODUCTION_DIR: kubernetes/apps/games/production
       KUSTOMIZATION: kubernetes/apps/games/production/kustomization.yaml
+      # Only exists once the homelab runs one relay per version (deploy/README.md).
+      RELAY_LIVE: kubernetes/apps/games/production/relay-live.yaml
       # A patch on the relay Deployment that holds production's ALLOWED_GAMES.
       RELAY_GAMES: kubernetes/apps/games/production/relay-games.yaml
       GAMES: ${{ needs.plan.outputs.games }}
@@ -371,8 +405,93 @@ jobs:
           fetch-depth: 0
           ssh-key: ${{ secrets.HOMELAB_DEPLOY_KEY }}
 
+      # Two layouts, told apart by the homelab itself (deploy/README.md): with
+      # production/relay-live.yaml production runs one relay per version and a release adds one;
+      # without it there is the one relay and a release replaces it, as before.
+      - name: Detect the production layout
+        id: layout
+        env:
+          SITE_PER_VERSION: ${{ needs.plan.outputs.per-version }}
+        run: |
+          if [[ -f "$RELAY_LIVE" ]]; then
+            echo "per_version=true" >> "$GITHUB_OUTPUT"
+            echo "Production runs one relay per version (found ${RELAY_LIVE})."
+            if [[ "$SITE_PER_VERSION" != "true" ]]; then
+              # ianwijma/homelab is private, so only this job (it has the deploy key) can see the
+              # file. The images and the GitHub Release exist already: set the variable to 'true'
+              # and release a new version (deploy/README.md, "Repository variable").
+              echo "::error::RELAY_PER_VERSION is not 'true', so this site was built for plain /ws and would talk to the legacy relay, but the homelab already has ${RELAY_LIVE} (one relay per version): nobody updates the legacy relay any more. Set the repository variable RELAY_PER_VERSION to 'true' and release a new version (deploy/README.md)."
+              exit 1
+            fi
+          else
+            echo "per_version=false" >> "$GITHUB_OUTPUT"
+            echo "Production runs the one relay (no ${RELAY_LIVE})."
+            if [[ "$SITE_PER_VERSION" == "true" ]]; then
+              echo "::error::RELAY_PER_VERSION is 'true', so this site talks to /${VERSION}/ws, but the homelab has no ${RELAY_LIVE}: no relay would serve it. Migrate the homelab first (deploy/README.md)."
+              exit 1
+            fi
+          fi
+
+      # Per-version layout only: the relay template and the script come from the release tag.
+      - name: Check out the release's deploy scripts
+        if: steps.layout.outputs.per_version == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.plan.outputs.tag }}
+          path: games-src
+          persist-credentials: false
+          sparse-checkout: |
+            deploy
+            scripts/release
+
+      - name: Set up Node.js
+        if: steps.layout.outputs.per_version == 'true'
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      # Adds relays/relay-<version>.yaml, moves `live` in relay-live.yaml (the old live version
+      # drains for an hour), removes relays whose drain time has passed, and pins the site.
+      # Nothing is changed when production already has this version.
+      - name: Add a relay for ${{ needs.plan.outputs.version }} and pin the site
+        id: add
+        if: steps.layout.outputs.per_version == 'true'
+        run: |
+          # yq (mikefarah v4) is preinstalled on ubuntu-latest. It keeps the comments.
+          summary_file="${RUNNER_TEMP}/deploy-summary.md"
+          # The script checks the version, the games and the kustomization, and fails before
+          # it writes anything it cannot finish.
+          node games-src/scripts/release/deploy-homelab.mjs \
+            --homelab "$GITHUB_WORKSPACE" --version "$VERSION" --games "$GAMES" \
+            --template games-src/deploy/relay.template.yaml | tee "$summary_file"
+          tag_of() { IMAGE="$1" yq '.images[] | select(.name == strenv(IMAGE)) | .newTag' "$KUSTOMIZATION"; }
+          current="$(tag_of "$IMAGE_WEB")"
+          if [[ -z "$current" || "$current" == "null" ]]; then
+            echo "::error::${KUSTOMIZATION} has no newTag for ${IMAGE_WEB}."
+            exit 1
+          fi
+          IMAGE="$IMAGE_WEB" VERSION="$VERSION" \
+            yq -i '(.images[] | select(.name == strenv(IMAGE)) | .newTag) = strenv(VERSION)' "$KUSTOMIZATION"
+          after="$(tag_of "$IMAGE_WEB")"
+          if [[ "$after" != "$VERSION" ]]; then
+            echo "::error::Could not set newTag to ${VERSION} for ${IMAGE_WEB} in ${KUSTOMIZATION} (it holds '${after}')."
+            exit 1
+          fi
+          # Untracked files count: a new relay is a new file.
+          if [[ -z "$(git status --porcelain -- "$PRODUCTION_DIR")" ]]; then
+            echo "Production already has ${VERSION} and these games; nothing to commit."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "sha=$(git log -1 --format=%H -- "$PRODUCTION_DIR")" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git add -A -- "$PRODUCTION_DIR"
+          git diff --cached --stat
+          echo "previous=${IMAGE_WEB##*/}:${current}" >> "$GITHUB_OUTPUT"
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
       - name: Set both production image tags to ${{ needs.plan.outputs.version }} and the relay's allowed games
         id: edit
+        if: steps.layout.outputs.per_version != 'true'
         run: |
           # yq (mikefarah v4) is preinstalled on ubuntu-latest. It keeps the comments.
           # The games first: nothing is changed when the list or its file is not usable.
@@ -427,12 +546,19 @@ jobs:
 
       - name: Commit and push to ${{ env.HOMELAB_BRANCH }}
         id: push
-        if: steps.edit.outputs.changed == 'true'
+        if: steps.edit.outputs.changed == 'true' || steps.add.outputs.changed == 'true'
+        env:
+          PER_VERSION: ${{ steps.layout.outputs.per_version }}
         run: |
           # The same identity as the `version` job.
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "Games: deploy ${TAG}" -m "Release run: ${RUN_URL}" -- "$KUSTOMIZATION" "$RELAY_GAMES"
+          if [[ "$PER_VERSION" == "true" ]]; then
+            # Everything under production/ is already staged (new and deleted files too).
+            git commit -m "Games: deploy ${TAG}" -m "Release run: ${RUN_URL}"
+          else
+            git commit -m "Games: deploy ${TAG}" -m "Release run: ${RUN_URL}" -- "$KUSTOMIZATION" "$RELAY_GAMES"
+          fi
           # Someone else may push to develop meanwhile: rebase on it and try again.
           for attempt in 1 2 3 4; do
             if git push origin "HEAD:refs/heads/${HOMELAB_BRANCH}"; then
@@ -448,13 +574,32 @@ jobs:
 
       - name: Summarize the deployment
         env:
-          CHANGED: ${{ steps.edit.outputs.changed }}
-          PREVIOUS: ${{ steps.edit.outputs.previous }}
+          PER_VERSION: ${{ steps.layout.outputs.per_version }}
+          CHANGED: ${{ steps.edit.outputs.changed || steps.add.outputs.changed }}
+          PREVIOUS: ${{ steps.edit.outputs.previous || steps.add.outputs.previous }}
           PREVIOUS_GAMES: ${{ steps.edit.outputs.previous_games }}
-          SHA: ${{ steps.push.outputs.sha || steps.edit.outputs.sha }}
+          SHA: ${{ steps.push.outputs.sha || steps.edit.outputs.sha || steps.add.outputs.sha }}
         run: |
           {
-            if [[ "$CHANGED" == "true" ]]; then
+            if [[ "$PER_VERSION" == "true" ]]; then
+              if [[ "$CHANGED" == "true" ]]; then
+                echo "## Deployed ${TAG} to production (one relay per version)"
+                echo
+                echo "\`${IMAGE_WEB}:${VERSION}\` (was \`${PREVIOUS}\`) and a new relay \`${IMAGE_RELAY}:${VERSION}\` next to the running ones, in \`${PRODUCTION_DIR}\` on ianwijma/homelab \`${HOMELAB_BRANCH}\`. The relay accepts \`${GAMES}\`."
+                echo
+                cat "${RUNNER_TEMP}/deploy-summary.md"
+                echo
+                echo "Homelab commit: https://github.com/ianwijma/homelab/commit/${SHA}"
+                echo
+                echo "Argo CD syncs it from there within a few minutes, in this order: the new relay (wave -1), the site (wave 0), then the \`live\` pointer (wave 1). If the new relay never gets ready, Argo CD stops there and production stays on the old version. To roll back, revert that commit."
+              else
+                echo "## Production already runs ${TAG}"
+                echo
+                echo "\`${PRODUCTION_DIR}\` on ianwijma/homelab \`${HOMELAB_BRANCH}\` already has a relay for \`${VERSION}\` and pins the site at it; nothing was committed."
+                echo
+                echo "Last homelab commit to it: https://github.com/ianwijma/homelab/commit/${SHA}"
+              fi
+            elif [[ "$CHANGED" == "true" ]]; then
               echo "## Deployed ${TAG} to production"
               echo
               echo "\`${IMAGE_RELAY}:${VERSION}\` and \`${IMAGE_WEB}:${VERSION}\` (was \`${PREVIOUS}\`), in \`${KUSTOMIZATION}\` on ianwijma/homelab \`${HOMELAB_BRANCH}\`."
