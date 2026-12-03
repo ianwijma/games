@@ -156,8 +156,28 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return;
   const kind = route(url, request.mode);
   if (kind === "ignore") return;
-  event.respondWith(respond(request, kind).catch(() => fetch(request)));
+  event.respondWith(
+    respond(request, kind)
+      .then((response) => keepAddress(request, response))
+      .catch(() => fetch(request)),
+  );
 });
+
+// A Web Worker takes its own address (`self.location`) from the response it is started with. A
+// response from the cache carries the address it was stored under, so the `#…` part of the
+// request is lost, and the bundler's worker script reads its start-up data from exactly that
+// part (`…/turbopack-worker-<hash>.js#params=…`): without it the worker dies at once and a
+// real-time game never starts. A response built here has no address of its own, so the browser
+// uses the request's, with the `#…` part.
+function keepAddress(request, response) {
+  const worker = request.destination === "worker" || request.destination === "sharedworker";
+  if (!worker || !response.ok || !response.url) return response;
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers: response.headers,
+  });
+}
 
 async function respond(request, kind) {
   const own = await caches.open(CACHE);
