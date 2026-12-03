@@ -217,6 +217,63 @@ describe("worker install", () => {
   });
 });
 
+describe("worker fetch", () => {
+  const SCRIPT = "http://x/_next/static/chunks/turbopack-worker-abc.js";
+
+  /** Runs the real worker's fetch handler for one request; the cache holds `cached` for it. */
+  async function answer(destination, cached) {
+    const real = renderWorker(
+      readFileSync(new URL("../sw.template.js", import.meta.url), "utf8"),
+      readFileSync(new URL("../sw/route.js", import.meta.url), "utf8"),
+      "2.0.0",
+      ["/"],
+    );
+    const handlers = {};
+    const store = { match: async () => cached, keys: async () => [] };
+    const caches = { open: async () => store, keys: async () => [], match: async () => cached };
+    const self = {
+      addEventListener: (type, fn) => {
+        handlers[type] = fn;
+      },
+      registration: { scope: "http://x/" },
+      location: { origin: "http://x" },
+    };
+    new Function("self", "caches", "Request", real)(self, caches, class {});
+    let reply;
+    handlers.fetch({
+      request: { method: "GET", url: `${SCRIPT}#params=%5B1%5D`, mode: "same-origin", destination },
+      respondWith: (promise) => (reply = promise),
+    });
+    return reply;
+  }
+
+  /** A response as the cache returns it: it carries the address it was stored under. */
+  function stored(body) {
+    const response = new Response(body, { headers: { "content-type": "text/javascript" } });
+    Object.defineProperty(response, "url", { value: SCRIPT });
+    return response;
+  }
+
+  it("answers a worker script without an address, so the worker keeps the request's #params", async () => {
+    for (const destination of ["worker", "sharedworker"]) {
+      const cached = stored("run()");
+      const response = await answer(destination, cached);
+      expect(response).not.toBe(cached);
+      expect(response.url).toBe("");
+      expect(response.status).toBe(200);
+      expect(response.headers.get("content-type")).toBe("text/javascript");
+      expect(await response.text()).toBe("run()");
+    }
+  });
+
+  it("returns the cached response as it is for everything else", async () => {
+    for (const destination of ["script", "document", "style", ""]) {
+      const cached = stored("x");
+      expect(await answer(destination, cached)).toBe(cached);
+    }
+  });
+});
+
 describe("pickPageCache", () => {
   const now = Date.parse("2026-12-03T12:00:00Z");
   const all = [`${PREFIX}v1`, `${PREFIX}v2`];
