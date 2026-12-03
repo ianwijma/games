@@ -1,5 +1,42 @@
 import { describe, expect, it } from "vitest";
-import { HOLD_MS, pinAction, roomIsLive, shouldUpdate, switchPlan, trackSeen } from "./updater";
+import {
+  addReloaded,
+  HOLD_MS,
+  parseReloaded,
+  pinAction,
+  roomIsLive,
+  shouldUpdate,
+  switchPlan,
+  trackSeen,
+} from "./updater";
+
+describe("reloaded versions", () => {
+  it("remembers every version, so v1 -> v2 -> v1 -> v2 reloads only once per version", () => {
+    let list = parseReloaded(null);
+    list = addReloaded(list, "v2");
+    list = addReloaded(list, "v1");
+    expect(list).toEqual(["v2", "v1"]);
+    expect(list.includes("v2")).toBe(true);
+    expect(addReloaded(list, "v2")).toEqual(["v1", "v2"]);
+  });
+
+  it("keeps only the newest ten", () => {
+    let list: string[] = [];
+    for (let i = 0; i < 15; i++) list = addReloaded(list, `v${i}`);
+    expect(list).toHaveLength(10);
+    expect(list[0]).toBe("v5");
+    expect(list[9]).toBe("v14");
+  });
+
+  it("reads garbage as an empty list and drops non-strings", () => {
+    for (const raw of [null, "", "{", "null", "{}", '"v2"', "12"]) {
+      expect(parseReloaded(raw)).toEqual([]);
+    }
+    expect(parseReloaded('["v1",2,null,"v3"]')).toEqual(["v1", "v3"]);
+    // An old single-version value is not JSON: ignored, at worst one more reload.
+    expect(parseReloaded("0.2.4")).toEqual([]);
+  });
+});
 
 describe("pinAction", () => {
   it("writes the pin only while a room needs this version", () => {

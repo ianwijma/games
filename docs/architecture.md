@@ -188,9 +188,10 @@ deadline.
     is gone or the room is closed. A failed reconnect, a lost link,
     `room-not-found` or `bad-token` then ends on the "New version" screen, not
     on "Reconnecting" or "Disconnected" (`pastDrain` in `packages/net`).
-  - **Reload** forgets the remembered room, removes the room mark
-    `games:active:<gameId>`, sets `sessionStorage["games:force-update"]` and
-    reloads the page. The next load moves to the newest site at once. A first
+  - **Reload** forgets the remembered room and reloads the page. The room mark
+    `games:active:<gameId>` is not touched: this tab's mark went when its room
+    closed, and another tab may have a live room of its own. In a browser with
+    no other room the next load moves to the newest site. A first
     resume that the relay refuses for good (`bad-token`, `room-not-found`)
     forgets the stored seat too: it is stale.
 - **No `PROTOCOL_VERSION` bump.** The `drain` message, `welcome.drainAt`,

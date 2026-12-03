@@ -3,7 +3,6 @@ import { describe, expect, test } from "vitest";
 import {
   activeKey,
   createActiveMark,
-  FORCE_UPDATE_KEY,
   MARK_INTERVAL_MS,
   type MarkStorage,
   prepareReload,
@@ -104,16 +103,18 @@ describe("active mark", () => {
 });
 
 describe("prepareReload", () => {
-  test("removes the mark and sets the force-update flag", () => {
+  test("forgets the remembered room and leaves every mark alone", () => {
     const local = fakeStore();
-    const session = fakeStore();
+    local.data.set("games:last:tic", "ABCD");
+    local.data.set("games:last:other", "WXYZ");
     local.data.set(activeKey("tic"), "123");
     local.data.set(activeKey("other"), "456");
-    prepareReload("tic", local.storage, session.storage);
-    expect(local.data.has(activeKey("tic"))).toBe(false);
+    prepareReload("tic", local.storage);
+    expect(local.data.has("games:last:tic")).toBe(false);
+    expect(local.data.get("games:last:other")).toBe("WXYZ");
+    // Another tab may be in a live room of the same game.
+    expect(local.data.get(activeKey("tic"))).toBe("123");
     expect(local.data.get(activeKey("other"))).toBe("456");
-    expect(session.data.get(FORCE_UPDATE_KEY)).toBe("1");
-    expect(FORCE_UPDATE_KEY).toBe("games:force-update");
   });
 });
 

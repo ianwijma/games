@@ -112,6 +112,33 @@ describe("controller", () => {
     return { clock, c, shown };
   }
 
+  test("a clock that steps back at fire time does not show the same notice twice", () => {
+    const clock = createFakeClock();
+    let offset = 0;
+    const shown: (Notice | null)[] = [];
+    const c = createNoticeController(
+      {
+        now: () => clock.now() + offset,
+        setTimer: (f, ms) => clock.setTimer(f, ms),
+        clearTimer: (h) => clock.clearTimer(h),
+      },
+      (n) => shown.push(n),
+    );
+    c.setDrain(clock.now() + 60 * MIN);
+    expect(shown).toHaveLength(1);
+    // The relay-clock offset shrinks by 3 ms before the 50-minutes-left timer fires.
+    offset = -3;
+    clock.advance(10 * MIN);
+    expect(shown).toHaveLength(2);
+    expect(c.notice?.minutes).toBe(50);
+    clock.advance(1000);
+    expect(shown).toHaveLength(2);
+    // The next one is the 40-minutes notice.
+    clock.advance(10 * MIN);
+    expect(shown).toHaveLength(3);
+    expect(c.notice?.minutes).toBe(40);
+  });
+
   test("shows at once when the drain is learned, whatever the time left", () => {
     const { c } = setup(37 * MIN);
     expect(c.notice?.minutes).toBe(37);

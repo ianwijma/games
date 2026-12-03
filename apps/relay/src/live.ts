@@ -4,16 +4,22 @@
  *
  *   { "live": "0.2.5", "draining": { "0.2.4": "2026-12-03T21:40:00Z" } }
  *
- * A relay drains only when `draining` lists its version. A version that is neither `live` nor
- * listed serves normally: the deployment starts the new relay first and moves `live` afterwards,
- * and deletes a relay once its time is over.
+ * A relay drains when `draining` lists its version. A version that is neither `live` nor listed
+ * is "unlisted": a process that was never told to drain serves normally (the deployment starts the
+ * new relay first and moves `live` afterwards). One that has drained stays drained, because the
+ * entry is dropped in the same commit that deletes the relay; only `live` lifts a drain.
  */
 
 export const VERSION_PATTERN = /^[0-9A-Za-z][0-9A-Za-z.+-]{0,63}$/;
 
 export type DrainDecision =
-  /** This version is live, or not mentioned in the file (a new relay before the pointer moves): no drain. */
+  /** The file names this version as live. */
   | { kind: "live" }
+  /**
+   * Not mentioned: a new relay before the pointer moves to it, or an old one whose entry was just
+   * removed. The caller tells them apart: a process that has drained stays drained.
+   */
+  | { kind: "unlisted" }
   /** Drain until `at` (epoch ms). `at <= now` means the hour is over: close everything. */
   | { kind: "drain"; at: number }
   /** The file cannot be used; change nothing. */
@@ -44,9 +50,7 @@ export function decideDrain(text: string, version: string, now: number): DrainDe
   const entry = Object.hasOwn(draining ?? {}, version)
     ? (draining as Record<string, unknown>)[version]
     : undefined;
-  // Not mentioned: serve normally. A new relay starts before the `live` pointer moves to it, and
-  // the deployment deletes old relays once their time is over, so "unlisted and old" never occurs.
-  if (entry === undefined) return { kind: "live" };
+  if (entry === undefined) return { kind: "unlisted" };
   const at = typeof entry === "string" ? Date.parse(entry) : Number.NaN;
   if (Number.isNaN(at)) {
     return { kind: "invalid", reason: `"draining.${version}" is not a valid date` };

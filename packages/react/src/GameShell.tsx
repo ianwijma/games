@@ -8,7 +8,7 @@ import { parseCode } from "./code";
 import { Entry } from "./Entry";
 import { createLeaver, finishLeave, isLeaving } from "./leave";
 import { Room } from "./Room";
-import { createActiveMark, localMarkStorage, prepareReload, sessionMarkStorage } from "./room-mark";
+import { createActiveMark, localMarkStorage, prepareReload } from "./room-mark";
 import { type AnyGameModule, isRealtimeModule } from "./types";
 import { UpdateNotice } from "./UpdateNotice";
 import { Button, cardClass } from "./ui";
@@ -79,11 +79,11 @@ export function GameShell({ game, relayUrl, initialCode, onCodeChange }: GameShe
   };
   /**
    * Forgets the remembered room first: the next page load decides from that key which site version
-   * to use. The "in a room" mark goes too, and the next load is told to take the newest version.
+   * to use. This tab's "in a room" mark is already gone (see RoomMark); another tab's stays.
    */
   const reload = () => {
     lastRoom.set(gameId, null);
-    prepareReload(gameId, localMarkStorage(), sessionMarkStorage());
+    prepareReload(gameId, localMarkStorage());
     window.location.reload();
   };
   const exit = (message?: string, code?: string, left?: boolean, stale?: boolean) => {

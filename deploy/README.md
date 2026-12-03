@@ -59,9 +59,15 @@ relay is ready (and, not being mentioned in `live.json`, already serving) before
 the site that points at it is rolled out, and the old relay only starts draining
 after the new site is up. If the new relay never gets ready, Argo CD stops
 before the site and the pointer: production stays on the old version, untouched.
-Fix the relay (or revert the deploy commit) and sync again. The new relay's pod
-mounts `relay-live`, which exists since the migration, so it does not wait on
-wave `1`.
+The new relay's pod mounts `relay-live`, which exists since the migration, so
+it does not wait on wave `1`.
+
+**Do not fix a long-stuck rollout in place.** The drain deadline is written
+when the Deploy job runs (now + 60 minutes). The old relay only sees it when
+Argo CD reaches the last wave. If the relay is fixed late, the old relay gets
+less than an hour. After more than 60 minutes it closes every running game at
+once. When a rollout is stuck for long, revert the deploy commit and release
+again. A short stall can be fixed and synced.
 
 ## Two layouts, one detected by a file
 

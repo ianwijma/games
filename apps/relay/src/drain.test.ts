@@ -201,6 +201,27 @@ describe("drain from the live file", () => {
     expect(logs.some((l) => l.message.startsWith("relay: draining until"))).toBe(false);
   });
 
+  it("stays drained when its entry is dropped, and only `live` lifts the drain", async () => {
+    writeLive({ live: "0.2.4" });
+    const r = await start({ liveFile, livePollMs: 3_600_000 });
+    const at = new Date(Date.now() + 3_600_000).toISOString();
+    writeLive({ live: "0.2.5", draining: { "0.2.4": at } });
+    r.pollLive();
+    expect(await refusal(r.port)).toBe("draining");
+
+    // The entry goes away shortly before the pod is deleted.
+    writeLive({ live: "0.2.5" });
+    r.pollLive();
+    expect((await healthz(r.port)).draining).toBe(at);
+    expect(await refusal(r.port)).toBe("draining");
+
+    // Rollback: this version is live again.
+    writeLive({ live: "0.2.4" });
+    r.pollLive();
+    expect((await healthz(r.port)).draining).toBeNull();
+    expect((await createRoom(r.port)).welcome.room.code).toHaveLength(6);
+  });
+
   it("drains when the pointer has moved on and the deployment lists this version", async () => {
     writeLive({ live: "0.2.4" });
     const r = await start({ liveFile, livePollMs: 3_600_000 });

@@ -12,10 +12,9 @@ export const HOLD_MS = 75 * 60 * 1000;
  * minute while the browser is in a live room, and removes it when the room is left or closed.
  */
 const ACTIVE_KEY_PREFIX = "games:active:";
-/** sessionStorage flag set by the shell's Reload button just before it reloads. */
-const FORCE_KEY = "games:force-update";
 /** localStorage: `{ version, at }`, when this browser first saw `version` as the newest. */
 const SEEN_KEY = "games:update-seen";
+/** sessionStorage: JSON list of the versions this tab session has reloaded for. */
 const RELOADED_KEY = "games:site-reloaded";
 const RECHECK_AFTER_MS = 60 * 1000;
 const POLL_MS = 5 * 60 * 1000;
@@ -160,17 +159,6 @@ function hasRoom(now: number): boolean {
   }
 }
 
-/** True once when the shell's Reload button asked for the newest version; the flag is consumed. */
-function takeForceFlag(): boolean {
-  try {
-    const set = sessionStorage.getItem(FORCE_KEY) === "1";
-    if (set) sessionStorage.removeItem(FORCE_KEY);
-    return set;
-  } catch {
-    return false;
-  }
-}
-
 /** Keeps `games:update-seen` up to date; returns when `latest` was first seen, null if unknown. */
 function recordSeen(latest: string, now: number): number | null {
   try {
@@ -188,17 +176,38 @@ function recordSeen(latest: string, now: number): number | null {
   }
 }
 
-function reloadedFor(): string | null {
+/** How many reloaded-for versions a tab session remembers. */
+const RELOADED_CAP = 10;
+
+/** The versions listed in the raw `games:site-reloaded` value; garbage reads as an empty list. */
+export function parseReloaded(raw: string | null): string[] {
   try {
-    return sessionStorage.getItem(RELOADED_KEY);
+    const body: unknown = raw ? JSON.parse(raw) : null;
+    if (!Array.isArray(body)) return [];
+    return body.filter((v): v is string => typeof v === "string");
   } catch {
-    return null;
+    return [];
   }
 }
 
+/** The list with `version` added (once), keeping only the newest `RELOADED_CAP`. */
+export function addReloaded(list: readonly string[], version: string): string[] {
+  return [...list.filter((v) => v !== version), version].slice(-RELOADED_CAP);
+}
+
+function hasReloadedFor(version: string): boolean {
+  try {
+    return parseReloaded(sessionStorage.getItem(RELOADED_KEY)).includes(version);
+  } catch {
+    return false;
+  }
+}
+
+/** Every version this tab session reloaded for is remembered: a mixed rollout cannot bounce it. */
 function rememberReload(version: string): void {
   try {
-    sessionStorage.setItem(RELOADED_KEY, version);
+    const list = parseReloaded(sessionStorage.getItem(RELOADED_KEY));
+    sessionStorage.setItem(RELOADED_KEY, JSON.stringify(addReloaded(list, version)));
   } catch {
     // Without sessionStorage the loop guard is gone; the worker version check still bounds it.
   }
@@ -357,8 +366,6 @@ export function startUpdater(): () => void {
     busy = true;
     lastCheck = Date.now();
     try {
-      // The Reload button forces the newest version on this one load check only.
-      const forced = kind === "load" && takeForceFlag();
       // First visit: the page came from the network and is already the newest.
       if (!navigator.serviceWorker.controller) return;
       const now = Date.now();
@@ -367,7 +374,7 @@ export function startUpdater(): () => void {
         await syncPin(hasRoom(now), false);
         return;
       }
-      const room = forced ? false : hasRoom(now);
+      const room = hasRoom(now);
       const due = shouldUpdate({
         mine: siteVersion,
         latest: latest.version,
@@ -379,7 +386,7 @@ export function startUpdater(): () => void {
       if (!due) return;
       // A tab that has been open is never taken away from a room; it updates after the room.
       if (kind === "later" && (room || document.visibilityState !== "visible")) return;
-      if (reloadedFor() === latest.version) return;
+      if (hasReloadedFor(latest.version)) return;
       await switchTo(registration, latest.version);
     } catch {
       // A failed update leaves the page as it is; the next check tries again.

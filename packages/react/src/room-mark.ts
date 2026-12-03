@@ -4,15 +4,13 @@
  * injectable storage and timer, so it is tested without a browser; `GameShell.tsx` wires it up.
  *
  *   localStorage["games:active:<gameId>"] = String(Date.now())   while a room session is open
- *   sessionStorage["games:force-update"] = "1"                   set right before a Reload
  */
 
 /** How often the mark is refreshed while a room is open. The reader treats an older one as stale. */
 export const MARK_INTERVAL_MS = 60_000;
 
-export const FORCE_UPDATE_KEY = "games:force-update";
-
 export const activeKey = (gameId: string) => `games:active:${gameId}`;
+const lastKey = (gameId: string) => `games:last:${gameId}`;
 
 /** The two calls the mark needs. Must not throw: use `safeStorage` for the browser's. */
 export interface MarkStorage {
@@ -41,7 +39,6 @@ export function safeStorage(get: () => Pick<Storage, "setItem" | "removeItem">):
 }
 
 export const localMarkStorage = (): MarkStorage => safeStorage(() => localStorage);
-export const sessionMarkStorage = (): MarkStorage => safeStorage(() => sessionStorage);
 
 export interface MarkClock {
   now(): number;
@@ -92,10 +89,10 @@ export function createActiveMark(
 }
 
 /**
- * Before `window.location.reload()` on a "New version" screen: the page must not count as being in a
- * room, and the next load must take the newest site version at once. (`games:last:` is cleared by the shell.)
+ * Before `window.location.reload()` on a "New version" screen: forgets the remembered room, so the
+ * next load starts at the entry screen. The mark is not touched: this tab's went with its room,
+ * and another tab of the browser may have a live room of its own.
  */
-export function prepareReload(gameId: string, local: MarkStorage, session: MarkStorage) {
-  local.remove(activeKey(gameId));
-  session.set(FORCE_UPDATE_KEY, "1");
+export function prepareReload(gameId: string, local: MarkStorage) {
+  local.remove(lastKey(gameId));
 }

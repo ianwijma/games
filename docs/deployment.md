@@ -21,6 +21,11 @@ Status as of 2026-12-03:
   ([deploy/README.md](../deploy/README.md)) and the repository variable
   `RELAY_PER_VERSION` is `true`. The per-version relay template sets no
   `STATE_FILE` either. See "Replacing the relay at a release".
+- **Ships with the first release after the merge, migrated or not:** the
+  service worker, the room mark and the 75-minute hold. While production still
+  runs one shared relay on plain `/ws` (`RELAY_PER_VERSION` unset), a held
+  browser talks to the same relay as everyone else, exactly as a tab left open
+  does today. Only the Deploy job and the relay address wait for the migration.
 
 The sizing numbers are measured, on one development machine, and need
 repeating on the real server (see "Validating").
@@ -347,9 +352,10 @@ Shipping a new build is the way out:
   is showing reloads itself; a hidden one when it comes back to the front.
 - A browser with a room moves on the first page load more than 75 minutes after
   it first saw the new version.
-- The **Reload** button on the "New version" screen removes
-  `games:active:<gameId>` and sets `sessionStorage["games:force-update"]`. The
-  next load moves to the newest site at once, room or not.
+- The **Reload** button on the "New version" screen forgets the remembered room
+  (`games:last:<gameId>`) and reloads. It leaves `games:active:<gameId>` alone,
+  so a live room in another tab of the same browser is not broken. In that
+  case the tab stays on the old site until that room ends or 75 minutes pass.
 - If an update is due and no new worker shows up, or the new worker fails to
   install or does not take over within 4 seconds, the page unregisters the
   worker and reloads from the network. That page registers a fresh worker.

@@ -180,6 +180,8 @@ export async function startRelay(options: RelayOptions = {}): Promise<RunningRel
   const clock = options.hub?.clock ?? systemClock;
   /** What was applied last: "live" or the deadline. Used to log changes and skip repeats. */
   let applied: "live" | number = "live";
+  /** This process has been told to drain: from then on only an explicit `live` lifts it. */
+  let everDrained = false;
   let lastLiveError: string | undefined;
 
   function pollLive(): void {
@@ -198,7 +200,11 @@ export async function startRelay(options: RelayOptions = {}): Promise<RunningRel
       return;
     }
     lastLiveError = undefined;
-    if (decision.kind === "live") {
+    if (decision.kind === "unlisted" && everDrained) {
+      // Dropped from the file shortly before this pod is deleted: not a reason to take rooms again.
+      return;
+    }
+    if (decision.kind === "live" || decision.kind === "unlisted") {
       if (applied !== "live") log("info", "relay: live again");
       applied = "live";
       hub.drain(null);
@@ -207,6 +213,7 @@ export async function startRelay(options: RelayOptions = {}): Promise<RunningRel
     if (applied !== decision.at) {
       log("info", `relay: draining until ${new Date(decision.at).toISOString()}`);
     }
+    everDrained = true;
     applied = decision.at;
     hub.drain(decision.at);
   }

@@ -104,10 +104,12 @@ export function createNoticeController(
     if (drainAt === null) return;
     set({ id: ++counter, minutes: minutesLeft(drainAt, at) });
   };
-  const arm = () => {
+  /** `after`: look for a notice strictly later than this time (default: now). */
+  const arm = (after?: number) => {
     cancel();
     if (drainAt === null) return;
-    const next = nextNoticeAt(drainAt, clock.now());
+    const now = clock.now();
+    const next = nextNoticeAt(drainAt, after === undefined ? now : Math.max(now, after));
     if (next === null) return;
     due = next;
     timer = clock.setTimer(fire, Math.max(0, next - clock.now()));
@@ -119,7 +121,8 @@ export function createNoticeController(
     if (drainAt === null) return;
     const now = clock.now();
     show(planned !== null && now - planned < ON_TIME_MS ? planned : now);
-    arm();
+    // The offset can have shrunk since arming (now < planned): never pick the same notice again.
+    arm(planned === null ? now : Math.max(now, planned));
   }
 
   return {

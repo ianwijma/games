@@ -29,11 +29,11 @@ describe("decideDrain", () => {
     });
   });
 
-  it("serves normally when this version is not mentioned (a new relay before the pointer moves)", () => {
-    expect(decideDrain(file("0.2.4"), "0.2.5", NOW)).toEqual({ kind: "live" });
-    expect(decideDrain(file("0.2.4", {}), "0.2.5", NOW)).toEqual({ kind: "live" });
+  it("reports a version that is not mentioned as unlisted", () => {
+    expect(decideDrain(file("0.2.4"), "0.2.5", NOW)).toEqual({ kind: "unlisted" });
+    expect(decideDrain(file("0.2.4", {}), "0.2.5", NOW)).toEqual({ kind: "unlisted" });
     expect(decideDrain(file("0.2.4", { "0.2.3": "2026-12-03T21:05:00Z" }), "0.2.5", NOW)).toEqual({
-      kind: "live",
+      kind: "unlisted",
     });
   });
 
@@ -46,11 +46,11 @@ describe("decideDrain", () => {
   });
 
   it("does not mistake prototype keys for versions", () => {
-    expect(decideDrain(file("0.2.5", {}), "constructor", NOW)).toEqual({ kind: "live" });
+    expect(decideDrain(file("0.2.5", {}), "constructor", NOW)).toEqual({ kind: "unlisted" });
     expect(
       decideDrain(file("0.2.5", { constructor: "2026-12-03T21:05:00Z" }), "constructor", NOW).kind,
     ).toBe("drain");
-    expect(decideDrain(file("0.2.5", {}), "__proto__", NOW)).toEqual({ kind: "live" });
+    expect(decideDrain(file("0.2.5", {}), "__proto__", NOW)).toEqual({ kind: "unlisted" });
   });
 
   it("reports unusable files and decides nothing", () => {
