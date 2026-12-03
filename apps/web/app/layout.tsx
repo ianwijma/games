@@ -19,6 +19,9 @@ export const viewport: Viewport = {
   themeColor: "#1a1411",
 };
 
+// A release is a bare number ("0.3.0"); other builds are "dev", "sha-…" or "pr-…" and stay as is.
+const versionLabel = /^\d/.test(siteVersion) ? `v${siteVersion}` : siteVersion;
+
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en">
@@ -29,6 +32,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             <Logo width={32} height={32} aria-hidden="true" />
             Games
           </Link>
+          <span className="spacer" />
+          <span className="version">{versionLabel}</span>
         </header>
         <main className="table">
           <div className="felt">{children}</div>
