@@ -92,6 +92,14 @@ h3 {
 .bar .spacer {
   flex: 1;
 }
+/* The site version: there for a bug report, never competing with the brand. */
+.bar .version {
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  color: #cdbfae;
+  opacity: 0.7;
+  white-space: nowrap;
+}
 .bar .who {
   font-size: 0.9rem;
   color: #cdbfae;
