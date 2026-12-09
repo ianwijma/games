@@ -24,6 +24,7 @@ Part of [README.md](README.md). "Mine or Die" is a running title (decision 1). C
 | 15       | Trees             | Collected for wood. Wood is used in certain crafts.                                                                                                                    | GAME |
 | 15       | Trees regrow      | Only if a player plants them.                                                                                                                                          | GAME |
 | 26       | Saplings          | Chopping a tree gives wood and usually one sapling. Saplings are how trees are planted.                                                                                | GAME |
+| 81       | Unseen areas      | An area that has not arrived yet on a device is covered in dark smog.                                                                                                  | GAME |
 | 16       | Anything else     | No other world features in the first version.                                                                                                                          | GAME |
 
 ## What this means for saves
@@ -36,7 +37,7 @@ These are findings, not decisions. See [save-and-resume.md](save-and-resume.md).
 
 ## Open points
 
-None about the world. One open question exists, see [open-questions.md](open-questions.md).
+None about the world. One open question (39) and two proposals (38 and 40) exist, see [open-questions.md](open-questions.md).
 
 The pit size is not decided. The mockup drew the pit as 3 x 3 tiles. That is a starting point (see [README.md](README.md), "Art style").
 

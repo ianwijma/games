@@ -16,7 +16,7 @@ Every point below is marked **GAME** (only this game cares) or **CORE** (the sha
 | [world.md](world.md)                     | World rules and ideas for later                                      |
 | [save-and-resume.md](save-and-resume.md) | The core feature: findings and risks                                 |
 | [decisions.md](decisions.md)             | Every confirmed decision, numbered. The source of truth.             |
-| [open-questions.md](open-questions.md)   | Every open point, numbered. One open question right now.             |
+| [open-questions.md](open-questions.md)   | Every open point, numbered. Open: 39. Proposals: 38 and 40.          |
 | [recipes.md](recipes.md)                 | Items, recipes, pit values, building costs (decision 52)             |
 | [runtime-study.md](runtime-study.md)     | The study behind owner leads. Backs decisions 56 to 61 and 67 to 72. |
 | [mockups/](mockups/README.md)            | The accepted Furnace Night look: pages, drawing code and WebP images |
@@ -75,8 +75,17 @@ Full list and dates: [decisions.md](decisions.md).
 | 69             | Background save          | A save is also made when the owner's app or tab goes to the background.                                                                                                          | CORE |
 | 70             | Own inventory            | A player's whole own inventory is synced all the time. Other inventories load only when opened (decision 57).                                                                    | GAME |
 | 44             | Joining                  | A player can join at any time, also in the middle of a day.                                                                                                                      | GAME |
-| 64             | Mid-day joiner           | Sees a loading screen with a progress bar while the world downloads.                                                                                                             | GAME |
-| 71             | Lobby download           | The lobby shows the save size and each player's download progress.                                                                                                               | GAME |
+| 59, 64         | (replaced by 79)         | Were: everyone downloads the save in the lobby, and a mid-day joiner sees a progress bar. No longer apply.                                                                       | CORE |
+| 71             | Lobby download (void)    | The download progress no longer applies (decision 79). Whether the lobby shows the save size is question 40.                                                                     | GAME |
+| 79             | Streaming                | The world is streamed, not downloaded. Guests get only chunks near them, plus a small whole-map overview. Only the owner has the whole world and keeps the save (73, 75).        | CORE |
+| 80             | Streamed chunks          | A chunk carries the terrain as it is now. The radius follows the device's view. A margin is fetched ahead. A received chunk stays on the device.                                 | CORE |
+| 81             | Not yet arrived          | An area that has not arrived yet is covered in dark smog.                                                                                                                        | GAME |
+| 82             | Overview                 | The whole-map overview (minimap) shows terrain, buildings as dots, and players.                                                                                                  | GAME |
+| 83             | Relay record             | The relay holds only a small record of the room, never the world. The 48,000 byte save cap stays as a guard and is never reached.                                                | CORE |
+| 74, 76         | Tools and costs          | Bare hands always work. A tool makes work faster and never wears out. Building costs are in [recipes.md](recipes.md).                                                            | GAME |
+| 77             | Money                    | Money is the team's quota score. It cannot buy anything. Ways to spend it may come later.                                                                                        | GAME |
+| 78             | Build order              | Game slice first. See "Build order" below.                                                                                                                                       | BOTH |
+| 84             | Next step                | The owner merges the docs PR. Then an architect writes the spec for the first build step on a new branch.                                                                        | BOTH |
 | 72             | Desktop hint             | For huge factories the lobby hints that a desktop owner runs better than a phone. A hint only, nothing is blocked.                                                               | GAME |
 | 45, 49         | Camera                   | Isometric: a diamond grid, objects show two sides and a top. A player may be partly hidden behind a machine.                                                                     | GAME |
 | 25, 53         | Map size                 | Presets: small 128 x 128, medium 192 x 192, large 256 x 256. Custom size has no limit.                                                                                           | GAME |
@@ -94,9 +103,10 @@ Short list here. Detail and risks are in [save-and-resume.md](save-and-resume.md
 - Owner leads is built on `@games/realtime`. Guests join as devices that never host. Updates for nearby chunks ride in the message the host already sends. No protocol or relay change (decision 67, see [runtime-study.md](runtime-study.md)).
 - Synced: build and destroy events, belt throughput and an inventory only when it is opened (decision 57). A device only gets updates for chunks near its player (decision 58). A player's own inventory is always synced in full (decision 70).
 - If the owner drops by accident, the game pauses and waits. The wait is a lobby setting, two minutes by default (decisions 61, 65, 68). A save is also made when the owner's app or tab goes to the background (decision 69).
-- The lobby shows the save size and each player's download progress (decision 71). A mid-day joiner sees a loading screen with a progress bar (decision 64).
+- The world is streamed, not downloaded (decision 79, replaces 59 and 64). A guest gets only chunks near it and a small overview. A chunk carries the terrain as it is now, the radius follows the device's view, a margin is fetched ahead, and a received chunk stays (decision 80). Areas not yet arrived are dark smog (decision 81). The overview shows terrain, buildings as dots and players (decision 82). Only the owner has the whole world and keeps the save (decisions 73, 75).
+- The relay holds only a small record of the room, never the world (decision 83).
 - Belts store counts per tile, not single items (decision 29).
-- There is no cap on save size (decision 43). Everyone downloads the save in the lobby (decision 59, see [save-and-resume.md](save-and-resume.md)).
+- There is no cap on save size (decision 43, see [save-and-resume.md](save-and-resume.md)).
 - A resumed save loads on the owner's device, which opens a normal room. No protocol change (decision 54).
 - If the owner leaves, the whole lobby disconnects (decision 48). A player can join at any time (decision 44).
 - There is no building limit. A slow owner device slows the game for everyone (decision 60).
@@ -122,23 +132,19 @@ The mockups are in [mockups/](mockups/README.md): the wide world, the phone scre
 
 ![Kit sheet](mockups/kit-sheet.webp)
 
-## Staged plan (rough)
+## Build order: game slice first
 
-The order and sizes are a proposal, not a decision. The work itself leans on decisions 54 to 61 and 67.
+The order is decided (decision 78). The sizes are estimates (see the package sizes in [runtime-study.md](runtime-study.md)). The work leans on decisions 54 to 61, 67 and 79.
 
-| Stage | What                                                                                                              | Type |
-| ----- | ----------------------------------------------------------------------------------------------------------------- | ---- |
-| 0     | Add the catalog row in [game-catalog.md](../game-catalog.md)                                                      | Docs |
-| 1     | Core save work: save export (decision 27), a device store (IndexedDB), resume into a new room, and a migrate hook | CORE |
-| 2     | Owner pinned as host, with pause and wait when the owner drops (decision 61)                                      | CORE |
-| 3     | Chunked save download in the lobby (decision 59)                                                                  | CORE |
-| 4     | Per-player updates for nearby chunks (decision 58)                                                                | CORE |
-| 5     | Player remap screen for the owner, and settings that lock at creation                                             | CORE |
-| 6     | First game slice: miner, belt, pit, money, daily quota                                                            | GAME |
-| 7     | Then: smelter, crafter, prices, manual mining and crafting                                                        | GAME |
+| Step | What                                                                                                                                            | Type |
+| ---- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ---- |
+| 0    | Add the catalog row in [game-catalog.md](../game-catalog.md). Done.                                                                             | Docs |
+| 1    | Game slice: a small playable world for 1 to 4 players. Mine, belt, pit, quota (decision 77).                                                    | GAME |
+| 2    | Core pieces, each added when the game needs it: save and resume, owner as fixed host with pause-and-wait, streaming with overview, larger rooms | CORE |
+| 3    | Then: smelter, crafter, prices, tools, manual mining and crafting                                                                               | GAME |
 
-Stages 1 to 3 can be tested with a tiny dummy game before the factory exists. Each core change needs a test (see CLAUDE.md).
+Each core change needs a test (see CLAUDE.md). Next step (decision 84): the owner merges the docs PR. Then an architect writes the spec for the first build step on a new branch.
 
 ## Open points
 
-One open question: question 36, see [open-questions.md](open-questions.md).
+One open question (39) and two proposals (38 and 40), see [open-questions.md](open-questions.md).

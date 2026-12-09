@@ -28,16 +28,24 @@ By hand, slowly (decision 8):
 - Ore, coal and stone can be mined by hand. This is how the first mine gets built.
 - Every recipe of step 1 to 3 can also be made by hand.
 
-## Building costs
+## Tools (decision 74)
 
-Amounts are not set yet.
+- Bare hands always work for mining, chopping and crafting.
+- A tool in the inventory makes that work faster.
+- Tools are crafted items. They do not wear out.
+- Which tools exist and what they cost is proposed in question 38, see
+  [open-questions.md](open-questions.md). Not decided.
 
-| Building | Costs                 |
-| -------- | --------------------- |
-| Belt     | plank + gear          |
-| Mine     | planks + gears        |
-| Smelter  | bricks                |
-| Crafter  | bricks + gears + wire |
+## Building costs (decision 76)
+
+A start. Tuned by playing.
+
+| Building | Costs                        |
+| -------- | ---------------------------- |
+| Belt     | 1 plank + 1 gear             |
+| Mine     | 5 planks + 5 gears           |
+| Smelter  | 10 bricks                    |
+| Crafter  | 10 bricks + 5 gears + 5 wire |
 
 ## Wood
 

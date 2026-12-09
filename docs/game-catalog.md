@@ -23,7 +23,7 @@ boundaries already allow it, nothing is built. **later** = needs new design.
 | 9   | Space trading sim                                                                | Single-player first, long-running simulation                                 | Runs with no server at all, save games, a simulation tick that outlives the page                                                   |
 | 10  | Classic two-player abstract (tic-tac-toe, connect-four style)                    | Turn-based, 2 players                                                        | The smallest possible game. It is the template agents copy.                                                                        |
 | 11  | **Boxed In** (`games/boxed-in`, built, see [boxed-in-plan.md](boxed-in-plan.md)) | Real-time, 2-20 friends, canvas, phone and desktop                           | Shared snapshots under the relay's rate limit, bounded replay from periodic saves, recovery from a silent host                     |
-| 12  | **Mine or Die** (planned, see [mine-or-die/README.md](mine-or-die/README.md))    | Real-time, co-op, 1-20 friends, isometric canvas, sessions resumed over days | Save and resume on the owner's device, a host pinned to the owner, a world too big for one message, updates only for nearby chunks |
+| 12  | **Mine or Die** (planned, see [mine-or-die/README.md](mine-or-die/README.md))    | Real-time, co-op, 1-20 friends, isometric canvas, sessions resumed over days | Save and resume on the owner's device, a host pinned to the owner, a world streamed chunk by chunk, updates only for nearby chunks |
 
 ## What that demands from the core
 
@@ -58,7 +58,7 @@ boundaries already allow it, nothing is built. **later** = needs new design.
 | Lobby minimum and open-seat label set from the game's config (bots fill seats)       | 11              | v1             | optional `lobby` hook on the game module (`@games/react`)                   |
 | Save and resume beyond the life of a room                                            | 6, 9, 12        | designed       | host exports the checkpoint (12: the world) to IndexedDB, new room from it  |
 | Host pinned to the owner, pause and wait when the owner drops                        | 12              | designed       | `@games/realtime`, `react`; no relay change (`canHost: false`)              |
-| Chunked transfer of a large state to a joiner                                        | 12              | designed       | lobby download, in pieces under the relay message limit                     |
+| Streaming a large state to a joiner (nearby chunks plus a small overview)            | 12              | designed       | chunks near the player come from the owner's device, plus a small overview  |
 | Per-player interest areas (updates only for nearby chunks)                           | 12              | designed       | host sends each device only what is near its player                         |
 | Settings that lock at creation                                                       | 12              | designed       | owner-only lobby settings                                                   |
 | Simultaneous secret submissions                                                      | 5, 7            | works today    | plain actions plus `view` hiding until reveal                               |
