@@ -10,15 +10,16 @@ Every point below is marked **GAME** (only this game cares) or **CORE** (the sha
 
 ## How this folder works
 
-| File                                     | What it is for                                                                         |
-| ---------------------------------------- | -------------------------------------------------------------------------------------- |
-| [README.md](README.md)                   | Overview: loop, plan, why the game exists                                              |
-| [world.md](world.md)                     | World rules and ideas for later                                                        |
-| [save-and-resume.md](save-and-resume.md) | The core feature: findings and risks                                                   |
-| [decisions.md](decisions.md)             | Every confirmed decision, numbered. The source of truth.                               |
-| [open-questions.md](open-questions.md)   | Every open point, numbered. Empty right now.                                           |
-| [recipes.md](recipes.md)                 | Items, recipes, pit values, building costs (decision 52)                               |
-| [runtime-study.md](runtime-study.md)     | Compares the runtimes. Backs decisions 56 to 61 and 67. Older sections are superseded. |
+| File                                     | What it is for                                                       |
+| ---------------------------------------- | -------------------------------------------------------------------- |
+| [README.md](README.md)                   | Overview: loop, plan, why the game exists                            |
+| [world.md](world.md)                     | World rules and ideas for later                                      |
+| [save-and-resume.md](save-and-resume.md) | The core feature: findings and risks                                 |
+| [decisions.md](decisions.md)             | Every confirmed decision, numbered. The source of truth.             |
+| [open-questions.md](open-questions.md)   | Every open point, numbered. One open question right now.             |
+| [recipes.md](recipes.md)                 | Items, recipes, pit values, building costs (decision 52)             |
+| [runtime-study.md](runtime-study.md)     | The study behind owner leads. Backs decisions 56 to 61 and 67 to 72. |
+| [mockups/](mockups/README.md)            | The accepted Furnace Night look: pages, drawing code and WebP images |
 
 Nothing is decided until it is in [decisions.md](decisions.md). Other files carry its number, like "(decision 14)". Only the lead edits the two numbered files.
 
@@ -108,11 +109,18 @@ The style is "Furnace Night", mockup 2a (decisions 62 and 66). It settles the ch
 | ------------- | ----------------------------------------------------------------------- |
 | Mood          | Dark, with black outlines, riveted plates and fire glow.                |
 | View          | Isometric (decision 49).                                                |
-| Machines      | About 30% bigger than in the first mockup. The pit is 3 x 3 tiles.      |
+| Machines      | A bit bigger than in the first mockup (decision 62).                    |
+| Sizes         | The mockup drew machines about 30% bigger and the pit 3 x 3. A start.   |
 | Expanded look | The expanded look of mockup round 4 is accepted as it is (decision 66). |
 | Details       | Fixed while building.                                                   |
 
-The mockup images are not in the repo. The repo allows only SVG, WebP, Opus and WOFF2 for binary assets. A kit sheet in an allowed format is still to be made.
+The mockups are in [mockups/](mockups/README.md): the wide world, the phone screen and the kit sheet.
+
+![Wide world](mockups/world-wide.webp)
+
+![Phone screen](mockups/phone.webp)
+
+![Kit sheet](mockups/kit-sheet.webp)
 
 ## Staged plan (rough)
 
@@ -133,4 +141,4 @@ Stages 1 to 3 can be tested with a tiny dummy game before the factory exists. Ea
 
 ## Open points
 
-No open questions right now. See [open-questions.md](open-questions.md).
+One open question: question 36, see [open-questions.md](open-questions.md).

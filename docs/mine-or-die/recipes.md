@@ -23,7 +23,10 @@ Pit value is the money paid for one item dumped in the pit (decision 3).
 | 3    | Crafter | gear + wire           | Motor        | 40        |
 | 3    | Crafter | crate + motor + brick | Machine kit  | 120       |
 
-Every recipe of step 1 to 3 can also be made by hand, slowly (decision 8).
+By hand, slowly (decision 8):
+
+- Ore, coal and stone can be mined by hand. This is how the first mine gets built.
+- Every recipe of step 1 to 3 can also be made by hand.
 
 ## Building costs
 
@@ -39,3 +42,5 @@ Amounts are not set yet.
 ## Wood
 
 Wood is used for planks, crates, belts and mines.
+
+Chopping a tree gives wood and usually one sapling (decision 26). Plant the sapling to grow a tree.

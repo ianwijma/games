@@ -42,8 +42,8 @@ boundaries already allow it, nothing is built. **later** = needs new design.
 | Same game code runs with no server (single-player, tests, local dev)                 | 9, all tests    | v1             | `net` local transport runs the relay in-process                             |
 | Test harness: N simulated players, kill the host at any step                         | all             | v1             | `@games/game/testing`                                                       |
 | React bindings and a default lobby UI                                                | all             | v1             | `react`                                                                     |
-| Devices that never host (`canHost: false`)                                           | 5               | v1 (relay)     | `relay-core`                                                                |
-| Spectators and late joiners                                                          | 4, 5, 7         | designed       | a peer that is in the room but not seated in the game                       |
+| Devices that never host (`canHost: false`)                                           | 5, 12           | v1 (relay)     | `relay-core`                                                                |
+| Spectators and late joiners                                                          | 4, 5, 7, 12     | designed       | a peer that is in the room but not seated in the game                       |
 | Bots that fill seats                                                                 | 1, 6            | designed       | run on the host, state is in the checkpoint, so they migrate for free       |
 | Ephemeral streams that bypass state (strokes, cursors, emotes)                       | 4               | designed       | host `send` without commit; a direct peer broadcast needs a new room option |
 | Room chat in every phase, with unread count per device                               | 4, 11, all      | v1             | `game` (`session.chat`, host passes messages on), `react` (`Chat`)          |
@@ -56,8 +56,8 @@ boundaries already allow it, nothing is built. **later** = needs new design.
 | Rooms of up to 20 seats                                                              | 11              | v1             | `maxPlayers` 20 (`MAX_SEATS` in `@games/realtime`)                          |
 | Clock sync (relay time, round-trip estimate)                                         | 5, 8            | v1 (ping/pong) | `net`                                                                       |
 | Lobby minimum and open-seat label set from the game's config (bots fill seats)       | 11              | v1             | optional `lobby` hook on the game module (`@games/react`)                   |
-| Save and resume beyond the life of a room                                            | 6, 9, 12        | designed       | host exports the checkpoint to IndexedDB, new room is created from it       |
-| Host pinned to the owner, pause and wait when the owner drops                        | 12              | designed       | `relay-core` and `@games/realtime`                                          |
+| Save and resume beyond the life of a room                                            | 6, 9, 12        | designed       | host exports the checkpoint (12: the world) to IndexedDB, new room from it  |
+| Host pinned to the owner, pause and wait when the owner drops                        | 12              | designed       | `@games/realtime`, `react`; no relay change (`canHost: false`)              |
 | Chunked transfer of a large state to a joiner                                        | 12              | designed       | lobby download, in pieces under the relay message limit                     |
 | Per-player interest areas (updates only for nearby chunks)                           | 12              | designed       | host sends each device only what is near its player                         |
 | Settings that lock at creation                                                       | 12              | designed       | owner-only lobby settings                                                   |

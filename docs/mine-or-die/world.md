@@ -11,7 +11,6 @@ Part of [README.md](README.md). "Mine or Die" is a running title (decision 1). C
 | 25, 53   | Map size          | A lobby setting: small 128 x 128, medium 192 x 192, large 256 x 256, each showing its size, plus a custom size. Custom has no limit. A bigger map makes a bigger save. | GAME |
 | 25, 33   | Map size lock     | Locked at creation, like the seed.                                                                                                                                     | GAME |
 | 30       | Pit               | Fixed in the middle of the map. Players start next to it.                                                                                                              | GAME |
-| 62, 66   | Pit size          | 3 x 3 tiles, as drawn in the art style (see [README.md](README.md)).                                                                                                   | GAME |
 | 39       | Start area        | No lakes or mountains at the pit. A starter patch of each ore and some trees within reach.                                                                             | GAME |
 | 13       | Mines             | Placed on ore patches.                                                                                                                                                 | GAME |
 | 13       | Ore patches       | Finite. A patch runs out.                                                                                                                                              | GAME |
@@ -37,7 +36,9 @@ These are findings, not decisions. See [save-and-resume.md](save-and-resume.md).
 
 ## Open points
 
-No open questions right now. See [open-questions.md](open-questions.md).
+None about the world. One open question exists, see [open-questions.md](open-questions.md).
+
+The pit size is not decided. The mockup drew the pit as 3 x 3 tiles. That is a starting point (see [README.md](README.md), "Art style").
 
 ## Ideas for later (not decided)
 
