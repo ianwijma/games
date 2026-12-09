@@ -1,6 +1,6 @@
 # Mine or Die: runtime study
 
-Part of [README.md](README.md). Backs decisions 56 to 61 and 67 to 72.
+Part of [README.md](README.md). Backs decisions 56 to 61, 67 to 72, 79 to 83 and 87.
 
 **Decided.** The owner leads (decision 56), built on `@games/realtime` (decision 67).
 Only the owner's device runs the factory and it is always the host. Other devices
@@ -330,13 +330,13 @@ the minimap is blank past the loaded area.
 
 ### Decisions that changed with C
 
-| Decision | Before                                                       | Now                                                                                                              |
-| -------- | ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
-| 59       | Everyone downloads the save in the lobby before the start    | **Replaced (79).** No lobby download. A guest streams the chunks near it and gets a small overview.              |
-| 64       | Mid-day joiner sees a progress bar while the world downloads | **Replaced (79).** No download, so no progress bar.                                                              |
-| 71       | Lobby shows save size and each player's download progress    | **Download progress voided (79).** Decision 86: the lobby shows the save size to everyone.                       |
-| 73       | Guests download the world to play but do not keep it         | **Clarified (75, 79).** Guests hold only nearby chunks and a small overview. Only the owner has the whole world. |
-| 58       | Updates only for chunks near the player                      | **Extended (80).** Also full chunks, with a margin fetched ahead. Received chunks stay.                          |
+| Decision | Before                                                       | Now                                                                                                                                                                                                                      |
+| -------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 59       | Everyone downloads the save in the lobby before the start    | **Replaced (79).** No lobby download. A guest streams the chunks near it and gets a small overview.                                                                                                                      |
+| 64       | Mid-day joiner sees a progress bar while the world downloads | **Replaced (79).** No download, so no progress bar.                                                                                                                                                                      |
+| 71       | Lobby shows save size and each player's download progress    | **Download progress voided (79).** Decision 86: the lobby shows the save size to everyone.                                                                                                                               |
+| 73       | Guests download the world to play but do not keep it         | **Clarified (75, 79).** Guests hold only nearby chunks and a small overview. Only the owner has the whole world.                                                                                                         |
+| 58       | Updates only for chunks near the player                      | **Extended (80, 87).** Also full chunks, with a margin fetched ahead. Received chunks stay and show the last seen state until the device holds too many, then the farthest are dropped. They refresh when back in range. |
 
 The old Verdict bullets in part 3 described A. Decision 79 replaced them.
 

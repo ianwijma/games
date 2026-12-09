@@ -43,7 +43,7 @@ boundaries already allow it, nothing is built. **later** = needs new design.
 | Test harness: N simulated players, kill the host at any step                         | all             | v1             | `@games/game/testing`                                                       |
 | React bindings and a default lobby UI                                                | all             | v1             | `react`                                                                     |
 | Devices that never host (`canHost: false`)                                           | 5, 12           | v1 (relay)     | `relay-core`                                                                |
-| Spectators and late joiners                                                          | 4, 5, 7, 12     | designed       | a peer that is in the room but not seated in the game                       |
+| Spectators and late joiners                                                          | 4, 5, 7         | designed       | a peer that is in the room but not seated in the game                       |
 | Bots that fill seats                                                                 | 1, 6            | designed       | run on the host, state is in the checkpoint, so they migrate for free       |
 | Ephemeral streams that bypass state (strokes, cursors, emotes)                       | 4               | designed       | host `send` without commit; a direct peer broadcast needs a new room option |
 | Room chat in every phase, with unread count per device                               | 4, 11, all      | v1             | `game` (`session.chat`, host passes messages on), `react` (`Chat`)          |
@@ -61,6 +61,7 @@ boundaries already allow it, nothing is built. **later** = needs new design.
 | Streaming a large state to a joiner (nearby chunks plus a small overview)            | 12              | designed       | chunks near the player come from the owner's device, plus a small overview  |
 | Per-player interest areas (updates only for nearby chunks)                           | 12              | designed       | host sends each device only what is near its player                         |
 | Settings that lock at creation                                                       | 12              | designed       | owner-only lobby settings                                                   |
+| A seat added after the round has started                                             | 12              | designed       | `@games/realtime`: seats added mid-round (decision 44)                      |
 | Simultaneous secret submissions                                                      | 5, 7            | works today    | plain actions plus `view` hiding until reveal                               |
 | Private messages between two players                                                 | 6, 7            | works today    | state plus `view`                                                           |
 | Authority that runs on the server instead of a player                                | 3, 7            | later          | run the same game definition inside the relay as a virtual host             |

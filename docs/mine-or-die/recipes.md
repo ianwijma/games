@@ -33,7 +33,7 @@ By hand, slowly (decision 8):
 ## Tools (decision 74)
 
 - Bare hands always work for mining, chopping and crafting.
-- A tool in the inventory makes that work faster.
+- A tool in the inventory speeds up chopping and mining only (decision 85).
 - Tools are crafted items. They do not wear out.
 - Decision 85 sets two tools as a start:
 

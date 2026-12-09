@@ -10,16 +10,16 @@ Every point below is marked **GAME** (only this game cares) or **CORE** (the sha
 
 ## How this folder works
 
-| File                                     | What it is for                                                       |
-| ---------------------------------------- | -------------------------------------------------------------------- |
-| [README.md](README.md)                   | Overview: loop, plan, why the game exists                            |
-| [world.md](world.md)                     | World rules and ideas for later                                      |
-| [save-and-resume.md](save-and-resume.md) | The core feature: findings and risks                                 |
-| [decisions.md](decisions.md)             | Every confirmed decision, numbered. The source of truth.             |
-| [open-questions.md](open-questions.md)   | Every open point, numbered. None open.                               |
-| [recipes.md](recipes.md)                 | Items, recipes, pit values, building costs (decision 52)             |
-| [runtime-study.md](runtime-study.md)     | The study behind owner leads. Backs decisions 56 to 61 and 67 to 72. |
-| [mockups/](mockups/README.md)            | The accepted Furnace Night look: pages, drawing code and WebP images |
+| File                                     | What it is for                                                                     |
+| ---------------------------------------- | ---------------------------------------------------------------------------------- |
+| [README.md](README.md)                   | Overview: loop, plan, why the game exists                                          |
+| [world.md](world.md)                     | World rules and ideas for later                                                    |
+| [save-and-resume.md](save-and-resume.md) | The core feature: findings and risks                                               |
+| [decisions.md](decisions.md)             | Every confirmed decision, numbered. The source of truth.                           |
+| [open-questions.md](open-questions.md)   | Every open point, numbered. One proposal waits for a yes.                          |
+| [recipes.md](recipes.md)                 | Items, recipes, pit values, building costs (decision 52)                           |
+| [runtime-study.md](runtime-study.md)     | The study behind owner leads. Backs decisions 56 to 61, 67 to 72, 79 to 83 and 87. |
+| [mockups/](mockups/README.md)            | The accepted Furnace Night look: pages, drawing code and WebP images               |
 
 Nothing is decided until it is in [decisions.md](decisions.md). Other files carry its number, like "(decision 14)". Only the lead edits the two numbered files.
 
@@ -78,11 +78,12 @@ Full list and dates: [decisions.md](decisions.md).
 | 59, 64         | (replaced by 79)         | Were: everyone downloads the save in the lobby, and a mid-day joiner sees a progress bar. No longer apply.                                                                       | CORE |
 | 71             | Lobby download (void)    | Decision 86 changes this: the lobby shows the save size to everyone. No download progress (decision 79).                                                                         | GAME |
 | 79             | Streaming                | The world is streamed, not downloaded. Guests get only chunks near them, plus a small whole-map overview. Only the owner has the whole world and keeps the save (73, 75).        | CORE |
-| 80             | Streamed chunks          | A chunk carries the terrain as it is now. The radius follows the device's view. A margin is fetched ahead. A received chunk stays on the device.                                 | CORE |
+| 80             | Streamed chunks          | A chunk carries the terrain as it is now. The radius follows the device's view. A margin is fetched ahead. A received chunk stays and shows the last seen state (decision 87).   | CORE |
+| 87             | Far chunks               | A far chunk keeps showing what the device last saw and refreshes when the player is back in range. The farthest chunks are dropped when a device holds too many.                 | CORE |
 | 81             | Not yet arrived          | An area that has not arrived yet is covered in dark smog.                                                                                                                        | GAME |
 | 82             | Overview                 | The whole-map overview (minimap) shows terrain, buildings as dots, and players.                                                                                                  | GAME |
 | 83             | Relay record             | The relay holds only a small record of the room, never the world. The 48,000 byte save cap stays as a guard and is never reached.                                                | CORE |
-| 74, 76         | Tools and costs          | Bare hands always work. A tool makes work faster and never wears out. Building costs are in [recipes.md](recipes.md).                                                            | GAME |
+| 74, 76         | Tools and costs          | Bare hands always work. A tool speeds up chopping and mining, never wears out. Building costs are in [recipes.md](recipes.md).                                                   | GAME |
 | 77             | Money                    | Money is the team's quota score. It cannot buy anything. Ways to spend it may come later.                                                                                        | GAME |
 | 78             | Build order              | Game slice first. See "Build order" below.                                                                                                                                       | BOTH |
 | 84,93          | Next step                | The docs PR gets a third review round. The lead merges it for the owner once the review is clean and CI is green. Then an architect writes the spec for the first build step.    | BOTH |
@@ -108,7 +109,7 @@ Short list here. Detail and risks are in [save-and-resume.md](save-and-resume.md
 - Owner leads is built on `@games/realtime`. Guests join as devices that never host. Updates for nearby chunks ride in the message the host already sends. No protocol or relay change (decision 67, see [runtime-study.md](runtime-study.md)).
 - Synced: build and destroy events, belt throughput and an inventory only when it is opened (decision 57). A device only gets updates for chunks near its player (decision 58). A player's own inventory is always synced in full (decision 70).
 - If the owner drops by accident, the game pauses and waits. The wait is a lobby setting, two minutes by default (decisions 61, 65, 68). A save is also made when the owner's app or tab goes to the background (decision 69).
-- The world is streamed, not downloaded (decision 79, replaces 59 and 64). A guest gets only chunks near it and a small overview. A chunk carries the terrain as it is now, the radius follows the device's view, a margin is fetched ahead, and a received chunk stays (decision 80). Areas not yet arrived are dark smog (decision 81). The overview shows terrain, buildings as dots and players (decision 82). Only the owner has the whole world and keeps the save (decisions 73, 75).
+- The world is streamed, not downloaded (decision 79, replaces 59 and 64). A guest gets only chunks near it and a small overview. A chunk carries the terrain as it is now, the radius follows the device's view, a margin is fetched ahead, and a received chunk stays and shows the last seen state until the device holds too many, then the farthest are dropped. It refreshes when the player is back in range (decisions 80 and 87). Areas not yet arrived are dark smog (decision 81). The overview shows terrain, buildings as dots and players (decision 82). Only the owner has the whole world and keeps the save (decisions 73, 75).
 - The relay holds only a small record of the room, never the world (decision 83).
 - Belts store counts per tile, not single items (decision 29).
 - There is no cap on save size (decision 43, see [save-and-resume.md](save-and-resume.md)).
@@ -144,12 +145,14 @@ The order is decided (decision 78). The sizes are estimates (see the package siz
 | Step | What                                                                                                                                            | Type |
 | ---- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ---- |
 | 0    | Add the catalog row in [game-catalog.md](../game-catalog.md). Done.                                                                             | Docs |
-| 1    | Game slice: a small playable world for 1 to 4 players. Mine, belt, pit, quota (decision 77).                                                    | GAME |
+| 1    | Game slice: a small playable world for 1 to 4 players. Mine, belt, pit, quota (decision 78).                                                    | GAME |
 | 2    | Core pieces, each added when the game needs it: save and resume, owner as fixed host with pause-and-wait, streaming with overview, larger rooms | CORE |
 | 3    | Then: smelter, crafter, prices, tools, manual mining and crafting                                                                               | GAME |
+
+Step 1 has no smelting or crafting, yet buildings cost gears and planks. How buildings are obtained in the first slice is proposed in question 41, not decided. The proposal: free in the first slice, costs switch on with the smelter and crafter slice.
 
 Each core change needs a test (see CLAUDE.md). Next step (decisions 84 and 93): the docs PR gets a third review round. The lead then merges it for the owner once the review is clean and CI is green. Then an architect writes the spec for the first build step on a new branch.
 
 ## Open points
 
-There are no open questions. See [open-questions.md](open-questions.md).
+One proposal waits for a yes: question 41. There are no other open questions. See [open-questions.md](open-questions.md).
