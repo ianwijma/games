@@ -2,6 +2,8 @@
 
 The accepted look of the game: "Furnace Night", round 4. See decisions 62 and 66 in [../decisions.md](../decisions.md). Details are fixed while building. These are mockups, not game code.
 
+The hand tools drawn on the kit sheet are not decided content. See open question 37 in [../open-questions.md](../open-questions.md).
+
 ## Files
 
 | File              | What                                                                                           |
@@ -20,7 +22,7 @@ Open an `.html` file in a browser. It needs only `w4.js` next to it.
 
 ## Re-render the images
 
-The repo allows only SVG and WebP, at most 500 KB per file. Render a PNG outside the repo, then convert it.
+The repo allows SVG, WebP, Opus and WOFF2, at most 500 KB per file. Render a PNG outside the repo, then convert it.
 
 1. Open the page in headless Chrome at the size in the table above, with a device scale factor of 1. Save a screenshot as a PNG in a temp folder.
 2. Convert it with `ffmpeg -i in.png -c:v libwebp -quality 90 out.webp`.

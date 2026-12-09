@@ -148,6 +148,10 @@ break the limit, so they ride in the commit `out`.
 - **Mid-day join (decisions 44, 64).** The joiner gets the cached blob of the last
   day-end save plus the build and destroy events since. The owner never stops to
   serialize a big world. Area payloads bring live machine state as the joiner walks.
+- **The room locks once play starts (CODE).** The relay locks a real-time room when
+  its phase is not the lobby (`packages/relay-core/src/hub.ts:734-738`). A mid-day
+  join (decision 44) therefore needs the host to unlock the room with a `room`
+  message (`hub.ts:789-796`).
 - **Who keeps what (decision 73).** Everyone has the world while playing. Only the
   owner keeps the save.
 - The owner paces by queued bytes, so snapshots are not stuck behind the save.
@@ -165,6 +169,12 @@ ESTIMATE) so the host can confirm saves. It never stores the world.
 | Owner leaves on purpose  | A full save first, then the room closes (decision 55).                              |
 | Page reloaded or killed  | Memory is gone: a crash. Loss since the last day end (decision 55).                 |
 | Relay restart            | Owner and guests reconnect. The world is on the owner's device, so nothing is lost. |
+
+Silent host (CODE). While the phase is playing, the relay runs a watchdog on the host.
+After `WATCHDOG_MS` (3 s) of silence it removes the host from the candidates and elects
+another (`hub.ts:667-690`). With the host pinned to the owner, no other seat can host, so
+the room has no host until the owner sends a game message again. That message makes the
+owner a candidate and host again (`hub.ts:412-417`).
 
 ### 5. Practical ceiling
 
@@ -209,7 +219,8 @@ seed per chunk.
 ## Save size
 
 Terrain comes from the seed. Only changes are stored. Plain JSON, as the relay carries
-it (binary frames are refused and deflate is off, CODE: `apps/relay/src/server.ts:323-324`).
+it (deflate is off and the size limit is set at CODE: `apps/relay/src/server.ts:323-324`;
+binary frames are refused at `:398`).
 
 | Thing (MEASURED, synthetic) | Bytes each |
 | --------------------------- | ---------- |

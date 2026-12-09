@@ -77,7 +77,7 @@ Full list and dates: [decisions.md](decisions.md).
 | Runtime               | Decided: the owner leads. The owner's device runs the factory and is always the host.                                                   | Decision 56                              | decided      |
 | Belts hold counts     | Decided: store counts per tile, not single items. This keeps the save small.                                                            | Decision 29                              | decided      |
 | Relay message size    | One relay message is at most 256 KiB. Saves have no size cap (decision 43), so a big save is sent in chunks in the lobby (decision 59). | `packages/protocol/src/index.ts:211`     | decided (59) |
-| Real-time cap         | The real-time runtime caps saves at 48,000 bytes. No decision says how this fits the owner-leads model (decision 67).                   | `packages/realtime/src/types.ts:50`      | none         |
+| Real-time cap         | Real-time runtime caps a save at 48,000 bytes (`:50`) and a full game at 48,000 (`:52`). Unsettled for owner-leads (decision 67).       | `packages/realtime/src/types.ts:50`      | question 36  |
 | No protocol change    | The save loads on the owner's device, which opens a normal room.                                                                        | Decision 54                              | decided      |
 | Terrain is not stored | With a locked seed, store only what players changed: chopped trees, emptied ore, buildings.                                             | Claude's study, see [world.md](world.md) | none         |
 
