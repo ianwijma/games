@@ -43,6 +43,7 @@ Full list and dates: [decisions.md](decisions.md).
 | 59       | (replaced by 79)         | Was: everyone downloads the save in the lobby and the game waits for every player. No longer applies.                                                                            | CORE |
 | 79       | Streaming                | The world is streamed, not downloaded. Guests get only chunks near them, plus a small whole-map overview. Replaces decisions 59 and 64.                                          | CORE |
 | 80       | Streamed chunks          | A chunk carries the terrain as it is now. The radius follows the device's view. A margin is fetched ahead. A received chunk stays on the device.                                 | CORE |
+| 87       | Far chunks               | A far chunk keeps what the device last saw and refreshes in range. The farthest chunks are dropped when a device holds too many.                                                 | CORE |
 | 81       | Not yet arrived          | An area that has not arrived yet is covered in dark smog.                                                                                                                        | GAME |
 | 83       | Relay record             | The relay holds only a small record of the room, never the world. The 48,000 byte save cap stays as a guard and is never reached.                                                | CORE |
 | 61       | Owner drops by accident  | The game pauses for everyone and waits a short while. If the owner does not return, the lobby closes and progress since the last day end is lost.                                | CORE |
@@ -109,4 +110,4 @@ Both path:line references were checked on 2026-12-09 and point at the lines name
 
 ## Open points
 
-One open question (39), see [open-questions.md](open-questions.md).
+There are no open questions. See [open-questions.md](open-questions.md).

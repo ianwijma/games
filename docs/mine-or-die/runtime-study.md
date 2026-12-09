@@ -281,8 +281,9 @@ Notes:
   on entry instead of only its live state. That is the whole extra cost: about
   4 times the chunk traffic while running.
 - A guest keeps chunks it has received (decision 80), with a version number. Coming
-  back, the owner sends only what changed, or nothing. How a far chunk stays current
-  and how much a device may hold is open question 39.
+  back, the owner sends only what changed, or nothing. A far chunk keeps what the
+  device last saw and refreshes in range. The farthest chunks are dropped when a
+  device holds too many (decision 87).
 - The owner caps area payloads per commit (for example 8 KB per player, nearest
   chunks first), so a burst never starves the snapshots.
 - B and C remove a whole path: no lobby transfer, no Start gate, no join blob, no

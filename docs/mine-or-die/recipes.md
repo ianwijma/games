@@ -23,6 +23,8 @@ Pit value is the money paid for one item dumped in the pit (decision 3).
 | 3    | Crafter | gear + wire           | Motor        | 40        |
 | 3    | Crafter | crate + motor + brick | Machine kit  | 120       |
 
+No power in the first version (decision 88). Mines, belts and crafters just run. Smelters burn coal as part of the recipe, as the smelter rows above show.
+
 By hand, slowly (decision 8):
 
 - Ore, coal and stone can be mined by hand. This is how the first mine gets built.

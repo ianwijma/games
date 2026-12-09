@@ -13,9 +13,7 @@ decided. The next new question is number 41.
 
 Questions the lead cannot answer alone.
 
-| #   | Type | Question                                                                                                                                                          | Waiting for                               |
-| --- | ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
-| 39  | CORE | A received chunk stays on the device (decision 80). How is it kept up to date when the player is far away, and how much may a device hold before it drops chunks? | The spec for the step that adds streaming |
+None right now.
 
 ## To be confirmed
 

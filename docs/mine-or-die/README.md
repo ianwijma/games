@@ -16,7 +16,7 @@ Every point below is marked **GAME** (only this game cares) or **CORE** (the sha
 | [world.md](world.md)                     | World rules and ideas for later                                      |
 | [save-and-resume.md](save-and-resume.md) | The core feature: findings and risks                                 |
 | [decisions.md](decisions.md)             | Every confirmed decision, numbered. The source of truth.             |
-| [open-questions.md](open-questions.md)   | Every open point, numbered. Open: 39.                                |
+| [open-questions.md](open-questions.md)   | Every open point, numbered. None open.                               |
 | [recipes.md](recipes.md)                 | Items, recipes, pit values, building costs (decision 52)             |
 | [runtime-study.md](runtime-study.md)     | The study behind owner leads. Backs decisions 56 to 61 and 67 to 72. |
 | [mockups/](mockups/README.md)            | The accepted Furnace Night look: pages, drawing code and WebP images |
@@ -85,7 +85,12 @@ Full list and dates: [decisions.md](decisions.md).
 | 74, 76         | Tools and costs          | Bare hands always work. A tool makes work faster and never wears out. Building costs are in [recipes.md](recipes.md).                                                            | GAME |
 | 77             | Money                    | Money is the team's quota score. It cannot buy anything. Ways to spend it may come later.                                                                                        | GAME |
 | 78             | Build order              | Game slice first. See "Build order" below.                                                                                                                                       | BOTH |
-| 84             | Next step                | The owner merges the docs PR. Then an architect writes the spec for the first build step on a new branch.                                                                        | BOTH |
+| 84,93          | Next step                | The docs PR gets a third review round. The lead merges it for the owner once the review is clean and CI is green. Then an architect writes the spec for the first build step.    | BOTH |
+| 88             | Power                    | No power in the first version. Mines, belts and crafters just run. Smelters burn coal as part of the recipe.                                                                     | GAME |
+| 89             | Start                    | A player starts with nothing: bare hands.                                                                                                                                        | GAME |
+| 91             | Inventory size           | A small inventory, for example 8 slots. Belts are needed early.                                                                                                                  | GAME |
+| 92             | Shared buildings         | Everything built is shared. Any player can remove or change anything.                                                                                                            | GAME |
+| 90             | Quota numbers            | Day 1 needs 100 money, each day 20% more than the last, times the number of players at creation. Tuned by playing.                                                               | GAME |
 | 72             | Desktop hint             | For huge factories the lobby hints that a desktop owner runs better than a phone. A hint only, nothing is blocked.                                                               | GAME |
 | 45, 49         | Camera                   | Isometric: a diamond grid, objects show two sides and a top. A player may be partly hidden behind a machine.                                                                     | GAME |
 | 25, 53         | Map size                 | Presets: small 128 x 128, medium 192 x 192, large 256 x 256. Custom size has no limit.                                                                                           | GAME |
@@ -143,8 +148,8 @@ The order is decided (decision 78). The sizes are estimates (see the package siz
 | 2    | Core pieces, each added when the game needs it: save and resume, owner as fixed host with pause-and-wait, streaming with overview, larger rooms | CORE |
 | 3    | Then: smelter, crafter, prices, tools, manual mining and crafting                                                                               | GAME |
 
-Each core change needs a test (see CLAUDE.md). Next step (decision 84): the owner merges the docs PR. Then an architect writes the spec for the first build step on a new branch.
+Each core change needs a test (see CLAUDE.md). Next step (decisions 84 and 93): the docs PR gets a third review round. The lead then merges it for the owner once the review is clean and CI is green. Then an architect writes the spec for the first build step on a new branch.
 
 ## Open points
 
-One open question (39), see [open-questions.md](open-questions.md).
+There are no open questions. See [open-questions.md](open-questions.md).
