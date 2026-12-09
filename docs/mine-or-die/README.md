@@ -1,0 +1,136 @@
+# Mine or Die: plan
+
+Status: planned, nothing built. "Mine or Die" is a running title, not the final name. It stays until the owner decides otherwise (decisions 1 and 24).
+
+Mine or Die is a co-op factory game for up to 20 friends, on phone and desktop. Its real job is to force one core feature: **save and resume beyond the life of a room, client-side only** (see [save-and-resume.md](save-and-resume.md)). The world rules are in [world.md](world.md).
+
+It has its own identity. It does not copy the name, art or content of any commercial game.
+
+Every point below is marked **GAME** (only this game cares) or **CORE** (the shared libraries must do it).
+
+## How this folder works
+
+| File                                     | What it is for                                                                         |
+| ---------------------------------------- | -------------------------------------------------------------------------------------- |
+| [README.md](README.md)                   | Overview: loop, plan, why the game exists                                              |
+| [world.md](world.md)                     | World rules and ideas for later                                                        |
+| [save-and-resume.md](save-and-resume.md) | The core feature: findings and risks                                                   |
+| [decisions.md](decisions.md)             | Every confirmed decision, numbered. The source of truth.                               |
+| [open-questions.md](open-questions.md)   | Every open point, numbered. Empty right now.                                           |
+| [recipes.md](recipes.md)                 | Items, recipes, pit values, building costs (decision 52)                               |
+| [runtime-study.md](runtime-study.md)     | Compares the runtimes. Backs decisions 56 to 61 and 67. Older sections are superseded. |
+
+Nothing is decided until it is in [decisions.md](decisions.md). Other files carry its number, like "(decision 14)". Only the lead edits the two numbered files.
+
+## Why it exists
+
+| Fact                 | Detail                                                                                                          |
+| -------------------- | --------------------------------------------------------------------------------------------------------------- |
+| Core feature         | Save and resume, kept on the owner's device. No server copy.                                                    |
+| Catalog              | Row 6 (long board game) and row 9 (space trading sim) already list it as `designed`. Nothing has proved it yet. |
+| Rule of this repo    | A core feature needs a row in [game-catalog.md](../game-catalog.md) first.                                      |
+| Before any core work | Add a catalog row for this game. Done: row 12 in [game-catalog.md](../game-catalog.md).                         |
+
+## The game loop
+
+1. Mine ore with miners placed on ore patches.
+2. Move it on conveyor belts.
+3. Smelt it, craft it in factories.
+4. Dump items in the pit for money. More processed means more money.
+5. Meet the daily money quota. It rises slowly.
+6. Miss a day: game over. Start again.
+
+## Confirmed decisions in short
+
+Full list and dates: [decisions.md](decisions.md).
+
+| Decision       | Topic                    | In short                                                                                                                                                                         | Type |
+| -------------- | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- |
+| 3              | Loop                     | Mine, belts, smelt, craft, dump in the pit for money. More processed pays more.                                                                                                  | GAME |
+| 4              | Quota                    | A daily money quota that rises slowly. Missing a day is game over.                                                                                                               | GAME |
+| 4              | Co-op                    | Players work as a team.                                                                                                                                                          | GAME |
+| 5              | Time                     | Time is paused while nobody is playing.                                                                                                                                          | GAME |
+| 6              | Inventory                | Each player has a personal inventory. An absent player's items are unreachable.                                                                                                  | GAME |
+| 7, 33          | Day length               | A lobby setting. Default about 30 minutes. The owner may change it between days.                                                                                                 | GAME |
+| 8              | Manual work              | Manual mining and crafting exist. Slower, not viable long term. Short days stay playable.                                                                                        | GAME |
+| 9              | Devices                  | Phone and desktop are equal.                                                                                                                                                     | GAME |
+| 10             | Players                  | Up to 20.                                                                                                                                                                        | GAME |
+| 11             | Difficulty               | Scales with player count, but mostly set by lobby settings.                                                                                                                      | GAME |
+| 21             | Settings                 | Some change after the game starts. Others lock at creation (examples: difficulty scaling, seed).                                                                                 | CORE |
+| 33             | Locked settings          | Locked at creation: seed, map size, ore plenty, difficulty scaling. Day length can change between days.                                                                          | GAME |
+| 12             | World                    | Generated from a seed. The seed locks at creation. Details in [world.md](world.md).                                                                                              | GAME |
+| 24             | Name                     | "Mine or Die" stays until the owner decides otherwise.                                                                                                                           | GAME |
+| 29             | Belts                    | Items on belts are stored as a count per belt tile. On screen items still move.                                                                                                  | GAME |
+| 31             | Game over                | The save is marked as ended and cannot be resumed. The team starts a new run.                                                                                                    | GAME |
+| 40, 50, 62, 66 | Art style                | Picked from theme mockups. Settled: "Furnace Night" (mockup 2a). See "Art style" below.                                                                                          | GAME |
+| 41, 52         | Recipe tree              | The proposed tree is accepted as a start. Values are tuned by playing. See [recipes.md](recipes.md).                                                                             | GAME |
+| 42             | Runtime (replaced by 56) | Was: every device runs the factory itself. No longer applies.                                                                                                                    | CORE |
+| 56             | Runtime                  | Owner leads. The owner's device runs the factory and is always the host. Other devices do not run it.                                                                            | CORE |
+| 57             | What is synced           | Build and destroy events, belt throughput (not single items), and an inventory only when it is opened. The owner's device keeps the real counts.                                 | CORE |
+| 58             | Chunk updates            | A device gets updates only for map chunks near its player. Devices animate belt items themselves from the throughput.                                                            | CORE |
+| 60             | Building limit           | There is no building limit. If the owner's device cannot keep up, the game slows down for everyone.                                                                              | GAME |
+| 67             | Runtime build            | Owner leads is built on `@games/realtime`. Guests join as devices that never host. Nearby-chunk updates ride in the message the host already sends. No protocol or relay change. | CORE |
+| 65, 68         | Owner drop wait          | How long the game waits for a dropped owner is a lobby setting. Default two minutes.                                                                                             | CORE |
+| 69             | Background save          | A save is also made when the owner's app or tab goes to the background.                                                                                                          | CORE |
+| 70             | Own inventory            | A player's whole own inventory is synced all the time. Other inventories load only when opened (decision 57).                                                                    | GAME |
+| 44             | Joining                  | A player can join at any time, also in the middle of a day.                                                                                                                      | GAME |
+| 64             | Mid-day joiner           | Sees a loading screen with a progress bar while the world downloads.                                                                                                             | GAME |
+| 71             | Lobby download           | The lobby shows the save size and each player's download progress.                                                                                                               | GAME |
+| 72             | Desktop hint             | For huge factories the lobby hints that a desktop owner runs better than a phone. A hint only, nothing is blocked.                                                               | GAME |
+| 45, 49         | Camera                   | Isometric: a diamond grid, objects show two sides and a top. A player may be partly hidden behind a machine.                                                                     | GAME |
+| 25, 53         | Map size                 | Presets: small 128 x 128, medium 192 x 192, large 256 x 256. Custom size has no limit.                                                                                           | GAME |
+| 18             | Save owner               | Only the room owner keeps the save.                                                                                                                                              | CORE |
+| 19             | Resume                   | A save resumes with new people and without earlier ones.                                                                                                                         | CORE |
+| 20             | Returning players        | Device ID first. The owner decides who is who. A player can set their own name.                                                                                                  | CORE |
+| 22             | Old saves                | Compatible by design. On a format change, migrate. If that fails: "incompatible with this game version".                                                                         | CORE |
+| 23             | Older game versions      | Loading a save in an older game version is not supported now. Maybe later.                                                                                                       | CORE |
+
+## Technical approach
+
+Short list here. Detail and risks are in [save-and-resume.md](save-and-resume.md).
+
+- Owner leads (decision 56, replaces decision 42). The owner's device runs the factory and is always the host. Other devices do not run it.
+- Owner leads is built on `@games/realtime`. Guests join as devices that never host. Updates for nearby chunks ride in the message the host already sends. No protocol or relay change (decision 67, see [runtime-study.md](runtime-study.md)).
+- Synced: build and destroy events, belt throughput and an inventory only when it is opened (decision 57). A device only gets updates for chunks near its player (decision 58). A player's own inventory is always synced in full (decision 70).
+- If the owner drops by accident, the game pauses and waits. The wait is a lobby setting, two minutes by default (decisions 61, 65, 68). A save is also made when the owner's app or tab goes to the background (decision 69).
+- The lobby shows the save size and each player's download progress (decision 71). A mid-day joiner sees a loading screen with a progress bar (decision 64).
+- Belts store counts per tile, not single items (decision 29).
+- There is no cap on save size (decision 43). Everyone downloads the save in the lobby (decision 59, see [save-and-resume.md](save-and-resume.md)).
+- A resumed save loads on the owner's device, which opens a normal room. No protocol change (decision 54).
+- If the owner leaves, the whole lobby disconnects (decision 48). A player can join at any time (decision 44).
+- There is no building limit. A slow owner device slows the game for everyone (decision 60).
+
+## Art style
+
+The style is "Furnace Night", mockup 2a (decisions 62 and 66). It settles the choice left open in decision 50.
+
+| Part          | What                                                                    |
+| ------------- | ----------------------------------------------------------------------- |
+| Mood          | Dark, with black outlines, riveted plates and fire glow.                |
+| View          | Isometric (decision 49).                                                |
+| Machines      | About 30% bigger than in the first mockup. The pit is 3 x 3 tiles.      |
+| Expanded look | The expanded look of mockup round 4 is accepted as it is (decision 66). |
+| Details       | Fixed while building.                                                   |
+
+The mockup images are not in the repo. The repo allows only SVG, WebP, Opus and WOFF2 for binary assets. A kit sheet in an allowed format is still to be made.
+
+## Staged plan (rough)
+
+The order and sizes are a proposal, not a decision. The work itself leans on decisions 54 to 61 and 67.
+
+| Stage | What                                                                                                              | Type |
+| ----- | ----------------------------------------------------------------------------------------------------------------- | ---- |
+| 0     | Add the catalog row in [game-catalog.md](../game-catalog.md)                                                      | Docs |
+| 1     | Core save work: save export (decision 27), a device store (IndexedDB), resume into a new room, and a migrate hook | CORE |
+| 2     | Owner pinned as host, with pause and wait when the owner drops (decision 61)                                      | CORE |
+| 3     | Chunked save download in the lobby (decision 59)                                                                  | CORE |
+| 4     | Per-player updates for nearby chunks (decision 58)                                                                | CORE |
+| 5     | Player remap screen for the owner, and settings that lock at creation                                             | CORE |
+| 6     | First game slice: miner, belt, pit, money, daily quota                                                            | GAME |
+| 7     | Then: smelter, crafter, prices, manual mining and crafting                                                        | GAME |
+
+Stages 1 to 3 can be tested with a tiny dummy game before the factory exists. Each core change needs a test (see CLAUDE.md).
+
+## Open points
+
+No open questions right now. See [open-questions.md](open-questions.md).

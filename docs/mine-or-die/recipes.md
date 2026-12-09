@@ -1,0 +1,41 @@
+# Mine or Die: recipes
+
+Part of [README.md](README.md). The recipe tree proposed on 2026-12-09 is accepted as a start. Values are tuned by playing (decision 52).
+
+Pit value is the money paid for one item dumped in the pit (decision 3).
+
+## Recipes
+
+| Step | Made in | Recipe                | Result       | Pit value |
+| ---- | ------- | --------------------- | ------------ | --------- |
+| 0    | Mine    | ore patch             | Iron ore     | 1         |
+| 0    | Mine    | ore patch             | Copper ore   | 1         |
+| 0    | Mine    | ore patch             | Coal         | 1         |
+| 0    | Mine    | ore patch             | Stone        | 1         |
+| 0    | By hand | tree                  | Wood         | 1         |
+| 1    | Smelter | iron ore + coal       | Iron plate   | 4         |
+| 1    | Smelter | copper ore + coal     | Copper plate | 4         |
+| 1    | Smelter | stone + coal          | Brick        | 3         |
+| 1    | Crafter | wood                  | Plank        | 2         |
+| 2    | Crafter | iron plate            | Gear         | 10        |
+| 2    | Crafter | copper plate          | Wire         | 10        |
+| 2    | Crafter | plank + iron plate    | Crate        | 12        |
+| 3    | Crafter | gear + wire           | Motor        | 40        |
+| 3    | Crafter | crate + motor + brick | Machine kit  | 120       |
+
+Every recipe of step 1 to 3 can also be made by hand, slowly (decision 8).
+
+## Building costs
+
+Amounts are not set yet.
+
+| Building | Costs                 |
+| -------- | --------------------- |
+| Belt     | plank + gear          |
+| Mine     | planks + gears        |
+| Smelter  | bricks                |
+| Crafter  | bricks + gears + wire |
+
+## Wood
+
+Wood is used for planks, crates, belts and mines.
