@@ -2,7 +2,7 @@
 
 The accepted look of the game: "Furnace Night", round 4. See decisions 62 and 66 in [../decisions.md](../decisions.md). Details are fixed while building. These are mockups, not game code.
 
-The hand tools drawn on the kit sheet are not decided content. See open question 37 in [../open-questions.md](../open-questions.md).
+The axe and the pickaxe are decided (decision 85). The hammer and the wrench on the kit sheet are not in the game.
 
 ## Files
 

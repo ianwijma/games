@@ -21,7 +21,4 @@ Questions the lead cannot answer alone.
 
 Questions the lead has answered. Each needs a yes from the owner.
 
-| #   | Type | Question                                               | Proposed decision                                                                                                                                               | Why                                                                                              |
-| --- | ---- | ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| 38  | GAME | Which tools exist and what do they cost (decision 74)? | Axe = 2 planks + 1 iron plate, faster chopping. Pickaxe = 2 planks + 2 iron plates, faster mining. Hammer = 2 planks + 1 gear, faster hand crafting. No wrench. | One tool per kind of manual work. Cheap enough for the first day.                                |
-| 40  | GAME | Does the lobby still show the save size (decision 71)? | Yes, to the owner only. Guests no longer download, so no per-player progress.                                                                                   | Streaming (decision 79) removed the download, the size still tells the owner how big the run is. |
+None right now.

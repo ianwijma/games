@@ -109,4 +109,4 @@ Both path:line references were checked on 2026-12-09 and point at the lines name
 
 ## Open points
 
-One open question (39) and two proposals (38 and 40), see [open-questions.md](open-questions.md).
+One open question (39), see [open-questions.md](open-questions.md).

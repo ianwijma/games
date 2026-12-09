@@ -16,7 +16,7 @@ Every point below is marked **GAME** (only this game cares) or **CORE** (the sha
 | [world.md](world.md)                     | World rules and ideas for later                                      |
 | [save-and-resume.md](save-and-resume.md) | The core feature: findings and risks                                 |
 | [decisions.md](decisions.md)             | Every confirmed decision, numbered. The source of truth.             |
-| [open-questions.md](open-questions.md)   | Every open point, numbered. Open: 39. Proposals: 38 and 40.          |
+| [open-questions.md](open-questions.md)   | Every open point, numbered. Open: 39.                                |
 | [recipes.md](recipes.md)                 | Items, recipes, pit values, building costs (decision 52)             |
 | [runtime-study.md](runtime-study.md)     | The study behind owner leads. Backs decisions 56 to 61 and 67 to 72. |
 | [mockups/](mockups/README.md)            | The accepted Furnace Night look: pages, drawing code and WebP images |
@@ -76,7 +76,7 @@ Full list and dates: [decisions.md](decisions.md).
 | 70             | Own inventory            | A player's whole own inventory is synced all the time. Other inventories load only when opened (decision 57).                                                                    | GAME |
 | 44             | Joining                  | A player can join at any time, also in the middle of a day.                                                                                                                      | GAME |
 | 59, 64         | (replaced by 79)         | Were: everyone downloads the save in the lobby, and a mid-day joiner sees a progress bar. No longer apply.                                                                       | CORE |
-| 71             | Lobby download (void)    | The download progress no longer applies (decision 79). Whether the lobby shows the save size is question 40.                                                                     | GAME |
+| 71             | Lobby download (void)    | Decision 86 changes this: the lobby shows the save size to everyone. No download progress (decision 79).                                                                         | GAME |
 | 79             | Streaming                | The world is streamed, not downloaded. Guests get only chunks near them, plus a small whole-map overview. Only the owner has the whole world and keeps the save (73, 75).        | CORE |
 | 80             | Streamed chunks          | A chunk carries the terrain as it is now. The radius follows the device's view. A margin is fetched ahead. A received chunk stays on the device.                                 | CORE |
 | 81             | Not yet arrived          | An area that has not arrived yet is covered in dark smog.                                                                                                                        | GAME |
@@ -147,4 +147,4 @@ Each core change needs a test (see CLAUDE.md). Next step (decision 84): the owne
 
 ## Open points
 
-One open question (39) and two proposals (38 and 40), see [open-questions.md](open-questions.md).
+One open question (39), see [open-questions.md](open-questions.md).

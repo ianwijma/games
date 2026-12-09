@@ -33,8 +33,14 @@ By hand, slowly (decision 8):
 - Bare hands always work for mining, chopping and crafting.
 - A tool in the inventory makes that work faster.
 - Tools are crafted items. They do not wear out.
-- Which tools exist and what they cost is proposed in question 38, see
-  [open-questions.md](open-questions.md). Not decided.
+- Decision 85 sets two tools as a start:
+
+| Tool    | Costs                    | Effect          |
+| ------- | ------------------------ | --------------- |
+| Axe     | 2 planks + 1 iron plate  | Faster chopping |
+| Pickaxe | 2 planks + 2 iron plates | Faster mining   |
+
+- There is no hammer and no wrench. Hand crafting has one speed.
 
 ## Building costs (decision 76)
 
