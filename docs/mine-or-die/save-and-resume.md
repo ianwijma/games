@@ -60,6 +60,8 @@ Full list and dates: [decisions.md](decisions.md).
 | 5        | Time                     | Time is paused while nobody is playing, so a saved game does not age.                                                                                                            | GAME |
 | 6        | Personal inventories     | Each player has one. An absent player's items are unreachable.                                                                                                                   | GAME |
 
+Chunk limit (decisions 80, 87): a received chunk is kept until the device holds too many, then the farthest are dropped.
+
 ## How it would work
 
 | Step                    | What                                                                                                                                                                                                                                                                  | Status                                                                       |
@@ -74,6 +76,8 @@ Full list and dates: [decisions.md](decisions.md).
 | Owner drops by accident | The game pauses for everyone and waits a short while. If the owner does not return, the lobby closes and progress since the last day end is lost.                                                                                                                     | decisions 61, 65 and 68. The wait is a lobby setting, two minutes by default |
 | Joiners                 | Joiners arrive as new seats. The owner maps them to saved players (decision 20). Items of unmatched saved players stay out of reach.                                                                                                                                  | decision 36                                                                  |
 | Migrate                 | A hook runs when the save's version is older than the game's version (follows from decision 22).                                                                                                                                                                      | decision 22                                                                  |
+
+Streaming limit (decisions 80, 87): a received chunk is kept until the device holds too many, then the farthest are dropped.
 
 ## Findings (not decided)
 

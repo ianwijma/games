@@ -101,6 +101,8 @@ Full list and dates: [decisions.md](decisions.md).
 | 22             | Old saves                | Compatible by design. On a format change, migrate. If that fails: "incompatible with this game version".                                                                         | CORE |
 | 23             | Older game versions      | Loading a save in an older game version is not supported now. Maybe later.                                                                                                       | CORE |
 
+Chunk limit (decisions 80, 87): a received chunk is kept until the device holds too many, then the farthest are dropped.
+
 ## Technical approach
 
 Short list here. Detail and risks are in [save-and-resume.md](save-and-resume.md).
