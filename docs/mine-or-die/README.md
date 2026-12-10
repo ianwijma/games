@@ -151,10 +151,10 @@ The order is decided (decision 78). The sizes are estimates (see the package siz
 | 2    | Core pieces, each added when the game needs it: save and resume, owner as fixed host with pause-and-wait, streaming with overview, larger rooms | CORE |
 | 3    | Then: smelter, crafter, prices, tools, manual mining and crafting                                                                               | GAME |
 
-Step 1 has no smelting or crafting, yet buildings cost gears and planks. How buildings are obtained in the first slice is proposed in question 41, not decided. The proposal: free in the first slice, costs switch on with the smelter and crafter slice.
+Step 1 has no smelter or crafter, yet buildings cost gears and planks. Costs apply from the first slice (decision 95), so step 1 also needs a simple way to get planks and gears. How is proposed in the step 1 spec and confirmed by the owner.
 
 Each core change needs a test (see CLAUDE.md). Next step (decisions 84 and 93): the docs PR gets a third review round. The lead then merges it for the owner once the review is clean and CI is green. Then an architect writes the spec for the first build step on a new branch.
 
 ## Open points
 
-One proposal waits for a yes: question 41. There are no other open questions. See [open-questions.md](open-questions.md).
+There are no open questions. See [open-questions.md](open-questions.md).

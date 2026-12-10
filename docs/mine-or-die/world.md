@@ -37,7 +37,7 @@ These are findings, not decisions. See [save-and-resume.md](save-and-resume.md).
 
 ## Open points
 
-One proposal waits for a yes: question 41. There are no other open questions. See [open-questions.md](open-questions.md).
+There are no open questions. See [open-questions.md](open-questions.md).
 
 The pit size is not decided. The mockup drew the pit as 3 x 3 tiles. That is a starting point (see [README.md](README.md), "Art style").
 
