@@ -114,4 +114,4 @@ Both path:line references were checked on 2026-12-09 and point at the lines name
 
 ## Open points
 
-One proposal waits for a yes: question 41. There are no other open questions. See [open-questions.md](open-questions.md).
+There are no open questions. See [open-questions.md](open-questions.md).
