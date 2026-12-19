@@ -1,6 +1,6 @@
 # Core slice 0C: compressed state (d171)
 
-Core only (`packages/*`), for every game. Runs alongside 1A and lands before 1B's world-limit numbers are tuned. No demo of its own (d133): it ends at a measurements table. Status: **design pass first**, like 2A.
+Core only (`packages/*`), for every game. Runs alongside 1A. 1B does not wait for it, and the 1B world-full limit is never set from a compression ratio (d172). No demo of its own (d133): it ends at a measurements table. Status: **design pass first**, like 2A.
 
 ## Goal
 
@@ -93,7 +93,7 @@ How the bytes ride:
 
 Default for the design pass to confirm: base64 in the JSON frame. Every compressed value is wrapped so a reader can tell it from a raw value (form to settle).
 
-**Never larger.** If the compressed form (with base64 and wrapper) is not smaller than the raw JSON, the raw value is sent. So a wire value is at most the raw JSON plus a fixed wrapper. 1B's world-full guarantee relies on this (1B, "World-full limit").
+**Never larger.** If the compressed form (with base64 and wrapper) is not smaller than the raw JSON, the raw value is sent. So a wire value is at most the raw JSON plus a fixed wrapper. The wrapper must fit in `WRAPPER_RESERVE` (64 bytes), which 1B already reserves in its limit from step 1 on, with or without 0C; so `worldLimitBytes` is the same number before and after 0C lands (d172, 1B "World-full limit"). A wrapper form larger than 64 bytes is not allowed.
 
 ## Sync or async, tick loop and save cadence
 
@@ -191,7 +191,7 @@ None of these numbers may be assumed in a spec until measured.
 - The design pass items are settled, reviewed, and recorded as a decision (d113).
 - Every game's commits, full games and (above the threshold) views go over the line compressed.
 - `MAX_SAVE_BYTES` and `MAX_FULL_GAME_BYTES` count wire bytes.
-- The measurements table is filled in and attached to the PR; 1B uses it to tune `worldLimitBytes`.
+- The measurements table is filled in and attached to the PR. It does not change `worldLimitBytes` (d172).
 - `npm test && npm run typecheck && npm run build`, `npm run lint`, the asset and version checks pass.
 - `docs/architecture.md` ("Compatibility"), `docs/limitations.md` ("Save size") and `docs/deployment.md` ("What would move these numbers", "Not built yet") say what is built.
 
