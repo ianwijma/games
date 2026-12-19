@@ -27,48 +27,48 @@ boundaries already allow it, nothing is built. **later** = needs new design.
 
 ## What that demands from the core
 
-| Requirement                                                                          | Needed by       | Status         | Where it lives                                                              |
-| ------------------------------------------------------------------------------------ | --------------- | -------------- | --------------------------------------------------------------------------- |
-| Room by invite code, join, leave, kick, lock                                         | all multiplayer | v1             | `relay-core`, `net`                                                         |
-| One authoritative host, picked and replaced by the relay                             | 1, 2, 4-8, 10   | v1             | `relay-core`                                                                |
-| Lossless host migration for turn-based (atomic commit = checkpoint + fan-out)        | 1, 4-7, 10      | v1             | `relay-core`, `game`                                                        |
-| Seat survives a reload or dropped connection (resume token)                          | all multiplayer | v1             | `relay-core`, `net`                                                         |
-| Per-player views of state (hidden information)                                       | 1, 4, 5, 7      | v1             | `game` (`view(state, viewer)`)                                              |
-| Lobby as a platform feature: players, ready, settings, owner, start, rematch         | 1, 4-7, 10      | v1             | `game`                                                                      |
-| Owner (who may start or change settings) is separate from network host               | 1, 5, 6         | v1             | `game`                                                                      |
-| Per-device options in the lobby ("On this device"), stored by the game, never sent   | 1               | v1             | `react`                                                                     |
-| Seeded randomness and injected time, so logic is deterministic and testable          | all             | v1             | `game`                                                                      |
-| Deadlines that fire even if the host tab is asleep, and survive migration            | 1, 4, 5, 7      | v1             | relay alarms                                                                |
-| Same game code runs with no server (single-player, tests, local dev)                 | 9, all tests    | v1             | `net` local transport runs the relay in-process                             |
-| Test harness: N simulated players, kill the host at any step                         | all             | v1             | `@games/game/testing`                                                       |
-| React bindings and a default lobby UI                                                | all             | v1             | `react`                                                                     |
-| Devices that never host (`canHost: false`)                                           | 5, 12           | v1 (relay)     | `relay-core`                                                                |
-| Spectators and late joiners                                                          | 4, 5, 7         | designed       | a peer that is in the room but not seated in the game                       |
-| Bots that fill seats                                                                 | 1, 6            | designed       | run on the host, state is in the checkpoint, so they migrate for free       |
-| Ephemeral streams that bypass state (strokes, cursors, emotes)                       | 4               | designed       | host `send` without commit; a direct peer broadcast needs a new room option |
-| Room chat in every phase, with unread count per device                               | 4, 11, all      | v1             | `game` (`session.chat`, host passes messages on), `react` (`Chat`)          |
-| Volatile channel, dropped when a socket is backed up                                 | 2, 8, 11        | v1             | `relay-core`, used by `@games/realtime`                                     |
-| Real-time runtime: fixed tick, inputs, snapshots, interpolation, periodic checkpoint | 2, 8, 11        | v1             | `@games/realtime` (worker simulation, `createRealtimeTable` test table)     |
-| Host that is silent but connected is replaced (watchdog on the round phase)          | 2, 8, 11        | v1             | `relay-core`, optional `realtimePhase` on `commit`                          |
-| Voluntary host handoff when the host tab is hidden                                   | 2, 8, 11        | v1             | `handoff` message, used by `@games/realtime`                                |
-| Canvas game: board fills the screen, frames pulled per animation frame               | 2, 8, 11        | v1             | `RealtimeGameModule` in `react`, `handle.frame()`                           |
-| Per-device sound option, on by default, shown in the lobby                           | 2, 8, 11        | v1             | `react` (`useSound`, `soundStore`)                                          |
-| Rooms of up to 20 seats                                                              | 11              | v1             | `maxPlayers` 20 (`MAX_SEATS` in `@games/realtime`)                          |
-| Clock sync (relay time, round-trip estimate)                                         | 5, 8            | v1 (ping/pong) | `net`                                                                       |
-| Lobby minimum and open-seat label set from the game's config (bots fill seats)       | 11              | v1             | optional `lobby` hook on the game module (`@games/react`)                   |
-| Save and resume beyond the life of a room                                            | 6, 9, 12        | designed       | host exports the checkpoint (12: the world) to IndexedDB, new room from it  |
-| Host pinned to the owner, pause and wait when the owner drops                        | 12              | designed       | `@games/realtime`, `react`; no relay change (`canHost: false`)              |
-| Streaming a large state to a joiner (nearby chunks plus a small overview)            | 12              | designed       | chunks near the player come from the owner's device, plus a small overview  |
-| Per-player interest areas (updates only for nearby chunks)                           | 12              | designed       | host sends each device only what is near its player                         |
-| Settings that lock at creation                                                       | 12              | designed       | owner-only lobby settings                                                   |
-| A seat added after the round has started                                             | 12              | designed       | `@games/realtime`: seats added mid-round (decision 44)                      |
-| Simultaneous secret submissions                                                      | 5, 7            | works today    | plain actions plus `view` hiding until reveal                               |
-| Private messages between two players                                                 | 6, 7            | works today    | state plus `view`                                                           |
-| Authority that runs on the server instead of a player                                | 3, 7            | later          | run the same game definition inside the relay as a virtual host             |
-| Matchmaking without a code                                                           | 3               | later          | a queue in front of rooms. A code is one way into a room, not the only one  |
-| Binary snapshots, interest management, WebTransport                                  | 3               | later          | behind `encode`/`decode` and the transport interface                        |
-| Voice or video                                                                       | maybe 7         | out of scope   | would need WebRTC or an SFU                                                 |
-| Accounts, friends, persistent stats                                                  | none yet        | out of scope   |                                                                             |
+| Requirement                                                                          | Needed by       | Status         | Where it lives                                                                           |
+| ------------------------------------------------------------------------------------ | --------------- | -------------- | ---------------------------------------------------------------------------------------- |
+| Room by invite code, join, leave, kick, lock                                         | all multiplayer | v1             | `relay-core`, `net`                                                                      |
+| One authoritative host, picked and replaced by the relay                             | 1, 2, 4-8, 10   | v1             | `relay-core`                                                                             |
+| Lossless host migration for turn-based (atomic commit = checkpoint + fan-out)        | 1, 4-7, 10      | v1             | `relay-core`, `game`                                                                     |
+| Seat survives a reload or dropped connection (resume token)                          | all multiplayer | v1             | `relay-core`, `net`                                                                      |
+| Per-player views of state (hidden information)                                       | 1, 4, 5, 7      | v1             | `game` (`view(state, viewer)`)                                                           |
+| Lobby as a platform feature: players, ready, settings, owner, start, rematch         | 1, 4-7, 10      | v1             | `game`                                                                                   |
+| Owner (who may start or change settings) is separate from network host               | 1, 5, 6         | v1             | `game`                                                                                   |
+| Per-device options in the lobby ("On this device"), stored by the game, never sent   | 1               | v1             | `react`                                                                                  |
+| Seeded randomness and injected time, so logic is deterministic and testable          | all             | v1             | `game`                                                                                   |
+| Deadlines that fire even if the host tab is asleep, and survive migration            | 1, 4, 5, 7      | v1             | relay alarms                                                                             |
+| Same game code runs with no server (single-player, tests, local dev)                 | 9, all tests    | v1             | `net` local transport runs the relay in-process                                          |
+| Test harness: N simulated players, kill the host at any step                         | all             | v1             | `@games/game/testing`                                                                    |
+| React bindings and a default lobby UI                                                | all             | v1             | `react`                                                                                  |
+| Devices that never host (`canHost: false`)                                           | 5, 12           | v1 (relay)     | `relay-core`                                                                             |
+| Spectators and late joiners                                                          | 4, 5, 7         | designed       | a peer that is in the room but not seated in the game                                    |
+| Bots that fill seats                                                                 | 1, 6            | designed       | run on the host, state is in the checkpoint, so they migrate for free                    |
+| Ephemeral streams that bypass state (strokes, cursors, emotes)                       | 4               | designed       | host `send` without commit; a direct peer broadcast needs a new room option              |
+| Room chat in every phase, with unread count per device                               | 4, 11, all      | v1             | `game` (`session.chat`, host passes messages on), `react` (`Chat`)                       |
+| Volatile channel, dropped when a socket is backed up                                 | 2, 8, 11        | v1             | `relay-core`, used by `@games/realtime`                                                  |
+| Real-time runtime: fixed tick, inputs, snapshots, interpolation, periodic checkpoint | 2, 8, 11        | v1             | `@games/realtime` (worker simulation, `createRealtimeTable` test table)                  |
+| Host that is silent but connected is replaced (watchdog on the round phase)          | 2, 8, 11        | v1             | `relay-core`, optional `realtimePhase` on `commit`                                       |
+| Voluntary host handoff when the host tab is hidden                                   | 2, 8, 11        | v1             | `handoff` message, used by `@games/realtime`                                             |
+| Canvas game: board fills the screen, frames pulled per animation frame               | 2, 8, 11        | v1             | `RealtimeGameModule` in `react`, `handle.frame()`                                        |
+| Per-device sound option, on by default, shown in the lobby                           | 2, 8, 11        | v1             | `react` (`useSound`, `soundStore`)                                                       |
+| Rooms of up to 20 seats                                                              | 11              | v1             | `maxPlayers` 20 (`MAX_SEATS` in `@games/realtime`)                                       |
+| Clock sync (relay time, round-trip estimate)                                         | 5, 8            | v1 (ping/pong) | `net`                                                                                    |
+| Lobby minimum and open-seat label set from the game's config (bots fill seats)       | 11              | v1             | optional `lobby` hook on the game module (`@games/react`)                                |
+| Save and resume beyond the life of a room                                            | 6, 9, 12        | designed       | host exports the checkpoint (12: the world) to IndexedDB, new room from it               |
+| Host pinned to the owner, pause and wait when the owner drops                        | 12              | designed       | `@games/game` (fixed owner, opt-in), `@games/realtime`, `react`; guests `canHost: false` |
+| Streaming a large state to a joiner (nearby chunks plus a small overview)            | 12              | designed       | chunks near the player come from the owner's device, plus a small overview               |
+| Per-player interest areas (updates only for nearby chunks)                           | 12              | designed       | host sends each device only what is near its player                                      |
+| Settings that lock at creation                                                       | 12              | designed       | owner-only lobby settings                                                                |
+| A seat added after the round has started                                             | 12              | designed       | `@games/realtime`: seats added mid-round (decision 44)                                   |
+| Simultaneous secret submissions                                                      | 5, 7            | works today    | plain actions plus `view` hiding until reveal                                            |
+| Private messages between two players                                                 | 6, 7            | works today    | state plus `view`                                                                        |
+| Authority that runs on the server instead of a player                                | 3, 7            | later          | run the same game definition inside the relay as a virtual host                          |
+| Matchmaking without a code                                                           | 3               | later          | a queue in front of rooms. A code is one way into a room, not the only one               |
+| Binary snapshots, interest management, WebTransport                                  | 3               | later          | behind `encode`/`decode` and the transport interface                                     |
+| Voice or video                                                                       | maybe 7         | out of scope   | would need WebRTC or an SFU                                                              |
+| Accounts, friends, persistent stats                                                  | none yet        | out of scope   |                                                                                          |
 
 ## What the imagined games changed in the design
 
