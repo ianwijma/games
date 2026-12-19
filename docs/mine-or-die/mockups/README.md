@@ -32,7 +32,7 @@ Screen corners (decision 166): `inventory-layout.webp` still shows the chat icon
 
 ## Player colours (decision 165)
 
-The kit sheet draws four players (orange, blue, green, red) to show the figure from the front and the back. They are examples of the figure, not the game's colours. The game uses a palette of 10 (spec 1A, "Players"), assigned by seat order and from step 2 by creation order, with the name over the head as the second signal and no shape badges, under the exception in `docs/design.md` for games with more than 4 players (decision 167). Green and red are not in it: the green is lost against trees and the red is the danger colour in `docs/design.md`. The four figures in `kit-sheet.webp` stay as drawn until the G1 art round redraws them with palette colours.
+The kit sheet draws four players (orange, blue, green, red) to show the figure from the front and the back. They are examples of the figure, not the game's colours. The game uses a palette of 10 (spec 1A, "Players"), assigned by seat order and from 2B by the character's creation order (spec 1A, "Assignment"), with the name over the head as the second signal and no shape badges, under the exception in `docs/design.md` for games with more than 4 players (decision 167). Green and red are not in it: the green is lost against trees and the red is the danger colour in `docs/design.md`. The four figures in `kit-sheet.webp` stay as drawn until the G1 art round redraws them with palette colours.
 
 ## Look at a page
 

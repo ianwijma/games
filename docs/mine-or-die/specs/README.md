@@ -2,16 +2,17 @@
 
 One spec per slice. Workers build a slice from its spec without asking the owner (decision 133). The plan and the order are in [../README.md](../README.md). Decisions are cited as "d96" and mean row 96 of [../decisions.md](../decisions.md).
 
-| Spec                                     | Slice                 | Step | Ends at demo |
-| ---------------------------------------- | --------------------- | ---- | ------------ |
-| [1a-world.md](1a-world.md)               | World and hands       | 1    | D1           |
-| [1b-factory.md](1b-factory.md)           | Factory slice         | 1    | D2, release  |
-| [2a-owner-leads.md](2a-owner-leads.md)   | Owner leads           | 2    | D3           |
-| [2b-save-resume.md](2b-save-resume.md)   | Save and resume       | 2    | D4           |
-| [2c-stream-scale.md](2c-stream-scale.md) | Streaming, 20 players | 2    | D5, release  |
-| [3a-full-chain.md](3a-full-chain.md)     | Full chain            | 3    | D6           |
-| [3b-finish.md](3b-finish.md)             | Finish                | 3    | D7, release  |
-| [4-sound.md](4-sound.md)                 | Sound                 | 4    | D8, release  |
+| Spec                                     | Slice                                 | Step | Ends at demo             |
+| ---------------------------------------- | ------------------------------------- | ---- | ------------------------ |
+| [0-compression.md](0-compression.md)     | Compressed state (core), alongside 1A | 0    | none: measurements table |
+| [1a-world.md](1a-world.md)               | World and hands                       | 1    | D1                       |
+| [1b-factory.md](1b-factory.md)           | Factory slice                         | 1    | D2, release              |
+| [2a-owner-leads.md](2a-owner-leads.md)   | Owner leads                           | 2    | D3                       |
+| [2b-save-resume.md](2b-save-resume.md)   | Save and resume                       | 2    | D4                       |
+| [2c-stream-scale.md](2c-stream-scale.md) | Streaming, 20 players                 | 2    | D5, release              |
+| [3a-full-chain.md](3a-full-chain.md)     | Full chain                            | 3    | D6                       |
+| [3b-finish.md](3b-finish.md)             | Finish                                | 3    | D7, release              |
+| [4-sound.md](4-sound.md)                 | Sound                                 | 4    | D8, release              |
 
 Step 5 (upgrades, d100, d139) is future and has no spec.
 
@@ -25,7 +26,7 @@ Step 5 (upgrades, d100, d139) is future and has no spec.
 - Smaller screens with no mockup (crafting queue with cancel, refusal messages, menu sheet, price slip, turn and confirm buttons, remove confirm, desktop layout) are laid out by the designer following `docs/design.md` and shown at the slice's demo. There is no wireframe round first (d158).
 - "Defaults" sections are choices the lead made because they are cheap to change. Build them as written.
 - Each slice is one or more PRs into `develop`. The lead merges after a clean review and green CI (d112). The owner releases (d111); never push a `v*` tag.
-- Slices 2A, 2B and 2C start with a design pass that closes the spec's "Open design findings" and is independently reviewed before coding (see "Slice status" in [../README.md](../README.md)).
+- Slices 0C, 2A, 2B and 2C start with a design pass that closes the spec's "Open design findings" and is independently reviewed before coding (see "Slice status" in [../README.md](../README.md)).
 - Before a slice is done: `npm test && npm run typecheck && npm run build`, `npm run lint`, `node scripts/check-assets.mjs`, `node scripts/check-versions.mjs`.
 
 ## Demos
