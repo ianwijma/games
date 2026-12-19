@@ -171,7 +171,7 @@ The order is decided (decision 78): game slice first, each core piece when the g
 
 Strict order from 1A to 2C. 3A needs 2C, because machines sync through the streamed chunks.
 
-0C runs alongside 1A and lands before 1B's world-limit numbers are tuned. If it slips, 1B ships with uncompressed envelopes. The limit is measured on the real wire bytes, so it stays correct; tuning just yields a lower limit ([specs/1b-factory.md](specs/1b-factory.md), "World-full limit").
+0C runs alongside 1A and lands before 1B's world-limit numbers are tuned. If it slips, 1B ships with uncompressed envelopes and the same world-full limit, which is computed on the uncompressed bound either way (decision 172, [specs/1b-factory.md](specs/1b-factory.md), "World-full limit"). Compression only sends less; bigger worlds come with streaming in 2C.
 
 ### Slice status
 

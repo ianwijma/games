@@ -4,7 +4,7 @@ Core only (`packages/*`), for every game. Runs alongside 1A and lands before 1B'
 
 ## Goal
 
-Game state is compressed before it goes over the line, at the cost of some CPU (d171). This holds for every game, turn-based and real-time. Size limits then count the compressed bytes. Rules stay pure: nothing in `setup`, `apply`, `view`, `tick` or `onDeadline` changes.
+Game state is compressed before it goes over the line, at the cost of some CPU (d171). This holds for every game, turn-based and real-time. Size limits then count the compressed bytes. Mine or Die's step 1 world-full limit does not grow from this: it stays computed on the uncompressed bound (d172). Rules stay pure: nothing in `setup`, `apply`, `view`, `tick` or `onDeadline` changes.
 
 ## Before code
 
@@ -197,4 +197,4 @@ None of these numbers may be assumed in a spec until measured.
 
 ## If 0C slips
 
-1B does not wait. It ships with uncompressed envelopes. Its limit is measured on the real wire bytes, so it stays correct; tuning just yields a lower limit (1B, "World-full limit").
+1B does not wait. It ships with uncompressed envelopes and the same world-full limit: the limit is computed on the uncompressed bound either way (d172, 1B "World-full limit"). 0C only lowers the bytes sent; it never raises the step 1 limit.

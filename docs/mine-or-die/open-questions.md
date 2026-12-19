@@ -7,7 +7,7 @@ removed from this file.
 GAME = about this game. CORE = about the shared libraries.
 
 Numbers are kept from earlier rounds, so gaps are questions that have been
-decided. The next new question is number 91.
+decided. The next new question is number 92.
 
 ## Open
 
