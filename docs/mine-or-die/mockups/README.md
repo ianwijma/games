@@ -16,6 +16,24 @@ The axe and the pickaxe are decided (decision 85). The hammer and the wrench on 
 | `phone.webp`      | Rendered image of the phone screen.                                                            |
 | `kit-sheet.webp`  | Rendered image of the kit sheet.                                                               |
 
+## Layout wireframes (decision 136)
+
+Approved wireframes. They fix the layout, not the art; the art is Furnace Night as above. Item names and numbers in them are illustrations only. The day-end sample numbers count total money against the quota, which differs from decision 99 (only today's earnings count); spec 1B follows decision 99.
+
+| File                    | What                                                                                                                                                                                               |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `inventory-layout.webp` | The inventory and hotbar (decisions 104, 134). **Only the "After" half counts.** The "Before" half is the round 1 draft, kept for comparison. When the sheet is open, its button turns into Close. |
+| `day-end-sequence.webp` | The day-end sequence (decision 135): splash, money against quota, productivity, distance walked, the day report with chat, and a graph tapped open.                                                |
+| `screen-corners.webp`   | The screen corners (decision 166). **Only the "After" half counts.** Menu button top right in the HUD row, minimap under the HUD, chat icon bottom right directly above the inventory button.      |
+
+Their spec sections are in [../specs/1a-world.md](../specs/1a-world.md) (inventory) and [../specs/1b-factory.md](../specs/1b-factory.md) (day end). The source PNGs are not committed (the asset rule allows SVG and WebP only).
+
+Screen corners (decision 166): `inventory-layout.webp` still shows the chat icon in its old place. Decision 166 wins: the menu button sits top right in the HUD row, and the chat icon sits bottom right, directly above the inventory button. `screen-corners.webp` (approved) replaces the chat position shown in `inventory-layout.webp`; everything else in `inventory-layout.webp` still counts.
+
+## Player colours (decision 165)
+
+The kit sheet draws four players (orange, blue, green, red) to show the figure from the front and the back. They are examples of the figure, not the game's colours. The game uses a palette of 10 (spec 2C, "Telling players apart"), assigned by creation order, with the name over the head as the second signal and no shape badges, under the exception in `docs/design.md` for games with more than 4 players (decision 167). Green and red are not in it: the green is lost against trees and the red is the danger colour in `docs/design.md`. The four figures in `kit-sheet.webp` stay as drawn until the G1 art round redraws them with palette colours.
+
 ## Look at a page
 
 Open an `.html` file in a browser. It needs only `w4.js` next to it.

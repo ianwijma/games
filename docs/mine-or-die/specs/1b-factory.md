@@ -1,0 +1,457 @@
+# Slice 1B: factory slice
+
+Step 1, second slice. Ends at demo D2 and the step 1 release (d111). Needs [1a-world.md](1a-world.md).
+
+## Goal
+
+The step 1 game, complete: place mines and belts, belts carry ore into the pit, the pit pays money, a daily quota, the day-end sequence with graphs, and game over when a quota is missed. Playable alone or with up to 4 players (d101).
+
+## Before code
+
+| Gate                             | Blocks         | State                                                                            |
+| -------------------------------- | -------------- | -------------------------------------------------------------------------------- |
+| G3 Day-end screen mockups (d107) | Day-end layout | Approved (d135, d136): [day-end-sequence.webp](../mockups/day-end-sequence.webp) |
+
+Rules, simulation and tests do not wait.
+
+## Scope
+
+- Buildings: mine (2 x 2) and belt (1 x 1), each in four rotations (d109). The pit is fixed (d30).
+- Belt and mine simulation, selling in the pit, money (d99), quota (d102, d103), the day clock, the day-end sequence (d107, d135) with per-minute samples and the chat (d132), the price list at day start (d129, fixed prices only), game over (d4, d31).
+- World settings for step 1 (d130): seed (random per run, "World seed", d160), ore plenty, difficulty, day length. Day length can also be changed in game by the owner (d107).
+- Belt carry (d159): belts can be walked over and carry the player ("Belt carry").
+- The HUD: money, quota, day and time left, as in `mockups/phone.webp`.
+- The step 1 release work: catalog entry and enabling (below).
+- Core, backward compatible, each with tests (d113): `RealtimeContext.owner` with its ordered owner path through `packages/game` and `packages/realtime` (Phase commands, "Owner role in the worker"), the board's chat slot and the `Chat` prop `inline` (Chat, under Screens and controls). The chat's spot in play (`chatLift`, d166) is core work of 1A.
+
+## Out of scope
+
+Arm, smelter, crafter, price modes other than fixed (step 3). Saves, owner wait, joining mid-round (step 2). Minimap (2C, d124). Storage chest (d106; looked at again after D2).
+
+## State additions
+
+```ts
+type Rot = 0 | 1 | 2 | 3; // 0 = output towards +x, then clockwise in screen terms
+interface Building {
+  id: number;
+  kind: "mine" | "belt";
+  x: number;
+  y: number;
+  rot: Rot;
+  by: PlayerId;
+}
+interface BeltTile {
+  q: [ItemId, number][];
+  t: number;
+} // run-length queue, total <= beltCap; t = ticks since the front item last moved
+interface MineState {
+  held: ItemId | null;
+  t: number;
+} // t = ticks of progress on the next ore
+
+// in ChunkDelta:
+//   b?: Record<string, Building>         tile index of the building's origin -> building
+//   belt?: Record<string, BeltTile>      tile index -> belt contents (host truth)
+//   mine?: Record<string, MineState>     origin tile index -> mine progress (host truth)
+
+interface WorldSettings {
+  seed: number;
+  size: 128;
+  plenty: "scarce" | "normal" | "rich";
+  difficulty: "easy" | "normal" | "hard";
+  dayMinutes: 10 | 20 | 30 | 45 | 60;
+}
+
+// in State:
+//   day: number; dayTick: number;        // ticks into the day
+//   phase: "day" | "shift" | "over";
+//   money: number; earned: number; quota: number;  // earned = today only (d99)
+//   nextDayMinutes: number;              // applies at the next day start (d107)
+//   prices: Record<ItemId, number>;       // today's price list
+// money, earned, quota and prices are whole numbers on a x100 scale (an iron plate is worth 400, d148); there are no fractions anywhere.
+//   samples: DaySamples;                 // reset at day start (d135)
+//   reports: DayReport[];                // the kept day reports, oldest first (d154, "Kept reports")
+```
+
+**One money unit everywhere (d148).** The integer in `money` is the integer in every copy: the snapshot, the `samples` event and `DaySamples`, the day report (2C), the save `data` and `meta.money`, the export file and the Continue list (2B). Each copies the number; none scales, divides or rounds it. Only the screen formats it, as a whole number. A price list, the quota and graph 1's target line use the same unit. Fixture test in 2B ("Characters and units").
+
+### Day samples (d135)
+
+The three day-end graphs need one point per minute of play. The host records them; they are reset when a day starts.
+
+```ts
+interface DaySamples {
+  minute: number; // whole minutes of play so far today
+  startMoney: number; // money when the day started (graph 1 starts here)
+  money: number[]; // money total at the end of each minute; length = minute
+  players: Record<
+    PlayerId,
+    {
+      from: number; // first minute this player was in the day (late joiners, 2A)
+      act: number[]; // actions in each minute, from `from` on
+      walk: number[]; // whole tiles walked in each minute (1 tile = 1 m)
+    }
+  >;
+  // running counters for the minute in progress, folded in at each minute boundary:
+  cur: Record<PlayerId, { act: number; walk: number }>; // walk is a whole number of hundredths of a tile; whole tiles fold in, the rest carries over
+}
+```
+
+- Graph 1 plots `startMoney` then `money[i]` against the target line `startMoney + quota`.
+- An action (d135) is one of: a hand craft (counted when it is done), a building placed, a building removed, one thing mined by hand (one ore, or one tree chopped). Nothing else counts. The counts are per player, so a counted action always has a player:
+  - A hand craft counts as 1 action, whatever it yields (2 planks is 1). A cancelled craft counts nothing.
+  - A building placed counts for the placer, a building removed for the remover (d92). Each belt of a dragged line is one placement.
+  - Output of the factory (mines, belts, and from step 3 arms and machines) has no player and counts for nobody. Its money shows only in graph 1.
+  - Selling, by hand or from a belt, adds money (`money`, `earned`) and no action. Moving items, putting items into a machine or taking them out add none.
+  - Walking: the part of a tile under a whole one stays in `cur.walk` and carries into the next minute; only whole tiles are folded into `walk`. Walking counts only while the phase is "day". Being carried by a belt is not walking (d159, "Belt carry", step 7).
+- This record is the only per-player stat. (1A's `PlayerState` only reserves the samples, see its comment.)
+- Per-minute counts, not running totals, keep the numbers short. The graphs add them up.
+- Rows grow only while seated. At a minute boundary the fold appends to `act` and `walk` of seated players only. A player who leaves keeps their row, and it stops there. One who comes back the same day first gets a 0 in both arrays for each minute away, then grows again. So the per-minute entries never outnumber the seats times the minutes, plus the gaps of players who came back.
+- **Size.** One minute adds at most 17 bytes for money (a whole number up to `MONEY_MAX`, 16 digits, and a comma; "Widths" below) and at most 9 per player (an `act` count up to 9,999 and a `walk` count up to 534, with commas). At the longest day (60 minutes) and 20 players (2C): about 1 KB + 20 x 0.6 KB, so **about 13 KB of JSON** (12,754 bytes; 13,553 with `cur`). The 2C day report adds each row's name and a header: at most 17,000 bytes for the same 20 players and 60 minutes with the widest names (2C, "Day report", where a test measures it). At 4 players in step 1: about 3.5 KB, reserved in full for a 60-minute day by the world-full limit (d143). In 2C the samples move to the owner-only world with the rest. The `samples` event ends there; guests get the data only as a numbered day report, with a row for every participant, that survives Continue, reconnects and saves (2C, "Day report").
+
+### Kept reports (d154)
+
+Every day's report is kept for the whole run and opens from the menu (d154). Step 1 holds the world in the real-time state, so the reports count against the world-full limit (d143). Until 2C a cheap, temporary rule keeps that limit from ever being reached by old reports: **the state keeps only the last `REPORTS_KEPT` = 3 reports**. It goes away with the limit in 2C, which keeps every report (2C, "Day report", Retention).
+
+```ts
+interface DayReport {
+  id: number; // the day number; 2C names it reportId
+  day: number;
+  outcome: "hit" | "failed";
+  startMoney: number;
+  quota: number;
+  money: number[]; // samples.money
+  rows: { p: PlayerId; from: number; act: number[]; walk: number[] }[]; // one per samples.players entry; 2C adds name
+}
+```
+
+- **Build.** At day end (phase becomes "shift" or "over"), after the last minute is folded, the rules copy the day's samples (without `cur`) into a `DayReport` and append it to `reports`. When that makes 4, the oldest is removed in the same step. So in the shift of day k the list holds days k-2 to k, and in day k it holds k-3 to k-1. `continueDay` does not touch `reports`. A row holds no name: the board draws names as it does for the current day's report ("Screens and controls", day-end sequence).
+- **Size.** With "Widths": a header (keys, `id`, `day`, `startMoney`, `quota` at 16 digits, `outcome` 8, 60 money points of 16 digits) of about 1,200 bytes and a row of about 600 (11-char id, `from`, 60 `act` counts of 4 digits and 60 `walk` counts of 3, keys); one comma between rows. At 4 seats that is **about 3,500 bytes per report**, about 10,500 for 3. These are estimates: the exact widest sizes are what the test "Widest size" (Tests, Kept reports) measures from the example records, and `bound` uses those same records, never a typed number. In 2C a row also carries the name (2C measures it).
+- **In the world-full limit.** `bound` counts `reports` as exactly 3 reports at their widest, one row per seat id, from the start of the round (part 5 of "The bound"). That reserve depends on the seats only, not on the number of days or the reports that exist. So appending a report at day end, and dropping the oldest, never changes `bound`, never needs a check and never refuses anything; the building room a long run has on day 100 is the room it had on day 1. The price is about 10,500 bytes of the 40,000 at 4 seats (measured by the test).
+- **Menu.** The menu sheet gets "Reports": the kept days, newest first ("Day 12, quota hit"). Tapping one opens the "Day N report" layout (Screens and controls, step 4) without chat and without Continue, with a close button. Every device reads `state.reports`; nothing is sent for it. Older days are not listed; the list says nothing about them. 2C keeps every day.
+
+## Rules
+
+| Rule       | What                                                                                                                                                                                                                                                                                                                         |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Place      | Action `place {slot, x, y, rot}` with a building item held (d134, d155). Every footprint tile: ground, inside the map, within `reachTiles` 6, no tree, building or pit; for a mine also no player (a belt may go under one, d159). A mine must cover at least one ore tile. The item leaves the slot. Refused otherwise.     |
+| Remove     | Action `remove {x, y}` within reach. The building item and a belt's contents go to the remover's inventory. Refused if the building item cannot fit. Belt contents that do not fit are lost (the client asks first). Anyone can remove anything (d92).                                                                       |
+| Mine       | Every `mineSecondsPerOre` it takes one ore from the covered ore tile with the most left and holds it. A held item goes onto the output tile ("Mine output tile" below) if that is a belt with room, or the pit. Otherwise the mine waits. A mine with no ore left shows "empty".                                             |
+| Belt       | One lane. A tile holds at most `beltCap` items. Every `beltTicksPerItem` ticks, the front item moves to the next tile in the belt's direction if that tile has room. The next tile is a belt (any rotation except facing back; joining from the side joins its queue), or a pit edge (sold), or nothing (the belt backs up). |
+| Pit        | A belt that points into one of the pit's 3 x 3 tiles sells each arriving item. A player sells by hand: hold a stack, tap the pit within reach 6, and the whole stack is sold (action `sell {slot}`). Selling adds `price x n` to `money` and `earned` (d99); no action counts. The pit takes any item (d156).                |
+| Prices     | Fixed mode only in step 1: the pit values of `recipes.md` (d129). An item without a value (belt, mine, sapling) is still taken and gives 0 money (d156); this is how players throw items away. It is a sale of 0: no money, no action.                                                                                       |
+| Day        | A day lasts `dayMinutes` of play (d7, d130). The clock counts only while the phase is "day".                                                                                                                                                                                                                                 |
+| Quota      | `quota(day) = min(round(10000 x (1 + g)^(day - 1)), MONEY_MAX)` (whole number, half up, d148; the cap only bounds the width, "Widths"), g = 0.10 / 0.20 / 0.30 for easy / normal / hard (d90, d102). No player-count factor (d103).                                                                                          |
+| Day end    | When the day's time is up, the last partial minute is folded into the samples and the phase becomes "shift" (quota hit) or "over" (`earned < quota`, d4). Nothing moves; only the phase commands below are accepted. Every player sees the day-end sequence (d135).                                                          |
+| Day shift  | After the sequence, the owner taps "Continue" (action `continueDay`): day + 1, `earned = 0`, quota for the new day, `dayMinutes = nextDayMinutes`, new prices, samples reset, phase "day".                                                                                                                                   |
+| Game over  | With phase "over", the sequence shows "Quota failed" and the graphs as well. Its final screen offers the owner "Back to lobby" instead of "Continue"; `result` ends the round when the owner taps it, or when the owner leaves.                                                                                              |
+| Day length | The owner changes it in the owner menu (action `setDayLength`) in phases "day" and "shift"; phase "over" refuses it ("Phase commands"). It applies from the next day (d107). Other settings are locked at creation (d33, d130).                                                                                              |
+| Size guard | The world-full limit (d143), below. Every action that makes the state grow passes one byte check or is refused: "The world is full for this version."                                                                                                                                                                        |
+
+### Mine output tile
+
+A mine with origin `(x, y)` covers `(x..x+1, y..y+1)`. Its output tile is one fixed tile in front of its output side; rotating the mine about its centre turns it with the mine. 1A's G1 art draws the chute on this side.
+
+| `rot` | Output towards | Output tile  |
+| ----- | -------------- | ------------ |
+| 0     | +x             | `(x+2, y)`   |
+| 1     | +y             | `(x+1, y+2)` |
+| 2     | -x             | `(x-1, y+1)` |
+| 3     | -y             | `(x, y-1)`   |
+
+### Belt order
+
+The belt step is part of the rules, so its order is fixed and the same on every host:
+
+1. Belt tiles are handled in one fixed order each tick: chunks by key (`cy`, then `cx`, ascending), then tiles by index ascending. Room is read as it is at that moment, so an item can enter a tile whose front item already left this tick. An item moves at most one tile per tick.
+2. A tile fed by more than one belt takes, in one tick, first from the belt straight behind it (same direction), then from the side belt on its left, then the one on its right (looking along the tile's direction), while it has room.
+3. A mine's output counts as a feeder on the side it enters from, after the belts of rule 2.
+4. Players never block items: items on a belt pass under a player.
+
+### Belt carry (d159)
+
+Players walk over belts, and every belt carries the player standing on it. In step 1 every belt runs (no power), and it carries whether or not it holds items or is backed up. Mines and the pit block walking; belts do not.
+
+1. **Which belt.** The belt under the player is the one on the tile `(floor(x), floor(y))` of the player's centre. None there: no carry.
+2. **Carry.** The carry is the belt's direction times `beltCarryTilesPerSec` / 30 per tick. It is added to the player's own move from the controls.
+3. **Order in a tick.** `moveStep` (1A, "Snapshot and events") first moves the player by its own input and resolves collisions, then moves it by the carry and resolves collisions again. Both use the same collision rule.
+4. **Corners.** Each tick reads the belt under the player now, so at a turn the carry follows the next belt's direction.
+5. **Belt end.** At the end of a line the carry moves the player onto the next tile if that is walkable (ground, or a belt) and the player stops being carried there. If it is not walkable (water, mountain, tree, mine, pit, the map edge), the collision stops the player at the edge. A belt that runs into the pit therefore leaves the player standing at the pit's edge.
+6. **Others.** Players do not collide with each other, carried or not, and they never block items (Belt order, rule 4).
+7. **Walking stat.** Only the first part of the step (the player's own input, after collisions) counts towards `walk` in the day samples. Being carried counts nothing.
+8. **Phases.** No tick moves anything outside phase "day", so belts and carry stop too.
+9. **Prediction.** The carry lives inside `moveStep`, so `predict` (`packages/realtime/src/replica.ts:160-172`) applies it in every replayed sample, from the buildings in the page's copy of the round (the guest gets them from the `build` and `destroy` events). Belt contents are host truth but are not needed: the carry depends only on where belts are and which way they point. A belt placed or removed under a player that the guest has not heard of yet is corrected by the next snapshot, as any prediction error.
+
+### World seed (d160)
+
+- The seed is random for each run and shown in the lobby. The rules never pick it: the lobby `Settings` component on the owner's device (`disabled` false) draws a 32-bit number with `crypto.getRandomValues` and writes it into the config with `onChange`. `setup` reads `config.seed` as fixed.
+- The config holds `seed` and `seedTyped`. When the owner's `Settings` mounts and `seedTyped` is false, it draws a new seed. So the first lobby, and the lobby after "Back to lobby", both get a fresh map.
+- The owner can type a seed (a whole number from 0 to 4,294,967,295) to replay a map. That sets `seedTyped` true, so "Back to lobby" keeps it. A "Random" button clears `seedTyped` and draws a new one.
+- Every player sees the seed in the lobby (read-only for guests) and in the menu sheet.
+
+### World-full limit (d143)
+
+Step 1 keeps the whole world in the real-time state. A save over 48,000 bytes is never sent and the simulation pauses; a full game over 48,000 is never sent and a reloading guest gets nothing (`packages/realtime/src/session.ts:398-423` for the full game, `:534-544` for the save; `packages/realtime/src/simulation.ts:403-413` pauses when saves are not confirmed). Both encoded messages must therefore stay under 48,000 UTF-8 bytes at every state the rules can reach. This is a temporary limit: 2C removes it (the world leaves the state).
+
+This section is the one place that defines the accounting. 1A ("World-full limit"), 2A ("Admission reserve"), 2B ("Characters count in it") and 2C only point here.
+
+#### The bound
+
+`bound(round)` is a pure function in `src/limit.ts`: the UTF-8 length of `JSON.stringify(widest(round))`, the same measure the runtime uses (`packages/realtime/src/simulation.ts:64-67`). `round` is the whole `RoundState`, because the save and the full game carry all of it (`packages/realtime/src/types.ts:71-87`, cloned at `simulation.ts:473-475`). `widest(round)` is a copy of `round` in which every reserved or growing part is replaced by its widest encoding (table "Widths"), with the real record keys and the real JSON framing (quotes, colons, commas, brackets):
+
+| Part | In `widest(round)`                                                                                                                                                                                                                               | Depends on  |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------- |
+| 1    | Wrapper: `f`, `seats` as they are; `round`, `tick`, `batch` at 16 digits, `rng` at 11 chars                                                                                                                                                      | seats       |
+| 2    | `acts`: one widest entry per id in `seats`, whether that player has acted yet or not                                                                                                                                                             | seats       |
+| 3    | `game.players`: one full `PlayerState` per id in `seats` (24-char `x` and `y`, 15 slots of 20 of the longest item id, the widest job, `craftQueueMax` crafts of the longest recipe). A seat that leaves stays in `seats`, so it keeps its part 3 | seats       |
+| 4    | `game.samples`: `minute` 60, widest `startMoney`, 60 widest `money` points; one `players` row (`from` 60, 60 widest `act` and 60 widest `walk`) and one widest `cur` entry per id in `seats`. Always 60 minutes, whatever `dayMinutes` is        | seats       |
+| 5    | `game.reports`: exactly `REPORTS_KEPT` = 3 widest reports, each with one widest row per id in `seats` ("Kept reports"), however many exist now                                                                                                   | seats       |
+| 6    | Counters: `money`, `earned`, `quota`, `day`, the next building id at 16 digits; `dayTick` 108000; `nextDayMinutes` 60; `phase` "shift" (the longest); `finished` true                                                                            | nothing     |
+| 7    | World records that exist, each at its widest: buildings, belt tiles, mine states, `taken` entries (1200), `trees` entries, with their chunk keys and the `b`, `belt`, `mine`, `taken`, `trees` maps they sit in                                  | the records |
+| 8    | As they are: `gen`, `seed`, `settings`, `prices` (fixed in step 1)                                                                                                                                                                               | nothing     |
+| 9    | 2B: every saved character at its widest, assigned or not (2B, "Game: Mine or Die")                                                                                                                                                               | characters  |
+
+- **The rule.** A growth is allowed if and only if `bound(round after it) <= worldLimitBytes`. Otherwise it is refused and nothing changes.
+- **Reserved growth never changes `bound`.** Parts 1 to 6 depend only on `seats` and constants. A sample fold, a report appended or dropped, an `acts` verdict, an inventory, a job, a craft, money and every counter change the real state but not `bound`. Only part 7, a new seat and (2B) a new character change it. So required play (the clock, day end, `continueDay`, `setDayLength`, selling, crafting) can never cross the limit.
+- **Invariant.** `size(round) <= bound(round) <= worldLimitBytes` at every state the rules can reach. The first holds because each real value is at most as wide as its widest form, and a reserved record that does not exist yet is counted in full.
+- **One check.** `worldFull(game, seats, change)` in `src/limit.ts` returns `bound(round with change) > worldLimitBytes`. The rules see `game` and `ctx.seats`, not the wrapper; parts 1 and 2 depend only on the seat ids, so `limit.ts` builds them from `ctx.seats`. Every widest form is `JSON.stringify` of an example record built in code with the widths below, never a typed number. An incremental version (keeping `bound` and adding the widest size of the new record, with its comma or map key when the map or chunk is new) is allowed if a property test shows it equals the full `bound` after every step.
+- **Check and write are one step.** The rules call `worldFull` and, if it is false, write the record in the same function call. Nothing else runs between them.
+- **Order.**
+  - Actions (place, and every step 1 action): the worker judges one action message at a time, in the order it receives them, between ticks (`packages/realtime/src/simulation.ts:287-317`). The first growth to arrive is written; the next is judged against the grown state. An action that arrives before a tick runs is judged before that tick.
+  - Tick growth (the first ore of a fresh tile, a falling tree): `tick` gets its inputs in seat order (`packages/realtime/src/simulation.ts:427-447`, built from `this.seats` by index). The rules handle these growths in that input order. Of two players taking the last bytes in one tick, the lower seat index is written and the other is refused.
+- **Refusal at an action.** The action throws `GameError` with "The world is full for this version." The runtime turns it into the player's verdict (`packages/realtime/src/simulation.ts:303-317`) and nothing changes.
+- **Refusal in a tick.** A tick has no verdict: an error thrown there is only logged and counted (`packages/realtime/src/simulation.ts:452-457`). So a guard that fires inside `tick` (the first ore of a fresh tile, a falling tree) never throws. It cancels the job, leaves the tile or tree as it was, and emits the event `full { player }` in that tick. Every device gets it in the next reliable batch; only the named player's board shows "The world is full for this version.", in the same place as an action refusal. Others ignore it. A reload drops it (it is feedback, not state).
+
+#### Widths
+
+| Field                                                                                       | Widest value in the example record                                         | Why it cannot be wider                                                                                                                                                                      |
+| ------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `money`, `earned`, `quota`, `samples.startMoney`, each `samples.money` point, each price    | `MONEY_MAX` = 9007199254740991 (16 digits)                                 | Selling adds to `money` and `earned` up to `MONEY_MAX` and stops there; `quota` is `min(formula, MONEY_MAX)`. Prices are fixed. No real run comes near it; the cap only bounds the width    |
+| `day`, building `id` and the next id, `RoundState.round`, `tick`, `batch`, each `acts[p].n` | 16 digits                                                                  | Whole numbers that only count up by one; they never pass `Number.MAX_SAFE_INTEGER` (the tick would need 9 million years at 30 a second)                                                     |
+| `rng`                                                                                       | -2147483648 (11 chars)                                                     | A 32-bit generator state                                                                                                                                                                    |
+| `dayTick`                                                                                   | 108000                                                                     | 60 minutes at 30 ticks a second                                                                                                                                                             |
+| Belt `t`, mine `t`                                                                          | `beltTicksPerItem`, `mineSecondsPerOre` x 30                               | Both stop counting there: a backed-up belt or a waiting mine does not count on                                                                                                              |
+| Job `left`, craft `left`                                                                    | The longest hand job and the longest hand recipe, in ticks                 | Set from tuning, then counts down                                                                                                                                                           |
+| `taken`                                                                                     | 1200                                                                       | The ore of a rich tile                                                                                                                                                                      |
+| Player `x`, `y` (and a 2B character's)                                                      | `-2.2250738585072014e-308` (24 chars)                                      | Floats; 24 chars is the widest JSON of any finite number                                                                                                                                    |
+| `samples.minute`, `from`                                                                    | 60                                                                         | The longest day                                                                                                                                                                             |
+| Each `act` count, `cur.act`                                                                 | 9999                                                                       | A minute's count stops at 9,999. A guest cannot send more than 3,720 messages a minute (`packages/relay-core/src/hub.ts:149`); the cap holds for the owner too                              |
+| Each `walk` count; `cur.walk`                                                               | 534; 53499                                                                 | `walkTilesPerSec` 8.9 x 60. `cur.walk` is a whole number of hundredths of a tile, never a float                                                                                             |
+| Player ids (keys, `seats`, `placements`)                                                    | 11 chars                                                                   | "p" and 10 symbols (`packages/relay-core/src/hub.ts:904-906`)                                                                                                                               |
+| `acts[p]`                                                                                   | `{"n":<16 digits>,"ok":false,"error":<longest text>}`                      | Every `GameError` text is a constant in `src/messages.ts` with no player text in it; the longest of them and the runtime's "Something went wrong" sets the width                            |
+| A 2B character `name`                                                                       | 32 control characters, each written as `\u0001`: 194 bytes with the quotes | Names are at most 32 UTF-16 units (`packages/protocol/src/validate.ts:42`); `JSON.stringify` writes a control character or a lone surrogate as a 6-byte escape, the widest form of one unit |
+| A 2B character `lastDevice`                                                                 | 36 chars                                                                   | Stored only when it is a UUID (2B "Device id"); any other `meta.device` is ignored                                                                                                          |
+
+| Growth                                                                                                | What it adds to `bound`                                                                                                                                                                        | When it is checked                                                                                                                                                                                |
+| ----------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `place` of a belt                                                                                     | its widest `Building` and `BeltTile` records with keys and commas (175 bytes in a chunk that already has both maps), plus the maps and chunk key when they are new                             | At the action                                                                                                                                                                                     |
+| `place` of a mine                                                                                     | its widest `Building` and `MineState` records, plus a widest `taken` entry (and map, chunk key) for each covered ore tile that has none yet. The mine takes ore later without changing `bound` | At the action                                                                                                                                                                                     |
+| Hand mining a tile with no `taken` entry yet                                                          | one widest `taken` entry, map and chunk key when new                                                                                                                                           | In the tick, when the first ore is taken, not only at the start: two players can start at once. A tile with an entry is already at its widest, so it needs no check. Refused: "Refusal in a tick" |
+| Chopping                                                                                              | one `trees` entry, map and chunk key when new                                                                                                                                                  | In the tick, when the tree falls. Refused: "Refusal in a tick"; the tree stays                                                                                                                    |
+| Admission of a seat (2A let-in, 2B character pick)                                                    | the new seat id in `seats` and its parts 2 to 5 (its **seat footprint**), plus part 9 when the pick creates a character                                                                        | In `admit`, at the tick boundary that would add the seat (2A "Admission", step 2). Refused: the seat stays pending and the owner sees the message. A reconnect of an admitted seat adds nothing   |
+| Characters (2B, in the lobby)                                                                         | one widest character record (part 9)                                                                                                                                                           | When the owner creates it, see 2B                                                                                                                                                                 |
+| Day samples, day reports, belt contents, mine progress, inventories, jobs, crafts, verdicts, counters | nothing: parts 2 to 6 already hold them at their widest                                                                                                                                        | Never checked; they cannot be refused                                                                                                                                                             |
+| `remove`, `sell`, `craft`, moving items, walking, day end, `continueDay`, `finish`, `setDayLength`    | nothing, or less: removing a building takes its part 7 records out. `taken` and `trees` entries stay                                                                                           | Never refused, also at the limit                                                                                                                                                                  |
+
+- **Limit.** `worldLimitBytes` starts at 40,000. Because `size(round) <= bound(round) <= worldLimitBytes`, each message below is at most `worldLimitBytes + overhead(message)`. The rule: `worldLimitBytes + overhead < 48,000` for the periodic save commit (checkpoint envelope) and for every full game envelope, with `overhead` at its widest (4 roster names of 32 escaped characters, 11-char ids, every recipient, the most kept rejects). The envelope test below measures it on real messages. If it fails, lower `worldLimitBytes` until it passes; 40,000 is a start, the test is the rule.
+
+#### Worked example at the limit
+
+4 seats, day 1, minute 0, `samples` empty, `reports` empty, inventories nearly empty. Parts 1 to 6 and 8 are fixed for these 4 seats; part 7 holds the buildings placed so far.
+
+| Step                                                  | Real `size(round)`   | `bound(round)` | Verdict                                                                                     |
+| ----------------------------------------------------- | -------------------- | -------------- | ------------------------------------------------------------------------------------------- |
+| World filled with belts and mines                     | about 22,000         | 39,825         | Real size is far below: the reserve for samples, reports, inventories and counters is empty |
+| `place` a belt in a chunk with buildings and belts    | + about 90           | 40,000         | Allowed: 39,825 + 175 = 40,000, not over                                                    |
+| Minute 1 folds (1 money point, 4 `act`, 4 `walk`)     | + at most 53         | 40,000         | Not a check; part 4 already holds 60 minutes                                                |
+| `place` one more belt                                 | none                 | 40,000         | Refused: 40,175 > 40,000. "The world is full for this version."                             |
+| `setDayLength` 60, `sell` a stack, `craft`            | grows a little       | 40,000         | Allowed: parts 3 and 6 already hold them                                                    |
+| Day end: report 1 appended                            | + about 3,500        | 40,000         | Allowed: part 5 already holds 3 reports                                                     |
+| `continueDay`, then days 2 to 4; day 4 drops report 1 | stays at most 40,000 | 40,000         | Allowed                                                                                     |
+| `remove` a belt, then `place` a belt                  | - then +             | 39,825, 40,000 | Both allowed                                                                                |
+
+The 175 bytes of a belt: the widest `Building` entry `"255":{"id":9007199254740991,"kind":"belt","x":127,"y":127,"rot":3,"by":"p0123456789"}` is 86 bytes, the widest `BeltTile` entry `"255":{"q":[["iron-plate",1],["iron-plate",1],["iron-plate",1],["iron-plate",1]],"t":4}` is 87, plus one comma each. The test "world-limit worked example" replays this table: it fills the world, reads `bound` = B, sets that round's `worldLimitBytes` to B + 175 (40,000 when B is 39,825), and checks every row against those two numbers.
+
+| Message that installs the state                            | Code                                                                                             | Cap and what is around the state                                                                                                                                                                                                                                           |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Periodic save commit (4.3 a second)                        | `packages/realtime/src/session.ts:534-544`                                                       | 48,000 (`MAX_SAVE_BYTES`). Over it nothing is sent and the simulation pauses (`simulation.ts:408-412`). Around it: `commitOverhead` (`packages/game/src/session.ts:723-730`): `epoch`, `seq`, the session state with its roster of 4 names, owner, config and kept rejects |
+| Full game: run start and takeover, a guest asking, results | `sendFull`, `packages/realtime/src/session.ts:398-423`, called at `:481`, `:499`, `:640`, `:909` | 48,000 (`MAX_FULL_GAME_BYTES`). Over it the guest gets nothing. Around it: the `send` envelope with the recipient ids                                                                                                                                                      |
+| Takeover commit of a new host                              | `live.save()` committed with views apart, `packages/game/src/session.ts:353`, `:369-376`         | The relay's 256 KiB message cap (`packages/protocol/src/index.ts:211`). Around it: the same as the periodic commit                                                                                                                                                         |
+| End commit with the results view                           | `ctx.end`, `packages/realtime/src/session.ts:560-563`, `packages/game/src/session.ts:467-474`    | 256 KiB. Around it: the commit and one results view per member (`roundViewOf`, `packages/realtime/src/session.ts:93-102`, every seat in `placements`)                                                                                                                      |
+
+- **Message.** The refused player sees "The world is full for this version." in the same place as any other refusal on their device (from the verdict or from the `full` event). Nothing else changes in play: belts keep running, selling, settings and the day clock work, and the owner can always end the day and continue.
+- **Release note.** The release text of step 1 says three things (d111, d143, d96): a world can fill up and step 2 lifts the limit; step 1 has no durable save, so a world lives only as long as its room; there is no transfer into step 2. At the next release a step 1 room keeps its old site and relay (`docs/architecture.md:200-208`) until that relay's drain ends, at most 60 minutes, or ends at once on the single-relay layout (`docs/releasing.md:90-104`). Then its world is gone; it cannot be continued in step 2 (2B, "Release, restart and link loss").
+
+### Phase commands
+
+The rules check the phase first. Anything not listed for the phase is refused with `GameError` "The day is over."
+
+| Phase   | Accepted                                              | Ends when                                                                              |
+| ------- | ----------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| "day"   | Every action of 1A and 1B, and `setDayLength` (owner) | The day clock runs out                                                                 |
+| "shift" | `continueDay` (owner), `setDayLength` (owner)         | `continueDay`: day + 1, phase "day" (rule "Day shift")                                 |
+| "over"  | `finish` (owner), `setDayLength` is refused           | `finish` sets `state.finished`; `result` returns the result once it is set (see below) |
+
+- Controls (move vectors) are ignored and no tick moves anything while the phase is not "day". Chat is not an action; it works in every phase.
+- The owner is `ctx.owner`, the player who holds the owner role as the worker last heard it, in order with actions and departures ("Owner role in the worker" below). A non-owner sending `continueDay`, `finish` or `setDayLength` is refused: "Only the owner can do that."
+- `result` stays null at day end, also for phase "over". It returns the result only when `state.finished` is true. `finish` sets it; so does `playerGone(p)` in phase "over" when `p === ctx.owner` (the owner left). In phase "shift" an owner who leaves hands the role on (step 1, as today) and the new owner can continue; 2A makes the owner fixed.
+
+#### Owner role in the worker
+
+Today the owner role lives only in the session (`state.ownerId`, `packages/game/src/engine.ts:156-166`). It changes while the same worker keeps running: a leave, a kick, or the owner grace running out (`OWNER_GRACE_MS`, the `owner` alarm at `packages/game/src/session.ts:853-859`). During play the session only reconciles it in memory (`packages/game/src/session.ts:364-368`) and tells the driver nothing. The worker sees only `start`, `load`, `action`, `gone`, `connected` and its clock and save messages (`packages/realtime/src/worker.ts:32-81`). Core work (d113, opt-in, backward compatible, no `PROTOCOL_VERSION` bump: the page-worker messages never cross the relay):
+
+| Where                                | Addition                                                                                                                                                                                                                                                                                     |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/game`, `DriverContext`     | `owner(): PlayerId \| null`: on the host the session's current `state.ownerId` (in memory, so it can be ahead of the last commit); on a guest the last view's `ownerId`                                                                                                                      |
+| `packages/game`, `LiveDriver`        | optional `owner(id: PlayerId \| null): void`. The session calls it at the end of every `reconcileAndCommit` (both branches, so also the `owner` alarm and the takeover commit) when `state.ownerId` differs from the last value it gave this driver, and always once after a takeover commit |
+| `packages/realtime`, `PageToSim`     | `start` and `load` get `owner: PlayerId \| null`; a new message `{ t: "owner"; player: PlayerId \| null }`                                                                                                                                                                                   |
+| `packages/realtime`, the simulation  | keeps `owner` in memory (not in `RoundState`, so no save grows and part 1 of "The bound" is unchanged). `start` and `load` set it; `owner` replaces it. `context()` (`packages/realtime/src/simulation.ts:481`) exposes it as `ctx.owner` in `action`, `tick` and `playerGone`               |
+| `packages/realtime`, the page driver | posts `owner` to the run's port when `LiveDriver.owner` reports a change; `startRun` passes `ctx.owner()` in `load` (`packages/realtime/src/session.ts:449`) and in `start`                                                                                                                  |
+
+Games that do not read `ctx.owner` are unchanged; for them the new message only sets a field nobody reads.
+
+**Order.** The page posts to one worker port, and the worker handles its messages one at a time in that order. So the owner's place among actions and departures is the order the page posts them:
+
+1. **Peer leaves or is kicked.** The session calls `live.peer(event)` before `reconcileAndCommit()` (`packages/game/src/session.ts:846-847`). So the driver posts `gone(p)` first, then the reconcile hands the role on and the driver posts `owner(new)`. `playerGone(p)` runs with `ctx.owner` still the old owner, so "the owner left in phase over" is seen. An action of `p` already posted before the leave is judged before `gone`.
+2. **Grace runs out, same worker.** The `owner` alarm runs `reconcileAndCommit`; the role moves in memory; the session calls `live.owner(new)`; the driver posts `owner(new)`. No restart, no `gone`. Every action posted after it is judged against the new owner; one posted before it, against the old. The new owner's commit rides on the next save, as today.
+3. **Takeover (new host).** `initHost` calls `live.host` before the takeover reconcile (`packages/game/src/session.ts:331-353`). `live.host` starts the run at once (`packages/realtime/src/session.ts:879-897`), so `load` carries `owner = ctx.owner()` = the checkpoint's `ownerId`, the old owner. The worker sets it before `knockOutMany(missing)`, so a departed old owner's `playerGone` in phase "over" ends a failed run. Then `reconcileAndCommit({ takeover: true })` reconciles and calls `live.owner(reconciled)`, and the driver posts `owner(reconciled)`. All of this runs in one synchronous call, before any relay message is handled, so the reconciled owner is in the worker before the first phase command it judges.
+4. **Worker restart on the same host** (hidden tab, then visible): `startRun` posts `load` with `ctx.owner()` now; nothing is pending.
+5. **Duplicates.** `owner` sets a value; the same value twice changes nothing. The port loses nothing, and a message from an old run is dropped by its `sim` id as today.
+6. **A late phase command.** The old owner's `continueDay` that reaches the host after the role moved is refused ("Only the owner can do that."). The new owner only sees the button after a view that names them, which comes after the host's page has posted `owner(new)`.
+
+Tests (`createRealtimeTable`, real worker path, in `packages/realtime` with a test game, and again in the game):
+
+- `owner grace expiry without worker restart`: the owner drops, the clock passes `OWNER_GRACE_MS`; the same run (same `sim` id) refuses the old owner's `setDayLength` and accepts the new owner's.
+- `voluntary owner leave in a failed day with host migration`: the owner is the host, the day ends "over", the owner leaves; the new host's `load` has the old owner, `playerGone` ends the round with the result.
+- `successor's Continue in a successful shift`: the owner (host) leaves during phase "shift"; after takeover the reconciled owner's `continueDay` is accepted and starts day + 1; the same `continueDay` sent by another guest is refused.
+- `owner change ordered with actions`: an action posted before `owner(new)` is judged with the old owner, one posted after with the new.
+- The round result: `winner` null, `placements` in seat order (a co-op round has no ranking). The game-over screen reads the days survived and total money from the final state.
+- `continueDay` is accepted at any moment of phase "shift", but the owner's button only appears at the report step of the sequence on the owner's own device. A guest still in the animation is cut to the report or to the new day by the phase in the snapshot (the board follows the phase, not its own timer). The report is built from `samples` and the state, which live until `continueDay`, so a reload or a late device lands on the report without the event. (The day's report also goes into `reports` at day end, "Kept reports". 2C builds the report once at day end and keeps every report for the run, so Continue never erases a report still on its way; 2C, "Day report".)
+
+Money is never spent in steps 1 to 4 (d77, d100, d139).
+
+## Snapshot and events
+
+- The snapshot adds `money`, `earned`, `quota`, `day`, `phase` and the seconds left in the day.
+- New events: `build`, `destroy`, `belt` (a belt tile's picture: the item kind and moving or backed up, sent at most every 0.5 s per tile and only when it changes), `samples` (the folded minute: money and each player's counts, once a minute; until 2C, which replaces it with the day report), `mine` (status: working, waiting, empty), `day` (the phase changed, with the outcome and the final partial minute), `full` (a tick-time world-full refusal for one player, see World-full limit).
+- Belt contents, mine progress and the running sample counters (`samples.cur`) are host truth. Guests draw belts from the `belt` event (d29, d58). Required test 5 compares guest and host states without these three fields.
+
+## Screens and controls
+
+- HUD at the top: money, quota with a progress bar, day and time left (`mockups/phone.webp`). Screen corners (d166, layout reference: the "After" half of [screen-corners.webp](../mockups/screen-corners.webp)): the menu button sits all the way top right, in the HUD row beside the day tile. It opens a paper sheet with the price list, "Reports" (d154, "Kept reports"), the seed ("World seed") and, for the owner, the day length. The chat icon is at the bottom right, directly above the inventory button (1A, "Chat spot"). The minimap (2C, d124) later goes top right under the HUD, so nothing else may use that spot.
+- Hotbar at the bottom, as in 1A (d134). The world view runs down to just above it.
+- Building on a phone (d138, d164): hold a building in the hotbar (1A, hotbar taps, d155) and a ghost appears in front of you. Drag the ghost to move it, then use the turn and confirm buttons. Hold a building, then confirm, to remove it.
+- Laying belts (d164). With a belt held, dragging the ghost stretches it into a line from where the drag started:
+  1. The line runs along the axis the finger has moved furthest on. When the finger moves off that axis by a whole tile, one corner is added there and the line goes on along the other axis. At most one corner: moving back onto the first axis drops the corner.
+  2. Each belt's direction follows the finger, from the start towards the end of the line; the belt at the corner turns.
+  3. The ghost line shows red on tiles where a belt cannot go (Place rule), and is cut at the number of belts the player carries in all slots.
+  4. Confirm sends one `place` per green tile in line order (each is a normal action, judged on its own; each counts as one placement). A refusal on one tile stops nothing else; the board shows the first refusal.
+  5. The turn button turns a single ghost; it does nothing to a line of more than one tile.
+- Desktop: with a building held, the ghost follows the mouse; R turns it; click to place; drag with a belt to lay a line by the same rules; right-click removes.
+- Touch order (1A, "Touch order on the canvas") gains its 1B rows there: a touch on the ghost drags or stretches it; a still 500 ms hold on a building asks to remove it.
+- Screens without a mockup (d158): the menu sheet, the price slip, the turn and confirm buttons, the remove confirm, the refusal message spot and the desktop layout are laid out by the designer following `docs/design.md` and shown at D2. No wireframe round first.
+- Day-end sequence (d107, d135). **Layout reference: [day-end-sequence.webp](../mockups/day-end-sequence.webp) (d136).** Its numbers are only an illustration; the rules above decide them. Shown to every player, over the paused game:
+  1. Splash: "Day N is over", then "Quota hit" or "Quota failed" with today's earnings against the quota. Shown for 3 s.
+  2. It fades to the graphs, one after another, each for 4 s. Graph 1: money against the quota, one point per minute, starting at yesterday's end (`startMoney`), with the quota as a dashed line. Graph 2: actions per player ("crafted, placed, removed, mined"), as running totals. Graph 3: distance walked per player in metres (1 tile = 1 m), as running totals. All are line graphs with minutes on the x axis.
+  3. In graphs 2 and 3, the top 3 players and you are drawn in colour, each line labelled with the player's name at its end (d165, d167: colour plus name, no shape badges; the name is the second signal, per the exception in `docs/design.md`, "More than 4 players may use more colours"); the rest are grey. Under the graph, a list of every player with their total, top first, scrolling past what fits. The list is not tappable here (d163).
+  4. It ends on the "Day N report": the three graphs small at the top, a placeholder for the upgrades of step 5 (d100, d139), then the chat filling the free space with its input and Send. The owner's "Continue" (or "Back to lobby" after a failed quota) is the one main button at the bottom; others see it greyed with "Waiting for the owner".
+  5. On the final screen only (d163): tapping a small graph opens it large in the middle of the screen with a close button and, for graphs 2 and 3, the player list. Tapping a name pins its line in colour. Dragging a finger along the line, or hovering with a mouse, shows the player and value at that minute. A tap outside closes it.
+  - During steps 1 to 3 (the splash and the fading graphs) any tap anywhere skips to the final screen, for that device only (d163). Nothing on those steps reacts to a tap in any other way.
+  - Graphs are inline SVG drawn by the board; no chart library.
+- Price list (d129): at the start of each day a paper slip shows today's prices (item and name on the left, price on the right) for 5 s or until tapped. It is also in the menu sheet.
+- Chat (d132): the shell's room chat, in play (the icon at the bottom right above the inventory button, d166) and on the day-end final screen. The shell renders its own floating chat beside the board (`packages/react/src/RealtimePlay.tsx:109-125`) and the board has no handle on the channel (`session.chat`, `packages/realtime/src/client.ts:128-146`). So the shell owns the chat and gives the board a slot (core work in `packages/react` and `packages/realtime`, backward compatible, d113, with tests):
+  - `RealtimeBoardProps` gets an optional `chat: { inline(): ReactNode }`. Games that ignore it are unchanged.
+  - `Chat` (`packages/react/src/Chat.tsx:46`) gets the prop `inline` (no button, no sheet: the transcript and the composer fill the box the board gives it). Its spot in play comes from 1A's `lift` prop (`chatLift`, d166).
+  - In play the shell renders one floating `Chat`, lifted above the inventory button (1A). While the board has `chat.inline()` mounted, the shell hides the floating one, so there is exactly one transcript and one composer on the screen. Both read `session.chat`, so no message is lost or doubled when it swaps.
+  - Key events in the composer never reach the board: typing WASD does not move the player, in play or in the report.
+  - The day-end report mounts `chat.inline()` in the space the layout leaves (step 4 above).
+  - Tests (React): the floating chat sits above the inventory button and opens a sheet; with `inline()` mounted the floating one is gone and only one input exists; a message sent in the day shows in the report and the other way round; typing "wasd" sends no controls.
+- Game over: after the owner taps "Back to lobby", `GameOver` from `@games/react`. Headline "Quota missed on day N". Detail: money in total, the days survived.
+
+## Release work (d111)
+
+- Move the entry from `apps/web/src/dev-catalog.ts` (1A) to `apps/web/src/catalog.ts` (slug `mine-or-die`) and delete the dev file and its `NODE_ENV` branches. The box art in `apps/web/app/Cover.tsx` is already there from 1A. Check `node scripts/game-ids.mjs` now prints `mine-or-die` and the production export has the `/mine-or-die` page.
+- Follow `docs/deployment.md`, "Enabling Boxed In", for the order: the relay must know every field the game uses before the catalog entry ships.
+- The owner releases (`docs/releasing.md`). Workers never push a `v*` tag.
+
+## Tuning (d108, in `src/tuning.ts`)
+
+| Name                   | Value                         | Basis                                                  |
+| ---------------------- | ----------------------------- | ------------------------------------------------------ |
+| `mineSecondsPerOre`    | 4                             | Burner drill 0.25 ore/s (2 x 2 drill, no fuel: d88)    |
+| `beltCap`              | 4 items per tile              | One lane of the basic belt holds 4 per tile            |
+| `beltTicksPerItem`     | 4 (7.5 items/s at 30 ticks/s) | One lane of the basic belt: 7.5 items/s, 1.875 tiles/s |
+| `beltCarryTilesPerSec` | 1.875                         | Ours: the belt's item speed (d159)                     |
+| `quotaDay1`            | 10000                         | d90, x100 scale (d148)                                 |
+| `quotaGrowth`          | 0.10 / 0.20 / 0.30            | d102                                                   |
+| `dayMinutes` default   | 30                            | d130                                                   |
+| `reachTiles` build     | 6                             | Ours                                                   |
+| `worldLimitBytes`      | 40,000 (a start, d143)        | Ours; the envelope test decides, see World-full limit  |
+| `MONEY_MAX`            | `Number.MAX_SAFE_INTEGER`     | Ours; bounds the width of money (World-full limit)     |
+| `REPORTS_KEPT`         | 3 (temporary, until 2C)       | Ours; d154 within d143, see Kept reports               |
+
+## Tests
+
+- Mine: rate, picks the fullest tile, waits when the output is blocked, empties. `mine output tile per rotation`: for each `rot` the item lands on the tile of the "Mine output tile" table.
+- Belt: throughput 7.5 items/s, back-up when the end is blocked, joining from the side, turns, a belt facing back is not a next tile.
+- `belt merge order`: a straight belt and two side belts feed one tile with room for one item in a tick: the straight one wins; without it the left side wins. Run twice from the same state: the same result byte for byte.
+- Belt carry (d159), each through `moveStep` and again through `predict` with the same samples (same result):
+  - `belt carry straight`: standing still on a line of belts moves the player 1.875 tiles a second along it; walking with it adds the two speeds; walking against it at walk speed still goes forward.
+  - `belt carry corner`: a carried player follows a turn onto the next belt's direction.
+  - `belt carry end walkable`: at the end of a line onto ground the player is set down there and stops.
+  - `belt carry end blocked`: a line into the pit, a mine, water or a tree stops the player at the edge.
+  - `belt carry no walk count`: 10 seconds carried, no input, adds 0 to `walk`.
+  - `belt carry players and items`: two players on one belt do not push each other; items on that belt keep moving under them at full rate.
+  - `belt carry paused`: in phase "shift" a player on a belt does not move.
+  - `belt placed under a player`: a belt can be placed on a player's tile, a mine cannot.
+- Pit (d156): sells from a belt and by hand; money and earned both rise (d99). An item without a price (sapling, belt, mine) is taken from a belt and by hand, gives 0 money and counts no action.
+- World seed (d160): the owner's `Settings` draws a seed when `seedTyped` is false and keeps a typed one across "Back to lobby"; a guest's `Settings` never writes; `setup` with the same config gives the same world.
+- Quota formula for days 1 to 10 at every difficulty. Day end with `earned < quota` enters phase "over" and the round ends only when the owner taps `finish` or leaves; otherwise the shift starts, and only the owner can start the next day. Phase commands: every row of the table accepted and refused (a guest acting while paused, a guest sending `continueDay`), pass, fail, owner leaving in "over", a reload during the report lands on the report, a guest still animating is cut by `continueDay`.
+- Day length change applies only from the next day.
+- Samples: one money point per minute starting from `startMoney`; each action kind counts once and nothing else counts (a craft with 2 outputs is 1; a sale, a mine's output and a belt's delivery are 0; a dragged line of 5 belts is 5); walking 10 tiles adds 10 to `walk`, 0.6 tile in two minutes in a row adds 0 then 1; the partial last minute is folded in; a player who drops and reconnects during the day keeps their row and gets a 0 in `act` and `walk` for each minute away (step 1 has no mid-round joining; the late joiner's `from` is tested in 2A). Size test: a 60-minute day with 20 simulated players encodes to under 22 KB.
+- Day-end sequence: the splash shows the right outcome; a tap on a fading graph or its name list skips to the final screen and pins nothing (d163); skip works per device; on the final screen a graph opens and a name pins; only the owner gets the button.
+- Laying belts (d164), board tests: a drag of 5 tiles shows 5 ghosts pointing the way the finger went; a drag with a turn gives one corner; moving back onto the first axis drops it; with 3 belts carried the line stops at 3; confirm sends 3 `place` actions in line order.
+- Kept reports (d154): after day end k the last of `reports` equals the day's samples (without `cur`) with id k; after day 4 the list holds days 2 to 4; `continueDay` leaves it alone. Reports lists the kept days newest first and opens each with the same graphs the day-end report showed. A guest reload in day 6 lists days 3 to 5 from the full game. Widest size: the test builds a report of 4 seats with every field at its cap, measures it (the number is printed, not typed into the spec) and checks that part 5 of `bound` is 3 times that plus the commas.
+- Place and remove: every refusal and refund rule.
+- World-full limit (d143), with real `defineRealtimeGame` rounds, not only the pure function:
+  - Property test: random legal actions (place, remove, hand mine, chop, craft, sell, `setDayLength`, `continueDay`) and day ends on 4 seats never leave `bound` over `worldLimitBytes`, the encoded `RoundState` is never bigger than `bound`, and `bound` changes only on a part 7 record added or removed (an incremental `bound`, if used, equals the full one after every step).
+  - `world-limit reserved growth`: at the limit, a minute fold, a report appended, a report dropped (day 4), `continueDay`, `setDayLength`, `sell`, `craft` and a verdict each leave `bound` byte for byte the same.
+  - `world-limit worked example`: the table "Worked example at the limit", row by row, with its numbers.
+  - Order: two `place` actions for the last bytes, from two seats in one batch: the one the worker receives first passes, the other is refused, whatever their seat order. Two hand-mining growths in one tick: the lower seat index passes.
+  - Widths: each example record is at least as wide as the real record with every field at its cap (`MONEY_MAX` money and quota, 16-digit counters, a 24-char float position, a belt `t` and mine `t` held at their cap, a minute of 9,999 actions). Selling past `MONEY_MAX` stops at it; a waiting mine's `t` stops counting.
+  - Fill the world to the edge with belts and mines, then each path alone is refused with the message and changes nothing: a `place` of a belt, a `place` of a mine over fresh ore, hand mining a fresh ore tile, chopping a tree. The two tick paths reach the player as a `full` event shown only on that player's device, and the tick does not throw (no "a tick threw" report). Also two players taking the last bytes on the same tick: the first in seat order passes, the second is cancelled.
+  - Day length: on a 10-minute day at the limit, set 60 minutes, continue, and play the whole 60-minute day with 4 seats at their widest; nothing is refused and both 48,000 caps hold.
+  - Non-placement growth at the edge: with the world at the limit, mines run, belts fill and back up, hand mining on tiles that already have an entry and a full day of samples all run and the state stays under `bound`.
+  - Long run at the limit (d154): fill the world to the limit on day 1, then play 40 ten-minute days with 4 seats at their widest counters. Every day end and `continueDay` passes, `reports` never holds more than 3, `bound` is the same at every day start, both 48,000 caps hold and the simulation never pauses. On day 40, removing a building lets the next `place` pass, exactly as on day 1.
+  - `world-limit envelope: filled world, sparse inventories, empty samples, then a full 60-minute day and 3 day-ends with max reports, measuring every installing message: checkpoint, full, takeover, results`. Start: 4 seats, `dayMinutes` 60, inventories nearly empty, `samples` and `reports` empty, world filled with belts and mines until the next belt is refused (so `bound` is within 175 bytes of `worldLimitBytes` while the real size is far below it). Then raise every reserved part to its cap through play: inventories full of the longest item id, full craft queues, `money` and `quota` at `MONEY_MAX`, 9,999 actions and 534 tiles in every minute, a 60-minute day, then 3 day ends with `continueDay` so `reports` holds 3 reports of 4 widest rows (d154). Caps that play cannot reach in a test (`MONEY_MAX`, 16-digit counters and ids, 24-char positions) are set in a fixture state that the table loads as its checkpoint before the day; `killHost` after the third day end produces the takeover messages. At every save and at the end of each day, measure in UTF-8: the periodic save commit (checkpoint) and every `sendFull` call site (run start, takeover, a guest asking, results) under 48,000; the takeover commit and the end commit with results under 256 KiB. Use 4 roster names of 32 escaped characters (`\u0001`, lone surrogates, 4-byte emoji and `"`), 11-char ids and the most kept rejects. `bound` never changes during this whole test, the real size never passes it, and the simulation never pauses for an unconfirmed save.
+  - A guest reload (1B, step 1) at the limit: the guest asks for a full game and gets it (it is not dropped as too big), then plays on. A late joiner in the lobby likewise. A host takeover at the limit: the new host's takeover commit and first full go out.
+  - At the limit, `remove`, `sell`, `craft`, moving items, `setDayLength`, day end, `continueDay` and `finish` are never refused, and removing a building lets the next `place` pass.
+- Runtime: all five required tests of `games/README.md`, with test 5 as adapted above: a helper `withoutHostTruth(state)` deletes every chunk's `belt` and `mine` maps and `samples.cur`, and test 5 compares `withoutHostTruth(guest)` with `withoutHostTruth(host)`. The full round test plays until a quota is missed.
+
+## Done when
+
+- The tests pass, plus the full check in [README.md](README.md).
+- Every growth path is behind the world-full limit and the stress tests above pass (d143).
+- A solo player can reach day 2 by hand-building a mine and a belt to the pit. 4 players on phones can play a day on the preview.
+
+## Demo D2 script
+
+1. The PR's preview link (the `preview` label). The owner plays on his phone, alone or with friends.
+2. A 60 s video: craft, place a mine and belts, ore flows into the pit, money rises, day end, the day-end sequence to its final screen.
+3. The `tuning.ts` values as a table.
+4. Ask the d106 follow-up: is a storage chest needed? (It goes into 3A if yes.)
+5. Look at: do hand-made planks (1 wood -> 2 planks, about 7 trees for day 1) make mines optional? Tune per d108.
+6. The screens laid out without a mockup (d158): menu sheet, price slip, turn and confirm buttons, remove confirm, refusal spot, desktop layout.
+7. After the owner is happy, he releases step 1.
+
+## Defaults
+
+- Splash 3 s, each graph 4 s, the price slip 5 s; a tap skips.
+- The price list is a slip at day start and a section of the menu sheet; there is no separate screen.
+- Graph 1's target line is flat at `startMoney + quota`.
+- The owner menu holds day length only in step 1; 2A adds owner wait and joiner approval.
+- Removing asks before it destroys belt contents that do not fit.
+- Players spawn next to the pit with an empty inventory (d89).
+- Day 1 shows no hint and there is no tutorial (d161). The day 1 price slip is the same as every other day's.
+- Belts carry players at the belt's item speed; being carried is not walking (d159).
+- A mine can feed a pit directly when its output tile is a pit tile.
