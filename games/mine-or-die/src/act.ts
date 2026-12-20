@@ -1,6 +1,7 @@
 /**
  * One-off actions: work, craft, cancelCraft, move. Each is checked whole before the first change,
- * and a refusal is a `GameError` with a short sentence.
+ * and a refusal is a `GameError` with a short sentence. Only `work` touches the running job: craft,
+ * cancelCraft and move leave it running (d179).
  */
 import { GameError, type PlayerId } from "@games/game";
 import type { ActionContext } from "@games/realtime";
@@ -59,7 +60,7 @@ function craft(
   if (!merges && p.craft.length >= TUNING.craftQueueMax) throw new GameError("The queue is full.");
   const crafts = Math.min(a.n, maxCraftable(p, recipe));
   if (!(crafts >= 1)) throw new GameError("Not enough items.");
-  p.job = null; // another action starts
+  // A running job is left alone (d179): crafting and mining go on side by side.
   // What the inventory has goes in now; the rest is due from the groups before.
   const held = recipe.inputs.map((input) => {
     const take = Math.min(crafts * input.n, countItem(p.inv, input.item));
@@ -148,7 +149,6 @@ function cancelCraft(
     if (n > 0) refunds.push({ item, n });
   }
   if (!canTake(p.inv, refunds)) throw new GameError("Make room first");
-  p.job = null; // another action starts
   for (const r of refunds) addItem(p.inv, r.item, r.n);
   p.craft = cut;
   if (refunds.length > 0) emitInventory(id, p, emit);
@@ -166,7 +166,6 @@ function move(
     throw new GameError("That is not a slot.");
   }
   if (!p.inv[a.from]) throw new GameError("Nothing in that slot.");
-  p.job = null; // another action starts
   if (moveSlot(p.inv, a.from, a.to)) emitInventory(id, p, emit);
 }
 

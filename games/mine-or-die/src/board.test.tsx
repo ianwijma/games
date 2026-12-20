@@ -148,6 +148,17 @@ function mount(
     if (row) options.patch?.(row);
     return s;
   };
+  // Events replace a player's inventory and queue arrays, and only when they change: a copy is
+  // kept until the content differs, as the page's copy of the round does.
+  const copies = new Map<string, { json: string; copy: unknown }>();
+  const copyOf = <T,>(key: string, value: T): T => {
+    const json = JSON.stringify(value);
+    const kept = copies.get(key);
+    if (kept && kept.json === json) return kept.copy as T;
+    const copy = structuredClone(value);
+    copies.set(key, { json, copy });
+    return copy;
+  };
   const frameOf = (): Frame => {
     const me = rig.state.players[rig.ids[0] as string];
     return {
@@ -163,13 +174,12 @@ function mount(
         tick: 1,
         rng: 1,
         seats: rig.ids,
-        // Events replace a player's inventory and queue arrays: a copy per frame does the same.
         game: {
           ...rig.state,
           players: Object.fromEntries(
             Object.entries(rig.state.players).map(([id, p]) => [
               id,
-              { ...p, inv: structuredClone(p.inv), craft: structuredClone(p.craft) },
+              { ...p, inv: copyOf(`${id}:inv`, p.inv), craft: copyOf(`${id}:craft`, p.craft) },
             ]),
           ),
         },
@@ -408,8 +418,18 @@ describe("Board: hotbar and sheet (d155)", () => {
     const belt = $('[data-recipe="belt"]');
     expect(belt.getAttribute("aria-disabled")).toBe("true");
     expect(belt.dataset.muted).toBe("true");
-    expect(belt.textContent).toContain("1 plank + 1 gear");
+    // Each input is its picture, its name and have/need; both are short here, so both are marked.
+    const needs = [...belt.querySelectorAll<HTMLElement>(".mod-need")];
+    expect(needs.map((n) => n.textContent)).toEqual(
+      expect.arrayContaining([expect.stringContaining("Plank"), expect.stringContaining("Gear")]),
+    );
+    expect(needs.map((n) => n.querySelector(".mod-need-n")?.textContent)).toEqual(["0/1", "0/1"]);
+    expect(needs.every((n) => n.dataset.short === "true")).toBe(true);
     expect(belt.textContent).toContain("0.5 s");
+    // What you have is not marked: the plank recipe needs 1 wood and the player holds it.
+    const ok = $('[data-recipe="plank"] .mod-need');
+    expect(ok.dataset.short).toBeUndefined();
+    expect(ok.querySelector(".mod-need-n")?.textContent).toBe("1/1");
   });
 
   it("the queue is one chip per group with its count; its row is there when empty too", () => {
@@ -788,6 +808,128 @@ describe("Board: chat spot and keyboard (d166, d168)", () => {
     expect(m.setControls).not.toHaveBeenCalled();
     expect(host.querySelector(".mod-sheet")).toBeNull();
     field.remove();
+  });
+});
+
+describe("Board: item name on tap", () => {
+  it("a tap on an item names it for a moment, and the tap does what it did", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const rig = createRig(1);
+    rig.give(0, "iron-ore", 12);
+    rig.give(0, "coal", 2);
+    const m = mount(1, { rig });
+    expect(host.querySelector(".mod-tip")).toBeNull();
+    click(slot(0));
+    expect($(".mod-tip").textContent).toBe("Iron ore ×12");
+    expect(slot(0).getAttribute("aria-pressed")).toBe("true"); // still held
+    act(() => vi.advanceTimersByTime(1000));
+    click(slot(1));
+    expect($(".mod-tip").textContent).toBe("Coal ×2");
+    // The second tap restarted the time: 1.4 s after it the label is still there, 1.6 s it is gone.
+    act(() => vi.advanceTimersByTime(1400));
+    expect(host.querySelector(".mod-tip")).not.toBeNull();
+    act(() => vi.advanceTimersByTime(200));
+    expect(host.querySelector(".mod-tip")).toBeNull();
+    // An empty slot names nothing; nothing was sent.
+    click(slot(3));
+    expect(host.querySelector(".mod-tip")).toBeNull();
+    expect(m.act).not.toHaveBeenCalled();
+  });
+
+  it("in the sheet a tap names the item, and tap-then-tap still moves without a label", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const rig = createRig(1);
+    rig.give(0, "wood", 3);
+    const inv = rig.state.players[rig.ids[0] as string]?.inv;
+    if (inv) inv[6] = { item: "coal", n: 2 };
+    const m = mount(1, { rig });
+    click($('button[aria-label="Inventory"]'));
+    click(slot(0));
+    expect($(".mod-tip").textContent).toBe("Wood ×3");
+    expect(slot(0).getAttribute("aria-pressed")).toBe("true"); // highlighted as the source
+    click(slot(7));
+    expect(m.act).toHaveBeenLastCalledWith({ type: "move", from: 0, to: 7 });
+    expect(m.act).toHaveBeenCalledTimes(1);
+    // A sheet slot has a label too; closing the sheet takes it away.
+    click(slot(6));
+    expect($(".mod-tip").textContent).toBe("Coal ×2");
+    click($('button[aria-label="Close inventory"]'));
+    expect(host.querySelector(".mod-tip")).toBeNull();
+  });
+});
+
+describe("Board: pick-up popups", () => {
+  // The text of each popup: its last child (the first is the picture, or its letters in jsdom).
+  const pops = () =>
+    [...host.querySelectorAll(".mod-pop")].map((p) => p.lastElementChild?.textContent);
+
+  function work(job: number) {
+    const state = { job };
+    const rig = createRig(1);
+    const m = mount(1, {
+      rig,
+      patch: (row) => {
+        row[3] = state.job;
+      },
+    });
+    return { rig, m, state };
+  }
+
+  it("shows what a job gives over your head, and merges the next one into it", () => {
+    const { rig, m } = work(1);
+    m.pump(2);
+    expect(pops()).toEqual([]);
+    rig.give(0, "iron-ore", 1);
+    m.pump();
+    expect(pops()).toEqual(["+1 Iron ore"]);
+    rig.give(0, "iron-ore", 1);
+    m.pump();
+    expect(pops()).toEqual(["+2 Iron ore"]);
+    rig.give(0, "wood", 4);
+    m.pump();
+    expect(pops()).toEqual(["+2 Iron ore", "+4 Wood"]);
+    expect($(".mod-pops").style.transform).toMatch(/^translate\(/);
+  });
+
+  it("still shows the gain that comes as the job ends", () => {
+    const { rig, m, state } = work(1);
+    m.pump(2);
+    state.job = 0;
+    m.pump(2);
+    rig.give(0, "wood", 4);
+    m.pump();
+    expect(pops()).toEqual(["+4 Wood"]);
+  });
+
+  it("shows nothing for a gain with no job, a craft's output, a refund or a move", () => {
+    const { rig, m, state } = work(0);
+    m.pump(2);
+    rig.give(0, "wood", 4);
+    m.pump();
+    expect(pops()).toEqual([]);
+    // Now a job runs: a queued craft's output (the queue changes with it) and a move still show nothing.
+    state.job = 1;
+    m.pump();
+    rig.act(0, { type: "craft", recipe: "plank", n: 1 });
+    m.pump();
+    rig.run(60);
+    m.pump();
+    const mineInv = rig.state.players[rig.ids[0] as string]?.inv ?? [];
+    expect(mineInv.some((s) => s?.item === "plank")).toBe(true);
+    expect(pops()).toEqual([]);
+    rig.act(0, { type: "move", from: 0, to: 9 });
+    m.pump();
+    expect(pops()).toEqual([]);
+  });
+
+  it("keeps at most three, never a pile", () => {
+    const { rig, m } = work(1);
+    m.pump(2);
+    for (const item of ["iron-ore", "copper-ore", "coal", "stone"] as const) {
+      rig.give(0, item, 1);
+      m.pump();
+    }
+    expect(pops()).toHaveLength(3);
   });
 });
 

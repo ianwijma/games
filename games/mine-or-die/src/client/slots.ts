@@ -90,6 +90,13 @@ export const recipeName = (r: Recipe): string => ITEM_NAMES[r.output.item];
 
 export const secondsText = (s: number): string => `${Number.isInteger(s) ? s : s.toFixed(1)} s`;
 
+/** How long the name label stays after a tap on an item. */
+export const TIP_MS = 1500;
+
+/** The name label shown after a tap on an item: the name and the count, or null for an empty slot. */
+export const tipText = (slot: Slot): string | null =>
+  slot ? `${ITEM_NAMES[slot.item]} ×${slot.n}` : null;
+
 /** The accessible label of a slot. */
 export const slotLabel = (slot: Slot): string =>
   slot ? `${ITEM_NAMES[slot.item]}, ${slot.n}` : "Empty slot";

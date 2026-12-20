@@ -5,18 +5,22 @@
  * gesture module leaves its touches alone. Layout lives in `mine-or-die.css`.
  */
 import {
+  type CSSProperties,
   type ReactNode,
   type PointerEvent as ReactPointerEvent,
+  type RefObject,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
 } from "react";
 import { sharedSprites } from "../art/shared";
-import { canQueue } from "../craft";
+import { canQueue, type InputCount, inputCounts } from "../craft";
 import type { ItemId, Slot } from "../items";
 import { RECIPE_LIST, type Recipe, type RecipeId, recipeOf } from "../recipes";
 import { TUNING } from "../tuning";
 import type { Mine } from "./model";
+import type { Popup } from "./pickup";
 import { blocksTouchMove, createTouchTracker, HOLD_MS, HOLD_SLOP } from "./sheet-touch";
 import {
   HOTBAR,
@@ -25,6 +29,7 @@ import {
   type SheetTab,
   secondsText,
   slotLabel,
+  tipText,
   type UiState,
 } from "./slots";
 
@@ -207,8 +212,11 @@ function useHold<T>(aim: () => T, onTap: (aimed: T) => void, onHold: (aimed: T) 
   };
 }
 
-const inputsText = (r: Recipe): string =>
-  r.inputs.map((i) => `${i.n} ${ITEM_NAMES[i.item].toLowerCase()}`).join(" + ");
+/** "Make Gear: Iron plate 1 of 2 (short), ..." for a screen reader; the row shows the same as icons. */
+const recipeLabel = (r: Recipe, counts: readonly InputCount[]): string =>
+  `Make ${recipeName(r)}. Needs ${counts
+    .map((c) => `${ITEM_NAMES[c.item]} ${c.have} of ${c.need}${c.short ? ", short" : ""}`)
+    .join(", ")}`;
 
 function Chip({
   index,
@@ -321,10 +329,12 @@ function Queue({
 function RecipeRow({
   recipe: r,
   can,
+  counts,
   onCraft,
 }: {
   recipe: Recipe;
   can: boolean;
+  counts: readonly InputCount[];
   onCraft(id: string, n: number): void;
 }) {
   const hold = useHold(
@@ -340,7 +350,7 @@ function RecipeRow({
       data-recipe={r.id}
       data-muted={!can || undefined}
       aria-disabled={!can}
-      aria-label={`Make ${recipeName(r)}`}
+      aria-label={recipeLabel(r, counts)}
       {...hold}
     >
       <ItemIcon item={r.output.item} />
@@ -350,7 +360,17 @@ function RecipeRow({
           {r.output.n > 1 ? ` x${r.output.n}` : ""}
           <span className="mod-time">{secondsText(r.seconds)}</span>
         </span>
-        <span className="mod-recipe-in">{inputsText(r)}</span>
+        <span className="mod-recipe-in">
+          {counts.map((c) => (
+            <span key={c.item} className="mod-need" data-short={c.short || undefined}>
+              <ItemIcon item={c.item} />
+              <span className="mod-need-name">{ITEM_NAMES[c.item]}</span>
+              <span className="mod-need-n">
+                {c.have}/{c.need}
+              </span>
+            </span>
+          ))}
+        </span>
       </span>
     </button>
   );
@@ -374,7 +394,12 @@ function CraftView({
       <ul className="mod-recipes" data-scroll="y">
         {RECIPE_LIST.map((r) => (
           <li key={r.id}>
-            <RecipeRow recipe={r} can={canQueue(p, r)} onCraft={onCraft} />
+            <RecipeRow
+              recipe={r}
+              can={canQueue(p, r)}
+              counts={inputCounts(p, r)}
+              onCraft={onCraft}
+            />
           </li>
         ))}
       </ul>
@@ -481,6 +506,64 @@ export function Note({ text }: { text: string | null }) {
   return (
     <div className="mod-note" role="status" aria-live="polite">
       {text && <span>{text}</span>}
+    </div>
+  );
+}
+
+/**
+ * The name and count of the item just tapped, in a small dark label by its slot. Looks the slot up by
+ * its `data-slot`, so the hotbar's and the sheet's both work, and keeps inside the screen. It is a
+ * picture only (the slot's own label already says it to a screen reader) and takes no touches.
+ * `stamp` changes with every tap, so the fade starts over.
+ */
+export function SlotTip({ index, slot, stamp }: { index: number; slot: Slot; stamp: number }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const text = tipText(slot);
+  // The text and the stamp are not read inside: a new one means a new label to place.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: see above
+  useLayoutEffect(() => {
+    const el = ref.current;
+    const root = el?.parentElement;
+    const anchor = root?.querySelector<HTMLElement>(`[data-slot="${index}"]`);
+    if (!el || !root || !anchor) return;
+    const area = root.getBoundingClientRect();
+    const at = anchor.getBoundingClientRect();
+    const w = el.offsetWidth;
+    const h = el.offsetHeight;
+    const left = Math.min(
+      Math.max(at.left + at.width / 2 - area.left - w / 2, 6),
+      area.width - w - 6,
+    );
+    const above = at.top - area.top - h - 6;
+    el.style.left = `${Math.round(left)}px`;
+    el.style.top = `${Math.round(above >= 4 ? above : at.bottom - area.top + 6)}px`;
+  }, [index, text, stamp]);
+  if (!text) return null;
+  return (
+    <div key={stamp} ref={ref} className="mod-tip" aria-hidden="true">
+      {text}
+    </div>
+  );
+}
+
+/** "+2 Wood" popups over the local player's head. The board moves `anchorRef` to the head each frame. */
+export function Pickups({
+  popups,
+  anchorRef,
+}: {
+  popups: readonly Popup[];
+  anchorRef: RefObject<HTMLDivElement | null>;
+}) {
+  return (
+    <div ref={anchorRef} className="mod-pops" aria-hidden="true">
+      {popups.map((p) => (
+        <div key={p.id} className="mod-pop" style={{ "--slot": p.slot } as CSSProperties}>
+          <ItemIcon item={p.item} />
+          <span>
+            +{p.n} {ITEM_NAMES[p.item]}
+          </span>
+        </div>
+      ))}
     </div>
   );
 }

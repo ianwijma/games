@@ -173,19 +173,24 @@ describe("hand mining", () => {
 
   it("refuses a tile out of reach and changes nothing", () => {
     const { rig, x, y } = onOre();
-    rig.place(0, x + 0.5 + 2, y + 0.5);
+    rig.place(0, x + 0.5 + 2.75, y + 0.5);
     const before = JSON.stringify(rig.state);
     expect(() => rig.act(0, { type: "work", x, y })).toThrow("Too far away.");
     expect(JSON.stringify(rig.state)).toBe(before);
     expect(rig.events).toHaveLength(0);
   });
 
-  it("works on ore within 1.5 tiles of the tile's centre", () => {
+  it("works on ore within 2.5 tiles of the tile's centre (d180), not beyond", () => {
+    expect(TUNING.reachTiles).toBe(2.5);
     const { rig, x, y } = onOre();
-    rig.place(0, x + 0.5 + 1.4, y + 0.5);
+    rig.place(0, x + 0.5 + 2.5, y + 0.5);
     rig.act(0, { type: "work", x, y });
     expect(me(rig).job).not.toBeNull();
     expect(me(rig).face).toBe(2);
+    const far = onOre();
+    far.rig.place(0, far.x + 0.5 + 2.51, far.y + 0.5);
+    expect(() => far.rig.act(0, { type: "work", x: far.x, y: far.y })).toThrow("Too far away.");
+    expect(me(far.rig).job).toBeNull();
   });
 
   it("gives each ore its own item", () => {
@@ -196,7 +201,7 @@ describe("hand mining", () => {
   });
 });
 
-describe("another action cancels a running job", () => {
+describe("crafting and inventory actions leave a running job alone (d179)", () => {
   function working() {
     const o = onOre();
     o.rig.give(0, "wood", 1);
@@ -207,25 +212,76 @@ describe("another action cancels a running job", () => {
     return o.rig;
   }
 
-  it("craft", () => {
+  it("craft: the job and the craft both progress, nothing is lost or doubled", () => {
     const rig = working();
     rig.act(0, { type: "craft", recipe: "plank", n: 1 });
-    expect(me(rig).job).toBeNull();
+    expect(me(rig).job).toMatchObject({ kind: "mine", left: 50 });
+    rig.run(49);
+    expect(count(rig, "iron-ore")).toBe(0);
+    rig.run(1);
+    expect(count(rig, "iron-ore")).toBe(1);
+    // The plank craft is shorter than the mining; it has finished meanwhile.
+    expect(me(rig).craft).toEqual([]);
+    expect(count(rig, "wood")).toBe(0);
+    expect(count(rig, "plank")).toBe(2);
+    expect(count(rig, "stone")).toBe(1);
+    // And the mining goes on to the next ore.
+    expect(me(rig).job).toMatchObject({ kind: "mine" });
+    rig.run(60);
+    expect(count(rig, "iron-ore")).toBe(2);
+    expect(count(rig, "plank")).toBe(2);
   });
 
   it("move", () => {
     const rig = working();
     rig.act(0, { type: "move", from: 0, to: 5 });
-    expect(me(rig).job).toBeNull();
+    expect(me(rig).job).toMatchObject({ left: 50 });
+    rig.run(50);
+    expect(count(rig, "iron-ore")).toBe(1);
   });
 
-  it("cancelCraft", () => {
+  it("cancelCraft: the refund comes back and the job runs on", () => {
     const rig = working();
     rig.act(0, { type: "craft", recipe: "plank", n: 1 });
-    rig.act(0, { type: "work", x: Math.floor(me(rig).x), y: Math.floor(me(rig).y) });
-    expect(me(rig).job).not.toBeNull();
     rig.act(0, { type: "cancelCraft" });
+    expect(me(rig).craft).toEqual([]);
+    expect(count(rig, "wood")).toBe(1);
+    expect(me(rig).job).toMatchObject({ kind: "mine", left: 50 });
+    rig.run(50);
+    expect(count(rig, "iron-ore")).toBe(1);
+  });
+
+  it("a move keeps the job even with one free slot left, and the ore still fits", () => {
+    const { rig, x, y } = onOre();
+    const inv = me(rig).inv;
+    for (let i = 0; i < 14; i++) inv[i] = stone();
+    rig.act(0, { type: "work", x, y });
+    rig.run(10);
+    // A move only shuffles: the one free slot moves from 14 to 13, the ore still fits.
+    rig.act(0, { type: "move", from: 13, to: 14 });
+    expect(me(rig).inv.filter((s) => s === null)).toHaveLength(1);
+    expect(me(rig).job).toMatchObject({ left: 50 });
+    rig.run(50);
+    expect(count(rig, "iron-ore")).toBe(1);
+  });
+
+  it("an inventory filled by a craft's output stops the next ore as full", () => {
+    const { rig, x, y } = onOre();
+    const inv = me(rig).inv;
+    for (let i = 0; i < 13; i++) inv[i] = stone();
+    inv[13] = { item: "wood", n: 2 };
+    rig.act(0, { type: "work", x, y });
+    rig.run(10);
+    rig.act(0, { type: "craft", recipe: "plank", n: 1 }); // takes 1 wood, makes 2 planks
+    expect(me(rig).job).toMatchObject({ left: 50 });
+    rig.run(49);
+    expect(count(rig, "plank")).toBe(2);
+    expect(me(rig).inv.every((s) => s !== null)).toBe(true);
+    expect(me(rig).job).not.toBeNull();
+    rig.run(1);
+    expect(count(rig, "iron-ore")).toBe(0);
     expect(me(rig).job).toBeNull();
+    expect(count(rig, "wood")).toBe(1);
   });
 
   it("a refused action leaves the job alone", () => {

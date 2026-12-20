@@ -1,6 +1,6 @@
 /** The chained hand crafting queue (d146, d176): groups, due items, cancel cascades, conservation. */
 import { describe, expect, it } from "vitest";
-import { canQueue, dueOf, maxCraftable, supply } from "./craft";
+import { canQueue, dueOf, inputCounts, maxCraftable, supply } from "./craft";
 import { countItem } from "./inventory";
 import type { ItemId, Slot } from "./items";
 import { parseAction } from "./parse";
@@ -243,14 +243,52 @@ describe("queueing a craft", () => {
     expect(() => rig.act(0, make("belt"))).toThrow("Not enough items.");
   });
 
-  it("a queued craft ends a running job", () => {
+  it("a queued craft leaves a running job alone (d179)", () => {
     const rig = createRig(1);
     rig.give(0, "wood", 1);
     me(rig).job = { kind: "mine", x: 0, y: 0, left: 10 };
     expect(() => rig.act(0, make("gear"))).toThrow("Not enough items.");
     expect(me(rig).job).not.toBeNull();
     rig.act(0, make("plank"));
-    expect(me(rig).job).toBeNull();
+    expect(me(rig).job).toEqual({ kind: "mine", x: 0, y: 0, left: 10 });
+  });
+});
+
+describe("inputCounts (the have/need of the crafting list)", () => {
+  it("counts the inventory against one craft, short ones marked", () => {
+    const rig = createRig(1);
+    rig.give(0, "iron-ore", 1);
+    expect(inputCounts(me(rig), "iron-plate")).toEqual([
+      { item: "iron-ore", need: 1, have: 1, short: false },
+      { item: "coal", need: 1, have: 0, short: true },
+    ]);
+    rig.give(0, "plank", 3);
+    expect(inputCounts(me(rig), "mine").map((c) => [c.item, c.have, c.need, c.short])).toEqual([
+      ["plank", 3, 5, true],
+      ["gear", 0, 5, true],
+    ]);
+    expect(inputCounts(me(rig), "nope")).toEqual([]);
+  });
+
+  it("counts the way the queue does: inventory plus output still due, minus what is claimed", () => {
+    const rig = createRig(1);
+    rig.give(0, "wood", 2);
+    rig.act(0, make("plank", 2)); // 4 planks to come
+    expect(count(rig, "wood")).toBe(0);
+    // A belt needs a plank and a gear: the planks are promised, the gears are not.
+    expect(inputCounts(me(rig), "belt").map((c) => [c.item, c.have, c.short])).toEqual([
+      ["plank", 4, false],
+      ["gear", 0, true],
+    ]);
+    // It agrees with maxCraftable: short exactly when not even one craft can be made from it.
+    for (const r of ["plank", "iron-plate", "gear", "belt", "mine"]) {
+      const short = inputCounts(me(rig), r).some((c) => c.short);
+      expect(short).toBe(maxCraftable(me(rig), r) < 1);
+    }
+    // Queued belts claim planks: the next belt sees the claim.
+    rig.give(0, "gear", 1);
+    rig.act(0, make("belt", 1));
+    expect(inputCounts(me(rig), "belt")[0]).toMatchObject({ item: "plank", have: 3, short: false });
   });
 });
 
@@ -586,14 +624,14 @@ describe("cancelling in the middle of a chain", () => {
     expect(rig.events).toHaveLength(n);
   });
 
-  it("cancel all on an empty queue is a silent no-op, and a cancel moves the job on", () => {
+  it("cancel all on an empty queue is a silent no-op, and a cancel leaves the job running", () => {
     const rig = createRig(1);
     expect(rig.act(0, { type: "cancelCraft" })).toEqual([]);
     rig.give(0, "wood", 1);
     rig.act(0, make("plank"));
     me(rig).job = { kind: "chop", x: 0, y: 0, left: 5 };
     rig.act(0, cancel(0, "plank"));
-    expect(me(rig).job).toBeNull();
+    expect(me(rig).job).toEqual({ kind: "chop", x: 0, y: 0, left: 5 });
     expect(me(rig).craft).toEqual([]);
   });
 });

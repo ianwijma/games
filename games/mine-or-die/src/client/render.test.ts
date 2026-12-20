@@ -109,8 +109,21 @@ describe("the tile being worked", () => {
   });
 
   it("ignores tiles out of reach and picks the closer of two", () => {
+    // Reach is 2.5 tiles from the player to the tile's centre (d180): tile 8 is 3 away.
     expect(workTile(5.5, 5.5, 0, (x, y) => x === 8 && y === 5, out)).toBe(false);
     expect(workTile(5.5, 5.5, 0, (x, y) => y === 5 && (x === 6 || x === 7), out)).toBe(true);
+    expect(out).toEqual({ x: 6, y: 5 });
+  });
+
+  it("reaches 2.5 tiles: the tile two ahead is worked, three ahead is not", () => {
+    expect(workTile(5.5, 5.5, 0, (x, y) => x === 7 && y === 5, out)).toBe(true);
+    expect(out).toEqual({ x: 7, y: 5 });
+    expect(workTile(5.5, 5.5, 0, (x, y) => x === 8 && y === 5, out)).toBe(false);
+    // The centre of tile 7 is 7.5: exactly 2.5 from x = 5.0 (in), 2.6 from x = 4.9 (out).
+    expect(workTile(5.0, 5.5, 0, (x, y) => x === 7 && y === 5, out)).toBe(true);
+    expect(workTile(4.9, 5.5, 0, (x, y) => x === 7 && y === 5, out)).toBe(false);
+    // The nearest of the facing tiles wins even when a farther one is also in reach.
+    expect(workTile(5.5, 5.5, 0, (x, y) => y === 5 && (x === 7 || x === 6), out)).toBe(true);
     expect(out).toEqual({ x: 6, y: 5 });
   });
 
@@ -122,6 +135,9 @@ describe("the tile being worked", () => {
     // Nothing there any more, out of reach, or no tap known: not used.
     expect(knownTarget(mine, () => false, out)).toBe(false);
     expect(knownTarget({ ...mine, target: { x: 9, y: 5 } }, () => true, out)).toBe(false);
+    // Tile 8 is 3 away from 5.5 (out); tile 7 is 2 away (in).
+    expect(knownTarget({ ...mine, target: { x: 8, y: 5 } }, () => true, out)).toBe(false);
+    expect(knownTarget({ ...mine, target: { x: 7, y: 5 } }, () => true, out)).toBe(true);
     expect(knownTarget({ ...mine, target: null }, has, out)).toBe(false);
     expect(knownTarget(player({ working: true, job: 1 }), has, out)).toBe(false);
   });

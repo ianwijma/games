@@ -17,6 +17,8 @@
   --mod-plate-edge: #34373f;
   --mod-panel: #1f2126;
   --mod-panel-edge: #30333a;
+  /* Muted red for what is missing: about 8:1 on the plates. Never the only signal (dashed edge). */
+  --mod-short: #ff8f85;
   position: absolute;
   inset: 0;
   z-index: 10;
@@ -105,6 +107,100 @@ html.mod-noscroll body {
   line-height: 20px;
   white-space: nowrap;
   will-change: transform;
+}
+
+/*
+ * "+2 Wood" over your own name: the anchor is moved to the head by the board each frame; each popup
+ * sits in its own place (--slot, 0 lowest) and rises and fades once. Only transform and opacity move.
+ */
+.mod-pops {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.mod-pop {
+  position: absolute;
+  left: 0;
+  bottom: calc(var(--slot, 0) * 30px);
+  translate: -50% 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 10px 2px 4px;
+  border-radius: 999px;
+  background: rgb(12 11 10 / 0.9);
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 24px;
+  white-space: nowrap;
+  animation: mod-pop 1s ease-out both;
+}
+
+@keyframes mod-pop {
+  0% {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  15% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-24px);
+  }
+}
+
+@keyframes mod-pop-fade {
+  0%,
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* The name of the item just tapped, by its slot: a dark pill that goes by itself. */
+.mod-tip {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 30;
+  padding: 6px 12px;
+  border-radius: 10px;
+  background: rgb(12 11 10 / 0.94);
+  border: 1px solid var(--mod-plate-edge);
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 22px;
+  white-space: nowrap;
+  pointer-events: none;
+  animation: mod-tip 1.5s linear both;
+}
+
+@keyframes mod-tip {
+  0%,
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mod-pop {
+    animation-name: mod-pop-fade;
+  }
 }
 
 /* The floating stick under the left thumb. */
@@ -196,6 +292,14 @@ html.mod-noscroll body {
 .mod-glyph {
   font-size: 16px;
   font-weight: 800;
+}
+
+/* The picture in a popup. */
+.mod-pop .mod-icon,
+.mod-pop .mod-glyph {
+  width: 24px;
+  height: 24px;
+  font-size: 12px;
 }
 
 .mod-count {
@@ -536,11 +640,6 @@ html.mod-noscroll body {
   transform: translateY(1px);
 }
 
-/* Cannot be made yet: still shows what it needs, so the player sees what to gather. */
-.mod-recipe[data-muted] {
-  opacity: 0.5;
-}
-
 .mod-recipe-text {
   display: flex;
   flex-direction: column;
@@ -559,9 +658,54 @@ html.mod-noscroll body {
   opacity: 0.7;
 }
 
+/* Each input: its picture, its name and have/need. A short one has a dashed red edge and number. */
 .mod-recipe-in {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  margin-top: 3px;
+}
+
+.mod-need {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 6px 1px 3px;
+  border: 1px solid var(--mod-plate-edge);
+  border-radius: 6px;
+  background: #181a1e;
   font-size: 14px;
-  opacity: 0.8;
+  font-weight: 700;
+  line-height: 20px;
+  white-space: nowrap;
+}
+
+.mod-need .mod-icon,
+.mod-need .mod-glyph {
+  width: 20px;
+  height: 20px;
+  font-size: 12px;
+}
+
+.mod-need-n {
+  font-weight: 800;
+}
+
+.mod-need[data-short] {
+  border: 1px dashed var(--mod-short);
+}
+
+.mod-need[data-short] .mod-need-n {
+  color: var(--mod-short);
+}
+
+/*
+ * Cannot be made yet: the picture and the name step back, but the inputs stay at full strength,
+ * so the player sees what to gather.
+ */
+.mod-recipe[data-muted] > .mod-icon,
+.mod-recipe[data-muted] .mod-recipe-name {
+  opacity: 0.55;
 }
 
 .mod-empty {

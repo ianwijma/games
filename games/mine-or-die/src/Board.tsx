@@ -25,19 +25,30 @@ import { bindGestures, createGestures, type GestureHost, STICK_RADIUS } from "./
 import { keyMove, MOVE_KEYS, typing } from "./client/keys";
 import { type Mine, mineChanged, mineOf, readMine, readPlayers } from "./client/model";
 import { actionFor, pickAt } from "./client/pick";
+import {
+  addPopup,
+  gainsOf,
+  livePopups,
+  PICKUP_WINDOW_MS,
+  POPUP_LIFE_MS,
+  type Popup,
+} from "./client/pickup";
 import { createRenderer } from "./client/render";
 import {
+  HOTBAR,
   INITIAL_UI,
   reconcile,
   type SheetTab,
   setOpen,
   setTab,
   slotTap,
+  TIP_MS,
   type UiState,
 } from "./client/slots";
-import { Hotbar, InventoryButton, Note, Sheet, useBlurOnOpen } from "./client/Ui";
+import { Hotbar, InventoryButton, Note, Pickups, Sheet, SlotTip, useBlurOnOpen } from "./client/Ui";
 import "./client/mine-or-die.css";
 import { pitCentre } from "./gen";
+import type { ItemId } from "./items";
 import { seatColour } from "./palette";
 import type { Action, Config, Controls, Event, Snapshot, State } from "./types";
 
@@ -88,6 +99,40 @@ export function Board(props: BoardProps) {
     [],
   );
 
+  // The name label of the item just tapped (hotbar or sheet); `stamp` restarts its fade.
+  const [tip, setTip] = useState<{ index: number; stamp: number } | null>(null);
+  const tipTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const showTip = useCallback((index: number) => {
+    setTip((cur) => ({ index, stamp: (cur?.stamp ?? 0) + 1 }));
+    if (tipTimer.current) clearTimeout(tipTimer.current);
+    tipTimer.current = setTimeout(() => setTip(null), TIP_MS);
+  }, []);
+  useEffect(
+    () => () => {
+      if (tipTimer.current) clearTimeout(tipTimer.current);
+    },
+    [],
+  );
+
+  // The "+2 Wood" popups of work, over your head. Render only; derived from your inventory (below).
+  const [popups, setPopups] = useState<Popup[]>([]);
+  const popTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const popAnchorRef = useRef<HTMLDivElement>(null);
+  const pickup = useCallback((gains: { item: ItemId; n: number }[], now: number) => {
+    setPopups((cur) => gains.reduce((list, g) => addPopup(list, g, now), cur));
+    if (popTimer.current) clearTimeout(popTimer.current);
+    popTimer.current = setTimeout(
+      () => setPopups((cur) => livePopups(cur, performance.now())),
+      POPUP_LIFE_MS + 80,
+    );
+  }, []);
+  useEffect(
+    () => () => {
+      if (popTimer.current) clearTimeout(popTimer.current);
+    },
+    [],
+  );
+
   /** Sends a one-off action; a refusal comes back as a note. */
   const run = useCallback(
     (action: Action) => {
@@ -105,11 +150,14 @@ export function Board(props: BoardProps) {
 
   const tapSlot = useCallback(
     (i: number) => {
-      const r = slotTap(uiRef.current, i, mineRef.current?.inv ?? []);
+      const inv = mineRef.current?.inv ?? [];
+      const r = slotTap(uiRef.current, i, inv);
       if (r.ui !== uiRef.current) setUi(r.ui);
       if (r.send) run(r.send);
+      // The tap does what it did; the label only names what is in the slot (not after a move).
+      else if (inv[i]) showTip(i);
     },
-    [run, setUi],
+    [run, setUi, showTip],
   );
   const toggle = useCallback(() => setUi(setOpen(uiRef.current, !uiRef.current.open)), [setUi]);
   const close = useCallback(() => {
@@ -135,8 +183,8 @@ export function Board(props: BoardProps) {
   }, []);
 
   // The effect below lives for the board's whole life and calls these through a ref.
-  const api = useRef({ run, tapSlot, toggle, close, showNote, setMine, setUi });
-  api.current = { run, tapSlot, toggle, close, showNote, setMine, setUi };
+  const api = useRef({ run, tapSlot, toggle, close, showNote, setMine, setUi, pickup });
+  api.current = { run, tapSlot, toggle, close, showNote, setMine, setUi, pickup };
 
   // A held or highlighted slot that has been emptied is let go.
   useEffect(() => {
@@ -189,6 +237,8 @@ export function Board(props: BoardProps) {
     let raf = 0;
     let lastAt = 0;
     let mineShown: Mine | null = mineRef.current;
+    /** When your job last ran, on the animation clock: a gain counts as work only just after. */
+    let lastWorkAt = Number.NEGATIVE_INFINITY;
     const motion = window.matchMedia?.("(prefers-reduced-motion: reduce)");
 
     // Held movement: keys win over the stick; only changes are sent.
@@ -317,6 +367,7 @@ export function Board(props: BoardProps) {
       const scene = readPlayers(frame, seat);
       const mine = scene.find((s) => s.seat === seat);
       if (mine) mine.target = workTarget;
+      if (mine && mine.job > 0) lastWorkAt = now;
       const centre = pitCentre(game.game.settings.side) + 0.5;
       const target = mine ?? scene[0] ?? { x: centre, y: centre };
       if (!camReady) {
@@ -333,10 +384,29 @@ export function Board(props: BoardProps) {
         if (!el) continue;
         el.style.display = l.visible ? "" : "none";
         el.style.transform = `translate(${l.x.toFixed(1)}px, ${l.y.toFixed(1)}px) translate(-50%, -100%)`;
+        // The pick-up popups ride above your own name.
+        if (l.seat === seat && popAnchorRef.current) {
+          const pops = popAnchorRef.current;
+          pops.style.display = l.visible ? "" : "none";
+          pops.style.transform = `translate(${l.x.toFixed(1)}px, ${(l.y - 28).toFixed(1)}px)`;
+        }
       }
 
       if (mineChanged(frame, seat, mineShown)) {
-        mineShown = readMine(frame, seat);
+        const next = readMine(frame, seat);
+        // A gain is work's when a job ran just now and the craft queue did not change with it (a
+        // craft's output and a cancel's refund both change the queue). A restored game shows nothing.
+        if (
+          !frame.restored &&
+          mineShown &&
+          next &&
+          next.craftRef === mineShown.craftRef &&
+          now - lastWorkAt <= PICKUP_WINDOW_MS
+        ) {
+          const gains = gainsOf(mineShown.inv, next.inv);
+          if (gains.length > 0) api.current.pickup(gains, now);
+        }
+        mineShown = next;
         api.current.setMine(mineShown);
       }
     };
@@ -383,6 +453,7 @@ export function Board(props: BoardProps) {
               {nameOf(id)}
             </div>
           ))}
+          <Pickups popups={popups} anchorRef={popAnchorRef} />
         </div>
       </div>
       <div ref={ringRef} className="mod-stick" hidden aria-hidden="true">
@@ -406,6 +477,9 @@ export function Board(props: BoardProps) {
         )}
       </div>
       <Hotbar inv={mine?.inv ?? []} ui={ui} onTap={tapSlot} />
+      {tip && mine && (tip.index < HOTBAR || (sheetShown && ui.tab === "items")) && (
+        <SlotTip index={tip.index} slot={mine.inv[tip.index] ?? null} stamp={tip.stamp} />
+      )}
     </div>
   );
 }

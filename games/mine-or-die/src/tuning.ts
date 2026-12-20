@@ -35,8 +35,8 @@ export const TUNING = {
   /** Candidate patches per kind per region: 1 or 2 (about 6 per kind on the small map). */
   orePatchesMin: 1,
   orePatchesMax: 2,
-  /** How far a tile may be to work on it (building reach, 6, comes in 1B). */
-  reachTiles: 1.5,
+  /** How far a tile may be to work on it, 2.5 (d180; building reach, 6, comes in 1B). */
+  reachTiles: 2.5,
   /** Groups (runs of the same recipe) in the hand crafting queue (d146, d176). */
   craftQueueMax: 10,
   /** Crafts one press-and-hold queues at most (d176). */

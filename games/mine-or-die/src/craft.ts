@@ -53,6 +53,31 @@ export function maxCraftable(
   return Math.max(0, most);
 }
 
+/** One input of a recipe against what you have: for one craft, `have` against `need`. */
+export interface InputCount {
+  item: ItemId;
+  need: number;
+  have: number;
+  /** Fewer than one craft needs. */
+  short: boolean;
+}
+
+/**
+ * Per input of a recipe: what one craft needs and what you have, counted the way the queue counts
+ * (`maxCraftable`): the inventory plus the output still due from earlier queue entries.
+ */
+export function inputCounts(
+  p: { inv: readonly Slot[]; craft: readonly CraftGroup[] },
+  recipe: Recipe | string,
+): InputCount[] {
+  const r = asRecipe(recipe);
+  if (!r) return [];
+  return r.inputs.map((input) => {
+    const have = Math.max(0, countItem(p.inv, input.item) + supply(p.craft, input.item));
+    return { item: input.item, need: input.n, have, short: have < input.n };
+  });
+}
+
 /** Whether a tap would queue at least one craft: something to make it from, and a group for it. */
 export function canQueue(p: Pick<PlayerState, "inv" | "craft">, recipe: Recipe | string): boolean {
   const r = asRecipe(recipe);
