@@ -31,6 +31,7 @@ Smaller screens with no mockup (d158): the crafting queue with its cancel, the r
 - Core, backward compatible, with tests (d113): the chat's spot during a round (d166, "Chat spot" under Screen and controls). `RealtimeGameModule` (`packages/react/src/types.ts:61`) gets an optional `chatLift?: string`, a CSS length. `RealtimePlay` (`packages/react/src/RealtimePlay.tsx:39-46`) passes it to `Chat` as a new `lift` prop. In a real-time round the closed chat button is placed top right today (`.rt-board .chat-fab`, `packages/react/src/table.css:1249-1255`, via `--chat-fab-top` and `--chat-fab-right`). With `lift` set, the button is moved to the bottom right instead: `top: auto`, `bottom` = the lift plus the bottom safe-area inset, `right` unchanged. Games without it are unchanged. Test (React): with `chatLift` in a round the button has `top: auto` and that `bottom`; without it the style is as today (top right).
 - Core, backward compatible, with tests (d113, d168): the board can hide the shell's chat while the inventory sheet is open ("Chat and keyboard" under Screen and controls). `@games/react` exports a hook `useHideChat(hidden: boolean)`. `AttachedBoard` (`packages/react/src/RealtimePlay.tsx:81-127`) provides it to the board through a React context; while any mounted caller passes `true`, the shell renders its `chat` node (`RealtimePlay.tsx:124`) inside a wrapper with the `hidden` attribute. The closed button (`.rt-board .chat-fab`, absolute, z-index 20, `packages/react/src/table.css:1249-1256`) and an open chat panel are then neither shown nor tappable nor focusable, but `Chat` stays mounted, so its draft and unread count are kept. Outside the provider (lobby, results, tests) the hook does nothing. A game that never calls it is unchanged. No change to `RealtimeBoardProps` or `@games/realtime`. Tests (React): with `useHideChat(true)` no chat button is visible or focusable; back to `false` it returns with the same unread count; a chat opened with a draft, hidden and shown again, still holds the draft; a board that never calls the hook renders the chat as today. The lead records the change as a decision (d113).
 - Core, backward compatible, with tests (d113, d177): `RealtimeGameModule` and `GameModule` get an optional `chatTheme: ChatTheme` (`{ panel?, text?, muted?, border?, input?, inputText?, accent?, button? }`, CSS colours, exported from `@games/react`). `Chat` sets them as `--chat-*` custom properties on its button and panel; `table.css` falls back to today's cream colours. With no theme there is no inline style, so other games are unchanged. Mine or Die sets a dark skin that matches its sheet and hotbar. The open chat sheet measures the real bottom of the fixed box to sit just above the keyboard (d178).
+- Core, backward compatible, with tests (d113, d182): `RealtimeGameModule` (and `GameModule`, to stay symmetric) gets an optional `chatPeek?: boolean`. When on and the chat is closed, a message from another player shows as a small bubble above the chat button (sender name and text, two lines at most) that slides in from the right, stays about 4 s and slides out; a newer message replaces it. A tap opens the chat. It is not shown for your own messages, while the chat is open or while the board hides the chat (`useHideChat`). `prefers-reduced-motion`: no slide. The unread badge is unchanged. Games that do not set it are unchanged. Mine or Die turns it on and styles it in its dark chat theme.
 
 ## Out of scope
 
@@ -97,7 +98,7 @@ interface State {
 
 | Rule          | What                                                                                                                                                                                                                               |
 | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Walk          | Controls carry a move vector (x, y), each in -1..1, rounded to 1/8. The player moves at walk speed and collides with water, mountains, trees, the pit and (1B) mines. Belts carry the player (1B, d159). Players do not collide.   |
+| Walk          | Controls carry a move vector (x, y), each in -1..1, rounded to 1/8. The player moves at walk speed and collides with water, mountains, trees, the pit and (1B) mines. Belts carry the player (1B, d159). Players are solid (d184). |
 | Hand mining   | Action `work {x, y}` on an ore tile within 2.5 tiles. The player works on it: one ore every `handMineSeconds`. It repeats until the tile is empty, the inventory is full, the player moves, or the player starts other work (d179) |
 | Chopping      | `work` on a tree within 2.5 tiles. After `chopSeconds` the tree is gone: `woodPerTree` wood, plus one sapling with chance `saplingChance` (`ctx.random`, d26). The trees never come back by themselves (d15).                      |
 | Hand crafting | Action `craft {recipe, n}` adds up to n crafts to the end of the queue (d146, d176). Inputs leave the inventory at the tap or come from earlier crafts. See "Hand crafting queue" below.                                           |
@@ -118,6 +119,16 @@ Hand recipes in 1A (d97; more come in 1B and step 3; numbers in tuning):
 | gear       | 2 iron plate        | 1 gear       | 0.5     |
 | belt       | 1 plank + 1 gear    | 1 belt       | 0.5     |
 | mine       | 5 plank + 5 gear    | 1 mine       | 2       |
+
+### Players are solid (d184)
+
+- Each player has a round body of `playerRadius` 0.4 tiles (about one tile across). `tick` handles players in seat order, so the result is the same on every device.
+- You cannot walk through another player: a move that would enter another body stops at it and slides along it (the part of the move along the body is kept).
+- Walking into a player pushes them slowly (soft push): a small part of the blocked move is handed to the pushed player. You can shove, not run through.
+- Overlapping players (spawned together, or both walking in) drift apart over a few ticks. The separation per tick is capped. Two players on exactly the same spot are separated along a fixed axis by seat order.
+- A push or a drift never moves anyone into blocked terrain (water, mountain, tree, pit, mine). It goes through the same terrain collision as a walk; if it is blocked, it is dropped.
+- `predict` treats the other players as static bodies at their latest known positions. A player standing still next to someone at rest does not move.
+- No randomness, clock or I/O. The game `version` is 5 so an old host cannot run the old rules.
 
 ### Hand crafting queue (d146, changed by d176)
 
@@ -153,7 +164,9 @@ Buildings are carried items (d134): they are crafted by hand from their costs (d
 - Inventory (d104, d105, d134, d136). **Layout reference: the "After" half of [inventory-layout.webp](../mockups/inventory-layout.webp).** Item names in it are placeholders.
   - The hotbar of 5 sits at the bottom of the screen. It replaces the build bar of `mockups/phone.webp`: buildings are carried items.
   - The world view runs down to just above the hotbar.
-  - A small inventory button at the bottom right is drawn over the world view, so the world does not look cut off. It opens the sheet (2 rows of 5) over the world view, straight above the hotbar. While the sheet is open the button turns into Close (d136).
+  - A small inventory button at the bottom right is drawn over the world view, so the world does not look cut off. It opens the sheet (2 rows of 5) over the world view, straight above the hotbar. The button is an up arrow (chevron, "Open inventory"); while the sheet is open it is a down arrow ("Close inventory", d136, d183).
+  - Landscape (d183, phone height up to about 500 px): the hotbar, the chat button and the inventory button share one row at the bottom, the two buttons to the right of the hotbar, and the world fills the rest. No dark band under the world. The open sheet still fits. Safe-area insets are kept. Portrait is unchanged.
+  - Work highlight (d181, refines d178): the tile or tree a player works on is outlined in that player's palette colour, with a dark under-stroke so it reads on dark ground and ore. It still pulses.
   - A toggle on the right of the sheet switches between inventory and crafting. The crafting view lists every recipe with time and inputs; tap to queue one, hold to queue 10; recipes that cannot be made now, counting what the queue will produce, are muted (d175, replaces "only what can be made"). The queue is one horizontal row above the list; see "Hand crafting queue".
   - Touch on iOS (d178): during a round the page never scrolls or rubber-bands; the sheet's lists scroll inside themselves. Long press on the board, the hotbar and the sheet shows no text selection or callout; the chat input still can.
   - Hotbar taps (d155). **Sheet closed:** tapping a hotbar slot makes it the held item (highlighted); tapping the held slot again lets go. Holding is local to the device and sends nothing; actions that need an item name its slot (1B `place`, `sell`). **Sheet open:** tap an item to highlight it, then tap a slot to move it there (`move`, d105). Tap the highlighted item again to cancel. Closing the sheet keeps the held slot.
@@ -182,6 +195,7 @@ Factorio's base numbers as the starting point, adapted. Numbers only (CLAUDE.md,
 | `oreScarce/Normal/Rich` | 300 / 600 / 1,200 per tile        | Ours                                                |
 | `orePatchesPerRegion`   | 1 or 2 per kind per region        | Ours (about 6 per kind on the small map)            |
 | `reachTiles`            | 2.5 for work, 6 for building (1B) | Ours                                                |
+| `playerRadius`          | 0.4 tiles (d184)                  | Ours                                                |
 | `craftQueueMax`         | 10 groups (d176)                  | Ours                                                |
 | `craftHold`             | 10 crafts per hold (d176)         | Ours                                                |
 | Recipe times            | table above                       | Plate and brick 3.2 s, gear 0.5 s, burner drill 2 s |
@@ -205,6 +219,8 @@ Rules (call the definition directly):
 - Inventory changes while crafting: moving, merging and swapping items does not change the reserved inputs; a full inventory never destroys an output or a refund.
 - Move, merge and swap rules. Refusals: wrong seat, out of reach, bad slot, bad recipe.
 - Movement: `moveStep` stops at water, mountains, trees and the pit; `predict` over a list of samples equals the host's `tick` over the same samples (same function, same result).
+- Players are solid (d184): a player cannot walk through a standing player; two players walking head-on stop; overlapping players separate within a few ticks; a push never moves anyone into a blocked tile; `predict` equals `tick` for a lone player; standing next to a player at rest does not drift.
+- Chat peek (d182, React): with `chatPeek` on, another player's message shows the bubble; with it off, none; not for your own messages, not while the chat is open, not while `useHideChat(true)`; a tap opens the chat; the unread count still works; the bubble goes after about 4 s.
 - Board (React, jsdom): with the sheet closed a hotbar tap changes the held slot and sends nothing; with it open, tap then tap sends one `move`. Touch order: a second finger during a stick drag ends the stick and zooms; a touch on the hotbar never moves the stick; a short still touch is a tap. Tap picking: a tap on the top of a tree drawn over an ore tile picks the tree; a tap on bare ground picks the diamond.
 - Chat spot: in a round the chat button sits above the inventory button and does not overlap the hotbar or the button at 390 x 844.
 - Chat and keyboard (d168): with the sheet open the chat button is not in the accessibility tree and a tap on its spot reaches the sheet; on close it is back. With `visualViewport` mocked so the keyboard hides 300 px, the open sheet's bottom rises by 300 px, and drops back when the height returns. Opening the sheet blurs a focused input. The lift is measured against the real bottom of the fixed box (a probe), so a browser that already shrinks that box for the keyboard (iOS) gets no extra lift (d178).
@@ -235,4 +251,4 @@ Runtime (`createRealtimeTable`): required tests 2, 3 and 5 of `games/README.md` 
 - The craft queue holds 10 groups of any recipe, each with any count (d176). A hold on a recipe queues 10; there is no "craft all" button. "Cancel all" stays, because holding a group cancels only that group and what needs it.
 - A finished craft whose output does not fit waits at 100% until there is room. Nothing is dropped on the ground.
 - A cancel whose refund does not fit is refused ("Make room first"), not partly done.
-- Players do not collide with each other.
+- Players do collide with each other (d184, "Players are solid"). Not built: pushing a player through a belt or a mine, or any player-to-player action beyond the push.
