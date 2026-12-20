@@ -1,0 +1,472 @@
+/*
+ * Mine or Die's screen. Everything is prefixed `mod-`. The world is a canvas that runs down to just
+ * above the hotbar; the hotbar sits at the very bottom, the inventory button floats over the world
+ * at the bottom right, and the sheet opens straight above the hotbar (spec 1A, "Screen and
+ * controls"; layout from mockups/inventory-layout.webp and screen-corners.webp, "After").
+ *
+ * The numbers in the custom properties below are the ones in `layout.ts`; a test keeps them equal.
+ * Every tap target is at least 44 px. Colours are the Furnace Night plates of the mockups; brass
+ * is only the focus ring (docs/design.md).
+ */
+.mod {
+  --mod-hotbar: 64px;
+  --mod-btn-h: 44px;
+  --mod-btn-w: 48px;
+  --mod-ink: #f2efe6;
+  --mod-plate: #23252b;
+  --mod-plate-edge: #34373f;
+  --mod-panel: #1f2126;
+  --mod-panel-edge: #30333a;
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  background: #2b2825;
+  color: var(--mod-ink);
+  font-family: var(--font-ui, system-ui, sans-serif);
+}
+
+.mod button {
+  font: inherit;
+  color: inherit;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.mod button:focus-visible {
+  outline: 3px solid var(--brass, #e0ab45);
+  outline-offset: 2px;
+}
+
+/* The world: down to just above the hotbar. */
+.mod-world {
+  position: absolute;
+  inset: 0 0 calc(var(--mod-hotbar) + env(safe-area-inset-bottom, 0px)) 0;
+  overflow: hidden;
+}
+
+.mod-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* The art's dark edge, on top of the canvas and out of the way of touches. */
+.mod-vignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse 72% 72% at 50% 52%, transparent 45%, rgb(0 0 0 / 0.55));
+}
+
+/* Names over the heads: a dark pill, the player's colour inside. */
+.mod-tags {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.mod-tag {
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 1px 9px;
+  border-radius: 999px;
+  background: rgb(12 11 10 / 0.88);
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 20px;
+  white-space: nowrap;
+  will-change: transform;
+}
+
+/* The floating stick under the left thumb. */
+.mod-stick {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 128px;
+  height: 128px;
+  border-radius: 50%;
+  border: 2px solid rgb(242 239 230 / 0.45);
+  background: rgb(242 239 230 / 0.08);
+  pointer-events: none;
+}
+
+.mod-stick[hidden] {
+  display: none;
+}
+
+.mod-knob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 52px;
+  height: 52px;
+  margin: -26px 0 0 -26px;
+  border-radius: 50%;
+  background: rgb(242 239 230 / 0.35);
+  border: 2px solid rgb(242 239 230 / 0.6);
+}
+
+/* The hotbar, at the very bottom. */
+.mod-hotbar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: calc(var(--mod-hotbar) + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px max(8px, env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom, 0px))
+    max(8px, env(safe-area-inset-left));
+  background: linear-gradient(#1f2126, #16171a);
+  border-top: 2px solid var(--mod-panel-edge);
+  touch-action: none;
+}
+
+/* A slot of the hotbar or the sheet. */
+.mod-slot {
+  position: relative;
+  flex: 1 1 0;
+  max-width: 64px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--mod-plate-edge);
+  border-radius: 8px;
+  background: var(--mod-plate);
+  cursor: pointer;
+}
+
+.mod-slot:active {
+  transform: translateY(1px);
+}
+
+/* Held in the hand (sheet closed): a solid cream ring and a small lift. */
+.mod-slot[data-held] {
+  border-color: var(--mod-ink);
+  box-shadow: inset 0 0 0 2px var(--mod-ink);
+  transform: translateY(-2px);
+}
+
+/* The source of a move (sheet open): a dashed ring, so it is not the same signal as held. */
+.mod-slot[data-picked] {
+  border: 2px dashed var(--mod-ink);
+  background: #30333b;
+}
+
+.mod-icon {
+  width: 36px;
+  height: 36px;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.mod-glyph {
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.mod-count {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: rgb(12 11 10 / 0.88);
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 18px;
+}
+
+/* The number of the key, for a keyboard (never the only way to know a slot). */
+.mod-key {
+  display: none;
+  position: absolute;
+  left: 4px;
+  top: 2px;
+  font-size: 14px;
+  font-weight: 800;
+  opacity: 0.7;
+}
+
+@media (pointer: fine) {
+  .mod-key {
+    display: block;
+  }
+}
+
+/* Above the hotbar, over the world: the note, the button, the sheet. */
+.mod-dock {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--mod-hotbar) + env(safe-area-inset-bottom, 0px) + var(--mod-kb, 0px));
+  display: flex;
+  flex-direction: column;
+  pointer-events: none;
+}
+
+.mod-note {
+  align-self: center;
+  max-width: calc(100% - 2 * (var(--mod-btn-w) + 24px));
+  text-align: center;
+}
+
+.mod-note span {
+  display: inline-block;
+  padding: 8px 14px;
+  border-radius: 14px;
+  background: rgb(12 11 10 / 0.9);
+  border: 1px solid var(--mod-plate-edge);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.mod-btnrow {
+  display: flex;
+  justify-content: flex-end;
+  padding-right: max(8px, env(safe-area-inset-right));
+}
+
+.mod-invbtn {
+  pointer-events: auto;
+  min-width: var(--mod-btn-w);
+  height: var(--mod-btn-h);
+  padding: 0 12px;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--mod-plate-edge);
+  border-radius: 10px 10px 0 0;
+  background: var(--mod-plate);
+  font-size: 16px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.mod-invbtn[data-open] {
+  background: var(--mod-panel);
+  border-color: var(--mod-panel-edge);
+  border-bottom-color: var(--mod-panel);
+}
+
+.mod-sheet {
+  pointer-events: auto;
+  align-self: center;
+  width: min(480px, 100%);
+  display: grid;
+  grid-template-columns: 1fr 56px;
+  gap: 8px;
+  padding: 8px max(8px, env(safe-area-inset-right)) 8px max(8px, env(safe-area-inset-left));
+  background: var(--mod-panel);
+  border: 2px solid var(--mod-panel-edge);
+  border-bottom: 0;
+  border-radius: 12px 12px 0 0;
+  touch-action: none;
+}
+
+.mod-sheet-main {
+  min-height: 108px;
+  min-width: 0;
+}
+
+.mod-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 4px;
+}
+
+.mod-grid .mod-slot {
+  max-width: none;
+  aspect-ratio: 1;
+  min-height: 48px;
+}
+
+.mod-tabs {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: grid;
+  grid-template-rows: 1fr 1fr;
+  gap: 4px;
+}
+
+.mod-tab {
+  min-height: 44px;
+  padding: 0 4px;
+  border: 2px solid var(--mod-plate-edge);
+  border-radius: 8px;
+  background: var(--mod-plate);
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.mod-tab[aria-pressed="true"] {
+  background: repeating-linear-gradient(135deg, #30333b 0 6px, #2a2d34 6px 12px);
+  border-color: var(--mod-ink);
+}
+
+/* The crafting view: the queue on top, what can be made below, scrolling if it is long. */
+.mod-craft {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 216px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+
+.mod-queue {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 6px;
+  border: 2px solid var(--mod-plate-edge);
+  border-radius: 8px;
+  background: #181a1e;
+}
+
+.mod-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  flex: 1 1 140px;
+}
+
+.mod-chip {
+  position: relative;
+  padding: 2px 8px 6px;
+  border: 2px solid var(--mod-plate-edge);
+  border-radius: 8px;
+  background: var(--mod-plate);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.mod-chip[data-running] {
+  border-color: var(--mod-ink);
+}
+
+.mod-bar {
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  bottom: 2px;
+  height: 4px;
+  border-radius: 2px;
+  background: rgb(0 0 0 / 0.5);
+  overflow: hidden;
+}
+
+.mod-bar i {
+  display: block;
+  height: 100%;
+  background: #ffd36a;
+}
+
+.mod-wait {
+  flex: 1 0 100%;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 800;
+  color: #ffd36a;
+}
+
+.mod-cancel {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 2px solid var(--mod-plate-edge);
+  border-radius: 8px;
+  background: var(--mod-plate);
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.mod-recipes {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mod-recipe {
+  width: 100%;
+  min-height: 52px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  border: 2px solid var(--mod-plate-edge);
+  border-radius: 8px;
+  background: var(--mod-plate);
+  text-align: left;
+  cursor: pointer;
+}
+
+.mod-recipe:active {
+  transform: translateY(1px);
+}
+
+.mod-recipe-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.mod-recipe-name {
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.mod-time {
+  margin-left: 8px;
+  font-size: 14px;
+  font-weight: 700;
+  opacity: 0.7;
+}
+
+.mod-recipe-in {
+  font-size: 14px;
+  opacity: 0.8;
+}
+
+.mod-empty {
+  margin: 0;
+  padding: 12px 4px;
+  font-size: 16px;
+  opacity: 0.8;
+}
+
+/* A little more room on a laptop: the hotbar is a bar of its own, not edge to edge. */
+@media (min-width: 560px) {
+  .mod-hotbar {
+    left: 50%;
+    right: auto;
+    width: 400px;
+    transform: translateX(-50%);
+    border: 2px solid var(--mod-panel-edge);
+    border-bottom: 0;
+    border-radius: 12px 12px 0 0;
+  }
+}

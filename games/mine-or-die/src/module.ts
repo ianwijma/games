@@ -1,5 +1,6 @@
 import type { RealtimeGameModule } from "@games/react";
 import { Board } from "./Board";
+import { CHAT_LIFT } from "./client/layout";
 import { game } from "./game";
 import { PALETTE } from "./palette";
 import type { Action, Config, Controls, Event, Scratch, Snapshot, State } from "./types";
@@ -28,5 +29,7 @@ export const mineOrDie: RealtimeGameModule<
     minPlayers: () => 1,
   },
   seatColours: PALETTE,
+  // The chat's closed button sits above the inventory button, clear of the hotbar (d166).
+  chatLift: CHAT_LIFT,
   createWorker: () => new Worker(new URL("./worker.ts", import.meta.url), { type: "module" }),
 };

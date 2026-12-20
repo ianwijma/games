@@ -1,0 +1,383 @@
+/**
+ * The frame: culled isometric tiles, then everything that stands up, back to front by `x + y`,
+ * then outlines for players hidden behind something tall. All pictures are cached sprites
+ * (`art/sprites.ts`); the loop paints no shapes except the work bar.
+ *
+ * `draw` also works without a 2D context (tests): it still builds the list of what is on screen,
+ * so name labels and tap picking see the same frame.
+ */
+import { H } from "../art/draw";
+import type { Sprite, Sprites, TreeKind } from "../art/sprites";
+import { GROUND_BACK, shadeOf } from "../art/terrain";
+import type { OreKind } from "../art/things";
+import { GROUND, MOUNTAIN, WATER } from "../gen";
+import type { WorldView } from "../world";
+import { toScreen, toTile, type View } from "./geometry";
+import type { Pickable, PickKind } from "./pick";
+import { createTileReader, type TileView } from "./terrain";
+
+/** A player as the renderer needs them. */
+export interface ScenePlayer {
+  seat: number;
+  x: number;
+  y: number;
+  face: 0 | 1 | 2 | 3;
+  working: boolean;
+  /** Job progress 0 to 1, drawn as a thin bar under the feet while working. */
+  progress: number;
+  colour: string;
+}
+
+/** Where a player's name goes: the point over the head, in the world view's px. */
+export interface Label {
+  seat: number;
+  x: number;
+  y: number;
+  /** On screen at all. */
+  visible: boolean;
+  /** Hidden behind something tall (their outline is drawn). */
+  hidden: boolean;
+}
+
+export interface Frame {
+  labels: Label[];
+}
+
+export interface Renderer {
+  /** Fits the canvas to its box; returns the size in CSS px. */
+  resize(): { w: number; h: number };
+  draw(world: WorldView, view: View, players: readonly ScenePlayer[]): Frame;
+  /** What the last frame drew that a tap can land on, back to front. */
+  pickables(): readonly Pickable[];
+}
+
+const ORE_KINDS: readonly OreKind[] = ["i", "c", "k", "s"];
+/** How far a sprite reaches above and below its tile's corner, px at zoom 1, for culling. */
+const REACH_UP = 120;
+const REACH_DOWN = 44;
+const REACH_SIDE = 40;
+/** The hash buckets rock sprites are cached by: the mockup's smooth values, in three or two steps. */
+const bucket3 = (h: number): number => (h < 1 / 3 ? 1 / 6 : h < 2 / 3 ? 0.5 : 5 / 6);
+const bucket2 = (h: number): number => (h < 0.5 ? 0.25 : 0.75);
+
+interface Item {
+  /** Depth: `x + y` of where the thing stands. */
+  k: number;
+  /** Ties: the mountain first, then what stands near it. */
+  pri: number;
+  x: number;
+  sprite: Sprite | null;
+  /** The screen point the sprite's anchor sits on, and the draw scale (zoom x its own size). */
+  sx: number;
+  sy: number;
+  zs: number;
+  tall: boolean;
+  kind: PickKind | "player";
+  tx: number;
+  ty: number;
+  /** Index into the players, for "player". */
+  who: number;
+}
+
+export function createRenderer(canvas: HTMLCanvasElement, sprites: Sprites): Renderer {
+  const ctx = canvas.getContext("2d");
+  const reader = createTileReader();
+  const tile: TileView = { ground: GROUND, ore: 0, tree: false, stump: false };
+  let dpr = 1;
+  let w = 0;
+  let h = 0;
+  let picks: Pickable[] = [];
+  let scratch: HTMLCanvasElement | null = null;
+
+  const resize = (): { w: number; h: number } => {
+    const box = canvas.getBoundingClientRect();
+    dpr = typeof window !== "undefined" ? Math.max(1, window.devicePixelRatio || 1) : 1;
+    w = Math.max(1, Math.round(box.width));
+    h = Math.max(1, Math.round(box.height));
+    const bw = Math.round(w * dpr);
+    const bh = Math.round(h * dpr);
+    if (canvas.width !== bw || canvas.height !== bh) {
+      canvas.width = bw;
+      canvas.height = bh;
+    }
+    return { w, h };
+  };
+
+  const put = (c: CanvasRenderingContext2D, s: Sprite, sx: number, sy: number, zs: number) => {
+    c.drawImage(s.canvas, sx - s.ax * zs, sy - s.ay * zs, s.w * zs, s.h * zs);
+  };
+
+  function draw(world: WorldView, view: View, players: readonly ScenePlayer[]): Frame {
+    reader.begin(world);
+    const z = view.zoom;
+    const c = ctx;
+    if (c) {
+      c.setTransform(dpr, 0, 0, dpr, 0, 0);
+      c.fillStyle = GROUND_BACK;
+      c.fillRect(0, 0, view.w, view.h);
+    }
+
+    // The tiles the view can touch: the screen's corners, grown by how far sprites reach.
+    const corners = [
+      toTile(view, -REACH_SIDE * z, -REACH_UP * z),
+      toTile(view, view.w + REACH_SIDE * z, -REACH_UP * z),
+      toTile(view, -REACH_SIDE * z, view.h + REACH_DOWN * z),
+      toTile(view, view.w + REACH_SIDE * z, view.h + REACH_DOWN * z),
+    ];
+    const x0 = Math.floor(Math.min(...corners.map((p) => p.x)));
+    const x1 = Math.ceil(Math.max(...corners.map((p) => p.x)));
+    const y0 = Math.floor(Math.min(...corners.map((p) => p.y)));
+    const y1 = Math.ceil(Math.max(...corners.map((p) => p.y)));
+
+    const items: Item[] = [];
+    const add = (
+      kind: Item["kind"],
+      k: number,
+      pri: number,
+      x: number,
+      sprite: Sprite | null,
+      at: { x: number; y: number },
+      zs: number,
+      tall: boolean,
+      tx: number,
+      ty: number,
+      who = -1,
+    ) => {
+      items.push({ k, pri, x, sprite, sx: at.x, sy: at.y, zs, tall, kind, tx, ty, who });
+    };
+
+    const pitSide = 3;
+    const pitCorner = reader.pit;
+
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) {
+        const o = toScreen(view, x, y);
+        if (
+          o.x < -REACH_SIDE * z ||
+          o.x > view.w + REACH_SIDE * z ||
+          o.y < -REACH_DOWN * z ||
+          o.y > view.h + REACH_UP * z
+        ) {
+          continue;
+        }
+        reader.tile(x, y, tile);
+        const g = tile.ground;
+        if (g === MOUNTAIN) {
+          const top = reader.top(x, y);
+          const level = reader.level(x, y);
+          const shade = bucket3(H(x, y, 3));
+          const faceS = top - reader.top(x, y + 1);
+          const faceE = top - reader.top(x + 1, y);
+          if (faceS > 0) {
+            const at = toScreen(view, x, y, top - faceS);
+            add("rock", x + y, 0, x, sprites.rockFace("S", faceS, shade), at, z, true, x, y);
+          }
+          if (faceE > 0) {
+            const at = toScreen(view, x, y, top - faceE);
+            add("rock", x + y, 0, x, sprites.rockFace("E", faceE, shade), at, z, true, x, y);
+          }
+          const cap = sprites.rockCap({
+            level,
+            peak: bucket3(H(x, y, 42)),
+            ax: bucket2(H(x, y, 43)),
+            ay: bucket2(H(x, y, 44)),
+            shade,
+          });
+          add("rock", x + y, 0, x, cap, toScreen(view, x, y, top), z, true, x, y);
+          continue;
+        }
+        const hh = H(x, y, 3);
+        if (g === WATER) {
+          const shallow =
+            reader.ground(x - 1, y) === GROUND ||
+            reader.ground(x + 1, y) === GROUND ||
+            reader.ground(x, y - 1) === GROUND ||
+            reader.ground(x, y + 1) === GROUND;
+          const s = sprites.water({ shallow, variant: hh <= 0.5 ? 0 : hh < 0.6 ? 1 : 2 });
+          if (c && s) put(c, s, o.x, o.y, z);
+          continue;
+        }
+        const kind = tile.ore > 0 ? (ORE_KINDS[tile.ore - 1] as OreKind) : "l";
+        const s = sprites.ground({
+          kind,
+          shade: shadeOf(hh),
+          blot: hh > 0.82,
+          bankS: reader.ground(x, y + 1) === WATER,
+          bankE: reader.ground(x + 1, y) === WATER,
+          speck: Math.floor(H(x, y, 19) * 4),
+        });
+        if (c && s) put(c, s, o.x, o.y, z);
+        if (tile.ore > 0 && H(x, y, 11) < 0.5) {
+          const jx = (H(x, y, 12) - 0.5) * 0.5;
+          const jy = (H(x, y, 13) - 0.5) * 0.5;
+          const at = toScreen(view, x + 0.5 + jx, y + 0.5 + jy);
+          at.y += 4 * z;
+          add("ore", x + y + 0.5 + jx + jy, 1, x, sprites.ore(kind as OreKind), at, z, false, x, y);
+        } else if (tile.tree || tile.stump) {
+          const jx = (H(x, y, 6) - 0.5) * 0.6;
+          const jy = (H(x, y, 7) - 0.5) * 0.6;
+          const at = toScreen(view, x + 0.5 + jx, y + 0.5 + jy);
+          const k = x + y + 1 + jx + jy;
+          if (tile.stump) {
+            add("stump", k, 1, x, sprites.stump(), at, z, false, x, y);
+          } else {
+            const th = H(x, y, 10);
+            const leaf = `leaf${Math.min(3, Math.floor(th * 11))}` as TreeKind;
+            const kindOf: TreeKind = th > 0.7 ? "pine" : th > 0.35 ? "pine-small" : leaf;
+            const size = 0.85 + H(x, y, 9) * 0.35;
+            add("tree", k, 1, x, sprites.tree(kindOf), at, z * size, true, x, y);
+          }
+        }
+      }
+    }
+
+    // The pit: one sprite over nine tiles, with its glow and the shadow of its rim on the ground.
+    const pitAt = toScreen(view, pitCorner.x, pitCorner.y);
+    if (
+      pitAt.x > -90 * z - REACH_SIDE &&
+      pitAt.x < view.w + 90 * z + REACH_SIDE &&
+      pitAt.y > -REACH_DOWN * z - 90 * z &&
+      pitAt.y < view.h + 20 * z
+    ) {
+      const centre = toScreen(view, pitCorner.x + pitSide / 2, pitCorner.y + pitSide / 2);
+      const glow = sprites.pitGlow();
+      const shadow = sprites.pitShadow();
+      if (c && glow) put(c, glow, centre.x, centre.y, z);
+      if (c && shadow) put(c, shadow, pitAt.x, pitAt.y, z);
+      add(
+        "pit",
+        pitCorner.x + pitCorner.y + pitSide,
+        1,
+        pitCorner.x,
+        sprites.pit(),
+        pitAt,
+        z,
+        true,
+        pitCorner.x + 1,
+        pitCorner.y + 1,
+      );
+    }
+
+    for (let i = 0; i < players.length; i++) {
+      const p = players[i] as ScenePlayer;
+      add(
+        "player",
+        p.x + p.y,
+        1,
+        p.x,
+        sprites.figure(p.colour, p.face, p.working),
+        toScreen(view, p.x, p.y),
+        z,
+        false,
+        Math.floor(p.x),
+        Math.floor(p.y),
+        i,
+      );
+    }
+
+    items.sort((a, b) => a.k - b.k || a.pri - b.pri || a.x - b.x);
+
+    // Who stands behind something tall that is drawn after them.
+    const hiddenBy: Item[][] = players.map(() => []);
+    const boxOf = (it: Item) =>
+      it.sprite
+        ? {
+            x0: it.sx - it.sprite.ax * it.zs,
+            y0: it.sy - it.sprite.ay * it.zs,
+            x1: it.sx - it.sprite.ax * it.zs + it.sprite.w * it.zs,
+            y1: it.sy - it.sprite.ay * it.zs + it.sprite.h * it.zs,
+          }
+        : null;
+    for (let i = 0; i < items.length; i++) {
+      const a = items[i] as Item;
+      if (a.kind !== "player") continue;
+      const ab = boxOf(a);
+      if (!ab) continue;
+      for (let j = i + 1; j < items.length; j++) {
+        const b = items[j] as Item;
+        if (!b.tall) continue;
+        const bb = boxOf(b);
+        if (bb && bb.x0 < ab.x1 && bb.x1 > ab.x0 && bb.y0 < ab.y1 && bb.y1 > ab.y0) {
+          (hiddenBy[a.who] as Item[]).push(b);
+        }
+      }
+    }
+
+    const nextPicks: Pickable[] = [];
+    for (const it of items) {
+      if (!it.sprite) continue;
+      if (c) put(c, it.sprite, it.sx, it.sy, it.zs);
+      if (it.kind !== "player") {
+        nextPicks.push({
+          kind: it.kind,
+          tx: it.tx,
+          ty: it.ty,
+          x: it.sx - it.sprite.ax * it.zs,
+          y: it.sy - it.sprite.ay * it.zs,
+          zs: it.zs,
+          sprite: it.sprite,
+        });
+      }
+    }
+    picks = nextPicks;
+
+    const labels: Label[] = [];
+    for (let i = 0; i < players.length; i++) {
+      const p = players[i] as ScenePlayer;
+      const at = toScreen(view, p.x, p.y);
+      const hidden = (hiddenBy[i] as Item[]).length > 0;
+      if (c && hidden) drawOutline(c, p, at, hiddenBy[i] as Item[], z);
+      if (c && p.working && p.progress > 0) {
+        const bw = 30;
+        const bx = at.x - bw / 2;
+        const by = at.y + 7 * z;
+        c.fillStyle = "rgba(12,11,10,0.85)";
+        c.fillRect(bx - 1, by - 1, bw + 2, 6);
+        c.fillStyle = "#ffd36a";
+        c.fillRect(bx, by, bw * Math.min(1, p.progress), 4);
+      }
+      labels.push({
+        seat: p.seat,
+        x: at.x,
+        y: at.y - 52 * z,
+        visible: at.x > -60 && at.x < view.w + 60 && at.y > -20 && at.y < view.h + 160,
+        hidden,
+      });
+    }
+    return { labels };
+  }
+
+  /** The player's outline, only where a tall thing is drawn over them. */
+  function drawOutline(
+    c: CanvasRenderingContext2D,
+    p: ScenePlayer,
+    at: { x: number; y: number },
+    over: readonly Item[],
+    z: number,
+  ): void {
+    const sil = sprites.outline(p.colour, p.face, p.working);
+    if (!sil) return;
+    const bx = Math.floor(at.x - sil.ax * z);
+    const by = Math.floor(at.y - sil.ay * z);
+    const bw = Math.ceil(sil.w * z) + 2;
+    const bh = Math.ceil(sil.h * z) + 2;
+    scratch ??= document.createElement("canvas");
+    scratch.width = Math.ceil(bw * dpr);
+    scratch.height = Math.ceil(bh * dpr);
+    const s = scratch.getContext("2d");
+    if (!s) return;
+    s.setTransform(dpr, 0, 0, dpr, -bx * dpr, -by * dpr);
+    // What covers the player, then the outline only where that is.
+    for (const it of over) if (it.sprite) put(s, it.sprite, it.sx, it.sy, it.zs);
+    s.globalCompositeOperation = "source-in";
+    put(s, sil, at.x, at.y, z);
+    s.globalCompositeOperation = "source-over";
+    c.drawImage(scratch, bx, by, bw, bh);
+  }
+
+  return {
+    resize,
+    draw,
+    pickables: () => picks,
+  };
+}

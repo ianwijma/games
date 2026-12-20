@@ -1,21 +1,385 @@
 "use client";
 /**
- * A minimal stub: a full-screen element. Part C (slice 1A, client) replaces it with the canvas
- * renderer, the input module and the inventory UI.
+ * Mine or Die's screen (spec 1A, "Screen and controls"): a canvas for the world, down to just above
+ * the hotbar; the hotbar, the inventory button and the sheet as plain buttons over it; one input
+ * module that owns every touch on the world.
+ *
+ * Wiring: gestures and keys -> `handle.setControls` (held movement) and `handle.act` (one-off
+ * actions; a refusal is shown as a short note). Each animation frame: `handle.frame()` -> the
+ * players -> the renderer; names are DOM labels moved by transform. The sheet and the hotbar
+ * re-render only when your inventory or queue changes.
  */
+import { useHideChat } from "@games/react";
 import type { RealtimeBoardProps } from "@games/realtime";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { sharedSprites } from "./art/shared";
+import {
+  type Camera,
+  clampZoom,
+  follow,
+  screenToMove,
+  type View,
+  ZOOM_DEFAULT,
+} from "./client/geometry";
+import { bindGestures, createGestures, type GestureHost, STICK_RADIUS } from "./client/gestures";
+import { keyMove, MOVE_KEYS, typing } from "./client/keys";
+import { type Mine, mineKey, mineOf, readMine, readPlayers } from "./client/model";
+import { actionFor, pickAt } from "./client/pick";
+import { createRenderer } from "./client/render";
+import {
+  INITIAL_UI,
+  reconcile,
+  type SheetTab,
+  setOpen,
+  setTab,
+  slotTap,
+  type UiState,
+} from "./client/slots";
+import { Hotbar, InventoryButton, Note, Sheet, useBlurOnOpen } from "./client/Ui";
+import "./client/mine-or-die.css";
+import { pitCentre } from "./gen";
+import { seatColour } from "./palette";
 import type { Action, Config, Controls, Event, Snapshot, State } from "./types";
 
 export type BoardProps = RealtimeBoardProps<State, Controls, Action, Config, Snapshot, Event>;
 
-export function Board(_props: BoardProps) {
+/** How long a refusal stays on screen. */
+const NOTE_MS = 2600;
+
+const enabledOf = (p: BoardProps): boolean => p.view.inputEnabled && p.view.seat !== null;
+
+export function Board(props: BoardProps) {
+  const { view, players } = props;
+  const propsRef = useRef(props);
+  propsRef.current = props;
+
+  const rootRef = useRef<HTMLDivElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const dockRef = useRef<HTMLDivElement>(null);
+  const ringRef = useRef<HTMLDivElement>(null);
+  const knobRef = useRef<HTMLDivElement>(null);
+  const tagRefs = useRef<(HTMLDivElement | null)[]>([]);
+
+  const [ui, setUiState] = useState<UiState>(INITIAL_UI);
+  const uiRef = useRef(ui);
+  const setUi = useCallback((next: UiState) => {
+    uiRef.current = next;
+    setUiState(next);
+  }, []);
+
+  const [mine, setMineState] = useState<Mine | null>(() => mineOf(view.game, view.seat, undefined));
+  const mineRef = useRef(mine);
+  const setMine = useCallback((m: Mine | null) => {
+    mineRef.current = m;
+    setMineState(m);
+  }, []);
+
+  const [note, setNote] = useState<string | null>(null);
+  const noteTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const showNote = useCallback((text: string) => {
+    setNote(text);
+    if (noteTimer.current) clearTimeout(noteTimer.current);
+    noteTimer.current = setTimeout(() => setNote(null), NOTE_MS);
+  }, []);
+  useEffect(
+    () => () => {
+      if (noteTimer.current) clearTimeout(noteTimer.current);
+    },
+    [],
+  );
+
+  /** Sends a one-off action; a refusal comes back as a note. */
+  const run = useCallback(
+    (action: Action) => {
+      const p = propsRef.current;
+      if (!enabledOf(p)) return;
+      p.handle.act(action).then(
+        (ans) => {
+          if (ans.outcome === "refused") showNote(ans.message ?? "Not now.");
+        },
+        () => {},
+      );
+    },
+    [showNote],
+  );
+
+  const tapSlot = useCallback(
+    (i: number) => {
+      const r = slotTap(uiRef.current, i, mineRef.current?.inv ?? []);
+      if (r.ui !== uiRef.current) setUi(r.ui);
+      if (r.send) run(r.send);
+    },
+    [run, setUi],
+  );
+  const toggle = useCallback(() => setUi(setOpen(uiRef.current, !uiRef.current.open)), [setUi]);
+  const close = useCallback(() => {
+    if (uiRef.current.open) setUi(setOpen(uiRef.current, false));
+  }, [setUi]);
+  const onTab = useCallback((t: SheetTab) => setUi(setTab(uiRef.current, t)), [setUi]);
+  const onCraft = useCallback((recipe: string) => run({ type: "craft", recipe }), [run]);
+  const onCancel = useCallback(() => run({ type: "cancelCraft" }), [run]);
+
+  // The effect below lives for the board's whole life and calls these through a ref.
+  const api = useRef({ run, tapSlot, toggle, close, showNote, setMine, setUi });
+  api.current = { run, tapSlot, toggle, close, showNote, setMine, setUi };
+
+  // A held or highlighted slot that has been emptied is let go.
+  useEffect(() => {
+    if (!mine) return;
+    const next = reconcile(uiRef.current, mine.inv);
+    if (next !== uiRef.current) setUi(next);
+  }, [mine, setUi]);
+
+  // The chat button sits where the open sheet goes: hide the shell's chat while it is open (d168).
+  useHideChat(ui.open);
+  // Opening the sheet closes the on-screen keyboard.
+  useBlurOnOpen(ui.open);
+
+  // The sheet hugs the bottom and rises by the height the keyboard hides (as the chat sheet does).
+  useEffect(() => {
+    const dock = dockRef.current;
+    const viewport = typeof window === "undefined" ? undefined : window.visualViewport;
+    if (!dock) return;
+    if (!ui.open || !viewport) {
+      dock.style.setProperty("--mod-kb", "0px");
+      return;
+    }
+    const place = () => {
+      const hidden = Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop);
+      dock.style.setProperty("--mod-kb", `${Math.round(hidden)}px`);
+    };
+    place();
+    viewport.addEventListener("resize", place);
+    viewport.addEventListener("scroll", place);
+    return () => {
+      viewport.removeEventListener("resize", place);
+      viewport.removeEventListener("scroll", place);
+      dock.style.setProperty("--mod-kb", "0px");
+    };
+  }, [ui.open]);
+
+  // The loop, the renderer and the input. Lives as long as the board.
+  useEffect(() => {
+    const root = rootRef.current;
+    const canvas = canvasRef.current;
+    if (!root || !canvas) return;
+    const renderer = createRenderer(canvas, sharedSprites());
+    const cam: Camera = { x: 0, y: 0, zoom: ZOOM_DEFAULT };
+    let camReady = false;
+    let size = renderer.resize();
+    let lastView: View = { ...cam, w: size.w, h: size.h };
+    let world: State | null = null;
+    let raf = 0;
+    let lastAt = 0;
+    let mineShown = mineKey(mineRef.current);
+    const motion = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+
+    // Held movement: keys win over the stick; only changes are sent.
+    const keys = new Set<string>();
+    const stick = { x: 0, y: 0 };
+    let sent = { x: 0, y: 0 };
+    const sendControls = (): void => {
+      let m = { x: 0, y: 0 };
+      if (enabledOf(propsRef.current)) {
+        const k = keyMove(keys);
+        m = k.x !== 0 || k.y !== 0 ? k : stick;
+      }
+      if (m.x === sent.x && m.y === sent.y) return;
+      sent = { x: m.x, y: m.y };
+      propsRef.current.handle.setControls({ x: m.x, y: m.y });
+    };
+    const neutral = (): void => {
+      keys.clear();
+      stick.x = 0;
+      stick.y = 0;
+      gestures.reset();
+      sendControls();
+    };
+
+    const tapWorld = (px: number, py: number): void => {
+      if (!world) return;
+      const pick = pickAt(renderer.pickables(), lastView, px, py);
+      const action = actionFor(world, pick);
+      if (action) api.current.run(action);
+    };
+
+    const host: GestureHost = {
+      stick(s) {
+        const ring = ringRef.current;
+        const knob = knobRef.current;
+        if (ring && knob) {
+          ring.hidden = s === null;
+          if (s) {
+            ring.style.transform = `translate(${s.ox - STICK_RADIUS}px, ${s.oy - STICK_RADIUS}px)`;
+            const dx = s.px - s.ox;
+            const dy = s.py - s.oy;
+            const len = Math.hypot(dx, dy);
+            const k = len > STICK_RADIUS ? STICK_RADIUS / len : 1;
+            knob.style.transform = `translate(${dx * k}px, ${dy * k}px)`;
+          }
+        }
+        const m = s ? screenToMove(s.x, s.y) : { x: 0, y: 0 };
+        stick.x = m.x;
+        stick.y = m.y;
+        sendControls();
+      },
+      tap(x, y) {
+        const box = canvas.getBoundingClientRect();
+        tapWorld(x - box.left, y - box.top);
+      },
+      pinch(factor) {
+        cam.zoom = clampZoom(cam.zoom * factor);
+      },
+    };
+    const gestures = createGestures(host);
+    const unbind = bindGestures(root, gestures);
+
+    const onWheel = (e: WheelEvent): void => {
+      if (e.target instanceof Element && e.target.closest("[data-control]")) return;
+      e.preventDefault();
+      cam.zoom = clampZoom(cam.zoom * Math.exp(-e.deltaY * 0.0015));
+    };
+    root.addEventListener("wheel", onWheel, { passive: false });
+
+    const onKeyDown = (e: KeyboardEvent): void => {
+      if (e.ctrlKey || e.metaKey || e.altKey || typing(e.target)) return;
+      if (MOVE_KEYS.has(e.code)) {
+        e.preventDefault();
+        keys.add(e.code);
+        sendControls();
+        return;
+      }
+      if (e.repeat) return;
+      if (e.code === "KeyE") api.current.toggle();
+      else if (e.code === "Escape") api.current.close();
+      else if (/^Digit[1-5]$/.test(e.code)) api.current.tapSlot(Number(e.code.slice(5)) - 1);
+    };
+    const onKeyUp = (e: KeyboardEvent): void => {
+      if (keys.delete(e.code)) sendControls();
+    };
+    const onVisibility = (): void => {
+      if (document.visibilityState === "hidden") neutral();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keyup", onKeyUp);
+    window.addEventListener("blur", neutral);
+    document.addEventListener("visibilitychange", onVisibility);
+
+    const refit = (): void => {
+      size = renderer.resize();
+    };
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(refit);
+    observer?.observe(canvas);
+    window.addEventListener("resize", refit);
+
+    const loop = (now: number): void => {
+      raf = requestAnimationFrame(loop);
+      const p = propsRef.current;
+      const frame = p.handle.frame();
+      const dt = lastAt === 0 ? 16 : Math.min(100, now - lastAt);
+      lastAt = now;
+      if (frame.restored) {
+        // A new round or a restored game: the camera jumps, and the runtime forgot what we held.
+        camReady = false;
+        sent = { x: 0, y: 0 };
+        sendControls();
+      }
+      const game = frame.game;
+      if (!game) return;
+      world = game.game;
+      const seat = p.view.seat;
+      const myId = seat === null ? undefined : game.seats[seat];
+      for (const fe of frame.events) {
+        if (fe.event.t === "note" && fe.event.p === myId) api.current.showNote(fe.event.text);
+      }
+      if (!enabledOf(p) && (sent.x !== 0 || sent.y !== 0)) sendControls();
+
+      const scene = readPlayers(frame, seat);
+      const mine = scene.find((s) => s.seat === seat);
+      const centre = pitCentre(game.game.settings.side) + 0.5;
+      const target = mine ?? scene[0] ?? { x: centre, y: centre };
+      if (!camReady) {
+        cam.x = target.x;
+        cam.y = target.y;
+        camReady = true;
+      } else {
+        follow(cam, target, dt, { reducedMotion: motion?.matches === true });
+      }
+      lastView = { x: cam.x, y: cam.y, zoom: cam.zoom, w: size.w, h: size.h };
+      const out = renderer.draw(game.game, lastView, scene);
+      for (const l of out.labels) {
+        const el = tagRefs.current[l.seat];
+        if (!el) continue;
+        el.style.display = l.visible ? "" : "none";
+        el.style.transform = `translate(${l.x.toFixed(1)}px, ${l.y.toFixed(1)}px) translate(-50%, -100%)`;
+      }
+
+      const m = readMine(frame, seat);
+      const key = mineKey(m);
+      if (key !== mineShown) {
+        mineShown = key;
+        api.current.setMine(m);
+      }
+    };
+    raf = requestAnimationFrame(loop);
+
+    return () => {
+      cancelAnimationFrame(raf);
+      unbind();
+      root.removeEventListener("wheel", onWheel);
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keyup", onKeyUp);
+      window.removeEventListener("blur", neutral);
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("resize", refit);
+      observer?.disconnect();
+    };
+  }, []);
+
+  const seats = view.game?.seats ?? [];
+  const nameOf = (id: string): string => players.find((p) => p.id === id)?.name ?? id;
+
   return (
-    <div
-      role="application"
-      aria-label="Mine or Die"
-      style={{ position: "fixed", inset: 0, background: "#1a1512", color: "#f2efe6" }}
-    >
-      Mine or Die
+    <div ref={rootRef} className="mod" role="application" aria-label="Mine or Die">
+      <div className="mod-world">
+        <canvas ref={canvasRef} className="mod-canvas" role="img" aria-label="The world" />
+        <div className="mod-vignette" aria-hidden="true" />
+        <div className="mod-tags">
+          {seats.map((id, seat) => (
+            <div
+              key={id}
+              ref={(el) => {
+                tagRefs.current[seat] = el;
+              }}
+              className="mod-tag"
+              data-seat={seat}
+              style={{ color: seatColour(seat) }}
+            >
+              {nameOf(id)}
+            </div>
+          ))}
+        </div>
+      </div>
+      <div ref={ringRef} className="mod-stick" hidden aria-hidden="true">
+        <div ref={knobRef} className="mod-knob" />
+      </div>
+      <div ref={dockRef} className="mod-dock">
+        <Note text={note} />
+        <div className="mod-btnrow">
+          <InventoryButton open={ui.open} onToggle={toggle} />
+        </div>
+        {ui.open && mine && (
+          <Sheet
+            mine={mine}
+            ui={ui}
+            onSlot={tapSlot}
+            onTab={onTab}
+            onCraft={onCraft}
+            onCancel={onCancel}
+          />
+        )}
+      </div>
+      <Hotbar inv={mine?.inv ?? []} ui={ui} onTap={tapSlot} />
     </div>
   );
 }
