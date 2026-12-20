@@ -399,5 +399,6 @@
   }
   function mountKit(s, defs, W, Hh) { document.documentElement.style.background = '#16171a'; document.body.style.cssText = `margin:0;width:${W}px;height:${Hh}px;overflow:hidden`; document.body.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${Hh}" width="${W}" height="${Hh}"><defs>${defs}</defs><rect width="${W}" height="${Hh}" fill="#16171a"/>${s}</svg>`; }
 
-  window.W4 = { wide, phone, kit };
+  // x: the engine and helpers, for g1.js
+  window.W4 = { wide, phone, kit, x: { Eng, lighten, darken, H, LC, OL, OR, MONO, f1, cT, cF, cE } };
 })();

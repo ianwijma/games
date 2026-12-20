@@ -193,7 +193,7 @@ Pictures the owner approves before that part is built (decisions 104, 107, 109).
 
 | Gate                                                                                                    | Before     | State                                                                                               |
 | ------------------------------------------------------------------------------------------------------- | ---------- | --------------------------------------------------------------------------------------------------- |
-| G1 Art mockups for step 1, every building in four rotations (decision 109)                              | 1A art, D1 | To draw                                                                                             |
+| G1 Art mockups for step 1, every building in four rotations (decision 109)                              | 1A art, D1 | Approved (decision 173): [g1-*.webp](mockups/README.md)                                             |
 | G2 Inventory, hotbar and crafting sheet (decision 104)                                                  | 1A layout  | Approved (decisions 134, 136): [inventory-layout.webp](mockups/inventory-layout.webp), "After" half |
 | G3 Day-end screen (decision 107)                                                                        | 1B layout  | Approved (decisions 135, 136): [day-end-sequence.webp](mockups/day-end-sequence.webp)               |
 | G4 Art mockups for step 3: arm, smelter, crafter tiers, machine panel, in four rotations (decision 109) | 3A art, D6 | To draw                                                                                             |

@@ -10,7 +10,7 @@ A new package `games/mine-or-die` with a generated small world drawn in Furnace 
 
 | Gate                                              | Blocks                                | State                                                                                          |
 | ------------------------------------------------- | ------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| G1 Art mockups, step 1 set, four rotations (d109) | The renderer's final sprites, demo D1 | To draw (designer)                                                                             |
+| G1 Art mockups, step 1 set, four rotations (d109) | The renderer's final sprites, demo D1 | Approved (d173): [../mockups/g1.js](../mockups/README.md), port it                             |
 | G2 Inventory mockup (d104)                        | Inventory layout                      | Approved (d134, d136): [inventory-layout.webp](../mockups/inventory-layout.webp), "After" half |
 
 The generator, rules, actions and tests do not wait for any gate. The renderer starts with plain placeholder shapes and swaps in the approved art.
