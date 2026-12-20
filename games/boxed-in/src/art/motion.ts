@@ -149,6 +149,41 @@ export const recoilReduced = {
   removed: "Token push, wind-up and overshoot.",
 } as const;
 
+/**
+ * Reloading: the held gun shakes while the flag is on, in bursts. Everything is `sin` based (no
+ * randomness): fast back-and-forth jolts, `rotDeg` degrees of rotation and `dip` token widths
+ * sideways, at `hz` cycles a second, with the strength swelling and fading `burstHz` times a
+ * second so the jolts come in bunches. Reduced motion drops the jolts and keeps a still sideways
+ * dip of `dip`.
+ */
+export const reloadShake = {
+  rotDeg: 24,
+  hz: 14,
+  dip: 0.14,
+  burstHz: 2.5,
+} as const;
+
+/**
+ * Healing: a ring around the token, a cream band with a green edge so it reads on the felt. It
+ * pulses between `min` and `max` (alpha, and the radius moves by `swell` token widths) at `hz`.
+ * Reduced motion draws it at a steady `steady`.
+ */
+export const healGlow = {
+  /** The cream band and the green edge. */
+  colour: "#fffaf0",
+  edge: "#1f8a4c",
+  hz: 1.6,
+  min: 0.4,
+  max: 1,
+  steady: 0.85,
+  /** Ring radius, band width and edge width, token widths. */
+  radius: 0.74,
+  width: 0.16,
+  edgeWidth: 0.07,
+  /** Radius swing over a pulse, token widths. */
+  swell: 0.1,
+} as const;
+
 export interface FlashSpec {
   ms: number;
   /** Diameter in token widths, and how far in front of the muzzle it is centred. */
@@ -562,6 +597,8 @@ export const MOTION = {
   walkWobble,
   gunSway,
   recoil,
+  reloadShake,
+  healGlow,
   muzzleFlash,
   scatterPellets,
   tracerLife,

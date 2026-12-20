@@ -54,6 +54,7 @@ boundaries already allow it, nothing is built. **later** = needs new design.
 | Canvas game: board fills the screen, frames pulled per animation frame               | 2, 8, 11        | v1             | `RealtimeGameModule` in `react`, `handle.frame()`                           |
 | Per-device sound option, on by default, shown in the lobby                           | 2, 8, 11        | v1             | `react` (`useSound`, `soundStore`)                                          |
 | Rooms of up to 20 seats                                                              | 11              | v1             | `maxPlayers` 20 (`MAX_SEATS` in `@games/realtime`)                          |
+| Per-player stats on the result (knock-outs, damage, time), shown on the results list | 11              | v1             | optional `stats` on `RealtimeResult`, at most 8 numbers per player          |
 | Clock sync (relay time, round-trip estimate)                                         | 5, 8            | v1 (ping/pong) | `net`                                                                       |
 | Lobby minimum and open-seat label set from the game's config (bots fill seats)       | 11              | v1             | optional `lobby` hook on the game module (`@games/react`)                   |
 | Save and resume beyond the life of a room                                            | 6, 9, 12        | designed       | host exports the checkpoint (12: the world) to IndexedDB, new room from it  |

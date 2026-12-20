@@ -29,7 +29,7 @@ import {
   STARTER_GUN,
   TUTORIAL,
 } from "./config";
-import { currentTargets } from "./damage";
+import { creditAssists, currentTargets } from "./damage";
 import { glidePos, planGlide, planGround, stepGliders } from "./dropin";
 import { finishReload, stepBullets, triggerStep } from "./guns";
 import { recordHistory } from "./lagcomp";
@@ -85,6 +85,11 @@ function newPlayer(maxHp: number, armed: boolean): Player {
     nextFire: 0,
     nextMelee: 0,
     dealt: 0,
+    kos: 0,
+    assists: 0,
+    koAt: 0,
+    hitBy: [],
+    landedAt: 0,
     place: 0,
     alive: true,
     gliding: true,
@@ -174,8 +179,17 @@ export function settle(state: State, ctx: Ctx, leaving: readonly number[] = []):
     const p = pl(state, seat);
     p.place = survivors + 1 + k;
     p.alive = false;
+    // Knocked out before landing: play never began for this seat, so it survived 0 ticks.
+    if (p.gliding) p.landedAt = Math.max(1, ctx.tick);
     p.gliding = false;
     p.hp = Math.max(0, p.hp);
+    // A lethal hit already set `koAt` and paid the kill and the assists. Anything else (the lid, a
+    // leave) was not a hit; the lid gives the knock-out to whoever hurt the seat last within the
+    // assist window (nobody if no one did) and assists to the others. A leave pays nothing.
+    if (p.koAt === 0) {
+      p.koAt = Math.max(1, ctx.tick);
+      if (!leaving.includes(seat)) creditAssists(state, seat, ctx.tick, -1);
+    }
     ctx.emit({ t: "ko", seat, place: p.place });
     dropEverything(state, ctx, seat);
     // Someone who left cannot back a bot afterwards.
@@ -185,9 +199,11 @@ export function settle(state: State, ctx: Ctx, leaving: readonly number[] = []):
     const seat = state.players.findIndex((p) => p.alive);
     pl(state, seat).place = 1;
     state.over = true;
+    state.endTick = ctx.tick;
     ctx.emit({ t: "win", seat });
   } else if (survivors === 0) {
     state.over = true;
+    state.endTick = ctx.tick;
     ctx.emit({ t: "win", seat: dying[0] as number });
   } else {
     dropPicks(state, ctx, dying);
@@ -229,7 +245,21 @@ export function resultOf(state: State): RealtimeResult | null {
     .map((id, seat) => ({ id, place: pl(state, seat).place || 99, seat }))
     .sort((a, b) => a.place - b.place || a.seat - b.seat);
   const first = order[0];
-  return { winner: first ? first.id : null, placements: order.map((o) => o.id) };
+  // Survival time starts when the seat's play does (`landedAt`: its own landing, 1 on the ground)
+  // and ends at its knock-out, or at the end of the round.
+  const end = state.endTick ?? 0;
+  const stats: Record<string, Record<string, number>> = {};
+  state.ids.forEach((id, seat) => {
+    const p = pl(state, seat);
+    const to = p.koAt > 0 ? p.koAt : end;
+    stats[id] = {
+      kos: p.kos,
+      assists: p.assists,
+      dealt: Math.round(p.dealt),
+      alive: Math.max(0, to - p.landedAt),
+    };
+  });
+  return { winner: first ? first.id : null, placements: order.map((o) => o.id), stats };
 }
 
 /** Who a knocked-out viewer may follow: the living, in seat order. Null while the viewer plays. */

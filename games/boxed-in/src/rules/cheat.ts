@@ -33,7 +33,12 @@ function pickOf(state: State, seat: number): number {
  * would also take the right to back a bot.)
  */
 function knockOut(state: State, ctx: Ctx, seats: readonly number[]): void {
-  for (const seat of seats) pl(state, seat).hp = 0;
+  // No one's hit counts: a cheat knock-out pays no kill and no assists.
+  for (const seat of seats) {
+    const p = pl(state, seat);
+    p.hp = 0;
+    p.hitBy = [];
+  }
   settle(state, ctx);
 }
 

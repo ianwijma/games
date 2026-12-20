@@ -170,6 +170,11 @@ export interface RealtimeResult {
   winner: PlayerId | null;
   /** Every seat, best first; `placements[0]` is the winner. */
   placements: PlayerId[];
+  /**
+   * Optional per-player numeric stats for the results screen (at most 8 keys per player, finite
+   * numbers). Keys are ids in `placements`; a malformed value is dropped by the session.
+   */
+  stats?: Record<PlayerId, Record<string, number>>;
 }
 
 /** A position, world units. */

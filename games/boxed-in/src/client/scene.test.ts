@@ -99,6 +99,57 @@ describe("scene own position", () => {
   });
 });
 
+describe("reload and heal events", () => {
+  /** Builds a scene per tick with the given flags on seat 0; returns the kinds each build emitted. */
+  function run(flags: readonly { reload: boolean; heal: boolean }[]): string[][] {
+    const r = createRig(2);
+    r.place(0, 10, 10, 0);
+    r.place(1, 70, 70);
+    const builder = createSceneBuilder();
+    const base = restoredFrame(r.state);
+    const out: string[][] = [];
+    flags.forEach((f, i) => {
+      const p = r.state.players[0];
+      if (!p) return;
+      p.reloadAt = f.reload ? 100 : 0;
+      p.healAt = f.heal ? 100 : 0;
+      const rec = { tick: i + 1, at: 0, acks: [0, 0], snapshot: snapshotOf(r.state, r.scratch) };
+      const frame: RealtimeFrame<State, Snapshot, Event> = {
+        ...base,
+        restored: false,
+        latest: rec,
+        shown: { from: rec, to: rec, frac: 0 },
+      };
+      const scene = builder.build(frame, { ownSeat: 0, viewSeat: 0 });
+      out.push(
+        scene.events.filter((e) => e.kind === "reload" || e.kind === "heal").map((e) => e.kind),
+      );
+    });
+    return out;
+  }
+
+  const off = { reload: false, heal: false };
+
+  it("emits reload once on the false to true edge, not while it stays on", () => {
+    const out = run([off, off, { reload: true, heal: false }, { reload: true, heal: false }, off]);
+    expect(out).toEqual([[], [], ["reload"], [], []]);
+  });
+
+  it("emits heal once on the false to true edge, and again after it ended", () => {
+    const on = { reload: false, heal: true };
+    const out = run([off, on, on, off, on]);
+    expect(out).toEqual([[], ["heal"], [], [], ["heal"]]);
+  });
+
+  it("emits nothing for a flag that is already on in the first snapshot", () => {
+    const out = run([
+      { reload: true, heal: true },
+      { reload: true, heal: true },
+    ]);
+    expect(out).toEqual([[], []]);
+  });
+});
+
 describe("scene after a restore, before the first snapshot", () => {
   const rig = () => {
     const r = createRig(3);

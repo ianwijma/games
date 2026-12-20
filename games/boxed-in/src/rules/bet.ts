@@ -65,6 +65,7 @@ function endByRanking(state: State, ctx: Ctx): void {
     pl(state, seat).place = k + 1;
   });
   state.over = true;
+  state.endTick = ctx.tick;
   ctx.emit({ t: "win", seat: living[0] as number });
 }
 

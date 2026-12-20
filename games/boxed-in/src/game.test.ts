@@ -6,6 +6,7 @@ import { type Game, gameMaxHp, gameRules, gameTutorial } from "./client/accessor
 import { createViewer, FOV } from "./client/fov";
 import { game } from "./game";
 import { board } from "./rules/board";
+import { ASSIST_TICKS } from "./rules/config";
 import { dealDamage } from "./rules/damage";
 import { testMap } from "./rules/map";
 import { moveCircle } from "./rules/movement";
@@ -630,7 +631,7 @@ describe("room settings", () => {
   it("damage scales gun and melee hits, not the lid", () => {
     const hit = (damage: string, raw: number) => {
       const r = createRig(2, { config: { damage: damage as never } });
-      return dealDamage(r.state, 1, raw, 0);
+      return dealDamage(r.state, 1, raw, 0, 0);
     };
     expect(hit("normal", 20)).toBe(20);
     expect(hit("low", 20)).toBe(14);
@@ -869,7 +870,7 @@ describe("the box lid (S6)", () => {
     r.place(1, ...finalPoint(r));
     for (let i = 0; i < 16_000 && !game.result(r.state); i++) r.step();
     // They fall in the same tick with equal damage dealt: seat order decides.
-    expect(game.result(r.state)).toEqual({ winner: "p0", placements: ["p0", "p1"] });
+    expect(game.result(r.state)).toMatchObject({ winner: "p0", placements: ["p0", "p1"] });
     expect(r.events.filter((e) => e.t === "ko")).toHaveLength(2);
   });
 });
@@ -953,7 +954,7 @@ describe("round flow (S8)", () => {
     for (let i = 0; i < 400 && !game.result(r.state); i++) {
       r.step([fire(player(r, 1).alive ? 0 : Math.PI / 2)]);
     }
-    expect(game.result(r.state)).toEqual({ winner: "p0", placements: ["p0", "p2", "p1"] });
+    expect(game.result(r.state)).toMatchObject({ winner: "p0", placements: ["p0", "p2", "p1"] });
     expect(r.state.loot.some((l) => l[1] === 0)).toBe(true); // the Pea Pistol of the first KO
     expect(player(r, 1).guns).toEqual([null, null]);
     expect(game.spectate?.(r.state, "p1")).toEqual(["p0"]);
@@ -965,12 +966,12 @@ describe("round flow (S8)", () => {
     for (const p of a.state.players) p.hp = 0;
     player(a, 1).dealt = 30;
     a.step();
-    expect(game.result(a.state)).toEqual({ winner: "p1", placements: ["p1", "p0"] });
+    expect(game.result(a.state)).toMatchObject({ winner: "p1", placements: ["p1", "p0"] });
 
     const b = createRig(2);
     for (const p of b.state.players) p.hp = 0;
     b.step();
-    expect(game.result(b.state)).toEqual({ winner: "p0", placements: ["p0", "p1"] });
+    expect(game.result(b.state)).toMatchObject({ winner: "p0", placements: ["p0", "p1"] });
   });
 
   it("two finalists who both swing in one tick: both swings count, more damage dealt wins", () => {
@@ -1010,7 +1011,7 @@ describe("round flow (S8)", () => {
     r.gone(2);
     r.step();
     expect(player(r, 1).place).toBe(3);
-    expect(game.result(r.state)).toEqual({ winner: "p0", placements: ["p0", "p2", "p1"] });
+    expect(game.result(r.state)).toMatchObject({ winner: "p0", placements: ["p0", "p2", "p1"] });
     r.gone(0);
     expect(r.step()).toEqual([]); // the round is decided
   });
@@ -1031,7 +1032,7 @@ describe("round flow (S8)", () => {
       r.step();
       return game.result(r.state);
     };
-    expect(outcome(true)).toEqual({ winner: "p1", placements: ["p1", "p0", "p2"] });
+    expect(outcome(true)).toMatchObject({ winner: "p1", placements: ["p1", "p0", "p2"] });
     expect(outcome(false)).toEqual(outcome(true));
   });
 
@@ -1081,7 +1082,7 @@ describe("round flow (S8)", () => {
         seats: ids,
         emit: (e) => r.events.push(e),
       });
-      expect(game.result(r.state)).toEqual({ winner: "p1", placements: ["p1", "p0"] });
+      expect(game.result(r.state)).toMatchObject({ winner: "p1", placements: ["p1", "p0"] });
       expect(r.events.filter((e) => e.t === "ko")).toHaveLength(2);
     }
   });
@@ -1249,5 +1250,277 @@ describe("round flow (S8)", () => {
       return JSON.stringify([r.state, r.events]);
     };
     expect(run()).toBe(run());
+  });
+});
+
+describe("result stats: knock-outs, assists, survival time", () => {
+  const stats = (r: ReturnType<typeof createRig>) => {
+    return must(game.result(r.state)?.stats);
+  };
+
+  it("counts a knock-out for a lethal melee hit and for a lethal gun hit", () => {
+    const m = createRig(3, { zeroSpread: true });
+    m.step();
+    m.place(0, 30, 50, 0);
+    m.place(1, 30.6, 50, Math.PI);
+    m.place(2, 80, 80);
+    player(m, 1).hp = 15; // a flick does 20
+    m.act(0, { type: "melee" });
+    expect(player(m, 0).kos).toBe(1);
+    expect(player(m, 1).koAt).toBeGreaterThan(0);
+    m.step();
+    expect(player(m, 0).kos).toBe(1); // settling does not count it twice
+    expect(player(m, 1).alive).toBe(false);
+
+    const g = createRig(3, { zeroSpread: true });
+    g.place(0, 30, 50, 0);
+    g.place(1, 35, 50);
+    g.place(2, 80, 80);
+    player(g, 0).guns[0] = [4, 4];
+    player(g, 1).hp = 40; // gun 4 does 70
+    for (let i = 0; i < 5 && player(g, 1).alive; i++) g.step([fire(0)]);
+    expect(player(g, 0).kos).toBe(1);
+    expect(player(g, 1).alive).toBe(false);
+  });
+
+  it("a hit that is not lethal is no knock-out, and a second hit on a dying seat is not either", () => {
+    const r = createRig(3);
+    r.step();
+    player(r, 2).hp = 5;
+    dealDamage(r.state, 1, 10, 0, r.tick);
+    expect(player(r, 0).kos).toBe(0);
+    dealDamage(r.state, 2, 100, 0, r.tick);
+    dealDamage(r.state, 2, 100, 1, r.tick); // already at or below 0, not settled yet
+    expect(player(r, 0).kos).toBe(1);
+    expect(player(r, 1).kos).toBe(0);
+    dealDamage(r.state, 0, 10, 0, r.tick); // self-damage records nothing
+    expect(player(r, 0).hitBy).toEqual([]);
+  });
+
+  it("credits an assist inside the window, not after it, and never to the killer", () => {
+    const r = createRig(4);
+    r.step();
+    const t = 1000;
+    // Seat 2 hit seat 1 just inside the window, seat 3 just outside it, seat 0 hit and then killed.
+    dealDamage(r.state, 1, 5, 2, t - ASSIST_TICKS);
+    dealDamage(r.state, 1, 5, 3, t - ASSIST_TICKS - 1);
+    dealDamage(r.state, 1, 5, 0, t - 10);
+    dealDamage(r.state, 1, 500, 0, t);
+    expect(player(r, 0).kos).toBe(1);
+    expect(player(r, 0).assists).toBe(0);
+    expect(player(r, 2).assists).toBe(1);
+    expect(player(r, 3).assists).toBe(0);
+    expect(player(r, 1).hitBy.length).toBeLessThanOrEqual(3); // pruned, one entry per attacker
+  });
+
+  it("a lid knock-out goes to the last damager in the window, others get assists", () => {
+    const r = createRig(4);
+    r.step();
+    dealDamage(r.state, 1, 5, 3, r.tick);
+    r.step();
+    dealDamage(r.state, 1, 5, 2, r.tick); // the last hit
+    player(r, 1).hp = 0; // the lid took the rest
+    r.step();
+    expect(player(r, 1).alive).toBe(false);
+    expect(player(r, 1).koAt).toBe(r.tick);
+    expect(player(r, 2).kos).toBe(1);
+    expect(player(r, 2).assists).toBe(0);
+    expect(player(r, 3).kos).toBe(0);
+    expect(player(r, 3).assists).toBe(1);
+    expect(player(r, 0).kos + player(r, 0).assists).toBe(0);
+
+    // The same hit long ago: nobody gets the knock-out or an assist.
+    const late = createRig(3);
+    late.step();
+    dealDamage(late.state, 1, 5, 2, late.tick);
+    late.run(ASSIST_TICKS + 5);
+    player(late, 1).hp = 0;
+    late.step();
+    expect(player(late, 2).assists).toBe(0);
+    expect(late.state.players.reduce((s, p) => s + p.kos, 0)).toBe(0);
+  });
+
+  describe("a knock-out by the real lid step", () => {
+    /** Seat 1 stands outside a closed lid with 1 health left; the others stay inside it. */
+    function lidRig(seats = 4) {
+      const r = createRig(seats, { map: "test" });
+      r.step();
+      for (let s = 0; s < seats; s++) r.place(s, s === 1 ? 20 : 1 + s, s === 1 ? 20 : 1 + s);
+      r.state.lid.r = [[0, 0, 8, 8]];
+      r.state.lid.at = 0;
+      r.state.lid.pace = 20;
+      return r;
+    }
+    /** Runs until the lid has taken seat 1 (`hp` was set so that it is a few ticks away). */
+    function lidTakes(r: ReturnType<typeof lidRig>): void {
+      player(r, 1).hp = 1;
+      for (let i = 0; i < 300 && player(r, 1).alive; i++) r.step();
+      expect(player(r, 1).alive).toBe(false);
+      expect(player(r, 1).koAt).toBeGreaterThan(0);
+    }
+    const credits = (r: ReturnType<typeof lidRig>) =>
+      r.state.players.map((p) => [p.kos, p.assists]);
+
+    it("with one damager in the window: that seat gets the kill and nobody an assist", () => {
+      const r = lidRig();
+      dealDamage(r.state, 1, 5, 2, r.tick);
+      lidTakes(r);
+      expect(credits(r)).toEqual([
+        [0, 0],
+        [0, 0],
+        [1, 0],
+        [0, 0],
+      ]);
+    });
+
+    it("with two damagers: the last hit gets the kill, the other an assist", () => {
+      const r = lidRig();
+      dealDamage(r.state, 1, 5, 3, r.tick);
+      r.run(5);
+      dealDamage(r.state, 1, 5, 2, r.tick);
+      lidTakes(r);
+      expect(credits(r)).toEqual([
+        [0, 0],
+        [0, 0],
+        [1, 0],
+        [0, 1],
+      ]);
+    });
+
+    it("a seat that was never hit: no kill and no assists", () => {
+      const r = lidRig();
+      lidTakes(r);
+      expect(credits(r)).toEqual([
+        [0, 0],
+        [0, 0],
+        [0, 0],
+        [0, 0],
+      ]);
+    });
+
+    it("a damager outside the window gets nothing", () => {
+      const r = lidRig();
+      r.place(1, 4, 4); // safe inside the lid while the window runs out
+      dealDamage(r.state, 1, 5, 2, r.tick);
+      r.run(ASSIST_TICKS + 5);
+      r.place(1, 20, 20);
+      lidTakes(r);
+      expect(credits(r)).toEqual([
+        [0, 0],
+        [0, 0],
+        [0, 0],
+        [0, 0],
+      ]);
+    });
+
+    it("two hits on the same tick: the one recorded later wins (stable, from hit order)", () => {
+      // `at >= newest` keeps the later entry of `hitBy`. Entries are in the order the hits were
+      // dealt (a re-hit moves a seat to the end), and the rules deal hits in a fixed order each
+      // tick, so the result is deterministic, but it favours whoever is processed last.
+      const a = lidRig();
+      dealDamage(a.state, 1, 5, 2, a.tick);
+      dealDamage(a.state, 1, 5, 3, a.tick);
+      lidTakes(a);
+      expect(credits(a)).toEqual([
+        [0, 0],
+        [0, 0],
+        [0, 1],
+        [1, 0],
+      ]);
+      const b = lidRig();
+      dealDamage(b.state, 1, 5, 3, b.tick);
+      dealDamage(b.state, 1, 5, 2, b.tick);
+      lidTakes(b);
+      expect(credits(b)).toEqual([
+        [0, 0],
+        [0, 0],
+        [1, 0],
+        [0, 1],
+      ]);
+    });
+  });
+
+  it("a seat that leaves gets no assists paid for it", () => {
+    const r = createRig(3);
+    r.step();
+    dealDamage(r.state, 1, 5, 2, r.tick);
+    r.gone(1);
+    r.step();
+    expect(player(r, 1).alive).toBe(false);
+    expect(player(r, 2).assists).toBe(0);
+  });
+
+  it("the result carries kos, assists, damage and survival ticks for every seat", () => {
+    const r = createRig(3);
+    for (const p of r.state.players) p.landedAt = 5; // survival counts from each seat's landing
+    r.run(10);
+    dealDamage(r.state, 2, 500, 0, r.tick + 1); // seat 0 knocks out seat 2 at tick 11
+    r.step();
+    expect(player(r, 2).koAt).toBe(11);
+    r.run(9);
+    player(r, 1).hp = 0; // the lid takes seat 1 at tick 21
+    r.step();
+    expect(r.state.over).toBe(true);
+    const s = stats(r);
+    expect(Object.keys(s).sort()).toEqual(["p0", "p1", "p2"]);
+    expect(s.p0).toEqual({ kos: 1, assists: 0, dealt: 100, alive: 21 - 5 });
+    expect(s.p1).toMatchObject({ kos: 0, alive: 21 - 5 });
+    expect(s.p2).toMatchObject({ kos: 0, alive: 11 - 5 });
+    expect(game.result(r.state)?.placements).toEqual(["p0", "p1", "p2"]);
+  });
+
+  it("survival counts from each seat's own landing: an early hop-off lives longer", () => {
+    const r = createRig(3, { gliding: true });
+    r.run(10);
+    r.act(1, { type: "hopOff" });
+    expect(player(r, 1).landedAt).toBe(r.tick);
+    const hopped = player(r, 1).landedAt;
+    expect(hopped).toBeGreaterThan(0);
+    expect(hopped).toBeLessThan(r.state.glideTicks);
+    r.state.over = true;
+    r.state.endTick = 100;
+    player(r, 0).landedAt = r.state.glideTicks;
+    const s = stats(r);
+    expect(s.p1?.alive).toBe(100 - hopped);
+    expect(s.p0?.alive).toBe(Math.max(0, 100 - r.state.glideTicks));
+    expect(s.p1?.alive).toBeGreaterThan(s.p0?.alive ?? 0);
+  });
+
+  it("a seat knocked out before it lands shows no survival time", () => {
+    const r = createRig(3, { gliding: true });
+    r.run(3);
+    player(r, 2).hp = 0;
+    r.step();
+    expect(player(r, 2).alive).toBe(false);
+    expect(player(r, 2).landedAt).toBeGreaterThan(0);
+    r.state.over = true;
+    r.state.endTick = 50;
+    expect(stats(r).p2?.alive).toBe(player(r, 2).koAt - player(r, 2).landedAt);
+    expect(stats(r).p2?.alive).toBe(0);
+  });
+
+  it("a ground start counts survival from tick 1", () => {
+    const r = createRig(3, { config: { dropIn: "ground" } });
+    for (const p of r.state.players) expect(p.landedAt).toBe(1);
+    r.state.over = true;
+    r.state.endTick = 40;
+    expect(stats(r).p0?.alive).toBe(39);
+  });
+
+  it("bots get stats and their knock-outs count", () => {
+    const r = createRig(2, { config: { bots: true } });
+    r.step();
+    const botSeat = 5;
+    expect(r.state.players.length).toBeGreaterThan(botSeat + 1);
+    dealDamage(r.state, 0, 500, botSeat, r.tick + 1);
+    r.state.players.forEach((p, seat) => {
+      if (seat !== botSeat && seat !== 0) p.hp = 0;
+    });
+    r.step();
+    expect(r.state.over).toBe(true);
+    const s = stats(r);
+    const botId = must(r.state.ids[botSeat]);
+    expect(s[botId]?.kos).toBe(1);
+    expect(Object.keys(s)).toHaveLength(r.state.ids.length);
   });
 });
