@@ -23,6 +23,10 @@ export function ChatSlot({ hidden, children }: { hidden: boolean; children: Reac
   return <div hidden={hidden}>{children}</div>;
 }
 
+/** True while the board asks for the chat to be hidden; the chat reads it to drop its peek. */
+const ChatHiddenContext = createContext(false);
+export const useChatHidden = (): boolean => useContext(ChatHiddenContext);
+
 /** Gives the board `useHideChat` and puts the chat after it, hidden while any caller asks. */
 export function HideChatScope({ board, chat }: { board: ReactNode; chat: ReactNode }) {
   const [count, setCount] = useState(0);
@@ -33,7 +37,9 @@ export function HideChatScope({ board, chat }: { board: ReactNode; chat: ReactNo
   return (
     <HideChatContext.Provider value={register}>
       {board}
-      <ChatSlot hidden={count > 0}>{chat}</ChatSlot>
+      <ChatHiddenContext.Provider value={count > 0}>
+        <ChatSlot hidden={count > 0}>{chat}</ChatSlot>
+      </ChatHiddenContext.Provider>
     </HideChatContext.Provider>
   );
 }

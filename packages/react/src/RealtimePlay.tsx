@@ -46,6 +46,7 @@ export function RealtimePlay({
       colours={colours}
       lift={lift}
       theme={game.chatTheme}
+      peek={game.chatPeek}
     />
   );
   if (screen === "waiting") {

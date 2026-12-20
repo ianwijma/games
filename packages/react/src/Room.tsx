@@ -449,6 +449,7 @@ export function Room({
           dock
           fabSlot={chatSlot}
           theme={game.chatTheme}
+          peek={game.chatPeek}
         />
       )}
     </div>

@@ -1295,8 +1295,80 @@ fieldset.paper {
     height: min(420px, calc(100% - var(--chat-fab-top, 8px) - 130px));
   }
 }
+/*
+ * The peek (`chatPeek`): a bubble above the closed button, sliding in from the right edge, out
+ * again after about four seconds (Chat's PEEK_MS removes it). The slot only places it.
+ */
+.chat-peek-slot {
+  position: fixed;
+  z-index: 7;
+  right: max(14px, env(safe-area-inset-right));
+  bottom: calc(max(14px, env(safe-area-inset-bottom)) + 56px + 8px);
+  max-width: min(260px, calc(100vw - 28px));
+  pointer-events: none;
+}
+.rt-board .chat-peek-slot {
+  position: absolute;
+  z-index: 20;
+  right: var(--chat-fab-right, max(8px, env(safe-area-inset-right)));
+  bottom: auto;
+  top: calc(var(--chat-fab-top, max(8px, env(safe-area-inset-top))) + 48px + 8px);
+  max-width: min(260px, calc(100% - 16px));
+}
+/* With a lift the slot gets its own bottom inline; the top rule must not stretch it. */
+.rt-board .chat-peek-slot[style*="bottom"] {
+  top: auto;
+}
+.chat-peek {
+  display: block;
+  max-width: 100%;
+  margin: 0 0 0 auto;
+  padding: 8px 12px;
+  border: 1px solid var(--chat-border, var(--paper-edge));
+  border-radius: 14px;
+  color: var(--chat-text, var(--ink));
+  background: var(--chat-panel, var(--paper));
+  box-shadow: 0 4px 10px rgb(0 0 0 / 0.3);
+  font: 500 0.9375rem / 1.3 var(--font-ui);
+  text-align: left;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+  animation: chat-peek 4s ease-in-out both;
+}
+.chat-peek b {
+  display: block;
+  color: var(--c, var(--chat-accent, var(--ink)));
+  font-weight: 800;
+}
+.chat-peek span {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+@keyframes chat-peek {
+  0% {
+    opacity: 0;
+    transform: translateX(120%);
+  }
+  8%,
+  90% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(120%);
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .chat-fab:active {
     transform: none;
+  }
+  .chat-peek {
+    animation: none;
   }
 }

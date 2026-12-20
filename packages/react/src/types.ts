@@ -80,6 +80,8 @@ export interface GameModule<S, A extends { type: string }, V, C> {
   lobby?: LobbyHooks<C>;
   /** Colours for the shell's chat, so it matches the game. Absent: the cream notepad. */
   chatTheme?: ChatTheme;
+  /** A new message shows as a small bubble by the closed chat button for ~4 s. Absent: off. */
+  chatPeek?: boolean;
 }
 
 /** Everything the site needs to list and mount a real-time game. */
@@ -118,6 +120,8 @@ export interface RealtimeGameModule<
   chatLift?: string;
   /** Colours for the shell's chat, so it matches the game. Absent: the cream notepad. */
   chatTheme?: ChatTheme;
+  /** A new message shows as a small bubble by the closed chat button for ~4 s. Absent: off. */
+  chatPeek?: boolean;
 }
 
 /** Either kind of game; `kind` tells them apart. */

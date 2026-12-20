@@ -33,5 +33,7 @@ export const mineOrDie: RealtimeGameModule<
   chatLift: CHAT_LIFT,
   // The chat wears the game's dark skin instead of the cream notepad (d177).
   chatTheme: CHAT_THEME,
+  // A new message from another player peeks out above the chat button (D1 play test).
+  chatPeek: true,
   createWorker: () => new Worker(new URL("./worker.ts", import.meta.url), { type: "module" }),
 };

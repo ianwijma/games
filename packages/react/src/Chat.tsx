@@ -1,5 +1,11 @@
 "use client";
-import { CHAT, type ChatChannel, type PlayerId, type SessionPlayer } from "@games/game";
+import {
+  CHAT,
+  type ChatChannel,
+  type ChatMessage,
+  type PlayerId,
+  type SessionPlayer,
+} from "@games/game";
 import {
   type CSSProperties,
   type FormEvent,
@@ -12,7 +18,11 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { CHAT_DOCK_QUERY, lastPassedOn, sendNote, unreadCount, unreadLabel } from "./chat-helpers";
+import { useChatHidden } from "./hide-chat";
 import type { ChatTheme } from "./types";
+
+/** How long a peek stays (ms). The slide in and out are inside it (`.chat-peek` animation). */
+export const PEEK_MS = 4000;
 
 const THEME_VARS: readonly [keyof ChatTheme, string][] = [
   ["panel", "--chat-panel"],
@@ -76,6 +86,7 @@ export function Chat({
   colours,
   lift,
   theme,
+  peek: peekOn = false,
 }: {
   chat: ChatChannel;
   players: SessionPlayer[];
@@ -98,6 +109,11 @@ export function Chat({
   lift?: string;
   /** The game's colours for the chat (`chatTheme`); absent, the cream notepad. */
   theme?: ChatTheme;
+  /**
+   * A new message from someone else shows as a small bubble by the closed button for a few seconds
+   * (`chatPeek`). Off: nothing extra is rendered.
+   */
+  peek?: boolean;
 }) {
   const skin = themeStyle(theme);
   const messages = useSyncExternalStore(chat.subscribe, chat.getSnapshot, chat.getSnapshot);
@@ -124,6 +140,26 @@ export function Chat({
     if (kept) kept.seen = lastSaid;
   }, [open, lastSaid, chat]);
   const unread = open ? 0 : unreadCount(messages, seen, me, reading.since);
+
+  // The peek: the newest message from someone else, while the closed button is on screen.
+  const hidden = useChatHidden();
+  const handled = useRef(last);
+  const [peek, setPeek] = useState<ChatMessage | null>(null);
+  useEffect(() => {
+    if (last === handled.current) return;
+    handled.current = last;
+    const m = messages[messages.length - 1];
+    if (!peekOn || !m || open || hidden || m.from === me || m.at < reading.since) return;
+    setPeek(m);
+  }, [last, messages, peekOn, open, hidden, me, reading]);
+  useEffect(() => {
+    if (open || hidden) setPeek(null);
+  }, [open, hidden]);
+  useEffect(() => {
+    if (!peek) return;
+    const timer = setTimeout(() => setPeek(null), PEEK_MS);
+    return () => clearTimeout(timer);
+  }, [peek]);
 
   const [draft, setDraft] = useState("");
   const [note, setNote] = useState<string | null>(null);
@@ -226,7 +262,52 @@ export function Chat({
         {unread > 0 && <span className="chat-badge">{unreadLabel(unread)}</span>}
       </button>
     );
-    return fabSlot ? createPortal(fab, fabSlot) : fab;
+    const peekSeat = peek ? players.findIndex((p) => p.id === peek.from) : -1;
+    const peeking = peekOn && (
+      // Always there while the option is on, so a screen reader hears the bubble when it appears.
+      <div
+        className="chat-peek-slot"
+        style={
+          lift
+            ? { ...skin, bottom: `calc(${lift} + 48px + 8px + env(safe-area-inset-bottom, 0px))` }
+            : skin
+        }
+        aria-live="polite"
+      >
+        {peek && (
+          <button
+            key={peek.id}
+            type="button"
+            className="chat-peek"
+            aria-label={`New message from ${peek.name}: ${peek.text}, open chat`}
+            onClick={() => {
+              setPeek(null);
+              show(true);
+            }}
+          >
+            <b
+              style={
+                peekSeat < 0
+                  ? undefined
+                  : ({
+                      "--c":
+                        colours?.[peekSeat % colours.length] ?? `var(--p${(peekSeat % 4) + 1})`,
+                    } as CSSProperties)
+              }
+            >
+              {peek.name}
+            </b>
+            <span>{peek.text}</span>
+          </button>
+        )}
+      </div>
+    );
+    return (
+      <>
+        {fabSlot ? createPortal(fab, fabSlot) : fab}
+        {peeking}
+      </>
+    );
   }
 
   const submit = (event: FormEvent) => {
