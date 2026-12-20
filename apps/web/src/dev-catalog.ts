@@ -23,7 +23,8 @@ export const devCatalog: readonly DevEntry[] =
         {
           slug: "mine-or-die",
           title: "Mine or Die",
-          description: "Dig, chop and craft together on a map you have never seen. 1 to 4 players.",
+          description:
+            "Mine, build and feed the pit to meet the daily quota. 1 to 4 players, co-op.",
         },
       ]
     : [];

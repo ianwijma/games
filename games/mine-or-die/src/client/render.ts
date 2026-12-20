@@ -137,10 +137,10 @@ export function createRenderer(canvas: HTMLCanvasElement, sprites: Sprites): Ren
 
     // The tiles the view can touch: the screen's corners, grown by how far sprites reach.
     const corners = [
-      toTile(view, -REACH_SIDE * z, -REACH_UP * z),
-      toTile(view, view.w + REACH_SIDE * z, -REACH_UP * z),
-      toTile(view, -REACH_SIDE * z, view.h + REACH_DOWN * z),
-      toTile(view, view.w + REACH_SIDE * z, view.h + REACH_DOWN * z),
+      toTile(view, -REACH_SIDE * z, -REACH_DOWN * z),
+      toTile(view, view.w + REACH_SIDE * z, -REACH_DOWN * z),
+      toTile(view, -REACH_SIDE * z, view.h + REACH_UP * z),
+      toTile(view, view.w + REACH_SIDE * z, view.h + REACH_UP * z),
     ];
     const x0 = Math.floor(Math.min(...corners.map((p) => p.x)));
     const x1 = Math.ceil(Math.max(...corners.map((p) => p.x)));

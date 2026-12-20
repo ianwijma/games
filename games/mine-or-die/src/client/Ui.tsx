@@ -4,7 +4,7 @@
  * note that says why something was refused. Plain buttons; every one is a `data-control`, so the
  * gesture module leaves its touches alone. Layout lives in `mine-or-die.css`.
  */
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { sharedSprites } from "../art/shared";
 import type { ItemId, Slot } from "../items";
 import { RECIPE_LIST, type Recipe } from "../recipes";
@@ -22,7 +22,8 @@ import {
 
 /** An item's picture, or its first letters where the page cannot draw. */
 export function ItemIcon({ item }: { item: ItemId }) {
-  const [url] = useState(() => sharedSprites().iconUrl(item));
+  // Keyed on the item: a slot keeps its button when its item changes (a move, a craft).
+  const url = useMemo(() => sharedSprites().iconUrl(item), [item]);
   if (!url) return <span className="mod-glyph">{ITEM_NAMES[item].slice(0, 2)}</span>;
   return <img className="mod-icon" src={url} alt="" draggable={false} />;
 }
