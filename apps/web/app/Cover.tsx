@@ -161,25 +161,150 @@ function BoxedInCover() {
   );
 }
 
-/** A plain placeholder box; the designer draws the real one at D1 (spec 1A, d157). */
+/**
+ * Furnace Night: a dark tile with the glowing pit in the middle, a miner with a helmet lamp,
+ * ore lying about and a pool of teal water, seen from above at an angle like the game itself.
+ */
 function MineOrDieCover() {
+  const ore = (x: number, y: number, fill: string, hi: string) => (
+    <g transform={`translate(${x} ${y})`}>
+      <ellipse cx="1" cy="3" rx="6" ry="2.4" fill="#000" opacity="0.4" />
+      <path
+        d="M-6 2 L-3 -4 L2 -5 L6 -1 L5 3 Z"
+        fill={fill}
+        stroke="#1e1b18"
+        strokeWidth="1"
+        strokeLinejoin="round"
+      />
+      <path d="M-3 -4 L2 -5 L0 -1 Z" fill={hi} />
+    </g>
+  );
   return (
     <svg className="cover-art" viewBox="0 0 160 120" aria-hidden="true" focusable="false">
+      <defs>
+        <radialGradient id="mod-glow" cx="50%" cy="50%" r="50%">
+          <stop offset="0" stopColor="#f28c28" stopOpacity="0.7" />
+          <stop offset="0.5" stopColor="#f28c28" stopOpacity="0.22" />
+          <stop offset="1" stopColor="#f28c28" stopOpacity="0" />
+        </radialGradient>
+        <radialGradient id="mod-lamp" cx="50%" cy="50%" r="50%">
+          <stop offset="0" stopColor="#fff1b0" stopOpacity="0.85" />
+          <stop offset="1" stopColor="#fff1b0" stopOpacity="0" />
+        </radialGradient>
+      </defs>
+      {/* the ground tile */}
       <rect
-        x="26"
-        y="28"
-        width="108"
-        height="76"
-        rx="6"
-        fill="#4a3a30"
-        stroke="#2b211a"
+        x="8"
+        y="8"
+        width="144"
+        height="104"
+        rx="8"
+        fill="#26221f"
+        stroke="#0f0d0c"
         strokeWidth="2"
+      />
+      <g stroke="#34302b" strokeWidth="1" fill="none">
+        <path d="M8 40 L152 110 M8 80 L100 112 M40 8 L152 62 M96 8 L152 36" opacity="0.7" />
+      </g>
+      {/* the pool of teal water, lower left */}
+      <path
+        d="M12 82 L44 70 L62 80 L62 92 L30 110 L12 108 Z"
+        fill="#123a35"
+        stroke="#0a1f1c"
+        strokeWidth="1.5"
+        strokeLinejoin="round"
+      />
+      <path d="M18 88 L42 78 L56 85 L32 98 Z" fill="#0f302c" />
+      <g fill="none" stroke="#3fb8a8" strokeWidth="1.3" strokeLinecap="round">
+        <path d="M28 88 q3 -2 6 0 t6 0" />
+        <path d="M34 97 q3 -2 6 0 t6 0" />
+      </g>
+      {/* the glow of the pit on the ground */}
+      <ellipse cx="80" cy="58" rx="62" ry="44" fill="url(#mod-glow)" />
+      {/* the pit: a rim, then the furnace mouth */}
+      <path
+        d="M80 34 L122 56 L80 78 L38 56 Z"
+        fill="#4a4540"
+        stroke="#14110f"
+        strokeWidth="2"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M38 56 L80 78 L80 85 L38 63 Z"
+        fill="#332f2b"
+        stroke="#14110f"
+        strokeWidth="1.5"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M122 56 L80 78 L80 85 L122 63 Z"
+        fill="#26231f"
+        stroke="#14110f"
+        strokeWidth="1.5"
+        strokeLinejoin="round"
+      />
+      <path d="M80 40 L113 56 L80 72 L47 56 Z" fill="#14110f" />
+      <path d="M80 43 L108 56 L80 69 L52 56 Z" fill="#e0561a" />
+      <path d="M80 48 L99 57 L80 66 L61 57 Z" fill="#f28c28" />
+      <path d="M80 52 L89 57 L80 61 L71 57 Z" fill="#ffd36a" />
+      {/* ore: pale ore on the left, copper nuggets on the right */}
+      {ore(24, 44, "#a9b8c9", "#e4ecf4")}
+      {ore(40, 30, "#a9b8c9", "#e4ecf4")}
+      {ore(134, 36, "#d9792b", "#ffb35c")}
+      {ore(146, 50, "#d9792b", "#ffb35c")}
+      {ore(124, 96, "#a9b8c9", "#e4ecf4")}
+      {/* the miner, standing in front of the pit */}
+      <g transform="translate(96 88)">
+        <ellipse cx="0" cy="12" rx="9" ry="3" fill="#000" opacity="0.45" />
+        <circle cx="4" cy="-14" r="14" fill="url(#mod-lamp)" />
+        <rect x="-5" y="3" width="4" height="9" rx="1.5" fill="#8a4a14" />
+        <rect x="1" y="3" width="4" height="9" rx="1.5" fill="#8a4a14" />
+        <rect
+          x="-7"
+          y="-9"
+          width="14"
+          height="14"
+          rx="3.5"
+          fill="#f28c28"
+          stroke="#6b3a0e"
+          strokeWidth="1"
+        />
+        <rect x="-3" y="-6" width="6" height="7" rx="1.5" fill="#c46a14" />
+        <path d="M7 -6 L14 -13" stroke="#8a8a8a" strokeWidth="1.6" strokeLinecap="round" />
+        <path
+          d="M11 -17 q5 -1 6 4"
+          stroke="#b8b8b8"
+          strokeWidth="1.8"
+          fill="none"
+          strokeLinecap="round"
+        />
+        <circle cx="0" cy="-14" r="6" fill="#f0c9a0" stroke="#6b3a0e" strokeWidth="1" />
+        <path
+          d="M-7.5 -14 A7.5 7.5 0 0 1 7.5 -14 L7.5 -12.5 L-7.5 -12.5 Z"
+          fill="#f28c28"
+          stroke="#6b3a0e"
+          strokeWidth="1"
+          strokeLinejoin="round"
+        />
+        <circle cx="3.5" cy="-17" r="2.4" fill="#fff6c8" stroke="#6b3a0e" strokeWidth="0.8" />
+      </g>
+      {/* the title on a dark plaque */}
+      <rect
+        x="46"
+        y="10"
+        width="68"
+        height="17"
+        rx="3"
+        fill="#14110f"
+        stroke="#f28c28"
+        strokeWidth="1"
+        opacity="0.94"
       />
       <text
         x="80"
-        y="72"
+        y="22.5"
         textAnchor="middle"
-        fontSize="12"
+        fontSize="11.5"
         fontWeight={900}
         fill="#f2efe6"
         style={{ fontFamily: "var(--font-ui)" }}

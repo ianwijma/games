@@ -21,8 +21,7 @@ export const mineOrDie: RealtimeGameModule<
   kind: "realtime",
   definition: game,
   title: "Mine or Die",
-  // Draft line; the designer writes the final one at D1 (d157).
-  description: "Dig, chop and craft together on a map you have never seen. 1 to 4 players.",
+  description: "Mine, build and feed the pit to meet the daily quota. 1 to 4 players, co-op.",
   Board,
   lobby: {
     seats: 4,
