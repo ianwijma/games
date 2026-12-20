@@ -74,7 +74,7 @@ interface PlayerState {
   face: 0 | 1 | 2 | 3; // four facings
   inv: Slot[]; // 15 slots; 0..4 are the hotbar (d104)
   job: { kind: "mine" | "chop"; x: number; y: number; left: number } | null; // ticks left
-  craft: { recipe: string; left: number }[]; // mixed queue (d146), at most craftQueueMax; [0] runs, left = ticks (0 = done, waiting for room). Inputs are already taken.
+  craft: { recipe: string; n: number; left: number; held: number[] }[]; // groups (d176), at most craftQueueMax; [0] runs, n crafts to go, left = ticks of the running one (0 = done, waiting for room), held = per input, items already taken for the group. What is still due from earlier groups (n * input - held) is never stored.
   // per-minute action and walking samples are added in 1B (DaySamples, d135)
 }
 
@@ -99,7 +99,7 @@ interface State {
 | Walk          | Controls carry a move vector (x, y), each in -1..1, rounded to 1/8. The player moves at walk speed and collides with water, mountains, trees, the pit and (1B) mines. Belts carry the player (1B, d159). Players do not collide.   |
 | Hand mining   | Action `work {x, y}` on an ore tile within 1.5 tiles. The player works on it: one ore every `handMineSeconds`. It repeats until the tile is empty, the inventory cannot take the item, the player moves, or another action starts. |
 | Chopping      | `work` on a tree within 1.5 tiles. After `chopSeconds` the tree is gone: `woodPerTree` wood, plus one sapling with chance `saplingChance` (`ctx.random`, d26). The trees never come back by themselves (d15).                      |
-| Hand crafting | Action `craft {recipe}` adds one craft of any recipe to the end of the mixed queue (d146). Inputs leave the inventory at the tap. See "Hand crafting queue" below.                                                                 |
+| Hand crafting | Action `craft {recipe, n}` adds up to n crafts to the end of the queue (d146, d176). Inputs leave the inventory at the tap or come from earlier crafts. See "Hand crafting queue" below.                                           |
 | Items         | 15 slots of at most 20 (d104). Tools (step 3) do not stack: a tool's stack size is 1, so each takes a slot. New items fill the first slot with the same item and room, then the first empty slot.                                  |
 | Move items    | Action `move {from, to}` (slot indices). Empty target: move. Same item: merge up to 20, the rest stays. Other item: swap (d105).                                                                                                   |
 | Validate      | Every action is checked before any change: seat, slot range, reach, tile kind, item counts. Refusals throw `GameError` with a short sentence.                                                                                      |
@@ -118,14 +118,14 @@ Hand recipes in 1A (d97; more come in 1B and step 3; numbers in tuning):
 | belt       | 1 plank + 1 gear    | 1 belt       | 0.5     |
 | mine       | 5 plank + 5 gear    | 1 mine       | 2       |
 
-### Hand crafting queue (d146)
+### Hand crafting queue (d146, changed by d176)
 
-- Tapping any recipe queues it behind the others, also a different one. Entries run one at a time, first in first out.
-- `craft {recipe}` is checked whole before any change: seat, known recipe, queue shorter than `craftQueueMax`, every input in the inventory now. If one check fails nothing changes and it throws `GameError`. The output is not checked here.
-- The inputs are taken at the tap (reserved). Later inventory moves cannot touch them, so a queued craft never fails for lack of inputs.
-- When the running craft reaches 0 it adds its output by the Items rule. If it does not all fit, nothing is added, the craft waits at 100% and the queue stops. It retries on every tick after an `inv` change of that player, and finishes as soon as there is room. Nothing is dropped or lost.
-- `cancelCraft` (no argument) cancels the whole queue and returns the inputs of every entry, the running one included, by the Items rule. If they do not all fit, it is refused with "Make room first" and nothing changes. A refund is never dropped. Finished output waiting for room is not cancelled.
-- The crafting view shows the queue in order with the running entry's progress, and a "Waiting for room" label on a stalled one.
+- Tapping any recipe queues it behind the others, also a different one. Crafts run one at a time, first in first out. The same recipe in a row is one group `{recipe, n, left, held}`; at most `craftQueueMax` (10) groups, with no limit on a group's count.
+- `craft {recipe, n}` (n 1 to `craftHold`; a tap sends 1, a hold 10) queues `min(n, makeable)` crafts. Makeable counts the inventory plus the queue's free future outputs: what all groups will still produce minus what groups still wait for (chained queuing). It is checked whole before any change: seat, known recipe, a group free (or the last group has this recipe), at least one makeable. If one check fails nothing changes and it throws `GameError`. The output is not checked here.
+- The inputs are taken from the inventory first, at the tap (held). The rest is due from the outputs of earlier groups. Later inventory moves cannot touch held items, so a queued craft never fails for lack of inputs.
+- When the running craft reaches 0 its output goes first to later groups that still wait for that item, in queue order; the rest by the Items rule to the inventory. If that rest does not all fit, nothing changes, the craft waits at 100% and the queue stops. It retries every tick and finishes as soon as there is room. Nothing is dropped or lost.
+- `cancelCraft {group, recipe, all}` cancels one craft of a group (`all` false: the last one) or the whole group; `cancelCraft` with no group cancels everything. Then one walk over the queue cuts each later group to what the groups before it still produce, so what needed a cancelled output goes too, recursively. Everything cut gives back what it held, by the Items rule. If the refund does not all fit, it is refused with "Make room first" and nothing changes. A refund is never dropped. A finished craft waiting for room is never cancelled. A `group` whose recipe no longer matches is refused with "The queue changed."
+- The crafting view (d175) is about half the screen: the queue as one horizontal scrolling row of groups (icon, progress bar, count; "Waiting for room" on a stalled head), tap a group to cancel one, hold to cancel the group, and a "Cancel all" button. Below, every recipe; ones that cannot be queued now are muted but show their time and inputs.
 
 Buildings are carried items (d134): they are crafted by hand from their costs (d76) and placed from the hotbar in 1B.
 
@@ -153,7 +153,8 @@ Buildings are carried items (d134): they are crafted by hand from their costs (d
   - The hotbar of 5 sits at the bottom of the screen. It replaces the build bar of `mockups/phone.webp`: buildings are carried items.
   - The world view runs down to just above the hotbar.
   - A small inventory button at the bottom right is drawn over the world view, so the world does not look cut off. It opens the sheet (2 rows of 5) over the world view, straight above the hotbar. While the sheet is open the button turns into Close (d136).
-  - A toggle on the right of the sheet switches between inventory and crafting. The crafting view lists only what can be made from the current inventory, with time and inputs; tap to queue one. The queue and its cancel are laid out by the designer (d158).
+  - A toggle on the right of the sheet switches between inventory and crafting. The crafting view lists every recipe with time and inputs; tap to queue one, hold to queue 10; recipes that cannot be made now, counting what the queue will produce, are muted (d175, replaces "only what can be made"). The queue is one horizontal row above the list; see "Hand crafting queue".
+  - Touch on iOS (d178): during a round the page never scrolls or rubber-bands; the sheet's lists scroll inside themselves. Long press on the board, the hotbar and the sheet shows no text selection or callout; the chat input still can.
   - Hotbar taps (d155). **Sheet closed:** tapping a hotbar slot makes it the held item (highlighted); tapping the held slot again lets go. Holding is local to the device and sends nothing; actions that need an item name its slot (1B `place`, `sell`). **Sheet open:** tap an item to highlight it, then tap a slot to move it there (`move`, d105). Tap the highlighted item again to cancel. Closing the sheet keeps the held slot.
   - Chat spot (d166, layout reference: the "After" half of [screen-corners.webp](../mockups/screen-corners.webp)). The chat icon sits at the bottom right, directly above the inventory button, from 1A on. The game module sets `chatLift` (Scope) to the hotbar height plus the inventory button height plus 8 px, so the shell's chat button never covers the hotbar or the inventory button. It opens the shell's chat. 1B adds the menu button at the top right of the HUD row.
   - Chat and keyboard (d168). The chat button sits where the open sheet goes, so while the sheet is open the board calls `useHideChat(true)` (Scope) and the chat is hidden: its button, and its panel if it was open. Closing the sheet calls `useHideChat(false)` and the chat comes back as it was (draft and unread count kept). The sheet hugs the bottom of the screen, straight above the hotbar. It moves up when the on-screen keyboard opens: like the chat sheet (`packages/react/src/Chat.tsx:122-140`), it reads `window.visualViewport` on `resize` and `scroll` and rises by the height the keyboard hides (`innerHeight - visualViewport.height - visualViewport.offsetTop`), back down when it closes. When that matters: the sheet has no text input and the chat is hidden while it is open, so in step 1 the keyboard is open together with the sheet only when it was still up as the sheet opened. Opening the sheet blurs the focused element, which closes it. The rule is kept so a later text field on or beside the sheet needs nothing new.
@@ -180,7 +181,8 @@ Factorio's base numbers as the starting point, adapted. Numbers only (CLAUDE.md,
 | `oreScarce/Normal/Rich` | 300 / 600 / 1,200 per tile        | Ours                                                |
 | `orePatchesPerRegion`   | 1 or 2 per kind per region        | Ours (about 6 per kind on the small map)            |
 | `reachTiles`            | 1.5 for work, 6 for building (1B) | Ours                                                |
-| `craftQueueMax`         | 10                                | Ours                                                |
+| `craftQueueMax`         | 10 groups (d176)                  | Ours                                                |
+| `craftHold`             | 10 crafts per hold (d176)         | Ours                                                |
 | Recipe times            | table above                       | Plate and brick 3.2 s, gear 0.5 s, burner drill 2 s |
 
 ## Tests
@@ -194,16 +196,19 @@ Rules (call the definition directly):
 - Rejected patches, pinned seeds: the test setup scans seeds 1 to 10,000 with `regionPatches` and takes the first seed with a candidate rejected for no ground centre and the first with a candidate rejected near the pit (on the small map the four regions meet at the pit, so this is common). It fails if either scan finds none. The scan stops at the first hit of each kind, never passes 10,000 seeds, calls only `regionPatches` (no chunk is made) and must finish within 2 s in CI. Both seeds are written in the test as constants next to the scan; the scan asserts they are still the first found, so a generator change that moves them fails with the new seeds in the message. For each pinned seed: that region and kind has fewer survivors than candidates, no ore of that kind lies where the rejected candidate would have been (outside the start patches and the other survivors), and the starter supply still holds.
 - Any side: with the side set to 65,536 in a test, chunk (4,095, 4,095) and the chunks at the pit generate without reading any other region (the size is a 2C setting; 2C tests the rest).
 - Hand mining takes ore and stops on empty tile, full inventory, a move (any position change) or another action. 1B adds the case of a belt carrying the player (1B, `belt carry cancels work`). Chopping gives wood, the sapling roll uses `ctx.random`.
-- Crafting (d146): inputs leave the inventory at the tap, output arrives at the end. Refused without inputs, with a full queue (exactly `craftQueueMax` is accepted, one more is refused), or for a bad recipe, and a refusal changes nothing.
-- A mixed tap: plank, then gear, then plank queue in order and run one at a time. The second tap cannot take inputs the first already reserved.
-- Capacity: output that fits exactly the last free slot is added. One item too many leaves the craft waiting at 100% with the queue stopped. After a `move` (merge) frees room, it finishes on the next tick, nothing lost or doubled.
-- Cancel: refunds every entry, the running one too. With room for all it empties the queue. Without room it is refused with "Make room first" and the queue and inventory stay as they were.
+- Crafting (d146, d176): inputs leave the inventory at the tap, output arrives at the end. Refused when neither the inventory nor the queue's free outputs cover one craft, with a full queue (exactly `craftQueueMax` groups is accepted, one more new group is refused, more of the last group's recipe is not), or for a bad recipe, and a refusal changes nothing. `n: 10` queues 10, or as many as can be made.
+- A mixed tap: plank, then gear, then plank queue in order and run one at a time. The second tap cannot take inputs the first already reserved. The same recipe twice in a row is one group.
+- Chained queue (d176): 20 planks, 20 gears and then 20 belts queued with no planks or gears in the inventory; run to the end: exactly 20 belts, nothing else left over or missing. Inputs come from the inventory first, the rest from earlier groups' outputs, which go to the waiting group and not to the inventory. Items in inventory plus held inputs are conserved on every tick.
+- Capacity: output that fits exactly the last free slot is added. One item too many leaves the craft waiting at 100% with the queue stopped. After a `move` (merge) frees room, it finishes on the next tick, nothing lost or doubled. Output owed to a later group is handed over first; only the rest needs room.
+- Cancel (d176): one craft, a whole group, or everything. Later groups are cut to what the groups before them still produce, recursively, and give back what they held. With room for the refund the queue shrinks; without room it is refused with "Make room first" and the queue and inventory stay as they were. A finished craft waiting for room is never cancelled. A `group` whose recipe no longer matches is refused with "The queue changed."
 - Inventory changes while crafting: moving, merging and swapping items does not change the reserved inputs; a full inventory never destroys an output or a refund.
 - Move, merge and swap rules. Refusals: wrong seat, out of reach, bad slot, bad recipe.
 - Movement: `moveStep` stops at water, mountains, trees and the pit; `predict` over a list of samples equals the host's `tick` over the same samples (same function, same result).
 - Board (React, jsdom): with the sheet closed a hotbar tap changes the held slot and sends nothing; with it open, tap then tap sends one `move`. Touch order: a second finger during a stick drag ends the stick and zooms; a touch on the hotbar never moves the stick; a short still touch is a tap. Tap picking: a tap on the top of a tree drawn over an ore tile picks the tree; a tap on bare ground picks the diamond.
 - Chat spot: in a round the chat button sits above the inventory button and does not overlap the hotbar or the button at 390 x 844.
-- Chat and keyboard (d168): with the sheet open the chat button is not in the accessibility tree and a tap on its spot reaches the sheet; on close it is back. With `visualViewport` mocked so the keyboard hides 300 px, the open sheet's bottom rises by 300 px, and drops back when the height returns. Opening the sheet blurs a focused input.
+- Chat and keyboard (d168): with the sheet open the chat button is not in the accessibility tree and a tap on its spot reaches the sheet; on close it is back. With `visualViewport` mocked so the keyboard hides 300 px, the open sheet's bottom rises by 300 px, and drops back when the height returns. Opening the sheet blurs a focused input. The lift is measured against the real bottom of the fixed box (a probe), so a browser that already shrinks that box for the keyboard (iOS) gets no extra lift (d178).
+- Crafting sheet (d175, d176): one queue chip per group with its count; tap sends cancel one with its group and recipe, hold cancels the group; a recipe tap sends `n: 1`, a hold sends `n: 10` and no tap; a recipe that cannot be made is muted but shows its time and inputs.
+- Chat theme (d177): with no `chatTheme` the chat has no inline style; with one, its colours are custom properties on the button and the panel.
 - Players (d165): a unit test over the palette: at least 8 entries, all distinct, contrast of each against the dark ground colour `#1a1512` at least 4.5:1, no entry within a fixed colour distance of the brass or danger values read from `packages/react/src/table.css`. Seats 0 to 3 get 4 different colours, seat 10 the colour of seat 0. A render test: 4 players each get a name label over the head; the module's `seatColours` is the palette.
 
 Runtime (`createRealtimeTable`): required tests 2, 3 and 5 of `games/README.md` (kill the host, reload, every event has an `applyEvent`). Test 1 (full round) and 4 (refusals after the end) come in 1B.
@@ -226,7 +231,7 @@ Runtime (`createRealtimeTable`): required tests 2, 3 and 5 of `games/README.md` 
 
 - Trees and the pit block walking; ore tiles do not.
 - One tap starts continuous work (see Hand mining); there is no hold-to-work.
-- The craft queue holds 10 entries of any recipe (d146); there is no "craft all" button.
+- The craft queue holds 10 groups of any recipe, each with any count (d176). A hold on a recipe queues 10; there is no "craft all" button. "Cancel all" stays, because holding a group cancels only that group and what needs it.
 - A finished craft whose output does not fit waits at 100% until there is room. Nothing is dropped on the ground.
 - A cancel whose refund does not fit is refused ("Make room first"), not partly done.
 - Players do not collide with each other.
