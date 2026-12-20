@@ -9,7 +9,7 @@
  */
 import type { ItemId } from "../items";
 import { type Ctx, lighten } from "./draw";
-import { drawFigure } from "./figure";
+import { drawFigure, POSE_COUNT } from "./figure";
 import { drawItem } from "./icons";
 import {
   drawGround,
@@ -29,6 +29,7 @@ import {
   drawPitShadow,
   drawSapling,
   drawStump,
+  drawWorkTile,
   type OreKind,
 } from "./things";
 
@@ -63,9 +64,12 @@ export interface Sprites {
   pit(): Sprite | null;
   pitShadow(): Sprite | null;
   pitGlow(): Sprite | null;
-  figure(colour: string, face: 0 | 1 | 2 | 3, work: boolean): Sprite | null;
+  /** The lit outline of the tile being worked; anchored on the tile's top corner. */
+  workTile(): Sprite | null;
+  /** `pose` is `POSE_IDLE`, `walkPose(frame)` or `swingPose(chop, frame)` from `figure.ts`. */
+  figure(colour: string, face: 0 | 1 | 2 | 3, pose: number): Sprite | null;
   /** The figure as a ring and a tinted fill, for when it stands behind something tall. */
-  outline(colour: string, face: 0 | 1 | 2 | 3, work: boolean): Sprite | null;
+  outline(colour: string, face: 0 | 1 | 2 | 3, pose: number): Sprite | null;
   /** A data URL of the item's icon, for an `<img>`; null where there is no canvas. */
   iconUrl(item: ItemId): string | null;
 }
@@ -159,13 +163,30 @@ export function createSprites(devicePixelRatio = 1): Sprites {
   const GROUND_KINDS = ["l", "i", "c", "k", "s"];
   const faces = new Lru<number, Sprite | null>(400);
   const caps = new Lru<number, Sprite | null>(200);
-  const figures = new Lru<string, Sprite | null>(160);
+  const figureSprites = new Map<string, (Sprite | null | undefined)[]>();
+  const outlineSprites = new Map<string, (Sprite | null | undefined)[]>();
   const icons = new Map<ItemId, string | null>();
 
-  const figure = (colour: string, face: 0 | 1 | 2 | 3, work: boolean): Sprite | null =>
-    figures.get(`f|${colour}|${face}|${work}`, () =>
-      makeSprite(72, 72, 36, 62, scale, (c) => drawFigure(c, colour, { face, work })),
-    );
+  // Figures are looked up every frame for every player: a table per colour, indexed by facing and
+  // pose, so the lookup builds nothing. A game has a handful of colours, so it is never evicted.
+  const figureTable = (m: Map<string, (Sprite | null | undefined)[]>, colour: string) => {
+    let t = m.get(colour);
+    if (!t) {
+      t = new Array<Sprite | null | undefined>(4 * POSE_COUNT).fill(undefined);
+      m.set(colour, t);
+    }
+    return t;
+  };
+  const figure = (colour: string, face: 0 | 1 | 2 | 3, pose: number): Sprite | null => {
+    const t = figureTable(figureSprites, colour);
+    const i = face * POSE_COUNT + pose;
+    let s = t[i];
+    if (s === undefined) {
+      s = makeSprite(96, 76, 48, 64, scale, (c) => drawFigure(c, colour, { face, pose }));
+      t[i] = s;
+    }
+    return s;
+  };
 
   return {
     scale,
@@ -211,17 +232,24 @@ export function createSprites(devicePixelRatio = 1): Sprites {
         }),
       ),
     stump: () => cached("stump", () => makeSprite(44, 28, 20, 18, scale, drawStump)),
+    workTile: () => cached("work-tile", () => makeSprite(60, 34, 30, 4, scale, drawWorkTile)),
     sapling: () => cached("sapling", () => makeSprite(32, 38, 14, 32, scale, drawSapling)),
     pit: () => cached("pit", () => makeSprite(168, 108, 84, 14, scale, drawPit)),
     pitShadow: () => cached("pit-shadow", () => makeSprite(176, 96, 84, 4, scale, drawPitShadow)),
     pitGlow: () =>
       cached("pit-glow", () => makeSprite(260, 260, 130, 130, Math.min(scale, 2), drawPitGlow)),
     figure,
-    outline: (colour, face, work) =>
-      figures.get(`o|${colour}|${face}|${work}`, () => {
-        const src = figure(colour, face, work);
-        return src ? silhouette(src, colour) : null;
-      }),
+    outline: (colour, face, pose) => {
+      const t = figureTable(outlineSprites, colour);
+      const i = face * POSE_COUNT + pose;
+      let s = t[i];
+      if (s === undefined) {
+        const src = figure(colour, face, pose);
+        s = src ? silhouette(src, colour) : null;
+        t[i] = s;
+      }
+      return s;
+    },
     iconUrl(item) {
       if (icons.has(item)) return icons.get(item) ?? null;
       let url: string | null = null;

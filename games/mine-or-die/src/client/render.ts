@@ -7,6 +7,7 @@
  * so name labels and tap picking see the same frame.
  */
 import { H } from "../art/draw";
+import { POSE_FRAMES, POSE_IDLE, swingPose, walkPose } from "../art/figure";
 import type { Sprite, Sprites, TreeKind } from "../art/sprites";
 import {
   GROUND_BACK,
@@ -17,6 +18,7 @@ import {
 } from "../art/terrain";
 import type { OreKind } from "../art/things";
 import { GROUND, MOUNTAIN, WATER } from "../gen";
+import { TUNING } from "../tuning";
 import type { WorldView } from "../world";
 import { toScreen, toTile, type View } from "./geometry";
 import type { Pickable, PickKind } from "./pick";
@@ -29,6 +31,8 @@ export interface ScenePlayer {
   y: number;
   face: 0 | 1 | 2 | 3;
   working: boolean;
+  /** What the work is: 0 none, 1 mine, 2 chop (the snapshot row's job). */
+  job: 0 | 1 | 2;
   /** Job progress 0 to 1, drawn as a thin bar under the feet while working. */
   progress: number;
   colour: string;
@@ -49,10 +53,98 @@ export interface Frame {
   labels: Label[];
 }
 
+/** Walk cycles per tile walked (one cycle is two steps). */
+export const STRIDE_CYCLES_PER_TILE = 0.5;
+/** A walk pose is held this long after the last movement, so the gaps between snapshots do not flicker. */
+export const WALK_HOLD_MS = 140;
+/** One frame of the tool swing. */
+export const SWING_FRAME_MS = 110;
+/** A step bigger than this (tiles in one frame) is a jump, not a walk. */
+const JUMP_TILES = 2;
+/** The work tile pulses between these alphas, one pulse every `PULSE_MS`. */
+const PULSE_MS = 900;
+
+/** What the renderer remembers of one player between frames, to tell walking from standing. */
+export interface Motion {
+  x: number;
+  y: number;
+  /** Walk cycles done, growing with the distance walked. */
+  phase: number;
+  /** When the position last changed, ms. */
+  movedAt: number;
+  seen: boolean;
+}
+
+/** Moves the memory to the new position: walking adds to the stride, a jump only resets it. */
+export function stepMotion(m: Motion, x: number, y: number, now: number): void {
+  if (m.seen) {
+    const dx = x - m.x;
+    const dy = y - m.y;
+    const d2 = dx * dx + dy * dy;
+    if (d2 > 1e-6 && d2 < JUMP_TILES * JUMP_TILES) {
+      m.phase += Math.sqrt(d2) * STRIDE_CYCLES_PER_TILE;
+      m.movedAt = now;
+    }
+  }
+  m.seen = true;
+  m.x = x;
+  m.y = y;
+}
+
+/** Which of the walk's four frames a stride is in. */
+export const strideFrame = (phase: number): number =>
+  Math.floor((phase - Math.floor(phase)) * POSE_FRAMES) % POSE_FRAMES;
+
+/** Which of the swing's four frames the clock is in. */
+export const swingFrame = (now: number): number => Math.floor(now / SWING_FRAME_MS) % POSE_FRAMES;
+
+/** The figure's pose now: swinging while working, walking while it moved lately, else standing. */
+export function poseOf(p: ScenePlayer, m: Motion, now: number): number {
+  if (p.working) return swingPose(p.job === 2, swingFrame(now));
+  if (now - m.movedAt < WALK_HOLD_MS) return walkPose(strideFrame(m.phase));
+  return POSE_IDLE;
+}
+
+/**
+ * The tile a working player works on. The snapshot carries the job and the facing but not the tile,
+ * so it is the nearest tile in reach, on the side they face (`act.ts` turns a player toward a tile
+ * along the stronger axis), where `has` says there is something to work. False when none.
+ */
+export function workTile(
+  x: number,
+  y: number,
+  face: number,
+  has: (tx: number, ty: number) => boolean,
+  out: { x: number; y: number },
+): boolean {
+  const reach = TUNING.reachTiles;
+  const span = Math.ceil(reach) + 1;
+  const fx = Math.floor(x);
+  const fy = Math.floor(y);
+  let best = reach * reach + 1e-9;
+  let found = false;
+  for (let ty = fy - span; ty <= fy + span; ty++) {
+    for (let tx = fx - span; tx <= fx + span; tx++) {
+      const dx = tx + 0.5 - x;
+      const dy = ty + 0.5 - y;
+      const d2 = dx * dx + dy * dy;
+      if (d2 > best) continue;
+      const f = Math.abs(dx) >= Math.abs(dy) ? (dx >= 0 ? 0 : 2) : dy >= 0 ? 1 : 3;
+      if (f !== face || !has(tx, ty)) continue;
+      best = d2;
+      found = true;
+      out.x = tx;
+      out.y = ty;
+    }
+  }
+  return found;
+}
+
 export interface Renderer {
   /** Fits the canvas to its box; returns the size in CSS px. */
   resize(): { w: number; h: number };
-  draw(world: WorldView, view: View, players: readonly ScenePlayer[]): Frame;
+  /** `now` is the animation clock in ms; it defaults to the page's clock. */
+  draw(world: WorldView, view: View, players: readonly ScenePlayer[], now?: number): Frame;
   /** What the last frame drew that a tap can land on, back to front. */
   pickables(): readonly Pickable[];
 }
@@ -106,6 +198,15 @@ export function createRenderer(canvas: HTMLCanvasElement, sprites: Sprites): Ren
   const waterSpec: WaterSpec = { shallow: false, variant: 0 };
   const capSpec: RockCapSpec = { level: 1, peak: 0, ax: 0, ay: 0, shade: 0 };
   let scratch: HTMLCanvasElement | null = null;
+  // Per seat, kept between frames: how it moves, and the pose chosen this frame.
+  const motions: Motion[] = [];
+  const poses: number[] = [];
+  const target = { x: 0, y: 0 };
+  let wantJob = 1;
+  const hasWork = (tx: number, ty: number): boolean => {
+    reader.tile(tx, ty, tile);
+    return wantJob === 1 ? tile.ore > 0 : tile.ore === 0 && tile.tree;
+  };
 
   const resize = (): { w: number; h: number } => {
     const box = canvas.getBoundingClientRect();
@@ -125,7 +226,12 @@ export function createRenderer(canvas: HTMLCanvasElement, sprites: Sprites): Ren
     c.drawImage(s.canvas, sx - s.ax * zs, sy - s.ay * zs, s.w * zs, s.h * zs);
   };
 
-  function draw(world: WorldView, view: View, players: readonly ScenePlayer[]): Frame {
+  function draw(
+    world: WorldView,
+    view: View,
+    players: readonly ScenePlayer[],
+    now: number = typeof performance !== "undefined" ? performance.now() : 0,
+  ): Frame {
     reader.begin(world);
     const z = view.zoom;
     const c = ctx;
@@ -249,6 +355,30 @@ export function createRenderer(canvas: HTMLCanvasElement, sprites: Sprites): Ren
       }
     }
 
+    // Each player's pose, and the lit outline on the tile they are working, which lies on the ground
+    // under everything that stands up.
+    const lit = sprites.workTile();
+    const pulse = 0.72 + 0.28 * Math.sin((now / PULSE_MS) * Math.PI * 2);
+    for (let i = 0; i < players.length; i++) {
+      const p = players[i] as ScenePlayer;
+      let m = motions[p.seat];
+      if (!m) {
+        m = { x: 0, y: 0, phase: 0, movedAt: -1e9, seen: false };
+        motions[p.seat] = m;
+      }
+      stepMotion(m, p.x, p.y, now);
+      poses[i] = poseOf(p, m, now);
+      if (c && lit && p.working && p.job > 0) {
+        wantJob = p.job;
+        if (workTile(p.x, p.y, p.face, hasWork, target)) {
+          const at = toScreen(view, target.x, target.y);
+          c.globalAlpha = pulse;
+          put(c, lit, at.x, at.y, z);
+          c.globalAlpha = 1;
+        }
+      }
+    }
+
     // The pit: one sprite over nine tiles, with its glow and the shadow of its rim on the ground.
     const pitAt = toScreen(view, pitCorner.x, pitCorner.y);
     const centre = toScreen(view, pitCorner.x + pitSide / 2, pitCorner.y + pitSide / 2);
@@ -292,7 +422,7 @@ export function createRenderer(canvas: HTMLCanvasElement, sprites: Sprites): Ren
         p.x + p.y,
         1,
         p.x,
-        sprites.figure(p.colour, p.face, p.working),
+        sprites.figure(p.colour, p.face, poses[i] as number),
         toScreen(view, p.x, p.y),
         z,
         false,
@@ -358,7 +488,7 @@ export function createRenderer(canvas: HTMLCanvasElement, sprites: Sprites): Ren
       const p = players[i] as ScenePlayer;
       const at = toScreen(view, p.x, p.y);
       const hidden = (hiddenBy[i] as Item[]).length > 0;
-      if (c && hidden) drawOutline(c, p, at, hiddenBy[i] as Item[], z);
+      if (c && hidden) drawOutline(c, p, poses[i] as number, at, hiddenBy[i] as Item[], z);
       if (c && p.working && p.progress > 0) {
         const bw = 30;
         const bx = at.x - bw / 2;
@@ -383,11 +513,12 @@ export function createRenderer(canvas: HTMLCanvasElement, sprites: Sprites): Ren
   function drawOutline(
     c: CanvasRenderingContext2D,
     p: ScenePlayer,
+    pose: number,
     at: { x: number; y: number },
     over: readonly Item[],
     z: number,
   ): void {
-    const sil = sprites.outline(p.colour, p.face, p.working);
+    const sil = sprites.outline(p.colour, p.face, pose);
     if (!sil) return;
     const bx = Math.floor(at.x - sil.ax * z);
     const by = Math.floor(at.y - sil.ay * z);

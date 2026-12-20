@@ -124,6 +124,7 @@ export function readPlayers(frame: Frame, mySeat: number | null): ScenePlayer[] 
       y,
       face,
       working: row !== null && row[3] > 0,
+      job: row !== null && (row[3] === 1 || row[3] === 2) ? row[3] : 0,
       progress: row !== null && row[3] > 0 ? (row[4] as number) / 255 : 0,
       colour: seatColour(seat),
     });

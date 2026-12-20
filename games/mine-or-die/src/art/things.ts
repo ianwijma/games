@@ -172,13 +172,52 @@ export function drawLeafy(c: Ctx, seed: number): void {
   });
 }
 
-/** The tree stump a felled tree leaves. */
+/**
+ * The tree stump a felled tree leaves: low and dark, as wide as the trunk it was cut from, with
+ * roots and a shadow lying flush on the tile so it reads as ground, not as something to pick up.
+ */
 export function drawStump(c: Ctx): void {
-  ellipse(c, 6, 1, 12, 4, { fill: "#000", alpha: 0.5 });
-  pathD(c, "M-8,-9 L-8,0 Q0,5 8,0 L8,-9Z", { ...OR, fill: "#7a6a54" });
-  ellipse(c, 0, -9, 8, 4, { ...OR, fill: "#d8c8a8" });
-  ellipse(c, 0, -9, 4.5, 2.2, { stroke: "#9a8a6a", width: 1 });
-  ellipse(c, 0, -9, 1.6, 0.8, { fill: "#9a8a6a" });
+  const bark = "#4a3624";
+  ellipse(c, 1, 0.6, 11, 3.4, { fill: "#000", alpha: 0.42 });
+  // Roots: flat flares that sink into the tile.
+  for (const pts of [
+    [
+      [-4, -1.6],
+      [-10, 1.2],
+      [-5.5, 1.8],
+    ],
+    [
+      [4, -1.6],
+      [10.5, 0.8],
+      [5.5, 1.9],
+    ],
+    [
+      [-1.5, 0.6],
+      [-3, 3.2],
+      [2.5, 2.6],
+    ],
+  ] as Pt[][]) {
+    poly(c, pts, { ...OR, width: 1.4, fill: bark });
+  }
+  pathD(c, "M-5.6,-4 L-6.2,0.4 Q0,3.2 6.2,0.4 L5.6,-4Z", { ...OR, fill: bark });
+  pathD(c, "M-2,-3.4 L-2.2,1.6 M2.4,-3.4 L2.6,1.4", { stroke: "#2e2216", width: 1, alpha: 0.7 });
+  ellipse(c, 0, -4, 5.6, 2.8, { ...OR, fill: "#ad9266" });
+  ellipse(c, 0, -4, 3.6, 1.8, { stroke: "#6c5536", width: 0.9 });
+  ellipse(c, 0, -4, 1.3, 0.65, { fill: "#6c5536" });
+}
+
+/**
+ * The lit outline of the tile being worked, in the G1 style of the mine's output tile: a soft fill,
+ * a dashed gold edge. The sprite's anchor is the tile's top corner, like a ground tile's.
+ */
+export function drawWorkTile(c: Ctx): void {
+  const e = 0.03;
+  const tile: Pt[] = [P(e, e), P(1 - e, e), P(1 - e, 1 - e), P(e, 1 - e)];
+  poly(c, tile, { fill: "#ffd36a", alpha: 0.28 });
+  poly(c, tile, { stroke: "#ffd36a", width: 6, alpha: 0.22, join: "round" });
+  c.setLineDash([6, 4]);
+  poly(c, tile, { stroke: "#ffd36a", width: 2, join: "round" });
+  c.setLineDash([]);
 }
 
 /** A planted sapling (planting comes in step 3; the sprite is part of the approved set). */
