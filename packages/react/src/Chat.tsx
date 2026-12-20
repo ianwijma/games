@@ -158,11 +158,18 @@ export function Chat({
     const viewport = window.visualViewport;
     const panel = panelRef.current;
     if (!sheet || !viewport || !panel) return;
+    // Where a fixed element's `bottom: 0` really is. Browsers disagree on whether the keyboard
+    // shrinks that box (iOS 26 does, `innerHeight` does not say so), so it is measured, not guessed:
+    // a size-less fixed probe next to the panel, in the same containing block.
+    const probe = document.createElement("div");
+    probe.className = "chat-probe";
+    probe.setAttribute("aria-hidden", "true");
+    probe.style.cssText =
+      "position:fixed;left:0;bottom:0;width:0;height:0;visibility:hidden;pointer-events:none";
+    panel.parentNode?.insertBefore(probe, panel);
     const place = () => {
-      // What a fixed panel is placed against is the layout viewport (`clientHeight`), which some
-      // browsers shrink for the keyboard and others do not; `innerHeight` double counts it.
-      const layout = document.documentElement.clientHeight || window.innerHeight;
-      const hidden = Math.max(0, Math.round(layout - viewport.height - viewport.offsetTop));
+      const fixedBottom = probe.getBoundingClientRect().top;
+      const hidden = Math.max(0, Math.round(fixedBottom - viewport.height - viewport.offsetTop));
       const visible = Math.round(viewport.height);
       panel.style.setProperty("--chat-kb", `${hidden}px`);
       panel.style.setProperty("--chat-vvh", `${visible}px`);
@@ -183,6 +190,7 @@ export function Chat({
     return () => {
       viewport.removeEventListener("resize", place);
       viewport.removeEventListener("scroll", place);
+      probe.remove();
       for (const name of ["--chat-kb", "--chat-vvh", "top", "bottom", "max-height"]) {
         panel.style.removeProperty(name);
       }

@@ -63,11 +63,17 @@ function mockViewport(height: number, offsetTop = 0) {
   };
 }
 
-const layoutHeight = (px: number) =>
-  Object.defineProperty(document.documentElement, "clientHeight", {
-    value: px,
-    configurable: true,
-  });
+/** jsdom has no layout: the probe that finds the bottom of the fixed box reports `px` as its top. */
+const realRect = HTMLElement.prototype.getBoundingClientRect;
+afterEach(() => {
+  HTMLElement.prototype.getBoundingClientRect = realRect;
+});
+const layoutHeight = (px: number) => {
+  HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement) {
+    if (this.classList.contains("chat-probe")) return new DOMRect(0, px, 0, 0);
+    return realRect.call(this);
+  };
+};
 
 test("no theme: no inline style on the closed button or the open panel", () => {
   mount();
