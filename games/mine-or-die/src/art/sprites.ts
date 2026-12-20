@@ -256,7 +256,7 @@ export function createSprites(devicePixelRatio = 1): Sprites {
       const s = makeSprite(48, 48, 24, 40, 2, (c) => drawItem(c, item));
       if (s) {
         try {
-          url = s.canvas.toDataURL("image/png");
+          url = centred(s.canvas).toDataURL("image/png");
         } catch {
           url = null;
         }
@@ -265,6 +265,42 @@ export function createSprites(devicePixelRatio = 1): Sprites {
       return url;
     },
   };
+}
+
+/**
+ * An icon centred on what is drawn: items are drawn standing on the ground (low in their box), so
+ * next to text they sat low. Moves the visible pixels to the middle of the same box.
+ */
+function centred(src: HTMLCanvasElement): HTMLCanvasElement {
+  const c = src.getContext("2d");
+  if (!c) return src;
+  const { width: w, height: h } = src;
+  const px = c.getImageData(0, 0, w, h).data;
+  let x0 = w;
+  let y0 = h;
+  let x1 = -1;
+  let y1 = -1;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      if ((px[(y * w + x) * 4 + 3] ?? 0) > 8) {
+        if (x < x0) x0 = x;
+        if (x > x1) x1 = x;
+        if (y < y0) y0 = y;
+        if (y > y1) y1 = y;
+      }
+    }
+  }
+  if (x1 < 0) return src;
+  const bw = x1 - x0 + 1;
+  const bh = y1 - y0 + 1;
+  // Same size box, so items keep their sizes against each other; only the position moves.
+  const out = document.createElement("canvas");
+  out.width = w;
+  out.height = h;
+  const o = out.getContext("2d");
+  if (!o) return src;
+  o.drawImage(src, x0, y0, bw, bh, Math.floor((w - bw) / 2), Math.floor((h - bh) / 2), bw, bh);
+  return out;
 }
 
 /**

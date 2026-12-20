@@ -128,6 +128,8 @@ html.mod-noscroll body {
   left: 0;
   bottom: calc(var(--slot, 0) * 30px);
   translate: -50% 0;
+  /* The anchor is 0 wide, so without this the pill shrinks to its narrowest and the text spills out. */
+  width: max-content;
   display: flex;
   align-items: center;
   gap: 4px;
