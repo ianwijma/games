@@ -209,7 +209,7 @@ describe("another action cancels a running job", () => {
 
   it("craft", () => {
     const rig = working();
-    rig.act(0, { type: "craft", recipe: "plank" });
+    rig.act(0, { type: "craft", recipe: "plank", n: 1 });
     expect(me(rig).job).toBeNull();
   });
 
@@ -221,7 +221,7 @@ describe("another action cancels a running job", () => {
 
   it("cancelCraft", () => {
     const rig = working();
-    rig.act(0, { type: "craft", recipe: "plank" });
+    rig.act(0, { type: "craft", recipe: "plank", n: 1 });
     rig.act(0, { type: "work", x: Math.floor(me(rig).x), y: Math.floor(me(rig).y) });
     expect(me(rig).job).not.toBeNull();
     rig.act(0, { type: "cancelCraft" });
@@ -230,7 +230,7 @@ describe("another action cancels a running job", () => {
 
   it("a refused action leaves the job alone", () => {
     const rig = working();
-    expect(() => rig.act(0, { type: "craft", recipe: "gear" })).toThrow("Not enough items.");
+    expect(() => rig.act(0, { type: "craft", recipe: "gear", n: 1 })).toThrow("Not enough items.");
     expect(() => rig.act(0, { type: "move", from: 9, to: 1 })).toThrow("Nothing in that slot.");
     expect(() => rig.act(0, { type: "move", from: 0, to: 99 })).toThrow("That is not a slot.");
     expect(me(rig).job).toMatchObject({ left: 50 });
@@ -238,7 +238,7 @@ describe("another action cancels a running job", () => {
 
   it("a refused cancelCraft (no room) leaves the job alone", () => {
     const rig = working();
-    rig.act(0, { type: "craft", recipe: "plank" });
+    rig.act(0, { type: "craft", recipe: "plank", n: 1 });
     rig.act(0, { type: "work", x: Math.floor(me(rig).x), y: Math.floor(me(rig).y) });
     const inv = me(rig).inv;
     for (let i = 0; i < 15; i++) inv[i] = stone();
@@ -371,7 +371,7 @@ describe("hand crafting (d146)", () => {
   it("takes the inputs at the tap and gives the output at the end", () => {
     const rig = createRig(1);
     rig.give(0, "wood", 3);
-    const events = rig.act(0, { type: "craft", recipe: "plank" });
+    const events = rig.act(0, { type: "craft", recipe: "plank", n: 1 });
     expect(count(rig, "wood")).toBe(2);
     expect(events.map((e) => e.t)).toEqual(["inv", "craft"]);
     rig.run(14);
@@ -389,7 +389,7 @@ describe("hand crafting (d146)", () => {
     const rig = createRig(1);
     rig.give(0, "iron-ore", 1);
     rig.give(0, "coal", 1);
-    rig.act(0, { type: "craft", recipe: "iron-plate" });
+    rig.act(0, { type: "craft", recipe: "iron-plate", n: 1 });
     rig.run(95);
     expect(count(rig, "iron-plate")).toBe(0);
     rig.step();
@@ -405,13 +405,18 @@ describe("hand crafting (d146)", () => {
       expect(JSON.stringify(rig.state)).toBe(before);
       expect(rig.events).toHaveLength(n);
     };
-    same(() => rig.act(0, { type: "craft", recipe: "plank" }), "Not enough items.");
-    same(() => rig.act(0, { type: "craft", recipe: "nonsense" }), "Unknown recipe.");
-    same(() => rig.act(0, { type: "craft", recipe: "toString" }), "Unknown recipe.");
-    rig.give(0, "wood", 11);
-    for (let i = 0; i < TUNING.craftQueueMax; i++) rig.act(0, { type: "craft", recipe: "plank" });
+    same(() => rig.act(0, { type: "craft", recipe: "plank", n: 1 }), "Not enough items.");
+    same(() => rig.act(0, { type: "craft", recipe: "nonsense", n: 1 }), "Unknown recipe.");
+    same(() => rig.act(0, { type: "craft", recipe: "toString", n: 1 }), "Unknown recipe.");
+    rig.give(0, "wood", 6);
+    rig.give(0, "iron-plate", 10);
+    // Neighbours with the same recipe merge, so a full queue alternates.
+    for (let i = 0; i < TUNING.craftQueueMax / 2; i++) {
+      rig.act(0, { type: "craft", recipe: "plank", n: 1 });
+      rig.act(0, { type: "craft", recipe: "gear", n: 1 });
+    }
     expect(me(rig).craft).toHaveLength(10);
-    same(() => rig.act(0, { type: "craft", recipe: "plank" }), "The queue is full.");
+    same(() => rig.act(0, { type: "craft", recipe: "plank", n: 1 }), "The queue is full.");
     expect(count(rig, "wood")).toBe(1);
   });
 
@@ -419,9 +424,9 @@ describe("hand crafting (d146)", () => {
     const rig = createRig(1);
     rig.give(0, "wood", 2);
     rig.give(0, "iron-plate", 2);
-    rig.act(0, { type: "craft", recipe: "plank" });
-    rig.act(0, { type: "craft", recipe: "gear" });
-    rig.act(0, { type: "craft", recipe: "plank" });
+    rig.act(0, { type: "craft", recipe: "plank", n: 1 });
+    rig.act(0, { type: "craft", recipe: "gear", n: 1 });
+    rig.act(0, { type: "craft", recipe: "plank", n: 1 });
     expect(me(rig).craft.map((c) => c.recipe)).toEqual(["plank", "gear", "plank"]);
     expect(me(rig).craft.map((c) => c.left)).toEqual([15, 15, 15]);
     rig.run(15);
@@ -436,8 +441,8 @@ describe("hand crafting (d146)", () => {
 
     const one = createRig(1);
     one.give(0, "wood", 1);
-    one.act(0, { type: "craft", recipe: "plank" });
-    expect(() => one.act(0, { type: "craft", recipe: "plank" })).toThrow("Not enough items.");
+    one.act(0, { type: "craft", recipe: "plank", n: 1 });
+    expect(() => one.act(0, { type: "craft", recipe: "plank", n: 1 })).toThrow("Not enough items.");
   });
 
   it("adds an output that fits exactly the last free slot", () => {
@@ -445,7 +450,7 @@ describe("hand crafting (d146)", () => {
     const inv = me(rig).inv;
     for (let i = 0; i < 14; i++) inv[i] = stone();
     inv[14] = { item: "wood", n: 1 };
-    rig.act(0, { type: "craft", recipe: "plank" });
+    rig.act(0, { type: "craft", recipe: "plank", n: 1 });
     rig.run(15);
     expect(count(rig, "plank")).toBe(2);
     expect(me(rig).craft).toEqual([]);
@@ -459,7 +464,7 @@ describe("hand crafting (d146)", () => {
     inv[12] = stone(5);
     inv[13] = { item: "plank", n: 19 };
     inv[14] = { item: "wood", n: 1 };
-    rig.act(0, { type: "craft", recipe: "plank" });
+    rig.act(0, { type: "craft", recipe: "plank", n: 1 });
     inv[14] = stone(5); // the freed slot is taken before the craft ends
     rig.run(15);
     return rig;
@@ -467,11 +472,11 @@ describe("hand crafting (d146)", () => {
 
   it("waits at 100% when one item too many, loses nothing, and finishes after a merge", () => {
     const rig = stalled();
-    expect(me(rig).craft).toEqual([{ recipe: "plank", left: 0 }]);
+    expect(me(rig).craft).toEqual([{ recipe: "plank", n: 1, left: 0, held: [1] }]);
     expect(count(rig, "plank")).toBe(19);
     const quiet = rig.run(30);
     expect(quiet).toEqual([]);
-    expect(me(rig).craft).toEqual([{ recipe: "plank", left: 0 }]);
+    expect(me(rig).craft).toEqual([{ recipe: "plank", n: 1, left: 0, held: [1] }]);
     expect(count(rig, "plank")).toBe(19);
     rig.act(0, { type: "move", from: 14, to: 12 }); // merges 5 + 5 stone, frees slot 14
     expect(me(rig).inv[14]).toBeNull();
@@ -485,13 +490,13 @@ describe("hand crafting (d146)", () => {
 
   it("stops the queue behind a stalled craft", () => {
     const rig = stalled();
-    me(rig).inv[14] = { item: "wood", n: 1 };
-    rig.act(0, { type: "craft", recipe: "plank" });
+    me(rig).inv[14] = { item: "iron-plate", n: 2 };
+    rig.act(0, { type: "craft", recipe: "gear", n: 1 });
     me(rig).inv[14] = stone(5);
     rig.run(60);
     expect(me(rig).craft).toEqual([
-      { recipe: "plank", left: 0 },
-      { recipe: "plank", left: 15 },
+      { recipe: "plank", n: 1, left: 0, held: [1] },
+      { recipe: "gear", n: 1, left: 15, held: [2] },
     ]);
   });
 });
@@ -502,9 +507,9 @@ describe("cancelling the queue", () => {
     rig.give(0, "wood", 2);
     rig.give(0, "iron-ore", 1);
     rig.give(0, "coal", 1);
-    rig.act(0, { type: "craft", recipe: "plank" });
-    rig.act(0, { type: "craft", recipe: "iron-plate" });
-    rig.act(0, { type: "craft", recipe: "plank" });
+    rig.act(0, { type: "craft", recipe: "plank", n: 1 });
+    rig.act(0, { type: "craft", recipe: "iron-plate", n: 1 });
+    rig.act(0, { type: "craft", recipe: "plank", n: 1 });
     rig.run(7);
     expect(count(rig, "wood")).toBe(0);
     const events = rig.act(0, { type: "cancelCraft" });
@@ -518,7 +523,7 @@ describe("cancelling the queue", () => {
   it("is refused with 'Make room first' when the refund does not fit, changing nothing", () => {
     const rig = createRig(1);
     rig.give(0, "wood", 1);
-    rig.act(0, { type: "craft", recipe: "plank" });
+    rig.act(0, { type: "craft", recipe: "plank", n: 1 });
     const inv = me(rig).inv;
     for (let i = 0; i < 15; i++) inv[i] = stone();
     rig.run(3);
@@ -535,15 +540,14 @@ describe("cancelling the queue", () => {
     for (let i = 0; i < 12; i++) inv[i] = stone();
     inv[12] = { item: "plank", n: 20 };
     inv[13] = { item: "wood", n: 2 };
-    rig.act(0, { type: "craft", recipe: "plank" });
+    rig.act(0, { type: "craft", recipe: "plank", n: 1 });
     inv[14] = stone();
     rig.run(15);
-    // The last wood is in slot 13: the second craft takes it; the first waits for a free slot.
-    rig.act(0, { type: "craft", recipe: "plank" });
-    expect(me(rig).craft).toHaveLength(2);
-    expect(me(rig).craft[0]).toEqual({ recipe: "plank", left: 0 });
+    // The last wood is in slot 13: the second craft takes it (same group); the first waits.
+    rig.act(0, { type: "craft", recipe: "plank", n: 1 });
+    expect(me(rig).craft).toEqual([{ recipe: "plank", n: 2, left: 0, held: [2] }]);
     rig.act(0, { type: "cancelCraft" });
-    expect(me(rig).craft).toEqual([{ recipe: "plank", left: 0 }]);
+    expect(me(rig).craft).toEqual([{ recipe: "plank", n: 1, left: 0, held: [1] }]);
     expect(count(rig, "wood")).toBe(1);
     expect(() => rig.act(0, { type: "cancelCraft" })).not.toThrow();
     expect(me(rig).craft).toHaveLength(1);
@@ -560,8 +564,8 @@ describe("inventory changes while crafting", () => {
     const rig = createRig(1);
     rig.give(0, "wood", 4);
     rig.give(0, "stone", 7);
-    rig.act(0, { type: "craft", recipe: "plank" });
-    rig.act(0, { type: "craft", recipe: "plank" });
+    rig.act(0, { type: "craft", recipe: "plank", n: 1 });
+    rig.act(0, { type: "craft", recipe: "plank", n: 1 });
     const total = () => [count(rig, "wood"), count(rig, "stone"), count(rig, "plank")];
     expect(total()).toEqual([2, 7, 0]);
     rig.act(0, { type: "move", from: 0, to: 3 });
@@ -578,11 +582,11 @@ describe("inventory changes while crafting", () => {
   it("never destroys an output or a refund with a full inventory", () => {
     const rig = createRig(1);
     rig.give(0, "wood", 1);
-    rig.act(0, { type: "craft", recipe: "plank" });
+    rig.act(0, { type: "craft", recipe: "plank", n: 1 });
     const inv = me(rig).inv;
     for (let i = 0; i < 15; i++) inv[i] = stone();
     rig.run(100);
-    expect(me(rig).craft).toEqual([{ recipe: "plank", left: 0 }]);
+    expect(me(rig).craft).toEqual([{ recipe: "plank", n: 1, left: 0, held: [1] }]);
     inv[4] = null;
     rig.run(1);
     expect(count(rig, "plank")).toBe(2);
@@ -644,7 +648,7 @@ describe("items: move, merge and swap (d105)", () => {
     expect(() => rig.act(0, { type: "move", from: 0, to: 15 })).toThrow("That is not a slot.");
     expect(() => rig.act(0, { type: "move", from: -1, to: 2 })).toThrow("That is not a slot.");
     expect(() => rig.act(0, { type: "move", from: 4, to: 2 })).toThrow("Nothing in that slot.");
-    expect(() => rig.act(0, { type: "craft", recipe: "bomb" })).toThrow("Unknown recipe.");
+    expect(() => rig.act(0, { type: "craft", recipe: "bomb", n: 1 })).toThrow("Unknown recipe.");
     expect(() => rig.act(0, { type: "work", x: 0, y: 0 })).toThrow(GameError);
     expect(rig.events).toEqual([]);
   });
@@ -812,7 +816,7 @@ describe("snapshot, events and prediction", () => {
       p.y = 64_999.987 - i;
       p.face = 3;
       p.job = { kind: "chop", x: 1, y: 2, left: 3 };
-      p.craft = [{ recipe: "iron-plate", left: 10 }];
+      p.craft = [{ recipe: "iron-plate", n: 1, left: 10, held: [1, 1] }];
     });
     const json = JSON.stringify(game.snapshot(rig.state, {}));
     expect(json.length).toBeLessThan(400);
@@ -823,7 +827,7 @@ describe("snapshot, events and prediction", () => {
     const { rig, x, y } = onOre();
     rig.give(0, "iron-ore", 1);
     rig.give(0, "coal", 1);
-    rig.act(0, { type: "craft", recipe: "iron-plate" });
+    rig.act(0, { type: "craft", recipe: "iron-plate", n: 1 });
     rig.act(0, { type: "work", x, y });
     rig.run(30);
     const row = must(snapshotOf(rig.state).p[0]);
@@ -839,8 +843,8 @@ describe("snapshot, events and prediction", () => {
     const guest: State = JSON.parse(JSON.stringify(rig.state));
     rig.give(0, "wood", 3);
     rig.give(0, "iron-plate", 2);
-    rig.act(0, { type: "craft", recipe: "plank" });
-    rig.act(0, { type: "craft", recipe: "gear" });
+    rig.act(0, { type: "craft", recipe: "plank", n: 1 });
+    rig.act(0, { type: "craft", recipe: "gear", n: 1 });
     rig.act(0, { type: "work", x, y });
     rig.run(200);
     rig.act(0, { type: "move", from: 0, to: 6 });

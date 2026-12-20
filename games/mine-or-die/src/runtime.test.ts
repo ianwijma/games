@@ -110,8 +110,8 @@ async function play(t: Table): Promise<void> {
   expect(chop).toEqual({ outcome: "accepted" });
   await t.advance(1500);
   expect(countItem(playerOf(t, 0).inv, "wood")).toBe(4);
-  expect((await t.act(0, { type: "craft", recipe: "plank" })).outcome).toBe("accepted");
-  expect((await t.act(0, { type: "craft", recipe: "plank" })).outcome).toBe("accepted");
+  expect((await t.act(0, { type: "craft", recipe: "plank", n: 1 })).outcome).toBe("accepted");
+  expect((await t.act(0, { type: "craft", recipe: "plank", n: 1 })).outcome).toBe("accepted");
   await t.advance(800);
   expect((await t.act(0, { type: "move", from: 0, to: 9 })).outcome).toBe("accepted");
   await t.advance(300);
@@ -163,7 +163,7 @@ describe("runtime: the host dies (required test 2)", () => {
 
     // Play goes on under the new host: another craft arrives.
     const n = countItem(playerOf(t, 0).inv, "plank");
-    expect((await t.act(0, { type: "craft", recipe: "plank" })).outcome).toBe("accepted");
+    expect((await t.act(0, { type: "craft", recipe: "plank", n: 1 })).outcome).toBe("accepted");
     await t.advance(800);
     expect(countItem(playerOf(t, 0).inv, "plank")).toBe(n + 2);
   });

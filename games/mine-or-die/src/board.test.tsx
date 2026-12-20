@@ -372,10 +372,10 @@ describe("Board: hotbar and sheet (d155)", () => {
       [...host.querySelectorAll(".mod-recipe")].map((r) => (r as HTMLElement).dataset.recipe),
     ).toEqual(["plank"]);
     click($('[data-recipe="plank"]'));
-    expect(m.act).toHaveBeenCalledWith({ type: "craft", recipe: "plank" });
+    expect(m.act).toHaveBeenCalledWith({ type: "craft", recipe: "plank", n: 1 });
 
     // The host took the wood and queued the craft: the queue shows, with its cancel.
-    rig.act(0, { type: "craft", recipe: "plank" });
+    rig.act(0, { type: "craft", recipe: "plank", n: 1 });
     m.pump();
     expect(host.querySelector(".mod-queue")).not.toBeNull();
     expect(host.querySelectorAll(".mod-chip")).toHaveLength(1);
@@ -391,7 +391,7 @@ describe("Board: hotbar and sheet (d155)", () => {
   it("a craft that waits for room says so", () => {
     const rig = createRig(1);
     rig.give(0, "wood", 2);
-    rig.act(0, { type: "craft", recipe: "plank" });
+    rig.act(0, { type: "craft", recipe: "plank", n: 1 });
     const m = mount(1, {
       rig,
       patch: (row) => {
@@ -409,7 +409,7 @@ describe("Board: hotbar and sheet (d155)", () => {
   it("a craft that is still running shows its progress and no waiting label", () => {
     const rig = createRig(1);
     rig.give(0, "wood", 2);
-    rig.act(0, { type: "craft", recipe: "plank" });
+    rig.act(0, { type: "craft", recipe: "plank", n: 1 });
     mount(1, {
       rig,
       patch: (row) => {
