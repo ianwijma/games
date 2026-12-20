@@ -64,8 +64,8 @@ export interface Sprites {
   pit(): Sprite | null;
   pitShadow(): Sprite | null;
   pitGlow(): Sprite | null;
-  /** The lit outline of the tile being worked; anchored on the tile's top corner. */
-  workTile(): Sprite | null;
+  /** The lit outline of the tile being worked, in the worker's colour; anchored on the tile's top corner. */
+  workTile(colour: string): Sprite | null;
   /** `pose` is `POSE_IDLE`, `walkPose(frame)` or `swingPose(chop, frame)` from `figure.ts`. */
   figure(colour: string, face: 0 | 1 | 2 | 3, pose: number): Sprite | null;
   /** The figure as a ring and a tinted fill, for when it stands behind something tall. */
@@ -232,7 +232,10 @@ export function createSprites(devicePixelRatio = 1): Sprites {
         }),
       ),
     stump: () => cached("stump", () => makeSprite(44, 28, 20, 18, scale, drawStump)),
-    workTile: () => cached("work-tile", () => makeSprite(72, 44, 36, 9, scale, drawWorkTile)),
+    workTile: (colour) =>
+      cached(`work-tile:${colour}`, () =>
+        makeSprite(72, 44, 36, 9, scale, (c) => drawWorkTile(c, colour)),
+      ),
     sapling: () => cached("sapling", () => makeSprite(32, 38, 14, 32, scale, drawSapling)),
     pit: () => cached("pit", () => makeSprite(168, 108, 84, 14, scale, drawPit)),
     pitShadow: () => cached("pit-shadow", () => makeSprite(176, 96, 84, 4, scale, drawPitShadow)),

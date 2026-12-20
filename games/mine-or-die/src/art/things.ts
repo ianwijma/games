@@ -208,17 +208,19 @@ export function drawStump(c: Ctx): void {
 
 /**
  * The lit outline of the tile being worked, in the G1 style of the mine's output tile: a soft fill,
- * a solid gold edge with a glow. The sprite's anchor is the tile's top corner, like a ground tile's.
+ * a solid edge with a glow, all in the worker's own colour (owner, D1 play test: two workers, two
+ * colours). A dark under-stroke keeps the edge readable on ore and on dark ground. The sprite's
+ * anchor is the tile's top corner, like a ground tile's.
  */
-export function drawWorkTile(c: Ctx): void {
+export function drawWorkTile(c: Ctx, colour: string): void {
   const e = 0.03;
   const tile: Pt[] = [P(e, e), P(1 - e, e), P(1 - e, 1 - e), P(e, 1 - e)];
-  poly(c, tile, { fill: "#ffd36a", alpha: 0.3 });
-  // Outer glow, then a solid bright edge that stays readable on blue iron and on grass.
-  poly(c, tile, { stroke: "#ffb830", width: 12, alpha: 0.16, join: "round" });
-  poly(c, tile, { stroke: "#ffc94a", width: 7, alpha: 0.32, join: "round" });
-  poly(c, tile, { stroke: "#2a1a04", width: 5, alpha: 0.5, join: "round" });
-  poly(c, tile, { stroke: "#ffe27a", width: 3, join: "round" });
+  poly(c, tile, { fill: colour, alpha: 0.3 });
+  // Outer glow, then a dark under-stroke and a solid edge that stay readable on blue iron and grass.
+  poly(c, tile, { stroke: colour, width: 12, alpha: 0.2, join: "round" });
+  poly(c, tile, { stroke: colour, width: 7, alpha: 0.32, join: "round" });
+  poly(c, tile, { stroke: "#120c04", width: 5.5, alpha: 0.6, join: "round" });
+  poly(c, tile, { stroke: colour, width: 3, join: "round" });
 }
 
 /** A planted sapling (planting comes in step 3; the sprite is part of the approved set). */

@@ -331,7 +331,7 @@ describe("Board: hotbar and sheet (d155)", () => {
     const rig = createRig(1);
     rig.give(0, "wood", 3);
     const m = mount(1, { rig });
-    click($('button[aria-label="Inventory"]'));
+    click($('button[aria-label="Open inventory"]'));
     expect(host.querySelector(".mod-sheet")).not.toBeNull();
     click(slot(0));
     expect(slot(0).dataset.picked).toBe("true");
@@ -342,21 +342,27 @@ describe("Board: hotbar and sheet (d155)", () => {
     expect(slot(0).dataset.picked).toBeUndefined();
   });
 
-  it("the highlighted item tapped again cancels; the button turns into Close and back", () => {
+  it("the highlighted item tapped again cancels; the chevron button points up, then down, and back", () => {
     const rig = createRig(1);
     rig.give(0, "wood", 3);
     const m = mount(1, { rig });
     const toggle = $<HTMLButtonElement>(".mod-invbtn");
-    expect(toggle.textContent).not.toBe("Close");
+    const path = () => toggle.querySelector("path")?.getAttribute("d");
+    const up = path();
+    expect(toggle.getAttribute("aria-label")).toBe("Open inventory");
+    expect(toggle.textContent).toBe("");
     click(toggle);
-    expect(toggle.textContent).toBe("Close");
+    expect(toggle.getAttribute("aria-label")).toBe("Close inventory");
+    expect(toggle.textContent).toBe("");
+    expect(path()).not.toBe(up);
     click(slot(0));
     click(slot(0));
     expect(slot(0).dataset.picked).toBeUndefined();
     expect(m.act).not.toHaveBeenCalled();
     click(toggle);
     expect(host.querySelector(".mod-sheet")).toBeNull();
-    expect(toggle.textContent).not.toBe("Close");
+    expect(toggle.getAttribute("aria-label")).toBe("Open inventory");
+    expect(path()).toBe(up);
   });
 
   it("closing the sheet keeps the held slot", () => {
@@ -843,7 +849,7 @@ describe("Board: item name on tap", () => {
     const inv = rig.state.players[rig.ids[0] as string]?.inv;
     if (inv) inv[6] = { item: "coal", n: 2 };
     const m = mount(1, { rig });
-    click($('button[aria-label="Inventory"]'));
+    click($('button[aria-label="Open inventory"]'));
     click(slot(0));
     expect($(".mod-tip").textContent).toBe("Wood ×3");
     expect(slot(0).getAttribute("aria-pressed")).toBe("true"); // highlighted as the source

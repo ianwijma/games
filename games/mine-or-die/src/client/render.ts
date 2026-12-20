@@ -379,7 +379,6 @@ export function createRenderer(canvas: HTMLCanvasElement, sprites: Sprites): Ren
 
     // Each player's pose, and the lit outline on the tile they are working, which lies on the ground
     // under everything that stands up.
-    const lit = sprites.workTile();
     // Strong to stronger, never faint.
     const pulse = 0.82 + 0.18 * Math.sin((now / PULSE_MS) * Math.PI * 2);
     for (let i = 0; i < players.length; i++) {
@@ -391,9 +390,13 @@ export function createRenderer(canvas: HTMLCanvasElement, sprites: Sprites): Ren
       }
       stepMotion(m, p.x, p.y, now);
       poses[i] = poseOf(p, m, now);
-      if (c && lit && p.working && p.job > 0) {
+      if (c && p.working && p.job > 0) {
         wantJob = p.job;
-        if (knownTarget(p, hasWork, target) || workTile(p.x, p.y, p.face, hasWork, target)) {
+        const lit = sprites.workTile(p.colour);
+        if (
+          lit &&
+          (knownTarget(p, hasWork, target) || workTile(p.x, p.y, p.face, hasWork, target))
+        ) {
           const at = toScreen(view, target.x, target.y);
           c.globalAlpha = pulse;
           put(c, lit, at.x, at.y, z);

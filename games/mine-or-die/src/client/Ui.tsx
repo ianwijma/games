@@ -106,7 +106,10 @@ export function Hotbar({
   );
 }
 
-/** Small, over the world at the bottom right; Close while the sheet is open (d136). */
+/**
+ * Small, at the bottom right (in the hotbar's row in landscape): an up chevron opens the sheet, a
+ * down chevron closes it (owner, D1 play test: the old icon was unclear).
+ */
 export function InventoryButton({ open, onToggle }: { open: boolean; onToggle(): void }) {
   return (
     <button
@@ -115,24 +118,20 @@ export function InventoryButton({ open, onToggle }: { open: boolean; onToggle():
       data-control
       data-open={open || undefined}
       aria-expanded={open}
-      aria-label={open ? "Close inventory" : "Inventory"}
-      title={open ? "Close (E)" : "Inventory (E)"}
+      aria-label={open ? "Close inventory" : "Open inventory"}
+      title={open ? "Close inventory (E)" : "Open inventory (E)"}
       onClick={onToggle}
     >
-      {open ? (
-        "Close"
-      ) : (
-        <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false">
-          <path
-            d="M6 9a6 6 0 0 1 12 0v10a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2zM9 14h6"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
-      )}
+      <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true" focusable="false">
+        <path
+          d={open ? "M5 9l7 7 7-7" : "M5 15l7-7 7 7"}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="3"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
     </button>
   );
 }

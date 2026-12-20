@@ -729,3 +729,80 @@ html.mod-noscroll body {
     border-radius: 12px 12px 0 0;
   }
 }
+
+/*
+ * A short, wide screen (a phone on its side, browser bars and all). The world runs down to the
+ * bottom edge, so there is no dark band under it. The hotbar is a box in the middle of the bottom
+ * row, and the chat button and the inventory button stand in that row to its right: nothing is
+ * stacked over the world. The sheet opens above the row. The room each side of the hotbar is
+ * 136 px plus the safe-area inset: two 48 px buttons and three 8 px gaps (spec 1A, "Landscape").
+ */
+@media (orientation: landscape) and (max-height: 500px) {
+  .mod-world {
+    inset: 0;
+  }
+
+  .mod-hotbar {
+    left: 50%;
+    right: auto;
+    width: min(
+      400px,
+      calc(
+        100% -
+        2 *
+        (136px + max(env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px)))
+      )
+    );
+    transform: translateX(-50%);
+    border: 2px solid var(--mod-panel-edge);
+    border-bottom: 0;
+    border-radius: 12px 12px 0 0;
+  }
+
+  /* In the hotbar's row, at the right edge, level with the slots; the keyboard does not lift it. */
+  .mod-btnrow {
+    position: absolute;
+    right: max(8px, env(safe-area-inset-right));
+    bottom: calc(-1 * (var(--mod-hotbar) / 2 + var(--mod-btn-h) / 2) - var(--mod-kb, 0px));
+    padding-right: 0;
+  }
+
+  .mod-invbtn {
+    width: 48px;
+    border-radius: 12px;
+  }
+
+  .mod-invbtn[data-open] {
+    border-color: var(--mod-ink);
+  }
+
+  /* No button above the sheet any more: it can use that room. */
+  .mod-sheet {
+    height: min(
+      max(240px, 50dvh),
+      calc(
+        100dvh -
+        var(--mod-hotbar) -
+        env(safe-area-inset-bottom, 0px) -
+        var(--mod-kb, 0px) -
+        16px
+      )
+    );
+  }
+
+  /* The shell's chat button, left of the inventory button and level with it (its inline style puts
+     it at the bottom above a lift, so this needs !important). Only while Mine or Die is on screen.
+     It lies outside `.mod`, so the numbers are written out: 48 px button, 8 px gap, 64 px hotbar. */
+  .rt-board:has(.mod) .chat-fab {
+    right: calc(max(8px, env(safe-area-inset-right)) + 48px + 8px) !important;
+    bottom: calc(env(safe-area-inset-bottom, 0px) + (64px - 48px) / 2) !important;
+  }
+}
+
+/* chat peek */
+/* The bubble wears the chat's dark skin (CHAT_THEME vars, set on its slot); the sender's name is
+   in their seat colour. A heavier edge, like the hotbar's. */
+.chat-peek {
+  border-width: 2px;
+  box-shadow: 0 4px 0 rgb(0 0 0 / 0.35);
+}

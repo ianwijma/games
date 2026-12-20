@@ -3,7 +3,9 @@
  * frames, and which tile a working player is working on (decision 178).
  */
 import { describe, expect, it } from "vitest";
+import type { Ctx } from "../art/draw";
 import { POSE_COUNT, POSE_IDLE, swingPose, walkPose } from "../art/figure";
+import { drawWorkTile } from "../art/things";
 import {
   knownTarget,
   type Motion,
@@ -16,6 +18,36 @@ import {
   WALK_HOLD_MS,
   workTile,
 } from "./render";
+
+/** A canvas context that only remembers every colour it was given to paint with. */
+function paintedColours(draw: (c: Ctx) => void): Set<string> {
+  const seen = new Set<string>();
+  const c = new Proxy(
+    {},
+    {
+      get: () => () => undefined,
+      set: (_t, key, value) => {
+        if (key === "strokeStyle" || key === "fillStyle") seen.add(String(value));
+        return true;
+      },
+    },
+  ) as unknown as Ctx;
+  draw(c);
+  return seen;
+}
+
+describe("the work highlight", () => {
+  it("is drawn in the worker's own colour, with a dark under-stroke, never the old yellow", () => {
+    const blue = paintedColours((c) => drawWorkTile(c, "#4f9dff"));
+    const pink = paintedColours((c) => drawWorkTile(c, "#ff7ab8"));
+    expect(blue.has("#4f9dff")).toBe(true);
+    expect(pink.has("#ff7ab8")).toBe(true);
+    expect(blue.has("#ff7ab8")).toBe(false);
+    expect(blue.has("#120c04")).toBe(true);
+    for (const old of ["#ffd36a", "#ffb830", "#ffc94a", "#ffe27a"])
+      expect(blue.has(old)).toBe(false);
+  });
+});
 
 const motion = (): Motion => ({ x: 0, y: 0, phase: 0, movedAt: -1e9, seen: false });
 const player = (over: Partial<ScenePlayer> = {}): ScenePlayer => ({
