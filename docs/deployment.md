@@ -378,6 +378,11 @@ comment on the PR gives the addresses:
 | Site  | `https://games-pr-<n>.wijma.cloud`        |
 | Relay | `wss://games-relay-pr-<n>.wijma.cloud/ws` |
 
+A preview also builds the games in `apps/web/src/dev-catalog.ts` (games not
+released yet). They are not on the overview page; open them by address, for
+example `https://games-pr-<n>.wijma.cloud/mine-or-die/`. A release never
+builds them.
+
 `<n>` is the PR number. Each preview has its own relay with its own empty
 rooms, so it can't break games on the real site. A preview is not affected by
 per-version relays: it is one relay, started without `RELAY_VERSION`, serving
