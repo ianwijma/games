@@ -102,6 +102,8 @@ export interface Snapshot {
 export type Event =
   | { t: "tile"; k: string; i: number; taken?: number; tree?: 0 | 1 }
   | { t: "inv"; p: PlayerId; inv: Slot[] }
-  | { t: "craft"; p: PlayerId; q: CraftEntry[] };
+  | { t: "craft"; p: PlayerId; q: CraftEntry[] }
+  /** A short message for one player (a job the tick had to cancel). Changes no state. */
+  | { t: "note"; p: PlayerId; text: string };
 
 export type Scratch = Record<string, never>;

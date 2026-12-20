@@ -114,7 +114,7 @@ function checkStartArea(seed: number, settings = SMALL): string[] {
 }
 
 /** FNV-1a hash of seed 1's whole small map. Moves only with a new GENERATOR_VERSION. */
-const GOLDEN_SEED_1 = 3934855196;
+const GOLDEN_SEED_1 = 1035462741;
 
 const SEEDS_200 = Array.from({ length: 200 }, (_, i) => i + 1);
 

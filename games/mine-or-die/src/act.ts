@@ -7,7 +7,7 @@ import type { ActionContext } from "@games/realtime";
 import { emitInventory, emitQueue } from "./emit";
 import { addItem, canTake, countItem, moveSlot, removeItem } from "./inventory";
 import { recipeOf } from "./recipes";
-import { jobTicks } from "./step";
+import { CHOP_GAIN, jobTicks } from "./step";
 import { TUNING } from "./tuning";
 import type { Action, Event, Face, PlayerState, State } from "./types";
 import { tileAt } from "./world";
@@ -26,18 +26,17 @@ function faceTo(p: PlayerState, x: number, y: number): Face {
 }
 
 function work(state: State, p: PlayerState, a: Extract<Action, { type: "work" }>): void {
-  const tile = tileAt(state, a.x, a.y);
+  // Reach first: a far-away tile never makes the host build its chunk.
   const dx = a.x + 0.5 - p.x;
   const dy = a.y + 0.5 - p.y;
   const reach = TUNING.reachTiles;
   if (dx * dx + dy * dy > reach * reach) throw new GameError("Too far away.");
+  const tile = tileAt(state, a.x, a.y);
   if (tile.ore !== null) {
     if (!canTake(p.inv, [{ item: tile.ore, n: 1 }])) throw new GameError("Your inventory is full.");
     p.job = { kind: "mine", x: a.x, y: a.y, left: jobTicks("mine") };
   } else if (tile.tree) {
-    if (!canTake(p.inv, [{ item: "wood", n: TUNING.woodPerTree }])) {
-      throw new GameError("Your inventory is full.");
-    }
+    if (!canTake(p.inv, CHOP_GAIN)) throw new GameError("Your inventory is full.");
     p.job = { kind: "chop", x: a.x, y: a.y, left: jobTicks("chop") };
   } else {
     throw new GameError("Nothing to work on there.");
@@ -57,6 +56,7 @@ function craft(
   for (const input of recipe.inputs) {
     if (countItem(p.inv, input.item) < input.n) throw new GameError("Not enough items.");
   }
+  p.job = null; // another action starts
   for (const input of recipe.inputs) removeItem(p.inv, input.item, input.n);
   p.craft.push({ recipe: recipe.id, left: recipe.ticks });
   emitInventory(id, p, emit);
@@ -69,6 +69,7 @@ function cancelCraft(id: PlayerId, p: PlayerState, emit: (e: Event) => void): vo
   const refunds = p.craft.slice(waiting).flatMap((entry) => recipeOf(entry.recipe)?.inputs ?? []);
   if (p.craft.length === waiting) return;
   if (!canTake(p.inv, refunds)) throw new GameError("Make room first");
+  p.job = null; // another action starts
   for (const r of refunds) addItem(p.inv, r.item, r.n);
   p.craft.length = waiting;
   emitInventory(id, p, emit);
@@ -86,6 +87,7 @@ function move(
     throw new GameError("That is not a slot.");
   }
   if (!p.inv[a.from]) throw new GameError("Nothing in that slot.");
+  p.job = null; // another action starts
   if (moveSlot(p.inv, a.from, a.to)) emitInventory(id, p, emit);
 }
 

@@ -20,7 +20,7 @@ import {
 
 export const game = defineRealtimeGame<State, Controls, Action, Config, Snapshot, Event, Scratch>({
   id: "mine-or-die",
-  version: 1,
+  version: 2,
   minPlayers: 1,
   maxPlayers: 4,
   defaultConfig: normaliseConfig(undefined),

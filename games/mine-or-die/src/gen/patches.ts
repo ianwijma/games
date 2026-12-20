@@ -97,14 +97,7 @@ export function inDisc(d: Disc, x: number, y: number): boolean {
 
 // -- start patches -------------------------------------------------------------------------------
 
-/** Quarter `q` of the plane around the pit: (dx, dy) -> (u, v) with u, v > 0 inside it. */
-function toLocal(q: number, dx: number, dy: number): [number, number] {
-  if (q === 0) return [dx, dy];
-  if (q === 1) return [dy, -dx];
-  if (q === 2) return [-dx, -dy];
-  return [-dy, dx];
-}
-
+/** Quarter `q` of the plane around the pit: its own frame (u, v) back to offsets (dx, dy). */
 function toWorld(q: number, u: number, v: number): [number, number] {
   if (q === 0) return [u, v];
   if (q === 1) return [-v, u];
@@ -112,12 +105,12 @@ function toWorld(q: number, u: number, v: number): [number, number] {
   return [v, -u];
 }
 
-/** A point is at least about 21.8 degrees (tan 0.4) from both edges of its quarter. */
-function insideQuarter(q: number, dx: number, dy: number): boolean {
-  const [u, v] = toLocal(q, dx, dy);
-  return u > 0 && v > 0 && 5 * v >= 2 * u && 5 * u >= 2 * v;
-}
-
+/**
+ * The hash maps straight into the allowed range, so no probing and no fallback. In the quarter's
+ * own frame the centre is (u, v) with u + v = m and 2m/7 <= v <= 5m/7, which keeps it at least
+ * about 21.8 degrees (tan 0.4) from both edges. Then m^2/2 <= u^2 + v^2 <= 29 m^2 / 49, so a
+ * range of m keeps the distance within 13 + r .. 28 - r.
+ */
 function placeStartOre(seed: number, kind: number, centre: number): StartOre {
   const r =
     WORLD.startPatchRadiusMin +
@@ -125,19 +118,15 @@ function placeStartOre(seed: number, kind: number, centre: number): StartOre {
       (WORLD.startPatchRadiusMax - WORLD.startPatchRadiusMin + 1));
   const nearDistance = WORLD.startClear + 1 + r;
   const farDistance = WORLD.startReach - r;
-  const near = nearDistance * nearDistance;
-  const far = farDistance * farDistance;
-  const span = 2 * WORLD.startReach + 1;
-  for (let i = 0; i < WORLD.startPatchProbes; i++) {
-    const dx = (hash(seed, SALT_START_PROBE, kind * 1024 + 2 * i, 0) % span) - WORLD.startReach;
-    const dy = (hash(seed, SALT_START_PROBE, kind * 1024 + 2 * i + 1, 0) % span) - WORLD.startReach;
-    const d2 = dx * dx + dy * dy;
-    if (d2 >= near && d2 <= far && insideQuarter(kind, dx, dy)) {
-      return { kind, cx: centre + dx, cy: centre + dy, r };
-    }
-  }
-  // Never reached in practice; a fixed point in the middle of the quarter keeps the promise.
-  const [dx, dy] = toWorld(kind, 14, 14);
+  let mLo = 1;
+  while (mLo * mLo < 2 * nearDistance * nearDistance) mLo++;
+  let mHi = mLo;
+  while (29 * (mHi + 1) * (mHi + 1) <= 49 * farDistance * farDistance) mHi++;
+  const m = mLo + (hash(seed, SALT_START_PROBE, kind, 0) % (mHi - mLo + 1));
+  const vLo = Math.floor((2 * m + 6) / 7);
+  const vHi = Math.floor((5 * m) / 7);
+  const v = vLo + (hash(seed, SALT_START_PROBE, kind, 1) % (vHi - vLo + 1));
+  const [dx, dy] = toWorld(kind, m - v, v);
   return { kind, cx: centre + dx, cy: centre + dy, r };
 }
 

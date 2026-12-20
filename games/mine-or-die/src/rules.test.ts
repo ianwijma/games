@@ -2,7 +2,7 @@
 import { createRandom, GameError } from "@games/game";
 import { describe, expect, it } from "vitest";
 import { game } from "./game";
-import { GROUND, generateTile, MOUNTAIN, OVERLAY_TREE, WATER } from "./gen";
+import { GROUND, generateTile, MOUNTAIN, OVERLAY_TREE, observeLookups, WATER } from "./gen";
 import { addItem, countItem } from "./inventory";
 import type { Slot } from "./items";
 import { moveStep } from "./move";
@@ -196,6 +196,72 @@ describe("hand mining", () => {
   });
 });
 
+describe("another action cancels a running job", () => {
+  function working() {
+    const o = onOre();
+    o.rig.give(0, "wood", 1);
+    o.rig.give(0, "stone", 1);
+    o.rig.act(0, { type: "work", x: o.x, y: o.y });
+    o.rig.run(10);
+    expect(me(o.rig).job).not.toBeNull();
+    return o.rig;
+  }
+
+  it("craft", () => {
+    const rig = working();
+    rig.act(0, { type: "craft", recipe: "plank" });
+    expect(me(rig).job).toBeNull();
+  });
+
+  it("move", () => {
+    const rig = working();
+    rig.act(0, { type: "move", from: 0, to: 5 });
+    expect(me(rig).job).toBeNull();
+  });
+
+  it("cancelCraft", () => {
+    const rig = working();
+    rig.act(0, { type: "craft", recipe: "plank" });
+    rig.act(0, { type: "work", x: Math.floor(me(rig).x), y: Math.floor(me(rig).y) });
+    expect(me(rig).job).not.toBeNull();
+    rig.act(0, { type: "cancelCraft" });
+    expect(me(rig).job).toBeNull();
+  });
+
+  it("a refused action leaves the job alone", () => {
+    const rig = working();
+    expect(() => rig.act(0, { type: "craft", recipe: "gear" })).toThrow("Not enough items.");
+    expect(() => rig.act(0, { type: "move", from: 9, to: 1 })).toThrow("Nothing in that slot.");
+    expect(() => rig.act(0, { type: "move", from: 0, to: 99 })).toThrow("That is not a slot.");
+    expect(me(rig).job).toMatchObject({ left: 50 });
+  });
+
+  it("a refused cancelCraft (no room) leaves the job alone", () => {
+    const rig = working();
+    rig.act(0, { type: "craft", recipe: "plank" });
+    rig.act(0, { type: "work", x: Math.floor(me(rig).x), y: Math.floor(me(rig).y) });
+    const inv = me(rig).inv;
+    for (let i = 0; i < 15; i++) inv[i] = stone();
+    expect(() => rig.act(0, { type: "cancelCraft" })).toThrow("Make room first");
+    expect(me(rig).job).not.toBeNull();
+  });
+});
+
+describe("work reach", () => {
+  it("refuses a far tile without building its chunk", () => {
+    const rig = createRig(1, { seed: 99 });
+    // A fresh seed has nothing cached; any chunk built would read the start patches.
+    const lookups: unknown[] = [];
+    observeLookups((l) => lookups.push(l));
+    try {
+      expect(() => rig.act(0, { type: "work", x: 5, y: 120 })).toThrow("Too far away.");
+    } finally {
+      observeLookups(null);
+    }
+    expect(lookups).toEqual([]);
+  });
+});
+
 describe("chopping", () => {
   it("fells a tree after chopSeconds for 4 wood and, on a good roll, a sapling", () => {
     const { rig, x, y } = besideTree({ random: fixedRandom(0.1) });
@@ -250,6 +316,47 @@ describe("chopping", () => {
     expect(me(rig).job).toBeNull();
     expect(tileAt(rig.state, x, y).tree).toBe(true);
     expect(count(rig, "wood")).toBe(0);
+  });
+
+  /** Slots 0..12 full, slot 13 has room for exactly the 4 wood, slot 14 is full. */
+  function roomForWoodOnly(rig: Rig) {
+    const inv = me(rig).inv;
+    for (let i = 0; i < 13; i++) inv[i] = stone();
+    inv[13] = { item: "wood", n: 16 };
+    inv[14] = stone();
+  }
+
+  it("refuses chopping unless both the wood and a sapling fit", () => {
+    const { rig, x, y } = besideTree();
+    roomForWoodOnly(rig);
+    const before = JSON.stringify(rig.state);
+    expect(() => rig.act(0, { type: "work", x, y })).toThrow("Your inventory is full.");
+    expect(JSON.stringify(rig.state)).toBe(before);
+    me(rig).inv[14] = null;
+    rig.act(0, { type: "work", x, y });
+    expect(me(rig).job).not.toBeNull();
+  });
+
+  it("cancels at the fall, with a note, before rolling, when the room has gone", () => {
+    let draws = 0;
+    const random = {
+      ...fixedRandom(0.1),
+      next: () => {
+        draws++;
+        return 0.1;
+      },
+    };
+    const { rig, x, y } = besideTree({ random });
+    rig.act(0, { type: "work", x, y });
+    rig.run(10);
+    roomForWoodOnly(rig);
+    const before = JSON.stringify(me(rig).inv);
+    const events = rig.run(30);
+    expect(me(rig).job).toBeNull();
+    expect(events).toEqual([{ t: "note", p: "p0", text: "Your inventory is full." }]);
+    expect(draws).toBe(0);
+    expect(tileAt(rig.state, x, y).tree).toBe(true);
+    expect(JSON.stringify(me(rig).inv)).toBe(before);
   });
 
   it("refuses chopping with a full inventory at the start", () => {
@@ -716,8 +823,8 @@ describe("snapshot, events and prediction", () => {
     const { rig, x, y } = onOre();
     rig.give(0, "iron-ore", 1);
     rig.give(0, "coal", 1);
-    rig.act(0, { type: "work", x, y });
     rig.act(0, { type: "craft", recipe: "iron-plate" });
+    rig.act(0, { type: "work", x, y });
     rig.run(30);
     const row = must(snapshotOf(rig.state).p[0]);
     expect(row[3]).toBe(1); // mining

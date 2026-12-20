@@ -79,8 +79,6 @@ export const WORLD = {
   startForestDistance: 22,
   /** Share of start forest tiles that hold a tree. */
   startForestTreeShare: 0.8,
-  /** Probes tried to place a start patch at random before the fixed fallback point. */
-  startPatchProbes: 160,
 } as const;
 
 /** Hand recipes (spec 1A table). Seconds are at hand crafting speed 1. */

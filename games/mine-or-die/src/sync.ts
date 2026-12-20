@@ -103,6 +103,8 @@ export function applyEventTo(state: State, event: Event): void {
       if (p) p.craft = event.q.map((c) => ({ ...c }));
       return;
     }
+    case "note":
+      return; // a message for the board, nothing to keep
   }
 }
 

@@ -10,6 +10,12 @@ import { TUNING, ticksOf } from "./tuning";
 import type { Controls, Event, JobKind, PlayerState, State } from "./types";
 import { deltaOf, locate, tileAt } from "./world";
 
+/** The most a felled tree gives; chopping needs room for all of it. */
+export const CHOP_GAIN: readonly Stack[] = [
+  { item: "wood", n: TUNING.woodPerTree },
+  { item: "sapling", n: 1 },
+];
+
 /** Ticks one ore or one tree takes by hand. */
 export function jobTicks(kind: JobKind): number {
   return ticksOf(kind === "mine" ? TUNING.handMineSeconds : TUNING.chopSeconds);
@@ -60,13 +66,14 @@ function runJob(state: State, id: PlayerId, p: PlayerState, ctx: RealtimeContext
     else p.job = null;
     return;
   }
-  const sapling = ctx.random.next() < TUNING.saplingChance;
-  const gains: Stack[] = [{ item: "wood", n: TUNING.woodPerTree }];
-  if (sapling) gains.push({ item: "sapling", n: 1 });
-  if (!canTake(p.inv, gains)) {
+  // The wood and a sapling must both fit before the dice roll: nothing is lost, the tree stays.
+  if (!canTake(p.inv, CHOP_GAIN)) {
     p.job = null;
+    ctx.emit({ t: "note", p: id, text: "Your inventory is full." });
     return;
   }
+  const gains: Stack[] = [{ item: "wood", n: TUNING.woodPerTree }];
+  if (ctx.random.next() < TUNING.saplingChance) gains.push({ item: "sapling", n: 1 });
   for (const g of gains) addItem(p.inv, g.item, g.n);
   cutTree(state, job.x, job.y, ctx.emit);
   emitInventory(id, p, ctx.emit);
