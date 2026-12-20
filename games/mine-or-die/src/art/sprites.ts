@@ -232,7 +232,7 @@ export function createSprites(devicePixelRatio = 1): Sprites {
         }),
       ),
     stump: () => cached("stump", () => makeSprite(44, 28, 20, 18, scale, drawStump)),
-    workTile: () => cached("work-tile", () => makeSprite(60, 34, 30, 4, scale, drawWorkTile)),
+    workTile: () => cached("work-tile", () => makeSprite(72, 44, 36, 9, scale, drawWorkTile)),
     sapling: () => cached("sapling", () => makeSprite(32, 38, 14, 32, scale, drawSapling)),
     pit: () => cached("pit", () => makeSprite(168, 108, 84, 14, scale, drawPit)),
     pitShadow: () => cached("pit-shadow", () => makeSprite(176, 96, 84, 4, scale, drawPitShadow)),

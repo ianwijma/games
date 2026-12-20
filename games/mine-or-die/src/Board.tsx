@@ -195,6 +195,8 @@ export function Board(props: BoardProps) {
     const keys = new Set<string>();
     const stick = { x: 0, y: 0 };
     let sent = { x: 0, y: 0 };
+    /** The tile you last tapped to work: the renderer lights it while you work (it checks it). */
+    let workTarget: { x: number; y: number } | null = null;
     const sendControls = (): void => {
       let m = { x: 0, y: 0 };
       if (enabledOf(propsRef.current)) {
@@ -217,6 +219,7 @@ export function Board(props: BoardProps) {
       if (!world) return;
       const pick = pickAt(renderer.pickables(), lastView, px, py);
       const action = actionFor(world, pick);
+      if (action?.type === "work") workTarget = { x: action.x, y: action.y };
       if (action) api.current.run(action);
     };
 
@@ -313,6 +316,7 @@ export function Board(props: BoardProps) {
 
       const scene = readPlayers(frame, seat);
       const mine = scene.find((s) => s.seat === seat);
+      if (mine) mine.target = workTarget;
       const centre = pitCentre(game.game.settings.side) + 0.5;
       const target = mine ?? scene[0] ?? { x: centre, y: centre };
       if (!camReady) {

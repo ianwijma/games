@@ -5,6 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { POSE_COUNT, POSE_IDLE, swingPose, walkPose } from "../art/figure";
 import {
+  knownTarget,
   type Motion,
   poseOf,
   type ScenePlayer,
@@ -111,6 +112,18 @@ describe("the tile being worked", () => {
     expect(workTile(5.5, 5.5, 0, (x, y) => x === 8 && y === 5, out)).toBe(false);
     expect(workTile(5.5, 5.5, 0, (x, y) => y === 5 && (x === 6 || x === 7), out)).toBe(true);
     expect(out).toEqual({ x: 6, y: 5 });
+  });
+
+  it("uses the tile you tapped when it is a valid job, else falls back to the guess", () => {
+    const has = (x: number, y: number) => x === 6 && y === 5;
+    const mine = player({ working: true, job: 1, target: { x: 6, y: 5 } });
+    expect(knownTarget(mine, has, out)).toBe(true);
+    expect(out).toEqual({ x: 6, y: 5 });
+    // Nothing there any more, out of reach, or no tap known: not used.
+    expect(knownTarget(mine, () => false, out)).toBe(false);
+    expect(knownTarget({ ...mine, target: { x: 9, y: 5 } }, () => true, out)).toBe(false);
+    expect(knownTarget({ ...mine, target: null }, has, out)).toBe(false);
+    expect(knownTarget(player({ working: true, job: 1 }), has, out)).toBe(false);
   });
 
   it("agrees with how the rules turn a player toward a tile (stronger axis)", () => {

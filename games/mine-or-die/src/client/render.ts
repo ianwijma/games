@@ -33,6 +33,8 @@ export interface ScenePlayer {
   working: boolean;
   /** What the work is: 0 none, 1 mine, 2 chop (the snapshot row's job). */
   job: 0 | 1 | 2;
+  /** The tile the player tapped to start the work, known only for yourself; others are guessed. */
+  target?: { x: number; y: number } | null;
   /** Job progress 0 to 1, drawn as a thin bar under the feet while working. */
   progress: number;
   colour: string;
@@ -138,6 +140,26 @@ export function workTile(
     }
   }
   return found;
+}
+
+/**
+ * The tile the player tapped, when it is still a valid job: in reach and something to work.
+ * Otherwise (a refused tap, a tile since emptied) the caller falls back to the guess.
+ */
+export function knownTarget(
+  p: ScenePlayer,
+  has: (tx: number, ty: number) => boolean,
+  out: { x: number; y: number },
+): boolean {
+  const t = p.target;
+  if (!t) return false;
+  const dx = t.x + 0.5 - p.x;
+  const dy = t.y + 0.5 - p.y;
+  const reach = TUNING.reachTiles;
+  if (dx * dx + dy * dy > reach * reach + 1e-9 || !has(t.x, t.y)) return false;
+  out.x = t.x;
+  out.y = t.y;
+  return true;
 }
 
 export interface Renderer {
@@ -358,7 +380,8 @@ export function createRenderer(canvas: HTMLCanvasElement, sprites: Sprites): Ren
     // Each player's pose, and the lit outline on the tile they are working, which lies on the ground
     // under everything that stands up.
     const lit = sprites.workTile();
-    const pulse = 0.72 + 0.28 * Math.sin((now / PULSE_MS) * Math.PI * 2);
+    // Strong to stronger, never faint.
+    const pulse = 0.82 + 0.18 * Math.sin((now / PULSE_MS) * Math.PI * 2);
     for (let i = 0; i < players.length; i++) {
       const p = players[i] as ScenePlayer;
       let m = motions[p.seat];
@@ -370,7 +393,7 @@ export function createRenderer(canvas: HTMLCanvasElement, sprites: Sprites): Ren
       poses[i] = poseOf(p, m, now);
       if (c && lit && p.working && p.job > 0) {
         wantJob = p.job;
-        if (workTile(p.x, p.y, p.face, hasWork, target)) {
+        if (knownTarget(p, hasWork, target) || workTile(p.x, p.y, p.face, hasWork, target)) {
           const at = toScreen(view, target.x, target.y);
           c.globalAlpha = pulse;
           put(c, lit, at.x, at.y, z);
