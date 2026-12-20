@@ -119,6 +119,8 @@ export function predictFrom(
   const row = snapshot.p[seat];
   if (!row) return null;
   let pose = { x: row[0] / POSITION_GRID, y: row[1] / POSITION_GRID, face: row[2] as Face };
-  for (const c of controls) pose = moveStep(world, pose, c);
+  // The others stand still where the snapshot last had them; only this seat moves.
+  const bodies = snapshot.p.map((r) => ({ x: r[0] / POSITION_GRID, y: r[1] / POSITION_GRID }));
+  for (const c of controls) pose = moveStep(world, pose, c, bodies, seat);
   return { x: pose.x, y: pose.y };
 }

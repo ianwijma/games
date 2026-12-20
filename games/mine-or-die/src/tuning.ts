@@ -43,6 +43,14 @@ export const TUNING = {
   craftHold: 10,
   /** Half the side of the player's collision box, tiles. */
   playerHalf: 0.3,
+  /** Radius of a player's round body against other players, tiles; two bodies touch at twice this. */
+  playerRadius: 0.4,
+  /** Share of the blocked walking distance that shoves the player in the way (soft push). */
+  pushShare: 0.25,
+  /** Overlapping bodies part by this share of the overlap a tick, but never more than the cap. */
+  separateShare: 0.25,
+  /** The most a player moves a tick to part from an overlap, tiles. */
+  separateMax: 0.08,
 } as const;
 
 export const WORLD = {

@@ -5,11 +5,14 @@ import { dueOf } from "./craft";
 import { emitInventory, emitQueue } from "./emit";
 import { addItem, canTake } from "./inventory";
 import type { Stack } from "./items";
-import { moveStep } from "./move";
+import { type Body, moveStepBodies, shove } from "./move";
 import { recipeOf } from "./recipes";
 import { TUNING, ticksOf } from "./tuning";
 import type { Controls, Event, JobKind, PlayerState, State } from "./types";
 import { deltaOf, locate, tileAt } from "./world";
+
+/** Stands in for a seat with no player: too far to touch anyone. */
+const FAR: Body = { x: -1e9, y: -1e9 };
 
 /** The most a felled tree gives; chopping needs room for all of it. */
 export const CHOP_GAIN: readonly Stack[] = [
@@ -126,14 +129,32 @@ export function stepRound(
   inputs: readonly TickInput<Controls>[],
   ctx: RealtimeContext<Event>,
 ): void {
+  // Every seat's body, in seat order, read live: a player who moved earlier this tick is already there.
+  const bodies = state.seats.map(
+    (id) => (Object.hasOwn(state.players, id) ? state.players[id] : undefined) ?? FAR,
+  );
   for (const input of inputs) {
     const p = Object.hasOwn(state.players, input.player) ? state.players[input.player] : undefined;
     if (!p) continue;
-    const next = moveStep(state, p, input.controls);
+    const { pose: next, pushes } = moveStepBodies(
+      state,
+      p,
+      input.controls,
+      bodies,
+      state.seats.indexOf(input.player),
+    );
     if (next.x !== p.x || next.y !== p.y) p.job = null; // any change of position ends the work
     p.x = next.x;
     p.y = next.y;
     p.face = next.face;
+    for (const push of pushes) {
+      const other = state.players[state.seats[push.seat] ?? ""];
+      if (!other) continue;
+      const moved = shove(state, other, push.dx, push.dy);
+      if (moved.x !== other.x || moved.y !== other.y) other.job = null;
+      other.x = moved.x;
+      other.y = moved.y;
+    }
     runJob(state, input.player, p, ctx);
     runCraft(input.player, p, ctx);
   }

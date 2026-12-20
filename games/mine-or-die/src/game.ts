@@ -22,7 +22,8 @@ export const game = defineRealtimeGame<State, Controls, Action, Config, Snapshot
   id: "mine-or-die",
   // 4: reach 2.5 and work that survives crafting (d179, d180). Not a shape change, but an old host
   // would apply the old rules to a new page, so mixed rooms are refused.
-  version: 4,
+  // 5: players are solid: they stop, slide, shove and part from each other.
+  version: 5,
   minPlayers: 1,
   maxPlayers: 4,
   defaultConfig: normaliseConfig(undefined),
