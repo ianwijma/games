@@ -507,17 +507,55 @@ describe("Board: hotbar and sheet (d155)", () => {
     mount();
     openCraft();
     const sheet = $(".mod-sheet");
-    const move = (target: Element): boolean => {
-      const t = new Event("touchmove", { bubbles: true, cancelable: true });
-      Object.defineProperty(t, "touches", { value: [{ clientX: 10, clientY: 90 }] });
+    const touch = (target: Element, type: string, y: number, down = true): globalThis.Event => {
+      const t = new globalThis.Event(type, { bubbles: true, cancelable: true });
+      const touches = down ? [{ identifier: 1, clientX: 10, clientY: y }] : [];
+      Object.defineProperty(t, "touches", { value: touches });
       act(() => {
         target.dispatchEvent(t);
       });
-      return t.defaultPrevented;
+      return t;
+    };
+    const drag = (target: Element, by: number): boolean => {
+      touch(target, "touchstart", 300);
+      const m = touch(target, "touchmove", 300 + by);
+      touch(target, "touchend", 300 + by, false);
+      return m.defaultPrevented;
     };
     // Nothing scrolls in jsdom (no layout): the page would rubber-band, so the move is cancelled.
-    expect(move(sheet)).toBe(true);
-    expect(move($(".mod-recipes"))).toBe(true);
+    expect(drag(sheet, -30)).toBe(true);
+    expect(drag($(".mod-recipes"), -30)).toBe(true);
+    // A tremor of a few pixels is not judged: the browser has not started a scroll yet.
+    expect(drag($(".mod-recipes"), -3)).toBe(false);
+  });
+
+  it("a press acts on the chip it started on, even when the chips shift while it is held", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const rig = createRig(1);
+    rig.give(0, "wood", 2);
+    rig.give(0, "iron-plate", 2);
+    const m = mount(1, { rig });
+    openCraft();
+    rig.act(0, { type: "craft", recipe: "plank", n: 1 });
+    rig.act(0, { type: "craft", recipe: "gear", n: 1 });
+    rig.act(0, { type: "craft", recipe: "plank", n: 1 });
+    m.pump();
+    expect(host.querySelectorAll(".mod-chip")).toHaveLength(3);
+    const gear = $<HTMLElement>('.mod-chip[data-group="1"]');
+    pointer(gear, "pointerdown", 7, 100, 500);
+    // The head finishes (here: is cancelled) and the gears move up to group 0.
+    rig.act(0, { type: "cancelCraft", group: 0, recipe: "plank", all: true });
+    m.pump();
+    expect($('.mod-chip[data-group="1"]').getAttribute("aria-label")).toContain("Plank");
+    act(() => vi.advanceTimersByTime(HOLD_MS + 10));
+    pointer(gear, "pointerup", 7, 100, 500);
+    expect(m.act).toHaveBeenCalledTimes(1);
+    expect(m.act).toHaveBeenLastCalledWith({
+      type: "cancelCraft",
+      group: 1,
+      recipe: "gear",
+      all: true,
+    });
   });
 
   it("a craft that waits for room says so", () => {

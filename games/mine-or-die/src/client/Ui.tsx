@@ -17,7 +17,7 @@ import type { ItemId, Slot } from "../items";
 import { RECIPE_LIST, type Recipe, type RecipeId, recipeOf } from "../recipes";
 import { TUNING } from "../tuning";
 import type { Mine } from "./model";
-import { blocksTouchMove, HOLD_MS, HOLD_SLOP } from "./sheet-touch";
+import { blocksTouchMove, createTouchTracker, HOLD_MS, HOLD_SLOP } from "./sheet-touch";
 import {
   HOTBAR,
   ITEM_NAMES,
@@ -136,10 +136,14 @@ export function InventoryButton({ open, onToggle }: { open: boolean; onToggle():
  * Tap or press and hold on one button (d175). A hold fires once after `HOLD_MS` and then swallows the
  * click that follows the release, so a hold never also taps. A drift or a cancel (the browser took
  * the touch to scroll) drops the hold. The click stays the tap, so the keyboard works.
+ *
+ * What the press is about is read once, at pointerdown (`aim`), and handed to the tap or the hold:
+ * the chips shift when a group finishes, and a press must act on what was under the finger.
  */
-function useHold(onTap: () => void, onHold: () => void) {
-  const fns = useRef({ onTap, onHold });
-  fns.current = { onTap, onHold };
+function useHold<T>(aim: () => T, onTap: (aimed: T) => void, onHold: (aimed: T) => void) {
+  const fns = useRef({ aim, onTap, onHold });
+  fns.current = { aim, onTap, onHold };
+  const aimed = useRef<{ value: T; at: number } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const reset = useRef<ReturnType<typeof setTimeout> | null>(null);
   const fired = useRef(false);
@@ -174,10 +178,12 @@ function useHold(onTap: () => void, onHold: () => void) {
       stop();
       fired.current = false;
       from.current = { x: e.clientX, y: e.clientY };
+      const target = { value: fns.current.aim(), at: Date.now() };
+      aimed.current = target;
       timer.current = setTimeout(() => {
         timer.current = null;
         fired.current = true;
-        fns.current.onHold();
+        fns.current.onHold(target.value);
       }, HOLD_MS);
     },
     onPointerMove(e: ReactPointerEvent) {
@@ -192,7 +198,11 @@ function useHold(onTap: () => void, onHold: () => void) {
         fired.current = false;
         return;
       }
-      fns.current.onTap();
+      // A tap is shorter than a hold; an older press is not this click's (a keyboard click has none).
+      const press = aimed.current;
+      aimed.current = null;
+      const fresh = press !== null && Date.now() - press.at < HOLD_MS + 250;
+      fns.current.onTap(fresh && press ? press.value : fns.current.aim());
     },
   };
 }
@@ -220,8 +230,9 @@ function Chip({
   const r = recipeOf(recipe);
   const name = r ? recipeName(r) : recipe;
   const hold = useHold(
-    () => onCancel(index, recipe, false),
-    () => onCancel(index, recipe, true),
+    () => ({ group: index, recipe }),
+    (a) => onCancel(a.group, a.recipe, false),
+    (a) => onCancel(a.group, a.recipe, true),
   );
   const pct = Math.round(progress * 100);
   return (
@@ -317,8 +328,9 @@ function RecipeRow({
   onCraft(id: string, n: number): void;
 }) {
   const hold = useHold(
-    () => onCraft(r.id, 1),
-    () => onCraft(r.id, TUNING.craftHold),
+    () => r.id,
+    (id) => onCraft(id, 1),
+    (id) => onCraft(id, TUNING.craftHold),
   );
   return (
     <button
@@ -395,23 +407,21 @@ export function Sheet({
   useEffect(() => {
     const root = rootRef.current;
     if (!root) return;
-    let last = { x: 0, y: 0 };
-    const start = (e: TouchEvent): void => {
-      const t = e.touches[0];
-      if (t) last = { x: t.clientX, y: t.clientY };
-    };
+    const tracker = createTouchTracker();
+    const change = (e: TouchEvent): void => tracker.change(e.touches);
     const move = (e: TouchEvent): void => {
-      const t = e.touches[0];
-      if (!t || e.touches.length > 1) return;
-      const dx = t.clientX - last.x;
-      const dy = t.clientY - last.y;
-      last = { x: t.clientX, y: t.clientY };
-      if (e.cancelable && blocksTouchMove(e.target, root, dx, dy)) e.preventDefault();
+      const d = tracker.move(e.touches);
+      if (d && e.cancelable && blocksTouchMove(e.target, root, d.dx, d.dy)) e.preventDefault();
     };
-    root.addEventListener("touchstart", start, { passive: true });
+    const passive = { passive: true };
+    root.addEventListener("touchstart", change, passive);
+    root.addEventListener("touchend", change, passive);
+    root.addEventListener("touchcancel", change, passive);
     root.addEventListener("touchmove", move, { passive: false });
     return () => {
-      root.removeEventListener("touchstart", start);
+      root.removeEventListener("touchstart", change);
+      root.removeEventListener("touchend", change);
+      root.removeEventListener("touchcancel", change);
       root.removeEventListener("touchmove", move);
     };
   }, []);

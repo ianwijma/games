@@ -1,7 +1,43 @@
 // @vitest-environment jsdom
 /** The sheet's touch veto (d175): when a finger move must not reach the page. */
 import { describe, expect, it } from "vitest";
-import { blocksTouchMove, canScrollFor } from "./sheet-touch";
+import { blocksTouchMove, canScrollFor, createTouchTracker, TOUCH_SLOP } from "./sheet-touch";
+
+const at = (identifier: number, x: number, y: number) => ({ identifier, clientX: x, clientY: y });
+
+describe("createTouchTracker", () => {
+  it("judges nothing until the finger has moved past the slop", () => {
+    const t = createTouchTracker();
+    t.change([at(1, 50, 100)]);
+    expect(t.move([at(1, 52, 101)])).toBeNull();
+    expect(t.move([at(1, 50, 100 - (TOUCH_SLOP - 1))])).toBeNull();
+  });
+
+  it("the first judged move is the whole way from the start, then each step", () => {
+    const t = createTouchTracker();
+    t.change([at(1, 50, 100)]);
+    t.move([at(1, 52, 101)]);
+    expect(t.move([at(1, 52, 80)])).toEqual({ dx: 2, dy: -20 });
+    expect(t.move([at(1, 52, 70)])).toEqual({ dx: 0, dy: -10 });
+    expect(t.move([at(1, 52, 70)])).toBeNull();
+  });
+
+  it("tracks nothing with no finger or two, and starts afresh when one lifts", () => {
+    const t = createTouchTracker();
+    expect(t.move([at(1, 0, 0)])).toBeNull();
+    t.change([at(1, 50, 100)]);
+    t.change([at(1, 50, 100), at(2, 90, 100)]);
+    expect(t.move([at(1, 50, 20), at(2, 90, 20)])).toBeNull();
+    // Finger 1 lifts: finger 2 is tracked from where it is now, not from where it landed.
+    t.change([at(2, 90, 20)]);
+    expect(t.move([at(2, 90, 18)])).toBeNull();
+    expect(t.move([at(2, 90, 5)])).toEqual({ dx: 0, dy: -15 });
+    // A move of some other finger is not the tracked one's.
+    expect(t.move([at(3, 90, 0)])).toBeNull();
+    t.change([]);
+    expect(t.move([at(2, 90, 0)])).toBeNull();
+  });
+});
 
 /** A scroll area with the numbers layout would give it. */
 function area(axis: "x" | "y", pos: number, size: number, total: number): HTMLElement {
