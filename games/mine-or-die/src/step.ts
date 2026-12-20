@@ -1,6 +1,7 @@
 /** One fixed step of the round: walking, hand mining and chopping, and the hand crafting queue. */
 import type { PlayerId } from "@games/game";
 import type { RealtimeContext, TickInput } from "@games/realtime";
+import { dueOf } from "./craft";
 import { emitInventory, emitQueue } from "./emit";
 import { addItem, canTake } from "./inventory";
 import type { Stack } from "./items";
@@ -86,10 +87,36 @@ function runCraft(id: PlayerId, p: PlayerState, ctx: RealtimeContext<Event>): vo
   if (head.left > 0) head.left -= 1;
   if (head.left > 0) return;
   const recipe = recipeOf(head.recipe);
-  if (recipe && !canTake(p.inv, [recipe.output])) return; // waits at 100% for room
-  if (recipe) addItem(p.inv, recipe.output.item, recipe.output.n);
-  p.craft.shift();
-  if (recipe) emitInventory(id, p, ctx.emit);
+  if (!recipe) {
+    p.craft.shift(); // not a recipe of this game: drop it rather than stall the queue
+    emitQueue(id, p, ctx.emit);
+    return;
+  }
+  // The output goes first to the later groups that wait for it, in queue order; the rest to the
+  // inventory. Nothing changes until all of it has a place: otherwise the craft waits at 100%.
+  const { item, n } = recipe.output;
+  const gives: { held: number[]; at: number; n: number }[] = [];
+  let rest = n;
+  for (const g of p.craft.slice(1)) {
+    const later = recipeOf(g.recipe);
+    const due = dueOf(g);
+    later?.inputs.forEach((input, i) => {
+      const give = Math.min(due[i] ?? 0, rest);
+      if (input.item !== item || give <= 0) return;
+      gives.push({ held: g.held, at: i, n: give });
+      rest -= give;
+    });
+  }
+  if (rest > 0 && !canTake(p.inv, [{ item, n: rest }])) return; // waits at 100% for room
+  for (const give of gives) give.held[give.at] = (give.held[give.at] ?? 0) + give.n;
+  if (rest > 0) addItem(p.inv, item, rest);
+  recipe.inputs.forEach((input, i) => {
+    head.held[i] = Math.max(0, (head.held[i] ?? 0) - input.n);
+  });
+  head.n -= 1;
+  if (head.n <= 0) p.craft.shift();
+  else head.left = recipe.ticks;
+  if (rest > 0) emitInventory(id, p, ctx.emit);
   emitQueue(id, p, ctx.emit);
 }
 

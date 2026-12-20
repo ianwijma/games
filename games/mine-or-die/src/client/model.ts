@@ -8,7 +8,7 @@ import type { Slot } from "../items";
 import { POSITION_GRID } from "../move";
 import { seatColour } from "../palette";
 import { RECIPE_IDS, type RecipeId } from "../recipes";
-import type { CraftEntry, Event, Face, Snapshot, SnapshotRow, State } from "../types";
+import type { CraftGroup, Event, Face, Snapshot, SnapshotRow, State } from "../types";
 import type { ScenePlayer } from "./render";
 
 export type Frame = RealtimeFrame<State, Snapshot, Event>;
@@ -25,7 +25,7 @@ export interface Mine {
   /** The arrays of the round's copy this was read from: events replace them, so a changed
    * reference is a changed inventory or queue. */
   invRef: Slot[];
-  craftRef: CraftEntry[];
+  craftRef: CraftGroup[];
 }
 
 /** Progress in twentieths: the sheet's bar moves in steps of 5%. */

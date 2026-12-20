@@ -37,8 +37,10 @@ export const TUNING = {
   orePatchesMax: 2,
   /** How far a tile may be to work on it (building reach, 6, comes in 1B). */
   reachTiles: 1.5,
-  /** Entries in the hand crafting queue (d146). */
+  /** Groups (runs of the same recipe) in the hand crafting queue (d146, d176). */
   craftQueueMax: 10,
+  /** Crafts one press-and-hold queues at most (d176). */
+  craftHold: 10,
   /** Half the side of the player's collision box, tiles. */
   playerHalf: 0.3,
 } as const;

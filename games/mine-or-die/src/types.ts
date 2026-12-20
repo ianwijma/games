@@ -19,10 +19,18 @@ export interface Job {
   left: number;
 }
 
-/** One queued hand craft. `left` is ticks; 0 means finished and waiting for room. */
-export interface CraftEntry {
+/** A run of the same recipe in the hand crafting queue (d176). */
+export interface CraftGroup {
   recipe: string;
+  /** Crafts still to finish, the running one included. >= 1. */
+  n: number;
+  /** Ticks left of the running craft (only meaningful for [0]); 0 = finished, waiting for room. */
   left: number;
+  /**
+   * Per input of the recipe (same order as `recipe.inputs`): items already held for this group's
+   * crafts, taken from the inventory or handed over by earlier groups.
+   */
+  held: number[];
 }
 
 export interface PlayerState {
@@ -33,8 +41,11 @@ export interface PlayerState {
   /** 15 slots; 0 to 4 are the hotbar. */
   inv: Slot[];
   job: Job | null;
-  /** Mixed queue, at most `craftQueueMax`; [0] runs. Inputs are already taken. */
-  craft: CraftEntry[];
+  /**
+   * Groups, at most `craftQueueMax`; [0] runs. Inputs not yet `held` are still to come from the
+   * outputs of earlier groups; no two neighbours share a recipe.
+   */
+  craft: CraftGroup[];
 }
 
 /** What changed in one chunk. The terrain itself is never stored (d96). */
@@ -67,8 +78,13 @@ export const NEUTRAL_CONTROLS: Controls = { x: 0, y: 0 };
 
 export type Action =
   | { type: "work"; x: number; y: number }
-  | { type: "craft"; recipe: string }
-  | { type: "cancelCraft" }
+  /** `n` crafts of a recipe, 1 to `TUNING.craftHold`: a tap is 1, a hold is more. */
+  | { type: "craft"; recipe: string; n: number }
+  /**
+   * Without `group`: cancel everything that can be cancelled. With it: one craft (or the whole
+   * group when `all`) of `craft[group]`, which must still be `recipe`.
+   */
+  | { type: "cancelCraft"; group?: number; recipe?: string; all?: boolean }
   | { type: "move"; from: number; to: number };
 
 /** Lobby settings; 1B fills them in. All optional. */
@@ -102,7 +118,7 @@ export interface Snapshot {
 export type Event =
   | { t: "tile"; k: string; i: number; taken?: number; tree?: 0 | 1 }
   | { t: "inv"; p: PlayerId; inv: Slot[] }
-  | { t: "craft"; p: PlayerId; q: CraftEntry[] }
+  | { t: "craft"; p: PlayerId; q: CraftGroup[] }
   /** A short message for one player (a job the tick had to cancel). Changes no state. */
   | { t: "note"; p: PlayerId; text: string };
 

@@ -116,7 +116,7 @@ export function Board(props: BoardProps) {
     if (uiRef.current.open) setUi(setOpen(uiRef.current, false));
   }, [setUi]);
   const onTab = useCallback((t: SheetTab) => setUi(setTab(uiRef.current, t)), [setUi]);
-  const onCraft = useCallback((recipe: string) => run({ type: "craft", recipe }), [run]);
+  const onCraft = useCallback((recipe: string) => run({ type: "craft", recipe, n: 1 }), [run]);
   const onCancel = useCallback(() => run({ type: "cancelCraft" }), [run]);
 
   // The effect below lives for the board's whole life and calls these through a ref.

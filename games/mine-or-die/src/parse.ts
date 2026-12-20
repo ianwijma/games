@@ -1,6 +1,6 @@
 /** Checks of untrusted input from guests: controls are rounded to 1/8, actions are shape-checked. */
 import { GameError } from "@games/game";
-import { WORLD } from "./tuning";
+import { TUNING, WORLD } from "./tuning";
 import type { Action, Config, Controls, OrePlenty } from "./types";
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
@@ -24,6 +24,13 @@ const whole = (v: unknown, max: number, message: string): number => {
   return v;
 };
 
+const craftCount = (v: unknown): number => {
+  if (typeof v !== "number" || !Number.isInteger(v) || v < 1 || v > TUNING.craftHold) {
+    throw new GameError("That is not an amount.");
+  }
+  return v;
+};
+
 /** A valid action, or a GameError. */
 export function parseAction(raw: unknown): Action {
   if (!isRecord(raw) || typeof raw.type !== "string") throw new GameError("Unknown action");
@@ -36,9 +43,17 @@ export function parseAction(raw: unknown): Action {
       };
     case "craft":
       if (typeof raw.recipe !== "string") throw new GameError("Unknown recipe.");
-      return { type: "craft", recipe: raw.recipe };
+      // A client from before d176 sends no n: one craft.
+      return { type: "craft", recipe: raw.recipe, n: craftCount(raw.n === undefined ? 1 : raw.n) };
     case "cancelCraft":
-      return { type: "cancelCraft" };
+      if (raw.group === undefined) return { type: "cancelCraft" };
+      if (typeof raw.recipe !== "string") throw new GameError("The queue changed.");
+      return {
+        type: "cancelCraft",
+        group: whole(raw.group, TUNING.craftQueueMax - 1, "The queue changed."),
+        recipe: raw.recipe,
+        all: raw.all === true,
+      };
     case "move":
       return {
         type: "move",

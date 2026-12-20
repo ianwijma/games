@@ -1,5 +1,6 @@
 /** Round set-up, the shared snapshot, the events guests apply, and own-movement prediction. */
 import type { Point, RealtimeSetup } from "@games/realtime";
+import { cloneQueue } from "./craft";
 import { GENERATOR_VERSION, pitCentre } from "./gen";
 import { cloneInventory, emptyInventory } from "./inventory";
 import { moveStep, POSITION_GRID } from "./move";
@@ -100,7 +101,7 @@ export function applyEventTo(state: State, event: Event): void {
     }
     case "craft": {
       const p = state.players[event.p];
-      if (p) p.craft = event.q.map((c) => ({ ...c }));
+      if (p) p.craft = cloneQueue(event.q);
       return;
     }
     case "note":
