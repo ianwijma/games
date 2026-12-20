@@ -797,6 +797,14 @@ html.mod-noscroll body {
     right: calc(max(8px, env(safe-area-inset-right)) + 48px + 8px) !important;
     bottom: calc(env(safe-area-inset-bottom, 0px) + (64px - 48px) / 2) !important;
   }
+
+  /* The peek sits just above that button: same right edge, 8 px over its top (8 + 48 + 8 px from
+     the bottom, plus the safe area). Its slot may carry an inline lift, so this needs !important too. */
+  .rt-board:has(.mod) .chat-peek-slot {
+    right: calc(max(8px, env(safe-area-inset-right)) + 48px + 8px) !important;
+    top: auto !important;
+    bottom: calc(env(safe-area-inset-bottom, 0px) + (64px - 48px) / 2 + 48px + 8px) !important;
+  }
 }
 
 /* chat peek */

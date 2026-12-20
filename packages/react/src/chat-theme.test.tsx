@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+/// <reference types="node" />
+import { readFileSync } from "node:fs";
 import type { ChatChannel, ChatMessage, SessionPlayer } from "@games/game";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -97,6 +99,13 @@ test("a theme becomes custom properties on the panel and on the closed button", 
   expect(style.getPropertyValue("--chat-input-text")).toBe("#fff");
   // What is left out stays unset, so the cream fallback applies.
   expect(style.getPropertyValue("--chat-border")).toBe("");
+});
+
+test("the panel's lip follows the skin's border colour, not the sand edge of the paper", () => {
+  // jsdom does not apply the stylesheet, so read the rule: a themed chat has no light edge.
+  const css = readFileSync("src/table.css", "utf8"); // vitest runs in the package folder
+  const rule = css.match(/\.chat\.paper \{[^}]*\}/)?.[0] ?? "";
+  expect(rule).toMatch(/box-shadow:\s*0 2px 0 var\(--chat-border, var\(--paper-edge\)\)/);
 });
 
 test("keyboard up: the panel sits on top of the keyboard and is capped to what is visible", () => {
