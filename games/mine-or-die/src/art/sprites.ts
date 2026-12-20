@@ -107,10 +107,10 @@ function makeSprite(
 }
 
 /** Rock sprites come in many sizes; the cache keeps the newest few. */
-class Lru<V> {
-  private readonly map = new Map<string, V>();
+class Lru<K, V> {
+  private readonly map = new Map<K, V>();
   constructor(private readonly max: number) {}
-  get(key: string, make: () => V): V {
+  get(key: K, make: () => V): V {
     const hit = this.map.get(key);
     if (hit !== undefined) {
       this.map.delete(key);
@@ -136,9 +136,30 @@ export function createSprites(devicePixelRatio = 1): Sprites {
     if (!once.has(key)) once.set(key, make());
     return once.get(key) ?? null;
   };
-  const faces = new Lru<Sprite | null>(400);
-  const caps = new Lru<Sprite | null>(200);
-  const figures = new Lru<Sprite | null>(160);
+  // Per-tile getters run for every tile of every frame: their keys are integers, not strings.
+  const tiles = new Map<number, Sprite | null>();
+  const tileOnce = (key: number, make: () => Sprite | null): Sprite | null => {
+    const hit = tiles.get(key);
+    if (hit !== undefined) return hit;
+    const made = make();
+    tiles.set(key, made);
+    return made;
+  };
+  const ores = new Map<string, Sprite | null>();
+  const trees = new Map<string, Sprite | null>();
+  const byKind = (m: Map<string, Sprite | null>, kind: string, make: () => Sprite | null) => {
+    const hit = m.get(kind);
+    if (hit !== undefined) return hit;
+    const made = make();
+    m.set(kind, made);
+    return made;
+  };
+  /** A hash bucket value (a sixth step) as a small integer. */
+  const step = (v: number): number => Math.round(v * 6);
+  const GROUND_KINDS = ["l", "i", "c", "k", "s"];
+  const faces = new Lru<number, Sprite | null>(400);
+  const caps = new Lru<number, Sprite | null>(200);
+  const figures = new Lru<string, Sprite | null>(160);
   const icons = new Map<ItemId, string | null>();
 
   const figure = (colour: string, face: 0 | 1 | 2 | 3, work: boolean): Sprite | null =>
@@ -149,25 +170,40 @@ export function createSprites(devicePixelRatio = 1): Sprites {
   return {
     scale,
     ground: (s) =>
-      cached(`g|${s.kind}|${s.shade}|${s.blot}|${s.bankS}|${s.bankE}|${s.speck}`, () =>
-        makeSprite(56, 40, 28, 3, scale, (c) => drawGround(c, s)),
+      tileOnce(
+        GROUND_KINDS.indexOf(s.kind) +
+          8 * s.shade +
+          32 * (s.blot ? 1 : 0) +
+          64 * (s.bankS ? 1 : 0) +
+          128 * (s.bankE ? 1 : 0) +
+          256 * s.speck,
+        // The spec is reused by the caller: keep a copy for drawing.
+        () => {
+          const spec = { ...s };
+          return makeSprite(56, 40, 28, 3, scale, (c) => drawGround(c, spec));
+        },
       ),
     water: (s) =>
-      cached(`w|${s.shallow}|${s.variant}`, () =>
-        makeSprite(56, 40, 28, 3, scale, (c) => drawWater(c, s)),
-      ),
+      tileOnce(-1 - ((s.shallow ? 4 : 0) + s.variant), () => {
+        const spec = { ...s };
+        return makeSprite(56, 40, 28, 3, scale, (c) => drawWater(c, spec));
+      }),
     rockFace: (side, dz, shade) =>
-      faces.get(`${side}|${dz}|${shade}`, () =>
+      faces.get((side === "S" ? 0 : 1) + 2 * dz + 8192 * step(shade), () =>
         makeSprite(56, dz + 40, 28, dz + 6, rockScale, (c) => drawRockFace(c, side, dz, shade)),
       ),
-    rockCap: (s) =>
-      caps.get(`${s.level}|${s.peak}|${s.ax}|${s.ay}|${s.shade}`, () =>
-        makeSprite(56, 72, 28, 44, rockScale, (c) => drawRockCap(c, s)),
-      ),
+    rockCap: (s) => {
+      const key =
+        s.level + 4 * step(s.peak) + 32 * step(s.ax) + 256 * step(s.ay) + 2048 * step(s.shade);
+      return caps.get(key, () => {
+        const spec = { ...s };
+        return makeSprite(56, 72, 28, 44, rockScale, (c) => drawRockCap(c, spec));
+      });
+    },
     ore: (kind) =>
-      cached(`o|${kind}`, () => makeSprite(32, 28, 16, 22, scale, (c) => drawOre(c, kind, 1.05))),
+      byKind(ores, kind, () => makeSprite(32, 28, 16, 22, scale, (c) => drawOre(c, kind, 1.05))),
     tree: (kind) =>
-      cached(`t|${kind}`, () =>
+      byKind(trees, kind, () =>
         makeSprite(52, 66, 24, 54, scale, (c) => {
           if (kind === "pine") drawConifer(c, true);
           else if (kind === "pine-small") drawConifer(c, false);

@@ -57,11 +57,13 @@ export function slotTap(ui: UiState, slot: number, inv: readonly Slot[]): TapRes
   return { ui: next, send: { type: "move", from, to: slot } };
 }
 
-/** A held or highlighted slot that has since been emptied is let go. */
+/**
+ * Holding is per slot (d155): the held index stays whatever a move, merge or swap puts in the slot,
+ * even nothing. Only the highlight of a move's source is let go when its slot has been emptied.
+ */
 export function reconcile(ui: UiState, inv: readonly Slot[]): UiState {
-  const held = ui.held !== null && inv[ui.held] ? ui.held : null;
   const picked = ui.picked !== null && inv[ui.picked] ? ui.picked : null;
-  return held === ui.held && picked === ui.picked ? ui : { ...ui, held, picked };
+  return picked === ui.picked ? ui : { ...ui, picked };
 }
 
 /** The recipes the crafting view lists: only what can be made from the inventory as it is. */

@@ -8,7 +8,7 @@ import type { Slot } from "../items";
 import { POSITION_GRID } from "../move";
 import { seatColour } from "../palette";
 import { RECIPE_IDS, type RecipeId } from "../recipes";
-import type { Event, Face, Snapshot, SnapshotRow, State } from "../types";
+import type { CraftEntry, Event, Face, Snapshot, SnapshotRow, State } from "../types";
 import type { ScenePlayer } from "./render";
 
 export type Frame = RealtimeFrame<State, Snapshot, Event>;
@@ -22,7 +22,14 @@ export interface Mine {
   progress: number;
   /** The running entry is done and waits for room in the inventory. */
   waiting: boolean;
+  /** The arrays of the round's copy this was read from: events replace them, so a changed
+   * reference is a changed inventory or queue. */
+  invRef: Slot[];
+  craftRef: CraftEntry[];
 }
+
+/** Progress in twentieths: the sheet's bar moves in steps of 5%. */
+const bucket = (progress: number): number => Math.round(progress * 20);
 
 /** Your inventory and queue out of the page's copy of the round, and the newest snapshot row. */
 export function mineOf(
@@ -37,16 +44,35 @@ export function mineOf(
   if (!me) return null;
   const queue = me.craft.map((c) => c.recipe as RecipeId).filter((r) => RECIPE_IDS.includes(r));
   const progress = row && row[5] >= 0 && queue.length > 0 ? (row[6] as number) / 255 : 0;
-  return { inv: me.inv, queue, progress, waiting: queue.length > 0 && progress >= 1 };
+  return {
+    inv: me.inv,
+    queue,
+    progress,
+    waiting: queue.length > 0 && progress >= 1,
+    invRef: me.inv,
+    craftRef: me.craft,
+  };
 }
 
 export const readMine = (frame: Frame, seat: number | null): Mine | null =>
   mineOf(frame.game, seat, seat === null ? undefined : frame.latest?.snapshot.p[seat]);
 
-/** A cheap fingerprint of `Mine`, so the page re-renders the sheet only when it changed. */
-export function mineKey(m: Mine | null): string {
-  if (!m) return "";
-  return `${JSON.stringify(m.inv)}|${m.queue.join(",")}|${Math.round(m.progress * 20)}|${m.waiting}`;
+/**
+ * Has what the sheet shows changed since `shown`? Allocates nothing: the inventory and the queue are
+ * compared by reference (an event replaces them), the progress by its step.
+ */
+export function mineChanged(frame: Frame, seat: number | null, shown: Mine | null): boolean {
+  const game = frame.game;
+  const id = seat === null || !game ? undefined : game.seats[seat];
+  const me =
+    game && id !== undefined && Object.hasOwn(game.game.players, id)
+      ? game.game.players[id]
+      : undefined;
+  if (!me || seat === null) return shown !== null;
+  if (!shown || me.inv !== shown.invRef || me.craft !== shown.craftRef) return true;
+  const row = frame.latest?.snapshot.p[seat];
+  const progress = row && row[5] >= 0 && me.craft.length > 0 ? (row[6] as number) / 255 : 0;
+  return bucket(progress) !== bucket(shown.progress) || progress >= 1 !== shown.waiting;
 }
 
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
@@ -81,9 +107,11 @@ export function readPlayers(frame: Frame, mySeat: number | null): ScenePlayer[] 
     let x = pose?.x ?? state?.x;
     let y = pose?.y ?? state?.y;
     let row: SnapshotRow | null = pose?.row ?? null;
+    let face: Face = pose?.face ?? state?.face ?? 0;
     if (seat === mySeat) {
-      // Your own job is read from the newest snapshot, not the delayed one.
+      // Your own job and facing come from the newest snapshot, not the delayed one.
       row = frame.latest?.snapshot.p[seat] ?? row;
+      if (row) face = (row[2] & 3) as Face;
       if (frame.predicted) {
         x = frame.predicted.x;
         y = frame.predicted.y;
@@ -94,7 +122,7 @@ export function readPlayers(frame: Frame, mySeat: number | null): ScenePlayer[] 
       seat,
       x,
       y,
-      face: pose?.face ?? state?.face ?? 0,
+      face,
       working: row !== null && row[3] > 0,
       progress: row !== null && row[3] > 0 ? (row[4] as number) / 255 : 0,
       colour: seatColour(seat),

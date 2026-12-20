@@ -23,7 +23,7 @@ import {
 } from "./client/geometry";
 import { bindGestures, createGestures, type GestureHost, STICK_RADIUS } from "./client/gestures";
 import { keyMove, MOVE_KEYS, typing } from "./client/keys";
-import { type Mine, mineKey, mineOf, readMine, readPlayers } from "./client/model";
+import { type Mine, mineChanged, mineOf, readMine, readPlayers } from "./client/model";
 import { actionFor, pickAt } from "./client/pick";
 import { createRenderer } from "./client/render";
 import {
@@ -131,16 +131,18 @@ export function Board(props: BoardProps) {
   }, [mine, setUi]);
 
   // The chat button sits where the open sheet goes: hide the shell's chat while it is open (d168).
-  useHideChat(ui.open);
+  // Only while the sheet really renders (it needs your inventory).
+  const sheetShown = ui.open && mine !== null;
+  useHideChat(sheetShown);
   // Opening the sheet closes the on-screen keyboard.
-  useBlurOnOpen(ui.open);
+  useBlurOnOpen(sheetShown);
 
   // The sheet hugs the bottom and rises by the height the keyboard hides (as the chat sheet does).
   useEffect(() => {
     const dock = dockRef.current;
     const viewport = typeof window === "undefined" ? undefined : window.visualViewport;
     if (!dock) return;
-    if (!ui.open || !viewport) {
+    if (!sheetShown || !viewport) {
       dock.style.setProperty("--mod-kb", "0px");
       return;
     }
@@ -156,7 +158,7 @@ export function Board(props: BoardProps) {
       viewport.removeEventListener("scroll", place);
       dock.style.setProperty("--mod-kb", "0px");
     };
-  }, [ui.open]);
+  }, [sheetShown]);
 
   // The loop, the renderer and the input. Lives as long as the board.
   useEffect(() => {
@@ -171,7 +173,7 @@ export function Board(props: BoardProps) {
     let world: State | null = null;
     let raf = 0;
     let lastAt = 0;
-    let mineShown = mineKey(mineRef.current);
+    let mineShown: Mine | null = mineRef.current;
     const motion = window.matchMedia?.("(prefers-reduced-motion: reduce)");
 
     // Held movement: keys win over the stick; only changes are sent.
@@ -314,11 +316,9 @@ export function Board(props: BoardProps) {
         el.style.transform = `translate(${l.x.toFixed(1)}px, ${l.y.toFixed(1)}px) translate(-50%, -100%)`;
       }
 
-      const m = readMine(frame, seat);
-      const key = mineKey(m);
-      if (key !== mineShown) {
-        mineShown = key;
-        api.current.setMine(m);
+      if (mineChanged(frame, seat, mineShown)) {
+        mineShown = readMine(frame, seat);
+        api.current.setMine(mineShown);
       }
     };
     raf = requestAnimationFrame(loop);
@@ -368,7 +368,7 @@ export function Board(props: BoardProps) {
         <div className="mod-btnrow">
           <InventoryButton open={ui.open} onToggle={toggle} />
         </div>
-        {ui.open && mine && (
+        {sheetShown && mine && (
           <Sheet
             mine={mine}
             ui={ui}

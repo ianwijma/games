@@ -8,7 +8,13 @@
  */
 import { H } from "../art/draw";
 import type { Sprite, Sprites, TreeKind } from "../art/sprites";
-import { GROUND_BACK, shadeOf } from "../art/terrain";
+import {
+  GROUND_BACK,
+  type GroundSpec,
+  type RockCapSpec,
+  shadeOf,
+  type WaterSpec,
+} from "../art/terrain";
 import type { OreKind } from "../art/things";
 import { GROUND, MOUNTAIN, WATER } from "../gen";
 import type { WorldView } from "../world";
@@ -86,7 +92,19 @@ export function createRenderer(canvas: HTMLCanvasElement, sprites: Sprites): Ren
   let dpr = 1;
   let w = 0;
   let h = 0;
-  let picks: Pickable[] = [];
+  const picks: Pickable[] = [];
+  const pool: Pickable[] = [];
+  // Reused for every tile of every frame: the sprite cache reads them and keeps its own copy.
+  const groundSpec: GroundSpec = {
+    kind: "l",
+    shade: 0,
+    blot: false,
+    bankS: false,
+    bankE: false,
+    speck: 0,
+  };
+  const waterSpec: WaterSpec = { shallow: false, variant: 0 };
+  const capSpec: RockCapSpec = { level: 1, peak: 0, ax: 0, ay: 0, shade: 0 };
   let scratch: HTMLCanvasElement | null = null;
 
   const resize = (): { w: number; h: number } => {
@@ -176,13 +194,12 @@ export function createRenderer(canvas: HTMLCanvasElement, sprites: Sprites): Ren
             const at = toScreen(view, x, y, top - faceE);
             add("rock", x + y, 0, x, sprites.rockFace("E", faceE, shade), at, z, true, x, y);
           }
-          const cap = sprites.rockCap({
-            level,
-            peak: bucket3(H(x, y, 42)),
-            ax: bucket2(H(x, y, 43)),
-            ay: bucket2(H(x, y, 44)),
-            shade,
-          });
+          capSpec.level = level;
+          capSpec.peak = bucket3(H(x, y, 42));
+          capSpec.ax = bucket2(H(x, y, 43));
+          capSpec.ay = bucket2(H(x, y, 44));
+          capSpec.shade = shade;
+          const cap = sprites.rockCap(capSpec);
           add("rock", x + y, 0, x, cap, toScreen(view, x, y, top), z, true, x, y);
           continue;
         }
@@ -193,19 +210,20 @@ export function createRenderer(canvas: HTMLCanvasElement, sprites: Sprites): Ren
             reader.ground(x + 1, y) === GROUND ||
             reader.ground(x, y - 1) === GROUND ||
             reader.ground(x, y + 1) === GROUND;
-          const s = sprites.water({ shallow, variant: hh <= 0.5 ? 0 : hh < 0.6 ? 1 : 2 });
+          waterSpec.shallow = shallow;
+          waterSpec.variant = hh <= 0.5 ? 0 : hh < 0.6 ? 1 : 2;
+          const s = sprites.water(waterSpec);
           if (c && s) put(c, s, o.x, o.y, z);
           continue;
         }
         const kind = tile.ore > 0 ? (ORE_KINDS[tile.ore - 1] as OreKind) : "l";
-        const s = sprites.ground({
-          kind,
-          shade: shadeOf(hh),
-          blot: hh > 0.82,
-          bankS: reader.ground(x, y + 1) === WATER,
-          bankE: reader.ground(x + 1, y) === WATER,
-          speck: Math.floor(H(x, y, 19) * 4),
-        });
+        groundSpec.kind = kind;
+        groundSpec.shade = shadeOf(hh);
+        groundSpec.blot = hh > 0.82;
+        groundSpec.bankS = reader.ground(x, y + 1) === WATER;
+        groundSpec.bankE = reader.ground(x + 1, y) === WATER;
+        groundSpec.speck = Math.floor(H(x, y, 19) * 4);
+        const s = sprites.ground(groundSpec);
         if (c && s) put(c, s, o.x, o.y, z);
         if (tile.ore > 0 && H(x, y, 11) < 0.5) {
           const jx = (H(x, y, 12) - 0.5) * 0.5;
@@ -233,16 +251,25 @@ export function createRenderer(canvas: HTMLCanvasElement, sprites: Sprites): Ren
 
     // The pit: one sprite over nine tiles, with its glow and the shadow of its rim on the ground.
     const pitAt = toScreen(view, pitCorner.x, pitCorner.y);
+    const centre = toScreen(view, pitCorner.x + pitSide / 2, pitCorner.y + pitSide / 2);
+    // Each part is culled by its own extent: the glow reaches 130 px, the rim's sprite 84 to the side.
     if (
-      pitAt.x > -90 * z - REACH_SIDE &&
-      pitAt.x < view.w + 90 * z + REACH_SIDE &&
-      pitAt.y > -REACH_DOWN * z - 90 * z &&
-      pitAt.y < view.h + 20 * z
+      c &&
+      centre.x > -130 * z &&
+      centre.x < view.w + 130 * z &&
+      centre.y > -130 * z &&
+      centre.y < view.h + 130 * z
     ) {
-      const centre = toScreen(view, pitCorner.x + pitSide / 2, pitCorner.y + pitSide / 2);
       const glow = sprites.pitGlow();
+      if (glow) put(c, glow, centre.x, centre.y, z);
+    }
+    const onScreen =
+      pitAt.x > -90 * z &&
+      pitAt.x < view.w + 90 * z &&
+      pitAt.y > -96 * z &&
+      pitAt.y < view.h + 14 * z;
+    if (onScreen) {
       const shadow = sprites.pitShadow();
-      if (c && glow) put(c, glow, centre.x, centre.y, z);
       if (c && shadow) put(c, shadow, pitAt.x, pitAt.y, z);
       add(
         "pit",
@@ -303,23 +330,28 @@ export function createRenderer(canvas: HTMLCanvasElement, sprites: Sprites): Ren
       }
     }
 
-    const nextPicks: Pickable[] = [];
+    // The pickable list reuses its objects from frame to frame.
+    picks.length = 0;
+    let used = 0;
     for (const it of items) {
       if (!it.sprite) continue;
       if (c) put(c, it.sprite, it.sx, it.sy, it.zs);
       if (it.kind !== "player") {
-        nextPicks.push({
-          kind: it.kind,
-          tx: it.tx,
-          ty: it.ty,
-          x: it.sx - it.sprite.ax * it.zs,
-          y: it.sy - it.sprite.ay * it.zs,
-          zs: it.zs,
-          sprite: it.sprite,
-        });
+        let p = pool[used++];
+        if (!p) {
+          p = { kind: it.kind, tx: 0, ty: 0, x: 0, y: 0, zs: 1, sprite: it.sprite };
+          pool.push(p);
+        }
+        p.kind = it.kind;
+        p.tx = it.tx;
+        p.ty = it.ty;
+        p.x = it.sx - it.sprite.ax * it.zs;
+        p.y = it.sy - it.sprite.ay * it.zs;
+        p.zs = it.zs;
+        p.sprite = it.sprite;
+        picks.push(p);
       }
     }
-    picks = nextPicks;
 
     const labels: Label[] = [];
     for (let i = 0; i < players.length; i++) {
@@ -361,18 +393,24 @@ export function createRenderer(canvas: HTMLCanvasElement, sprites: Sprites): Ren
     const by = Math.floor(at.y - sil.ay * z);
     const bw = Math.ceil(sil.w * z) + 2;
     const bh = Math.ceil(sil.h * z) + 2;
+    const pw = Math.ceil(bw * dpr);
+    const ph = Math.ceil(bh * dpr);
     scratch ??= document.createElement("canvas");
-    scratch.width = Math.ceil(bw * dpr);
-    scratch.height = Math.ceil(bh * dpr);
+    // Resizing a canvas reallocates it: grow only when too small, otherwise clear.
+    if (scratch.width < pw) scratch.width = pw;
+    if (scratch.height < ph) scratch.height = ph;
     const s = scratch.getContext("2d");
     if (!s) return;
+    s.globalCompositeOperation = "source-over";
+    s.setTransform(1, 0, 0, 1, 0, 0);
+    s.clearRect(0, 0, scratch.width, scratch.height);
     s.setTransform(dpr, 0, 0, dpr, -bx * dpr, -by * dpr);
     // What covers the player, then the outline only where that is.
     for (const it of over) if (it.sprite) put(s, it.sprite, it.sx, it.sy, it.zs);
     s.globalCompositeOperation = "source-in";
     put(s, sil, at.x, at.y, z);
     s.globalCompositeOperation = "source-over";
-    c.drawImage(scratch, bx, by, bw, bh);
+    c.drawImage(scratch, 0, 0, pw, ph, bx, by, bw, bh);
   }
 
   return {

@@ -161,7 +161,16 @@ function mount(
         tick: 1,
         rng: 1,
         seats: rig.ids,
-        game: rig.state,
+        // Events replace a player's inventory and queue arrays: a copy per frame does the same.
+        game: {
+          ...rig.state,
+          players: Object.fromEntries(
+            Object.entries(rig.state.players).map(([id, p]) => [
+              id,
+              { ...p, inv: structuredClone(p.inv), craft: structuredClone(p.craft) },
+            ]),
+          ),
+        },
         batch: 0,
         acts: {},
       },
@@ -583,6 +592,19 @@ describe("Board: chat spot and keyboard (d166, d168)", () => {
     expect(document.activeElement).not.toBe(field);
     expect(document.activeElement).toBe(document.body);
     field.remove();
+  });
+
+  it("opening the sheet leaves a focused button alone", () => {
+    mount();
+    const b = document.createElement("button");
+    document.body.append(b);
+    b.focus();
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyE", bubbles: true }));
+    });
+    expect(host.querySelector(".mod-sheet")).not.toBeNull();
+    expect(document.activeElement).toBe(b);
+    b.remove();
   });
 
   it("keys typed in a field are not the board's", () => {

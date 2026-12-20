@@ -278,6 +278,12 @@ export function useBlurOnOpen(open: boolean): void {
   useEffect(() => {
     if (!open) return;
     const active = document.activeElement;
-    if (active instanceof HTMLElement && active !== document.body) active.blur();
+    // Only a text field has a keyboard to close; a focused button keeps its focus.
+    if (
+      active instanceof HTMLElement &&
+      (active.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName))
+    ) {
+      active.blur();
+    }
   }, [open]);
 }

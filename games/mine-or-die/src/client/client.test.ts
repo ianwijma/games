@@ -166,11 +166,19 @@ describe("slots: hotbar and sheet taps (d155)", () => {
     expect(setTab(INITIAL_UI, "craft").tab).toBe("craft");
   });
 
-  it("lets go of a slot that was emptied", () => {
+  it("holding is per slot: a swap, a merge or a move out keeps the held index", () => {
     const ui: UiState = { ...INITIAL_UI, held: 0 };
-    const empty = emptyInventory();
-    expect(reconcile(ui, empty).held).toBeNull();
+    // The slot now holds another item (a swap), or nothing (moved away).
+    const swapped = emptyInventory();
+    swapped[0] = { item: "gear", n: 1 };
+    expect(reconcile(ui, swapped)).toBe(ui);
+    expect(reconcile(ui, emptyInventory()).held).toBe(0);
     expect(reconcile(ui, inv)).toBe(ui);
+    // A highlight whose slot was emptied is let go.
+    const open: UiState = { ...ui, open: true, picked: 0 };
+    expect(reconcile(open, emptyInventory())).toMatchObject({ held: 0, picked: null });
+    // And the held slot can still be tapped to let go, even empty.
+    expect(slotTap(ui, 0, emptyInventory()).ui.held).toBeNull();
   });
 
   it("lists in the crafting view only what can be made now", () => {
