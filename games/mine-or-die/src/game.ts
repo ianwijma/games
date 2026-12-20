@@ -20,7 +20,9 @@ import {
 
 export const game = defineRealtimeGame<State, Controls, Action, Config, Snapshot, Event, Scratch>({
   id: "mine-or-die",
-  version: 3,
+  // 4: reach 2.5 and work that survives crafting (d179, d180). Not a shape change, but an old host
+  // would apply the old rules to a new page, so mixed rooms are refused.
+  version: 4,
   minPlayers: 1,
   maxPlayers: 4,
   defaultConfig: normaliseConfig(undefined),
