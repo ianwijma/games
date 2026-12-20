@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from "react";
 import type { Slug } from "../src/catalog";
+import type { DevSlug } from "../src/dev-catalog";
 
 /**
  * The picture on each game's box. Drawn here, not imported from the game, so the overview page
@@ -160,13 +161,43 @@ function BoxedInCover() {
   );
 }
 
-const COVERS: Record<Slug, { color: string; art: () => ReactNode }> = {
+/** A plain placeholder box; the designer draws the real one at D1 (spec 1A, d157). */
+function MineOrDieCover() {
+  return (
+    <svg className="cover-art" viewBox="0 0 160 120" aria-hidden="true" focusable="false">
+      <rect
+        x="26"
+        y="28"
+        width="108"
+        height="76"
+        rx="6"
+        fill="#4a3a30"
+        stroke="#2b211a"
+        strokeWidth="2"
+      />
+      <text
+        x="80"
+        y="72"
+        textAnchor="middle"
+        fontSize="12"
+        fontWeight={900}
+        fill="#f2efe6"
+        style={{ fontFamily: "var(--font-ui)" }}
+      >
+        Mine or Die
+      </text>
+    </svg>
+  );
+}
+
+const COVERS: Record<Slug | DevSlug, { color: string; art: () => ReactNode }> = {
+  "mine-or-die": { color: "#4a3a30", art: MineOrDieCover },
   "boxed-in": { color: "#7a5a3a", art: BoxedInCover },
   ohno: { color: "#c44a32", art: OhnoCover },
   "tic-tac-toe": { color: "#3f8fd9", art: TicTacToeCover },
 };
 
-export function Cover({ slug }: { slug: Slug }) {
+export function Cover({ slug }: { slug: Slug | DevSlug }) {
   const { color, art: Art } = COVERS[slug];
   return (
     <div className="cover" style={{ "--c": color } as CSSProperties} aria-hidden="true">

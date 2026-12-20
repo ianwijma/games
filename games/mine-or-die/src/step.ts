@@ -1,0 +1,106 @@
+/** One fixed step of the round: walking, hand mining and chopping, and the hand crafting queue. */
+import type { PlayerId } from "@games/game";
+import type { RealtimeContext, TickInput } from "@games/realtime";
+import { emitInventory, emitQueue } from "./emit";
+import { addItem, canTake } from "./inventory";
+import type { Stack } from "./items";
+import { moveStep } from "./move";
+import { recipeOf } from "./recipes";
+import { TUNING, ticksOf } from "./tuning";
+import type { Controls, Event, JobKind, PlayerState, State } from "./types";
+import { deltaOf, locate, tileAt } from "./world";
+
+/** Ticks one ore or one tree takes by hand. */
+export function jobTicks(kind: JobKind): number {
+  return ticksOf(kind === "mine" ? TUNING.handMineSeconds : TUNING.chopSeconds);
+}
+
+/** Ore taken from a tile: the new total, as the `tile` event says it. */
+function takeOre(state: State, x: number, y: number, emit: (e: Event) => void): void {
+  const { key, index } = locate(x, y);
+  const delta = deltaOf(state, key);
+  const taken = delta.taken ?? {};
+  delta.taken = taken;
+  const total = (taken[index] ?? 0) + 1;
+  taken[index] = total;
+  emit({ t: "tile", k: key, i: index, taken: total });
+}
+
+function cutTree(state: State, x: number, y: number, emit: (e: Event) => void): void {
+  const { key, index } = locate(x, y);
+  const delta = deltaOf(state, key);
+  const trees = delta.trees ?? {};
+  delta.trees = trees;
+  trees[index] = 0;
+  emit({ t: "tile", k: key, i: index, tree: 0 });
+}
+
+function runJob(state: State, id: PlayerId, p: PlayerState, ctx: RealtimeContext<Event>): void {
+  const job = p.job;
+  if (!job) return;
+  const tile = tileAt(state, job.x, job.y);
+  const target = job.kind === "mine" ? tile.ore : tile.tree ? "tree" : null;
+  if (target === null) {
+    p.job = null;
+    return;
+  }
+  job.left -= 1;
+  if (job.left > 0) return;
+  if (job.kind === "mine") {
+    const item = tile.ore;
+    if (item === null || !canTake(p.inv, [{ item, n: 1 }])) {
+      p.job = null;
+      return;
+    }
+    addItem(p.inv, item, 1);
+    takeOre(state, job.x, job.y, ctx.emit);
+    emitInventory(id, p, ctx.emit);
+    // Repeats until the tile is empty or the inventory cannot take the next one.
+    if (tile.left > 1 && canTake(p.inv, [{ item, n: 1 }])) job.left = jobTicks("mine");
+    else p.job = null;
+    return;
+  }
+  const sapling = ctx.random.next() < TUNING.saplingChance;
+  const gains: Stack[] = [{ item: "wood", n: TUNING.woodPerTree }];
+  if (sapling) gains.push({ item: "sapling", n: 1 });
+  if (!canTake(p.inv, gains)) {
+    p.job = null;
+    return;
+  }
+  for (const g of gains) addItem(p.inv, g.item, g.n);
+  cutTree(state, job.x, job.y, ctx.emit);
+  emitInventory(id, p, ctx.emit);
+  p.job = null;
+}
+
+function runCraft(id: PlayerId, p: PlayerState, ctx: RealtimeContext<Event>): void {
+  const head = p.craft[0];
+  if (!head) return;
+  if (head.left > 0) head.left -= 1;
+  if (head.left > 0) return;
+  const recipe = recipeOf(head.recipe);
+  if (recipe && !canTake(p.inv, [recipe.output])) return; // waits at 100% for room
+  if (recipe) addItem(p.inv, recipe.output.item, recipe.output.n);
+  p.craft.shift();
+  if (recipe) emitInventory(id, p, ctx.emit);
+  emitQueue(id, p, ctx.emit);
+}
+
+/** One tick for every seat, in seat order. Never throws. */
+export function stepRound(
+  state: State,
+  inputs: readonly TickInput<Controls>[],
+  ctx: RealtimeContext<Event>,
+): void {
+  for (const input of inputs) {
+    const p = Object.hasOwn(state.players, input.player) ? state.players[input.player] : undefined;
+    if (!p) continue;
+    const next = moveStep(state, p, input.controls);
+    if (next.x !== p.x || next.y !== p.y) p.job = null; // any change of position ends the work
+    p.x = next.x;
+    p.y = next.y;
+    p.face = next.face;
+    runJob(state, input.player, p, ctx);
+    runCraft(input.player, p, ctx);
+  }
+}

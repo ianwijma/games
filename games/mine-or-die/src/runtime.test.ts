@@ -1,0 +1,232 @@
+/**
+ * The whole runtime (`createRealtimeTable`): required tests 2, 3 and 5 of games/README.md. Test 1
+ * (a full round) and 4 (refusals after the end) come in 1B: a round has no end in 1A.
+ */
+import { type RealtimeHandle, type RoundState, SAVE_EVERY } from "@games/realtime";
+import { createRealtimeTable, type RealtimeTable } from "@games/realtime/testing";
+import { describe, expect, it } from "vitest";
+import { game } from "./game";
+import { countItem } from "./inventory";
+import type { Action, Config, Controls, Event, Snapshot, State } from "./types";
+import { NEUTRAL_CONTROLS } from "./types";
+import { isBlocked, tileAt } from "./world";
+
+type Table = RealtimeTable<State, Controls, Action, Config, Snapshot, Event>;
+type Round = RoundState<State>;
+type Handle = RealtimeHandle<State, Controls, Action, Snapshot, Event>;
+
+const SEED = 21;
+
+function must<T>(v: T | undefined | null): T {
+  if (v === undefined || v === null) throw new Error("missing");
+  return v;
+}
+
+async function newTable(players = 2): Promise<Table> {
+  const t = (await createRealtimeTable(game, { players })) as Table;
+  await t.run(t.sessions[0]?.configure({ seed: SEED }) as Promise<void>);
+  await t.start();
+  return t;
+}
+
+const hostRound = (t: Table): Round => must(t.hostGame());
+const idOf = (t: Table, seat: number): string => must(hostRound(t).seats[seat]);
+const playerOf = (t: Table, seat: number) => must(hostRound(t).game.players[idOf(t, seat)]);
+
+const eighth = (v: number) => Math.round(v * 8) / 8 + 0;
+
+interface Cell {
+  x: number;
+  y: number;
+}
+
+/** The tree nearest the pit centre outside the clear start area. */
+function nearestTree(state: State): Cell {
+  const c = state.settings.side / 2;
+  for (let r = 13; r < 40; r++) {
+    for (let y = c - r; y <= c + r; y++) {
+      for (let x = c - r; x <= c + r; x++) {
+        if (Math.max(Math.abs(x - c), Math.abs(y - c)) === r && tileAt(state, x, y).tree) {
+          return { x, y };
+        }
+      }
+    }
+  }
+  throw new Error("no tree");
+}
+
+/** The tile centres from a tile to one next to the tree, over free tiles (breadth first). */
+function pathNextTo(state: State, from: Cell, tree: Cell): Cell[] {
+  const key = (x: number, y: number) => `${x},${y}`;
+  const parent = new Map<string, Cell | null>([[key(from.x, from.y), null]]);
+  const queue: Cell[] = [from];
+  for (let i = 0; i < queue.length; i++) {
+    const cell = must(queue[i]);
+    if (Math.abs(cell.x - tree.x) + Math.abs(cell.y - tree.y) === 1) {
+      const path: Cell[] = [];
+      for (let at: Cell | null = cell; at; at = parent.get(key(at.x, at.y)) ?? null)
+        path.unshift(at);
+      return path;
+    }
+    for (const [dx, dy] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ] as const) {
+      const next = { x: cell.x + dx, y: cell.y + dy };
+      if (parent.has(key(next.x, next.y)) || isBlocked(state, next.x, next.y)) continue;
+      parent.set(key(next.x, next.y), cell);
+      queue.push(next);
+    }
+  }
+  throw new Error("no way to the tree");
+}
+
+/** Walks a player along a path of free tiles, a tick at a time, and stops next to the tree. */
+async function walkNextTo(t: Table, seat: number, tree: Cell): Promise<void> {
+  const p = playerOf(t, seat);
+  const path = pathNextTo(hostRound(t).game, { x: Math.floor(p.x), y: Math.floor(p.y) }, tree);
+  for (const cell of path) {
+    for (let i = 0; i < 60; i++) {
+      const now = playerOf(t, seat);
+      const dx = cell.x + 0.5 - now.x;
+      const dy = cell.y + 0.5 - now.y;
+      const len = Math.hypot(dx, dy);
+      if (len < 0.3) break;
+      t.setControls(seat, { x: eighth(dx / len), y: eighth(dy / len) });
+      await t.ticks(1);
+    }
+  }
+  t.setControls(seat, NEUTRAL_CONTROLS);
+  await t.advance(200);
+}
+
+/** Seat 0 chops the tree nearest the pit, crafts planks from the wood and moves a stack. */
+async function play(t: Table): Promise<void> {
+  const at = nearestTree(hostRound(t).game);
+  await walkNextTo(t, 0, at);
+  const chop = await t.act(0, { type: "work", x: at.x, y: at.y });
+  expect(chop).toEqual({ outcome: "accepted" });
+  await t.advance(1500);
+  expect(countItem(playerOf(t, 0).inv, "wood")).toBe(4);
+  expect((await t.act(0, { type: "craft", recipe: "plank" })).outcome).toBe("accepted");
+  expect((await t.act(0, { type: "craft", recipe: "plank" })).outcome).toBe("accepted");
+  await t.advance(800);
+  expect((await t.act(0, { type: "move", from: 0, to: 9 })).outcome).toBe("accepted");
+  await t.advance(300);
+}
+
+/** The parts of a round that events (not snapshots) keep current. */
+const eventDriven = (g: State) => ({
+  chunks: g.chunks,
+  players: Object.fromEntries(
+    Object.entries(g.players).map(([id, p]) => [id, { inv: p.inv, craft: p.craft }]),
+  ),
+});
+
+const handles = new WeakMap<object, Handle>();
+const handleOf = (t: Table, i: number): Handle => {
+  const s = must(t.sessions[i]);
+  let h = handles.get(s);
+  if (!h) {
+    h = s.attach();
+    handles.set(s, h);
+  }
+  return h;
+};
+
+describe("runtime: the host dies (required test 2)", () => {
+  it("everyone ends on the same game, at most 0.5 s is replayed, and play goes on", async () => {
+    const t = await newTable(3);
+    await play(t);
+    await t.advance(500);
+    const tickBefore = hostRound(t).tick;
+    const wood = countItem(playerOf(t, 0).inv, "wood");
+
+    const dead = t.hostIndex();
+    await t.killHost();
+    expect(t.hostIndex()).not.toBe(dead);
+    const after = hostRound(t);
+    expect(after.tick).toBeGreaterThanOrEqual(tickBefore - 15);
+    expect(after.tick).toBeLessThanOrEqual(tickBefore + SAVE_EVERY);
+    await t.advance(1500);
+    await t.reconnect(dead);
+    await t.advance(1000);
+
+    const host = hostRound(t).game;
+    expect(countItem(must(host.players[idOf(t, 0)]).inv, "wood")).toBe(wood);
+    for (let i = 0; i < t.sessions.length; i++) {
+      const copy = must(t.game(i)).game;
+      expect(eventDriven(copy), `seat ${i}`).toEqual(eventDriven(host));
+    }
+
+    // Play goes on under the new host: another craft arrives.
+    const n = countItem(playerOf(t, 0).inv, "plank");
+    expect((await t.act(0, { type: "craft", recipe: "plank" })).outcome).toBe("accepted");
+    await t.advance(800);
+    expect(countItem(playerOf(t, 0).inv, "plank")).toBe(n + 2);
+  });
+
+  it("a job running at the host change goes on", async () => {
+    const t = await newTable(2);
+    const at = nearestTree(hostRound(t).game);
+    await walkNextTo(t, 1, at);
+    expect((await t.act(1, { type: "work", x: at.x, y: at.y })).outcome).toBe("accepted");
+    await t.advance(200);
+    await t.killHost();
+    await t.advance(2500);
+    expect(countItem(playerOf(t, 1).inv, "wood")).toBe(4);
+  });
+});
+
+describe("runtime: reloads (required test 3)", () => {
+  it("a reloaded guest and a reloaded host keep their seat and the same game", async () => {
+    const t = await newTable(3);
+    await play(t);
+    await t.advance(500);
+    const before = eventDriven(hostRound(t).game);
+    const guest = [0, 1, 2].find((i) => i !== t.hostIndex()) as number;
+    const seat = must(t.sessions[guest]?.getSnapshot().view).seat;
+
+    await t.reload(guest);
+    await t.advance(1000);
+    expect(must(t.sessions[guest]?.getSnapshot().view).seat).toBe(seat);
+    expect(eventDriven(must(t.game(guest)).game)).toEqual(before);
+
+    const host = t.hostIndex();
+    const hostSeat = must(t.sessions[host]?.getSnapshot().view).seat;
+    await t.reload(host);
+    await t.advance(2500);
+    expect(must(t.sessions[host]?.getSnapshot().view).seat).toBe(hostSeat);
+    expect(eventDriven(hostRound(t).game)).toEqual(before);
+    for (let i = 0; i < t.sessions.length; i++) {
+      expect(eventDriven(must(t.game(i)).game), `seat ${i}`).toEqual(before);
+    }
+  });
+});
+
+describe("runtime: events (required test 5)", () => {
+  it("applying a round's events to its Start copy equals the host", async () => {
+    const t = await newTable(2);
+    const start: State = JSON.parse(JSON.stringify(must(t.game(1)).game));
+    const handle = handleOf(t, 1);
+    const seen: Event[] = [];
+    const drain = () => {
+      for (const e of handle.frame().events) seen.push(e.event);
+    };
+    drain();
+    const advance = t.advance.bind(t);
+    t.advance = async (ms: number) => {
+      await advance(ms);
+      drain();
+    };
+    await play(t);
+    await t.advance(500);
+
+    expect(new Set(seen.map((e) => e.t))).toEqual(new Set(["tile", "inv", "craft"]));
+    for (const e of seen) game.applyEvent(start, e);
+    expect(eventDriven(start)).toEqual(eventDriven(hostRound(t).game));
+    expect(start.chunks).not.toEqual({});
+  });
+});
