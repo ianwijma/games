@@ -16,8 +16,8 @@ export type Frame = RealtimeFrame<State, Snapshot, Event>;
 /** Your side of the round: what the sheet and the hotbar show. */
 export interface Mine {
   inv: Slot[];
-  /** The craft queue, first entry running. */
-  queue: RecipeId[];
+  /** The craft queue as groups (a run of one recipe), first group running (d176). */
+  groups: { recipe: RecipeId; n: number }[];
   /** Progress of the running entry, 0 to 1. */
   progress: number;
   /** The running entry is done and waits for room in the inventory. */
@@ -42,13 +42,15 @@ export function mineOf(
   const me =
     id !== undefined && Object.hasOwn(game.game.players, id) ? game.game.players[id] : undefined;
   if (!me) return null;
-  const queue = me.craft.map((c) => c.recipe as RecipeId).filter((r) => RECIPE_IDS.includes(r));
-  const progress = row && row[5] >= 0 && queue.length > 0 ? (row[6] as number) / 255 : 0;
+  const groups = me.craft
+    .filter((c) => RECIPE_IDS.includes(c.recipe as RecipeId))
+    .map((c) => ({ recipe: c.recipe as RecipeId, n: c.n }));
+  const progress = row && row[5] >= 0 && groups.length > 0 ? (row[6] as number) / 255 : 0;
   return {
     inv: me.inv,
-    queue,
+    groups,
     progress,
-    waiting: queue.length > 0 && progress >= 1,
+    waiting: groups.length > 0 && progress >= 1,
     invRef: me.inv,
     craftRef: me.craft,
   };

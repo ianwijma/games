@@ -116,8 +116,23 @@ export function Board(props: BoardProps) {
     if (uiRef.current.open) setUi(setOpen(uiRef.current, false));
   }, [setUi]);
   const onTab = useCallback((t: SheetTab) => setUi(setTab(uiRef.current, t)), [setUi]);
-  const onCraft = useCallback((recipe: string) => run({ type: "craft", recipe, n: 1 }), [run]);
-  const onCancel = useCallback(() => run({ type: "cancelCraft" }), [run]);
+  const onCraft = useCallback(
+    (recipe: string, n: number) => run({ type: "craft", recipe, n }),
+    [run],
+  );
+  const onCancelGroup = useCallback(
+    (group: number, recipe: string, all: boolean) =>
+      run({ type: "cancelCraft", group, recipe, all }),
+    [run],
+  );
+  const onCancelAll = useCallback(() => run({ type: "cancelCraft" }), [run]);
+
+  // While a round is on screen the page itself never scrolls or rubber-bands (iOS).
+  useEffect(() => {
+    const html = document.documentElement;
+    html.classList.add("mod-noscroll");
+    return () => html.classList.remove("mod-noscroll");
+  }, []);
 
   // The effect below lives for the board's whole life and calls these through a ref.
   const api = useRef({ run, tapSlot, toggle, close, showNote, setMine, setUi });
@@ -340,7 +355,13 @@ export function Board(props: BoardProps) {
   const nameOf = (id: string): string => players.find((p) => p.id === id)?.name ?? id;
 
   return (
-    <div ref={rootRef} className="mod" role="application" aria-label="Mine or Die">
+    <div
+      ref={rootRef}
+      className="mod"
+      role="application"
+      aria-label="Mine or Die"
+      onContextMenu={(e) => e.preventDefault()}
+    >
       <div className="mod-world">
         <canvas ref={canvasRef} className="mod-canvas" role="img" aria-label="The world" />
         <div className="mod-vignette" aria-hidden="true" />
@@ -375,7 +396,8 @@ export function Board(props: BoardProps) {
             onSlot={tapSlot}
             onTab={onTab}
             onCraft={onCraft}
-            onCancel={onCancel}
+            onCancelGroup={onCancelGroup}
+            onCancelAll={onCancelAll}
           />
         )}
       </div>

@@ -25,8 +25,10 @@ import { Board, type BoardProps } from "./Board";
 import { toScreen } from "./client/geometry";
 import { CHAT_LIFT } from "./client/layout";
 import type { Frame } from "./client/model";
+import { HOLD_MS } from "./client/sheet-touch";
 import { mineOrDie } from "./module";
 import { PALETTE } from "./palette";
+import { RECIPE_LIST } from "./recipes";
 import { snapshotOf } from "./sync";
 import { createRig, type Rig } from "./testing";
 import type { Action, Controls, Event, Snapshot, State } from "./types";
@@ -270,6 +272,19 @@ const pointer = (
     );
   });
 
+const openCraft = (): void => {
+  click($(".mod-invbtn"));
+  click([...host.querySelectorAll<HTMLButtonElement>(".mod-tab")][1] as HTMLButtonElement);
+};
+
+/** Press and hold an element past the hold time, release, and let the browser's click follow. */
+const hold = (el: Element): void => {
+  pointer(el, "pointerdown", 9, 100, 500);
+  act(() => vi.advanceTimersByTime(HOLD_MS + 10));
+  pointer(el, "pointerup", 9, 100, 500);
+  click(el);
+};
+
 const tagPos = (seat: number): { x: number; y: number } => {
   const t = $(`.mod-tag[data-seat="${seat}"]`).style.transform;
   const m = /translate\(([-\d.]+)px, ([-\d.]+)px\)/.exec(t);
@@ -361,16 +376,14 @@ describe("Board: hotbar and sheet (d155)", () => {
     expect(m.act).not.toHaveBeenCalled();
   });
 
-  it("the crafting view lists what can be made, queues a tap, and shows the queue", () => {
+  it("the crafting view lists every recipe, queues a tap, and shows the queue", () => {
     const rig = createRig(1);
     rig.give(0, "wood", 2);
     const m = mount(1, { rig });
-    click($(".mod-invbtn"));
-    const tabs = [...host.querySelectorAll<HTMLButtonElement>(".mod-tab")];
-    click(tabs.find((t) => t.textContent === "Craft") as HTMLButtonElement);
+    openCraft();
     expect(
       [...host.querySelectorAll(".mod-recipe")].map((r) => (r as HTMLElement).dataset.recipe),
-    ).toEqual(["plank"]);
+    ).toEqual(RECIPE_LIST.map((r) => r.id));
     click($('[data-recipe="plank"]'));
     expect(m.act).toHaveBeenCalledWith({ type: "craft", recipe: "plank", n: 1 });
 
@@ -380,12 +393,131 @@ describe("Board: hotbar and sheet (d155)", () => {
     expect(host.querySelector(".mod-queue")).not.toBeNull();
     expect(host.querySelectorAll(".mod-chip")).toHaveLength(1);
     expect(host.querySelector(".mod-wait")).toBeNull();
-    click(
-      [...host.querySelectorAll<HTMLButtonElement>(".mod-cancel")].find(
-        (b) => b.textContent === "Cancel all",
-      ) as HTMLButtonElement,
-    );
+    click($(".mod-cancel"));
     expect(m.act).toHaveBeenLastCalledWith({ type: "cancelCraft" });
+  });
+
+  it("a recipe that cannot be made is muted, and still shows its time and inputs", () => {
+    const rig = createRig(1);
+    rig.give(0, "wood", 1);
+    mount(1, { rig });
+    openCraft();
+    const plank = $('[data-recipe="plank"]');
+    expect(plank.getAttribute("aria-disabled")).toBe("false");
+    expect(plank.dataset.muted).toBeUndefined();
+    const belt = $('[data-recipe="belt"]');
+    expect(belt.getAttribute("aria-disabled")).toBe("true");
+    expect(belt.dataset.muted).toBe("true");
+    expect(belt.textContent).toContain("1 plank + 1 gear");
+    expect(belt.textContent).toContain("0.5 s");
+  });
+
+  it("the queue is one chip per group with its count; its row is there when empty too", () => {
+    const rig = createRig(1);
+    rig.give(0, "wood", 4);
+    rig.give(0, "iron-plate", 2);
+    const m = mount(1, { rig });
+    openCraft();
+    expect($(".mod-queue").textContent).toContain("Queue empty");
+    expect(host.querySelectorAll(".mod-chip")).toHaveLength(0);
+    rig.act(0, { type: "craft", recipe: "plank", n: 2 });
+    rig.act(0, { type: "craft", recipe: "gear", n: 1 });
+    m.pump();
+    const chips = [...host.querySelectorAll<HTMLElement>(".mod-chip")];
+    expect(chips.map((c) => c.querySelector(".mod-badge")?.textContent)).toEqual(["2", "1"]);
+    expect(chips[0]?.getAttribute("aria-label")).toBe(
+      "Plank, 2 queued. Tap to cancel one, hold to cancel all",
+    );
+    // Only the running group shows progress.
+    expect(chips.map((c) => c.querySelector('[role="progressbar"]') !== null)).toEqual([
+      true,
+      false,
+    ]);
+  });
+
+  it("a tap on a chip cancels one of its group; a hold cancels the whole group, and only that", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const rig = createRig(1);
+    rig.give(0, "wood", 4);
+    rig.give(0, "iron-plate", 2);
+    const m = mount(1, { rig });
+    openCraft();
+    rig.act(0, { type: "craft", recipe: "plank", n: 2 });
+    rig.act(0, { type: "craft", recipe: "gear", n: 1 });
+    m.pump();
+    const chip = (i: number) => $<HTMLElement>(`.mod-chip[data-group="${i}"]`);
+    click(chip(1));
+    expect(m.act).toHaveBeenCalledTimes(1);
+    expect(m.act).toHaveBeenLastCalledWith({
+      type: "cancelCraft",
+      group: 1,
+      recipe: "gear",
+      all: false,
+    });
+    hold(chip(0));
+    expect(m.act).toHaveBeenCalledTimes(2);
+    expect(m.act).toHaveBeenLastCalledWith({
+      type: "cancelCraft",
+      group: 0,
+      recipe: "plank",
+      all: true,
+    });
+  });
+
+  it("a recipe tap sends n 1; a hold sends n 10 and not also n 1", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const rig = createRig(1);
+    rig.give(0, "wood", 20);
+    const m = mount(1, { rig });
+    openCraft();
+    click($('[data-recipe="plank"]'));
+    expect(m.act.mock.calls).toEqual([[{ type: "craft", recipe: "plank", n: 1 }]]);
+    m.act.mockClear();
+    hold($('[data-recipe="plank"]'));
+    expect(m.act.mock.calls).toEqual([[{ type: "craft", recipe: "plank", n: 10 }]]);
+    // A release before the hold time is a tap, and a drift cancels the hold.
+    m.act.mockClear();
+    const el = $('[data-recipe="plank"]');
+    pointer(el, "pointerdown", 3, 100, 500);
+    act(() => vi.advanceTimersByTime(HOLD_MS - 50));
+    pointer(el, "pointerup", 3, 100, 500);
+    click(el);
+    act(() => vi.advanceTimersByTime(1000));
+    expect(m.act.mock.calls).toEqual([[{ type: "craft", recipe: "plank", n: 1 }]]);
+  });
+
+  it("the page never scrolls while the board is on screen", () => {
+    expect(document.documentElement.classList.contains("mod-noscroll")).toBe(false);
+    mount();
+    expect(document.documentElement.classList.contains("mod-noscroll")).toBe(true);
+    act(() => root.render(null));
+    expect(document.documentElement.classList.contains("mod-noscroll")).toBe(false);
+  });
+
+  it("a long press on the board raises no context menu", () => {
+    mount();
+    const ev = new MouseEvent("contextmenu", { bubbles: true, cancelable: true });
+    act(() => {
+      $(".mod-canvas").dispatchEvent(ev);
+    });
+    expect(ev.defaultPrevented).toBe(true);
+  });
+
+  it("the sheet vetoes a touch move unless a scroll area can take it", () => {
+    mount();
+    openCraft();
+    const sheet = $(".mod-sheet");
+    const move = (target: Element): boolean => {
+      const t = new Event("touchmove", { bubbles: true, cancelable: true });
+      Object.defineProperty(t, "touches", { value: [{ clientX: 10, clientY: 90 }] });
+      act(() => {
+        target.dispatchEvent(t);
+      });
+      return t.defaultPrevented;
+    };
+    // Nothing scrolls in jsdom (no layout): the page would rubber-band, so the move is cancelled.
+    expect(move(sheet)).toBe(true);
+    expect(move($(".mod-recipes"))).toBe(true);
   });
 
   it("a craft that waits for room says so", () => {

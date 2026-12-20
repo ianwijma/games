@@ -26,9 +26,30 @@
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
   background: #2b2825;
   color: var(--mod-ink);
   font-family: var(--font-ui, system-ui, sans-serif);
+}
+
+/* While a round is on screen the page never scrolls or rubber-bands (iOS); set by the Board. */
+html.mod-noscroll,
+html.mod-noscroll body {
+  overscroll-behavior: none;
+  overflow: hidden;
+}
+
+/* No selection, callout or image drag on a long press of anything in the game. */
+.mod,
+.mod * {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.mod img {
+  -webkit-user-drag: none;
 }
 
 .mod button {
@@ -267,7 +288,20 @@
   width: min(480px, 100%);
   display: grid;
   grid-template-columns: 1fr 56px;
+  grid-template-rows: minmax(0, 1fr);
   gap: 8px;
+  /* About half the screen, never taller than what is left above the hotbar (d175). */
+  height: min(
+    max(300px, 50dvh),
+    calc(
+      100dvh -
+      var(--mod-hotbar) -
+      var(--mod-btn-h) -
+      env(safe-area-inset-bottom, 0px) -
+      var(--mod-kb, 0px) -
+      16px
+    )
+  );
   padding: 8px max(8px, env(safe-area-inset-right)) 8px max(8px, env(safe-area-inset-left));
   background: var(--mod-panel);
   border: 2px solid var(--mod-panel-edge);
@@ -277,7 +311,7 @@
 }
 
 .mod-sheet-main {
-  min-height: 108px;
+  min-height: 0;
   min-width: 0;
 }
 
@@ -299,7 +333,8 @@
   padding: 0;
   border: 0;
   display: grid;
-  grid-template-rows: 1fr 1fr;
+  grid-template-rows: repeat(2, 48px);
+  align-content: start;
   gap: 4px;
 }
 
@@ -324,55 +359,96 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  max-height: 216px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  touch-action: pan-y;
+  height: 100%;
+  min-height: 0;
 }
 
+/* The queue: a row of fixed height (empty or not) and a caption line, so the list never moves. */
 .mod-queue {
+  flex: none;
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
+  flex-direction: column;
+  gap: 2px;
   padding: 6px;
   border: 2px solid var(--mod-plate-edge);
   border-radius: 8px;
   background: #181a1e;
 }
 
-.mod-chips {
+.mod-qrow {
   display: flex;
-  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  height: 56px;
+}
+
+.mod-chips {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 100%;
+  display: flex;
   gap: 4px;
   margin: 0;
   padding: 0;
   list-style: none;
-  flex: 1 1 140px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior: contain;
+  touch-action: pan-x;
+  scrollbar-width: none;
+}
+
+.mod-chips li {
+  flex: none;
 }
 
 .mod-chip {
   position: relative;
-  padding: 2px 8px 6px;
+  width: 56px;
+  height: 56px;
+  padding: 0 0 6px;
+  display: grid;
+  place-items: center;
   border: 2px solid var(--mod-plate-edge);
   border-radius: 8px;
   background: var(--mod-plate);
-  font-size: 14px;
-  font-weight: 700;
+  cursor: pointer;
 }
 
 .mod-chip[data-running] {
   border-color: var(--mod-ink);
 }
 
+.mod-chip[data-waiting] {
+  border-color: #ffd36a;
+}
+
+.mod-chip .mod-icon {
+  width: 30px;
+  height: 30px;
+}
+
+.mod-badge {
+  position: absolute;
+  right: 1px;
+  top: 1px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: rgb(12 11 10 / 0.9);
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 18px;
+  text-align: center;
+}
+
 .mod-bar {
   position: absolute;
-  left: 4px;
-  right: 4px;
-  bottom: 2px;
-  height: 4px;
-  border-radius: 2px;
-  background: rgb(0 0 0 / 0.5);
+  left: 5px;
+  right: 5px;
+  bottom: 4px;
+  height: 5px;
+  border-radius: 3px;
+  background: rgb(0 0 0 / 0.55);
   overflow: hidden;
 }
 
@@ -382,17 +458,34 @@
   background: #ffd36a;
 }
 
-.mod-wait {
-  flex: 1 0 100%;
+.mod-chip[data-waiting] .mod-bar i {
+  width: 100% !important;
+  background: repeating-linear-gradient(135deg, #ffb020 0 5px, #8a5a00 5px 10px);
+}
+
+.mod-caption {
+  height: 20px;
   margin: 0;
   font-size: 14px;
+  font-weight: 700;
+  line-height: 20px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 0.7;
+}
+
+.mod-wait {
   font-weight: 800;
   color: #ffd36a;
+  opacity: 1;
 }
 
 .mod-cancel {
-  min-height: 44px;
-  padding: 0 12px;
+  flex: none;
+  min-width: 64px;
+  height: 100%;
+  padding: 0 8px;
   border: 2px solid var(--mod-plate-edge);
   border-radius: 8px;
   background: var(--mod-plate);
@@ -401,13 +494,28 @@
   cursor: pointer;
 }
 
+.mod-cancel:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* The list of every known recipe scrolls inside itself. */
 .mod-recipes {
+  flex: 1 1 0;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   gap: 4px;
   margin: 0;
   padding: 0;
   list-style: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+
+.mod-recipes li {
+  flex: none;
 }
 
 .mod-recipe {
@@ -426,6 +534,11 @@
 
 .mod-recipe:active {
   transform: translateY(1px);
+}
+
+/* Cannot be made yet: still shows what it needs, so the player sees what to gather. */
+.mod-recipe[data-muted] {
+  opacity: 0.5;
 }
 
 .mod-recipe-text {

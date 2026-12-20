@@ -4,15 +4,23 @@
  * note that says why something was refused. Plain buttons; every one is a `data-control`, so the
  * gesture module leaves its touches alone. Layout lives in `mine-or-die.css`.
  */
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import {
+  type ReactNode,
+  type PointerEvent as ReactPointerEvent,
+  useEffect,
+  useMemo,
+  useRef,
+} from "react";
 import { sharedSprites } from "../art/shared";
+import { canQueue } from "../craft";
 import type { ItemId, Slot } from "../items";
-import { RECIPE_LIST, type Recipe } from "../recipes";
+import { RECIPE_LIST, type Recipe, type RecipeId, recipeOf } from "../recipes";
+import { TUNING } from "../tuning";
 import type { Mine } from "./model";
+import { blocksTouchMove, HOLD_MS, HOLD_SLOP } from "./sheet-touch";
 import {
   HOTBAR,
   ITEM_NAMES,
-  makeable,
   recipeName,
   type SheetTab,
   secondsText,
@@ -124,108 +132,290 @@ export function InventoryButton({ open, onToggle }: { open: boolean; onToggle():
   );
 }
 
+/**
+ * Tap or press and hold on one button (d175). A hold fires once after `HOLD_MS` and then swallows the
+ * click that follows the release, so a hold never also taps. A drift or a cancel (the browser took
+ * the touch to scroll) drops the hold. The click stays the tap, so the keyboard works.
+ */
+function useHold(onTap: () => void, onHold: () => void) {
+  const fns = useRef({ onTap, onHold });
+  fns.current = { onTap, onHold };
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const reset = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const fired = useRef(false);
+  const from = useRef<{ x: number; y: number } | null>(null);
+
+  const stop = () => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+    from.current = null;
+  };
+  const release = () => {
+    stop();
+    // The click of this release comes right after; a lost one (finger slid off) must not linger.
+    if (fired.current) {
+      if (reset.current) clearTimeout(reset.current);
+      reset.current = setTimeout(() => {
+        fired.current = false;
+      }, 400);
+    }
+  };
+  useEffect(
+    () => () => {
+      if (timer.current) clearTimeout(timer.current);
+      if (reset.current) clearTimeout(reset.current);
+    },
+    [],
+  );
+
+  return {
+    onPointerDown(e: ReactPointerEvent) {
+      if (e.pointerType === "mouse" && e.button !== 0) return;
+      stop();
+      fired.current = false;
+      from.current = { x: e.clientX, y: e.clientY };
+      timer.current = setTimeout(() => {
+        timer.current = null;
+        fired.current = true;
+        fns.current.onHold();
+      }, HOLD_MS);
+    },
+    onPointerMove(e: ReactPointerEvent) {
+      const f = from.current;
+      if (f && Math.hypot(e.clientX - f.x, e.clientY - f.y) > HOLD_SLOP) stop();
+    },
+    onPointerUp: release,
+    onPointerCancel: release,
+    onPointerLeave: release,
+    onClick() {
+      if (fired.current) {
+        fired.current = false;
+        return;
+      }
+      fns.current.onTap();
+    },
+  };
+}
+
 const inputsText = (r: Recipe): string =>
   r.inputs.map((i) => `${i.n} ${ITEM_NAMES[i.item].toLowerCase()}`).join(" + ");
 
-function Queue({ mine, onCancel }: { mine: Mine; onCancel(): void }) {
-  if (mine.queue.length === 0) return null;
+function Chip({
+  index,
+  recipe,
+  n,
+  running,
+  progress,
+  waiting,
+  onCancel,
+}: {
+  index: number;
+  recipe: RecipeId;
+  n: number;
+  running: boolean;
+  progress: number;
+  waiting: boolean;
+  onCancel(group: number, recipe: string, all: boolean): void;
+}) {
+  const r = recipeOf(recipe);
+  const name = r ? recipeName(r) : recipe;
+  const hold = useHold(
+    () => onCancel(index, recipe, false),
+    () => onCancel(index, recipe, true),
+  );
+  const pct = Math.round(progress * 100);
+  return (
+    <button
+      type="button"
+      className="mod-chip"
+      data-control
+      data-group={index}
+      data-running={running || undefined}
+      data-waiting={waiting || undefined}
+      aria-label={`${name}, ${n} queued${waiting ? ", waiting for room" : ""}. Tap to cancel one, hold to cancel all`}
+      {...hold}
+    >
+      {r && <ItemIcon item={r.output.item} />}
+      <span className="mod-badge">{n}</span>
+      {running ? (
+        <span
+          className="mod-bar"
+          role="progressbar"
+          aria-label="Crafting progress"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={pct}
+        >
+          <i style={{ width: `${pct}%` }} />
+        </span>
+      ) : (
+        <span className="mod-bar" aria-hidden="true">
+          <i style={{ width: "0%" }} />
+        </span>
+      )}
+    </button>
+  );
+}
+
+/** A fixed-height row, empty or not, so the recipe list below never moves (d175). */
+function Queue({
+  mine,
+  onCancelGroup,
+  onCancelAll,
+}: {
+  mine: Mine;
+  onCancelGroup(group: number, recipe: string, all: boolean): void;
+  onCancelAll(): void;
+}) {
+  const empty = mine.groups.length === 0;
   return (
     <section className="mod-queue" aria-label="Crafting queue">
-      <ol className="mod-chips">
-        {mine.queue.map((id, i) => (
-          // The queue has no ids of its own: entries only ever leave from the front or all at once.
-          // biome-ignore lint/suspicious/noArrayIndexKey: see above
-          <li key={i} className="mod-chip" data-running={i === 0 || undefined}>
-            <span className="mod-chip-name">{recipeNameOf(id)}</span>
-            {i === 0 && (
-              <span
-                className="mod-bar"
-                role="progressbar"
-                aria-label="Crafting progress"
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={Math.round(mine.progress * 100)}
-              >
-                <i style={{ width: `${Math.round(mine.progress * 100)}%` }} />
-              </span>
-            )}
-          </li>
-        ))}
-      </ol>
-      {mine.waiting && <p className="mod-wait">Waiting for room</p>}
-      <button type="button" className="mod-cancel" data-control onClick={onCancel}>
-        Cancel all
-      </button>
+      <div className="mod-qrow">
+        <ol className="mod-chips" data-scroll="x">
+          {mine.groups.map((g, i) => (
+            // Groups have no ids of their own; they leave from anywhere but are told apart by place.
+            // biome-ignore lint/suspicious/noArrayIndexKey: see above
+            <li key={i}>
+              <Chip
+                index={i}
+                recipe={g.recipe}
+                n={g.n}
+                running={i === 0}
+                progress={i === 0 ? mine.progress : 0}
+                waiting={i === 0 && mine.waiting}
+                onCancel={onCancelGroup}
+              />
+            </li>
+          ))}
+        </ol>
+        <button
+          type="button"
+          className="mod-cancel"
+          data-control
+          disabled={empty}
+          onClick={onCancelAll}
+        >
+          Cancel all
+        </button>
+      </div>
+      {mine.waiting ? (
+        <p className="mod-caption mod-wait">Waiting for room</p>
+      ) : (
+        <p className="mod-caption">{empty ? "Queue empty" : "Tap cancels one, hold cancels all"}</p>
+      )}
     </section>
   );
 }
 
-const recipeNameOf = (id: string): string => {
-  const r = RECIPE_LIST.find((x) => x.id === id);
-  return r ? recipeName(r) : id;
-};
+function RecipeRow({
+  recipe: r,
+  can,
+  onCraft,
+}: {
+  recipe: Recipe;
+  can: boolean;
+  onCraft(id: string, n: number): void;
+}) {
+  const hold = useHold(
+    () => onCraft(r.id, 1),
+    () => onCraft(r.id, TUNING.craftHold),
+  );
+  return (
+    <button
+      type="button"
+      className="mod-recipe"
+      data-control
+      data-recipe={r.id}
+      data-muted={!can || undefined}
+      aria-disabled={!can}
+      aria-label={`Make ${recipeName(r)}`}
+      {...hold}
+    >
+      <ItemIcon item={r.output.item} />
+      <span className="mod-recipe-text">
+        <span className="mod-recipe-name">
+          {recipeName(r)}
+          {r.output.n > 1 ? ` x${r.output.n}` : ""}
+          <span className="mod-time">{secondsText(r.seconds)}</span>
+        </span>
+        <span className="mod-recipe-in">{inputsText(r)}</span>
+      </span>
+    </button>
+  );
+}
 
 function CraftView({
   mine,
   onCraft,
-  onCancel,
+  onCancelGroup,
+  onCancelAll,
 }: {
   mine: Mine;
-  onCraft(id: string): void;
-  onCancel(): void;
+  onCraft(id: string, n: number): void;
+  onCancelGroup(group: number, recipe: string, all: boolean): void;
+  onCancelAll(): void;
 }) {
-  const list = makeable(mine.inv);
+  const p = { inv: mine.inv, craft: mine.craftRef };
   return (
     <div className="mod-craft">
-      <Queue mine={mine} onCancel={onCancel} />
-      {list.length === 0 ? (
-        <p className="mod-empty">Nothing to make yet. Mine or chop first.</p>
-      ) : (
-        <ul className="mod-recipes">
-          {list.map((r) => (
-            <li key={r.id}>
-              <button
-                type="button"
-                className="mod-recipe"
-                data-control
-                data-recipe={r.id}
-                aria-label={`Make ${recipeName(r)}`}
-                onClick={() => onCraft(r.id)}
-              >
-                <ItemIcon item={r.output.item} />
-                <span className="mod-recipe-text">
-                  <span className="mod-recipe-name">
-                    {recipeName(r)}
-                    {r.output.n > 1 ? ` x${r.output.n}` : ""}
-                    <span className="mod-time">{secondsText(r.seconds)}</span>
-                  </span>
-                  <span className="mod-recipe-in">{inputsText(r)}</span>
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
+      <Queue mine={mine} onCancelGroup={onCancelGroup} onCancelAll={onCancelAll} />
+      <ul className="mod-recipes" data-scroll="y">
+        {RECIPE_LIST.map((r) => (
+          <li key={r.id}>
+            <RecipeRow recipe={r} can={canQueue(p, r)} onCraft={onCraft} />
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
 
-/** The inventory sheet: two rows of five over the hotbar, and the toggle on its right (d104). */
+/**
+ * The inventory sheet: about half the screen, tabs on its right (d104, d175). A finger on it never
+ * moves the page: moves outside a scroll area that can still scroll are cancelled.
+ */
 export function Sheet({
   mine,
   ui,
   onSlot,
   onTab,
   onCraft,
-  onCancel,
+  onCancelGroup,
+  onCancelAll,
 }: {
   mine: Mine;
   ui: UiState;
   onSlot(i: number): void;
   onTab(t: SheetTab): void;
-  onCraft(id: string): void;
-  onCancel(): void;
+  onCraft(id: string, n: number): void;
+  onCancelGroup(group: number, recipe: string, all: boolean): void;
+  onCancelAll(): void;
 }) {
+  const rootRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+    let last = { x: 0, y: 0 };
+    const start = (e: TouchEvent): void => {
+      const t = e.touches[0];
+      if (t) last = { x: t.clientX, y: t.clientY };
+    };
+    const move = (e: TouchEvent): void => {
+      const t = e.touches[0];
+      if (!t || e.touches.length > 1) return;
+      const dx = t.clientX - last.x;
+      const dy = t.clientY - last.y;
+      last = { x: t.clientX, y: t.clientY };
+      if (e.cancelable && blocksTouchMove(e.target, root, dx, dy)) e.preventDefault();
+    };
+    root.addEventListener("touchstart", start, { passive: true });
+    root.addEventListener("touchmove", move, { passive: false });
+    return () => {
+      root.removeEventListener("touchstart", start);
+      root.removeEventListener("touchmove", move);
+    };
+  }, []);
+
   const tab = (t: SheetTab, label: string): ReactNode => (
     <button
       type="button"
@@ -238,7 +428,13 @@ export function Sheet({
     </button>
   );
   return (
-    <section className="mod-sheet" data-control aria-label="Inventory sheet">
+    <section
+      ref={rootRef}
+      className="mod-sheet"
+      data-control
+      aria-label="Inventory sheet"
+      onContextMenu={(e) => e.preventDefault()}
+    >
       <div className="mod-sheet-main">
         {ui.tab === "items" ? (
           <div className="mod-grid">
@@ -254,7 +450,12 @@ export function Sheet({
             ))}
           </div>
         ) : (
-          <CraftView mine={mine} onCraft={onCraft} onCancel={onCancel} />
+          <CraftView
+            mine={mine}
+            onCraft={onCraft}
+            onCancelGroup={onCancelGroup}
+            onCancelAll={onCancelAll}
+          />
         )}
       </div>
       <fieldset className="mod-tabs" aria-label="View">
