@@ -1,5 +1,6 @@
 import type { RealtimeGameModule } from "@games/react";
 import { Board } from "./Board";
+import { CHAT_THEME } from "./client/chat-theme";
 import { CHAT_LIFT } from "./client/layout";
 import { game } from "./game";
 import { PALETTE } from "./palette";
@@ -30,5 +31,7 @@ export const mineOrDie: RealtimeGameModule<
   seatColours: PALETTE,
   // The chat's closed button sits above the inventory button, clear of the hotbar (d166).
   chatLift: CHAT_LIFT,
+  // The chat wears the game's dark skin instead of the cream notepad (d177).
+  chatTheme: CHAT_THEME,
   createWorker: () => new Worker(new URL("./worker.ts", import.meta.url), { type: "module" }),
 };

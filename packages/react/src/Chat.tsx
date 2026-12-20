@@ -12,6 +12,29 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { CHAT_DOCK_QUERY, lastPassedOn, sendNote, unreadCount, unreadLabel } from "./chat-helpers";
+import type { ChatTheme } from "./types";
+
+const THEME_VARS: readonly [keyof ChatTheme, string][] = [
+  ["panel", "--chat-panel"],
+  ["text", "--chat-text"],
+  ["muted", "--chat-muted"],
+  ["border", "--chat-border"],
+  ["input", "--chat-input"],
+  ["inputText", "--chat-input-text"],
+  ["accent", "--chat-accent"],
+  ["button", "--chat-button"],
+];
+
+/** The theme as inline custom properties; undefined when nothing is set, so no style attribute. */
+export function themeStyle(theme: ChatTheme | undefined): CSSProperties | undefined {
+  if (!theme) return undefined;
+  const style: Record<string, string> = {};
+  for (const [key, name] of THEME_VARS) {
+    const value = theme[key];
+    if (value) style[name] = value;
+  }
+  return Object.keys(style).length > 0 ? (style as CSSProperties) : undefined;
+}
 
 /** What outlives one screen of a room (lobby, round, results): what was read, and since when. */
 interface Reading {
@@ -52,6 +75,7 @@ export function Chat({
   fabSlot,
   colours,
   lift,
+  theme,
 }: {
   chat: ChatChannel;
   players: SessionPlayer[];
@@ -72,7 +96,10 @@ export function Chat({
    * the bottom safe-area inset, instead of the top right.
    */
   lift?: string;
+  /** The game's colours for the chat (`chatTheme`); absent, the cream notepad. */
+  theme?: ChatTheme;
 }) {
+  const skin = themeStyle(theme);
   const messages = useSyncExternalStore(chat.subscribe, chat.getSnapshot, chat.getSnapshot);
   const wide = useMediaQuery(CHAT_DOCK_QUERY);
   const docked = dock && wide;
@@ -132,9 +159,23 @@ export function Chat({
     const panel = panelRef.current;
     if (!sheet || !viewport || !panel) return;
     const place = () => {
-      const hidden = Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop);
-      panel.style.setProperty("--chat-kb", `${Math.round(hidden)}px`);
-      panel.style.setProperty("--chat-vvh", `${Math.round(viewport.height)}px`);
+      // What a fixed panel is placed against is the layout viewport (`clientHeight`), which some
+      // browsers shrink for the keyboard and others do not; `innerHeight` double counts it.
+      const layout = document.documentElement.clientHeight || window.innerHeight;
+      const hidden = Math.max(0, Math.round(layout - viewport.height - viewport.offsetTop));
+      const visible = Math.round(viewport.height);
+      panel.style.setProperty("--chat-kb", `${hidden}px`);
+      panel.style.setProperty("--chat-vvh", `${visible}px`);
+      if (hidden > 0) {
+        // Keyboard up: sit right above it, whatever the stylesheet anchors the panel to.
+        panel.style.top = "auto";
+        panel.style.bottom = `${hidden + 8}px`;
+        panel.style.maxHeight = `${Math.max(0, visible - 16)}px`;
+      } else {
+        panel.style.removeProperty("top");
+        panel.style.removeProperty("bottom");
+        panel.style.removeProperty("max-height");
+      }
     };
     place();
     viewport.addEventListener("resize", place);
@@ -142,6 +183,9 @@ export function Chat({
     return () => {
       viewport.removeEventListener("resize", place);
       viewport.removeEventListener("scroll", place);
+      for (const name of ["--chat-kb", "--chat-vvh", "top", "bottom", "max-height"]) {
+        panel.style.removeProperty(name);
+      }
     };
   }, [sheet]);
 
@@ -159,8 +203,12 @@ export function Chat({
         className="chat-fab"
         style={
           lift
-            ? { top: "auto", bottom: `calc(${lift} + env(safe-area-inset-bottom, 0px))` }
-            : undefined
+            ? {
+                ...skin,
+                top: "auto",
+                bottom: `calc(${lift} + env(safe-area-inset-bottom, 0px))`,
+              }
+            : skin
         }
         aria-label={unread > 0 ? `Chat, ${unread} unread` : "Chat"}
         aria-expanded="false"
@@ -279,6 +327,7 @@ export function Chat({
       <aside
         ref={panelRef}
         className="chat paper docked"
+        style={skin}
         aria-labelledby={titleId}
         tabIndex={-1}
         onKeyDown={keys}
@@ -296,6 +345,7 @@ export function Chat({
       }}
       open
       className="chat paper sheet"
+      style={skin}
       aria-labelledby={titleId}
       tabIndex={-1}
       onKeyDown={keys}

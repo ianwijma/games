@@ -448,6 +448,7 @@ export function Room({
           now={session.serverNow}
           dock
           fabSlot={chatSlot}
+          theme={game.chatTheme}
         />
       )}
     </div>

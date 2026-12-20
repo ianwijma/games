@@ -39,6 +39,29 @@ export interface LobbyHooks<C> {
   openSeat?(config: C): { label: string; hint?: string } | null;
 }
 
+/**
+ * A game's skin for the shell's chat: CSS colours (any CSS colour or, for `panel` and `button`,
+ * a background such as a gradient). Each is optional; what is left out keeps the cream default.
+ */
+export interface ChatTheme {
+  /** The panel's background. */
+  panel?: string;
+  /** Text, the close mark and the Send label. */
+  text?: string;
+  /** Hints: the empty-chat line and the field's placeholder. */
+  muted?: string;
+  /** Rules between messages, the field's border, the buttons' lower edge. */
+  border?: string;
+  /** The message field's background. */
+  input?: string;
+  /** The text typed in the message field. */
+  inputText?: string;
+  /** The keyboard focus ring. */
+  accent?: string;
+  /** The background of the round chat button and of Send. */
+  button?: string;
+}
+
 /** Everything the site needs to list and mount a turn-based game. */
 export interface GameModule<S, A extends { type: string }, V, C> {
   /** Absent or "turn". */
@@ -55,6 +78,8 @@ export interface GameModule<S, A extends { type: string }, V, C> {
    */
   Preferences?: ComponentType;
   lobby?: LobbyHooks<C>;
+  /** Colours for the shell's chat, so it matches the game. Absent: the cream notepad. */
+  chatTheme?: ChatTheme;
 }
 
 /** Everything the site needs to list and mount a real-time game. */
@@ -91,6 +116,8 @@ export interface RealtimeGameModule<
    * the bottom safe-area inset, instead of at the top right. For games that use the bottom corner.
    */
   chatLift?: string;
+  /** Colours for the shell's chat, so it matches the game. Absent: the cream notepad. */
+  chatTheme?: ChatTheme;
 }
 
 /** Either kind of game; `kind` tells them apart. */

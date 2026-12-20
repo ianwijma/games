@@ -1062,6 +1062,14 @@ fieldset.paper {
   user-select: text;
   -webkit-user-select: text;
 }
+/*
+ * A game's skin (`chatTheme`) sets --chat-panel, -text, -muted, -border, -input, -input-text,
+ * -accent and -button on the chat; each falls back to the cream colour used when none is set.
+ */
+.chat.paper {
+  background: var(--chat-panel, linear-gradient(180deg, #fffaf0, var(--paper)));
+  color: var(--chat-text, var(--ink));
+}
 .chat.docked {
   flex: none;
   width: 300px;
@@ -1112,14 +1120,14 @@ fieldset.paper {
   border: 0;
   border-radius: 50%;
   background: none;
-  color: var(--ink);
+  color: var(--chat-text, var(--ink));
   font: inherit;
   font-size: 1.3rem;
   font-weight: 800;
   cursor: pointer;
 }
 .chat :focus-visible {
-  outline-color: var(--ink);
+  outline-color: var(--chat-accent, var(--ink));
 }
 .chat-log {
   flex: 1;
@@ -1140,7 +1148,7 @@ fieldset.paper {
   align-items: flex-start;
   gap: 8px;
   padding: 6px 0;
-  border-bottom: 1px dashed var(--paper-edge);
+  border-bottom: 1px dashed var(--chat-border, var(--paper-edge));
 }
 .chat-msg p {
   margin: 0;
@@ -1172,7 +1180,7 @@ fieldset.paper {
 }
 .chat-empty {
   margin: auto;
-  color: var(--ink-soft);
+  color: var(--chat-muted, var(--ink-soft));
   text-align: center;
 }
 .chat-note {
@@ -1188,6 +1196,24 @@ fieldset.paper {
 .chat-send input {
   flex: 1;
   min-width: 0;
+  color: var(--chat-input-text, var(--ink));
+  background: var(--chat-input, #fff);
+  border-color: var(--chat-border, var(--paper-edge));
+}
+.chat-send input::placeholder {
+  color: var(--chat-muted, #b9ab93);
+}
+.chat-send .btn {
+  color: var(--chat-text, var(--ink));
+  background: var(--chat-button, linear-gradient(180deg, #fffdf6, var(--paper)));
+  box-shadow:
+    0 3px 0 var(--chat-border, var(--paper-edge)),
+    0 6px 10px rgb(0 0 0 / 0.3);
+}
+.chat-send .btn:active {
+  box-shadow:
+    0 1px 0 var(--chat-border, var(--paper-edge)),
+    0 2px 4px rgb(0 0 0 / 0.3);
 }
 /* The button the chat hides behind: a cream piece, bottom right. */
 .chat-fab {
@@ -1202,10 +1228,10 @@ fieldset.paper {
   place-items: center;
   border: 0;
   border-radius: 50%;
-  color: var(--ink);
-  background: linear-gradient(180deg, #fffdf6, var(--paper));
+  color: var(--chat-text, var(--ink));
+  background: var(--chat-button, linear-gradient(180deg, #fffdf6, var(--paper)));
   box-shadow:
-    0 3px 0 var(--paper-edge),
+    0 3px 0 var(--chat-border, var(--paper-edge)),
     0 6px 10px rgb(0 0 0 / 0.3);
   cursor: pointer;
   touch-action: manipulation;
