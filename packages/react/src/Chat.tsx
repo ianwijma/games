@@ -51,6 +51,7 @@ export function Chat({
   dock = false,
   fabSlot,
   colours,
+  lift,
 }: {
   chat: ChatChannel;
   players: SessionPlayer[];
@@ -66,6 +67,11 @@ export function Chat({
   fabSlot?: HTMLElement | null;
   /** A colour per seat, when the game on screen has its own; otherwise the lobby's. */
   colours?: readonly string[];
+  /**
+   * A CSS length (a round's `chatLift`): the closed button goes to the bottom right, this far above
+   * the bottom safe-area inset, instead of the top right.
+   */
+  lift?: string;
 }) {
   const messages = useSyncExternalStore(chat.subscribe, chat.getSnapshot, chat.getSnapshot);
   const wide = useMediaQuery(CHAT_DOCK_QUERY);
@@ -151,6 +157,11 @@ export function Chat({
         ref={fabRef}
         type="button"
         className="chat-fab"
+        style={
+          lift
+            ? { top: "auto", bottom: `calc(${lift} + env(safe-area-inset-bottom, 0px))` }
+            : undefined
+        }
         aria-label={unread > 0 ? `Chat, ${unread} unread` : "Chat"}
         aria-expanded="false"
         onClick={() => show(true)}

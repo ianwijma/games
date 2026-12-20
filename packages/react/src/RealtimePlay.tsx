@@ -3,6 +3,7 @@ import type { SessionPlayer, SessionSnapshot } from "@games/game";
 import type { RealtimeHandle, RealtimeSession, RealtimeView } from "@games/realtime";
 import { type CSSProperties, type ReactNode, useEffect, useState } from "react";
 import { Chat } from "./Chat";
+import { HideChatScope } from "./hide-chat";
 import { roundScreen } from "./lobby";
 import type { RealtimeGameModule } from "./types";
 import { Button, cardClass } from "./ui";
@@ -36,13 +37,14 @@ export function RealtimePlay({
   const phase = snap.phase === "ended" ? "ended" : "playing";
   const screen = roundScreen(phase, snap.view);
   // Never docked here: a round owns the whole screen, so the chat waits behind its button.
-  const chat = (colours?: readonly string[]) => (
+  const chat = (colours?: readonly string[], lift?: string) => (
     <Chat
       chat={session.chat}
       players={snap.players}
       me={snap.me}
       now={session.serverNow}
       colours={colours}
+      lift={lift}
     />
   );
   if (screen === "waiting") {
@@ -72,7 +74,7 @@ export function RealtimePlay({
       phase={phase}
       leave={leave}
       // In the round a player is the colour the board gives them.
-      chat={chat(game.seatColours)}
+      chat={chat(game.seatColours, game.chatLift)}
     />
   );
 }
@@ -109,19 +111,23 @@ function AttachedBoard({
   if (!handle || snap.config === null) return null;
   return (
     <div className="rt-board">
-      <game.Board
-        handle={handle}
-        view={view}
-        me={snap.me}
-        players={snap.players}
-        config={snap.config}
-        phase={phase}
-        isOwner={snap.isOwner}
-        backToLobby={() => session.backToLobby()}
-        leave={leave}
-        serverNow={session.serverNow}
+      <HideChatScope
+        board={
+          <game.Board
+            handle={handle}
+            view={view}
+            me={snap.me}
+            players={snap.players}
+            config={snap.config}
+            phase={phase}
+            isOwner={snap.isOwner}
+            backToLobby={() => session.backToLobby()}
+            leave={leave}
+            serverNow={session.serverNow}
+          />
+        }
+        chat={chat}
       />
-      {chat}
     </div>
   );
 }

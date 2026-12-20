@@ -86,6 +86,11 @@ export interface RealtimeGameModule<
    * during a round, so a player is the same colour there as on the board.
    */
   seatColours?: readonly string[];
+  /**
+   * A CSS length. In a round the closed chat button then sits at the bottom right, this far above
+   * the bottom safe-area inset, instead of at the top right. For games that use the bottom corner.
+   */
+  chatLift?: string;
 }
 
 /** Either kind of game; `kind` tells them apart. */
