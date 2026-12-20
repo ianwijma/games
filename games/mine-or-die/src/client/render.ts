@@ -55,8 +55,8 @@ export interface Frame {
   labels: Label[];
 }
 
-/** Walk cycles per tile walked (one cycle is two steps). */
-export const STRIDE_CYCLES_PER_TILE = 0.5;
+/** Walk cycles per tile walked (one cycle is two steps). Owner, D1 play test: 0.5 looked too quick. */
+export const STRIDE_CYCLES_PER_TILE = 1 / 3;
 /** A walk pose is held this long after the last movement, so the gaps between snapshots do not flicker. */
 export const WALK_HOLD_MS = 140;
 /** One frame of the tool swing. */

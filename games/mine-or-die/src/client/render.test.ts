@@ -51,11 +51,11 @@ describe("walk cycle", () => {
       seen.add(strideFrame(m.phase));
     }
     expect([...seen].sort()).toEqual([0, 1, 2, 3]);
-    // Two tiles are one cycle: the same frame again.
+    // Three tiles are one cycle: the same frame again.
     const a = motion();
     stepMotion(a, 0, 0, 0);
-    stepMotion(a, 1.99, 0, 1);
-    stepMotion(a, 2, 0, 2);
+    stepMotion(a, 2.99, 0, 1);
+    stepMotion(a, 3, 0, 2);
     expect(strideFrame(a.phase)).toBe(0);
   });
 
