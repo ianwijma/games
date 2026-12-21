@@ -31,6 +31,7 @@ const world = {
   cbTop: 0,
   cbHeight: 844,
   oldFixedBottom: 844,
+  natural: NATURAL,
   vv: { height: 844, offsetTop: 0 },
 };
 const realRect = HTMLElement.prototype.getBoundingClientRect;
@@ -44,7 +45,7 @@ function installLayout() {
     }
     if (this.classList.contains("chat") && this.tagName === "DIALOG") {
       const cap = Number.parseFloat(this.style.maxHeight);
-      const height = Math.min(NATURAL, Number.isNaN(cap) ? Number.POSITIVE_INFINITY : cap);
+      const height = Math.min(world.natural, Number.isNaN(cap) ? Number.POSITIVE_INFINITY : cap);
       const top = Number.parseFloat(this.style.top);
       const bottom = Number.parseFloat(this.style.bottom);
       const cbBottom = world.cbTop + world.cbHeight;
@@ -74,6 +75,7 @@ beforeEach(() => {
     cbTop: 0,
     cbHeight: 844,
     oldFixedBottom: 844,
+    natural: NATURAL,
     vv: { height: 844, offsetTop: 0 },
   });
   installLayout();
@@ -135,15 +137,16 @@ test("(c) the containing block starts 40 px down the page (a transformed ancesto
   open();
   keyboard({ cbTop: 40, cbHeight: 804, oldFixedBottom: 844, vv: { height: 500, offsetTop: 0 } });
   expect(rect().bottom).toBe(500 - GAP);
-  // `top` is in the containing block's own coordinates.
-  expect(panel().style.top).toBe(`${500 - GAP - NATURAL - 40}px`);
+  // `bottom` is in the containing block's own coordinates: (40 + 804) - 500 + 8.
+  expect(panel().style.bottom).toBe("352px");
+  expect(panel().style.top).toBe("auto");
 });
 
 test("(d) the keyboard closing hands the placement back to the stylesheet", () => {
   mount();
   open();
   keyboard({ vv: { height: 500, offsetTop: 0 } });
-  expect(panel().style.top).not.toBe("");
+  expect(panel().style.bottom).not.toBe("");
   keyboard({ vv: { height: 844, offsetTop: 0 } });
   for (const name of ["top", "bottom", "max-height"])
     expect(panel().style.getPropertyValue(name)).toBe("");
@@ -195,6 +198,29 @@ test("(g) the owner's iPhone: layout box shrunk to 365, a fixed probe lands at 5
   });
   expect(rect().bottom).toBe(365 - GAP);
   expect(rect().top).toBeGreaterThanOrEqual(GAP);
+});
+
+test("(h) the owner's second screenshot: placed while 454 tall, settles at 284, bottom stays 471", () => {
+  // ih 756, vv 479, off 0, cb 0+756: the readout said 17..471 but the panel was drawn 284 tall,
+  // 170 px above the keyboard, because it had been placed by its top edge from a stale height.
+  mount();
+  open();
+  world.natural = 454;
+  keyboard({
+    innerHeight: 756,
+    cbHeight: 756,
+    oldFixedBottom: 756,
+    vv: { height: 479, offsetTop: 0 },
+  });
+  expect(rect().bottom).toBe(479 - GAP);
+  world.natural = 284;
+  act(() => {
+    panel().dispatchEvent(new Event("transitionend"));
+  });
+  expect(rect().height).toBe(284);
+  expect(rect().bottom).toBe(471);
+  expect(panel().style.bottom).toBe("285px");
+  expect(panel().style.maxHeight).toBe("463px");
 });
 
 test("?chatdebug shows one readout line; without it there is none", () => {

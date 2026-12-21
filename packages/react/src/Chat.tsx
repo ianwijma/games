@@ -234,12 +234,13 @@ export function Chat({
     const panel = panelRef.current;
     if (!sheet || !viewport || !panel) return;
     // INVARIANT (keyboard up): the panel's bottom edge is 8 px above the visual viewport's bottom
-    // edge (offsetTop + height), and its top edge is never above the visual viewport's top. It is
-    // placed by its TOP edge, converted into its own containing block's coordinates with a measured
-    // probe (same `position` as the panel, `inset: 0`), never by a `bottom` guessed from the
-    // layout viewport: browsers shrink, scroll or keep the layout viewport, and the panel's
-    // containing block may be the board or a transformed ancestor, not the viewport. Inline
-    // `!important`, so no game CSS can fight it. Keyboard down: no inline placement at all.
+    // edge (offsetTop + height), and its top edge is never above the visual viewport's top (a
+    // max-height cap). It is placed by its BOTTOM edge, converted into its own containing block's
+    // coordinates with a measured probe (same `position` as the panel, `inset: 0`), never by a
+    // `bottom` guessed from the layout viewport (browsers shrink, scroll or keep it) and never from
+    // the panel's own height (it changes while it opens and as content settles). Inline
+    // `!important`, so no game CSS can fight it. Re-placed when the viewport changes, when the
+    // panel resizes and when its animation or transition ends. Keyboard down: no inline placement.
     const probe = document.createElement("div");
     probe.className = "chat-probe";
     probe.setAttribute("aria-hidden", "true");
@@ -263,23 +264,16 @@ export function Chat({
       const vvTop = viewport.offsetTop;
       const vvHeight = viewport.height;
       panel.style.setProperty("--chat-vvh", `${Math.round(vvHeight)}px`);
-      // Measured with the cap applied, so a short screen shrinks the panel before it is placed.
-      panel.style.setProperty(
-        "max-height",
-        `${Math.max(0, Math.round(vvHeight) - 16)}px`,
-        "important",
-      );
       const placement = sheetPlacement({
         vvTop,
         vvHeight,
         innerHeight: window.innerHeight,
         cbTop: cb.top,
         cbHeight: cb.height,
-        panelHeight: panel.getBoundingClientRect().height,
       });
       if (placement) {
-        panel.style.setProperty("top", `${placement.top}px`, "important");
-        panel.style.setProperty("bottom", "auto", "important");
+        panel.style.setProperty("top", "auto", "important");
+        panel.style.setProperty("bottom", `${placement.bottom}px`, "important");
         panel.style.setProperty("max-height", `${placement.maxHeight}px`, "important");
       } else {
         for (const name of ["top", "bottom", "max-height"]) panel.style.removeProperty(name);
@@ -292,9 +286,16 @@ export function Chat({
     place();
     viewport.addEventListener("resize", place);
     viewport.addEventListener("scroll", place);
+    panel.addEventListener("transitionend", place);
+    panel.addEventListener("animationend", place);
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(place);
+    observer?.observe(panel);
     return () => {
       viewport.removeEventListener("resize", place);
       viewport.removeEventListener("scroll", place);
+      panel.removeEventListener("transitionend", place);
+      panel.removeEventListener("animationend", place);
+      observer?.disconnect();
       probe.remove();
       debug?.remove();
       for (const name of ["--chat-vvh", "top", "bottom", "max-height"]) {
