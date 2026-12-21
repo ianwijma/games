@@ -454,6 +454,148 @@ describe("Board: hotbar and sheet (d155)", () => {
     expect(m.act).not.toHaveBeenCalled();
   });
 
+  describe("Escape and drag and drop", () => {
+    const key = (code: string) =>
+      act(() => {
+        window.dispatchEvent(new KeyboardEvent("keydown", { code, bubbles: true }));
+      });
+    const mouse = (
+      target: Element,
+      type: "pointerdown" | "pointermove" | "pointerup",
+      x: number,
+      y: number,
+    ) =>
+      act(() => {
+        target.dispatchEvent(
+          new PointerEvent(type, {
+            pointerId: 5,
+            pointerType: "mouse",
+            button: 0,
+            clientX: x,
+            clientY: y,
+            bubbles: true,
+            cancelable: true,
+          }),
+        );
+      });
+    /** What the pointer is over: the browser's `elementFromPoint`, which jsdom has not. */
+    const over = (el: Element | null) => {
+      document.elementFromPoint = () => el;
+    };
+    afterEach(() => {
+      // biome-ignore lint/performance/noDelete: restores jsdom's lack of the method
+      delete (document as { elementFromPoint?: unknown }).elementFromPoint;
+      vi.useRealTimers();
+    });
+
+    it("Escape closes the sheet first, then lets go of the held item, and never sends", () => {
+      const rig = createRig(1);
+      rig.give(0, "wood", 3);
+      const m = mount(1, { rig });
+      key("Escape");
+      expect(m.act).not.toHaveBeenCalled();
+      click(slot(0));
+      expect(slot(0).getAttribute("aria-pressed")).toBe("true");
+      key("KeyE");
+      key("Escape");
+      expect(host.querySelector(".mod-sheet")).toBeNull();
+      expect(slot(0).getAttribute("aria-pressed")).toBe("true");
+      key("Escape");
+      expect(slot(0).getAttribute("aria-pressed")).toBe("false");
+      expect(m.act).not.toHaveBeenCalled();
+    });
+
+    it("Escape leaves the held item while the chat is open", () => {
+      const rig = createRig(1);
+      rig.give(0, "wood", 3);
+      mount(1, { rig });
+      click(slot(0));
+      const chat = document.createElement("div");
+      chat.className = "chat sheet";
+      document.body.append(chat);
+      key("Escape");
+      expect(slot(0).getAttribute("aria-pressed")).toBe("true");
+      chat.remove();
+      key("Escape");
+      expect(slot(0).getAttribute("aria-pressed")).toBe("false");
+    });
+
+    it("a mouse drag from one slot to another sends one move; its click does not tap", () => {
+      const rig = createRig(1);
+      rig.give(0, "wood", 3);
+      const m = mount(1, { rig });
+      click($(".mod-invbtn"));
+      const a = slot(0);
+      const b = slot(7);
+      mouse(a, "pointerdown", 40, 800);
+      over(b);
+      mouse(a, "pointermove", 60, 700);
+      expect($(".mod-dragghost")).not.toBeNull();
+      expect(b.hasAttribute("data-drop")).toBe(true);
+      mouse(a, "pointerup", 200, 500);
+      click(b);
+      expect(m.act).toHaveBeenCalledTimes(1);
+      expect(m.act).toHaveBeenCalledWith({ type: "move", from: 0, to: 7 });
+      expect(host.querySelector(".mod-dragghost")).toBeNull();
+      expect(b.hasAttribute("data-drop")).toBe(false);
+      expect(slot(0).dataset.picked).toBeUndefined();
+    });
+
+    it("dropping outside the slots cancels", () => {
+      const rig = createRig(1);
+      rig.give(0, "wood", 3);
+      const m = mount(1, { rig });
+      const a = slot(0);
+      mouse(a, "pointerdown", 40, 800);
+      over(document.body);
+      mouse(a, "pointermove", 300, 300);
+      mouse(a, "pointerup", 300, 300);
+      expect(m.act).not.toHaveBeenCalled();
+      expect(host.querySelector(".mod-dragghost")).toBeNull();
+    });
+
+    it("a short tap is still a tap, a few pixels of mouse wobble is not a drag", () => {
+      const rig = createRig(1);
+      rig.give(0, "wood", 3);
+      const m = mount(1, { rig });
+      click($(".mod-invbtn"));
+      const a = slot(0);
+      mouse(a, "pointerdown", 40, 800);
+      mouse(a, "pointermove", 42, 801);
+      mouse(a, "pointerup", 42, 801);
+      click(a);
+      expect(host.querySelector(".mod-dragghost")).toBeNull();
+      expect(a.dataset.picked).toBe("true");
+      expect(m.act).not.toHaveBeenCalled();
+    });
+
+    it("on a phone a press and hold starts the drag, and a quick swipe does not", () => {
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      const rig = createRig(1);
+      rig.give(0, "wood", 3);
+      const m = mount(1, { rig });
+      click($(".mod-invbtn"));
+      const a = slot(0);
+      const b = slot(9);
+      // Moves before the hold is over: a scroll, no drag.
+      pointer(a, "pointerdown", 4, 40, 500);
+      pointer(a, "pointermove", 4, 40, 560);
+      act(() => vi.advanceTimersByTime(HOLD_MS + 10));
+      pointer(a, "pointerup", 4, 40, 560);
+      expect(host.querySelector(".mod-dragghost")).toBeNull();
+      expect(m.act).not.toHaveBeenCalled();
+      // Held still: the drag starts, and the drop moves.
+      pointer(a, "pointerdown", 4, 40, 500);
+      act(() => vi.advanceTimersByTime(HOLD_MS + 10));
+      expect($(".mod-dragghost")).not.toBeNull();
+      over(b);
+      pointer(a, "pointermove", 4, 120, 400);
+      pointer(a, "pointerup", 4, 120, 400);
+      expect(m.act).toHaveBeenCalledTimes(1);
+      expect(m.act).toHaveBeenCalledWith({ type: "move", from: 0, to: 9 });
+    });
+  });
+
   it("the crafting view lists every recipe, queues a tap, and shows the queue", () => {
     const rig = createRig(1);
     rig.give(0, "wood", 2);

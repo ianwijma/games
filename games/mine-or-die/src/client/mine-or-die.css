@@ -294,6 +294,31 @@ html.mod-noscroll body {
   background: #30333b;
 }
 
+/* A drag between slots: the source is dimmed, the slot under the pointer is ringed (never colour
+   alone: a dashed ring, as for the source of a tap-then-tap move), and the icon follows the pointer. */
+.mod-slot[data-dragging] {
+  opacity: 0.45;
+}
+
+.mod-slot[data-drop] {
+  border: 2px dashed var(--mod-ink);
+  background: #3a3e48;
+}
+
+.mod-dragghost {
+  position: fixed;
+  z-index: 80;
+  width: 48px;
+  height: 48px;
+  margin: -24px 0 0 -24px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  background: rgb(35 37 43 / 0.9);
+  border: 2px solid var(--mod-ink);
+  pointer-events: none;
+}
+
 .mod-icon {
   width: 36px;
   height: 36px;
@@ -764,6 +789,57 @@ html.mod-noscroll body {
 }
 
 /*
+ * A wide screen with room (a laptop or desktop; a short wide one is the landscape block below).
+ * There is no full-width band: the world runs down to the bottom edge and shows behind the hotbar,
+ * which is a plate of its own. The inventory button is part of the sheet: the button's row and the
+ * sheet are the hotbar's width, so the button stands on the right end of the hotbar when closed
+ * and, as the sheet rises, on the sheet's top right edge, straight above where it was. The chat
+ * button is alone in the bottom right corner (decision 218).
+ */
+@media (min-width: 560px) and (min-height: 501px) {
+  .mod-world {
+    inset: 0;
+  }
+
+  .mod-btnrow {
+    align-self: center;
+    width: 400px;
+    padding-right: 0;
+  }
+
+  .mod-sheet {
+    width: 400px;
+  }
+
+  .rt-board:has(.mod) .chat-fab {
+    /* biome-ignore lint/complexity/noImportantStyles: beats the shell's inline position */
+    right: max(8px, env(safe-area-inset-right)) !important;
+    /* biome-ignore lint/complexity/noImportantStyles: beats the shell's inline lift */
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 8px) !important;
+  }
+
+  /* The peek sits 8 px over the button, with the same right edge. */
+  .rt-board:has(.mod) .chat-peek-slot {
+    /* biome-ignore lint/complexity/noImportantStyles: beats the slot's inline lift */
+    right: max(8px, env(safe-area-inset-right)) !important;
+    /* biome-ignore lint/complexity/noImportantStyles: beats the slot's inline lift */
+    top: auto !important;
+    /* biome-ignore lint/complexity/noImportantStyles: beats the slot's inline lift */
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 8px + 48px + 8px) !important;
+  }
+}
+
+/* The open chat grows up out of the corner button, not down from the top right. */
+@media (min-width: 560px) and (min-height: 521px) {
+  .rt-board:has(.mod) .chat.sheet {
+    top: auto;
+    right: max(8px, env(safe-area-inset-right));
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 8px + 48px + 8px);
+    height: min(420px, calc(100% - 150px - env(safe-area-inset-bottom, 0px)));
+  }
+}
+
+/*
  * A short, wide screen (a phone on its side, browser bars and all). The world runs down to the
  * bottom edge, so there is no dark band under it. The hotbar is a box in the middle of the bottom
  * row, and the chat button and the inventory button stand in that row to its right: nothing is
@@ -1112,7 +1188,6 @@ html.mod-noscroll body {
   pointer-events: auto;
 }
 
-.mod-turn,
 /* The menu's "Cheats" row (test builds only): a full-width button as the menu's last entry. */
 .mod-menu-row {
   width: 100%;
@@ -1143,21 +1218,47 @@ html.mod-noscroll body {
   cursor: pointer;
 }
 
-/* `.mod button` sets the colour to inherit; the primary button's dark ink must win over it. */
+/*
+ * Turn and Place are one matched pair: the same height, radius, type, and an icon left of the
+ * label, all on one line. Place is the primary one: the brass fill with dark ink, the accent of
+ * the focus ring. `.mod button` sets the colour to inherit; the primary's dark ink must win.
+ */
+.mod .mod-turn,
 .mod .mod-confirm {
+  flex: none;
+  min-width: 96px;
   min-height: 52px;
-  padding: 0 20px;
-  border: 2px solid var(--mod-ink);
+  padding: 0 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 2px solid var(--mod-plate-edge);
   border-radius: 10px;
-  background: var(--mod-ink);
-  color: #1a1816;
-  font-size: 18px;
+  background: var(--mod-plate);
+  font-size: 16px;
   font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
   cursor: pointer;
+}
+
+.mod .mod-turn svg,
+.mod .mod-confirm svg {
+  flex: none;
+  width: 22px;
+  height: 22px;
+}
+
+.mod .mod-confirm {
+  border-color: var(--brass, #e0ab45);
+  background: var(--brass, #e0ab45);
+  color: #1a1816;
 }
 
 .mod .mod-confirm[data-muted] {
   border-style: dashed;
+  border-color: var(--mod-ink);
   background: #4a4741;
   color: var(--mod-ink);
 }
@@ -1193,8 +1294,9 @@ html.mod-noscroll body {
   border: 2px solid var(--mod-plate-edge);
   border-radius: 10px;
   background: var(--mod-plate);
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 800;
+  white-space: nowrap;
   cursor: pointer;
 }
 

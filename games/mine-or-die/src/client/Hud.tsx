@@ -309,7 +309,7 @@ export function BuildBar({
           title="Turn (R)"
           onClick={onTurn}
         >
-          <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" focusable="false">
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false">
             <path
               d="M19 8a8 8 0 1 0 1 6M19 3v5h-5"
               fill="none"
@@ -331,7 +331,17 @@ export function BuildBar({
           disabled={busy}
           onClick={onConfirm}
         >
-          {busy ? "Placing..." : confirmLabel(what, count, turns)}
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false">
+            <path
+              d="M5 12.5l4.5 4.5L19 7.5"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.6"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+          <span>{busy ? "Placing..." : confirmLabel(what, count, turns)}</span>
         </button>
       </div>
     </>

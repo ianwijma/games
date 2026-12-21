@@ -13,6 +13,7 @@ import {
   useLayoutEffect,
   useMemo,
   useRef,
+  useState,
 } from "react";
 import { sharedSprites } from "../art/shared";
 import { canQueue, type InputCount, inputCounts } from "../craft";
@@ -46,17 +47,137 @@ export function ItemIcon({ item }: { item: ItemId }) {
   return <img className="mod-icon" src={url} alt="" draggable={false} />;
 }
 
+/** How far (px) a mouse must move with the button down before it is a drag, not a click. */
+export const DRAG_SLOP = 6;
+
+/** Starts a drag from a slot: given to every slot of the hotbar and the sheet. */
+export type DragStart = (e: ReactPointerEvent, index: number, slot: Slot) => void;
+
+/**
+ * Drag and drop between slots. A mouse drags once it has moved `DRAG_SLOP`; a finger drags after
+ * a hold of `HOLD_MS` that did not drift (so a tap and a scroll keep working). While it lasts the
+ * item's icon follows the pointer and the slot under it is marked (`data-drop`); letting go over a
+ * slot calls `onDrop(from, to)`, anywhere else `onDrop(from, null)`. The click that follows a drag
+ * is swallowed. Tap-then-tap stays the way for the keyboard and a screen reader.
+ */
+export function useSlotDrag(onDrop: (from: number, to: number | null) => void): {
+  start: DragStart;
+  ghost: ReactNode;
+} {
+  const [drag, setDrag] = useState<{ item: ItemId; x: number; y: number } | null>(null);
+  const drop = useRef(onDrop);
+  drop.current = onDrop;
+  const cleanup = useRef<(() => void) | null>(null);
+  // The listener that swallows the click ending a drag; gone after a moment or on the next press.
+  const unswallow = useRef<(() => void) | null>(null);
+  useEffect(
+    () => () => {
+      cleanup.current?.();
+      unswallow.current?.();
+    },
+    [],
+  );
+
+  const start: DragStart = (e, index, slot) => {
+    if (!slot || (e.pointerType === "mouse" && e.button !== 0)) return;
+    cleanup.current?.();
+    unswallow.current?.();
+    const touch = e.pointerType !== "mouse";
+    const from = { x: e.clientX, y: e.clientY };
+    let active = false;
+    let over: Element | null = null;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+
+    const slotAt = (ev: PointerEvent): Element | null => {
+      const under = document.elementFromPoint?.(ev.clientX, ev.clientY) ?? (ev.target as Element);
+      return under instanceof Element ? under.closest("[data-slot]") : null;
+    };
+    const mark = (next: Element | null) => {
+      if (next === over) return;
+      over?.removeAttribute("data-drop");
+      over = next;
+      over?.setAttribute("data-drop", "");
+    };
+    const begin = (x: number, y: number) => {
+      active = true;
+      document.querySelector(`[data-slot="${index}"]`)?.setAttribute("data-dragging", "");
+      setDrag({ item: slot.item, x, y });
+    };
+    const onMove = (ev: PointerEvent) => {
+      if (ev.pointerId !== e.pointerId) return;
+      const moved = Math.hypot(ev.clientX - from.x, ev.clientY - from.y);
+      if (!active) {
+        if (touch && moved > HOLD_SLOP) return finish();
+        if (!touch && moved > DRAG_SLOP) begin(ev.clientX, ev.clientY);
+        else return;
+      }
+      setDrag({ item: slot.item, x: ev.clientX, y: ev.clientY });
+      mark(slotAt(ev));
+    };
+    const onUp = (ev: PointerEvent) => {
+      if (ev.pointerId !== e.pointerId) return;
+      if (active) {
+        const target = slotAt(ev);
+        const to = target ? Number(target.getAttribute("data-slot")) : null;
+        const swallow = (c: Event) => {
+          c.stopPropagation();
+          c.preventDefault();
+          unswallow.current?.();
+        };
+        const timer = setTimeout(() => unswallow.current?.(), 100);
+        unswallow.current = () => {
+          clearTimeout(timer);
+          window.removeEventListener("click", swallow, { capture: true });
+          unswallow.current = null;
+        };
+        window.addEventListener("click", swallow, { capture: true });
+        finish();
+        drop.current(index, to);
+      } else finish();
+    };
+    const finish = () => {
+      if (timer) clearTimeout(timer);
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onCancel);
+      over?.removeAttribute("data-drop");
+      document.querySelector(`[data-slot="${index}"]`)?.removeAttribute("data-dragging");
+      over = null;
+      if (active) setDrag(null);
+      active = false;
+      cleanup.current = null;
+    };
+    const onCancel = (ev: PointerEvent) => {
+      if (ev.pointerId === e.pointerId) finish();
+    };
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onCancel);
+    cleanup.current = finish;
+    if (touch) timer = setTimeout(() => begin(from.x, from.y), HOLD_MS);
+  };
+
+  const ghost = drag && (
+    <div className="mod-dragghost" aria-hidden="true" style={{ left: drag.x, top: drag.y }}>
+      <ItemIcon item={drag.item} />
+    </div>
+  );
+  return { start, ghost };
+}
+
 function SlotButton({
   index,
   slot,
   ui,
   onTap,
+  onDrag,
   hint,
 }: {
   index: number;
   slot: Slot;
   ui: UiState;
   onTap(i: number): void;
+  onDrag?: DragStart;
   hint?: string;
 }) {
   const held = !ui.open && ui.held === index;
@@ -71,6 +192,7 @@ function SlotButton({
       data-picked={picked || undefined}
       aria-label={slotLabel(slot)}
       aria-pressed={held || picked}
+      onPointerDown={onDrag && ((e) => onDrag(e, index, slot))}
       onClick={() => onTap(index)}
     >
       {hint && <span className="mod-key">{hint}</span>}
@@ -89,10 +211,12 @@ export function Hotbar({
   inv,
   ui,
   onTap,
+  onDrag,
 }: {
   inv: readonly Slot[];
   ui: UiState;
   onTap(i: number): void;
+  onDrag?: DragStart;
 }) {
   return (
     <div className="mod-hotbar" role="toolbar" aria-label="Hotbar" data-control>
@@ -104,6 +228,7 @@ export function Hotbar({
           slot={inv[i] ?? null}
           ui={ui}
           onTap={onTap}
+          onDrag={onDrag}
           hint={String(i + 1)}
         />
       ))}
@@ -433,6 +558,7 @@ export function Sheet({
   prices,
   ui,
   onSlot,
+  onDrag,
   onTab,
   onCraft,
   onCancelGroup,
@@ -443,6 +569,7 @@ export function Sheet({
   prices: State["prices"];
   ui: UiState;
   onSlot(i: number): void;
+  onDrag?: DragStart;
   onTab(t: SheetTab): void;
   onCraft(id: string, n: number): void;
   onCancelGroup(group: number, recipe: string, all: boolean): void;
@@ -481,6 +608,7 @@ export function Sheet({
                 slot={mine.inv[HOTBAR + k] ?? null}
                 ui={ui}
                 onTap={onSlot}
+                onDrag={onDrag}
               />
             ))}
           </div>

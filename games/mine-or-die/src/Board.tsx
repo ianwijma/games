@@ -85,16 +85,27 @@ import {
   HOTBAR,
   INITIAL_UI,
   ITEM_NAMES,
+  letGo,
   reconcile,
   type SheetTab,
   setOpen,
   setTab,
+  slotDrop,
   slotTap,
   TIP_MS,
   type UiState,
 } from "./client/slots";
 import { tagLifts } from "./client/tags";
-import { Hotbar, InventoryButton, Note, Pickups, Sheet, SlotTip, useBlurOnOpen } from "./client/Ui";
+import {
+  Hotbar,
+  InventoryButton,
+  Note,
+  Pickups,
+  Sheet,
+  SlotTip,
+  useBlurOnOpen,
+  useSlotDrag,
+} from "./client/Ui";
 import { WorldSettings } from "./client/WorldSettings";
 import { CONTENTS } from "./contents";
 import { secondsLeft } from "./day";
@@ -460,9 +471,27 @@ export function Board(props: BoardProps) {
     },
     [run, setUi, showTip],
   );
+  // A drag from one slot to another: the same `move` as tap-then-tap.
+  const dropSlot = useCallback(
+    (from: number, to: number | null) => {
+      const r = slotDrop(uiRef.current, from, to, mineRef.current?.inv ?? []);
+      if (r.ui !== uiRef.current) setUi(r.ui);
+      if (r.send) run(r.send);
+    },
+    [run, setUi],
+  );
   const toggle = useCallback(() => setUi(setOpen(uiRef.current, !uiRef.current.open)), [setUi]);
   const close = useCallback(() => {
     if (uiRef.current.open) setUi(setOpen(uiRef.current, false));
+  }, [setUi]);
+  const drag = useSlotDrag(dropSlot);
+  // Escape lets go of one thing per press: a menu, dialog, options menu or the chat first (each
+  // closes itself on the same key, so this stays out of the way), then the sheet, then the held item.
+  const overlayRef = useRef(false);
+  const pressEscape = useCallback(() => {
+    if (overlayRef.current || document.querySelector(".chat.sheet")) return;
+    if (uiRef.current.open) setUi(setOpen(uiRef.current, false));
+    else setUi(letGo(uiRef.current));
   }, [setUi]);
   const onTab = useCallback((t: SheetTab) => setUi(setTab(uiRef.current, t)), [setUi]);
   const onCraft = useCallback(
@@ -504,6 +533,7 @@ export function Board(props: BoardProps) {
   const api = useRef({
     run,
     tapSlot,
+    pressEscape,
     toggle,
     close,
     showNote,
@@ -519,6 +549,7 @@ export function Board(props: BoardProps) {
   api.current = {
     run,
     tapSlot,
+    pressEscape,
     toggle,
     close,
     showNote,
@@ -542,6 +573,7 @@ export function Board(props: BoardProps) {
   // The chat button sits where the open sheet goes: hide the shell's chat while it is open (d168).
   // Only while the sheet really renders (it needs your inventory). The menu hides it the same way.
   const sheetShown = ui.open && mine !== null;
+  overlayRef.current = menuOpen || worldOpen || options !== null;
   // Between days the day-end sequence owns the screen (its report mounts the chat inline): the
   // floating button would sit over the player list. The options menu can open anywhere.
   useHideChat(sheetShown || menuOpen || worldOpen || phase !== "day" || options !== null);
@@ -781,7 +813,7 @@ export function Board(props: BoardProps) {
       if (e.repeat) return;
       if (e.code === "KeyE") api.current.toggle();
       else if (e.code === "KeyR") api.current.turnBuild();
-      else if (e.code === "Escape") api.current.close();
+      else if (e.code === "Escape") api.current.pressEscape();
       else if (/^Digit[1-5]$/.test(e.code)) api.current.tapSlot(Number(e.code.slice(5)) - 1);
     };
     const onKeyUp = (e: KeyboardEvent): void => {
@@ -1181,6 +1213,7 @@ export function Board(props: BoardProps) {
             prices={state?.prices ?? NO_PRICES}
             ui={ui}
             onSlot={tapSlot}
+            onDrag={drag.start}
             onTab={onTab}
             onCraft={onCraft}
             onCancelGroup={onCancelGroup}
@@ -1188,7 +1221,8 @@ export function Board(props: BoardProps) {
           />
         )}
       </div>
-      <Hotbar inv={mine?.inv ?? []} ui={ui} onTap={tapSlot} />
+      <Hotbar inv={mine?.inv ?? []} ui={ui} onTap={tapSlot} onDrag={drag.start} />
+      {drag.ghost}
       {tip && mine && (tip.index < HOTBAR || (sheetShown && ui.tab === "items")) && (
         <SlotTip
           index={tip.index}
