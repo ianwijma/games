@@ -37,7 +37,9 @@ export const game = defineRealtimeGame<State, Controls, Action, Config, Snapshot
   //    or a chest.
   // 11: the splitter is one 1 x 2 building (two lanes, four turns, two items inside, its turns `r`
   //    and `ri`) and replaces the 1x1 splitter and the combiner; its recipe changed.
-  version: 11,
+  // 12: the map generator (GENERATOR_VERSION 2): no water or mountain within 50 tiles of the pit
+  //    centre, and ore patches only on open land with a clear margin. Same seed, other world.
+  version: 12,
   minPlayers: 1,
   maxPlayers: 4,
   defaultConfig: normaliseConfig(undefined),

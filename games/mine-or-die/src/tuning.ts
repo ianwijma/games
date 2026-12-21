@@ -147,6 +147,15 @@ export const WORLD = {
   patchProbes: 4,
   /** Start area: nothing but ground and no ore or tree within this many tiles of the pit centre. */
   startClear: 12,
+  /**
+   * No water and no mountain within this many tiles of the pit centre (from the 1C play test).
+   * Past it the noise cut-offs ease back to their full values over `startFadeWidth` tiles, so a lake
+   * or a mountain edge fades in instead of being cut by a circle.
+   */
+  startClearRadius: 50,
+  startFadeWidth: 16,
+  /** A regional ore patch needs this many tiles around it with no water and no mountain. */
+  oreClearMargin: 3,
   /** Start supply: every ore and at least `startTrees` trees within this many tiles. */
   startReach: 28,
   startTrees: 20,

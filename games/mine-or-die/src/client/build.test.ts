@@ -387,10 +387,10 @@ describe("the chest ghost and the ore of a mine ghost (1B feedback)", () => {
     expect(placeProblem(rig.state, "chest", c, c, { x: c, y: c + 3 }, [])).toBe(M.cannotBuildThere);
   });
 
-  // Seed 1, tile (119, 12): three iron ore tiles and one coal tile under the 2 x 2.
+  // Seed 1, tile (50, 46): three iron ore tiles and one coal tile under the 2 x 2.
   const mixed = () => {
     const rig = createRig(1, { seed: 1 });
-    const s = { ...holdKind(IDLE, "mine"), origin: { x: 119, y: 12 } };
+    const s = { ...holdKind(IDLE, "mine"), origin: { x: 50, y: 46 } };
     return { world: rig.state, s };
   };
 
@@ -413,7 +413,7 @@ describe("the chest ghost and the ore of a mine ghost (1B feedback)", () => {
     const moved = { ...coal, origin: { x: 100, y: 42 } };
     expect(chosenOre(world, moved)).toBe("copper-ore");
     // Back over the first spot it is picked again.
-    expect(chosenOre(world, { ...moved, origin: { x: 119, y: 12 } })).toBe("coal");
+    expect(chosenOre(world, { ...moved, origin: { x: 50, y: 46 } })).toBe("coal");
   });
 
   it("only a mine has ore: a belt or a chest ghost lists none, and holding another building forgets the pick", () => {

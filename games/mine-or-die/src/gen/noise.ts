@@ -30,12 +30,35 @@ export const GROUND = 0;
 export const WATER = 1;
 export const MOUNTAIN = 2;
 
-/** What the noise alone makes of a tile: water first, then mountain, else ground. */
-export function noiseGround(seed: number, x: number, y: number): number {
-  if (valueNoise(seed, CH_WATER, x, y, WORLD.waterCell) < WORLD.waterBelow) return WATER;
-  if (valueNoise(seed, CH_MOUNTAIN, x, y, WORLD.mountainCell) > WORLD.mountainAbove) {
-    return MOUNTAIN;
-  }
+const CLEAR_R2 = WORLD.startClearRadius * WORLD.startClearRadius;
+const FADE_R = WORLD.startClearRadius + WORLD.startFadeWidth;
+const FADE_R2 = FADE_R * FADE_R;
+
+/**
+ * How much of the noise cut-offs counts at tile (x, y): 0 within `startClearRadius` of the pit
+ * centre (nothing passes), 1 past the fade band, a smooth step between. A point query: it reads the
+ * tile and the centre only.
+ */
+export function openness(centre: number, x: number, y: number): number {
+  const dx = x - centre;
+  const dy = y - centre;
+  const d2 = dx * dx + dy * dy;
+  if (d2 <= CLEAR_R2) return 0;
+  if (d2 >= FADE_R2) return 1;
+  const t = (d2 - CLEAR_R2) / (FADE_R2 - CLEAR_R2);
+  return t * t * (3 - 2 * t);
+}
+
+/**
+ * What the noise alone makes of a tile: water first, then mountain, else ground. Near the pit
+ * centre the water cut-off sinks to 0 and the mountain cut-off rises to 1, so neither can appear.
+ */
+export function noiseGround(seed: number, x: number, y: number, centre: number): number {
+  const open = openness(centre, x, y);
+  if (open === 0) return GROUND;
+  if (valueNoise(seed, CH_WATER, x, y, WORLD.waterCell) < WORLD.waterBelow * open) return WATER;
+  const mountainFrom = 1 - (1 - WORLD.mountainAbove) * open;
+  if (valueNoise(seed, CH_MOUNTAIN, x, y, WORLD.mountainCell) > mountainFrom) return MOUNTAIN;
   return GROUND;
 }
 

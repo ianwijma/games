@@ -1634,14 +1634,14 @@ describe("Board: building with the ghost (1B, d138, d164)", () => {
 
   it("a mine over several ores: the ghost shows the default, a row picks another, the place names it", async () => {
     const rig = createRig(1, { seed: 1 });
-    // Seed 1, tile (119, 12): three iron ore tiles and one coal tile under the 2 x 2.
-    rig.place(0, 119.5, 16.5);
+    // Seed 1, tile (50, 46): three iron ore tiles and one coal tile under the 2 x 2.
+    rig.place(0, 50.5, 50.5);
     rig.give(0, "mine", 1);
     const m = mount(1, { rig });
     click(slot(0));
     m.pump();
     const canvas = $(".mod-canvas");
-    const spot = over(rig, { x: 119, y: 12 });
+    const spot = over(rig, { x: 50, y: 46 });
     pointer(canvas, "pointerdown", 4, spot.x, spot.y);
     pointer(canvas, "pointerup", 4, spot.x, spot.y);
     m.pump();
@@ -1658,8 +1658,8 @@ describe("Board: building with the ghost (1B, d138, d164)", () => {
       type: "place",
       slot: 0,
       item: "mine",
-      x: 119,
-      y: 12,
+      x: 50,
+      y: 46,
       rot: 0,
       ore: "coal",
     });
@@ -1789,10 +1789,10 @@ describe("Board: selling and removing (1B)", () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const rig = createRig(1, { seed: 1 });
     // Three iron ore tiles and one coal tile lie under this 2 x 2 in seed 1.
-    rig.place(0, 119.5, 16.5);
-    rig.put("mine", 119, 12, 0);
+    rig.place(0, 50.5, 50.5);
+    rig.put("mine", 50, 46, 0);
     const m = mount(1, { rig });
-    holdOn(rig, { x: 119, y: 12 });
+    holdOn(rig, { x: 50, y: 46 });
     expect(optionLabels()).toEqual(["Grab all items", "Mine: Iron ore▸", "Remove"]);
     expect(host.querySelector(".mod-opts-ores")).toBeNull();
     click(option("Mine: Iron ore"));
@@ -1800,7 +1800,7 @@ describe("Board: selling and removing (1B)", () => {
     expect(rows.map(oreRow)).toEqual(["Iron ore 3", "Coal 1"]);
     expect(rows.map((r) => r.getAttribute("aria-pressed"))).toEqual(["true", "false"]);
     click(rows[1] as HTMLElement);
-    expect(m.act).toHaveBeenCalledWith({ type: "setMineOre", x: 119, y: 12, ore: "coal" });
+    expect(m.act).toHaveBeenCalledWith({ type: "setMineOre", x: 50, y: 46, ore: "coal" });
     expect(host.querySelector(".mod-opts")).toBeNull();
   });
 

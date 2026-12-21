@@ -54,7 +54,7 @@ describe("setup and config", () => {
     });
     expect(seen.size).toBe(4);
     expect(rig.state.seats).toEqual(rig.ids);
-    expect(rig.state.gen).toBe(1);
+    expect(rig.state.gen).toBe(2);
   });
 
   it("takes the seed from the config, else from the round's dice", () => {
