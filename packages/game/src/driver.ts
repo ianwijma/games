@@ -132,6 +132,11 @@ export interface DriverContext<P> {
    * same for every room member, also one that is not in the round). Null before the first view.
    */
   shared(): Json | null;
+  /**
+   * The room owner: on the host the session's current state (in memory, so it can be ahead of the
+   * last commit); on a guest the last view's owner. Null when none is known.
+   */
+  owner(): PlayerId | null;
   /** Round id (`PlayDriver.roundOf`) of the confirmed view the UI shows; null before one or outside a round. */
   round(): number | null;
   /** Relay clock estimate, ms. */
@@ -187,6 +192,13 @@ export interface LiveDriver<P, Slice> {
    * driver's next `commit`.
    */
   peer(event: { ev: PeerEvent; peer: PeerInfo }): void;
+  /**
+   * Optional. Host only: the room owner changed (a leave, a kick, the owner grace running out, a
+   * takeover). Called at the end of every `reconcileAndCommit` when the owner differs from the last
+   * value given to this driver, and always once after a takeover commit. After `peer` for the
+   * same event, so a driver orders `gone` before the new owner.
+   */
+  owner?(id: PlayerId | null): void;
   /** A room message whose `k` is not the session's own. */
   message(from: PlayerId, data: Json, channel: Channel): void;
   /** The relay stored the host's commit with this seq (any commit, also the session's own). */

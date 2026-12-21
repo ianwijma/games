@@ -19,11 +19,13 @@ Money is whole numbers only (decision 148). Prices are on a x100 scale: a raw it
 | 1    | Smelter | copper ore + coal     | Copper plate | 400       |
 | 1    | Smelter | 2 stone (coal fuel)   | Brick        | 300       |
 | 1    | Crafter | wood                  | Plank        | 200       |
-| 2    | Crafter | iron plate            | Gear         | 1000      |
+| 2    | Crafter | iron plate            | Gear         | 500       |
 | 2    | Crafter | copper plate          | Wire         | 1000      |
 | 2    | Crafter | plank + iron plate    | Crate        | 1200      |
 | 3    | Crafter | gear + wire           | Motor        | 4000      |
 | 3    | Crafter | crate + motor + brick | Machine kit  | 12000     |
+
+A gear is 1 iron plate (400) and sells for 500: +100 per gear, while a plate is +200 over its ore and coal (1B feedback, was 2 plates for 1000 in the first 1B build). A belt (1 plank + 1 gear) now costs 1 plank + 1 plate of material, a mine 5 planks + 5 plates.
 
 No power in the first version (decision 88). Mines, belts and crafters just run. Smelters burn coal as fuel from their fuel slot (d88, d141), not as a recipe input: brick is 2 stone, and the "+ coal" on the iron and copper rows is the same fuel. The recipe table in `specs/3a-full-chain.md` is the source.
 
@@ -74,9 +76,12 @@ A start. Tuned by playing.
 | Building | Costs                        |
 | -------- | ---------------------------- |
 | Belt     | 1 plank + 1 gear             |
+| Chest    | 4 planks                     |
 | Mine     | 5 planks + 5 gears           |
 | Smelter  | 10 bricks                    |
 | Crafter  | 10 bricks + 5 gears + 5 wire |
+
+A chest (decision 191) is made by hand in 0.5 s, like a belt, and has no pit value. A mine's cost is unchanged.
 
 Costs apply from the first slice; buildings are never free (decision 95). The arm and the higher crafter tiers get a cost in [specs/3a-full-chain.md](specs/3a-full-chain.md).
 

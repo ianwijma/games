@@ -1,7 +1,9 @@
 /** Checks of untrusted input from guests: controls are rounded to 1/8, actions are shape-checked. */
 import { GameError } from "@games/game";
+import { type ItemId, ORE_ITEMS } from "./items";
+import { M } from "./messages";
 import { TUNING, WORLD } from "./tuning";
-import type { Action, Config, Controls, OrePlenty } from "./types";
+import type { Action, BuildingKind, Config, Controls, Difficulty, OrePlenty, Rot } from "./types";
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
@@ -24,61 +26,133 @@ const whole = (v: unknown, max: number, message: string): number => {
   return v;
 };
 
+const buildingKind = (v: unknown): BuildingKind => {
+  if (v !== "belt" && v !== "mine" && v !== "chest") throw new GameError(M.notABuilding);
+  return v;
+};
+
+/** An ore kind (one of `ORE_ITEMS`), or a refusal. */
+const oreKind = (v: unknown): ItemId => {
+  if (typeof v !== "string" || !(ORE_ITEMS as readonly string[]).includes(v)) {
+    throw new GameError(M.oreNotUnder);
+  }
+  return v as ItemId;
+};
+
 const craftCount = (v: unknown): number => {
   if (typeof v !== "number" || !Number.isInteger(v) || v < 1 || v > TUNING.craftHold) {
-    throw new GameError("That is not an amount.");
+    throw new GameError(M.notAnAmount);
   }
   return v;
 };
 
 /** A valid action, or a GameError. */
 export function parseAction(raw: unknown): Action {
-  if (!isRecord(raw) || typeof raw.type !== "string") throw new GameError("Unknown action");
+  if (!isRecord(raw) || typeof raw.type !== "string") throw new GameError(M.unknownAction);
   switch (raw.type) {
     case "work":
       return {
         type: "work",
-        x: whole(raw.x, WORLD.maxSide, "That is not a tile."),
-        y: whole(raw.y, WORLD.maxSide, "That is not a tile."),
+        x: whole(raw.x, WORLD.maxSide, M.notATile),
+        y: whole(raw.y, WORLD.maxSide, M.notATile),
       };
     case "craft":
-      if (typeof raw.recipe !== "string") throw new GameError("Unknown recipe.");
+      if (typeof raw.recipe !== "string") throw new GameError(M.unknownRecipe);
       // A client from before d176 sends no n: one craft.
       return { type: "craft", recipe: raw.recipe, n: craftCount(raw.n === undefined ? 1 : raw.n) };
     case "cancelCraft":
       if (raw.group === undefined) return { type: "cancelCraft" };
-      if (typeof raw.recipe !== "string") throw new GameError("The queue changed.");
+      if (typeof raw.recipe !== "string") throw new GameError(M.queueChanged);
       return {
         type: "cancelCraft",
-        group: whole(raw.group, TUNING.craftQueueMax - 1, "The queue changed."),
+        group: whole(raw.group, TUNING.craftQueueMax - 1, M.queueChanged),
         recipe: raw.recipe,
         all: raw.all === true,
       };
     case "move":
       return {
         type: "move",
-        from: whole(raw.from, 1000, "That is not a slot."),
-        to: whole(raw.to, 1000, "That is not a slot."),
+        from: whole(raw.from, 1000, M.notASlot),
+        to: whole(raw.to, 1000, M.notASlot),
       };
+    case "place": {
+      const place: Extract<Action, { type: "place" }> = {
+        type: "place",
+        slot: whole(raw.slot, 1000, M.notASlot),
+        item: buildingKind(raw.item),
+        x: whole(raw.x, WORLD.maxSide, M.notATile),
+        y: whole(raw.y, WORLD.maxSide, M.notATile),
+        rot: whole(raw.rot, 3, M.notABuilding) as Rot,
+      };
+      if (raw.ore !== undefined) place.ore = oreKind(raw.ore);
+      return place;
+    }
+    case "remove":
+      return {
+        type: "remove",
+        x: whole(raw.x, WORLD.maxSide, M.notATile),
+        y: whole(raw.y, WORLD.maxSide, M.notATile),
+      };
+    case "grab":
+      return {
+        type: "grab",
+        x: whole(raw.x, WORLD.maxSide, M.notATile),
+        y: whole(raw.y, WORLD.maxSide, M.notATile),
+      };
+    case "setMineOre":
+      return {
+        type: "setMineOre",
+        x: whole(raw.x, WORLD.maxSide, M.notATile),
+        y: whole(raw.y, WORLD.maxSide, M.notATile),
+        ore: oreKind(raw.ore),
+      };
+    case "sell":
+      return { type: "sell", slot: whole(raw.slot, 1000, M.notASlot) };
+    case "continueDay":
+      return { type: "continueDay" };
+    case "setDayLength":
+      return { type: "setDayLength", minutes: whole(raw.minutes, 1000, M.notAMinute) };
+    case "voteEndDay":
+      if (typeof raw.on !== "boolean") throw new GameError(M.unknownAction);
+      return { type: "voteEndDay", on: raw.on };
+    case "finish":
+      return { type: "finish" };
     default:
-      throw new GameError("Unknown action");
+      throw new GameError(M.unknownAction);
   }
 }
 
 const PLENTY: readonly OrePlenty[] = ["scarce", "normal", "rich"];
+const DIFFICULTY: readonly Difficulty[] = ["easy", "normal", "hard"];
+
+/** The largest seed the lobby can type (d160). */
+export const SEED_MAX = 4_294_967_295;
 
 /** The lobby settings, cleaned up. Anything missing or wrong falls back to the default. */
 export function normaliseConfig(raw: unknown): Config {
   const config: Config = {};
   if (!isRecord(raw)) return config;
   if (typeof raw.seed === "number" && Number.isInteger(raw.seed) && raw.seed >= 0) {
-    config.seed = raw.seed % 0x7fffffff;
+    config.seed = raw.seed % (SEED_MAX + 1);
   }
+  if (raw.seedTyped === true) config.seedTyped = true;
   if (typeof raw.side === "number" && Number.isInteger(raw.side) && raw.side % 64 === 0) {
     config.side = Math.max(WORLD.minSide, Math.min(WORLD.maxSide, raw.side));
   }
   if (typeof raw.orePlenty === "string" && (PLENTY as readonly string[]).includes(raw.orePlenty)) {
     config.orePlenty = raw.orePlenty as OrePlenty;
+  }
+  if (
+    typeof raw.difficulty === "string" &&
+    (DIFFICULTY as readonly string[]).includes(raw.difficulty)
+  ) {
+    config.difficulty = raw.difficulty as Difficulty;
+  }
+  if (
+    typeof raw.dayMinutes === "number" &&
+    (TUNING.dayMinutesChoices as readonly number[]).includes(raw.dayMinutes)
+  ) {
+    config.dayMinutes = raw.dayMinutes;
   }
   return config;
 }

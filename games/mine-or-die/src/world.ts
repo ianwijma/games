@@ -5,7 +5,7 @@
 import { type ChunkTerrain, GROUND, generateChunk, OVERLAY_TREE, pitCentre, WATER } from "./gen";
 import { type ItemId, ORE_ITEMS } from "./items";
 import { WORLD } from "./tuning";
-import type { ChunkDelta, WorldSettings } from "./types";
+import type { Building, ChunkDelta, WorldSettings } from "./types";
 
 /** What a world is made from: any state (host or the page's copy) has these. */
 export interface WorldView {
@@ -77,12 +77,62 @@ export function tileAt(world: WorldView, x: number, y: number): WorldTile {
   return { ground, ore, left, tree };
 }
 
-/** True where a player cannot stand: water, mountain, a tree, the pit, or off the map. */
+/** The building whose origin is exactly (x, y), if any. */
+export function buildingOrigin(world: WorldView, x: number, y: number): Building | undefined {
+  if (x < 0 || y < 0) return undefined;
+  const { key, index } = locate(x, y);
+  return world.chunks[key]?.b?.[index];
+}
+
+/** A mine is 2 x 2 from its origin. */
+export const MINE_SIZE = 2;
+
+/** The building that covers tile (x, y): a belt on it, or a mine whose 2 x 2 reaches it. */
+export function buildingAt(world: WorldView, x: number, y: number): Building | undefined {
+  const here = buildingOrigin(world, x, y);
+  if (here) return here;
+  for (let dy = 0; dy < MINE_SIZE; dy++) {
+    for (let dx = 0; dx < MINE_SIZE; dx++) {
+      if (dx === 0 && dy === 0) continue;
+      const b = buildingOrigin(world, x - dx, y - dy);
+      if (b && b.kind === "mine") return b;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * The ore kinds under the 2 x 2 of a mine with its top corner at (x, y), each with how many of the
+ * four tiles hold it (ore left in them), in `ORE_ITEMS` order. Kinds that are not there are left out.
+ */
+export function oresUnder(world: WorldView, x: number, y: number): { item: ItemId; n: number }[] {
+  const counts = new Map<ItemId, number>();
+  for (let dy = 0; dy < MINE_SIZE; dy++) {
+    for (let dx = 0; dx < MINE_SIZE; dx++) {
+      const ore = tileAt(world, x + dx, y + dy).ore;
+      if (ore !== null) counts.set(ore, (counts.get(ore) ?? 0) + 1);
+    }
+  }
+  return ORE_ITEMS.flatMap((item) => {
+    const n = counts.get(item);
+    return n ? [{ item, n }] : [];
+  });
+}
+
+/** The kind a new mine takes unless told otherwise: under most of its tiles, the first of equals. */
+export function defaultOre(world: WorldView, x: number, y: number): ItemId | null {
+  let best: { item: ItemId; n: number } | null = null;
+  for (const o of oresUnder(world, x, y)) if (!best || o.n > best.n) best = o;
+  return best ? best.item : null;
+}
+
+/** True where a player cannot stand: water, mountain, a tree, a mine, the pit, or off the map. */
 export function isBlocked(world: WorldView, x: number, y: number): boolean {
   if (!inMap(world, x, y)) return true;
   if (isPit(world, x, y)) return true;
   const t = tileAt(world, x, y);
-  return t.ground !== GROUND || t.tree;
+  if (t.ground !== GROUND || t.tree) return true;
+  return buildingAt(world, x, y)?.kind === "mine";
 }
 
 /** The round's changes to a chunk, made when there are none yet. */

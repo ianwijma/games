@@ -1,0 +1,435 @@
+"use client";
+/**
+ * The play screen's own pieces besides the world and the hotbar (spec 1B, "Screens and controls"):
+ * the HUD with the menu button, the menu sheet (the end-day vote, reports, seed and, for the owner,
+ * the world settings), the price slip, the turn and confirm buttons with the ore picker, and the
+ * options menu of a building. Plain buttons, all `data-control`, in the dark skin of the inventory sheet.
+ */
+import type { PlayerId } from "@games/game";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import type { ItemId } from "../items";
+import { PIT_VALUES } from "../tuning";
+import type { BuildingKind, State } from "../types";
+import { ReportsSection, type ReportsSectionProps } from "./dayend";
+import { formatClock, formatMoney, groupDigits, quotaShare } from "./format";
+import { useSheetGuard } from "./guard";
+import { ITEM_NAMES } from "./slots";
+import { ItemIcon } from "./Ui";
+
+/** What the HUD shows, read from the snapshot. Whole numbers on the x100 scale (d148). */
+export interface HudState {
+  money: number;
+  earned: number;
+  quota: number;
+  day: number;
+  left: number;
+  /** Players who voted to end the day early. */
+  votes: number;
+  /** Players the vote needs: those in the room now. */
+  voters: number;
+  /** You are one of them. */
+  voted: boolean;
+}
+
+export function Hud({
+  hud,
+  menuOpen,
+  onMenu,
+}: {
+  hud: HudState;
+  menuOpen: boolean;
+  onMenu(): void;
+}) {
+  const share = quotaShare(hud.earned, hud.quota);
+  const hit = hud.earned >= hud.quota;
+  return (
+    <header className="mod-hud" data-control>
+      <div className="mod-tile">
+        <span className="mod-tile-label">Money</span>
+        <span className="mod-tile-value">{formatMoney(hud.money)}</span>
+      </div>
+      <div className="mod-tile" data-hit={hit || undefined}>
+        <span className="mod-tile-label">Quota</span>
+        <span className="mod-tile-value">
+          {groupDigits(hud.earned)} / {groupDigits(hud.quota)}
+        </span>
+        <span
+          className="mod-quota"
+          role="progressbar"
+          aria-label="Quota"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={Math.round(share * 100)}
+        >
+          <i className="mod-quota-fill" style={{ width: `${share * 100}%` }} />
+        </span>
+      </div>
+      <div className="mod-tile">
+        <span className="mod-tile-label">Day {hud.day}</span>
+        <span className="mod-tile-value">{formatClock(hud.left)}</span>
+      </div>
+      <button
+        type="button"
+        className="mod-menubtn"
+        data-control
+        data-open={menuOpen || undefined}
+        aria-expanded={menuOpen}
+        aria-label={menuOpen ? "Close menu" : "Open menu"}
+        onClick={onMenu}
+      >
+        <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" focusable="false">
+          <path
+            d={menuOpen ? "M6 6l12 12M18 6L6 18" : "M4 7h16M4 12h16M4 17h16"}
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="3"
+            strokeLinecap="round"
+          />
+        </svg>
+      </button>
+    </header>
+  );
+}
+
+/** The items the pit pays for, in the order of the price table. */
+const PRICED = Object.keys(PIT_VALUES) as ItemId[];
+
+/** Item and name on the left, price on the right. Shared by the slip and the menu. */
+export function PriceList({ prices }: { prices: State["prices"] }) {
+  return (
+    <ul className="mod-prices">
+      {PRICED.map((item) => (
+        <li key={item}>
+          <ItemIcon item={item} />
+          <span className="mod-price-name">{ITEM_NAMES[item]}</span>
+          <span className="mod-price">{formatMoney(prices[item] ?? 0)}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Today's prices, a slip over the world for a few seconds or until it is tapped (Defaults). */
+export function PriceSlip({ prices, onClose }: { prices: State["prices"]; onClose(): void }) {
+  return (
+    <button type="button" className="mod-slip" data-control onClick={onClose}>
+      <span className="mod-slip-title">Today's prices</span>
+      <PriceList prices={prices} />
+      <span className="mod-slip-hint">Tap to close</span>
+    </button>
+  );
+}
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="mod-section">
+      <h3>{title}</h3>
+      {children}
+    </section>
+  );
+}
+
+/**
+ * "End day early (1/3)" once the quota is met: pressed while you have voted, tap again to take it
+ * back. Before that it says why it cannot be used.
+ */
+export function EndDayVote({
+  hud,
+  onVote,
+}: {
+  hud: Pick<HudState, "earned" | "quota" | "votes" | "voters" | "voted">;
+  onVote(on: boolean): void;
+}) {
+  if (hud.earned < hud.quota) {
+    return (
+      <button type="button" className="mod-menu-btn" data-control disabled>
+        <span>End day early</span>
+        <span>Meet the quota first</span>
+      </button>
+    );
+  }
+  return (
+    <button
+      type="button"
+      className="mod-menu-btn"
+      data-control
+      aria-pressed={hud.voted}
+      onClick={() => onVote(!hud.voted)}
+    >
+      <span>
+        End day early ({hud.votes}/{hud.voters})
+      </span>
+      <span>{hud.voted ? "Voted" : "Vote"}</span>
+    </button>
+  );
+}
+
+/** The menu sheet: the vote to end the day, reports, the seed, and (owner) the world settings. */
+export function Menu({
+  game,
+  hud,
+  kept,
+  colours,
+  me,
+  isOwner,
+  onVote,
+  onWorldSettings,
+  onClose,
+}: {
+  game: State;
+  hud: HudState;
+  kept: ReportsSectionProps["kept"];
+  colours(p: PlayerId): string;
+  me?: PlayerId | null;
+  isOwner: boolean;
+  onVote(on: boolean): void;
+  onWorldSettings(): void;
+  onClose(): void;
+}) {
+  const ref = useRef<HTMLElement>(null);
+  useSheetGuard(ref);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.code === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  return (
+    <section ref={ref} className="mod-menu" data-control aria-label="Menu">
+      <div className="mod-menu-scroll" data-scroll="y">
+        <Section title="Day">
+          <EndDayVote hud={hud} onVote={onVote} />
+        </Section>
+        <Section title="Reports">
+          <ReportsSection game={game} kept={kept} colours={colours} me={me} />
+        </Section>
+        <Section title="World seed">
+          <p className="mod-seed">{game.seed}</p>
+        </Section>
+        {isOwner && (
+          <Section title="World">
+            <button type="button" className="mod-menu-btn" data-control onClick={onWorldSettings}>
+              <span>World settings</span>
+              <span aria-hidden="true">{"▸"}</span>
+            </button>
+          </Section>
+        )}
+      </div>
+    </section>
+  );
+}
+
+/** Turn and confirm for the building held (d138). The turn button turns a single ghost only. */
+export function BuildBar({
+  kind,
+  count,
+  canTurn,
+  canConfirm,
+  pending,
+  ores,
+  ore,
+  onOre,
+  onTurn,
+  onConfirm,
+}: {
+  kind: BuildingKind;
+  /** Buildings the confirm will place: 1, or the length of a line. */
+  count: number;
+  canTurn: boolean;
+  canConfirm: boolean;
+  /** Buildings of a line sent and not yet accepted (0: nothing is being laid). */
+  pending: number;
+  /** A mine over several ore kinds: the kinds and how many tiles hold each, and the one chosen. */
+  ores?: readonly { item: ItemId; n: number }[];
+  ore?: ItemId | null;
+  onOre?(ore: ItemId): void;
+  onTurn(): void;
+  onConfirm(): void;
+}) {
+  const what = kind;
+  const busy = pending > 0;
+  return (
+    <>
+      {ores && ores.length > 1 && (
+        <fieldset className="mod-ores" data-control aria-label="Ore to mine">
+          {ores.map((o) => (
+            <button
+              key={o.item}
+              type="button"
+              className="mod-ore"
+              data-control
+              aria-pressed={o.item === ore}
+              onClick={() => onOre?.(o.item)}
+            >
+              <ItemIcon item={o.item} />
+              <span className="mod-ore-name">{ITEM_NAMES[o.item]}</span>
+              <span className="mod-ore-n">{o.n}</span>
+            </button>
+          ))}
+        </fieldset>
+      )}
+      <div className="mod-buildbar" data-control data-pending={pending}>
+        <button
+          type="button"
+          className="mod-turn"
+          data-control
+          disabled={!canTurn || busy}
+          aria-label={`Turn the ${what} (R)`}
+          title="Turn (R)"
+          onClick={onTurn}
+        >
+          <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" focusable="false">
+            <path
+              d="M19 8a8 8 0 1 0 1 6M19 3v5h-5"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.6"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+          <span>Turn</span>
+        </button>
+        <button
+          type="button"
+          className="mod-confirm"
+          data-control
+          // A red ghost mutes the button but still answers a tap, with the reason.
+          data-muted={!canConfirm || undefined}
+          aria-disabled={!canConfirm}
+          disabled={busy}
+          onClick={onConfirm}
+        >
+          {busy ? "Placing..." : count > 1 ? `Place ${count} ${what}s` : `Place ${what}`}
+        </button>
+      </div>
+    </>
+  );
+}
+
+/** Where the options menu opens (px from the board's top left) and how big the board is. */
+export interface OptionsAnchor {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+const OPTIONS_W = 200;
+const OPTIONS_ROW = 50;
+
+/**
+ * The small menu of a building held (or right-clicked): "Grab all items" for every kind that holds
+ * items, "Mine: Iron ore" for a mine (opens the other kinds under it), and "Remove". It opens near the
+ * building and closes on a tap outside it or Escape. Remove takes the building with everything in it.
+ */
+export function OptionsMenu({
+  kind,
+  at,
+  canGrab,
+  ore,
+  onRemove,
+  onGrab,
+  onOre,
+  onClose,
+}: {
+  kind: BuildingKind;
+  at: OptionsAnchor;
+  canGrab: boolean;
+  /** A mine: the ore it takes and the kinds under it now. */
+  ore?: { current: ItemId; options: readonly { item: ItemId; n: number }[] };
+  onRemove(): void;
+  onGrab(): void;
+  onOre(ore: ItemId): void;
+  onClose(): void;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [picking, setPicking] = useState(false);
+  useSheetGuard(ref);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.code === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  const rows = 1 + (canGrab ? 1 : 0) + (ore ? 1 : 0);
+  const left = Math.max(8, Math.min(at.x - OPTIONS_W / 2, at.w - OPTIONS_W - 8));
+  const top = Math.max(8, Math.min(at.y + 18, at.h - rows * OPTIONS_ROW - 80));
+  const several = (ore?.options.length ?? 0) > 1;
+  return (
+    <>
+      <button
+        type="button"
+        className="mod-opts-scrim"
+        data-control
+        tabIndex={-1}
+        aria-label="Close"
+        onClick={onClose}
+      />
+      <div
+        ref={ref}
+        className="mod-opts"
+        data-control
+        role="menu"
+        aria-label={`${kind} options`}
+        style={{ left, top, width: OPTIONS_W, maxHeight: `calc(100% - ${top + 8}px)` }}
+      >
+        {canGrab && (
+          <button
+            type="button"
+            role="menuitem"
+            className="mod-opts-btn"
+            data-control
+            onClick={onGrab}
+          >
+            Grab all items
+          </button>
+        )}
+        {ore && (
+          <button
+            type="button"
+            role="menuitem"
+            className="mod-opts-btn"
+            data-control
+            disabled={!several}
+            aria-expanded={several ? picking : undefined}
+            onClick={() => setPicking((p) => !p)}
+          >
+            <span>Mine: {ITEM_NAMES[ore.current]}</span>
+            {several && <span aria-hidden="true">{picking ? "▾" : "▸"}</span>}
+          </button>
+        )}
+        {ore && picking && (
+          <fieldset className="mod-opts-ores" aria-label="Ore to mine">
+            {ore.options.map((o) => (
+              <button
+                key={o.item}
+                type="button"
+                className="mod-opts-ore"
+                data-control
+                aria-pressed={o.item === ore.current}
+                onClick={() => onOre(o.item)}
+              >
+                <ItemIcon item={o.item} />
+                <span className="mod-ore-name">{ITEM_NAMES[o.item]}</span>
+                <span className="mod-ore-n">{o.n}</span>
+              </button>
+            ))}
+          </fieldset>
+        )}
+        <button
+          type="button"
+          role="menuitem"
+          className="mod-opts-btn"
+          data-danger
+          data-control
+          onClick={onRemove}
+        >
+          Remove
+        </button>
+      </div>
+    </>
+  );
+}

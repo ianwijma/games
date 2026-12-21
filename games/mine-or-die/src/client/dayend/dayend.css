@@ -1,0 +1,712 @@
+/*
+ * The day-end sequence, the report and the graphs (spec 1B, "Day-end sequence"; layout from
+ * mockups/day-end-sequence.webp). Dark like the inventory sheet; every tap target is at least
+ * 44 px; nothing selects or calls out on a long press; nothing scrolls the page.
+ * Prefixes: `mod-de-` the screens, `mod-gr` the graphs. The custom properties fall back to the
+ * Furnace Night plates, so the pieces also stand alone (tests, a screenshot page).
+ */
+.mod-de,
+.mod-de *,
+.mod-gr-list,
+.mod-de-reports,
+.mod-de-reports * {
+  box-sizing: border-box;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.mod-de {
+  --de-ink: var(--mod-ink, #f2efe6);
+  --de-muted: #aaa8a0;
+  --de-plate: var(--mod-plate, #23252b);
+  --de-edge: var(--mod-plate-edge, #34373f);
+  --de-panel: var(--mod-panel, #1f2126);
+  --de-hit: #7fd99a;
+  --de-fail: var(--mod-short, #ff8f85);
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  padding: max(12px, env(safe-area-inset-top, 0px)) max(14px, env(safe-area-inset-right, 0px))
+    max(12px, env(safe-area-inset-bottom, 0px)) max(14px, env(safe-area-inset-left, 0px));
+  overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: none;
+  background: #1a1b1f;
+  color: var(--de-ink);
+  font-family: var(--font-ui, system-ui, sans-serif);
+  animation: mod-de-fade 360ms ease-out;
+}
+
+.mod-de--fixed {
+  position: fixed;
+  z-index: 60;
+}
+
+.mod-de button {
+  font: inherit;
+  color: inherit;
+}
+
+.mod-de button:focus-visible,
+.mod-de:focus-visible,
+.mod-de-day:focus-visible {
+  outline: 3px solid var(--brass, #e0ab45);
+  outline-offset: 2px;
+}
+
+.mod-de:focus {
+  outline: none;
+}
+
+@keyframes mod-de-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* --- splash ------------------------------------------------------------------------------- */
+
+.mod-de-splash {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  text-align: center;
+  animation: mod-de-fade 360ms ease-out;
+}
+
+.mod-de-eyebrow {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--de-muted);
+}
+
+.mod-de-verdict {
+  margin: 0;
+  font-size: clamp(40px, 13vw, 64px);
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  line-height: 1;
+}
+
+.mod-de-splash[data-outcome="hit"] .mod-de-verdict {
+  color: var(--de-hit);
+}
+
+.mod-de-splash[data-outcome="failed"] .mod-de-verdict {
+  color: var(--de-fail);
+}
+
+.mod-de-sums {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.mod-de-skip {
+  margin: 0;
+  font-size: 14px;
+  color: var(--de-muted);
+}
+
+.mod-de-splash .mod-de-skip {
+  margin-top: 40px;
+}
+
+/* --- one graph of the sequence ------------------------------------------------------------ */
+
+.mod-de-gstep {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  animation: mod-de-fade 360ms ease-out;
+}
+
+/* The site's serif is for the lobby; in the game every heading, the chat's too, is the UI font. */
+.mod-de h1,
+.mod-de h2,
+.mod-de h3 {
+  font-family: var(--font-ui, system-ui, sans-serif);
+}
+
+.mod-de-ghead h2,
+.mod-de-headtext h2,
+.mod-de-cardhead h3 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.15;
+}
+
+.mod-de-ghead p,
+.mod-de-headtext p,
+.mod-de-cardhead p {
+  margin: 2px 0 0;
+  font-size: 14px;
+  color: var(--de-muted);
+}
+
+.mod-de-gbody {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mod-de-plot {
+  flex: 1 1 0;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+}
+
+.mod-gr {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: visible;
+}
+
+.mod-gr--large[data-interactive] {
+  touch-action: none;
+  cursor: crosshair;
+}
+
+.mod-gr-grid {
+  stroke: #ffffff;
+  stroke-opacity: 0.12;
+  stroke-width: 1;
+}
+
+.mod-gr-base {
+  stroke: #ffffff;
+  stroke-opacity: 0.4;
+  stroke-width: 1.5;
+}
+
+.mod-gr-axis {
+  fill: #b9b7af;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.mod-gr-note {
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.mod-gr-name {
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.mod-gr-tip {
+  fill: #0c0b0a;
+  fill-opacity: 0.94;
+  stroke: #f2efe6;
+  stroke-opacity: 0.5;
+}
+
+.mod-gr-tiptext {
+  fill: #f2efe6;
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.mod-de-legend {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  color: var(--de-muted);
+}
+
+.mod-de-key {
+  display: inline-block;
+  width: 26px;
+  height: 0;
+  border-top: 4px solid #4f9dff;
+  margin-left: 12px;
+}
+
+.mod-de-key:first-child {
+  margin-left: 0;
+}
+
+.mod-de-key--quota {
+  border-top: 3px dashed #ff8f85;
+}
+
+/* The list under graphs 2 and 3: about four rows, then it scrolls. */
+.mod-gr-list {
+  list-style: none;
+  margin: 0;
+  padding: 4px 8px;
+  flex: 0 0 auto;
+  max-height: min(34%, 180px);
+  min-height: 80px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  background: var(--mod-plate, #23252b);
+  border: 2px solid var(--mod-plate-edge, #34373f);
+  border-radius: 12px;
+}
+
+.mod-gr-row {
+  width: 100%;
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 17px;
+  text-align: left;
+}
+
+button.mod-gr-row[aria-pressed="true"] {
+  background: rgb(255 255 255 / 0.12);
+  box-shadow: inset 0 0 0 2px rgb(255 255 255 / 0.35);
+}
+
+.mod-gr-dot {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px rgb(0 0 0 / 0.5);
+}
+
+.mod-gr-who {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 700;
+}
+
+.mod-gr-total {
+  flex: none;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+/* --- the report --------------------------------------------------------------------------- */
+
+.mod-de-head {
+  flex: none;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.mod-de-close {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 2px solid var(--de-edge, #34373f);
+  border-radius: 12px;
+  background: var(--de-plate, #23252b);
+  font-size: 26px;
+  line-height: 1;
+}
+
+.mod-de-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.mod-de-aside {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.mod-de-thumbs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.mod-de-thumb {
+  min-height: 44px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 6px 4px;
+  border: 2px solid var(--de-edge);
+  border-radius: 12px;
+  background: #121317;
+  text-align: center;
+}
+
+.mod-de-thumb .mod-gr {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 120 / 84;
+}
+
+.mod-de-thumb span {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--de-muted);
+}
+
+.mod-de-upgrades {
+  display: grid;
+  place-items: center;
+  height: 52px;
+  border: 2px dashed var(--de-edge);
+  border-radius: 12px;
+  color: var(--de-muted);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.mod-de-main {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* An earlier day from the menu has no chat: the three graphs take the room, one under the other. */
+.mod-de--view .mod-de-aside {
+  flex: 1;
+  min-height: 0;
+}
+
+.mod-de--view .mod-de-thumbs {
+  flex: 1;
+  min-height: 0;
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-rows: minmax(0, 1fr);
+}
+
+.mod-de--view .mod-de-thumb .mod-gr {
+  flex: 1;
+  min-height: 0;
+  aspect-ratio: auto;
+  height: 100%;
+}
+
+.mod-de--view .mod-de-main {
+  flex: none;
+}
+
+/* The chat fills the free space: its transcript and composer take this box. */
+.mod-de-chat {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 2px solid var(--de-edge);
+  border-radius: 12px;
+  background: var(--de-panel);
+  touch-action: pan-y;
+}
+
+.mod-de-chat > * {
+  flex: 1;
+  min-height: 0;
+}
+
+/* `.mod-de button` sets the colour; the main button names its own, so it needs the same weight. */
+.mod-de .mod-de-main-btn {
+  flex: none;
+  min-height: 56px;
+  width: 100%;
+  border: 2px solid var(--de-ink);
+  border-radius: 14px;
+  background: var(--de-plate);
+  color: var(--de-ink);
+  font-size: 20px;
+  font-weight: 800;
+}
+
+.mod-de .mod-de-main-btn:disabled {
+  border: 2px dashed var(--de-edge);
+  background: transparent;
+  color: var(--de-muted);
+}
+
+.mod-de-facts {
+  margin: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.mod-de-facts > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 2px solid var(--de-edge);
+  border-radius: 12px;
+  background: var(--de-plate);
+}
+
+.mod-de-facts dt {
+  color: var(--de-muted);
+  font-size: 15px;
+}
+
+.mod-de-facts dd {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 800;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* A graph large in the middle of the screen (d163): tap outside to close. */
+.mod-de-modal {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  /* minmax(0, ...) so the card is sized by the screen, not the other way round. */
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+  padding: max(10px, env(safe-area-inset-top, 0px)) max(10px, env(safe-area-inset-right, 0px))
+    max(10px, env(safe-area-inset-bottom, 0px)) max(10px, env(safe-area-inset-left, 0px));
+  background: rgb(8 8 10 / 0.72);
+}
+
+.mod-de-card {
+  width: min(560px, 100%);
+  height: min(100%, 720px);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px 12px;
+  border: 2px solid var(--de-edge);
+  border-radius: 16px;
+  background: var(--de-panel);
+  box-shadow: 0 18px 50px rgb(0 0 0 / 0.6);
+  animation: mod-de-fade 200ms ease-out;
+}
+
+.mod-de-cardhead {
+  flex: none;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.mod-de-cardbody {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mod-de-card .mod-de-plot {
+  flex: 1 1 0;
+  min-height: 150px;
+}
+
+.mod-de-cardbody .mod-gr-list {
+  min-height: 0;
+  max-height: 38%;
+}
+
+.mod-de-hint {
+  flex: none;
+  margin: 0;
+  font-size: 13px;
+  color: var(--de-muted);
+  text-align: center;
+}
+
+.mod-de--empty .mod-de-status {
+  margin: 24px 0;
+  text-align: center;
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--de-muted);
+}
+
+/* --- Reports in the menu ------------------------------------------------------------------ */
+
+.mod-de-reports {
+  color: var(--mod-ink, #f2efe6);
+}
+
+.mod-de-none {
+  margin: 0;
+  color: #aaa8a0;
+}
+
+.mod-de-days {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.mod-de-day {
+  width: 100%;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 12px;
+  border: 2px solid var(--mod-plate-edge, #34373f);
+  border-radius: 12px;
+  background: var(--mod-plate, #23252b);
+  color: inherit;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  text-align: left;
+}
+
+.mod-de-day[data-muted] {
+  border-style: dashed;
+  background: transparent;
+  color: #8f8d86;
+}
+
+.mod-de-note {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* No fade for people who asked for less motion (last, so it wins on equal weight). */
+@media (prefers-reduced-motion: reduce) {
+  .mod-de,
+  .mod-de-gstep,
+  .mod-de-splash,
+  .mod-de-card {
+    animation: none;
+  }
+}
+
+/* --- landscape: the report in two columns ------------------------------------------------- */
+
+@media (orientation: landscape) and (max-height: 560px) {
+  .mod-de {
+    gap: 6px;
+    padding-top: max(8px, env(safe-area-inset-top, 0px));
+    padding-bottom: max(8px, env(safe-area-inset-bottom, 0px));
+  }
+
+  .mod-de-ghead h2,
+  .mod-de-headtext h2 {
+    font-size: 19px;
+  }
+
+  .mod-de-gbody {
+    flex-direction: row;
+    gap: 12px;
+  }
+
+  .mod-de-gbody .mod-gr-list {
+    flex: 0 0 min(42%, 340px);
+    max-height: none;
+    min-height: 0;
+  }
+
+  .mod-de-legend {
+    align-self: flex-end;
+    flex: 0 0 min(42%, 340px);
+  }
+
+  .mod-de-body {
+    flex-direction: row;
+    gap: 12px;
+  }
+
+  .mod-de-aside {
+    flex: 0 0 min(48%, 380px);
+    min-height: 0;
+  }
+
+  .mod-de-main {
+    min-width: 0;
+  }
+
+  .mod-de--view .mod-de-main {
+    flex: 1;
+    align-self: flex-start;
+  }
+
+  .mod-de--view .mod-de-thumbs {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-auto-rows: auto;
+    flex: none;
+  }
+
+  .mod-de--view .mod-de-thumb .mod-gr {
+    flex: none;
+    height: auto;
+    aspect-ratio: 120 / 84;
+  }
+
+  .mod-de-upgrades {
+    height: 40px;
+  }
+
+  .mod-de-card {
+    width: min(760px, 100%);
+  }
+
+  .mod-de-cardbody {
+    flex-direction: row;
+  }
+
+  .mod-de-card .mod-de-plot {
+    min-height: 0;
+  }
+
+  .mod-de-cardbody .mod-gr-list {
+    flex: 0 0 min(40%, 260px);
+    max-height: none;
+  }
+
+  .mod-de .mod-de-main-btn {
+    min-height: 48px;
+  }
+}

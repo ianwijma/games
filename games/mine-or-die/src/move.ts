@@ -1,13 +1,13 @@
 /**
  * One tick of walking. The host's `tick` and the page's `predict` both call `moveStep`, so they
- * agree to the last bit. 1B adds the belt carry inside it.
+ * agree to the last bit. The belt carry (1B, d159) lives inside it.
  *
  * Positions are multiples of 1/256, so a snapshot carries them exactly and a prediction that starts
  * from a snapshot replays the host.
  */
 import { TICK_RATE, TUNING } from "./tuning";
 import type { Controls, Face } from "./types";
-import { isBlocked, type WorldView } from "./world";
+import { buildingOrigin, isBlocked, type WorldView } from "./world";
 
 export interface Pose {
   x: number;
@@ -89,6 +89,49 @@ export interface Moved {
   pose: Pose;
   /** Shoves for the players walked into; the host applies them, a prediction ignores them. */
   pushes: Push[];
+  /** Tiles the player's own input moved it (after collisions); a belt's carry is not in it. */
+  walked: number;
+}
+
+/** The unit step of each rotation, in the order of `Rot`: +x, +y, -x, -y. */
+export const DIRS: readonly (readonly [number, number])[] = [
+  [1, 0],
+  [0, 1],
+  [-1, 0],
+  [0, -1],
+];
+
+/** Tiles a belt carries a player a tick (a multiple of 1/16, so on the position grid). */
+const CARRY = TUNING.beltTilesPerSec / TICK_RATE;
+
+/**
+ * Cuts a step from `from` to (x, y) back where it would run into another body, which keeps the
+ * sideways part (a slide), and notes the shove for the one walked into. Returns the end position.
+ */
+function bump(
+  world: WorldView,
+  from: Body,
+  x: number,
+  y: number,
+  bodies: readonly Body[],
+  self: number,
+  pushes: Push[],
+): Body {
+  for (let i = 0; i < bodies.length; i++) {
+    const o = bodies[i];
+    if (i === self || !o) continue;
+    const before = Math.sqrt((from.x - o.x) ** 2 + (from.y - o.y) ** 2);
+    const reach = Math.min(TOUCH, before); // already overlapping: not deeper than it was
+    const d = Math.sqrt((x - o.x) ** 2 + (y - o.y) ** 2);
+    if (d >= reach) continue;
+    const nx = d > 1e-9 ? (x - o.x) / d : (from.x - o.x) / before;
+    const ny = d > 1e-9 ? (y - o.y) / d : (from.y - o.y) / before;
+    const cut = reach - d;
+    x = slideX(world, x, y, o.x + outward(nx * reach));
+    y = slideY(world, x, y, o.y + outward(ny * reach));
+    pushes.push({ seat: i, dx: -nx * cut * TUNING.pushShare, dy: -ny * cut * TUNING.pushShare });
+  }
+  return { x, y };
 }
 
 /**
@@ -133,19 +176,22 @@ export function moveStepBodies(
   }
   const pushes: Push[] = [];
   if (moving) {
-    for (let i = 0; i < bodies.length; i++) {
-      const o = bodies[i];
-      if (i === self || !o) continue;
-      const before = Math.sqrt((pose.x - o.x) ** 2 + (pose.y - o.y) ** 2);
-      const reach = Math.min(TOUCH, before); // already overlapping: not deeper than it was
-      const d = Math.sqrt((x - o.x) ** 2 + (y - o.y) ** 2);
-      if (d >= reach) continue;
-      const nx = d > 1e-9 ? (x - o.x) / d : (pose.x - o.x) / before;
-      const ny = d > 1e-9 ? (y - o.y) / d : (pose.y - o.y) / before;
-      const cut = reach - d;
-      x = slideX(world, x, y, o.x + outward(nx * reach));
-      y = slideY(world, x, y, o.y + outward(ny * reach));
-      pushes.push({ seat: i, dx: -nx * cut * TUNING.pushShare, dy: -ny * cut * TUNING.pushShare });
+    const at = bump(world, pose, x, y, bodies, self, pushes);
+    x = at.x;
+    y = at.y;
+  }
+  const walked = Math.sqrt((x - pose.x) ** 2 + (y - pose.y) ** 2);
+  // The belt under the player's centre carries it, resolved like a walk (d159, "Belt carry").
+  const belt = buildingOrigin(world, Math.floor(x), Math.floor(y));
+  if (belt && belt.kind === "belt") {
+    const [dx, dy] = DIRS[belt.rot] as readonly [number, number];
+    const from = { x, y };
+    if (dx !== 0) x = slideX(world, x, y, snap(x + dx * CARRY));
+    if (dy !== 0) y = slideY(world, x, y, snap(y + dy * CARRY));
+    if (x !== from.x || y !== from.y) {
+      const at = bump(world, from, x, y, bodies, self, pushes);
+      x = at.x;
+      y = at.y;
     }
   }
   for (let i = 0; i < bodies.length; i++) {
@@ -162,8 +208,8 @@ export function moveStepBodies(
     x = moved.x;
     y = moved.y;
   }
-  if (x === pose.x && y === pose.y && face === pose.face) return { pose, pushes };
-  return { pose: { x, y, face }, pushes };
+  if (x === pose.x && y === pose.y && face === pose.face) return { pose, pushes, walked };
+  return { pose: { x, y, face }, pushes, walked };
 }
 
 /** `moveStepBodies` without anyone else around, or for a caller that ignores the shoves. */

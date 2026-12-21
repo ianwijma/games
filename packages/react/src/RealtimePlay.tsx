@@ -1,9 +1,15 @@
 "use client";
 import type { SessionPlayer, SessionSnapshot } from "@games/game";
 import type { RealtimeHandle, RealtimeSession, RealtimeView } from "@games/realtime";
-import { type CSSProperties, type ReactNode, useEffect, useState } from "react";
+import {
+  type ComponentProps,
+  type CSSProperties,
+  type ReactNode,
+  useEffect,
+  useState,
+} from "react";
 import { Chat } from "./Chat";
-import { HideChatScope } from "./hide-chat";
+import { HideChatScope, useHideChat } from "./hide-chat";
 import { roundScreen } from "./lobby";
 import type { RealtimeGameModule } from "./types";
 import { Button, cardClass } from "./ui";
@@ -51,6 +57,19 @@ export function RealtimePlay({
       gameId={game.definition.id}
     />
   );
+  // The board's own place for the chat (`RealtimeBoardProps.chat`): the same channel, theme and
+  // colours, filling the box the board gives it. While it is mounted the floating chat is hidden.
+  const inline = () => (
+    <InlineChat
+      chat={session.chat}
+      players={snap.players}
+      me={snap.me}
+      now={session.serverNow}
+      colours={game.seatColours}
+      theme={game.chatTheme}
+      gameId={game.definition.id}
+    />
+  );
   if (screen === "waiting") {
     return (
       <>
@@ -79,8 +98,18 @@ export function RealtimePlay({
       leave={leave}
       // In the round a player is the colour the board gives them.
       chat={chat(game.seatColours, game.chatLift)}
+      inlineChat={inline}
     />
   );
+}
+
+/**
+ * The chat inside the board. Mounting it hides the floating one, so there is one transcript and
+ * one composer on screen; both read the same channel, so no message is lost or doubled.
+ */
+function InlineChat(props: Omit<ComponentProps<typeof Chat>, "inline">) {
+  useHideChat(true);
+  return <Chat {...props} inline />;
 }
 
 /** Mounts the board with a handle: attached when it appears, detached when it goes. */
@@ -92,6 +121,7 @@ function AttachedBoard({
   phase,
   leave,
   chat,
+  inlineChat,
 }: {
   game: AnyRealtimeModule;
   session: AnyRealtimeSession;
@@ -101,6 +131,8 @@ function AttachedBoard({
   leave(): Promise<void>;
   /** The shell's chat, laid over the board. */
   chat: ReactNode;
+  /** The chat for the board's own layout (`RealtimeBoardProps.chat.inline`). */
+  inlineChat(): ReactNode;
 }) {
   const [handle, setHandle] = useState<AnyHandle | null>(null);
   useEffect(() => {
@@ -128,6 +160,8 @@ function AttachedBoard({
             backToLobby={() => session.backToLobby()}
             leave={leave}
             serverNow={session.serverNow}
+            chat={{ inline: inlineChat }}
+            kept={session.kept}
           />
         }
         chat={chat}

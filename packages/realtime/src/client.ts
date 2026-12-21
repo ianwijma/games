@@ -11,6 +11,8 @@ import type {
   SessionPlayer,
   SessionSnapshot,
 } from "@games/game";
+import type { Json } from "@games/protocol";
+import type { ReactNode } from "react";
 import type { Muzzle, Point, RealtimeResult, RoundState } from "./types";
 import type { CreateSimulation } from "./worker";
 
@@ -138,7 +140,32 @@ export interface RealtimeBoardProps<State, Controls, Action, Config, Snapshot, E
   /** Leave for good. Resolves once the relay removed the seat. */
   leave(): Promise<void>;
   serverNow(): number;
+  /**
+   * Shell-supplied chat for the board. `inline()` returns the chat filling the box it is placed
+   * in (transcript and composer, no button). While mounted, the shell hides the floating chat.
+   * Absent when the shell has no chat.
+   */
+  chat?: { inline(): ReactNode };
+  /**
+   * Host store reader (see `RealtimeContext.keep`). The host reads its own map; a guest asks the
+   * host and the board re-renders when the answer arrives. `keys()` is null until known.
+   */
+  kept?: KeptReader;
 }
+
+/** Reads the host store (`RealtimeContext.keep`). Wherever the host is, the same calls work. */
+export interface KeptReader {
+  /** The host reads its map; a guest's first call for a key asks the host and returns "loading". */
+  get(key: string): KeptEntry;
+  /** The keys the host holds, or null until a guest's answer arrives. */
+  keys(): string[] | null;
+}
+
+/** One host-store lookup. */
+export type KeptEntry =
+  | { state: "loading" }
+  | { state: "ready"; value: Json }
+  | { state: "missing" };
 
 /**
  * The real-time session: the core session (lobby, ready, config, owner, start, results, back to
@@ -150,6 +177,11 @@ export interface RealtimeSession<State, Controls, Action, Config, Snapshot, Even
   extends Session<never, RealtimeView<State>, Config> {
   /** A handle for one mounted board. The same session serves every attach. */
   attach(): RealtimeHandle<State, Controls, Action, Snapshot, Event>;
+  /**
+   * The host store reader for `RealtimeBoardProps.kept`. A change (an answer, a new keep) makes
+   * `getSnapshot()` return a new view, so a board that reads it re-renders.
+   */
+  readonly kept: KeptReader;
   /** Debug counters, or null when they are off (the default). */
   stats(): RealtimeStats | null;
 }

@@ -48,25 +48,122 @@ export interface PlayerState {
   craft: CraftGroup[];
 }
 
+/** 0 = output towards +x, then clockwise in screen terms (the same turns as `Face`). */
+export type Rot = 0 | 1 | 2 | 3;
+
+export type BuildingKind = "mine" | "belt" | "chest";
+
+/** A mine (2 x 2, `x`, `y` is its top corner), a belt or a chest (1 x 1). */
+export interface Building {
+  id: number;
+  kind: BuildingKind;
+  x: number;
+  y: number;
+  rot: Rot;
+  by: PlayerId;
+}
+
+/**
+ * A belt tile's contents, front first, one `[item, pos]` per item (at most `beltCap`): `pos` is the
+ * ticks it has travelled on the tile, 0 to `BELT_TICKS_PER_TILE`, each at least `BELT_GAP` behind
+ * the one ahead (d159). Host truth.
+ */
+export interface BeltTile {
+  q: [ItemId, number][];
+}
+
+/** A mine's progress. Host truth. */
+export interface MineState {
+  held: ItemId | null;
+  /** Ticks of progress on the next ore. */
+  t: number;
+  /** The only ore kind this mine takes (one of `ORE_ITEMS`). */
+  ore: ItemId;
+}
+
 /** What changed in one chunk. The terrain itself is never stored (d96). */
 export interface ChunkDelta {
   /** Tile index -> ore taken so far. */
   taken?: Record<string, number>;
   /** Tile index -> 0 cut, 1 planted (planting is step 3). */
   trees?: Record<string, 0 | 1>;
+  /** Tile index of a building's origin -> the building. */
+  b?: Record<string, Building>;
+  /** Tile index -> belt contents (host truth). */
+  belt?: Record<string, BeltTile>;
+  /** Origin tile index -> mine progress (host truth). */
+  mine?: Record<string, MineState>;
+  /** Tile index -> a chest's slots, `TUNING.chestSlots` of them (host truth). */
+  chest?: Record<string, Slot[]>;
+}
+
+export type Difficulty = "easy" | "normal" | "hard";
+export type Phase = "day" | "shift" | "over";
+
+/** The world's settings: the generator reads `side` and `orePlenty`. */
+export interface GameSettings extends WorldSettings {
+  difficulty: Difficulty;
+  /** Minutes the current day lasts; changes only at `continueDay` (d107). */
+  dayMinutes: number;
+}
+
+/** One point per minute of the day, for the three day-end graphs (d135). Reset at day start. */
+export interface DaySamples {
+  /** Whole minutes of play so far today. */
+  minute: number;
+  /** Money when the day started. */
+  startMoney: number;
+  /** Money at the end of each minute; length = minute. */
+  money: number[];
+  players: Record<PlayerId, { from: number; act: number[]; walk: number[] }>;
+  /** The minute in progress, host truth. `walk` is a whole number of hundredths of a tile. */
+  cur: Record<PlayerId, { act: number; walk: number }>;
 }
 
 export interface State {
   /** The generator version this round was made with. */
   gen: number;
   seed: number;
-  settings: WorldSettings;
+  settings: GameSettings;
   /** The round's players in seat order. */
   seats: PlayerId[];
   players: Record<PlayerId, PlayerState>;
   /** Only chunks with changes, keyed "cx,cy". */
   chunks: Record<string, ChunkDelta>;
+  day: number;
+  /** Ticks into the day. */
+  dayTick: number;
+  phase: Phase;
+  /** Whole numbers on the x100 scale (d148). `earned` is today only (d99). */
+  money: number;
+  earned: number;
+  quota: number;
+  /** The day length that starts at the next day (d107). */
+  nextDayMinutes: number;
+  /** Today's price list; an item without an entry is worth 0. */
+  prices: Partial<Record<ItemId, number>>;
+  samples: DaySamples;
+  /** One name per seat, for the graph labels. */
+  names: Record<PlayerId, string>;
+  /** Set by `finish` (or the owner leaving after a failed day): the round is over. */
+  finished: boolean;
+  /** The id the next building gets. */
+  nextId: number;
+  /** The seated players who voted to end the day early, sorted; reset at each day start. */
+  votes: PlayerId[];
+  /** How many seated players are connected now: the vote needs all of them. Set by the host each tick. */
+  voters: number;
 }
+
+/** What a finished day leaves in the host's store (d169, d170). A type alias: it must be JSON. */
+export type DayReport = {
+  id: number;
+  day: number;
+  startMoney: number;
+  quota: number;
+  money: number[];
+  rows: { p: PlayerId; name: string; from: number; act: number[]; walk: number[] }[];
+};
 
 /** Held movement: each axis -1..1 in steps of 1/8, along the tile axes (+x down right, +y down left). */
 export interface Controls {
@@ -85,15 +182,49 @@ export type Action =
    * group when `all`) of `craft[group]`, which must still be `recipe`.
    */
   | { type: "cancelCraft"; group?: number; recipe?: string; all?: boolean }
-  | { type: "move"; from: number; to: number };
+  | { type: "move"; from: number; to: number }
+  /**
+   * A building item from slot `slot`, its origin tile and turn (the pit is fixed). A mine may name
+   * the ore it takes (one of the kinds under it); left out, the kind under most of its tiles.
+   */
+  | {
+      type: "place";
+      slot: number;
+      item: BuildingKind;
+      x: number;
+      y: number;
+      rot: Rot;
+      ore?: ItemId;
+    }
+  /** The building covering a tile, with the item and everything it holds going to the remover. */
+  | { type: "remove"; x: number; y: number }
+  /** Everything a building holds (belt items, a mine's ore, a chest's slots) as far as it fits. */
+  | { type: "grab"; x: number; y: number }
+  /** The ore a mine takes, among the kinds still under it. */
+  | { type: "setMineOre"; x: number; y: number; ore: ItemId }
+  /** The whole stack in a slot into the pit. */
+  | { type: "sell"; slot: number }
+  /** Owner, phase "shift": the next day starts. */
+  | { type: "continueDay" }
+  /** Owner: the length of the days from the next one on. */
+  | { type: "setDayLength"; minutes: number }
+  /** Any player, phase "day", quota met: vote (or take the vote back) to end the day now. */
+  | { type: "voteEndDay"; on: boolean }
+  /** Owner, phase "over": the round ends. */
+  | { type: "finish" };
 
-/** Lobby settings; 1B fills them in. All optional. */
+/** Lobby settings. All optional; the lobby `Settings` fills them in. */
 export interface Config {
-  /** The map seed; random when left out. */
+  /** The map seed (a whole number 0 to 4,294,967,295); random when left out. */
   seed?: number;
+  /** True when the owner typed the seed: "Back to lobby" keeps it (d160). */
+  seedTyped?: boolean;
   /** Tiles per side, a multiple of 64. Default 128. */
   side?: number;
   orePlenty?: OrePlenty;
+  difficulty?: Difficulty;
+  /** Minutes of the first day: 10, 20, 30, 45 or 60. */
+  dayMinutes?: number;
 }
 
 /**
@@ -113,10 +244,62 @@ export type SnapshotRow = [
 
 export interface Snapshot {
   p: SnapshotRow[];
+  /** The money counters, the day, its phase and the whole seconds left of it. */
+  money: number;
+  earned: number;
+  quota: number;
+  day: number;
+  phase: Phase;
+  left: number;
+  /** How many seated players voted to end the day early. */
+  votes: number;
+  /** How many players the vote needs: the seated players who are connected now. */
+  voters: number;
+}
+
+/** What a mine's picture shows. */
+export type MineStatus = "working" | "waiting" | "empty";
+
+/** One player's counts of the minute that was just folded. */
+export interface SampleRow {
+  p: PlayerId;
+  act: number;
+  walk: number;
 }
 
 export type Event =
   | { t: "tile"; k: string; i: number; taken?: number; tree?: 0 | 1 }
+  /** A building was placed (guests keep it for walking and drawing). */
+  | { t: "build"; b: Building }
+  /** The building with this origin was removed. */
+  | { t: "destroy"; x: number; y: number }
+  /** A belt tile's picture: all its items front first, `[item, ticks along the tile]`. */
+  | { t: "belt"; k: string; i: number; q: [ItemId, number][] }
+  /** A mine's status and the ore it takes. */
+  | { t: "mine"; k: string; i: number; status: MineStatus; ore: ItemId }
+  /** A chest's status: full when it refuses what is offered (or every slot is a full stack). */
+  | { t: "chest"; k: string; i: number; full: boolean }
+  /** A minute was folded into the samples: the money then and the counts of the seated players. */
+  | { t: "samples"; money: number; rows: SampleRow[] }
+  /** The day, its phase or the day lengths changed (day end, Continue, finish, setDayLength). */
+  | {
+      t: "day";
+      day: number;
+      phase: Phase;
+      quota: number;
+      money: number;
+      /** Today's earnings: a page's copy has no other way to learn them (the report reads it). */
+      earned: number;
+      minutes: number;
+      next: number;
+      finished: boolean;
+      /** True when this is the start of a new day: the samples were reset. */
+      started: boolean;
+    }
+  /** A tick-time world-full refusal for one player. Changes no state. */
+  | { t: "full"; player: PlayerId }
+  /** Who voted to end the day early (the whole sorted list: at most four ids). */
+  | { t: "votes"; votes: PlayerId[] }
   | { t: "inv"; p: PlayerId; inv: Slot[] }
   | { t: "craft"; p: PlayerId; q: CraftGroup[] }
   /** A work job gave a player these items (ore, or wood and maybe a sapling). Changes no state. */
@@ -124,4 +307,16 @@ export type Event =
   /** A short message for one player (a job the tick had to cancel). Changes no state. */
   | { t: "note"; p: PlayerId; text: string };
 
-export type Scratch = Record<string, never>;
+/** Host-only: what the throttled `belt`, `mine` and `chest` events last said. Never saved. */
+export interface Scratch {
+  belts: Map<string, { tick: number; sig: string }>;
+  /** "status:ore" of each mine. */
+  mines: Map<string, string>;
+  chests: Map<string, boolean>;
+}
+
+export const newScratch = (): Scratch => ({
+  belts: new Map(),
+  mines: new Map(),
+  chests: new Map(),
+});

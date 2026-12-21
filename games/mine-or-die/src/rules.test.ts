@@ -11,7 +11,7 @@ import { RECIPE_LIST } from "./recipes";
 import { applyEventTo, predictFrom, snapshotOf, spawnOf } from "./sync";
 import { createRig, fixedRandom, type Rig } from "./testing";
 import { TUNING } from "./tuning";
-import type { Controls, State } from "./types";
+import { type Controls, newScratch, type State } from "./types";
 import { isBlocked, locate, tileAt } from "./world";
 
 function must<T>(v: T | undefined | null): T {
@@ -72,7 +72,12 @@ describe("setup and config", () => {
       round: 1,
     });
     expect(a.seed).toBe(b.seed);
-    expect(a.settings).toEqual({ side: 128, orePlenty: "normal" });
+    expect(a.settings).toEqual({
+      side: 128,
+      orePlenty: "normal",
+      difficulty: "normal",
+      dayMinutes: 30,
+    });
   });
 
   it("validates the lobby settings", () => {
@@ -481,17 +486,18 @@ describe("gain events (d187)", () => {
     expect(gains(chopping.rig)).toEqual([]);
   });
 
-  it("sends nothing for crafts, moves and refunds", () => {
+  it("sends one for a finished craft, and nothing for taps, moves and refunds", () => {
     const rig = createRig(1);
     rig.give(0, "wood", 3);
     rig.act(0, { type: "craft", recipe: "plank", n: 1 });
+    expect(gains(rig)).toEqual([]);
     rig.run(200);
+    expect(gains(rig)).toEqual([{ t: "gain", p: "p0", items: [{ item: "plank", n: 2 }] }]);
     rig.act(0, { type: "move", from: 0, to: 6 });
     rig.give(0, "iron-plate", 4);
     rig.act(0, { type: "craft", recipe: "gear", n: 2 });
     rig.act(0, { type: "cancelCraft" });
-    expect(rig.events.length).toBeGreaterThan(0);
-    expect(gains(rig)).toEqual([]);
+    expect(gains(rig)).toHaveLength(1);
   });
 });
 
@@ -507,13 +513,20 @@ describe("hand crafting (d146)", () => {
     const done = rig.step();
     expect(count(rig, "plank")).toBe(2);
     expect(me(rig).craft).toEqual([]);
-    expect(done.map((e) => e.t)).toEqual(["inv", "craft"]);
+    expect(done.map((e) => e.t)).toEqual(["inv", "gain", "craft"]);
   });
 
   it("times every recipe from the table", () => {
     const seconds = Object.fromEntries(RECIPE_LIST.map((r) => [r.id, r.seconds]));
-    expect(seconds).toEqual({ plank: 0.5, "iron-plate": 3.2, gear: 0.5, belt: 0.5, mine: 2 });
-    expect(RECIPE_LIST.map((r) => r.ticks)).toEqual([15, 96, 15, 15, 60]);
+    expect(seconds).toEqual({
+      plank: 0.5,
+      "iron-plate": 3.2,
+      gear: 0.5,
+      belt: 0.5,
+      mine: 2,
+      chest: 0.5,
+    });
+    expect(RECIPE_LIST.map((r) => r.ticks)).toEqual([15, 96, 15, 15, 60, 15]);
     const rig = createRig(1);
     rig.give(0, "iron-ore", 1);
     rig.give(0, "coal", 1);
@@ -611,20 +624,20 @@ describe("hand crafting (d146)", () => {
     const events = rig.step();
     expect(count(rig, "plank")).toBe(21);
     expect(me(rig).craft).toEqual([]);
-    expect(events.map((e) => e.t)).toEqual(["inv", "craft"]);
+    expect(events.map((e) => e.t)).toEqual(["inv", "gain", "craft"]);
     rig.run(10);
     expect(count(rig, "plank")).toBe(21);
   });
 
   it("stops the queue behind a stalled craft", () => {
     const rig = stalled();
-    me(rig).inv[14] = { item: "iron-plate", n: 2 };
+    me(rig).inv[14] = { item: "iron-plate", n: 1 };
     rig.act(0, { type: "craft", recipe: "gear", n: 1 });
     me(rig).inv[14] = stone(5);
     rig.run(60);
     expect(me(rig).craft).toEqual([
       { recipe: "plank", n: 1, left: 0, held: [1] },
-      { recipe: "gear", n: 1, left: 15, held: [2] },
+      { recipe: "gear", n: 1, left: 15, held: [1] },
     ]);
   });
 });
@@ -769,9 +782,17 @@ describe("items: move, merge and swap (d105)", () => {
   it("refuses a wrong seat, a bad slot, an empty source and a bad recipe", () => {
     const rig = createRig(1);
     rig.give(0, "gear", 1);
-    const ctx = { tick: 1, random: createRandom(1), seats: rig.ids, emit: () => {}, timing: null };
+    const ctx = {
+      tick: 1,
+      random: createRandom(1),
+      seats: rig.ids,
+      emit: () => {},
+      owner: null,
+      keep: () => {},
+      timing: null,
+    };
     expect(() =>
-      game.action(rig.state, {}, "stranger", { type: "move", from: 0, to: 1 }, ctx),
+      game.action(rig.state, newScratch(), "stranger", { type: "move", from: 0, to: 1 }, ctx),
     ).toThrow(GameError);
     expect(() => rig.act(0, { type: "move", from: 0, to: 15 })).toThrow("That is not a slot.");
     expect(() => rig.act(0, { type: "move", from: -1, to: 2 })).toThrow("That is not a slot.");
@@ -946,8 +967,8 @@ describe("snapshot, events and prediction", () => {
       p.job = { kind: "chop", x: 1, y: 2, left: 3 };
       p.craft = [{ recipe: "iron-plate", n: 1, left: 10, held: [1, 1] }];
     });
-    const json = JSON.stringify(game.snapshot(rig.state, {}));
-    expect(json.length).toBeLessThan(400);
+    const json = JSON.stringify(game.snapshot(rig.state, newScratch()));
+    expect(json.length).toBeLessThan(500);
     expect(JSON.parse(json).p).toHaveLength(4);
   });
 

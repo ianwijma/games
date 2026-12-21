@@ -51,6 +51,58 @@ export const TUNING = {
   separateShare: 0.25,
   /** The most a player moves a tick to part from an overlap, tiles. */
   separateMax: 0.08,
+  /** A group of the hand crafting queue never holds more crafts than this (bounds its width). */
+  craftGroupMax: 9999,
+
+  // -- 1B: the factory ------------------------------------------------------------------------
+  /** Seconds of mining for one ore from a mine (burner drill 0.25 ore/s, d88). */
+  mineSecondsPerOre: 4,
+  /** Items one belt tile holds. */
+  beltCap: 4,
+  /**
+   * How fast a belt moves an item and carries a player, tiles a second (d159). One number drives
+   * both, so a carried player and an item side by side stay side by side. With `beltCap` items
+   * a tile this is also the throughput: 4 x 1.875 = 7.5 items/s.
+   */
+  beltTilesPerSec: 1.875,
+  /** Slots in a chest; each holds a stack like an inventory slot. */
+  chestSlots: 3,
+  /** The quota of day 1 and its growth a day by difficulty (d90, d102); x100 money scale (d148). */
+  quotaDay1: 10_000,
+  quotaGrowth: { easy: 0.1, normal: 0.2, hard: 0.3 },
+  /** The default day length in minutes (d130) and the lengths the owner may pick. */
+  dayMinutes: 30,
+  dayMinutesChoices: [10, 20, 30, 45, 60],
+  /** How far a tile may be to build on it, remove from it or sell to the pit. */
+  buildReachTiles: 6,
+  /** The world-full limit in bytes of the widest round (d143). The envelope test decides. */
+  worldLimitBytes: 40_000,
+  /** The most actions or the most hundredths of a tile counted in one minute (bounds the width). */
+  actPerMinuteMax: 9999,
+  walkPerMinuteMax: 53_499,
+} as const;
+
+/** Ticks an item (or a carried player) takes to cross one belt tile: 30 / 1.875 = 16. */
+export const BELT_TICKS_PER_TILE = TICK_RATE / TUNING.beltTilesPerSec;
+/** The least ticks between two items on a tile, so `beltCap` of them fill it: 16 / 4 = 4. */
+export const BELT_GAP = BELT_TICKS_PER_TILE / TUNING.beltCap;
+
+/** Money, earned and the quota never pass this; it only bounds how wide a number can be. */
+export const MONEY_MAX = Number.MAX_SAFE_INTEGER;
+
+/** The most minutes a day lasts. */
+export const DAY_MINUTES_MAX = 60;
+
+/** Pit values, whole money on the x100 scale (recipes.md, d129, d148). No entry: worth 0 (d156). */
+export const PIT_VALUES = {
+  "iron-ore": 100,
+  "copper-ore": 100,
+  coal: 100,
+  stone: 100,
+  wood: 100,
+  plank: 200,
+  "iron-plate": 400,
+  gear: 500,
 } as const;
 
 export const WORLD = {
@@ -98,4 +150,5 @@ export const RECIPE_SECONDS = {
   gear: 0.5,
   belt: 0.5,
   mine: 2,
+  chest: 0.5,
 } as const;

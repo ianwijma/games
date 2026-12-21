@@ -6,6 +6,7 @@
  * `ctx.random` and `ctx.tick`. State, Controls, Action, Config, Snapshot and Event are plain JSON.
  */
 import type { PlayerId, Random } from "@games/game";
+import type { Json } from "@games/protocol";
 
 // -- timing ------------------------------------------------------------------
 
@@ -33,6 +34,12 @@ export const CONTROLS_PER_SECOND = 30;
 export const IN_FRONT_STALE_MS = 1000;
 /** A foreground device waiting for a host or a full game sends "I am here" this often. */
 export const HERE_EVERY_MS = 1000;
+/** The host answers one guest's host-store requests (`kq`) at most this often per second. */
+export const KEPT_ANSWERS_PER_SECOND = 4;
+/** A guest asks again when its one open host-store request has no answer after this long. */
+export const KEPT_RETRY_MS = 2000;
+/** A guest's "missing" answer and key list are asked again after this long (a key may be kept later). */
+export const KEPT_FRESH_MS = 5000;
 /** How much position history the host keeps for lag compensation. */
 export const HISTORY_MS = 500;
 /** Other players are drawn this far behind the newest received snapshot. */
@@ -148,6 +155,16 @@ export interface RealtimeContext<Event> {
    * guests apply them with `applyEvent`.
    */
   emit(event: Event): void;
+  /**
+   * The room owner as the host's driver last learned it, or null (none known yet). Kept in memory
+   * by the simulation, not saved in `RoundState`. Rules may guard owner-only commands with it.
+   */
+  readonly owner: PlayerId | null;
+  /**
+   * Host store: keeps `value` under `key` on the host's page, outside the saved round. Later
+   * calls with the same key replace it. Guests read it through `RealtimeBoardProps.kept`.
+   */
+  keep(key: string, value: Json): void;
 }
 
 export interface ActionContext<Event> extends RealtimeContext<Event> {

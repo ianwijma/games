@@ -5,6 +5,7 @@
  * `SimToPage`. Nothing here reads a system clock or `Math.random`.
  */
 import { createRandom, GameError, type PlayerId } from "@games/game";
+import type { Json } from "@games/protocol";
 import type { Clock } from "@games/relay-core";
 import {
   type ActionRecord,
@@ -74,6 +75,8 @@ export class RealtimeSimulation {
   private seatOf = new Map<PlayerId, Seat>();
   private gone = new Set<PlayerId>();
   private offset = 0;
+  /** The room owner as the page last said; memory only, never part of the saved round. */
+  private owner: PlayerId | null = null;
 
   private events: [number, unknown][] = [];
   private verdicts: Verdict[] = [];
@@ -138,6 +141,9 @@ export class RealtimeSimulation {
       case "clock":
         this.offset = m.offset;
         return;
+      case "owner":
+        this.owner = m.player;
+        return;
       case "stop":
         this.running = false;
         this.paused = false;
@@ -180,6 +186,7 @@ export class RealtimeSimulation {
 
   private begin(m: Extract<PageToSim, { t: "start" }>): void {
     this.cancelTimer();
+    this.owner = m.owner ?? null;
     const def = this.definition;
     const random = createRandom(m.seed);
     const game = def.setup({ players: m.players, config: m.config, random, round: m.round });
@@ -200,6 +207,7 @@ export class RealtimeSimulation {
 
   private restore(m: Extract<PageToSim, { t: "load" }>): void {
     this.cancelTimer();
+    this.owner = m.owner ?? null;
     const state = clone(m.state);
     this.install(m.sim, state, m.offset);
     // All missing seats first, then the result (the order of the relay's list decides nothing).
@@ -488,6 +496,11 @@ export class RealtimeSimulation {
       timing,
       emit: (event: unknown) => {
         this.events.push([tick, event]);
+      },
+      owner: this.owner,
+      keep: (key: string, value: Json) => {
+        // Posted at once (not with the batch): it precedes every later save and full game.
+        this.emit({ t: "keep", sim: this.sim, key, value: clone(value) });
       },
       done: () => {
         state.rng = random.state;

@@ -246,7 +246,7 @@ describe("slots: hotbar and sheet taps (d155)", () => {
     const mine = emptyInventory();
     addItem(mine, "plank", 5);
     addItem(mine, "gear", 5);
-    expect(makeable(mine).map((r) => r.id)).toEqual(["belt", "mine"]);
+    expect(makeable(mine).map((r) => r.id)).toEqual(["belt", "mine", "chest"]);
   });
 });
 

@@ -365,6 +365,7 @@ export function createSessionCore<A, P, Slice, C>(
       // Peer and owner changes wait in memory for the driver's next commit.
       reconcile(game, h.state, room.peers, now);
       syncOwnerAlarm(h);
+      giveOwner(false);
       return;
     }
     const next = structuredClone(h.state);
@@ -374,6 +375,21 @@ export function createSessionCore<A, P, Slice, C>(
       if (saved !== null) next.game = saved;
     }
     commit(next, { apart: opts.takeover === true && live !== undefined });
+    giveOwner(opts.takeover === true);
+  };
+
+  /** The owner last given to the live driver; undefined before the first call. */
+  let ownerGiven: PlayerId | null | undefined;
+
+  /**
+   * Tells the live driver the owner when it differs from the last value given, or always when
+   * `force` (after a takeover commit). Reads the host's state, which `commit` has just replaced.
+   */
+  const giveOwner = (force: boolean) => {
+    const owner = host?.state.ownerId ?? null;
+    if (!force && owner === ownerGiven) return;
+    ownerGiven = owner;
+    live?.owner?.(owner);
   };
 
   /** What a peer's view shows of the session itself; a change during play needs a view of its own. */
@@ -716,6 +732,7 @@ export function createSessionCore<A, P, Slice, C>(
     phase: () => host?.state.phase ?? view?.v.phase ?? null,
     players: () => host?.state.players ?? view?.v.players ?? [],
     shared: () => (view?.v.game ?? null) as Json | null,
+    owner: () => (host ? host.state.ownerId : (view?.v.ownerId ?? null)),
     round: () => view?.v.round ?? null,
     serverNow: () => client.serverNow(),
     send: (to, data, channel) => client.send(to, data, channel),

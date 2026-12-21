@@ -9,6 +9,15 @@
  */
 import type { ItemId } from "../items";
 import { type Ctx, lighten } from "./draw";
+import {
+  drawBeltBase,
+  drawBeltItemBody,
+  drawBeltTop,
+  drawChest,
+  drawChestShadow,
+  drawMine,
+  drawMineShadow,
+} from "./factory";
 import { drawFigure, POSE_COUNT } from "./figure";
 import { drawItem } from "./icons";
 import {
@@ -72,7 +81,24 @@ export interface Sprites {
   outline(colour: string, face: 0 | 1 | 2 | 3, pose: number): Sprite | null;
   /** A data URL of the item's icon, for an `<img>`; null where there is no canvas. */
   iconUrl(item: ItemId): string | null;
+  /** The mine for a `rot` 0..3, anchored on its north corner (the building's x, y). */
+  mine(rot: number): Sprite | null;
+  /** The mine's shadow, anchored like the mine. Draw it on the ground, before the objects. */
+  mineShadow(): Sprite | null;
+  /** The chest (one look), anchored on its tile's north corner. */
+  chest(): Sprite | null;
+  /** The chest's shadow, anchored like the chest. Draw it on the ground, before the objects. */
+  chestShadow(): Sprite | null;
+  /** A belt's dark bed, anchored on its tile's north corner. `from` is null for a straight belt. */
+  beltBase(dir: number, from: number | null): Sprite | null;
+  /** A belt's surface; `frame` 0..BELT_FRAMES-1 is the chevron animation, anchored like the bed. */
+  beltTop(dir: number, from: number | null, frame: number): Sprite | null;
+  /** An item riding a belt, anchored on the spot of the belt where it lies. */
+  beltItem(item: ItemId): Sprite | null;
 }
+
+/** Frames of the belt surface animation. */
+export const BELT_FRAMES = 8;
 
 const canvasOk = (): boolean => typeof document !== "undefined";
 
@@ -241,6 +267,27 @@ export function createSprites(devicePixelRatio = 1): Sprites {
     pitShadow: () => cached("pit-shadow", () => makeSprite(176, 96, 84, 4, scale, drawPitShadow)),
     pitGlow: () =>
       cached("pit-glow", () => makeSprite(260, 260, 130, 130, Math.min(scale, 2), drawPitGlow)),
+    mine: (rot) => {
+      const k = ((rot % 4) + 4) % 4;
+      return cached(`mine:${k}`, () => makeSprite(120, 130, 60, 76, scale, (c) => drawMine(c, k)));
+    },
+    mineShadow: () =>
+      cached("mine-shadow", () => makeSprite(176, 96, 84, 4, scale, drawMineShadow)),
+    chest: () => cached("chest", () => makeSprite(64, 70, 32, 44, scale, drawChest)),
+    chestShadow: () =>
+      cached("chest-shadow", () => makeSprite(96, 56, 36, 6, scale, drawChestShadow)),
+    beltBase: (dir, from) =>
+      cached(`belt-base:${dir}:${from ?? "s"}`, () =>
+        makeSprite(60, 44, 30, 12, scale, (c) => drawBeltBase(c, dir, from)),
+      ),
+    beltTop: (dir, from, frame) =>
+      cached(`belt-top:${dir}:${from ?? "s"}:${frame}`, () =>
+        makeSprite(60, 44, 30, 12, scale, (c) => drawBeltTop(c, dir, from, frame / BELT_FRAMES)),
+      ),
+    beltItem: (item) =>
+      cached(`belt-item:${item}`, () =>
+        makeSprite(32, 32, 16, 26, scale, (c) => drawBeltItemBody(c, item)),
+      ),
     figure,
     outline: (colour, face, pose) => {
       const t = figureTable(outlineSprites, colour);

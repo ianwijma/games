@@ -22,21 +22,50 @@ import {
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Board, type BoardProps } from "./Board";
+import { placeProblem } from "./client/builder";
 import { toScreen } from "./client/geometry";
+import { TAP_MS } from "./client/gestures";
 import { CHAT_LIFT } from "./client/layout";
 import type { Frame } from "./client/model";
 import { HOLD_MS } from "./client/sheet-touch";
+import { pitCentre } from "./gen";
+import { M } from "./messages";
 import { mineOrDie } from "./module";
 import { PALETTE } from "./palette";
 import { RECIPE_LIST } from "./recipes";
 import { snapshotOf } from "./sync";
 import { createRig, type Rig } from "./testing";
 import type { Action, Controls, Event, Snapshot, State } from "./types";
+import { tileAt } from "./world";
 
 // --- a stand-in for the shell's chat -----------------------------------------------------------
 
 const shell = vi.hoisted(() => ({ hook: (_hidden: boolean): void => {} }));
-vi.mock("@games/react", () => ({ useHideChat: (hidden: boolean) => shell.hook(hidden) }));
+vi.mock("@games/react", () => ({
+  useHideChat: (hidden: boolean) => shell.hook(hidden),
+  // The shell's game-over slip, reduced to what the board hands it.
+  GameOver: ({
+    headline,
+    children,
+    isOwner,
+    backToLobby,
+  }: {
+    headline: string;
+    children?: ReactNode;
+    isOwner: boolean;
+    backToLobby(): Promise<void>;
+  }) => (
+    <div className="gameover">
+      <h2>{headline}</h2>
+      {children}
+      {isOwner && (
+        <button type="button" onClick={() => void backToLobby()}>
+          Back to lobby
+        </button>
+      )}
+    </div>
+  ),
+}));
 
 type Register = () => () => void;
 const HideChat = createContext<Register | null>(null);
@@ -138,6 +167,10 @@ function mount(
   players = 1,
   options: {
     answer?: { outcome: "accepted" | "refused"; message?: string };
+    /** Answers each action itself (a promise, to hold a verdict back). Wins over `answer`. */
+    respond?: (a: Action) => Promise<{ outcome: "accepted" | "refused"; message?: string }>;
+    isOwner?: boolean;
+    phase?: "playing" | "ended";
     rig?: Rig;
     /** Changes seat 0's snapshot row before it is handed to the board. */
     patch?: (row: Snapshot["p"][number]) => void;
@@ -194,7 +227,9 @@ function mount(
     } as unknown as Frame;
   };
   const current = { value: frameOf() };
-  const actSpy = vi.fn(async (_a: Action) => options.answer ?? { outcome: "accepted" as const });
+  const actSpy = vi.fn(async (a: Action) =>
+    options.respond ? options.respond(a) : (options.answer ?? { outcome: "accepted" as const }),
+  );
   const setControls = vi.fn();
   const handle = {
     setControls,
@@ -227,8 +262,8 @@ function mount(
       isYou: i === 0,
     })),
     config: {},
-    phase: "playing",
-    isOwner: true,
+    phase: options.phase ?? "playing",
+    isOwner: options.isOwner ?? true,
     backToLobby: async () => {},
     leave: async () => {},
     serverNow: () => 0,
@@ -269,6 +304,13 @@ const $ = <T extends Element = HTMLElement>(sel: string): T => {
 };
 const slot = (i: number) => $<HTMLButtonElement>(`[data-slot="${i}"]`);
 const click = (el: Element) => act(() => (el as HTMLElement).click());
+const must = <T,>(v: T | null | undefined): T => {
+  if (v === null || v === undefined) throw new Error("missing");
+  return v;
+};
+/** An ore button as text: its name and how many tiles hold it. */
+const oreRow = (el: Element): string =>
+  `${el.querySelector(".mod-ore-name")?.textContent} ${el.querySelector(".mod-ore-n")?.textContent}`;
 
 const pointer = (
   target: Element,
@@ -607,7 +649,7 @@ describe("Board: hotbar and sheet (d155)", () => {
     click([...host.querySelectorAll<HTMLButtonElement>(".mod-tab")][1] as HTMLButtonElement);
     expect(host.querySelectorAll(".mod-chip")).toHaveLength(1);
     expect(host.querySelector(".mod-wait")?.textContent).toBe("Waiting for room");
-    expect($('[role="progressbar"]').getAttribute("aria-valuenow")).toBe("100");
+    expect($('.mod-chip [role="progressbar"]').getAttribute("aria-valuenow")).toBe("100");
   });
 
   it("a craft that is still running shows its progress and no waiting label", () => {
@@ -623,7 +665,7 @@ describe("Board: hotbar and sheet (d155)", () => {
     click($(".mod-invbtn"));
     click([...host.querySelectorAll<HTMLButtonElement>(".mod-tab")][1] as HTMLButtonElement);
     expect(host.querySelector(".mod-wait")).toBeNull();
-    expect($('[role="progressbar"]').getAttribute("aria-valuenow")).toBe("50");
+    expect($('.mod-chip [role="progressbar"]').getAttribute("aria-valuenow")).toBe("50");
   });
 
   it("a refusal from the rules is shown for a moment", async () => {
@@ -851,11 +893,11 @@ describe("Board: item name on tap", () => {
     const m = mount(1, { rig });
     expect(host.querySelector(".mod-tip")).toBeNull();
     click(slot(0));
-    expect($(".mod-tip").textContent).toBe("Iron ore ×12");
+    expect($(".mod-tip-name").textContent).toBe("Iron ore ×12");
     expect(slot(0).getAttribute("aria-pressed")).toBe("true"); // still held
     act(() => vi.advanceTimersByTime(1000));
     click(slot(1));
-    expect($(".mod-tip").textContent).toBe("Coal ×2");
+    expect($(".mod-tip-name").textContent).toBe("Coal ×2");
     // The second tap restarted the time: 1.4 s after it the label is still there, 1.6 s it is gone.
     act(() => vi.advanceTimersByTime(1400));
     expect(host.querySelector(".mod-tip")).not.toBeNull();
@@ -876,16 +918,52 @@ describe("Board: item name on tap", () => {
     const m = mount(1, { rig });
     click($('button[aria-label="Open inventory"]'));
     click(slot(0));
-    expect($(".mod-tip").textContent).toBe("Wood ×3");
+    expect($(".mod-tip-name").textContent).toBe("Wood ×3");
     expect(slot(0).getAttribute("aria-pressed")).toBe("true"); // highlighted as the source
     click(slot(7));
     expect(m.act).toHaveBeenLastCalledWith({ type: "move", from: 0, to: 7 });
     expect(m.act).toHaveBeenCalledTimes(1);
     // A sheet slot has a label too; closing the sheet takes it away.
     click(slot(6));
-    expect($(".mod-tip").textContent).toBe("Coal ×2");
+    expect($(".mod-tip-name").textContent).toBe("Coal ×2");
     click($('button[aria-label="Close inventory"]'));
     expect(host.querySelector(".mod-tip")).toBeNull();
+  });
+
+  it("the label shows the unit price only, no stack total; no price for an unpriced item", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const rig = createRig(1);
+    rig.give(0, "wood", 4);
+    rig.give(0, "sapling", 2);
+    rig.give(0, "belt", 1);
+    mount(1, { rig });
+    click(slot(0));
+    expect($(".mod-tip-name").textContent).toBe("Wood ×4");
+    expect($(".mod-tip-price").textContent).toBe("$100");
+    expect(host.querySelector(".mod-tip-total")).toBeNull();
+    expect($(".mod-tip").textContent).toBe("Wood ×4$100");
+    click(slot(1));
+    expect($(".mod-tip-name").textContent).toBe("Sapling ×2");
+    expect(host.querySelector(".mod-tip-worth")).toBeNull();
+    click(slot(2));
+    expect($(".mod-tip-name").textContent).toBe("Belt ×1");
+    expect(host.querySelector(".mod-tip-worth")).toBeNull();
+  });
+
+  it("the crafting list shows the price of one output item, and nothing for a belt or mine", () => {
+    const rig = createRig(1);
+    mount(1, { rig });
+    openCraft();
+    const worth = (id: string) =>
+      host.querySelector(`.mod-recipe[data-recipe="${id}"] .mod-worth`)?.textContent ?? null;
+    expect(worth("plank")).toBe("$200"); // makes 2 planks: the price of one, not the batch
+    expect(worth("iron-plate")).toBe("$400");
+    expect(worth("gear")).toBe("$500");
+    expect(worth("belt")).toBeNull();
+    expect(worth("mine")).toBeNull();
+    // The menu no longer has the price list.
+    click($(".mod-menubtn"));
+    expect($(".mod-menu").querySelector(".mod-prices")).toBeNull();
   });
 });
 
@@ -1000,5 +1078,745 @@ describe("Board: players (d165)", () => {
     const spots = new Set(tags.map((_, i) => `${tagPos(i).x}|${tagPos(i).y}`));
     expect(spots.size).toBe(4);
     expect(m.act).not.toHaveBeenCalled();
+  });
+});
+
+// --- 1B: the factory screen ----------------------------------------------------------------------
+
+const key = (code: string, type: "keydown" | "keyup" = "keydown") =>
+  act(() => {
+    window.dispatchEvent(new KeyboardEvent(type, { code, bubbles: true }));
+  });
+
+/** A player standing where `len` belts in a row start two tiles ahead of them (facing +x). */
+function standBeforeRun(rig: Rig, len: number): { x: number; y: number } {
+  for (let y = 40; y < 90; y++) {
+    for (let x = 40; x < 90; x++) {
+      const me = { x: x + 0.5, y: y + 0.5 };
+      let free = true;
+      for (let i = 0; i < len && free; i++) {
+        // Bare ground, so a tap there is never work on the ore under it.
+        free =
+          placeProblem(rig.state, "belt", x + 2 + i, y, me, []) === null &&
+          tileAt(rig.state, x + 2 + i, y).ore === null;
+      }
+      if (!free) continue;
+      rig.place(0, me.x, me.y);
+      (rig.state.players[rig.ids[0] as string] as { face: number }).face = 0;
+      return { x, y };
+    }
+  }
+  throw new Error("no clear run of tiles");
+}
+
+/** A client point over the middle of a tile, the camera standing on the first player. */
+const over = (rig: Rig, tile: { x: number; y: number }) => {
+  const me = rig.state.players[rig.ids[0] as string] as { x: number; y: number };
+  return screenOf({ x: me.x, y: me.y }, tile);
+};
+
+/** A drag of one finger on the canvas through the given points. */
+const drag = (id: number, points: { x: number; y: number }[]) => {
+  const canvas = $(".mod-canvas");
+  const [first, ...rest] = points as [{ x: number; y: number }, ...{ x: number; y: number }[]];
+  pointer(canvas, "pointerdown", id, first.x, first.y);
+  for (const p of rest) pointer(canvas, "pointermove", id, p.x, p.y);
+  const last = points.at(-1) as { x: number; y: number };
+  pointer(canvas, "pointerup", id, last.x, last.y);
+};
+
+describe("Board: the HUD and the menu (1B)", () => {
+  it("shows money, the quota with its bar, and the day with the time left", () => {
+    const rig = createRig(1);
+    rig.state.money = 124_000;
+    rig.state.earned = 5_000;
+    mount(1, { rig });
+    const tiles = [...host.querySelectorAll<HTMLElement>(".mod-tile")];
+    expect(tiles.map((t) => t.querySelector(".mod-tile-label")?.textContent)).toEqual([
+      "Money",
+      "Quota",
+      "Day 1",
+    ]);
+    expect(tiles[0]?.querySelector(".mod-tile-value")?.textContent).toBe("$124,000");
+    expect(tiles[1]?.querySelector(".mod-tile-value")?.textContent).toBe("5,000 / 10,000");
+    expect(tiles[1]?.querySelector(".mod-quota")?.getAttribute("aria-valuenow")).toBe("50");
+    expect(tiles[2]?.querySelector(".mod-tile-value")?.textContent).toBe("30:00");
+    // The menu button is in the same row, all the way to the right.
+    const row = $(".mod-hud");
+    expect(row.lastElementChild).toBe($(".mod-menubtn"));
+  });
+
+  it("the menu has the seed and no price list or day length, and hides the chat while open", () => {
+    const rig = createRig(1, { seed: 424242 });
+    mount(1, { rig });
+    click($(".mod-menubtn"));
+    const menu = $(".mod-menu");
+    expect(menu.querySelector(".mod-prices")).toBeNull();
+    expect(menu.querySelectorAll(".mod-choice")).toHaveLength(0);
+    expect(menu.textContent).toContain("424242");
+    expect(chatHidden()).toBe(true);
+    key("Escape");
+    expect(host.querySelector(".mod-menu")).toBeNull();
+    expect(chatHidden()).toBe(false);
+  });
+
+  const menuButton = (label: string): HTMLButtonElement | undefined =>
+    [...host.querySelectorAll<HTMLButtonElement>(".mod-menu .mod-menu-btn")].find((b) =>
+      b.textContent?.startsWith(label),
+    );
+
+  it("the owner opens World settings from the menu; a guest has no such entry", () => {
+    mount(1);
+    click($(".mod-menubtn"));
+    expect(menuButton("World settings")).toBeDefined();
+    click(menuButton("World settings") as HTMLButtonElement);
+    expect(host.querySelector(".mod-menu")).toBeNull(); // the menu makes way for the dialog
+    const dialog = $<HTMLDialogElement>("dialog.mod-dialog");
+    expect(dialog.open).toBe(true);
+    expect(dialog.textContent).toContain("World settings");
+    expect(dialog.querySelectorAll(".mod-choice")).toHaveLength(5);
+    expect(dialog.textContent).toContain("Applies from next day");
+  });
+
+  it("a guest does not see World settings in the menu", () => {
+    mount(1, { isOwner: false });
+    click($(".mod-menubtn"));
+    expect(menuButton("World settings")).toBeUndefined();
+    expect(host.querySelector("dialog")).toBeNull();
+  });
+
+  it("World settings: changes are a draft until Save", () => {
+    const m = mount(1);
+    click($(".mod-menubtn"));
+    click(menuButton("World settings") as HTMLButtonElement);
+    const pick = (text: string) =>
+      click(
+        [...$("dialog").querySelectorAll<HTMLButtonElement>(".mod-choice")].find(
+          (b) => b.textContent === text,
+        ) as HTMLButtonElement,
+      );
+    const save = () =>
+      [...$("dialog").querySelectorAll<HTMLButtonElement>("button")].find(
+        (b) => b.textContent === "Save",
+      ) as HTMLButtonElement;
+    expect(save().disabled).toBe(true); // nothing changed yet
+    pick("45 min");
+    expect(m.act).not.toHaveBeenCalled(); // a draft
+    expect(save().disabled).toBe(false);
+    click(save());
+    expect(m.act).toHaveBeenCalledWith({ type: "setDayLength", minutes: 45 });
+    expect(host.querySelector("dialog")).toBeNull();
+  });
+
+  it("World settings: Cancel, the close button and Escape throw the draft away", () => {
+    const m = mount(1);
+    const open = () => {
+      click($(".mod-menubtn"));
+      click(menuButton("World settings") as HTMLButtonElement);
+      click(
+        [...$("dialog").querySelectorAll<HTMLButtonElement>(".mod-choice")].find(
+          (b) => b.textContent === "10 min",
+        ) as HTMLButtonElement,
+      );
+    };
+    const buttonOf = (text: string) =>
+      [...$("dialog").querySelectorAll<HTMLButtonElement>("button")].find(
+        (b) => b.textContent === text,
+      ) as HTMLButtonElement;
+    open();
+    click(buttonOf("Cancel"));
+    expect(host.querySelector("dialog")).toBeNull();
+    open();
+    click($('dialog button[aria-label="Close"]'));
+    expect(host.querySelector("dialog")).toBeNull();
+    open();
+    act(() => {
+      $("dialog").dispatchEvent(new KeyboardEvent("keydown", { code: "Escape", bubbles: true }));
+    });
+    expect(host.querySelector("dialog")).toBeNull();
+    expect(m.act).not.toHaveBeenCalled();
+    // Opened again, the draft starts from the saved length, not from what was thrown away.
+    click($(".mod-menubtn"));
+    click(menuButton("World settings") as HTMLButtonElement);
+    expect($("dialog").querySelector(".mod-choice[aria-pressed='true']")?.textContent).toBe(
+      "30 min",
+    );
+  });
+
+  it("the end-day vote: disabled before the quota, then 'End day early (n/N)' toggles your vote", () => {
+    const rig = createRig(2);
+    const m = mount(2, { rig });
+    click($(".mod-menubtn"));
+    const before = menuButton("End day early") as HTMLButtonElement;
+    expect(before.disabled).toBe(true);
+    expect(before.textContent).toContain("Meet the quota first");
+    key("Escape");
+    // The quota is met and one vote is in.
+    rig.state.earned = rig.state.quota;
+    rig.state.votes = [rig.ids[1] as string];
+    m.pump();
+    click($(".mod-menubtn"));
+    const open = menuButton("End day early") as HTMLButtonElement;
+    expect(open.disabled).toBe(false);
+    expect(open.textContent).toContain("End day early (1/2)");
+    expect(open.getAttribute("aria-pressed")).toBe("false");
+    click(open);
+    expect(m.act).toHaveBeenLastCalledWith({ type: "voteEndDay", on: true });
+    // Your own vote shows as pressed, and a tap takes it back.
+    rig.state.votes = [rig.ids[0] as string, rig.ids[1] as string].sort();
+    m.pump();
+    const voted = menuButton("End day early") as HTMLButtonElement;
+    expect(voted.textContent).toContain("End day early (2/2)");
+    expect(voted.getAttribute("aria-pressed")).toBe("true");
+    click(voted);
+    expect(m.act).toHaveBeenLastCalledWith({ type: "voteEndDay", on: false });
+  });
+
+  it("the end-day vote counts the players present, not every seat", () => {
+    const rig = createRig(3);
+    const m = mount(3, { rig });
+    rig.state.earned = rig.state.quota;
+    rig.state.votes = [rig.ids[0] as string, rig.ids[1] as string].sort();
+    rig.state.voters = 2; // the third player left
+    m.pump();
+    click($(".mod-menubtn"));
+    const open = menuButton("End day early") as HTMLButtonElement;
+    expect(open.textContent).toContain("End day early (2/2)");
+    expect(open.textContent).not.toContain("/3");
+  });
+
+  it("the price slip comes at a day's start, goes on a tap, and by itself after 5 s", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    mount();
+    expect($(".mod-slip").textContent).toContain("Iron plate");
+    click($(".mod-slip"));
+    expect(host.querySelector(".mod-slip")).toBeNull();
+  });
+
+  it("the price slip goes by itself", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    mount();
+    expect(host.querySelector(".mod-slip")).not.toBeNull();
+    act(() => vi.advanceTimersByTime(4900));
+    expect(host.querySelector(".mod-slip")).not.toBeNull();
+    act(() => vi.advanceTimersByTime(200));
+    expect(host.querySelector(".mod-slip")).toBeNull();
+  });
+
+  it("a reload in the middle of a day shows no price slip", () => {
+    const rig = createRig(1);
+    rig.state.dayTick = 600 * 30;
+    mount(1, { rig });
+    expect(host.querySelector(".mod-slip")).toBeNull();
+  });
+
+  it("the world-full refusal of a tick is shown to you only", () => {
+    const rig = createRig(2);
+    const m = mount(2, { rig });
+    m.emit({ t: "full", player: rig.ids[1] as string });
+    m.pump();
+    expect($('[role="status"]').textContent).toBe("");
+    m.emit({ t: "full", player: rig.ids[0] as string });
+    m.pump();
+    expect($('[role="status"]').textContent).toBe("The world is full for this version.");
+  });
+});
+
+describe("Board: building with the ghost (1B, d138, d164)", () => {
+  it("a held belt shows turn and confirm; confirm places it two tiles in front", () => {
+    const rig = createRig(1);
+    const at = standBeforeRun(rig, 1);
+    rig.give(0, "belt", 3);
+    const m = mount(1, { rig });
+    expect(host.querySelector(".mod-buildbar")).toBeNull();
+    click(slot(0));
+    m.pump();
+    expect($(".mod-confirm").textContent).toBe("Place belt");
+    click($(".mod-confirm"));
+    expect(m.act).toHaveBeenCalledWith({
+      type: "place",
+      slot: 0,
+      item: "belt",
+      x: at.x + 2,
+      y: at.y,
+      rot: 0,
+    });
+    // Letting go of it takes the buttons away again.
+    click(slot(0));
+    m.pump();
+    expect(host.querySelector(".mod-buildbar")).toBeNull();
+  });
+
+  it("the turn button (and R) turns a single ghost", () => {
+    const rig = createRig(1);
+    const at = standBeforeRun(rig, 1);
+    rig.give(0, "belt", 3);
+    const m = mount(1, { rig });
+    click(slot(0));
+    m.pump();
+    click($(".mod-turn"));
+    m.pump();
+    key("KeyR");
+    m.pump();
+    click($(".mod-confirm"));
+    expect(m.act).toHaveBeenCalledWith({
+      type: "place",
+      slot: 0,
+      item: "belt",
+      x: at.x + 2,
+      y: at.y,
+      rot: 2,
+    });
+  });
+
+  it("is red where the rules would refuse: confirm is off over the pit", () => {
+    const rig = createRig(1);
+    const c = pitCentre(rig.state.settings.side);
+    rig.place(0, c - 2 + 0.5, c + 0.5);
+    (rig.state.players[rig.ids[0] as string] as { face: number }).face = 0;
+    rig.give(0, "belt", 3);
+    const m = mount(1, { rig });
+    click(slot(0));
+    m.pump();
+    expect($(".mod-confirm").getAttribute("aria-disabled")).toBe("true");
+    click($(".mod-confirm"));
+    expect(m.act).not.toHaveBeenCalled();
+    expect($('[role="status"]').textContent).toBe("You cannot build there.");
+    // Walking away from the pit makes it green again.
+    standBeforeRun(rig, 1);
+    m.pump();
+    expect($(".mod-confirm").getAttribute("aria-disabled")).toBe("false");
+  });
+
+  it("a mine needs ore under it: bare ground is red", () => {
+    const rig = createRig(1);
+    // A player facing +x with a bare 2 x 2 two tiles ahead: the mine's ghost stands on it.
+    outer: for (let y = 40; y < 90; y++) {
+      for (let x = 40; x < 90; x++) {
+        const me = { x: x + 0.5, y: y + 0.5 };
+        if (placeProblem(rig.state, "mine", x + 2, y, me, []) !== M.needsOre) continue;
+        rig.place(0, me.x, me.y);
+        (rig.state.players[rig.ids[0] as string] as { face: number }).face = 0;
+        break outer;
+      }
+    }
+    rig.give(0, "mine", 1);
+    const m = mount(1, { rig });
+    click(slot(0));
+    m.pump();
+    expect($(".mod-confirm").textContent).toBe("Place mine");
+    expect($(".mod-confirm").getAttribute("aria-disabled")).toBe("true");
+    click($(".mod-confirm"));
+    expect(m.act).not.toHaveBeenCalled();
+    expect($('[role="status"]').textContent).toBe("A mine must cover some ore.");
+  });
+
+  it("a drag stretches the ghost into a line, cut at the belts carried; confirm names the slots", () => {
+    const rig = createRig(1);
+    const at = standBeforeRun(rig, 4);
+    const me = rig.state.players[rig.ids[0] as string] as { inv: unknown[] };
+    me.inv[1] = { item: "belt", n: 2 };
+    me.inv[3] = { item: "belt", n: 2 };
+    const m = mount(1, { rig });
+    click(slot(3));
+    m.pump();
+    const first = over(rig, { x: at.x + 2, y: at.y });
+    // A finger that starts on the ghost and goes 3 tiles along +x: a line of 4 belts.
+    drag(1, [first, over(rig, { x: at.x + 3, y: at.y }), over(rig, { x: at.x + 5, y: at.y })]);
+    m.pump();
+    expect($(".mod-confirm").textContent).toBe("Place 4 belts");
+    // The turn button does nothing to a line.
+    expect($<HTMLButtonElement>(".mod-turn").disabled).toBe(true);
+    // A longer drag stops at the 4 belts carried in all slots.
+    drag(2, [first, over(rig, { x: at.x + 5, y: at.y }), over(rig, { x: at.x + 5, y: at.y })]);
+    m.pump();
+    expect($(".mod-confirm").textContent).toBe("Place 4 belts");
+    expect(m.setControls).not.toHaveBeenCalled();
+  });
+
+  it("sends each place after the verdict of the one before; a refusal stops the rest", async () => {
+    const rig = createRig(1);
+    const at = standBeforeRun(rig, 4);
+    const me = rig.state.players[rig.ids[0] as string] as { inv: unknown[] };
+    me.inv[1] = { item: "belt", n: 2 };
+    me.inv[3] = { item: "belt", n: 2 };
+    const open: {
+      a: Action;
+      settle(v: { outcome: "accepted" | "refused"; message?: string }): void;
+    }[] = [];
+    const m = mount(1, {
+      rig,
+      respond: (a) => new Promise((settle) => open.push({ a, settle })),
+    });
+    click(slot(3));
+    m.pump();
+    const first = over(rig, { x: at.x + 2, y: at.y });
+    drag(1, [first, over(rig, { x: at.x + 5, y: at.y })]);
+    m.pump();
+    await act(async () => {
+      $(".mod-confirm").click();
+    });
+    // One place is out; the other three wait as pending ghosts.
+    expect(open.map((o) => o.a)).toEqual([
+      { type: "place", slot: 3, item: "belt", x: at.x + 2, y: at.y, rot: 0 },
+    ]);
+    expect($(".mod-buildbar").getAttribute("data-pending")).toBe("4");
+    await act(async () => open[0]?.settle({ outcome: "accepted" }));
+    expect(open).toHaveLength(2);
+    expect(open[1]?.a).toEqual({
+      type: "place",
+      slot: 3,
+      item: "belt",
+      x: at.x + 3,
+      y: at.y,
+      rot: 0,
+    });
+    expect($(".mod-buildbar").getAttribute("data-pending")).toBe("3");
+    // The second is refused: nothing more is sent, the pending ghosts go, the reason shows.
+    await act(async () =>
+      open[1]?.settle({ outcome: "refused", message: "You cannot build there." }),
+    );
+    expect(open).toHaveLength(2);
+    expect($(".mod-buildbar").getAttribute("data-pending")).toBe("0");
+    expect($('[role="status"]').textContent).toBe("You cannot build there.");
+  });
+
+  it("a full line is sent in line order from the planned slots: 3, 3, 1, 1", async () => {
+    const rig = createRig(1);
+    const at = standBeforeRun(rig, 4);
+    const me = rig.state.players[rig.ids[0] as string] as { inv: unknown[] };
+    me.inv[1] = { item: "belt", n: 2 };
+    me.inv[3] = { item: "belt", n: 2 };
+    const m = mount(1, { rig });
+    click(slot(3));
+    m.pump();
+    drag(1, [over(rig, { x: at.x + 2, y: at.y }), over(rig, { x: at.x + 5, y: at.y })]);
+    m.pump();
+    await act(async () => {
+      $(".mod-confirm").click();
+    });
+    await act(async () => {});
+    expect(m.act.mock.calls.map(([a]) => a)).toEqual([
+      { type: "place", slot: 3, item: "belt", x: at.x + 2, y: at.y, rot: 0 },
+      { type: "place", slot: 3, item: "belt", x: at.x + 3, y: at.y, rot: 0 },
+      { type: "place", slot: 1, item: "belt", x: at.x + 4, y: at.y, rot: 0 },
+      { type: "place", slot: 1, item: "belt", x: at.x + 5, y: at.y, rot: 0 },
+    ]);
+  });
+
+  it("a mouse: the ghost follows the pointer, R turns it, a click places it", () => {
+    const rig = createRig(1);
+    const at = standBeforeRun(rig, 4);
+    rig.give(0, "belt", 5);
+    const m = mount(1, { rig });
+    click(slot(0));
+    m.pump();
+    const canvas = $(".mod-canvas");
+    const mouse = (type: string, p: { x: number; y: number }, buttons = 0) =>
+      act(() => {
+        canvas.dispatchEvent(
+          new PointerEvent(type, {
+            pointerId: 5,
+            pointerType: "mouse",
+            button: 0,
+            buttons,
+            clientX: p.x,
+            clientY: p.y,
+            bubbles: true,
+            cancelable: true,
+          }),
+        );
+      });
+    const spot = over(rig, { x: at.x + 4, y: at.y });
+    mouse("pointermove", spot);
+    key("KeyR");
+    m.pump();
+    mouse("pointerdown", spot, 1);
+    mouse("pointerup", spot);
+    expect(m.act).toHaveBeenCalledWith({
+      type: "place",
+      slot: 0,
+      item: "belt",
+      x: at.x + 4,
+      y: at.y,
+      rot: 1,
+    });
+  });
+
+  it("a chest is held like a belt: Place chest, nothing to turn, no ore in the place", async () => {
+    const rig = createRig(1);
+    const at = standBeforeRun(rig, 4);
+    rig.give(0, "chest", 2);
+    const m = mount(1, { rig });
+    click(slot(0));
+    m.pump();
+    expect($(".mod-confirm").textContent).toBe("Place chest");
+    expect($<HTMLButtonElement>(".mod-turn").disabled).toBe(true);
+    expect(host.querySelector(".mod-ores")).toBeNull();
+    await act(async () => {
+      $(".mod-confirm").click();
+    });
+    expect(m.act).toHaveBeenCalledWith({
+      type: "place",
+      slot: 0,
+      item: "chest",
+      x: at.x + 2,
+      y: at.y,
+      rot: 0,
+    });
+  });
+
+  it("a mine over several ores: the ghost shows the default, a row picks another, the place names it", async () => {
+    const rig = createRig(1, { seed: 1 });
+    // Seed 1, tile (119, 12): three iron ore tiles and one coal tile under the 2 x 2.
+    rig.place(0, 119.5, 16.5);
+    rig.give(0, "mine", 1);
+    const m = mount(1, { rig });
+    click(slot(0));
+    m.pump();
+    const canvas = $(".mod-canvas");
+    const spot = over(rig, { x: 119, y: 12 });
+    pointer(canvas, "pointerdown", 4, spot.x, spot.y);
+    pointer(canvas, "pointerup", 4, spot.x, spot.y);
+    m.pump();
+    const rows = () => [...host.querySelectorAll<HTMLElement>(".mod-ore")];
+    expect(rows().map(oreRow)).toEqual(["Iron ore 3", "Coal 1"]);
+    expect(rows().map((r) => r.getAttribute("aria-pressed"))).toEqual(["true", "false"]);
+    click(rows()[1] as HTMLElement);
+    m.pump();
+    expect(rows().map((r) => r.getAttribute("aria-pressed"))).toEqual(["false", "true"]);
+    await act(async () => {
+      $(".mod-confirm").click();
+    });
+    expect(m.act).toHaveBeenCalledWith({
+      type: "place",
+      slot: 0,
+      item: "mine",
+      x: 119,
+      y: 12,
+      rot: 0,
+      ore: "coal",
+    });
+  });
+
+  it("a mine over one kind of ore has no picker but still names its ore", async () => {
+    const rig = createRig(1);
+    const spot = must(rig.mineSpot("iron-ore", 4));
+    rig.place(0, spot.x + 0.5, spot.y + 4.5);
+    rig.give(0, "mine", 1);
+    const m = mount(1, { rig });
+    click(slot(0));
+    m.pump();
+    const canvas = $(".mod-canvas");
+    const at = over(rig, spot);
+    pointer(canvas, "pointerdown", 4, at.x, at.y);
+    pointer(canvas, "pointerup", 4, at.x, at.y);
+    m.pump();
+    expect(host.querySelector(".mod-ores")).toBeNull();
+    await act(async () => {
+      $(".mod-confirm").click();
+    });
+    expect(m.act).toHaveBeenCalledWith(expect.objectContaining({ type: "place", ore: "iron-ore" }));
+  });
+});
+
+describe("Board: selling and removing (1B)", () => {
+  it("a tap on the pit with a stack held sells the stack", () => {
+    const rig = createRig(1);
+    rig.give(0, "wood", 5);
+    const c = pitCentre(rig.state.settings.side);
+    const m = mount(1, { rig });
+    const canvas = $(".mod-canvas");
+    const at = over(rig, { x: c, y: c });
+    // Nothing held: the tap does nothing.
+    pointer(canvas, "pointerdown", 1, at.x, at.y);
+    pointer(canvas, "pointerup", 1, at.x, at.y);
+    expect(m.act).not.toHaveBeenCalled();
+    click(slot(0));
+    pointer(canvas, "pointerdown", 2, at.x, at.y);
+    pointer(canvas, "pointerup", 2, at.x, at.y);
+    expect(m.act).toHaveBeenCalledWith({ type: "sell", slot: 0 });
+  });
+
+  const belt = (rig: Rig) => {
+    const at = standBeforeRun(rig, 1);
+    const tile = { x: at.x + 2, y: at.y };
+    rig.put("belt", tile.x, tile.y, 0);
+    return tile;
+  };
+  const holdOn = (rig: Rig, tile: { x: number; y: number }) => {
+    const canvas = $(".mod-canvas");
+    const at = over(rig, tile);
+    pointer(canvas, "pointerdown", 7, at.x, at.y);
+    act(() => vi.advanceTimersByTime(TAP_MS + 20));
+    pointer(canvas, "pointerup", 7, at.x, at.y);
+  };
+
+  const optionLabels = (): string[] =>
+    [...host.querySelectorAll<HTMLElement>(".mod-opts > button")].map((b) => b.textContent ?? "");
+  const option = (text: string): HTMLElement => {
+    const el = [...host.querySelectorAll<HTMLElement>(".mod-opts button")].find((b) =>
+      b.textContent?.startsWith(text),
+    );
+    if (!el) throw new Error(`no option ${text}`);
+    return el;
+  };
+
+  it("a still hold on a building opens its options; a tap outside closes it, Remove sends the action", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const rig = createRig(1);
+    const tile = belt(rig);
+    const m = mount(1, { rig });
+    holdOn(rig, tile);
+    expect(optionLabels()).toEqual(["Grab all items", "Remove"]);
+    expect(m.act).not.toHaveBeenCalled();
+    // The menu opens beside the held point and stays on the screen.
+    const menu = $(".mod-opts");
+    expect(Number.parseFloat(menu.style.left)).toBeGreaterThanOrEqual(8);
+    expect(Number.parseFloat(menu.style.left) + 200).toBeLessThanOrEqual(W - 8);
+    // The chat button would sit over it: hidden while it is up.
+    expect(chatHidden()).toBe(true);
+    click($(".mod-opts-scrim"));
+    expect(host.querySelector(".mod-opts")).toBeNull();
+    expect(chatHidden()).toBe(false);
+    expect(m.act).not.toHaveBeenCalled();
+    holdOn(rig, tile);
+    key("Escape");
+    expect(host.querySelector(".mod-opts")).toBeNull();
+    holdOn(rig, tile);
+    click(option("Remove"));
+    expect(m.act).toHaveBeenCalledWith({ type: "remove", x: tile.x, y: tile.y });
+    expect(host.querySelector(".mod-opts")).toBeNull();
+  });
+
+  it("Grab all items sends a grab, for a belt, a mine and a chest alike", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const rig = createRig(1);
+    const tile = belt(rig);
+    const m = mount(1, { rig });
+    holdOn(rig, tile);
+    click(option("Grab all items"));
+    expect(m.act).toHaveBeenLastCalledWith({ type: "grab", x: tile.x, y: tile.y });
+    expect(host.querySelector(".mod-opts")).toBeNull();
+    // A chest holds items too: the same entry, no ore line.
+    rig.put("chest", tile.x + 1, tile.y, 0);
+    m.pump();
+    holdOn(rig, { x: tile.x + 1, y: tile.y });
+    expect(optionLabels()).toEqual(["Grab all items", "Remove"]);
+    click(option("Grab all items"));
+    expect(m.act).toHaveBeenLastCalledWith({ type: "grab", x: tile.x + 1, y: tile.y });
+  });
+
+  it("no longer asks about, or warns of, contents that would be lost", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const rig = createRig(1);
+    const tile = belt(rig);
+    rig.fill(tile.x, tile.y, [["iron-ore", 4]]);
+    for (let i = 0; i < 15; i++) rig.give(0, "wood", 20);
+    mount(1, { rig });
+    holdOn(rig, tile);
+    expect(host.querySelector(".mod-remove")).toBeNull();
+    expect($(".mod-opts").textContent).not.toContain("lost");
+  });
+
+  it("a mine's options name its ore and, with several kinds under it, list them", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const rig = createRig(1, { seed: 1 });
+    // Three iron ore tiles and one coal tile lie under this 2 x 2 in seed 1.
+    rig.place(0, 119.5, 16.5);
+    rig.put("mine", 119, 12, 0);
+    const m = mount(1, { rig });
+    holdOn(rig, { x: 119, y: 12 });
+    expect(optionLabels()).toEqual(["Grab all items", "Mine: Iron ore▸", "Remove"]);
+    expect(host.querySelector(".mod-opts-ores")).toBeNull();
+    click(option("Mine: Iron ore"));
+    const rows = [...host.querySelectorAll<HTMLElement>(".mod-opts-ore")];
+    expect(rows.map(oreRow)).toEqual(["Iron ore 3", "Coal 1"]);
+    expect(rows.map((r) => r.getAttribute("aria-pressed"))).toEqual(["true", "false"]);
+    click(rows[1] as HTMLElement);
+    expect(m.act).toHaveBeenCalledWith({ type: "setMineOre", x: 119, y: 12, ore: "coal" });
+    expect(host.querySelector(".mod-opts")).toBeNull();
+  });
+
+  it("a mine over one kind of ore shows it without a list", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const rig = createRig(1);
+    const spot = must(rig.mineSpot("iron-ore", 4));
+    rig.place(0, spot.x + 0.5, spot.y + 4.5);
+    rig.put("mine", spot.x, spot.y, 0);
+    mount(1, { rig });
+    holdOn(rig, spot);
+    expect(optionLabels()[1]).toBe("Mine: Iron ore");
+    expect($<HTMLButtonElement>(".mod-opts button:nth-child(2)").disabled).toBe(true);
+  });
+
+  it("a tap or a short touch on a building asks nothing", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const rig = createRig(1);
+    const tile = belt(rig);
+    const m = mount(1, { rig });
+    const canvas = $(".mod-canvas");
+    const at = over(rig, tile);
+    pointer(canvas, "pointerdown", 7, at.x, at.y);
+    act(() => vi.advanceTimersByTime(200));
+    pointer(canvas, "pointerup", 7, at.x, at.y);
+    act(() => vi.advanceTimersByTime(600));
+    expect(host.querySelector(".mod-remove")).toBeNull();
+    expect(m.act).not.toHaveBeenCalled();
+  });
+
+  it("a right-click opens the same options menu instead of removing at once", () => {
+    const rig = createRig(1);
+    const tile = belt(rig);
+    const m = mount(1, { rig });
+    const at = over(rig, tile);
+    act(() => {
+      $(".mod-canvas").dispatchEvent(
+        new MouseEvent("contextmenu", {
+          clientX: at.x,
+          clientY: at.y,
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+    });
+    expect(optionLabels()).toEqual(["Grab all items", "Remove"]);
+    expect(m.act).not.toHaveBeenCalled();
+    click(option("Remove"));
+    expect(m.act).toHaveBeenCalledWith({ type: "remove", x: tile.x, y: tile.y });
+  });
+});
+
+describe("Board: a day that is over, and the end of the round (1B)", () => {
+  it("covers the board with the day-end screen and sends nothing from the controls", () => {
+    const rig = createRig(1);
+    rig.state.phase = "shift";
+    rig.state.earned = rig.state.quota;
+    const m = mount(1, { rig });
+    expect(host.querySelector(".mod-hud")).toBeNull();
+    expect(host.querySelector('[data-step="splash"]')).not.toBeNull();
+    key("KeyW");
+    expect(m.setControls).not.toHaveBeenCalled();
+  });
+
+  it("hides the floating chat button during the day end (the report has the chat inline)", () => {
+    const rig = createRig(1);
+    rig.state.phase = "shift";
+    rig.state.earned = rig.state.quota;
+    mount(1, { rig });
+    expect(chatHidden()).toBe(true);
+  });
+
+  it("shows the game-over slip with the day, the money and the days survived", () => {
+    const rig = createRig(1);
+    rig.state.phase = "over";
+    rig.state.finished = true;
+    rig.state.day = 3;
+    rig.state.money = 12_345;
+    mount(1, { rig, phase: "ended" });
+    expect($(".gameover h2").textContent).toBe("Quota missed on day 3");
+    expect($(".gameover").textContent).toContain("Money in total: $12,345");
+    expect($(".gameover").textContent).toContain("Days survived: 2");
+    expect($(".gameover button").textContent).toBe("Back to lobby");
   });
 });

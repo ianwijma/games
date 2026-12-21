@@ -7,8 +7,9 @@
  * so name labels and tap picking see the same frame.
  */
 import { H } from "../art/draw";
+import { beltPoint, CHEST_TOP } from "../art/factory";
 import { POSE_FRAMES, POSE_IDLE, swingPose, walkPose } from "../art/figure";
-import type { Sprite, Sprites, TreeKind } from "../art/sprites";
+import { BELT_FRAMES, type Sprite, type Sprites, type TreeKind } from "../art/sprites";
 import {
   GROUND_BACK,
   type GroundSpec,
@@ -18,11 +19,44 @@ import {
 } from "../art/terrain";
 import type { OreKind } from "../art/things";
 import { GROUND, MOUNTAIN, WATER } from "../gen";
-import { TUNING } from "../tuning";
-import type { WorldView } from "../world";
+import type { ItemId } from "../items";
+import { BELT_TICKS_PER_TILE, TUNING } from "../tuning";
+import type { BuildingKind, Rot } from "../types";
+import { locate, type WorldView } from "../world";
 import { toScreen, toTile, type View } from "./geometry";
 import type { Pickable, PickKind } from "./pick";
+import { beltFrom, buildingsIn, NO_PICTURES, type Pictures, pictureKey } from "./scene";
 import { createTileReader, type TileView } from "./terrain";
+
+/** One tile of a ghost or of a belt not yet accepted, as the renderer draws it. */
+export interface GhostDraw {
+  kind: BuildingKind;
+  x: number;
+  y: number;
+  rot: Rot;
+  from: Rot | null;
+  /** Green when it can be built, red when not; null for a pending ghost (neutral). */
+  ok: boolean | null;
+  /** A mine's ore as it will be built: the ghost wears its icon and name. */
+  ore?: { item: ItemId; name: string };
+}
+
+/** What the board adds to a frame beyond the world itself. */
+export interface Extras {
+  /** The belt and mine pictures the host's events keep. */
+  pictures: Pictures;
+  /** Ghosts on top of everything: the one being placed, then the belts waiting for a verdict. */
+  ghosts: readonly GhostDraw[];
+  /** Seat colours by player id, for the mark on each mine. */
+  colourOf(id: string): string | null;
+}
+
+export const NO_EXTRAS: Extras = { pictures: NO_PICTURES, ghosts: [], colourOf: () => null };
+
+/** A belt's surface moves one tile in this many ms: as fast as it carries items and players (d159). */
+const BELT_LOOP_MS = 1000 / TUNING.beltTilesPerSec;
+/** Where the item being drawn is on its tile; reused so a frame allocates nothing for it. */
+const itemAt: [number, number] = [0, 0];
 
 /** A player as the renderer needs them. */
 export interface ScenePlayer {
@@ -166,7 +200,13 @@ export interface Renderer {
   /** Fits the canvas to its box; returns the size in CSS px. */
   resize(): { w: number; h: number };
   /** `now` is the animation clock in ms; it defaults to the page's clock. */
-  draw(world: WorldView, view: View, players: readonly ScenePlayer[], now?: number): Frame;
+  draw(
+    world: WorldView,
+    view: View,
+    players: readonly ScenePlayer[],
+    now?: number,
+    extras?: Extras,
+  ): Frame;
   /** What the last frame drew that a tap can land on, back to front. */
   pickables(): readonly Pickable[];
 }
@@ -192,11 +232,120 @@ interface Item {
   sy: number;
   zs: number;
   tall: boolean;
-  kind: PickKind | "player";
+  kind: PickKind | "player" | "item";
   tx: number;
   ty: number;
   /** Index into the players, for "player". */
   who: number;
+}
+
+const GHOST_GREEN = "rgba(90, 220, 130, 0.55)";
+const GHOST_RED = "rgba(255, 72, 60, 0.6)";
+const GHOST_NEUTRAL = "rgba(242, 239, 230, 0.22)";
+
+/** A ghost: its tiles tinted green or red (neutral when waiting for a verdict), the building half clear over them. */
+function drawGhost(
+  c: CanvasRenderingContext2D,
+  g: GhostDraw,
+  view: View,
+  sprites: Sprites,
+  frame: number,
+): void {
+  const size = g.kind === "mine" ? 2 : 1;
+  const a = toScreen(view, g.x, g.y);
+  const b = toScreen(view, g.x + size, g.y);
+  const d = toScreen(view, g.x + size, g.y + size);
+  const e = toScreen(view, g.x, g.y + size);
+  c.beginPath();
+  c.moveTo(a.x, a.y);
+  c.lineTo(b.x, b.y);
+  c.lineTo(d.x, d.y);
+  c.lineTo(e.x, e.y);
+  c.closePath();
+  c.fillStyle = g.ok === null ? GHOST_NEUTRAL : g.ok ? GHOST_GREEN : GHOST_RED;
+  c.fill();
+  c.lineWidth = 3;
+  c.strokeStyle = g.ok === null ? "rgba(242,239,230,0.6)" : g.ok ? "#7ce8a0" : "#ff6a5c";
+  c.stroke();
+  c.globalAlpha = g.ok === null ? 0.55 : 0.85;
+  const parts =
+    g.kind === "mine"
+      ? [sprites.mine(g.rot)]
+      : g.kind === "chest"
+        ? [sprites.chest()]
+        : [sprites.beltBase(g.rot, g.from), sprites.beltTop(g.rot, g.from, frame)];
+  for (const s of parts) if (s) putSprite(c, s, a.x, a.y, view.zoom);
+  c.globalAlpha = 1;
+  if (g.kind === "mine" && g.ore) drawOreTag(c, view, sprites, g.x + 1, g.y + 1, g.ore);
+}
+
+/** The ore a mine ghost will take: a dark pill over it with the ore's icon and name. */
+function drawOreTag(
+  c: CanvasRenderingContext2D,
+  view: View,
+  sprites: Sprites,
+  x: number,
+  y: number,
+  ore: { item: ItemId; name: string },
+): void {
+  const z = view.zoom;
+  const at = toScreen(view, x, y, 92);
+  c.font = `800 ${Math.round(13 * z)}px system-ui, sans-serif`;
+  const textW = c.measureText(ore.name).width;
+  const w = textW + 40 * z;
+  const h = 26 * z;
+  c.fillStyle = "rgba(12,11,10,0.92)";
+  c.beginPath();
+  c.roundRect(at.x - w / 2, at.y - h / 2, w, h, h / 2);
+  c.fill();
+  c.lineWidth = 2;
+  c.strokeStyle = "#ffd36a";
+  c.stroke();
+  const icon = sprites.beltItem(ore.item);
+  if (icon) putSprite(c, icon, at.x - w / 2 + 15 * z, at.y + 9 * z, z * 0.95);
+  c.fillStyle = "#ffd36a";
+  c.textAlign = "left";
+  c.textBaseline = "middle";
+  c.fillText(ore.name, at.x - w / 2 + 29 * z, at.y + 1);
+}
+
+function putSprite(c: CanvasRenderingContext2D, s: Sprite, sx: number, sy: number, zs: number) {
+  c.drawImage(s.canvas, sx - s.ax * zs, sy - s.ay * zs, s.w * zs, s.h * zs);
+}
+
+/** A small mark over a tile: a dot in a player's colour, or a short word on a dark pill. */
+function drawBadge(
+  c: CanvasRenderingContext2D,
+  view: View,
+  b: { x: number; y: number; text: string; colour: string; lift?: number },
+): void {
+  const at = toScreen(view, b.x, b.y);
+  const z = view.zoom;
+  if (b.text === "") {
+    c.beginPath();
+    c.arc(at.x, at.y, 5 * z, 0, Math.PI * 2);
+    c.fillStyle = b.colour;
+    c.fill();
+    c.lineWidth = 2;
+    c.strokeStyle = "rgba(12,11,10,0.9)";
+    c.stroke();
+    return;
+  }
+  const top = toScreen(view, b.x, b.y, b.lift ?? 74);
+  c.font = `800 ${Math.round(13 * z)}px system-ui, sans-serif`;
+  const w = c.measureText(b.text).width + 14 * z;
+  const h = 20 * z;
+  c.fillStyle = "rgba(12,11,10,0.9)";
+  c.beginPath();
+  c.roundRect(top.x - w / 2, top.y - h / 2, w, h, h / 2);
+  c.fill();
+  c.lineWidth = 2;
+  c.strokeStyle = b.colour;
+  c.stroke();
+  c.fillStyle = b.colour;
+  c.textAlign = "center";
+  c.textBaseline = "middle";
+  c.fillText(b.text, top.x, top.y + 1);
 }
 
 export function createRenderer(canvas: HTMLCanvasElement, sprites: Sprites): Renderer {
@@ -253,6 +402,7 @@ export function createRenderer(canvas: HTMLCanvasElement, sprites: Sprites): Ren
     view: View,
     players: readonly ScenePlayer[],
     now: number = typeof performance !== "undefined" ? performance.now() : 0,
+    extras: Extras = NO_EXTRAS,
   ): Frame {
     reader.begin(world);
     const z = view.zoom;
@@ -294,6 +444,19 @@ export function createRenderer(canvas: HTMLCanvasElement, sprites: Sprites): Ren
 
     const pitSide = 3;
     const pitCorner = reader.pit;
+
+    // The buildings that can touch the screen, and the tiles they cover.
+    const side = world.settings.side;
+    const buildings = buildingsIn(world, x0 - 2, y0 - 2, x1 + 1, y1 + 1);
+    const covered = new Set<number>();
+    for (const b of buildings) {
+      covered.add(b.y * side + b.x);
+      if (b.kind === "mine") {
+        covered.add(b.y * side + b.x + 1);
+        covered.add((b.y + 1) * side + b.x);
+        covered.add((b.y + 1) * side + b.x + 1);
+      }
+    }
 
     for (let y = y0; y <= y1; y++) {
       for (let x = x0; x <= x1; x++) {
@@ -353,6 +516,8 @@ export function createRenderer(canvas: HTMLCanvasElement, sprites: Sprites): Ren
         groundSpec.speck = Math.floor(H(x, y, 19) * 4);
         const s = sprites.ground(groundSpec);
         if (c && s) put(c, s, o.x, o.y, z);
+        // Nothing grows through a building: its own picture covers the tile.
+        if (covered.has(y * side + x)) continue;
         if (tile.ore > 0 && H(x, y, 11) < 0.5) {
           const jx = (H(x, y, 12) - 0.5) * 0.5;
           const jy = (H(x, y, 13) - 0.5) * 0.5;
@@ -374,6 +539,91 @@ export function createRenderer(canvas: HTMLCanvasElement, sprites: Sprites): Ren
             add("tree", k, 1, x, sprites.tree(kindOf), at, z * size, true, x, y);
           }
         }
+      }
+    }
+
+    // Buildings. Mine shadows and every belt lie on the ground, all beds first and then all tops, so
+    // neighbours join cleanly; mines and the items on belts stand up and are sorted with the rest.
+    const frame = Math.floor(now / (BELT_LOOP_MS / BELT_FRAMES)) % BELT_FRAMES;
+    const belts: { x: number; y: number; k: string; i: number; rot: Rot; from: Rot | null }[] = [];
+    const badges: { x: number; y: number; text: string; colour: string; lift?: number }[] = [];
+    for (const b of buildings) {
+      const at = toScreen(view, b.x, b.y);
+      if (b.kind === "belt") {
+        if (at.x < -60 * z || at.x > view.w + 60 * z || at.y < -40 * z || at.y > view.h + 60 * z) {
+          continue;
+        }
+        const { key, index } = locate(b.x, b.y);
+        belts.push({ x: b.x, y: b.y, k: key, i: index, rot: b.rot, from: beltFrom(world, b) });
+        continue;
+      }
+      if (b.kind === "chest") {
+        if (at.x < -60 * z || at.x > view.w + 60 * z || at.y < -70 * z || at.y > view.h + 60 * z) {
+          continue;
+        }
+        const shadow = sprites.chestShadow();
+        if (c && shadow) put(c, shadow, at.x, at.y, z);
+        const { key, index } = locate(b.x, b.y);
+        add("chest", b.x + b.y + 1, 1, b.x, sprites.chest(), at, z, true, b.x, b.y);
+        if (extras.pictures.chests.get(pictureKey(key, index)) === true) {
+          badges.push({
+            x: b.x + 0.5,
+            y: b.y + 0.5,
+            text: "Full",
+            colour: "#ffd36a",
+            lift: CHEST_TOP + 14,
+          });
+        }
+        continue;
+      }
+      if (at.x < -90 * z || at.x > view.w + 90 * z || at.y < -90 * z || at.y > view.h + 140 * z) {
+        continue;
+      }
+      const shadow = sprites.mineShadow();
+      if (c && shadow) put(c, shadow, at.x, at.y, z);
+      const { key, index } = locate(b.x, b.y);
+      const status = extras.pictures.mines.get(pictureKey(key, index));
+      add("mine", b.x + b.y + 2, 1, b.x, sprites.mine(b.rot), at, z, true, b.x, b.y);
+      const mark = extras.colourOf(b.by);
+      if (mark) badges.push({ x: b.x + 2, y: b.y + 2, text: "", colour: mark });
+      if (status === "waiting" || status === "empty") {
+        badges.push({
+          x: b.x + 1,
+          y: b.y + 1,
+          text: status === "empty" ? "Empty" : "Full",
+          colour: status === "empty" ? "#9a948a" : "#ffd36a",
+        });
+      }
+    }
+    if (c) {
+      for (const t of belts) {
+        const s = sprites.beltBase(t.rot, t.from);
+        if (s) {
+          const at = toScreen(view, t.x, t.y);
+          put(c, s, at.x, at.y, z);
+        }
+      }
+      for (const t of belts) {
+        const s = sprites.beltTop(t.rot, t.from, frame);
+        if (s) {
+          const at = toScreen(view, t.x, t.y);
+          put(c, s, at.x, at.y, z);
+        }
+      }
+    }
+    // Every item of every belt, where the simulation has it between two steps (it glides at the
+    // belt's speed); on a turn it follows the belt's arc.
+    const sim = extras.pictures.belts;
+    for (const t of belts) {
+      const q = sim.tile(t.k, t.i);
+      if (!q) continue;
+      for (let n = 0; n < q.length; n++) {
+        const e = q[n] as (typeof q)[number];
+        const s = sprites.beltItem(e[0]);
+        beltPoint(t.rot, t.from, sim.drawPos(e) / BELT_TICKS_PER_TILE, itemAt);
+        const px = t.x + itemAt[0];
+        const py = t.y + itemAt[1];
+        add("item", px + py, 1, px, s, toScreen(view, px, py, 5), z, false, t.x, t.y);
       }
     }
 
@@ -492,7 +742,7 @@ export function createRenderer(canvas: HTMLCanvasElement, sprites: Sprites): Ren
     for (const it of items) {
       if (!it.sprite) continue;
       if (c) put(c, it.sprite, it.sx, it.sy, it.zs);
-      if (it.kind !== "player") {
+      if (it.kind !== "player" && it.kind !== "item") {
         let p = pool[used++];
         if (!p) {
           p = { kind: it.kind, tx: 0, ty: 0, x: 0, y: 0, zs: 1, sprite: it.sprite };
@@ -507,6 +757,11 @@ export function createRenderer(canvas: HTMLCanvasElement, sprites: Sprites): Ren
         p.sprite = it.sprite;
         picks.push(p);
       }
+    }
+
+    if (c) {
+      for (const g of extras.ghosts) drawGhost(c, g, view, sprites, frame);
+      for (const b of badges) drawBadge(c, view, b);
     }
 
     const labels: Label[] = [];

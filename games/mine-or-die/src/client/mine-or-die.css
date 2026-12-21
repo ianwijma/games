@@ -189,6 +189,14 @@ html.mod-noscroll body {
   white-space: nowrap;
   pointer-events: none;
   animation: mod-tip 1.5s linear both;
+  display: flex;
+  align-items: baseline;
+  gap: 20px;
+}
+
+/* Name and count on the left; the unit price on the right. */
+.mod-tip-worth {
+  font-variant-numeric: tabular-nums;
 }
 
 @keyframes mod-tip {
@@ -567,6 +575,7 @@ html.mod-noscroll body {
 }
 
 .mod-chip[data-waiting] .mod-bar i {
+  /* biome-ignore lint/complexity/noImportantStyles: beats the bar's inline width */
   width: 100% !important;
   background: repeating-linear-gradient(135deg, #ffb020 0 5px, #8a5a00 5px 10px);
 }
@@ -646,13 +655,27 @@ html.mod-noscroll body {
 
 .mod-recipe-text {
   display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
   min-width: 0;
 }
 
+/* The name and time on the left; what one craft is worth and gains, on the right. */
 .mod-recipe-name {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
   font-size: 16px;
   font-weight: 800;
+}
+
+.mod-worth {
+  flex: none;
+  font-size: 14px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .mod-time {
@@ -689,6 +712,14 @@ html.mod-noscroll body {
   width: 20px;
   height: 20px;
   font-size: 12px;
+}
+
+/* The price lists (slip and menu): never inside a recipe, so the order against it is free. */
+.mod-prices .mod-icon,
+.mod-prices .mod-glyph {
+  width: 32px;
+  height: 32px;
+  font-size: 14px;
 }
 
 .mod-need-n {
@@ -796,17 +827,570 @@ html.mod-noscroll body {
      it at the bottom above a lift, so this needs !important). Only while Mine or Die is on screen.
      It lies outside `.mod`, so the numbers are written out: 48 px button, 8 px gap, 64 px hotbar. */
   .rt-board:has(.mod) .chat-fab {
+    /* biome-ignore lint/complexity/noImportantStyles: beats the shell's inline position */
     right: calc(max(8px, env(safe-area-inset-right)) + 48px + 8px) !important;
+    /* biome-ignore lint/complexity/noImportantStyles: beats the shell's inline position */
     bottom: calc(env(safe-area-inset-bottom, 0px) + (64px - 48px) / 2) !important;
   }
 
   /* The peek sits just above that button: same right edge, 8 px over its top (8 + 48 + 8 px from
      the bottom, plus the safe area). Its slot may carry an inline lift, so this needs !important too. */
   .rt-board:has(.mod) .chat-peek-slot {
+    /* biome-ignore lint/complexity/noImportantStyles: beats the slot's inline lift */
     right: calc(max(8px, env(safe-area-inset-right)) + 48px + 8px) !important;
+    /* biome-ignore lint/complexity/noImportantStyles: beats the slot's inline lift */
     top: auto !important;
+    /* biome-ignore lint/complexity/noImportantStyles: beats the slot's inline lift */
     bottom: calc(env(safe-area-inset-bottom, 0px) + (64px - 48px) / 2 + 48px + 8px) !important;
   }
+}
+
+/*
+ * 1B: the HUD, the menu, the price slip, the build buttons, the remove confirm, the day-end cover
+ * and the game-over slip. The same plates and ink as the inventory sheet; every tap target is at
+ * least 44 px and every text at least 14 px.
+ */
+.mod-hud {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 12;
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  padding: max(8px, env(safe-area-inset-top, 0px)) max(8px, env(safe-area-inset-right, 0px)) 0
+    max(8px, env(safe-area-inset-left, 0px));
+  pointer-events: none;
+}
+
+.mod-tile {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1px;
+  padding: 4px 6px;
+  border: 2px solid var(--mod-plate-edge);
+  border-radius: 8px;
+  background: rgb(35 37 43 / 0.94);
+  pointer-events: auto;
+}
+
+/* The quota's "6,400 / 10,000" is the longest line; the day's clock the shortest. */
+.mod-tile:nth-child(1) {
+  flex: 1.05 1 0;
+}
+
+.mod-tile:nth-child(2) {
+  flex: 1.75 1 0;
+}
+
+.mod-tile:nth-child(3) {
+  flex: 0.85 1 0;
+}
+
+.mod-tile-label {
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 16px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  opacity: 0.72;
+}
+
+.mod-tile-value {
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 24px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+
+.mod-quota {
+  display: block;
+  height: 6px;
+  margin-top: 2px;
+  border-radius: 3px;
+  background: rgb(0 0 0 / 0.55);
+  overflow: hidden;
+}
+
+.mod-quota-fill {
+  display: block;
+  height: 100%;
+  background: #ffd36a;
+}
+
+.mod-tile[data-hit] .mod-quota-fill {
+  background: #7ce8a0;
+}
+
+.mod-menubtn {
+  flex: none;
+  width: 44px;
+  min-height: 44px;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--mod-plate-edge);
+  border-radius: 8px;
+  background: rgb(35 37 43 / 0.94);
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.mod-menubtn[data-open] {
+  border-color: var(--mod-ink);
+}
+
+/* The menu: under the HUD, as tall as the room allows, scrolling inside itself. */
+.mod-menu {
+  position: absolute;
+  z-index: 14;
+  top: calc(max(8px, env(safe-area-inset-top, 0px)) + 62px);
+  left: 0;
+  right: 0;
+  margin: 0 auto;
+  width: min(420px, calc(100% - 16px));
+  max-height: calc(
+    100% -
+    max(8px, env(safe-area-inset-top, 0px)) -
+    62px -
+    var(--mod-hotbar) -
+    env(safe-area-inset-bottom, 0px) -
+    16px
+  );
+  display: flex;
+  flex-direction: column;
+  background: var(--mod-panel);
+  border: 2px solid var(--mod-panel-edge);
+  border-radius: 12px;
+}
+
+.mod-menu-scroll {
+  min-height: 0;
+  padding: 4px 12px 12px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+
+.mod-section h3 {
+  margin: 12px 0 6px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  opacity: 0.72;
+}
+
+.mod-menu .mod-caption {
+  height: auto;
+  margin-top: 6px;
+  white-space: normal;
+}
+
+.mod-seed {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+/* The five day lengths stand in one row, even at 390 px. */
+.mod-chips-row {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.mod-choice {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 2px;
+  border: 2px solid var(--mod-plate-edge);
+  border-radius: 8px;
+  background: var(--mod-plate);
+  font-size: 14px;
+  white-space: nowrap;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.mod-choice[aria-pressed="true"] {
+  background: repeating-linear-gradient(135deg, #30333b 0 6px, #2a2d34 6px 12px);
+  border-color: var(--mod-ink);
+}
+
+.mod-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Item and name on the left, the price on the right. */
+.mod-prices {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mod-prices li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  border-bottom: 1px solid var(--mod-plate-edge);
+}
+
+.mod-prices li:last-child {
+  border-bottom: 0;
+}
+
+.mod-price-name {
+  flex: 1 1 auto;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.mod-price {
+  font-size: 16px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The slip at a day's start: dark plate, centred under the HUD, goes by itself or on a tap. */
+.mod-slip {
+  position: absolute;
+  z-index: 13;
+  top: calc(max(8px, env(safe-area-inset-top, 0px)) + 70px);
+  left: 50%;
+  translate: -50% 0;
+  width: min(320px, calc(100% - 32px));
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 14px 8px;
+  border: 2px solid var(--mod-ink);
+  border-radius: 12px;
+  background: rgb(31 33 38 / 0.97);
+  text-align: left;
+  cursor: pointer;
+}
+
+.mod-slip-title {
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.mod-slip-hint {
+  font-size: 14px;
+  font-weight: 700;
+  text-align: center;
+  opacity: 0.6;
+}
+
+/* The turn and confirm buttons, above the hotbar (and the inventory button's row). */
+.mod-buildbar {
+  align-self: center;
+  display: flex;
+  gap: 8px;
+  margin-bottom: 8px;
+  pointer-events: auto;
+}
+
+.mod-turn,
+.mod-cancelbtn {
+  min-width: 72px;
+  min-height: 52px;
+  padding: 0 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 2px solid var(--mod-plate-edge);
+  border-radius: 10px;
+  background: var(--mod-plate);
+  font-size: 16px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+/* `.mod button` sets the colour to inherit; the primary button's dark ink must win over it. */
+.mod .mod-confirm {
+  min-height: 52px;
+  padding: 0 20px;
+  border: 2px solid var(--mod-ink);
+  border-radius: 10px;
+  background: var(--mod-ink);
+  color: #1a1816;
+  font-size: 18px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.mod .mod-confirm[data-muted] {
+  border-style: dashed;
+  background: #4a4741;
+  color: var(--mod-ink);
+}
+
+.mod-confirm:disabled,
+.mod-turn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* The ore picker over Turn and Place: one button per ore kind under the mine ghost. */
+.mod-ores {
+  align-self: center;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  max-width: calc(100% - 16px);
+  margin: 0 0 8px;
+  padding: 0;
+  min-width: 0;
+  border: 0;
+  pointer-events: auto;
+}
+
+.mod-ore,
+.mod-opts-ore {
+  min-height: 44px;
+  padding: 0 10px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border: 2px solid var(--mod-plate-edge);
+  border-radius: 10px;
+  background: var(--mod-plate);
+  font-size: 15px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+/* The chosen kind: the light edge and the stripes of the other pressed buttons, never colour alone. */
+.mod-ore[aria-pressed="true"],
+.mod-opts-ore[aria-pressed="true"] {
+  border-color: var(--mod-ink);
+  background: repeating-linear-gradient(135deg, #30333b 0 6px, #2a2d34 6px 12px);
+}
+
+.mod-ore-n {
+  padding: 1px 7px;
+  border-radius: 9px;
+  background: #15161a;
+  font-size: 13px;
+  text-align: center;
+}
+
+/* The options menu of a building: a small dark panel near it, over a scrim that closes it. */
+.mod-opts-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 15;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: default;
+}
+
+.mod-opts {
+  position: absolute;
+  z-index: 16;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 2px solid var(--mod-panel-edge);
+  border-radius: 12px;
+  background: var(--mod-panel);
+  box-shadow: 0 6px 0 rgb(0 0 0 / 0.35);
+}
+
+.mod-opts-btn {
+  width: 100%;
+  min-height: 48px;
+  padding: 0 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border: 2px solid var(--mod-plate-edge);
+  border-radius: 8px;
+  background: var(--mod-plate);
+  font-size: 16px;
+  font-weight: 800;
+  text-align: left;
+  cursor: pointer;
+}
+
+.mod-opts-btn[data-danger] {
+  border-color: var(--mod-short);
+  color: var(--mod-short);
+}
+
+.mod-opts-btn:disabled {
+  opacity: 0.7;
+  cursor: default;
+}
+
+.mod-opts-ores {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  border: 0;
+}
+
+.mod-opts-ore {
+  width: 100%;
+  min-height: 44px;
+}
+
+.mod-opts-ore .mod-ore-name {
+  flex: 1 1 auto;
+  text-align: left;
+}
+
+/* The menu's own buttons: end the day early, world settings. Full width, 44 px or more. */
+.mod-menu-btn {
+  width: 100%;
+  min-height: 48px;
+  padding: 0 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border: 2px solid var(--mod-plate-edge);
+  border-radius: 8px;
+  background: var(--mod-plate);
+  font-size: 16px;
+  font-weight: 800;
+  text-align: left;
+  cursor: pointer;
+}
+
+.mod-menu-btn + .mod-menu-btn {
+  margin-top: 6px;
+}
+
+.mod-menu-btn[aria-pressed="true"] {
+  background: repeating-linear-gradient(135deg, #30333b 0 6px, #2a2d34 6px 12px);
+  border-color: var(--mod-ink);
+}
+
+.mod-menu-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+/* The world settings dialog: a dark modal, centred, never taller than the screen. */
+.mod-dialog {
+  width: min(420px, calc(100% - 16px));
+  max-height: calc(100% - 16px);
+  padding: 0;
+  border: 2px solid var(--mod-panel-edge);
+  border-radius: 12px;
+  background: var(--mod-panel);
+  color: var(--mod-ink);
+  overscroll-behavior: contain;
+}
+
+.mod-dialog::backdrop {
+  background: rgb(12 11 10 / 0.7);
+}
+
+.mod-dialog-box {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 20px);
+}
+
+.mod-dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 8px 0 14px;
+}
+
+.mod-dialog-head h2 {
+  margin: 0;
+  font-family: inherit;
+  font-size: 20px;
+  font-weight: 800;
+}
+
+.mod-dialog-x {
+  flex: none;
+  width: 44px;
+  min-height: 44px;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--mod-plate-edge);
+  border-radius: 8px;
+  background: var(--mod-plate);
+  cursor: pointer;
+}
+
+.mod-dialog-body {
+  min-height: 0;
+  padding: 0 14px 8px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+
+.mod-dialog .mod-caption {
+  height: auto;
+  margin-top: 6px;
+  white-space: normal;
+}
+
+.mod-dialog-foot {
+  display: flex;
+  gap: 8px;
+  padding: 8px 14px 14px;
+}
+
+.mod-dialog-foot > * {
+  flex: 1 1 0;
+}
+
+/* The game-over slip covers the day-end screen (its overlays go up to z-index 60). */
+.mod-over {
+  position: absolute;
+  inset: 0;
+  z-index: 70;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgb(12 11 10 / 0.78);
+  overflow: auto;
+}
+
+.mod-over-detail {
+  margin: 0;
 }
 
 /* chat peek */

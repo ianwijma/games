@@ -34,9 +34,10 @@ const WORTH: Record<ItemId, number> = {
   "iron-ore": 1,
   coal: 1,
   "iron-plate": 2,
-  gear: 4,
-  belt: 5,
-  mine: 25,
+  gear: 2,
+  belt: 3,
+  mine: 15,
+  chest: 4,
   "copper-ore": 1,
   stone: 1,
   sapling: 1,
@@ -86,11 +87,11 @@ function finish(rig: Rig, v0: number, cap = 3000): number {
   return ticks;
 }
 
-/** Wood for 20 planks, plates for 40 gears: plank 10, gear 20, belt 10, mine 1 queued at once. */
+/** Wood for 20 planks, plates for 20 gears: plank 10, gear 20, belt 10, mine 1 queued at once. */
 function chain(): { rig: Rig; v0: number } {
   const rig = createRig(1);
   rig.give(0, "wood", 10);
-  rig.give(0, "iron-plate", 40);
+  rig.give(0, "iron-plate", 20);
   const v0 = worth(rig);
   rig.act(0, make("plank", 10));
   rig.act(0, make("gear", 10));
@@ -106,7 +107,7 @@ describe("queueing a craft", () => {
   it("20 planks, 20 gears and 20 belts queued at once end in exactly 20 belts", () => {
     const rig = createRig(1);
     rig.give(0, "wood", 10);
-    rig.give(0, "iron-plate", 40);
+    rig.give(0, "iron-plate", 20);
     const v0 = worth(rig);
     rig.act(0, make("plank", 10));
     rig.act(0, make("gear", 10));
@@ -340,7 +341,12 @@ describe("running the chain", () => {
     rig.act(0, make("belt"));
     rig.run(14);
     const done = rig.step();
-    expect(done.map((e) => e.t)).toEqual(["inv", "craft"]);
+    expect(done.map((e) => e.t)).toEqual(["inv", "gain", "craft"]);
+    expect(done.find((e) => e.t === "gain")).toEqual({
+      t: "gain",
+      p: "p0",
+      items: [{ item: "plank", n: 1 }], // only what reached the inventory: the other went to the belt
+    });
     expect(count(rig, "plank")).toBe(1);
     expect(me(rig).craft).toEqual([{ recipe: "belt", n: 1, left: 15, held: [1, 1] }]);
     check(rig, v0);
@@ -413,7 +419,7 @@ describe("waiting for room", () => {
     rig.run(5);
     me(rig).inv[13] = null; // the stone that was there is gone: 20 less
     const events = rig.step();
-    expect(events.map((e) => e.t)).toEqual(["inv", "craft"]);
+    expect(events.map((e) => e.t)).toEqual(["inv", "gain", "craft"]);
     expect(count(rig, "plank")).toBe(1);
     expect(me(rig).craft).toEqual([{ recipe: "belt", n: 1, left: 15, held: [1, 1] }]);
     check(rig, v0 - 20);
@@ -473,7 +479,7 @@ describe("cancelling in the middle of a chain", () => {
       ["belt", 10],
       ["mine", 1],
     ]);
-    expect(count(rig, "iron-plate")).toBe(2);
+    expect(count(rig, "iron-plate")).toBe(1);
     check(rig, v0);
   });
 
@@ -492,7 +498,7 @@ describe("cancelling in the middle of a chain", () => {
       ["gear", 14],
       ["belt", 10],
     ]);
-    expect(count(rig, "iron-plate")).toBe(12);
+    expect(count(rig, "iron-plate")).toBe(6);
     check(rig, v0);
     finish(rig, v0);
     expect([count(rig, "belt"), count(rig, "plank"), count(rig, "gear")]).toEqual([10, 10, 4]);
@@ -503,7 +509,7 @@ describe("cancelling in the middle of a chain", () => {
     const { rig, v0 } = chain();
     rig.act(0, cancel(1, "gear", true));
     expect(shape(rig)).toEqual([["plank", 10]]);
-    expect(count(rig, "iron-plate")).toBe(40);
+    expect(count(rig, "iron-plate")).toBe(20);
     check(rig, v0);
     finish(rig, v0);
     expect(count(rig, "plank")).toBe(20);
@@ -585,7 +591,7 @@ describe("cancelling in the middle of a chain", () => {
     expect(events.map((e) => e.t)).toEqual(["inv", "craft"]);
     expect(me(rig).craft).toEqual([]);
     expect(count(rig, "wood")).toBe(10);
-    expect(count(rig, "iron-plate")).toBe(40);
+    expect(count(rig, "iron-plate")).toBe(20);
     check(rig, v0);
   });
 
@@ -605,10 +611,10 @@ describe("cancelling in the middle of a chain", () => {
   it("works with exactly enough room", () => {
     const { rig, v0 } = chain();
     const inv = me(rig).inv;
-    for (let i = 0; i < 13; i++) inv[i] = stone();
-    const stones = 13 * 20;
-    rig.act(0, cancel(1, "gear", true)); // 40 plates: two slots
-    expect(count(rig, "iron-plate")).toBe(40);
+    for (let i = 0; i < 14; i++) inv[i] = stone();
+    const stones = 14 * 20;
+    rig.act(0, cancel(1, "gear", true)); // 20 plates: one slot
+    expect(count(rig, "iron-plate")).toBe(20);
     expect(count(rig, "stone")).toBe(stones);
     expect(worth(rig)).toBe(v0 + stones);
   });

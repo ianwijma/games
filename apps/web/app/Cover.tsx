@@ -1,6 +1,5 @@
 import type { CSSProperties, ReactNode } from "react";
 import type { Slug } from "../src/catalog";
-import type { DevSlug } from "../src/dev-catalog";
 
 /**
  * The picture on each game's box. Drawn here, not imported from the game, so the overview page
@@ -315,14 +314,14 @@ function MineOrDieCover() {
   );
 }
 
-const COVERS: Record<Slug | DevSlug, { color: string; art: () => ReactNode }> = {
+const COVERS: Record<Slug, { color: string; art: () => ReactNode }> = {
   "mine-or-die": { color: "#4a3a30", art: MineOrDieCover },
   "boxed-in": { color: "#7a5a3a", art: BoxedInCover },
   ohno: { color: "#c44a32", art: OhnoCover },
   "tic-tac-toe": { color: "#3f8fd9", art: TicTacToeCover },
 };
 
-export function Cover({ slug }: { slug: Slug | DevSlug }) {
+export function Cover({ slug }: { slug: Slug }) {
   const { color, art: Art } = COVERS[slug];
   return (
     <div className="cover" style={{ "--c": color } as CSSProperties} aria-hidden="true">

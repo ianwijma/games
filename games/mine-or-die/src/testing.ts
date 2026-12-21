@@ -4,18 +4,29 @@
  */
 import { createRandom, type Random } from "@games/game";
 import type { ActionContext, RealtimeContext, TickInput } from "@games/realtime";
+import { emptyChest } from "./contents";
+import { footprint } from "./factory";
 import { game } from "./game";
+import { GROUND } from "./gen";
 import { addItem } from "./inventory";
-import type { ItemId } from "./items";
+import type { ItemId, Slot } from "./items";
+import { BELT_GAP, BELT_TICKS_PER_TILE } from "./tuning";
 import {
   type Action,
+  type BeltTile,
+  type Building,
+  type BuildingKind,
   type Config,
   type Controls,
   type Event,
+  type MineState,
   NEUTRAL_CONTROLS,
+  newScratch,
+  type Rot,
+  type Scratch,
   type State,
 } from "./types";
-import { deltaOf, locate, tileAt, type WorldTile } from "./world";
+import { defaultOre, deltaOf, isPit, locate, tileAt, type WorldTile } from "./world";
 
 /** A generator that always answers the same number: `next()` is `value`, `int(n)` is 0. */
 export const fixedRandom = (value: number): Random => ({
@@ -35,10 +46,19 @@ export interface RigOptions {
 export interface Rig {
   state: State;
   ids: string[];
+  /** The host-only scratch of the round. */
+  scratch: Scratch;
   /** The last tick simulated (0 = the state `setup` made). */
   tick: number;
+  /** The room owner as the host's driver knows it; seat 0 at the start. Change it to move the role. */
+  owner: string | null;
+  /** The seats the relay says are connected; all of them at the start. */
+  connected: boolean[];
   /** Every event emitted so far, in order. */
   events: Event[];
+  /** Every `ctx.keep` call so far, in order, and the host store they make. */
+  keeps: { key: string; value: unknown }[];
+  kept: Map<string, unknown>;
   step(controls?: (Controls | undefined)[]): Event[];
   run(n: number, controls?: (Controls | undefined)[]): Event[];
   act(seat: number, action: Action): Event[];
@@ -50,6 +70,22 @@ export interface Rig {
   find(match: (t: WorldTile, x: number, y: number) => boolean): { x: number; y: number } | null;
   /** Puts a planted tree on a tile (blocks walking). */
   plant(x: number, y: number): void;
+  /** Puts a building and its records on the map without any check, event or cost. */
+  put(kind: BuildingKind, x: number, y: number, rot: Rot, by?: string): Building;
+  /** The top corner of a free 2 x 2 spot that covers some of `ore`, nearest the pit first. */
+  mineSpot(ore?: ItemId, minOre?: number): { x: number; y: number } | null;
+  /**
+   * Fills a belt tile with items (front first; `[item, n]` is n of them) without any check. The
+   * front item sits at `front` ticks along the tile (default: the end, ready to go on), each next
+   * one a gap behind it.
+   */
+  fill(x: number, y: number, q: [ItemId, number][], front?: number): void;
+  /** The belt tile at (x, y), or undefined. */
+  beltAt(x: number, y: number): BeltTile | undefined;
+  /** The slots of the chest at (x, y), or undefined. */
+  chestAt(x: number, y: number): Slot[] | undefined;
+  /** The mine record at a mine's origin tile, or undefined. */
+  mineAt(x: number, y: number): MineState | undefined;
 }
 
 export function createRig(players: number, options: RigOptions = {}): Rig {
@@ -63,11 +99,20 @@ export function createRig(players: number, options: RigOptions = {}): Rig {
   });
   const random = options.random ?? createRandom(seed + 1);
   const events: Event[] = [];
+  const keeps: { key: string; value: unknown }[] = [];
+  const kept = new Map<string, unknown>();
+  const scratch = newScratch();
   const ctxFor = (): RealtimeContext<Event> => ({
     tick: rig.tick,
     random,
     seats: ids,
     emit: (e) => events.push(e),
+    owner: rig.owner,
+    keep: (key, value) => {
+      const copy = JSON.parse(JSON.stringify(value));
+      keeps.push({ key, value: copy });
+      kept.set(key, copy);
+    },
   });
   const player = (seat: number) => {
     const p = state.players[ids[seat] as string];
@@ -78,8 +123,13 @@ export function createRig(players: number, options: RigOptions = {}): Rig {
   const rig: Rig = {
     state,
     ids,
+    scratch,
     tick: 0,
+    owner: ids[0] ?? null,
+    connected: ids.map(() => true),
     events,
+    keeps,
+    kept,
     step(controls = []) {
       const from = events.length;
       rig.tick += 1;
@@ -89,9 +139,9 @@ export function createRig(players: number, options: RigOptions = {}): Rig {
         controls: controls[seat] ?? NEUTRAL_CONTROLS,
         fresh: controls[seat] !== undefined,
         shots: [],
-        connected: true,
+        connected: rig.connected[seat] ?? true,
       }));
-      game.tick(state, {}, inputs, ctxFor());
+      game.tick(state, scratch, inputs, ctxFor());
       return events.slice(from);
     },
     run(n, controls = []) {
@@ -102,7 +152,7 @@ export function createRig(players: number, options: RigOptions = {}): Rig {
     act(seat, action) {
       const from = events.length;
       const ctx: ActionContext<Event> = { ...ctxFor(), timing: null };
-      game.action(state, {}, ids[seat] as string, action, ctx);
+      game.action(state, scratch, ids[seat] as string, action, ctx);
       return events.slice(from);
     },
     place(seat, x, y) {
@@ -132,6 +182,67 @@ export function createRig(players: number, options: RigOptions = {}): Rig {
       const trees = delta.trees ?? {};
       delta.trees = trees;
       trees[index] = 1;
+    },
+    put(kind, x, y, rot, by = ids[0] as string) {
+      const { key, index } = locate(x, y);
+      const delta = deltaOf(state, key);
+      const b: Building = { id: state.nextId, kind, x, y, rot, by };
+      state.nextId += 1;
+      delta.b = { ...delta.b, [index]: b };
+      if (kind === "belt") delta.belt = { ...delta.belt, [index]: { q: [] } };
+      else if (kind === "chest") delta.chest = { ...delta.chest, [index]: emptyChest() };
+      else {
+        const ore = defaultOre(state, x, y) ?? "iron-ore";
+        delta.mine = { ...delta.mine, [index]: { held: null, t: 0, ore } };
+        for (const t of footprint("mine", x, y)) {
+          if (tileAt(state, t.x, t.y).ore === null) continue;
+          const at = locate(t.x, t.y);
+          const d = deltaOf(state, at.key);
+          d.taken = { ...d.taken, [at.index]: d.taken?.[at.index] ?? 0 };
+        }
+      }
+      return b;
+    },
+    mineSpot(ore = "iron-ore", minOre = 1) {
+      const c = state.settings.side / 2;
+      for (let r = 0; r < state.settings.side / 2 - 2; r++) {
+        for (let y = c - r; y <= c + r; y++) {
+          for (let x = c - r; x <= c + r; x++) {
+            if (Math.max(Math.abs(x - c), Math.abs(y - c)) !== r) continue;
+            const tiles = footprint("mine", x, y).map((t) => tileAt(state, t.x, t.y));
+            const free = footprint("mine", x, y).every(
+              (t, i) =>
+                (tiles[i] as WorldTile).ground === GROUND &&
+                !(tiles[i] as WorldTile).tree &&
+                !isPit(state, t.x, t.y),
+            );
+            if (free && tiles.filter((t) => t.ore === ore).length >= minOre) return { x, y };
+          }
+        }
+      }
+      return null;
+    },
+    fill(x, y, q, front = BELT_TICKS_PER_TILE) {
+      const belt = rig.beltAt(x, y);
+      if (!belt) throw new Error("no belt there");
+      const items = q.flatMap(([item, n]) => Array.from({ length: n }, () => item));
+      belt.q = items.map((item, j) => {
+        const pos = front - j * BELT_GAP;
+        if (pos < 0) throw new Error("does not fit behind the front item");
+        return [item, pos];
+      });
+    },
+    beltAt(x, y) {
+      const { key, index } = locate(x, y);
+      return state.chunks[key]?.belt?.[index];
+    },
+    chestAt(x, y) {
+      const { key, index } = locate(x, y);
+      return state.chunks[key]?.chest?.[index];
+    },
+    mineAt(x, y) {
+      const { key, index } = locate(x, y);
+      return state.chunks[key]?.mine?.[index];
     },
   };
   return rig;
