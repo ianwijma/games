@@ -1,8 +1,8 @@
 /**
  * Every building kind in one table (spec 1C, "Splitter, 1x2"): its size, whether it blocks
  * walking, which sides take items in and give items out, and which record of a chunk holds its
- * state. No other code names a side or tests for a kind to know a size: it reads this table. Input
- * and output priority and an item filter for the splitter (d215) are more fields on a row.
+ * state. No other code names a side or tests for a kind to know a size: it reads this table. The
+ * splitter has no settings (d216).
  *
  * Pure: depends on nothing but types.
  */

@@ -3,7 +3,7 @@
 Step 1, after 1B. A cheat and debug menu for testing, built as a shared core tool ("test tools")
 that any game can plug into. Mine or Die is the first game to register cheats. The slice also
 adds the 1x2 splitter, the arm, machine output rules and in/out carets. Decisions:
-d200 to d215. Players see the word "Cheats"; the code says "test tools" (`testTools`).
+d200 to d216. Players see the word "Cheats"; the code says "test tools" (`testTools`).
 
 ## Goal
 
@@ -32,7 +32,7 @@ the cheat code, and a release host refuses every cheat.
   `net`, the test harness option.
 - GAME: Mine or Die's first cheats (d202), bots, a state-size overlay and the chunk grid, the
   "Cheats" menu entry (d203).
-- GAME: one belt building, the 1x2 splitter (d214, d215, see "Splitter, 1x2"), and the arm (d207,
+- GAME: one belt building, the 1x2 splitter (d214, d216, see "Splitter, 1x2"), and the arm (d207,
   moved here from step 3) with the rule that inventories take items only through arms (d208).
   Normal game content that ships in releases; in this slice because the owner asked for them now.
 
@@ -272,7 +272,7 @@ Each cheat: group, id, what it does, then the chat note.
   samples or reports. They are drawn like players with their name, in colours after the seats;
   hosts' `bodies` and `predict` both use seats then bots, in snapshot order.
 
-## Splitter, 1x2 (d214, d215)
+## Splitter, 1x2 (d214, d216)
 
 Release content, not a cheat. One building does both jobs: it replaces the 1x1 splitter and the
 combiner of d204 and d205 and the tier 2 plan of d206 (d214). Built on 1B's belt model (items
@@ -296,9 +296,8 @@ splitter, with its own name and art.
 - Inside: up to two items (one per lane slot), each released after `NODE_TICKS` like a belt
   node, so two full inputs into two outputs keep full belt speed on both. One record per
   splitter in the chunk delta, keyed by its anchor tile, numeric fields only.
-- Data-driven: the `KINDS` row holds the size, lanes and their in and out tiles, so input
-  priority, output priority and an item filter (as the genre's splitter panel shows) can be
-  added later as fields on the record and the row. Not in this change.
+- Data-driven: the `KINDS` row holds the size, lanes and their in and out tiles. The change is
+  only about the 1x2 shape and its behaviour: no settings on it (d216).
 - Who may feed an input: a belt whose front faces it, a mine whose output tile it is, an arm,
   another splitter's output. A source facing a short end holds its item.
 - Where an output may go: a belt (entering from its back, left or right, never its front), the
@@ -331,9 +330,13 @@ border, and after save and restore, gives the same result.
   carets show two orange inputs on the back and two green outputs on the front. Removing gives
   the building plus the items inside, all or nothing ("Make room first."). "Grab all items"
   applies while it holds items.
-- Art: "Furnace Night" style (`mockups/g1.js`, `w4.js`, `g1-buildings.webp`), four turns. Clear
-  front and back: chevrons on its top pointing from back to front, one per lane, and the input
-  and output openings visible on the long sides. Items inside drawn like belt items.
+- Art (d216): "Furnace Night" style (`mockups/g1.js`, `w4.js`, `g1-buildings.webp`), four turns.
+  Not a belt piece or a flat plate: a taller box housing standing on its 1x2 footprint (about
+  the chest's height or a bit more), clearly a machine items go into and come out of. Openings
+  on the back long side where the two input belts enter and on the front long side where the two
+  outputs leave; chevrons on its top from back to front, one per lane. Items show entering and
+  leaving through the openings. Inspired by the genre's compact two-lane splitter, but our own
+  look.
 - Cheats: `give` and `free` cover it.
 
 ## Arm and inventory intake (d207, d208)
