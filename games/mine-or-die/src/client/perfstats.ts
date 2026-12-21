@@ -12,6 +12,17 @@ export interface PerfStats {
   beltItems: number;
   buildings: number;
   labels: number;
+  /**
+   * Chunk cache, per frame (all 0 in the per-tile path): 1 when the frame drew chunk images, how many
+   * images it put on the screen, how many it painted, standing things drawn again on top of the
+   * images, and the bytes (MB) and count of images kept.
+   */
+  cached: number;
+  chunksDrawn: number;
+  chunksPainted: number;
+  staticsRedrawn: number;
+  chunkMB: number;
+  chunksKept: number;
   /** Board loop, per frame. */
   zoom: number;
   viewW: number;
@@ -32,6 +43,12 @@ export const perfStats: PerfStats = {
   beltItems: 0,
   buildings: 0,
   labels: 0,
+  cached: 0,
+  chunksDrawn: 0,
+  chunksPainted: 0,
+  staticsRedrawn: 0,
+  chunkMB: 0,
+  chunksKept: 0,
   zoom: 1,
   viewW: 0,
   viewH: 0,

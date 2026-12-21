@@ -3,36 +3,42 @@
  * then outlines for players hidden behind something tall. All pictures are cached sprites
  * (`art/sprites.ts`); the loop paints no shapes except the work bar.
  *
+ * Below `CACHE_ZOOM` the tiles are not drawn one by one: each chunk's ground and what stands on it are
+ * two images (`chunkcache.ts`, `chunkframe.ts`), and only what moves is drawn per frame, with the
+ * trees and rocks that can overlap it drawn again on top (`cache.near`).
+ *
  * `draw` also works without a 2D context (tests): it still builds the list of what is on screen,
  * so name labels and tap picking see the same frame.
  */
 import { ARM_FRAMES, armCycle, armFrame, armHand } from "../art/arm";
-import { H } from "../art/draw";
 import { beltPoint, CHEST_TOP } from "../art/factory";
 import { POSE_FRAMES, POSE_IDLE, swingPose, walkPose } from "../art/figure";
 import { ITEM_Z, insideItems, insideSpot, splitterLayout } from "../art/pieces";
-import { BELT_FRAMES, type Sprite, type Sprites, type TreeKind } from "../art/sprites";
-import {
-  GROUND_BACK,
-  type GroundSpec,
-  type RockCapSpec,
-  shadeOf,
-  type WaterSpec,
-} from "../art/terrain";
-import type { OreKind } from "../art/things";
-import { GROUND, MOUNTAIN, WATER } from "../gen";
+import { BELT_FRAMES, type Sprite, type Sprites } from "../art/sprites";
+import { GROUND_BACK } from "../art/terrain";
+import { GROUND } from "../gen";
 import type { ItemId } from "../items";
-import { tilesOf } from "../kinds";
+import { KINDS, lanesOf, tilesOf } from "../kinds";
 import { labels as labelsOf } from "../labels";
 import { BELT_TICKS_PER_TILE, TUNING, WORLD } from "../tuning";
 import type { BuildingKind, Rot } from "../types";
 import { locate, type WorldView } from "../world";
 import type { Caret } from "./carets";
-import { toScreen, toTile, type View } from "./geometry";
+import { CACHE_ZOOM, CHUNK, createChunkCache } from "./chunkcache";
+import { createChunkFrame, type TileBox } from "./chunkframe";
+import { cullOf, newCull, rowSpan, type Span } from "./cull";
+import { HALF_H, HALF_W, toScreen, toTile, type View } from "./geometry";
 import { drawArmArrow, drawCaret, drawLabelStack, type LabelStack } from "./marks";
 import { perfStats } from "./perfstats";
 import type { Pickable, PickKind } from "./pick";
 import { beltFrom, buildingsIn, NO_PICTURES, type Pictures, pictureKey } from "./scene";
+import {
+  createTileEnv,
+  flatSpriteAt,
+  type Standing,
+  type StandingSink,
+  standingAt,
+} from "./standing";
 import { createTileReader, type TileView } from "./terrain";
 
 /** One tile of a ghost or of a belt not yet accepted, as the renderer draws it. */
@@ -229,14 +235,19 @@ export interface Renderer {
   pickables(): readonly Pickable[];
 }
 
-const ORE_KINDS: readonly OreKind[] = ["i", "c", "k", "s"];
-/** How far a sprite reaches above and below its tile's corner, px at zoom 1, for culling. */
-const REACH_UP = 120;
-const REACH_DOWN = 44;
-const REACH_SIDE = 40;
-/** The hash buckets rock sprites are cached by: the mockup's smooth values, in three or two steps. */
-const bucket3 = (h: number): number => (h < 1 / 3 ? 1 / 6 : h < 2 / 3 ? 0.5 : 5 / 6);
-const bucket2 = (h: number): number => (h < 0.5 ? 0.25 : 0.75);
+/** Chunk images are let go this long (ms) after the last frame that drew them. */
+const CACHE_IDLE_MS = 20_000;
+/** Zoomed out this far, belt items are too small to read and are not drawn. */
+const BELT_ITEMS_ZOOM = 0.4;
+/** Zoomed out this far, the work tile's glow and the progress bar are not drawn. */
+const WORK_ZOOM = 0.3;
+
+/** A pickable with the keys it sorts by, to merge the cached chunks' things into the frame's. */
+interface PickSlot extends Pickable {
+  k: number;
+  pri: number;
+  ox: number;
+}
 
 interface Item {
   /** Depth: `x + y` of where the thing stands. */
@@ -477,19 +488,21 @@ export function createRenderer(
   let dpr = 1;
   let w = 0;
   let h = 0;
-  const picks: Pickable[] = [];
-  const pool: Pickable[] = [];
-  // Reused for every tile of every frame: the sprite cache reads them and keeps its own copy.
-  const groundSpec: GroundSpec = {
-    kind: "l",
-    shade: 0,
-    blot: false,
-    bankS: false,
-    bankE: false,
-    speck: 0,
-  };
-  const waterSpec: WaterSpec = { shallow: false, variant: 0 };
-  const capSpec: RockCapSpec = { level: 1, peak: 0, ax: 0, ay: 0, shade: 0 };
+  const picks: PickSlot[] = [];
+  const pool: PickSlot[] = [];
+  // The tile pictures and the specs they read, reused for every tile of every frame.
+  const env = createTileEnv(reader, sprites);
+  // Zoomed far out the frame draws a picture per chunk (`chunkcache.ts`) instead of a sprite per tile.
+  const cache = createChunkCache(reader);
+  const chunks = createChunkFrame(reader, cache);
+  const cull = newCull();
+  const row: Span = { x0: 0, x1: 0 };
+  /** The tiles whose buildings a cached frame reads. */
+  const region: TileBox = { x0: 0, y0: 0, x1: 0, y1: 0 };
+  /** The last cached frame's view, for the tap picks of what the images hold. */
+  const seen = { x: 0, y: 0, zoom: 1, w: 0, h: 0, cached: false };
+  /** When a frame last drew chunk images: they are let go after a while without. */
+  let cachedAt = 0;
   let scratch: HTMLCanvasElement | null = null;
   // Per seat, kept between frames: how it moves, and the pose chosen this frame.
   const motions: Motion[] = [];
@@ -555,21 +568,28 @@ export function createRenderer(
       c.fillRect(0, 0, view.w, view.h);
     }
 
-    // The tiles the view can touch: the screen's corners, grown by how far sprites reach.
-    const corners = [
-      toTile(view, -REACH_SIDE * z, -REACH_DOWN * z),
-      toTile(view, view.w + REACH_SIDE * z, -REACH_DOWN * z),
-      toTile(view, -REACH_SIDE * z, view.h + REACH_UP * z),
-      toTile(view, view.w + REACH_SIDE * z, view.h + REACH_UP * z),
-    ];
-    const x0 = Math.floor(Math.min(...corners.map((p) => p.x)));
-    const x1 = Math.ceil(Math.max(...corners.map((p) => p.x)));
-    const y0 = Math.floor(Math.min(...corners.map((p) => p.y)));
-    const y1 = Math.ceil(Math.max(...corners.map((p) => p.y)));
+    // The tiles the view can touch: the diamond of tile space that projects on the screen, grown by
+    // how far sprites reach. A row at a time, so no tile is visited that cannot show.
+    env.sprites = sprites;
+    cullOf(view, cull);
     perfStats.spritesDrawn = 0;
     perfStats.tilesDrawn = 0;
     perfStats.beltItems = 0;
-    perfStats.tilesVisited = (x1 - x0 + 1) * (y1 - y0 + 1);
+    perfStats.tilesVisited = 0;
+    perfStats.cached = 0;
+    perfStats.chunksDrawn = 0;
+    perfStats.chunksPainted = 0;
+    perfStats.staticsRedrawn = 0;
+    // Far out the frame is a picture per chunk and the things that move, not a sprite per tile.
+    let cached = false;
+    if (c && z < CACHE_ZOOM) {
+      cache.begin(world, sprites, dpr);
+      cached = chunks.plan(view, cull, world.settings.side, dpr, region);
+    }
+    // Images are let go after a while without a frame that drew them, whatever the zoom is (a view
+    // too small for them, or too big for the budget, would otherwise keep up to 192 MB for nothing).
+    if (cached) cachedAt = now;
+    else if (cache.bytes > 0 && now - cachedAt > CACHE_IDLE_MS) cache.drop();
 
     const items: Item[] = [];
     const add = (
@@ -593,93 +613,68 @@ export function createRenderer(
 
     // The buildings that can touch the screen, and the tiles they cover.
     const side = world.settings.side;
-    const buildings = buildingsIn(world, x0 - 2, y0 - 2, x1 + 1, y1 + 1);
+    // Cached: every building of the chunks drawn (so what covers a chunk does not depend on where
+    // the screen's edge cuts it); else those near the view.
+    const buildings = cached
+      ? buildingsIn(world, region.x0, region.y0, region.x1, region.y1)
+      : buildingsIn(
+          world,
+          Math.floor(cull.fx0) - 2,
+          Math.floor(cull.fy0) - 2,
+          Math.ceil(cull.fx1) + 1,
+          Math.ceil(cull.fy1) + 1,
+        );
     const covered = new Set<number>();
     for (const b of buildings) {
-      for (const t of tilesOf(b.kind, b.x, b.y, b.rot)) covered.add(t.y * side + t.x);
+      if (KINDS[b.kind].size === 1 && lanesOf(b.kind) < 2) {
+        // The usual one tile: no list of tiles made for it.
+        covered.add(b.y * side + b.x);
+        if (cached) cache.cover(b.x, b.y);
+        continue;
+      }
+      for (const t of tilesOf(b.kind, b.x, b.y, b.rot)) {
+        covered.add(t.y * side + t.x);
+        if (cached) cache.cover(t.x, t.y);
+      }
     }
 
-    for (let y = y0; y <= y1; y++) {
-      for (let x = x0; x <= x1; x++) {
-        const o = toScreen(view, x, y);
-        if (
-          o.x < -REACH_SIDE * z ||
-          o.x > view.w + REACH_SIDE * z ||
-          o.y < -REACH_DOWN * z ||
-          o.y > view.h + REACH_UP * z
-        ) {
-          continue;
-        }
-        perfStats.tilesDrawn++;
-        reader.tile(x, y, tile);
-        const g = tile.ground;
-        if (g === MOUNTAIN) {
-          const top = reader.top(x, y);
-          const level = reader.level(x, y);
-          const shade = bucket3(H(x, y, 3));
-          const faceS = top - reader.top(x, y + 1);
-          const faceE = top - reader.top(x + 1, y);
-          if (faceS > 0) {
-            const at = toScreen(view, x, y, top - faceS);
-            add("rock", x + y, 0, x, sprites.rockFace("S", faceS, shade), at, z, true, x, y);
+    // What stands on a tile, as the frame's sorted list takes it (the chunk images are made of the same).
+    const sink: StandingSink = (kind, k, pri, x, sprite, wx, wy, wz, zr, tall, tx, ty) =>
+      add(kind, k, pri, x, sprite, toScreen(view, wx, wy, wz), z * zr, tall, tx, ty);
+    // What the chunk images drew near a sprite, to draw on top of it again (`cache.near`).
+    const emit = (d: Standing): void => {
+      const at = toScreen(view, d.wx, d.wy, d.wz);
+      add(d.kind, d.k, d.pri, d.x, d.sprite, at, z * d.zr, d.tall, d.tx, d.ty);
+    };
+    const nearSprite = (
+      sp: Sprite,
+      sx: number,
+      sy: number,
+      zs: number,
+      kd: number,
+      all: boolean,
+    ): void => {
+      const left = sx - sp.ax * zs;
+      const top = sy - sp.ay * zs;
+      cache.near(view, left, top, left + sp.w * zs, top + sp.h * zs, kd, all, emit);
+    };
+    if (cached && c) {
+      chunks.draw(c, view, dpr, env, put, covered, side);
+    } else {
+      for (let y = cull.y0; y <= cull.y1; y++) {
+        if (!rowSpan(view, cull, y, row)) continue;
+        for (let x = row.x0; x <= row.x1; x++) {
+          perfStats.tilesVisited++;
+          perfStats.tilesDrawn++;
+          const dx = x - view.x;
+          const dy = y - view.y;
+          reader.tile(x, y, tile);
+          const s = flatSpriteAt(env, x, y, tile);
+          if (c && s) {
+            put(c, s, view.w / 2 + (dx - dy) * HALF_W * z, view.h / 2 + (dx + dy) * HALF_H * z, z);
           }
-          if (faceE > 0) {
-            const at = toScreen(view, x, y, top - faceE);
-            add("rock", x + y, 0, x, sprites.rockFace("E", faceE, shade), at, z, true, x, y);
-          }
-          capSpec.level = level;
-          capSpec.peak = bucket3(H(x, y, 42));
-          capSpec.ax = bucket2(H(x, y, 43));
-          capSpec.ay = bucket2(H(x, y, 44));
-          capSpec.shade = shade;
-          const cap = sprites.rockCap(capSpec);
-          add("rock", x + y, 0, x, cap, toScreen(view, x, y, top), z, true, x, y);
-          continue;
-        }
-        const hh = H(x, y, 3);
-        if (g === WATER) {
-          const shallow =
-            reader.ground(x - 1, y) === GROUND ||
-            reader.ground(x + 1, y) === GROUND ||
-            reader.ground(x, y - 1) === GROUND ||
-            reader.ground(x, y + 1) === GROUND;
-          waterSpec.shallow = shallow;
-          waterSpec.variant = hh <= 0.5 ? 0 : hh < 0.6 ? 1 : 2;
-          const s = sprites.water(waterSpec);
-          if (c && s) put(c, s, o.x, o.y, z);
-          continue;
-        }
-        const kind = tile.ore > 0 ? (ORE_KINDS[tile.ore - 1] as OreKind) : "l";
-        groundSpec.kind = kind;
-        groundSpec.shade = shadeOf(hh);
-        groundSpec.blot = hh > 0.82;
-        groundSpec.bankS = reader.ground(x, y + 1) === WATER;
-        groundSpec.bankE = reader.ground(x + 1, y) === WATER;
-        groundSpec.speck = Math.floor(H(x, y, 19) * 4);
-        const s = sprites.ground(groundSpec);
-        if (c && s) put(c, s, o.x, o.y, z);
-        // Nothing grows through a building: its own picture covers the tile.
-        if (covered.has(y * side + x)) continue;
-        if (tile.ore > 0 && H(x, y, 11) < 0.5) {
-          const jx = (H(x, y, 12) - 0.5) * 0.5;
-          const jy = (H(x, y, 13) - 0.5) * 0.5;
-          const at = toScreen(view, x + 0.5 + jx, y + 0.5 + jy);
-          at.y += 4 * z;
-          add("ore", x + y + 0.5 + jx + jy, 1, x, sprites.ore(kind as OreKind), at, z, false, x, y);
-        } else if (tile.tree || tile.stump) {
-          const jx = (H(x, y, 6) - 0.5) * 0.6;
-          const jy = (H(x, y, 7) - 0.5) * 0.6;
-          const at = toScreen(view, x + 0.5 + jx, y + 0.5 + jy);
-          const k = x + y + 1 + jx + jy;
-          if (tile.stump) {
-            add("stump", k, 1, x, sprites.stump(), at, z, false, x, y);
-          } else {
-            const th = H(x, y, 10);
-            const leaf = `leaf${Math.min(3, Math.floor(th * 11))}` as TreeKind;
-            const kindOf: TreeKind = th > 0.7 ? "pine" : th > 0.35 ? "pine-small" : leaf;
-            const size = 0.85 + H(x, y, 9) * 0.35;
-            add("tree", k, 1, x, sprites.tree(kindOf), at, z * size, true, x, y);
-          }
+          // Nothing grows through a building: its own picture covers the tile.
+          standingAt(env, x, y, tile, covered.has(y * side + x), sink);
         }
       }
     }
@@ -695,27 +690,28 @@ export function createRenderer(
     /** Tiles of tall buildings that can be walked on: where a player is drawn over the building. */
     const walkOn = new Map<number, number>();
     for (const b of buildings) {
-      const at = toScreen(view, b.x, b.y);
+      // The building's screen point as numbers: most of the buildings in the list are culled here.
+      const bdx = b.x - view.x;
+      const bdy = b.y - view.y;
+      const ax = view.w / 2 + (bdx - bdy) * HALF_W * z;
+      const ay = view.h / 2 + (bdx + bdy) * HALF_H * z;
       if (b.kind === "belt") {
-        if (at.x < -60 * z || at.x > view.w + 60 * z || at.y < -40 * z || at.y > view.h + 60 * z) {
-          continue;
-        }
+        if (ax < -60 * z || ax > view.w + 60 * z || ay < -40 * z || ay > view.h + 60 * z) continue;
         const { key, index } = locate(b.x, b.y);
         belts.push({ x: b.x, y: b.y, k: key, i: index, rot: b.rot, from: beltFrom(world, b) });
         continue;
       }
       if (b.kind === "splitter") {
         // 1 x 2: its second lane reaches a tile further, so the margin is wider than a belt's.
-        if (
-          at.x < -110 * z ||
-          at.x > view.w + 110 * z ||
-          at.y < -60 * z ||
-          at.y > view.h + 80 * z
-        ) {
+        if (ax < -110 * z || ax > view.w + 110 * z || ay < -60 * z || ay > view.h + 80 * z) {
           continue;
         }
         const shadow = sprites.splitterShadow(b.rot);
-        if (c && shadow) put(c, shadow, at.x, at.y, z);
+        if (c && shadow) {
+          put(c, shadow, ax, ay, z);
+          // Whatever stands under the shadow is drawn over it, pebbles and stumps too.
+          if (cached) nearSprite(shadow, ax, ay, z, Number.NEGATIVE_INFINITY, true);
+        }
         const { key, index } = locate(b.x, b.y);
         nodes.push({ x: b.x, y: b.y, k: key, i: index, rot: b.rot });
         // One bay per lane tile, each sorted like a 1 x 1 building on its own tile; what the
@@ -756,6 +752,8 @@ export function createRenderer(
         });
         continue;
       }
+      // Belts and splitters are done; the rest (few) are put on the screen as a point.
+      const at = { x: ax, y: ay };
       if (b.kind === "chest") {
         if (at.x < -60 * z || at.x > view.w + 60 * z || at.y < -70 * z || at.y > view.h + 60 * z) {
           continue;
@@ -847,8 +845,10 @@ export function createRenderer(
     const sim = extras.pictures.belts;
     // A splitter holds up to two items, each in the lane it really is in and how far along the
     // splitter it is. They ride under the bays, so the housing hides them except in its openings.
+    // Far out they are specks and too many: not drawn (and not counted).
+    const beltItems = z >= BELT_ITEMS_ZOOM;
     for (const t of nodes) {
-      const q = sim.tile(t.k, t.i);
+      const q = beltItems ? sim.tile(t.k, t.i) : undefined;
       if (!q) continue;
       const layout = splitterLayout(t.rot);
       const under =
@@ -877,7 +877,7 @@ export function createRenderer(
       }
     }
     for (const t of belts) {
-      const q = sim.tile(t.k, t.i);
+      const q = beltItems ? sim.tile(t.k, t.i) : undefined;
       if (!q) continue;
       perfStats.beltItems += q.length;
       for (let n = 0; n < q.length; n++) {
@@ -903,7 +903,7 @@ export function createRenderer(
       }
       stepMotion(m, p.x, p.y, now);
       poses[i] = poseOf(p, m, now);
-      if (c && p.working && p.job > 0) {
+      if (c && p.working && p.job > 0 && z >= WORK_ZOOM) {
         wantJob = p.job;
         const lit = sprites.workTile(p.colour);
         if (
@@ -914,6 +914,8 @@ export function createRenderer(
           c.globalAlpha = pulse;
           put(c, lit, at.x, at.y, z);
           c.globalAlpha = 1;
+          // The glow lies under what stands on the tile it lights (the pebble, the tree).
+          if (cached) nearSprite(lit, at.x, at.y, z, Number.NEGATIVE_INFINITY, true);
         }
       }
     }
@@ -930,7 +932,10 @@ export function createRenderer(
       centre.y < view.h + 130 * z
     ) {
       const glow = sprites.pitGlow();
-      if (glow) put(c, glow, centre.x, centre.y, z);
+      if (glow) {
+        put(c, glow, centre.x, centre.y, z);
+        if (cached) nearSprite(glow, centre.x, centre.y, z, Number.NEGATIVE_INFINITY, true);
+      }
     }
     const onScreen =
       pitAt.x > -90 * z &&
@@ -971,6 +976,51 @@ export function createRenderer(
       );
     }
 
+    // Cached: what the images drew under the things on the ground and the things that stand up or
+    // move is drawn again on top of them, wherever it can overlap (`cache.near`), and sorts with them.
+    if (cached) {
+      const n = items.length;
+      for (const t of belts) {
+        // The belt's bed and top, and a little headroom for what rides on it.
+        const dx = t.x - view.x;
+        const dy = t.y - view.y;
+        const sx = view.w / 2 + (dx - dy) * HALF_W * z;
+        const sy = view.h / 2 + (dx + dy) * HALF_H * z;
+        const left = sx - 30 * z;
+        const top = sy - 32 * z;
+        cache.near(view, left, top, left + 60 * z, top + 64 * z, -Infinity, true, emit);
+      }
+      for (let i = 0; i < n; i++) {
+        const it = items[i] as Item;
+        const sp = it.sprite;
+        if (!sp) continue;
+        const kind = it.kind;
+        if (
+          kind !== "player" &&
+          kind !== "mine" &&
+          kind !== "chest" &&
+          kind !== "arm" &&
+          kind !== "splitter" &&
+          kind !== "pit"
+        ) {
+          continue;
+        }
+        nearSprite(sp, it.sx, it.sy, it.zs, it.k, kind === "player");
+        const shadow =
+          kind === "mine"
+            ? sprites.mineShadow()
+            : kind === "chest"
+              ? sprites.chestShadow()
+              : kind === "pit"
+                ? sprites.pitShadow()
+                : null;
+        if (shadow) nearSprite(shadow, it.sx, it.sy, z, Number.NEGATIVE_INFINITY, true);
+      }
+      // What is drawn again covers what the images drew in front of it: that is drawn again too.
+      cache.close(view, emit);
+      perfStats.staticsRedrawn = items.length - n;
+    }
+
     items.sort((a, b) => a.k - b.k || a.pri - b.pri || a.x - b.x);
 
     // Who stands behind something tall that is drawn after them.
@@ -1008,7 +1058,18 @@ export function createRenderer(
       if (it.kind !== "player" && it.kind !== "item") {
         let p = pool[used++];
         if (!p) {
-          p = { kind: it.kind, tx: 0, ty: 0, x: 0, y: 0, zs: 1, sprite: it.sprite };
+          p = {
+            kind: it.kind,
+            tx: 0,
+            ty: 0,
+            x: 0,
+            y: 0,
+            zs: 1,
+            sprite: it.sprite,
+            k: 0,
+            pri: 0,
+            ox: 0,
+          };
           pool.push(p);
         }
         p.kind = it.kind;
@@ -1018,9 +1079,19 @@ export function createRenderer(
         p.y = it.sy - it.sprite.ay * it.zs;
         p.zs = it.zs;
         p.sprite = it.sprite;
+        p.k = it.k;
+        p.pri = it.pri;
+        p.ox = it.x;
         picks.push(p);
       }
     }
+    // What a tap can land on in the chunk images is listed when asked (`pickables`), not every frame.
+    seen.cached = cached;
+    seen.x = view.x;
+    seen.y = view.y;
+    seen.zoom = z;
+    seen.w = view.w;
+    seen.h = view.h;
 
     if (c) {
       for (const g of extras.ghosts) drawGhost(c, g, view, sprites, frame);
@@ -1036,7 +1107,7 @@ export function createRenderer(
       const at = toScreen(view, p.x, p.y);
       const hidden = (hiddenBy[i] as Item[]).length > 0;
       if (c && hidden) drawOutline(c, p, poses[i] as number, at, hiddenBy[i] as Item[], z);
-      if (c && p.working && p.progress > 0) {
+      if (c && p.working && p.progress > 0 && z >= WORK_ZOOM) {
         const bw = 30;
         const bx = at.x - bw / 2;
         const by = at.y + 7 * z;
@@ -1055,6 +1126,11 @@ export function createRenderer(
     }
     perfStats.buildings = buildings.length;
     perfStats.labels = stacks.length + labels.length;
+    perfStats.cached = cached ? 1 : 0;
+    perfStats.chunksDrawn = cached ? chunks.drawn : 0;
+    perfStats.chunksPainted = cached ? cache.painted : 0;
+    perfStats.chunkMB = cache.bytes / 1048576;
+    perfStats.chunksKept = cache.images;
     return { labels };
   }
 
@@ -1094,9 +1170,42 @@ export function createRenderer(
     c.drawImage(scratch, 0, 0, pw, ph, bx, by, bw, bh);
   }
 
+  /**
+   * What the last frame drew that a tap can land on. Where it drew chunk images, the trees, rocks and
+   * ore in them are not in the frame's list (it holds what moved and what was drawn again on top), so
+   * they are added now, from the chunks' own lists, and the two are merged into draw order.
+   */
+  function pickables(): readonly Pickable[] {
+    if (!seen.cached) return picks;
+    const view: View = { x: seen.x, y: seen.y, zoom: seen.zoom, w: seen.w, h: seen.h };
+    const all: PickSlot[] = [...picks];
+    for (const e of chunks.stands) {
+      for (const d of e.list) {
+        // Drawn again this frame: already in the list.
+        const i = (d.ty - e.cy * CHUNK) * CHUNK + (d.tx - e.cx * CHUNK);
+        if (e.stamp[i] === cache.frame) continue;
+        const at = toScreen(view, d.wx, d.wy, d.wz);
+        const zs = view.zoom * d.zr;
+        all.push({
+          kind: d.kind,
+          tx: d.tx,
+          ty: d.ty,
+          x: at.x - d.sprite.ax * zs,
+          y: at.y - d.sprite.ay * zs,
+          zs,
+          sprite: d.sprite,
+          k: d.k,
+          pri: d.pri,
+          ox: d.x,
+        });
+      }
+    }
+    return all.sort((a, b) => a.k - b.k || a.pri - b.pri || a.ox - b.ox);
+  }
+
   return {
     resize,
     draw,
-    pickables: () => picks,
+    pickables,
   };
 }
