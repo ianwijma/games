@@ -8,8 +8,8 @@
  * Without a 2D canvas (tests, very old browsers) every getter answers null and nothing is drawn.
  */
 import type { ItemId } from "../items";
-import { type Ctx, lighten, placed } from "./draw";
-import { drawBeltBase, drawBeltTop, drawMine, drawMineShadow } from "./factory";
+import { type Ctx, lighten } from "./draw";
+import { drawBeltBase, drawBeltItemBody, drawBeltTop, drawMine, drawMineShadow } from "./factory";
 import { drawFigure, POSE_COUNT } from "./figure";
 import { drawItem } from "./icons";
 import {
@@ -271,7 +271,7 @@ export function createSprites(devicePixelRatio = 1): Sprites {
       ),
     beltItem: (item) =>
       cached(`belt-item:${item}`, () =>
-        makeSprite(32, 32, 16, 26, scale, (c) => placed(c, { sx: 0.62 }, () => drawItem(c, item))),
+        makeSprite(32, 32, 16, 26, scale, (c) => drawBeltItemBody(c, item)),
       ),
     figure,
     outline: (colour, face, pose) => {

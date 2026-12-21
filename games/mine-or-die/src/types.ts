@@ -147,6 +147,8 @@ export interface State {
   nextId: number;
   /** The seated players who voted to end the day early, sorted; reset at each day start. */
   votes: PlayerId[];
+  /** How many seated players are connected now: the vote needs all of them. Set by the host each tick. */
+  voters: number;
 }
 
 /** What a finished day leaves in the host's store (d169, d170). A type alias: it must be JSON. */
@@ -232,6 +234,8 @@ export interface Snapshot {
   left: number;
   /** How many seated players voted to end the day early. */
   votes: number;
+  /** How many players the vote needs: the seated players who are connected now. */
+  voters: number;
 }
 
 /** What a mine's picture shows. */

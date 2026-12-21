@@ -24,6 +24,8 @@ export interface HudState {
   left: number;
   /** Players who voted to end the day early. */
   votes: number;
+  /** Players the vote needs: those in the room now. */
+  voters: number;
   /** You are one of them. */
   voted: boolean;
 }
@@ -132,11 +134,9 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
  */
 export function EndDayVote({
   hud,
-  seats,
   onVote,
 }: {
-  hud: Pick<HudState, "earned" | "quota" | "votes" | "voted">;
-  seats: number;
+  hud: Pick<HudState, "earned" | "quota" | "votes" | "voters" | "voted">;
   onVote(on: boolean): void;
 }) {
   if (hud.earned < hud.quota) {
@@ -156,7 +156,7 @@ export function EndDayVote({
       onClick={() => onVote(!hud.voted)}
     >
       <span>
-        End day early ({hud.votes}/{seats})
+        End day early ({hud.votes}/{hud.voters})
       </span>
       <span>{hud.voted ? "Voted" : "Vote"}</span>
     </button>
@@ -198,7 +198,7 @@ export function Menu({
     <section ref={ref} className="mod-menu" data-control aria-label="Menu">
       <div className="mod-menu-scroll" data-scroll="y">
         <Section title="Day">
-          <EndDayVote hud={hud} seats={game.seats.length} onVote={onVote} />
+          <EndDayVote hud={hud} onVote={onVote} />
         </Section>
         <Section title="Reports">
           <ReportsSection game={game} kept={kept} colours={colours} me={me} />

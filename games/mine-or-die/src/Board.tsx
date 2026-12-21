@@ -132,6 +132,7 @@ const hudOf = (state: State, me: string | undefined): HudState => ({
   day: state.day,
   left: secondsLeft(state),
   votes: state.votes.length,
+  voters: state.voters,
   voted: me !== undefined && state.votes.includes(me),
 });
 
@@ -142,6 +143,7 @@ const sameHud = (a: HudState, b: HudState): boolean =>
   a.day === b.day &&
   a.left === b.left &&
   a.votes === b.votes &&
+  a.voters === b.voters &&
   a.voted === b.voted;
 
 export function Board(props: BoardProps) {
@@ -764,6 +766,7 @@ export function Board(props: BoardProps) {
             day: snap.day,
             left: snap.left,
             votes: snap.votes,
+            voters: snap.voters,
             voted: myId !== undefined && world.votes.includes(myId),
           }
         : hudOf(world, myId);

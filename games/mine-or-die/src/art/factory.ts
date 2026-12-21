@@ -12,6 +12,7 @@ import {
   box,
   type Ctx,
   circle,
+  ellipse,
   LC,
   lighten,
   OL,
@@ -337,5 +338,14 @@ export function drawBelt(c: Ctx, dir: number, from: number | null = null, phase 
  */
 export function drawBeltItem(c: Ctx, item: ItemId, x: number, y: number): void {
   const q = P(x, y, 5);
-  placed(c, { x: q[0], y: q[1] + 2, sx: 0.62 }, () => drawItem(c, item));
+  placed(c, { x: q[0], y: q[1] + 2 }, () => drawBeltItemBody(c, item));
+}
+
+/**
+ * One item as it rides, at the origin: a small dark plate with a light rim under it, so dark coal
+ * and grey iron ore read against the dark belt bed as well as the bright copper does, then the item.
+ */
+export function drawBeltItemBody(c: Ctx, item: ItemId): void {
+  ellipse(c, 0, 0, 9, 4.6, { fill: "#26221f", stroke: "#d8cfc0", width: 1.6 });
+  placed(c, { sx: 0.62 }, () => drawItem(c, item));
 }

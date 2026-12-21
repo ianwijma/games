@@ -168,6 +168,33 @@ describe("voteEndDay: ending the day", () => {
     expect(rig.state.phase).toBe("shift");
   });
 
+  it("the snapshot's voters is the players present: a leaver lowers it, a return raises it", () => {
+    const rig = metRig(3);
+    expect(snapshotOf(rig.state).voters).toBe(3);
+    rig.step();
+    expect(snapshotOf(rig.state).voters).toBe(3);
+    rig.connected[2] = false;
+    rig.step();
+    expect(snapshotOf(rig.state).voters).toBe(2);
+    vote(rig, 0);
+    expect(snapshotOf(rig.state)).toMatchObject({ votes: 1, voters: 2 });
+    rig.connected[2] = true;
+    rig.step();
+    expect(snapshotOf(rig.state)).toMatchObject({ votes: 1, voters: 3 });
+  });
+
+  it("a leaver is out of N too: 1 of 3 votes, one leaves, the last present vote makes 2/2 and ends", () => {
+    const rig = metRig(3);
+    vote(rig, 0);
+    rig.connected[2] = false;
+    rig.step();
+    expect(snapshotOf(rig.state)).toMatchObject({ votes: 1, voters: 2 });
+    expect(rig.state.phase).toBe("day");
+    vote(rig, 1);
+    rig.step();
+    expect(rig.state.phase).toBe("shift");
+  });
+
   it("a player who leaves loses their vote, and coming back does not restore it", () => {
     const rig = metRig(3);
     vote(rig, 2);

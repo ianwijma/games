@@ -34,8 +34,9 @@ export function stepVotes(
   inputs: readonly TickInput<Controls>[],
   ctx: RealtimeContext<Event>,
 ): boolean {
-  if (state.votes.length === 0) return false;
   const seated = inputs.filter((i) => i.connected).map((i) => i.player);
+  state.voters = seated.length; // the N of "n/N": the players in the room now
+  if (state.votes.length === 0) return false;
   const kept = state.votes.filter((v) => seated.includes(v));
   if (!sameList(kept, state.votes)) {
     state.votes = kept;

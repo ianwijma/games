@@ -64,6 +64,7 @@ export function setupRound(ctx: RealtimeSetup<Config>): State {
     finished: false,
     nextId: 1,
     votes: [],
+    voters: players.length,
   };
   players.forEach((p, seat) => {
     const at = spawnOf(side, seat);
@@ -116,6 +117,7 @@ export function snapshotOf(state: State): Snapshot {
     phase: state.phase,
     left: secondsLeft(state),
     votes: state.votes.length,
+    voters: state.voters,
   };
 }
 

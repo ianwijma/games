@@ -1268,6 +1268,19 @@ describe("Board: the HUD and the menu (1B)", () => {
     expect(m.act).toHaveBeenLastCalledWith({ type: "voteEndDay", on: false });
   });
 
+  it("the end-day vote counts the players present, not every seat", () => {
+    const rig = createRig(3);
+    const m = mount(3, { rig });
+    rig.state.earned = rig.state.quota;
+    rig.state.votes = [rig.ids[0] as string, rig.ids[1] as string].sort();
+    rig.state.voters = 2; // the third player left
+    m.pump();
+    click($(".mod-menubtn"));
+    const open = menuButton("End day early") as HTMLButtonElement;
+    expect(open.textContent).toContain("End day early (2/2)");
+    expect(open.textContent).not.toContain("/3");
+  });
+
   it("the price slip comes at a day's start, goes on a tap, and by itself after 5 s", () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     mount();

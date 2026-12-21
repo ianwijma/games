@@ -66,6 +66,7 @@ export function makeGame(o: GameOptions = {}): State {
     finished: false,
     nextId: 1,
     votes: [],
+    voters: players,
   };
 }
 

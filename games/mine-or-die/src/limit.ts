@@ -181,6 +181,7 @@ export function widest(
     finished: false,
     nextId: MONEY_MAX,
     votes: seats.map(() => WIDE_ID),
+    voters: MONEY_MAX,
   };
   return {
     f: 1,
