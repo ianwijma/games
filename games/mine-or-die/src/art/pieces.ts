@@ -303,11 +303,14 @@ function sidesOf(f: Frame): Side[] {
 }
 
 /** Where the openings are, on the sides the camera sees: used by the housing and by what shows through it. */
-function holes(f: Frame): Pt[][] {
+function holes(f: Frame, shift = 0): Pt[][] {
   return sidesOf(f)
     .filter((side) => side.seen)
-    .map((side) => across(f, side.a, -HOLE.s, HOLE.s, HOLE.z0, HOLE.z1));
+    .map((side) => across(f, side.a, shift - HOLE.s, shift + HOLE.s, HOLE.z0, HOLE.z1));
 }
+
+/** How deep an opening reaches into the body, along the flow. */
+const RECESS_DEPTH = 0.3;
 
 const PLINTH_TOP = 3;
 const LID_BOTTOM = 27;
@@ -372,12 +375,14 @@ export function drawSplitterBay(c: Ctx, rot: number, lane: number): void {
   const open = holes(f);
   c.save();
   c.globalCompositeOperation = "destination-out";
-  for (const h of open) poly(c, h, { fill: "#000" });
+  // The other bay's openings too: this bay is drawn before or after it, and must not show through them.
+  for (const h of [...open, ...holes(f, lane === 0 ? 1 : -1)]) poly(c, h, { fill: "#000" });
   c.restore();
   for (const h of open) {
-    // a dark frame with a light line inside it, and a lip at the sill that carries on the belt's surface
+    // a dark frame with a light line inside it, and a bright lip at the sill that carries on the belt's surface
     poly(c, h, { stroke: LC, width: 3.2, join: "miter" });
     poly(c, h, { stroke: "#aab4c2", width: 1, join: "miter" });
+    polyline(c, [h[3] as Pt, h[2] as Pt], { stroke: "#dde4ee", width: 1.8, cap: "butt" });
   }
   for (const side of sidesOf(f)) {
     if (!side.seen) continue;
@@ -416,13 +421,68 @@ export function drawSplitterBay(c: Ctx, rot: number, lane: number): void {
 }
 
 /**
- * What lies behind the openings of a bay: dark inside, drawn under the items inside and the bay's
- * own picture, which has the openings cut out of it.
+ * What lies behind the openings of a bay, drawn under the items inside and the bay's own picture,
+ * which has the openings cut out of it. Never a flat fill: every opening is a recess with a dark
+ * back wall, the belt's surface (with its chevron) running into it, and the lit steel of the side
+ * wall the camera sees. The picture is the same for both lanes and for the back and front.
  */
 export function drawSplitterInner(c: Ctx, rot: number): void {
   const r = (((rot % 4) + 4) % 4) as Rot;
   const f = frameOf(r);
-  for (const h of holes(f)) poly(c, h, { fill: "#0c0a09" });
+  const sides = sidesOf(f).filter((side) => side.seen);
+  const wallS = f.n[0] + f.n[1] > 0 ? -HOLE.s : HOLE.s;
+  holes(f).forEach((h, i) => {
+    const side = sides[i] as Side;
+    const a0 = side.a;
+    const a1 = a0 + (side.name === "front" ? -RECESS_DEPTH : RECESS_DEPTH);
+    c.save();
+    c.beginPath();
+    h.forEach((p, n) => {
+      if (n === 0) c.moveTo(p[0], p[1]);
+      else c.lineTo(p[0], p[1]);
+    });
+    c.closePath();
+    c.clip();
+    // the back wall, dark but a step above black
+    poly(c, across(f, a1, -HOLE.s, HOLE.s, HOLE.z0, HOLE.z1), { fill: "#241f1b" });
+    // the belt's surface carries on into it, with its chevron
+    const floor = [
+      f.pt(a0, -HOLE.s, HOLE.z0),
+      f.pt(a0, HOLE.s, HOLE.z0),
+      f.pt(a1, HOLE.s, HOLE.z0),
+      f.pt(a1, -HOLE.s, HOLE.z0),
+    ];
+    poly(c, floor, { fill: "#4a4540" });
+    const mid = (a0 + a1) / 2;
+    polyline(
+      c,
+      [
+        f.pt(mid - 0.07, 0.17, HOLE.z0),
+        f.pt(mid + 0.07, 0, HOLE.z0),
+        f.pt(mid - 0.07, -0.17, HOLE.z0),
+      ],
+      { stroke: "#e0802c", width: 2, join: "miter", cap: "butt" },
+    );
+    // the side wall the camera sees, lit steel
+    const wall = [
+      f.pt(a0, wallS, HOLE.z1),
+      f.pt(a1, wallS, HOLE.z1),
+      f.pt(a1, wallS, HOLE.z0),
+      f.pt(a0, wallS, HOLE.z0),
+    ];
+    poly(c, wall, { fill: "#46505f" });
+    polyline(c, [f.pt(a0, wallS, HOLE.z0), f.pt(a1, wallS, HOLE.z0)], {
+      stroke: "#8a8278",
+      width: 1.6,
+      cap: "butt",
+    });
+    polyline(c, [f.pt(a1, wallS, HOLE.z1), f.pt(a1, wallS, HOLE.z0)], {
+      stroke: LC,
+      width: 1,
+      cap: "butt",
+    });
+    c.restore();
+  });
 }
 
 /** The housing's shadow on the ground, over both tiles: draw it before anything stands on them. */
