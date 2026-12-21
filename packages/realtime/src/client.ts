@@ -11,6 +11,8 @@ import type {
   SessionPlayer,
   SessionSnapshot,
 } from "@games/game";
+import type { Json } from "@games/protocol";
+import type { ReactNode } from "react";
 import type { Muzzle, Point, RealtimeResult, RoundState } from "./types";
 import type { CreateSimulation } from "./worker";
 
@@ -138,7 +140,27 @@ export interface RealtimeBoardProps<State, Controls, Action, Config, Snapshot, E
   /** Leave for good. Resolves once the relay removed the seat. */
   leave(): Promise<void>;
   serverNow(): number;
+  /**
+   * Shell-supplied chat for the board. `inline()` returns the chat filling the box it is placed
+   * in (transcript and composer, no button). While mounted, the shell hides the floating chat.
+   * Absent when the shell has no chat.
+   */
+  chat?: { inline(): ReactNode };
+  /**
+   * Host store reader (see `RealtimeContext.keep`). The host reads its own map; a guest asks the
+   * host and the board re-renders when the answer arrives. `keys()` is null until known.
+   */
+  kept?: {
+    get(key: string): KeptEntry;
+    keys(): string[] | null;
+  };
 }
+
+/** One host-store lookup. */
+export type KeptEntry =
+  | { state: "loading" }
+  | { state: "ready"; value: Json }
+  | { state: "missing" };
 
 /**
  * The real-time session: the core session (lobby, ready, config, owner, start, results, back to

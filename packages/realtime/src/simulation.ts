@@ -5,6 +5,7 @@
  * `SimToPage`. Nothing here reads a system clock or `Math.random`.
  */
 import { createRandom, GameError, type PlayerId } from "@games/game";
+import type { Json } from "@games/protocol";
 import type { Clock } from "@games/relay-core";
 import {
   type ActionRecord,
@@ -489,6 +490,9 @@ export class RealtimeSimulation {
       emit: (event: unknown) => {
         this.events.push([tick, event]);
       },
+      // Contract stubs; the owner role and the host store are wired in the next commits.
+      owner: null as PlayerId | null,
+      keep: (_key: string, _value: Json) => {},
       done: () => {
         state.rng = random.state;
       },

@@ -4,6 +4,7 @@ export {
   type ConnectionOverlay,
   createRealtimeSession,
   type FrameEvent,
+  type KeptEntry,
   type RealtimeBoardProps,
   type RealtimeFrame,
   type RealtimeHandle,

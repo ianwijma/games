@@ -6,6 +6,7 @@
  * `ctx.random` and `ctx.tick`. State, Controls, Action, Config, Snapshot and Event are plain JSON.
  */
 import type { PlayerId, Random } from "@games/game";
+import type { Json } from "@games/protocol";
 
 // -- timing ------------------------------------------------------------------
 
@@ -148,6 +149,16 @@ export interface RealtimeContext<Event> {
    * guests apply them with `applyEvent`.
    */
   emit(event: Event): void;
+  /**
+   * The room owner as the host's driver last learned it, or null (none known yet). Kept in memory
+   * by the simulation, not saved in `RoundState`. Rules may guard owner-only commands with it.
+   */
+  readonly owner: PlayerId | null;
+  /**
+   * Host store: keeps `value` under `key` on the host's page, outside the saved round. Later
+   * calls with the same key replace it. Guests read it through `RealtimeBoardProps.kept`.
+   */
+  keep(key: string, value: Json): void;
 }
 
 export interface ActionContext<Event> extends RealtimeContext<Event> {
