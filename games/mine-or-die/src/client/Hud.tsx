@@ -169,8 +169,6 @@ export function EndDayVote({
 /** The owner's let-in control in the menu: who waits and what the two buttons do (2A, d227). */
 export interface JoinControls {
   joiners: readonly Joiner[];
-  /** The owner approves joiners: the control has "Refuse". */
-  approve: boolean;
   onLetIn(id: string): void;
   onRefuse(id: string): void;
 }
@@ -225,7 +223,7 @@ export function Menu({
           <div className="mod-menu-joins">
             <JoinList
               joiners={joins.joiners}
-              approve={joins.approve}
+              approve
               onLetIn={joins.onLetIn}
               onRefuse={joins.onRefuse}
               theme={OWNER_THEME}

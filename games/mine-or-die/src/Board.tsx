@@ -1161,7 +1161,6 @@ export function Board(props: BoardProps) {
             props.joinActions
               ? {
                   joiners: props.view.joiners ?? [],
-                  approve: props.joinActions.approve,
                   onLetIn: (id) => void props.joinActions?.letIn(id),
                   onRefuse: (id) => void props.joinActions?.refuse(id),
                 }
@@ -1177,18 +1176,13 @@ export function Board(props: BoardProps) {
           values={{
             dayMinutes: state.nextDayMinutes,
             ownerWait: state.ownerWait,
-            approve: state.approve,
           }}
           onSave={(values) => {
             if (values.dayMinutes !== state.nextDayMinutes) {
               run({ type: "setDayLength", minutes: values.dayMinutes });
             }
-            if (values.ownerWait !== state.ownerWait || values.approve !== state.approve) {
-              run({
-                type: "setJoinSettings",
-                ownerWait: values.ownerWait,
-                approve: values.approve,
-              });
+            if (values.ownerWait !== state.ownerWait) {
+              run({ type: "setJoinSettings", ownerWait: values.ownerWait });
             }
             closeWorld();
           }}

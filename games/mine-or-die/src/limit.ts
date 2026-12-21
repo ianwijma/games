@@ -253,7 +253,6 @@ export function widest(
     quota: MONEY_MAX,
     nextDayMinutes: DAY_MINUTES_MAX,
     ownerWait: Math.max(...TUNING.ownerWaitChoices),
-    approve: false,
     prices: game.prices,
     samples: wideSamples(records),
     names,

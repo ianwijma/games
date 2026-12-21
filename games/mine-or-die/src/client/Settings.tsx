@@ -171,20 +171,6 @@ export function Settings({
         </select>
         <p className="muted">How long everyone waits when the owner is away.</p>
       </div>
-
-      <div>
-        <label htmlFor={`${id}-approve`}>
-          <input
-            id={`${id}-approve`}
-            type="checkbox"
-            disabled={disabled}
-            checked={config.approveJoiners ?? TUNING.approveJoiners}
-            onChange={(e) => set({ approveJoiners: e.target.checked })}
-          />{" "}
-          Owner approves joiners
-        </label>
-        <p className="muted">Adds a Refuse button for players who join during a game.</p>
-      </div>
     </div>
   );
 }

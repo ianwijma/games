@@ -43,7 +43,7 @@ export const game = defineRealtimeGame<State, Controls, Action, Config, Snapshot
   //    centre, and ore patches only on open land with a clear margin. Same seed, other world.
   // 13: the start clear radius is 30 tiles, down from 50 (GENERATOR_VERSION 3). Other worlds.
   // 14: 2A, the owner leads and players join a running round: the head gains `seatGen`, snapshots
-  //    `sg`, State the owner's settings (`ownerWait`, `approve`); the `join`, `left` and `joinset`
+  //    `sg`, State the owner's settings (`ownerWait`); the `join`, `left` and `joinset`
   //    events and the `setJoinSettings` action; a departed player's record stays, out of `seats`.
   version: 14,
   minPlayers: 1,
@@ -57,8 +57,8 @@ export const game = defineRealtimeGame<State, Controls, Action, Config, Snapshot
   // The round's value in a round, the lobby's before it (d130).
   ownerWaitMs: (config, round) =>
     (round ? round.ownerWait : (config.ownerWait ?? TUNING.ownerWaitMinutes)) * 60_000,
-  approveJoiners: (config, round) =>
-    round ? round.approve : (config.approveJoiners ?? TUNING.approveJoiners),
+  // The owner can always refuse a late joiner: Refuse sits next to Let in (d228).
+  approveJoiners: () => true,
   admit: admitReason,
   neutralControls: NEUTRAL_CONTROLS,
   parseControls,

@@ -185,20 +185,16 @@ describe("lobby settings: the rest", () => {
       wait?.dispatchEvent(new Event("change", { bubbles: true }));
     });
     expect(onChange).toHaveBeenLastCalledWith({ seed: 3, seedTyped: true, ownerWait: 10 });
-    const approve = host.querySelector<HTMLInputElement>('input[type="checkbox"]');
-    expect(approve?.checked).toBe(false);
-    act(() => approve?.click());
-    expect(onChange).toHaveBeenLastCalledWith({ seed: 3, seedTyped: true, approveJoiners: true });
+    // No approval setting any more: the owner can always refuse (d228).
+    expect(host.querySelector('input[type="checkbox"]')).toBeNull();
+    expect(host.textContent).not.toContain("approves joiners");
   });
 
-  it("a guest's copy shows the wait and approval read-only", () => {
-    mount({ seed: 1, seedTyped: true, ownerWait: 5, approveJoiners: true }, true);
+  it("a guest's copy shows the wait read-only", () => {
+    mount({ seed: 1, seedTyped: true, ownerWait: 5 }, true);
     const wait = [...host.querySelectorAll("select")].find((s) => s.id.endsWith("-wait"));
     expect((wait as HTMLSelectElement).value).toBe("5");
     expect((wait as HTMLSelectElement).disabled).toBe(true);
-    const approve = host.querySelector<HTMLInputElement>('input[type="checkbox"]');
-    expect(approve?.checked).toBe(true);
-    expect(approve?.disabled).toBe(true);
   });
 
   it("the module offers it, and the defaults show", () => {

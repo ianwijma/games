@@ -221,8 +221,7 @@ function setJoinSettings(
     throw new GameError(M.notAWait);
   }
   state.ownerWait = a.ownerWait;
-  state.approve = a.approve;
-  ctx.emit({ t: "joinset", ownerWait: a.ownerWait, approve: a.approve });
+  ctx.emit({ t: "joinset", ownerWait: a.ownerWait });
 }
 
 /** The owner starts the next day: today's report goes to the host's store, then everything resets. */

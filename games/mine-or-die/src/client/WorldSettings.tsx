@@ -1,7 +1,7 @@
 "use client";
 /**
  * The world settings dialog (1B feedback item 8): a modal in the game's dark skin, owner only. It
- * holds the day length and, since 2A, the owner wait and "owner approves joiners" (d130). Changes
+ * holds the day length and, since 2A, the owner wait (d130). Changes
  * are a draft until Save; Cancel, the close button, Escape and a tap on the dark around it throw
  * the draft away. A native `<dialog>` opened with `showModal` gives the focus trap and the inert
  * world behind it.
@@ -16,8 +16,6 @@ export interface WorldSettingsValues {
   dayMinutes: number;
   /** Minutes the room waits for a gone owner (2A, d130). */
   ownerWait: number;
-  /** The owner's let-in control has a "Refuse" button (2A, d130). */
-  approve: boolean;
 }
 
 export function WorldSettings({
@@ -33,7 +31,7 @@ export function WorldSettings({
   useSheetGuard(ref);
   const [draft, setDraft] = useState<WorldSettingsValues>(values);
   const dayChanged = draft.dayMinutes !== values.dayMinutes;
-  const joinChanged = draft.ownerWait !== values.ownerWait || draft.approve !== values.approve;
+  const joinChanged = draft.ownerWait !== values.ownerWait;
   const changed = dayChanged || joinChanged;
 
   useEffect(() => {
@@ -114,20 +112,6 @@ export function WorldSettings({
               ))}
             </fieldset>
             <p className="mod-caption">How long everyone waits when you are away</p>
-          </section>
-          <section className="mod-section">
-            <h3>Joiners</h3>
-            <button
-              type="button"
-              className="mod-menu-btn"
-              data-control
-              aria-pressed={draft.approve}
-              onClick={() => setDraft({ ...draft, approve: !draft.approve })}
-            >
-              <span>Owner approves joiners</span>
-              <span>{draft.approve ? "On" : "Off"}</span>
-            </button>
-            <p className="mod-caption">On adds a Refuse button for players who join</p>
           </section>
         </div>
         <footer className="mod-dialog-foot">

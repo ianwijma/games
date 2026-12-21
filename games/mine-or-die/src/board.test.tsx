@@ -1337,7 +1337,7 @@ describe("Board: the HUD and the menu (1B)", () => {
     expect(dialog.textContent).toContain("World settings");
     expect(dialog.querySelectorAll('[aria-label="Day length"] .mod-choice')).toHaveLength(5);
     expect(dialog.textContent).toContain("Applies from next day");
-    // 2A (d130): the owner's wait (1, 2, 5, 10 minutes) and "Owner approves joiners".
+    // 2A (d130): the owner's wait (1, 2, 5, 10 minutes); no approval switch (d228).
     const waits = [...dialog.querySelectorAll('[aria-label="Owner wait"] .mod-choice')];
     expect(waits.map((b) => b.textContent)).toEqual(["1 min", "2 min", "5 min", "10 min"]);
     expect(waits.map((b) => b.getAttribute("aria-pressed"))).toEqual([
@@ -1346,7 +1346,7 @@ describe("Board: the HUD and the menu (1B)", () => {
       "false",
       "false",
     ]);
-    expect(dialog.textContent).toContain("Owner approves joiners");
+    expect(dialog.textContent).not.toContain("approves joiners");
   });
 
   describe("the owner's menu: Waiting to join (2A, d227)", () => {
@@ -1354,7 +1354,8 @@ describe("Board: the HUD and the menu (1B)", () => {
       { id: "late1", name: "Dana", why: null },
       { id: "late2", name: "Eli", why: "The world is full for this version." },
     ];
-    const actions = () => ({ approve: true, letIn: vi.fn(), refuse: vi.fn() });
+    // The shell's `approve` is not needed: Refuse is always there (d228).
+    const actions = () => ({ approve: false, letIn: vi.fn(), refuse: vi.fn() });
     const section = () => host.querySelector(".mod-menu .mod-menu-joins");
     const labelled = (label: string): HTMLButtonElement[] =>
       [...$(".mod-menu-joins").querySelectorAll<HTMLButtonElement>("button")].filter(
@@ -1369,7 +1370,7 @@ describe("Board: the HUD and the menu (1B)", () => {
       expect($(".mod-menu-joins").textContent).toContain("Dana");
       expect($(".mod-menu-joins").textContent).toContain("The world is full for this version.");
       expect(labelled("Let in")).toHaveLength(2);
-      expect(labelled("Refuse")).toHaveLength(2); // approval is on
+      expect(labelled("Refuse")).toHaveLength(2); // by default, whatever the shell says
       click(labelled("Let in")[1] as HTMLButtonElement);
       expect(joinActions.letIn).toHaveBeenCalledWith("late2");
       click(labelled("Refuse")[0] as HTMLButtonElement);
@@ -1379,14 +1380,7 @@ describe("Board: the HUD and the menu (1B)", () => {
       expect(themed.style.getPropertyValue("--slip-panel")).toBe("#1f2126");
     });
 
-    it("has no Refuse with approval off; no section when nobody waits or for a guest", () => {
-      mount(1, { joiners: waiting, joinActions: { ...actions(), approve: false } });
-      click($(".mod-menubtn"));
-      expect(labelled("Refuse")).toHaveLength(0);
-      expect(labelled("Let in")).toHaveLength(2);
-      key("Escape");
-      act(() => root.render(null));
-
+    it("no section when nobody waits or for a guest", () => {
       mount(1, { joiners: [], joinActions: actions() });
       click($(".mod-menubtn"));
       expect(section()).toBeNull();
@@ -1399,7 +1393,7 @@ describe("Board: the HUD and the menu (1B)", () => {
     });
   });
 
-  it("World settings: the owner's wait and approval are sent as one action, only when changed", () => {
+  it("World settings: the owner's wait is sent, only when changed", () => {
     const m = mount(1);
     click($(".mod-menubtn"));
     click(menuButton("World settings") as HTMLButtonElement);
@@ -1407,23 +1401,16 @@ describe("Board: the HUD and the menu (1B)", () => {
       [
         ...$("dialog").querySelectorAll<HTMLButtonElement>('[aria-label="Owner wait"] .mod-choice'),
       ].find((b) => b.textContent === text) as HTMLButtonElement;
-    const approval = () =>
-      [...$("dialog").querySelectorAll<HTMLButtonElement>(".mod-menu-btn")].find((b) =>
-        b.textContent?.startsWith("Owner approves joiners"),
-      ) as HTMLButtonElement;
     const save = () =>
       [...$("dialog").querySelectorAll<HTMLButtonElement>("button")].find(
         (b) => b.textContent === "Save",
       ) as HTMLButtonElement;
-    expect(approval().textContent).toContain("Off");
     click(waitChip("5 min"));
-    click(approval());
-    expect(approval().textContent).toContain("On");
     expect(m.act).not.toHaveBeenCalled(); // a draft
     click(save());
     // The day length did not change: no `setDayLength`.
     expect(m.act).toHaveBeenCalledTimes(1);
-    expect(m.act).toHaveBeenCalledWith({ type: "setJoinSettings", ownerWait: 5, approve: true });
+    expect(m.act).toHaveBeenCalledWith({ type: "setJoinSettings", ownerWait: 5 });
   });
 
   it("a release build has no Cheats row; a test build adds it last, and it closes the menu and opens the panel", () => {

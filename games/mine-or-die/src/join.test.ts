@@ -60,82 +60,91 @@ async function join(t: Table, name = "Dana"): Promise<number> {
 describe("the settings (d130)", () => {
   it("the lobby's values are copied into the round and read by the hooks", () => {
     expect(game.ownerWaitMs?.({}, null)).toBe(120_000);
-    expect(game.approveJoiners?.({}, null)).toBe(false);
+    // The owner can always refuse (d228): no setting, the hook is always true.
+    expect(game.approveJoiners?.({}, null)).toBe(true);
     expect(game.ownerWaitMs?.({ ownerWait: 10 }, null)).toBe(600_000);
-    expect(game.approveJoiners?.({ approveJoiners: true }, null)).toBe(true);
-    const rig = createRig(2, { config: { ownerWait: 5, approveJoiners: true } });
+    const rig = createRig(2, { config: { ownerWait: 5 } });
     expect(rig.state.ownerWait).toBe(5);
-    expect(rig.state.approve).toBe(true);
     // In a round the round's value wins over the lobby's.
     expect(game.ownerWaitMs?.({ ownerWait: 1 }, rig.state)).toBe(300_000);
     expect(game.approveJoiners?.({}, rig.state)).toBe(true);
-    expect(createRig(1).state).toMatchObject({ ownerWait: 2, approve: false });
+    expect(createRig(1).state).toMatchObject({ ownerWait: 2 });
   });
 
-  it("the config takes 1, 2, 5 or 10 minutes and a boolean; anything else is dropped", () => {
+  it("the config takes 1, 2, 5 or 10 minutes; anything else is dropped; no approval setting", () => {
     for (const m of TUNING.ownerWaitChoices) {
       expect(normaliseConfig({ ownerWait: m }).ownerWait).toBe(m);
     }
     expect(normaliseConfig({ ownerWait: 3 }).ownerWait).toBeUndefined();
     expect(normaliseConfig({ ownerWait: "5" }).ownerWait).toBeUndefined();
-    expect(normaliseConfig({ approveJoiners: true }).approveJoiners).toBe(true);
-    expect(normaliseConfig({ approveJoiners: "yes" }).approveJoiners).toBeUndefined();
+    expect(normaliseConfig({ approveJoiners: true })).not.toHaveProperty("approveJoiners");
   });
 
   it("settings action: owner only, a known wait only, in a day and in the shift", () => {
     const rig = createRig(2, { config: { dayMinutes: 10 } });
-    const set: Action = { type: "setJoinSettings", ownerWait: 5, approve: true };
+    const set: Action = { type: "setJoinSettings", ownerWait: 5 };
     expect(() => rig.act(1, set)).toThrow("Only the owner can do that.");
-    expect(rig.state).toMatchObject({ ownerWait: 2, approve: false });
-    expect(() => rig.act(0, { type: "setJoinSettings", ownerWait: 3, approve: true })).toThrow(
+    expect(rig.state).toMatchObject({ ownerWait: 2 });
+    expect(() => rig.act(0, { type: "setJoinSettings", ownerWait: 3 })).toThrow(
       "That is not an owner wait.",
     );
     const events = rig.act(0, set);
-    expect(rig.state).toMatchObject({ ownerWait: 5, approve: true });
-    expect(events).toEqual([{ t: "joinset", ownerWait: 5, approve: true }]);
+    expect(rig.state).toMatchObject({ ownerWait: 5 });
+    expect(events).toEqual([{ t: "joinset", ownerWait: 5 }]);
     // A guest's copy takes it from the event.
     const copy = createRig(2).state;
     applyEventTo(copy, must(events[0]));
-    expect(copy).toMatchObject({ ownerWait: 5, approve: true });
+    expect(copy).toMatchObject({ ownerWait: 5 });
     // The hooks follow.
     expect(game.ownerWaitMs?.({}, rig.state)).toBe(300_000);
     // Also in the shift; not once the run is over.
     rig.state.phase = "shift";
-    rig.act(0, { type: "setJoinSettings", ownerWait: 1, approve: false });
+    rig.act(0, { type: "setJoinSettings", ownerWait: 1 });
     expect(rig.state.ownerWait).toBe(1);
     rig.state.phase = "over";
     expect(() => rig.act(0, set)).toThrow("The day is over.");
   });
 
   it("parseAction checks the shape", () => {
-    expect(parseAction({ type: "setJoinSettings", ownerWait: 5, approve: true })).toEqual({
+    expect(parseAction({ type: "setJoinSettings", ownerWait: 5 })).toEqual({
       type: "setJoinSettings",
       ownerWait: 5,
-      approve: true,
     });
-    expect(() => parseAction({ type: "setJoinSettings", ownerWait: 5 })).toThrow();
-    expect(() => parseAction({ type: "setJoinSettings", ownerWait: "5", approve: true })).toThrow();
+    expect(() => parseAction({ type: "setJoinSettings", ownerWait: "5" })).toThrow();
   });
 
-  it("a settings change in a running round reaches the relay's wait and the owner's control", async () => {
-    const t = await newTable(2, { ownerWait: 10, approveJoiners: false });
+  it("a settings change in a running round reaches the relay's wait", async () => {
+    const t = await newTable(2, { ownerWait: 10 });
     await t.advance(500);
-    expect(hostRound(t).game).toMatchObject({ ownerWait: 10, approve: false });
+    expect(hostRound(t).game).toMatchObject({ ownerWait: 10 });
     expect(t.ownerState()?.waitMs).toBe(600_000);
     // A guest may not.
-    expect(await t.act(1, { type: "setJoinSettings", ownerWait: 1, approve: true })).toEqual({
+    expect(await t.act(1, { type: "setJoinSettings", ownerWait: 1 })).toEqual({
       outcome: "refused",
       message: "Only the owner can do that.",
     });
-    expect((await t.act(0, { type: "setJoinSettings", ownerWait: 1, approve: true })).outcome).toBe(
-      "accepted",
-    );
+    expect((await t.act(0, { type: "setJoinSettings", ownerWait: 1 })).outcome).toBe("accepted");
     await t.advance(500);
     expect(t.ownerState()?.waitMs).toBe(60_000);
-    expect(owner(t).approveJoiners()).toBe(true);
     for (let i = 0; i < 2; i++) {
-      expect(must(t.game(i)).game, `seat ${i}`).toMatchObject({ ownerWait: 1, approve: true });
+      expect(must(t.game(i)).game, `seat ${i}`).toMatchObject({ ownerWait: 1 });
     }
+  });
+});
+
+describe("the owner can always refuse (d228)", () => {
+  it("Refuse works with no setting: the joiner is closed out, never seated", async () => {
+    const t = await newTable(2);
+    await t.advance(500);
+    const j = await join(t);
+    expect(owner(t).approveJoiners()).toBe(true);
+    const id = idOf(t, j);
+    expect(owner(t).refuse(id)).toBe(true);
+    await t.advance(500);
+    expect(hostRound(t).seats).toEqual([idOf(t, 0), idOf(t, 1)]);
+    expect(hostRound(t).game.players[id]).toBeUndefined();
+    expect(t.sessions[j]?.getSnapshot().closed).toBeTruthy();
+    expect(owner(t).joiners()).toHaveLength(0);
   });
 });
 

@@ -53,7 +53,6 @@ export function setupRound(ctx: RealtimeSetup<Config>): State {
     quota: quotaOf(1, difficulty),
     nextDayMinutes: minutes,
     ownerWait: config.ownerWait ?? TUNING.ownerWaitMinutes,
-    approve: config.approveJoiners ?? TUNING.approveJoiners,
     prices: fixedPrices(),
     samples: emptySamples(seats, 0),
     names: Object.fromEntries(players.map((p) => [p.id, p.name])),
@@ -235,7 +234,6 @@ export function applyEventTo(state: State, event: Event): void {
       return;
     case "joinset":
       state.ownerWait = event.ownerWait;
-      state.approve = event.approve;
       return;
     case "belt":
     case "arm":
