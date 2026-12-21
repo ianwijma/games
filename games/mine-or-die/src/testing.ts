@@ -4,20 +4,26 @@
  */
 import { createRandom, type Random } from "@games/game";
 import type { ActionContext, RealtimeContext, TickInput } from "@games/realtime";
+import { footprint } from "./factory";
 import { game } from "./game";
+import { GROUND } from "./gen";
 import { addItem } from "./inventory";
 import type { ItemId } from "./items";
 import {
   type Action,
+  type BeltTile,
+  type Building,
+  type BuildingKind,
   type Config,
   type Controls,
   type Event,
   NEUTRAL_CONTROLS,
   newScratch,
+  type Rot,
   type Scratch,
   type State,
 } from "./types";
-import { deltaOf, locate, tileAt, type WorldTile } from "./world";
+import { deltaOf, isPit, locate, tileAt, type WorldTile } from "./world";
 
 /** A generator that always answers the same number: `next()` is `value`, `int(n)` is 0. */
 export const fixedRandom = (value: number): Random => ({
@@ -61,6 +67,14 @@ export interface Rig {
   find(match: (t: WorldTile, x: number, y: number) => boolean): { x: number; y: number } | null;
   /** Puts a planted tree on a tile (blocks walking). */
   plant(x: number, y: number): void;
+  /** Puts a building and its records on the map without any check, event or cost. */
+  put(kind: BuildingKind, x: number, y: number, rot: Rot, by?: string): Building;
+  /** The top corner of a free 2 x 2 spot that covers some of `ore`, nearest the pit first. */
+  mineSpot(ore?: ItemId, minOre?: number): { x: number; y: number } | null;
+  /** Fills a belt tile with items (front first) without any check. */
+  fill(x: number, y: number, q: [ItemId, number][], t?: number): void;
+  /** The belt tile at (x, y), or undefined. */
+  beltAt(x: number, y: number): BeltTile | undefined;
 }
 
 export function createRig(players: number, options: RigOptions = {}): Rig {
@@ -157,6 +171,53 @@ export function createRig(players: number, options: RigOptions = {}): Rig {
       const trees = delta.trees ?? {};
       delta.trees = trees;
       trees[index] = 1;
+    },
+    put(kind, x, y, rot, by = ids[0] as string) {
+      const { key, index } = locate(x, y);
+      const delta = deltaOf(state, key);
+      const b: Building = { id: state.nextId, kind, x, y, rot, by };
+      state.nextId += 1;
+      delta.b = { ...delta.b, [index]: b };
+      if (kind === "belt") delta.belt = { ...delta.belt, [index]: { q: [], t: 0 } };
+      else {
+        delta.mine = { ...delta.mine, [index]: { held: null, t: 0 } };
+        for (const t of footprint("mine", x, y)) {
+          if (tileAt(state, t.x, t.y).ore === null) continue;
+          const at = locate(t.x, t.y);
+          const d = deltaOf(state, at.key);
+          d.taken = { ...d.taken, [at.index]: d.taken?.[at.index] ?? 0 };
+        }
+      }
+      return b;
+    },
+    mineSpot(ore = "iron-ore", minOre = 1) {
+      const c = state.settings.side / 2;
+      for (let r = 0; r < state.settings.side / 2 - 2; r++) {
+        for (let y = c - r; y <= c + r; y++) {
+          for (let x = c - r; x <= c + r; x++) {
+            if (Math.max(Math.abs(x - c), Math.abs(y - c)) !== r) continue;
+            const tiles = footprint("mine", x, y).map((t) => tileAt(state, t.x, t.y));
+            const free = footprint("mine", x, y).every(
+              (t, i) =>
+                (tiles[i] as WorldTile).ground === GROUND &&
+                !(tiles[i] as WorldTile).tree &&
+                !isPit(state, t.x, t.y),
+            );
+            if (free && tiles.filter((t) => t.ore === ore).length >= minOre) return { x, y };
+          }
+        }
+      }
+      return null;
+    },
+    fill(x, y, q, t = 0) {
+      const belt = rig.beltAt(x, y);
+      if (!belt) throw new Error("no belt there");
+      belt.q = q.map(([item, n]) => [item, n]);
+      belt.t = t;
+    },
+    beltAt(x, y) {
+      const { key, index } = locate(x, y);
+      return state.chunks[key]?.belt?.[index];
     },
   };
   return rig;
