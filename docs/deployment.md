@@ -388,6 +388,13 @@ rooms, so it can't break games on the real site. A preview is not affected by
 per-version relays: it is one relay, started without `RELAY_VERSION`, serving
 plain `/ws`.
 
+**Previews update at once.** A preview is one relay, restarted on every deploy,
+so no old relay keeps old rooms alive. The release hold and pin (see "The
+service worker") would only keep a tester on stale code, so a build whose
+version starts with `pr-` has neither: when `version.json` shows a newer
+version, the page moves to it on load, on coming back to the front and on the
+poll, with or without a room, and the worker never serves a pinned old version.
+
 **When it updates.** Every push to a labelled PR runs the CI checks, builds
 both images from the PR's head commit and updates the comment. Argo CD polls,
 so the new commit goes live about 3 to 5 minutes after the comment changes. A

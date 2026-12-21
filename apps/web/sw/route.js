@@ -57,6 +57,9 @@ export const SUPERSEDED_TTL_MS = 75 * 60 * 1000;
  */
 export function pickPageCache({ mine, pin, caches, supersededAt, now }) {
   const own = PREFIX + mine;
+  // A PR preview (`pr-<n>-<sha>`) never serves a pinned old version: its relay is restarted on
+  // every deploy, so nothing keeps the old rooms alive. A pin left by an older build is ignored.
+  if (mine.startsWith("pr-")) return own;
   if (!pin || pin === mine) return own;
   const name = PREFIX + pin;
   if (!caches.includes(name)) return own;
