@@ -26,7 +26,7 @@ export const game = defineRealtimeGame<State, Controls, Action, Config, Snapshot
   // 5: players are solid: they stop, slide, shove and part from each other.
   // 6: the host sends a `gain` event when a work job completes (pick-up popups over every player).
   // 7: the factory (1B): buildings, belts, the pit, days, quotas, samples; State, Action, Event and
-  //    Snapshot change shape.
+  //    Snapshot change shape. The `day` event carries `earned` (still 1B, unreleased).
   version: 7,
   minPlayers: 1,
   maxPlayers: 4,

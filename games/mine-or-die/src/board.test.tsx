@@ -1408,8 +1408,11 @@ describe("Board: selling and removing (1B)", () => {
     expect($(".mod-remove-title").textContent).toBe("Remove this belt?");
     expect(host.querySelector(".mod-remove-warn")).toBeNull();
     expect(m.act).not.toHaveBeenCalled();
+    // The chat button would sit over "Remove": it is hidden while the question is up.
+    expect(chatHidden()).toBe(true);
     click($(".mod-cancelbtn"));
     expect(host.querySelector(".mod-remove")).toBeNull();
+    expect(chatHidden()).toBe(false);
     holdOn(rig, tile);
     click($(".mod-remove .mod-confirm"));
     expect(m.act).toHaveBeenCalledWith({ type: "remove", x: tile.x, y: tile.y });
@@ -1474,6 +1477,14 @@ describe("Board: a day that is over, and the end of the round (1B)", () => {
     expect(host.querySelector('[data-step="splash"]')).not.toBeNull();
     key("KeyW");
     expect(m.setControls).not.toHaveBeenCalled();
+  });
+
+  it("hides the floating chat button during the day end (the report has the chat inline)", () => {
+    const rig = createRig(1);
+    rig.state.phase = "shift";
+    rig.state.earned = rig.state.quota;
+    mount(1, { rig });
+    expect(chatHidden()).toBe(true);
   });
 
   it("shows the game-over slip with the day, the money and the days survived", () => {

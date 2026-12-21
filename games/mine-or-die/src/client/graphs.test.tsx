@@ -134,6 +134,13 @@ describe("drawing", () => {
     expect(host.textContent).toContain("yesterday ended here");
   });
 
+  it("graph 1 on day 1 has no yesterday: its start note says 'day start'", () => {
+    const r = makeReport(1);
+    act(() => root.render(<Graph report={r} kind="money" me="p0" colours={colourOf} large />));
+    expect(host.textContent).toContain("day start");
+    expect(host.textContent).not.toContain("yesterday");
+  });
+
   it("graphs 2 and 3 colour the top 3 and you, grey the rest, and name the coloured ends", () => {
     const r = makeReport(4, { players: 6 });
     act(() => root.render(<Graph report={r} kind="actions" me="p0" colours={colourOf} large />));

@@ -409,7 +409,7 @@ export function Graph({
           fill={INK}
           className="mod-gr-note"
         >
-          yesterday ended here
+          {report.day <= 1 ? "day start" : "yesterday ended here"}
         </text>,
       );
     }

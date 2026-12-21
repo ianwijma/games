@@ -255,6 +255,8 @@ export type Event =
       phase: Phase;
       quota: number;
       money: number;
+      /** Today's earnings: a page's copy has no other way to learn them (the report reads it). */
+      earned: number;
       minutes: number;
       next: number;
       finished: boolean;

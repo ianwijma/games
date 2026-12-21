@@ -6,6 +6,7 @@ import { type RealtimeHandle, type RoundState, SAVE_EVERY } from "@games/realtim
 import { createRealtimeTable, type RealtimeTable } from "@games/realtime/testing";
 import { describe, expect, it } from "vitest";
 import { game } from "./game";
+import { pitCentre } from "./gen";
 import { countItem } from "./inventory";
 import { bound, OVERHEAD_MAX, WRAPPER_RESERVE } from "./limit";
 import { withoutHostTruth } from "./sync";
@@ -265,6 +266,29 @@ describe("runtime: a full round and refusals after the end (required tests 1 and
     }
     expect((await t.act(1, { type: "move", from: 0, to: 1 })).outcome).not.toBe("accepted");
   }, 120_000);
+
+  it("the host page and a guest page both learn the day's earnings at day end", async () => {
+    const t = (await createRealtimeTable(game, { players: 2 })) as Table;
+    await t.run(t.sessions[0]?.configure({ seed: SEED, dayMinutes: 10 }) as Promise<void>);
+    await t.start();
+    await play(t);
+    // Back to the pit, then sell a stack into it.
+    const c = pitCentre(hostRound(t).game.settings.side);
+    await walkNextTo(t, 0, { x: c - 1, y: c });
+    const slot = playerOf(t, 0).inv.findIndex(
+      (s) => s !== null && (s.item === "wood" || s.item === "plank"),
+    );
+    expect(await t.act(0, { type: "sell", slot })).toEqual({ outcome: "accepted" });
+    await t.advance(10 * 60 * 1000 + 2000);
+    const earned = hostRound(t).game.earned;
+    expect(earned).toBeGreaterThan(0);
+    expect(hostRound(t).game.phase).not.toBe("day");
+    for (const i of [0, 1]) {
+      expect(must(t.game(i)).game.phase, `page ${i}`).not.toBe("day");
+      expect(must(t.game(i)).game.earned, `page ${i}`).toBe(earned);
+      expect(must(t.game(i)).game.money, `page ${i}`).toBe(hostRound(t).game.money);
+    }
+  });
 
   it("a guest's wire messages stay under the 48,000 byte caps over a whole day", async () => {
     const t = (await createRealtimeTable(game, { players: 4 })) as Table;

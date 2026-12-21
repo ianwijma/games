@@ -981,21 +981,27 @@ html.mod-noscroll body {
   -webkit-user-select: text;
 }
 
+/* The five day lengths stand in one row, even at 390 px. */
 .mod-chips-row {
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+  flex-wrap: nowrap;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
 }
 
 .mod-choice {
-  flex: 1 1 auto;
+  flex: 1 1 0;
   min-width: 0;
   min-height: 44px;
-  padding: 0 6px;
+  padding: 0 2px;
   border: 2px solid var(--mod-plate-edge);
   border-radius: 8px;
   background: var(--mod-plate);
-  font-size: 16px;
+  font-size: 14px;
+  white-space: nowrap;
   font-weight: 800;
   cursor: pointer;
 }

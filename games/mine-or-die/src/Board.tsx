@@ -73,6 +73,7 @@ import {
   TIP_MS,
   type UiState,
 } from "./client/slots";
+import { tagLifts } from "./client/tags";
 import { Hotbar, InventoryButton, Note, Pickups, Sheet, SlotTip, useBlurOnOpen } from "./client/Ui";
 import { secondsLeft } from "./day";
 import { footprint } from "./factory";
@@ -451,7 +452,9 @@ export function Board(props: BoardProps) {
   // The chat button sits where the open sheet goes: hide the shell's chat while it is open (d168).
   // Only while the sheet really renders (it needs your inventory). The menu hides it the same way.
   const sheetShown = ui.open && mine !== null;
-  useHideChat(sheetShown || (menuOpen && phase === "day"));
+  // Between days the day-end sequence owns the screen (its report mounts the chat inline): the
+  // floating button would sit over the player list. The remove confirm's buttons reach the edge.
+  useHideChat(sheetShown || menuOpen || phase !== "day" || removal !== null);
   // Opening the sheet closes the on-screen keyboard.
   useBlurOnOpen(sheetShown);
 
@@ -823,17 +826,19 @@ export function Board(props: BoardProps) {
         },
       };
       const out = renderer.draw(game.game, lastView, scene, now, extras);
+      const lifts = tagLifts(out.labels);
       for (const l of out.labels) {
         const el = tagRefs.current[l.seat];
         if (!el) continue;
+        const y = l.y - (lifts.get(l.seat) ?? 0);
         el.style.display = l.visible ? "" : "none";
-        el.style.transform = `translate(${l.x.toFixed(1)}px, ${l.y.toFixed(1)}px) translate(-50%, -100%)`;
+        el.style.transform = `translate(${l.x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`;
         // Each player's pick-up popups ride above that player's name.
         onScreen[l.seat] = l.visible;
         const pops = popAnchors.current[l.seat];
         if (pops) {
           pops.style.display = l.visible ? "" : "none";
-          pops.style.transform = `translate(${l.x.toFixed(1)}px, ${(l.y - 16).toFixed(1)}px)`;
+          pops.style.transform = `translate(${l.x.toFixed(1)}px, ${(y - 16).toFixed(1)}px)`;
         }
       }
 

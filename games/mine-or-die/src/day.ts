@@ -131,6 +131,7 @@ export function dayEvent(state: State, started: boolean): Event {
     phase: state.phase,
     quota: state.quota,
     money: state.money,
+    earned: state.earned,
     minutes: state.settings.dayMinutes,
     next: state.nextDayMinutes,
     finished: state.finished,
@@ -146,10 +147,11 @@ export function applyDay(state: State, e: Extract<Event, { t: "day" }>): void {
   state.settings.dayMinutes = e.minutes;
   state.nextDayMinutes = e.next;
   state.finished = e.finished;
+  // A page's copy never sells; only the snapshot and this event bring it the day's totals.
+  state.earned = e.earned;
+  state.money = e.money;
   if (e.started) {
     state.dayTick = 0;
-    state.earned = 0;
-    state.money = e.money;
     state.prices = fixedPrices();
     state.samples = emptySamples(state.seats, e.money);
   }

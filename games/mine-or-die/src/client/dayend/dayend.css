@@ -139,6 +139,13 @@
   animation: mod-de-fade 360ms ease-out;
 }
 
+/* The site's serif is for the lobby; in the game every heading, the chat's too, is the UI font. */
+.mod-de h1,
+.mod-de h2,
+.mod-de h3 {
+  font-family: var(--font-ui, system-ui, sans-serif);
+}
+
 .mod-de-ghead h2,
 .mod-de-headtext h2,
 .mod-de-cardhead h3 {
@@ -446,10 +453,10 @@ button.mod-gr-row[aria-pressed="true"] {
   flex: none;
   min-height: 56px;
   width: 100%;
-  border: 2px solid #f2efe6;
+  border: 2px solid var(--de-ink);
   border-radius: 14px;
-  background: #f2efe6;
-  color: #1a1b1f;
+  background: var(--de-plate);
+  color: var(--de-ink);
   font-size: 20px;
   font-weight: 800;
 }
