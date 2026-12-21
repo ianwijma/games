@@ -264,21 +264,44 @@ export function workerPort(worker: Worker): SimulationPort {
 /** The same loop in this thread, for tests (fake clock) and play without workers. */
 export function inProcessSimulation(
   definition: AnyRealtimeGame,
-  options: { clock: Clock; tools?: AnyHostTools },
+  options: { clock: Clock; tools?: AnyHostTools | (() => Promise<AnyHostTools>) },
 ): SimulationPort {
   const listeners = new Set<(message: SimToPage) => void>();
   let ended = false;
+  const loader = typeof options.tools === "function" ? options.tools : null;
   const simulation = new RealtimeSimulation(
     definition,
     options.clock,
     (message) => {
       for (const listener of [...listeners]) if (!ended) listener(message);
     },
-    options.tools ?? null,
+    loader ? null : ((options.tools as AnyHostTools | undefined) ?? null),
   );
+  // With a loader (local play), messages wait in order until the tool code is there, as in the worker.
+  let waiting: PageToSim[] | null = null;
+  if (loader) {
+    waiting = [];
+    const release = () => {
+      const queued = waiting ?? [];
+      waiting = null;
+      for (const message of queued) if (!ended) simulation.handle(message);
+    };
+    loader().then(
+      (tools) => {
+        simulation.setTools(tools);
+        release();
+      },
+      (error) => {
+        console.error("realtime: the host tools failed to load; going on without them", error);
+        release();
+      },
+    );
+  }
   return {
     post(message) {
-      if (!ended) simulation.handle(message);
+      if (ended) return;
+      if (waiting) waiting.push(message);
+      else simulation.handle(message);
     },
     listen(listener) {
       listeners.add(listener);

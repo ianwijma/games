@@ -98,6 +98,8 @@ function Tap() {
 const gameWith = (testTools?: () => Promise<PageTools<never>>) =>
   ({ definition: { id: "x" }, testTools }) as unknown as AnyGameModule;
 
+const accepted = async () => ({ outcome: "accepted" as const });
+
 const sessionOf = (tool?: ToolSession["tool"]): ToolSession => ({
   ...(tool && { tool }),
   rtt: () => 42,
@@ -182,7 +184,7 @@ test("the panel shows the groups as tabs and the tools of the chosen group", asy
 
 test("a page tool sends nothing and flips its flag", async () => {
   process.env.NEXT_PUBLIC_TEST_TOOLS = "1";
-  const tool = vi.fn(async () => {});
+  const tool = vi.fn(accepted);
   await mountTools(tool);
   await openPanel();
   await tab("World");
@@ -195,7 +197,7 @@ test("a page tool sends nothing and flips its flag", async () => {
 
 test("a host tool calls session.tool with the form values", async () => {
   process.env.NEXT_PUBLIC_TEST_TOOLS = "1";
-  const tool = vi.fn(async () => {});
+  const tool = vi.fn(accepted);
   await mountTools(tool);
   await openPanel();
   await click(byText('[role="radio"]', "Plank"));
@@ -206,7 +208,7 @@ test("a host tool calls session.tool with the form values", async () => {
 
 test("a host toggle sends the new state", async () => {
   process.env.NEXT_PUBLIC_TEST_TOOLS = "1";
-  const tool = vi.fn(async () => {});
+  const tool = vi.fn(accepted);
   await mountTools(tool);
   await openPanel();
   await tab("World");
@@ -217,9 +219,8 @@ test("a host toggle sends the new state", async () => {
 
 test("a refusal shows its reason under the control", async () => {
   process.env.NEXT_PUBLIC_TEST_TOOLS = "1";
-  const tool = vi.fn(async () => {
-    throw new Error("Not enough room");
-  });
+  // The session never rejects: a refusal is an answer.
+  const tool = vi.fn(async () => ({ outcome: "refused" as const, message: "Not enough room" }));
   await mountTools(tool);
   await openPanel();
   await click(byText("button.tt-run", "Give"));
@@ -227,9 +228,28 @@ test("a refusal shows its reason under the control", async () => {
   expect(alert?.textContent).toBe("Not enough room");
 });
 
+test("an accepted call shows no reason, a cancelled one says so, a throw shows its message", async () => {
+  process.env.NEXT_PUBLIC_TEST_TOOLS = "1";
+  let answer: () => Promise<{ outcome: "accepted" | "cancelled" }> = async () => ({
+    outcome: "accepted",
+  });
+  await mountTools(() => answer());
+  await openPanel();
+  await click(byText("button.tt-run", "Give"));
+  expect(panel()?.querySelector('[role="alert"]')).toBeNull();
+  answer = async () => ({ outcome: "cancelled" });
+  await click(byText("button.tt-run", "Give"));
+  expect(panel()?.querySelector('[role="alert"]')?.textContent).toBe("Not available now");
+  answer = async () => {
+    throw new Error("Link lost");
+  };
+  await click(byText("button.tt-run", "Give"));
+  expect(panel()?.querySelector('[role="alert"]')?.textContent).toBe("Link lost");
+});
+
 test("a tile tool closes the panel; the next tap goes to it", async () => {
   process.env.NEXT_PUBLIC_TEST_TOOLS = "1";
-  const tool = vi.fn(async () => {});
+  const tool = vi.fn(accepted);
   tapped = undefined;
   await act(async () => {
     root.render(

@@ -129,6 +129,8 @@ export interface Session<A, V, C> {
   backToLobby(): Promise<void>;
   /** Relay clock estimate, ms. */
   serverNow(): number;
+  /** Latest relay ping round trip in ms, or null before the first pong (`RoomClient.rtt`). */
+  rtt(): number | null;
   /** Room chat, in every phase. Kept apart from the snapshot so a message never re-renders the game. */
   chat: ChatChannel;
 }
@@ -1043,6 +1045,7 @@ export function createSessionCore<A, P, Slice, C>(
     start: () => submit({ type: "@start" }),
     backToLobby: () => submit({ type: "@lobby" }),
     serverNow: () => client.serverNow(),
+    rtt: () => client.rtt(),
     chat,
   };
 }

@@ -13,7 +13,7 @@ import type {
 } from "@games/game";
 import type { Json } from "@games/protocol";
 import type { ReactNode } from "react";
-import type { Muzzle, Point, RealtimeResult, RoundState } from "./types";
+import type { AnyHostTools, Muzzle, Point, RealtimeResult, RoundState } from "./types";
 import type { CreateSimulation } from "./worker";
 
 /** How a queued one-off action ended. */
@@ -233,6 +233,12 @@ export interface RealtimeSessionOptions extends SessionOptions {
   stats?: boolean;
   /** Makes the host's simulation. Default: in-process on `clock` (tests, local play). */
   createSimulation?: CreateSimulation;
+  /**
+   * Host tool code for the default in-process simulation (local play on a test build). Loaded
+   * lazily; messages to the simulation wait for it. Ignored with `createSimulation` (a worker
+   * loads its own tools, see `runRealtimeWorker`).
+   */
+  tools?: () => Promise<AnyHostTools>;
   /** Local ms for frames and receive times. Default: the clock's `now` when `clock` is given, else performance.now(). */
   now?: () => number;
   /** Default: `document.visibilityState` (always visible without a document). */

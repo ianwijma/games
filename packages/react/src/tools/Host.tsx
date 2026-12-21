@@ -51,7 +51,14 @@ export function TestToolsHost({ page, session, me, world, tick, onApi }: HostPro
       if (!s.tool) return fail(id, new Error("Not available here"));
       setErrors(({ [id]: _gone, ...rest }) => rest);
       try {
-        Promise.resolve(s.tool(id, args)).catch((e: unknown) => fail(id, e));
+        // A refusal is an answer, not a rejection; a rejection is a real failure.
+        Promise.resolve(s.tool(id, args)).then(
+          (answer) => {
+            if (answer?.outcome === "refused") fail(id, new Error(answer.message || "Refused"));
+            else if (answer?.outcome === "cancelled") fail(id, new Error("Not available now"));
+          },
+          (e: unknown) => fail(id, e),
+        );
       } catch (e) {
         fail(id, e);
       }

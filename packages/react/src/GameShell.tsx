@@ -191,11 +191,19 @@ function Active({
     const storage: TokenStorage | undefined = local ? undefined : browserStorage();
     const realtime = isRealtimeModule(game);
     // A test build joins with its own game version, so it never shares a room with a release page.
-    const testBuild = process.env.NEXT_PUBLIC_TEST_TOOLS === "1" && game.testTools !== undefined;
+    // From the env check alone (the literal, so a release build folds it to false), not from what
+    // the game registers: every page of a test build joins test-build rooms.
+    const testBuild = process.env.NEXT_PUBLIC_TEST_TOOLS === "1";
+    // Local play simulates in the page, so its host tool code is given here; online, the worker loads it.
+    const localTools =
+      process.env.NEXT_PUBLIC_TEST_TOOLS === "1" && !online && realtime
+        ? game.hostTools
+        : undefined;
     const s = realtime
       ? createRealtimeSession(game.definition, {
           transport: transport(),
           ...(testBuild && { testBuild }),
+          ...(localTools && { tools: localTools }),
           ...(storage && { storage }),
           // The worker belongs to the session: it starts with the host role and ends with destroy/leave.
           // Local play leaves this out and simulates in the page.
@@ -367,7 +375,7 @@ function ToolsAround({
 }: {
   game: GameShellProps["game"];
   // biome-ignore lint/suspicious/noExplicitAny: the shell is generic over every game
-  session: Session<any, any, any>;
+  session: Session<any, any, any> & ToolSession;
   children: ReactNode;
 }) {
   const snap = useSession(session);
@@ -377,7 +385,7 @@ function ToolsAround({
   return (
     <TestToolsGate
       game={game}
-      session={session as unknown as ToolSession}
+      session={session}
       me={snap.me}
       world={round ? round.game : snap.view}
       tick={round?.tick ?? null}

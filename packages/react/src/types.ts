@@ -1,5 +1,5 @@
 import type { GameDefinition, PlayerId, SessionPlayer } from "@games/game";
-import type { RealtimeBoardProps, RealtimeGameDefinition } from "@games/realtime";
+import type { AnyHostTools, RealtimeBoardProps, RealtimeGameDefinition } from "@games/realtime";
 import type { ComponentType } from "react";
 import type { PageTools } from "./tools/types";
 
@@ -147,6 +147,13 @@ export interface RealtimeGameModule<
   chatAutoClose?: boolean;
   /** Cheat and debug tools for testing; see `TestToolsOption`. Absent: none. */
   testTools?: TestToolsOption;
+  /**
+   * The game's host tool code, for local (single-device) play, where the simulation runs in the
+   * page. Set it behind the same literal check as `testTools`:
+   * `process.env.NEXT_PUBLIC_TEST_TOOLS === "1" ? () => import("./tools/host") : undefined`.
+   * Online, the worker loads the tools itself (`runRealtimeWorker(game, { tools })`).
+   */
+  hostTools?: () => Promise<AnyHostTools>;
 }
 
 /** Either kind of game; `kind` tells them apart. */

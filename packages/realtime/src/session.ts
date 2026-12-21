@@ -147,7 +147,12 @@ export function createRealtimeSession<
   const storage = options.storage ?? memoryStorage();
   const visibility = options.visibility ?? documentVisibility();
   const createSim: () => SimulationPort =
-    options.createSimulation ?? (() => inProcessSimulation(definition, { clock }));
+    options.createSimulation ??
+    (() =>
+      inProcessSimulation(definition, {
+        clock,
+        ...(options.tools && { tools: options.tools }),
+      }));
 
   let attachHandle: (() => Handle) | null = null;
   let keptReader: KeptReader | null = null;
@@ -466,7 +471,8 @@ export function createRealtimeSession<
     const runValid = (r: Run) =>
       run === r && ctx.isHost() && ctx.term() === r.term && ctx.epoch() === r.epoch;
 
-    const startRun = (state: Round, restore: boolean) => {
+    /** `fresh`: `state` is the round a real Start just made (never one loaded from a save). */
+    const startRun = (state: Round, restore: boolean, fresh = false) => {
       stopRun();
       const room = ctx.room();
       const peers = room?.peers ?? [];
@@ -496,7 +502,7 @@ export function createRealtimeSession<
         offset: ctx.serverNow() - clock.now(),
         missing,
         owner: ctx.owner(),
-        ...(!restore && { fresh: true as const }),
+        ...(fresh && { fresh: true as const }),
       });
       if (run !== r) return;
       for (const peer of peers) {
@@ -519,12 +525,17 @@ export function createRealtimeSession<
           if (message.all && !r.first) {
             // A host tool changed the state's shape: one full game to every seat, and the host's
             // own page installs it like a guest would.
+            // Not a restore (x: 0): the round is the same, so held controls and the camera stay;
+            // only the copy and the prediction are rebuilt.
             latest = state;
             const to = audience(r);
-            if (to !== null && sendFull(to, state, true, message.bytes)) {
-              for (const id of to) ready.add(id);
+            if (to !== null && sendFull(to, state, false, message.bytes)) {
+              const peers = ctx.room()?.peers ?? [];
+              for (const id of to) {
+                if (peers.some((p) => p.id === id && p.connected)) ready.add(id);
+              }
             }
-            guestFull(clone(state), true);
+            guestFull(clone(state), false);
             return;
           }
           if (r.first) {
@@ -1235,7 +1246,9 @@ export function createRealtimeSession<
           startPump();
           if (play && ctx.isHost()) {
             latest = play;
-            if (inFront()) startRun(play, false);
+            // Only a Start made on this page is fresh: a reload (`rejoin`) or a round with ticks
+            // behind it comes from a save and keeps the flag it was saved with.
+            if (inFront()) startRun(play, false, !rejoin && play.tick === 0 && play.batch === 0);
           }
         } else {
           stopPump();

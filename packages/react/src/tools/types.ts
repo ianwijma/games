@@ -1,4 +1,5 @@
 import type { PlayerId } from "@games/game";
+import type { ActionAnswer } from "@games/realtime";
 import type { ReactNode } from "react";
 
 /** One input of a tool's small form. Its value goes into the call's `args` under `name`. */
@@ -79,8 +80,11 @@ export interface TestToolsApi {
 
 /** What the panel needs from the session; absent members are tolerated. */
 export interface ToolSession {
-  /** Sends a host tool call; rejects with a GameError (a reason) when refused. */
-  tool?(id: string, args: unknown): Promise<void>;
+  /**
+   * Sends a host tool call. Never rejects for a refusal: that is the answer's `outcome: "refused"`
+   * with the reason in `message`.
+   */
+  tool?(id: string, args: unknown): Promise<ActionAnswer>;
   /** The relay round trip in ms, or null before the first pong. */
   rtt?(): number | null;
 }

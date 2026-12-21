@@ -167,6 +167,63 @@ describe("host tools: a table", () => {
     expect(t.game(host)?.game.extra).toBe(7);
   });
 
+  it("a resync keeps everyone's held controls and does not mark the frame restored", async () => {
+    const t = await make();
+    await t.start();
+    const guest = [0, 1, 2].find((i) => i !== t.hostIndex()) as number;
+    const handle = (t.sessions[guest] as Table["sessions"][number]).attach();
+    t.setControls(guest, { dx: 1 });
+    await t.ticks(5);
+    handle.frame();
+    const sent: { c: Ctl; z?: number }[] = [];
+    const off = t.observe((e) => {
+      const d = e.message.data as { k?: string; c?: Ctl; z?: number } | null;
+      if (e.direction === "up" && e.player === guest && d?.k === "c") {
+        sent.push(d as { c: Ctl; z?: number });
+      }
+    });
+    await t.tool(guest, "shape");
+    await t.ticks(10);
+    off();
+    expect(t.game(guest)?.game.extra).toBe(7);
+    expect(sent.length).toBeGreaterThan(0);
+    expect(sent.every((d) => d.c.dx === 1 && d.z !== 1)).toBe(true);
+    expect(handle.frame().restored).toBe(false);
+  });
+
+  it("a host loading a saved round without the flag does not add it", async () => {
+    const t = await make();
+    await t.start();
+    await t.ticks(10);
+    const snapshot = t.snapshot();
+    const room = snapshot.rooms[0] as { checkpoint?: { state?: { game?: { tools?: true } } } };
+    // biome-ignore lint/style/noNonNullAssertion: the round is in the checkpoint after a few ticks
+    delete room.checkpoint!.state!.game!.tools;
+    await t.restart({ snapshot });
+    await t.ticks(5);
+    expect(t.hostGame()?.tools).toBeUndefined();
+    expect(await t.tool(0, "give", { v: 1 })).toEqual({
+      outcome: "refused",
+      message: "invalid action",
+    });
+  });
+
+  it("a second test-build host loads a tools round and accepts calls", async () => {
+    const t = await make();
+    await t.start();
+    await t.tool(0, "give", { v: 2 });
+    await t.ticks(15); // a save reaches the relay
+    const old = t.hostIndex();
+    const next = await t.killHost();
+    await t.ticks(20);
+    expect(next).not.toBe(old);
+    expect(t.hostIndex()).toBe(next);
+    expect(t.hostGame()?.tools).toBe(true);
+    const caller = [0, 1, 2].find((i) => i !== old && i !== next) as number;
+    expect(await t.tool(caller, "give", { v: 3 })).toEqual({ outcome: "accepted" });
+    expect(t.hostGame()?.game.n).toBeGreaterThanOrEqual(3);
+  });
+
   it("the flag is saved with the round", async () => {
     const t = await make();
     await t.start();
@@ -334,6 +391,40 @@ describe("host tools: the simulation", () => {
       return h.state();
     };
     expect(play()).toEqual(play());
+  });
+});
+
+describe("host tools: local play", () => {
+  it("an in-process simulation with a loader waits for it, then runs a tools round", async () => {
+    const clock = createFakeClock(5_000);
+    let resolve: (t: AnyHostTools) => void = () => {};
+    const port = inProcessSimulation(game, {
+      clock,
+      tools: () => new Promise<AnyHostTools>((r) => (resolve = r)),
+    });
+    const out: SimToPage[] = [];
+    port.listen((m) => void out.push(m));
+    port.post({
+      t: "start",
+      sim: 1,
+      players: [{ id: "a", name: "a" }],
+      config: {},
+      seed: 3,
+      round: 2,
+      offset: 0,
+    });
+    expect(out).toEqual([]);
+    resolve(tools);
+    for (let i = 0; i < 5; i++) await Promise.resolve();
+    const full = out.find((m) => m.t === "full") as { state: RoundState<S> } | undefined;
+    expect(full?.state.tools).toBe(true);
+    port.post({
+      t: "action",
+      player: "a",
+      n: 1,
+      action: { type: "@tools", id: "give", args: { v: 2 } },
+    });
+    expect(out.some((m) => m.t === "note")).toBe(true);
   });
 });
 
