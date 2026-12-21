@@ -20,6 +20,8 @@ import type { ItemId, Slot } from "../items";
 import { seatColour } from "../palette";
 import { RECIPE_LIST, type Recipe, type RecipeId, recipeOf } from "../recipes";
 import { TUNING } from "../tuning";
+import type { State } from "../types";
+import { formatMoney } from "./format";
 import { useSheetGuard } from "./guard";
 import type { Mine } from "./model";
 import type { SeatPopups } from "./pickup";
@@ -34,6 +36,7 @@ import {
   tipText,
   type UiState,
 } from "./slots";
+import { formatGain, recipeWorth, slotWorth } from "./worth";
 
 /** An item's picture, or its first letters where the page cannot draw. */
 export function ItemIcon({ item }: { item: ItemId }) {
@@ -331,11 +334,13 @@ function RecipeRow({
   recipe: r,
   can,
   counts,
+  prices,
   onCraft,
 }: {
   recipe: Recipe;
   can: boolean;
   counts: readonly InputCount[];
+  prices: State["prices"];
   onCraft(id: string, n: number): void;
 }) {
   const hold = useHold(
@@ -343,6 +348,9 @@ function RecipeRow({
     (id) => onCraft(id, 1),
     (id) => onCraft(id, TUNING.craftHold),
   );
+  const worth = recipeWorth(r, prices);
+  const sign =
+    worth === null ? undefined : worth.gain > 0 ? "up" : worth.gain < 0 ? "down" : "flat";
   return (
     <button
       type="button"
@@ -351,15 +359,28 @@ function RecipeRow({
       data-recipe={r.id}
       data-muted={!can || undefined}
       aria-disabled={!can}
-      aria-label={recipeLabel(r, counts)}
+      aria-label={
+        worth
+          ? `${recipeLabel(r, counts)}. Worth ${formatMoney(worth.value)}, ${formatGain(worth.gain)}`
+          : recipeLabel(r, counts)
+      }
       {...hold}
     >
       <ItemIcon item={r.output.item} />
       <span className="mod-recipe-text">
         <span className="mod-recipe-name">
-          {recipeName(r)}
-          {r.output.n > 1 ? ` x${r.output.n}` : ""}
-          <span className="mod-time">{secondsText(r.seconds)}</span>
+          <span className="mod-recipe-title">
+            {recipeName(r)}
+            {r.output.n > 1 ? ` x${r.output.n}` : ""}
+            <span className="mod-time">{secondsText(r.seconds)}</span>
+          </span>
+          {worth && (
+            <span className="mod-worth" data-gain={sign}>
+              <span className="mod-worth-value">{formatMoney(worth.value)}</span>
+              {" · "}
+              <span className="mod-worth-gain">{formatGain(worth.gain)}</span>
+            </span>
+          )}
         </span>
         <span className="mod-recipe-in">
           {counts.map((c) => (
@@ -379,11 +400,13 @@ function RecipeRow({
 
 function CraftView({
   mine,
+  prices,
   onCraft,
   onCancelGroup,
   onCancelAll,
 }: {
   mine: Mine;
+  prices: State["prices"];
   onCraft(id: string, n: number): void;
   onCancelGroup(group: number, recipe: string, all: boolean): void;
   onCancelAll(): void;
@@ -399,6 +422,7 @@ function CraftView({
               recipe={r}
               can={canQueue(p, r)}
               counts={inputCounts(p, r)}
+              prices={prices}
               onCraft={onCraft}
             />
           </li>
@@ -414,6 +438,7 @@ function CraftView({
  */
 export function Sheet({
   mine,
+  prices,
   ui,
   onSlot,
   onTab,
@@ -422,6 +447,8 @@ export function Sheet({
   onCancelAll,
 }: {
   mine: Mine;
+  /** Today's pit prices, for the crafting list. */
+  prices: State["prices"];
   ui: UiState;
   onSlot(i: number): void;
   onTab(t: SheetTab): void;
@@ -468,6 +495,7 @@ export function Sheet({
         ) : (
           <CraftView
             mine={mine}
+            prices={prices}
             onCraft={onCraft}
             onCancelGroup={onCancelGroup}
             onCancelAll={onCancelAll}
@@ -497,9 +525,21 @@ export function Note({ text }: { text: string | null }) {
  * picture only (the slot's own label already says it to a screen reader) and takes no touches.
  * `stamp` changes with every tap, so the fade starts over.
  */
-export function SlotTip({ index, slot, stamp }: { index: number; slot: Slot; stamp: number }) {
+export function SlotTip({
+  index,
+  slot,
+  stamp,
+  prices,
+}: {
+  index: number;
+  slot: Slot;
+  stamp: number;
+  /** Today's pit prices: the label shows the unit price and the stack total. */
+  prices: State["prices"];
+}) {
   const ref = useRef<HTMLDivElement>(null);
   const text = tipText(slot);
+  const worth = slotWorth(slot, prices);
   // The text and the stamp are not read inside: a new one means a new label to place.
   // biome-ignore lint/correctness/useExhaustiveDependencies: see above
   useLayoutEffect(() => {
@@ -522,7 +562,16 @@ export function SlotTip({ index, slot, stamp }: { index: number; slot: Slot; sta
   if (!text) return null;
   return (
     <div key={stamp} ref={ref} className="mod-tip" aria-hidden="true">
-      {text}
+      <span className="mod-tip-name">{text}</span>
+      {worth && (
+        <span className="mod-tip-worth">
+          <span className="mod-tip-price">{formatMoney(worth.unit)}</span>
+          <span className="mod-tip-total">
+            {" · "}
+            {formatMoney(worth.total)}
+          </span>
+        </span>
+      )}
     </div>
   );
 }

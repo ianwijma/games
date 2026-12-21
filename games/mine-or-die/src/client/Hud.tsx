@@ -1,15 +1,14 @@
 "use client";
 /**
  * The play screen's own pieces besides the world and the hotbar (spec 1B, "Screens and controls"):
- * the HUD with the menu button, the menu sheet, the price slip, the turn and confirm buttons and the
- * remove confirm. Plain buttons, all `data-control`, in the dark skin of the inventory sheet.
+ * the HUD with the menu button, the menu sheet (the end-day vote, reports, seed and, for the owner,
+ * the world settings), the price slip, the turn and confirm buttons and the remove confirm. Plain buttons, all `data-control`, in the dark skin of the inventory sheet.
  */
 import type { PlayerId } from "@games/game";
 import { type ReactNode, useEffect, useRef } from "react";
 import type { ItemId } from "../items";
 import { PIT_VALUES } from "../tuning";
 import type { State } from "../types";
-import { DayLengthPicker } from "./DayLengthPicker";
 import { ReportsSection, type ReportsSectionProps } from "./dayend";
 import { formatClock, formatMoney, groupDigits, quotaShare } from "./format";
 import { useSheetGuard } from "./guard";
@@ -23,6 +22,10 @@ export interface HudState {
   quota: number;
   day: number;
   left: number;
+  /** Players who voted to end the day early. */
+  votes: number;
+  /** You are one of them. */
+  voted: boolean;
 }
 
 export function Hud({
@@ -123,22 +126,63 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-/** The menu sheet: the price list, the reports, the seed, and the owner's day length. */
+/**
+ * "End day early (1/3)" once the quota is met: pressed while you have voted, tap again to take it
+ * back. Before that it says why it cannot be used.
+ */
+export function EndDayVote({
+  hud,
+  seats,
+  onVote,
+}: {
+  hud: Pick<HudState, "earned" | "quota" | "votes" | "voted">;
+  seats: number;
+  onVote(on: boolean): void;
+}) {
+  if (hud.earned < hud.quota) {
+    return (
+      <button type="button" className="mod-menu-btn" data-control disabled>
+        <span>End day early</span>
+        <span>Meet the quota first</span>
+      </button>
+    );
+  }
+  return (
+    <button
+      type="button"
+      className="mod-menu-btn"
+      data-control
+      aria-pressed={hud.voted}
+      onClick={() => onVote(!hud.voted)}
+    >
+      <span>
+        End day early ({hud.votes}/{seats})
+      </span>
+      <span>{hud.voted ? "Voted" : "Vote"}</span>
+    </button>
+  );
+}
+
+/** The menu sheet: the vote to end the day, reports, the seed, and (owner) the world settings. */
 export function Menu({
   game,
+  hud,
   kept,
   colours,
   me,
   isOwner,
-  onDayLength,
+  onVote,
+  onWorldSettings,
   onClose,
 }: {
   game: State;
+  hud: HudState;
   kept: ReportsSectionProps["kept"];
   colours(p: PlayerId): string;
   me?: PlayerId | null;
   isOwner: boolean;
-  onDayLength(minutes: number): void;
+  onVote(on: boolean): void;
+  onWorldSettings(): void;
   onClose(): void;
 }) {
   const ref = useRef<HTMLElement>(null);
@@ -153,8 +197,8 @@ export function Menu({
   return (
     <section ref={ref} className="mod-menu" data-control aria-label="Menu">
       <div className="mod-menu-scroll" data-scroll="y">
-        <Section title="Prices">
-          <PriceList prices={game.prices} />
+        <Section title="Day">
+          <EndDayVote hud={hud} seats={game.seats.length} onVote={onVote} />
         </Section>
         <Section title="Reports">
           <ReportsSection game={game} kept={kept} colours={colours} me={me} />
@@ -162,15 +206,14 @@ export function Menu({
         <Section title="World seed">
           <p className="mod-seed">{game.seed}</p>
         </Section>
-        <Section title="Day length">
-          {isOwner ? (
-            <DayLengthPicker minutes={game.nextDayMinutes} onPick={onDayLength} />
-          ) : (
-            <p className="mod-caption">
-              {game.nextDayMinutes} minutes. Only the owner changes it, from the next day.
-            </p>
-          )}
-        </Section>
+        {isOwner && (
+          <Section title="World">
+            <button type="button" className="mod-menu-btn" data-control onClick={onWorldSettings}>
+              <span>World settings</span>
+              <span aria-hidden="true">{"▸"}</span>
+            </button>
+          </Section>
+        )}
       </div>
     </section>
   );

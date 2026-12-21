@@ -623,13 +623,13 @@ describe("hand crafting (d146)", () => {
 
   it("stops the queue behind a stalled craft", () => {
     const rig = stalled();
-    me(rig).inv[14] = { item: "iron-plate", n: 2 };
+    me(rig).inv[14] = { item: "iron-plate", n: 1 };
     rig.act(0, { type: "craft", recipe: "gear", n: 1 });
     me(rig).inv[14] = stone(5);
     rig.run(60);
     expect(me(rig).craft).toEqual([
       { recipe: "plank", n: 1, left: 0, held: [1] },
-      { recipe: "gear", n: 1, left: 15, held: [2] },
+      { recipe: "gear", n: 1, left: 15, held: [1] },
     ]);
   });
 });

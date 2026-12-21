@@ -28,6 +28,7 @@ export const M = {
   playerInTheWay: "Someone is standing there.",
   nothingToRemove: "There is nothing to remove there.",
   noRoomForBuilding: "Your inventory has no room for that.",
+  meetQuotaFirst: "Meet the quota first.",
   full: "The world is full for this version.",
 } as const;
 

@@ -242,15 +242,10 @@ describe("the report", () => {
     expect(line("p0")).toBe("grey");
   });
 
-  it("the owner changes the day length from the report in phase shift, not after a failed day", () => {
-    const go = vi.fn();
-    const owner = toReport(makeGame({ seed: 31 }), { isOwner: true, act: go });
-    const chip = [...owner.host.querySelectorAll("[aria-label='Day length'] button")].find(
-      (b) => b.textContent === "45 min",
-    );
-    click(chip ?? null);
-    expect(go).toHaveBeenCalledWith({ type: "setDayLength", minutes: 45 });
-
+  it("the report has no day length control any more (it lives in the world settings dialog)", () => {
+    const owner = toReport(makeGame({ seed: 31 }), { isOwner: true });
+    expect(owner.host.querySelector("[aria-label='Day length']")).toBeNull();
+    expect(owner.host.textContent).not.toContain("Applies from next day");
     const failed = toReport(makeGame({ seed: 32, phase: "over" }), { isOwner: true });
     expect(failed.host.querySelector("[aria-label='Day length']")).toBeNull();
     const guest = toReport(makeGame({ seed: 33 }), { isOwner: false });

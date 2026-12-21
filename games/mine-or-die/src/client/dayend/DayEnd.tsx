@@ -10,7 +10,6 @@ import type { PlayerId } from "@games/game";
 import { type KeyboardEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { reportOf } from "../../day";
 import type { Action, DayReport, State } from "../../types";
-import { DayLengthPicker } from "../DayLengthPicker";
 import { formatMoney, GRAPH_TEXT, Graph, PlayerList } from "../graphs";
 import { ReportScreen } from "./ReportScreen";
 import { DURATION, markSeen, NEXT, type Step, seenKey, wasSeen } from "./sequence";
@@ -117,22 +116,14 @@ export function DayEnd({ game, me, colours, isOwner, act, chat, round }: DayEndP
         chat={chat?.inline()}
         footer={
           isOwner ? (
-            <>
-              {!over && (
-                <DayLengthPicker
-                  minutes={game.nextDayMinutes}
-                  onPick={(minutes) => act({ type: "setDayLength", minutes })}
-                />
-              )}
-              <button
-                type="button"
-                className="mod-de-main-btn"
-                data-control
-                onClick={() => act(action)}
-              >
-                {over ? "Back to lobby" : "Continue"}
-              </button>
-            </>
+            <button
+              type="button"
+              className="mod-de-main-btn"
+              data-control
+              onClick={() => act(action)}
+            >
+              {over ? "Back to lobby" : "Continue"}
+            </button>
           ) : (
             <button type="button" className="mod-de-main-btn" data-control disabled>
               Waiting for the owner

@@ -152,6 +152,7 @@ export function applyDay(state: State, e: Extract<Event, { t: "day" }>): void {
   state.money = e.money;
   if (e.started) {
     state.dayTick = 0;
+    state.votes = [];
     state.prices = fixedPrices();
     state.samples = emptySamples(state.seats, e.money);
   }

@@ -16,6 +16,7 @@ import { recipeOf } from "./recipes";
 import { CHOP_GAIN, jobTicks } from "./step";
 import { TUNING } from "./tuning";
 import type { Action, CraftGroup, Event, Face, Phase, PlayerState, Scratch, State } from "./types";
+import { voteEndDay } from "./vote";
 import { tileAt } from "./world";
 
 export function playerOf(state: State, id: PlayerId): PlayerState {
@@ -177,7 +178,17 @@ function move(
 
 /** Which actions each phase takes; anything else is refused ("Phase commands"). */
 const PHASE_TAKES: Record<Phase, readonly Action["type"][]> = {
-  day: ["work", "craft", "cancelCraft", "move", "place", "remove", "sell", "setDayLength"],
+  day: [
+    "work",
+    "craft",
+    "cancelCraft",
+    "move",
+    "place",
+    "remove",
+    "sell",
+    "setDayLength",
+    "voteEndDay",
+  ],
   shift: ["continueDay", "setDayLength"],
   over: ["finish"],
 };
@@ -194,6 +205,7 @@ function continueDay(state: State, ctx: ActionContext<Event>): void {
   state.settings.dayMinutes = state.nextDayMinutes;
   state.prices = fixedPrices();
   state.samples = emptySamples(state.seats, state.money);
+  state.votes = [];
   state.phase = "day";
   ctx.emit(dayEvent(state, true));
 }
@@ -235,6 +247,9 @@ export function applyAction(
       break;
     case "setDayLength":
       setDayLength(state, action, ctx);
+      break;
+    case "voteEndDay":
+      voteEndDay(state, actor, action, ctx);
       break;
     case "finish":
       state.finished = true;

@@ -886,11 +886,11 @@ describe("Board: item name on tap", () => {
     const m = mount(1, { rig });
     expect(host.querySelector(".mod-tip")).toBeNull();
     click(slot(0));
-    expect($(".mod-tip").textContent).toBe("Iron ore ×12");
+    expect($(".mod-tip-name").textContent).toBe("Iron ore ×12");
     expect(slot(0).getAttribute("aria-pressed")).toBe("true"); // still held
     act(() => vi.advanceTimersByTime(1000));
     click(slot(1));
-    expect($(".mod-tip").textContent).toBe("Coal ×2");
+    expect($(".mod-tip-name").textContent).toBe("Coal ×2");
     // The second tap restarted the time: 1.4 s after it the label is still there, 1.6 s it is gone.
     act(() => vi.advanceTimersByTime(1400));
     expect(host.querySelector(".mod-tip")).not.toBeNull();
@@ -911,16 +911,55 @@ describe("Board: item name on tap", () => {
     const m = mount(1, { rig });
     click($('button[aria-label="Open inventory"]'));
     click(slot(0));
-    expect($(".mod-tip").textContent).toBe("Wood ×3");
+    expect($(".mod-tip-name").textContent).toBe("Wood ×3");
     expect(slot(0).getAttribute("aria-pressed")).toBe("true"); // highlighted as the source
     click(slot(7));
     expect(m.act).toHaveBeenLastCalledWith({ type: "move", from: 0, to: 7 });
     expect(m.act).toHaveBeenCalledTimes(1);
     // A sheet slot has a label too; closing the sheet takes it away.
     click(slot(6));
-    expect($(".mod-tip").textContent).toBe("Coal ×2");
+    expect($(".mod-tip-name").textContent).toBe("Coal ×2");
     click($('button[aria-label="Close inventory"]'));
     expect(host.querySelector(".mod-tip")).toBeNull();
+  });
+
+  it("the label shows the unit price and the muted stack total; no price for an unpriced item", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const rig = createRig(1);
+    rig.give(0, "wood", 4);
+    rig.give(0, "sapling", 2);
+    rig.give(0, "belt", 1);
+    mount(1, { rig });
+    click(slot(0));
+    expect($(".mod-tip-name").textContent).toBe("Wood ×4");
+    expect($(".mod-tip-price").textContent).toBe("$100");
+    expect($(".mod-tip-total").textContent).toContain("$400");
+    expect($(".mod-tip").textContent).toBe("Wood ×4$100 · $400");
+    click(slot(1));
+    expect($(".mod-tip-name").textContent).toBe("Sapling ×2");
+    expect(host.querySelector(".mod-tip-worth")).toBeNull();
+    click(slot(2));
+    expect($(".mod-tip-name").textContent).toBe("Belt ×1");
+    expect(host.querySelector(".mod-tip-worth")).toBeNull();
+  });
+
+  it("the crafting list shows what one craft is worth and gains, and nothing for a belt or mine", () => {
+    const rig = createRig(1);
+    mount(1, { rig });
+    openCraft();
+    const worth = (id: string) =>
+      host.querySelector(`.mod-recipe[data-recipe="${id}"] .mod-worth`)?.textContent ?? null;
+    expect(worth("plank")).toBe("$400 · +$300"); // 1 wood (100) makes 2 planks (200 each)
+    expect(worth("iron-plate")).toBe("$400 · +$200");
+    expect(worth("gear")).toBe("$500 · +$100");
+    expect(worth("belt")).toBeNull();
+    expect(worth("mine")).toBeNull();
+    const gain = (id: string) =>
+      host.querySelector(`.mod-recipe[data-recipe="${id}"] .mod-worth`)?.getAttribute("data-gain");
+    expect(gain("gear")).toBe("up");
+    // The menu no longer has the price list.
+    click($(".mod-menubtn"));
+    expect($(".mod-menu").querySelector(".mod-prices")).toBeNull();
   });
 });
 
@@ -1103,37 +1142,130 @@ describe("Board: the HUD and the menu (1B)", () => {
     expect(row.lastElementChild).toBe($(".mod-menubtn"));
   });
 
-  it("the menu lists prices, the seed and the owner's day length, and hides the chat while open", () => {
+  it("the menu has the seed and no price list or day length, and hides the chat while open", () => {
     const rig = createRig(1, { seed: 424242 });
-    const m = mount(1, { rig });
+    mount(1, { rig });
     click($(".mod-menubtn"));
     const menu = $(".mod-menu");
-    const rows = [...menu.querySelectorAll(".mod-prices li")].map(
-      (li) =>
-        `${li.querySelector(".mod-price-name")?.textContent} ${li.querySelector(".mod-price")?.textContent}`,
-    );
-    expect(rows).toContain("Iron plate $400");
+    expect(menu.querySelector(".mod-prices")).toBeNull();
+    expect(menu.querySelectorAll(".mod-choice")).toHaveLength(0);
     expect(menu.textContent).toContain("424242");
     expect(chatHidden()).toBe(true);
-    // The owner picks a day length; it applies from the next day.
-    expect(menu.querySelectorAll(".mod-choice")).toHaveLength(5);
-    click(
-      [...menu.querySelectorAll<HTMLButtonElement>(".mod-choice")].find(
-        (b) => b.textContent === "45 min",
-      ) as HTMLButtonElement,
-    );
-    expect(m.act).toHaveBeenCalledWith({ type: "setDayLength", minutes: 45 });
-    expect(menu.textContent).toContain("Applies from next day");
     key("Escape");
     expect(host.querySelector(".mod-menu")).toBeNull();
     expect(chatHidden()).toBe(false);
   });
 
-  it("a guest sees the seed and the day length but cannot change it", () => {
+  const menuButton = (label: string): HTMLButtonElement | undefined =>
+    [...host.querySelectorAll<HTMLButtonElement>(".mod-menu .mod-menu-btn")].find((b) =>
+      b.textContent?.startsWith(label),
+    );
+
+  it("the owner opens World settings from the menu; a guest has no such entry", () => {
+    mount(1);
+    click($(".mod-menubtn"));
+    expect(menuButton("World settings")).toBeDefined();
+    click(menuButton("World settings") as HTMLButtonElement);
+    expect(host.querySelector(".mod-menu")).toBeNull(); // the menu makes way for the dialog
+    const dialog = $<HTMLDialogElement>("dialog.mod-dialog");
+    expect(dialog.open).toBe(true);
+    expect(dialog.textContent).toContain("World settings");
+    expect(dialog.querySelectorAll(".mod-choice")).toHaveLength(5);
+    expect(dialog.textContent).toContain("Applies from next day");
+  });
+
+  it("a guest does not see World settings in the menu", () => {
     mount(1, { isOwner: false });
     click($(".mod-menubtn"));
-    expect($(".mod-menu").querySelectorAll(".mod-choice")).toHaveLength(0);
-    expect($(".mod-menu").textContent).toContain("Only the owner changes it");
+    expect(menuButton("World settings")).toBeUndefined();
+    expect(host.querySelector("dialog")).toBeNull();
+  });
+
+  it("World settings: changes are a draft until Save", () => {
+    const m = mount(1);
+    click($(".mod-menubtn"));
+    click(menuButton("World settings") as HTMLButtonElement);
+    const pick = (text: string) =>
+      click(
+        [...$("dialog").querySelectorAll<HTMLButtonElement>(".mod-choice")].find(
+          (b) => b.textContent === text,
+        ) as HTMLButtonElement,
+      );
+    const save = () =>
+      [...$("dialog").querySelectorAll<HTMLButtonElement>("button")].find(
+        (b) => b.textContent === "Save",
+      ) as HTMLButtonElement;
+    expect(save().disabled).toBe(true); // nothing changed yet
+    pick("45 min");
+    expect(m.act).not.toHaveBeenCalled(); // a draft
+    expect(save().disabled).toBe(false);
+    click(save());
+    expect(m.act).toHaveBeenCalledWith({ type: "setDayLength", minutes: 45 });
+    expect(host.querySelector("dialog")).toBeNull();
+  });
+
+  it("World settings: Cancel, the close button and Escape throw the draft away", () => {
+    const m = mount(1);
+    const open = () => {
+      click($(".mod-menubtn"));
+      click(menuButton("World settings") as HTMLButtonElement);
+      click(
+        [...$("dialog").querySelectorAll<HTMLButtonElement>(".mod-choice")].find(
+          (b) => b.textContent === "10 min",
+        ) as HTMLButtonElement,
+      );
+    };
+    const buttonOf = (text: string) =>
+      [...$("dialog").querySelectorAll<HTMLButtonElement>("button")].find(
+        (b) => b.textContent === text,
+      ) as HTMLButtonElement;
+    open();
+    click(buttonOf("Cancel"));
+    expect(host.querySelector("dialog")).toBeNull();
+    open();
+    click($('dialog button[aria-label="Close"]'));
+    expect(host.querySelector("dialog")).toBeNull();
+    open();
+    act(() => {
+      $("dialog").dispatchEvent(new KeyboardEvent("keydown", { code: "Escape", bubbles: true }));
+    });
+    expect(host.querySelector("dialog")).toBeNull();
+    expect(m.act).not.toHaveBeenCalled();
+    // Opened again, the draft starts from the saved length, not from what was thrown away.
+    click($(".mod-menubtn"));
+    click(menuButton("World settings") as HTMLButtonElement);
+    expect($("dialog").querySelector(".mod-choice[aria-pressed='true']")?.textContent).toBe(
+      "30 min",
+    );
+  });
+
+  it("the end-day vote: disabled before the quota, then 'End day early (n/N)' toggles your vote", () => {
+    const rig = createRig(2);
+    const m = mount(2, { rig });
+    click($(".mod-menubtn"));
+    const before = menuButton("End day early") as HTMLButtonElement;
+    expect(before.disabled).toBe(true);
+    expect(before.textContent).toContain("Meet the quota first");
+    key("Escape");
+    // The quota is met and one vote is in.
+    rig.state.earned = rig.state.quota;
+    rig.state.votes = [rig.ids[1] as string];
+    m.pump();
+    click($(".mod-menubtn"));
+    const open = menuButton("End day early") as HTMLButtonElement;
+    expect(open.disabled).toBe(false);
+    expect(open.textContent).toContain("End day early (1/2)");
+    expect(open.getAttribute("aria-pressed")).toBe("false");
+    click(open);
+    expect(m.act).toHaveBeenLastCalledWith({ type: "voteEndDay", on: true });
+    // Your own vote shows as pressed, and a tap takes it back.
+    rig.state.votes = [rig.ids[0] as string, rig.ids[1] as string].sort();
+    m.pump();
+    const voted = menuButton("End day early") as HTMLButtonElement;
+    expect(voted.textContent).toContain("End day early (2/2)");
+    expect(voted.getAttribute("aria-pressed")).toBe("true");
+    click(voted);
+    expect(m.act).toHaveBeenLastCalledWith({ type: "voteEndDay", on: false });
   });
 
   it("the price slip comes at a day's start, goes on a tap, and by itself after 5 s", () => {

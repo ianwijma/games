@@ -87,6 +87,9 @@ export function parseAction(raw: unknown): Action {
       return { type: "continueDay" };
     case "setDayLength":
       return { type: "setDayLength", minutes: whole(raw.minutes, 1000, M.notAMinute) };
+    case "voteEndDay":
+      if (typeof raw.on !== "boolean") throw new GameError(M.unknownAction);
+      return { type: "voteEndDay", on: raw.on };
     case "finish":
       return { type: "finish" };
     default:

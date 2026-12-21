@@ -39,7 +39,7 @@ export const RECIPE_LIST: readonly Recipe[] = [
     ],
     ["iron-plate", 1],
   ),
-  make("gear", [["iron-plate", 2]], ["gear", 1]),
+  make("gear", [["iron-plate", 1]], ["gear", 1]),
   make(
     "belt",
     [

@@ -189,6 +189,19 @@ html.mod-noscroll body {
   white-space: nowrap;
   pointer-events: none;
   animation: mod-tip 1.5s linear both;
+  display: flex;
+  align-items: baseline;
+  gap: 20px;
+}
+
+/* Name and count on the left; the unit price, then the muted stack total, on the right. */
+.mod-tip-worth {
+  font-variant-numeric: tabular-nums;
+}
+
+.mod-tip-total {
+  font-weight: 700;
+  opacity: 0.6;
 }
 
 @keyframes mod-tip {
@@ -647,13 +660,39 @@ html.mod-noscroll body {
 
 .mod-recipe-text {
   display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
   min-width: 0;
 }
 
+/* The name and time on the left; what one craft is worth and gains, on the right. */
 .mod-recipe-name {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
   font-size: 16px;
   font-weight: 800;
+}
+
+.mod-worth {
+  flex: none;
+  font-size: 14px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.mod-worth-gain {
+  color: #7ce8a0;
+}
+
+.mod-worth[data-gain="down"] .mod-worth-gain {
+  color: #e08a8a;
+}
+
+.mod-worth[data-gain="flat"] .mod-worth-gain {
+  opacity: 0.6;
 }
 
 .mod-time {
@@ -1165,6 +1204,111 @@ html.mod-noscroll body {
 }
 
 .mod-remove-row > * {
+  flex: 1 1 0;
+}
+
+/* The menu's own buttons: end the day early, world settings. Full width, 44 px or more. */
+.mod-menu-btn {
+  width: 100%;
+  min-height: 48px;
+  padding: 0 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border: 2px solid var(--mod-plate-edge);
+  border-radius: 8px;
+  background: var(--mod-plate);
+  font-size: 16px;
+  font-weight: 800;
+  text-align: left;
+  cursor: pointer;
+}
+
+.mod-menu-btn + .mod-menu-btn {
+  margin-top: 6px;
+}
+
+.mod-menu-btn[aria-pressed="true"] {
+  background: repeating-linear-gradient(135deg, #30333b 0 6px, #2a2d34 6px 12px);
+  border-color: var(--mod-ink);
+}
+
+.mod-menu-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+/* The world settings dialog: a dark modal, centred, never taller than the screen. */
+.mod-dialog {
+  width: min(420px, calc(100% - 16px));
+  max-height: calc(100% - 16px);
+  padding: 0;
+  border: 2px solid var(--mod-panel-edge);
+  border-radius: 12px;
+  background: var(--mod-panel);
+  color: var(--mod-ink);
+  overscroll-behavior: contain;
+}
+
+.mod-dialog::backdrop {
+  background: rgb(12 11 10 / 0.7);
+}
+
+.mod-dialog-box {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 20px);
+}
+
+.mod-dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 8px 0 14px;
+}
+
+.mod-dialog-head h2 {
+  margin: 0;
+  font-family: inherit;
+  font-size: 20px;
+  font-weight: 800;
+}
+
+.mod-dialog-x {
+  flex: none;
+  width: 44px;
+  min-height: 44px;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--mod-plate-edge);
+  border-radius: 8px;
+  background: var(--mod-plate);
+  cursor: pointer;
+}
+
+.mod-dialog-body {
+  min-height: 0;
+  padding: 0 14px 8px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+
+.mod-dialog .mod-caption {
+  height: auto;
+  margin-top: 6px;
+  white-space: normal;
+}
+
+.mod-dialog-foot {
+  display: flex;
+  gap: 8px;
+  padding: 8px 14px 14px;
+}
+
+.mod-dialog-foot > * {
   flex: 1 1 0;
 }
 

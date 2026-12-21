@@ -25,6 +25,7 @@ import { type Body, moveStepBodies, shove } from "./move";
 import { recipeOf } from "./recipes";
 import { TUNING, ticksOf } from "./tuning";
 import type { Controls, Event, JobKind, PlayerState, Scratch, State } from "./types";
+import { stepVotes } from "./vote";
 import { locate, tileAt } from "./world";
 
 /** Stands in for a seat with no player: too far to touch anyone. */
@@ -200,5 +201,26 @@ export function stepRound(
     runCraft(state, input.player, p, ctx);
   }
   stepFactory(state, scratch, ctx.tick, ctx.emit);
-  if (state.dayTick % TICKS_PER_MINUTE === 0) endOfMinute(state, inputs, ctx);
+  const atMinute = state.dayTick % TICKS_PER_MINUTE === 0;
+  if (atMinute) endOfMinute(state, inputs, ctx);
+  // Every seated player voted to end the day (quota met): the same day-end path, a minute early.
+  if (stepVotes(state, inputs, ctx) && state.phase === "day")
+    endEarly(state, inputs, ctx, atMinute);
+}
+
+/** The vote is complete: fold the minute in progress (unless a whole one just closed) and end the day. */
+function endEarly(
+  state: State,
+  inputs: readonly TickInput<Controls>[],
+  ctx: RealtimeContext<Event>,
+  folded: boolean,
+): void {
+  if (!folded) {
+    const seated = inputs.filter((i) => i.connected).map((i) => i.player);
+    const rows = takeMinute(state, seated);
+    foldMinute(state.samples, state.money, rows);
+    ctx.emit({ t: "samples", money: state.money, rows });
+  }
+  state.phase = "shift"; // the vote needs the quota, and earnings never go down
+  ctx.emit(dayEvent(state, false));
 }

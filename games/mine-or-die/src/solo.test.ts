@@ -151,9 +151,9 @@ describe("a solo player reaches day 2 by hand", () => {
     make(rig, "plank", Math.ceil(planks / 2), "plank", 2);
     for (let made = 0; made < gears; made += 10) {
       const batch = Math.min(10, gears - made);
-      gather(rig, "iron-ore", batch * 2);
-      gather(rig, "coal", batch * 2);
-      make(rig, "iron-plate", batch * 2, "iron-plate", 1);
+      gather(rig, "iron-ore", batch);
+      gather(rig, "coal", batch);
+      make(rig, "iron-plate", batch, "iron-plate", 1);
       make(rig, "gear", batch, "gear", 1);
     }
     make(rig, "mine", 1, "mine", 1);
