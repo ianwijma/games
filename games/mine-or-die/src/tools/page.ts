@@ -49,6 +49,28 @@ export const pageTools = definePageTools<State>({
       ],
     },
     {
+      // Tap a chest: every stack becomes the chosen item, or the chest is emptied.
+      id: "chest",
+      group: "items",
+      label: "Fill or empty a chest",
+      kind: "tile",
+      params: [
+        {
+          kind: "choice",
+          name: "item",
+          label: "Fill every stack with",
+          options: [
+            ...ITEM_IDS.map((item) => ({
+              value: item,
+              label: ITEM_NAMES[item],
+              icon: createElement(ItemIcon, { item }),
+            })),
+            { value: "empty", label: "Empty it" },
+          ],
+        },
+      ],
+    },
+    {
       id: "money",
       group: "items",
       label: "Set money",

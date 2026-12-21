@@ -12,6 +12,7 @@ import { groupDigits } from "../client/format";
 import { dayEvent, dayTicks, startDay } from "../day";
 import { pruneChunk } from "../edit";
 import { emitInventory } from "../emit";
+import { emitPicture } from "../factory";
 import { hash, unit } from "../gen/hash";
 import { addItem, canTake } from "../inventory";
 import { type ItemId, isItem, stackSize } from "../items";
@@ -19,7 +20,7 @@ import { bound, worldLimit } from "../limit";
 import { boxFree } from "../move";
 import { TUNING, WORLD } from "../tuning";
 import type { BotState, Controls, Event, PlayerState, Scratch, State } from "../types";
-import { inMap, isBlocked, tileAt } from "../world";
+import { buildingAt, inMap, isBlocked, locate, tileAt } from "../world";
 import { CHEAT, REFUSE } from "./constants";
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
@@ -138,7 +139,7 @@ const noteOf = (note: string, resync = false) =>
   resync ? ({ note, resync: true } as const) : ({ note } as const);
 
 export const tools = defineHostTools<State, Event, Scratch>({
-  apply(state, _scratch, actor, id, raw, ctx) {
+  apply(state, scratch, actor, id, raw, ctx) {
     const args = argsOf(raw);
     const who = nameOf(state, actor);
     switch (id) {
@@ -240,6 +241,23 @@ export const tools = defineHostTools<State, Event, Scratch>({
       case "refill": {
         refillAround(state, playerOf(state, actor), ctx.emit);
         return noteOf(`${who} refilled ore nearby`);
+      }
+      case "chest": {
+        // Tap a chest: fill every stack with the chosen item, or empty it ("empty").
+        const x = whole(args.x, -1e9, 1e9);
+        const y = whole(args.y, -1e9, 1e9);
+        const what = args.item;
+        if (what !== "empty" && !isItem(what)) throw new GameError(REFUSE.badArgs);
+        const b = inMap(state, x, y) ? buildingAt(state, x, y) : undefined;
+        if (b?.kind !== "chest") throw new GameError(REFUSE.notChest);
+        const { key, index } = locate(b.x, b.y);
+        const slots = state.chunks[key]?.chest?.[index];
+        if (!slots) throw new GameError(REFUSE.notChest);
+        for (let i = 0; i < slots.length; i++) {
+          slots[i] = what === "empty" ? null : { item: what, n: stackSize(what) };
+        }
+        emitPicture(state, scratch, ctx.tick, b, key, index, ctx.emit);
+        return noteOf(`${who} ${what === "empty" ? "emptied" : "filled"} a chest`);
       }
       case "bots": {
         const what = args.what === undefined ? "add" : args.what;

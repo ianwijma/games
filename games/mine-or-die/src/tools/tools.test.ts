@@ -179,6 +179,69 @@ describe("cheats: items", () => {
     call(rig, 0, "free", { on: false });
     expect(me(rig).free).toBeUndefined();
   });
+
+  it("give and free cover every building: splitter, combiner, arm and chest", () => {
+    const rig = createRig(1);
+    const at = flatPair(rig);
+    rig.place(0, at.x + 0.5, at.y + 2.5);
+    call(rig, 0, "free", { on: true });
+    const kinds = ["splitter", "combiner", "arm", "chest"] as const;
+    kinds.forEach((kind, i) => {
+      expect(call(rig, 0, "give", { item: kind, amount: 1 }).note).toBe(
+        `p0 gave themselves 1 ${kind}`,
+      );
+      const slot = me(rig).inv.findIndex((s) => s?.item === kind);
+      rig.act(0, { type: "place", slot, item: kind, x: at.x + i, y: at.y, rot: 0 });
+      // Free building: the item in hand is not used up.
+      expect(countItem(me(rig).inv, kind)).toBe(1);
+    });
+    expect(rig.splitAt(at.x, at.y)).toBeDefined();
+    expect(rig.splitAt(at.x + 1, at.y)).toBeDefined();
+    expect(rig.armAt(at.x + 2, at.y)).toEqual({ p: 0, t: 0 });
+    expect(rig.chestAt(at.x + 3, at.y)).toBeDefined();
+  });
+
+  it("the page's item grid offers every item, the new buildings included", () => {
+    const give = must(pageTools.tools.find((t) => t.id === "give"));
+    const choice = must(give.params?.find((p) => p.kind === "choice"));
+    const values = choice.kind === "choice" ? choice.options.map((o) => o.value) : [];
+    for (const kind of ["splitter", "combiner", "arm", "chest"]) expect(values).toContain(kind);
+  });
+
+  it("chest: tap a chest to fill every stack with an item, or to empty it", () => {
+    const rig = createRig(2);
+    rig.put("chest", 70, 70, 0);
+    const filled = call(rig, 1, "chest", { x: 70, y: 70, item: "gear" });
+    expect(filled.note).toBe("p1 filled a chest");
+    expect(rig.chestAt(70, 70)).toEqual([
+      { item: "gear", n: 20 },
+      { item: "gear", n: 20 },
+      { item: "gear", n: 20 },
+    ]);
+    // The page hears its picture: it is full.
+    expect(filled.events).toEqual([
+      { t: "chest", k: expect.any(String), i: expect.any(Number), full: true },
+    ]);
+    const emptied = call(rig, 0, "chest", { x: 70, y: 70, item: "empty" });
+    expect(emptied.note).toBe("p0 emptied a chest");
+    expect(rig.chestAt(70, 70)).toEqual([null, null, null]);
+    expect(emptied.events).toEqual([
+      { t: "chest", k: expect.any(String), i: expect.any(Number), full: false },
+    ]);
+  });
+
+  it("chest refuses what is not a chest, bad items and bad tiles, changing nothing", () => {
+    const rig = createRig(1);
+    rig.put("chest", 70, 70, 0);
+    rig.put("belt", 71, 70, 0);
+    expect(refused(rig, 0, "chest", { x: 71, y: 70, item: "gear" })).toBe(REFUSE.notChest);
+    expect(refused(rig, 0, "chest", { x: 72, y: 70, item: "gear" })).toBe(REFUSE.notChest);
+    expect(refused(rig, 0, "chest", { x: -5, y: 70, item: "gear" })).toBe(REFUSE.notChest);
+    expect(refused(rig, 0, "chest", { x: 70, y: 70, item: "gold" })).toBe(REFUSE.badArgs);
+    expect(refused(rig, 0, "chest", { x: 70, y: 70 })).toBe(REFUSE.badArgs);
+    expect(refused(rig, 0, "chest", { x: 70.5, y: 70, item: "gear" })).toBe(REFUSE.badArgs);
+    expect(rig.chestAt(70, 70)).toEqual([null, null, null]);
+  });
 });
 
 describe("cheats: time and days", () => {
@@ -442,7 +505,7 @@ describe("cheats: movement and the world", () => {
   it("an unknown cheat is refused", () => {
     const rig = createRig(1);
     expect(refused(rig, 0, "nope")).toBe(REFUSE.unknown);
-    expect(refused(rig, 0, "chest", { x: 1, y: 1 })).toBe(REFUSE.unknown);
+    expect(refused(rig, 0, "fly", { x: 1, y: 1 })).toBe(REFUSE.unknown);
   });
 
   it("every refusal fits in the reserve of a verdict", () => {

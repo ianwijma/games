@@ -37,6 +37,7 @@ export const REFUSE = {
   notATile: "That is not a tile.",
   offMap: "That tile is off the map.",
   blocked: "That tile is blocked.",
+  notChest: "That is not a chest.",
   tooManyBots: "Eight bots at most.",
   full: "World is full.",
 } as const;
