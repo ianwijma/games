@@ -2,9 +2,8 @@
 
 Step 1, after 1B. A cheat and debug menu for testing, built as a shared core tool ("test tools")
 that any game can plug into. Mine or Die is the first game to register cheats. The slice also
-adds the splitter, the combiner, the arm, machine output rules and in/out carets. Decisions: d188
-to d201.
-Players see the word "Cheats"; the code says "test tools" (`testTools`).
+adds the splitter, the combiner, the arm, machine output rules and in/out carets. Decisions:
+d188 to d201. Players see the word "Cheats"; the code says "test tools" (`testTools`).
 
 ## Goal
 
@@ -48,20 +47,66 @@ the cheat code, and a release host refuses every cheat.
 
 ## Design choices (settled here)
 
-| Question                                | Choice                                                                                                                                                                                                                                                                                                                                                                                                                              | Why                                                                                                                                                                                                                       |
-| --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| How cheats travel                       | Anything that changes the round is a host tool call: an action `{ type: "@tools", id, args }` through the normal action channel, checked and applied in the simulation like any action. Pure view things (zoom, overlays) stay on the page and send nothing.                                                                                                                                                                      | The host stays the only truth, the result reaches every page the normal way, and the tool code is pure and deterministic like the rules.                                                                                  |
-| How the gate reaches the code           | Build gate: `process.env.NEXT_PUBLIC_TEST_TOOLS === "1"`, written out literally at each use site, guards a dynamic `import()` of the tool code (the page option and the worker entry). In a release build the check folds to `false` and the chunk is dropped. `apps/web`'s build runs `scripts/check-test-tools.mjs` after every build, so a release image with cheat code fails to build.                                            | Proven by the check on every build, not assumed.                                                                                                                                                                          |
-| How rules know a room may cheat         | Room flag `RoundState.tools: true`, set by the host at Start only when its worker has tool code. A call is applied only when the flag is set and the tools are loaded; a release host has no tool code and refuses `@tools` as an unknown action. A test build also joins with a separate game version (`version + 1,000,000`), so a dev page can never share a room with release pages (the relay already refuses a version mismatch). | The flag can only come from a host commit. The version split closes the case of a `next dev` page pointed at the release relay becoming host. Preview sites already have their own relay (`docs/deployment.md`).          |
-| Who may cheat                           | Any player of a tools room. Every accepted call is announced in chat as a note line ("Bo gave themselves 50 iron ore"). At most 4 calls a second per player; more are refused "Slow down".                                                                                                                                                                                                                                       | Testers trust each other; the line tells everyone what changed; the limit stops chat floods.                                                                                                                              |
-| Time speed and pause                    | State `rate` (absent = 1, 0 = paused, 2 to 10). In phase "day" the tick's timed part runs `rate` times; movement of players and bots runs once. Repeats stop when the phase leaves "day". Other phases step once. The tick loop stays 30/s.                                                                                                                                                                                         | No core tick change. Prediction replays only own movement, which never speeds up, so it stays exact.                                                                                                                      |
-| Bots                                    | A bot lives in game state `bots` (id `bot-1`..`bot-8`), not as a core seat. Its pose, held controls, inventory, work job and brain memory (target, wander direction, next think tick) are all in State. The tool `tick` hook (host only) sets the bot's controls and starts work jobs with a PRNG seeded from round seed, tick and bot id; the game's normal step moves bots and runs their jobs with the same code as seats.        | The runtime has no seat without a connection; a simulated client would need fake sockets in `net` and the relay and tests nothing more. All in State, so a new host continues the same bot paths.                       |
-| Fast walk, walk through walls, teleport | Per-player `speed` (2 or 3) and `ghost` in State and in the player's snapshot row. `moveStep` takes them as explicit arguments; `predict` reads them from the snapshot row. Ghost ignores terrain, buildings and other bodies, not the map edge. Turning ghost off on a blocked tile moves the player to the nearest free tile. Teleport sets the pose; the next snapshot carries it.                                             | One movement function for host and prediction, and the inputs come from the same message as the pose, so no rubber-banding.                                                                                               |
-| How pages learn a change                | Through the game's events and snapshot, like normal play: inventory events, tile events, money and `rate` in the snapshot, flags in the snapshot row. Only adding or removing bots and jumping to a day ask the core for a resync: one full game to every seat and to the host's own page.                                                                                                                                        | A full game is a restore that resets controls and the camera; keep it for the two calls that change the state's shape.                                                                                                   |
-| Refill ore vs world-full                | Refill deletes the taken-ore entries of the 3x3 chunks around the player and drops chunk deltas that become empty. It only shrinks state.                                                                                                                                                                                                                                                                                         | Never trips the world-full limit.                                                                                                                                                                                         |
-| Bots vs world-full                      | The world-full bound counts every bot at its widest (pose, controls, full inventory, job, brain). "Add bot" is refused "World is full" when the bound would pass the limit.                                                                                                                                                                                                                                                        | A save over 48 KB is not sent and freezes the room.                                                                                                                                                                       |
-| What overlays read                      | FPS: the page's frame loop. Ping: a new public `client.rtt()` in `net` (relay round trip, labelled "Relay ping"). Tick: the latest snapshot. State size: the game's own measure (`limit.ts`) over the page's copy, against `worldLimitBytes`. Chunk grid: drawn by the game's renderer.                                                                                                                                          | Nothing extra goes over the line.                                                                                                                                                                                         |
-| What release code still has             | The rules read fields that default to normal play (`rate`, `speed`, `ghost`, `instant`, `free`, `bots`), the realtime refusal branch for `@tools`, the `note` chat flag and `rtt()`. The panel, registry, appliers, bot brain and overlays are only in the lazy chunks.                                                                                                                                                            | Keeps the rules free of `await`, while no cheat can be made in a release.                                                                                                                                                 |
+Each choice, then why.
+
+- **How cheats travel.** Anything that changes the round is a host tool call: an action
+  `{ type: "@tools", id, args }` through the normal action channel, checked and applied in the
+  simulation like any action. Pure view things (zoom, overlays) stay on the page and send
+  nothing. Why: the host stays the only truth, the result reaches every page the normal way, and
+  the tool code is pure and deterministic like the rules.
+- **How the gate reaches the code.** Build gate: `process.env.NEXT_PUBLIC_TEST_TOOLS === "1"`,
+  written out literally at each use site, guards a dynamic `import()` of the tool code (the page
+  options and the worker entry). In a release build the check folds to `false` and the chunk is
+  dropped. `apps/web`'s build runs `scripts/check-test-tools.mjs` after every build, so a
+  release image with cheat code fails to build. Why: proven on every build, not assumed.
+- **How rules know a room may cheat.** Room flag `RoundState.tools: true`, set by the host at a
+  real Start only when it has tool code. A call is applied only when the flag is set and the
+  tools are loaded; a release host has no tool code and refuses `@tools` as an unknown action. A
+  test build also joins with a separate game version (`version + 1,000,000`), so a dev page never
+  shares a room with release pages (the relay already refuses a version mismatch). Why: the flag
+  can only come from a host commit; the version split closes the case of a `next dev` page
+  pointed at the release relay becoming host. Preview sites have their own relay.
+- **Who may cheat.** Any player of a tools room. Every accepted call is announced in chat as a
+  note line ("Bo gave themselves 50 iron ore"). At most 4 calls a second per player; more are
+  refused "Slow down". Why: testers trust each other; the line tells everyone what changed; the
+  limit stops chat floods.
+- **Time speed and pause.** State `rate` (absent = 1, 0 = paused, 2 to 10). In phase "day" the
+  tick's timed part runs `rate` times; movement of players and bots runs once. Repeats stop when
+  the phase leaves "day". Other phases step once. The tick loop stays 30/s. Why: no core tick
+  change; prediction replays only own movement, which never speeds up, so it stays exact.
+- **Bots.** A bot lives in game state `bots` (id `bot-1`..`bot-8`), not as a core seat. Its pose,
+  held controls, inventory, work job and brain memory (target, wander direction, next think
+  tick) are all in State. The tool `tick` hook (host only) sets the bot's controls and starts
+  work jobs with a PRNG seeded from round seed, tick and bot id; the game's normal step moves
+  bots and runs their jobs with the same code as seats. Why: the runtime has no seat without a
+  connection; a simulated client would need fake sockets in `net` and the relay and tests
+  nothing more. All in State, so a new host continues the same bot paths.
+- **Fast walk, walk through walls, teleport.** Per-player `speed` (2 or 3) and `ghost` in State
+  and in the player's snapshot row. `moveStep` takes them as explicit arguments; `predict` reads
+  them from the snapshot row. Ghost ignores terrain, buildings and other bodies, not the map
+  edge. Turning ghost off on a blocked tile moves the player to the nearest free tile. Teleport
+  sets the pose; the next snapshot carries it. Why: one movement function for host and
+  prediction, with inputs from the same message as the pose, so no rubber-banding.
+- **How pages learn a change.** Through the game's events and snapshot, like normal play:
+  inventory events, tile events, a `flags` event for the switches, money and `rate` in the
+  snapshot. Only adding or removing bots and jumping to a day ask the core for a resync: one full
+  game to every connected seat and to the host's own page, sent as a non-restore so held
+  controls and the camera stay. Why: a restore resets controls and prediction.
+- **Refill ore vs world-full.** Refill deletes the taken-ore entries of the 3x3 chunks around the
+  player and drops chunk deltas that become empty. It only shrinks state, so it never trips the
+  world-full limit.
+- **Bots vs world-full.** The world-full bound counts every bot at its widest (pose, controls,
+  full inventory, job, brain). "Add bot" is refused "World is full" when the bound would pass
+  the limit. Why: a save over 48 KB is not sent and freezes the room.
+- **What overlays read.** FPS: the page's frame loop. Ping: a new public `client.rtt()` in `net`
+  (relay round trip, labelled "Relay ping"). Tick: the latest snapshot. State size: the game's
+  own measure (`limit.ts`) over the page's copy, against `worldLimitBytes`. Chunk grid: drawn by
+  the game's renderer. Nothing extra goes over the line.
+- **What release code still has.** The rules read fields that default to normal play (`rate`,
+  `speed`, `ghost`, `instant`, `free`, `bots`), the realtime refusal branch for `@tools`, the
+  `note` chat flag and `rtt()`. The panel, registry, appliers, bot brain and overlays are only
+  in the lazy chunks. Why: keeps the rules free of `await`, while no cheat can be made in a
+  release.
 
 ## Core API
 
@@ -123,15 +168,28 @@ runRealtimeWorker(game, { tools?: () => Promise<HostTools<...>> });
 
 ```ts
 export type ToolParam =
-  | { kind: "number"; name: string; label: string; min: number; max: number; value: number; presets?: number[] }
-  | { kind: "choice"; name: string; label: string; options: { value: string; label: string; icon?: ReactNode }[] };
+  | {
+      kind: "number";
+      name: string;
+      label: string;
+      min: number;
+      max: number;
+      value: number;
+      presets?: number[];
+    }
+  | {
+      kind: "choice";
+      name: string;
+      label: string;
+      options: { value: string; label: string; icon?: ReactNode }[];
+    };
 export interface PageTool<World> {
-  id: string;                          // host tools use the same id
-  group: string;                       // a group id from `groups`
+  id: string; // host tools use the same id
+  group: string; // a group id from `groups`
   label: string;
   kind?: "button" | "toggle" | "tile"; // tile: the next map tap gives args { x, y }
-  params?: ToolParam[];                // a small form; values go into `args`
-  page?: true;                         // page only: nothing is sent or announced
+  params?: ToolParam[]; // a small form; values go into `args`
+  page?: true; // page only: nothing is sent or announced
   value?(world: World, me: PlayerId): boolean | number | string | null;
 }
 export interface PageTools<World> {
@@ -155,37 +213,51 @@ export function definePageTools<W>(t: PageTools<W>): PageTools<W>;
 
 ## State, actions and events (Mine or Die)
 
-| Where         | Addition                                                                                                                     |
-| ------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `State`       | `rate?: number`; `bots?: Record<string, BotState>`                                                                           |
-| `PlayerState` | `speed?: 2 \| 3`, `ghost?: true`, `instant?: true`, `free?: true`                                                            |
-| `BotState`    | pose, `controls`, inventory, work job, `target`, `wander`, `think` (next think tick), name "Bot N", colour after the seats   |
-| Snapshot      | `rate` when not 1; each player row gets `f` (bit flags speed/ghost/instant/free) only when set; bot rows after the seats     |
-| Version       | bump the game `version` (State and Snapshot change shape)                                                                    |
-| Actions       | none new (calls go through `@tools`); events: existing inventory and tile events; money and flags by snapshot                |
+- `State`: `rate?: number`; `bots?: Record<string, BotState>`.
+- `PlayerState`: `speed?: 2 | 3`, `ghost?: true`, `instant?: true`, `free?: true`.
+- `BotState`: pose, `controls`, inventory, work job, `target`, `wander`, `think` (next think
+  tick), name "Bot N", colour after the seats.
+- Snapshot: `rate` when not 1; each player row gets `f` (bit flags speed/ghost/instant/free) only
+  when set; bot rows after the seats.
+- Version: bump the game `version` (State and Snapshot change shape).
+- Actions: none new (calls go through `@tools`). Events: existing inventory events, a `refill`
+  event per chunk, a `flags` event for the switches.
 
 ## Rules (the first cheats, d190)
 
 Every call checks its args first and refuses with a GameError; the note is the chat line.
 
-| Group | Id         | What it does                                                                                                                                                     | Note                                     |
-| ----- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
-| Items | `give`     | item (any `ItemId`, chest included), amount 1 to 999: the normal add-to-inventory code; what does not fit is refused before any change ("Not enough room")         | "Bo gave themselves 50 iron ore"         |
-| Items | `money`    | set money to a whole amount (as shown) 0 to 9,999,999                                                                                                            | "Bo set money to 12,000"                 |
-| Items | `instant`  | toggle: own crafts finish on the next tick (ingredients still needed)                                                                                            | "Bo turned on instant crafting"          |
-| Items | `free`     | toggle: placing does not use the item up (one in hand still needed); every building, chest included                                                              | "Bo turned on free building"             |
-| Items | `chest`    | tile kind, only if the chest exists: tap a chest to fill all its stacks with an item, or empty it                                                                 | "Bo filled a chest"                      |
-| Time  | `rate`     | 0 (pause), 1, 2, 3, 5, 10: room-wide                                                                                                                             | "Bo set time to x5" / "Bo paused time"   |
-| Time  | `dayEnd`   | phase "day": the clock to one tick before the end; the normal day end runs                                                                                       | "Bo skipped to the day end"              |
-| Time  | `quota`    | phase "day": earned to at least the quota; money up by the same amount                                                                                           | "Bo met today's quota"                   |
-| Time  | `day`      | day 1 to 99, any phase but finished: starts day N with a `startDay(state, n)` split out of `continueDay`. The day in progress keeps no report; a later end of day N replaces a kept report of day N. Resync. | "Bo jumped to day 7"                     |
-| World | `teleport` | tile kind: the tile must be on the map and free (any tile with `ghost`)                                                                                         | "Bo teleported"                          |
-| World | `speed`    | 1, 2 or 3 times walking speed for yourself                                                                                                                       | "Bo set walk speed x3"                   |
-| World | `ghost`    | toggle: walk through terrain, buildings and players; off on a blocked tile moves you to the nearest free tile                                                    | "Bo turned on walk through walls"        |
-| World | `zoom`     | page only, toggle: minimum zoom 0.2 instead of 0.5                                                                                                               | none                                     |
-| World | `refill`   | refill ore in the 3x3 chunks around you; tile events to every page                                                                                               | "Bo refilled ore nearby"                 |
-| Debug | overlays   | page only toggles: FPS, Relay ping, Tick, State size ("23.1 / 40.0 KB"), Chunk grid                                                                              | none                                     |
-| Debug | `bots`     | add 1 bot (up to 8, refused when the world would be full) or remove all bots. Resync.                                                                            | "Bo added Bot 3" / "Bo removed the bots" |
+Each cheat: group, id, what it does, then the chat note.
+
+- Items, `give`: item (any `ItemId`, chest included), amount 1 to 999, through the normal
+  add-to-inventory code; what does not fit is refused before any change ("Not enough room").
+  Note "Bo gave themselves 50 iron ore".
+- Items, `money`: set money to a whole amount (as shown) 0 to 9,999,999. "Bo set money to 12,000".
+- Items, `instant`: toggle; own crafts finish on the next tick (ingredients still needed). "Bo
+  turned on instant crafting".
+- Items, `free`: toggle; placing does not use the item up (one in hand still needed); every
+  building, chest included. "Bo turned on free building".
+- Items, `chest`: tile kind, only once the chest exists; tap a chest to fill all its stacks with
+  an item, or empty it. "Bo filled a chest".
+- Time, `rate`: 0 (pause), 1, 2, 3, 5, 10, room-wide. "Bo set time to x5" / "Bo paused time".
+- Time, `dayEnd`: phase "day"; the clock to one tick before the end; the normal day end runs. "Bo
+  skipped to the day end".
+- Time, `quota`: phase "day"; earned to at least the quota, money up by the same amount. "Bo met
+  today's quota".
+- Time, `day`: day 1 to 99, any phase but finished; starts day N with a `startDay(state, n)`
+  split out of `continueDay`. The day in progress keeps no report; a later end of day N replaces
+  a kept report of day N. Resync. "Bo jumped to day 7".
+- World, `teleport`: tile kind; the tile must be on the map and free (any tile with `ghost`). "Bo
+  teleported".
+- World, `speed`: 1, 2 or 3 times walking speed for yourself. "Bo set walk speed x3".
+- World, `ghost`: toggle; walk through terrain, buildings and players; off on a blocked tile moves
+  you to the nearest free tile. "Bo turned on walk through walls".
+- World, `zoom`: page only, toggle; minimum zoom 0.2 instead of 0.5. No note.
+- World, `refill`: refill ore in the 3x3 chunks around you. "Bo refilled ore nearby".
+- Debug, overlays: page-only toggles FPS, Relay ping, Tick, State size ("23.1 / 40.0 KB"), Chunk
+  grid. No note.
+- Debug, `bots`: add 1 bot (up to 8, refused when the world would be full) or remove all bots.
+  Resync. "Bo added Bot 3" / "Bo removed the bots".
 
 - `rate` repeats in phase "day": work jobs, crafts, the factory step (mines, belts, chests), the
   clock, samples and end of minute. Movement of players and bots runs once per tick.
@@ -206,10 +278,10 @@ Release content, not a cheat. Built on the belt model as 1B leaves it (items mov
 carry speed, smooth drawing, chest, the hold options menu). Overrides "No splitters in the first
 version" in `recipes.md`.
 
-| Kind       | Size | Inputs (sides, relative to its turn) | Outputs                 | Arrow on top points to |
-| ---------- | ---- | ------------------------------------ | ----------------------- | ---------------------- |
-| `splitter` | 1x1  | back                                 | left, right (in turn)   | the input side (back)  |
-| `combiner` | 1x1  | left, right (in turn)                | front                   | the output (front)     |
+- `splitter`: 1x1. Input: back. Outputs: left, right (in turn). Arrow on top points to the
+  input side (back).
+- `combiner`: 1x1. Inputs: left, right (in turn). Output: front. Arrow on top points to the
+  output (front).
 
 - Sides: `front` is `DIRS[rot]` (the building's `rot` is its flow direction, as for a belt),
   `back` the opposite, `left` and `right` exactly as the belt code's left and right feeders
@@ -253,6 +325,9 @@ order then tile index:
 
 An item moved in a phase is not looked at again in that tick. The same layout across a chunk
 border, and after save and restore, gives the same result.
+
+### Splitter and combiner: building, art
+
 - Crafted by hand, placed, turned (four turns) and removed like a belt. Removing gives the
   building item plus the item inside, all or nothing (the 1B rule: refused "No room" when it does
   not fit). "Grab all items" in the hold menu applies when one holds an item.
