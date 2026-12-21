@@ -2,8 +2,8 @@
 
 Step 1, after 1B. A cheat and debug menu for testing, built as a shared core tool ("test tools")
 that any game can plug into. Mine or Die is the first game to register cheats. The slice also
-adds the splitter, the combiner, the arm, machine output rules and in/out carets. Decisions:
-d200 to d213. Players see the word "Cheats"; the code says "test tools" (`testTools`).
+adds the 1x2 splitter, the arm, machine output rules and in/out carets. Decisions:
+d200 to d215. Players see the word "Cheats"; the code says "test tools" (`testTools`).
 
 ## Goal
 
@@ -32,10 +32,9 @@ the cheat code, and a release host refuses every cheat.
   `net`, the test harness option.
 - GAME: Mine or Die's first cheats (d202), bots, a state-size overlay and the chunk grid, the
   "Cheats" menu entry (d203).
-- GAME: two belt buildings, tier 1: the splitter and the combiner (d204 to d206, see "Splitter
-  and combiner"), and the arm (d207, moved here from step 3) with the rule that inventories take
-  items only through arms (d208). Normal game content that ships in releases; in this slice
-  because the owner asked for them now.
+- GAME: one belt building, the 1x2 splitter (d214, d215, see "Splitter, 1x2"), and the arm (d207,
+  moved here from step 3) with the rule that inventories take items only through arms (d208).
+  Normal game content that ships in releases; in this slice because the owner asked for them now.
 
 ## Out of scope
 
@@ -346,13 +345,14 @@ Release content. Moves the arm from step 3 (d98, gate G4) into 1C. 1B's chest in
   tile behind it and puts it into the tile in front of it.
 - The building behind and in front is found with `buildingAt` (so multi-tile buildings work).
 - Sources, one generic rule `takeOne(state, tile)`: a belt (its front item, only when it may
-  move, as a belt would pass it on), a splitter or combiner (its item, any time), or any building
+  move, as a belt would pass it on), a splitter (its front item, any time), or any building
   with an inventory (chest now: the first non-empty stack; machines later for free). A mine, an
   arm, the pit or open ground is no source: the arm stays idle.
 - Targets, one generic rule `putOne(state, tile, item, fromSide)`: any building with an inventory
   that has room (chest now), a belt (entering from the belt's back, left or right; never its
-  front), or the input side of a splitter or combiner. The pit, an arm, a mine, open ground or
-  anything else takes nothing. Not taken: the arm keeps the item and tries again every tick.
+  front), or an input of a splitter (its back, never a short end). The pit, an arm, a mine, open
+  ground or anything else takes nothing. Not taken: the arm keeps the item and tries again every
+  tick.
 - Cycle: idle at the back; with an item available it grabs, swings to the front
   (`armSwingTicks`), drops when the target takes it, swings back empty (`armSwingTicks`). One
   item per `2 * armSwingTicks` at best. State per arm in `delta.arm`, keyed by tile index like
@@ -376,12 +376,12 @@ Release content. Moves the arm from step 3 (d98, gate G4) into 1C. 1B's chest in
 - Inventories take items only through arms (d208): the chest no longer takes from belts on any
   side. A belt ending on a chest stops like any blocked belt. The same holds for every future
   machine. A belt still runs straight into the pit (the pit is the sale point, not an
-  inventory). Splitter and combiner are belt pieces: belts feed them directly.
+  inventory). The splitter is a belt piece: belts feed it directly.
 
 ### Machine outputs and "No valid output" (d210, d211)
 
 - A machine with an output (the mine now, every future machine) outputs only onto a belt piece
-  (belt, or a splitter or combiner input side) or straight into a chest standing on its output
+  (belt, or a splitter input) or straight into a chest standing on its output
   tile. That chest is the one exception to d208. Bare ground, a tree, water, the pit, another
   machine, an arm or the map edge is no valid output. (1B lets a mine drop onto the ground; that
   goes.)
@@ -399,9 +399,10 @@ Release content. Moves the arm from step 3 (d98, gate G4) into 1C. 1B's chest in
   open chevron, not a filled shape) on each output tile pointing away from the building, an
   orange caret on each input tile pointing into it. Outlined dark so they read on any terrain at
   phone zoom 1. Shape (in vs out) tells them apart without colour.
-- Which: mine (its output tile), arm (input behind, output in front), splitter and combiner (the
-  `KINDS` sides), belt (back in, front out), chest (orange in on all four sides, no green: arms
-  and machine outputs fill it). Read from the same `KINDS` table and output rules as the host.
+- Which: mine (its output tile), arm (input behind, output in front), splitter (two orange in
+  carets behind its lanes, two green out carets in front of them), belt (back in, front out),
+  chest (orange in on all four sides, no green: arms and machine outputs fill it). Read from the
+  same `KINDS` table and output rules as the host.
 - When: on the placing ghost, and on a building while its hold options menu is open. Not on a
   short tap (a tap works the tile).
 - The placing ghost of every building (1B ones too) is drawn at about 45% opacity so the ground
@@ -443,8 +444,7 @@ Release content. Moves the arm from step 3 (d98, gate G4) into 1C. 1B's chest in
 | refill area      | 3x3 chunks                                 |
 | calls per second | 4 per player                               |
 | join version     | version + 1,000,000                        |
-| splitter recipe  | 1 belt, 2 gear, 2 plank, 1 s by hand       |
-| combiner recipe  | 1 belt, 2 gear, 2 plank, 1 s by hand       |
+| splitter recipe  | 4 plank, 4 gear, 2 iron plate, 2 s by hand |
 | arm recipe       | 2 gear, 2 plank, 1 iron plate, 1 s by hand |
 | `armSwingTicks`  | 15 (one item a second at best)             |
 
@@ -468,13 +468,16 @@ The recipes and times go in `recipes.ts` and `tuning.ts` (d108).
   measured size; jump to day N; bots: add, cap 8, refused when full, remove, same seed same bot
   paths, a bot mines ore, bots do not block `continueDay`, the bound counts bots.
 - gate: `check-test-tools.mjs` unit test on small fixture folders (`node --test`).
-- splitter and combiner: 50/50 alternation; one output blocked sends all to the other; both
-  blocked backs up the input belt; combiner fairness with both inputs full and full rate with
-  one; in and out sides for all four turns of both; a push from a wrong side is refused; item
-  count conserved over 2,000 ticks of a loop (none lost or doubled); removal gives building plus
-  item, all or nothing; a player walking over one: `predict` matches the host; a mine into a
-  splitter's input (works) and into its side (holds); an output facing a belt's front or a chest
-  stays blocked; a combiner fed by a mine and by an arm; a belt with two feeders takes turns;
+- splitter (1x2): one input to two outputs, 50/50; two inputs into one connected output, a fair
+  merge; two inputs and two outputs, each lane at the full rate of a belt; one output blocked
+  sends all to the other; both blocked fills it and backs both input belts up; footprint (both
+  tiles, placement refusal, ghost) and the input and output tiles for all four turns; a push by a
+  short end, a front or a belt facing away is refused; item count conserved over 2,000 ticks of a
+  loop through two splitters (none lost or doubled); removal gives the building plus every item
+  inside, all or nothing, through either tile; a player walking over it, also across a chunk
+  border: `predict` matches the host; a mine into an input (works) and into a short end (holds);
+  an output facing a belt's front or a chest stays blocked; a splitter fed by a mine and by an
+  arm; a belt with two feeders takes turns; the page's belt sim matches the host tick for tick;
   the same layout across a chunk border and after save and restore gives the same items.
 - arm: belt to chest, chest to belt, chest to chest, into a splitter's input; blocked target
   holds and waits; empty source idles; all four turns; removal with a held item (all or nothing);
@@ -505,9 +508,9 @@ The recipes and times go in `recipes.ts` and `tuning.ts` (d108).
 2. The panel on each group: Items, Time, World, Debug.
 3. Overlays on: FPS, Relay ping, Tick, State size, chunk grid over the world.
 4. Three bots mining near the player.
-5. Art sheet: splitter, combiner and arm, four turns each, plus the arm's swing frames, at zoom 1
-   (for the owner's art approval, d109).
-6. A splitter feeding two belts and a combiner merging them, in the world.
+5. Art sheet: the 1x2 splitter and the arm, four turns each, plus the arm's swing frames, at
+   zoom 1 (for the owner's art approval, d109).
+6. One line split into two by a splitter, and two lines merged into one by another, in the world.
 7. An arm moving items from a belt into a chest, and a second arm from the chest onto a belt;
    the arm ghost with its arrow while placing.
 8. A mine with "Full" and "No valid output" stacked.
@@ -526,6 +529,6 @@ later decision.
 - Page-only cheats are not announced.
 - Bots only walk and mine; they are not in reports.
 - "Ping" is the relay round trip; a host round trip is later work.
-- Splitter and combiner inputs count as a belt for machine outputs and arms. The pit is no
-  target for a mine or an arm (only a belt runs into it).
-- Recipes for splitter, combiner and arm as in "Tuning".
+- A splitter's inputs count as a belt for machine outputs and arms. The pit is no target for a
+  mine or an arm (only a belt or a splitter output runs into it).
+- Recipes for splitter and arm as in "Tuning".
