@@ -110,19 +110,31 @@ export function drawItem(c: Ctx, item: ItemId): void {
       slab(c, 11, 3, "#5d574f", 8);
       circle(c, -2.2, 0.4, 1.7, { ...OR, fill: "#e0802c" });
       return;
-    // Plain stand-ins until the designer draws these three (they match the placeholder tiles).
-    case "splitter":
-      slab(c, 12, 4, "#5a7ab0");
-      pathD(c, "M0 -6V-12M0 -6L-6 -9M0 -6L6 -9", { stroke: "#f2efe6", width: 2, cap: "round" });
+    // The plates of the splitter (steel) and combiner (brass) with their bold arrows, as on the map:
+    // the splitter's points back at its input, the combiner's on to its output.
+    case "splitter": {
+      slab(c, 12, 4, "#5f6a78");
+      const arrow = "M4 -5L-5 -9M-5 -9L-1 -10M-5 -9L-4 -5";
+      pathD(c, arrow, { stroke: "#080706", width: 4.8, cap: "round", join: "round" });
+      pathD(c, arrow, { stroke: "#ff9a2e", width: 2.4, cap: "round", join: "round" });
       return;
-    case "combiner":
-      slab(c, 12, 4, "#b07a5a");
-      pathD(c, "M-6 -9L0 -6M6 -9L0 -6M0 -6V-12", { stroke: "#f2efe6", width: 2, cap: "round" });
+    }
+    case "combiner": {
+      slab(c, 12, 4, "#80693f");
+      const arrow = "M-5 -9L4 -5M4 -5L0 -4M4 -5L3 -9";
+      pathD(c, arrow, { stroke: "#080706", width: 4.8, cap: "round", join: "round" });
+      pathD(c, arrow, { stroke: "#ff9a2e", width: 2.4, cap: "round", join: "round" });
       return;
-    case "arm":
-      slab(c, 12, 4, "#7ab05a");
-      pathD(c, "M-5 -6L0 -14L5 -8", { stroke: "#f2efe6", width: 2.4, cap: "round", join: "round" });
+    }
+    case "arm": {
+      slab(c, 12, 4, "#8a8278");
+      slab(c, 5, 8, "#d9772a", 4);
+      const limb = "M0 -13L8 -20L12 -12";
+      pathD(c, limb, { stroke: "#080706", width: 5.4, cap: "round", join: "round" });
+      pathD(c, limb, { stroke: "#a4a098", width: 3, cap: "round", join: "round" });
+      circle(c, 0, -13, 2, { ...OR, fill: "#c8c4bc" });
       return;
+    }
     case "mine": {
       slab(c, 12, 9, "#7a736a");
       slab(c, 12, 3, "#d9772a", 9);

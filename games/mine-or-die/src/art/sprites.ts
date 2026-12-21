@@ -8,6 +8,7 @@
  * Without a 2D canvas (tests, very old browsers) every getter answers null and nothing is drawn.
  */
 import type { ItemId } from "../items";
+import { ARM_FRAMES, drawArm } from "./arm";
 import { type Ctx, lighten } from "./draw";
 import {
   drawBeltBase,
@@ -20,6 +21,7 @@ import {
 } from "./factory";
 import { drawFigure, POSE_COUNT } from "./figure";
 import { drawItem } from "./icons";
+import { drawNode } from "./pieces";
 import {
   drawGround,
   drawRockCap,
@@ -95,6 +97,17 @@ export interface Sprites {
   beltTop(dir: number, from: number | null, frame: number): Sprite | null;
   /** An item riding a belt, anchored on the spot of the belt where it lies. */
   beltItem(item: ItemId): Sprite | null;
+  /** An item in an arm's hand (no plate under it), anchored on its foot. */
+  heldItem(item: ItemId): Sprite | null;
+  /** A splitter for a `rot` 0..3, flat on its tile, anchored on the tile's north corner. */
+  splitter(rot: number): Sprite | null;
+  /** A combiner for a `rot` 0..3, anchored like the splitter. */
+  combiner(rot: number): Sprite | null;
+  /**
+   * An arm for a `rot` 0..3 at `frame` 0..`ARM_FRAMES` of its swing (0 idle at the back, half way
+   * waiting at the front), anchored on its tile's north corner. The item in its hand is not in it.
+   */
+  arm(rot: number, frame: number): Sprite | null;
 }
 
 /** Frames of the belt surface animation. */
@@ -288,6 +301,31 @@ export function createSprites(devicePixelRatio = 1): Sprites {
       cached(`belt-item:${item}`, () =>
         makeSprite(32, 32, 16, 26, scale, (c) => drawBeltItemBody(c, item)),
       ),
+    heldItem: (item) =>
+      cached(`held-item:${item}`, () =>
+        makeSprite(32, 32, 16, 26, scale, (c) => {
+          c.scale(0.72, 0.72);
+          drawItem(c, item);
+        }),
+      ),
+    splitter: (rot) => {
+      const k = ((rot % 4) + 4) % 4;
+      return cached(`splitter:${k}`, () =>
+        makeSprite(60, 44, 30, 12, scale, (c) => drawNode(c, "splitter", k)),
+      );
+    },
+    combiner: (rot) => {
+      const k = ((rot % 4) + 4) % 4;
+      return cached(`combiner:${k}`, () =>
+        makeSprite(60, 44, 30, 12, scale, (c) => drawNode(c, "combiner", k)),
+      );
+    },
+    arm: (rot, frame) => {
+      const k = ((rot % 4) + 4) % 4;
+      return cached(`arm:${k}:${frame}`, () =>
+        makeSprite(130, 130, 65, 90, scale, (c) => drawArm(c, k, frame / ARM_FRAMES)),
+      );
+    },
     figure,
     outline: (colour, face, pose) => {
       const t = figureTable(outlineSprites, colour);
