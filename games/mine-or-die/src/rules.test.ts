@@ -11,7 +11,7 @@ import { RECIPE_LIST } from "./recipes";
 import { applyEventTo, predictFrom, snapshotOf, spawnOf } from "./sync";
 import { createRig, fixedRandom, type Rig } from "./testing";
 import { TUNING } from "./tuning";
-import type { Controls, State } from "./types";
+import { type Controls, newScratch, type State } from "./types";
 import { isBlocked, locate, tileAt } from "./world";
 
 function must<T>(v: T | undefined | null): T {
@@ -72,7 +72,12 @@ describe("setup and config", () => {
       round: 1,
     });
     expect(a.seed).toBe(b.seed);
-    expect(a.settings).toEqual({ side: 128, orePlenty: "normal" });
+    expect(a.settings).toEqual({
+      side: 128,
+      orePlenty: "normal",
+      difficulty: "normal",
+      dayMinutes: 30,
+    });
   });
 
   it("validates the lobby settings", () => {
@@ -769,9 +774,17 @@ describe("items: move, merge and swap (d105)", () => {
   it("refuses a wrong seat, a bad slot, an empty source and a bad recipe", () => {
     const rig = createRig(1);
     rig.give(0, "gear", 1);
-    const ctx = { tick: 1, random: createRandom(1), seats: rig.ids, emit: () => {}, timing: null };
+    const ctx = {
+      tick: 1,
+      random: createRandom(1),
+      seats: rig.ids,
+      emit: () => {},
+      owner: null,
+      keep: () => {},
+      timing: null,
+    };
     expect(() =>
-      game.action(rig.state, {}, "stranger", { type: "move", from: 0, to: 1 }, ctx),
+      game.action(rig.state, newScratch(), "stranger", { type: "move", from: 0, to: 1 }, ctx),
     ).toThrow(GameError);
     expect(() => rig.act(0, { type: "move", from: 0, to: 15 })).toThrow("That is not a slot.");
     expect(() => rig.act(0, { type: "move", from: -1, to: 2 })).toThrow("That is not a slot.");
@@ -946,8 +959,8 @@ describe("snapshot, events and prediction", () => {
       p.job = { kind: "chop", x: 1, y: 2, left: 3 };
       p.craft = [{ recipe: "iron-plate", n: 1, left: 10, held: [1, 1] }];
     });
-    const json = JSON.stringify(game.snapshot(rig.state, {}));
-    expect(json.length).toBeLessThan(400);
+    const json = JSON.stringify(game.snapshot(rig.state, newScratch()));
+    expect(json.length).toBeLessThan(500);
     expect(JSON.parse(json).p).toHaveLength(4);
   });
 

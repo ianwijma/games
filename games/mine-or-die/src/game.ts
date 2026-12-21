@@ -13,6 +13,7 @@ import {
   type Controls,
   type Event,
   NEUTRAL_CONTROLS,
+  newScratch,
   type Scratch,
   type Snapshot,
   type State,
@@ -24,7 +25,9 @@ export const game = defineRealtimeGame<State, Controls, Action, Config, Snapshot
   // would apply the old rules to a new page, so mixed rooms are refused.
   // 5: players are solid: they stop, slide, shove and part from each other.
   // 6: the host sends a `gain` event when a work job completes (pick-up popups over every player).
-  version: 6,
+  // 7: the factory (1B): buildings, belts, the pit, days, quotas, samples; State, Action, Event and
+  //    Snapshot change shape.
+  version: 7,
   minPlayers: 1,
   maxPlayers: 4,
   defaultConfig: normaliseConfig(undefined),
@@ -34,19 +37,21 @@ export const game = defineRealtimeGame<State, Controls, Action, Config, Snapshot
   parseAction,
 
   setup: setupRound,
-  createScratch: () => ({}),
-  tick(state, _scratch, inputs, ctx) {
-    stepRound(state, inputs, ctx);
+  createScratch: newScratch,
+  tick(state, scratch, inputs, ctx) {
+    stepRound(state, scratch, inputs, ctx);
   },
-  action(state, _scratch, actor, action, ctx) {
-    applyAction(state, actor, action, ctx);
+  action(state, scratch, actor, action, ctx) {
+    applyAction(state, scratch, actor, action, ctx);
   },
-  playerGone(state, _scratch, player) {
-    // The round never ends in 1A; a player who leaves just stops working.
+  playerGone(state, _scratch, player, ctx) {
+    // A player who leaves just stops working. The owner leaving after a failed day ends the round.
     const p = Object.hasOwn(state.players, player) ? state.players[player] : undefined;
     if (p) p.job = null;
+    if (state.phase === "over" && player === ctx.owner) state.finished = true;
   },
-  result: () => null,
+  // A co-op round has no ranking; it ends only when the owner finishes a failed run (d4, d31).
+  result: (state) => (state.finished ? { winner: null, placements: [...state.seats] } : null),
   snapshot: (state) => snapshotOf(state),
   applyEvent: applyEventTo,
   predict: predictFrom,

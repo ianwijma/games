@@ -13,6 +13,8 @@ import {
   type Controls,
   type Event,
   NEUTRAL_CONTROLS,
+  newScratch,
+  type Scratch,
   type State,
 } from "./types";
 import { deltaOf, locate, tileAt, type WorldTile } from "./world";
@@ -35,10 +37,19 @@ export interface RigOptions {
 export interface Rig {
   state: State;
   ids: string[];
+  /** The host-only scratch of the round. */
+  scratch: Scratch;
   /** The last tick simulated (0 = the state `setup` made). */
   tick: number;
+  /** The room owner as the host's driver knows it; seat 0 at the start. Change it to move the role. */
+  owner: string | null;
+  /** The seats the relay says are connected; all of them at the start. */
+  connected: boolean[];
   /** Every event emitted so far, in order. */
   events: Event[];
+  /** Every `ctx.keep` call so far, in order, and the host store they make. */
+  keeps: { key: string; value: unknown }[];
+  kept: Map<string, unknown>;
   step(controls?: (Controls | undefined)[]): Event[];
   run(n: number, controls?: (Controls | undefined)[]): Event[];
   act(seat: number, action: Action): Event[];
@@ -63,11 +74,20 @@ export function createRig(players: number, options: RigOptions = {}): Rig {
   });
   const random = options.random ?? createRandom(seed + 1);
   const events: Event[] = [];
+  const keeps: { key: string; value: unknown }[] = [];
+  const kept = new Map<string, unknown>();
+  const scratch = newScratch();
   const ctxFor = (): RealtimeContext<Event> => ({
     tick: rig.tick,
     random,
     seats: ids,
     emit: (e) => events.push(e),
+    owner: rig.owner,
+    keep: (key, value) => {
+      const copy = JSON.parse(JSON.stringify(value));
+      keeps.push({ key, value: copy });
+      kept.set(key, copy);
+    },
   });
   const player = (seat: number) => {
     const p = state.players[ids[seat] as string];
@@ -78,8 +98,13 @@ export function createRig(players: number, options: RigOptions = {}): Rig {
   const rig: Rig = {
     state,
     ids,
+    scratch,
     tick: 0,
+    owner: ids[0] ?? null,
+    connected: ids.map(() => true),
     events,
+    keeps,
+    kept,
     step(controls = []) {
       const from = events.length;
       rig.tick += 1;
@@ -89,9 +114,9 @@ export function createRig(players: number, options: RigOptions = {}): Rig {
         controls: controls[seat] ?? NEUTRAL_CONTROLS,
         fresh: controls[seat] !== undefined,
         shots: [],
-        connected: true,
+        connected: rig.connected[seat] ?? true,
       }));
-      game.tick(state, {}, inputs, ctxFor());
+      game.tick(state, scratch, inputs, ctxFor());
       return events.slice(from);
     },
     run(n, controls = []) {
@@ -102,7 +127,7 @@ export function createRig(players: number, options: RigOptions = {}): Rig {
     act(seat, action) {
       const from = events.length;
       const ctx: ActionContext<Event> = { ...ctxFor(), timing: null };
-      game.action(state, {}, ids[seat] as string, action, ctx);
+      game.action(state, scratch, ids[seat] as string, action, ctx);
       return events.slice(from);
     },
     place(seat, x, y) {

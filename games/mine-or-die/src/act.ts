@@ -5,19 +5,31 @@
  */
 import { GameError, type PlayerId } from "@games/game";
 import type { ActionContext } from "@games/realtime";
+import { place, remove, sell } from "./build";
 import { cloneQueue, maxCraftable } from "./craft";
+import { dayEvent, emptySamples, fixedPrices, quotaOf, reportOf } from "./day";
 import { emitInventory, emitQueue } from "./emit";
 import { addItem, canTake, countItem, moveSlot, removeItem } from "./inventory";
 import type { ItemId, Stack } from "./items";
+import { M } from "./messages";
 import { recipeOf } from "./recipes";
 import { CHOP_GAIN, jobTicks } from "./step";
 import { TUNING } from "./tuning";
-import type { Action, CraftGroup, Event, Face, PlayerState, State } from "./types";
+import type {
+  Action,
+  CraftGroup,
+  Event,
+  Face,
+  Phase,
+  PlayerState,
+  Scratch,
+  State,
+} from "./types";
 import { tileAt } from "./world";
 
 export function playerOf(state: State, id: PlayerId): PlayerState {
   const p = Object.hasOwn(state.players, id) ? state.players[id] : undefined;
-  if (!p) throw new GameError("You are not in this round.");
+  if (!p) throw new GameError(M.notInRound);
   return p;
 }
 
@@ -33,16 +45,16 @@ function work(state: State, p: PlayerState, a: Extract<Action, { type: "work" }>
   const dx = a.x + 0.5 - p.x;
   const dy = a.y + 0.5 - p.y;
   const reach = TUNING.reachTiles;
-  if (dx * dx + dy * dy > reach * reach) throw new GameError("Too far away.");
+  if (dx * dx + dy * dy > reach * reach) throw new GameError(M.tooFar);
   const tile = tileAt(state, a.x, a.y);
   if (tile.ore !== null) {
-    if (!canTake(p.inv, [{ item: tile.ore, n: 1 }])) throw new GameError("Your inventory is full.");
+    if (!canTake(p.inv, [{ item: tile.ore, n: 1 }])) throw new GameError(M.inventoryFull);
     p.job = { kind: "mine", x: a.x, y: a.y, left: jobTicks("mine") };
   } else if (tile.tree) {
-    if (!canTake(p.inv, CHOP_GAIN)) throw new GameError("Your inventory is full.");
+    if (!canTake(p.inv, CHOP_GAIN)) throw new GameError(M.inventoryFull);
     p.job = { kind: "chop", x: a.x, y: a.y, left: jobTicks("chop") };
   } else {
-    throw new GameError("Nothing to work on there.");
+    throw new GameError(M.nothingToWorkOn);
   }
   p.face = faceTo(p, a.x, a.y);
 }
@@ -54,12 +66,15 @@ function craft(
   emit: (e: Event) => void,
 ): void {
   const recipe = recipeOf(a.recipe);
-  if (!recipe) throw new GameError("Unknown recipe.");
+  if (!recipe) throw new GameError(M.unknownRecipe);
   const last = p.craft[p.craft.length - 1];
   const merges = last !== undefined && last.recipe === recipe.id;
-  if (!merges && p.craft.length >= TUNING.craftQueueMax) throw new GameError("The queue is full.");
-  const crafts = Math.min(a.n, maxCraftable(p, recipe));
-  if (!(crafts >= 1)) throw new GameError("Not enough items.");
+  if (!merges && p.craft.length >= TUNING.craftQueueMax) throw new GameError(M.queueFull);
+  // A group never holds more than `craftGroupMax` crafts: its width stays bounded.
+  const room = merges ? TUNING.craftGroupMax - last.n : TUNING.craftGroupMax;
+  if (room < 1) throw new GameError(M.queueFull);
+  const crafts = Math.min(a.n, maxCraftable(p, recipe), room);
+  if (!(crafts >= 1)) throw new GameError(M.notEnoughItems);
   // A running job is left alone (d179): crafting and mining go on side by side.
   // What the inventory has goes in now; the rest is due from the groups before.
   const held = recipe.inputs.map((input) => {
@@ -94,7 +109,7 @@ function cancelCraft(
   const target = a.group;
   if (target !== undefined) {
     const g = Number.isInteger(target) ? queue[target] : undefined;
-    if (!g || g.recipe !== a.recipe) throw new GameError("The queue changed.");
+    if (!g || g.recipe !== a.recipe) throw new GameError(M.queueChanged);
   }
   const before = queue.reduce((sum, g) => sum + g.n, 0);
 
@@ -140,7 +155,7 @@ function cancelCraft(
   }
   if (cut.reduce((sum, g) => sum + g.n, 0) === before) {
     if (target === undefined) return; // nothing to cancel: as before, no answer
-    throw new GameError("That craft is done. Make room for it.");
+    throw new GameError(M.craftDone);
   }
 
   // 3. The refund must fit.
@@ -148,7 +163,7 @@ function cancelCraft(
   for (const [item, n] of Object.entries(refund) as [ItemId, number][]) {
     if (n > 0) refunds.push({ item, n });
   }
-  if (!canTake(p.inv, refunds)) throw new GameError("Make room first");
+  if (!canTake(p.inv, refunds)) throw new GameError(M.makeRoom);
   for (const r of refunds) addItem(p.inv, r.item, r.n);
   p.craft = cut;
   if (refunds.length > 0) emitInventory(id, p, emit);
@@ -163,20 +178,77 @@ function move(
 ): void {
   const last = p.inv.length - 1;
   if (a.from < 0 || a.from > last || a.to < 0 || a.to > last) {
-    throw new GameError("That is not a slot.");
+    throw new GameError(M.notASlot);
   }
-  if (!p.inv[a.from]) throw new GameError("Nothing in that slot.");
+  if (!p.inv[a.from]) throw new GameError(M.nothingInSlot);
   if (moveSlot(p.inv, a.from, a.to)) emitInventory(id, p, emit);
+}
+
+/** Which actions each phase takes; anything else is refused ("Phase commands"). */
+const PHASE_TAKES: Record<Phase, readonly Action["type"][]> = {
+  day: ["work", "craft", "cancelCraft", "move", "place", "remove", "sell", "setDayLength"],
+  shift: ["continueDay", "setDayLength"],
+  over: ["finish"],
+};
+
+const OWNER_ONLY: readonly Action["type"][] = ["continueDay", "setDayLength", "finish"];
+
+/** The owner starts the next day: today's report goes to the host's store, then everything resets. */
+function continueDay(state: State, ctx: ActionContext<Event>): void {
+  ctx.keep(`day:${state.day}`, reportOf(state));
+  state.day += 1;
+  state.dayTick = 0;
+  state.earned = 0;
+  state.quota = quotaOf(state.day, state.settings.difficulty);
+  state.settings.dayMinutes = state.nextDayMinutes;
+  state.prices = fixedPrices();
+  state.samples = emptySamples(state.seats, state.money);
+  state.phase = "day";
+  ctx.emit(dayEvent(state, true));
+}
+
+function setDayLength(
+  state: State,
+  a: Extract<Action, { type: "setDayLength" }>,
+  ctx: ActionContext<Event>,
+): void {
+  if (!(TUNING.dayMinutesChoices as readonly number[]).includes(a.minutes)) {
+    throw new GameError(M.notAMinute);
+  }
+  state.nextDayMinutes = a.minutes;
+  ctx.emit(dayEvent(state, false));
 }
 
 export function applyAction(
   state: State,
+  scratch: Scratch,
   actor: PlayerId,
   action: Action,
   ctx: ActionContext<Event>,
 ): void {
   const p = playerOf(state, actor);
+  if (!PHASE_TAKES[state.phase].includes(action.type)) throw new GameError(M.dayOver);
+  if (OWNER_ONLY.includes(action.type) && ctx.owner !== actor) throw new GameError(M.ownerOnly);
   switch (action.type) {
+    case "place":
+      place(state, actor, p, action, ctx);
+      break;
+    case "remove":
+      remove(state, actor, p, action, ctx, scratch);
+      break;
+    case "sell":
+      sell(state, actor, p, action, ctx);
+      break;
+    case "continueDay":
+      continueDay(state, ctx);
+      break;
+    case "setDayLength":
+      setDayLength(state, action, ctx);
+      break;
+    case "finish":
+      state.finished = true;
+      ctx.emit(dayEvent(state, false));
+      break;
     case "work":
       work(state, p, action);
       break;

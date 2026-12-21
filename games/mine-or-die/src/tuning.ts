@@ -51,6 +51,49 @@ export const TUNING = {
   separateShare: 0.25,
   /** The most a player moves a tick to part from an overlap, tiles. */
   separateMax: 0.08,
+  /** A group of the hand crafting queue never holds more crafts than this (bounds its width). */
+  craftGroupMax: 9999,
+
+  // -- 1B: the factory ------------------------------------------------------------------------
+  /** Seconds of mining for one ore from a mine (burner drill 0.25 ore/s, d88). */
+  mineSecondsPerOre: 4,
+  /** Items one belt tile holds. */
+  beltCap: 4,
+  /** A belt tile's front item moves every this many ticks (7.5 items/s at 30 ticks/s). */
+  beltTicksPerItem: 4,
+  /** How fast a belt carries a player, tiles a second (the belt's item speed, d159). */
+  beltCarryTilesPerSec: 1.875,
+  /** The quota of day 1 and its growth a day by difficulty (d90, d102); x100 money scale (d148). */
+  quotaDay1: 10_000,
+  quotaGrowth: { easy: 0.1, normal: 0.2, hard: 0.3 },
+  /** The default day length in minutes (d130) and the lengths the owner may pick. */
+  dayMinutes: 30,
+  dayMinutesChoices: [10, 20, 30, 45, 60],
+  /** How far a tile may be to build on it, remove from it or sell to the pit. */
+  buildReachTiles: 6,
+  /** The world-full limit in bytes of the widest round (d143). The envelope test decides. */
+  worldLimitBytes: 40_000,
+  /** The most actions or the most hundredths of a tile counted in one minute (bounds the width). */
+  actPerMinuteMax: 9999,
+  walkPerMinuteMax: 53_499,
+} as const;
+
+/** Money, earned and the quota never pass this; it only bounds how wide a number can be. */
+export const MONEY_MAX = Number.MAX_SAFE_INTEGER;
+
+/** The most minutes a day lasts. */
+export const DAY_MINUTES_MAX = 60;
+
+/** Pit values, whole money on the x100 scale (recipes.md, d129, d148). No entry: worth 0 (d156). */
+export const PIT_VALUES = {
+  "iron-ore": 100,
+  "copper-ore": 100,
+  coal: 100,
+  stone: 100,
+  wood: 100,
+  plank: 200,
+  "iron-plate": 400,
+  gear: 1000,
 } as const;
 
 export const WORLD = {

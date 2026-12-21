@@ -1,0 +1,162 @@
+/** Building actions: place, remove, and selling a stack into the pit (spec 1B "Rules"). */
+import { GameError, type PlayerId } from "@games/game";
+import type { ActionContext } from "@games/realtime";
+import { countAction, sellStack } from "./day";
+import { pruneChunk } from "./edit";
+import { emitInventory } from "./emit";
+import { footprint } from "./factory";
+import { addItem, canTake } from "./inventory";
+import { GROUND, pitCentre } from "./gen";
+import { type Add, worldFull } from "./limit";
+import { M } from "./messages";
+import { TUNING } from "./tuning";
+import type { Action, Building, BuildingKind, Event, PlayerState, Scratch, State } from "./types";
+import { buildingAt, deltaOf, inMap, isPit, locate, tileAt } from "./world";
+
+const BUILDING_ITEMS: Record<string, BuildingKind> = { belt: "belt", mine: "mine" };
+
+const near = (p: PlayerState, x: number, y: number, reach: number): boolean => {
+  const dx = x + 0.5 - p.x;
+  const dy = y + 0.5 - p.y;
+  return dx * dx + dy * dy <= reach * reach;
+};
+
+/** True when a player's box (half `playerHalf`) overlaps tile (x, y). */
+const standsOn = (state: State, x: number, y: number): boolean =>
+  Object.values(state.players).some(
+    (p) =>
+      Math.abs(p.x - (x + 0.5)) < 0.5 + TUNING.playerHalf &&
+      Math.abs(p.y - (y + 0.5)) < 0.5 + TUNING.playerHalf,
+  );
+
+export function place(
+  state: State,
+  actor: PlayerId,
+  p: PlayerState,
+  a: Extract<Action, { type: "place" }>,
+  ctx: ActionContext<Event>,
+): void {
+  const slot = Number.isInteger(a.slot) ? p.inv[a.slot] : undefined;
+  if (!slot) throw new GameError(M.nothingInSlot);
+  const kind = Object.hasOwn(BUILDING_ITEMS, slot.item) ? BUILDING_ITEMS[slot.item] : undefined;
+  if (!kind) throw new GameError(M.notABuilding);
+  const tiles = footprint(kind, a.x, a.y);
+  // Reach first: a far-away tile never makes the host build its chunk.
+  for (const t of tiles) {
+    if (!near(p, t.x, t.y, TUNING.buildReachTiles)) throw new GameError(M.tooFar);
+  }
+  let ore = false;
+  for (const t of tiles) {
+    if (!inMap(state, t.x, t.y) || isPit(state, t.x, t.y) || buildingAt(state, t.x, t.y)) {
+      throw new GameError(M.cannotBuildThere);
+    }
+    const tile = tileAt(state, t.x, t.y);
+    if (tile.ground !== GROUND || tile.tree) throw new GameError(M.cannotBuildThere);
+    if (tile.ore !== null) ore = true;
+  }
+  if (kind === "mine") {
+    if (tiles.some((t) => standsOn(state, t.x, t.y))) throw new GameError(M.playerInTheWay);
+    if (!ore) throw new GameError(M.needsOre);
+  }
+
+  const origin = locate(a.x, a.y);
+  const adds: Add[] = [
+    { key: origin.key, map: "b", index: origin.index },
+    { key: origin.key, map: kind, index: origin.index },
+  ];
+  const fresh: { x: number; y: number }[] = [];
+  if (kind === "mine") {
+    for (const t of tiles) {
+      if (tileAt(state, t.x, t.y).ore === null) continue;
+      const at = locate(t.x, t.y);
+      if (state.chunks[at.key]?.taken?.[at.index] !== undefined) continue;
+      adds.push({ key: at.key, map: "taken", index: at.index });
+      fresh.push(t);
+    }
+  }
+  // Check and write are one step: nothing runs between them.
+  if (worldFull(state, ctx.seats, adds)) throw new GameError(M.full);
+
+  const b: Building = { id: state.nextId, kind, x: a.x, y: a.y, rot: a.rot, by: actor };
+  state.nextId += 1;
+  const delta = deltaOf(state, origin.key);
+  const buildings = delta.b ?? {};
+  delta.b = buildings;
+  buildings[origin.index] = b;
+  if (kind === "belt") {
+    const belts = delta.belt ?? {};
+    delta.belt = belts;
+    belts[origin.index] = { q: [], t: 0 };
+  } else {
+    const mines = delta.mine ?? {};
+    delta.mine = mines;
+    mines[origin.index] = { held: null, t: 0 };
+    for (const t of fresh) {
+      const at = locate(t.x, t.y);
+      const d = deltaOf(state, at.key);
+      const taken = d.taken ?? {};
+      d.taken = taken;
+      taken[at.index] = 0;
+      ctx.emit({ t: "tile", k: at.key, i: at.index, taken: 0 });
+    }
+  }
+  p.inv[a.slot] = slot.n <= 1 ? null : { item: slot.item, n: slot.n - 1 };
+  countAction(state, actor);
+  emitInventory(actor, p, ctx.emit);
+  ctx.emit({ t: "build", b: { ...b } });
+}
+
+export function remove(
+  state: State,
+  actor: PlayerId,
+  p: PlayerState,
+  a: Extract<Action, { type: "remove" }>,
+  ctx: ActionContext<Event>,
+  scratch: Scratch,
+): void {
+  if (!near(p, a.x, a.y, TUNING.buildReachTiles)) throw new GameError(M.tooFar);
+  const b = buildingAt(state, a.x, a.y);
+  if (!b) throw new GameError(M.nothingToRemove);
+  if (!canTake(p.inv, [{ item: b.kind, n: 1 }])) throw new GameError(M.noRoomForBuilding);
+  const { key, index } = locate(b.x, b.y);
+  const delta = state.chunks[key];
+  addItem(p.inv, b.kind, 1);
+  // What a belt holds goes into the inventory as far as it fits; the rest is lost.
+  for (const [item, n] of delta?.belt?.[index]?.q ?? []) addItem(p.inv, item, n);
+  if (delta) {
+    delete delta.b?.[index];
+    delete delta.belt?.[index];
+    delete delta.mine?.[index];
+    pruneChunk(state, key);
+  }
+  scratch.belts.delete(`${key}:${index}`);
+  scratch.mines.delete(`${key}:${index}`);
+  countAction(state, actor);
+  emitInventory(actor, p, ctx.emit);
+  ctx.emit({ t: "destroy", x: b.x, y: b.y });
+}
+
+/** The distance from a player to the nearest pit tile centre, tiles. */
+function pitDistance(state: State, p: PlayerState): number {
+  const c = pitCentre(state.settings.side);
+  const lo = c - 0.5;
+  const hi = c + 1.5;
+  const x = Math.max(lo, Math.min(hi, p.x));
+  const y = Math.max(lo, Math.min(hi, p.y));
+  return Math.hypot(p.x - x, p.y - y);
+}
+
+export function sell(
+  state: State,
+  actor: PlayerId,
+  p: PlayerState,
+  a: Extract<Action, { type: "sell" }>,
+  ctx: ActionContext<Event>,
+): void {
+  const slot = Number.isInteger(a.slot) ? p.inv[a.slot] : undefined;
+  if (!slot) throw new GameError(M.nothingInSlot);
+  if (pitDistance(state, p) > TUNING.buildReachTiles) throw new GameError(M.tooFar);
+  sellStack(state, slot);
+  p.inv[a.slot] = null;
+  emitInventory(actor, p, ctx.emit);
+}
