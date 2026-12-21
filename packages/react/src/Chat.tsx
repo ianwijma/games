@@ -118,6 +118,7 @@ export function Chat({
   peek: peekOn = false,
   autoClose,
   gameId,
+  inline = false,
 }: {
   chat: ChatChannel;
   players: SessionPlayer[];
@@ -152,6 +153,11 @@ export function Chat({
   autoClose?: boolean;
   /** Keys the player's saved choice for the checkbox, per game. */
   gameId?: string;
+  /**
+   * No button, no sheet, no peek: the transcript and the composer fill the box the parent gives
+   * it, always open, in the same theme (`theme`). For a board that lays the chat out itself.
+   */
+  inline?: boolean;
 }) {
   const skin = themeStyle(theme);
   const [closeAfter, setCloseAfter] = useState(() => readCloseAfter(gameId, autoClose ?? false));
@@ -160,7 +166,7 @@ export function Chat({
   const docked = dock && wide;
   /** The player's own choice; null until they open or close it. */
   const [choice, setChoice] = useState<boolean | null>(null);
-  const open = choice ?? docked;
+  const open = inline || (choice ?? docked);
 
   let reading = readings.get(chat);
   if (!reading) {
@@ -228,7 +234,7 @@ export function Chat({
   }, [open]);
 
   // A sheet must stay above the on-screen keyboard, which a fixed element does not do by itself.
-  const sheet = open && !docked;
+  const sheet = open && !docked && !inline;
   useEffect(() => {
     const viewport = window.visualViewport;
     const panel = panelRef.current;
@@ -392,7 +398,7 @@ export function Chat({
     if (result === "sent") {
       setDraft("");
       stick.current = true;
-      if (autoClose !== undefined && closeAfter) {
+      if (!inline && autoClose !== undefined && closeAfter) {
         // Closed by itself: the keyboard goes, and the sender sees the message in the peek.
         inputRef.current?.blur();
         if (peekOn && !hidden) {
@@ -407,14 +413,14 @@ export function Chat({
   // Keys typed here are for the chat alone: a game listening on the window must not move on them.
   const keys = (event: KeyboardEvent) => {
     event.stopPropagation();
-    if (event.type === "keydown" && event.key === "Escape") show(false);
+    if (!inline && event.type === "keydown" && event.key === "Escape") show(false);
   };
 
   const body = (
     <>
       <div className="chat-head">
         <h2 id={titleId}>Chat</h2>
-        {autoClose !== undefined && (
+        {!inline && autoClose !== undefined && (
           <label className="chat-autoclose">
             <input
               type="checkbox"
@@ -427,14 +433,16 @@ export function Chat({
             <span>Close after sending</span>
           </label>
         )}
-        <button
-          type="button"
-          className="chat-x"
-          aria-label="Close chat"
-          onClick={() => show(false)}
-        >
-          ✕
-        </button>
+        {!inline && (
+          <button
+            type="button"
+            className="chat-x"
+            aria-label="Close chat"
+            onClick={() => show(false)}
+          >
+            ✕
+          </button>
+        )}
       </div>
       <div
         ref={logRef}
@@ -509,6 +517,20 @@ export function Chat({
     </>
   );
 
+  if (inline) {
+    return (
+      <section
+        ref={panelRef}
+        className="chat paper inline"
+        style={skin}
+        aria-labelledby={titleId}
+        onKeyDown={keys}
+        onKeyUp={keys}
+      >
+        {body}
+      </section>
+    );
+  }
   if (docked) {
     return (
       <aside
