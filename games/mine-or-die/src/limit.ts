@@ -201,10 +201,31 @@ export function bound(game: State, seats: readonly PlayerId[], extra: readonly A
   return utf8Length(JSON.stringify(widest(game, seats, extra)));
 }
 
+/** `worldLimitBytes`; a test may lower it for one round (the worked example sets B + 175). */
+let limitBytes: number = TUNING.worldLimitBytes;
+
+export const worldLimit = (): number => limitBytes;
+
+/** Runs `fn` with another limit, then puts the real one back. For tests. */
+export function withWorldLimit<T>(bytes: number, fn: () => T): T {
+  const before = limitBytes;
+  limitBytes = bytes;
+  try {
+    return fn();
+  } finally {
+    limitBytes = before;
+  }
+}
+
+/** Sets another limit until `setWorldLimit(null)`. For tests. */
+export function setWorldLimit(bytes: number | null): void {
+  limitBytes = bytes ?? TUNING.worldLimitBytes;
+}
+
 /**
  * True when the world can not take these records on top of what it has: `bound` with them is over
  * `worldLimitBytes`. The caller writes the records in the same call when this is false.
  */
 export function worldFull(game: State, seats: readonly PlayerId[], change: readonly Add[]): boolean {
-  return bound(game, seats, change) > TUNING.worldLimitBytes;
+  return bound(game, seats, change) > limitBytes;
 }
