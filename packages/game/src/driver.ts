@@ -144,6 +144,11 @@ export interface DriverContext<P> {
   /** Sends on the room. Messages must not use `k: "act"`, `k: "view"` or `k: "ack"` (the session's own). */
   send(to: Recipient, data: Json, channel?: Channel): boolean;
   /**
+   * Host: a chat line the host makes itself about `about` (a test tool announcing what it did),
+   * with no chat budget. False when not host or `about` is not in the room.
+   */
+  note(about: PlayerId, text: string): boolean;
+  /**
    * Host, while "playing": saves `play` as the checkpoint, with the session's current lobby fields,
    * and delivers `out` atomically. No `realtimePhase` (no change). Returns the commit's seq, or
    * null when not host or not connected. The relay's confirmation arrives as `LiveDriver.committed`.
@@ -225,6 +230,8 @@ export interface SessionCoreOptions<P, Slice, C> {
   clock?: Clock;
   seed?: number;
   reconnect?: { minMs: number; maxMs: number };
+  /** Join with `game.version + TEST_BUILD_VERSION` (see `SessionOptions.testBuild`). */
+  testBuild?: boolean;
 }
 
 // The session with a driver slot (`createSession(game, options)` is

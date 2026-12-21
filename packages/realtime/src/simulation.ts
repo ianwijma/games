@@ -8,7 +8,9 @@ import { createRandom, GameError, type PlayerId } from "@games/game";
 import type { Json } from "@games/protocol";
 import type { Clock } from "@games/relay-core";
 import {
+  type ActionContext,
   type ActionRecord,
+  type AnyHostTools,
   type AnyRealtimeGame,
   CONTROL_HOLD_MS,
   MAX_AHEAD_TICKS,
@@ -19,7 +21,9 @@ import {
   type ShotTiming,
   SNAPSHOT_EVERY,
   TICK_MS,
+  TICK_RATE,
   type TickInput,
+  TOOL_CALLS_PER_SECOND,
 } from "./types";
 import type { Verdict } from "./wire";
 import type { PageToSim, SimToPage } from "./worker";
@@ -95,12 +99,22 @@ export class RealtimeSimulation {
   /** Consecutive ticks whose rules threw. */
   private tickFailures = 0;
   private readonly reported = new Set<string>();
+  /** The `tools.tick` hook runs until it throws once; then it is off for the run. */
+  private toolTick = true;
+  /** Per player: ticks of the host tool calls of the last second. Memory only. */
+  private toolCalls = new Map<PlayerId, number[]>();
 
   constructor(
     private readonly definition: AnyRealtimeGame,
     private readonly clock: Clock,
     private readonly send: (message: SimToPage) => void,
+    private tools: AnyHostTools | null = null,
   ) {}
+
+  /** The worker calls this once its loader resolved, before any round starts or loads. */
+  setTools(tools: AnyHostTools | null): void {
+    this.tools = tools;
+  }
 
   // -- entry points ----------------------------------------------------------
 
@@ -199,6 +213,7 @@ export class RealtimeSimulation {
       game,
       batch: 0,
       acts: {},
+      ...(this.tools && { tools: true as const }),
     };
     this.install(m.sim, state, m.offset);
     this.emitState("full", state);
@@ -209,6 +224,9 @@ export class RealtimeSimulation {
     this.cancelTimer();
     this.owner = m.owner ?? null;
     const state = clone(m.state);
+    // A round the page just made at Start is a tools round when this worker has tool code; a saved
+    // round keeps what it had.
+    if (m.fresh && this.tools) state.tools = true;
     this.install(m.sim, state, m.offset);
     // All missing seats first, then the result (the order of the relay's list decides nothing).
     // Their events are already part of the state we hand out, so they are not batched.
@@ -249,6 +267,8 @@ export class RealtimeSimulation {
     this.verdicts = [];
     this.confirmedTick = state.tick;
     this.paused = false;
+    this.toolTick = true;
+    this.toolCalls = new Map();
   }
 
   private launch(): void {
@@ -303,11 +323,18 @@ export class RealtimeSimulation {
     }
     const record: ActionRecord = { n: m.n, ok: true };
     const ctx = this.context(state.tick, m.shot ?? null);
+    let resync = false;
     try {
-      const action = this.definition.parseAction
-        ? this.definition.parseAction(m.action)
-        : defaultParseAction(m.action);
-      this.definition.action(state.game, this.scratch, m.player, action, ctx);
+      if (isToolsAction(m.action)) {
+        // Never reaches the game's `parseAction`. Refused like any bad action unless this round is
+        // a tools round and this worker has the tool code.
+        resync = this.toolCall(state, m.player, m.action, ctx);
+      } else {
+        const action = this.definition.parseAction
+          ? this.definition.parseAction(m.action)
+          : defaultParseAction(m.action);
+        this.definition.action(state.game, this.scratch, m.player, action, ctx);
+      }
     } catch (error) {
       record.ok = false;
       if (isGameError(error)) record.error = error.message;
@@ -322,7 +349,41 @@ export class RealtimeSimulation {
     }
     state.acts[m.player] = record;
     this.verdicts.push(verdictOf(m.player, record));
-    this.checkResult();
+    if (this.checkResult()) return;
+    if (resync) {
+      // The call changed the state's shape: everyone gets the whole round (events and this
+      // verdict first, in a batch the copy already counts).
+      this.flushBatch();
+      this.emitState("full", state, true);
+    }
+  }
+
+  /**
+   * One `@tools` call. Returns true when the tool asked for a resync. Throws GameError to refuse.
+   */
+  private toolCall(
+    state: RoundState<unknown>,
+    player: PlayerId,
+    action: { id?: unknown; args?: unknown },
+    ctx: ActionContext<unknown>,
+  ): boolean {
+    const tools = this.tools;
+    if (!state.tools || !tools) throw new GameError("invalid action");
+    const { id } = action;
+    if (typeof id !== "string" || id === "" || id.length > 64)
+      throw new GameError("invalid action");
+    const recent = (this.toolCalls.get(player) ?? []).filter((t) => state.tick - t < TICK_RATE);
+    if (recent.length >= TOOL_CALLS_PER_SECOND) {
+      this.toolCalls.set(player, recent);
+      throw new GameError("Slow down");
+    }
+    recent.push(state.tick);
+    this.toolCalls.set(player, recent);
+    const result = tools.apply(state.game, this.scratch, player, id, action.args, ctx);
+    if (result.note !== null && result.note !== undefined) {
+      this.emit({ t: "note", sim: this.sim, player, text: result.note });
+    }
+    return result.resync === true;
   }
 
   private knockOut(player: PlayerId): boolean {
@@ -458,6 +519,14 @@ export class RealtimeSimulation {
       return input;
     });
     const ctx = this.context(state.tick + 1, null);
+    if (this.toolTick && state.tools && this.tools?.tick) {
+      try {
+        this.tools.tick(state.game, this.scratch, ctx);
+      } catch (error) {
+        this.report("the tool tick threw; it is off for this run", error);
+        this.toolTick = false;
+      }
+    }
     try {
       this.definition.tick(state.game, this.scratch, inputs, ctx);
       this.tickFailures = 0;
@@ -478,9 +547,13 @@ export class RealtimeSimulation {
   }
 
   /** A `full` or `save` message: a copy of the round and its encoded size. */
-  private emitState(t: "full" | "save", state: RoundState<unknown>): void {
+  private emitState(t: "full" | "save", state: RoundState<unknown>, all = false): void {
     const { copy, bytes } = cloneSized(state);
-    this.emit({ t, sim: this.sim, state: copy, bytes });
+    this.emit(
+      t === "full" && all
+        ? { t, sim: this.sim, state: copy, bytes, all: true }
+        : { t, sim: this.sim, state: copy, bytes },
+    );
   }
 
   // -- output ----------------------------------------------------------------
@@ -590,6 +663,10 @@ function verdictOf(p: PlayerId, record: ActionRecord): Verdict {
 
 function isGameError(error: unknown): error is Error {
   return error instanceof GameError || (error instanceof Error && error.name === "GameError");
+}
+
+function isToolsAction(raw: unknown): raw is { type: "@tools"; id?: unknown; args?: unknown } {
+  return typeof raw === "object" && raw !== null && (raw as { type?: unknown }).type === "@tools";
 }
 
 function defaultParseAction(raw: unknown): { type: string } {

@@ -178,6 +178,12 @@ export interface RealtimeSession<State, Controls, Action, Config, Snapshot, Even
   /** A handle for one mounted board. The same session serves every attach. */
   attach(): RealtimeHandle<State, Controls, Action, Snapshot, Event>;
   /**
+   * Sends a host tool call (test tools): the action `{ type: "@tools", id, args }`, queued like
+   * the board's own actions. Refused by a host without tool code, or in a round that is not a
+   * tools round. Resolves "cancelled" outside a round you play.
+   */
+  tool(id: string, args?: unknown): Promise<ActionAnswer>;
+  /**
    * The host store reader for `RealtimeBoardProps.kept`. A change (an answer, a new keep) makes
    * `getSnapshot()` return a new view, so a board that reads it re-renders.
    */

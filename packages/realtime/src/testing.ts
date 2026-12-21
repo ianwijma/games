@@ -33,7 +33,13 @@ import {
 import type { ActionAnswer, RealtimeHandle, RealtimeSession } from "./client";
 import { createRealtimeSession } from "./session";
 import { RealtimeSimulation } from "./simulation";
-import { type Muzzle, type RealtimeGameDefinition, type RoundState, TICK_MS } from "./types";
+import {
+  type AnyHostTools,
+  type Muzzle,
+  type RealtimeGameDefinition,
+  type RoundState,
+  TICK_MS,
+} from "./types";
 import type { SimToPage, SimulationPort } from "./worker";
 
 /** Which way a message travels, seen from one player. */
@@ -56,6 +62,8 @@ export interface RealtimeTableOptions {
   profile?: "fast" | "real";
   /** One-way delay of every message, ms. Default 0. */
   latencyMs?: number;
+  /** Host tool code for every in-process simulation (test tools); rounds started are tools rounds. */
+  tools?: AnyHostTools;
 }
 
 export interface RealtimeTable<State, Controls, Action, Config, Snapshot, Event> {
@@ -82,6 +90,8 @@ export interface RealtimeTable<State, Controls, Action, Config, Snapshot, Event>
   setControls(player: number, controls: Controls, shot?: Muzzle): void;
   /** Queues an action through the board handle and settles until it is answered. */
   act(player: number, action: Action, shot?: Muzzle): Promise<ActionAnswer>;
+  /** Sends a host tool call (`session.tool`) and settles until it is answered. */
+  tool(player: number, id: string, args?: unknown): Promise<ActionAnswer>;
   /** That player's copy of the round. */
   game(player: number): RoundState<State> | null;
   /** The host simulation's current round, or null. */
@@ -335,9 +345,14 @@ export async function createRealtimeTable<
     const lane = lanes[i] as Lane;
     const listeners = new Set<(message: SimToPage) => void>();
     let ended = false;
-    const simulation = new RealtimeSimulation(definition, simClock(i), (message) => {
-      if (!ended) for (const listener of [...listeners]) listener(message);
-    });
+    const simulation = new RealtimeSimulation(
+      definition,
+      simClock(i),
+      (message) => {
+        if (!ended) for (const listener of [...listeners]) listener(message);
+      },
+      options.tools ?? null,
+    );
     sims[i] = simulation;
     return {
       post(message) {
@@ -507,6 +522,17 @@ export async function createRealtimeTable<
       });
       for (let spent = 0; !done && spent < 5_000; spent += STEP_MS) await advance(STEP_MS);
       if (!done) throw new Error("the action was not answered within 5 s");
+      return pending;
+    },
+
+    async tool(player, id, args) {
+      const pending = (sessions[player] as Session).tool(id, args);
+      let done = false;
+      pending.then(() => {
+        done = true;
+      });
+      for (let spent = 0; !done && spent < 5_000; spent += STEP_MS) await advance(STEP_MS);
+      if (!done) throw new Error("the tool call was not answered within 5 s");
       return pending;
     },
 

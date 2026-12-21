@@ -98,6 +98,7 @@ export class RoomClient {
   private code: string | null = null;
   private offset = 0;
   private bestRtt = Number.POSITIVE_INFINITY;
+  private latestRtt: number | null = null;
   private pingN = 0;
   /** Only the latest ping is tracked, so a silent relay cannot make this grow. */
   private lastPing: { n: number; sentAt: number } | null = null;
@@ -253,6 +254,11 @@ export class RoomClient {
   close(): void {
     if (this.status === "idle" || this.status === "closed") return;
     this.shutdown("closed", { reason: "local" });
+  }
+
+  /** Latest relay ping round trip in ms; null until the first pong of this connection. */
+  rtt(): number | null {
+    return this.latestRtt;
   }
 
   /** Estimate of the relay's clock, ms. */
@@ -456,6 +462,7 @@ export class RoomClient {
     this.room = message.room;
     this.offset = message.now - this.clock.now();
     this.bestRtt = Number.POSITIVE_INFINITY;
+    this.latestRtt = null;
     this.lastPing = null;
     this.attempts = 0;
     if (this.handshakeTimer !== undefined) this.clock.clearTimer(this.handshakeTimer);
@@ -490,6 +497,7 @@ export class RoomClient {
     const { sentAt } = this.lastPing;
     this.lastPing = null;
     const rtt = this.clock.now() - sentAt;
+    this.latestRtt = rtt;
     if (rtt < this.bestRtt) {
       this.bestRtt = rtt;
       this.offset = message.now - (sentAt + rtt / 2);

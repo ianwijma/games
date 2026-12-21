@@ -28,6 +28,8 @@ export const CONTROL_HOLD_MS = 250;
 export const MAX_CATCHUP_TICKS = 5;
 /** One-off actions a player may send per second, retries included. */
 export const MAX_ACTIONS_PER_SECOND = 10;
+/** Host tool calls (`@tools` actions) one player may make per second; more are refused "Slow down". */
+export const TOOL_CALLS_PER_SECOND = 4;
 /** Guests send controls this often per second. */
 export const CONTROLS_PER_SECOND = 30;
 /** The host treats a guest's "my tab is in front" flag as stale after this long. */
@@ -92,6 +94,12 @@ export interface RoundState<S> {
   batch: number;
   /** Per player: last handled action and its verdict. */
   acts: Record<PlayerId, ActionRecord>;
+  /**
+   * Set at Start by a host whose worker has tool code (a test build): this round may take
+   * `@tools` actions. Saved and restored with the round; a host without tool code that loads it
+   * keeps the flag but refuses the calls.
+   */
+  tools?: true;
 }
 
 // -- shot timing (R10, S4) ---------------------------------------------------
@@ -314,6 +322,45 @@ export function defineRealtimeGame<
 ): RealtimeGameDefinition<State, Controls, Action, Config, Snapshot, Event, Scratch> {
   return definition;
 }
+
+// -- host tools ----------------------------------------------------------------
+
+/** What `HostTools.apply` returns. */
+export interface HostToolResult {
+  /** The line announced in chat ("Bo gave themselves 50 iron ore"), or null for none. */
+  note: string | null;
+  /** The call changed the shape of the state: send a full game to every seat and the host's page. */
+  resync?: true;
+}
+
+/**
+ * Host tool code (test tools), loaded in the worker next to the rules. Pure and deterministic like
+ * the rules. A call comes from any player of a round whose `RoundState.tools` is set, as the
+ * action `{ type: "@tools", id, args }`, and never reaches the game's `parseAction`.
+ */
+export interface HostTools<State, Event, Scratch = unknown> {
+  /** Applies one call; throw GameError to refuse (check everything before the first change). */
+  apply(
+    state: State,
+    scratch: Scratch,
+    actor: PlayerId,
+    id: string,
+    args: unknown,
+    ctx: ActionContext<Event>,
+  ): HostToolResult;
+  /** Optional: runs before the game's tick, every tick (bots). A throw turns it off for the run. */
+  tick?(state: State, scratch: Scratch, ctx: RealtimeContext<Event>): void;
+}
+
+/** Identity helper for full type inference. */
+export function defineHostTools<State, Event, Scratch = unknown>(
+  tools: HostTools<State, Event, Scratch>,
+): HostTools<State, Event, Scratch> {
+  return tools;
+}
+
+// biome-ignore lint/suspicious/noExplicitAny: generic over every real-time game
+export type AnyHostTools = HostTools<any, any, any>;
 
 // biome-ignore lint/suspicious/noExplicitAny: generic over every real-time game
 export type AnyRealtimeGame = RealtimeGameDefinition<any, any, any, any, any, any, any>;

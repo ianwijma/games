@@ -22,12 +22,16 @@ export {
 export {
   type ActionContext,
   type ActionRecord,
+  type AnyHostTools,
   type AnyRealtimeGame,
   CONTROL_HOLD_MS,
   CONTROLS_PER_SECOND,
+  defineHostTools,
   defineRealtimeGame,
   HERE_EVERY_MS,
   HISTORY_MS,
+  type HostToolResult,
+  type HostTools,
   IN_FRONT_STALE_MS,
   INTERPOLATION_DELAY_MS,
   KEPT_ANSWERS_PER_SECOND,
@@ -54,6 +58,7 @@ export {
   TICK_MS,
   TICK_RATE,
   type TickInput,
+  TOOL_CALLS_PER_SECOND,
 } from "./types";
 export type {
   ActionMessage,

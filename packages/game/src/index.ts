@@ -25,6 +25,7 @@ export {
   type SessionOptions,
   type SessionPlayer,
   type SessionSnapshot,
+  TEST_BUILD_VERSION,
 } from "./session";
 export {
   defineGame,
