@@ -13,9 +13,10 @@
   color: var(--tt-ink, #f2efe6);
 }
 
+/* The game board is fixed at z-index 100 (table.css): everything here sits above it. */
 .tt-panel {
   position: fixed;
-  z-index: 40;
+  z-index: 140;
   left: 0;
   right: 0;
   bottom: 0;
@@ -289,7 +290,7 @@
 /* Overlays: under the HUD, small, never take a tap. */
 .tt-overlays {
   position: fixed;
-  z-index: 30;
+  z-index: 130;
   top: calc(max(8px, env(safe-area-inset-top)) + 56px);
   left: max(8px, env(safe-area-inset-left));
   padding: 4px 8px;
@@ -307,7 +308,7 @@
 /* The banner while a tile tool waits for a map tap. */
 .tt-banner {
   position: fixed;
-  z-index: 40;
+  z-index: 140;
   left: 50%;
   bottom: calc(max(12px, env(safe-area-inset-bottom)) + 72px);
   transform: translateX(-50%);
@@ -324,7 +325,7 @@
 
 .tt-toast {
   position: fixed;
-  z-index: 40;
+  z-index: 140;
   left: 50%;
   bottom: calc(max(12px, env(safe-area-inset-bottom)) + 72px);
   transform: translateX(-50%);
