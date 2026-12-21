@@ -12,10 +12,11 @@
  * While the day is not on (phase "shift" or "over") the day-end screen covers the board and the
  * controls are neutral; when the round has ended the shell's game-over slip takes its place.
  */
-import { GameOver, useHideChat } from "@games/react";
+import { GameOver, useHideChat, useTestTools } from "@games/react";
 import type { RealtimeBoardProps } from "@games/realtime";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { sharedSprites } from "./art/shared";
+import { botName, botsOf } from "./bots";
 import { BeltSim } from "./client/beltsim";
 import {
   type BuildState,
@@ -51,6 +52,7 @@ import {
   screenToMove,
   type View,
   ZOOM_DEFAULT,
+  ZOOM_MIN,
 } from "./client/geometry";
 import {
   bindGestures,
@@ -177,6 +179,11 @@ export function Board(props: BoardProps) {
   const { view, players } = props;
   const propsRef = useRef(props);
   propsRef.current = props;
+  // Test tools (null in a release): the next world tap may belong to a tile tool, and the page
+  // toggles (zoom out, chunk grid) are read each frame. The loop below reads it through a ref.
+  const testTools = useTestTools();
+  const toolsRef = useRef(testTools);
+  toolsRef.current = testTools;
 
   const rootRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -610,8 +617,19 @@ export function Board(props: BoardProps) {
       return bs.path ?? footprint(bs.kind, bs.origin.x, bs.origin.y);
     };
 
+    /** The lowest zoom: lower with the "Zoom out further" cheat on. */
+    const minZoom = (): number => (toolsRef.current?.flag("zoom") ? TUNING.cheatZoomMin : ZOOM_MIN);
+
     const tapWorld = (cx: number, cy: number, mouse: boolean): void => {
-      if (!world || !dayOn) return;
+      if (!world) return;
+      // A tile tool (teleport) waiting for a tap takes it instead of the normal action.
+      const tools = toolsRef.current;
+      if (tools?.tile) {
+        const t = tileUnder(cx, cy);
+        tools.tapTile(t.x, t.y);
+        return;
+      }
+      if (!dayOn) return;
       const at = local(cx, cy);
       const pick = pickAt(renderer.pickables(), lastView, at.x, at.y);
       // The pit takes what is held (a stack, or a building thrown away).
@@ -658,7 +676,7 @@ export function Board(props: BoardProps) {
         tapWorld(x, y, mouse === true);
       },
       pinch(factor) {
-        cam.zoom = clampZoom(cam.zoom * factor);
+        cam.zoom = clampZoom(cam.zoom * factor, minZoom());
       },
       ghost(phase, x, y, mouse) {
         const bs = buildRef.current;
@@ -707,7 +725,7 @@ export function Board(props: BoardProps) {
     const onWheel = (e: WheelEvent): void => {
       if (e.target instanceof Element && e.target.closest("[data-control]")) return;
       e.preventDefault();
-      cam.zoom = clampZoom(cam.zoom * Math.exp(-e.deltaY * 0.0015));
+      cam.zoom = clampZoom(cam.zoom * Math.exp(-e.deltaY * 0.0015), minZoom());
     };
     root.addEventListener("wheel", onWheel, { passive: false });
 
@@ -796,7 +814,12 @@ export function Board(props: BoardProps) {
           pics.chests.delete(pictureKey(at.key, at.index));
         } else if (ev.t === "gain" && !frame.restored) {
           // Every player's gain, yours too, so it is shown once; not for a head that is off screen.
-          const at = game.seats.indexOf(ev.p);
+          let at = game.seats.indexOf(ev.p);
+          // A bot's gain: its row comes after the seats (cheats).
+          if (at < 0) {
+            const bot = botsOf(game.game).findIndex(([botId]) => botId === ev.p);
+            if (bot >= 0) at = game.seats.length + bot;
+          }
           if (at >= 0 && onScreen[at]) api.current.pickup(at, ev.items, now);
         }
       }
@@ -844,6 +867,7 @@ export function Board(props: BoardProps) {
       } else {
         follow(cam, target, dt, { reducedMotion: motion?.matches === true });
       }
+      cam.zoom = clampZoom(cam.zoom, minZoom()); // the cheat turned off: back inside the normal range
       lastView = { x: cam.x, y: cam.y, zoom: cam.zoom, w: size.w, h: size.h };
 
       // The ghost of the building in hand, and the belts of a line still waiting for a verdict.
@@ -904,6 +928,7 @@ export function Board(props: BoardProps) {
           const at = game.seats.indexOf(id);
           return at < 0 ? null : seatColour(at);
         },
+        grid: toolsRef.current?.flag("overlay:grid") === true,
       };
       const out = renderer.draw(game.game, lastView, scene, now, extras);
       const lifts = tagLifts(out.labels);
@@ -945,6 +970,7 @@ export function Board(props: BoardProps) {
   }, []);
 
   const seats = view.game?.seats ?? [];
+  const bots = view.game ? botsOf(view.game.game) : [];
   const nameOf = (id: string): string => players.find((p) => p.id === id)?.name ?? id;
   const colours = (id: string): string => seatColour(Math.max(0, seats.indexOf(id)));
   const me = view.seat === null ? undefined : seats[view.seat];
@@ -989,7 +1015,20 @@ export function Board(props: BoardProps) {
               {nameOf(id)}
             </div>
           ))}
-          <Pickups popups={popups} seats={seats.length} anchorRefs={popAnchors} />
+          {bots.map(([id], i) => (
+            <div
+              key={id}
+              ref={(el) => {
+                tagRefs.current[seats.length + i] = el;
+              }}
+              className="mod-tag"
+              data-seat={seats.length + i}
+              style={{ color: seatColour(seats.length + i) }}
+            >
+              {botName(id)}
+            </div>
+          ))}
+          <Pickups popups={popups} seats={seats.length + bots.length} anchorRefs={popAnchors} />
         </div>
       </div>
       <div ref={ringRef} className="mod-stick" hidden aria-hidden="true">

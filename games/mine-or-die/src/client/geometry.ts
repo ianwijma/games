@@ -23,7 +23,9 @@ export interface View extends Camera {
   h: number;
 }
 
-export const clampZoom = (z: number): number => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, z));
+/** `min` is `ZOOM_MIN`, or lower while the "Zoom out" cheat is on. */
+export const clampZoom = (z: number, min: number = ZOOM_MIN): number =>
+  Math.min(ZOOM_MAX, Math.max(min, z));
 
 /** The screen point of a world point (tile units, height in px), in the view's own px. */
 export function toScreen(v: View, x: number, y: number, z = 0): { x: number; y: number } {

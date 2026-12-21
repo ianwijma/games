@@ -6,6 +6,7 @@
  * options menu of a building. Plain buttons, all `data-control`, in the dark skin of the inventory sheet.
  */
 import type { PlayerId } from "@games/game";
+import { useTestTools } from "@games/react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { ItemId } from "../items";
 import { PIT_VALUES } from "../tuning";
@@ -188,6 +189,8 @@ export function Menu({
 }) {
   const ref = useRef<HTMLElement>(null);
   useSheetGuard(ref);
+  // Null unless this is a test build: the "Cheats" row exists only then (d191).
+  const tools = useTestTools();
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
       if (e.code === "Escape") onClose();
@@ -214,6 +217,19 @@ export function Menu({
               <span aria-hidden="true">{"▸"}</span>
             </button>
           </Section>
+        )}
+        {tools && (
+          <button
+            type="button"
+            className="mod-menu-row"
+            data-control
+            onClick={() => {
+              onClose();
+              tools.open();
+            }}
+          >
+            {tools.label}
+          </button>
         )}
       </div>
     </section>

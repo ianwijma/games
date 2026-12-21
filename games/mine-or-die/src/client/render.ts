@@ -20,7 +20,7 @@ import {
 import type { OreKind } from "../art/things";
 import { GROUND, MOUNTAIN, WATER } from "../gen";
 import type { ItemId } from "../items";
-import { BELT_TICKS_PER_TILE, TUNING } from "../tuning";
+import { BELT_TICKS_PER_TILE, TUNING, WORLD } from "../tuning";
 import type { BuildingKind, Rot } from "../types";
 import { locate, type WorldView } from "../world";
 import { toScreen, toTile, type View } from "./geometry";
@@ -49,6 +49,8 @@ export interface Extras {
   ghosts: readonly GhostDraw[];
   /** Seat colours by player id, for the mark on each mine. */
   colourOf(id: string): string | null;
+  /** Test tools: draw the chunk grid (lines every chunk, "cx,cy" labels, changed chunks tinted). */
+  grid?: boolean;
 }
 
 export const NO_EXTRAS: Extras = { pictures: NO_PICTURES, ghosts: [], colourOf: () => null };
@@ -307,6 +309,58 @@ function drawOreTag(
   c.textAlign = "left";
   c.textBaseline = "middle";
   c.fillText(ore.name, at.x - w / 2 + 29 * z, at.y + 1);
+}
+
+/**
+ * The chunk grid (test tools): each visible chunk's outline, its "cx,cy" at the top corner, and a
+ * tint on the chunks the round has changed (they are the ones in `world.chunks`).
+ */
+function drawChunkGrid(c: CanvasRenderingContext2D, world: WorldView, view: View): void {
+  const size = WORLD.chunk;
+  const side = world.settings.side;
+  const corners = [
+    toTile(view, 0, 0),
+    toTile(view, view.w, 0),
+    toTile(view, 0, view.h),
+    toTile(view, view.w, view.h),
+  ];
+  const last = Math.ceil(side / size) - 1;
+  const cx0 = Math.max(0, Math.floor(Math.min(...corners.map((p) => p.x)) / size));
+  const cx1 = Math.min(last, Math.floor(Math.max(...corners.map((p) => p.x)) / size));
+  const cy0 = Math.max(0, Math.floor(Math.min(...corners.map((p) => p.y)) / size));
+  const cy1 = Math.min(last, Math.floor(Math.max(...corners.map((p) => p.y)) / size));
+  c.save();
+  c.lineWidth = 1;
+  c.font = "600 11px ui-monospace, monospace";
+  c.textAlign = "left";
+  c.textBaseline = "top";
+  for (let cy = cy0; cy <= cy1; cy++) {
+    for (let cx = cx0; cx <= cx1; cx++) {
+      const a = toScreen(view, cx * size, cy * size);
+      const b = toScreen(view, (cx + 1) * size, cy * size);
+      const d = toScreen(view, (cx + 1) * size, (cy + 1) * size);
+      const e = toScreen(view, cx * size, (cy + 1) * size);
+      c.beginPath();
+      c.moveTo(a.x, a.y);
+      c.lineTo(b.x, b.y);
+      c.lineTo(d.x, d.y);
+      c.lineTo(e.x, e.y);
+      c.closePath();
+      if (world.chunks[`${cx},${cy}`]) {
+        c.fillStyle = "rgba(255, 211, 106, 0.16)";
+        c.fill();
+      }
+      c.strokeStyle = "rgba(242, 239, 230, 0.55)";
+      c.stroke();
+      c.fillStyle = "rgba(12, 11, 10, 0.75)";
+      const label = `${cx},${cy}`;
+      const w = c.measureText(label).width + 6;
+      c.fillRect(a.x - w / 2, a.y + 2, w, 15);
+      c.fillStyle = "#f2efe6";
+      c.fillText(label, a.x - w / 2 + 3, a.y + 4);
+    }
+  }
+  c.restore();
 }
 
 function putSprite(c: CanvasRenderingContext2D, s: Sprite, sx: number, sy: number, zs: number) {
@@ -762,6 +816,7 @@ export function createRenderer(canvas: HTMLCanvasElement, sprites: Sprites): Ren
     if (c) {
       for (const g of extras.ghosts) drawGhost(c, g, view, sprites, frame);
       for (const b of badges) drawBadge(c, view, b);
+      if (extras.grid) drawChunkGrid(c, world, view);
     }
 
     const labels: Label[] = [];

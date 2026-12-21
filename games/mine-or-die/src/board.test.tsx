@@ -40,9 +40,21 @@ import { tileAt } from "./world";
 
 // --- a stand-in for the shell's chat -----------------------------------------------------------
 
-const shell = vi.hoisted(() => ({ hook: (_hidden: boolean): void => {} }));
+const shell = vi.hoisted(() => ({
+  hook: (_hidden: boolean): void => {},
+  tools: null as null | {
+    label: "Cheats";
+    open(): void;
+    flag(id: string): boolean;
+    tile: { id: string } | null;
+    tapTile(x: number, y: number): boolean;
+    cancelTile(): void;
+  },
+}));
 vi.mock("@games/react", () => ({
   useHideChat: (hidden: boolean) => shell.hook(hidden),
+  // A release build: no test tools (a test below turns them on).
+  useTestTools: () => shell.tools,
   // The shell's game-over slip, reduced to what the board hands it.
   GameOver: ({
     headline,
@@ -1176,6 +1188,60 @@ describe("Board: the HUD and the menu (1B)", () => {
     expect(dialog.textContent).toContain("World settings");
     expect(dialog.querySelectorAll(".mod-choice")).toHaveLength(5);
     expect(dialog.textContent).toContain("Applies from next day");
+  });
+
+  it("a release build has no Cheats row; a test build adds it last, and it closes the menu and opens the panel", () => {
+    mount(1);
+    click($(".mod-menubtn"));
+    expect($(".mod-menu").textContent).not.toContain("Cheats");
+    key("Escape");
+    const open = vi.fn();
+    shell.tools = {
+      label: "Cheats",
+      open,
+      flag: () => false,
+      tile: null,
+      tapTile: () => false,
+      cancelTile: () => {},
+    };
+    try {
+      mount(1);
+      click($(".mod-menubtn"));
+      const rows = [...$(".mod-menu-scroll").children];
+      const last = rows[rows.length - 1] as HTMLElement;
+      expect(last.textContent).toBe("Cheats");
+      click(last);
+      expect(open).toHaveBeenCalledTimes(1);
+      expect(host.querySelector(".mod-menu")).toBeNull();
+    } finally {
+      shell.tools = null;
+    }
+  });
+
+  it("a tile tool takes the next world tap instead of the normal action", () => {
+    const rig = createRig(1);
+    const ore = rig.find((t) => t.ore !== null) as { x: number; y: number };
+    rig.place(0, ore.x + 0.5, ore.y + 1.3);
+    const tapTile = vi.fn(() => true);
+    shell.tools = {
+      label: "Cheats",
+      open: () => {},
+      flag: () => false,
+      tile: { id: "teleport" },
+      tapTile,
+      cancelTile: () => {},
+    };
+    try {
+      const m = mount(1, { rig });
+      const at = screenOf({ x: ore.x + 0.5, y: ore.y + 1.3 }, ore);
+      const canvas = $(".mod-canvas");
+      pointer(canvas, "pointerdown", 1, at.x, at.y);
+      pointer(canvas, "pointerup", 1, at.x + 2, at.y + 1);
+      expect(tapTile).toHaveBeenCalledTimes(1);
+      expect(m.act).not.toHaveBeenCalled();
+    } finally {
+      shell.tools = null;
+    }
   });
 
   it("a guest does not see World settings in the menu", () => {
