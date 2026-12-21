@@ -1080,6 +1080,8 @@ describe("round flow (S8)", () => {
         random: createRandom(1),
         seats: ids,
         emit: (e) => r.events.push(e),
+        owner: null,
+        keep: () => {},
       });
       expect(game.result(r.state)).toEqual({ winner: "p1", placements: ["p1", "p0"] });
       expect(r.events.filter((e) => e.t === "ko")).toHaveLength(2);

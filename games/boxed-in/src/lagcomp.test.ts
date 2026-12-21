@@ -65,6 +65,8 @@ describe("eligibility at the rewound time", () => {
           random: zeroSpreadRandom,
           seats: ids,
           emit: () => {},
+          owner: null,
+          keep: () => {},
           timing: t,
         },
       );
@@ -151,6 +153,8 @@ function play(s: Scene, t: ShotTiming) {
     random: zeroSpreadRandom,
     seats: ids,
     emit: r.events.push.bind(r.events),
+    owner: null,
+    keep: () => {},
   });
   const last = s.melee ? s.now : s.now + 25;
   for (let tick = 1; tick <= last; tick++) {

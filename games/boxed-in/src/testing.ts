@@ -78,6 +78,8 @@ export function createRig(players: number, options: RigOptions = {}): Rig {
     random,
     seats: ids,
     emit: (e) => events.push(e),
+    owner: null,
+    keep: () => {},
   });
 
   const rig: Rig = {
