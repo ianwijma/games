@@ -147,10 +147,16 @@ export function createRealtimeSession<
   const storage = options.storage ?? memoryStorage();
   const visibility = options.visibility ?? documentVisibility();
   const createSim: () => SimulationPort =
-    options.createSimulation ?? (() => inProcessSimulation(definition, { clock }));
+    options.createSimulation ??
+    (() =>
+      inProcessSimulation(definition, {
+        clock,
+        ...(options.tools && { tools: options.tools }),
+      }));
 
   let attachHandle: (() => Handle) | null = null;
   let keptReader: KeptReader | null = null;
+  let toolCall: ((id: string, args?: unknown) => Promise<ActionAnswer>) | null = null;
 
   // Debug counters (see RealtimeStats): off unless asked for, so a normal session pays nothing.
   const stats: RealtimeStats | null =
@@ -208,6 +214,7 @@ export function createRealtimeSession<
       const built = makeLive(ctx);
       attachHandle = built.attach;
       keptReader = built.kept;
+      toolCall = built.tool;
       return built.live;
     },
   };
@@ -216,6 +223,7 @@ export function createRealtimeSession<
     live: LiveDriver<Round, RealtimeView<State>>;
     attach: () => Handle;
     kept: KeptReader;
+    tool: (id: string, args?: unknown) => Promise<ActionAnswer>;
   } {
     const replica = new Replica<State, Controls, Snapshot, Event>(definition);
     const store: ActionStore = {
@@ -463,7 +471,8 @@ export function createRealtimeSession<
     const runValid = (r: Run) =>
       run === r && ctx.isHost() && ctx.term() === r.term && ctx.epoch() === r.epoch;
 
-    const startRun = (state: Round, restore: boolean) => {
+    /** `fresh`: `state` is the round a real Start just made (never one loaded from a save). */
+    const startRun = (state: Round, restore: boolean, fresh = false) => {
       stopRun();
       const room = ctx.room();
       const peers = room?.peers ?? [];
@@ -493,6 +502,7 @@ export function createRealtimeSession<
         offset: ctx.serverNow() - clock.now(),
         missing,
         owner: ctx.owner(),
+        ...(fresh && { fresh: true as const }),
       });
       if (run !== r) return;
       for (const peer of peers) {
@@ -512,6 +522,22 @@ export function createRealtimeSession<
       switch (message.t) {
         case "full": {
           const state = message.state as Round;
+          if (message.all && !r.first) {
+            // A host tool changed the state's shape: one full game to every seat, and the host's
+            // own page installs it like a guest would.
+            // Not a restore (x: 0): the round is the same, so held controls and the camera stay;
+            // only the copy and the prediction are rebuilt.
+            latest = state;
+            const to = audience(r);
+            if (to !== null && sendFull(to, state, false, message.bytes)) {
+              const peers = ctx.room()?.peers ?? [];
+              for (const id of to) {
+                if (peers.some((p) => p.id === id && p.connected)) ready.add(id);
+              }
+            }
+            guestFull(clone(state), false);
+            return;
+          }
           if (r.first) {
             r.first = false;
             latest = state;
@@ -594,6 +620,9 @@ export function createRealtimeSession<
         }
         case "waiting":
           if (stats) stats.pauses++;
+          return;
+        case "note":
+          ctx.note(message.player, message.text);
           return;
         case "keep":
           // Taken like every worker message: only from the valid run (checked above). Before any
@@ -1217,7 +1246,9 @@ export function createRealtimeSession<
           startPump();
           if (play && ctx.isHost()) {
             latest = play;
-            if (inFront()) startRun(play, false);
+            // Only a Start made on this page is fresh: a reload (`rejoin`) or a round with ticks
+            // behind it comes from a save and keeps the flag it was saved with.
+            if (inFront()) startRun(play, false, !rejoin && play.tick === 0 && play.batch === 0);
           }
         } else {
           stopPump();
@@ -1416,7 +1447,15 @@ export function createRealtimeSession<
       };
     };
 
-    return { live, attach, kept: reader };
+    /** A host tool call: the action `{ type: "@tools", id, args }`, in the same queue as the board's. */
+    const tool = (id: string, args?: unknown): Promise<ActionAnswer> => {
+      if (disposed || mySeat() === null || !playingPhase()) {
+        return Promise.resolve({ outcome: "cancelled" });
+      }
+      return actions.enqueue({ type: "@tools", id, args } as unknown as Action, null);
+    };
+
+    return { live, attach, kept: reader, tool };
   }
 
   const core = createSessionCore<never, Round, RealtimeView<State>, Config>({
@@ -1427,10 +1466,15 @@ export function createRealtimeSession<
     ...(options.clock && { clock: options.clock }),
     ...(options.seed !== undefined && { seed: options.seed }),
     ...(options.reconnect && { reconnect: options.reconnect }),
+    ...(options.testBuild && { testBuild: true }),
   });
 
   return {
     ...core,
+    tool(id, args) {
+      if (!toolCall) throw new Error("real-time session is not ready");
+      return toolCall(id, args);
+    },
     attach() {
       if (!attachHandle) throw new Error("real-time session is not ready");
       return attachHandle();

@@ -6,7 +6,8 @@
 
 export const HALF_W = 26;
 export const HALF_H = 13;
-export const ZOOM_MIN = 0.5;
+/** The lowest zoom in normal play, on every device (0.5 was a tad too far; 0.7 is 1.43x wider than 1). */
+export const ZOOM_MIN = 0.7;
 export const ZOOM_MAX = 2;
 export const ZOOM_DEFAULT = 1;
 
@@ -23,7 +24,9 @@ export interface View extends Camera {
   h: number;
 }
 
-export const clampZoom = (z: number): number => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, z));
+/** `min` is `ZOOM_MIN`, or lower while the "Zoom out" cheat is on. */
+export const clampZoom = (z: number, min: number = ZOOM_MIN): number =>
+  Math.min(ZOOM_MAX, Math.max(min, z));
 
 /** The screen point of a world point (tile units, height in px), in the view's own px. */
 export function toScreen(v: View, x: number, y: number, z = 0): { x: number; y: number } {

@@ -22,7 +22,13 @@ import type { PlayerId } from "@games/game";
 import type { Json } from "@games/protocol";
 import type { Clock } from "@games/relay-core";
 import { RealtimeSimulation } from "./simulation";
-import type { AnyRealtimeGame, RealtimeResult, RoundState, ShotTiming } from "./types";
+import type {
+  AnyHostTools,
+  AnyRealtimeGame,
+  RealtimeResult,
+  RoundState,
+  ShotTiming,
+} from "./types";
 import type { Verdict } from "./wire";
 
 /**
@@ -55,6 +61,8 @@ export type PageToSim =
       missing?: PlayerId[];
       /** The room owner now (`ctx.owner`); absent or null: none known. */
       owner?: PlayerId | null;
+      /** Additive: `state` is the round just made by Start, not a saved one (tools flag is set on it). */
+      fresh?: true;
     }
   /**
    * Additive. The room owner changed (a leave, the owner grace running out, a takeover). Replaces
@@ -108,7 +116,22 @@ export type SimToPage<State = unknown, Snapshot = unknown, Event = unknown> =
    * answer to `full`. `state.batch` is the last batch number it contains: pending events are
    * flushed as a batch before it.
    */
-  | { t: "full"; sim: number; state: RoundState<State>; bytes?: number }
+  | {
+      t: "full";
+      sim: number;
+      state: RoundState<State>;
+      bytes?: number;
+      /**
+       * Additive. A host tool asked for a resync: the page sends this to every seat and installs
+       * it as its own copy (instead of answering the pending requests).
+       */
+      all?: true;
+    }
+  /**
+   * Additive. A host tool call was accepted and announced `text`: the page posts it in chat as a
+   * note about `player`.
+   */
+  | { t: "note"; sim: number; player: PlayerId; text: string }
   /**
    * Every SAVE_EVERY ticks: the page commits it. The state already counts batch `state.batch`.
    * `bytes` is the UTF-8 size of the state's JSON, measured on the string the copy was made
@@ -150,6 +173,12 @@ export interface RunWorkerOptions {
   scope?: WorkerScope;
   /** Default: the system clock. */
   clock?: Clock;
+  /**
+   * Loads the host tool code (a test build). The worker holds every message until it resolves, so
+   * the tools are there when a round starts or loads. Absent: no tools, `@tools` is refused. A
+   * loader that fails is logged and the worker goes on without tools.
+   */
+  tools?: () => Promise<AnyHostTools>;
 }
 
 /**
@@ -164,7 +193,33 @@ export function runRealtimeWorker(
   const simulation = new RealtimeSimulation(definition, options.clock ?? workerClock, (message) =>
     scope.postMessage(message),
   );
-  scope.addEventListener("message", (event) => simulation.handle(event.data as PageToSim));
+  const loader = options.tools;
+  if (!loader) {
+    scope.addEventListener("message", (event) => simulation.handle(event.data as PageToSim));
+    return;
+  }
+  // Messages wait, in order, until the tool code is loaded (or failed to load).
+  let queue: PageToSim[] | null = [];
+  scope.addEventListener("message", (event) => {
+    const message = event.data as PageToSim;
+    if (queue) queue.push(message);
+    else simulation.handle(message);
+  });
+  const release = () => {
+    const waiting = queue ?? [];
+    queue = null;
+    for (const message of waiting) simulation.handle(message);
+  };
+  loader().then(
+    (tools) => {
+      simulation.setTools(tools);
+      release();
+    },
+    (error) => {
+      console.error("realtime: the host tools failed to load; going on without them", error);
+      release();
+    },
+  );
 }
 
 /**
@@ -209,16 +264,44 @@ export function workerPort(worker: Worker): SimulationPort {
 /** The same loop in this thread, for tests (fake clock) and play without workers. */
 export function inProcessSimulation(
   definition: AnyRealtimeGame,
-  options: { clock: Clock },
+  options: { clock: Clock; tools?: AnyHostTools | (() => Promise<AnyHostTools>) },
 ): SimulationPort {
   const listeners = new Set<(message: SimToPage) => void>();
   let ended = false;
-  const simulation = new RealtimeSimulation(definition, options.clock, (message) => {
-    for (const listener of [...listeners]) if (!ended) listener(message);
-  });
+  const loader = typeof options.tools === "function" ? options.tools : null;
+  const simulation = new RealtimeSimulation(
+    definition,
+    options.clock,
+    (message) => {
+      for (const listener of [...listeners]) if (!ended) listener(message);
+    },
+    loader ? null : ((options.tools as AnyHostTools | undefined) ?? null),
+  );
+  // With a loader (local play), messages wait in order until the tool code is there, as in the worker.
+  let waiting: PageToSim[] | null = null;
+  if (loader) {
+    waiting = [];
+    const release = () => {
+      const queued = waiting ?? [];
+      waiting = null;
+      for (const message of queued) if (!ended) simulation.handle(message);
+    };
+    loader().then(
+      (tools) => {
+        simulation.setTools(tools);
+        release();
+      },
+      (error) => {
+        console.error("realtime: the host tools failed to load; going on without them", error);
+        release();
+      },
+    );
+  }
   return {
     post(message) {
-      if (!ended) simulation.handle(message);
+      if (ended) return;
+      if (waiting) waiting.push(message);
+      else simulation.handle(message);
     },
     listen(listener) {
       listeners.add(listener);

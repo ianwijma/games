@@ -13,6 +13,7 @@ import type { ItemId, Slot } from "./items";
 import { BELT_GAP, BELT_TICKS_PER_TILE } from "./tuning";
 import {
   type Action,
+  type ArmState,
   type BeltTile,
   type Building,
   type BuildingKind,
@@ -82,6 +83,10 @@ export interface Rig {
   fill(x: number, y: number, q: [ItemId, number][], front?: number): void;
   /** The belt tile at (x, y), or undefined. */
   beltAt(x: number, y: number): BeltTile | undefined;
+  /** The record of the splitter anchored at (x, y), or undefined. */
+  splitAt(x: number, y: number): BeltTile | undefined;
+  /** The record of the arm at (x, y), or undefined. */
+  armAt(x: number, y: number): ArmState | undefined;
   /** The slots of the chest at (x, y), or undefined. */
   chestAt(x: number, y: number): Slot[] | undefined;
   /** The mine record at a mine's origin tile, or undefined. */
@@ -190,6 +195,9 @@ export function createRig(players: number, options: RigOptions = {}): Rig {
       state.nextId += 1;
       delta.b = { ...delta.b, [index]: b };
       if (kind === "belt") delta.belt = { ...delta.belt, [index]: { q: [] } };
+      else if (kind === "splitter") {
+        delta.split = { ...delta.split, [index]: { q: [] } };
+      } else if (kind === "arm") delta.arm = { ...delta.arm, [index]: { p: 0, t: 0 } };
       else if (kind === "chest") delta.chest = { ...delta.chest, [index]: emptyChest() };
       else {
         const ore = defaultOre(state, x, y) ?? "iron-ore";
@@ -223,7 +231,7 @@ export function createRig(players: number, options: RigOptions = {}): Rig {
       return null;
     },
     fill(x, y, q, front = BELT_TICKS_PER_TILE) {
-      const belt = rig.beltAt(x, y);
+      const belt = rig.beltAt(x, y) ?? rig.splitAt(x, y);
       if (!belt) throw new Error("no belt there");
       const items = q.flatMap(([item, n]) => Array.from({ length: n }, () => item));
       belt.q = items.map((item, j) => {
@@ -235,6 +243,14 @@ export function createRig(players: number, options: RigOptions = {}): Rig {
     beltAt(x, y) {
       const { key, index } = locate(x, y);
       return state.chunks[key]?.belt?.[index];
+    },
+    splitAt(x, y) {
+      const { key, index } = locate(x, y);
+      return state.chunks[key]?.split?.[index];
+    },
+    armAt(x, y) {
+      const { key, index } = locate(x, y);
+      return state.chunks[key]?.arm?.[index];
     },
     chestAt(x, y) {
       const { key, index } = locate(x, y);

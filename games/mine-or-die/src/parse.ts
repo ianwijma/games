@@ -1,6 +1,7 @@
 /** Checks of untrusted input from guests: controls are rounded to 1/8, actions are shape-checked. */
 import { GameError } from "@games/game";
 import { type ItemId, ORE_ITEMS } from "./items";
+import { isKind } from "./kinds";
 import { M } from "./messages";
 import { TUNING, WORLD } from "./tuning";
 import type { Action, BuildingKind, Config, Controls, Difficulty, OrePlenty, Rot } from "./types";
@@ -27,7 +28,7 @@ const whole = (v: unknown, max: number, message: string): number => {
 };
 
 const buildingKind = (v: unknown): BuildingKind => {
-  if (v !== "belt" && v !== "mine" && v !== "chest") throw new GameError(M.notABuilding);
+  if (!isKind(v)) throw new GameError(M.notABuilding);
   return v;
 };
 

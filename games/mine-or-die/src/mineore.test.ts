@@ -18,10 +18,10 @@ function must<T>(v: T | undefined | null): T {
  * Spots of the generated world where several ore kinds lie under one 2 x 2 (they are rare, so they
  * are named here; each test checks what lies there first). Seed 1 unless it says otherwise.
  */
-const MAJORITY = { seed: 1, x: 119, y: 12, ores: ["iron-ore:3", "coal:1"] };
-const TIE_IRON = { seed: 1, x: 15, y: 99, ores: ["iron-ore:2", "copper-ore:2"] };
-const TIE_COPPER = { seed: 1, x: 20, y: 100, ores: ["copper-ore:2", "coal:2"] };
-const THREE = { seed: 1, x: 18, y: 98, ores: ["iron-ore:1", "copper-ore:2", "coal:1"] };
+const MAJORITY = { seed: 1, x: 50, y: 46, ores: ["iron-ore:3", "coal:1"] };
+const TIE_IRON = { seed: 1, x: 111, y: 44, ores: ["iron-ore:2", "copper-ore:2"] };
+const TIE_COPPER = { seed: 1, x: 22, y: 10, ores: ["copper-ore:2", "coal:2"] };
+const THREE = { seed: 2, x: 54, y: 83, ores: ["iron-ore:1", "copper-ore:2", "coal:1"] };
 const FOUR = { seed: 4, x: 112, y: 81, ores: ["iron-ore:1", "copper-ore:1", "coal:1", "stone:1"] };
 type Spot = typeof MAJORITY;
 

@@ -13,7 +13,7 @@ import type {
 } from "@games/game";
 import type { Json } from "@games/protocol";
 import type { ReactNode } from "react";
-import type { Muzzle, Point, RealtimeResult, RoundState } from "./types";
+import type { AnyHostTools, Muzzle, Point, RealtimeResult, RoundState } from "./types";
 import type { CreateSimulation } from "./worker";
 
 /** How a queued one-off action ended. */
@@ -178,6 +178,12 @@ export interface RealtimeSession<State, Controls, Action, Config, Snapshot, Even
   /** A handle for one mounted board. The same session serves every attach. */
   attach(): RealtimeHandle<State, Controls, Action, Snapshot, Event>;
   /**
+   * Sends a host tool call (test tools): the action `{ type: "@tools", id, args }`, queued like
+   * the board's own actions. Refused by a host without tool code, or in a round that is not a
+   * tools round. Resolves "cancelled" outside a round you play.
+   */
+  tool(id: string, args?: unknown): Promise<ActionAnswer>;
+  /**
    * The host store reader for `RealtimeBoardProps.kept`. A change (an answer, a new keep) makes
    * `getSnapshot()` return a new view, so a board that reads it re-renders.
    */
@@ -227,6 +233,12 @@ export interface RealtimeSessionOptions extends SessionOptions {
   stats?: boolean;
   /** Makes the host's simulation. Default: in-process on `clock` (tests, local play). */
   createSimulation?: CreateSimulation;
+  /**
+   * Host tool code for the default in-process simulation (local play on a test build). Loaded
+   * lazily; messages to the simulation wait for it. Ignored with `createSimulation` (a worker
+   * loads its own tools, see `runRealtimeWorker`).
+   */
+  tools?: () => Promise<AnyHostTools>;
   /** Local ms for frames and receive times. Default: the clock's `now` when `clock` is given, else performance.now(). */
   now?: () => number;
   /** Default: `document.visibilityState` (always visible without a document). */

@@ -51,7 +51,15 @@ export interface SessionOptions {
   seed?: number;
   /** Reconnect backoff. Default 500 / 8000 ms. */
   reconnect?: { minMs: number; maxMs: number };
+  /**
+   * A test build (dev server, preview): joins with `game.version + TEST_BUILD_VERSION`, so it can
+   * never share a room with release pages.
+   */
+  testBuild?: boolean;
 }
+
+/** Added to the game version of a test build when it joins; a release page never matches it. */
+export const TEST_BUILD_VERSION = 1_000_000;
 
 export interface SessionPlayer extends LobbyPlayer {
   /** Whether the player's connection is up right now. */
@@ -121,6 +129,8 @@ export interface Session<A, V, C> {
   backToLobby(): Promise<void>;
   /** Relay clock estimate, ms. */
   serverNow(): number;
+  /** Latest relay ping round trip in ms, or null before the first pong (`RoomClient.rtt`). */
+  rtt(): number | null;
   /** Room chat, in every phase. Kept apart from the snapshot so a message never re-renders the game. */
   chat: ChatChannel;
 }
@@ -172,11 +182,12 @@ export function createSessionCore<A, P, Slice, C>(
   type State = SessionState<P, C>;
   type View = ViewMessage<Json, C>;
   const { game, driver } = options;
+  const roomVersion = game.version + (options.testBuild ? TEST_BUILD_VERSION : 0);
 
   const client = new RoomClient({
     transport: options.transport,
     game: game.id,
-    gameVersion: game.version,
+    gameVersion: roomVersion,
     mode: driver.mode,
     ...(options.storage && { storage: options.storage }),
     ...(options.clock && { clock: options.clock }),
@@ -638,6 +649,28 @@ export function createSessionCore<A, P, Slice, C>(
     return true;
   };
 
+  /**
+   * Host only: a line the host makes itself about `about` (such as "Bo gave themselves 50 iron
+   * ore"). Stamped and sent like `hostSay`, but it has no chat budget.
+   */
+  const hostNote = (about: PlayerId, text: string): boolean => {
+    const peers = client.room?.peers ?? [];
+    const peer = peers.find((p) => p.id === about);
+    const line = cleanChatText(text);
+    if (!host || !peer || line === null) return false;
+    const message: ChatMessage = {
+      id: `${client.epoch}-${++chatCounter}`,
+      from: about,
+      name: host.state.players.find((p) => p.id === about)?.name ?? peer.name,
+      text: line,
+      at: Math.floor(client.serverNow()),
+      note: true,
+    };
+    client.send("all", { k: "say", m: asJson(message) });
+    addChat([message]);
+    return true;
+  };
+
   /** The host changed, or the link came back: what still waits goes to whoever is host now. */
   const resendChat = () => {
     const me = client.me;
@@ -736,6 +769,7 @@ export function createSessionCore<A, P, Slice, C>(
     round: () => view?.v.round ?? null,
     serverNow: () => client.serverNow(),
     send: (to, data, channel) => client.send(to, data, channel),
+    note: (about, text) => hostNote(about, text),
     commit: driverCommit,
     commitOverhead(out = []) {
       const h = host;
@@ -763,7 +797,7 @@ export function createSessionCore<A, P, Slice, C>(
     const room = client.room;
     return (
       room !== null &&
-      (room.game !== game.id || room.mode !== driver.mode || room.gameVersion !== game.version)
+      (room.game !== game.id || room.mode !== driver.mode || room.gameVersion !== roomVersion)
     );
   };
 
@@ -1011,6 +1045,7 @@ export function createSessionCore<A, P, Slice, C>(
     start: () => submit({ type: "@start" }),
     backToLobby: () => submit({ type: "@lobby" }),
     serverNow: () => client.serverNow(),
+    rtt: () => client.rtt(),
     chat,
   };
 }

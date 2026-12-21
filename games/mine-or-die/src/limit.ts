@@ -8,6 +8,7 @@
 import type { PlayerId } from "@games/game";
 import type { RoundState } from "@games/realtime";
 import { ITEM_IDS, type Slot } from "./items";
+import { KIND_IDS } from "./kinds";
 import { LONGEST_MESSAGE } from "./messages";
 import { RECIPE_LIST } from "./recipes";
 import {
@@ -15,12 +16,15 @@ import {
   BELT_TICKS_PER_TILE,
   DAY_MINUTES_MAX,
   MONEY_MAX,
+  SPLITTER_SLOTS,
   TICK_RATE,
   TUNING,
   ticksOf,
 } from "./tuning";
 import type {
+  ArmState,
   BeltTile,
+  BotState,
   Building,
   BuildingKind,
   ChunkDelta,
@@ -41,7 +45,7 @@ const longest = <T extends string>(items: readonly T[]): T =>
 
 const LONGEST_ITEM = longest(ITEM_IDS);
 /** The widest building kind: a `b` record is sized for it, whichever kind it is. */
-const LONGEST_KIND = longest(["belt", "mine", "chest"] as const satisfies readonly BuildingKind[]);
+const LONGEST_KIND = longest(KIND_IDS);
 const LONGEST_RECIPE = longest(RECIPE_LIST.map((r) => r.id));
 /** The widest id of a seat: "p" and 10 symbols. */
 const WIDE_ID = "p0123456789";
@@ -53,7 +57,7 @@ const WIDE_NAME = "\u0001".repeat(32);
 /** One world record that a change would add: its chunk, its map and its tile index. */
 export interface Add {
   key: string;
-  map: "b" | "belt" | "mine" | "chest" | "taken" | "trees";
+  map: "b" | "belt" | "split" | "mine" | "chest" | "arm" | "taken" | "trees";
   index: number | string;
   /** For a "b" record: the kind of the building (its name is part of the width); default the widest. */
   kind?: BuildingKind;
@@ -88,8 +92,41 @@ const widePlayer = (side: number): PlayerState => {
       ...group,
       held: [...group.held],
     })),
+    // The cheat flags (1C) can be set any time: counted from the start like the rest.
+    speed: 3,
+    ghost: true,
+    instant: true,
+    free: true,
   } as PlayerState;
 };
+
+/** A bot at its widest: pose, controls, a full inventory, a job and its memory. */
+const wideBot = (side: number): BotState => {
+  const coord = side - 1;
+  const p = widePlayer(side);
+  return {
+    x: WIDE_FLOAT,
+    y: WIDE_FLOAT,
+    face: 3,
+    controls: { x: -0.875, y: -0.875 },
+    inv: p.inv,
+    job: p.job,
+    target: { x: coord, y: coord },
+    wander: { x: -0.875, y: -0.875 },
+    think: MONEY_MAX,
+  };
+};
+
+/** The bots as they are, each widest, and `extra` more that a change would add. */
+function wideBots(game: State, extra: number): State["bots"] {
+  const ids = Object.keys(game.bots ?? {});
+  if (ids.length === 0 && extra === 0) return undefined;
+  const out: Record<string, BotState> = {};
+  for (const id of ids) out[id] = wideBot(game.settings.side);
+  // The ids of the bots to come are as wide as a real one (`bot-1` to `bot-8`).
+  for (let i = 0; i < extra; i++) out[`bot-${9 + i}`] = wideBot(game.settings.side);
+  return out;
+}
 
 function wideSamples(seats: readonly PlayerId[]): State["samples"] {
   const minutes = DAY_MINUTES_MAX;
@@ -123,13 +160,26 @@ function wideChunks(game: State, extra: readonly Add[]): Record<string, ChunkDel
     rot: 3,
     by: WIDE_ID,
   });
-  // `beltCap` items packed against the end of the tile: the most two-digit positions a tile can hold.
+  // `beltCap` items packed against the end of the tile: the most two-digit positions a tile can hold,
+  // and a turn `r` (a belt with feeders, a splitter).
   const belt = (): BeltTile => ({
     q: Array.from({ length: TUNING.beltCap }, (_, j) => [
       LONGEST_ITEM,
       BELT_TICKS_PER_TILE - j * BELT_GAP,
     ]) as BeltTile["q"],
+    r: 2,
   });
+  // A splitter's items (every slot full, as far along as they get) and its two turns.
+  const split = (): BeltTile => ({
+    q: Array.from({ length: SPLITTER_SLOTS }, () => [
+      LONGEST_ITEM,
+      BELT_TICKS_PER_TILE,
+    ]) as BeltTile["q"],
+    r: 1,
+    ri: 1,
+  });
+  // An arm at its widest: an item in hand, the last phase and a full swing.
+  const arm = (): ArmState => ({ i: LONGEST_ITEM, p: 3, t: TUNING.armSwingTicks });
   const mine = (): MineState => ({
     held: LONGEST_ITEM,
     t: TUNING.mineSecondsPerOre * TICK_RATE,
@@ -141,8 +191,10 @@ function wideChunks(game: State, extra: readonly Add[]): Record<string, ChunkDel
   const make = {
     b: building,
     belt,
+    split,
     mine,
     chest,
+    arm,
     taken: () => TUNING.oreRich,
     trees: () => 0 as const,
   };
@@ -174,6 +226,7 @@ export function widest(
   game: State,
   seats: readonly PlayerId[],
   extra: readonly Add[] = [],
+  extraBots = 0,
 ): RoundState<State> {
   const players: State["players"] = {};
   const names: State["names"] = {};
@@ -204,7 +257,10 @@ export function widest(
     nextId: MONEY_MAX,
     votes: seats.map(() => WIDE_ID),
     voters: MONEY_MAX,
+    rate: TUNING.cheatRateMax,
   };
+  const bots = wideBots(game, extraBots);
+  if (bots) wide.bots = bots;
   return {
     f: 1,
     round: MONEY_MAX,
@@ -235,8 +291,13 @@ export function utf8Length(text: string): number {
 }
 
 /** The bound of a round: the encoded length of its widest form. */
-export function bound(game: State, seats: readonly PlayerId[], extra: readonly Add[] = []): number {
-  return utf8Length(JSON.stringify(widest(game, seats, extra)));
+export function bound(
+  game: State,
+  seats: readonly PlayerId[],
+  extra: readonly Add[] = [],
+  extraBots = 0,
+): number {
+  return utf8Length(JSON.stringify(widest(game, seats, extra, extraBots)));
 }
 
 /** `worldLimitBytes`; a test may lower it for one round (the worked example sets B + 175). */

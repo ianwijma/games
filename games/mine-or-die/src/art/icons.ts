@@ -110,6 +110,43 @@ export function drawItem(c: Ctx, item: ItemId): void {
       slab(c, 11, 3, "#5d574f", 8);
       circle(c, -2.2, 0.4, 1.7, { ...OR, fill: "#e0802c" });
       return;
+    // The splitter's steel housing: an opening per lane on the front, an orange chevron per lane on the lid.
+    case "splitter": {
+      slab(c, 12, 10, "#5f6a78");
+      slab(c, 12, 3, "#8a95a5", 10);
+      for (const [u0, u1] of [
+        [0.1, 0.4],
+        [0.6, 0.9],
+      ] as const) {
+        poly(
+          c,
+          [
+            [-12 + 12 * u0, 6 * u0 - 7],
+            [-12 + 12 * u1, 6 * u1 - 7],
+            [-12 + 12 * u1, 6 * u1 - 1.5],
+            [-12 + 12 * u0, 6 * u0 - 1.5],
+          ],
+          { stroke: "#080706", width: 1.2, join: "round", fill: "#0c0a09" },
+        );
+      }
+      // the lid's north corner is at (0, -19); a lane's middle is at x = 0.25 and 0.75 of its width
+      const top = (tx: number, ty: number): Pt => [(tx - ty) * 12, -19 + (tx + ty) * 6];
+      for (const tx of [0.25, 0.75]) {
+        const chevron = `M${top(tx - 0.13, 0.36).join(" ")}L${top(tx, 0.6).join(" ")}L${top(tx + 0.13, 0.36).join(" ")}`;
+        pathD(c, chevron, { stroke: "#080706", width: 3.8, cap: "round", join: "round" });
+        pathD(c, chevron, { stroke: "#ff9a2e", width: 1.8, cap: "round", join: "round" });
+      }
+      return;
+    }
+    case "arm": {
+      slab(c, 12, 4, "#8a8278");
+      slab(c, 5, 8, "#d9772a", 4);
+      const limb = "M0 -13L8 -20L12 -12";
+      pathD(c, limb, { stroke: "#080706", width: 5.4, cap: "round", join: "round" });
+      pathD(c, limb, { stroke: "#a4a098", width: 3, cap: "round", join: "round" });
+      circle(c, 0, -13, 2, { ...OR, fill: "#c8c4bc" });
+      return;
+    }
     case "mine": {
       slab(c, 12, 9, "#7a736a");
       slab(c, 12, 3, "#d9772a", 9);

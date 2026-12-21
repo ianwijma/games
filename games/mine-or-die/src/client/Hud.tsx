@@ -6,6 +6,7 @@
  * options menu of a building. Plain buttons, all `data-control`, in the dark skin of the inventory sheet.
  */
 import type { PlayerId } from "@games/game";
+import { useTestTools } from "@games/react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { ItemId } from "../items";
 import { PIT_VALUES } from "../tuning";
@@ -188,6 +189,8 @@ export function Menu({
 }) {
   const ref = useRef<HTMLElement>(null);
   useSheetGuard(ref);
+  // Null unless this is a test build: the "Cheats" row exists only then (d203).
+  const tools = useTestTools();
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
       if (e.code === "Escape") onClose();
@@ -215,15 +218,40 @@ export function Menu({
             </button>
           </Section>
         )}
+        {tools && (
+          <button
+            type="button"
+            className="mod-menu-row"
+            data-control
+            onClick={() => {
+              onClose();
+              tools.open();
+            }}
+          >
+            {tools.label}
+          </button>
+        )}
       </div>
     </section>
   );
+}
+
+/**
+ * The confirm button's words: "Place belt", "Place 4 belts", and with belts of the line turned,
+ * "Place 3 belts, turn 2". Only turning (`count` 0): "Turn belt" or "Turn 2 belts".
+ */
+export function confirmLabel(what: string, count: number, turns: number): string {
+  const placed = count > 1 ? `Place ${count} ${what}s` : `Place ${what}`;
+  if (turns === 0) return placed;
+  if (count === 0) return turns > 1 ? `Turn ${turns} ${what}s` : `Turn ${what}`;
+  return `${placed}, turn ${turns}`;
 }
 
 /** Turn and confirm for the building held (d138). The turn button turns a single ghost only. */
 export function BuildBar({
   kind,
   count,
+  turns = 0,
   canTurn,
   canConfirm,
   pending,
@@ -236,6 +264,8 @@ export function BuildBar({
   kind: BuildingKind;
   /** Buildings the confirm will place: 1, or the length of a line. */
   count: number;
+  /** Belts of the line that turn a belt already there: "Place 3 belts, turn 2" (d219). */
+  turns?: number;
   canTurn: boolean;
   canConfirm: boolean;
   /** Buildings of a line sent and not yet accepted (0: nothing is being laid). */
@@ -279,7 +309,7 @@ export function BuildBar({
           title="Turn (R)"
           onClick={onTurn}
         >
-          <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" focusable="false">
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false">
             <path
               d="M19 8a8 8 0 1 0 1 6M19 3v5h-5"
               fill="none"
@@ -301,7 +331,17 @@ export function BuildBar({
           disabled={busy}
           onClick={onConfirm}
         >
-          {busy ? "Placing..." : count > 1 ? `Place ${count} ${what}s` : `Place ${what}`}
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false">
+            <path
+              d="M5 12.5l4.5 4.5L19 7.5"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.6"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+          <span>{busy ? "Placing..." : confirmLabel(what, count, turns)}</span>
         </button>
       </div>
     </>

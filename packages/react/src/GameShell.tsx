@@ -3,16 +3,21 @@ import { createSession, type Session } from "@games/game";
 import { browserStorage, localTransport, type TokenStorage, webSocketTransport } from "@games/net";
 import { createRealtimeSession, workerPort } from "@games/realtime";
 import { Hub } from "@games/relay-core";
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { parseCode } from "./code";
 import { Entry } from "./Entry";
 import { createLeaver, finishLeave, isLeaving } from "./leave";
 import { Room } from "./Room";
 import { createActiveMark, localMarkStorage, prepareReload } from "./room-mark";
+import { TestToolsGate } from "./tools/Gate";
+import type { ToolSession } from "./tools/types";
 import { type AnyGameModule, isRealtimeModule } from "./types";
 import { UpdateNotice } from "./UpdateNotice";
 import { Button, cardClass } from "./ui";
 import { useSession } from "./useSession";
+
+/** The bundler replaces `process.env.NEXT_PUBLIC_TEST_TOOLS`; this package does not load Node's types. */
+declare const process: { env: { NEXT_PUBLIC_TEST_TOOLS?: string } };
 
 type Op =
   | { kind: "create" }
@@ -185,9 +190,20 @@ function Active({
     // One storage object for the seat token and the "leaving" mark.
     const storage: TokenStorage | undefined = local ? undefined : browserStorage();
     const realtime = isRealtimeModule(game);
+    // A test build joins with its own game version, so it never shares a room with a release page.
+    // From the env check alone (the literal, so a release build folds it to false), not from what
+    // the game registers: every page of a test build joins test-build rooms.
+    const testBuild = process.env.NEXT_PUBLIC_TEST_TOOLS === "1";
+    // Local play simulates in the page, so its host tool code is given here; online, the worker loads it.
+    const localTools =
+      process.env.NEXT_PUBLIC_TEST_TOOLS === "1" && !online && realtime
+        ? game.hostTools
+        : undefined;
     const s = realtime
       ? createRealtimeSession(game.definition, {
           transport: transport(),
+          ...(testBuild && { testBuild }),
+          ...(localTools && { tools: localTools }),
           ...(storage && { storage }),
           // The worker belongs to the session: it starts with the host role and ends with destroy/leave.
           // Local play leaves this out and simulates in the page.
@@ -195,6 +211,7 @@ function Active({
         })
       : createSession(game.definition, {
           transport: transport(),
+          ...(testBuild && { testBuild }),
           ...(storage && { storage }),
         });
     setSession(s);
@@ -323,7 +340,7 @@ function Active({
     );
   }
   if (!session) return null;
-  return (
+  const room = (
     <>
       <Room
         game={game}
@@ -338,6 +355,43 @@ function Active({
       {/* Local (single-device) play has no relay and nothing to update under: no mark. */}
       {run.op.kind !== "local" && <RoomMark session={session} gameId={game.definition.id} />}
     </>
+  );
+  // Test tools (cheats): the literal check keeps the gate, and the panel it loads, out of a release.
+  if (process.env.NEXT_PUBLIC_TEST_TOOLS === "1" && game.testTools) {
+    return (
+      <ToolsAround game={game} session={session}>
+        {room}
+      </ToolsAround>
+    );
+  }
+  return room;
+}
+
+/** Feeds the test tools gate what it reads from the session: seat, the page's copy of the game, tick. */
+function ToolsAround({
+  game,
+  session,
+  children,
+}: {
+  game: GameShellProps["game"];
+  // biome-ignore lint/suspicious/noExplicitAny: the shell is generic over every game
+  session: Session<any, any, any> & ToolSession;
+  children: ReactNode;
+}) {
+  const snap = useSession(session);
+  const round = isRealtimeModule(game)
+    ? (snap.view as { game: { game: unknown; tick: number } | null } | null)?.game
+    : null;
+  return (
+    <TestToolsGate
+      game={game}
+      session={session}
+      me={snap.me}
+      world={round ? round.game : snap.view}
+      tick={round?.tick ?? null}
+    >
+      {children}
+    </TestToolsGate>
   );
 }
 

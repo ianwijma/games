@@ -1,7 +1,15 @@
 import type { NextConfig } from "next";
 
+// Cheat and debug tools (`@games/react` test tools) are built under `next dev` and in PR previews,
+// never in a release. Baked in as a constant so a release build drops their code;
+// `scripts/check-test-tools.mjs` proves it after every build.
+const testTools =
+  process.env.NODE_ENV !== "production" ||
+  (process.env.NEXT_PUBLIC_SITE_VERSION ?? "").startsWith("pr-");
+
 const config: NextConfig = {
   output: "export",
+  env: { NEXT_PUBLIC_TEST_TOOLS: testTools ? "1" : "" },
   // Files named `page.dev.tsx` are routes only in `next dev` (the Boxed In renderer demo at
   // /dev/boxed-in); a production build does not see them, so the static export has no /dev.
   pageExtensions:

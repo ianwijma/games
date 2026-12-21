@@ -1,6 +1,7 @@
 import type { GameDefinition, PlayerId, SessionPlayer } from "@games/game";
-import type { RealtimeBoardProps, RealtimeGameDefinition } from "@games/realtime";
+import type { AnyHostTools, RealtimeBoardProps, RealtimeGameDefinition } from "@games/realtime";
 import type { ComponentType } from "react";
+import type { PageTools } from "./tools/types";
 
 /** The props every game's main component receives. */
 export interface GameProps<A, V, C> {
@@ -88,7 +89,17 @@ export interface GameModule<S, A extends { type: string }, V, C> {
    * sender's own message in the peek. Absent: no checkbox, nothing changes.
    */
   chatAutoClose?: boolean;
+  /** Cheat and debug tools for testing; see `TestToolsOption`. Absent: none. */
+  testTools?: TestToolsOption;
 }
+
+/**
+ * The game's page tools, loaded lazily. Set it as
+ * `process.env.NEXT_PUBLIC_TEST_TOOLS === "1" ? () => import("./tools/page") : undefined` (the
+ * literal check, so a release build drops the tools).
+ */
+// biome-ignore lint/suspicious/noExplicitAny: the shell is generic over every game
+export type TestToolsOption = () => Promise<PageTools<any>>;
 
 /** Everything the site needs to list and mount a real-time game. */
 export interface RealtimeGameModule<
@@ -134,6 +145,15 @@ export interface RealtimeGameModule<
    * sender's own message in the peek. Absent: no checkbox, nothing changes.
    */
   chatAutoClose?: boolean;
+  /** Cheat and debug tools for testing; see `TestToolsOption`. Absent: none. */
+  testTools?: TestToolsOption;
+  /**
+   * The game's host tool code, for local (single-device) play, where the simulation runs in the
+   * page. Set it behind the same literal check as `testTools`:
+   * `process.env.NEXT_PUBLIC_TEST_TOOLS === "1" ? () => import("./tools/host") : undefined`.
+   * Online, the worker loads the tools itself (`runRealtimeWorker(game, { tools })`).
+   */
+  hostTools?: () => Promise<AnyHostTools>;
 }
 
 /** Either kind of game; `kind` tells them apart. */

@@ -18,11 +18,27 @@ export interface Holds {
   set(delta: ChunkDelta, index: number | string, left: readonly number[]): void;
 }
 
-const belt: Holds = {
-  get: (delta, index) => (delta.belt?.[index]?.q ?? []).map(([item]) => ({ item, n: 1 })),
+/** The items on a belt piece (a belt tile or a splitter), front first. */
+const queueHolds = (map: "belt" | "split"): Holds => ({
+  get: (delta, index) => (delta[map]?.[index]?.q ?? []).map(([item]) => ({ item, n: 1 })),
   set(delta, index, left) {
-    const tile = delta.belt?.[index];
+    const tile = delta[map]?.[index];
     if (tile) tile.q = tile.q.filter((_, i) => (left[i] ?? 0) > 0);
+  },
+});
+
+const belt = queueHolds("belt");
+const split = queueHolds("split");
+
+/** The item an arm holds. */
+const arm: Holds = {
+  get(delta, index) {
+    const held = delta.arm?.[index]?.i;
+    return held ? [{ item: held, n: 1 }] : [];
+  },
+  set(delta, index, left) {
+    const a = delta.arm?.[index];
+    if (a?.i && (left[0] ?? 0) <= 0) delete a.i;
   },
 };
 
@@ -54,7 +70,13 @@ const chest: Holds = {
 };
 
 /** The kinds that hold items. */
-export const CONTENTS: Partial<Record<BuildingKind, Holds>> = { belt, mine, chest };
+export const CONTENTS: Partial<Record<BuildingKind, Holds>> = {
+  belt,
+  splitter: split,
+  mine,
+  chest,
+  arm,
+};
 
 /** What the building at `index` of `delta` holds (empty for a kind that holds nothing). */
 export function contentsOf(

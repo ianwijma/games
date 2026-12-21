@@ -30,7 +30,8 @@ export interface StartPatches {
   forest: Disc;
 }
 
-export type PatchFate = "kept" | "no-ground" | "near-pit";
+/** "blocked": water or mountain inside the patch or its margin at every centre that was ground. */
+export type PatchFate = "kept" | "no-ground" | "near-pit" | "blocked";
 
 /** One candidate regional patch and what became of it. */
 export interface RegionPatch extends Disc {
@@ -93,6 +94,24 @@ export function inDisc(d: Disc, x: number, y: number): boolean {
   const dx = x - d.cx;
   const dy = y - d.cy;
   return dx * dx + dy * dy <= d.r * d.r;
+}
+
+/**
+ * True when every tile of the disc and of `WORLD.oreClearMargin` tiles around it is on the map and
+ * is ground in the noise (no water, no mountain). Reads the noise only, so it stays chunk-local.
+ */
+export function isOpenLand(seed: number, side: number, centre: number, d: Disc): boolean {
+  const reach = d.r + WORLD.oreClearMargin;
+  for (let oy = -reach; oy <= reach; oy++) {
+    for (let ox = -reach; ox <= reach; ox++) {
+      if (ox * ox + oy * oy > reach * reach) continue;
+      const x = d.cx + ox;
+      const y = d.cy + oy;
+      if (x < 0 || y < 0 || x >= side || y >= side) return false;
+      if (noiseGround(seed, x, y, centre) !== GROUND) return false;
+    }
+  }
+  return true;
 }
 
 // -- start patches -------------------------------------------------------------------------------
@@ -162,9 +181,11 @@ export function startPatches(seed: number, settings: PatchSettings): StartPatche
 
 /**
  * All candidate patches of region (rx, ry), each with its fate. A kind has 1 or 2 candidates. A
- * candidate takes the first of up to four hashed centres whose tile is ground in the noise; none:
- * rejected ("no-ground", at its first centre). A patch reaching within 12 tiles of the pit centre is
- * rejected too ("near-pit").
+ * candidate takes the first of up to four hashed centres whose tile is ground in the noise and whose
+ * disc plus a margin of `oreClearMargin` tiles holds no water or mountain, and lies on the map. None
+ * with ground: rejected ("no-ground", at its first centre). Some ground but every disc or margin
+ * wet or rocky: rejected ("blocked", at the first ground centre). A patch reaching within 12 tiles
+ * of the pit centre is rejected too ("near-pit").
  */
 export function regionPatches(
   seed: number,
@@ -192,19 +213,26 @@ export function regionPatches(
         (hash(seed, SALT_RADIUS, slot, regionKey) %
           (WORLD.patchRadiusMax - WORLD.patchRadiusMin + 1));
       let first: Disc | null = null;
+      let firstGround: Disc | null = null;
       let chosen: Disc | null = null;
       for (let probe = 0; probe < WORLD.patchProbes; probe++) {
         const cx = x0 + WORLD.patchMargin + (hash(seed, SALT_X, slot + probe, regionKey) % spanX);
         const cy = y0 + WORLD.patchMargin + (hash(seed, SALT_Y, slot + probe, regionKey) % spanY);
         const disc = { cx, cy, r };
         first ??= disc;
-        if (noiseGround(seed, cx, cy) === GROUND) {
+        if (noiseGround(seed, cx, cy, centre) !== GROUND) continue;
+        firstGround ??= disc;
+        if (isOpenLand(seed, side, centre, disc)) {
           chosen = disc;
           break;
         }
       }
       if (!chosen) {
-        out.push({ ...(first as Disc), kind, index, fate: "no-ground" });
+        out.push(
+          firstGround
+            ? { ...firstGround, kind, index, fate: "blocked" }
+            : { ...(first as Disc), kind, index, fate: "no-ground" },
+        );
       } else if (discReachesPit(chosen, centre)) {
         out.push({ ...chosen, kind, index, fate: "near-pit" });
       } else {

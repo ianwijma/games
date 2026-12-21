@@ -4,6 +4,7 @@
  */
 import type { PlayerId } from "@games/game";
 import type { RealtimeContext, TickInput } from "@games/realtime";
+import { botsOf } from "./bots";
 import { dueOf } from "./craft";
 import {
   countAction,
@@ -21,7 +22,7 @@ import { addItem, canTake } from "./inventory";
 import type { Stack } from "./items";
 import { worldFull } from "./limit";
 import { M } from "./messages";
-import { type Body, moveStepBodies, shove } from "./move";
+import { type Body, type MoveMode, modeOf, moveStepBodies, NORMAL_MODE, shove } from "./move";
 import { recipeOf } from "./recipes";
 import { TUNING, ticksOf } from "./tuning";
 import type { Controls, Event, JobKind, PlayerState, Scratch, State } from "./types";
@@ -49,7 +50,7 @@ export function jobTicks(kind: JobKind): number {
 function refuseFull(
   state: State,
   id: PlayerId,
-  p: PlayerState,
+  p: Worker,
   map: "taken" | "trees",
   x: number,
   y: number,
@@ -63,7 +64,10 @@ function refuseFull(
   return true;
 }
 
-function runJob(state: State, id: PlayerId, p: PlayerState, ctx: RealtimeContext<Event>): void {
+/** What a work job needs of whoever does it: a seat's player or a bot. */
+type Worker = Pick<PlayerState, "inv" | "job">;
+
+function runJob(state: State, id: PlayerId, p: Worker, ctx: RealtimeContext<Event>): void {
   const job = p.job;
   if (!job) return;
   const tile = tileAt(state, job.x, job.y);
@@ -111,7 +115,8 @@ function runJob(state: State, id: PlayerId, p: PlayerState, ctx: RealtimeContext
 function runCraft(state: State, id: PlayerId, p: PlayerState, ctx: RealtimeContext<Event>): void {
   const head = p.craft[0];
   if (!head) return;
-  if (head.left > 0) head.left -= 1;
+  // Cheat `instant`: the running craft is done on the next tick (its ingredients were taken).
+  if (head.left > 0) head.left = p.instant ? 0 : head.left - 1;
   if (head.left > 0) return;
   const recipe = recipeOf(head.recipe);
   if (!recipe) {
@@ -166,7 +171,30 @@ function endOfMinute(
   ctx.emit(dayEvent(state, false));
 }
 
-/** One tick for every seat, in seat order. Never throws. */
+/** The timed part that is not per player: the clock, the mines and belts, the end of a minute. */
+function stepClock(
+  state: State,
+  scratch: Scratch,
+  inputs: readonly TickInput<Controls>[],
+  ctx: RealtimeContext<Event>,
+  repeat = 0,
+): void {
+  state.dayTick += 1;
+  stepFactory(state, scratch, ctx.tick, ctx.emit, repeat);
+  const atMinute = state.dayTick % TICKS_PER_MINUTE === 0;
+  if (atMinute) endOfMinute(state, inputs, ctx);
+  // Every seated player voted to end the day (quota met): the same day-end path, a minute early.
+  if (stepVotes(state, inputs, ctx) && state.phase === "day")
+    endEarly(state, inputs, ctx, atMinute);
+}
+
+/**
+ * One tick for every seat, in seat order, then for every bot. Never throws.
+ *
+ * Walking runs once a tick. The timed part (work jobs, crafts, the factory, the clock, samples)
+ * runs `State.rate` times (cheat, absent = 1, 0 = paused) and stops repeating when the phase
+ * leaves "day". Bots are bodies and workers like seats, but never in the samples or the minute.
+ */
 export function stepRound(
   state: State,
   scratch: Scratch,
@@ -174,41 +202,72 @@ export function stepRound(
   ctx: RealtimeContext<Event>,
 ): void {
   if (state.phase !== "day") return; // controls are ignored and nothing moves
-  state.dayTick += 1;
-  // Every seat's body, in seat order, read live: a player who moved earlier this tick is already there.
-  const bodies = state.seats.map(
+  const rate = Math.max(0, Math.min(TUNING.cheatRateMax, Math.floor(state.rate ?? 1)));
+  const bots = botsOf(state);
+  const seats = state.seats.length;
+  // Every seat's body, in seat order, then every bot's, read live: whoever moved earlier this tick
+  // is already there. This is the order of the snapshot's rows.
+  const bodies: Body[] = state.seats.map(
     (id) => (Object.hasOwn(state.players, id) ? state.players[id] : undefined) ?? FAR,
   );
-  for (const input of inputs) {
-    const p = Object.hasOwn(state.players, input.player) ? state.players[input.player] : undefined;
-    if (!p) continue;
-    const {
-      pose: next,
-      pushes,
-      walked,
-    } = moveStepBodies(state, p, input.controls, bodies, state.seats.indexOf(input.player));
-    if (next.x !== p.x || next.y !== p.y) p.job = null; // any change of position ends the work
-    p.x = next.x;
-    p.y = next.y;
-    p.face = next.face;
-    countWalk(state, input.player, walked);
+  for (const [, bot] of bots) bodies.push(bot);
+  /** The body in row `i` of the snapshot as something that can be shoved. */
+  const shoved = (row: number): (Body & Pick<PlayerState, "job">) | undefined =>
+    row < seats ? state.players[state.seats[row] ?? ""] : bots[row - seats]?.[1];
+
+  const walk = (
+    who: Body & Pick<PlayerState, "job" | "face">,
+    controls: Controls,
+    self: number,
+    mode: MoveMode,
+  ): number => {
+    const { pose: next, pushes, walked } = moveStepBodies(state, who, controls, bodies, self, mode);
+    if (next.x !== who.x || next.y !== who.y) who.job = null; // any change of position ends the work
+    who.x = next.x;
+    who.y = next.y;
+    who.face = next.face;
     for (const push of pushes) {
-      const other = state.players[state.seats[push.seat] ?? ""];
+      const other = shoved(push.seat);
       if (!other) continue;
       const moved = shove(state, other, push.dx, push.dy);
       if (moved.x !== other.x || moved.y !== other.y) other.job = null;
       other.x = moved.x;
       other.y = moved.y;
     }
-    runJob(state, input.player, p, ctx);
-    runCraft(state, input.player, p, ctx);
+    return walked;
+  };
+
+  for (const input of inputs) {
+    const p = Object.hasOwn(state.players, input.player) ? state.players[input.player] : undefined;
+    if (!p) continue;
+    countWalk(
+      state,
+      input.player,
+      walk(p, input.controls, state.seats.indexOf(input.player), modeOf(p)),
+    );
+    if (rate > 0) {
+      runJob(state, input.player, p, ctx);
+      runCraft(state, input.player, p, ctx);
+    }
   }
-  stepFactory(state, scratch, ctx.tick, ctx.emit);
-  const atMinute = state.dayTick % TICKS_PER_MINUTE === 0;
-  if (atMinute) endOfMinute(state, inputs, ctx);
-  // Every seated player voted to end the day (quota met): the same day-end path, a minute early.
-  if (stepVotes(state, inputs, ctx) && state.phase === "day")
-    endEarly(state, inputs, ctx, atMinute);
+  bots.forEach(([id, bot], i) => {
+    walk(bot, bot.controls, seats + i, NORMAL_MODE);
+    if (rate > 0) runJob(state, id, bot, ctx);
+  });
+  if (rate === 0) return; // paused: only walking
+  stepClock(state, scratch, inputs, ctx);
+  for (let again = 1; again < rate && state.phase === "day"; again++) {
+    for (const input of inputs) {
+      const p = Object.hasOwn(state.players, input.player)
+        ? state.players[input.player]
+        : undefined;
+      if (!p) continue;
+      runJob(state, input.player, p, ctx);
+      runCraft(state, input.player, p, ctx);
+    }
+    for (const [id, bot] of bots) runJob(state, id, bot, ctx);
+    stepClock(state, scratch, inputs, ctx, again);
+  }
 }
 
 /** The vote is complete: fold the minute in progress (unless a whole one just closed) and end the day. */

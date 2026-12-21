@@ -1,6 +1,9 @@
 import { TUNING } from "./tuning";
 
-/** Every item of step 1 (step 3 adds more). `mine` is a building carried as an item (d134). */
+/**
+ * Every item of step 1 (step 3 adds more). A building is carried as an item of its own name
+ * (d134): `mine`, `belt`, `chest`, `splitter`, `arm` (the keys of `KINDS`).
+ */
 export const ITEM_IDS = [
   "iron-ore",
   "copper-ore",
@@ -14,6 +17,8 @@ export const ITEM_IDS = [
   "belt",
   "mine",
   "chest",
+  "splitter",
+  "arm",
 ] as const;
 
 export type ItemId = (typeof ITEM_IDS)[number];

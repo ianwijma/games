@@ -46,14 +46,48 @@ export interface PlayerState {
    * outputs of earlier groups; no two neighbours share a recipe.
    */
   craft: CraftGroup[];
+  /**
+   * Cheats (test tools, 1C): absent in normal play. Walking speed times 2 or 3, walking through
+   * terrain, buildings and bodies, crafts that finish on the next tick, placing without using the
+   * item up. Only `tools/host.ts` sets them; the rules read them.
+   */
+  speed?: 2 | 3;
+  ghost?: true;
+  instant?: true;
+  free?: true;
+}
+
+/**
+ * A bot player (test tools, 1C): it lives in `State.bots`, not as a seat. The game's normal step
+ * moves it with its held `controls` and runs its work `job` with the same code as a seat; only
+ * `tools/host.ts` decides what it does (`target`, `wander`, `think`).
+ */
+export interface BotState {
+  x: number;
+  y: number;
+  face: Face;
+  /** Held movement, as a seat's controls. */
+  controls: Controls;
+  inv: Slot[];
+  job: Job | null;
+  /** The ore or tree tile it walks to, or null. */
+  target: { x: number; y: number } | null;
+  /** The way it wanders when nothing is in reach, or null. */
+  wander: Controls | null;
+  /** The tick it thinks again. */
+  think: number;
 }
 
 /** 0 = output towards +x, then clockwise in screen terms (the same turns as `Face`). */
 export type Rot = 0 | 1 | 2 | 3;
 
-export type BuildingKind = "mine" | "belt" | "chest";
+export type BuildingKind = "mine" | "belt" | "chest" | "splitter" | "arm";
 
-/** A mine (2 x 2, `x`, `y` is its top corner), a belt or a chest (1 x 1). */
+/**
+ * A building: `x`, `y` is its anchor tile. A mine is 2 x 2 from its top corner; a splitter is 1 deep
+ * and 2 wide (the anchor and the tile to its right, seen along `rot`); every other kind is 1 x 1
+ * (see `KINDS`).
+ */
 export interface Building {
   id: number;
   kind: BuildingKind;
@@ -70,6 +104,29 @@ export interface Building {
  */
 export interface BeltTile {
   q: [ItemId, number][];
+  /**
+   * The turn. A belt with two or more feeders: the input port tried first (round robin, so no
+   * feeder starves). A splitter: the output port tried first (`ro`). Absent = 0. A splitter
+   * (`delta.split`) holds at most `SPLITTER_SLOTS` items in `q`, front first; each can go on once
+   * it has travelled `NODE_TICKS` (the rate of a belt: 7.5 items a second per lane).
+   */
+  r?: number;
+  /** A splitter only: the input port tried first (`ri`). Absent = 0. */
+  ri?: number;
+}
+
+/** What an arm's swing is doing. */
+export type ArmPhase = 0 | 1 | 2 | 3;
+
+/**
+ * An arm's state (host truth): `i` the item it holds, `p` the phase (0 idle at the back, 1 swinging
+ * out, 2 waiting at the front for the target to take the item, 3 swinging back empty) and `t` the
+ * game ticks into the swing.
+ */
+export interface ArmState {
+  i?: ItemId;
+  p: ArmPhase;
+  t: number;
 }
 
 /** A mine's progress. Host truth. */
@@ -95,6 +152,10 @@ export interface ChunkDelta {
   mine?: Record<string, MineState>;
   /** Tile index -> a chest's slots, `TUNING.chestSlots` of them (host truth). */
   chest?: Record<string, Slot[]>;
+  /** Anchor tile index -> a splitter's items (at most two) and its two turns (host truth). */
+  split?: Record<string, BeltTile>;
+  /** Tile index -> an arm's swing and the item it holds (host truth). */
+  arm?: Record<string, ArmState>;
 }
 
 export type Difficulty = "easy" | "normal" | "hard";
@@ -153,6 +214,10 @@ export interface State {
   votes: PlayerId[];
   /** How many seated players are connected now: the vote needs all of them. Set by the host each tick. */
   voters: number;
+  /** Cheat: ticks of the timed part per tick, 0 (paused), 1 to 10. Absent: 1. */
+  rate?: number;
+  /** Cheat: bot players, ids `bot-1` to `bot-8`. Absent: none. */
+  bots?: Record<string, BotState>;
 }
 
 /** What a finished day leaves in the host's store (d169, d170). A type alias: it must be JSON. */
@@ -230,7 +295,8 @@ export interface Config {
 /**
  * Per player, in seat order: `[x, y, face, job, jobProgress, craftRecipe, craftProgress]`.
  * x and y are in 1/256 tiles; job is 0 none, 1 mine, 2 chop; progress is 0 to 255; craftRecipe is
- * an index into `RECIPE_IDS` or -1 when nothing is queued.
+ * an index into `RECIPE_IDS` or -1 when nothing is queued. `f` is there only when a cheat flag is
+ * set (`FLAG_*`). The rows of bots follow the seats' rows, in id order.
  */
 export type SnapshotRow = [
   x: number,
@@ -240,10 +306,20 @@ export type SnapshotRow = [
   jobProgress: number,
   craftRecipe: number,
   craftProgress: number,
+  f?: number,
 ];
+
+/** Bits of a snapshot row's `f`: the walking speed (x2 or x3), then the other cheat flags. */
+export const FLAG_SPEED2 = 1;
+export const FLAG_SPEED3 = 2;
+export const FLAG_GHOST = 4;
+export const FLAG_INSTANT = 8;
+export const FLAG_FREE = 16;
 
 export interface Snapshot {
   p: SnapshotRow[];
+  /** The cheat time rate, only when it is not 1. */
+  rate?: number;
   /** The money counters, the day, its phase and the whole seconds left of it. */
   money: number;
   earned: number;
@@ -269,12 +345,31 @@ export interface SampleRow {
 
 export type Event =
   | { t: "tile"; k: string; i: number; taken?: number; tree?: 0 | 1 }
+  /** Cheat: a player's flags changed (the page's copy, so its switches show the host's truth). */
+  | {
+      t: "flags";
+      p: PlayerId;
+      speed?: 2 | 3;
+      ghost?: true;
+      instant?: true;
+      free?: true;
+    }
+  /** Cheat: the ore taken in this chunk is given back (its `taken` map is gone). */
+  | { t: "refill"; k: string }
   /** A building was placed (guests keep it for walking and drawing). */
   | { t: "build"; b: Building }
   /** The building with this origin was removed. */
   | { t: "destroy"; x: number; y: number }
-  /** A belt tile's picture: all its items front first, `[item, ticks along the tile]`. */
-  | { t: "belt"; k: string; i: number; q: [ItemId, number][] }
+  /**
+   * A belt tile's picture (also a splitter's): all its items front first,
+   * `[item, ticks along the tile]`, and its turns `r` (and a splitter's `ri`) when not 0.
+   */
+  | { t: "belt"; k: string; i: number; q: [ItemId, number][]; r?: number; ri?: number }
+  /**
+   * An arm's picture: the item it holds (none: absent), its phase and the host tick the phase
+   * began. Sent on every phase change and now and then again (`PICTURE_REFRESH_TICKS`).
+   */
+  | { t: "arm"; k: string; i: number; p: ArmPhase; at: number; item?: ItemId }
   /** A mine's status and the ore it takes. */
   | { t: "mine"; k: string; i: number; status: MineStatus; ore: ItemId }
   /** A chest's status: full when it refuses what is offered (or every slot is a full stack). */
@@ -313,10 +408,13 @@ export interface Scratch {
   /** "status:ore" of each mine. */
   mines: Map<string, string>;
   chests: Map<string, boolean>;
+  /** "phase:item" of each arm. */
+  arms: Map<string, string>;
 }
 
 export const newScratch = (): Scratch => ({
   belts: new Map(),
   mines: new Map(),
   chests: new Map(),
+  arms: new Map(),
 });

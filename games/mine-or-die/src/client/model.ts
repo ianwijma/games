@@ -4,6 +4,7 @@
  * the round, which the events keep current).
  */
 import type { RealtimeFrame, RoundState } from "@games/realtime";
+import { botsOf } from "../bots";
 import type { Slot } from "../items";
 import { POSITION_GRID } from "../move";
 import { seatColour } from "../palette";
@@ -77,6 +78,9 @@ export function mineChanged(frame: Frame, seat: number | null, shown: Mine | nul
   return bucket(progress) !== bucket(shown.progress) || progress >= 1 !== shown.waiting;
 }
 
+/** What the page's copy knows of a seat's player or a bot before a snapshot arrives. */
+type Walker = { x: number; y: number; face: Face };
+
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 
 /** Where a seat is, and what it is doing, in tile units; null when nothing is known yet. */
@@ -103,8 +107,12 @@ export function readPlayers(frame: Frame, mySeat: number | null): ScenePlayer[] 
   const game = frame.game;
   if (!game) return [];
   const out: ScenePlayer[] = [];
-  game.seats.forEach((id, seat) => {
-    const state = Object.hasOwn(game.game.players, id) ? game.game.players[id] : undefined;
+  // The seats, then the bots (cheats): the order of the snapshot's rows.
+  const walkers: { state: Walker | undefined }[] = game.seats.map((id) => ({
+    state: Object.hasOwn(game.game.players, id) ? game.game.players[id] : undefined,
+  }));
+  for (const [, bot] of botsOf(game.game)) walkers.push({ state: bot });
+  walkers.forEach(({ state }, seat) => {
     const pose = rowPose(frame, seat);
     let x = pose?.x ?? state?.x;
     let y = pose?.y ?? state?.y;

@@ -57,6 +57,25 @@ export function slotTap(ui: UiState, slot: number, inv: readonly Slot[]): TapRes
   return { ui: next, send: { type: "move", from, to: slot } };
 }
 
+/** Escape: let go of the held item (nothing is sent). */
+export const letGo = (ui: UiState): UiState => (ui.held === null ? ui : { ...ui, held: null });
+
+/**
+ * An item dragged from one slot onto another: the same `move` as tap-then-tap (merge the same
+ * items, swap different ones). Dropping on its own slot, on an empty source or outside is nothing.
+ */
+export function slotDrop(
+  ui: UiState,
+  from: number,
+  to: number | null,
+  inv: readonly Slot[],
+): TapResult {
+  const next = ui.picked === null ? ui : { ...ui, picked: null };
+  if (to === null || from === to || !inv[from]) return { ui: next };
+  if (from < 0 || from >= SLOTS || to < 0 || to >= SLOTS) return { ui: next };
+  return { ui: next, send: { type: "move", from, to } };
+}
+
 /**
  * Holding is per slot (d155): the held index stays whatever a move, merge or swap puts in the slot,
  * even nothing. Only the highlight of a move's source is let go when its slot has been emptied.
@@ -84,6 +103,8 @@ export const ITEM_NAMES: Record<ItemId, string> = {
   belt: "Belt",
   mine: "Mine",
   chest: "Chest",
+  splitter: "Splitter",
+  arm: "Arm",
 };
 
 /** What a recipe is called in the list: what it makes. */

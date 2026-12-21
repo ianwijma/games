@@ -40,9 +40,21 @@ import { tileAt } from "./world";
 
 // --- a stand-in for the shell's chat -----------------------------------------------------------
 
-const shell = vi.hoisted(() => ({ hook: (_hidden: boolean): void => {} }));
+const shell = vi.hoisted(() => ({
+  hook: (_hidden: boolean): void => {},
+  tools: null as null | {
+    label: "Cheats";
+    open(): void;
+    flag(id: string): boolean;
+    tile: { id: string } | null;
+    tapTile(x: number, y: number): boolean;
+    cancelTile(): void;
+  },
+}));
 vi.mock("@games/react", () => ({
   useHideChat: (hidden: boolean) => shell.hook(hidden),
+  // A release build: no test tools (a test below turns them on).
+  useTestTools: () => shell.tools,
   // The shell's game-over slip, reduced to what the board hands it.
   GameOver: ({
     headline,
@@ -440,6 +452,148 @@ describe("Board: hotbar and sheet (d155)", () => {
     key("Escape");
     expect(host.querySelector(".mod-sheet")).toBeNull();
     expect(m.act).not.toHaveBeenCalled();
+  });
+
+  describe("Escape and drag and drop", () => {
+    const key = (code: string) =>
+      act(() => {
+        window.dispatchEvent(new KeyboardEvent("keydown", { code, bubbles: true }));
+      });
+    const mouse = (
+      target: Element,
+      type: "pointerdown" | "pointermove" | "pointerup",
+      x: number,
+      y: number,
+    ) =>
+      act(() => {
+        target.dispatchEvent(
+          new PointerEvent(type, {
+            pointerId: 5,
+            pointerType: "mouse",
+            button: 0,
+            clientX: x,
+            clientY: y,
+            bubbles: true,
+            cancelable: true,
+          }),
+        );
+      });
+    /** What the pointer is over: the browser's `elementFromPoint`, which jsdom has not. */
+    const over = (el: Element | null) => {
+      document.elementFromPoint = () => el;
+    };
+    afterEach(() => {
+      // biome-ignore lint/performance/noDelete: restores jsdom's lack of the method
+      delete (document as { elementFromPoint?: unknown }).elementFromPoint;
+      vi.useRealTimers();
+    });
+
+    it("Escape closes the sheet first, then lets go of the held item, and never sends", () => {
+      const rig = createRig(1);
+      rig.give(0, "wood", 3);
+      const m = mount(1, { rig });
+      key("Escape");
+      expect(m.act).not.toHaveBeenCalled();
+      click(slot(0));
+      expect(slot(0).getAttribute("aria-pressed")).toBe("true");
+      key("KeyE");
+      key("Escape");
+      expect(host.querySelector(".mod-sheet")).toBeNull();
+      expect(slot(0).getAttribute("aria-pressed")).toBe("true");
+      key("Escape");
+      expect(slot(0).getAttribute("aria-pressed")).toBe("false");
+      expect(m.act).not.toHaveBeenCalled();
+    });
+
+    it("Escape leaves the held item while the chat is open", () => {
+      const rig = createRig(1);
+      rig.give(0, "wood", 3);
+      mount(1, { rig });
+      click(slot(0));
+      const chat = document.createElement("div");
+      chat.className = "chat sheet";
+      document.body.append(chat);
+      key("Escape");
+      expect(slot(0).getAttribute("aria-pressed")).toBe("true");
+      chat.remove();
+      key("Escape");
+      expect(slot(0).getAttribute("aria-pressed")).toBe("false");
+    });
+
+    it("a mouse drag from one slot to another sends one move; its click does not tap", () => {
+      const rig = createRig(1);
+      rig.give(0, "wood", 3);
+      const m = mount(1, { rig });
+      click($(".mod-invbtn"));
+      const a = slot(0);
+      const b = slot(7);
+      mouse(a, "pointerdown", 40, 800);
+      over(b);
+      mouse(a, "pointermove", 60, 700);
+      expect($(".mod-dragghost")).not.toBeNull();
+      expect(b.hasAttribute("data-drop")).toBe(true);
+      mouse(a, "pointerup", 200, 500);
+      click(b);
+      expect(m.act).toHaveBeenCalledTimes(1);
+      expect(m.act).toHaveBeenCalledWith({ type: "move", from: 0, to: 7 });
+      expect(host.querySelector(".mod-dragghost")).toBeNull();
+      expect(b.hasAttribute("data-drop")).toBe(false);
+      expect(slot(0).dataset.picked).toBeUndefined();
+    });
+
+    it("dropping outside the slots cancels", () => {
+      const rig = createRig(1);
+      rig.give(0, "wood", 3);
+      const m = mount(1, { rig });
+      const a = slot(0);
+      mouse(a, "pointerdown", 40, 800);
+      over(document.body);
+      mouse(a, "pointermove", 300, 300);
+      mouse(a, "pointerup", 300, 300);
+      expect(m.act).not.toHaveBeenCalled();
+      expect(host.querySelector(".mod-dragghost")).toBeNull();
+    });
+
+    it("a short tap is still a tap, a few pixels of mouse wobble is not a drag", () => {
+      const rig = createRig(1);
+      rig.give(0, "wood", 3);
+      const m = mount(1, { rig });
+      click($(".mod-invbtn"));
+      const a = slot(0);
+      mouse(a, "pointerdown", 40, 800);
+      mouse(a, "pointermove", 42, 801);
+      mouse(a, "pointerup", 42, 801);
+      click(a);
+      expect(host.querySelector(".mod-dragghost")).toBeNull();
+      expect(a.dataset.picked).toBe("true");
+      expect(m.act).not.toHaveBeenCalled();
+    });
+
+    it("on a phone a press and hold starts the drag, and a quick swipe does not", () => {
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      const rig = createRig(1);
+      rig.give(0, "wood", 3);
+      const m = mount(1, { rig });
+      click($(".mod-invbtn"));
+      const a = slot(0);
+      const b = slot(9);
+      // Moves before the hold is over: a scroll, no drag.
+      pointer(a, "pointerdown", 4, 40, 500);
+      pointer(a, "pointermove", 4, 40, 560);
+      act(() => vi.advanceTimersByTime(HOLD_MS + 10));
+      pointer(a, "pointerup", 4, 40, 560);
+      expect(host.querySelector(".mod-dragghost")).toBeNull();
+      expect(m.act).not.toHaveBeenCalled();
+      // Held still: the drag starts, and the drop moves.
+      pointer(a, "pointerdown", 4, 40, 500);
+      act(() => vi.advanceTimersByTime(HOLD_MS + 10));
+      expect($(".mod-dragghost")).not.toBeNull();
+      over(b);
+      pointer(a, "pointermove", 4, 120, 400);
+      pointer(a, "pointerup", 4, 120, 400);
+      expect(m.act).toHaveBeenCalledTimes(1);
+      expect(m.act).toHaveBeenCalledWith({ type: "move", from: 0, to: 9 });
+    });
   });
 
   it("the crafting view lists every recipe, queues a tap, and shows the queue", () => {
@@ -1178,6 +1332,60 @@ describe("Board: the HUD and the menu (1B)", () => {
     expect(dialog.textContent).toContain("Applies from next day");
   });
 
+  it("a release build has no Cheats row; a test build adds it last, and it closes the menu and opens the panel", () => {
+    mount(1);
+    click($(".mod-menubtn"));
+    expect($(".mod-menu").textContent).not.toContain("Cheats");
+    key("Escape");
+    const open = vi.fn();
+    shell.tools = {
+      label: "Cheats",
+      open,
+      flag: () => false,
+      tile: null,
+      tapTile: () => false,
+      cancelTile: () => {},
+    };
+    try {
+      mount(1);
+      click($(".mod-menubtn"));
+      const rows = [...$(".mod-menu-scroll").children];
+      const last = rows[rows.length - 1] as HTMLElement;
+      expect(last.textContent).toBe("Cheats");
+      click(last);
+      expect(open).toHaveBeenCalledTimes(1);
+      expect(host.querySelector(".mod-menu")).toBeNull();
+    } finally {
+      shell.tools = null;
+    }
+  });
+
+  it("a tile tool takes the next world tap instead of the normal action", () => {
+    const rig = createRig(1);
+    const ore = rig.find((t) => t.ore !== null) as { x: number; y: number };
+    rig.place(0, ore.x + 0.5, ore.y + 1.3);
+    const tapTile = vi.fn(() => true);
+    shell.tools = {
+      label: "Cheats",
+      open: () => {},
+      flag: () => false,
+      tile: { id: "teleport" },
+      tapTile,
+      cancelTile: () => {},
+    };
+    try {
+      const m = mount(1, { rig });
+      const at = screenOf({ x: ore.x + 0.5, y: ore.y + 1.3 }, ore);
+      const canvas = $(".mod-canvas");
+      pointer(canvas, "pointerdown", 1, at.x, at.y);
+      pointer(canvas, "pointerup", 1, at.x + 2, at.y + 1);
+      expect(tapTile).toHaveBeenCalledTimes(1);
+      expect(m.act).not.toHaveBeenCalled();
+    } finally {
+      shell.tools = null;
+    }
+  });
+
   it("a guest does not see World settings in the menu", () => {
     mount(1, { isOwner: false });
     click($(".mod-menubtn"));
@@ -1504,6 +1712,53 @@ describe("Board: building with the ghost (1B, d138, d164)", () => {
     ]);
   });
 
+  it("a line across belts is drawn from the belts carried for the empty tiles only, and says so (d219)", async () => {
+    const rig = createRig(1);
+    const at = standBeforeRun(rig, 4);
+    // Two belts already stand on the 2nd and 3rd tile, pointing the other way.
+    rig.put("belt", at.x + 3, at.y, 1);
+    rig.put("belt", at.x + 4, at.y, 1);
+    rig.give(0, "belt", 2);
+    const m = mount(1, { rig });
+    click(slot(0));
+    m.pump();
+    drag(1, [over(rig, { x: at.x + 2, y: at.y }), over(rig, { x: at.x + 5, y: at.y })]);
+    m.pump();
+    expect($(".mod-confirm").textContent).toBe("Place 2 belts, turn 2");
+    expect($(".mod-confirm").getAttribute("aria-disabled")).toBe("false");
+    await act(async () => {
+      $(".mod-confirm").click();
+    });
+    await act(async () => {});
+    const sent = m.act.mock.calls.map(([a]) => a as { x: number; slot: number });
+    expect(sent.map((a) => a.x)).toEqual([at.x + 2, at.x + 3, at.x + 4, at.x + 5]);
+    // Four places, rot 0 each; the belts in hand are asked for by the two empty tiles only.
+    expect(sent.filter((a) => a.x === at.x + 2 || a.x === at.x + 5).map((a) => a.slot)).toEqual([
+      0, 0,
+    ]);
+  });
+
+  it("a single belt ghost over a belt is green and the button says Turn belt", () => {
+    const rig = createRig(1);
+    const at = standBeforeRun(rig, 1);
+    rig.put("belt", at.x + 2, at.y, 1);
+    rig.give(0, "belt", 1);
+    const m = mount(1, { rig });
+    click(slot(0));
+    m.pump();
+    expect($(".mod-confirm").textContent).toBe("Turn belt");
+    expect($(".mod-confirm").getAttribute("aria-disabled")).toBe("false");
+    click($(".mod-confirm"));
+    expect(m.act).toHaveBeenCalledWith({
+      type: "place",
+      slot: 0,
+      item: "belt",
+      x: at.x + 2,
+      y: at.y,
+      rot: 0,
+    });
+  });
+
   it("a mouse: the ghost follows the pointer, R turns it, a click places it", () => {
     const rig = createRig(1);
     const at = standBeforeRun(rig, 4);
@@ -1568,14 +1823,14 @@ describe("Board: building with the ghost (1B, d138, d164)", () => {
 
   it("a mine over several ores: the ghost shows the default, a row picks another, the place names it", async () => {
     const rig = createRig(1, { seed: 1 });
-    // Seed 1, tile (119, 12): three iron ore tiles and one coal tile under the 2 x 2.
-    rig.place(0, 119.5, 16.5);
+    // Seed 1, tile (50, 46): three iron ore tiles and one coal tile under the 2 x 2.
+    rig.place(0, 50.5, 50.5);
     rig.give(0, "mine", 1);
     const m = mount(1, { rig });
     click(slot(0));
     m.pump();
     const canvas = $(".mod-canvas");
-    const spot = over(rig, { x: 119, y: 12 });
+    const spot = over(rig, { x: 50, y: 46 });
     pointer(canvas, "pointerdown", 4, spot.x, spot.y);
     pointer(canvas, "pointerup", 4, spot.x, spot.y);
     m.pump();
@@ -1592,8 +1847,8 @@ describe("Board: building with the ghost (1B, d138, d164)", () => {
       type: "place",
       slot: 0,
       item: "mine",
-      x: 119,
-      y: 12,
+      x: 50,
+      y: 46,
       rot: 0,
       ore: "coal",
     });
@@ -1723,10 +1978,10 @@ describe("Board: selling and removing (1B)", () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const rig = createRig(1, { seed: 1 });
     // Three iron ore tiles and one coal tile lie under this 2 x 2 in seed 1.
-    rig.place(0, 119.5, 16.5);
-    rig.put("mine", 119, 12, 0);
+    rig.place(0, 50.5, 50.5);
+    rig.put("mine", 50, 46, 0);
     const m = mount(1, { rig });
-    holdOn(rig, { x: 119, y: 12 });
+    holdOn(rig, { x: 50, y: 46 });
     expect(optionLabels()).toEqual(["Grab all items", "Mine: Iron ore▸", "Remove"]);
     expect(host.querySelector(".mod-opts-ores")).toBeNull();
     click(option("Mine: Iron ore"));
@@ -1734,7 +1989,7 @@ describe("Board: selling and removing (1B)", () => {
     expect(rows.map(oreRow)).toEqual(["Iron ore 3", "Coal 1"]);
     expect(rows.map((r) => r.getAttribute("aria-pressed"))).toEqual(["true", "false"]);
     click(rows[1] as HTMLElement);
-    expect(m.act).toHaveBeenCalledWith({ type: "setMineOre", x: 119, y: 12, ore: "coal" });
+    expect(m.act).toHaveBeenCalledWith({ type: "setMineOre", x: 50, y: 46, ore: "coal" });
     expect(host.querySelector(".mod-opts")).toBeNull();
   });
 

@@ -67,6 +67,8 @@ export const TUNING = {
   beltTilesPerSec: 1.875,
   /** Slots in a chest; each holds a stack like an inventory slot. */
   chestSlots: 3,
+  /** Game ticks one swing of an arm takes, out or back: a grab and a drop is one item a second (d207). */
+  armSwingTicks: 15,
   /** The quota of day 1 and its growth a day by difficulty (d90, d102); x100 money scale (d148). */
   quotaDay1: 10_000,
   quotaGrowth: { easy: 0.1, normal: 0.2, hard: 0.3 },
@@ -80,12 +82,28 @@ export const TUNING = {
   /** The most actions or the most hundredths of a tile counted in one minute (bounds the width). */
   actPerMinuteMax: 9999,
   walkPerMinuteMax: 53_499,
+
+  // -- 1C: test tools (cheats). The tool values live in `tools/constants.ts`. -------------------
+  /** The step never repeats its timed part more than this many times a tick (`State.rate`). */
+  cheatRateMax: 10,
+  /** Desktop keys walk at this fraction of full speed; Shift runs at full speed (the stick sets its own). */
+  keyWalkFraction: 0.5,
+  /** The lowest zoom with the "Zoom out" cheat on (the normal lowest is in `geometry.ts`). */
+  cheatZoomMin: 0.2,
 } as const;
 
 /** Ticks an item (or a carried player) takes to cross one belt tile: 30 / 1.875 = 16. */
 export const BELT_TICKS_PER_TILE = TICK_RATE / TUNING.beltTilesPerSec;
 /** The least ticks between two items on a tile, so `beltCap` of them fill it: 16 / 4 = 4. */
 export const BELT_GAP = BELT_TICKS_PER_TILE / TUNING.beltCap;
+/**
+ * Ticks an item stays inside a splitter before it may go on: one belt gap. The splitter holds two
+ * items (`SPLITTER_SLOTS`), so each of its two lanes passes as many items a second as a belt does
+ * (7.5): two belts in and two belts out keep full speed.
+ */
+export const NODE_TICKS = BELT_GAP;
+/** Items a splitter holds at most: one slot per lane. */
+export const SPLITTER_SLOTS = 2;
 
 /** Money, earned and the quota never pass this; it only bounds how wide a number can be. */
 export const MONEY_MAX = Number.MAX_SAFE_INTEGER;
@@ -131,6 +149,15 @@ export const WORLD = {
   patchProbes: 4,
   /** Start area: nothing but ground and no ore or tree within this many tiles of the pit centre. */
   startClear: 12,
+  /**
+   * No water and no mountain within this many tiles of the pit centre (from the 1C play test).
+   * Past it the noise cut-offs ease back to their full values over `startFadeWidth` tiles, so a lake
+   * or a mountain edge fades in instead of being cut by a circle.
+   */
+  startClearRadius: 30,
+  startFadeWidth: 16,
+  /** A regional ore patch needs this many tiles around it with no water and no mountain. */
+  oreClearMargin: 3,
   /** Start supply: every ore and at least `startTrees` trees within this many tiles. */
   startReach: 28,
   startTrees: 20,
@@ -151,4 +178,6 @@ export const RECIPE_SECONDS = {
   belt: 0.5,
   mine: 2,
   chest: 0.5,
+  splitter: 2,
+  arm: 1,
 } as const;

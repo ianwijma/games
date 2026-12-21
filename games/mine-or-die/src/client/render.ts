@@ -6,9 +6,11 @@
  * `draw` also works without a 2D context (tests): it still builds the list of what is on screen,
  * so name labels and tap picking see the same frame.
  */
+import { ARM_FRAMES, armCycle, armFrame, armHand } from "../art/arm";
 import { H } from "../art/draw";
 import { beltPoint, CHEST_TOP } from "../art/factory";
 import { POSE_FRAMES, POSE_IDLE, swingPose, walkPose } from "../art/figure";
+import { ITEM_Z, insideItems, insideSpot, splitterLayout } from "../art/pieces";
 import { BELT_FRAMES, type Sprite, type Sprites, type TreeKind } from "../art/sprites";
 import {
   GROUND_BACK,
@@ -20,10 +22,15 @@ import {
 import type { OreKind } from "../art/things";
 import { GROUND, MOUNTAIN, WATER } from "../gen";
 import type { ItemId } from "../items";
-import { BELT_TICKS_PER_TILE, TUNING } from "../tuning";
+import { tilesOf } from "../kinds";
+import { labels as labelsOf } from "../labels";
+import { BELT_TICKS_PER_TILE, TUNING, WORLD } from "../tuning";
 import type { BuildingKind, Rot } from "../types";
 import { locate, type WorldView } from "../world";
+import type { Caret } from "./carets";
 import { toScreen, toTile, type View } from "./geometry";
+import { drawArmArrow, drawCaret, drawLabelStack, type LabelStack } from "./marks";
+import { perfStats } from "./perfstats";
 import type { Pickable, PickKind } from "./pick";
 import { beltFrom, buildingsIn, NO_PICTURES, type Pictures, pictureKey } from "./scene";
 import { createTileReader, type TileView } from "./terrain";
@@ -37,6 +44,8 @@ export interface GhostDraw {
   from: Rot | null;
   /** Green when it can be built, red when not; null for a pending ghost (neutral). */
   ok: boolean | null;
+  /** A belt over a belt: "turn" points it the new way (marked with an arrow), "same" changes nothing. */
+  over?: "turn" | "same" | null;
   /** A mine's ore as it will be built: the ghost wears its icon and name. */
   ore?: { item: ItemId; name: string };
 }
@@ -49,9 +58,18 @@ export interface Extras {
   ghosts: readonly GhostDraw[];
   /** Seat colours by player id, for the mark on each mine. */
   colourOf(id: string): string | null;
+  /** Test tools: draw the chunk grid (lines every chunk, "cx,cy" labels, changed chunks tinted). */
+  grid?: boolean;
+  /** In and out carets to draw on top of everything: the ghost's, and an open options menu's building's. */
+  carets?: readonly Caret[];
+  /** The host tick now (a fraction is fine) and the cheat time rate, to run the arms' swings. */
+  clock?: { tick: number; rate: number };
 }
 
 export const NO_EXTRAS: Extras = { pictures: NO_PICTURES, ghosts: [], colourOf: () => null };
+const NO_CLOCK = { tick: 0, rate: 1 };
+/** How high an arm stands at most, px: its labels sit above this. */
+const ARM_TOP = 58;
 
 /** A belt's surface moves one tile in this many ms: as fast as it carries items and players (d159). */
 const BELT_LOOP_MS = 1000 / TUNING.beltTilesPerSec;
@@ -239,6 +257,13 @@ interface Item {
   who: number;
 }
 
+/**
+ * How much of the building a ghost shows: half (d213 says about 45%; 50% read better on a phone),
+ * so the ground and the carets show through. The tile tint under it stays, and so does the red one
+ * for a refused spot.
+ */
+export const GHOST_ALPHA = 0.5;
+
 const GHOST_GREEN = "rgba(90, 220, 130, 0.55)";
 const GHOST_RED = "rgba(255, 72, 60, 0.6)";
 const GHOST_NEUTRAL = "rgba(242, 239, 230, 0.22)";
@@ -251,13 +276,19 @@ function drawGhost(
   sprites: Sprites,
   frame: number,
 ): void {
-  const size = g.kind === "mine" ? 2 : 1;
+  // The box around every tile it covers (a mine 2 x 2, a splitter 1 x 2 turned `rot`).
+  const covers = tilesOf(g.kind, g.x, g.y, g.rot);
+  const left = Math.min(...covers.map((t) => t.x));
+  const top = Math.min(...covers.map((t) => t.y));
+  const right = Math.max(...covers.map((t) => t.x)) + 1;
+  const bottom = Math.max(...covers.map((t) => t.y)) + 1;
   const a = toScreen(view, g.x, g.y);
-  const b = toScreen(view, g.x + size, g.y);
-  const d = toScreen(view, g.x + size, g.y + size);
-  const e = toScreen(view, g.x, g.y + size);
+  const b = toScreen(view, right, top);
+  const d = toScreen(view, right, bottom);
+  const e = toScreen(view, left, bottom);
+  const o = toScreen(view, left, top);
   c.beginPath();
-  c.moveTo(a.x, a.y);
+  c.moveTo(o.x, o.y);
   c.lineTo(b.x, b.y);
   c.lineTo(d.x, d.y);
   c.lineTo(e.x, e.y);
@@ -267,16 +298,48 @@ function drawGhost(
   c.lineWidth = 3;
   c.strokeStyle = g.ok === null ? "rgba(242,239,230,0.6)" : g.ok ? "#7ce8a0" : "#ff6a5c";
   c.stroke();
-  c.globalAlpha = g.ok === null ? 0.55 : 0.85;
+  c.globalAlpha = GHOST_ALPHA;
   const parts =
     g.kind === "mine"
       ? [sprites.mine(g.rot)]
       : g.kind === "chest"
         ? [sprites.chest()]
-        : [sprites.beltBase(g.rot, g.from), sprites.beltTop(g.rot, g.from, frame)];
+        : g.kind === "belt"
+          ? [sprites.beltBase(g.rot, g.from), sprites.beltTop(g.rot, g.from, frame)]
+          : g.kind === "splitter"
+            ? []
+            : [sprites.arm(g.rot, 0)];
   for (const s of parts) if (s) putSprite(c, s, a.x, a.y, view.zoom);
+  if (g.kind === "splitter") {
+    // Both bays, each on its own tile, the one behind first.
+    const bays = splitterLayout(g.rot).lanes.map((lane, i) => ({
+      x: g.x + lane.tile.dx,
+      y: g.y + lane.tile.dy,
+      i,
+    }));
+    bays.sort((p, q) => p.x + p.y - (q.x + q.y));
+    for (const bay of bays) {
+      const s = sprites.splitter(g.rot, bay.i);
+      const at = toScreen(view, bay.x, bay.y);
+      if (s) putSprite(c, s, at.x, at.y, view.zoom);
+    }
+  }
   c.globalAlpha = 1;
+  if (g.kind === "arm" && g.ok !== null) drawArmArrow(c, view, g);
+  // A belt over a belt it will turn (d219): the new way as an arrow on top of the old belt.
+  if (g.kind === "belt" && g.over === "turn" && g.ok !== null) drawArmArrow(c, view, g);
   if (g.kind === "mine" && g.ore) drawOreTag(c, view, sprites, g.x + 1, g.y + 1, g.ore);
+}
+
+/**
+ * The depth a player is drawn at. A player stands over the tile they are on: when that tile is part
+ * of a tall building that can be walked on (a chest, a splitter, `blocks: false`), they are drawn
+ * after every part of it (`floor` is the depth of its last part), so they are on top of it and not
+ * a silhouette behind it. Anywhere else it is `x + y`.
+ */
+export function playerDepth(x: number, y: number, floor: number | undefined): number {
+  const k = x + y;
+  return floor === undefined ? k : Math.max(k, floor + 0.001);
 }
 
 /** The ore a mine ghost will take: a dark pill over it with the ore's icon and name. */
@@ -309,46 +372,105 @@ function drawOreTag(
   c.fillText(ore.name, at.x - w / 2 + 29 * z, at.y + 1);
 }
 
-function putSprite(c: CanvasRenderingContext2D, s: Sprite, sx: number, sy: number, zs: number) {
-  c.drawImage(s.canvas, sx - s.ax * zs, sy - s.ay * zs, s.w * zs, s.h * zs);
+/**
+ * The chunk grid (test tools): each visible chunk's outline, its "cx,cy" at the top corner, and a
+ * tint on the chunks the round has changed (they are the ones in `world.chunks`).
+ */
+function drawChunkGrid(c: CanvasRenderingContext2D, world: WorldView, view: View): void {
+  const size = WORLD.chunk;
+  const side = world.settings.side;
+  const corners = [
+    toTile(view, 0, 0),
+    toTile(view, view.w, 0),
+    toTile(view, 0, view.h),
+    toTile(view, view.w, view.h),
+  ];
+  const last = Math.ceil(side / size) - 1;
+  const cx0 = Math.max(0, Math.floor(Math.min(...corners.map((p) => p.x)) / size));
+  const cx1 = Math.min(last, Math.floor(Math.max(...corners.map((p) => p.x)) / size));
+  const cy0 = Math.max(0, Math.floor(Math.min(...corners.map((p) => p.y)) / size));
+  const cy1 = Math.min(last, Math.floor(Math.max(...corners.map((p) => p.y)) / size));
+  c.save();
+  c.lineWidth = 1;
+  c.font = "600 11px ui-monospace, monospace";
+  c.textAlign = "left";
+  c.textBaseline = "top";
+  for (let cy = cy0; cy <= cy1; cy++) {
+    for (let cx = cx0; cx <= cx1; cx++) {
+      const a = toScreen(view, cx * size, cy * size);
+      const b = toScreen(view, (cx + 1) * size, cy * size);
+      const d = toScreen(view, (cx + 1) * size, (cy + 1) * size);
+      const e = toScreen(view, cx * size, (cy + 1) * size);
+      c.beginPath();
+      c.moveTo(a.x, a.y);
+      c.lineTo(b.x, b.y);
+      c.lineTo(d.x, d.y);
+      c.lineTo(e.x, e.y);
+      c.closePath();
+      if (world.chunks[`${cx},${cy}`]) {
+        c.fillStyle = "rgba(255, 211, 106, 0.16)";
+        c.fill();
+      }
+      c.strokeStyle = "rgba(242, 239, 230, 0.55)";
+      c.stroke();
+      c.fillStyle = "rgba(12, 11, 10, 0.75)";
+      const label = `${cx},${cy}`;
+      const w = c.measureText(label).width + 6;
+      c.fillRect(a.x - w / 2, a.y + 2, w, 15);
+      c.fillStyle = "#f2efe6";
+      c.fillText(label, a.x - w / 2 + 3, a.y + 4);
+    }
+  }
+  c.restore();
 }
 
-/** A small mark over a tile: a dot in a player's colour, or a short word on a dark pill. */
-function drawBadge(
+/** The canvas's device pixels per CSS px, set by the renderer: sprites are placed on whole device pixels. */
+let pixelRatio = 1;
+
+/**
+ * Draws a sprite with its edges on whole device pixels, so a sprite is never resampled across a
+ * half pixel and neighbours (rounded by the same rule) still meet.
+ */
+export function putSprite(
+  c: CanvasRenderingContext2D,
+  s: Sprite,
+  sx: number,
+  sy: number,
+  zs: number,
+): void {
+  const r = pixelRatio;
+  const x0 = Math.round((sx - s.ax * zs) * r) / r;
+  const y0 = Math.round((sy - s.ay * zs) * r) / r;
+  const x1 = Math.round((sx - s.ax * zs + s.w * zs) * r) / r;
+  const y1 = Math.round((sy - s.ay * zs + s.h * zs) * r) / r;
+  c.drawImage(s.canvas, x0, y0, x1 - x0, y1 - y0);
+}
+
+/** A dot in a player's colour on a tile corner: whose mine it is. */
+function drawMark(
   c: CanvasRenderingContext2D,
   view: View,
-  b: { x: number; y: number; text: string; colour: string; lift?: number },
+  b: { x: number; y: number; colour: string },
 ): void {
   const at = toScreen(view, b.x, b.y);
-  const z = view.zoom;
-  if (b.text === "") {
-    c.beginPath();
-    c.arc(at.x, at.y, 5 * z, 0, Math.PI * 2);
-    c.fillStyle = b.colour;
-    c.fill();
-    c.lineWidth = 2;
-    c.strokeStyle = "rgba(12,11,10,0.9)";
-    c.stroke();
-    return;
-  }
-  const top = toScreen(view, b.x, b.y, b.lift ?? 74);
-  c.font = `800 ${Math.round(13 * z)}px system-ui, sans-serif`;
-  const w = c.measureText(b.text).width + 14 * z;
-  const h = 20 * z;
-  c.fillStyle = "rgba(12,11,10,0.9)";
   c.beginPath();
-  c.roundRect(top.x - w / 2, top.y - h / 2, w, h, h / 2);
+  c.arc(at.x, at.y, 5 * view.zoom, 0, Math.PI * 2);
+  c.fillStyle = b.colour;
   c.fill();
   c.lineWidth = 2;
-  c.strokeStyle = b.colour;
+  c.strokeStyle = "rgba(12,11,10,0.9)";
   c.stroke();
-  c.fillStyle = b.colour;
-  c.textAlign = "center";
-  c.textBaseline = "middle";
-  c.fillText(b.text, top.x, top.y + 1);
 }
 
-export function createRenderer(canvas: HTMLCanvasElement, sprites: Sprites): Renderer {
+/**
+ * `source` is the sprite cache, or a function that returns the current one (it changes when the
+ * screen's pixel ratio does).
+ */
+export function createRenderer(
+  canvas: HTMLCanvasElement,
+  source: Sprites | (() => Sprites),
+): Renderer {
+  let sprites = typeof source === "function" ? source() : source;
   const ctx = canvas.getContext("2d");
   const reader = createTileReader();
   const tile: TileView = { ground: GROUND, ore: 0, tree: false, stump: false };
@@ -384,17 +506,31 @@ export function createRenderer(canvas: HTMLCanvasElement, sprites: Sprites): Ren
     dpr = typeof window !== "undefined" ? Math.max(1, window.devicePixelRatio || 1) : 1;
     w = Math.max(1, Math.round(box.width));
     h = Math.max(1, Math.round(box.height));
+    pixelRatio = dpr;
     const bw = Math.round(w * dpr);
     const bh = Math.round(h * dpr);
     if (canvas.width !== bw || canvas.height !== bh) {
       canvas.width = bw;
       canvas.height = bh;
     }
+    // A resized canvas starts with default state: sprites are shrunk, so ask for the good filter.
+    if (ctx) {
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = "high";
+    }
     return { w, h };
   };
 
-  const put = (c: CanvasRenderingContext2D, s: Sprite, sx: number, sy: number, zs: number) => {
-    c.drawImage(s.canvas, sx - s.ax * zs, sy - s.ay * zs, s.w * zs, s.h * zs);
+  // Every sprite of the frame goes through here: one integer added for the performance recorder.
+  const put = (
+    c: CanvasRenderingContext2D,
+    s: Sprite,
+    sx: number,
+    sy: number,
+    zs: number,
+  ): void => {
+    perfStats.spritesDrawn++;
+    putSprite(c, s, sx, sy, zs);
   };
 
   function draw(
@@ -405,9 +541,15 @@ export function createRenderer(canvas: HTMLCanvasElement, sprites: Sprites): Ren
     extras: Extras = NO_EXTRAS,
   ): Frame {
     reader.begin(world);
+    if (typeof source === "function") sprites = source();
+    // The window moved to another screen, or the browser zoom changed: the backing store follows.
+    if (typeof window !== "undefined" && Math.max(1, window.devicePixelRatio || 1) !== dpr)
+      resize();
     const z = view.zoom;
     const c = ctx;
     if (c) {
+      c.imageSmoothingEnabled = true;
+      c.imageSmoothingQuality = "high";
       c.setTransform(dpr, 0, 0, dpr, 0, 0);
       c.fillStyle = GROUND_BACK;
       c.fillRect(0, 0, view.w, view.h);
@@ -424,6 +566,10 @@ export function createRenderer(canvas: HTMLCanvasElement, sprites: Sprites): Ren
     const x1 = Math.ceil(Math.max(...corners.map((p) => p.x)));
     const y0 = Math.floor(Math.min(...corners.map((p) => p.y)));
     const y1 = Math.ceil(Math.max(...corners.map((p) => p.y)));
+    perfStats.spritesDrawn = 0;
+    perfStats.tilesDrawn = 0;
+    perfStats.beltItems = 0;
+    perfStats.tilesVisited = (x1 - x0 + 1) * (y1 - y0 + 1);
 
     const items: Item[] = [];
     const add = (
@@ -450,12 +596,7 @@ export function createRenderer(canvas: HTMLCanvasElement, sprites: Sprites): Ren
     const buildings = buildingsIn(world, x0 - 2, y0 - 2, x1 + 1, y1 + 1);
     const covered = new Set<number>();
     for (const b of buildings) {
-      covered.add(b.y * side + b.x);
-      if (b.kind === "mine") {
-        covered.add(b.y * side + b.x + 1);
-        covered.add((b.y + 1) * side + b.x);
-        covered.add((b.y + 1) * side + b.x + 1);
-      }
+      for (const t of tilesOf(b.kind, b.x, b.y, b.rot)) covered.add(t.y * side + t.x);
     }
 
     for (let y = y0; y <= y1; y++) {
@@ -469,6 +610,7 @@ export function createRenderer(canvas: HTMLCanvasElement, sprites: Sprites): Ren
         ) {
           continue;
         }
+        perfStats.tilesDrawn++;
         reader.tile(x, y, tile);
         const g = tile.ground;
         if (g === MOUNTAIN) {
@@ -546,7 +688,12 @@ export function createRenderer(canvas: HTMLCanvasElement, sprites: Sprites): Ren
     // neighbours join cleanly; mines and the items on belts stand up and are sorted with the rest.
     const frame = Math.floor(now / (BELT_LOOP_MS / BELT_FRAMES)) % BELT_FRAMES;
     const belts: { x: number; y: number; k: string; i: number; rot: Rot; from: Rot | null }[] = [];
-    const badges: { x: number; y: number; text: string; colour: string; lift?: number }[] = [];
+    const nodes: { x: number; y: number; k: string; i: number; rot: Rot }[] = [];
+    const marks: { x: number; y: number; colour: string }[] = [];
+    const stacks: LabelStack[] = [];
+    const clock = extras.clock ?? NO_CLOCK;
+    /** Tiles of tall buildings that can be walked on: where a player is drawn over the building. */
+    const walkOn = new Map<number, number>();
     for (const b of buildings) {
       const at = toScreen(view, b.x, b.y);
       if (b.kind === "belt") {
@@ -557,6 +704,58 @@ export function createRenderer(canvas: HTMLCanvasElement, sprites: Sprites): Ren
         belts.push({ x: b.x, y: b.y, k: key, i: index, rot: b.rot, from: beltFrom(world, b) });
         continue;
       }
+      if (b.kind === "splitter") {
+        // 1 x 2: its second lane reaches a tile further, so the margin is wider than a belt's.
+        if (
+          at.x < -110 * z ||
+          at.x > view.w + 110 * z ||
+          at.y < -60 * z ||
+          at.y > view.h + 80 * z
+        ) {
+          continue;
+        }
+        const shadow = sprites.splitterShadow(b.rot);
+        if (c && shadow) put(c, shadow, at.x, at.y, z);
+        const { key, index } = locate(b.x, b.y);
+        nodes.push({ x: b.x, y: b.y, k: key, i: index, rot: b.rot });
+        // One bay per lane tile, each sorted like a 1 x 1 building on its own tile; what the
+        // openings show (the dark inside, then the items) is drawn under the bays.
+        const layout = splitterLayout(b.rot);
+        const depth = layout.lanes.map((lane) => b.x + lane.tile.dx + b.y + lane.tile.dy + 1);
+        const under = Math.min(...depth);
+        for (const lane of layout.lanes) {
+          walkOn.set((b.y + lane.tile.dy) * side + b.x + lane.tile.dx, Math.max(...depth));
+        }
+        layout.lanes.forEach((lane, n) => {
+          const bx = b.x + lane.tile.dx;
+          const by = b.y + lane.tile.dy;
+          add(
+            "item",
+            under - 0.02,
+            0,
+            bx,
+            sprites.splitterInner(b.rot),
+            toScreen(view, bx, by),
+            z,
+            false,
+            bx,
+            by,
+          );
+          add(
+            "splitter",
+            depth[n] as number,
+            1,
+            bx,
+            sprites.splitter(b.rot, n),
+            toScreen(view, bx, by),
+            z,
+            true,
+            bx,
+            by,
+          );
+        });
+        continue;
+      }
       if (b.kind === "chest") {
         if (at.x < -60 * z || at.x > view.w + 60 * z || at.y < -70 * z || at.y > view.h + 60 * z) {
           continue;
@@ -565,14 +764,52 @@ export function createRenderer(canvas: HTMLCanvasElement, sprites: Sprites): Ren
         if (c && shadow) put(c, shadow, at.x, at.y, z);
         const { key, index } = locate(b.x, b.y);
         add("chest", b.x + b.y + 1, 1, b.x, sprites.chest(), at, z, true, b.x, b.y);
-        if (extras.pictures.chests.get(pictureKey(key, index)) === true) {
-          badges.push({
-            x: b.x + 0.5,
-            y: b.y + 0.5,
-            text: "Full",
-            colour: "#ffd36a",
-            lift: CHEST_TOP + 14,
-          });
+        walkOn.set(b.y * side + b.x, b.x + b.y + 1);
+        const text = labelsOf(world, b, {
+          chestFull: extras.pictures.chests.get(pictureKey(key, index)),
+        });
+        if (text.length > 0) {
+          stacks.push({ x: b.x + 0.5, y: b.y + 0.5, lift: CHEST_TOP + 14, labels: text });
+        }
+        continue;
+      }
+      if (b.kind === "arm") {
+        if (at.x < -90 * z || at.x > view.w + 90 * z || at.y < -50 * z || at.y > view.h + 140 * z) {
+          continue;
+        }
+        const { key, index } = locate(b.x, b.y);
+        // The host's last picture says where the swing is; a host's own page may have no event yet.
+        const pic = extras.pictures.arms.get(pictureKey(key, index));
+        const rec = world.chunks[key]?.arm?.[index];
+        const held = pic ? pic.item : (rec?.i ?? null);
+        const s = armCycle(
+          pic?.p ?? rec?.p ?? 0,
+          pic?.at ?? clock.tick - (rec?.t ?? 0),
+          clock.tick,
+          clock.rate,
+          TUNING.armSwingTicks,
+        );
+        const f = armFrame(s);
+        const k = b.x + b.y + 1;
+        add("arm", k, 1, b.x, sprites.arm(b.rot, f), at, z, true, b.x, b.y);
+        if (held) {
+          const hand = armHand(b.rot, f / ARM_FRAMES);
+          add(
+            "item",
+            k,
+            2,
+            b.x,
+            sprites.heldItem(held),
+            toScreen(view, b.x + hand[0], b.y + hand[1], hand[2]),
+            z,
+            false,
+            b.x,
+            b.y,
+          );
+        }
+        const text = labelsOf(world, b);
+        if (text.length > 0) {
+          stacks.push({ x: b.x + 0.5, y: b.y + 0.5, lift: ARM_TOP + 12, labels: text });
         }
         continue;
       }
@@ -585,15 +822,9 @@ export function createRenderer(canvas: HTMLCanvasElement, sprites: Sprites): Ren
       const status = extras.pictures.mines.get(pictureKey(key, index));
       add("mine", b.x + b.y + 2, 1, b.x, sprites.mine(b.rot), at, z, true, b.x, b.y);
       const mark = extras.colourOf(b.by);
-      if (mark) badges.push({ x: b.x + 2, y: b.y + 2, text: "", colour: mark });
-      if (status === "waiting" || status === "empty") {
-        badges.push({
-          x: b.x + 1,
-          y: b.y + 1,
-          text: status === "empty" ? "Empty" : "Full",
-          colour: status === "empty" ? "#9a948a" : "#ffd36a",
-        });
-      }
+      if (mark) marks.push({ x: b.x + 2, y: b.y + 2, colour: mark });
+      const text = labelsOf(world, b, { mine: status });
+      if (text.length > 0) stacks.push({ x: b.x + 1, y: b.y + 1, lift: 74, labels: text });
     }
     if (c) {
       for (const t of belts) {
@@ -614,9 +845,41 @@ export function createRenderer(canvas: HTMLCanvasElement, sprites: Sprites): Ren
     // Every item of every belt, where the simulation has it between two steps (it glides at the
     // belt's speed); on a turn it follows the belt's arc.
     const sim = extras.pictures.belts;
+    // A splitter holds up to two items, each in the lane it really is in and how far along the
+    // splitter it is. They ride under the bays, so the housing hides them except in its openings.
+    for (const t of nodes) {
+      const q = sim.tile(t.k, t.i);
+      if (!q) continue;
+      const layout = splitterLayout(t.rot);
+      const under =
+        Math.min(...layout.lanes.map((l) => t.x + l.tile.dx + t.y + l.tile.dy + 1)) - 0.01;
+      const inside = insideItems(
+        q.map((x) => [x[0], sim.drawPos(x)] as const),
+        sim.lanes(t.k, t.i),
+      );
+      perfStats.beltItems += inside.length;
+      for (const e of inside) {
+        const spot = insideSpot(t.rot, e);
+        const px = t.x + spot.x;
+        const py = t.y + spot.y;
+        add(
+          "item",
+          under,
+          0,
+          px,
+          sprites.beltItem(e.item),
+          toScreen(view, px, py, ITEM_Z),
+          z,
+          false,
+          t.x,
+          t.y,
+        );
+      }
+    }
     for (const t of belts) {
       const q = sim.tile(t.k, t.i);
       if (!q) continue;
+      perfStats.beltItems += q.length;
       for (let n = 0; n < q.length; n++) {
         const e = q[n] as (typeof q)[number];
         const s = sprites.beltItem(e[0]);
@@ -695,7 +958,7 @@ export function createRenderer(canvas: HTMLCanvasElement, sprites: Sprites): Ren
       const p = players[i] as ScenePlayer;
       add(
         "player",
-        p.x + p.y,
+        playerDepth(p.x, p.y, walkOn.get(Math.floor(p.y) * side + Math.floor(p.x))),
         1,
         p.x,
         sprites.figure(p.colour, p.face, poses[i] as number),
@@ -761,7 +1024,10 @@ export function createRenderer(canvas: HTMLCanvasElement, sprites: Sprites): Ren
 
     if (c) {
       for (const g of extras.ghosts) drawGhost(c, g, view, sprites, frame);
-      for (const b of badges) drawBadge(c, view, b);
+      for (const m of marks) drawMark(c, view, m);
+      for (const s of stacks) drawLabelStack(c, view, s);
+      for (const caret of extras.carets ?? []) drawCaret(c, view, caret);
+      if (extras.grid) drawChunkGrid(c, world, view);
     }
 
     const labels: Label[] = [];
@@ -787,6 +1053,8 @@ export function createRenderer(canvas: HTMLCanvasElement, sprites: Sprites): Ren
         hidden,
       });
     }
+    perfStats.buildings = buildings.length;
+    perfStats.labels = stacks.length + labels.length;
     return { labels };
   }
 
@@ -813,6 +1081,7 @@ export function createRenderer(canvas: HTMLCanvasElement, sprites: Sprites): Ren
     if (scratch.height < ph) scratch.height = ph;
     const s = scratch.getContext("2d");
     if (!s) return;
+    s.imageSmoothingQuality = "high";
     s.globalCompositeOperation = "source-over";
     s.setTransform(1, 0, 0, 1, 0, 0);
     s.clearRect(0, 0, scratch.width, scratch.height);

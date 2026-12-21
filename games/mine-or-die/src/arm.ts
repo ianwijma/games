@@ -1,0 +1,177 @@
+/**
+ * The arm and what it takes from and puts into (spec 1C "Arm and inventory intake", d207, d208).
+ *
+ * Two generic rules say what a neighbouring building offers and takes, so a future machine with an
+ * inventory gets both for free:
+ *  - `takeOne(state, x, y)`: one item out of the building covering a tile: a belt's front item (only
+ *    when it may move on), a splitter's front item (any time), or the first filled stack of a
+ *    building with an inventory (the chest now). A mine, an arm, the pit or open ground gives nothing.
+ *  - `putOne(state, x, y, item, fx, fy)`: one item into the building covering a tile, coming from the
+ *    tile (fx, fy): any building with an inventory that has room, or a belt piece through one of its
+ *    input sides. The pit, an arm, a mine and open ground take nothing.
+ *
+ * An arm's cycle (`delta.arm`): idle at the back (phase 0), grabs one item and swings out for
+ * `armSwingTicks` (1), waits at the front until the target takes the item (2), drops it and swings
+ * back empty for `armSwingTicks` (3). At best one item per `2 * armSwingTicks`.
+ */
+import { canEnterKind, enter, frontAtEnd } from "./beltflow";
+import { putInChest } from "./contents";
+import type { ItemId, Slot } from "./items";
+import { inPort, KINDS, outSource, outTile, recordOf, sideTile } from "./kinds";
+import { TUNING } from "./tuning";
+import type { ArmState, BeltTile, Building, State } from "./types";
+import { buildingAt, locate, type WorldView } from "./world";
+
+/** One item out of the building covering (x, y), or null. */
+export function takeOne(state: State, x: number, y: number): ItemId | null {
+  const b = buildingAt(state, x, y);
+  if (!b) return null;
+  const info = KINDS[b.kind];
+  const { key, index } = locate(b.x, b.y);
+  const rec = recordOf(state.chunks[key], b.kind)?.[index];
+  if (!rec) return null;
+  if (info.piece) {
+    const q = (rec as BeltTile).q;
+    if (q.length === 0) return null;
+    if (b.kind === "belt" && !frontAtEnd(q)) return null;
+    return (q.shift() as [ItemId, number])[0];
+  }
+  if (info.inventory) {
+    const slots = rec as Slot[];
+    const at = slots.findIndex((s) => s !== null);
+    const slot = slots[at];
+    if (!slot) return null;
+    slots[at] = slot.n > 1 ? { item: slot.item, n: slot.n - 1 } : null;
+    return slot.item;
+  }
+  return null;
+}
+
+/** What `putOne` did: took the item, was full (an inventory without room), or cannot take it at all. */
+export type PutResult = "ok" | "full" | "no";
+
+/** One item into the building covering (x, y), from the tile (fx, fy). */
+export function putOne(
+  state: State,
+  x: number,
+  y: number,
+  item: ItemId,
+  fx: number,
+  fy: number,
+): PutResult {
+  const b = buildingAt(state, x, y);
+  if (!b) return "no";
+  const info = KINDS[b.kind];
+  const { key, index } = locate(b.x, b.y);
+  const rec = recordOf(state.chunks[key], b.kind)?.[index];
+  if (!rec) return "no";
+  if (info.piece) {
+    if (inPort(b, fx, fy) < 0) return "no";
+    const q = (rec as BeltTile).q;
+    if (!canEnterKind(q, b.kind)) return "full";
+    enter(q, item);
+    return "ok";
+  }
+  if (info.inventory) return putInChest(rec as Slot[], item) ? "ok" : "full";
+  return "no";
+}
+
+/**
+ * True when the building's output tile holds something that could ever take what it puts out: a
+ * belt piece through an input side, or a building with an inventory. One derived rule, read the
+ * same by the host and the page from the buildings on the map. Buildings without an output of
+ * their own (belts, chests) are always valid.
+ */
+export function outputValid(world: WorldView, b: Building): boolean {
+  const info = KINDS[b.kind];
+  if (!info.machine) return true;
+  return info.outs.some((_, port) => {
+    const to = outTile(b, port);
+    const from = outSource(b, port);
+    const target = buildingAt(world, to.x, to.y);
+    if (!target) return false;
+    const t = KINDS[target.kind];
+    if (t.inventory) return true;
+    return t.piece === true && inPort(target, from.x, from.y) >= 0;
+  });
+}
+
+/** The "No valid output" label text. */
+export const NO_OUTPUT = "No valid output";
+
+/**
+ * The belt piece an arm waiting at the front offers its item to, with the input port it comes in
+ * by, or null (the arm holds, or its target is not a belt piece).
+ */
+export function armOffer(
+  state: State,
+  b: Building,
+  arm: ArmState,
+): { target: Building; port: number } | null {
+  if (arm.p !== 2 || arm.i === undefined) return null;
+  const front = sideTile(b, "front");
+  const target = buildingAt(state, front.x, front.y);
+  if (!target || !KINDS[target.kind].piece) return null;
+  const port = inPort(target, b.x, b.y);
+  return port < 0 ? null : { target, port };
+}
+
+/** One arm's tick. Returns the id of a chest that refused the item, or null. */
+export function stepArm(state: State, b: Building, arm: ArmState): { refused: string | null } {
+  const swing = TUNING.armSwingTicks;
+  const here = { x: b.x, y: b.y };
+  const front = sideTile(b, "front");
+  const back = sideTile(b, "back");
+  let refused: string | null = null;
+  // An item lost under it (a grab, a removal in reach) leaves the arm idle.
+  if (arm.i === undefined && (arm.p === 1 || arm.p === 2)) {
+    arm.p = 0;
+    arm.t = 0;
+  }
+  if (arm.p === 3) {
+    arm.t += 1;
+    if (arm.t >= swing) {
+      arm.p = 0;
+      arm.t = 0;
+    }
+  }
+  if (arm.p === 0) {
+    if (arm.i === undefined) {
+      const item = takeOne(state, back.x, back.y);
+      if (item !== null) {
+        arm.i = item;
+        arm.p = 1;
+        arm.t = 0;
+      }
+    } else {
+      arm.p = 1;
+      arm.t = 0;
+    }
+    return { refused };
+  }
+  if (arm.p === 1) {
+    arm.t += 1;
+    if (arm.t >= swing) {
+      arm.p = 2;
+      arm.t = 0;
+    }
+  }
+  // A belt piece in front takes the item by pulling it (`armOffer`), taking its turn among the
+  // piece's feeders; anything else (an inventory) is put into straight away.
+  const ahead = buildingAt(state, front.x, front.y);
+  if (arm.p === 2 && arm.i !== undefined && !(ahead && KINDS[ahead.kind].piece)) {
+    const put = putOne(state, front.x, front.y, arm.i, here.x, here.y);
+    if (put === "ok") {
+      delete arm.i;
+      arm.p = 3;
+      arm.t = 0;
+    } else if (put === "full") {
+      const target = buildingAt(state, front.x, front.y);
+      if (target?.kind === "chest") {
+        const at = locate(target.x, target.y);
+        refused = `${at.key}:${at.index}`;
+      }
+    }
+  }
+  return { refused };
+}

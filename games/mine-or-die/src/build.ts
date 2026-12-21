@@ -9,13 +9,12 @@ import { emitPicture, footprint } from "./factory";
 import { GROUND, pitCentre } from "./gen";
 import { addItem, canTake } from "./inventory";
 import type { ItemId } from "./items";
+import { HOLD_MAPS, isKind, KINDS } from "./kinds";
 import { type Add, worldFull } from "./limit";
 import { M } from "./messages";
 import { TUNING } from "./tuning";
 import type { Action, Building, BuildingKind, Event, PlayerState, Scratch, State } from "./types";
 import { buildingAt, defaultOre, deltaOf, inMap, isPit, locate, oresUnder, tileAt } from "./world";
-
-const BUILDING_ITEMS: Record<string, BuildingKind> = { belt: "belt", mine: "mine", chest: "chest" };
 
 const near = (p: PlayerState, x: number, y: number, reach: number): boolean => {
   const dx = x + 0.5 - p.x;
@@ -25,11 +24,32 @@ const near = (p: PlayerState, x: number, y: number, reach: number): boolean => {
 
 /** True when a player's box (half `playerHalf`) overlaps tile (x, y). */
 const standsOn = (state: State, x: number, y: number): boolean =>
-  Object.values(state.players).some(
+  [...Object.values(state.players), ...Object.values(state.bots ?? {})].some(
     (p) =>
       Math.abs(p.x - (x + 0.5)) < 0.5 + TUNING.playerHalf &&
       Math.abs(p.y - (y + 0.5)) < 0.5 + TUNING.playerHalf,
   );
+
+/**
+ * A belt placed onto a belt turns it to the new way (d219). The belt keeps its id, its builder and
+ * its items (an item's place on the tile is ticks travelled, the same on any shape), and nothing is
+ * taken from the inventory. The same way is accepted and changes nothing. The turn counts as a
+ * placement and tells guests with the `build` event, which carries the building as it now is.
+ */
+function turnBelt(
+  state: State,
+  actor: PlayerId,
+  p: PlayerState,
+  b: Building,
+  a: Extract<Action, { type: "place" }>,
+  ctx: ActionContext<Event>,
+): void {
+  if (!near(p, a.x, a.y, TUNING.buildReachTiles)) throw new GameError(M.tooFar);
+  if (b.rot === a.rot) return;
+  b.rot = a.rot;
+  countAction(state, actor);
+  ctx.emit({ t: "build", b: { ...b } });
+}
 
 export function place(
   state: State,
@@ -39,12 +59,21 @@ export function place(
   ctx: ActionContext<Event>,
   scratch: Scratch,
 ): void {
+  // A belt onto a belt turns that belt (d219): no belt is used, so the slot does not matter.
+  if (a.item === "belt") {
+    const there = buildingAt(state, a.x, a.y);
+    if (there?.kind === "belt") {
+      turnBelt(state, actor, p, there, a, ctx);
+      return;
+    }
+  }
   const slot = Number.isInteger(a.slot) ? p.inv[a.slot] : undefined;
   if (!slot) throw new GameError(M.nothingInSlot);
-  const kind = Object.hasOwn(BUILDING_ITEMS, slot.item) ? BUILDING_ITEMS[slot.item] : undefined;
+  // A building is carried as an item of its own name (the keys of `KINDS`).
+  const kind: BuildingKind | undefined = isKind(slot.item) ? slot.item : undefined;
   if (!kind) throw new GameError(M.notABuilding);
   if (kind !== a.item) throw new GameError(M.slotChanged);
-  const tiles = footprint(kind, a.x, a.y);
+  const tiles = footprint(kind, a.x, a.y, a.rot);
   // Reach first: a far-away tile never makes the host build its chunk.
   for (const t of tiles) {
     if (!near(p, t.x, t.y, TUNING.buildReachTiles)) throw new GameError(M.tooFar);
@@ -60,8 +89,11 @@ export function place(
   }
   // A mine takes one kind of ore: the one asked for, or the kind under most of its tiles.
   let mineOre: ItemId | null = null;
+  // A building that blocks walking is not put on someone (mine, arm).
+  if (KINDS[kind].blocks && tiles.some((t) => standsOn(state, t.x, t.y))) {
+    throw new GameError(M.playerInTheWay);
+  }
   if (kind === "mine") {
-    if (tiles.some((t) => standsOn(state, t.x, t.y))) throw new GameError(M.playerInTheWay);
     if (!ore) throw new GameError(M.needsOre);
     mineOre = a.ore ?? defaultOre(state, a.x, a.y);
     if (!mineOre || !oresUnder(state, a.x, a.y).some((o) => o.item === mineOre)) {
@@ -72,7 +104,7 @@ export function place(
   const origin = locate(a.x, a.y);
   const adds: Add[] = [
     { key: origin.key, map: "b", index: origin.index, kind },
-    { key: origin.key, map: kind, index: origin.index },
+    { key: origin.key, map: KINDS[kind].holds, index: origin.index },
   ];
   const fresh: { x: number; y: number }[] = [];
   if (kind === "mine") {
@@ -97,6 +129,14 @@ export function place(
     const belts = delta.belt ?? {};
     delta.belt = belts;
     belts[origin.index] = { q: [] };
+  } else if (kind === "splitter") {
+    const pieces = delta.split ?? {};
+    delta.split = pieces;
+    pieces[origin.index] = { q: [] };
+  } else if (kind === "arm") {
+    const armed = delta.arm ?? {};
+    delta.arm = armed;
+    armed[origin.index] = { p: 0, t: 0 };
   } else if (kind === "chest") {
     const chests = delta.chest ?? {};
     delta.chest = chests;
@@ -114,7 +154,8 @@ export function place(
       ctx.emit({ t: "tile", k: at.key, i: at.index, taken: 0 });
     }
   }
-  p.inv[a.slot] = slot.n <= 1 ? null : { item: slot.item, n: slot.n - 1 };
+  // Cheat `free`: the item in hand is not used up.
+  if (!p.free) p.inv[a.slot] = slot.n <= 1 ? null : { item: slot.item, n: slot.n - 1 };
   countAction(state, actor);
   emitInventory(actor, p, ctx.emit);
   ctx.emit({ t: "build", b: { ...b } });
@@ -143,14 +184,13 @@ export function remove(
   for (const h of held) addItem(p.inv, h.item, h.n);
   if (delta) {
     delete delta.b?.[index];
-    delete delta.belt?.[index];
-    delete delta.mine?.[index];
-    delete delta.chest?.[index];
+    for (const map of HOLD_MAPS) delete delta[map]?.[index];
     pruneChunk(state, key);
   }
   scratch.belts.delete(`${key}:${index}`);
   scratch.mines.delete(`${key}:${index}`);
   scratch.chests.delete(`${key}:${index}`);
+  scratch.arms.delete(`${key}:${index}`);
   countAction(state, actor);
   emitInventory(actor, p, ctx.emit);
   ctx.emit({ t: "destroy", x: b.x, y: b.y });

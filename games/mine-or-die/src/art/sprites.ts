@@ -8,6 +8,7 @@
  * Without a 2D canvas (tests, very old browsers) every getter answers null and nothing is drawn.
  */
 import type { ItemId } from "../items";
+import { ARM_FRAMES, drawArm } from "./arm";
 import { type Ctx, lighten } from "./draw";
 import {
   drawBeltBase,
@@ -20,6 +21,7 @@ import {
 } from "./factory";
 import { drawFigure, POSE_COUNT } from "./figure";
 import { drawItem } from "./icons";
+import { drawSplitterBay, drawSplitterInner, drawSplitterShadow } from "./pieces";
 import {
   drawGround,
   drawRockCap,
@@ -95,12 +97,32 @@ export interface Sprites {
   beltTop(dir: number, from: number | null, frame: number): Sprite | null;
   /** An item riding a belt, anchored on the spot of the belt where it lies. */
   beltItem(item: ItemId): Sprite | null;
+  /** An item in an arm's hand (no plate under it), anchored on its foot. */
+  heldItem(item: ItemId): Sprite | null;
+  /**
+   * One bay of a splitter for a `rot` 0..3: `lane` 0 is the anchor's tile, 1 the second. A bay stands
+   * on one tile and is anchored on that tile's north corner, so it sorts like a 1 x 1 building; the
+   * openings are cut out of it.
+   */
+  splitter(rot: number, lane: number): Sprite | null;
+  /** The dark inside seen through a bay's openings, anchored like the bay; drawn under the items inside. */
+  splitterInner(rot: number): Sprite | null;
+  /** The splitter's shadow over both tiles, anchored on the anchor tile's north corner. */
+  splitterShadow(rot: number): Sprite | null;
+  /**
+   * An arm for a `rot` 0..3 at `frame` 0..`ARM_FRAMES` of its swing (0 idle at the back, half way
+   * waiting at the front), anchored on its tile's north corner. The item in its hand is not in it.
+   */
+  arm(rot: number, frame: number): Sprite | null;
 }
 
 /** Frames of the belt surface animation. */
 export const BELT_FRAMES = 8;
 
 const canvasOk = (): boolean => typeof document !== "undefined";
+
+/** How many sprite bitmaps this page has made and their size (4 bytes a pixel); read by the perf recorder. */
+export const spriteStats = { made: 0, bytes: 0 };
 
 function makeSprite(
   w: number,
@@ -116,6 +138,8 @@ function makeSprite(
   canvas.height = Math.ceil(h * scale);
   const c = canvas.getContext("2d");
   if (!c) return null;
+  spriteStats.made++;
+  spriteStats.bytes += canvas.width * canvas.height * 4;
   c.setTransform(scale, 0, 0, scale, ax * scale, ay * scale);
   c.miterLimit = 4;
   draw(c);
@@ -157,10 +181,33 @@ class Lru<K, V> {
   }
 }
 
+/** The closest the camera gets (`ZOOM_MAX` in `client/geometry.ts`; art does not import the client). */
+const SPRITE_ZOOM_MAX = 2;
+/** Most bitmap px per sprite unit: a 3x phone at full zoom would want 6, which is not worth the memory. */
+export const SPRITE_SCALE_MAX = 4;
+/** Big mountain sprites are capped lower, so a sharp phone does not hold hundreds of megabytes. */
+export const ROCK_SCALE_MAX = 3;
+
+/**
+ * Bitmap px per sprite unit: what the closest zoom needs on this screen (`devicePixelRatio` x zoom,
+ * rounded up so it is never upscaled), capped. Fixed per screen, so zooming never rebuilds a cache;
+ * the wanted size is always at or below it and is drawn by downscaling.
+ */
+export function spriteScale(devicePixelRatio: number, zoomMax: number = SPRITE_ZOOM_MAX): number {
+  const want = (Number.isFinite(devicePixelRatio) ? devicePixelRatio : 1) * zoomMax;
+  // The small epsilon keeps 1.5 x 2 = 3.0000000000000004 style float noise from costing a level.
+  return Math.min(SPRITE_SCALE_MAX, Math.max(1, Math.ceil(want - 1e-6)));
+}
+
+/** The icon's bitmap scale: it is drawn at most 36 CSS px for a 48 unit box, so `dpr` is plenty. */
+export function iconScale(devicePixelRatio: number): number {
+  const dpr = Number.isFinite(devicePixelRatio) ? devicePixelRatio : 1;
+  return Math.min(SPRITE_SCALE_MAX, Math.max(2, Math.ceil(dpr - 1e-6)));
+}
+
 export function createSprites(devicePixelRatio = 1): Sprites {
-  const scale = Math.min(3, Math.max(1, Math.ceil(devicePixelRatio)));
-  /** Big mountain sprites are capped, so a 3x phone does not hold hundreds of megabytes. */
-  const rockScale = Math.min(2, scale);
+  const scale = spriteScale(devicePixelRatio);
+  const rockScale = Math.min(ROCK_SCALE_MAX, scale);
   const once = new Map<string, Sprite | null>();
   const cached = (key: string, make: () => Sprite | null): Sprite | null => {
     if (!once.has(key)) once.set(key, make());
@@ -288,6 +335,38 @@ export function createSprites(devicePixelRatio = 1): Sprites {
       cached(`belt-item:${item}`, () =>
         makeSprite(32, 32, 16, 26, scale, (c) => drawBeltItemBody(c, item)),
       ),
+    heldItem: (item) =>
+      cached(`held-item:${item}`, () =>
+        makeSprite(32, 32, 16, 26, scale, (c) => {
+          c.scale(0.72, 0.72);
+          drawItem(c, item);
+        }),
+      ),
+    splitter: (rot, lane) => {
+      const k = ((rot % 4) + 4) % 4;
+      const l = lane === 0 ? 0 : 1;
+      return cached(`splitter:${k}:${l}`, () =>
+        makeSprite(64, 72, 32, 42, scale, (c) => drawSplitterBay(c, k, l)),
+      );
+    },
+    splitterInner: (rot) => {
+      const k = ((rot % 4) + 4) % 4;
+      return cached(`splitter-inner:${k}`, () =>
+        makeSprite(64, 72, 32, 42, scale, (c) => drawSplitterInner(c, k)),
+      );
+    },
+    splitterShadow: (rot) => {
+      const k = ((rot % 4) + 4) % 4;
+      return cached(`splitter-shadow:${k}`, () =>
+        makeSprite(150, 74, 60, 18, scale, (c) => drawSplitterShadow(c, k)),
+      );
+    },
+    arm: (rot, frame) => {
+      const k = ((rot % 4) + 4) % 4;
+      return cached(`arm:${k}:${frame}`, () =>
+        makeSprite(130, 130, 65, 90, scale, (c) => drawArm(c, k, frame / ARM_FRAMES)),
+      );
+    },
     figure,
     outline: (colour, face, pose) => {
       const t = figureTable(outlineSprites, colour);
@@ -303,7 +382,7 @@ export function createSprites(devicePixelRatio = 1): Sprites {
     iconUrl(item) {
       if (icons.has(item)) return icons.get(item) ?? null;
       let url: string | null = null;
-      const s = makeSprite(48, 48, 24, 40, 2, (c) => drawItem(c, item));
+      const s = makeSprite(48, 48, 24, 40, iconScale(devicePixelRatio), (c) => drawItem(c, item));
       if (s) {
         try {
           url = centred(s.canvas).toDataURL("image/png");

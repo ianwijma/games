@@ -30,7 +30,17 @@ export const game = defineRealtimeGame<State, Controls, Action, Config, Snapshot
   // 8: `place` names the building kind it expects (`item`); a changed slot is refused.
   // 9: the 1B feedback round: the end-day vote (`votes`, `voteEndDay`), gear costs one plate, belt
   //    items glide, chests, `grab`, `setMineOre` (a mine takes one ore kind), craft `gain` popups.
-  version: 9,
+  // 10: test tools (1C): State `rate` and `bots`, per-player cheat flags, snapshot `rate` and the
+  //    rows' `f` flags and bot rows, the `refill` event. Also 1C: splitter, combiner and arm
+  //    (`KINDS`; chunk records `split` and `arm`, a belt's turn `r`, the `arm` event, `belt` events
+  //    with `r`), inventories take items only through arms, a mine outputs only onto a belt piece
+  //    or a chest.
+  // 11: the splitter is one 1 x 2 building (two lanes, four turns, two items inside, its turns `r`
+  //    and `ri`) and replaces the 1x1 splitter and the combiner; its recipe changed.
+  // 12: the map generator (GENERATOR_VERSION 2): no water or mountain within 50 tiles of the pit
+  //    centre, and ore patches only on open land with a clear margin. Same seed, other world.
+  // 13: the start clear radius is 30 tiles, down from 50 (GENERATOR_VERSION 3). Other worlds.
+  version: 13,
   minPlayers: 1,
   maxPlayers: 4,
   defaultConfig: normaliseConfig(undefined),

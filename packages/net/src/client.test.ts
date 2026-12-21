@@ -283,6 +283,35 @@ describe("RoomClient", () => {
     c.close();
   });
 
+  it("rtt() is null before the first pong and the round trip after", async () => {
+    const clock = createFakeClock(1_000);
+    const hub = new Hub({ clock: createFakeClock(50_000) });
+    const queue: (() => void)[] = [];
+    const c = new RoomClient({
+      // Every hop takes 10 ms on the client clock.
+      transport: localTransport(hub, {
+        defer: (f) =>
+          void queue.push(() => {
+            clock.advance(10);
+            f();
+          }),
+      }),
+      game: "toy",
+      gameVersion: 1,
+      clock,
+    });
+    expect(c.rtt()).toBeNull();
+    const atWelcome: (number | null)[] = [];
+    c.on("room", () => atWelcome.push(c.rtt()));
+    const p = c.create({ name: "A" });
+    while (queue.length) queue.shift()?.();
+    await p;
+    // The welcome came first, before any pong.
+    expect(atWelcome[0]).toBeNull();
+    expect(c.rtt()).toBeGreaterThan(0);
+    c.close();
+  });
+
   it("does not touch its state when a call is refused as already in use", async () => {
     const { clock, flush, client } = setup();
     const a = client();

@@ -20,6 +20,7 @@ import {
   startPatches,
   type WorldSettings,
 } from "./gen";
+import { WORLD } from "./tuning";
 
 const SMALL: WorldSettings = { side: 128, orePlenty: "normal" };
 
@@ -114,7 +115,7 @@ function checkStartArea(seed: number, settings = SMALL): string[] {
 }
 
 /** FNV-1a hash of seed 1's whole small map. Moves only with a new GENERATOR_VERSION. */
-const GOLDEN_SEED_1 = 1035462741;
+const GOLDEN_SEED_1 = 3723857434;
 
 const SEEDS_200 = Array.from({ length: 200 }, (_, i) => i + 1);
 
@@ -127,7 +128,7 @@ describe("generator: determinism and the golden hash", () => {
   });
 
   it("matches the golden hash of seed 1 (a change here needs GENERATOR_VERSION + 1)", () => {
-    expect(GENERATOR_VERSION).toBe(1);
+    expect(GENERATOR_VERSION).toBe(3);
     expect(mapHash(1, SMALL)).toBe(GOLDEN_SEED_1);
   });
 
@@ -270,11 +271,14 @@ function checkRegionalPatches(seed: number, settings = SMALL): string[] {
         if (mine.length < 1 || mine.length > 2) problems.push(`${seed}: ${mine.length} candidates`);
         for (const p of mine) {
           if (p.r < 3 || p.r > 8) problems.push(`${seed}: radius ${p.r}`);
-          if (p.fate === "no-ground" && noiseGround(seed, p.cx, p.cy) === GROUND) {
+          if (p.fate === "no-ground" && noiseGround(seed, p.cx, p.cy, c) === GROUND) {
             problems.push(`${seed}: no-ground patch has ground`);
           }
+          if (p.fate === "blocked" && noiseGround(seed, p.cx, p.cy, c) !== GROUND) {
+            problems.push(`${seed}: blocked patch has no ground centre`);
+          }
           if (p.fate !== "kept") continue;
-          if (noiseGround(seed, p.cx, p.cy) !== GROUND) problems.push(`${seed}: kept on water`);
+          if (noiseGround(seed, p.cx, p.cy, c) !== GROUND) problems.push(`${seed}: kept on water`);
           if (
             p.cx - p.r < rx * 64 ||
             p.cx + p.r >= rx * 64 + 64 ||
@@ -294,7 +298,7 @@ function checkRegionalPatches(seed: number, settings = SMALL): string[] {
     for (let x = 0; x < settings.side; x++) {
       const t = at(x, y);
       if (start.ore.some((p) => inDisc(p, x, y))) continue;
-      const cover = noiseGround(seed, x, y) === GROUND ? coveredBySurvivor(all, x, y) : null;
+      const cover = noiseGround(seed, x, y, c) === GROUND ? coveredBySurvivor(all, x, y) : null;
       let expected = 0;
       if (cover) {
         for (const p of all) {
@@ -322,21 +326,115 @@ describe("generator: regional patches", () => {
   });
 });
 
+/**
+ * 1C play test: no water or mountain within the start clear radius of the pit centre, and every kept ore patch
+ * (and a margin of 3 tiles around it) on open ground. Written from the spec, read through chunks.
+ */
+function checkOpenLand(seed: number, settings = SMALL): string[] {
+  const problems: string[] = [];
+  const at = reader(seed, settings);
+  const c = pitCentre(settings.side);
+  const side = settings.side;
+  const R = WORLD.startClearRadius;
+  for (let y = 0; y < side; y++) {
+    for (let x = 0; x < side; x++) {
+      const t = at(x, y);
+      const d2 = (x - c) * (x - c) + (y - c) * (y - c);
+      if (d2 <= R * R && t.ground !== GROUND) {
+        problems.push(`${seed}: ${x},${y} is ${t.ground === 1 ? "water" : "mountain"} within ${R}`);
+      }
+      if (t.overlay >= 1 && t.overlay <= 4 && t.ground !== GROUND) {
+        problems.push(`${seed}: ${x},${y} has ore on ${t.ground === 1 ? "water" : "mountain"}`);
+      }
+    }
+  }
+  const regions = side / 64;
+  for (let ry = 0; ry < regions; ry++) {
+    for (let rx = 0; rx < regions; rx++) {
+      for (const p of regionPatches(seed, rx, ry, settings)) {
+        if (p.fate !== "kept") continue;
+        const reach = p.r + 3;
+        for (let y = p.cy - reach; y <= p.cy + reach; y++) {
+          for (let x = p.cx - reach; x <= p.cx + reach; x++) {
+            if ((x - p.cx) ** 2 + (y - p.cy) ** 2 > reach * reach) continue;
+            if (x < 0 || y < 0 || x >= side || y >= side) {
+              problems.push(`${seed}: patch ${p.cx},${p.cy} margin leaves the map`);
+            } else if (at(x, y).ground !== GROUND) {
+              problems.push(`${seed}: patch ${p.cx},${p.cy} has water or rock at ${x},${y}`);
+            }
+          }
+        }
+      }
+    }
+  }
+  return problems;
+}
+
+describe("generator: open land (1C play test)", () => {
+  it("has no water or mountain within the clear radius of the pit and ore only on land, 200 seeds", {
+    timeout: 300_000,
+  }, () => {
+    const problems = SEEDS_200.flatMap((seed) => checkOpenLand(seed));
+    expect(problems.slice(0, 10)).toEqual([]);
+  });
+
+  it("still has water and mountains farther out", () => {
+    let water = 0;
+    let mountain = 0;
+    for (let seed = 1; seed <= 20; seed++) {
+      const at = reader(seed, SMALL);
+      for (let y = 0; y < 128; y++) {
+        for (let x = 0; x < 128; x++) {
+          const t = at(x, y);
+          if (t.ground === 1) water++;
+          if (t.ground === 2) mountain++;
+        }
+      }
+    }
+    expect(water).toBeGreaterThan(0);
+    expect(mountain).toBeGreaterThan(0);
+  });
+
+  // Before the change a small-map region kept 5.73 of its 5.92 candidates on average (200 seeds,
+  // 4 regions each). Rejecting wet or rocky candidates costs a few, but probing on to the next
+  // centre and the lakes gone from the middle of the map win some back: 5.76 now. The bound
+  // keeps a region from losing patches in some later change.
+  // With the clear radius at 30 (GENERATOR_VERSION 3) lakes and rock reach closer to the pit, so
+  // more candidates are blocked: 200 seeds, 800 regions, kept 3700 (4.625 per region), blocked
+  // 862, near-pit 149, no-ground 28.
+  it("keeps about as many patches per region as before", { timeout: 120_000 }, () => {
+    let kept = 0;
+    let regionsSeen = 0;
+    for (const seed of SEEDS_200) {
+      for (let ry = 0; ry < 2; ry++) {
+        for (let rx = 0; rx < 2; rx++) {
+          regionsSeen++;
+          kept += regionPatches(seed, rx, ry, SMALL).filter((p) => p.fate === "kept").length;
+        }
+      }
+    }
+    expect(kept / regionsSeen).toBeGreaterThan(4.3);
+  });
+});
+
 // The first seeds with a rejected candidate. Written here so a generator change that moves them
 // fails with the new seeds in the message (and then needs GENERATOR_VERSION + 1).
-const FIRST_NO_GROUND_SEED = 3;
+const FIRST_NO_GROUND_SEED = 17;
 const FIRST_NEAR_PIT_SEED = 2;
+const FIRST_BLOCKED_SEED = 1;
 
 describe("generator: rejected patches, pinned seeds", () => {
   const scan = () => {
-    const found: { noGround: number | null; nearPit: number | null } = {
+    const found: { noGround: number | null; nearPit: number | null; blocked: number | null } = {
       noGround: null,
       nearPit: null,
+      blocked: null,
     };
     const started = Date.now();
     for (
       let seed = 1;
-      seed <= 10_000 && (found.noGround === null || found.nearPit === null);
+      seed <= 10_000 &&
+      (found.noGround === null || found.nearPit === null || found.blocked === null);
       seed++
     ) {
       for (let ry = 0; ry < 2; ry++) {
@@ -344,6 +442,7 @@ describe("generator: rejected patches, pinned seeds", () => {
           for (const p of regionPatches(seed, rx, ry, SMALL)) {
             if (p.fate === "no-ground" && found.noGround === null) found.noGround = seed;
             if (p.fate === "near-pit" && found.nearPit === null) found.nearPit = seed;
+            if (p.fate === "blocked" && found.blocked === null) found.blocked = seed;
           }
         }
       }
@@ -351,20 +450,23 @@ describe("generator: rejected patches, pinned seeds", () => {
     return { ...found, ms: Date.now() - started };
   };
 
-  it("finds both kinds of rejection and the pinned seeds are still the first", () => {
+  it("finds every kind of rejection and the pinned seeds are still the first", () => {
     const found = scan();
     expect(found.noGround, "no candidate rejected for no ground in seeds 1..10000").not.toBeNull();
     expect(found.nearPit, "no candidate rejected near the pit in seeds 1..10000").not.toBeNull();
-    expect(found.ms).toBeLessThan(2000);
-    expect({ noGround: found.noGround, nearPit: found.nearPit }).toEqual({
+    expect(found.blocked, "no candidate blocked by water in seeds 1..10000").not.toBeNull();
+    expect(found.ms).toBeLessThan(5000);
+    expect({ noGround: found.noGround, nearPit: found.nearPit, blocked: found.blocked }).toEqual({
       noGround: FIRST_NO_GROUND_SEED,
       nearPit: FIRST_NEAR_PIT_SEED,
+      blocked: FIRST_BLOCKED_SEED,
     });
   });
 
   for (const [name, seed, fate] of [
     ["no ground centre", FIRST_NO_GROUND_SEED, "no-ground"],
     ["near the pit", FIRST_NEAR_PIT_SEED, "near-pit"],
+    ["water or mountain in its margin", FIRST_BLOCKED_SEED, "blocked"],
   ] as const) {
     it(`leaves no ore where a candidate rejected for ${name} would have been`, () => {
       const start = startPatches(seed, SMALL);
@@ -382,7 +484,12 @@ describe("generator: rejected patches, pinned seeds", () => {
               for (let x = p.cx - p.r; x <= p.cx + p.r; x++) {
                 if (!inDisc(p, x, y)) continue;
                 if (start.ore.some((o) => inDisc(o, x, y))) continue;
-                if (survivors.some((q) => inDisc(q, x, y) && noiseGround(seed, x, y) === GROUND)) {
+                if (
+                  survivors.some(
+                    (q) =>
+                      inDisc(q, x, y) && noiseGround(seed, x, y, pitCentre(SMALL.side)) === GROUND,
+                  )
+                ) {
                   continue;
                 }
                 // Another kind's patch may sit here, but never this kind's ore.

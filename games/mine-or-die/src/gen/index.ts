@@ -19,7 +19,11 @@ import {
   startPatches,
 } from "./patches";
 
-export const GENERATOR_VERSION = 1;
+/**
+ * 2: no water or mountain near the pit centre; ore patches only on open land with a clear margin.
+ * 3: the start clear radius is 30 tiles, down from 50.
+ */
+export const GENERATOR_VERSION = 3;
 
 export type OrePlenty = "scarce" | "normal" | "rich";
 
@@ -83,7 +87,7 @@ function tileIn(c: Ctx, x: number, y: number): Tile {
   const dx = x - c.centre;
   const dy = y - c.centre;
   if (dx * dx + dy * dy <= CLEAR2) return { ground: GROUND, overlay: OVERLAY_NONE, amount: 0 };
-  const noise = noiseGround(c.seed, x, y);
+  const noise = noiseGround(c.seed, x, y, c.centre);
   for (const p of c.start.ore) {
     if (inDisc(p, x, y)) return { ground: GROUND, overlay: p.kind + 1, amount: c.ore };
   }

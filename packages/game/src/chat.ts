@@ -19,6 +19,11 @@ export interface ChatMessage {
   /** The sender's own number for it, so a message sent twice (the host changed) shows once. */
   n?: string;
   /**
+   * A line the host made itself (such as a test tool announcing what it did): `from` is who it is
+   * about, and it has no chat budget. Older pages show it as a normal line.
+   */
+  note?: true;
+  /**
    * Only on the sender's device, never on the wire: "sending" until the host passed it on,
    * "failed" when the host refused it.
    */
@@ -81,7 +86,15 @@ export function parseChatMessage(value: unknown): ChatMessage | null {
   if (typeof at !== "number" || !Number.isFinite(at)) return null;
   if (text === null) return null;
   const n = chatNumber(value.n);
-  return { id, from, name, text, at, ...(n !== null && { n }) };
+  return {
+    id,
+    from,
+    name,
+    text,
+    at,
+    ...(n !== null && { n }),
+    ...(value.note === true && { note: true as const }),
+  };
 }
 
 /**

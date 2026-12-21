@@ -123,6 +123,23 @@ export function reportOf(state: State): DayReport {
   };
 }
 
+/**
+ * Starts day `n` (1B `continueDay`, and the cheat that jumps to a day): the clock, today's
+ * earnings, the quota, the day length picked for it, the prices and the samples start over; the
+ * phase is "day". It keeps no report and emits nothing; the caller sends `dayEvent(state, true)`.
+ */
+export function startDay(state: State, n: number): void {
+  state.day = n;
+  state.dayTick = 0;
+  state.earned = 0;
+  state.quota = quotaOf(n, state.settings.difficulty);
+  state.settings.dayMinutes = state.nextDayMinutes;
+  state.prices = fixedPrices();
+  state.samples = emptySamples(state.seats, state.money);
+  state.votes = [];
+  state.phase = "day";
+}
+
 /** The `day` event for the state as it is now. */
 export function dayEvent(state: State, started: boolean): Event {
   return {

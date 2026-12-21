@@ -60,6 +60,7 @@ const pictures = (chests: Map<string, boolean>): Extras["pictures"] => ({
   mines: new Map(),
   ores: new Map(),
   chests,
+  arms: new Map(),
 });
 
 describe("chest drawing", () => {

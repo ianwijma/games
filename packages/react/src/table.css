@@ -1199,6 +1199,11 @@ fieldset.paper {
   font-size: 0.8rem;
   box-shadow: 0 2px 0 color-mix(in srgb, var(--c), #000 45%);
 }
+/* A line the host made itself (a test tool's note): muted, no avatar, no name. */
+.chat-note-line p {
+  color: var(--chat-muted, var(--ink-soft));
+  font-style: italic;
+}
 /* My own message on its way to the others, and one the host refused. */
 .chat-msg.sending {
   opacity: 0.55;

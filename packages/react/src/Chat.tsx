@@ -357,27 +357,31 @@ export function Chat({
             type="button"
             className="chat-peek"
             aria-label={
-              peek.from === me
-                ? `Sent, ${peek.name}: ${peek.text}, open chat`
-                : `New message from ${peek.name}: ${peek.text}, open chat`
+              peek.note
+                ? `Note: ${peek.text}, open chat`
+                : peek.from === me
+                  ? `Sent, ${peek.name}: ${peek.text}, open chat`
+                  : `New message from ${peek.name}: ${peek.text}, open chat`
             }
             onClick={() => {
               setPeek(null);
               show(true);
             }}
           >
-            <b
-              style={
-                peekSeat < 0
-                  ? undefined
-                  : ({
-                      "--c":
-                        colours?.[peekSeat % colours.length] ?? `var(--p${(peekSeat % 4) + 1})`,
-                    } as CSSProperties)
-              }
-            >
-              {peek.name}
-            </b>
+            {!peek.note && (
+              <b
+                style={
+                  peekSeat < 0
+                    ? undefined
+                    : ({
+                        "--c":
+                          colours?.[peekSeat % colours.length] ?? `var(--p${(peekSeat % 4) + 1})`,
+                      } as CSSProperties)
+                }
+              >
+                {peek.name}
+              </b>
+            )}
             <span>{peek.text}</span>
           </button>
         )}
@@ -462,6 +466,12 @@ export function Chat({
         ) : (
           <ol>
             {messages.map((m) => {
+              if (m.note)
+                return (
+                  <li key={m.id} className="chat-msg chat-note-line">
+                    <p>{m.text}</p>
+                  </li>
+                );
               const seat = players.findIndex((p) => p.id === m.from);
               return (
                 <li key={m.id} className={`chat-msg${m.state ? ` ${m.state}` : ""}`}>

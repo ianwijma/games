@@ -7,7 +7,7 @@ import { GameError, type PlayerId } from "@games/game";
 import type { ActionContext } from "@games/realtime";
 import { grab, place, remove, sell, setMineOre } from "./build";
 import { cloneQueue, maxCraftable } from "./craft";
-import { dayEvent, emptySamples, fixedPrices, quotaOf, reportOf } from "./day";
+import { dayEvent, reportOf, startDay } from "./day";
 import { emitInventory, emitQueue } from "./emit";
 import { addItem, canTake, countItem, moveSlot, removeItem } from "./inventory";
 import type { ItemId, Stack } from "./items";
@@ -26,18 +26,25 @@ export function playerOf(state: State, id: PlayerId): PlayerState {
 }
 
 /** The way a player faces to look at a tile: along the stronger axis. */
-function faceTo(p: PlayerState, x: number, y: number): Face {
+function faceTo(p: Pick<PlayerState, "x" | "y">, x: number, y: number): Face {
   const dx = x + 0.5 - p.x;
   const dy = y + 0.5 - p.y;
   return Math.abs(dx) >= Math.abs(dy) ? (dx >= 0 ? 0 : 2) : dy >= 0 ? 1 : 3;
 }
 
-function work(state: State, p: PlayerState, a: Extract<Action, { type: "work" }>): void {
+/** Starts a work job for a seat's player or a bot (same code, same reach and room checks). */
+export function work(
+  state: State,
+  p: Pick<PlayerState, "x" | "y" | "face" | "inv" | "job">,
+  a: Extract<Action, { type: "work" }>,
+): void {
   // Reach first: a far-away tile never makes the host build its chunk.
   const dx = a.x + 0.5 - p.x;
   const dy = a.y + 0.5 - p.y;
   const reach = TUNING.reachTiles;
   if (dx * dx + dy * dy > reach * reach) throw new GameError(M.tooFar);
+  // Tapping the tile already being worked keeps the job (and its progress) going.
+  if (p.job && p.job.x === a.x && p.job.y === a.y) return;
   const tile = tileAt(state, a.x, a.y);
   if (tile.ore !== null) {
     if (!canTake(p.inv, [{ item: tile.ore, n: 1 }])) throw new GameError(M.inventoryFull);
@@ -200,15 +207,7 @@ const OWNER_ONLY: readonly Action["type"][] = ["continueDay", "setDayLength", "f
 /** The owner starts the next day: today's report goes to the host's store, then everything resets. */
 function continueDay(state: State, ctx: ActionContext<Event>): void {
   ctx.keep(`day:${state.day}`, reportOf(state));
-  state.day += 1;
-  state.dayTick = 0;
-  state.earned = 0;
-  state.quota = quotaOf(state.day, state.settings.difficulty);
-  state.settings.dayMinutes = state.nextDayMinutes;
-  state.prices = fixedPrices();
-  state.samples = emptySamples(state.seats, state.money);
-  state.votes = [];
-  state.phase = "day";
+  startDay(state, state.day + 1);
   ctx.emit(dayEvent(state, true));
 }
 

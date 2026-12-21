@@ -5,7 +5,7 @@
 import type { ItemId } from "../items";
 import { DIRS } from "../move";
 import { WORLD } from "../tuning";
-import type { Building, MineStatus, Rot } from "../types";
+import type { ArmPhase, Building, MineStatus, Rot } from "../types";
 import { buildingOrigin, type WorldView } from "../world";
 import { BeltSim } from "./beltsim";
 
@@ -20,6 +20,20 @@ export interface Pictures {
   ores: ReadonlyMap<string, ItemId>;
   /** Whether each chest said it is full. */
   chests: ReadonlyMap<string, boolean>;
+  /** Each arm's last picture. */
+  arms: ReadonlyMap<string, ArmPicture>;
+}
+
+/**
+ * An arm as the host last said it (an `arm` event): the item in its hand (null: empty), its phase
+ * (0 idle at the back, 1 swinging out, 2 waiting at the front, 3 swinging back) and the host tick
+ * the phase began. A page animates the swing from `at`; at a cheat `rate` above 1 the swing runs
+ * that many times as fast.
+ */
+export interface ArmPicture {
+  item: ItemId | null;
+  p: ArmPhase;
+  at: number;
 }
 
 export const NO_PICTURES: Pictures = {
@@ -27,6 +41,7 @@ export const NO_PICTURES: Pictures = {
   mines: new Map(),
   ores: new Map(),
   chests: new Map(),
+  arms: new Map(),
 };
 
 /** The key a picture is stored under. */

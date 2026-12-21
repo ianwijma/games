@@ -7,6 +7,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { addItem, emptyInventory } from "../inventory";
 import { createRig } from "../testing";
+import { TUNING } from "../tuning";
 import {
   clampZoom,
   diamondAt,
@@ -69,7 +70,7 @@ describe("geometry", () => {
     expect(left.y).toBeGreaterThan(390);
   });
 
-  it("zooms around the middle and clamps the zoom to 0.5..2", () => {
+  it("zooms around the middle and clamps the zoom to 0.7..2", () => {
     const near = { ...view, zoom: 2 };
     expect(toScreen(near, 11, 10).x - 195).toBeCloseTo(2 * (toScreen(view, 11, 10).x - 195), 9);
     expect(clampZoom(0.1)).toBe(ZOOM_MIN);
@@ -153,15 +154,26 @@ describe("geometry", () => {
 describe("keys", () => {
   it("walks along the screen's directions, and keys that cancel cancel", () => {
     expect(keyMove(new Set())).toEqual({ x: 0, y: 0 });
-    expect(keyMove(new Set(["KeyW"]))).toEqual(screenToMove(0, -1));
-    expect(keyMove(new Set(["ArrowDown"]))).toEqual(screenToMove(0, 1));
+    const f = TUNING.keyWalkFraction;
+    expect(keyMove(new Set(["KeyW"]))).toEqual(screenToMove(0, -f));
+    expect(keyMove(new Set(["ArrowDown"]))).toEqual(screenToMove(0, f));
     expect(keyMove(new Set(["KeyA", "KeyD"]))).toEqual({ x: 0, y: 0 });
-    expect(keyMove(new Set(["KeyW", "ArrowUp"]))).toEqual(screenToMove(0, -1));
+    expect(keyMove(new Set(["KeyW", "ArrowUp"]))).toEqual(screenToMove(0, -f));
   });
 
   it("does not walk faster on a diagonal", () => {
     const m = keyMove(new Set(["KeyW", "KeyD"]));
-    expect(Math.hypot(m.x, m.y)).toBeLessThanOrEqual(1.1);
+    expect(Math.hypot(m.x, m.y)).toBeLessThanOrEqual(TUNING.keyWalkFraction + 0.1);
+    const r = keyMove(new Set(["KeyW", "KeyD"]), true);
+    expect(Math.hypot(r.x, r.y)).toBeLessThanOrEqual(1.1);
+  });
+
+  it("walks at a fraction of full speed, and runs flat out with Shift", () => {
+    const walk = keyMove(new Set(["KeyW"]));
+    expect(walk).toEqual(screenToMove(0, -TUNING.keyWalkFraction));
+    expect(keyMove(new Set(["KeyW"]), true)).toEqual(screenToMove(0, -1));
+    const run = keyMove(new Set(["KeyW"]), true);
+    expect(Math.hypot(walk.x, walk.y)).toBeLessThan(Math.hypot(run.x, run.y));
   });
 });
 

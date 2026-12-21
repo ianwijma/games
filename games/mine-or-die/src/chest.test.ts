@@ -186,17 +186,18 @@ describe("chest: intake", () => {
   // The belt that points at the chest, for each way it can point.
   const FROM: Record<Rot, [number, number]> = { 0: [-1, 0], 1: [0, -1], 2: [1, 0], 3: [0, 1] };
 
+  // Inventories take items only through arms (d208): a belt ending on a chest stops like any belt.
   it.each([0, 1, 2, 3] as Rot[])(
-    "takes the front item of a belt pointing at it (rot %i)",
+    "takes nothing from a belt pointing at it (rot %i): the item waits at the end",
     (rot) => {
       const rig = createRig(1);
       rig.put("chest", CX, CY, 0);
       const [dx, dy] = FROM[rot];
       rig.put("belt", CX + dx, CY + dy, rot);
       rig.fill(CX + dx, CY + dy, [["iron-ore", 1]]);
-      rig.step();
-      expect(rig.beltAt(CX + dx, CY + dy)?.q).toEqual([]);
-      expect(held(rig)).toEqual([["iron-ore", 1]]);
+      rig.run(40);
+      expect(rig.beltAt(CX + dx, CY + dy)?.q).toEqual([["iron-ore", 16]]);
+      expect(held(rig)).toEqual([]);
     },
   );
 
@@ -207,17 +208,6 @@ describe("chest: intake", () => {
     rig.fill(CX - 1, CY, [["iron-ore", 1]]);
     rig.run(5);
     expect(held(rig)).toEqual([]);
-  });
-
-  it("an item takes the 16 ticks a tile takes, then goes in (a lone item on a free line)", () => {
-    const rig = createRig(1);
-    rig.put("chest", CX, CY, 0);
-    rig.put("belt", CX - 1, CY, 0);
-    rig.fill(CX - 1, CY, [["iron-ore", 1]], 0);
-    rig.run(15);
-    expect(held(rig)).toEqual([]);
-    rig.step();
-    expect(held(rig)).toEqual([["iron-ore", 1]]);
   });
 
   it("stacks like an inventory: 3 stacks of one kind, the 61st waits on the belt", () => {
@@ -270,38 +260,28 @@ describe("chest: intake", () => {
     expect(events.filter((e) => e.t === "chest").at(-1)).toMatchObject({ full: true });
   });
 
-  it("a full chest blocks the belt: the item waits at the end, and goes in when there is room", () => {
-    const rig = createRig(1);
-    rig.put("chest", CX, CY, 0);
-    rig.put("belt", CX - 1, CY, 0);
-    must(rig.chestAt(CX, CY)).splice(0, 3, stack("wood"), stack("wood"), stack("wood"));
-    rig.fill(CX - 1, CY, [["iron-ore", 2]]);
-    const events = rig.run(20);
-    expect(rig.beltAt(CX - 1, CY)?.q.map((e) => e[0])).toEqual(["iron-ore", "iron-ore"]);
-    expect(held(rig).map((e) => e[0])).toEqual(["wood", "wood", "wood"]);
-    expect(events.filter((e) => e.t === "chest")).toEqual([
-      { t: "chest", k: expect.any(String), i: expect.any(Number), full: true },
-    ]);
-    // Room again: the player grabs a stack out.
-    rig.place(0, CX + 0.5, CY + 2.5);
-    rig.act(0, { type: "grab", x: CX, y: CY });
-    rig.run(1);
-    expect(rig.beltAt(CX - 1, CY)?.q.length).toBeLessThan(2);
-  });
-
   it("a chest with no free slot for the kind offered says Full, and says it is not once it takes it", () => {
     const rig = createRig(1);
-    rig.put("chest", CX, CY, 0);
-    rig.put("belt", CX - 1, CY, 0);
-    must(rig.chestAt(CX, CY)).splice(0, 3, stack("wood", 2), stack("coal", 2), stack("stone", 2));
-    rig.fill(CX - 1, CY, [["iron-ore", 1]]);
+    const at = must(rig.mineSpot());
+    rig.put("mine", at.x, at.y, 0);
+    const out = outputTile({ id: 0, kind: "mine", x: at.x, y: at.y, rot: 0, by: "p0" });
+    rig.put("chest", out.x, out.y, 0);
+    must(rig.chestAt(out.x, out.y)).splice(
+      0,
+      3,
+      stack("wood", 2),
+      stack("coal", 2),
+      stack("stone", 2),
+    );
+    const mine = must(rig.mineAt(at.x, at.y));
+    mine.held = "iron-ore";
     const said: boolean[] = [];
     for (const e of rig.run(3)) if (e.t === "chest") said.push(e.full);
-    expect(said).toEqual([true]); // said once: it stays full while the item is refused
-    // A coal on the belt goes in, whatever Full said before, and the chest says it is not full now.
-    must(rig.beltAt(CX - 1, CY)).q = [["coal", 16]];
+    expect(said).toEqual([true]); // said once: it stays full while the ore is refused
+    // A coal goes in, whatever Full said before, and the chest says it is not full now.
+    mine.held = "coal";
     const events = rig.step();
-    expect(held(rig)[1]).toEqual(["coal", 3]);
+    expect(held(rig, out.x, out.y)[1]).toEqual(["coal", 3]);
     expect(events.filter((e) => e.t === "chest")).toEqual([
       { t: "chest", k: expect.any(String), i: expect.any(Number), full: false },
     ]);

@@ -54,7 +54,7 @@ describe("setup and config", () => {
     });
     expect(seen.size).toBe(4);
     expect(rig.state.seats).toEqual(rig.ids);
-    expect(rig.state.gen).toBe(1);
+    expect(rig.state.gen).toBe(3);
   });
 
   it("takes the seed from the config, else from the round's dice", () => {
@@ -175,6 +175,16 @@ describe("hand mining", () => {
     expect(me(rig).job).toMatchObject({ x: other.x, y: other.y, left: 60 });
     rig.run(59);
     expect(count(rig, "iron-ore")).toBe(0);
+  });
+
+  it("keeps the job and its progress when the same tile is tapped again", () => {
+    const { rig, x, y } = onOre();
+    rig.act(0, { type: "work", x, y });
+    rig.run(30);
+    rig.act(0, { type: "work", x, y });
+    expect(me(rig).job).toMatchObject({ x, y, left: 30 });
+    rig.run(30);
+    expect(count(rig, "iron-ore")).toBe(1);
   });
 
   it("refuses a tile out of reach and changes nothing", () => {
@@ -525,8 +535,10 @@ describe("hand crafting (d146)", () => {
       belt: 0.5,
       mine: 2,
       chest: 0.5,
+      splitter: 2,
+      arm: 1,
     });
-    expect(RECIPE_LIST.map((r) => r.ticks)).toEqual([15, 96, 15, 15, 60, 15]);
+    expect(RECIPE_LIST.map((r) => r.ticks)).toEqual([15, 96, 15, 15, 60, 15, 60, 30]);
     const rig = createRig(1);
     rig.give(0, "iron-ore", 1);
     rig.give(0, "coal", 1);
