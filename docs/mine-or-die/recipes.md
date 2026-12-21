@@ -76,9 +76,12 @@ A start. Tuned by playing.
 | Building | Costs                        |
 | -------- | ---------------------------- |
 | Belt     | 1 plank + 1 gear             |
+| Chest    | 4 planks                     |
 | Mine     | 5 planks + 5 gears           |
 | Smelter  | 10 bricks                    |
 | Crafter  | 10 bricks + 5 gears + 5 wire |
+
+A chest (decision 191) is made by hand in 0.5 s, like a belt, and has no pit value. A mine's cost is unchanged.
 
 Costs apply from the first slice; buildings are never free (decision 95). The arm and the higher crafter tiers get a cost in [specs/3a-full-chain.md](specs/3a-full-chain.md).
 

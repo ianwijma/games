@@ -16,7 +16,7 @@ Rules, simulation and tests do not wait.
 
 ## Scope
 
-- Buildings: mine (2 x 2) and belt (1 x 1), each in four rotations (d109). The pit is fixed (d30).
+- Buildings: mine (2 x 2), belt and chest (1 x 1), each in four rotations (d109; a chest looks the same turned, d191). The pit is fixed (d30). Every building that holds items has an options menu with "Remove" and "Grab all items" (d190, d192).
 - Belt and mine simulation, selling in the pit, money (d99), quota (d102, d103), the day clock, the day-end sequence (d107, d135) with per-minute samples and the chat (d132), the price list at day start (d129, fixed prices only), game over (d4, d31).
 - World settings for step 1 (d130): seed (random per run, "World seed", d160), ore plenty, difficulty, day length. Day length can also be changed in game by the owner (d107).
 - Belt carry (d159): belts can be walked over and carry the player ("Belt carry").
@@ -26,7 +26,7 @@ Rules, simulation and tests do not wait.
 
 ## Out of scope
 
-Arm, smelter, crafter, price modes other than fixed (step 3). Saves, owner wait, joining mid-round (step 2). Minimap (2C, d124). Storage chest (d106; looked at again after D2).
+Arm, smelter, crafter, price modes other than fixed (step 3). Saves, owner wait, joining mid-round (step 2). Minimap (2C, d124). A chest screen: the chest has no UI beyond "Grab all items" (d191, d192).
 
 ## State additions
 
@@ -34,7 +34,7 @@ Arm, smelter, crafter, price modes other than fixed (step 3). Saves, owner wait,
 type Rot = 0 | 1 | 2 | 3; // 0 = output towards +x, then clockwise in screen terms
 interface Building {
   id: number;
-  kind: "mine" | "belt";
+  kind: "mine" | "belt" | "chest";
   x: number;
   y: number;
   rot: Rot;
@@ -42,17 +42,18 @@ interface Building {
 }
 interface BeltTile {
   q: [ItemId, number][];
-  t: number;
-} // run-length queue, total <= beltCap; t = ticks since the front item last moved
+} // front item first, at most beltCap; each [item, pos], pos = ticks travelled on the tile, 0 to 16, at least 4 behind the one ahead (d193)
 interface MineState {
   held: ItemId | null;
-  t: number;
-} // t = ticks of progress on the next ore
+  t: number; // ticks of progress on the next ore
+  ore: ItemId; // the one ore kind this mine takes (d198)
+}
 
 // in ChunkDelta:
 //   b?: Record<string, Building>         tile index of the building's origin -> building
 //   belt?: Record<string, BeltTile>      tile index -> belt contents (host truth)
-//   mine?: Record<string, MineState>     origin tile index -> mine progress (host truth)
+//   mine?: Record<string, MineState>     origin tile index -> mine progress and ore (host truth)
+//   chest?: Record<string, Slot[]>       tile index -> chestSlots slots (host truth, d191)
 
 interface WorldSettings {
   seed: number;
@@ -68,6 +69,8 @@ interface WorldSettings {
 //   money: number; earned: number; quota: number;  // earned = today only (d99)
 //   nextDayMinutes: number;              // applies at the next day start (d107)
 //   prices: Record<ItemId, number>;       // today's price list
+//   votes: PlayerId[];                   // seated players who voted to end the day early, sorted; reset at day start (d196)
+//   voters: number;                      // seated players connected now, set by the host each tick: the vote needs all of them
 // money, earned, quota and prices are whole numbers on a x100 scale (an iron plate is worth 400, d148); there are no fractions anywhere.
 //   samples: DaySamples;                 // reset at day start (d135)
 //   names: Record<PlayerId, string>;     // one name per seat, for the graph labels ("Kept reports"); finished days are not in State (d170)
@@ -180,10 +183,10 @@ Core work in `packages/realtime` (d113, opt-in, backward compatible, no `PROTOCO
 
 | Rule       | What                                                                                                                                                                                                                                                                                                                         |
 | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Place      | Action `place {slot, item, x, y, rot}` with a building item held (d134, d155). Every footprint tile: ground, inside the map, within `reachTiles` 6, no tree, building or pit; for a mine also no player (a belt may go under one, d159). A mine must cover at least one ore tile. The item leaves the slot. Else refused.    |
-| Remove     | Action `remove {x, y}` within reach. The building item and a belt's contents go to the remover's inventory. Refused if the building item cannot fit. Belt contents that do not fit are lost (the client asks first). Anyone can remove anything (d92).                                                                       |
-| Mine       | Every `mineSecondsPerOre` it takes one ore from the covered ore tile with the most left and holds it. A held item goes onto the output tile ("Mine output tile" below) if that is a belt with room, or the pit. Otherwise the mine waits. A mine with no ore left shows "empty".                                             |
-| Belt       | One lane. A tile holds at most `beltCap` items. Every `beltTicksPerItem` ticks, the front item moves to the next tile in the belt's direction if that tile has room. The next tile is a belt (any rotation except facing back; joining from the side joins its queue), or a pit edge (sold), or nothing (the belt backs up). |
+| Place      | Action `place {slot, item, x, y, rot}` with a building item held (d134, d155). Every footprint tile: ground, inside the map, within `buildReachTiles` 6, no tree, building or pit; for a mine also no player (belts and chests may go under, d159) and one ore tile (d198). The item leaves the slot. Else refused.          |
+| Remove     | Action `remove {x, y}` within reach. The building and all it holds (belt items, a mine's ore, chest stacks) go to the remover's inventory, or nothing changes: "Make room first." (d190). Anyone can remove anything (d92).                                                                                                  |
+| Mine       | Every `mineSecondsPerOre` it takes one ore of its chosen kind (d198) from the covered tile with the most left and holds it. A held item goes onto the output tile ("Mine output tile") if that is a belt or chest with room, or the pit. Else it waits. None left: "empty".                                                  |
+| Belt       | One lane. A tile holds at most `beltCap` items, each `[item, pos]`. Items move one tick along the tile (16 ticks), 4 apart (d193). The front item at the end moves on if the next tile has room: a belt (not facing back; a side join joins its queue), a pit (sold), a chest (if it has room), else the belt just backs up. |
 | Pit        | A belt that points into one of the pit's 3 x 3 tiles sells each arriving item. A player sells by hand: hold a stack, tap the pit within reach 6, and the whole stack is sold (action `sell {slot}`). Selling adds `price x n` to `money` and `earned` (d99); no action counts. The pit takes any item (d156).                |
 | Prices     | Fixed mode only in step 1: the pit values of `recipes.md` (d129). An item without a value (belt, mine, sapling) is still taken and gives 0 money (d156); this is how players throw items away. It is a sale of 0: no money, no action.                                                                                       |
 | Day        | A day lasts `dayMinutes` of play (d7, d130). The clock counts only while the phase is "day".                                                                                                                                                                                                                                 |
@@ -194,11 +197,19 @@ Core work in `packages/realtime` (d113, opt-in, backward compatible, no `PROTOCO
 | Day length | The owner changes it in the owner menu (action `setDayLength`) in phases "day" and "shift"; phase "over" refuses it ("Phase commands"). It applies from the next day (d107). Other settings are locked at creation (d33, d130).                                                                                              |
 | Size guard | The world-full limit (d143), below. Every action that makes the state grow passes one byte check or is refused: "The world is full for this version."                                                                                                                                                                        |
 
-The `slot` of `place` is any slot 0..14 that holds the building item, and `item` names which building that is: if the slot holds something else by the time the action is judged (a line is sent one `place` at a time, so the slot can change in between), the action is refused ("That slot changed.") and nothing is built. The parser accepts only "belt" and "mine" for `item`. "Held" is only the device's choice (d155); the rules do not know it. So a belt line can draw its belts from several slots ("Laying belts").
+The `slot` of `place` is any slot 0..14 that holds the building item, and `item` names which building that is: if the slot holds something else by the time the action is judged (a line is sent one `place` at a time, so the slot can change in between), the action is refused ("That slot changed.") and nothing is built. The parser accepts only "belt", "mine" and "chest" for `item`. "Held" is only the device's choice (d155); the rules do not know it. So a belt line can draw its belts from several slots ("Laying belts").
+
+More rules from the D2 play test (each a normal action, all within `buildReachTiles` 6 of the target, none in phases other than "day"):
+
+- **Remove (d190).** The building item must fit ("Your inventory has no room for that.") and so must everything the building holds ("Make room first."); if either fails nothing changes. A belt's items, a mine's held ore and a chest's stacks all come along; a future machine adds an entry to `CONTENTS`.
+- **Chest (d191).** 1x1, `chestSlots` 3 slots with inventory rules (stack size, same item stacks). Crafted by hand from 4 plank (`recipes.md`). It takes an item from a belt that ends on it, from any side, and a mine's held ore when its output tile is the chest, while an item fits. When it cannot take the item, the belt's front item waits at the tile's end (the belt backs up) and the mine waits. The `chest` event says `full` when it just refused something or every slot is a full stack; the board draws "Full". No chest screen; its items come out by "Grab all items" or by removing it. Rotation changes nothing.
+- **`grab {x, y}` (d192).** Moves what the building holds into the inventory, in order, as far as it fits; the rest stays. Refused: "Nothing to grab." when it holds nothing, "Your inventory is full." when not even one fits. Counts as 1 action. Which kinds hold items, and what, is the table `CONTENTS` in `src/contents.ts` (belt, mine, chest); `remove` and `grab` both read it, so a new machine gets both by adding an entry.
+- **`setMineOre {x, y, ore}` (d198).** Changes the ore a mine takes to another kind still under it ("That ore is not under it." otherwise). The mine keeps its held item and progress. Counts as 1 action.
+- **`voteEndDay {on}` (d196).** Phase "day", any player. `on` true needs `earned >= quota` ("Meet the quota first."). Votes are idempotent. Each tick `voters` is set to the seated players who are connected; a player no longer seated loses the vote; when all of them have voted the day ends at once through "Day end". `votes` is emptied at every day start. Event `votes` carries the sorted list.
 
 ### Mine output tile
 
-A mine with origin `(x, y)` covers `(x..x+1, y..y+1)`. Its output tile is one fixed tile in front of its output side; rotating the mine about its centre turns it with the mine. 1A's G1 art draws the chute on this side.
+A mine with origin `(x, y)` covers `(x..x+1, y..y+1)`. Its output tile is one fixed tile in front of its output side; rotating the mine about its centre turns it with the mine. 1A's G1 art draws the chute on this side. A pit or a chest on that tile takes the ore straight from the mine.
 
 | `rot` | Output towards | Output tile  |
 | ----- | -------------- | ------------ |
@@ -221,7 +232,7 @@ The belt step is part of the rules, so its order is fixed and the same on every 
 Players walk over belts, and every belt carries the player standing on it. In step 1 every belt runs (no power), and it carries whether or not it holds items or is backed up. Mines and the pit block walking; belts do not.
 
 1. **Which belt.** The belt under the player is the one on the tile `(floor(x), floor(y))` of the player's centre. None there: no carry.
-2. **Carry.** The carry is the belt's direction times `beltCarryTilesPerSec` / 30 per tick. It is added to the player's own move from the controls.
+2. **Carry.** The carry is the belt's direction times `beltTilesPerSec` / 30 per tick. It is the speed items move at: one value, `beltTilesPerSec` 1.875 (d193), so a carried player and an item side by side stay side by side. An item crosses a tile in `BELT_TICKS_PER_TILE` 16 ticks and a tile's items keep `BELT_GAP` 4 ticks apart, so 4 items a tile still give 7.5 items a second. Items have positions and glide; the client runs the same step (`src/beltflow.ts`) between the host's `belt` pictures (`src/client/beltsim.ts`) and draws each item on a light-rimmed plate so dark ores read. It is added to the player's own move from the controls.
 3. **Order in a tick.** `moveStep` (1A, "Snapshot and events") first moves the player by its own input and resolves collisions, then moves it by the carry and resolves collisions again. Both use the same collision rule.
 4. **Corners.** Each tick reads the belt under the player now, so at a turn the carry follows the next belt's direction.
 5. **Belt end.** At the end of a line the carry moves the player onto the next tile if that is walkable (ground, or a belt) and the player stops being carried there. If it is not walkable (water, mountain, tree, mine, pit, the map edge), the collision stops the player at the edge. A belt that runs into the pit therefore leaves the player standing at the pit's edge.
@@ -255,14 +266,14 @@ This section is the one place that defines the accounting. 1A ("World-full limit
 | 3    | `game.players`: one full `PlayerState` per id in `seats` (24-char `x` and `y`, 15 slots of 20 of the longest item id, the widest job, `craftQueueMax` crafts of the longest recipe). A seat that leaves stays in `seats`, so it keeps its part 3 | seats       |
 | 4    | `game.samples`: `minute` 60, widest `startMoney`, 60 widest `money` points; one `players` row (`from` 60, 60 widest `act` and 60 widest `walk`) and one widest `cur` entry per id in `seats`. Always 60 minutes, whatever `dayMinutes` is        | seats       |
 | 5    | `game.names`: one widest name per id in `seats` (about 837 bytes at 4 seats). Finished days are not in the state ("Kept reports", d170)                                                                                                          | seats       |
-| 6    | Counters: `money`, `earned`, `quota`, `day`, the next building id at 16 digits; `dayTick` 108000; `nextDayMinutes` 60; `phase` "shift" (the longest); `finished` true                                                                            | nothing     |
-| 7    | World records that exist, each at its widest: buildings, belt tiles, mine states, `taken` entries (1200), `trees` entries, with their chunk keys and the `b`, `belt`, `mine`, `taken`, `trees` maps they sit in                                  | the records |
+| 6    | Counters: `money`, `earned`, `quota`, `day`, the next building id at 16 digits; `dayTick` 108000; `nextDayMinutes` 60; `phase` "shift" (the longest); `finished` true; `votes` one widest id per seat, `voters` 16 digits                        | nothing     |
+| 7    | World records that exist, each at its widest: buildings, belt tiles, mine states, chests, `taken` entries (1200), `trees` entries, with their chunk keys and the `b`, `belt`, `mine`, `chest`, `taken`, `trees` maps they sit in                 | the records |
 | 8    | As they are: `gen`, `seed`, `settings`, `prices` (fixed in step 1)                                                                                                                                                                               | nothing     |
 | 9    | 2B: every saved character at its widest, assigned or not (2B, "Game: Mine or Die")                                                                                                                                                               | characters  |
 
 - **The rule.** A growth is allowed if and only if `bound(round after it) <= worldLimitBytes`. Otherwise it is refused and nothing changes.
 - **Reserved growth never changes `bound`.** Parts 1 to 6 depend only on `seats` and constants. A sample fold, a day handed to the host's store at `continueDay`, an `acts` verdict, an inventory, a job, a craft, money and every counter change the real state but not `bound`. Only part 7, a new seat and (2B) a new character change it. So required play (the clock, day end, `continueDay`, `setDayLength`, selling, crafting) can never cross the limit.
-- **Belt and mine records.** A belt's `BeltTile` and a mine's `MineState` are part 7 records. Each exists from the `place` of its building to its `remove`: the `place` writes it (an empty belt `{q: [], t: 0}`, an idle mine `{held: null, t: 0}`) after the one check, and the `remove` deletes it. Nothing else creates or deletes one: a tick only changes the values inside existing records (items moving, `t` counting), never adds a key. So part 7 cannot grow inside a tick unchecked, and belt contents and mine progress never need a check of their own.
+- **Belt, mine and chest records.** A belt's `BeltTile`, a mine's `MineState` and a chest's slots are part 7 records. Each exists from the `place` of its building to its `remove`: the `place` writes it (an empty belt `{q: []}`, an idle mine `{held: null, t: 0, ore}`, an empty chest of `chestSlots` nulls) after the one check, and the `remove` deletes it. Nothing else creates or deletes one: a tick only changes the values inside existing records (items moving, `t` counting), never adds a key. So part 7 cannot grow inside a tick unchecked, and belt contents and mine progress never need a check of their own.
 - **Invariant.** `size(round) <= bound(round) <= worldLimitBytes` at every state the rules can reach. The first holds because each real value is at most as wide as its widest form, a reserved record that does not exist yet is counted in full, and finished days leave the state at `continueDay` ("Kept reports").
 - **One check.** `worldFull(game, seats, change)` in `src/limit.ts` returns `bound(round with change) > worldLimitBytes`. The rules see `game` and `ctx.seats`, not the wrapper; parts 1 and 2 depend only on the seat ids, so `limit.ts` builds them from `ctx.seats`. Every widest form is `JSON.stringify` of an example record built in code with the widths below, never a typed number. An incremental version (keeping `bound` and adding the widest size of the new record, with its comma or map key when the map or chunk is new) is allowed if a property test shows it equals the full `bound` after every step.
 - **Check and write are one step.** The rules call `worldFull` and, if it is false, write the record in the same function call. Nothing else runs between them.
@@ -280,7 +291,8 @@ This section is the one place that defines the accounting. 1A ("World-full limit
 | `day`, building `id` and the next id, `RoundState.round`, `tick`, `batch`, each `acts[p].n` | 16 digits                                                                  | Whole numbers that only count up by one; they never pass `Number.MAX_SAFE_INTEGER` (the tick would need 9 million years at 30 a second)                                                     |
 | `rng`                                                                                       | -2147483648 (11 chars)                                                     | A 32-bit generator state                                                                                                                                                                    |
 | `dayTick`                                                                                   | 108000                                                                     | 60 minutes at 30 ticks a second                                                                                                                                                             |
-| Belt `t`, mine `t`                                                                          | `beltTicksPerItem`, `mineSecondsPerOre` x 30                               | Both stop counting there: a backed-up belt or a waiting mine does not count on                                                                                                              |
+| Belt item `pos`, mine `t`                                                                   | 16 (`BELT_TICKS_PER_TILE`), `mineSecondsPerOre` x 30                       | Both stop counting there: a backed-up belt or a waiting mine does not count on                                                                                                              |
+| A belt tile `q`                                                                             | `beltCap` items of the longest item id packed at the end: pos 16, 12, 8, 4 | The 77-byte record of a belt (84 as an entry with its key and comma). A chest: `chestSlots` full stacks of the longest id, 88 bytes (95 as an entry). A mine: 48 bytes (55 as an entry)     |
 | Job `left`, craft `left`                                                                    | The longest hand job and the longest hand recipe, in ticks                 | Set from tuning, then counts down                                                                                                                                                           |
 | `taken`                                                                                     | 1200                                                                       | The ore of a rich tile                                                                                                                                                                      |
 | Player `x`, `y` (and a 2B character's)                                                      | `-2.2250738585072014e-308` (24 chars)                                      | Floats; 24 chars is the widest JSON of any finite number                                                                                                                                    |
@@ -294,14 +306,15 @@ This section is the one place that defines the accounting. 1A ("World-full limit
 
 | Growth                                                                                             | What it adds to `bound`                                                                                                                                                                        | When it is checked                                                                                                                                                                                |
 | -------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `place` of a belt                                                                                  | its widest `Building` and `BeltTile` records with keys and commas (175 bytes in a chunk that already has both maps), plus the maps and chunk key when they are new                             | At the action                                                                                                                                                                                     |
+| `place` of a belt                                                                                  | its widest `Building` and `BeltTile` records with keys and commas (171 bytes in a chunk that already has both maps), plus the maps and chunk key when they are new                             | At the action                                                                                                                                                                                     |
+| `place` of a chest                                                                                 | its widest `Building` and chest records (183 bytes in a chunk that has both maps), plus the maps and chunk key when new                                                                        | At the action                                                                                                                                                                                     |
 | `place` of a mine                                                                                  | its widest `Building` and `MineState` records, plus a widest `taken` entry (and map, chunk key) for each covered ore tile that has none yet. The mine takes ore later without changing `bound` | At the action                                                                                                                                                                                     |
 | Hand mining a tile with no `taken` entry yet                                                       | one widest `taken` entry, map and chunk key when new                                                                                                                                           | In the tick, when the first ore is taken, not only at the start: two players can start at once. A tile with an entry is already at its widest, so it needs no check. Refused: "Refusal in a tick" |
 | Chopping                                                                                           | one `trees` entry, map and chunk key when new                                                                                                                                                  | In the tick, when the tree falls. Refused: "Refusal in a tick"; the tree stays                                                                                                                    |
 | Admission of a seat (2A let-in, 2B character pick)                                                 | the new seat id in `seats` and its parts 2 to 5 (its **seat footprint**), plus part 9 when the pick creates a character                                                                        | In `admit`, at the tick boundary that would add the seat (2A "Admission", step 2). Refused: the seat stays pending and the owner sees the message. A reconnect of an admitted seat adds nothing   |
 | Characters (2B, in the lobby)                                                                      | one widest character record (part 9)                                                                                                                                                           | When the owner creates it, see 2B                                                                                                                                                                 |
 | Day samples, names, inventories, jobs, crafts, verdicts, counters                                  | nothing: parts 2 to 6 already hold them at their widest. Finished days go to the host's store, outside the state ("Kept reports")                                                              | Never checked; they cannot be refused                                                                                                                                                             |
-| Belt contents, mine progress                                                                       | nothing: their `BeltTile` and `MineState` records are in part 7 at their widest from the `place` that made them ("Belt and mine records")                                                      | Never checked; they cannot be refused                                                                                                                                                             |
+| Belt contents, mine progress and ore, chest stacks, `grab`, `setMineOre`, `voteEndDay`             | nothing: their `BeltTile`, `MineState` and chest records are in part 7 at their widest from the `place` that made them ("Belt, mine and chest records")                                        | Never checked; they cannot be refused                                                                                                                                                             |
 | `remove`, `sell`, `craft`, moving items, walking, day end, `continueDay`, `finish`, `setDayLength` | nothing, or less: removing a building takes its part 7 records out. `taken` and `trees` entries stay                                                                                           | Never refused, also at the limit                                                                                                                                                                  |
 
 - **Limit.** `worldLimitBytes` starts at 40,000. Because `size(round) <= bound(round) <= worldLimitBytes`, the raw JSON of each message below is at most `worldLimitBytes + overhead(message)`. The check is on the real encoded envelope that goes over the line: `wire(message) < 48,000` for the periodic save commit (checkpoint envelope) and for every full game envelope, where `wire` is the UTF-8 length of the message exactly as the runtime sends it. Before 0C, `wire` is the raw JSON. With 0C it is the compressed envelope, and 0C never sends a form larger than the raw JSON plus a fixed wrapper (0C, "Never larger"). So the rule `worldLimitBytes + overhead + WRAPPER_RESERVE < 48,000`, where `WRAPPER_RESERVE` is a fixed 64 bytes reserved from the start, before and after 0C (0C's wrapper must fit in it), so the limit does not move when 0C lands (d172), with `overhead` at its widest (4 roster names of 32 escaped characters, 11-char ids, every recipient, the most kept rejects), holds for every reachable state either way. `bound` stays the raw measure of the widest state; the envelope test below measures `wire` on real messages. If it fails, lower `worldLimitBytes` until it passes; 40,000 is a start, the test is the rule. No compression ratio is assumed. Compression does not make step 1 worlds bigger (d172): `worldLimitBytes` is set on the uncompressed bound and is the same number with or without 0C, so the promise that play never stalls does not depend on how well a world compresses. Compression only means less data is sent. Bigger worlds come with streaming in 2C.
@@ -316,18 +329,18 @@ This section is the one place that defines the accounting. 1A ("World-full limit
 
 | Step                                                         | Real `size(round)`   | `bound(round)` | Verdict                                                                                    |
 | ------------------------------------------------------------ | -------------------- | -------------- | ------------------------------------------------------------------------------------------ |
-| World filled with belts and mines                            | about 27,000         | 39,825         | Real size is far below: the reserve for samples, inventories and counters is empty         |
-| `place` a belt in a chunk with buildings and belts           | + about 90           | 40,000         | Allowed: 39,825 + 175 = 40,000, not over                                                   |
+| World filled with belts and mines                            | about 27,000         | 39,829         | Real size is far below: the reserve for samples, inventories and counters is empty         |
+| `place` a belt in a chunk with buildings and belts           | + about 90           | 40,000         | Allowed: 39,829 + 171 = 40,000, not over                                                   |
 | Minute 1 folds (1 money point, 4 `act`, 4 `walk`)            | + at most 53         | 40,000         | Not a check; part 4 already holds 60 minutes                                               |
-| `place` one more belt                                        | none                 | 40,000         | Refused: 40,175 > 40,000. "The world is full for this version."                            |
+| `place` one more belt                                        | none                 | 40,000         | Refused: 40,171 > 40,000. "The world is full for this version."                            |
 | `setDayLength` 60, `sell` a stack, `craft`                   | grows a little       | 40,000         | Allowed: parts 3 and 6 already hold them                                                   |
 | Day end: day 1 stays in `samples` through the shift          | + the last minute    | 40,000         | Not a check; part 4 holds it                                                               |
 | `continueDay`: day 1 goes to the host's store, samples reset | - the day's samples  | 40,000         | Allowed: the store is outside the state                                                    |
 | Days 2 to 40, each continued                                 | stays at most 40,000 | 40,000         | Allowed: the state never holds more than one day; every finished day is whole in the store |
-| `remove` a belt, then `place` a belt                         | - then +             | 39,825, 40,000 | Both allowed                                                                               |
+| `remove` a belt, then `place` a belt                         | - then +             | 39,829, 40,000 | Both allowed                                                                               |
 | Periodic save commit at any row above                        | at most 40,000       | 40,000         | Sent: `wire` is at most 40,000 + `overhead` + `WRAPPER_RESERVE`, under 48,000 (below)      |
 
-The 175 bytes of a belt: the widest `Building` entry `"255":{"id":9007199254740991,"kind":"belt","x":127,"y":127,"rot":3,"by":"p0123456789"}` is 86 bytes, the widest `BeltTile` entry `"255":{"q":[["iron-plate",1],["iron-plate",1],["iron-plate",1],["iron-plate",1]],"t":4}` is 87, plus one comma each. The test "world-limit worked example" replays this table: it fills the world, reads `bound` = B, sets that round's `worldLimitBytes` to B + 175 (40,000 when B is 39,825), and checks every row against those two numbers. The last row is checked on the real encoded envelope that goes over the line: `wire` is the raw JSON before 0C and the compressed envelope with 0C; the envelope test measures it at every save, so the example holds either way.
+The 171 bytes of a belt (d193): the widest `Building` entry `"255":{"id":9007199254740991,"kind":"belt","x":127,"y":127,"rot":3,"by":"p0123456789"}` is 86 bytes, the widest `BeltTile` entry `"255":{"q":[["copper-ore",16],["copper-ore",12],["copper-ore",8],["copper-ore",4]]}` is 83 (the record is 77), plus one comma each. A chest is 183: its `Building` entry (kind "chest", 87) and its entry of 3 full stacks (94), plus a comma each. A mine is 142 (its entry is 54, the `Building` entry 87, plus commas), 186 with four fresh ore tiles (11 each) and 205 in a chunk that has none of the maps yet. A chest or a mine in a chunk with no maps pays for each new map key too. The test "world-limit worked example" replays this table: it fills the world, reads `bound` = B, sets that round's `worldLimitBytes` to B + 171 (40,000 when B is 39,829), and checks every row against those two numbers. The last row is checked on the real encoded envelope that goes over the line: `wire` is the raw JSON before 0C and the compressed envelope with 0C; the envelope test measures it at every save, so the example holds either way.
 
 | Message that installs the state                            | Code                                                                                             | Cap and what is around the state                                                                                                                                                                                                                                           |
 | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -389,15 +402,20 @@ Money is never spent in steps 1 to 4 (d77, d100, d139).
 
 ## Snapshot and events
 
-- The snapshot adds `money`, `earned`, `quota`, `day`, `phase` and the seconds left in the day.
-- New events: `build`, `destroy`, `belt` (a belt tile's picture: the item kind and moving or backed up, sent at most every 0.5 s per tile and when it changes; an unchanged picture, belt or mine, is also sent again every 4 s, staggered a few tiles per tick, because the host cannot tell when a guest reloads and the copy a reloading guest gets holds only the contents of that moment), `samples` (the folded minute: money and each player's counts, once a minute; until 2C, which replaces it with the day report), `mine` (status: working, waiting, empty), `day` (the phase changed, with the outcome and the final partial minute), `full` (a tick-time world-full refusal for one player, see World-full limit).
-- Belt contents, mine progress and the running sample counters (`samples.cur`) are host truth. Guests draw belts from the `belt` event (d29, d58). Required test 5 compares guest and host states without these three fields.
+- The snapshot adds `money`, `earned`, `quota`, `day`, `phase`, the seconds left in the day, and `votes` and `voters` (the vote to end the day early: how many have voted and how many it needs, d196).
+- New events: `build`, `destroy`, `belt` (a belt tile's picture: `q`, every item front first as `[item, ticks along the tile]`, sent at most every 0.5 s per tile when the kinds in it change; the guest runs the same belt step between pictures so items glide, d193; an unchanged picture, belt or mine, is also sent again every 4 s, staggered a few tiles per tick, because the host cannot tell when a guest reloads and the copy a reloading guest gets holds only the contents of that moment), `samples` (the folded minute: money and each player's counts, once a minute; until 2C, which replaces it with the day report), `mine` (status: working, waiting, empty, and `ore`, the kind it takes, d198), `chest` (`full`: it refused an item or every slot is a full stack, d191; same throttle and refresh as `mine`), `votes` (the sorted list of players who voted to end the day early, d196), `gain` (also sent when a hand craft puts its output in the inventory: items and counts, so a crafted item pops up like a mined one, d188; never for refunds, cancels or output that goes to a later craft), `day` (the phase changed, with the outcome and the final partial minute), `full` (a tick-time world-full refusal for one player, see World-full limit).
+- Belt contents, mine progress, chest stacks and the running sample counters (`samples.cur`) are host truth. Guests draw belts from the `belt` event (d29, d58). Required test 5 compares guest and host states without these three fields.
 
 ## Screens and controls
 
-- HUD at the top: money, quota with a progress bar, day and time left (`mockups/phone.webp`). Screen corners (d166, layout reference: the "After" half of [screen-corners.webp](../mockups/screen-corners.webp)): the menu button sits all the way top right, in the HUD row beside the day tile. It opens a paper sheet with the price list, "Reports" (d154, "Kept reports"), the seed ("World seed") and, for the owner, the day length. The chat icon is at the bottom right, directly above the inventory button (1A, "Chat spot"). The minimap (2C, d124) later goes top right under the HUD, so nothing else may use that spot.
+- HUD at the top: money, quota with a progress bar, day and time left (`mockups/phone.webp`). Screen corners (d166, layout reference: the "After" half of [screen-corners.webp](../mockups/screen-corners.webp)): the menu button sits all the way top right, in the HUD row beside the day tile. It opens a paper sheet with "Reports" (d154, "Kept reports"), the seed ("World seed"), once the quota is met an "End day early (n/N)" button (d196: tap to vote, tap again to take the vote back) and, for the owner, "World settings" (d195: a dialog with the day length and later world settings, a draft until its Save button). The sheet no longer lists prices (d189). The chat icon is at the bottom right, directly above the inventory button (1A, "Chat spot"). The minimap (2C, d124) later goes top right under the HUD, so nothing else may use that spot.
 - Hotbar at the bottom, as in 1A (d134). The world view runs down to just above it.
-- Building on a phone (d138, d164): hold a building in the hotbar (1A, hotbar taps, d155) and a ghost appears in front of you. Drag the ghost to move it, then use the turn and confirm buttons. Hold a building, then confirm, to remove it.
+- Building on a phone (d138, d164): hold a building in the hotbar (1A, hotbar taps, d155) and a ghost appears in front of you. Drag the ghost to move it, then use the turn and confirm buttons. Holding a placed building (a still 500 ms hold, or a right-click on desktop) opens its options menu (d192), below.
+- Building options menu (d192, d198). A small menu near the building, closed by a tap outside it or Escape: "Grab all items" for every kind that holds items (it is in `CONTENTS`, so a future machine gets it), for a mine "Mine: Iron ore" (the ore it takes; with several kinds under it, a tap lists them and picks one with `setMineOre`), and "Remove" (no confirm any more: the contents come along or the removal is refused, d190). Refusals show in the usual refusal spot.
+- Mine ore choice (d198). Placing a mine over several ore kinds shows a picker with the kinds under it and their counts, the majority kind first; with one kind there is no question. The pick goes in `place` as `ore`.
+- Crafting list (d189). Right of each recipe: the output's sell price at the pit today and the gain over the pit value of its inputs (`src/client/worth.ts`), the gain green and a loss muted red; an output with no pit value (belt, mine, chest) shows nothing.
+- Item label (d194). Tapping an item shows its sell price next to its name (the stack's total when it holds more than one).
+- Chest: the board draws "Full" on a chest when its `chest` event says `full` (d191). Crafted items pop up above the crafter's head from the `gain` event, like mined ones (d188).
 - Laying belts (d164). With a belt held, dragging the ghost stretches it into a line from where the drag started:
   1. The line runs along the axis the finger has moved furthest on. When the finger moves off that axis by a whole tile, one corner is added there and the line goes on along the other axis. At most one corner: moving back onto the first axis drops the corner.
   2. Each belt's direction follows the finger, from the start towards the end of the line; the belt at the corner turns.
@@ -405,9 +423,9 @@ Money is never spent in steps 1 to 4 (d77, d100, d139).
   4. Confirm sends one `place` per green tile in line order (each is a normal action, judged on its own; each counts as one placement). Each names a slot that holds belts (and `item: "belt"`), planned at confirm from the inventory then: the held slot's belts first, then the lowest slot index that holds belts, and so on.
   5. The places go out one at a time, each after the verdict of the one before (the page's action queue sends at most 10 a second, `MAX_ACTIONS_PER_SECOND`, `packages/realtime/src/types.ts:29`, `packages/realtime/src/actions.ts:1-10`), so a long line lands over a few seconds: 30 belts take at least 3 s. Meanwhile the tiles not yet accepted stay drawn as pending ghosts; each becomes a belt when its `place` is accepted. A refusal stops the rest: nothing more of that line is sent, its remaining pending ghosts go, and the board shows the reason. A slot planned at confirm that the player emptied meanwhile (by moving items) is refused like any other.
   6. The turn button turns a single ghost; it does nothing to a line of more than one tile.
-- Desktop: with a building held, the ghost follows the mouse; R turns it; click to place; drag with a belt to lay a line by the same rules; right-click removes.
-- Touch order (1A, "Touch order on the canvas") gains its 1B rows there: a touch on the ghost drags or stretches it; a still 500 ms hold on a building asks to remove it, but only when the touch started outside the stick zone (a thumb resting in the zone may be about to steer, d186; there a building is removed from the desktop or by tapping it with the hold outside the zone).
-- Screens without a mockup (d158): the menu sheet, the price slip, the turn and confirm buttons, the remove confirm, the refusal message spot and the desktop layout are laid out by the designer following `docs/design.md` and shown at D2. No wireframe round first.
+- Desktop: with a building held, the ghost follows the mouse; R turns it; click to place; drag with a belt to lay a line by the same rules; right-click on a building opens its options menu.
+- Touch order (1A, "Touch order on the canvas") gains its 1B rows there: a touch on the ghost drags or stretches it; a still 500 ms hold on a building opens its options menu, but only when the touch started outside the stick zone (a thumb resting in the zone may be about to steer, d186; there the menu opens from the desktop or by a hold outside the zone).
+- Screens without a mockup (d158): the menu sheet, the price slip, the turn and confirm buttons, the options menu and World settings dialog, the refusal message spot and the desktop layout are laid out by the designer following `docs/design.md` and shown at D2. No wireframe round first.
 - Day-end sequence (d107, d135). **Layout reference: [day-end-sequence.webp](../mockups/day-end-sequence.webp) (d136).** Its numbers are only an illustration; the rules above decide them. Shown to every player, over the paused game:
   1. Splash: "Day N is over", then "Quota hit" or "Quota failed" with today's earnings against the quota. Shown for 3 s.
   2. It fades to the graphs, one after another, each for 4 s. Graph 1: money against the quota, one point per minute, starting at yesterday's end (`startMoney`), with the quota as a dashed line. Graph 2: actions per player ("crafted, placed, removed, mined"), as running totals. Graph 3: distance walked per player in metres (1 tile = 1 m), as running totals. All are line graphs with minutes on the x axis.
@@ -416,7 +434,7 @@ Money is never spent in steps 1 to 4 (d77, d100, d139).
   5. On the final screen only (d163): tapping a small graph opens it large in the middle of the screen with a close button and, for graphs 2 and 3, the player list. Tapping a name pins its line in colour. Dragging a finger along the line, or hovering with a mouse, shows the player and value at that minute. A tap outside closes it.
   - During steps 1 to 3 (the splash and the fading graphs) any tap anywhere skips to the final screen, for that device only (d163). Nothing on those steps reacts to a tap in any other way.
   - Graphs are inline SVG drawn by the board; no chart library.
-- Price list (d129): at the start of each day a paper slip shows today's prices (item and name on the left, price on the right) for 5 s or until tapped. It is also in the menu sheet.
+- Price list (d129): at the start of each day a paper slip shows today's prices (item and name on the left, price on the right) for 5 s or until tapped. It is no longer in the menu sheet (d189); prices show in the crafting list and the item label (d189, d194).
 - Chat (d132): the shell's room chat, in play (the icon at the bottom right above the inventory button, d166) and on the day-end final screen. The shell renders its own floating chat beside the board (`packages/react/src/RealtimePlay.tsx:109-125`) and the board has no handle on the channel (`session.chat`, `packages/realtime/src/client.ts:128-146`). So the shell owns the chat and gives the board a slot (core work in `packages/react` and `packages/realtime`, backward compatible, d113, with tests):
   - `RealtimeBoardProps` gets an optional `chat: { inline(): ReactNode }`. Games that ignore it are unchanged.
   - `Chat` (`packages/react/src/Chat.tsx:46`) gets the prop `inline` (no button, no sheet: the transcript and the composer fill the box the board gives it). Its spot in play comes from 1A's `lift` prop (`chatLift`, d166).
@@ -434,18 +452,20 @@ Money is never spent in steps 1 to 4 (d77, d100, d139).
 
 ## Tuning (d108, in `src/tuning.ts`)
 
-| Name                   | Value                         | Basis                                                  |
-| ---------------------- | ----------------------------- | ------------------------------------------------------ |
-| `mineSecondsPerOre`    | 4                             | Burner drill 0.25 ore/s (2 x 2 drill, no fuel: d88)    |
-| `beltCap`              | 4 items per tile              | One lane of the basic belt holds 4 per tile            |
-| `beltTicksPerItem`     | 4 (7.5 items/s at 30 ticks/s) | One lane of the basic belt: 7.5 items/s, 1.875 tiles/s |
-| `beltCarryTilesPerSec` | 1.875                         | Ours: the belt's item speed (d159)                     |
-| `quotaDay1`            | 10000                         | d90, x100 scale (d148)                                 |
-| `quotaGrowth`          | 0.10 / 0.20 / 0.30            | d102                                                   |
-| `dayMinutes` default   | 30                            | d130                                                   |
-| `reachTiles` build     | 6                             | Ours                                                   |
-| `worldLimitBytes`      | 40,000 (a start, d143)        | Ours; the envelope test decides, see World-full limit  |
-| `MONEY_MAX`            | `Number.MAX_SAFE_INTEGER`     | Ours; bounds the width of money (World-full limit)     |
+| Name                 | Value                     | Basis                                                  |
+| -------------------- | ------------------------- | ------------------------------------------------------ |
+| `mineSecondsPerOre`  | 4                         | Burner drill 0.25 ore/s (2 x 2 drill, no fuel: d88)    |
+| `beltCap`            | 4 items per tile          | One lane of the basic belt holds 4 per tile            |
+| `beltTilesPerSec`    | 1.875                     | Tiles a second for items and carry; 7.5 items/s (d193) |
+| `chestSlots`         | 3                         | Ours: stacks in a chest, as inventory (d191)           |
+| `quotaDay1`          | 10000                     | d90, x100 scale (d148)                                 |
+| `quotaGrowth`        | 0.10 / 0.20 / 0.30        | d102                                                   |
+| `dayMinutes` default | 30                        | d130                                                   |
+| `reachTiles` build   | 6                         | Ours                                                   |
+| `worldLimitBytes`    | 40,000 (a start, d143)    | Ours; the envelope test decides, see World-full limit  |
+| `MONEY_MAX`          | `Number.MAX_SAFE_INTEGER` | Ours; bounds the width of money (World-full limit)     |
+
+Derived in `src/tuning.ts`: `BELT_TICKS_PER_TILE` = 30 / `beltTilesPerSec` = 16 ticks to cross a tile, `BELT_GAP` = 16 / `beltCap` = 4 ticks between items. The chest is crafted by hand from 4 plank in 0.5 s (`RECIPE_SECONDS.chest`, `recipes.md`); the gear costs 1 iron plate and is worth 500 (d197).
 
 ## Tests
 
@@ -472,7 +492,16 @@ Money is never spent in steps 1 to 4 (d77, d100, d139).
 - Kept reports (d154, d169, d170): `setup` writes every seat's name into `names`. Day end k keeps day k in `samples` and calls no `keep`; `continueDay` calls `keep("day:k", report)` once, with a `DayReport` equal to the day's samples (without `cur`) plus the names and that day's quota, holding nothing but the `DayReport` fields, and only then resets the samples. The state holds no finished day before day k (no `reports` key anywhere in `RoundState`). Reports lists every finished day newest first and opens each; a kept day draws the same graphs the day-end report showed. A run of 40 days keeps 40 whole reports, each equal to its day's samples.
 - Kept reports in play (`createRealtimeTable`, 4 seats): a guest opening day 3 on day 6 sees "Loading…", then the graphs; the `ka` reaches only that guest. The host opens day 3 with no relay message. A guest reload in day 6 lists days 1 to 5 and fetches day 3 when it is opened. A worker restart of the host on day 6 (hidden, then visible) keeps days 1 to 5. A host migration mid-day 6: the day 6 report at its day end is whole (it was in `samples`), days 1 to 5 show "Not available" in the list and in an opened view, and day 6 opens after `continueDay` from the new host. A host migration during the shift of day 6: day 6 opens from `samples`, then from the new host's store after Continue.
 - Kept reports, widest size: the test builds a `DayReport` of 4 seats with every field at its cap and measures it (printed, not typed into the spec; about 4,296 bytes) and the whole `ka` as the relay delivers it: under the relay's 256 KiB cap. It checks that part 5 of `bound` is only the names.
-- Place and remove: every refusal and refund rule.
+- Place and remove: every refusal and refund rule. Remove takes the contents of a belt, a mine and a chest along, or is refused with "Make room first." and changes nothing (d190).
+- D2 feedback, one test file each (the names are the files in `games/mine-or-die/src`):
+  - `factory.test.ts`, `carry.test.ts`, `client/beltsim.test.ts`, `client/beltdraw.test.ts`: items move at `beltTilesPerSec` (16 ticks a tile, 4 apart), 7.5 items/s through a line, the same speed as a carried player, the client's glide between pictures matches the host (d193).
+  - `chest.test.ts`, `client/chestdraw.test.ts`: a chest takes from a belt and from a mine's output, up to `chestSlots` stacks; at full the belt backs up and the mine waits; the `chest` event says `full`; grab and remove take the stacks (d191, d192).
+  - `mineore.test.ts`: a mine takes only its ore; default is the majority kind; `place` with `ore` and `setMineOre` refuse a kind not under it (d198).
+  - `vote.test.ts`: a vote needs the quota met; it is idempotent; it ends the day when every connected seated player has voted; a player who left loses the vote; the list is empty at day start (d196).
+  - `craft.test.ts`, `client/pickup.test.ts`: a finished craft sends `gain`; refunds, cancels and output for a later craft send none (d188).
+  - `client/worth.test.ts`: crafting list value and gain, no entry for an output without a pit value; item label price (d189, d194).
+  - `client/build.test.ts`, `client/settings.test.tsx`: the options menu (Grab all, ore, Remove), World settings with Save, the End day early button (d192, d195, d196).
+  - `limit.test.ts`: widest belt record 77 bytes, belt plus building 171, chest 183, the worked example with B + 171 (d143).
 - World-full limit (d143), with real `defineRealtimeGame` rounds, not only the pure function:
   - Property test: random legal actions (place, remove, hand mine, chop, craft, sell, `setDayLength`, `continueDay`) and day ends on 4 seats never leave `bound` over `worldLimitBytes`, the encoded `RoundState` is never bigger than `bound`, and `bound` changes only on a part 7 record added or removed (an incremental `bound`, if used, equals the full one after every step).
   - `world-limit reserved growth`: at the limit, a minute fold, a day end, a day handed to the store (`continueDay`), `setDayLength`, `sell`, `craft` and a verdict each leave `bound` byte for byte the same.
@@ -499,19 +528,19 @@ Money is never spent in steps 1 to 4 (d77, d100, d139).
 1. The PR's preview link (the `preview` label). The owner plays on his phone, alone or with friends.
 2. A 60 s video: craft, place a mine and belts, ore flows into the pit, money rises, day end, the day-end sequence to its final screen.
 3. The `tuning.ts` values as a table.
-4. Ask the d106 follow-up: is a storage chest needed? (It goes into 3A if yes.)
+4. The storage chest of d106 is in (d191). Ask whether it needs a screen of its own.
 5. Look at: do hand-made planks (1 wood -> 2 planks, about 7 trees for day 1) make mines optional? Tune per d108.
-6. The screens laid out without a mockup (d158): menu sheet, price slip, turn and confirm buttons, remove confirm, refusal spot, desktop layout.
+6. The screens laid out without a mockup (d158): menu sheet, price slip, turn and confirm buttons, options menu, World settings dialog, refusal spot, desktop layout.
 7. After the owner is happy, he releases step 1.
 
 ## Defaults
 
 - Splash 3 s, each graph 4 s, the price slip 5 s; a tap skips.
-- The price list is a slip at day start and a section of the menu sheet; there is no separate screen.
+- The price list is a slip at day start; there is no separate screen (d189).
 - Graph 1's target line is flat at `startMoney + quota`.
-- The owner menu holds day length only in step 1; 2A adds owner wait and joiner approval.
-- Removing asks before it destroys belt contents that do not fit.
+- The owner's World settings dialog holds day length only in step 1 (d195); 2A adds owner wait and joiner approval.
+- Removing never destroys items: it takes the contents too or is refused (d190).
 - Players spawn next to the pit with an empty inventory (d89).
 - Day 1 shows no hint and there is no tutorial (d161). The day 1 price slip is the same as every other day's.
-- Belts carry players at the belt's item speed; being carried is not walking (d159).
+- Belts carry players at the belt's item speed, one tuning value `beltTilesPerSec`; being carried is not walking (d159, d193).
 - A mine can feed a pit directly when its output tile is a pit tile.
