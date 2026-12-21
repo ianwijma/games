@@ -252,7 +252,7 @@ Each cheat: group, id, what it does, then the chat note.
 - World, `speed`: 1, 2 or 3 times walking speed for yourself. "Bo set walk speed x3".
 - World, `ghost`: toggle; walk through terrain, buildings and players; off on a blocked tile moves
   you to the nearest free tile. "Bo turned on walk through walls".
-- World, `zoom`: page only, toggle; minimum zoom 0.2 instead of 0.5. No note.
+- World, `zoom`: page only, toggle; minimum zoom 0.2 instead of 0.7. No note.
 - World, `refill`: refill ore in the 3x3 chunks around you. "Bo refilled ore nearby".
 - Debug, overlays: page-only toggles FPS, Relay ping, Tick, State size ("23.1 / 40.0 KB"), Chunk
   grid. No note.

@@ -177,6 +177,16 @@ describe("hand mining", () => {
     expect(count(rig, "iron-ore")).toBe(0);
   });
 
+  it("keeps the job and its progress when the same tile is tapped again", () => {
+    const { rig, x, y } = onOre();
+    rig.act(0, { type: "work", x, y });
+    rig.run(30);
+    rig.act(0, { type: "work", x, y });
+    expect(me(rig).job).toMatchObject({ x, y, left: 30 });
+    rig.run(30);
+    expect(count(rig, "iron-ore")).toBe(1);
+  });
+
   it("refuses a tile out of reach and changes nothing", () => {
     const { rig, x, y } = onOre();
     rig.place(0, x + 0.5 + 2.75, y + 0.5);

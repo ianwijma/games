@@ -631,13 +631,15 @@ export function Board(props: BoardProps) {
     const keys = new Set<string>();
     const stick = { x: 0, y: 0 };
     let sent = { x: 0, y: 0 };
+    /** Shift is held: the keys run instead of walk. */
+    let run = false;
     /** The tile you last tapped to work: the renderer lights it while you work (it checks it). */
     let workTarget: { x: number; y: number } | null = null;
     const held = (): boolean => sent.x !== 0 || sent.y !== 0;
     const sendControls = (): void => {
       let m = { x: 0, y: 0 };
       if (enabledOf(propsRef.current) && dayOn) {
-        const k = keyMove(keys);
+        const k = keyMove(keys, run);
         m = k.x !== 0 || k.y !== 0 ? k : stick;
       }
       if (m.x === sent.x && m.y === sent.y) return;
@@ -646,6 +648,7 @@ export function Board(props: BoardProps) {
     };
     const neutral = (): void => {
       keys.clear();
+      run = false;
       stick.x = 0;
       stick.y = 0;
       gestures.reset();
@@ -804,6 +807,10 @@ export function Board(props: BoardProps) {
 
     const onKeyDown = (e: KeyboardEvent): void => {
       if (e.ctrlKey || e.metaKey || e.altKey || typing(e.target)) return;
+      if (e.shiftKey !== run) {
+        run = e.shiftKey;
+        sendControls();
+      }
       if (MOVE_KEYS.has(e.code)) {
         e.preventDefault();
         keys.add(e.code);
@@ -817,7 +824,9 @@ export function Board(props: BoardProps) {
       else if (/^Digit[1-5]$/.test(e.code)) api.current.tapSlot(Number(e.code.slice(5)) - 1);
     };
     const onKeyUp = (e: KeyboardEvent): void => {
-      if (keys.delete(e.code)) sendControls();
+      const shift = e.shiftKey !== run;
+      run = e.shiftKey;
+      if (keys.delete(e.code) || shift) sendControls();
     };
     const onVisibility = (): void => {
       if (document.visibilityState === "hidden") neutral();

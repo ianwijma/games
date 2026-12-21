@@ -152,7 +152,7 @@ Buildings are carried items (d134): they are crafted by hand from their costs (d
 ## Screen and controls
 
 - The play area is a full-screen canvas (design.md, "When a game leaves the table"). Isometric diamond grid (d49). Draw order by `x + y`. Cull to the view. Sprites are drawn once to off-screen canvases at load (from the approved G1 art, a port of `mockups/w4.js` to TypeScript), not drawn live.
-- Camera follows your predicted player. Pinch or wheel zooms from 0.5 to 2. A player hidden behind a tall object gets an outline (d49).
+- Camera follows your predicted player. Pinch or wheel zooms from 0.7 to 2. A player hidden behind a tall object gets an outline (d49).
 - Phone movement (d137): a stick for the thumb, as drawn in the approved wireframe, started anywhere in the bottom part of the world view (the bottom 40%, full width; d186). Where the touch begins is the stick's centre and stays there for the whole drag; the knob stops at the ring's edge while the direction and strength still follow the thumb (reuse the approach of `games/boxed-in/src/client/input-touch.ts`). Tapping an ore tile or a tree within reach sends `work`.
 - **Touch order on the canvas.** One input module owns every touch on the canvas and decides each gesture once, in this order (1B adds the rows marked 1B in the same module):
   1. A second finger down: pinch zoom. Any one-finger gesture in progress ends without sending anything.

@@ -43,6 +43,8 @@ export function work(
   const dy = a.y + 0.5 - p.y;
   const reach = TUNING.reachTiles;
   if (dx * dx + dy * dy > reach * reach) throw new GameError(M.tooFar);
+  // Tapping the tile already being worked keeps the job (and its progress) going.
+  if (p.job && p.job.x === a.x && p.job.y === a.y) return;
   const tile = tileAt(state, a.x, a.y);
   if (tile.ore !== null) {
     if (!canTake(p.inv, [{ item: tile.ore, n: 1 }])) throw new GameError(M.inventoryFull);

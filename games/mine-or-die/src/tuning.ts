@@ -86,6 +86,8 @@ export const TUNING = {
   // -- 1C: test tools (cheats). The tool values live in `tools/constants.ts`. -------------------
   /** The step never repeats its timed part more than this many times a tick (`State.rate`). */
   cheatRateMax: 10,
+  /** Desktop keys walk at this fraction of full speed; Shift runs at full speed (the stick sets its own). */
+  keyWalkFraction: 0.5,
   /** The lowest zoom with the "Zoom out" cheat on (the normal lowest is in `geometry.ts`). */
   cheatZoomMin: 0.2,
 } as const;

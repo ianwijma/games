@@ -6,7 +6,8 @@
 
 export const HALF_W = 26;
 export const HALF_H = 13;
-export const ZOOM_MIN = 0.5;
+/** The lowest zoom in normal play, on every device (0.5 was a tad too far; 0.7 is 1.43x wider than 1). */
+export const ZOOM_MIN = 0.7;
 export const ZOOM_MAX = 2;
 export const ZOOM_DEFAULT = 1;
 

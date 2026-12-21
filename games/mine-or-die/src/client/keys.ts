@@ -1,4 +1,5 @@
 /** Keyboard movement: WASD or the arrows, as directions on the screen (not along the tile axes). */
+import { TUNING } from "../tuning";
 import { screenToMove } from "./geometry";
 
 /** Key code -> the direction it asks for on the screen (right and down positive). */
@@ -13,8 +14,11 @@ export const MOVE_KEYS: ReadonlyMap<string, readonly [number, number]> = new Map
   ["ArrowRight", [1, 0]],
 ]);
 
-/** The move the held keys ask for: keys that cancel each other cancel, diagonals are not faster. */
-export function keyMove(held: ReadonlySet<string>): { x: number; y: number } {
+/**
+ * The move the held keys ask for: keys that cancel each other cancel, diagonals are not faster.
+ * The keys walk (`TUNING.keyWalkFraction` of full speed); with `run` (Shift held) they run flat out.
+ */
+export function keyMove(held: ReadonlySet<string>, run = false): { x: number; y: number } {
   let sx = 0;
   let sy = 0;
   for (const code of held) {
@@ -26,7 +30,8 @@ export function keyMove(held: ReadonlySet<string>): { x: number; y: number } {
   sx = Math.max(-1, Math.min(1, sx));
   sy = Math.max(-1, Math.min(1, sy));
   const len = Math.hypot(sx, sy);
-  return screenToMove(len > 1 ? sx / len : sx, len > 1 ? sy / len : sy);
+  const speed = run ? 1 : TUNING.keyWalkFraction;
+  return screenToMove((len > 1 ? sx / len : sx) * speed, (len > 1 ? sy / len : sy) * speed);
 }
 
 /** Is this event's target a place where typing goes (the chat's field)? Then keys are not ours. */
