@@ -17,7 +17,14 @@ import {
   useSyncExternalStore,
 } from "react";
 import { createPortal } from "react-dom";
-import { CHAT_DOCK_QUERY, lastPassedOn, sendNote, unreadCount, unreadLabel } from "./chat-helpers";
+import {
+  CHAT_DOCK_QUERY,
+  lastPassedOn,
+  sendNote,
+  sheetPlacement,
+  unreadCount,
+  unreadLabel,
+} from "./chat-helpers";
 import { useChatHidden } from "./hide-chat";
 import type { ChatTheme } from "./types";
 
@@ -226,30 +233,60 @@ export function Chat({
     const viewport = window.visualViewport;
     const panel = panelRef.current;
     if (!sheet || !viewport || !panel) return;
-    // Where a fixed element's `bottom: 0` really is. Browsers disagree on whether the keyboard
-    // shrinks that box (iOS 26 does, `innerHeight` does not say so), so it is measured, not guessed:
-    // a size-less fixed probe next to the panel, in the same containing block.
+    // INVARIANT (keyboard up): the panel's bottom edge is 8 px above the visual viewport's bottom
+    // edge (offsetTop + height), and its top edge is never above the visual viewport's top. It is
+    // placed by its TOP edge, converted into its own containing block's coordinates with a measured
+    // probe (same `position` as the panel, `inset: 0`), never by a `bottom` guessed from the
+    // layout viewport: browsers shrink, scroll or keep the layout viewport, and the panel's
+    // containing block may be the board or a transformed ancestor, not the viewport. Inline
+    // `!important`, so no game CSS can fight it. Keyboard down: no inline placement at all.
     const probe = document.createElement("div");
     probe.className = "chat-probe";
     probe.setAttribute("aria-hidden", "true");
-    probe.style.cssText =
-      "position:fixed;left:0;bottom:0;width:0;height:0;visibility:hidden;pointer-events:none";
     panel.parentNode?.insertBefore(probe, panel);
+    let debug: HTMLElement | null = null;
+    try {
+      if (new URLSearchParams(window.location.search).has("chatdebug")) {
+        debug = document.createElement("div");
+        debug.className = "chat-debug";
+        debug.style.cssText =
+          "font:10px/12px monospace;white-space:nowrap;overflow:hidden;flex:none;opacity:.8";
+        panel.appendChild(debug);
+      }
+    } catch {
+      // No debug readout.
+    }
     const place = () => {
-      const fixedBottom = probe.getBoundingClientRect().top;
-      const hidden = Math.max(0, Math.round(fixedBottom - viewport.height - viewport.offsetTop));
-      const visible = Math.round(viewport.height);
-      panel.style.setProperty("--chat-kb", `${hidden}px`);
-      panel.style.setProperty("--chat-vvh", `${visible}px`);
-      if (hidden > 0) {
-        // Keyboard up: sit right above it, whatever the stylesheet anchors the panel to.
-        panel.style.top = "auto";
-        panel.style.bottom = `${hidden + 8}px`;
-        panel.style.maxHeight = `${Math.max(0, visible - 16)}px`;
+      const computed = window.getComputedStyle(panel).position;
+      probe.style.cssText = `position:${computed === "absolute" ? "absolute" : "fixed"};left:0;top:0;bottom:0;width:0;visibility:hidden;pointer-events:none`;
+      const cb = probe.getBoundingClientRect();
+      const vvTop = viewport.offsetTop;
+      const vvHeight = viewport.height;
+      panel.style.setProperty("--chat-vvh", `${Math.round(vvHeight)}px`);
+      // Measured with the cap applied, so a short screen shrinks the panel before it is placed.
+      panel.style.setProperty(
+        "max-height",
+        `${Math.max(0, Math.round(vvHeight) - 16)}px`,
+        "important",
+      );
+      const placement = sheetPlacement({
+        vvTop,
+        vvHeight,
+        innerHeight: window.innerHeight,
+        cbTop: cb.top,
+        cbHeight: cb.height,
+        panelHeight: panel.getBoundingClientRect().height,
+      });
+      if (placement) {
+        panel.style.setProperty("top", `${placement.top}px`, "important");
+        panel.style.setProperty("bottom", "auto", "important");
+        panel.style.setProperty("max-height", `${placement.maxHeight}px`, "important");
       } else {
-        panel.style.removeProperty("top");
-        panel.style.removeProperty("bottom");
-        panel.style.removeProperty("max-height");
+        for (const name of ["top", "bottom", "max-height"]) panel.style.removeProperty(name);
+      }
+      if (debug) {
+        const r = panel.getBoundingClientRect();
+        debug.textContent = `ih ${Math.round(window.innerHeight)} vv ${Math.round(vvHeight)} off ${Math.round(vvTop)} cb ${Math.round(cb.top)}+${Math.round(cb.height)} top ${Math.round(r.top)} bot ${Math.round(r.bottom)}${placement ? "" : " (css)"}`;
       }
     };
     place();
@@ -259,7 +296,8 @@ export function Chat({
       viewport.removeEventListener("resize", place);
       viewport.removeEventListener("scroll", place);
       probe.remove();
-      for (const name of ["--chat-kb", "--chat-vvh", "top", "bottom", "max-height"]) {
+      debug?.remove();
+      for (const name of ["--chat-vvh", "top", "bottom", "max-height"]) {
         panel.style.removeProperty(name);
       }
     };

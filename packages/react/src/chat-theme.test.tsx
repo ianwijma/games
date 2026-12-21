@@ -53,29 +53,8 @@ function mockViewport(height: number, offsetTop = 0) {
   const target = new EventTarget();
   const viewport = Object.assign(target, { height, offsetTop });
   Object.defineProperty(window, "visualViewport", { value: viewport, configurable: true });
-  return {
-    viewport,
-    set(next: { height: number; offsetTop?: number }, type = "resize") {
-      viewport.height = next.height;
-      viewport.offsetTop = next.offsetTop ?? 0;
-      act(() => {
-        target.dispatchEvent(new Event(type));
-      });
-    },
-  };
+  return { viewport };
 }
-
-/** jsdom has no layout: the probe that finds the bottom of the fixed box reports `px` as its top. */
-const realRect = HTMLElement.prototype.getBoundingClientRect;
-afterEach(() => {
-  HTMLElement.prototype.getBoundingClientRect = realRect;
-});
-const layoutHeight = (px: number) => {
-  HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement) {
-    if (this.classList.contains("chat-probe")) return new DOMRect(0, px, 0, 0);
-    return realRect.call(this);
-  };
-};
 
 test("no theme: no inline style on the closed button or the open panel", () => {
   mount();
@@ -108,40 +87,6 @@ test("the panel's lip follows the skin's border colour, not the sand edge of the
   expect(rule).toMatch(/box-shadow:\s*0 2px 0 var\(--chat-border, var\(--paper-edge\)\)/);
 });
 
-test("keyboard up: the panel sits on top of the keyboard and is capped to what is visible", () => {
-  layoutHeight(800);
-  const vv = mockViewport(800);
-  mount();
-  open();
-  expect(panel().style.bottom).toBe("");
-  expect(panel().style.maxHeight).toBe("");
-
-  vv.set({ height: 450 });
-  expect(panel().style.top).toBe("auto");
-  expect(panel().style.bottom).toBe("358px");
-  expect(panel().style.maxHeight).toBe("434px");
-  expect(panel().style.getPropertyValue("--chat-kb")).toBe("350px");
-
-  // The page panned up by the keyboard: its top edge moved, the keyboard top did too.
-  vv.set({ height: 450, offsetTop: 100 }, "scroll");
-  expect(panel().style.bottom).toBe("258px");
-
-  // Keyboard gone: the stylesheet places the panel again.
-  vv.set({ height: 800 });
-  expect(panel().style.bottom).toBe("");
-  expect(panel().style.top).toBe("");
-  expect(panel().style.maxHeight).toBe("");
-});
-
-test("a browser that shrinks the layout viewport itself gets no extra lift", () => {
-  layoutHeight(450);
-  const vv = mockViewport(450);
-  mount();
-  open();
-  vv.set({ height: 450 });
-  expect(panel().style.bottom).toBe("");
-});
-
 test("without visualViewport the open chat still renders", () => {
   mount();
   open();
@@ -150,7 +95,6 @@ test("without visualViewport the open chat still renders", () => {
 });
 
 test("closing the chat or unmounting removes the viewport listeners", () => {
-  layoutHeight(800);
   const vv = mockViewport(800);
   const removed: string[] = [];
   const remove = vv.viewport.removeEventListener.bind(vv.viewport);

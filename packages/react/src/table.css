@@ -1083,14 +1083,15 @@ fieldset.paper {
   height: min(620px, calc(100dvh - 150px));
   transform: rotate(-0.3deg);
 }
-/* Over the bottom of the screen, above the on-screen keyboard (--chat-kb, --chat-vvh: Chat.tsx). */
+/* Over the bottom of the screen. With the keyboard up Chat.tsx places it inline (top, bottom,
+   max-height, all !important) from the visual viewport; --chat-vvh is its height. */
 .chat.sheet {
   position: fixed;
   z-index: 20;
   inset: auto;
   left: max(8px, env(safe-area-inset-left));
   right: max(8px, env(safe-area-inset-right));
-  bottom: calc(max(8px, env(safe-area-inset-bottom)) + var(--chat-kb, 0px));
+  bottom: max(8px, env(safe-area-inset-bottom));
   width: auto;
   max-width: none;
   height: min(60dvh, 520px, calc(var(--chat-vvh, 100dvh) - 16px));
@@ -1102,7 +1103,7 @@ fieldset.paper {
   .chat.sheet {
     left: auto;
     right: max(16px, env(safe-area-inset-right));
-    bottom: calc(max(16px, env(safe-area-inset-bottom)) + var(--chat-kb, 0px));
+    bottom: max(16px, env(safe-area-inset-bottom));
     width: 340px;
   }
 }
