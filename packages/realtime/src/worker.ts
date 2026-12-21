@@ -19,6 +19,7 @@
  * games locally, through the same code path as a guest.
  */
 import type { PlayerId } from "@games/game";
+import type { Json } from "@games/protocol";
 import type { Clock } from "@games/relay-core";
 import { RealtimeSimulation } from "./simulation";
 import type { AnyRealtimeGame, RealtimeResult, RoundState, ShotTiming } from "./types";
@@ -41,6 +42,8 @@ export type PageToSim =
       round: number;
       /** Relay clock minus the simulation's clock, ms (see `clock`). */
       offset: number;
+      /** The room owner now (`ctx.owner`); absent or null: none known. */
+      owner?: PlayerId | null;
     }
   /** Continue a saved round (new host, reload of the host). Held controls start neutral. */
   | {
@@ -50,7 +53,14 @@ export type PageToSim =
       offset: number;
       /** Additive: seats of the round that the relay no longer has. All are knocked out first. */
       missing?: PlayerId[];
+      /** The room owner now (`ctx.owner`); absent or null: none known. */
+      owner?: PlayerId | null;
     }
+  /**
+   * Additive. The room owner changed (a leave, the owner grace running out, a takeover). Replaces
+   * the simulation's in-memory owner; the same value twice changes nothing.
+   */
+  | { t: "owner"; player: PlayerId | null }
   /** Additive: asks for the current round; answered with a `full` message (after a pending batch). */
   | { t: "full" }
   /** Fresh relay-clock offset; the simulation's relay time is `clock.now() + offset`. */
@@ -109,6 +119,11 @@ export type SimToPage<State = unknown, Snapshot = unknown, Event = unknown> =
   | { t: "over"; sim: number; state: RoundState<State>; result: RealtimeResult }
   /** Paused because it is MAX_AHEAD_TICKS past the last confirmed save. */
   | { t: "waiting"; sim: number; tick: number }
+  /**
+   * Additive. The rules called `ctx.keep`: the page stores `value` under `key` in its host store,
+   * outside the saved round. Posted at once, so before every later `save` and `full`.
+   */
+  | { t: "keep"; sim: number; key: string; value: Json }
   /** A rules exception; the simulation stopped. */
   | { t: "error"; sim: number; message: string };
 

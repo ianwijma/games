@@ -27,6 +27,8 @@ import { ActionQueue, type ActionStore, type SavedActions } from "./actions";
 import type {
   ActionAnswer,
   ConnectionOverlay,
+  KeptEntry,
+  KeptReader,
   RealtimeHandle,
   RealtimeSession,
   RealtimeSessionOptions,
@@ -40,6 +42,9 @@ import {
   CONTROLS_PER_SECOND,
   HERE_EVERY_MS,
   IN_FRONT_STALE_MS,
+  KEPT_ANSWERS_PER_SECOND,
+  KEPT_FRESH_MS,
+  KEPT_RETRY_MS,
   MAX_ACTIONS_PER_SECOND,
   MAX_FULL_GAME_BYTES,
   MAX_SAVE_BYTES,
@@ -145,6 +150,7 @@ export function createRealtimeSession<
     options.createSimulation ?? (() => inProcessSimulation(definition, { clock }));
 
   let attachHandle: (() => Handle) | null = null;
+  let keptReader: KeptReader | null = null;
 
   // Debug counters (see RealtimeStats): off unless asked for, so a normal session pays nothing.
   const stats: RealtimeStats | null =
@@ -201,6 +207,7 @@ export function createRealtimeSession<
     live(ctx) {
       const built = makeLive(ctx);
       attachHandle = built.attach;
+      keptReader = built.kept;
       return built.live;
     },
   };
@@ -208,6 +215,7 @@ export function createRealtimeSession<
   function makeLive(ctx: DriverContext<Round>): {
     live: LiveDriver<Round, RealtimeView<State>>;
     attach: () => Handle;
+    kept: KeptReader;
   } {
     const replica = new Replica<State, Controls, Snapshot, Event>(definition);
     const store: ActionStore = {
@@ -296,6 +304,35 @@ export function createRealtimeSession<
     const sentSaves = new Map<number, Round>();
     /** The newest state the relay confirmed (or that came from its checkpoint): where a restart begins. */
     let confirmed: Round | null = null;
+
+    // -- host store (`RealtimeContext.keep`) -------------------------------------------
+    // Page memory, outside the run and the saved round: it survives `stopRun` and `startRun`, and
+    // is dropped with the round, when another device is named host, and when the page goes.
+    const kept = new Map<string, Json>();
+    /** Per guest: times of the answers sent in the last second (`KEPT_ANSWERS_PER_SECOND`). */
+    const keptTimes = new Map<PlayerId, number[]>();
+    /** Guest side: what the current host answered. `at` decides when a "missing" is asked again. */
+    const keptCache = new Map<string, { value: Json | null; at: number }>();
+    let keptList: { keys: string[]; at: number } | null = null;
+    /** Host epoch and round the cache belongs to. */
+    let keptScope: { epoch: number; round: number | null } | null = null;
+    /** The one open request of this guest, and the keys waiting behind it (null = the key list). */
+    let keptOpen: { key: string | null; timer: unknown } | null = null;
+    const keptWanted: (string | null)[] = [];
+
+    const dropKeptCache = () => {
+      keptCache.clear();
+      keptList = null;
+      keptScope = null;
+      keptWanted.length = 0;
+      if (keptOpen) clock.clearTimer(keptOpen.timer);
+      keptOpen = null;
+    };
+    const dropKept = () => {
+      kept.clear();
+      keptTimes.clear();
+      dropKeptCache();
+    };
 
     // -- small helpers ---------------------------------------------------------------
 
@@ -455,6 +492,7 @@ export function createRealtimeSession<
         state: clone(state),
         offset: ctx.serverNow() - clock.now(),
         missing,
+        owner: ctx.owner(),
       });
       if (run !== r) return;
       for (const peer of peers) {
@@ -557,6 +595,12 @@ export function createRealtimeSession<
         case "waiting":
           if (stats) stats.pauses++;
           return;
+        case "keep":
+          // Taken like every worker message: only from the valid run (checked above). Before any
+          // later save, since the worker posted it first.
+          kept.set(message.key, message.value);
+          invalidate();
+          return;
         case "over": {
           latest = message.state as Round;
           ctx.end(latest);
@@ -641,6 +685,25 @@ export function createRealtimeSession<
       }
     };
 
+    /**
+     * The host answers one request for the host store: to the asking id only, and at most
+     * `KEPT_ANSWERS_PER_SECOND` a second per guest (the rest are dropped; the guest retries).
+     */
+    const onKeptRequest = (from: PlayerId, d: Record<string, unknown>) => {
+      if (!ctx.isHost() || !roundSeats().has(from)) return;
+      const round = run?.round ?? latest?.round ?? null;
+      if (round === null || d.r !== round) return;
+      const key = d.key;
+      if (key !== null && typeof key !== "string") return;
+      const t = now();
+      const times = (keptTimes.get(from) ?? []).filter((x) => t - x < 1000);
+      keptTimes.set(from, times);
+      if (times.length >= KEPT_ANSWERS_PER_SECOND) return;
+      times.push(t);
+      const value: Json = key === null ? [...kept.keys()] : (kept.get(key) ?? null);
+      ctx.send(from, json({ k: "ka", e: ctx.epoch(), r: round, key, d: value }), "reliable");
+    };
+
     // -- guest: messages from the host ---------------------------------------------------
 
     /** Messages count only from the host the relay names, on the current epoch and connection. */
@@ -702,6 +765,87 @@ export function createRealtimeSession<
         "reliable",
       );
     }
+
+    // -- guest: reading the host's store ---------------------------------------------------
+
+    const guestRound = () => replica.game?.round ?? ctx.round();
+
+    /** Drops the cache when the host epoch or the round changed (a new host has another store). */
+    const checkKeptScope = (): number | null => {
+      const round = guestRound();
+      const epoch = ctx.epoch();
+      if (keptScope && (keptScope.epoch !== epoch || keptScope.round !== round)) dropKeptCache();
+      keptScope ??= { epoch, round };
+      return round;
+    };
+
+    /** Sends the next wanted request if none is open. One open request per guest, retried after 2 s. */
+    const askKept = () => {
+      if (keptOpen || disposed || ctx.isHost() || ctx.status() !== "connected") return;
+      if (hostId() === null || mySeat() === null || keptWanted.length === 0) return;
+      const round = guestRound();
+      if (round === null) return;
+      const key = keptWanted.shift() as string | null;
+      const open: { key: string | null; timer: unknown } = { key, timer: null };
+      keptOpen = open;
+      ctx.send("host", json({ k: "kq", r: round, key }), "reliable");
+      open.timer = clock.setTimer(() => {
+        if (keptOpen !== open) return;
+        keptOpen = null;
+        keptWanted.unshift(key);
+        askKept();
+      }, KEPT_RETRY_MS);
+    };
+
+    const wantKept = (key: string | null) => {
+      if (keptOpen && keptOpen.key === key) return;
+      if (!keptWanted.includes(key)) keptWanted.push(key);
+      askKept();
+    };
+
+    /** An answer counts only from the current host, epoch and round, and only for the open request. */
+    const onKeptAnswer = (from: PlayerId, d: Record<string, unknown>) => {
+      if (ctx.isHost() || !fromHost(from, d.e)) return;
+      const round = checkKeptScope();
+      const open = keptOpen;
+      if (d.r !== round || !open || d.key !== open.key) return;
+      clock.clearTimer(open.timer);
+      keptOpen = null;
+      const at = now();
+      if (open.key === null) {
+        const list = Array.isArray(d.d)
+          ? d.d.filter((k): k is string => typeof k === "string")
+          : [];
+        keptList = { keys: list, at };
+      } else {
+        keptCache.set(open.key, { value: d.d === undefined ? null : (d.d as Json), at });
+      }
+      askKept();
+      invalidate();
+    };
+
+    const reader: KeptReader = {
+      get(key): KeptEntry {
+        if (ctx.isHost()) {
+          return kept.has(key)
+            ? { state: "ready", value: kept.get(key) as Json }
+            : { state: "missing" };
+        }
+        checkKeptScope();
+        const entry = keptCache.get(key);
+        if (entry && entry.value !== null) return { state: "ready", value: entry.value };
+        // "Missing" is asked again after a while: the host may keep the key later.
+        if (entry && now() - entry.at < KEPT_FRESH_MS) return { state: "missing" };
+        wantKept(key);
+        return entry ? { state: "missing" } : { state: "loading" };
+      },
+      keys() {
+        if (ctx.isHost()) return [...kept.keys()];
+        checkKeptScope();
+        if (!keptList || now() - keptList.at >= KEPT_FRESH_MS) wantKept(null);
+        return keptList ? keptList.keys : null;
+      },
+    };
 
     // -- sending: controls, actions, "I am here" -------------------------------------------
 
@@ -876,8 +1020,17 @@ export function createRealtimeSession<
     };
 
     const live: LiveDriver<Round, RealtimeView<State>> = {
+      owner(id) {
+        // Same port as every action and departure, so the owner's place among them is the order
+        // the session called us in.
+        run?.port.post({ t: "owner", player: id });
+      },
+
       host(event) {
         resetHostTerm();
+        // The store is kept only while this page stays host of the round: another device named
+        // host has its own, and a guest's cache belongs to the host it asked.
+        if (!event.isHost || event.phase === "lobby" || event.phase === null) dropKept();
         if (event.phase !== null) phaseSeen ??= event.phase;
         // A page whose first news is "playing" (host named again after a reload) never gets
         // `phase`: start the input loop here. `startPump` runs at most once.
@@ -979,6 +1132,12 @@ export function createRealtimeSession<
           case "rf":
             requestFull(from);
             return;
+          case "kq":
+            onKeptRequest(from, d);
+            return;
+          case "ka":
+            onKeptAnswer(from, d);
+            return;
           case "s":
             if (fromHost(from, d.e)) guestSnapshot(d as unknown as SnapshotMessage<Snapshot>);
             return;
@@ -1034,6 +1193,8 @@ export function createRealtimeSession<
 
       phase({ phase, play }: { phase: Phase; play: Round | null }) {
         resetHostTerm();
+        // A new round or back in the lobby drops the store; the results screen keeps it.
+        if (phase === "playing" || phase === "lobby") dropKept();
         // A session whose first news is "playing" rejoined a running round (a reload): the stored
         // action stays until the first full game says whether it still counts.
         const rejoin = phaseSeen === null;
@@ -1117,6 +1278,7 @@ export function createRealtimeSession<
         if (disposed) return;
         disposed = true;
         stopRun();
+        dropKept();
         stopPump();
         offVisibility();
         actions.close();
@@ -1254,7 +1416,7 @@ export function createRealtimeSession<
       };
     };
 
-    return { live, attach };
+    return { live, attach, kept: reader };
   }
 
   const core = createSessionCore<never, Round, RealtimeView<State>, Config>({
@@ -1272,6 +1434,10 @@ export function createRealtimeSession<
     attach() {
       if (!attachHandle) throw new Error("real-time session is not ready");
       return attachHandle();
+    },
+    get kept() {
+      if (!keptReader) throw new Error("real-time session is not ready");
+      return keptReader;
     },
     stats: () => stats,
   };

@@ -34,6 +34,12 @@ export const CONTROLS_PER_SECOND = 30;
 export const IN_FRONT_STALE_MS = 1000;
 /** A foreground device waiting for a host or a full game sends "I am here" this often. */
 export const HERE_EVERY_MS = 1000;
+/** The host answers one guest's host-store requests (`kq`) at most this often per second. */
+export const KEPT_ANSWERS_PER_SECOND = 4;
+/** A guest asks again when its one open host-store request has no answer after this long. */
+export const KEPT_RETRY_MS = 2000;
+/** A guest's "missing" answer and key list are asked again after this long (a key may be kept later). */
+export const KEPT_FRESH_MS = 5000;
 /** How much position history the host keeps for lag compensation. */
 export const HISTORY_MS = 500;
 /** Other players are drawn this far behind the newest received snapshot. */

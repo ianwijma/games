@@ -11,6 +11,7 @@
  * The sender is always the relay's `from`, never a payload field.
  */
 import type { PlayerId } from "@games/game";
+import type { Json } from "@games/protocol";
 import type { RoundState, ShotTiming } from "./types";
 
 // -- guest -> host -----------------------------------------------------------
@@ -73,11 +74,23 @@ export interface HereMessage {
   k: "here";
 }
 
+/**
+ * Host store request (`RealtimeContext.keep`): one value, or with `key` null the list of keys the
+ * host holds. Reliable, from a seat of the round. At most one open per guest; the host answers
+ * each guest at most KEPT_ANSWERS_PER_SECOND times a second.
+ */
+export interface KeptRequestMessage {
+  k: "kq";
+  r: number;
+  key: string | null;
+}
+
 export type GuestMessage<Controls, Action> =
   | ControlsMessage<Controls>
   | ActionMessage<Action>
   | RequestFullMessage
-  | HereMessage;
+  | HereMessage
+  | KeptRequestMessage;
 
 // -- host -> guests ----------------------------------------------------------
 
@@ -140,15 +153,28 @@ export interface FullGameMessage<State> {
   s: RoundState<State>;
 }
 
+/**
+ * The answer to a `kq`, reliable, to the one id that asked. `d` is the value, or null when the key
+ * is not held; for `key` null it is the array of keys held.
+ */
+export interface KeptAnswerMessage {
+  k: "ka";
+  e: number;
+  r: number;
+  key: string | null;
+  d: Json;
+}
+
 export type HostMessage<State, Snapshot, Event> =
   | SnapshotMessage<Snapshot>
   | BatchMessage<Event>
-  | FullGameMessage<State>;
+  | FullGameMessage<State>
+  | KeptAnswerMessage;
 
 export type RealtimeMessage<State, Controls, Action, Snapshot, Event> =
   | GuestMessage<Controls, Action>
   | HostMessage<State, Snapshot, Event>;
 
 /** Every `k` used here; the session core forwards these to the real-time driver. */
-export const REALTIME_KINDS = ["c", "a", "rf", "here", "s", "b", "f"] as const;
+export const REALTIME_KINDS = ["c", "a", "rf", "here", "s", "b", "f", "kq", "ka"] as const;
 export type RealtimeKind = (typeof REALTIME_KINDS)[number];

@@ -150,10 +150,15 @@ export interface RealtimeBoardProps<State, Controls, Action, Config, Snapshot, E
    * Host store reader (see `RealtimeContext.keep`). The host reads its own map; a guest asks the
    * host and the board re-renders when the answer arrives. `keys()` is null until known.
    */
-  kept?: {
-    get(key: string): KeptEntry;
-    keys(): string[] | null;
-  };
+  kept?: KeptReader;
+}
+
+/** Reads the host store (`RealtimeContext.keep`). Wherever the host is, the same calls work. */
+export interface KeptReader {
+  /** The host reads its map; a guest's first call for a key asks the host and returns "loading". */
+  get(key: string): KeptEntry;
+  /** The keys the host holds, or null until a guest's answer arrives. */
+  keys(): string[] | null;
 }
 
 /** One host-store lookup. */
@@ -172,6 +177,11 @@ export interface RealtimeSession<State, Controls, Action, Config, Snapshot, Even
   extends Session<never, RealtimeView<State>, Config> {
   /** A handle for one mounted board. The same session serves every attach. */
   attach(): RealtimeHandle<State, Controls, Action, Snapshot, Event>;
+  /**
+   * The host store reader for `RealtimeBoardProps.kept`. A change (an answer, a new keep) makes
+   * `getSnapshot()` return a new view, so a board that reads it re-renders.
+   */
+  readonly kept: KeptReader;
   /** Debug counters, or null when they are off (the default). */
   stats(): RealtimeStats | null;
 }
