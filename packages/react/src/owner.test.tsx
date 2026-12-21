@@ -9,7 +9,30 @@ import {
   ownerScreen,
   ownerThemeStyle,
 } from "./owner";
-import { Closed } from "./Room";
+import { Closed, closedMessage, refusedText } from "./Room";
+
+describe("closed message by reason", () => {
+  test("a seat kicked while playing was removed", () => {
+    expect(closedMessage("kicked")).toBe("You were removed from the game.");
+    expect(closedMessage("kicked", undefined, false)).toBe("You were removed from the game.");
+  });
+  test("a seat kicked while waiting for the let-in was refused", () => {
+    expect(closedMessage("kicked", undefined, true)).toBe(refusedText);
+    expect(refusedText).not.toMatch(/removed/);
+  });
+  test("refused changes only the kicked text", () => {
+    expect(closedMessage("left", undefined, true)).toBe("You left the game.");
+    expect(closedMessage("room-closed", undefined, true)).toBe("The room was closed.");
+    expect(closedMessage("other", "Custom", true)).toBe("Custom");
+    expect(closedMessage("other")).toBe("The game has ended.");
+  });
+  test("the screen shows it with a way back", () => {
+    const html = renderToStaticMarkup(<Closed reason="kicked" refused onExit={() => {}} />);
+    expect(html).toContain("The owner didn&#x27;t let you in this time.");
+    expect(html).toContain("Back to start");
+    expect(html).not.toContain("removed");
+  });
+});
 
 describe("countdown", () => {
   test("mm:ss, rounded up, never negative", () => {

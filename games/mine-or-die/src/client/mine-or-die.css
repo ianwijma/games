@@ -1054,8 +1054,8 @@ html.mod-noscroll body {
  * and the safe-area insets, and never more than 40% of the screen. Its colours are `OWNER_THEME`.
  */
 body:has(.mod) {
-  --join-banner-top: 76px;
-  --join-banner-top-landscape: 76px;
+  --join-banner-top: 74px;
+  --join-banner-top-landscape: 74px;
 }
 
 body:has(.mod) .join-banner {

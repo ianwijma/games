@@ -24,7 +24,7 @@ export function PendingSlip({
   theme?: OwnerTheme | undefined;
 }) {
   return (
-    <div className="owner-slip" style={ownerThemeStyle(theme)}>
+    <div className="owner-slip pending-slip" style={ownerThemeStyle(theme)}>
       <div className="slip-card" role="status" aria-live="polite">
         <h1>Waiting for the owner to let you in.</h1>
         {why !== null && <p className="muted">{why}</p>}

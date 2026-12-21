@@ -14,4 +14,5 @@ export const OWNER_THEME: OwnerTheme = {
   buttonText: "#f2efe6",
   accent: "#ffd36a",
   backdrop: "rgb(12 11 10 / 0.78)",
+  screen: "#17181c",
 };

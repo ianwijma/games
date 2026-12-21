@@ -29,6 +29,15 @@ const closedText: Record<string, string> = {
   error: "The connection failed.",
 };
 
+/** A seat kicked while it was still waiting for the owner's let-in was refused, not removed. */
+export const refusedText = "The owner didn't let you in this time.";
+
+/** The closed screen's words: `refused` (kicked while pending) changes only the `kicked` text. */
+export const closedMessage = (reason: string, message?: string, refused = false) =>
+  reason === "kicked" && refused
+    ? refusedText
+    : (closedText[reason] ?? message ?? "The game has ended.");
+
 /** Closed because a newer version replaced the relay, or refused to reconnect an old page: reloading is the way on. */
 export const isUpdateClose = (reason: string, why?: string) =>
   why === "update" || reason === "outdated";
@@ -40,10 +49,13 @@ export function Closed({
   code,
   fixed = false,
   isOwner = false,
+  refused = false,
   onExit,
   onReload,
 }: {
   reason: string;
+  /** The seat was still waiting for the owner's let-in when it was kicked: a refusal. */
+  refused?: boolean;
   message?: string | undefined;
   why?: string | undefined;
   /** With `reason: "resume-failed"`: the relay's refusal (`room-not-found` or `bad-token`). */
@@ -87,8 +99,8 @@ export function Closed({
   }
   return (
     <div className={`${cardClass} narrow flex flex-col gap-3`} role="alert">
-      <h1 className="text-xl">Disconnected</h1>
-      <p>{closedText[reason] ?? message ?? "The game has ended."}</p>
+      <h1 className="text-xl">{reason === "kicked" && refused ? "Not let in" : "Disconnected"}</h1>
+      <p>{closedMessage(reason, message, refused)}</p>
       <Button variant="primary" onClick={() => onExit()}>
         Back to start
       </Button>
@@ -143,6 +155,10 @@ export function Room({
   onLeave?(): Promise<void>;
 }) {
   const snap = useSession(session);
+  // Remembers that this seat waited for the owner's let-in: a kick then is the owner's refusal.
+  const wasPending = useRef(false);
+  if ((snap.view as { pending?: unknown } | null | undefined)?.pending) wasPending.current = true;
+  else if (!snap.closed) wasPending.current = false;
   const [toast, setToast] = useState<string | null>(null);
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [chatSlot, setChatSlot] = useState<HTMLElement | null>(null);
@@ -182,6 +198,7 @@ export function Room({
         code={snap.closed.code}
         fixed={game.definition.owner === "fixed"}
         isOwner={snap.isOwner}
+        refused={wasPending.current}
         onExit={onExit}
         onReload={onReload}
       />

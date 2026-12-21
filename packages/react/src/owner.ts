@@ -109,6 +109,11 @@ export interface OwnerTheme {
   accent?: string;
   /** What dims the frozen table behind the slip. */
   backdrop?: string;
+  /**
+   * An opaque background for the joiner's "Waiting for the owner to let you in." screen, which
+   * covers the table and its header instead of dimming them. Left out, the table shows through.
+   */
+  screen?: string;
 }
 
 const THEME_VARS: [keyof OwnerTheme, string][] = [
@@ -120,6 +125,7 @@ const THEME_VARS: [keyof OwnerTheme, string][] = [
   ["buttonText", "--slip-button-text"],
   ["accent", "--slip-accent"],
   ["backdrop", "--slip-backdrop"],
+  ["screen", "--slip-screen"],
 ];
 
 /** The theme as inline custom properties; undefined when nothing is set, so no style attribute. */
