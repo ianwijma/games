@@ -249,8 +249,8 @@ interface Item {
   who: number;
 }
 
-const GHOST_GREEN = "rgba(90, 220, 130, 0.42)";
-const GHOST_RED = "rgba(255, 72, 60, 0.5)";
+const GHOST_GREEN = "rgba(90, 220, 130, 0.55)";
+const GHOST_RED = "rgba(255, 72, 60, 0.6)";
 const GHOST_NEUTRAL = "rgba(242, 239, 230, 0.22)";
 
 /** A ghost: its tiles tinted green or red (neutral when waiting for a verdict), the building half clear over them. */
@@ -274,10 +274,10 @@ function drawGhost(
   c.closePath();
   c.fillStyle = g.ok === null ? GHOST_NEUTRAL : g.ok ? GHOST_GREEN : GHOST_RED;
   c.fill();
-  c.lineWidth = 2;
-  c.strokeStyle = g.ok === null ? "rgba(242,239,230,0.5)" : g.ok ? "#7ce8a0" : "#ff6a5c";
+  c.lineWidth = 3;
+  c.strokeStyle = g.ok === null ? "rgba(242,239,230,0.6)" : g.ok ? "#7ce8a0" : "#ff6a5c";
   c.stroke();
-  c.globalAlpha = g.ok === null ? 0.5 : 0.72;
+  c.globalAlpha = g.ok === null ? 0.55 : 0.85;
   const parts =
     g.kind === "mine"
       ? [sprites.mine(g.rot)]
@@ -575,7 +575,9 @@ export function createRenderer(canvas: HTMLCanvasElement, sprites: Sprites): Ren
       const s = sprites.beltItem(pic.item);
       // A moving item rides along its tile; a backed-up one waits near the front.
       const along = pic.moving ? (now % ITEM_LOOP_MS) / ITEM_LOOP_MS - 0.5 : 0.25;
-      const dir = BELT_DIR[t.rot] as readonly [number, number];
+      // On a turn the item comes in along the feeding belt's way and leaves along its own.
+      const way = t.from !== null && along < 0 ? t.from : t.rot;
+      const dir = BELT_DIR[way] as readonly [number, number];
       const px = t.x + 0.5 + dir[0] * along;
       const py = t.y + 0.5 + dir[1] * along;
       add("item", px + py, 1, px, s, toScreen(view, px, py, 5), z, false, t.x, t.y);

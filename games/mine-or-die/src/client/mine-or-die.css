@@ -835,15 +835,24 @@ html.mod-noscroll body {
   flex-direction: column;
   justify-content: center;
   gap: 1px;
-  padding: 4px 8px;
+  padding: 4px 6px;
   border: 2px solid var(--mod-plate-edge);
   border-radius: 8px;
   background: rgb(35 37 43 / 0.94);
   pointer-events: auto;
 }
 
+/* The quota's "6,400 / 10,000" is the longest line; the day's clock the shortest. */
+.mod-tile:nth-child(1) {
+  flex: 1.05 1 0;
+}
+
 .mod-tile:nth-child(2) {
-  flex: 1.55 1 0;
+  flex: 1.75 1 0;
+}
+
+.mod-tile:nth-child(3) {
+  flex: 0.85 1 0;
 }
 
 .mod-tile-label {
@@ -856,7 +865,7 @@ html.mod-noscroll body {
 }
 
 .mod-tile-value {
-  font-size: 18px;
+  font-size: 16px;
   font-weight: 800;
   line-height: 24px;
   white-space: nowrap;
@@ -874,20 +883,20 @@ html.mod-noscroll body {
   overflow: hidden;
 }
 
-.mod-quota i {
+.mod-quota-fill {
   display: block;
   height: 100%;
   background: #ffd36a;
 }
 
-.mod-tile[data-hit] .mod-quota i {
+.mod-tile[data-hit] .mod-quota-fill {
   background: #7ce8a0;
 }
 
 .mod-menubtn {
   flex: none;
-  width: 48px;
-  min-height: 48px;
+  width: 44px;
+  min-height: 44px;
   display: grid;
   place-items: center;
   border: 2px solid var(--mod-plate-edge);
@@ -935,6 +944,7 @@ html.mod-noscroll body {
 
 .mod-section h3 {
   margin: 12px 0 6px;
+  font-family: inherit;
   font-size: 14px;
   font-weight: 800;
   text-transform: uppercase;
@@ -964,9 +974,10 @@ html.mod-noscroll body {
 }
 
 .mod-choice {
-  min-width: 64px;
+  flex: 1 1 auto;
+  min-width: 0;
   min-height: 44px;
-  padding: 0 10px;
+  padding: 0 6px;
   border: 2px solid var(--mod-plate-edge);
   border-radius: 8px;
   background: var(--mod-plate);
@@ -1083,7 +1094,8 @@ html.mod-noscroll body {
   cursor: pointer;
 }
 
-.mod-confirm {
+/* `.mod button` sets the colour to inherit; the primary button's dark ink must win over it. */
+.mod .mod-confirm {
   min-height: 52px;
   padding: 0 20px;
   border: 2px solid var(--mod-ink);
@@ -1095,7 +1107,7 @@ html.mod-noscroll body {
   cursor: pointer;
 }
 
-.mod-confirm[data-muted] {
+.mod .mod-confirm[data-muted] {
   border-style: dashed;
   background: #4a4741;
   color: var(--mod-ink);

@@ -237,7 +237,7 @@ export function createGestures(host: GestureHost): Gestures {
     },
     hold(id) {
       const f = fingers.get(id);
-      if (!f || f.role !== "pending" || !f.building) return;
+      if (f?.role !== "pending" || !f.building) return;
       if (Math.hypot(f.x - f.x0, f.y - f.y0) > TAP_SLOP) return;
       f.role = "held"; // Rule 5
       host.hold?.(f.x0, f.y0);

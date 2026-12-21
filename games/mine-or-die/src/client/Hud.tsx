@@ -54,7 +54,7 @@ export function Hud({
           aria-valuemax={100}
           aria-valuenow={Math.round(share * 100)}
         >
-          <i style={{ width: `${share * 100}%` }} />
+          <i className="mod-quota-fill" style={{ width: `${share * 100}%` }} />
         </span>
       </div>
       <div className="mod-tile">
