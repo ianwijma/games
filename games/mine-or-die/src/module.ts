@@ -47,5 +47,10 @@ export const mineOrDie: RealtimeGameModule<
     process.env.NEXT_PUBLIC_TEST_TOOLS === "1"
       ? () => import("./tools/page").then((m) => m.pageTools)
       : undefined,
+  // The same host tools as the worker, for local play (no worker there).
+  hostTools:
+    process.env.NEXT_PUBLIC_TEST_TOOLS === "1"
+      ? () => import("./tools/host").then((m) => m.tools)
+      : undefined,
   createWorker: () => new Worker(new URL("./worker.ts", import.meta.url), { type: "module" }),
 };
