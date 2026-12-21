@@ -558,7 +558,7 @@ export function Board(props: BoardProps) {
     const root = rootRef.current;
     const canvas = canvasRef.current;
     if (!root || !canvas) return;
-    const renderer = createRenderer(canvas, sharedSprites());
+    const renderer = createRenderer(canvas, sharedSprites);
     const cam: Camera = { x: 0, y: 0, zoom: ZOOM_DEFAULT };
     let camReady = false;
     let size = renderer.resize();

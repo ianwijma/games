@@ -176,10 +176,33 @@ class Lru<K, V> {
   }
 }
 
+/** The closest the camera gets (`ZOOM_MAX` in `client/geometry.ts`; art does not import the client). */
+const SPRITE_ZOOM_MAX = 2;
+/** Most bitmap px per sprite unit: a 3x phone at full zoom would want 6, which is not worth the memory. */
+export const SPRITE_SCALE_MAX = 4;
+/** Big mountain sprites are capped lower, so a sharp phone does not hold hundreds of megabytes. */
+export const ROCK_SCALE_MAX = 3;
+
+/**
+ * Bitmap px per sprite unit: what the closest zoom needs on this screen (`devicePixelRatio` x zoom,
+ * rounded up so it is never upscaled), capped. Fixed per screen, so zooming never rebuilds a cache;
+ * the wanted size is always at or below it and is drawn by downscaling.
+ */
+export function spriteScale(devicePixelRatio: number, zoomMax: number = SPRITE_ZOOM_MAX): number {
+  const want = (Number.isFinite(devicePixelRatio) ? devicePixelRatio : 1) * zoomMax;
+  // The small epsilon keeps 1.5 x 2 = 3.0000000000000004 style float noise from costing a level.
+  return Math.min(SPRITE_SCALE_MAX, Math.max(1, Math.ceil(want - 1e-6)));
+}
+
+/** The icon's bitmap scale: it is drawn at most 36 CSS px for a 48 unit box, so `dpr` is plenty. */
+export function iconScale(devicePixelRatio: number): number {
+  const dpr = Number.isFinite(devicePixelRatio) ? devicePixelRatio : 1;
+  return Math.min(SPRITE_SCALE_MAX, Math.max(2, Math.ceil(dpr - 1e-6)));
+}
+
 export function createSprites(devicePixelRatio = 1): Sprites {
-  const scale = Math.min(3, Math.max(1, Math.ceil(devicePixelRatio)));
-  /** Big mountain sprites are capped, so a 3x phone does not hold hundreds of megabytes. */
-  const rockScale = Math.min(2, scale);
+  const scale = spriteScale(devicePixelRatio);
+  const rockScale = Math.min(ROCK_SCALE_MAX, scale);
   const once = new Map<string, Sprite | null>();
   const cached = (key: string, make: () => Sprite | null): Sprite | null => {
     if (!once.has(key)) once.set(key, make());
@@ -354,7 +377,7 @@ export function createSprites(devicePixelRatio = 1): Sprites {
     iconUrl(item) {
       if (icons.has(item)) return icons.get(item) ?? null;
       let url: string | null = null;
-      const s = makeSprite(48, 48, 24, 40, 2, (c) => drawItem(c, item));
+      const s = makeSprite(48, 48, 24, 40, iconScale(devicePixelRatio), (c) => drawItem(c, item));
       if (s) {
         try {
           url = centred(s.canvas).toDataURL("image/png");

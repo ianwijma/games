@@ -419,8 +419,26 @@ function drawChunkGrid(c: CanvasRenderingContext2D, world: WorldView, view: View
   c.restore();
 }
 
-function putSprite(c: CanvasRenderingContext2D, s: Sprite, sx: number, sy: number, zs: number) {
-  c.drawImage(s.canvas, sx - s.ax * zs, sy - s.ay * zs, s.w * zs, s.h * zs);
+/** The canvas's device pixels per CSS px, set by the renderer: sprites are placed on whole device pixels. */
+let pixelRatio = 1;
+
+/**
+ * Draws a sprite with its edges on whole device pixels, so a sprite is never resampled across a
+ * half pixel and neighbours (rounded by the same rule) still meet.
+ */
+export function putSprite(
+  c: CanvasRenderingContext2D,
+  s: Sprite,
+  sx: number,
+  sy: number,
+  zs: number,
+): void {
+  const r = pixelRatio;
+  const x0 = Math.round((sx - s.ax * zs) * r) / r;
+  const y0 = Math.round((sy - s.ay * zs) * r) / r;
+  const x1 = Math.round((sx - s.ax * zs + s.w * zs) * r) / r;
+  const y1 = Math.round((sy - s.ay * zs + s.h * zs) * r) / r;
+  c.drawImage(s.canvas, x0, y0, x1 - x0, y1 - y0);
 }
 
 /** A dot in a player's colour on a tile corner: whose mine it is. */
@@ -439,7 +457,15 @@ function drawMark(
   c.stroke();
 }
 
-export function createRenderer(canvas: HTMLCanvasElement, sprites: Sprites): Renderer {
+/**
+ * `source` is the sprite cache, or a function that returns the current one (it changes when the
+ * screen's pixel ratio does).
+ */
+export function createRenderer(
+  canvas: HTMLCanvasElement,
+  source: Sprites | (() => Sprites),
+): Renderer {
+  let sprites = typeof source === "function" ? source() : source;
   const ctx = canvas.getContext("2d");
   const reader = createTileReader();
   const tile: TileView = { ground: GROUND, ore: 0, tree: false, stump: false };
@@ -475,18 +501,22 @@ export function createRenderer(canvas: HTMLCanvasElement, sprites: Sprites): Ren
     dpr = typeof window !== "undefined" ? Math.max(1, window.devicePixelRatio || 1) : 1;
     w = Math.max(1, Math.round(box.width));
     h = Math.max(1, Math.round(box.height));
+    pixelRatio = dpr;
     const bw = Math.round(w * dpr);
     const bh = Math.round(h * dpr);
     if (canvas.width !== bw || canvas.height !== bh) {
       canvas.width = bw;
       canvas.height = bh;
     }
+    // A resized canvas starts with default state: sprites are shrunk, so ask for the good filter.
+    if (ctx) {
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = "high";
+    }
     return { w, h };
   };
 
-  const put = (c: CanvasRenderingContext2D, s: Sprite, sx: number, sy: number, zs: number) => {
-    c.drawImage(s.canvas, sx - s.ax * zs, sy - s.ay * zs, s.w * zs, s.h * zs);
-  };
+  const put = putSprite;
 
   function draw(
     world: WorldView,
@@ -496,9 +526,15 @@ export function createRenderer(canvas: HTMLCanvasElement, sprites: Sprites): Ren
     extras: Extras = NO_EXTRAS,
   ): Frame {
     reader.begin(world);
+    if (typeof source === "function") sprites = source();
+    // The window moved to another screen, or the browser zoom changed: the backing store follows.
+    if (typeof window !== "undefined" && Math.max(1, window.devicePixelRatio || 1) !== dpr)
+      resize();
     const z = view.zoom;
     const c = ctx;
     if (c) {
+      c.imageSmoothingEnabled = true;
+      c.imageSmoothingQuality = "high";
       c.setTransform(dpr, 0, 0, dpr, 0, 0);
       c.fillStyle = GROUND_BACK;
       c.fillRect(0, 0, view.w, view.h);
@@ -1021,6 +1057,7 @@ export function createRenderer(canvas: HTMLCanvasElement, sprites: Sprites): Ren
     if (scratch.height < ph) scratch.height = ph;
     const s = scratch.getContext("2d");
     if (!s) return;
+    s.imageSmoothingQuality = "high";
     s.globalCompositeOperation = "source-over";
     s.setTransform(1, 0, 0, 1, 0, 0);
     s.clearRect(0, 0, scratch.width, scratch.height);
