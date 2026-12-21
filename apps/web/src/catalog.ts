@@ -5,6 +5,11 @@
  */
 export const catalog = [
   {
+    slug: "mine-or-die",
+    title: "Mine or Die",
+    description: "Mine, build and feed the pit to meet the daily quota. 1 to 4 players, co-op.",
+  },
+  {
     slug: "boxed-in",
     title: "Boxed In",
     description: "Drop in, loot up and be the last token standing. 2 to 20 players.",

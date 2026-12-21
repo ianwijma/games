@@ -378,9 +378,9 @@ comment on the PR gives the addresses:
 | Site  | `https://games-pr-<n>.wijma.cloud`        |
 | Relay | `wss://games-relay-pr-<n>.wijma.cloud/ws` |
 
-A preview also builds the games in `apps/web/src/dev-catalog.ts` (games not
-released yet). They come first on the overview page, for example
-`https://games-pr-<n>.wijma.cloud/mine-or-die/`. A release never builds them.
+A preview builds the same games as a release: everything in
+`apps/web/src/catalog.ts`. There is no separate list of unreleased games. To
+try a game before it ships, keep it out of the catalog on its branch.
 
 `<n>` is the PR number. Each preview has its own relay with its own empty
 rooms, so it can't break games on the real site. A preview is not affected by
