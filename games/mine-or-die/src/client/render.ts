@@ -254,7 +254,7 @@ interface Item {
 }
 
 /**
- * How much of the building a ghost shows: half (d212 says about 45%; 50% read better on a phone),
+ * How much of the building a ghost shows: half (d213 says about 45%; 50% read better on a phone),
  * so the ground and the carets show through. The tile tint under it stays, and so does the red one
  * for a refused spot.
  */

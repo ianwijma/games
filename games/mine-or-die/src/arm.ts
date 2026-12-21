@@ -1,5 +1,5 @@
 /**
- * The arm and what it takes from and puts into (spec 1C "Arm and inventory intake", d206, d207).
+ * The arm and what it takes from and puts into (spec 1C "Arm and inventory intake", d207, d208).
  *
  * Two generic rules say what a neighbouring building offers and takes, so a future machine with an
  * inventory gets both for free:

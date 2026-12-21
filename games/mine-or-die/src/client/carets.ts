@@ -1,5 +1,5 @@
 /**
- * Input and output carets (spec 1C, d211): which neighbouring tiles of a building take items in
+ * Input and output carets (spec 1C, d212): which neighbouring tiles of a building take items in
  * (an orange caret pointing into the building) and give items out (a green caret pointing away).
  * Read from the same `KINDS` table and tile rules as the host, so the picture never disagrees with
  * what the rules do. Pure; the renderer draws them (`marks.ts`).

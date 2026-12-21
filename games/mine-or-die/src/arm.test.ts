@@ -1,4 +1,4 @@
-/** The arm (spec 1C, "Arm and inventory intake", d206 to d208): what it takes, what it puts, its swing. */
+/** The arm (spec 1C, "Arm and inventory intake", d207 to d209): what it takes, what it puts, its swing. */
 import { afterEach, describe, expect, it } from "vitest";
 import { PICTURE_REFRESH_TICKS } from "./factory";
 import { pitCentre } from "./gen";

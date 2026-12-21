@@ -180,7 +180,7 @@ describe("mine", () => {
     }
   });
 
-  it("does not feed the pit directly any more: the pit is no valid output (d209), only a belt runs into it", () => {
+  it("does not feed the pit directly any more: the pit is no valid output (d210), only a belt runs into it", () => {
     const rig = createRig(1);
     // No ore here (the start area is clear), so the mine is handed the ore it would have mined.
     const mine = rig.put("mine", C + 2, C - 1, 2); // output tile (C+1, C) is a pit tile

@@ -189,7 +189,7 @@ export function Menu({
 }) {
   const ref = useRef<HTMLElement>(null);
   useSheetGuard(ref);
-  // Null unless this is a test build: the "Cheats" row exists only then (d202).
+  // Null unless this is a test build: the "Cheats" row exists only then (d203).
   const tools = useTestTools();
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {

@@ -1,4 +1,4 @@
-/** Which tiles show an in caret and which an out caret, for each building and each turn (d211). */
+/** Which tiles show an in caret and which an out caret, for each building and each turn (d212). */
 import { describe, expect, it } from "vitest";
 import { DIRS, KIND_IDS, KINDS, outputTile } from "../kinds";
 import type { BuildingKind, Rot } from "../types";

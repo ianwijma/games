@@ -224,7 +224,7 @@ describe("belt simulation", () => {
     expect(sim.tile(mid.key, mid.index)).toBeUndefined();
   });
 
-  it("a belt facing a chest holds its item at the end: a chest takes only from arms (d207)", () => {
+  it("a belt facing a chest holds its item at the end: a chest takes only from arms (d208)", () => {
     const rig = createRig(1);
     line(rig, 2);
     rig.put("chest", X0 + 2, Y, 0);

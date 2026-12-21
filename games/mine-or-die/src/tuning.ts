@@ -67,7 +67,7 @@ export const TUNING = {
   beltTilesPerSec: 1.875,
   /** Slots in a chest; each holds a stack like an inventory slot. */
   chestSlots: 3,
-  /** Game ticks one swing of an arm takes, out or back: a grab and a drop is one item a second (d206). */
+  /** Game ticks one swing of an arm takes, out or back: a grab and a drop is one item a second (d207). */
   armSwingTicks: 15,
   /** The quota of day 1 and its growth a day by difficulty (d90, d102); x100 money scale (d148). */
   quotaDay1: 10_000,

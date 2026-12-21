@@ -1,5 +1,5 @@
 /**
- * How items move along belts, splitters and combiners (d159, d203, d204): the pure core the host
+ * How items move along belts, splitters and combiners (d159, d204, d205): the pure core the host
  * runs every tick and a client runs to draw items gliding between the host's pictures. It depends
  * on nothing host-only: only queues, the links between tiles and a callback for what the pit does
  * with an item.

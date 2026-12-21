@@ -1,5 +1,5 @@
 /**
- * What a building says above itself (d210): one label stack drawer for all buildings. Labels stack,
+ * What a building says above itself (d211): one label stack drawer for all buildings. Labels stack,
  * so a mine can say "Full" and "No valid output" at once; this returns them top first.
  *
  * The page has no host truth (a guest's copy holds no mine or chest records), so it passes what the

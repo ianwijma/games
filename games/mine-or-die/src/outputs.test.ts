@@ -1,4 +1,4 @@
-/** Machine outputs and "No valid output" (spec 1C, d209, d210), and the label stack. */
+/** Machine outputs and "No valid output" (spec 1C, d210, d211), and the label stack. */
 import { describe, expect, it } from "vitest";
 import { outputValid } from "./arm";
 import { outputTile } from "./factory";

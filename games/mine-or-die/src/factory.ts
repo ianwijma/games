@@ -183,7 +183,7 @@ function advanceMine(
   if (mine.held !== null) {
     const out = outputTile(m.b);
     const chest = chestAt(out.x, out.y);
-    if (!chest) return; // a belt piece pulls it (below); nothing else is a valid output (d209)
+    if (!chest) return; // a belt piece pulls it (below); nothing else is a valid output (d210)
     if (putInChest(chest.rec, mine.held)) mine.held = null;
     else refused.add(chest.id);
   }

@@ -1,5 +1,5 @@
 /**
- * The splitter and the combiner (spec 1C, "Splitter and combiner", d203 to d205) and the belt's
+ * The splitter and the combiner (spec 1C, "Splitter and combiner", d204 to d206) and the belt's
  * round robin between feeders, through the host's tick and the belt graph.
  */
 import { describe, expect, it } from "vitest";

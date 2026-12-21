@@ -1,6 +1,6 @@
 /**
- * Marks drawn over the world: the label stack over a building (d210), the in and out carets (d211)
- * and the arm ghost's arrow (d208). Shapes are drawn on the canvas each frame (they are a few
+ * Marks drawn over the world: the label stack over a building (d211), the in and out carets (d212)
+ * and the arm ghost's arrow (d209). Shapes are drawn on the canvas each frame (they are a few
  * strokes); what to draw comes from pure code (`carets.ts`, `labels.ts`).
  */
 import { NO_OUTPUT } from "../arm";
@@ -113,7 +113,7 @@ export function drawCaret(c: CanvasRenderingContext2D, view: View, caret: Caret)
 }
 
 /**
- * The arm ghost's arrow (d208): from its middle across the edge to the tile where it will put items
+ * The arm ghost's arrow (d209): from its middle across the edge to the tile where it will put items
  * down. Bold orange with a dark outline, opaque, on top of the see-through ghost.
  */
 export function drawArmArrow(

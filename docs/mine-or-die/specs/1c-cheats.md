@@ -3,7 +3,7 @@
 Step 1, after 1B. A cheat and debug menu for testing, built as a shared core tool ("test tools")
 that any game can plug into. Mine or Die is the first game to register cheats. The slice also
 adds the splitter, the combiner, the arm, machine output rules and in/out carets. Decisions:
-d199 to d212. Players see the word "Cheats"; the code says "test tools" (`testTools`).
+d200 to d213. Players see the word "Cheats"; the code says "test tools" (`testTools`).
 
 ## Goal
 
@@ -17,7 +17,7 @@ the cheat code, and a release host refuses every cheat.
 - 1B has landed (chest building, belt items with their own positions, prices in the crafting
   list, a building options menu, World settings, the end-day vote, game version 9) and this branch
   is rebased on `origin/mine-or-die/1b-factory`. 1C is game version 10. Build on what is there.
-- Read d199 to d202, `packages/realtime/src/{worker,simulation,session,testing,types}.ts`,
+- Read d200 to d203, `packages/realtime/src/{worker,simulation,session,testing,types}.ts`,
   `packages/game/src/{chat,session}.ts`, `packages/net/src/client.ts` (ping),
   `packages/react/src/types.ts` (module options such as `chatTheme`),
   `games/mine-or-die/src/{game,module,worker,step,day,act,move,limit,sync}.ts`, `client/Hud.tsx`,
@@ -30,11 +30,11 @@ the cheat code, and a release host refuses every cheat.
 - CORE: the build gate and its check, a separate join version for test builds, host tool calls
   with chat notes and resync, a host tick hook, the shared panel and overlays, a public ping in
   `net`, the test harness option.
-- GAME: Mine or Die's first cheats (d201), bots, a state-size overlay and the chunk grid, the
-  "Cheats" menu entry (d202).
-- GAME: two belt buildings, tier 1: the splitter and the combiner (d203 to d205, see "Splitter
-  and combiner"), and the arm (d206, moved here from step 3) with the rule that inventories take
-  items only through arms (d207). Normal game content that ships in releases; in this slice
+- GAME: Mine or Die's first cheats (d202), bots, a state-size overlay and the chunk grid, the
+  "Cheats" menu entry (d203).
+- GAME: two belt buildings, tier 1: the splitter and the combiner (d204 to d206, see "Splitter
+  and combiner"), and the arm (d207, moved here from step 3) with the rule that inventories take
+  items only through arms (d208). Normal game content that ships in releases; in this slice
   because the owner asked for them now.
 
 ## Out of scope
@@ -224,7 +224,7 @@ export function definePageTools<W>(t: PageTools<W>): PageTools<W>;
 - Actions: none new (calls go through `@tools`). Events: existing inventory events, a `refill`
   event per chunk, a `flags` event for the switches.
 
-## Rules (the first cheats, d201)
+## Rules (the first cheats, d202)
 
 Every call checks its args first and refuses with a GameError; the note is the chat line.
 
@@ -273,7 +273,7 @@ Each cheat: group, id, what it does, then the chat note.
   samples or reports. They are drawn like players with their name, in colours after the seats;
   hosts' `bodies` and `predict` both use seats then bots, in snapshot order.
 
-## Splitter and combiner (d203 to d205)
+## Splitter and combiner (d204 to d206)
 
 Release content, not a cheat. Built on the belt model as 1B leaves it (items moving at player
 carry speed, smooth drawing, chest, the hold options menu). Overrides "No splitters in the first
@@ -306,7 +306,7 @@ version" in `recipes.md`.
   source facing a side that is not an input holds its item.
 - Where an output may go: a belt, entering from the belt's back, left or right (never its front:
   refused, the item waits); the pit; the input side of another splitter or combiner. Not a chest
-  or any inventory (d207): blocked.
+  or any inventory (d208): blocked.
 - They are walkable and do not carry players (belts do). Movement and prediction treat them like
   open ground.
 
@@ -340,10 +340,10 @@ border, and after save and restore, gives the same result.
   input sides (combiner).
 - Cheats: `give` covers both items; `free` covers placing them.
 
-## Arm and inventory intake (d206, d207)
+## Arm and inventory intake (d207, d208)
 
 Release content. Moves the arm from step 3 (d98, gate G4) into 1C. 1B's chest intake from belts
-(d191) is what d207 replaces: the arm becomes the only way into a chest.
+(d191) is what d208 replaces: the arm becomes the only way into a chest.
 
 - `arm`: 1x1, sits in the middle of its tile, four turns. It grabs one item at a time from the
   tile behind it and puts it into the tile in front of it.
@@ -373,19 +373,19 @@ Release content. Moves the arm from step 3 (d98, gate G4) into 1C. 1B's chest in
   bound's building record uses the longest kind name.
 - Crafted by hand, placed, turned and removed like a belt. Removing gives the arm plus a held
   item, all or nothing ("No room"). "Grab all items" applies while it holds one.
-- Direction is clear (d208): the placing ghost draws an arrow to the tile where it will put items
+- Direction is clear (d209): the placing ghost draws an arrow to the tile where it will put items
   down. The idle pose faces the grab side. Fully animated: idle facing the source, reach, grab,
   swing to the target, release, swing back.
-- Inventories take items only through arms (d207): the chest no longer takes from belts on any
+- Inventories take items only through arms (d208): the chest no longer takes from belts on any
   side. A belt ending on a chest stops like any blocked belt. The same holds for every future
   machine. A belt still runs straight into the pit (the pit is the sale point, not an
   inventory). Splitter and combiner are belt pieces: belts feed them directly.
 
-### Machine outputs and "No valid output" (d209, d210)
+### Machine outputs and "No valid output" (d210, d211)
 
 - A machine with an output (the mine now, every future machine) outputs only onto a belt piece
   (belt, or a splitter or combiner input side) or straight into a chest standing on its output
-  tile. That chest is the one exception to d207. Bare ground, a tree, water, the pit, another
+  tile. That chest is the one exception to d208. Bare ground, a tree, water, the pit, another
   machine, an arm or the map edge is no valid output. (1B lets a mine drop onto the ground; that
   goes.)
 - One derived rule, `outputValid(state, building)`, read the same by host and page from the
@@ -396,7 +396,7 @@ Release content. Moves the arm from step 3 (d98, gate G4) into 1C. 1B's chest in
   output" at once, one above the other, readable at phone zoom 1. One label stack drawer for
   all buildings; 1B's mine status labels move onto it.
 
-### Input and output carets, see-through ghost (d211, d212)
+### Input and output carets, see-through ghost (d212, d213)
 
 - Every building with inputs or outputs shows them on the neighbouring tiles: a green caret (an
   open chevron, not a filled shape) on each output tile pointing away from the building, an
@@ -498,7 +498,7 @@ The recipes and times go in `recipes.ts` and `tuning.ts` (d108).
 - The default build (no version) passes `--absent`. A build with `NEXT_PUBLIC_SITE_VERSION=pr-1`
   passes `--present`, and served statically with a local relay, its cheats work (give, time x5,
   a bot), which proves the worker chunk loads.
-- Every cheat of d201 works on `next dev` alone and with a second page.
+- Every cheat of d202 works on `next dev` alone and with a second page.
 - Games that register nothing (Ohno!, Boxed In) are unchanged.
 - The relay is unchanged; `PROTOCOL_VERSION` is unchanged (nothing in `packages/protocol` moves).
 

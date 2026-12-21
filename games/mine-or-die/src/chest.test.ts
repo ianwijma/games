@@ -186,7 +186,7 @@ describe("chest: intake", () => {
   // The belt that points at the chest, for each way it can point.
   const FROM: Record<Rot, [number, number]> = { 0: [-1, 0], 1: [0, -1], 2: [1, 0], 3: [0, 1] };
 
-  // Inventories take items only through arms (d207): a belt ending on a chest stops like any belt.
+  // Inventories take items only through arms (d208): a belt ending on a chest stops like any belt.
   it.each([0, 1, 2, 3] as Rot[])(
     "takes nothing from a belt pointing at it (rot %i): the item waits at the end",
     (rot) => {

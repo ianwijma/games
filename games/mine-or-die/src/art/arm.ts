@@ -1,5 +1,5 @@
 /**
- * The arm (spec 1C "Arm and inventory intake", d206, d208): a base in the middle of its tile and a
+ * The arm (spec 1C "Arm and inventory intake", d207, d209): a base in the middle of its tile and a
  * jointed arm with a two-fingered hand. `rot` is the direction it puts items down (the front); it
  * grabs from the tile behind. Idle, it faces the grab side. A swing is one number `s` from 0 to 1:
  *

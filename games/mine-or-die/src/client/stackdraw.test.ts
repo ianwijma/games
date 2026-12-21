@@ -1,5 +1,5 @@
 /**
- * One label stack for every building (d210): "Full" and "No valid output" one above the other, the
+ * One label stack for every building (d211): "Full" and "No valid output" one above the other, the
  * arm, splitter and combiner are drawn from their own pictures, and an arm's held item is in its hand.
  */
 import { describe, expect, it } from "vitest";
