@@ -2,7 +2,8 @@
 
 Step 1, after 1B. A cheat and debug menu for testing, built as a shared core tool ("test tools")
 that any game can plug into. Mine or Die is the first game to register cheats. The slice also
-adds the splitter, the combiner, the arm and machine output rules. Decisions: d188 to d199.
+adds the splitter, the combiner, the arm, machine output rules and in/out carets. Decisions: d188
+to d201.
 Players see the word "Cheats"; the code says "test tools" (`testTools`).
 
 ## Goal
@@ -317,6 +318,21 @@ Release content. Moves the arm from step 3 (d98, gate G4) into 1C.
 - Label "No valid output" above it. Labels stack: one building can show "Full" and "No valid
   output" at once, one above the other, readable at phone zoom 1. One label stack drawer for
   all buildings; 1B's mine status labels move onto it.
+
+### Input and output carets, see-through ghost (d200, d201)
+
+- Every building with inputs or outputs shows them on the neighbouring tiles: a green caret (an
+  open chevron, not a filled shape) on each output tile pointing away from the building, an
+  orange caret on each input tile pointing into it. Outlined dark so they read on any terrain at
+  phone zoom 1. Shape (in vs out) tells them apart without colour.
+- Which: mine (its output tile), arm (input behind, output in front), splitter and combiner (the
+  `KINDS` sides), belt (back in, front out), chest (orange in on all four sides, no green: arms
+  and machine outputs fill it). Read from the same `KINDS` table and output rules as the host.
+- When: on the placing ghost, and on a building while its hold options menu is open. Not on a
+  short tap (a tap works the tile).
+- The placing ghost of every building (1B ones too) is drawn at about 45% opacity so the ground
+  and carets show through; the red tint for a refused spot stays; carets are drawn fully opaque
+  on top.
 - Art: "Furnace Night", four turns, plus swing frames (back, middle, front), in the art sheet.
 - Cheats: `give` and `free` cover the arm.
 
@@ -421,6 +437,8 @@ The recipes and times go in `recipes.ts` and `tuning.ts` (d108).
 7. An arm moving items from a belt into a chest, and a second arm from the chest onto a belt;
    the arm ghost with its arrow while placing.
 8. A mine with "Full" and "No valid output" stacked.
+9. Carets: the see-through ghost of an arm, a splitter and a mine while placing, before and after
+   the ghost opacity change; a chest's hold menu with its four orange carets.
 
 ## Defaults
 
