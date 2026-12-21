@@ -11,6 +11,8 @@ import {
   clampZoom,
   diamondAt,
   follow,
+  GLIDE_STOP_MS,
+  glide,
   screenToMove,
   toScreen,
   toTile,
@@ -96,6 +98,46 @@ describe("geometry", () => {
     expect(cam.x).toBe(2);
     follow(cam, { x: 50, y: 50 }, 16, { reducedMotion: false });
     expect(cam).toMatchObject({ x: 50, y: 50 });
+  });
+
+  it("glides the drawn walk evenly between the 30 Hz prediction steps, at any frame rate", () => {
+    const step = 8.9 / 30; // tiles per prediction tick
+    const run = (frameMs: number) => {
+      const pos = { x: 0, y: 0 };
+      let pred = 0;
+      let tickAt = 0;
+      const steps: number[] = [];
+      let last = 0;
+      for (let t = frameMs; t < 3000; t += frameMs) {
+        while (tickAt <= t) {
+          pred += step;
+          tickAt += 1000 / 30;
+        }
+        glide(pos, { x: pred, y: 0 }, frameMs);
+        steps.push(pos.x - last);
+        last = pos.x;
+      }
+      return steps.slice(Math.floor(steps.length / 3));
+    };
+    for (const frameMs of [16.67, 8.33]) {
+      const steps = run(frameMs);
+      const raw = (step * frameMs) / (1000 / 30);
+      // Monotonic, and every step within 35% of the even pace (the raw staircase goes 0 .. 2x).
+      for (const s of steps) {
+        expect(s).toBeGreaterThan(0);
+        expect(Math.abs(s - raw)).toBeLessThan(raw * 0.35);
+      }
+    }
+  });
+
+  it("glides back quickly after a stop, and jumps on a big correction", () => {
+    const pos = { x: 0, y: 0 };
+    glide(pos, { x: 0.5, y: 0 }, 100, GLIDE_STOP_MS);
+    expect(pos.x).toBeGreaterThan(0.45);
+    glide(pos, { x: 20, y: 0 }, 16);
+    expect(pos.x).toBe(20);
+    glide(pos, { x: 20.001, y: 0 }, 16);
+    expect(pos.x).toBe(20.001);
   });
 });
 

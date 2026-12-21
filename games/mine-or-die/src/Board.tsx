@@ -17,6 +17,9 @@ import {
   type Camera,
   clampZoom,
   follow,
+  GLIDE_MS,
+  GLIDE_STOP_MS,
+  glide,
   screenToMove,
   type View,
   ZOOM_DEFAULT,
@@ -234,6 +237,8 @@ export function Board(props: BoardProps) {
     let size = renderer.resize();
     let lastView: View = { ...cam, w: size.w, h: size.h };
     let world: State | null = null;
+    /** Where your figure is drawn: the predicted position, glided (see `glide`). */
+    const drawn = { x: 0, y: 0 };
     let raf = 0;
     let lastAt = 0;
     let mineShown: Mine | null = mineRef.current;
@@ -247,6 +252,7 @@ export function Board(props: BoardProps) {
     let sent = { x: 0, y: 0 };
     /** The tile you last tapped to work: the renderer lights it while you work (it checks it). */
     let workTarget: { x: number; y: number } | null = null;
+    const held = (): boolean => sent.x !== 0 || sent.y !== 0;
     const sendControls = (): void => {
       let m = { x: 0, y: 0 };
       if (enabledOf(propsRef.current)) {
@@ -369,11 +375,24 @@ export function Board(props: BoardProps) {
       if (mine) mine.target = workTarget;
       if (mine && mine.job > 0) lastWorkAt = now;
       const centre = pitCentre(game.game.settings.side) + 0.5;
+      if (mine) {
+        // Your figure is drawn at a glided position, and the camera sits on it (see `glide`).
+        if (camReady) glide(drawn, mine, dt, held() ? GLIDE_MS : GLIDE_STOP_MS);
+        else {
+          drawn.x = mine.x;
+          drawn.y = mine.y;
+        }
+        mine.x = drawn.x;
+        mine.y = drawn.y;
+      }
       const target = mine ?? scene[0] ?? { x: centre, y: centre };
       if (!camReady) {
         cam.x = target.x;
         cam.y = target.y;
         camReady = true;
+      } else if (mine) {
+        cam.x = target.x;
+        cam.y = target.y;
       } else {
         follow(cam, target, dt, { reducedMotion: motion?.matches === true });
       }

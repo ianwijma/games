@@ -69,6 +69,40 @@ export function follow(
   cam.y += (target.y - cam.y) * k;
 }
 
+/** How fast the drawn position of your player chases the predicted one while input is held, ms. */
+export const GLIDE_MS = 90;
+/** The same once input is let go, so the walk pose does not linger after you stop, ms. */
+export const GLIDE_STOP_MS = 25;
+/** A gap this big is a correction or a teleport, not a walk: the drawn position jumps. */
+const GLIDE_JUMP = 1.5;
+/** A gap this small is closed at once (about a pixel at zoom 1). */
+const GLIDE_REST = 0.02;
+
+/**
+ * Moves the drawn position `pos` toward the predicted one `target`, closing the gap by the same
+ * share per millisecond whatever the frame rate. The prediction advances in whole ticks (30 a
+ * second) and the screen draws 60 or more frames a second (and fewer on a slow phone), so drawn
+ * raw it moves in uneven steps: 0, 8, 0, 8 px. The glide spreads each tick over the frames after it
+ * and takes the snapshot corrections with it. The camera sits on the drawn position, so the
+ * player stays still on the screen and only the world scrolls.
+ */
+export function glide(
+  pos: { x: number; y: number },
+  target: { x: number; y: number },
+  dtMs: number,
+  tauMs: number = GLIDE_MS,
+): void {
+  const gap = Math.hypot(target.x - pos.x, target.y - pos.y);
+  if (gap > GLIDE_JUMP || gap < GLIDE_REST) {
+    pos.x = target.x;
+    pos.y = target.y;
+    return;
+  }
+  const k = 1 - Math.exp(-dtMs / tauMs);
+  pos.x += (target.x - pos.x) * k;
+  pos.y += (target.y - pos.y) * k;
+}
+
 /**
  * The move a held stick or key asks for, along the tile axes. `sx` and `sy` are a direction on the
  * screen (right and down positive, length 0 to 1); the world move that goes that way on screen is
