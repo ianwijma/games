@@ -36,7 +36,7 @@ import {
   tipText,
   type UiState,
 } from "./slots";
-import { formatGain, recipeWorth, slotWorth } from "./worth";
+import { recipeWorth, slotWorth } from "./worth";
 
 /** An item's picture, or its first letters where the page cannot draw. */
 export function ItemIcon({ item }: { item: ItemId }) {
@@ -349,8 +349,6 @@ function RecipeRow({
     (id) => onCraft(id, TUNING.craftHold),
   );
   const worth = recipeWorth(r, prices);
-  const sign =
-    worth === null ? undefined : worth.gain > 0 ? "up" : worth.gain < 0 ? "down" : "flat";
   return (
     <button
       type="button"
@@ -360,8 +358,8 @@ function RecipeRow({
       data-muted={!can || undefined}
       aria-disabled={!can}
       aria-label={
-        worth
-          ? `${recipeLabel(r, counts)}. Worth ${formatMoney(worth.value)} each, ${formatGain(worth.gain)} each`
+        worth !== null
+          ? `${recipeLabel(r, counts)}. Sells for ${formatMoney(worth)} each`
           : recipeLabel(r, counts)
       }
       {...hold}
@@ -374,13 +372,7 @@ function RecipeRow({
             {r.output.n > 1 ? ` x${r.output.n}` : ""}
             <span className="mod-time">{secondsText(r.seconds)}</span>
           </span>
-          {worth && (
-            <span className="mod-worth" data-gain={sign}>
-              <span className="mod-worth-value">{formatMoney(worth.value)}</span>
-              {" · "}
-              <span className="mod-worth-gain">{formatGain(worth.gain)}</span>
-            </span>
-          )}
+          {worth !== null && <span className="mod-worth">{formatMoney(worth)}</span>}
         </span>
         <span className="mod-recipe-in">
           {counts.map((c) => (

@@ -413,8 +413,8 @@ Money is never spent in steps 1 to 4 (d77, d100, d139).
 - Building on a phone (d138, d164): hold a building in the hotbar (1A, hotbar taps, d155) and a ghost appears in front of you. Drag the ghost to move it, then use the turn and confirm buttons. Holding a placed building (a still 500 ms hold, or a right-click on desktop) opens its options menu (d192), below.
 - Building options menu (d192, d198). A small menu near the building, closed by a tap outside it or Escape: "Grab all items" for every kind that holds items (it is in `CONTENTS`, so a future machine gets it), for a mine "Mine: Iron ore" (the ore it takes; with several kinds under it, a tap lists them and picks one with `setMineOre`), and "Remove" (no confirm any more: the contents come along or the removal is refused, d190). Refusals show in the usual refusal spot.
 - Mine ore choice (d198). Placing a mine over several ore kinds shows a picker with the kinds under it and their counts, the majority kind first; with one kind there is no question. The pick goes in `place` as `ore`.
-- Crafting list (d189). Right of each recipe: the output's sell price at the pit today and the gain over the pit value of its inputs (`src/client/worth.ts`), the gain green and a loss muted red; an output with no pit value (belt, mine, chest) shows nothing.
-- Item label (d194). Tapping an item shows its sell price next to its name (the stack's total when it holds more than one).
+- Crafting list (d189, d199). Right of each recipe: the sell price at the pit today of one output item (`src/client/worth.ts`), never the batch total and no gain figure; an output with no pit value (belt, mine, chest) shows nothing.
+- Item label (d194). Tapping an item shows the unit sell price on the right, after its name and count; never the stack total.
 - Chest: the board draws "Full" on a chest when its `chest` event says `full` (d191). Crafted items pop up above the crafter's head from the `gain` event, like mined ones (d188).
 - Laying belts (d164). With a belt held, dragging the ghost stretches it into a line from where the drag started:
   1. The line runs along the axis the finger has moved furthest on. When the finger moves off that axis by a whole tile, one corner is added there and the line goes on along the other axis. At most one corner: moving back onto the first axis drops the corner.
@@ -499,7 +499,7 @@ Derived in `src/tuning.ts`: `BELT_TICKS_PER_TILE` = 30 / `beltTilesPerSec` = 16 
   - `mineore.test.ts`: a mine takes only its ore; default is the majority kind; `place` with `ore` and `setMineOre` refuse a kind not under it (d198).
   - `vote.test.ts`: a vote needs the quota met; it is idempotent; it ends the day when every connected seated player has voted; a player who left loses the vote; the list is empty at day start (d196).
   - `craft.test.ts`, `client/pickup.test.ts`: a finished craft sends `gain`; refunds, cancels and output for a later craft send none (d188).
-  - `client/worth.test.ts`: crafting list value and gain, no entry for an output without a pit value; item label price (d189, d194).
+  - `client/worth.test.ts`: crafting list unit price, no entry for an output without a pit value; item label price (d189, d194).
   - `client/build.test.ts`, `client/settings.test.tsx`: the options menu (Grab all, ore, Remove), World settings with Save, the End day early button (d192, d195, d196).
   - `limit.test.ts`: widest belt record 77 bytes, belt plus building 171, chest 183, the worked example with B + 171 (d143).
 - World-full limit (d143), with real `defineRealtimeGame` rounds, not only the pure function:

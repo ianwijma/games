@@ -950,20 +950,17 @@ describe("Board: item name on tap", () => {
     expect(host.querySelector(".mod-tip-worth")).toBeNull();
   });
 
-  it("the crafting list shows what one craft is worth and gains, and nothing for a belt or mine", () => {
+  it("the crafting list shows the price of one output item, and nothing for a belt or mine", () => {
     const rig = createRig(1);
     mount(1, { rig });
     openCraft();
     const worth = (id: string) =>
       host.querySelector(`.mod-recipe[data-recipe="${id}"] .mod-worth`)?.textContent ?? null;
-    expect(worth("plank")).toBe("$200 · +$150"); // 1 wood (100) makes 2 planks: per plank
-    expect(worth("iron-plate")).toBe("$400 · +$200");
-    expect(worth("gear")).toBe("$500 · +$100");
+    expect(worth("plank")).toBe("$200"); // makes 2 planks: the price of one, not the batch
+    expect(worth("iron-plate")).toBe("$400");
+    expect(worth("gear")).toBe("$500");
     expect(worth("belt")).toBeNull();
     expect(worth("mine")).toBeNull();
-    const gain = (id: string) =>
-      host.querySelector(`.mod-recipe[data-recipe="${id}"] .mod-worth`)?.getAttribute("data-gain");
-    expect(gain("gear")).toBe("up");
     // The menu no longer has the price list.
     click($(".mod-menubtn"));
     expect($(".mod-menu").querySelector(".mod-prices")).toBeNull();

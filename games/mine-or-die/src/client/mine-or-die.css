@@ -678,18 +678,6 @@ html.mod-noscroll body {
   white-space: nowrap;
 }
 
-.mod-worth-gain {
-  color: #7ce8a0;
-}
-
-.mod-worth[data-gain="down"] .mod-worth-gain {
-  color: #e08a8a;
-}
-
-.mod-worth[data-gain="flat"] .mod-worth-gain {
-  opacity: 0.6;
-}
-
 .mod-time {
   margin-left: 8px;
   font-size: 14px;
