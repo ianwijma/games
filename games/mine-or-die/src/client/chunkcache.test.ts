@@ -559,7 +559,8 @@ describe("the cached frame", () => {
     }
     expect(walked[walked.length - 1]).toBe(0);
     expect(walked[0]).toBeGreaterThan(walked[walked.length - 1] as number);
-  });
+    // Paints every chunk of a zoomed-out view two at a time, about 100 frames: slow on CI runners.
+  }, 30_000);
 
   it("hands the per-tile path the frame when the images would not fit", () => {
     const h = chunkRig({ budget: 2 * 1048576 });
