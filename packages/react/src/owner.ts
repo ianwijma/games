@@ -33,6 +33,21 @@ export function ownerScreen(
   return null;
 }
 
+/** Someone who waits for the owner's tap (`PendingJoiner` of `@games/realtime`). */
+export interface Joiner {
+  id: string;
+  name: string;
+  /** What the game's `admit` answered on the last tap, else null. */
+  why: string | null;
+}
+
+/** The line of the owner's let-in banner: one name, or a count. Empty when nobody waits. */
+export function joinTitle(joiners: readonly Pick<Joiner, "name">[]): string {
+  if (joiners.length === 0) return "";
+  if (joiners.length === 1) return `${joiners[0]?.name} wants to join`;
+  return `${joiners.length} players want to join`;
+}
+
 export type OwnerClosed = "gone" | "left" | "away";
 
 export const ownerClosedTitle: Record<OwnerClosed, string> = {

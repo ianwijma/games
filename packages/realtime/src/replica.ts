@@ -85,6 +85,13 @@ export class Replica<State, Controls, Snapshot, Event> {
     if (!game) return "old";
     if (m.b <= game.batch) return "old";
     if (m.b > game.batch + 1) return "gap";
+    // Seat changes first, in batch order: this batch's events belong to the seating they announce.
+    for (const change of m.sv ?? []) {
+      if (change.g > (game.seatGen ?? 0)) {
+        game.seats = [...change.seats];
+        game.seatGen = change.g;
+      }
+    }
     for (const [tick, event] of m.ev) {
       try {
         this.definition.applyEvent(game.game, event);

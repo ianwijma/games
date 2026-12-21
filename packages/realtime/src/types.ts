@@ -88,6 +88,11 @@ export interface RoundState<S> {
   rng: number;
   /** The round's players in seat order, fixed at Start. A seat index is a position here. */
   seats: PlayerId[];
+  /**
+   * `lateJoin` rounds only: the seat generation, +1 on every admission or removal of a seat. Absent
+   * (not 0) in a round without `lateJoin`, so such a head is byte for byte what it always was.
+   */
+  seatGen?: number;
   /** The game's own state. */
   game: S;
   /** Number of the last event batch whose events this state already contains (0 = none). */
@@ -252,6 +257,32 @@ export interface RealtimeGameDefinition<
    * `RealtimeSession.approveJoiners()`.
    */
   approveJoiners?(config: Config, game: State | null): boolean;
+  /**
+   * Opt-in (2A, d44, d125; needs `owner: "fixed"`): players may join a round that is running, up
+   * to `maxPlayers`. The relay keeps the room open until the round has ended. A joiner is pending
+   * (a roster entry only, no game data) until the owner taps "Let in"; the worker then adds the
+   * seat at a tick boundary: departures first, then admissions (`admit`, then the seat is
+   * appended, `seatGen` + 1 and `playerJoined` runs). `seats` stays the current seat list; a seat's
+   * index is its place in it, so a game must not keep seat indices across ticks.
+   */
+  lateJoin?: true;
+  /**
+   * With `lateJoin`, optional: may this let-in pass? Returns null to admit, or a reason (shown to
+   * the owner and on the joiner's pending screen) to refuse. The joiner stays pending and nothing
+   * in the round changes. Called for each let-in at a tick boundary, never for a seat that was
+   * already admitted. Pure, like the rules.
+   */
+  admit?(state: State, player: { id: PlayerId; name: string }): string | null;
+  /**
+   * With `lateJoin`: the seat was added (`ctx.seats` already holds it, last). Give the player their
+   * place in `state` and `scratch`. Runs once per admission, before the tick's actions and rules.
+   */
+  playerJoined?(
+    state: State,
+    scratch: Scratch,
+    player: { id: PlayerId; name: string },
+    ctx: RealtimeContext<Event>,
+  ): void;
 
   /** Controls of a player with nothing pressed. Used when a sample is stale, on drop and restore. */
   neutralControls: Controls;
@@ -285,6 +316,8 @@ export interface RealtimeGameDefinition<
   /**
    * The player left or was kicked: knock them out. Called at most once per player per round, also
    * by a new host for seats missing from the relay (all missing seats first, then `result`).
+   * With `lateJoin` it runs at the next tick boundary and the seat leaves `seats` right after
+   * (the game's own record of the player stays as this hook leaves it); `playersGone` is not used.
    */
   playerGone(state: State, scratch: Scratch, player: PlayerId, ctx: RealtimeContext<Event>): void;
   /**

@@ -45,6 +45,11 @@ export interface SessionGame<C> {
   validateConfig?(config: unknown): C;
   /** `owner: "fixed"` (see `GameDefinition.owner`): the room is created with `fixedOwner`. */
   owner?: "fixed";
+  /**
+   * `lateJoin: true` (real-time games with a fixed owner): the room is created with
+   * `create { lateJoin: true }`, so the relay keeps it open while a round runs.
+   */
+  lateJoin?: true;
 }
 
 /** Given to `setup` on the host when the owner starts a round. */
@@ -210,6 +215,17 @@ export interface DriverContext<P> {
   end(play: P): number | null;
   /** Host: give up the role (hidden tab). */
   handoff(to?: PlayerId): boolean;
+  /**
+   * Host, while "playing" or "ended" (`lateJoin` rooms): adds a player to the session's player list
+   * (`players()`, and the next view every device gets), so `isPlayer` and the names work for a
+   * seat that joined mid-round. In memory until the driver's next commit. False when not host,
+   * in the lobby, or the id is already listed.
+   */
+  addPlayer(player: { id: PlayerId; name: string }): boolean;
+  /** Host (`lateJoin` rooms): drops a departed seat from the session's player list. */
+  removePlayer(id: PlayerId): boolean;
+  /** Host: removes a seat from the room (the owner refuses a joiner). False when not host or not connected. */
+  kick(peer: PlayerId, reason?: string): boolean;
   /** The driver's `snapshot()` changed: rebuild the session snapshot and notify subscribers. */
   refresh(): void;
 }

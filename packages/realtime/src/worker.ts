@@ -29,7 +29,7 @@ import type {
   RoundState,
   ShotTiming,
 } from "./types";
-import type { Verdict } from "./wire";
+import type { SeatsEvent, Verdict } from "./wire";
 
 /**
  * Page -> simulation. `sim` is the id the page gave the run in `start` or `load`; the simulation
@@ -93,8 +93,16 @@ export type PageToSim =
   | { t: "action"; player: PlayerId; n: number; action: unknown; shot?: ShotTiming }
   /** Relay says the seat dropped or came back. On drop its held controls become neutral. */
   | { t: "connected"; player: PlayerId; connected: boolean }
-  /** The seat left or was kicked: `playerGone`, once. */
+  /**
+   * The seat left or was kicked: `playerGone`, once. With `lateJoin` it is queued and applied at
+   * the next tick boundary, which also removes the seat; a let-in still queued for it is dropped.
+   */
   | { t: "gone"; player: PlayerId }
+  /**
+   * Additive, `lateJoin` only: the owner let `player` in. Queued and applied at the next tick
+   * boundary, after departures (guards, then `admit`, then the seat is added).
+   */
+  | { t: "letin"; player: { id: PlayerId; name: string }; connected?: boolean }
   /** The relay confirmed the save of this tick. The simulation may run MAX_AHEAD_TICKS past it. */
   | { t: "confirmed"; tick: number }
   /** Stop ticking for good (round over, host lost, tab hidden). */
@@ -103,7 +111,15 @@ export type PageToSim =
 /** Simulation -> page. Every message carries the `sim` of the run that produced it. */
 export type SimToPage<State = unknown, Snapshot = unknown, Event = unknown> =
   /** Every SNAPSHOT_EVERY ticks. `acks[seat]` = last handled control sequence. */
-  | { t: "snapshot"; sim: number; tick: number; acks: number[]; snapshot: Snapshot }
+  | {
+      t: "snapshot";
+      sim: number;
+      tick: number;
+      acks: number[];
+      snapshot: Snapshot;
+      /** `lateJoin` only: the seat generation the snapshot was built under. */
+      sg?: number;
+    }
   /** Events and verdicts since the previous batch; only sent when there is something. */
   | {
       t: "batch";
@@ -111,7 +127,11 @@ export type SimToPage<State = unknown, Snapshot = unknown, Event = unknown> =
       b: number;
       events: [tick: number, event: Event][];
       verdicts: Verdict[];
+      /** `lateJoin` only: seat changes in this batch, in order. */
+      seats?: SeatsEvent[];
     }
+  /** Additive, `lateJoin` only: `admit` refused the let-in of `player`; it stays pending. */
+  | { t: "refused"; sim: number; player: PlayerId; why: string }
   /**
    * Additive. The whole round for a full-game message. Sent right after `start` and `load` (before
    * the first tick; after a load it already contains the knock-outs of missing seats) and in

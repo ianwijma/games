@@ -106,8 +106,19 @@ export interface SnapshotMessage<Snapshot> {
    * A guest drops its own predicted samples up to this number.
    */
   a: number[];
+  /**
+   * `lateJoin` rounds only: the seat generation the snapshot was built under (its `a` and the game's
+   * seat indices belong to it). A guest applies it only when it equals the generation it holds.
+   */
+  sg?: number;
   /** The game's snapshot, shots fired since the previous one included. */
   d: Snapshot;
+}
+
+/** One change of the seat list (`lateJoin` rounds): the whole list and its new generation. */
+export interface SeatsEvent {
+  g: number;
+  seats: PlayerId[];
 }
 
 /** The answer to one action. */
@@ -135,6 +146,8 @@ export interface BatchMessage<Event> {
   /** Events in order, each with the tick it happened on. */
   ev: [tick: number, event: Event][];
   v: Verdict[];
+  /** `lateJoin` rounds only: the seat changes of this batch, in order. */
+  sv?: SeatsEvent[];
 }
 
 /**
@@ -165,16 +178,27 @@ export interface KeptAnswerMessage {
   d: Json;
 }
 
+/**
+ * `lateJoin` rooms: the host tells a pending joiner why its let-in was refused (the game's `admit`
+ * answered with a reason). Reliable, to the one pending id, shown on its pending screen.
+ */
+export interface PendingWhyMessage {
+  k: "pj";
+  e: number;
+  why: string;
+}
+
 export type HostMessage<State, Snapshot, Event> =
   | SnapshotMessage<Snapshot>
   | BatchMessage<Event>
   | FullGameMessage<State>
-  | KeptAnswerMessage;
+  | KeptAnswerMessage
+  | PendingWhyMessage;
 
 export type RealtimeMessage<State, Controls, Action, Snapshot, Event> =
   | GuestMessage<Controls, Action>
   | HostMessage<State, Snapshot, Event>;
 
 /** Every `k` used here; the session core forwards these to the real-time driver. */
-export const REALTIME_KINDS = ["c", "a", "rf", "here", "s", "b", "f", "kq", "ka"] as const;
+export const REALTIME_KINDS = ["c", "a", "rf", "here", "s", "b", "f", "kq", "ka", "pj"] as const;
 export type RealtimeKind = (typeof REALTIME_KINDS)[number];

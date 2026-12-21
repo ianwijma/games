@@ -10,6 +10,7 @@ import {
 } from "react";
 import { Chat } from "./Chat";
 import { HideChatScope, useHideChat } from "./hide-chat";
+import { JoinBanner, PendingSlip } from "./JoinSlips";
 import { roundScreen } from "./lobby";
 import type { RealtimeGameModule } from "./types";
 import { Button, cardClass } from "./ui";
@@ -70,6 +71,20 @@ export function RealtimePlay({
       gameId={game.definition.id}
     />
   );
+  // Late join: a device the owner has not let in yet (it is on the roster, not in the round).
+  if (snap.view?.pending) {
+    return (
+      <>
+        <PendingSlip
+          why={snap.view.pending.why}
+          leaveText={leaveLabel(snap.status)}
+          onLeave={() => void leave()}
+          theme={game.ownerTheme}
+        />
+        {chat()}
+      </>
+    );
+  }
   if (screen === "waiting") {
     return (
       <>
@@ -99,6 +114,18 @@ export function RealtimePlay({
       // In the round a player is the colour the board gives them.
       chat={chat(game.seatColours, game.chatLift)}
       inlineChat={inline}
+      banner={
+        // The owner's let-in control (a `lateJoin` game): guests never see it.
+        snap.isOwner && phase === "playing" && (snap.view.joiners?.length ?? 0) > 0 ? (
+          <JoinBanner
+            joiners={snap.view.joiners ?? []}
+            approve={session.approveJoiners()}
+            onLetIn={(id) => session.letIn(id)}
+            onRefuse={(id) => session.refuse(id)}
+            theme={game.ownerTheme}
+          />
+        ) : null
+      }
     />
   );
 }
@@ -122,6 +149,7 @@ function AttachedBoard({
   leave,
   chat,
   inlineChat,
+  banner,
 }: {
   game: AnyRealtimeModule;
   session: AnyRealtimeSession;
@@ -133,6 +161,8 @@ function AttachedBoard({
   chat: ReactNode;
   /** The chat for the board's own layout (`RealtimeBoardProps.chat.inline`). */
   inlineChat(): ReactNode;
+  /** The owner's let-in banner, or null. */
+  banner: ReactNode;
 }) {
   const [handle, setHandle] = useState<AnyHandle | null>(null);
   useEffect(() => {
@@ -146,27 +176,30 @@ function AttachedBoard({
   }, [session]);
   if (!handle || snap.config === null) return null;
   return (
-    <div className="rt-board">
-      <HideChatScope
-        board={
-          <game.Board
-            handle={handle}
-            view={view}
-            me={snap.me}
-            players={snap.players}
-            config={snap.config}
-            phase={phase}
-            isOwner={snap.isOwner}
-            backToLobby={() => session.backToLobby()}
-            leave={leave}
-            serverNow={session.serverNow}
-            chat={{ inline: inlineChat }}
-            kept={session.kept}
-          />
-        }
-        chat={chat}
-      />
-    </div>
+    <>
+      <div className="rt-board">
+        <HideChatScope
+          board={
+            <game.Board
+              handle={handle}
+              view={view}
+              me={snap.me}
+              players={snap.players}
+              config={snap.config}
+              phase={phase}
+              isOwner={snap.isOwner}
+              backToLobby={() => session.backToLobby()}
+              leave={leave}
+              serverNow={session.serverNow}
+              chat={{ inline: inlineChat }}
+              kept={session.kept}
+            />
+          }
+          chat={chat}
+        />
+      </div>
+      {banner}
+    </>
   );
 }
 

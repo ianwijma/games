@@ -929,6 +929,24 @@ export function createSessionCore<A, P, Slice, C>(
     },
     end: driverEnd,
     handoff: (to) => client.handoff(to),
+    addPlayer({ id, name }) {
+      const h = host;
+      if (!client.isHost || !h || h.state.phase === "lobby") return false;
+      if (h.state.players.some((p) => p.id === id)) return false;
+      // In memory: it rides on the driver's next commit, and its view reaches everyone then.
+      h.state.players = [...h.state.players, { id, name, ready: true }];
+      refresh();
+      return true;
+    },
+    removePlayer(id) {
+      const h = host;
+      if (!client.isHost || !h || h.state.phase === "lobby") return false;
+      if (!h.state.players.some((p) => p.id === id)) return false;
+      h.state.players = h.state.players.filter((p) => p.id !== id);
+      refresh();
+      return true;
+    },
+    kick: (peer, reason) => (client.isHost ? client.kick(peer, reason) : false),
     refresh: () => refresh(),
   };
   const live = driver.live?.(ctx);
@@ -1159,6 +1177,8 @@ export function createSessionCore<A, P, Slice, C>(
         maxPeers: Math.min(driver.maxPeers(game), LIMITS.maxPeersPerRoom),
         // One opt-in, both modes: the relay binds the room to this seat and times the owner's wait.
         ...(optedIn && { fixedOwner: { waitMs: waitFor(game.defaultConfig, null) } }),
+        // Real-time only: the relay keeps the room open while a round runs.
+        ...(game.lateJoin === true && { lateJoin: true as const }),
       });
       return room.code;
     },

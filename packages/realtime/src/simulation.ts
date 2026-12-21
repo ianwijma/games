@@ -25,7 +25,7 @@ import {
   type TickInput,
   TOOL_CALLS_PER_SECOND,
 } from "./types";
-import type { Verdict } from "./wire";
+import type { SeatsEvent, Verdict } from "./wire";
 import type { PageToSim, SimToPage } from "./worker";
 
 /** Float slack when comparing a clock reading with a tick's due time, ms. */
@@ -90,6 +90,14 @@ export class RealtimeSimulation {
   private events: [number, unknown][] = [];
   private verdicts: Verdict[] = [];
   private confirmedTick = 0;
+
+  // -- the seat lifecycle (`lateJoin` only; all empty otherwise) --
+  /** Seats that left or were kicked: removed at the next tick boundary, departures first. */
+  private departing = new Set<PlayerId>();
+  /** Let-ins that arrived since the last boundary, in arrival order. */
+  private letIns: { player: { id: PlayerId; name: string }; connected: boolean }[] = [];
+  /** Seat changes since the last batch. */
+  private seatEvents: SeatsEvent[] = [];
 
   private running = false;
   private paused = false;
@@ -193,7 +201,19 @@ export class RealtimeSimulation {
         return;
       }
       case "gone":
+        if (this.late) {
+          // A let-in still queued for a peer that left must not seat it.
+          this.letIns = this.letIns.filter((x) => x.player.id !== m.player);
+          if (this.seatOf.has(m.player)) this.departing.add(m.player);
+          return;
+        }
         if (this.running && this.knockOut(m.player)) this.checkResult();
+        return;
+      case "letin":
+        if (this.late && this.running) {
+          this.letIns = this.letIns.filter((x) => x.player.id !== m.player.id);
+          this.letIns.push({ player: m.player, connected: m.connected !== false });
+        }
         return;
       case "full":
         this.flushBatch();
@@ -215,6 +235,7 @@ export class RealtimeSimulation {
       tick: 0,
       rng: random.state,
       seats: m.players.map((p) => p.id),
+      ...(this.late && { seatGen: 0 }),
       game,
       batch: 0,
       acts: {},
@@ -234,11 +255,15 @@ export class RealtimeSimulation {
     // A round the page just made at Start is a tools round when this worker has tool code; a saved
     // round keeps what it had.
     if (m.fresh && this.tools) state.tools = true;
+    if (this.late) state.seatGen ??= 0;
     this.config = m.config ?? null;
     this.install(m.sim, state, m.offset);
     // All missing seats first, then the result (the order of the relay's list decides nothing).
     // Their events are already part of the state we hand out, so they are not batched.
-    this.knockOutMany(m.missing ?? []);
+    if (this.late) {
+      // Departed while there was no host: removed at the first tick, like any departure.
+      for (const id of m.missing ?? []) if (this.seatOf.has(id)) this.departing.add(id);
+    } else this.knockOutMany(m.missing ?? []);
     this.events = [];
     this.verdicts = [];
     const result = this.definition.result(state.game);
@@ -260,18 +285,12 @@ export class RealtimeSimulation {
       tick: state.tick,
       seats: state.seats,
     });
-    this.seats = state.seats.map((id) => ({
-      id,
-      lastN: 0,
-      controls: this.definition.neutralControls,
-      at: 0,
-      hasSample: false,
-      standIn: false,
-      shots: [],
-      connected: true,
-    }));
+    this.seats = state.seats.map((id) => this.newSeat(id, true));
     this.seatOf = new Map(this.seats.map((s) => [s.id, s]));
     this.gone = new Set();
+    this.departing = new Set();
+    this.letIns = [];
+    this.seatEvents = [];
     this.events = [];
     this.verdicts = [];
     this.confirmedTick = state.tick;
@@ -321,6 +340,93 @@ export class RealtimeSimulation {
     this.reanchor();
   }
 
+  private get late(): boolean {
+    return this.definition.lateJoin === true;
+  }
+
+  private newSeat(id: PlayerId, connected: boolean): Seat {
+    return {
+      id,
+      lastN: 0,
+      controls: this.definition.neutralControls,
+      at: 0,
+      hasSample: false,
+      standIn: false,
+      shots: [],
+      connected,
+    };
+  }
+
+  // -- the seat lifecycle (`lateJoin`) ---------------------------------------
+
+  /**
+   * A tick boundary: departures first, then admissions, in arrival order (so a leave and a new
+   * join never hold more than `maxPlayers` seats). Returns true when a seat changed; the head is
+   * then saved at once, so the relay stores a head holding the new seat as soon as it can.
+   * Also runs before an action is handled: admissions come before the tick's actions.
+   */
+  private boundary(): boolean {
+    if (!this.late || (this.departing.size === 0 && this.letIns.length === 0)) return false;
+    const state = this.state as RoundState<unknown>;
+    const def = this.definition;
+    let changed = false;
+    if (this.departing.size > 0) {
+      // Events up to now belong to the old seats: they get their own batch first.
+      this.flushBatch();
+      const leaving = state.seats.filter((id) => this.departing.has(id));
+      this.departing.clear();
+      for (const id of leaving) {
+        this.knockOut(id);
+        state.seats = state.seats.filter((s) => s !== id);
+        this.seats = this.seats.filter((s) => s.id !== id);
+        this.seatOf.delete(id);
+        this.gone.delete(id);
+        this.toolCalls.delete(id);
+        delete state.acts[id];
+        state.seatGen = (state.seatGen ?? 0) + 1;
+        this.seatEvents.push({ g: state.seatGen, seats: [...state.seats] });
+        changed = true;
+      }
+    }
+    const entries = this.letIns;
+    this.letIns = [];
+    for (const { player, connected } of entries) {
+      // Guards: not seated already, a seat free. A failed guard changes nothing.
+      if (this.seatOf.has(player.id) || state.seats.length >= def.maxPlayers) continue;
+      if (def.admit) {
+        let why: string | null;
+        try {
+          why = def.admit(state.game, { id: player.id, name: player.name });
+        } catch (error) {
+          this.report("admit threw", error);
+          why = "Something went wrong";
+        }
+        if (typeof why === "string") {
+          this.emit({ t: "refused", sim: this.sim, player: player.id, why });
+          continue;
+        }
+      }
+      this.flushBatch();
+      state.seats.push(player.id);
+      const seat = this.newSeat(player.id, connected);
+      this.seats.push(seat);
+      this.seatOf.set(player.id, seat);
+      state.seatGen = (state.seatGen ?? 0) + 1;
+      const ctx = this.context(state.tick, null);
+      try {
+        def.playerJoined?.(state.game, this.scratch, { id: player.id, name: player.name }, ctx);
+      } catch (error) {
+        this.report("playerJoined threw", error);
+      } finally {
+        ctx.done();
+      }
+      this.seatEvents.push({ g: state.seatGen, seats: [...state.seats] });
+      changed = true;
+    }
+    if (changed) this.emitState("save", state);
+    return changed;
+  }
+
   // -- controls (R7) ---------------------------------------------------------
 
   private onControls(m: Extract<PageToSim, { t: "controls" }>): void {
@@ -359,7 +465,10 @@ export class RealtimeSimulation {
 
   private onAction(m: Extract<PageToSim, { t: "action" }>): void {
     const state = this.state as RoundState<unknown>;
-    if (!this.running || !this.seatOf.has(m.player)) return;
+    if (!this.running) return;
+    // Admissions come before the tick's actions, so a let-in that is already here goes first.
+    this.boundary();
+    if (!this.seatOf.has(m.player) || this.departing.has(m.player)) return;
     const stored = state.acts[m.player];
     if (stored && m.n < stored.n) return;
     if (stored && m.n === stored.n) {
@@ -540,6 +649,10 @@ export class RealtimeSimulation {
 
   private runTick(now: number): void {
     const state = this.state as RoundState<unknown>;
+    if (this.late) {
+      this.boundary();
+      if (this.checkResult()) return; // a departure can end the round
+    }
     const relayNow = now + this.offset;
     const inputs: TickInput<unknown>[] = this.seats.map((seat, index) => {
       const live =
@@ -647,13 +760,16 @@ export class RealtimeSimulation {
       tick: state.tick,
       acks: this.seats.map((s) => s.lastN),
       snapshot: this.definition.snapshot(state.game, this.scratch),
+      ...(this.late && { sg: state.seatGen ?? 0 }),
     });
     this.flushBatch();
   }
 
-  /** One numbered batch if there are events or verdicts. */
+  /** One numbered batch if there are events, verdicts or seat changes. */
   private flushBatch(): void {
-    if (this.events.length === 0 && this.verdicts.length === 0) return;
+    if (this.events.length === 0 && this.verdicts.length === 0 && this.seatEvents.length === 0) {
+      return;
+    }
     const state = this.state as RoundState<unknown>;
     state.batch += 1;
     this.emit({
@@ -662,9 +778,11 @@ export class RealtimeSimulation {
       b: state.batch,
       events: this.events,
       verdicts: this.verdicts,
+      ...(this.seatEvents.length > 0 && { seats: this.seatEvents }),
     });
     this.events = [];
     this.verdicts = [];
+    this.seatEvents = [];
   }
 
   private emit(message: SimToPage): void {
