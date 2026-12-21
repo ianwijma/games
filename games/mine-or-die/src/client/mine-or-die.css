@@ -809,6 +809,350 @@ html.mod-noscroll body {
   }
 }
 
+/*
+ * 1B: the HUD, the menu, the price slip, the build buttons, the remove confirm, the day-end cover
+ * and the game-over slip. The same plates and ink as the inventory sheet; every tap target is at
+ * least 44 px and every text at least 14 px.
+ */
+.mod-hud {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 12;
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  padding: max(8px, env(safe-area-inset-top, 0px)) max(8px, env(safe-area-inset-right, 0px)) 0
+    max(8px, env(safe-area-inset-left, 0px));
+  pointer-events: none;
+}
+
+.mod-tile {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1px;
+  padding: 4px 8px;
+  border: 2px solid var(--mod-plate-edge);
+  border-radius: 8px;
+  background: rgb(35 37 43 / 0.94);
+  pointer-events: auto;
+}
+
+.mod-tile:nth-child(2) {
+  flex: 1.55 1 0;
+}
+
+.mod-tile-label {
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 16px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  opacity: 0.72;
+}
+
+.mod-tile-value {
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 24px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+
+.mod-quota {
+  display: block;
+  height: 6px;
+  margin-top: 2px;
+  border-radius: 3px;
+  background: rgb(0 0 0 / 0.55);
+  overflow: hidden;
+}
+
+.mod-quota i {
+  display: block;
+  height: 100%;
+  background: #ffd36a;
+}
+
+.mod-tile[data-hit] .mod-quota i {
+  background: #7ce8a0;
+}
+
+.mod-menubtn {
+  flex: none;
+  width: 48px;
+  min-height: 48px;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--mod-plate-edge);
+  border-radius: 8px;
+  background: rgb(35 37 43 / 0.94);
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.mod-menubtn[data-open] {
+  border-color: var(--mod-ink);
+}
+
+/* The menu: under the HUD, as tall as the room allows, scrolling inside itself. */
+.mod-menu {
+  position: absolute;
+  z-index: 14;
+  top: calc(max(8px, env(safe-area-inset-top, 0px)) + 62px);
+  left: 0;
+  right: 0;
+  margin: 0 auto;
+  width: min(420px, calc(100% - 16px));
+  max-height: calc(
+    100% -
+    max(8px, env(safe-area-inset-top, 0px)) -
+    62px -
+    var(--mod-hotbar) -
+    env(safe-area-inset-bottom, 0px) -
+    16px
+  );
+  display: flex;
+  flex-direction: column;
+  background: var(--mod-panel);
+  border: 2px solid var(--mod-panel-edge);
+  border-radius: 12px;
+}
+
+.mod-menu-scroll {
+  min-height: 0;
+  padding: 4px 12px 12px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+
+.mod-section h3 {
+  margin: 12px 0 6px;
+  font-size: 14px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  opacity: 0.72;
+}
+
+.mod-menu .mod-caption {
+  height: auto;
+  margin-top: 6px;
+  white-space: normal;
+}
+
+.mod-seed {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.mod-chips-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.mod-choice {
+  min-width: 64px;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 2px solid var(--mod-plate-edge);
+  border-radius: 8px;
+  background: var(--mod-plate);
+  font-size: 16px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.mod-choice[aria-pressed="true"] {
+  background: repeating-linear-gradient(135deg, #30333b 0 6px, #2a2d34 6px 12px);
+  border-color: var(--mod-ink);
+}
+
+.mod-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Item and name on the left, the price on the right. */
+.mod-prices {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mod-prices li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  border-bottom: 1px solid var(--mod-plate-edge);
+}
+
+.mod-prices li:last-child {
+  border-bottom: 0;
+}
+
+.mod-prices .mod-icon,
+.mod-prices .mod-glyph {
+  width: 32px;
+  height: 32px;
+  font-size: 14px;
+}
+
+.mod-price-name {
+  flex: 1 1 auto;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.mod-price {
+  font-size: 16px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The slip at a day's start: dark plate, centred under the HUD, goes by itself or on a tap. */
+.mod-slip {
+  position: absolute;
+  z-index: 13;
+  top: calc(max(8px, env(safe-area-inset-top, 0px)) + 70px);
+  left: 50%;
+  translate: -50% 0;
+  width: min(320px, calc(100% - 32px));
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 14px 8px;
+  border: 2px solid var(--mod-ink);
+  border-radius: 12px;
+  background: rgb(31 33 38 / 0.97);
+  text-align: left;
+  cursor: pointer;
+}
+
+.mod-slip-title {
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.mod-slip-hint {
+  font-size: 14px;
+  font-weight: 700;
+  text-align: center;
+  opacity: 0.6;
+}
+
+/* The turn and confirm buttons, above the hotbar (and the inventory button's row). */
+.mod-buildbar {
+  align-self: center;
+  display: flex;
+  gap: 8px;
+  margin-bottom: 8px;
+  pointer-events: auto;
+}
+
+.mod-turn,
+.mod-cancelbtn {
+  min-width: 72px;
+  min-height: 52px;
+  padding: 0 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 2px solid var(--mod-plate-edge);
+  border-radius: 10px;
+  background: var(--mod-plate);
+  font-size: 16px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.mod-confirm {
+  min-height: 52px;
+  padding: 0 20px;
+  border: 2px solid var(--mod-ink);
+  border-radius: 10px;
+  background: var(--mod-ink);
+  color: #1a1816;
+  font-size: 18px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.mod-confirm:disabled,
+.mod-turn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.mod-remove {
+  align-self: center;
+  width: min(360px, calc(100% - 16px));
+  margin-bottom: 8px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border: 2px solid var(--mod-panel-edge);
+  border-radius: 12px;
+  background: var(--mod-panel);
+  pointer-events: auto;
+}
+
+.mod-remove-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.mod-remove-warn {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: #ffd36a;
+}
+
+.mod-remove-row {
+  display: flex;
+  gap: 8px;
+}
+
+.mod-remove-row > * {
+  flex: 1 1 0;
+}
+
+/* The game-over slip covers the day-end screen (its overlays go up to z-index 60). */
+.mod-over {
+  position: absolute;
+  inset: 0;
+  z-index: 70;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgb(12 11 10 / 0.78);
+  overflow: auto;
+}
+
+.mod-over-detail {
+  margin: 0;
+}
+
 /* chat peek */
 /* The bubble wears the chat's dark skin (CHAT_THEME vars, set on its slot); the sender's name is
    in their seat colour. A heavier edge, like the hotbar's. */

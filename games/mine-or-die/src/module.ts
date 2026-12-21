@@ -2,6 +2,7 @@ import type { RealtimeGameModule } from "@games/react";
 import { Board } from "./Board";
 import { CHAT_THEME } from "./client/chat-theme";
 import { CHAT_LIFT } from "./client/layout";
+import { Settings } from "./client/Settings";
 import { game } from "./game";
 import { PALETTE } from "./palette";
 import type { Action, Config, Controls, Event, Scratch, Snapshot, State } from "./types";
@@ -24,6 +25,7 @@ export const mineOrDie: RealtimeGameModule<
   title: "Mine or Die",
   description: "Mine, build and feed the pit to meet the daily quota. 1 to 4 players, co-op.",
   Board,
+  Settings,
   lobby: {
     seats: 4,
     minPlayers: () => 1,

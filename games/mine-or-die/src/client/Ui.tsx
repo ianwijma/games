@@ -20,9 +20,10 @@ import type { ItemId, Slot } from "../items";
 import { seatColour } from "../palette";
 import { RECIPE_LIST, type Recipe, type RecipeId, recipeOf } from "../recipes";
 import { TUNING } from "../tuning";
+import { useSheetGuard } from "./guard";
 import type { Mine } from "./model";
 import type { SeatPopups } from "./pickup";
-import { blocksTouchMove, createTouchTracker, HOLD_MS, HOLD_SLOP } from "./sheet-touch";
+import { HOLD_MS, HOLD_SLOP } from "./sheet-touch";
 import {
   HOTBAR,
   ITEM_NAMES,
@@ -429,27 +430,7 @@ export function Sheet({
   onCancelAll(): void;
 }) {
   const rootRef = useRef<HTMLElement>(null);
-  useEffect(() => {
-    const root = rootRef.current;
-    if (!root) return;
-    const tracker = createTouchTracker();
-    const change = (e: TouchEvent): void => tracker.change(e.touches);
-    const move = (e: TouchEvent): void => {
-      const d = tracker.move(e.touches);
-      if (d && e.cancelable && blocksTouchMove(e.target, root, d.dx, d.dy)) e.preventDefault();
-    };
-    const passive = { passive: true };
-    root.addEventListener("touchstart", change, passive);
-    root.addEventListener("touchend", change, passive);
-    root.addEventListener("touchcancel", change, passive);
-    root.addEventListener("touchmove", move, { passive: false });
-    return () => {
-      root.removeEventListener("touchstart", change);
-      root.removeEventListener("touchend", change);
-      root.removeEventListener("touchcancel", change);
-      root.removeEventListener("touchmove", move);
-    };
-  }, []);
+  useSheetGuard(rootRef);
 
   const tab = (t: SheetTab, label: string): ReactNode => (
     <button

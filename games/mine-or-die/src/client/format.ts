@@ -3,12 +3,15 @@
  * that whole number: the screen only adds the sign and the thousands. Nothing is divided or rounded.
  */
 
-/** `10000` -> "$10,000". Negative or odd input is shown as 0. */
-export function formatMoney(n: number): string {
+/** `10000` -> "10,000". Negative or odd input is shown as 0. */
+export function groupDigits(n: number): string {
   const whole = Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
   // Grouped by hand: `toLocaleString` differs between devices and money must look the same.
-  return `$${String(whole).replace(/\B(?=(\d{3})+(?!\d))/g, ",")}`;
+  return String(whole).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 }
+
+/** `10000` -> "$10,000". */
+export const formatMoney = (n: number): string => `$${groupDigits(n)}`;
 
 /** Whole seconds as "m:ss" ("0:07", "30:00"). */
 export function formatClock(seconds: number): string {

@@ -1,0 +1,153 @@
+"use client";
+/**
+ * The lobby's settings (spec 1B, "World seed", d160): the seed everyone sees, and the ore, difficulty
+ * and day length the owner picks. The rules never choose the seed: the owner's copy of this
+ * component draws it when it mounts (unless the owner typed one) and writes it into the config.
+ */
+import { useEffect, useId, useRef, useState } from "react";
+import { SEED_MAX } from "../parse";
+import { TUNING } from "../tuning";
+import type { Config, Difficulty, OrePlenty } from "../types";
+
+/** A 32-bit seed from the browser's own random source. */
+export function drawSeed(): number {
+  const out = new Uint32Array(1);
+  crypto.getRandomValues(out);
+  return out[0] as number;
+}
+
+const PLENTY: { id: OrePlenty; label: string }[] = [
+  { id: "scarce", label: "Scarce" },
+  { id: "normal", label: "Normal" },
+  { id: "rich", label: "Rich" },
+];
+
+const DIFFICULTY: { id: Difficulty; label: string }[] = [
+  { id: "easy", label: "Easy" },
+  { id: "normal", label: "Normal" },
+  { id: "hard", label: "Hard" },
+];
+
+/** A typed seed: a whole number from 0 to `SEED_MAX`, or null for anything else. */
+export function parseSeed(text: string): number | null {
+  if (!/^\d{1,10}$/.test(text)) return null;
+  const n = Number(text);
+  return n <= SEED_MAX ? n : null;
+}
+
+export function Settings({
+  config,
+  onChange,
+  disabled,
+}: {
+  config: Config;
+  onChange(config: Config): void;
+  disabled: boolean;
+}) {
+  const id = useId();
+  const latest = useRef({ config, onChange });
+  latest.current = { config, onChange };
+
+  // The owner's lobby draws a fresh seed unless a typed one is kept (a guest never writes).
+  useEffect(() => {
+    if (disabled) return;
+    const { config: c, onChange: write } = latest.current;
+    if (c.seedTyped === true) return;
+    write({ ...c, seed: drawSeed() });
+  }, [disabled]);
+
+  const seed = config.seed;
+  const [draft, setDraft] = useState<string | null>(null);
+  const shown = draft ?? (seed === undefined ? "" : String(seed));
+  const bad = draft !== null && parseSeed(draft) === null;
+
+  const set = (patch: Partial<Config>) => onChange({ ...config, ...patch });
+
+  return (
+    <div className="stack">
+      <div>
+        <label htmlFor={`${id}-seed`}>World seed</label>
+        <div className="row">
+          <input
+            id={`${id}-seed`}
+            inputMode="numeric"
+            autoComplete="off"
+            readOnly={disabled}
+            value={shown}
+            aria-invalid={bad || undefined}
+            onChange={(e) => {
+              const text = e.target.value.replace(/\s/g, "");
+              setDraft(text);
+              const n = parseSeed(text);
+              if (n !== null) set({ seed: n, seedTyped: true });
+            }}
+            onBlur={() => setDraft(null)}
+          />
+          {!disabled && (
+            <button
+              type="button"
+              className="btn"
+              onClick={() => {
+                setDraft(null);
+                set({ seed: drawSeed(), seedTyped: false });
+              }}
+            >
+              Random
+            </button>
+          )}
+        </div>
+        {bad && (
+          <p className="muted">A whole number from 0 to {SEED_MAX.toLocaleString("en-US")}.</p>
+        )}
+      </div>
+
+      <div>
+        <label htmlFor={`${id}-ore`}>Ore</label>
+        <select
+          id={`${id}-ore`}
+          disabled={disabled}
+          value={config.orePlenty ?? "normal"}
+          onChange={(e) => set({ orePlenty: e.target.value as OrePlenty })}
+        >
+          {PLENTY.map((o) => (
+            <option key={o.id} value={o.id}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <div>
+        <label htmlFor={`${id}-difficulty`}>Difficulty</label>
+        <select
+          id={`${id}-difficulty`}
+          disabled={disabled}
+          value={config.difficulty ?? "normal"}
+          onChange={(e) => set({ difficulty: e.target.value as Difficulty })}
+        >
+          {DIFFICULTY.map((o) => (
+            <option key={o.id} value={o.id}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <div>
+        <label htmlFor={`${id}-minutes`}>Day length</label>
+        <select
+          id={`${id}-minutes`}
+          disabled={disabled}
+          value={config.dayMinutes ?? TUNING.dayMinutes}
+          onChange={(e) => set({ dayMinutes: Number(e.target.value) })}
+        >
+          {TUNING.dayMinutesChoices.map((m) => (
+            <option key={m} value={m}>
+              {m} minutes
+            </option>
+          ))}
+        </select>
+      </div>
+    </div>
+  );
+}

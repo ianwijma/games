@@ -1,21 +1,45 @@
 "use client";
 /**
- * Mine or Die's screen (spec 1A, "Screen and controls"): a canvas for the world, down to just above
- * the hotbar; the hotbar, the inventory button and the sheet as plain buttons over it; one input
- * module that owns every touch on the world.
+ * Mine or Die's screen (spec 1A and 1B, "Screens and controls"): a canvas for the world, down to just
+ * above the hotbar; the HUD, the hotbar, the inventory button, the sheets and the build buttons as
+ * plain controls over it; one input module that owns every touch on the world.
  *
  * Wiring: gestures and keys -> `handle.setControls` (held movement) and `handle.act` (one-off
  * actions; a refusal is shown as a short note). Each animation frame: `handle.frame()` -> the
- * players -> the renderer; names are DOM labels moved by transform. The sheet and the hotbar
- * re-render only when your inventory or queue changes.
+ * players, the buildings' pictures and the ghost -> the renderer; names are DOM labels moved by
+ * transform. The sheets, the hotbar and the HUD re-render only when what they show changes.
+ *
+ * While the day is not on (phase "shift" or "over") the day-end screen covers the board and the
+ * controls are neutral; when the round has ended the shell's game-over slip takes its place.
  */
-import { useHideChat } from "@games/react";
+import { GameOver, useHideChat } from "@games/react";
 import type { RealtimeBoardProps } from "@games/realtime";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { sharedSprites } from "./art/shared";
 import {
+  type BuildState,
+  buildingKind,
+  carried,
+  dragGhost,
+  dropGhost,
+  follow as followGhost,
+  type GhostTile,
+  ghostTiles,
+  grabGhost,
+  holdKind,
+  IDLE,
+  moveTo,
+  placeProblem,
+  planSlots,
+  turn,
+  unpin,
+} from "./client/builder";
+import { DayEnd } from "./client/dayend";
+import { formatMoney, groupDigits } from "./client/format";
+import {
   type Camera,
   clampZoom,
+  diamondAt,
   follow,
   GLIDE_MS,
   GLIDE_STOP_MS,
@@ -31,11 +55,13 @@ import {
   knobOffset,
   STICK_RADIUS,
 } from "./client/gestures";
+import { BuildBar, Hud, type HudState, Menu, PriceSlip, RemoveConfirm } from "./client/Hud";
 import { keyMove, MOVE_KEYS, typing } from "./client/keys";
 import { type Mine, mineChanged, mineOf, readMine, readPlayers } from "./client/model";
 import { actionFor, pickAt } from "./client/pick";
 import { addSeatGains, liveSeatPopups, POPUP_LIFE_MS, type SeatPopups } from "./client/pickup";
-import { createRenderer } from "./client/render";
+import { createRenderer, type Extras, type GhostDraw } from "./client/render";
+import { type BeltPicture, beltPicture, type Pictures, pictureKey } from "./client/scene";
 import {
   HOTBAR,
   INITIAL_UI,
@@ -48,18 +74,66 @@ import {
   type UiState,
 } from "./client/slots";
 import { Hotbar, InventoryButton, Note, Pickups, Sheet, SlotTip, useBlurOnOpen } from "./client/Ui";
-import "./client/mine-or-die.css";
+import { secondsLeft } from "./day";
+import { footprint } from "./factory";
 import { pitCentre } from "./gen";
+import { canTake } from "./inventory";
 import type { ItemId } from "./items";
+import { M } from "./messages";
 import { seatColour } from "./palette";
-import type { Action, Config, Controls, Event, Snapshot, State } from "./types";
+import { TUNING } from "./tuning";
+import type {
+  Action,
+  Building,
+  Config,
+  Controls,
+  Event,
+  MineStatus,
+  Snapshot,
+  State,
+} from "./types";
+import { buildingAt, buildingOrigin, locate } from "./world";
+import "./client/mine-or-die.css";
 
 export type BoardProps = RealtimeBoardProps<State, Controls, Action, Config, Snapshot, Event>;
 
 /** How long a refusal stays on screen. */
 const NOTE_MS = 2600;
+/** How long the price slip stays at a day's start (Defaults). */
+const SLIP_MS = 5000;
 
 const enabledOf = (p: BoardProps): boolean => p.view.inputEnabled && p.view.seat !== null;
+
+/** What the build buttons show; the loop updates it only when it changes. */
+interface BuildUi {
+  kind: "belt" | "mine" | null;
+  count: number;
+  canTurn: boolean;
+  canConfirm: boolean;
+}
+const NO_BUILD: BuildUi = { kind: null, count: 0, canTurn: false, canConfirm: false };
+
+interface Removal {
+  x: number;
+  y: number;
+  kind: "belt" | "mine";
+  lost: boolean;
+}
+
+const hudOf = (state: State): HudState => ({
+  money: state.money,
+  earned: state.earned,
+  quota: state.quota,
+  day: state.day,
+  left: secondsLeft(state),
+});
+
+const sameHud = (a: HudState, b: HudState): boolean =>
+  a.money === b.money &&
+  a.earned === b.earned &&
+  a.quota === b.quota &&
+  a.day === b.day &&
+  a.left === b.left;
 
 export function Board(props: BoardProps) {
   const { view, players } = props;
@@ -155,6 +229,146 @@ export function Board(props: BoardProps) {
     [showNote],
   );
 
+  // --- the HUD, the menu, the price slip ---------------------------------------------------------
+
+  const state = view.game?.game ?? null;
+  const phase = state?.phase ?? "day";
+  const [hud, setHudState] = useState<HudState | null>(() => (state ? hudOf(state) : null));
+  const hudRef = useRef(hud);
+  const setHud = useCallback((next: HudState) => {
+    hudRef.current = next;
+    setHudState(next);
+  }, []);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [slip, setSlip] = useState(false);
+  const lastDay = useRef<number | null>(null);
+
+  // Each day's start shows the price slip for 5 s; a reload in the middle of a day shows nothing.
+  const day = hud?.day;
+  const left = hud?.left;
+  const dayMinutes = state?.settings.dayMinutes;
+  useEffect(() => {
+    if (day === undefined || left === undefined || dayMinutes === undefined) return;
+    if (phase !== "day" || lastDay.current === day) return;
+    const first = lastDay.current === null;
+    lastDay.current = day;
+    if (first && dayMinutes * 60 - left >= SLIP_MS / 1000) return;
+    setSlip(true);
+  }, [day, left, dayMinutes, phase]);
+  useEffect(() => {
+    if (!slip) return;
+    const timer = setTimeout(() => setSlip(false), SLIP_MS);
+    return () => clearTimeout(timer);
+  }, [slip]);
+
+  // --- building ---------------------------------------------------------------------------------
+
+  const buildRef = useRef<BuildState>(IDLE);
+  const ghostRef = useRef<{
+    tiles: GhostTile[];
+    problem(kind: "belt" | "mine", x: number, y: number): string | null;
+  } | null>(null);
+  /** Belts of a laid line the host has not accepted yet, drawn as pending ghosts. */
+  const pendingRef = useRef<GhostDraw[]>([]);
+  const layingRef = useRef(false);
+  const [buildUi, setBuildUi] = useState<BuildUi>(NO_BUILD);
+  const [laying, setLaying] = useState(false);
+  const [removal, setRemoval] = useState<Removal | null>(null);
+
+  /**
+   * Confirm: one `place` per green tile in line order, each sent after the verdict of the one before
+   * (spec "Laying belts" 4 and 5). The slots are planned now from the inventory as it is now. A
+   * refusal stops the rest and shows its reason.
+   */
+  const confirmBuild = useCallback(async () => {
+    if (layingRef.current) return;
+    const first = propsRef.current;
+    const bs = buildRef.current;
+    const g = ghostRef.current;
+    const kind = bs.kind;
+    if (!enabledOf(first) || !kind || !g || g.tiles.length === 0) return;
+    const tiles = g.tiles.filter((t) => t.ok);
+    if (tiles.length === 0) {
+      const t = g.tiles[0] as GhostTile;
+      showNote(g.problem(kind, t.x, t.y) ?? M.cannotBuildThere);
+      return;
+    }
+    const inv = mineRef.current?.inv ?? [];
+    const slots = planSlots(inv, kind, uiRef.current.held, tiles.length);
+    if (slots.length === 0) {
+      showNote(M.nothingInSlot);
+      return;
+    }
+    const todo = tiles.slice(0, slots.length);
+    layingRef.current = true;
+    setLaying(true);
+    pendingRef.current = todo.map((t) => ({ kind, ...t, ok: null }));
+    try {
+      for (let i = 0; i < todo.length; i++) {
+        const t = todo[i] as GhostTile;
+        const ans = await propsRef.current.handle.act({
+          type: "place",
+          slot: slots[i] as number,
+          x: t.x,
+          y: t.y,
+          rot: t.rot,
+        });
+        pendingRef.current = pendingRef.current.slice(1);
+        if (ans.outcome === "refused") {
+          showNote(ans.message ?? "Not now.");
+          break;
+        }
+        if (ans.outcome !== "accepted") break;
+      }
+    } catch {
+      // The session closed under it: there is nothing more to place.
+    } finally {
+      pendingRef.current = [];
+      layingRef.current = false;
+      buildRef.current = unpin(dropGhost(buildRef.current));
+      setLaying(false);
+    }
+  }, [showNote]);
+
+  const turnBuild = useCallback(() => {
+    buildRef.current = turn(buildRef.current);
+  }, []);
+
+  /** What a belt holds that would not fit in the inventory with the belt itself (an estimate on guests). */
+  const loses = useCallback((b: Building, pics: Pictures, world: State): boolean => {
+    const inv = mineRef.current?.inv ?? [];
+    const stacks: { item: ItemId; n: number }[] = [{ item: b.kind, n: 1 }];
+    if (b.kind === "belt") {
+      const at = locate(b.x, b.y);
+      const q = world.chunks[at.key]?.belt?.[at.index]?.q;
+      if (q) for (const [item, n] of q) stacks.push({ item, n });
+      else {
+        // A guest knows only the front item: assume the tile is full of it.
+        const pic = beltPicture(world, pics, at.key, at.index);
+        if (pic?.item) stacks.push({ item: pic.item, n: TUNING.beltCap });
+      }
+    }
+    return !canTake(inv, stacks);
+  }, []);
+
+  const picsRef = useRef<{ belts: Map<string, BeltPicture>; mines: Map<string, MineStatus> }>({
+    belts: new Map(),
+    mines: new Map(),
+  });
+
+  /** Remove asks first on a touch hold; a right-click removes at once unless contents would be lost. */
+  const askRemove = useCallback(
+    (b: Building, immediate: boolean) => {
+      const p = propsRef.current;
+      const world = p.view.game?.game;
+      if (!world || !enabledOf(p) || world.phase !== "day") return;
+      const lost = loses(b, picsRef.current, world);
+      if (immediate && !lost) run({ type: "remove", x: b.x, y: b.y });
+      else setRemoval({ x: b.x, y: b.y, kind: b.kind, lost });
+    },
+    [loses, run],
+  );
+
   const tapSlot = useCallback(
     (i: number) => {
       const inv = mineRef.current?.inv ?? [];
@@ -181,6 +395,10 @@ export function Board(props: BoardProps) {
     [run],
   );
   const onCancelAll = useCallback(() => run({ type: "cancelCraft" }), [run]);
+  const closeMenu = useCallback(() => setMenuOpen(false), []);
+  const toggleMenu = useCallback(() => setMenuOpen((open) => !open), []);
+  const closeRemoval = useCallback(() => setRemoval(null), []);
+  const closeSlip = useCallback(() => setSlip(false), []);
 
   // While a round is on screen the page itself never scrolls or rubber-bands (iOS).
   useEffect(() => {
@@ -190,8 +408,36 @@ export function Board(props: BoardProps) {
   }, []);
 
   // The effect below lives for the board's whole life and calls these through a ref.
-  const api = useRef({ run, tapSlot, toggle, close, showNote, setMine, setUi, pickup });
-  api.current = { run, tapSlot, toggle, close, showNote, setMine, setUi, pickup };
+  const api = useRef({
+    run,
+    tapSlot,
+    toggle,
+    close,
+    showNote,
+    setMine,
+    setUi,
+    pickup,
+    setHud,
+    setBuildUi,
+    confirmBuild,
+    turnBuild,
+    askRemove,
+  });
+  api.current = {
+    run,
+    tapSlot,
+    toggle,
+    close,
+    showNote,
+    setMine,
+    setUi,
+    pickup,
+    setHud,
+    setBuildUi,
+    confirmBuild,
+    turnBuild,
+    askRemove,
+  };
 
   // A held or highlighted slot that has been emptied is let go.
   useEffect(() => {
@@ -201,9 +447,9 @@ export function Board(props: BoardProps) {
   }, [mine, setUi]);
 
   // The chat button sits where the open sheet goes: hide the shell's chat while it is open (d168).
-  // Only while the sheet really renders (it needs your inventory).
+  // Only while the sheet really renders (it needs your inventory). The menu hides it the same way.
   const sheetShown = ui.open && mine !== null;
-  useHideChat(sheetShown);
+  useHideChat(sheetShown || (menuOpen && phase === "day"));
   // Opening the sheet closes the on-screen keyboard.
   useBlurOnOpen(sheetShown);
 
@@ -241,6 +487,8 @@ export function Board(props: BoardProps) {
     let size = renderer.resize();
     let lastView: View = { ...cam, w: size.w, h: size.h };
     let world: State | null = null;
+    /** The day is on: nothing is sent and no building is held while it is not. */
+    let dayOn = true;
     /** Where your figure is drawn: the predicted position, glided (see `glide`). */
     const drawn = { x: 0, y: 0 };
     let raf = 0;
@@ -249,6 +497,8 @@ export function Board(props: BoardProps) {
     /** Whether each seat's head was on screen in the last drawn frame (no popup for those off screen). */
     const onScreen: boolean[] = [];
     const motion = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+    const pics = picsRef.current;
+    const pictures: Pictures = pics;
 
     // Held movement: keys win over the stick; only changes are sent.
     const keys = new Set<string>();
@@ -259,7 +509,7 @@ export function Board(props: BoardProps) {
     const held = (): boolean => sent.x !== 0 || sent.y !== 0;
     const sendControls = (): void => {
       let m = { x: 0, y: 0 };
-      if (enabledOf(propsRef.current)) {
+      if (enabledOf(propsRef.current) && dayOn) {
         const k = keyMove(keys);
         m = k.x !== 0 || k.y !== 0 ? k : stick;
       }
@@ -275,14 +525,55 @@ export function Board(props: BoardProps) {
       sendControls();
     };
 
-    const tapWorld = (px: number, py: number): void => {
-      if (!world) return;
-      const pick = pickAt(renderer.pickables(), lastView, px, py);
+    /** The point under a client position, in the world view's px. */
+    const local = (cx: number, cy: number): { x: number; y: number } => {
+      const box = canvas.getBoundingClientRect();
+      return { x: cx - box.left, y: cy - box.top };
+    };
+    const tileUnder = (cx: number, cy: number): { x: number; y: number } => {
+      const at = local(cx, cy);
+      return diamondAt(lastView, at.x, at.y);
+    };
+    /** The building a client point is on: a mine's picture, or the tile's belt. */
+    const buildingUnder = (cx: number, cy: number): Building | undefined => {
+      if (!world) return undefined;
+      const at = local(cx, cy);
+      const pick = pickAt(renderer.pickables(), lastView, at.x, at.y);
+      if (pick.what === "mine") return buildingOrigin(world, pick.tx, pick.ty);
+      return buildingAt(world, pick.tx, pick.ty);
+    };
+    /** The tiles the ghost covers now (its line, or its footprint). */
+    const ghostFootprint = (): { x: number; y: number }[] => {
+      const bs = buildRef.current;
+      if (!bs.kind) return [];
+      return bs.path ?? footprint(bs.kind, bs.origin.x, bs.origin.y);
+    };
+
+    const tapWorld = (cx: number, cy: number, mouse: boolean): void => {
+      if (!world || !dayOn) return;
+      const at = local(cx, cy);
+      const pick = pickAt(renderer.pickables(), lastView, at.x, at.y);
+      // The pit takes what is held (a stack, or a building thrown away).
+      if (pick.what === "pit") {
+        const slot = uiRef.current.open ? null : uiRef.current.held;
+        const inv = mineRef.current?.inv ?? [];
+        if (slot !== null && inv[slot]) api.current.run({ type: "sell", slot });
+        return;
+      }
+      const bs = buildRef.current;
+      if (bs.kind) {
+        // A building is held: a tap puts the ghost there; a mouse click places it.
+        const t = tileUnder(cx, cy);
+        buildRef.current = moveTo(bs, t);
+        if (mouse) void api.current.confirmBuild();
+        return;
+      }
       const action = actionFor(world, pick);
       if (action?.type === "work") workTarget = { x: action.x, y: action.y };
       if (action) api.current.run(action);
     };
 
+    let ghostMoved = false;
     const host: GestureHost = {
       stick(s) {
         const ring = ringRef.current;
@@ -298,18 +589,59 @@ export function Board(props: BoardProps) {
         const m = s ? screenToMove(s.x, s.y) : { x: 0, y: 0 };
         stick.x = m.x;
         stick.y = m.y;
+        // Walking takes the ghost back to the front of you.
+        if (s) buildRef.current = unpin(buildRef.current);
         sendControls();
       },
-      tap(x, y) {
-        const box = canvas.getBoundingClientRect();
-        tapWorld(x - box.left, y - box.top);
+      tap(x, y, mouse) {
+        tapWorld(x, y, mouse === true);
       },
       pinch(factor) {
         cam.zoom = clampZoom(cam.zoom * factor);
       },
+      ghost(phase, x, y, mouse) {
+        const bs = buildRef.current;
+        const kind = bs.kind;
+        if (!kind) return;
+        const t = tileUnder(x, y);
+        if (phase === "start") {
+          ghostMoved = false;
+          buildRef.current = grabGhost(bs, t, mouse);
+        } else if (phase === "move") {
+          const inv = mineRef.current?.inv ?? [];
+          const next = dragGhost(bs, t, Math.max(1, carried(inv, kind)));
+          if (next.origin !== bs.origin || next.path !== bs.path) ghostMoved = true;
+          buildRef.current = next;
+        } else {
+          buildRef.current = dropGhost(bs);
+          // A mouse drag lays what it drew; a click is a tap, which places.
+          if (mouse && ghostMoved) void api.current.confirmBuild();
+          ghostMoved = false;
+        }
+      },
+      hold(x, y) {
+        const b = buildingUnder(x, y);
+        if (b) api.current.askRemove(b, false);
+      },
+      hover(x, y) {
+        const bs = buildRef.current;
+        if (bs.kind && !bs.grab) buildRef.current = moveTo(bs, tileUnder(x, y));
+      },
     };
     const gestures = createGestures(host);
-    const unbind = bindGestures(root, gestures, canvas);
+    const unbind = bindGestures(root, gestures, canvas, {
+      ghost(x, y, mouse) {
+        const bs = buildRef.current;
+        if (!bs.kind || !dayOn || !enabledOf(propsRef.current)) return false;
+        // A mouse always drags or clicks the ghost; a finger must start on it (or just beside it).
+        if (mouse) return true;
+        const t = tileUnder(x, y);
+        return ghostFootprint().some((g) => Math.abs(g.x - t.x) <= 1 && Math.abs(g.y - t.y) <= 1);
+      },
+      building(x, y) {
+        return dayOn && enabledOf(propsRef.current) && buildingUnder(x, y) !== undefined;
+      },
+    });
 
     const onWheel = (e: WheelEvent): void => {
       if (e.target instanceof Element && e.target.closest("[data-control]")) return;
@@ -317,6 +649,14 @@ export function Board(props: BoardProps) {
       cam.zoom = clampZoom(cam.zoom * Math.exp(-e.deltaY * 0.0015));
     };
     root.addEventListener("wheel", onWheel, { passive: false });
+
+    // Right-click removes (desktop): at once, unless what the belt holds would be lost.
+    const onContext = (e: MouseEvent): void => {
+      if (e.target instanceof Element && e.target.closest("[data-control]")) return;
+      const b = buildingUnder(e.clientX, e.clientY);
+      if (b) api.current.askRemove(b, true);
+    };
+    root.addEventListener("contextmenu", onContext);
 
     const onKeyDown = (e: KeyboardEvent): void => {
       if (e.ctrlKey || e.metaKey || e.altKey || typing(e.target)) return;
@@ -328,6 +668,7 @@ export function Board(props: BoardProps) {
       }
       if (e.repeat) return;
       if (e.code === "KeyE") api.current.toggle();
+      else if (e.code === "KeyR") api.current.turnBuild();
       else if (e.code === "Escape") api.current.close();
       else if (/^Digit[1-5]$/.test(e.code)) api.current.tapSlot(Number(e.code.slice(5)) - 1);
     };
@@ -349,6 +690,8 @@ export function Board(props: BoardProps) {
     observer?.observe(canvas);
     window.addEventListener("resize", refit);
 
+    let buildShown: BuildUi = NO_BUILD;
+
     const loop = (now: number): void => {
       raf = requestAnimationFrame(loop);
       const p = propsRef.current;
@@ -359,51 +702,125 @@ export function Board(props: BoardProps) {
         // A new round or a restored game: the camera jumps, and the runtime forgot what we held.
         camReady = false;
         sent = { x: 0, y: 0 };
+        pics.belts.clear();
+        pics.mines.clear();
+        pendingRef.current = [];
         sendControls();
       }
       const game = frame.game;
       if (!game) return;
       world = game.game;
+      dayOn = world.phase === "day";
       const seat = p.view.seat;
       const myId = seat === null ? undefined : game.seats[seat];
       for (const fe of frame.events) {
         const ev = fe.event;
         if (ev.t === "note" && ev.p === myId) api.current.showNote(ev.text);
-        else if (ev.t === "gain" && !frame.restored) {
+        else if (ev.t === "full" && ev.player === myId) api.current.showNote(M.full);
+        else if (ev.t === "belt") pics.belts.set(pictureKey(ev.k, ev.i), ev);
+        else if (ev.t === "mine") pics.mines.set(pictureKey(ev.k, ev.i), ev.status);
+        else if (ev.t === "destroy") {
+          const at = locate(ev.x, ev.y);
+          pics.belts.delete(pictureKey(at.key, at.index));
+          pics.mines.delete(pictureKey(at.key, at.index));
+        } else if (ev.t === "gain" && !frame.restored) {
           // Every player's gain, yours too, so it is shown once; not for a head that is off screen.
           const at = game.seats.indexOf(ev.p);
           if (at >= 0 && onScreen[at]) api.current.pickup(at, ev.items, now);
         }
       }
-      if (!enabledOf(p) && (sent.x !== 0 || sent.y !== 0)) sendControls();
+      if ((!enabledOf(p) || !dayOn) && (sent.x !== 0 || sent.y !== 0)) sendControls();
+
+      // The HUD: the snapshot's money and clock, only when a number changes.
+      const snap = frame.latest?.snapshot;
+      const nextHud: HudState = snap
+        ? {
+            money: snap.money,
+            earned: snap.earned,
+            quota: snap.quota,
+            day: snap.day,
+            left: snap.left,
+          }
+        : hudOf(world);
+      const shownHud = hudRef.current;
+      if (!shownHud || !sameHud(shownHud, nextHud)) api.current.setHud(nextHud);
 
       const scene = readPlayers(frame, seat);
-      const mine = scene.find((s) => s.seat === seat);
-      if (mine) mine.target = workTarget;
+      const me = scene.find((s) => s.seat === seat);
+      if (me) me.target = workTarget;
       const centre = pitCentre(game.game.settings.side) + 0.5;
-      if (mine) {
+      if (me) {
         // Your figure is drawn at a glided position, and the camera sits on it (see `glide`).
-        if (camReady) glide(drawn, mine, dt, held() ? GLIDE_MS : GLIDE_STOP_MS);
+        if (camReady) glide(drawn, me, dt, held() ? GLIDE_MS : GLIDE_STOP_MS);
         else {
-          drawn.x = mine.x;
-          drawn.y = mine.y;
+          drawn.x = me.x;
+          drawn.y = me.y;
         }
-        mine.x = drawn.x;
-        mine.y = drawn.y;
+        me.x = drawn.x;
+        me.y = drawn.y;
       }
-      const target = mine ?? scene[0] ?? { x: centre, y: centre };
+      const target = me ?? scene[0] ?? { x: centre, y: centre };
       if (!camReady) {
         cam.x = target.x;
         cam.y = target.y;
         camReady = true;
-      } else if (mine) {
+      } else if (me) {
         cam.x = target.x;
         cam.y = target.y;
       } else {
         follow(cam, target, dt, { reducedMotion: motion?.matches === true });
       }
       lastView = { x: cam.x, y: cam.y, zoom: cam.zoom, w: size.w, h: size.h };
-      const out = renderer.draw(game.game, lastView, scene);
+
+      // The ghost of the building in hand, and the belts of a line still waiting for a verdict.
+      const inv = mineRef.current?.inv ?? [];
+      const heldSlot = uiRef.current.open ? null : uiRef.current.held;
+      const kind =
+        dayOn && me && enabledOf(p)
+          ? buildingKind(heldSlot === null ? undefined : inv[heldSlot]?.item)
+          : null;
+      let bs = holdKind(buildRef.current, kind);
+      if (bs.kind && me) bs = followGhost(bs, me.x, me.y, me.face);
+      buildRef.current = bs;
+      const ghosts: GhostDraw[] = [];
+      let tiles: GhostTile[] = [];
+      if (bs.kind && me) {
+        const bodies = scene.map((s) => ({ x: s.x, y: s.y }));
+        const problem = (k: "belt" | "mine", x: number, y: number) =>
+          placeProblem(game.game, k, x, y, me, bodies);
+        tiles = ghostTiles(bs, problem);
+        ghostRef.current = { tiles, problem };
+        for (const t of tiles) ghosts.push({ kind: bs.kind, ...t });
+      } else {
+        ghostRef.current = null;
+      }
+      ghosts.push(...pendingRef.current);
+      const okTiles = tiles.filter((t) => t.ok).length;
+      const nextBuild: BuildUi = {
+        kind: bs.kind,
+        count: Math.max(1, okTiles),
+        canTurn: bs.kind !== null && bs.path === null,
+        canConfirm: okTiles > 0,
+      };
+      if (
+        nextBuild.kind !== buildShown.kind ||
+        nextBuild.count !== buildShown.count ||
+        nextBuild.canTurn !== buildShown.canTurn ||
+        nextBuild.canConfirm !== buildShown.canConfirm
+      ) {
+        buildShown = nextBuild;
+        api.current.setBuildUi(nextBuild);
+      }
+
+      const extras: Extras = {
+        pictures,
+        ghosts,
+        colourOf: (id) => {
+          const at = game.seats.indexOf(id);
+          return at < 0 ? null : seatColour(at);
+        },
+      };
+      const out = renderer.draw(game.game, lastView, scene, now, extras);
       for (const l of out.labels) {
         const el = tagRefs.current[l.seat];
         if (!el) continue;
@@ -430,6 +847,7 @@ export function Board(props: BoardProps) {
       cancelAnimationFrame(raf);
       unbind();
       root.removeEventListener("wheel", onWheel);
+      root.removeEventListener("contextmenu", onContext);
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
       window.removeEventListener("blur", neutral);
@@ -441,6 +859,12 @@ export function Board(props: BoardProps) {
 
   const seats = view.game?.seats ?? [];
   const nameOf = (id: string): string => players.find((p) => p.id === id)?.name ?? id;
+  const colours = (id: string): string => seatColour(Math.max(0, seats.indexOf(id)));
+  const me = view.seat === null ? undefined : seats[view.seat];
+  const ended = props.phase === "ended";
+  const dayOn = phase === "day";
+
+  const buildShown = dayOn && !ui.open && buildUi.kind !== null;
 
   return (
     <div
@@ -473,8 +897,45 @@ export function Board(props: BoardProps) {
       <div ref={ringRef} className="mod-stick" hidden aria-hidden="true">
         <div ref={knobRef} className="mod-knob" />
       </div>
+      {dayOn && hud && <Hud hud={hud} menuOpen={menuOpen} onMenu={toggleMenu} />}
+      {dayOn && menuOpen && state && (
+        <Menu
+          game={state}
+          kept={props.kept}
+          colours={colours}
+          me={me}
+          isOwner={props.isOwner}
+          onDayLength={(minutes) => run({ type: "setDayLength", minutes })}
+          onClose={closeMenu}
+        />
+      )}
+      {dayOn && slip && state && !menuOpen && (
+        <PriceSlip prices={state.prices} onClose={closeSlip} />
+      )}
       <div ref={dockRef} className="mod-dock">
         <Note text={note} />
+        {dayOn && removal && (
+          <RemoveConfirm
+            kind={removal.kind}
+            lost={removal.lost}
+            onCancel={closeRemoval}
+            onConfirm={() => {
+              run({ type: "remove", x: removal.x, y: removal.y });
+              setRemoval(null);
+            }}
+          />
+        )}
+        {buildShown && buildUi.kind && (
+          <BuildBar
+            kind={buildUi.kind}
+            count={buildUi.count}
+            canTurn={buildUi.canTurn}
+            canConfirm={buildUi.canConfirm}
+            busy={laying}
+            onTurn={turnBuild}
+            onConfirm={() => void confirmBuild()}
+          />
+        )}
         <div className="mod-btnrow">
           <InventoryButton open={ui.open} onToggle={toggle} />
         </div>
@@ -493,6 +954,31 @@ export function Board(props: BoardProps) {
       <Hotbar inv={mine?.inv ?? []} ui={ui} onTap={tapSlot} />
       {tip && mine && (tip.index < HOTBAR || (sheetShown && ui.tab === "items")) && (
         <SlotTip index={tip.index} slot={mine.inv[tip.index] ?? null} stamp={tip.stamp} />
+      )}
+      {!dayOn && !ended && state && me && (
+        <DayEnd
+          game={state}
+          me={me}
+          colours={colours}
+          isOwner={props.isOwner}
+          act={run}
+          chat={props.chat}
+        />
+      )}
+      {ended && state && (
+        <div className="mod-over" data-control>
+          <GameOver
+            headline={`Quota missed on day ${state.day}`}
+            players={players}
+            isOwner={props.isOwner}
+            backToLobby={props.backToLobby}
+          >
+            <p className="mod-over-detail">Money in total: {formatMoney(state.money)}</p>
+            <p className="mod-over-detail">
+              Days survived: {groupDigits(Math.max(0, state.day - 1))}
+            </p>
+          </GameOver>
+        </div>
       )}
     </div>
   );

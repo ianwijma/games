@@ -36,7 +36,31 @@ import type { Action, Controls, Event, Snapshot, State } from "./types";
 // --- a stand-in for the shell's chat -----------------------------------------------------------
 
 const shell = vi.hoisted(() => ({ hook: (_hidden: boolean): void => {} }));
-vi.mock("@games/react", () => ({ useHideChat: (hidden: boolean) => shell.hook(hidden) }));
+vi.mock("@games/react", () => ({
+  useHideChat: (hidden: boolean) => shell.hook(hidden),
+  // The shell's game-over slip, reduced to what the board hands it.
+  GameOver: ({
+    headline,
+    children,
+    isOwner,
+    backToLobby,
+  }: {
+    headline: string;
+    children?: ReactNode;
+    isOwner: boolean;
+    backToLobby(): Promise<void>;
+  }) => (
+    <div className="gameover">
+      <h2>{headline}</h2>
+      {children}
+      {isOwner && (
+        <button type="button" onClick={() => void backToLobby()}>
+          Back to lobby
+        </button>
+      )}
+    </div>
+  ),
+}));
 
 type Register = () => () => void;
 const HideChat = createContext<Register | null>(null);
@@ -607,7 +631,7 @@ describe("Board: hotbar and sheet (d155)", () => {
     click([...host.querySelectorAll<HTMLButtonElement>(".mod-tab")][1] as HTMLButtonElement);
     expect(host.querySelectorAll(".mod-chip")).toHaveLength(1);
     expect(host.querySelector(".mod-wait")?.textContent).toBe("Waiting for room");
-    expect($('[role="progressbar"]').getAttribute("aria-valuenow")).toBe("100");
+    expect($('.mod-chip [role="progressbar"]').getAttribute("aria-valuenow")).toBe("100");
   });
 
   it("a craft that is still running shows its progress and no waiting label", () => {
@@ -623,7 +647,7 @@ describe("Board: hotbar and sheet (d155)", () => {
     click($(".mod-invbtn"));
     click([...host.querySelectorAll<HTMLButtonElement>(".mod-tab")][1] as HTMLButtonElement);
     expect(host.querySelector(".mod-wait")).toBeNull();
-    expect($('[role="progressbar"]').getAttribute("aria-valuenow")).toBe("50");
+    expect($('.mod-chip [role="progressbar"]').getAttribute("aria-valuenow")).toBe("50");
   });
 
   it("a refusal from the rules is shown for a moment", async () => {

@@ -75,7 +75,7 @@ export interface GestureHost {
   /** A pinch: multiply the zoom by this since the last call. */
   pinch(factor: number): void;
   /** A touch on the ghost began, moved or ended (rule 3), in client px. */
-  ghost?(phase: "start" | "move" | "end", x: number, y: number): void;
+  ghost?(phase: "start" | "move" | "end", x: number, y: number, mouse: boolean): void;
   /** A touch held still on a building for `TAP_MS` (rule 5), in client px. */
   hold?(x: number, y: number): void;
   /** A mouse moved with no button down, in client px. */
@@ -153,7 +153,7 @@ export function createGestures(host: GestureHost): Gestures {
   function release(f: Tracked): void {
     fingers.delete(f.id);
     if (f.role === "stick") host.stick(null);
-    if (f.role === "ghost") host.ghost?.("end", f.x, f.y);
+    if (f.role === "ghost") host.ghost?.("end", f.x, f.y, f.mouse);
     if (f.role === "pinch") {
       // The pinch is over; the finger left on the glass does nothing more.
       for (const other of inPinch()) other.role = "ignored";
@@ -184,7 +184,7 @@ export function createGestures(host: GestureHost): Gestures {
         if (others.length === 1 && first.role !== "pinch") {
           // Rule 1: the one-finger gesture ends without sending anything.
           if (first.role === "stick") host.stick(null);
-          if (first.role === "ghost") host.ghost?.("end", first.x, first.y);
+          if (first.role === "ghost") host.ghost?.("end", first.x, first.y, first.mouse);
           first.role = "pinch";
           f.role = "pinch";
           fingers.set(f.id, f);
@@ -194,7 +194,7 @@ export function createGestures(host: GestureHost): Gestures {
         f.role = "ignored"; // a third finger
       }
       fingers.set(f.id, f);
-      if (f.role === "ghost") host.ghost?.("start", f.x, f.y);
+      if (f.role === "ghost") host.ghost?.("start", f.x, f.y, f.mouse);
     },
     move(id, x, y) {
       const f = fingers.get(id);
@@ -202,7 +202,7 @@ export function createGestures(host: GestureHost): Gestures {
       f.x = x;
       f.y = y;
       if (f.role === "ghost") {
-        host.ghost?.("move", x, y);
+        host.ghost?.("move", x, y, f.mouse);
       } else if (f.role === "pinch") {
         const span = pinchSpan();
         if (pinchDist > 0 && span > 0) host.pinch(span / pinchDist);
