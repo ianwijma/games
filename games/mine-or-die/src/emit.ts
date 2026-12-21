@@ -6,7 +6,11 @@ import type { Stack } from "./items";
 import type { Event, PlayerState } from "./types";
 
 /** The player's whole inventory. */
-export function emitInventory(id: PlayerId, p: PlayerState, emit: (e: Event) => void): void {
+export function emitInventory(
+  id: PlayerId,
+  p: Pick<PlayerState, "inv">,
+  emit: (e: Event) => void,
+): void {
   emit({ t: "inv", p: id, inv: cloneInventory(p.inv) });
 }
 

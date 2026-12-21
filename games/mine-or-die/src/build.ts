@@ -25,7 +25,7 @@ const near = (p: PlayerState, x: number, y: number, reach: number): boolean => {
 
 /** True when a player's box (half `playerHalf`) overlaps tile (x, y). */
 const standsOn = (state: State, x: number, y: number): boolean =>
-  Object.values(state.players).some(
+  [...Object.values(state.players), ...Object.values(state.bots ?? {})].some(
     (p) =>
       Math.abs(p.x - (x + 0.5)) < 0.5 + TUNING.playerHalf &&
       Math.abs(p.y - (y + 0.5)) < 0.5 + TUNING.playerHalf,
@@ -114,7 +114,8 @@ export function place(
       ctx.emit({ t: "tile", k: at.key, i: at.index, taken: 0 });
     }
   }
-  p.inv[a.slot] = slot.n <= 1 ? null : { item: slot.item, n: slot.n - 1 };
+  // Cheat `free`: the item in hand is not used up.
+  if (!p.free) p.inv[a.slot] = slot.n <= 1 ? null : { item: slot.item, n: slot.n - 1 };
   countAction(state, actor);
   emitInventory(actor, p, ctx.emit);
   ctx.emit({ t: "build", b: { ...b } });

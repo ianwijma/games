@@ -80,6 +80,12 @@ export const TUNING = {
   /** The most actions or the most hundredths of a tile counted in one minute (bounds the width). */
   actPerMinuteMax: 9999,
   walkPerMinuteMax: 53_499,
+
+  // -- 1C: test tools (cheats). The tool values live in `tools/constants.ts`. -------------------
+  /** The step never repeats its timed part more than this many times a tick (`State.rate`). */
+  cheatRateMax: 10,
+  /** The lowest zoom with the "Zoom out" cheat on (the normal lowest is in `geometry.ts`). */
+  cheatZoomMin: 0.2,
 } as const;
 
 /** Ticks an item (or a carried player) takes to cross one belt tile: 30 / 1.875 = 16. */

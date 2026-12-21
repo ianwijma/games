@@ -46,6 +46,36 @@ export interface PlayerState {
    * outputs of earlier groups; no two neighbours share a recipe.
    */
   craft: CraftGroup[];
+  /**
+   * Cheats (test tools, 1C): absent in normal play. Walking speed times 2 or 3, walking through
+   * terrain, buildings and bodies, crafts that finish on the next tick, placing without using the
+   * item up. Only `tools/host.ts` sets them; the rules read them.
+   */
+  speed?: 2 | 3;
+  ghost?: true;
+  instant?: true;
+  free?: true;
+}
+
+/**
+ * A bot player (test tools, 1C): it lives in `State.bots`, not as a seat. The game's normal step
+ * moves it with its held `controls` and runs its work `job` with the same code as a seat; only
+ * `tools/host.ts` decides what it does (`target`, `wander`, `think`).
+ */
+export interface BotState {
+  x: number;
+  y: number;
+  face: Face;
+  /** Held movement, as a seat's controls. */
+  controls: Controls;
+  inv: Slot[];
+  job: Job | null;
+  /** The ore or tree tile it walks to, or null. */
+  target: { x: number; y: number } | null;
+  /** The way it wanders when nothing is in reach, or null. */
+  wander: Controls | null;
+  /** The tick it thinks again. */
+  think: number;
 }
 
 /** 0 = output towards +x, then clockwise in screen terms (the same turns as `Face`). */
@@ -153,6 +183,10 @@ export interface State {
   votes: PlayerId[];
   /** How many seated players are connected now: the vote needs all of them. Set by the host each tick. */
   voters: number;
+  /** Cheat: ticks of the timed part per tick, 0 (paused), 1 to 10. Absent: 1. */
+  rate?: number;
+  /** Cheat: bot players, ids `bot-1` to `bot-8`. Absent: none. */
+  bots?: Record<string, BotState>;
 }
 
 /** What a finished day leaves in the host's store (d169, d170). A type alias: it must be JSON. */
@@ -230,7 +264,8 @@ export interface Config {
 /**
  * Per player, in seat order: `[x, y, face, job, jobProgress, craftRecipe, craftProgress]`.
  * x and y are in 1/256 tiles; job is 0 none, 1 mine, 2 chop; progress is 0 to 255; craftRecipe is
- * an index into `RECIPE_IDS` or -1 when nothing is queued.
+ * an index into `RECIPE_IDS` or -1 when nothing is queued. `f` is there only when a cheat flag is
+ * set (`FLAG_*`). The rows of bots follow the seats' rows, in id order.
  */
 export type SnapshotRow = [
   x: number,
@@ -240,10 +275,20 @@ export type SnapshotRow = [
   jobProgress: number,
   craftRecipe: number,
   craftProgress: number,
+  f?: number,
 ];
+
+/** Bits of a snapshot row's `f`: the walking speed (x2 or x3), then the other cheat flags. */
+export const FLAG_SPEED2 = 1;
+export const FLAG_SPEED3 = 2;
+export const FLAG_GHOST = 4;
+export const FLAG_INSTANT = 8;
+export const FLAG_FREE = 16;
 
 export interface Snapshot {
   p: SnapshotRow[];
+  /** The cheat time rate, only when it is not 1. */
+  rate?: number;
   /** The money counters, the day, its phase and the whole seconds left of it. */
   money: number;
   earned: number;
@@ -269,6 +314,8 @@ export interface SampleRow {
 
 export type Event =
   | { t: "tile"; k: string; i: number; taken?: number; tree?: 0 | 1 }
+  /** Cheat: the ore taken in this chunk is given back (its `taken` map is gone). */
+  | { t: "refill"; k: string }
   /** A building was placed (guests keep it for walking and drawing). */
   | { t: "build"; b: Building }
   /** The building with this origin was removed. */

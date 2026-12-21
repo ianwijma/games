@@ -30,7 +30,9 @@ export const game = defineRealtimeGame<State, Controls, Action, Config, Snapshot
   // 8: `place` names the building kind it expects (`item`); a changed slot is refused.
   // 9: the 1B feedback round: the end-day vote (`votes`, `voteEndDay`), gear costs one plate, belt
   //    items glide, chests, `grab`, `setMineOre` (a mine takes one ore kind), craft `gain` popups.
-  version: 9,
+  // 10: test tools (1C): State `rate` and `bots`, per-player cheat flags, snapshot `rate` and the
+  //    rows' `f` flags and bot rows, the `refill` event.
+  version: 10,
   minPlayers: 1,
   maxPlayers: 4,
   defaultConfig: normaliseConfig(undefined),

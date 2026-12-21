@@ -7,12 +7,31 @@
  */
 import { TICK_RATE, TUNING } from "./tuning";
 import type { Controls, Face } from "./types";
-import { buildingOrigin, isBlocked, type WorldView } from "./world";
+import { buildingOrigin, inMap, isBlocked, type WorldView } from "./world";
 
 export interface Pose {
   x: number;
   y: number;
   face: Face;
+}
+
+/**
+ * How a body walks: `speed` times the walking speed, and `ghost` ignores terrain, buildings and
+ * other bodies (never the map edge). Normal play is `NORMAL_MODE`; the host and `predict` both pass
+ * the mode explicitly, read from the same place (the player's state, or its snapshot row).
+ */
+export interface MoveMode {
+  speed: number;
+  ghost: boolean;
+}
+
+export const NORMAL_MODE: MoveMode = { speed: 1, ghost: false };
+
+/** The mode of a player or a snapshot row's flags (`FLAG_*` bits); anything unset is normal. */
+export function modeOf(p: { speed?: number; ghost?: boolean }): MoveMode {
+  return p.speed === undefined && !p.ghost
+    ? NORMAL_MODE
+    : { speed: p.speed ?? 1, ghost: p.ghost === true };
 }
 
 /** Positions are kept on a grid of this many steps to a tile. */
@@ -23,21 +42,26 @@ const HALF = TUNING.playerHalf;
 
 const snap = (v: number): number => Math.round(v * POSITION_GRID) / POSITION_GRID;
 
-/** True when a player's box centred at (x, y) touches no blocked tile. */
-function boxFree(world: WorldView, x: number, y: number): boolean {
+/**
+ * True when a player's box centred at (x, y) touches no blocked tile. A ghost is stopped only by
+ * the map edge.
+ */
+export function boxFree(world: WorldView, x: number, y: number, ghost = false): boolean {
   const x0 = Math.floor(x - HALF);
   const x1 = Math.floor(x + HALF);
   const y0 = Math.floor(y - HALF);
   const y1 = Math.floor(y + HALF);
   for (let ty = y0; ty <= y1; ty++) {
-    for (let tx = x0; tx <= x1; tx++) if (isBlocked(world, tx, ty)) return false;
+    for (let tx = x0; tx <= x1; tx++) {
+      if (ghost ? !inMap(world, tx, ty) : isBlocked(world, tx, ty)) return false;
+    }
   }
   return true;
 }
 
 /** Moves along x to `to`, or up to the wall in front of it. `y` stays. */
-function slideX(world: WorldView, x: number, y: number, to: number): number {
-  if (boxFree(world, to, y)) return to;
+function slideX(world: WorldView, x: number, y: number, to: number, ghost = false): number {
+  if (boxFree(world, to, y, ghost)) return to;
   if (to > x) {
     const column = Math.floor(to + HALF);
     return Math.max(x, Math.floor((column - HALF) * POSITION_GRID) / POSITION_GRID);
@@ -46,8 +70,8 @@ function slideX(world: WorldView, x: number, y: number, to: number): number {
   return Math.min(x, Math.ceil((column + 1 + HALF) * POSITION_GRID) / POSITION_GRID);
 }
 
-function slideY(world: WorldView, x: number, y: number, to: number): number {
-  if (boxFree(world, x, to)) return to;
+function slideY(world: WorldView, x: number, y: number, to: number, ghost = false): number {
+  if (boxFree(world, x, to, ghost)) return to;
   if (to > y) {
     const row = Math.floor(to + HALF);
     return Math.max(y, Math.floor((row - HALF) * POSITION_GRID) / POSITION_GRID);
@@ -149,6 +173,9 @@ function bump(
  *    Exactly the same spot: the lower seat goes west, the higher east.
  *
  * Every correction goes through the terrain collision again. No randomness, fixed seat order.
+ *
+ * `mode` (cheats): `speed` scales the walking step; a `ghost` skips every collision but the map
+ * edge, steps through other bodies and shoves nobody. The belt carry stays.
  */
 export function moveStepBodies(
   world: WorldView,
@@ -156,7 +183,10 @@ export function moveStepBodies(
   move: Controls,
   bodies: readonly Body[],
   self: number,
+  mode: MoveMode = NORMAL_MODE,
 ): Moved {
+  const { speed, ghost } = mode;
+  const step = STEP * speed;
   let mx = move.x;
   let my = move.y;
   const moving = mx !== 0 || my !== 0;
@@ -171,11 +201,11 @@ export function moveStepBodies(
       my /= len;
     }
     face = Math.abs(mx) >= Math.abs(my) ? (mx > 0 ? 0 : 2) : my > 0 ? 1 : 3;
-    if (mx !== 0) x = slideX(world, x, y, snap(x + mx * STEP));
-    if (my !== 0) y = slideY(world, x, y, snap(y + my * STEP));
+    if (mx !== 0) x = slideX(world, x, y, snap(x + mx * step), ghost);
+    if (my !== 0) y = slideY(world, x, y, snap(y + my * step), ghost);
   }
   const pushes: Push[] = [];
-  if (moving) {
+  if (moving && !ghost) {
     const at = bump(world, pose, x, y, bodies, self, pushes);
     x = at.x;
     y = at.y;
@@ -186,15 +216,15 @@ export function moveStepBodies(
   if (belt && belt.kind === "belt") {
     const [dx, dy] = DIRS[belt.rot] as readonly [number, number];
     const from = { x, y };
-    if (dx !== 0) x = slideX(world, x, y, snap(x + dx * CARRY));
-    if (dy !== 0) y = slideY(world, x, y, snap(y + dy * CARRY));
-    if (x !== from.x || y !== from.y) {
+    if (dx !== 0) x = slideX(world, x, y, snap(x + dx * CARRY), ghost);
+    if (dy !== 0) y = slideY(world, x, y, snap(y + dy * CARRY), ghost);
+    if (!ghost && (x !== from.x || y !== from.y)) {
       const at = bump(world, from, x, y, bodies, self, pushes);
       x = at.x;
       y = at.y;
     }
   }
-  for (let i = 0; i < bodies.length; i++) {
+  for (let i = 0; i < bodies.length && !ghost; i++) {
     const o = bodies[i];
     if (i === self || !o) continue;
     const dx = x - o.x;
@@ -219,6 +249,7 @@ export function moveStep(
   move: Controls,
   bodies: readonly Body[] = [],
   self = -1,
+  mode: MoveMode = NORMAL_MODE,
 ): Pose {
-  return moveStepBodies(world, pose, move, bodies, self).pose;
+  return moveStepBodies(world, pose, move, bodies, self, mode).pose;
 }

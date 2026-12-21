@@ -21,6 +21,7 @@ import {
 } from "./tuning";
 import type {
   BeltTile,
+  BotState,
   Building,
   BuildingKind,
   ChunkDelta,
@@ -88,8 +89,41 @@ const widePlayer = (side: number): PlayerState => {
       ...group,
       held: [...group.held],
     })),
+    // The cheat flags (1C) can be set any time: counted from the start like the rest.
+    speed: 3,
+    ghost: true,
+    instant: true,
+    free: true,
   } as PlayerState;
 };
+
+/** A bot at its widest: pose, controls, a full inventory, a job and its memory. */
+const wideBot = (side: number): BotState => {
+  const coord = side - 1;
+  const p = widePlayer(side);
+  return {
+    x: WIDE_FLOAT,
+    y: WIDE_FLOAT,
+    face: 3,
+    controls: { x: -0.875, y: -0.875 },
+    inv: p.inv,
+    job: p.job,
+    target: { x: coord, y: coord },
+    wander: { x: -0.875, y: -0.875 },
+    think: MONEY_MAX,
+  };
+};
+
+/** The bots as they are, each widest, and `extra` more that a change would add. */
+function wideBots(game: State, extra: number): State["bots"] {
+  const ids = Object.keys(game.bots ?? {});
+  if (ids.length === 0 && extra === 0) return undefined;
+  const out: Record<string, BotState> = {};
+  for (const id of ids) out[id] = wideBot(game.settings.side);
+  // The ids of the bots to come are as wide as a real one (`bot-1` to `bot-8`).
+  for (let i = 0; i < extra; i++) out[`bot-${9 + i}`] = wideBot(game.settings.side);
+  return out;
+}
 
 function wideSamples(seats: readonly PlayerId[]): State["samples"] {
   const minutes = DAY_MINUTES_MAX;
@@ -174,6 +208,7 @@ export function widest(
   game: State,
   seats: readonly PlayerId[],
   extra: readonly Add[] = [],
+  extraBots = 0,
 ): RoundState<State> {
   const players: State["players"] = {};
   const names: State["names"] = {};
@@ -204,7 +239,10 @@ export function widest(
     nextId: MONEY_MAX,
     votes: seats.map(() => WIDE_ID),
     voters: MONEY_MAX,
+    rate: TUNING.cheatRateMax,
   };
+  const bots = wideBots(game, extraBots);
+  if (bots) wide.bots = bots;
   return {
     f: 1,
     round: MONEY_MAX,
@@ -235,8 +273,13 @@ export function utf8Length(text: string): number {
 }
 
 /** The bound of a round: the encoded length of its widest form. */
-export function bound(game: State, seats: readonly PlayerId[], extra: readonly Add[] = []): number {
-  return utf8Length(JSON.stringify(widest(game, seats, extra)));
+export function bound(
+  game: State,
+  seats: readonly PlayerId[],
+  extra: readonly Add[] = [],
+  extraBots = 0,
+): number {
+  return utf8Length(JSON.stringify(widest(game, seats, extra, extraBots)));
 }
 
 /** `worldLimitBytes`; a test may lower it for one round (the worked example sets B + 175). */
