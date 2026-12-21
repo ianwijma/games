@@ -6,6 +6,7 @@
  * `draw` also works without a 2D context (tests): it still builds the list of what is on screen,
  * so name labels and tap picking see the same frame.
  */
+import { ARM_FRAMES, armCycle, armFrame, armHand } from "../art/arm";
 import { H } from "../art/draw";
 import { beltPoint, CHEST_TOP } from "../art/factory";
 import { POSE_FRAMES, POSE_IDLE, swingPose, walkPose } from "../art/figure";
@@ -20,11 +21,14 @@ import {
 import type { OreKind } from "../art/things";
 import { GROUND, MOUNTAIN, WATER } from "../gen";
 import type { ItemId } from "../items";
-import { DIRS, KINDS } from "../kinds";
+import { KINDS } from "../kinds";
+import { labels as labelsOf } from "../labels";
 import { BELT_TICKS_PER_TILE, TUNING, WORLD } from "../tuning";
 import type { BuildingKind, Rot } from "../types";
 import { locate, type WorldView } from "../world";
+import type { Caret } from "./carets";
 import { toScreen, toTile, type View } from "./geometry";
+import { drawArmArrow, drawCaret, drawLabelStack, type LabelStack } from "./marks";
 import type { Pickable, PickKind } from "./pick";
 import { beltFrom, buildingsIn, NO_PICTURES, type Pictures, pictureKey } from "./scene";
 import { createTileReader, type TileView } from "./terrain";
@@ -52,9 +56,16 @@ export interface Extras {
   colourOf(id: string): string | null;
   /** Test tools: draw the chunk grid (lines every chunk, "cx,cy" labels, changed chunks tinted). */
   grid?: boolean;
+  /** In and out carets to draw on top of everything: the ghost's, and an open options menu's building's. */
+  carets?: readonly Caret[];
+  /** The host tick now (a fraction is fine) and the cheat time rate, to run the arms' swings. */
+  clock?: { tick: number; rate: number };
 }
 
 export const NO_EXTRAS: Extras = { pictures: NO_PICTURES, ghosts: [], colourOf: () => null };
+const NO_CLOCK = { tick: 0, rate: 1 };
+/** How high an arm stands at most, px: its labels sit above this. */
+const ARM_TOP = 58;
 
 /** A belt's surface moves one tile in this many ms: as fast as it carries items and players (d159). */
 const BELT_LOOP_MS = 1000 / TUNING.beltTilesPerSec;
@@ -243,54 +254,11 @@ interface Item {
 }
 
 /**
- * Kinds without art yet (splitter, combiner, arm) are a flat tile with a letter and a stroke toward
- * the front. A stand-in for the designer's sprites, which replace it.
+ * How much of the building a ghost shows: half (d212 says about 45%; 50% read better on a phone),
+ * so the ground and the carets show through. The tile tint under it stays, and so does the red one
+ * for a refused spot.
  */
-const PLACEHOLDERS: Partial<Record<BuildingKind, { fill: string; letter: string }>> = {
-  splitter: { fill: "#5a7ab0", letter: "S" },
-  combiner: { fill: "#b07a5a", letter: "C" },
-  arm: { fill: "#7ab05a", letter: "A" },
-};
-
-function drawPlaceholder(
-  c: CanvasRenderingContext2D,
-  view: View,
-  b: { kind: BuildingKind; x: number; y: number; rot: Rot },
-): void {
-  const spec = PLACEHOLDERS[b.kind];
-  if (!spec) return;
-  c.save();
-  const a = toScreen(view, b.x, b.y);
-  const d = toScreen(view, b.x + 1, b.y);
-  const e = toScreen(view, b.x + 1, b.y + 1);
-  const f = toScreen(view, b.x, b.y + 1);
-  c.beginPath();
-  c.moveTo(a.x, a.y);
-  c.lineTo(d.x, d.y);
-  c.lineTo(e.x, e.y);
-  c.lineTo(f.x, f.y);
-  c.closePath();
-  c.fillStyle = spec.fill;
-  c.fill();
-  c.lineWidth = 2;
-  c.strokeStyle = "#1a1612";
-  c.stroke();
-  const mid = toScreen(view, b.x + 0.5, b.y + 0.5);
-  const [dx, dy] = DIRS[b.rot] as readonly [number, number];
-  const to = toScreen(view, b.x + 0.5 + dx * 0.45, b.y + 0.5 + dy * 0.45);
-  c.beginPath();
-  c.moveTo(mid.x, mid.y);
-  c.lineTo(to.x, to.y);
-  c.lineWidth = 3;
-  c.strokeStyle = "#f2efe6";
-  c.stroke();
-  c.font = `800 ${Math.round(14 * view.zoom)}px system-ui, sans-serif`;
-  c.textAlign = "center";
-  c.textBaseline = "middle";
-  c.fillStyle = "#f2efe6";
-  c.fillText(spec.letter, mid.x, mid.y);
-  c.restore();
-}
+export const GHOST_ALPHA = 0.5;
 
 const GHOST_GREEN = "rgba(90, 220, 130, 0.55)";
 const GHOST_RED = "rgba(255, 72, 60, 0.6)";
@@ -320,7 +288,7 @@ function drawGhost(
   c.lineWidth = 3;
   c.strokeStyle = g.ok === null ? "rgba(242,239,230,0.6)" : g.ok ? "#7ce8a0" : "#ff6a5c";
   c.stroke();
-  c.globalAlpha = g.ok === null ? 0.55 : 0.85;
+  c.globalAlpha = GHOST_ALPHA;
   const parts =
     g.kind === "mine"
       ? [sprites.mine(g.rot)]
@@ -328,10 +296,14 @@ function drawGhost(
         ? [sprites.chest()]
         : g.kind === "belt"
           ? [sprites.beltBase(g.rot, g.from), sprites.beltTop(g.rot, g.from, frame)]
-          : []; // splitter, combiner, arm: the placeholder below, until their art is drawn
+          : g.kind === "splitter"
+            ? [sprites.splitter(g.rot)]
+            : g.kind === "combiner"
+              ? [sprites.combiner(g.rot)]
+              : [sprites.arm(g.rot, 0)];
   for (const s of parts) if (s) putSprite(c, s, a.x, a.y, view.zoom);
   c.globalAlpha = 1;
-  if (PLACEHOLDERS[g.kind]) drawPlaceholder(c, view, g);
+  if (g.kind === "arm" && g.ok !== null) drawArmArrow(c, view, g);
   if (g.kind === "mine" && g.ore) drawOreTag(c, view, sprites, g.x + 1, g.y + 1, g.ore);
 }
 
@@ -421,39 +393,20 @@ function putSprite(c: CanvasRenderingContext2D, s: Sprite, sx: number, sy: numbe
   c.drawImage(s.canvas, sx - s.ax * zs, sy - s.ay * zs, s.w * zs, s.h * zs);
 }
 
-/** A small mark over a tile: a dot in a player's colour, or a short word on a dark pill. */
-function drawBadge(
+/** A dot in a player's colour on a tile corner: whose mine it is. */
+function drawMark(
   c: CanvasRenderingContext2D,
   view: View,
-  b: { x: number; y: number; text: string; colour: string; lift?: number },
+  b: { x: number; y: number; colour: string },
 ): void {
   const at = toScreen(view, b.x, b.y);
-  const z = view.zoom;
-  if (b.text === "") {
-    c.beginPath();
-    c.arc(at.x, at.y, 5 * z, 0, Math.PI * 2);
-    c.fillStyle = b.colour;
-    c.fill();
-    c.lineWidth = 2;
-    c.strokeStyle = "rgba(12,11,10,0.9)";
-    c.stroke();
-    return;
-  }
-  const top = toScreen(view, b.x, b.y, b.lift ?? 74);
-  c.font = `800 ${Math.round(13 * z)}px system-ui, sans-serif`;
-  const w = c.measureText(b.text).width + 14 * z;
-  const h = 20 * z;
-  c.fillStyle = "rgba(12,11,10,0.9)";
   c.beginPath();
-  c.roundRect(top.x - w / 2, top.y - h / 2, w, h, h / 2);
+  c.arc(at.x, at.y, 5 * view.zoom, 0, Math.PI * 2);
+  c.fillStyle = b.colour;
   c.fill();
   c.lineWidth = 2;
-  c.strokeStyle = b.colour;
+  c.strokeStyle = "rgba(12,11,10,0.9)";
   c.stroke();
-  c.fillStyle = b.colour;
-  c.textAlign = "center";
-  c.textBaseline = "middle";
-  c.fillText(b.text, top.x, top.y + 1);
 }
 
 export function createRenderer(canvas: HTMLCanvasElement, sprites: Sprites): Renderer {
@@ -654,7 +607,11 @@ export function createRenderer(canvas: HTMLCanvasElement, sprites: Sprites): Ren
     // neighbours join cleanly; mines and the items on belts stand up and are sorted with the rest.
     const frame = Math.floor(now / (BELT_LOOP_MS / BELT_FRAMES)) % BELT_FRAMES;
     const belts: { x: number; y: number; k: string; i: number; rot: Rot; from: Rot | null }[] = [];
-    const badges: { x: number; y: number; text: string; colour: string; lift?: number }[] = [];
+    const nodes: { x: number; y: number; k: string; i: number; kind: BuildingKind; rot: Rot }[] =
+      [];
+    const marks: { x: number; y: number; colour: string }[] = [];
+    const stacks: LabelStack[] = [];
+    const clock = extras.clock ?? NO_CLOCK;
     for (const b of buildings) {
       const at = toScreen(view, b.x, b.y);
       if (b.kind === "belt") {
@@ -665,6 +622,14 @@ export function createRenderer(canvas: HTMLCanvasElement, sprites: Sprites): Ren
         belts.push({ x: b.x, y: b.y, k: key, i: index, rot: b.rot, from: beltFrom(world, b) });
         continue;
       }
+      if (b.kind === "splitter" || b.kind === "combiner") {
+        if (at.x < -60 * z || at.x > view.w + 60 * z || at.y < -40 * z || at.y > view.h + 60 * z) {
+          continue;
+        }
+        const { key, index } = locate(b.x, b.y);
+        nodes.push({ x: b.x, y: b.y, k: key, i: index, kind: b.kind, rot: b.rot });
+        continue;
+      }
       if (b.kind === "chest") {
         if (at.x < -60 * z || at.x > view.w + 60 * z || at.y < -70 * z || at.y > view.h + 60 * z) {
           continue;
@@ -673,26 +638,51 @@ export function createRenderer(canvas: HTMLCanvasElement, sprites: Sprites): Ren
         if (c && shadow) put(c, shadow, at.x, at.y, z);
         const { key, index } = locate(b.x, b.y);
         add("chest", b.x + b.y + 1, 1, b.x, sprites.chest(), at, z, true, b.x, b.y);
-        if (extras.pictures.chests.get(pictureKey(key, index)) === true) {
-          badges.push({
-            x: b.x + 0.5,
-            y: b.y + 0.5,
-            text: "Full",
-            colour: "#ffd36a",
-            lift: CHEST_TOP + 14,
-          });
+        const text = labelsOf(world, b, {
+          chestFull: extras.pictures.chests.get(pictureKey(key, index)),
+        });
+        if (text.length > 0) {
+          stacks.push({ x: b.x + 0.5, y: b.y + 0.5, lift: CHEST_TOP + 14, labels: text });
         }
         continue;
       }
-      if (PLACEHOLDERS[b.kind]) {
-        if (
-          c &&
-          at.x > -60 * z &&
-          at.x < view.w + 60 * z &&
-          at.y > -40 * z &&
-          at.y < view.h + 60 * z
-        ) {
-          drawPlaceholder(c, view, b);
+      if (b.kind === "arm") {
+        if (at.x < -90 * z || at.x > view.w + 90 * z || at.y < -50 * z || at.y > view.h + 140 * z) {
+          continue;
+        }
+        const { key, index } = locate(b.x, b.y);
+        // The host's last picture says where the swing is; a host's own page may have no event yet.
+        const pic = extras.pictures.arms.get(pictureKey(key, index));
+        const rec = world.chunks[key]?.arm?.[index];
+        const held = pic ? pic.item : (rec?.i ?? null);
+        const s = armCycle(
+          pic?.p ?? rec?.p ?? 0,
+          pic?.at ?? clock.tick - (rec?.t ?? 0),
+          clock.tick,
+          clock.rate,
+          TUNING.armSwingTicks,
+        );
+        const f = armFrame(s);
+        const k = b.x + b.y + 1;
+        add("arm", k, 1, b.x, sprites.arm(b.rot, f), at, z, true, b.x, b.y);
+        if (held) {
+          const hand = armHand(b.rot, f / ARM_FRAMES);
+          add(
+            "item",
+            k,
+            2,
+            b.x,
+            sprites.heldItem(held),
+            toScreen(view, b.x + hand[0], b.y + hand[1], hand[2]),
+            z,
+            false,
+            b.x,
+            b.y,
+          );
+        }
+        const text = labelsOf(world, b);
+        if (text.length > 0) {
+          stacks.push({ x: b.x + 0.5, y: b.y + 0.5, lift: ARM_TOP + 12, labels: text });
         }
         continue;
       }
@@ -705,15 +695,9 @@ export function createRenderer(canvas: HTMLCanvasElement, sprites: Sprites): Ren
       const status = extras.pictures.mines.get(pictureKey(key, index));
       add("mine", b.x + b.y + 2, 1, b.x, sprites.mine(b.rot), at, z, true, b.x, b.y);
       const mark = extras.colourOf(b.by);
-      if (mark) badges.push({ x: b.x + 2, y: b.y + 2, text: "", colour: mark });
-      if (status === "waiting" || status === "empty") {
-        badges.push({
-          x: b.x + 1,
-          y: b.y + 1,
-          text: status === "empty" ? "Empty" : "Full",
-          colour: status === "empty" ? "#9a948a" : "#ffd36a",
-        });
-      }
+      if (mark) marks.push({ x: b.x + 2, y: b.y + 2, colour: mark });
+      const text = labelsOf(world, b, { mine: status });
+      if (text.length > 0) stacks.push({ x: b.x + 1, y: b.y + 1, lift: 74, labels: text });
     }
     if (c) {
       for (const t of belts) {
@@ -730,10 +714,39 @@ export function createRenderer(canvas: HTMLCanvasElement, sprites: Sprites): Ren
           put(c, s, at.x, at.y, z);
         }
       }
+      // Splitters and combiners lie flat like the belts, over their ends.
+      for (const t of nodes) {
+        const s = t.kind === "splitter" ? sprites.splitter(t.rot) : sprites.combiner(t.rot);
+        if (s) {
+          const at = toScreen(view, t.x, t.y);
+          put(c, s, at.x, at.y, z);
+        }
+      }
     }
     // Every item of every belt, where the simulation has it between two steps (it glides at the
     // belt's speed); on a turn it follows the belt's arc.
     const sim = extras.pictures.belts;
+    // A splitter or a combiner holds one item, drawn in the middle of its plate.
+    for (const t of nodes) {
+      const q = sim.tile(t.k, t.i);
+      if (!q) continue;
+      for (const e of q) {
+        const px = t.x + 0.5;
+        const py = t.y + 0.5;
+        add(
+          "item",
+          px + py,
+          1,
+          px,
+          sprites.beltItem(e[0]),
+          toScreen(view, px, py, 6),
+          z,
+          false,
+          t.x,
+          t.y,
+        );
+      }
+    }
     for (const t of belts) {
       const q = sim.tile(t.k, t.i);
       if (!q) continue;
@@ -881,7 +894,9 @@ export function createRenderer(canvas: HTMLCanvasElement, sprites: Sprites): Ren
 
     if (c) {
       for (const g of extras.ghosts) drawGhost(c, g, view, sprites, frame);
-      for (const b of badges) drawBadge(c, view, b);
+      for (const m of marks) drawMark(c, view, m);
+      for (const s of stacks) drawLabelStack(c, view, s);
+      for (const caret of extras.carets ?? []) drawCaret(c, view, caret);
       if (extras.grid) drawChunkGrid(c, world, view);
     }
 

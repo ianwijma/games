@@ -17,7 +17,7 @@ import type { RealtimeBoardProps } from "@games/realtime";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { sharedSprites } from "./art/shared";
 import { botName, botsOf } from "./bots";
-import { BeltSim } from "./client/beltsim";
+import { BeltSim, STEP_MS } from "./client/beltsim";
 import {
   type BuildState,
   buildingKind,
@@ -39,6 +39,7 @@ import {
   turn,
   unpin,
 } from "./client/builder";
+import { caretsOf, ghostCarets } from "./client/carets";
 import { DayEnd } from "./client/dayend";
 import { formatMoney, groupDigits } from "./client/format";
 import {
@@ -325,6 +326,9 @@ export function Board(props: BoardProps) {
   /** How many belts of the line are still waiting for a verdict (0 when none is being laid). */
   const [laying, setLaying] = useState(0);
   const [options, setOptions] = useState<Options | null>(null);
+  /** The open options menu, for the render loop: its building shows its in and out carets. */
+  const optionsRef = useRef<Options | null>(null);
+  optionsRef.current = options;
 
   /**
    * Confirm: one `place` per green tile in line order, each sent after the verdict of the one before
@@ -931,9 +935,24 @@ export function Board(props: BoardProps) {
       }
 
       pics.belts.advance(now, game.game); // the items glide on between the host's pictures
+      // Carets: on the ghost being placed, and on the building whose options menu is open.
+      const opened = optionsRef.current;
+      const openedB = opened && dayOn ? buildingAt(game.game, opened.x, opened.y) : undefined;
+      const carets = ghostCarets(ghosts);
+      if (openedB) carets.push(...caretsOf(openedB));
+      // The host tick now, from the newest snapshot, for the arms' swings (a pause never runs ahead).
+      const newest = frame.latest;
+      const clock = newest
+        ? {
+            tick: newest.tick + Math.min(10, Math.max(0, (frame.now - newest.at) / STEP_MS)),
+            rate: newest.snapshot.rate ?? 1,
+          }
+        : undefined;
       const extras: Extras = {
         pictures,
         ghosts,
+        carets,
+        clock,
         colourOf: (id) => {
           const at = game.seats.indexOf(id);
           return at < 0 ? null : seatColour(at);
