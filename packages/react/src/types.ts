@@ -82,6 +82,12 @@ export interface GameModule<S, A extends { type: string }, V, C> {
   chatTheme?: ChatTheme;
   /** A new message shows as a small bubble by the closed chat button for ~4 s. Absent: off. */
   chatPeek?: boolean;
+  /**
+   * The default of "Close after sending". Set, the open chat shows that checkbox (the player's
+   * choice is kept per device); sending then closes the chat and, with `chatPeek`, shows the
+   * sender's own message in the peek. Absent: no checkbox, nothing changes.
+   */
+  chatAutoClose?: boolean;
 }
 
 /** Everything the site needs to list and mount a real-time game. */
@@ -122,6 +128,12 @@ export interface RealtimeGameModule<
   chatTheme?: ChatTheme;
   /** A new message shows as a small bubble by the closed chat button for ~4 s. Absent: off. */
   chatPeek?: boolean;
+  /**
+   * The default of "Close after sending". Set, the open chat shows that checkbox (the player's
+   * choice is kept per device); sending then closes the chat and, with `chatPeek`, shows the
+   * sender's own message in the peek. Absent: no checkbox, nothing changes.
+   */
+  chatAutoClose?: boolean;
 }
 
 /** Either kind of game; `kind` tells them apart. */

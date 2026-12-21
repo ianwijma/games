@@ -47,6 +47,8 @@ export function RealtimePlay({
       lift={lift}
       theme={game.chatTheme}
       peek={game.chatPeek}
+      autoClose={game.chatAutoClose}
+      gameId={game.definition.id}
     />
   );
   if (screen === "waiting") {

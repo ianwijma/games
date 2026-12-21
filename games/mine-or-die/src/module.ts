@@ -35,5 +35,7 @@ export const mineOrDie: RealtimeGameModule<
   chatTheme: CHAT_THEME,
   // A new message from another player peeks out above the chat button (D1 play test).
   chatPeek: true,
+  // "Close after sending" is on by default; the peek then confirms your own message (d185).
+  chatAutoClose: true,
   createWorker: () => new Worker(new URL("./worker.ts", import.meta.url), { type: "module" }),
 };

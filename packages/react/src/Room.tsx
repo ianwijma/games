@@ -450,6 +450,8 @@ export function Room({
           fabSlot={chatSlot}
           theme={game.chatTheme}
           peek={game.chatPeek}
+          autoClose={game.chatAutoClose}
+          gameId={game.definition.id}
         />
       )}
     </div>

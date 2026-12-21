@@ -1130,6 +1130,26 @@ fieldset.paper {
   font-weight: 800;
   cursor: pointer;
 }
+/* "Close after sending" (`chatAutoClose`): a 44 px tall tap target, in the chat's own colours. */
+.chat-autoclose {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  margin: -8px 0;
+  color: var(--chat-muted, var(--ink-soft));
+  font: 600 0.8125rem / 1.2 var(--font-ui);
+  cursor: pointer;
+}
+.chat-autoclose input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--chat-accent, var(--ink));
+  cursor: pointer;
+}
 .chat :focus-visible {
   outline-color: var(--chat-accent, var(--ink));
 }

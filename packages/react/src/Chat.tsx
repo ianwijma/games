@@ -46,6 +46,28 @@ export function themeStyle(theme: ChatTheme | undefined): CSSProperties | undefi
   return Object.keys(style).length > 0 ? (style as CSSProperties) : undefined;
 }
 
+const closeKey = (gameId: string | undefined) => `games:chat-close-after-send:${gameId ?? ""}`;
+
+/** The player's saved choice for "Close after sending" on this device; `fallback` if none or unreadable. */
+function readCloseAfter(gameId: string | undefined, fallback: boolean): boolean {
+  try {
+    const saved = localStorage.getItem(closeKey(gameId));
+    if (saved === "1") return true;
+    if (saved === "0") return false;
+  } catch {
+    // Storage blocked or unavailable: the game's default stands.
+  }
+  return fallback;
+}
+
+function saveCloseAfter(gameId: string | undefined, value: boolean) {
+  try {
+    localStorage.setItem(closeKey(gameId), value ? "1" : "0");
+  } catch {
+    // Not kept; the choice still holds until the page is left.
+  }
+}
+
 /** What outlives one screen of a room (lobby, round, results): what was read, and since when. */
 interface Reading {
   seen: string | null;
@@ -87,6 +109,8 @@ export function Chat({
   lift,
   theme,
   peek: peekOn = false,
+  autoClose,
+  gameId,
 }: {
   chat: ChatChannel;
   players: SessionPlayer[];
@@ -114,8 +138,16 @@ export function Chat({
    * (`chatPeek`). Off: nothing extra is rendered.
    */
   peek?: boolean;
+  /**
+   * The default of "Close after sending" (`chatAutoClose`). Set (true or false), the open chat
+   * shows the checkbox; absent, there is none and nothing changes.
+   */
+  autoClose?: boolean;
+  /** Keys the player's saved choice for the checkbox, per game. */
+  gameId?: string;
 }) {
   const skin = themeStyle(theme);
+  const [closeAfter, setCloseAfter] = useState(() => readCloseAfter(gameId, autoClose ?? false));
   const messages = useSyncExternalStore(chat.subscribe, chat.getSnapshot, chat.getSnapshot);
   const wide = useMediaQuery(CHAT_DOCK_QUERY);
   const docked = dock && wide;
@@ -279,7 +311,11 @@ export function Chat({
             key={peek.id}
             type="button"
             className="chat-peek"
-            aria-label={`New message from ${peek.name}: ${peek.text}, open chat`}
+            aria-label={
+              peek.from === me
+                ? `Sent, ${peek.name}: ${peek.text}, open chat`
+                : `New message from ${peek.name}: ${peek.text}, open chat`
+            }
             onClick={() => {
               setPeek(null);
               show(true);
@@ -312,10 +348,20 @@ export function Chat({
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    const result = chat.send(draft);
+    const text = draft;
+    const result = chat.send(text);
     if (result === "sent") {
       setDraft("");
       stick.current = true;
+      if (autoClose !== undefined && closeAfter) {
+        // Closed by itself: the keyboard goes, and the sender sees the message in the peek.
+        inputRef.current?.blur();
+        if (peekOn && !hidden) {
+          const name = players.find((p) => p.id === me)?.name ?? "You";
+          setPeek({ id: `own-${Date.now()}`, from: me ?? "", name, text: text.trim(), at: now() });
+        }
+        show(false);
+      }
     }
     setNote(sendNote(result));
   };
@@ -329,6 +375,19 @@ export function Chat({
     <>
       <div className="chat-head">
         <h2 id={titleId}>Chat</h2>
+        {autoClose !== undefined && (
+          <label className="chat-autoclose">
+            <input
+              type="checkbox"
+              checked={closeAfter}
+              onChange={(event) => {
+                setCloseAfter(event.target.checked);
+                saveCloseAfter(gameId, event.target.checked);
+              }}
+            />
+            <span>Close after sending</span>
+          </label>
+        )}
         <button
           type="button"
           className="chat-x"
