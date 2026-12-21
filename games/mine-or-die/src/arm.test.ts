@@ -377,34 +377,41 @@ describe("arm: it blocks walking, and is not put on someone", () => {
 });
 
 describe("guests: the new kinds", () => {
-  it("hear of an arm, a splitter and a combiner by their build events, hold none of their state, and lose them with destroy", () => {
+  it("hear of an arm and a splitter by their build events, hold none of their state, and lose them with destroy", () => {
     const host = createRig(1);
     const guest = structuredClone(host.state);
     host.place(0, X0 + 0.5, Y + 2.5);
-    (["arm", "splitter", "combiner"] as const).forEach((kind, i) => {
-      host.give(0, kind, 1);
+    // Facing south (rot 1) the splitter's second lane lies to the west: it covers X0 + 1 and X0 + 2.
+    [
+      { kind: "arm", x: X0 },
+      { kind: "splitter", x: X0 + 2 },
+    ].forEach(({ kind, x }) => {
+      host.give(0, kind as "arm" | "splitter", 1);
       for (const e of host.act(0, {
         type: "place",
         slot: 0,
-        item: kind,
-        x: X0 + i,
+        item: kind as "arm" | "splitter",
+        x,
         y: Y,
         rot: 1,
       })) {
         applyEventTo(guest, e);
       }
     });
-    must(host.splitAt(X0 + 1, Y)).q.push(["coal", 3]);
+    must(host.splitAt(X0 + 2, Y)).q.push(["coal", 3]);
     const chunk = (s: typeof guest) => s.chunks[`${Math.floor(X0 / 16)},${Math.floor(Y / 16)}`];
     expect(chunk(guest)?.arm).toBeUndefined();
     expect(chunk(guest)?.split).toBeUndefined();
-    expect(Object.keys(chunk(guest)?.b ?? {})).toHaveLength(3);
+    expect(Object.keys(chunk(guest)?.b ?? {})).toHaveLength(2);
     expect(withoutHostTruth(guest).chunks).toEqual(withoutHostTruth(host.state).chunks);
-    // They stand where the host's rules say: the arm blocks walking on the guest's copy too.
+    // They stand where the host's rules say: the arm blocks walking on the guest's copy too, the
+    // splitter does not on either of its tiles.
     expect(isBlocked(guest, X0, Y)).toBe(true);
     expect(isBlocked(guest, X0 + 1, Y)).toBe(false);
-    for (let i = 0; i < 3; i++) {
-      for (const e of host.act(0, { type: "remove", x: X0 + i, y: Y })) applyEventTo(guest, e);
+    expect(isBlocked(guest, X0 + 2, Y)).toBe(false);
+    // The splitter is removed through its second tile.
+    for (const x of [X0, X0 + 1]) {
+      for (const e of host.act(0, { type: "remove", x, y: Y })) applyEventTo(guest, e);
     }
     expect(chunk(guest)).toBeUndefined();
     // An arm picture is for the board: the copy keeps nothing of it.

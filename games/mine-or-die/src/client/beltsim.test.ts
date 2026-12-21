@@ -273,7 +273,7 @@ describe("belt simulation", () => {
     });
   });
 
-  describe("splitters and combiners", () => {
+  describe("splitters", () => {
     /** The page's copy follows the host tick for tick, items and tile by tile, after the same start. */
     function follows(rig: Rig, tiles: { x: number; y: number }[], ticks: number): void {
       const sim = new BeltSim();
@@ -289,14 +289,14 @@ describe("belt simulation", () => {
       }
     }
 
-    it("a splitter sends 50/50 and the copy matches the host", () => {
+    it("one input split 50/50 into two outputs, and the copy matches the host", () => {
       const rig = createRig(1);
-      line(rig, 2); // X0, X0+1 east, the second into the splitter
-      rig.put("splitter", X0 + 2, Y, 0); // back = west; outputs: left (y-1) and right (y+1)
-      rig.put("belt", X0 + 2, Y - 1, 3); // left output, going north
-      rig.put("belt", X0 + 2, Y + 1, 1); // right output, going south
-      rig.put("belt", X0 + 2, Y - 2, 3);
-      rig.put("belt", X0 + 2, Y + 2, 1);
+      line(rig, 2); // X0, X0+1 east, the second into the splitter's first lane
+      rig.put("splitter", X0 + 2, Y, 0); // lanes (X0+2, Y) and (X0+2, Y+1), facing east
+      for (const dy of [0, 1]) {
+        rig.put("belt", X0 + 3, Y + dy, 0); // each lane's output
+        rig.put("belt", X0 + 4, Y + dy, 0);
+      }
       rig.fill(X0, Y, [["coal", 4]], 14);
       rig.fill(X0 + 1, Y, [["coal", 4]], 14);
       follows(
@@ -305,38 +305,84 @@ describe("belt simulation", () => {
           { x: X0, y: Y },
           { x: X0 + 1, y: Y },
           { x: X0 + 2, y: Y },
-          { x: X0 + 2, y: Y - 1 },
-          { x: X0 + 2, y: Y + 1 },
-          { x: X0 + 2, y: Y - 2 },
-          { x: X0 + 2, y: Y + 2 },
+          { x: X0 + 3, y: Y },
+          { x: X0 + 4, y: Y },
+          { x: X0 + 3, y: Y + 1 },
+          { x: X0 + 4, y: Y + 1 },
         ],
         120,
       );
-      expect(
-        (rig.beltAt(X0 + 2, Y - 2)?.q.length ?? 0) + (rig.beltAt(X0 + 2, Y - 1)?.q.length ?? 0),
-      ).toBe(4);
+      const count = (x: number) =>
+        (rig.beltAt(x, Y)?.q.length ?? 0) + (rig.beltAt(x, Y + 1)?.q.length ?? 0);
+      expect(count(X0 + 3) + count(X0 + 4)).toBe(8);
+      expect(rig.beltAt(X0 + 4, Y)?.q.length).toBe(4);
+      expect(rig.beltAt(X0 + 4, Y + 1)?.q.length).toBe(4);
     });
 
-    it("a combiner with two inputs and the copy matches the host", () => {
+    it("two inputs merge into one output, and the copy matches the host", () => {
       const rig = createRig(1);
-      rig.put("combiner", X0 + 1, Y, 0); // inputs: left (y-1) and right (y+1); output east
-      rig.put("belt", X0 + 1, Y - 1, 1); // feeds the left input, going south
-      rig.put("belt", X0 + 1, Y + 1, 3); // feeds the right input, going north
-      rig.put("belt", X0 + 2, Y, 0);
+      rig.put("splitter", X0 + 1, Y, 0); // lanes (X0+1, Y) and (X0+1, Y+1), facing east
+      rig.put("belt", X0, Y, 0); // feeds the first lane
+      rig.put("belt", X0, Y + 1, 0); // feeds the second lane
+      rig.put("belt", X0 + 2, Y, 0); // only the first lane's output is connected
       rig.put("belt", X0 + 3, Y, 0);
-      rig.fill(X0 + 1, Y - 1, [["coal", 4]]);
-      rig.fill(X0 + 1, Y + 1, [["stone", 4]]);
+      rig.fill(X0, Y, [["coal", 4]]);
+      rig.fill(X0, Y + 1, [["stone", 4]]);
       follows(
         rig,
         [
-          { x: X0 + 1, y: Y - 1 },
-          { x: X0 + 1, y: Y + 1 },
+          { x: X0, y: Y },
+          { x: X0, y: Y + 1 },
           { x: X0 + 1, y: Y },
           { x: X0 + 2, y: Y },
           { x: X0 + 3, y: Y },
         ],
         90,
       );
+    });
+
+    it("both outputs blocked: the copy fills up and backs up as the host does", () => {
+      const rig = createRig(1);
+      rig.put("splitter", X0 + 1, Y, 0);
+      rig.put("belt", X0, Y, 0);
+      rig.put("belt", X0, Y + 1, 0);
+      rig.fill(X0, Y, [["coal", 4]]);
+      rig.fill(X0, Y + 1, [["stone", 4]]);
+      follows(
+        rig,
+        [
+          { x: X0, y: Y },
+          { x: X0, y: Y + 1 },
+          { x: X0 + 1, y: Y },
+        ],
+        60,
+      );
+      expect(rig.splitAt(X0 + 1, Y)?.q).toHaveLength(2);
+    });
+
+    it("a `belt` event gives the copy the host's splitter turns, so both go on the same way", () => {
+      const rig = createRig(1);
+      rig.put("splitter", X0 + 1, Y, 0);
+      rig.put("belt", X0, Y, 0);
+      rig.put("belt", X0 + 2, Y, 0);
+      rig.put("belt", X0 + 2, Y + 1, 0);
+      const host = rig.splitAt(X0 + 1, Y);
+      if (!host) throw new Error("no splitter");
+      const sim = new BeltSim();
+      sim.advance(0, rig.state); // the copy knows the buildings, and nothing inside
+      host.q = [["coal", 1]];
+      host.r = 1; // the next item goes out by the second output
+      host.ri = 1;
+      const at = locate(X0 + 1, Y);
+      sim.apply(at.key, at.index, host.q, host.r, host.ri);
+      for (let tick = 1; tick <= 12; tick++) {
+        rig.step();
+        sim.advance(tick * STEP_MS + 0.5, rig.state);
+      }
+      const second = locate(X0 + 2, Y + 1);
+      expect(rig.beltAt(X0 + 2, Y + 1)?.q).toHaveLength(1);
+      expect(rig.beltAt(X0 + 2, Y)?.q).toHaveLength(0);
+      expect(sim.tile(second.key, second.index)).toEqual(rig.beltAt(X0 + 2, Y + 1)?.q);
     });
   });
 

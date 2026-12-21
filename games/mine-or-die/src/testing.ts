@@ -83,7 +83,7 @@ export interface Rig {
   fill(x: number, y: number, q: [ItemId, number][], front?: number): void;
   /** The belt tile at (x, y), or undefined. */
   beltAt(x: number, y: number): BeltTile | undefined;
-  /** The record of the splitter or combiner at (x, y), or undefined. */
+  /** The record of the splitter anchored at (x, y), or undefined. */
   splitAt(x: number, y: number): BeltTile | undefined;
   /** The record of the arm at (x, y), or undefined. */
   armAt(x: number, y: number): ArmState | undefined;
@@ -195,7 +195,7 @@ export function createRig(players: number, options: RigOptions = {}): Rig {
       state.nextId += 1;
       delta.b = { ...delta.b, [index]: b };
       if (kind === "belt") delta.belt = { ...delta.belt, [index]: { q: [] } };
-      else if (kind === "splitter" || kind === "combiner") {
+      else if (kind === "splitter") {
         delta.split = { ...delta.split, [index]: { q: [] } };
       } else if (kind === "arm") delta.arm = { ...delta.arm, [index]: { p: 0, t: 0 } };
       else if (kind === "chest") delta.chest = { ...delta.chest, [index]: emptyChest() };

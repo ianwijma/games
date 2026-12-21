@@ -18,7 +18,7 @@ export interface Holds {
   set(delta: ChunkDelta, index: number | string, left: readonly number[]): void;
 }
 
-/** The items on a belt piece's tile (a belt, a splitter or a combiner), front first. */
+/** The items on a belt piece (a belt tile or a splitter), front first. */
 const queueHolds = (map: "belt" | "split"): Holds => ({
   get: (delta, index) => (delta[map]?.[index]?.q ?? []).map(([item]) => ({ item, n: 1 })),
   set(delta, index, left) {
@@ -73,7 +73,6 @@ const chest: Holds = {
 export const CONTENTS: Partial<Record<BuildingKind, Holds>> = {
   belt,
   splitter: split,
-  combiner: split,
   mine,
   chest,
   arm,

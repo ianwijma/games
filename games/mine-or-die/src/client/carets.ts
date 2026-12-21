@@ -4,7 +4,7 @@
  * Read from the same `KINDS` table and tile rules as the host, so the picture never disagrees with
  * what the rules do. Pure; the renderer draws them (`marks.ts`).
  */
-import { KINDS, type Side, sideRot, sideTile } from "../kinds";
+import { inTile, KINDS, outTile, type Side, sideRot } from "../kinds";
 import type { Building, Rot } from "../types";
 
 /** One caret: on the tile (x, y), pointing along `dir`. */
@@ -23,21 +23,22 @@ const BELT_IN: readonly Side[] = ["back"];
 
 const opposite = (r: Rot): Rot => ((r + 2) % 4) as Rot;
 
-/** The sides of a building that show an in caret. */
+/** The sides of a building that show an in caret (a lane piece lists one per lane). */
 export const inSides = (kind: Building["kind"]): readonly Side[] =>
   kind === "belt" ? BELT_IN : KINDS[kind].ins;
 
 /** The carets of one building: an `out` on each output tile, an `in` on each input tile. */
 export function caretsOf(b: CaretSite): Caret[] {
   const out: Caret[] = [];
-  for (const side of KINDS[b.kind].outs) {
-    const t = sideTile(b, side);
+  KINDS[b.kind].outs.forEach((side, port) => {
+    const t = outTile(b, port);
     out.push({ x: t.x, y: t.y, dir: sideRot(b.rot, side), role: "out" });
-  }
-  for (const side of inSides(b.kind)) {
-    const t = sideTile(b, side);
+  });
+  inSides(b.kind).forEach((side, port) => {
+    // A belt shows only its back, which is port 0 of its three, so the index fits `inTile`.
+    const t = inTile(b, port);
     out.push({ x: t.x, y: t.y, dir: opposite(sideRot(b.rot, side)), role: "in" });
-  }
+  });
   return out;
 }
 

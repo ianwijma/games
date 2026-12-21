@@ -4,7 +4,7 @@
  */
 import { type ChunkTerrain, GROUND, generateChunk, OVERLAY_TREE, pitCentre, WATER } from "./gen";
 import { type ItemId, ORE_ITEMS } from "./items";
-import { KINDS } from "./kinds";
+import { DIRS, KINDS, lanesOf, tilesOf } from "./kinds";
 import { WORLD } from "./tuning";
 import type { Building, ChunkDelta, WorldSettings } from "./types";
 
@@ -88,7 +88,10 @@ export function buildingOrigin(world: WorldView, x: number, y: number): Building
 /** A mine is 2 x 2 from its origin (`KINDS` says which kinds are). */
 export const MINE_SIZE = 2;
 
-/** The building that covers tile (x, y): one on it, or a 2 x 2 (a mine) whose corner reaches it. */
+/**
+ * The building that covers tile (x, y): one on it, a 2 x 2 (a mine) whose corner reaches it, or a
+ * lane piece (a splitter) whose anchor is a neighbour and whose second lane is this tile.
+ */
 export function buildingAt(world: WorldView, x: number, y: number): Building | undefined {
   const here = buildingOrigin(world, x, y);
   if (here) return here;
@@ -98,6 +101,11 @@ export function buildingAt(world: WorldView, x: number, y: number): Building | u
       const b = buildingOrigin(world, x - dx, y - dy);
       if (b && KINDS[b.kind].size === MINE_SIZE) return b;
     }
+  }
+  for (const [dx, dy] of DIRS) {
+    const b = buildingOrigin(world, x + dx, y + dy);
+    if (!b || lanesOf(b.kind) < 2) continue;
+    if (tilesOf(b.kind, b.x, b.y, b.rot).some((t) => t.x === x && t.y === y)) return b;
   }
   return undefined;
 }

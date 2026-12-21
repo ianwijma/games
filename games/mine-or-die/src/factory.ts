@@ -1,5 +1,5 @@
 /**
- * Mines, belts, splitters, combiners, arms and chests for one tick (spec 1B "Rules", "Mine output
+ * Mines, belts, splitters, arms and chests for one tick (spec 1B "Rules", "Mine output
  * tile", "Belt order"; spec 1C "Factory step order"). Pure and deterministic: the order of
  * everything is fixed by the chunk keys and tile indexes.
  *
@@ -17,7 +17,7 @@ import { chestFull, putInChest } from "./contents";
 import { sellStack } from "./day";
 import { takeOre } from "./edit";
 import type { ItemId, Slot } from "./items";
-import { inPort, KINDS, outputTile, sourceTile } from "./kinds";
+import { inPort, KINDS, outputTile, sourceTile, tilesOf } from "./kinds";
 import { TICK_RATE, TUNING } from "./tuning";
 import type {
   ArmState,
@@ -27,6 +27,7 @@ import type {
   Event,
   MineState,
   MineStatus,
+  Rot,
   Scratch,
   State,
 } from "./types";
@@ -40,15 +41,18 @@ const BELT_EVENT_TICKS = TICK_RATE / 2;
 /** An unchanged picture is sent again at least this often (4 s), a few tiles per tick. */
 export const PICTURE_REFRESH_TICKS = TICK_RATE * 4;
 
-/** The tiles of a building with its origin at (x, y): a 2 x 2 has four, row by row; the rest one. */
-export function footprint(kind: BuildingKind, x: number, y: number): { x: number; y: number }[] {
-  if (KINDS[kind].size === 1) return [{ x, y }];
-  return [
-    { x, y },
-    { x: x + 1, y },
-    { x, y: y + 1 },
-    { x: x + 1, y: y + 1 },
-  ];
+/**
+ * The tiles of a building with its anchor at (x, y) turned `rot`: a 2 x 2 has four, row by row; a
+ * splitter its two lanes (the anchor, then the tile to its right); the rest one. `rot` only
+ * matters to a splitter.
+ */
+export function footprint(
+  kind: BuildingKind,
+  x: number,
+  y: number,
+  rot: Rot = 0,
+): { x: number; y: number }[] {
+  return tilesOf(kind, x, y, rot);
 }
 
 interface Ref<T> {
@@ -235,6 +239,7 @@ export function emitPicture(
         i: index,
         q: q.map((e) => [e[0], e[1]]),
         ...(rec?.r ? { r: rec.r } : {}),
+        ...(rec?.ri ? { ri: rec.ri } : {}),
       });
       return;
     }
@@ -311,7 +316,7 @@ export function stepFactory(
   // feeders in the round robin like any belt.
   const pieceAt = new Map<number, number>();
   pieces.forEach((r, n) => {
-    pieceAt.set(at(r.b.x, r.b.y), n);
+    for (const t of tilesOf(r.b.kind, r.b.x, r.b.y, r.b.rot)) pieceAt.set(at(t.x, t.y), n);
   });
   const externals: (External | undefined)[][] = [];
   const offer = (n: number, port: number, e: External): void => {
@@ -376,6 +381,7 @@ export function stepFactory(
       i: r.index,
       q: r.rec.q.map((e) => [e[0], e[1]]),
       ...(r.rec.r ? { r: r.rec.r } : {}),
+      ...(r.rec.ri ? { ri: r.rec.ri } : {}),
     });
   });
   mines.forEach((m, n) => {

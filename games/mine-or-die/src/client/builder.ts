@@ -232,8 +232,9 @@ export function placeProblem(
   y: number,
   who: { x: number; y: number },
   bodies: readonly { x: number; y: number }[],
+  rot: Rot = 0,
 ): string | null {
-  const tiles = footprint(kind, x, y);
+  const tiles = footprint(kind, x, y, rot);
   const reach = TUNING.buildReachTiles;
   for (const t of tiles) {
     const dx = t.x + 0.5 - who.x;
@@ -266,12 +267,15 @@ export function placeProblem(
 /** What is drawn: the single ghost or the line, each tile red or green. `pending` tiles are drawn elsewhere. */
 export function ghostTiles(
   s: BuildState,
-  problem: (kind: BuildingKind, x: number, y: number) => string | null,
+  problem: (kind: BuildingKind, x: number, y: number, rot: Rot) => string | null,
 ): GhostTile[] {
   if (!s.kind) return [];
   const kind = s.kind;
   if (kind === "belt" && s.path) {
-    return lineTiles(s.path, s.rot).map((t) => ({ ...t, ok: problem(kind, t.x, t.y) === null }));
+    return lineTiles(s.path, s.rot).map((t) => ({
+      ...t,
+      ok: problem(kind, t.x, t.y, t.rot) === null,
+    }));
   }
   return [
     {
@@ -279,7 +283,7 @@ export function ghostTiles(
       y: s.origin.y,
       rot: s.rot,
       from: null,
-      ok: problem(kind, s.origin.x, s.origin.y) === null,
+      ok: problem(kind, s.origin.x, s.origin.y, s.rot) === null,
     },
   ];
 }

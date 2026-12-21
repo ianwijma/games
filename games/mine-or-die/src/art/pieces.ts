@@ -1,15 +1,21 @@
 /**
- * The splitter and the combiner (spec 1C "Splitter and combiner: building, art"): 1 x 1 belt pieces
- * in the factory's iron, flat like a belt so items ride over them. Each has a bold orange arrow on
- * top, readable at phone zoom 1: the splitter's points to its input (back), the combiner's to its
- * output (front). Small dark notches in the edge mark the other ports: the splitter's two outputs,
- * the combiner's two inputs. The sides come from `KINDS`, so a tier 2 piece is a new row, not new art.
+ * The splitter (spec 1C "Splitter, 1x2" and "Splitter: building, art"): one belt piece, 1 tile deep
+ * and 2 wide, in the factory's iron, flat like a belt so items ride over it. THIS IS A PLACEHOLDER:
+ * a plate over both tiles, a bold arrow per lane and a dark notch where each lane's input and
+ * output open. A designer draws the final art; everything the art needs is exported here and read
+ * from `KINDS`, so it can never disagree with the rules:
  *
- * Every drawing sits in tile space with the tile's north corner at the origin, like the belt.
+ *  - `splitterLayout(rot)`: the tiles it covers and, per lane, the lane's own tile, the tile its
+ *    input comes from and the tile its output goes to (offsets from the anchor tile),
+ *  - `insideItems(q)`: the items inside (`SplitterItem`: item, lane, progress 0 to 1 along it).
+ *
+ * Every drawing sits in tile space with the anchor tile's north corner at the origin, like the belt.
  */
-import { KINDS, type Side, sideRot } from "../kinds";
-import type { BuildingKind } from "../types";
-import { box, type Ctx, circle, darken, LC, lighten, P, type Pt, poly } from "./draw";
+import type { ItemId } from "../items";
+import { inTile, KINDS, lanesOf, laneTile, outTile, sideRot, tilesOf } from "../kinds";
+import { NODE_TICKS } from "../tuning";
+import type { Rot } from "../types";
+import { box, type Ctx, circle, darken, LC, P, type Pt, poly } from "./draw";
 
 const DIR: readonly (readonly [number, number])[] = [
   [1, 0],
@@ -21,18 +27,76 @@ const DIR: readonly (readonly [number, number])[] = [
 /** Height of the plate's top above the ground: level with a belt's surface, so items ride across. */
 export const NODE_TOP = 6;
 
-/** The plate colour of each piece: cool steel for the splitter, warm brass for the combiner. */
-export const NODE_COLOUR: Partial<Record<BuildingKind, string>> = {
-  splitter: "#5f6a78",
-  combiner: "#80693f",
-};
+/** The plate colour: cool steel. */
+export const SPLITTER_COLOUR = "#5f6a78";
 
 /** The arrow's orange, the mine's chevron yellow-orange made bolder. */
 const ARROW = "#ff9a2e";
 
+/** An offset from the anchor tile, in tiles. */
+export interface TileOffset {
+  dx: number;
+  dy: number;
+}
+
+/** One lane: its own tile, the tile its input comes from and the tile its output goes to. */
+export interface SplitterLane {
+  tile: TileOffset;
+  in: TileOffset;
+  out: TileOffset;
+}
+
+/** What the art of a splitter turned `rot` has to fit. */
+export interface SplitterLayout {
+  rot: Rot;
+  /** The direction of flow, a unit step `[dx, dy]`. */
+  flow: readonly [number, number];
+  /** The tiles it covers, the anchor first. */
+  tiles: TileOffset[];
+  /** One per lane, lane 0 on the anchor. */
+  lanes: SplitterLane[];
+}
+
+/** The footprint and the lanes of a splitter facing `rot`, as offsets from its anchor tile. */
+export function splitterLayout(rot: Rot): SplitterLayout {
+  const at = { kind: "splitter", x: 0, y: 0, rot } as const;
+  const off = (t: { x: number; y: number }): TileOffset => ({ dx: t.x, dy: t.y });
+  return {
+    rot,
+    flow: DIR[rot] as readonly [number, number],
+    tiles: tilesOf("splitter", 0, 0, rot).map(off),
+    lanes: Array.from({ length: lanesOf("splitter") }, (_, lane) => ({
+      tile: off(laneTile(at, lane)),
+      // Ports are listed lane by lane: port `lane` is that lane's input and output.
+      in: off(inTile(at, lane)),
+      out: off(outTile(at, lane)),
+    })),
+  };
+}
+
+/** An item inside a splitter: which lane it is drawn in and how far along it has got (0 to 1). */
+export interface SplitterItem {
+  item: ItemId;
+  lane: number;
+  progress: number;
+}
+
+/**
+ * The items inside a splitter (`BeltTile.q`, front first). The front item is drawn in lane 0 and the
+ * next in lane 1: the rules keep one queue, not a lane per item. `progress` is the share of
+ * `NODE_TICKS` it has been inside.
+ */
+export function insideItems(q: readonly (readonly [ItemId, number])[]): SplitterItem[] {
+  return q.map(([item, pos], n) => ({
+    item,
+    lane: n % lanesOf("splitter"),
+    progress: Math.max(0, Math.min(1, pos / NODE_TICKS)),
+  }));
+}
+
 /**
  * A bold arrow lying on the plate, centred on (cx, cy), pointing along `d`: a fat shaft and a wide
- * head with a dark outline and a light inner edge, so it reads on the plate at zoom 1.
+ * head with a dark outline, so it reads on the plate at zoom 1.
  */
 export function drawFlatArrow(
   c: Ctx,
@@ -55,19 +119,14 @@ export function drawFlatArrow(
     at(-0.34, -0.13),
   ];
   poly(c, shape, { fill: ARROW, stroke: LC, width: 2.6, join: "round" });
-  poly(c, [at(-0.3, 0.05), at(0.02, 0.05), at(0.02, 0.17), at(0.28, 0)], {
-    fill: lighten(ARROW, 0.35),
-    alpha: 0.7,
-  });
 }
 
-/** A port notch: a dark slot cut into the plate's edge on `side`, with a bright lip. */
-function drawNotch(c: Ctx, rot: number, side: Side): void {
-  const d = DIR[sideRot(rot as 0 | 1 | 2 | 3, side)] as readonly [number, number];
+/** A port notch: a dark slot cut into the plate's edge, on the lane tile (tx, ty) towards `d`. */
+function drawNotch(c: Ctx, tx: number, ty: number, d: readonly [number, number]): void {
   const n: readonly [number, number] = [-d[1], d[0]];
   const edge = 0.5 - 0.08; // the plate's edge from the tile's centre
   const at = (t: number, s: number): Pt =>
-    P(0.5 + d[0] * t + n[0] * s, 0.5 + d[1] * t + n[1] * s, NODE_TOP);
+    P(tx + 0.5 + d[0] * t + n[0] * s, ty + 0.5 + d[1] * t + n[1] * s, NODE_TOP);
   poly(c, [at(edge, 0.17), at(edge - 0.17, 0.12), at(edge - 0.17, -0.12), at(edge, -0.17)], {
     fill: "#0a0908",
     stroke: "#d8d2c6",
@@ -76,48 +135,36 @@ function drawNotch(c: Ctx, rot: number, side: Side): void {
   });
 }
 
-/** A splitter (`kind` "splitter") or a combiner ("combiner") facing `rot`, one tile. */
-export function drawNode(c: Ctx, kind: "splitter" | "combiner", rot: number): void {
-  const info = KINDS[kind];
-  const colour = NODE_COLOUR[kind] as string;
-  // The arrow points to the splitter's input and to the combiner's output.
-  const arrowSide: Side = kind === "splitter" ? (info.ins[0] as Side) : (info.outs[0] as Side);
-  const ports: readonly Side[] = kind === "splitter" ? info.outs : info.ins;
-  const r = ((rot % 4) + 4) % 4;
+/** The placeholder splitter facing `rot`: one plate over both tiles, an arrow and two notches per lane. */
+export function drawSplitter(c: Ctx, rot: number): void {
+  const r = (((rot % 4) + 4) % 4) as Rot;
+  const layout = splitterLayout(r);
+  const xs = layout.tiles.map((t) => t.dx);
+  const ys = layout.tiles.map((t) => t.dy);
+  const x0 = Math.min(...xs);
+  const y0 = Math.min(...ys);
+  const w = Math.max(...xs) - x0 + 1;
+  const d = Math.max(...ys) - y0 + 1;
   // the dark bed, slightly bigger than the plate
-  poly(c, [P(0.03, 0.03), P(0.97, 0.03), P(0.97, 0.97), P(0.03, 0.97)], {
+  const [xa, ya, xb, yb] = [x0 + 0.03, y0 + 0.03, x0 + w - 0.03, y0 + d - 0.03];
+  poly(c, [P(xa, ya), P(xb, ya), P(xb, yb), P(xa, yb)], {
     fill: "#1a1816",
     stroke: LC,
     width: 2.4,
     join: "round",
   });
-  box(c, 0.08, 0.08, 0.84, 0.84, NODE_TOP, colour);
-  // a darker recess for the arrow, and a rivet in each corner
-  poly(
-    c,
-    [P(0.2, 0.2, NODE_TOP), P(0.8, 0.2, NODE_TOP), P(0.8, 0.8, NODE_TOP), P(0.2, 0.8, NODE_TOP)],
-    {
-      fill: darken(colour, 0.38),
-      stroke: darken(colour, 0.6),
-      width: 1,
-      join: "round",
-    },
-  );
-  for (const [x, y] of [
-    [0.15, 0.15],
-    [0.85, 0.15],
-    [0.85, 0.85],
-    [0.15, 0.85],
-  ] as const) {
-    const q = P(x, y, NODE_TOP);
-    circle(c, q[0], q[1], 1.3, { fill: "#c8c4bc" });
+  box(c, x0 + 0.08, y0 + 0.08, w - 0.16, d - 0.16, NODE_TOP, SPLITTER_COLOUR);
+  const rim = darken(SPLITTER_COLOUR, 0.6);
+  for (const t of layout.tiles) {
+    const q = P(t.dx + 0.5, t.dy + 0.5, NODE_TOP);
+    circle(c, q[0], q[1], 1.3, { fill: rim });
   }
-  for (const side of ports) drawNotch(c, r, side);
-  drawFlatArrow(
-    c,
-    0.5,
-    0.5,
-    DIR[sideRot(r as 0 | 1 | 2 | 3, arrowSide)] as readonly [number, number],
-    NODE_TOP,
-  );
+  const info = KINDS.splitter;
+  layout.lanes.forEach((lane, i) => {
+    const cx = lane.tile.dx;
+    const cy = lane.tile.dy;
+    drawNotch(c, cx, cy, DIR[sideRot(r, info.ins[i] ?? "back")] as readonly [number, number]);
+    drawNotch(c, cx, cy, DIR[sideRot(r, info.outs[i] ?? "front")] as readonly [number, number]);
+    drawFlatArrow(c, cx + 0.5, cy + 0.5, layout.flow, NODE_TOP);
+  });
 }

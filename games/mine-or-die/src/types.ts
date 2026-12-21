@@ -81,9 +81,13 @@ export interface BotState {
 /** 0 = output towards +x, then clockwise in screen terms (the same turns as `Face`). */
 export type Rot = 0 | 1 | 2 | 3;
 
-export type BuildingKind = "mine" | "belt" | "chest" | "splitter" | "combiner" | "arm";
+export type BuildingKind = "mine" | "belt" | "chest" | "splitter" | "arm";
 
-/** A mine (2 x 2, `x`, `y` is its top corner); every other kind is 1 x 1 (see `KINDS`). */
+/**
+ * A building: `x`, `y` is its anchor tile. A mine is 2 x 2 from its top corner; a splitter is 1 deep
+ * and 2 wide (the anchor and the tile to its right, seen along `rot`); every other kind is 1 x 1
+ * (see `KINDS`).
+ */
 export interface Building {
   id: number;
   kind: BuildingKind;
@@ -102,11 +106,13 @@ export interface BeltTile {
   q: [ItemId, number][];
   /**
    * The turn. A belt with two or more feeders: the input port tried first (round robin, so no
-   * feeder starves). A splitter: the output port tried first. A combiner: the input port tried
-   * first. Absent = 0. A splitter or a combiner (`delta.split`) holds at most one item in `q`;
-   * it can go on once it has travelled `NODE_TICKS` (the rate of a belt: 7.5 items a second).
+   * feeder starves). A splitter: the output port tried first (`ro`). Absent = 0. A splitter
+   * (`delta.split`) holds at most `SPLITTER_SLOTS` items in `q`, front first; each can go on once
+   * it has travelled `NODE_TICKS` (the rate of a belt: 7.5 items a second per lane).
    */
   r?: number;
+  /** A splitter only: the input port tried first (`ri`). Absent = 0. */
+  ri?: number;
 }
 
 /** What an arm's swing is doing. */
@@ -146,7 +152,7 @@ export interface ChunkDelta {
   mine?: Record<string, MineState>;
   /** Tile index -> a chest's slots, `TUNING.chestSlots` of them (host truth). */
   chest?: Record<string, Slot[]>;
-  /** Tile index -> a splitter's or combiner's item (at most one) and turn (host truth). */
+  /** Anchor tile index -> a splitter's items (at most two) and its two turns (host truth). */
   split?: Record<string, BeltTile>;
   /** Tile index -> an arm's swing and the item it holds (host truth). */
   arm?: Record<string, ArmState>;
@@ -355,10 +361,10 @@ export type Event =
   /** The building with this origin was removed. */
   | { t: "destroy"; x: number; y: number }
   /**
-   * A belt tile's picture (also a splitter's or a combiner's): all its items front first,
-   * `[item, ticks along the tile]`, and its turn `r` when it is not 0.
+   * A belt tile's picture (also a splitter's): all its items front first,
+   * `[item, ticks along the tile]`, and its turns `r` (and a splitter's `ri`) when not 0.
    */
-  | { t: "belt"; k: string; i: number; q: [ItemId, number][]; r?: number }
+  | { t: "belt"; k: string; i: number; q: [ItemId, number][]; r?: number; ri?: number }
   /**
    * An arm's picture: the item it holds (none: absent), its phase and the host tick the phase
    * began. Sent on every phase change and now and then again (`PICTURE_REFRESH_TICKS`).

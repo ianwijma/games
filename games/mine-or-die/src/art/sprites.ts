@@ -21,7 +21,7 @@ import {
 } from "./factory";
 import { drawFigure, POSE_COUNT } from "./figure";
 import { drawItem } from "./icons";
-import { drawNode } from "./pieces";
+import { drawSplitter } from "./pieces";
 import {
   drawGround,
   drawRockCap,
@@ -99,10 +99,11 @@ export interface Sprites {
   beltItem(item: ItemId): Sprite | null;
   /** An item in an arm's hand (no plate under it), anchored on its foot. */
   heldItem(item: ItemId): Sprite | null;
-  /** A splitter for a `rot` 0..3, flat on its tile, anchored on the tile's north corner. */
+  /**
+   * A splitter for a `rot` 0..3, flat on its two tiles, anchored on the north corner of its anchor
+   * tile (the sprite is 120 x 80 so it reaches the second lane in every turn).
+   */
   splitter(rot: number): Sprite | null;
-  /** A combiner for a `rot` 0..3, anchored like the splitter. */
-  combiner(rot: number): Sprite | null;
   /**
    * An arm for a `rot` 0..3 at `frame` 0..`ARM_FRAMES` of its swing (0 idle at the back, half way
    * waiting at the front), anchored on its tile's north corner. The item in its hand is not in it.
@@ -311,13 +312,7 @@ export function createSprites(devicePixelRatio = 1): Sprites {
     splitter: (rot) => {
       const k = ((rot % 4) + 4) % 4;
       return cached(`splitter:${k}`, () =>
-        makeSprite(60, 44, 30, 12, scale, (c) => drawNode(c, "splitter", k)),
-      );
-    },
-    combiner: (rot) => {
-      const k = ((rot % 4) + 4) % 4;
-      return cached(`combiner:${k}`, () =>
-        makeSprite(60, 44, 30, 12, scale, (c) => drawNode(c, "combiner", k)),
+        makeSprite(120, 80, 60, 30, scale, (c) => drawSplitter(c, k)),
       );
     },
     arm: (rot, frame) => {

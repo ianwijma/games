@@ -10,6 +10,7 @@ import { ARM_FRAMES, armCycle, armFrame, armHand } from "../art/arm";
 import { H } from "../art/draw";
 import { beltPoint, CHEST_TOP } from "../art/factory";
 import { POSE_FRAMES, POSE_IDLE, swingPose, walkPose } from "../art/figure";
+import { insideItems, type SplitterLane, splitterLayout } from "../art/pieces";
 import { BELT_FRAMES, type Sprite, type Sprites, type TreeKind } from "../art/sprites";
 import {
   GROUND_BACK,
@@ -21,7 +22,7 @@ import {
 import type { OreKind } from "../art/things";
 import { GROUND, MOUNTAIN, WATER } from "../gen";
 import type { ItemId } from "../items";
-import { KINDS } from "../kinds";
+import { tilesOf } from "../kinds";
 import { labels as labelsOf } from "../labels";
 import { BELT_TICKS_PER_TILE, TUNING, WORLD } from "../tuning";
 import type { BuildingKind, Rot } from "../types";
@@ -272,13 +273,19 @@ function drawGhost(
   sprites: Sprites,
   frame: number,
 ): void {
-  const size = KINDS[g.kind].size;
+  // The box around every tile it covers (a mine 2 x 2, a splitter 1 x 2 turned `rot`).
+  const covers = tilesOf(g.kind, g.x, g.y, g.rot);
+  const left = Math.min(...covers.map((t) => t.x));
+  const top = Math.min(...covers.map((t) => t.y));
+  const right = Math.max(...covers.map((t) => t.x)) + 1;
+  const bottom = Math.max(...covers.map((t) => t.y)) + 1;
   const a = toScreen(view, g.x, g.y);
-  const b = toScreen(view, g.x + size, g.y);
-  const d = toScreen(view, g.x + size, g.y + size);
-  const e = toScreen(view, g.x, g.y + size);
+  const b = toScreen(view, right, top);
+  const d = toScreen(view, right, bottom);
+  const e = toScreen(view, left, bottom);
+  const o = toScreen(view, left, top);
   c.beginPath();
-  c.moveTo(a.x, a.y);
+  c.moveTo(o.x, o.y);
   c.lineTo(b.x, b.y);
   c.lineTo(d.x, d.y);
   c.lineTo(e.x, e.y);
@@ -298,9 +305,7 @@ function drawGhost(
           ? [sprites.beltBase(g.rot, g.from), sprites.beltTop(g.rot, g.from, frame)]
           : g.kind === "splitter"
             ? [sprites.splitter(g.rot)]
-            : g.kind === "combiner"
-              ? [sprites.combiner(g.rot)]
-              : [sprites.arm(g.rot, 0)];
+            : [sprites.arm(g.rot, 0)];
   for (const s of parts) if (s) putSprite(c, s, a.x, a.y, view.zoom);
   c.globalAlpha = 1;
   if (g.kind === "arm" && g.ok !== null) drawArmArrow(c, view, g);
@@ -511,12 +516,7 @@ export function createRenderer(canvas: HTMLCanvasElement, sprites: Sprites): Ren
     const buildings = buildingsIn(world, x0 - 2, y0 - 2, x1 + 1, y1 + 1);
     const covered = new Set<number>();
     for (const b of buildings) {
-      covered.add(b.y * side + b.x);
-      if (KINDS[b.kind].size === 2) {
-        covered.add(b.y * side + b.x + 1);
-        covered.add((b.y + 1) * side + b.x);
-        covered.add((b.y + 1) * side + b.x + 1);
-      }
+      for (const t of tilesOf(b.kind, b.x, b.y, b.rot)) covered.add(t.y * side + t.x);
     }
 
     for (let y = y0; y <= y1; y++) {
@@ -607,8 +607,7 @@ export function createRenderer(canvas: HTMLCanvasElement, sprites: Sprites): Ren
     // neighbours join cleanly; mines and the items on belts stand up and are sorted with the rest.
     const frame = Math.floor(now / (BELT_LOOP_MS / BELT_FRAMES)) % BELT_FRAMES;
     const belts: { x: number; y: number; k: string; i: number; rot: Rot; from: Rot | null }[] = [];
-    const nodes: { x: number; y: number; k: string; i: number; kind: BuildingKind; rot: Rot }[] =
-      [];
+    const nodes: { x: number; y: number; k: string; i: number; rot: Rot }[] = [];
     const marks: { x: number; y: number; colour: string }[] = [];
     const stacks: LabelStack[] = [];
     const clock = extras.clock ?? NO_CLOCK;
@@ -622,12 +621,18 @@ export function createRenderer(canvas: HTMLCanvasElement, sprites: Sprites): Ren
         belts.push({ x: b.x, y: b.y, k: key, i: index, rot: b.rot, from: beltFrom(world, b) });
         continue;
       }
-      if (b.kind === "splitter" || b.kind === "combiner") {
-        if (at.x < -60 * z || at.x > view.w + 60 * z || at.y < -40 * z || at.y > view.h + 60 * z) {
+      if (b.kind === "splitter") {
+        // 1 x 2: its second lane reaches a tile further, so the margin is wider than a belt's.
+        if (
+          at.x < -110 * z ||
+          at.x > view.w + 110 * z ||
+          at.y < -60 * z ||
+          at.y > view.h + 80 * z
+        ) {
           continue;
         }
         const { key, index } = locate(b.x, b.y);
-        nodes.push({ x: b.x, y: b.y, k: key, i: index, kind: b.kind, rot: b.rot });
+        nodes.push({ x: b.x, y: b.y, k: key, i: index, rot: b.rot });
         continue;
       }
       if (b.kind === "chest") {
@@ -714,9 +719,9 @@ export function createRenderer(canvas: HTMLCanvasElement, sprites: Sprites): Ren
           put(c, s, at.x, at.y, z);
         }
       }
-      // Splitters and combiners lie flat like the belts, over their ends.
+      // Splitters lie flat like the belts, over their ends.
       for (const t of nodes) {
-        const s = t.kind === "splitter" ? sprites.splitter(t.rot) : sprites.combiner(t.rot);
+        const s = sprites.splitter(t.rot);
         if (s) {
           const at = toScreen(view, t.x, t.y);
           put(c, s, at.x, at.y, z);
@@ -726,19 +731,21 @@ export function createRenderer(canvas: HTMLCanvasElement, sprites: Sprites): Ren
     // Every item of every belt, where the simulation has it between two steps (it glides at the
     // belt's speed); on a turn it follows the belt's arc.
     const sim = extras.pictures.belts;
-    // A splitter or a combiner holds one item, drawn in the middle of its plate.
+    // A splitter holds up to two items, drawn in their lane at how far along the splitter they are.
     for (const t of nodes) {
       const q = sim.tile(t.k, t.i);
       if (!q) continue;
-      for (const e of q) {
-        const px = t.x + 0.5;
-        const py = t.y + 0.5;
+      const layout = splitterLayout(t.rot);
+      for (const e of insideItems(q.map((x) => [x[0], sim.drawPos(x)] as const))) {
+        const lane = layout.lanes[e.lane] as SplitterLane;
+        const px = t.x + lane.tile.dx + 0.5 + layout.flow[0] * (e.progress - 0.5);
+        const py = t.y + lane.tile.dy + 0.5 + layout.flow[1] * (e.progress - 0.5);
         add(
           "item",
           px + py,
           1,
           px,
-          sprites.beltItem(e[0]),
+          sprites.beltItem(e.item),
           toScreen(view, px, py, 6),
           z,
           false,

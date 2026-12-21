@@ -60,20 +60,11 @@ export const RECIPE_LIST: readonly Recipe[] = [
   make(
     "splitter",
     [
-      ["belt", 1],
-      ["gear", 2],
-      ["plank", 2],
+      ["plank", 4],
+      ["gear", 4],
+      ["iron-plate", 2],
     ],
     ["splitter", 1],
-  ),
-  make(
-    "combiner",
-    [
-      ["belt", 1],
-      ["gear", 2],
-      ["plank", 2],
-    ],
-    ["combiner", 1],
   ),
   make(
     "arm",

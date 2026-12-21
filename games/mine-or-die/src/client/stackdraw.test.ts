@@ -1,6 +1,6 @@
 /**
  * One label stack for every building (d211): "Full" and "No valid output" one above the other, the
- * arm, splitter and combiner are drawn from their own pictures, and an arm's held item is in its hand.
+ * arm and splitter are drawn from their own pictures, and an arm's held item is in its hand.
  */
 import { describe, expect, it } from "vitest";
 import { NO_OUTPUT } from "../arm";
@@ -112,15 +112,22 @@ describe("label stacks", () => {
 });
 
 describe("new pieces in the frame", () => {
-  it("draws a splitter, a combiner and an arm from their own sprites", () => {
+  it("draws a splitter and an arm from their own sprites", () => {
     const rig = createRig(1);
     rig.put("splitter", X, Y, 0);
-    rig.put("combiner", X + 2, Y, 1);
     rig.put("arm", X + 4, Y, 2);
     const { sprites } = frameOf(rig.state, NO_EXTRAS);
     expect(sprites).toContain("splitter");
-    expect(sprites).toContain("combiner");
     expect(sprites).toContain("arm");
+    expect(sprites).not.toContain("combiner");
+  });
+
+  it("draws a splitter ghost from the splitter's sprite", () => {
+    const rig = createRig(1);
+    const ghosts = [
+      { kind: "splitter" as const, x: X, y: Y, rot: 3 as const, from: null, ok: true },
+    ];
+    expect(frameOf(rig.state, { ...NO_EXTRAS, ghosts }).sprites).toContain("splitter");
   });
 
   it("puts the item an arm holds in its hand", () => {

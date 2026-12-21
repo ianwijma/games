@@ -44,7 +44,7 @@ export function place(
   const kind: BuildingKind | undefined = isKind(slot.item) ? slot.item : undefined;
   if (!kind) throw new GameError(M.notABuilding);
   if (kind !== a.item) throw new GameError(M.slotChanged);
-  const tiles = footprint(kind, a.x, a.y);
+  const tiles = footprint(kind, a.x, a.y, a.rot);
   // Reach first: a far-away tile never makes the host build its chunk.
   for (const t of tiles) {
     if (!near(p, t.x, t.y, TUNING.buildReachTiles)) throw new GameError(M.tooFar);
@@ -100,7 +100,7 @@ export function place(
     const belts = delta.belt ?? {};
     delta.belt = belts;
     belts[origin.index] = { q: [] };
-  } else if (kind === "splitter" || kind === "combiner") {
+  } else if (kind === "splitter") {
     const pieces = delta.split ?? {};
     delta.split = pieces;
     pieces[origin.index] = { q: [] };

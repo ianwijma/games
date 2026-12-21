@@ -1,10 +1,10 @@
 /**
- * The client's own copy of the belt pieces' items (belts, splitters, combiners), so they glide
+ * The client's own copy of the belt pieces' items (belts and splitters), so they glide
  * (d159). The host sends a tile's whole queue only now and then (a `belt` event); in between this
- * runs the very same core the host runs (`stepBelts`, which also decides which side a splitter
- * sends an item to and which feeder a belt or combiner takes from), at the host's 30 ticks a
+ * runs the very same core the host runs (`stepBelts`, which also decides which output a splitter
+ * sends an item to and which feeder a belt or splitter takes from), at the host's 30 ticks a
  * second off the frame clock, and the renderer draws each item between where it was a step ago and
- * where it is now. An event corrects the copy (items and the tile's turn `r`) but never moves an
+ * where it is now. An event corrects the copy (items and the turns `r`, `ri`) but never moves an
  * item backwards on screen: an item the copy has already taken further stays where it is.
  *
  * What the host does outside the graph (a mine or an arm putting an item on a tile, an arm taking
@@ -12,7 +12,7 @@
  *
  * Pure: no timers, no canvas. The caller gives it the frame time.
  */
-import { type BeltGraph, type BeltQueue, capOf, linkBelts, stepBelts } from "../beltflow";
+import { type BeltGraph, type BeltQueue, capOf, gapOf, linkBelts, stepBelts } from "../beltflow";
 import { chunkOrder } from "../factory";
 import type { ItemId } from "../items";
 import { KINDS } from "../kinds";
@@ -41,19 +41,23 @@ type Entry = [ItemId, number];
 /** One tile of the copy. `q` is changed in place, so the links stay valid. */
 interface SimTile {
   q: BeltQueue;
-  /** The tile's turn, as the host last said it (see `BeltTile.r`). */
+  /** The tile's turns, as the host last said them (see `BeltTile`). */
   r?: number;
-  /** Items the tile holds at most: a belt `beltCap`, a splitter or a combiner 1. */
+  ri?: number;
+  /** Items the tile holds at most: a belt `beltCap`, a splitter `SPLITTER_SLOTS`. */
   cap: number;
+  /** The least ticks between two items on the tile: a belt `BELT_GAP`, a splitter 0. */
+  gap: number;
   /** The front item at the start of the last step, to see it leave. */
   front: Entry | undefined;
   /** Items that left for the next tile (or the pit) lately: their kind and the step they left in. */
   gone: [ItemId, number][];
 }
 
-const newTile = (q: BeltQueue, cap: number = TUNING.beltCap): SimTile => ({
+const newTile = (q: BeltQueue, cap: number = TUNING.beltCap, gap: number = BELT_GAP): SimTile => ({
   q,
   cap,
+  gap,
   front: undefined,
   gone: [],
 });
@@ -105,8 +109,14 @@ export class BeltSim {
     return b + (p - b) * this.frac - behind;
   }
 
-  /** A `belt` event: the host's picture of one tile, and its turn `r` (absent: 0). */
-  apply(k: string, i: number, q: readonly (readonly [ItemId, number])[], r?: number): void {
+  /** A `belt` event: the host's picture of one tile, and its turns `r` and `ri` (absent: 0). */
+  apply(
+    k: string,
+    i: number,
+    q: readonly (readonly [ItemId, number])[],
+    r?: number,
+    ri?: number,
+  ): void {
     const id = `${k}:${i}`;
     const tile = this.tiles.get(id);
     if (!tile) {
@@ -114,12 +124,15 @@ export class BeltSim {
       for (const e of fresh) this.before.set(e, e[1] - 1); // drawn as if on its way, so it never stalls
       const made = newTile(fresh);
       if (r) made.r = r;
+      if (ri) made.ri = ri;
       this.tiles.set(id, made);
       this.dirty = true; // the tile is linked on the next advance
       return;
     }
     if (r) tile.r = r;
     else delete tile.r;
+    if (ri) tile.ri = ri;
+    else delete tile.ri;
     const local = tile.q;
     const out = this.merged;
     out.length = 0;
@@ -170,7 +183,7 @@ export class BeltSim {
     for (let s = 1; s < out.length; s++) {
       const ahead = out[s - 1] as Entry;
       const e = out[s] as Entry;
-      if (e[1] > ahead[1] - BELT_GAP) e[1] = ahead[1] - BELT_GAP;
+      if (e[1] > ahead[1] - tile.gap) e[1] = ahead[1] - tile.gap;
     }
     local.length = 0;
     for (const e of out) if (e[1] >= 0 && local.length < tile.cap) local.push(e);
@@ -238,11 +251,17 @@ export class BeltSim {
         if (!tile) {
           // The host's page holds the real items; a guest's copy has none and waits for an event.
           const held = (KINDS[b.kind].holds === "belt" ? delta.belt : delta.split)?.[i];
-          tile = newTile(held ? held.q.map(([item, pos]) => [item, pos]) : [], capOf(b.kind));
+          tile = newTile(
+            held ? held.q.map(([item, pos]) => [item, pos]) : [],
+            capOf(b.kind),
+            gapOf(b.kind),
+          );
           if (held?.r) tile.r = held.r;
+          if (held?.ri) tile.ri = held.ri;
           for (const e of tile.q) this.before.set(e, e[1] - 1);
         }
         tile.cap = capOf(b.kind);
+        tile.gap = gapOf(b.kind);
         next.set(id, tile);
         sites.push({ x: b.x, y: b.y, rot: b.rot, kind: b.kind, tile });
       }

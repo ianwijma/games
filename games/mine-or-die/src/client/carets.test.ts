@@ -1,6 +1,6 @@
 /** Which tiles show an in caret and which an out caret, for each building and each turn (d212). */
 import { describe, expect, it } from "vitest";
-import { DIRS, KIND_IDS, KINDS, outputTile } from "../kinds";
+import { DIRS, KIND_IDS, outputTile, tilesOf } from "../kinds";
 import type { BuildingKind, Rot } from "../types";
 import { type Caret, caretsOf, ghostCarets } from "./carets";
 
@@ -41,37 +41,25 @@ describe("carets of one building", () => {
     }
   });
 
-  it("a splitter takes in behind and gives out on its left and right", () => {
+  it("a splitter shows two in carets on its back and two out carets on its front, in every turn", () => {
     for (const rot of ROTS) {
       const [dx, dy] = DIRS[rot] as readonly [number, number];
-      const left = ((rot + 3) % 4) as Rot;
-      const right = ((rot + 1) % 4) as Rot;
-      const [lx, ly] = DIRS[left] as readonly [number, number];
-      const [rx, ry] = DIRS[right] as readonly [number, number];
+      const [rx, ry] = DIRS[(rot + 1) % 4] as readonly [number, number]; // to its right
       expect(keys(caretsOf(at("splitter", rot)))).toEqual(
         keys([
           { role: "in", x: 10 - dx, y: 10 - dy, dir: rot },
-          { role: "out", x: 10 + lx, y: 10 + ly, dir: left },
-          { role: "out", x: 10 + rx, y: 10 + ry, dir: right },
+          { role: "in", x: 10 + rx - dx, y: 10 + ry - dy, dir: rot },
+          { role: "out", x: 10 + dx, y: 10 + dy, dir: rot },
+          { role: "out", x: 10 + rx + dx, y: 10 + ry + dy, dir: rot },
         ]),
       );
     }
   });
 
-  it("a combiner takes in on its left and right and gives out in front", () => {
+  it("a splitter ghost shows the same carets as the building", () => {
     for (const rot of ROTS) {
-      const [dx, dy] = DIRS[rot] as readonly [number, number];
-      const left = ((rot + 3) % 4) as Rot;
-      const right = ((rot + 1) % 4) as Rot;
-      const [lx, ly] = DIRS[left] as readonly [number, number];
-      const [rx, ry] = DIRS[right] as readonly [number, number];
-      expect(keys(caretsOf(at("combiner", rot)))).toEqual(
-        keys([
-          { role: "out", x: 10 + dx, y: 10 + dy, dir: rot },
-          { role: "in", x: 10 + lx, y: 10 + ly, dir: ((left + 2) % 4) as Rot },
-          { role: "in", x: 10 + rx, y: 10 + ry, dir: ((right + 2) % 4) as Rot },
-        ]),
-      );
+      const ghost = { kind: "splitter" as const, x: 10, y: 10, rot, ok: true };
+      expect(keys(ghostCarets([ghost]))).toEqual(keys(caretsOf(at("splitter", rot))));
     }
   });
 
@@ -92,12 +80,11 @@ describe("carets of one building", () => {
     for (const kind of KIND_IDS) {
       for (const rot of ROTS) {
         const b = at(kind, rot, 20, 20);
-        const size = KINDS[kind].size;
+        const covered = tilesOf(kind, 20, 20, rot);
         for (const c of caretsOf(b)) {
           const [dx, dy] = DIRS[c.dir] as readonly [number, number];
           // one step further along the caret's way: nearer to the building for an in caret
-          const inside = (x: number, y: number) =>
-            x >= 20 && x < 20 + size && y >= 20 && y < 20 + size;
+          const inside = (x: number, y: number) => covered.some((t) => t.x === x && t.y === y);
           const next = { x: c.x + dx, y: c.y + dy };
           const prev = { x: c.x - dx, y: c.y - dy };
           if (c.role === "in") expect(inside(next.x, next.y)).toBe(true);

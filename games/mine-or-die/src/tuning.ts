@@ -95,10 +95,13 @@ export const BELT_TICKS_PER_TILE = TICK_RATE / TUNING.beltTilesPerSec;
 /** The least ticks between two items on a tile, so `beltCap` of them fill it: 16 / 4 = 4. */
 export const BELT_GAP = BELT_TICKS_PER_TILE / TUNING.beltCap;
 /**
- * Ticks a splitter's or combiner's item stays before it may go on: one belt gap, so a splitter
- * passes as many items a second as a belt does (7.5).
+ * Ticks an item stays inside a splitter before it may go on: one belt gap. The splitter holds two
+ * items (`SPLITTER_SLOTS`), so each of its two lanes passes as many items a second as a belt does
+ * (7.5): two belts in and two belts out keep full speed.
  */
 export const NODE_TICKS = BELT_GAP;
+/** Items a splitter holds at most: one slot per lane. */
+export const SPLITTER_SLOTS = 2;
 
 /** Money, earned and the quota never pass this; it only bounds how wide a number can be. */
 export const MONEY_MAX = Number.MAX_SAFE_INTEGER;
@@ -164,7 +167,6 @@ export const RECIPE_SECONDS = {
   belt: 0.5,
   mine: 2,
   chest: 0.5,
-  splitter: 1,
-  combiner: 1,
+  splitter: 2,
   arm: 1,
 } as const;

@@ -110,20 +110,12 @@ export function drawItem(c: Ctx, item: ItemId): void {
       slab(c, 11, 3, "#5d574f", 8);
       circle(c, -2.2, 0.4, 1.7, { ...OR, fill: "#e0802c" });
       return;
-    // The plates of the splitter (steel) and combiner (brass) with their bold arrows, as on the map:
-    // the splitter's points back at its input, the combiner's on to its output.
+    // The splitter's steel plate with two bold arrows, one per lane (a placeholder like its sprite).
     case "splitter": {
       slab(c, 12, 4, "#5f6a78");
-      const arrow = "M4 -5L-5 -9M-5 -9L-1 -10M-5 -9L-4 -5";
-      pathD(c, arrow, { stroke: "#080706", width: 4.8, cap: "round", join: "round" });
-      pathD(c, arrow, { stroke: "#ff9a2e", width: 2.4, cap: "round", join: "round" });
-      return;
-    }
-    case "combiner": {
-      slab(c, 12, 4, "#80693f");
-      const arrow = "M-5 -9L4 -5M4 -5L0 -4M4 -5L3 -9";
-      pathD(c, arrow, { stroke: "#080706", width: 4.8, cap: "round", join: "round" });
-      pathD(c, arrow, { stroke: "#ff9a2e", width: 2.4, cap: "round", join: "round" });
+      const arrows = "M-8 -4L-4 -9L0 -4M1 -1L5 -6L9 -1";
+      pathD(c, arrows, { stroke: "#080706", width: 4.8, cap: "round", join: "round" });
+      pathD(c, arrows, { stroke: "#ff9a2e", width: 2.4, cap: "round", join: "round" });
       return;
     }
     case "arm": {

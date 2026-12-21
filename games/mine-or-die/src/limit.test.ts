@@ -192,11 +192,12 @@ describe("world-full limit: the bound", () => {
     expect(utf8Length(JSON.stringify(wide))).toBe(83);
   });
 
-  it("a splitter's or combiner's widest record is one item at the end and a turn", () => {
+  it("a splitter's widest record is every slot full, two-digit positions and both turns", () => {
     const rig = createRig(1);
     rig.put("splitter", C + 4, C + 6, 0);
-    rig.fill(C + 4, C + 6, [["copper-ore", 1]]);
+    rig.fill(C + 4, C + 6, [["copper-ore", 2]]);
     must(rig.splitAt(C + 4, C + 6)).r = 1;
+    must(rig.splitAt(C + 4, C + 6)).ri = 1;
     const real = utf8Length(JSON.stringify(rig.splitAt(C + 4, C + 6)));
     const at = locate(C + 4, C + 6);
     const wide = widest(rig.state, rig.ids).game.chunks[at.key]?.split?.[at.index];

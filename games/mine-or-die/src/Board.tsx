@@ -109,6 +109,7 @@ import type {
   Controls,
   Event,
   MineStatus,
+  Rot,
   Snapshot,
   State,
 } from "./types";
@@ -316,7 +317,7 @@ export function Board(props: BoardProps) {
   const buildRef = useRef<BuildState>(IDLE);
   const ghostRef = useRef<{
     tiles: GhostTile[];
-    problem(kind: BuildingKind, x: number, y: number): string | null;
+    problem(kind: BuildingKind, x: number, y: number, rot: Rot): string | null;
     /** The ore a mine ghost will take. */
     ore: ItemId | null;
   } | null>(null);
@@ -346,7 +347,7 @@ export function Board(props: BoardProps) {
     const tiles = g.tiles.filter((t) => t.ok);
     if (tiles.length === 0) {
       const t = g.tiles[0] as GhostTile;
-      showNote(g.problem(kind, t.x, t.y) ?? M.cannotBuildThere);
+      showNote(g.problem(kind, t.x, t.y, t.rot) ?? M.cannotBuildThere);
       return;
     }
     const inv = mineRef.current?.inv ?? [];
@@ -622,7 +623,7 @@ export function Board(props: BoardProps) {
     const ghostFootprint = (): { x: number; y: number }[] => {
       const bs = buildRef.current;
       if (!bs.kind) return [];
-      return bs.path ?? footprint(bs.kind, bs.origin.x, bs.origin.y);
+      return bs.path ?? footprint(bs.kind, bs.origin.x, bs.origin.y, bs.rot);
     };
 
     /** The lowest zoom: lower with the "Zoom out further" cheat on. */
@@ -808,7 +809,7 @@ export function Board(props: BoardProps) {
         const ev = fe.event;
         if (ev.t === "note" && ev.p === myId) api.current.showNote(ev.text);
         else if (ev.t === "full" && ev.player === myId) api.current.showNote(M.full);
-        else if (ev.t === "belt") pics.belts.apply(ev.k, ev.i, ev.q, ev.r);
+        else if (ev.t === "belt") pics.belts.apply(ev.k, ev.i, ev.q, ev.r, ev.ri);
         else if (ev.t === "arm") {
           pics.arms.set(pictureKey(ev.k, ev.i), {
             item: ev.item ?? null,
@@ -902,8 +903,8 @@ export function Board(props: BoardProps) {
       let ore: ItemId | null = null;
       if (bs.kind && me) {
         const bodies = scene.map((s) => ({ x: s.x, y: s.y }));
-        const problem = (k: BuildingKind, x: number, y: number) =>
-          placeProblem(game.game, k, x, y, me, bodies);
+        const problem = (k: BuildingKind, x: number, y: number, rot: Rot) =>
+          placeProblem(game.game, k, x, y, me, bodies, rot);
         tiles = ghostTiles(bs, problem);
         // A mine ghost wears the ore it will take; with several kinds under it the player picks.
         ore = chosenOre(game.game, bs);

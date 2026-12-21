@@ -42,23 +42,23 @@ describe("outputValid: a machine outputs only onto a belt piece or a chest", () 
     expect(outputValid(other.rig.state, other.mine)).toBe(false); // another machine
   });
 
-  it("a belt, a chest, or a splitter or combiner input side is valid", () => {
+  it("a belt, a chest, or a splitter input is valid", () => {
     for (const kind of ["belt", "chest"] as const) {
       const { rig, mine, out } = mineRig();
       rig.put(kind, out.x, out.y, 0);
       expect(outputValid(rig.state, mine)).toBe(true);
     }
     const a = mineRig();
-    a.rig.put("splitter", a.out.x, a.out.y, 0); // its back is the mine
+    a.rig.put("splitter", a.out.x, a.out.y, 0); // its first lane's back is the mine
     expect(outputValid(a.rig.state, a.mine)).toBe(true);
     const b = mineRig();
-    b.rig.put("splitter", b.out.x, b.out.y, 1); // the mine is on its side
-    expect(outputValid(b.rig.state, b.mine)).toBe(false);
+    b.rig.put("splitter", b.out.x, b.out.y - 1, 0); // its second lane's back is the mine
+    expect(outputValid(b.rig.state, b.mine)).toBe(true);
     const c = mineRig();
-    c.rig.put("combiner", c.out.x, c.out.y, 3); // the mine is on its left
-    expect(outputValid(c.rig.state, c.mine)).toBe(true);
+    c.rig.put("splitter", c.out.x, c.out.y, 3); // the mine is at its short end
+    expect(outputValid(c.rig.state, c.mine)).toBe(false);
     const d = mineRig();
-    d.rig.put("combiner", d.out.x, d.out.y, 0); // the mine is behind it
+    d.rig.put("splitter", d.out.x, d.out.y, 2); // the mine is in front of it
     expect(outputValid(d.rig.state, d.mine)).toBe(false);
   });
 
@@ -167,7 +167,7 @@ describe("labels: they stack, one drawer for every building", () => {
 
   it("belts and the pieces say nothing", () => {
     const rig = createRig(1);
-    for (const kind of ["belt", "splitter", "combiner"] as const) {
+    for (const kind of ["belt", "splitter"] as const) {
       expect(labels(rig.state, rig.put(kind, X0, Y, 0))).toEqual([]);
     }
   });
@@ -176,18 +176,17 @@ describe("labels: they stack, one drawer for every building", () => {
 describe("kinds: the table the rules and the page read", () => {
   it("sizes, blocking, and the sides of each kind", () => {
     expect(KINDS.mine.size).toBe(2);
-    for (const kind of ["belt", "chest", "splitter", "combiner", "arm"] as const) {
+    for (const kind of ["belt", "chest", "splitter", "arm"] as const) {
       expect(KINDS[kind].size).toBe(1);
     }
+    expect(KINDS.splitter.lanes).toBe(2); // 1 deep, 2 wide
     expect(
       Object.entries(KINDS)
         .filter(([, k]) => k.blocks)
         .map(([n]) => n),
     ).toEqual(["mine", "arm"]);
-    expect(KINDS.splitter.ins).toEqual(["back"]);
-    expect(KINDS.splitter.outs).toEqual(["left", "right"]);
-    expect(KINDS.combiner.ins).toEqual(["left", "right"]);
-    expect(KINDS.combiner.outs).toEqual(["front"]);
+    expect(KINDS.splitter.ins).toEqual(["back", "back"]); // one per lane
+    expect(KINDS.splitter.outs).toEqual(["front", "front"]);
     expect(KINDS.belt.ins).toEqual(["back", "left", "right"]);
     expect(KINDS.arm.ins).toEqual(["back"]);
     expect(KINDS.arm.outs).toEqual(["front"]);

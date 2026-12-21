@@ -525,11 +525,10 @@ describe("hand crafting (d146)", () => {
       belt: 0.5,
       mine: 2,
       chest: 0.5,
-      splitter: 1,
-      combiner: 1,
+      splitter: 2,
       arm: 1,
     });
-    expect(RECIPE_LIST.map((r) => r.ticks)).toEqual([15, 96, 15, 15, 60, 15, 30, 30, 30]);
+    expect(RECIPE_LIST.map((r) => r.ticks)).toEqual([15, 96, 15, 15, 60, 15, 60, 30]);
     const rig = createRig(1);
     rig.give(0, "iron-ore", 1);
     rig.give(0, "coal", 1);

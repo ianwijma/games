@@ -4,7 +4,7 @@
  * Two generic rules say what a neighbouring building offers and takes, so a future machine with an
  * inventory gets both for free:
  *  - `takeOne(state, x, y)`: one item out of the building covering a tile: a belt's front item (only
- *    when it may move on), a splitter's or combiner's item (any time), or the first filled stack of a
+ *    when it may move on), a splitter's front item (any time), or the first filled stack of a
  *    building with an inventory (the chest now). A mine, an arm, the pit or open ground gives nothing.
  *  - `putOne(state, x, y, item, fx, fy)`: one item into the building covering a tile, coming from the
  *    tile (fx, fy): any building with an inventory that has room, or a belt piece through one of its
@@ -14,10 +14,10 @@
  * `armSwingTicks` (1), waits at the front until the target takes the item (2), drops it and swings
  * back empty for `armSwingTicks` (3). At best one item per `2 * armSwingTicks`.
  */
-import { canEnter, capOf, enter, frontAtEnd } from "./beltflow";
+import { canEnterKind, enter, frontAtEnd } from "./beltflow";
 import { putInChest } from "./contents";
 import type { ItemId, Slot } from "./items";
-import { inPort, KINDS, recordOf, sideTile, sourceTile } from "./kinds";
+import { inPort, KINDS, outSource, outTile, recordOf, sideTile } from "./kinds";
 import { TUNING } from "./tuning";
 import type { ArmState, BeltTile, Building, State } from "./types";
 import { buildingAt, locate, type WorldView } from "./world";
@@ -68,7 +68,7 @@ export function putOne(
   if (info.piece) {
     if (inPort(b, fx, fy) < 0) return "no";
     const q = (rec as BeltTile).q;
-    if (!canEnter(q, capOf(b.kind))) return "full";
+    if (!canEnterKind(q, b.kind)) return "full";
     enter(q, item);
     return "ok";
   }
@@ -85,9 +85,9 @@ export function putOne(
 export function outputValid(world: WorldView, b: Building): boolean {
   const info = KINDS[b.kind];
   if (!info.machine) return true;
-  return info.outs.some((side) => {
-    const to = sideTile(b, side);
-    const from = sourceTile(b, side);
+  return info.outs.some((_, port) => {
+    const to = outTile(b, port);
+    const from = outSource(b, port);
     const target = buildingAt(world, to.x, to.y);
     if (!target) return false;
     const t = KINDS[target.kind];

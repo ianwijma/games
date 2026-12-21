@@ -35,7 +35,9 @@ export const game = defineRealtimeGame<State, Controls, Action, Config, Snapshot
   //    (`KINDS`; chunk records `split` and `arm`, a belt's turn `r`, the `arm` event, `belt` events
   //    with `r`), inventories take items only through arms, a mine outputs only onto a belt piece
   //    or a chest.
-  version: 10,
+  // 11: the splitter is one 1 x 2 building (two lanes, four turns, two items inside, its turns `r`
+  //    and `ri`) and replaces the 1x1 splitter and the combiner; its recipe changed.
+  version: 11,
   minPlayers: 1,
   maxPlayers: 4,
   defaultConfig: normaliseConfig(undefined),

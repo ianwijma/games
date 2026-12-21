@@ -1,8 +1,8 @@
 /**
- * Every building kind in one table (spec 1C, "Splitter and combiner"): its size, whether it blocks
+ * Every building kind in one table (spec 1C, "Splitter, 1x2"): its size, whether it blocks
  * walking, which sides take items in and give items out, and which record of a chunk holds its
- * state. No other code names a side or tests for a kind to know a size: it reads this table. A tier 2
- * splitter or combiner is one more row.
+ * state. No other code names a side or tests for a kind to know a size: it reads this table. Input
+ * and output priority and an item filter for the splitter (d215) are more fields on a row.
  *
  * Pure: depends on nothing but types.
  */
@@ -25,15 +25,21 @@ export type HoldsMap = "belt" | "split" | "mine" | "chest" | "arm";
 export interface KindInfo {
   /** Tiles on a side: 1 or 2 (a 2 x 2 has its top corner as origin). */
   size: 1 | 2;
+  /**
+   * Lanes of a piece 1 deep and `lanes` wide: lane 0 is the anchor tile, each next lane lies one
+   * tile further to the right (seen along `rot`). Ports are listed lane by lane: port `p` of `ins`
+   * or `outs` sits on lane `p % lanes`. Absent: 1 (a single tile).
+   */
+  lanes?: number;
   /** Players cannot walk through it. */
   blocks: boolean;
-  /** The sides items come in by, in the order a taker tries them. */
+  /** The sides items come in by, in the order a taker tries them (see `lanes`). */
   ins: readonly Side[];
-  /** The sides items go out by, in the order of a turn index. */
+  /** The sides items go out by, in the order of a turn index (see `lanes`). */
   outs: readonly Side[];
   /** The chunk record that holds its state. */
   holds: HoldsMap;
-  /** A belt piece: belts, splitters and combiners run in the belt graph and pass items on. */
+  /** A belt piece: belts and splitters run in the belt graph and pass items on. */
   piece?: true;
   /** A building with an inventory: arms (and machine outputs onto a chest) put items in, arms take them out. */
   inventory?: true;
@@ -50,19 +56,14 @@ export const KINDS: Record<BuildingKind, KindInfo> = {
     holds: "belt",
     piece: true,
   },
+  // 1 deep, 2 wide: two lanes, each with its input behind it and its output in front; nothing
+  // through the short ends.
   splitter: {
     size: 1,
+    lanes: 2,
     blocks: false,
-    ins: ["back"],
-    outs: ["left", "right"],
-    holds: "split",
-    piece: true,
-  },
-  combiner: {
-    size: 1,
-    blocks: false,
-    ins: ["left", "right"],
-    outs: ["front"],
+    ins: ["back", "back"],
+    outs: ["front", "front"],
     holds: "split",
     piece: true,
   },
@@ -93,6 +94,42 @@ const SIDE_TURNS: Record<Side, number> = { front: 0, right: 1, back: 2, left: 3 
 /** The direction a side faces: `front` is `DIRS[rot]`, `left` is `(dy, -dx)`, `right` its mirror. */
 export const sideRot = (rot: Rot, side: Side): Rot => ((rot + SIDE_TURNS[side]) % 4) as Rot;
 
+/** The lanes of a kind (1 for a single tile). */
+export const lanesOf = (kind: BuildingKind): number => KINDS[kind].lanes ?? 1;
+
+/** The lane a port sits on: ports are listed lane by lane. */
+export const laneOfPort = (kind: BuildingKind, port: number): number => port % lanesOf(kind);
+
+/** The tile of a lane: lane 0 is the anchor, each next one a tile further to the right. */
+export function laneTile(
+  b: Pick<Building, "kind" | "x" | "y" | "rot">,
+  lane: number,
+): { x: number; y: number } {
+  if (lane === 0) return { x: b.x, y: b.y };
+  const [dx, dy] = DIRS[sideRot(b.rot, "right")] as readonly [number, number];
+  return { x: b.x + dx * lane, y: b.y + dy * lane };
+}
+
+/** The tiles a building covers at anchor (x, y) turned `rot`: a 2 x 2 has four, a lane piece one per lane. */
+export function tilesOf(
+  kind: BuildingKind,
+  x: number,
+  y: number,
+  rot: Rot,
+): { x: number; y: number }[] {
+  const lanes = lanesOf(kind);
+  if (lanes > 1) {
+    return Array.from({ length: lanes }, (_, lane) => laneTile({ kind, x, y, rot }, lane));
+  }
+  if (KINDS[kind].size === 1) return [{ x, y }];
+  return [
+    { x, y },
+    { x: x + 1, y },
+    { x, y: y + 1 },
+    { x: x + 1, y: y + 1 },
+  ];
+}
+
 /** The tile in front of a 2 x 2 (a mine's output): the corner beside its far edge (spec 1B "Mine output tile"). */
 export function outputTile(b: Pick<Building, "x" | "y" | "rot"> & Partial<Building>): {
   x: number;
@@ -110,33 +147,58 @@ export function outputTile(b: Pick<Building, "x" | "y" | "rot"> & Partial<Buildi
   }
 }
 
-/** The neighbouring tile a side of a building opens onto. */
+/** The neighbouring tile a side of a building (of one lane of it) opens onto. */
 export function sideTile(
   b: Pick<Building, "kind" | "x" | "y" | "rot">,
   side: Side,
+  lane = 0,
 ): { x: number; y: number } {
   const rot = sideRot(b.rot, side);
   if (KINDS[b.kind].size === 2) return outputTile({ x: b.x, y: b.y, rot });
+  const at = laneTile(b, lane);
   const [dx, dy] = DIRS[rot] as readonly [number, number];
-  return { x: b.x + dx, y: b.y + dy };
+  return { x: at.x + dx, y: at.y + dy };
 }
 
 /**
- * Where an item pushed out by `side` comes from, as the receiver sees it: the tile of the building
- * that touches the neighbour (a mine's own tile next to its output, not its corner).
+ * Where an item pushed out by `side` (of `lane`) comes from, as the receiver sees it: the tile of
+ * the building that touches the neighbour (a mine's own tile next to its output, not its corner;
+ * a splitter's lane tile, not its anchor).
  */
 export function sourceTile(
   b: Pick<Building, "kind" | "x" | "y" | "rot">,
   side: Side,
+  lane = 0,
 ): { x: number; y: number } {
-  const to = sideTile(b, side);
+  const to = sideTile(b, side, lane);
   const [dx, dy] = DIRS[sideRot(b.rot, side)] as readonly [number, number];
   return { x: to.x - dx, y: to.y - dy };
 }
 
+/** The tile an input port (index into `ins`) of `b` takes items from. */
+export const inTile = (
+  b: Pick<Building, "kind" | "x" | "y" | "rot">,
+  port: number,
+): { x: number; y: number } =>
+  sideTile(b, KINDS[b.kind].ins[port] as Side, laneOfPort(b.kind, port));
+
+/** The tile an output port (index into `outs`) of `b` gives items to. */
+export const outTile = (
+  b: Pick<Building, "kind" | "x" | "y" | "rot">,
+  port: number,
+): { x: number; y: number } =>
+  sideTile(b, KINDS[b.kind].outs[port] as Side, laneOfPort(b.kind, port));
+
+/** The tile of `b` an output port gives from (see `sourceTile`). */
+export const outSource = (
+  b: Pick<Building, "kind" | "x" | "y" | "rot">,
+  port: number,
+): { x: number; y: number } =>
+  sourceTile(b, KINDS[b.kind].outs[port] as Side, laneOfPort(b.kind, port));
+
 /**
  * The input port (index into `ins`) of `b` that the tile (x, y) lies on, or -1: an item may enter
- * `b` from a neighbouring tile only by one of its input sides.
+ * `b` from a neighbouring tile only by one of its input sides (never by a short end).
  */
 export function inPort(
   b: Pick<Building, "kind" | "x" | "y" | "rot">,
@@ -145,7 +207,7 @@ export function inPort(
 ): number {
   const ins = KINDS[b.kind].ins;
   for (let p = 0; p < ins.length; p++) {
-    const t = sideTile(b, ins[p] as Side);
+    const t = inTile(b, p);
     if (t.x === x && t.y === y) return p;
   }
   return -1;

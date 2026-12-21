@@ -85,7 +85,6 @@ export const ITEM_NAMES: Record<ItemId, string> = {
   mine: "Mine",
   chest: "Chest",
   splitter: "Splitter",
-  combiner: "Combiner",
   arm: "Arm",
 };
 

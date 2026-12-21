@@ -180,23 +180,27 @@ describe("cheats: items", () => {
     expect(me(rig).free).toBeUndefined();
   });
 
-  it("give and free cover every building: splitter, combiner, arm and chest", () => {
+  it("give and free cover every building: splitter, arm and chest", () => {
     const rig = createRig(1);
     const at = flatPair(rig);
     rig.place(0, at.x + 0.5, at.y + 2.5);
     call(rig, 0, "free", { on: true });
-    const kinds = ["splitter", "combiner", "arm", "chest"] as const;
-    kinds.forEach((kind, i) => {
+    // The splitter faces north (rot 3), so its two lanes lie along the row: x and x + 1.
+    const kinds = [
+      { kind: "splitter", dx: 0, rot: 3 },
+      { kind: "arm", dx: 2, rot: 0 },
+      { kind: "chest", dx: 3, rot: 0 },
+    ] as const;
+    for (const { kind, dx, rot } of kinds) {
       expect(call(rig, 0, "give", { item: kind, amount: 1 }).note).toBe(
         `p0 gave themselves 1 ${kind}`,
       );
       const slot = me(rig).inv.findIndex((s) => s?.item === kind);
-      rig.act(0, { type: "place", slot, item: kind, x: at.x + i, y: at.y, rot: 0 });
+      rig.act(0, { type: "place", slot, item: kind, x: at.x + dx, y: at.y, rot });
       // Free building: the item in hand is not used up.
       expect(countItem(me(rig).inv, kind)).toBe(1);
-    });
+    }
     expect(rig.splitAt(at.x, at.y)).toBeDefined();
-    expect(rig.splitAt(at.x + 1, at.y)).toBeDefined();
     expect(rig.armAt(at.x + 2, at.y)).toEqual({ p: 0, t: 0 });
     expect(rig.chestAt(at.x + 3, at.y)).toBeDefined();
   });
@@ -205,7 +209,8 @@ describe("cheats: items", () => {
     const give = must(pageTools.tools.find((t) => t.id === "give"));
     const choice = must(give.params?.find((p) => p.kind === "choice"));
     const values = choice.kind === "choice" ? choice.options.map((o) => o.value) : [];
-    for (const kind of ["splitter", "combiner", "arm", "chest"]) expect(values).toContain(kind);
+    for (const kind of ["splitter", "arm", "chest"]) expect(values).toContain(kind);
+    expect(values).not.toContain("combiner");
   });
 
   it("chest: tap a chest to fill every stack with an item, or to empty it", () => {

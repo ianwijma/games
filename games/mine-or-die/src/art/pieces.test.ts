@@ -1,8 +1,9 @@
-/** The splitter, combiner and arm art: every turn draws, the turns differ, and the swing runs as described. */
+/** The splitter and arm art: every turn draws, the turns differ, and the swing runs as described. */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { NODE_TICKS } from "../tuning";
 import { ARM_FRAMES, armCycle, armFrame, armHand, armPose, drawArm } from "./arm";
 import type { Ctx } from "./draw";
-import { drawNode } from "./pieces";
+import { drawSplitter, insideItems, splitterLayout } from "./pieces";
 
 const num = (a: unknown): string => (typeof a === "number" ? a.toFixed(2) : "");
 
@@ -42,16 +43,52 @@ const side = (hand: readonly number[]): number[] => [
 beforeEach(() => vi.stubGlobal("Path2D", class {}));
 afterEach(() => vi.unstubAllGlobals());
 
-describe("splitter and combiner art", () => {
-  it("draws four different turns of each, and the two kinds differ", () => {
-    for (const kind of ["splitter", "combiner"] as const) {
-      const drawn = [0, 1, 2, 3].map((rot) => recorded((c) => drawNode(c, kind, rot)));
-      for (const d of drawn) expect(d.length).toBeGreaterThan(100);
-      expect(new Set(drawn).size).toBe(4);
+describe("splitter art (a placeholder: what the final art is drawn from)", () => {
+  it("draws four different turns", () => {
+    const drawn = [0, 1, 2, 3].map((rot) => recorded((c) => drawSplitter(c, rot)));
+    for (const d of drawn) expect(d.length).toBeGreaterThan(100);
+    expect(new Set(drawn).size).toBe(4);
+  });
+
+  it("the layout names the two tiles and, per lane, the tile it takes from and gives to", () => {
+    // Each list is lane 0's dx, dy then lane 1's dx, dy.
+    const want = [
+      // rot 0 faces +x: its right is +y
+      { tiles: [0, 0, 0, 1], ins: [-1, 0, -1, 1], outs: [1, 0, 1, 1] },
+      // rot 1 faces +y: its right is -x
+      { tiles: [0, 0, -1, 0], ins: [0, -1, -1, -1], outs: [0, 1, -1, 1] },
+      // rot 2 faces -x: its right is -y
+      { tiles: [0, 0, 0, -1], ins: [1, 0, 1, -1], outs: [-1, 0, -1, -1] },
+      // rot 3 faces -y: its right is +x
+      { tiles: [0, 0, 1, 0], ins: [0, 1, 1, 1], outs: [0, -1, 1, -1] },
+    ];
+    const lanes = (p: number[]) => [
+      { dx: p[0], dy: p[1] },
+      { dx: p[2], dy: p[3] },
+    ];
+    for (const rot of [0, 1, 2, 3] as const) {
+      const layout = splitterLayout(rot);
+      const w = want[rot] as (typeof want)[number];
+      expect(layout.tiles).toEqual(lanes(w.tiles));
+      expect(layout.lanes.map((l) => l.tile)).toEqual(lanes(w.tiles));
+      expect(layout.lanes.map((l) => l.in)).toEqual(lanes(w.ins));
+      expect(layout.lanes.map((l) => l.out)).toEqual(lanes(w.outs));
+      expect(layout.flow).toEqual(DIRS[rot]);
     }
-    expect(recorded((c) => drawNode(c, "splitter", 0))).not.toBe(
-      recorded((c) => drawNode(c, "combiner", 0)),
-    );
+  });
+
+  it("the items inside come with their lane and how far along they are", () => {
+    expect(insideItems([])).toEqual([]);
+    expect(
+      insideItems([
+        ["coal", NODE_TICKS],
+        ["stone", NODE_TICKS / 2],
+      ]),
+    ).toEqual([
+      { item: "coal", lane: 0, progress: 1 },
+      { item: "stone", lane: 1, progress: 0.5 },
+    ]);
+    expect(insideItems([["coal", -3]])[0]?.progress).toBe(0); // never behind its back edge
   });
 });
 

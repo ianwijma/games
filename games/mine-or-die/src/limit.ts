@@ -16,6 +16,7 @@ import {
   BELT_TICKS_PER_TILE,
   DAY_MINUTES_MAX,
   MONEY_MAX,
+  SPLITTER_SLOTS,
   TICK_RATE,
   TUNING,
   ticksOf,
@@ -160,7 +161,7 @@ function wideChunks(game: State, extra: readonly Add[]): Record<string, ChunkDel
     by: WIDE_ID,
   });
   // `beltCap` items packed against the end of the tile: the most two-digit positions a tile can hold,
-  // and a turn `r` (a belt with feeders, a splitter, a combiner).
+  // and a turn `r` (a belt with feeders, a splitter).
   const belt = (): BeltTile => ({
     q: Array.from({ length: TUNING.beltCap }, (_, j) => [
       LONGEST_ITEM,
@@ -168,10 +169,14 @@ function wideChunks(game: State, extra: readonly Add[]): Record<string, ChunkDel
     ]) as BeltTile["q"],
     r: 2,
   });
-  // A splitter's or combiner's one item, as far along as it gets, and its turn.
+  // A splitter's items (every slot full, as far along as they get) and its two turns.
   const split = (): BeltTile => ({
-    q: [[LONGEST_ITEM, BELT_TICKS_PER_TILE]],
+    q: Array.from({ length: SPLITTER_SLOTS }, () => [
+      LONGEST_ITEM,
+      BELT_TICKS_PER_TILE,
+    ]) as BeltTile["q"],
     r: 1,
+    ri: 1,
   });
   // An arm at its widest: an item in hand, the last phase and a full swing.
   const arm = (): ArmState => ({ i: LONGEST_ITEM, p: 3, t: TUNING.armSwingTicks });

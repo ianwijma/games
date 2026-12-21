@@ -41,8 +41,7 @@ const WORTH: Record<ItemId, number> = {
   "copper-ore": 1,
   stone: 1,
   sapling: 1,
-  splitter: 9,
-  combiner: 9,
+  splitter: 16,
   arm: 8,
 };
 
