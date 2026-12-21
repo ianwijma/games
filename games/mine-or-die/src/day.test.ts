@@ -537,7 +537,7 @@ describe("place and remove", () => {
       rot: 0,
       by: "p0",
     });
-    expect(rig.beltAt(C - 6, C + 4)).toEqual({ q: [], t: 0 });
+    expect(rig.beltAt(C - 6, C + 4)).toEqual({ q: [] });
     expect(events.map((e) => e.t)).toEqual(["inv", "build"]);
     expect(rig.state.nextId).toBe(2);
   });

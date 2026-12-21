@@ -6,21 +6,11 @@
  * into the pit, then takes from the belt behind it, the one on its left and the one on its right
  * (in that order), then from a mine that outputs onto it, while it has room.
  */
+import { canEnter, enter, linkBelts, stepBelts } from "./beltflow";
 import { sellStack } from "./day";
 import { takeOre } from "./edit";
-import type { ItemId } from "./items";
-import { DIRS } from "./move";
 import { TICK_RATE, TUNING } from "./tuning";
-import type {
-  BeltTile,
-  Building,
-  Event,
-  MineState,
-  MineStatus,
-  Rot,
-  Scratch,
-  State,
-} from "./types";
+import type { BeltTile, Building, Event, MineState, MineStatus, Scratch, State } from "./types";
 import { isPit, tileAt } from "./world";
 
 const MINE_TICKS = TUNING.mineSecondsPerOre * TICK_RATE;
@@ -107,25 +97,6 @@ function collect(state: State): { belts: BeltRef[]; mines: MineRef[] } {
   return { belts, mines };
 }
 
-const total = (t: BeltTile): number => t.q.reduce((n, [, c]) => n + c, 0);
-const eligible = (t: BeltTile): boolean => t.q.length > 0 && t.t >= TUNING.beltTicksPerItem;
-
-function popFront(t: BeltTile): ItemId {
-  const run = t.q[0] as [ItemId, number];
-  const item = run[0];
-  run[1] -= 1;
-  if (run[1] <= 0) t.q.shift();
-  t.t = 0;
-  return item;
-}
-
-function pushBack(t: BeltTile, item: ItemId): void {
-  if (t.q.length === 0) t.t = 0; // a new front item has not moved yet
-  const last = t.q[t.q.length - 1];
-  if (last && last[0] === item) last[1] += 1;
-  else t.q.push([item, 1]);
-}
-
 /** The ore tile under a mine with the most left, the first of equals. */
 function fullestOre(state: State, b: Building): { x: number; y: number } | null {
   let best: { x: number; y: number } | null = null;
@@ -187,12 +158,8 @@ export function stepFactory(
   const side = state.settings.side;
   const at = (x: number, y: number): number => y * side + x;
 
-  for (const r of belts)
-    if (r.belt.q.length > 0) r.belt.t = Math.min(TUNING.beltTicksPerItem, r.belt.t + 1);
   for (const m of mines) advanceMine(state, m, emit);
 
-  const byTile = new Map<number, BeltRef>();
-  for (const r of belts) byTile.set(at(r.b.x, r.b.y), r);
   const mineInto = new Map<number, MineRef[]>();
   for (const m of mines) {
     const o = outputTile(m.b);
@@ -202,51 +169,40 @@ export function stepFactory(
     mineInto.set(at(o.x, o.y), list);
   }
 
-  const feeder = (x: number, y: number, rot: Rot): BeltRef | undefined => {
-    if (x < 0 || y < 0 || x >= side || y >= side) return undefined;
-    const f = byTile.get(at(x, y));
-    return f && f.b.rot === rot ? f : undefined;
-  };
+  // Items advance, then each tile in order sells, pulls from its feeders and takes a mine's output.
+  const graph = linkBelts(
+    belts.map((r) => ({ x: r.b.x, y: r.b.y, rot: r.b.rot, q: r.belt.q })),
+    side,
+    (x, y) => isPit(state, x, y),
+  );
+  stepBelts(
+    graph,
+    (item) => sellStack(state, { item, n: 1 }),
+    (n) => {
+      const d = belts[n] as BeltRef;
+      // A mine's output counts as a feeder after the belts, unless this belt faces back at it.
+      for (const m of mineInto.get(at(d.b.x, d.b.y)) ?? []) {
+        if (m.mine.held === null || !canEnter(d.belt.q)) continue;
+        if (d.b.rot === (m.b.rot + 2) % 4) continue;
+        enter(d.belt.q, m.mine.held);
+        m.mine.held = null;
+      }
+    },
+  );
 
-  for (const d of belts) {
-    const rot = d.b.rot;
-    const [dx, dy] = DIRS[rot] as readonly [number, number];
-    const here = d.belt;
-    // Into the pit: the front item is sold when its turn comes.
-    if (isPit(state, d.b.x + dx, d.b.y + dy) && eligible(here)) {
-      sellStack(state, { item: popFront(here), n: 1 });
-    }
-    // Feeders in order: straight behind, left, right (looking along the tile).
-    const behind = feeder(d.b.x - dx, d.b.y - dy, rot);
-    const left = feeder(d.b.x + dy, d.b.y - dx, ((rot + 1) % 4) as Rot);
-    const right = feeder(d.b.x - dy, d.b.y + dx, ((rot + 3) % 4) as Rot);
-    for (const f of [behind, left, right]) {
-      if (!f || total(here) >= TUNING.beltCap || !eligible(f.belt)) continue;
-      pushBack(here, popFront(f.belt));
-    }
-    // A mine's output counts as a feeder after the belts, unless this belt faces back at it.
-    for (const m of mineInto.get(at(d.b.x, d.b.y)) ?? []) {
-      if (m.mine.held === null || total(here) >= TUNING.beltCap) continue;
-      if (rot === (m.b.rot + 2) % 4) continue;
-      pushBack(here, m.mine.held);
-      m.mine.held = null;
-    }
-  }
-
+  // A picture is sent when the tile's items (their kinds, in order) change, at most every half
+  // second per tile; it carries every item and its place on the tile, and the guest glides them on.
   // Every picture is also sent again about every `PICTURE_REFRESH_TICKS`, one tile at a time
   // (staggered by its place in the order), so a guest that reloaded and holds a picture the host
   // never changes again is put right. The host cannot tell when a guest joins.
   belts.forEach((r, n) => {
-    const front = r.belt.q[0];
-    const item = front ? front[0] : null;
-    const moving = !eligible(r.belt);
-    const sig = `${item ?? ""}|${moving ? 1 : 0}`;
+    const sig = r.belt.q.map((e) => e[0]).join(",");
     const last = scratch.belts.get(r.id);
-    const same = (last ? last.sig : "|1") === sig;
+    const same = (last ? last.sig : "") === sig;
     if (same && (n + tick) % PICTURE_REFRESH_TICKS !== 0) return;
     if (!same && last && tick - last.tick < BELT_EVENT_TICKS) return;
     scratch.belts.set(r.id, { tick, sig });
-    emit({ t: "belt", k: r.key, i: r.index, item, moving });
+    emit({ t: "belt", k: r.key, i: r.index, q: r.belt.q.map((e) => [e[0], e[1]]) });
   });
   mines.forEach((m, n) => {
     const status = statusOf(state, m);

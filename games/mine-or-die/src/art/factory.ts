@@ -258,6 +258,36 @@ function beltGeo(dir: number, from: number | null): BeltGeo {
   };
 }
 
+/**
+ * Where an item `u` of the way along a belt tile is, in tile units from the tile's north corner,
+ * written into `out`: the lane's middle, straight on a straight belt and round the same arc as the
+ * belt's surface on a turn. `u` 0 is the edge it comes in at, 1 the edge it leaves by; below 0 it
+ * is still on the feeding belt, along that belt's way. Allocates nothing.
+ */
+export function beltPoint(
+  dir: number,
+  from: number | null,
+  u: number,
+  out: [number, number],
+): void {
+  const dv = DIR[dir] as readonly [number, number];
+  if (from === null || from === dir) {
+    out[0] = 0.5 + dv[0] * (u - 0.5);
+    out[1] = 0.5 + dv[1] * (u - 0.5);
+    return;
+  }
+  const a = DIR[from] as readonly [number, number];
+  if (u < 0) {
+    out[0] = 0.5 - a[0] / 2 + a[0] * u;
+    out[1] = 0.5 - a[1] / 2 + a[1] * u;
+    return;
+  }
+  const th = (Math.min(1, u) * Math.PI) / 2;
+  const r = 0.5;
+  out[0] = 0.5 - a[0] / 2 + dv[0] / 2 + r * (-dv[0] * Math.cos(th) + a[0] * Math.sin(th));
+  out[1] = 0.5 - a[1] / 2 + dv[1] / 2 + r * (-dv[1] * Math.cos(th) + a[1] * Math.sin(th));
+}
+
 const lift = (pts: readonly Pt[], z: number): Pt[] => pts.map((q) => P(q[0], q[1], z));
 
 /** The belt's dark bed. Draw the beds of all belts, then their tops, so neighbours join cleanly. */

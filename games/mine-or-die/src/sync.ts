@@ -63,6 +63,7 @@ export function setupRound(ctx: RealtimeSetup<Config>): State {
     names: Object.fromEntries(players.map((p) => [p.id, p.name])),
     finished: false,
     nextId: 1,
+    votes: [],
   };
   players.forEach((p, seat) => {
     const at = spawnOf(side, seat);
@@ -114,6 +115,7 @@ export function snapshotOf(state: State): Snapshot {
     day: state.day,
     phase: state.phase,
     left: secondsLeft(state),
+    votes: state.votes.length,
   };
 }
 
@@ -168,6 +170,9 @@ export function applyEventTo(state: State, event: Event): void {
       return;
     case "day":
       applyDay(state, event);
+      return;
+    case "votes":
+      state.votes = [...event.votes];
       return;
     case "belt":
     case "mine":

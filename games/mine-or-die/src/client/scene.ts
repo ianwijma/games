@@ -2,25 +2,22 @@
  * Reading the buildings out of the round for drawing: which are on screen, which way a belt's
  * surface turns, and what a belt or mine looks like right now. Pure; the renderer calls it.
  */
-import type { ItemId } from "../items";
 import { DIRS } from "../move";
-import { TUNING, WORLD } from "../tuning";
+import { WORLD } from "../tuning";
 import type { Building, MineStatus, Rot } from "../types";
 import { buildingOrigin, type WorldView } from "../world";
+import { BeltSim } from "./beltsim";
 
-/** What one belt tile looks like: its front item and whether it moves or is backed up. */
-export interface BeltPicture {
-  item: ItemId | null;
-  moving: boolean;
-}
-
-/** Host events keep these current on every device (`belt` and `mine` events). Keyed "chunk:index". */
+/**
+ * Host events keep these current on every device (`belt` and `mine` events). The belts are a
+ * simulation that glides the items between events; mines are keyed "chunk:index".
+ */
 export interface Pictures {
-  belts: ReadonlyMap<string, BeltPicture>;
+  belts: BeltSim;
   mines: ReadonlyMap<string, MineStatus>;
 }
 
-export const NO_PICTURES: Pictures = { belts: new Map(), mines: new Map() };
+export const NO_PICTURES: Pictures = { belts: new BeltSim(), mines: new Map() };
 
 /** The key a picture is stored under. */
 export const pictureKey = (k: string, i: number): string => `${k}:${i}`;
@@ -71,18 +68,4 @@ export function beltFrom(world: WorldView, b: Building): Rot | null {
   const right = belt(world, b.x - dy, b.y + dx);
   if (right && right.rot === (((rot + 3) % 4) as Rot)) return right.rot;
   return null;
-}
-
-/** The picture of a belt tile: from the host's events, else the contents the copy holds. */
-export function beltPicture(
-  world: WorldView,
-  pics: Pictures,
-  k: string,
-  i: number,
-): BeltPicture | null {
-  const seen = pics.belts.get(pictureKey(k, i));
-  if (seen) return seen;
-  const tile = world.chunks[k]?.belt?.[i];
-  const front = tile?.q[0];
-  return front ? { item: front[0], moving: tile.t < TUNING.beltTicksPerItem } : null;
 }

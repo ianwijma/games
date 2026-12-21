@@ -16,6 +16,7 @@ import { GameOver, useHideChat } from "@games/react";
 import type { RealtimeBoardProps } from "@games/realtime";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { sharedSprites } from "./art/shared";
+import { BeltSim } from "./client/beltsim";
 import {
   type BuildState,
   buildingKind,
@@ -61,7 +62,7 @@ import { type Mine, mineChanged, mineOf, readMine, readPlayers } from "./client/
 import { actionFor, pickAt } from "./client/pick";
 import { addSeatGains, liveSeatPopups, POPUP_LIFE_MS, type SeatPopups } from "./client/pickup";
 import { createRenderer, type Extras, type GhostDraw } from "./client/render";
-import { type BeltPicture, beltPicture, type Pictures, pictureKey } from "./client/scene";
+import { type Pictures, pictureKey } from "./client/scene";
 import {
   HOTBAR,
   INITIAL_UI,
@@ -75,6 +76,7 @@ import {
 } from "./client/slots";
 import { tagLifts } from "./client/tags";
 import { Hotbar, InventoryButton, Note, Pickups, Sheet, SlotTip, useBlurOnOpen } from "./client/Ui";
+import { WorldSettings } from "./client/WorldSettings";
 import { secondsLeft } from "./day";
 import { footprint } from "./factory";
 import { pitCentre } from "./gen";
@@ -82,7 +84,6 @@ import { canTake } from "./inventory";
 import type { ItemId } from "./items";
 import { M } from "./messages";
 import { seatColour } from "./palette";
-import { TUNING } from "./tuning";
 import type {
   Action,
   Building,
@@ -103,6 +104,9 @@ const NOTE_MS = 2600;
 /** How long the price slip stays at a day's start (Defaults). */
 const SLIP_MS = 5000;
 
+/** Stands in for the price list before the round's state is known. */
+const NO_PRICES: State["prices"] = {};
+
 const enabledOf = (p: BoardProps): boolean => p.view.inputEnabled && p.view.seat !== null;
 
 /** What the build buttons show; the loop updates it only when it changes. */
@@ -121,12 +125,14 @@ interface Removal {
   lost: boolean;
 }
 
-const hudOf = (state: State): HudState => ({
+const hudOf = (state: State, me: string | undefined): HudState => ({
   money: state.money,
   earned: state.earned,
   quota: state.quota,
   day: state.day,
   left: secondsLeft(state),
+  votes: state.votes.length,
+  voted: me !== undefined && state.votes.includes(me),
 });
 
 const sameHud = (a: HudState, b: HudState): boolean =>
@@ -134,7 +140,9 @@ const sameHud = (a: HudState, b: HudState): boolean =>
   a.earned === b.earned &&
   a.quota === b.quota &&
   a.day === b.day &&
-  a.left === b.left;
+  a.left === b.left &&
+  a.votes === b.votes &&
+  a.voted === b.voted;
 
 export function Board(props: BoardProps) {
   const { view, players } = props;
@@ -234,7 +242,9 @@ export function Board(props: BoardProps) {
 
   const state = view.game?.game ?? null;
   const phase = state?.phase ?? "day";
-  const [hud, setHudState] = useState<HudState | null>(() => (state ? hudOf(state) : null));
+  const [hud, setHudState] = useState<HudState | null>(() =>
+    state ? hudOf(state, view.seat === null ? undefined : view.game?.seats[view.seat]) : null,
+  );
   const hudRef = useRef(hud);
   const setHud = useCallback((next: HudState) => {
     hudRef.current = next;
@@ -344,19 +354,15 @@ export function Board(props: BoardProps) {
     const stacks: { item: ItemId; n: number }[] = [{ item: b.kind, n: 1 }];
     if (b.kind === "belt") {
       const at = locate(b.x, b.y);
-      const q = world.chunks[at.key]?.belt?.[at.index]?.q;
-      if (q) for (const [item, n] of q) stacks.push({ item, n });
-      else {
-        // A guest knows only the front item: assume the tile is full of it.
-        const pic = beltPicture(world, pics, at.key, at.index);
-        if (pic?.item) stacks.push({ item: pic.item, n: TUNING.beltCap });
-      }
+      // The host knows the items; a guest has the copy its belt simulation keeps (one entry per item).
+      const q = world.chunks[at.key]?.belt?.[at.index]?.q ?? pics.belts.tile(at.key, at.index);
+      for (const [item] of q ?? []) stacks.push({ item, n: 1 });
     }
     return !canTake(inv, stacks);
   }, []);
 
-  const picsRef = useRef<{ belts: Map<string, BeltPicture>; mines: Map<string, MineStatus> }>({
-    belts: new Map(),
+  const picsRef = useRef<{ belts: BeltSim; mines: Map<string, MineStatus> }>({
+    belts: new BeltSim(),
     mines: new Map(),
   });
 
@@ -400,6 +406,16 @@ export function Board(props: BoardProps) {
   );
   const onCancelAll = useCallback(() => run({ type: "cancelCraft" }), [run]);
   const closeMenu = useCallback(() => setMenuOpen(false), []);
+  // The world settings dialog (owner): opening it closes the menu; a day end closes it too.
+  const [worldOpen, setWorldOpen] = useState(false);
+  const openWorld = useCallback(() => {
+    setMenuOpen(false);
+    setWorldOpen(true);
+  }, []);
+  const closeWorld = useCallback(() => setWorldOpen(false), []);
+  useEffect(() => {
+    if (phase !== "day") setWorldOpen(false);
+  }, [phase]);
   const toggleMenu = useCallback(() => setMenuOpen((open) => !open), []);
   const closeRemoval = useCallback(() => setRemoval(null), []);
   const closeSlip = useCallback(() => setSlip(false), []);
@@ -455,7 +471,7 @@ export function Board(props: BoardProps) {
   const sheetShown = ui.open && mine !== null;
   // Between days the day-end sequence owns the screen (its report mounts the chat inline): the
   // floating button would sit over the player list. The remove confirm's buttons reach the edge.
-  useHideChat(sheetShown || menuOpen || phase !== "day" || removal !== null);
+  useHideChat(sheetShown || menuOpen || worldOpen || phase !== "day" || removal !== null);
   // Opening the sheet closes the on-screen keyboard.
   useBlurOnOpen(sheetShown);
 
@@ -708,7 +724,7 @@ export function Board(props: BoardProps) {
         // A new round or a restored game: the camera jumps, and the runtime forgot what we held.
         camReady = false;
         sent = { x: 0, y: 0 };
-        pics.belts.clear();
+        pics.belts.reset();
         pics.mines.clear();
         pendingRef.current = [];
         sendControls();
@@ -723,11 +739,12 @@ export function Board(props: BoardProps) {
         const ev = fe.event;
         if (ev.t === "note" && ev.p === myId) api.current.showNote(ev.text);
         else if (ev.t === "full" && ev.player === myId) api.current.showNote(M.full);
-        else if (ev.t === "belt") pics.belts.set(pictureKey(ev.k, ev.i), ev);
+        else if (ev.t === "belt") pics.belts.apply(ev.k, ev.i, ev.q);
         else if (ev.t === "mine") pics.mines.set(pictureKey(ev.k, ev.i), ev.status);
+        else if (ev.t === "build") pics.belts.invalidate();
         else if (ev.t === "destroy") {
           const at = locate(ev.x, ev.y);
-          pics.belts.delete(pictureKey(at.key, at.index));
+          pics.belts.invalidate();
           pics.mines.delete(pictureKey(at.key, at.index));
         } else if (ev.t === "gain" && !frame.restored) {
           // Every player's gain, yours too, so it is shown once; not for a head that is off screen.
@@ -746,8 +763,10 @@ export function Board(props: BoardProps) {
             quota: snap.quota,
             day: snap.day,
             left: snap.left,
+            votes: snap.votes,
+            voted: myId !== undefined && world.votes.includes(myId),
           }
-        : hudOf(world);
+        : hudOf(world, myId);
       const shownHud = hudRef.current;
       if (!shownHud || !sameHud(shownHud, nextHud)) api.current.setHud(nextHud);
 
@@ -818,6 +837,7 @@ export function Board(props: BoardProps) {
         api.current.setBuildUi(nextBuild);
       }
 
+      pics.belts.advance(now, game.game); // the items glide on between the host's pictures
       const extras: Extras = {
         pictures,
         ghosts,
@@ -906,15 +926,27 @@ export function Board(props: BoardProps) {
         <div ref={knobRef} className="mod-knob" />
       </div>
       {dayOn && hud && <Hud hud={hud} menuOpen={menuOpen} onMenu={toggleMenu} />}
-      {dayOn && menuOpen && state && (
+      {dayOn && menuOpen && state && hud && (
         <Menu
           game={state}
+          hud={hud}
           kept={props.kept}
           colours={colours}
           me={me}
           isOwner={props.isOwner}
-          onDayLength={(minutes) => run({ type: "setDayLength", minutes })}
+          onVote={(on) => run({ type: "voteEndDay", on })}
+          onWorldSettings={openWorld}
           onClose={closeMenu}
+        />
+      )}
+      {dayOn && worldOpen && props.isOwner && state && (
+        <WorldSettings
+          values={{ dayMinutes: state.nextDayMinutes }}
+          onSave={(values) => {
+            run({ type: "setDayLength", minutes: values.dayMinutes });
+            closeWorld();
+          }}
+          onClose={closeWorld}
         />
       )}
       {dayOn && slip && state && !menuOpen && (
@@ -950,6 +982,7 @@ export function Board(props: BoardProps) {
         {sheetShown && mine && (
           <Sheet
             mine={mine}
+            prices={state?.prices ?? NO_PRICES}
             ui={ui}
             onSlot={tapSlot}
             onTab={onTab}
@@ -961,7 +994,12 @@ export function Board(props: BoardProps) {
       </div>
       <Hotbar inv={mine?.inv ?? []} ui={ui} onTap={tapSlot} />
       {tip && mine && (tip.index < HOTBAR || (sheetShown && ui.tab === "items")) && (
-        <SlotTip index={tip.index} slot={mine.inv[tip.index] ?? null} stamp={tip.stamp} />
+        <SlotTip
+          index={tip.index}
+          slot={mine.inv[tip.index] ?? null}
+          stamp={tip.stamp}
+          prices={state?.prices ?? NO_PRICES}
+        />
       )}
       {!dayOn && !ended && state && me && (
         <DayEnd

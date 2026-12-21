@@ -87,7 +87,7 @@ export function place(
   if (kind === "belt") {
     const belts = delta.belt ?? {};
     delta.belt = belts;
-    belts[origin.index] = { q: [], t: 0 };
+    belts[origin.index] = { q: [] };
   } else {
     const mines = delta.mine ?? {};
     delta.mine = mines;
@@ -123,7 +123,7 @@ export function remove(
   const delta = state.chunks[key];
   addItem(p.inv, b.kind, 1);
   // What a belt holds goes into the inventory as far as it fits; the rest is lost.
-  for (const [item, n] of delta?.belt?.[index]?.q ?? []) addItem(p.inv, item, n);
+  for (const [item] of delta?.belt?.[index]?.q ?? []) addItem(p.inv, item, 1);
   if (delta) {
     delete delta.b?.[index];
     delete delta.belt?.[index];

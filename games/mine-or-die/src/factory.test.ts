@@ -4,7 +4,7 @@ import { outputTile, PICTURE_REFRESH_TICKS } from "./factory";
 import { pitCentre } from "./gen";
 import { countItem } from "./inventory";
 import { createRig, type Rig } from "./testing";
-import { MONEY_MAX, TUNING } from "./tuning";
+import { BELT_GAP, BELT_TICKS_PER_TILE, MONEY_MAX, TICK_RATE, TUNING } from "./tuning";
 import type { Rot } from "./types";
 import { locate, tileAt } from "./world";
 
@@ -15,8 +15,8 @@ function must<T>(v: T | undefined | null): T {
   return v;
 }
 
-const sum = (rig: Rig, x: number, y: number): number =>
-  (rig.beltAt(x, y)?.q ?? []).reduce((n, [, c]) => n + c, 0);
+/** How many items are on the belt tile. */
+const sum = (rig: Rig, x: number, y: number): number => (rig.beltAt(x, y)?.q ?? []).length;
 
 /** Eight belts in a row along y = C, pointing +x, the last one into the pit. */
 function lineIntoPit(rig: Rig, length = 8): { x: number; y: number }[] {
@@ -40,7 +40,7 @@ describe("mine", () => {
     rig.run(per - 1);
     expect(sum(rig, out.x, out.y)).toBe(0);
     rig.run(1);
-    expect(rig.beltAt(out.x, out.y)?.q).toEqual([["iron-ore", 1]]);
+    expect(rig.beltAt(out.x, out.y)?.q).toEqual([["iron-ore", 0]]); // at the start of the tile
     rig.run(per * 9);
     let items = 0;
     for (let i = 0; i < 12; i++) items += sum(rig, out.x + i, out.y);
@@ -93,7 +93,7 @@ describe("mine", () => {
     for (const e of said) expect(e).toEqual({ t: "mine", k: key, i: index, status: "waiting" });
     rig.put("belt", out.x, out.y, 0);
     rig.run(1);
-    expect(rig.beltAt(out.x, out.y)?.q).toEqual([["iron-ore", 1]]);
+    expect(rig.beltAt(out.x, out.y)?.q).toEqual([["iron-ore", 0]]);
     expect(rig.state.chunks[key]?.mine?.[index]?.held).toBeNull();
   });
 
@@ -191,13 +191,96 @@ describe("mine", () => {
   });
 });
 
+describe("belt speed (d159)", () => {
+  it("one number drives it: a tile takes 16 ticks, a gap is 4 ticks, both whole", () => {
+    expect(TUNING.beltTilesPerSec).toBe(1.875);
+    expect(BELT_TICKS_PER_TILE).toBe(TICK_RATE / TUNING.beltTilesPerSec);
+    expect(Number.isInteger(BELT_TICKS_PER_TILE)).toBe(true);
+    expect(BELT_TICKS_PER_TILE).toBe(16);
+    expect(BELT_GAP).toBe(BELT_TICKS_PER_TILE / TUNING.beltCap);
+    expect(Number.isInteger(BELT_GAP)).toBe(true);
+    expect(BELT_GAP).toBe(4);
+  });
+
+  it("an item and a carried player cover the same distance in the same ticks", () => {
+    const rig = createRig(1);
+    const y = C + 6;
+    for (let i = 0; i < 8; i++) rig.put("belt", C + 4 + i, y, 0);
+    rig.fill(C + 4, y, [["coal", 1]], 0); // at the start of the first tile
+    rig.place(0, C + 4, y + 0.5); // and so is the player: on the same edge
+    const x0 = must(rig.state.players.p0).x;
+    const stand = { x: 0, y: 0 };
+    rig.run(48, [stand]); // 3 tiles
+    expect(must(rig.state.players.p0).x - x0).toBe(3);
+    expect(rig.beltAt(C + 7, y)?.q).toEqual([["coal", 0]]); // 3 tiles on, at the start of the 4th
+    expect(sum(rig, C + 6, y)).toBe(0);
+    rig.run(8);
+    expect(must(rig.state.players.p0).x - x0).toBe(3.5);
+    expect(rig.beltAt(C + 7, y)?.q).toEqual([["coal", 8]]); // half a tile more, both
+  });
+
+  it("a lone item on a free line moves one tile every 16 ticks, never faster", () => {
+    const rig = createRig(1);
+    for (let i = 0; i < 6; i++) rig.put("belt", C + 4 + i, C + 6, 0);
+    rig.fill(C + 4, C + 6, [["coal", 1]], 0);
+    for (let tile = 1; tile <= 4; tile++) {
+      rig.run(16);
+      expect(rig.beltAt(C + 4 + tile, C + 6)?.q).toEqual([["coal", 0]]);
+    }
+  });
+
+  it("keeps the gap and the cap: at most 4 items a tile, 4 ticks apart, however they pile up", () => {
+    const rig = createRig(1);
+    const at = must(rig.mineSpot());
+    rig.put("mine", at.x, at.y, 0);
+    const out = outputTile({ id: 0, kind: "mine", x: at.x, y: at.y, rot: 0, by: "p0" });
+    for (let i = 0; i < 3; i++) rig.put("belt", out.x + i, out.y, 0);
+    // A side belt feeding the middle tile as well, to crowd it.
+    rig.put("belt", out.x + 1, out.y - 1, 1);
+    for (let n = 0; n < 1500; n++) {
+      if (n % 10 === 0) rig.fill(out.x + 1, out.y - 1, [["coal", 1]]);
+      rig.step();
+      for (let i = 0; i < 3; i++) {
+        const q = rig.beltAt(out.x + i, out.y)?.q ?? [];
+        expect(q.length).toBeLessThanOrEqual(TUNING.beltCap);
+        for (let j = 0; j < q.length; j++) {
+          const pos = (q[j] as [string, number])[1];
+          expect(pos).toBeGreaterThanOrEqual(0);
+          expect(pos).toBeLessThanOrEqual(BELT_TICKS_PER_TILE);
+          if (j > 0)
+            expect((q[j - 1] as [string, number])[1] - pos).toBeGreaterThanOrEqual(BELT_GAP);
+        }
+      }
+    }
+  });
+
+  it("a long line delivers 7.5 items a second into the pit, no faster and no slower", () => {
+    const rig = createRig(1);
+    const line = lineIntoPit(rig, 8);
+    for (const t of line) rig.fill(t.x, t.y, [["iron-ore", TUNING.beltCap]]);
+    const sold: number[] = [];
+    let money = 0;
+    for (let tick = 1; tick <= 200; tick++) {
+      rig.step();
+      if (rig.state.money > money) sold.push(tick);
+      money = rig.state.money;
+    }
+    expect(sold).toHaveLength(32); // every item of the 8 full tiles
+    expect(rig.state.money).toBe(32 * 100);
+    for (let i = 1; i < sold.length; i++) {
+      expect((sold[i] as number) - (sold[i - 1] as number)).toBe(BELT_GAP); // 4 ticks: 7.5 a second
+    }
+  });
+});
+
 describe("belt", () => {
   it("carries 7.5 items a second into the pit", () => {
     const rig = createRig(1);
     const line = lineIntoPit(rig);
     for (const t of line) rig.fill(t.x, t.y, [["iron-ore", TUNING.beltCap]]);
     rig.run(120);
-    expect(rig.state.money).toBe(30 * 100); // 30 items in 4 seconds
+    // 32 items wait; the first is sold in tick 1, then one every 4 ticks (the 30th in tick 117).
+    expect(rig.state.money).toBe(30 * 100);
     expect(rig.state.earned).toBe(30 * 100);
   });
 
@@ -216,19 +299,30 @@ describe("belt", () => {
     expect(items).toBe(3 * TUNING.beltCap);
     const { key, index } = locate(at.x, at.y);
     expect(rig.state.chunks[key]?.mine?.[index]?.held).toBe("iron-ore"); // one more is waiting
-    // The picture says so: the last tile is backed up.
-    const last = rig.events.filter((e) => e.t === "belt").at(-1);
-    expect(last).toMatchObject({ t: "belt", item: "iron-ore", moving: false });
+    // The picture says so: the last tile is backed up, every item at its place against the end.
+    const lastTile = locate(out.x + 2, out.y);
+    const last = rig.events
+      .filter((e) => e.t === "belt" && e.k === lastTile.key && e.i === lastTile.index)
+      .at(-1);
+    expect(last).toMatchObject({
+      t: "belt",
+      q: [
+        ["iron-ore", 16],
+        ["iron-ore", 12],
+        ["iron-ore", 8],
+        ["iron-ore", 4],
+      ],
+    });
   });
 
   it("an item moves one tile at most in a tick", () => {
     const rig = createRig(1);
     for (let i = 0; i < 5; i++) rig.put("belt", C + 4 + i, C + 6, 0);
-    rig.fill(C + 4, C + 6, [["coal", 1]], TUNING.beltTicksPerItem);
+    rig.fill(C + 4, C + 6, [["coal", 1]]); // at the end of the first tile
     rig.step();
     expect(sum(rig, C + 5, C + 6)).toBe(1);
     expect(sum(rig, C + 6, C + 6)).toBe(0);
-    rig.run(TUNING.beltTicksPerItem - 1);
+    rig.run(BELT_TICKS_PER_TILE - 1);
     expect(sum(rig, C + 6, C + 6)).toBe(0);
     rig.step();
     expect(sum(rig, C + 6, C + 6)).toBe(1);
@@ -239,17 +333,17 @@ describe("belt", () => {
     // Down the row y = C+6 to x = C+8, then up (-y) along x = C+8: a turn.
     for (let x = C + 4; x <= C + 7; x++) rig.put("belt", x, C + 6, 0);
     for (let y = C + 6; y >= C + 3; y--) rig.put("belt", C + 8, y, 3);
-    rig.fill(C + 4, C + 6, [["coal", 1]], TUNING.beltTicksPerItem);
+    rig.fill(C + 4, C + 6, [["coal", 1]]);
     rig.run(200);
     expect(sum(rig, C + 8, C + 3)).toBe(1); // came round the corner to the end
-    expect(rig.beltAt(C + 8, C + 3)?.q).toEqual([["coal", 1]]);
+    expect(rig.beltAt(C + 8, C + 3)?.q).toEqual([["coal", BELT_TICKS_PER_TILE]]);
   });
 
   it("a belt facing back is not a next tile", () => {
     const rig = createRig(1);
     rig.put("belt", C + 4, C + 6, 0);
     rig.put("belt", C + 5, C + 6, 2); // faces back at the first
-    rig.fill(C + 4, C + 6, [["coal", 1]], TUNING.beltTicksPerItem);
+    rig.fill(C + 4, C + 6, [["coal", 1]]);
     rig.run(60);
     expect(sum(rig, C + 4, C + 6)).toBe(1);
     expect(sum(rig, C + 5, C + 6)).toBe(0);
@@ -264,26 +358,26 @@ describe("belt", () => {
       if (withStraight) rig.put("belt", x - 1, y, 0); // straight behind
       rig.put("belt", x, y - 1, 1); // left of D (looking along +x), points +y into D
       rig.put("belt", x, y + 1, 3); // right of D, points -y into D
-      rig.fill(x, y, [["iron-ore", 3]], 0);
-      if (withStraight) rig.fill(x - 1, y, [["coal", 1]], TUNING.beltTicksPerItem);
-      rig.fill(x, y - 1, [["stone", 1]], TUNING.beltTicksPerItem);
-      rig.fill(x, y + 1, [["wood", 1]], TUNING.beltTicksPerItem);
+      rig.fill(x, y, [["iron-ore", 3]]); // 16, 12, 8: room for one more behind
+      if (withStraight) rig.fill(x - 1, y, [["coal", 1]]);
+      rig.fill(x, y - 1, [["stone", 1]]);
+      rig.fill(x, y + 1, [["wood", 1]]);
       rig.step();
       return { rig, x, y };
     };
+    const full = (item: string) => [
+      ["iron-ore", 16],
+      ["iron-ore", 12],
+      ["iron-ore", 8],
+      [item, 0],
+    ];
     const a = build(true);
-    expect(a.rig.beltAt(a.x, a.y)?.q).toEqual([
-      ["iron-ore", 3],
-      ["coal", 1],
-    ]);
-    expect(a.rig.beltAt(a.x, a.y - 1)?.q).toEqual([["stone", 1]]);
-    expect(a.rig.beltAt(a.x, a.y + 1)?.q).toEqual([["wood", 1]]);
+    expect(a.rig.beltAt(a.x, a.y)?.q).toEqual(full("coal"));
+    expect(a.rig.beltAt(a.x, a.y - 1)?.q).toEqual([["stone", 16]]);
+    expect(a.rig.beltAt(a.x, a.y + 1)?.q).toEqual([["wood", 16]]);
     const b = build(false);
-    expect(b.rig.beltAt(b.x, b.y)?.q).toEqual([
-      ["iron-ore", 3],
-      ["stone", 1],
-    ]);
-    expect(b.rig.beltAt(b.x, b.y + 1)?.q).toEqual([["wood", 1]]);
+    expect(b.rig.beltAt(b.x, b.y)?.q).toEqual(full("stone"));
+    expect(b.rig.beltAt(b.x, b.y + 1)?.q).toEqual([["wood", 16]]);
     // The same state gives the same result byte for byte.
     const c = build(true);
     expect(JSON.stringify(c.rig.state)).toBe(JSON.stringify(a.rig.state));
@@ -296,30 +390,67 @@ describe("belt", () => {
     const out = outputTile(mine);
     rig.put("belt", out.x, out.y, 0);
     rig.put("belt", out.x - 0, out.y - 1, 1); // a side belt into the output tile, from the left
-    rig.fill(out.x, out.y, [["iron-ore", 3]], 0);
-    rig.fill(out.x, out.y - 1, [["stone", 1]], TUNING.beltTicksPerItem);
+    rig.fill(out.x, out.y, [["iron-ore", 3]]);
+    rig.fill(out.x, out.y - 1, [["stone", 1]]);
     const { key, index } = locate(mine.x, mine.y);
     must(rig.state.chunks[key]?.mine?.[index]).held = "coal";
     rig.step();
     expect(rig.beltAt(out.x, out.y)?.q).toEqual([
-      ["iron-ore", 3],
-      ["stone", 1],
+      ["iron-ore", 16],
+      ["iron-ore", 12],
+      ["iron-ore", 8],
+      ["stone", 0],
     ]);
     expect(rig.state.chunks[key]?.mine?.[index]?.held).toBe("coal"); // no room left for it
   });
 
-  it("emits a belt picture at most every half second, and only on change", () => {
+  it("a mine's ore waits while the last item on the output tile is less than a gap in", () => {
+    const rig = createRig(1);
+    const at = must(rig.mineSpot());
+    const mine = rig.put("mine", at.x, at.y, 0);
+    const out = outputTile(mine);
+    rig.put("belt", out.x, out.y, 0);
+    rig.fill(out.x, out.y, [["stone", 1]], 2); // just entered: 2 ticks along
+    const { key, index } = locate(mine.x, mine.y);
+    must(rig.state.chunks[key]?.mine?.[index]).held = "coal";
+    rig.step(); // the stone is at 3
+    expect(rig.state.chunks[key]?.mine?.[index]?.held).toBe("coal");
+    rig.step(); // at 4: the gap is there
+    expect(rig.beltAt(out.x, out.y)?.q).toEqual([
+      ["stone", 4],
+      ["coal", 0],
+    ]);
+  });
+
+  it("sends a picture with every item and its place, at most every half second, only on change", () => {
     const rig = createRig(1);
     rig.put("belt", C + 4, C + 6, 0);
-    rig.fill(C + 4, C + 6, [["coal", 2]], 0);
+    rig.put("belt", C + 5, C + 6, 0); // a dead end
+    rig.fill(C + 4, C + 6, [["coal", 2]]);
+    const count = (x: number) => {
+      const at = locate(x, C + 6);
+      return rig.events.filter((e) => e.t === "belt" && e.k === at.key && e.i === at.index);
+    };
     rig.run(1);
-    expect(rig.events.filter((e) => e.t === "belt")).toHaveLength(1);
-    rig.run(10);
-    expect(rig.events.filter((e) => e.t === "belt")).toHaveLength(1); // dead end: backs up at tick 4
-    rig.run(10);
-    const beltEvents = rig.events.filter((e) => e.t === "belt");
-    expect(beltEvents).toHaveLength(2); // the change to "backed up" waited for the half second
-    expect(beltEvents[1]).toMatchObject({ item: "coal", moving: false });
+    // The first coal crossed to the next tile in tick 1; both tiles say what they hold at once.
+    expect(count(C + 4)).toEqual([expect.objectContaining({ q: [["coal", 12]] })]);
+    expect(count(C + 5)).toEqual([expect.objectContaining({ q: [["coal", 0]] })]);
+    rig.run(13); // tick 14: the second coal crossed in tick 5, but the half second is not over
+    expect(count(C + 4)).toHaveLength(1);
+    expect(count(C + 5)).toHaveLength(1);
+    rig.run(2); // tick 16: sent now, with the places of this tick
+    expect(count(C + 4)).toHaveLength(2);
+    expect(count(C + 5)).toHaveLength(2);
+    expect(count(C + 4)[1]).toMatchObject({ q: [] });
+    expect(count(C + 5)[1]).toMatchObject({
+      q: [
+        ["coal", 15],
+        ["coal", 11],
+      ],
+    });
+    rig.run(60); // nothing changes any more (the refresh is 4 s away)
+    expect(count(C + 4)).toHaveLength(2);
+    expect(count(C + 5)).toHaveLength(2);
   });
 });
 
@@ -347,7 +478,7 @@ describe("pit (d156)", () => {
     const rig = createRig(1);
     const line = lineIntoPit(rig, 1);
     const t = must(line[0]);
-    rig.fill(t.x, t.y, [["iron-plate", 1]], TUNING.beltTicksPerItem);
+    rig.fill(t.x, t.y, [["iron-plate", 1]]);
     rig.step();
     expect(rig.state.money).toBe(400);
     expect(rig.state.earned).toBe(400);
@@ -357,7 +488,7 @@ describe("pit (d156)", () => {
   it("takes an item without a price from a belt and gives 0", () => {
     const rig = createRig(1);
     const t = must(lineIntoPit(rig, 1)[0]);
-    rig.fill(t.x, t.y, [["sapling", 1]], TUNING.beltTicksPerItem);
+    rig.fill(t.x, t.y, [["sapling", 1]]);
     rig.step();
     expect(rig.beltAt(t.x, t.y)?.q).toEqual([]);
     expect(rig.state.money).toBe(0);

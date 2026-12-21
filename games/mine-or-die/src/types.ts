@@ -63,11 +63,13 @@ export interface Building {
   by: PlayerId;
 }
 
-/** A belt tile's contents: run-length queue, front first, total <= `beltCap`. Host truth. */
+/**
+ * A belt tile's contents, front first, one `[item, pos]` per item (at most `beltCap`): `pos` is the
+ * ticks it has travelled on the tile, 0 to `BELT_TICKS_PER_TILE`, each at least `BELT_GAP` behind
+ * the one ahead (d159). Host truth.
+ */
 export interface BeltTile {
   q: [ItemId, number][];
-  /** Ticks since the front item last moved, counting up to `beltTicksPerItem`. */
-  t: number;
 }
 
 /** A mine's progress. Host truth. */
@@ -143,6 +145,8 @@ export interface State {
   finished: boolean;
   /** The id the next building gets. */
   nextId: number;
+  /** The seated players who voted to end the day early, sorted; reset at each day start. */
+  votes: PlayerId[];
 }
 
 /** What a finished day leaves in the host's store (d169, d170). A type alias: it must be JSON. */
@@ -183,6 +187,8 @@ export type Action =
   | { type: "continueDay" }
   /** Owner: the length of the days from the next one on. */
   | { type: "setDayLength"; minutes: number }
+  /** Any player, phase "day", quota met: vote (or take the vote back) to end the day now. */
+  | { type: "voteEndDay"; on: boolean }
   /** Owner, phase "over": the round ends. */
   | { type: "finish" };
 
@@ -224,6 +230,8 @@ export interface Snapshot {
   day: number;
   phase: Phase;
   left: number;
+  /** How many seated players voted to end the day early. */
+  votes: number;
 }
 
 /** What a mine's picture shows. */
@@ -242,8 +250,8 @@ export type Event =
   | { t: "build"; b: Building }
   /** The building with this origin was removed. */
   | { t: "destroy"; x: number; y: number }
-  /** A belt tile's picture: its front item and whether it moves or is backed up. */
-  | { t: "belt"; k: string; i: number; item: ItemId | null; moving: boolean }
+  /** A belt tile's picture: all its items front first, `[item, ticks along the tile]`. */
+  | { t: "belt"; k: string; i: number; q: [ItemId, number][] }
   /** A mine's status. */
   | { t: "mine"; k: string; i: number; status: MineStatus }
   /** A minute was folded into the samples: the money then and the counts of the seated players. */
@@ -265,6 +273,8 @@ export type Event =
     }
   /** A tick-time world-full refusal for one player. Changes no state. */
   | { t: "full"; player: PlayerId }
+  /** Who voted to end the day early (the whole sorted list: at most four ids). */
+  | { t: "votes"; votes: PlayerId[] }
   | { t: "inv"; p: PlayerId; inv: Slot[] }
   | { t: "craft"; p: PlayerId; q: CraftGroup[] }
   /** A work job gave a player these items (ore, or wood and maybe a sapling). Changes no state. */

@@ -59,10 +59,12 @@ export const TUNING = {
   mineSecondsPerOre: 4,
   /** Items one belt tile holds. */
   beltCap: 4,
-  /** A belt tile's front item moves every this many ticks (7.5 items/s at 30 ticks/s). */
-  beltTicksPerItem: 4,
-  /** How fast a belt carries a player, tiles a second (the belt's item speed, d159). */
-  beltCarryTilesPerSec: 1.875,
+  /**
+   * How fast a belt moves an item and carries a player, tiles a second (d159). One number drives
+   * both, so a carried player and an item side by side stay side by side. With `beltCap` items
+   * a tile this is also the throughput: 4 x 1.875 = 7.5 items/s.
+   */
+  beltTilesPerSec: 1.875,
   /** The quota of day 1 and its growth a day by difficulty (d90, d102); x100 money scale (d148). */
   quotaDay1: 10_000,
   quotaGrowth: { easy: 0.1, normal: 0.2, hard: 0.3 },
@@ -77,6 +79,11 @@ export const TUNING = {
   actPerMinuteMax: 9999,
   walkPerMinuteMax: 53_499,
 } as const;
+
+/** Ticks an item (or a carried player) takes to cross one belt tile: 30 / 1.875 = 16. */
+export const BELT_TICKS_PER_TILE = TICK_RATE / TUNING.beltTilesPerSec;
+/** The least ticks between two items on a tile, so `beltCap` of them fill it: 16 / 4 = 4. */
+export const BELT_GAP = BELT_TICKS_PER_TILE / TUNING.beltCap;
 
 /** Money, earned and the quota never pass this; it only bounds how wide a number can be. */
 export const MONEY_MAX = Number.MAX_SAFE_INTEGER;
@@ -93,7 +100,7 @@ export const PIT_VALUES = {
   wood: 100,
   plank: 200,
   "iron-plate": 400,
-  gear: 1000,
+  gear: 500,
 } as const;
 
 export const WORLD = {

@@ -9,6 +9,7 @@ import { game } from "./game";
 import { GROUND } from "./gen";
 import { addItem } from "./inventory";
 import type { ItemId } from "./items";
+import { BELT_GAP, BELT_TICKS_PER_TILE } from "./tuning";
 import {
   type Action,
   type BeltTile,
@@ -71,8 +72,12 @@ export interface Rig {
   put(kind: BuildingKind, x: number, y: number, rot: Rot, by?: string): Building;
   /** The top corner of a free 2 x 2 spot that covers some of `ore`, nearest the pit first. */
   mineSpot(ore?: ItemId, minOre?: number): { x: number; y: number } | null;
-  /** Fills a belt tile with items (front first) without any check. */
-  fill(x: number, y: number, q: [ItemId, number][], t?: number): void;
+  /**
+   * Fills a belt tile with items (front first; `[item, n]` is n of them) without any check. The
+   * front item sits at `front` ticks along the tile (default: the end, ready to go on), each next
+   * one a gap behind it.
+   */
+  fill(x: number, y: number, q: [ItemId, number][], front?: number): void;
   /** The belt tile at (x, y), or undefined. */
   beltAt(x: number, y: number): BeltTile | undefined;
 }
@@ -178,7 +183,7 @@ export function createRig(players: number, options: RigOptions = {}): Rig {
       const b: Building = { id: state.nextId, kind, x, y, rot, by };
       state.nextId += 1;
       delta.b = { ...delta.b, [index]: b };
-      if (kind === "belt") delta.belt = { ...delta.belt, [index]: { q: [], t: 0 } };
+      if (kind === "belt") delta.belt = { ...delta.belt, [index]: { q: [] } };
       else {
         delta.mine = { ...delta.mine, [index]: { held: null, t: 0 } };
         for (const t of footprint("mine", x, y)) {
@@ -209,11 +214,15 @@ export function createRig(players: number, options: RigOptions = {}): Rig {
       }
       return null;
     },
-    fill(x, y, q, t = 0) {
+    fill(x, y, q, front = BELT_TICKS_PER_TILE) {
       const belt = rig.beltAt(x, y);
       if (!belt) throw new Error("no belt there");
-      belt.q = q.map(([item, n]) => [item, n]);
-      belt.t = t;
+      const items = q.flatMap(([item, n]) => Array.from({ length: n }, () => item));
+      belt.q = items.map((item, j) => {
+        const pos = front - j * BELT_GAP;
+        if (pos < 0) throw new Error("does not fit behind the front item");
+        return [item, pos];
+      });
     },
     beltAt(x, y) {
       const { key, index } = locate(x, y);

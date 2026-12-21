@@ -10,7 +10,15 @@ import type { RoundState } from "@games/realtime";
 import { ITEM_IDS } from "./items";
 import { LONGEST_MESSAGE } from "./messages";
 import { RECIPE_LIST } from "./recipes";
-import { DAY_MINUTES_MAX, MONEY_MAX, TICK_RATE, TUNING, ticksOf } from "./tuning";
+import {
+  BELT_GAP,
+  BELT_TICKS_PER_TILE,
+  DAY_MINUTES_MAX,
+  MONEY_MAX,
+  TICK_RATE,
+  TUNING,
+  ticksOf,
+} from "./tuning";
 import type { BeltTile, Building, ChunkDelta, MineState, PlayerState, State } from "./types";
 
 /** The most bytes of a message around the round state (envelope, roster, ids, kept rejects). */
@@ -103,9 +111,12 @@ function wideChunks(game: State, extra: readonly Add[]): Record<string, ChunkDel
     rot: 3,
     by: WIDE_ID,
   });
+  // `beltCap` items packed against the end of the tile: the most two-digit positions a tile can hold.
   const belt = (): BeltTile => ({
-    q: Array.from({ length: TUNING.beltCap }, () => [LONGEST_ITEM, 1]) as BeltTile["q"],
-    t: TUNING.beltTicksPerItem,
+    q: Array.from({ length: TUNING.beltCap }, (_, j) => [
+      LONGEST_ITEM,
+      BELT_TICKS_PER_TILE - j * BELT_GAP,
+    ]) as BeltTile["q"],
   });
   const mine = (): MineState => ({ held: LONGEST_ITEM, t: TUNING.mineSecondsPerOre * TICK_RATE });
   const make = {
@@ -169,6 +180,7 @@ export function widest(
     names,
     finished: false,
     nextId: MONEY_MAX,
+    votes: seats.map(() => WIDE_ID),
   };
   return {
     f: 1,

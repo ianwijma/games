@@ -7,6 +7,7 @@
  * so name labels and tap picking see the same frame.
  */
 import { H } from "../art/draw";
+import { beltPoint } from "../art/factory";
 import { POSE_FRAMES, POSE_IDLE, swingPose, walkPose } from "../art/figure";
 import { BELT_FRAMES, type Sprite, type Sprites, type TreeKind } from "../art/sprites";
 import {
@@ -18,19 +19,12 @@ import {
 } from "../art/terrain";
 import type { OreKind } from "../art/things";
 import { GROUND, MOUNTAIN, WATER } from "../gen";
-import { TUNING } from "../tuning";
+import { BELT_TICKS_PER_TILE, TUNING } from "../tuning";
 import type { Rot } from "../types";
 import { locate, type WorldView } from "../world";
 import { toScreen, toTile, type View } from "./geometry";
 import type { Pickable, PickKind } from "./pick";
-import {
-  beltFrom,
-  beltPicture,
-  buildingsIn,
-  NO_PICTURES,
-  type Pictures,
-  pictureKey,
-} from "./scene";
+import { beltFrom, buildingsIn, NO_PICTURES, type Pictures, pictureKey } from "./scene";
 import { createTileReader, type TileView } from "./terrain";
 
 /** One tile of a ghost or of a belt not yet accepted, as the renderer draws it. */
@@ -56,17 +50,10 @@ export interface Extras {
 
 export const NO_EXTRAS: Extras = { pictures: NO_PICTURES, ghosts: [], colourOf: () => null };
 
-const BELT_DIR: readonly (readonly [number, number])[] = [
-  [1, 0],
-  [0, 1],
-  [-1, 0],
-  [0, -1],
-];
-
-/** A belt's surface moves one tile in this many ms. */
-const BELT_LOOP_MS = 1000;
-/** A carried item crosses a tile in this many ms while its belt moves. */
-const ITEM_LOOP_MS = 530;
+/** A belt's surface moves one tile in this many ms: as fast as it carries items and players (d159). */
+const BELT_LOOP_MS = 1000 / TUNING.beltTilesPerSec;
+/** Where the item being drawn is on its tile; reused so a frame allocates nothing for it. */
+const itemAt: [number, number] = [0, 0];
 
 /** A player as the renderer needs them. */
 export interface ScenePlayer {
@@ -569,18 +556,20 @@ export function createRenderer(canvas: HTMLCanvasElement, sprites: Sprites): Ren
         }
       }
     }
+    // Every item of every belt, where the simulation has it between two steps (it glides at the
+    // belt's speed); on a turn it follows the belt's arc.
+    const sim = extras.pictures.belts;
     for (const t of belts) {
-      const pic = beltPicture(world, extras.pictures, t.k, t.i);
-      if (!pic || pic.item === null) continue;
-      const s = sprites.beltItem(pic.item);
-      // A moving item rides along its tile; a backed-up one waits near the front.
-      const along = pic.moving ? (now % ITEM_LOOP_MS) / ITEM_LOOP_MS - 0.5 : 0.25;
-      // On a turn the item comes in along the feeding belt's way and leaves along its own.
-      const way = t.from !== null && along < 0 ? t.from : t.rot;
-      const dir = BELT_DIR[way] as readonly [number, number];
-      const px = t.x + 0.5 + dir[0] * along;
-      const py = t.y + 0.5 + dir[1] * along;
-      add("item", px + py, 1, px, s, toScreen(view, px, py, 5), z, false, t.x, t.y);
+      const q = sim.tile(t.k, t.i);
+      if (!q) continue;
+      for (let n = 0; n < q.length; n++) {
+        const e = q[n] as (typeof q)[number];
+        const s = sprites.beltItem(e[0]);
+        beltPoint(t.rot, t.from, sim.drawPos(e) / BELT_TICKS_PER_TILE, itemAt);
+        const px = t.x + itemAt[0];
+        const py = t.y + itemAt[1];
+        add("item", px + py, 1, px, s, toScreen(view, px, py, 5), z, false, t.x, t.y);
+      }
     }
 
     // Each player's pose, and the lit outline on the tile they are working, which lies on the ground

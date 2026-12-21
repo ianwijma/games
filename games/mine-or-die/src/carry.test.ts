@@ -4,12 +4,12 @@ import { pitCentre } from "./gen";
 import { DIRS } from "./move";
 import { applyEventTo, predictFrom, snapshotOf } from "./sync";
 import { createRig, type Rig } from "./testing";
-import { TICK_RATE, TUNING } from "./tuning";
+import { BELT_GAP, TICK_RATE, TUNING } from "./tuning";
 import type { Controls, Rot } from "./types";
 import { isBlocked, tileAt } from "./world";
 
 const C = pitCentre(128);
-const SPEED = TUNING.beltCarryTilesPerSec;
+const SPEED = TUNING.beltTilesPerSec;
 const STILL: Controls = { x: 0, y: 0 };
 
 function must<T>(v: T | undefined | null): T {
@@ -145,7 +145,7 @@ describe("belt carry", () => {
     expect(p0.x).toBeGreaterThan(C - 10 + 0.5 + 3);
     expect(p1.x).toBeGreaterThan(C - 9 + 0.5 + 3);
     expect(p1.x - p0.x).toBeCloseTo(-gap, 1); // still a tile apart
-    expect(rig.state.money).toBe((60 / TUNING.beltTicksPerItem) * 100); // items passed under them
+    expect(rig.state.money).toBe((60 / BELT_GAP) * 100); // items passed under them, 7.5 a second
   });
 
   it("a guest's copy learns of belts from the build and destroy events, and predicts the carry", () => {
@@ -189,7 +189,7 @@ describe("belt carry", () => {
       rig.act(0, { type: "place", slot: 1, item: "mine", x: C - 6, y: C + 4, rot: 0 }),
     ).toThrow("Someone is standing there.");
     rig.act(0, { type: "place", slot: 0, item: "belt", x: C - 6, y: C + 4, rot: 0 });
-    expect(rig.beltAt(C - 6, C + 4)).toEqual({ q: [], t: 0 });
+    expect(rig.beltAt(C - 6, C + 4)).toEqual({ q: [] });
   });
 
   describe("belt carry cancels work", () => {

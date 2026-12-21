@@ -102,7 +102,7 @@ export const DIRS: readonly (readonly [number, number])[] = [
 ];
 
 /** Tiles a belt carries a player a tick (a multiple of 1/16, so on the position grid). */
-const CARRY = TUNING.beltCarryTilesPerSec / TICK_RATE;
+const CARRY = TUNING.beltTilesPerSec / TICK_RATE;
 
 /**
  * Cuts a step from `from` to (x, y) back where it would run into another body, which keeps the

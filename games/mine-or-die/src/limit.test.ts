@@ -12,11 +12,12 @@ import {
   setWorldLimit,
   utf8Length,
   WRAPPER_RESERVE,
+  widest,
   worldLimit,
 } from "./limit";
 import { LONGEST_MESSAGE } from "./messages";
 import { createRig, type Rig } from "./testing";
-import { MONEY_MAX, TUNING } from "./tuning";
+import { BELT_GAP, BELT_TICKS_PER_TILE, MONEY_MAX, TUNING } from "./tuning";
 import type { Config, State } from "./types";
 import { locate, tileAt } from "./world";
 
@@ -158,8 +159,6 @@ describe("world-full limit: the bound", () => {
       ["copper-ore", 1],
       ["iron-plate", 1],
     ]);
-    const belt = must(rig.beltAt(127, 127));
-    belt.t = TUNING.beltTicksPerItem;
     const b = rig.put("mine", 125, 125, 3, "p0123456789");
     b.id = MONEY_MAX;
     must(rig.state.chunks[locate(125, 125).key]?.mine)[locate(125, 125).index] = {
@@ -168,14 +167,30 @@ describe("world-full limit: the bound", () => {
     };
     must(rig.state.chunks[locate(125, 125).key]?.taken ?? {})[1] = 1200;
     expect(sizeOf(rig)).toBeLessThanOrEqual(boundOf(rig));
+    // A full tile at every place its front item can be (a tile with 4 items starts 12 or more along).
+    for (let front = (TUNING.beltCap - 1) * BELT_GAP; front <= BELT_TICKS_PER_TILE; front++) {
+      rig.fill(127, 127, [["copper-ore", 4]], front);
+      expect(sizeOf(rig)).toBeLessThanOrEqual(boundOf(rig));
+    }
   });
 
-  it("a belt's timer and a mine's t stop counting", () => {
+  it("a belt tile's widest record is `beltCap` items packed against the end", () => {
+    // 4 x ["copper-ore", 16 | 12 | 8 | 4]: 77 bytes with its `q` key and braces (81 before d159's change).
+    const rig = createRig(1);
+    rig.put("belt", C + 4, C + 6, 0);
+    rig.fill(C + 4, C + 6, [["copper-ore", TUNING.beltCap]]);
+    expect(utf8Length(JSON.stringify(rig.beltAt(C + 4, C + 6)))).toBe(77);
+    const at = locate(C + 4, C + 6);
+    const wide = widest(rig.state, rig.ids).game.chunks[at.key]?.belt?.[at.index];
+    expect(utf8Length(JSON.stringify(wide))).toBe(77);
+  });
+
+  it("a belt stops counting when it is backed up: positions stay in their range", () => {
     const rig = createRig(1);
     rig.put("belt", C + 4, C + 6, 0);
     rig.fill(C + 4, C + 6, [["coal", 1]]);
     rig.run(300);
-    expect(rig.beltAt(C + 4, C + 6)?.t).toBe(TUNING.beltTicksPerItem);
+    expect(rig.beltAt(C + 4, C + 6)?.q).toEqual([["coal", BELT_TICKS_PER_TILE]]);
     const spot = must(rig.mineSpot());
     const m = rig.put("mine", spot.x, spot.y, 0);
     rig.run(TUNING.mineSecondsPerOre * 30 * 3);
@@ -318,9 +333,9 @@ describe("world-full limit: worked example", () => {
       { key: at.key, map: "belt", index: at.index },
     ];
     const grow = boundOf(rig, add) - B;
-    expect(grow).toBe(175);
+    expect(grow).toBe(171); // was 175 before d159's belt record (4 bytes narrower)
     setWorldLimit(B + grow);
-    // place a belt: allowed, 39,825 + 175 = the limit
+    // place a belt: allowed, B + 171 = the limit
     placeBelt(rig, next.x, next.y);
     expect(boundOf(rig)).toBe(B + grow);
     // place one more belt: refused, nothing changes
