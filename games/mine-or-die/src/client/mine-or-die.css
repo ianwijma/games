@@ -567,6 +567,7 @@ html.mod-noscroll body {
 }
 
 .mod-chip[data-waiting] .mod-bar i {
+  /* biome-ignore lint/complexity/noImportantStyles: beats the bar's inline width */
   width: 100% !important;
   background: repeating-linear-gradient(135deg, #ffb020 0 5px, #8a5a00 5px 10px);
 }
@@ -691,6 +692,14 @@ html.mod-noscroll body {
   font-size: 12px;
 }
 
+/* The price lists (slip and menu): never inside a recipe, so the order against it is free. */
+.mod-prices .mod-icon,
+.mod-prices .mod-glyph {
+  width: 32px;
+  height: 32px;
+  font-size: 14px;
+}
+
 .mod-need-n {
   font-weight: 800;
 }
@@ -796,15 +805,20 @@ html.mod-noscroll body {
      it at the bottom above a lift, so this needs !important). Only while Mine or Die is on screen.
      It lies outside `.mod`, so the numbers are written out: 48 px button, 8 px gap, 64 px hotbar. */
   .rt-board:has(.mod) .chat-fab {
+    /* biome-ignore lint/complexity/noImportantStyles: beats the shell's inline position */
     right: calc(max(8px, env(safe-area-inset-right)) + 48px + 8px) !important;
+    /* biome-ignore lint/complexity/noImportantStyles: beats the shell's inline position */
     bottom: calc(env(safe-area-inset-bottom, 0px) + (64px - 48px) / 2) !important;
   }
 
   /* The peek sits just above that button: same right edge, 8 px over its top (8 + 48 + 8 px from
      the bottom, plus the safe area). Its slot may carry an inline lift, so this needs !important too. */
   .rt-board:has(.mod) .chat-peek-slot {
+    /* biome-ignore lint/complexity/noImportantStyles: beats the slot's inline lift */
     right: calc(max(8px, env(safe-area-inset-right)) + 48px + 8px) !important;
+    /* biome-ignore lint/complexity/noImportantStyles: beats the slot's inline lift */
     top: auto !important;
+    /* biome-ignore lint/complexity/noImportantStyles: beats the slot's inline lift */
     bottom: calc(env(safe-area-inset-bottom, 0px) + (64px - 48px) / 2 + 48px + 8px) !important;
   }
 }
@@ -1016,13 +1030,6 @@ html.mod-noscroll body {
 
 .mod-prices li:last-child {
   border-bottom: 0;
-}
-
-.mod-prices .mod-icon,
-.mod-prices .mod-glyph {
-  width: 32px;
-  height: 32px;
-  font-size: 14px;
 }
 
 .mod-price-name {
