@@ -20,7 +20,16 @@ import {
   ZOOM_MAX,
   ZOOM_MIN,
 } from "./geometry";
-import { createGestures, type GestureHost, type StickState, TAP_MS, TAP_SLOP } from "./gestures";
+import {
+  createGestures,
+  type GestureHost,
+  knobOffset,
+  STICK_RADIUS,
+  STICK_ZONE,
+  type StickState,
+  TAP_MS,
+  TAP_SLOP,
+} from "./gestures";
 import { keyMove } from "./keys";
 import {
   CHAT_GAP,
@@ -242,6 +251,8 @@ describe("slots: hotbar and sheet taps (d155)", () => {
 });
 
 describe("touch order on the canvas", () => {
+  /** A 390 x 780 world view: the stick zone is its bottom 40%, from y = 468. */
+  const ZONE_TOP = 780 * (1 - STICK_ZONE);
   interface Calls {
     sticks: (StickState | null)[];
     taps: [number, number][];
@@ -256,7 +267,7 @@ describe("touch order on the canvas", () => {
     };
     const g = createGestures(host);
     const down = (id: number, x: number, y: number, t = 0, control = false) =>
-      g.down({ id, x, y, t, left: x < 195, control });
+      g.down({ id, x, y, t, zone: y >= ZONE_TOP, control });
     return { g, calls, down };
   };
 
@@ -308,7 +319,7 @@ describe("touch order on the canvas", () => {
     expect(calls.pinches).toEqual([]);
   });
 
-  it("4: past 10 px the left half steers and the right half is ignored", () => {
+  it("4: past 10 px a touch in the bottom zone steers, on either side; above it is ignored", () => {
     const { g, calls, down } = rig();
     down(1, 60, 600);
     g.move(1, 60 + TAP_SLOP, 600);
@@ -319,11 +330,58 @@ describe("touch order on the canvas", () => {
     expect(calls.sticks.at(-1)).toBeNull();
     expect(calls.taps).toEqual([]);
 
+    // The right side of the zone steers too.
     down(2, 300, 600, 1000);
     g.move(2, 340, 600);
+    expect(calls.sticks.at(-1)).not.toBeNull();
     g.up(2, 340, 600, 1100);
-    expect(calls.sticks.length).toBe(2);
+    expect(calls.sticks.at(-1)).toBeNull();
+    const steered = calls.sticks.length;
+
+    // The upper left no longer steers (it did when the left half was the zone).
+    down(3, 60, ZONE_TOP - 1, 2000);
+    g.move(3, 160, ZONE_TOP - 1);
+    g.up(3, 160, ZONE_TOP - 1, 2100);
+    expect(calls.sticks.length).toBe(steered);
     expect(calls.taps).toEqual([]);
+  });
+
+  it("4: a short still touch in the upper left is still a tap, and in the zone too", () => {
+    const { g, calls, down } = rig();
+    down(1, 60, 200, 0);
+    g.up(1, 61, 201, 100);
+    down(2, 60, 650, 1000);
+    g.up(2, 60, 650, 1100);
+    expect(calls.taps).toEqual([
+      [61, 201],
+      [60, 650],
+    ]);
+    expect(calls.sticks).toEqual([]);
+  });
+
+  it("4: the centre is where the touch began and stays put when the thumb passes the radius", () => {
+    const { g, calls, down } = rig();
+    down(1, 100, 600);
+    g.move(1, 100 + STICK_RADIUS / 2, 600);
+    g.move(1, 100 + STICK_RADIUS * 3, 600 - STICK_RADIUS * 2);
+    g.move(1, 100 - STICK_RADIUS * 2, 700);
+    for (const s of calls.sticks) {
+      expect(s?.ox).toBe(100);
+      expect(s?.oy).toBe(600);
+    }
+    // Full pull in the thumb's direction (up and to the right, then down and to the left).
+    const out = calls.sticks.at(-1) as StickState;
+    expect(Math.hypot(out.x, out.y)).toBeCloseTo(1, 6);
+    expect(out.x).toBeLessThan(0);
+    expect(out.y).toBeGreaterThan(0);
+  });
+
+  it("the knob follows the thumb inside the ring and is clamped to its edge outside", () => {
+    const at = (px: number, py: number): StickState => ({ x: 0, y: 0, ox: 100, oy: 600, px, py });
+    expect(knobOffset(at(130, 600))).toEqual({ x: 30, y: 0 });
+    const far = knobOffset(at(100 + 300, 600 + 400));
+    expect(Math.hypot(far.x, far.y)).toBeCloseTo(STICK_RADIUS, 6);
+    expect(far.x / far.y).toBeCloseTo(300 / 400, 6);
   });
 
   it("4: the stick reads the pull from where the thumb landed", () => {
@@ -355,12 +413,12 @@ describe("touch order on the canvas", () => {
 
   it("a mouse click is a tap and never steers or pinches", () => {
     const { g, calls } = rig();
-    g.down({ id: 9, x: 60, y: 600, t: 0, left: true, control: false, mouse: true });
+    g.down({ id: 9, x: 60, y: 600, t: 0, zone: true, control: false, mouse: true });
     g.move(9, 160, 600);
     g.up(9, 160, 600, 40);
     expect(calls.sticks).toEqual([]);
     expect(calls.taps).toEqual([]);
-    g.down({ id: 10, x: 60, y: 600, t: 100, left: true, control: false, mouse: true });
+    g.down({ id: 10, x: 60, y: 600, t: 100, zone: true, control: false, mouse: true });
     g.up(10, 60, 600, 140);
     expect(calls.taps).toEqual([[60, 600]]);
   });

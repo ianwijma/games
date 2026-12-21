@@ -666,11 +666,28 @@ describe("Board: touch order and tap picking", () => {
     expect(m.act).toHaveBeenCalledTimes(1);
   });
 
-  it("dragging in the left half steers; letting go stops", () => {
+  it("dragging in the upper part of the world does not steer, in the bottom zone it does", () => {
+    const m = mount();
+    const canvas = $(".mod-canvas");
+    pointer(canvas, "pointerdown", 2, 60, 300);
+    pointer(canvas, "pointermove", 2, 60, 220);
+    pointer(canvas, "pointerup", 2, 60, 220);
+    expect(m.setControls).not.toHaveBeenCalled();
+    expect(ringShown()).toBe(false);
+    pointer(canvas, "pointerdown", 1, 300, 600);
+    pointer(canvas, "pointermove", 1, 300, 520);
+    expect(ringShown()).toBe(true);
+    pointer(canvas, "pointerup", 1, 300, 520);
+  });
+
+  it("dragging in the bottom zone steers; the ring stays where it began; letting go stops", () => {
     const m = mount();
     const canvas = $(".mod-canvas");
     pointer(canvas, "pointerdown", 1, 60, 500);
     pointer(canvas, "pointermove", 1, 60, 420);
+    const ring = $(".mod-stick").style.transform;
+    pointer(canvas, "pointermove", 1, 60, 300);
+    expect($(".mod-stick").style.transform).toBe(ring);
     const moving = m.setControls.mock.calls.at(-1)?.[0] as Controls;
     expect(Math.hypot(moving.x, moving.y)).toBeGreaterThan(0.5);
     expect(ringShown()).toBe(true);

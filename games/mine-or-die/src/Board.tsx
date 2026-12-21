@@ -24,7 +24,13 @@ import {
   type View,
   ZOOM_DEFAULT,
 } from "./client/geometry";
-import { bindGestures, createGestures, type GestureHost, STICK_RADIUS } from "./client/gestures";
+import {
+  bindGestures,
+  createGestures,
+  type GestureHost,
+  knobOffset,
+  STICK_RADIUS,
+} from "./client/gestures";
 import { keyMove, MOVE_KEYS, typing } from "./client/keys";
 import { type Mine, mineChanged, mineOf, readMine, readPlayers } from "./client/model";
 import { actionFor, pickAt } from "./client/pick";
@@ -287,11 +293,8 @@ export function Board(props: BoardProps) {
           ring.hidden = s === null;
           if (s) {
             ring.style.transform = `translate(${s.ox - STICK_RADIUS}px, ${s.oy - STICK_RADIUS}px)`;
-            const dx = s.px - s.ox;
-            const dy = s.py - s.oy;
-            const len = Math.hypot(dx, dy);
-            const k = len > STICK_RADIUS ? STICK_RADIUS / len : 1;
-            knob.style.transform = `translate(${dx * k}px, ${dy * k}px)`;
+            const k = knobOffset(s);
+            knob.style.transform = `translate(${k.x}px, ${k.y}px)`;
           }
         }
         const m = s ? screenToMove(s.x, s.y) : { x: 0, y: 0 };
@@ -308,7 +311,7 @@ export function Board(props: BoardProps) {
       },
     };
     const gestures = createGestures(host);
-    const unbind = bindGestures(root, gestures);
+    const unbind = bindGestures(root, gestures, canvas);
 
     const onWheel = (e: WheelEvent): void => {
       if (e.target instanceof Element && e.target.closest("[data-control]")) return;

@@ -6,8 +6,9 @@
  *  2. A touch that starts on a control drawn over the world (HUD, hotbar, buttons, sheet): that
  *     control only. This module never sees it as a finger.
  *  (3 and 5 are 1B's: dragging a building's ghost, and a held touch that removes one.)
- *  4. A touch that moves more than 10 px before it lifts: the stick, if it started in the left half
- *     of the screen; otherwise it is ignored (no camera drag in step 1).
+ *  4. A touch that moves more than 10 px before it lifts: the stick, if it started in the bottom
+ *     part of the world view (`STICK_ZONE`, full width); otherwise it is ignored (no camera drag in
+ *     step 1). Where it started is the stick's centre, and the centre stays there (d186).
  *  6. A touch that lifts within 10 px and 500 ms: a tap, picked by the caller.
  *
  * The state machine is plain data in, calls out, so it is tested without a browser. `bindGestures`
@@ -17,8 +18,10 @@
 /** A touch is a tap when it stays within this many px and lifts within `TAP_MS`. */
 export const TAP_SLOP = 10;
 export const TAP_MS = 500;
-/** How far the thumb may pull the floating stick, px. */
+/** How far the thumb may pull the stick, px. */
 export const STICK_RADIUS = 64;
+/** The stick starts in the bottom this share of the world view's height (full width). */
+export const STICK_ZONE = 0.4;
 /** Below this share of the radius the stick reads as centred. */
 const DEAD = 0.15;
 
@@ -45,26 +48,16 @@ export function readStick(
   return { x: Math.cos(angle) * mag, y: Math.sin(angle) * mag };
 }
 
-/**
- * The stick follows the thumb: past the radius, the origin moves toward the finger by the excess,
- * so the finger stays on the rim and the direction does not jump when it drifts.
- */
-export function followThumb(
-  ox: number,
-  oy: number,
-  px: number,
-  py: number,
-  radius = STICK_RADIUS,
-): [number, number] {
-  const dx = px - ox;
-  const dy = py - oy;
-  const dist = Math.hypot(dx, dy);
-  if (dist <= radius) return [ox, oy];
-  const k = (dist - radius) / dist;
-  return [ox + dx * k, oy + dy * k];
+/** Where the knob is drawn relative to the ring's centre: the thumb's offset, held to the ring. */
+export function knobOffset(s: StickState, radius = STICK_RADIUS): { x: number; y: number } {
+  const dx = s.px - s.ox;
+  const dy = s.py - s.oy;
+  const len = Math.hypot(dx, dy);
+  const k = len > radius ? radius / len : 1;
+  return { x: dx * k, y: dy * k };
 }
 
-/** The floating stick as it is drawn: its ring, the finger on it, and what it reads. */
+/** The stick as it is drawn: its ring (fixed where the touch began), the finger, and what it reads. */
 export interface StickState extends StickReading {
   ox: number;
   oy: number;
@@ -89,8 +82,8 @@ export interface Finger {
   t: number;
   /** A mouse: it can tap but never steers or pinches. */
   mouse?: boolean;
-  /** Started in the left half of the screen. */
-  left: boolean;
+  /** Started in the stick zone: the bottom part of the world view. */
+  zone: boolean;
   /** Started on a control drawn over the world. */
   control: boolean;
 }
@@ -104,9 +97,10 @@ interface Tracked {
   x: number;
   y: number;
   t0: number;
-  left: boolean;
+  zone: boolean;
   mouse: boolean;
   role: Role;
+  /** The stick's centre: where the touch began, never moved. */
   ox: number;
   oy: number;
 }
@@ -135,7 +129,6 @@ export function createGestures(host: GestureHost): Gestures {
   };
 
   function steer(f: Tracked): void {
-    [f.ox, f.oy] = followThumb(f.ox, f.oy, f.x, f.y);
     const r = readStick(f.ox, f.oy, f.x, f.y);
     host.stick({ ...r, ox: f.ox, oy: f.oy, px: f.x, py: f.y });
   }
@@ -160,7 +153,7 @@ export function createGestures(host: GestureHost): Gestures {
         x: e.x,
         y: e.y,
         t0: e.t,
-        left: e.left,
+        zone: e.zone,
         mouse: e.mouse === true,
         role: "pending",
         ox: e.x,
@@ -194,7 +187,7 @@ export function createGestures(host: GestureHost): Gestures {
       } else if (f.role === "pending") {
         if (Math.hypot(x - f.x0, y - f.y0) > TAP_SLOP) {
           // Rule 4: past the slop it can never be a tap.
-          if (f.left && !f.mouse) {
+          if (f.zone && !f.mouse) {
             f.role = "stick";
             steer(f);
           } else f.role = "ignored";
@@ -225,21 +218,26 @@ export function createGestures(host: GestureHost): Gestures {
 /**
  * Pointer events on the world's box into a `Gestures`. A touch that starts on an element marked
  * `data-control` is a control's own: the module never tracks it, so it cannot move the stick. The
- * box needs `touch-action: none`.
+ * box needs `touch-action: none`. `world` is the world view's box (default: `root`): the stick
+ * zone is its bottom `STICK_ZONE`.
  */
-export function bindGestures(root: HTMLElement, g: Gestures): () => void {
+export function bindGestures(
+  root: HTMLElement,
+  g: Gestures,
+  world: HTMLElement = root,
+): () => void {
   const onDown = (e: PointerEvent): void => {
     if (e.pointerType === "mouse" && e.button !== 0) return;
     const target = e.target instanceof Element ? e.target : null;
     const control = target?.closest("[data-control]") != null;
-    const box = root.getBoundingClientRect();
+    const box = world.getBoundingClientRect();
     g.down({
       id: e.pointerId,
       x: e.clientX,
       y: e.clientY,
       t: e.timeStamp,
       mouse: e.pointerType === "mouse",
-      left: e.clientX < box.left + box.width / 2,
+      zone: e.clientY >= box.top + box.height * (1 - STICK_ZONE) && e.clientY <= box.bottom,
       control,
     });
     if (!control) {

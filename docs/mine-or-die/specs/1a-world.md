@@ -152,12 +152,12 @@ Buildings are carried items (d134): they are crafted by hand from their costs (d
 
 - The play area is a full-screen canvas (design.md, "When a game leaves the table"). Isometric diamond grid (d49). Draw order by `x + y`. Cull to the view. Sprites are drawn once to off-screen canvases at load (from the approved G1 art, a port of `mockups/w4.js` to TypeScript), not drawn live.
 - Camera follows your predicted player. Pinch or wheel zooms from 0.5 to 2. A player hidden behind a tall object gets an outline (d49).
-- Phone movement (d137): a floating stick under the left thumb, as drawn in the approved wireframe (reuse the approach of `games/boxed-in/src/client/input-touch.ts`). Tapping an ore tile or a tree within reach sends `work`.
+- Phone movement (d137): a stick for the thumb, as drawn in the approved wireframe, started anywhere in the bottom part of the world view (the bottom 40%, full width; d186). Where the touch begins is the stick's centre and stays there for the whole drag; the knob stops at the ring's edge while the direction and strength still follow the thumb (reuse the approach of `games/boxed-in/src/client/input-touch.ts`). Tapping an ore tile or a tree within reach sends `work`.
 - **Touch order on the canvas.** One input module owns every touch on the canvas and decides each gesture once, in this order (1B adds the rows marked 1B in the same module):
   1. A second finger down: pinch zoom. Any one-finger gesture in progress ends without sending anything.
   2. A touch that starts on a control drawn over the canvas (HUD, hotbar, buttons, sheet): that control only.
   3. (1B) A touch that starts on the ghost while a building is held: drag the ghost, or for a belt stretch the line.
-  4. A touch that moves more than 10 px before it lifts: the stick, if it started in the left half of the screen; otherwise it is ignored (no camera drag in step 1).
+  4. A touch that moves more than 10 px before it lifts: the stick, if it started in the bottom 40% of the world view (full width, above the hotbar; d186), centred where it started and never moved; otherwise it is ignored (no camera drag in step 1).
   5. (1B) A touch held 500 ms within 10 px: remove, on the building under it (asks first).
   6. A touch that lifts within 10 px and 500 ms: a tap, picked as below.
 - **Tap picking.** A tap hits the topmost sprite under the finger, not the diamond: walk the drawn sprites in reverse draw order and take the first whose bounds (its off-screen canvas box, then its alpha at that pixel) contain the point. A tall tree or a 2 x 2 mine in front wins over the tile behind it. If no sprite is hit, the diamond under the finger is the target. The target decides the action (ore or tree: `work`; 1B: pit with a stack held, sell; building: nothing on a tap).
