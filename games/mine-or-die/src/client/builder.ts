@@ -9,8 +9,8 @@
 import { footprint } from "../factory";
 import { GROUND } from "../gen";
 import type { ItemId, Slot } from "../items";
+import { DIRS, isKind, KINDS } from "../kinds";
 import { M } from "../messages";
-import { DIRS } from "../move";
 import { TUNING } from "../tuning";
 import type { BuildingKind, Face, Rot } from "../types";
 import { buildingAt, defaultOre, inMap, isPit, oresUnder, tileAt, type WorldView } from "../world";
@@ -29,7 +29,7 @@ export interface GhostTile extends Tile {
 
 /** The building items; anything else in the hand is not built. */
 export const buildingKind = (item: ItemId | undefined): BuildingKind | null =>
-  item === "belt" ? "belt" : item === "mine" ? "mine" : item === "chest" ? "chest" : null;
+  item !== undefined && isKind(item) ? item : null;
 
 interface Grab {
   /** Where the line (or the mine) started: the ghost's tile when the touch began. */
@@ -101,7 +101,7 @@ export function frontOf(kind: BuildingKind, x: number, y: number, face: Face): T
   const [dx, dy] = DIRS[face] as readonly [number, number];
   const fx = Math.floor(x) + 2 * dx;
   const fy = Math.floor(y) + 2 * dy;
-  if (kind !== "mine") return { x: fx, y: fy };
+  if (KINDS[kind].size === 1) return { x: fx, y: fy };
   return { x: dx < 0 ? fx - 1 : fx, y: dy < 0 ? fy - 1 : fy };
 }
 
@@ -173,7 +173,7 @@ export function grabGhost(s: BuildState, finger: Tile, mouse: boolean): BuildSta
   const start = mouse ? { x: finger.x, y: finger.y } : s.origin;
   return {
     ...s,
-    origin: mouse && s.kind !== "mine" ? start : s.origin,
+    origin: mouse && KINDS[s.kind].size === 1 ? start : s.origin,
     pinned: true,
     path: null,
     grab: { start, from: { x: finger.x, y: finger.y }, axis: "x" },
@@ -249,7 +249,7 @@ export function placeProblem(
     if (tile.ground !== GROUND || tile.tree) return M.cannotBuildThere;
     if (tile.ore !== null) ore = true;
   }
-  if (kind === "mine") {
+  if (KINDS[kind].blocks) {
     const half = TUNING.playerHalf;
     for (const t of tiles) {
       for (const b of bodies) {
@@ -258,8 +258,8 @@ export function placeProblem(
         }
       }
     }
-    if (!ore) return M.needsOre;
   }
+  if (kind === "mine" && !ore) return M.needsOre;
   return null;
 }
 

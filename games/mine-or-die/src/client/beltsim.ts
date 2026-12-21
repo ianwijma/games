@@ -1,19 +1,24 @@
 /**
- * The client's own copy of the belts' items, so they glide (d159). The host sends a tile's whole
- * queue only now and then (a `belt` event); in between this runs the very same core the host runs
- * (`stepBelts`), at the host's 30 ticks a second off the frame clock, and the renderer draws each
- * item between where it was a step ago and where it is now. An event corrects the copy but never
- * moves an item backwards on screen: an item the copy has already taken further stays where it is.
+ * The client's own copy of the belt pieces' items (belts, splitters, combiners), so they glide
+ * (d159). The host sends a tile's whole queue only now and then (a `belt` event); in between this
+ * runs the very same core the host runs (`stepBelts`, which also decides which side a splitter
+ * sends an item to and which feeder a belt or combiner takes from), at the host's 30 ticks a
+ * second off the frame clock, and the renderer draws each item between where it was a step ago and
+ * where it is now. An event corrects the copy (items and the tile's turn `r`) but never moves an
+ * item backwards on screen: an item the copy has already taken further stays where it is.
+ *
+ * What the host does outside the graph (a mine or an arm putting an item on a tile, an arm taking
+ * one off) reaches the copy only by events, as a mine's ore always did.
  *
  * Pure: no timers, no canvas. The caller gives it the frame time.
  */
-import { type BeltGraph, type BeltQueue, linkBelts, stepBelts } from "../beltflow";
+import { type BeltGraph, type BeltQueue, capOf, linkBelts, stepBelts } from "../beltflow";
 import { chunkOrder } from "../factory";
 import type { ItemId } from "../items";
-import { DIRS } from "../move";
+import { KINDS } from "../kinds";
 import { BELT_GAP, BELT_TICKS_PER_TILE, TICK_RATE, TUNING } from "../tuning";
-import type { Building } from "../types";
-import { buildingOrigin, isPit, locate, type WorldView } from "../world";
+import type { Building, BuildingKind } from "../types";
+import { isPit, type WorldView } from "../world";
 
 /** Milliseconds of one rules tick. */
 export const STEP_MS = 1000 / TICK_RATE;
@@ -33,18 +38,25 @@ const EASE_PER_STEP = 1;
 
 type Entry = [ItemId, number];
 
-/** One belt tile of the copy. `q` is changed in place, so the links stay valid. */
+/** One tile of the copy. `q` is changed in place, so the links stay valid. */
 interface SimTile {
   q: BeltQueue;
+  /** The tile's turn, as the host last said it (see `BeltTile.r`). */
+  r?: number;
+  /** Items the tile holds at most: a belt `beltCap`, a splitter or a combiner 1. */
+  cap: number;
   /** The front item at the start of the last step, to see it leave. */
   front: Entry | undefined;
   /** Items that left for the next tile (or the pit) lately: their kind and the step they left in. */
   gone: [ItemId, number][];
-  /** The front item went into a chest in the last step: a picture that still has it is right. */
-  ate: boolean;
 }
 
-const newTile = (q: BeltQueue): SimTile => ({ q, front: undefined, gone: [], ate: false });
+const newTile = (q: BeltQueue, cap: number = TUNING.beltCap): SimTile => ({
+  q,
+  cap,
+  front: undefined,
+  gone: [],
+});
 
 const numeric = (a: string, b: string): number => Number(a) - Number(b);
 
@@ -60,21 +72,12 @@ export class BeltSim {
   /** Ticks an item is drawn behind where it is, at the start and the end of the last step. */
   private readonly lag = new WeakMap<object, [number, number]>();
   private readonly merged: Entry[] = [];
-  /** What each chest last said: full, or not. A chest the copy knows nothing of takes what comes. */
-  private readonly chestFull = new Map<string, boolean>();
-  /** For each tile of the graph, in order: the chest in front of it ("chunk:index"), or null. */
-  private chestIds: (string | null)[] = [];
-  /** For each tile of the graph, in order: its tile in the copy. */
-  private graphTiles: SimTile[] = [];
   /** How far (0 to 1) the frame clock is into the next step. */
   frac = 0;
 
   /** Forgets everything (a new round, a restored game). */
   reset(): void {
     this.tiles.clear();
-    this.chestFull.clear();
-    this.chestIds = [];
-    this.graphTiles = [];
     this.graph = { links: [], order: [] };
     this.dirty = true;
     this.acc = 0;
@@ -82,21 +85,12 @@ export class BeltSim {
     this.frac = 0;
   }
 
-  /** The buildings changed (a belt was placed or removed): the links are made again. */
+  /** The buildings changed (a belt piece was placed or removed): the links are made again. */
   invalidate(): void {
     this.dirty = true;
   }
 
-  /**
-   * A `chest` event: whether the chest refuses what is offered. The copy cannot see inside a chest, so
-   * a belt facing one lets items in until the host says it is full, and holds them at the end then; a
-   * `belt` picture that still has an item the copy let in puts it back.
-   */
-  setChest(k: string, i: number, full: boolean): void {
-    this.chestFull.set(`${k}:${i}`, full);
-  }
-
-  /** The items of the belt tile at `k`, `i`, front first, or undefined when nothing is known. */
+  /** The items of the tile at `k`, `i`, front first, or undefined when nothing is known. */
   tile(k: string, i: number): BeltQueue | undefined {
     return this.tiles.get(`${k}:${i}`)?.q;
   }
@@ -111,17 +105,21 @@ export class BeltSim {
     return b + (p - b) * this.frac - behind;
   }
 
-  /** A `belt` event: the host's picture of one tile. */
-  apply(k: string, i: number, q: readonly (readonly [ItemId, number])[]): void {
+  /** A `belt` event: the host's picture of one tile, and its turn `r` (absent: 0). */
+  apply(k: string, i: number, q: readonly (readonly [ItemId, number])[], r?: number): void {
     const id = `${k}:${i}`;
     const tile = this.tiles.get(id);
     if (!tile) {
       const fresh: BeltQueue = q.map(([item, pos]) => [item, pos]);
       for (const e of fresh) this.before.set(e, e[1] - 1); // drawn as if on its way, so it never stalls
-      this.tiles.set(id, newTile(fresh));
+      const made = newTile(fresh);
+      if (r) made.r = r;
+      this.tiles.set(id, made);
       this.dirty = true; // the tile is linked on the next advance
       return;
     }
+    if (r) tile.r = r;
+    else delete tile.r;
     const local = tile.q;
     const out = this.merged;
     out.length = 0;
@@ -175,7 +173,7 @@ export class BeltSim {
       if (e[1] > ahead[1] - BELT_GAP) e[1] = ahead[1] - BELT_GAP;
     }
     local.length = 0;
-    for (const e of out) if (e[1] >= 0 && local.length < TUNING.beltCap) local.push(e);
+    for (const e of out) if (e[1] >= 0 && local.length < tile.cap) local.push(e);
     out.length = 0;
   }
 
@@ -204,71 +202,49 @@ export class BeltSim {
         }
       }
       t.front = t.q[0];
-      t.ate = false;
     }
-    stepBelts(
-      this.graph,
-      () => undefined, // the pit takes what reaches it
-      undefined,
-      (n) => {
-        const id = this.chestIds[n];
-        if (id === null || id === undefined || this.chestFull.get(id) === true) return false;
-        (this.graphTiles[n] as SimTile).ate = true;
-        return true;
-      },
-    );
+    stepBelts(this.graph, () => undefined); // the pit takes what reaches it
     for (const t of this.tiles.values()) {
-      // An item a chest took is not "gone on": a picture that still has it says the chest refused.
-      if (t.front && t.q[0] !== t.front && !t.ate) t.gone.push([t.front[0], this.stepNo]);
+      if (t.front && t.q[0] !== t.front) t.gone.push([t.front[0], this.stepNo]);
       while (t.gone.length > 0 && this.stepNo - (t.gone[0] as [ItemId, number])[1] > LATE) {
         t.gone.shift();
       }
     }
   }
 
-  /** Makes the tiles and their links from the belt buildings of `world`, keeping the items known. */
+  /** Makes the tiles and their links from the belt pieces of `world`, keeping the items known. */
   private link(world: WorldView): void {
     this.dirty = false;
-    const sites: { x: number; y: number; rot: Building["rot"]; q: BeltQueue }[] = [];
-    const siteTiles: SimTile[] = [];
-    const chestIds: (string | null)[] = [];
+    const sites: {
+      x: number;
+      y: number;
+      rot: Building["rot"];
+      kind: BuildingKind;
+      tile: SimTile;
+    }[] = [];
     const next = new Map<string, SimTile>();
     for (const k of chunkOrder(world.chunks)) {
       const delta = world.chunks[k];
       if (!delta?.b) continue;
       for (const i of Object.keys(delta.b).sort(numeric)) {
         const b = delta.b[i] as Building;
-        if (b.kind !== "belt") continue;
+        if (!KINDS[b.kind].piece) continue;
         const id = `${k}:${i}`;
         let tile = this.tiles.get(id);
         if (!tile) {
           // The host's page holds the real items; a guest's copy has none and waits for an event.
-          const held = delta.belt?.[i]?.q;
-          tile = newTile(held ? held.map(([item, pos]) => [item, pos]) : []);
+          const held = (KINDS[b.kind].holds === "belt" ? delta.belt : delta.split)?.[i];
+          tile = newTile(held ? held.q.map(([item, pos]) => [item, pos]) : [], capOf(b.kind));
+          if (held?.r) tile.r = held.r;
           for (const e of tile.q) this.before.set(e, e[1] - 1);
         }
+        tile.cap = capOf(b.kind);
         next.set(id, tile);
-        sites.push({ x: b.x, y: b.y, rot: b.rot, q: tile.q });
-        siteTiles.push(tile);
-        const [dx, dy] = DIRS[b.rot] as readonly [number, number];
-        const ahead = buildingOrigin(world, b.x + dx, b.y + dy);
-        if (ahead && ahead.kind === "chest") {
-          const at = locate(ahead.x, ahead.y);
-          chestIds.push(`${at.key}:${at.index}`);
-        } else {
-          chestIds.push(null);
-        }
+        sites.push({ x: b.x, y: b.y, rot: b.rot, kind: b.kind, tile });
       }
     }
     this.tiles.clear();
     for (const [id, tile] of next) this.tiles.set(id, tile);
-    this.graphTiles = siteTiles;
-    this.chestIds = chestIds;
-    this.graph = linkBelts(
-      sites,
-      world.settings.side,
-      (x, y) => isPit(world, x, y),
-      (x, y) => buildingOrigin(world, x, y)?.kind === "chest",
-    );
+    this.graph = linkBelts(sites, world.settings.side, (x, y) => isPit(world, x, y));
   }
 }

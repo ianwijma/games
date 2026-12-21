@@ -110,6 +110,19 @@ export function drawItem(c: Ctx, item: ItemId): void {
       slab(c, 11, 3, "#5d574f", 8);
       circle(c, -2.2, 0.4, 1.7, { ...OR, fill: "#e0802c" });
       return;
+    // Plain stand-ins until the designer draws these three (they match the placeholder tiles).
+    case "splitter":
+      slab(c, 12, 4, "#5a7ab0");
+      pathD(c, "M0 -6V-12M0 -6L-6 -9M0 -6L6 -9", { stroke: "#f2efe6", width: 2, cap: "round" });
+      return;
+    case "combiner":
+      slab(c, 12, 4, "#b07a5a");
+      pathD(c, "M-6 -9L0 -6M6 -9L0 -6M0 -6V-12", { stroke: "#f2efe6", width: 2, cap: "round" });
+      return;
+    case "arm":
+      slab(c, 12, 4, "#7ab05a");
+      pathD(c, "M-5 -6L0 -14L5 -8", { stroke: "#f2efe6", width: 2.4, cap: "round", join: "round" });
+      return;
     case "mine": {
       slab(c, 12, 9, "#7a736a");
       slab(c, 12, 3, "#d9772a", 9);

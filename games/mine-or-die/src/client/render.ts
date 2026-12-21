@@ -20,6 +20,7 @@ import {
 import type { OreKind } from "../art/things";
 import { GROUND, MOUNTAIN, WATER } from "../gen";
 import type { ItemId } from "../items";
+import { DIRS, KINDS } from "../kinds";
 import { BELT_TICKS_PER_TILE, TUNING, WORLD } from "../tuning";
 import type { BuildingKind, Rot } from "../types";
 import { locate, type WorldView } from "../world";
@@ -241,6 +242,56 @@ interface Item {
   who: number;
 }
 
+/**
+ * Kinds without art yet (splitter, combiner, arm) are a flat tile with a letter and a stroke toward
+ * the front. A stand-in for the designer's sprites, which replace it.
+ */
+const PLACEHOLDERS: Partial<Record<BuildingKind, { fill: string; letter: string }>> = {
+  splitter: { fill: "#5a7ab0", letter: "S" },
+  combiner: { fill: "#b07a5a", letter: "C" },
+  arm: { fill: "#7ab05a", letter: "A" },
+};
+
+function drawPlaceholder(
+  c: CanvasRenderingContext2D,
+  view: View,
+  b: { kind: BuildingKind; x: number; y: number; rot: Rot },
+): void {
+  const spec = PLACEHOLDERS[b.kind];
+  if (!spec) return;
+  c.save();
+  const a = toScreen(view, b.x, b.y);
+  const d = toScreen(view, b.x + 1, b.y);
+  const e = toScreen(view, b.x + 1, b.y + 1);
+  const f = toScreen(view, b.x, b.y + 1);
+  c.beginPath();
+  c.moveTo(a.x, a.y);
+  c.lineTo(d.x, d.y);
+  c.lineTo(e.x, e.y);
+  c.lineTo(f.x, f.y);
+  c.closePath();
+  c.fillStyle = spec.fill;
+  c.fill();
+  c.lineWidth = 2;
+  c.strokeStyle = "#1a1612";
+  c.stroke();
+  const mid = toScreen(view, b.x + 0.5, b.y + 0.5);
+  const [dx, dy] = DIRS[b.rot] as readonly [number, number];
+  const to = toScreen(view, b.x + 0.5 + dx * 0.45, b.y + 0.5 + dy * 0.45);
+  c.beginPath();
+  c.moveTo(mid.x, mid.y);
+  c.lineTo(to.x, to.y);
+  c.lineWidth = 3;
+  c.strokeStyle = "#f2efe6";
+  c.stroke();
+  c.font = `800 ${Math.round(14 * view.zoom)}px system-ui, sans-serif`;
+  c.textAlign = "center";
+  c.textBaseline = "middle";
+  c.fillStyle = "#f2efe6";
+  c.fillText(spec.letter, mid.x, mid.y);
+  c.restore();
+}
+
 const GHOST_GREEN = "rgba(90, 220, 130, 0.55)";
 const GHOST_RED = "rgba(255, 72, 60, 0.6)";
 const GHOST_NEUTRAL = "rgba(242, 239, 230, 0.22)";
@@ -253,7 +304,7 @@ function drawGhost(
   sprites: Sprites,
   frame: number,
 ): void {
-  const size = g.kind === "mine" ? 2 : 1;
+  const size = KINDS[g.kind].size;
   const a = toScreen(view, g.x, g.y);
   const b = toScreen(view, g.x + size, g.y);
   const d = toScreen(view, g.x + size, g.y + size);
@@ -275,9 +326,12 @@ function drawGhost(
       ? [sprites.mine(g.rot)]
       : g.kind === "chest"
         ? [sprites.chest()]
-        : [sprites.beltBase(g.rot, g.from), sprites.beltTop(g.rot, g.from, frame)];
+        : g.kind === "belt"
+          ? [sprites.beltBase(g.rot, g.from), sprites.beltTop(g.rot, g.from, frame)]
+          : []; // splitter, combiner, arm: the placeholder below, until their art is drawn
   for (const s of parts) if (s) putSprite(c, s, a.x, a.y, view.zoom);
   c.globalAlpha = 1;
+  if (PLACEHOLDERS[g.kind]) drawPlaceholder(c, view, g);
   if (g.kind === "mine" && g.ore) drawOreTag(c, view, sprites, g.x + 1, g.y + 1, g.ore);
 }
 
@@ -505,7 +559,7 @@ export function createRenderer(canvas: HTMLCanvasElement, sprites: Sprites): Ren
     const covered = new Set<number>();
     for (const b of buildings) {
       covered.add(b.y * side + b.x);
-      if (b.kind === "mine") {
+      if (KINDS[b.kind].size === 2) {
         covered.add(b.y * side + b.x + 1);
         covered.add((b.y + 1) * side + b.x);
         covered.add((b.y + 1) * side + b.x + 1);
@@ -627,6 +681,18 @@ export function createRenderer(canvas: HTMLCanvasElement, sprites: Sprites): Ren
             colour: "#ffd36a",
             lift: CHEST_TOP + 14,
           });
+        }
+        continue;
+      }
+      if (PLACEHOLDERS[b.kind]) {
+        if (
+          c &&
+          at.x > -60 * z &&
+          at.x < view.w + 60 * z &&
+          at.y > -40 * z &&
+          at.y < view.h + 60 * z
+        ) {
+          drawPlaceholder(c, view, b);
         }
         continue;
       }

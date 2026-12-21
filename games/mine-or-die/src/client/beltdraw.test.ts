@@ -106,7 +106,7 @@ function frameLog(world: State, sim: BeltSim, now: number): Tag[] {
   sim.advance(now, world);
   renderer.draw(world, view, [], now, {
     ...NO_EXTRAS,
-    pictures: { belts: sim, mines: new Map(), ores: new Map(), chests: new Map() },
+    pictures: { belts: sim, mines: new Map(), ores: new Map(), chests: new Map(), arms: new Map() },
   });
   return log;
 }

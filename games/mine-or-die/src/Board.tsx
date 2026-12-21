@@ -75,7 +75,7 @@ import { type Mine, mineChanged, mineOf, readMine, readPlayers } from "./client/
 import { actionFor, pickAt } from "./client/pick";
 import { addSeatGains, liveSeatPopups, POPUP_LIFE_MS, type SeatPopups } from "./client/pickup";
 import { createRenderer, type Extras, type GhostDraw } from "./client/render";
-import { type Pictures, pictureKey } from "./client/scene";
+import { type ArmPicture, type Pictures, pictureKey } from "./client/scene";
 import {
   HOTBAR,
   INITIAL_UI,
@@ -399,11 +399,13 @@ export function Board(props: BoardProps) {
     mines: Map<string, MineStatus>;
     ores: Map<string, ItemId>;
     chests: Map<string, boolean>;
+    arms: Map<string, ArmPicture>;
   }>({
     belts: new BeltSim(),
     mines: new Map(),
     ores: new Map(),
     chests: new Map(),
+    arms: new Map(),
   });
 
   /**
@@ -786,6 +788,7 @@ export function Board(props: BoardProps) {
         pics.mines.clear();
         pics.ores.clear();
         pics.chests.clear();
+        pics.arms.clear();
         pendingRef.current = [];
         sendControls();
       }
@@ -799,13 +802,18 @@ export function Board(props: BoardProps) {
         const ev = fe.event;
         if (ev.t === "note" && ev.p === myId) api.current.showNote(ev.text);
         else if (ev.t === "full" && ev.player === myId) api.current.showNote(M.full);
-        else if (ev.t === "belt") pics.belts.apply(ev.k, ev.i, ev.q);
-        else if (ev.t === "mine") {
+        else if (ev.t === "belt") pics.belts.apply(ev.k, ev.i, ev.q, ev.r);
+        else if (ev.t === "arm") {
+          pics.arms.set(pictureKey(ev.k, ev.i), {
+            item: ev.item ?? null,
+            p: ev.p,
+            at: ev.at,
+          });
+        } else if (ev.t === "mine") {
           pics.mines.set(pictureKey(ev.k, ev.i), ev.status);
           pics.ores.set(pictureKey(ev.k, ev.i), ev.ore);
         } else if (ev.t === "chest") {
           pics.chests.set(pictureKey(ev.k, ev.i), ev.full);
-          pics.belts.setChest(ev.k, ev.i, ev.full);
         } else if (ev.t === "build") pics.belts.invalidate();
         else if (ev.t === "destroy") {
           const at = locate(ev.x, ev.y);
@@ -813,6 +821,7 @@ export function Board(props: BoardProps) {
           pics.mines.delete(pictureKey(at.key, at.index));
           pics.ores.delete(pictureKey(at.key, at.index));
           pics.chests.delete(pictureKey(at.key, at.index));
+          pics.arms.delete(pictureKey(at.key, at.index));
         } else if (ev.t === "gain" && !frame.restored) {
           // Every player's gain, yours too, so it is shown once; not for a head that is off screen.
           let at = game.seats.indexOf(ev.p);

@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { beltPoint } from "../art/factory";
 import { pitCentre } from "../gen";
+import { HOLD_MAPS } from "../kinds";
 import { createRig, type Rig } from "../testing";
 import { BELT_TICKS_PER_TILE } from "../tuning";
 import type { State } from "../types";
@@ -16,9 +17,7 @@ const X0 = C + 4;
 function guestOf(rig: Rig): State {
   const copy: State = structuredClone(rig.state);
   for (const delta of Object.values(copy.chunks)) {
-    delete delta.belt;
-    delete delta.mine;
-    delete delta.chest;
+    for (const map of HOLD_MAPS) delete delta[map];
   }
   return copy;
 }
@@ -225,79 +224,83 @@ describe("belt simulation", () => {
     expect(sim.tile(mid.key, mid.index)).toBeUndefined();
   });
 
-  describe("a chest in front of a belt", () => {
-    /** Two belts east and a chest after them; the guest knows the buildings, not what is inside. */
-    function chestLine() {
-      const rig = createRig(1);
-      line(rig, 2);
-      rig.put("chest", X0 + 2, Y, 0);
-      const guest = guestOf(rig);
-      const sim = new BeltSim();
-      const last = locate(X0 + 1, Y);
-      const chest = locate(X0 + 2, Y);
-      return { guest, sim, last, chest };
-    }
+  it("a belt facing a chest holds its item at the end: a chest takes only from arms (d207)", () => {
+    const rig = createRig(1);
+    line(rig, 2);
+    rig.put("chest", X0 + 2, Y, 0);
+    const guest = guestOf(rig);
+    const sim = new BeltSim();
+    const last = locate(X0 + 1, Y);
+    sim.apply(last.key, last.index, [["coal", 12]]);
+    sim.advance(0, guest);
+    sim.advance(30 * STEP_MS + 1, guest);
+    expect(sim.tile(last.key, last.index)).toEqual([["coal", BELT_TICKS_PER_TILE]]);
+  });
 
-    it("follows the host tick for tick while the chest has room", () => {
-      const rig = createRig(1);
-      line(rig, 3);
-      rig.put("chest", X0 + 3, Y, 0);
-      rig.fill(X0, Y, [["coal", 3]], 10);
+  describe("splitters and combiners", () => {
+    /** The page's copy follows the host tick for tick, items and tile by tile, after the same start. */
+    function follows(rig: Rig, tiles: { x: number; y: number }[], ticks: number): void {
       const sim = new BeltSim();
       sim.advance(0, rig.state);
-      for (let tick = 1; tick <= 70; tick++) {
+      for (let tick = 1; tick <= ticks; tick++) {
         rig.step();
         sim.advance(tick * STEP_MS + 0.5, rig.state);
-        for (let i = 0; i < 3; i++) {
-          const at = locate(X0 + i, Y);
-          expect(sim.tile(at.key, at.index)).toEqual(rig.beltAt(X0 + i, Y)?.q);
+        for (const t of tiles) {
+          const at = locate(t.x, t.y);
+          const host = rig.beltAt(t.x, t.y) ?? rig.splitAt(t.x, t.y);
+          expect(sim.tile(at.key, at.index), `tick ${tick} at ${t.x},${t.y}`).toEqual(host?.q);
         }
       }
-      expect(rig.chestAt(X0 + 3, Y)).toEqual([{ item: "coal", n: 3 }, null, null]);
+    }
+
+    it("a splitter sends 50/50 and the copy matches the host", () => {
+      const rig = createRig(1);
+      line(rig, 2); // X0, X0+1 east, the second into the splitter
+      rig.put("splitter", X0 + 2, Y, 0); // back = west; outputs: left (y-1) and right (y+1)
+      rig.put("belt", X0 + 2, Y - 1, 3); // left output, going north
+      rig.put("belt", X0 + 2, Y + 1, 1); // right output, going south
+      rig.put("belt", X0 + 2, Y - 2, 3);
+      rig.put("belt", X0 + 2, Y + 2, 1);
+      rig.fill(X0, Y, [["coal", 4]], 14);
+      rig.fill(X0 + 1, Y, [["coal", 4]], 14);
+      follows(
+        rig,
+        [
+          { x: X0, y: Y },
+          { x: X0 + 1, y: Y },
+          { x: X0 + 2, y: Y },
+          { x: X0 + 2, y: Y - 1 },
+          { x: X0 + 2, y: Y + 1 },
+          { x: X0 + 2, y: Y - 2 },
+          { x: X0 + 2, y: Y + 2 },
+        ],
+        120,
+      );
+      expect(
+        (rig.beltAt(X0 + 2, Y - 2)?.q.length ?? 0) + (rig.beltAt(X0 + 2, Y - 1)?.q.length ?? 0),
+      ).toBe(4);
     });
 
-    it("takes what reaches it while it is not said to be full", () => {
-      const { guest, sim, last } = chestLine();
-      sim.apply(last.key, last.index, [["coal", 12]]);
-      sim.advance(0, guest);
-      sim.advance(10 * STEP_MS + 1, guest);
-      expect(sim.tile(last.key, last.index)).toEqual([]);
-    });
-
-    it("holds the item at the end while the chest is full, and lets it in when it is not", () => {
-      const { guest, sim, last, chest } = chestLine();
-      sim.setChest(chest.key, chest.index, true);
-      sim.apply(last.key, last.index, [["coal", 12]]);
-      sim.advance(0, guest);
-      sim.advance(30 * STEP_MS + 1, guest);
-      expect(sim.tile(last.key, last.index)).toEqual([["coal", BELT_TICKS_PER_TILE]]);
-      sim.setChest(chest.key, chest.index, false);
-      sim.advance(32 * STEP_MS + 1, guest);
-      expect(sim.tile(last.key, last.index)).toEqual([]);
-    });
-
-    it("puts back an item the host's picture still has: the chest refused it", () => {
-      const { guest, sim, last, chest } = chestLine();
-      sim.apply(last.key, last.index, [["coal", 12]]);
-      sim.advance(0, guest);
-      sim.advance(6 * STEP_MS + 1, guest);
-      expect(sim.tile(last.key, last.index)).toEqual([]); // let in: the chest was not known to be full
-      // The host says the chest was full after all, and its picture has the coal at the end.
-      sim.setChest(chest.key, chest.index, true);
-      sim.apply(last.key, last.index, [["coal", BELT_TICKS_PER_TILE]]);
-      expect(sim.tile(last.key, last.index)).toEqual([["coal", BELT_TICKS_PER_TILE]]);
-      sim.advance(20 * STEP_MS + 1, guest);
-      expect(sim.tile(last.key, last.index)).toEqual([["coal", BELT_TICKS_PER_TILE]]);
-    });
-
-    it("a belt past the chest, or a removed chest, leaves the item waiting at the end", () => {
-      const { guest, sim, last, chest } = chestLine();
-      sim.apply(last.key, last.index, [["coal", 12]]);
-      sim.advance(0, guest);
-      delete guest.chunks[chest.key]?.b?.[chest.index];
-      sim.invalidate();
-      sim.advance(30 * STEP_MS + 1, guest);
-      expect(sim.tile(last.key, last.index)).toEqual([["coal", BELT_TICKS_PER_TILE]]);
+    it("a combiner with two inputs and the copy matches the host", () => {
+      const rig = createRig(1);
+      rig.put("combiner", X0 + 1, Y, 0); // inputs: left (y-1) and right (y+1); output east
+      rig.put("belt", X0 + 1, Y - 1, 1); // feeds the left input, going south
+      rig.put("belt", X0 + 1, Y + 1, 3); // feeds the right input, going north
+      rig.put("belt", X0 + 2, Y, 0);
+      rig.put("belt", X0 + 3, Y, 0);
+      rig.fill(X0 + 1, Y - 1, [["coal", 4]]);
+      rig.fill(X0 + 1, Y + 1, [["stone", 4]]);
+      follows(
+        rig,
+        [
+          { x: X0 + 1, y: Y - 1 },
+          { x: X0 + 1, y: Y + 1 },
+          { x: X0 + 1, y: Y },
+          { x: X0 + 2, y: Y },
+          { x: X0 + 3, y: Y },
+        ],
+        90,
+      );
     });
   });
 
