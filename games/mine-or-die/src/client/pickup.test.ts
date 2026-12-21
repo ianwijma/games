@@ -79,7 +79,7 @@ describe("addPopup", () => {
 
   it("starts a popup in the lowest place", () => {
     const list = addPopup([], wood(4), 0);
-    expect(list).toEqual([{ id: 1, item: "wood", n: 4, at: 0, slot: 0 }]);
+    expect(list).toMatchObject([{ item: "wood", n: 4, at: 0, slot: 0 }]);
     const two = addPopup(list, { item: "sapling", n: 1 }, 100);
     expect(two.map((p) => [p.item, p.slot])).toEqual([
       ["wood", 0],
@@ -94,6 +94,12 @@ describe("addPopup", () => {
     expect(second[0]).toMatchObject({ item: "iron-ore", n: 2, at: 700, slot: 0 });
     // A new id, so the animation starts over.
     expect(second[0]?.id).not.toBe(first[0]?.id);
+  });
+
+  it("never reuses an id after a seat's popups expired, so the animation always restarts", () => {
+    const first = addPopup([], wood(1), 0);
+    const later = addPopup(livePopups(first, 5000), wood(1), 5000);
+    expect(later[0]?.id).not.toBe(first[0]?.id);
   });
 
   it("does not merge into a popup that has already gone", () => {

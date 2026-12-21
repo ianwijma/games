@@ -25,7 +25,15 @@ export interface Popup {
 export const livePopups = (list: readonly Popup[], now: number): Popup[] =>
   list.filter((p) => now - p.at < POPUP_LIFE_MS);
 
-const nextId = (list: readonly Popup[]): number => list.reduce((m, p) => Math.max(m, p.id), 0) + 1;
+/**
+ * Ids only ever grow, across seats and lifetimes. An id taken from the live list alone came back as
+ * 1 once a seat's popups had expired, so React reused the faded element and the popup never showed.
+ */
+let lastId = 0;
+const nextId = (_list: readonly Popup[]): number => {
+  lastId += 1;
+  return lastId;
+};
 
 /**
  * Adds a gain: into the live popup of the same item (a bigger number, a fresh life), else into the

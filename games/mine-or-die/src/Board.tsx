@@ -119,19 +119,23 @@ export function Board(props: BoardProps) {
   // The "+2 Wood" popups of work, over every player's head, one stack per seat. Render only; they
   // come from the host's `gain` events (below).
   const [popups, setPopups] = useState<SeatPopups>([]);
-  const popTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // One cleanup per gain: a single shared timer was restarted by every gain of every player, so in a
+  // busy room it never fired and expired popups stayed in the DOM.
+  const popTimers = useRef(new Set<ReturnType<typeof setTimeout>>());
   const popAnchors = useRef<(HTMLDivElement | null)[]>([]);
   const pickup = useCallback((seat: number, gains: { item: ItemId; n: number }[], now: number) => {
     setPopups((cur) => addSeatGains(cur, seat, gains, now));
-    if (popTimer.current) clearTimeout(popTimer.current);
-    popTimer.current = setTimeout(
-      () => setPopups((cur) => liveSeatPopups(cur, performance.now())),
-      POPUP_LIFE_MS + 80,
-    );
+    const timers = popTimers.current;
+    const timer = setTimeout(() => {
+      timers.delete(timer);
+      setPopups((cur) => liveSeatPopups(cur, performance.now()));
+    }, POPUP_LIFE_MS + 80);
+    timers.add(timer);
   }, []);
   useEffect(
     () => () => {
-      if (popTimer.current) clearTimeout(popTimer.current);
+      for (const timer of popTimers.current) clearTimeout(timer);
+      popTimers.current.clear();
     },
     [],
   );
