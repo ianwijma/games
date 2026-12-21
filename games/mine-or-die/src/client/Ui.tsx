@@ -17,6 +17,7 @@ import {
 import { sharedSprites } from "../art/shared";
 import { canQueue, type InputCount, inputCounts } from "../craft";
 import type { ItemId, Slot } from "../items";
+import { seatColour } from "../palette";
 import { RECIPE_LIST, type Recipe, type RecipeId, recipeOf } from "../recipes";
 import { TUNING } from "../tuning";
 import type { Mine } from "./model";
@@ -567,6 +568,8 @@ export function Pickups({
       }}
       className="mod-pops"
       aria-hidden="true"
+      // The pill's edge is the player's colour, so a gain reads as theirs when heads are close.
+      style={{ "--pop-colour": seatColour(seat) } as CSSProperties}
     >
       {(popups[seat] ?? []).map((p) => (
         <div key={p.id} className="mod-pop" style={{ "--slot": p.slot } as CSSProperties}>

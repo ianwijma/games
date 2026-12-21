@@ -126,7 +126,8 @@ html.mod-noscroll body {
 .mod-pop {
   position: absolute;
   left: 0;
-  bottom: calc(var(--slot, 0) * 30px);
+  /* A pill is 28 px plus its 2 px edges: 34 px apart leaves a small gap between stacked pills. */
+  bottom: calc(var(--slot, 0) * 34px);
   translate: -50% 0;
   /* The anchor is 0 wide, so without this the pill shrinks to its narrowest and the text spills out. */
   width: max-content;
@@ -135,6 +136,7 @@ html.mod-noscroll body {
   gap: 4px;
   padding: 2px 10px 2px 4px;
   border-radius: 999px;
+  border: 2px solid var(--pop-colour, transparent);
   background: rgb(12 11 10 / 0.9);
   font-size: 16px;
   font-weight: 800;

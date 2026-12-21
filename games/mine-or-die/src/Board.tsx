@@ -410,7 +410,7 @@ export function Board(props: BoardProps) {
         const pops = popAnchors.current[l.seat];
         if (pops) {
           pops.style.display = l.visible ? "" : "none";
-          pops.style.transform = `translate(${l.x.toFixed(1)}px, ${(l.y - 28).toFixed(1)}px)`;
+          pops.style.transform = `translate(${l.x.toFixed(1)}px, ${(l.y - 16).toFixed(1)}px)`;
         }
       }
 
