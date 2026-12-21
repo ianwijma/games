@@ -105,7 +105,16 @@ const sessionOf = (tool?: ToolSession["tool"]): ToolSession => ({
   rtt: () => 42,
 });
 
-const mount = async (game: AnyGameModule, session: ToolSession) => {
+/** Lets lazy chunks settle until `done` holds (at most 5 s: a cold CI runner imports slowly). */
+const settle = async (done: () => boolean) => {
+  for (let waited = 0; !done() && waited < 5000; waited += 20) {
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 20));
+    });
+  }
+};
+
+const mount = async (game: AnyGameModule, session: ToolSession, ready?: () => boolean) => {
   await act(async () => {
     root.render(
       <TestToolsGate
@@ -123,18 +132,23 @@ const mount = async (game: AnyGameModule, session: ToolSession) => {
   await act(async () => {
     await new Promise((r) => setTimeout(r, 50));
   });
+  if (ready) await settle(ready);
 };
 
 const loadTools = async () => pageTools as never;
 /** The game's tools with a session; `tool` is what the session does with a host call. */
-const mountTools = (tool?: ToolSession["tool"]) => mount(gameWith(loadTools), sessionOf(tool));
+const mountTools = (tool?: ToolSession["tool"]) =>
+  mount(gameWith(loadTools), sessionOf(tool), () => state() === "on");
 
 const state = () => host.querySelector('[data-testid="state"]')?.textContent;
 const panel = () => document.querySelector<HTMLElement>(".tt-panel");
 const click = (el: Element | null | undefined) => act(() => (el as HTMLElement).click());
 const byText = (selector: string, text: string) =>
   [...document.querySelectorAll(selector)].find((el) => el.textContent?.includes(text));
-const openPanel = () => click(host.querySelector('[data-testid="menu"]'));
+const openPanel = async () => {
+  await click(host.querySelector('[data-testid="menu"]'));
+  await settle(() => panel() !== null);
+};
 const tab = (label: string) => click(byText('[role="tab"]', label));
 
 test("a module without testTools renders as before", async () => {
@@ -265,9 +279,7 @@ test("a tile tool closes the panel; the next tap goes to it", async () => {
       </TestToolsGate>,
     );
   });
-  await act(async () => {
-    await new Promise((r) => setTimeout(r, 50));
-  });
+  await settle(() => state() === "on");
   const tap = () => click(host.querySelector('[data-testid="tap"]'));
   await tap();
   expect(tapped).toBe(false);
