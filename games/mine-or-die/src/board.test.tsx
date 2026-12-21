@@ -930,7 +930,7 @@ describe("Board: item name on tap", () => {
     expect(host.querySelector(".mod-tip")).toBeNull();
   });
 
-  it("the label shows the unit price and the muted stack total; no price for an unpriced item", () => {
+  it("the label shows the unit price only, no stack total; no price for an unpriced item", () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const rig = createRig(1);
     rig.give(0, "wood", 4);
@@ -940,8 +940,8 @@ describe("Board: item name on tap", () => {
     click(slot(0));
     expect($(".mod-tip-name").textContent).toBe("Wood ×4");
     expect($(".mod-tip-price").textContent).toBe("$100");
-    expect($(".mod-tip-total").textContent).toContain("$400");
-    expect($(".mod-tip").textContent).toBe("Wood ×4$100 · $400");
+    expect(host.querySelector(".mod-tip-total")).toBeNull();
+    expect($(".mod-tip").textContent).toBe("Wood ×4$100");
     click(slot(1));
     expect($(".mod-tip-name").textContent).toBe("Sapling ×2");
     expect(host.querySelector(".mod-tip-worth")).toBeNull();
@@ -956,7 +956,7 @@ describe("Board: item name on tap", () => {
     openCraft();
     const worth = (id: string) =>
       host.querySelector(`.mod-recipe[data-recipe="${id}"] .mod-worth`)?.textContent ?? null;
-    expect(worth("plank")).toBe("$400 · +$300"); // 1 wood (100) makes 2 planks (200 each)
+    expect(worth("plank")).toBe("$200 · +$150"); // 1 wood (100) makes 2 planks: per plank
     expect(worth("iron-plate")).toBe("$400 · +$200");
     expect(worth("gear")).toBe("$500 · +$100");
     expect(worth("belt")).toBeNull();

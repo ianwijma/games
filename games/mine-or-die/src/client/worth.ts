@@ -20,23 +20,24 @@ export const formatGain = (n: number): string =>
   n < 0 ? `−${formatMoney(-n)}` : `+${formatMoney(n)}`;
 
 export interface RecipeWorth {
-  /** What one craft's output sells for. */
+  /** The pit price of ONE output item (never the batch). */
   value: number;
-  /** The output's value minus the pit value of the inputs. */
+  /** Per output item: (batch value minus the pit value of the inputs) / output count. */
   gain: number;
 }
 
-/** A recipe's worth, or null when its output has no pit value (belt, mine, chest). */
+/** A recipe's worth per output item, or null when it has no pit value (belt, mine, chest). */
 export function recipeWorth(recipe: Recipe, prices: Prices): RecipeWorth | null {
-  const value = unitPrice(prices, recipe.output.item) * recipe.output.n;
+  const value = unitPrice(prices, recipe.output.item);
   if (value <= 0) return null;
+  const n = recipe.output.n;
   const cost = recipe.inputs.reduce((sum, i) => sum + unitPrice(prices, i.item) * i.n, 0);
-  return { value, gain: value - cost };
+  return { value, gain: Math.round((value * n - cost) / n) };
 }
 
-/** The price and stack total of a slot for the item label, or null for an item without a price. */
-export function slotWorth(slot: Slot, prices: Prices): { unit: number; total: number } | null {
+/** The unit price of a slot's item for the item label, or null for an item without a price. */
+export function slotWorth(slot: Slot, prices: Prices): { unit: number } | null {
   if (!slot) return null;
   const unit = unitPrice(prices, slot.item);
-  return unit > 0 ? { unit, total: unit * slot.n } : null;
+  return unit > 0 ? { unit } : null;
 }

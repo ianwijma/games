@@ -12,7 +12,8 @@ const recipe = (id: string): Recipe => {
 
 describe("recipeWorth", () => {
   it("value of the output and the gain over the inputs, at the day's prices", () => {
-    expect(recipeWorth(recipe("plank"), PIT_VALUES)).toEqual({ value: 400, gain: 300 });
+    // Plank: 1 wood (100) makes 2 planks. Price and gain are per plank, not per craft.
+    expect(recipeWorth(recipe("plank"), PIT_VALUES)).toEqual({ value: 200, gain: 150 });
     expect(recipeWorth(recipe("iron-plate"), PIT_VALUES)).toEqual({ value: 400, gain: 200 });
     expect(recipeWorth(recipe("gear"), PIT_VALUES)).toEqual({ value: 500, gain: 100 });
   });
@@ -37,9 +38,9 @@ describe("recipeWorth", () => {
 });
 
 describe("slotWorth", () => {
-  it("unit price and stack total", () => {
-    expect(slotWorth({ item: "wood", n: 4 }, PIT_VALUES)).toEqual({ unit: 100, total: 400 });
-    expect(slotWorth({ item: "gear", n: 20 }, PIT_VALUES)).toEqual({ unit: 500, total: 10000 });
+  it("the unit price only, whatever the stack size", () => {
+    expect(slotWorth({ item: "wood", n: 4 }, PIT_VALUES)).toEqual({ unit: 100 });
+    expect(slotWorth({ item: "gear", n: 20 }, PIT_VALUES)).toEqual({ unit: 500 });
   });
 
   it("no price for an item the pit does not pay for, or an empty slot", () => {

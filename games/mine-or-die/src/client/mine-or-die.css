@@ -194,14 +194,9 @@ html.mod-noscroll body {
   gap: 20px;
 }
 
-/* Name and count on the left; the unit price, then the muted stack total, on the right. */
+/* Name and count on the left; the unit price on the right. */
 .mod-tip-worth {
   font-variant-numeric: tabular-nums;
-}
-
-.mod-tip-total {
-  font-weight: 700;
-  opacity: 0.6;
 }
 
 @keyframes mod-tip {

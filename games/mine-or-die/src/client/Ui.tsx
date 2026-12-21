@@ -361,7 +361,7 @@ function RecipeRow({
       aria-disabled={!can}
       aria-label={
         worth
-          ? `${recipeLabel(r, counts)}. Worth ${formatMoney(worth.value)}, ${formatGain(worth.gain)}`
+          ? `${recipeLabel(r, counts)}. Worth ${formatMoney(worth.value)} each, ${formatGain(worth.gain)} each`
           : recipeLabel(r, counts)
       }
       {...hold}
@@ -534,7 +534,7 @@ export function SlotTip({
   index: number;
   slot: Slot;
   stamp: number;
-  /** Today's pit prices: the label shows the unit price and the stack total. */
+  /** Today's pit prices: the label shows the unit price only. */
   prices: State["prices"];
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -566,10 +566,6 @@ export function SlotTip({
       {worth && (
         <span className="mod-tip-worth">
           <span className="mod-tip-price">{formatMoney(worth.unit)}</span>
-          <span className="mod-tip-total">
-            {" · "}
-            {formatMoney(worth.total)}
-          </span>
         </span>
       )}
     </div>
