@@ -464,3 +464,95 @@ describe("a loop through a splitter and a combiner", () => {
     expect(b.state.chunks).toEqual(a.state.chunks);
   });
 });
+
+describe("fairness for every kind of feeder: mines and arms take their turn", () => {
+  /** Keeps a mine's hand full, so it always offers. */
+  const topUp = (rig: Rig, x: number, y: number, item: ItemId): void => {
+    const m = must(rig.mineAt(x, y));
+    if (m.held === null) m.held = item;
+  };
+
+  /**
+   * Oldest first: the mine offers at once while the first stone is still on its way down the belt,
+   * so the first few are the mine's alone; after that the two alternate exactly.
+   */
+  const expectTurns = (seen: ItemId[]): void => {
+    expect(seen.length).toBeGreaterThan(20);
+    const steady = seen.slice(6);
+    expect(count(steady, "stone")).toBeGreaterThan(5);
+    for (let i = 0; i + 1 < steady.length; i++) expect(steady[i]).not.toBe(steady[i + 1]);
+  };
+
+  it("a combiner fed by a full belt on one side and an arm on the other serves the arm every turn", () => {
+    const rig = createRig(1);
+    const P = { x: C - 6, y: C }; // east of it: four belts into the pit
+    rig.put("combiner", P.x, P.y, 0);
+    rig.put("belt", P.x, P.y - 1, 1); // the left input: a belt
+    rig.put("arm", P.x, P.y + 1, 3); // the right input: an arm facing the combiner
+    rig.put("chest", P.x, P.y + 2, 0);
+    must(rig.chestAt(P.x, P.y + 2)).splice(
+      0,
+      3,
+      { item: "plank", n: 20 },
+      { item: "plank", n: 20 },
+      { item: "plank", n: 20 },
+    );
+    chain(rig, P.x + 1, P.y, 0, 4);
+    for (let i = 0; i < 600; i++) {
+      feed(rig, P.x, P.y - 1, "coal");
+      rig.step();
+    }
+    const left = must(rig.chestAt(P.x, P.y + 2)).reduce((n, s) => n + (s?.n ?? 0), 0);
+    const held = must(rig.armAt(P.x, P.y + 1)).i ? 1 : 0;
+    const sold = 60 - left - held; // planks that reached the pit
+    // One plank per swing and back (30 ticks): the arm never waits behind the belt.
+    expect(sold).toBeGreaterThanOrEqual(18);
+    // The belt kept its share of the rest: money = 100 a coal and 200 a plank.
+    expect((rig.state.money - 200 * sold) / 100).toBeGreaterThan(80);
+  });
+
+  it("a combiner fed by a belt and a mine alternates to within one", () => {
+    const rig = createRig(1);
+    const at = must(rig.mineSpot());
+    const mine = rig.put("mine", at.x, at.y, 0);
+    const O = outputTile(mine);
+    rig.put("combiner", O.x, O.y, 3); // facing north: the mine is on its left
+    rig.put("belt", O.x + 1, O.y, 2); // the right input: a belt pointing at it
+    const out = chain(rig, O.x, O.y - 1, 3, 10);
+    for (let i = 0; i < 150; i++) {
+      topUp(rig, at.x, at.y, "iron-ore");
+      feed(rig, O.x + 1, O.y, "stone");
+      rig.step();
+    }
+    expectTurns(itemsOn(rig, out));
+  });
+
+  it("a belt with a belt feeder and a mine feeder takes turns", () => {
+    const rig = createRig(1);
+    const at = must(rig.mineSpot());
+    const mine = rig.put("mine", at.x, at.y, 0);
+    const O = outputTile(mine);
+    const out = chain(rig, O.x, O.y, 0, 10); // the mine is behind its first tile
+    rig.put("belt", O.x, O.y - 1, 1); // a belt feeding it from the left
+    for (let i = 0; i < 150; i++) {
+      topUp(rig, at.x, at.y, "iron-ore");
+      feed(rig, O.x, O.y - 1, "stone");
+      rig.step();
+    }
+    expectTurns(itemsOn(rig, out));
+  });
+
+  it("an arm cannot take an item from a splitter in the tick it arrived", () => {
+    const rig = createRig(1);
+    rig.put("belt", X0, Y, 0);
+    rig.put("splitter", X0 + 1, Y, 0);
+    rig.put("arm", X0 + 2, Y, 0); // its back is the splitter
+    rig.put("chest", X0 + 3, Y, 0);
+    rig.fill(X0, Y, [["coal", 1]]);
+    rig.run(1);
+    expect(must(rig.splitAt(X0 + 1, Y)).q).toHaveLength(1); // arrived this tick
+    expect(must(rig.armAt(X0 + 2, Y))).toEqual({ p: 0, t: 0 }); // and not taken
+    rig.run(1);
+    expect(must(rig.armAt(X0 + 2, Y))).toMatchObject({ i: "coal", p: 1 });
+  });
+});

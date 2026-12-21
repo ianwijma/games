@@ -4,13 +4,15 @@
  * everything is fixed by the chunk keys and tile indexes.
  *
  * Per tick: (1) mines advance their timers; one whose output tile is a chest puts its ore in when it
- * fits. (2) The belt pieces pull in `stepBelts` order (each tile after the tiles it feeds): a tile
- * sells its ready item into the pit when that is where it goes, then pulls from one feeder (its
- * turn round robin), then takes a mine's output. (3) Arms grab and drop. An item moved in one step
- * is not looked at again in the same tick.
+ * fits. (2) Arms grab, swing and put into an inventory; one waiting in front of a belt piece offers
+ * its item. (3) The belt pieces pull in `stepBelts` order (each tile after the tiles it feeds): a
+ * tile sells its ready item into the pit when that is where it goes, then pulls from one feeder
+ * (belt piece, mine or arm; its turn round robin). An item moved in one step is not looked at
+ * again in the same tick: arms act before the pieces, so an item a piece took this tick is seen by
+ * an arm next tick.
  */
-import { stepArm } from "./arm";
-import { accepts, type BeltLink, enter, linkBelts, stepBelts } from "./beltflow";
+import { armOffer, stepArm } from "./arm";
+import { type External, linkBelts, stepBelts } from "./beltflow";
 import { chestFull, putInChest } from "./contents";
 import { sellStack } from "./day";
 import { takeOre } from "./edit";
@@ -147,14 +149,31 @@ export function mineSig(status: MineStatus, ore: ItemId): string {
 /** The signature an arm's picture is compared by. */
 export const armSig = (arm: ArmState): string => `${arm.p}:${arm.i ?? ""}`;
 
-/** An arm's picture event: its item, phase and the tick the phase began. */
-export function armEvent(key: string, index: number, arm: ArmState, tick: number): Event {
+/** The cheat time rate as the step reads it: the timed part runs this many times a host tick (at least 1). */
+export const rateOf = (state: { rate?: number }): number =>
+  Math.max(1, Math.min(TUNING.cheatRateMax, Math.floor(state.rate ?? 1)));
+
+/**
+ * An arm's picture event: its item, phase and the host tick (a fraction at a rate above 1) the
+ * phase began. `arm.t` counts game ticks and a host tick holds `rate` of them, so the start is `t / rate`
+ * host ticks before now: the `repeat`-th (0 based) game tick of host tick `tick` is the
+ * `(tick - 1) * rate + repeat + 1`-th. The default is the end of the host tick. The page multiplies
+ * the host ticks since by `rate` again to get game ticks, so both sides count the same time.
+ */
+export function armEvent(
+  key: string,
+  index: number,
+  arm: ArmState,
+  tick: number,
+  rate = 1,
+  repeat = rate - 1,
+): Event {
   return {
     t: "arm",
     k: key,
     i: index,
     p: arm.p,
-    at: tick - arm.t,
+    at: tick - 1 + (repeat + 1 - arm.t) / rate,
     ...(arm.i !== undefined && { item: arm.i }),
   };
 }
@@ -251,7 +270,9 @@ export function stepFactory(
   scratch: Scratch,
   tick: number,
   emit: (e: Event) => void,
+  repeat = 0,
 ): void {
+  const rate = rateOf(state);
   const { pieces, mines, chests, arms } = collect(state);
   if (pieces.length === 0 && mines.length === 0 && chests.length === 0 && arms.length === 0) {
     return;
@@ -279,41 +300,74 @@ export function stepFactory(
     mineInto.set(at(o.x, o.y), list);
   }
 
-  // Items advance, then each tile in order sells, pulls from its feeder and takes a mine's output.
+  // Arms first: they grab and swing, and put into an inventory straight away. One waiting in front
+  // of a belt piece offers its item to the graph below, so it takes its turn like a belt does.
+  for (const a of arms) {
+    const r = stepArm(state, a.b, a.rec);
+    if (r.refused) refused.add(r.refused);
+  }
+
+  // The mines and arms that offer an item to a belt piece, by piece and input port: they are
+  // feeders in the round robin like any belt.
+  const pieceAt = new Map<number, number>();
+  pieces.forEach((r, n) => {
+    pieceAt.set(at(r.b.x, r.b.y), n);
+  });
+  const externals: (External | undefined)[][] = [];
+  const offer = (n: number, port: number, e: External): void => {
+    const row = externals[n] ?? [];
+    externals[n] = row;
+    row[port] = e;
+  };
+  for (const [tile, list] of mineInto) {
+    const n = pieceAt.get(tile);
+    if (n === undefined) continue;
+    for (const { m, from } of list) {
+      const port = inPort((pieces[n] as PieceRef).b, from.x, from.y);
+      if (port < 0) continue;
+      offer(n, port, {
+        peek: () => m.rec.held,
+        take: () => {
+          m.rec.held = null;
+        },
+      });
+    }
+  }
+  for (const a of arms) {
+    const o = armOffer(state, a.b, a.rec);
+    if (!o) continue;
+    const n = pieceAt.get(at(o.target.x, o.target.y));
+    if (n === undefined) continue;
+    offer(n, o.port, {
+      peek: () => a.rec.i,
+      take: () => {
+        delete a.rec.i;
+        a.rec.p = 3;
+        a.rec.t = 0;
+      },
+    });
+  }
+
+  // Items advance, then each tile in order sells, pulls from one feeder (belt piece, mine or arm).
   const graph = linkBelts(
     pieces.map((r) => ({ x: r.b.x, y: r.b.y, rot: r.b.rot, kind: r.b.kind, tile: r.rec })),
     side,
     (x, y) => isPit(state, x, y),
   );
-  stepBelts(
-    graph,
-    (item) => sellStack(state, { item, n: 1 }),
-    (n: number, link: BeltLink) => {
-      const d = pieces[n] as PieceRef;
-      for (const { m, from } of mineInto.get(at(d.b.x, d.b.y)) ?? []) {
-        if (m.rec.held === null || !accepts(link)) continue;
-        if (inPort(d.b, from.x, from.y) < 0) continue;
-        enter(link.q, m.rec.held);
-        m.rec.held = null;
-      }
-    },
-  );
-
-  for (const a of arms) {
-    const r = stepArm(state, a.b, a.rec);
-    if (r.refused) refused.add(r.refused);
-  }
+  stepBelts(graph, (item) => sellStack(state, { item, n: 1 }), externals);
 
   // A picture is sent when the tile's items (their kinds, in order) change, at most every half
   // second per tile; it carries every item and its place on the tile, and the guest glides them on.
   // Every picture is also sent again about every `PICTURE_REFRESH_TICKS`, one tile at a time
   // (staggered by its place in the order), so a guest that reloaded and holds a picture the host
   // never changes again is put right. The host cannot tell when a guest joins.
+  // A refresh is due once per host tick, on the first repeat of a cheat rate above 1.
+  const refresh = (n: number): boolean => repeat === 0 && (n + tick) % PICTURE_REFRESH_TICKS === 0;
   pieces.forEach((r, n) => {
     const sig = r.rec.q.map((e) => e[0]).join(",");
     const last = scratch.belts.get(r.id);
     const same = (last ? last.sig : "") === sig;
-    if (same && (n + tick) % PICTURE_REFRESH_TICKS !== 0) return;
+    if (same && !refresh(n)) return;
     if (!same && last && tick - last.tick < BELT_EVENT_TICKS) return;
     scratch.belts.set(r.id, { tick, sig });
     emit({
@@ -330,15 +384,13 @@ export function stepFactory(
     const last = scratch.mines.get(m.id);
     // A mine nobody has heard of is taken to be working (`place` and `setMineOre` say the rest).
     const same = last === undefined ? status === "working" : last === sig;
-    if (same && (n + tick) % PICTURE_REFRESH_TICKS !== 0) return;
+    if (same && !refresh(n)) return;
     scratch.mines.set(m.id, sig);
     emit({ t: "mine", k: m.key, i: m.index, status, ore: m.rec.ore });
   });
   chests.forEach((ch, n) => {
     const full = refused.has(ch.id) || chestFull(ch.rec);
-    if ((scratch.chests.get(ch.id) ?? false) === full && (n + tick) % PICTURE_REFRESH_TICKS !== 0) {
-      return;
-    }
+    if ((scratch.chests.get(ch.id) ?? false) === full && !refresh(n)) return;
     scratch.chests.set(ch.id, full);
     emit({ t: "chest", k: ch.key, i: ch.index, full });
   });
@@ -347,8 +399,8 @@ export function stepFactory(
     const sig = armSig(a.rec);
     const last = scratch.arms.get(a.id);
     const same = (last ?? "0:") === sig;
-    if (same && (n + tick) % PICTURE_REFRESH_TICKS !== 0) return;
+    if (same && !refresh(n)) return;
     scratch.arms.set(a.id, sig);
-    emit(armEvent(a.key, a.index, a.rec, tick));
+    emit(armEvent(a.key, a.index, a.rec, tick, rate, repeat));
   });
 }

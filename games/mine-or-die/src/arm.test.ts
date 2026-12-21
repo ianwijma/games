@@ -217,6 +217,31 @@ describe("arm: pictures and the swing clock", () => {
     expect(armEvents(events)[0]).toMatchObject({ p: 0 });
   });
 
+  it("at a rate above 1 a picture's tick is in host ticks, so the page's clock matches the host's", () => {
+    const rig = createRig(1);
+    const { A, back, front } = armAt(rig);
+    rig.put("chest", back.x, back.y, 0);
+    rig.put("chest", front.x, front.y, 0);
+    must(rig.chestAt(back.x, back.y))[0] = stack("coal", 5);
+    rig.state.rate = 3;
+    const events = rig.run(1); // the grab is the first of the three game ticks
+    const grab = armEvents(events).at(-1);
+    expect(grab).toMatchObject({ p: 1, item: "coal" });
+    expect(grab && "at" in grab ? grab.at : NaN).toBeCloseTo(1 / 3, 9);
+    // One host tick later the page counts (now - at) * rate game ticks: the arm's own count.
+    rig.run(1);
+    const at = (grab && "at" in grab ? grab.at : 0) as number;
+    expect((rig.tick - at) * 3).toBeCloseTo(must(rig.armAt(A.x, A.y)).t, 9);
+  });
+
+  it("a refresh is sent once a host tick, not once for every repeat of a high rate", () => {
+    const rig = createRig(1);
+    armAt(rig);
+    rig.state.rate = 10;
+    const events = rig.run(PICTURE_REFRESH_TICKS + 1);
+    expect(armEvents(events)).toHaveLength(1);
+  });
+
   it("at rate 10 it moves ten times as fast", () => {
     const rig = createRig(1);
     const { back, front } = armAt(rig);

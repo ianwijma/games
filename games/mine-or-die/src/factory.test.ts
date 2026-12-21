@@ -387,7 +387,7 @@ describe("belt", () => {
     expect(JSON.stringify(c.rig.state)).toBe(JSON.stringify(a.rig.state));
   });
 
-  it("a mine's output goes after the belts of a tile", () => {
+  it("a mine is a feeder like a belt: it takes its turn, the back port first", () => {
     const rig = createRig(1);
     const at = must(rig.mineSpot());
     const mine = rig.put("mine", at.x, at.y, 0);
@@ -403,9 +403,10 @@ describe("belt", () => {
       ["iron-ore", 16],
       ["iron-ore", 12],
       ["iron-ore", 8],
-      ["stone", 0],
+      ["coal", 0],
     ]);
-    expect(rig.state.chunks[key]?.mine?.[index]?.held).toBe("coal"); // no room left for it
+    expect(rig.state.chunks[key]?.mine?.[index]?.held).toBeNull(); // the mine had the turn
+    expect(rig.beltAt(out.x, out.y - 1)?.q).toEqual([["stone", 16]]); // the side belt is next
   });
 
   it("a mine's ore waits while the last item on the output tile is less than a gap in", () => {

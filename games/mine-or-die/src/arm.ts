@@ -99,6 +99,23 @@ export function outputValid(world: WorldView, b: Building): boolean {
 /** The "No valid output" label text. */
 export const NO_OUTPUT = "No valid output";
 
+/**
+ * The belt piece an arm waiting at the front offers its item to, with the input port it comes in
+ * by, or null (the arm holds, or its target is not a belt piece).
+ */
+export function armOffer(
+  state: State,
+  b: Building,
+  arm: ArmState,
+): { target: Building; port: number } | null {
+  if (arm.p !== 2 || arm.i === undefined) return null;
+  const front = sideTile(b, "front");
+  const target = buildingAt(state, front.x, front.y);
+  if (!target || !KINDS[target.kind].piece) return null;
+  const port = inPort(target, b.x, b.y);
+  return port < 0 ? null : { target, port };
+}
+
 /** One arm's tick. Returns the id of a chest that refused the item, or null. */
 export function stepArm(state: State, b: Building, arm: ArmState): { refused: string | null } {
   const swing = TUNING.armSwingTicks;
@@ -139,7 +156,10 @@ export function stepArm(state: State, b: Building, arm: ArmState): { refused: st
       arm.t = 0;
     }
   }
-  if (arm.p === 2 && arm.i !== undefined) {
+  // A belt piece in front takes the item by pulling it (`armOffer`), taking its turn among the
+  // piece's feeders; anything else (an inventory) is put into straight away.
+  const ahead = buildingAt(state, front.x, front.y);
+  if (arm.p === 2 && arm.i !== undefined && !(ahead && KINDS[ahead.kind].piece)) {
     const put = putOne(state, front.x, front.y, arm.i, here.x, here.y);
     if (put === "ok") {
       delete arm.i;

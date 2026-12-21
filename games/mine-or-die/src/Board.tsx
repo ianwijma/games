@@ -40,6 +40,7 @@ import {
   unpin,
 } from "./client/builder";
 import { caretsOf, ghostCarets } from "./client/carets";
+import { type ArmClock, armClock } from "./client/clock";
 import { DayEnd } from "./client/dayend";
 import { formatMoney, groupDigits } from "./client/format";
 import {
@@ -777,6 +778,7 @@ export function Board(props: BoardProps) {
     window.addEventListener("resize", refit);
 
     let buildShown: BuildUi = NO_BUILD;
+    let armClockNow: ArmClock | null = null;
 
     const loop = (now: number): void => {
       raf = requestAnimationFrame(loop);
@@ -934,7 +936,8 @@ export function Board(props: BoardProps) {
         api.current.setBuildUi(nextBuild);
       }
 
-      pics.belts.advance(now, game.game); // the items glide on between the host's pictures
+      // The items glide on between the host's pictures, at the host's cheat time rate (0 stops them).
+      pics.belts.advance(now, game.game, frame.latest?.snapshot.rate ?? 1);
       // Carets: on the ghost being placed, and on the building whose options menu is open.
       const opened = optionsRef.current;
       const openedB = opened && dayOn ? buildingAt(game.game, opened.x, opened.y) : undefined;
@@ -942,12 +945,14 @@ export function Board(props: BoardProps) {
       if (openedB) carets.push(...caretsOf(openedB));
       // The host tick now, from the newest snapshot, for the arms' swings (a pause never runs ahead).
       const newest = frame.latest;
-      const clock = newest
-        ? {
-            tick: newest.tick + Math.min(10, Math.max(0, (frame.now - newest.at) / STEP_MS)),
-            rate: newest.snapshot.rate ?? 1,
-          }
-        : undefined;
+      if (newest) {
+        armClockNow = armClock(
+          armClockNow,
+          newest.tick + Math.min(10, Math.max(0, (frame.now - newest.at) / STEP_MS)),
+          newest.snapshot.rate ?? 1,
+        );
+      }
+      const clock = newest ? (armClockNow ?? undefined) : undefined;
       const extras: Extras = {
         pictures,
         ghosts,

@@ -177,12 +177,16 @@ export class BeltSim {
     out.length = 0;
   }
 
-  /** Moves the copy on to the frame time `now` (ms). `world` gives the buildings. */
-  advance(now: number, world: WorldView): void {
+  /**
+   * Moves the copy on to the frame time `now` (ms). `world` gives the buildings. `rate` is the
+   * host's cheat time rate (the snapshot's): 0 stops the copy, above 1 runs it that many times as
+   * fast, as the host runs its steps.
+   */
+  advance(now: number, world: WorldView, rate = 1): void {
     if (this.dirty) this.link(world);
     const dt = this.lastNow < 0 ? 0 : Math.min(MAX_FRAME_MS, Math.max(0, now - this.lastNow));
     this.lastNow = now;
-    this.acc += dt;
+    this.acc += dt * Math.max(0, rate);
     while (this.acc >= STEP_MS) {
       this.acc -= STEP_MS;
       this.step();

@@ -237,6 +237,42 @@ describe("belt simulation", () => {
     expect(sim.tile(last.key, last.index)).toEqual([["coal", BELT_TICKS_PER_TILE]]);
   });
 
+  describe("the host's cheat time rate", () => {
+    const run = (rate: number, steps: number) => {
+      const rig = createRig(1);
+      line(rig, 8);
+      const guest = guestOf(rig);
+      const sim = new BeltSim();
+      const e = eventOf(X0, [["coal", 0]]);
+      sim.apply(e.k, e.i, e.q as never);
+      // Frames of 10 ms: a frame longer than 250 ms is not played back.
+      for (let t = 0; t <= steps * STEP_MS; t += 10) sim.advance(t, guest, rate);
+      return { sim, at: whereDrawn(sim, 8) };
+    };
+
+    it("rate 0 stops the copy; the items stay where they were", () => {
+      const before = run(1, 10).at;
+      const sim = run(1, 10).sim;
+      expect(before).not.toBeNull();
+      const rig = createRig(1);
+      line(rig, 8);
+      const frozen = new BeltSim();
+      const e = eventOf(X0, [["coal", 5]]);
+      frozen.apply(e.k, e.i, e.q as never);
+      frozen.advance(0, guestOf(rig), 0);
+      frozen.advance(100 * STEP_MS, guestOf(rig), 0);
+      expect(frozen.tile(e.k, e.i)).toEqual([["coal", 5]]);
+      expect(sim.frac).toBeGreaterThanOrEqual(0);
+    });
+
+    it("rate 2 runs the copy twice as fast: the same place after half the time", () => {
+      const slow = run(1, 20);
+      const fast = run(2, 10);
+      expect(Math.abs((fast.at as number) - (slow.at as number))).toBeLessThan(1.5);
+      expect(fast.at).toBeGreaterThan(15);
+    });
+  });
+
   describe("splitters and combiners", () => {
     /** The page's copy follows the host tick for tick, items and tile by tile, after the same start. */
     function follows(rig: Rig, tiles: { x: number; y: number }[], ticks: number): void {

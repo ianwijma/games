@@ -177,9 +177,10 @@ function stepClock(
   scratch: Scratch,
   inputs: readonly TickInput<Controls>[],
   ctx: RealtimeContext<Event>,
+  repeat = 0,
 ): void {
   state.dayTick += 1;
-  stepFactory(state, scratch, ctx.tick, ctx.emit);
+  stepFactory(state, scratch, ctx.tick, ctx.emit, repeat);
   const atMinute = state.dayTick % TICKS_PER_MINUTE === 0;
   if (atMinute) endOfMinute(state, inputs, ctx);
   // Every seated player voted to end the day (quota met): the same day-end path, a minute early.
@@ -265,7 +266,7 @@ export function stepRound(
       runCraft(state, input.player, p, ctx);
     }
     for (const [id, bot] of bots) runJob(state, id, bot, ctx);
-    stepClock(state, scratch, inputs, ctx);
+    stepClock(state, scratch, inputs, ctx, again);
   }
 }
 

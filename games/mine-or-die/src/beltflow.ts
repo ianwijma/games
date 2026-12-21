@@ -154,6 +154,15 @@ export function linkBelts(
   return { links, order };
 }
 
+/**
+ * A source that is not a belt piece (a mine's held ore, an arm waiting at the front) on an input
+ * side. `peek` is what it offers now; `take` is called when the tile took it.
+ */
+export interface External {
+  peek(): ItemId | null | undefined;
+  take(): void;
+}
+
 /** The tile has room for one more item. */
 export const accepts = (l: BeltLink): boolean => canEnter(l.q, l.cap);
 
@@ -189,13 +198,14 @@ function leftBy(l: BeltLink, port: number): void {
  * has room, pulls the ready item of one feeder (a belt's front at the end, a splitter's or
  * combiner's item after `NODE_TICKS`; a splitter gives only to the port it picks, so the blocked
  * side falls back to the other), trying the input ports from its turn on and moving the turn past
- * the one it used; `after(n, link)` then lets the host put a mine's output on tile `n`. An item
- * that changes tile starts at position 0, so it never moves twice a tick.
+ * the one it used. A mine or an arm on an input side is a feeder like any other (`externals`), so
+ * the turns hold for every kind of feeder. An item that changes tile starts at position 0, so it
+ * never moves twice a tick.
  */
 export function stepBelts(
   graph: BeltGraph,
   sell: (item: ItemId) => void,
-  after?: (n: number, link: BeltLink) => void,
+  externals?: readonly (readonly (External | undefined)[] | undefined)[],
 ): void {
   const { links, order } = graph;
   for (const l of links) advanceQueue(l.q);
@@ -211,25 +221,34 @@ export function stepBelts(
     }
     const ports = l.feeders.length;
     if (accepts(l)) {
+      const ext = externals?.[n];
       const start = l.kind === "splitter" ? 0 : (l.tile.r ?? 0) % ports;
       for (let k = 0; k < ports; k++) {
         const p = (start + k) % ports;
         const f = l.feeders[p];
-        if (!f) continue;
-        const from = links[f.from] as BeltLink;
-        if (!isReady(from)) continue;
-        if (from.kind === "splitter" && chosenOut(links, f.from) !== f.out) continue;
-        const moved = from.q.shift() as [ItemId, number];
-        moved[1] = 0;
-        l.q.push(moved);
-        leftBy(from, f.out);
+        let entry: [ItemId, number];
+        if (f) {
+          const from = links[f.from] as BeltLink;
+          if (!isReady(from)) continue;
+          if (from.kind === "splitter" && chosenOut(links, f.from) !== f.out) continue;
+          entry = from.q.shift() as [ItemId, number];
+          entry[1] = 0;
+          leftBy(from, f.out);
+        } else {
+          const offer = ext?.[p];
+          const offered = offer?.peek();
+          if (!offer || !offered) continue;
+          entry = [offered, 0];
+          offer.take();
+        }
+        l.q.push(entry);
         // The turn of a taker with a choice of feeders moves on; a belt with one feeder keeps none.
-        if (l.kind === "combiner" || (l.kind === "belt" && l.feeders.filter(Boolean).length > 1)) {
+        const sources = l.feeders.filter(Boolean).length + (ext ? ext.filter(Boolean).length : 0);
+        if (l.kind === "combiner" || (l.kind === "belt" && sources > 1)) {
           setTurn(l.tile, (p + 1) % ports);
         }
         break;
       }
     }
-    after?.(n, l);
   }
 }

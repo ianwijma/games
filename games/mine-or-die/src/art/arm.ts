@@ -42,7 +42,7 @@ export function armCycle(
 ): number {
   if (p === 0) return 0;
   if (p === 2) return 0.5;
-  const u = clamp01(((tick - at) * Math.max(1, rate)) / swingTicks);
+  const u = clamp01(((tick - at) * Math.max(0, rate)) / swingTicks);
   return p === 1 ? 0.5 * u : 0.5 + 0.5 * u;
 }
 
