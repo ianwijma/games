@@ -1,12 +1,14 @@
 /**
- * The whole runtime (`createRealtimeTable`): required tests 2, 3 and 5 of games/README.md. Test 1
- * (a full round) and 4 (refusals after the end) come in 1B: a round has no end in 1A.
+ * The whole runtime (`createRealtimeTable`): the five required tests of games/README.md. Test 1
+ * (a full round, played until a quota is missed) and 4 (refusals after the end) are 1B's.
  */
 import { type RealtimeHandle, type RoundState, SAVE_EVERY } from "@games/realtime";
 import { createRealtimeTable, type RealtimeTable } from "@games/realtime/testing";
 import { describe, expect, it } from "vitest";
 import { game } from "./game";
 import { countItem } from "./inventory";
+import { bound, OVERHEAD_MAX, WRAPPER_RESERVE } from "./limit";
+import { withoutHostTruth } from "./sync";
 import type { Action, Config, Controls, Event, Snapshot, State } from "./types";
 import { NEUTRAL_CONTROLS } from "./types";
 import { isBlocked, tileAt } from "./world";
@@ -117,13 +119,30 @@ async function play(t: Table): Promise<void> {
   await t.advance(300);
 }
 
-/** The parts of a round that events (not snapshots) keep current. */
-const eventDriven = (g: State) => ({
-  chunks: g.chunks,
-  players: Object.fromEntries(
-    Object.entries(g.players).map(([id, p]) => [id, { inv: p.inv, craft: p.craft }]),
-  ),
-});
+/**
+ * The parts of a round that events (not snapshots) keep current, without what only the host keeps
+ * (belt contents, mine progress, the minute in progress). Money, positions and the clock come in
+ * snapshots, so they are not compared.
+ */
+const eventDriven = (g: State) => {
+  const s = withoutHostTruth(g);
+  return {
+    chunks: s.chunks,
+    players: Object.fromEntries(
+      Object.entries(s.players).map(([id, p]) => [id, { inv: p.inv, craft: p.craft }]),
+    ),
+    settings: s.settings,
+    day: s.day,
+    phase: s.phase,
+    quota: s.quota,
+    nextDayMinutes: s.nextDayMinutes,
+    prices: s.prices,
+    samples: s.samples,
+    names: s.names,
+    finished: s.finished,
+    nextId: s.nextId,
+  };
+};
 
 const handles = new WeakMap<object, Handle>();
 const handleOf = (t: Table, i: number): Handle => {
@@ -204,6 +223,66 @@ describe("runtime: reloads (required test 3)", () => {
       expect(eventDriven(must(t.game(i)).game), `seat ${i}`).toEqual(before);
     }
   });
+});
+
+describe("runtime: a full round and refusals after the end (required tests 1 and 4)", () => {
+  it("plays until a quota is missed, the owner finishes it, and nothing is accepted after", async () => {
+    const t = (await createRealtimeTable(game, { players: 2 })) as Table;
+    await t.run(t.sessions[0]?.configure({ seed: SEED, dayMinutes: 10 }) as Promise<void>);
+    await t.start();
+    // While the day runs, a phase command is refused with the day-over text, whoever sends it.
+    expect(await t.act(0, { type: "continueDay" })).toEqual({
+      outcome: "refused",
+      message: "The day is over.",
+    });
+    await t.advance(10 * 60 * 1000 + 2000);
+    expect(hostRound(t).game.phase).toBe("over");
+    expect(hostRound(t).game.earned).toBe(0);
+    for (let i = 0; i < 2; i++) {
+      expect(must(t.game(i)).game.phase, `seat ${i}`).toBe("over");
+      expect(must(t.game(i)).game.samples.minute, `seat ${i}`).toBe(10);
+    }
+    // In "over" only the owner's finish is taken.
+    expect(await t.act(1, { type: "finish" })).toEqual({
+      outcome: "refused",
+      message: "Only the owner can do that.",
+    });
+    expect(await t.act(0, { type: "continueDay" })).toEqual({
+      outcome: "refused",
+      message: "The day is over.",
+    });
+    expect(await t.act(0, { type: "setDayLength", minutes: 20 })).toEqual({
+      outcome: "refused",
+      message: "The day is over.",
+    });
+    const seats = hostRound(t).seats;
+    expect(await t.act(0, { type: "finish" })).toEqual({ outcome: "accepted" });
+    await t.advance(1500);
+    for (let i = 0; i < 2; i++) {
+      const snap = must(t.sessions[i]?.getSnapshot());
+      expect(snap.phase, `seat ${i}`).toBe("ended");
+      expect(snap.view?.result).toEqual({ winner: null, placements: seats });
+    }
+    expect((await t.act(1, { type: "move", from: 0, to: 1 })).outcome).not.toBe("accepted");
+  }, 120_000);
+
+  it("a guest's wire messages stay under the 48,000 byte caps over a whole day", async () => {
+    const t = (await createRealtimeTable(game, { players: 4 })) as Table;
+    await t.run(t.sessions[0]?.configure({ seed: SEED, dayMinutes: 10 }) as Promise<void>);
+    let biggest = 0;
+    t.observe((e) => {
+      const bytes = JSON.stringify(e.message.data ?? null).length;
+      if (e.message.channel !== "volatile") biggest = Math.max(biggest, bytes);
+    });
+    await t.start();
+    await t.advance(10 * 60 * 1000 + 2000);
+    expect(biggest).toBeGreaterThan(0);
+    expect(biggest + WRAPPER_RESERVE).toBeLessThan(48_000);
+    // The widest message is no bigger than the bound of the state plus its overhead.
+    expect(biggest).toBeLessThanOrEqual(
+      bound(hostRound(t).game, hostRound(t).seats) + OVERHEAD_MAX,
+    );
+  }, 120_000);
 });
 
 describe("runtime: events (required test 5)", () => {

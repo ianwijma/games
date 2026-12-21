@@ -150,6 +150,7 @@ export function applyEventTo(state: State, event: Event): void {
       const buildings = delta.b ?? {};
       delta.b = buildings;
       buildings[index] = { ...event.b };
+      state.nextId = Math.max(state.nextId, event.b.id + 1);
       return;
     }
     case "destroy": {
