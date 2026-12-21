@@ -146,7 +146,8 @@ describe("bot navigation", () => {
     const { tested, failed } = check(board, 11, 30, 70);
     expect(tested).toBeGreaterThan(15);
     expect(failed).toEqual([]);
-  });
+    // About 1 s alone, but over 5 s on a CI runner busy with every package's tests at once.
+  }, 30_000);
 
   it("walks across the whole board", () => {
     const [a, b] = board.corners;
