@@ -296,6 +296,26 @@ describe("rejoin", () => {
   });
 });
 
+// -- 2A design repro -----------------------------------------------------------------------
+
+describe("2A design repro", () => {
+  it("a takeover after the game ended commits in phase ended, and every session stays ended", async () => {
+    const table = await createTable(counter, { players: 3, seed: 1 });
+    await table.start();
+    await finish(table);
+    const before = table.snapshot().rooms[0]?.checkpoint?.seq as number;
+    const next = await table.killHost();
+    expect(next).toBeGreaterThanOrEqual(0);
+    const after = table.snapshot().rooms[0]?.checkpoint;
+    expect((after?.seq as number) > before).toBe(true);
+    expect(after?.state).toMatchObject({ phase: "ended" });
+    for (const i of [0, 1, 2]) {
+      if (i === 0 && table.sessions[i]?.getSnapshot().status !== "connected") continue;
+      expect(snap(table, i)?.phase).toBe("ended");
+    }
+  });
+});
+
 // -- R3: owner role ------------------------------------------------------------------------
 
 describe("owner who is not the host", () => {

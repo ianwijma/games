@@ -1357,3 +1357,34 @@ describe("19. drain", () => {
     expect(clock.pendingTimers()).toBe(0);
   });
 });
+
+describe("2A design repro", () => {
+  it("head stored before ack: a host that closes right after commit still leaves its head to the next host", () => {
+    const { hub } = setup();
+    const h = create(hub);
+    const g = join(hub, h.code, "guest");
+    g.conn.clear();
+    h.send({ t: "commit", epoch: 1, seq: 7, state: { n: 7 }, out: [] });
+    h.session.disconnected(); // closes before it could process `committed`
+    expect(g.conn.of("host").at(-1)).toEqual({
+      t: "host",
+      hostId: g.id,
+      epoch: 2,
+      checkpoint: { seq: 7, state: { n: 7 } },
+    });
+  });
+
+  it("empty TTL is 30 min: a room with every socket dropped is gone after 30 min, not before", () => {
+    const { hub, clock } = setup();
+    const h = create(hub);
+    const g = join(hub, h.code, "guest");
+    h.session.disconnected();
+    g.session.disconnected();
+    clock.advance(30 * 60_000 - 1);
+    expect(hub.stats().rooms).toBe(1);
+    clock.advance(1);
+    expect(hub.stats().rooms).toBe(0);
+  });
+
+  // 1c is covered: snapshot.test.ts, "drops rooms that expired during downtime and counts them".
+});

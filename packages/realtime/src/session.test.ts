@@ -979,3 +979,21 @@ async function run(t: Table, call: () => Promise<void> | undefined) {
 }
 
 void TICK_MS;
+
+describe("2A design repro", () => {
+  it("confirmation lost after storage: the new host installs the latest stored head, not the last confirmed one", async () => {
+    const t = await make(3);
+    await t.start();
+    await t.ticks(30);
+    const confirmed = t.savedGame()?.tick as number; // stored and confirmed so far
+    t.holdConfirmations(); // the relay stores what the host commits, `committed` never arrives
+    await t.advance(1500);
+    const stored = t.savedGame()?.tick as number;
+    expect(stored).toBeGreaterThan(confirmed);
+    const next = await t.killHost();
+    expect(next).toBeGreaterThan(0);
+    // The new host starts from the stored head: at or past it, well past the last confirmed.
+    expect(host(t).tick).toBeGreaterThanOrEqual(stored);
+    expect(host(t).tick).toBeGreaterThan(confirmed);
+  });
+});
