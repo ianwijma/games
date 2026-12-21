@@ -154,7 +154,7 @@ describe("belt carry", () => {
     host.place(0, C - 8 + 0.5, C + 4.5);
     host.give(0, "belt", 3);
     const events = [-8, -7, -6].flatMap((dx) =>
-      host.act(0, { type: "place", slot: 0, x: C + dx, y: C + 4, rot: 0 }),
+      host.act(0, { type: "place", slot: 0, item: "belt", x: C + dx, y: C + 4, rot: 0 }),
     );
     for (const e of events) applyEventTo(guest, e);
     expect(Object.values(guest.chunks).flatMap((d) => Object.values(d.b ?? {}))).toHaveLength(3);
@@ -185,10 +185,10 @@ describe("belt carry", () => {
     rig.give(0, "belt", 1);
     rig.give(0, "mine", 1);
     // A mine needs ore, so the refusal that matters here is the one about the player.
-    expect(() => rig.act(0, { type: "place", slot: 1, x: C - 6, y: C + 4, rot: 0 })).toThrow(
-      "Someone is standing there.",
-    );
-    rig.act(0, { type: "place", slot: 0, x: C - 6, y: C + 4, rot: 0 });
+    expect(() =>
+      rig.act(0, { type: "place", slot: 1, item: "mine", x: C - 6, y: C + 4, rot: 0 }),
+    ).toThrow("Someone is standing there.");
+    rig.act(0, { type: "place", slot: 0, item: "belt", x: C - 6, y: C + 4, rot: 0 });
     expect(rig.beltAt(C - 6, C + 4)).toEqual({ q: [], t: 0 });
   });
 

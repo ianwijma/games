@@ -30,10 +30,11 @@ export const isAnimating = (s: Step): boolean => s !== "report";
 
 /**
  * Which day-end this is, from the state: a reload or a late device that has already shown it
- * lands on the report, not on the splash. Not the clock, which a reload loses.
+ * lands on the report, not on the splash. Not the clock, which a reload loses. The round id is in
+ * the key: a typed seed replayed in the same tab is another round and shows its sequence again.
  */
-export const seenKey = (game: Pick<State, "seed" | "day" | "phase">): string =>
-  `mod-dayend:${game.seed}:${game.day}:${game.phase}`;
+export const seenKey = (game: Pick<State, "seed" | "day" | "phase">, round = 0): string =>
+  `mod-dayend:${round}:${game.seed}:${game.day}:${game.phase}`;
 
 /** Storage may be absent or throw (a private window); then the sequence just plays. */
 export function wasSeen(key: string): boolean {

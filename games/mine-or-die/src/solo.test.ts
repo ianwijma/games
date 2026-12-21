@@ -169,10 +169,17 @@ describe("a solo player reaches day 2 by hand", () => {
     goTo(rig, out.x + 0.5, out.y + 0.5);
     const slotOf = (item: ItemId) =>
       must(rig.state.players.p0).inv.findIndex((s) => s?.item === item);
-    rig.act(0, { type: "place", slot: slotOf("mine"), x: spot.x, y: spot.y, rot });
+    rig.act(0, { type: "place", slot: slotOf("mine"), item: "mine", x: spot.x, y: spot.y, rot });
     for (const t of path) {
       goTo(rig, t.x + 0.5, t.y + 0.5);
-      rig.act(0, { type: "place", slot: slotOf("belt"), x: t.x, y: t.y, rot: t.rot });
+      rig.act(0, {
+        type: "place",
+        slot: slotOf("belt"),
+        item: "belt",
+        x: t.x,
+        y: t.y,
+        rot: t.rot,
+      });
     }
     const builtAt = rig.state.dayTick;
     expect(builtAt).toBeLessThan(dayTicks(30) / 2); // well inside the first day

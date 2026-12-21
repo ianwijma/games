@@ -1184,7 +1184,14 @@ describe("Board: building with the ghost (1B, d138, d164)", () => {
     m.pump();
     expect($(".mod-confirm").textContent).toBe("Place belt");
     click($(".mod-confirm"));
-    expect(m.act).toHaveBeenCalledWith({ type: "place", slot: 0, x: at.x + 2, y: at.y, rot: 0 });
+    expect(m.act).toHaveBeenCalledWith({
+      type: "place",
+      slot: 0,
+      item: "belt",
+      x: at.x + 2,
+      y: at.y,
+      rot: 0,
+    });
     // Letting go of it takes the buttons away again.
     click(slot(0));
     m.pump();
@@ -1203,7 +1210,14 @@ describe("Board: building with the ghost (1B, d138, d164)", () => {
     key("KeyR");
     m.pump();
     click($(".mod-confirm"));
-    expect(m.act).toHaveBeenCalledWith({ type: "place", slot: 0, x: at.x + 2, y: at.y, rot: 2 });
+    expect(m.act).toHaveBeenCalledWith({
+      type: "place",
+      slot: 0,
+      item: "belt",
+      x: at.x + 2,
+      y: at.y,
+      rot: 2,
+    });
   });
 
   it("is red where the rules would refuse: confirm is off over the pit", () => {
@@ -1295,12 +1309,19 @@ describe("Board: building with the ghost (1B, d138, d164)", () => {
     });
     // One place is out; the other three wait as pending ghosts.
     expect(open.map((o) => o.a)).toEqual([
-      { type: "place", slot: 3, x: at.x + 2, y: at.y, rot: 0 },
+      { type: "place", slot: 3, item: "belt", x: at.x + 2, y: at.y, rot: 0 },
     ]);
     expect($(".mod-buildbar").getAttribute("data-pending")).toBe("4");
     await act(async () => open[0]?.settle({ outcome: "accepted" }));
     expect(open).toHaveLength(2);
-    expect(open[1]?.a).toEqual({ type: "place", slot: 3, x: at.x + 3, y: at.y, rot: 0 });
+    expect(open[1]?.a).toEqual({
+      type: "place",
+      slot: 3,
+      item: "belt",
+      x: at.x + 3,
+      y: at.y,
+      rot: 0,
+    });
     expect($(".mod-buildbar").getAttribute("data-pending")).toBe("3");
     // The second is refused: nothing more is sent, the pending ghosts go, the reason shows.
     await act(async () =>
@@ -1327,10 +1348,10 @@ describe("Board: building with the ghost (1B, d138, d164)", () => {
     });
     await act(async () => {});
     expect(m.act.mock.calls.map(([a]) => a)).toEqual([
-      { type: "place", slot: 3, x: at.x + 2, y: at.y, rot: 0 },
-      { type: "place", slot: 3, x: at.x + 3, y: at.y, rot: 0 },
-      { type: "place", slot: 1, x: at.x + 4, y: at.y, rot: 0 },
-      { type: "place", slot: 1, x: at.x + 5, y: at.y, rot: 0 },
+      { type: "place", slot: 3, item: "belt", x: at.x + 2, y: at.y, rot: 0 },
+      { type: "place", slot: 3, item: "belt", x: at.x + 3, y: at.y, rot: 0 },
+      { type: "place", slot: 1, item: "belt", x: at.x + 4, y: at.y, rot: 0 },
+      { type: "place", slot: 1, item: "belt", x: at.x + 5, y: at.y, rot: 0 },
     ]);
   });
 
@@ -1363,7 +1384,14 @@ describe("Board: building with the ghost (1B, d138, d164)", () => {
     m.pump();
     mouse("pointerdown", spot, 1);
     mouse("pointerup", spot);
-    expect(m.act).toHaveBeenCalledWith({ type: "place", slot: 0, x: at.x + 4, y: at.y, rot: 1 });
+    expect(m.act).toHaveBeenCalledWith({
+      type: "place",
+      slot: 0,
+      item: "belt",
+      x: at.x + 4,
+      y: at.y,
+      rot: 1,
+    });
   });
 });
 

@@ -2,7 +2,7 @@
 import { GameError } from "@games/game";
 import { M } from "./messages";
 import { TUNING, WORLD } from "./tuning";
-import type { Action, Config, Controls, Difficulty, OrePlenty, Rot } from "./types";
+import type { Action, BuildingKind, Config, Controls, Difficulty, OrePlenty, Rot } from "./types";
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
@@ -22,6 +22,11 @@ const whole = (v: unknown, max: number, message: string): number => {
   if (typeof v !== "number" || !Number.isInteger(v) || v < 0 || v > max) {
     throw new GameError(message);
   }
+  return v;
+};
+
+const buildingKind = (v: unknown): BuildingKind => {
+  if (v !== "belt" && v !== "mine") throw new GameError(M.notABuilding);
   return v;
 };
 
@@ -65,6 +70,7 @@ export function parseAction(raw: unknown): Action {
       return {
         type: "place",
         slot: whole(raw.slot, 1000, M.notASlot),
+        item: buildingKind(raw.item),
         x: whole(raw.x, WORLD.maxSide, M.notATile),
         y: whole(raw.y, WORLD.maxSide, M.notATile),
         rot: whole(raw.rot, 3, M.notABuilding) as Rot,

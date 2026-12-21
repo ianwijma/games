@@ -212,7 +212,7 @@ describe("red ghosts say what the rules say", () => {
         let rules: string | null = null;
         r.give(0, "belt", 1);
         try {
-          r.act(0, { type: "place", slot: 0, x, y, rot: 0 });
+          r.act(0, { type: "place", slot: 0, item: "belt", x, y, rot: 0 });
         } catch (e) {
           rules = (e as Error).message;
         }
@@ -329,10 +329,22 @@ describe("touch order, rows 3 and 5 (1B)", () => {
 
   it("5: a still hold on a building asks to remove it, once, and the lift is no tap", () => {
     const { calls, g } = make();
-    g.down(finger(1, 150, 250, { building: true }));
+    g.down(finger(1, 150, 250, { building: true, zone: false }));
     g.hold(1);
     expect(calls.holds).toEqual([[150, 250]]);
     g.up(1, 150, 250, TAP_MS + 10);
+    expect(calls.taps).toEqual([]);
+  });
+
+  it("5: a thumb resting on a belt in the stick zone is no hold, and can still steer", () => {
+    const { calls, g } = make();
+    g.down(finger(1, 150, 600, { building: true, zone: true }));
+    g.hold(1);
+    expect(calls.holds).toEqual([]);
+    g.move(1, 200, 600);
+    expect(calls.sticks).toBe(1);
+    g.up(1, 200, 600, TAP_MS + 100);
+    expect(calls.holds).toEqual([]);
     expect(calls.taps).toEqual([]);
   });
 

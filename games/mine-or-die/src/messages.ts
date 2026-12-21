@@ -21,6 +21,7 @@ export const M = {
   dayOver: "The day is over.",
   ownerOnly: "Only the owner can do that.",
   notABuilding: "That is not something you can build.",
+  slotChanged: "That slot changed.",
   notAMinute: "That is not a day length.",
   cannotBuildThere: "You cannot build there.",
   needsOre: "A mine must cover some ore.",

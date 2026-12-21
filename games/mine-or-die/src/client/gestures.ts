@@ -10,7 +10,8 @@
  *  4. A touch that moves more than 10 px before it lifts: the stick, if it started in the bottom
  *     part of the world view (`STICK_ZONE`, full width); otherwise it is ignored (no camera drag in
  *     step 1). Where it started is the stick's centre, and the centre stays there (d186).
- *  5. A touch that starts on a building and stays still for 500 ms: a hold, which asks to remove it.
+ *  5. A touch that starts on a building outside the stick zone and stays still for 500 ms: a hold,
+ *     which asks to remove it. In the stick zone a still thumb may be about to steer: no hold.
  *  6. A touch that lifts within 10 px and 500 ms: a tap, picked by the caller.
  *
  * The state machine is plain data in, calls out, so it is tested without a browser. `bindGestures`
@@ -237,7 +238,8 @@ export function createGestures(host: GestureHost): Gestures {
     },
     hold(id) {
       const f = fingers.get(id);
-      if (f?.role !== "pending" || !f.building) return;
+      // A thumb in the stick zone may be about to steer: it never becomes a remove hold.
+      if (f?.role !== "pending" || !f.building || f.zone) return;
       if (Math.hypot(f.x - f.x0, f.y - f.y0) > TAP_SLOP) return;
       f.role = "held"; // Rule 5
       host.hold?.(f.x0, f.y0);
@@ -285,15 +287,16 @@ export function bindGestures(
     const box = world.getBoundingClientRect();
     const mouse = e.pointerType === "mouse";
     const ghost = !control && probe ? probe.ghost(e.clientX, e.clientY, mouse) : false;
+    const zone = e.clientY >= box.top + box.height * (1 - STICK_ZONE) && e.clientY <= box.bottom;
     const building =
-      !control && !ghost && !mouse && probe ? probe.building(e.clientX, e.clientY) : false;
+      !control && !ghost && !mouse && !zone && probe ? probe.building(e.clientX, e.clientY) : false;
     g.down({
       id: e.pointerId,
       x: e.clientX,
       y: e.clientY,
       t: e.timeStamp,
       mouse,
-      zone: e.clientY >= box.top + box.height * (1 - STICK_ZONE) && e.clientY <= box.bottom,
+      zone,
       control,
       ghost,
       building,

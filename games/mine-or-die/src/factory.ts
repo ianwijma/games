@@ -26,6 +26,8 @@ import { isPit, tileAt } from "./world";
 const MINE_TICKS = TUNING.mineSecondsPerOre * TICK_RATE;
 /** A belt picture is sent at most every 0.5 s per tile. */
 const BELT_EVENT_TICKS = TICK_RATE / 2;
+/** An unchanged picture is sent again at least this often (4 s), a few tiles per tick. */
+export const PICTURE_REFRESH_TICKS = TICK_RATE * 4;
 
 /** The tile in front of a mine's output side (spec "Mine output tile"). */
 export function outputTile(b: Building): { x: number; y: number } {
@@ -194,6 +196,7 @@ export function stepFactory(
   const mineInto = new Map<number, MineRef[]>();
   for (const m of mines) {
     const o = outputTile(m.b);
+    if (o.x < 0 || o.y < 0 || o.x >= side || o.y >= side) continue; // off the map: no output
     const list = mineInto.get(at(o.x, o.y)) ?? [];
     list.push(m);
     mineInto.set(at(o.x, o.y), list);
@@ -230,21 +233,30 @@ export function stepFactory(
     }
   }
 
-  for (const r of belts) {
+  // Every picture is also sent again about every `PICTURE_REFRESH_TICKS`, one tile at a time
+  // (staggered by its place in the order), so a guest that reloaded and holds a picture the host
+  // never changes again is put right. The host cannot tell when a guest joins.
+  belts.forEach((r, n) => {
     const front = r.belt.q[0];
     const item = front ? front[0] : null;
     const moving = !eligible(r.belt);
     const sig = `${item ?? ""}|${moving ? 1 : 0}`;
     const last = scratch.belts.get(r.id);
-    if ((last ? last.sig : "|1") === sig) continue;
-    if (last && tick - last.tick < BELT_EVENT_TICKS) continue;
+    const same = (last ? last.sig : "|1") === sig;
+    if (same && (n + tick) % PICTURE_REFRESH_TICKS !== 0) return;
+    if (!same && last && tick - last.tick < BELT_EVENT_TICKS) return;
     scratch.belts.set(r.id, { tick, sig });
     emit({ t: "belt", k: r.key, i: r.index, item, moving });
-  }
-  for (const m of mines) {
+  });
+  mines.forEach((m, n) => {
     const status = statusOf(state, m);
-    if ((scratch.mines.get(m.id) ?? "working") === status) continue;
+    if (
+      (scratch.mines.get(m.id) ?? "working") === status &&
+      (n + tick) % PICTURE_REFRESH_TICKS !== 0
+    ) {
+      return;
+    }
     scratch.mines.set(m.id, status);
     emit({ t: "mine", k: m.key, i: m.index, status });
-  }
+  });
 }

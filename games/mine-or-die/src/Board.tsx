@@ -311,6 +311,7 @@ export function Board(props: BoardProps) {
         const ans = await propsRef.current.handle.act({
           type: "place",
           slot: slots[i] as number,
+          item: kind,
           x: t.x,
           y: t.y,
           rot: t.rot,
@@ -968,6 +969,7 @@ export function Board(props: BoardProps) {
           me={me}
           colours={colours}
           isOwner={props.isOwner}
+          round={props.view.round}
           act={run}
           chat={props.chat}
         />

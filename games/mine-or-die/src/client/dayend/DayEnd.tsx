@@ -10,6 +10,7 @@ import type { PlayerId } from "@games/game";
 import { type KeyboardEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { reportOf } from "../../day";
 import type { Action, DayReport, State } from "../../types";
+import { DayLengthPicker } from "../DayLengthPicker";
 import { formatMoney, GRAPH_TEXT, Graph, PlayerList } from "../graphs";
 import { ReportScreen } from "./ReportScreen";
 import { DURATION, markSeen, NEXT, type Step, seenKey, wasSeen } from "./sequence";
@@ -21,6 +22,8 @@ export interface DayEndProps {
   me: PlayerId;
   colours(p: PlayerId): string;
   isOwner: boolean;
+  /** The round's id (`RealtimeView.round`), so a replayed seed in the same tab is a new round. */
+  round?: number;
   act(a: Action): void;
   /** The shell's chat for the report (`RealtimeBoardProps.chat`). */
   chat?: { inline(): ReactNode };
@@ -85,8 +88,8 @@ function GraphStep({
   );
 }
 
-export function DayEnd({ game, me, colours, isOwner, act, chat }: DayEndProps) {
-  const key = seenKey(game);
+export function DayEnd({ game, me, colours, isOwner, act, chat, round }: DayEndProps) {
+  const key = seenKey(game, round);
   // The state says which day-end this is, so a reload that already saw it lands on the report.
   const [step, setStep] = useState<Step>(() => (wasSeen(key) ? "report" : "splash"));
   useEffect(() => markSeen(key), [key]);
@@ -114,14 +117,22 @@ export function DayEnd({ game, me, colours, isOwner, act, chat }: DayEndProps) {
         chat={chat?.inline()}
         footer={
           isOwner ? (
-            <button
-              type="button"
-              className="mod-de-main-btn"
-              data-control
-              onClick={() => act(action)}
-            >
-              {over ? "Back to lobby" : "Continue"}
-            </button>
+            <>
+              {!over && (
+                <DayLengthPicker
+                  minutes={game.nextDayMinutes}
+                  onPick={(minutes) => act({ type: "setDayLength", minutes })}
+                />
+              )}
+              <button
+                type="button"
+                className="mod-de-main-btn"
+                data-control
+                onClick={() => act(action)}
+              >
+                {over ? "Back to lobby" : "Continue"}
+              </button>
+            </>
           ) : (
             <button type="button" className="mod-de-main-btn" data-control disabled>
               Waiting for the owner

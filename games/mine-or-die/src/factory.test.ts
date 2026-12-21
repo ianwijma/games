@@ -1,6 +1,6 @@
 /** Mines, belts and the pit (spec 1B, "Rules", "Belt order", "Mine output tile" and their tests). */
 import { describe, expect, it } from "vitest";
-import { outputTile } from "./factory";
+import { outputTile, PICTURE_REFRESH_TICKS } from "./factory";
 import { pitCentre } from "./gen";
 import { countItem } from "./inventory";
 import { createRig, type Rig } from "./testing";
@@ -87,9 +87,10 @@ describe("mine", () => {
     const st = must(rig.state.chunks[key]?.mine?.[index]);
     expect(st.held).toBe("iron-ore"); // one ore held, nothing taken after it
     expect(st.t).toBe(0);
-    expect(rig.events.filter((e) => e.t === "mine")).toEqual([
-      { t: "mine", k: key, i: index, status: "waiting" },
-    ]);
+    // Only "waiting" was ever said (a refresh may say it again; a change would say something else).
+    const said = rig.events.filter((e) => e.t === "mine");
+    expect(said.length).toBeGreaterThan(0);
+    for (const e of said) expect(e).toEqual({ t: "mine", k: key, i: index, status: "waiting" });
     rig.put("belt", out.x, out.y, 0);
     rig.run(1);
     expect(rig.beltAt(out.x, out.y)?.q).toEqual([["iron-ore", 1]]);
@@ -152,6 +153,28 @@ describe("mine", () => {
     rig.put("belt", at.x + 2, at.y, 2); // faces -x, towards the mine
     rig.run(TUNING.mineSecondsPerOre * 30 + 5);
     expect(sum(rig, at.x + 2, at.y)).toBe(0);
+  });
+
+  it("has no output past the map edge: ore never wraps to the other side", () => {
+    const side = 128;
+    const rig = createRig(1);
+    // Left edge, facing -x: the output tile is (-1, y + 1), not the belt at (side - 1, y).
+    const left = rig.put("mine", 0, 10, 2);
+    rig.put("belt", side - 1, 10, 0);
+    // Right edge, facing +x: the output tile is (side, y), not the belt at (0, y + 1).
+    const right = rig.put("mine", side - 2, 20, 0);
+    rig.put("belt", 0, 21, 0);
+    for (const m of [left, right]) {
+      const { key, index } = locate(m.x, m.y);
+      must(rig.state.chunks[key]?.mine?.[index]).held = "iron-ore";
+    }
+    rig.run(5);
+    expect(sum(rig, side - 1, 10)).toBe(0);
+    expect(sum(rig, 0, 21)).toBe(0);
+    for (const m of [left, right]) {
+      const { key, index } = locate(m.x, m.y);
+      expect(rig.state.chunks[key]?.mine?.[index]?.held).toBe("iron-ore");
+    }
   });
 
   it("feeds the pit directly when its output tile is a pit tile", () => {
@@ -297,6 +320,25 @@ describe("belt", () => {
     const beltEvents = rig.events.filter((e) => e.t === "belt");
     expect(beltEvents).toHaveLength(2); // the change to "backed up" waited for the half second
     expect(beltEvents[1]).toMatchObject({ item: "coal", moving: false });
+  });
+});
+
+describe("picture refresh (a reloaded guest holds nothing the host would resend)", () => {
+  it("sends an unchanged belt and mine picture again within the refresh period, a few per tick", () => {
+    const rig = createRig(1);
+    const tiles = 24;
+    for (let i = 0; i < tiles; i++) rig.put("belt", C + 4 + i, C + 6, 0);
+    const at = must(rig.mineSpot());
+    rig.put("mine", at.x, at.y, 0);
+    rig.run(PICTURE_REFRESH_TICKS + 5); // everything settled: backed up or idle, nothing changes now
+    const seen = rig.events.length;
+    rig.run(PICTURE_REFRESH_TICKS);
+    const again = rig.events.slice(seen);
+    const keys = new Set(
+      again.filter((e) => e.t === "belt" || e.t === "mine").map((e) => `${e.t}:${e.k}:${e.i}`),
+    );
+    expect(keys.size).toBe(tiles + 1); // every picture came again, even though none changed
+    expect(again.filter((e) => e.t === "belt" || e.t === "mine")).toHaveLength(tiles + 1);
   });
 });
 

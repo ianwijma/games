@@ -40,6 +40,7 @@ export function place(
   if (!slot) throw new GameError(M.nothingInSlot);
   const kind = Object.hasOwn(BUILDING_ITEMS, slot.item) ? BUILDING_ITEMS[slot.item] : undefined;
   if (!kind) throw new GameError(M.notABuilding);
+  if (kind !== a.item) throw new GameError(M.slotChanged);
   const tiles = footprint(kind, a.x, a.y);
   // Reach first: a far-away tile never makes the host build its chunk.
   for (const t of tiles) {

@@ -48,11 +48,17 @@ export function Settings({
   const latest = useRef({ config, onChange });
   latest.current = { config, onChange };
 
-  // The owner's lobby draws a fresh seed unless a typed one is kept (a guest never writes).
+  // The owner's lobby draws a fresh seed when it mounts unless a typed one is kept (a guest never
+  // writes). A guest who becomes the owner while the lobby is open keeps the seed everyone has seen:
+  // it draws only when there is none.
+  const mounted = useRef(false);
   useEffect(() => {
+    const first = !mounted.current;
+    mounted.current = true;
     if (disabled) return;
     const { config: c, onChange: write } = latest.current;
     if (c.seedTyped === true) return;
+    if (!first && c.seed !== undefined) return;
     write({ ...c, seed: drawSeed() });
   }, [disabled]);
 

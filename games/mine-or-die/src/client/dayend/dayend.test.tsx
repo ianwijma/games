@@ -21,7 +21,13 @@ const mounted: { host: HTMLDivElement; root: Root }[] = [];
 
 function mount(
   game: State,
-  o: { me?: string; isOwner?: boolean; act?: (a: Action) => void; chat?: boolean } = {},
+  o: {
+    me?: string;
+    isOwner?: boolean;
+    act?: (a: Action) => void;
+    chat?: boolean;
+    round?: number;
+  } = {},
 ) {
   const host = document.createElement("div");
   document.body.append(host);
@@ -36,6 +42,7 @@ function mount(
         me={o.me ?? "p0"}
         colours={colourOf}
         isOwner={o.isOwner ?? false}
+        round={o.round}
         act={o.act ?? (() => {})}
         chat={chat}
       />,
@@ -165,6 +172,13 @@ describe("the sequence", () => {
     expect(stepOf(next.host)).toBe("splash");
   });
 
+  it("the same typed seed in another round of the same tab plays the sequence again", () => {
+    const game = makeGame({ seed: 5, day: 1 });
+    mount(game, { round: 3 });
+    expect(stepOf(mount(game, { round: 3 }).host)).toBe("report"); // a reload of round 3
+    expect(stepOf(mount(game, { round: 4 }).host)).toBe("splash"); // a replay is round 4
+  });
+
   it("nothing in the animation reacts to a tap in any other way", () => {
     const act1 = vi.fn();
     const { host } = mount(makeGame({ seed: 9 }), { isOwner: true, act: act1 });
@@ -226,6 +240,21 @@ describe("the report", () => {
     expect(modal.querySelector('[data-label="p0"]')?.textContent).toBe("Ana");
     click(ana ?? null);
     expect(line("p0")).toBe("grey");
+  });
+
+  it("the owner changes the day length from the report in phase shift, not after a failed day", () => {
+    const go = vi.fn();
+    const owner = toReport(makeGame({ seed: 31 }), { isOwner: true, act: go });
+    const chip = [...owner.host.querySelectorAll("[aria-label='Day length'] button")].find(
+      (b) => b.textContent === "45 min",
+    );
+    click(chip ?? null);
+    expect(go).toHaveBeenCalledWith({ type: "setDayLength", minutes: 45 });
+
+    const failed = toReport(makeGame({ seed: 32, phase: "over" }), { isOwner: true });
+    expect(failed.host.querySelector("[aria-label='Day length']")).toBeNull();
+    const guest = toReport(makeGame({ seed: 33 }), { isOwner: false });
+    expect(guest.host.querySelector("[aria-label='Day length']")).toBeNull();
   });
 
   it("only the owner gets the button: Continue, or Back to lobby after a failed quota", () => {

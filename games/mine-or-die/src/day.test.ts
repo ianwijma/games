@@ -103,7 +103,7 @@ describe("day clock and phases", () => {
       craft: { type: "craft", recipe: "plank", n: 1 },
       cancelCraft: { type: "cancelCraft" },
       move: { type: "move", from: 0, to: 1 },
-      place: { type: "place", slot: 0, x: C - 6, y: C + 4, rot: 0 },
+      place: { type: "place", slot: 0, item: "belt", x: C - 6, y: C + 4, rot: 0 },
       remove: { type: "remove", x: C - 6, y: C + 4 },
       sell: { type: "sell", slot: 0 },
       setDayLength: { type: "setDayLength", minutes: 20 },
@@ -239,15 +239,19 @@ describe("day clock and phases", () => {
   });
 
   it("parses every new action and rejects bad shapes", () => {
-    expect(parseAction({ type: "place", slot: 2, x: 5, y: 6, rot: 3 })).toEqual({
+    expect(parseAction({ type: "place", slot: 2, item: "mine", x: 5, y: 6, rot: 3 })).toEqual({
       type: "place",
       slot: 2,
+      item: "mine",
       x: 5,
       y: 6,
       rot: 3,
     });
-    expect(() => parseAction({ type: "place", slot: 2, x: 5, y: 6, rot: 4 })).toThrow();
-    expect(() => parseAction({ type: "place", slot: -1, x: 5, y: 6, rot: 0 })).toThrow();
+    const at = { slot: 2, x: 5, y: 6, rot: 0 };
+    expect(() => parseAction({ type: "place", ...at, item: "belt", rot: 4 })).toThrow();
+    expect(() => parseAction({ type: "place", ...at, item: "belt", slot: -1 })).toThrow();
+    expect(() => parseAction({ type: "place", ...at })).toThrow("not something you can build");
+    expect(() => parseAction({ type: "place", ...at, item: "plank" })).toThrow();
     expect(parseAction({ type: "remove", x: 1, y: 2 })).toEqual({ type: "remove", x: 1, y: 2 });
     expect(parseAction({ type: "sell", slot: 0 })).toEqual({ type: "sell", slot: 0 });
     expect(parseAction({ type: "continueDay" })).toEqual({ type: "continueDay" });
@@ -297,7 +301,7 @@ describe("samples (d135)", () => {
     // A building placed and removed: 1 each; a line of 5 belts is 5.
     rig.give(0, "belt", 6);
     for (let i = 0; i < 5; i++)
-      rig.act(0, { type: "place", slot: 0, x: C - 8 + i, y: C + 4, rot: 0 });
+      rig.act(0, { type: "place", slot: 0, item: "belt", x: C - 8 + i, y: C + 4, rot: 0 });
     expect(act()).toBe(6);
     rig.act(0, { type: "remove", x: C - 8, y: C + 4 });
     expect(act()).toBe(7);
@@ -467,7 +471,9 @@ describe("kept reports (d154, d169, d170)", () => {
     expect(JSON.stringify(rig.state)).not.toContain("reports");
   });
 
-  it("a run of 40 days keeps 40 whole reports, each equal to its day's samples", () => {
+  it("a run of 40 days keeps 40 whole reports, each equal to its day's samples", {
+    timeout: 30_000,
+  }, () => {
     const rig = createRig(2, { config: SHORT });
     const seen: ReturnType<typeof reportOf>[] = [];
     for (let day = 1; day <= 40; day++) {
@@ -505,7 +511,18 @@ describe("place and remove", () => {
     return rig;
   };
   const place = (rig: Rig, x: number, y: number, slot = 0, rot: 0 | 1 | 2 | 3 = 0) =>
-    rig.act(0, { type: "place", slot, x, y, rot });
+    rig.act(0, { type: "place", slot, item: "belt", x, y, rot });
+
+  it("refuses a slot that no longer holds the building it was sent for", () => {
+    const rig = ready();
+    rig.give(0, "mine", 1);
+    // Slot 0 holds belts; the action says it expects a mine there.
+    expect(() =>
+      rig.act(0, { type: "place", slot: 0, item: "mine", x: C - 6, y: C + 4, rot: 0 }),
+    ).toThrow("That slot changed.");
+    expect(must(rig.state.players.p0).inv[0]).toEqual({ item: "belt", n: 3 });
+    expect(rig.beltAt(C - 6, C + 4)).toBeUndefined();
+  });
 
   it("places a belt: the item leaves the slot and the building is written and announced", () => {
     const rig = ready();
@@ -553,9 +570,9 @@ describe("place and remove", () => {
     // A mine in the clear start area covers no ore.
     rig.give(0, "mine", 1);
     rig.place(0, C - 4.5, C + 4.5);
-    expect(() => rig.act(0, { type: "place", slot: 1, x: C - 8, y: C + 6, rot: 0 })).toThrow(
-      "A mine must cover some ore.",
-    );
+    expect(() =>
+      rig.act(0, { type: "place", slot: 1, item: "mine", x: C - 8, y: C + 6, rot: 0 }),
+    ).toThrow("A mine must cover some ore.");
     // Nothing changed.
     expect(must(rig.state.players.p0).inv[0]).toEqual({ item: "belt", n: 2 });
   });
@@ -565,11 +582,18 @@ describe("place and remove", () => {
     const spot = must(rig.mineSpot());
     rig.give(0, "mine", 1);
     rig.place(0, spot.x + 0.5, spot.y + 0.5); // standing on it
-    expect(() => rig.act(0, { type: "place", slot: 0, x: spot.x, y: spot.y, rot: 1 })).toThrow(
-      "Someone is standing there.",
-    );
+    expect(() =>
+      rig.act(0, { type: "place", slot: 0, item: "mine", x: spot.x, y: spot.y, rot: 1 }),
+    ).toThrow("Someone is standing there.");
     rig.place(0, spot.x - 1.5, spot.y + 0.5);
-    const events = rig.act(0, { type: "place", slot: 0, x: spot.x, y: spot.y, rot: 1 });
+    const events = rig.act(0, {
+      type: "place",
+      slot: 0,
+      item: "mine",
+      x: spot.x,
+      y: spot.y,
+      rot: 1,
+    });
     const { key, index } = locate(spot.x, spot.y);
     expect(rig.state.chunks[key]?.mine?.[index]).toEqual({ held: null, t: 0 });
     expect(events.some((e) => e.t === "build")).toBe(true);

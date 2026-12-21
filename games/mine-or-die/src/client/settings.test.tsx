@@ -75,6 +75,19 @@ describe("lobby settings: the seed (d160)", () => {
     expect(onChange).toHaveBeenCalledWith({ seed: 1111, seedTyped: false });
   });
 
+  it("a guest who becomes the owner keeps the seed everyone saw; with none it draws", () => {
+    const onChange = vi.fn();
+    const render = (c: Config, disabled: boolean) =>
+      act(() => root.render(<Settings config={c} onChange={onChange} disabled={disabled} />));
+    render({ seed: 4242 }, true);
+    render({ seed: 4242 }, false); // the owner role moved to this device
+    expect(onChange).not.toHaveBeenCalled();
+    expect(input().value).toBe("4242");
+    render({}, true);
+    render({}, false);
+    expect(onChange).toHaveBeenCalledWith({ seed: 1111 });
+  });
+
   it("a guest's copy never writes, and shows the seed read-only", () => {
     const { onChange } = mount({ seed: 4242 }, true);
     expect(onChange).not.toHaveBeenCalled();

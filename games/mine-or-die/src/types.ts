@@ -174,7 +174,7 @@ export type Action =
   | { type: "cancelCraft"; group?: number; recipe?: string; all?: boolean }
   | { type: "move"; from: number; to: number }
   /** A building item from slot `slot`, its origin tile and turn (the pit is fixed). */
-  | { type: "place"; slot: number; x: number; y: number; rot: Rot }
+  | { type: "place"; slot: number; item: BuildingKind; x: number; y: number; rot: Rot }
   /** The building covering a tile, with the item and the belt's contents going to the remover. */
   | { type: "remove"; x: number; y: number }
   /** The whole stack in a slot into the pit. */

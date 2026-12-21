@@ -7,8 +7,9 @@
 import type { PlayerId } from "@games/game";
 import { type ReactNode, useEffect, useRef } from "react";
 import type { ItemId } from "../items";
-import { PIT_VALUES, TUNING } from "../tuning";
+import { PIT_VALUES } from "../tuning";
 import type { State } from "../types";
+import { DayLengthPicker } from "./DayLengthPicker";
 import { ReportsSection, type ReportsSectionProps } from "./dayend";
 import { formatClock, formatMoney, groupDigits, quotaShare } from "./format";
 import { useSheetGuard } from "./guard";
@@ -163,23 +164,7 @@ export function Menu({
         </Section>
         <Section title="Day length">
           {isOwner ? (
-            <>
-              <fieldset className="mod-chips-row" aria-label="Day length">
-                {TUNING.dayMinutesChoices.map((m) => (
-                  <button
-                    type="button"
-                    key={m}
-                    className="mod-choice"
-                    data-control
-                    aria-pressed={game.nextDayMinutes === m}
-                    onClick={() => onDayLength(m)}
-                  >
-                    {m} min
-                  </button>
-                ))}
-              </fieldset>
-              <p className="mod-caption">Applies from next day</p>
-            </>
+            <DayLengthPicker minutes={game.nextDayMinutes} onPick={onDayLength} />
           ) : (
             <p className="mod-caption">
               {game.nextDayMinutes} minutes. Only the owner changes it, from the next day.

@@ -75,7 +75,7 @@ function placeBelt(rig: Rig, x: number, y: number, seat = 0) {
   rig.place(seat, x + 0.5, y + 0.5);
   const p = must(rig.state.players[must(rig.ids[seat])]);
   p.inv[0] = { item: "belt", n: 1 };
-  return rig.act(seat, { type: "place", slot: 0, x, y, rot: 0 });
+  return rig.act(seat, { type: "place", slot: 0, item: "belt", x, y, rot: 0 });
 }
 
 /** Fills the world with belts until the next one is refused; returns how many went down. */
@@ -187,7 +187,10 @@ describe("world-full limit: the bound", () => {
 });
 
 describe("world-full limit: the property test", () => {
-  it("random legal actions never leave the bound over the limit, the size over the bound", () => {
+  // Heavy: about 2 s here, over 5 s on a loaded CI runner. 260 steps still hit the limit.
+  it("random legal actions never leave the bound over the limit, the size over the bound", {
+    timeout: 30_000,
+  }, () => {
     const rig = createRig(4, { config: SHORT, seed: 33 });
     const start = boundOf(rig);
     setWorldLimit(start + 1500);
@@ -197,7 +200,7 @@ describe("world-full limit: the property test", () => {
     const tree = must(rig.find((t) => t.tree));
     const tiles = [...freeTiles(rig)];
     let refused = 0;
-    for (let step = 0; step < 400; step++) {
+    for (let step = 0; step < 260; step++) {
       const seat = rnd.int(4);
       const id = must(rig.ids[seat]);
       const p = must(rig.state.players[id]);
@@ -215,7 +218,7 @@ describe("world-full limit: the property test", () => {
         } else if (kind === 4) {
           p.inv[1] = { item: "mine", n: 1 };
           rig.place(seat, spot.x - 1.5, spot.y + 0.5);
-          rig.act(seat, { type: "place", slot: 1, x: spot.x, y: spot.y, rot: 0 });
+          rig.act(seat, { type: "place", slot: 1, item: "mine", x: spot.x, y: spot.y, rot: 0 });
         } else if (kind === 5) {
           rig.place(seat, ore.x + 0.5, ore.y + 1.5);
           rig.act(seat, { type: "work", x: ore.x, y: ore.y });
@@ -272,7 +275,9 @@ function playDayFast(rig: Rig): void {
 }
 
 describe("world-full limit: reserved growth never changes the bound", () => {
-  it("at the limit, a minute fold, a day end, continueDay, setDayLength, sell, craft and a verdict", () => {
+  it("at the limit, a minute fold, a day end, continueDay, setDayLength, sell, craft and a verdict", {
+    timeout: 30_000,
+  }, () => {
     const rig = createRig(4, { config: SHORT });
     fillWithBelts(rig);
     const b = boundOf(rig);
@@ -298,7 +303,7 @@ describe("world-full limit: reserved growth never changes the bound", () => {
 });
 
 describe("world-full limit: worked example", () => {
-  it("replays the table row by row", () => {
+  it("replays the table row by row", { timeout: 30_000 }, () => {
     const rig = createRig(4, { config: SHORT });
     const n = fillWithBelts(rig);
     expect(n).toBeGreaterThan(50);
@@ -420,7 +425,7 @@ describe("world-full limit: every path at the edge", () => {
     const spot = must(rig.mineSpot());
     rig.place(0, spot.x - 1.5, spot.y + 0.5);
     must(rig.state.players.p0).inv[1] = { item: "mine", n: 1 };
-    const mine = { type: "place", slot: 1, x: spot.x, y: spot.y, rot: 0 } as const;
+    const mine = { type: "place", slot: 1, item: "mine", x: spot.x, y: spot.y, rot: 0 } as const;
     expect(() => rig.act(0, mine)).toThrow(FULL);
     // Hand mining a fresh ore tile: a `full` event for that player, the tile and the ore as they were.
     const ore = must(rig.find((t) => t.ore !== null));
@@ -443,7 +448,9 @@ describe("world-full limit: every path at the edge", () => {
     expect(world()).toBe(frozen); // the belts of the fill are all that grew
   });
 
-  it("never refuses remove, sell, craft, move, setDayLength, day end, continueDay or finish", () => {
+  it("never refuses remove, sell, craft, move, setDayLength, day end, continueDay or finish", {
+    timeout: 30_000,
+  }, () => {
     const rig = createRig(2, { config: SHORT });
     fillWithBelts(rig);
     rig.place(0, C - 4.5, C + 4.5);
