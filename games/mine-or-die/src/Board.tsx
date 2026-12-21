@@ -92,7 +92,7 @@ import type {
   Snapshot,
   State,
 } from "./types";
-import { buildingAt, buildingOrigin, locate } from "./world";
+import { buildingAt, buildingOrigin, isPit, locate } from "./world";
 import "./client/mine-or-die.css";
 
 export type BoardProps = RealtimeBoardProps<State, Controls, Action, Config, Snapshot, Event>;
@@ -272,7 +272,8 @@ export function Board(props: BoardProps) {
   const pendingRef = useRef<GhostDraw[]>([]);
   const layingRef = useRef(false);
   const [buildUi, setBuildUi] = useState<BuildUi>(NO_BUILD);
-  const [laying, setLaying] = useState(false);
+  /** How many belts of the line are still waiting for a verdict (0 when none is being laid). */
+  const [laying, setLaying] = useState(0);
   const [removal, setRemoval] = useState<Removal | null>(null);
 
   /**
@@ -301,7 +302,7 @@ export function Board(props: BoardProps) {
     }
     const todo = tiles.slice(0, slots.length);
     layingRef.current = true;
-    setLaying(true);
+    setLaying(todo.length);
     pendingRef.current = todo.map((t) => ({ kind, ...t, ok: null }));
     try {
       for (let i = 0; i < todo.length; i++) {
@@ -314,6 +315,7 @@ export function Board(props: BoardProps) {
           rot: t.rot,
         });
         pendingRef.current = pendingRef.current.slice(1);
+        setLaying(pendingRef.current.length);
         if (ans.outcome === "refused") {
           showNote(ans.message ?? "Not now.");
           break;
@@ -326,7 +328,7 @@ export function Board(props: BoardProps) {
       pendingRef.current = [];
       layingRef.current = false;
       buildRef.current = unpin(dropGhost(buildRef.current));
-      setLaying(false);
+      setLaying(0);
     }
   }, [showNote]);
 
@@ -554,7 +556,7 @@ export function Board(props: BoardProps) {
       const at = local(cx, cy);
       const pick = pickAt(renderer.pickables(), lastView, at.x, at.y);
       // The pit takes what is held (a stack, or a building thrown away).
-      if (pick.what === "pit") {
+      if (pick.what === "pit" || (pick.what === "ground" && isPit(world, pick.tx, pick.ty))) {
         const slot = uiRef.current.open ? null : uiRef.current.held;
         const inv = mineRef.current?.inv ?? [];
         if (slot !== null && inv[slot]) api.current.run({ type: "sell", slot });
@@ -931,7 +933,7 @@ export function Board(props: BoardProps) {
             count={buildUi.count}
             canTurn={buildUi.canTurn}
             canConfirm={buildUi.canConfirm}
-            busy={laying}
+            pending={laying}
             onTurn={turnBuild}
             onConfirm={() => void confirmBuild()}
           />

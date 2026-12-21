@@ -197,7 +197,7 @@ export function BuildBar({
   count,
   canTurn,
   canConfirm,
-  busy,
+  pending,
   onTurn,
   onConfirm,
 }: {
@@ -206,13 +206,15 @@ export function BuildBar({
   count: number;
   canTurn: boolean;
   canConfirm: boolean;
-  busy: boolean;
+  /** Buildings of a line sent and not yet accepted (0: nothing is being laid). */
+  pending: number;
   onTurn(): void;
   onConfirm(): void;
 }) {
   const what = kind === "belt" ? "belt" : "mine";
+  const busy = pending > 0;
   return (
-    <div className="mod-buildbar" data-control>
+    <div className="mod-buildbar" data-control data-pending={pending}>
       <button
         type="button"
         className="mod-turn"
@@ -238,7 +240,10 @@ export function BuildBar({
         type="button"
         className="mod-confirm"
         data-control
-        disabled={!canConfirm || busy}
+        // A red ghost mutes the button but still answers a tap, with the reason.
+        data-muted={!canConfirm || undefined}
+        aria-disabled={!canConfirm}
+        disabled={busy}
         onClick={onConfirm}
       >
         {busy ? "Placing..." : count > 1 ? `Place ${count} ${what}s` : `Place ${what}`}

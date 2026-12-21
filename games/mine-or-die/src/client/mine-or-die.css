@@ -1095,6 +1095,12 @@ html.mod-noscroll body {
   cursor: pointer;
 }
 
+.mod-confirm[data-muted] {
+  border-style: dashed;
+  background: #4a4741;
+  color: var(--mod-ink);
+}
+
 .mod-confirm:disabled,
 .mod-turn:disabled {
   opacity: 0.45;
