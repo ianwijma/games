@@ -1,0 +1,103 @@
+/**
+ * The world as rules and renderer read it: the generator's terrain plus the round's changes. The
+ * terrain is never stored (d96); chunks are made on demand and kept in a small cache.
+ */
+import { type ChunkTerrain, GROUND, generateChunk, OVERLAY_TREE, pitCentre, WATER } from "./gen";
+import { type ItemId, ORE_ITEMS } from "./items";
+import { WORLD } from "./tuning";
+import type { ChunkDelta, WorldSettings } from "./types";
+
+/** What a world is made from: any state (host or the page's copy) has these. */
+export interface WorldView {
+  seed: number;
+  settings: WorldSettings;
+  chunks: Record<string, ChunkDelta>;
+}
+
+/** One tile as it is now. */
+export interface WorldTile {
+  /** `GROUND`, `WATER` or `MOUNTAIN`. */
+  ground: number;
+  /** The ore lying here with ore left in it, else null. */
+  ore: ItemId | null;
+  /** Ore left in the tile. */
+  left: number;
+  /** A tree stands here (grown with the map, or planted). */
+  tree: boolean;
+}
+
+export const chunkKey = (cx: number, cy: number): string => `${cx},${cy}`;
+
+const CHUNK = WORLD.chunk;
+const cache = new Map<string, ChunkTerrain>();
+
+/** The untouched terrain of a chunk, from a cache. */
+export function terrainOf(world: WorldView, cx: number, cy: number): ChunkTerrain {
+  const s = world.settings;
+  const key = `${world.seed}|${s.side}|${s.orePlenty}|${cx},${cy}`;
+  let chunk = cache.get(key);
+  if (!chunk) {
+    if (cache.size >= 1024) cache.clear();
+    chunk = generateChunk(world.seed, cx, cy, s);
+    cache.set(key, chunk);
+  }
+  return chunk;
+}
+
+export const inMap = (world: WorldView, x: number, y: number): boolean => {
+  const side = world.settings.side;
+  return Number.isInteger(x) && Number.isInteger(y) && x >= 0 && y >= 0 && x < side && y < side;
+};
+
+/** The pit covers tiles `centre - 1` to `centre + 1` on both axes (d30). */
+export function isPit(world: WorldView, x: number, y: number): boolean {
+  const c = pitCentre(world.settings.side);
+  return Math.abs(x - c) <= 1 && Math.abs(y - c) <= 1;
+}
+
+/** Tile (x, y) now. Outside the map: water with nothing on it. */
+export function tileAt(world: WorldView, x: number, y: number): WorldTile {
+  if (!inMap(world, x, y)) return { ground: WATER, ore: null, left: 0, tree: false };
+  const cx = Math.floor(x / CHUNK);
+  const cy = Math.floor(y / CHUNK);
+  const chunk = terrainOf(world, cx, cy);
+  const index = (y - cy * CHUNK) * CHUNK + (x - cx * CHUNK);
+  const delta = world.chunks[chunkKey(cx, cy)];
+  const overlay = chunk.overlay[index] as number;
+  const ground = chunk.ground[index] as number;
+  const changed = delta?.trees?.[index];
+  const tree = changed === undefined ? overlay === OVERLAY_TREE : changed === 1;
+  let ore: ItemId | null = null;
+  let left = 0;
+  if (overlay >= 1 && overlay <= 4) {
+    left = (chunk.amount[index] as number) - (delta?.taken?.[index] ?? 0);
+    if (left > 0) ore = ORE_ITEMS[overlay - 1] as ItemId;
+    else left = 0;
+  }
+  return { ground, ore, left, tree };
+}
+
+/** True where a player cannot stand: water, mountain, a tree, the pit, or off the map. */
+export function isBlocked(world: WorldView, x: number, y: number): boolean {
+  if (!inMap(world, x, y)) return true;
+  if (isPit(world, x, y)) return true;
+  const t = tileAt(world, x, y);
+  return t.ground !== GROUND || t.tree;
+}
+
+/** The round's changes to a chunk, made when there are none yet. */
+export function deltaOf(world: WorldView, key: string): ChunkDelta {
+  let delta = world.chunks[key];
+  if (!delta) {
+    delta = {};
+    world.chunks[key] = delta;
+  }
+  return delta;
+}
+
+/** The index of a tile inside its chunk, and the chunk's key. */
+export function locate(x: number, y: number): { key: string; index: number } {
+  const cx = Math.floor(x / CHUNK);
+  const cy = Math.floor(y / CHUNK);
+  return { key: chunkKey(cx, cy), index: (y - cy * CHUNK) * CHUNK + (x - cx * CHUNK) };
+}

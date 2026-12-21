@@ -1,5 +1,11 @@
 "use client";
-import { CHAT, type ChatChannel, type PlayerId, type SessionPlayer } from "@games/game";
+import {
+  CHAT,
+  type ChatChannel,
+  type ChatMessage,
+  type PlayerId,
+  type SessionPlayer,
+} from "@games/game";
 import {
   type CSSProperties,
   type FormEvent,
@@ -11,7 +17,63 @@ import {
   useSyncExternalStore,
 } from "react";
 import { createPortal } from "react-dom";
-import { CHAT_DOCK_QUERY, lastPassedOn, sendNote, unreadCount, unreadLabel } from "./chat-helpers";
+import {
+  CHAT_DOCK_QUERY,
+  lastPassedOn,
+  sendNote,
+  sheetPlacement,
+  unreadCount,
+  unreadLabel,
+} from "./chat-helpers";
+import { useChatHidden } from "./hide-chat";
+import type { ChatTheme } from "./types";
+
+/** How long a peek stays (ms). The slide in and out are inside it (`.chat-peek` animation). */
+export const PEEK_MS = 4000;
+
+const THEME_VARS: readonly [keyof ChatTheme, string][] = [
+  ["panel", "--chat-panel"],
+  ["text", "--chat-text"],
+  ["muted", "--chat-muted"],
+  ["border", "--chat-border"],
+  ["input", "--chat-input"],
+  ["inputText", "--chat-input-text"],
+  ["accent", "--chat-accent"],
+  ["button", "--chat-button"],
+];
+
+/** The theme as inline custom properties; undefined when nothing is set, so no style attribute. */
+export function themeStyle(theme: ChatTheme | undefined): CSSProperties | undefined {
+  if (!theme) return undefined;
+  const style: Record<string, string> = {};
+  for (const [key, name] of THEME_VARS) {
+    const value = theme[key];
+    if (value) style[name] = value;
+  }
+  return Object.keys(style).length > 0 ? (style as CSSProperties) : undefined;
+}
+
+const closeKey = (gameId: string | undefined) => `games:chat-close-after-send:${gameId ?? ""}`;
+
+/** The player's saved choice for "Close after sending" on this device; `fallback` if none or unreadable. */
+function readCloseAfter(gameId: string | undefined, fallback: boolean): boolean {
+  try {
+    const saved = localStorage.getItem(closeKey(gameId));
+    if (saved === "1") return true;
+    if (saved === "0") return false;
+  } catch {
+    // Storage blocked or unavailable: the game's default stands.
+  }
+  return fallback;
+}
+
+function saveCloseAfter(gameId: string | undefined, value: boolean) {
+  try {
+    localStorage.setItem(closeKey(gameId), value ? "1" : "0");
+  } catch {
+    // Not kept; the choice still holds until the page is left.
+  }
+}
 
 /** What outlives one screen of a room (lobby, round, results): what was read, and since when. */
 interface Reading {
@@ -51,6 +113,11 @@ export function Chat({
   dock = false,
   fabSlot,
   colours,
+  lift,
+  theme,
+  peek: peekOn = false,
+  autoClose,
+  gameId,
 }: {
   chat: ChatChannel;
   players: SessionPlayer[];
@@ -66,7 +133,28 @@ export function Chat({
   fabSlot?: HTMLElement | null;
   /** A colour per seat, when the game on screen has its own; otherwise the lobby's. */
   colours?: readonly string[];
+  /**
+   * A CSS length (a round's `chatLift`): the closed button goes to the bottom right, this far above
+   * the bottom safe-area inset, instead of the top right.
+   */
+  lift?: string;
+  /** The game's colours for the chat (`chatTheme`); absent, the cream notepad. */
+  theme?: ChatTheme;
+  /**
+   * A new message from someone else shows as a small bubble by the closed button for a few seconds
+   * (`chatPeek`). Off: nothing extra is rendered.
+   */
+  peek?: boolean;
+  /**
+   * The default of "Close after sending" (`chatAutoClose`). Set (true or false), the open chat
+   * shows the checkbox; absent, there is none and nothing changes.
+   */
+  autoClose?: boolean;
+  /** Keys the player's saved choice for the checkbox, per game. */
+  gameId?: string;
 }) {
+  const skin = themeStyle(theme);
+  const [closeAfter, setCloseAfter] = useState(() => readCloseAfter(gameId, autoClose ?? false));
   const messages = useSyncExternalStore(chat.subscribe, chat.getSnapshot, chat.getSnapshot);
   const wide = useMediaQuery(CHAT_DOCK_QUERY);
   const docked = dock && wide;
@@ -91,6 +179,26 @@ export function Chat({
     if (kept) kept.seen = lastSaid;
   }, [open, lastSaid, chat]);
   const unread = open ? 0 : unreadCount(messages, seen, me, reading.since);
+
+  // The peek: the newest message from someone else, while the closed button is on screen.
+  const hidden = useChatHidden();
+  const handled = useRef(last);
+  const [peek, setPeek] = useState<ChatMessage | null>(null);
+  useEffect(() => {
+    if (last === handled.current) return;
+    handled.current = last;
+    const m = messages[messages.length - 1];
+    if (!peekOn || !m || open || hidden || m.from === me || m.at < reading.since) return;
+    setPeek(m);
+  }, [last, messages, peekOn, open, hidden, me, reading]);
+  useEffect(() => {
+    if (open || hidden) setPeek(null);
+  }, [open, hidden]);
+  useEffect(() => {
+    if (!peek) return;
+    const timer = setTimeout(() => setPeek(null), PEEK_MS);
+    return () => clearTimeout(timer);
+  }, [peek]);
 
   const [draft, setDraft] = useState("");
   const [note, setNote] = useState<string | null>(null);
@@ -125,17 +233,74 @@ export function Chat({
     const viewport = window.visualViewport;
     const panel = panelRef.current;
     if (!sheet || !viewport || !panel) return;
+    // INVARIANT (keyboard up): the panel's bottom edge is 8 px above the visual viewport's bottom
+    // edge (offsetTop + height), and its top edge is never above the visual viewport's top (a
+    // max-height cap). It is placed by its BOTTOM edge, converted into its own containing block's
+    // coordinates with a measured probe (same `position` as the panel, `inset: 0`), never by a
+    // `bottom` guessed from the layout viewport (browsers shrink, scroll or keep it) and never from
+    // the panel's own height (it changes while it opens and as content settles). Inline
+    // `!important`, so no game CSS can fight it. Re-placed when the viewport changes, when the
+    // panel resizes and when its animation or transition ends. Keyboard down: no inline placement.
+    const probe = document.createElement("div");
+    probe.className = "chat-probe";
+    probe.setAttribute("aria-hidden", "true");
+    panel.parentNode?.insertBefore(probe, panel);
+    let debug: HTMLElement | null = null;
+    try {
+      if (new URLSearchParams(window.location.search).has("chatdebug")) {
+        debug = document.createElement("div");
+        debug.className = "chat-debug";
+        debug.style.cssText =
+          "font:10px/12px monospace;white-space:nowrap;overflow:hidden;flex:none;opacity:.8";
+        panel.appendChild(debug);
+      }
+    } catch {
+      // No debug readout.
+    }
     const place = () => {
-      const hidden = Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop);
-      panel.style.setProperty("--chat-kb", `${Math.round(hidden)}px`);
-      panel.style.setProperty("--chat-vvh", `${Math.round(viewport.height)}px`);
+      const computed = window.getComputedStyle(panel).position;
+      probe.style.cssText = `position:${computed === "absolute" ? "absolute" : "fixed"};left:0;top:0;bottom:0;width:0;visibility:hidden;pointer-events:none`;
+      const cb = probe.getBoundingClientRect();
+      const vvTop = viewport.offsetTop;
+      const vvHeight = viewport.height;
+      panel.style.setProperty("--chat-vvh", `${Math.round(vvHeight)}px`);
+      const placement = sheetPlacement({
+        vvTop,
+        vvHeight,
+        innerHeight: window.innerHeight,
+        cbTop: cb.top,
+        cbHeight: cb.height,
+      });
+      if (placement) {
+        panel.style.setProperty("top", "auto", "important");
+        panel.style.setProperty("bottom", `${placement.bottom}px`, "important");
+        panel.style.setProperty("max-height", `${placement.maxHeight}px`, "important");
+      } else {
+        for (const name of ["top", "bottom", "max-height"]) panel.style.removeProperty(name);
+      }
+      if (debug) {
+        const r = panel.getBoundingClientRect();
+        debug.textContent = `ih ${Math.round(window.innerHeight)} vv ${Math.round(vvHeight)} off ${Math.round(vvTop)} cb ${Math.round(cb.top)}+${Math.round(cb.height)} top ${Math.round(r.top)} bot ${Math.round(r.bottom)}${placement ? "" : " (css)"}`;
+      }
     };
     place();
     viewport.addEventListener("resize", place);
     viewport.addEventListener("scroll", place);
+    panel.addEventListener("transitionend", place);
+    panel.addEventListener("animationend", place);
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(place);
+    observer?.observe(panel);
     return () => {
       viewport.removeEventListener("resize", place);
       viewport.removeEventListener("scroll", place);
+      panel.removeEventListener("transitionend", place);
+      panel.removeEventListener("animationend", place);
+      observer?.disconnect();
+      probe.remove();
+      debug?.remove();
+      for (const name of ["--chat-vvh", "top", "bottom", "max-height"]) {
+        panel.style.removeProperty(name);
+      }
     };
   }, [sheet]);
 
@@ -151,6 +316,15 @@ export function Chat({
         ref={fabRef}
         type="button"
         className="chat-fab"
+        style={
+          lift
+            ? {
+                ...skin,
+                top: "auto",
+                bottom: `calc(${lift} + env(safe-area-inset-bottom, 0px))`,
+              }
+            : skin
+        }
         aria-label={unread > 0 ? `Chat, ${unread} unread` : "Chat"}
         aria-expanded="false"
         onClick={() => show(true)}
@@ -159,15 +333,74 @@ export function Chat({
         {unread > 0 && <span className="chat-badge">{unreadLabel(unread)}</span>}
       </button>
     );
-    return fabSlot ? createPortal(fab, fabSlot) : fab;
+    const peekSeat = peek ? players.findIndex((p) => p.id === peek.from) : -1;
+    const peeking = peekOn && (
+      // Always there while the option is on, so a screen reader hears the bubble when it appears.
+      <div
+        className="chat-peek-slot"
+        style={
+          lift
+            ? { ...skin, bottom: `calc(${lift} + 48px + 8px + env(safe-area-inset-bottom, 0px))` }
+            : skin
+        }
+        aria-live="polite"
+      >
+        {peek && (
+          <button
+            key={peek.id}
+            type="button"
+            className="chat-peek"
+            aria-label={
+              peek.from === me
+                ? `Sent, ${peek.name}: ${peek.text}, open chat`
+                : `New message from ${peek.name}: ${peek.text}, open chat`
+            }
+            onClick={() => {
+              setPeek(null);
+              show(true);
+            }}
+          >
+            <b
+              style={
+                peekSeat < 0
+                  ? undefined
+                  : ({
+                      "--c":
+                        colours?.[peekSeat % colours.length] ?? `var(--p${(peekSeat % 4) + 1})`,
+                    } as CSSProperties)
+              }
+            >
+              {peek.name}
+            </b>
+            <span>{peek.text}</span>
+          </button>
+        )}
+      </div>
+    );
+    return (
+      <>
+        {fabSlot ? createPortal(fab, fabSlot) : fab}
+        {peeking}
+      </>
+    );
   }
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    const result = chat.send(draft);
+    const text = draft;
+    const result = chat.send(text);
     if (result === "sent") {
       setDraft("");
       stick.current = true;
+      if (autoClose !== undefined && closeAfter) {
+        // Closed by itself: the keyboard goes, and the sender sees the message in the peek.
+        inputRef.current?.blur();
+        if (peekOn && !hidden) {
+          const name = players.find((p) => p.id === me)?.name ?? "You";
+          setPeek({ id: `own-${Date.now()}`, from: me ?? "", name, text: text.trim(), at: now() });
+        }
+        show(false);
+      }
     }
     setNote(sendNote(result));
   };
@@ -181,6 +414,19 @@ export function Chat({
     <>
       <div className="chat-head">
         <h2 id={titleId}>Chat</h2>
+        {autoClose !== undefined && (
+          <label className="chat-autoclose">
+            <input
+              type="checkbox"
+              checked={closeAfter}
+              onChange={(event) => {
+                setCloseAfter(event.target.checked);
+                saveCloseAfter(gameId, event.target.checked);
+              }}
+            />
+            <span>Close after sending</span>
+          </label>
+        )}
         <button
           type="button"
           className="chat-x"
@@ -268,6 +514,7 @@ export function Chat({
       <aside
         ref={panelRef}
         className="chat paper docked"
+        style={skin}
         aria-labelledby={titleId}
         tabIndex={-1}
         onKeyDown={keys}
@@ -285,6 +532,7 @@ export function Chat({
       }}
       open
       className="chat paper sheet"
+      style={skin}
       aria-labelledby={titleId}
       tabIndex={-1}
       onKeyDown={keys}

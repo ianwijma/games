@@ -30,6 +30,39 @@ export function lastPassedOn(messages: readonly ChatMessage[]): string | null {
   return null;
 }
 
+/** Gap between the open sheet and the edges of what the player can see (px). */
+export const SHEET_GAP = 8;
+
+/** Everything `sheetPlacement` needs, all in px and all in client (viewport) coordinates. */
+export interface SheetBox {
+  /** `visualViewport.offsetTop` and `.height`: the part of the page the player can see. */
+  vvTop: number;
+  vvHeight: number;
+  /** `window.innerHeight`. */
+  innerHeight: number;
+  /** The panel's containing block, measured: its top edge and its height. */
+  cbTop: number;
+  cbHeight: number;
+}
+
+/**
+ * THE invariant for the open sheet while the keyboard is up: its bottom edge is SHEET_GAP above the
+ * bottom edge of the visual viewport, and its height is capped so its top edge never goes above the
+ * top of it. It is placed by its BOTTOM edge, in the coordinates of its own containing block
+ * (`cbTop` + `cbHeight` is measured, so a transformed ancestor, the board's own box, or a layout
+ * viewport that the browser scrolled or shrank all give the same answer). The panel's own height
+ * is never an input: a height measured mid-animation or before the content settled cannot misplace
+ * it. Returns null when the visible area is as tall as the containing block, i.e. no keyboard: the
+ * stylesheet places the sheet then.
+ */
+export function sheetPlacement(box: SheetBox): { bottom: number; maxHeight: number } | null {
+  const { vvTop, vvHeight, innerHeight, cbTop, cbHeight } = box;
+  if (vvHeight >= Math.max(innerHeight, cbHeight) - 1) return null;
+  const maxHeight = Math.max(0, vvHeight - 2 * SHEET_GAP);
+  const bottom = cbTop + cbHeight - (vvTop + vvHeight) + SHEET_GAP;
+  return { bottom: Math.round(bottom), maxHeight: Math.round(maxHeight) };
+}
+
 /** The number on the button: never wider than two characters. */
 export const unreadLabel = (count: number) => (count > 9 ? "9+" : String(count));
 

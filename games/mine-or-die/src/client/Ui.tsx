@@ -1,0 +1,599 @@
+"use client";
+/**
+ * The screen's controls: the hotbar, the inventory button, the sheet with its two views, and the
+ * note that says why something was refused. Plain buttons; every one is a `data-control`, so the
+ * gesture module leaves its touches alone. Layout lives in `mine-or-die.css`.
+ */
+import {
+  type CSSProperties,
+  type MutableRefObject,
+  type ReactNode,
+  type PointerEvent as ReactPointerEvent,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+} from "react";
+import { sharedSprites } from "../art/shared";
+import { canQueue, type InputCount, inputCounts } from "../craft";
+import type { ItemId, Slot } from "../items";
+import { seatColour } from "../palette";
+import { RECIPE_LIST, type Recipe, type RecipeId, recipeOf } from "../recipes";
+import { TUNING } from "../tuning";
+import type { Mine } from "./model";
+import type { SeatPopups } from "./pickup";
+import { blocksTouchMove, createTouchTracker, HOLD_MS, HOLD_SLOP } from "./sheet-touch";
+import {
+  HOTBAR,
+  ITEM_NAMES,
+  recipeName,
+  type SheetTab,
+  secondsText,
+  slotLabel,
+  tipText,
+  type UiState,
+} from "./slots";
+
+/** An item's picture, or its first letters where the page cannot draw. */
+export function ItemIcon({ item }: { item: ItemId }) {
+  // Keyed on the item: a slot keeps its button when its item changes (a move, a craft).
+  const url = useMemo(() => sharedSprites().iconUrl(item), [item]);
+  if (!url) return <span className="mod-glyph">{ITEM_NAMES[item].slice(0, 2)}</span>;
+  return <img className="mod-icon" src={url} alt="" draggable={false} />;
+}
+
+function SlotButton({
+  index,
+  slot,
+  ui,
+  onTap,
+  hint,
+}: {
+  index: number;
+  slot: Slot;
+  ui: UiState;
+  onTap(i: number): void;
+  hint?: string;
+}) {
+  const held = !ui.open && ui.held === index;
+  const picked = ui.open && ui.picked === index;
+  return (
+    <button
+      type="button"
+      className="mod-slot"
+      data-control
+      data-slot={index}
+      data-held={held || undefined}
+      data-picked={picked || undefined}
+      aria-label={slotLabel(slot)}
+      aria-pressed={held || picked}
+      onClick={() => onTap(index)}
+    >
+      {hint && <span className="mod-key">{hint}</span>}
+      {slot && (
+        <>
+          <ItemIcon item={slot.item} />
+          <span className="mod-count">{slot.n}</span>
+        </>
+      )}
+    </button>
+  );
+}
+
+/** The five hotbar slots, at the very bottom (d134). */
+export function Hotbar({
+  inv,
+  ui,
+  onTap,
+}: {
+  inv: readonly Slot[];
+  ui: UiState;
+  onTap(i: number): void;
+}) {
+  return (
+    <div className="mod-hotbar" role="toolbar" aria-label="Hotbar" data-control>
+      {Array.from({ length: HOTBAR }, (_, i) => (
+        <SlotButton
+          // biome-ignore lint/suspicious/noArrayIndexKey: a slot is its place; nothing reorders
+          key={i}
+          index={i}
+          slot={inv[i] ?? null}
+          ui={ui}
+          onTap={onTap}
+          hint={String(i + 1)}
+        />
+      ))}
+    </div>
+  );
+}
+
+/**
+ * Small, at the bottom right (in the hotbar's row in landscape): an up chevron opens the sheet, a
+ * down chevron closes it (owner, D1 play test: the old icon was unclear).
+ */
+export function InventoryButton({ open, onToggle }: { open: boolean; onToggle(): void }) {
+  return (
+    <button
+      type="button"
+      className="mod-invbtn"
+      data-control
+      data-open={open || undefined}
+      aria-expanded={open}
+      aria-label={open ? "Close inventory" : "Open inventory"}
+      title={open ? "Close inventory (E)" : "Open inventory (E)"}
+      onClick={onToggle}
+    >
+      <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true" focusable="false">
+        <path
+          d={open ? "M5 9l7 7 7-7" : "M5 15l7-7 7 7"}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="3"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    </button>
+  );
+}
+
+/**
+ * Tap or press and hold on one button (d175). A hold fires once after `HOLD_MS` and then swallows the
+ * click that follows the release, so a hold never also taps. A drift or a cancel (the browser took
+ * the touch to scroll) drops the hold. The click stays the tap, so the keyboard works.
+ *
+ * What the press is about is read once, at pointerdown (`aim`), and handed to the tap or the hold:
+ * the chips shift when a group finishes, and a press must act on what was under the finger.
+ */
+function useHold<T>(aim: () => T, onTap: (aimed: T) => void, onHold: (aimed: T) => void) {
+  const fns = useRef({ aim, onTap, onHold });
+  fns.current = { aim, onTap, onHold };
+  const aimed = useRef<{ value: T; at: number } | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const reset = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const fired = useRef(false);
+  const from = useRef<{ x: number; y: number } | null>(null);
+
+  const stop = () => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+    from.current = null;
+  };
+  const release = () => {
+    stop();
+    // The click of this release comes right after; a lost one (finger slid off) must not linger.
+    if (fired.current) {
+      if (reset.current) clearTimeout(reset.current);
+      reset.current = setTimeout(() => {
+        fired.current = false;
+      }, 400);
+    }
+  };
+  useEffect(
+    () => () => {
+      if (timer.current) clearTimeout(timer.current);
+      if (reset.current) clearTimeout(reset.current);
+    },
+    [],
+  );
+
+  return {
+    onPointerDown(e: ReactPointerEvent) {
+      if (e.pointerType === "mouse" && e.button !== 0) return;
+      stop();
+      fired.current = false;
+      from.current = { x: e.clientX, y: e.clientY };
+      const target = { value: fns.current.aim(), at: Date.now() };
+      aimed.current = target;
+      timer.current = setTimeout(() => {
+        timer.current = null;
+        fired.current = true;
+        fns.current.onHold(target.value);
+      }, HOLD_MS);
+    },
+    onPointerMove(e: ReactPointerEvent) {
+      const f = from.current;
+      if (f && Math.hypot(e.clientX - f.x, e.clientY - f.y) > HOLD_SLOP) stop();
+    },
+    onPointerUp: release,
+    onPointerCancel: release,
+    onPointerLeave: release,
+    onClick() {
+      if (fired.current) {
+        fired.current = false;
+        return;
+      }
+      // A tap is shorter than a hold; an older press is not this click's (a keyboard click has none).
+      const press = aimed.current;
+      aimed.current = null;
+      const fresh = press !== null && Date.now() - press.at < HOLD_MS + 250;
+      fns.current.onTap(fresh && press ? press.value : fns.current.aim());
+    },
+  };
+}
+
+/** "Make Gear: Iron plate 1 of 2 (short), ..." for a screen reader; the row shows the same as icons. */
+const recipeLabel = (r: Recipe, counts: readonly InputCount[]): string =>
+  `Make ${recipeName(r)}. Needs ${counts
+    .map((c) => `${ITEM_NAMES[c.item]} ${c.have} of ${c.need}${c.short ? ", short" : ""}`)
+    .join(", ")}`;
+
+function Chip({
+  index,
+  recipe,
+  n,
+  running,
+  progress,
+  waiting,
+  onCancel,
+}: {
+  index: number;
+  recipe: RecipeId;
+  n: number;
+  running: boolean;
+  progress: number;
+  waiting: boolean;
+  onCancel(group: number, recipe: string, all: boolean): void;
+}) {
+  const r = recipeOf(recipe);
+  const name = r ? recipeName(r) : recipe;
+  const hold = useHold(
+    () => ({ group: index, recipe }),
+    (a) => onCancel(a.group, a.recipe, false),
+    (a) => onCancel(a.group, a.recipe, true),
+  );
+  const pct = Math.round(progress * 100);
+  return (
+    <button
+      type="button"
+      className="mod-chip"
+      data-control
+      data-group={index}
+      data-running={running || undefined}
+      data-waiting={waiting || undefined}
+      aria-label={`${name}, ${n} queued${waiting ? ", waiting for room" : ""}. Tap to cancel one, hold to cancel all`}
+      {...hold}
+    >
+      {r && <ItemIcon item={r.output.item} />}
+      <span className="mod-badge">{n}</span>
+      {running ? (
+        <span
+          className="mod-bar"
+          role="progressbar"
+          aria-label="Crafting progress"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={pct}
+        >
+          <i style={{ width: `${pct}%` }} />
+        </span>
+      ) : (
+        <span className="mod-bar" aria-hidden="true">
+          <i style={{ width: "0%" }} />
+        </span>
+      )}
+    </button>
+  );
+}
+
+/** A fixed-height row, empty or not, so the recipe list below never moves (d175). */
+function Queue({
+  mine,
+  onCancelGroup,
+  onCancelAll,
+}: {
+  mine: Mine;
+  onCancelGroup(group: number, recipe: string, all: boolean): void;
+  onCancelAll(): void;
+}) {
+  const empty = mine.groups.length === 0;
+  return (
+    <section className="mod-queue" aria-label="Crafting queue">
+      <div className="mod-qrow">
+        <ol className="mod-chips" data-scroll="x">
+          {mine.groups.map((g, i) => (
+            // Groups have no ids of their own; they leave from anywhere but are told apart by place.
+            // biome-ignore lint/suspicious/noArrayIndexKey: see above
+            <li key={i}>
+              <Chip
+                index={i}
+                recipe={g.recipe}
+                n={g.n}
+                running={i === 0}
+                progress={i === 0 ? mine.progress : 0}
+                waiting={i === 0 && mine.waiting}
+                onCancel={onCancelGroup}
+              />
+            </li>
+          ))}
+        </ol>
+        <button
+          type="button"
+          className="mod-cancel"
+          data-control
+          disabled={empty}
+          onClick={onCancelAll}
+        >
+          Cancel all
+        </button>
+      </div>
+      {mine.waiting ? (
+        <p className="mod-caption mod-wait">Waiting for room</p>
+      ) : (
+        <p className="mod-caption">{empty ? "Queue empty" : "Tap cancels one, hold cancels all"}</p>
+      )}
+    </section>
+  );
+}
+
+function RecipeRow({
+  recipe: r,
+  can,
+  counts,
+  onCraft,
+}: {
+  recipe: Recipe;
+  can: boolean;
+  counts: readonly InputCount[];
+  onCraft(id: string, n: number): void;
+}) {
+  const hold = useHold(
+    () => r.id,
+    (id) => onCraft(id, 1),
+    (id) => onCraft(id, TUNING.craftHold),
+  );
+  return (
+    <button
+      type="button"
+      className="mod-recipe"
+      data-control
+      data-recipe={r.id}
+      data-muted={!can || undefined}
+      aria-disabled={!can}
+      aria-label={recipeLabel(r, counts)}
+      {...hold}
+    >
+      <ItemIcon item={r.output.item} />
+      <span className="mod-recipe-text">
+        <span className="mod-recipe-name">
+          {recipeName(r)}
+          {r.output.n > 1 ? ` x${r.output.n}` : ""}
+          <span className="mod-time">{secondsText(r.seconds)}</span>
+        </span>
+        <span className="mod-recipe-in">
+          {counts.map((c) => (
+            <span key={c.item} className="mod-need" data-short={c.short || undefined}>
+              <ItemIcon item={c.item} />
+              <span className="mod-need-name">{ITEM_NAMES[c.item]}</span>
+              <span className="mod-need-n">
+                {c.have}/{c.need}
+              </span>
+            </span>
+          ))}
+        </span>
+      </span>
+    </button>
+  );
+}
+
+function CraftView({
+  mine,
+  onCraft,
+  onCancelGroup,
+  onCancelAll,
+}: {
+  mine: Mine;
+  onCraft(id: string, n: number): void;
+  onCancelGroup(group: number, recipe: string, all: boolean): void;
+  onCancelAll(): void;
+}) {
+  const p = { inv: mine.inv, craft: mine.craftRef };
+  return (
+    <div className="mod-craft">
+      <Queue mine={mine} onCancelGroup={onCancelGroup} onCancelAll={onCancelAll} />
+      <ul className="mod-recipes" data-scroll="y">
+        {RECIPE_LIST.map((r) => (
+          <li key={r.id}>
+            <RecipeRow
+              recipe={r}
+              can={canQueue(p, r)}
+              counts={inputCounts(p, r)}
+              onCraft={onCraft}
+            />
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/**
+ * The inventory sheet: about half the screen, tabs on its right (d104, d175). A finger on it never
+ * moves the page: moves outside a scroll area that can still scroll are cancelled.
+ */
+export function Sheet({
+  mine,
+  ui,
+  onSlot,
+  onTab,
+  onCraft,
+  onCancelGroup,
+  onCancelAll,
+}: {
+  mine: Mine;
+  ui: UiState;
+  onSlot(i: number): void;
+  onTab(t: SheetTab): void;
+  onCraft(id: string, n: number): void;
+  onCancelGroup(group: number, recipe: string, all: boolean): void;
+  onCancelAll(): void;
+}) {
+  const rootRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+    const tracker = createTouchTracker();
+    const change = (e: TouchEvent): void => tracker.change(e.touches);
+    const move = (e: TouchEvent): void => {
+      const d = tracker.move(e.touches);
+      if (d && e.cancelable && blocksTouchMove(e.target, root, d.dx, d.dy)) e.preventDefault();
+    };
+    const passive = { passive: true };
+    root.addEventListener("touchstart", change, passive);
+    root.addEventListener("touchend", change, passive);
+    root.addEventListener("touchcancel", change, passive);
+    root.addEventListener("touchmove", move, { passive: false });
+    return () => {
+      root.removeEventListener("touchstart", change);
+      root.removeEventListener("touchend", change);
+      root.removeEventListener("touchcancel", change);
+      root.removeEventListener("touchmove", move);
+    };
+  }, []);
+
+  const tab = (t: SheetTab, label: string): ReactNode => (
+    <button
+      type="button"
+      className="mod-tab"
+      data-control
+      aria-pressed={ui.tab === t}
+      onClick={() => onTab(t)}
+    >
+      {label}
+    </button>
+  );
+  return (
+    <section
+      ref={rootRef}
+      className="mod-sheet"
+      data-control
+      aria-label="Inventory sheet"
+      onContextMenu={(e) => e.preventDefault()}
+    >
+      <div className="mod-sheet-main">
+        {ui.tab === "items" ? (
+          <div className="mod-grid">
+            {Array.from({ length: 10 }, (_, k) => (
+              <SlotButton
+                // biome-ignore lint/suspicious/noArrayIndexKey: a slot is its place; nothing reorders
+                key={k}
+                index={HOTBAR + k}
+                slot={mine.inv[HOTBAR + k] ?? null}
+                ui={ui}
+                onTap={onSlot}
+              />
+            ))}
+          </div>
+        ) : (
+          <CraftView
+            mine={mine}
+            onCraft={onCraft}
+            onCancelGroup={onCancelGroup}
+            onCancelAll={onCancelAll}
+          />
+        )}
+      </div>
+      <fieldset className="mod-tabs" aria-label="View">
+        {tab("items", "Items")}
+        {tab("craft", "Craft")}
+      </fieldset>
+    </section>
+  );
+}
+
+/** Why the last thing was refused: a short dark pill that goes by itself. */
+export function Note({ text }: { text: string | null }) {
+  return (
+    <div className="mod-note" role="status" aria-live="polite">
+      {text && <span>{text}</span>}
+    </div>
+  );
+}
+
+/**
+ * The name and count of the item just tapped, in a small dark label by its slot. Looks the slot up by
+ * its `data-slot`, so the hotbar's and the sheet's both work, and keeps inside the screen. It is a
+ * picture only (the slot's own label already says it to a screen reader) and takes no touches.
+ * `stamp` changes with every tap, so the fade starts over.
+ */
+export function SlotTip({ index, slot, stamp }: { index: number; slot: Slot; stamp: number }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const text = tipText(slot);
+  // The text and the stamp are not read inside: a new one means a new label to place.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: see above
+  useLayoutEffect(() => {
+    const el = ref.current;
+    const root = el?.parentElement;
+    const anchor = root?.querySelector<HTMLElement>(`[data-slot="${index}"]`);
+    if (!el || !root || !anchor) return;
+    const area = root.getBoundingClientRect();
+    const at = anchor.getBoundingClientRect();
+    const w = el.offsetWidth;
+    const h = el.offsetHeight;
+    const left = Math.min(
+      Math.max(at.left + at.width / 2 - area.left - w / 2, 6),
+      area.width - w - 6,
+    );
+    const above = at.top - area.top - h - 6;
+    el.style.left = `${Math.round(left)}px`;
+    el.style.top = `${Math.round(above >= 4 ? above : at.bottom - area.top + 6)}px`;
+  }, [index, text, stamp]);
+  if (!text) return null;
+  return (
+    <div key={stamp} ref={ref} className="mod-tip" aria-hidden="true">
+      {text}
+    </div>
+  );
+}
+
+/**
+ * "+2 Wood" popups over every player's head: one anchor per seat. The board moves
+ * `anchorRefs.current[seat]` to that player's head each frame.
+ */
+export function Pickups({
+  popups,
+  seats,
+  anchorRefs,
+}: {
+  popups: SeatPopups;
+  seats: number;
+  anchorRefs: MutableRefObject<(HTMLDivElement | null)[]>;
+}) {
+  return Array.from({ length: seats }, (_, seat) => (
+    <div
+      // biome-ignore lint/suspicious/noArrayIndexKey: a seat is its index
+      key={seat}
+      ref={(el) => {
+        anchorRefs.current[seat] = el;
+      }}
+      className="mod-pops"
+      aria-hidden="true"
+      // The pill's edge is the player's colour, so a gain reads as theirs when heads are close.
+      style={{ "--pop-colour": seatColour(seat) } as CSSProperties}
+    >
+      {(popups[seat] ?? []).map((p) => (
+        <div key={p.id} className="mod-pop" style={{ "--slot": p.slot } as CSSProperties}>
+          <ItemIcon item={p.item} />
+          <span>
+            +{p.n} {ITEM_NAMES[p.item]}
+          </span>
+        </div>
+      ))}
+    </div>
+  ));
+}
+
+/** Opening the sheet blurs whatever has focus, which closes the on-screen keyboard. */
+export function useBlurOnOpen(open: boolean): void {
+  useEffect(() => {
+    if (!open) return;
+    const active = document.activeElement;
+    // Only a text field has a keyboard to close; a focused button keeps its focus.
+    if (
+      active instanceof HTMLElement &&
+      (active.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName))
+    ) {
+      active.blur();
+    }
+  }, [open]);
+}

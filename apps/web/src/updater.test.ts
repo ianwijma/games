@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   addReloaded,
   HOLD_MS,
+  isPreviewVersion,
   parseReloaded,
   pinAction,
   roomIsLive,
@@ -190,5 +191,37 @@ describe("shouldUpdate", () => {
 
   it("holds a browser with a room when the first sight is in the future", () => {
     expect(shouldUpdate({ ...base, hasRoom: true, now: built - HOLD_MS })).toBe(false);
+  });
+
+  describe("PR preview (pr-<n>-<sha>)", () => {
+    const preview = { ...base, mine: "pr-26-aaa", latest: "pr-26-bbb" };
+
+    it("recognises a preview version, not a release", () => {
+      expect(isPreviewVersion("pr-26-aaa")).toBe(true);
+      for (const v of ["0.2.4", "sha-abc1234", "dev", "v1", ""]) {
+        expect(isPreviewVersion(v)).toBe(false);
+      }
+    });
+
+    it("updates at once without a room", () => {
+      expect(shouldUpdate(preview)).toBe(true);
+    });
+
+    it("updates at once with a room, however fresh the first sight", () => {
+      expect(shouldUpdate({ ...preview, hasRoom: true })).toBe(true);
+      expect(shouldUpdate({ ...preview, hasRoom: true, now: built + 1000 })).toBe(true);
+      expect(shouldUpdate({ ...preview, hasRoom: true, now: built - HOLD_MS })).toBe(true);
+    });
+
+    it("does nothing on the newest version or when the newest is unknown", () => {
+      expect(shouldUpdate({ ...preview, latest: "pr-26-aaa", hasRoom: true })).toBe(false);
+      expect(shouldUpdate({ ...preview, latest: null, hasRoom: true })).toBe(false);
+    });
+
+    it("a release is unchanged: still held with a room, updated without", () => {
+      const release = { ...base, mine: "0.2.4", latest: "0.2.5" };
+      expect(shouldUpdate({ ...release, hasRoom: true })).toBe(false);
+      expect(shouldUpdate({ ...release, hasRoom: false })).toBe(true);
+    });
   });
 });

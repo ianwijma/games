@@ -1,18 +1,19 @@
 import { notFound } from "next/navigation";
-import { catalog, findCatalogEntry } from "../../src/catalog";
+import { findRoutableEntry, routableCatalog } from "../../src/dev-catalog";
 import { GameClient } from "./GameClient";
 
 export const dynamicParams = false;
 
-export const generateStaticParams = () => catalog.map((g) => ({ game: g.slug }));
+// The catalog, plus the dev-only games under `next dev` (src/dev-catalog.ts).
+export const generateStaticParams = () => routableCatalog.map((g) => ({ game: g.slug }));
 
 export async function generateMetadata({ params }: { params: Promise<{ game: string }> }) {
-  const entry = findCatalogEntry((await params).game);
+  const entry = findRoutableEntry((await params).game);
   return entry ? { title: entry.title, description: entry.description } : {};
 }
 
 export default async function GamePage({ params }: { params: Promise<{ game: string }> }) {
   const { game } = await params;
-  if (!findCatalogEntry(game)) notFound();
+  if (!findRoutableEntry(game)) notFound();
   return <GameClient slug={game} />;
 }

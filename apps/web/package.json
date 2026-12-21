@@ -12,6 +12,7 @@
   "dependencies": {
     "@games/boxed-in": "*",
     "@games/game": "*",
+    "@games/mine-or-die": "*",
     "@games/net": "*",
     "@games/ohno": "*",
     "@games/react": "*",

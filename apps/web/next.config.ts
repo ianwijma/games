@@ -1,7 +1,15 @@
 import type { NextConfig } from "next";
 
+// The games in `src/dev-catalog.ts` are built under `next dev` and in PR previews (the image
+// workflow sets the site version to `pr-<n>-<sha>`), never in a release. Baked in as a constant so
+// a release build drops their code.
+const devGames =
+  process.env.NODE_ENV !== "production" ||
+  (process.env.NEXT_PUBLIC_SITE_VERSION ?? "").startsWith("pr-");
+
 const config: NextConfig = {
   output: "export",
+  env: { NEXT_PUBLIC_DEV_GAMES: devGames ? "1" : "" },
   // Files named `page.dev.tsx` are routes only in `next dev` (the Boxed In renderer demo at
   // /dev/boxed-in); a production build does not see them, so the static export has no /dev.
   pageExtensions:
@@ -17,6 +25,7 @@ const config: NextConfig = {
   transpilePackages: [
     "@games/react",
     "@games/boxed-in",
+    "@games/mine-or-die",
     "@games/realtime",
     "@games/tic-tac-toe",
     "@games/ohno",

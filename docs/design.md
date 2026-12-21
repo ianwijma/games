@@ -84,6 +84,10 @@ hex values.
   similar darkness are indistinguishable to many players, and green pieces
   vanish on green felt, so green is not a player colour. A card may be green
   if it has a cream edge all round (Ohno!'s cards do).
+- **More than 4 players may use more colours.** A game with more than 4 players
+  may use a larger set of player colours instead of the four shapes, as long as
+  each player's name is shown next to their colour. Other games keep the rule
+  above. Mine or Die uses this.
 - **There is no light or dark mode.** The table is the theme. It is already dark
   enough for night and has enough contrast for daylight.
 - **Red is for danger and leaving**, never for the main action.

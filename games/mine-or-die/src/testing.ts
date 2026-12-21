@@ -1,0 +1,138 @@
+/**
+ * A small rig for testing the pure rules without the real-time runtime: it builds a round with
+ * `game.setup`, steps it with given inputs and collects events.
+ */
+import { createRandom, type Random } from "@games/game";
+import type { ActionContext, RealtimeContext, TickInput } from "@games/realtime";
+import { game } from "./game";
+import { addItem } from "./inventory";
+import type { ItemId } from "./items";
+import {
+  type Action,
+  type Config,
+  type Controls,
+  type Event,
+  NEUTRAL_CONTROLS,
+  type State,
+} from "./types";
+import { deltaOf, locate, tileAt, type WorldTile } from "./world";
+
+/** A generator that always answers the same number: `next()` is `value`, `int(n)` is 0. */
+export const fixedRandom = (value: number): Random => ({
+  next: () => value,
+  int: () => 0,
+  pick: (items) => items[0] as never,
+  shuffle: (items) => items,
+});
+
+export interface RigOptions {
+  seed?: number;
+  config?: Config;
+  /** The dice for chopping. Default: a seeded generator. */
+  random?: Random;
+}
+
+export interface Rig {
+  state: State;
+  ids: string[];
+  /** The last tick simulated (0 = the state `setup` made). */
+  tick: number;
+  /** Every event emitted so far, in order. */
+  events: Event[];
+  step(controls?: (Controls | undefined)[]): Event[];
+  run(n: number, controls?: (Controls | undefined)[]): Event[];
+  act(seat: number, action: Action): Event[];
+  /** Puts a player at a position without an event. */
+  place(seat: number, x: number, y: number): void;
+  /** Adds items to a player's inventory without an event. */
+  give(seat: number, item: ItemId, n: number): void;
+  /** The first tile near the pit that matches, scanning outwards from the pit centre. */
+  find(match: (t: WorldTile, x: number, y: number) => boolean): { x: number; y: number } | null;
+  /** Puts a planted tree on a tile (blocks walking). */
+  plant(x: number, y: number): void;
+}
+
+export function createRig(players: number, options: RigOptions = {}): Rig {
+  const ids = Array.from({ length: players }, (_, i) => `p${i}`);
+  const seed = options.seed ?? 12345;
+  const state = game.setup({
+    players: ids.map((id) => ({ id, name: id })),
+    config: { seed, ...options.config },
+    random: createRandom(seed),
+    round: 1,
+  });
+  const random = options.random ?? createRandom(seed + 1);
+  const events: Event[] = [];
+  const ctxFor = (): RealtimeContext<Event> => ({
+    tick: rig.tick,
+    random,
+    seats: ids,
+    emit: (e) => events.push(e),
+  });
+  const player = (seat: number) => {
+    const p = state.players[ids[seat] as string];
+    if (!p) throw new Error("no seat");
+    return p;
+  };
+
+  const rig: Rig = {
+    state,
+    ids,
+    tick: 0,
+    events,
+    step(controls = []) {
+      const from = events.length;
+      rig.tick += 1;
+      const inputs: TickInput<Controls>[] = ids.map((id, seat) => ({
+        player: id,
+        seat,
+        controls: controls[seat] ?? NEUTRAL_CONTROLS,
+        fresh: controls[seat] !== undefined,
+        shots: [],
+        connected: true,
+      }));
+      game.tick(state, {}, inputs, ctxFor());
+      return events.slice(from);
+    },
+    run(n, controls = []) {
+      const from = events.length;
+      for (let i = 0; i < n; i++) rig.step(controls);
+      return events.slice(from);
+    },
+    act(seat, action) {
+      const from = events.length;
+      const ctx: ActionContext<Event> = { ...ctxFor(), timing: null };
+      game.action(state, {}, ids[seat] as string, action, ctx);
+      return events.slice(from);
+    },
+    place(seat, x, y) {
+      const p = player(seat);
+      p.x = x;
+      p.y = y;
+    },
+    give(seat, item, n) {
+      const left = addItem(player(seat).inv, item, n);
+      if (left > 0) throw new Error("inventory full");
+    },
+    find(match) {
+      const c = state.settings.side / 2;
+      for (let r = 0; r < state.settings.side / 2; r++) {
+        for (let y = c - r; y <= c + r; y++) {
+          for (let x = c - r; x <= c + r; x++) {
+            if (Math.max(Math.abs(x - c), Math.abs(y - c)) !== r) continue;
+            if (match(tileAt(state, x, y), x, y)) return { x, y };
+          }
+        }
+      }
+      return null;
+    },
+    plant(x, y) {
+      const { key, index } = locate(x, y);
+      const delta = deltaOf(state, key);
+      const trees = delta.trees ?? {};
+      delta.trees = trees;
+      trees[index] = 1;
+    },
+  };
+  return rig;
+}

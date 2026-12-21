@@ -1,0 +1,348 @@
+/**
+ * The sprite cache. Every picture of the world is painted once onto its own off-screen canvas, on
+ * first use, and drawn with `drawImage` after that: the frame loop paints no shapes. A sprite has
+ * a logical size in px at zoom 1 and an anchor, the point of the picture that sits on the thing's
+ * place in the world (a tile's top corner, a tree's foot). The canvas itself is `scale` times
+ * larger, so a phone's pixels stay sharp.
+ *
+ * Without a 2D canvas (tests, very old browsers) every getter answers null and nothing is drawn.
+ */
+import type { ItemId } from "../items";
+import { type Ctx, lighten } from "./draw";
+import { drawFigure, POSE_COUNT } from "./figure";
+import { drawItem } from "./icons";
+import {
+  drawGround,
+  drawRockCap,
+  drawRockFace,
+  drawWater,
+  type GroundSpec,
+  type RockCapSpec,
+  type WaterSpec,
+} from "./terrain";
+import {
+  drawConifer,
+  drawLeafy,
+  drawOre,
+  drawPit,
+  drawPitGlow,
+  drawPitShadow,
+  drawSapling,
+  drawStump,
+  drawWorkTile,
+  type OreKind,
+} from "./things";
+
+export interface Sprite {
+  canvas: HTMLCanvasElement;
+  /** Logical size and anchor, px at zoom 1. */
+  w: number;
+  h: number;
+  ax: number;
+  ay: number;
+  /** Canvas pixels per logical px. */
+  scale: number;
+  /** Is the picture opaque at (u, v), logical px from its top-left corner? */
+  solid(u: number, v: number): boolean;
+}
+
+/** The part of the picture a pick test needs: its size and where it is opaque. */
+export type SpriteShape = Pick<Sprite, "w" | "h" | "solid">;
+
+export type TreeKind = "pine" | "pine-small" | "leaf0" | "leaf1" | "leaf2" | "leaf3";
+
+export interface Sprites {
+  readonly scale: number;
+  ground(spec: GroundSpec): Sprite | null;
+  water(spec: WaterSpec): Sprite | null;
+  rockFace(side: "S" | "E", dz: number, shade: number): Sprite | null;
+  rockCap(spec: RockCapSpec): Sprite | null;
+  ore(kind: OreKind): Sprite | null;
+  tree(kind: TreeKind): Sprite | null;
+  stump(): Sprite | null;
+  sapling(): Sprite | null;
+  pit(): Sprite | null;
+  pitShadow(): Sprite | null;
+  pitGlow(): Sprite | null;
+  /** The lit outline of the tile being worked, in the worker's colour; anchored on the tile's top corner. */
+  workTile(colour: string): Sprite | null;
+  /** `pose` is `POSE_IDLE`, `walkPose(frame)` or `swingPose(chop, frame)` from `figure.ts`. */
+  figure(colour: string, face: 0 | 1 | 2 | 3, pose: number): Sprite | null;
+  /** The figure as a ring and a tinted fill, for when it stands behind something tall. */
+  outline(colour: string, face: 0 | 1 | 2 | 3, pose: number): Sprite | null;
+  /** A data URL of the item's icon, for an `<img>`; null where there is no canvas. */
+  iconUrl(item: ItemId): string | null;
+}
+
+const canvasOk = (): boolean => typeof document !== "undefined";
+
+function makeSprite(
+  w: number,
+  h: number,
+  ax: number,
+  ay: number,
+  scale: number,
+  draw: (c: Ctx) => void,
+): Sprite | null {
+  if (!canvasOk()) return null;
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.ceil(w * scale);
+  canvas.height = Math.ceil(h * scale);
+  const c = canvas.getContext("2d");
+  if (!c) return null;
+  c.setTransform(scale, 0, 0, scale, ax * scale, ay * scale);
+  c.miterLimit = 4;
+  draw(c);
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  return {
+    canvas,
+    w,
+    h,
+    ax,
+    ay,
+    scale,
+    solid(u, v) {
+      const px = Math.floor(u * scale);
+      const py = Math.floor(v * scale);
+      if (px < 0 || py < 0 || px >= canvas.width || py >= canvas.height) return false;
+      return (c.getImageData(px, py, 1, 1).data[3] as number) > 16;
+    },
+  };
+}
+
+/** Rock sprites come in many sizes; the cache keeps the newest few. */
+class Lru<K, V> {
+  private readonly map = new Map<K, V>();
+  constructor(private readonly max: number) {}
+  get(key: K, make: () => V): V {
+    const hit = this.map.get(key);
+    if (hit !== undefined) {
+      this.map.delete(key);
+      this.map.set(key, hit);
+      return hit;
+    }
+    const made = make();
+    this.map.set(key, made);
+    if (this.map.size > this.max) {
+      const oldest = this.map.keys().next().value;
+      if (oldest !== undefined) this.map.delete(oldest);
+    }
+    return made;
+  }
+}
+
+export function createSprites(devicePixelRatio = 1): Sprites {
+  const scale = Math.min(3, Math.max(1, Math.ceil(devicePixelRatio)));
+  /** Big mountain sprites are capped, so a 3x phone does not hold hundreds of megabytes. */
+  const rockScale = Math.min(2, scale);
+  const once = new Map<string, Sprite | null>();
+  const cached = (key: string, make: () => Sprite | null): Sprite | null => {
+    if (!once.has(key)) once.set(key, make());
+    return once.get(key) ?? null;
+  };
+  // Per-tile getters run for every tile of every frame: their keys are integers, not strings.
+  const tiles = new Map<number, Sprite | null>();
+  const tileOnce = (key: number, make: () => Sprite | null): Sprite | null => {
+    const hit = tiles.get(key);
+    if (hit !== undefined) return hit;
+    const made = make();
+    tiles.set(key, made);
+    return made;
+  };
+  const ores = new Map<string, Sprite | null>();
+  const trees = new Map<string, Sprite | null>();
+  const byKind = (m: Map<string, Sprite | null>, kind: string, make: () => Sprite | null) => {
+    const hit = m.get(kind);
+    if (hit !== undefined) return hit;
+    const made = make();
+    m.set(kind, made);
+    return made;
+  };
+  /** A hash bucket value (a sixth step) as a small integer. */
+  const step = (v: number): number => Math.round(v * 6);
+  const GROUND_KINDS = ["l", "i", "c", "k", "s"];
+  const faces = new Lru<number, Sprite | null>(400);
+  const caps = new Lru<number, Sprite | null>(200);
+  const figureSprites = new Map<string, (Sprite | null | undefined)[]>();
+  const outlineSprites = new Map<string, (Sprite | null | undefined)[]>();
+  const icons = new Map<ItemId, string | null>();
+
+  // Figures are looked up every frame for every player: a table per colour, indexed by facing and
+  // pose, so the lookup builds nothing. A game has a handful of colours, so it is never evicted.
+  const figureTable = (m: Map<string, (Sprite | null | undefined)[]>, colour: string) => {
+    let t = m.get(colour);
+    if (!t) {
+      t = new Array<Sprite | null | undefined>(4 * POSE_COUNT).fill(undefined);
+      m.set(colour, t);
+    }
+    return t;
+  };
+  const figure = (colour: string, face: 0 | 1 | 2 | 3, pose: number): Sprite | null => {
+    const t = figureTable(figureSprites, colour);
+    const i = face * POSE_COUNT + pose;
+    let s = t[i];
+    if (s === undefined) {
+      s = makeSprite(96, 76, 48, 64, scale, (c) => drawFigure(c, colour, { face, pose }));
+      t[i] = s;
+    }
+    return s;
+  };
+
+  return {
+    scale,
+    ground: (s) =>
+      tileOnce(
+        GROUND_KINDS.indexOf(s.kind) +
+          8 * s.shade +
+          32 * (s.blot ? 1 : 0) +
+          64 * (s.bankS ? 1 : 0) +
+          128 * (s.bankE ? 1 : 0) +
+          256 * s.speck,
+        // The spec is reused by the caller: keep a copy for drawing.
+        () => {
+          const spec = { ...s };
+          return makeSprite(56, 40, 28, 3, scale, (c) => drawGround(c, spec));
+        },
+      ),
+    water: (s) =>
+      tileOnce(-1 - ((s.shallow ? 4 : 0) + s.variant), () => {
+        const spec = { ...s };
+        return makeSprite(56, 40, 28, 3, scale, (c) => drawWater(c, spec));
+      }),
+    rockFace: (side, dz, shade) =>
+      faces.get((side === "S" ? 0 : 1) + 2 * dz + 8192 * step(shade), () =>
+        makeSprite(56, dz + 40, 28, dz + 6, rockScale, (c) => drawRockFace(c, side, dz, shade)),
+      ),
+    rockCap: (s) => {
+      const key =
+        s.level + 4 * step(s.peak) + 32 * step(s.ax) + 256 * step(s.ay) + 2048 * step(s.shade);
+      return caps.get(key, () => {
+        const spec = { ...s };
+        return makeSprite(56, 72, 28, 44, rockScale, (c) => drawRockCap(c, spec));
+      });
+    },
+    ore: (kind) =>
+      byKind(ores, kind, () => makeSprite(32, 28, 16, 22, scale, (c) => drawOre(c, kind, 1.05))),
+    tree: (kind) =>
+      byKind(trees, kind, () =>
+        makeSprite(52, 66, 24, 54, scale, (c) => {
+          if (kind === "pine") drawConifer(c, true);
+          else if (kind === "pine-small") drawConifer(c, false);
+          else drawLeafy(c, Number(kind.slice(4)));
+        }),
+      ),
+    stump: () => cached("stump", () => makeSprite(44, 28, 20, 18, scale, drawStump)),
+    workTile: (colour) =>
+      cached(`work-tile:${colour}`, () =>
+        makeSprite(72, 44, 36, 9, scale, (c) => drawWorkTile(c, colour)),
+      ),
+    sapling: () => cached("sapling", () => makeSprite(32, 38, 14, 32, scale, drawSapling)),
+    pit: () => cached("pit", () => makeSprite(168, 108, 84, 14, scale, drawPit)),
+    pitShadow: () => cached("pit-shadow", () => makeSprite(176, 96, 84, 4, scale, drawPitShadow)),
+    pitGlow: () =>
+      cached("pit-glow", () => makeSprite(260, 260, 130, 130, Math.min(scale, 2), drawPitGlow)),
+    figure,
+    outline: (colour, face, pose) => {
+      const t = figureTable(outlineSprites, colour);
+      const i = face * POSE_COUNT + pose;
+      let s = t[i];
+      if (s === undefined) {
+        const src = figure(colour, face, pose);
+        s = src ? silhouette(src, colour) : null;
+        t[i] = s;
+      }
+      return s;
+    },
+    iconUrl(item) {
+      if (icons.has(item)) return icons.get(item) ?? null;
+      let url: string | null = null;
+      const s = makeSprite(48, 48, 24, 40, 2, (c) => drawItem(c, item));
+      if (s) {
+        try {
+          url = centred(s.canvas).toDataURL("image/png");
+        } catch {
+          url = null;
+        }
+      }
+      icons.set(item, url);
+      return url;
+    },
+  };
+}
+
+/**
+ * An icon centred on what is drawn: items are drawn standing on the ground (low in their box), so
+ * next to text they sat low. Moves the visible pixels to the middle of the same box.
+ */
+function centred(src: HTMLCanvasElement): HTMLCanvasElement {
+  const c = src.getContext("2d");
+  if (!c) return src;
+  const { width: w, height: h } = src;
+  const px = c.getImageData(0, 0, w, h).data;
+  let x0 = w;
+  let y0 = h;
+  let x1 = -1;
+  let y1 = -1;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      if ((px[(y * w + x) * 4 + 3] ?? 0) > 8) {
+        if (x < x0) x0 = x;
+        if (x > x1) x1 = x;
+        if (y < y0) y0 = y;
+        if (y > y1) y1 = y;
+      }
+    }
+  }
+  if (x1 < 0) return src;
+  const bw = x1 - x0 + 1;
+  const bh = y1 - y0 + 1;
+  // Same size box, so items keep their sizes against each other; only the position moves.
+  const out = document.createElement("canvas");
+  out.width = w;
+  out.height = h;
+  const o = out.getContext("2d");
+  if (!o) return src;
+  o.drawImage(src, x0, y0, bw, bh, Math.floor((w - bw) / 2), Math.floor((h - bh) / 2), bw, bh);
+  return out;
+}
+
+/**
+ * A figure's silhouette: a bright ring one step outside its shape and a half-clear fill of its
+ * colour inside, so a player behind a tree or the pit still shows (the mockup's "after").
+ */
+function silhouette(src: Sprite, colour: string): Sprite | null {
+  const m = 4;
+  const w = src.w + 2 * m;
+  const h = src.h + 2 * m;
+  const out = makeSprite(w, h, src.ax + m, src.ay + m, src.scale, () => {});
+  if (!out) return null;
+  const c = out.canvas.getContext("2d");
+  const ring = document.createElement("canvas");
+  ring.width = out.canvas.width;
+  ring.height = out.canvas.height;
+  const r = ring.getContext("2d");
+  if (!c || !r) return null;
+  const s = src.scale;
+  const put = (to: CanvasRenderingContext2D, dx: number, dy: number) =>
+    to.drawImage(src.canvas, (m + dx) * s, (m + dy) * s, src.w * s, src.h * s);
+  // The ring: the shape stamped around, tinted, with the shape itself cut out.
+  for (let k = 0; k < 12; k++) {
+    const a = (k / 12) * Math.PI * 2;
+    put(r, Math.cos(a) * 2.4, Math.sin(a) * 2.4);
+  }
+  r.globalCompositeOperation = "source-in";
+  r.fillStyle = lighten(colour, 0.25);
+  r.fillRect(0, 0, ring.width, ring.height);
+  r.globalCompositeOperation = "destination-out";
+  put(r, 0, 0);
+  // The fill: the shape in the colour, half clear.
+  c.globalAlpha = 0.5;
+  put(c, 0, 0);
+  c.globalAlpha = 1;
+  c.globalCompositeOperation = "source-in";
+  c.fillStyle = colour;
+  c.fillRect(0, 0, ring.width, ring.height);
+  c.globalCompositeOperation = "source-over";
+  c.drawImage(ring, 0, 0);
+  return out;
+}

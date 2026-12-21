@@ -1,6 +1,11 @@
 import Link from "next/link";
 import { catalog } from "../src/catalog";
+import { devCatalog } from "../src/dev-catalog";
 import { Cover } from "./Cover";
+
+// Unreleased games (dev-catalog.ts) come first under `next dev` and in PR previews, so a tester
+// finds them; in a release `devCatalog` is empty and the shelf is the catalog only.
+const shelf = [...devCatalog, ...catalog];
 
 export default function Home() {
   return (
@@ -11,7 +16,7 @@ export default function Home() {
       </div>
       <div className="felt-label">On the table</div>
       <ul className="shelf">
-        {catalog.map((game) => (
+        {shelf.map((game) => (
           <li key={game.slug}>
             <Link href={`/${game.slug}/`} className="box">
               <Cover slug={game.slug} />

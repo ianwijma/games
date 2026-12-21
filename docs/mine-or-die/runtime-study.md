@@ -16,7 +16,7 @@ by decision 79.
 
 ## Verdict
 
-Owner leads on `@games/realtime` (decision 67). No protocol change, no relay change.
+Owner leads on `@games/realtime` (decision 67). No protocol change is expected. Relay-core and real-time contract changes are allowed when backward compatible and tested (decision 113).
 
 - The owner's device runs players and factory in the existing worker. It is the
   only host: every other device joins with `canHost: false`.
@@ -78,7 +78,7 @@ What is new in the core:
 | Package      | Size | What                                                                                                               |
 | ------------ | ---- | ------------------------------------------------------------------------------------------------------------------ |
 | `protocol`   | none | No new message or field. No `PROTOCOL_VERSION` bump.                                                               |
-| `relay-core` | none | No change. Add tests for a room where only one seat can host.                                                      |
+| `relay-core` | none | Tests for a room where only one seat can host. A small compatible change only if joining mid-round needs it (113). |
 | `net`        | S    | Expose the socket's queued bytes, so the host can pace save chunks.                                                |
 | `game`       | S    | Shared save envelope (game id, version, migrate) and a "start from a save" hook.                                   |
 | `realtime`   | L    | Pinned host, wait and close timer, seats added mid-round, per-player area payloads, chunk streaming (decision 79). |
@@ -169,20 +169,24 @@ and neither does the download progress in decision 71.
 The relay stores a tiny head (round, tick, seats, action records; about 1 to 2 KB,
 ESTIMATE) so the host can confirm saves. It never stores the world.
 
-| Event                    | What happens                                                                        |
-| ------------------------ | ----------------------------------------------------------------------------------- |
-| Owner drops by accident  | No other seat can host. Guests wait with a countdown (decisions 61, 65, 68).        |
-| Owner comes back in time | `resume` makes it host again. Its world is still in memory. Loses about 0.5 s.      |
-| Owner does not come back | Guests leave. Progress since the last day end is lost (decision 61).                |
-| Owner leaves on purpose  | A full save first, then the room closes (decision 55).                              |
-| Page reloaded or killed  | Memory is gone: a crash. Loss since the last day end (decision 55).                 |
-| Relay restart            | Owner and guests reconnect. The world is on the owner's device, so nothing is lost. |
+| Event                     | What happens                                                                                                                                                                                                                                                         |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Owner drops by accident   | Only the creator's seat can host; the relay binds it (2A, "Creator binding"). Guests wait with a countdown to one relay deadline (decisions 61, 65, 68).                                                                                                             |
+| Owner comes back in time  | `resume` makes it host again. Its visible page sends `ownerBack` at once and the countdown stops (decision 150). Play goes on at its first commit marked `owner: "ready"` (2A, "Owner ready"). Its world is still in memory. Loses about 0.5 s.                      |
+| Owner back, still loading | The room is in Loading (2A): no countdown, no timer closes it, guests see "(Owner) is back, loading the world". A drop, hide or hung page during the load starts a fresh full wait. A load error offers the owner Retry and Leave.                                   |
+| Owner does not come back  | The relay closes the room at the deadline (`bye` `room-closed`, `why: "owner-gone"`), seats die, a late `resume` gets `room-not-found`. Progress since the last save is lost (decision 61).                                                                          |
+| Owner leaves on purpose   | A full save first, then the relay closes the room for everyone (`why: "owner-left"`, decision 55).                                                                                                                                                                   |
+| Page reloaded or killed   | Memory is gone. Back within the wait, the countdown stops when the new page is back as host (decision 150) and the newest save loads into the same room (decision 118). Loss since that save. The restored head, committed with `owner: "ready"`, ends Loading (2B). |
+| Relay restart             | With `STATE_FILE` the deadline is in the state file and keeps its time; a room whose owner was present or loading gets a new wait from the restart. Without it (production today) the room is gone: the owner saves and continues in a new room (decision 119).      |
 
-Silent host (CODE). While the phase is playing, the relay runs a watchdog on the host.
+Silent host (CODE today). While the phase is playing, the relay runs a watchdog on the host.
 After `WATCHDOG_MS` (3 s) of silence it removes the host from the candidates and elects
-another (`hub.ts:667-690`). With the host pinned to the owner, no other seat can host, so
-the room has no host until the owner sends a game message again. That message makes the
-owner a candidate and host again (`hub.ts:412-417`).
+another (`hub.ts:667-690`). A pinned owner has no other candidate; its next game message
+makes it a candidate and host again (`hub.ts:412-417`), and nothing closes such a room (a voluntary leave removes one seat, an
+empty room lives 30 minutes, `hub.ts:562-567`, `:616-619`). Slice 2A adds the opt-in owner
+state machine: a watchdog removal starts the one deadline, the watchdog is off while the
+deadline runs, and the room closes at the deadline. In Loading the watchdog is on and the
+owner's heartbeat commit every 2 s feeds it (2A, "Owner state machine").
 
 ### 5. Practical ceiling
 
