@@ -23,6 +23,7 @@ import {
   type Event,
   FLAG_GHOST,
   type Snapshot,
+  type State,
 } from "../types";
 import { deltaOf, isBlocked, locate, tileAt } from "../world";
 import { CHEAT, REFUSE } from "./constants";
@@ -626,6 +627,33 @@ describe("cheats: snapshot and page list", () => {
     const s: Snapshot = snapshotOf(rig.state);
     expect(s.rate).toBe(3);
     expect(s.p[0]?.[7]).toBe(2 | 8);
+  });
+
+  it("the switches show the host's truth: flag events keep a page's copy, a restore carries them", () => {
+    const rig = createRig(1);
+    const copy = structuredClone(rig.state);
+    const id = rig.ids[0] as string;
+    const on = (tool: string) =>
+      pageTools.tools.find((t) => t.id === tool)?.value?.(copy, id) === true;
+    expect(["ghost", "instant", "free"].map(on)).toEqual([false, false, false]);
+    for (const [tool, args] of [
+      ["ghost", { on: true }],
+      ["instant", { on: true }],
+      ["speed", { speed: 3 }],
+    ] as const) {
+      for (const e of call(rig, 0, tool, args).events) applyEventTo(copy, e);
+    }
+    expect(["ghost", "instant", "free"].map(on)).toEqual([true, true, false]);
+    expect(copy.players[id]?.speed).toBe(3);
+    for (const e of call(rig, 0, "ghost", { on: false }).events) applyEventTo(copy, e);
+    expect(on("ghost")).toBe(false);
+    // A reload restores the whole state: the flags are in it.
+    const restored = JSON.parse(JSON.stringify(rig.state)) as State;
+    expect(pageTools.tools.find((t) => t.id === "instant")?.value?.(restored, id)).toBe(true);
+    // Normal snapshots stay as they were when nothing is set.
+    const clean = createRig(1);
+    expect(snapshotOf(clean.state).p[0]).toHaveLength(7);
+    expect("rate" in snapshotOf(clean.state)).toBe(false);
   });
 
   it("every host tool in the page list is a case of the host, and the labels are the check's markers", () => {

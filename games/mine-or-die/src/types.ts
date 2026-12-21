@@ -314,6 +314,15 @@ export interface SampleRow {
 
 export type Event =
   | { t: "tile"; k: string; i: number; taken?: number; tree?: 0 | 1 }
+  /** Cheat: a player's flags changed (the page's copy, so its switches show the host's truth). */
+  | {
+      t: "flags";
+      p: PlayerId;
+      speed?: 2 | 3;
+      ghost?: true;
+      instant?: true;
+      free?: true;
+    }
   /** Cheat: the ore taken in this chunk is given back (its `taken` map is gone). */
   | { t: "refill"; k: string }
   /** A building was placed (guests keep it for walking and drawing). */

@@ -64,8 +64,20 @@ export const pageTools = definePageTools<State>({
         },
       ],
     },
-    { id: "instant", group: "items", label: "Instant crafting", kind: "toggle" },
-    { id: "free", group: "items", label: "Free building", kind: "toggle" },
+    {
+      id: "instant",
+      group: "items",
+      label: "Instant crafting",
+      kind: "toggle",
+      value: (world, me) => world.players[me]?.instant === true,
+    },
+    {
+      id: "free",
+      group: "items",
+      label: "Free building",
+      kind: "toggle",
+      value: (world, me) => world.players[me]?.free === true,
+    },
     {
       id: "rate",
       group: "time",
@@ -114,7 +126,13 @@ export const pageTools = definePageTools<State>({
         },
       ],
     },
-    { id: "ghost", group: "world", label: "Walk through walls", kind: "toggle" },
+    {
+      id: "ghost",
+      group: "world",
+      label: "Walk through walls",
+      kind: "toggle",
+      value: (world, me) => world.players[me]?.ghost === true,
+    },
     { id: "zoom", group: "world", label: "Zoom out further", kind: "toggle", page: true },
     { id: "refill", group: "world", label: "Refill ore nearby" },
     {

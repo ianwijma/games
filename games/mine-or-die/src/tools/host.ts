@@ -59,6 +59,18 @@ const playerOf = (state: State, actor: PlayerId): PlayerState => {
   return p;
 };
 
+/** Tells the pages a player's flags, so their switches show the host's truth. */
+function emitFlags(actor: PlayerId, p: PlayerState, emit: (e: Event) => void): void {
+  emit({
+    t: "flags",
+    p: actor,
+    ...(p.speed && { speed: p.speed }),
+    ...(p.ghost && { ghost: true as const }),
+    ...(p.instant && { instant: true as const }),
+    ...(p.free && { free: true as const }),
+  });
+}
+
 const onOff = (on: boolean): string => (on ? "on" : "off");
 
 /** The nearest tile centre (to the pose) that a player can stand on, rings outward. */
@@ -150,6 +162,7 @@ export const tools = defineHostTools<State, Event, Scratch>({
         const on = flag(args.on);
         if (on) p[id] = true;
         else delete p[id];
+        emitFlags(actor, p, ctx.emit);
         return noteOf(
           id === "instant"
             ? `${who} turned ${onOff(on)} instant crafting`
@@ -204,6 +217,7 @@ export const tools = defineHostTools<State, Event, Scratch>({
           throw new GameError(REFUSE.badArgs);
         if (speed === 1) delete p.speed;
         else p.speed = speed as 2 | 3;
+        emitFlags(actor, p, ctx.emit);
         return noteOf(`${who} set walk speed x${speed}`);
       }
       case "ghost": {
@@ -220,6 +234,7 @@ export const tools = defineHostTools<State, Event, Scratch>({
             p.job = null;
           }
         }
+        emitFlags(actor, p, ctx.emit);
         return noteOf(`${who} turned ${onOff(on)} walk through walls`);
       }
       case "refill": {

@@ -177,6 +177,19 @@ export function applyEventTo(state: State, event: Event): void {
       }
       return;
     }
+    case "flags": {
+      const p = Object.hasOwn(state.players, event.p) ? state.players[event.p] : undefined;
+      if (!p) return;
+      delete p.speed;
+      delete p.ghost;
+      delete p.instant;
+      delete p.free;
+      if (event.speed) p.speed = event.speed;
+      if (event.ghost) p.ghost = true;
+      if (event.instant) p.instant = true;
+      if (event.free) p.free = true;
+      return;
+    }
     case "refill": {
       const delta = state.chunks[event.k];
       if (!delta) return;
