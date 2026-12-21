@@ -109,7 +109,8 @@ describe("mine", () => {
       const tile = tileAt(rig.state, t.x, t.y);
       if (tile.ore === null) continue;
       const { key, index } = locate(t.x, t.y);
-      must(rig.state.chunks[key]?.taken)[index] = tile.left + (rig.state.chunks[key]?.taken?.[index] ?? 0);
+      must(rig.state.chunks[key]?.taken)[index] =
+        tile.left + (rig.state.chunks[key]?.taken?.[index] ?? 0);
     }
     rig.run(TUNING.mineSecondsPerOre * 30);
     const { key, index } = locate(at.x, at.y);

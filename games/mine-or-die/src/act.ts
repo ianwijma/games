@@ -15,16 +15,7 @@ import { M } from "./messages";
 import { recipeOf } from "./recipes";
 import { CHOP_GAIN, jobTicks } from "./step";
 import { TUNING } from "./tuning";
-import type {
-  Action,
-  CraftGroup,
-  Event,
-  Face,
-  Phase,
-  PlayerState,
-  Scratch,
-  State,
-} from "./types";
+import type { Action, CraftGroup, Event, Face, Phase, PlayerState, Scratch, State } from "./types";
 import { tileAt } from "./world";
 
 export function playerOf(state: State, id: PlayerId): PlayerState {

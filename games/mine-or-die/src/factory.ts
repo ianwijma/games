@@ -42,7 +42,11 @@ export function outputTile(b: Building): { x: number; y: number } {
 }
 
 /** The four tiles of a mine or the one of a belt, row by row. */
-export function footprint(kind: Building["kind"], x: number, y: number): { x: number; y: number }[] {
+export function footprint(
+  kind: Building["kind"],
+  x: number,
+  y: number,
+): { x: number; y: number }[] {
   if (kind === "belt") return [{ x, y }];
   return [
     { x, y },
@@ -170,13 +174,19 @@ function advanceMine(state: State, m: MineRef, emit: (e: Event) => void): void {
 }
 
 /** One tick of the factory: mines, then belts. Emits the throttled pictures. */
-export function stepFactory(state: State, scratch: Scratch, tick: number, emit: (e: Event) => void): void {
+export function stepFactory(
+  state: State,
+  scratch: Scratch,
+  tick: number,
+  emit: (e: Event) => void,
+): void {
   const { belts, mines } = collect(state);
   if (belts.length === 0 && mines.length === 0) return;
   const side = state.settings.side;
   const at = (x: number, y: number): number => y * side + x;
 
-  for (const r of belts) if (r.belt.q.length > 0) r.belt.t = Math.min(TUNING.beltTicksPerItem, r.belt.t + 1);
+  for (const r of belts)
+    if (r.belt.q.length > 0) r.belt.t = Math.min(TUNING.beltTicksPerItem, r.belt.t + 1);
   for (const m of mines) advanceMine(state, m, emit);
 
   const byTile = new Map<number, BeltRef>();

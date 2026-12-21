@@ -5,15 +5,7 @@
 import type { PlayerId } from "@games/game";
 import type { Stack } from "./items";
 import { MONEY_MAX, PIT_VALUES, TICK_RATE, TUNING } from "./tuning";
-import type {
-  DayReport,
-  DaySamples,
-  Difficulty,
-  Event,
-  Phase,
-  SampleRow,
-  State,
-} from "./types";
+import type { DayReport, DaySamples, Difficulty, Event, Phase, SampleRow, State } from "./types";
 
 export const TICKS_PER_MINUTE = 60 * TICK_RATE;
 

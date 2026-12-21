@@ -107,12 +107,7 @@ function runJob(state: State, id: PlayerId, p: PlayerState, ctx: RealtimeContext
   p.job = null;
 }
 
-function runCraft(
-  state: State,
-  id: PlayerId,
-  p: PlayerState,
-  ctx: RealtimeContext<Event>,
-): void {
+function runCraft(state: State, id: PlayerId, p: PlayerState, ctx: RealtimeContext<Event>): void {
   const head = p.craft[0];
   if (!head) return;
   if (head.left > 0) head.left -= 1;

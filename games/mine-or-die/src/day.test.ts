@@ -296,7 +296,8 @@ describe("samples (d135)", () => {
     expect(act()).toBe(1);
     // A building placed and removed: 1 each; a line of 5 belts is 5.
     rig.give(0, "belt", 6);
-    for (let i = 0; i < 5; i++) rig.act(0, { type: "place", slot: 0, x: C - 8 + i, y: C + 4, rot: 0 });
+    for (let i = 0; i < 5; i++)
+      rig.act(0, { type: "place", slot: 0, x: C - 8 + i, y: C + 4, rot: 0 });
     expect(act()).toBe(6);
     rig.act(0, { type: "remove", x: C - 8, y: C + 4 });
     expect(act()).toBe(7);
@@ -453,8 +454,10 @@ describe("kept reports (d154, d169, d170)", () => {
       expect(rig.state.samples.minute).toBe(10); // one day in the state, never more
       rig.act(0, { type: "continueDay" });
     }
-    expect(rig.keeps.map((k) => k.key)).toEqual(Array.from({ length: 40 }, (_, i) => `day:${i + 1}`));
-    rig.keeps.forEach((k, i) => expect(k.value).toEqual(seen[i]));
+    expect(rig.keeps.map((k) => k.key)).toEqual(
+      Array.from({ length: 40 }, (_, i) => `day:${i + 1}`),
+    );
+    for (const [i, k] of rig.keeps.entries()) expect(k.value).toEqual(seen[i]);
     expect(must(seen[39]).quota).toBe(quotaOf(40, "normal"));
   });
 

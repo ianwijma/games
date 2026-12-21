@@ -30,7 +30,12 @@ function playAndPredict(rig: Rig, ticks: number, controls: Controls = STILL) {
   const start = structuredClone(rig.state);
   for (let i = 0; i < ticks; i++) rig.step([controls]);
   const predicted = must(
-    predictFrom(snapshot, 0, Array.from({ length: ticks }, () => controls), start),
+    predictFrom(
+      snapshot,
+      0,
+      Array.from({ length: ticks }, () => controls),
+      start,
+    ),
   );
   return { host: { x: at(rig).x, y: at(rig).y }, predicted };
 }
@@ -140,7 +145,7 @@ describe("belt carry", () => {
     expect(p0.x).toBeGreaterThan(C - 10 + 0.5 + 3);
     expect(p1.x).toBeGreaterThan(C - 9 + 0.5 + 3);
     expect(p1.x - p0.x).toBeCloseTo(-gap, 1); // still a tile apart
-    expect(rig.state.money).toBe(60 / TUNING.beltTicksPerItem * 100); // items passed under them
+    expect(rig.state.money).toBe((60 / TUNING.beltTicksPerItem) * 100); // items passed under them
   });
 
   it("belt carry paused: in phase shift a player on a belt does not move", () => {
@@ -207,9 +212,11 @@ describe("belt carry", () => {
       rig.plant(next.x, next.y); // the next tile is a tree
       // Flush against the tree, so the carry has nowhere to go.
       const [rx, ry] = DIRS[rot] as readonly [number, number];
-      const flush = (axis: number, dir: number, tile: number): number =>
-        dir > 0 ? Math.floor((tile + 1 - TUNING.playerHalf) * 256) / 256 : tile + TUNING.playerHalf + 0.01;
-      rig.place(0, rx !== 0 ? flush(0, rx, g.x) : g.x + 0.5, ry !== 0 ? flush(0, ry, g.y) : g.y + 0.5);
+      const flush = (dir: number, tile: number): number =>
+        dir > 0
+          ? Math.floor((tile + 1 - TUNING.playerHalf) * 256) / 256
+          : tile + TUNING.playerHalf + 0.01;
+      rig.place(0, rx !== 0 ? flush(rx, g.x) : g.x + 0.5, ry !== 0 ? flush(ry, g.y) : g.y + 0.5);
       rig.act(0, { type: "work", x: ore.x, y: ore.y });
       rig.run(TUNING.handMineSeconds * TICK_RATE + 5, [STILL]);
       expect(rig.events.some((e) => e.t === "gain")).toBe(true);

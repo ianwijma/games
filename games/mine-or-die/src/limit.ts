@@ -64,7 +64,10 @@ const widePlayer = (side: number): PlayerState => {
       y: coord,
       left: Math.max(ticksOf(TUNING.handMineSeconds), ticksOf(TUNING.chopSeconds)),
     },
-    craft: Array.from({ length: TUNING.craftQueueMax }, () => ({ ...group, held: [...group.held] })),
+    craft: Array.from({ length: TUNING.craftQueueMax }, () => ({
+      ...group,
+      held: [...group.held],
+    })),
   } as PlayerState;
 };
 
@@ -226,6 +229,10 @@ export function setWorldLimit(bytes: number | null): void {
  * True when the world can not take these records on top of what it has: `bound` with them is over
  * `worldLimitBytes`. The caller writes the records in the same call when this is false.
  */
-export function worldFull(game: State, seats: readonly PlayerId[], change: readonly Add[]): boolean {
+export function worldFull(
+  game: State,
+  seats: readonly PlayerId[],
+  change: readonly Add[],
+): boolean {
   return bound(game, seats, change) > limitBytes;
 }
