@@ -39,6 +39,12 @@ const PERF_COLUMNS: PerfColumn[] = [
   { name: "snapshots", cumulative: true },
   { name: "spritesMade" },
   { name: "spriteMB" },
+  { name: "cached" },
+  { name: "chunksDrawn" },
+  { name: "chunksPainted" },
+  { name: "staticsRedrawn" },
+  { name: "chunkMB" },
+  { name: "chunksKept" },
 ];
 
 export const pageTools = definePageTools<State>({
@@ -236,6 +242,12 @@ export const pageTools = definePageTools<State>({
       out[16] = s.snapshots;
       out[17] = spriteStats.made;
       out[18] = spriteStats.bytes / 1048576;
+      out[19] = s.cached;
+      out[20] = s.chunksDrawn;
+      out[21] = s.chunksPainted;
+      out[22] = s.staticsRedrawn;
+      out[23] = s.chunkMB;
+      out[24] = s.chunksKept;
     },
     info: (world) => ({
       game: "mine-or-die",

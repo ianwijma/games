@@ -182,6 +182,17 @@ Buildings are carried items (d134): they are crafted by hand from their costs (d
   - **Chat.** The module sets `seatColours` (`packages/react/src/types.ts:84-88`) to the palette, as Boxed In does (`games/boxed-in/src/module.ts:36`). The chat colours a message by the sender's index in the room's player list, `colours[seat % colours.length]` (`packages/react/src/Chat.tsx:211-221`), so before 2B a player has the same colour in the chat as on the board. From 2B the board follows the character and the chat still follows the index, so the two may differ; the name is shown in both, so d165 still holds.
 - Every tap target is at least 44 px. `overscroll-behavior: none`. Safe-area padding. `prefers-reduced-motion`: no camera easing.
 
+## Rendering (d225)
+
+- The cull walks each row's visible tiles only and never visits a tile off the map (`client/cull.ts`).
+- When zoomed in (zoom 0.75 and up, or fewer than 1500 tiles in view) every tile is drawn from its sprite each frame, as before.
+- When zoomed out the terrain comes from per-chunk images (`client/chunkcache.ts`, 16 x 16 tiles): a flat one (ground, water) and a standing one (ore, trees, stumps, rocks). They are painted at the exact zoom x pixel ratio and copied 1:1, so a frame is a few hundred copies whatever is on the map.
+  - A chunk is repainted only when its ore runs out, a tree is cut or grows, or a building covers or frees its tiles. At most a few paints per frame; a chunk without an image yet is drawn tile by tile, so there is never a hole.
+  - While the zoom changes the old images are scaled; 150 ms after it stops they are repainted at the new scale.
+  - Buildings, belts, players and the pit are drawn live on top. Trees and rocks near them are drawn again in depth order, so a player behind a tree is still covered and still gets the outline.
+  - Images are kept by least recently used within 96 MB (192 MB at pixel ratio above 1.5). The sea beyond the map is one shared image.
+  - Left out when zoomed far out: belt items below zoom 0.4, the work highlight and progress bar below 0.3.
+
 ## Tuning (d108)
 
 Factorio's base numbers as the starting point, adapted. Numbers only (CLAUDE.md, "Do not recreate an existing commercial game"). All in `src/tuning.ts`.
