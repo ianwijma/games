@@ -92,7 +92,7 @@ export interface SessionSnapshot<V, C> {
    * `why: "owner-gone"` or `"owner-left"`: the owner of a fixed-owner room did not come back, or left.
    * `reason: "outdated"`: a reconnect was refused because this page is too old; reload it.
    */
-  closed: { reason: string; message?: string; why?: ByeWhy } | null;
+  closed: { reason: string; message?: string; why?: ByeWhy; code?: string } | null;
   /**
    * Relay-clock ms (compare with `Session.serverNow()`) at which the relay will close this room
    * for an update; null when it is not draining, the drain was called off, or the session ended.
@@ -238,8 +238,16 @@ export function createSessionCore<A, P, Slice, C>(
   const clampWait = (ms: number) =>
     Math.min(LIMITS.ownerWaitMaxMs, Math.max(LIMITS.ownerWaitMinMs, Math.round(ms)));
   /** The hook's wait for a state (null = outside a round), clamped to the relay's range. */
-  const waitFor = (config: C, play: P | null) =>
-    clampWait(driver.ownerWaitMs?.(config, play) ?? DEFAULT_OWNER_WAIT_MS);
+  const waitFor = (config: C, play: P | null) => {
+    let ms: number = DEFAULT_OWNER_WAIT_MS;
+    try {
+      const asked = driver.ownerWaitMs?.(config, play);
+      if (asked !== undefined && Number.isFinite(asked)) ms = asked;
+    } catch (error) {
+      console.warn(`${game.id}: ownerWaitMs threw; using the default wait`, error);
+    }
+    return clampWait(ms);
+  };
   /** What this host last asked the relay for, so a repeated value is not sent again. */
   let waitAsked: number | null = null;
   /** True once this term has sent a commit marked `ready` (reset by a host change and by `away`). */
@@ -1012,12 +1020,13 @@ export function createSessionCore<A, P, Slice, C>(
     client.on("drain", () => {
       if (!refused) refresh();
     }),
-    client.on("closed", ({ reason, message, why }) => {
+    client.on("closed", ({ reason, message, why, code }) => {
       if (reason === "local" || refused) return;
       closedInfo = {
         reason,
         ...(message !== undefined && { message }),
         ...(why !== undefined && { why }),
+        ...(code !== undefined && { code }),
       };
       host = null;
       stopHeartbeat();

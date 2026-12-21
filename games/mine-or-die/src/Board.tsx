@@ -130,17 +130,7 @@ import type {
 import { buildingAt, buildingOrigin, isPit, locate, oresUnder } from "./world";
 import "./client/mine-or-die.css";
 
-export type BoardProps = RealtimeBoardProps<State, Controls, Action, Config, Snapshot, Event> & {
-  /**
-   * The owner's let-in actions for the menu's "Waiting to join" section (2A). The shell's banner
-   * has them; the menu shows its section only when the shell passes them here.
-   */
-  joinActions?: {
-    approve: boolean;
-    letIn(id: string): unknown;
-    refuse(id: string): unknown;
-  };
-};
+export type BoardProps = RealtimeBoardProps<State, Controls, Action, Config, Snapshot, Event>;
 
 /** How long a refusal stays on screen. */
 const NOTE_MS = 2600;

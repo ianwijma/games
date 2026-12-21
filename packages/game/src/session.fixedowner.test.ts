@@ -232,4 +232,34 @@ describe("owner: fixed, turn-based", () => {
     guest.destroy();
     old.close();
   });
+
+  it("a bad ownerWaitMs hook (throws, NaN) falls back to the default; an extreme value is clamped", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const bad = (hook: () => number) =>
+      defineGame<Counter, Act, { count: number }, Cfg>({
+        ...base,
+        id: "bad-wait",
+        owner: "fixed",
+        ownerWaitMs: hook,
+        validateConfig: (raw) => ({ wait: (raw as Cfg).wait }),
+      });
+    const throwing = await createTable(
+      bad(() => {
+        throw new Error("boom");
+      }),
+      { players: 2 },
+    );
+    expect(ownerOf(throwing)?.waitMs).toBe(120_000);
+    const nan = await createTable(
+      bad(() => Number.NaN),
+      { players: 2 },
+    );
+    expect(ownerOf(nan)?.waitMs).toBe(120_000);
+    const huge = await createTable(
+      bad(() => 1e12),
+      { players: 2 },
+    );
+    expect(ownerOf(huge)?.waitMs).toBe(3_600_000);
+    warn.mockRestore();
+  });
 });

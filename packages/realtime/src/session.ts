@@ -518,11 +518,21 @@ export function createRealtimeSession<
      * Null when nobody else is a seat.
      */
     const audience = (r: Run): PlayerId[] | null => {
-      // An Admitted seat (late join) waits for its head to be confirmed before it hears anything.
       const seated = (ctx.room()?.peers ?? []).filter(
         (p) => p.id !== me() && r.seats.has(p.id) && !r.admitted.has(p.id),
       );
       return seated.length === 0 ? null : seated.map((p) => p.id);
+    };
+
+    /**
+     * Who snapshots and batches go to. Late join: only a `ready` seat (it got a full game of this
+     * generation), so a seat whose full has not gone out hears nothing. Otherwise the audience.
+     */
+    const playAudience = (r: Run): PlayerId[] | null => {
+      const to = audience(r);
+      if (!lateJoin || to === null) return to;
+      const list = to.filter((id) => ready.has(id));
+      return list.length === 0 ? null : list;
     };
 
     /** Sends a full game unless the whole encoded message is over the limit. `bytes`: the state's JSON size. */
@@ -755,7 +765,7 @@ export function createRealtimeSession<
             ...(message.sg !== undefined && { sg: message.sg }),
             d: message.snapshot as Snapshot,
           };
-          const to = audience(r);
+          const to = playAudience(r);
           if (to !== null) ctx.send(to, json(m), "volatile");
           if (stats) keep(stats.snapshots, [message.tick, wall()]);
           guestSnapshot(m);
@@ -772,7 +782,7 @@ export function createRealtimeSession<
             v: message.verdicts,
             ...(message.seats && { sv: message.seats }),
           };
-          const to = audience(r);
+          const to = playAudience(r);
           if (to !== null) ctx.send(to, json(m), "reliable");
           guestBatch(m);
           return;
@@ -1292,7 +1302,8 @@ export function createRealtimeSession<
       awaySent = false;
       if (waiting) ctx.ownerBack();
       if (phase === "playing") {
-        if (!run && (confirmed ?? latest)) {
+        // A failed load restarts only with the owner's Retry tap, never by the page coming back.
+        if (!run && !loadFailed && (confirmed ?? latest)) {
           const from = (confirmed ?? latest) as Round;
           latest = from;
           startRun(from, true);

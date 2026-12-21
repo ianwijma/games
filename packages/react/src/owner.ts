@@ -64,22 +64,26 @@ export const ownerClosedText: Record<OwnerClosed, string> = {
 
 /**
  * The closed screen of a fixed-owner game, or null for the usual one. `owner`: this device is the
- * owner. A guest hears why the relay closed the room (`owner-gone`, `owner-left`). The owner, who
- * was away when the wait ran out, finds its room gone on `resume` (`resume-failed`, or `bye` with
- * `owner-gone` if it was still connected): "Everyone left while you were away".
+ * owner. A guest hears why the relay closed the room (`owner-gone`, `owner-left`), or finds the
+ * room gone on `resume` (`room-not-found`): the owner did not come back. The owner, who was away
+ * when the wait ran out, finds its room gone on `resume` (`room-not-found`, or `bye` with
+ * `owner-gone` if it was still connected): "Everyone left while you were away". `code`: the
+ * relay's refusal of a failed resume; `bad-token` (only the seat is gone) keeps the generic screen.
  */
 export function ownerClosed(
   fixed: boolean,
   owner: boolean,
   reason: string,
   why?: string,
+  code?: string,
 ): OwnerClosed | null {
   if (!fixed) return null;
+  const roomGone = reason === "resume-failed" && code === "room-not-found";
   if (owner) {
-    if (why === "owner-gone" || reason === "resume-failed") return "away";
+    if (why === "owner-gone" || roomGone) return "away";
     return null;
   }
-  if (why === "owner-gone") return "gone";
+  if (why === "owner-gone" || roomGone) return "gone";
   if (why === "owner-left") return "left";
   return null;
 }

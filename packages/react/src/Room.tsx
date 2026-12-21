@@ -37,6 +37,7 @@ export function Closed({
   reason,
   message,
   why,
+  code,
   fixed = false,
   isOwner = false,
   onExit,
@@ -45,6 +46,8 @@ export function Closed({
   reason: string;
   message?: string | undefined;
   why?: string | undefined;
+  /** With `reason: "resume-failed"`: the relay's refusal (`room-not-found` or `bad-token`). */
+  code?: string | undefined;
   /** The game has `owner: "fixed"`: the owner's closed worlds get their own words. */
   fixed?: boolean;
   /** This device is the room's owner. */
@@ -53,7 +56,9 @@ export function Closed({
   /** Forgets the room, then reloads the page. Without it an update close offers "Back to start". */
   onReload?: (() => void) | undefined;
 }) {
-  const worldClosed = isUpdateClose(reason, why) ? null : ownerClosed(fixed, isOwner, reason, why);
+  const worldClosed = isUpdateClose(reason, why)
+    ? null
+    : ownerClosed(fixed, isOwner, reason, why, code);
   if (worldClosed) {
     return (
       <div className={`${cardClass} narrow flex flex-col gap-3`} role="alert">
@@ -174,6 +179,7 @@ export function Room({
         reason={snap.closed.reason}
         message={snap.closed.message}
         why={snap.closed.why}
+        code={snap.closed.code}
         fixed={game.definition.owner === "fixed"}
         isOwner={snap.isOwner}
         onExit={onExit}

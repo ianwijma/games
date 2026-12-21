@@ -182,6 +182,8 @@ describe("RoomClient", () => {
     await flush();
     expect(b.c.status).toBe("closed");
     expect(closed).toMatchObject([{ reason: "resume-failed" }]);
+    // The relay's refusal travels with the close: the seat is gone (bad-token), not the room.
+    expect(closed).toMatchObject([{ reason: "resume-failed", code: "bad-token" }]);
     expect(b.c.hasSeat(code)).toBe(false);
   });
 

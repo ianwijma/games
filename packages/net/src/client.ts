@@ -73,6 +73,8 @@ export interface RoomEvents {
     reason: ByeReason | "resume-failed" | "outdated" | "local";
     message?: string;
     why?: ByeWhy;
+    /** With `reason: "resume-failed"`: the relay's refusal (`room-not-found`: the room is gone; `bad-token`: the seat is). */
+    code?: ErrorCode;
   };
   /** The relay-clock time at which the relay closes this room for an update; null = called off. */
   drain: number | null;
@@ -449,9 +451,13 @@ export class RoomClient {
     }, delay);
   }
 
-  private resumeFailed(message: string) {
+  private resumeFailed(message: string, code?: ErrorCode) {
     this.forgetToken();
-    this.shutdown("closed", { reason: "resume-failed", message });
+    this.shutdown("closed", {
+      reason: "resume-failed",
+      message,
+      ...(code !== undefined && { code }),
+    });
   }
 
   // -- incoming ------------------------------------------------------------
@@ -615,7 +621,7 @@ export class RoomClient {
           // The room was closed for the update while this peer was away, so it never got the bye.
           this.forgetToken();
           this.shutdown("closed", { reason: "outdated", message: message.message });
-        } else this.resumeFailed(message.message);
+        } else this.resumeFailed(message.message, message.code);
       } else if (message.code === "unsupported-version" || message.code === "draining") {
         // Retrying cannot help: only a newer page can. The seat is kept for that page.
         this.shutdown("closed", { reason: "outdated", message: message.message });

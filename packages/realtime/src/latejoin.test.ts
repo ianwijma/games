@@ -93,10 +93,11 @@ function makeGame(late: boolean) {
       state.log.push(`joined:${player.id}`);
       ctx.emit(`joined:${player.id}`);
     },
-    playerGone(state, _scratch, player) {
+    playerGone(state, _scratch, player, ctx) {
       state.live = state.live.filter((id) => id !== player);
       state.gone.push(player);
       state.log.push(`gone:${player}`);
+      ctx.emit(`gone:${player}`);
     },
     result: () => null,
     snapshot: (state) => ({ t: state.ticks, n: state.live.length }),
@@ -414,6 +415,67 @@ describe("late join: the seat lifecycle", () => {
     expect(snapshot?.acks).toHaveLength(4);
   });
 
+  it("a seat that dropped is sent no snapshot or batch until its full game went out again", async () => {
+    const t = await make(3);
+    await t.start();
+    await t.ticks(10);
+    await t.disconnect(1);
+    const heard = listen(t, 1);
+    await t.advance(500); // the host ticks on; the seat is not ready, so nothing is sent to it
+    expect(heard.count(["s", "b"])).toBe(0);
+    await t.reconnect(1);
+    await t.advance(300);
+    const kinds = heard.list.map((m) => m.k).filter((k) => ["f", "s", "b"].includes(k));
+    expect(kinds[0]).toBe("f");
+    expect(kinds).toContain("s");
+  });
+
+  it("a departure's knock-out events travel in a batch under the old seating, the seats event after", () => {
+    const { sim, clock, out } = simOf(game, 4);
+    sim.handle({ t: "gone", player: "p4" });
+    clock.advance(TICK_MS * 2 + 1);
+    const batches = out.filter((m): m is Extract<SimToPage, { t: "batch" }> => m.t === "batch");
+    const goneAt = batches.findIndex((b) => b.events.some(([, e]) => e === "gone:p4"));
+    const seatsAt = batches.findIndex((b) => (b.seats ?? []).length > 0);
+    expect(goneAt).toBeGreaterThanOrEqual(0);
+    expect(batches[goneAt]?.seats).toBeUndefined(); // still the old seating
+    expect(seatsAt).toBeGreaterThan(goneAt);
+  });
+
+  it("a seat change flushes its batch before the save, so the save never runs ahead of the seats event", () => {
+    const { sim, clock, out } = simOf(game, 3);
+    sim.handle({ t: "letin", player: { id: "late", name: "Late" } });
+    clock.advance(TICK_MS * 2 + 1);
+    const seatsAt = out.findIndex((m) => m.t === "batch" && (m.seats ?? []).length > 0);
+    const saveAt = out.findIndex((m) => m.t === "save");
+    expect(seatsAt).toBeGreaterThanOrEqual(0);
+    expect(saveAt).toBeGreaterThan(seatsAt);
+    const save = out[saveAt] as Extract<SimToPage, { t: "save" }>;
+    const batchNo = Math.max(
+      ...out.flatMap((m, i) => (m.t === "batch" && i < saveAt ? [m.b] : [])),
+    );
+    expect((save.state as RoundState<S>).batch).toBe(batchNo);
+  });
+
+  it("a peer that drops between the tap and the tick boundary is seated as not connected", () => {
+    const seen: boolean[] = [];
+    const spy = {
+      ...game,
+      tick(...args: Parameters<typeof game.tick>) {
+        const seat = args[2].find((i) => i.player === "late");
+        if (seat) seen.push(seat.connected);
+        return game.tick(...args);
+      },
+    } as typeof game;
+    const { sim, clock } = simOf(spy, 3);
+    sim.handle({ t: "letin", player: { id: "late", name: "Late" }, connected: true });
+    sim.handle({ t: "connected", player: "late", connected: false }); // dropped before the boundary
+    clock.advance(TICK_MS * 2 + 1);
+    expect((sim.current() as RoundState<S>).seats).toContain("late");
+    expect(seen.length).toBeGreaterThan(0);
+    expect(seen.every((c) => c === false)).toBe(true);
+  });
+
   it("a let-in queued for a peer that left is dropped", () => {
     const { sim, clock } = simOf(game, 3);
     sim.handle({ t: "letin", player: { id: "late", name: "Late" } });
@@ -601,7 +663,8 @@ describe("late join: the seat lifecycle", () => {
     const j = await t.addPlayer("Dana");
     await t.advance(300);
 
-    // The normal order: the snapshot of the new generation comes before the batch that announces it.
+    // The normal order: the batch that announces the new generation goes out at the boundary, before
+    // the save and before any snapshot of that generation, so no snapshot is dropped.
     const order: string[] = [];
     t.observe(({ direction, player, message }) => {
       const d = message.data as { k?: string; sg?: number; sv?: unknown } | undefined;
@@ -610,8 +673,8 @@ describe("late join: the seat lifecycle", () => {
       if (d.k === "b" && d.sv) order.push("seats event");
     });
     await letIn(t, j);
-    expect(order[0]).toBe("snapshot sg 1");
-    expect(order).toContain("seats event");
+    expect(order[0]).toBe("seats event");
+    expect(order).toContain("snapshot sg 1");
     expect(view(t, 1)?.game?.seatGen).toBe(1);
     const h1 = (t.sessions[1] as Table["sessions"][number]).attach();
     const tickAfter = h1.frame().latest?.tick as number;
@@ -660,6 +723,19 @@ describe("late join: the seat lifecycle", () => {
     expect(head.seats).toContain(idOf(t, j));
     expect(head.game.log.some((l) => l.startsWith("joined:"))).toBe(true);
     expect(head.tick - tick).toBeLessThanOrEqual(5);
+  });
+});
+
+describe("late join: the definition", () => {
+  it("lateJoin without owner: fixed is refused when the game is defined", () => {
+    const bad = () =>
+      defineRealtimeGame<S, Ctl, A, Cfg, Snap, string>({
+        ...game,
+        id: "late-no-owner",
+        owner: undefined,
+      });
+    expect(bad).toThrow(/lateJoin.*owner: "fixed"/);
+    expect(() => makeGame(true)).not.toThrow();
   });
 });
 

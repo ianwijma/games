@@ -373,6 +373,11 @@ export function defineRealtimeGame<
 >(
   definition: RealtimeGameDefinition<State, Controls, Action, Config, Snapshot, Event, Scratch>,
 ): RealtimeGameDefinition<State, Controls, Action, Config, Snapshot, Event, Scratch> {
+  if (definition.lateJoin && definition.owner !== "fixed") {
+    throw new Error(
+      `${definition.id}: lateJoin needs owner: "fixed" (the owner's tap lets a joiner in, so the owner must always host)`,
+    );
+  }
   return definition;
 }
 

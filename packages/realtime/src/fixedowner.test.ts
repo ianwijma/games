@@ -23,6 +23,8 @@ type Snap = { t: number };
 const WAIT_MS = 20_000;
 /** Makes the next `createScratch` throw: a world that fails to load. */
 let failLoad = false;
+/** How many worlds were loaded (or tried) since the test began. */
+let loads = 0;
 
 const game = defineRealtimeGame<S, Ctl, A, Cfg, Snap, string>({
   id: "fixed-owner-test",
@@ -42,6 +44,7 @@ const game = defineRealtimeGame<S, Ctl, A, Cfg, Snap, string>({
   },
   setup: () => ({ ticks: 0, done: false, waitS: WAIT_MS / 1000, approve: false }),
   createScratch() {
+    loads++;
     if (failLoad) throw new Error("the world did not load");
     return null;
   },
@@ -84,6 +87,7 @@ function recordCommits(t: Table) {
 
 afterEach(() => {
   failLoad = false;
+  loads = 0;
 });
 
 describe("owner: fixed, real-time: the owner drops", () => {
@@ -297,6 +301,42 @@ describe("owner: fixed, real-time: loading", () => {
     expect(t.ownerState()).toMatchObject({ deadline: null, loading: false });
     expect(commits.marks("ready")).toHaveLength(1);
     expect(inputOn(t, 1)).toBe(true);
+    error.mockRestore();
+    commits.off();
+  });
+
+  it("load failure at the first Start: the heartbeat goes on, the owner stays host, a visible page does not retry alone", async () => {
+    const t = await make();
+    failLoad = true;
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const commits = recordCommits(t);
+    await t.run(Promise.all(t.sessions.map((s) => s.setReady(true))));
+    await t.run((t.sessions[0] as Table["sessions"][number]).start());
+    await t.advance(500);
+    expect(snap(t, 0)?.view?.loadFailed).toBe(true);
+    const before = commits.list.length;
+    await t.advance(10_000);
+    expect(t.hostIndex()).toBe(0); // the watchdog does not move the host role
+    expect(snap(t, 0)?.view?.loadFailed).toBe(true); // no flicker, no silent restart
+    expect(commits.list.length).toBeGreaterThan(before + 2); // the heartbeat goes on
+    expect(commits.marks("ready")).toHaveLength(0);
+    expect(snap(t, 1)?.closed).toBeNull();
+
+    // Hidden and visible again: still failed, nothing restarts without the owner's Retry tap.
+    const tried = loads;
+    await t.setVisible(0, false);
+    await t.setVisible(0, true);
+    await t.advance(1_000);
+    expect(loads).toBe(tried);
+    expect(snap(t, 0)?.view?.loadFailed).toBe(true);
+    expect(commits.marks("ready")).toHaveLength(0);
+    expect(t.hostIndex()).toBe(0);
+
+    failLoad = false;
+    (t.sessions[0] as { retryLoad(): void }).retryLoad();
+    await t.ticks(20);
+    expect(snap(t, 0)?.view?.loadFailed).toBeFalsy();
+    expect(commits.marks("ready")).toHaveLength(1);
     error.mockRestore();
     commits.off();
   });

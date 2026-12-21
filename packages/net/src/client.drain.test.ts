@@ -292,7 +292,9 @@ describe("RoomClient drain", () => {
       t.refuse.code = "room-not-found";
       t.clock.advance(100);
       await t.flush();
-      expect(closed).toEqual([{ reason: "resume-failed", message: "refused: room-not-found" }]);
+      expect(closed).toEqual([
+        { reason: "resume-failed", message: "refused: room-not-found", code: "room-not-found" },
+      ]);
     });
 
     it("changes nothing without a known drain time", async () => {

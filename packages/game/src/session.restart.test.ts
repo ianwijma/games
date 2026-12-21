@@ -345,6 +345,8 @@ describe("persistence lost", () => {
     for (const s of table.sessions) {
       expect(s.getSnapshot().status).toBe("closed");
       expect(s.getSnapshot().closed?.reason).toBe("resume-failed");
+      // The relay's refusal reaches the closed screen: the room is gone.
+      expect(s.getSnapshot().closed?.code).toBe("room-not-found");
     }
     expect(table.hub.stats().rooms).toBe(0);
     expect(pending.value).toMatch(new RegExp(`^${SessionClosedError.name}:`));

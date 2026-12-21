@@ -52,14 +52,23 @@ describe("closed worlds", () => {
     expect(ownerClosed(true, false, "room-closed", "owner-left")).toBe("left");
   });
   test("the owner who was away finds nobody", () => {
-    expect(ownerClosed(true, true, "resume-failed")).toBe("away");
+    expect(ownerClosed(true, true, "resume-failed", undefined, "room-not-found")).toBe("away");
     expect(ownerClosed(true, true, "room-closed", "owner-gone")).toBe("away");
+  });
+  test("a guest whose room is gone on resume hears the owner did not come back", () => {
+    expect(ownerClosed(true, false, "resume-failed", undefined, "room-not-found")).toBe("gone");
+  });
+  test("a lost seat (bad-token) or an unknown cause keeps the generic screen", () => {
+    expect(ownerClosed(true, true, "resume-failed", undefined, "bad-token")).toBeNull();
+    expect(ownerClosed(true, false, "resume-failed", undefined, "bad-token")).toBeNull();
+    expect(ownerClosed(true, true, "resume-failed")).toBeNull();
+    expect(ownerClosed(true, false, "resume-failed")).toBeNull();
   });
   test("other closes and other games keep the usual screen", () => {
     expect(ownerClosed(true, false, "kicked")).toBeNull();
     expect(ownerClosed(true, true, "kicked")).toBeNull();
     expect(ownerClosed(false, false, "room-closed", "owner-gone")).toBeNull();
-    expect(ownerClosed(false, true, "resume-failed")).toBeNull();
+    expect(ownerClosed(false, true, "resume-failed", undefined, "room-not-found")).toBeNull();
     expect(ownerClosed(true, false, "room-closed", "update")).toBeNull();
   });
   test("the closed screen says it", () => {
@@ -69,8 +78,11 @@ describe("closed worlds", () => {
       );
     expect(html({ fixed: true, why: "owner-gone" })).toContain(ownerClosedTitle.gone);
     expect(html({ fixed: true, why: "owner-left" })).toContain(ownerClosedTitle.left);
-    expect(html({ fixed: true, isOwner: true, reason: "resume-failed" })).toContain(
-      ownerClosedTitle.away,
+    expect(
+      html({ fixed: true, isOwner: true, reason: "resume-failed", code: "room-not-found" }),
+    ).toContain(ownerClosedTitle.away);
+    expect(html({ fixed: true, reason: "resume-failed", code: "room-not-found" })).toContain(
+      ownerClosedTitle.gone,
     );
     // A game without the opt-in keeps "Disconnected".
     expect(html({ why: "owner-gone" })).toContain("Disconnected");

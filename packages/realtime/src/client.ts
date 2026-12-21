@@ -150,6 +150,19 @@ export interface RealtimeHandle<State, Controls, Action, Snapshot, Event> {
   detach(): void;
 }
 
+/**
+ * The owner's let-in controls (`lateJoin` games), for a board that shows them itself, e.g. in its
+ * menu. The list is `RealtimeView.joiners`.
+ */
+export interface JoinActions {
+  /** The definition's `approveJoiners`: with it a joiner can also be refused. */
+  approve: boolean;
+  /** Lets a pending joiner in; false when it cannot be done now. */
+  letIn(id: PlayerId): boolean;
+  /** Refuses a pending joiner: it is kicked. */
+  refuse(id: PlayerId): boolean;
+}
+
 /** Props of a real-time game's Board (packages/react passes these). */
 export interface RealtimeBoardProps<State, Controls, Action, Config, Snapshot, Event> {
   handle: RealtimeHandle<State, Controls, Action, Snapshot, Event>;
@@ -175,6 +188,11 @@ export interface RealtimeBoardProps<State, Controls, Action, Config, Snapshot, E
    * host and the board re-renders when the answer arrives. `keys()` is null until known.
    */
   kept?: KeptReader;
+  /**
+   * Only on the owner's page of a `lateJoin` game: the let-in controls. The shell also shows its
+   * own banner; a board may list the joiners in its menu with these. Absent for everyone else.
+   */
+  joinActions?: JoinActions;
 }
 
 /** Reads the host store (`RealtimeContext.keep`). Wherever the host is, the same calls work. */

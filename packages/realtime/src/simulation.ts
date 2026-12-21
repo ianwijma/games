@@ -195,7 +195,13 @@ export class RealtimeSimulation {
         return;
       case "connected": {
         const seat = this.seatOf.get(m.player);
-        if (!seat) return;
+        if (!seat) {
+          // A let-in still queued: the state at the tick boundary counts, not the one at the tap.
+          for (const entry of this.letIns) {
+            if (entry.player.id === m.player) entry.connected = m.connected;
+          }
+          return;
+        }
         seat.connected = m.connected;
         if (!m.connected) this.clearHeld(seat);
         return;
@@ -376,7 +382,9 @@ export class RealtimeSimulation {
       const leaving = state.seats.filter((id) => this.departing.has(id));
       this.departing.clear();
       for (const id of leaving) {
+        // Its knock-out events travel under the old seating: knock out, flush, then remove the seat.
         this.knockOut(id);
+        this.flushBatch();
         state.seats = state.seats.filter((s) => s !== id);
         this.seats = this.seats.filter((s) => s.id !== id);
         this.seatOf.delete(id);
@@ -423,7 +431,11 @@ export class RealtimeSimulation {
       this.seatEvents.push({ g: state.seatGen, seats: [...state.seats] });
       changed = true;
     }
-    if (changed) this.emitState("save", state);
+    if (changed) {
+      // The seats event goes out before the save, so a guest never drops a snapshot in between.
+      this.flushBatch();
+      this.emitState("save", state);
+    }
     return changed;
   }
 

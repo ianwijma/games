@@ -4,6 +4,7 @@ export {
   type ConnectionOverlay,
   createRealtimeSession,
   type FrameEvent,
+  type JoinActions,
   type KeptEntry,
   type KeptReader,
   type PendingJoiner,

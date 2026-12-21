@@ -175,6 +175,16 @@ function AttachedBoard({
     };
   }, [session]);
   if (!handle || snap.config === null) return null;
+  // The owner's page of a `lateJoin` game only (its view then carries `joiners`): a board may list
+  // the joiners itself, in its menu.
+  const joinActions =
+    snap.isOwner && phase === "playing" && view.joiners !== undefined
+      ? {
+          approve: session.approveJoiners(),
+          letIn: (id: string) => session.letIn(id),
+          refuse: (id: string) => session.refuse(id),
+        }
+      : undefined;
   return (
     <>
       <div className="rt-board">
@@ -193,6 +203,7 @@ function AttachedBoard({
               serverNow={session.serverNow}
               chat={{ inline: inlineChat }}
               kept={session.kept}
+              {...(joinActions && { joinActions })}
             />
           }
           chat={chat}
