@@ -3,7 +3,7 @@
  * /mine-or-die for demo D1 before the game is released). The same entry shape as `catalog.ts`, and
  * plain data for the same reason. `NEXT_PUBLIC_DEV_GAMES` is set in `next.config.ts`; in a release
  * build it is empty, the list is empty and the entry is dropped from the bundle, so the overview
- * page, the relay's ALLOWED_GAMES
+ * page (which lists these first in dev and previews), the relay's ALLOWED_GAMES
  * (`scripts/game-ids.mjs` reads `catalog.ts` only) and the static export never see it.
  *
  * 1B moves the entry into `catalog.ts` and deletes this file.
