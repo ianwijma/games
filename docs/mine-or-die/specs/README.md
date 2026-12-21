@@ -7,6 +7,7 @@ One spec per slice. Workers build a slice from its spec without asking the owner
 | [0-compression.md](0-compression.md)     | Compressed state (core), alongside 1A | 0    | none: measurements table |
 | [1a-world.md](1a-world.md)               | World and hands                       | 1    | D1                       |
 | [1b-factory.md](1b-factory.md)           | Factory slice                         | 1    | D2, release              |
+| [1c-cheats.md](1c-cheats.md)             | Cheats and debug (test tools)         | 1    | images only              |
 | [2a-owner-leads.md](2a-owner-leads.md)   | Owner leads                           | 2    | D3                       |
 | [2b-save-resume.md](2b-save-resume.md)   | Save and resume                       | 2    | D4                       |
 | [2c-stream-scale.md](2c-stream-scale.md) | Streaming, 20 players                 | 2    | D5, release              |
