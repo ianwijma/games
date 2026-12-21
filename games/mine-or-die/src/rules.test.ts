@@ -105,8 +105,9 @@ describe("hand mining", () => {
     expect(count(rig, "iron-ore")).toBe(0);
     const events = rig.step();
     expect(count(rig, "iron-ore")).toBe(1);
-    expect(events.map((e) => e.t)).toEqual(["tile", "inv"]);
+    expect(events.map((e) => e.t)).toEqual(["tile", "inv", "gain"]);
     expect(events[0]).toMatchObject({ t: "tile", taken: 1 });
+    expect(events[2]).toEqual({ t: "gain", p: "p0", items: [{ item: "iron-ore", n: 1 }] });
     rig.run(60);
     expect(count(rig, "iron-ore")).toBe(2);
     expect(tileAt(rig.state, x, y).left).toBe(600 - 2);
@@ -420,6 +421,77 @@ describe("chopping", () => {
     const inv = me(rig).inv;
     for (let i = 0; i < 15; i++) inv[i] = stone();
     expect(() => rig.act(0, { type: "work", x, y })).toThrow("Your inventory is full.");
+  });
+});
+
+describe("gain events (d187)", () => {
+  const gains = (rig: Rig) => rig.events.filter((e) => e.t === "gain");
+
+  it("names the seat that mined, with the ore it took", () => {
+    const rig = createRig(2);
+    const at = must(rig.find((t) => t.ore === "coal"));
+    rig.place(1, at.x + 0.5, at.y + 0.5);
+    rig.act(1, { type: "work", x: at.x, y: at.y });
+    rig.run(120);
+    expect(gains(rig)).toEqual([
+      { t: "gain", p: "p1", items: [{ item: "coal", n: 1 }] },
+      { t: "gain", p: "p1", items: [{ item: "coal", n: 1 }] },
+    ]);
+  });
+
+  it("gives wood and a sapling for a tree, wood alone on a bad roll", () => {
+    const lucky = besideTree({ random: fixedRandom(0.1) });
+    lucky.rig.act(0, { type: "work", x: lucky.x, y: lucky.y });
+    lucky.rig.run(33);
+    expect(gains(lucky.rig)).toEqual([
+      {
+        t: "gain",
+        p: "p0",
+        items: [
+          { item: "wood", n: TUNING.woodPerTree },
+          { item: "sapling", n: 1 },
+        ],
+      },
+    ]);
+    const unlucky = besideTree({ random: fixedRandom(0.95) });
+    unlucky.rig.act(0, { type: "work", x: unlucky.x, y: unlucky.y });
+    unlucky.rig.run(33);
+    expect(gains(unlucky.rig)).toEqual([
+      { t: "gain", p: "p0", items: [{ item: "wood", n: TUNING.woodPerTree }] },
+    ]);
+  });
+
+  it("sends nothing for a refused job or one that stops for a full inventory", () => {
+    const refused = onOre();
+    refused.rig.place(0, refused.x + 0.5 + 2.75, refused.y + 0.5);
+    expect(() => refused.rig.act(0, { type: "work", x: refused.x, y: refused.y })).toThrow();
+    expect(gains(refused.rig)).toEqual([]);
+
+    const mining = onOre();
+    mining.rig.act(0, { type: "work", x: mining.x, y: mining.y });
+    for (let i = 0; i < 15; i++) me(mining.rig).inv[i] = stone();
+    mining.rig.run(120);
+    expect(me(mining.rig).job).toBeNull();
+    expect(gains(mining.rig)).toEqual([]);
+
+    const chopping = besideTree();
+    chopping.rig.act(0, { type: "work", x: chopping.x, y: chopping.y });
+    for (let i = 0; i < 15; i++) me(chopping.rig).inv[i] = stone();
+    chopping.rig.run(40);
+    expect(gains(chopping.rig)).toEqual([]);
+  });
+
+  it("sends nothing for crafts, moves and refunds", () => {
+    const rig = createRig(1);
+    rig.give(0, "wood", 3);
+    rig.act(0, { type: "craft", recipe: "plank", n: 1 });
+    rig.run(200);
+    rig.act(0, { type: "move", from: 0, to: 6 });
+    rig.give(0, "iron-plate", 4);
+    rig.act(0, { type: "craft", recipe: "gear", n: 2 });
+    rig.act(0, { type: "cancelCraft" });
+    expect(rig.events.length).toBeGreaterThan(0);
+    expect(gains(rig)).toEqual([]);
   });
 });
 
@@ -906,7 +978,7 @@ describe("snapshot, events and prediction", () => {
     rig.act(0, { type: "move", from: 0, to: 6 });
     rig.act(0, { type: "cancelCraft" });
     const kinds = new Set(rig.events.map((e) => e.t));
-    expect([...kinds].sort()).toEqual(["craft", "inv", "tile"]);
+    expect([...kinds].sort()).toEqual(["craft", "gain", "inv", "tile"]);
     for (const e of rig.events) applyEventTo(guest, e);
     const host = me(rig);
     const copy = must(guest.players[must(rig.ids[0])]);

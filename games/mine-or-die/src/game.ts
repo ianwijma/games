@@ -23,7 +23,8 @@ export const game = defineRealtimeGame<State, Controls, Action, Config, Snapshot
   // 4: reach 2.5 and work that survives crafting (d179, d180). Not a shape change, but an old host
   // would apply the old rules to a new page, so mixed rooms are refused.
   // 5: players are solid: they stop, slide, shove and part from each other.
-  version: 5,
+  // 6: the host sends a `gain` event when a work job completes (pick-up popups over every player).
+  version: 6,
   minPlayers: 1,
   maxPlayers: 4,
   defaultConfig: normaliseConfig(undefined),

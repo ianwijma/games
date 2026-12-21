@@ -6,9 +6,9 @@
  */
 import {
   type CSSProperties,
+  type MutableRefObject,
   type ReactNode,
   type PointerEvent as ReactPointerEvent,
-  type RefObject,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -20,7 +20,7 @@ import type { ItemId, Slot } from "../items";
 import { RECIPE_LIST, type Recipe, type RecipeId, recipeOf } from "../recipes";
 import { TUNING } from "../tuning";
 import type { Mine } from "./model";
-import type { Popup } from "./pickup";
+import type { SeatPopups } from "./pickup";
 import { blocksTouchMove, createTouchTracker, HOLD_MS, HOLD_SLOP } from "./sheet-touch";
 import {
   HOTBAR,
@@ -545,17 +545,30 @@ export function SlotTip({ index, slot, stamp }: { index: number; slot: Slot; sta
   );
 }
 
-/** "+2 Wood" popups over the local player's head. The board moves `anchorRef` to the head each frame. */
+/**
+ * "+2 Wood" popups over every player's head: one anchor per seat. The board moves
+ * `anchorRefs.current[seat]` to that player's head each frame.
+ */
 export function Pickups({
   popups,
-  anchorRef,
+  seats,
+  anchorRefs,
 }: {
-  popups: readonly Popup[];
-  anchorRef: RefObject<HTMLDivElement | null>;
+  popups: SeatPopups;
+  seats: number;
+  anchorRefs: MutableRefObject<(HTMLDivElement | null)[]>;
 }) {
-  return (
-    <div ref={anchorRef} className="mod-pops" aria-hidden="true">
-      {popups.map((p) => (
+  return Array.from({ length: seats }, (_, seat) => (
+    <div
+      // biome-ignore lint/suspicious/noArrayIndexKey: a seat is its index
+      key={seat}
+      ref={(el) => {
+        anchorRefs.current[seat] = el;
+      }}
+      className="mod-pops"
+      aria-hidden="true"
+    >
+      {(popups[seat] ?? []).map((p) => (
         <div key={p.id} className="mod-pop" style={{ "--slot": p.slot } as CSSProperties}>
           <ItemIcon item={p.item} />
           <span>
@@ -564,7 +577,7 @@ export function Pickups({
         </div>
       ))}
     </div>
-  );
+  ));
 }
 
 /** Opening the sheet blurs whatever has focus, which closes the on-screen keyboard. */

@@ -224,7 +224,7 @@ describe("runtime: events (required test 5)", () => {
     await play(t);
     await t.advance(500);
 
-    expect(new Set(seen.map((e) => e.t))).toEqual(new Set(["tile", "inv", "craft"]));
+    expect(new Set(seen.map((e) => e.t))).toEqual(new Set(["tile", "inv", "gain", "craft"]));
     for (const e of seen) game.applyEvent(start, e);
     expect(eventDriven(start)).toEqual(eventDriven(hostRound(t).game));
     expect(start.chunks).not.toEqual({});

@@ -2,7 +2,7 @@
 import type { PlayerId } from "@games/game";
 import type { RealtimeContext, TickInput } from "@games/realtime";
 import { dueOf } from "./craft";
-import { emitInventory, emitQueue } from "./emit";
+import { emitGain, emitInventory, emitQueue } from "./emit";
 import { addItem, canTake } from "./inventory";
 import type { Stack } from "./items";
 import { type Body, moveStepBodies, shove } from "./move";
@@ -65,6 +65,7 @@ function runJob(state: State, id: PlayerId, p: PlayerState, ctx: RealtimeContext
     addItem(p.inv, item, 1);
     takeOre(state, job.x, job.y, ctx.emit);
     emitInventory(id, p, ctx.emit);
+    emitGain(id, [{ item, n: 1 }], ctx.emit);
     // Repeats until the tile is empty or the inventory cannot take the next one.
     if (tile.left > 1 && canTake(p.inv, [{ item, n: 1 }])) job.left = jobTicks("mine");
     else p.job = null;
@@ -81,6 +82,7 @@ function runJob(state: State, id: PlayerId, p: PlayerState, ctx: RealtimeContext
   for (const g of gains) addItem(p.inv, g.item, g.n);
   cutTree(state, job.x, job.y, ctx.emit);
   emitInventory(id, p, ctx.emit);
+  emitGain(id, gains, ctx.emit);
   p.job = null;
 }
 

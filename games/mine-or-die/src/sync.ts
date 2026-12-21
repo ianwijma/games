@@ -105,6 +105,7 @@ export function applyEventTo(state: State, event: Event): void {
       return;
     }
     case "note":
+    case "gain":
       return; // a message for the board, nothing to keep
   }
 }

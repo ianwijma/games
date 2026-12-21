@@ -1,41 +1,15 @@
 /**
- * The pick-up popup ("+2 Wood" rising over your head), as plain functions. Render only: the rules
- * never see it. The board derives it from your inventory changes that come from work.
- *
- * What counts as work: more of a work item (ore, coal, stone, wood, sapling) than before, while the
- * craft queue did not change in the same step (a craft's output and a cancel's refund both change
- * it), and only while a work job runs or has just ended (`PICKUP_WINDOW_MS`). A move changes no
- * total, so it never shows. Crafted items do not get a popup: they could not be told from a refund.
+ * The pick-up popup ("+2 Wood" rising over a head), as plain functions. Render only: the rules
+ * never see it. The host sends a `gain` event when a work job completes (d187); the board turns each
+ * one into a popup stack above that player's head, one list per seat. Your own gain comes the same
+ * way, so it is never shown twice. Crafts, moves and refunds send no `gain`.
  */
-import { countItem } from "../inventory";
-import type { ItemId, Slot, Stack } from "../items";
+import type { ItemId, Stack } from "../items";
 
-/** The items work gives, in the order a popup stack lists them. */
-export const WORK_ITEMS: readonly ItemId[] = [
-  "iron-ore",
-  "copper-ore",
-  "coal",
-  "stone",
-  "wood",
-  "sapling",
-];
-
-/** A gain counts when a work job ran this recently: the job is over in the snapshot that comes with it. */
-export const PICKUP_WINDOW_MS = 1000;
 /** How long a popup lives; a newer gain of the same item inside it merges and starts over. */
 export const POPUP_LIFE_MS = 1000;
 /** At most this many popups at once, each in its own place above the head. */
 export const POPUP_SLOTS = 3;
-
-/** How many more of each work item `next` holds than `prev`. */
-export function gainsOf(prev: readonly Slot[], next: readonly Slot[]): Stack[] {
-  const out: Stack[] = [];
-  for (const item of WORK_ITEMS) {
-    const n = countItem(next, item) - countItem(prev, item);
-    if (n > 0) out.push({ item, n });
-  }
-  return out;
-}
 
 export interface Popup {
   /** Changes when the popup merges, so its animation starts over. */
@@ -73,4 +47,27 @@ export function addPopup(list: readonly Popup[], gain: Stack, now: number): Popu
     rest = rest.filter((p) => p !== oldest);
   }
   return [...rest, { id: nextId(live), item: gain.item, n: gain.n, at: now, slot }];
+}
+
+/** The popups of every seat, by seat index. */
+export type SeatPopups = readonly (readonly Popup[])[];
+
+/** Adds a player's gains to that seat's stack. Returns a new list; other seats keep their lists. */
+export function addSeatGains(
+  lists: SeatPopups,
+  seat: number,
+  gains: readonly Stack[],
+  now: number,
+): Popup[][] {
+  const out = lists.map((l) => [...l]);
+  while (out.length <= seat) out.push([]);
+  out[seat] = gains.reduce<Popup[]>((list, g) => addPopup(list, g, now), out[seat] ?? []);
+  return out;
+}
+
+/** Drops the popups whose life is over, in every seat. Same lists when nothing changed. */
+export function liveSeatPopups(lists: SeatPopups, now: number): SeatPopups {
+  return lists.some((l) => l.some((p) => now - p.at >= POPUP_LIFE_MS))
+    ? lists.map((l) => livePopups(l, now))
+    : lists;
 }

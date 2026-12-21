@@ -129,6 +129,8 @@ interface Mounted {
   /** Runs the animation frames that are waiting. */
   pump(times?: number): void;
   frame: { value: Frame };
+  /** Hands an event to the board with the next frame, as the host's events arrive. */
+  emit(e: Event): void;
 }
 
 /** Mounts a Board for seat 0 of a round of `players` seats, in the stand-in shell. */
@@ -159,14 +161,17 @@ function mount(
     copies.set(key, { json, copy });
     return copy;
   };
+  let pending: Event[] = [];
   const frameOf = (): Frame => {
     const me = rig.state.players[rig.ids[0] as string];
+    const events = pending.map((event) => ({ event }));
+    pending = [];
     return {
       now: 0,
       latest: { tick: 1, at: 0, acks: [], snapshot: snapshot() },
       shown: null,
       predicted: me ? { x: me.x, y: me.y } : null,
-      events: [],
+      events,
       restored: false,
       game: {
         f: 1,
@@ -186,7 +191,7 @@ function mount(
         batch: 0,
         acts: {},
       },
-    } as Frame;
+    } as unknown as Frame;
   };
   const current = { value: frameOf() };
   const actSpy = vi.fn(async (_a: Action) => options.answer ?? { outcome: "accepted" as const });
@@ -240,6 +245,9 @@ function mount(
     act: actSpy,
     setControls,
     frame: current,
+    emit(e) {
+      pending.push(e);
+    },
     pump(times = 1) {
       for (let i = 0; i < times; i++) {
         act(() => {
@@ -886,70 +894,84 @@ describe("Board: pick-up popups", () => {
   const pops = () =>
     [...host.querySelectorAll(".mod-pop")].map((p) => p.lastElementChild?.textContent);
 
-  function work(job: number) {
-    const state = { job };
-    const rig = createRig(1);
-    const m = mount(1, {
-      rig,
-      patch: (row) => {
-        row[3] = state.job;
-      },
-    });
-    return { rig, m, state };
-  }
+  const popsOf = (seat: number) =>
+    [...(host.querySelectorAll(".mod-pops")[seat]?.querySelectorAll(".mod-pop") ?? [])].map(
+      (p) => p.lastElementChild?.textContent,
+    );
+  const gain = (p: string, item: "iron-ore" | "wood" | "coal" | "stone" | "copper-ore", n = 1) =>
+    ({ t: "gain", p, items: [{ item, n }] }) as Event;
 
   it("shows what a job gives over your head, and merges the next one into it", () => {
-    const { rig, m } = work(1);
+    const m = mount(1);
+    const id = m.rig.ids[0] as string;
     m.pump(2);
     expect(pops()).toEqual([]);
-    rig.give(0, "iron-ore", 1);
+    m.emit(gain(id, "iron-ore"));
     m.pump();
     expect(pops()).toEqual(["+1 Iron ore"]);
-    rig.give(0, "iron-ore", 1);
+    m.emit(gain(id, "iron-ore"));
     m.pump();
     expect(pops()).toEqual(["+2 Iron ore"]);
-    rig.give(0, "wood", 4);
+    m.emit(gain(id, "wood", 4));
     m.pump();
     expect(pops()).toEqual(["+2 Iron ore", "+4 Wood"]);
     expect($(".mod-pops").style.transform).toMatch(/^translate\(/);
   });
 
-  it("still shows the gain that comes as the job ends", () => {
-    const { rig, m, state } = work(1);
+  it("shows another player's gain over that player's head, not yours", () => {
+    const m = mount(3);
+    const [, other, third] = m.rig.ids as [string, string, string];
     m.pump(2);
-    state.job = 0;
-    m.pump(2);
-    rig.give(0, "wood", 4);
+    m.emit(gain(other, "coal"));
     m.pump();
+    expect(popsOf(0)).toEqual([]);
+    expect(popsOf(1)).toEqual(["+1 Coal"]);
+    expect(popsOf(2)).toEqual([]);
+    m.emit(gain(third, "stone", 2));
+    m.emit(gain(other, "coal"));
+    m.pump();
+    expect(popsOf(1)).toEqual(["+2 Coal"]);
+    expect(popsOf(2)).toEqual(["+2 Stone"]);
+    // Each stack rides on its own player's head, and the stacks are not on top of each other.
+    const at = (seat: number) =>
+      host.querySelectorAll<HTMLElement>(".mod-pops")[seat]?.style.transform;
+    expect(at(1)).toMatch(/^translate\(/);
+    expect(at(1)).not.toBe(at(2));
+  });
+
+  it("shows your own gain once, however the inventory changes", () => {
+    const m = mount(1);
+    const id = m.rig.ids[0] as string;
+    m.pump(2);
+    m.rig.give(0, "wood", 4); // an inventory change alone is not a pick-up
+    m.pump();
+    expect(pops()).toEqual([]);
+    m.emit(gain(id, "wood", 4));
+    m.rig.give(0, "wood", 4);
+    m.pump(2);
     expect(pops()).toEqual(["+4 Wood"]);
   });
 
-  it("shows nothing for a gain with no job, a craft's output, a refund or a move", () => {
-    const { rig, m, state } = work(0);
+  it("shows nothing for a craft, a refund or a move", () => {
+    const m = mount(1);
     m.pump(2);
-    rig.give(0, "wood", 4);
+    m.rig.give(0, "wood", 4);
+    m.rig.act(0, { type: "craft", recipe: "plank", n: 1 });
     m.pump();
-    expect(pops()).toEqual([]);
-    // Now a job runs: a queued craft's output (the queue changes with it) and a move still show nothing.
-    state.job = 1;
+    m.rig.run(60);
     m.pump();
-    rig.act(0, { type: "craft", recipe: "plank", n: 1 });
-    m.pump();
-    rig.run(60);
-    m.pump();
-    const mineInv = rig.state.players[rig.ids[0] as string]?.inv ?? [];
-    expect(mineInv.some((s) => s?.item === "plank")).toBe(true);
-    expect(pops()).toEqual([]);
-    rig.act(0, { type: "move", from: 0, to: 9 });
+    m.rig.act(0, { type: "move", from: 0, to: 9 });
+    m.rig.act(0, { type: "cancelCraft" });
     m.pump();
     expect(pops()).toEqual([]);
   });
 
-  it("keeps at most three, never a pile", () => {
-    const { rig, m } = work(1);
+  it("keeps at most three per head, never a pile", () => {
+    const m = mount(1);
+    const id = m.rig.ids[0] as string;
     m.pump(2);
     for (const item of ["iron-ore", "copper-ore", "coal", "stone"] as const) {
-      rig.give(0, item, 1);
+      m.emit(gain(id, item));
       m.pump();
     }
     expect(pops()).toHaveLength(3);

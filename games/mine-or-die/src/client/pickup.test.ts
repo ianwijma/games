@@ -1,41 +1,76 @@
-/** The pick-up popup's pure parts: which gains are work's, and how popups merge and stack. */
+/** The pick-up popup's pure parts: how popups merge and stack, per seat. */
 import { describe, expect, it } from "vitest";
-import type { Slot } from "../items";
-import { addPopup, gainsOf, livePopups, POPUP_LIFE_MS, POPUP_SLOTS, type Popup } from "./pickup";
+import {
+  addPopup,
+  addSeatGains,
+  livePopups,
+  liveSeatPopups,
+  POPUP_LIFE_MS,
+  POPUP_SLOTS,
+  type Popup,
+} from "./pickup";
 
-const inv = (...slots: Slot[]): Slot[] => [
-  ...slots,
-  ...Array.from({ length: 15 - slots.length }, () => null),
-];
+describe("per seat (d187)", () => {
+  it("keeps a separate stack for every seat", () => {
+    let lists = addSeatGains([], 2, [{ item: "iron-ore", n: 1 }], 0);
+    lists = addSeatGains(lists, 0, [{ item: "wood", n: 4 }], 50);
+    expect(lists).toHaveLength(3);
+    expect(lists[0]?.map((p) => [p.item, p.n])).toEqual([["wood", 4]]);
+    expect(lists[1]).toEqual([]);
+    expect(lists[2]?.map((p) => [p.item, p.n])).toEqual([["iron-ore", 1]]);
+  });
 
-describe("gainsOf", () => {
-  it("lists the work items there are more of, in a fixed order", () => {
-    const before = inv({ item: "wood", n: 4 });
-    const after = inv(
-      { item: "wood", n: 8 },
-      { item: "sapling", n: 1 },
-      { item: "iron-ore", n: 2 },
+  it("merges the same item inside one seat only", () => {
+    let lists = addSeatGains([], 0, [{ item: "coal", n: 1 }], 0);
+    lists = addSeatGains(lists, 1, [{ item: "coal", n: 1 }], 100);
+    lists = addSeatGains(lists, 0, [{ item: "coal", n: 1 }], 400);
+    expect(lists[0]).toHaveLength(1);
+    expect(lists[0]?.[0]).toMatchObject({ n: 2, at: 400, slot: 0 });
+    expect(lists[1]?.[0]).toMatchObject({ n: 1, at: 100 });
+  });
+
+  it("adds several items of one event in order, at most 3 per head", () => {
+    const lists = addSeatGains(
+      [],
+      1,
+      [
+        { item: "wood", n: 4 },
+        { item: "sapling", n: 1 },
+      ],
+      0,
     );
-    expect(gainsOf(before, after)).toEqual([
-      { item: "iron-ore", n: 2 },
-      { item: "wood", n: 4 },
-      { item: "sapling", n: 1 },
+    expect(lists[1]?.map((p) => [p.item, p.slot])).toEqual([
+      ["wood", 0],
+      ["sapling", 1],
     ]);
+    let many = lists;
+    for (const item of ["coal", "stone", "iron-ore"] as const) {
+      many = addSeatGains(many, 1, [{ item, n: 1 }], 10);
+    }
+    expect(many[1]).toHaveLength(POPUP_SLOTS);
   });
 
-  it("counts a whole inventory, so a stack that spills into a new slot is one gain", () => {
-    const before = inv({ item: "coal", n: 20 });
-    const after = inv({ item: "coal", n: 20 }, { item: "coal", n: 1 });
-    expect(gainsOf(before, after)).toEqual([{ item: "coal", n: 1 }]);
+  it("one event gives one popup: the same gain twice is the caller's doing, not shown twice", () => {
+    // Your own gain arrives only as an event, so a single event is a single popup.
+    const lists = addSeatGains([], 0, [{ item: "wood", n: 4 }], 0);
+    expect(lists[0]).toHaveLength(1);
+    expect(lists[0]?.[0]?.n).toBe(4);
   });
 
-  it("shows nothing for a move, a loss, or an item that work does not give", () => {
-    const a = inv({ item: "stone", n: 3 }, null, { item: "plank", n: 2 });
-    expect(gainsOf(a, inv(null, { item: "stone", n: 3 }, { item: "plank", n: 2 }))).toEqual([]);
-    expect(gainsOf(a, inv({ item: "stone", n: 1 }))).toEqual([]);
-    expect(
-      gainsOf(a, inv({ item: "stone", n: 3 }, { item: "plank", n: 6 }, { item: "gear", n: 1 })),
-    ).toEqual([]);
+  it("does not change the lists it is given", () => {
+    const lists = addSeatGains([], 0, [{ item: "coal", n: 1 }], 0);
+    const copy = structuredClone(lists);
+    addSeatGains(lists, 0, [{ item: "coal", n: 1 }], 10);
+    expect(lists).toEqual(copy);
+  });
+
+  it("drops finished popups in every seat, and returns the same lists when nothing ended", () => {
+    let lists = addSeatGains([], 0, [{ item: "coal", n: 1 }], 0);
+    lists = addSeatGains(lists, 1, [{ item: "stone", n: 1 }], 600);
+    expect(liveSeatPopups(lists, 500)).toBe(lists);
+    const later = liveSeatPopups(lists, POPUP_LIFE_MS);
+    expect(later[0]).toEqual([]);
+    expect(later[1]).toHaveLength(1);
   });
 });
 

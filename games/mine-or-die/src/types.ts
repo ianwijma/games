@@ -1,7 +1,7 @@
 /** The shapes of Mine or Die's round: state, controls, actions, config, snapshot and events. Plain JSON. */
 import type { PlayerId } from "@games/game";
 import type { OrePlenty, WorldSettings } from "./gen";
-import type { Slot } from "./items";
+import type { ItemId, Slot } from "./items";
 
 export type { OrePlenty, WorldSettings };
 
@@ -119,6 +119,8 @@ export type Event =
   | { t: "tile"; k: string; i: number; taken?: number; tree?: 0 | 1 }
   | { t: "inv"; p: PlayerId; inv: Slot[] }
   | { t: "craft"; p: PlayerId; q: CraftGroup[] }
+  /** A work job gave a player these items (ore, or wood and maybe a sapling). Changes no state. */
+  | { t: "gain"; p: PlayerId; items: { item: ItemId; n: number }[] }
   /** A short message for one player (a job the tick had to cancel). Changes no state. */
   | { t: "note"; p: PlayerId; text: string };
 

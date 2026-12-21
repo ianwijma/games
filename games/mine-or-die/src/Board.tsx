@@ -34,14 +34,7 @@ import {
 import { keyMove, MOVE_KEYS, typing } from "./client/keys";
 import { type Mine, mineChanged, mineOf, readMine, readPlayers } from "./client/model";
 import { actionFor, pickAt } from "./client/pick";
-import {
-  addPopup,
-  gainsOf,
-  livePopups,
-  PICKUP_WINDOW_MS,
-  POPUP_LIFE_MS,
-  type Popup,
-} from "./client/pickup";
+import { addSeatGains, liveSeatPopups, POPUP_LIFE_MS, type SeatPopups } from "./client/pickup";
 import { createRenderer } from "./client/render";
 import {
   HOTBAR,
@@ -123,15 +116,16 @@ export function Board(props: BoardProps) {
     [],
   );
 
-  // The "+2 Wood" popups of work, over your head. Render only; derived from your inventory (below).
-  const [popups, setPopups] = useState<Popup[]>([]);
+  // The "+2 Wood" popups of work, over every player's head, one stack per seat. Render only; they
+  // come from the host's `gain` events (below).
+  const [popups, setPopups] = useState<SeatPopups>([]);
   const popTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const popAnchorRef = useRef<HTMLDivElement>(null);
-  const pickup = useCallback((gains: { item: ItemId; n: number }[], now: number) => {
-    setPopups((cur) => gains.reduce((list, g) => addPopup(list, g, now), cur));
+  const popAnchors = useRef<(HTMLDivElement | null)[]>([]);
+  const pickup = useCallback((seat: number, gains: { item: ItemId; n: number }[], now: number) => {
+    setPopups((cur) => addSeatGains(cur, seat, gains, now));
     if (popTimer.current) clearTimeout(popTimer.current);
     popTimer.current = setTimeout(
-      () => setPopups((cur) => livePopups(cur, performance.now())),
+      () => setPopups((cur) => liveSeatPopups(cur, performance.now())),
       POPUP_LIFE_MS + 80,
     );
   }, []);
@@ -248,8 +242,8 @@ export function Board(props: BoardProps) {
     let raf = 0;
     let lastAt = 0;
     let mineShown: Mine | null = mineRef.current;
-    /** When your job last ran, on the animation clock: a gain counts as work only just after. */
-    let lastWorkAt = Number.NEGATIVE_INFINITY;
+    /** Whether each seat's head was on screen in the last drawn frame (no popup for those off screen). */
+    const onScreen: boolean[] = [];
     const motion = window.matchMedia?.("(prefers-reduced-motion: reduce)");
 
     // Held movement: keys win over the stick; only changes are sent.
@@ -369,14 +363,19 @@ export function Board(props: BoardProps) {
       const seat = p.view.seat;
       const myId = seat === null ? undefined : game.seats[seat];
       for (const fe of frame.events) {
-        if (fe.event.t === "note" && fe.event.p === myId) api.current.showNote(fe.event.text);
+        const ev = fe.event;
+        if (ev.t === "note" && ev.p === myId) api.current.showNote(ev.text);
+        else if (ev.t === "gain" && !frame.restored) {
+          // Every player's gain, yours too, so it is shown once; not for a head that is off screen.
+          const at = game.seats.indexOf(ev.p);
+          if (at >= 0 && onScreen[at]) api.current.pickup(at, ev.items, now);
+        }
       }
       if (!enabledOf(p) && (sent.x !== 0 || sent.y !== 0)) sendControls();
 
       const scene = readPlayers(frame, seat);
       const mine = scene.find((s) => s.seat === seat);
       if (mine) mine.target = workTarget;
-      if (mine && mine.job > 0) lastWorkAt = now;
       const centre = pitCentre(game.game.settings.side) + 0.5;
       if (mine) {
         // Your figure is drawn at a glided position, and the camera sits on it (see `glide`).
@@ -406,9 +405,10 @@ export function Board(props: BoardProps) {
         if (!el) continue;
         el.style.display = l.visible ? "" : "none";
         el.style.transform = `translate(${l.x.toFixed(1)}px, ${l.y.toFixed(1)}px) translate(-50%, -100%)`;
-        // The pick-up popups ride above your own name.
-        if (l.seat === seat && popAnchorRef.current) {
-          const pops = popAnchorRef.current;
+        // Each player's pick-up popups ride above that player's name.
+        onScreen[l.seat] = l.visible;
+        const pops = popAnchors.current[l.seat];
+        if (pops) {
           pops.style.display = l.visible ? "" : "none";
           pops.style.transform = `translate(${l.x.toFixed(1)}px, ${(l.y - 28).toFixed(1)}px)`;
         }
@@ -416,18 +416,6 @@ export function Board(props: BoardProps) {
 
       if (mineChanged(frame, seat, mineShown)) {
         const next = readMine(frame, seat);
-        // A gain is work's when a job ran just now and the craft queue did not change with it (a
-        // craft's output and a cancel's refund both change the queue). A restored game shows nothing.
-        if (
-          !frame.restored &&
-          mineShown &&
-          next &&
-          next.craftRef === mineShown.craftRef &&
-          now - lastWorkAt <= PICKUP_WINDOW_MS
-        ) {
-          const gains = gainsOf(mineShown.inv, next.inv);
-          if (gains.length > 0) api.current.pickup(gains, now);
-        }
         mineShown = next;
         api.current.setMine(mineShown);
       }
@@ -475,7 +463,7 @@ export function Board(props: BoardProps) {
               {nameOf(id)}
             </div>
           ))}
-          <Pickups popups={popups} anchorRef={popAnchorRef} />
+          <Pickups popups={popups} seats={seats.length} anchorRefs={popAnchors} />
         </div>
       </div>
       <div ref={ringRef} className="mod-stick" hidden aria-hidden="true">
