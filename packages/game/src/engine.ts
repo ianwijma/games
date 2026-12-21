@@ -112,6 +112,11 @@ export function initialState<S, C>(game: SessionGame<C>, rng: number): SessionSt
  */
 export const OWNER_GRACE_MS = 15_000;
 
+/**
+ * While a fixed-owner page loads (from `ownerBack` to its first `ready` commit) it repeats its
+ * head this often, so the relay's watchdog (3 s) never removes a slow but live owner.
+ */
+export const OWNER_HEARTBEAT_MS = 2_000;
 /** Forgets the action answers of seats the relay has removed, so a checkpoint cannot grow with turnover. */
 export function pruneAnswers<S, C>(
   state: Pick<SessionState<S, C>, "acks" | "rejects">,
@@ -127,12 +132,16 @@ export function pruneAnswers<S, C>(
  *
  * The owner is a player, or at the results screen any peer. An owner whose seat is gone (left or
  * kicked) loses the role at once; only a disconnected owner whose seat is kept gets the grace period.
+ *
+ * `fixedOwner` (the relay's `creator` of a fixed-owner room): that seat is the owner, whatever
+ * its connection does. There is no grace period and the role never passes on.
  */
 export function reconcile<S, C>(
   game: { maxPlayers: number },
   state: SessionState<S, C>,
   peers: readonly PeerInfo[],
   now: number,
+  fixedOwner: PlayerId | null = null,
 ) {
   const byId = new Map(peers.map((p) => [p.id, p]));
   pruneAnswers(state, peers);
@@ -142,6 +151,11 @@ export function reconcile<S, C>(
       .sort((a, b) => a.joinedAt - b.joinedAt)
       .slice(0, game.maxPlayers)
       .map((p) => ({ id: p.id, name: p.name, ready: before.get(p.id)?.ready ?? false }));
+  }
+  if (fixedOwner !== null && byId.has(fixedOwner)) {
+    state.ownerId = fixedOwner;
+    state.ownerAwaySince = null;
+    return;
   }
   const connected = (id: PeerId) => byId.get(id)?.connected === true;
   const isPlayer = (id: PeerId) => state.players.some((p) => p.id === id);
@@ -175,6 +189,8 @@ export interface StepEnv {
   connected?: ReadonlySet<PeerId>;
   /** The relay's current seats; back to lobby rebuilds the roster from them. */
   peers?: readonly PeerInfo[];
+  /** The fixed owner of the room (see `reconcile`), or null/absent. */
+  fixedOwner?: PlayerId | null;
 }
 
 /**
@@ -245,7 +261,7 @@ export function stepWith<S, Sl, C>(
       next.game = null;
       // The lobby is rebuilt from the relay's current seats, so a seat that was not in the round
       // (it was away at Start) is back for the next one. Ready flags are cleared either way.
-      if (env.peers) reconcile(game, next, env.peers, now);
+      if (env.peers) reconcile(game, next, env.peers, now, env.fixedOwner ?? null);
       for (const p of next.players) p.ready = false;
       return next;
   }
@@ -396,5 +412,9 @@ export function turnDriver<S, A extends { type: string }, V, C>(
     }),
     isOver: (play) => game.isOver?.(play) ?? false,
     view: (play, viewer) => game.view(play, viewer) as unknown as Json,
+    ...(game.ownerWaitMs && {
+      ownerWaitMs: (config: C, play: S | null) =>
+        (game.ownerWaitMs as NonNullable<typeof game.ownerWaitMs>)(config, play),
+    }),
   };
 }

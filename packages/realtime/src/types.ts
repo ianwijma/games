@@ -232,6 +232,26 @@ export interface RealtimeGameDefinition<
   maxPlayers: number;
   defaultConfig: Config;
   validateConfig?(config: unknown): Config;
+  /**
+   * Opt-in (2A, d116): the owner's device is always the host and the owner role never passes on.
+   * If the owner drops or its page is hidden, everyone freezes and waits with a countdown to the
+   * relay's deadline (`ownerWaitMs`); then the relay closes the room. No hidden-tab handoff. See
+   * `@games/game`'s `GameDefinition.owner`.
+   */
+  owner?: "fixed";
+  /**
+   * With `owner: "fixed"`: how long the room waits for a gone owner, ms (default 120,000, clamped
+   * to 10,000 to 3,600,000). `game` is the round's state, null outside a round (lobby, results
+   * of a restored room). Pure. While a round runs the worker evaluates it after every tick and
+   * tells the page when the result changes; with no run the page evaluates it after each commit.
+   */
+  ownerWaitMs?(config: Config, game: State | null): number;
+  /**
+   * With `lateJoin` (the seat lifecycle): whether the owner's let-in control has a "Refuse"
+   * button. Default false. Evaluated like `ownerWaitMs`; the page exposes the current value as
+   * `RealtimeSession.approveJoiners()`.
+   */
+  approveJoiners?(config: Config, game: State | null): boolean;
 
   /** Controls of a player with nothing pressed. Used when a sample is stale, on drop and restore. */
   neutralControls: Controls;

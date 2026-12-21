@@ -102,6 +102,11 @@ export interface RealtimeView<State> {
   /** False while frozen (overlay, no full game yet, not in the round, round over). */
   inputEnabled: boolean;
   spectate: SpectateInfo | null;
+  /**
+   * Fixed-owner rooms, owner only: the run's worker failed before its first full game. The shell
+   * shows "The world could not be loaded." with Retry (`RealtimeSession.retryLoad`) and Leave.
+   */
+  loadFailed?: true;
 }
 
 /** The board's handle. Owned by the session; `detach` ends one board's use of it. */
@@ -188,6 +193,16 @@ export interface RealtimeSession<State, Controls, Action, Config, Snapshot, Even
    * `getSnapshot()` return a new view, so a board that reads it re-renders.
    */
   readonly kept: KeptReader;
+  /**
+   * Owner, fixed-owner rooms, after `RealtimeView.loadFailed`: starts the run again from the same
+   * head. Does nothing otherwise.
+   */
+  retryLoad(): void;
+  /**
+   * The definition's `approveJoiners` as last evaluated (the worker's while a run is active, the
+   * page's otherwise). Meaningful on the host (the owner's page).
+   */
+  approveJoiners(): boolean;
   /** Debug counters, or null when they are off (the default). */
   stats(): RealtimeStats | null;
 }

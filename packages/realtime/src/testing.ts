@@ -52,6 +52,10 @@ export interface Traffic {
   channel: "reliable" | "volatile" | "commit";
   /** The `d` of a send, the `state` of a commit. */
   data: unknown;
+  /** Commits only: the seq of the commit. */
+  seq?: number;
+  /** Commits only: the owner mark (`away` or `ready`) it carried, if any. */
+  owner?: "away" | "ready";
 }
 
 export interface RealtimeTableOptions {
@@ -98,6 +102,19 @@ export interface RealtimeTable<State, Controls, Action, Config, Snapshot, Event>
   hostGame(): RoundState<State> | null;
   /** The round in the relay's checkpoint (the last confirmed save), or null. */
   savedGame(): RoundState<State> | null;
+  /**
+   * The relay's owner state of a fixed-owner room (`owner: "fixed"`): `deadline` (relay-clock ms,
+   * the table's clock) is set while the owner is gone or hidden, `loading` while it is back and
+   * has no playable head. Null in a room without the opt-in.
+   */
+  ownerState(): {
+    creator: PlayerId;
+    waitMs: number;
+    deadline: number | null;
+    loading: boolean;
+  } | null;
+  /** The relay's host epoch (it moves on every host change), or null without a room. */
+  epoch(): number | null;
 
   indexOf(playerId: PlayerId): number;
   /** Index of the session the relay treats as host, -1 if none. */
@@ -262,7 +279,14 @@ export async function createRealtimeTable<
       };
     }
     if (message.t === "commit") {
-      return { from: idOf(i), to: "relay", channel: "commit", data: message.state };
+      return {
+        from: idOf(i),
+        to: "relay",
+        channel: "commit",
+        data: message.state,
+        seq: message.seq,
+        ...(message.owner !== undefined && { owner: message.owner }),
+      };
     }
     return null;
   };
@@ -548,6 +572,11 @@ export async function createRealtimeTable<
         | undefined;
       return state?.game ? jsonCopy(state.game) : null;
     },
+    ownerState() {
+      const fixed = relay.hub.snapshot().rooms[0]?.fixedOwner;
+      return fixed ? { ...fixed } : null;
+    },
+    epoch: () => relay.hub.snapshot().rooms[0]?.epoch ?? null,
 
     indexOf: (playerId) => sessions.findIndex((s) => s.getSnapshot().me === playerId),
     hostIndex,

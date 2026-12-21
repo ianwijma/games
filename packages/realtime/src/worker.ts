@@ -63,6 +63,8 @@ export type PageToSim =
       owner?: PlayerId | null;
       /** Additive: `state` is the round just made by Start, not a saved one (tools flag is set on it). */
       fresh?: true;
+      /** Additive: the room's config, for the definition's `ownerWaitMs` and `approveJoiners`. */
+      config?: unknown;
     }
   /**
    * Additive. The room owner changed (a leave, the owner grace running out, a takeover). Replaces
@@ -147,6 +149,12 @@ export type SimToPage<State = unknown, Snapshot = unknown, Event = unknown> =
    * outside the saved round. Posted at once, so before every later `save` and `full`.
    */
   | { t: "keep"; sim: number; key: string; value: Json }
+  /**
+   * Additive. The definition's `ownerWaitMs` or `approveJoiners` changed value (evaluated after
+   * `start`/`load` and after every tick; the first evaluation counts as a change). Only the
+   * changed fields are present.
+   */
+  | { t: "hooks"; sim: number; ownerWaitMs?: number; approveJoiners?: boolean }
   /** A rules exception; the simulation stopped. */
   | { t: "error"; sim: number; message: string };
 

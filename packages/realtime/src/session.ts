@@ -157,6 +157,8 @@ export function createRealtimeSession<
   let attachHandle: (() => Handle) | null = null;
   let keptReader: KeptReader | null = null;
   let toolCall: ((id: string, args?: unknown) => Promise<ActionAnswer>) | null = null;
+  let approveReader: (() => boolean) | null = null;
+  let retryRun: (() => void) | null = null;
 
   // Debug counters (see RealtimeStats): off unless asked for, so a normal session pays nothing.
   const stats: RealtimeStats | null =
@@ -210,11 +212,22 @@ export function createRealtimeSession<
     // so a seat that waited for the next lobby sees the same results (null while the round runs).
     view: (play) => roundViewOf(definition, play),
     roundOf: (play) => play.round,
+    // The page's evaluation (lobby, results, a takeover, a stopped run); a running worker's own
+    // arrives as a `hooks` message.
+    ...(definition.ownerWaitMs && {
+      ownerWaitMs: (config: Config, play: Round | null) =>
+        (definition.ownerWaitMs as NonNullable<typeof definition.ownerWaitMs>)(
+          config,
+          play?.game ?? null,
+        ),
+    }),
     live(ctx) {
       const built = makeLive(ctx);
       attachHandle = built.attach;
       keptReader = built.kept;
       toolCall = built.tool;
+      approveReader = built.approve;
+      retryRun = built.retry;
       return built.live;
     },
   };
@@ -224,6 +237,8 @@ export function createRealtimeSession<
     attach: () => Handle;
     kept: KeptReader;
     tool: (id: string, args?: unknown) => Promise<ActionAnswer>;
+    approve: () => boolean;
+    retry: () => void;
   } {
     const replica = new Replica<State, Controls, Snapshot, Event>(definition);
     const store: ActionStore = {
@@ -292,6 +307,25 @@ export function createRealtimeSession<
     /** A host's full game that arrived while this page had no view yet (see `message` "f"). */
     let earlyFull: { from: PlayerId; m: FullGameMessage<State> } | null = null;
     let lastClock = Number.NEGATIVE_INFINITY;
+
+    // -- fixed owner (2A) ------------------------------------------------------------
+    /** `approveJoiners` as last evaluated: the worker's while a run is active, else the page's. */
+    let approve = false;
+    /** The run's worker failed before its first full game (fixed owner only): Retry or Leave. */
+    let loadFailed = false;
+    /**
+     * This page took over hidden, or hid itself in a round and sent `away`: when it is visible
+     * again it tells the relay (`ownerBack`) and, with no run to restart, commits `ready`.
+     */
+    let awaySent = false;
+
+    /** The owner's state, or null in a room without a fixed owner. */
+    const ownerInfo = () => ctx.ownerState();
+    /** A guest of a fixed-owner room while the owner is away or loading: frozen, controls ignored. */
+    const ownerBlocked = (): boolean => {
+      const info = ownerInfo();
+      return info !== null && ctx.me() !== info.creator && (info.deadline !== null || info.loading);
+    };
 
     // -- host state ------------------------------------------------------------------
     let run: Run | null = null;
@@ -375,6 +409,8 @@ export function createRealtimeSession<
     const computeOverlay = (): ConnectionOverlay => {
       if (mySeat() === null || !playingPhase()) return null;
       if (ctx.status() !== "connected") return "reconnecting";
+      // The owner is away or loading: the shell's own slip says so, not "waiting for the host".
+      if (ownerBlocked()) return null;
       if (needFull && hostChanged) return "switching-host";
       if (hostId() === null) return "waiting";
       if (now() - lastHostMsg > WAITING_AFTER_MS) return "waiting";
@@ -386,13 +422,17 @@ export function createRealtimeSession<
       replica.game !== null &&
       !needFull &&
       overlay === null &&
+      !ownerBlocked() &&
       playingPhase() &&
       roundResult === null;
 
     /** Moves the overlay and the frozen frame time; true when the overlay changed. */
     const recompute = () => {
       const next = computeOverlay();
-      const frozen = next !== null || (needFull && mySeat() !== null && playingPhase());
+      const frozen =
+        next !== null ||
+        (ownerBlocked() && mySeat() !== null && playingPhase()) ||
+        (needFull && mySeat() !== null && playingPhase());
       if (frozen && frozenAt === null) frozenAt = now();
       if (!frozen) frozenAt = null;
       if (next !== overlay) {
@@ -474,6 +514,7 @@ export function createRealtimeSession<
     /** `fresh`: `state` is the round a real Start just made (never one loaded from a save). */
     const startRun = (state: Round, restore: boolean, fresh = false) => {
       stopRun();
+      loadFailed = false;
       const room = ctx.room();
       const peers = room?.peers ?? [];
       const present = new Set(peers.map((p) => p.id));
@@ -503,6 +544,7 @@ export function createRealtimeSession<
         missing,
         owner: ctx.owner(),
         ...(fresh && { fresh: true as const }),
+        ...(ctx.config() !== null && { config: ctx.config() }),
       });
       if (run !== r) return;
       for (const peer of peers) {
@@ -605,7 +647,13 @@ export function createRealtimeSession<
           }
           saveTooBig = false;
           latest = state;
-          const seq = ctx.commit(state);
+          // A fixed owner marks its run's commits: `ready` while visible (the session sends it
+          // once per term, from the first commit after the first full game), `away` hidden.
+          const seq = ctx.commit(
+            state,
+            undefined,
+            ownerInfo() === null ? undefined : inFront() ? "ready" : "away",
+          );
           if (seq !== null) {
             commitTicks.set(seq, state.tick);
             sentSaves.set(seq, state);
@@ -635,10 +683,25 @@ export function createRealtimeSession<
           ctx.end(latest);
           return;
         }
-        case "error":
-          console.error(`realtime simulation failed: ${message.message}`);
-          stopRun();
+        case "hooks":
+          if (message.ownerWaitMs !== undefined) ctx.setOwnerWaitMs(message.ownerWaitMs);
+          if (message.approveJoiners !== undefined && message.approveJoiners !== approve) {
+            approve = message.approveJoiners;
+            invalidate();
+          }
           return;
+        case "error": {
+          console.error(`realtime simulation failed: ${message.message}`);
+          const loading = r.first;
+          stopRun();
+          // A fixed owner whose world did not load sees Retry and Leave; the heartbeat goes on, so
+          // the guests stay in Loading and nothing closes the room.
+          if (loading && ownerInfo() !== null) {
+            loadFailed = true;
+            invalidate();
+          }
+          return;
+        }
         default:
       }
     }
@@ -961,17 +1024,18 @@ export function createRealtimeSession<
       const t = now();
       const connected = ctx.status() === "connected";
       const active = connected && mySeat() !== null && playingPhase();
-      if (active && replica.game && !needFull) sendControls();
+      const owned = !ownerBlocked();
+      if (active && replica.game && !needFull && owned) sendControls();
       actions.pump(
         t,
-        active && replica.game !== null && !needFull && roundResult === null,
+        active && replica.game !== null && !needFull && roundResult === null && owned,
         sendAction,
       );
       // "I am here": any visible, connected device says so about once a second while it waits for
       // a host or a full game, and while the room has no host at all, whether or not it plays in
       // the round (a seat that missed Start can host: it loads the save and serves it). Without
       // this, a room whose candidates all were hidden stays without a host.
-      if (connected && !ctx.isHost() && inFront() && t - lastHere >= HERE_EVERY_MS) {
+      if (connected && !ctx.isHost() && owned && inFront() && t - lastHere >= HERE_EVERY_MS) {
         const noHost = hostId() === null;
         const waiting =
           noHost || (active && (needFull || overlay === "waiting" || overlay === "switching-host"));
@@ -1019,8 +1083,62 @@ export function createRealtimeSession<
       return null;
     };
 
+    /**
+     * A fixed owner's page hides or shows (d117, d150, d225). In a round, hiding pauses the run and
+     * commits the head marked `away`, which starts the countdown; showing sends `ownerBack` and
+     * starts the run again from that head (its first commit after the first full is `ready`). In
+     * lobby and results hiding starts nothing: a socket the phone closes is a drop like any other;
+     * only a page that took over hidden (or sent `away`) tells the relay when it is visible again,
+     * and commits `ready` at once, as it already has a playable head.
+     */
+    const onOwnerVisibility = () => {
+      const phase = ctx.phase();
+      if (!inFront()) {
+        if (phase !== "playing") return;
+        stopRun();
+        awaySent = true;
+        ctx.recommit();
+        return;
+      }
+      const info = ownerInfo();
+      const waiting = awaySent || (info !== null && info.deadline !== null);
+      awaySent = false;
+      if (waiting) ctx.ownerBack();
+      if (phase === "playing") {
+        if (!run && (confirmed ?? latest)) {
+          const from = (confirmed ?? latest) as Round;
+          latest = from;
+          startRun(from, true);
+        }
+      } else if (waiting) {
+        ctx.recommit();
+      }
+    };
+
+    const retryLoad = () => {
+      if (!ctx.isHost() || run || !playingPhase()) return;
+      const from = confirmed ?? latest;
+      if (!from) return;
+      latest = from;
+      startRun(from, true);
+      invalidate();
+    };
+
+    /** The page's evaluation of `approveJoiners` when no run does it (lobby, results, stopped). */
+    const evalApprove = () => {
+      if (run || !definition.approveJoiners) return;
+      const config = ctx.config();
+      if (config === null) return;
+      const value = definition.approveJoiners(config as Config, latest?.game ?? null) === true;
+      if (value === approve) return;
+      approve = value;
+      invalidate();
+    };
+
     const offVisibility = visibility.subscribe(() => {
-      if (disposed || !ctx.isHost() || !playingPhase()) return;
+      if (disposed || !ctx.isHost()) return;
+      if (ownerInfo() !== null) return onOwnerVisibility();
+      if (!playingPhase()) return;
       if (!inFront()) {
         if (!run) return;
         const to = pickHandoff();
@@ -1046,6 +1164,7 @@ export function createRealtimeSession<
       actionTimes.clear();
       fullAt.clear();
       clearHeld();
+      loadFailed = false;
     };
 
     const live: LiveDriver<Round, RealtimeView<State>> = {
@@ -1055,8 +1174,33 @@ export function createRealtimeSession<
         run?.port.post({ t: "owner", player: id });
       },
 
+      ownerMark(phase) {
+        if (ownerInfo() === null) return null;
+        // In a round the run's own commits carry `ready` (once it holds a playable head); a
+        // takeover commit that only republishes the checkpoint never does.
+        if (phase === "playing") return inFront() ? null : "away";
+        // Lobby and results: the takeover commit is already a playable head.
+        return inFront() ? "ready" : awaySent ? "away" : null;
+      },
+
+      ownerChanged() {
+        // The owner came back (or went): nothing arrived from a host while it was away, so the
+        // "waiting for the host" timer starts afresh.
+        lastHostMsg = now();
+        recompute();
+        invalidate();
+      },
+
       host(event) {
         resetHostTerm();
+        if (event.isHost && ownerInfo() !== null) {
+          // Visible and the relay counts down: tell it, before the takeover commit. Hidden: the
+          // takeover commit is `away` and the page tells the relay when it is visible again.
+          if (inFront()) {
+            if (ownerInfo()?.deadline !== null) ctx.ownerBack();
+            awaySent = false;
+          } else awaySent = true;
+        }
         // The store is kept only while this page stays host of the round: another device named
         // host has its own, and a guest's cache belongs to the host it asked.
         if (!event.isHost || event.phase === "lobby" || event.phase === null) dropKept();
@@ -1102,6 +1246,7 @@ export function createRealtimeSession<
             sendRequestFull();
           }
         }
+        evalApprove();
         recompute();
         invalidate();
       },
@@ -1193,6 +1338,7 @@ export function createRealtimeSession<
       },
 
       committed(seq) {
+        evalApprove();
         if (stats && commitSentAt.size > 0) {
           const at = wall();
           for (const [q, sent] of commitSentAt) {
@@ -1283,6 +1429,7 @@ export function createRealtimeSession<
         if (early && phase !== "lobby" && fromHost(early.from, early.m.e)) {
           guestFull(early.m.s, early.m.x === 1);
         }
+        evalApprove();
         recompute();
         invalidate();
       },
@@ -1355,6 +1502,7 @@ export function createRealtimeSession<
         overlay: seat === null ? null : overlay,
         inputEnabled: inputEnabled(),
         spectate,
+        ...(loadFailed && { loadFailed: true as const }),
       };
     }
 
@@ -1455,7 +1603,14 @@ export function createRealtimeSession<
       return actions.enqueue({ type: "@tools", id, args } as unknown as Action, null);
     };
 
-    return { live, attach, kept: reader, tool };
+    return {
+      live,
+      attach,
+      kept: reader,
+      tool,
+      approve: () => approve,
+      retry: retryLoad,
+    };
   }
 
   const core = createSessionCore<never, Round, RealtimeView<State>, Config>({
@@ -1483,6 +1638,8 @@ export function createRealtimeSession<
       if (!keptReader) throw new Error("real-time session is not ready");
       return keptReader;
     },
+    retryLoad: () => retryRun?.(),
+    approveJoiners: () => approveReader?.() ?? false,
     stats: () => stats,
   };
 }

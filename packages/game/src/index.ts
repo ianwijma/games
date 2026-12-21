@@ -13,6 +13,8 @@ export {
 export {
   LIVE_MAX_REJECTS,
   MAX_REJECTS,
+  OWNER_GRACE_MS,
+  OWNER_HEARTBEAT_MS,
   type RejectedAction,
   type SessionState,
   trimRejects,
@@ -28,6 +30,7 @@ export {
   TEST_BUILD_VERSION,
 } from "./session";
 export {
+  DEFAULT_OWNER_WAIT_MS,
   defineGame,
   type GameContext,
   type GameDefinition,

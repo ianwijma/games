@@ -1,6 +1,7 @@
 import type { GameDefinition, PlayerId, SessionPlayer } from "@games/game";
 import type { AnyHostTools, RealtimeBoardProps, RealtimeGameDefinition } from "@games/realtime";
 import type { ComponentType } from "react";
+import type { OwnerTheme } from "./owner";
 import type { PageTools } from "./tools/types";
 
 /** The props every game's main component receives. */
@@ -89,6 +90,8 @@ export interface GameModule<S, A extends { type: string }, V, C> {
    * sender's own message in the peek. Absent: no checkbox, nothing changes.
    */
   chatAutoClose?: boolean;
+  /** Colours for the owner slips of a fixed-owner game (`definition.owner`). Absent: cream paper. */
+  ownerTheme?: OwnerTheme;
   /** Cheat and debug tools for testing; see `TestToolsOption`. Absent: none. */
   testTools?: TestToolsOption;
 }
@@ -145,6 +148,8 @@ export interface RealtimeGameModule<
    * sender's own message in the peek. Absent: no checkbox, nothing changes.
    */
   chatAutoClose?: boolean;
+  /** Colours for the owner slips of a fixed-owner game (`definition.owner`). Absent: cream paper. */
+  ownerTheme?: OwnerTheme;
   /** Cheat and debug tools for testing; see `TestToolsOption`. Absent: none. */
   testTools?: TestToolsOption;
   /**

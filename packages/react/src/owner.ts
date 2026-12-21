@@ -1,0 +1,115 @@
+import type { CSSProperties } from "react";
+
+/**
+ * The owner screens of a fixed-owner game (2A, d116): the waiting slip, the loading slip, the
+ * world-could-not-load slip and the closed-world texts. Pure helpers; the screens are in
+ * OwnerSlips.tsx.
+ */
+
+/** `mm:ss` for a countdown. Rounds up, so "0:01" is the last second; never negative. */
+export function formatCountdown(ms: number): string {
+  const seconds = Math.max(0, Math.ceil(ms / 1000));
+  const minutes = Math.floor(seconds / 60);
+  return `${minutes}:${String(seconds % 60).padStart(2, "0")}`;
+}
+
+/** Which slip the page shows over the table, if any. */
+export type OwnerScreen = "waiting" | "loading" | "load-failed" | null;
+
+/**
+ * What the owner state asks of this device. A guest (not the creator) sees the waiting slip while
+ * the relay counts down and the loading slip while the owner loads. The owner itself sees only a
+ * failed load; its own waiting is the page being hidden or away. Null: show the table.
+ */
+export function ownerScreen(
+  info: { creator: string; deadline: number | null; loading: boolean } | null,
+  me: string | null,
+  loadFailed: boolean,
+): OwnerScreen {
+  if (info === null) return null;
+  if (me === info.creator) return loadFailed ? "load-failed" : null;
+  if (info.deadline !== null) return "waiting";
+  if (info.loading) return "loading";
+  return null;
+}
+
+export type OwnerClosed = "gone" | "left" | "away";
+
+export const ownerClosedTitle: Record<OwnerClosed, string> = {
+  gone: "The owner did not come back",
+  left: "The owner closed the world",
+  away: "Everyone left while you were away",
+};
+
+export const ownerClosedText: Record<OwnerClosed, string> = {
+  gone: "The wait ran out, so the room was closed.",
+  left: "The owner left, so the room was closed.",
+  away: "The room was closed while you were away.",
+};
+
+/**
+ * The closed screen of a fixed-owner game, or null for the usual one. `owner`: this device is the
+ * owner. A guest hears why the relay closed the room (`owner-gone`, `owner-left`). The owner, who
+ * was away when the wait ran out, finds its room gone on `resume` (`resume-failed`, or `bye` with
+ * `owner-gone` if it was still connected): "Everyone left while you were away".
+ */
+export function ownerClosed(
+  fixed: boolean,
+  owner: boolean,
+  reason: string,
+  why?: string,
+): OwnerClosed | null {
+  if (!fixed) return null;
+  if (owner) {
+    if (why === "owner-gone" || reason === "resume-failed") return "away";
+    return null;
+  }
+  if (why === "owner-gone") return "gone";
+  if (why === "owner-left") return "left";
+  return null;
+}
+
+/**
+ * A game's skin for the owner slips (the same idea as `ChatTheme`): CSS colours; what is left out
+ * keeps the cream paper. Mine or Die gives its dark tokens.
+ */
+export interface OwnerTheme {
+  /** The slip's background (a colour or a gradient). */
+  panel?: string;
+  /** Text. */
+  text?: string;
+  /** The smaller explanation under the title. */
+  muted?: string;
+  /** The slip's lower edge. */
+  border?: string;
+  /** The background of the buttons. */
+  button?: string;
+  /** The text on the buttons. */
+  buttonText?: string;
+  /** The countdown's colour. */
+  accent?: string;
+  /** What dims the frozen table behind the slip. */
+  backdrop?: string;
+}
+
+const THEME_VARS: [keyof OwnerTheme, string][] = [
+  ["panel", "--slip-panel"],
+  ["text", "--slip-text"],
+  ["muted", "--slip-muted"],
+  ["border", "--slip-border"],
+  ["button", "--slip-button"],
+  ["buttonText", "--slip-button-text"],
+  ["accent", "--slip-accent"],
+  ["backdrop", "--slip-backdrop"],
+];
+
+/** The theme as inline custom properties; undefined when nothing is set, so no style attribute. */
+export function ownerThemeStyle(theme: OwnerTheme | undefined): CSSProperties | undefined {
+  if (!theme) return undefined;
+  const style: Record<string, string> = {};
+  for (const [key, name] of THEME_VARS) {
+    const value = theme[key];
+    if (value) style[name] = value;
+  }
+  return Object.keys(style).length > 0 ? (style as CSSProperties) : undefined;
+}

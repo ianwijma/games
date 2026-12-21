@@ -81,6 +81,11 @@ export class RealtimeSimulation {
   private offset = 0;
   /** The room owner as the page last said; memory only, never part of the saved round. */
   private owner: PlayerId | null = null;
+  /** The room's config as the page last said (`start`, `load`): input of the owner hooks. */
+  private config: unknown = null;
+  /** What the owner hooks last returned and was posted, so only a change is posted again. */
+  private lastWait: number | undefined;
+  private lastApprove: boolean | undefined;
 
   private events: [number, unknown][] = [];
   private verdicts: Verdict[] = [];
@@ -215,7 +220,9 @@ export class RealtimeSimulation {
       acts: {},
       ...(this.tools && { tools: true as const }),
     };
+    this.config = m.config;
     this.install(m.sim, state, m.offset);
+    this.evalHooks();
     this.emitState("full", state);
     this.launch();
   }
@@ -227,6 +234,7 @@ export class RealtimeSimulation {
     // A round the page just made at Start is a tools round when this worker has tool code; a saved
     // round keeps what it had.
     if (m.fresh && this.tools) state.tools = true;
+    this.config = m.config ?? null;
     this.install(m.sim, state, m.offset);
     // All missing seats first, then the result (the order of the relay's list decides nothing).
     // Their events are already part of the state we hand out, so they are not batched.
@@ -234,6 +242,7 @@ export class RealtimeSimulation {
     this.events = [];
     this.verdicts = [];
     const result = this.definition.result(state.game);
+    this.evalHooks();
     this.emitState("full", state);
     if (result) {
       this.running = false;
@@ -269,6 +278,42 @@ export class RealtimeSimulation {
     this.paused = false;
     this.toolTick = true;
     this.toolCalls = new Map();
+    this.lastWait = undefined;
+    this.lastApprove = undefined;
+  }
+
+  /**
+   * The owner hooks (`ownerWaitMs`, `approveJoiners`) on the current state; a changed value is
+   * posted to the page, which tells the relay. Pure rules, so a throw is logged and skipped.
+   */
+  private evalHooks(): void {
+    const def = this.definition;
+    const state = this.state;
+    if (!state || (!def.ownerWaitMs && !def.approveJoiners)) return;
+    let wait: number | undefined;
+    let approve: boolean | undefined;
+    try {
+      if (def.ownerWaitMs) {
+        const ms = def.ownerWaitMs(this.config, state.game);
+        if (typeof ms === "number" && Number.isFinite(ms) && ms !== this.lastWait) wait = ms;
+      }
+      if (def.approveJoiners) {
+        const value = def.approveJoiners(this.config, state.game) === true;
+        if (value !== this.lastApprove) approve = value;
+      }
+    } catch (error) {
+      this.report("an owner hook threw", error);
+      return;
+    }
+    if (wait === undefined && approve === undefined) return;
+    if (wait !== undefined) this.lastWait = wait;
+    if (approve !== undefined) this.lastApprove = approve;
+    this.emit({
+      t: "hooks",
+      sim: this.sim,
+      ...(wait !== undefined && { ownerWaitMs: wait }),
+      ...(approve !== undefined && { approveJoiners: approve }),
+    });
   }
 
   private launch(): void {
@@ -540,6 +585,7 @@ export class RealtimeSimulation {
     }
     state.tick += 1;
     if (this.checkResult()) return;
+    this.evalHooks();
     if (state.tick % SNAPSHOT_EVERY === 0) this.flushSnapshot();
     if (state.tick % SAVE_EVERY === 0) {
       this.emitState("save", state);

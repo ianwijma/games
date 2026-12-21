@@ -3,6 +3,7 @@ export { cleanCodeInput, inviteLink, parseCode } from "./code";
 export { GameOver } from "./GameOver";
 export { GameShell } from "./GameShell";
 export { useHideChat } from "./hide-chat";
+export { formatCountdown, type OwnerTheme } from "./owner";
 export { SOUND_KEY, type SoundStore, soundStore, useSound } from "./sound";
 export {
   definePageTools,
