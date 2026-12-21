@@ -98,6 +98,7 @@ import { pitCentre } from "./gen";
 import type { ItemId } from "./items";
 import { M } from "./messages";
 import { seatColour } from "./palette";
+import { TUNING } from "./tuning";
 import type {
   Action,
   Building,
