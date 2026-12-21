@@ -197,7 +197,7 @@ const isReady = (l: BeltLink): boolean =>
  * The output port a ready item goes by: the ports in turn order (a splitter starts at its `ro`),
  * the first one that can take it now. -1 when none can. The pit always can.
  */
-function chosenOut(links: readonly BeltLink[], n: number): number {
+export function chosenOut(links: readonly BeltLink[], n: number): number {
   const l = links[n] as BeltLink;
   const ports = l.outs.length;
   const start = l.kind === "splitter" ? (l.tile.r ?? 0) % ports : 0;

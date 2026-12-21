@@ -3,7 +3,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NODE_TICKS } from "../tuning";
 import { ARM_FRAMES, armCycle, armFrame, armHand, armPose, drawArm } from "./arm";
 import type { Ctx } from "./draw";
-import { drawSplitter, insideItems, splitterLayout } from "./pieces";
+import {
+  drawSplitterBay,
+  drawSplitterInner,
+  drawSplitterShadow,
+  exitLanes,
+  insideItems,
+  insideSpot,
+  splitterLayout,
+} from "./pieces";
 
 const num = (a: unknown): string => (typeof a === "number" ? a.toFixed(2) : "");
 
@@ -43,11 +51,73 @@ const side = (hand: readonly number[]): number[] => [
 beforeEach(() => vi.stubGlobal("Path2D", class {}));
 afterEach(() => vi.unstubAllGlobals());
 
-describe("splitter art (a placeholder: what the final art is drawn from)", () => {
-  it("draws four different turns", () => {
-    const drawn = [0, 1, 2, 3].map((rot) => recorded((c) => drawSplitter(c, rot)));
-    for (const d of drawn) expect(d.length).toBeGreaterThan(100);
-    expect(new Set(drawn).size).toBe(4);
+describe("splitter art", () => {
+  it("draws four different turns, each bay different from its neighbour", () => {
+    for (const lane of [0, 1]) {
+      const drawn = [0, 1, 2, 3].map((rot) => recorded((c) => drawSplitterBay(c, rot, lane)));
+      for (const d of drawn) expect(d.length).toBeGreaterThan(100);
+      expect(new Set(drawn).size).toBe(4);
+    }
+    for (const rot of [0, 1, 2, 3]) {
+      expect(recorded((c) => drawSplitterBay(c, rot, 0))).not.toBe(
+        recorded((c) => drawSplitterBay(c, rot, 1)),
+      );
+    }
+  });
+
+  it("the inside and the shadow draw, and differ with the turn", () => {
+    const inner = [0, 1, 2, 3].map((rot) => recorded((c) => drawSplitterInner(c, rot)));
+    expect(new Set(inner).size).toBeGreaterThanOrEqual(2);
+    const shadow = [0, 1, 2, 3].map((rot) => recorded((c) => drawSplitterShadow(c, rot)));
+    expect(new Set(shadow).size).toBe(4);
+  });
+
+  it("each item leaves by the lane the rules give it: alternating, or the one lane that leads on", () => {
+    expect(exitLanes(2, 0, [true, true], 0)).toEqual([0, 1]);
+    expect(exitLanes(2, 1, [true, true], 1)).toEqual([1, 0]);
+    expect(exitLanes(2, 0, [true, true], 1)).toEqual([1, 0]); // the front one fell back to lane 1
+    expect(exitLanes(2, 0, [false, true], 1)).toEqual([1, 1]);
+    expect(exitLanes(2, 1, [true, false], -1)).toEqual([0, 0]);
+    expect(exitLanes(2, 0, [false, false], -1)).toEqual([0, 1]);
+    expect(exitLanes(0, 0, [true, true], 0)).toEqual([]);
+  });
+
+  it("an item is drawn in its own lane: the lane it came in by at the back, the one it leaves by at the front", () => {
+    const [a] = insideItems([["coal", 0]], [{ from: 0, to: 1 }]);
+    expect(a?.lane).toBe(0);
+    const [b] = insideItems([["coal", NODE_TICKS]], [{ from: 0, to: 1 }]);
+    expect(b?.lane).toBe(1);
+    const [m] = insideItems([["coal", NODE_TICKS / 2]], [{ from: 0, to: 1 }]);
+    expect(m?.lane).toBeCloseTo(0.5, 5);
+  });
+
+  it("when the front item leaves, the next one stays in its lane", () => {
+    const lanes = [
+      { from: 0, to: 0 },
+      { from: 1, to: 1 },
+    ];
+    const both = insideItems(
+      [
+        ["coal", 2],
+        ["stone", 1],
+      ],
+      lanes,
+    );
+    const after = insideItems([["stone", 1]], [lanes[1] as (typeof lanes)[number]]);
+    expect(after[0]?.lane).toBe(both[1]?.lane);
+    expect(after[0]?.lane).toBe(1);
+  });
+
+  it("the spot of an item is on its lane's tile, and moves along the flow", () => {
+    // rot 0 faces +x, lane 1 is the tile at dy 1
+    const back = insideSpot(0, { lane: 1, progress: 0 });
+    const front = insideSpot(0, { lane: 1, progress: 1 });
+    expect(back).toEqual({ x: 0, y: 1.5 });
+    expect(front).toEqual({ x: 1, y: 1.5 });
+    // rot 1 faces +y, lane 1 is the tile at dx -1
+    expect(insideSpot(1, { lane: 1, progress: 0.5 })).toEqual({ x: -0.5, y: 0.5 });
+    // between the lanes it is half way across
+    expect(insideSpot(0, { lane: 0.5, progress: 0.5 })).toEqual({ x: 0.5, y: 1 });
   });
 
   it("the layout names the two tiles and, per lane, the tile it takes from and gives to", () => {
@@ -85,8 +155,8 @@ describe("splitter art (a placeholder: what the final art is drawn from)", () =>
         ["stone", NODE_TICKS / 2],
       ]),
     ).toEqual([
-      { item: "coal", lane: 0, progress: 1 },
-      { item: "stone", lane: 1, progress: 0.5 },
+      { item: "coal", from: 0, to: 0, lane: 0, progress: 1 },
+      { item: "stone", from: 1, to: 1, lane: 1, progress: 0.5 },
     ]);
     expect(insideItems([["coal", -3]])[0]?.progress).toBe(0); // never behind its back edge
   });

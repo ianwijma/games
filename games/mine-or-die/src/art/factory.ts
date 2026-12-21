@@ -69,7 +69,7 @@ function rotR(r: Rect, k: number): Rect {
 const pl = (c: Ctx, pts: readonly Pt[], fill: string): void => poly(c, pts, { ...OL, fill });
 
 /** What a tall thing throws on the ground: `E.shadow`, one path so the copies do not darken. */
-function drawShadow(c: Ctx, x: number, y: number, w: number, d: number, h: number): void {
+export function drawShadow(c: Ctx, x: number, y: number, w: number, d: number, h: number): void {
   const fp = [P(x, y), P(x + w, y), P(x + w, y + d), P(x, y + d)];
   const sx = h * 0.96;
   const sy = h * 0.45;

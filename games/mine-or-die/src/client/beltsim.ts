@@ -12,7 +12,16 @@
  *
  * Pure: no timers, no canvas. The caller gives it the frame time.
  */
-import { type BeltGraph, type BeltQueue, capOf, gapOf, linkBelts, stepBelts } from "../beltflow";
+import { exitLanes } from "../art/pieces";
+import {
+  type BeltGraph,
+  type BeltQueue,
+  capOf,
+  chosenOut,
+  gapOf,
+  linkBelts,
+  stepBelts,
+} from "../beltflow";
 import { chunkOrder } from "../factory";
 import type { ItemId } from "../items";
 import { KINDS } from "../kinds";
@@ -76,6 +85,10 @@ export class BeltSim {
   /** Ticks an item is drawn behind where it is, at the start and the end of the last step. */
   private readonly lag = new WeakMap<object, [number, number]>();
   private readonly merged: Entry[] = [];
+  /** The lane (input port) each item inside a splitter came in by, kept as long as it is inside. */
+  private readonly entryLane = new WeakMap<object, number>();
+  /** The graph's link of each tile, to ask it where a splitter's items will leave. */
+  private readonly linkOf = new Map<object, number>();
   /** How far (0 to 1) the frame clock is into the next step. */
   frac = 0;
 
@@ -97,6 +110,41 @@ export class BeltSim {
   /** The items of the tile at `k`, `i`, front first, or undefined when nothing is known. */
   tile(k: string, i: number): BeltQueue | undefined {
     return this.tiles.get(`${k}:${i}`)?.q;
+  }
+
+  /**
+   * The lane of each item inside the splitter at `k`, `i` (front first): the input it came in by and
+   * the output it will leave by. An item keeps its `from` for as long as it is inside, so when the
+   * front one leaves the next one stays in its lane. `to` follows the splitter's turn and which
+   * outputs lead anywhere, as the rules pick them (the item is hidden between the two).
+   */
+  lanes(k: string, i: number): { from: number; to: number }[] {
+    const t = this.tiles.get(`${k}:${i}`);
+    const n = t ? this.linkOf.get(t) : undefined;
+    const link = n === undefined ? undefined : this.graph.links[n];
+    if (!t || !link) return [];
+    const ports = Math.max(1, link.feeders.length);
+    // an item the copy did not see come in (the host's picture): the lane the other one leaves free
+    const taken = new Set<number>();
+    for (const e of t.q) {
+      const lane = this.entryLane.get(e);
+      if (lane !== undefined) taken.add(lane);
+    }
+    for (let s = t.q.length - 1; s >= 0; s--) {
+      const e = t.q[s] as Entry;
+      if (this.entryLane.has(e)) continue;
+      let lane = ((t.ri ?? 0) + ports - 1) % ports;
+      for (let p = 0; p < ports; p++) if (!taken.has(p)) lane = p;
+      this.entryLane.set(e, lane);
+      taken.add(lane);
+    }
+    const to = exitLanes(
+      t.q.length,
+      t.r ?? 0,
+      link.outs.map((o) => o !== undefined),
+      chosenOut(this.graph.links, n as number),
+    );
+    return t.q.map((e, s) => ({ from: this.entryLane.get(e) as number, to: to[s] as number }));
   }
 
   /** Where the item is drawn, in ticks along its tile; below 0 when it just came from the tile behind. */
@@ -221,6 +269,16 @@ export class BeltSim {
       t.front = t.q[0];
     }
     stepBelts(this.graph, () => undefined); // the pit takes what reaches it
+    // A splitter takes at most one item a step, at the back of its queue, by the input the rules
+    // just used; the turn `ri` has moved on past it.
+    for (const l of this.graph.links) {
+      if (l.kind !== "splitter") continue;
+      const last = l.q[l.q.length - 1];
+      if (last && !this.entryLane.has(last)) {
+        const ports = Math.max(1, l.feeders.length);
+        this.entryLane.set(last, ((l.tile.ri ?? 0) + ports - 1) % ports);
+      }
+    }
     for (const t of this.tiles.values()) {
       if (t.front && t.q[0] !== t.front) t.gone.push([t.front[0], this.stepNo]);
       while (t.gone.length > 0 && this.stepNo - (t.gone[0] as [ItemId, number])[1] > LATE) {
@@ -269,5 +327,9 @@ export class BeltSim {
     this.tiles.clear();
     for (const [id, tile] of next) this.tiles.set(id, tile);
     this.graph = linkBelts(sites, world.settings.side, (x, y) => isPit(world, x, y));
+    this.linkOf.clear();
+    this.graph.links.forEach((l, n) => {
+      this.linkOf.set(l.tile, n);
+    });
   }
 }

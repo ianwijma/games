@@ -360,6 +360,61 @@ describe("belt simulation", () => {
       expect(rig.splitAt(X0 + 1, Y)?.q).toHaveLength(2);
     });
 
+    it("an item keeps the lane it came in by while it is inside, even when the one ahead leaves", () => {
+      const rig = createRig(1);
+      rig.put("splitter", X0 + 1, Y, 0);
+      for (const dy of [0, 1]) {
+        rig.put("belt", X0, Y + dy, 0);
+        rig.put("belt", X0 + 2, Y + dy, 0);
+      }
+      rig.fill(X0, Y, [["coal", 4]], 14);
+      rig.fill(X0, Y + 1, [["stone", 4]], 14);
+      const sim = new BeltSim();
+      sim.advance(0, rig.state);
+      const at = locate(X0 + 1, Y);
+      const lane = new Map<object, number>();
+      const froms = new Set<number>();
+      let leftWithOneBehind = 0;
+      for (let tick = 1; tick <= 120; tick++) {
+        rig.step();
+        sim.advance(tick * STEP_MS + 0.5, rig.state);
+        const q = sim.tile(at.key, at.index) ?? [];
+        const lanes = sim.lanes(at.key, at.index);
+        expect(lanes).toHaveLength(q.length);
+        q.forEach((e, n) => {
+          const from = (lanes[n] as { from: number }).from;
+          const known = lane.get(e);
+          if (known !== undefined) expect(from, `tick ${tick}`).toBe(known);
+          lane.set(e, from);
+          froms.add(from);
+        });
+        if (q.length === 1 && lane.size > 1) leftWithOneBehind++;
+      }
+      expect([...froms].sort()).toEqual([0, 1]);
+      expect(leftWithOneBehind).toBeGreaterThan(0);
+    });
+
+    it("the outputs the items leave by follow the connected outputs", () => {
+      const rig = createRig(1);
+      rig.put("splitter", X0 + 1, Y, 0);
+      rig.put("belt", X0, Y, 0);
+      rig.put("belt", X0 + 2, Y + 1, 0); // only the second output leads anywhere
+      rig.fill(X0, Y, [["coal", 4]], 14);
+      const sim = new BeltSim();
+      sim.advance(0, rig.state);
+      const at = locate(X0 + 1, Y);
+      let seen = 0;
+      for (let tick = 1; tick <= 60; tick++) {
+        rig.step();
+        sim.advance(tick * STEP_MS + 0.5, rig.state);
+        for (const l of sim.lanes(at.key, at.index)) {
+          expect(l.to).toBe(1);
+          seen++;
+        }
+      }
+      expect(seen).toBeGreaterThan(0);
+    });
+
     it("a `belt` event gives the copy the host's splitter turns, so both go on the same way", () => {
       const rig = createRig(1);
       rig.put("splitter", X0 + 1, Y, 0);

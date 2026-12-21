@@ -21,7 +21,7 @@ import {
 } from "./factory";
 import { drawFigure, POSE_COUNT } from "./figure";
 import { drawItem } from "./icons";
-import { drawSplitter } from "./pieces";
+import { drawSplitterBay, drawSplitterInner, drawSplitterShadow } from "./pieces";
 import {
   drawGround,
   drawRockCap,
@@ -100,10 +100,15 @@ export interface Sprites {
   /** An item in an arm's hand (no plate under it), anchored on its foot. */
   heldItem(item: ItemId): Sprite | null;
   /**
-   * A splitter for a `rot` 0..3, flat on its two tiles, anchored on the north corner of its anchor
-   * tile (the sprite is 120 x 80 so it reaches the second lane in every turn).
+   * One bay of a splitter for a `rot` 0..3: `lane` 0 is the anchor's tile, 1 the second. A bay stands
+   * on one tile and is anchored on that tile's north corner, so it sorts like a 1 x 1 building; the
+   * openings are cut out of it.
    */
-  splitter(rot: number): Sprite | null;
+  splitter(rot: number, lane: number): Sprite | null;
+  /** The dark inside seen through a bay's openings, anchored like the bay; drawn under the items inside. */
+  splitterInner(rot: number): Sprite | null;
+  /** The splitter's shadow over both tiles, anchored on the anchor tile's north corner. */
+  splitterShadow(rot: number): Sprite | null;
   /**
    * An arm for a `rot` 0..3 at `frame` 0..`ARM_FRAMES` of its swing (0 idle at the back, half way
    * waiting at the front), anchored on its tile's north corner. The item in its hand is not in it.
@@ -309,10 +314,23 @@ export function createSprites(devicePixelRatio = 1): Sprites {
           drawItem(c, item);
         }),
       ),
-    splitter: (rot) => {
+    splitter: (rot, lane) => {
       const k = ((rot % 4) + 4) % 4;
-      return cached(`splitter:${k}`, () =>
-        makeSprite(120, 80, 60, 30, scale, (c) => drawSplitter(c, k)),
+      const l = lane === 0 ? 0 : 1;
+      return cached(`splitter:${k}:${l}`, () =>
+        makeSprite(64, 72, 32, 42, scale, (c) => drawSplitterBay(c, k, l)),
+      );
+    },
+    splitterInner: (rot) => {
+      const k = ((rot % 4) + 4) % 4;
+      return cached(`splitter-inner:${k}`, () =>
+        makeSprite(64, 72, 32, 42, scale, (c) => drawSplitterInner(c, k)),
+      );
+    },
+    splitterShadow: (rot) => {
+      const k = ((rot % 4) + 4) % 4;
+      return cached(`splitter-shadow:${k}`, () =>
+        makeSprite(150, 74, 60, 18, scale, (c) => drawSplitterShadow(c, k)),
       );
     },
     arm: (rot, frame) => {

@@ -10,7 +10,7 @@ import { ARM_FRAMES, armCycle, armFrame, armHand } from "../art/arm";
 import { H } from "../art/draw";
 import { beltPoint, CHEST_TOP } from "../art/factory";
 import { POSE_FRAMES, POSE_IDLE, swingPose, walkPose } from "../art/figure";
-import { insideItems, type SplitterLane, splitterLayout } from "../art/pieces";
+import { ITEM_Z, insideItems, insideSpot, splitterLayout } from "../art/pieces";
 import { BELT_FRAMES, type Sprite, type Sprites, type TreeKind } from "../art/sprites";
 import {
   GROUND_BACK,
@@ -304,9 +304,23 @@ function drawGhost(
         : g.kind === "belt"
           ? [sprites.beltBase(g.rot, g.from), sprites.beltTop(g.rot, g.from, frame)]
           : g.kind === "splitter"
-            ? [sprites.splitter(g.rot)]
+            ? []
             : [sprites.arm(g.rot, 0)];
   for (const s of parts) if (s) putSprite(c, s, a.x, a.y, view.zoom);
+  if (g.kind === "splitter") {
+    // Both bays, each on its own tile, the one behind first.
+    const bays = splitterLayout(g.rot).lanes.map((lane, i) => ({
+      x: g.x + lane.tile.dx,
+      y: g.y + lane.tile.dy,
+      i,
+    }));
+    bays.sort((p, q) => p.x + p.y - (q.x + q.y));
+    for (const bay of bays) {
+      const s = sprites.splitter(g.rot, bay.i);
+      const at = toScreen(view, bay.x, bay.y);
+      if (s) putSprite(c, s, at.x, at.y, view.zoom);
+    }
+  }
   c.globalAlpha = 1;
   if (g.kind === "arm" && g.ok !== null) drawArmArrow(c, view, g);
   if (g.kind === "mine" && g.ore) drawOreTag(c, view, sprites, g.x + 1, g.y + 1, g.ore);
@@ -631,8 +645,43 @@ export function createRenderer(canvas: HTMLCanvasElement, sprites: Sprites): Ren
         ) {
           continue;
         }
+        const shadow = sprites.splitterShadow(b.rot);
+        if (c && shadow) put(c, shadow, at.x, at.y, z);
         const { key, index } = locate(b.x, b.y);
         nodes.push({ x: b.x, y: b.y, k: key, i: index, rot: b.rot });
+        // One bay per lane tile, each sorted like a 1 x 1 building on its own tile; what the
+        // openings show (the dark inside, then the items) is drawn under the bays.
+        const layout = splitterLayout(b.rot);
+        const depth = layout.lanes.map((lane) => b.x + lane.tile.dx + b.y + lane.tile.dy + 1);
+        const under = Math.min(...depth);
+        layout.lanes.forEach((lane, n) => {
+          const bx = b.x + lane.tile.dx;
+          const by = b.y + lane.tile.dy;
+          add(
+            "item",
+            under - 0.02,
+            0,
+            bx,
+            sprites.splitterInner(b.rot),
+            toScreen(view, bx, by),
+            z,
+            false,
+            bx,
+            by,
+          );
+          add(
+            "splitter",
+            depth[n] as number,
+            1,
+            bx,
+            sprites.splitter(b.rot, n),
+            toScreen(view, bx, by),
+            z,
+            true,
+            bx,
+            by,
+          );
+        });
         continue;
       }
       if (b.kind === "chest") {
@@ -719,34 +768,33 @@ export function createRenderer(canvas: HTMLCanvasElement, sprites: Sprites): Ren
           put(c, s, at.x, at.y, z);
         }
       }
-      // Splitters lie flat like the belts, over their ends.
-      for (const t of nodes) {
-        const s = sprites.splitter(t.rot);
-        if (s) {
-          const at = toScreen(view, t.x, t.y);
-          put(c, s, at.x, at.y, z);
-        }
-      }
     }
     // Every item of every belt, where the simulation has it between two steps (it glides at the
     // belt's speed); on a turn it follows the belt's arc.
     const sim = extras.pictures.belts;
-    // A splitter holds up to two items, drawn in their lane at how far along the splitter they are.
+    // A splitter holds up to two items, each in the lane it really is in and how far along the
+    // splitter it is. They ride under the bays, so the housing hides them except in its openings.
     for (const t of nodes) {
       const q = sim.tile(t.k, t.i);
       if (!q) continue;
       const layout = splitterLayout(t.rot);
-      for (const e of insideItems(q.map((x) => [x[0], sim.drawPos(x)] as const))) {
-        const lane = layout.lanes[e.lane] as SplitterLane;
-        const px = t.x + lane.tile.dx + 0.5 + layout.flow[0] * (e.progress - 0.5);
-        const py = t.y + lane.tile.dy + 0.5 + layout.flow[1] * (e.progress - 0.5);
+      const under =
+        Math.min(...layout.lanes.map((l) => t.x + l.tile.dx + t.y + l.tile.dy + 1)) - 0.01;
+      const inside = insideItems(
+        q.map((x) => [x[0], sim.drawPos(x)] as const),
+        sim.lanes(t.k, t.i),
+      );
+      for (const e of inside) {
+        const spot = insideSpot(t.rot, e);
+        const px = t.x + spot.x;
+        const py = t.y + spot.y;
         add(
           "item",
-          px + py,
-          1,
+          under,
+          0,
           px,
           sprites.beltItem(e.item),
-          toScreen(view, px, py, 6),
+          toScreen(view, px, py, ITEM_Z),
           z,
           false,
           t.x,
