@@ -273,42 +273,40 @@ Each cheat: group, id, what it does, then the chat note.
   samples or reports. They are drawn like players with their name, in colours after the seats;
   hosts' `bodies` and `predict` both use seats then bots, in snapshot order.
 
-## Splitter and combiner (d204 to d206)
+## Splitter, 1x2 (d214, d215)
 
-Release content, not a cheat. Built on the belt model as 1B leaves it (items moving at player
-carry speed, smooth drawing, chest, the hold options menu). Overrides "No splitters in the first
-version" in `recipes.md`.
+Release content, not a cheat. One building does both jobs: it replaces the 1x1 splitter and the
+combiner of d204 and d205 and the tier 2 plan of d206 (d214). Built on 1B's belt model (items
+with positions at `beltTilesPerSec`, the client belt sim, chest, the hold options menu).
+Overrides "No splitters in the first version" in `recipes.md`. The idea is the genre's 1x2 belt
+splitter, with its own name and art.
 
-- `splitter`: 1x1. Input: back. Outputs: left, right (in turn). Arrow on top points to the
-  input side (back).
-- `combiner`: 1x1. Inputs: left, right (in turn). Output: front. Arrow on top points to the
-  output (front).
-
-- Sides: `front` is `DIRS[rot]` (the building's `rot` is its flow direction, as for a belt),
-  `back` the opposite, `left` and `right` exactly as the belt code's left and right feeders
-  (`factory.ts`, `(x+dy, y-dx)` and its mirror). The splitter's arrow therefore points to `back`.
-- One table in the rules: `KINDS: Record<BuildingKind, { size, blocks, ins: Side[], outs: Side[],
-  holds }>`. `size` and `blocks` replace every `kind === "mine"` and "not a belt is 2x2" test
-  (`footprint`, `collect`, `isBlocked`, `buildingAt`, `pruneChunk`, `remove`, `BUILDING_ITEMS`,
-  `limit.ts`). Tier 2 later is a new row: splitter3 `outs: [left, front, right]`, combiner3
-  `ins: [left, back, right]`. No other code names a side.
-- Each holds at most one item (`delta.split`, keyed by tile index like `delta.belt`, numeric
-  fields: `i` item or absent, `t` ticks since it arrived, `n` turn index) and lets it go after
-  the same ticks per item as a belt tile.
-- Splitter: takes an item only through its input side. When its item may move it tries
-  `outs[n]`; blocked, it tries the other; on a move `n` becomes the port after the one used.
-  Both blocked: it keeps the item and takes no new one, so the input belt backs up.
-- Combiner: when empty it takes from `ins[n]` if an item is ready there, else from the other
-  input; `n` becomes the port after the one used. Both inputs full: the output alternates left,
-  right, left, right exactly; one input empty: the other flows at full rate.
-- Who may feed an input side: a belt whose front faces it, a mine whose output tile it is (the
-  mine pushes from the side opposite its `rot`), an arm, another splitter or combiner output. A
-  source facing a side that is not an input holds its item.
-- Where an output may go: a belt, entering from the belt's back, left or right (never its front:
-  refused, the item waits); the pit; the input side of another splitter or combiner. Not a chest
-  or any inventory (d208): blocked.
-- They are walkable and do not carry players (belts do). Movement and prediction treat them like
-  open ground.
+- Shape: 1 tile deep, 2 tiles wide, four turns. `rot` is the flow direction (`front` is
+  `DIRS[rot]`, as for a belt). The long sides are the back and the front. Each of its two tiles
+  is a lane: the tile behind a lane is that lane's input, the tile in front its output. Nothing
+  enters or leaves through the short ends. The footprint is the anchor tile plus the tile to its
+  right when facing `front` (as the belt code names right).
+- Behaviour: items from either input are spread turn about over both outputs.
+  - One input belt: split 50/50 to both outputs.
+  - Two input belts: they share both outputs; with only one output connected, the two inputs
+    merge into it fairly, turn about.
+  - One output blocked: everything goes to the other. Both blocked: it fills, takes no more, and
+    the input belts back up behind it.
+  - Inputs are taken turn about (index `ri`), outputs are given turn about (index `ro`); each
+    index moves on to the lane after the one used, so neither side starves.
+- Inside: up to two items (one per lane slot), each released after `NODE_TICKS` like a belt
+  node, so two full inputs into two outputs keep full belt speed on both. One record per
+  splitter in the chunk delta, keyed by its anchor tile, numeric fields only.
+- Data-driven: the `KINDS` row holds the size, lanes and their in and out tiles, so input
+  priority, output priority and an item filter (as the genre's splitter panel shows) can be
+  added later as fields on the record and the row. Not in this change.
+- Who may feed an input: a belt whose front faces it, a mine whose output tile it is, an arm,
+  another splitter's output. A source facing a short end holds its item.
+- Where an output may go: a belt (entering from its back, left or right, never its front), the
+  pit, another splitter's input. Not a chest or any inventory (d208): that output counts as
+  blocked.
+- Walkable, carries no players. Movement and prediction treat it like open ground.
+- The page's belt sim steps it with the same code as the host, so host and page agree.
 
 ### Factory step order (one owner per transfer)
 
@@ -317,28 +315,27 @@ receiver, so an item never moves twice in a tick. Per tick, in this order, each 
 order then tile index:
 
 1. Mines advance their timers and offer their item.
-2. Belts pull (from feeders as today, now also from a splitter or combiner output facing them,
-   and from a mine). Within a belt, feeders are tried starting after the one used last
-   (round-robin index on the belt tile), so no feeder starves forever.
-3. Splitters and combiners pull into their empty slot from their input sides (the combiner by
-   `n`).
-4. Arms: grab (when idle at the back) and drop (when at the front).
+2. Arms: grab (when idle at the back) and offer (when at the front), before the belt graph, so
+   an item never moves twice in a tick.
+3. Belts pull (from feeders as today, now also from a splitter output facing them, a mine and
+   an arm). Within a belt, feeders are tried starting after the one used last (round-robin
+   index on the belt tile), so no feeder starves forever.
+4. Splitters pull into their free slots from their two inputs (by `ri`).
 
 An item moved in a phase is not looked at again in that tick. The same layout across a chunk
 border, and after save and restore, gives the same result.
 
-### Splitter and combiner: building, art
+### Splitter: building, art
 
-- Crafted by hand, placed, turned (four turns) and removed like a belt. Removing gives the
-  building item plus the item inside, all or nothing (the 1B rule: refused "No room" when it does
-  not fit). "Grab all items" in the hold menu applies when one holds an item.
-- Pictures and events: the same throttled picture event as a belt tile (item inside, moving or
-  backed up).
-- Art: "Furnace Night" style (`mockups/g1.js`, `w4.js`, `g1-buildings.webp`), drawn like the
-  belt, four turns each. A bold arrow on the top, readable at phone zoom 1: splitter toward its
-  input, combiner toward its output, plus small side notches on the output sides (splitter) and
-  input sides (combiner).
-- Cheats: `give` covers both items; `free` covers placing them.
+- Crafted by hand (4 plank, 4 gear, 2 iron plate, 2 s), placed, turned (four turns) and removed
+  like other buildings. The placing ghost covers both tiles; the refusal check covers both. The
+  carets show two orange inputs on the back and two green outputs on the front. Removing gives
+  the building plus the items inside, all or nothing ("Make room first."). "Grab all items"
+  applies while it holds items.
+- Art: "Furnace Night" style (`mockups/g1.js`, `w4.js`, `g1-buildings.webp`), four turns. Clear
+  front and back: chevrons on its top pointing from back to front, one per lane, and the input
+  and output openings visible on the long sides. Items inside drawn like belt items.
+- Cheats: `give` and `free` cover it.
 
 ## Arm and inventory intake (d207, d208)
 
