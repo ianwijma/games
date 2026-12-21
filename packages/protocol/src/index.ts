@@ -30,6 +30,27 @@ export type RoomMode = "turn" | "realtime";
  * and watches the host's commits during `playing`.
  */
 export type RealtimePhase = "lobby" | "playing" | "ended";
+
+/**
+ * A fixed-owner room (`create { fixedOwner }`): the creator is the only host, and the relay closes
+ * the room when the owner stays away longer than `waitMs`.
+ * `away` (commit): the owner's page is hidden or going away, start the wait.
+ * `ready` (commit): the owner's page has a playable head again, end the wait.
+ */
+export type OwnerMark = "away" | "ready";
+
+/** The owner state of a fixed-owner room, as seen by every seat. */
+export interface OwnerInfo {
+  /** The seat that created the room. Never changes. */
+  creator: PeerId;
+  /** Length of the next wait, ms. */
+  waitMs: number;
+  /** Relay-clock time at which the room closes; null unless the owner is gone (waiting). */
+  deadline: number | null;
+  /** The owner's visible page is back as host but has no playable head yet. No countdown. */
+  loading: boolean;
+}
+
 /**
  * `reliable`: ordered, never dropped.
  * `volatile`: latest-wins. The relay may drop a volatile message when the
@@ -61,6 +82,10 @@ export interface RoomInfo {
   locked: boolean;
   maxPeers: number;
   peers: PeerInfo[];
+  /** Only in a fixed-owner room (`create { fixedOwner }`). */
+  fixedOwner?: OwnerInfo;
+  /** Only in a room created with `lateJoin`: the room stays open until the round has ended. */
+  lateJoin?: true;
 }
 
 export interface Checkpoint {
@@ -94,6 +119,10 @@ export type ClientMessage =
       gameVersion: number;
       mode: RoomMode;
       maxPeers?: number;
+      /** The creator is the only host; the room closes when it is away for longer than `waitMs`. */
+      fixedOwner?: { waitMs: number };
+      /** Real-time rooms only: the room is locked once the round has ended, not when it starts. */
+      lateJoin?: true;
     } & JoinOptions)
   /** First message on a connection: join a room by invite code. */
   | ({ t: "join"; v: number; code: RoomCode; game: string; gameVersion: number } & JoinOptions)
@@ -114,6 +143,8 @@ export type ClientMessage =
       state: Json;
       out: Outgoing[];
       realtimePhase?: RealtimePhase;
+      /** Fixed-owner rooms only (ignored elsewhere): see `OwnerMark`. */
+      owner?: OwnerMark;
     }
   /**
    * Host only. Ask the relay to send `alarm` to whoever is host at time `at`
@@ -122,7 +153,16 @@ export type ClientMessage =
    */
   | { t: "alarm"; epoch: number; id: string; at: number | null }
   /** Host only. */
-  | { t: "room"; epoch: number; locked?: boolean; maxPeers?: number }
+  | {
+      t: "room";
+      epoch: number;
+      locked?: boolean;
+      maxPeers?: number;
+      /** Fixed-owner rooms only (ignored elsewhere): length of the next wait. */
+      ownerWaitMs?: number;
+      /** Fixed-owner rooms only: the owner's visible page is back as host (ends the countdown). */
+      ownerBack?: true;
+    }
   /** Host only. Removes the peer's seat and invalidates its token. */
   | { t: "kick"; epoch: number; peer: PeerId; reason?: string }
   /** Host only. Give up the host role (e.g. tab going to the background). */
@@ -158,9 +198,10 @@ export type ByeReason = "kicked" | "left" | "replaced" | "room-closed" | "error"
 /**
  * Why a room was closed. `"update"`: the relay is being replaced by a newer
  * version (see `drain`). Optional, so a client that does not know it shows a
- * plain "room closed".
+ * plain "room closed". `"owner-gone"`: the owner of a fixed-owner room did not come back in
+ * time. `"owner-left"`: the owner left for good. Both come with `reason: "room-closed"`.
  */
-export type ByeWhy = "update";
+export type ByeWhy = "update" | "owner-gone" | "owner-left";
 
 export type ServerMessage =
   /**
@@ -177,6 +218,14 @@ export type ServerMessage =
    * it, so it needs no `PROTOCOL_VERSION` change.
    */
   | { t: "drain"; at: number | null }
+  /**
+   * The owner state of a fixed-owner room changed. Sent to every connected seat, and always before
+   * the `host` messages of the same change. `deadline` is the relay-clock time at which the room
+   * closes (the owner is gone); null while the owner is present or loading. `loading`: the owner's
+   * page is back but has no playable head yet. `waitMs` is the length of the next wait. Clients
+   * that do not know this message ignore it.
+   */
+  | { t: "owner"; deadline: number | null; loading: boolean; waitMs: number }
   | { t: "peer"; ev: PeerEvent; peer: PeerInfo }
   /**
    * Sent to everyone on every host change. The peer that became host also gets
@@ -217,6 +266,9 @@ export const LIMITS = {
   maxMetaBytes: 1024,
   /** Nesting depth of a message. Deeper JSON can overflow the stack when re-encoded. */
   maxDepth: 64,
+  /** Range of a fixed-owner room's `waitMs` (create and `room { ownerWaitMs }`). */
+  ownerWaitMinMs: 10_000,
+  ownerWaitMaxMs: 3_600_000,
 } as const;
 
 /** Relay pings each socket this often; proxies drop idle sockets after ~60s. */

@@ -1,7 +1,7 @@
 import type { ClientMessage, ServerMessage } from "@games/protocol";
 import { CODE_ALPHABET, CODE_LENGTH, LIMITS, PROTOCOL_VERSION } from "@games/protocol";
 import { describe, expect, it } from "vitest";
-import { createFakeClock } from "./clock";
+import { type Clock, createFakeClock } from "./clock";
 import { type Connection, Hub, type HubOptions, type Session, WATCHDOG_MS } from "./hub";
 
 class FakeConn implements Connection {
@@ -1387,4 +1387,604 @@ describe("2A design repro", () => {
   });
 
   // 1c is covered: snapshot.test.ts, "drops rooms that expired during downtime and counts them".
+});
+
+describe("2A fixed owner", () => {
+  const WAIT = 60_000;
+  const MIN = 60_000;
+  const fx = { mode: "realtime", fixedOwner: { waitMs: WAIT } };
+  let nextSeq = 1;
+
+  const commit = (c: Client, extra: Record<string, unknown> = {}) =>
+    c.send({ t: "commit", epoch: epochOf(c), seq: nextSeq++, state: nextSeq, out: [], ...extra });
+  const roomMsg = (c: Client, extra: Record<string, unknown>) =>
+    c.send({ t: "room", epoch: epochOf(c), ...extra });
+  /** The owner's page comes back on a new socket (the old one may still be attached). */
+  const back = (hub: Hub, c: Client) => {
+    const r = client(hub);
+    r.send({ t: "resume", v: PROTOCOL_VERSION, code: c.code, token: c.token });
+    learn(r);
+    return r;
+  };
+  const owners = (c: Client) => c.conn.of("owner");
+  const lastOwner = (c: Client) => owners(c).at(-1);
+  const byeOf = (c: Client) => c.conn.of("bye").at(-1);
+  const kinds = (c: Client) => c.conn.sent.map((m) => m.t);
+  const away = (deadline: number, waitMs = WAIT) => ({
+    t: "owner",
+    deadline,
+    loading: false,
+    waitMs,
+  });
+  const loadingMsg = { t: "owner", deadline: null, loading: true, waitMs: WAIT };
+  const presentMsg = { t: "owner", deadline: null, loading: false, waitMs: WAIT };
+
+  /** A fixed-owner real-time room: the owner, `guests` guests, optionally already playing. */
+  function scene(guests = 1, play = false, extra: Record<string, unknown> = {}) {
+    const { hub, clock } = setup();
+    const owner = create(hub, { ...fx, ...extra }, "owner");
+    const gs: Client[] = [];
+    for (let i = 0; i < guests; i++) {
+      clock.advance(10);
+      gs.push(join(hub, owner.code, `g${i}`));
+    }
+    if (play) commit(owner, { realtimePhase: "playing" });
+    return { hub, clock, owner, gs, g: gs[0] as Client };
+  }
+
+  /** Playing; the owner dropped, came back at +5 s and sent `ownerBack`: Loading. */
+  function loading() {
+    const s = scene(1, true);
+    s.owner.session.disconnected();
+    s.clock.advance(5000);
+    const o2 = back(s.hub, s.owner);
+    roomMsg(o2, { ownerBack: true });
+    return { ...s, o2 };
+  }
+
+  /** A hub whose clock can jump past a deadline without running any timer. */
+  function skewed() {
+    const fake = createFakeClock();
+    let skew = 0;
+    const clock: Clock = {
+      now: () => fake.now() + skew,
+      setTimer: (fn, ms) => fake.setTimer(fn, ms),
+      clearTimer: (handle) => fake.clearTimer(handle),
+    };
+    const hub = new Hub({ clock });
+    const owner = create(hub, fx, "owner");
+    const g = join(hub, owner.code, "g");
+    commit(owner, { realtimePhase: "playing" });
+    const jump = (ms: number) => {
+      skew += ms;
+    };
+    return { hub, clock, owner, g, jump };
+  }
+
+  describe("creator binding and create validation", () => {
+    it("the welcome carries the owner state; only the creator can be host", () => {
+      const { hub } = setup();
+      const owner = create(hub, { ...fx, canHost: false }, "owner");
+      const g = join(hub, owner.code, "guest", { canHost: true });
+      const state = { creator: owner.id, waitMs: WAIT, deadline: null, loading: false };
+      expect(owner.conn.of("welcome")[0]?.room.fixedOwner).toEqual(state);
+      const gw = g.conn.of("welcome")[0];
+      expect(gw?.room.fixedOwner).toEqual(state);
+      expect(gw?.room.peers.map((p) => [p.id, p.canHost])).toEqual([
+        [owner.id, true],
+        [g.id, false],
+      ]);
+      expect(owner.conn.of("host")[0]).toMatchObject({ hostId: owner.id, epoch: 1 });
+      expect(owners(owner)).toHaveLength(0);
+      expect(hub.snapshot().rooms[0]?.seats.map((s) => s.info.canHost)).toEqual([true, false]);
+    });
+
+    it("refuses a bad fixedOwner, and lateJoin on a turn room, at create", () => {
+      const { hub } = setup();
+      const bad = [
+        { fixedOwner: { waitMs: 9_999 } },
+        { fixedOwner: { waitMs: 3_600_001 } },
+        { fixedOwner: { waitMs: "x" } },
+        { fixedOwner: 5 },
+        { mode: "turn", lateJoin: true },
+      ];
+      for (const extra of bad) {
+        const c = create(hub, extra);
+        expect(err(c)).toBe("bad-message");
+        expect(c.conn.closed).toBe(true);
+      }
+      expect(hub.stats().rooms).toBe(0);
+    });
+
+    it("a room without fixedOwner ignores the owner fields and still hands over", () => {
+      const { hub, clock } = setup();
+      const h = create(hub, { mode: "realtime" });
+      const g = join(hub, h.code, "g");
+      expect(h.conn.of("welcome")[0]?.room).not.toHaveProperty("fixedOwner");
+      expect(h.conn.of("welcome")[0]?.room).not.toHaveProperty("lateJoin");
+      commit(h, { realtimePhase: "playing", owner: "away" });
+      roomMsg(h, { ownerBack: true, ownerWaitMs: 20_000 });
+      commit(h, { owner: "ready" });
+      clock.advance(WATCHDOG_MS - 1);
+      expect(h.conn.of("error")).toHaveLength(0);
+      expect(owners(g)).toHaveLength(0);
+      expect(hub.snapshot().rooms[0]).not.toHaveProperty("fixedOwner");
+      h.send({ t: "handoff", epoch: epochOf(h), to: g.id });
+      expect(g.conn.of("host").at(-1)?.hostId).toBe(g.id);
+      expect(g.conn.of("peer")).toHaveLength(0);
+    });
+  });
+
+  describe("the wait", () => {
+    it("drop then expire: a solo owner drops, the room closes at D with owner-gone, pending guests too", () => {
+      const { hub, clock, owner, gs } = scene(2);
+      const t0 = clock.now();
+      owner.session.disconnected();
+      for (const g of gs) {
+        expect(lastOwner(g)).toEqual(away(t0 + WAIT));
+        // the owner message comes before the host message of the same change
+        const order = kinds(g);
+        expect(order.indexOf("owner")).toBeLessThan(order.lastIndexOf("host"));
+        expect(g.conn.of("host").at(-1)?.hostId).toBeNull();
+      }
+      clock.advance(WAIT - 1);
+      expect(hub.stats().rooms).toBe(1);
+      expect(gs.every((g) => byeOf(g) === undefined)).toBe(true);
+      clock.advance(1);
+      for (const g of gs) {
+        expect(byeOf(g)).toMatchObject({ reason: "room-closed", why: "owner-gone" });
+        expect(g.conn.closed).toBe(true);
+      }
+      expect(hub.stats().rooms).toBe(0);
+      expect(clock.pendingTimers()).toBe(0);
+    });
+
+    it("frozen tab: the watchdog removes the owner and starts D; no guest is elected; the room closes at D", () => {
+      const { hub, clock, owner, g } = scene(1, true);
+      clock.advance(WATCHDOG_MS);
+      const t1 = clock.now();
+      expect(lastOwner(g)).toEqual(away(t1 + WAIT));
+      expect(g.conn.of("host").at(-1)?.hostId).toBeNull();
+      // The frozen page's next game message makes it host again; D stays and the watchdog is off.
+      owner.send({ t: "send", to: "host", d: "alive" });
+      expect(owner.conn.of("host").at(-1)?.hostId).toBe(owner.id);
+      clock.advance(WATCHDOG_MS * 5);
+      expect(g.conn.of("host").at(-1)?.hostId).toBe(owner.id);
+      expect(owners(g)).toHaveLength(1);
+      clock.advance(WAIT - WATCHDOG_MS * 5 - 1);
+      expect(hub.stats().rooms).toBe(1);
+      clock.advance(1);
+      expect(byeOf(g)).toMatchObject({ reason: "room-closed", why: "owner-gone" });
+      expect(byeOf(owner)).toMatchObject({ reason: "room-closed", why: "owner-gone" });
+      expect(hub.stats().rooms).toBe(0);
+    });
+
+    it("an away commit starts the wait and the watchdog stays off until ready", () => {
+      const { hub, clock, owner, g } = scene(1, true);
+      commit(owner, { owner: "away" });
+      expect(lastOwner(g)).toEqual(away(clock.now() + WAIT));
+      commit(owner, { owner: "away" }); // in Waiting: nothing
+      expect(owners(g)).toHaveLength(1);
+      clock.advance(WATCHDOG_MS * 3);
+      expect(g.conn.of("host")).toHaveLength(0); // still the owner: no host change
+      roomMsg(owner, { ownerBack: true });
+      expect(lastOwner(g)).toEqual(loadingMsg);
+      commit(owner, { owner: "ready" });
+      expect(lastOwner(g)).toEqual(presentMsg);
+      // Present: the watchdog is on again.
+      clock.advance(WATCHDOG_MS);
+      expect(lastOwner(g)).toEqual(away(clock.now() + WAIT));
+      expect(hub.stats().rooms).toBe(1);
+    });
+
+    it("resume and ready 1 ms before D: the room is kept and the deadline cleared", () => {
+      const { hub, clock, owner, g } = scene(1, true);
+      const t0 = clock.now();
+      owner.session.disconnected();
+      clock.advance(WAIT - 1);
+      const o2 = back(hub, owner);
+      expect(o2.conn.of("welcome")[0]?.room.fixedOwner).toEqual({
+        creator: owner.id,
+        waitMs: WAIT,
+        deadline: t0 + WAIT,
+        loading: false,
+      });
+      commit(o2, { owner: "ready", out: [{ to: "all", d: "x" }] });
+      expect(lastOwner(g)).toEqual(presentMsg);
+      // the owner message goes out before the commit's own delivery
+      const order = kinds(g);
+      expect(order.lastIndexOf("owner")).toBeLessThan(order.lastIndexOf("msg"));
+      clock.advance(2000);
+      expect(hub.stats().rooms).toBe(1);
+      expect(byeOf(g)).toBeUndefined();
+      expect(g.conn.of("host").at(-1)?.hostId).toBe(owner.id);
+    });
+
+    it("back at D - 1 s, slow load: Loading has no countdown and the heartbeat keeps the term", () => {
+      const { hub, clock, owner, g } = scene(1, true);
+      const t0 = clock.now();
+      owner.session.disconnected();
+      clock.advance(WAIT - 1000);
+      const o2 = back(hub, owner);
+      const epoch = epochOf(g);
+      roomMsg(o2, { ownerBack: true });
+      expect(lastOwner(g)).toEqual(loadingMsg);
+      for (let i = 0; i < 30; i++) {
+        clock.advance(2000);
+        commit(o2);
+      }
+      expect(clock.now()).toBeGreaterThan(t0 + WAIT);
+      expect(hub.stats().rooms).toBe(1);
+      expect(epochOf(g)).toBe(epoch);
+      expect(owners(g)).toHaveLength(2);
+      commit(o2, { owner: "ready" });
+      expect(lastOwner(g)).toEqual(presentMsg);
+      expect(hub.stats().rooms).toBe(1);
+    });
+
+    it("ownerBack after D, before the timer runs: the room is found closed", () => {
+      const { hub, owner, g, jump } = skewed();
+      owner.session.disconnected();
+      jump(WAIT - 1000);
+      const o2 = back(hub, owner);
+      jump(2000); // past D, and no timer has run
+      expect(hub.stats().rooms).toBe(1);
+      roomMsg(o2, { ownerBack: true });
+      for (const c of [g, o2]) {
+        expect(byeOf(c)).toMatchObject({ reason: "room-closed", why: "owner-gone" });
+      }
+      expect(owners(g)).toHaveLength(1);
+      expect(hub.stats().rooms).toBe(0);
+      expect(err(back(hub, owner))).toBe("room-not-found");
+    });
+
+    it("ready after D, before the timer runs: the commit finds the room closed, resume gets room-not-found", () => {
+      const { hub, owner, g, jump } = skewed();
+      owner.session.disconnected();
+      jump(WAIT - 1000);
+      const o2 = back(hub, owner);
+      jump(2000);
+      commit(o2, { owner: "ready" });
+      expect(o2.conn.of("committed")).toHaveLength(0);
+      for (const c of [g, o2]) {
+        expect(byeOf(c)).toMatchObject({ reason: "room-closed", why: "owner-gone" });
+      }
+      expect(owners(g)).toHaveLength(1);
+      expect(err(back(hub, owner))).toBe("room-not-found");
+    });
+
+    it("a join, a resume and a snapshot after D close the room too", () => {
+      const a = skewed();
+      a.owner.session.disconnected();
+      a.jump(WAIT + 1);
+      const late = join(a.hub, a.owner.code, "late");
+      expect(err(late)).toBe("room-not-found");
+      expect(byeOf(a.g)).toMatchObject({ why: "owner-gone" });
+      expect(a.hub.stats().rooms).toBe(0);
+
+      const b = skewed();
+      b.owner.session.disconnected();
+      b.jump(WAIT + 1);
+      expect(err(back(b.hub, b.owner))).toBe("room-not-found");
+
+      const c = skewed();
+      c.owner.session.disconnected();
+      c.jump(WAIT + 1);
+      expect(c.hub.snapshot().rooms).toHaveLength(0);
+      expect(byeOf(c.g)).toMatchObject({ why: "owner-gone" });
+    });
+
+    it("resume while hidden: the owner commits away, sends no ownerBack; the room closes at the first D", () => {
+      const { hub, clock, owner, g } = scene(1, true);
+      const t0 = clock.now();
+      owner.session.disconnected();
+      clock.advance(10_000);
+      const o2 = back(hub, owner);
+      commit(o2, { owner: "away" });
+      clock.advance(WAIT - 10_000 - 1);
+      expect(hub.stats().rooms).toBe(1);
+      expect(owners(g)).toHaveLength(1);
+      expect(lastOwner(g)).toEqual(away(t0 + WAIT));
+      clock.advance(1);
+      for (const c of [g, o2]) {
+        expect(byeOf(c)).toMatchObject({ reason: "room-closed", why: "owner-gone" });
+      }
+    });
+
+    it("drop while loading: a fresh full wait from the drop", () => {
+      const { hub, clock, g, o2 } = loading();
+      for (let i = 0; i < 3; i++) {
+        clock.advance(2000);
+        commit(o2); // the loading heartbeat
+      }
+      const t1 = clock.now();
+      o2.session.disconnected();
+      expect(lastOwner(g)).toEqual(away(t1 + WAIT));
+      clock.advance(WAIT - 1);
+      expect(hub.stats().rooms).toBe(1);
+      clock.advance(1);
+      expect(byeOf(g)).toMatchObject({ reason: "room-closed", why: "owner-gone" });
+    });
+
+    it("drop while loading: a resume and ownerBack before that D is Loading again", () => {
+      const { hub, clock, owner, g, o2 } = loading();
+      o2.session.disconnected();
+      clock.advance(WAIT - 1000);
+      const o3 = back(hub, owner);
+      roomMsg(o3, { ownerBack: true });
+      expect(lastOwner(g)).toEqual(loadingMsg);
+      clock.advance(2000);
+      commit(o3);
+      expect(hub.stats().rooms).toBe(1);
+    });
+
+    it("hidden while loading: a fresh D; the room closes at it unless ownerBack comes first", () => {
+      const a = loading();
+      a.clock.advance(1000);
+      commit(a.o2, { owner: "away" });
+      const t1 = a.clock.now();
+      expect(lastOwner(a.g)).toEqual(away(t1 + WAIT));
+      a.clock.advance(WAIT - 1);
+      expect(a.hub.stats().rooms).toBe(1);
+      a.clock.advance(1);
+      expect(byeOf(a.g)).toMatchObject({ why: "owner-gone" });
+
+      const b = loading();
+      commit(b.o2, { owner: "away" });
+      b.clock.advance(WAIT - 1000);
+      roomMsg(b.o2, { ownerBack: true });
+      expect(lastOwner(b.g)).toEqual(loadingMsg);
+      b.clock.advance(2000);
+      commit(b.o2);
+      expect(b.hub.stats().rooms).toBe(1);
+    });
+
+    it("hung page while loading: the watchdog removes it, a fresh D starts; its next message and ownerBack return to Loading", () => {
+      const { hub, clock, owner, g, o2 } = loading();
+      const before = epochOf(g);
+      clock.advance(WATCHDOG_MS); // no commit at all
+      expect(lastOwner(g)).toEqual(away(clock.now() + WAIT));
+      expect(g.conn.of("host").at(-1)?.hostId).toBeNull();
+      o2.send({ t: "send", to: "host", d: "x" });
+      expect(o2.conn.of("host").at(-1)?.hostId).toBe(owner.id);
+      expect(epochOf(o2)).toBeGreaterThan(before);
+      roomMsg(o2, { ownerBack: true });
+      expect(lastOwner(g)).toEqual(loadingMsg);
+      expect(hub.stats().rooms).toBe(1);
+    });
+
+    it("load failure keeps Loading: heartbeats for 30 minutes, no bye; the owner's leave then closes it", () => {
+      const { hub, clock, g, o2 } = loading();
+      for (let i = 0; i < 900; i++) {
+        clock.advance(2000);
+        commit(o2);
+      }
+      expect(hub.stats().rooms).toBe(1);
+      expect(byeOf(g)).toBeUndefined();
+      expect(byeOf(o2)).toBeUndefined();
+      expect(owners(g)).toHaveLength(2);
+      o2.send({ t: "leave" });
+      expect(byeOf(o2)).toMatchObject({ reason: "left" });
+      expect(byeOf(g)).toMatchObject({ reason: "room-closed", why: "owner-left" });
+      expect(hub.stats().rooms).toBe(0);
+    });
+
+    it("re-election keeps D: drops, resumes and a silent host never move it", () => {
+      const { hub, clock, owner, g } = scene(1, true);
+      const t0 = clock.now();
+      owner.session.disconnected();
+      clock.advance(5000);
+      const o2 = back(hub, owner); // hidden: no ownerBack
+      o2.session.disconnected();
+      clock.advance(5000);
+      back(hub, owner);
+      clock.advance(WATCHDOG_MS * 5); // a silent host: no watchdog runs in Waiting
+      expect(g.conn.of("host").at(-1)?.hostId).toBe(owner.id);
+      expect(owners(g)).toHaveLength(1);
+      expect(lastOwner(g)).toEqual(away(t0 + WAIT));
+      expect(clock.pendingTimers()).toBe(1); // only the deadline
+      clock.advance(t0 + WAIT - clock.now() - 1);
+      expect(hub.stats().rooms).toBe(1);
+      clock.advance(1);
+      expect(byeOf(g)).toMatchObject({ why: "owner-gone" });
+    });
+
+    it("a fixed-owner turn room waits and recovers the same way", () => {
+      const { hub, clock } = setup();
+      const o = create(hub, { fixedOwner: { waitMs: WAIT } });
+      const g = join(hub, o.code);
+      o.session.disconnected();
+      expect(lastOwner(g)).toEqual(away(clock.now() + WAIT));
+      clock.advance(5000);
+      const o2 = back(hub, o);
+      commit(o2, { owner: "ready" });
+      expect(lastOwner(g)).toEqual(presentMsg);
+      clock.advance(WAIT * 2);
+      expect(hub.stats().rooms).toBe(1);
+      o2.session.disconnected();
+      clock.advance(WAIT);
+      expect(byeOf(g)).toMatchObject({ reason: "room-closed", why: "owner-gone" });
+    });
+  });
+
+  describe("stale and duplicate messages", () => {
+    it("duplicate ownerBack and duplicate ready change nothing", () => {
+      const { o2, g } = loading();
+      const n = owners(g).length;
+      roomMsg(o2, { ownerBack: true }); // Loading
+      expect(owners(g)).toHaveLength(n);
+      commit(o2, { owner: "ready" }); // Present
+      expect(owners(g)).toHaveLength(n + 1);
+      roomMsg(o2, { ownerBack: true });
+      commit(o2, { owner: "ready" }); // a plain commit
+      expect(owners(g)).toHaveLength(n + 1);
+      expect(o2.conn.of("error")).toHaveLength(0);
+    });
+
+    it("ownerBack and ready from a replaced socket are refused; an old epoch gets stale-epoch", () => {
+      const { hub, clock, owner, g } = scene(1, true);
+      const o2 = back(hub, owner); // replaces the first socket: a host change, so Waiting
+      const D = clock.now() + WAIT;
+      expect(lastOwner(g)).toEqual(away(D));
+      const n = owners(g).length;
+      owner.send({ t: "room", epoch: epochOf(owner), ownerBack: true });
+      expect(err(owner)).toBe("not-host");
+      owner.send({
+        t: "commit",
+        epoch: epochOf(owner),
+        seq: nextSeq++,
+        state: 1,
+        out: [],
+        owner: "ready",
+      });
+      expect(owner.conn.of("error")).toHaveLength(2);
+      roomMsg(o2, { ownerBack: true, epoch: epochOf(o2) - 1 });
+      expect(err(o2)).toBe("stale-epoch");
+      commit(o2, { owner: "ready", epoch: epochOf(o2) - 1 });
+      expect(o2.conn.of("error")).toHaveLength(2);
+      expect(owners(g)).toHaveLength(n);
+      expect(lastOwner(g)).toEqual(away(D));
+      expect(o2.conn.of("committed")).toHaveLength(0);
+      commit(o2, { owner: "ready" }); // the current one works
+      expect(lastOwner(g)).toEqual(presentMsg);
+    });
+
+    it("ownerBack is ignored in Present, with no error", () => {
+      const { owner, g } = scene(1, true);
+      roomMsg(owner, { ownerBack: true });
+      expect(owners(g)).toHaveLength(0);
+      expect(owner.conn.of("error")).toHaveLength(0);
+    });
+  });
+
+  describe("guests and leaving", () => {
+    it("guest says canHost: no guest becomes host, a handoff is refused", () => {
+      const { hub } = setup();
+      const owner = create(hub, fx, "owner");
+      const g = join(hub, owner.code, "g", { canHost: true });
+      commit(owner, { realtimePhase: "playing" });
+      owner.send({ t: "handoff", epoch: epochOf(owner), to: g.id });
+      owner.send({ t: "handoff", epoch: epochOf(owner) });
+      expect(owner.conn.of("error").map((e) => e.code)).toEqual(["bad-message", "bad-message"]);
+      expect(g.conn.of("host")).toHaveLength(0);
+      owner.session.disconnected();
+      expect(g.conn.of("host").at(-1)?.hostId).toBeNull();
+      g.send({ t: "commit", epoch: epochOf(g), seq: nextSeq++, state: 1, out: [] });
+      g.send({ t: "room", epoch: epochOf(g), locked: true });
+      g.send({ t: "kick", epoch: epochOf(g), peer: owner.id });
+      expect(g.conn.of("error").map((e) => e.code)).toEqual(["not-host", "not-host", "not-host"]);
+    });
+
+    it("owner leaves: the owner gets left, everyone else room-closed with owner-left; the room is gone", () => {
+      const { hub, clock, owner, gs } = scene(3);
+      owner.send({ t: "leave" });
+      expect(byeOf(owner)).toEqual({ t: "bye", reason: "left" });
+      for (const g of gs) {
+        expect(byeOf(g)).toMatchObject({ reason: "room-closed", why: "owner-left" });
+        expect(g.conn.closed).toBe(true);
+      }
+      expect(hub.stats().rooms).toBe(0);
+      expect(clock.pendingTimers()).toBe(0);
+      expect(err(back(hub, owner))).toBe("room-not-found");
+    });
+
+    it("a guest leaving does not close the room", () => {
+      const { hub, owner, gs } = scene(2);
+      gs[0]?.send({ t: "leave" });
+      expect(byeOf(owner)).toBeUndefined();
+      expect(hub.stats().rooms).toBe(1);
+    });
+  });
+
+  describe("owner wait length", () => {
+    it("wait changed in a countdown: D keeps its old length, the next wait uses the new one", () => {
+      const { hub, clock, owner, g } = scene(1, true);
+      const t0 = clock.now();
+      owner.session.disconnected();
+      clock.advance(5000);
+      const o2 = back(hub, owner);
+      roomMsg(o2, { ownerWaitMs: 20_000 });
+      expect(lastOwner(g)).toEqual(away(t0 + WAIT, 20_000));
+      roomMsg(o2, { ownerBack: true });
+      commit(o2, { owner: "ready" });
+      expect(lastOwner(g)).toEqual({ ...presentMsg, waitMs: 20_000 });
+      const t1 = clock.now();
+      o2.session.disconnected();
+      expect(lastOwner(g)).toEqual(away(t1 + 20_000, 20_000));
+      clock.advance(20_000 - 1);
+      expect(hub.stats().rooms).toBe(1);
+      clock.advance(1);
+      expect(byeOf(g)).toMatchObject({ why: "owner-gone" });
+    });
+
+    it("a shorter wait set during the countdown does not shorten it", () => {
+      const { hub, clock, owner, g } = scene(1, true);
+      const t0 = clock.now();
+      owner.session.disconnected();
+      const o2 = back(hub, owner);
+      roomMsg(o2, { ownerWaitMs: 10_000 });
+      clock.advance(WAIT - 1);
+      expect(hub.stats().rooms).toBe(1);
+      clock.advance(1);
+      expect(clock.now()).toBe(t0 + WAIT);
+      expect(byeOf(g)).toMatchObject({ why: "owner-gone" });
+    });
+  });
+
+  describe("no empty-room expiry", () => {
+    it("long wait across the old TTL: the room lives to D, not 30 minutes", () => {
+      const { hub, clock } = setup();
+      const owner = create(hub, { mode: "realtime", fixedOwner: { waitMs: 60 * MIN } });
+      const gs = [join(hub, owner.code, "a"), join(hub, owner.code, "b")];
+      owner.session.disconnected();
+      for (const g of gs) g.session.disconnected();
+      clock.advance(31 * MIN);
+      expect(hub.stats().rooms).toBe(1);
+      clock.advance(28 * MIN); // 59
+      expect(hub.stats().rooms).toBe(1);
+      clock.advance(MIN - 1);
+      expect(hub.stats().rooms).toBe(1);
+      clock.advance(1);
+      expect(hub.stats().rooms).toBe(0);
+      expect(clock.pendingTimers()).toBe(0);
+    });
+  });
+
+  describe("lateJoin lock", () => {
+    it("the Start commit leaves the room open, phase ended locks it, room { locked } is refused", () => {
+      const { hub } = setup();
+      const h = create(hub, { mode: "realtime", lateJoin: true });
+      expect(h.conn.of("welcome")[0]?.room.lateJoin).toBe(true);
+      const g1 = join(hub, h.code, "g1");
+      expect(g1.conn.of("welcome")[0]?.room.lateJoin).toBe(true);
+      commit(h, { realtimePhase: "playing" });
+      expect(h.conn.of("room")).toHaveLength(0);
+      const late = join(hub, h.code, "late");
+      expect(late.conn.of("welcome")).toHaveLength(1);
+      expect(late.conn.of("welcome")[0]?.room.locked).toBe(false);
+
+      roomMsg(h, { locked: true });
+      roomMsg(h, { locked: false });
+      expect(h.conn.of("error").map((e) => e.code)).toEqual(["bad-message", "bad-message"]);
+      expect(h.conn.of("room")).toHaveLength(0);
+      roomMsg(h, { maxPeers: 5 });
+      expect(h.conn.of("room").at(-1)).toEqual({ t: "room", locked: false, maxPeers: 5 });
+
+      commit(h, { realtimePhase: "ended" });
+      expect(g1.conn.of("room").at(-1)).toMatchObject({ locked: true });
+      expect(err(join(hub, h.code, "after"))).toBe("room-locked");
+      const snap = hub.snapshot().rooms[0];
+      expect(snap).toMatchObject({ lateJoin: true, locked: true });
+      commit(h, { realtimePhase: "lobby" });
+      expect(g1.conn.of("room").at(-1)).toMatchObject({ locked: false });
+    });
+
+    it("a room without lateJoin still locks at the start", () => {
+      const { hub } = setup();
+      const h = create(hub, { mode: "realtime" });
+      commit(h, { realtimePhase: "playing" });
+      expect(h.conn.of("room").at(-1)).toMatchObject({ locked: true });
+      expect(h.conn.of("welcome")[0]?.room).not.toHaveProperty("lateJoin");
+    });
+  });
 });

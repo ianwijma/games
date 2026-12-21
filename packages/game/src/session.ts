@@ -1,5 +1,5 @@
 import { RoomClient, type RoomStatus, type TokenStorage, type Transport } from "@games/net";
-import type { Checkpoint, Json, Outgoing } from "@games/protocol";
+import type { ByeWhy, Checkpoint, Json, Outgoing } from "@games/protocol";
 import { LIMITS } from "@games/protocol";
 import type { Clock } from "@games/relay-core";
 import {
@@ -87,9 +87,10 @@ export interface SessionSnapshot<V, C> {
   /**
    * Set when the session ended for good (kicked, room closed, seat lost...).
    * `why: "update"`: the room was closed because a newer version replaces the relay.
+   * `why: "owner-gone"` or `"owner-left"`: the owner of a fixed-owner room did not come back, or left.
    * `reason: "outdated"`: a reconnect was refused because this page is too old; reload it.
    */
-  closed: { reason: string; message?: string; why?: "update" } | null;
+  closed: { reason: string; message?: string; why?: ByeWhy } | null;
   /**
    * Relay-clock ms (compare with `Session.serverNow()`) at which the relay will close this room
    * for an update; null when it is not draining, the drain was called off, or the session ended.

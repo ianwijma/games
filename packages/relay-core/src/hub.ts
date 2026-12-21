@@ -1,4 +1,5 @@
 import type {
+  ByeWhy,
   Checkpoint,
   ClientMessage,
   ErrorCode,
@@ -68,6 +69,23 @@ interface Seat {
   ctx: Ctx | null;
 }
 
+/**
+ * The owner of a fixed-owner room. Present: `deadline` null, `loading` false. Waiting: `deadline`
+ * set (the owner is gone or hidden, the room closes then). Loading: `deadline` null, `loading`
+ * true (the owner's page is back as host and has no playable head yet; nothing closes the room).
+ */
+interface OwnerState {
+  creator: PeerId;
+  /** Length of the next wait. A running wait keeps its own length. */
+  waitMs: number;
+  deadline: number | null;
+  loading: boolean;
+  /** Closes the room at `deadline`. */
+  timer: unknown;
+  /** False until the election at create has run: that first host is not a host change. */
+  settled: boolean;
+}
+
 interface Room {
   code: string;
   game: string;
@@ -102,6 +120,10 @@ interface Room {
   emptyTimer: unknown;
   /** Relay-clock time the last peer disconnected; null while anyone is connected. */
   emptySince: number | null;
+  /** Set for a fixed-owner room (`create { fixedOwner }`). It has no empty-room expiry. */
+  owner: OwnerState | null;
+  /** The lock follows the round: locked once the phase is "ended", never by the host. */
+  lateJoin: boolean;
 }
 
 /**
@@ -218,15 +240,22 @@ export class Hub {
   }
 
   private closeForUpdate(room: Room) {
+    this.closeRoom(room, "update", "A new version is out. This room was closed.");
+  }
+
+  /**
+   * Tells every connected seat (pending ones too) that the room is closed and deletes it with its
+   * seats, tokens and alarms. `leaving` is the seat that gave the room up itself: it gets `left`.
+   */
+  private closeRoom(room: Room, why: ByeWhy, message: string, leaving?: Seat) {
     this.changes++;
     for (const seat of this.connectedSeats(room)) {
       const ctx = seat.ctx as Ctx;
-      ctx.conn.send({
-        t: "bye",
-        reason: "room-closed",
-        why: "update",
-        message: "A new version is out. This room was closed.",
-      });
+      ctx.conn.send(
+        seat === leaving
+          ? { t: "bye", reason: "left" }
+          : { t: "bye", reason: "room-closed", why, message },
+      );
       seat.ctx = null;
       seat.info.connected = false;
       this.detach(ctx);
@@ -248,8 +277,11 @@ export class Hub {
    * Connections are not part of it: after `restore` every seat is disconnected.
    */
   snapshot(): HubSnapshot {
+    // A snapshot is an intake for every room: a deadline that passed is closed before it is written.
+    for (const room of [...this.rooms.values()]) this.ownerExpired(room);
     const rooms: RoomSnapshot[] = [];
     for (const room of this.rooms.values()) {
+      const owner = room.owner;
       rooms.push({
         code: room.code,
         game: room.game,
@@ -265,6 +297,15 @@ export class Hub {
         alarms: [...room.alarms].map(([id, { at }]) => ({ id, at })),
         dueAlarms: [...room.dueAlarms],
         emptySince: room.emptySince,
+        ...(owner && {
+          fixedOwner: {
+            creator: owner.creator,
+            waitMs: owner.waitMs,
+            deadline: owner.deadline,
+            loading: owner.loading,
+          },
+        }),
+        ...(room.lateJoin && { lateJoin: true as const }),
       });
     }
     return {
@@ -298,7 +339,15 @@ export class Hub {
         continue;
       }
       const emptySince = Math.min(snap.emptySince ?? savedAt, now);
-      if (emptySince + this.emptyRoomTtlMs <= now) {
+      // A fixed-owner room has no empty-room expiry: its deadline alone closes it. One that was
+      // Waiting keeps its deadline, or is dropped when that passed while no relay was running. One
+      // that was Present or Loading has its owner disconnected now, so it starts a fresh wait.
+      const fixed = snap.fixedOwner;
+      if (
+        fixed
+          ? fixed.deadline !== null && fixed.deadline <= now
+          : emptySince + this.emptyRoomTtlMs <= now
+      ) {
         expired++;
         continue;
       }
@@ -330,16 +379,30 @@ export class Hub {
         dueAlarms: new Set(snap.dueAlarms),
         emptyTimer: undefined,
         emptySince,
+        owner: fixed
+          ? {
+              creator: fixed.creator,
+              waitMs: fixed.waitMs,
+              deadline: fixed.deadline ?? now + fixed.waitMs,
+              loading: false,
+              timer: undefined,
+              settled: true,
+            }
+          : null,
+        lateJoin: snap.lateJoin === true,
       };
       this.rooms.set(room.code, room);
       for (const { id, at } of snap.alarms) {
         if (at <= now) room.dueAlarms.add(id);
         else this.armAlarm(room, id, at);
       }
-      room.emptyTimer = this.clock.setTimer(
-        () => this.expire(room),
-        emptySince + this.emptyRoomTtlMs - now,
-      );
+      if (room.owner) this.armOwnerTimer(room);
+      else {
+        room.emptyTimer = this.clock.setTimer(
+          () => this.expire(room),
+          emptySince + this.emptyRoomTtlMs - now,
+        );
+      }
     }
     this.changes++;
     // A draining hub keeps only rooms in progress; restored rooms have no peers to warn.
@@ -382,6 +445,8 @@ export class Hub {
 
   private receive(ctx: Ctx, raw: unknown) {
     if (ctx.done) return;
+    // Every intake looks at a fixed-owner deadline first, so a late timer cannot let anything in.
+    if (ctx.room && this.ownerExpired(ctx.room)) return;
     if (!this.takeToken(ctx)) return this.fail(ctx, "rate-limited", "too many messages");
     const msg = parseClientMessage(raw);
     if (!msg) return this.fail(ctx, "bad-message", "invalid message");
@@ -429,7 +494,7 @@ export class Hub {
       case "alarm":
         return this.alarm(ctx, room, msg);
       case "room":
-        return this.roomSettings(room, msg);
+        return this.roomSettings(ctx, room, msg);
       case "kick":
         return this.kick(ctx, room, msg);
       case "handoff":
@@ -471,6 +536,9 @@ export class Hub {
       return this.fail(ctx, "game-mismatch", "game not allowed on this relay");
     }
     if (this.rooms.size >= this.maxRooms) return this.fail(ctx, "server-full", "too many rooms");
+    if (msg.lateJoin && msg.mode !== "realtime") {
+      return this.fail(ctx, "bad-message", "lateJoin is for real-time rooms");
+    }
     const requested = msg.maxPeers ?? this.defaultMaxPeers;
     const room: Room = {
       code: this.newCode(),
@@ -492,11 +560,25 @@ export class Hub {
       dueAlarms: new Set(),
       emptyTimer: undefined,
       emptySince: null,
+      owner: null,
+      lateJoin: msg.lateJoin === true,
     };
     this.rooms.set(room.code, room);
-    this.addSeat(room, ctx, msg);
-    this.sendWelcome(room, ctx.seat as Seat);
+    // In a fixed-owner room the creator is the only seat that can ever host.
+    const creator = this.addSeat(room, ctx, msg, msg.fixedOwner ? true : undefined);
+    if (msg.fixedOwner) {
+      room.owner = {
+        creator: creator.info.id,
+        waitMs: msg.fixedOwner.waitMs,
+        deadline: null,
+        loading: false,
+        timer: undefined,
+        settled: false,
+      };
+    }
+    this.sendWelcome(room, creator);
     this.elect(room);
+    if (room.owner) room.owner.settled = true;
   }
 
   private join(ctx: Ctx, msg: Extract<ClientMessage, { t: "join" }>) {
@@ -505,14 +587,15 @@ export class Hub {
     if (this.drainAt !== null) return this.fail(ctx, "draining", DRAINING_TEXT);
     const code = normalizeCode(msg.code);
     const room = code ? this.rooms.get(code) : undefined;
-    if (!room) return this.fail(ctx, "room-not-found", "no such room");
+    if (!room || this.ownerExpired(room)) return this.fail(ctx, "room-not-found", "no such room");
     if (room.game !== msg.game || room.gameVersion !== msg.gameVersion) {
       return this.fail(ctx, "game-mismatch", "room runs a different game or version");
     }
     if (room.locked) return this.fail(ctx, "room-locked", "room is locked");
     if (room.seats.size >= room.maxPeers) return this.fail(ctx, "room-full", "room is full");
     this.cancelEmptyTimer(room);
-    const seat = this.addSeat(room, ctx, msg);
+    // Only the creator of a fixed-owner room can host, whatever the guest says it can do.
+    const seat = this.addSeat(room, ctx, msg, room.owner ? false : undefined);
     this.sendWelcome(room, seat);
     this.broadcast(room, { t: "peer", ev: "join", peer: { ...seat.info } }, seat.info.id);
     this.elect(room);
@@ -523,7 +606,7 @@ export class Hub {
       return this.fail(ctx, "unsupported-version", "unsupported protocol version");
     const code = normalizeCode(msg.code);
     const room = code ? this.rooms.get(code) : undefined;
-    if (!room) return this.fail(ctx, "room-not-found", "no such room");
+    if (!room || this.ownerExpired(room)) return this.fail(ctx, "room-not-found", "no such room");
     let seat: Seat | undefined;
     for (const s of room.seats.values()) if (s.token === msg.token) seat = s;
     if (!seat) return this.fail(ctx, "bad-token", "unknown token");
@@ -560,6 +643,10 @@ export class Hub {
   }
 
   private leave(ctx: Ctx, room: Room, seat: Seat) {
+    // The owner giving up its seat ends the room for everyone.
+    if (room.owner?.creator === seat.info.id) {
+      return this.closeRoom(room, "owner-left", "The owner left. This room was closed.", seat);
+    }
     this.removeSeat(room, seat);
     ctx.conn.send({ t: "bye", reason: "left" });
     this.detach(ctx);
@@ -586,6 +673,7 @@ export class Hub {
   }
 
   private handoff(ctx: Ctx, room: Room, seat: Seat, msg: Extract<ClientMessage, { t: "handoff" }>) {
+    if (room.owner) return this.fail(ctx, "bad-message", "the owner of this room cannot hand over");
     let next: Seat | undefined;
     if (msg.to !== undefined) {
       next = room.seats.get(msg.to);
@@ -641,6 +729,9 @@ export class Hub {
     room.epoch += 1;
     room.hostId = hostId;
     room.epochCommits = 0;
+    // Any host change after the first election starts a wait (Present, Loading); a running wait
+    // keeps its deadline. The owner message goes out before the host messages of this change.
+    if (room.owner?.settled && room.owner.deadline === null) this.startWait(room);
     this.armWatchdog(room);
     for (const seat of this.connectedSeats(room)) {
       if (seat.info.id === hostId) {
@@ -667,6 +758,8 @@ export class Hub {
   private armWatchdog(room: Room) {
     this.cancelWatchdog(room);
     if (room.phase !== "playing" || room.hostId === null) return;
+    // While the owner's wait runs, the deadline bounds it: the watchdog stays off.
+    if (room.owner && room.owner.deadline !== null) return;
     const epoch = room.epoch;
     const handle = this.clock.setTimer(() => this.watchdogFired(room, epoch), WATCHDOG_MS);
     room.watchdog = { handle, epoch };
@@ -724,6 +817,7 @@ export class Hub {
     if (msg.seq < min) return this.fail(ctx, "bad-message", "seq must increase");
     room.checkpoint = { seq: msg.seq, state: msg.state };
     ctx.conn.send({ t: "committed", seq: msg.seq });
+    if (room.owner && msg.owner !== undefined) this.ownerMark(room, msg.owner);
     if (room.mode === "realtime") {
       if (msg.realtimePhase !== undefined) {
         room.phase = msg.realtimePhase;
@@ -731,7 +825,8 @@ export class Hub {
           room.removed.clear();
           room.tried.clear();
         }
-        const locked = room.phase !== "lobby";
+        // A late-join room stays open while the round runs and locks only when it has ended.
+        const locked = room.lateJoin ? room.phase === "ended" : room.phase !== "lobby";
         if (locked !== room.locked) {
           room.locked = locked;
           this.broadcast(room, { t: "room", locked, maxPeers: room.maxPeers });
@@ -786,13 +881,106 @@ export class Hub {
     room.alarms.set(id, { at, handle });
   }
 
-  private roomSettings(room: Room, msg: Extract<ClientMessage, { t: "room" }>) {
+  private roomSettings(ctx: Ctx, room: Room, msg: Extract<ClientMessage, { t: "room" }>) {
+    // One rule in a late-join room: the phase decides the lock, the host cannot change it.
+    if (msg.locked !== undefined && room.lateJoin) {
+      return this.fail(ctx, "bad-message", "the lock of this room follows the round");
+    }
     if (msg.locked !== undefined) room.locked = msg.locked;
     if (msg.maxPeers !== undefined) {
       room.maxPeers = Math.min(Math.max(msg.maxPeers, room.seats.size, 1), LIMITS.maxPeersPerRoom);
     }
+    const owner = room.owner;
+    if (owner) {
+      const waitChanged = msg.ownerWaitMs !== undefined && msg.ownerWaitMs !== owner.waitMs;
+      if (msg.ownerWaitMs !== undefined) owner.waitMs = msg.ownerWaitMs;
+      // The owner's visible page is back as host: the countdown ends, the load begins.
+      if (msg.ownerBack && owner.deadline !== null) {
+        this.endWait(room, true);
+        this.armWatchdog(room);
+      } else if (waitChanged) {
+        this.changes++;
+        this.broadcastOwner(room);
+      }
+    }
+    const ownerOnly =
+      msg.locked === undefined &&
+      msg.maxPeers === undefined &&
+      (msg.ownerWaitMs !== undefined || msg.ownerBack !== undefined);
+    if (ownerOnly) return;
     this.broadcast(room, { t: "room", locked: room.locked, maxPeers: room.maxPeers });
     this.checkDrained(room);
+  }
+
+  // -- fixed owner ---------------------------------------------------------
+
+  /** Closes a fixed-owner room whose deadline has passed. True when the room is gone. */
+  private ownerExpired(room: Room): boolean {
+    const deadline = room.owner?.deadline;
+    if (deadline === null || deadline === undefined) return false;
+    if (this.rooms.get(room.code) !== room || this.clock.now() < deadline) return false;
+    this.closeRoom(room, "owner-gone", "The owner did not come back. This room was closed.");
+    return true;
+  }
+
+  private armOwnerTimer(room: Room) {
+    const owner = room.owner;
+    if (!owner) return;
+    if (owner.timer !== undefined) this.clock.clearTimer(owner.timer);
+    owner.timer = undefined;
+    const deadline = owner.deadline;
+    if (deadline === null) return;
+    owner.timer = this.clock.setTimer(
+      () => {
+        owner.timer = undefined;
+        if (this.rooms.get(room.code) !== room || owner.deadline !== deadline) return;
+        // A timer that fires a hair early re-arms itself instead of closing the room too soon.
+        if (!this.ownerExpired(room)) this.armOwnerTimer(room);
+      },
+      Math.max(0, deadline - this.clock.now()),
+    );
+  }
+
+  private broadcastOwner(room: Room) {
+    const owner = room.owner;
+    if (!owner) return;
+    this.broadcast(room, {
+      t: "owner",
+      deadline: owner.deadline,
+      loading: owner.loading,
+      waitMs: owner.waitMs,
+    });
+  }
+
+  /** Present or Loading to Waiting: a fresh full wait. The watchdog is off until the wait ends. */
+  private startWait(room: Room) {
+    const owner = room.owner as OwnerState;
+    owner.deadline = this.clock.now() + owner.waitMs;
+    owner.loading = false;
+    this.cancelWatchdog(room);
+    this.armOwnerTimer(room);
+    this.changes++;
+    this.broadcastOwner(room);
+  }
+
+  /** Waiting to Loading (`loading`) or Waiting or Loading to Present: no deadline, no timer. */
+  private endWait(room: Room, loading: boolean) {
+    const owner = room.owner as OwnerState;
+    owner.deadline = null;
+    owner.loading = loading;
+    this.armOwnerTimer(room);
+    this.changes++;
+    this.broadcastOwner(room);
+  }
+
+  /** The `owner` mark of a commit from the current host. */
+  private ownerMark(room: Room, mark: "away" | "ready") {
+    const owner = room.owner as OwnerState;
+    if (mark === "away") {
+      if (owner.deadline === null) this.startWait(room);
+    } else if (owner.deadline !== null || owner.loading) {
+      this.endWait(room, false);
+    }
   }
 
   // -- room bookkeeping ----------------------------------------------------
@@ -800,6 +988,9 @@ export class Hub {
   private checkEmpty(room: Room) {
     // A socket can report its close after the room is gone (hub shutdown); arm nothing then.
     if (this.rooms.get(room.code) !== room) return;
+    // A fixed-owner room is never expired for being empty: an empty one has its owner gone, so its
+    // deadline is running and closes it.
+    if (room.owner) return;
     if (this.connectedSeats(room).length > 0 || room.emptyTimer !== undefined) return;
     room.emptySince = this.clock.now();
     room.emptyTimer = this.clock.setTimer(() => this.expire(room), this.emptyRoomTtlMs);
@@ -822,6 +1013,7 @@ export class Hub {
   private deleteRoom(room: Room) {
     this.cancelEmptyTimer(room);
     this.cancelWatchdog(room);
+    if (room.owner?.timer !== undefined) this.clock.clearTimer(room.owner.timer);
     for (const { handle } of room.alarms.values()) this.clock.clearTimer(handle);
     room.alarms.clear();
     room.dueAlarms.clear();
@@ -832,12 +1024,14 @@ export class Hub {
     room: Room,
     ctx: Ctx,
     opts: { name: string; canHost?: boolean; meta?: PeerInfo["meta"] },
+    /** Set in a fixed-owner room: the relay decides who can host, not the device. */
+    canHost?: boolean,
   ): Seat {
     const info: PeerInfo = {
       id: this.newPeerId(room),
       name: opts.name,
       connected: true,
-      canHost: opts.canHost ?? true,
+      canHost: canHost ?? opts.canHost ?? true,
       joinedAt: this.clock.now(),
     };
     if (opts.meta !== undefined) info.meta = opts.meta;
@@ -859,6 +1053,15 @@ export class Hub {
       locked: room.locked,
       maxPeers: room.maxPeers,
       peers: [...room.seats.values()].map((s) => ({ ...s.info })),
+      ...(room.owner && {
+        fixedOwner: {
+          creator: room.owner.creator,
+          waitMs: room.owner.waitMs,
+          deadline: room.owner.deadline,
+          loading: room.owner.loading,
+        },
+      }),
+      ...(room.lateJoin && { lateJoin: true as const }),
     };
     seat.ctx?.conn.send({
       t: "welcome",

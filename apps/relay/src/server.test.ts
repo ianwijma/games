@@ -1,8 +1,17 @@
+import {
+  memoryStorage,
+  RoomClient,
+  type RoomEvents,
+  type Transport,
+  webSocketTransport,
+} from "@games/net";
 import type { ServerMessage } from "@games/protocol";
 import { PROTOCOL_VERSION } from "@games/protocol";
+import { createFakeClock } from "@games/relay-core";
 import { afterEach, describe, expect, it } from "vitest";
 import { WebSocket } from "ws";
 import { type RunningRelay, startRelay } from "./server";
+import { waitFor } from "./test-helpers";
 
 let relay: RunningRelay | undefined;
 const sockets: WebSocket[] = [];
@@ -192,6 +201,168 @@ describe("relay server", () => {
       draining: null,
     });
     expect((await fetch(`http://127.0.0.1:${relay.port}/nope`)).status).toBe(404);
+  });
+});
+
+describe("fixed-owner rooms over real sockets", () => {
+  const WAIT = 20_000;
+  const clients: RoomClient[] = [];
+  afterEach(() => {
+    for (const c of clients.splice(0)) c.close();
+  });
+
+  const url = (r: RunningRelay) => `ws://127.0.0.1:${r.port}/ws`;
+  const rc = (u: string, transport?: Transport, storage = memoryStorage()) => {
+    const c = new RoomClient({
+      transport: transport ?? webSocketTransport(u),
+      mode: "realtime",
+      game: "test",
+      gameVersion: 1,
+      storage,
+      reconnect: { minMs: 20, maxMs: 100 },
+    });
+    clients.push(c);
+    return c;
+  };
+  /** What a client from before the owner fields did: it never saw an `owner` message or the new welcome fields. */
+  const legacy = (u: string): Transport => {
+    const inner = webSocketTransport(u);
+    return {
+      open: (h) =>
+        inner.open({
+          ...h,
+          onMessage: (m) => {
+            if (m.t === "owner") return;
+            if (m.t === "welcome") {
+              const { fixedOwner: _f, lateJoin: _l, ...room } = m.room;
+              return h.onMessage({ ...m, room });
+            }
+            h.onMessage(m);
+          },
+        }),
+    };
+  };
+  const roster = (c: RoomClient) =>
+    c.room?.peers.map((p) => ({ id: p.id, name: p.name, canHost: p.canHost }));
+
+  it("create, join, resume, a drop, ownerBack, Loading, ready, and closure with owner-gone", async () => {
+    const clock = createFakeClock();
+    relay = await startRelay({ port: 0, host: "127.0.0.1", hub: { clock } });
+    const u = url(relay);
+    const storage = memoryStorage();
+    const owner = rc(u, undefined, storage);
+    const info = await owner.create({ name: "Ann", fixedOwner: { waitMs: WAIT } });
+    const guest = rc(u);
+    await guest.join(info.code, { name: "Bob" });
+    expect(guest.room?.fixedOwner).toEqual({
+      creator: owner.me,
+      waitMs: WAIT,
+      deadline: null,
+      loading: false,
+    });
+    const events: RoomEvents["owner"][] = [];
+    const closed: RoomEvents["closed"][] = [];
+    guest.on("owner", (e) => void events.push(e));
+    guest.on("closed", (e) => void closed.push(e));
+    await waitFor("owner is host", () => owner.isHost);
+    owner.commit(1, { n: 1 }, [], "playing");
+    owner.close(); // the owner's socket drops, its seat stays
+    const deadline = clock.now() + WAIT;
+    await waitFor("owner event", () => events.length === 1);
+    expect(events[0]).toEqual({ deadline, loading: false, waitMs: WAIT });
+    await waitFor("no host", () => guest.room?.hostId === null);
+
+    const back = rc(u, undefined, storage);
+    await back.resume(info.code);
+    expect(back.room?.fixedOwner?.deadline).toBe(deadline);
+    await waitFor("host again", () => back.isHost);
+    back.setRoom({ ownerBack: true });
+    await waitFor("loading", () => events.length === 2);
+    expect(events[1]).toEqual({ deadline: null, loading: true, waitMs: WAIT });
+    expect(guest.room?.fixedOwner).toMatchObject({ deadline: null, loading: true });
+    back.commit(2, { n: 2 }, [], undefined, "ready");
+    await waitFor("ready", () => events.length === 3);
+    expect(events[2]).toEqual({ deadline: null, loading: false, waitMs: WAIT });
+
+    back.commit(3, { n: 3 }, [], undefined, "away");
+    await waitFor("away", () => events.length === 4);
+    clock.advance(WAIT);
+    await waitFor("closed", () => closed.length === 1);
+    expect(closed[0]).toMatchObject({ reason: "room-closed", why: "owner-gone" });
+    expect(guest.hasSeat(info.code)).toBe(false);
+    await waitFor("room gone", () => relay?.hub.stats().rooms === 0);
+  });
+
+  it("a legacy guest: same roster, no owner events, forgets its token on room-closed", async () => {
+    const clock = createFakeClock();
+    relay = await startRelay({ port: 0, host: "127.0.0.1", hub: { clock } });
+    const u = url(relay);
+    const owner = rc(u);
+    const info = await owner.create({ name: "Ann", fixedOwner: { waitMs: WAIT } });
+    const modern = rc(u);
+    await modern.join(info.code, { name: "Bob" });
+    const old = rc(u, legacy(u));
+    await old.join(info.code, { name: "Cy", canHost: true });
+    await waitFor("rosters agree", () => modern.room?.peers.length === 3);
+    expect(old.room).not.toHaveProperty("fixedOwner");
+    expect(roster(old)).toEqual(roster(modern));
+    expect(roster(old)?.map((p) => p.canHost)).toEqual([true, false, false]);
+    const closed: RoomEvents["closed"][] = [];
+    old.on("closed", (e) => void closed.push(e));
+
+    await waitFor("owner is host", () => owner.isHost);
+    owner.commit(1, { n: 1 }, [], "playing", "away");
+    await waitFor("modern sees the wait", () => modern.room?.fixedOwner?.deadline != null);
+    expect(old.room).not.toHaveProperty("fixedOwner");
+    clock.advance(WAIT);
+    await waitFor("legacy closed", () => closed.length === 1);
+    expect(closed[0]).toMatchObject({ reason: "room-closed", why: "owner-gone" });
+    expect(old.hasSeat(info.code)).toBe(false);
+  });
+
+  it("a legacy guest sees room-closed when the owner leaves, and its own leave resolves", async () => {
+    relay = await startRelay({ port: 0, host: "127.0.0.1" });
+    const u = url(relay);
+    const owner = rc(u);
+    const info = await owner.create({ name: "Ann", fixedOwner: { waitMs: WAIT } });
+    const watcher = rc(u, legacy(u));
+    await watcher.join(info.code, { name: "W" });
+    const leaver = rc(u, legacy(u));
+    await leaver.join(info.code, { name: "L" });
+    const closed: RoomEvents["closed"][] = [];
+    watcher.on("closed", (e) => void closed.push(e));
+    const confirmed = leaver.leaveConfirmed();
+    owner.leave();
+    await confirmed;
+    await waitFor("watcher closed", () => closed.length === 1);
+    expect(closed[0]).toMatchObject({ reason: "room-closed" });
+    expect(watcher.hasSeat(info.code)).toBe(false);
+    await waitFor("room gone", () => relay?.hub.stats().rooms === 0);
+  });
+
+  it("a room without the opt-ins ignores the owner fields over a socket", async () => {
+    relay = await startRelay({ port: 0, host: "127.0.0.1" });
+    const u = url(relay);
+    const a = rc(u);
+    const info = await a.create({ name: "A" });
+    const b = rc(u);
+    await b.join(info.code, { name: "B" });
+    const owners: unknown[] = [];
+    const errors: unknown[] = [];
+    b.on("owner", (e) => void owners.push(e));
+    a.on("error", (e) => void errors.push(e));
+    await waitFor("host", () => a.isHost);
+    a.commit(1, { n: 1 }, [], "playing", "away");
+    a.setRoom({ ownerBack: true, ownerWaitMs: WAIT });
+    a.commit(2, { n: 2 }, [], undefined, "ready");
+    await waitFor(
+      "both commits stored",
+      () => relay?.hub.snapshot().rooms[0]?.checkpoint?.seq === 2,
+    );
+    expect(owners).toEqual([]);
+    expect(errors).toEqual([]);
+    expect(a.room).not.toHaveProperty("fixedOwner");
+    expect(relay.hub.snapshot().rooms[0]).not.toHaveProperty("fixedOwner");
   });
 });
 
