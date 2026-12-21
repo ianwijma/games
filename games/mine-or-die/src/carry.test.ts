@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { pitCentre } from "./gen";
 import { DIRS } from "./move";
-import { predictFrom, snapshotOf } from "./sync";
+import { applyEventTo, predictFrom, snapshotOf } from "./sync";
 import { createRig, type Rig } from "./testing";
 import { TICK_RATE, TUNING } from "./tuning";
 import type { Controls, Rot } from "./types";
@@ -146,6 +146,27 @@ describe("belt carry", () => {
     expect(p1.x).toBeGreaterThan(C - 9 + 0.5 + 3);
     expect(p1.x - p0.x).toBeCloseTo(-gap, 1); // still a tile apart
     expect(rig.state.money).toBe((60 / TUNING.beltTicksPerItem) * 100); // items passed under them
+  });
+
+  it("a guest's copy learns of belts from the build and destroy events, and predicts the carry", () => {
+    const host = createRig(1);
+    const guest = structuredClone(host.state);
+    host.place(0, C - 8 + 0.5, C + 4.5);
+    host.give(0, "belt", 3);
+    const events = [-8, -7, -6].flatMap((dx) =>
+      host.act(0, { type: "place", slot: 0, x: C + dx, y: C + 4, rot: 0 }),
+    );
+    for (const e of events) applyEventTo(guest, e);
+    expect(Object.values(guest.chunks).flatMap((d) => Object.values(d.b ?? {}))).toHaveLength(3);
+    const snapshot = snapshotOf(host.state);
+    const controls = Array.from({ length: 10 }, () => STILL);
+    host.run(10, controls);
+    const predicted = must(predictFrom(snapshot, 0, controls, guest));
+    expect(predicted).toEqual({ x: at(host).x, y: at(host).y });
+    expect(predicted.x).toBeGreaterThan(C - 8 + 0.5);
+    // Removed again: the copy forgets them and the carry stops.
+    for (const e of host.act(0, { type: "remove", x: C - 8, y: C + 4 })) applyEventTo(guest, e);
+    expect(Object.values(guest.chunks).flatMap((d) => Object.values(d.b ?? {}))).toHaveLength(2);
   });
 
   it("belt carry paused: in phase shift a player on a belt does not move", () => {

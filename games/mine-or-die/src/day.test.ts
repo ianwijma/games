@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { dayTicks, foldMinute, quotaOf, reportOf, TICKS_PER_MINUTE } from "./day";
 import { game } from "./game";
 import { pitCentre } from "./gen";
-import { parseAction } from "./parse";
+import { normaliseConfig, parseAction } from "./parse";
 import { applyEventTo, spawnOf, withoutHostTruth } from "./sync";
 import { createRig, type Rig } from "./testing";
 import { MONEY_MAX, TUNING } from "./tuning";
@@ -401,6 +401,31 @@ describe("samples (d135)", () => {
 function toMinuteFor(rig: Rig, m: number): void {
   rig.run(m * TICKS_PER_MINUTE - rig.state.dayTick);
 }
+
+describe("world seed and lobby settings (d160, d130)", () => {
+  it("takes seeds up to 4,294,967,295, remembers a typed one and drops bad values", () => {
+    expect(normaliseConfig({ seed: 4_294_967_295, seedTyped: true })).toEqual({
+      seed: 4_294_967_295,
+      seedTyped: true,
+    });
+    expect(normaliseConfig({ seed: 12, seedTyped: "yes" })).toEqual({ seed: 12 });
+    expect(normaliseConfig({ difficulty: "hard", dayMinutes: 45 })).toEqual({
+      difficulty: "hard",
+      dayMinutes: 45,
+    });
+    expect(normaliseConfig({ difficulty: "brutal", dayMinutes: 25 })).toEqual({});
+  });
+
+  it("setup with the same config gives the same world, another seed another one", () => {
+    const make = (seed: number) => createRig(2, { seed }).state;
+    expect(JSON.stringify(make(5))).toBe(JSON.stringify(make(5)));
+    expect(make(5).seed).not.toBe(make(6).seed);
+    const s = createRig(1, { config: { difficulty: "easy", dayMinutes: 60 } }).state;
+    expect(s.settings).toMatchObject({ difficulty: "easy", dayMinutes: 60 });
+    expect(s.nextDayMinutes).toBe(60);
+    expect(s.quota).toBe(10000);
+  });
+});
 
 describe("kept reports (d154, d169, d170)", () => {
   it("setup writes every seat's name into names", () => {
