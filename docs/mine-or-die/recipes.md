@@ -40,7 +40,7 @@ Amounts and times per recipe are a start taken from Factorio's numbers (decision
 ## Machines (decisions 98 and 128)
 
 - An **arm** grabs an item from one tile and drops it on another. Arms load and unload smelters and crafters. A mine drops straight onto a belt and a belt runs straight into the pit; they need no arm. The arm arrives with the smelter and crafter in step 3.
-- Splitter and combiner (tier 1) and the arm come in slice 1C (decisions 192 to 196); inventories take items only through arms. No underground belts in the first version.
+- Splitter and combiner (tier 1) and the arm come in slice 1C (decisions 203 to 207); inventories take items only through arms. No underground belts in the first version.
 - Machines have inventory slots for input and output and come in tiers. The basic crafter has one input slot and one output slot.
 - A "pick recipe" button lists every recipe the machine can make. The chosen recipe shows ghost items in the slots.
 - Items go in and out by hand the same way as in the inventory: tap an item, then tap the slot. Tapping a slot with nothing highlighted takes its items (decision 105).
