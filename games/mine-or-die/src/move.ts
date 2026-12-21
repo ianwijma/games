@@ -5,6 +5,7 @@
  * Positions are multiples of 1/256, so a snapshot carries them exactly and a prediction that starts
  * from a snapshot replays the host.
  */
+import { DIRS } from "./kinds";
 import { TICK_RATE, TUNING } from "./tuning";
 import type { Controls, Face } from "./types";
 import { buildingOrigin, inMap, isBlocked, type WorldView } from "./world";
@@ -117,13 +118,7 @@ export interface Moved {
   walked: number;
 }
 
-/** The unit step of each rotation, in the order of `Rot`: +x, +y, -x, -y. */
-export const DIRS: readonly (readonly [number, number])[] = [
-  [1, 0],
-  [0, 1],
-  [-1, 0],
-  [0, -1],
-];
+export { DIRS };
 
 /** Tiles a belt carries a player a tick (a multiple of 1/16, so on the position grid). */
 const CARRY = TUNING.beltTilesPerSec / TICK_RATE;

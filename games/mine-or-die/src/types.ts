@@ -81,9 +81,9 @@ export interface BotState {
 /** 0 = output towards +x, then clockwise in screen terms (the same turns as `Face`). */
 export type Rot = 0 | 1 | 2 | 3;
 
-export type BuildingKind = "mine" | "belt" | "chest";
+export type BuildingKind = "mine" | "belt" | "chest" | "splitter" | "combiner" | "arm";
 
-/** A mine (2 x 2, `x`, `y` is its top corner), a belt or a chest (1 x 1). */
+/** A mine (2 x 2, `x`, `y` is its top corner); every other kind is 1 x 1 (see `KINDS`). */
 export interface Building {
   id: number;
   kind: BuildingKind;
@@ -100,6 +100,27 @@ export interface Building {
  */
 export interface BeltTile {
   q: [ItemId, number][];
+  /**
+   * The turn. A belt with two or more feeders: the input port tried first (round robin, so no
+   * feeder starves). A splitter: the output port tried first. A combiner: the input port tried
+   * first. Absent = 0. A splitter or a combiner (`delta.split`) holds at most one item in `q`;
+   * it can go on once it has travelled `NODE_TICKS` (the rate of a belt: 7.5 items a second).
+   */
+  r?: number;
+}
+
+/** What an arm's swing is doing. */
+export type ArmPhase = 0 | 1 | 2 | 3;
+
+/**
+ * An arm's state (host truth): `i` the item it holds, `p` the phase (0 idle at the back, 1 swinging
+ * out, 2 waiting at the front for the target to take the item, 3 swinging back empty) and `t` the
+ * game ticks into the swing.
+ */
+export interface ArmState {
+  i?: ItemId;
+  p: ArmPhase;
+  t: number;
 }
 
 /** A mine's progress. Host truth. */
@@ -125,6 +146,10 @@ export interface ChunkDelta {
   mine?: Record<string, MineState>;
   /** Tile index -> a chest's slots, `TUNING.chestSlots` of them (host truth). */
   chest?: Record<string, Slot[]>;
+  /** Tile index -> a splitter's or combiner's item (at most one) and turn (host truth). */
+  split?: Record<string, BeltTile>;
+  /** Tile index -> an arm's swing and the item it holds (host truth). */
+  arm?: Record<string, ArmState>;
 }
 
 export type Difficulty = "easy" | "normal" | "hard";
@@ -329,8 +354,16 @@ export type Event =
   | { t: "build"; b: Building }
   /** The building with this origin was removed. */
   | { t: "destroy"; x: number; y: number }
-  /** A belt tile's picture: all its items front first, `[item, ticks along the tile]`. */
-  | { t: "belt"; k: string; i: number; q: [ItemId, number][] }
+  /**
+   * A belt tile's picture (also a splitter's or a combiner's): all its items front first,
+   * `[item, ticks along the tile]`, and its turn `r` when it is not 0.
+   */
+  | { t: "belt"; k: string; i: number; q: [ItemId, number][]; r?: number }
+  /**
+   * An arm's picture: the item it holds (none: absent), its phase and the host tick the phase
+   * began. Sent on every phase change and now and then again (`PICTURE_REFRESH_TICKS`).
+   */
+  | { t: "arm"; k: string; i: number; p: ArmPhase; at: number; item?: ItemId }
   /** A mine's status and the ore it takes. */
   | { t: "mine"; k: string; i: number; status: MineStatus; ore: ItemId }
   /** A chest's status: full when it refuses what is offered (or every slot is a full stack). */
@@ -369,10 +402,13 @@ export interface Scratch {
   /** "status:ore" of each mine. */
   mines: Map<string, string>;
   chests: Map<string, boolean>;
+  /** "phase:item" of each arm. */
+  arms: Map<string, string>;
 }
 
 export const newScratch = (): Scratch => ({
   belts: new Map(),
   mines: new Map(),
   chests: new Map(),
+  arms: new Map(),
 });

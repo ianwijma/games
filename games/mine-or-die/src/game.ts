@@ -31,7 +31,10 @@ export const game = defineRealtimeGame<State, Controls, Action, Config, Snapshot
   // 9: the 1B feedback round: the end-day vote (`votes`, `voteEndDay`), gear costs one plate, belt
   //    items glide, chests, `grab`, `setMineOre` (a mine takes one ore kind), craft `gain` popups.
   // 10: test tools (1C): State `rate` and `bots`, per-player cheat flags, snapshot `rate` and the
-  //    rows' `f` flags and bot rows, the `refill` event.
+  //    rows' `f` flags and bot rows, the `refill` event. Also 1C: splitter, combiner and arm
+  //    (`KINDS`; chunk records `split` and `arm`, a belt's turn `r`, the `arm` event, `belt` events
+  //    with `r`), inventories take items only through arms, a mine outputs only onto a belt piece
+  //    or a chest.
   version: 10,
   minPlayers: 1,
   maxPlayers: 4,

@@ -4,6 +4,7 @@
  */
 import { type ChunkTerrain, GROUND, generateChunk, OVERLAY_TREE, pitCentre, WATER } from "./gen";
 import { type ItemId, ORE_ITEMS } from "./items";
+import { KINDS } from "./kinds";
 import { WORLD } from "./tuning";
 import type { Building, ChunkDelta, WorldSettings } from "./types";
 
@@ -84,10 +85,10 @@ export function buildingOrigin(world: WorldView, x: number, y: number): Building
   return world.chunks[key]?.b?.[index];
 }
 
-/** A mine is 2 x 2 from its origin. */
+/** A mine is 2 x 2 from its origin (`KINDS` says which kinds are). */
 export const MINE_SIZE = 2;
 
-/** The building that covers tile (x, y): a belt on it, or a mine whose 2 x 2 reaches it. */
+/** The building that covers tile (x, y): one on it, or a 2 x 2 (a mine) whose corner reaches it. */
 export function buildingAt(world: WorldView, x: number, y: number): Building | undefined {
   const here = buildingOrigin(world, x, y);
   if (here) return here;
@@ -95,7 +96,7 @@ export function buildingAt(world: WorldView, x: number, y: number): Building | u
     for (let dx = 0; dx < MINE_SIZE; dx++) {
       if (dx === 0 && dy === 0) continue;
       const b = buildingOrigin(world, x - dx, y - dy);
-      if (b && b.kind === "mine") return b;
+      if (b && KINDS[b.kind].size === MINE_SIZE) return b;
     }
   }
   return undefined;
@@ -126,13 +127,14 @@ export function defaultOre(world: WorldView, x: number, y: number): ItemId | nul
   return best ? best.item : null;
 }
 
-/** True where a player cannot stand: water, mountain, a tree, a mine, the pit, or off the map. */
+/** True where a player cannot stand: water, mountain, a tree, a building that blocks (mine, arm), the pit, or off the map. */
 export function isBlocked(world: WorldView, x: number, y: number): boolean {
   if (!inMap(world, x, y)) return true;
   if (isPit(world, x, y)) return true;
   const t = tileAt(world, x, y);
   if (t.ground !== GROUND || t.tree) return true;
-  return buildingAt(world, x, y)?.kind === "mine";
+  const b = buildingAt(world, x, y);
+  return b !== undefined && KINDS[b.kind].blocks;
 }
 
 /** The round's changes to a chunk, made when there are none yet. */

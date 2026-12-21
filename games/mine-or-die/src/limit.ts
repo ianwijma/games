@@ -8,6 +8,7 @@
 import type { PlayerId } from "@games/game";
 import type { RoundState } from "@games/realtime";
 import { ITEM_IDS, type Slot } from "./items";
+import { KIND_IDS } from "./kinds";
 import { LONGEST_MESSAGE } from "./messages";
 import { RECIPE_LIST } from "./recipes";
 import {
@@ -20,6 +21,7 @@ import {
   ticksOf,
 } from "./tuning";
 import type {
+  ArmState,
   BeltTile,
   BotState,
   Building,
@@ -42,7 +44,7 @@ const longest = <T extends string>(items: readonly T[]): T =>
 
 const LONGEST_ITEM = longest(ITEM_IDS);
 /** The widest building kind: a `b` record is sized for it, whichever kind it is. */
-const LONGEST_KIND = longest(["belt", "mine", "chest"] as const satisfies readonly BuildingKind[]);
+const LONGEST_KIND = longest(KIND_IDS);
 const LONGEST_RECIPE = longest(RECIPE_LIST.map((r) => r.id));
 /** The widest id of a seat: "p" and 10 symbols. */
 const WIDE_ID = "p0123456789";
@@ -54,7 +56,7 @@ const WIDE_NAME = "\u0001".repeat(32);
 /** One world record that a change would add: its chunk, its map and its tile index. */
 export interface Add {
   key: string;
-  map: "b" | "belt" | "mine" | "chest" | "taken" | "trees";
+  map: "b" | "belt" | "split" | "mine" | "chest" | "arm" | "taken" | "trees";
   index: number | string;
   /** For a "b" record: the kind of the building (its name is part of the width); default the widest. */
   kind?: BuildingKind;
@@ -157,13 +159,22 @@ function wideChunks(game: State, extra: readonly Add[]): Record<string, ChunkDel
     rot: 3,
     by: WIDE_ID,
   });
-  // `beltCap` items packed against the end of the tile: the most two-digit positions a tile can hold.
+  // `beltCap` items packed against the end of the tile: the most two-digit positions a tile can hold,
+  // and a turn `r` (a belt with feeders, a splitter, a combiner).
   const belt = (): BeltTile => ({
     q: Array.from({ length: TUNING.beltCap }, (_, j) => [
       LONGEST_ITEM,
       BELT_TICKS_PER_TILE - j * BELT_GAP,
     ]) as BeltTile["q"],
+    r: 2,
   });
+  // A splitter's or combiner's one item, as far along as it gets, and its turn.
+  const split = (): BeltTile => ({
+    q: [[LONGEST_ITEM, BELT_TICKS_PER_TILE]],
+    r: 1,
+  });
+  // An arm at its widest: an item in hand, the last phase and a full swing.
+  const arm = (): ArmState => ({ i: LONGEST_ITEM, p: 3, t: TUNING.armSwingTicks });
   const mine = (): MineState => ({
     held: LONGEST_ITEM,
     t: TUNING.mineSecondsPerOre * TICK_RATE,
@@ -175,8 +186,10 @@ function wideChunks(game: State, extra: readonly Add[]): Record<string, ChunkDel
   const make = {
     b: building,
     belt,
+    split,
     mine,
     chest,
+    arm,
     taken: () => TUNING.oreRich,
     trees: () => 0 as const,
   };

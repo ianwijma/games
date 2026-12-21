@@ -9,13 +9,12 @@ import { emitPicture, footprint } from "./factory";
 import { GROUND, pitCentre } from "./gen";
 import { addItem, canTake } from "./inventory";
 import type { ItemId } from "./items";
+import { HOLD_MAPS, isKind, KINDS } from "./kinds";
 import { type Add, worldFull } from "./limit";
 import { M } from "./messages";
 import { TUNING } from "./tuning";
 import type { Action, Building, BuildingKind, Event, PlayerState, Scratch, State } from "./types";
 import { buildingAt, defaultOre, deltaOf, inMap, isPit, locate, oresUnder, tileAt } from "./world";
-
-const BUILDING_ITEMS: Record<string, BuildingKind> = { belt: "belt", mine: "mine", chest: "chest" };
 
 const near = (p: PlayerState, x: number, y: number, reach: number): boolean => {
   const dx = x + 0.5 - p.x;
@@ -41,7 +40,8 @@ export function place(
 ): void {
   const slot = Number.isInteger(a.slot) ? p.inv[a.slot] : undefined;
   if (!slot) throw new GameError(M.nothingInSlot);
-  const kind = Object.hasOwn(BUILDING_ITEMS, slot.item) ? BUILDING_ITEMS[slot.item] : undefined;
+  // A building is carried as an item of its own name (the keys of `KINDS`).
+  const kind: BuildingKind | undefined = isKind(slot.item) ? slot.item : undefined;
   if (!kind) throw new GameError(M.notABuilding);
   if (kind !== a.item) throw new GameError(M.slotChanged);
   const tiles = footprint(kind, a.x, a.y);
@@ -60,8 +60,11 @@ export function place(
   }
   // A mine takes one kind of ore: the one asked for, or the kind under most of its tiles.
   let mineOre: ItemId | null = null;
+  // A building that blocks walking is not put on someone (mine, arm).
+  if (KINDS[kind].blocks && tiles.some((t) => standsOn(state, t.x, t.y))) {
+    throw new GameError(M.playerInTheWay);
+  }
   if (kind === "mine") {
-    if (tiles.some((t) => standsOn(state, t.x, t.y))) throw new GameError(M.playerInTheWay);
     if (!ore) throw new GameError(M.needsOre);
     mineOre = a.ore ?? defaultOre(state, a.x, a.y);
     if (!mineOre || !oresUnder(state, a.x, a.y).some((o) => o.item === mineOre)) {
@@ -72,7 +75,7 @@ export function place(
   const origin = locate(a.x, a.y);
   const adds: Add[] = [
     { key: origin.key, map: "b", index: origin.index, kind },
-    { key: origin.key, map: kind, index: origin.index },
+    { key: origin.key, map: KINDS[kind].holds, index: origin.index },
   ];
   const fresh: { x: number; y: number }[] = [];
   if (kind === "mine") {
@@ -97,6 +100,14 @@ export function place(
     const belts = delta.belt ?? {};
     delta.belt = belts;
     belts[origin.index] = { q: [] };
+  } else if (kind === "splitter" || kind === "combiner") {
+    const pieces = delta.split ?? {};
+    delta.split = pieces;
+    pieces[origin.index] = { q: [] };
+  } else if (kind === "arm") {
+    const armed = delta.arm ?? {};
+    delta.arm = armed;
+    armed[origin.index] = { p: 0, t: 0 };
   } else if (kind === "chest") {
     const chests = delta.chest ?? {};
     delta.chest = chests;
@@ -144,14 +155,13 @@ export function remove(
   for (const h of held) addItem(p.inv, h.item, h.n);
   if (delta) {
     delete delta.b?.[index];
-    delete delta.belt?.[index];
-    delete delta.mine?.[index];
-    delete delta.chest?.[index];
+    for (const map of HOLD_MAPS) delete delta[map]?.[index];
     pruneChunk(state, key);
   }
   scratch.belts.delete(`${key}:${index}`);
   scratch.mines.delete(`${key}:${index}`);
   scratch.chests.delete(`${key}:${index}`);
+  scratch.arms.delete(`${key}:${index}`);
   countAction(state, actor);
   emitInventory(actor, p, ctx.emit);
   ctx.emit({ t: "destroy", x: b.x, y: b.y });

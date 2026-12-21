@@ -1,5 +1,6 @@
 /** Mines, belts and the pit (spec 1B, "Rules", "Belt order", "Mine output tile" and their tests). */
 import { describe, expect, it } from "vitest";
+import { outputValid } from "./arm";
 import { outputTile, PICTURE_REFRESH_TICKS } from "./factory";
 import { pitCentre } from "./gen";
 import { countItem } from "./inventory";
@@ -179,7 +180,7 @@ describe("mine", () => {
     }
   });
 
-  it("feeds the pit directly when its output tile is a pit tile", () => {
+  it("does not feed the pit directly any more: the pit is no valid output (d209), only a belt runs into it", () => {
     const rig = createRig(1);
     // No ore here (the start area is clear), so the mine is handed the ore it would have mined.
     const mine = rig.put("mine", C + 2, C - 1, 2); // output tile (C+1, C) is a pit tile
@@ -187,9 +188,10 @@ describe("mine", () => {
     const money = rig.state.money;
     const { key, index } = locate(mine.x, mine.y);
     must(rig.state.chunks[key]?.mine?.[index]).held = "iron-ore";
-    rig.run(1);
-    expect(rig.state.money).toBe(money + 100);
-    expect(rig.state.earned).toBe(100);
+    rig.run(5);
+    expect(rig.state.money).toBe(money);
+    expect(rig.state.chunks[key]?.mine?.[index]?.held).toBe("iron-ore");
+    expect(outputValid(rig.state, mine)).toBe(false);
   });
 });
 

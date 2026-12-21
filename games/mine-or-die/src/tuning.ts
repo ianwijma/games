@@ -67,6 +67,8 @@ export const TUNING = {
   beltTilesPerSec: 1.875,
   /** Slots in a chest; each holds a stack like an inventory slot. */
   chestSlots: 3,
+  /** Game ticks one swing of an arm takes, out or back: a grab and a drop is one item a second (d206). */
+  armSwingTicks: 15,
   /** The quota of day 1 and its growth a day by difficulty (d90, d102); x100 money scale (d148). */
   quotaDay1: 10_000,
   quotaGrowth: { easy: 0.1, normal: 0.2, hard: 0.3 },
@@ -92,6 +94,11 @@ export const TUNING = {
 export const BELT_TICKS_PER_TILE = TICK_RATE / TUNING.beltTilesPerSec;
 /** The least ticks between two items on a tile, so `beltCap` of them fill it: 16 / 4 = 4. */
 export const BELT_GAP = BELT_TICKS_PER_TILE / TUNING.beltCap;
+/**
+ * Ticks a splitter's or combiner's item stays before it may go on: one belt gap, so a splitter
+ * passes as many items a second as a belt does (7.5).
+ */
+export const NODE_TICKS = BELT_GAP;
 
 /** Money, earned and the quota never pass this; it only bounds how wide a number can be. */
 export const MONEY_MAX = Number.MAX_SAFE_INTEGER;
@@ -157,4 +164,7 @@ export const RECIPE_SECONDS = {
   belt: 0.5,
   mine: 2,
   chest: 0.5,
+  splitter: 1,
+  combiner: 1,
+  arm: 1,
 } as const;

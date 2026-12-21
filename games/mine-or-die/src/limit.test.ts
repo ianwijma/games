@@ -179,14 +179,59 @@ describe("world-full limit: the bound", () => {
   });
 
   it("a belt tile's widest record is `beltCap` items packed against the end", () => {
-    // 4 x ["copper-ore", 16 | 12 | 8 | 4]: 77 bytes with its `q` key and braces (81 before d159's change).
+    // 4 x ["copper-ore", 16 | 12 | 8 | 4]: 77 bytes with its `q` key and braces (81 before d159's
+    // change), and the turn `"r":2` that a belt with feeders can get (1C): 6 bytes more.
     const rig = createRig(1);
     rig.put("belt", C + 4, C + 6, 0);
     rig.fill(C + 4, C + 6, [["copper-ore", TUNING.beltCap]]);
     expect(utf8Length(JSON.stringify(rig.beltAt(C + 4, C + 6)))).toBe(77);
+    must(rig.beltAt(C + 4, C + 6)).r = 2;
+    expect(utf8Length(JSON.stringify(rig.beltAt(C + 4, C + 6)))).toBe(83);
     const at = locate(C + 4, C + 6);
     const wide = widest(rig.state, rig.ids).game.chunks[at.key]?.belt?.[at.index];
-    expect(utf8Length(JSON.stringify(wide))).toBe(77);
+    expect(utf8Length(JSON.stringify(wide))).toBe(83);
+  });
+
+  it("a splitter's or combiner's widest record is one item at the end and a turn", () => {
+    const rig = createRig(1);
+    rig.put("splitter", C + 4, C + 6, 0);
+    rig.fill(C + 4, C + 6, [["copper-ore", 1]]);
+    must(rig.splitAt(C + 4, C + 6)).r = 1;
+    const real = utf8Length(JSON.stringify(rig.splitAt(C + 4, C + 6)));
+    const at = locate(C + 4, C + 6);
+    const wide = widest(rig.state, rig.ids).game.chunks[at.key]?.split?.[at.index];
+    expect(utf8Length(JSON.stringify(wide))).toBe(real);
+  });
+
+  it("an arm's widest record holds an item, the last phase and a full swing", () => {
+    const rig = createRig(1);
+    rig.put("arm", C + 4, C + 6, 0);
+    Object.assign(must(rig.armAt(C + 4, C + 6)), {
+      i: "copper-ore",
+      p: 3,
+      t: TUNING.armSwingTicks,
+    });
+    const real = utf8Length(JSON.stringify(rig.armAt(C + 4, C + 6)));
+    const at = locate(C + 4, C + 6);
+    const wide = widest(rig.state, rig.ids).game.chunks[at.key]?.arm?.[at.index];
+    expect(utf8Length(JSON.stringify(wide))).toBe(real);
+  });
+
+  it("a building record is as wide as the longest kind name, whichever kind it is", () => {
+    const rig = createRig(1);
+    const at = locate(C + 4, C + 6);
+    const wideB = (kind: "belt" | "arm" | "splitter") => {
+      const extra: Add[] = [{ key: at.key, map: "b", index: at.index, kind }];
+      return boundOf(rig, extra);
+    };
+    expect(wideB("splitter")).toBeGreaterThan(wideB("arm"));
+    // A chest costs its widest record from the moment it is placed.
+    const chestBound = boundOf(rig, [
+      { key: at.key, map: "b", index: at.index, kind: "chest" },
+      { key: at.key, map: "chest", index: at.index },
+    ]);
+    rig.put("chest", C + 4, C + 6, 0);
+    expect(boundOf(rig)).toBe(chestBound);
   });
 
   it("a chest's widest record is every slot a full stack of the longest item", () => {
@@ -361,9 +406,9 @@ describe("world-full limit: worked example", () => {
       { key: at.key, map: "belt", index: at.index },
     ];
     const grow = boundOf(rig, add) - B;
-    expect(grow).toBe(171); // was 175 before d159's belt record (4 bytes narrower)
+    expect(grow).toBe(177); // 171 before 1C's belt turn `"r":2` (6 bytes), 175 before d159's record
     setWorldLimit(B + grow);
-    // place a belt: allowed, B + 171 = the limit
+    // place a belt: allowed, B + 177 = the limit
     placeBelt(rig, next.x, next.y);
     expect(boundOf(rig)).toBe(B + grow);
     // place one more belt: refused, nothing changes

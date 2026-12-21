@@ -57,6 +57,33 @@ export const RECIPE_LIST: readonly Recipe[] = [
     ["mine", 1],
   ),
   make("chest", [["plank", 4]], ["chest", 1]),
+  make(
+    "splitter",
+    [
+      ["belt", 1],
+      ["gear", 2],
+      ["plank", 2],
+    ],
+    ["splitter", 1],
+  ),
+  make(
+    "combiner",
+    [
+      ["belt", 1],
+      ["gear", 2],
+      ["plank", 2],
+    ],
+    ["combiner", 1],
+  ),
+  make(
+    "arm",
+    [
+      ["gear", 2],
+      ["plank", 2],
+      ["iron-plate", 1],
+    ],
+    ["arm", 1],
+  ),
 ];
 
 export const RECIPE_IDS: readonly RecipeId[] = RECIPE_LIST.map((r) => r.id);

@@ -1,4 +1,5 @@
 /** Small changes to the round's chunk records, each paired with the event guests apply. */
+import { HOLD_MAPS } from "./kinds";
 import type { Event, State } from "./types";
 import { deltaOf, locate } from "./world";
 
@@ -26,7 +27,7 @@ export function cutTree(state: State, x: number, y: number, emit: (e: Event) => 
 export function pruneChunk(state: State, key: string): void {
   const delta = state.chunks[key];
   if (!delta) return;
-  for (const map of ["taken", "trees", "b", "belt", "mine", "chest"] as const) {
+  for (const map of ["taken", "trees", "b", ...HOLD_MAPS] as const) {
     const records = delta[map];
     if (records && Object.keys(records).length === 0) delete delta[map];
   }

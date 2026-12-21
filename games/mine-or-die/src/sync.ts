@@ -6,6 +6,7 @@ import { applyDay, emptySamples, fixedPrices, foldMinute, quotaOf, secondsLeft }
 import { pruneChunk } from "./edit";
 import { GENERATOR_VERSION, pitCentre } from "./gen";
 import { cloneInventory, emptyInventory } from "./inventory";
+import { HOLD_MAPS } from "./kinds";
 import { type MoveMode, moveStep, NORMAL_MODE, POSITION_GRID } from "./move";
 import { RECIPE_IDS, recipeOf } from "./recipes";
 import { jobTicks } from "./step";
@@ -86,9 +87,7 @@ export function setupRound(ctx: RealtimeSetup<Config>): State {
 export function withoutHostTruth(state: State): State {
   const copy: State = JSON.parse(JSON.stringify(state));
   for (const delta of Object.values(copy.chunks)) {
-    delete delta.belt;
-    delete delta.mine;
-    delete delta.chest;
+    for (const map of HOLD_MAPS) delete delta[map];
   }
   copy.samples.cur = {};
   return copy;
@@ -226,9 +225,7 @@ export function applyEventTo(state: State, event: Event): void {
       const delta = state.chunks[key];
       if (!delta) return;
       delete delta.b?.[index];
-      delete delta.belt?.[index];
-      delete delta.mine?.[index];
-      delete delta.chest?.[index];
+      for (const map of HOLD_MAPS) delete delta[map]?.[index];
       pruneChunk(state, key);
       return;
     }
@@ -242,6 +239,7 @@ export function applyEventTo(state: State, event: Event): void {
       state.votes = [...event.votes];
       return;
     case "belt":
+    case "arm":
     case "mine":
     case "chest":
     case "full":
