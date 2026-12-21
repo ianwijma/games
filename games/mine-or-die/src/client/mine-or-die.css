@@ -1171,40 +1171,122 @@ html.mod-noscroll body {
   cursor: default;
 }
 
-.mod-remove {
+/* The ore picker over Turn and Place: one button per ore kind under the mine ghost. */
+.mod-ores {
   align-self: center;
-  width: min(360px, calc(100% - 16px));
-  margin-bottom: 8px;
-  padding: 12px;
   display: flex;
-  flex-direction: column;
-  gap: 8px;
-  border: 2px solid var(--mod-panel-edge);
-  border-radius: 12px;
-  background: var(--mod-panel);
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  max-width: calc(100% - 16px);
+  margin: 0 0 8px;
+  padding: 0;
+  min-width: 0;
+  border: 0;
   pointer-events: auto;
 }
 
-.mod-remove-title {
-  margin: 0;
-  font-size: 18px;
-  font-weight: 800;
-}
-
-.mod-remove-warn {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 700;
-  color: #ffd36a;
-}
-
-.mod-remove-row {
+.mod-ore,
+.mod-opts-ore {
+  min-height: 44px;
+  padding: 0 10px;
   display: flex;
-  gap: 8px;
+  align-items: center;
+  gap: 6px;
+  border: 2px solid var(--mod-plate-edge);
+  border-radius: 10px;
+  background: var(--mod-plate);
+  font-size: 15px;
+  font-weight: 800;
+  cursor: pointer;
 }
 
-.mod-remove-row > * {
-  flex: 1 1 0;
+/* The chosen kind: the light edge and the stripes of the other pressed buttons, never colour alone. */
+.mod-ore[aria-pressed="true"],
+.mod-opts-ore[aria-pressed="true"] {
+  border-color: var(--mod-ink);
+  background: repeating-linear-gradient(135deg, #30333b 0 6px, #2a2d34 6px 12px);
+}
+
+.mod-ore-n {
+  padding: 1px 7px;
+  border-radius: 9px;
+  background: #15161a;
+  font-size: 13px;
+  text-align: center;
+}
+
+/* The options menu of a building: a small dark panel near it, over a scrim that closes it. */
+.mod-opts-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 15;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: default;
+}
+
+.mod-opts {
+  position: absolute;
+  z-index: 16;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 2px solid var(--mod-panel-edge);
+  border-radius: 12px;
+  background: var(--mod-panel);
+  box-shadow: 0 6px 0 rgb(0 0 0 / 0.35);
+}
+
+.mod-opts-btn {
+  width: 100%;
+  min-height: 48px;
+  padding: 0 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border: 2px solid var(--mod-plate-edge);
+  border-radius: 8px;
+  background: var(--mod-plate);
+  font-size: 16px;
+  font-weight: 800;
+  text-align: left;
+  cursor: pointer;
+}
+
+.mod-opts-btn[data-danger] {
+  border-color: var(--mod-short);
+  color: var(--mod-short);
+}
+
+.mod-opts-btn:disabled {
+  opacity: 0.7;
+  cursor: default;
+}
+
+.mod-opts-ores {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  border: 0;
+}
+
+.mod-opts-ore {
+  width: 100%;
+  min-height: 44px;
+}
+
+.mod-opts-ore .mod-ore-name {
+  flex: 1 1 auto;
+  text-align: left;
 }
 
 /* The menu's own buttons: end the day early, world settings. Full width, 44 px or more. */

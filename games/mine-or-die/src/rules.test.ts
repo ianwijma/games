@@ -486,17 +486,18 @@ describe("gain events (d187)", () => {
     expect(gains(chopping.rig)).toEqual([]);
   });
 
-  it("sends nothing for crafts, moves and refunds", () => {
+  it("sends one for a finished craft, and nothing for taps, moves and refunds", () => {
     const rig = createRig(1);
     rig.give(0, "wood", 3);
     rig.act(0, { type: "craft", recipe: "plank", n: 1 });
+    expect(gains(rig)).toEqual([]);
     rig.run(200);
+    expect(gains(rig)).toEqual([{ t: "gain", p: "p0", items: [{ item: "plank", n: 2 }] }]);
     rig.act(0, { type: "move", from: 0, to: 6 });
     rig.give(0, "iron-plate", 4);
     rig.act(0, { type: "craft", recipe: "gear", n: 2 });
     rig.act(0, { type: "cancelCraft" });
-    expect(rig.events.length).toBeGreaterThan(0);
-    expect(gains(rig)).toEqual([]);
+    expect(gains(rig)).toHaveLength(1);
   });
 });
 
@@ -512,13 +513,20 @@ describe("hand crafting (d146)", () => {
     const done = rig.step();
     expect(count(rig, "plank")).toBe(2);
     expect(me(rig).craft).toEqual([]);
-    expect(done.map((e) => e.t)).toEqual(["inv", "craft"]);
+    expect(done.map((e) => e.t)).toEqual(["inv", "gain", "craft"]);
   });
 
   it("times every recipe from the table", () => {
     const seconds = Object.fromEntries(RECIPE_LIST.map((r) => [r.id, r.seconds]));
-    expect(seconds).toEqual({ plank: 0.5, "iron-plate": 3.2, gear: 0.5, belt: 0.5, mine: 2 });
-    expect(RECIPE_LIST.map((r) => r.ticks)).toEqual([15, 96, 15, 15, 60]);
+    expect(seconds).toEqual({
+      plank: 0.5,
+      "iron-plate": 3.2,
+      gear: 0.5,
+      belt: 0.5,
+      mine: 2,
+      chest: 0.5,
+    });
+    expect(RECIPE_LIST.map((r) => r.ticks)).toEqual([15, 96, 15, 15, 60, 15]);
     const rig = createRig(1);
     rig.give(0, "iron-ore", 1);
     rig.give(0, "coal", 1);
@@ -616,7 +624,7 @@ describe("hand crafting (d146)", () => {
     const events = rig.step();
     expect(count(rig, "plank")).toBe(21);
     expect(me(rig).craft).toEqual([]);
-    expect(events.map((e) => e.t)).toEqual(["inv", "craft"]);
+    expect(events.map((e) => e.t)).toEqual(["inv", "gain", "craft"]);
     rig.run(10);
     expect(count(rig, "plank")).toBe(21);
   });

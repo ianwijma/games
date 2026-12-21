@@ -26,7 +26,7 @@ export function cutTree(state: State, x: number, y: number, emit: (e: Event) => 
 export function pruneChunk(state: State, key: string): void {
   const delta = state.chunks[key];
   if (!delta) return;
-  for (const map of ["taken", "trees", "b", "belt", "mine"] as const) {
+  for (const map of ["taken", "trees", "b", "belt", "mine", "chest"] as const) {
     const records = delta[map];
     if (records && Object.keys(records).length === 0) delete delta[map];
   }

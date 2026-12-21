@@ -1,5 +1,6 @@
 /** Checks of untrusted input from guests: controls are rounded to 1/8, actions are shape-checked. */
 import { GameError } from "@games/game";
+import { type ItemId, ORE_ITEMS } from "./items";
 import { M } from "./messages";
 import { TUNING, WORLD } from "./tuning";
 import type { Action, BuildingKind, Config, Controls, Difficulty, OrePlenty, Rot } from "./types";
@@ -26,8 +27,16 @@ const whole = (v: unknown, max: number, message: string): number => {
 };
 
 const buildingKind = (v: unknown): BuildingKind => {
-  if (v !== "belt" && v !== "mine") throw new GameError(M.notABuilding);
+  if (v !== "belt" && v !== "mine" && v !== "chest") throw new GameError(M.notABuilding);
   return v;
+};
+
+/** An ore kind (one of `ORE_ITEMS`), or a refusal. */
+const oreKind = (v: unknown): ItemId => {
+  if (typeof v !== "string" || !(ORE_ITEMS as readonly string[]).includes(v)) {
+    throw new GameError(M.oreNotUnder);
+  }
+  return v as ItemId;
 };
 
 const craftCount = (v: unknown): number => {
@@ -66,8 +75,8 @@ export function parseAction(raw: unknown): Action {
         from: whole(raw.from, 1000, M.notASlot),
         to: whole(raw.to, 1000, M.notASlot),
       };
-    case "place":
-      return {
+    case "place": {
+      const place: Extract<Action, { type: "place" }> = {
         type: "place",
         slot: whole(raw.slot, 1000, M.notASlot),
         item: buildingKind(raw.item),
@@ -75,11 +84,27 @@ export function parseAction(raw: unknown): Action {
         y: whole(raw.y, WORLD.maxSide, M.notATile),
         rot: whole(raw.rot, 3, M.notABuilding) as Rot,
       };
+      if (raw.ore !== undefined) place.ore = oreKind(raw.ore);
+      return place;
+    }
     case "remove":
       return {
         type: "remove",
         x: whole(raw.x, WORLD.maxSide, M.notATile),
         y: whole(raw.y, WORLD.maxSide, M.notATile),
+      };
+    case "grab":
+      return {
+        type: "grab",
+        x: whole(raw.x, WORLD.maxSide, M.notATile),
+        y: whole(raw.y, WORLD.maxSide, M.notATile),
+      };
+    case "setMineOre":
+      return {
+        type: "setMineOre",
+        x: whole(raw.x, WORLD.maxSide, M.notATile),
+        y: whole(raw.y, WORLD.maxSide, M.notATile),
+        ore: oreKind(raw.ore),
       };
     case "sell":
       return { type: "sell", slot: whole(raw.slot, 1000, M.notASlot) };

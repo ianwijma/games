@@ -12,6 +12,7 @@ import {
   box,
   type Ctx,
   circle,
+  darken,
   ellipse,
   LC,
   lighten,
@@ -191,6 +192,65 @@ export function drawMine(c: Ctx, rot: number): void {
   pathD(c, dp, { stroke: "#a4a098", width: 2.6, cap: "round", join: "round" });
   circle(c, ap[0], ap[1], 5, { fill: "#c8c4bc", stroke: LC, width: 2 });
   circle(c, ap[0], ap[1], 1.8, { fill: LC });
+}
+
+// ---- chest, 1 x 1, its north corner at the origin ----
+
+const CHEST: Rect = [0.08, 0.08, 0.84, 0.84];
+const CHEST_H = 22;
+const CHEST_LID = 5;
+/** The chest's height above the ground, px: its label sits above this. */
+export const CHEST_TOP = CHEST_H + CHEST_LID;
+
+/** The chest's shadow on the ground. Draw it before anything stands on the tile. */
+export function drawChestShadow(c: Ctx): void {
+  drawShadow(c, 0.06, 0.06, 0.88, 0.88, CHEST_TOP);
+}
+
+/**
+ * The chest: a sturdy wooden crate in the factory's iron. Iron bands round the planks, a grey iron
+ * lid with straps across it and a small orange latch (the mine's orange). One look, whatever its `rot`.
+ */
+export function drawChest(c: Ctx): void {
+  const r = CHEST;
+  const wood = "#c08a50";
+  const iron = "#6a645c";
+  const line = (a: Pt, b: Pt, stroke: string, width: number): void => {
+    polyline(c, [a, b], { stroke, width, cap: "butt" });
+  };
+  /** A strip laid on a face: a thin outline, so the wood still shows round it. */
+  const strip = (pts: readonly Pt[], fill: string): void => {
+    poly(c, pts, { stroke: LC, width: 0.9, join: "round", fill });
+  };
+  box(c, r[0], r[1], r[2], r[3], CHEST_H, wood);
+  // plank seams
+  for (const z of [CHEST_H / 3, (2 * CHEST_H) / 3]) {
+    line(P(r[0], r[1] + r[3], z), P(r[0] + r[2], r[1] + r[3], z), "#6a4220", 1.1);
+    line(P(r[0] + r[2], r[1], z), P(r[0] + r[2], r[1] + r[3], z), "#4a2e14", 1.1);
+  }
+  // iron bands round both faces, each with a rivet at the top and the bottom
+  for (const [u0, u1] of [
+    [0.1, 0.26],
+    [0.74, 0.9],
+  ] as const) {
+    strip(fS(r, u0, u1, 0, CHEST_H), iron);
+    strip(fE(r, u0, u1, 0, CHEST_H), darken(iron, 0.3));
+    const mid = (u0 + u1) / 2;
+    for (const z of [3.5, CHEST_H - 3.5]) {
+      for (const q of [fS(r, mid, mid, z, z)[0] as Pt, fE(r, mid, mid, z, z)[0] as Pt]) {
+        circle(c, q[0], q[1], 1.15, { fill: "#c8c4bc" });
+      }
+    }
+  }
+  // the lid, an iron frame a little wider than the crate, with two straps across its top
+  box(c, r[0] - 0.04, r[1] - 0.04, r[2] + 0.08, r[3] + 0.08, CHEST_LID, "#8a8278", CHEST_H);
+  const top = CHEST_H + CHEST_LID;
+  line(P(0.3, 0.12, top), P(0.3, 0.88, top), "#3a3530", 2);
+  line(P(0.7, 0.12, top), P(0.7, 0.88, top), "#3a3530", 2);
+  // the latch on the front, over the seam of the lid
+  strip(fS(r, 0.42, 0.58, 9, 17), "#e0802c");
+  const keyhole = fS(r, 0.5, 0.5, 12.2, 12.2)[0] as Pt;
+  circle(c, keyhole[0], keyhole[1], 1.4, { fill: "#1a1816" });
 }
 
 // ---- belt, 1 x 1, its north corner at the origin ----

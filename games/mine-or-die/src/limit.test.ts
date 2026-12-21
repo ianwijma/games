@@ -164,8 +164,12 @@ describe("world-full limit: the bound", () => {
     must(rig.state.chunks[locate(125, 125).key]?.mine)[locate(125, 125).index] = {
       held: "copper-ore",
       t: TUNING.mineSecondsPerOre * 30,
+      ore: "copper-ore",
     };
     must(rig.state.chunks[locate(125, 125).key]?.taken ?? {})[1] = 1200;
+    // A chest with a full stack of the longest item name in every slot.
+    rig.put("chest", 123, 127, 3, "p0123456789");
+    must(rig.chestAt(123, 127)).fill({ item: "copper-ore", n: TUNING.stackSize });
     expect(sizeOf(rig)).toBeLessThanOrEqual(boundOf(rig));
     // A full tile at every place its front item can be (a tile with 4 items starts 12 or more along).
     for (let front = (TUNING.beltCap - 1) * BELT_GAP; front <= BELT_TICKS_PER_TILE; front++) {
@@ -183,6 +187,30 @@ describe("world-full limit: the bound", () => {
     const at = locate(C + 4, C + 6);
     const wide = widest(rig.state, rig.ids).game.chunks[at.key]?.belt?.[at.index];
     expect(utf8Length(JSON.stringify(wide))).toBe(77);
+  });
+
+  it("a chest's widest record is every slot a full stack of the longest item", () => {
+    const rig = createRig(1);
+    rig.put("chest", C + 4, C + 6, 0);
+    must(rig.chestAt(C + 4, C + 6)).fill({ item: "copper-ore", n: TUNING.stackSize });
+    const real = utf8Length(JSON.stringify(rig.chestAt(C + 4, C + 6)));
+    const at = locate(C + 4, C + 6);
+    const wide = widest(rig.state, rig.ids).game.chunks[at.key]?.chest?.[at.index];
+    expect(utf8Length(JSON.stringify(wide))).toBe(real);
+    expect(real).toBe(3 * utf8Length('{"item":"copper-ore","n":20}') + 2 + 2);
+  });
+
+  it("a mine's widest record names its ore", () => {
+    const rig = createRig(1);
+    const spot = must(rig.mineSpot());
+    rig.put("mine", spot.x, spot.y, 0);
+    const at = locate(spot.x, spot.y);
+    const mine = must(rig.mineAt(spot.x, spot.y));
+    mine.held = "copper-ore";
+    mine.ore = "copper-ore";
+    mine.t = TUNING.mineSecondsPerOre * 30;
+    const wide = widest(rig.state, rig.ids).game.chunks[at.key]?.mine?.[at.index];
+    expect(utf8Length(JSON.stringify(wide))).toBe(utf8Length(JSON.stringify(mine)));
   });
 
   it("a belt stops counting when it is backed up: positions stay in their range", () => {
@@ -329,7 +357,7 @@ describe("world-full limit: worked example", () => {
     const next = must([...freeTiles(rig)].find((t) => locate(t.x, t.y).index >= 100));
     const at = locate(next.x, next.y);
     const add: Add[] = [
-      { key: at.key, map: "b", index: at.index },
+      { key: at.key, map: "b", index: at.index, kind: "belt" },
       { key: at.key, map: "belt", index: at.index },
     ];
     const grow = boundOf(rig, add) - B;

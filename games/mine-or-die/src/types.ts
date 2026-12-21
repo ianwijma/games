@@ -51,9 +51,9 @@ export interface PlayerState {
 /** 0 = output towards +x, then clockwise in screen terms (the same turns as `Face`). */
 export type Rot = 0 | 1 | 2 | 3;
 
-export type BuildingKind = "mine" | "belt";
+export type BuildingKind = "mine" | "belt" | "chest";
 
-/** A mine (2 x 2, `x`, `y` is its top corner) or a belt (1 x 1). */
+/** A mine (2 x 2, `x`, `y` is its top corner), a belt or a chest (1 x 1). */
 export interface Building {
   id: number;
   kind: BuildingKind;
@@ -77,6 +77,8 @@ export interface MineState {
   held: ItemId | null;
   /** Ticks of progress on the next ore. */
   t: number;
+  /** The only ore kind this mine takes (one of `ORE_ITEMS`). */
+  ore: ItemId;
 }
 
 /** What changed in one chunk. The terrain itself is never stored (d96). */
@@ -91,6 +93,8 @@ export interface ChunkDelta {
   belt?: Record<string, BeltTile>;
   /** Origin tile index -> mine progress (host truth). */
   mine?: Record<string, MineState>;
+  /** Tile index -> a chest's slots, `TUNING.chestSlots` of them (host truth). */
+  chest?: Record<string, Slot[]>;
 }
 
 export type Difficulty = "easy" | "normal" | "hard";
@@ -179,10 +183,25 @@ export type Action =
    */
   | { type: "cancelCraft"; group?: number; recipe?: string; all?: boolean }
   | { type: "move"; from: number; to: number }
-  /** A building item from slot `slot`, its origin tile and turn (the pit is fixed). */
-  | { type: "place"; slot: number; item: BuildingKind; x: number; y: number; rot: Rot }
-  /** The building covering a tile, with the item and the belt's contents going to the remover. */
+  /**
+   * A building item from slot `slot`, its origin tile and turn (the pit is fixed). A mine may name
+   * the ore it takes (one of the kinds under it); left out, the kind under most of its tiles.
+   */
+  | {
+      type: "place";
+      slot: number;
+      item: BuildingKind;
+      x: number;
+      y: number;
+      rot: Rot;
+      ore?: ItemId;
+    }
+  /** The building covering a tile, with the item and everything it holds going to the remover. */
   | { type: "remove"; x: number; y: number }
+  /** Everything a building holds (belt items, a mine's ore, a chest's slots) as far as it fits. */
+  | { type: "grab"; x: number; y: number }
+  /** The ore a mine takes, among the kinds still under it. */
+  | { type: "setMineOre"; x: number; y: number; ore: ItemId }
   /** The whole stack in a slot into the pit. */
   | { type: "sell"; slot: number }
   /** Owner, phase "shift": the next day starts. */
@@ -256,8 +275,10 @@ export type Event =
   | { t: "destroy"; x: number; y: number }
   /** A belt tile's picture: all its items front first, `[item, ticks along the tile]`. */
   | { t: "belt"; k: string; i: number; q: [ItemId, number][] }
-  /** A mine's status. */
-  | { t: "mine"; k: string; i: number; status: MineStatus }
+  /** A mine's status and the ore it takes. */
+  | { t: "mine"; k: string; i: number; status: MineStatus; ore: ItemId }
+  /** A chest's status: full when it refuses what is offered (or every slot is a full stack). */
+  | { t: "chest"; k: string; i: number; full: boolean }
   /** A minute was folded into the samples: the money then and the counts of the seated players. */
   | { t: "samples"; money: number; rows: SampleRow[] }
   /** The day, its phase or the day lengths changed (day end, Continue, finish, setDayLength). */
@@ -286,10 +307,16 @@ export type Event =
   /** A short message for one player (a job the tick had to cancel). Changes no state. */
   | { t: "note"; p: PlayerId; text: string };
 
-/** Host-only: what the throttled `belt` and `mine` events last said. Never saved. */
+/** Host-only: what the throttled `belt`, `mine` and `chest` events last said. Never saved. */
 export interface Scratch {
   belts: Map<string, { tick: number; sig: string }>;
-  mines: Map<string, MineStatus>;
+  /** "status:ore" of each mine. */
+  mines: Map<string, string>;
+  chests: Map<string, boolean>;
 }
 
-export const newScratch = (): Scratch => ({ belts: new Map(), mines: new Map() });
+export const newScratch = (): Scratch => ({
+  belts: new Map(),
+  mines: new Map(),
+  chests: new Map(),
+});

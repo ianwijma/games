@@ -90,7 +90,9 @@ describe("mine", () => {
     // Only "waiting" was ever said (a refresh may say it again; a change would say something else).
     const said = rig.events.filter((e) => e.t === "mine");
     expect(said.length).toBeGreaterThan(0);
-    for (const e of said) expect(e).toEqual({ t: "mine", k: key, i: index, status: "waiting" });
+    for (const e of said) {
+      expect(e).toEqual({ t: "mine", k: key, i: index, status: "waiting", ore: st.ore });
+    }
     rig.put("belt", out.x, out.y, 0);
     rig.run(1);
     expect(rig.beltAt(out.x, out.y)?.q).toEqual([["iron-ore", 0]]);
@@ -116,7 +118,7 @@ describe("mine", () => {
     rig.run(TUNING.mineSecondsPerOre * 30);
     const { key, index } = locate(at.x, at.y);
     expect(rig.events.filter((e) => e.t === "mine")).toEqual([
-      { t: "mine", k: key, i: index, status: "empty" },
+      { t: "mine", k: key, i: index, status: "empty", ore: must(rig.mineAt(at.x, at.y)).ore },
     ]);
     expect(rig.state.chunks[key]?.mine?.[index]?.held).toBeNull();
   });

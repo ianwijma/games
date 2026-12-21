@@ -10,9 +10,10 @@
 import { type BeltGraph, type BeltQueue, linkBelts, stepBelts } from "../beltflow";
 import { chunkOrder } from "../factory";
 import type { ItemId } from "../items";
+import { DIRS } from "../move";
 import { BELT_GAP, BELT_TICKS_PER_TILE, TICK_RATE, TUNING } from "../tuning";
 import type { Building } from "../types";
-import { isPit, type WorldView } from "../world";
+import { buildingOrigin, isPit, locate, type WorldView } from "../world";
 
 /** Milliseconds of one rules tick. */
 export const STEP_MS = 1000 / TICK_RATE;
@@ -39,9 +40,11 @@ interface SimTile {
   front: Entry | undefined;
   /** Items that left for the next tile (or the pit) lately: their kind and the step they left in. */
   gone: [ItemId, number][];
+  /** The front item went into a chest in the last step: a picture that still has it is right. */
+  ate: boolean;
 }
 
-const newTile = (q: BeltQueue): SimTile => ({ q, front: undefined, gone: [] });
+const newTile = (q: BeltQueue): SimTile => ({ q, front: undefined, gone: [], ate: false });
 
 const numeric = (a: string, b: string): number => Number(a) - Number(b);
 
@@ -57,12 +60,21 @@ export class BeltSim {
   /** Ticks an item is drawn behind where it is, at the start and the end of the last step. */
   private readonly lag = new WeakMap<object, [number, number]>();
   private readonly merged: Entry[] = [];
+  /** What each chest last said: full, or not. A chest the copy knows nothing of takes what comes. */
+  private readonly chestFull = new Map<string, boolean>();
+  /** For each tile of the graph, in order: the chest in front of it ("chunk:index"), or null. */
+  private chestIds: (string | null)[] = [];
+  /** For each tile of the graph, in order: its tile in the copy. */
+  private graphTiles: SimTile[] = [];
   /** How far (0 to 1) the frame clock is into the next step. */
   frac = 0;
 
   /** Forgets everything (a new round, a restored game). */
   reset(): void {
     this.tiles.clear();
+    this.chestFull.clear();
+    this.chestIds = [];
+    this.graphTiles = [];
     this.graph = { links: [], order: [] };
     this.dirty = true;
     this.acc = 0;
@@ -73,6 +85,15 @@ export class BeltSim {
   /** The buildings changed (a belt was placed or removed): the links are made again. */
   invalidate(): void {
     this.dirty = true;
+  }
+
+  /**
+   * A `chest` event: whether the chest refuses what is offered. The copy cannot see inside a chest, so
+   * a belt facing one lets items in until the host says it is full, and holds them at the end then; a
+   * `belt` picture that still has an item the copy let in puts it back.
+   */
+  setChest(k: string, i: number, full: boolean): void {
+    this.chestFull.set(`${k}:${i}`, full);
   }
 
   /** The items of the belt tile at `k`, `i`, front first, or undefined when nothing is known. */
@@ -183,10 +204,22 @@ export class BeltSim {
         }
       }
       t.front = t.q[0];
+      t.ate = false;
     }
-    stepBelts(this.graph, () => undefined); // the pit takes what reaches it
+    stepBelts(
+      this.graph,
+      () => undefined, // the pit takes what reaches it
+      undefined,
+      (n) => {
+        const id = this.chestIds[n];
+        if (id === null || id === undefined || this.chestFull.get(id) === true) return false;
+        (this.graphTiles[n] as SimTile).ate = true;
+        return true;
+      },
+    );
     for (const t of this.tiles.values()) {
-      if (t.front && t.q[0] !== t.front) t.gone.push([t.front[0], this.stepNo]);
+      // An item a chest took is not "gone on": a picture that still has it says the chest refused.
+      if (t.front && t.q[0] !== t.front && !t.ate) t.gone.push([t.front[0], this.stepNo]);
       while (t.gone.length > 0 && this.stepNo - (t.gone[0] as [ItemId, number])[1] > LATE) {
         t.gone.shift();
       }
@@ -197,6 +230,8 @@ export class BeltSim {
   private link(world: WorldView): void {
     this.dirty = false;
     const sites: { x: number; y: number; rot: Building["rot"]; q: BeltQueue }[] = [];
+    const siteTiles: SimTile[] = [];
+    const chestIds: (string | null)[] = [];
     const next = new Map<string, SimTile>();
     for (const k of chunkOrder(world.chunks)) {
       const delta = world.chunks[k];
@@ -214,10 +249,26 @@ export class BeltSim {
         }
         next.set(id, tile);
         sites.push({ x: b.x, y: b.y, rot: b.rot, q: tile.q });
+        siteTiles.push(tile);
+        const [dx, dy] = DIRS[b.rot] as readonly [number, number];
+        const ahead = buildingOrigin(world, b.x + dx, b.y + dy);
+        if (ahead && ahead.kind === "chest") {
+          const at = locate(ahead.x, ahead.y);
+          chestIds.push(`${at.key}:${at.index}`);
+        } else {
+          chestIds.push(null);
+        }
       }
     }
     this.tiles.clear();
     for (const [id, tile] of next) this.tiles.set(id, tile);
-    this.graph = linkBelts(sites, world.settings.side, (x, y) => isPit(world, x, y));
+    this.graphTiles = siteTiles;
+    this.chestIds = chestIds;
+    this.graph = linkBelts(
+      sites,
+      world.settings.side,
+      (x, y) => isPit(world, x, y),
+      (x, y) => buildingOrigin(world, x, y)?.kind === "chest",
+    );
   }
 }

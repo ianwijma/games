@@ -1,7 +1,17 @@
 /** The factory art draws every rotation of the mine and every belt shape without throwing. */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Ctx } from "./draw";
-import { drawBelt, drawBeltItem, drawBeltTop, drawMine, drawMineShadow, MINE_OUT } from "./factory";
+import {
+  drawBelt,
+  drawBeltItem,
+  drawBeltTop,
+  drawChest,
+  drawChestShadow,
+  drawMine,
+  drawMineShadow,
+  MINE_OUT,
+} from "./factory";
+import { drawItem } from "./icons";
 
 const num = (a: unknown): string => (typeof a === "number" ? a.toFixed(2) : "");
 
@@ -64,6 +74,17 @@ describe("factory art", () => {
     expect(at(1)).toBe(at(0));
     const turn = (p: number) => recorded((c) => drawBeltTop(c, 1, 0, p));
     expect(turn(0.5)).not.toBe(turn(0));
+  });
+
+  it("draws the chest in its wood, iron and orange, with a shadow, and its icon", () => {
+    const chest = recorded((c) => drawChest(c));
+    expect(chest.length).toBeGreaterThan(100);
+    // Iron bands and rivets, the mine's orange on the latch.
+    for (const colour of ["#6a645c", "#c8c4bc", "#e0802c"]) expect(chest).toContain(colour);
+    expect(recorded((c) => drawChestShadow(c)).length).toBeGreaterThan(0);
+    const icon = recorded((c) => drawItem(c, "chest"));
+    expect(icon.length).toBeGreaterThan(20);
+    expect(icon).not.toBe(recorded((c) => drawItem(c, "mine")));
   });
 
   it("draws an item on a belt", () => {

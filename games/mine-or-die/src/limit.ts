@@ -7,7 +7,7 @@
  */
 import type { PlayerId } from "@games/game";
 import type { RoundState } from "@games/realtime";
-import { ITEM_IDS } from "./items";
+import { ITEM_IDS, type Slot } from "./items";
 import { LONGEST_MESSAGE } from "./messages";
 import { RECIPE_LIST } from "./recipes";
 import {
@@ -19,7 +19,15 @@ import {
   TUNING,
   ticksOf,
 } from "./tuning";
-import type { BeltTile, Building, ChunkDelta, MineState, PlayerState, State } from "./types";
+import type {
+  BeltTile,
+  Building,
+  BuildingKind,
+  ChunkDelta,
+  MineState,
+  PlayerState,
+  State,
+} from "./types";
 
 /** The most bytes of a message around the round state (envelope, roster, ids, kept rejects). */
 export const OVERHEAD_MAX = 4096;
@@ -32,6 +40,8 @@ const longest = <T extends string>(items: readonly T[]): T =>
   items.reduce((a, b) => (b.length > a.length ? b : a));
 
 const LONGEST_ITEM = longest(ITEM_IDS);
+/** The widest building kind: a `b` record is sized for it, whichever kind it is. */
+const LONGEST_KIND = longest(["belt", "mine", "chest"] as const satisfies readonly BuildingKind[]);
 const LONGEST_RECIPE = longest(RECIPE_LIST.map((r) => r.id));
 /** The widest id of a seat: "p" and 10 symbols. */
 const WIDE_ID = "p0123456789";
@@ -43,8 +53,10 @@ const WIDE_NAME = "\u0001".repeat(32);
 /** One world record that a change would add: its chunk, its map and its tile index. */
 export interface Add {
   key: string;
-  map: "b" | "belt" | "mine" | "taken" | "trees";
+  map: "b" | "belt" | "mine" | "chest" | "taken" | "trees";
   index: number | string;
+  /** For a "b" record: the kind of the building (its name is part of the width); default the widest. */
+  kind?: BuildingKind;
 }
 
 const widePlayer = (side: number): PlayerState => {
@@ -103,9 +115,9 @@ function wideSamples(seats: readonly PlayerId[]): State["samples"] {
 /** A chunk's records, each at its widest, with their real keys and the `extra` ones. */
 function wideChunks(game: State, extra: readonly Add[]): Record<string, ChunkDelta> {
   const coord = game.settings.side - 1;
-  const building = (): Building => ({
+  const building = (kind: BuildingKind = LONGEST_KIND): Building => ({
     id: MONEY_MAX,
-    kind: "belt",
+    kind,
     x: coord,
     y: coord,
     rot: 3,
@@ -118,29 +130,39 @@ function wideChunks(game: State, extra: readonly Add[]): Record<string, ChunkDel
       BELT_TICKS_PER_TILE - j * BELT_GAP,
     ]) as BeltTile["q"],
   });
-  const mine = (): MineState => ({ held: LONGEST_ITEM, t: TUNING.mineSecondsPerOre * TICK_RATE });
+  const mine = (): MineState => ({
+    held: LONGEST_ITEM,
+    t: TUNING.mineSecondsPerOre * TICK_RATE,
+    ore: LONGEST_ITEM,
+  });
+  // Every slot a full stack of the longest item name.
+  const chest = (): Slot[] =>
+    Array.from({ length: TUNING.chestSlots }, () => ({ item: LONGEST_ITEM, n: TUNING.stackSize }));
   const make = {
     b: building,
     belt,
     mine,
+    chest,
     taken: () => TUNING.oreRich,
     trees: () => 0 as const,
   };
   const out: Record<string, Record<string, Record<string, unknown>>> = {};
-  const put = (key: string, map: Add["map"], index: number | string): void => {
+  const put = (key: string, map: Add["map"], index: number | string, kind?: BuildingKind): void => {
     const chunk = out[key] ?? {};
     out[key] = chunk;
     const records = chunk[map] ?? {};
     chunk[map] = records;
-    records[String(index)] = make[map]();
+    records[String(index)] = map === "b" ? building(kind) : make[map]();
   };
   for (const [key, delta] of Object.entries(game.chunks)) {
     out[key] = out[key] ?? {}; // a chunk that exists costs its key, even with nothing in it
     for (const map of Object.keys(make) as Add["map"][]) {
-      for (const index of Object.keys(delta[map] ?? {})) put(key, map, index);
+      for (const index of Object.keys(delta[map] ?? {})) {
+        put(key, map, index, map === "b" ? delta.b?.[index]?.kind : undefined);
+      }
     }
   }
-  for (const a of extra) put(a.key, a.map, a.index);
+  for (const a of extra) put(a.key, a.map, a.index, a.kind);
   return out as Record<string, ChunkDelta>;
 }
 

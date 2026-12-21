@@ -144,7 +144,10 @@ function runCraft(state: State, id: PlayerId, p: PlayerState, ctx: RealtimeConte
   if (head.n <= 0) p.craft.shift();
   else head.left = recipe.ticks;
   countAction(state, id); // one finished recipe run, whatever it yields (d135, d176)
-  if (rest > 0) emitInventory(id, p, ctx.emit);
+  if (rest > 0) {
+    emitInventory(id, p, ctx.emit);
+    emitGain(id, [{ item, n: rest }], ctx.emit); // the board shows "+2 Plank" over the player
+  }
   emitQueue(id, p, ctx.emit);
 }
 

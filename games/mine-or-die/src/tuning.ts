@@ -65,6 +65,8 @@ export const TUNING = {
    * a tile this is also the throughput: 4 x 1.875 = 7.5 items/s.
    */
   beltTilesPerSec: 1.875,
+  /** Slots in a chest; each holds a stack like an inventory slot. */
+  chestSlots: 3,
   /** The quota of day 1 and its growth a day by difficulty (d90, d102); x100 money scale (d148). */
   quotaDay1: 10_000,
   quotaGrowth: { easy: 0.1, normal: 0.2, hard: 0.3 },
@@ -148,4 +150,5 @@ export const RECIPE_SECONDS = {
   gear: 0.5,
   belt: 0.5,
   mine: 2,
+  chest: 0.5,
 } as const;

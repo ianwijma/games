@@ -4,7 +4,7 @@
  * (the same answer as the rules), a belt's turn on screen, and the touch order's new rows.
  */
 import { describe, expect, it } from "vitest";
-import { GROUND } from "../gen";
+import { GROUND, pitCentre } from "../gen";
 import { M } from "../messages";
 import { createRig } from "../testing";
 import type { Rot } from "../types";
@@ -12,6 +12,7 @@ import { isPit, tileAt } from "../world";
 import {
   buildingKind,
   carried,
+  chosenOre,
   dirOf,
   dragGhost,
   follow,
@@ -23,6 +24,8 @@ import {
   linePath,
   lineTiles,
   moveTo,
+  oreOptions,
+  pickOre,
   placeProblem,
   planSlots,
   turn,
@@ -358,5 +361,68 @@ describe("touch order, rows 3 and 5 (1B)", () => {
     g.hold(2);
     g.up(2, 10, 10, 600);
     expect(calls.holds).toEqual([]);
+  });
+});
+
+describe("the chest ghost and the ore of a mine ghost (1B feedback)", () => {
+  it("a chest is a building item held like a belt: one tile, two ahead, dragged as one", () => {
+    expect(buildingKind("chest")).toBe("chest");
+    expect(frontOf("chest", 10.5, 10.5, 0)).toEqual(frontOf("belt", 10.5, 10.5, 0));
+    let s = holdKind(IDLE, "chest");
+    s = grabGhost({ ...s, origin: { x: 10, y: 10 } }, { x: 10, y: 10 }, false);
+    s = dragGhost(s, { x: 14, y: 11 }, 9);
+    expect(s.path).toBeNull(); // never a line
+    expect(s.origin).toEqual({ x: 14, y: 11 });
+  });
+
+  it("a chest is built on bare ground like a belt, with no ore needed, and not out of reach", () => {
+    const rig = createRig(1);
+    const at = { x: 50, y: 50 };
+    const tile = tileAt(rig.state, at.x, at.y);
+    expect(tile.ore).toBeNull();
+    const me = { x: 50.5, y: 52.5 };
+    expect(placeProblem(rig.state, "chest", at.x, at.y, me, [])).toBeNull();
+    expect(placeProblem(rig.state, "chest", at.x, at.y, { x: 5, y: 5 }, [])).toBe(M.tooFar);
+    const c = pitCentre(rig.state.settings.side);
+    expect(placeProblem(rig.state, "chest", c, c, { x: c, y: c + 3 }, [])).toBe(M.cannotBuildThere);
+  });
+
+  // Seed 1, tile (119, 12): three iron ore tiles and one coal tile under the 2 x 2.
+  const mixed = () => {
+    const rig = createRig(1, { seed: 1 });
+    const s = { ...holdKind(IDLE, "mine"), origin: { x: 119, y: 12 } };
+    return { world: rig.state, s };
+  };
+
+  it("lists the kinds under the ghost with their tile counts, and takes the biggest by default", () => {
+    const { world, s } = mixed();
+    expect(oreOptions(world, s)).toEqual([
+      { item: "iron-ore", n: 3 },
+      { item: "coal", n: 1 },
+    ]);
+    expect(chosenOre(world, s)).toBe("iron-ore");
+  });
+
+  it("a picked ore is kept while it is under the ghost, and dropped when it is not", () => {
+    const { world, s } = mixed();
+    const coal = pickOre(s, "coal");
+    expect(chosenOre(world, coal)).toBe("coal");
+    expect(pickOre(coal, "coal")).toBe(coal); // nothing changes
+    // Moved to (100, 42): two copper ore tiles and two stone. Coal is not there: the default
+    // stands, and a tie goes to the kind that comes first.
+    const moved = { ...coal, origin: { x: 100, y: 42 } };
+    expect(chosenOre(world, moved)).toBe("copper-ore");
+    // Back over the first spot it is picked again.
+    expect(chosenOre(world, { ...moved, origin: { x: 119, y: 12 } })).toBe("coal");
+  });
+
+  it("only a mine has ore: a belt or a chest ghost lists none, and holding another building forgets the pick", () => {
+    const { world, s } = mixed();
+    const belt = { ...holdKind(IDLE, "belt"), origin: s.origin };
+    expect(oreOptions(world, belt)).toEqual([]);
+    expect(chosenOre(world, belt)).toBeNull();
+    expect(pickOre(belt, "coal")).toBe(belt);
+    expect(holdKind(pickOre(s, "coal"), "belt").ore).toBeNull();
+    expect(holdKind(pickOre(s, "coal"), "mine").ore).toBe("coal"); // the same building: kept
   });
 });

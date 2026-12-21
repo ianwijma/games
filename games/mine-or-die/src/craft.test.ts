@@ -37,6 +37,7 @@ const WORTH: Record<ItemId, number> = {
   gear: 2,
   belt: 3,
   mine: 15,
+  chest: 4,
   "copper-ore": 1,
   stone: 1,
   sapling: 1,
@@ -340,7 +341,12 @@ describe("running the chain", () => {
     rig.act(0, make("belt"));
     rig.run(14);
     const done = rig.step();
-    expect(done.map((e) => e.t)).toEqual(["inv", "craft"]);
+    expect(done.map((e) => e.t)).toEqual(["inv", "gain", "craft"]);
+    expect(done.find((e) => e.t === "gain")).toEqual({
+      t: "gain",
+      p: "p0",
+      items: [{ item: "plank", n: 1 }], // only what reached the inventory: the other went to the belt
+    });
     expect(count(rig, "plank")).toBe(1);
     expect(me(rig).craft).toEqual([{ recipe: "belt", n: 1, left: 15, held: [1, 1] }]);
     check(rig, v0);
@@ -413,7 +419,7 @@ describe("waiting for room", () => {
     rig.run(5);
     me(rig).inv[13] = null; // the stone that was there is gone: 20 less
     const events = rig.step();
-    expect(events.map((e) => e.t)).toEqual(["inv", "craft"]);
+    expect(events.map((e) => e.t)).toEqual(["inv", "gain", "craft"]);
     expect(count(rig, "plank")).toBe(1);
     expect(me(rig).craft).toEqual([{ recipe: "belt", n: 1, left: 15, held: [1, 1] }]);
     check(rig, v0 - 20);

@@ -28,7 +28,8 @@ export const game = defineRealtimeGame<State, Controls, Action, Config, Snapshot
   // 7: the factory (1B): buildings, belts, the pit, days, quotas, samples; State, Action, Event and
   //    Snapshot change shape. The `day` event carries `earned` (still 1B, unreleased).
   // 8: `place` names the building kind it expects (`item`); a changed slot is refused.
-  // 9: the 1B feedback round: the end-day vote (`votes`, `voteEndDay`), gear costs one plate.
+  // 9: the 1B feedback round: the end-day vote (`votes`, `voteEndDay`), gear costs one plate, belt
+  //    items glide, chests, `grab`, `setMineOre` (a mine takes one ore kind), craft `gain` popups.
   version: 9,
   minPlayers: 1,
   maxPlayers: 4,

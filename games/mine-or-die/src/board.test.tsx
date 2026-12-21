@@ -304,6 +304,13 @@ const $ = <T extends Element = HTMLElement>(sel: string): T => {
 };
 const slot = (i: number) => $<HTMLButtonElement>(`[data-slot="${i}"]`);
 const click = (el: Element) => act(() => (el as HTMLElement).click());
+const must = <T,>(v: T | null | undefined): T => {
+  if (v === null || v === undefined) throw new Error("missing");
+  return v;
+};
+/** An ore button as text: its name and how many tiles hold it. */
+const oreRow = (el: Element): string =>
+  `${el.querySelector(".mod-ore-name")?.textContent} ${el.querySelector(".mod-ore-n")?.textContent}`;
 
 const pointer = (
   target: Element,
@@ -1538,6 +1545,82 @@ describe("Board: building with the ghost (1B, d138, d164)", () => {
       rot: 1,
     });
   });
+
+  it("a chest is held like a belt: Place chest, nothing to turn, no ore in the place", async () => {
+    const rig = createRig(1);
+    const at = standBeforeRun(rig, 4);
+    rig.give(0, "chest", 2);
+    const m = mount(1, { rig });
+    click(slot(0));
+    m.pump();
+    expect($(".mod-confirm").textContent).toBe("Place chest");
+    expect($<HTMLButtonElement>(".mod-turn").disabled).toBe(true);
+    expect(host.querySelector(".mod-ores")).toBeNull();
+    await act(async () => {
+      $(".mod-confirm").click();
+    });
+    expect(m.act).toHaveBeenCalledWith({
+      type: "place",
+      slot: 0,
+      item: "chest",
+      x: at.x + 2,
+      y: at.y,
+      rot: 0,
+    });
+  });
+
+  it("a mine over several ores: the ghost shows the default, a row picks another, the place names it", async () => {
+    const rig = createRig(1, { seed: 1 });
+    // Seed 1, tile (119, 12): three iron ore tiles and one coal tile under the 2 x 2.
+    rig.place(0, 119.5, 16.5);
+    rig.give(0, "mine", 1);
+    const m = mount(1, { rig });
+    click(slot(0));
+    m.pump();
+    const canvas = $(".mod-canvas");
+    const spot = over(rig, { x: 119, y: 12 });
+    pointer(canvas, "pointerdown", 4, spot.x, spot.y);
+    pointer(canvas, "pointerup", 4, spot.x, spot.y);
+    m.pump();
+    const rows = () => [...host.querySelectorAll<HTMLElement>(".mod-ore")];
+    expect(rows().map(oreRow)).toEqual(["Iron ore 3", "Coal 1"]);
+    expect(rows().map((r) => r.getAttribute("aria-pressed"))).toEqual(["true", "false"]);
+    click(rows()[1] as HTMLElement);
+    m.pump();
+    expect(rows().map((r) => r.getAttribute("aria-pressed"))).toEqual(["false", "true"]);
+    await act(async () => {
+      $(".mod-confirm").click();
+    });
+    expect(m.act).toHaveBeenCalledWith({
+      type: "place",
+      slot: 0,
+      item: "mine",
+      x: 119,
+      y: 12,
+      rot: 0,
+      ore: "coal",
+    });
+  });
+
+  it("a mine over one kind of ore has no picker but still names its ore", async () => {
+    const rig = createRig(1);
+    const spot = must(rig.mineSpot("iron-ore", 4));
+    rig.place(0, spot.x + 0.5, spot.y + 4.5);
+    rig.give(0, "mine", 1);
+    const m = mount(1, { rig });
+    click(slot(0));
+    m.pump();
+    const canvas = $(".mod-canvas");
+    const at = over(rig, spot);
+    pointer(canvas, "pointerdown", 4, at.x, at.y);
+    pointer(canvas, "pointerup", 4, at.x, at.y);
+    m.pump();
+    expect(host.querySelector(".mod-ores")).toBeNull();
+    await act(async () => {
+      $(".mod-confirm").click();
+    });
+    expect(m.act).toHaveBeenCalledWith(expect.objectContaining({ type: "place", ore: "iron-ore" }));
+  });
 });
 
 describe("Board: selling and removing (1B)", () => {
@@ -1572,24 +1655,102 @@ describe("Board: selling and removing (1B)", () => {
     pointer(canvas, "pointerup", 7, at.x, at.y);
   };
 
-  it("a still hold on a building asks first; Keep leaves it, Remove sends the action", () => {
+  const optionLabels = (): string[] =>
+    [...host.querySelectorAll<HTMLElement>(".mod-opts > button")].map((b) => b.textContent ?? "");
+  const option = (text: string): HTMLElement => {
+    const el = [...host.querySelectorAll<HTMLElement>(".mod-opts button")].find((b) =>
+      b.textContent?.startsWith(text),
+    );
+    if (!el) throw new Error(`no option ${text}`);
+    return el;
+  };
+
+  it("a still hold on a building opens its options; a tap outside closes it, Remove sends the action", () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const rig = createRig(1);
     const tile = belt(rig);
     const m = mount(1, { rig });
     holdOn(rig, tile);
-    expect($(".mod-remove-title").textContent).toBe("Remove this belt?");
-    expect(host.querySelector(".mod-remove-warn")).toBeNull();
+    expect(optionLabels()).toEqual(["Grab all items", "Remove"]);
     expect(m.act).not.toHaveBeenCalled();
-    // The chat button would sit over "Remove": it is hidden while the question is up.
+    // The menu opens beside the held point and stays on the screen.
+    const menu = $(".mod-opts");
+    expect(Number.parseFloat(menu.style.left)).toBeGreaterThanOrEqual(8);
+    expect(Number.parseFloat(menu.style.left) + 200).toBeLessThanOrEqual(W - 8);
+    // The chat button would sit over it: hidden while it is up.
     expect(chatHidden()).toBe(true);
-    click($(".mod-cancelbtn"));
-    expect(host.querySelector(".mod-remove")).toBeNull();
+    click($(".mod-opts-scrim"));
+    expect(host.querySelector(".mod-opts")).toBeNull();
     expect(chatHidden()).toBe(false);
+    expect(m.act).not.toHaveBeenCalled();
     holdOn(rig, tile);
-    click($(".mod-remove .mod-confirm"));
+    key("Escape");
+    expect(host.querySelector(".mod-opts")).toBeNull();
+    holdOn(rig, tile);
+    click(option("Remove"));
     expect(m.act).toHaveBeenCalledWith({ type: "remove", x: tile.x, y: tile.y });
+    expect(host.querySelector(".mod-opts")).toBeNull();
+  });
+
+  it("Grab all items sends a grab, for a belt, a mine and a chest alike", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const rig = createRig(1);
+    const tile = belt(rig);
+    const m = mount(1, { rig });
+    holdOn(rig, tile);
+    click(option("Grab all items"));
+    expect(m.act).toHaveBeenLastCalledWith({ type: "grab", x: tile.x, y: tile.y });
+    expect(host.querySelector(".mod-opts")).toBeNull();
+    // A chest holds items too: the same entry, no ore line.
+    rig.put("chest", tile.x + 1, tile.y, 0);
+    m.pump();
+    holdOn(rig, { x: tile.x + 1, y: tile.y });
+    expect(optionLabels()).toEqual(["Grab all items", "Remove"]);
+    click(option("Grab all items"));
+    expect(m.act).toHaveBeenLastCalledWith({ type: "grab", x: tile.x + 1, y: tile.y });
+  });
+
+  it("no longer asks about, or warns of, contents that would be lost", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const rig = createRig(1);
+    const tile = belt(rig);
+    rig.fill(tile.x, tile.y, [["iron-ore", 4]]);
+    for (let i = 0; i < 15; i++) rig.give(0, "wood", 20);
+    mount(1, { rig });
+    holdOn(rig, tile);
     expect(host.querySelector(".mod-remove")).toBeNull();
+    expect($(".mod-opts").textContent).not.toContain("lost");
+  });
+
+  it("a mine's options name its ore and, with several kinds under it, list them", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const rig = createRig(1, { seed: 1 });
+    // Three iron ore tiles and one coal tile lie under this 2 x 2 in seed 1.
+    rig.place(0, 119.5, 16.5);
+    rig.put("mine", 119, 12, 0);
+    const m = mount(1, { rig });
+    holdOn(rig, { x: 119, y: 12 });
+    expect(optionLabels()).toEqual(["Grab all items", "Mine: Iron ore▸", "Remove"]);
+    expect(host.querySelector(".mod-opts-ores")).toBeNull();
+    click(option("Mine: Iron ore"));
+    const rows = [...host.querySelectorAll<HTMLElement>(".mod-opts-ore")];
+    expect(rows.map(oreRow)).toEqual(["Iron ore 3", "Coal 1"]);
+    expect(rows.map((r) => r.getAttribute("aria-pressed"))).toEqual(["true", "false"]);
+    click(rows[1] as HTMLElement);
+    expect(m.act).toHaveBeenCalledWith({ type: "setMineOre", x: 119, y: 12, ore: "coal" });
+    expect(host.querySelector(".mod-opts")).toBeNull();
+  });
+
+  it("a mine over one kind of ore shows it without a list", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const rig = createRig(1);
+    const spot = must(rig.mineSpot("iron-ore", 4));
+    rig.place(0, spot.x + 0.5, spot.y + 4.5);
+    rig.put("mine", spot.x, spot.y, 0);
+    mount(1, { rig });
+    holdOn(rig, spot);
+    expect(optionLabels()[1]).toBe("Mine: Iron ore");
+    expect($<HTMLButtonElement>(".mod-opts button:nth-child(2)").disabled).toBe(true);
   });
 
   it("a tap or a short touch on a building asks nothing", () => {
@@ -1607,36 +1768,25 @@ describe("Board: selling and removing (1B)", () => {
     expect(m.act).not.toHaveBeenCalled();
   });
 
-  it("warns when what the belt holds will not fit", () => {
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-    const rig = createRig(1);
-    const tile = belt(rig);
-    rig.fill(tile.x, tile.y, [["iron-ore", 4]]);
-    for (let i = 0; i < 15; i++) rig.give(0, "wood", 20);
-    mount(1, { rig });
-    holdOn(rig, tile);
-    expect($(".mod-remove-warn").textContent).toContain("inventory is full");
-  });
-
-  it("a right-click removes at once, unless contents would be lost", () => {
+  it("a right-click opens the same options menu instead of removing at once", () => {
     const rig = createRig(1);
     const tile = belt(rig);
     const m = mount(1, { rig });
     const at = over(rig, tile);
-    const rightClick = () =>
-      act(() => {
-        $(".mod-canvas").dispatchEvent(
-          new MouseEvent("contextmenu", {
-            clientX: at.x,
-            clientY: at.y,
-            bubbles: true,
-            cancelable: true,
-          }),
-        );
-      });
-    rightClick();
+    act(() => {
+      $(".mod-canvas").dispatchEvent(
+        new MouseEvent("contextmenu", {
+          clientX: at.x,
+          clientY: at.y,
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+    });
+    expect(optionLabels()).toEqual(["Grab all items", "Remove"]);
+    expect(m.act).not.toHaveBeenCalled();
+    click(option("Remove"));
     expect(m.act).toHaveBeenCalledWith({ type: "remove", x: tile.x, y: tile.y });
-    expect(host.querySelector(".mod-remove")).toBeNull();
   });
 });
 

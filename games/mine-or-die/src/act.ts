@@ -5,7 +5,7 @@
  */
 import { GameError, type PlayerId } from "@games/game";
 import type { ActionContext } from "@games/realtime";
-import { place, remove, sell } from "./build";
+import { grab, place, remove, sell, setMineOre } from "./build";
 import { cloneQueue, maxCraftable } from "./craft";
 import { dayEvent, emptySamples, fixedPrices, quotaOf, reportOf } from "./day";
 import { emitInventory, emitQueue } from "./emit";
@@ -185,6 +185,8 @@ const PHASE_TAKES: Record<Phase, readonly Action["type"][]> = {
     "move",
     "place",
     "remove",
+    "grab",
+    "setMineOre",
     "sell",
     "setDayLength",
     "voteEndDay",
@@ -234,10 +236,16 @@ export function applyAction(
   if (OWNER_ONLY.includes(action.type) && ctx.owner !== actor) throw new GameError(M.ownerOnly);
   switch (action.type) {
     case "place":
-      place(state, actor, p, action, ctx);
+      place(state, actor, p, action, ctx, scratch);
       break;
     case "remove":
       remove(state, actor, p, action, ctx, scratch);
+      break;
+    case "grab":
+      grab(state, actor, p, action, ctx, scratch);
+      break;
+    case "setMineOre":
+      setMineOre(state, actor, p, action, ctx, scratch);
       break;
     case "sell":
       sell(state, actor, p, action, ctx);

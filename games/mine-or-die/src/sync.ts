@@ -74,7 +74,7 @@ export function setupRound(ctx: RealtimeSetup<Config>): State {
 }
 
 /**
- * The state without what only the host keeps current: belt contents, mine progress and the minute
+ * The state without what only the host keeps current: belt contents, mine progress, chests and the minute
  * in progress (required test 5 compares a guest's copy with the host's this way).
  */
 export function withoutHostTruth(state: State): State {
@@ -82,6 +82,7 @@ export function withoutHostTruth(state: State): State {
   for (const delta of Object.values(copy.chunks)) {
     delete delta.belt;
     delete delta.mine;
+    delete delta.chest;
   }
   copy.samples.cur = {};
   return copy;
@@ -164,6 +165,7 @@ export function applyEventTo(state: State, event: Event): void {
       delete delta.b?.[index];
       delete delta.belt?.[index];
       delete delta.mine?.[index];
+      delete delta.chest?.[index];
       pruneChunk(state, key);
       return;
     }
@@ -178,6 +180,7 @@ export function applyEventTo(state: State, event: Event): void {
       return;
     case "belt":
     case "mine":
+    case "chest":
     case "full":
     case "note":
     case "gain":

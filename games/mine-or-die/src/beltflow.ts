@@ -49,11 +49,15 @@ export interface BeltSite {
   q: BeltQueue;
 }
 
-/** A tile for `stepBelts`: its queue, the tiles that feed it (in pull order) and whether it points at the pit. */
+/**
+ * A tile for `stepBelts`: its queue, the tiles that feed it (in pull order) and whether it points at
+ * the pit or at a chest (which may refuse what is offered).
+ */
 export interface BeltLink {
   q: BeltQueue;
   feeders: readonly number[];
   pit: boolean;
+  chest: boolean;
 }
 
 /** The tiles joined, and the order they act in: downstream first (see `linkBelts`). */
@@ -64,8 +68,8 @@ export interface BeltGraph {
 
 /**
  * Joins the tiles: for each, the tiles that feed it (straight behind, then left, then right, looking
- * along it, each only when it points into this tile) and whether the tile in front is the pit.
- * `sites` are in a fixed order; the graph's `order` is each tile after the one it feeds, so a place
+ * along it, each only when it points into this tile) and whether the tile in front is the pit or a
+ * chest. `sites` are in a fixed order; the graph's `order` is each tile after the one it feeds, so a place
  * freed at the front of a full line is used all the way back in the same tick (7.5 items/s, not
  * 7 with a bubble creeping back). Tiles in a ring, which feed each other, follow in site order.
  */
@@ -73,6 +77,7 @@ export function linkBelts(
   sites: readonly BeltSite[],
   side: number,
   isPit: (x: number, y: number) => boolean,
+  isChest: (x: number, y: number) => boolean = () => false,
 ): BeltGraph {
   const at = (x: number, y: number): number => y * side + x;
   const byTile = new Map<number, number>();
@@ -94,7 +99,12 @@ export function linkBelts(
     ]) {
       if (f !== undefined) feeders.push(f);
     }
-    return { q: s.q, feeders, pit: isPit(s.x + dx, s.y + dy) };
+    return {
+      q: s.q,
+      feeders,
+      pit: isPit(s.x + dx, s.y + dy),
+      chest: isChest(s.x + dx, s.y + dy),
+    };
   });
   // Each tile feeds at most one: breadth first from the tiles that feed none, then the ones that feed them.
   const feeds = new Set<number>();
@@ -113,21 +123,27 @@ export function linkBelts(
 
 /**
  * One tick of every belt. (1) Every item advances. (2) Each tile in the graph's order: sells its
- * front item into the pit when it points there and the front is at the end, then pulls the front
- * item of each feeder that has one at its end, while it can take one; `after(n)` then lets the host
- * put a mine's output on tile `n`. An item that changes tile starts at position 0, so it never
- * moves twice a tick.
+ * front item into the pit when it points there and the front is at the end (or offers it to the
+ * chest it points at: `offer(n, item)` says whether the chest took it, and when it did not the
+ * item waits at the end like one before a full pit), then pulls the front item of each feeder that
+ * has one at its end, while it can take one; `after(n)` then lets the host put a mine's output on
+ * tile `n`. An item that changes tile starts at position 0, so it never moves twice a tick.
  */
 export function stepBelts(
   graph: BeltGraph,
   sell: (item: ItemId) => void,
   after?: (n: number) => void,
+  offer?: (n: number, item: ItemId) => boolean,
 ): void {
   const { links, order } = graph;
   for (const l of links) advanceQueue(l.q);
   for (const n of order) {
     const l = links[n] as BeltLink;
-    if (l.pit && frontAtEnd(l.q)) sell((l.q.shift() as [ItemId, number])[0]);
+    if (l.pit && frontAtEnd(l.q)) {
+      sell((l.q.shift() as [ItemId, number])[0]);
+    } else if (l.chest && frontAtEnd(l.q)) {
+      if (offer?.(n, (l.q[0] as [ItemId, number])[0])) l.q.shift();
+    }
     for (const f of l.feeders) {
       const from = (links[f] as BeltLink).q;
       if (!frontAtEnd(from) || !canEnter(l.q)) continue;

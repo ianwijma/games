@@ -21,6 +21,7 @@ import {
   type BuildState,
   buildingKind,
   carried,
+  chosenOre,
   dragGhost,
   dropGhost,
   follow as followGhost,
@@ -30,6 +31,8 @@ import {
   holdKind,
   IDLE,
   moveTo,
+  oreOptions,
+  pickOre,
   placeProblem,
   planSlots,
   turn,
@@ -56,7 +59,15 @@ import {
   knobOffset,
   STICK_RADIUS,
 } from "./client/gestures";
-import { BuildBar, Hud, type HudState, Menu, PriceSlip, RemoveConfirm } from "./client/Hud";
+import {
+  BuildBar,
+  Hud,
+  type HudState,
+  Menu,
+  type OptionsAnchor,
+  OptionsMenu,
+  PriceSlip,
+} from "./client/Hud";
 import { keyMove, MOVE_KEYS, typing } from "./client/keys";
 import { type Mine, mineChanged, mineOf, readMine, readPlayers } from "./client/model";
 import { actionFor, pickAt } from "./client/pick";
@@ -66,6 +77,7 @@ import { type Pictures, pictureKey } from "./client/scene";
 import {
   HOTBAR,
   INITIAL_UI,
+  ITEM_NAMES,
   reconcile,
   type SheetTab,
   setOpen,
@@ -77,16 +89,17 @@ import {
 import { tagLifts } from "./client/tags";
 import { Hotbar, InventoryButton, Note, Pickups, Sheet, SlotTip, useBlurOnOpen } from "./client/Ui";
 import { WorldSettings } from "./client/WorldSettings";
+import { CONTENTS } from "./contents";
 import { secondsLeft } from "./day";
 import { footprint } from "./factory";
 import { pitCentre } from "./gen";
-import { canTake } from "./inventory";
 import type { ItemId } from "./items";
 import { M } from "./messages";
 import { seatColour } from "./palette";
 import type {
   Action,
   Building,
+  BuildingKind,
   Config,
   Controls,
   Event,
@@ -94,7 +107,7 @@ import type {
   Snapshot,
   State,
 } from "./types";
-import { buildingAt, buildingOrigin, isPit, locate } from "./world";
+import { buildingAt, buildingOrigin, isPit, locate, oresUnder } from "./world";
 import "./client/mine-or-die.css";
 
 export type BoardProps = RealtimeBoardProps<State, Controls, Action, Config, Snapshot, Event>;
@@ -111,19 +124,33 @@ const enabledOf = (p: BoardProps): boolean => p.view.inputEnabled && p.view.seat
 
 /** What the build buttons show; the loop updates it only when it changes. */
 interface BuildUi {
-  kind: "belt" | "mine" | null;
+  kind: BuildingKind | null;
   count: number;
   canTurn: boolean;
   canConfirm: boolean;
+  /** A mine ghost over several ore kinds: the kinds with their tile counts, and the one it takes. */
+  ores: readonly { item: ItemId; n: number }[];
+  ore: ItemId | null;
 }
-const NO_BUILD: BuildUi = { kind: null, count: 0, canTurn: false, canConfirm: false };
+const NO_BUILD: BuildUi = {
+  kind: null,
+  count: 0,
+  canTurn: false,
+  canConfirm: false,
+  ores: [],
+  ore: null,
+};
 
-interface Removal {
+/** The building whose options menu is open, and where it opened. */
+interface Options {
   x: number;
   y: number;
-  kind: "belt" | "mine";
-  lost: boolean;
+  kind: BuildingKind;
+  at: OptionsAnchor;
 }
+
+const sameOres = (a: BuildUi["ores"], b: BuildUi["ores"]): boolean =>
+  a.length === b.length && a.every((o, i) => o.item === b[i]?.item && o.n === b[i]?.n);
 
 const hudOf = (state: State, me: string | undefined): HudState => ({
   money: state.money,
@@ -279,7 +306,9 @@ export function Board(props: BoardProps) {
   const buildRef = useRef<BuildState>(IDLE);
   const ghostRef = useRef<{
     tiles: GhostTile[];
-    problem(kind: "belt" | "mine", x: number, y: number): string | null;
+    problem(kind: BuildingKind, x: number, y: number): string | null;
+    /** The ore a mine ghost will take. */
+    ore: ItemId | null;
   } | null>(null);
   /** Belts of a laid line the host has not accepted yet, drawn as pending ghosts. */
   const pendingRef = useRef<GhostDraw[]>([]);
@@ -287,7 +316,7 @@ export function Board(props: BoardProps) {
   const [buildUi, setBuildUi] = useState<BuildUi>(NO_BUILD);
   /** How many belts of the line are still waiting for a verdict (0 when none is being laid). */
   const [laying, setLaying] = useState(0);
-  const [removal, setRemoval] = useState<Removal | null>(null);
+  const [options, setOptions] = useState<Options | null>(null);
 
   /**
    * Confirm: one `place` per green tile in line order, each sent after the verdict of the one before
@@ -327,6 +356,8 @@ export function Board(props: BoardProps) {
           x: t.x,
           y: t.y,
           rot: t.rot,
+          // A mine names the ore it was shown with, so the host builds what the ghost said.
+          ...(kind === "mine" && g.ore ? { ore: g.ore } : {}),
         });
         pendingRef.current = pendingRef.current.slice(1);
         setLaying(pendingRef.current.length);
@@ -350,36 +381,39 @@ export function Board(props: BoardProps) {
     buildRef.current = turn(buildRef.current);
   }, []);
 
-  /** What a belt holds that would not fit in the inventory with the belt itself (an estimate on guests). */
-  const loses = useCallback((b: Building, pics: Pictures, world: State): boolean => {
-    const inv = mineRef.current?.inv ?? [];
-    const stacks: { item: ItemId; n: number }[] = [{ item: b.kind, n: 1 }];
-    if (b.kind === "belt") {
-      const at = locate(b.x, b.y);
-      // The host knows the items; a guest has the copy its belt simulation keeps (one entry per item).
-      const q = world.chunks[at.key]?.belt?.[at.index]?.q ?? pics.belts.tile(at.key, at.index);
-      for (const [item] of q ?? []) stacks.push({ item, n: 1 });
-    }
-    return !canTake(inv, stacks);
+  /** The player picked an ore for the mine ghost: the ghost wears it and the place names it. */
+  const pickBuildOre = useCallback((ore: ItemId) => {
+    buildRef.current = pickOre(buildRef.current, ore);
   }, []);
 
-  const picsRef = useRef<{ belts: BeltSim; mines: Map<string, MineStatus> }>({
+  const picsRef = useRef<{
+    belts: BeltSim;
+    mines: Map<string, MineStatus>;
+    ores: Map<string, ItemId>;
+    chests: Map<string, boolean>;
+  }>({
     belts: new BeltSim(),
     mines: new Map(),
+    ores: new Map(),
+    chests: new Map(),
   });
 
-  /** Remove asks first on a touch hold; a right-click removes at once unless contents would be lost. */
-  const askRemove = useCallback(
-    (b: Building, immediate: boolean) => {
-      const p = propsRef.current;
-      const world = p.view.game?.game;
-      if (!world || !enabledOf(p) || world.phase !== "day") return;
-      const lost = loses(b, picsRef.current, world);
-      if (immediate && !lost) run({ type: "remove", x: b.x, y: b.y });
-      else setRemoval({ x: b.x, y: b.y, kind: b.kind, lost });
-    },
-    [loses, run],
-  );
+  /**
+   * A hold on a building (or a right-click) opens its options menu near the point held: Grab all
+   * items, a mine's ore, Remove. `x`, `y` are client coordinates.
+   */
+  const openOptions = useCallback((b: Building, x: number, y: number) => {
+    const p = propsRef.current;
+    const world = p.view.game?.game;
+    const box = rootRef.current?.getBoundingClientRect();
+    if (!world || !box || !enabledOf(p) || world.phase !== "day") return;
+    setOptions({
+      x: b.x,
+      y: b.y,
+      kind: b.kind,
+      at: { x: x - box.left, y: y - box.top, w: box.width, h: box.height },
+    });
+  }, []);
 
   const tapSlot = useCallback(
     (i: number) => {
@@ -416,10 +450,13 @@ export function Board(props: BoardProps) {
   }, []);
   const closeWorld = useCallback(() => setWorldOpen(false), []);
   useEffect(() => {
-    if (phase !== "day") setWorldOpen(false);
+    if (phase !== "day") {
+      setWorldOpen(false);
+      setOptions(null);
+    }
   }, [phase]);
   const toggleMenu = useCallback(() => setMenuOpen((open) => !open), []);
-  const closeRemoval = useCallback(() => setRemoval(null), []);
+  const closeOptions = useCallback(() => setOptions(null), []);
   const closeSlip = useCallback(() => setSlip(false), []);
 
   // While a round is on screen the page itself never scrolls or rubber-bands (iOS).
@@ -443,7 +480,7 @@ export function Board(props: BoardProps) {
     setBuildUi,
     confirmBuild,
     turnBuild,
-    askRemove,
+    openOptions,
   });
   api.current = {
     run,
@@ -458,7 +495,7 @@ export function Board(props: BoardProps) {
     setBuildUi,
     confirmBuild,
     turnBuild,
-    askRemove,
+    openOptions,
   };
 
   // A held or highlighted slot that has been emptied is let go.
@@ -472,8 +509,8 @@ export function Board(props: BoardProps) {
   // Only while the sheet really renders (it needs your inventory). The menu hides it the same way.
   const sheetShown = ui.open && mine !== null;
   // Between days the day-end sequence owns the screen (its report mounts the chat inline): the
-  // floating button would sit over the player list. The remove confirm's buttons reach the edge.
-  useHideChat(sheetShown || menuOpen || worldOpen || phase !== "day" || removal !== null);
+  // floating button would sit over the player list. The options menu can open anywhere.
+  useHideChat(sheetShown || menuOpen || worldOpen || phase !== "day" || options !== null);
   // Opening the sheet closes the on-screen keyboard.
   useBlurOnOpen(sheetShown);
 
@@ -645,7 +682,7 @@ export function Board(props: BoardProps) {
       },
       hold(x, y) {
         const b = buildingUnder(x, y);
-        if (b) api.current.askRemove(b, false);
+        if (b) api.current.openOptions(b, x, y);
       },
       hover(x, y) {
         const bs = buildRef.current;
@@ -674,11 +711,11 @@ export function Board(props: BoardProps) {
     };
     root.addEventListener("wheel", onWheel, { passive: false });
 
-    // Right-click removes (desktop): at once, unless what the belt holds would be lost.
+    // Right-click opens the building's options menu (desktop), as a hold does.
     const onContext = (e: MouseEvent): void => {
       if (e.target instanceof Element && e.target.closest("[data-control]")) return;
       const b = buildingUnder(e.clientX, e.clientY);
-      if (b) api.current.askRemove(b, true);
+      if (b) api.current.openOptions(b, e.clientX, e.clientY);
     };
     root.addEventListener("contextmenu", onContext);
 
@@ -728,6 +765,8 @@ export function Board(props: BoardProps) {
         sent = { x: 0, y: 0 };
         pics.belts.reset();
         pics.mines.clear();
+        pics.ores.clear();
+        pics.chests.clear();
         pendingRef.current = [];
         sendControls();
       }
@@ -742,12 +781,19 @@ export function Board(props: BoardProps) {
         if (ev.t === "note" && ev.p === myId) api.current.showNote(ev.text);
         else if (ev.t === "full" && ev.player === myId) api.current.showNote(M.full);
         else if (ev.t === "belt") pics.belts.apply(ev.k, ev.i, ev.q);
-        else if (ev.t === "mine") pics.mines.set(pictureKey(ev.k, ev.i), ev.status);
-        else if (ev.t === "build") pics.belts.invalidate();
+        else if (ev.t === "mine") {
+          pics.mines.set(pictureKey(ev.k, ev.i), ev.status);
+          pics.ores.set(pictureKey(ev.k, ev.i), ev.ore);
+        } else if (ev.t === "chest") {
+          pics.chests.set(pictureKey(ev.k, ev.i), ev.full);
+          pics.belts.setChest(ev.k, ev.i, ev.full);
+        } else if (ev.t === "build") pics.belts.invalidate();
         else if (ev.t === "destroy") {
           const at = locate(ev.x, ev.y);
           pics.belts.invalidate();
           pics.mines.delete(pictureKey(at.key, at.index));
+          pics.ores.delete(pictureKey(at.key, at.index));
+          pics.chests.delete(pictureKey(at.key, at.index));
         } else if (ev.t === "gain" && !frame.restored) {
           // Every player's gain, yours too, so it is shown once; not for a head that is off screen.
           const at = game.seats.indexOf(ev.p);
@@ -812,13 +858,19 @@ export function Board(props: BoardProps) {
       buildRef.current = bs;
       const ghosts: GhostDraw[] = [];
       let tiles: GhostTile[] = [];
+      let ores: BuildUi["ores"] = NO_BUILD.ores;
+      let ore: ItemId | null = null;
       if (bs.kind && me) {
         const bodies = scene.map((s) => ({ x: s.x, y: s.y }));
-        const problem = (k: "belt" | "mine", x: number, y: number) =>
+        const problem = (k: BuildingKind, x: number, y: number) =>
           placeProblem(game.game, k, x, y, me, bodies);
         tiles = ghostTiles(bs, problem);
-        ghostRef.current = { tiles, problem };
-        for (const t of tiles) ghosts.push({ kind: bs.kind, ...t });
+        // A mine ghost wears the ore it will take; with several kinds under it the player picks.
+        ore = chosenOre(game.game, bs);
+        ores = oreOptions(game.game, bs);
+        ghostRef.current = { tiles, problem, ore };
+        const wears = ore ? { item: ore, name: ITEM_NAMES[ore] } : undefined;
+        for (const t of tiles) ghosts.push({ kind: bs.kind, ...t, ore: wears });
       } else {
         ghostRef.current = null;
       }
@@ -827,14 +879,18 @@ export function Board(props: BoardProps) {
       const nextBuild: BuildUi = {
         kind: bs.kind,
         count: Math.max(1, okTiles),
-        canTurn: bs.kind !== null && bs.path === null,
+        canTurn: bs.kind !== null && bs.kind !== "chest" && bs.path === null,
         canConfirm: okTiles > 0,
+        ores,
+        ore,
       };
       if (
         nextBuild.kind !== buildShown.kind ||
         nextBuild.count !== buildShown.count ||
         nextBuild.canTurn !== buildShown.canTurn ||
-        nextBuild.canConfirm !== buildShown.canConfirm
+        nextBuild.canConfirm !== buildShown.canConfirm ||
+        nextBuild.ore !== buildShown.ore ||
+        !sameOres(nextBuild.ores, buildShown.ores)
       ) {
         buildShown = nextBuild;
         api.current.setBuildUi(nextBuild);
@@ -897,6 +953,17 @@ export function Board(props: BoardProps) {
 
   const buildShown = dayOn && !ui.open && buildUi.kind !== null;
 
+  // A mine's options: the ore it takes (the host's page knows it, a guest has the host's picture)
+  // and the kinds still under it.
+  let optionsOre: { current: ItemId; options: { item: ItemId; n: number }[] } | undefined;
+  if (options?.kind === "mine" && state) {
+    const at = locate(options.x, options.y);
+    const current =
+      state.chunks[at.key]?.mine?.[at.index]?.ore ??
+      picsRef.current.ores.get(pictureKey(at.key, at.index));
+    if (current) optionsOre = { current, options: oresUnder(state, options.x, options.y) };
+  }
+
   return (
     <div
       ref={rootRef}
@@ -955,19 +1022,29 @@ export function Board(props: BoardProps) {
       {dayOn && slip && state && !menuOpen && (
         <PriceSlip prices={state.prices} onClose={closeSlip} />
       )}
+      {dayOn && options && (
+        <OptionsMenu
+          kind={options.kind}
+          at={options.at}
+          canGrab={CONTENTS[options.kind] !== undefined}
+          ore={optionsOre}
+          onGrab={() => {
+            run({ type: "grab", x: options.x, y: options.y });
+            closeOptions();
+          }}
+          onOre={(ore) => {
+            run({ type: "setMineOre", x: options.x, y: options.y, ore });
+            closeOptions();
+          }}
+          onRemove={() => {
+            run({ type: "remove", x: options.x, y: options.y });
+            closeOptions();
+          }}
+          onClose={closeOptions}
+        />
+      )}
       <div ref={dockRef} className="mod-dock">
         <Note text={note} />
-        {dayOn && removal && (
-          <RemoveConfirm
-            kind={removal.kind}
-            lost={removal.lost}
-            onCancel={closeRemoval}
-            onConfirm={() => {
-              run({ type: "remove", x: removal.x, y: removal.y });
-              setRemoval(null);
-            }}
-          />
-        )}
         {buildShown && buildUi.kind && (
           <BuildBar
             kind={buildUi.kind}
@@ -975,6 +1052,9 @@ export function Board(props: BoardProps) {
             canTurn={buildUi.canTurn}
             canConfirm={buildUi.canConfirm}
             pending={laying}
+            ores={buildUi.ores}
+            ore={buildUi.ore}
+            onOre={pickBuildOre}
             onTurn={turnBuild}
             onConfirm={() => void confirmBuild()}
           />

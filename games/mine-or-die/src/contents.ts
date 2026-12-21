@@ -1,0 +1,113 @@
+/**
+ * What a building holds, and taking it out (spec 1B feedback, items 3, 4 and 5). Every kind that can
+ * hold items has an entry in `CONTENTS`; removing a building and the "Grab all items" option read it,
+ * so a future machine gets both by adding an entry here.
+ *
+ * An entry lists what the building holds as units in a fixed order (a belt's items front first, a
+ * mine's held ore, a chest's filled slots) and writes back how many of each unit is left.
+ */
+import { addItem, canTake } from "./inventory";
+import { type Slot, type Stack, stackSize } from "./items";
+import { TUNING } from "./tuning";
+import type { BuildingKind, ChunkDelta } from "./types";
+
+export interface Holds {
+  /** The units the building holds, in order. */
+  get(delta: ChunkDelta, index: number | string): Stack[];
+  /** Writes back what is left of each unit `get` listed (0: gone), in the same order. */
+  set(delta: ChunkDelta, index: number | string, left: readonly number[]): void;
+}
+
+const belt: Holds = {
+  get: (delta, index) => (delta.belt?.[index]?.q ?? []).map(([item]) => ({ item, n: 1 })),
+  set(delta, index, left) {
+    const tile = delta.belt?.[index];
+    if (tile) tile.q = tile.q.filter((_, i) => (left[i] ?? 0) > 0);
+  },
+};
+
+const mine: Holds = {
+  get(delta, index) {
+    const held = delta.mine?.[index]?.held;
+    return held ? [{ item: held, n: 1 }] : [];
+  },
+  set(delta, index, left) {
+    const m = delta.mine?.[index];
+    if (m?.held && (left[0] ?? 0) <= 0) m.held = null;
+  },
+};
+
+const chest: Holds = {
+  get: (delta, index) =>
+    (delta.chest?.[index] ?? []).flatMap((s) => (s ? [{ item: s.item, n: s.n }] : [])),
+  set(delta, index, left) {
+    const slots = delta.chest?.[index];
+    if (!slots) return;
+    let u = 0;
+    slots.forEach((s, i) => {
+      if (!s) return;
+      const n = left[u] ?? 0;
+      u += 1;
+      slots[i] = n > 0 ? { item: s.item, n } : null;
+    });
+  },
+};
+
+/** The kinds that hold items. */
+export const CONTENTS: Partial<Record<BuildingKind, Holds>> = { belt, mine, chest };
+
+/** What the building at `index` of `delta` holds (empty for a kind that holds nothing). */
+export function contentsOf(
+  delta: ChunkDelta | undefined,
+  kind: BuildingKind,
+  index: number,
+): Stack[] {
+  return delta ? (CONTENTS[kind]?.get(delta, index) ?? []) : [];
+}
+
+/** True when `inv` can take the building item and everything the building holds, all of it. */
+export function canTakeAll(
+  inv: readonly Slot[],
+  kind: BuildingKind,
+  contents: readonly Stack[],
+): boolean {
+  return canTake(inv, [{ item: kind, n: 1 }, ...contents]);
+}
+
+/**
+ * Moves what fits of a building's contents into `inv`, in order; what does not fit stays in the
+ * building. Returns what moved.
+ */
+export function takeContents(
+  delta: ChunkDelta,
+  kind: BuildingKind,
+  index: number,
+  inv: Slot[],
+): Stack[] {
+  const holds = CONTENTS[kind];
+  if (!holds) return [];
+  const units = holds.get(delta, index);
+  const left: number[] = [];
+  const moved: Stack[] = [];
+  for (const u of units) {
+    const rest = addItem(inv, u.item, u.n);
+    left.push(rest);
+    if (rest < u.n) moved.push({ item: u.item, n: u.n - rest });
+  }
+  holds.set(delta, index, left);
+  return moved;
+}
+
+/** An empty chest: `TUNING.chestSlots` empty slots. */
+export const emptyChest = (): Slot[] => Array.from({ length: TUNING.chestSlots }, () => null);
+
+/** Every slot holds a full stack: nothing more can go in. */
+export const chestFull = (slots: readonly Slot[]): boolean =>
+  slots.every((s) => s !== null && s.n >= stackSize(s.item));
+
+/** Puts one item in a chest when it fits. */
+export function putInChest(slots: Slot[], item: Stack["item"]): boolean {
+  if (!canTake(slots, [{ item, n: 1 }])) return false;
+  addItem(slots, item, 1);
+  return true;
+}

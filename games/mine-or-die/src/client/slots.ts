@@ -83,6 +83,7 @@ export const ITEM_NAMES: Record<ItemId, string> = {
   gear: "Gear",
   belt: "Belt",
   mine: "Mine",
+  chest: "Chest",
 };
 
 /** What a recipe is called in the list: what it makes. */

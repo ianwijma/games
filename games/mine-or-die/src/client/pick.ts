@@ -14,7 +14,7 @@ import type { View } from "./geometry";
 import { diamondAt } from "./geometry";
 
 /** What kind of thing a drawn sprite is. Players are not in the list: a tap goes through them. */
-export type PickKind = "tree" | "stump" | "ore" | "rock" | "pit" | "mine";
+export type PickKind = "tree" | "stump" | "ore" | "rock" | "pit" | "mine" | "chest";
 
 /** One drawn sprite that a tap can land on. */
 export interface Pickable {
@@ -52,8 +52,8 @@ export function pickAt(drawn: readonly Pickable[], view: View, px: number, py: n
 
 /** The action a tap on `pick` asks for: work on an ore tile or a tree, nothing for the rest. */
 export function actionFor(world: WorldView, pick: Pick): Action | null {
-  // A mine stands on ore, but a tap on it is not work on that ore.
-  if (pick.what === "mine") return null;
+  // A mine stands on ore, but a tap on it is not work on that ore; nor is a tap on a chest.
+  if (pick.what === "mine" || pick.what === "chest") return null;
   const tile = tileAt(world, pick.tx, pick.ty);
   if (tile.ore !== null || tile.tree) return { type: "work", x: pick.tx, y: pick.ty };
   return null;

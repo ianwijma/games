@@ -104,7 +104,10 @@ function frameLog(world: State, sim: BeltSim, now: number): Tag[] {
   const log: Tag[] = [];
   const renderer = createRenderer(fakeCanvas(log), fakeSprites());
   sim.advance(now, world);
-  renderer.draw(world, view, [], now, { ...NO_EXTRAS, pictures: { belts: sim, mines: new Map() } });
+  renderer.draw(world, view, [], now, {
+    ...NO_EXTRAS,
+    pictures: { belts: sim, mines: new Map(), ores: new Map(), chests: new Map() },
+  });
   return log;
 }
 

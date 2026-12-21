@@ -104,6 +104,12 @@ export function drawItem(c: Ctx, item: ItemId): void {
         join: "round",
       });
       return;
+    case "chest":
+      slab(c, 11, 8, "#a06c38");
+      pathD(c, "M-6.5 -5.2V2.7M6.5 -5.2V2.7", { stroke: "#3a3530", width: 2.2, cap: "butt" });
+      slab(c, 11, 3, "#5d574f", 8);
+      circle(c, -2.2, 0.4, 1.7, { ...OR, fill: "#e0802c" });
+      return;
     case "mine": {
       slab(c, 12, 9, "#7a736a");
       slab(c, 12, 3, "#d9772a", 9);

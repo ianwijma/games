@@ -595,7 +595,11 @@ describe("place and remove", () => {
       rot: 1,
     });
     const { key, index } = locate(spot.x, spot.y);
-    expect(rig.state.chunks[key]?.mine?.[index]).toEqual({ held: null, t: 0 });
+    expect(rig.state.chunks[key]?.mine?.[index]).toEqual({
+      held: null,
+      t: 0,
+      ore: "iron-ore", // the kind under most of its tiles
+    });
     expect(events.some((e) => e.t === "build")).toBe(true);
     // Every covered ore tile has a taken entry (so the mine's mining never grows the state).
     for (const [dx, dy] of [
@@ -652,7 +656,7 @@ describe("place and remove", () => {
     expect(must(rig.state.players.p0).inv[0]).toEqual({ item: "mine", n: 1 });
   });
 
-  it("is refused when the building item does not fit; contents that do not fit are lost", () => {
+  it("is refused when the building item does not fit, or when its contents do not fit too", () => {
     const rig = ready();
     place(rig, C - 6, C + 4);
     const p = must(rig.state.players.p0);
@@ -663,8 +667,13 @@ describe("place and remove", () => {
     expect(rig.beltAt(C - 6, C + 4)).toBeDefined();
     p.inv[14] = null; // room for the belt only
     rig.fill(C - 6, C + 4, [["coal", 3]]);
+    expect(() => rig.act(0, { type: "remove", x: C - 6, y: C + 4 })).toThrow("Make room first.");
+    expect(rig.beltAt(C - 6, C + 4)?.q).toHaveLength(3); // nothing changed
+    expect(p.inv[14]).toBeNull();
+    p.inv[13] = null; // room for the belt and its coal
     rig.act(0, { type: "remove", x: C - 6, y: C + 4 });
-    expect(p.inv[14]).toEqual({ item: "belt", n: 1 });
+    expect(p.inv[13]).toEqual({ item: "belt", n: 1 });
+    expect(p.inv[14]).toEqual({ item: "coal", n: 3 });
     expect(rig.beltAt(C - 6, C + 4)).toBeUndefined();
   });
 

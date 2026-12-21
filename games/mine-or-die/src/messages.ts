@@ -29,6 +29,11 @@ export const M = {
   nothingToRemove: "There is nothing to remove there.",
   noRoomForBuilding: "Your inventory has no room for that.",
   meetQuotaFirst: "Meet the quota first.",
+  makeRoomFirst: "Make room first.",
+  nothingToGrab: "Nothing to grab.",
+  oreNotUnder: "That ore is not under it.",
+  notAMine: "That is not a mine.",
+  nothingThere: "There is nothing there.",
   full: "The world is full for this version.",
 } as const;
 

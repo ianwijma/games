@@ -2,6 +2,7 @@
  * Reading the buildings out of the round for drawing: which are on screen, which way a belt's
  * surface turns, and what a belt or mine looks like right now. Pure; the renderer calls it.
  */
+import type { ItemId } from "../items";
 import { DIRS } from "../move";
 import { WORLD } from "../tuning";
 import type { Building, MineStatus, Rot } from "../types";
@@ -9,15 +10,24 @@ import { buildingOrigin, type WorldView } from "../world";
 import { BeltSim } from "./beltsim";
 
 /**
- * Host events keep these current on every device (`belt` and `mine` events). The belts are a
- * simulation that glides the items between events; mines are keyed "chunk:index".
+ * Host events keep these current on every device (`belt`, `mine` and `chest` events). The belts are
+ * a simulation that glides the items between events; mines and chests are keyed "chunk:index".
  */
 export interface Pictures {
   belts: BeltSim;
   mines: ReadonlyMap<string, MineStatus>;
+  /** The ore each mine takes, as the host last said. */
+  ores: ReadonlyMap<string, ItemId>;
+  /** Whether each chest said it is full. */
+  chests: ReadonlyMap<string, boolean>;
 }
 
-export const NO_PICTURES: Pictures = { belts: new BeltSim(), mines: new Map() };
+export const NO_PICTURES: Pictures = {
+  belts: new BeltSim(),
+  mines: new Map(),
+  ores: new Map(),
+  chests: new Map(),
+};
 
 /** The key a picture is stored under. */
 export const pictureKey = (k: string, i: number): string => `${k}:${i}`;

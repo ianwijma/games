@@ -4,11 +4,12 @@
  */
 import { createRandom, type Random } from "@games/game";
 import type { ActionContext, RealtimeContext, TickInput } from "@games/realtime";
+import { emptyChest } from "./contents";
 import { footprint } from "./factory";
 import { game } from "./game";
 import { GROUND } from "./gen";
 import { addItem } from "./inventory";
-import type { ItemId } from "./items";
+import type { ItemId, Slot } from "./items";
 import { BELT_GAP, BELT_TICKS_PER_TILE } from "./tuning";
 import {
   type Action,
@@ -18,13 +19,14 @@ import {
   type Config,
   type Controls,
   type Event,
+  type MineState,
   NEUTRAL_CONTROLS,
   newScratch,
   type Rot,
   type Scratch,
   type State,
 } from "./types";
-import { deltaOf, isPit, locate, tileAt, type WorldTile } from "./world";
+import { defaultOre, deltaOf, isPit, locate, tileAt, type WorldTile } from "./world";
 
 /** A generator that always answers the same number: `next()` is `value`, `int(n)` is 0. */
 export const fixedRandom = (value: number): Random => ({
@@ -80,6 +82,10 @@ export interface Rig {
   fill(x: number, y: number, q: [ItemId, number][], front?: number): void;
   /** The belt tile at (x, y), or undefined. */
   beltAt(x: number, y: number): BeltTile | undefined;
+  /** The slots of the chest at (x, y), or undefined. */
+  chestAt(x: number, y: number): Slot[] | undefined;
+  /** The mine record at a mine's origin tile, or undefined. */
+  mineAt(x: number, y: number): MineState | undefined;
 }
 
 export function createRig(players: number, options: RigOptions = {}): Rig {
@@ -184,8 +190,10 @@ export function createRig(players: number, options: RigOptions = {}): Rig {
       state.nextId += 1;
       delta.b = { ...delta.b, [index]: b };
       if (kind === "belt") delta.belt = { ...delta.belt, [index]: { q: [] } };
+      else if (kind === "chest") delta.chest = { ...delta.chest, [index]: emptyChest() };
       else {
-        delta.mine = { ...delta.mine, [index]: { held: null, t: 0 } };
+        const ore = defaultOre(state, x, y) ?? "iron-ore";
+        delta.mine = { ...delta.mine, [index]: { held: null, t: 0, ore } };
         for (const t of footprint("mine", x, y)) {
           if (tileAt(state, t.x, t.y).ore === null) continue;
           const at = locate(t.x, t.y);
@@ -227,6 +235,14 @@ export function createRig(players: number, options: RigOptions = {}): Rig {
     beltAt(x, y) {
       const { key, index } = locate(x, y);
       return state.chunks[key]?.belt?.[index];
+    },
+    chestAt(x, y) {
+      const { key, index } = locate(x, y);
+      return state.chunks[key]?.chest?.[index];
+    },
+    mineAt(x, y) {
+      const { key, index } = locate(x, y);
+      return state.chunks[key]?.mine?.[index];
     },
   };
   return rig;

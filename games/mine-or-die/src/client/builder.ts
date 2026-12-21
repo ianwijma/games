@@ -13,7 +13,7 @@ import { M } from "../messages";
 import { DIRS } from "../move";
 import { TUNING } from "../tuning";
 import type { BuildingKind, Face, Rot } from "../types";
-import { buildingAt, inMap, isPit, tileAt, type WorldView } from "../world";
+import { buildingAt, defaultOre, inMap, isPit, oresUnder, tileAt, type WorldView } from "../world";
 
 export interface Tile {
   x: number;
@@ -29,7 +29,7 @@ export interface GhostTile extends Tile {
 
 /** The building items; anything else in the hand is not built. */
 export const buildingKind = (item: ItemId | undefined): BuildingKind | null =>
-  item === "belt" ? "belt" : item === "mine" ? "mine" : null;
+  item === "belt" ? "belt" : item === "mine" ? "mine" : item === "chest" ? "chest" : null;
 
 interface Grab {
   /** Where the line (or the mine) started: the ghost's tile when the touch began. */
@@ -52,6 +52,8 @@ export interface BuildState {
   /** A belt line of two or more tiles, in order; null for a single ghost. */
   path: Tile[] | null;
   grab: Grab | null;
+  /** The ore the player picked for a mine; null leaves it to the default under the ghost. */
+  ore: ItemId | null;
 }
 
 export const IDLE: BuildState = {
@@ -62,7 +64,26 @@ export const IDLE: BuildState = {
   turned: false,
   path: null,
   grab: null,
+  ore: null,
 };
+
+/** The ore kinds under a mine ghost, each with how many of its four tiles hold it. */
+export function oreOptions(world: WorldView, s: BuildState): { item: ItemId; n: number }[] {
+  return s.kind === "mine" ? oresUnder(world, s.origin.x, s.origin.y) : [];
+}
+
+/** The ore a mine ghost will take: the picked kind while it is under the ghost, else the default. */
+export function chosenOre(world: WorldView, s: BuildState): ItemId | null {
+  if (s.kind !== "mine") return null;
+  const options = oresUnder(world, s.origin.x, s.origin.y);
+  if (s.ore !== null && options.some((o) => o.item === s.ore)) return s.ore;
+  return defaultOre(world, s.origin.x, s.origin.y);
+}
+
+/** The player picked an ore for the mine ghost. */
+export function pickOre(s: BuildState, ore: ItemId): BuildState {
+  return s.kind === "mine" && s.ore !== ore ? { ...s, ore } : s;
+}
 
 /** The turn a step from one tile to a neighbour has, or null when they are not neighbours. */
 export function dirOf(a: Tile, b: Tile): Rot | null {
@@ -80,7 +101,7 @@ export function frontOf(kind: BuildingKind, x: number, y: number, face: Face): T
   const [dx, dy] = DIRS[face] as readonly [number, number];
   const fx = Math.floor(x) + 2 * dx;
   const fy = Math.floor(y) + 2 * dy;
-  if (kind === "belt") return { x: fx, y: fy };
+  if (kind !== "mine") return { x: fx, y: fy };
   return { x: dx < 0 ? fx - 1 : fx, y: dy < 0 ? fy - 1 : fy };
 }
 
@@ -152,7 +173,7 @@ export function grabGhost(s: BuildState, finger: Tile, mouse: boolean): BuildSta
   const start = mouse ? { x: finger.x, y: finger.y } : s.origin;
   return {
     ...s,
-    origin: mouse && s.kind === "belt" ? start : s.origin,
+    origin: mouse && s.kind !== "mine" ? start : s.origin,
     pinned: true,
     path: null,
     grab: { start, from: { x: finger.x, y: finger.y }, axis: "x" },
@@ -167,7 +188,7 @@ export function dragGhost(s: BuildState, finger: Tile, most: number): BuildState
   const g = s.grab;
   if (!s.kind || !g) return s;
   const end = { x: g.start.x + finger.x - g.from.x, y: g.start.y + finger.y - g.from.y };
-  if (s.kind === "mine") return { ...s, origin: end };
+  if (s.kind !== "belt") return { ...s, origin: end }; // a mine or a chest moves by the finger's travel
   const line = linePath(g.start, end, g.axis);
   const path = line.path.slice(0, Math.max(1, most));
   return {

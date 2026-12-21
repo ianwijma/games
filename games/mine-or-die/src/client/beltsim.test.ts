@@ -18,6 +18,7 @@ function guestOf(rig: Rig): State {
   for (const delta of Object.values(copy.chunks)) {
     delete delta.belt;
     delete delta.mine;
+    delete delta.chest;
   }
   return copy;
 }
@@ -222,6 +223,82 @@ describe("belt simulation", () => {
     sim.invalidate();
     sim.advance(1000, guest);
     expect(sim.tile(mid.key, mid.index)).toBeUndefined();
+  });
+
+  describe("a chest in front of a belt", () => {
+    /** Two belts east and a chest after them; the guest knows the buildings, not what is inside. */
+    function chestLine() {
+      const rig = createRig(1);
+      line(rig, 2);
+      rig.put("chest", X0 + 2, Y, 0);
+      const guest = guestOf(rig);
+      const sim = new BeltSim();
+      const last = locate(X0 + 1, Y);
+      const chest = locate(X0 + 2, Y);
+      return { guest, sim, last, chest };
+    }
+
+    it("follows the host tick for tick while the chest has room", () => {
+      const rig = createRig(1);
+      line(rig, 3);
+      rig.put("chest", X0 + 3, Y, 0);
+      rig.fill(X0, Y, [["coal", 3]], 10);
+      const sim = new BeltSim();
+      sim.advance(0, rig.state);
+      for (let tick = 1; tick <= 70; tick++) {
+        rig.step();
+        sim.advance(tick * STEP_MS + 0.5, rig.state);
+        for (let i = 0; i < 3; i++) {
+          const at = locate(X0 + i, Y);
+          expect(sim.tile(at.key, at.index)).toEqual(rig.beltAt(X0 + i, Y)?.q);
+        }
+      }
+      expect(rig.chestAt(X0 + 3, Y)).toEqual([{ item: "coal", n: 3 }, null, null]);
+    });
+
+    it("takes what reaches it while it is not said to be full", () => {
+      const { guest, sim, last } = chestLine();
+      sim.apply(last.key, last.index, [["coal", 12]]);
+      sim.advance(0, guest);
+      sim.advance(10 * STEP_MS + 1, guest);
+      expect(sim.tile(last.key, last.index)).toEqual([]);
+    });
+
+    it("holds the item at the end while the chest is full, and lets it in when it is not", () => {
+      const { guest, sim, last, chest } = chestLine();
+      sim.setChest(chest.key, chest.index, true);
+      sim.apply(last.key, last.index, [["coal", 12]]);
+      sim.advance(0, guest);
+      sim.advance(30 * STEP_MS + 1, guest);
+      expect(sim.tile(last.key, last.index)).toEqual([["coal", BELT_TICKS_PER_TILE]]);
+      sim.setChest(chest.key, chest.index, false);
+      sim.advance(32 * STEP_MS + 1, guest);
+      expect(sim.tile(last.key, last.index)).toEqual([]);
+    });
+
+    it("puts back an item the host's picture still has: the chest refused it", () => {
+      const { guest, sim, last, chest } = chestLine();
+      sim.apply(last.key, last.index, [["coal", 12]]);
+      sim.advance(0, guest);
+      sim.advance(6 * STEP_MS + 1, guest);
+      expect(sim.tile(last.key, last.index)).toEqual([]); // let in: the chest was not known to be full
+      // The host says the chest was full after all, and its picture has the coal at the end.
+      sim.setChest(chest.key, chest.index, true);
+      sim.apply(last.key, last.index, [["coal", BELT_TICKS_PER_TILE]]);
+      expect(sim.tile(last.key, last.index)).toEqual([["coal", BELT_TICKS_PER_TILE]]);
+      sim.advance(20 * STEP_MS + 1, guest);
+      expect(sim.tile(last.key, last.index)).toEqual([["coal", BELT_TICKS_PER_TILE]]);
+    });
+
+    it("a belt past the chest, or a removed chest, leaves the item waiting at the end", () => {
+      const { guest, sim, last, chest } = chestLine();
+      sim.apply(last.key, last.index, [["coal", 12]]);
+      sim.advance(0, guest);
+      delete guest.chunks[chest.key]?.b?.[chest.index];
+      sim.invalidate();
+      sim.advance(30 * STEP_MS + 1, guest);
+      expect(sim.tile(last.key, last.index)).toEqual([["coal", BELT_TICKS_PER_TILE]]);
+    });
   });
 
   it("goes round a turn on the belt's arc: continuous, from edge to edge", () => {

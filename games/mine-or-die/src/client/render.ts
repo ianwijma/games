@@ -7,7 +7,7 @@
  * so name labels and tap picking see the same frame.
  */
 import { H } from "../art/draw";
-import { beltPoint } from "../art/factory";
+import { beltPoint, CHEST_TOP } from "../art/factory";
 import { POSE_FRAMES, POSE_IDLE, swingPose, walkPose } from "../art/figure";
 import { BELT_FRAMES, type Sprite, type Sprites, type TreeKind } from "../art/sprites";
 import {
@@ -19,8 +19,9 @@ import {
 } from "../art/terrain";
 import type { OreKind } from "../art/things";
 import { GROUND, MOUNTAIN, WATER } from "../gen";
+import type { ItemId } from "../items";
 import { BELT_TICKS_PER_TILE, TUNING } from "../tuning";
-import type { Rot } from "../types";
+import type { BuildingKind, Rot } from "../types";
 import { locate, type WorldView } from "../world";
 import { toScreen, toTile, type View } from "./geometry";
 import type { Pickable, PickKind } from "./pick";
@@ -29,13 +30,15 @@ import { createTileReader, type TileView } from "./terrain";
 
 /** One tile of a ghost or of a belt not yet accepted, as the renderer draws it. */
 export interface GhostDraw {
-  kind: "belt" | "mine";
+  kind: BuildingKind;
   x: number;
   y: number;
   rot: Rot;
   from: Rot | null;
   /** Green when it can be built, red when not; null for a pending ghost (neutral). */
   ok: boolean | null;
+  /** A mine's ore as it will be built: the ghost wears its icon and name. */
+  ore?: { item: ItemId; name: string };
 }
 
 /** What the board adds to a frame beyond the world itself. */
@@ -268,9 +271,42 @@ function drawGhost(
   const parts =
     g.kind === "mine"
       ? [sprites.mine(g.rot)]
-      : [sprites.beltBase(g.rot, g.from), sprites.beltTop(g.rot, g.from, frame)];
+      : g.kind === "chest"
+        ? [sprites.chest()]
+        : [sprites.beltBase(g.rot, g.from), sprites.beltTop(g.rot, g.from, frame)];
   for (const s of parts) if (s) putSprite(c, s, a.x, a.y, view.zoom);
   c.globalAlpha = 1;
+  if (g.kind === "mine" && g.ore) drawOreTag(c, view, sprites, g.x + 1, g.y + 1, g.ore);
+}
+
+/** The ore a mine ghost will take: a dark pill over it with the ore's icon and name. */
+function drawOreTag(
+  c: CanvasRenderingContext2D,
+  view: View,
+  sprites: Sprites,
+  x: number,
+  y: number,
+  ore: { item: ItemId; name: string },
+): void {
+  const z = view.zoom;
+  const at = toScreen(view, x, y, 92);
+  c.font = `800 ${Math.round(13 * z)}px system-ui, sans-serif`;
+  const textW = c.measureText(ore.name).width;
+  const w = textW + 40 * z;
+  const h = 26 * z;
+  c.fillStyle = "rgba(12,11,10,0.92)";
+  c.beginPath();
+  c.roundRect(at.x - w / 2, at.y - h / 2, w, h, h / 2);
+  c.fill();
+  c.lineWidth = 2;
+  c.strokeStyle = "#ffd36a";
+  c.stroke();
+  const icon = sprites.beltItem(ore.item);
+  if (icon) putSprite(c, icon, at.x - w / 2 + 15 * z, at.y + 9 * z, z * 0.95);
+  c.fillStyle = "#ffd36a";
+  c.textAlign = "left";
+  c.textBaseline = "middle";
+  c.fillText(ore.name, at.x - w / 2 + 29 * z, at.y + 1);
 }
 
 function putSprite(c: CanvasRenderingContext2D, s: Sprite, sx: number, sy: number, zs: number) {
@@ -281,7 +317,7 @@ function putSprite(c: CanvasRenderingContext2D, s: Sprite, sx: number, sy: numbe
 function drawBadge(
   c: CanvasRenderingContext2D,
   view: View,
-  b: { x: number; y: number; text: string; colour: string },
+  b: { x: number; y: number; text: string; colour: string; lift?: number },
 ): void {
   const at = toScreen(view, b.x, b.y);
   const z = view.zoom;
@@ -295,7 +331,7 @@ function drawBadge(
     c.stroke();
     return;
   }
-  const top = toScreen(view, b.x, b.y, 74);
+  const top = toScreen(view, b.x, b.y, b.lift ?? 74);
   c.font = `800 ${Math.round(13 * z)}px system-ui, sans-serif`;
   const w = c.measureText(b.text).width + 14 * z;
   const h = 20 * z;
@@ -510,7 +546,7 @@ export function createRenderer(canvas: HTMLCanvasElement, sprites: Sprites): Ren
     // neighbours join cleanly; mines and the items on belts stand up and are sorted with the rest.
     const frame = Math.floor(now / (BELT_LOOP_MS / BELT_FRAMES)) % BELT_FRAMES;
     const belts: { x: number; y: number; k: string; i: number; rot: Rot; from: Rot | null }[] = [];
-    const badges: { x: number; y: number; text: string; colour: string }[] = [];
+    const badges: { x: number; y: number; text: string; colour: string; lift?: number }[] = [];
     for (const b of buildings) {
       const at = toScreen(view, b.x, b.y);
       if (b.kind === "belt") {
@@ -519,6 +555,25 @@ export function createRenderer(canvas: HTMLCanvasElement, sprites: Sprites): Ren
         }
         const { key, index } = locate(b.x, b.y);
         belts.push({ x: b.x, y: b.y, k: key, i: index, rot: b.rot, from: beltFrom(world, b) });
+        continue;
+      }
+      if (b.kind === "chest") {
+        if (at.x < -60 * z || at.x > view.w + 60 * z || at.y < -70 * z || at.y > view.h + 60 * z) {
+          continue;
+        }
+        const shadow = sprites.chestShadow();
+        if (c && shadow) put(c, shadow, at.x, at.y, z);
+        const { key, index } = locate(b.x, b.y);
+        add("chest", b.x + b.y + 1, 1, b.x, sprites.chest(), at, z, true, b.x, b.y);
+        if (extras.pictures.chests.get(pictureKey(key, index)) === true) {
+          badges.push({
+            x: b.x + 0.5,
+            y: b.y + 0.5,
+            text: "Full",
+            colour: "#ffd36a",
+            lift: CHEST_TOP + 14,
+          });
+        }
         continue;
       }
       if (at.x < -90 * z || at.x > view.w + 90 * z || at.y < -90 * z || at.y > view.h + 140 * z) {

@@ -13,6 +13,7 @@ export const ITEM_IDS = [
   "gear",
   "belt",
   "mine",
+  "chest",
 ] as const;
 
 export type ItemId = (typeof ITEM_IDS)[number];

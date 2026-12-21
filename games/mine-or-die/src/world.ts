@@ -101,6 +101,31 @@ export function buildingAt(world: WorldView, x: number, y: number): Building | u
   return undefined;
 }
 
+/**
+ * The ore kinds under the 2 x 2 of a mine with its top corner at (x, y), each with how many of the
+ * four tiles hold it (ore left in them), in `ORE_ITEMS` order. Kinds that are not there are left out.
+ */
+export function oresUnder(world: WorldView, x: number, y: number): { item: ItemId; n: number }[] {
+  const counts = new Map<ItemId, number>();
+  for (let dy = 0; dy < MINE_SIZE; dy++) {
+    for (let dx = 0; dx < MINE_SIZE; dx++) {
+      const ore = tileAt(world, x + dx, y + dy).ore;
+      if (ore !== null) counts.set(ore, (counts.get(ore) ?? 0) + 1);
+    }
+  }
+  return ORE_ITEMS.flatMap((item) => {
+    const n = counts.get(item);
+    return n ? [{ item, n }] : [];
+  });
+}
+
+/** The kind a new mine takes unless told otherwise: under most of its tiles, the first of equals. */
+export function defaultOre(world: WorldView, x: number, y: number): ItemId | null {
+  let best: { item: ItemId; n: number } | null = null;
+  for (const o of oresUnder(world, x, y)) if (!best || o.n > best.n) best = o;
+  return best ? best.item : null;
+}
+
 /** True where a player cannot stand: water, mountain, a tree, a mine, the pit, or off the map. */
 export function isBlocked(world: WorldView, x: number, y: number): boolean {
   if (!inMap(world, x, y)) return true;
