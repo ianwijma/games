@@ -308,6 +308,15 @@ describe("pickPageCache", () => {
     expect(pick({ pin: "v1", supersededAt: at(SUPERSEDED_TTL_MS) })).toBe("site-v1");
     expect(pick({ pin: "v1", supersededAt: at(SUPERSEDED_TTL_MS + 1) })).toBe("site-v2");
   });
+
+  it("never serves a pinned old version in a PR preview", () => {
+    const preview = { mine: "pr-26-bbb", caches: ["site-pr-26-aaa", "site-pr-26-bbb"] };
+    expect(pick({ ...preview, pin: "pr-26-aaa" })).toBe("site-pr-26-bbb");
+    expect(pick({ ...preview, pin: "pr-26-aaa", supersededAt: { "site-pr-26-aaa": now } })).toBe(
+      "site-pr-26-bbb",
+    );
+    expect(pick({ ...preview, pin: null })).toBe("site-pr-26-bbb");
+  });
 });
 
 describe("route", () => {

@@ -1,0 +1,135 @@
+/**
+ * Reads what the board draws and shows out of a frame: where each player is and what they are
+ * doing (from the snapshot rows), and your own inventory and craft queue (from the page's copy of
+ * the round, which the events keep current).
+ */
+import type { RealtimeFrame, RoundState } from "@games/realtime";
+import type { Slot } from "../items";
+import { POSITION_GRID } from "../move";
+import { seatColour } from "../palette";
+import { RECIPE_IDS, type RecipeId } from "../recipes";
+import type { CraftGroup, Event, Face, Snapshot, SnapshotRow, State } from "../types";
+import type { ScenePlayer } from "./render";
+
+export type Frame = RealtimeFrame<State, Snapshot, Event>;
+
+/** Your side of the round: what the sheet and the hotbar show. */
+export interface Mine {
+  inv: Slot[];
+  /** The craft queue as groups (a run of one recipe), first group running (d176). */
+  groups: { recipe: RecipeId; n: number }[];
+  /** Progress of the running entry, 0 to 1. */
+  progress: number;
+  /** The running entry is done and waits for room in the inventory. */
+  waiting: boolean;
+  /** The arrays of the round's copy this was read from: events replace them, so a changed
+   * reference is a changed inventory or queue. */
+  invRef: Slot[];
+  craftRef: CraftGroup[];
+}
+
+/** Progress in twentieths: the sheet's bar moves in steps of 5%. */
+const bucket = (progress: number): number => Math.round(progress * 20);
+
+/** Your inventory and queue out of the page's copy of the round, and the newest snapshot row. */
+export function mineOf(
+  game: RoundState<State> | null,
+  seat: number | null,
+  row: SnapshotRow | undefined,
+): Mine | null {
+  if (seat === null || !game) return null;
+  const id = game.seats[seat];
+  const me =
+    id !== undefined && Object.hasOwn(game.game.players, id) ? game.game.players[id] : undefined;
+  if (!me) return null;
+  const groups = me.craft
+    .filter((c) => RECIPE_IDS.includes(c.recipe as RecipeId))
+    .map((c) => ({ recipe: c.recipe as RecipeId, n: c.n }));
+  const progress = row && row[5] >= 0 && groups.length > 0 ? (row[6] as number) / 255 : 0;
+  return {
+    inv: me.inv,
+    groups,
+    progress,
+    waiting: groups.length > 0 && progress >= 1,
+    invRef: me.inv,
+    craftRef: me.craft,
+  };
+}
+
+export const readMine = (frame: Frame, seat: number | null): Mine | null =>
+  mineOf(frame.game, seat, seat === null ? undefined : frame.latest?.snapshot.p[seat]);
+
+/**
+ * Has what the sheet shows changed since `shown`? Allocates nothing: the inventory and the queue are
+ * compared by reference (an event replaces them), the progress by its step.
+ */
+export function mineChanged(frame: Frame, seat: number | null, shown: Mine | null): boolean {
+  const game = frame.game;
+  const id = seat === null || !game ? undefined : game.seats[seat];
+  const me =
+    game && id !== undefined && Object.hasOwn(game.game.players, id)
+      ? game.game.players[id]
+      : undefined;
+  if (!me || seat === null) return shown !== null;
+  if (!shown || me.inv !== shown.invRef || me.craft !== shown.craftRef) return true;
+  const row = frame.latest?.snapshot.p[seat];
+  const progress = row && row[5] >= 0 && me.craft.length > 0 ? (row[6] as number) / 255 : 0;
+  return bucket(progress) !== bucket(shown.progress) || progress >= 1 !== shown.waiting;
+}
+
+const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
+
+/** Where a seat is, and what it is doing, in tile units; null when nothing is known yet. */
+function rowPose(
+  frame: Frame,
+  seat: number,
+): { x: number; y: number; face: Face; row: SnapshotRow } | null {
+  const shown = frame.shown;
+  const to = shown?.to.snapshot.p[seat] ?? frame.latest?.snapshot.p[seat];
+  if (!to) return null;
+  const from = shown?.from.snapshot.p[seat];
+  const t = shown ? shown.frac : 1;
+  const a = from ?? to;
+  return {
+    x: lerp(a[0], to[0], t) / POSITION_GRID,
+    y: lerp(a[1], to[1], t) / POSITION_GRID,
+    face: (to[2] & 3) as Face,
+    row: to,
+  };
+}
+
+/** Everyone in the round, ready to draw. Yourself comes from the prediction. */
+export function readPlayers(frame: Frame, mySeat: number | null): ScenePlayer[] {
+  const game = frame.game;
+  if (!game) return [];
+  const out: ScenePlayer[] = [];
+  game.seats.forEach((id, seat) => {
+    const state = Object.hasOwn(game.game.players, id) ? game.game.players[id] : undefined;
+    const pose = rowPose(frame, seat);
+    let x = pose?.x ?? state?.x;
+    let y = pose?.y ?? state?.y;
+    let row: SnapshotRow | null = pose?.row ?? null;
+    let face: Face = pose?.face ?? state?.face ?? 0;
+    if (seat === mySeat) {
+      // Your own job and facing come from the newest snapshot, not the delayed one.
+      row = frame.latest?.snapshot.p[seat] ?? row;
+      if (row) face = (row[2] & 3) as Face;
+      if (frame.predicted) {
+        x = frame.predicted.x;
+        y = frame.predicted.y;
+      }
+    }
+    if (x === undefined || y === undefined) return;
+    out.push({
+      seat,
+      x,
+      y,
+      face,
+      working: row !== null && row[3] > 0,
+      job: row !== null && (row[3] === 1 || row[3] === 2) ? row[3] : 0,
+      progress: row !== null && row[3] > 0 ? (row[4] as number) / 255 : 0,
+      colour: seatColour(seat),
+    });
+  });
+  return out;
+}

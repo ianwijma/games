@@ -39,9 +39,19 @@ export type UpdateInput = {
   hasRoom: boolean;
 };
 
+/**
+ * A PR preview build (`pr-<n>-<sha>`, set by the image workflow). A preview is one relay that is
+ * restarted on every deploy, so no old relay keeps old rooms alive: holding a browser with a room
+ * on its old version would only keep the tester on stale code. Previews never hold and never pin.
+ */
+export function isPreviewVersion(version: string): boolean {
+  return version.startsWith("pr-");
+}
+
 /** Whether this page should move to the newest version. */
 export function shouldUpdate({ mine, latest, firstSeenAt, now, hasRoom }: UpdateInput): boolean {
   if (!latest || latest === mine) return false;
+  if (isPreviewVersion(mine)) return true;
   if (!hasRoom) return true;
   // Unknown first sight (no storage) counts as long ago: better to update than to hold forever.
   if (typeof firstSeenAt !== "number" || Number.isNaN(firstSeenAt)) return true;
@@ -147,6 +157,8 @@ async function removePin(): Promise<void> {
 }
 
 function hasRoom(now: number): boolean {
+  // A preview ignores rooms: no hold, no pin (also removes a pin an older build left behind).
+  if (isPreviewVersion(siteVersion)) return false;
   try {
     const values: Array<string | null> = [];
     for (let i = 0; i < localStorage.length; i++) {

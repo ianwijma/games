@@ -1,0 +1,110 @@
+// @vitest-environment jsdom
+/// <reference types="node" />
+import { readFileSync } from "node:fs";
+import type { ChatChannel, ChatMessage, SessionPlayer } from "@games/game";
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, expect, test } from "vitest";
+import { Chat, themeStyle } from "./Chat";
+import type { ChatTheme } from "./types";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const message: ChatMessage = { id: "1-1", from: "ann", name: "Ann", text: "hi", at: 10 };
+const messages = [message];
+const channel: ChatChannel = {
+  send: () => "sent",
+  getSnapshot: () => messages,
+  subscribe: () => () => {},
+};
+const players = [{ id: "ann", name: "Ann" }] as SessionPlayer[];
+
+let host: HTMLElement;
+let root: Root;
+
+beforeEach(() => {
+  // A narrow screen: the chat opens as a sheet.
+  window.matchMedia = ((query: string) => ({
+    matches: false,
+    media: query,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  })) as unknown as typeof window.matchMedia;
+  host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+});
+
+afterEach(() => {
+  act(() => root.unmount());
+  host.remove();
+  Reflect.deleteProperty(window, "visualViewport");
+});
+
+const mount = (theme?: ChatTheme) =>
+  act(() =>
+    root.render(<Chat chat={channel} players={players} me="bo" now={() => 0} theme={theme} />),
+  );
+const open = () => act(() => host.querySelector<HTMLButtonElement>("button.chat-fab")?.click());
+const panel = () => host.querySelector<HTMLElement>("dialog.chat") as HTMLElement;
+
+/** A visual viewport that tests resize and scroll by hand. */
+function mockViewport(height: number, offsetTop = 0) {
+  const target = new EventTarget();
+  const viewport = Object.assign(target, { height, offsetTop });
+  Object.defineProperty(window, "visualViewport", { value: viewport, configurable: true });
+  return { viewport };
+}
+
+test("no theme: no inline style on the closed button or the open panel", () => {
+  mount();
+  expect(host.querySelector("button.chat-fab")?.hasAttribute("style")).toBe(false);
+  open();
+  expect(panel().hasAttribute("style")).toBe(false);
+  expect(themeStyle(undefined)).toBeUndefined();
+  expect(themeStyle({})).toBeUndefined();
+});
+
+test("a theme becomes custom properties on the panel and on the closed button", () => {
+  const theme: ChatTheme = { panel: "#111", text: "#eee", inputText: "#fff", button: "#222" };
+  mount(theme);
+  expect(
+    host.querySelector<HTMLElement>("button.chat-fab")?.style.getPropertyValue("--chat-button"),
+  ).toBe("#222");
+  open();
+  const style = panel().style;
+  expect(style.getPropertyValue("--chat-panel")).toBe("#111");
+  expect(style.getPropertyValue("--chat-text")).toBe("#eee");
+  expect(style.getPropertyValue("--chat-input-text")).toBe("#fff");
+  // What is left out stays unset, so the cream fallback applies.
+  expect(style.getPropertyValue("--chat-border")).toBe("");
+});
+
+test("the panel's lip follows the skin's border colour, not the sand edge of the paper", () => {
+  // jsdom does not apply the stylesheet, so read the rule: a themed chat has no light edge.
+  const css = readFileSync("src/table.css", "utf8"); // vitest runs in the package folder
+  const rule = css.match(/\.chat\.paper \{[^}]*\}/)?.[0] ?? "";
+  expect(rule).toMatch(/box-shadow:\s*0 2px 0 var\(--chat-border, var\(--paper-edge\)\)/);
+});
+
+test("without visualViewport the open chat still renders", () => {
+  mount();
+  open();
+  expect(panel()).not.toBeNull();
+  expect(panel().style.bottom).toBe("");
+});
+
+test("closing the chat or unmounting removes the viewport listeners", () => {
+  const vv = mockViewport(800);
+  const removed: string[] = [];
+  const remove = vv.viewport.removeEventListener.bind(vv.viewport);
+  vv.viewport.removeEventListener = ((type: string, ...rest: [never]) => {
+    removed.push(type);
+    return remove(type, ...rest);
+  }) as typeof remove;
+  mount();
+  open();
+  act(() => root.unmount());
+  expect(removed.sort()).toEqual(["resize", "scroll"]);
+  root = createRoot(host);
+});

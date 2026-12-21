@@ -448,6 +448,10 @@ export function Room({
           now={session.serverNow}
           dock
           fabSlot={chatSlot}
+          theme={game.chatTheme}
+          peek={game.chatPeek}
+          autoClose={game.chatAutoClose}
+          gameId={game.definition.id}
         />
       )}
     </div>

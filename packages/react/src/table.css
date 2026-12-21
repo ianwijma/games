@@ -1062,6 +1062,18 @@ fieldset.paper {
   user-select: text;
   -webkit-user-select: text;
 }
+/*
+ * A game's skin (`chatTheme`) sets --chat-panel, -text, -muted, -border, -input, -input-text,
+ * -accent and -button on the chat; each falls back to the cream colour used when none is set.
+ */
+.chat.paper {
+  background: var(--chat-panel, linear-gradient(180deg, #fffaf0, var(--paper)));
+  color: var(--chat-text, var(--ink));
+  /* --lift-2 with its 2px lip in the skin's edge colour (the sand --paper-edge when none is set). */
+  box-shadow:
+    0 2px 0 var(--chat-border, var(--paper-edge)),
+    0 10px 18px rgb(0 0 0 / 0.4);
+}
 .chat.docked {
   flex: none;
   width: 300px;
@@ -1071,14 +1083,15 @@ fieldset.paper {
   height: min(620px, calc(100dvh - 150px));
   transform: rotate(-0.3deg);
 }
-/* Over the bottom of the screen, above the on-screen keyboard (--chat-kb, --chat-vvh: Chat.tsx). */
+/* Over the bottom of the screen. With the keyboard up Chat.tsx places it inline (top, bottom,
+   max-height, all !important) from the visual viewport; --chat-vvh is its height. */
 .chat.sheet {
   position: fixed;
   z-index: 20;
   inset: auto;
   left: max(8px, env(safe-area-inset-left));
   right: max(8px, env(safe-area-inset-right));
-  bottom: calc(max(8px, env(safe-area-inset-bottom)) + var(--chat-kb, 0px));
+  bottom: max(8px, env(safe-area-inset-bottom));
   width: auto;
   max-width: none;
   height: min(60dvh, 520px, calc(var(--chat-vvh, 100dvh) - 16px));
@@ -1090,7 +1103,7 @@ fieldset.paper {
   .chat.sheet {
     left: auto;
     right: max(16px, env(safe-area-inset-right));
-    bottom: calc(max(16px, env(safe-area-inset-bottom)) + var(--chat-kb, 0px));
+    bottom: max(16px, env(safe-area-inset-bottom));
     width: 340px;
   }
 }
@@ -1112,14 +1125,34 @@ fieldset.paper {
   border: 0;
   border-radius: 50%;
   background: none;
-  color: var(--ink);
+  color: var(--chat-text, var(--ink));
   font: inherit;
   font-size: 1.3rem;
   font-weight: 800;
   cursor: pointer;
 }
+/* "Close after sending" (`chatAutoClose`): a 44 px tall tap target, in the chat's own colours. */
+.chat-autoclose {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  margin: -8px 0;
+  color: var(--chat-muted, var(--ink-soft));
+  font: 600 0.8125rem / 1.2 var(--font-ui);
+  cursor: pointer;
+}
+.chat-autoclose input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--chat-accent, var(--ink));
+  cursor: pointer;
+}
 .chat :focus-visible {
-  outline-color: var(--ink);
+  outline-color: var(--chat-accent, var(--ink));
 }
 .chat-log {
   flex: 1;
@@ -1140,7 +1173,7 @@ fieldset.paper {
   align-items: flex-start;
   gap: 8px;
   padding: 6px 0;
-  border-bottom: 1px dashed var(--paper-edge);
+  border-bottom: 1px dashed var(--chat-border, var(--paper-edge));
 }
 .chat-msg p {
   margin: 0;
@@ -1172,7 +1205,7 @@ fieldset.paper {
 }
 .chat-empty {
   margin: auto;
-  color: var(--ink-soft);
+  color: var(--chat-muted, var(--ink-soft));
   text-align: center;
 }
 .chat-note {
@@ -1188,6 +1221,24 @@ fieldset.paper {
 .chat-send input {
   flex: 1;
   min-width: 0;
+  color: var(--chat-input-text, var(--ink));
+  background: var(--chat-input, #fff);
+  border-color: var(--chat-border, var(--paper-edge));
+}
+.chat-send input::placeholder {
+  color: var(--chat-muted, #b9ab93);
+}
+.chat-send .btn {
+  color: var(--chat-text, var(--ink));
+  background: var(--chat-button, linear-gradient(180deg, #fffdf6, var(--paper)));
+  box-shadow:
+    0 3px 0 var(--chat-border, var(--paper-edge)),
+    0 6px 10px rgb(0 0 0 / 0.3);
+}
+.chat-send .btn:active {
+  box-shadow:
+    0 1px 0 var(--chat-border, var(--paper-edge)),
+    0 2px 4px rgb(0 0 0 / 0.3);
 }
 /* The button the chat hides behind: a cream piece, bottom right. */
 .chat-fab {
@@ -1202,10 +1253,10 @@ fieldset.paper {
   place-items: center;
   border: 0;
   border-radius: 50%;
-  color: var(--ink);
-  background: linear-gradient(180deg, #fffdf6, var(--paper));
+  color: var(--chat-text, var(--ink));
+  background: var(--chat-button, linear-gradient(180deg, #fffdf6, var(--paper)));
   box-shadow:
-    0 3px 0 var(--paper-edge),
+    0 3px 0 var(--chat-border, var(--paper-edge)),
     0 6px 10px rgb(0 0 0 / 0.3);
   cursor: pointer;
   touch-action: manipulation;
@@ -1269,8 +1320,80 @@ fieldset.paper {
     height: min(420px, calc(100% - var(--chat-fab-top, 8px) - 130px));
   }
 }
+/*
+ * The peek (`chatPeek`): a bubble above the closed button, sliding in from the right edge, out
+ * again after about four seconds (Chat's PEEK_MS removes it). The slot only places it.
+ */
+.chat-peek-slot {
+  position: fixed;
+  z-index: 7;
+  right: max(14px, env(safe-area-inset-right));
+  bottom: calc(max(14px, env(safe-area-inset-bottom)) + 56px + 8px);
+  max-width: min(260px, calc(100vw - 28px));
+  pointer-events: none;
+}
+.rt-board .chat-peek-slot {
+  position: absolute;
+  z-index: 20;
+  right: var(--chat-fab-right, max(8px, env(safe-area-inset-right)));
+  bottom: auto;
+  top: calc(var(--chat-fab-top, max(8px, env(safe-area-inset-top))) + 48px + 8px);
+  max-width: min(260px, calc(100% - 16px));
+}
+/* With a lift the slot gets its own bottom inline; the top rule must not stretch it. */
+.rt-board .chat-peek-slot[style*="bottom"] {
+  top: auto;
+}
+.chat-peek {
+  display: block;
+  max-width: 100%;
+  margin: 0 0 0 auto;
+  padding: 8px 12px;
+  border: 1px solid var(--chat-border, var(--paper-edge));
+  border-radius: 14px;
+  color: var(--chat-text, var(--ink));
+  background: var(--chat-panel, var(--paper));
+  box-shadow: 0 4px 10px rgb(0 0 0 / 0.3);
+  font: 500 0.9375rem / 1.3 var(--font-ui);
+  text-align: left;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+  animation: chat-peek 4s ease-in-out both;
+}
+.chat-peek b {
+  display: block;
+  color: var(--c, var(--chat-accent, var(--ink)));
+  font-weight: 800;
+}
+.chat-peek span {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+@keyframes chat-peek {
+  0% {
+    opacity: 0;
+    transform: translateX(120%);
+  }
+  8%,
+  90% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(120%);
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .chat-fab:active {
     transform: none;
+  }
+  .chat-peek {
+    animation: none;
   }
 }

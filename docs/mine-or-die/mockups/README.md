@@ -16,6 +16,23 @@ The axe and the pickaxe are decided (decision 85). The hammer and the wrench on 
 | `phone.webp`      | Rendered image of the phone screen.                                                            |
 | `kit-sheet.webp`  | Rendered image of the kit sheet.                                                               |
 
+## G1: the step 1 art set (decision 109)
+
+Approved by the owner (decision 173). `g1.js` builds on the engine of `w4.js` and holds the drawing code the renderer ports (spec 1A).
+
+| File                | What                                                                                                        |
+| ------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `g1.js`             | The drawing code: mine, belt, player, trees, mountain. Needs `w4.js`.                                       |
+| `g1-buildings.html` | Mine in four rotations with its output tile, belt straight in four and turn in eight, the pit. 1560 x 1470. |
+| `g1-world.html`     | Terrain tiles, mountain and trees before and after, nature sprites. 1560 x 1300.                            |
+| `g1-players.html`   | Four facings, the working pose, the ten colours, the hidden outline before and after. 1560 x 1400.          |
+| `g1-scene.html`     | A phone screen with everything in it, no HUD. 390 x 844, rendered at a device scale factor of 2.            |
+| `g1-*.webp`         | The rendered image of each page.                                                                            |
+
+Directions: 0 = +x (down right), 1 = +y (down left), 2 = -x (up left), 3 = -y (up right). A building's `rot` and a player's `face` use the same numbers. The mine's chute follows the "Mine output tile" table of spec 1B.
+
+Weak spots fixed here: mountains (faceted peaks in three heights), trees (pines and leaf trees), the hidden player outline (a filled silhouette in the player's colour). The wrench is not in the game (decision 85), so it is not redrawn.
+
 ## Layout wireframes (decision 136)
 
 Approved wireframes. They fix the layout, not the art; the art is Furnace Night as above. Item names and numbers in them are illustrations only. The day-end sample numbers count total money against the quota, which differs from decision 99 (only today's earnings count); spec 1B follows decision 99.
