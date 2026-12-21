@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "next dev",
-    "build": "next build && node scripts/make-sw.mjs",
+    "build": "next build && node scripts/make-sw.mjs && node ../../scripts/check-test-tools.mjs out --auto",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --passWithNoTests"
   },

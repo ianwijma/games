@@ -5,6 +5,15 @@ export { GameShell } from "./GameShell";
 export { useHideChat } from "./hide-chat";
 export { SOUND_KEY, type SoundStore, soundStore, useSound } from "./sound";
 export {
+  definePageTools,
+  type PageOverlay,
+  type PageTool,
+  type PageTools,
+  type TestToolsApi,
+  type ToolParam,
+  useTestTools,
+} from "./tools";
+export {
   type AnyGameModule,
   type ChatTheme,
   type GameModule,
@@ -13,5 +22,6 @@ export {
   type LobbyHooks,
   type RealtimeGameModule,
   type SettingsComponent,
+  type TestToolsOption,
 } from "./types";
 export { useSession } from "./useSession";
