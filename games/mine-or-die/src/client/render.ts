@@ -326,6 +326,17 @@ function drawGhost(
   if (g.kind === "mine" && g.ore) drawOreTag(c, view, sprites, g.x + 1, g.y + 1, g.ore);
 }
 
+/**
+ * The depth a player is drawn at. A player stands over the tile they are on: when that tile is part
+ * of a tall building that can be walked on (a chest, a splitter, `blocks: false`), they are drawn
+ * after every part of it (`floor` is the depth of its last part), so they are on top of it and not
+ * a silhouette behind it. Anywhere else it is `x + y`.
+ */
+export function playerDepth(x: number, y: number, floor: number | undefined): number {
+  const k = x + y;
+  return floor === undefined ? k : Math.max(k, floor + 0.001);
+}
+
 /** The ore a mine ghost will take: a dark pill over it with the ore's icon and name. */
 function drawOreTag(
   c: CanvasRenderingContext2D,
@@ -625,6 +636,8 @@ export function createRenderer(canvas: HTMLCanvasElement, sprites: Sprites): Ren
     const marks: { x: number; y: number; colour: string }[] = [];
     const stacks: LabelStack[] = [];
     const clock = extras.clock ?? NO_CLOCK;
+    /** Tiles of tall buildings that can be walked on: where a player is drawn over the building. */
+    const walkOn = new Map<number, number>();
     for (const b of buildings) {
       const at = toScreen(view, b.x, b.y);
       if (b.kind === "belt") {
@@ -654,6 +667,9 @@ export function createRenderer(canvas: HTMLCanvasElement, sprites: Sprites): Ren
         const layout = splitterLayout(b.rot);
         const depth = layout.lanes.map((lane) => b.x + lane.tile.dx + b.y + lane.tile.dy + 1);
         const under = Math.min(...depth);
+        for (const lane of layout.lanes) {
+          walkOn.set((b.y + lane.tile.dy) * side + b.x + lane.tile.dx, Math.max(...depth));
+        }
         layout.lanes.forEach((lane, n) => {
           const bx = b.x + lane.tile.dx;
           const by = b.y + lane.tile.dy;
@@ -692,6 +708,7 @@ export function createRenderer(canvas: HTMLCanvasElement, sprites: Sprites): Ren
         if (c && shadow) put(c, shadow, at.x, at.y, z);
         const { key, index } = locate(b.x, b.y);
         add("chest", b.x + b.y + 1, 1, b.x, sprites.chest(), at, z, true, b.x, b.y);
+        walkOn.set(b.y * side + b.x, b.x + b.y + 1);
         const text = labelsOf(world, b, {
           chestFull: extras.pictures.chests.get(pictureKey(key, index)),
         });
@@ -883,7 +900,7 @@ export function createRenderer(canvas: HTMLCanvasElement, sprites: Sprites): Ren
       const p = players[i] as ScenePlayer;
       add(
         "player",
-        p.x + p.y,
+        playerDepth(p.x, p.y, walkOn.get(Math.floor(p.y) * side + Math.floor(p.x))),
         1,
         p.x,
         sprites.figure(p.colour, p.face, poses[i] as number),

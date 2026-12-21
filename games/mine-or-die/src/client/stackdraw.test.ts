@@ -4,6 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { NO_OUTPUT } from "../arm";
+import { splitterLayout } from "../art/pieces";
 import type { Sprite, Sprites } from "../art/sprites";
 import { pitCentre } from "../gen";
 import { createRig } from "../testing";
@@ -11,14 +12,18 @@ import type { State } from "../types";
 import { locate } from "../world";
 import { BeltSim } from "./beltsim";
 import { LABEL_COLOURS, stackRows } from "./marks";
-import { createRenderer, type Extras, NO_EXTRAS } from "./render";
+import { createRenderer, type Extras, NO_EXTRAS, playerDepth, type ScenePlayer } from "./render";
 
 const C = pitCentre(128);
 const X = C + 5;
 const Y = C + 6;
 const view = { x: X, y: Y, zoom: 1, w: 390, h: 700 };
 
-function frameOf(world: State, extras: Extras): { sprites: string[]; texts: string[] } {
+function frameOf(
+  world: State,
+  extras: Extras,
+  players: ScenePlayer[] = [],
+): { sprites: string[]; texts: string[] } {
   const sprites: string[] = [];
   const texts: string[] = [];
   const names = new WeakMap<object, string>();
@@ -52,7 +57,7 @@ function frameOf(world: State, extras: Extras): { sprites: string[]; texts: stri
     },
   );
   const canvas = { getContext: () => ctx } as unknown as HTMLCanvasElement;
-  createRenderer(canvas, fake).draw(world, view, [], 1000, extras);
+  createRenderer(canvas, fake).draw(world, view, players, 1000, extras);
   return { sprites, texts };
 }
 
@@ -108,6 +113,56 @@ describe("label stacks", () => {
     expect(frameOf(rig.state, NO_EXTRAS).texts).toContain(NO_OUTPUT);
     rig.put("chest", X + 1, Y, 0);
     expect(frameOf(rig.state, NO_EXTRAS).texts).not.toContain(NO_OUTPUT);
+  });
+});
+
+describe("a player and a tall building", () => {
+  const walker = (x: number, y: number): ScenePlayer => ({
+    seat: 0,
+    x,
+    y,
+    face: 0,
+    working: false,
+    job: 0,
+    progress: 0,
+    colour: "#e0802c",
+  });
+  const last = (list: string[], name: string) => list.lastIndexOf(name);
+
+  it("a player keeps the depth x + y, unless they stand on a tile of a building that can be walked on", () => {
+    expect(playerDepth(3.5, 4.25, undefined)).toBe(7.75);
+    // on a splitter's tile whose bays are at 8 and 9: after the last one
+    expect(playerDepth(3.1, 4.2, 9)).toBeGreaterThan(9);
+    // already further forward than the building: unchanged
+    expect(playerDepth(6, 6, 9)).toBe(12);
+  });
+
+  it("a player standing on a splitter is drawn over it, with no silhouette", () => {
+    for (const rot of [0, 1, 2, 3] as const) {
+      const rig = createRig(1);
+      rig.put("splitter", X, Y, rot);
+      for (const lane of splitterLayout(rot).lanes) {
+        const me = walker(X + lane.tile.dx + 0.5, Y + lane.tile.dy + 0.3);
+        const { sprites } = frameOf(rig.state, NO_EXTRAS, [me]);
+        expect(last(sprites, "figure"), `rot ${rot}`).toBeGreaterThan(last(sprites, "splitter"));
+        expect(sprites).not.toContain("outline");
+      }
+    }
+  });
+
+  it("a player standing on a chest is drawn over it", () => {
+    const rig = createRig(1);
+    rig.put("chest", X, Y, 0);
+    const { sprites } = frameOf(rig.state, NO_EXTRAS, [walker(X + 0.5, Y + 0.2)]);
+    expect(last(sprites, "figure")).toBeGreaterThan(last(sprites, "chest"));
+    expect(sprites).not.toContain("outline");
+  });
+
+  it("a player behind a building (further back) is still drawn before it", () => {
+    const rig = createRig(1);
+    rig.put("splitter", X, Y, 0);
+    const { sprites } = frameOf(rig.state, NO_EXTRAS, [walker(X - 1.5, Y - 1.5)]);
+    expect(last(sprites, "figure")).toBeLessThan(sprites.indexOf("splitter"));
   });
 });
 

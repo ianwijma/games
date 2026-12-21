@@ -228,7 +228,25 @@ const quad = (face: Face, u0: number, u1: number, z0: number, z1: number): Pt[] 
 
 /** The lane's side `s` range: the seam side is flush with the next bay, the outer side inset. */
 function sides(lane: number, inset: number): [number, number] {
-  return lane === 0 ? [-0.5 + inset, 0.5] : [-0.5, 0.5 - inset];
+  // The seam side reaches a hair into the other bay, so the two fills overlap and no gap shows.
+  return lane === 0 ? [-0.5 + inset, 0.5 + SEAM_OVERLAP] : [-0.5 - SEAM_OVERLAP, 0.5 - inset];
+}
+
+/** How far a bay's fill reaches over the seam, tiles. */
+const SEAM_OVERLAP = 0.03;
+
+/**
+ * The outline of a polygon without one edge (`skip`, the edge on the seam, or -1 for none): one open
+ * path, so the corners stay sharp, with round ends where it stops.
+ */
+function outline(c: Ctx, pts: readonly Pt[], skip: number, width = OL.width): void {
+  if (skip < 0) {
+    poly(c, pts, { ...OL, width });
+    return;
+  }
+  const n = pts.length;
+  const path = Array.from({ length: n }, (_, i) => pts[(skip + 1 + i) % n] as Pt);
+  polyline(c, path, { ...OL, width, cap: "round" });
 }
 
 /** The wall that is the seam to the other bay (never drawn, the other bay stands in front of it). */
@@ -240,18 +258,20 @@ function block(c: Ctx, f: Frame, b: Cuboid, colour: string, lane: number): Face[
   for (const face of faces) {
     if (!seen(face) || face.name === seamOf(lane)) continue;
     const shade = face.normal[1] > 0 ? 0.196 : 0.448;
-    poly(c, quad(face, 0, 1, b.z0, b.z1), { ...OL, fill: darken(colour, shade) });
+    const pts = quad(face, 0, 1, b.z0, b.z1);
+    poly(c, pts, { fill: darken(colour, shade) });
+    // a long side runs along `s`: its seam edge is the left (3) or right (1) one of the quad
+    const seam = face.name === "front" || face.name === "back" ? (lane === 0 ? 1 : 3) : -1;
+    outline(c, pts, seam);
   }
-  poly(
-    c,
-    [
-      f.pt(b.a0, b.s0, b.z1),
-      f.pt(b.a1, b.s0, b.z1),
-      f.pt(b.a1, b.s1, b.z1),
-      f.pt(b.a0, b.s1, b.z1),
-    ],
-    { ...OL, fill: lighten(colour, 0.196) },
-  );
+  const top = [
+    f.pt(b.a0, b.s0, b.z1),
+    f.pt(b.a1, b.s0, b.z1),
+    f.pt(b.a1, b.s1, b.z1),
+    f.pt(b.a0, b.s1, b.z1),
+  ];
+  poly(c, top, { fill: lighten(colour, 0.196) });
+  outline(c, top, lane === 0 ? 2 : 0);
   return faces;
 }
 
@@ -325,11 +345,11 @@ export function drawSplitterBay(c: Ctx, rot: number, lane: number): void {
     for (let i = 0; i < n; i++) {
       const dash = i % 2 === 0 ? "#ffcf3a" : "#2a2a2a";
       poly(c, quad(face, i / n, (i + 1) / n, 0, PLINTH_TOP), {
-        ...OL,
-        width: 1,
         fill: face.normal[1] > 0 ? dash : darken(dash, 0.35),
       });
     }
+    const long = face.name === "front" || face.name === "back";
+    outline(c, quad(face, 0, 1, 0, PLINTH_TOP), long ? (lane === 0 ? 1 : 3) : -1, 1.2);
   }
   // the body: the faces, then the openings cut through them
   const body = bodyOf(lane);
