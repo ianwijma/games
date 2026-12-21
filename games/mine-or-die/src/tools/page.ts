@@ -82,6 +82,7 @@ export const pageTools = definePageTools<State>({
       id: "rate",
       group: "time",
       label: "Set time speed",
+      value: (world) => String(world.rate ?? 1),
       params: [
         {
           kind: "choice",
@@ -117,6 +118,7 @@ export const pageTools = definePageTools<State>({
       id: "speed",
       group: "world",
       label: "Set walk speed",
+      value: (world, me) => String(world.players[me]?.speed ?? 1),
       params: [
         {
           kind: "choice",

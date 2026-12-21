@@ -291,7 +291,8 @@
 .tt-overlays {
   position: fixed;
   z-index: 130;
-  top: calc(max(8px, env(safe-area-inset-top)) + 56px);
+  /* A game whose HUD is taller than 62 px sets `--tt-overlay-top` on an ancestor. */
+  top: calc(max(8px, env(safe-area-inset-top)) + var(--tt-overlay-top, 72px));
   left: max(8px, env(safe-area-inset-left));
   padding: 4px 8px;
   border-radius: 6px;

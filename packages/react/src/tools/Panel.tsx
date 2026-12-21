@@ -7,11 +7,26 @@ import type { PageTool, PageTools, ToolParam } from "./types";
 /** The values of one tool's form, by param name. */
 export type FormValues = Record<string, number | string>;
 
-/** The form as it starts: each number at its `value`, each choice at its first option. */
-export function defaultValues(params: readonly ToolParam[] | undefined): FormValues {
+/**
+ * The form as it starts: each number at its `value`, each choice at its first option. `current` is
+ * what the tool's `value()` reads from the host (a speed, say): when it is a number or a string, the
+ * first param starts there, if it is a valid entry for it.
+ */
+export function defaultValues(
+  params: readonly ToolParam[] | undefined,
+  current?: boolean | number | string | null,
+): FormValues {
   const values: FormValues = {};
   for (const p of params ?? []) {
     values[p.name] = p.kind === "number" ? p.value : (p.options[0]?.value ?? "");
+  }
+  const first = params?.[0];
+  if (first && (typeof current === "number" || typeof current === "string")) {
+    if (first.kind === "number") {
+      if (typeof current === "number") values[first.name] = clamp(current, first.min, first.max);
+    } else if (first.options.some((o) => o.value === String(current))) {
+      values[first.name] = String(current);
+    }
   }
   return values;
 }
@@ -64,12 +79,19 @@ export function Panel(props: PanelProps) {
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  const valuesOf = (tool: PageTool<unknown>): FormValues =>
-    forms[tool.id] ?? defaultValues(tool.params);
+  // A form the player has not touched starts at what the host has now (a toggle-less `value()`).
+  const startOf = (tool: PageTool<unknown>): FormValues =>
+    defaultValues(
+      tool.params,
+      tool.kind !== "toggle" && tool.value && props.world != null && props.me !== null
+        ? tool.value(props.world, props.me)
+        : null,
+    );
+  const valuesOf = (tool: PageTool<unknown>): FormValues => forms[tool.id] ?? startOf(tool);
   const setValue = (tool: PageTool<unknown>, name: string, value: number | string) =>
     setForms((f) => ({
       ...f,
-      [tool.id]: { ...(f[tool.id] ?? defaultValues(tool.params)), [name]: value },
+      [tool.id]: { ...(f[tool.id] ?? startOf(tool)), [name]: value },
     }));
 
   const tools = page.tools.filter((t) => t.group === group);
