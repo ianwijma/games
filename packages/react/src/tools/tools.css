@@ -303,7 +303,8 @@
 .tt-rec {
   position: fixed;
   z-index: 130;
-  top: max(8px, env(safe-area-inset-top));
+  /* Under the HUD, on the right (the overlays take the left). */
+  top: calc(max(8px, env(safe-area-inset-top)) + var(--tt-overlay-top, 72px));
   right: max(8px, env(safe-area-inset-right));
   display: flex;
   align-items: center;

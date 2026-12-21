@@ -260,6 +260,20 @@ test("recorder: logs a row per frame with the game's counters, and stops at the 
   expect(file.header.framesDropped).toBeGreaterThan(0);
 });
 
+test("recorder: a frame stamped before the start is clamped to zero, not negative", async () => {
+  const f = fakeEnv();
+  const rec = new PerfRecorder(f.env, 120_000, 10, null);
+  rec.start(undefined, {});
+  // The browser's frame time can be older than the clock at `start` (1000 here).
+  f.step(-6);
+  f.step(16);
+  const result = await rec.stop();
+  const file = JSON.parse((await result?.blob.text()) ?? "{}");
+  expect(file.rows[0][0]).toBe(0);
+  expect(file.rows[0][1]).toBe(0);
+  expect(file.summary.seconds[0].s).toBe(0);
+});
+
 test("recorder: stop builds the file early; discard goes back to idle", async () => {
   const f = fakeEnv();
   const rec = new PerfRecorder(f.env, 120_000, 100, null);

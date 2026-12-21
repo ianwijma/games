@@ -123,6 +123,9 @@ export function Panel(props: PanelProps) {
         </button>
       </header>
       <div className="tt-body" role="tabpanel">
+        {group === DEBUG_GROUP.id && props.perf && (
+          <PerfSection recorder={props.perf.recorder} onStart={props.perf.onStart} />
+        )}
         {tools.map((tool) => (
           <ToolRow
             key={tool.id}
@@ -144,9 +147,6 @@ export function Panel(props: PanelProps) {
             </div>
           );
         })}
-        {group === DEBUG_GROUP.id && props.perf && (
-          <PerfSection recorder={props.perf.recorder} onStart={props.perf.onStart} />
-        )}
         {tools.length === 0 && overlays.length === 0 && group !== DEBUG_GROUP.id && (
           <p className="tt-empty">Nothing here.</p>
         )}

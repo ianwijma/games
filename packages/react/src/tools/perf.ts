@@ -476,12 +476,13 @@ export class PerfRecorder {
     // `t` is the frame's timestamp on the page clock; fall back to now() for a clock-less caller.
     const at = Number.isFinite(t) ? t : this.env.now();
     const row = this.row;
-    row[0] = at - this.startAt;
-    row[1] = at - this.lastAt;
+    // A frame's timestamp can be a little older than the moment `start` ran: never negative.
+    row[0] = Math.max(0, at - this.startAt);
+    row[1] = Math.max(0, at - this.lastAt);
     row[2] = this.pendingLong;
     row[3] = this.env.heapMB();
     this.pendingLong = 0;
-    this.lastAt = at;
+    this.lastAt = Math.max(at, this.startAt);
     if (this.source) {
       this.source.read(this.counters);
       for (let k = 0; k < this.counters.length; k++) {
