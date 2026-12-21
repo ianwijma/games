@@ -39,7 +39,8 @@ export const game = defineRealtimeGame<State, Controls, Action, Config, Snapshot
   //    and `ri`) and replaces the 1x1 splitter and the combiner; its recipe changed.
   // 12: the map generator (GENERATOR_VERSION 2): no water or mountain within 50 tiles of the pit
   //    centre, and ore patches only on open land with a clear margin. Same seed, other world.
-  version: 12,
+  // 13: the start clear radius is 30 tiles, down from 50 (GENERATOR_VERSION 3). Other worlds.
+  version: 13,
   minPlayers: 1,
   maxPlayers: 4,
   defaultConfig: normaliseConfig(undefined),

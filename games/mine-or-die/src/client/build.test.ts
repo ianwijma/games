@@ -410,9 +410,9 @@ describe("the chest ghost and the ore of a mine ghost (1B feedback)", () => {
     const coal = pickOre(s, "coal");
     expect(chosenOre(world, coal)).toBe("coal");
     expect(pickOre(coal, "coal")).toBe(coal); // nothing changes
-    // Moved to (100, 42): two copper ore tiles and two stone. Coal is not there: the default
+    // Moved to (104, 51): two copper ore tiles and two stone. Coal is not there: the default
     // stands, and a tie goes to the kind that comes first.
-    const moved = { ...coal, origin: { x: 100, y: 42 } };
+    const moved = { ...coal, origin: { x: 104, y: 51 } };
     expect(chosenOre(world, moved)).toBe("copper-ore");
     // Back over the first spot it is picked again.
     expect(chosenOre(world, { ...moved, origin: { x: 50, y: 46 } })).toBe("coal");

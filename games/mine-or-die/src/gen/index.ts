@@ -19,8 +19,11 @@ import {
   startPatches,
 } from "./patches";
 
-/** 2: no water or mountain near the pit centre; ore patches only on open land with a clear margin. */
-export const GENERATOR_VERSION = 2;
+/**
+ * 2: no water or mountain near the pit centre; ore patches only on open land with a clear margin.
+ * 3: the start clear radius is 30 tiles, down from 50.
+ */
+export const GENERATOR_VERSION = 3;
 
 export type OrePlenty = "scarce" | "normal" | "rich";
 

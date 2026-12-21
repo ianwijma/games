@@ -152,7 +152,7 @@ export const WORLD = {
    * Past it the noise cut-offs ease back to their full values over `startFadeWidth` tiles, so a lake
    * or a mountain edge fades in instead of being cut by a circle.
    */
-  startClearRadius: 50,
+  startClearRadius: 30,
   startFadeWidth: 16,
   /** A regional ore patch needs this many tiles around it with no water and no mountain. */
   oreClearMargin: 3,
