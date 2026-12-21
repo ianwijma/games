@@ -199,7 +199,7 @@ describe("owner: fixed, real-time: the owner hides", () => {
     commits.off();
   });
 
-  it("hidden in the lobby or at results starts no countdown (d225)", async () => {
+  it("hidden in the lobby or at results starts no countdown (d226)", async () => {
     const t = await make();
     await t.setVisible(0, false);
     expect(t.ownerState()?.deadline).toBeNull();

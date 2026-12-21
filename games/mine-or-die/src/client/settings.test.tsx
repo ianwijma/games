@@ -208,7 +208,7 @@ describe("lobby settings: the rest", () => {
     expect([ore?.value, difficulty?.value, minutes?.value]).toEqual(["normal", "normal", "30"]);
   });
 
-  it("the module opts in to the owner's skin: dark slips and banner (2A, d226)", () => {
+  it("the module opts in to the owner's skin: dark slips and banner (2A, d227)", () => {
     expect(mineOrDie.ownerTheme).toEqual(OWNER_THEME);
     // The same plates and ink as the chat's dark skin.
     expect(mineOrDie.ownerTheme?.panel).toBe(CHAT_THEME.panel);

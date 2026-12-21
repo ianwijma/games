@@ -1,5 +1,5 @@
 /**
- * The seat lifecycle of a round that players join (2A, d89, d226): a late joiner is seated next to
+ * The seat lifecycle of a round that players join (2A, d89, d227): a late joiner is seated next to
  * the pit with an empty inventory; a departed player's figure leaves the map while their record
  * (inventory, today's counts) stays in State, out of reach and still counted in `bound`.
  * `State.seats` mirrors the core's `Round.seats`: the snapshot's rows follow it.
@@ -100,7 +100,7 @@ export function leavePlayer(state: State, id: PlayerId, ctx: RealtimeContext<Eve
 
 /**
  * `admit`: why the owner's let-in of this player must wait, or null. The run being over refuses;
- * a running day and the day shift both pass (d226). The new seat counts at its widest (`bound`):
+ * a running day and the day shift both pass (d227). The new seat counts at its widest (`bound`):
  * if the world would pass `worldLimitBytes` with it, it is refused.
  */
 export function admitReason(state: State, player: { id: PlayerId; name: string }): string | null {

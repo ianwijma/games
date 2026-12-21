@@ -43,7 +43,7 @@ export const mineOrDie: RealtimeGameModule<
   chatPeek: true,
   // "Close after sending" is on by default; the peek then confirms your own message (d185).
   chatAutoClose: true,
-  // The owner slips and the let-in banner wear the game's dark skin too (2A, d226).
+  // The owner slips and the let-in banner wear the game's dark skin too (2A, d227).
   ownerTheme: OWNER_THEME,
   // Cheats and debug tools: a test build only. The literal check folds to false in a release.
   testTools:

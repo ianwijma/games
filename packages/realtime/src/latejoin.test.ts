@@ -1,5 +1,5 @@
 /**
- * `lateJoin` in a real-time room (2A, d44, d125, d140, d143, d226): a joiner is pending until the
+ * `lateJoin` in a real-time room (2A, d44, d125, d140, d143, d227): a joiner is pending until the
  * owner taps "Let in"; the worker adds the seat at a tick boundary (departures first); the seat is
  * Seated, and gets its full game, only when the relay confirmed the head that holds it. Each test
  * is named by its interleaving. The game is a small fixture, not Mine or Die.

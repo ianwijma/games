@@ -166,7 +166,7 @@ export function EndDayVote({
   );
 }
 
-/** The owner's let-in control in the menu: who waits and what the two buttons do (2A, d226). */
+/** The owner's let-in control in the menu: who waits and what the two buttons do (2A, d227). */
 export interface JoinControls {
   joiners: readonly Joiner[];
   /** The owner approves joiners: the control has "Refuse". */

@@ -1,6 +1,6 @@
 /**
- * 2A in Mine or Die: the owner leads and players join a running round (d89, d130, d195, d225,
- * d226). Pure rules on the rig; the let-in through the whole runtime (`createRealtimeTable`), each
+ * 2A in Mine or Die: the owner leads and players join a running round (d89, d130, d195, d226,
+ * d227). Pure rules on the rig; the let-in through the whole runtime (`createRealtimeTable`), each
  * named by its interleaving.
  */
 import { createRandom } from "@games/game";
@@ -251,7 +251,7 @@ describe("playerJoined and playerGone", () => {
   });
 });
 
-describe("admit (d143, d226)", () => {
+describe("admit (d143, d227)", () => {
   it("passes in a running day", () => {
     const rig = createRig(2);
     expect(admitReason(rig.state, { id: "late", name: "Late" })).toBeNull();

@@ -4,7 +4,7 @@ import { type Joiner, joinTitle, type OwnerTheme, ownerThemeStyle } from "./owne
 import { Button } from "./ui";
 
 /**
- * The late-join screens (2A, d125, d140, d226; `lateJoin` games). The joiner sees the pending
+ * The late-join screens (2A, d125, d140, d227; `lateJoin` games). The joiner sees the pending
  * slip; the owner sees a small banner at the top centre with the let-in control. Both take the
  * game's `ownerTheme` (the `--slip-*` custom properties) and cannot be text-selected.
  */

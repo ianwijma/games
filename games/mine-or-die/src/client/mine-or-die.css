@@ -1047,7 +1047,7 @@ html.mod-noscroll body {
 }
 
 /*
- * Late join (2A, d226): the shell draws the owner's let-in banner at the top centre, outside `.mod`.
+ * Late join (2A, d227): the shell draws the owner's let-in banner at the top centre, outside `.mod`.
  * It starts under the HUD row (8 px + the quota tile, 60 px, + 8 px air = 76 px) in both
  * orientations, clear of the menu button, and ends above the hotbar, the chat button and the
  * inventory button: its height is the screen minus the HUD row, the hotbar row (64 px + 8 px air)

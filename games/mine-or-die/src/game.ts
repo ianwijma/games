@@ -52,7 +52,7 @@ export const game = defineRealtimeGame<State, Controls, Action, Config, Snapshot
   validateConfig: normaliseConfig,
   // The owner's device is always the host; guests wait with a countdown when it is away (d116).
   owner: "fixed",
-  // A player may join a running round; the owner lets them in (d44, d125, d226).
+  // A player may join a running round; the owner lets them in (d44, d125, d227).
   lateJoin: true,
   // The round's value in a round, the lobby's before it (d130).
   ownerWaitMs: (config, round) =>

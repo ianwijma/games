@@ -1349,7 +1349,7 @@ describe("Board: the HUD and the menu (1B)", () => {
     expect(dialog.textContent).toContain("Owner approves joiners");
   });
 
-  describe("the owner's menu: Waiting to join (2A, d226)", () => {
+  describe("the owner's menu: Waiting to join (2A, d227)", () => {
     const waiting = [
       { id: "late1", name: "Dana", why: null },
       { id: "late2", name: "Eli", why: "The world is full for this version." },

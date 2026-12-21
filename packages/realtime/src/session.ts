@@ -1281,7 +1281,7 @@ export function createRealtimeSession<
     };
 
     /**
-     * A fixed owner's page hides or shows (d117, d150, d225). In a round, hiding pauses the run and
+     * A fixed owner's page hides or shows (d117, d150, d226). In a round, hiding pauses the run and
      * commits the head marked `away`, which starts the countdown; showing sends `ownerBack` and
      * starts the run again from that head (its first commit after the first full is `ready`). In
      * lobby and results hiding starts nothing: a socket the phone closes is a drop like any other;
