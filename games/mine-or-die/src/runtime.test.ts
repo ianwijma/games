@@ -156,46 +156,80 @@ const handleOf = (t: Table, i: number): Handle => {
   return h;
 };
 
-describe("runtime: the host dies (required test 2)", () => {
-  it("everyone ends on the same game, at most 0.5 s is replayed, and play goes on", async () => {
+/**
+ * Required test 2 for a fixed-owner game (2A, d116): the host never moves, so "kill the host" is
+ * "the owner drops": the guests freeze, nobody else hosts, and when the owner is back play goes on.
+ */
+describe("runtime: the owner drops (required test 2, pinned-owner variant)", () => {
+  it("guests freeze, no other host, the owner returns and the same game goes on", async () => {
     const t = await newTable(3);
     await play(t);
     await t.advance(500);
     const tickBefore = hostRound(t).tick;
     const wood = countItem(playerOf(t, 0).inv, "wood");
+    expect(t.hostIndex()).toBe(0);
 
-    const dead = t.hostIndex();
-    await t.killHost();
-    expect(t.hostIndex()).not.toBe(dead);
+    await t.disconnect(0);
+    await t.advance(1500);
+    // The relay counts down; no guest is elected, and the guests' picture stands still.
+    expect(t.hostIndex()).toBe(-1);
+    expect(t.ownerState()).toMatchObject({ waitMs: 120_000, loading: false });
+    expect(t.ownerState()?.deadline).not.toBeNull();
+    const frozen = must(t.game(1)).tick;
+    await t.advance(20_000);
+    expect(t.hostIndex()).toBe(-1);
+    expect(must(t.game(1)).tick).toBe(frozen);
+    expect(must(t.game(2)).tick).toBe(frozen);
+
+    // Back inside the wait: the owner is host again, with at most 0.5 s replayed.
+    await t.reconnect(0);
+    await t.advance(1500);
+    expect(t.hostIndex()).toBe(0);
+    expect(t.ownerState()).toMatchObject({ deadline: null, loading: false });
     const after = hostRound(t);
     expect(after.tick).toBeGreaterThanOrEqual(tickBefore - 15);
-    expect(after.tick).toBeLessThanOrEqual(tickBefore + SAVE_EVERY);
-    await t.advance(1500);
-    await t.reconnect(dead);
-    await t.advance(1000);
-
-    const host = hostRound(t).game;
-    expect(countItem(must(host.players[idOf(t, 0)]).inv, "wood")).toBe(wood);
+    expect(after.tick).toBeLessThanOrEqual(tickBefore + SAVE_EVERY + 60);
+    expect(countItem(must(after.game.players[idOf(t, 0)]).inv, "wood")).toBe(wood);
     for (let i = 0; i < t.sessions.length; i++) {
-      const copy = must(t.game(i)).game;
-      expect(eventDriven(copy), `seat ${i}`).toEqual(eventDriven(host));
+      expect(eventDriven(must(t.game(i)).game), `seat ${i}`).toEqual(eventDriven(after.game));
     }
 
-    // Play goes on under the new host: another craft arrives.
+    // Play goes on: another craft arrives.
     const n = countItem(playerOf(t, 0).inv, "plank");
     expect((await t.act(0, { type: "craft", recipe: "plank", n: 1 })).outcome).toBe("accepted");
     await t.advance(800);
     expect(countItem(playerOf(t, 0).inv, "plank")).toBe(n + 2);
   });
 
-  it("a job running at the host change goes on", async () => {
+  it("the owner hidden pauses the world; visible again resumes it", async () => {
+    const t = await newTable(2);
+    await t.advance(500);
+    await t.setVisible(0, false);
+    // The host stays the owner, its run stops and the relay counts down.
+    expect(t.hostIndex()).toBe(0);
+    expect(t.hostGame()).toBeNull();
+    expect(t.ownerState()?.deadline).not.toBeNull();
+    const frozen = must(t.game(1)).tick;
+    await t.advance(5000);
+    expect(must(t.game(1)).tick).toBe(frozen);
+
+    await t.setVisible(0, true);
+    await t.advance(1500);
+    expect(t.ownerState()).toMatchObject({ deadline: null, loading: false });
+    expect(hostRound(t).tick).toBeGreaterThan(frozen);
+    expect(must(t.game(1)).tick).toBeGreaterThan(frozen);
+  });
+
+  it("a job running when the owner drops goes on when it is back", async () => {
     const t = await newTable(2);
     const at = nearestTree(hostRound(t).game);
     await walkNextTo(t, 1, at);
     expect((await t.act(1, { type: "work", x: at.x, y: at.y })).outcome).toBe("accepted");
     await t.advance(200);
-    await t.killHost();
+    await t.disconnect(0);
     await t.advance(2500);
+    await t.reconnect(0);
+    await t.advance(3000);
     expect(countItem(playerOf(t, 1).inv, "wood")).toBe(4);
   });
 });

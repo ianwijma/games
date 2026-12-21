@@ -224,6 +224,25 @@ them.
 - **Third-party assets** (fonts, sounds, icons) need their licence recorded
   next to the file or in the asset manifest.
 
+## Late joiners (games with `lateJoin`)
+
+Mine or Die is the first. A game without the opt-in is unchanged (see "Boxed In" below).
+
+- **The owner decides.** A joiner is pending until the owner taps "Let in". There is no timeout
+  and no automatic let-in. A join while the owner is away waits for it to return.
+- **Pending has no data.** A pending device is on the roster only: no game, snapshots or input.
+  It sees "Waiting for the owner to let you in." and the game's reason if `admit` said no.
+- **The game may refuse.** `admit` can keep a joiner out: Mine or Die refuses at its world-full
+  limit and once the run is over. The owner and the joiner see why.
+- **Room size.** The roster, pending seats included, stays within `maxPlayers` (Mine or Die: 4).
+- **A leaver's record.** A seat that leaves is removed from `seats`; what the game keeps of the
+  player is its own choice (Mine or Die keeps the record, out of reach, counted in `bound`). A
+  socket drop is not a leave.
+- **Version fence.** A cached page of another game `version` is refused with `game-mismatch`. The
+  relay is deployed before the site.
+- **Fixed owner.** With `owner: "fixed"` the room has no other host: when the owner stays away
+  past its wait (1 to 10 minutes in Mine or Die) the room closes for everyone.
+
 ## Boxed In: known limits
 
 Boxed In (`games/boxed-in`) is the first real-time game. Limits that come from

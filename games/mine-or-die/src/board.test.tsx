@@ -51,7 +51,9 @@ const shell = vi.hoisted(() => ({
     cancelTile(): void;
   },
 }));
-vi.mock("@games/react", () => ({
+vi.mock("@games/react", async (importOriginal) => ({
+  // The shell's real let-in list (`JoinList`) is what the menu shows.
+  ...(await importOriginal<typeof import("@games/react")>()),
   useHideChat: (hidden: boolean) => shell.hook(hidden),
   // A release build: no test tools (a test below turns them on).
   useTestTools: () => shell.tools,
@@ -186,6 +188,9 @@ function mount(
     rig?: Rig;
     /** Changes seat 0's snapshot row before it is handed to the board. */
     patch?: (row: Snapshot["p"][number]) => void;
+    /** The owner's pending joiners, and the let-in actions the shell may pass (2A). */
+    joiners?: { id: string; name: string; why: string | null }[];
+    joinActions?: BoardProps["joinActions"];
   } = {},
 ): Mounted {
   const rig = options.rig ?? createRig(players);
@@ -263,7 +268,9 @@ function mount(
       overlay: null,
       inputEnabled: true,
       spectate: null,
+      ...(options.joiners && { joiners: options.joiners }),
     },
+    ...(options.joinActions && { joinActions: options.joinActions }),
     me: rig.ids[0] as string,
     players: rig.ids.map((id, i) => ({
       id,
@@ -1328,8 +1335,95 @@ describe("Board: the HUD and the menu (1B)", () => {
     const dialog = $<HTMLDialogElement>("dialog.mod-dialog");
     expect(dialog.open).toBe(true);
     expect(dialog.textContent).toContain("World settings");
-    expect(dialog.querySelectorAll(".mod-choice")).toHaveLength(5);
+    expect(dialog.querySelectorAll('[aria-label="Day length"] .mod-choice')).toHaveLength(5);
     expect(dialog.textContent).toContain("Applies from next day");
+    // 2A (d130): the owner's wait (1, 2, 5, 10 minutes) and "Owner approves joiners".
+    const waits = [...dialog.querySelectorAll('[aria-label="Owner wait"] .mod-choice')];
+    expect(waits.map((b) => b.textContent)).toEqual(["1 min", "2 min", "5 min", "10 min"]);
+    expect(waits.map((b) => b.getAttribute("aria-pressed"))).toEqual([
+      "false",
+      "true",
+      "false",
+      "false",
+    ]);
+    expect(dialog.textContent).toContain("Owner approves joiners");
+  });
+
+  describe("the owner's menu: Waiting to join (2A, d226)", () => {
+    const waiting = [
+      { id: "late1", name: "Dana", why: null },
+      { id: "late2", name: "Eli", why: "The world is full for this version." },
+    ];
+    const actions = () => ({ approve: true, letIn: vi.fn(), refuse: vi.fn() });
+    const section = () => host.querySelector(".mod-menu .mod-menu-joins");
+    const labelled = (label: string): HTMLButtonElement[] =>
+      [...$(".mod-menu-joins").querySelectorAll<HTMLButtonElement>("button")].filter(
+        (b) => b.textContent === label,
+      );
+
+    it("shows the rows while anyone waits; Let in and Refuse reach the shell", () => {
+      const joinActions = actions();
+      mount(1, { joiners: waiting, joinActions });
+      click($(".mod-menubtn"));
+      expect($(".mod-menu-joins").textContent).toContain("Waiting to join");
+      expect($(".mod-menu-joins").textContent).toContain("Dana");
+      expect($(".mod-menu-joins").textContent).toContain("The world is full for this version.");
+      expect(labelled("Let in")).toHaveLength(2);
+      expect(labelled("Refuse")).toHaveLength(2); // approval is on
+      click(labelled("Let in")[1] as HTMLButtonElement);
+      expect(joinActions.letIn).toHaveBeenCalledWith("late2");
+      click(labelled("Refuse")[0] as HTMLButtonElement);
+      expect(joinActions.refuse).toHaveBeenCalledWith("late1");
+      // The section wears the game's dark tokens (the shell's --slip-* custom properties).
+      const themed = $(".mod-menu-joins .join-section");
+      expect(themed.style.getPropertyValue("--slip-panel")).toBe("#1f2126");
+    });
+
+    it("has no Refuse with approval off; no section when nobody waits or for a guest", () => {
+      mount(1, { joiners: waiting, joinActions: { ...actions(), approve: false } });
+      click($(".mod-menubtn"));
+      expect(labelled("Refuse")).toHaveLength(0);
+      expect(labelled("Let in")).toHaveLength(2);
+      key("Escape");
+      act(() => root.render(null));
+
+      mount(1, { joiners: [], joinActions: actions() });
+      click($(".mod-menubtn"));
+      expect(section()).toBeNull();
+      key("Escape");
+      act(() => root.render(null));
+
+      mount(1, { joiners: waiting, joinActions: actions(), isOwner: false });
+      click($(".mod-menubtn"));
+      expect(section()).toBeNull();
+    });
+  });
+
+  it("World settings: the owner's wait and approval are sent as one action, only when changed", () => {
+    const m = mount(1);
+    click($(".mod-menubtn"));
+    click(menuButton("World settings") as HTMLButtonElement);
+    const waitChip = (text: string) =>
+      [
+        ...$("dialog").querySelectorAll<HTMLButtonElement>('[aria-label="Owner wait"] .mod-choice'),
+      ].find((b) => b.textContent === text) as HTMLButtonElement;
+    const approval = () =>
+      [...$("dialog").querySelectorAll<HTMLButtonElement>(".mod-menu-btn")].find((b) =>
+        b.textContent?.startsWith("Owner approves joiners"),
+      ) as HTMLButtonElement;
+    const save = () =>
+      [...$("dialog").querySelectorAll<HTMLButtonElement>("button")].find(
+        (b) => b.textContent === "Save",
+      ) as HTMLButtonElement;
+    expect(approval().textContent).toContain("Off");
+    click(waitChip("5 min"));
+    click(approval());
+    expect(approval().textContent).toContain("On");
+    expect(m.act).not.toHaveBeenCalled(); // a draft
+    click(save());
+    // The day length did not change: no `setDayLength`.
+    expect(m.act).toHaveBeenCalledTimes(1);
+    expect(m.act).toHaveBeenCalledWith({ type: "setJoinSettings", ownerWait: 5, approve: true });
   });
 
   it("a release build has no Cheats row; a test build adds it last, and it closes the menu and opens the panel", () => {

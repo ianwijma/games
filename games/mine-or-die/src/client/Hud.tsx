@@ -6,7 +6,7 @@
  * options menu of a building. Plain buttons, all `data-control`, in the dark skin of the inventory sheet.
  */
 import type { PlayerId } from "@games/game";
-import { useTestTools } from "@games/react";
+import { type Joiner, JoinList, useTestTools } from "@games/react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { ItemId } from "../items";
 import { PIT_VALUES } from "../tuning";
@@ -14,6 +14,7 @@ import type { BuildingKind, State } from "../types";
 import { ReportsSection, type ReportsSectionProps } from "./dayend";
 import { formatClock, formatMoney, groupDigits, quotaShare } from "./format";
 import { useSheetGuard } from "./guard";
+import { OWNER_THEME } from "./owner-theme";
 import { ITEM_NAMES } from "./slots";
 import { ItemIcon } from "./Ui";
 
@@ -165,7 +166,19 @@ export function EndDayVote({
   );
 }
 
-/** The menu sheet: the vote to end the day, reports, the seed, and (owner) the world settings. */
+/** The owner's let-in control in the menu: who waits and what the two buttons do (2A, d226). */
+export interface JoinControls {
+  joiners: readonly Joiner[];
+  /** The owner approves joiners: the control has "Refuse". */
+  approve: boolean;
+  onLetIn(id: string): void;
+  onRefuse(id: string): void;
+}
+
+/**
+ * The menu sheet: the vote to end the day, "Waiting to join" (owner, while anyone is pending),
+ * reports, the seed, and (owner) the world settings.
+ */
 export function Menu({
   game,
   hud,
@@ -173,6 +186,7 @@ export function Menu({
   colours,
   me,
   isOwner,
+  joins,
   onVote,
   onWorldSettings,
   onClose,
@@ -183,6 +197,8 @@ export function Menu({
   colours(p: PlayerId): string;
   me?: PlayerId | null;
   isOwner: boolean;
+  /** The owner's let-in control; the section shows while someone waits. Absent: none. */
+  joins?: JoinControls | undefined;
   onVote(on: boolean): void;
   onWorldSettings(): void;
   onClose(): void;
@@ -204,6 +220,18 @@ export function Menu({
         <Section title="Day">
           <EndDayVote hud={hud} onVote={onVote} />
         </Section>
+        {isOwner && joins && joins.joiners.length > 0 && (
+          // The shell's own banner steps aside while this is on screen (`mine-or-die.css`).
+          <div className="mod-menu-joins">
+            <JoinList
+              joiners={joins.joiners}
+              approve={joins.approve}
+              onLetIn={joins.onLetIn}
+              onRefuse={joins.onRefuse}
+              theme={OWNER_THEME}
+            />
+          </div>
+        )}
         <Section title="Reports">
           <ReportsSection game={game} kept={kept} colours={colours} me={me} />
         </Section>

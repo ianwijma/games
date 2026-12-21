@@ -4,11 +4,12 @@ import { botsOf } from "./bots";
 import { cloneQueue } from "./craft";
 import { applyDay, emptySamples, fixedPrices, foldMinute, quotaOf, secondsLeft } from "./day";
 import { pruneChunk } from "./edit";
-import { GENERATOR_VERSION, pitCentre } from "./gen";
+import { GENERATOR_VERSION } from "./gen";
 import { cloneInventory, emptyInventory } from "./inventory";
 import { HOLD_MAPS } from "./kinds";
 import { type MoveMode, moveStep, NORMAL_MODE, POSITION_GRID } from "./move";
 import { RECIPE_IDS, recipeOf } from "./recipes";
+import { seatPlayer, spawnOf, unseatPlayer } from "./seats";
 import { jobTicks } from "./step";
 import { TUNING, WORLD } from "./tuning";
 import {
@@ -28,21 +29,7 @@ import {
 } from "./types";
 import { deltaOf, locate } from "./world";
 
-/** Where seat `i` starts: a free tile beside the pit (the pit covers `centre - 1` to `centre + 1`). */
-export function spawnOf(side: number, seat: number): { x: number; y: number; face: Face } {
-  const c = pitCentre(side);
-  const spots: { x: number; y: number; face: Face }[] = [
-    { x: c - 2, y: c + 0.5, face: 0 },
-    { x: c + 3, y: c + 0.5, face: 2 },
-    { x: c + 0.5, y: c - 2, face: 1 },
-    { x: c + 0.5, y: c + 3, face: 3 },
-  ];
-  return spots[((seat % spots.length) + spots.length) % spots.length] as {
-    x: number;
-    y: number;
-    face: Face;
-  };
-}
+export { spawnOf };
 
 export function setupRound(ctx: RealtimeSetup<Config>): State {
   const { config, players, random } = ctx;
@@ -65,6 +52,8 @@ export function setupRound(ctx: RealtimeSetup<Config>): State {
     earned: 0,
     quota: quotaOf(1, difficulty),
     nextDayMinutes: minutes,
+    ownerWait: config.ownerWait ?? TUNING.ownerWaitMinutes,
+    approve: config.approveJoiners ?? TUNING.approveJoiners,
     prices: fixedPrices(),
     samples: emptySamples(seats, 0),
     names: Object.fromEntries(players.map((p) => [p.id, p.name])),
@@ -237,6 +226,16 @@ export function applyEventTo(state: State, event: Event): void {
       return;
     case "votes":
       state.votes = [...event.votes];
+      return;
+    case "join":
+      seatPlayer(state, event);
+      return;
+    case "left":
+      unseatPlayer(state, event.p);
+      return;
+    case "joinset":
+      state.ownerWait = event.ownerWait;
+      state.approve = event.approve;
       return;
     case "belt":
     case "arm":

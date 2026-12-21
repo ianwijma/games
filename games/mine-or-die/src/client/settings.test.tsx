@@ -11,6 +11,8 @@ import { game } from "../game";
 import { mineOrDie } from "../module";
 import { SEED_MAX } from "../parse";
 import type { Config } from "../types";
+import { CHAT_THEME } from "./chat-theme";
+import { OWNER_THEME } from "./owner-theme";
 import { drawSeed, parseSeed, Settings } from "./Settings";
 
 declare global {
@@ -167,10 +169,53 @@ describe("lobby settings: the rest", () => {
     ]);
   });
 
+  it("the owner's wait (1, 2, 5, 10 minutes, default 2) and approval go into the config (2A, d130)", () => {
+    const { onChange } = mount({ seed: 3, seedTyped: true }, false);
+    const wait = [...host.querySelectorAll("select")].find((s) => s.id.endsWith("-wait"));
+    expect([...(wait as HTMLSelectElement).options].map((o) => o.value)).toEqual([
+      "1",
+      "2",
+      "5",
+      "10",
+    ]);
+    expect((wait as HTMLSelectElement).value).toBe("2");
+    act(() => {
+      const set = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")?.set;
+      set?.call(wait, "10");
+      wait?.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect(onChange).toHaveBeenLastCalledWith({ seed: 3, seedTyped: true, ownerWait: 10 });
+    const approve = host.querySelector<HTMLInputElement>('input[type="checkbox"]');
+    expect(approve?.checked).toBe(false);
+    act(() => approve?.click());
+    expect(onChange).toHaveBeenLastCalledWith({ seed: 3, seedTyped: true, approveJoiners: true });
+  });
+
+  it("a guest's copy shows the wait and approval read-only", () => {
+    mount({ seed: 1, seedTyped: true, ownerWait: 5, approveJoiners: true }, true);
+    const wait = [...host.querySelectorAll("select")].find((s) => s.id.endsWith("-wait"));
+    expect((wait as HTMLSelectElement).value).toBe("5");
+    expect((wait as HTMLSelectElement).disabled).toBe(true);
+    const approve = host.querySelector<HTMLInputElement>('input[type="checkbox"]');
+    expect(approve?.checked).toBe(true);
+    expect(approve?.disabled).toBe(true);
+  });
+
   it("the module offers it, and the defaults show", () => {
     expect(mineOrDie.Settings).toBe(Settings);
     mount({ seed: 1, seedTyped: true }, true);
     const [ore, difficulty, minutes] = [...host.querySelectorAll("select")] as HTMLSelectElement[];
     expect([ore?.value, difficulty?.value, minutes?.value]).toEqual(["normal", "normal", "30"]);
+  });
+
+  it("the module opts in to the owner's skin: dark slips and banner (2A, d226)", () => {
+    expect(mineOrDie.ownerTheme).toEqual(OWNER_THEME);
+    // The same plates and ink as the chat's dark skin.
+    expect(mineOrDie.ownerTheme?.panel).toBe(CHAT_THEME.panel);
+    expect(mineOrDie.ownerTheme?.text).toBe(CHAT_THEME.text);
+    expect(mineOrDie.ownerTheme?.border).toBe(CHAT_THEME.border);
+    expect(mineOrDie.definition.owner).toBe("fixed");
+    expect(mineOrDie.definition.lateJoin).toBe(true);
+    expect(mineOrDie.definition.version).toBe(14);
   });
 });

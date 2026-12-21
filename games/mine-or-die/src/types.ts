@@ -201,6 +201,10 @@ export interface State {
   quota: number;
   /** The day length that starts at the next day (d107). */
   nextDayMinutes: number;
+  /** Minutes the room waits for a gone owner (2A, d130): copied from the lobby, owner changes it. */
+  ownerWait: number;
+  /** The owner's let-in control has a "Refuse" button (2A, d130). */
+  approve: boolean;
   /** Today's price list; an item without an entry is worth 0. */
   prices: Partial<Record<ItemId, number>>;
   samples: DaySamples;
@@ -273,6 +277,8 @@ export type Action =
   | { type: "continueDay" }
   /** Owner: the length of the days from the next one on. */
   | { type: "setDayLength"; minutes: number }
+  /** Owner: how long the room waits for a gone owner, and whether the owner approves joiners. */
+  | { type: "setJoinSettings"; ownerWait: number; approve: boolean }
   /** Any player, phase "day", quota met: vote (or take the vote back) to end the day now. */
   | { type: "voteEndDay"; on: boolean }
   /** Owner, phase "over": the round ends. */
@@ -290,6 +296,10 @@ export interface Config {
   difficulty?: Difficulty;
   /** Minutes of the first day: 10, 20, 30, 45 or 60. */
   dayMinutes?: number;
+  /** Minutes the room waits for a gone owner: 1, 2, 5 or 10 (2A, d130). Default 2. */
+  ownerWait?: number;
+  /** The owner approves joiners: the let-in control has a "Refuse" button. Default false. */
+  approveJoiners?: boolean;
 }
 
 /**
@@ -395,6 +405,12 @@ export type Event =
   | { t: "full"; player: PlayerId }
   /** Who voted to end the day early (the whole sorted list: at most four ids). */
   | { t: "votes"; votes: PlayerId[] }
+  /** A late joiner took a seat (2A): their record, so every copy has the same `seats` order. */
+  | { t: "join"; p: PlayerId; name: string; x: number; y: number; face: Face }
+  /** A seat left (2A): the figure is gone from `seats`; the record stays out of reach. */
+  | { t: "left"; p: PlayerId }
+  /** The owner's join settings changed (2A, d130). */
+  | { t: "joinset"; ownerWait: number; approve: boolean }
   | { t: "inv"; p: PlayerId; inv: Slot[] }
   | { t: "craft"; p: PlayerId; q: CraftGroup[] }
   /** A work job gave a player these items (ore, or wood and maybe a sapling). Changes no state. */

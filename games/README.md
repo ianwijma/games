@@ -108,6 +108,29 @@ are plain fields; `validateConfig` is optional. The hooks:
 | `parseControls` (optional) | Checks untrusted controls from a guest; `null` drops the sample. Default: accept as is.                                                          |
 | `parseAction` (optional)   | Checks an untrusted action; throw `GameError` to refuse. Default: needs a string `type`.                                                         |
 
+Opt-ins (all optional; a game without them behaves as always):
+
+- `owner: "fixed"`: the owner's device is always the host and the role never moves. If it drops
+  or its page is hidden, everyone freezes and waits with a countdown; then the relay closes the
+  room. No hidden-tab handoff.
+- `ownerWaitMs(config, game)`: with `owner: "fixed"`, how long to wait for a gone owner, ms
+  (default 120,000, 10,000 to 3,600,000). `game` is the round, `null` in the lobby. Pure.
+- `lateJoin: true`: needs `owner: "fixed"`. Players may join a running round up to `maxPlayers`.
+  A joiner is pending (no game data) until the owner taps "Let in"; the seat is added at a tick
+  boundary, departures first.
+- `approveJoiners(config, game)`: with `lateJoin`, whether the owner's let-in control has a
+  "Refuse" button. Default false.
+- `admit(state, { id, name })`: with `lateJoin`, `null` lets the joiner in, a string refuses (the
+  joiner stays pending, the owner and the joiner see the text). Pure.
+- `playerJoined(state, scratch, { id, name }, ctx)`: with `lateJoin`, the seat was added
+  (`ctx.seats` holds it, last); give the player their place. `playerGone` also runs for a
+  departed seat, which leaves `ctx.seats` right after; the game's own record of them stays as the
+  hook leaves it. A seat's index is its place in `ctx.seats`, so keep no seat indices across
+  ticks.
+- Module `ownerTheme`: CSS colours for the shell's owner slips, pending screen and let-in banner
+  (`--slip-*`). Left out: cream paper. A game also shows the let-in control in its own menu with
+  `JoinList` and sets `--join-banner-top` under its HUD.
+
 ### Rules
 
 - Pure and deterministic: no `Math.random()`, `Date.now()`, timers or I/O. Use `ctx.random`
@@ -158,7 +181,12 @@ Required tests for a real-time game:
 
 1. A full round to the end through the table: right winner, `phase` "ended".
 2. Kill the host during play (`killHost`): everyone ends on the same game, at most 0.5 s
-   (15 ticks) replayed, and the round still finishes.
+   (15 ticks) replayed, and the round still finishes. **A game with `owner: "fixed"` has a
+   pinned-owner variant instead** (the host never moves, so there is no host to kill): the owner
+   drops (`disconnect(0)`), the guests freeze and no other host is elected; the owner returns
+   (`reconnect(0)`) and the same game goes on, at most 0.5 s replayed. The owner hidden
+   (`setVisible(0, false)`) pauses the world and visible again resumes it. Mine or Die's
+   `runtime.test.ts` is the example.
 3. Reload a guest and reload the host (`reload`): same seat, same game.
 4. Refused actions: knocked-out actor, item not held, action after the end.
 5. Every event has an `applyEvent`: applying a round's batches to its Start copy equals the host.

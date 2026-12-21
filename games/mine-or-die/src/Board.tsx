@@ -130,7 +130,17 @@ import type {
 import { buildingAt, buildingOrigin, isPit, locate, oresUnder } from "./world";
 import "./client/mine-or-die.css";
 
-export type BoardProps = RealtimeBoardProps<State, Controls, Action, Config, Snapshot, Event>;
+export type BoardProps = RealtimeBoardProps<State, Controls, Action, Config, Snapshot, Event> & {
+  /**
+   * The owner's let-in actions for the menu's "Waiting to join" section (2A). The shell's banner
+   * has them; the menu shows its section only when the shell passes them here.
+   */
+  joinActions?: {
+    approve: boolean;
+    letIn(id: string): unknown;
+    refuse(id: string): unknown;
+  };
+};
 
 /** How long a refusal stays on screen. */
 const NOTE_MS = 2600;
@@ -1157,6 +1167,16 @@ export function Board(props: BoardProps) {
           colours={colours}
           me={me}
           isOwner={props.isOwner}
+          joins={
+            props.joinActions
+              ? {
+                  joiners: props.view.joiners ?? [],
+                  approve: props.joinActions.approve,
+                  onLetIn: (id) => void props.joinActions?.letIn(id),
+                  onRefuse: (id) => void props.joinActions?.refuse(id),
+                }
+              : undefined
+          }
           onVote={(on) => run({ type: "voteEndDay", on })}
           onWorldSettings={openWorld}
           onClose={closeMenu}
@@ -1164,9 +1184,22 @@ export function Board(props: BoardProps) {
       )}
       {dayOn && worldOpen && props.isOwner && state && (
         <WorldSettings
-          values={{ dayMinutes: state.nextDayMinutes }}
+          values={{
+            dayMinutes: state.nextDayMinutes,
+            ownerWait: state.ownerWait,
+            approve: state.approve,
+          }}
           onSave={(values) => {
-            run({ type: "setDayLength", minutes: values.dayMinutes });
+            if (values.dayMinutes !== state.nextDayMinutes) {
+              run({ type: "setDayLength", minutes: values.dayMinutes });
+            }
+            if (values.ownerWait !== state.ownerWait || values.approve !== state.approve) {
+              run({
+                type: "setJoinSettings",
+                ownerWait: values.ownerWait,
+                approve: values.approve,
+              });
+            }
             closeWorld();
           }}
           onClose={closeWorld}
