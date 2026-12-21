@@ -560,7 +560,9 @@ describe("place and remove", () => {
     rig.place(0, C - 4.5, C + 4.5);
     expect(() => place(rig, C - 1, C)).toThrow("You cannot build there.");
     place(rig, C - 6, C + 4);
-    expect(() => place(rig, C - 6, C + 4)).toThrow("You cannot build there.");
+    // A belt onto a belt of the same way is accepted and changes nothing (d219); onto any other building it is refused.
+    expect(() => place(rig, C - 6, C + 4)).not.toThrow();
+    expect(must(rig.state.players.p0).inv[0]).toEqual({ item: "belt", n: 2 });
     const tree = must(rig.find((t) => t.tree));
     rig.place(0, tree.x + 0.5, tree.y + 1.5);
     expect(() => place(rig, tree.x, tree.y)).toThrow("You cannot build there.");

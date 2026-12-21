@@ -236,10 +236,22 @@ export function Menu({
   );
 }
 
+/**
+ * The confirm button's words: "Place belt", "Place 4 belts", and with belts of the line turned,
+ * "Place 3 belts, turn 2". Only turning (`count` 0): "Turn belt" or "Turn 2 belts".
+ */
+export function confirmLabel(what: string, count: number, turns: number): string {
+  const placed = count > 1 ? `Place ${count} ${what}s` : `Place ${what}`;
+  if (turns === 0) return placed;
+  if (count === 0) return turns > 1 ? `Turn ${turns} ${what}s` : `Turn ${what}`;
+  return `${placed}, turn ${turns}`;
+}
+
 /** Turn and confirm for the building held (d138). The turn button turns a single ghost only. */
 export function BuildBar({
   kind,
   count,
+  turns = 0,
   canTurn,
   canConfirm,
   pending,
@@ -252,6 +264,8 @@ export function BuildBar({
   kind: BuildingKind;
   /** Buildings the confirm will place: 1, or the length of a line. */
   count: number;
+  /** Belts of the line that turn a belt already there: "Place 3 belts, turn 2" (d219). */
+  turns?: number;
   canTurn: boolean;
   canConfirm: boolean;
   /** Buildings of a line sent and not yet accepted (0: nothing is being laid). */
@@ -317,7 +331,7 @@ export function BuildBar({
           disabled={busy}
           onClick={onConfirm}
         >
-          {busy ? "Placing..." : count > 1 ? `Place ${count} ${what}s` : `Place ${what}`}
+          {busy ? "Placing..." : confirmLabel(what, count, turns)}
         </button>
       </div>
     </>

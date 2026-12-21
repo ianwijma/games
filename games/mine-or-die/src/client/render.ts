@@ -43,6 +43,8 @@ export interface GhostDraw {
   from: Rot | null;
   /** Green when it can be built, red when not; null for a pending ghost (neutral). */
   ok: boolean | null;
+  /** A belt over a belt: "turn" points it the new way (marked with an arrow), "same" changes nothing. */
+  over?: "turn" | "same" | null;
   /** A mine's ore as it will be built: the ghost wears its icon and name. */
   ore?: { item: ItemId; name: string };
 }
@@ -323,6 +325,8 @@ function drawGhost(
   }
   c.globalAlpha = 1;
   if (g.kind === "arm" && g.ok !== null) drawArmArrow(c, view, g);
+  // A belt over a belt it will turn (d219): the new way as an arrow on top of the old belt.
+  if (g.kind === "belt" && g.over === "turn" && g.ok !== null) drawArmArrow(c, view, g);
   if (g.kind === "mine" && g.ore) drawOreTag(c, view, sprites, g.x + 1, g.y + 1, g.ore);
 }
 

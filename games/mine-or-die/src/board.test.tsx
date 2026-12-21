@@ -1570,6 +1570,53 @@ describe("Board: building with the ghost (1B, d138, d164)", () => {
     ]);
   });
 
+  it("a line across belts is drawn from the belts carried for the empty tiles only, and says so (d219)", async () => {
+    const rig = createRig(1);
+    const at = standBeforeRun(rig, 4);
+    // Two belts already stand on the 2nd and 3rd tile, pointing the other way.
+    rig.put("belt", at.x + 3, at.y, 1);
+    rig.put("belt", at.x + 4, at.y, 1);
+    rig.give(0, "belt", 2);
+    const m = mount(1, { rig });
+    click(slot(0));
+    m.pump();
+    drag(1, [over(rig, { x: at.x + 2, y: at.y }), over(rig, { x: at.x + 5, y: at.y })]);
+    m.pump();
+    expect($(".mod-confirm").textContent).toBe("Place 2 belts, turn 2");
+    expect($(".mod-confirm").getAttribute("aria-disabled")).toBe("false");
+    await act(async () => {
+      $(".mod-confirm").click();
+    });
+    await act(async () => {});
+    const sent = m.act.mock.calls.map(([a]) => a as { x: number; slot: number });
+    expect(sent.map((a) => a.x)).toEqual([at.x + 2, at.x + 3, at.x + 4, at.x + 5]);
+    // Four places, rot 0 each; the belts in hand are asked for by the two empty tiles only.
+    expect(sent.filter((a) => a.x === at.x + 2 || a.x === at.x + 5).map((a) => a.slot)).toEqual([
+      0, 0,
+    ]);
+  });
+
+  it("a single belt ghost over a belt is green and the button says Turn belt", () => {
+    const rig = createRig(1);
+    const at = standBeforeRun(rig, 1);
+    rig.put("belt", at.x + 2, at.y, 1);
+    rig.give(0, "belt", 1);
+    const m = mount(1, { rig });
+    click(slot(0));
+    m.pump();
+    expect($(".mod-confirm").textContent).toBe("Turn belt");
+    expect($(".mod-confirm").getAttribute("aria-disabled")).toBe("false");
+    click($(".mod-confirm"));
+    expect(m.act).toHaveBeenCalledWith({
+      type: "place",
+      slot: 0,
+      item: "belt",
+      x: at.x + 2,
+      y: at.y,
+      rot: 0,
+    });
+  });
+
   it("a mouse: the ghost follows the pointer, R turns it, a click places it", () => {
     const rig = createRig(1);
     const at = standBeforeRun(rig, 4);

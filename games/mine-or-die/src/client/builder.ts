@@ -20,11 +20,44 @@ export interface Tile {
   y: number;
 }
 
+/**
+ * What a belt ghost does to a belt already on its tile (d219): "turn" points it the new way, "same"
+ * leaves it as it is; null when the tile holds no belt (or the ghost is not a belt).
+ */
+export type Over = "turn" | "same" | null;
+
 /** One ghost tile as it is drawn: its turn, the direction that feeds it (null: straight) and whether it can be built. */
 export interface GhostTile extends Tile {
   rot: Rot;
   from: Rot | null;
   ok: boolean;
+  over: Over;
+}
+
+/** The belt a belt ghost lies over, as the rules treat it: turned, left alone, or not there. */
+export function overBelt(
+  world: WorldView,
+  kind: BuildingKind,
+  x: number,
+  y: number,
+  rot: Rot,
+): Over {
+  if (kind !== "belt") return null;
+  const b = buildingAt(world, x, y);
+  if (b?.kind !== "belt") return null;
+  return b.rot === rot ? "same" : "turn";
+}
+
+/** What a confirm does: belts placed from the inventory, belts turned (green tiles only). */
+export function buildCount(tiles: readonly GhostTile[]): { fresh: number; turned: number } {
+  let fresh = 0;
+  let turned = 0;
+  for (const t of tiles) {
+    if (!t.ok) continue;
+    if (t.over === "turn") turned += 1;
+    else if (t.over === null) fresh += 1;
+  }
+  return { fresh, turned };
 }
 
 /** The building items; anything else in the hand is not built. */
@@ -184,13 +217,26 @@ export function grabGhost(s: BuildState, finger: Tile, mouse: boolean): BuildSta
  * The finger moved. A mine is moved by the finger's travel; a belt is stretched into a line, cut at
  * `most` belts (the belts carried in all slots).
  */
-export function dragGhost(s: BuildState, finger: Tile, most: number): BuildState {
+export function dragGhost(
+  s: BuildState,
+  finger: Tile,
+  most: number,
+  /** Tiles that already hold a belt: they are turned, not placed, so they do not count against `most`. */
+  hasBelt?: (t: Tile) => boolean,
+): BuildState {
   const g = s.grab;
   if (!s.kind || !g) return s;
   const end = { x: g.start.x + finger.x - g.from.x, y: g.start.y + finger.y - g.from.y };
   if (s.kind !== "belt") return { ...s, origin: end }; // a mine or a chest moves by the finger's travel
   const line = linePath(g.start, end, g.axis);
-  const path = line.path.slice(0, Math.max(1, most));
+  let path = line.path;
+  if (hasBelt) {
+    let fresh = 0;
+    const cut = path.findIndex((t) => !hasBelt(t) && ++fresh > Math.max(1, most));
+    if (cut >= 0) path = path.slice(0, cut);
+  } else {
+    path = path.slice(0, Math.max(1, most));
+  }
   return {
     ...s,
     origin: g.start,
@@ -241,6 +287,8 @@ export function placeProblem(
     const dy = t.y + 0.5 - who.y;
     if (dx * dx + dy * dy > reach * reach) return M.tooFar;
   }
+  // A belt onto a belt turns it: the rules allow it, whatever the belt is carrying (d219).
+  if (overBelt(world, kind, x, y, rot) !== null) return null;
   let ore = false;
   for (const t of tiles) {
     if (!inMap(world, t.x, t.y) || isPit(world, t.x, t.y) || buildingAt(world, t.x, t.y)) {
@@ -268,6 +316,7 @@ export function placeProblem(
 export function ghostTiles(
   s: BuildState,
   problem: (kind: BuildingKind, x: number, y: number, rot: Rot) => string | null,
+  over: (kind: BuildingKind, x: number, y: number, rot: Rot) => Over = () => null,
 ): GhostTile[] {
   if (!s.kind) return [];
   const kind = s.kind;
@@ -275,6 +324,7 @@ export function ghostTiles(
     return lineTiles(s.path, s.rot).map((t) => ({
       ...t,
       ok: problem(kind, t.x, t.y, t.rot) === null,
+      over: over(kind, t.x, t.y, t.rot),
     }));
   }
   return [
@@ -284,6 +334,7 @@ export function ghostTiles(
       rot: s.rot,
       from: null,
       ok: problem(kind, s.origin.x, s.origin.y, s.rot) === null,
+      over: over(kind, s.origin.x, s.origin.y, s.rot),
     },
   ];
 }

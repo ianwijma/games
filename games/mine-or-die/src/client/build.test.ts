@@ -200,7 +200,9 @@ describe("red ghosts say what the rules say", () => {
     ) as { x: number; y: number };
     expect(problem("mine", bare.x, bare.y)).toBe(M.needsOre);
     rig.put("belt", f.x, f.y, 0);
-    expect(problem("belt", f.x, f.y)).toBe(M.cannotBuildThere);
+    expect(problem("belt", f.x, f.y)).toBeNull(); // a belt onto a belt turns it (d219)
+    rig.put("chest", f.x + 1, f.y, 0);
+    expect(problem("belt", f.x + 1, f.y)).toBe(M.cannotBuildThere);
   });
 
   it("agrees with the rules' own refusals for the same tiles", () => {

@@ -20,6 +20,7 @@ import { botName, botsOf } from "./bots";
 import { BeltSim, STEP_MS } from "./client/beltsim";
 import {
   type BuildState,
+  buildCount,
   buildingKind,
   carried,
   chosenOre,
@@ -33,6 +34,7 @@ import {
   IDLE,
   moveTo,
   oreOptions,
+  overBelt,
   pickOre,
   placeProblem,
   planSlots,
@@ -132,6 +134,8 @@ const enabledOf = (p: BoardProps): boolean => p.view.inputEnabled && p.view.seat
 interface BuildUi {
   kind: BuildingKind | null;
   count: number;
+  /** Belts of the line that turn a belt already there (d219). */
+  turns: number;
   canTurn: boolean;
   canConfirm: boolean;
   /** A mine ghost over several ore kinds: the kinds with their tile counts, and the one it takes. */
@@ -141,6 +145,7 @@ interface BuildUi {
 const NO_BUILD: BuildUi = {
   kind: null,
   count: 0,
+  turns: 0,
   canTurn: false,
   canConfirm: false,
   ores: [],
@@ -350,13 +355,25 @@ export function Board(props: BoardProps) {
       showNote(g.problem(kind, t.x, t.y, t.rot) ?? M.cannotBuildThere);
       return;
     }
+    // A belt over a belt of the same way has nothing to do; one over another way turns it and
+    // uses no belt from the inventory (d219). Only the empty tiles are paid for.
+    const work = tiles.filter((t) => t.over !== "same");
+    if (work.length === 0) return;
     const inv = mineRef.current?.inv ?? [];
-    const slots = planSlots(inv, kind, uiRef.current.held, tiles.length);
-    if (slots.length === 0) {
+    const fresh = work.filter((t) => t.over === null).length;
+    const slots = planSlots(inv, kind, uiRef.current.held, fresh);
+    if (fresh > 0 && slots.length === 0) {
       showNote(M.nothingInSlot);
       return;
     }
-    const todo = tiles.slice(0, slots.length);
+    const plan: { t: GhostTile; slot: number }[] = [];
+    let used = 0;
+    for (const t of work) {
+      if (t.over === "turn") plan.push({ t, slot: slots[0] ?? uiRef.current.held ?? 0 });
+      else if (used < slots.length) plan.push({ t, slot: slots[used++] as number });
+      else break;
+    }
+    const todo = plan.map((s) => s.t);
     layingRef.current = true;
     setLaying(todo.length);
     pendingRef.current = todo.map((t) => ({ kind, ...t, ok: null }));
@@ -365,7 +382,7 @@ export function Board(props: BoardProps) {
         const t = todo[i] as GhostTile;
         const ans = await propsRef.current.handle.act({
           type: "place",
-          slot: slots[i] as number,
+          slot: (plan[i] as { slot: number }).slot,
           item: kind,
           x: t.x,
           y: t.y,
@@ -697,7 +714,13 @@ export function Board(props: BoardProps) {
           buildRef.current = grabGhost(bs, t, mouse);
         } else if (phase === "move") {
           const inv = mineRef.current?.inv ?? [];
-          const next = dragGhost(bs, t, Math.max(1, carried(inv, kind)));
+          const next = dragGhost(
+            bs,
+            t,
+            Math.max(1, carried(inv, kind)),
+            // Belts already on the line are turned, not paid for.
+            (tile) => world !== null && overBelt(world, "belt", tile.x, tile.y, 0) !== null,
+          );
           if (next.origin !== bs.origin || next.path !== bs.path) ghostMoved = true;
           buildRef.current = next;
         } else {
@@ -905,7 +928,7 @@ export function Board(props: BoardProps) {
         const bodies = scene.map((s) => ({ x: s.x, y: s.y }));
         const problem = (k: BuildingKind, x: number, y: number, rot: Rot) =>
           placeProblem(game.game, k, x, y, me, bodies, rot);
-        tiles = ghostTiles(bs, problem);
+        tiles = ghostTiles(bs, problem, (k, x, y, rot) => overBelt(game.game, k, x, y, rot));
         // A mine ghost wears the ore it will take; with several kinds under it the player picks.
         ore = chosenOre(game.game, bs);
         ores = oreOptions(game.game, bs);
@@ -917,9 +940,12 @@ export function Board(props: BoardProps) {
       }
       ghosts.push(...pendingRef.current);
       const okTiles = tiles.filter((t) => t.ok).length;
+      const counts = buildCount(tiles);
       const nextBuild: BuildUi = {
         kind: bs.kind,
-        count: Math.max(1, okTiles),
+        // A belt line pays only for its empty tiles; the belts it turns are counted apart.
+        count: bs.kind === "belt" ? counts.fresh : Math.max(1, okTiles),
+        turns: counts.turned,
         canTurn: bs.kind !== null && bs.kind !== "chest" && bs.path === null,
         canConfirm: okTiles > 0,
         ores,
@@ -928,6 +954,7 @@ export function Board(props: BoardProps) {
       if (
         nextBuild.kind !== buildShown.kind ||
         nextBuild.count !== buildShown.count ||
+        nextBuild.turns !== buildShown.turns ||
         nextBuild.canTurn !== buildShown.canTurn ||
         nextBuild.canConfirm !== buildShown.canConfirm ||
         nextBuild.ore !== buildShown.ore ||
@@ -1123,6 +1150,7 @@ export function Board(props: BoardProps) {
           <BuildBar
             kind={buildUi.kind}
             count={buildUi.count}
+            turns={buildUi.turns}
             canTurn={buildUi.canTurn}
             canConfirm={buildUi.canConfirm}
             pending={laying}

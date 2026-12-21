@@ -30,6 +30,27 @@ const standsOn = (state: State, x: number, y: number): boolean =>
       Math.abs(p.y - (y + 0.5)) < 0.5 + TUNING.playerHalf,
   );
 
+/**
+ * A belt placed onto a belt turns it to the new way (d219). The belt keeps its id, its builder and
+ * its items (an item's place on the tile is ticks travelled, the same on any shape), and nothing is
+ * taken from the inventory. The same way is accepted and changes nothing. The turn counts as a
+ * placement and tells guests with the `build` event, which carries the building as it now is.
+ */
+function turnBelt(
+  state: State,
+  actor: PlayerId,
+  p: PlayerState,
+  b: Building,
+  a: Extract<Action, { type: "place" }>,
+  ctx: ActionContext<Event>,
+): void {
+  if (!near(p, a.x, a.y, TUNING.buildReachTiles)) throw new GameError(M.tooFar);
+  if (b.rot === a.rot) return;
+  b.rot = a.rot;
+  countAction(state, actor);
+  ctx.emit({ t: "build", b: { ...b } });
+}
+
 export function place(
   state: State,
   actor: PlayerId,
@@ -38,6 +59,14 @@ export function place(
   ctx: ActionContext<Event>,
   scratch: Scratch,
 ): void {
+  // A belt onto a belt turns that belt (d219): no belt is used, so the slot does not matter.
+  if (a.item === "belt") {
+    const there = buildingAt(state, a.x, a.y);
+    if (there?.kind === "belt") {
+      turnBelt(state, actor, p, there, a, ctx);
+      return;
+    }
+  }
   const slot = Number.isInteger(a.slot) ? p.inv[a.slot] : undefined;
   if (!slot) throw new GameError(M.nothingInSlot);
   // A building is carried as an item of its own name (the keys of `KINDS`).
