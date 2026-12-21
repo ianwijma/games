@@ -108,6 +108,13 @@ export interface RealtimeTable<State, Controls, Action, Config, Snapshot, Event>
   /** Tab hidden or shown (drives the "in front" flag and the host's handoff). */
   setVisible(player: number, visible: boolean): Promise<void>;
 
+  /**
+   * Calls `listener` for every send and commit a player makes ("up") and every message it is
+   * delivered ("down"), when it is put on the wire. Read-only. Returns an undo.
+   */
+  observe(
+    listener: (event: { direction: Direction; player: number; message: Traffic }) => void,
+  ): () => void;
   /** Adds `ms` to every message one player sends ("up") or receives ("down"). Returns an undo. */
   delay(player: number, direction: Direction, ms: number): () => void;
   /** Drops volatile messages to or from `player` that match. Returns an undo. */
@@ -213,8 +220,17 @@ export async function createRealtimeTable<
 
   const idOf = (i: number): PlayerId => sessions[i]?.getSnapshot().me ?? `player-${i}`;
 
+  const observers = new Set<
+    (event: { direction: Direction; player: number; message: Traffic }) => void
+  >();
+
   const deliver = (i: number, dir: Direction, traffic: Traffic | null, fn: () => void) => {
     const lane = lanes[i] as Lane;
+    if (traffic) {
+      for (const observer of [...observers]) {
+        observer({ direction: dir, player: i, message: traffic });
+      }
+    }
     const now = clock.now();
     const wanted = now + latency + (dir === "up" ? lane.upMs : lane.downMs);
     const at = Math.max(wanted, dir === "up" ? lane.lastUp : lane.lastDown);
@@ -567,6 +583,10 @@ export async function createRealtimeTable<
       await settle();
     },
 
+    observe(listener) {
+      observers.add(listener);
+      return () => void observers.delete(listener);
+    },
     delay(player, direction, ms) {
       const lane = lanes[player] as Lane;
       const key = direction === "up" ? "upMs" : "downMs";
