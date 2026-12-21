@@ -12,6 +12,7 @@ import { extname, join } from "node:path";
 /** One text per lazy chunk; each shows up only in test builds. Add a row when a game adds a chunk. */
 export const MARKERS = [
   { text: "tt-panel", what: "the panel (packages/react/src/tools: CSS and markup)" },
+  { text: "mod-perf-1", what: "the performance recorder (packages/react/src/tools/perf.ts)" },
   { text: "Walk through walls", what: "Mine or Die's page tools" },
   { text: "gave themselves", what: "Mine or Die's host tools (the worker chunk)" },
 ];

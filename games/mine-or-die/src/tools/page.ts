@@ -3,16 +3,43 @@
  * needs. Loaded only by a test build (`module.ts` guards the import). The host does the work; the
  * ids here are the host's `apply` cases. Adding a cheat is one entry here and one case there.
  */
-import { definePageTools } from "@games/react";
+import { definePageTools, type PerfColumn } from "@games/react";
 import { createElement } from "react";
+import { sharedSprites } from "../art/shared";
+import { spriteStats } from "../art/sprites";
+import { perfStats } from "../client/perfstats";
 import { ITEM_NAMES } from "../client/slots";
 import { ItemIcon } from "../client/Ui";
+import { game } from "../game";
 import { ITEM_IDS } from "../items";
 import { bound, worldLimit } from "../limit";
 import type { State } from "../types";
 import { CHEAT } from "./constants";
 
 const kb = (bytes: number): string => (bytes / 1000).toFixed(1);
+
+/** What the performance recorder logs each frame, from integers the loop and the renderer keep. */
+const PERF_COLUMNS: PerfColumn[] = [
+  { name: "drawMs" },
+  { name: "simMs" },
+  { name: "zoom" },
+  { name: "viewW" },
+  { name: "viewH" },
+  { name: "devW" },
+  { name: "devH" },
+  { name: "dpr" },
+  { name: "tilesVisited" },
+  { name: "tilesDrawn" },
+  { name: "spritesDrawn" },
+  { name: "beltItems" },
+  { name: "buildings" },
+  { name: "labels" },
+  { name: "players" },
+  { name: "tick" },
+  { name: "snapshots", cumulative: true },
+  { name: "spritesMade" },
+  { name: "spriteMB" },
+];
 
 export const pageTools = definePageTools<State>({
   groups: [
@@ -184,4 +211,42 @@ export const pageTools = definePageTools<State>({
     },
     { id: "grid", label: "Chunk grid", read: () => "on" },
   ],
+  perf: {
+    columns: PERF_COLUMNS,
+    // The order is PERF_COLUMNS'; no allocation.
+    read(out) {
+      const s = perfStats;
+      const dpr = typeof window === "undefined" ? 1 : window.devicePixelRatio || 1;
+      out[0] = s.drawMs;
+      out[1] = s.simMs;
+      out[2] = s.zoom;
+      out[3] = s.viewW;
+      out[4] = s.viewH;
+      out[5] = Math.round(s.viewW * dpr);
+      out[6] = Math.round(s.viewH * dpr);
+      out[7] = dpr;
+      out[8] = s.tilesVisited;
+      out[9] = s.tilesDrawn;
+      out[10] = s.spritesDrawn;
+      out[11] = s.beltItems;
+      out[12] = s.buildings;
+      out[13] = s.labels;
+      out[14] = s.players;
+      out[15] = s.tick;
+      out[16] = s.snapshots;
+      out[17] = spriteStats.made;
+      out[18] = spriteStats.bytes / 1048576;
+    },
+    info: (world) => ({
+      game: "mine-or-die",
+      gameVersion: game.version,
+      seed: world.seed,
+      generator: world.gen,
+      side: world.settings.side,
+      spriteScale: sharedSprites().scale,
+      players: world.seats.length,
+      bots: Object.keys(world.bots ?? {}).length,
+      day: world.day,
+    }),
+  },
 });

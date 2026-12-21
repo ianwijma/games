@@ -4,8 +4,13 @@ import type { HostProps } from "./Gate";
 import { Overlays } from "./Overlays";
 import { overlayFlag } from "./overlays";
 import { type FormValues, Panel } from "./Panel";
+import { RecMarker } from "./PerfSection";
+import { PerfRecorder } from "./perf";
 import type { PageTool, TestToolsApi } from "./types";
 import "./tools.css";
+
+/** The bundler replaces `process.env.NEXT_PUBLIC_SITE_VERSION`; this package does not load Node's types. */
+declare const process: { env: { NEXT_PUBLIC_SITE_VERSION?: string } };
 
 /** How long a refusal stays under its control. */
 const ERROR_MS = 3000;
@@ -68,6 +73,31 @@ export function TestToolsHost({ page, session, me, world, tick, onApi }: HostPro
 
   const flip = (id: string, on: boolean) => setFlags((f) => ({ ...f, [id]: on }));
 
+  // One performance recorder for the room's life; it keeps running while the panel is closed.
+  const [recorder] = useState(() => new PerfRecorder());
+  useEffect(() => () => recorder.dispose(), [recorder]);
+  const startPerf = useCallback(() => {
+    const { page: p } = live.current;
+    let game: Record<string, unknown> = {};
+    try {
+      if (world != null && p.perf?.info) game = p.perf.info(world);
+    } catch {
+      game = {};
+    }
+    recorder.start(p.perf, {
+      startedAt: new Date().toISOString(),
+      siteVersion: process.env.NEXT_PUBLIC_SITE_VERSION || "dev",
+      userAgent: navigator.userAgent,
+      screen: { w: screen.width, h: screen.height },
+      window: { w: window.innerWidth, h: window.innerHeight },
+      dpr: window.devicePixelRatio,
+      memoryApi: "memory" in performance,
+      longTaskApi: !!globalThis.PerformanceObserver?.supportedEntryTypes?.includes("longtask"),
+      ...game,
+    });
+    setOpen(false);
+  }, [recorder, world]);
+
   const api = useMemo<TestToolsApi>(
     () => ({
       label: "Cheats",
@@ -97,6 +127,7 @@ export function TestToolsHost({ page, session, me, world, tick, onApi }: HostPro
   return (
     <>
       <Overlays page={page} flags={flags} world={world} tick={tick} session={session} />
+      <RecMarker recorder={recorder} />
       {open && (
         <Panel
           page={page}
@@ -118,6 +149,7 @@ export function TestToolsHost({ page, session, me, world, tick, onApi }: HostPro
             setTile({ tool, values });
           }}
           onOverlay={(id, on) => flip(overlayFlag(id), on)}
+          perf={{ recorder, onStart: startPerf }}
         />
       )}
       {tile && (

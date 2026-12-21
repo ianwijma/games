@@ -121,6 +121,9 @@ export const BELT_FRAMES = 8;
 
 const canvasOk = (): boolean => typeof document !== "undefined";
 
+/** How many sprite bitmaps this page has made and their size (4 bytes a pixel); read by the perf recorder. */
+export const spriteStats = { made: 0, bytes: 0 };
+
 function makeSprite(
   w: number,
   h: number,
@@ -135,6 +138,8 @@ function makeSprite(
   canvas.height = Math.ceil(h * scale);
   const c = canvas.getContext("2d");
   if (!c) return null;
+  spriteStats.made++;
+  spriteStats.bytes += canvas.width * canvas.height * 4;
   c.setTransform(scale, 0, 0, scale, ax * scale, ay * scale);
   c.miterLimit = 4;
   draw(c);

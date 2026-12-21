@@ -2,6 +2,8 @@
 import type { PlayerId } from "@games/game";
 import { useEffect, useState } from "react";
 import { BUILTIN_OVERLAYS, overlayFlag } from "./overlays";
+import { PerfSection } from "./PerfSection";
+import type { PerfRecorder } from "./perf";
 import type { PageTool, PageTools, ToolParam } from "./types";
 
 /** The values of one tool's form, by param name. */
@@ -47,6 +49,8 @@ export interface PanelProps {
   onRun(tool: PageTool<unknown>, values: FormValues): void;
   onStartTile(tool: PageTool<unknown>, values: FormValues): void;
   onOverlay(id: string, on: boolean): void;
+  /** The performance recorder (Debug group); absent in tests that do not need it. */
+  perf?: { recorder: PerfRecorder; onStart(): void };
 }
 
 const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
@@ -140,7 +144,12 @@ export function Panel(props: PanelProps) {
             </div>
           );
         })}
-        {tools.length === 0 && overlays.length === 0 && <p className="tt-empty">Nothing here.</p>}
+        {group === DEBUG_GROUP.id && props.perf && (
+          <PerfSection recorder={props.perf.recorder} onStart={props.perf.onStart} />
+        )}
+        {tools.length === 0 && overlays.length === 0 && group !== DEBUG_GROUP.id && (
+          <p className="tt-empty">Nothing here.</p>
+        )}
       </div>
     </aside>
   );

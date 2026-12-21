@@ -287,6 +287,44 @@
   color: var(--tt-muted, #b9b5aa);
 }
 
+/* The performance recorder (Debug group) and its on-screen marker. */
+.tt-perf-live {
+  font-family: ui-monospace, monospace;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.tt-note {
+  margin: 0;
+  font-size: 13px;
+  color: var(--tt-muted, #b9b5aa);
+}
+
+.tt-rec {
+  position: fixed;
+  z-index: 130;
+  top: max(8px, env(safe-area-inset-top));
+  right: max(8px, env(safe-area-inset-right));
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: rgb(0 0 0 / 0.55);
+  color: #fff;
+  font-family: ui-monospace, monospace;
+  font-size: 11px;
+  pointer-events: none;
+  user-select: none;
+}
+
+.tt-rec-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ff4d4d;
+}
+
 /* Overlays: under the HUD, small, never take a tap. */
 .tt-overlays {
   position: fixed;

@@ -1,4 +1,5 @@
 export { useTestTools } from "./context";
+export type { PerfColumn, PerfSource } from "./perf";
 export {
   definePageTools,
   type PageOverlay,

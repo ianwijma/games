@@ -1,6 +1,7 @@
 import type { PlayerId } from "@games/game";
 import type { ActionAnswer } from "@games/realtime";
 import type { ReactNode } from "react";
+import type { PerfSource } from "./perf";
 
 /** One input of a tool's small form. Its value goes into the call's `args` under `name`. */
 export type ToolParam =
@@ -56,6 +57,8 @@ export interface PageTools<World> {
   groups: { id: string; label: string }[];
   tools: PageTool<World>[];
   overlays?: PageOverlay<World>[];
+  /** The counters the performance recorder logs each frame (see `perf.ts`). Optional. */
+  perf?: PerfSource<World>;
 }
 
 /** Types a game's page tool list; returns it unchanged. */

@@ -9,6 +9,8 @@ export {
   type PageOverlay,
   type PageTool,
   type PageTools,
+  type PerfColumn,
+  type PerfSource,
   type TestToolsApi,
   type ToolParam,
   useTestTools,

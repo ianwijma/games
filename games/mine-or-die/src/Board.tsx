@@ -76,6 +76,7 @@ import {
 } from "./client/Hud";
 import { keyMove, MOVE_KEYS, typing } from "./client/keys";
 import { type Mine, mineChanged, mineOf, readMine, readPlayers } from "./client/model";
+import { perfStats } from "./client/perfstats";
 import { actionFor, pickAt } from "./client/pick";
 import { addSeatGains, liveSeatPopups, POPUP_LIFE_MS, type SeatPopups } from "./client/pickup";
 import { createRenderer, type Extras, type GhostDraw } from "./client/render";
@@ -807,7 +808,9 @@ export function Board(props: BoardProps) {
     const loop = (now: number): void => {
       raf = requestAnimationFrame(loop);
       const p = propsRef.current;
+      const simStart = performance.now();
       const frame = p.handle.frame();
+      perfStats.simMs = performance.now() - simStart;
       const dt = lastAt === 0 ? 16 : Math.min(100, now - lastAt);
       lastAt = now;
       if (frame.restored) {
@@ -992,7 +995,15 @@ export function Board(props: BoardProps) {
         },
         grid: toolsRef.current?.flag("overlay:grid") === true,
       };
+      const drawStart = performance.now();
       const out = renderer.draw(game.game, lastView, scene, now, extras);
+      perfStats.drawMs = performance.now() - drawStart;
+      perfStats.zoom = cam.zoom;
+      perfStats.viewW = size.w;
+      perfStats.viewH = size.h;
+      perfStats.players = scene.length;
+      if (newest && newest.tick !== perfStats.tick) perfStats.snapshots++;
+      perfStats.tick = newest ? newest.tick : 0;
       const lifts = tagLifts(out.labels);
       for (const l of out.labels) {
         const el = tagRefs.current[l.seat];

@@ -30,6 +30,7 @@ import { locate, type WorldView } from "../world";
 import type { Caret } from "./carets";
 import { toScreen, toTile, type View } from "./geometry";
 import { drawArmArrow, drawCaret, drawLabelStack, type LabelStack } from "./marks";
+import { perfStats } from "./perfstats";
 import type { Pickable, PickKind } from "./pick";
 import { beltFrom, buildingsIn, NO_PICTURES, type Pictures, pictureKey } from "./scene";
 import { createTileReader, type TileView } from "./terrain";
@@ -520,7 +521,17 @@ export function createRenderer(
     return { w, h };
   };
 
-  const put = putSprite;
+  // Every sprite of the frame goes through here: one integer added for the performance recorder.
+  const put = (
+    c: CanvasRenderingContext2D,
+    s: Sprite,
+    sx: number,
+    sy: number,
+    zs: number,
+  ): void => {
+    perfStats.spritesDrawn++;
+    putSprite(c, s, sx, sy, zs);
+  };
 
   function draw(
     world: WorldView,
@@ -555,6 +566,10 @@ export function createRenderer(
     const x1 = Math.ceil(Math.max(...corners.map((p) => p.x)));
     const y0 = Math.floor(Math.min(...corners.map((p) => p.y)));
     const y1 = Math.ceil(Math.max(...corners.map((p) => p.y)));
+    perfStats.spritesDrawn = 0;
+    perfStats.tilesDrawn = 0;
+    perfStats.beltItems = 0;
+    perfStats.tilesVisited = (x1 - x0 + 1) * (y1 - y0 + 1);
 
     const items: Item[] = [];
     const add = (
@@ -595,6 +610,7 @@ export function createRenderer(
         ) {
           continue;
         }
+        perfStats.tilesDrawn++;
         reader.tile(x, y, tile);
         const g = tile.ground;
         if (g === MOUNTAIN) {
@@ -841,6 +857,7 @@ export function createRenderer(
         q.map((x) => [x[0], sim.drawPos(x)] as const),
         sim.lanes(t.k, t.i),
       );
+      perfStats.beltItems += inside.length;
       for (const e of inside) {
         const spot = insideSpot(t.rot, e);
         const px = t.x + spot.x;
@@ -862,6 +879,7 @@ export function createRenderer(
     for (const t of belts) {
       const q = sim.tile(t.k, t.i);
       if (!q) continue;
+      perfStats.beltItems += q.length;
       for (let n = 0; n < q.length; n++) {
         const e = q[n] as (typeof q)[number];
         const s = sprites.beltItem(e[0]);
@@ -1035,6 +1053,8 @@ export function createRenderer(
         hidden,
       });
     }
+    perfStats.buildings = buildings.length;
+    perfStats.labels = stacks.length + labels.length;
     return { labels };
   }
 
