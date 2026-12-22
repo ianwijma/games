@@ -1,0 +1,46 @@
+<!doctype html><meta charset="utf-8"><title>Grittier pixel</title>
+<style>
+  html,body{margin:0;background:#15131c;color:#f4efe6;font-family:'Trebuchet MS','DejaVu Sans',Verdana,sans-serif}
+  .single{display:block}
+  h1{margin:0;padding:30px 0 20px;text-align:center;font-size:44px}
+  .wrap{display:flex;gap:40px;justify-content:center;align-items:flex-start;padding:0 40px 36px}
+  .grid{display:grid;grid-template-columns:repeat(2,auto);gap:26px 30px}
+  .c{display:flex;flex-direction:column;align-items:center;gap:12px}
+  .ph{border-radius:22px;padding:7px;background:#000;box-shadow:0 0 0 2px #3a3646}
+  .ph>div{border-radius:16px}
+  .l{font-size:25px;font-weight:800;text-align:center}
+  .l b{color:#ffd45e;margin-right:6px}
+  .l small{display:block;font-size:16px;font-weight:600;color:#bdb5c9;margin-top:3px}
+</style>
+<body><script src="co.js"></script>
+<script>
+  const Q = new URLSearchParams(location.search), PX = CO.pixText;
+  const INK = '#07050a', BONE = '#c8c0b0';
+  const btn = (x, y, r, fill, label) => '<circle cx="' + x + '" cy="' + y + '" r="' + r + '" fill="' + fill + '" fill-opacity=".9" stroke="' + INK + '" stroke-width="4"/><circle cx="' + x + '" cy="' + y + '" r="' + (r - 5) + '" fill="none" stroke="#fff2a0" stroke-opacity=".5" stroke-width="2"/>' + PX(label, x, y + 5, 10, '#fff2a0', { anchor: 'middle', stroke: INK });
+  const stick = (x, y, R) => '<circle cx="' + x + '" cy="' + y + '" r="' + R + '" fill="' + INK + '" fill-opacity=".5" stroke="' + BONE + '" stroke-width="4"/><circle cx="' + x + '" cy="' + y + '" r="' + R * 0.48 + '" fill="' + BONE + '" stroke="' + INK + '" stroke-width="4"/>' +
+    [[0, -1], [1, 0], [0, 1], [-1, 0]].map((d) => '<polygon points="' + [[x + d[0] * R * .8 - d[1] * 7, y + d[1] * R * .8 + d[0] * 7], [x + d[0] * R * .8 + d[1] * 7, y + d[1] * R * .8 - d[0] * 7], [x + d[0] * R * .94, y + d[1] * R * .94]].join(' ') + '" fill="' + BONE + '"/>').join('');
+  const ctl = (land) => land
+    ? '<g transform="translate(-227 237)">' + stick(112, 276, 66) + btn(748, 252, 46, '#b83222', 'FIRE') + btn(646, 318, 36, '#a08a30', 'ENTER') + btn(668, 196, 36, '#3a3a46', 'BRAKE') + '</g>'
+    : stick(98, 726, 62) + btn(318, 596, 42, '#b83222', 'FIRE') + btn(318, 684, 36, '#a08a30', 'ENTER') + btn(318, 768, 36, '#3a3a46', 'BRAKE');
+  const L = (k, ctls) => ({ vb: [-227, 237, 844, 390], car: [152, 536], top: ctls ? ctl(true) : '' });
+  const Pt = (ctls) => ({ top: ctls ? ctl(false) : '' });
+
+  if (Q.get('k')) {
+    const land = Q.get('o') !== 'p', o = land ? L(0, Q.get('ctl')) : Pt(Q.get('ctl'));
+    document.body.appendChild(CO.view(Q.get('k'), o, land ? 844 : 390, land ? 390 : 844));
+  } else {
+    const fav = Q.get('fav') || 'c1', s = 0.75;
+    document.body.insertAdjacentHTML('beforeend', '<h1>' + (Q.get('t') || 'Art style: grittier pixel') + '</h1><div class="wrap"><div class="grid" id="g"></div><div id="p"></div></div>');
+    const panel = (parent, key, tag, name, sub, o, w, h) => {
+      const c = document.createElement('div'); c.className = 'c';
+      const p = document.createElement('div'); p.className = 'ph'; p.appendChild(CO.view(key, o, w, h));
+      const l = document.createElement('div'); l.className = 'l'; l.innerHTML = '<b>' + tag + ':</b>' + name + (sub ? '<small>' + sub + '</small>' : '');
+      c.appendChild(p); c.appendChild(l); parent.appendChild(c);
+    };
+    const NM = { c: 'Pixel grit', c1: 'Soot and rust', c2: 'Sodium dusk', c3: 'Concrete bleach' };
+    ['c', 'c1', 'c2', 'c3'].forEach((k) => {
+      panel(document.getElementById('g'), k, k.toUpperCase(), NM[k], k === 'c' ? 'Current, for reference' : '', L(), Math.round(844 * s), Math.round(390 * s));
+    });
+    panel(document.getElementById('p'), fav, fav.toUpperCase(), NM[fav], 'Portrait, HUD and controls', Pt(true), Math.round(390 * s), Math.round(844 * s));
+  }
+</script></body>

@@ -1,0 +1,562 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Map | Crime or Die</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script src="app.js"></script>
+</head>
+<body data-page="map">
+<main>
+  <h1>The city: map</h1>
+  <p class="lede">1 to 4 generated islands, joined by bridges. The recipe is written for the map generator prototype, which starts only when the owner says go. <span data-d="85"></span></p>
+  <p><span class="b b-dec">Decided</span> rules carry a decision number. Every number marked <span class="b b-prop">Proposed</span> is a starting range, tuned by playing.</p>
+
+  <div class="cards">
+    <div class="card"><p class="small muted">Islands</p><p class="big">1 to 4</p><span data-d="36,143"></span></div>
+    <div class="card o"><p class="small muted">Hub island</p><p class="big">5 to 7 km</p><span data-d="138"></span></div>
+    <div class="card t"><p class="small muted">Other islands</p><p class="big">3.5 to 5 km</p><span data-d="138"></span></div>
+    <div class="card"><p class="small muted">Strait <span class="b b-prop">Proposed</span></p><p class="big">0.8 to 1.5 km</p></div>
+    <div class="card o"><p class="small muted">Jumps per island</p><p class="big">25 to 50</p><p class="small">Hub: 50 to 100</p><span data-d="135"></span></div>
+    <div class="card t"><p class="small muted">Banking spots</p><p class="big">4 to 6</p><p class="small">Hub: 8 to 12</p><span data-d="114,143"></span></div>
+  </div>
+
+  <figure>
+    <img src="img/map-whole.webp" alt="Example map with three islands, drawn from the recipe" loading="lazy">
+    <figcaption><b>One example, the right direction (row 149).</b> Three islands, drawn by hand from the rules below. It is only an example: its hub is arranged much like a GTA V city, and the owner keeps it anyway. <b>Placement is reworked in the map viewer</b>, where the "no copies" rule (row 47) still applies (row 152). It is not a fixed layout, and no generator exists yet. Roads are drawn about twice too wide so you can see them. Where the picture and a rule differ, the rule wins. Tap to enlarge.</figcaption>
+  </figure>
+  <p class="small muted">The recipe stays as it is for now. The map is refined later in the map viewer (look around, generate again, compare several maps, adjust). That work starts only when the owner says so. <span data-d="47,85,149,152"></span></p>
+
+  <h2>Island sizes</h2>
+  <p>Size is the longer side of the island's bounding box. The hub is drawn first. The others fit in what is left. <span data-d="138"></span></p>
+  <div class="table-wrap"><table style="min-width:0">
+    <thead><tr><th>Rule</th><th>Hub</th><th>Other islands</th></tr></thead>
+    <tbody>
+      <tr><td><b>Size</b></td><td>5 to 7 km, always the biggest</td><td>3.5 to 5 km, at least 0.5 km under the hub</td></tr>
+      <tr><td><b>Elongation</b></td><td>1 to 1.2</td><td>1 to 1.5, but the short side is at least 2.8 km</td></tr>
+      <tr><td><b>Land area</b></td><td>16 to 38 km<sup>2</sup></td><td>8 to 20 km<sup>2</sup>, at most 85% of the hub</td></tr>
+    </tbody>
+  </table></div>
+  <div class="callout"><p><b>About "3x".</b> The 3x building scale compares with our own R2 picture, not with GTA. Our islands are still bigger than a GTA city island (1.5 to 2.5 km). Four islands are about 40 to 95 km<sup>2</sup> of land. GTA V has about 48 km<sup>2</sup> (fan figure). That is why every island needs a reason to be visited.</p></div>
+
+  <h2>Many islands</h2>
+  <p>The hub is the biggest island, in the centre, with the main downtown and the airport. A 1-island map is the hub. Each link has two crossings of different kinds. Solid line: bridge. Dashed line: lift bridge or tunnel. <span data-d="111,138"></span></p>
+  <div class="cards arr">
+    <div class="card"><h3>1 island</h3>
+      <svg viewBox="0 0 200 140" role="img" aria-label="One island in open sea"><ellipse class="h" cx="100" cy="70" rx="55" ry="42"/><text x="100" y="75">Hub</text></svg>
+      <p class="small">Open sea all round. No links.</p></div>
+    <div class="card o"><h3>2 islands</h3>
+      <svg viewBox="0 0 200 140" role="img" aria-label="Two islands side by side with two crossings"><ellipse class="h" cx="55" cy="70" rx="38" ry="34"/><ellipse class="i" cx="148" cy="70" rx="30" ry="26"/><line class="l" x1="92" y1="62" x2="118" y2="62"/><line class="l" x1="92" y1="80" x2="118" y2="80" stroke-dasharray="5 5"/><text x="55" y="75">Hub</text></svg>
+      <p class="small">Side by side. Working coasts face each other. 2 crossings.</p></div>
+    <div class="card t"><h3>3 islands</h3>
+      <svg viewBox="0 0 200 140" role="img" aria-label="The hub in the middle with two islands 120 to 180 degrees apart"><ellipse class="h" cx="100" cy="70" rx="38" ry="30"/><ellipse class="i" cx="30" cy="70" rx="24" ry="22"/><ellipse class="i" cx="172" cy="70" rx="24" ry="22"/><line class="l" x1="54" y1="62" x2="64" y2="62"/><line class="l" x1="54" y1="78" x2="64" y2="78" stroke-dasharray="4 4"/><line class="l" x1="136" y1="62" x2="148" y2="62"/><line class="l" x1="136" y1="78" x2="148" y2="78" stroke-dasharray="4 4"/><text x="100" y="75">Hub</text></svg>
+      <p class="small">The hub in the middle. The others 120 to 180 degrees apart. 2 crossings per hub link.</p></div>
+    <div class="card"><h3>4 islands</h3>
+      <svg viewBox="0 0 200 140" role="img" aria-label="A hub and three islands. Two neighbours are linked to each other so a loop exists"><ellipse class="h" cx="100" cy="95" rx="36" ry="26"/><ellipse class="i" cx="52" cy="30" rx="26" ry="16"/><ellipse class="i" cx="148" cy="30" rx="26" ry="16"/><ellipse class="i" cx="176" cy="112" rx="20" ry="16"/><line class="l" x1="82" y1="72" x2="66" y2="45"/><line class="l" x1="90" y1="70" x2="74" y2="42" stroke-dasharray="5 5"/><line class="l" x1="118" y1="72" x2="134" y2="45"/><line class="l" x1="110" y1="70" x2="126" y2="42" stroke-dasharray="5 5"/><line class="l" x1="78" y1="30" x2="122" y2="30"/><line class="l" x1="136" y1="98" x2="156" y2="104"/><line class="l" x1="136" y1="108" x2="156" y2="114" stroke-dasharray="5 5"/><text x="100" y="100">Hub</text></svg>
+      <p class="small">Hub and 3 others. Two neighbours, about 43 to 57 degrees apart seen from the hub, are linked to each other. The third sits opposite.</p></div>
+  </div>
+  <div class="kv">
+    <div><dt>Crossings</dt><dd>A highway suspension bridge on the downtown axis at the narrowest point, plus a lift bridge or a tunnel. With the express in the mix, the second one is a lift bridge that carries it. The neighbour link is a suspension bridge. <span class="b b-prop">Proposed</span></dd></div>
+    <div><dt>Police</dt><dd>From heat 3 they block the crossing ahead. The other crossing and boats stay as escapes. <span data-d="42"></span></dd></div>
+    <div><dt>Sides</dt><dd>On other islands the working coast faces the hub and the leisure coast faces open sea. On the hub the working coast faces another island. <span class="b b-prop">Proposed</span></dd></div>
+    <div><dt>No repeats</dt><dd>No two islands share a signature, a skeleton or an island special. <span class="b b-prop">Proposed</span></dd></div>
+  </div>
+
+  <h2>A reason to visit every island</h2>
+  <p>Every island has the basics: safehouse, chop shop, banking spots, stores, job sites, jumps. On top of that it gets one <b>island special</b> found nowhere else on the map. The hub's special is the airport. The others draw from this deck, no repeats. <span data-d="138"></span> <span class="b b-prop">Deck proposed</span></p>
+  <div class="cards">
+    <div class="card o"><h3>Stunt ground</h3><p>8 or more jumps in one line. The longest airtime on the map.</p></div>
+    <div class="card"><h3>Car works</h3><p>A yard with 15 to 25 parked cars, always some dear models.</p></div>
+    <div class="card t"><h3>Fuel depot</h3><p>Tanks that set each other off. The biggest damage chain.</p></div>
+    <div class="card o"><h3>Mega store</h3><p>6 to 8 tills under one roof. The best hold-up spot.</p></div>
+    <div class="card"><h3>Freight port</h3><p>Stacked goods to smash and the most boat jobs.</p></div>
+    <div class="card t"><h3>Mansion park</h3><p>Rare cars, boats and glass houses. But quick police.</p></div>
+  </div>
+  <div class="kv">
+    <div><dt>Every day</dt><dd>Each island has at least one of the day's wanted car models, one big set piece per district and enough free job sites for the whole team. <span data-d="143"></span></dd></div>
+    <div><dt>Close enough</dt><dd>From the hub's downtown to any special in at most 6 minutes by car. A transit stop within 500 m.</dd></div>
+    <div><dt>Fair</dt><dd>A smaller island is denser, not emptier. Its earning spots per km<sup>2</sup> of city are at least 90% of the hub's.</dd></div>
+  </div>
+
+  <h2 id="zones">Zoning: one island</h2>
+  <p>Two example arrangements, north up, not to scale. They are <b>examples, not templates</b>. Every island keeps a centre, suburbs, parks, and docks and industry on the edge. <span data-d="44"></span> <span class="b b-prop">Proposed layout</span></p>
+  <div class="tabs" role="tablist" aria-label="Island sketch">
+    <button class="btn on" type="button" data-sk="A" role="tab" aria-selected="true">A: normal island, hill wedge</button>
+    <button class="btn" type="button" data-sk="B" role="tab" aria-selected="false">B: hub, one hill</button>
+  </div>
+  <p class="small muted" id="skinfo">Sketch A: twin riverside roads. The hub lies to the north.</p>
+  <fieldset class="chips" id="key" aria-label="Map key"></fieldset>
+  <div class="mapbox">
+    <svg class="isle" id="isle" viewBox="0 0 380 260" role="img" aria-label="Zoning sketch of one island. Use the key buttons above to read each zone."></svg>
+    <div class="zinfo" id="zinfo" aria-live="polite"><h3>Pick a zone</h3><p>Tap a key button or a spot on the map. The facts show here.</p></div>
+  </div>
+
+  <h3>Share of land, by hilliness</h3>
+  <p>Streets are included. Each column adds up to 100. Pick an island type and a hilliness level. <span class="b b-prop">Proposed</span></p>
+  <div class="widget">
+    <label for="itype">Island</label>
+    <select id="itype"><option value="n">Normal island</option><option value="h">Hub (never mostly hilly or rural)</option></select>
+    <label for="hill">Hilliness</label>
+    <select id="hill"></select>
+    <div class="bars" id="shares" style="margin-top:1rem"></div>
+    <p class="small muted" id="sharetot"></p>
+  </div>
+
+  <h3>Zones in words</h3>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Zone</th><th>Where</th><th>Streets</th><th>Storeys</th></tr></thead>
+    <tbody>
+      <tr><td><b>Downtown</b></td><td>Middle. 1 to 1.6 km across on the hub, 0.7 to 1.1 km elsewhere</td><td>Irregular grid, diagonal avenues</td><td>15 to 60 on the hub, up to ~30 elsewhere</td></tr>
+      <tr><td><b>Old waterfront</b></td><td>Along the harbour bay, nearest downtown</td><td>Short organic streets, quays</td><td>3 to 8</td></tr>
+      <tr><td><b>Rich side</b></td><td>Toward the leisure coast or the hills, higher ground</td><td>Regular grid, wide avenues</td><td>4 to 10</td></tr>
+      <tr><td><b>Poor side</b></td><td>Toward the port, low ground</td><td>Tight grid, many alleys</td><td>3 to 6</td></tr>
+      <tr><td><b>Suburbs</b></td><td>Out to the outer edge</td><td>Curving streets, cul-de-sacs</td><td>1 to 2</td></tr>
+      <tr><td><b>Parks</b></td><td>One central park, linear parks, small parks</td><td>Paths, ponds, ramps</td><td>none</td></tr>
+      <tr><td><b>Industry and port</b></td><td>The working coast, around the sheltered bay</td><td>Huge lots, yards, rail spurs</td><td>1 to 3</td></tr>
+      <tr><td><b>Leisure coast</b></td><td>The most open coast</td><td>Beach road, pier, marina, canals</td><td>2 to 6</td></tr>
+      <tr><td><b>Hills and countryside</b></td><td>By hilliness, an outer edge, away from downtown, port and airport</td><td>Winding roads, dirt tracks</td><td>1 to 2</td></tr>
+      <tr><td><b>Airport</b></td><td>Hub only: a flat coastal corner</td><td>Fenced, one access road</td><td>1 to 3</td></tr>
+    </tbody>
+  </table></div>
+  <div class="kv">
+    <div><dt>Districts</dt><dd>About one per 1.5 km<sup>2</sup> of land: 5 to 13 on a normal island, 11 to 26 on the hub. Each is 0.15 to 2.5 km<sup>2</sup> with one landmark, at least 500 m from the next.</dd></div>
+    <div><dt>Names</dt><dd>Built from our own word lists, unique per map. Any name found in an existing crime game is blocked. <span data-d="47"></span></dd></div>
+    <div><dt>Hub hills</dt><dd>At most one hilly side. Never mostly hills or countryside. <span data-d="134"></span></dd></div>
+  </div>
+
+  <details class="fold"><summary><span class="sumtxt">20 district themes (the deck of decision 136)</span></summary>
+    <div class="body">
+      <p class="small muted">A theme sets the look, the landmark and what there is to do. Each may appear twice on an island at most, never side by side. The deck is proposed.</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Theme</th><th>Zones</th><th>Landmark</th></tr></thead>
+        <tbody>
+          <tr><td>Money Row</td><td>Downtown</td><td>Tallest tower</td></tr>
+          <tr><td>Night Mile</td><td>Downtown, leisure</td><td>Giant sign</td></tr>
+          <tr><td>Old Customs</td><td>Old waterfront</td><td>Customs dome</td></tr>
+          <tr><td>Fish Quays</td><td>Old waterfront, port</td><td>Clock hall</td></tr>
+          <tr><td>Consul Terraces</td><td>Rich</td><td>Domed villa</td></tr>
+          <tr><td>Campus</td><td>Rich, suburbs</td><td>Library tower</td></tr>
+          <tr><td>Market Maze</td><td>Poor</td><td>Market roof</td></tr>
+          <tr><td>Arches</td><td>Poor, industry</td><td>Viaduct</td></tr>
+          <tr><td>Slab Estate</td><td>Poor, suburbs</td><td>Painted slab</td></tr>
+          <tr><td>Repair Row</td><td>Poor, industry</td><td>Car on a pole</td></tr>
+          <tr><td>Crescent Gardens</td><td>Suburbs, rich</td><td>Bandstand</td></tr>
+          <tr><td>Mall Fields</td><td>Suburbs</td><td>Mall dome</td></tr>
+          <tr><td>Show Homes</td><td>Suburbs</td><td>Tower crane</td></tr>
+          <tr><td>Racecourse</td><td>Suburbs, countryside</td><td>Grandstand</td></tr>
+          <tr><td>Film Lots</td><td>Industry, suburbs</td><td>Water tank</td></tr>
+          <tr><td>Container Stacks</td><td>Port</td><td>Gantry cranes</td></tr>
+          <tr><td>Pier Fair</td><td>Leisure</td><td>Big wheel</td></tr>
+          <tr><td>Boat Town</td><td>Leisure</td><td>Lighthouse</td></tr>
+          <tr><td>Terrace Farms</td><td>Countryside</td><td>Windmill</td></tr>
+          <tr><td>Quarry</td><td>Countryside, industry</td><td>Digger</td></tr>
+        </tbody>
+      </table></div>
+    </div></details>
+  <details class="fold"><summary><span class="sumtxt">Signature feel: one per island</span></summary>
+    <div class="body"><ul class="tidy">
+      <li><b>Tight</b>: building blocks at the short end of their range, an alley in every city block, streets at 10 m.</li>
+      <li><b>Long and flat</b>: elongation 1.3 to 1.5, 3 or more straights over 1 km. Only from 4.2 km up, never the hub.</li>
+      <li><b>Hilly</b>: countryside share at the top of its range, twice the crest jumps.</li>
+      <li><b>Watery</b>: river 100 to 120 m wide, a canal pocket of 6 to 8 islets, linear park on both banks.</li>
+    </ul></div></details>
+
+  <h2>Blocks and alleys</h2>
+  <p>Three levels. <span data-d="137"></span> Sizes <span class="b b-prop">Proposed</span>.</p>
+  <ol class="tidy">
+    <li><b>Main roads</b> (highway, boulevard, avenue) frame a <b>big block</b>.</li>
+    <li><b>Smaller streets</b> cut it into <b>building blocks</b>: two rows of lots back to back, fronts on the street.</li>
+    <li><b>Walking alleys</b> run between some buildings, straight through to the next street.</li>
+  </ol>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Zone</th><th>Big block, side</th><th>Walking alleys</th></tr></thead>
+    <tbody>
+      <tr><td>Downtown</td><td>350 to 500 m</td><td>1 to 2 per block</td></tr>
+      <tr><td>Old waterfront</td><td>300 to 450 m</td><td>1 to 2 per block, down to the quay</td></tr>
+      <tr><td>Rich side</td><td>400 to 600 m</td><td>Every second block</td></tr>
+      <tr><td>Poor side</td><td>350 to 500 m</td><td>1 to 2 per block</td></tr>
+      <tr><td>Suburbs</td><td>500 to 700 m</td><td>Every third block, as a footpath</td></tr>
+      <tr><td>Leisure coast</td><td>350 to 600 m</td><td>1 per block, toward the beach</td></tr>
+      <tr><td>Industry, port</td><td>500 to 700 m</td><td>None. A lane of 6 to 8 m through each block</td></tr>
+    </tbody>
+  </table></div>
+  <div class="kv">
+    <div><dt>Alleys</dt><dd>3 m wide, about 106 m long. On foot always. Bikes fit at low speed. A post at each end stops cars, police cars too. Officers on foot can follow. Alleys never dead-end. <span data-d="143"></span></dd></div>
+    <div><dt>No dead middle</dt><dd>Every piece of a block belongs to a lot, alley, lane or park. A leftover wider than 20 m becomes a pocket park, court or car park with a way in on two sides.</dd></div>
+    <div><dt>Lots</dt><dd>About 34 to 90 m wide and 50 to 53 m deep, following the approved 3x picture. Industry lots are 90 to 200 m wide.</dd></div>
+    <div><dt>Block sizes next to the classics</dt><dd>Downtown building block 106 to 115 x 130 to 180 m. Classic downtown block 80 to 155 m (measured). Street widths stay car-sized: street 10 to 13 m, avenue 16 to 20 m, boulevard 26 to 32 m, highway 22 to 25 m, kerb to kerb.</dd></div>
+  </div>
+
+  <h2>Coast and terrain</h2>
+  <div class="kv">
+    <div><dt>Shape</dt><dd>A rounded mass of 3 to 6 lobes. Coast moved by noise at most 5 to 8% of the island size. <span class="b b-prop">Proposed</span></dd></div>
+    <div><dt>Harbour bay</dt><dd>On the working side. Mouth 300 to 500 m, on the hub 400 to 800 m. From the middle of the bay, over 60% of directions hit land or breakwater within 2 km.</dd></div>
+    <div><dt>Quays</dt><dd>A flat strip 100 to 300 m deep. 3 to 6 comb piers. 0.6 to 1.2 km of working quay, on the hub 1 to 2 km.</dd></div>
+    <div><dt>Beach</dt><dd>On the leisure coast: 1 to 2 km long, on the hub 1.5 to 3 km.</dd></div>
+    <div><dt>Islets</dt><dd>2 to 4 per map, each one pocket: a mansion, a lighthouse, a fort.</dd></div>
+    <div><dt>Seen from above</dt><dd>Drop shadows grow with height. Each step of ground is a little lighter. Cliffs and hills lean outward from the screen centre. Crests get a highlight so a jump reads early. <span data-d="12"></span></dd></div>
+  </div>
+  <h3>Three bay routes</h3>
+  <div class="cards">
+    <div class="card"><h3>Deep bay</h3><p>Cuts straight toward downtown, 500 to 900 m long (hub 1 to 1.5 km). At least 400 m of land stays before downtown.</p></div>
+    <div class="card o"><h3>Hooked bay</h3><p>Enters 30 to 45 degrees to one side and bends behind a headland. 400 to 800 m long.</p></div>
+    <div class="card t"><h3>Open harbour</h3><p>A shallow curve 800 to 1,400 m wide, closed by two breakwaters.</p></div>
+  </div>
+  <details class="fold"><summary><span class="sumtxt">Levels: what passes over what</span></summary>
+    <div class="body"><div class="table-wrap"><table>
+      <thead><tr><th>Level</th><th>Height</th><th>What</th></tr></thead>
+      <tbody>
+        <tr><td>Metro</td><td>-12 m</td><td>Tunnels, also under straits</td></tr>
+        <tr><td>Channel</td><td>-5 m</td><td>Storm channel floor</td></tr>
+        <tr><td>Ground</td><td>0</td><td>Streets, avenues, trams</td></tr>
+        <tr><td>River bridge</td><td>+4 m</td><td>Boats fit under</td></tr>
+        <tr><td>Raised</td><td>+8 m</td><td>Highway over the inner city, express viaduct</td></tr>
+        <tr><td>Interchange top</td><td>+16 m</td><td>Third level of a big interchange</td></tr>
+        <tr><td>Strait bridge</td><td>+25 m</td><td>Main span of a big crossing</td></tr>
+      </tbody>
+    </table></div></div></details>
+
+  <h2>Water</h2>
+  <div class="cards">
+    <div class="card t"><h3>River</h3><p>One boatable river per island, 60 to 120 m wide. Within 500 m of downtown. Out at the head of the harbour bay. A low bridge wherever a main road meets it.</p><span data-d="89"></span></div>
+    <div class="card o"><h3>Storm channel</h3><p>A dry concrete channel, 40 to 80 m wide. Starts in the hills, or at a storm basin. Ramps in and out every 600 to 900 m. The best chase lane.</p><span data-d="89"></span></div>
+    <div class="card"><h3>Canal pocket</h3><p>On the leisure coast: 3 to 8 small islets, channels 30 to 60 m wide.</p></div>
+    <div class="card t"><h3>Lake</h3><p>A dam lake in the hills, only when mostly hilly or mostly rural.</p></div>
+  </div>
+  <div class="kv">
+    <div><dt>Keeping apart</dt><dd>River and channel start on different slopes, never cross, and stay at least 400 m apart.</dd></div>
+    <div><dt>River routes</dt><dd><b>Straight</b>: along one side of downtown, within 300 m. <b>Bend</b>: round the far side, over at least 120 degrees. <b>Across</b>: from a side coast right across the island to the bay.</dd></div>
+    <div><dt>Channel routes</dt><dd><b>Port run</b>: through the poor ring and industry to the port. <b>Side run</b>: to a side coast, ending in a wide outfall with a jump over the beach. <b>Arc</b>: a quarter to half circle round downtown.</dd></div>
+    <div><dt>Boat jobs</dt><dd>At least 4 public jetties per island. A moored boat at 2 or more. Pick-up and drop-off at least 1 km apart by water. <span data-d="133"></span></dd></div>
+    <div><dt>Boats and police</dt><dd>Every island has a safehouse with a water door. Patrol boats from heat 2, fewer than cars. <span data-d="135"></span></dd></div>
+    <div><dt>In the water</dt><dd>You swim slowly to shore. A car sinks. A stolen car is lost, a bought one can be repaired. No shooting while swimming (proposed). <span data-d="90,130"></span></dd></div>
+  </div>
+
+  <h2>Roads</h2>
+  <p>Not a grid. <span data-d="37"></span> Each island draws one of <b>5 highway skeletons</b>, no repeats on one map. <span data-d="136"></span></p>
+  <div class="cards">
+    <div class="card"><h3>Loop and spokes</h3><p>A closed loop 250 to 450 m outside downtown. 3 to 5 spokes out.</p></div>
+    <div class="card o"><h3>Shore ring</h3><p>A closed ring 300 to 600 m inland, behind port and beach. Not on "mostly hilly".</p></div>
+    <div class="card t"><h3>Coastal trunk, spurs</h3><p>One trunk along a coast, 3 to 4 spurs inland. First choice for "long and flat".</p></div>
+    <div class="card"><h3>Cross</h3><p>Two highways meet at 70 to 110 degrees in one full interchange.</p></div>
+    <div class="card o"><h3>Twin riverside roads</h3><p>One highway on each bank, joined by 3 to 5 bridges. Needs at least 2 km of river.</p></div>
+  </div>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Class</th><th>Width</th><th>Spacing</th><th>Feel</th></tr></thead>
+    <tbody>
+      <tr><td><b>Highway</b></td><td>22 to 25 m</td><td>Exits every 0.6 to 1 km</td><td>Fast, no people</td></tr>
+      <tr><td><b>Boulevard</b></td><td>26 to 32 m</td><td>1 to 3 diagonals through downtown</td><td>Long straights</td></tr>
+      <tr><td><b>Avenue</b></td><td>16 to 20 m</td><td>Every 300 to 700 m</td><td>Main district roads</td></tr>
+      <tr><td><b>Street</b></td><td>10 to 13 m</td><td>Round every building block</td><td>Turns and shortcuts</td></tr>
+      <tr><td><b>Lane</b></td><td>6 to 8 m</td><td>Through industry blocks</td><td>Cars fit, slowly</td></tr>
+      <tr><td><b>Walking alley</b></td><td>3 m</td><td>Between buildings</td><td>On foot and bikes</td></tr>
+      <tr><td><b>Dirt track</b></td><td>5 to 7 m</td><td>Hills, beach, park</td><td>Off-road, jumps</td></tr>
+    </tbody>
+  </table></div>
+  <div class="kv">
+    <div><dt>Interchanges</dt><dd>A full one (2 to 3 levels, about 400 x 400 m) only where two highways meet. All other exits are simple ramps.</dd></div>
+    <div><dt>Jumps</dt><dd>25 to 50 per island, 50 to 100 on the hub. At least 70% in the city (proposed). On piers, channel banks, port ramps, runway ends, interchange gaps, garage roofs, construction sites, crests. <span data-d="38,81,135"></span></dd></div>
+    <div><dt>A jump needs</dt><dd>A straight run-up of at least 120 m. A ramp 6 to 8 m wide and 2 to 2.5 m high. A clear landing at least as long as the jump plus 40 m to brake. Over water only where a car at 70% of top speed reaches the far side.</dd></div>
+  </div>
+
+  <h2 id="transit">Transit</h2>
+  <p>A random mix per map: one, two or all three systems. Every system is fast travel: from any stop to any stop on any network. The ride takes 5 to 20 s (proposed). Heat freezes during the ride. Riding away from heat 1 or 2 is allowed. Stops refuse players at heat 3 or more. <span data-d="8,86,98,121"></span></p>
+  <div class="cards">
+    <div class="card o"><h3>Street trams</h3><p>2 to 3 lines per island, 3 to 5 on the hub, on boulevards and wide avenues. Stops every 400 to 500 m. They don't brake for cars.</p></div>
+    <div class="card"><h3>Elevated express</h3><p>A viaduct in the highway median and over the lift bridges. Stops every 0.8 to 1.3 km. Always at downtown, port, airport, beach and every hub link.</p></div>
+    <div class="card t"><h3>Underground metro</h3><p>Radial lines from downtown. Stops every 0.7 to 1.2 km. Street entrances. Needs a layer view.</p></div>
+  </div>
+  <div class="kv">
+    <div><dt>Coverage</dt><dd>90% of city land within 800 m of a stop, or 1.2 km on a map without trams. <span class="b b-prop">Proposed</span></dd></div>
+    <div><dt>Between islands</dt><dd>Every island links to the hub by at least one system. With trams only, one tram line runs over each hub link.</dd></div>
+    <div><dt>Airport</dt><dd>Always gets a stop on the fastest system: metro, then express, then trams.</dd></div>
+    <div><dt>Metro and police</dt><dd>Tunnels are walkable. Police lose sight there, and follow only if they saw you go in. At heat 3 or more the entrances refuse you.</dd></div>
+    <div><dt>Warning from the study</dt><dd>A metro with few stops feels useless. Keep the counts. Never a cutscene ride.</dd></div>
+  </div>
+
+  <h2>Places and services</h2>
+  <div class="kv">
+    <div><dt>Banking spots</dt><dd>A lobby setting, locked for the run. Default 4 to 6 on a normal island, 8 to 12 on the hub: 4 at 3.5 km to 6 at 5 km, and 8 at 5 km to 12 at 7 km on the hub (scaling proposed). Fewer spots means longer walks: half the spots gives about 2 km instead of 1.4 km. <span data-d="111,114,135,143"></span></dd></div>
+    <div><dt>Banking distance</dt><dd>At the default density, 90% of city streets are within 1.4 km of a spot, in a straight line. <span class="b b-prop">Proposed</span></dd></div>
+    <div><dt>Safehouses</dt><dd>1 on a normal island, 2 on the hub. Each has a water door. On the river or bay, 0.4 to 1 km from downtown. <span data-d="111,135"></span></dd></div>
+    <div><dt>Parked cars</dt><dd>3 to 5 within 100 m of every safehouse each morning, because a run starts without a car. <span data-d="54"></span></dd></div>
+    <div><dt>Job sites</dt><dd>Spread over the whole island: at least 2 usable sites per district. No two sites of one player's day in the same district. <span data-d="129"></span></dd></div>
+    <div><dt>Chop shop</dt><dd>One per island, in industry. <span data-d="61"></span></dd></div>
+    <div><dt>Respray</dt><dd>Two per island, one near a highway exit.</dd></div>
+    <div><dt>Hospital, station</dt><dd>One each per about 8 km<sup>2</sup> of city, at least one each per island, at least 800 m apart. An arrest drives to the station. <span data-d="135"></span></dd></div>
+    <div><dt>Airport</dt><dd>One per map, on the hub. About 5% of the hub, 1.2 to 1.7 km long. Fenced. The runway raises heat. No flying in v1. <span data-d="91"></span></dd></div>
+    <div><dt>Doors</dt><dd>Every lot stores a street-facing door point now, for interiors later. <span data-d="28"></span></dd></div>
+  </div>
+
+  <h2>Travel times</h2>
+  <p class="muted small"><span class="b b-prop">Proposed</span> For a 4 km island and a 6 km hub. Speeds: walk 4 m/s, sprint 7 m/s, car in town 15 m/s, car on highway 35 m/s, boat 20 m/s. Road trips include the 1.15 to 1.4 detour.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Trip</th><th>Car, streets</th><th>Car, highway</th><th>Boat</th><th>Transit, stop to stop</th></tr></thead>
+    <tbody>
+      <tr><td>Downtown to any coast</td><td>2.5 to 3 min</td><td>1 to 1.5 min</td><td>none</td><td>15 to 30 s</td></tr>
+      <tr><td>Edge to edge</td><td>5 to 6 min</td><td>2.5 to 3.5 min</td><td>~5 min round the coast</td><td>15 to 30 s</td></tr>
+      <tr><td>Downtown to the hub's downtown</td><td>none</td><td>3.5 to 4.5 min</td><td>4.5 to 6 min</td><td>15 to 30 s</td></tr>
+      <tr><td>Nearest banking spot</td><td colspan="4">Under 1 min in the city centre, up to about 2 min elsewhere</td></tr>
+    </tbody>
+  </table></div>
+  <p class="small">Transit is the 5 to 20 s ride plus about 10 s for the stairs and the network map. The way to the stop comes on top. On-island trips scale with size: 3.5 km about 10% less, 5 km 25% more, the hub 25% to 75% more. A 15 minute day covers two or three districts, or one trip to another island and back with about 6 minutes to work there.</p>
+
+  <h2>Random per map: generator parameters</h2>
+  <p>The seed draws these in step 1, in this order, so every run feels different. Lobby settings are not random: island count, difficulty, seed, police strength, banking density. <span data-d="52,114"></span></p>
+  <h3>Hilliness per island</h3>
+  <p class="muted small"><span class="b b-prop">Proposed</span> weights. The rule that hills vary is decided. <span data-d="88,134"></span></p>
+  <div class="bars">
+    <div class="bar"><div class="lab"><b>None (all city)</b><span>Normal 15%. Hub 20%</span></div><div class="track"><div class="fill" style="width:15%"></div></div></div>
+    <div class="bar"><div class="lab"><b>One hill</b><span>Normal 35%. Hub 45%</span></div><div class="track"><div class="fill" style="width:35%"></div></div></div>
+    <div class="bar"><div class="lab"><b>Hill wedge</b><span>Normal 30%. Hub 35%</span></div><div class="track"><div class="fill" style="width:30%"></div></div></div>
+    <div class="bar"><div class="lab"><b>Mostly hilly</b><span>Normal 12%. Never the hub</span></div><div class="track"><div class="fill" style="width:12%"></div></div></div>
+    <div class="bar"><div class="lab"><b>Mostly rural</b><span>Normal 8%. Never the hub</span></div><div class="track"><div class="fill" style="width:8%"></div></div></div>
+  </div>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Parameter</th><th>Per</th><th>Values</th></tr></thead>
+    <tbody>
+      <tr><td>Transit mix</td><td>Map</td><td>Any non-empty mix of trams, express, metro: 7 options, equal weight (86)</td></tr>
+      <tr><td>Arrangement</td><td>Map</td><td>Which two islands are linked neighbours (4 islands)</td></tr>
+      <tr><td>Island size</td><td>Island</td><td>Hub 5 to 7 km first, then the others 3.5 to 5 km (138)</td></tr>
+      <tr><td>Signature</td><td>Island</td><td>Tight, long and flat, hilly, watery. No repeats</td></tr>
+      <tr><td>Highway skeleton</td><td>Island</td><td>One of 5, equal weight, no repeats (136)</td></tr>
+      <tr><td>Bay, river, channel route</td><td>Island</td><td>One of 3 each, equal weight</td></tr>
+      <tr><td>Island special</td><td>Island</td><td>One of 6, no repeats. The hub has the airport</td></tr>
+      <tr><td>Canal pocket</td><td>Island</td><td>On 1 to 2 islands per map, always a "watery" one</td></tr>
+      <tr><td>Lake, small town</td><td>Island</td><td>Lake: only mostly hilly or rural. Town: when countryside is 25% or more</td></tr>
+      <tr><td>District themes</td><td>District</td><td>From the deck of 20, by zone (136)</td></tr>
+    </tbody>
+  </table></div>
+  <details class="fold"><summary><span class="sumtxt">What each hilliness level looks like</span></summary>
+    <div class="body"><ul class="tidy">
+      <li><b>None</b>: all city. Suburbs reach the coast all round. Flat. No cliffs.</li>
+      <li><b>One hill</b>: a single hill with a lookout and winding roads.</li>
+      <li><b>Hill wedge</b>: one edge sector of hills. Cliffs to the sea, villas, dirt tracks.</li>
+      <li><b>Mostly hilly</b>: a large range over a third of the island, a dam lake, tunnels on the highways. Never the hub.</li>
+      <li><b>Mostly rural</b>: farms, forest and hills over up to half the island. A small town and a lake. Never the hub.</li>
+    </ul></div></details>
+
+  <h2>How a map is built</h2>
+  <p><span class="b b-prop">Proposed</span> Twelve steps. Each has its own seed stream, so changing one does not shift the others. A step uses only what earlier steps made. Steps 2 to 11 run per island.</p>
+  <ol class="tidy">
+    <li><b>Plan</b>: draw the random parameters in order: hub size and shape, other sizes, hilliness, signatures, skeletons, routes, specials. Then positions, straits, sides, the downtown point, the port, airport and hill sites, the bridge anchors.</li>
+    <li><b>Coast</b>: lobes, noise, smoothing, then carve the harbour bay by its route.</li>
+    <li><b>Reserve</b> downtown, port and airport as flat land, and the hill site.</li>
+    <li><b>Terrain</b>: hills, light erosion, the dam lake.</li>
+    <li><b>Zone field</b>: grow the zones to the shares above. One district seed per 1.5 km<sup>2</sup>.</li>
+    <li><b>Water</b>: river, storm channel, canal pocket by their routes.</li>
+    <li><b>Themes and reserves</b>: a theme per district seed. Reserve the parks, the island special, a landmark plot.</li>
+    <li><b>Highways</b>: the skeleton, interchanges, crossings, corridors for express and metro.</li>
+    <li><b>Main roads</b>: boulevards and avenues that frame the big blocks. Cut the districts round their seeds and name them.</li>
+    <li><b>Streets, then lots</b>: building blocks, two rows of lots, walking alleys, footprints and heights.</li>
+    <li><b>Stops, places, jumps</b>: transit, banking spots, safehouses, shops, job sites, services, then jumps.</li>
+    <li><b>Score</b>: first per island, then the whole map.</li>
+  </ol>
+  <div class="kv">
+    <div><dt>When a check fails</dt><dd>Repair locally first. Then redo only the failed step on that island with the next seed variant. At most 3 tries per step and 10 per island.</dd></div>
+    <div><dt>Pass</dt><dd>All hard checks and a score of at least 0.75. After the last try, keep the best version that passes the hard checks.</dd></div>
+    <div><dt>Last resort</dt><dd>A plain preset island: no coast noise, one hill at most, straight river, port run, same skeleton and special. It must pass for every seed, so any typed seed gives a map.</dd></div>
+    <div><dt>Time</dt><dd>About 2 s per island, under 10 s for 4 islands. No source gives a benchmark, so the prototype measures each step first.</dd></div>
+  </div>
+
+  <h2>The good-map checklist</h2>
+  <p class="muted small"><span class="b b-prop">Proposed</span> Scored automatically.</p>
+  <h3>Hard checks: all must pass</h3>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Area</th><th>Check</th></tr></thead>
+    <tbody>
+      <tr><td>Land</td><td>Island count as set. Hub 5 to 7 km and biggest by size and land. Others 3.5 to 5 km. Straits 0.8 to 1.5 km at the crossings</td></tr>
+      <tr><td>Zones</td><td>Every decision 44 zone present. Airport on the hub. Harbour bay on the working side</td></tr>
+      <tr><td>Water</td><td>River reaches the sea. River and channel do not cross</td></tr>
+      <tr><td>Roads</td><td>One connected network per island. Every hub link has 2 crossings, the neighbour link 1. No skeleton twice. No road in water except on a bridge or in a tunnel</td></tr>
+      <tr><td>Lots</td><td>No landlocked lots. No dead middle in a block</td></tr>
+      <tr><td>Places</td><td>Banking spots, safehouses, chop shop and jumps in the decided numbers, all reachable by road. A hospital and a station on every island</td></tr>
+      <tr><td>Visit</td><td>Every island has its own special, found on no other island</td></tr>
+    </tbody>
+  </table></div>
+  <details class="fold"><summary><span class="sumtxt">Scored checks (24, with weights)</span></summary>
+    <div class="body">
+      <p class="small muted">A check gives 1 on target and falls in a straight line to 0 when the value is off by half the target limit. The score is the weighted average. Targets are starting guesses.</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Check</th><th>Target</th><th>Weight</th></tr></thead>
+        <tbody>
+          <tr><td>Coast jaggedness (perimeter / hull perimeter)</td><td>1.1 to 1.5</td><td>1</td></tr>
+          <tr><td>Harbour mouth and enclosure</td><td>Enclosure over 0.6</td><td>1</td></tr>
+          <tr><td>River distance to downtown</td><td>Within 500 m</td><td>1</td></tr>
+          <tr><td>Zone shares against the tables</td><td>Error under 0.05</td><td>2</td></tr>
+          <tr><td>Rich side touches the leisure coast or hills</td><td>Yes</td><td>1</td></tr>
+          <tr><td>Themes: allowed zone, twice at most, never side by side</td><td>Yes</td><td>1</td></tr>
+          <tr><td>Detour ratio (road / straight distance)</td><td>1.15 to 1.4</td><td>2</td></tr>
+          <tr><td>Dead ends</td><td>5 to 15% of junctions, only in suburbs</td><td>1</td></tr>
+          <tr><td>Junction angles</td><td>None under 30 degrees</td><td>1</td></tr>
+          <tr><td>Chase loops (avenue or bigger, 4 or more blocks, 2 or more exits)</td><td>At least 2 touching every city district</td><td>3</td></tr>
+          <tr><td>Seconds between junctions at 15 m/s</td><td>City 7 to 13 s, suburbs 8 to 19 s, industry 14 to 27 s</td><td>3</td></tr>
+          <tr><td>Walking alleys open at both ends</td><td>90% of alleys</td><td>2</td></tr>
+          <tr><td>Long straights, 600 m or more</td><td>At least 3 per island</td><td>1</td></tr>
+          <tr><td>Dead zones in built zones</td><td>Under 3% of land over 150 m from a road</td><td>2</td></tr>
+          <tr><td>Dead zones in parks, port, airport, countryside</td><td>Under 3% over 400 m</td><td>1</td></tr>
+          <tr><td>Variety: street orientation order</td><td>Below 0.4 per island</td><td>2</td></tr>
+          <tr><td>Slivers</td><td>0 after repair</td><td>1</td></tr>
+          <tr><td>Footprint repetition</td><td>Top template under 25%, no 3 identical in a row</td><td>2</td></tr>
+          <tr><td>Landmarks: one per district, 500 m apart, visible</td><td>90% of districts</td><td>1</td></tr>
+          <tr><td>Banking distance</td><td>90% of city streets</td><td>3</td></tr>
+          <tr><td>Transit coverage</td><td>90% of city land</td><td>2</td></tr>
+          <tr><td>Park access within 600 m</td><td>Over 80% of homes</td><td>1</td></tr>
+          <tr><td>Earning spots per km<sup>2</sup>, each island against the hub</td><td>At least 90%</td><td>3</td></tr>
+          <tr><td>Drive from the hub's downtown to each special</td><td>At most 6 min</td><td>2</td></tr>
+          <tr><td>Jumps: 70% in the city, every landing clear</td><td>Yes</td><td>2</td></tr>
+          <tr><td>Ways out within 500 m of every bridge head</td><td>At least 2 besides the bridge</td><td>2</td></tr>
+        </tbody>
+      </table></div>
+      <p class="small">Tests of the generator, not of one map: the same seed gives the same map on every device, and the time budget holds. Test in play: if an island gets under half its fair share of team time, its special or its distance is wrong.</p>
+    </div></details>
+
+  <h2>More pictures</h2>
+  <div class="gallery">
+    <figure><img src="img/map-closeup.webp" alt="Close-up of part of the example map" loading="lazy"><figcaption><b>Close-up</b> of the example map. Roads are drawn about twice too wide.</figcaption></figure>
+    <figure><img src="img/map-sheet.webp" alt="Sheet with the example map and details" loading="lazy"><figcaption><b>Map sheet.</b> The same example, with details.</figcaption></figure>
+  </div>
+</main>
+<script>
+(function () {
+  var SK = {
+    A: { note: "Sketch A: normal island, hill wedge, twin riverside roads. The hub lies to the north.", rows: [
+      "~ ~ ~ ~ # ~ ~ ~ ~ ~ ~ # ~ ~ ~ ~",
+      "~ ~ K K K K ~ ~ ~ K K K K ~ ~ ~",
+      "~ s I I v K ~ ~ ~ K I I I s ~ ~",
+      "~ s I I v p p ~ ~ w p p I s s ~",
+      "~ f s v p p w = c = w p p s s ~",
+      "~ ^ v s p D D = c = D D p s s ~",
+      "~ ^ ^ s p D D = c = D D s s s ~",
+      "~ ^ ^ s s D D = c = D D s s s ~",
+      "~ ^ ^ = = = = = c = P P s s s ~",
+      "~ ^ ^ c c c c c c = P P s s s ~",
+      "~ ~ ^ = = = = = = = r s s s ~ ~",
+      "~ ~ f r r r r r r r r s s ~ ~ ~",
+      "~ ~ B B B B B B B B B m ~ ~ ~ ~"] },
+    B: { note: "Sketch B: hub, one hill, loop and spokes. Two islands lie to the west, one to the east. One # per link.", rows: [
+      "~ ~ ~ B B B B B B B B m ~ m m ~ ~ ~",
+      "~ ~ s r r r r r r r r r m m s ~ ~ ~",
+      "~ K I s s r r P P r r s s s s s ~ ~",
+      "# K I I p = = = = = = = s s s s ~ ~",
+      "~ K K I p = D D D D D = s s s s ~ ~",
+      "~ ~ ~ ~ w w D D D D D = = = = = = #",
+      "~ ~ ~ ~ c c c D D D D = s s s s ~ ~",
+      "# K K v p = c D D D D = s s s s ~ ~",
+      "~ K I v p = c = = = = = s s s s ~ ~",
+      "~ I I v p p c P s s s = = = A A ~ ~",
+      "~ ~ I v s s c s s s s s s A A A ~ ~",
+      "~ ~ ~ v v s c ^ ^ s s s s A A A ~ ~",
+      "~ ~ ~ ~ v ^ ^ ^ ^ f s s s s ~ ~ ~ ~",
+      "~ ~ ~ ~ ~ ~ ^ ^ f ~ ~ ~ ~ ~ ~ ~ ~ ~"] }
+  };
+  var Z = {
+    D: ["Downtown", "#8e5ea2", "Middle of the island. 1 to 1.6 km across on the hub, 0.7 to 1.1 km elsewhere.", "About 5% of land", "Irregular grid with diagonal avenues", "15 to 60 on the hub, up to ~30 elsewhere. One landmark tower"],
+    w: ["Old waterfront", "#d98c5f", "Along the harbour bay, on the side nearest downtown.", "2 to 3%", "Short organic streets, quays", "3 to 8 storeys"],
+    r: ["Rich side", "#e0b95a", "Toward the leisure coast or the hills, on higher ground.", "5 to 10%", "Regular grid, wide avenues", "4 to 10 storeys"],
+    p: ["Poor side", "#b3573b", "Toward the port, on low ground.", "6 to 12%", "Tight grid, many alleys", "3 to 6 storeys"],
+    s: ["Suburbs", "#8fb86a", "Out to the outer edge, between the other zones.", "18 to 41%", "Curving streets, crescents, cul-de-sacs", "1 to 2 storeys"],
+    P: ["Parks", "#4f9d5b", "One central park beside downtown, linear parks on river and coast, small parks.", "4 to 8%", "Paths, ponds, ramps", "none"],
+    I: ["Industry", "#8a8a8a", "The working coast, around the sheltered bay, on flat low ground.", "10 to 14% with the port", "Huge lots, yards, rail spurs, lanes", "1 to 3 storeys, big footprints"],
+    K: ["Port and quays", "#5f6f8f", "A flat strip 100 to 300 m deep along the bay. 3 to 6 comb piers.", "Part of industry and port", "Quays and yards", "1 to 3 storeys"],
+    B: ["Beach, leisure coast", "#f2dfa0", "The most open coast. A beach 1 to 2 km long, on the hub 1.5 to 3 km.", "5 to 7% with marina", "Beach road, pier, marina", "2 to 6 storeys"],
+    m: ["Marina and canal pocket", "#5fbfc9", "On the leisure coast: 3 to 8 small islets with jetties, channels 30 to 60 m wide.", "Part of the leisure coast", "Footbridges and low road bridges", "Low"],
+    A: ["Airport (hub only)", "#c7c7d9", "A flat coastal corner or peninsula, away from the hills and downtown. 1.2 to 1.7 km long.", "About 5% of the hub", "Fenced, one access road", "1 to 3 storeys"],
+    "^": ["Hills and countryside", "#9b7b5a", "Random per island, at an outer edge. Never downtown. On the hub: at most one hilly side.", "0 to 45%", "Winding roads, dirt tracks", "1 to 2 storeys: villas, farms"],
+    f: ["Forest", "#2f6b3c", "Part of the hills and countryside.", "Part of countryside", "Dirt tracks", "none"],
+    c: ["River", "#3f8fd0", "One boatable river, 60 to 120 m wide, within 500 m of downtown, out at the head of the bay.", "A line", "A low bridge where a main road meets it", "none"],
+    v: ["Storm channel", "#a9b4c9", "A dry concrete channel, 40 to 80 m wide, below street level. Cars can drive in it to lose police.", "A line", "Ramps in and out every 600 to 900 m", "none"],
+    "=": ["Highway", "#444444", "Drawn from one of 5 skeletons. The sketch leaves some links out.", "A line", "22 to 25 m wide. Raised over the inner city", "none"],
+    "#": ["Bridge to the next island", "#1b1b1b", "Two crossings per hub link: a suspension bridge plus a lift bridge or a tunnel. One # per link here.", "Points", "Police block from heat 3", "none"],
+    "~": ["Sea and bay", "#3c6c8f", "Open water. The harbour bay cuts in on the working side.", "none", "Boats go anywhere", "none"]
+  };
+  var NS = "http://www.w3.org/2000/svg", CS = 20;
+  var svg = document.getElementById("isle"), key = document.getElementById("key"), info = document.getElementById("zinfo"), skinfo = document.getElementById("skinfo");
+  var order = ["D", "w", "r", "p", "s", "P", "I", "K", "B", "m", "A", "^", "c", "v", "=", "#", "~"];
+  var sel = null, cells = [], chips = {}, cur = "A";
+  function draw(k) {
+    cur = k; sel = null;
+    while (svg.firstChild) svg.removeChild(svg.firstChild);
+    cells = [];
+    var rows = SK[k].rows.map(function (r) { return r.split(/\s+/); });
+    var w = Math.max.apply(null, rows.map(function (r) { return r.length; }));
+    svg.setAttribute("viewBox", "0 0 " + (w * CS) + " " + (rows.length * CS));
+    svg.classList.remove("sel");
+    rows.forEach(function (row, y) {
+      row.forEach(function (ch, x) {
+        var z = Z[ch]; if (!z) return;
+        var r = document.createElementNS(NS, "rect");
+        r.setAttribute("x", x * CS); r.setAttribute("y", y * CS); r.setAttribute("width", CS); r.setAttribute("height", CS);
+        r.setAttribute("class", "cell"); r.setAttribute("fill", z[1]); r.setAttribute("data-z", ch);
+        svg.appendChild(r); cells.push(r);
+      });
+    });
+    skinfo.textContent = SK[k].note;
+    pick(null);
+  }
+  order.forEach(function (ch) {
+    var b = document.createElement("button");
+    b.type = "button"; b.className = "chip"; b.setAttribute("aria-pressed", "false");
+    b.innerHTML = '<span class="sw" style="background:' + Z[ch][1] + '"></span>' + Z[ch][0];
+    b.addEventListener("click", function () { pick(sel === ch ? null : ch); });
+    key.appendChild(b); chips[ch] = b;
+  });
+  svg.addEventListener("click", function (e) {
+    var z = e.target.getAttribute && e.target.getAttribute("data-z");
+    if (z) pick(sel === z ? null : z);
+  });
+  function pick(ch) {
+    sel = ch;
+    svg.classList.toggle("sel", !!ch);
+    cells.forEach(function (c) { c.classList.toggle("hit", c.getAttribute("data-z") === ch); });
+    order.forEach(function (k) { chips[k].setAttribute("aria-pressed", k === ch ? "true" : "false"); });
+    if (!ch) { info.innerHTML = "<h3>Pick a zone</h3><p>Tap a key button or a spot on the map. The facts show here.</p>"; return; }
+    var z = Z[ch];
+    info.innerHTML = "<h3>" + z[0] + "</h3><div class='kv' style='margin:0'>" +
+      "<div><dt>Where</dt><dd>" + z[2] + "</dd></div>" +
+      "<div><dt>Share</dt><dd>" + z[3] + "</dd></div>" +
+      "<div><dt>Streets</dt><dd>" + z[4] + "</dd></div>" +
+      "<div><dt>Height</dt><dd>" + z[5] + "</dd></div></div>";
+  }
+  var tabBtns = document.querySelectorAll("[data-sk]");
+  tabBtns.forEach(function (b) {
+    b.addEventListener("click", function () {
+      tabBtns.forEach(function (o) { var on = o === b; o.classList.toggle("on", on); o.setAttribute("aria-selected", on ? "true" : "false"); });
+      draw(b.getAttribute("data-sk"));
+    });
+  });
+  draw("A");
+
+  // Share of land explorer
+  var LV = ["None", "One hill", "Hill wedge", "Mostly hilly", "Mostly rural"];
+  var NAMES = ["Downtown", "Old waterfront", "Rich side", "Poor side", "Suburbs", "Parks", "Industry and port", "Leisure coast", "Hills and countryside", "Airport"];
+  var NORMAL = [[5,5,5,5,5],[3,3,3,2,2],[10,9,8,6,5],[12,11,10,8,6],[41,38,36,25,18],[8,8,7,5,4],[14,14,13,11,10],[7,7,6,5,5],[0,5,12,33,45],[0,0,0,0,0]];
+  var HUB = [[5,5,5],[3,3,3],[10,9,8],[12,11,10],[37,34,32],[8,8,7],[13,13,12],[7,7,6],[0,5,12],[5,5,5]];
+  var it = document.getElementById("itype"), hl = document.getElementById("hill"), box = document.getElementById("shares"), tot = document.getElementById("sharetot");
+  function fillHill() {
+    var n = it.value === "n" ? 5 : 3, keep = Math.min(hl.selectedIndex < 0 ? 0 : hl.selectedIndex, n - 1);
+    hl.innerHTML = "";
+    for (let i = 0; i < n; i++) { const o = document.createElement("option"); o.value = i; o.textContent = LV[i]; hl.appendChild(o); }
+    hl.selectedIndex = keep;
+  }
+  function shares() {
+    var T = it.value === "n" ? NORMAL : HUB, c = +hl.value, sum = 0, h = "";
+    T.forEach(function (row, i) {
+      var v = row[c]; sum += v;
+      if (it.value === "n" && i === 9) return;
+      h += '<div class="bar"><div class="lab"><b>' + NAMES[i] + "</b><span>" + v + '%</span></div><div class="track"><div class="fill" style="width:' + (v * 2) + '%"></div></div></div>';
+    });
+    box.innerHTML = h;
+    tot.textContent = "Total: " + sum + "%. Bars are drawn at double scale so small shares stay visible.";
+  }
+  it.addEventListener("input", function () { fillHill(); shares(); });
+  hl.addEventListener("input", shares);
+  fillHill(); shares();
+})();
+</script>
+</body>
+</html>

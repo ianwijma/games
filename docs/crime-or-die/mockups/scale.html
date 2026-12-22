@@ -1,0 +1,31 @@
+<!doctype html><meta charset="utf-8"><title>Building scale</title>
+<style>
+  html,body{margin:0;background:#15131c;color:#f4efe6;font-family:'Trebuchet MS','DejaVu Sans',Verdana,sans-serif}
+  h1{margin:0;padding:30px 0 20px;text-align:center;font-size:44px}
+  .grid{display:grid;grid-template-columns:repeat(2,auto);gap:26px 30px;justify-content:center;padding:0 40px 36px}
+  .c{display:flex;flex-direction:column;align-items:center;gap:12px}
+  .ph{border-radius:22px;padding:7px;background:#000;box-shadow:0 0 0 2px #3a3646}
+  .ph>div{border-radius:16px}
+  .l{font-size:25px;font-weight:800;text-align:center}
+  .l b{color:#ffd45e;margin-right:6px}
+</style>
+<body><script src="co.js"></script><script src="town.js"></script>
+<script>
+  // R2 "Dusk shopfronts" at three building scales. ?s=1.5 single, ?s=2&z=1 zoomed out. No s: the sheet.
+  const Q = new URLSearchParams(location.search);
+  const NEAR = (bs) => ({ vb: [-250, -340, 844, 390], town: CO.town, zoom: 1, bs });
+  const ZV = 3.4;
+  const FAR = () => ({ vb: [172 - 422 * ZV, -195 * ZV, 844 * ZV, 390 * ZV], size: [844, 390], town: CO.town, zoom: ZV, bs: 2, nohud: true, top: () => { const v = [172 - 422 * ZV, -195 * ZV]; return '<g transform="translate(' + v[0] + ' ' + v[1] + ') scale(' + ZV + ') translate(' + -v[0] + ' ' + -v[1] + ')">' + CO.hud(v[0], v[1], 844) + '</g>'; } });
+  if (Q.get('s')) {
+    document.body.appendChild(CO.view('r2', Q.get('z') ? FAR() : NEAR(+Q.get('s')), 844, 390));
+  } else {
+    document.body.insertAdjacentHTML('beforeend', '<h1>Question 23 of 23: Building scale</h1><div class="grid" id="g"></div>');
+    const s = 0.75;
+    [['S1', '1.5x', NEAR(1.5)], ['S2', '2x', NEAR(2)], ['S3', '3x', NEAR(3)], ['S2 zoomed out', '', FAR()]].forEach((k) => {
+      const c = document.createElement('div'); c.className = 'c';
+      const p = document.createElement('div'); p.className = 'ph'; p.appendChild(CO.view('r2', k[2], Math.round(844 * s), Math.round(390 * s)));
+      const l = document.createElement('div'); l.className = 'l'; l.innerHTML = k[1] ? '<b>' + k[0] + ':</b>' + k[1] : '<b>' + k[0] + '</b>';
+      c.appendChild(p); c.appendChild(l); document.getElementById('g').appendChild(c);
+    });
+  }
+</script></body>

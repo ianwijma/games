@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Screens | Crime or Die</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script src="app.js"></script>
+</head>
+<body data-page="screens">
+<main>
+  <h1>Screens</h1>
+  <p class="lede">Controls, HUD and mockups. The pictures are drawings only, not game code. Tap a picture to enlarge it. Where a picture and a decision row differ, the row wins.</p>
+
+  <h2 id="controls">Controls</h2>
+  <p>Every control and what it does for each role. Pick a role. <span class="b b-dec">Decided</span> items show their row number. Everything else is <span class="b b-prop">Proposed</span>.</p>
+  <div class="widget">
+    <label for="role">My role right now</label>
+    <select id="role">
+      <option value="0">On foot</option>
+      <option value="1">Driver of a car or bike</option>
+      <option value="2">Passenger</option>
+      <option value="3">Boat driver</option>
+      <option value="4">Downed or arrested</option>
+    </select>
+    <div class="check"><input id="solo" type="checkbox"><label for="solo" style="margin:0">Solo play (not co-op)</label></div>
+  </div>
+  <h3>Phone</h3>
+  <div class="table-wrap"><table style="min-width:0">
+    <thead><tr><th>Control</th><th>What it does</th></tr></thead>
+    <tbody id="phone"></tbody>
+  </table></div>
+  <h3>Desktop</h3>
+  <div class="table-wrap"><table style="min-width:0">
+    <thead><tr><th>Key</th><th>What it does</th></tr></thead>
+    <tbody id="desk"></tbody>
+  </table></div>
+  <p class="small muted" id="rolenote"></p>
+
+  <h3>The two touch buttons</h3>
+  <div class="cards">
+    <div class="card"><h3>Main button</h3><p>Large. It changes with the situation: shoot, handbrake, pick up, help.</p><span data-d="142,148"></span></div>
+    <div class="card o"><h3>Wheel button</h3><p>Smaller, above or beside the main button. Press and swipe a way. Swipe up opens the weapon wheel.</p><span data-d="142,145"></span></div>
+    <div class="card t"><h3>Small shoot button</h3><p>Only a solo driver has it, beside the main button. Aims the same way. In co-op the driver cannot shoot.</p><span data-d="148,150"></span></div>
+    <div class="card"><h3>Left stick</h3><p>Walk. While driving it sets the direction, and the further you push, the faster you go. There is no Gas button. Pull back from a standstill to reverse.</p><span data-d="13,145,151"></span></div>
+  </div>
+  <div class="kv">
+    <div><dt>How you aim</dt><dd>A setting. The first version has one way: the shoot button is an <b>aim stick</b>. Push to aim, push past the ring to fire. Fists and bat work the same way. Other ways come later as settings: tap or drag, game aims, guns that fire by themselves. <span data-d="147"></span></dd></div>
+    <div><dt>Auto-aim</dt><dd>Stays as light help on a phone (proposed). <span data-d="13"></span></dd></div>
+    <div><dt>Solo driver</dt><dd>Handbrake and shooting cannot be used at the same time. <span data-d="151"></span></dd></div>
+    <div><dt>Steering</dt><dd>A personal setting. Screen-relative: push where the car should go. Car-relative: left and right turn, up and down set the speed. Default screen-relative (proposed). <span data-d="21"></span></dd></div>
+    <div><dt>Only what works</dt><dd>An action shows only when it is possible. <span data-d="105"></span></dd></div>
+  </div>
+  <h3>Shoot or pick up?</h3>
+  <p class="small muted">Both are on the main button. All <span class="b b-prop">Proposed</span>.</p>
+  <ul class="tidy">
+    <li>Tap does what the label says: Pick up, Enter. Hold for Help.</li>
+    <li>Push past the ring always shoots.</li>
+    <li>After a shot, the label stays on Shoot for 1 second.</li>
+    <li>Bag, car and downed friend together: Help first, then Pick up, then Enter.</li>
+  </ul>
+  <div class="kv">
+    <div><dt>Motorbikes</dt><dd>Same controls as a car. (proposed)</dd></div>
+    <div><dt>Boat passenger</dt><dd>Same controls as a car passenger. (proposed)</dd></div>
+    <div><dt>Swimming</dt><dd>The stick or move keys only. No shooting. (proposed)</dd></div>
+    <div><dt>Store hold-up</dt><dd>Aim at the clerk without firing: the hold-up starts. (proposed)</dd></div>
+  </div>
+
+  <h2>HUD</h2>
+  <p>The compact HUD is accepted as drawn. <span data-d="139,144"></span></p>
+  <div class="cards">
+    <div class="card"><h3>Cash</h3><p>Carried and banked / quota in one element.</p></div>
+    <div class="card o"><h3>Health</h3><p>One bar: blue armour over red health. Armour drains first.</p></div>
+    <div class="card t"><h3>Day clock</h3><p>Shaped like a phone. Tap it to open the phone menu.</p></div>
+    <div class="card"><h3>Heat</h3><p>Siren lights (our own symbol), colour-safe.</p></div>
+    <div class="card o"><h3>Weapon and ammo</h3><p>A small box above the main button.</p></div>
+  </div>
+  <div class="kv">
+    <div><dt>Landscape</dt><dd>"Corners": cash top-left, minimap and clock top-right, heat lights under the minimap. <span data-d="72"></span></dd></div>
+    <div><dt>Portrait</dt><dd>"Top band": the same parts in two rows across the top, minimap included. <span data-d="73,144"></span></dd></div>
+    <div><dt>Combo</dt><dd>Shown live with the floating +$. <span data-d="18"></span></dd></div>
+    <div><dt>Phone menu</dt><dd>App tiles: hit list, wanted cars, transit map, team, chat, settings. <span data-d="74,86"></span></dd></div>
+    <div><dt>Minimap</dt><dd>Islands, streets, transit, bridges, safehouses, banking spots, teammates, the search circle. No fog (proposed).</dd></div>
+  </div>
+  <div class="gallery">
+    <figure><img src="img/screen-hud-landscape.webp" alt="Landscape HUD on foot" loading="lazy"><figcaption><b>On foot, landscape.</b> Cash top-left, minimap and clock top-right. <span data-d="72,144"></span></figcaption></figure>
+    <figure class="tall"><img src="img/screen-hud-portrait.webp" alt="Portrait HUD on foot" loading="lazy"><figcaption><b>On foot, portrait.</b> The top band. <span data-d="73,144"></span></figcaption></figure>
+    <figure><img src="img/screen-hud-driving.webp" alt="HUD while driving, solo play" loading="lazy"><figcaption><b>Driving, solo play.</b> Shows the small shoot button beside the main button. In co-op the driver has no Shoot button. <span data-d="148,150"></span></figcaption></figure>
+    <figure><img src="img/screen-weapon-wheel.webp" alt="Weapon wheel open" loading="lazy"><figcaption><b>Weapon wheel.</b> Swipe up on the wheel button, then swipe on to the weapon in one movement. <span data-d="142"></span></figcaption></figure>
+  </div>
+
+  <h2>Phone menu and end screens</h2>
+  <div class="gallery">
+    <figure class="tall"><img src="img/screen-phone.webp" alt="In-game phone menu with app tiles" loading="lazy"><figcaption><b>The in-game phone.</b> Opens from the phone-shaped clock. <span data-d="74,139"></span></figcaption></figure>
+    <figure><img src="img/screen-day-end.webp" alt="Day end screen with graphs" loading="lazy"><figcaption><b>Day end.</b> Banked vs quota, earned per player, heat over time, best moment, "worst" awards. <span data-d="75"></span></figcaption></figure>
+    <figure><img src="img/screen-game-over.webp" alt="Game over splash" loading="lazy"><figcaption><b>Game over.</b> The "LIGHTS OUT" splash. <span data-d="76,94"></span></figcaption></figure>
+  </div>
+  <div class="callout"><p><b>No picture yet for:</b> the lobby, the morning vote, the night shop, and downed and arrested.</p></div>
+
+  <h2>The look</h2>
+  <p>"R2: Dusk shopfronts": a gritty pixel city with lit shopfronts, neon doors and pools of light. These two pictures still show the accepted look. Their small cash display and clock are early ones. <span data-d="11,29"></span></p>
+  <div class="gallery">
+    <figure><img src="img/town-r2-landscape.webp" alt="Dusk shopfronts mockup, landscape phone view" loading="lazy"><figcaption>Dusk shopfronts, landscape. On foot, one building front about fills the screen.</figcaption></figure>
+    <figure><img src="img/town-r2-zoomed-out.webp" alt="Dusk shopfronts mockup zoomed out while driving" loading="lazy"><figcaption>Zoomed out. When you drive fast the camera shows a few streets around you. <span data-d="12"></span></figcaption></figure>
+  </div>
+  <h3>Building scale</h3>
+  <p>Buildings are 3x the R2 lot size. Player, car and tram keep their size. "3x" compares with our own R2 picture, not with GTA. The R2 pictures above show the lot size before this decision. <span data-d="35"></span></p>
+  <figure><img src="img/scale-s3.webp" alt="Building scale mockup at 3 times the lot size" loading="lazy"><figcaption>Building scale at 3x.</figcaption></figure>
+
+  <h2>Sound, hints and access</h2>
+  <div class="kv">
+    <div><dt>Audio</dt><dd>Sound effects and a car radio of a few original looping tunes. Quiet ambience on foot. <span data-d="77"></span></dd></div>
+    <div><dt>Hints</dt><dd>Day-1 context hints. Off from day 2. <span data-d="78"></span></dd></div>
+    <div><dt>Access</dt><dd>Reduce flashes. Screen shake off. Colour-safe heat lights. Text size. Haptics toggle. <span data-d="79"></span></dd></div>
+    <div><dt>Cheat menu</dt><dd>Test builds only. <span data-d="84"></span></dd></div>
+  </div>
+
+  <details class="fold"><summary><span class="sumtxt">Older mockups (history, not the chosen style)</span></summary>
+    <div class="body">
+      <p>Round 1 tried four looks: sunny poster, neon night, pixel grit and toy diorama. The owner chose gritty pixel art (decision 11), and the town round chose R2 (decision 29). The repo keeps these in <code>docs/crime-or-die/mockups/</code>. Map pictures are on the <a href="map.html">Map page</a>.</p>
+    </div></details>
+</main>
+<script>
+(function () {
+  // Each cell: [text, ...]. A number in brackets is a decision row. "(p)" means proposed.
+  var ROLES = ["on foot", "a driver", "a passenger", "a boat driver", "downed or arrested"];
+  var PHONE = [
+    ["Left stick", ["Walk (13). Push to the edge: sprint (p)", "Direction. Push further to go faster (145). From a standstill, pull back to reverse (151)", "Nothing (p)", "Same as a car (p)", "Nothing (p)"]],
+    ["Main button", ["Shoot, punch or swing. Beside something: Pick up, Help (142), Enter (p)", "Handbrake (148)", "Shoot (148)", "Hard brake (p)", "Nothing (p)"]],
+    ["Small shoot button", ["Not shown", "Shoot. Solo play only (150)", "Not shown", "Shoot. Solo play only (p)", "Not shown"]],
+    ["Swipe up on the wheel", ["Weapon wheel (142)", "Weapon wheel (145)", "Weapon wheel (p)", "Weapon wheel (p)", "Nothing (p)"]],
+    ["Swipe left on the wheel", ["Hand over (p)", "Exit (145)", "Exit (p)", "Exit, ashore or into the water (p)", "Nothing (p)"]],
+    ["Swipe right on the wheel", ["Last weapon (p)", "Nitro (148)", "Last weapon (p)", "Nothing (p)", "Nothing (p)"]],
+    ["Swipe down on the wheel", ["Nothing (p)", "Horn (151)", "Hand over (p)", "Horn (p)", "Give up (p)"]],
+    ["Tap the clock", ["Phone menu (139)", "Phone menu (139)", "Phone menu (139)", "Phone menu (139)", "Phone menu (139)"]]
+  ];
+  var DESK = [
+    ["WASD or arrows", ["Move (84)", "Drive (84)", "Nothing (p)", "Drive (p)", "Nothing (p)"]],
+    ["Mouse and click", ["Aim and shoot (84)", "Aim and shoot. Solo play only (150)", "Aim and shoot (84, 146)", "Aim and shoot. Solo play only (p)", "Nothing (p)"]],
+    ["Space", ["Nothing (p)", "Handbrake, the brake of (84)", "Nothing (p)", "Hard brake (p)", "Nothing (p)"]],
+    ["E", ["Enter (84). Also Pick up, hold for Help (p)", "Exit (p)", "Exit (p)", "Exit (p)", "Nothing (p)"]],
+    ["Shift", ["Sprint (p)", "Nitro (p)", "Nothing (p)", "Nothing (p)", "Nothing (p)"]],
+    ["1 to 8, or mouse wheel", ["Pick a weapon (p)", "Pick a weapon (p)", "Pick a weapon (p)", "Pick a weapon (p)", "Nothing (p)"]],
+    ["Q", ["Last weapon (p)", "Last weapon (p)", "Last weapon (p)", "Last weapon (p)", "Nothing (p)"]],
+    ["F", ["Hand over (p)", "No hand over from the car: get out first (151)", "Hand over (p)", "No hand over from the boat: get out first (p)", "Nothing (p)"]],
+    ["H", ["Nothing (p)", "Horn (p)", "Nothing (p)", "Horn (p)", "Nothing (p)"]],
+    ["Hold X", ["Nothing (p)", "Nothing (p)", "Nothing (p)", "Nothing (p)", "Give up (p)"]],
+    ["Tab", ["Phone menu (p)", "Phone menu (p)", "Phone menu (p)", "Phone menu (p)", "Phone menu (p)"]]
+  ];
+  function fmt(t) {
+    return t.replace(/\(p\)/g, '<span class="b b-prop">proposed</span>')
+      .replace(/\((\d+(?:, \d+)*)\)/g, function (m, n) {
+        return '<span class="refs">' + n.split(", ").map(function (x) { return '<a href="decisions.html#d' + x + '">' + x + "</a>"; }).join(", ") + "</span>";
+      });
+  }
+  var role = document.getElementById("role"), solo = document.getElementById("solo");
+  function fill(id, data) {
+    var r = +role.value, h = "";
+    data.forEach(function (row) {
+      var t = row[1][r];
+      if (/^(Not shown|Nothing)/.test(t)) return;
+      if (/Solo play only/.test(t) && !solo.checked && (r === 1 || r === 3)) t = (row[0] === "Small shoot button" ? "Not shown in co-op " : "No shooting in co-op ") + (r === 3 ? "(p)" : "(150)");
+      h += "<tr><td><b>" + row[0] + "</b></td><td>" + fmt(t) + "</td></tr>";
+    });
+    document.getElementById(id).innerHTML = h || "<tr><td colspan='2'>Nothing</td></tr>";
+  }
+  function go() {
+    fill("phone", PHONE); fill("desk", DESK);
+    var r = +role.value, n = "Showing controls for " + ROLES[r] + (solo.checked ? ", solo play" : ", co-op") + ". Controls that do nothing for this role are left out.";
+    if (r === 1 && !solo.checked) n += " In co-op the driver cannot shoot (row 150).";
+    document.getElementById("rolenote").textContent = n;
+  }
+  role.addEventListener("input", go); solo.addEventListener("input", go); go();
+})();
+</script>
+</body>
+</html>

@@ -24,6 +24,7 @@ boundaries already allow it, nothing is built. **later** = needs new design.
 | 10  | Classic two-player abstract (tic-tac-toe, connect-four style)                    | Turn-based, 2 players                                                        | The smallest possible game. It is the template agents copy.                                                                        |
 | 11  | **Boxed In** (`games/boxed-in`, built, see [boxed-in-plan.md](boxed-in-plan.md)) | Real-time, 2-20 friends, canvas, phone and desktop                           | Shared snapshots under the relay's rate limit, bounded replay from periodic saves, recovery from a silent host                     |
 | 12  | **Mine or Die** (planned, see [mine-or-die/README.md](mine-or-die/README.md))    | Real-time, co-op, 1-20 friends, isometric canvas, sessions resumed over days | Save and resume on the owner's device, a host pinned to the owner, a world streamed chunk by chunk, updates only for nearby chunks |
+| 13  | **Crime or Die** (design, see [crime-or-die/README.md](crime-or-die/README.md))  | Real-time, co-op, 1-8 friends, top-down pixel city, runs resumed at night    | Many fast vehicles and people in sync, a host pinned to the owner, save only at night (decisions 17, 19)                           |
 
 ## What that demands from the core
 
