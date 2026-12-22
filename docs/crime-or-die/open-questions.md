@@ -6,7 +6,7 @@ removed from this file.
 
 GAME = about this game. CORE = about the shared libraries.
 
-The next new question is number 130. Design draft: [README.md](README.md).
+The next new question is number 131. Design draft: [README.md](README.md).
 
 ## Open
 
@@ -18,9 +18,8 @@ None right now.
 
 Questions the lead has answered. Each needs a yes from the owner.
 
-| #   | Type | Question | Proposed | Why |
-| --- | ---- | -------- | -------- | --- |
-| 129 | GAME | Four control details for driving on a phone | Horn on swipe down. From standstill, pull the stick back to reverse. A driver gets out to hand over the bag. Handbrake and shooting at the same time is not possible. | No row covers them, and the driver has no free swipe left. |
+None right now. The owner is reading the design before calling it ready
+(question 130).
 
 ## Watch in the playtest
 

@@ -18,7 +18,7 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 
 | State                      | What                                                                                              |
 | -------------------------- | ------------------------------------------------------------------------------------------------- |
-| Decided (rows 1 to 149)    | Loop, quota, cash and banking, police, death and arrest, vehicles, weapons, shop, settings, controls, HUD, day end, game over, audio, and the main map rules. |
+| Decided (rows 1 to 151)    | Loop, quota, cash and banking, police, death and arrest, vehicles, weapons, shop, settings, controls, HUD, day end, game over, audio, and the main map rules. |
 | Open owner questions       | None. Small gaps with a proposed answer are in [Open points](#open-points).                       |
 | Waits for playtest numbers | Exact timings, respawn spots, item and target prices (row 96). Every map range in [map.md](map.md). |
 | Next                       | The map generator prototype with a simple explorer (row 85), **only when the owner says go**.     |
@@ -277,7 +277,7 @@ Heat has five levels, shown as colour-safe siren lights (row 79; the symbol is p
 | ---------- | --------------------------------------------------------------------------------------------- |
 | On foot    | Shooting, hold-ups, banking. Slow, with a short sprint (row 39).                              |
 | Cars       | 8 classes: small, sedan, sports, van, truck, police, taxi, bus (row 66). Police: patrol cars only (row 59). |
-| People in a car | Up to 4 (row 67). Everyone can shoot, the driver too (row 146). A passenger can take the wheel when the driver's connection drops (row 135). |
+| People in a car | Up to 4 (row 67). Passengers shoot. The driver only shoots in solo play (row 150). A passenger can take the wheel when the driver's connection drops (row 135). |
 | Motorbikes | Fit between cars; you fly off in a crash (row 135). Fit in alleys (row 143).                  |
 | Boats      | Round the coast, on the river and between islands. One job type needs one (row 133).          |
 | Transit    | Fast travel across the map (rows 8, 86).                                                      |
@@ -447,7 +447,7 @@ A short summary. The full recipe is in [map.md](map.md), the study behind it in
 | Main button   | Large. It changes with the situation (row 142).                                                       |
 | Wheel button  | Smaller, above or beside the main button: press and swipe a way (row 142).                            |
 | Weapon wheel  | Swipe up on the wheel button, then swipe on to the weapon, in one movement (row 142).                 |
-| Small shoot button | Only for the driver, beside the main button (row 148).                                           |
+| Small shoot button | Only for a driver in solo play, beside the main button (rows 148, 150).                          |
 | Only what works | An action shows only when it is possible (row 105).                                                 |
 
 **Shooting** (row 147): the shoot button is an aim stick. Push to aim, push past the ring to fire. Fists and bat work the same way. (proposed)
@@ -456,13 +456,13 @@ What each control does. A dash means nothing.
 
 | Phone       | On foot | Driver | Passenger | Boat driver | Downed or arrested |
 | ----------- | ------- | ------ | --------- | ----------- | ------------------ |
-| Stick       | Walk (row 13). Push to the edge: sprint (proposed) | Direction; push further to go faster (row 145) | - (proposed) | Same as a car (proposed) | - (proposed) |
+| Stick       | Walk (row 13). Push to the edge: sprint (proposed) | Direction; push further to go faster (row 145). From standstill, pull back to reverse (row 151) | - (proposed) | Same as a car (proposed) | - (proposed) |
 | Main button | Shoot, punch or swing. Beside something: Pick up, Help (row 142), Enter (proposed) | Handbrake (row 148) | Shoot (row 148) | Hard brake (proposed) | - (proposed) |
-| Small shoot button | - | Shoot (row 148) | - | Shoot (proposed) | - |
+| Small shoot button | - | Shoot, solo play only (row 150) | - | Shoot, solo play only (proposed) | - |
 | Swipe up    | Weapon wheel (row 142) | Weapon wheel (row 145) | Weapon wheel (proposed) | Weapon wheel (proposed) | - (proposed) |
 | Swipe left  | Hand over (proposed) | Exit (row 145) | Exit (proposed) | Exit, ashore or into the water (proposed) | - (proposed) |
 | Swipe right | Last weapon (proposed) | Nitro (row 148) | Last weapon (proposed) | - (proposed) | - (proposed) |
-| Swipe down  | - (proposed) | Horn (proposed) | Hand over (proposed) | Horn (proposed) | Give up (proposed) |
+| Swipe down  | - (proposed) | Horn (row 151) | Hand over (proposed) | Horn (proposed) | Give up (proposed) |
 | Tap the clock | Phone menu (row 139) | Phone menu (row 139) | Phone menu (row 139) | Phone menu (row 139) | Phone menu (row 139) |
 
 **Shoot or pick up?** Both are on the main button. (all proposed)
@@ -477,13 +477,13 @@ What each control does. A dash means nothing.
 | Action      | On foot | Driver | Passenger | Boat driver | Downed or arrested |
 | ----------- | ------- | ------ | --------- | ----------- | ------------------ |
 | Move        | WASD or arrows (row 84) | WASD or arrows (row 84) | - (proposed) | WASD or arrows (proposed) | - (proposed) |
-| Aim and shoot | Mouse, click (row 84) | Mouse, click (rows 84, 146) | Mouse, click (rows 84, 146) | Mouse, click (proposed) | - (proposed) |
+| Aim and shoot | Mouse, click (row 84) | Mouse, click, solo play only (row 150) | Mouse, click (rows 84, 146) | Mouse, click, solo play only (proposed) | - (proposed) |
 | Space       | - (proposed) | Handbrake (row 84: brake) | - (proposed) | Hard brake (proposed) | - (proposed) |
 | E           | Enter (row 84). Also Pick up, and hold for Help (proposed) | Exit (proposed) | Exit (proposed) | Exit (proposed) | - (proposed) |
 | Shift       | Sprint (proposed) | Nitro (proposed) | - (proposed) | - (proposed) | - (proposed) |
 | 1 to 8, or mouse wheel | Pick a weapon (proposed) | Pick a weapon (proposed) | Pick a weapon (proposed) | Pick a weapon (proposed) | - (proposed) |
 | Q           | Last weapon (proposed) | Last weapon (proposed) | Last weapon (proposed) | Last weapon (proposed) | - (proposed) |
-| F           | Hand over (proposed) | Hand over (proposed) | Hand over (proposed) | Hand over (proposed) | - (proposed) |
+| F           | Hand over (proposed) | - Get out first (row 151) | Hand over (proposed) | - Get out first (proposed) | - (proposed) |
 | H           | - (proposed) | Horn (proposed) | - (proposed) | Horn (proposed) | - (proposed) |
 | Hold X      | - (proposed) | - (proposed) | - (proposed) | - (proposed) | Give up (proposed) |
 | Tab         | Phone menu (proposed) | Phone menu (proposed) | Phone menu (proposed) | Phone menu (proposed) | Phone menu (proposed) |
@@ -521,8 +521,9 @@ Other screens: [Lobby](#lobby-and-settings), [Day end](#day-end), [Night shop](#
 
 Mockups:
 
-- Current: [phone](mockups/screen-phone.webp), [day end](mockups/screen-day-end.webp), [game over](mockups/screen-game-over.webp).
-- Old, before the compact HUD and the new buttons: [HUD landscape](mockups/screen-hud-landscape.webp), [HUD portrait](mockups/screen-hud-portrait.webp).
+- On foot: [landscape](mockups/screen-hud-landscape.webp), [portrait](mockups/screen-hud-portrait.webp), [weapon wheel](mockups/screen-weapon-wheel.webp).
+- Driving: [solo play](mockups/screen-hud-driving.webp). In co-op the driver has no Shoot button (row 150).
+- Menus: [phone](mockups/screen-phone.webp), [day end](mockups/screen-day-end.webp), [game over](mockups/screen-game-over.webp).
 - No picture yet: lobby, morning vote, night shop, downed and arrested.
 
 ## Audio, onboarding, accessibility
@@ -547,7 +548,7 @@ Mechanics from modern open-world crime games, reworked into our own identity. No
 | Revive a downed partner  | About 45 s to save them and their cash.                                              | v1 (rows 23, 127)     |
 | In-game phone            | The menu is a phone, opened from the clock.                                          | v1 (rows 74, 139)     |
 | Stunt jumps              | Ramps and a small airtime bonus in the combo.                                        | v1 (rows 38, 41, 81)  |
-| Duo play                 | Up to 4 per car: one drives, everyone can shoot.                                     | v1 (rows 67, 146)     |
+| Duo play                 | Up to 4 per car: one drives, the passengers shoot.                                   | v1 (rows 67, 150)     |
 | Daily twists             | For example a runaway truck or a street party.                                       | later (row 125)       |
 | Crew roles               | Driver, Gunner, Wrecker, Thief, each with a perk and a special. (details proposed)   | later (row 26)        |
 | Fame meter               | Bystanders film chaos; clout multiplies cash. (details proposed)                     | later (row 26)        |
@@ -574,9 +575,6 @@ No owner question is open now. These small gaps have no row yet; the advice is n
 
 | Topic                | What is missing                                                                          | Advice (proposed)                      |
 | -------------------- | ---------------------------------------------------------------------------------------- | -------------------------------------- |
-| Reverse on a phone   | With screen-relative steering, pulling back turns the car around (row 145). Stuck against a wall, you cannot back out | From a standstill, pull back to reverse |
-| Handbrake and shoot  | On a phone, one thumb does both, so the driver cannot do them together (row 148)          | Accept it                              |
-| Driver hands over cash | On a phone, all four swipes are taken while driving                                     | Get out first                          |
 | Car-relative on a phone | Row 21 names gas and brake; row 145 has no Gas button                                  | Up and down on the stick set the speed |
 | Crew job             | What you do in it, and how much it pays (row 127)                                         | Decide before the first playtest       |
 | Quota growth setting | Is it locked for the run (row 115)?                                                       | Yes, like difficulty                   |
