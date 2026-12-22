@@ -5,9 +5,9 @@ import {
   MAP_SETTINGS,
   PRESETS,
   type Preset,
+  type Settings,
   tidy,
 } from "../map/index";
-import type { Settings } from "../map/index";
 
 const KEY = "crime-or-die-presets";
 const KIND = "crime-or-die-preset";
