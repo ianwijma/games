@@ -13,6 +13,12 @@ export interface WorldView {
   seed: number;
   settings: WorldSettings;
   chunks: Record<string, ChunkDelta>;
+  /**
+   * A page's view of the world (2C): where a body cannot stand, read from the chunks the page has
+   * installed (a tile in a chunk that has not arrived is smog and walkable). Absent on the host,
+   * which reads the terrain, the changes and the buildings itself.
+   */
+  blockedAt?: (x: number, y: number) => boolean;
 }
 
 /** One tile as it is now. */
@@ -135,14 +141,22 @@ export function defaultOre(world: WorldView, x: number, y: number): ItemId | nul
   return best ? best.item : null;
 }
 
+/**
+ * Whether a player can stand on a tile, from what is on it: ground, no tree, no building that
+ * blocks (mine, arm), not the pit. Pure: the host's tick (`isBlocked`) and the chunk payload's
+ * blocked tiles both use it, so a page predicts what the host does.
+ */
+export function walkable(tile: WorldTile, building: Building | undefined, pit: boolean): boolean {
+  if (pit) return false;
+  if (tile.ground !== GROUND || tile.tree) return false;
+  return building === undefined || !KINDS[building.kind].blocks;
+}
+
 /** True where a player cannot stand: water, mountain, a tree, a building that blocks (mine, arm), the pit, or off the map. */
 export function isBlocked(world: WorldView, x: number, y: number): boolean {
   if (!inMap(world, x, y)) return true;
-  if (isPit(world, x, y)) return true;
-  const t = tileAt(world, x, y);
-  if (t.ground !== GROUND || t.tree) return true;
-  const b = buildingAt(world, x, y);
-  return b !== undefined && KINDS[b.kind].blocks;
+  if (world.blockedAt) return world.blockedAt(x, y);
+  return !walkable(tileAt(world, x, y), buildingAt(world, x, y), isPit(world, x, y));
 }
 
 /** The round's changes to a chunk, made when there are none yet. */

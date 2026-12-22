@@ -7,6 +7,8 @@
 import { createRandom } from "@games/game";
 import { defineRealtimeGame } from "@games/realtime";
 import { applyAction } from "./act";
+import { type AreaCache, applyArea, areaNews, createAreaCache, resetArea } from "./area/guest";
+import { area, areaAck, areaReset } from "./area/host";
 import { normaliseConfig, parseAction, parseControls, validConfig } from "./parse";
 import { saves } from "./saves";
 import { admitReason, joinPlayer, leavePlayer } from "./seats";
@@ -28,8 +30,7 @@ import {
 } from "./types";
 import { createWorld, newWorldData } from "./worldstate";
 
-/** The guest's area cache. A stub until the area is built (the next step of 2C): it holds nothing. */
-export type AreaCache = Record<string, never>;
+export type { AreaCache };
 
 export const game = defineRealtimeGame<
   Head,
@@ -97,9 +98,12 @@ export const game = defineRealtimeGame<
   setup: setupRound,
   createScratch: newScratch,
   tick(state, _scratch, inputs, ctx) {
+    // A chunk is encoded for the area at most once a stamp: every tick and action raises it.
+    ctx.world.area.stamp += 1;
     stepRound(state, ctx.world, inputs, ctx);
   },
   action(state, _scratch, actor, action, ctx) {
+    ctx.world.area.stamp += 1;
     applyAction(state, ctx.world, actor, action, ctx);
   },
   playerJoined(state, _scratch, player, ctx) {
@@ -135,16 +139,17 @@ export const game = defineRealtimeGame<
         }),
       );
     },
-    // Built in the next step: what a seat is sent of the world, and what its cache reports.
-    area: () => [],
-    areaAck: () => {},
-    areaReset: () => {},
+    // What a seat is sent of the world, what its cache reports, and the cache itself (`area/`).
+    area,
+    areaAck,
+    areaReset,
     ...saves,
     cache: {
-      create: () => ({}),
-      apply: () => false,
-      reset: () => {},
-      news: () => ({}),
+      create: createAreaCache,
+      apply: applyArea,
+      reset: resetArea,
+      // The news is plain JSON (`AreaNews`); the core sends it as it is.
+      news: (cache) => areaNews(cache) as never,
     },
   },
 });

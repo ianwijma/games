@@ -38,6 +38,7 @@ export const M = {
   notAPlayer: "That is not a player.",
   notACharacter: "That is not a character.",
   alreadySeated: "That player is already in.",
+  reportNotKept: "That report is not kept.",
 } as const;
 
 /** What the runtime says when a rule threw something that is not a `GameError`. */

@@ -789,6 +789,8 @@ export function migrate(data: Json, from: number, kept?: Record<string, Json>): 
     const match = KEPT_KEY.exec(k);
     if (!match) continue;
     const n = Number(match[1]);
+    // A day that has not ended has no report: `checkKept` refuses it against the state's day.
+    if (n > reportId) continue;
     reports[String(n)] = JSON.stringify(report);
     lowest = lowest === null ? n : Math.min(lowest, n);
   }

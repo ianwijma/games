@@ -130,8 +130,10 @@ export interface GameSaves<State> {
    * Brings `data` of `fromVersion` to the next version, `fromVersion + 1`; `loadSave` calls it for
    * every version from the save's up to the build's (a chain). Absent, or a step that changes
    * nothing: return `data`. Throwing makes the save "incompatible with this game version" (d22).
+   * `kept` is a private copy of the envelope's kept reports (the owner page's host store); a game
+   * that moves them into its data does it in the step that reads them.
    */
-  migrate?(data: Json, fromVersion: number): Json;
+  migrate?(data: Json, fromVersion: number, kept?: Record<string, Json>): Json;
   /**
    * Maps the room's current seats (`current`) onto the saved world; `ctx.mode` says whether this is
    * same-room recovery (`current` from the checkpoint) or a Continue into a new room (`current` is
@@ -377,7 +379,7 @@ export function loadSave<State>(
     let data = structuredClone(envelope.data);
     if (saves.migrate) {
       for (let from = envelope.gameVersion; from < game.version; from++) {
-        data = saves.migrate(data, from);
+        data = saves.migrate(data, from, structuredClone(envelope.kept ?? {}));
         if (!isCleanJson(data)) return fail("incompatible");
       }
     }

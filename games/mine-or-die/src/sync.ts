@@ -1,5 +1,6 @@
 /** Round set-up, the shared snapshot, the events guests apply, and own-movement prediction. */
 import type { Point, RealtimeSetup } from "@games/realtime";
+import { type AreaCache, cacheView, noteCentre } from "./area/guest";
 import { botsOf } from "./bots";
 import { applyAssign, applyLeft, applyPicks, applyWait, charId } from "./characters";
 import { cloneQueue } from "./craft";
@@ -206,11 +207,19 @@ function isWorldView(v: unknown): v is WorldView {
   return typeof v === "object" && v !== null && "seed" in v && "settings" in v && "chunks" in v;
 }
 
+/** The page's area cache (`createAreaCache`), as `predict` is handed it. */
+function isAreaCache(v: unknown): v is AreaCache {
+  return (
+    typeof v === "object" && v !== null && "deltas" in v && (v as AreaCache).chunks instanceof Map
+  );
+}
+
 /**
  * Own movement: from the pose in the snapshot, replay the controls the host has not handled yet.
- * The head holds no terrain changes, so the walk reads the generator's terrain alone, plus what
- * `cache` (the page's area cache of this round) shows as a world: its installed chunks. Smog is
- * walkable. Until the area cache is built a test passes the host's world as the cache.
+ * The head holds no terrain changes, so the walk reads the blocked tiles of the installed chunks of
+ * `cache` (the page's area cache of this round, the owner's page and a guest's alike). A tile in a
+ * chunk that has not arrived is smog and walkable; the host has the real world and the snapshot
+ * corrects a miss. A test may pass a host world instead of a cache.
  */
 export function predictFrom(
   snapshot: Snapshot,
@@ -228,9 +237,16 @@ export function predictFrom(
   // the seats, then the bots, as on the host. Speed and ghost come from this seat's own row.
   const bodies = snapshot.p.map((r) => ({ x: r[0] / POSITION_GRID, y: r[1] / POSITION_GRID }));
   const mode = modeOfRow(row);
-  const world: WorldView = isWorldView(cache)
-    ? cache
-    : { seed: head.seed, settings: head.settings, chunks: NO_CHUNKS };
+  let world: WorldView;
+  if (isAreaCache(cache)) {
+    // The page's own area: installed chunks' blocked tiles; smog is walkable (2C, d81).
+    noteCentre(cache, pose.x, pose.y);
+    world = cacheView(cache, head.seed, head.settings);
+  } else {
+    world = isWorldView(cache)
+      ? cache
+      : { seed: head.seed, settings: head.settings, chunks: NO_CHUNKS };
+  }
   for (const c of controls) pose = moveStep(world, pose, c, bodies, seat, mode);
   return { x: pose.x, y: pose.y };
 }

@@ -170,6 +170,15 @@ export function parseAction(raw: unknown): Action {
       };
     case "goOn":
       return { type: "goOn" };
+    case "openReport":
+      if (raw.id === null) return { type: "openReport", id: null };
+      // Anything that is not a number is a report that is not kept.
+      if (!finite(raw.id)) throw new GameError(M.reportNotKept);
+      return { type: "openReport", id: raw.id };
+    case "openInv":
+      return { type: "openInv", player: playerKey(raw.player) };
+    case "closeInv":
+      return { type: "closeInv" };
     default:
       throw new GameError(M.unknownAction);
   }

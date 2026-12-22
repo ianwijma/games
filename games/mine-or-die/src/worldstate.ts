@@ -4,6 +4,7 @@
  * the rules change it in place through `ctx.world`.
  */
 import type { PlayerId } from "@games/game";
+import { newAreaWorld } from "./area/state";
 import { emptySamples } from "./day";
 import { OVERLAY_TREE, type Tile } from "./gen";
 import { emptyInventory } from "./inventory";
@@ -52,7 +53,7 @@ export function createWorld(data: WorldData): World {
     ...data,
     // Replaced below: it reads the world it belongs to.
     overview: undefined as never,
-    delivery: new Map(),
+    area: newAreaWorld(),
     jsonCalls: 0,
     toJSON() {
       world.jsonCalls++;

@@ -1,5 +1,6 @@
 /** The shapes of Mine or Die's round: state, controls, actions, config, snapshot and events. Plain JSON. */
 import type { PlayerId } from "@games/game";
+import type { AreaWorld } from "./area/state";
 import type { OrePlenty, WorldSettings } from "./gen";
 import type { ItemId, Slot } from "./items";
 import type { Overview } from "./overview/grid";
@@ -298,15 +299,6 @@ export interface Head {
   reportFirst: number;
 }
 
-/** What one seat's report delivery is doing (2C, "Delivery per seat"). A placeholder for the area. */
-export interface SeatDelivery {
-  report: "none" | "want" | "sending" | "done";
-  /** The earlier report being sent, or null. */
-  open: number | null;
-  /** One earlier report waiting, or null. */
-  next: number | null;
-}
-
 /**
  * The world's own data: what a save writes, plain JSON. The host-only `World` is this plus what is
  * rebuilt after a load.
@@ -336,8 +328,8 @@ export interface WorldData {
 export interface World extends WorldData {
   /** Fed by every terrain change and every building added or removed; the grid builds on request. */
   overview: Overview;
-  /** Per seat: what is left to send of the newest report and of earlier ones. Not saved. */
-  delivery: Map<PlayerId, SeatDelivery>;
+  /** What the area delivery keeps: encoded chunks and, per seat, what it holds and is owed. Not saved. */
+  area: AreaWorld;
   /** Times something serialised the live world (a test counts them: it is never done). */
   jsonCalls: number;
   toJSON(): Record<string, never>;
@@ -476,7 +468,15 @@ export type Action =
   /** Owner (2B): a seated player plays another character (null: a new one); the old one is shelved. */
   | { type: "assign"; player: PlayerId; character: string | null }
   /** Owner (2B): a world resumed from the entry screen goes on. */
-  | { type: "goOn" };
+  | { type: "goOn" }
+  /**
+   * An earlier day's report, sent through the area (2C, d154); `id` null: the Reports screen closed.
+   * Refused when the day's report is not kept (a number that is not a whole day counts as not kept).
+   */
+  | { type: "openReport"; id: number | null }
+  /** Another player's inventory is sent while it is open and in reach (2C, d57, d70). */
+  | { type: "openInv"; player: PlayerId }
+  | { type: "closeInv" };
 
 /** Lobby settings. All optional; the lobby `Settings` fills them in. */
 export interface Config {

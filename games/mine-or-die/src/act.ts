@@ -5,6 +5,8 @@
  */
 import { GameError, type PlayerId } from "@games/game";
 import type { ActionContext } from "@games/realtime";
+import { closeInventory, openInventory, seatAreaOf } from "./area/host";
+import { openReport } from "./area/reports";
 import { grab, place, remove, sell, setMineOre } from "./build";
 import { assignCharacter, goOn, pickCharacter } from "./characters";
 import { cloneQueue, maxCraftable } from "./craft";
@@ -200,9 +202,21 @@ const PHASE_TAKES: Record<Phase, readonly Action["type"][]> = {
     "pick",
     "assign",
     "goOn",
+    "openReport",
+    "openInv",
+    "closeInv",
   ],
-  shift: ["continueDay", "setDayLength", "setJoinSettings", "pick", "assign"],
-  over: ["finish"],
+  shift: [
+    "continueDay",
+    "setDayLength",
+    "setJoinSettings",
+    "pick",
+    "assign",
+    "openReport",
+    "openInv",
+    "closeInv",
+  ],
+  over: ["finish", "openReport", "closeInv"],
 };
 
 const OWNER_ONLY: readonly Action["type"][] = [
@@ -222,6 +236,8 @@ const WAITING_TAKES: readonly Action["type"][] = [
   "assign",
   "setJoinSettings",
   "setDayLength",
+  "openReport",
+  "closeInv",
 ];
 
 /** The owner's join settings (2A, d130): how long the room waits for a gone owner, and approval. */
@@ -279,6 +295,15 @@ export function applyAction(
       break;
     case "goOn":
       goOn(state, ctx.emit);
+      break;
+    case "openReport":
+      openReport(state, seatAreaOf(world, actor), action.id);
+      break;
+    case "openInv":
+      openInventory(state, world, actor, action.player);
+      break;
+    case "closeInv":
+      closeInventory(world, actor);
       break;
     case "place":
       place(state, world, actor, p, action);

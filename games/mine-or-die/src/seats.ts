@@ -7,6 +7,7 @@
  */
 import type { PlayerId } from "@games/game";
 import type { RealtimeContext } from "@games/realtime";
+import { forgetSeat } from "./area/host";
 import { applyLeft, charId, headOf, noteCharacter, pickOf, shelve } from "./characters";
 import { pitCentre } from "./gen";
 import { cloneInventory, emptyInventory } from "./inventory";
@@ -125,6 +126,7 @@ export function leavePlayer(
   if (p) p.job = null;
   if (!head.seats.includes(id)) return;
   const voted = head.votes.includes(id);
+  forgetSeat(world, id);
   const ch = shelve(head, world, id);
   if (ch) {
     world.charInv[ch.id] = ch.inv;

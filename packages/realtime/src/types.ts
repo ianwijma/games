@@ -333,7 +333,7 @@ export interface WorldDef<Head, World, Controls, Config, Cache> {
   fromSave(data: Json, ctx: SaveContext): WorldSave<Head>;
   /** The list columns of a save; recomputed on every load. */
   meta(head: Head): SaveMeta;
-  migrate?(data: Json, fromVersion: number): Json;
+  migrate?(data: Json, fromVersion: number, kept?: Record<string, Json>): Json;
   /** Maps the room's current seats onto the saved world (`GameSaves.rejoin`); `current` is the room's head. */
   rejoin?(
     saved: WorldSave<Head>,
@@ -535,7 +535,10 @@ function deriveWorldSaves<Head, World, Controls, Config, Cache>(
     toSave: (state) => state.world,
     fromSave: (data, ctx) => world.fromSave(data, ctx),
     meta: (state) => world.meta(state.head),
-    ...(migrate && { migrate: (data: Json, from: number) => migrate.call(world, data, from) }),
+    ...(migrate && {
+      migrate: (data: Json, from: number, kept?: Record<string, Json>) =>
+        migrate.call(world, data, from, kept),
+    }),
     ...(checkKept && {
       checkKept: (kept: Record<string, Json>, meta: SaveMeta) => checkKept.call(world, kept, meta),
     }),

@@ -1,0 +1,123 @@
+/**
+ * The wire shapes of a seat's area (2C): what the game puts in an area piece's `d`, and how a piece
+ * is measured. Four kinds of item, each one or more pieces sent back to back:
+ *
+ * - `ch`  a chunk version: `{k, key, ver, from?, i, n, p}`. `p` is part of the chunk's content.
+ * - `rep` a day report: `{k, id, i, n, h?, rows}`. `h` (the header) is in piece 0.
+ * - `ov` / `ovd` the overview (`overview/grid.ts`).
+ * - `inv` an inventory: `{k, o?, who, s}`.
+ */
+
+import type { GameSaves } from "@games/game";
+import { relayMessageBytes } from "@games/realtime";
+import type { Slot } from "../items";
+
+export type Json = ReturnType<GameSaves<unknown>["toSave"]>;
+
+/** One chunk's payload, by section. Keys are tile indexes (0..255) as strings; every value is flat. */
+export interface ChunkContent {
+  /** Ore taken from a tile (terrain as it is now, d80). */
+  tk: Record<string, number>;
+  /** A tree cut (0) or planted (1). */
+  tr: Record<string, 0 | 1>;
+  /** A building: `[kind, rot, id, by]`. Its tile is the key. */
+  b: Record<string, [string, number, number, string]>;
+  /** A belt run starting at the key tile: `[length, item (-1 none), items a minute, backed up 0|1]`. */
+  rn: Record<string, [number, number, number, number]>;
+  /** A mine: `[ore kind (0..3), status (0 working, 1 waiting, 2 empty), ore left in tenths (0..10)]`. */
+  mn: Record<string, [number, number, number]>;
+  /** The blocked tiles, 256 bits as 64 hex digits (tile index 0 is the first digit's top bit). */
+  bl: string;
+}
+
+export const SECTIONS = ["tk", "tr", "b", "rn", "mn"] as const;
+export type Section = (typeof SECTIONS)[number];
+
+/** A part of a chunk's content: changes to the sections (`set`, `del`) and, maybe, the new `bl`. */
+export interface ChunkPart {
+  set?: Partial<Record<Section, Record<string, unknown>>>;
+  del?: Partial<Record<Section, string[]>>;
+  bl?: string;
+}
+
+export interface ChunkPiece {
+  k: "ch";
+  key: string;
+  ver: number;
+  /** A diff builds on this version; absent: the full chunk. */
+  from?: number;
+  i: number;
+  n: number;
+  p: ChunkPart;
+}
+
+export interface ReportHeader {
+  day: number;
+  startMoney: number;
+  quota: number;
+  money: number[];
+}
+
+export interface ReportRow {
+  p: string;
+  name: string;
+  from: number;
+  act: number[];
+  walk: number[];
+}
+
+export interface ReportPiece {
+  k: "rep";
+  id: number;
+  i: number;
+  n: number;
+  h?: ReportHeader;
+  rows: ReportRow[];
+}
+
+export interface InventoryPiece {
+  k: "inv";
+  /** True: the receiver's own inventory. */
+  o?: 1;
+  who: string;
+  /** The slots, or null: the opened inventory is closed (out of reach). */
+  s: Slot[] | null;
+}
+
+/** What a guest's cache tells the owner (`WorldCache.news`). */
+export interface AreaNews {
+  /** Chunk versions installed since the last news. */
+  iv?: Record<string, number>;
+  /** Chunks the guest evicted. */
+  drop?: string[];
+  /** Chunks it needs again in full (a diff without its base, a failed assembly). */
+  need?: string[];
+  /** Reports completed since the last news. */
+  rep?: number[];
+  /** The overview version it holds, or null. */
+  ov?: number | null;
+}
+
+/**
+ * An upper bound of what the core measures for a piece: the whole relay message the guest gets,
+ * `{t: "msg", from, ch, d}` with `d` the core's `{k: "ar", r, we, s, q, d: piece}`, in UTF-8,
+ * wrapper and escapes included. The host id is as long as the longest seat id and the counters have
+ * nine digits, so the number is never lower than the core's.
+ */
+export function pieceBytes(host: string, piece: Json): number {
+  return relayMessageBytes(host, {
+    k: "ar",
+    r: 999_999_999,
+    we: 999_999_999,
+    s: 999_999_999,
+    q: 999_999_999,
+    d: piece,
+  } as unknown as Json);
+}
+
+/** The longest id in a list: the id the measure pretends the host has. */
+export function hostIdOf(seats: readonly string[]): string {
+  let longest = "";
+  for (const id of seats) if (id.length > longest.length) longest = id;
+  return longest;
+}

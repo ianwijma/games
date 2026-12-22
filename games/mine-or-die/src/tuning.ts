@@ -85,6 +85,18 @@ export const TUNING = {
   /** The area around a seat (2C, d80, d153): the largest radius in chunks, and the default one. */
   areaMaxRadius: 4,
   areaDefaultRadius: 2,
+  /** Chunks a guest keeps (2C, d87): past this the farthest are dropped. */
+  areaCacheChunks: 200,
+  /** Pieces one chunk version may take (2C, "Chunk payload"). */
+  chunkMaxPieces: 8,
+  /** The least ticks between two sends of another player's open inventory: at most 4 a second. */
+  invMinTicks: 8,
+  /** Versions of a chunk's payload the owner keeps to build a diff from. */
+  chunkHistory: 8,
+  /** Chunk payloads the owner keeps encoded at once (more are dropped, oldest first). */
+  chunkEncodeCache: 4096,
+  /** Save ticks in a row a run's last tile must stand full and still before it counts as backed up. */
+  backedStreak: 3,
   /** The widest view a seat may ask for, tiles, and the range its `vw` and `vh` are clamped to. */
   viewMaxTiles: 96,
   viewFieldMax: 256,
