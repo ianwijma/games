@@ -62,6 +62,13 @@ export interface SeatArea {
   /** The last opened inventory sent, as JSON, and the stamp it went at. */
   openSent: string | null;
   openAt: number;
+  /**
+   * The machine the seat has open (3A). A seat has one thing open: this or `invOpen`, never both.
+   * `mcSent` and `mcAt` are the last slots sent, as JSON, and the tick they went at.
+   */
+  mcOpen: { id: number; x: number; y: number } | null;
+  mcSent: string | null;
+  mcAt: number;
   /** Overview pieces and deltas made for the seat, not yet placed. */
   ovPending: OverviewOut[];
   /** The overview was asked for. */
@@ -122,6 +129,9 @@ export const newSeatArea = (): SeatArea => ({
   ownSent: null,
   openSent: null,
   openAt: 0,
+  mcOpen: null,
+  mcSent: null,
+  mcAt: 0,
   ovPending: [],
   ovAsked: false,
   belts: null,

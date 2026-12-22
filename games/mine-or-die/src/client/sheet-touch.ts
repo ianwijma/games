@@ -9,6 +9,17 @@
 export const HOLD_MS = 450;
 export const HOLD_SLOP = 10;
 
+/**
+ * How many item drags are on (`useSlotDrag`). While one is, the browser must not pan anything: a
+ * pan takes the touch away (`pointercancel`) and the drag is lost. The sheets cancel every touch
+ * move then (`itemDragOn`), whichever finger moves.
+ */
+let itemDrags = 0;
+export function setItemDrag(on: boolean): void {
+  itemDrags = Math.max(0, itemDrags + (on ? 1 : -1));
+}
+export const itemDragOn = (): boolean => itemDrags > 0;
+
 /** A finger must move this far (px) from where it landed before a move is judged at all. */
 export const TOUCH_SLOP = 6;
 

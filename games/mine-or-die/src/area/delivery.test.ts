@@ -18,6 +18,7 @@ import {
   openedInventory,
   overviewGrid,
   ownInventory,
+  wantInventory,
 } from "./guest";
 import { openTable } from "./harness";
 import { area, areaAck, seatAreaOf } from "./host";
@@ -59,7 +60,14 @@ describe("inventories", () => {
     }
     expect(openedInventory(other.cache)).toBeNull();
     // Opened by seat 1 only: it reaches seat 1 and no one else.
+    // A piece for a player the page did not ask for is let go.
+    wantInventory(other.cache, rig.ids[2] as string);
     rig.act(1, { type: "openInv", player: rig.ids[0] as string });
+    other.step();
+    expect(openedInventory(other.cache)).toBeNull();
+    wantInventory(other.cache, rig.ids[0] as string);
+    rig.act(1, { type: "openInv", player: rig.ids[0] as string });
+    rig.run(8);
     other.step();
     const opened = openedInventory(other.cache);
     expect(opened?.who).toBe(rig.ids[0]);

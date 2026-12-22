@@ -18,12 +18,30 @@ import { canEnterKind, enter, frontAtEnd } from "./beltflow";
 import { putInChest } from "./contents";
 import type { ItemId, Slot } from "./items";
 import { inPort, KINDS, outSource, outTile, recordOf, sideTile } from "./kinds";
+import {
+  armWants,
+  machineOf,
+  SLOT_OUT,
+  setSlotCount,
+  slotCount,
+  slotFor,
+  slotItem,
+} from "./machine";
 import { TUNING } from "./tuning";
-import type { ArmState, BeltTile, Building } from "./types";
+import type { ArmState, BeltTile, Building, MachineState } from "./types";
 import { buildingAt, locate, type WorldView } from "./world";
 
-/** One item out of the building covering (x, y), or null. */
-export function takeOne(world: WorldView, x: number, y: number): ItemId | null {
+/**
+ * One item out of the building covering (x, y), or null. `wants` (an arm facing a machine) limits
+ * it to an item the machine takes now: a belt piece gives only its front item, a chest the first
+ * stack that is wanted, a machine its output.
+ */
+export function takeOne(
+  world: WorldView,
+  x: number,
+  y: number,
+  wants?: (item: ItemId) => boolean,
+): ItemId | null {
   const b = buildingAt(world, x, y);
   if (!b) return null;
   const info = KINDS[b.kind];
@@ -34,15 +52,24 @@ export function takeOne(world: WorldView, x: number, y: number): ItemId | null {
     const q = (rec as BeltTile).q;
     if (q.length === 0) return null;
     if (b.kind === "belt" && !frontAtEnd(q)) return null;
+    if (wants && !wants((q[0] as [ItemId, number])[0])) return null;
     return (q.shift() as [ItemId, number])[0];
   }
   if (info.inventory) {
     const slots = rec as Slot[];
-    const at = slots.findIndex((s) => s !== null);
+    const at = slots.findIndex((s) => s !== null && (!wants || wants(s.item)));
     const slot = slots[at];
     if (!slot) return null;
     slots[at] = slot.n > 1 ? { item: slot.item, n: slot.n - 1 } : null;
     return slot.item;
+  }
+  if (info.works) {
+    // Only the output slot: the inputs and the fuel are never taken out by an arm.
+    const m = rec as MachineState;
+    const item = slotItem(b, m, SLOT_OUT);
+    if (item === null || m.out <= 0 || (wants && !wants(item))) return null;
+    m.out -= 1;
+    return item;
   }
   return null;
 }
@@ -73,18 +100,26 @@ export function putOne(
     return "ok";
   }
   if (info.inventory) return putInChest(rec as Slot[], item) ? "ok" : "full";
+  if (info.works) {
+    // The first input or fuel slot that takes it, with room up to a full stack.
+    const m = rec as MachineState;
+    const slot = slotFor(b, m, item);
+    if (slot < 0) return "no";
+    setSlotCount(m, slot, slotCount(m, slot) + 1);
+    return "ok";
+  }
   return "no";
 }
 
 /**
  * True when the building's output tile holds something that could ever take what it puts out: a
- * belt piece through an input side, or a building with an inventory. One derived rule, read the
- * same by the host and the page from the buildings on the map. Buildings without an output of
- * their own (belts, chests) are always valid.
+ * belt piece through an input side, a building with an inventory, or (an arm only) a machine. One
+ * derived rule, read the same by the host and the page from the buildings on the map. Buildings
+ * without an output of their own (belts, chests, machines) are always valid.
  */
 export function outputValid(world: WorldView, b: Building): boolean {
   const info = KINDS[b.kind];
-  if (!info.machine) return true;
+  if (!info.pushes) return true;
   return info.outs.some((_, port) => {
     const to = outTile(b, port);
     const from = outSource(b, port);
@@ -92,6 +127,7 @@ export function outputValid(world: WorldView, b: Building): boolean {
     if (!target) return false;
     const t = KINDS[target.kind];
     if (t.inventory) return true;
+    if (t.works) return b.kind === "arm";
     return t.piece === true && inPort(target, from.x, from.y) >= 0;
   });
 }
@@ -116,6 +152,23 @@ export function armOffer(
   return port < 0 ? null : { target, port };
 }
 
+/**
+ * What an arm facing a machine takes up: only an item the machine takes now (see `armWants`; a belt
+ * piece behind it fills the slots further than a chest or a machine does). Undefined in front of
+ * anything else: the arm then grabs whatever is there, as in 1C.
+ */
+function wantedAhead(
+  world: WorldView,
+  front: { x: number; y: number },
+  back: { x: number; y: number },
+): ((item: ItemId) => boolean) | undefined {
+  const target = buildingAt(world, front.x, front.y);
+  const m = target ? machineOf(world, target) : undefined;
+  if (!target || !m) return undefined;
+  const source = buildingAt(world, back.x, back.y);
+  return armWants(target, m, source !== undefined && KINDS[source.kind].piece === true);
+}
+
 /** One arm's tick. Returns the id of a chest that refused the item, or null. */
 export function stepArm(world: WorldView, b: Building, arm: ArmState): { refused: string | null } {
   const state = world;
@@ -138,7 +191,7 @@ export function stepArm(world: WorldView, b: Building, arm: ArmState): { refused
   }
   if (arm.p === 0) {
     if (arm.i === undefined) {
-      const item = takeOne(state, back.x, back.y);
+      const item = takeOne(state, back.x, back.y, wantedAhead(state, front, back));
       if (item !== null) {
         arm.i = item;
         arm.p = 1;

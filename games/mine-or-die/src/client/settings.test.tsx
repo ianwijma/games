@@ -13,7 +13,7 @@ import { GENERATOR_VERSION } from "../gen";
 import { mineOrDie } from "../module";
 import { SEED_MAX } from "../parse";
 import { saves } from "../saves";
-import type { Config } from "../types";
+import type { Config, SavedLobby } from "../types";
 import { CHAT_THEME } from "./chat-theme";
 import { OWNER_THEME } from "./owner-theme";
 import { drawSeed, parseSeed, Settings } from "./Settings";
@@ -150,8 +150,8 @@ describe("lobby settings: the seed (d160)", () => {
 describe("lobby settings: the rest", () => {
   it("the owner picks ore, difficulty and day length; each goes into the config", () => {
     const { onChange } = mount({ seed: 3, seedTyped: true }, false);
-    // The first select is the map size (2C); ore, difficulty and day length follow.
-    const [, ore, difficulty, minutes] = [
+    // The first select is the map size (2C); ore, difficulty, the price mode (3A) and day length follow.
+    const [, ore, difficulty, , minutes] = [
       ...host.querySelectorAll("select"),
     ] as HTMLSelectElement[];
     const pick = (el: HTMLSelectElement, value: string) =>
@@ -206,11 +206,16 @@ describe("lobby settings: the rest", () => {
   it("the module offers it, and the defaults show", () => {
     expect(mineOrDie.Settings).toBe(Settings);
     mount({ seed: 1, seedTyped: true }, true);
-    const [size, ore, difficulty, minutes] = [
+    const [size, ore, difficulty, prices, minutes] = [
       ...host.querySelectorAll("select"),
     ] as HTMLSelectElement[];
     expect(size?.value).toBe("128");
-    expect([ore?.value, difficulty?.value, minutes?.value]).toEqual(["normal", "normal", "30"]);
+    expect([ore?.value, difficulty?.value, prices?.value, minutes?.value]).toEqual([
+      "normal",
+      "normal",
+      "fixed",
+      "30",
+    ]);
   });
 
   it("the module opts in to the owner's skin: dark slips and banner (2A, d227)", () => {
@@ -221,15 +226,18 @@ describe("lobby settings: the rest", () => {
     expect(mineOrDie.ownerTheme?.border).toBe(CHAT_THEME.border);
     expect(mineOrDie.definition.owner).toBe("fixed");
     expect(mineOrDie.definition.lateJoin).toBe(true);
-    expect(mineOrDie.definition.version).toBe(16);
+    expect(mineOrDie.definition.version).toBe(game.version);
   });
 
   it("the module declares the generator version and the saved lobby (2B)", () => {
     expect(mineOrDie.generatorVersion).toBe(GENERATOR_VERSION);
-    // The shell hands `savedLobby` the envelope's data migrated to this build.
-    const rows = mineOrDie.savedLobby?.(
-      saves.migrate(d4.data, 15) as Parameters<NonNullable<typeof mineOrDie.savedLobby>>[0],
-    ) as { id: string; name: string }[];
+    // The shell hands `savedLobby` the envelope's data migrated to this build: `loadSave` chains
+    // 15 -> 16 -> 17 one step at a time.
+    const migrated = saves.migrate(saves.migrate(d4.data, 15), 16);
+    const lobby = mineOrDie.savedLobby?.(
+      migrated as Parameters<NonNullable<typeof mineOrDie.savedLobby>>[0],
+    ) as SavedLobby;
+    const rows = lobby.characters;
     // The D4 fixture: Bo plays c1, Cy plays c2, and c3 waits unassigned.
     expect(rows.map((r) => [r.id, r.name])).toEqual([
       ["c1", "Bo"],
@@ -256,7 +264,7 @@ describe("lobby settings: the rest", () => {
           onChange={onChange}
           disabled={false}
           seats={[{ id: "p9", name: "Dana", device: "dev-b" }]}
-          saved={rows}
+          saved={{ characters: rows, priceMode: "fixed" }}
         />,
       ),
     );

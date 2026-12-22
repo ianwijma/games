@@ -8,6 +8,7 @@
  */
 import { addItem, canTake } from "./inventory";
 import { type Slot, type Stack, stackSize } from "./items";
+import { heldUnits, runningStacks, setSlotCount } from "./machine";
 import { TUNING } from "./tuning";
 import type { BuildingKind, ChunkDelta } from "./types";
 
@@ -16,6 +17,8 @@ export interface Holds {
   get(delta: ChunkDelta, index: number | string): Stack[];
   /** Writes back what is left of each unit `get` listed (0: gone), in the same order. */
   set(delta: ChunkDelta, index: number | string, left: readonly number[]): void;
+  /** Items held outside the units, which only a removal hands over (a machine's running craft). */
+  running?(delta: ChunkDelta, index: number | string): Stack[];
 }
 
 /** The items on a belt piece (a belt tile or a splitter), front first. */
@@ -69,6 +72,28 @@ const chest: Holds = {
   },
 };
 
+/**
+ * A machine's slots: inputs, fuel, output (a slot with nothing is not listed). The inputs of the
+ * craft in progress are `running`, not units: `grab` leaves the craft going.
+ */
+const machineHolds = (kind: BuildingKind): Holds => ({
+  get: (delta, index) => {
+    const m = delta.machine?.[index];
+    return m ? heldUnits({ kind }, m).map(({ item, n }) => ({ item, n })) : [];
+  },
+  set(delta, index, left) {
+    const m = delta.machine?.[index];
+    if (!m) return;
+    heldUnits({ kind }, m).forEach((u, i) => {
+      setSlotCount(m, u.slot, left[i] ?? 0);
+    });
+  },
+  running: (delta, index) => {
+    const m = delta.machine?.[index];
+    return m ? runningStacks(m) : [];
+  },
+});
+
 /** The kinds that hold items. */
 export const CONTENTS: Partial<Record<BuildingKind, Holds>> = {
   belt,
@@ -76,7 +101,23 @@ export const CONTENTS: Partial<Record<BuildingKind, Holds>> = {
   mine,
   chest,
   arm,
+  smelter: machineHolds("smelter"),
+  "crafter-1": machineHolds("crafter-1"),
+  "crafter-2": machineHolds("crafter-2"),
+  "crafter-3": machineHolds("crafter-3"),
 };
+
+/**
+ * The inputs of the craft a machine has in progress (they left its slots when it started). Only
+ * `remove` reads them: `grab` never does, or the items would be there twice.
+ */
+export function runningOf(
+  delta: ChunkDelta | undefined,
+  kind: BuildingKind,
+  index: number,
+): Stack[] {
+  return delta ? (CONTENTS[kind]?.running?.(delta, index) ?? []) : [];
+}
 
 /** What the building at `index` of `delta` holds (empty for a kind that holds nothing). */
 export function contentsOf(

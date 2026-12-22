@@ -15,7 +15,7 @@ import { pitCentre } from "../gen";
 import { ITEM_IDS, type ItemId } from "../items";
 import type { Rig } from "../testing";
 import { TICK_RATE, TUNING } from "../tuning";
-import type { Building } from "../types";
+import type { Building, BuildingKind, MachineState } from "../types";
 import { buildingAt, deltaOf, locate } from "../world";
 import { BeltRuns } from "./beltruns";
 import { caretsOf } from "./carets";
@@ -50,6 +50,7 @@ function frameOf(
     ores: new Map(),
     chests: new Map(),
     arms: new Map(),
+    machines: new Map(),
   };
   for (const key of l.cache.chunks.keys()) readChunkPictures(l.cache, key, pics);
   const world = cacheView(l.cache, rig.head.seed, rig.head.settings);
@@ -245,6 +246,86 @@ describe("chests, mines and labels on the owner's page and a guest's", () => {
     for (const l of linked(rig)) {
       expect(frameOf(rig, l, 0, 1, spot).texts).toContain("Full");
     }
+  });
+});
+
+describe("machines on the owner's page and a guest's", () => {
+  const station = (
+    kind: BuildingKind,
+    x: number,
+    y: number,
+    patch: Partial<MachineState>,
+  ): { kind: BuildingKind; x: number; y: number; patch: Partial<MachineState> } => ({
+    kind,
+    x,
+    y,
+    patch,
+  });
+  const world = (...machines: ReturnType<typeof station>[]): Rig => {
+    const rig = rigOf(2);
+    for (const m of machines) {
+      rig.put(m.kind, m.x, m.y, 0);
+      Object.assign(rig.machineAt(m.x, m.y) as MachineState, m.patch);
+    }
+    return rig;
+  };
+  const called = (f: Frame, name: string): boolean => f.calls.some((c) => c.name === name);
+
+  it("a smelter with no recipe says No recipe and has no fire; one at work has fire and no label", () => {
+    const rig = world(station("smelter", X, Y, {}));
+    for (const l of linked(rig)) {
+      const f = frameOf(rig, l, 0);
+      expect(f.texts).toContain("No recipe");
+      expect(called(f, "smelterFire")).toBe(false);
+    }
+    const m = rig.machineAt(X, Y) as MachineState;
+    Object.assign(m, { r: "iron-plate", in: [1], f: 1 });
+    for (const l of linked(rig)) {
+      const f = frameOf(rig, l, 0);
+      expect(f.texts).not.toContain("No recipe");
+      expect(called(f, "smelterFire")).toBe(true);
+    }
+  });
+
+  it("No coal and Full, and a crafter at work moves its gantries and lights its beacon", () => {
+    const rig = world(
+      station("smelter", X, Y, { r: "iron-plate", in: [1] }),
+      station("crafter-1", X + 6, Y, { r: "gear", in: [1] }),
+    );
+    for (const l of linked(rig)) {
+      const f = frameOf(rig, l, 0);
+      expect(f.texts).toContain("No coal");
+      expect(f.calls.some((c) => c.name === "beacon" && c.args[0] === true)).toBe(true);
+      expect(f.calls.some((c) => c.name === "gantry" && c.args[1] === true)).toBe(true);
+    }
+    Object.assign(rig.machineAt(X, Y) as MachineState, { f: 1, out: TUNING.stackSize });
+    for (const l of linked(rig)) expect(frameOf(rig, l, 0).texts).toContain("Full");
+  });
+
+  it("both pages read the same maps from the same chunk", () => {
+    const rig = world(
+      station("smelter", X, Y, { r: "iron-plate", in: [1], f: 1 }),
+      station("crafter-1", X + 6, Y, {}),
+    );
+    const [owner, guest] = linked(rig);
+    const read = (l: ReturnType<typeof link>) => {
+      const pics: PictureMaps = {
+        mines: new Map(),
+        ores: new Map(),
+        chests: new Map(),
+        arms: new Map(),
+        machines: new Map(),
+      };
+      for (const key of l.cache.chunks.keys()) readChunkPictures(l.cache, key, pics);
+      return [...pics.machines];
+    };
+    const at = (x: number, y: number) =>
+      `${Math.floor(x / 16)},${Math.floor(y / 16)}:${locate(x, y).index}`;
+    expect(read(owner as ReturnType<typeof link>)).toEqual([
+      [at(X, Y), "working"],
+      [at(X + 6, Y), "norecipe"],
+    ]);
+    expect(read(guest as ReturnType<typeof link>)).toEqual(read(owner as ReturnType<typeof link>));
   });
 });
 

@@ -5,7 +5,7 @@
  * confirms use the same one.
  */
 import { type RefObject, useEffect } from "react";
-import { blocksTouchMove, createTouchTracker } from "./sheet-touch";
+import { blocksTouchMove, createTouchTracker, itemDragOn } from "./sheet-touch";
 
 export function useSheetGuard(ref: RefObject<HTMLElement | null>): void {
   useEffect(() => {
@@ -15,7 +15,10 @@ export function useSheetGuard(ref: RefObject<HTMLElement | null>): void {
     const change = (e: TouchEvent): void => tracker.change(e.touches);
     const move = (e: TouchEvent): void => {
       const d = tracker.move(e.touches);
-      if (d && e.cancelable && blocksTouchMove(e.target, root, d.dx, d.dy)) e.preventDefault();
+      if (!e.cancelable) return;
+      // An item is being dragged: nothing on the sheet may pan, from the very first move on (the
+      // browser decides then) and whatever fingers are down.
+      if (itemDragOn() || (d && blocksTouchMove(e.target, root, d.dx, d.dy))) e.preventDefault();
     };
     const passive = { passive: true };
     root.addEventListener("touchstart", change, passive);

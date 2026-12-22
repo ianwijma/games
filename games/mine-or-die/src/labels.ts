@@ -9,7 +9,8 @@ import { NO_OUTPUT, outputValid } from "./arm";
 import { chestFull } from "./contents";
 import { mineStatus } from "./factory";
 import { KINDS } from "./kinds";
-import type { Building, MineStatus } from "./types";
+import { machineStatus } from "./machine";
+import type { Building, MachineStatus, MineStatus } from "./types";
 import { locate, type WorldView } from "./world";
 
 export interface Pictured {
@@ -17,10 +18,14 @@ export interface Pictured {
   mine?: MineStatus;
   /** A chest's last picture: whether it said it is full. */
   chestFull?: boolean;
+  /** A machine's last picture. */
+  machine?: MachineStatus;
 }
 
 export const FULL = "Full";
 export const EMPTY = "Empty";
+export const NO_RECIPE = "No recipe";
+export const NO_COAL = "No coal";
 
 export function labels(state: WorldView, b: Building, pictured: Pictured = {}): string[] {
   const out: string[] = [];
@@ -37,6 +42,15 @@ export function labels(state: WorldView, b: Building, pictured: Pictured = {}): 
     case "chest": {
       const slots = delta?.chest?.[index];
       if (pictured.chestFull ?? (slots ? chestFull(slots) : false)) out.push(FULL);
+      break;
+    }
+    case "machine": {
+      // Waiting for input has no label: the machine just looks idle.
+      const rec = delta?.machine?.[index];
+      const status = pictured.machine ?? (rec ? machineStatus(b, rec) : "norecipe");
+      if (status === "norecipe") out.push(NO_RECIPE);
+      else if (status === "nofuel") out.push(NO_COAL);
+      else if (status === "full") out.push(FULL);
       break;
     }
   }

@@ -76,6 +76,44 @@ describe("carets of one building", () => {
     );
   });
 
+  it("a smelter shows one in caret in the middle of each side, on the tile a mine's output would use, and no out caret", () => {
+    // Sides +x, +y, -x, -y of a 2 x 2 at (10, 10): the output tile of a mine turned that way.
+    const expected = keys([
+      { role: "in", x: 12, y: 10, dir: 2 },
+      { role: "in", x: 11, y: 12, dir: 3 },
+      { role: "in", x: 9, y: 11, dir: 0 },
+      { role: "in", x: 10, y: 9, dir: 1 },
+    ]);
+    for (const rot of ROTS) expect(keys(caretsOf(at("smelter", rot)))).toEqual(expected);
+    // the sides it uses are the ones a mine's output would be on
+    expect(ROTS.map((r) => outputTile(at("mine", r, 10, 10)))).toEqual([
+      { x: 12, y: 10 },
+      { x: 11, y: 12 },
+      { x: 9, y: 11 },
+      { x: 10, y: 9 },
+    ]);
+  });
+
+  it("every crafter shows one in caret in the middle of each side of its 3 x 3, in every tier and turn, and no out caret", () => {
+    const expected = keys([
+      { role: "in", x: 13, y: 11, dir: 2 },
+      { role: "in", x: 11, y: 13, dir: 3 },
+      { role: "in", x: 9, y: 11, dir: 0 },
+      { role: "in", x: 11, y: 9, dir: 1 },
+    ]);
+    for (const kind of ["crafter-1", "crafter-2", "crafter-3"] as const) {
+      for (const rot of ROTS) expect(keys(caretsOf(at(kind, rot)))).toEqual(expected);
+    }
+  });
+
+  it("a machine ghost shows the same carets, refused or not", () => {
+    const ghost = { kind: "crafter-2" as const, x: 10, y: 10, rot: 1 as Rot };
+    expect(keys(ghostCarets([{ ...ghost, ok: false }]))).toEqual(
+      keys(caretsOf(at("crafter-2", 1))),
+    );
+    expect(ghostCarets([{ ...ghost, ok: null }])).toEqual([]);
+  });
+
   it("every in caret points at the building and every out caret away from it, for every kind", () => {
     for (const kind of KIND_IDS) {
       for (const rot of ROTS) {

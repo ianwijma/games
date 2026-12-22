@@ -1,20 +1,20 @@
 /**
  * What the board draws of the buildings that have a state of their own (a mine's status and ore, a
- * chest's "Full", an arm's swing and item), read from the page's area cache. The owner's page and a
+ * chest's "Full", an arm's swing and item, a machine's status), read from the page's area cache. The owner's page and a
  * guest's read the same way: the chunk the owner sent (`area/chunk.ts`) is the only source.
  *
  * `readChunkPictures` is called when a chunk's version moved on: it replaces what the maps say about
  * that chunk.
  */
-import { type AreaCache, armsOf, chestsFullOf, minesOf } from "../area/guest";
+import { type AreaCache, armsOf, chestsFullOf, machinesOf, minesOf } from "../area/guest";
 import type { Pictures } from "./scene";
 import { pictureKey } from "./scene";
 
 /** The maps a board keeps (the writable form of `Pictures`, belts apart). */
 export type PictureMaps = {
-  -readonly [K in "mines" | "ores" | "chests" | "arms"]: Map<
+  -readonly [K in "mines" | "ores" | "chests" | "arms" | "machines"]: Map<
     string,
-    Pictures[K] extends ReadonlyMap<string, infer V> ? V : never
+    NonNullable<Pictures[K]> extends ReadonlyMap<string, infer V> ? V : never
   >;
 };
 
@@ -30,6 +30,7 @@ export function forgetChunkPictures(pics: PictureMaps, key: string): void {
     pics.ores.delete(at);
     pics.chests.delete(at);
     pics.arms.delete(at);
+    pics.machines.delete(at);
   }
   chunks?.delete(key);
 }
@@ -56,6 +57,11 @@ export function readChunkPictures(cache: AreaCache, key: string, pics: PictureMa
     if (a.mode === 0) pics.arms.set(at, { item: null, p: 0, at: 0 });
     else if (a.mode === 1) pics.arms.set(at, { item: a.item, p: 1, at: 0, loop: true });
     else pics.arms.set(at, { item: a.item, p: 2, at: 0 });
+  }
+  // A machine's status; the page plays its smoke, fire or gantry itself while it works.
+  for (const m of machinesOf(cache, key)) {
+    tiles.add(m.index);
+    pics.machines.set(pictureKey(key, m.index), m.status);
   }
   if (tiles.size === 0) return;
   let chunks = read.get(pics);

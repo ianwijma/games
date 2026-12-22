@@ -11,12 +11,14 @@ import { reachMask } from "./chunk";
 const CHUNK = WORLD.chunk;
 
 describe("reachMask", () => {
-  it("covers a 2 x 2 from the origin and one tile before, as the widest 2C building needs", () => {
-    const widest = Math.max(...Object.values(KINDS).map((k) => k.size));
-    expect(widest).toBe(2);
+  it("the widest building is a 3 x 3 crafter", () => {
+    expect(Math.max(...Object.values(KINDS).map((k) => k.size))).toBe(3);
+  });
+
+  it("with a widest of 2, covers a 2 x 2 from the origin and one tile before", () => {
     const rig = createRig(1);
     rig.put("mine", 5 * CHUNK + 4, 5 * CHUNK + 4, 0);
-    const near = reachMask(rig.world, 5, 5, widest);
+    const near = reachMask(rig.world, 5, 5, 2);
     const at = (x: number, y: number): number => near[y * CHUNK + x] as number;
     expect(at(3, 3)).toBe(1);
     expect(at(5, 5)).toBe(1);
@@ -24,9 +26,9 @@ describe("reachMask", () => {
     expect(at(2, 4)).toBe(0);
   });
 
-  it("covers a 3 x 3 footprint (a synthetic wide building) to two tiles past the origin", () => {
+  it("covers a 3 x 3 crafter to two tiles past the origin", () => {
     const rig = createRig(1);
-    rig.put("mine", 5 * CHUNK + 4, 5 * CHUNK + 4, 0);
+    rig.put("crafter-1", 5 * CHUNK + 4, 5 * CHUNK + 4, 0);
     const near = reachMask(rig.world, 5, 5, 3);
     const at = (x: number, y: number): number => near[y * CHUNK + x] as number;
     expect(at(6, 6)).toBe(1);

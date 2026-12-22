@@ -5,7 +5,7 @@
 import type { ItemId } from "../items";
 import { DIRS } from "../move";
 import { WORLD } from "../tuning";
-import type { ArmPhase, Building, MineStatus, Rot } from "../types";
+import type { ArmPhase, Building, MachineStatus, MineStatus, Rot } from "../types";
 import { buildingOrigin, type WorldView } from "../world";
 import { type BeltReader, BeltRuns } from "./beltruns";
 
@@ -24,6 +24,8 @@ export interface Pictures {
   chests: ReadonlyMap<string, boolean>;
   /** Each arm's last picture. */
   arms: ReadonlyMap<string, ArmPicture>;
+  /** Each machine's status as the chunk stream last said it; absent: read the world's record. */
+  machines?: ReadonlyMap<string, MachineStatus>;
 }
 
 /**

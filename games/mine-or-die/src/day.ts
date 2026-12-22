@@ -4,9 +4,10 @@
  * The head holds the clock, money and phase; the samples and the finished days' reports are the
  * world's.
  */
-import type { PlayerId } from "@games/game";
+import type { PlayerId, Random } from "@games/game";
 import type { Stack } from "./items";
-import { MONEY_MAX, PIT_VALUES, TICK_RATE, TUNING } from "./tuning";
+import { advanceMarket, dayPrices, noteSold } from "./prices";
+import { MONEY_MAX, TICK_RATE, TUNING } from "./tuning";
 import type {
   DayReport,
   DaySamples,
@@ -40,19 +41,23 @@ export function quotaOf(day: number, difficulty: Difficulty): number {
 export const priceOf = (state: Pick<Head, "prices">, item: string): number =>
   (state.prices as Record<string, number | undefined>)[item] ?? 0;
 
-/** Today's price list: the fixed pit values of step 1 (d129). */
-export const fixedPrices = (): Head["prices"] => ({ ...PIT_VALUES });
-
 /** Money stops at `MONEY_MAX`; it never goes down in step 1. */
 export const addMoney = (state: Pick<Head, "money" | "earned">, amount: number): void => {
   state.money = Math.min(MONEY_MAX, state.money + amount);
   state.earned = Math.min(MONEY_MAX, state.earned + amount);
 };
 
-/** Sells a stack into the pit: the whole stack, at today's price. */
-export function sellStack(state: Pick<Head, "prices" | "money" | "earned">, stack: Stack): number {
+/** Sells a stack into the pit: the whole stack, at today's price. A priced item is counted in the market. */
+export function sellStack(
+  state: Pick<Head, "prices" | "money" | "earned">,
+  world: Pick<WorldData, "market">,
+  stack: Stack,
+): number {
   const worth = priceOf(state, stack.item) * stack.n;
-  if (worth > 0) addMoney(state, worth);
+  if (worth > 0) {
+    addMoney(state, worth);
+    noteSold(world.market, stack.item, stack.n);
+  }
   return worth;
 }
 
@@ -178,15 +183,22 @@ export function endDay(head: Head, world: Pick<WorldData, "samples" | "reports">
 /**
  * Starts day `n` (1B `continueDay`, and the cheat that jumps to a day): the clock, today's
  * earnings, the quota, the day length picked for it, the prices and the samples start over; the
- * phase is "day". It emits nothing; the caller sends `dayEvent(head, true)`.
+ * phase is "day". The price mode makes the new list (`random` is only drawn from in the random
+ * mode) and the market moves on a day. It emits nothing; the caller sends `dayEvent(head, true)`.
  */
-export function startDay(head: Head, world: Pick<WorldData, "samples">, n: number): void {
+export function startDay(
+  head: Head,
+  world: Pick<WorldData, "samples" | "market">,
+  n: number,
+  random: Random,
+): void {
   head.day = n;
   head.dayTick = 0;
   head.earned = 0;
   head.quota = quotaOf(n, head.settings.difficulty);
   head.settings.dayMinutes = head.nextDayMinutes;
-  head.prices = fixedPrices();
+  advanceMarket(world.market, head.settings.priceMode);
+  head.prices = dayPrices(head.settings.priceMode, world.market, random);
   world.samples = emptySamples(head.seats, head.money);
   head.votes = [];
   head.phase = "day";
@@ -206,6 +218,7 @@ export function dayEvent(head: Head, started: boolean): Event {
     finished: head.finished,
     started,
     reportId: head.reportId,
+    prices: { ...head.prices },
   };
 }
 
@@ -224,7 +237,7 @@ export function applyDay(head: Head, e: Extract<Event, { t: "day" }>): void {
   if (e.started) {
     head.dayTick = 0;
     head.votes = [];
-    head.prices = fixedPrices();
+    head.prices = { ...e.prices };
   }
 }
 
