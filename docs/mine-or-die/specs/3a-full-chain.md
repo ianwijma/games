@@ -132,7 +132,7 @@ Every action checks day phase and reach first: the nearest tile of the machine i
 - **Fixed:** `PIT_VALUES`.
 - **Random:** in `PIT_VALUES` order, one factor per item, a whole number of thousandths 800 to 1200; price `max(1, floor((pit x f + 500) / 1000))`. Then from the highest step down, an item is capped at the cheapest, already capped, price of the next step. The step of each item is the "Step" column of `recipes.md`, a table next to `PIT_VALUES`.
 - **Demand:** price `max(1, floor((pit x (3 + stage) + 3) / 6))`. At day start: (1) every stage rises by 1, to 3 at most; (2) the item sold most yesterday goes to stage 0, ties to the first in `PIT_VALUES` order, nobody when nothing was sold; then `sold` is cleared.
-- The price slip and the menu's price list read `head.prices`. In random and demand they also show the change against the pit value: an arrow and a percentage, never by colour alone.
+- The price slip at day start reads `head.prices`; the menu has no price list (d189). In random and demand the slip also shows the change against the pit value: an arrow and a percentage, never by colour alone.
 
 ## Sync
 

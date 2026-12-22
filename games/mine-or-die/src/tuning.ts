@@ -102,8 +102,6 @@ export const TUNING = {
   armFillFactor: 2,
   /** ... and fuel to this many coal. */
   armFuelMax: 5,
-  /** World ticks a busy picture (an arm moving, a machine working, a chest full) is held. */
-  pictureHoldTicks: 120,
   /** Random price mode: the factor of an item is a whole number of thousandths in this band. */
   randomBandMin: 800,
   randomBandMax: 1200,
