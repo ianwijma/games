@@ -1504,6 +1504,7 @@ export function Board(props: BoardProps) {
         head.waiting === true,
         frame.latest?.snapshot.rate,
         ownerAway(p.isOwner, p.view),
+        p.view.overlay !== null,
       );
       pics.belts.advance(now, area, world, rate);
       // Carets: on the ghost being placed, and on the building whose options menu is open.

@@ -269,6 +269,8 @@ function mount(
     areaRadius?: number;
     /** Input is on while `on` is true (a reconnecting page has it off); `refresh` hands the change over. */
     input?: { on: boolean };
+    /** The connection overlay the shell shows (null for none); `refresh` hands the change over. */
+    overlay?: { at: "reconnecting" | "waiting" | "switching-host" | null };
   } = {},
 ): Mounted {
   const rig = options.rig ?? createRig(players);
@@ -375,7 +377,7 @@ function mount(
       seat: 0,
       game: current.value.game,
       result: null,
-      overlay: null,
+      overlay: options.overlay?.at ?? null,
       inputEnabled: options.input?.on ?? true,
       spectate: null,
       ...(options.joiners && { joiners: options.joiners }),
@@ -2661,6 +2663,39 @@ describe("Board: the factory's clock (3A)", () => {
     expect(back).toBeGreaterThan(100);
     expect(back).toBeLessThan(102);
   });
+
+  it.each(["reconnecting", "waiting", "switching-host"] as const)(
+    "everything stands, the belt surface too, under the overlay %s, and runs on without a jump after",
+    (kind) => {
+      const advance = vi.spyOn(BeltRuns.prototype, "advance");
+      const beltRate = (): unknown => advance.mock.calls.at(-1)?.[3];
+      const overlay: { at: "reconnecting" | "waiting" | "switching-host" | null } = { at: null };
+      hostTick = 100;
+      const m = mount(1, { overlay });
+      expect(beltRate()).toBe(1);
+      expect(drawn.standing.at(-1)).toBe(false);
+      overlay.at = kind;
+      hostTick = 130;
+      m.refresh();
+      m.pump(2);
+      expect(beltRate()).toBe(0);
+      expect(drawn.standing.at(-1)).toBe(true);
+      const held = drawn.clocks.at(-1)?.tick as number;
+      hostTick = 160;
+      m.pump(2);
+      expect(drawn.clocks.at(-1)?.tick).toBe(held);
+      // The overlay goes: the clock runs on from where it stood, not at the host's tick.
+      overlay.at = null;
+      hostTick = 170;
+      m.refresh();
+      m.pump();
+      expect(beltRate()).toBe(1);
+      expect(drawn.standing.at(-1)).toBe(false);
+      const back = drawn.clocks.at(-1)?.tick as number;
+      expect(back).toBeGreaterThan(held);
+      expect(back).toBeLessThan(held + 2);
+    },
+  );
 });
 
 describe("Board: a day that is over, and the end of the round (1B)", () => {

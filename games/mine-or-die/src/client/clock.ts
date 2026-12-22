@@ -3,14 +3,17 @@ import { TICK_RATE } from "../tuning";
 /**
  * How fast the factory runs now, for everything the page moves by itself (belt items, arms,
  * machines): the host's cheat time rate in a running day, 0 (all stands still) at a day's end and
- * while a loaded world waits for "Go on" or, on a guest's page, while the owner is away.
+ * while a loaded world waits for "Go on", while the owner is away on a guest's page, and while the
+ * page shows a connection overlay ("reconnecting", "waiting", "switching-host": the page's frame
+ * time is frozen and no news comes, so nothing may go on by itself behind the slip).
  */
 export const factoryRate = (
   dayOn: boolean,
   waiting: boolean,
   rate: number | undefined,
   ownerAway = false,
-): number => (dayOn && !waiting && !ownerAway ? (rate ?? 1) : 0);
+  overlaid = false,
+): number => (dayOn && !waiting && !ownerAway && !overlaid ? (rate ?? 1) : 0);
 
 /**
  * Is the owner away on this guest's page (gone or hidden, or loading): the runtime has the input off
