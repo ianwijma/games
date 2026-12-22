@@ -15,6 +15,8 @@ export interface TransportLink {
 
 /** A way to reach a relay. `open` starts one connection; handlers are called asynchronously. */
 export interface Transport {
+  /** True for in-page play with no network (pass-and-play): such a client needs no packing support. */
+  readonly local?: true;
   open(handlers: TransportHandlers): TransportLink;
 }
 
@@ -70,6 +72,7 @@ export function localTransport(
 ): Transport {
   const defer = options.defer ?? queueMicrotask;
   return {
+    local: true,
     open(handlers) {
       // `ended` stops deliveries once either side has closed; `closeSent` makes onClose fire once.
       let ended = false;

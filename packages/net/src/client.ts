@@ -280,7 +280,7 @@ export class RoomClient {
 
   /** Reclaims the seat stored for `code`. Rejects with `RelayError("no-seat")` if there is none. */
   resume(code: string): Promise<RoomInfo> {
-    if (!supportsPacking()) return Promise.reject(oldBrowser());
+    if (this.refusesOldBrowser()) return Promise.reject(oldBrowser());
     const normalized = normalizeCode(code) ?? code;
     const token = this.storage.get(this.key(normalized));
     if (token === null) return Promise.reject(new RelayError("no-seat", "no stored seat"));
@@ -473,12 +473,17 @@ export class RoomClient {
 
   // -- connecting ----------------------------------------------------------
 
+  /** Only a client that talks to a relay over the network needs the browser to pack; local play does not. */
+  private refusesOldBrowser(): boolean {
+    return this.options.transport.local !== true && !supportsPacking();
+  }
+
   private begin(first: ClientMessage, code: string | null = null): Promise<RoomInfo> {
     // Nothing may change before this check passes, or a rejected call would corrupt a live client.
     if (this.status !== "idle" && this.status !== "closed") {
       return Promise.reject(new Error("RoomClient is already in use; make a new one"));
     }
-    if (!supportsPacking()) return Promise.reject(oldBrowser());
+    if (this.refusesOldBrowser()) return Promise.reject(oldBrowser());
     this.code = code;
     this.room = null;
     this.me = null;
@@ -879,29 +884,31 @@ export class RoomClient {
   }
 
   /**
-   * A `now` commit: raw (never packed). Waiting saves (commits without `out`) are dropped, their seqs
-   * are older. A waiting commit that carries `out` (a view for a late joiner) must still go out, so
-   * the `now` commit then waits behind the entries in front of it, in seq order.
+   * A `now` commit goes out at once, raw (never packed). Waiting saves (commits without `out`) are
+   * dropped, their seqs are older. Every other waiting entry (a commit with a view, a send) goes out
+   * first, raw, in queue order, so the relay sees the seqs in order. One packing right now is not
+   * sent again: the drain loop sees it is no longer at the front.
    */
   private sendNow(message: ClientMessage, opts: CommitOptions) {
     const box = this.outbox;
-    const isSave = (e: OutEntry) => e.frame.t === "commit" && e.frame.out.length === 0;
-    const dropped = box.entries.filter(isSave);
-    box.entries = box.entries.filter((e) => !isSave(e));
-    for (const entry of dropped) entry.release();
-    if (box.entries.some((e) => e.frame.t === "commit")) {
-      // `work` is set: the entry is already raw, so no codec job runs for it.
-      this.queue(box, {
-        frame: message,
-        pack: false,
-        opts,
-        work: message,
-        replaceable: false,
-        release: () => undefined,
-      });
-      return;
+    const link = this.link;
+    const waiting = box.entries;
+    box.entries = [];
+    for (const entry of waiting) {
+      entry.release();
+      const save = entry.frame.t === "commit" && entry.frame.out.length === 0;
+      if (!save && link) this.deliverRaw(link, entry.frame, entry.opts);
     }
-    if (this.link) this.deliver(this.link, message, opts);
+    if (link) this.deliver(link, message, opts);
+  }
+
+  /** Sends an unpacked frame unless it is over `maxBytes` (or the relay's message limit). */
+  private deliverRaw(link: TransportLink, frame: ClientMessage, opts?: SendOptions) {
+    const bytes = wireBytes(frame);
+    const sent = bytes <= (opts?.maxBytes ?? LIMITS.maxMessageBytes);
+    if (sent) link.send(frame);
+    const onWire = opts?.onWire;
+    if (onWire) queueMicrotask(() => onWire(bytes, sent));
   }
 
   private dropOutbox() {

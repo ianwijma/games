@@ -1,4 +1,4 @@
-import type { ClientMessage, Json } from "@games/protocol";
+import type { ClientMessage, Json, ServerMessage } from "@games/protocol";
 import { MAX_UNPACKED_BYTES, PACK_PREFIX } from "@games/protocol";
 import { createFakeClock, Hub } from "@games/relay-core";
 import { describe, expect, it, vi } from "vitest";
@@ -272,22 +272,127 @@ describe("RoomClient packing", () => {
     expect(packBusy()).toBe(false);
   });
 
-  it("commit with now keeps a waiting commit that carries out, and goes out behind it", async () => {
+  it("commit with now sends a waiting commit that carries out at once too, raw, in seq order", async () => {
     const { a, b, flush, checkpoint } = await pair();
     const got = record(b.c, "message");
-    a.c.commit(1, big(20_000, 1), [{ to: "all", d: big(6_000, 8) }]); // a view: packing
-    a.c.commit(2, big(20_000, 2), []); // a save: dropped
-    const now = big(20_000, 9);
-    a.c.commit(3, now, [], undefined, "away", { now: true });
-    expect(a.sent.filter((m) => m.t === "commit")).toEqual([]); // not at once: it waits behind seq 1
+    let finish: (bytes: Uint8Array) => void = () => undefined;
+    setPackCodec({
+      deflate: () => new Promise<Uint8Array>((resolve) => (finish = resolve)), // never answers by itself
+      inflate: () => null,
+    });
+    try {
+      const view = big(6_000, 8);
+      a.c.commit(1, big(20_000, 1), [{ to: "all", d: view }]); // a view: packing, stuck
+      a.c.commit(2, big(20_000, 2), []); // a save: dropped
+      const now = big(20_000, 9);
+      a.c.commit(3, now, [], undefined, "away", { now: true });
+      // Both are on the link before any await, in seq order, unpacked.
+      const commits = a.sent.filter((m) => m.t === "commit") as (ClientMessage & {
+        t: "commit";
+      })[];
+      expect(commits.map((m) => m.seq)).toEqual([1, 3]);
+      expect(commits[0]?.out[0]?.d).toEqual(view);
+      expect(isPacked(commits[0]?.state)).toBe(false);
+      expect(commits[1]?.state).toEqual(now);
+      expect(commits[1]?.owner).toBe("away");
+      finish(new Uint8Array(0)); // the stuck packing ends: its result must not be sent again
+    } finally {
+      setPackCodec(null);
+    }
     await flush();
-    const commits = a.sent.filter((m) => m.t === "commit") as (ClientMessage & { t: "commit" })[];
-    expect(commits.map((m) => m.seq)).toEqual([1, 3]);
-    expect(commits[1]?.state).toEqual(now); // still raw
-    expect(commits[1]?.owner).toBe("away");
+    const seqs = (a.sent.filter((m) => m.t === "commit") as { seq: number }[]).map((m) => m.seq);
+    expect(seqs).toEqual([1, 3]);
     expect(got.map((m) => m.d)).toEqual([big(6_000, 8)]);
     expect(checkpoint()?.seq).toBe(3);
     expect(packBusy()).toBe(false);
+  });
+
+  it("commit with now drops a waiting entry over its maxBytes and reports it", async () => {
+    const { a, flush } = await pair();
+    const wire: [number, boolean][] = [];
+    a.c.commit(1, big(20_000, 1), [{ to: "all", d: "x" }], undefined, undefined, {
+      maxBytes: 100,
+      onWire: (bytes, sent) => wire.push([bytes, sent]),
+    });
+    a.c.commit(2, { n: 2 }, [], undefined, "away", { now: true });
+    await flush();
+    const seqs = (a.sent.filter((m) => m.t === "commit") as { seq: number }[]).map((m) => m.seq);
+    expect(seqs).toEqual([2]);
+    expect(wire).toHaveLength(1);
+    expect(wire[0]?.[1]).toBe(false);
+    expect(wire[0]?.[0]).toBeGreaterThan(100);
+  });
+
+  it("a msg from the new host, queued behind the host frame, is still unpacked", async () => {
+    const value = big(20_000, 6);
+    const state = big(20_000, 7);
+    const packedValue = await pack(value);
+    const packedState = await pack(state);
+    expect(isPacked(packedValue) && isPacked(packedState)).toBe(true);
+    let handlers: Parameters<Transport["open"]>[0] | null = null;
+    const transport: Transport = {
+      open(h) {
+        handlers = h;
+        queueMicrotask(() => h.onOpen());
+        return {
+          send(m) {
+            if (m.t !== "create") return;
+            const room = {
+              code: "ABC234",
+              game: "toy",
+              gameVersion: 1,
+              mode: "turn",
+              hostId: "me",
+              epoch: 1,
+              locked: false,
+              maxPeers: 4,
+              peers: [{ id: "me", name: "A", connected: true, canHost: true, joinedAt: 1 }],
+            };
+            const welcome = { t: "welcome", you: "me", token: "tok", room, now: 1000 };
+            queueMicrotask(() => h.onMessage(welcome as unknown as ServerMessage));
+          },
+          close() {},
+        };
+      },
+    };
+    const c = new RoomClient({
+      transport,
+      game: "toy",
+      gameVersion: 1,
+      clock: createFakeClock(),
+      storage: memoryStorage(),
+    });
+    await c.create({ name: "A" });
+    let open: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => (open = resolve));
+    let first = true;
+    setPackCodec({
+      deflate: () => new Uint8Array(0),
+      inflate: async (bytes, cap) => {
+        if (first) {
+          first = false;
+          await gate; // the host frame's checkpoint keeps the inbox busy
+        }
+        const out = await through(bytes, new DecompressionStream("deflate-raw"));
+        return out.length > cap ? null : out;
+      },
+    });
+    try {
+      const seen = record(c, "message");
+      const push = (m: unknown) => handlers?.onMessage(m as ServerMessage);
+      push({ t: "host", hostId: "h2", epoch: 2, checkpoint: { seq: 1, state: packedState } });
+      push({ t: "msg", from: "h2", ch: "game", d: packedValue }); // queued behind the host frame
+      expect(seen).toEqual([]);
+      open();
+      await packIdle();
+      await Promise.resolve();
+      expect(c.room?.hostId).toBe("h2");
+      expect(seen.map((m) => m.d)).toEqual([value]);
+    } finally {
+      open();
+      setPackCodec(null);
+      await packIdle();
+    }
   });
 
   it("drops pending frames when the link is lost and does not call their onWire", async () => {
@@ -406,9 +511,27 @@ describe("RoomClient packing", () => {
 
   it("a packed value that inflates past the cap is delivered unchanged", async () => {
     const huge = { rows: "x".repeat(MAX_UNPACKED_BYTES + 100) };
-    const packed = await pack(huge);
+    // `pack` itself never makes one (see below): build the packed form by hand, as a bad peer could.
+    const deflated = await through(
+      new TextEncoder().encode(JSON.stringify(huge)),
+      new CompressionStream("deflate-raw"),
+    );
+    const packed = PACK_PREFIX + btoa(String.fromCharCode(...deflated));
     expect(isPacked(packed)).toBe(true);
     expect(await unpack(packed)).toBe(packed);
+  });
+
+  it("a value whose JSON is over the unpack cap is never packed", async () => {
+    const huge = { rows: "x".repeat(MAX_UNPACKED_BYTES + 100) }; // 1.1 MiB, compresses well
+    const packed = await pack(huge);
+    expect(isPacked(packed)).toBe(false);
+    expect(packed).toBe(huge);
+    // Multi-byte text counts in UTF-8 bytes, not characters: 400k chars of 3 bytes each.
+    const wide = { rows: "€".repeat(400_000) };
+    expect(await pack(wide)).toBe(wide);
+    // Just under the cap still packs.
+    const fits = { rows: "x".repeat(MAX_UNPACKED_BYTES - 100) };
+    expect(isPacked(await pack(fits))).toBe(true);
   });
 
   it("an old browser: create, join and resume are refused at once and nothing is sent", async () => {
@@ -432,6 +555,48 @@ describe("RoomClient packing", () => {
       for (const p of refused) await expect(p).rejects.toMatchObject({ code: "old-browser" });
       expect(x.sent).toEqual([]);
       expect(x.c.status).toBe("idle");
+    } finally {
+      platform.CompressionStream = saved.c;
+      platform.DecompressionStream = saved.d;
+    }
+  });
+
+  it("an old browser: local play (no network) still starts, over the network it is refused", async () => {
+    const platform = globalThis as unknown as Record<string, unknown>;
+    const saved = { c: platform.CompressionStream, d: platform.DecompressionStream };
+    class broken {
+      constructor(format: string) {
+        throw new TypeError(`unsupported format ${format}`);
+      }
+    }
+    platform.CompressionStream = broken;
+    platform.DecompressionStream = broken;
+    try {
+      const clock = createFakeClock();
+      const queue: (() => void)[] = [];
+      const hub = new Hub({ clock });
+      const make = (transport: Transport) =>
+        new RoomClient({
+          transport,
+          game: "toy",
+          gameVersion: 1,
+          clock,
+          storage: memoryStorage(),
+        });
+      const local = make(localTransport(hub, { defer: (f) => void queue.push(f) }));
+      const started = local.create({ name: "Ann" });
+      while (queue.length) queue.shift()?.();
+      await expect(started).resolves.toMatchObject({ game: "toy" });
+      expect(local.status).toBe("connected");
+      // The same page over a transport that is not local is refused.
+      const remote = make({ open: localTransport(hub).open });
+      for (const p of [
+        remote.create({ name: "Bob" }),
+        remote.join("ABC234", { name: "Bob" }),
+        remote.resume("ABC234"),
+      ]) {
+        await expect(p).rejects.toMatchObject({ code: "old-browser" });
+      }
     } finally {
       platform.CompressionStream = saved.c;
       platform.DecompressionStream = saved.d;

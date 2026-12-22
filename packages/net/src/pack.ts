@@ -187,6 +187,8 @@ function packJson(value: Json, json: string): Promise<Json> {
   return serial(async () => {
     try {
       const input = new TextEncoder().encode(json);
+      // A reader refuses to inflate past the cap, so a value over it is sent as it is.
+      if (input.length > MAX_UNPACKED_BYTES) return value;
       const deflated = codec
         ? await codec.deflate(input)
         : await run(
