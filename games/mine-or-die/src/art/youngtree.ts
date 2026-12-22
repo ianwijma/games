@@ -14,6 +14,9 @@ export type YoungStage = 1 | 2;
 const FRESH = { hi: "#b4d868", leaf1: "#7ea040", dk: "#4f7a2c" };
 const WOOD = { mid: "#d9a868", lit: "#e8c488", trunk: "#8a6a48" };
 
+/** Stage two of the leafy tree is drawn at this fraction of its first size (32.5 px tall to about 26.7). */
+export const LEAF_TWO_SCALE = 0.82;
+
 /** The planting mound: a shadow, a dark ring of turned earth, a mound and a few clods. */
 function mound(c: Ctx): void {
   ellipse(c, 1, 0.8, 12.5, 4.2, { fill: "#000", alpha: 0.4 });
@@ -98,12 +101,17 @@ function plant(c: Ctx, kind: YoungKind, stage: YoungStage): void {
     trunk(c, 9, 2.2);
     blob(c, 0, -13, 6);
   } else {
+    // Drawn at LEAF_TWO_SCALE of its first shape so it stays under 70% of the smallest full leafy
+    // tree (growth must show in the last step); the shape and colours are the approved ones.
+    c.save();
+    c.scale(LEAF_TWO_SCALE, LEAF_TWO_SCALE);
     const boughs = "M0 0.4V-15M0 -9L-4.6 -14M0 -11L4.6 -16";
     pathD(c, boughs, { stroke: LC, width: 5.6, cap: "round", join: "round" });
     pathD(c, boughs, { stroke: WOOD.trunk, width: 2.8, cap: "round", join: "round" });
     blob(c, -5.5, -19, 6.6);
     blob(c, 5.8, -21, 6.2);
     blob(c, 0, -25.5, 7.2);
+    c.restore();
   }
 }
 

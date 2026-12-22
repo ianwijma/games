@@ -5,6 +5,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Ctx } from "./draw";
 import { drawItem } from "./icons";
+import { drawConifer, drawLeafy } from "./things";
 import { drawAxe, drawPickaxe, drawSapling } from "./tools";
 import { drawYoungTree, type YoungKind, type YoungStage } from "./youngtree";
 
@@ -198,6 +199,24 @@ describe("young tree art", () => {
       expect(young.top).toBeGreaterThan(sprout.top);
     }
     expect(logs.size).toBe(4);
+  });
+
+  it("stage two stays under 70% of its own smallest full tree, and the sprout well under stage two", () => {
+    // The smallest full tree is drawn at 0.85 (client/standing.ts). A conifer's own tree is the tall
+    // or the small pine, a leafy one is any of the four crowns.
+    const SMALLEST = 0.85;
+    const fulls: Record<YoungKind, ((c: Ctx) => void)[]> = {
+      pine: [(c) => drawConifer(c, true), (c) => drawConifer(c, false)],
+      leaf: [0, 1, 2, 3].map((seed) => (c: Ctx) => drawLeafy(c, seed)),
+    };
+    for (const kind of KINDS) {
+      const sprout = recorded((c) => drawYoungTree(c, kind, 1)).top;
+      const two = recorded((c) => drawYoungTree(c, kind, 2)).top;
+      for (const full of fulls[kind]) {
+        expect(two / (recorded(full).top * SMALLEST), kind).toBeLessThan(0.7);
+      }
+      expect(sprout / two, kind).toBeLessThan(0.75);
+    }
   });
 
   it("stands on the mound inside a fence: the foot is at the origin", () => {
