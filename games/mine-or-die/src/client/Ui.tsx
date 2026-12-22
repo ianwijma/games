@@ -36,6 +36,7 @@ import {
   secondsText,
   slotLabel,
   tipHint,
+  tipMs,
   tipText,
   type UiState,
 } from "./slots";
@@ -727,7 +728,13 @@ export function SlotTip({
   }, [index, text, stamp]);
   if (!text) return null;
   return (
-    <div key={stamp} ref={ref} className="mod-tip" aria-hidden="true">
+    <div
+      key={stamp}
+      ref={ref}
+      className="mod-tip"
+      aria-hidden="true"
+      style={{ "--tip-ms": `${tipMs(slot)}ms` } as CSSProperties}
+    >
       <span className="mod-tip-name">{text}</span>
       {worth && (
         <span className="mod-tip-worth">

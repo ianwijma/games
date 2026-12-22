@@ -188,7 +188,7 @@ html.mod-noscroll body {
   line-height: 22px;
   white-space: nowrap;
   pointer-events: none;
-  animation: mod-tip 1.5s linear both;
+  animation: mod-tip var(--tip-ms, 1.5s) linear both;
   /* Two columns, name and price; the hint spans both, so the label is as wide as its widest line
      and no wider (in a wrapping flex row the hint's count next to the name widened it). */
   display: grid;

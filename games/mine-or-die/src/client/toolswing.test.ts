@@ -11,7 +11,7 @@ import { TUNING } from "../tuning";
 import { FLAG_TOOL, type Snapshot } from "../types";
 import { type Frame, readPlayers } from "./model";
 import { type Motion, poseOf, type ScenePlayer, SWING_FRAME_MS, stepMotion } from "./render";
-import { tipHint, tipText } from "./slots";
+import { TIP_HINT_MS, TIP_MS, tipHint, tipMs, tipText } from "./slots";
 
 const motion = (): Motion => ({
   x: 0,
@@ -125,7 +125,17 @@ describe("the tip of a tool and of a sapling", () => {
     expect(tipHint({ item: "sapling", n: 4 })).toBe("Tap the ground to plant");
     expect(tipHint({ item: "wood", n: 4 })).toBeNull();
     expect(tipHint(null)).toBeNull();
-    // The name keeps its own line.
-    expect(tipText({ item: "axe", n: 1 })).toBe("Axe ×1");
+    // The name keeps its own line, without a count that is always one.
+    expect(tipText({ item: "axe", n: 1 })).toBe("Axe");
+    expect(tipText({ item: "pickaxe", n: 1 })).toBe("Pickaxe");
+    expect(tipText({ item: "sapling", n: 2 })).toBe("Sapling ×2");
+    expect(tipText({ item: "wood", n: 1 })).toBe("Wood ×1");
+  });
+
+  it("stays longer when there is a second line to read", () => {
+    expect(tipMs({ item: "axe", n: 1 })).toBe(TIP_HINT_MS);
+    expect(tipMs({ item: "sapling", n: 4 })).toBe(TIP_HINT_MS);
+    expect(tipMs({ item: "wood", n: 4 })).toBe(TIP_MS);
+    expect(TIP_HINT_MS).toBeGreaterThan(TIP_MS);
   });
 });

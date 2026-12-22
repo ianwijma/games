@@ -13,7 +13,7 @@
  * is there (`machineTake`).
  */
 import { countItem } from "../inventory";
-import type { ItemId, Slot } from "../items";
+import { type ItemId, type Slot, stackSize } from "../items";
 import { accepts, SLOT_OUT, slotCount, slotItem } from "../machine";
 import { RECIPE_LIST, type Recipe } from "../recipes";
 import { TUNING } from "../tuning";
@@ -219,9 +219,15 @@ export const secondsText = (s: number): string => `${Number.isInteger(s) ? s : s
 /** How long the name label stays after a tap on an item. */
 export const TIP_MS = 1500;
 
-/** The name label shown after a tap on an item: the name and the count, or null for an empty slot. */
-export const tipText = (slot: Slot): string | null =>
-  slot ? `${ITEM_NAMES[slot.item]} ×${slot.n}` : null;
+/** A label with a second line (a tool, a sapling) has more to read: it stays longer. */
+export const TIP_HINT_MS = 2800;
+
+/** The name label shown after a tap on an item: the name and the count, or null for an empty slot.
+ * A tool is always one to a slot, so its "×1" says nothing and is left out. */
+export const tipText = (slot: Slot): string | null => {
+  if (!slot) return null;
+  return stackSize(slot.item) === 1 ? ITEM_NAMES[slot.item] : `${ITEM_NAMES[slot.item]} ×${slot.n}`;
+};
 
 /** The extra line under the name of an item that does something when held: a tool or a sapling. */
 export const tipHint = (slot: Slot): string | null => {
@@ -236,6 +242,9 @@ export const tipHint = (slot: Slot): string | null => {
       return null;
   }
 };
+
+/** How long the label of this slot stays: longer when it has the extra line. */
+export const tipMs = (slot: Slot): number => (tipHint(slot) ? TIP_HINT_MS : TIP_MS);
 
 /** The accessible label of a slot. */
 export const slotLabel = (slot: Slot): string =>

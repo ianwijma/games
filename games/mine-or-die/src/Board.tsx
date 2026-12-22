@@ -127,7 +127,7 @@ import {
   setTab,
   slotDrop,
   slotTap,
-  TIP_MS,
+  tipMs,
   type UiState,
 } from "./client/slots";
 import { tagLifts } from "./client/tags";
@@ -361,10 +361,10 @@ export function Board(props: BoardProps) {
   // The name label of the item just tapped (hotbar or sheet); `stamp` restarts its fade.
   const [tip, setTip] = useState<{ index: number; stamp: number } | null>(null);
   const tipTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const showTip = useCallback((index: number) => {
+  const showTip = useCallback((index: number, ms: number) => {
     setTip((cur) => ({ index, stamp: (cur?.stamp ?? 0) + 1 }));
     if (tipTimer.current) clearTimeout(tipTimer.current);
-    tipTimer.current = setTimeout(() => setTip(null), TIP_MS);
+    tipTimer.current = setTimeout(() => setTip(null), ms);
   }, []);
   useEffect(
     () => () => {
@@ -642,7 +642,7 @@ export function Board(props: BoardProps) {
       if (r.ui !== uiRef.current) setUi(r.ui);
       if (r.send) run(r.send);
       // The tap does what it did; the label only names what is in the slot (not after a move).
-      else if (inv[i]) showTip(i);
+      else if (inv[i]) showTip(i, tipMs(inv[i]));
     },
     [run, setUi, showTip],
   );
