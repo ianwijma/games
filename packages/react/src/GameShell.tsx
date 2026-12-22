@@ -53,13 +53,14 @@ import { WorldSlips } from "./WorldSheets";
 import { WorldSaveProvider } from "./world-context";
 import {
   createWorldController,
+  inertWriter,
   releaseLingering,
   type WorldController,
   type WorldInfo,
   type WorldSession,
 } from "./world-controller";
 import { startContinue, startImport, startNewWorld, type WorldStart } from "./world-ops";
-import { isIos, isIosOutsideStandalone, readPlatform } from "./worlds";
+import { defaultWorldName, isIos, isIosOutsideStandalone, readPlatform } from "./worlds";
 
 /** The bundler replaces `process.env.NEXT_PUBLIC_TEST_TOOLS`; this package does not load Node's types. */
 declare const process: { env: { NEXT_PUBLIC_TEST_TOOLS?: string } };
@@ -426,40 +427,42 @@ function Active({
     /** This session's world controller. Unlike `worldRef` it survives the cleanup. */
     let owned: WorldController | null = null;
 
-    const adopt = (writer: WorldController["writer"], info: WorldInfo) => {
+    /** A world of its own: new id, its own claim and lock. Null when it could not be opened. */
+    const openNewWorld = async (name: string, generatorVersion: number | undefined) => {
+      if (!saveGame || !store) return null;
+      const worldId = crypto.randomUUID();
+      try {
+        const opened = await store.open(saveGame, worldId, { steal: true });
+        if (!opened.ok) return null;
+        if (cancelled) {
+          opened.writer.release();
+          return null;
+        }
+        return {
+          writer: opened.writer,
+          info: {
+            worldId,
+            name,
+            createdAt: Date.now(),
+            ...(generatorVersion !== undefined && { generatorVersion }),
+          },
+        };
+      } catch {
+        return null;
+      }
+    };
+
+    const adopt = (writer: WorldController["writer"], info: WorldInfo, unbound = false) => {
       const controller = createWorldController({
         session: current as unknown as WorldSession,
         writer,
         info,
         store,
+        ...(unbound && { unbound }),
         download: downloadFile,
         // A Start that is not this world (a fresh round after an ended or recovered one) saves
         // under a world of its own: new id, its own lock and claim, the same name.
-        openWorld: async () => {
-          if (!saveGame || !store) return null;
-          const worldId = crypto.randomUUID();
-          try {
-            const opened = await store.open(saveGame, worldId, { steal: true });
-            if (!opened.ok) return null;
-            if (cancelled) {
-              opened.writer.release();
-              return null;
-            }
-            return {
-              writer: opened.writer,
-              info: {
-                worldId,
-                name: info.name,
-                createdAt: Date.now(),
-                ...(info.generatorVersion !== undefined && {
-                  generatorVersion: info.generatorVersion,
-                }),
-              },
-            };
-          } catch {
-            return null;
-          }
-        },
+        openWorld: () => openNewWorld(info.name, info.generatorVersion),
       });
       worldRef.current = controller;
       // Kept for the teardown capture, which the worker answers after the cleanup cleared the ref.
@@ -548,6 +551,35 @@ function Active({
       const worldId = readWorldId(localMarkStorage(), saveGame?.id ?? "", snap.code, owner);
       return worldId === null ? null : recover(worldId);
     };
+    /**
+     * A run started on the owner's page that has no world: the load of its room's world failed
+     * (the row is left alone, no writer was taken). Saving it under that key would hide it behind
+     * the old world, and a reconnect would recover the old world over it: it gets a world of its
+     * own, and the world key follows (RoomMark reads the controller's `info`).
+     */
+    const startFreshWorld = async () => {
+      if (!current || worldRef.current || cancelled) return;
+      const snap = current.getSnapshot();
+      if (snap.fixedOwner === null || snap.fixedOwner.creator !== snap.me) return;
+      const name = defaultWorldName(run.name);
+      const opened = await openNewWorld(name, undefined);
+      if (!opened) {
+        // Nothing can be saved: the save error shows (Retry opens the world again), never "saved".
+        const oldId = readWorldId(localMarkStorage(), saveGame?.id ?? "", snap.code ?? "", true);
+        if (cancelled || worldRef.current || oldId === null || !saveGame) return;
+        adopt(
+          inertWriter(saveGame.id, oldId),
+          { worldId: oldId, name, createdAt: Date.now() },
+          true,
+        );
+        return;
+      }
+      if (cancelled || worldRef.current) {
+        opened.writer.release();
+        return;
+      }
+      adopt(opened.writer, opened.info);
+    };
     const s = realtime
       ? createRealtimeSession(game.definition, {
           transport: transport(),
@@ -562,7 +594,10 @@ function Active({
             // comes after the cleanup, and its write goes on after the unmount (it lingers).
             onCapture: (capture: RealtimeCapture) => owned?.onTeardown(capture),
             restore: { load: loadWorld, loadForStart: loadWorld },
-            onRunStart: (event: { usedSave: boolean }) => void worldRef.current?.runStarted(event),
+            onRunStart: (event: { usedSave: boolean }) => {
+              if (worldRef.current) void worldRef.current.runStarted(event);
+              else if (!event.usedSave) void startFreshWorld();
+            },
             ...(worldOp?.envelope && { fromSave: worldOp.envelope }),
             visibility: ownerVisibility,
           }),
@@ -584,6 +619,7 @@ function Active({
     // Deferred so React 19 StrictMode's mount/unmount/mount never reaches the relay twice.
     const timer = setTimeout(async () => {
       const { op, name } = run;
+      let resumed = false;
       try {
         if (op.kind !== "create" && op.kind !== "local" && op.kind !== "world") {
           // A leave whose answer was lost is finished before play resumes.
@@ -602,11 +638,14 @@ function Active({
         }
         if (op.kind === "auto") {
           if (!s.hasSeat(op.code)) return latest.current.onExit(undefined, op.code);
+          resumed = true;
           await s.resume(op.code);
         } else if (op.kind === "join") {
           // A seat kept by "Close for now" is taken back, not asked for again.
-          if (realtime && s.hasSeat(op.code)) await s.resume(op.code);
-          else await s.join(op.code, { name, ...(meta && { meta }) });
+          if (realtime && s.hasSeat(op.code)) {
+            resumed = true;
+            await s.resume(op.code);
+          } else await s.join(op.code, { name, ...(meta && { meta }) });
         } else if (op.kind === "world") {
           await s.create({ name, ...(meta && { meta }) });
           if (cancelled) return;
@@ -634,7 +673,7 @@ function Active({
           : error instanceof Error
             ? error.message
             : "Could not connect";
-        latest.current.onExit(message, code, false, isOutdatedError(error));
+        latest.current.onExit(message, code, false, isOutdatedError(error, resumed));
       }
     }, 0);
 
@@ -977,9 +1016,12 @@ function UpdateNoticeFor({
  * A refusal that only a newer page fixes: the relay is being replaced, speaks a newer protocol, or
  * runs another game version than this page (a tagged resume, R3-M7: the seat token is kept).
  */
-function isOutdatedError(error: unknown): boolean {
+function isOutdatedError(error: unknown, resumed: boolean): boolean {
   const code = (error as { code?: unknown } | null)?.code;
-  return code === "draining" || code === "unsupported-version" || code === "game-mismatch";
+  if (code === "draining" || code === "unsupported-version") return true;
+  // Only a resume (this page's own seat) says the page is the old one. A join or a create that is
+  // refused for the game's version may be a newer page meeting an older room: reloading loops.
+  return code === "game-mismatch" && resumed;
 }
 
 /** Why Same-room recovery could not read the world's row (never "play on from the room's copy"). */

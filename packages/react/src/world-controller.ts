@@ -90,6 +90,11 @@ export interface WorldControllerOptions {
    * opened. The shell writes the new world key for the room when `info.worldId` changes.
    */
   openWorld?: () => Promise<{ writer: WorldWriter; info: WorldInfo } | null>;
+  /**
+   * The run has no world to save under (its `openWorld` already failed, with an `inertWriter`):
+   * the save error shows from the start and Retry tries `openWorld` again.
+   */
+  unbound?: boolean;
 }
 
 export interface WorldController {
@@ -153,6 +158,27 @@ const isRecord = (v: unknown): v is Record<string, Json> =>
 
 export const SAVE_ERROR_TEXT = "The world could not be saved.";
 
+/**
+ * The writer of a run that has no world yet (the new world could not be opened): it writes
+ * nothing and holds no lock. Used with `unbound`; Retry swaps it for a real one.
+ */
+export function inertWriter(gameId: string, worldId: string): WorldWriter {
+  return {
+    gameId,
+    worldId,
+    gen: 0,
+    fenced: false,
+    lockLost: false,
+    nextRevision: () => 0,
+    save: async () => ({ status: "failed", revision: 0, error: "no world" }),
+    retry: async () => ({ status: "stale", revision: 0 }),
+    failedCapture: () => null,
+    settled: async () => {},
+    discard() {},
+    release() {},
+  };
+}
+
 export function createWorldController(options: WorldControllerOptions): WorldController {
   const { session } = options;
   let writer = options.writer;
@@ -171,7 +197,7 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
   let state: WorldState = {
     writing: false,
     waiting: null,
-    error: null,
+    error: options.unbound ? { phase: "auto", canDiscard: false, canExport: false } : null,
     fenced: false,
     savedAt: null,
   };
@@ -193,7 +219,7 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
   let pristine = false;
   let renewing: Promise<void> | null = null;
   /** A new world was needed and could not be opened: nothing is saved (the error sheet shows). */
-  let unbound = false;
+  let unbound = options.unbound === true;
   let sizeSet: number | null | undefined;
   let moved = false;
   let drainSeen = false;
@@ -216,6 +242,16 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
       session.setRoomMeta({ saveBytes: bytes, ...(moved && { moved: true }) });
     } catch {
       // the session is gone, or the value was refused: the lobby keeps what it shows
+    }
+  };
+
+  /** A capture came while no world could be opened for this run: the save error stays up. */
+  const showUnbound = () => {
+    if (state.error === null || state.savedAt !== null) {
+      set({
+        savedAt: null,
+        error: state.error ?? { phase: "auto", canDiscard: false, canExport: false },
+      });
     }
   };
 
@@ -290,7 +326,11 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
 
   async function saveNow(opts: { kind: SaveKind; pause: boolean; ended?: boolean }) {
     if (renewing) await renewing;
-    if (disposed || unbound || writer.fenced) return null;
+    if (unbound) {
+      showUnbound();
+      return null;
+    }
+    if (disposed || writer.fenced) return null;
     // Final: an ended capture exists, so nothing later is taken (the ended row is the last save).
     if (endedKnown && !opts.ended) return null;
     // Set before the capture is awaited: a capture that arrives meanwhile sees it.
@@ -357,11 +397,17 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
       }
       return complete(f);
     }
-    if (writer.failedCapture() !== null) {
+    // Unbound: this run has no world to save under, so Leave and Back to lobby say so, and the
+    // owner decides (they may go on without the save, never silently).
+    if (writer.failedCapture() !== null || unbound) {
       f.fence.setError(true);
       set({
         waiting: null,
-        error: { phase: f.options.phase, canDiscard: f.options.canDiscard, canExport: true },
+        error: {
+          phase: f.options.phase,
+          canDiscard: f.options.canDiscard,
+          canExport: !unbound,
+        },
       });
       return;
     }
@@ -420,6 +466,15 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
     const f = fin;
     set({ error: null, ...(f && { waiting: f.options.phase }) });
     f?.fence.setError(false);
+    if (unbound) {
+      // No world was opened for this run: try again. A failure puts the error back.
+      renewing ??= renew().finally(() => {
+        renewing = null;
+      });
+      await renewing;
+      if (f) await evaluate();
+      return;
+    }
     const failed = writer.failedCapture();
     if (failed) {
       writes++;
@@ -478,7 +533,10 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
       void renewing.then(() => onTeardown(capture));
       return;
     }
-    if (unbound) return;
+    if (unbound) {
+      showUnbound();
+      return;
+    }
     if (writer.fenced) {
       set({ fenced: true });
       return;
@@ -507,9 +565,10 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
       // Saving this run under the old world would hide it behind a row that is final or another
       // run's: nothing is saved, and the error sheet says so.
       unbound = true;
-      set({ error: { phase: "auto", canDiscard: false, canExport: false } });
+      set({ savedAt: null, error: { phase: "auto", canDiscard: false, canExport: false } });
       return;
     }
+    unbound = false;
     writer = next.writer;
     info = next.info;
     endedKnown = false;

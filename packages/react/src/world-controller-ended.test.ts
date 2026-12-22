@@ -231,4 +231,64 @@ describe("a run is saved under the world it is (review item 5)", () => {
     await controller.saveDayEnd();
     expect(await row(store)).toBeNull();
   });
+
+  test("openWorld fails, a later renew succeeds: the next day end is written (re-review item 3)", async () => {
+    const store: SaveStore = createSaveStore({
+      idb: flakyFactory(new IDBFactory(), { failTx: 0, hangTx: false, blockedOpen: false }),
+      locks: createFakeLocks(),
+      storage: null,
+      retryDelayMs: 1,
+      writeTimeoutMs: 2000,
+    });
+    const opened = await store.open(toyGame, W);
+    if (!opened.ok) throw new Error(opened.message);
+    let fail = true;
+    const controller = createWorldController({
+      session: fakeSession(),
+      writer: opened.writer,
+      info: { worldId: W, name: "My world", createdAt: 1000 },
+      store,
+      now: () => 5000,
+      lingerMs: 20,
+      openWorld: async () => {
+        if (fail) return null;
+        const o = await store.open(toyGame, "world-2");
+        if (!o.ok) return null;
+        return {
+          writer: o.writer,
+          info: { worldId: "world-2", name: "New world", createdAt: 6000 },
+        };
+      },
+    });
+    await controller.runStarted({ usedSave: false });
+    expect(controller.getState().error).not.toBeNull();
+    // A capture that arrives while nothing can be saved keeps the error up and claims no save.
+    await controller.saveDayEnd();
+    expect(controller.getState().error).not.toBeNull();
+    expect(controller.getState().savedAt).toBeNull();
+
+    fail = false;
+    await controller.runStarted({ usedSave: false });
+    expect(controller.getState().error).toBeNull();
+    await controller.saveDayEnd();
+    expect((await row(store, "world-2"))?.kind).toBe("dayEnd");
+    expect(controller.getState().savedAt).toBe(5000);
+  });
+
+  test("while nothing can be saved, Leave shows the save error instead of leaving silently", async () => {
+    const { controller } = await setup(false);
+    await controller.runStarted({ usedSave: false });
+    const proceed = vi.fn(async () => {});
+    void controller.finalize({
+      phase: "leave",
+      kind: "leave",
+      canDiscard: true,
+      onProceedError: "release",
+      proceed,
+    });
+    await vi.waitFor(() => expect(controller.getState().error?.phase).toBe("leave"));
+    expect(proceed).not.toHaveBeenCalled();
+    await controller.leaveWithoutSaving();
+    expect(proceed).toHaveBeenCalled();
+  });
 });

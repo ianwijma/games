@@ -206,11 +206,31 @@ export function createRealtimeSession<
    * Start used a save: the save is used once).
    */
   let startAsk: "idle" | "pending" | "done" = options.fromSave !== undefined ? "done" : "idle";
-  const askStartLoad = () => {
-    if (!saveGame || startSave !== null || startAsk !== "idle") return;
+  /**
+   * The page's one read of its world: `loadForStart` (lobby) and `load` (a running round) share
+   * it, so the shell opens and claims the world once, and a row read in one phase is never
+   * mistaken for the answer of another. Cleared only by Retry.
+   */
+  let sharedLoad: Promise<RestoreOutcome> | null = null;
+  const askLoad = (viaStart: boolean): Promise<RestoreOutcome> | null => {
+    if (sharedLoad !== null) return sharedLoad;
+    const asked = (viaStart ? options.restore?.loadForStart?.() : options.restore?.load()) ?? null;
+    if (asked !== null) sharedLoad = asked;
+    return asked;
+  };
+  /** A round was seen on this page: whatever was read for a Start is stale from now on. */
+  const dropStartSave = () => {
+    startSave = null;
+    startAsk = "done";
+  };
+  /** Asked only in the lobby (`phase`); any round seen instead drops what a Start would use. */
+  const askStartLoad = (phase: Phase | null) => {
+    if (!saveGame) return;
+    if (phase !== null && phase !== "lobby") dropStartSave();
+    if (phase !== "lobby" || startSave !== null || startAsk !== "idle") return;
     let asked: Promise<RestoreOutcome> | null;
     try {
-      asked = options.restore?.loadForStart?.() ?? null;
+      asked = askLoad(true);
     } catch {
       asked = null;
     }
@@ -218,6 +238,8 @@ export function createRealtimeSession<
     startAsk = "pending";
     void asked.then(
       (outcome) => {
+        // A round began meanwhile: this answer is for a Start that no longer exists.
+        if (startAsk !== "pending") return;
         startAsk = "done";
         // An ended world cannot be continued: that Start is a fresh world (its own identity).
         if (
@@ -229,7 +251,7 @@ export function createRealtimeSession<
         }
       },
       () => {
-        startAsk = "done";
+        if (startAsk === "pending") startAsk = "done";
       },
     );
   };
@@ -286,7 +308,7 @@ export function createRealtimeSession<
       let tick = 0;
       let rng = gameRandom.state;
       if (saveGame && startSave === null) {
-        askStartLoad();
+        askStartLoad("lobby");
         if (startAsk === "pending") {
           throw new GameError("The saved world is still loading. Try again.");
         }
@@ -1534,6 +1556,7 @@ export function createRealtimeSession<
           loadMessage = null;
           loadOutcome = null;
           loadPromise = null;
+          sharedLoad = null;
           const again = ensureLoad();
           const mine = hold;
           if (again === null) {
@@ -1783,7 +1806,7 @@ export function createRealtimeSession<
       if (loadPromise !== null) return loadPromise;
       let asked: Promise<RestoreOutcome> | null;
       try {
-        asked = options.restore?.load() ?? null;
+        asked = askLoad(false);
       } catch {
         asked = Promise.reject(new Error("the load threw"));
       }
@@ -1810,6 +1833,8 @@ export function createRealtimeSession<
       if (!options.restore || !saveGame || installed || owner === null || me() !== owner.creator) {
         return false;
       }
+      // A running round is what this page recovers: a row read for a Start is not for it.
+      dropStartSave();
       const promise = ensureLoad();
       if (promise === null) return false;
       const mine: NonNullable<typeof hold> = {
@@ -2040,14 +2065,14 @@ export function createRealtimeSession<
         // The owner came back (or went): nothing arrived from a host while it was away, so the
         // "waiting for the host" timer starts afresh.
         lastHostMsg = now();
-        askStartLoad();
+        askStartLoad(ctx.phase());
         recompute();
         invalidate();
       },
 
       host(event) {
         resetHostTerm();
-        if (event.isHost) askStartLoad();
+        if (event.isHost) askStartLoad(ctx.phase());
         if (event.isHost && ownerInfo() !== null) {
           // Visible and the relay counts down: tell it, before the takeover commit. Hidden: the
           // takeover commit is `away` and the page tells the relay when it is visible again.
@@ -2119,7 +2144,7 @@ export function createRealtimeSession<
         earlyFull = null;
         dropSeatsWait();
         if (status === "connected") {
-          askStartLoad();
+          askStartLoad(ctx.phase());
           generation = Math.floor(ctx.serverNow());
           if (playingPhase() && mySeat() !== null) {
             needFull = true;
@@ -2272,6 +2297,9 @@ export function createRealtimeSession<
         // action stays until the first full game says whether it still counts.
         const rejoin = phaseSeen === null;
         phaseSeen = phase;
+        // A round on this page (own Start, a reload mid-run, results): a row read for a Start
+        // before it is the stale one; the next Start gets its world from the lobby.
+        if (phase !== "lobby") dropStartSave();
         needFull = false;
         hostChanged = false;
         lastHostMsg = now();
@@ -2327,7 +2355,7 @@ export function createRealtimeSession<
             latest = null;
             followed = null;
             followOrder = [];
-            if (phase === "lobby") askStartLoad();
+            if (phase === "lobby") askStartLoad("lobby");
           }
         }
         overlay = null;

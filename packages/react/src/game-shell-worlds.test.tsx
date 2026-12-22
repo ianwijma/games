@@ -999,6 +999,59 @@ describe("review fixes (2B)", () => {
     expect(await rowsOf()).toEqual([before]);
   });
 
+  test("a failed load in the lobby, then Start: the fresh run gets a new world and the old row is left alone (re-review item 2)", async () => {
+    await seedRow("w-bad3");
+    await tamper("w-bad3", (row) => {
+      row.body = new Uint8Array((row.body as Uint8Array).byteLength).fill(120);
+    });
+    const before = (await rowsOf())[0];
+    await reloadOfRoom("w-bad3");
+    const outcome = (await ownerLoad()()) as unknown as { status: string };
+    expect(outcome.status).toBe("error");
+    expect(localStorage.getItem("games:world:toy:ABC234")).toBe("w-bad3");
+    (last().options as { onRunStart: (e: { usedSave: boolean }) => void }).onRunStart({
+      usedSave: false,
+    });
+    await wait(150);
+    const key = localStorage.getItem("games:world:toy:ABC234");
+    expect(key).toBeTruthy();
+    expect(key).not.toBe("w-bad3");
+    await startPlaying();
+    await click(button("board-dayend"));
+    await wait(100);
+    const rows = await rowsOf();
+    expect(rows).toHaveLength(2);
+    expect(rows.find((row) => row.worldId === "w-bad3")).toEqual(before);
+    expect(rows.find((row) => row.worldId === key)?.kind).toBe("dayEnd");
+  });
+
+  test("a failed load, then Start, and the new world cannot be opened: the save error shows, Retry opens it", async () => {
+    await seedRow("w-bad4");
+    await tamper("w-bad4", (row) => {
+      row.body = new Uint8Array((row.body as Uint8Array).byteLength).fill(120);
+    });
+    await reloadOfRoom("w-bad4");
+    expect(((await ownerLoad()()) as unknown as { status: string }).status).toBe("error");
+    faults.failTx = 100;
+    (last().options as { onRunStart: (e: { usedSave: boolean }) => void }).onRunStart({
+      usedSave: false,
+    });
+    await wait(150);
+    expect(text()).toContain("The world could not be saved.");
+    expect(text()).not.toMatch(/Saved/);
+    expect(button("Export backup")).toBeUndefined();
+    faults.failTx = 0;
+    await click(button("Retry"));
+    await wait(150);
+    expect(text()).not.toContain("The world could not be saved.");
+    const key = localStorage.getItem("games:world:toy:ABC234");
+    expect(key).not.toBe("w-bad4");
+    await startPlaying();
+    await click(button("board-dayend"));
+    await wait(100);
+    expect((await rowsOf()).find((row) => row.worldId === key)?.kind).toBe("dayEnd");
+  });
+
   test("a first resume refused as game-mismatch shows the new-version screen and keeps the seat", async () => {
     hasSeat = true;
     localStorage.setItem("games:last:toy", "ABC234");
@@ -1019,5 +1072,54 @@ describe("review fixes (2B)", () => {
     await wait(100);
     expect(text()).toContain("A new version is out");
     expect(localStorage.getItem("games:seat:toy:ABC234")).toBe("token");
+  });
+
+  const mismatch = (message: string) =>
+    Object.assign(new Error(message), { code: "game-mismatch" });
+
+  test("a join of an older room refused as game-mismatch keeps the join error, not the new-version screen", async () => {
+    await mount(savesModule);
+    vi.mocked(createRealtimeSession).mockImplementationOnce(((
+      _definition: unknown,
+      options: Record<string, unknown>,
+    ) => {
+      const made = makeFake(options) as unknown as {
+        session: { join: ReturnType<typeof vi.fn> };
+      };
+      made.session.join.mockRejectedValueOnce(
+        mismatch("This room runs a different game or version."),
+      );
+      return made.session as never;
+    }) as never);
+    const input = host.querySelector("#games-code") as HTMLInputElement;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(
+        input,
+        "ABC234",
+      );
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await click(button("Join"));
+    await wait(100);
+    expect(text()).not.toContain("A new version is out");
+    expect(text()).toContain("different game or version");
+  });
+
+  test("a create refused as game-mismatch does not show the new-version screen either", async () => {
+    await mount(savesModule);
+    vi.mocked(createRealtimeSession).mockImplementationOnce(((
+      _definition: unknown,
+      options: Record<string, unknown>,
+    ) => {
+      const made = makeFake(options) as unknown as {
+        session: { create: ReturnType<typeof vi.fn> };
+      };
+      made.session.create.mockRejectedValueOnce(mismatch("game not allowed on this relay"));
+      return made.session as never;
+    }) as never);
+    await click(button("New world"));
+    await click(button("Create world"));
+    await wait(100);
+    expect(text()).not.toContain("A new version is out");
   });
 });

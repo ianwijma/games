@@ -109,3 +109,108 @@ describe("a Continue room reloaded in the lobby", () => {
     expect(events).toEqual([false]);
   });
 });
+
+describe("one load per page (2B re-review item 1)", () => {
+  /** The owner's page reloads mid-run; both of the shell's entries answer the mid-run row. */
+  async function reloadedMidRun() {
+    const page: Page = { current: {} };
+    const t = await makeTable(page);
+    await t.start();
+    await t.ticks(60);
+    const { env } = await takeEnvelope(t);
+    await t.ticks(30);
+    rejoinModes.length = 0;
+    const calls = { start: 0, running: 0 };
+    const events: boolean[] = [];
+    const outcome = (): Promise<RestoreOutcome> =>
+      Promise.resolve({ status: "save", envelope: env });
+    page.current = {
+      restore: {
+        load() {
+          calls.running++;
+          return outcome();
+        },
+        loadForStart() {
+          calls.start++;
+          return outcome();
+        },
+      },
+      onRunStart: (e) => events.push(e.usedSave),
+    };
+    await t.reload(0);
+    await t.settle();
+    await t.advance(500);
+    return { t, calls, events, env };
+  }
+
+  it("a mid-run reload asks the shell for the world exactly once", async () => {
+    const { t, calls } = await reloadedMidRun();
+    expect(calls.start + calls.running).toBe(1);
+    expect(rejoinModes).toEqual(["recover"]);
+    expect(host(t).tick).toBeGreaterThan(0);
+  });
+
+  it("reload mid-run, play, Back to lobby, Start: the stale envelope is not used", async () => {
+    const { t, events } = await reloadedMidRun();
+    await t.ticks(30);
+    await t.backToLobby();
+    await t.settle();
+    await t.start();
+    expect(rejoinModes).toEqual(["recover"]);
+    expect(events).toEqual([false]);
+    expect(host(t).tick).toBeLessThan(30);
+  });
+
+  it("after game over, Back to lobby and Start never restore a stored world", async () => {
+    const { t, events } = await reloadedMidRun();
+    await t.act(0, { type: "finish" });
+    await t.advance(500);
+    await t.backToLobby();
+    await t.settle();
+    await t.start();
+    expect(rejoinModes).toEqual(["recover"]);
+    expect(events).toEqual([false]);
+  });
+});
+
+describe("a failed load in a Continue lobby (2B re-review item 2)", () => {
+  it("Start is a fresh run (no save used) and a reconnect does not recover the old world", async () => {
+    const page: Page = { current: {} };
+    const t = await makeTable(page);
+    const events: boolean[] = [];
+    let loads = 0;
+    page.current = {
+      restore: {
+        load() {
+          loads++;
+          return Promise.resolve({
+            status: "error",
+            kind: "unreadable",
+            message: "The saved world could not be read. Try again.",
+          } satisfies RestoreOutcome);
+        },
+        loadForStart() {
+          loads++;
+          return Promise.resolve({
+            status: "error",
+            kind: "unreadable",
+            message: "The saved world could not be read. Try again.",
+          } satisfies RestoreOutcome);
+        },
+      },
+      onRunStart: (e) => events.push(e.usedSave),
+    };
+    await t.reload(0);
+    await t.settle();
+    await t.start();
+    expect(events).toEqual([false]);
+    await t.ticks(30);
+    const before = host(t).tick;
+    await t.disconnect(0);
+    await t.reconnect(0);
+    await t.advance(500);
+    expect(loads).toBe(1);
+    expect(host(t).tick).toBeGreaterThan(before);
+    expect(rejoinModes).toEqual([]);
+  });
+});
