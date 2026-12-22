@@ -17,7 +17,7 @@ import {
 } from "react";
 import { sharedSprites } from "../art/shared";
 import { canQueue, type InputCount, inputCounts } from "../craft";
-import type { ItemId, Slot } from "../items";
+import { type ItemId, type Slot, TOOL_ITEMS } from "../items";
 import { seatColour } from "../palette";
 import { RECIPE_LIST, type Recipe, type RecipeId, recipeOf } from "../recipes";
 import { TUNING } from "../tuning";
@@ -202,6 +202,8 @@ export function SlotButton({
   const held = !ui.open && ui.held === index;
   const picked = ui.open && ui.picked === index;
   const ghost = !slot && look?.ghost;
+  // A tool works from any slot, so holding it does nothing: its ring is a quiet one (thin, no lift).
+  const quiet = held && slot !== null && TOOL_ITEMS.includes(slot.item);
   return (
     <button
       type="button"
@@ -209,6 +211,7 @@ export function SlotButton({
       data-control
       data-slot={index}
       data-held={held || undefined}
+      data-quiet={quiet || undefined}
       data-picked={picked || undefined}
       data-muted={look?.muted || undefined}
       data-ghost={ghost ? "" : undefined}

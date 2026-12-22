@@ -303,6 +303,13 @@ html.mod-noscroll body {
   transform: translateY(-2px);
 }
 
+/* A tool held (it works from any slot, so holding it changes nothing): a quiet ring, thin, no lift. */
+.mod-slot[data-held][data-quiet] {
+  border-color: rgb(242 239 230 / 0.5);
+  box-shadow: none;
+  transform: none;
+}
+
 /* The source of a move (sheet open): a dashed ring, so it is not the same signal as held. */
 .mod-slot[data-picked] {
   border: 2px dashed var(--mod-ink);

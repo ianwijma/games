@@ -569,6 +569,28 @@ describe("Board: hotbar and sheet (d155)", () => {
     expect(slot(0).getAttribute("aria-pressed")).toBe("true");
   });
 
+  it("a held tool gets the quiet ring, a held stack the full one, and a tool still moves by two taps (3B)", () => {
+    const rig = createRig(1);
+    rig.give(0, "axe", 1);
+    rig.give(0, "wood", 3);
+    const m = mount(1, { rig });
+    click(slot(0));
+    expect(slot(0).dataset.held).toBe("true");
+    expect(slot(0).dataset.quiet).toBe("true");
+    click(slot(1));
+    expect(slot(0).dataset.held).toBeUndefined();
+    expect(slot(0).dataset.quiet).toBeUndefined();
+    expect(slot(1).dataset.held).toBe("true");
+    expect(slot(1).dataset.quiet).toBeUndefined();
+    // With the sheet open the tool is the source of a move: the dashed ring, never the quiet one.
+    click($(".mod-invbtn"));
+    click(slot(0));
+    expect(slot(0).dataset.picked).toBe("true");
+    expect(slot(0).dataset.quiet).toBeUndefined();
+    click(slot(7));
+    expect(m.act).toHaveBeenCalledWith({ type: "move", from: 0, to: 7 });
+  });
+
   it("the keys: E opens the sheet, 1 holds a slot, Escape closes", () => {
     const rig = createRig(1);
     rig.give(0, "wood", 3);
