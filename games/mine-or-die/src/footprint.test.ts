@@ -1,6 +1,7 @@
 /** Footprints of the 2 x 2 smelter and the 3 x 3 crafters (spec 3A, "Tables"): lookup, walking, placing. */
 import { GameError } from "@games/game";
 import { describe, expect, it } from "vitest";
+import { blockedIn, encodeContent } from "./area/chunk";
 import { footprint } from "./factory";
 import { countItem } from "./inventory";
 import { M } from "./messages";
@@ -23,6 +24,28 @@ const nine = (x: number, y: number): [number, number][] => [
   [x + 1, y + 2],
   [x + 2, y + 2],
 ];
+
+describe("the blocked tiles a page gets", () => {
+  /** Whether the chunk payload says that tile (x, y) is blocked. */
+  const told = (rig: Rig, x: number, y: number): boolean => {
+    const content = encodeContent(rig.world, Math.floor(x / 16), Math.floor(y / 16), {});
+    return blockedIn(content.bl, (y % 16) * 16 + (x % 16));
+  };
+
+  it("has all 9 tiles of a crafter, inside a chunk and over the corner of four chunks", () => {
+    // (70, 58) lies inside chunk (4, 3). (78, 62) covers x 78 to 80 and y 62 to 64: chunk edges at
+    // 80 and 64, so its last tile (80, 64) is alone in chunk (5, 4).
+    for (const [x0, y0] of [
+      [70, 58],
+      [78, 62],
+    ] as const) {
+      const rig = createRig(1);
+      for (const [x, y] of nine(x0, y0)) expect(told(rig, x, y), `${x},${y} before`).toBe(false);
+      rig.put("crafter-3", x0, y0, 0);
+      for (const [x, y] of nine(x0, y0)) expect(told(rig, x, y), `${x},${y}`).toBe(true);
+    }
+  });
+});
 
 describe("buildingAt for a 3 x 3 and a 2 x 2", () => {
   it("every one of the 9 tiles of a crafter finds it, and the tiles around it do not", () => {

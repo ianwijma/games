@@ -16,7 +16,7 @@ import { machineStatus } from "../machine";
 import { RECIPE_LIST, recipesFor } from "../recipes";
 import { NODE_TICKS, TUNING, WORLD } from "../tuning";
 import type { Building, BuildingKind, ChunkDelta, MineState, Rot, World } from "../types";
-import { buildingAt, isPit, locate, terrainOf, tileAt, walkable } from "../world";
+import { buildingAt, isPit, locate, terrainOf, tileAt, WIDEST, walkable } from "../world";
 import {
   type ChunkContent,
   type ChunkPart,
