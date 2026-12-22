@@ -514,12 +514,23 @@ buildings and 1,607 items: 0.9, 2.5, 1.8, 2.5, 2.3 (worst case there about 5 s).
 **A slow device.** A capture nobody waits for (a recovery copy, the 5-minute autosave, the retried
 first save of a new world) may take up to 15 s (`BACKGROUND_CAPTURE_TIMEOUT_MS`), one at a time,
 so on a device where every capture takes over a second (a huge world on a slow phone) saves still
-land, and their blocking time still sets the interval. A capture someone waits for (Leave, Back to
-lobby, the move, the page going to the background) keeps the 1 s limit and the save error sheet;
+land, and their blocking time still sets the interval. Day end and game over get the same 15 s
+(never skipped for a copy), and an answer after that is still written. A lost world stays lost
+whatever arrives first: once game over is asked for, every later capture of that run (a teardown,
+a Leave, a late answer) is written ended, and no copy is made on top of the old row. A capture
+someone waits for (Leave, Back to lobby, the move) keeps the 1 s limit and the save error sheet;
 an answer that comes later while that sheet is open is written and the step goes on, as a Retry
-that worked. When nothing reached the device for 3 minutes of play anyway, the owner sees a slip
-("This world was not saved for a few minutes. This device may be too slow for it."); the next
-write that lands takes it away. A world at rest (nothing played) needs no write and shows none.
+that worked (not once the page has gone). The page going to the background keeps 1 s too, with no
+sheet: a later answer is still written, and a copy already under way finishes. The worker answers
+captures in order and cannot cut into one it is working on, so a Leave asked during a slow copy
+waits behind it; when that takes over 1 s, the sheet shows and the late answer completes the
+Leave. Background captures do not hold off the 2 s rebind check, so a worker that died still shows
+the load sheet on time. When nothing reached the device for 3 minutes of play anyway, the owner
+sees a slip ("This world was not saved for a few minutes. This device may be too slow for it.");
+the next write that lands takes it away. Dismissed, it stays away until a save has landed and then
+none came for 3 minutes again. It never shows once the game is over, and time in the lobby does
+not count (the clock starts with each run). A world at rest (nothing played) needs no write and
+shows none.
 A copy whose IndexedDB write hangs gives up after 10 s, but its transaction stays queued: no new
 copy starts until it completes or aborts (or a full save lands, which IndexedDB runs after it), so
 copies never pile up behind a stuck disk and a full save does not wait behind them.

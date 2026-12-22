@@ -2310,7 +2310,12 @@ export function createRealtimeSession<
         let done = false;
         let timer: unknown = null;
         let off = () => {};
-        if (!detached) {
+        // A capture allowed longer than a person waits (a recovery copy, an autosave) is nobody's
+        // step: it neither holds off the rebinding timeout nor keeps a stopped worker alive, so a
+        // worker that died without a word still fails the run on time.
+        const counted =
+          !detached && !(wait.timeoutMs !== undefined && wait.timeoutMs > CAPTURE_TIMEOUT_MS);
+        if (counted) {
           target.pending++;
           // The rebinding timeout counts from when every pending disk capture has answered.
           if (target.rebindTimer !== null) {
@@ -2329,7 +2334,7 @@ export function createRealtimeSession<
             if (pageHolds()) capturePaused = target;
             else target.port.post({ t: "resume" });
           }
-          if (!detached && --target.pending === 0) {
+          if (counted && --target.pending === 0) {
             if (target.stopped) target.port.terminate();
             else armRebind(target);
           }

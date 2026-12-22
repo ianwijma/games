@@ -16,6 +16,7 @@ import {
   toyState,
 } from "./save-test-util";
 import {
+  BACKGROUND_CAPTURE_TIMEOUT_MS,
   createWorldController,
   releaseLingering,
   type WorldController,
@@ -134,7 +135,16 @@ describe("save triggers", () => {
     const [a, b] = await Promise.all([controller.saveDayEnd(), controller.saveDayEnd()]);
     expect(a).toBe(b);
     expect(a?.status).toBe("written");
-    expect(session.calls).toEqual([{ pause: false, kind: "dayEnd", ended: false }]);
+    // Nobody waits for a day end: the long limit, and a late answer still counts.
+    expect(session.calls).toEqual([
+      {
+        pause: false,
+        kind: "dayEnd",
+        ended: false,
+        timeoutMs: BACKGROUND_CAPTURE_TIMEOUT_MS,
+        onLate: expect.any(Function),
+      },
+    ]);
     const row = await rowOf(store);
     expect(row?.kind).toBe("dayEnd");
     expect(row?.revision).toBe(1);
@@ -154,7 +164,10 @@ describe("save triggers", () => {
   test("going to the background captures and pauses; not while a leave is under way", async () => {
     const { controller, session, store } = await setup();
     controller.onHidden();
-    expect(session.calls).toEqual([{ pause: true, kind: "background", ended: false }]);
+    // The page went to the background: 1 s, but a late answer is still written.
+    expect(session.calls).toEqual([
+      { pause: true, kind: "background", ended: false, onLate: expect.any(Function) },
+    ]);
     await vi.waitFor(async () => expect((await rowOf(store))?.kind).toBe("background"));
     void controller.finalize({
       phase: "leave",

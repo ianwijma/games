@@ -712,4 +712,139 @@ describe("a worker that needs 3 s for every capture (a slow device): saves still
     expect(proceed).toHaveBeenCalledTimes(1);
     expect((await row(store))?.kind, "the late capture was written first").toBe("leave");
   });
+
+  test("a late answer to a Leave after the page went does nothing: no write, no leave", async () => {
+    const { controller, session, store, copies, writer } = await setup();
+    await controller.saveDayEnd();
+    const before = await row(store);
+    const saves = vi.spyOn(writer, "save");
+    session.workMs = 3000;
+    const proceed = vi.fn(async () => {});
+    void controller.finalize({
+      phase: "leave",
+      kind: "leave",
+      canDiscard: true,
+      onProceedError: "release",
+      proceed,
+    });
+    await vi.waitFor(() => expect(controller.getState().error?.phase).toBe("leave"));
+    // The page goes (its writer still lingers a moment, as after any page's end).
+    controller.dispose();
+    session.late.shift()?.();
+    // Taking the late answer would hand it to the writer at once, in this same turn.
+    expect(saves, "nothing is written for a page that went").not.toHaveBeenCalled();
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(proceed, "the page is gone").not.toHaveBeenCalled();
+    expect((await row(store))?.revision).toBe(before?.revision);
+    expect(copies).not.toHaveBeenCalled();
+  });
+
+  test("day end and game over wait as long as a copy, and a late answer still counts", async () => {
+    const { controller, session, store } = await setup();
+    await controller.saveDayEnd();
+    session.workMs = 3000;
+    expect((await controller.saveDayEnd({ ended: true }))?.status, "game over, 3 s").toBe(
+      "written",
+    );
+    expect((await row(store))?.ended).toBe(true);
+  });
+
+  test("game over whose capture never comes in time: whatever lands next for that run is written ended", async () => {
+    const { controller, session, store, copies, fire } = await setup();
+    await controller.saveDayEnd();
+    session.workMs = 20_000; // past every limit
+    expect(await controller.saveDayEnd({ ended: true })).toBeNull();
+    // A copy finds nothing to do: the world is lost, no copy may build on the old row.
+    await fire();
+    expect(copies).not.toHaveBeenCalled();
+    // The page goes: its teardown capture (taken before, not ended) is written ended.
+    session.workMs = 0;
+    const teardown = (await session.capture({ kind: "linkLost", pause: false })) as RealtimeCapture;
+    teardown.stamp = controller.stamp();
+    controller.onTeardown(teardown);
+    await vi.waitFor(async () => expect((await row(store))?.kind).toBe("linkLost"));
+    expect((await row(store))?.ended, "the lost world stays lost").toBe(true);
+  });
+
+  test("the page goes to the background on a slow device: the late answer is written", async () => {
+    const { controller, session, store } = await setup();
+    await controller.saveDayEnd();
+    session.workMs = 3000;
+    session.resumeCapture = vi.fn();
+    controller.onHidden();
+    await vi.waitFor(() => expect(session.late).toHaveLength(1));
+    session.late.shift()?.();
+    await vi.waitFor(async () => expect((await row(store))?.kind).toBe("background"));
+  });
+
+  test("a copy under way when the page goes to the background still finishes", async () => {
+    const { controller, session, copies, live } = await setup();
+    await controller.saveDayEnd();
+    session.resumeCapture = vi.fn();
+    let open!: () => void;
+    session.gate = new Promise<void>((resolve) => {
+      open = resolve;
+    });
+    const timer = live(false)[0];
+    if (!timer) throw new Error("no copy timer");
+    timer.live = false;
+    timer.fn();
+    await vi.waitFor(() => expect(session.calls.at(-1)?.recovery).toBe(true));
+    controller.onHidden();
+    session.gate = null;
+    open();
+    await vi.waitFor(() => expect(copies, "the copy under way").toHaveBeenCalledTimes(1));
+  });
+});
+
+describe("the 'not saved' notice", () => {
+  /** Copies fail on the device (or not), and the clock moves a minute per copy. */
+  async function minutes(made: Awaited<ReturnType<typeof setup>>, n: number) {
+    for (let i = 0; i < n; i++) {
+      made.session.clock += 60_000;
+      await made.fire();
+    }
+  }
+  const failing = (made: Awaited<ReturnType<typeof setup>>) =>
+    made.copies.mockResolvedValue({ status: "failed", revision: 1, error: "disk" });
+
+  test("never once the game is over: the world is saved, as ended", async () => {
+    const made = await setup();
+    await made.controller.saveDayEnd({ ended: true });
+    await minutes(made, 4);
+    expect(made.controller.getState().notice).toBeNull();
+  });
+
+  test("dismissed, it stays away until a save landed and then 3 more minutes passed without one", async () => {
+    const made = await setup();
+    await made.controller.saveDayEnd();
+    failing(made);
+    await minutes(made, 4);
+    expect(made.controller.getState().notice).toBe(NOT_SAVED_NOTICE);
+    made.controller.dismissNotice();
+    await minutes(made, 4);
+    expect(made.controller.getState().notice, "dismissed").toBeNull();
+    made.copies.mockRestore();
+    await made.fire(); // a copy lands
+    const fresh = vi.spyOn(made.writer, "saveRecovery");
+    fresh.mockResolvedValue({ status: "failed", revision: 1, error: "disk" });
+    await minutes(made, 2);
+    expect(made.controller.getState().notice, "2 minutes since the last landed copy").toBeNull();
+    await minutes(made, 2);
+    expect(made.controller.getState().notice, "then it fails for 3 minutes again").toBe(
+      NOT_SAVED_NOTICE,
+    );
+  });
+
+  test("minutes in the lobby do not count: a Start after them shows no notice", async () => {
+    const made = await setup();
+    made.session.phase = "lobby";
+    made.session.clock += 600_000;
+    made.session.phase = "playing";
+    await made.controller.runStarted({ usedSave: true, round: 2 });
+    failing(made);
+    made.session.clock += 1000;
+    await made.fire();
+    expect(made.controller.getState().notice).toBeNull();
+  });
 });
