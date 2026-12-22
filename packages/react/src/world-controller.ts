@@ -387,9 +387,7 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
   function stopFenced() {
     if (disposed || fin !== null) return;
     pausedByCapture = true;
-    void session
-      .capture({ pause: true, kind: "background", ended: false })
-      .catch(() => null);
+    void session.capture({ pause: true, kind: "background", ended: false }).catch(() => null);
   }
 
   // -- holds ---------------------------------------------------------------------------------

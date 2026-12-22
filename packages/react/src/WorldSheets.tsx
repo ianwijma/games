@@ -3,7 +3,13 @@ import { useState, useSyncExternalStore } from "react";
 import { type OwnerTheme, ownerThemeStyle } from "./owner";
 import { Button } from "./ui";
 import type { WorldController, WorldState } from "./world-controller";
-import { FENCED_MESSAGE, FENCED_STOPPED, SAVE_ERROR_HELP, SAVE_ERROR_TITLE, SAVING_TEXT } from "./worlds";
+import {
+  FENCED_MESSAGE,
+  FENCED_STOPPED,
+  SAVE_ERROR_HELP,
+  SAVE_ERROR_TITLE,
+  SAVING_TEXT,
+} from "./worlds";
 
 const noop = () => () => {};
 const idle: WorldState = {
