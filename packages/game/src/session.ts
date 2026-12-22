@@ -1,4 +1,10 @@
-import { RoomClient, type RoomStatus, type TokenStorage, type Transport } from "@games/net";
+import {
+  RoomClient,
+  type RoomStatus,
+  type SendOptions,
+  type TokenStorage,
+  type Transport,
+} from "@games/net";
 import type { ByeWhy, Checkpoint, Json, Outgoing, OwnerInfo, OwnerMark } from "@games/protocol";
 import { LIMITS } from "@games/protocol";
 import { type Clock, systemClock } from "@games/relay-core";
@@ -170,6 +176,12 @@ interface HostState<P, C> {
   unconfirmed: [number, ViewMessage<Json, C>][];
   /** `viewKey` of the state the peers last received a view of. */
   viewKey?: string;
+  /** The state of the newest commit that was sent or is queued and not known dropped (R4). */
+  wire: SessionState<P, C>;
+  /** Each size-limited commit's `wire` before it: the way back when frames are dropped. */
+  wireBase: WeakMap<object, SessionState<P, C>>;
+  /** Frames the size limit dropped. */
+  wireDropped: WeakSet<object>;
 }
 
 const asJson = (value: unknown) => value as Json;
@@ -406,7 +418,15 @@ export function createSessionCore<A, P, Slice, C>(
       : initialState<P, C>(game, options.seed ?? randomSeed());
     state.acks ??= {};
     state.rejects ??= {};
-    host = { state, seq: checkpoint?.seq ?? 0, alarm: undefined, unconfirmed: [] };
+    host = {
+      state,
+      seq: checkpoint?.seq ?? 0,
+      alarm: undefined,
+      unconfirmed: [],
+      wire: state,
+      wireBase: new WeakMap(),
+      wireDropped: new WeakSet(),
+    };
     const round = state.game === null ? null : (driver.roundOf?.(state.game as P) ?? null);
     // A checkpoint of another phase or round than the one this page last knew (the relay was
     // restored from an older save): tell the driver first, so it drops what belonged to the old one.
@@ -517,12 +537,20 @@ export function createSessionCore<A, P, Slice, C>(
   };
 
   /** The head we hold, committed again as seq + 1 with no `out` (the mark is the driver's). */
-  const recommit = (): number | null => {
+  const recommit = (opts?: { now?: boolean }): number | null => {
     const h = host;
     if (!h || !client.room || client.me === null) return null;
     const seq = h.seq + 1;
     const mark = markFor(h.state.phase);
-    if (!client.commit(seq, asJson(h.state), [], undefined, mark)) return null;
+    const sent = client.commit(
+      seq,
+      asJson(h.state),
+      [],
+      undefined,
+      mark,
+      opts?.now ? { now: true } : undefined,
+    );
+    if (!sent) return null;
     h.seq = seq;
     markSent(mark);
     return seq;
@@ -583,6 +611,7 @@ export function createSessionCore<A, P, Slice, C>(
     if (!client.commit(seq, asJson(next), out, realtimePhase, mark)) return false;
     markSent(mark);
     h.state = next;
+    h.wire = next;
     h.seq = seq;
     h.viewKey = viewKey(next);
     syncWait(next);
@@ -595,7 +624,9 @@ export function createSessionCore<A, P, Slice, C>(
     h.unconfirmed.push([seq, structuredClone(viewMessage(driver, next, seq, me))]);
     // Same entries and order as inside a commit: acks first, then the body.
     if (opts.apart)
-      for (const entry of viewOut(next, seq)) client.send(entry.to, entry.d, "reliable");
+      for (const entry of viewOut(next, seq)) {
+        client.send(entry.to, entry.d, "reliable", { pack: true });
+      }
     if (next.phase !== before) {
       const round = next.game === null ? null : (driver.roundOf?.(next.game) ?? null);
       notePhase(next.phase, structuredClone(next.game), round);
@@ -604,10 +635,16 @@ export function createSessionCore<A, P, Slice, C>(
   };
 
   /** The driver's own commit while "playing": its play state plus the session's lobby fields. */
-  const driverCommit = (play: P, out: Outgoing[] = [], ownerMark?: OwnerMark): number | null => {
+  const driverCommit = (
+    play: P,
+    out: Outgoing[] = [],
+    ownerMark?: OwnerMark,
+    opts?: SendOptions,
+  ): number | null => {
     const h = host;
     if (!h || !client.room || client.me === null || h.state.phase !== "playing") return null;
     const seq = h.seq + 1;
+    const previous = h.state;
     const next: State = { ...h.state, game: play };
     pruneAnswers(next, client.room.peers);
     trimRejects(next, LIVE_MAX_REJECTS);
@@ -619,9 +656,34 @@ export function createSessionCore<A, P, Slice, C>(
     const viewChanged = h.viewKey !== undefined && h.viewKey !== viewKey(next);
     // The run's own commit: it marks itself (`ready` once it holds a playable head, `away` hidden).
     const mark = markFor("playing", ownerMark ?? null);
-    if (!client.commit(seq, asJson(next), out, undefined, mark)) return null;
+    // A frame dropped for its size (`maxBytes`, after packing) never reached the relay: the head
+    // goes back to what the relay holds, unless a later commit has moved on. The seq stays (gaps are fine).
+    // "Back" is the newest commit that was sent or is still queued, not simply the one before this
+    // (that may have been dropped too): walk the chain past every dropped state.
+    h.wireBase.set(next, h.wire);
+    const onWire = (bytes: number, sent: boolean) => {
+      if (!sent) {
+        h.wireDropped.add(next);
+        if (h.wire === next) {
+          let back: State | undefined = h.wireBase.get(next);
+          while (back && h.wireDropped.has(back)) back = h.wireBase.get(back);
+          h.wire = back ?? previous;
+        }
+        if (h.state === next) h.state = h.wire;
+        // A `ready` that never reached the relay does not count: the term is still unready.
+        if (mark === "ready" && host === h) {
+          readySent = false;
+          startHeartbeat();
+        }
+      }
+      opts?.onWire?.(bytes, sent);
+    };
+    const wireOpts: SendOptions | undefined =
+      opts?.maxBytes === undefined && !opts?.onWire ? opts : { ...opts, onWire };
+    if (!client.commit(seq, asJson(next), out, undefined, mark, wireOpts)) return null;
     markSent(mark);
     h.state = next;
+    h.wire = next;
     h.seq = seq;
     if (viewChanged) {
       h.viewKey = viewKey(next);
@@ -629,7 +691,7 @@ export function createSessionCore<A, P, Slice, C>(
       h.unconfirmed.push([seq, structuredClone(viewMessage(driver, next, seq, me))]);
       for (const entry of viewOut(next, seq)) {
         if (isRecord(entry.d) && entry.d.k === "ack") continue; // peers learn answers on a retry
-        client.send(entry.to, entry.d, "reliable");
+        client.send(entry.to, entry.d, "reliable", { pack: true });
       }
     }
     syncOwnerAlarm(h);
@@ -718,7 +780,9 @@ export function createSessionCore<A, P, Slice, C>(
       }
       return;
     }
-    client.send(to, asJson(viewMessage(driver, host.state, host.seq, to)));
+    client.send(to, asJson(viewMessage(driver, host.state, host.seq, to)), undefined, {
+      pack: true,
+    });
   };
 
   const onDeadlineAlarm = (at: number) => {
@@ -915,10 +979,10 @@ export function createSessionCore<A, P, Slice, C>(
     config: () => (host ? host.state.config : (view?.v.config ?? null)),
     round: () => view?.v.round ?? null,
     serverNow: () => client.serverNow(),
-    send: (to, data, channel) => client.send(to, data, channel),
+    send: (to, data, channel, opts) => client.send(to, data, channel, opts),
     note: (about, text) => hostNote(about, text),
     commit: driverCommit,
-    recommit: () => recommit(),
+    recommit: (opts) => recommit(opts),
     ownerState: () => (fixedCreator() === null ? null : (client.room?.fixedOwner ?? null)),
     ownerBack() {
       if (fixedCreator() === null || !client.isHost || host === null) return false;

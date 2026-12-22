@@ -1,7 +1,7 @@
 /** Bots: the seats they fill, the start rule, betting and the rush (the rules plumbing, not the brain). */
 import { GameError, MAX_REJECTS } from "@games/game";
 import { MAX_SAVE_BYTES, MAX_SEATS } from "@games/realtime";
-import { realtimeCommitMessage } from "@games/realtime/testing";
+import { realtimeCommitMessage, realtimeWireBytes } from "@games/realtime/testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { game } from "./game";
 import { stepBots } from "./rules/bot/brain";
@@ -419,7 +419,7 @@ describe("betting", () => {
 });
 
 describe("saves with bots", () => {
-  it("1 person and 19 bots at their biggest save under 32,000 bytes", () => {
+  it("1 person and 19 bots at their biggest save under 32,000 bytes", async () => {
     const r = createRig(1, {
       map: "board",
       keepLoot: true,
@@ -503,16 +503,20 @@ describe("saves with bots", () => {
       id: i === 0 ? "p0123456789" : `p${String(i).padStart(10, "0")}`,
       name: `${"漢".repeat(31)}${i % 2 === 0 ? "字" : "語"}`,
     }));
-    const message = realtimeCommitMessage(game, save as never, {
+    const options = {
       players,
       config: { map: "board", bots: true, loot: "plenty" },
       epoch: 99_999,
       seq: 9_999_999,
       rejects: MAX_REJECTS,
       rejectText: "Not possible right now",
-    });
+    };
+    const message = realtimeCommitMessage(game, save as never, options);
     const commit = size(message);
-    console.log(`1 person + 19 bots + 19 waiting: commit ${commit} bytes`);
-    expect(commit).toBeLessThan(MAX_SAVE_BYTES - 1_500);
+    // The limit is on the frame as it goes on the wire: packed (deflate, base64).
+    const wire = await realtimeWireBytes(game, save as never, options);
+    console.log(`1 person + 19 bots + 19 waiting: commit ${commit} bytes raw, ${wire} on the wire`);
+    expect(wire).toBeLessThan(commit);
+    expect(wire).toBeLessThan(MAX_SAVE_BYTES - 1_500);
   });
 });

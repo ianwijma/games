@@ -111,7 +111,7 @@ describe("1. intake and validation", () => {
     expect(err(b)).toBe("room-not-found");
     expect(b.conn.closed).toBe(true);
     const c = client(hub);
-    c.send({ t: "resume", v: 1, code: "ABCDEF", token: "x" });
+    c.send({ t: "resume", v: PROTOCOL_VERSION, code: "ABCDEF", token: "x" });
     expect(err(c)).toBe("room-not-found");
     expect(c.conn.closed).toBe(true);
   });
@@ -124,7 +124,7 @@ describe("1. intake and validation", () => {
     h.send({ t: "create", ...base, mode: "turn", name: "x" });
     expect(err(h)).toBe("bad-message");
     h.send({ t: "join", ...base, code: h.code, name: "x" });
-    h.send({ t: "resume", v: 1, code: h.code, token: h.token });
+    h.send({ t: "resume", v: PROTOCOL_VERSION, code: h.code, token: h.token });
     expect(h.conn.of("error")).toHaveLength(4);
     expect(h.conn.closed).toBe(false);
     expect(hub.stats().peers).toBe(1);
@@ -136,13 +136,14 @@ describe("2. version", () => {
     const { hub } = setup();
     const h = create(hub);
     const a = client(hub);
-    a.send({ t: "create", ...base, v: 2, mode: "turn", name: "x" });
+    const old = PROTOCOL_VERSION - 1;
+    a.send({ t: "create", ...base, v: old, mode: "turn", name: "x" });
     expect(err(a)).toBe("unsupported-version");
     const b = client(hub);
-    b.send({ t: "join", ...base, v: 2, code: h.code, name: "x" });
+    b.send({ t: "join", ...base, v: old, code: h.code, name: "x" });
     expect(err(b)).toBe("unsupported-version");
     const c = client(hub);
-    c.send({ t: "resume", v: 2, code: h.code, token: h.token });
+    c.send({ t: "resume", v: old, code: h.code, token: h.token });
     expect(err(c)).toBe("unsupported-version");
   });
 });
@@ -298,10 +299,10 @@ describe("5. resume", () => {
     const { hub } = setup();
     const h = create(hub);
     const a = client(hub);
-    a.send({ t: "resume", v: 1, code: "ABCDEF", token: h.token });
+    a.send({ t: "resume", v: PROTOCOL_VERSION, code: "ABCDEF", token: h.token });
     expect(err(a)).toBe("room-not-found");
     const b = client(hub);
-    b.send({ t: "resume", v: 1, code: h.code, token: "nope" });
+    b.send({ t: "resume", v: PROTOCOL_VERSION, code: h.code, token: "nope" });
     expect(err(b)).toBe("bad-token");
     expect(b.conn.closed).toBe(true);
   });
@@ -313,7 +314,7 @@ describe("5. resume", () => {
     p.session.disconnected();
     h.conn.clear();
     const p2 = client(hub);
-    p2.send({ t: "resume", v: 1, code: h.code, token: p.token });
+    p2.send({ t: "resume", v: PROTOCOL_VERSION, code: h.code, token: p.token });
     const w = p2.conn.of("welcome")[0];
     expect(w).toMatchObject({ you: p.id, token: p.token });
     expect(w?.room.peers.find((x) => x.id === p.id)?.connected).toBe(true);
@@ -332,7 +333,7 @@ describe("5. resume", () => {
     const p = join(hub, h.code);
     h.conn.clear();
     const p2 = client(hub);
-    p2.send({ t: "resume", v: 1, code: h.code, token: p.token });
+    p2.send({ t: "resume", v: PROTOCOL_VERSION, code: h.code, token: p.token });
     expect(p.conn.of("bye")[0]).toEqual({ t: "bye", reason: "replaced" });
     expect(p.conn.closed).toBe(true);
     h.conn.clear();
@@ -346,7 +347,7 @@ describe("5. resume", () => {
     const h = create(hub);
     h.session.disconnected();
     const h2 = client(hub);
-    h2.send({ t: "resume", v: 1, code: h.code, token: h.token });
+    h2.send({ t: "resume", v: PROTOCOL_VERSION, code: h.code, token: h.token });
     expect(h2.conn.of("host").at(-1)).toMatchObject({ hostId: h.id, epoch: 3 });
   });
 });
@@ -377,7 +378,7 @@ describe("6. disconnect and empty rooms", () => {
     clock.advance(999);
     expect(hub.stats().rooms).toBe(1);
     const h2 = client(hub);
-    h2.send({ t: "resume", v: 1, code: h.code, token: h.token });
+    h2.send({ t: "resume", v: PROTOCOL_VERSION, code: h.code, token: h.token });
     clock.advance(5000);
     expect(hub.stats().rooms).toBe(1);
     h2.session.disconnected();
@@ -385,7 +386,7 @@ describe("6. disconnect and empty rooms", () => {
     expect(hub.stats().rooms).toBe(0);
     expect(clock.pendingTimers()).toBe(0);
     const c = client(hub);
-    c.send({ t: "resume", v: 1, code: h.code, token: h.token });
+    c.send({ t: "resume", v: PROTOCOL_VERSION, code: h.code, token: h.token });
     expect(err(c)).toBe("room-not-found");
   });
 });
@@ -404,7 +405,7 @@ describe("7. leave", () => {
     expect(hub.stats().peers).toBe(1);
     // Token is dead.
     const c = client(hub);
-    c.send({ t: "resume", v: 1, code: h.code, token: h.token });
+    c.send({ t: "resume", v: PROTOCOL_VERSION, code: h.code, token: h.token });
     expect(err(c)).toBe("bad-token");
     h.session.disconnected();
     expect(p.conn.sent).toHaveLength(2);
@@ -468,7 +469,7 @@ describe("8. host election", () => {
     const p = join(hub, h.code);
     h.session.disconnected();
     const h2 = client(hub);
-    h2.send({ t: "resume", v: 1, code: h.code, token: h.token });
+    h2.send({ t: "resume", v: PROTOCOL_VERSION, code: h.code, token: h.token });
     expect(h2.conn.of("host")).toHaveLength(0);
     expect(epochOf(p)).toBe(2);
     expect(hub.stats().connected).toBe(2);
@@ -589,7 +590,7 @@ describe("10. host-only guards", () => {
     expect(a.conn.of("msg")).toHaveLength(0);
     // Ex-host resumes on a new socket and becomes the host again; the zombie stays dead.
     const h2 = client(hub);
-    h2.send({ t: "resume", v: 1, code: h.code, token: h.token });
+    h2.send({ t: "resume", v: PROTOCOL_VERSION, code: h.code, token: h.token });
     c.send({ t: "handoff", epoch: 3, to: h.id });
     expect(h2.conn.of("host").at(-1)?.hostId).toBe(h.id);
     h.conn.clear();
@@ -716,7 +717,7 @@ describe("12. alarms", () => {
     h.session.disconnected();
     clock.advance(200);
     const h2 = client(hub);
-    h2.send({ t: "resume", v: 1, code: h.code, token: h.token });
+    h2.send({ t: "resume", v: PROTOCOL_VERSION, code: h.code, token: h.token });
     expect(h2.conn.of("alarm")).toEqual([{ t: "alarm", id: "x" }]);
   });
 });
@@ -745,7 +746,7 @@ describe("13. room settings", () => {
     h.send({ t: "room", epoch: 1, locked: true });
     a.session.disconnected();
     const a2 = client(hub);
-    a2.send({ t: "resume", v: 1, code: h.code, token: a.token });
+    a2.send({ t: "resume", v: PROTOCOL_VERSION, code: h.code, token: a.token });
     expect(a2.conn.of("welcome")).toHaveLength(1);
   });
 });
@@ -764,7 +765,7 @@ describe("14. kick", () => {
     expect(h.conn.sent[0]).toMatchObject({ t: "peer", ev: "kick" });
     expect(hub.stats().peers).toBe(2);
     const c = client(hub);
-    c.send({ t: "resume", v: 1, code: h.code, token: a.token });
+    c.send({ t: "resume", v: PROTOCOL_VERSION, code: h.code, token: a.token });
     expect(err(c)).toBe("bad-token");
     a.session.disconnected();
     expect(b.conn.sent).toHaveLength(1);
@@ -930,7 +931,7 @@ describe("scenario: migration", () => {
 
     // Old host comes back on a fresh socket as a normal peer.
     const back = client(hub);
-    back.send({ t: "resume", v: 1, code: p1.code, token: p1.token });
+    back.send({ t: "resume", v: PROTOCOL_VERSION, code: p1.code, token: p1.token });
     expect(back.conn.of("welcome")[0]).toMatchObject({ you: p1.id });
     expect(back.conn.of("welcome")[0]?.room).toMatchObject({ hostId: p2.id, epoch: 2 });
     expect(back.conn.of("host")).toHaveLength(0);

@@ -1,10 +1,13 @@
-import { localTransport, memoryStorage, type Transport } from "@games/net";
+import { localTransport, memoryStorage, packBusy, packIdle, type Transport } from "@games/net";
 import type { ClientMessage } from "@games/protocol";
 import { createFakeClock, Hub } from "@games/relay-core";
 import { describe, expect, it } from "vitest";
 import { createSessionCore, type PlayDriver } from "./driver";
-import { createTable } from "./testing";
+import { createTable, useFastPackCodec } from "./testing";
 import { defineGame } from "./types";
+
+// 20 sessions in one process: pack with Node's sync zlib (same bytes) like the tables do (d246).
+useFastPackCodec();
 
 const SEATS = 20;
 const MAX_COMMIT_BYTES = 32_000;
@@ -14,6 +17,26 @@ const SAVE_PAD = 26_860;
 interface Play {
   seats: string[];
   round: number;
+}
+
+/** Delivers until the queue is empty and no pack or unpack work is in flight. */
+async function settleQueue(queue: (() => void)[]) {
+  const drain = async () => {
+    for (let idle = 0; idle < 3; ) {
+      if (queue.length > 0) {
+        idle = 0;
+        while (queue.length > 0) queue.shift()?.();
+      } else idle++;
+      await Promise.resolve();
+    }
+  };
+  for (;;) {
+    await drain();
+    await packIdle();
+    if (queue.length > 0 || packBusy()) continue;
+    await drain();
+    if (queue.length === 0 && !packBusy()) return;
+  }
 }
 
 /** A live driver: the game view is null, so view messages differ only in ack and rej. */
@@ -58,15 +81,7 @@ describe("commit size", () => {
         };
       },
     };
-    const settle = async () => {
-      for (let idle = 0; idle < 3; ) {
-        if (queue.length > 0) {
-          idle = 0;
-          while (queue.length > 0) queue.shift()?.();
-        } else idle++;
-        await Promise.resolve();
-      }
-    };
+    const settle = () => settleQueue(queue);
     const game = {
       id: "big",
       version: 1,
@@ -130,15 +145,7 @@ describe("commit size with different acks", () => {
         };
       },
     };
-    const settle = async () => {
-      for (let idle = 0; idle < 3; ) {
-        if (queue.length > 0) {
-          idle = 0;
-          while (queue.length > 0) queue.shift()?.();
-        } else idle++;
-        await Promise.resolve();
-      }
-    };
+    const settle = () => settleQueue(queue);
     const game = { id: "big", version: 1, minPlayers: 2, maxPlayers: SEATS, defaultConfig: {} };
     const sessions = Array.from({ length: SEATS }, () =>
       createSessionCore<{ type: string }, Play, Play, Record<string, never>>({
@@ -203,15 +210,7 @@ describe("takeover commit size", () => {
         };
       },
     };
-    const settle = async () => {
-      for (let idle = 0; idle < 3; ) {
-        if (queue.length > 0) {
-          idle = 0;
-          while (queue.length > 0) queue.shift()?.();
-        } else idle++;
-        await Promise.resolve();
-      }
-    };
+    const settle = () => settleQueue(queue);
     // The saved play state is as large as a periodic commit may be (30,204 bytes with these names).
     const save = { seats: [] as string[], round: 0, pad: "x".repeat(SAVE_PAD) };
     const driver: PlayDriver<Play, Play, Record<string, never>> = {

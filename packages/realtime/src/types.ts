@@ -52,12 +52,13 @@ export const MAX_SEATS = 20;
 // -- sizes -------------------------------------------------------------------
 
 /**
- * Encoded size of a whole `commit` message (the save), bytes. Our own budget, not the relay's: it
- * caps the host's upload (a save goes out every `SAVE_EVERY` ticks, so 48 KB is about 1.6 Mbit/s).
- * Keep it well under 64 KB: the relay stops sending snapshots to a guest with that much queued.
+ * UTF-8 bytes of a whole `commit` message (the save) as it goes on the wire, after packing (a big
+ * state travels deflated and base64 coded). Our own budget, not the relay's: it caps the host's
+ * upload (a save goes out every `SAVE_EVERY` ticks, so 48 KB is about 1.6 Mbit/s). Keep it well
+ * under 64 KB: the relay stops sending snapshots to a guest with that much queued.
  */
 export const MAX_SAVE_BYTES = 48_000;
-/** Encoded size of a whole full-game message, bytes. */
+/** UTF-8 bytes of a whole full-game `send` message as it goes on the wire, after packing. */
 export const MAX_FULL_GAME_BYTES = 48_000;
 /** Target size of one snapshot for 20 players, bytes. Not enforced; checked in P2. */
 export const SNAPSHOT_TARGET_BYTES = 1_500;

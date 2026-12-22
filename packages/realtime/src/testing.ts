@@ -15,12 +15,20 @@ import {
   type SessionState,
   trimRejects,
 } from "@games/game";
+import { useFastPackCodec } from "@games/game/testing";
 import {
+  isPacked,
   localTransport,
   memoryStorage,
+  packBusy,
+  packFrame,
+  packIdle,
   type TokenStorage,
   type Transport,
   type TransportLink,
+  trackPack,
+  unpack,
+  wireBytes,
 } from "@games/net";
 import type { ClientMessage, Json, ServerMessage } from "@games/protocol";
 import {
@@ -221,6 +229,8 @@ export async function createRealtimeTable<
   type Session = RealtimeSession<State, Controls, Action, Config, Snapshot, Event>;
   type Handle = RealtimeHandle<State, Controls, Action, Snapshot, Event>;
 
+  useFastPackCodec();
+
   const count = options.players ?? definition.minPlayers;
   const names =
     typeof count === "number"
@@ -274,9 +284,20 @@ export async function createRealtimeTable<
   const deliver = (i: number, dir: Direction, traffic: Traffic | null, fn: () => void) => {
     const lane = lanes[i] as Lane;
     if (traffic) {
-      for (const observer of [...observers]) {
-        observer({ direction: dir, player: i, message: traffic });
-      }
+      const notify = (message: Traffic) => {
+        for (const observer of [...observers]) observer({ direction: dir, player: i, message });
+      };
+      // Observers and `loseQueued` read the data as the game sent it: a packed value is inflated
+      // first (async, counted as pack work so `settle` waits for it). The in-flight record (what
+      // `loseQueued` matches) is a copy that gets the inflated data as soon as it is known.
+      if (isPacked(traffic.data)) {
+        const inflight: Traffic = { ...traffic };
+        void trackPack(unpack(traffic.data)).then((data) => {
+          inflight.data = data;
+          notify(inflight);
+        });
+        traffic = inflight;
+      } else notify(traffic);
     }
     const now = clock.now();
     const wanted = now + latency + (dir === "up" ? lane.upMs : lane.downMs);
@@ -447,11 +468,37 @@ export async function createRealtimeTable<
 
   // -- time ---------------------------------------------------------------------------------
 
-  const settle = async () => {
+  const ticks5 = async () => {
     for (let round = 0; round < 5; round++) {
       clock.advance(0);
       await Promise.resolve();
       await Promise.resolve();
+    }
+  };
+  /**
+   * The relay's checkpoint state, unpacked. A save is a packed string at the relay, and inflating
+   * is async, so `settle` keeps this current and `savedGame` (sync) reads it.
+   */
+  let saved: { packed: Json; state: Json } | null = null;
+  const refreshSaved = async () => {
+    const state = relay.hub.snapshot().rooms[0]?.checkpoint?.state;
+    if (state === undefined || !isPacked(state)) {
+      saved = null;
+      return;
+    }
+    if (saved?.packed === state) return;
+    saved = { packed: state, state: await trackPack(unpack(state)) };
+  };
+  /** Also waits out pack and unpack work (real, async); the fake clock does not move meanwhile. */
+  const settle = async () => {
+    for (;;) {
+      await ticks5();
+      await packIdle();
+      if (packBusy()) continue;
+      await ticks5();
+      if (packBusy()) continue;
+      await refreshSaved();
+      return;
     }
   };
 
@@ -606,8 +653,10 @@ export async function createRealtimeTable<
       return current ? (jsonCopy(current) as RoundState<State>) : null;
     },
     savedGame() {
-      const state = relay.hub.snapshot().rooms[0]?.checkpoint?.state as
+      const stored = relay.hub.snapshot().rooms[0]?.checkpoint?.state;
+      const state = (isPacked(stored) ? (saved?.packed === stored ? saved.state : null) : stored) as
         | { game?: RoundState<State> | null }
+        | null
         | undefined;
       return state?.game ? jsonCopy(state.game) : null;
     },
@@ -801,4 +850,16 @@ export function realtimeCommitMessage<State, Config>(
     state: state as unknown as Json,
     out: [],
   };
+}
+
+/**
+ * Bytes of that commit as it goes on the wire: the state packed (deflate and base64 when big),
+ * UTF-8 length of the whole message. This is what `MAX_SAVE_BYTES` limits.
+ */
+export async function realtimeWireBytes<State, Config>(
+  definition: Parameters<typeof realtimeCommitMessage<State, Config>>[0],
+  round: RoundState<State>,
+  options: Parameters<typeof realtimeCommitMessage<State, Config>>[2],
+): Promise<number> {
+  return wireBytes(await packFrame(realtimeCommitMessage(definition, round, options), false));
 }

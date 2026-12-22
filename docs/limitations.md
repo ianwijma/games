@@ -255,7 +255,7 @@ its design, not bugs:
 | 20 seats          | `maxPlayers` is 20 (`MAX_SEATS`). The relay refuses seat 21. Start needs 2 to 20 connected players (1 in a room with bots on).                 |
 | Late joiners      | A seat that is not on the list at Start waits for the next lobby: no view, no spectating.                                                      |
 | Relay rate limit  | 60 messages a second per connection, burst 120. Controls are 30 a second and one-off actions at most 10 a second, so a guest stays under it.   |
-| Save size         | A save and a full-game message are each at most 48,000 bytes encoded (`MAX_SAVE_BYTES`). Over that, the host logs an error and sends nothing.  |
+| Save size         | A save and a full-game message are each at most 48,000 bytes as sent (`MAX_SAVE_BYTES`). Over that, the host logs an error and sends nothing.  |
 | Message size      | The relay caps one message at 256 KB (262,144 bytes).                                                                                          |
 | Round limits      | At most 200 bullets in flight and 400 loot items on the board.                                                                                 |
 | Real devices      | Handover on real phones is not tested yet (plan task P3).                                                                                      |

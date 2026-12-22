@@ -9,6 +9,17 @@ import {
   TICK_MS,
 } from "./types";
 
+/** Deterministic letters that deflate can only shrink to about 60%. */
+function noise(length: number): string {
+  let x = 12345;
+  let out = "";
+  for (let i = 0; i < length; i++) {
+    x = (x * 16807) % 2147483647; // Park-Miller: the product stays exact in a double
+    out += String.fromCharCode(97 + (x % 26));
+  }
+  return out;
+}
+
 // -- a small dummy game ------------------------------------------------------
 
 interface S {
@@ -454,7 +465,8 @@ describe("review fixes (sizes)", () => {
         tick(state: S, scratch: unknown, inputs: never, ctx: never) {
           (dummy.tick as (...a: unknown[]) => void)(state, scratch, inputs, ctx);
           if ((ctx as { tick: number }).tick === 10) {
-            (state as S & { pad?: string }).pad = "x".repeat(MAX_SAVE_BYTES);
+            // Text deflate cannot shrink below the limit (a plain run of "x" would pack to nothing).
+            (state as S & { pad?: string }).pad = noise(MAX_SAVE_BYTES * 3);
           }
         },
       } as typeof dummy;
@@ -995,5 +1007,131 @@ describe("2A design repro", () => {
     // The new host starts from the stored head: at or past it, well past the last confirmed.
     expect(host(t).tick).toBeGreaterThanOrEqual(stored);
     expect(host(t).tick).toBeGreaterThan(confirmed);
+  });
+});
+
+describe("packed saves", () => {
+  /** The dummy game with a pad in its state from tick 10: `pad(n)` gives the text. */
+  const padded = (pad: (n: number) => string, at = 10) =>
+    ({
+      ...dummy,
+      tick(state: S, scratch: unknown, inputs: never, ctx: never) {
+        (dummy.tick as (...a: unknown[]) => void)(state, scratch, inputs, ctx);
+        if ((ctx as { tick: number }).tick === at) {
+          (state as S & { pad?: string }).pad = pad(MAX_SAVE_BYTES * 2);
+        }
+      },
+    }) as typeof dummy;
+  const padOf = (g: RoundState<S> | null) => (g?.game as (S & { pad?: string }) | undefined)?.pad;
+
+  it("a save over the limit as plain JSON still goes when it packs under it", async () => {
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const t = await createRealtimeTable(
+        padded((n) => "abc".repeat(n / 3)),
+        { players: 2, seed: 5 },
+      );
+      await t.start();
+      await t.ticks(90);
+      // The relay holds a recent save with the whole pad, though its JSON is twice the limit.
+      expect((t.savedGame()?.tick as number) > 20).toBe(true);
+      expect(padOf(t.savedGame())).toHaveLength(MAX_SAVE_BYTES * 2);
+      expect(errors.mock.calls.filter((c) => String(c[0]).includes("save message"))).toEqual([]);
+      const stored = t.snapshot().rooms[0]?.checkpoint?.state;
+      expect(typeof stored).toBe("string");
+      expect(stored as string).toMatch(/^~z1:/);
+      expect((stored as string).length).toBeLessThan(MAX_SAVE_BYTES);
+    } finally {
+      errors.mockRestore();
+    }
+  });
+
+  it("a save that stays over the limit once packed is not sent and the run pauses", async () => {
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const t = await createRealtimeTable(padded(noise), { players: 2, seed: 5 });
+      await t.start();
+      await t.ticks(90);
+      expect(t.savedGame()?.tick).toBe(7);
+      expect(host(t).tick).toBeLessThanOrEqual(7 + MAX_AHEAD_TICKS);
+      expect(errors.mock.calls.filter((c) => String(c[0]).includes("save message"))).toHaveLength(
+        1,
+      );
+    } finally {
+      errors.mockRestore();
+    }
+  });
+
+  it("a dropped save does not move `latest`: a host that comes back commits a state it sent, not the dropped one", async () => {
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      // The pad is there before the first save, so every save is dropped.
+      const t = await createRealtimeTable(padded(noise, 2), { players: 2, seed: 5 });
+      await t.start();
+      await t.ticks(30);
+      const h = t.hostIndex();
+      const before = t.snapshot().rooms[0]?.checkpoint?.seq as number;
+      await t.disconnect(1 - h);
+      await t.disconnect(h);
+      await t.reconnect(h);
+      await t.advance(500);
+      // The comeback commits the head again: the relay holds a newer checkpoint, and it is not
+      // one of the dropped (padded) states.
+      expect(t.hostIndex()).toBe(h);
+      expect(t.snapshot().rooms[0]?.checkpoint?.seq as number).toBeGreaterThan(before);
+      expect(t.savedGame()).not.toBeNull();
+      expect(padOf(t.savedGame())).toBeUndefined();
+    } finally {
+      errors.mockRestore();
+    }
+  });
+
+  it("loseQueued matches a packed save on its unpacked data", async () => {
+    const t = await createRealtimeTable(
+      padded((n) => "abc".repeat(n / 3), 2),
+      { players: 2, seed: 5 },
+    );
+    await t.start();
+    const h = t.hostIndex();
+    t.delay(h, "up", 400); // the host's saves stay in flight for a while
+    await t.ticks(12);
+    const lost = t.loseQueued((m) => {
+      const pad = (m.data as { game?: { game?: { pad?: string } } } | null)?.game?.game?.pad;
+      return m.channel === "commit" && typeof pad === "string";
+    });
+    expect(lost).toBe(true);
+  });
+
+  it("a new host restores from a packed save and play goes on", async () => {
+    const t = await createRealtimeTable(
+      padded((n) => "abc".repeat(n / 3)),
+      { players: 3, seed: 5 },
+    );
+    await t.start();
+    await t.ticks(60);
+    const saved = t.savedGame()?.tick as number;
+    expect(saved).toBeGreaterThan(20);
+    const old = t.hostIndex();
+    const next = await t.killHost();
+    expect(next).not.toBe(old);
+    await t.ticks(30);
+    expect(host(t).tick).toBeGreaterThan(saved);
+    expect(padOf(host(t))).toHaveLength(MAX_SAVE_BYTES * 2);
+    const guest = [0, 1, 2].find((i) => i !== old && i !== next) as number;
+    expect(t.game(guest)?.tick).toBeGreaterThanOrEqual(saved);
+  });
+
+  it("packing never touches the rules: the same seed and inputs give the same state", async () => {
+    const run = async (pad: (n: number) => string) => {
+      const t = await createRealtimeTable(padded(pad), { players: 2, seed: 9 });
+      await t.start();
+      t.setControls(1, { dx: 1 });
+      await t.ticks(60);
+      const { pad: _pad, ...rest } = host(t).game as S & { pad?: string };
+      return { x: rest.x, total: rest.total, tick: host(t).tick };
+    };
+    // Same game twice: identical. A different pad (packs to another size) leaves the rules' numbers alone.
+    expect(await run((n) => "abc".repeat(n / 3))).toEqual(await run((n) => "abc".repeat(n / 3)));
+    expect(await run((n) => "abc".repeat(n / 3))).toEqual(await run((n) => "wxyz".repeat(n / 4)));
   });
 });

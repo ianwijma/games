@@ -1,3 +1,4 @@
+export { pack, packFrame, packIdle, unpack, wireBytes } from "@games/net";
 export { CHAT, type ChatChannel, type ChatMessage, type ChatSendResult } from "./chat";
 export {
   createSessionCore,

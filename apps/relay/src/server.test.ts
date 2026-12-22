@@ -1,3 +1,6 @@
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import {
   memoryStorage,
   RoomClient,
@@ -6,7 +9,7 @@ import {
   webSocketTransport,
 } from "@games/net";
 import type { ServerMessage } from "@games/protocol";
-import { PROTOCOL_VERSION } from "@games/protocol";
+import { PACK_PREFIX, PROTOCOL_VERSION } from "@games/protocol";
 import { createFakeClock } from "@games/relay-core";
 import { afterEach, describe, expect, it } from "vitest";
 import { WebSocket } from "ws";
@@ -102,6 +105,75 @@ describe("relay server", () => {
     expect((await a.next("error")).code).toBe("bad-message");
     a.ws.send(Buffer.from([1, 2, 3]));
     expect((await a.next("error")).code).toBe("bad-message");
+  });
+
+  it("refuses a client that speaks protocol v1 on create, join and resume", async () => {
+    relay = await startRelay({ port: 0, host: "127.0.0.1" });
+    expect(PROTOCOL_VERSION).toBeGreaterThan(1);
+    const host = await TestClient.open(relay.port);
+    host.send({ t: "create", ...base, mode: "turn", name: "A" });
+    const welcome = await host.next("welcome");
+    const old = { ...base, v: 1 };
+
+    const creator = await TestClient.open(relay.port);
+    creator.send({ t: "create", ...old, mode: "turn", name: "B" });
+    expect((await creator.next("error")).code).toBe("unsupported-version");
+
+    const joiner = await TestClient.open(relay.port);
+    joiner.send({ t: "join", ...old, code: welcome.room.code, name: "C" });
+    expect((await joiner.next("error")).code).toBe("unsupported-version");
+
+    const resumer = await TestClient.open(relay.port);
+    resumer.send({ t: "resume", v: 1, code: welcome.room.code, token: welcome.token });
+    expect((await resumer.next("error")).code).toBe("unsupported-version");
+  });
+
+  it("writes a packed checkpoint string to the state file and restores it as is", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "relay-packed-"));
+    const stateFile = join(dir, "state.json");
+    try {
+      // The relay never looks inside: any string with the prefix is stored and restored untouched.
+      const packed = `${PACK_PREFIX}${"QUJD".repeat(60)}==`;
+      relay = await startRelay({
+        port: 0,
+        host: "127.0.0.1",
+        stateFile,
+        snapshotIntervalMs: 600_000,
+      });
+      const a = await TestClient.open(relay.port);
+      a.send({ t: "create", ...base, mode: "turn", name: "A" });
+      const welcome = await a.next("welcome");
+      a.send({
+        t: "commit",
+        epoch: 1,
+        seq: 1,
+        state: packed,
+        out: [{ to: "all", d: packed }],
+      });
+      expect((await a.next("committed")).seq).toBe(1);
+      await relay.close();
+
+      const onDisk = JSON.parse(readFileSync(stateFile, "utf8"));
+      expect(onDisk.protocol).toBe(PROTOCOL_VERSION);
+      expect(onDisk.rooms[0].checkpoint).toEqual({ seq: 1, state: packed });
+
+      relay = await startRelay({
+        port: 0,
+        host: "127.0.0.1",
+        stateFile,
+        snapshotIntervalMs: 600_000,
+      });
+      // (A restored relay moves the seq up, so a host that missed commits can still commit.)
+      expect(relay.hub.snapshot().rooms[0]?.checkpoint?.state).toBe(packed);
+      const b = await TestClient.open(relay.port);
+      b.send({ t: "resume", v: PROTOCOL_VERSION, code: welcome.room.code, token: welcome.token });
+      await b.next("welcome");
+      expect((await b.next("host")).checkpoint?.state).toBe(packed);
+    } finally {
+      await relay?.close({ skipSnapshot: true });
+      relay = undefined;
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it("rejects disallowed origins, allows listed and missing ones", async () => {

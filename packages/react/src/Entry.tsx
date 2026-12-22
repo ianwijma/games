@@ -20,6 +20,8 @@ const saveName = (name: string) => {
 };
 
 export const OUTDATED_TEXT = "A new version is out. Reload to keep playing.";
+/** Shown on the entry screen when the browser cannot pack state (no deflate-raw streams). */
+export const OLD_BROWSER_TEXT = "This browser is too old to play. Update it, then try again.";
 
 export interface EntryProps {
   title: string;

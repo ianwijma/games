@@ -9,7 +9,20 @@
  * The relay alone decides who the host is, so there is no split brain.
  */
 
-export const PROTOCOL_VERSION = 1;
+/**
+ * 2: state values (commit `state`, `out[].d`, and `send` `d` of full games) may be packed as a
+ * `PACK_PREFIX` string (see `@games/net` pack). A v1 page cannot read them, so v1 is refused.
+ */
+export const PROTOCOL_VERSION = 2;
+
+/** A packed value: the JSON string `"~z1:" + base64(deflate-raw(utf8(JSON)))`. */
+export const PACK_PREFIX = "~z1:";
+/** A raw string that starts with `~z` is sent as `PACK_ESCAPE + s` (not deflated), so reading is total. */
+export const PACK_ESCAPE = "~z0:";
+/** A value whose JSON text is shorter than this many characters is never packed. */
+export const PACK_MIN_CHARS = 1024;
+/** A packed value that inflates past this many bytes is not trusted: it is delivered unchanged. */
+export const MAX_UNPACKED_BYTES = 1024 * 1024;
 
 export type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
 

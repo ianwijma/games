@@ -15,7 +15,7 @@
  * The checkpoint stays `SessionState<P, C>` (engine.ts): the driver's play state sits in its
  * `game` field. For turn games `P` is the game's own state, so the saved shape does not change.
  */
-import type { RoomStatus, TokenStorage, Transport } from "@games/net";
+import type { RoomStatus, SendOptions, TokenStorage, Transport } from "@games/net";
 import type {
   Channel,
   Json,
@@ -163,7 +163,7 @@ export interface DriverContext<P> {
   /** Relay clock estimate, ms. */
   serverNow(): number;
   /** Sends on the room. Messages must not use `k: "act"`, `k: "view"` or `k: "ack"` (the session's own). */
-  send(to: Recipient, data: Json, channel?: Channel): boolean;
+  send(to: Recipient, data: Json, channel?: Channel, opts?: SendOptions): boolean;
   /**
    * Host: a chat line the host makes itself about `about` (a test tool announcing what it did),
    * with no chat budget. False when not host or `about` is not in the room.
@@ -173,15 +173,18 @@ export interface DriverContext<P> {
    * Host, while "playing": saves `play` as the checkpoint, with the session's current lobby fields,
    * and delivers `out` atomically. No `realtimePhase` (no change). Returns the commit's seq, or
    * null when not host or not connected. The relay's confirmation arrives as `LiveDriver.committed`.
+   * `opts` (`maxBytes`, `onWire`) see the frame as it goes on the wire, after packing: `onWire` is
+   * called later, with `sent` false when the frame was over `maxBytes` and dropped.
    */
-  commit(play: P, out?: Outgoing[], mark?: OwnerMark): number | null;
+  commit(play: P, out?: Outgoing[], mark?: OwnerMark, opts?: SendOptions): number | null;
   /**
    * Host, any phase (fixed-owner rooms): commits the head the session holds again, as a new
    * commit with seq + 1, no `out` and no change of phase. The mark is `LiveDriver.ownerMark`'s.
    * For the loading heartbeat, the hide commit (`away`) and the re-commit after `ownerBack` in
-   * lobby and results (`ready`). Null when not host or not connected.
+   * lobby and results (`ready`). Null when not host or not connected. `now`: sent at once and raw,
+   * and older commits still waiting to go out are dropped (a page that may freeze right after).
    */
-  recommit(): number | null;
+  recommit(opts?: { now?: boolean }): number | null;
   /**
    * Fixed-owner rooms: the latest owner state of the relay (the welcome, then every `owner`
    * message), or null in a room without `fixedOwner`. `deadline` is relay-clock ms
@@ -201,7 +204,7 @@ export interface DriverContext<P> {
    */
   setOwnerWaitMs(ms: number): void;
   /**
-   * Bytes of the whole encoded `commit` message that `commit(play, out)` would send, without the
+   * Raw (unpacked) bytes of the whole encoded `commit` message that `commit(play, out)` would send, without the
    * play state itself (the session's lobby fields, the envelope and `out`). Add the encoded size
    * of `play` to get the total, so a driver that already holds the play state's JSON need not
    * encode it again. 0 when not host.

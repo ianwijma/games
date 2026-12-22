@@ -450,6 +450,20 @@ A deployed relay will meet old cached clients. Three things guard this:
   "Replacing the relay"). A page that is too old for a relay is told "A new
   version is out. Reload to keep playing."
 
+Protocol 2 (0C) compresses game state on the clients. `@games/net` packs a
+commit's `state` and `out[].d`, and a `send` marked `pack`, into the string
+`"~z1:" + base64(deflate-raw(JSON))` when the JSON is at least 1,024
+characters and the packed form is shorter; otherwise the value goes as is. A
+raw string that starts with `~z` is sent as `"~z0:" + s`. Readers unpack
+before any handler sees the frame, in arrival order, so `initHost` and the
+game code still get plain values. The relay stores and forwards the strings
+unchanged. Size limits (`MAX_SAVE_BYTES`, `MAX_FULL_GAME_BYTES`) count the
+bytes as sent. The codec is the platform `CompressionStream`, so the oldest
+browsers are Safari 16.4, Chrome 103 and Firefox 113; an older one is told
+it is too old before it connects. Only values from the host are unpacked, up
+to 1 MiB. A v1 client cannot read
+packed state, hence the bump: deploy the relay before the site.
+
 ## Decisions and their reasons
 
 | Decision                                             | Reason                                                                                                                                                                                                                                                        |
