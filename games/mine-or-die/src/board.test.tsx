@@ -3293,6 +3293,41 @@ describe("Board: the machine panel (3A)", () => {
       return { ...w, me, m: mount(2, { rig: w.rig, ...options }) };
     };
 
+    it("a new stream asks for their open items again, once, and after Close it asks for nothing", () => {
+      const { m } = setup();
+      tapOnPlayer(m);
+      theirs(m, 3);
+      m.act.mockClear();
+      resetArea(m.cache);
+      m.pump(3);
+      expect(m.act.mock.calls).toEqual([[{ type: "openInv", player: m.rig.ids[1] }]]);
+      click($(".mod-others button"));
+      m.act.mockClear();
+      resetArea(m.cache);
+      m.pump(3);
+      expect(m.act).not.toHaveBeenCalled();
+    });
+
+    it("while input is off the ask for their items waits for it, and goes out once", () => {
+      const input = { on: true };
+      const { m } = setup({ input });
+      tapOnPlayer(m);
+      theirs(m, 3);
+      input.on = false;
+      m.refresh();
+      m.act.mockClear();
+      resetArea(m.cache);
+      m.pump(3);
+      expect(m.act).not.toHaveBeenCalled();
+      input.on = true;
+      m.refresh();
+      m.pump();
+      expect(m.act.mock.calls).toEqual([[{ type: "openInv", player: m.rig.ids[1] }]]);
+      m.refresh();
+      m.pump();
+      expect(m.act).toHaveBeenCalledTimes(1);
+    });
+
     it("out of reach, a tap on a player says Too far away and leaves the open panel alone", () => {
       const { m, machine, me } = setup();
       tapTile(m.rig, machine);

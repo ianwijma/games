@@ -28,6 +28,7 @@ import {
   openedMachine,
   ownInventory,
   reportsOf,
+  wantedInventory,
   wantedMachine,
   wantInventory,
   wantMachine,
@@ -667,54 +668,66 @@ export function Board(props: BoardProps) {
     [run, setMachinePiece, setMachineSel, setUi],
   );
   /**
-   * Asks the host for the wanted machine's slots. A refusal (the machine is gone, the host sees the
-   * player out of reach) says why and closes the panel, unless the page has moved on since: another
-   * machine is wanted, or the same one was asked for again. While input is off (reconnecting) the
-   * ask waits for it (`owedMachine`) instead of being lost.
+   * Asks the host for what the page wants open: the machine's slots, or else another player's items.
+   * A refusal (the machine is gone, the host sees the player out of reach) says why and closes it,
+   * unless the page has moved on since: something else is wanted, or the same was asked for again.
+   * While input is off (reconnecting) the ask waits for it (`owedOpen`) instead of being lost.
    */
   const asked = useRef(0);
-  const owedMachine = useRef(false);
-  const askMachine = useCallback(
-    (want: { id: number; x: number; y: number }) => {
-      const p = propsRef.current;
-      if (!enabledOf(p)) {
-        owedMachine.current = true;
-        return;
-      }
-      owedMachine.current = false;
-      const ask = ++asked.current;
-      p.handle.act({ type: "openMachine", x: want.x, y: want.y, id: want.id }).then(
-        (ans) => {
-          if (ans.outcome !== "refused") return;
-          showNote(ans.message ?? "Not now.");
-          if (ask === asked.current && wantedMachine(cacheRef.current)?.id === want.id) {
-            closeMachine(true);
-          }
-        },
-        () => {},
-      );
-    },
-    [closeMachine, showNote],
-  );
+  const owedOpen = useRef(false);
+  const askOpen = useCallback(() => {
+    const machine = wantedMachine(cacheRef.current);
+    const who = wantedInventory(cacheRef.current);
+    if (!machine && who === null) {
+      owedOpen.current = false;
+      return;
+    }
+    const p = propsRef.current;
+    if (!enabledOf(p)) {
+      owedOpen.current = true;
+      return;
+    }
+    owedOpen.current = false;
+    const ask = ++asked.current;
+    const action: Action = machine
+      ? { type: "openMachine", x: machine.x, y: machine.y, id: machine.id }
+      : { type: "openInv", player: who as string };
+    p.handle.act(action).then(
+      (ans) => {
+        if (ans.outcome !== "refused") return;
+        showNote(ans.message ?? "Not now.");
+        if (ask !== asked.current) return;
+        const cache = cacheRef.current;
+        if (machine) {
+          if (wantedMachine(cache)?.id === machine.id) closeMachine(true);
+        } else if (wantedInventory(cache) === who) {
+          // The host refused and kept what was open: nothing stays half open, here or there.
+          closeOpenedInventory(cache);
+          setOthers(null);
+          run({ type: "closeInv" });
+        }
+      },
+      () => {},
+    );
+  }, [closeMachine, run, setOthers, showNote]);
   const inputOn = enabledOf(props);
   useEffect(() => {
-    if (!inputOn || !owedMachine.current) return;
-    const want = wantedMachine(cacheRef.current);
-    if (want) askMachine(want);
-    else owedMachine.current = false;
-  }, [inputOn, askMachine]);
-  // A new cache (an owner restart gives the page a new one) knows nothing of the machine the page
-  // wants: it is carried over and asked for again.
+    if (inputOn && owedOpen.current) askOpen();
+  }, [inputOn, askOpen]);
+  // A new cache (an owner restart gives the page a new one) knows nothing of what the page wants
+  // open: it is carried over and asked for again.
   const seenCache = useRef(cache);
   useEffect(() => {
     const old = seenCache.current;
     seenCache.current = cache;
     if (old === cache) return;
-    const want = wantedMachine(old);
-    if (!want) return;
-    wantMachine(cache, want);
-    askMachine(want);
-  }, [cache, askMachine]);
+    const machine = wantedMachine(old);
+    const who = wantedInventory(old);
+    if (machine) wantMachine(cache, machine);
+    else if (who !== null) wantInventory(cache, who);
+    else return;
+    askOpen();
+  }, [cache, askOpen]);
   /**
    * A tap on a machine opens its panel in the sheet's place, or says "Too far away". Another
    * player's items you had open give way (a seat has one thing open).
@@ -734,9 +747,9 @@ export function Board(props: BoardProps) {
       const same = machineSelRef.current?.id === b.id;
       if (!same) setMachineSel({ id: b.id, x: b.x, y: b.y, kind: b.kind, list: null });
       if (!uiRef.current.open) setUi(setOpen(uiRef.current, true));
-      askMachine(want);
+      askOpen();
     },
-    [askMachine, setMachinePiece, setMachineSel, setOthers, setUi, showNote],
+    [askOpen, setMachinePiece, setMachineSel, setOthers, setUi, showNote],
   );
   const showRecipes = useCallback(
     (on: boolean) => {
@@ -833,21 +846,9 @@ export function Board(props: BoardProps) {
       }
       closeMachine(false);
       wantInventory(cacheRef.current, who);
-      propsRef.current.handle.act({ type: "openInv", player: who }).then(
-        (ans) => {
-          if (ans.outcome !== "refused") return;
-          showNote(ans.message ?? "Not now.");
-          // The host refused and kept what was open: nothing stays half open, here or there.
-          if (cacheRef.current.wantInv === who) {
-            closeOpenedInventory(cacheRef.current);
-            setOthers(null);
-            run({ type: "closeInv" });
-          }
-        },
-        () => {},
-      );
+      askOpen();
     },
-    [closeMachine, run, setOthers, showNote],
+    [askOpen, closeMachine, showNote],
   );
   const toggleMenu = useCallback(() => setMenuOpen((open) => !open), []);
   const closeOptions = useCallback(() => setOptions(null), []);
@@ -898,7 +899,7 @@ export function Board(props: BoardProps) {
     openOptions,
     openMachine,
     openOthers,
-    askMachine,
+    askOpen,
   });
   api.current = {
     run,
@@ -919,7 +920,7 @@ export function Board(props: BoardProps) {
     openOptions,
     openMachine,
     openOthers,
-    askMachine,
+    askOpen,
   };
 
   // A held or highlighted slot that has been emptied is let go.
@@ -1523,8 +1524,7 @@ export function Board(props: BoardProps) {
       if (resetsSeen.cache !== area) resetsSeen = { cache: area, n: area.resets };
       else if (resetsSeen.n !== area.resets) {
         resetsSeen.n = area.resets;
-        const want = wantedMachine(area);
-        if (want) api.current.askMachine(want);
+        api.current.askOpen();
       }
     };
     raf = requestAnimationFrame(loop);

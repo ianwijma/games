@@ -642,6 +642,9 @@ export const ownInventory = (cache: AreaCache): Slot[] | null => cache.own;
 export const openedInventory = (cache: AreaCache): { who: string; slots: Slot[] } | null =>
   cache.openedInv;
 
+/** The player whose items the page wants open now, or null. */
+export const wantedInventory = (cache: AreaCache): string | null => cache.wantInv;
+
 /** The player closed the opened inventory: the cache forgets it (the owner is told by the action). */
 export function closeOpenedInventory(cache: AreaCache): void {
   cache.wantInv = null;

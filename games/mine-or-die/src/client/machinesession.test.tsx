@@ -12,8 +12,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   type AreaCache,
   createAreaCache,
+  openedInventory,
   openedMachine,
   resetArea,
+  wantedInventory,
   wantedMachine,
 } from "../area/guest";
 import { openTable, type TableRig } from "../area/harness";
@@ -81,8 +83,8 @@ interface Spot {
  * The owner's board on the owner's session of a one-seat table, with smelters standing west of the
  * owner (the pit is east of them), in reach and in the owner's chunks.
  */
-async function boot() {
-  const r = await openTable(1, { side: 512 });
+async function boot(seats = 1) {
+  const r = await openTable(seats, { side: 512 });
   const session = r.t.sessions[0] as (typeof r.t.sessions)[number];
   const handle = session.attach();
   // Every action goes to the real session; the spy only counts them.
@@ -151,6 +153,26 @@ async function boot() {
       });
     }
   };
+  /** A touch on the other seat's figure (its feet are at its position, the body above them). */
+  const tapPlayer = (seat: number): void => {
+    const p = r.head().players[r.idOf(0)] as Spot;
+    const q = r.head().players[r.idOf(seat)] as Spot;
+    const s = toScreen({ x: p.x, y: p.y, zoom: 1, w: W, h: WORLD_H }, q.x, q.y);
+    for (const type of ["pointerdown", "pointerup"] as const) {
+      act(() => {
+        $(".mod-canvas").dispatchEvent(
+          new PointerEvent(type, {
+            pointerId: 1,
+            pointerType: "touch",
+            clientX: s.x,
+            clientY: s.y - 22,
+            bubbles: true,
+            cancelable: true,
+          }),
+        );
+      });
+    }
+  };
   const swapCache = (): void => {
     state.cache = createAreaCache();
     show();
@@ -162,7 +184,7 @@ async function boot() {
   const first = smelter(0);
   show();
   await pass(1_500);
-  return { r, smelter, first, pass, tap, cache, send, swapCache, setInput };
+  return { r, smelter, first, pass, tap, tapPlayer, cache, send, swapCache, setInput };
 }
 
 /** The building at `at` is gone in the host's world; the page's copy of its chunk is not told yet. */
@@ -227,6 +249,37 @@ describe("an owner restart gives the page a new cache (finding 4)", () => {
     expect(wantedMachine(b.cache())).toBeNull();
     b.setInput(true);
     expect(asks(b)).toBe(1);
+  }, 60_000);
+});
+
+describe("an owner restart and another player's open items", () => {
+  const askedInv = (b: Awaited<ReturnType<typeof boot>>): number =>
+    b.send.mock.calls.filter(([a]) => a.type === "openInv").length;
+
+  it("the wanted player is carried over to the new cache and asked for again", async () => {
+    const b = await boot(2);
+    const who = b.r.idOf(1);
+    b.tapPlayer(1);
+    await b.pass(500);
+    expect(askedInv(b)).toBe(1);
+    expect(openedInventory(b.cache())?.who).toBe(who);
+    b.swapCache();
+    expect(wantedInventory(b.cache())).toBe(who);
+    expect(askedInv(b)).toBe(2);
+  }, 60_000);
+
+  it("while input is off the ask waits for it, and goes out once", async () => {
+    const b = await boot(2);
+    b.tapPlayer(1);
+    await b.pass(500);
+    b.setInput(false);
+    b.swapCache();
+    expect(askedInv(b)).toBe(1);
+    b.setInput(true);
+    expect(askedInv(b)).toBe(2);
+    b.setInput(false);
+    b.setInput(true);
+    expect(askedInv(b)).toBe(2);
   }, 60_000);
 });
 
