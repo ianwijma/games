@@ -31,6 +31,7 @@ number is a starting range to tune by playing.
 | 90     | In the water you swim slowly to shore. A car sinks and is lost.                                     |
 | 91     | One airport per map, on the hub island. The runway raises heat.                                     |
 | 98     | Transit stops refuse players at heat 3 or more.                                                     |
+| 114    | Banking spot density is a lobby setting. Default 4–6 per 5–6 km island, 8–12 on the hub.            |
 | 111    | The hub is the biggest island, in the centre, with the main downtown and the airport. Other islands have smaller centres. A 5–6 km island has 1 safehouse and 4–6 banking spots; the hub has 2 safehouses. |
 
 ## Scale
@@ -228,7 +229,7 @@ or more (decision 98).
 
 | Place             | Rule                                                                                     |
 | ----------------- | ---------------------------------------------------------------------------------------- |
-| Banking spots     | 4–6 on a 5–6 km island (decision 111); 8–12 on the hub (proposed). Spread so no street is more than ~1.2 km from one; denser in the CBD and nuclei, one at each bridge head (proposed). |
+| Banking spots     | Count set by the lobby's banking density (decision 114); default 4–6 on a 5–6 km island, 8–12 on the hub (decisions 111, 114). Spread so no street is more than ~1.2 km from one; denser in the CBD and nuclei, one at each bridge head (proposed). |
 | Safehouses        | 1 on a 5–6 km island, 2 on the hub (decision 111). Each has a water door, so boats can bank and bought boats wait there (decision 109; door proposed). |
 | Chop shop         | One per island, in industry (decision 61).                                               |
 | Respray           | Two per island, one near a highway exit.                                                 |
@@ -302,8 +303,10 @@ others. Store the generator version with the run.
 ## 12. Random per-map parameters
 
 Drawn from the seed in step 1 of section 10, so every run feels different. The
-lobby settings (island count, difficulty, seed, police strength; decision 52)
-are not random. No owner questions remain open.
+lobby settings are not random: island count, difficulty, seed, police strength
+(decision 52) and banking spot density (decision 114). The generator takes the
+banking density as an input: default 4–6 spots per 5–6 km island and 8–12 on
+the hub. No owner questions remain open.
 
 | Parameter         | Per    | Values (weights proposed)                                                                 | Decided by |
 | ----------------- | ------ | ----------------------------------------------------------------------------------------- | ---------- |

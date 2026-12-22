@@ -82,6 +82,7 @@ History, not the chosen style: round 1 styles ([a](mockups/a-sunny-poster.webp),
 | Difficulty      | Locked for the run (52)  | Changes only quota growth: 10, 20 or 30% a day (decision 53).          |
 | Seed            | Locked for the run (52)  | Random or typed.                                                       |
 | Police strength | Locked for the run (52)  | Low, normal, high: police count per heat level and reaction speed (decision 92). |
+| Banking spots   | Lobby (114)              | Density. Default: 4 to 6 per 5 to 6 km island, 8 to 12 on the hub (decision 114). Other levels, such as sparse and dense: playtest (proposed). |
 | Owner wait      | In game (52)             | Like Mine or Die 2A (decision 84).                                     |
 | Late joiners    | Always                   | Always need the owner's let-in, as in Mine or Die. No approval setting (decision 106). |
 | Friendly fire   | In game, owner (48, 52)  | On by default. The owner can switch it on the fly (decision 48).       |
@@ -138,7 +139,7 @@ The core tension of a day: greed against getting home (decision 18). Design (pro
 | Point            | Design                                                                                                    |
 | ---------------- | --------------------------------------------------------------------------------------------------------- |
 | Two numbers      | HUD shows **carried** (mine, at risk) and **banked today / quota** (team) (decision 72).                  |
-| Banking spots    | Common, marked on the minimap. Refuse your cash while police chase you (decision 31). 4 to 6 on a 5 to 6 km island (decision 111); 8 to 12 on the hub (proposed). |
+| Banking spots    | Common, marked on the minimap. Refuse your cash while police chase you (decision 31). Density is a lobby setting; default 4 to 6 on a 5 to 6 km island, 8 to 12 on the hub (decisions 111, 114). |
 | Safehouses       | Rarer: 1 on a 5 to 6 km island, 2 on the hub (decision 111), each with a water door (proposed). Take your cash even while chased (decision 31). |
 | Banking          | Walk or drive in: all carried cash moves to the team wallet with a cash-count jingle. (proposed)          |
 | Chased choice    | With police on you: lose them and use a near spot, or run the long way to a safehouse. (follows from 31)  |
