@@ -81,8 +81,7 @@ export function measure(islands: Island[]): Totals {
       const zone = lots.kind[l] as number;
       if (WILD.has(zone)) {
         all.wild += area(polyAt(lots, l)) * (CLOSE[island.lotPark[l] as number] as number);
-      }
-      else if (GARDEN.has(zone)) all.garden += area(polyAt(lots, l));
+      } else if (GARDEN.has(zone)) all.garden += area(polyAt(lots, l));
     }
     w[lots.kind.length] = all.wild;
     g[lots.kind.length] = all.garden;

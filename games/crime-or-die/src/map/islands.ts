@@ -283,7 +283,10 @@ export function layIslands(settings: Settings, seed: number, warp: Warp, widths:
       const s = sin(angle);
       const r = radiusAt(plan, angle);
       // The blocks end in the middle of the coast road; the other half of that road is outside them.
-      const inner = Math.min(r, cityRadiusAt(plan, angle, beach) + (widths[ROAD.avenue] as number) / 2);
+      const inner = Math.min(
+        r,
+        cityRadiusAt(plan, angle, beach) + (widths[ROAD.avenue] as number) / 2,
+      );
       const [x, y] = warp(plan.x + c * r, plan.y + s * r);
       const [cx, cy] = warp(plan.x + c * inner, plan.y + s * inner);
       shore[i * 2] = x;

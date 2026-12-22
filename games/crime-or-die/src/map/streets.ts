@@ -100,7 +100,8 @@ function mainRoads(settings: Settings, plan: Plan, rng: Rng, edge: (a: number) =
     const arms = fourArms(plan.anchors, ROAD.highway, rng);
     const all = together(arms, rays);
     // More bridges than arms: a loop round downtown catches the roads that are left.
-    if (all.length === arms.length) return sectors(plan, [{ inner: null, outer: shore, rays: arms }]);
+    if (all.length === arms.length)
+      return sectors(plan, [{ inner: null, outer: shore, rays: arms }]);
     return sectors(plan, [
       { inner: null, outer: loop, rays: arms },
       { inner: loop, outer: shore, rays: all },

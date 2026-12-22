@@ -54,7 +54,13 @@ function edgePoint(p: Poly, x: number, y: number, dx: number, dy: number): Point
 }
 
 /** Lays out one park. Returns its `PARK` kind, which decides its ground and how many trees it gets. */
-export function layPark(out: Extras, land: Poly, urban: boolean, rules: ParkRules, rng: Rng): number {
+export function layPark(
+  out: Extras,
+  land: Poly,
+  urban: boolean,
+  rules: ParkRules,
+  rng: Rng,
+): number {
   const size = area(land);
   // A scrap of land is just some green, and a forest needs room.
   if (size < 1800) return PARK.green;
@@ -99,7 +105,14 @@ function fence(out: Extras, land: Poly, gates: Point[], gap: number) {
   }
 }
 
-function walking(out: Extras, land: Poly, size: number, urban: boolean, rules: ParkRules, rng: Rng) {
+function walking(
+  out: Extras,
+  land: Poly,
+  size: number,
+  urban: boolean,
+  rules: ParkRules,
+  rng: Rng,
+) {
   const box = tightBox(land);
   const [cx, cy] = centroid(land);
   const paving = urban ? PATH.paved : PATH.dirt;
@@ -261,10 +274,7 @@ function sports(
   if (weights.every((w) => w === 0)) return false;
   const box = tightBox(land);
   const placed: { u0: number; u1: number; v0: number; v1: number }[] = [];
-  const world = (u: number, v: number): Point => [
-    u * box.ux - v * box.uy,
-    u * box.uy + v * box.ux,
-  ];
+  const world = (u: number, v: number): Point => [u * box.ux - v * box.uy, u * box.uy + v * box.ux];
   const fits = (u: number, v: number, w: number, d: number): boolean => {
     for (const [a, b] of [
       [0, 0],

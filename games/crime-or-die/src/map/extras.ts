@@ -82,10 +82,7 @@ export class Extras {
     }
     for (let i = 0; i < (closed ? n : n - 1); i++) {
       const j = (i + 1) % n;
-      this.path(
-        [right[i] as Point, right[j] as Point, left[j] as Point, left[i] as Point],
-        kind,
-      );
+      this.path([right[i] as Point, right[j] as Point, left[j] as Point, left[i] as Point], kind);
     }
   }
 

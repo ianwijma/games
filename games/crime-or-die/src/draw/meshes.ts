@@ -376,7 +376,14 @@ export function bridgesMesh(
         const cutAt = (d: number): LinePoint => {
           const t = (d - p.at) / (q.at - p.at || 1);
           const mix = (k: keyof LinePoint) => p[k] + (q[k] - p[k]) * t;
-          return { x: mix("x"), y: mix("y"), half: mix("half"), at: d, nx: mix("nx"), ny: mix("ny") };
+          return {
+            x: mix("x"),
+            y: mix("y"),
+            half: mix("half"),
+            at: d,
+            nx: mix("nx"),
+            ny: mix("ny"),
+          };
         };
         if (out.length === 0) out.push(p.at < from ? cutAt(from) : p);
         out.push(q.at > to ? cutAt(to) : q);
@@ -391,7 +398,10 @@ export function bridgesMesh(
           o.x + o.nx * (o.half + more) * s + shift,
           o.y + o.ny * (o.half + more) * s + shift * 1.2,
         ];
-        quad(decks, [...side(p, 1), ...side(q, 1), ...side(q, -1), ...side(p, -1)], surface, [a, a]);
+        quad(decks, [...side(p, 1), ...side(q, 1), ...side(q, -1), ...side(p, -1)], surface, [
+          a,
+          a,
+        ]);
       }
     };
     const outside = part(crossing, total - crossing);

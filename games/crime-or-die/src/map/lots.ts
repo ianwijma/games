@@ -305,8 +305,22 @@ export function buildLots(
           site.x.length > 2 &&
           rng.next() * 100 >= r.empty &&
           (flip
-            ? build(site, zone, r, -box.ux, -box.uy, (k === columns - 1 ? 1 : 0) + (k === 0 ? 2 : 0))
-            : build(site, zone, r, box.ux, box.uy, (k === 0 ? 1 : 0) + (k === columns - 1 ? 2 : 0)));
+            ? build(
+                site,
+                zone,
+                r,
+                -box.ux,
+                -box.uy,
+                (k === columns - 1 ? 1 : 0) + (k === 0 ? 2 : 0),
+              )
+            : build(
+                site,
+                zone,
+                r,
+                box.ux,
+                box.uy,
+                (k === 0 ? 1 : 0) + (k === columns - 1 ? 2 : 0),
+              ));
         addLot(lot, zone, made ? kinds.length - 1 : -1, PARK.none, extras.pathCount);
       }
     }
