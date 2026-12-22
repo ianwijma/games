@@ -24,6 +24,13 @@ describe("the price slip's height", () => {
     expect(base).toContain("var(--mod-hotbar)");
   });
 
+  // The hotbar is 64 px plus the bottom inset tall (34 px on a 390 x 844 phone with a home bar), and
+  // the button row sits on top of it: without the inset the slip ran behind the button.
+  it("leaves the bottom safe area out, as the hotbar's height has it in", () => {
+    expect(base).toContain("env(safe-area-inset-bottom, 0px)");
+    expect(landscape).toContain("env(safe-area-inset-bottom, 0px)");
+  });
+
   it("on a short phone on its side it keeps the room, with no button row above the hotbar", () => {
     expect(landscape).toBeDefined();
     expect(landscape).not.toContain("--mod-btn-h");

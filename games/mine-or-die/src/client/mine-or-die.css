@@ -1289,6 +1289,7 @@ body:has(.mod-menu-joins) .join-banner {
     max(8px, env(safe-area-inset-top, 0px)) -
     70px -
     var(--mod-hotbar) -
+    env(safe-area-inset-bottom, 0px) -
     var(--mod-btn-h) -
     56px -
     16px
@@ -1327,6 +1328,7 @@ body:has(.mod-menu-joins) .join-banner {
       max(8px, env(safe-area-inset-top, 0px)) -
       70px -
       var(--mod-hotbar) -
+      env(safe-area-inset-bottom, 0px) -
       16px
     );
   }
