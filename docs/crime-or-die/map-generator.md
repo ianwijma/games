@@ -70,8 +70,8 @@ loose word, in quotes.
 | Map code     | A link also carries the map code. Open it after a change to the generator, and the page says so when the map is no longer the same.                                                                                                                                              |
 | Presets      | Own presets live in the browser, and go in and out as a JSON file (`designer/shelf.ts`). A preset holds the map settings, not the look.                                                                                                                                          |
 | Road plans   | Loop and spokes, shore ring, cross, main street, or none. Roads cross in the centre; a loop always goes round the whole downtown (row 165). In the map study no game has a small roundabout there: they use a loop round downtown, a ring near the coast, or two crossing roads. |
-| Parks        | `parks.ts` lays out walking and forest parks, `sports.ts` sports parks. Close to downtown they are paved, lit and have more courts; further out they get a pond, dirt paths and bigger fields.                                                                                    |
-| Sports parks | One plan: a main path with a square, fields in rows along it, courts of one kind inside one fence, a loop round it all (row 168). It tries 25 places for the square and keeps the best. Per sport you set how many parks have it, and the least and the most in one park.          |
+| Parks        | `parks.ts` lays out walking and forest parks, `sports.ts` sports parks. Close to downtown they are paved, lit and have more courts; further out they get a pond, dirt paths and bigger fields.                                                                                   |
+| Sports parks | One plan: a main path with a square, fields in rows along it, courts of one kind inside one fence, a loop round it all (row 168). It tries 25 places for the square and keeps the best. Per sport you set how many parks have it, and the least and the most in one park.        |
 | Blocks       | Main roads cut the island in big blocks, each big block gets a zone, streets cut it in blocks, blocks become lots. Whatever is city and not a block is road.                                                                                                                     |
 | Curves       | The whole map is bent a little at the end, everywhere in the same way, so roads and blocks keep fitting.                                                                                                                                                                         |
 | Small things | Lamps, hydrants, trees, cars and people are never stored. Each patch of 250 m works out its own from the seed when you look at it.                                                                                                                                               |
@@ -79,11 +79,11 @@ loose word, in quotes.
 | Cars, people | Never part of a map. A map has places where one can stand, and the page shows examples there. The game turns `show-cars` and `show-people` off and fills the same places itself (row 171): `SPOT_LIFE` and `Life` in `things.ts`.                                                |
 | Designs      | `map/designs.ts` lists 41 buildings as boxes, with how often each stands in which zone. Never three the same in a row, and one landmark tower per island. `draw/art.ts` gives them their colours, windows and roof under the same name. A new building is one entry in each.     |
 | Lots         | `map/yards.ts` dresses what is around a building (fences, driveways, pools, containers) and gives every open lot a use, such as a car park, market, building site or playground. It also puts the rubbish in the alleys.                                                         |
-| Coast        | `map/coast.ts` cuts the coast in stretches: beach, green shore with coves, cliffs, sea wall, rock bank, marsh, harbour. The road is smooth and the water is not, so the strip between them gets its own width everywhere. Sand gets narrower until it is gone.                    |
+| Coast        | `map/coast.ts` cuts the coast in stretches: beach, green shore with coves, cliffs, sea wall, rock bank, marsh, harbour. The road is smooth and the water is not, so the strip between them gets its own width everywhere. Sand gets narrower until it is gone.                   |
 | Shore        | `map/shore.ts` dresses each stretch: towels and palms, a footpath, viewpoints, a promenade, boardwalks, a lighthouse. `map/piers.ts` builds small piers, marinas and the funfair pier with a roller coaster and a wheel.                                                         |
-| Harbour      | `map/harbour.ts` puts a terminal behind every straight quay: ten kinds, never two alike next to each other, containers at the longest. Rails, gates and light masts behind them. The zones `industry`, `waterfront` and `poor-side` lie closest to it.                            |
-| Shops        | `map/shops.ts` puts tables, racks, fruit and signs in front of shops, and bars, pools, gardens, solar panels and machines on roofs.                                                                                                                                             |
-| Islets       | Tiny islands with one use each, such as villas, a park or a works. They lie between the big ones, often as a stepping stone for a bridge.                                                                                                                                       |
+| Harbour      | `map/harbour.ts` puts a terminal behind every straight quay: ten kinds, never two alike next to each other, containers at the longest. Rails, gates and light masts behind them. The zones `industry`, `waterfront` and `poor-side` lie closest to it.                           |
+| Shops        | `map/shops.ts` puts tables, racks, fruit and signs in front of shops, and bars, pools, gardens, solar panels and machines on roofs.                                                                                                                                              |
+| Islets       | Tiny islands with one use each, such as villas, a park or a works. They lie between the big ones, often as a stepping stone for a bridge.                                                                                                                                        |
 | Bridges      | Six kinds. The road and the length decide which ones fit, and bridges after each other always differ. `draw/bridges.ts` builds the towers, cables and arches.                                                                                                                    |
 | Things       | `draw/props.ts` says what each small thing looks like: a pixel picture from `draw/sprites.ts`, solid boxes, or both. Changing one changes it on the whole map.                                                                                                                   |
 
@@ -93,22 +93,22 @@ They take the layout from [map-study.md](map-study.md): how many landmasses, how
 wide the water, which road pattern, how the land is shared out. The names and
 places are our own (row 170).
 
-| Preset                 | Like                 | What it takes from it                                        |
-| ---------------------- | -------------------- | ------------------------------------------------------------ |
-| Three river banks      | GTA 1, Liberty City  | Three slanted banks along narrow water, strict grid          |
-| Steep bay              | GTA 1, San Andreas   | One city on a bay, grid, cliffs, harbour in the south        |
-| Neon strip             | GTA 1, Vice City     | A beach strip in the east, mainland in the west              |
-| Smoke and river        | GTA London 1969      | Two halves with a river and many bridges, crooked streets    |
-| Ring district          | GTA 2, Downtown      | One dense district inside a ring road                        |
-| Quiet district         | GTA 2, Residential   | Homes, big parks, curved streets                             |
-| Works district         | GTA 2, Industrial    | Nearly all industry, harbour along half of the coast         |
-| Three in a row         | GTA III              | Three islands in a row, wide water, cliffs, hardly any beach |
-| Twin shores            | GTA Vice City        | Two long islands north to south, small ones between them     |
+| Preset                  | Like                | What it takes from it                                        |
+| ----------------------- | ------------------- | ------------------------------------------------------------ |
+| Three river banks       | GTA 1, Liberty City | Three slanted banks along narrow water, strict grid          |
+| Steep bay               | GTA 1, San Andreas  | One city on a bay, grid, cliffs, harbour in the south        |
+| Neon strip              | GTA 1, Vice City    | A beach strip in the east, mainland in the west              |
+| Smoke and river         | GTA London 1969     | Two halves with a river and many bridges, crooked streets    |
+| Ring district           | GTA 2, Downtown     | One dense district inside a ring road                        |
+| Quiet district          | GTA 2, Residential  | Homes, big parks, curved streets                             |
+| Works district          | GTA 2, Industrial   | Nearly all industry, harbour along half of the coast         |
+| Three in a row          | GTA III             | Three islands in a row, wide water, cliffs, hardly any beach |
+| Twin shores             | GTA Vice City       | Two long islands north to south, small ones between them     |
 | Three cities, one state | GTA San Andreas     | Three cities with farmland between them, narrow water        |
-| Four boroughs          | GTA IV               | Four islands with a strict grid, much harbour                |
-| Three boroughs         | GTA Chinatown Wars   | The same city without its western island                     |
-| City and county        | GTA V                | One very big island: a city, and much more empty land        |
-| Keys and marsh         | GTA VI               | Long coast, marsh, a chain of small islands                  |
+| Four boroughs           | GTA IV              | Four islands with a strict grid, much harbour                |
+| Three boroughs          | GTA Chinatown Wars  | The same city without its western island                     |
+| City and county         | GTA V               | One very big island: a city, and much more empty land        |
+| Keys and marsh          | GTA VI              | Long coast, marsh, a chain of small islands                  |
 
 ## Chunks
 
@@ -116,7 +116,7 @@ places are our own (row 170).
 | --- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----- |
 | 1   | A city end to end | The page, link, presets, any number of islands, coast with a harbour bay, bridges, zones, 4 main road plans, streets, blocks, alleys, hidden courts, 3 kinds of park, lots, one building per zone, lamps, hydrants, bins, benches, trees, parked cars, standing people, light over the day, speed test | Built |
 | 1b  | Variety           | 35 building designs, 6 kinds of bridge, beaches, harbours, back alleys, gardens, uses for open lots, crops, and the command line tool                                                                                                                                                                  | Built |
-| 1c  | Shores and shops  | A natural coast in seven kinds, real harbours, funfair piers, marinas, islets, shop terraces, life on roofs, sports parks with one plan, 24 presets of which 14 follow a GTA map, three more CLI commands | Built |
+| 1c  | Shores and shops  | A natural coast in seven kinds, real harbours, funfair piers, marinas, islets, shop terraces, life on roofs, sports parks with one plan, 24 presets of which 14 follow a GTA map, three more CLI commands                                                                                              | Built |
 | 2   | The full recipe   | The rest of map.md: the 2 other road plans, river, storm channel, hills with height, airport, transit, jumps, banking spots, safehouses, landmarks, district themes. The map score, with failed checks shown on the map                                                                                | Next  |
 | 3   | Life and art      | Cars that drive, people that walk, trams, boats, more buildings per zone, a page to look at one building up close, walk or drive around yourself                                                                                                                                                       | Later |
 | 4   | Into the game     | Save a map as a level file that never changes, the game loads it, walls and roads the game can use, speed work for phones                                                                                                                                                                              | Later |

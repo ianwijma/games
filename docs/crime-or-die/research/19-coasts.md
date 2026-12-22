@@ -30,26 +30,26 @@ beaches in 9 cities on OpenStreetMap. The games' own coasts were not measured.
 
 ## Kinds of edge
 
-| Kind                | Road to water   | Length        | From above                             |
-| ------------------- | --------------- | ------------- | -------------------------------------- |
-| Small beach         | 40 to 150 m (I) | 60 to 500 m   | Crescent between rocks, lawn behind it |
-| Long beach          | 70 to 350 m (V) | 1 to 4 km     | Nearly straight, boulevard behind it   |
-| Sea wall            | 10 to 30 m (I)  | any           | Straight, dark water at the wall       |
-| Tipped stone        | 5 to 12 m (I)   | any           | A straight speckled band               |
-| Cliff               | 50 to 400 m (I) | 0.1 to 5 km   | Rim, face, shadow, boulders            |
-| Marsh               | wide (I)        | km            | Ragged, green and brown, creeks        |
-| River mouth         | not measured    | 20 to 150 m   | A channel with a sand bar              |
-| Plots with a jetty  | 20 to 60 m (I)  | 20 to 60 each | Lawn, wall, a thin jetty               |
+| Kind               | Road to water   | Length        | From above                             |
+| ------------------ | --------------- | ------------- | -------------------------------------- |
+| Small beach        | 40 to 150 m (I) | 60 to 500 m   | Crescent between rocks, lawn behind it |
+| Long beach         | 70 to 350 m (V) | 1 to 4 km     | Nearly straight, boulevard behind it   |
+| Sea wall           | 10 to 30 m (I)  | any           | Straight, dark water at the wall       |
+| Tipped stone       | 5 to 12 m (I)   | any           | A straight speckled band               |
+| Cliff              | 50 to 400 m (I) | 0.1 to 5 km   | Rim, face, shadow, boulders            |
+| Marsh              | wide (I)        | km            | Ragged, green and brown, creeks        |
+| River mouth        | not measured    | 20 to 150 m   | A channel with a sand bar              |
+| Plots with a jetty | 20 to 60 m (I)  | 20 to 60 each | Lawn, wall, a thin jetty               |
 
 ## Piers
 
-| Pier                | Length      | Shape                                                                   |
-| ------------------- | ----------- | ----------------------------------------------------------------------- |
-| Santa Monica        | 503 m (V)   | A deck of 92 m wide with the rides, then a thin walk of 11 to 20 m      |
-| Brighton Palace     | 513 m (V)   | Thin neck, body of 24 to 36 m, head of 96 x 130 m with the rides        |
-| Galveston Pleasure  | 366 m (V)   | 38 m wide all the way, head of 60 m                                     |
-| Blackpool Central   | 339 m (V)   | A wheel in the middle, a theatre at the head                            |
-| Navy Pier           | 1,010 m (V) | Park at the land end, wheel in the middle, hall at the end              |
+| Pier               | Length      | Shape                                                              |
+| ------------------ | ----------- | ------------------------------------------------------------------ |
+| Santa Monica       | 503 m (V)   | A deck of 92 m wide with the rides, then a thin walk of 11 to 20 m |
+| Brighton Palace    | 513 m (V)   | Thin neck, body of 24 to 36 m, head of 96 x 130 m with the rides   |
+| Galveston Pleasure | 366 m (V)   | 38 m wide all the way, head of 60 m                                |
+| Blackpool Central  | 339 m (V)   | A wheel in the middle, a theatre at the head                       |
+| Navy Pier          | 1,010 m (V) | Park at the land end, wheel in the middle, hall at the end         |
 
 ## Used in the generator
 

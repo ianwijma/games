@@ -22,26 +22,26 @@ Newark, Bremerhaven, Belfast); figures from photos are good to about 15%.
 
 ## Sizes
 
-| Thing                            | Size                                | Mark |
-| -------------------------------- | ----------------------------------- | ---- |
-| Quay                             | 750 to 1,750 m                      | V    |
-| Berth for one ship               | 250 to 300 m, 150 m for a small one | V    |
-| Old finger pier                  | 220 x 100 m, slips of 60 to 100 m   | V    |
-| Basin cut into the land          | 440 x 260 m to 655 x 315 m          | V    |
-| Breakwater                       | 400 to 800 m, mouth of 200 to 400 m | V, I |
-| Strip under the cranes           | 40 to 100 m deep                    | V    |
-| Rails of a crane                 | 30.5 m apart                        | V    |
-| Cranes in a pair, between pairs  | 25 to 30 m, 70 to 90 m              | V    |
-| Block of containers              | 299 x 45 to 55 m                    | V    |
-| Container                        | 12.2 x 2.44 m                       | V    |
-| Rail yard behind it              | 6 to 20 tracks, 100 to 250 m deep   | V    |
-| Coal and ore heaps               | strips of 100 to 170 x 500 to 800 m | V    |
-| Oil tank                         | 25 to 90 m across, in walled plots  | V    |
-| Old warehouse                    | 30 to 60 x 150 to 300 m             | V    |
-| Container ship                   | 100 to 366 x 20 to 51 m             | V, I |
-| Bulk ship, tanker                | 150 to 333 x 30 to 60 m             | V    |
-| Cruise ship, car carrier         | 362 x 47 m, 199 x 32 m              | V    |
-| Trawler, tug                     | 25 to 50 m, 25 to 35 m              | I    |
+| Thing                           | Size                                | Mark |
+| ------------------------------- | ----------------------------------- | ---- |
+| Quay                            | 750 to 1,750 m                      | V    |
+| Berth for one ship              | 250 to 300 m, 150 m for a small one | V    |
+| Old finger pier                 | 220 x 100 m, slips of 60 to 100 m   | V    |
+| Basin cut into the land         | 440 x 260 m to 655 x 315 m          | V    |
+| Breakwater                      | 400 to 800 m, mouth of 200 to 400 m | V, I |
+| Strip under the cranes          | 40 to 100 m deep                    | V    |
+| Rails of a crane                | 30.5 m apart                        | V    |
+| Cranes in a pair, between pairs | 25 to 30 m, 70 to 90 m              | V    |
+| Block of containers             | 299 x 45 to 55 m                    | V    |
+| Container                       | 12.2 x 2.44 m                       | V    |
+| Rail yard behind it             | 6 to 20 tracks, 100 to 250 m deep   | V    |
+| Coal and ore heaps              | strips of 100 to 170 x 500 to 800 m | V    |
+| Oil tank                        | 25 to 90 m across, in walled plots  | V    |
+| Old warehouse                   | 30 to 60 x 150 to 300 m             | V    |
+| Container ship                  | 100 to 366 x 20 to 51 m             | V, I |
+| Bulk ship, tanker               | 150 to 333 x 30 to 60 m             | V    |
+| Cruise ship, car carrier        | 362 x 47 m, 199 x 32 m              | V    |
+| Trawler, tug                    | 25 to 50 m, 25 to 35 m              | I    |
 
 ## From the water inland
 

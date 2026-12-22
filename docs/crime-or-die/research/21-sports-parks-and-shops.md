@@ -19,13 +19,13 @@ OpenStreetMap, in Utrecht and New York. No aerial photos were used.
 7. Hedges and rows of trees between the groups, tall lights on the corners (I).
 8. A third or more stays grass and trees (I).
 
-| Size of the park | What was found there (V)                                   |
-| ---------------- | ---------------------------------------------------------- |
-| 0.4 ha           | 2 small football fields, 1 basketball, 1 tennis            |
-| 2.7 ha           | 2 football fields, 4 tennis courts                         |
-| 5.3 ha           | 1 football, 2 hockey, 9 tennis                             |
-| 8.6 ha           | 3 football, 2 hockey, 2 baseball, 3 tennis                 |
-| 15.8 ha          | 2 football, 3 rugby, 4 hockey, 9 tennis                    |
+| Size of the park | What was found there (V)                        |
+| ---------------- | ----------------------------------------------- |
+| 0.4 ha           | 2 small football fields, 1 basketball, 1 tennis |
+| 2.7 ha           | 2 football fields, 4 tennis courts              |
+| 5.3 ha           | 1 football, 2 hockey, 9 tennis                  |
+| 8.6 ha           | 3 football, 2 hockey, 2 baseball, 3 tennis      |
+| 15.8 ha          | 2 football, 3 rugby, 4 hockey, 9 tennis         |
 
 | Field or court         | Size                       | Mark |
 | ---------------------- | -------------------------- | ---- |
@@ -40,14 +40,14 @@ OpenStreetMap, in Utrecht and New York. No aerial photos were used.
 
 ## Shop streets
 
-| Fact                                                                           | Mark |
-| ------------------------------------------------------------------------------ | ---- |
-| An avenue has a business every 21 to 27 m, a side street every 90 to 400 m      | V    |
-| A café has 3 to 6 tables outside, with parasols of 2.7 to 3 m and planters      | V, I |
-| 1.5 to 1.8 m of pavement stays free to walk                                     | V    |
-| A strip mall is a row of shops of 6 to 9 m wide behind a car park               | V    |
-| 5 to 12% of the shops stand empty                                               | V    |
-| Corners get a shop first                                                        | I    |
+| Fact                                                                       | Mark |
+| -------------------------------------------------------------------------- | ---- |
+| An avenue has a business every 21 to 27 m, a side street every 90 to 400 m | V    |
+| A café has 3 to 6 tables outside, with parasols of 2.7 to 3 m and planters | V, I |
+| 1.5 to 1.8 m of pavement stays free to walk                                | V    |
+| A strip mall is a row of shops of 6 to 9 m wide behind a car park          | V    |
+| 5 to 12% of the shops stand empty                                          | V    |
+| Corners get a shop first                                                   | I    |
 
 ## Roofs
 
