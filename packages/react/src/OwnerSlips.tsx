@@ -37,7 +37,10 @@ export function OwnerSlip({
   theme,
   message,
   lost,
+  own,
 }: {
+  /** The owner's own page: its world is loading after a reload ("Loading the world"). */
+  own?: boolean | undefined;
   /** "load-failed" only: why (the shell's text for a row it could not read). */
   message?: string | undefined;
   /** "load-failed" only: the world's save is missing or damaged (the runtime's `saveLost`). */
@@ -66,7 +69,7 @@ export function OwnerSlip({
         )}
         {screen === "loading" && (
           <>
-            <h1>{ownerName} is back, loading the world</h1>
+            <h1>{own ? "Loading the world" : `${ownerName} is back, loading the world`}</h1>
             <p className="muted">It will not be long.</p>
           </>
         )}

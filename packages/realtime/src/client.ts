@@ -130,7 +130,9 @@ export interface RealtimeView<State> {
   saveLost?: "missing" | "invalid";
   /**
    * Fixed-owner rooms, guests: the owner's wait or load is over, but the round's full game after
-   * it has not come yet. The shell keeps the "loading the world" slip up until it does.
+   * it has not come yet. The shell keeps the "loading the world" slip up until it does. The owner's
+   * own page (2C): its world is still being read and installed after a reload; the shell shows
+   * its own "loading the world" slip instead of the board.
    */
   ownerLoading?: true;
   /**

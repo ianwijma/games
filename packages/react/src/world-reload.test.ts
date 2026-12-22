@@ -21,6 +21,7 @@ import {
 import { createRealtimeTable, type RealtimeTable } from "@games/realtime/testing";
 import { IDBFactory } from "fake-indexeddb";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { ownerScreen } from "./owner";
 import { type MarkStorage, worldKey } from "./room-mark";
 import {
   type AnySaveGame,
@@ -842,6 +843,105 @@ describe("a plain reload loses a few seconds at most (2C, decision 281)", () => 
     });
     await reloadThatDies();
     expect(host().game.ticks).toBeGreaterThanOrEqual(played);
+  });
+
+  test("what the pages show on an owner reload: the slip until the saved world is in, then that world, never an older one", async () => {
+    recoveryOn = { everyMs: 40, autosaveMs: 100_000_000 };
+    await newWorld();
+    await play(12, "written");
+    await t.ticks(30); // a second of play the copy does not have: the reload loses it
+    const guest = t.sessions[1];
+    const guestBoard = guest?.attach();
+    // What a page draws: the newest snapshot of the round, else its copy of the round (a full game
+    // just installed, before its first snapshot). Its tick; none when the page has neither.
+    const pictureOf = (board: typeof guestBoard | null) => {
+      const frame = board?.frame();
+      return frame?.latest?.tick ?? frame?.game?.tick;
+    };
+    const lastSeen = pictureOf(guestBoard) as number;
+    const newest = recoveries.at(-1)?.data as { head: { ticks: number } } | undefined;
+    const saved = newest?.head.ticks ?? -1;
+    expect(saved, "the newest copy is behind the guest's last picture").toBeLessThan(lastSeen);
+    type Look = {
+      installed: boolean;
+      owner: ReturnType<typeof ownerScreen>;
+      ownerPicture: number | undefined;
+      guest: ReturnType<typeof ownerScreen>;
+      guestPicture: number | undefined;
+    };
+    const looks: Look[] = [];
+    let ownerSession = t.sessions[0];
+    let ownerBoard: typeof guestBoard | null = null;
+    const look = () => {
+      if (t.sessions[0] !== ownerSession) {
+        ownerSession = t.sessions[0];
+        ownerBoard = ownerSession?.attach() ?? null;
+      }
+      const o = t.sessions[0]?.getSnapshot();
+      const g = guest?.getSnapshot();
+      const screen = (s: typeof o) =>
+        s
+          ? ownerScreen(
+              s.fixedOwner,
+              s.me,
+              s.view?.loadFailed === true,
+              s.view?.ownerLoading === true,
+            )
+          : null;
+      looks.push({
+        installed: t.hostGame() !== null,
+        owner: screen(o),
+        ownerPicture: pictureOf(ownerBoard),
+        guest: screen(g),
+        guestPicture: pictureOf(guestBoard),
+      });
+    };
+    // The old page dies before its own last write lands (a real reload's pagehide).
+    dropKinds = ["linkLost", "background", "leave", "release"];
+    const old = page;
+    owner().destroy();
+    old.dispose();
+    const reloading = drive(t.reload(0));
+    const giveUp = Date.now() + 20_000; // a guard against a hang only
+    while (t.hostGame() === null && Date.now() < giveUp) {
+      await step();
+      look();
+    }
+    await reloading;
+    dropKinds = [];
+    for (let i = 0; i < 20; i++) {
+      await step();
+      look();
+    }
+    const holding = looks.filter((l) => !l.installed);
+    const after = looks.filter((l) => l.installed);
+    expect(holding.length, "the world was held back while the save was read").toBeGreaterThan(0);
+    // Until the saved world is in: the owner sees the loading slip and no picture at all.
+    for (const l of holding) {
+      expect(l.owner, "the owner's slip while the world loads").toBe("loading");
+      expect(l.ownerPicture, "the owner shows no picture yet").toBeUndefined();
+      // The guest: its last picture, frozen, under a slip ("Waiting for…", then "loading").
+      expect(["waiting", "loading"], "the guest's slip").toContain(l.guest);
+      expect(l.guestPicture, "the guest keeps its last picture").toBe(lastSeen);
+    }
+    // Then the saved world itself (the newest copy), on both: what the owner sees first is it.
+    const ownerFirst = after.find((l) => l.ownerPicture !== undefined)?.ownerPicture as number;
+    expect(ownerFirst, "the owner's first picture: the save").toBeGreaterThanOrEqual(saved);
+    expect(ownerFirst).toBeLessThan(saved + 30);
+    // The guest goes from its last picture straight to the saved world: never anything between,
+    // and no empty board unless its slip covers it.
+    for (const l of after) {
+      if (l.guestPicture === undefined) {
+        expect(l.guest, `an empty board under the slip ${JSON.stringify(after)}`).toBe("loading");
+      }
+    }
+    const guestPictures = after
+      .map((l) => l.guestPicture)
+      .filter((p): p is number => p !== undefined && p !== lastSeen);
+    expect(guestPictures.length).toBeGreaterThan(0);
+    for (const p of guestPictures) expect(p).toBeGreaterThanOrEqual(saved);
+    expect(after.at(-1)?.owner, "no slip once the world is in").toBeNull();
+    expect(after.at(-1)?.guest).toBeNull();
   });
 
   test("without copies the same reload goes back to the last full save (the blocker, as it was)", async () => {

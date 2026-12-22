@@ -3388,10 +3388,10 @@ export function createRealtimeSession<
         ...(loadFailed && loadMessage !== null && { loadMessage }),
         ...(areaStopped && ctx.isHost() && { areaStopped: true as const }),
         ...(saveLost && { saveLost }),
-        ...(ownerGap &&
-          needFull &&
-          seat !== null &&
-          !ownerBlocked() &&
+        ...(((ownerGap && needFull && seat !== null && !ownerBlocked()) ||
+          // The owner's own page while its world loads (Same-room recovery): nothing older is
+          // shown, its own slip says the world is loading.
+          (restoreBlocking() && ctx.isHost() && !loadFailed)) &&
           playingPhase() && { ownerLoading: true as const }),
         ...(lateJoin && pendingFields()),
       };
