@@ -195,6 +195,7 @@ Every message carries `sim`, the id of the run. The page drops anything from ano
 | `controls`, `action` (already checked by the page)                                  | `save` (every 7 ticks), `over` (round ended), `waiting`, `error` |
 | `connected`, `gone`, `confirmed` (relay stored the save of a tick), `clock`, `stop` |                                                                  |
 | `areaWant`, `areaAck`, `areaReset` (`world` games, see "The world and the area")    | `save` also carries `area: [{ seat, pieces, s? }]`; `captured` carries `save` |
+| `hold`, `rebind`, `unhold` (`world` games, see "World lifetime")                    | `captured` without an `id` answers `rebind`, with `bytes`        |
 
 - A `load` knocks out every missing seat first, then checks the winner.
 - `SimulationPort` is `post`, `listen`, `terminate`. `workerPort(worker)` wraps a real `Worker`;
@@ -321,13 +322,65 @@ world epoch.
 fallback to it: when 2B's load settles `missing` or `invalid`, the owner's page installs
 nothing, commits nothing new and leaves the room (the relay closes it). `RealtimeView.saveLost`
 and `RealtimeSession.saveLost()` say why (`"missing"` or `"invalid"`);
-`WORLD_SAVE_LOST_MESSAGE` is the text the shell shows. A run of a `world` game that ended with
-its term (a reconnect, a hidden page) is not rebuilt from the head: Retry and Leave show
-(`loadFailed`) until the world outlives a term (not built yet).
+`WORLD_SAVE_LOST_MESSAGE` is the text the shell shows. A world is never rebuilt from the head: when
+a run of a `world` game does end (W7 below, a failed rebind, a worker error), Retry and Leave show
+(`loadFailed`) and what loads next is 2B's.
+
+### World lifetime (the retained worker)
+
+The world and its worker live as long as the owner's page, not as long as one session `term`
+(games without `world` keep today's behaviour: a term change ends the worker). `Run.mode` is
+the page's state of the run; the worker keeps two flags, `hostHeld` (the states below) and 2B's
+capture pause (`captureHeld`), and each message clears only its own.
+
+| State      | Worker                                    | Page                                                       |
+| ---------- | ----------------------------------------- | ---------------------------------------------------------- |
+| running    | ticks                                     | forwards inputs, sends snapshots, batches, saves and area  |
+| held       | no ticks, timer cancelled                 | forwards nothing; drops every worker output but `keep`     |
+| rebinding  | no ticks; answers `rebind` with `captured` | drops everything but the `captured` of the new run id      |
+| confirming | no ticks                                  | has committed the capture; `connected`/`gone` apply at the held tick; full-game requests wait in `fullFor` |
+
+| #  | Event                                                   | Next       | Page action |
+| -- | ------------------------------------------------------- | ---------- | ----------- |
+| W1 | the term ends (status, any `host` event, output fails `runValid`) | held | post `hold`; clear the term records but keep the run; reset every area stream |
+| W2 | `host` with `isHost`, playing, same round, checkpoint tick <= the page's newest head | rebinding | new run id `id'`, new term and epoch; post `rebind {sim: id', missing, offset, seats?, seatGen?}`; `live.save()` stays the newest head (never the checkpoint), so the takeover commit never moves the relay back; `seats` and `seatGen` (`lateJoin`) come from the committed head it rebinds to |
+| W3 | `captured` (no `id`) of `id'`                           | confirming | measure against `MAX_SAVE_BYTES`; `ctx.commit(head)` with `ready` (visible) or `away`; the page's newest head is the capture. No link (`seq` null): stay, W5 follows |
+| W4 | `committed(n)`, `n` >= the capture's `seq`, same term   | running    | post `unhold {sim, tick}`; reset every area stream; serve the owner's full game and queued ones. A duplicate finds the run running |
+| W5 | the term ends in rebinding or confirming                | held       | as W1; an older `captured` or `committed` is dropped |
+| W6 | `host` without `isHost` and no host named               | held       | wait (the page's `here` makes the owner host again, W2) |
+| W7 | another round or phase, a newer checkpoint tick, another host named, `phase`, `closed`, dispose | ended | `stopRun`; the worker answers a pending disk capture first |
+
+Refusal is proven, never timed. A relay `error` that names the capture's `seq` sends the run from
+confirming back to rebinding under a new run id (`worldEpoch` + 1 again). A `committed` for a later
+`seq` (the heartbeat or the takeover commit) confirms it (W4). A capture with no `error` and no later
+`committed` waits; a dead link ends the term (W5). The 2A `ready` mark counts as sent only on its
+`committed` and not after a later `away`: the session takes it back on an `error` that names the
+marked commit or a `committed` for a later `seq`, so the retry carries it again.
+
+Worker messages (`worker.ts`):
+
+| Message | Guard | Worker action |
+| ------- | ----- | ------------- |
+| `hold` | none | `hostHeld`; cancel the timer; drop the outbox, unflushed events and verdicts (verdicts stay in `acts`, a retried action gets its stored answer) |
+| `rebind {sim, missing, offset, seats?, seatGen?}` | `hostHeld`, `sim` newer than the run's | take `sim`; clear every seat's held input; take `seats` and `seatGen` from the given head; `missing` depart (`lateJoin`: `seatGen` + 1 each); `worldEpoch` + 1; answer one `captured {sim, state, bytes}` (no `id`). May repeat |
+| `connected`, `gone` | held | applied at the held tick; no tick runs; their events are dropped, the next full game carries them |
+| `confirmed` | held | raises `confirmedTick`; never unpauses |
+| `unhold {sim, tick}` | `hostHeld`, `sim` = the run's, `tick` = the captured tick | `confirmedTick` = `tick`; `hostHeld` off; `paused` off; re-anchor (the held time is not caught up). A stale or duplicate one is ignored. Never ends the capture pause |
+| `resume` (2B) | `captureHeld` | ends the capture pause only; never `hostHeld` |
+
+2B disk captures are their own reply: `captured` with the request `id`, matched by that id alone and
+never fenced by the run id or by held state, so a held run saves its held tick and a rebind that
+moves the run id does not drop the answer. A `world` page that loses its link keeps its worker and
+still writes its `linkLost` save (no pause). Teardown (W7, dispose, Leave, finish) answers a pending
+disk capture, at most `CAPTURE_TIMEOUT_MS`, before it ends the worker. A rebind with no `captured`
+in `REBIND_TIMEOUT_MS` (2,000 ms, counted from when every pending disk capture has answered) fails
+the run: `loadFailed`, the worker ends. A finalization fence keeps the capture pause through W4
+(`unhold` does not clear it); `cancel()` resumes it in any state.
 
 Test helpers (`testing.ts`): `block(player, direction, match)` loses any message,
 `rewriteUp(player, change)` changes or loses what a page puts on its socket (so the relay refuses
-a commit for real), `setQueuedBytes(player, n)` sets `queuedBytes()`, `sendUp(player, message)`.
+a commit for real), `setQueuedBytes(player, n)` sets `queuedBytes()`, `sendUp(player, message)`,
+`duplicateConfirmations()` delivers every `committed` twice.
 
 ## Decisions
 

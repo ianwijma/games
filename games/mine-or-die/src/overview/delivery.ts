@@ -47,18 +47,32 @@ export function createOverviewDelivery(opts: OverviewDeliveryOptions): OverviewD
     if (st?.s === "sending") overview.release(st.v);
   };
 
-  /** Full transfer at the current version: build if needed, pin, queue the pieces first. */
+  /**
+   * Seats that need the overview before it is built (d258): they stay in "none", and the save tick
+   * that finishes the build starts their transfers, in the order they asked.
+   */
+  const waiting = new Set<SeatId>();
+
+  /** Full transfer at the current version: pin and queue the pieces first. The grid must be built. */
   const startFull = (seat: SeatId): OverviewOut[] => {
     free(seat);
-    overview.build();
+    waiting.delete(seat);
     const v = overview.ver;
     overview.pin(v);
     seats.set(seat, { s: "sending", v });
     return overview.pieces(v).map((d) => ({ seat, d, front: true }));
   };
 
+  /** A seat that asks while the grid is not built waits in "none". */
+  const wait = (seat: SeatId): OverviewOut[] => {
+    free(seat);
+    seats.delete(seat);
+    waiting.add(seat);
+    return [];
+  };
+
   return {
-    need: startFull,
+    need: (seat) => (overview.built ? startFull(seat) : wait(seat)),
     ack(seat, ov) {
       const st = seats.get(seat);
       if (!st) return [];
@@ -88,8 +102,13 @@ export function createOverviewDelivery(opts: OverviewDeliveryOptions): OverviewD
       return [];
     },
     saveTick() {
-      overview.tick();
       const out: OverviewOut[] = [];
+      // Someone waits for the grid: build the next slice. Nobody waiting and none started: leave it.
+      if (!overview.built && (waiting.size > 0 || overview.buildDone() > 0)) overview.buildStep();
+      if (!overview.built) return out;
+      // The grid is built (by this slice, or by the owner's own minimap): the waiting seats go now.
+      for (const seat of [...waiting]) out.push(...startFull(seat));
+      overview.tick();
       const ver = overview.ver;
       for (const [seat, st] of [...seats]) {
         if (st.s !== "have" || ver <= st.v) continue;
@@ -111,6 +130,7 @@ export function createOverviewDelivery(opts: OverviewDeliveryOptions): OverviewD
     leave(seat) {
       free(seat);
       seats.delete(seat);
+      waiting.delete(seat);
     },
     state: (seat) => seats.get(seat) ?? { s: "none" },
   };

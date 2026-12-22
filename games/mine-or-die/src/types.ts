@@ -292,6 +292,13 @@ export type DayReport = {
 export interface Controls {
   x: number;
   y: number;
+  /**
+   * The tiles the guest's canvas shows at its widest zoom, along x and y (2C, d153): whole numbers
+   * 1 to 256. Absent when the page has not measured them. The host only derives the area radius
+   * from them; they never move anything.
+   */
+  vw?: number;
+  vh?: number;
 }
 
 export const NEUTRAL_CONTROLS: Controls = { x: 0, y: 0 };
@@ -353,7 +360,7 @@ export interface Config {
   seed?: number;
   /** True when the owner typed the seed: "Back to lobby" keeps it (d160). */
   seedTyped?: boolean;
-  /** Tiles per side, a multiple of 64. Default 128. */
+  /** Tiles per side, a multiple of 16 from 64 to 65,536. Default 128. */
   side?: number;
   orePlenty?: OrePlenty;
   difficulty?: Difficulty;

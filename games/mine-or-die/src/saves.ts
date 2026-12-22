@@ -350,7 +350,7 @@ function parseState(data: Json): State {
   if (int(r.gen, "gen", 0, 1_000_000) !== GENERATOR_VERSION) bad("generator");
   const s = rec(r.settings, "settings");
   const side = int(s.side, "settings.side", WORLD.minSide, WORLD.maxSide);
-  if (side % 64 !== 0) bad("settings.side");
+  if (side % WORLD.sideStep !== 0) bad("settings.side");
   const settings: State["settings"] = {
     side,
     orePlenty: oneOf(s.orePlenty, ["scarce", "normal", "rich"] as const, "settings.orePlenty"),

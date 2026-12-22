@@ -132,8 +132,11 @@ describe("fromSave checks everything (an imported file can be edited)", () => {
   bad("another generator", (d) => {
     d.gen = 2;
   });
-  bad("a side that is not a multiple of 64", (d) => {
+  bad("a side that is not a multiple of 16", (d) => {
     d.settings.side = 100;
+  });
+  bad("a side past 65,536", (d) => {
+    d.settings.side = 131_072;
   });
   bad("an unknown day length", (d) => {
     d.settings.dayMinutes = 7;

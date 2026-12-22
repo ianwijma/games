@@ -129,6 +129,32 @@ export type PageToSim =
   | { t: "capture"; id: number; pause: boolean }
   /** Additive (2B). Ends the pause of a `capture` and goes on from this moment (no catch-up). */
   | { t: "resume" }
+  /**
+   * Additive, `world` games (2C, "World lifetime"): the host term ended. Sets `hostHeld`, cancels
+   * the tick timer and drops the outbox, unflushed events and verdicts (verdicts stay in `acts`).
+   * Independent of the 2B capture pause: `resume` never clears it and `unhold` never clears that.
+   */
+  | { t: "hold" }
+  /**
+   * Additive, `world` games. Only while `hostHeld`, and only with a `sim` newer than the run's: the
+   * run takes `sim`, clears every seat's held input, takes `seats` and `seatGen` from the committed
+   * head it rebinds to (when given), lets `missing` depart, raises `worldEpoch` by one and answers
+   * with one `captured` (no `id`) under the new `sim`. May repeat (a refused capture).
+   */
+  | {
+      t: "rebind";
+      sim: number;
+      missing: PlayerId[];
+      offset: number;
+      seats?: PlayerId[];
+      seatGen?: number;
+    }
+  /**
+   * Additive, `world` games. Ends `hostHeld`: only when `sim` is the run's and `tick` is the tick
+   * of the last `rebind`'s `captured`; sets `confirmedTick` to it. A stale or duplicate one is
+   * ignored. Never ends a capture pause (a finalization fence keeps it).
+   */
+  | { t: "unhold"; sim: number; tick: number }
   /** Stop ticking for good (round over, host lost, tab hidden). */
   | { t: "stop" };
 
@@ -202,8 +228,14 @@ export type SimToPage<State = unknown, Snapshot = unknown, Event = unknown> =
   | {
       t: "captured";
       sim: number;
-      id: number;
+      /**
+       * The request id of a 2B disk capture. Its answer is matched by this id alone, never fenced
+       * by the run id or by held state. Absent: the answer to a `rebind` (2C), fenced by `sim`.
+       */
+      id?: number;
       state: RoundState<State>;
+      /** A `rebind`'s answer: the UTF-8 size of the state's JSON, for the page's 48,000 guard. */
+      bytes?: number;
       /** `world` games: `WorldDef.toSave(head, world)` taken at the same tick boundary. */
       save?: Json;
     }

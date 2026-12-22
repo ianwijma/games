@@ -11,6 +11,7 @@ import {
   gridSide,
   isSamplePoint,
   OVERVIEW_ALPHABET,
+  OVERVIEW_BUILD_SLICE,
   OVERVIEW_RING,
   OVERVIEW_ROWS_PER_PIECE,
   pointClass,
@@ -67,8 +68,16 @@ export interface Overview {
   /** 0 before the first build, 1 when built, then up by one per batch. */
   readonly ver: number;
   readonly built: boolean;
-  /** Builds the grid from the world as it is now, once. Later calls do nothing. */
+  /** Builds the grid from the world as it is now, once, all of it. Later calls do nothing. */
   build(): void;
+  /**
+   * Builds the next `max` cells (default `OVERVIEW_BUILD_SLICE`, one save tick's share). Returns
+   * true when the grid is built. Edits made while it is partly built are read when their cell is
+   * reached, or at once for a cell already done, so the result equals one build.
+   */
+  buildStep(max?: number): boolean;
+  /** Cells built so far (`gridSide` squared once built). */
+  buildDone(): number;
   /** A tile's terrain changed. No grid yet: nothing. A sample point: its cell is read again. */
   touch(x: number, y: number): void;
   buildingAdded(x: number, y: number): void;
@@ -116,6 +125,9 @@ export function createOverview(cfg: OverviewConfig): Overview {
   let live: Uint8Array | null = null;
   let pub: Uint8Array | null = null;
   let ver = 0;
+  /** A grid being built in slices: the cells before `done` are final. */
+  let partial: Uint8Array | null = null;
+  let done = 0;
 
   const terrainAndDot = (i: number): number =>
     cellClass(side, i, classAt) + ((counts.get(i) ?? 0) > 0 ? DOT : 0);
@@ -131,18 +143,32 @@ export function createOverview(cfg: OverviewConfig): Overview {
       return live !== null;
     },
     build() {
-      if (live) return;
-      const grid = new Uint8Array(total);
-      for (let i = 0; i < total; i++) grid[i] = terrainAndDot(i);
+      while (!live) self.buildStep(total);
+    },
+    buildStep(max = OVERVIEW_BUILD_SLICE) {
+      if (live) return true;
+      const grid = partial ?? new Uint8Array(total);
+      partial = grid;
+      const end = Math.min(total, done + Math.max(1, Math.floor(max)));
+      for (; done < end; done++) grid[done] = terrainAndDot(done);
+      if (done < total) return false;
       live = grid;
       pub = grid.slice();
+      partial = null;
       ver = 1;
       dirty.clear();
       ring.length = 0;
+      return true;
     },
+    buildDone: () => (live ? total : done),
     touch(x, y) {
-      if (!live || !isSamplePoint(side, x, y)) return;
+      if ((!live && !partial) || !isSamplePoint(side, x, y)) return;
       const i = cellOf(side, x, y);
+      if (!live) {
+        // Part-built: a cell not reached yet is read when it is; one already done is read now.
+        if (partial && i < done) partial[i] = terrainAndDot(i);
+        return;
+      }
       const next = terrainAndDot(i);
       if (next !== live[i]) {
         live[i] = next;
@@ -157,6 +183,8 @@ export function createOverview(cfg: OverviewConfig): Overview {
       if (n === 1 && live) {
         live[i] = (live[i] as number) | DOT;
         dirty.add(i);
+      } else if (n === 1 && partial && i < done) {
+        partial[i] = (partial[i] as number) | DOT;
       }
     },
     buildingRemoved(x, y) {
@@ -169,6 +197,8 @@ export function createOverview(cfg: OverviewConfig): Overview {
         if (live) {
           live[i] = (live[i] as number) & ~DOT;
           dirty.add(i);
+        } else if (partial && i < done) {
+          partial[i] = (partial[i] as number) & ~DOT;
         }
       } else counts.set(i, n - 1);
     },

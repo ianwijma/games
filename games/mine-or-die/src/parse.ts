@@ -24,10 +24,20 @@ const finite = (v: unknown): v is number => typeof v === "number" && Number.isFi
 /** Clamped to -1..1 and rounded to 1/8. Never returns -0. */
 const axis = (v: number): number => Math.round(Math.max(-1, Math.min(1, v)) * 8) / 8 + 0;
 
+/** A `vw` or `vh`: a whole number 1 to `viewFieldMax` (clamped, rounded up), or null when it is not a number. */
+export const viewField = (v: unknown): number | null =>
+  finite(v) ? Math.max(1, Math.min(TUNING.viewFieldMax, Math.ceil(v))) : null;
+
 /** A valid control sample, or null (the sample is dropped). */
 export function parseControls(raw: unknown): Controls | null {
   if (!isRecord(raw) || !finite(raw.x) || !finite(raw.y)) return null;
-  return { x: axis(raw.x), y: axis(raw.y) };
+  const controls: Controls = { x: axis(raw.x), y: axis(raw.y) };
+  // The view the canvas shows at its widest zoom: out of range is clamped, a non-number is missing.
+  const vw = viewField(raw.vw);
+  const vh = viewField(raw.vh);
+  if (vw !== null) controls.vw = vw;
+  if (vh !== null) controls.vh = vh;
+  return controls;
 }
 
 const whole = (v: unknown, max: number, message: string): number => {
@@ -168,6 +178,24 @@ export function parseAction(raw: unknown): Action {
 const PLENTY: readonly OrePlenty[] = ["scarce", "normal", "rich"];
 const DIFFICULTY: readonly Difficulty[] = ["easy", "normal", "hard"];
 
+/** A map side: a whole number of chunks, a multiple of 16 from 64 to 65,536 (d149, d255). */
+export const validSide = (v: unknown): v is number =>
+  typeof v === "number" &&
+  Number.isInteger(v) &&
+  v >= WORLD.minSide &&
+  v <= WORLD.maxSide &&
+  v % WORLD.sideStep === 0;
+
+/**
+ * True when a config is playable: `side` (if present) passes `validSide`. The owner page runs it
+ * before Start, `createWorld` and `fromSave` run it too, so a hand-made config or an edited save
+ * cannot bring another map size. Other fields are cleaned by `normaliseConfig`, never refused.
+ */
+export function validConfig(raw: unknown): boolean {
+  if (!isRecord(raw)) return raw === undefined || raw === null;
+  return raw.side === undefined || validSide(raw.side);
+}
+
 /** The largest seed the lobby can type (d160). */
 export const SEED_MAX = 4_294_967_295;
 
@@ -179,9 +207,7 @@ export function normaliseConfig(raw: unknown): Config {
     config.seed = raw.seed % (SEED_MAX + 1);
   }
   if (raw.seedTyped === true) config.seedTyped = true;
-  if (typeof raw.side === "number" && Number.isInteger(raw.side) && raw.side % 64 === 0) {
-    config.side = Math.max(WORLD.minSide, Math.min(WORLD.maxSide, raw.side));
-  }
+  if (validSide(raw.side)) config.side = raw.side;
   if (typeof raw.orePlenty === "string" && (PLENTY as readonly string[]).includes(raw.orePlenty)) {
     config.orePlenty = raw.orePlenty as OrePlenty;
   }

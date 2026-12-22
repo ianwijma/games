@@ -57,6 +57,11 @@ export const INTERPOLATION_DELAY_MS = 100;
 export const MAX_SEATS = 20;
 /** The worker has this long to answer a capture (2B); later the answer is dropped and the worker ends. */
 export const CAPTURE_TIMEOUT_MS = 1000;
+/**
+ * A retained `world` run (2C, "World lifetime") that is rebinding and has no `captured` after this
+ * long fails through the teardown drain. Counted from when every pending disk capture has answered.
+ */
+export const REBIND_TIMEOUT_MS = 2000;
 /** While the owner's page holds the run back (restore) or a finalization fence, it re-commits this often. */
 export const HOLD_HEARTBEAT_MS = 2000;
 

@@ -116,7 +116,7 @@ import { footprint } from "./factory";
 import { pitCentre } from "./gen";
 import type { ItemId } from "./items";
 import { M } from "./messages";
-import { seatColour } from "./palette";
+import { playerColour, seatColour } from "./palette";
 import { TUNING } from "./tuning";
 import type {
   Action,
@@ -1058,7 +1058,7 @@ export function Board(props: BoardProps) {
         clock,
         colourOf: (id) => {
           const at = game.seats.indexOf(id);
-          return at < 0 ? null : seatColour(at);
+          return at < 0 ? null : playerColour(game.game, at);
         },
         grid: toolsRef.current?.flag("overlay:grid") === true,
       };
@@ -1112,7 +1112,8 @@ export function Board(props: BoardProps) {
   const seats = view.game?.seats ?? [];
   const bots = view.game ? botsOf(view.game.game) : [];
   const nameOf = (id: string): string => players.find((p) => p.id === id)?.name ?? id;
-  const colours = (id: string): string => seatColour(Math.max(0, seats.indexOf(id)));
+  const colours = (id: string): string =>
+    view.game ? playerColour(view.game.game, Math.max(0, seats.indexOf(id))) : seatColour(0);
   const me = view.seat === null ? undefined : seats[view.seat];
   const ended = props.phase === "ended";
   const dayOn = phase === "day";
@@ -1161,7 +1162,7 @@ export function Board(props: BoardProps) {
               }}
               className="mod-tag"
               data-seat={seat}
-              style={{ color: seatColour(seat) }}
+              style={{ color: view.game ? playerColour(view.game.game, seat) : seatColour(seat) }}
             >
               {nameOf(id)}
             </div>
@@ -1179,7 +1180,12 @@ export function Board(props: BoardProps) {
               {botName(id)}
             </div>
           ))}
-          <Pickups popups={popups} seats={seats.length + bots.length} anchorRefs={popAnchors} />
+          <Pickups
+            popups={popups}
+            seats={seats.length + bots.length}
+            anchorRefs={popAnchors}
+            colours={seats.map((_, seat) => (view.game ? playerColour(view.game.game, seat) : ""))}
+          />
         </div>
       </div>
       <div ref={ringRef} className="mod-stick" hidden aria-hidden="true">

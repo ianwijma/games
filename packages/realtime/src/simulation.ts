@@ -114,8 +114,10 @@ export class RealtimeSimulation {
   private running = false;
   private paused = false;
   /** A `capture` with `pause` is in force: no tick, no action, no save until `resume`. */
-  private held = false;
-  /** Departures that arrived while held (not `lateJoin`): applied on `resume`. */
+  private captureHeld = false;
+  /** `world` games: the host term ended (`hold`): no tick, no action, no save until `unhold`. */
+  private hostHeld = false;
+  /** Departures that arrived under a capture pause (not `lateJoin`): applied on `resume`. */
   private heldGone: PlayerId[] = [];
   private disposed = false;
   private timer: unknown = null;
@@ -204,12 +206,14 @@ export class RealtimeSimulation {
       case "stop":
         this.running = false;
         this.paused = false;
-        this.held = false;
+        this.captureHeld = false;
+        this.hostHeld = false;
         this.cancelTimer();
         return;
       case "confirmed":
         this.confirmedTick = Math.max(this.confirmedTick, m.tick);
-        if (this.paused && this.ahead() < MAX_AHEAD_TICKS) {
+        // A host hold never unpauses: only `unhold` does.
+        if (this.paused && !this.hostHeld && this.ahead() < MAX_AHEAD_TICKS) {
           this.paused = false;
           this.reanchor();
         }
@@ -242,9 +246,11 @@ export class RealtimeSimulation {
           // A let-in still queued for a peer that left must not seat it.
           this.letIns = this.letIns.filter((x) => x.player.id !== m.player);
           if (this.seatOf.has(m.player)) this.departing.add(m.player);
+          // Held by the host term: no tick comes, so it is applied now, at the held tick.
+          if (this.hostHeld && this.running) this.boundary();
           return;
         }
-        if (this.held) {
+        if (this.captureHeld) {
           // A paused capture applies nothing: the departure waits for `resume`.
           if (!this.heldGone.includes(m.player)) this.heldGone.push(m.player);
           return;
@@ -256,6 +262,15 @@ export class RealtimeSimulation {
         return;
       case "resume":
         this.release();
+        return;
+      case "hold":
+        this.hold();
+        return;
+      case "rebind":
+        this.rebind(m);
+        return;
+      case "unhold":
+        this.unhold(m);
         return;
       case "letin":
         if (this.late && this.running) {
@@ -276,7 +291,7 @@ export class RealtimeSimulation {
     const state = this.state;
     if (!state) return;
     if (m.pause && this.running) {
-      this.held = true;
+      this.captureHeld = true;
       this.cancelTimer();
     }
     const world = this.definition.world;
@@ -308,14 +323,85 @@ export class RealtimeSimulation {
 
   /** `resume`: the pause of a capture ends; time goes on from now (nothing is caught up). */
   private release(): void {
-    if (!this.held) return;
-    this.held = false;
+    if (!this.captureHeld) return;
+    this.captureHeld = false;
     if (!this.running) return;
-    this.reanchor();
+    // Under a host hold the clock is re-anchored by `unhold`, not here.
+    if (!this.hostHeld) this.reanchor();
     const gone = this.heldGone.splice(0);
     let changed = false;
     for (const player of gone) if (this.knockOut(player)) changed = true;
     if (changed) this.checkResult();
+  }
+
+  /** Either hold is in force: no tick, no action, no save. */
+  private get isHeld(): boolean {
+    return this.captureHeld || this.hostHeld;
+  }
+
+  /** `hold` (2C): the host term ended. No ticks; what was not sent yet is dropped. */
+  private hold(): void {
+    this.hostHeld = true;
+    this.cancelTimer();
+    // Verdicts stay in `acts`, so a retried action gets its stored answer.
+    this.outbox = [];
+    this.events = [];
+    this.verdicts = [];
+    this.seatEvents = [];
+  }
+
+  /**
+   * `rebind` (2C): the new host term takes the run. No old input survives, the seats come from the
+   * committed head, the missing ones depart, the world epoch moves, and the head at this (held)
+   * tick goes back in one `captured`.
+   */
+  private rebind(m: Extract<PageToSim, { t: "rebind" }>): void {
+    const state = this.state;
+    if (!this.hostHeld || !state || !this.definition.world || m.sim <= this.sim) return;
+    this.sim = m.sim;
+    this.offset = m.offset;
+    // Nothing this run held may reach the new term: input, shots, sequence numbers.
+    this.events = [];
+    this.verdicts = [];
+    this.seatEvents = [];
+    this.letIns = [];
+    this.departing.clear();
+    if (m.seats) {
+      const old = this.seatOf;
+      state.seats = [...m.seats];
+      this.seats = state.seats.map((id) => old.get(id) ?? this.newSeat(id, true));
+      this.seatOf = new Map(this.seats.map((s) => [s.id, s]));
+      for (const id of old.keys()) {
+        if (this.seatOf.has(id)) continue;
+        this.gone.delete(id);
+        this.toolCalls.delete(id);
+      }
+      if (this.late && m.seatGen !== undefined) state.seatGen = m.seatGen;
+    }
+    for (const seat of this.seats) this.clearHeld(seat);
+    if (this.late) {
+      // Each departure is one `seatGen` step, applied at this held tick.
+      for (const id of m.missing) if (this.seatOf.has(id)) this.departing.add(id);
+      this.boundary();
+    } else this.knockOutMany(m.missing);
+    this.events = [];
+    this.verdicts = [];
+    this.seatEvents = [];
+    this.outbox = [];
+    state.worldEpoch = (state.worldEpoch ?? 1) + 1;
+    if (this.running) this.checkResult();
+    const { copy, bytes } = cloneSized(state);
+    this.emit({ t: "captured", sim: this.sim, state: copy, bytes });
+  }
+
+  /** `unhold` (2C): the capture was confirmed. The held time is not caught up. */
+  private unhold(m: Extract<PageToSim, { t: "unhold" }>): void {
+    const state = this.state;
+    if (!this.hostHeld || !state || m.sim !== this.sim || m.tick !== state.tick) return;
+    this.confirmedTick = m.tick;
+    this.hostHeld = false;
+    this.paused = false;
+    if (this.running && !this.captureHeld) this.reanchor();
   }
 
   private begin(m: Extract<PageToSim, { t: "start" }>): void {
@@ -399,7 +485,8 @@ export class RealtimeSimulation {
     this.verdicts = [];
     this.confirmedTick = state.tick;
     this.paused = false;
-    this.held = false;
+    this.captureHeld = false;
+    this.hostHeld = false;
     this.heldGone = [];
     this.toolTick = true;
     this.toolCalls = new Map();
@@ -581,7 +668,7 @@ export class RealtimeSimulation {
   private onAction(m: Extract<PageToSim, { t: "action" }>): void {
     const state = this.state as RoundState<unknown>;
     // A paused capture applies nothing; the guest asks again after `resume` (no verdict is stored).
-    if (!this.running || this.held) return;
+    if (!this.running || this.isHeld) return;
     // Admissions come before the tick's actions, so a let-in that is already here goes first.
     this.boundary();
     if (!this.seatOf.has(m.player) || this.departing.has(m.player)) return;
@@ -721,7 +808,7 @@ export class RealtimeSimulation {
   }
 
   private afterWork(): void {
-    if (this.running && !this.paused && !this.held && !this.disposed) {
+    if (this.running && !this.paused && !this.isHeld && !this.disposed) {
       // Handle anything already due, then wait for the next tick.
       this.advance();
       this.schedule();
@@ -730,7 +817,7 @@ export class RealtimeSimulation {
   }
 
   private schedule(): void {
-    if (this.timer !== null || !this.running || this.paused || this.held || this.disposed) return;
+    if (this.timer !== null || !this.running || this.paused || this.isHeld || this.disposed) return;
     const wait = Math.max(0, this.due() - this.clock.now() - EPS);
     this.timer = this.clock.setTimer(() => {
       this.timer = null;

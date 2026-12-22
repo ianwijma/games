@@ -7,7 +7,7 @@ import type { RealtimeFrame, RoundState } from "@games/realtime";
 import { botsOf } from "../bots";
 import type { Slot } from "../items";
 import { POSITION_GRID } from "../move";
-import { seatColour } from "../palette";
+import { playerColour, seatColour } from "../palette";
 import { RECIPE_IDS, type RecipeId } from "../recipes";
 import type { CraftGroup, Event, Face, Snapshot, SnapshotRow, State } from "../types";
 import type { ScenePlayer } from "./render";
@@ -136,7 +136,7 @@ export function readPlayers(frame: Frame, mySeat: number | null): ScenePlayer[] 
       working: row !== null && row[3] > 0,
       job: row !== null && (row[3] === 1 || row[3] === 2) ? row[3] : 0,
       progress: row !== null && row[3] > 0 ? (row[4] as number) / 255 : 0,
-      colour: seatColour(seat),
+      colour: seat < game.seats.length ? playerColour(game.game, seat) : seatColour(seat),
     });
   });
   return out;

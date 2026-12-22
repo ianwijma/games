@@ -942,17 +942,17 @@ describe("a reload of a world game", () => {
     expect(markerSeen(fx, "raw")).toBe(false);
   });
 
-  it("a world that cannot be rebuilt from the checkpoint (no save to load) is not restarted", async () => {
-    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+  it("a term change keeps the world: no second world is made from a head alone, nothing fails, play goes on", async () => {
     const fx = createWorldGame({ items: 1, itemBytes: 6_000 });
     const t = await startWorldTable(fx, 3);
     await t.advance(1_000);
+    const before = t.hostGame()?.tick as number;
     await t.disconnect(0);
     await t.reconnect(0);
     await t.advance(2_000);
-    expect(fx.worlds).toHaveLength(1); // no second world was made from a head alone
-    expect(t.sessions[0]?.getSnapshot().view?.loadFailed).toBe(true);
-    spy.mockRestore();
+    expect(fx.worlds).toHaveLength(1); // the same world, never rebuilt from a head alone
+    expect(t.sessions[0]?.getSnapshot().view?.loadFailed).toBeUndefined();
+    expect(t.hostGame()?.tick as number).toBeGreaterThan(before);
   });
 });
 

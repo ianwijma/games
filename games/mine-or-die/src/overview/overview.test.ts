@@ -658,8 +658,10 @@ describe("guest cache", () => {
 
 describe("delivery per seat", () => {
   /** An owner world, its delivery, and one guest cache per seat. */
-  function table(fits: (d: unknown) => boolean = () => true) {
+  function table(fits: (d: unknown) => boolean = () => true, prebuilt = true) {
     const w = fakeWorld(2048, AREA);
+    // Most tests are about delivery, not about the sliced build: the grid is there already.
+    if (prebuilt) w.ov.build();
     const del = createOverviewDelivery({ overview: w.ov, fits });
     const guests = new Map<number, ReturnType<typeof createOverviewCache>>();
     const guest = (seat: number) => {
@@ -685,9 +687,60 @@ describe("delivery per seat", () => {
     return { w, del, guest, deliver, ackOf, edit, results };
   }
 
-  it("entry: builds, pins and queues 3 pieces first; the ack moves the seat to have and unpins", () => {
-    const t = table();
+  it("entry before the build: the seat waits in none; slices build; the finishing tick sends", () => {
+    const t = table(() => true, false);
     expect(t.w.ov.built).toBe(false);
+    expect(t.del.need(1)).toEqual([]);
+    expect(t.del.need(2)).toEqual([]);
+    expect(t.del.state(1)).toEqual({ s: "none" });
+    // 128 x 128 cells, 2,048 a slice: 8 save ticks; the 8th starts the transfers.
+    for (let tick = 1; tick < 8; tick++) {
+      expect(t.del.saveTick(), `tick ${tick}`).toEqual([]);
+      expect(t.w.ov.buildDone()).toBe(tick * 2048);
+      expect(t.del.state(1)).toEqual({ s: "none" });
+    }
+    const outs = t.del.saveTick();
+    expect(t.w.ov.built).toBe(true);
+    expect(outs).toHaveLength(6);
+    expect(outs.map((o) => o.seat)).toEqual([1, 1, 1, 2, 2, 2]);
+    expect(t.del.state(1)).toEqual({ s: "sending", v: 1 });
+    expect(t.w.ov.pinned()).toBe(1);
+    t.deliver(outs);
+    t.ackOf(1);
+    t.ackOf(2);
+    expect(t.guest(2).grid).toBe(t.w.ov.grid());
+    expect(t.del.saveTick()).toEqual([]);
+  });
+
+  it("nobody waiting and nothing started: the save tick builds nothing", () => {
+    const t = table(() => true, false);
+    expect(t.del.saveTick()).toEqual([]);
+    expect(t.w.ov.buildDone()).toBe(0);
+  });
+
+  it("a seat that leaves while waiting is never sent; a built grid from elsewhere starts the rest", () => {
+    const t = table(() => true, false);
+    t.del.need(1);
+    t.del.need(2);
+    t.del.leave(1);
+    t.w.ov.build(); // the owner's own minimap built it
+    const outs = t.del.saveTick();
+    expect(outs).toHaveLength(3);
+    expect(outs.every((o) => o.seat === 2)).toBe(true);
+  });
+
+  it("a seat that asks again or is reset while waiting keeps waiting once", () => {
+    const t = table(() => true, false);
+    t.del.need(1);
+    t.del.need(1);
+    expect(t.del.areaReset(1)).toEqual([]);
+    t.w.ov.build();
+    expect(t.del.saveTick()).toHaveLength(3);
+  });
+
+  it("entry: pins and queues 3 pieces first; the ack moves the seat to have and unpins", () => {
+    const t = table();
+    expect(t.w.ov.built).toBe(true);
     const outs = t.del.need(1);
     expect(outs).toHaveLength(3);
     expect(outs.every((o) => o.front && o.d.k === "ov")).toBe(true);
@@ -853,6 +906,56 @@ describe("delivery per seat", () => {
     expect(t.w.ov.pinned()).toBe(0);
     expect(t.del.ack(1, 1)).toEqual([]);
     expect(t.del.areaReset(1)).toEqual([]);
+  });
+});
+
+describe("sliced build (d258)", () => {
+  it("a build in slices of 2,048 cells equals one build, edits in between included", () => {
+    const side = 2048; // 16-tile cells, 128 x 128
+    const one = fakeWorld(side, AREA);
+    const sliced = fakeWorld(side, AREA);
+    const edit = (w: ReturnType<typeof fakeWorld>) => {
+      w.ov.buildingAdded(5, 5); // cell 0: already built after the first slice
+      w.ov.buildingAdded(2000, 2000); // a late cell
+      w.ov.buildingAdded(2001, 2001); // the same cell: a count of 2
+      w.set(2, 2, WATER_TILE); // sample point of cell 0 (offset 2 of 16)
+      w.set(2000 - (2000 % 16) + 2, 2000 - (2000 % 16) + 2, ORE_TILE);
+      w.ov.buildingRemoved(5, 5);
+      w.ov.buildingAdded(5, 5);
+    };
+    sliced.ov.buildStep();
+    expect(sliced.ov.built).toBe(false);
+    expect(sliced.ov.buildDone()).toBe(2048);
+    expect(sliced.ov.ver).toBe(0);
+    expect(sliced.ov.grid()).toBe("");
+    edit(sliced);
+    edit(one);
+    while (!sliced.ov.buildStep());
+    one.ov.build();
+    expect(sliced.ov.built).toBe(true);
+    expect(sliced.ov.ver).toBe(1);
+    expect(sliced.ov.grid()).toBe(one.ov.grid());
+    expect(sliced.ov.liveGrid()).toBe(one.ov.liveGrid());
+    // Nothing from the build is a batch: the first tick has nothing to say.
+    expect(sliced.ov.tick()).toBeNull();
+  });
+
+  it("buildStep after the build does nothing; the slice is at least one cell", () => {
+    const w = fakeWorld(64);
+    expect(w.ov.buildStep(0)).toBe(false);
+    expect(w.ov.buildDone()).toBe(1);
+    expect(w.ov.buildStep(1_000_000)).toBe(true);
+    expect(w.ov.buildStep()).toBe(true);
+    expect(w.ov.buildDone()).toBe(16 * 16);
+  });
+
+  it("at 65,536 tiles the whole build is 8 slices and never makes a chunk", () => {
+    const w = fakeWorld(65_536);
+    let slices = 0;
+    while (!w.ov.buildStep()) slices++;
+    expect(slices + 1).toBe(8);
+    expect(w.ov.grid().length).toBe(16_384);
+    expect(w.gens).toBeLessThanOrEqual(16_384 * 16);
   });
 });
 

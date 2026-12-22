@@ -84,6 +84,12 @@ export const TUNING = {
   worldLimitBytes: 40_000,
   /** Seats in a room (step 1 and 2B; 2C raises it). */
   maxSeats: 4,
+  /** The area around a seat (2C, d80, d153): the largest radius in chunks, and the default one. */
+  areaMaxRadius: 4,
+  areaDefaultRadius: 2,
+  /** The widest view a seat may ask for, tiles, and the range its `vw` and `vh` are clamped to. */
+  viewMaxTiles: 96,
+  viewFieldMax: 256,
   /** Picks for players waiting to be let in that State keeps (2B); the oldest goes first. */
   picksMax: 4,
   /** Longest device id (a UUID) and character name (32 characters, as a seat's). */
@@ -138,6 +144,8 @@ export const WORLD = {
   defaultSide: 128,
   minSide: 64,
   maxSide: 65_536,
+  /** A map side is a whole number of chunks (d149, d255): a multiple of this. */
+  sideStep: 16,
   chunk: 16,
   /** Ore patches are placed per region of this many tiles. */
   region: 64,

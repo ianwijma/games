@@ -67,6 +67,7 @@ import {
   MAX_FULL_GAME_BYTES,
   MAX_SAVE_BYTES,
   type Muzzle,
+  REBIND_TIMEOUT_MS,
   type RealtimeGameDefinition,
   type RealtimeResult,
   type RoundState,
@@ -159,6 +160,18 @@ interface Run {
   pending: number;
   /** `stopRun` ran while a capture was pending: the worker ends when the last one is answered. */
   stopped: boolean;
+  /**
+   * `world` games, "World lifetime": where the retained run is. `running` ticks; `held` (the term
+   * ended) does nothing; `rebinding` waits for the worker's `captured`; `confirming` has committed
+   * it and waits for the relay. Other games stay `running`.
+   */
+  mode: "running" | "held" | "rebinding" | "confirming";
+  /** `confirming`: the capture's commit `seq` and the tick it holds. */
+  capture: { seq: number; tick: number } | null;
+  /** The committed head the last rebind took `seats` and `seatGen` from (a refused capture rebinds again). */
+  head: RoundState<unknown> | null;
+  /** The rebinding timeout (`REBIND_TIMEOUT_MS`), null while not armed. */
+  rebindTimer: unknown;
 }
 
 export function createRealtimeSession<
@@ -760,6 +773,8 @@ export function createRealtimeSession<
       fullInflight = false;
       commitTicks.clear();
       if (!current) return;
+      if (current.rebindTimer !== null) clock.clearTimer(current.rebindTimer);
+      current.rebindTimer = null;
       current.off();
       // A capture the worker has not answered yet (the background save asks and the page hides in
       // the same tick): the worker ends with its answer, or at the capture's timeout.
@@ -981,6 +996,10 @@ export function createRealtimeSession<
         off: () => {},
         pending: 0,
         stopped: false,
+        mode: "running",
+        capture: null,
+        head: null,
+        rebindTimer: null,
       };
       run = r;
       confirmed = state;
@@ -1093,10 +1112,147 @@ export function createRealtimeSession<
       }
     };
 
+    // -- host: the retained world (2C, "World lifetime") ---------------------------------------
+
+    /** W1 and W5: the term ended. The worker stops ticking and keeps its world; nothing else of it is heard. */
+    const holdRun = () => {
+      const r = run;
+      if (!r) return;
+      if (r.rebindTimer !== null) clock.clearTimer(r.rebindTimer);
+      r.rebindTimer = null;
+      r.mode = "held";
+      r.capture = null;
+      fullFor.clear();
+      fullInflight = false;
+      commitTicks.clear();
+      r.port.post({ t: "hold" });
+    };
+
+    /**
+     * Rebinding without `captured` fails the run after `REBIND_TIMEOUT_MS`, counted from when every
+     * pending disk capture has answered (`requestCapture` arms it again then).
+     */
+    const armRebind = (r: Run) => {
+      if (r.rebindTimer !== null) clock.clearTimer(r.rebindTimer);
+      r.rebindTimer = null;
+      if (r.mode !== "rebinding" || r.pending > 0) return;
+      const id = r.id;
+      r.rebindTimer = clock.setTimer(() => {
+        r.rebindTimer = null;
+        if (disposed || run !== r || r.mode !== "rebinding" || r.id !== id || r.pending > 0) return;
+        console.error("realtime: the held world did not answer its rebind; the run fails");
+        loadFailed = true;
+        stopRun();
+        invalidate();
+      }, REBIND_TIMEOUT_MS);
+    };
+
+    /**
+     * W2: this term takes the held run over. `head` is the committed head (the relay checkpoint, or
+     * the same one again after a refused capture): the worker takes `seats` and `seatGen` from it.
+     */
+    const rebindRun = (r: Run, head: Round) => {
+      const peers = ctx.room()?.peers ?? [];
+      const present = new Set(peers.map((p) => p.id));
+      const base = lateJoin ? head.seats : [...r.seats];
+      const missing = base.filter((id) => !present.has(id));
+      r.id = ++runCounter;
+      r.term = ctx.term();
+      r.epoch = ctx.epoch();
+      r.mode = "rebinding";
+      r.capture = null;
+      r.head = head;
+      confirmed = head;
+      if (lateJoin) {
+        const seated = new Set(head.seats.filter((id) => !missing.includes(id)));
+        for (const id of [...r.seats]) if (!seated.has(id)) dropSeat(r, id);
+        for (const id of seated) r.seats.add(id);
+        r.admitted.clear();
+      }
+      r.port.post({
+        t: "rebind",
+        sim: r.id,
+        missing,
+        offset: ctx.serverNow() - clock.now(),
+        ...(lateJoin && { seats: [...head.seats], seatGen: head.seatGen ?? 0 }),
+      });
+      if (run !== r) return;
+      for (const id of r.seats) {
+        if (id === me()) continue;
+        const peer = peers.find((p) => p.id === id);
+        r.port.post({ t: "connected", player: id, connected: peer?.connected === true });
+      }
+      armRebind(r);
+    };
+
+    /** W3: the worker's head at its held tick. Committed as the page's newest head. */
+    const onRebound = (r: Run, message: Extract<SimToPage, { t: "captured" }>) => {
+      if (r.mode !== "rebinding" || !runValid(r)) return;
+      const state = message.state as Round;
+      const bytes = (message.bytes ?? 0) + ctx.commitOverhead();
+      if (message.bytes !== undefined && bytes > MAX_SAVE_BYTES) {
+        reportTooBig("save", bytes, MAX_SAVE_BYTES);
+        loadFailed = true;
+        stopRun();
+        invalidate();
+        return;
+      }
+      saveTooBig = false;
+      latest = state;
+      const seq = ctx.commit(
+        state,
+        undefined,
+        ownerInfo() === null ? undefined : inFront() ? "ready" : "away",
+      );
+      // No link: the status change that follows holds the run again (W5).
+      if (seq === null) return;
+      if (r.rebindTimer !== null) clock.clearTimer(r.rebindTimer);
+      r.rebindTimer = null;
+      r.worldEpoch = state.worldEpoch ?? r.worldEpoch + 1;
+      r.mode = "confirming";
+      r.capture = { seq, tick: state.tick };
+      sentSaves.set(seq, state);
+    };
+
+    /** W4: the relay stored the capture. Play goes on from the captured tick. */
+    const resumeWorld = (r: Run) => {
+      const capture = r.capture;
+      if (!capture) return;
+      r.mode = "running";
+      r.capture = null;
+      r.port.post({ t: "unhold", sim: r.id, tick: capture.tick });
+      area?.resetAll();
+      area?.rebase();
+      ownAsked = false;
+      const own = me();
+      if (own !== null && r.seats.has(own)) fullFor.add(own);
+      if (fullFor.size > 0 && !fullInflight) {
+        fullInflight = true;
+        r.port.post({ t: "full" });
+      }
+    };
+
     function onSim(r: Run, message: SimToPage) {
       if (disposed || run !== r || message.sim !== r.id) return;
+      if (message.t === "captured") {
+        // A disk capture answers its own request (`requestCapture`); only a rebind's answer has no id.
+        if (worldDef && message.id === undefined) onRebound(r, message);
+        return;
+      }
+      if (r.mode !== "running") {
+        // Held, rebinding, confirming: every output is dropped (the world is the truth, the page
+        // asks for what it needs after the resume). The host store still takes a key.
+        if (message.t === "keep") kept.set(message.key, message.value);
+        else if (message.t === "error") {
+          console.error(`realtime simulation failed: ${message.message}`);
+          stopRun();
+        }
+        return;
+      }
       if (!runValid(r)) {
-        stopRun();
+        // W1: a `world` run outlives its term.
+        if (worldDef) holdRun();
+        else stopRun();
         return;
       }
       const epoch = r.epoch;
@@ -1356,6 +1512,8 @@ export function createRealtimeSession<
       fullAt.set(from, t);
       if (run) {
         fullFor.add(from);
+        // A held, rebinding or confirming run answers nothing: the requests wait for the resume.
+        if (run.mode !== "running") return;
         // A `world` game serves a guest's full game at the next save tick (at most one per tick),
         // so a rejoin storm cannot bury the uplink; the owner's own page is served at once.
         if (!fullInflight && (!worldDef || from === me())) {
@@ -1860,8 +2018,10 @@ export function createRealtimeSession<
 
     // -- the live driver -----------------------------------------------------------------
 
-    const resetHostTerm = () => {
-      stopRun();
+    /** `retain`: a `world` run outlives the term (W1); else it ends as it always did. */
+    const resetHostTerm = (retain = false) => {
+      if (retain && worldDef && run) holdRun();
+      else stopRun();
       // The term ended: pieces on the wire are lost with the link, so every stream starts again.
       area?.resetAll();
       ownAsked = false;
@@ -1939,18 +2099,32 @@ export function createRealtimeSession<
         let done = false;
         let timer: unknown = null;
         let off = () => {};
-        if (!detached) target.pending++;
+        if (!detached) {
+          target.pending++;
+          // The rebinding timeout counts from when every pending disk capture has answered.
+          if (target.rebindTimer !== null) {
+            clock.clearTimer(target.rebindTimer);
+            target.rebindTimer = null;
+          }
+        }
         const finish = (value: RealtimeCapture<State> | null) => {
           if (done) return;
           done = true;
           off();
           if (timer !== null) clock.clearTimer(timer);
           if (value === null && !detached && opts.pause) target.port.post({ t: "resume" });
-          if (!detached && --target.pending === 0 && target.stopped) target.port.terminate();
+          if (!detached && --target.pending === 0) {
+            if (target.stopped) target.port.terminate();
+            else armRebind(target);
+          }
           resolve(value);
         };
         off = target.port.listen((message) => {
-          if (message.sim !== target.id) return;
+          // A disk capture is its own answer, matched by its request id alone: never fenced by the
+          // run id (a rebind changes it) or by held state.
+          if (message.t === "captured") {
+            if (message.id !== id) return;
+          } else if (message.sim !== target.id) return;
           if (message.t === "keep") {
             // Before the answer, by the worker's order: the store must hold every key up to the
             // tick. A run the session no longer listens to cannot do it itself.
@@ -1997,7 +2171,8 @@ export function createRealtimeSession<
     /** `handle.capture`: this page's run, paused at the captured tick unless `pause` is false. */
     const capture = (given: CaptureOptions = {}): Promise<RealtimeCapture<State> | null> => {
       const r = run;
-      if (!saveGame || !r || !runValid(r)) return Promise.resolve(null);
+      // A retained world answers a disk capture in every state (held: the held tick).
+      if (!saveGame || !r || (!worldDef && !runValid(r))) return Promise.resolve(null);
       const stamp = takeStamp();
       return requestCapture(
         r,
@@ -2011,7 +2186,31 @@ export function createRealtimeSession<
 
     const resume = () => {
       const r = run;
-      if (r && runValid(r)) r.port.post({ t: "resume" });
+      // A retained world is paused by a capture in any state, so it is resumed in any state.
+      if (r && (worldDef || runValid(r))) r.port.post({ t: "resume" });
+    };
+
+    const captureKind = (): SaveKind => {
+      const info = ctx.closeInfo();
+      return ctx.drainAt() !== null || info?.why === "update" || info?.reason === "outdated"
+        ? "release"
+        : "linkLost";
+    };
+
+    /**
+     * A `world` page lost its link: the worker stays (it is held next), but 2B's disk save of the
+     * world as it is goes out all the same. No pause, the worker is not ended.
+     */
+    const linkCapture = () => {
+      const r = run;
+      if (!r || !saveGame || !options.onCapture) return;
+      void requestCapture(r, { pause: false, kind: captureKind(), ended: false }, false).then(
+        (result) => {
+          if (!result || sameTickAsLast(result)) return;
+          noteCapture(result);
+          options.onCapture?.(result);
+        },
+      );
     };
 
     /**
@@ -2023,11 +2222,7 @@ export function createRealtimeSession<
     const teardownCapture = () => {
       const r = run;
       if (!r || !saveGame || !options.onCapture) return;
-      const info = ctx.closeInfo();
-      const kind: SaveKind =
-        ctx.drainAt() !== null || info?.why === "update" || info?.reason === "outdated"
-          ? "release"
-          : "linkLost";
+      const kind = captureKind();
       // The session's store goes with `closed` and `dispose`, before the worker answers: the
       // capture keeps its own copy, which the worker's late `keep` messages still update.
       const store = new Map(kept);
@@ -2337,7 +2532,7 @@ export function createRealtimeSession<
       const r = run;
       if (r) {
         // The worker the Leave's capture paused is still there: it goes on from its round.
-        if (runValid(r)) r.port.post({ t: "resume" });
+        if (worldDef || runValid(r)) r.port.post({ t: "resume" });
         return;
       }
       const from = confirmed ?? latest;
@@ -2404,7 +2599,42 @@ export function createRealtimeSession<
       },
 
       host(event) {
-        resetHostTerm();
+        resetHostTerm(true);
+        const retained = run;
+        if (worldDef && retained) {
+          // W7: another round or phase, a newer checkpoint, another host named: the run ends.
+          const head = event.play;
+          const same =
+            event.phase === "playing" &&
+            (event.isHost
+              ? head !== null && head.round === retained.round && head.tick <= (latest?.tick ?? -1)
+              : event.hostId === null);
+          if (!same) {
+            stopRun();
+          } else {
+            // W6: nobody hosts yet, the run waits held. W2: this page is host again: it rebinds.
+            if (event.phase !== null) phaseSeen ??= event.phase;
+            startPump();
+            if (event.isHost && head) {
+              if (ownerInfo() !== null) {
+                if (inFront()) {
+                  if (ownerInfo()?.deadline !== null) ctx.ownerBack();
+                  awaySent = false;
+                } else awaySent = true;
+              }
+              if (lateJoin) syncPlayers(head.seats);
+              needFull = mySeat() !== null;
+              hostChanged = true;
+              lastHostMsg = now();
+              rebindRun(retained, head);
+            }
+            evalApprove();
+            recompute();
+            invalidate();
+            return;
+          }
+        }
+        // 2B: a host without a retained run loads its world (W7 ends here too).
         if (event.isHost) askStartLoad(ctx.phase());
         if (event.isHost && ownerInfo() !== null) {
           // Visible and the relay counts down: tell it, before the takeover commit. Hidden: the
@@ -2471,9 +2701,13 @@ export function createRealtimeSession<
       },
 
       status(status) {
-        // Before the run is stopped: the host's worker is asked for its round (2B, teardown).
-        if (status !== "connected") teardownCapture();
-        resetHostTerm();
+        // Before the run is stopped: the host's worker is asked for its round (2B, teardown). A
+        // `world` run is kept: it is held, and its disk save does not end it.
+        if (status !== "connected") {
+          if (worldDef && run) linkCapture();
+          else teardownCapture();
+        }
+        resetHostTerm(true);
         earlyFull = null;
         dropSeatsWait();
         if (status === "connected") {
@@ -2594,6 +2828,11 @@ export function createRealtimeSession<
       commitRefused(seq) {
         // An `error` that names a commit: its `out` reached nobody. Errors without a seq never get here.
         area?.commitRefused(seq);
+        // W3 refused (proven by its seq, never timed): rebind again under a new run id.
+        const r = run;
+        if (r && r.mode === "confirming" && r.capture?.seq === seq && r.head && runValid(r)) {
+          rebindRun(r, r.head as Round);
+        }
       },
 
       committed(seq) {
@@ -2625,7 +2864,12 @@ export function createRealtimeSession<
         installConfirmed(seq);
         seatsConfirmed();
         const r = run;
-        if (!r || !runValid(r)) return;
+        // W4: any `committed` at or above the capture's seq confirms it (an `error` that named it
+        // moved the run to rebinding first). A duplicate finds the run running and does nothing.
+        if (r && r.mode === "confirming" && r.capture && seq >= r.capture.seq && runValid(r)) {
+          resumeWorld(r);
+        }
+        if (!r || !runValid(r) || r.mode !== "running") return;
         let tick = -1;
         for (const [q, t] of commitTicks) {
           if (q <= seq) {

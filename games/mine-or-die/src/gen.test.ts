@@ -505,6 +505,50 @@ describe("generator: rejected patches, pinned seeds", () => {
   }
 });
 
+describe("generator: sides that are a multiple of 16 but not of 64 (d255)", () => {
+  for (const side of [64, 80, 144, 2_064, 65_520]) {
+    const settings: WorldSettings = { side, orePlenty: "normal" };
+    it(`side ${side}: pit centre, start rules, chunk equals point query, edge chunks`, () => {
+      expect(pitCentre(side)).toBe(side / 2);
+      for (const seed of [1, 2, 3, 4, 5]) expect(checkStartArea(seed, settings)).toEqual([]);
+      const last = side / 16 - 1;
+      for (const [cx, cy] of [
+        [0, 0],
+        [last, last],
+        [last, 0],
+        [Math.floor(last / 2), Math.floor(last / 2)],
+      ] as [number, number][]) {
+        const chunk = generateChunk(7, cx, cy, settings);
+        for (const i of [0, 17, 255]) {
+          const x = cx * 16 + (i % 16);
+          const y = cy * 16 + Math.floor(i / 16);
+          const tile = generateTile(7, x, y, settings);
+          expect([chunk.ground[i], chunk.overlay[i], chunk.amount[i]]).toEqual([
+            tile.ground,
+            tile.overlay,
+            tile.amount,
+          ]);
+        }
+      }
+    });
+  }
+
+  it("side 80 has a partial region (16 tiles of the second one) and still makes ore", () => {
+    const settings: WorldSettings = { side: 80, orePlenty: "rich" };
+    let ore = 0;
+    for (let cy = 0; cy < 5; cy++) {
+      for (let cx = 0; cx < 5; cx++) {
+        const chunk = generateChunk(11, cx, cy, settings);
+        for (let i = 0; i < 256; i++) {
+          const o = chunk.overlay[i] as number;
+          if (o >= 1 && o <= 4) ore++;
+        }
+      }
+    }
+    expect(ore).toBeGreaterThan(0);
+  });
+});
+
 describe("generator: any side", () => {
   const HUGE: WorldSettings = { side: 65_536, orePlenty: "normal" };
 

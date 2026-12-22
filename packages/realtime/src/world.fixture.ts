@@ -38,6 +38,10 @@ export class TestWorld {
   jsonCalls = 0;
   toSaves = 0;
   ticks = 0;
+  /** Items on the belt: one more every tick, so it equals the head's tick when nothing was lost. */
+  belt = 0;
+  /** Items each seat holds: one more every 5th tick for every seated player. */
+  held = new Map<string, number>();
   areaCalls: { seat: string; budget: number; controls: unknown }[] = [];
   acks: { seat: string; news: Json }[] = [];
   resets: string[] = [];
@@ -50,7 +54,11 @@ export class TestWorld {
     readonly config: WConfig,
     readonly seed: number,
     readonly loaded: Json | null,
-  ) {}
+  ) {
+    const saved = loaded as { belt?: number; held?: Record<string, number> } | null;
+    if (typeof saved?.belt === "number") this.belt = saved.belt;
+    for (const [seat, n] of Object.entries(saved?.held ?? {})) this.held.set(seat, n);
+  }
   toJSON() {
     this.jsonCalls++;
     return {};
@@ -74,7 +82,10 @@ export interface TCache {
 }
 
 /** A game of its own for every test (its own registries), as `createWorldGame(config)`. */
-export function createWorldGame(config: Partial<WConfig> = {}) {
+export function createWorldGame(
+  config: Partial<WConfig> = {},
+  options: { lateJoin?: boolean } = {},
+) {
   const full: WConfig = { ...DEFAULT_CONFIG, ...config };
   const worlds: TestWorld[] = [];
   const installs: { cache: number; key: string }[] = [];
@@ -100,6 +111,7 @@ export function createWorldGame(config: Partial<WConfig> = {}) {
     maxPlayers: 20,
     defaultConfig: full,
     owner: "fixed",
+    ...(options.lateJoin && { lateJoin: true as const }),
     ownerWaitMs: () => 20_000,
     neutralControls: { dx: 0 },
     parseControls: (raw) =>
@@ -113,6 +125,10 @@ export function createWorldGame(config: Partial<WConfig> = {}) {
     tick(state, _scratch, _inputs, ctx) {
       state.ticks++;
       ctx.world.ticks++;
+      ctx.world.belt++;
+      if (state.ticks % 5 === 0) {
+        for (const seat of ctx.seats) ctx.world.held.set(seat, (ctx.world.held.get(seat) ?? 0) + 1);
+      }
     },
     action() {},
     playerGone() {},
@@ -161,16 +177,33 @@ export function createWorldGame(config: Partial<WConfig> = {}) {
       },
       toSave(head, world) {
         world.toSaves++;
-        return { head: { ticks: head.ticks, pad: head.pad }, seed: world.seed, ticks: world.ticks };
+        return {
+          head: { ticks: head.ticks, pad: head.pad },
+          seed: world.seed,
+          ticks: world.ticks,
+          belt: world.belt,
+          held: Object.fromEntries(world.held),
+        };
       },
       fromSave(data: Json, _ctx: SaveContext): WorldSave<Head> {
-        const d = data as { head?: Head; seed?: number; ticks?: number } | null;
+        const d = data as {
+          head?: Head;
+          seed?: number;
+          ticks?: number;
+          belt?: number;
+          held?: Record<string, number>;
+        } | null;
         if (!d || typeof d !== "object" || !d.head || typeof d.head.ticks !== "number") {
           throw new Error("bad save");
         }
         return {
           head: { ticks: d.head.ticks, pad: String(d.head.pad ?? "") },
-          world: { seed: d.seed ?? 0, ticks: d.ticks ?? 0 },
+          world: {
+            seed: d.seed ?? 0,
+            ticks: d.ticks ?? 0,
+            ...(d.belt !== undefined && { belt: d.belt }),
+            ...(d.held !== undefined && { held: d.held }),
+          },
         };
       },
       meta: (head) => ({ day: head.ticks, money: 0, players: [] }),

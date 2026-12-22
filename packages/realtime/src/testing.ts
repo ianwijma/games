@@ -188,6 +188,8 @@ export interface RealtimeTable<State, Controls, Action, Config, Snapshot, Event>
   loseQueued(match: (message: Traffic) => boolean): boolean;
   /** Holds the relay's `committed` answers to the host until the returned release is called. */
   holdConfirmations(): () => Promise<void>;
+  /** Delivers every `committed` answer to the host twice (a duplicate confirmation) until the returned undo. */
+  duplicateConfirmations(): () => void;
   /**
    * Loses every message of any channel to or from `player` that matches (an ack suppressed, a
    * guest that never answers). The sender has already counted it. Returns an undo.
@@ -394,6 +396,7 @@ export async function createRealtimeTable<
     (lanes[i] as Lane).blocks.some((b) => b.direction === dir && b.match(traffic));
 
   let holding = false;
+  let duplicating = false;
   const held: (() => void)[] = [];
 
   const makeTransport = (i: number): Transport => {
@@ -414,6 +417,9 @@ export async function createRealtimeTable<
             const traffic = downTraffic(i, message);
             if (dropped(i, traffic) || blockedOn(i, "down", traffic)) return;
             deliver(i, "down", traffic, () => handlers.onMessage(message));
+            if (message.t === "committed" && duplicating) {
+              deliver(i, "down", null, () => handlers.onMessage(message));
+            }
           },
           onClose: () => deliver(i, "down", null, () => handlers.onClose()),
         });
@@ -827,6 +833,13 @@ export async function createRealtimeTable<
         holding = false;
         for (const release of held.splice(0)) release();
         await settle();
+      };
+    },
+
+    duplicateConfirmations() {
+      duplicating = true;
+      return () => {
+        duplicating = false;
       };
     },
 

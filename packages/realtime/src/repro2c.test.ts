@@ -1,50 +1,15 @@
 /**
- * Reproductions for the open design findings of slice 2C (docs/mine-or-die/specs/2c-stream-scale.md).
- * They PASS on today's code and document today's hazardous behaviour; each is meant to be flipped
- * into a regression test once the finding is fixed.
+ * Regression tests for the findings of slice 2C's design pass (docs/mine-or-die/specs/2c-stream-scale.md),
+ * each first written as a reproduction (`repro R3-xx`).
  */
-import { GameError } from "@games/game";
 import { describe, expect, it } from "vitest";
-import { createRealtimeTable } from "./testing";
-import { defineRealtimeGame, MAX_AHEAD_TICKS } from "./types";
+import { MAX_AHEAD_TICKS } from "./types";
+import { createWorldGame, startWorldTable } from "./world.fixture";
 
-interface S {
-  ticks: number;
-}
-type A = { type: "noop" };
-type Ctl = { dx: number };
-
-const game = defineRealtimeGame<S, Ctl, A, Record<string, never>, { t: number }, string>({
-  id: "repro-2c",
-  version: 1,
-  minPlayers: 2,
-  maxPlayers: 4,
-  defaultConfig: {},
-  owner: "fixed",
-  ownerWaitMs: () => 20_000,
-  neutralControls: { dx: 0 },
-  parseControls: (raw) => (typeof (raw as Ctl)?.dx === "number" ? (raw as Ctl) : null),
-  parseAction(raw) {
-    if ((raw as A)?.type !== "noop") throw new GameError("bad action");
-    return raw as A;
-  },
-  setup: () => ({ ticks: 0 }),
-  createScratch: () => null,
-  tick(state) {
-    state.ticks++;
-  },
-  action() {},
-  playerGone() {},
-  result: () => null,
-  snapshot: (state) => ({ t: state.ticks }),
-  applyEvent() {},
-  predict: () => ({ x: 0, y: 0 }),
-});
-
-describe("2C reproductions: retained worker", () => {
-  it("repro R3-B4a: owner at the ahead limit drops and returns, the run restarts from the relay checkpoint (ticks roll back)", async () => {
-    const t = await createRealtimeTable(game, { players: 3, seed: 3 });
-    await t.start();
+describe("2C regressions: retained worker", () => {
+  it("repro R3-B4a: owner at the ahead limit drops and returns, a `world` run keeps its ticks (no rollback)", async () => {
+    const fx = createWorldGame({ items: 1, itemBytes: 6_000 });
+    const t = await startWorldTable(fx, 3);
     await t.ticks(30);
     const release = t.holdConfirmations(); // the relay stores, the owner never hears
     const checkpoint = t.hostGame()?.tick as number;
@@ -56,9 +21,9 @@ describe("2C reproductions: retained worker", () => {
 
     await t.disconnect(0);
     await t.reconnect(0);
-    const afterReturn = t.hostGame()?.tick as number;
-    // Today: the worker is ended and a new one starts from the relay's checkpoint. Ticks rolled back.
-    expect(afterReturn).toBeLessThan(reached);
+    // The same worker and world: the head never goes back.
+    expect(fx.worlds).toHaveLength(1);
+    expect(t.hostGame()?.tick as number).toBeGreaterThanOrEqual(reached);
     await release();
   });
 });

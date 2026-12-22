@@ -18,6 +18,12 @@ export const OVERVIEW_ROWS_PER_PIECE = 60;
 /** Batches kept for deltas (16 s at 4 save ticks a second). */
 export const OVERVIEW_RING = 64;
 
+/**
+ * Cells the worker builds in one save tick (d258): a whole grid costs up to about 5.5 s at the
+ * largest sizes, so it is built in slices and seats wait in "none" until it is done.
+ */
+export const OVERVIEW_BUILD_SLICE = 2048;
+
 /** Terrain classes. */
 export const CLASS_GROUND = 0;
 export const CLASS_TREES = 1;
