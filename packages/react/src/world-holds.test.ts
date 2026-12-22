@@ -45,6 +45,8 @@ interface Fake extends WorldSession {
   /** The next this many `toEnvelope` calls throw (the game's `toSave` failed). */
   toSaveThrows: number;
   tick: number;
+  /** The runtime's `captureHeld` option (the controller's holds). */
+  captureHeld?: () => boolean;
 }
 
 function fakeSession(): Fake {
@@ -57,12 +59,13 @@ function fakeSession(): Fake {
     toSaveThrows: 0,
     tick: 100,
   } as unknown as Fake;
+  // As the real session: a cancelled fence resumes the paused worker only when the page's holds
+  // let it (`captureHeld`); otherwise the page resumes it when its last hold ends.
   s.fence = () =>
     ({
       release() {},
-      // The run restarts (2B R3-M6): the worker that the final capture paused is gone.
       cancel() {
-        s.paused = false;
+        if (!s.captureHeld?.()) s.paused = false;
       },
       setError() {},
     }) as FinalizationFence;
@@ -144,6 +147,7 @@ async function setup() {
     },
     recovery: {},
   });
+  session.captureHeld = () => controller.holdsRun();
   // A stored row and one capture of this run, as after a day end.
   await controller.saveDayEnd();
   const copyTimers = () => timers.filter((t) => t.live && t.ms !== AUTOSAVE_EVERY_MS).reverse();
@@ -249,9 +253,9 @@ async function run(kind: Kind, way: Way): Promise<"running" | "sheet" | "left" |
       if (finalizing) controller.cancelFinalize();
       break;
     case "link drop":
+      // A `world` run is kept while the link is down: a capture pause stays until a resume.
       session.status = "reconnecting";
       session.running = false;
-      session.paused = false; // the run went with the link
       await settle(s);
       session.status = "connected";
       session.running = true;

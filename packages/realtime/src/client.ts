@@ -536,6 +536,13 @@ export interface RealtimeSessionOptions extends SessionOptions {
    * put on the capture as `stamp`, so the shell's writer can refuse a capture of another run.
    */
   stampCapture?(): CaptureStamp | null;
+  /**
+   * 2C: the page still holds a run that a `capture({ pause: true })` paused (its save holds: a
+   * hidden page, a save error sheet, a Leave under way). While it returns true the runtime never
+   * resumes that worker on its own (a cancelled fence, a reconnect); the page calls
+   * `resumeCapture` when its last hold ends. Absent: nothing holds it.
+   */
+  captureHeld?(): boolean;
   /** 2B, same-room recovery (d118). See `RealtimeRestore`. */
   restore?: RealtimeRestore;
   /**

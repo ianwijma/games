@@ -78,7 +78,7 @@ export interface WorldWiringOptions {
 
 export type WorldSessionOptions = Pick<
   RealtimeSessionOptions,
-  "onCapture" | "stampCapture" | "restore" | "onRunStart" | "fromSave"
+  "onCapture" | "stampCapture" | "captureHeld" | "restore" | "onRunStart" | "fromSave"
 >;
 
 export interface WorldWiring {
@@ -318,6 +318,8 @@ export function createWorldWiring(options: WorldWiringOptions): WorldWiring {
     onCapture: (capture: RealtimeCapture) => owned?.onTeardown(capture),
     // The run binding of this moment: the runtime reads it at a capture's trigger.
     stampCapture: () => owned?.stamp() ?? null,
+    // One owner for the capture pause: the controller's holds (it resumes when the last ends).
+    captureHeld: () => owned?.holdsRun() ?? false,
     restore: { load: () => loadWorld(true), loadForStart: () => loadWorld(false) },
     onRunStart: (event: { usedSave: boolean; round: number }) => {
       if (controller) void controller.runStarted(event);

@@ -879,6 +879,46 @@ describe("world lifetime: disk captures (2B) and the fence", () => {
     expect(fx.world().ticks).toBeGreaterThan(cap.tick);
     expectNoItemLost(fx, t);
   });
+
+  it("a fence cancelled while the link is down (Stay here): the world goes on once the link is back", async () => {
+    const fx = fixture();
+    const t = await startWorldTable(fx, 3);
+    await t.advance(800);
+    const cap = (await t.run(
+      t.sessions[0]?.capture({ pause: true, kind: "release" }) as Promise<RealtimeCapture<Head>>,
+    )) as RealtimeCapture<Head>;
+    const fence = (t.sessions[0] as NonNullable<(typeof t.sessions)[0]>).fence();
+    await t.disconnect(0);
+    fence.cancel();
+    await t.advance(300);
+    await t.reconnect(0);
+    await t.advance(1_500);
+    expect(fx.world().ticks, "not frozen after the reconnect").toBeGreaterThan(cap.tick);
+    expectNoItemLost(fx, t);
+  });
+
+  it("the page's holds own the capture pause: no resume while `captureHeld` says so, one when it ends", async () => {
+    const fx = fixture();
+    let holding = true;
+    const t = await startWorldTable(fx, 3, {
+      sessionOptions: (i: number) => (i === 0 ? { captureHeld: () => holding } : {}),
+    });
+    await t.advance(800);
+    const cap = (await t.run(
+      t.sessions[0]?.capture({ pause: true, kind: "release" }) as Promise<RealtimeCapture<Head>>,
+    )) as RealtimeCapture<Head>;
+    const fence = (t.sessions[0] as NonNullable<(typeof t.sessions)[0]>).fence();
+    await t.disconnect(0);
+    fence.cancel();
+    await t.reconnect(0);
+    await t.advance(1_500);
+    expect(fx.world().ticks, "the page still holds it (a sheet, a hidden page)").toBe(cap.tick);
+    holding = false;
+    t.sessions[0]?.resumeCapture();
+    await t.advance(500);
+    expect(fx.world().ticks).toBeGreaterThan(cap.tick);
+    expectNoItemLost(fx, t);
+  });
 });
 
 describe("world lifetime: a rebind the worker never answers", () => {

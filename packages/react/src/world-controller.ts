@@ -184,6 +184,11 @@ export interface WorldController {
   readonly boundWorldId: string | null;
   /** The current run binding, for a capture asked for now (the runtime's `stampCapture`). */
   stamp(): CaptureStamp;
+  /**
+   * A hold keeps the run paused (the runtime's `captureHeld`): the session does not resume a
+   * worker a capture paused on its own; the controller does when its last hold ends.
+   */
+  holdsRun(): boolean;
   /** A recovery read the saved row after all (it was late): the world's name and dates are the row's. */
   setInfo(info: WorldInfo): void;
   /**
@@ -788,6 +793,13 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
     const given = stamp();
     const ended = endedRun === bound.runId;
     const capture = await session.capture({ pause: true, kind, ended });
+    // The worker is paused at this capture: the registry resumes it when the last hold ends (a
+    // stopped move, a failed Back to lobby), never the session on its own.
+    if (capture) {
+      pausedByCapture = true;
+      // Stopped while the worker answered (Stay here at once): nothing holds it any more.
+      onHoldsChanged();
+    }
     if (capture && !(endedKnown && !capture.ended)) await submit(capture, given);
     return capture !== null;
   }
@@ -1256,6 +1268,7 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
       return bound.worldId;
     },
     stamp,
+    holdsRun: () => !disposed && !discarded && isHeld(),
     setInfo(next) {
       info = next;
     },
