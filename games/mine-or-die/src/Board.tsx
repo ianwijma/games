@@ -65,6 +65,7 @@ import {
   type ArmClock,
   factoryRate,
   HOST_AHEAD_TICKS,
+  ownerAway,
   SmoothClock,
   stepArmClock,
 } from "./client/clock";
@@ -1475,7 +1476,12 @@ export function Board(props: BoardProps) {
       }
 
       // Belt items, arms and machines all move at the rate the factory runs at.
-      const rate = factoryRate(dayOn, head.waiting === true, frame.latest?.snapshot.rate);
+      const rate = factoryRate(
+        dayOn,
+        head.waiting === true,
+        frame.latest?.snapshot.rate,
+        ownerAway(p.isOwner, p.view),
+      );
       pics.belts.advance(now, area, world, rate);
       // Carets: on the ghost being placed, and on the building whose options menu is open.
       const opened = optionsRef.current;
