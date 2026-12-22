@@ -524,6 +524,16 @@ html.mod-noscroll body {
   cursor: pointer;
 }
 
+/*
+ * The look-only panel has 3 rows of square slots: on a short landscape phone (390 px) that is taller
+ * than the room above the hotbar and slid under the HUD row, hiding its title and Close. The slots
+ * give up height first (never below 48 px, and back to square on tall screens).
+ */
+.mod-others .mod-grid .mod-slot {
+  aspect-ratio: auto;
+  height: clamp(48px, calc((100dvh - 250px) / 3), 88px);
+}
+
 .mod-slot--look {
   cursor: default;
 }
