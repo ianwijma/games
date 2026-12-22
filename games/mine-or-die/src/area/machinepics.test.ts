@@ -16,7 +16,7 @@ import { applyPart, encodeContent } from "./chunk";
 import { chunkVersion, machinesOf } from "./guest";
 import { openTable } from "./harness";
 import { link, rigOf } from "./link";
-import { type Json, pieceBytes } from "./wire";
+import { type Json, MACHINE_STATUS, pieceBytes } from "./wire";
 
 /** The map these tests stand on: larger than the rig's small one, for the chunks they name. */
 const SIDE = 512;
@@ -189,7 +189,7 @@ describe("what a guest takes of an mc entry", () => {
       [-2, 0],
       [RECIPE_LIST.length, 0],
       [0, -1],
-      [0, 5],
+      [0, MACHINE_STATUS.length],
       [0.5, 0],
       ["0", 0],
       1,
