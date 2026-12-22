@@ -251,6 +251,7 @@ export function createRealtimeSession<
         if (saveGame.saves.rejoin) {
           // `game` is the fresh state for these seats: who is in the room now.
           const joined = saveGame.saves.rejoin(loaded.state, game, {
+            mode: "continue",
             gameVersion: envelope.gameVersion,
             ...(envelope.generatorVersion !== undefined && {
               generatorVersion: envelope.generatorVersion,
@@ -1752,6 +1753,7 @@ export function createRealtimeSession<
       const rejoin = definition.saves?.rejoin;
       if (rejoin) {
         const joined = rejoin(loaded.state, play.game, {
+          mode: "recover",
           gameVersion: envelope.gameVersion,
           ...(envelope.generatorVersion !== undefined && {
             generatorVersion: envelope.generatorVersion,

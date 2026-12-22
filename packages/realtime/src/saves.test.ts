@@ -11,6 +11,7 @@ import {
   makeTable,
   type Page,
   refuseSeats,
+  rejoinModes,
   type SaveState,
   type SaveTable,
   saveGame,
@@ -20,6 +21,7 @@ import {
 afterEach(() => {
   refuseSeats.clear();
   failRejoin.on = false;
+  rejoinModes.length = 0;
 });
 
 const snap = (t: SaveTable, i: number) => t.sessions[i]?.getSnapshot();
@@ -55,6 +57,7 @@ describe("setup from a save", () => {
 
     const b = await makeTable({ current: { fromSave: env } });
     await b.start();
+    expect(rejoinModes).toEqual(["continue"]);
     await b.ticks(10);
     const owned = Object.keys(host(b).game.owned);
     for (const id of savedIds) expect(owned).toContain(id);

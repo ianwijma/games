@@ -122,8 +122,9 @@ export interface SessionSnapshot<V, C> {
 
 export interface Session<A, V, C> {
   /** Opens a room and returns its invite code. */
-  create(options: { name: string }): Promise<string>;
-  join(code: string, options: { name: string }): Promise<void>;
+  create(options: { name: string; meta?: Json }): Promise<string>;
+  /** `meta` is the peer's `PeerInfo.meta` (the shell sends `{ device }`, 2B d123). */
+  join(code: string, options: { name: string; meta?: Json }): Promise<void>;
   /** Reclaims the seat stored for `code` (after a reload). */
   resume(code: string): Promise<void>;
   hasSeat(code: string): boolean;
@@ -1310,9 +1311,10 @@ export function createSessionCore<A, P, Slice, C>(
   };
 
   return {
-    async create({ name }) {
+    async create({ name, meta }) {
       const room = await client.create({
         name,
+        ...(meta !== undefined && { meta }),
         maxPeers: Math.min(driver.maxPeers(game), LIMITS.maxPeersPerRoom),
         // One opt-in, both modes: the relay binds the room to this seat and times the owner's wait.
         ...(optedIn && { fixedOwner: { waitMs: waitFor(game.defaultConfig, null) } }),
@@ -1321,10 +1323,10 @@ export function createSessionCore<A, P, Slice, C>(
       });
       return room.code;
     },
-    async join(code, { name }) {
+    async join(code, { name, meta }) {
       joining = true;
       try {
-        await client.join(code, { name });
+        await client.join(code, { name, ...(meta !== undefined && { meta }) });
       } finally {
         joining = false;
       }

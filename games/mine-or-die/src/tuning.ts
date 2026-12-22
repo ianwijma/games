@@ -82,6 +82,13 @@ export const TUNING = {
   buildReachTiles: 6,
   /** The world-full limit in bytes of the widest round (d143). The envelope test decides. */
   worldLimitBytes: 40_000,
+  /** Seats in a room (step 1 and 2B; 2C raises it). */
+  maxSeats: 4,
+  /** Picks for players waiting to be let in that State keeps (2B); the oldest goes first. */
+  picksMax: 4,
+  /** Longest device id (a UUID) and character name (32 characters, as a seat's). */
+  deviceMax: 36,
+  nameMax: 32,
   /** The most actions or the most hundredths of a tile counted in one minute (bounds the width). */
   actPerMinuteMax: 9999,
   walkPerMinuteMax: 53_499,

@@ -1,6 +1,7 @@
 /** Round set-up, the shared snapshot, the events guests apply, and own-movement prediction. */
 import type { Point, RealtimeSetup } from "@games/realtime";
 import { botsOf } from "./bots";
+import { applyAssign, applyPicks, applyWait, charId } from "./characters";
 import { cloneQueue } from "./craft";
 import { applyDay, emptySamples, fixedPrices, foldMinute, quotaOf, secondsLeft } from "./day";
 import { pruneChunk } from "./edit";
@@ -60,11 +61,23 @@ export function setupRound(ctx: RealtimeSetup<Config>): State {
     nextId: 1,
     votes: [],
     voters: players.length,
+    characters: {},
+    plays: {},
+    picks: {},
+    nextChar: 1,
   };
   players.forEach((p, seat) => {
     const at = spawnOf(side, seat);
     state.players[p.id] = { ...at, inv: emptyInventory(), job: null, craft: [] };
+    // Each seat plays a new character (d162); a room that continues a saved world says which
+    // saved one a seat plays (`config.picks`), and `saves.rejoin` puts it there. A seat with no
+    // pick is `fresh`: when a save is continued, `rejoin` gives it a real new id.
+    const pick = config.picks && Object.hasOwn(config.picks, p.id) ? config.picks[p.id] : undefined;
+    state.plays[p.id] = pick?.c
+      ? { c: pick.c, name: p.name, device: pick.device }
+      : { c: charId(seat + 1), name: p.name, device: pick?.device ?? "", fresh: true };
   });
+  state.nextChar = players.length + 1;
   return state;
 }
 
@@ -230,7 +243,16 @@ export function applyEventTo(state: State, event: Event): void {
       seatPlayer(state, event);
       return;
     case "left":
-      unseatPlayer(state, event.p);
+      unseatPlayer(state, event.p, event.ch);
+      return;
+    case "picks":
+      applyPicks(state, event.picks);
+      return;
+    case "assign":
+      applyAssign(state, event);
+      return;
+    case "wait":
+      applyWait(state, event.on);
       return;
     case "joinset":
       state.ownerWait = event.ownerWait;

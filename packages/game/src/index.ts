@@ -31,6 +31,7 @@ export {
   type LoadedSave,
   type LoadOptions,
   loadSave,
+  type RejoinContext,
   readMeta,
   SAVE_FORMAT,
   SAVE_KINDS,

@@ -181,6 +181,49 @@ export interface DaySamples {
   cur: Record<PlayerId, { act: number; walk: number }>;
 }
 
+/**
+ * A character (2B, d19, d20, d36, d123): what a world keeps of a player between rooms. A seat plays
+ * one; the character is stored here only while no seat plays it (items out of reach, d36). A
+ * played character lives in `players[seat]` and `plays[seat]`, and goes back here when its seat
+ * leaves. The save writes both kinds the same way (`saves.ts`).
+ */
+export interface Character {
+  /** "c" and 1 to 6 digits, made by `newCharacterId`. */
+  id: string;
+  name: string;
+  inv: Slot[];
+  /** Tile units. */
+  x: number;
+  y: number;
+  /** The device id (`PeerInfo.meta.device`) that last played it, "" when unknown. */
+  lastDevice: string;
+}
+
+/** Which character a seat plays now, and the device that plays it. */
+export interface Plays {
+  /** The character's id. */
+  c: string;
+  /** The character's name (the seat's name when it was made). */
+  name: string;
+  device: string;
+  /**
+   * Set by `setupRound` for a lobby seat that picked no saved character: when a room continues a
+   * saved world, `rejoin` gives such a seat a new character with a real id (the lobby's `c<seat>`
+   * could be an id the save already has). Never saved; a same-room recovery ignores it.
+   */
+  fresh?: true;
+}
+
+/**
+ * The owner's pick for a player who waits to be let in (the pick is the let-in, d140): `c` an
+ * unassigned character's id, or null for a new one. `playerJoined` takes it in the same step that
+ * seats the player.
+ */
+export interface Pick {
+  c: string | null;
+  device: string;
+}
+
 export interface State {
   /** The generator version this round was made with. */
   gen: number;
@@ -216,6 +259,19 @@ export interface State {
   votes: PlayerId[];
   /** How many seated players are connected now: the vote needs all of them. Set by the host each tick. */
   voters: number;
+  /** Characters no seat plays (2B): their items stay out of reach. Keyed by character id. */
+  characters: Record<string, Character>;
+  /** The character each seat plays (2B); every seat has one. */
+  plays: Record<PlayerId, Plays>;
+  /** The owner's picks for players who wait to be let in (2B); at most `TUNING.picksMax`. */
+  picks: Record<PlayerId, Pick>;
+  /** The number the next new character gets: its id is "c" and this. */
+  nextChar: number;
+  /**
+   * A world resumed from the entry screen (a new room) waits for the owner's "Go on" (2B): nothing
+   * moves until then. Set by `fromSave` for a day in progress, cleared by `goOn` and by `rejoin`.
+   */
+  waiting?: true;
   /** Cheat: ticks of the timed part per tick, 0 (paused), 1 to 10. Absent: 1. */
   rate?: number;
   /** Cheat: bot players, ids `bot-1` to `bot-8`. Absent: none. */
@@ -280,7 +336,16 @@ export type Action =
   /** Any player, phase "day", quota met: vote (or take the vote back) to end the day now. */
   | { type: "voteEndDay"; on: boolean }
   /** Owner, phase "over": the round ends. */
-  | { type: "finish" };
+  | { type: "finish" }
+  /**
+   * Owner (2B): the character a player who waits to be let in will play; `character` null is a new
+   * one. The owner's next "let in" admits with it. `device` is the joiner's device id (peer meta).
+   */
+  | { type: "pick"; player: PlayerId; character: string | null; device: string }
+  /** Owner (2B): a seated player plays another character (null: a new one); the old one is shelved. */
+  | { type: "assign"; player: PlayerId; character: string | null }
+  /** Owner (2B): a world resumed from the entry screen goes on. */
+  | { type: "goOn" };
 
 /** Lobby settings. All optional; the lobby `Settings` fills them in. */
 export interface Config {
@@ -296,6 +361,11 @@ export interface Config {
   dayMinutes?: number;
   /** Minutes the room waits for a gone owner: 1, 2, 5 or 10 (2A, d130). Default 2. */
   ownerWait?: number;
+  /**
+   * The owner's choice of character per lobby seat when the room starts from a saved world (2B):
+   * `c` an unassigned character's id, null a new one. Seats without a pick get a new character.
+   */
+  picks?: Record<PlayerId, Pick>;
 }
 
 /**
@@ -401,10 +471,47 @@ export type Event =
   | { t: "full"; player: PlayerId }
   /** Who voted to end the day early (the whole sorted list: at most four ids). */
   | { t: "votes"; votes: PlayerId[] }
-  /** A late joiner took a seat (2A): their record, so every copy has the same `seats` order. */
-  | { t: "join"; p: PlayerId; name: string; x: number; y: number; face: Face }
-  /** A seat left (2A): the figure is gone from `seats`; the record stays out of reach. */
-  | { t: "left"; p: PlayerId }
+  /**
+   * A player took a seat (2A): their record, so every copy has the same `seats` order. 2B: the
+   * character they play (`c`, its name `cn`, the device `dev`) and its items (`inv`, absent: none);
+   * an unassigned character leaves `characters`.
+   */
+  | {
+      t: "join";
+      p: PlayerId;
+      name: string;
+      x: number;
+      y: number;
+      face: Face;
+      c: string;
+      cn: string;
+      dev: string;
+      inv?: Slot[];
+    }
+  /**
+   * A seat left (2A): the figure is gone from `seats`. 2B: `ch` is the character it played, now
+   * unassigned (its items out of reach); every copy files it under `characters`.
+   */
+  | { t: "left"; p: PlayerId; ch?: Character }
+  /** The owner's picks changed (2B): the whole record. */
+  | { t: "picks"; picks: Record<PlayerId, Pick> }
+  /**
+   * A seat plays another character (2B): its pose and items, and the character it put down (`drop`,
+   * now unassigned). The taken character leaves `characters`.
+   */
+  | {
+      t: "assign";
+      p: PlayerId;
+      c: string;
+      cn: string;
+      dev: string;
+      x: number;
+      y: number;
+      inv: Slot[];
+      drop?: Character;
+    }
+  /** The waiting slip came down or went up (2B). */
+  | { t: "wait"; on: boolean }
   /** The owner's join settings changed (2A, d130). */
   | { t: "joinset"; ownerWait: number }
   | { t: "inv"; p: PlayerId; inv: Slot[] }

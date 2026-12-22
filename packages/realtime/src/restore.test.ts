@@ -13,6 +13,7 @@ import {
   recordCommits,
   recordDown,
   refuseSeats,
+  rejoinModes,
   type SaveTable,
   takeEnvelope,
   WAIT_MS,
@@ -21,6 +22,7 @@ import {
 afterEach(() => {
   refuseSeats.clear();
   failRejoin.on = false;
+  rejoinModes.length = 0;
 });
 
 const snap = (t: SaveTable, i: number) => t.sessions[i]?.getSnapshot();
@@ -71,6 +73,7 @@ describe("same-room recovery: the owner's page reloads", () => {
     load.settle(save(env));
     await t.advance(400);
     expect(load.calls).toBe(1);
+    expect(rejoinModes).toEqual(["recover"]);
     // The run started from `R`: the draws are the save's, then new ones.
     expect(host(t).game.draws.slice(0, cap.tick)).toEqual(cap.state.draws);
     expect(host(t).tick).toBeGreaterThanOrEqual(cap.tick);

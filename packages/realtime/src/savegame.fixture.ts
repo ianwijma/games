@@ -33,6 +33,8 @@ export const WAIT_MS = 20_000;
 export const refuseSeats = new Set<string>();
 /** Makes `rejoin` throw: an install that fails. */
 export const failRejoin = { on: false };
+/** The `mode` of every `rejoin` call, in order. Cleared by the tests. */
+export const rejoinModes: string[] = [];
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
@@ -137,7 +139,8 @@ export const saveGame = defineRealtimeGame<
       money: s.total,
       players: Object.keys(s.owned).map((id) => ({ id, name: id })),
     }),
-    rejoin(saved, current) {
+    rejoin(saved, current, ctx) {
+      rejoinModes.push(ctx.mode);
       if (failRejoin.on) throw new Error("rejoin failed");
       const seated = Object.keys(current.owned).filter((id) => !current.gone.includes(id));
       const refused = seated.filter((id) => refuseSeats.has(id));

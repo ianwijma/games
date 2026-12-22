@@ -102,6 +102,16 @@ export interface SaveContext {
   generatorVersion?: number;
 }
 
+/** What `rejoin` learns: the save context plus why it runs. */
+export interface RejoinContext extends SaveContext {
+  /**
+   * "recover": same-room recovery (Install step 2): `current` is the room's checkpoint, with seats
+   * and characters as the room has them now. "continue": a world opened from the entry screen or an
+   * import into a new room: `current` is the fresh setup state of that room.
+   */
+  mode: "recover" | "continue";
+}
+
 /**
  * A definition's opt-in to saves. `State` is the game's own state (for a real-time game the state
  * of step 1). Every hook is pure and deterministic.
@@ -123,10 +133,12 @@ export interface GameSaves<State> {
    */
   migrate?(data: Json, fromVersion: number): Json;
   /**
-   * Same-room recovery: maps the room's current seats (`current`, from the checkpoint) onto the
-   * saved world. `refused` lists seats it could not seat; the runtime leaves them out of the round.
+   * Maps the room's current seats (`current`) onto the saved world; `ctx.mode` says whether this is
+   * same-room recovery (`current` from the checkpoint) or a Continue into a new room (`current` is
+   * the fresh setup state). `refused` lists seats it could not seat; the runtime leaves them out of
+   * the round.
    */
-  rejoin?(saved: State, current: State, ctx: SaveContext): { state: State; refused: PlayerId[] };
+  rejoin?(saved: State, current: State, ctx: RejoinContext): { state: State; refused: PlayerId[] };
   /**
    * Checks `kept` (the owner page's host store) against the state's recomputed `meta`. Absent: a
    * save with a non-empty `kept` is refused.

@@ -212,6 +212,6 @@ describe("lobby settings: the rest", () => {
     expect(mineOrDie.ownerTheme?.border).toBe(CHAT_THEME.border);
     expect(mineOrDie.definition.owner).toBe("fixed");
     expect(mineOrDie.definition.lateJoin).toBe(true);
-    expect(mineOrDie.definition.version).toBe(14);
+    expect(mineOrDie.definition.version).toBe(15);
   });
 });

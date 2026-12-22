@@ -37,6 +37,11 @@ export const M = {
   full: "The world is full for this version.",
   notAWait: "That is not an owner wait.",
   runOver: "This run is over.",
+  waiting: "Waiting for the owner to go on.",
+  charTaken: "That character is taken.",
+  notAPlayer: "That is not a player.",
+  notACharacter: "That is not a character.",
+  alreadySeated: "That player is already in.",
 } as const;
 
 /** What the runtime says when a rule threw something that is not a `GameError`. */
