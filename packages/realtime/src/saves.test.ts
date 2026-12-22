@@ -263,6 +263,47 @@ describe("handle.capture", () => {
     expect(t.hostGame()).toBeNull(); // now it ended
   });
 
+  it("timeoutMs: a capture that may take longer waits for a slow worker instead of giving up after 1 s", async () => {
+    const t = await makeTable({ current: {} });
+    await t.start();
+    await t.ticks(20);
+    t.freezeSimulation(0);
+    const asked = t.sessions[0]?.capture({
+      pause: false,
+      kind: "background",
+      timeoutMs: 3_000,
+    }) as Promise<RealtimeCapture<SaveState> | null>;
+    await t.advance(2_000); // past the default 1 s
+    await t.wakeSimulation(0);
+    const cap = await t.run(asked);
+    expect(cap, "answered after 2 s, inside its own limit").not.toBeNull();
+    expect(cap?.kind).toBe("background");
+  });
+
+  it("onLate: a capture that timed out and is answered anyway is handed over once, late, and nowhere else", async () => {
+    const t = await makeTable({ current: {} });
+    await t.start();
+    await t.ticks(20);
+    const late: RealtimeCapture<SaveState>[] = [];
+    t.freezeSimulation(0);
+    const asked = t.sessions[0]?.capture({
+      pause: false,
+      kind: "leave",
+      onLate: (c) => late.push(c as RealtimeCapture<SaveState>),
+    }) as Promise<RealtimeCapture<SaveState> | null>;
+    await t.advance(1_200);
+    expect(await t.run(asked), "the request itself timed out").toBeNull();
+    expect(late).toEqual([]);
+    await t.wakeSimulation(0);
+    await t.advance(500);
+    expect(late).toHaveLength(1);
+    expect(late[0]?.kind).toBe("leave");
+    expect(late[0]?.tick).toBeGreaterThan(0);
+    // Asked again later: the late one is not handed over a second time.
+    await t.run(t.sessions[0]?.capture({ pause: false }) as Promise<unknown>);
+    expect(late).toHaveLength(1);
+  });
+
   it("a worker that never answers: null after 1 s, and a paused worker is resumed", async () => {
     const t = await makeTable({ current: {} });
     await t.start();

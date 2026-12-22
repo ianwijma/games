@@ -511,6 +511,16 @@ buildings and 1,607 items: 0.9, 2.5, 1.8, 2.5, 2.3 (worst case there about 5 s).
 `pagehide` or `beforeunload` was tried and left out: in 20 reloads the page was gone (within about
 150 ms) before the worker answered.
 
+**A slow device.** A capture nobody waits for (a recovery copy, the 5-minute autosave, the retried
+first save of a new world) may take up to 15 s (`BACKGROUND_CAPTURE_TIMEOUT_MS`), one at a time,
+so on a device where every capture takes over a second (a huge world on a slow phone) saves still
+land, and their blocking time still sets the interval. A capture someone waits for (Leave, Back to
+lobby, the move, the page going to the background) keeps the 1 s limit and the save error sheet;
+an answer that comes later while that sheet is open is written and the step goes on, as a Retry
+that worked. When nothing reached the device for 3 minutes of play anyway, the owner sees a slip
+("This world was not saved for a few minutes. This device may be too slow for it."); the next
+write that lands takes it away. A world at rest (nothing played) needs no write and shows none.
+
 ## Not built yet (tracked here so it is not forgotten)
 
 - Server-side authority and matchmaking

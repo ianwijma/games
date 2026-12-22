@@ -2299,6 +2299,11 @@ export function createRealtimeSession<
       opts: { pause: boolean; kind: SaveKind; ended: boolean },
       detached: boolean,
       store?: Map<string, Json>,
+      wait: {
+        timeoutMs?: number;
+        /** The request timed out, then the worker answered: that capture, once. */
+        onLate?: (capture: RealtimeCapture<State>) => void;
+      } = {},
     ): Promise<RealtimeCapture<State> | null> =>
       new Promise((resolve) => {
         const id = ++captureCounter;
@@ -2341,17 +2346,31 @@ export function createRealtimeSession<
             // tick. A run the session no longer listens to cannot do it itself.
             if (detached || target.stopped) (store ?? kept).set(message.key, message.value);
           } else if (message.t === "captured" && message.id === id) {
-            let capture: RealtimeCapture<State> | null = null;
-            try {
-              capture = buildCapture(message.state as Round, opts, store, message.save);
-              if (message.block !== undefined) capture.blockMs = message.block;
-            } catch (error) {
-              console.error("realtime: the capture could not be built", error);
-            }
-            finish(capture);
+            finish(built(message));
           } else if (message.t === "error" && (detached || target.stopped)) finish(null);
         });
-        timer = clock.setTimer(() => finish(null), CAPTURE_TIMEOUT_MS);
+        const built = (message: Extract<SimToPage, { t: "captured" }>) => {
+          try {
+            const capture = buildCapture(message.state as Round, opts, store, message.save);
+            if (message.block !== undefined) capture.blockMs = message.block;
+            return capture;
+          } catch (error) {
+            console.error("realtime: the capture could not be built", error);
+            return null;
+          }
+        };
+        timer = clock.setTimer(() => {
+          finish(null);
+          const onLate = wait.onLate;
+          if (!onLate) return;
+          // The worker may still answer: that answer goes to `onLate`, once, and nowhere else.
+          const lateOff = target.port.listen((message) => {
+            if (message.t !== "captured" || message.id !== id) return;
+            lateOff();
+            const capture = built(message);
+            if (capture) onLate(capture);
+          });
+        }, wait.timeoutMs ?? CAPTURE_TIMEOUT_MS);
         target.port.post({ t: "capture", id, pause: opts.pause });
       });
 
@@ -2386,10 +2405,21 @@ export function createRealtimeSession<
       // A retained world answers a disk capture in every state (held: the held tick).
       if (!saveGame || !r || (!worldDef && !runValid(r))) return Promise.resolve(null);
       const stamp = takeStamp();
+      const onLate = given.onLate;
       return requestCapture(
         r,
         { pause: given.pause ?? true, kind: given.kind ?? "leave", ended: given.ended ?? false },
         false,
+        undefined,
+        {
+          ...(given.timeoutMs !== undefined && { timeoutMs: given.timeoutMs }),
+          ...(onLate && {
+            onLate: (late: RealtimeCapture<State>) => {
+              if (given.recovery !== true) noteCapture(late);
+              onLate(stamped(late, stamp) as RealtimeCapture);
+            },
+          }),
+        },
       ).then((result) => {
         if (result && given.recovery !== true) noteCapture(result);
         if (result && (given.pause ?? true) && run === r) capturePaused = r;

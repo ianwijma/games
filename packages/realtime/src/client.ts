@@ -230,6 +230,17 @@ export interface CaptureOptions {
    * save. Use it with `pause: false`.
    */
   recovery?: boolean;
+  /**
+   * 2C, opt-in: how long to wait for the worker's answer, ms (default `CAPTURE_TIMEOUT_MS`, 1 s).
+   * A capture nobody waits for (a recovery copy, an autosave) may wait longer on a slow device.
+   */
+  timeoutMs?: number;
+  /**
+   * 2C, opt-in: the request timed out (it resolved null), but the worker answered after all. The
+   * capture of that answer is handed here, once, and nowhere else. It is a true picture of its own
+   * tick, stamped at the request; whether it may still be written is the caller's to decide.
+   */
+  onLate?(capture: RealtimeCapture): void;
 }
 
 /**

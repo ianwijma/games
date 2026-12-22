@@ -254,7 +254,10 @@ describe("Leave and Back to lobby (Final capture)", () => {
     expect(order).toEqual(["proceed row=leave"]);
     expect(session.fence).toHaveBeenCalledTimes(1);
     expect(session.fenceHandle.release).toHaveBeenCalledTimes(1);
-    expect(session.calls).toEqual([{ pause: true, kind: "leave", ended: false }]);
+    // A person waits: the default 1 s, and a late answer is still taken while the sheet is open.
+    expect(session.calls).toEqual([
+      { pause: true, kind: "leave", ended: false, onLate: expect.any(Function) },
+    ]);
   });
 
   test("two taps: one capture, one write, one leave", async () => {
@@ -529,7 +532,12 @@ describe("the move (steps 1 to 3)", () => {
     );
     expect(result).toBe("done");
     expect(rowAtProceed).toBe("release");
-    expect(session.calls[0]).toEqual({ pause: true, kind: "release", ended: false });
+    expect(session.calls[0]).toEqual({
+      pause: true,
+      kind: "release",
+      ended: false,
+      onLate: expect.any(Function),
+    });
   });
 
   test("a day end during the wait is waited for too", async () => {
