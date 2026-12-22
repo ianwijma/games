@@ -1,0 +1,69 @@
+# First sketch of the phone view. Row 157 changed it: menu top left, eye top right, preset and
+# share under a button in the middle.
+1240x940
+style clean
+h 20 14 On your phone (same for A, B and C) .22
+
+# 1: the whole map
+t 20 60 1. Open the link .b
+b 20 88 390 900 .r24
+b 36 104 374 884 .o
+o 50 190 170 310 .f
+o 110 330 310 600 .f
+o 230 620 360 750 .f
+l 128 306 170 344
+l 262 584 280 624
+t 195 455 Hub
+b 48 116 200 152
+t 60 126 60 fps | 3.1 s .13
+btn 246 116 362 152 Share link .s
+btn 48 824 190 872 Settings .s
+btn 202 824 362 872 Regenerate
+
+# 2: pinch in to the street
+t 435 60 2. Pinch to the street .b
+b 435 88 805 900 .r24
+b 451 104 789 884 .o
+b 451 168 600 380 .f
+b 660 168 789 380 .f
+b 451 500 600 800 .f
+b 660 500 789 800 .f
+l 630 168 630 800 .d
+l 451 440 789 440 .d
+t 525 235 Shop .c
+t 725 235 Bank .c
+b 612 300 624 326
+b 700 446 726 458
+o 606 470 616 480
+o 646 520 656 530
+b 463 116 615 152
+t 475 126 58 fps .13
+btn 463 824 605 872 Settings .s
+btn 617 824 777 872 Whole map .s
+
+# 3: settings sheet
+t 850 60 3. Change a setting .b
+b 850 88 1220 900 .r24
+b 866 104 1204 884 .o
+o 884 130 984 230 .f
+o 980 200 1160 430 .f
+l 966 214 1010 244
+t 1055 306 Hub
+b 866 470 1204 884
+t 882 486 Settings .b
+seg 882 512 1188 548 *Map | Look | Life | Stats
+t 882 572 Islands .b
+t 1168 572 - .b
+t 882 606 Island count .13
+slider 990 604 1106 624 .p40
+in 1118 598 1188 630 4 .r6
+t 882 648 Hub size (km) .13
+slider 990 646 1106 666 .p60
+in 1118 640 1188 672 6 .r6
+l 882 688 1188 688
+t 882 704 Roads .b
+t 1168 704 + .b
+l 882 732 1188 732
+t 882 748 Street props .b
+t 1168 748 + .b
+btn 882 824 1188 872 Regenerate

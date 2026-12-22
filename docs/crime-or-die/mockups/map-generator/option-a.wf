@@ -1,0 +1,77 @@
+# Option A: one panel on the left, tabs inside it
+1440x960
+style clean
+h 20 14 Question 1 of 2 - A: One panel on the left .22
+
+# top bar
+b 0 56 1440 112
+t 20 76 Crime or Die map .b
+sel 200 66 400 102 Preset: Dusk City
+btn 1180 66 1296 102 Save image .s
+btn 1308 66 1420 102 Share link
+
+# left panel
+b 0 112 360 960
+seg 16 128 344 164 *Map | Look | Life | Stats
+in 16 180 224 216 Seed: dusk-4821
+btn 236 180 344 216 New seed .s
+
+t 16 240 Islands .b
+t 320 240 - .b
+t 16 272 Island count .13
+slider 150 270 270 290 .p40
+in 284 264 344 296 4 .r6
+t 16 312 Hub size (km) .13
+slider 150 310 270 330 .p60
+in 284 304 344 336 6 .r6
+t 16 352 Water between .13
+slider 150 350 270 370 .p30
+in 284 344 344 376 1.1 .r6
+l 16 392 344 392
+t 16 408 Roads .b
+t 320 408 - .b
+t 16 440 Main road plan .13
+sel 150 432 344 464 Loop and spokes
+t 16 480 Block length .13
+slider 150 478 270 498 .p50
+in 284 472 344 504 150 .r6
+l 16 520 344 520
+t 16 536 Street props .b
+t 320 536 - .b
+t 16 568 Fire hydrants .13
+slider 150 566 250 586 .p95
+in 260 560 344 592 1000000 .r6
+t 16 608 Street lamps .13
+slider 150 606 250 626 .p35
+in 260 600 344 632 40000 .r6
+l 16 648 344 648
+t 16 664 Coast and hills .b
+t 320 664 + .b
+l 16 692 344 692
+t 16 708 Zones .b
+t 320 708 + .b
+l 16 736 344 736
+t 16 752 Buildings .b
+t 320 752 + .b
+l 16 780 344 780
+t 16 796 Transit and places .b
+t 320 796 + .b
+btn 16 892 344 940 Regenerate
+
+# map
+b 360 112 1440 960 .o
+o 420 220 700 480 .f
+o 700 280 1120 760 .f
+o 1090 600 1380 860 .f
+o 1160 200 1360 380 .f
+l 680 400 730 450
+l 1080 640 1130 670
+l 1100 400 1180 340
+t 520 340 Island
+t 890 510 Hub
+t 1210 720 Island
+t 1235 280 Island
+btn 1380 128 1424 172 + .s
+btn 1380 180 1424 224 - .s
+b 376 904 900 944
+t 392 916 60 fps | 41,200 buildings | made in 3.1 s .13

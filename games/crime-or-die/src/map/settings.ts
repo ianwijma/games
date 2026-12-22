@@ -1,0 +1,306 @@
+/**
+ * Every setting of the map, once. The panels, the link, "Surprise me" and the generator all read
+ * this list, so a new setting is one new entry here plus the code that uses it.
+ */
+
+export type Value = number | string | boolean;
+export type Settings = Record<string, Value>;
+
+interface Base {
+  /** Also its name in the link, so it is written out in full. */
+  name: string;
+  label: string;
+  group: string;
+  hint?: string;
+}
+export interface NumberSetting extends Base {
+  kind: "number";
+  value: number;
+  /** What the slider covers: the range that gives a normal city. */
+  low: number;
+  high: number;
+  /** What the number box accepts: as wild as the generator can take. */
+  min: number;
+  max: number;
+  step: number;
+  unit?: string;
+  /** The slider moves in ever bigger steps. For amounts from a few to very many. */
+  curve?: boolean;
+}
+export interface ChoiceSetting extends Base {
+  kind: "choice";
+  value: string;
+  options: { value: string; label: string }[];
+}
+export interface ToggleSetting extends Base {
+  kind: "toggle";
+  value: boolean;
+}
+export interface TextSetting extends Base {
+  kind: "text";
+  value: string;
+}
+export type Setting = NumberSetting | ChoiceSetting | ToggleSetting | TextSetting;
+
+/** The zones, in the order of the zone numbers the map stores. */
+export const ZONES = [
+  "downtown",
+  "waterfront",
+  "rich-side",
+  "poor-side",
+  "suburbs",
+  "industry",
+  "leisure-coast",
+  "countryside",
+  "parks",
+] as const;
+export type ZoneName = (typeof ZONES)[number];
+export const PARKS = 8;
+export const SUBURBS = 4;
+
+export const ZONE_LABELS: Record<ZoneName, string> = {
+  downtown: "Downtown",
+  waterfront: "Old waterfront",
+  "rich-side": "Rich side",
+  "poor-side": "Poor side",
+  suburbs: "Suburbs",
+  industry: "Industry and port",
+  "leisure-coast": "Leisure coast",
+  countryside: "Countryside",
+  parks: "Parks",
+};
+
+type Extra = Partial<Pick<NumberSetting, "unit" | "hint" | "curve">>;
+
+function num(
+  group: string,
+  name: string,
+  label: string,
+  value: number,
+  [low, high]: [number, number],
+  [min, max]: [number, number],
+  step: number,
+  extra: Extra = {},
+): NumberSetting {
+  return { kind: "number", group, name, label, value, low, high, min, max, step, ...extra };
+}
+
+/** Starting values per zone, from docs/crime-or-die/map.md section 1. */
+const ZONE_START: Record<ZoneName, number[]> = {
+  // share, floors min, floors max, block depth, block length, lot width, lot depth, cover, setback, alleys, empty
+  downtown: [6, 10, 60, 112, 155, 56, 52, 92, 0, 70, 3],
+  waterfront: [4, 3, 8, 110, 130, 46, 52, 75, 0, 70, 5],
+  "rich-side": [10, 4, 10, 112, 185, 52, 52, 55, 4, 50, 3],
+  "poor-side": [12, 3, 6, 110, 150, 44, 52, 66, 0, 75, 4],
+  suburbs: [0, 1, 2, 112, 230, 40, 52, 26, 9, 30, 4],
+  industry: [14, 1, 3, 250, 320, 120, 118, 55, 8, 0, 10],
+  "leisure-coast": [7, 2, 8, 110, 170, 58, 52, 55, 3, 60, 5],
+  countryside: [7, 1, 2, 330, 420, 150, 150, 6, 24, 0, 45],
+  parks: [8, 0, 0, 380, 420, 0, 0, 0, 0, 0, 0],
+};
+
+function zoneSettings(zone: ZoneName): Setting[] {
+  const v = ZONE_START[zone];
+  const at = (i: number) => v[i] as number;
+  const g = ZONE_LABELS[zone];
+  const out: Setting[] = [];
+  if (zone !== "suburbs") {
+    out.push(
+      num(g, `${zone}-share`, "Share of the land", at(0), [0, 40], [0, 100], 1, { unit: "%" }),
+    );
+  }
+  out.push(
+    num(g, `${zone}-block-depth`, "Block depth", at(3), [60, 400], [20, 5000], 1, { unit: "m" }),
+    num(g, `${zone}-block-length`, "Block length", at(4), [60, 500], [20, 5000], 1, { unit: "m" }),
+  );
+  if (zone === "parks") return out;
+  return out.concat(
+    num(g, `${zone}-floors-min`, "Lowest building", at(1), [1, 40], [1, 1000], 1, {
+      unit: "floors",
+    }),
+    num(g, `${zone}-floors-max`, "Highest building", at(2), [1, 100], [1, 1000], 1, {
+      unit: "floors",
+    }),
+    num(g, `${zone}-lot-width`, "Lot width", at(5), [15, 200], [6, 2000], 1, { unit: "m" }),
+    num(g, `${zone}-lot-depth`, "Lot depth", at(6), [15, 200], [6, 2000], 1, { unit: "m" }),
+    num(g, `${zone}-building-cover`, "Lot covered by building", at(7), [5, 100], [1, 100], 1, {
+      unit: "%",
+    }),
+    num(g, `${zone}-front-garden`, "Building set back", at(8), [0, 30], [0, 500], 1, { unit: "m" }),
+    num(g, `${zone}-alleys`, "Blocks with an alley", at(9), [0, 100], [0, 100], 1, { unit: "%" }),
+    num(g, `${zone}-empty-lots`, "Empty lots", at(10), [0, 60], [0, 100], 1, { unit: "%" }),
+  );
+}
+
+const many = (
+  name: string,
+  label: string,
+  value: number,
+  high: number,
+  group = "Street things",
+): Setting =>
+  num(group, name, label, value, [0, high], [0, 100_000_000], 1, {
+    curve: true,
+    hint: "On the whole map",
+  });
+
+/** Everything that decides what the map IS. Changing one of these needs Regenerate. */
+export const MAP_SETTINGS: Setting[] = [
+  { kind: "text", group: "Islands", name: "seed", label: "Seed", value: "dusk-4821" },
+  num("Islands", "island-count", "Islands", 3, [1, 12], [1, 400], 1),
+  num("Islands", "hub-size", "Main island", 5.5, [1, 10], [0.4, 60], 0.1, { unit: "km" }),
+  num("Islands", "island-size-min", "Other islands, smallest", 3.5, [0.5, 8], [0.3, 60], 0.1, {
+    unit: "km",
+  }),
+  num("Islands", "island-size-max", "Other islands, biggest", 4.6, [0.5, 8], [0.3, 60], 0.1, {
+    unit: "km",
+  }),
+  num("Islands", "water-between", "Water between islands", 1000, [100, 3000], [20, 50_000], 10, {
+    unit: "m",
+  }),
+  num("Islands", "bridges-per-link", "Bridges to each island", 2, [0, 5], [0, 16], 1),
+  num("Islands", "bridge-width", "Bridge width", 24, [8, 60], [4, 300], 1, { unit: "m" }),
+
+  num("Coast", "coast-stretch", "Stretched", 25, [0, 60], [0, 85], 1, { unit: "%" }),
+  num("Coast", "coast-lobes", "Bulges", 4, [2, 9], [2, 60], 1),
+  num("Coast", "coast-lobe-size", "Bulge size", 14, [0, 40], [0, 90], 1, { unit: "%" }),
+  num("Coast", "coast-roughness", "Rough edge", 4, [0, 20], [0, 60], 1, { unit: "%" }),
+  num("Coast", "harbour-depth", "Harbour bay, how deep", 22, [0, 50], [0, 80], 1, { unit: "%" }),
+  num("Coast", "harbour-width", "Harbour bay, how wide", 16, [4, 60], [1, 180], 1, { unit: "°" }),
+  num("Coast", "beach-width", "Beach and quay", 90, [10, 300], [0, 3000], 5, { unit: "m" }),
+
+  {
+    kind: "choice",
+    group: "Main roads",
+    name: "main-road-plan",
+    label: "Main road plan",
+    value: "mixed",
+    options: [
+      { value: "mixed", label: "A different one per island" },
+      { value: "loop-and-spokes", label: "Loop and spokes" },
+      { value: "shore-ring", label: "Shore ring" },
+      { value: "cross", label: "Cross" },
+      { value: "none", label: "No plan, streets only" },
+    ],
+  },
+  num("Main roads", "spokes", "Roads out of the centre", 5, [2, 12], [2, 90], 1),
+  num("Main roads", "loop-size", "Loop size", 30, [10, 60], [3, 92], 1, { unit: "%" }),
+  num("Main roads", "big-block-size", "Big blocks between main roads", 520, [200, 1200], [60, 9000], 10, {
+    unit: "m",
+  }),
+  num("Main roads", "road-angle", "Crooked main roads", 7, [0, 30], [0, 45], 1, { unit: "°" }),
+  num("Main roads", "road-bend", "Curves", 90, [0, 250], [0, 4000], 5, { unit: "m" }),
+  num("Main roads", "road-bend-length", "Length of a curve", 900, [300, 3000], [50, 40_000], 50, {
+    unit: "m",
+  }),
+  num("Main roads", "highway-width", "Highway width", 24, [12, 60], [4, 400], 1, { unit: "m" }),
+  num("Main roads", "boulevard-width", "Boulevard width", 28, [10, 60], [4, 400], 1, { unit: "m" }),
+  num("Main roads", "avenue-width", "Avenue width", 18, [8, 40], [4, 400], 1, { unit: "m" }),
+
+  num("Streets", "street-width", "Street width", 11, [5, 30], [2, 200], 1, { unit: "m" }),
+  num("Streets", "pavement-width", "Pavement width", 3, [1, 12], [0, 100], 0.5, { unit: "m" }),
+  num("Streets", "street-order", "Streets line up", 55, [0, 100], [0, 100], 1, {
+    unit: "%",
+    hint: "100% is a strict grid inside each big block",
+  }),
+  num("Streets", "alley-width", "Alley width", 3, [1, 10], [0.5, 60], 0.5, { unit: "m" }),
+  num("Streets", "pocket-parks", "Blocks that are a small park", 3, [0, 30], [0, 100], 1, {
+    unit: "%",
+  }),
+
+  num("Buildings", "small-island-height", "Tall buildings on other islands", 55, [5, 150], [1, 1000], 1, {
+    unit: "%",
+    hint: "Compared with the main island",
+  }),
+  num("Buildings", "skyline", "Tallest in the middle", 75, [0, 100], [0, 100], 1, { unit: "%" }),
+
+  ...ZONES.flatMap(zoneSettings),
+
+  many("street-lamps", "Street lamps", 40_000, 400_000),
+  many("fire-hydrants", "Fire hydrants", 8_000, 1_000_000),
+  many("bins", "Bins", 15_000, 200_000),
+  many("benches", "Benches", 6_000, 100_000),
+  many("street-trees", "Street trees", 25_000, 300_000),
+  many("parked-cars", "Parked cars", 30_000, 300_000),
+  many("people", "People", 25_000, 300_000),
+  many("park-trees", "Trees in parks and countryside", 60_000, 500_000, "Green"),
+  many("park-bushes", "Bushes in parks and countryside", 40_000, 500_000, "Green"),
+  many("garden-trees", "Trees in gardens", 25_000, 300_000, "Green"),
+  many("garden-bushes", "Bushes in gardens", 30_000, 300_000, "Green"),
+
+  ...(
+    [
+      ["islands", "Islands and coast"],
+      ["roads", "Main roads"],
+      ["zones", "Zones"],
+      ["streets", "Streets"],
+      ["buildings", "Lots and buildings"],
+      ["things", "Street things and green"],
+    ] as const
+  ).map(([step, label]) =>
+    num("Reroll one step", `reroll-${step}`, label, 0, [0, 50], [0, 1_000_000], 1, {
+      hint: "Another number gives this step a new try. The other steps keep their dice",
+    }),
+  ),
+];
+
+/** Everything that decides how you LOOK at the map. Applies at once. */
+export const LOOK_SETTINGS: Setting[] = [
+  { kind: "toggle", group: "Show", name: "show-buildings", label: "Buildings", value: true },
+  { kind: "toggle", group: "Show", name: "show-things", label: "Street things", value: true },
+  { kind: "toggle", group: "Show", name: "show-shadows", label: "Shadows", value: true },
+  { kind: "toggle", group: "Show", name: "show-markings", label: "Road lines", value: true },
+  { kind: "toggle", group: "Show", name: "show-names", label: "Names", value: true },
+  { kind: "toggle", group: "Show", name: "show-zones", label: "Zone colours", value: false },
+  num("Light", "time-of-day", "Time of day", 19.5, [0, 24], [0, 24], 0.25, { unit: "h" }),
+  num("Light", "lamp-glow", "Lamp glow", 70, [0, 100], [0, 400], 1, { unit: "%" }),
+  num("Light", "lit-windows", "Lit windows", 38, [0, 100], [0, 100], 1, { unit: "%" }),
+  num("Light", "brightness", "Brightness", 100, [40, 200], [5, 800], 1, { unit: "%" }),
+  num("Camera", "building-lean", "Buildings lean out", 45, [0, 100], [0, 100], 1, { unit: "%" }),
+  num("Camera", "building-height", "Stretch buildings", 100, [0, 200], [0, 2000], 1, { unit: "%" }),
+  num("Camera", "pixel-size", "Pixel size up close", 2, [0.5, 6], [0.25, 40], 0.5, { unit: "px" }),
+  num("Camera", "detail-distance", "See small things from", 700, [100, 2000], [0, 12_000], 50, {
+    unit: "m",
+    hint: "Higher shows cars and trees from further away, and is slower",
+  }),
+];
+
+/** Where you look. In the link too, so a shared link opens on the same spot. */
+export const VIEW_SETTINGS: Setting[] = [
+  num("View", "view-x", "View x", 0, [-1e4, 1e4], [-1e7, 1e7], 1),
+  num("View", "view-y", "View y", 0, [-1e4, 1e4], [-1e7, 1e7], 1),
+  num("View", "view-height", "View height", 0, [0, 2e4], [0, 1e7], 1, {
+    hint: "Metres from the top to the bottom of the screen. 0 shows the whole map",
+  }),
+];
+
+export const ALL_SETTINGS: Setting[] = [...MAP_SETTINGS, ...LOOK_SETTINGS, ...VIEW_SETTINGS];
+
+const BY_NAME = new Map(ALL_SETTINGS.map((s) => [s.name, s]));
+export const findSetting = (name: string): Setting | undefined => BY_NAME.get(name);
+
+export const defaults = (): Settings =>
+  Object.fromEntries(ALL_SETTINGS.map((s) => [s.name, s.value]));
+
+/** A value a setting can hold, or its default when `raw` makes no sense. Text comes from a link. */
+export function tidy(setting: Setting, raw: unknown): Value {
+  switch (setting.kind) {
+    case "number": {
+      const n = typeof raw === "string" && raw.trim() === "" ? Number.NaN : Number(raw);
+      return Number.isFinite(n) ? Math.min(setting.max, Math.max(setting.min, n)) : setting.value;
+    }
+    case "toggle":
+      return raw === true || raw === "yes" ? true : raw === false || raw === "no" ? false : setting.value;
+    case "choice":
+      return setting.options.some((o) => o.value === raw) ? (raw as string) : setting.value;
+    case "text":
+      return typeof raw === "string" && raw.trim() !== "" ? raw.trim().slice(0, 60) : setting.value;
+  }
+}
+
+/** Reads a number setting. A wrong name is a bug in the generator, so it throws. */
+export function numberOf(settings: Settings, name: string): number {
+  const v = settings[name];
+  if (typeof v !== "number") throw new Error(`No number setting called ${name}`);
+  return v;
+}

@@ -1,0 +1,293 @@
+import { describe, expect, test } from "vitest";
+import { makeCity } from "./generate";
+import { fromQuery, toQuery } from "./link";
+import { pavementOf, polyAt } from "./lots";
+import { atan2, cos, sin } from "./num";
+import { area, holds, inset } from "./poly";
+import { PRESETS } from "./presets";
+import {
+  ALL_SETTINGS,
+  defaults,
+  MAP_SETTINGS,
+  type NumberSetting,
+  type Settings,
+  ZONES,
+} from "./settings";
+import { measure, THINGS, thingsOnBlock, thingsOnLot } from "./things";
+import { BUILDING, BUILDING_STRIDE, type City, type Island } from "./types";
+
+declare global {
+  interface ImportMeta {
+    /** Filled in by the test runner (Vite). */
+    glob: (files: string[], options: object) => Record<string, string>;
+  }
+}
+
+const withSettings = (s: Settings): Settings => ({ ...defaults(), ...s });
+const small = withSettings({ "island-count": 2, "hub-size": 2, "island-size-max": 1.5, "island-size-min": 1 });
+
+/** How many buildings stick out of the lot they stand on. */
+function strays(city: City): number {
+  let bad = 0;
+  for (const island of city.islands) {
+    const lands = Array.from({ length: island.lots.kind.length }, (_, i) => polyAt(island.lots, i));
+    island.lotBuilding.forEach((b, lot) => {
+      if (b < 0) return;
+      const at = (k: number) => island.buildings[b * BUILDING_STRIDE + k] as number;
+      const p = lands[lot] as ReturnType<typeof polyAt>;
+      for (const [sx, sy] of [
+        [-1, -1],
+        [1, -1],
+        [1, 1],
+        [-1, 1],
+      ] as const) {
+        const u = (sx * at(BUILDING.width)) / 2;
+        const v = (sy * at(BUILDING.depth)) / 2;
+        const x = at(BUILDING.x) + u * at(BUILDING.ux) - v * at(BUILDING.uy);
+        const y = at(BUILDING.y) + u * at(BUILDING.uy) + v * at(BUILDING.ux);
+        // Lots can have dents, so: inside the outline, or within half a metre of it.
+        let inside = false;
+        let near = Infinity;
+        for (let i = 0, j = p.x.length - 1; i < p.x.length; j = i++) {
+          const [ax, ay] = [p.x[j] as number, p.y[j] as number];
+          const [bx, by] = [p.x[i] as number, p.y[i] as number];
+          if (ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) inside = !inside;
+          const len = (bx - ax) ** 2 + (by - ay) ** 2;
+          const t = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / len));
+          near = Math.min(near, Math.hypot(ax + (bx - ax) * t - x, ay + (by - ay) * t - y));
+        }
+        if (!inside && near > 0.5) {
+          bad++;
+          return;
+        }
+      }
+    });
+  }
+  return bad;
+}
+
+describe("numbers", () => {
+  test("the map maker only uses maths that is the same in every browser", () => {
+    const files = import.meta.glob(["./*.ts", "!./*.test.ts"], {
+      query: "?raw",
+      import: "default",
+      eager: true,
+    });
+    expect(Object.keys(files).length).toBeGreaterThan(8);
+    for (const [file, text] of Object.entries(files)) {
+      const code = text.replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, "");
+      expect(code, file).not.toMatch(
+        /Math\.(sin|cos|tan|atan2?|asin|acos|pow|exp|log\w*|hypot|cbrt|random)\b|\*\*|Date\.|performance\./,
+      );
+    }
+  });
+
+  test("sin, cos and atan2 match the real ones", () => {
+    for (let a = -20; a < 20; a += 0.37) {
+      expect(sin(a)).toBeCloseTo(Math.sin(a), 6);
+      expect(cos(a)).toBeCloseTo(Math.cos(a), 6);
+      expect(atan2(sin(a), cos(a))).toBeCloseTo(Math.atan2(Math.sin(a), Math.cos(a)), 2);
+    }
+  });
+});
+
+describe("settings and link", () => {
+  test("every name is unique and written out in full", () => {
+    const names = ALL_SETTINGS.map((s) => s.name);
+    expect(new Set(names).size).toBe(names.length);
+    for (const name of names) expect(name).toMatch(/^[a-z]+(-[a-z]+)*$/);
+  });
+
+  test("defaults lie inside the slider, and the slider inside the limits", () => {
+    for (const s of ALL_SETTINGS) {
+      if (s.kind !== "number") continue;
+      const n = s as NumberSetting;
+      expect(n.min, n.name).toBeLessThanOrEqual(n.low);
+      expect(n.max, n.name).toBeGreaterThanOrEqual(n.high);
+      expect(n.value, n.name).toBeGreaterThanOrEqual(n.min);
+      expect(n.value, n.name).toBeLessThanOrEqual(n.max);
+    }
+  });
+
+  test("a link holds every setting and comes back the same", () => {
+    const settings = withSettings({ seed: "a b&c=d", "fire-hydrants": 1_000_000, "show-names": false });
+    const query = toQuery(settings);
+    for (const s of ALL_SETTINGS) expect(query).toContain(`${s.name}=`);
+    expect(fromQuery(query).settings).toEqual(settings);
+    expect(fromQuery(toQuery(settings, true)).settings).toEqual(settings);
+    // Web servers commonly refuse an address over 8,000 characters.
+    expect(query.length).toBeLessThan(7000);
+  });
+
+  test("nonsense in a link becomes a valid setting", () => {
+    const { settings } = fromQuery("?island-count=-5&hub-size=abc&main-road-plan=x&show-names=9&seed=");
+    expect(settings["island-count"]).toBe(1);
+    expect(settings["hub-size"]).toBe(5.5);
+    expect(settings["main-road-plan"]).toBe("mixed");
+    expect(settings["show-names"]).toBe(true);
+    expect(settings.seed).toBe("dusk-4821");
+  });
+
+  test("presets only use settings that exist", () => {
+    const names = new Set(ALL_SETTINGS.map((s) => s.name));
+    for (const p of PRESETS) for (const k of Object.keys(p.settings)) expect(names).toContain(k);
+  });
+});
+
+describe("the city", () => {
+  test("the same settings give the same city, another seed another one", () => {
+    expect(makeCity(small).code).toBe(makeCity(small).code);
+    expect(makeCity({ ...small, seed: "other" }).code).not.toBe(makeCity(small).code);
+  });
+
+  test("the code of the default city does not change by accident", () => {
+    // Also checked in Chromium, Firefox and WebKit. When this changes on purpose, raise
+    // GENERATOR_VERSION in link.ts, so the page can warn about old links.
+    expect(makeCity(defaults()).code).toMatchInlineSnapshot(`"3C49T2"`);
+  });
+
+  test("every zone is there, close to its share", () => {
+    const city = makeCity(defaults());
+    for (const island of city.islands) {
+      const land = new Array(ZONES.length).fill(0);
+      let total = 0;
+      for (let b = 0; b < island.blocks.kind.length; b++) {
+        const a = area(polyAt(island.blocks, b));
+        land[island.blocks.kind[b] as number] += a;
+        total += a;
+      }
+      ZONES.forEach((zone, z) => {
+        expect(land[z], `${zone} on ${island.name}`).toBeGreaterThan(0);
+      });
+      const industry = (land[ZONES.indexOf("industry")] / total) * 100;
+      expect(industry).toBeGreaterThan(8);
+      expect(industry).toBeLessThan(22);
+    }
+  });
+
+  test("no land gets lost: the city is blocks and roads, with no big empty patches", () => {
+    for (const roughness of [0, 4, 20]) {
+      const city = makeCity({ ...defaults(), "coast-roughness": roughness });
+      for (const island of city.islands) {
+        let slab = 0;
+        for (let i = 0, j = island.city.length - 2; i < island.city.length; j = i, i += 2) {
+          const [ax, ay] = [island.city[j] as number, island.city[j + 1] as number];
+          const [bx, by] = [island.city[i] as number, island.city[i + 1] as number];
+          slab += (ax * by - bx * ay) / 2;
+        }
+        let blocks = 0;
+        for (let b = 0; b < island.blocks.kind.length; b++) blocks += area(polyAt(island.blocks, b));
+        expect(blocks / slab, `${island.name}, roughness ${roughness}`).toBeGreaterThan(0.74);
+        expect(blocks / slab, `${island.name}, roughness ${roughness}`).toBeLessThan(0.95);
+      }
+    }
+  });
+
+  test("no block lies over the edge of the city", () => {
+    for (const preset of PRESETS) {
+      const city = makeCity(withSettings({ ...preset.settings, "coast-roughness": 8 }));
+      let over = 0;
+      for (const island of city.islands) {
+        const slab = { x: [] as number[], y: [] as number[], tag: [] as number[] };
+        for (let i = 0; i < island.city.length; i += 2) {
+          slab.x.push(island.city[i] as number);
+          slab.y.push(island.city[i + 1] as number);
+        }
+        for (let i = 0; i < island.blocks.xy.length; i += 2) {
+          if (!holds(slab, island.blocks.xy[i] as number, island.blocks.xy[i + 1] as number)) over++;
+        }
+      }
+      expect(over, preset.name).toBe(0);
+    }
+  }, 60_000);
+
+  test("nearly every lot that should have a building has one", () => {
+    const city = makeCity(withSettings({ "island-count": 1 }));
+    const island = city.islands[0] as Island;
+    ZONES.forEach((zone, z) => {
+      if (zone === "parks") return;
+      let lots = 0;
+      let built = 0;
+      island.lots.kind.forEach((kind, i) => {
+        if (kind !== z) return;
+        lots++;
+        if ((island.lotBuilding[i] as number) >= 0) built++;
+      });
+      const empty = defaults()[`${zone}-empty-lots`] as number;
+      expect(built / lots, zone).toBeGreaterThan(0.88 * (1 - empty / 100) - 0.05);
+    });
+  });
+
+  test("no building leaves its lot, and lots stay off the pavement", () => {
+    const city = makeCity(small);
+    expect(strays(city)).toBe(0);
+    for (const island of city.islands) {
+      for (let b = 0; b < island.blocks.kind.length; b++) {
+        const kerb = polyAt(island.blocks, b);
+        expect(area(kerb)).toBeGreaterThan(0);
+        expect(area(inset(kerb, (t) => pavementOf(t, city.pavement)))).toBeLessThanOrEqual(area(kerb));
+      }
+    }
+  });
+
+  test("every preset makes a city", () => {
+    for (const p of PRESETS) {
+      const city = makeCity(withSettings(p.settings));
+      const buildings = city.islands.reduce((n, i) => n + i.buildingKind.length, 0);
+      expect(buildings, p.name).toBeGreaterThan(500);
+      expect(strays(city), p.name).toBe(0);
+    }
+  }, 60_000);
+
+  test("the lowest and the highest slider values work, one by one", () => {
+    for (const s of MAP_SETTINGS) {
+      if (s.kind !== "number" || s.curve) continue;
+      for (const v of [s.low, s.high]) {
+        const size = { "hub-size": 1.5, "island-size-min": 0.8, "island-size-max": 1 };
+        const city = makeCity({ ...small, ...size, [s.name]: v });
+        for (const island of city.islands) {
+          expect(island.buildings.every(Number.isFinite), `${s.name} = ${v}`).toBe(true);
+        }
+      }
+    }
+  }, 120_000);
+
+  test("islands do not touch, up to thirty of them", () => {
+    const city = makeCity({ ...small, "island-count": 30, "road-bend": 0 });
+    for (const a of city.islands) {
+      for (const b of city.islands) {
+        if (a.index >= b.index) continue;
+        const reach = (i: Island, tx: number, ty: number) => {
+          let far = 0;
+          const d = Math.hypot(tx - i.x, ty - i.y);
+          for (let k = 0; k < i.shore.length; k += 2) {
+            const x = (i.shore[k] as number) - i.x;
+            const y = (i.shore[k + 1] as number) - i.y;
+            far = Math.max(far, (x * (tx - i.x) + y * (ty - i.y)) / d);
+          }
+          return far;
+        };
+        // Not exact for odd shapes, so it only checks the direct line between the centres.
+        const apart = Math.hypot(a.x - b.x, a.y - b.y);
+        expect(apart).toBeGreaterThan((reach(a, b.x, b.y) + reach(b, a.x, a.y)) * 0.75);
+      }
+    }
+  });
+});
+
+describe("street things", () => {
+  test("the map holds as many as you ask for, cars on corners left out", () => {
+    const city = makeCity({ ...small, "fire-hydrants": 20_000, "park-trees": 5_000 });
+    const totals = measure(city.islands);
+    const count = new Array(THINGS.length).fill(0);
+    city.islands.forEach((island, n) => {
+      const emit = (kind: number) => count[kind]++;
+      for (let b = 0; b < island.blocks.kind.length; b++) thingsOnBlock(city, totals, n, b, emit);
+      for (let l = 0; l < island.lots.kind.length; l++) thingsOnLot(city, totals, n, l, emit);
+    });
+    const of = (name: string) => count[THINGS.findIndex((t) => t.setting === name)];
+    expect(of("fire-hydrants")).toBe(20_000);
+    expect(of("park-trees")).toBeGreaterThan(4_900);
+    expect(of("parked-cars")).toBeGreaterThan(20_000);
+  });
+});

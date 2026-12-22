@@ -1,0 +1,563 @@
+/**
+ * Draws a city on a canvas, from the whole map down to one street. It knows nothing about panels or
+ * React, so the game can use it as it is: give it the steps of `generate` or a finished city, set the
+ * camera, call `draw` every frame.
+ */
+import {
+  type City,
+  defaults,
+  type Label,
+  measure,
+  numberOf,
+  type Settings,
+  type Step,
+  type Totals,
+  type Widths,
+} from "../map/index";
+import { lightAt } from "./art";
+import {
+  dropMesh,
+  type Field,
+  type Mesh,
+  makeMesh,
+  makeProgram,
+  makeShape,
+  type Program,
+  type Shape,
+} from "./gl";
+import {
+  blocksMesh,
+  boxShape,
+  bridgesMesh,
+  BUILDING_PATCH,
+  buildingPatches,
+  coastMesh,
+  indexPatches,
+  lotsMesh,
+  type PatchIndex,
+  roadsMesh,
+  THING_PATCH,
+  thingPatch,
+} from "./meshes";
+import {
+  BUILDING_FRAGMENT,
+  BUILDING_VERTEX,
+  GLOW_FRAGMENT,
+  GLOW_VERTEX,
+  GROUND_FRAGMENT,
+  GROUND_VERTEX,
+  ROAD_FRAGMENT,
+  ROAD_VERTEX,
+  SHADOW_FRAGMENT,
+  SHADOW_VERTEX,
+  SPRITE_FRAGMENT,
+  SPRITE_VERTEX,
+} from "./shaders";
+import { drawSprites } from "./sprites";
+
+export interface Camera {
+  x: number;
+  y: number;
+  /** Metres from the top to the bottom of the screen. */
+  height: number;
+}
+
+export interface Bounds {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+}
+
+/** What was drawn in the last frame. */
+export interface Stats {
+  calls: number;
+  triangles: number;
+  things: number;
+}
+
+const GROUND_FIELDS: Field[] = [
+  { place: 0, size: 2 },
+  { place: 1, size: 4, bytes: true },
+];
+const ROAD_FIELDS: Field[] = [
+  { place: 0, size: 2 },
+  { place: 1, size: 4 },
+  { place: 2, size: 4, bytes: true },
+];
+const BOX_FIELDS: Field[] = [
+  { place: 0, size: 3 },
+  { place: 1, size: 3 },
+];
+const BUILDING_FIELDS: Field[] = [
+  { place: 2, size: 4 },
+  { place: 3, size: 4 },
+  { place: 4, size: 4 },
+];
+const SQUARE_FIELDS: Field[] = [{ place: 0, size: 2 }];
+const SPRITE_FIELDS: Field[] = [
+  { place: 1, size: 4 },
+  { place: 2, size: 3 },
+  { place: 3, size: 4, bytes: true },
+];
+const GLOW_FIELDS: Field[] = [
+  { place: 1, size: 4 },
+  { place: 2, size: 2 },
+  { place: 3, size: 4, bytes: true },
+];
+
+interface Layer {
+  mesh: Mesh;
+  bounds: Bounds;
+}
+interface Patch extends Layer {
+  born: number;
+}
+interface Things {
+  sprites: Mesh;
+  shades: Mesh;
+  upTo: { size: number; count: number }[];
+  glows: Mesh;
+  used: number;
+  born: number;
+}
+
+/** Milliseconds a new building takes to rise. */
+const RISE = 900;
+const PATCHES_PER_FRAME = 5;
+const KEEP_PATCHES = 260;
+
+function boundsOf(points: Float32Array, margin: number): Bounds {
+  const b = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
+  for (let i = 0; i < points.length; i += 2) {
+    b.x0 = Math.min(b.x0, points[i] as number);
+    b.x1 = Math.max(b.x1, points[i] as number);
+    b.y0 = Math.min(b.y0, points[i + 1] as number);
+    b.y1 = Math.max(b.y1, points[i + 1] as number);
+  }
+  return { x0: b.x0 - margin, y0: b.y0 - margin, x1: b.x1 + margin, y1: b.y1 + margin };
+}
+
+export class CityView {
+  camera: Camera = { x: 0, y: 0, height: 12_000 };
+  look: Settings = defaults();
+  stats: Stats = { calls: 0, triangles: 0, things: 0 };
+  labels: Label[] = [];
+  bounds: Bounds = { x0: -4000, y0: -4000, x1: 4000, y1: 4000 };
+
+  private readonly gl: WebGL2RenderingContext;
+  private readonly programs: Record<
+    "ground" | "road" | "building" | "shadow" | "sprite" | "glow",
+    Program
+  >;
+  private readonly box: Shape;
+  private readonly square: Shape;
+  private readonly sheet: WebGLTexture;
+  private readonly sea: Mesh;
+  private coasts: Layer[] = [];
+  private blocks: Layer[] = [];
+  private lots: Layer[] = [];
+  private roads: Layer[] = [];
+  private bridges: { decks: Mesh; lines: Mesh } | null = null;
+  private buildings: Patch[] = [];
+  private things = new Map<string, Things>();
+  private city: City | null = null;
+  private totals: Totals | null = null;
+  private index: PatchIndex = new Map();
+  private widths: Widths = [];
+  private frame = 0;
+  private width = 0;
+  private height = 0;
+
+  constructor(readonly canvas: HTMLCanvasElement) {
+    const gl = canvas.getContext("webgl2", {
+      antialias: false,
+      alpha: false,
+      powerPreference: "high-performance",
+    });
+    if (!gl) throw new Error("This browser cannot draw the map: it has no WebGL 2.");
+    this.gl = gl;
+    this.programs = {
+      ground: makeProgram(gl, GROUND_VERTEX, GROUND_FRAGMENT),
+      road: makeProgram(gl, ROAD_VERTEX, ROAD_FRAGMENT),
+      building: makeProgram(gl, BUILDING_VERTEX, BUILDING_FRAGMENT),
+      shadow: makeProgram(gl, SHADOW_VERTEX, SHADOW_FRAGMENT),
+      sprite: makeProgram(gl, SPRITE_VERTEX, SPRITE_FRAGMENT),
+      glow: makeProgram(gl, GLOW_VERTEX, GLOW_FRAGMENT),
+    };
+    this.box = makeShape(gl, boxShape(), BOX_FIELDS);
+    const h = 0.5;
+    this.square = makeShape(
+      gl,
+      Float32Array.from([-h, -h, h, -h, h, h, -h, -h, h, h, -h, h]),
+      SQUARE_FIELDS,
+    );
+    this.sheet = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, this.sheet);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, drawSprites());
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    // The sea follows the camera; its corners are filled in every frame.
+    this.sea = makeMesh(gl, new Uint8Array(6 * 12), GROUND_FIELDS);
+  }
+
+  /** Forgets the city, for a new one. */
+  clear() {
+    const { gl } = this;
+    for (const list of [this.coasts, this.blocks, this.lots, this.roads, this.buildings]) {
+      for (const l of list) dropMesh(gl, l.mesh);
+    }
+    if (this.bridges) {
+      dropMesh(gl, this.bridges.decks);
+      dropMesh(gl, this.bridges.lines);
+    }
+    this.dropThings();
+    this.coasts = [];
+    this.blocks = [];
+    this.lots = [];
+    this.roads = [];
+    this.buildings = [];
+    this.bridges = null;
+    this.city = null;
+    this.totals = null;
+    this.index = new Map();
+    this.labels = [];
+  }
+
+  private dropPatch(t: Things) {
+    for (const mesh of [t.sprites, t.shades, t.glows]) dropMesh(this.gl, mesh);
+  }
+
+  private dropThings() {
+    for (const t of this.things.values()) this.dropPatch(t);
+    this.things.clear();
+  }
+
+  /** Adds a part of the city as the map maker hands it out. */
+  add(step: Step) {
+    const { gl } = this;
+    switch (step.type) {
+      case "coast": {
+        this.clear();
+        this.widths = step.widths;
+        const all: Bounds = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
+        for (const coast of step.coasts) {
+          const own = boundsOf(coast.shore, 0);
+          all.x0 = Math.min(all.x0, own.x0);
+          all.y0 = Math.min(all.y0, own.y0);
+          all.x1 = Math.max(all.x1, own.x1);
+          all.y1 = Math.max(all.y1, own.y1);
+          const margin = (own.x1 - own.x0) * 0.1 + 200;
+          this.coasts.push({
+            mesh: makeMesh(gl, coastMesh(coast), GROUND_FIELDS),
+            bounds: boundsOf(coast.shore, margin),
+          });
+        }
+        this.bounds = all;
+        const { decks, lines } = bridgesMesh(step.bridges);
+        this.bridges = {
+          decks: makeMesh(gl, decks, GROUND_FIELDS),
+          lines: makeMesh(gl, lines, ROAD_FIELDS),
+        };
+        return;
+      }
+      case "ground": {
+        const bounds = boundsOf(step.ground.blocks.xy, 40);
+        this.blocks.push({ mesh: makeMesh(gl, blocksMesh(step.ground), GROUND_FIELDS), bounds });
+        this.roads.push({
+          mesh: makeMesh(gl, roadsMesh(step.ground, this.widths), ROAD_FIELDS),
+          bounds,
+        });
+        this.labels = [...this.labels, ...step.ground.labels];
+        return;
+      }
+      case "built": {
+        this.lots.push({
+          mesh: makeMesh(gl, lotsMesh(step.built), GROUND_FIELDS),
+          bounds: boundsOf(step.built.lots.xy, 10),
+        });
+        const now = performance.now();
+        for (const [key, data] of buildingPatches(step.built)) {
+          const [px, py] = key.split(",").map(Number) as [number, number];
+          this.buildings.push({
+            mesh: makeMesh(gl, data.done(), BUILDING_FIELDS, this.box),
+            bounds: {
+              x0: px * BUILDING_PATCH - 200,
+              y0: py * BUILDING_PATCH - 200,
+              x1: (px + 1) * BUILDING_PATCH + 200,
+              y1: (py + 1) * BUILDING_PATCH + 200,
+            },
+            // Patches rise one after the other, so you see the city grow.
+            born: now + (this.buildings.length % 40) * 25,
+          });
+        }
+        return;
+      }
+      case "done":
+        this.city = step.city;
+        this.totals = measure(step.city.islands);
+        this.index = indexPatches(step.city);
+        return;
+    }
+  }
+
+  /** The whole map fits on the screen. */
+  showAll() {
+    const { x0, y0, x1, y1 } = this.bounds;
+    const wide = this.canvas.clientWidth / Math.max(1, this.canvas.clientHeight);
+    this.camera = {
+      x: (x0 + x1) / 2,
+      y: (y0 + y1) / 2,
+      height: Math.max((y1 - y0) * 1.12, ((x1 - x0) * 1.08) / wide),
+    };
+  }
+
+  /** From a spot on the screen (in CSS pixels) to a spot on the map, and back. */
+  toMap(px: number, py: number): [number, number] {
+    const scale = this.camera.height / this.canvas.clientHeight;
+    return [
+      this.camera.x + (px - this.canvas.clientWidth / 2) * scale,
+      this.camera.y + (py - this.canvas.clientHeight / 2) * scale,
+    ];
+  }
+  toScreen(x: number, y: number): [number, number] {
+    const scale = this.canvas.clientHeight / this.camera.height;
+    return [
+      (x - this.camera.x) * scale + this.canvas.clientWidth / 2,
+      (y - this.camera.y) * scale + this.canvas.clientHeight / 2,
+    ];
+  }
+
+  private resize() {
+    const { canvas, camera } = this;
+    const near = numberOf(this.look, "pixel-size");
+    const sharp = 1 / Math.min(2, window.devicePixelRatio || 1);
+    // Chunky pixels up close, a sharp map from far away.
+    const pixel = camera.height < 450 ? near : camera.height < 1400 ? Math.max(sharp, near / 2) : sharp;
+    const w = Math.max(1, Math.round(canvas.clientWidth / pixel));
+    const h = Math.max(1, Math.round(canvas.clientHeight / pixel));
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w;
+      canvas.height = h;
+    }
+    this.width = w;
+    this.height = h;
+  }
+
+  draw(now: number) {
+    const { gl, camera, look } = this;
+    if (gl.isContextLost() || this.canvas.clientHeight === 0) return;
+    this.resize();
+    this.frame++;
+    this.stats = { calls: 0, triangles: 0, things: 0 };
+    const on = (name: string) => look[name] === true;
+    const share = (name: string) => numberOf(look, name) / 100;
+    const wide = this.width / this.height;
+    const halfH = camera.height / 2;
+    const halfW = halfH * wide;
+    const view: Bounds = {
+      x0: camera.x - halfW,
+      y0: camera.y - halfH,
+      x1: camera.x + halfW,
+      y1: camera.y + halfH,
+    };
+    // A camera far away with a narrow lens sees no lean; close by with a wide lens a lot.
+    const lens = 0.06 + share("building-lean") * 1.3;
+    const eye = halfH / lens;
+    const mpp = camera.height / this.height;
+    const { tint, dark } = lightAt(numberOf(look, "time-of-day"));
+    // From far away the dusk is too dark to read a map.
+    const bright = share("brightness") * (camera.height > 2500 ? 1.3 : 1 + (camera.height / 2500) * 0.3);
+    const zones = on("show-zones") ? 0.7 : 0;
+
+    const begin = (p: Program): Program => {
+      // biome-ignore lint/correctness/useHookAtTopLevel: a WebGL call, not a React hook
+      gl.useProgram(p.handle);
+      gl.uniform3f(p.at("uEye"), camera.x, camera.y, eye);
+      gl.uniform2f(p.at("uZoom"), eye / halfW, eye / halfH);
+      gl.uniform1f(p.at("uTall"), share("building-height"));
+      gl.uniform3f(p.at("uTint"), tint[0] * bright, tint[1] * bright, tint[2] * bright);
+      gl.uniform1f(p.at("uDark"), dark);
+      gl.uniform1f(p.at("uMpp"), mpp);
+      gl.uniform1f(p.at("uZones"), zones);
+      return p;
+    };
+    const visible = (b: Bounds) =>
+      b.x1 > view.x0 && b.x0 < view.x1 && b.y1 > view.y0 && b.y0 < view.y1;
+    const triangles = (mesh: Mesh) => {
+      if (mesh.count === 0) return;
+      gl.bindVertexArray(mesh.array);
+      gl.drawArrays(gl.TRIANGLES, 0, mesh.count);
+      this.stats.calls++;
+      this.stats.triangles += mesh.count / 3;
+    };
+    const copies = (mesh: Mesh, points: number, count = mesh.count) => {
+      if (count === 0) return;
+      gl.bindVertexArray(mesh.array);
+      gl.drawArraysInstanced(gl.TRIANGLES, 0, points, count);
+      this.stats.calls++;
+      this.stats.triangles += (points / 3) * count;
+    };
+    const layer = (list: Layer[]) => {
+      for (const l of list) if (visible(l.bounds)) triangles(l.mesh);
+    };
+
+    gl.viewport(0, 0, this.width, this.height);
+    gl.depthMask(true);
+    gl.clearColor(0, 0, 0, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+    // Flat things lie on top of each other in this order, without depth.
+    gl.disable(gl.DEPTH_TEST);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    begin(this.programs.ground);
+    this.fillSea(view);
+    triangles(this.sea);
+    layer(this.coasts);
+    layer(this.blocks);
+    layer(this.lots);
+    if (on("show-markings")) {
+      begin(this.programs.road);
+      layer(this.roads);
+    }
+    if (this.bridges) {
+      begin(this.programs.ground);
+      triangles(this.bridges.decks);
+      if (on("show-markings")) {
+        begin(this.programs.road);
+        triangles(this.bridges.lines);
+      }
+    }
+
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthFunc(gl.LESS);
+    const grow = (born: number) => {
+      const t = Math.min(1, Math.max(0, (now - born) / RISE));
+      return 1 - (1 - t) * (1 - t) * (1 - t);
+    };
+    const buildings = on("show-buildings") ? this.buildings.filter((b) => visible(b.bounds)) : [];
+    if (on("show-shadows") && buildings.length > 0) {
+      const p = begin(this.programs.shadow);
+      gl.uniform2f(p.at("uSun"), 0.55, 0.65);
+      gl.uniform1f(p.at("uShade"), 0.42);
+      for (const b of buildings) {
+        gl.uniform1f(p.at("uGrow"), grow(b.born));
+        copies(b.mesh, this.box.count);
+      }
+    }
+    const things = on("show-things") ? this.visibleThings(view, now) : [];
+    if (things.length > 0) {
+      const p = begin(this.programs.sprite);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, this.sheet);
+      gl.uniform1i(p.at("uSheet"), 0);
+      gl.uniform1f(p.at("uGrow"), 1);
+      if (on("show-shadows")) for (const t of things) copies(t.shades, this.square.count);
+      gl.disable(gl.BLEND);
+      for (const t of things) {
+        // Anything smaller than a pixel is left out.
+        let count = 0;
+        for (const u of t.upTo) if (u.size > mpp * 1.2) count = u.count;
+        gl.uniform1f(p.at("uGrow"), Math.min(1, 0.4 + (now - t.born) / 500));
+        copies(t.sprites, this.square.count, count);
+        this.stats.things += count;
+      }
+    }
+    gl.disable(gl.BLEND);
+    if (buildings.length > 0) {
+      const p = begin(this.programs.building);
+      gl.uniform1f(p.at("uLit"), share("lit-windows") * (0.25 + 0.75 * dark));
+      for (const b of buildings) {
+        gl.uniform1f(p.at("uGrow"), grow(b.born));
+        copies(b.mesh, this.box.count);
+      }
+    }
+    const glow = share("lamp-glow") * dark;
+    if (things.length > 0 && glow > 0.01) {
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.ONE, gl.ONE);
+      gl.depthMask(false);
+      const p = begin(this.programs.glow);
+      gl.uniform1f(p.at("uGlow"), glow);
+      for (const t of things) copies(t.glows, this.square.count);
+      gl.depthMask(true);
+    }
+    gl.bindVertexArray(null);
+  }
+
+  private fillSea(view: Bounds) {
+    const data = new ArrayBuffer(6 * 12);
+    const f = new Float32Array(data);
+    const b = new Uint8Array(data);
+    const points = [
+      [view.x0, view.y0],
+      [view.x1, view.y0],
+      [view.x1, view.y1],
+      [view.x0, view.y0],
+      [view.x1, view.y1],
+      [view.x0, view.y1],
+    ];
+    points.forEach(([x, y], i) => {
+      f[i * 3] = x as number;
+      f[i * 3 + 1] = y as number;
+      b.set([0, 255, 255, 0], i * 12 + 8);
+    });
+    this.gl.bindBuffer(this.gl.ARRAY_BUFFER, this.sea.buffer);
+    this.gl.bufferSubData(this.gl.ARRAY_BUFFER, 0, data);
+  }
+
+  /** The patches of small things on the screen. New ones are worked out a few per frame. */
+  private visibleThings(view: Bounds, now: number): Things[] {
+    const { city, totals, camera } = this;
+    if (!city || !totals || camera.height > numberOf(this.look, "detail-distance")) return [];
+    const out: Things[] = [];
+    let made = 0;
+    const from = (v: number) => Math.floor(v / THING_PATCH) - 1;
+    const to = (v: number) => Math.floor(v / THING_PATCH) + 1;
+    const wanted: { key: string; far: number }[] = [];
+    for (let px = from(view.x0); px <= to(view.x1); px++) {
+      for (let py = from(view.y0); py <= to(view.y1); py++) {
+        const key = `${px},${py}`;
+        if (!this.index.has(key)) continue;
+        const dx = (px + 0.5) * THING_PATCH - camera.x;
+        const dy = (py + 0.5) * THING_PATCH - camera.y;
+        wanted.push({ key, far: dx * dx + dy * dy });
+      }
+    }
+    wanted.sort((a, b) => a.far - b.far);
+    for (const { key } of wanted) {
+      let t = this.things.get(key);
+      if (!t && made < PATCHES_PER_FRAME) {
+        made++;
+        const p = thingPatch(city, totals, this.index, key);
+        t = {
+          sprites: makeMesh(this.gl, p.sprites, SPRITE_FIELDS, this.square),
+          upTo: p.upTo,
+          shades: makeMesh(this.gl, p.shades, SPRITE_FIELDS, this.square),
+          glows: makeMesh(this.gl, p.glows, GLOW_FIELDS, this.square),
+          used: 0,
+          born: now,
+        };
+        this.things.set(key, t);
+      }
+      if (t) {
+        t.used = this.frame;
+        out.push(t);
+      }
+    }
+    if (this.things.size > Math.max(KEEP_PATCHES, wanted.length * 2)) {
+      for (const [key, t] of this.things) {
+        if (t.used > this.frame - 120) continue;
+        this.dropPatch(t);
+        this.things.delete(key);
+      }
+    }
+    return out;
+  }
+
+  /** Everything that is still rising stands at once. */
+  settle() {
+    for (const b of this.buildings) b.born = Number.NEGATIVE_INFINITY;
+  }
+}

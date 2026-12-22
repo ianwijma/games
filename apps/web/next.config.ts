@@ -12,10 +12,13 @@ const config: NextConfig = {
   env: { NEXT_PUBLIC_TEST_TOOLS: testTools ? "1" : "" },
   // Files named `page.dev.tsx` are routes only in `next dev` (the Boxed In renderer demo at
   // /dev/boxed-in); a production build does not see them, so the static export has no /dev.
-  pageExtensions:
-    process.env.NODE_ENV === "production"
-      ? ["tsx", "ts", "jsx", "js"]
-      : ["dev.tsx", "tsx", "ts", "jsx", "js"],
+  // `page.preview.tsx` (the Crime or Die map generator) is also a route in PR previews, never in a
+  // release.
+  pageExtensions: [
+    ...(process.env.NODE_ENV === "production" ? [] : ["dev.tsx"]),
+    ...(testTools ? ["preview.tsx"] : []),
+    ...["tsx", "ts", "jsx", "js"],
+  ],
   // Directory-style output (/tic-tac-toe/index.html) works on any plain static file server.
   trailingSlash: true,
   // The dev-mode "N" badge is not ours and covers the board in screenshots.
@@ -25,6 +28,7 @@ const config: NextConfig = {
   transpilePackages: [
     "@games/react",
     "@games/boxed-in",
+    "@games/crime-or-die",
     "@games/mine-or-die",
     "@games/realtime",
     "@games/tic-tac-toe",
