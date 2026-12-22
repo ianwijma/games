@@ -3,7 +3,14 @@ import { useState, useSyncExternalStore } from "react";
 import { type OwnerTheme, ownerThemeStyle } from "./owner";
 import { Button } from "./ui";
 import type { WorldController, WorldState } from "./world-controller";
-import { FENCED_MESSAGE, SAVE_ERROR_HELP, SAVE_ERROR_TITLE, SAVING_TEXT } from "./worlds";
+import {
+  FENCED_LEAVE_CLOSES,
+  FENCED_MESSAGE,
+  FENCED_STOPPED,
+  SAVE_ERROR_HELP,
+  SAVE_ERROR_TITLE,
+  SAVING_TEXT,
+} from "./worlds";
 
 const noop = () => () => {};
 const idle: WorldState = {
@@ -123,19 +130,35 @@ export function WorldSlips({
   return null;
 }
 
-/** "This world is now saved in another tab. This tab no longer saves." with Export backup. */
+const reloadPage = () => window.location.reload();
+
+/**
+ * "This world is now saved in another tab. This tab no longer saves." The world is stopped here
+ * (the other tab owns it now). Reload first: if the other tab has closed, a reload takes the world
+ * back. Export backup, and Leave as the second choice; while this tab still hosts, a line says
+ * that leaving closes the room for everyone.
+ */
 export function FencedBar({
   controller,
   theme,
+  onReload = reloadPage,
 }: {
   controller: WorldController;
   theme?: OwnerTheme | undefined;
+  onReload?: () => void;
 }) {
   const [failed, setFailed] = useState(false);
+  const hosting = controller.hosting?.() === true;
   return (
     <div className="save-bar" style={ownerThemeStyle(theme)} role="alert">
-      <span className="grow">{FENCED_MESSAGE}</span>
+      <span className="grow">
+        {FENCED_MESSAGE} {FENCED_STOPPED}
+        {hosting && <> {FENCED_LEAVE_CLOSES}</>}
+      </span>
       {failed && <span className="muted">The backup could not be made.</span>}
+      <Button size="small" variant="primary" onClick={onReload}>
+        Reload
+      </Button>
       <Button
         size="small"
         onClick={() => {
@@ -143,6 +166,9 @@ export function FencedBar({
         }}
       >
         Export backup
+      </Button>
+      <Button size="small" variant="danger" onClick={() => void controller.leaveWithoutSaving()}>
+        Leave
       </Button>
     </div>
   );

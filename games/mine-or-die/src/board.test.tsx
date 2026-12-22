@@ -22,8 +22,16 @@ import {
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { encodeContent, fullPart, parseKey } from "./area/chunk";
-import { type AreaCache, applyArea, createAreaCache, openedInventory } from "./area/guest";
+import {
+  type AreaCache,
+  applyArea,
+  createAreaCache,
+  openedInventory,
+  resetArea,
+} from "./area/guest";
+import type { MachineSlots } from "./area/wire";
 import { Board, type BoardProps } from "./Board";
+import { BeltRuns } from "./client/beltruns";
 import { placeProblem } from "./client/builder";
 import { chatSeatColours } from "./client/chat-colours";
 import { toScreen } from "./client/geometry";
@@ -32,14 +40,16 @@ import { CHAT_LIFT } from "./client/layout";
 import type { Frame } from "./client/model";
 import { perfStats } from "./client/perfstats";
 import { HOLD_MS } from "./client/sheet-touch";
+import { footprint } from "./factory";
 import { pitCentre } from "./gen";
+import type { ItemId } from "./items";
 import { M } from "./messages";
 import { mineOrDie } from "./module";
 import { PALETTE } from "./palette";
 import { RECIPE_LIST } from "./recipes";
 import { snapshotOf } from "./sync";
 import { createRig, type Rig } from "./testing";
-import type { Action, Controls, Event, Head, Snapshot, State } from "./types";
+import type { Action, BuildingKind, Controls, Event, Head, Snapshot, State } from "./types";
 import { tileAt } from "./world";
 
 // --- a stand-in for the shell's chat -----------------------------------------------------------
@@ -88,6 +98,29 @@ vi.mock("@games/react", async (importOriginal) => ({
   ),
 }));
 
+// The renderer is the real one; what it was given as its clock each frame is kept for a test.
+const drawn = vi.hoisted(() => ({
+  clocks: [] as ({ tick: number; rate: number } | undefined)[],
+  standing: [] as (boolean | undefined)[],
+}));
+vi.mock("./client/render", async (importOriginal) => {
+  const real = await importOriginal<typeof import("./client/render")>();
+  return {
+    ...real,
+    createRenderer: (...args: Parameters<typeof real.createRenderer>) => {
+      const renderer = real.createRenderer(...args);
+      return {
+        ...renderer,
+        draw: (...a: Parameters<typeof renderer.draw>) => {
+          drawn.clocks.push(a[4]?.clock && { tick: a[4].clock.tick, rate: a[4].clock.rate });
+          drawn.standing.push(a[4]?.standing);
+          return renderer.draw(...a);
+        },
+      };
+    },
+  };
+});
+
 type Register = () => () => void;
 const HideChat = createContext<Register | null>(null);
 shell.hook = (hidden: boolean) => {
@@ -135,6 +168,8 @@ let host: HTMLDivElement;
 let root: Root;
 let queue: FrameRequestCallback[] = [];
 let clock = 0;
+/** The host tick the newest snapshot of a frame carries; a test moves it on. */
+let hostTick = 1;
 /** The world canvas's box: a test sets it before it mounts (a big screen) or while it runs (a resize). */
 const canvasBox = { w: W, h: WORLD_H };
 
@@ -157,6 +192,9 @@ beforeEach(() => {
   root = createRoot(host);
   queue = [];
   clock = 0;
+  hostTick = 1;
+  drawn.clocks = [];
+  drawn.standing = [];
   vi.stubGlobal("requestAnimationFrame", (cb: FrameRequestCallback) => queue.push(cb));
   vi.stubGlobal("cancelAnimationFrame", () => {});
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
@@ -195,6 +233,9 @@ interface Mounted {
   refresh(): void;
 }
 
+/** The board mounted last: the machine tests send the opened machine's pieces into its cache. */
+let lastMounted: Mounted | null = null;
+
 /** The chunks around a point: the page has them installed, so nothing near it is smog. */
 function chunksAround(x: number, y: number, radius: number): string[] {
   const cx = Math.floor(x / 16);
@@ -223,6 +264,8 @@ function mount(
     joinActions?: BoardProps["joinActions"];
     /** The chunks the page holds around each player at the start, in chunks of radius. Default 3. */
     areaRadius?: number;
+    /** Input is on while `on` is true (a reconnecting page has it off); `refresh` hands the change over. */
+    input?: { on: boolean };
   } = {},
 ): Mounted {
   const rig = options.rig ?? createRig(players);
@@ -281,8 +324,8 @@ function mount(
     const events = pending.map((event) => ({ event }));
     pending = [];
     return {
-      now: 0,
-      latest: { tick: 1, at: 0, acks: [], snapshot: snapshot() },
+      now: clock,
+      latest: { tick: hostTick, at: 0, acks: [], snapshot: snapshot() },
       shown: null,
       predicted: me ? { x: me.x, y: me.y } : null,
       events,
@@ -330,7 +373,7 @@ function mount(
       game: current.value.game,
       result: null,
       overlay: null,
-      inputEnabled: true,
+      inputEnabled: options.input?.on ?? true,
       spectate: null,
       ...(options.joiners && { joiners: options.joiners }),
     },
@@ -387,6 +430,7 @@ function mount(
       }
     },
   };
+  lastMounted = m;
   m.pump();
   // The first controls carry the view; what the tests count starts after them.
   m.firstControls = setControls.mock.calls[0]?.[0] as Controls | undefined;
@@ -1813,6 +1857,51 @@ describe("Board: the HUD and the menu (1B)", () => {
     expect(host.querySelector(".mod-slip")).toBeNull();
   });
 
+  const slipPointer = (type: "pointerdown" | "pointerup" | "pointercancel") =>
+    act(() => {
+      $(".mod-slip").dispatchEvent(
+        new PointerEvent(type, { pointerId: 7, pointerType: "touch", bubbles: true }),
+      );
+    });
+  const slipShown = () => host.querySelector(".mod-slip") !== null;
+
+  it("the price slip waits while it is touched, then has its full 5 s again (finding 6)", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    mount();
+    act(() => vi.advanceTimersByTime(3000));
+    slipPointer("pointerdown");
+    act(() => vi.advanceTimersByTime(20_000));
+    expect(slipShown()).toBe(true);
+    slipPointer("pointerup");
+    act(() => vi.advanceTimersByTime(4900));
+    expect(slipShown()).toBe(true);
+    act(() => vi.advanceTimersByTime(200));
+    expect(slipShown()).toBe(false);
+  });
+
+  it("the price slip waits while it scrolls, and a cancelled touch does not hold it for good", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    mount();
+    act(() => vi.advanceTimersByTime(3000));
+    // A finger starts a scroll: the browser cancels the pointer and the scroll events follow.
+    slipPointer("pointerdown");
+    slipPointer("pointercancel");
+    for (let i = 0; i < 20; i++) {
+      act(() => {
+        $(".mod-slip").dispatchEvent(new Event("scroll"));
+        vi.advanceTimersByTime(100);
+      });
+    }
+    // 2 s of scrolling: it is past the original 5 s mark (3 s + 2 s) and still there.
+    expect(slipShown()).toBe(true);
+    // The last scroll event settles after 250 ms; then the full time starts again.
+    act(() => vi.advanceTimersByTime(250));
+    act(() => vi.advanceTimersByTime(4900));
+    expect(slipShown()).toBe(true);
+    act(() => vi.advanceTimersByTime(200));
+    expect(slipShown()).toBe(false);
+  });
+
   it("a reload in the middle of a day shows no price slip", () => {
     const rig = createRig(1);
     rig.state.dayTick = 600 * 30;
@@ -2246,6 +2335,38 @@ describe("Board: selling and removing (1B)", () => {
     expect(host.querySelector(".mod-opts")).toBeNull();
   });
 
+  it("the click of the finger that held the building closes nothing and presses nothing; the next tap outside closes it", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const rig = createRig(1);
+    const tile = belt(rig);
+    const m = mount(1, { rig });
+    /** The click a touch leaves when it lifts (`detail` 1), as the browser sends it over what is there. */
+    const lift = (el: Element) =>
+      act(() => {
+        el.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
+      });
+    holdOn(rig, tile);
+    const scrim = $(".mod-opts-scrim");
+    lift(scrim);
+    expect(host.querySelector(".mod-opts")).not.toBeNull();
+    // It does not press a button under the finger either.
+    lift(option("Remove"));
+    expect(host.querySelector(".mod-opts")).not.toBeNull();
+    expect(m.act).not.toHaveBeenCalled();
+    // A following tap outside, down then up then click, closes it.
+    pointer(scrim, "pointerdown", 8, 5, 5);
+    pointer(scrim, "pointerup", 8, 5, 5);
+    lift(scrim);
+    expect(host.querySelector(".mod-opts")).toBeNull();
+    // A press that started on a button does press it.
+    holdOn(rig, tile);
+    pointer(option("Remove"), "pointerdown", 9, 100, 100);
+    pointer(option("Remove"), "pointerup", 9, 100, 100);
+    lift(option("Remove"));
+    expect(m.act).toHaveBeenCalledWith({ type: "remove", x: tile.x, y: tile.y });
+    expect(host.querySelector(".mod-opts")).toBeNull();
+  });
+
   it("Grab all items sends a grab, for a belt, a mine and a chest alike", () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const rig = createRig(1);
@@ -2341,6 +2462,73 @@ describe("Board: selling and removing (1B)", () => {
     expect(m.act).not.toHaveBeenCalled();
     click(option("Remove"));
     expect(m.act).toHaveBeenCalledWith({ type: "remove", x: tile.x, y: tile.y });
+  });
+});
+
+describe("Board: the factory's clock (3A)", () => {
+  it("the renderer's clock and the belts' rate stand while the world waits for Go on and at the day's end, and run on after", () => {
+    const rig = createRig(1);
+    rig.state.waiting = true;
+    const advance = vi.spyOn(BeltRuns.prototype, "advance");
+    const beltRate = (): unknown => advance.mock.calls.at(-1)?.[3];
+    const drawnClock = () => drawn.clocks.at(-1);
+    hostTick = 100;
+    const m = mount(1, { rig });
+    expect(drawnClock()).toEqual({ tick: 100, rate: 1 });
+    expect(beltRate()).toBe(0);
+    // 30 host ticks pass while it waits: the clock stays at 100.
+    hostTick = 130;
+    m.pump(2);
+    expect(drawnClock()).toEqual({ tick: 100, rate: 1 });
+    expect(beltRate()).toBe(0);
+    // Go on: the clock runs on from 100 at the pace of the page (about a tick a frame), not at 140.
+    delete rig.state.waiting;
+    hostTick = 140;
+    m.pump();
+    const first = drawnClock()?.tick as number;
+    expect(first).toBeGreaterThan(100);
+    expect(first).toBeLessThan(102);
+    expect(drawnClock()?.rate).toBe(1);
+    expect(beltRate()).toBe(1);
+    hostTick = 145;
+    m.pump();
+    const second = drawnClock()?.tick as number;
+    expect(second).toBeGreaterThan(first);
+    expect(second).toBeLessThan(first + 2);
+    // The day ends: everything stands again, where it was.
+    rig.state.phase = "shift";
+    hostTick = 160;
+    m.pump();
+    expect(drawnClock()).toEqual({ tick: second, rate: 1 });
+    expect(beltRate()).toBe(0);
+  });
+
+  it("everything stands on a guest's page while the owner is away, and runs on when it is back", () => {
+    const advance = vi.spyOn(BeltRuns.prototype, "advance");
+    const beltRate = (): unknown => advance.mock.calls.at(-1)?.[3];
+    const input = { on: true };
+    hostTick = 100;
+    const m = mount(2, { isOwner: false, input });
+    expect(beltRate()).toBe(1);
+    expect(drawn.standing.at(-1)).toBe(false);
+    // The owner goes away: the guest's input is off and the overlay is null (the shell's own slip).
+    input.on = false;
+    hostTick = 130;
+    m.refresh();
+    m.pump(2);
+    expect(beltRate()).toBe(0);
+    expect(drawn.standing.at(-1)).toBe(true);
+    expect(drawn.clocks.at(-1)).toEqual({ tick: 100, rate: 1 });
+    // The owner is back: it runs on from where it stood.
+    input.on = true;
+    hostTick = 140;
+    m.refresh();
+    m.pump();
+    expect(beltRate()).toBe(1);
+    expect(drawn.standing.at(-1)).toBe(false);
+    const back = drawn.clocks.at(-1)?.tick as number;
+    expect(back).toBeGreaterThan(100);
+    expect(back).toBeLessThan(102);
   });
 });
 
@@ -2740,5 +2928,760 @@ describe("Board: reports in the menu (2C, d154)", () => {
     expect($(".mod-de--fixed").getAttribute("data-loading")).toBe("true");
     click($('[aria-label="Close report"]'));
     expect(m.act).toHaveBeenLastCalledWith({ type: "openReport", id: null });
+  });
+});
+
+describe("Board: the machine panel (3A)", () => {
+  const SLOT_OUT = 4;
+  /** The streamed slots of an opened machine, made up here. */
+  const slots = (o: Partial<MachineSlots> = {}): MachineSlots => ({
+    r: null,
+    in: [],
+    f: 0,
+    b: 0,
+    out: 0,
+    t: 0,
+    st: "norecipe",
+    ...o,
+  });
+  /** An opened machine's piece reaches the page's cache, and the board's next frame shows it. */
+  const feed = (b: { id: number; x: number; y: number }, s: MachineSlots | null): void => {
+    const m = lastMounted as Mounted;
+    applyArea(m.cache, { k: "mc", id: b.id, x: b.x, y: b.y, s });
+    m.pump();
+  };
+
+  /** A player with a clear spot two tiles ahead for a machine of `kind`, and the machine standing there. */
+  function withMachine(kind: BuildingKind, items: [ItemId, number][] = [], gap = 2, players = 1) {
+    const rig = createRig(players);
+    outer: for (let y = 40; y < 90; y++) {
+      for (let x = 40; x < 90; x++) {
+        const me = { x: x + 0.5, y: y + 0.5 };
+        const fits = footprint(kind, x + gap, y).every(
+          (t) => tileAt(rig.state, t.x, t.y).ore === null,
+        );
+        if (!fits || placeProblem(rig.state, kind, x + gap, y, me, []) !== null) continue;
+        rig.place(0, me.x, me.y);
+        (rig.state.players[rig.ids[0] as string] as { face: number }).face = 0;
+        break outer;
+      }
+    }
+    const me = rig.state.players[rig.ids[0] as string] as { x: number; y: number };
+    const at = { x: Math.floor(me.x), y: Math.floor(me.y) };
+    for (const [item, n] of items) rig.give(0, item, n);
+    const machine = rig.put(kind, at.x + gap, at.y, 0);
+    return { rig, machine, at };
+  }
+  const tapTile = (rig: Rig, tile: { x: number; y: number }, id = 1): void => {
+    const p = over(rig, tile);
+    pointer($(".mod-canvas"), "pointerdown", id, p.x, p.y);
+    pointer($(".mod-canvas"), "pointerup", id, p.x, p.y);
+  };
+  const panel = () => $(".mod-machine");
+  const cell = (slotNo: number) => $<HTMLButtonElement>(`[data-slot="${100 + slotNo}"]`);
+  const status = () => $(".mod-status").textContent?.replace(/^\S+\s/, "");
+  const open = (kind: BuildingKind, items: [ItemId, number][] = []) => {
+    const w = withMachine(kind, items);
+    const m = mount(1, { rig: w.rig });
+    tapTile(w.rig, w.machine);
+    return { ...w, m };
+  };
+  const esc = () => key("Escape");
+
+  it("a tap on a machine in reach opens its panel and asks for its slots", () => {
+    const { m, machine } = open("smelter");
+    expect(m.act).toHaveBeenCalledWith({
+      type: "openMachine",
+      x: machine.x,
+      y: machine.y,
+      id: machine.id,
+    });
+    expect(panel().getAttribute("aria-label")).toBe("Smelter panel");
+    expect(host.querySelector(".mod-sheet")).toBeNull();
+    // The chat button gives way, as it does for the inventory sheet.
+    expect(chatHidden()).toBe(true);
+  });
+
+  it("out of reach it says Too far away and opens nothing", () => {
+    const w = withMachine("smelter");
+    const me = w.rig.state.players[w.rig.ids[0] as string] as { x: number; y: number };
+    w.rig.place(0, me.x - 9, me.y);
+    const m = mount(1, { rig: w.rig });
+    tapTile(w.rig, w.machine);
+    expect($(".mod-note").textContent).toBe(M.tooFar);
+    expect(host.querySelector(".mod-machine")).toBeNull();
+    expect(m.act).not.toHaveBeenCalled();
+  });
+
+  it("a machine without a recipe opens on the recipe list; one tap picks it and goes back", () => {
+    const { m, machine } = open("smelter");
+    feed(machine, slots());
+    expect(panel().dataset.view).toBe("recipes");
+    const rows = [...host.querySelectorAll<HTMLElement>(".mod-mrecipe")];
+    expect(rows.map((r) => r.dataset.recipe)).toEqual(["iron-plate", "copper-plate", "brick"]);
+    expect($(".mod-mtitle").textContent).toBe("Pick recipe: Smelter");
+    click(rows[2] as HTMLElement);
+    expect(m.act).toHaveBeenLastCalledWith({
+      type: "machineRecipe",
+      x: machine.x,
+      y: machine.y,
+      recipe: "brick",
+    });
+    expect(panel().dataset.view).toBe("machine");
+  });
+
+  it("the crafter III list has every crafter recipe, and the running one says Current", () => {
+    const { machine } = open("crafter-3");
+    feed(machine, slots({ r: "machine-kit", in: [0, 0, 0], st: "idle" }));
+    expect(panel().dataset.view).toBe("machine");
+    click($("button.mod-mbtn:not(.mod-mback)"));
+    const rows = [...host.querySelectorAll<HTMLElement>(".mod-mrecipe")];
+    expect(rows.map((r) => r.dataset.recipe)).toEqual([
+      "plank",
+      "gear",
+      "wire",
+      "crate",
+      "motor",
+      "machine-kit",
+    ]);
+    const current = rows.filter((r) => r.dataset.current);
+    expect(current.map((r) => r.dataset.recipe)).toEqual(["machine-kit"]);
+    expect(current[0]?.textContent).toContain("Current");
+    // The time is what a craft takes in this machine: the recipe's 10 s at the crafter III's speed 1.25.
+    expect(rows[5]?.textContent).toContain("8 s");
+    expect(rows[0]?.textContent).toContain("0.4 s");
+  });
+
+  it("a crafter I lists only the recipes with one input", () => {
+    const { machine } = open("crafter-1");
+    feed(machine, slots());
+    const rows = [...host.querySelectorAll<HTMLElement>(".mod-mrecipe")];
+    expect(rows.map((r) => r.dataset.recipe)).toEqual(["plank", "gear", "wire"]);
+  });
+
+  it("shows the head, the slots with ghost inputs, the progress, the fuel and the names", () => {
+    const { machine } = open("crafter-3");
+    feed(machine, slots({ r: "machine-kit", in: [2, 0, 1], out: 1, t: 30, st: "idle" }));
+    expect($(".mod-mtitle").textContent).toBe("Crafter III");
+    expect(status()).toBe("Waiting for motor");
+    expect(cell(0).getAttribute("aria-label")).toBe("Input: Crate, 2");
+    // An empty input is a ghost of its item with 0/n.
+    expect(cell(1).dataset.ghost).toBeDefined();
+    expect(cell(1).querySelector(".mod-count")?.textContent).toBe("0/1");
+    expect(cell(1).getAttribute("aria-label")).toBe("Input: Motor, 0 of 1");
+    expect(cell(2).querySelector(".mod-count")?.textContent).toBe("1");
+    expect(cell(SLOT_OUT).getAttribute("aria-label")).toBe("Output: Machine kit, 1");
+    // Item names under the slots; three inputs and the output are all there.
+    expect([...host.querySelectorAll(".mod-mcap")].map((c) => c.textContent)).toEqual([
+      "Crate",
+      "Motor",
+      "Brick",
+      "Machine kit",
+    ]);
+    expect($(".mod-mtime").textContent).toBe("1.0 / 8 s");
+    expect($(".mod-mbar").getAttribute("aria-valuenow")).toBe("13");
+    // The bag is under the machine, and every control reaches 44 px in the stylesheet.
+    expect(panel().querySelectorAll(".mod-grid .mod-slot")).toHaveLength(10);
+    expect(host.querySelector(".mod-hotbar")).not.toBeNull();
+  });
+
+  it("a smelter shows its fuel slot with the seconds left, and the status words", () => {
+    const { machine } = open("smelter");
+    feed(machine, slots({ r: "iron-plate", in: [3], f: 8, b: 930, t: 10, st: "working" }));
+    expect(status()).toBe("Working");
+    expect(cell(3).getAttribute("aria-label")).toBe("Fuel: Coal, 8");
+    expect($(".mod-mcell:has([data-slot='103']) .mod-mcap").textContent).toBe("Coal 31 s");
+    feed(machine, slots({ r: "iron-plate", in: [3], st: "nofuel" }));
+    expect(status()).toBe("No coal");
+    feed(machine, slots({ r: "iron-plate", in: [0], f: 3, st: "idle" }));
+    expect(status()).toBe("Waiting for iron ore");
+    feed(machine, slots({ r: "iron-plate", in: [1], f: 3, out: 20, st: "full" }));
+    expect(status()).toBe("Output full");
+    // With no recipe the panel is on the list; Back shows the machine, which says what to do.
+    feed(machine, slots({ st: "norecipe" }));
+    expect(panel().dataset.view).toBe("recipes");
+    click($(".mod-mback"));
+    expect(status()).toBe("Pick a recipe");
+  });
+
+  it("a tap on an item and then on a machine slot puts it in; a slot that refuses is muted", () => {
+    const { m, machine } = open("smelter", [
+      ["iron-ore", 5],
+      ["wood", 2],
+      ["coal", 4],
+    ]);
+    feed(machine, slots({ r: "iron-plate", in: [1], st: "idle" }));
+    // Nothing picked: nothing is muted.
+    expect(panel().querySelectorAll("[data-muted]")).toHaveLength(0);
+    click(slot(1)); // wood: nothing takes it
+    expect(
+      [...panel().querySelectorAll("[data-muted]")].map((e) => e.getAttribute("data-slot")),
+    ).toEqual(["100", "103", "104"]);
+    click(cell(0)); // a muted slot changes nothing: the wood stays picked
+    expect(m.act).not.toHaveBeenCalledWith(expect.objectContaining({ type: "machinePut" }));
+    expect(slot(1).dataset.picked).toBe("true");
+    click(slot(1));
+    click(slot(0)); // iron ore: only the input takes it
+    expect(
+      [...panel().querySelectorAll("[data-muted]")].map((e) => e.getAttribute("data-slot")),
+    ).toEqual(["103", "104"]);
+    click(cell(0));
+    expect(m.act).toHaveBeenLastCalledWith({
+      type: "machinePut",
+      x: machine.x,
+      y: machine.y,
+      from: 0,
+      item: "iron-ore",
+      slot: 0,
+    });
+    expect(slot(0).dataset.picked).toBeUndefined();
+    click(slot(2)); // coal goes to the fuel slot, also with no recipe chosen
+    feed(machine, slots());
+    click($(".mod-mback"));
+    expect(cell(3).hasAttribute("data-muted")).toBe(false);
+    click(cell(3));
+    expect(m.act).toHaveBeenLastCalledWith({
+      type: "machinePut",
+      x: machine.x,
+      y: machine.y,
+      from: 2,
+      item: "coal",
+      slot: 3,
+    });
+  });
+
+  it("a tap on a machine slot with nothing picked takes what is in it", () => {
+    const { m, machine } = open("smelter");
+    feed(machine, slots({ r: "iron-plate", in: [2], f: 5, out: 3, st: "working" }));
+    click(cell(SLOT_OUT));
+    expect(m.act).toHaveBeenLastCalledWith({
+      type: "machineTake",
+      x: machine.x,
+      y: machine.y,
+      slot: SLOT_OUT,
+    });
+    click(cell(0));
+    expect(m.act).toHaveBeenLastCalledWith({
+      type: "machineTake",
+      x: machine.x,
+      y: machine.y,
+      slot: 0,
+    });
+    // An empty slot takes nothing.
+    feed(machine, slots({ r: "iron-plate", in: [0], st: "idle" }));
+    const sent = m.act.mock.calls.length;
+    click(cell(0));
+    click(cell(SLOT_OUT));
+    expect(m.act.mock.calls).toHaveLength(sent);
+  });
+
+  it("a tap on a bag item names it in the panel, also when Craft was the last tab (finding 8)", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const w = withMachine("smelter");
+    const inv = w.rig.state.players[w.rig.ids[0] as string]?.inv;
+    if (inv) inv[6] = { item: "coal", n: 2 };
+    mount(1, { rig: w.rig });
+    openCraft();
+    tapTile(w.rig, w.machine);
+    feed(w.machine, slots({ r: "iron-plate", in: [1], st: "idle" }));
+    expect(panel().querySelector(".mod-grid")).not.toBeNull();
+    click(slot(6));
+    expect($(".mod-tip-name").textContent).toBe("Coal ×2");
+  });
+
+  describe("drag", () => {
+    const mouse = (target: Element, type: "pointerdown" | "pointermove" | "pointerup", x: number) =>
+      act(() => {
+        target.dispatchEvent(
+          new PointerEvent(type, {
+            pointerId: 5,
+            pointerType: "mouse",
+            button: 0,
+            clientX: x,
+            clientY: 300,
+            bubbles: true,
+            cancelable: true,
+          }),
+        );
+      });
+    const dragTo = (from: Element, to: Element | null) => {
+      document.elementFromPoint = () => to;
+      mouse(from, "pointerdown", 40);
+      mouse(from, "pointermove", 80);
+      mouse(from, "pointerup", 90);
+    };
+    afterEach(() => {
+      delete (document as { elementFromPoint?: unknown }).elementFromPoint;
+    });
+
+    it("an item dragged onto a machine slot is put in; a machine slot dragged to the bag is taken", () => {
+      const { m, machine } = open("smelter", [["iron-ore", 5]]);
+      feed(machine, slots({ r: "iron-plate", in: [1], out: 2, st: "working" }));
+      dragTo(slot(0), cell(0));
+      expect(m.act).toHaveBeenLastCalledWith({
+        type: "machinePut",
+        x: machine.x,
+        y: machine.y,
+        from: 0,
+        item: "iron-ore",
+        slot: 0,
+      });
+      dragTo(cell(SLOT_OUT), slot(7));
+      expect(m.act).toHaveBeenLastCalledWith({
+        type: "machineTake",
+        x: machine.x,
+        y: machine.y,
+        slot: SLOT_OUT,
+      });
+    });
+
+    type Finger = { identifier: number; clientX: number; clientY: number };
+    /** A touch event with these fingers down; whether the page cancelled it. */
+    const touch = (target: Element, type: string, fingers: Finger[]): boolean => {
+      const e = new globalThis.Event(type, { bubbles: true, cancelable: true });
+      Object.defineProperty(e, "touches", { value: fingers });
+      act(() => {
+        target.dispatchEvent(e);
+      });
+      return e.defaultPrevented;
+    };
+    const finger = (id: number, y: number): Finger => ({ identifier: id, clientX: 40, clientY: y });
+    /** An open panel with an item in its bag (slot 6), and a body that can scroll (jsdom has no layout). */
+    const phonePanel = () => {
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      const w = withMachine("smelter");
+      const inv = w.rig.state.players[w.rig.ids[0] as string]?.inv;
+      if (inv) inv[6] = { item: "iron-ore", n: 5 };
+      mount(1, { rig: w.rig });
+      tapTile(w.rig, w.machine);
+      feed(w.machine, slots({ r: "iron-plate", in: [1], st: "idle" }));
+      const body = $(".mod-mbody");
+      for (const [name, value] of [
+        ["scrollHeight", 600],
+        ["clientHeight", 200],
+        ["scrollTop", 0],
+      ] as const) {
+        Object.defineProperty(body, name, { value, configurable: true });
+      }
+      return { body, a: slot(6) };
+    };
+
+    it("on a phone a drag holds the panel still: every touch move is cancelled, a second finger too; a finger not dragging still scrolls", () => {
+      const { body, a } = phonePanel();
+
+      // No drag: the body scrolls, the move is the browser's.
+      touch(a, "touchstart", [finger(1, 300)]);
+      expect(touch(a, "touchmove", [finger(1, 240)])).toBe(false);
+      touch(a, "touchend", []);
+
+      // A hold starts the drag; from then on even the first small move is cancelled.
+      touch(a, "touchstart", [finger(1, 300)]);
+      pointer(a, "pointerdown", 4, 40, 300);
+      act(() => vi.advanceTimersByTime(HOLD_MS + 10));
+      expect($(".mod-dragghost")).not.toBeNull();
+      expect(touch(a, "touchmove", [finger(1, 297)])).toBe(true);
+      expect(touch(a, "touchmove", [finger(1, 240)])).toBe(true);
+      // A second finger lands, moves and lifts: still cancelled.
+      touch(a, "touchstart", [finger(1, 240), finger(2, 500)]);
+      expect(touch(body, "touchmove", [finger(1, 200), finger(2, 480)])).toBe(true);
+      touch(a, "touchend", [finger(1, 200)]);
+      expect(touch(a, "touchmove", [finger(1, 150)])).toBe(true);
+
+      // The drag is over: a finger on the body scrolls again.
+      pointer(a, "pointerup", 4, 40, 150);
+      expect(host.querySelector(".mod-dragghost")).toBeNull();
+      touch(a, "touchend", []);
+      touch(a, "touchstart", [finger(3, 300)]);
+      expect(touch(a, "touchmove", [finger(3, 240)])).toBe(false);
+    });
+
+    it("a drag the browser cancels lets the panel scroll again", () => {
+      const { a } = phonePanel();
+      pointer(a, "pointerdown", 4, 40, 300);
+      act(() => vi.advanceTimersByTime(HOLD_MS + 10));
+      expect($(".mod-dragghost")).not.toBeNull();
+      act(() => {
+        a.dispatchEvent(
+          new PointerEvent("pointercancel", { pointerId: 4, bubbles: true, cancelable: true }),
+        );
+      });
+      expect(host.querySelector(".mod-dragghost")).toBeNull();
+      touch(a, "touchstart", [finger(1, 300)]);
+      expect(touch(a, "touchmove", [finger(1, 240)])).toBe(false);
+    });
+
+    it("dropped on a slot that refuses, on another machine slot, or outside, nothing is sent", () => {
+      const { m, machine } = open("smelter", [["iron-ore", 5]]);
+      feed(machine, slots({ r: "iron-plate", in: [1], out: 2, st: "working" }));
+      const before = m.act.mock.calls.length;
+      dragTo(slot(0), cell(SLOT_OUT));
+      dragTo(slot(0), cell(3));
+      dragTo(cell(SLOT_OUT), cell(0));
+      dragTo(cell(SLOT_OUT), document.body);
+      expect(m.act.mock.calls).toHaveLength(before);
+    });
+  });
+
+  it("Close, E and the head's button close it and send closeInv; Back and Escape go back first", () => {
+    const { m, machine } = open("smelter");
+    feed(machine, slots());
+    expect(panel().dataset.view).toBe("recipes");
+    // In the recipe list Escape goes back first, then closes.
+    esc();
+    expect(panel().dataset.view).toBe("machine");
+    expect(m.act).not.toHaveBeenCalledWith({ type: "closeInv" });
+    esc();
+    expect(host.querySelector(".mod-machine")).toBeNull();
+    expect(m.act).toHaveBeenLastCalledWith({ type: "closeInv" });
+    tapTile(m.rig, machine, 2);
+    feed(machine, slots({ r: "brick", in: [0], st: "idle" }));
+    click($(".mod-mclose"));
+    expect(host.querySelector(".mod-machine")).toBeNull();
+    expect(m.act).toHaveBeenLastCalledWith({ type: "closeInv" });
+    tapTile(m.rig, machine, 3);
+    feed(machine, slots({ r: "brick", in: [0], st: "idle" }));
+    key("KeyE");
+    expect(host.querySelector(".mod-machine")).toBeNull();
+    // Back in the list: the Back button.
+    tapTile(m.rig, machine, 4);
+    feed(machine, slots({ r: "brick", in: [0], st: "idle" }));
+    click($("button.mod-mbtn:not(.mod-mback)"));
+    click($(".mod-mback"));
+    expect(panel().dataset.view).toBe("machine");
+  });
+
+  it("closes without sending when the host closes the piece (out of reach, removed), and at the day's end", () => {
+    const { m, machine } = open("smelter");
+    feed(machine, slots({ r: "brick", in: [0], st: "idle" }));
+    const sent = m.act.mock.calls.length;
+    feed(machine, null);
+    expect(host.querySelector(".mod-machine")).toBeNull();
+    expect(m.act.mock.calls).toHaveLength(sent);
+    // A piece of another building is ignored: it opens nothing.
+    feed({ id: machine.id + 99, x: 1, y: 1 }, slots());
+    expect(host.querySelector(".mod-machine")).toBeNull();
+    // The day's end closes an open panel.
+    tapTile(m.rig, machine, 2);
+    feed(machine, slots({ r: "brick", in: [0], st: "idle" }));
+    expect(host.querySelector(".mod-machine")).not.toBeNull();
+    m.rig.state.phase = "shift";
+    m.rig.state.earned = m.rig.state.quota;
+    m.rig.head.reportId = m.rig.head.day;
+    m.refresh();
+    m.pump();
+    expect(host.querySelector(".mod-machine")).toBeNull();
+  });
+
+  it("a piece still on its way after Close opens nothing", () => {
+    const { m, machine } = open("smelter");
+    esc();
+    expect(host.querySelector(".mod-machine")).toBeNull();
+    feed(machine, slots({ r: "brick", in: [0], st: "idle" }));
+    expect(host.querySelector(".mod-machine")).toBeNull();
+    expect(m.act).toHaveBeenLastCalledWith({ type: "closeInv" });
+  });
+
+  it("a late refusal of an earlier ask does not close the panel after the same machine was asked for again", async () => {
+    type Answer = { outcome: "accepted" | "refused"; message?: string };
+    let late: (a: Answer) => void = () => {};
+    let asks = 0;
+    const respond = (a: Action): Promise<Answer> => {
+      if (a.type !== "openMachine") return Promise.resolve({ outcome: "accepted" });
+      // The first ask's verdict waits; the second is accepted at once.
+      return ++asks === 1
+        ? new Promise<Answer>((r) => (late = r))
+        : Promise.resolve({ outcome: "accepted" });
+    };
+    const w = withMachine("smelter");
+    const m = mount(1, { rig: w.rig, respond });
+    tapTile(w.rig, w.machine);
+    feed(w.machine, slots({ r: "iron-plate", in: [1], st: "idle" }));
+    resetArea(m.cache);
+    m.pump(3);
+    expect(asks).toBe(2);
+    await act(async () => late({ outcome: "refused", message: "Too late" }));
+    // The note is shown, the panel stays: the second ask is the one that counts.
+    expect($(".mod-note").textContent).toBe("Too late");
+    expect(panel()).not.toBeNull();
+    expect(m.act).not.toHaveBeenCalledWith({ type: "closeInv" });
+  });
+
+  it("a new stream asks for the open machine again, once, and after Close it asks for nothing", () => {
+    const { m, machine } = open("smelter");
+    feed(machine, slots({ r: "brick", in: [0], st: "idle" }));
+    m.act.mockClear();
+    m.pump(3);
+    expect(m.act).not.toHaveBeenCalled();
+    resetArea(m.cache);
+    m.pump(3);
+    expect(m.act.mock.calls).toEqual([
+      [{ type: "openMachine", x: machine.x, y: machine.y, id: machine.id }],
+    ]);
+    esc();
+    m.act.mockClear();
+    resetArea(m.cache);
+    m.pump(3);
+    expect(m.act).not.toHaveBeenCalled();
+  });
+
+  describe("another player's items and the panel replace each other (finding 3)", () => {
+    const tapOnPlayer = (m: Mounted, id = 1) => {
+      const me = m.rig.head.players[m.rig.ids[0] as string] as { x: number; y: number };
+      const p = m.rig.head.players[m.rig.ids[1] as string] as { x: number; y: number };
+      const feet = toScreen({ x: me.x, y: me.y, zoom: 1, w: W, h: WORLD_H }, p.x, p.y);
+      pointer($(".mod-canvas"), "pointerdown", id, feet.x, feet.y - 22);
+      pointer($(".mod-canvas"), "pointerup", id, feet.x + 1, feet.y - 21);
+    };
+    /** Their items as the owner's piece brings them. */
+    const theirs = (m: Mounted, n: number) => {
+      const s = Array.from({ length: 15 }, () => null) as ({ item: string; n: number } | null)[];
+      s[2] = { item: "wood", n };
+      applyArea(m.cache, { k: "inv", who: m.rig.ids[1], s });
+      m.pump();
+    };
+    const setup = (options: Parameters<typeof mount>[1] = {}) => {
+      const w = withMachine("smelter", [], 2, 2);
+      const me = w.rig.state.players[w.rig.ids[0] as string] as { x: number; y: number };
+      w.rig.place(1, me.x, me.y + 1.5);
+      return { ...w, me, m: mount(2, { rig: w.rig, ...options }) };
+    };
+
+    it("a new stream asks for their open items again, once, and after Close it asks for nothing", () => {
+      const { m } = setup();
+      tapOnPlayer(m);
+      theirs(m, 3);
+      m.act.mockClear();
+      resetArea(m.cache);
+      m.pump(3);
+      expect(m.act.mock.calls).toEqual([[{ type: "openInv", player: m.rig.ids[1] }]]);
+      click($(".mod-others button"));
+      m.act.mockClear();
+      resetArea(m.cache);
+      m.pump(3);
+      expect(m.act).not.toHaveBeenCalled();
+    });
+
+    it("while input is off the ask for their items waits for it, and goes out once", () => {
+      const input = { on: true };
+      const { m } = setup({ input });
+      tapOnPlayer(m);
+      theirs(m, 3);
+      input.on = false;
+      m.refresh();
+      m.act.mockClear();
+      resetArea(m.cache);
+      m.pump(3);
+      expect(m.act).not.toHaveBeenCalled();
+      input.on = true;
+      m.refresh();
+      m.pump();
+      expect(m.act.mock.calls).toEqual([[{ type: "openInv", player: m.rig.ids[1] }]]);
+      m.refresh();
+      m.pump();
+      expect(m.act).toHaveBeenCalledTimes(1);
+    });
+
+    it("when the host closes their items the wish goes, so a new stream does not ask again", () => {
+      const { m } = setup();
+      tapOnPlayer(m);
+      theirs(m, 3);
+      // A late close of someone else leaves the wish alone.
+      applyArea(m.cache, { k: "inv", who: m.rig.ids[0], s: null });
+      expect(m.cache.wantInv).toBe(m.rig.ids[1]);
+      expect($(".mod-others")).not.toBeNull();
+      applyArea(m.cache, { k: "inv", who: m.rig.ids[1], s: null });
+      m.pump();
+      expect(host.querySelector(".mod-others")).toBeNull();
+      expect(m.cache.wantInv).toBeNull();
+      m.act.mockClear();
+      resetArea(m.cache);
+      m.pump(3);
+      expect(m.act).not.toHaveBeenCalled();
+    });
+
+    it("a day that ends before their first piece came leaves no wish for the next day", () => {
+      const { m } = setup();
+      tapOnPlayer(m);
+      expect(m.cache.wantInv).toBe(m.rig.ids[1]);
+      m.rig.state.phase = "shift";
+      m.rig.state.earned = m.rig.state.quota;
+      m.rig.head.reportId = m.rig.head.day;
+      m.refresh();
+      m.pump();
+      expect(m.cache.wantInv).toBeNull();
+    });
+
+    it("closing a panel while input is off owes the close, and it goes out once when input is back", () => {
+      const input = { on: true };
+      const { m, machine } = setup({ input });
+      tapTile(m.rig, machine);
+      feed(machine, slots({ r: "iron-plate", in: [1], st: "idle" }));
+      input.on = false;
+      m.refresh();
+      m.pump();
+      m.act.mockClear();
+      esc();
+      expect(host.querySelector(".mod-machine")).toBeNull();
+      expect(m.act).not.toHaveBeenCalled();
+      input.on = true;
+      m.refresh();
+      m.pump();
+      expect(m.act.mock.calls).toEqual([[{ type: "closeInv" }]]);
+      m.refresh();
+      m.pump();
+      expect(m.act).toHaveBeenCalledTimes(1);
+    });
+
+    it("closing their items while input is off owes the close, unless something opens meanwhile", () => {
+      const input = { on: true };
+      const { m, machine } = setup({ input });
+      tapOnPlayer(m);
+      theirs(m, 3);
+      input.on = false;
+      m.refresh();
+      m.pump();
+      m.act.mockClear();
+      click($(".mod-others-close"));
+      expect(m.act).not.toHaveBeenCalled();
+      // The machine is opened before input is back: only its open goes out.
+      tapTile(m.rig, machine, 2);
+      expect(m.act).not.toHaveBeenCalled();
+      input.on = true;
+      m.refresh();
+      m.pump();
+      expect(m.act.mock.calls).toEqual([
+        [{ type: "openMachine", x: machine.x, y: machine.y, id: machine.id }],
+      ]);
+    });
+
+    it("out of reach, a tap on a player says Too far away and leaves the open panel alone", () => {
+      const { m, machine, me } = setup();
+      tapTile(m.rig, machine);
+      feed(machine, slots({ r: "iron-plate", in: [1], st: "idle" }));
+      m.rig.place(1, me.x, me.y + 7.5);
+      m.refresh();
+      m.pump();
+      m.act.mockClear();
+      tapOnPlayer(m, 2);
+      expect($(".mod-note").textContent).toBe(M.tooFar);
+      expect(panel()).not.toBeNull();
+      expect(m.act).not.toHaveBeenCalled();
+    });
+
+    it("while reconnecting a tap on a player closes nothing and asks nothing", () => {
+      const input = { on: true };
+      const { m, machine } = setup({ input });
+      tapTile(m.rig, machine);
+      feed(machine, slots({ r: "iron-plate", in: [1], st: "idle" }));
+      input.on = false;
+      m.refresh();
+      m.pump();
+      m.act.mockClear();
+      tapOnPlayer(m, 2);
+      expect(panel()).not.toBeNull();
+      expect(m.act).not.toHaveBeenCalled();
+    });
+
+    it("a refusal from the host shows its note and leaves nothing half open", async () => {
+      const refuse = {
+        respond: async (a: Action) =>
+          a.type === "openInv"
+            ? { outcome: "refused" as const, message: "Not a player" }
+            : { outcome: "accepted" as const },
+      };
+      const { m, machine } = setup(refuse);
+      tapTile(m.rig, machine);
+      feed(machine, slots({ r: "iron-plate", in: [1], st: "idle" }));
+      tapOnPlayer(m, 2);
+      await act(async () => {});
+      expect($(".mod-note").textContent).toBe("Not a player");
+      expect(host.querySelector(".mod-machine")).toBeNull();
+      expect(host.querySelector(".mod-others")).toBeNull();
+      expect(m.cache.wantInv).toBeNull();
+      expect(m.act).toHaveBeenLastCalledWith({ type: "closeInv" });
+    });
+
+    it("a piece of their items still on its way when a machine is tapped open does not close the panel", () => {
+      const { m, machine } = setup();
+      tapOnPlayer(m);
+      expect(m.act).toHaveBeenCalledWith({ type: "openInv", player: m.rig.ids[1] });
+      tapTile(m.rig, machine, 2);
+      expect(panel()).not.toBeNull();
+      theirs(m, 3);
+      feed(machine, slots({ r: "iron-plate", in: [1], st: "idle" }));
+      expect(host.querySelector(".mod-others")).toBeNull();
+      expect(openedInventory(m.cache)).toBeNull();
+      expect(panel().dataset.view).toBe("machine");
+      expect(m.act).not.toHaveBeenCalledWith({ type: "closeInv" });
+    });
+
+    it("opening their items replaces an open machine, and their piece then shows", () => {
+      const { m, machine } = setup();
+      tapTile(m.rig, machine);
+      feed(machine, slots({ r: "iron-plate", in: [1], st: "idle" }));
+      expect(panel()).not.toBeNull();
+      tapOnPlayer(m, 2);
+      expect(host.querySelector(".mod-machine")).toBeNull();
+      expect(m.act).toHaveBeenLastCalledWith({ type: "openInv", player: m.rig.ids[1] });
+      theirs(m, 3);
+      expect($(".mod-others").getAttribute("aria-label")).toBe("Bo's items");
+      // The machine's own piece, late, opens nothing now.
+      feed(machine, slots({ r: "iron-plate", in: [1], st: "idle" }));
+      expect(host.querySelector(".mod-machine")).toBeNull();
+    });
+  });
+
+  it("a hotbar tap with the panel open picks the item and never starts a ghost", () => {
+    const w = withMachine("smelter", [["belt", 3]]);
+    const r = w.rig;
+    const m = mount(1, { rig: r });
+    tapTile(r, w.machine);
+    feed(w.machine, slots({ r: "brick", in: [0], st: "idle" }));
+    click(slot(0));
+    expect(slot(0).dataset.picked).toBe("true");
+    expect(host.querySelector(".mod-buildbar")).toBeNull();
+    // Closing the panel did not leave the belt held either.
+    esc();
+    m.pump();
+    expect(host.querySelector(".mod-buildbar")).toBeNull();
+    expect(slot(0).getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("with a building in hand, a tap on the machine's own tile opens it; a tap beside it places the ghost", () => {
+    const w = withMachine("smelter", [["belt", 3]]);
+    const m = mount(1, { rig: w.rig });
+    click(slot(0));
+    m.pump();
+    expect($(".mod-confirm")).not.toBeNull();
+    // Next to the machine: the ghost's.
+    tapTile(w.rig, { x: w.machine.x, y: w.machine.y + 3 });
+    expect(m.act).not.toHaveBeenCalledWith(expect.objectContaining({ type: "openMachine" }));
+    expect(host.querySelector(".mod-machine")).toBeNull();
+    // On the machine itself: its panel. The second tile of the 2 x 2 counts too.
+    tapTile(w.rig, { x: w.machine.x + 1, y: w.machine.y + 1 }, 2);
+    expect(m.act).toHaveBeenCalledWith({
+      type: "openMachine",
+      x: w.machine.x,
+      y: w.machine.y,
+      id: w.machine.id,
+    });
+    expect(host.querySelector(".mod-machine")).not.toBeNull();
+  });
+
+  it("a touch on a machine beside the ghost taps the machine: the ghost's drag area leaves out its tiles", () => {
+    // The belt's ghost stands two tiles ahead; the machine starts on the next tile, inside the
+    // one-tile drag area around the ghost.
+    const w = withMachine("smelter", [["belt", 3]], 3);
+    const m = mount(1, { rig: w.rig });
+    click(slot(0));
+    m.pump();
+    tapTile(w.rig, w.machine);
+    expect(m.act).toHaveBeenCalledWith({
+      type: "openMachine",
+      x: w.machine.x,
+      y: w.machine.y,
+      id: w.machine.id,
+    });
+    expect(host.querySelector(".mod-machine")).not.toBeNull();
   });
 });

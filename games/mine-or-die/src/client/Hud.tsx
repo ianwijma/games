@@ -11,7 +11,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { AreaCache } from "../area/guest";
 import type { ItemId } from "../items";
 import { PIT_VALUES } from "../tuning";
-import type { BuildingKind, State } from "../types";
+import type { BuildingKind, PriceMode, State } from "../types";
 import { type ReportsGame, ReportsSection } from "./dayend";
 import { formatClock, formatMoney, groupDigits, quotaShare } from "./format";
 import { useSheetGuard } from "./guard";
@@ -97,27 +97,137 @@ export function Hud({
 /** The items the pit pays for, in the order of the price table. */
 const PRICED = Object.keys(PIT_VALUES) as ItemId[];
 
-/** Item and name on the left, price on the right. Shared by the slip and the menu. */
-export function PriceList({ prices }: { prices: State["prices"] }) {
+/** How a price stands against the pit value: a direction, a whole percentage and words for a screen reader. */
+export interface PriceChange {
+  dir: "up" | "down" | "same";
+  percent: number;
+  text: string;
+}
+
+/** The change of `price` against the item's pit value, rounded to a whole percent; "same" when it rounds to none. */
+export function priceChange(item: ItemId, price: number): PriceChange {
+  const pit = (PIT_VALUES as Partial<Record<ItemId, number>>)[item] ?? 0;
+  const percent = pit > 0 ? Math.round(((price - pit) * 100) / pit) : 0;
+  if (percent === 0) return { dir: "same", percent: 0, text: "same as normal" };
+  const dir = percent > 0 ? "up" : "down";
+  return {
+    dir,
+    percent,
+    text: `${Math.abs(percent)} percent ${dir === "up" ? "above" : "below"} normal`,
+  };
+}
+
+/**
+ * Item and name on the left, price on the right. Shared by the slip and the menu. In the random and
+ * the demand mode each row also shows the change against the pit value: an arrow and a percentage, so
+ * colour is never the only signal.
+ */
+export function PriceList({
+  prices,
+  mode = "fixed",
+}: {
+  prices: State["prices"];
+  mode?: PriceMode;
+}) {
   return (
-    <ul className="mod-prices">
-      {PRICED.map((item) => (
-        <li key={item}>
-          <ItemIcon item={item} />
-          <span className="mod-price-name">{ITEM_NAMES[item]}</span>
-          <span className="mod-price">{formatMoney(prices[item] ?? 0)}</span>
-        </li>
-      ))}
+    <ul className="mod-prices" data-mode={mode}>
+      {PRICED.map((item) => {
+        const price = prices[item] ?? 0;
+        const change = mode === "fixed" ? null : priceChange(item, price);
+        return (
+          <li key={item} data-item={item}>
+            <ItemIcon item={item} />
+            <span className="mod-price-name">{ITEM_NAMES[item]}</span>
+            {change && (
+              <span
+                className="mod-change"
+                data-dir={change.dir}
+                role="img"
+                aria-label={change.text}
+              >
+                <span aria-hidden="true">
+                  {change.dir === "up" ? "▲" : change.dir === "down" ? "▼" : "="}
+                  {change.dir !== "same" && ` ${Math.abs(change.percent)}%`}
+                </span>
+              </span>
+            )}
+            <span className="mod-price">{formatMoney(price)}</span>
+          </li>
+        );
+      })}
     </ul>
   );
 }
 
-/** Today's prices, a slip over the world for a few seconds or until it is tapped (Defaults). */
-export function PriceSlip({ prices, onClose }: { prices: State["prices"]; onClose(): void }) {
+/** How long after its last scroll event the slip counts as scrolled (a flick keeps on a moment). */
+const SLIP_SCROLL_MS = 250;
+
+/**
+ * Today's prices, a slip over the world for a few seconds or until it is tapped (Defaults). While a
+ * finger is on it or it scrolls (a short phone shows 3 of its 14 rows) `onHold(true)` says so, and
+ * `onHold(false)` when it is let go; the board runs the time out only while it is not held.
+ */
+export function PriceSlip({
+  prices,
+  mode,
+  onClose,
+  onHold,
+}: {
+  prices: State["prices"];
+  mode?: PriceMode;
+  onClose(): void;
+  onHold?(held: boolean): void;
+}) {
+  const touches = useRef(new Set<number>());
+  const scrolling = useRef(false);
+  const settle = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const hold = useRef(onHold);
+  hold.current = onHold;
+  const held = useRef(false);
+  const update = (): void => {
+    const now = touches.current.size > 0 || scrolling.current;
+    if (now === held.current) return;
+    held.current = now;
+    hold.current?.(now);
+  };
+  useEffect(
+    () => () => {
+      if (settle.current) clearTimeout(settle.current);
+      // Gone while held (the menu opened over it): the board must not wait for a release.
+      if (held.current) hold.current?.(false);
+    },
+    [],
+  );
+  const lift = (e: { pointerId: number }): void => {
+    touches.current.delete(e.pointerId);
+    update();
+  };
   return (
-    <button type="button" className="mod-slip" data-control onClick={onClose}>
+    <button
+      type="button"
+      className="mod-slip"
+      data-control
+      onClick={onClose}
+      onPointerDown={(e) => {
+        touches.current.add(e.pointerId);
+        update();
+      }}
+      onPointerUp={lift}
+      onPointerCancel={lift}
+      onPointerLeave={lift}
+      onScroll={() => {
+        scrolling.current = true;
+        update();
+        if (settle.current) clearTimeout(settle.current);
+        settle.current = setTimeout(() => {
+          settle.current = null;
+          scrolling.current = false;
+          update();
+        }, SLIP_SCROLL_MS);
+      }}
+    >
       <span className="mod-slip-title">Today's prices</span>
-      <PriceList prices={prices} />
+      <PriceList prices={prices} {...(mode && { mode })} />
       <span className="mod-slip-hint">Tap to close</span>
     </button>
   );
@@ -299,6 +409,13 @@ export function confirmLabel(what: string, count: number, turns: number): string
   return `${placed}, turn ${turns}`;
 }
 
+/**
+ * A building's name in the confirm button: the kind as it is ("belt", "smelter"), but a crafter by
+ * the name it has everywhere else ("Crafter II", not "crafter-2").
+ */
+export const buildName = (kind: BuildingKind): string =>
+  kind.startsWith("crafter-") ? ITEM_NAMES[kind as ItemId] : kind;
+
 /** Turn and confirm for the building held (d138). The turn button turns a single ghost only. */
 export function BuildBar({
   kind,
@@ -329,7 +446,7 @@ export function BuildBar({
   onTurn(): void;
   onConfirm(): void;
 }) {
-  const what = kind;
+  const what = buildName(kind);
   const busy = pending > 0;
   return (
     <>
@@ -439,6 +556,20 @@ export function OptionsMenu({
   const ref = useRef<HTMLDivElement>(null);
   const [picking, setPicking] = useState(false);
   useSheetGuard(ref);
+  // The hold that opened this menu ends in a `click` over the scrim (or a button), which closed the
+  // menu at once or pressed a button. Only a press that started here, after the menu opened, counts;
+  // a click with no pointer behind it (`detail` 0: the keyboard, assistive tech) always counts.
+  const pressed = useRef(false);
+  const press = (): void => {
+    pressed.current = true;
+  };
+  const only =
+    (act: () => void) =>
+    (e: { detail: number }): void => {
+      const mine = pressed.current || e.detail === 0;
+      pressed.current = false;
+      if (mine) act();
+    };
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
       if (e.code === "Escape") onClose();
@@ -458,12 +589,14 @@ export function OptionsMenu({
         data-control
         tabIndex={-1}
         aria-label="Close"
-        onClick={onClose}
+        onPointerDown={press}
+        onClick={only(onClose)}
       />
       <div
         ref={ref}
         className="mod-opts"
         data-control
+        onPointerDownCapture={press}
         role="menu"
         aria-label={`${kind} options`}
         style={{ left, top, width: OPTIONS_W, maxHeight: `calc(100% - ${top + 8}px)` }}
@@ -474,7 +607,7 @@ export function OptionsMenu({
             role="menuitem"
             className="mod-opts-btn"
             data-control
-            onClick={onGrab}
+            onClick={only(onGrab)}
           >
             Grab all items
           </button>
@@ -487,7 +620,7 @@ export function OptionsMenu({
             data-control
             disabled={!several}
             aria-expanded={several ? picking : undefined}
-            onClick={() => setPicking((p) => !p)}
+            onClick={only(() => setPicking((p) => !p))}
           >
             <span>Mine: {ITEM_NAMES[ore.current]}</span>
             {several && <span aria-hidden="true">{picking ? "▾" : "▸"}</span>}
@@ -502,7 +635,7 @@ export function OptionsMenu({
                 className="mod-opts-ore"
                 data-control
                 aria-pressed={o.item === ore.current}
-                onClick={() => onOre(o.item)}
+                onClick={only(() => onOre(o.item))}
               >
                 <ItemIcon item={o.item} />
                 <span className="mod-ore-name">{ITEM_NAMES[o.item]}</span>
@@ -517,7 +650,7 @@ export function OptionsMenu({
           className="mod-opts-btn"
           data-danger
           data-control
-          onClick={onRemove}
+          onClick={only(onRemove)}
         >
           Remove
         </button>

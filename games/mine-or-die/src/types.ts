@@ -4,6 +4,7 @@ import type { AreaWorld } from "./area/state";
 import type { OrePlenty, WorldSettings } from "./gen";
 import type { ItemId, Slot } from "./items";
 import type { Overview } from "./overview/grid";
+import type { RecipeId } from "./recipes";
 
 export type { OrePlenty, WorldSettings };
 
@@ -96,12 +97,21 @@ export interface BotState extends BotHead {
 /** 0 = output towards +x, then clockwise in screen terms (the same turns as `Face`). */
 export type Rot = 0 | 1 | 2 | 3;
 
-export type BuildingKind = "mine" | "belt" | "chest" | "splitter" | "arm";
+export type BuildingKind =
+  | "mine"
+  | "belt"
+  | "chest"
+  | "splitter"
+  | "arm"
+  | "smelter"
+  | "crafter-1"
+  | "crafter-2"
+  | "crafter-3";
 
 /**
- * A building: `x`, `y` is its anchor tile. A mine is 2 x 2 from its top corner; a splitter is 1 deep
- * and 2 wide (the anchor and the tile to its right, seen along `rot`); every other kind is 1 x 1
- * (see `KINDS`).
+ * A building: `x`, `y` is its anchor tile. A mine and a smelter are 2 x 2 from their top corner, a
+ * crafter 3 x 3; a splitter is 1 deep and 2 wide (the anchor and the tile to its right, seen along
+ * `rot`); every other kind is 1 x 1 (see `KINDS`).
  */
 export interface Building {
   id: number;
@@ -153,6 +163,30 @@ export interface MineState {
   ore: ItemId;
 }
 
+/**
+ * A smelter's or crafter's state (host truth). Counts are enough: a slot can only hold what the
+ * recipe says, and a recipe change empties the slots. A slot holds at most `stackSize`.
+ */
+export interface MachineState {
+  /** The chosen recipe. */
+  r?: RecipeId;
+  /** Items in each input slot; the item is the recipe's input at that index. Empty without a recipe. */
+  in: number[];
+  /** Coal in the fuel slot (smelter); absent: 0. */
+  f?: number;
+  /** Ticks of work left in the burning coal (smelter); absent: 0. */
+  b?: number;
+  /** Items in the output slot (the recipe's output). */
+  out: number;
+  /** A craft is in progress; its inputs have left the slots. */
+  w?: 1;
+  /** Ticks of progress of that craft. */
+  t: number;
+}
+
+/** What a machine's picture shows. `idle`: it waits for input. */
+export type MachineStatus = "working" | "idle" | "full" | "nofuel" | "norecipe";
+
 /** What changed in one chunk. The terrain itself is never stored (d96). */
 export interface ChunkDelta {
   /** Tile index -> ore taken so far. */
@@ -171,16 +205,33 @@ export interface ChunkDelta {
   split?: Record<string, BeltTile>;
   /** Tile index -> an arm's swing and the item it holds (host truth). */
   arm?: Record<string, ArmState>;
+  /** Origin tile index -> a smelter's or crafter's slots and craft (host truth). */
+  machine?: Record<string, MachineState>;
 }
 
 export type Difficulty = "easy" | "normal" | "hard";
 export type Phase = "day" | "shift" | "over";
+
+/** How the day's prices are made (d129): the same every day, random in a band, or by what sold. */
+export type PriceMode = "fixed" | "random" | "demand";
 
 /** The world's settings: the generator reads `side` and `orePlenty`. */
 export interface GameSettings extends WorldSettings {
   difficulty: Difficulty;
   /** Minutes the current day lasts; changes only at `continueDay` (d107). */
   dayMinutes: number;
+  /** A locked world setting (d130), chosen before the start. */
+  priceMode: PriceMode;
+}
+
+/**
+ * What the price modes remember (3A, "Price modes"): lives with the world, never on a page. `sold`
+ * counts today's priced items, by hand and by belt. `stage` is the demand mode's: 0 to 2 of the
+ * items still recovering; an item without an entry is at 3 (its normal value).
+ */
+export interface Market {
+  sold: Partial<Record<ItemId, number>>;
+  stage: Partial<Record<ItemId, 0 | 1 | 2>>;
 }
 
 /** One point per minute of the day, for the three day-end graphs (d135). Reset at day start. */
@@ -326,6 +377,8 @@ export interface WorldData {
    * before it existed has 0.
    */
   beltTick: number;
+  /** What the price modes remember (3A). */
+  market: Market;
 }
 
 /**
@@ -378,6 +431,8 @@ export interface State {
   finished: boolean;
   /** The id the next building gets. */
   nextId: number;
+  /** What the price modes remember (3A). */
+  market: Market;
   /** The seated players who voted to end the day early, sorted; reset at each day start. */
   votes: PlayerId[];
   /** How many seated players are connected now: the vote needs all of them. Set by the host each tick. */
@@ -483,7 +538,29 @@ export type Action =
   | { type: "openReport"; id: number | null }
   /** Another player's inventory is sent while it is open and in reach (2C, d57, d70). */
   | { type: "openInv"; player: PlayerId }
-  | { type: "closeInv" };
+  | { type: "closeInv" }
+  /**
+   * 3A, by hand. `x`, `y` is any tile of the machine. Slots: 0 to 2 the inputs, 3 the fuel, 4 the
+   * output. `machinePut` moves what fits of inventory slot `from`, which must hold `item`, into a
+   * slot; `machineTake` moves what fits of a slot into the inventory; `machineRecipe` changes the
+   * recipe and hands back everything the old one held.
+   */
+  | { type: "machinePut"; x: number; y: number; from: number; item: ItemId; slot: number }
+  | { type: "machineTake"; x: number; y: number; slot: number }
+  | { type: "machineRecipe"; x: number; y: number; recipe: string }
+  /**
+   * Opens the slot stream of the machine covering a tile (replaces an open inventory); `closeInv`
+   * closes it. `id` is the building the page means: another building there is refused.
+   */
+  | { type: "openMachine"; x: number; y: number; id: number };
+
+/** What a Continue lobby reads of the saved world (`savedLobby`; the shell hands it to `Settings`). */
+export interface SavedLobby {
+  /** Every character of the world, the played ones first. */
+  characters: Character[];
+  /** The world's own price mode: the lobby shows it, and it never changes. */
+  priceMode: PriceMode;
+}
 
 /** Lobby settings. All optional; the lobby `Settings` fills them in. */
 export interface Config {
@@ -495,6 +572,8 @@ export interface Config {
   side?: number;
   orePlenty?: OrePlenty;
   difficulty?: Difficulty;
+  /** How the day's prices are made; locked once the world starts (d130). Default fixed. */
+  priceMode?: PriceMode;
   /** Minutes of the first day: 10, 20, 30, 45 or 60. */
   dayMinutes?: number;
   /** Minutes the room waits for a gone owner: 1, 2, 5 or 10 (2A, d130). Default 2. */
@@ -588,6 +667,8 @@ export type Event =
       started: boolean;
       /** The head's `reportId` now: raised at a day end, which is when the report is built. */
       reportId: number;
+      /** The day's price list (3A): a page takes it when `started`. */
+      prices: Head["prices"];
     }
   /** Who voted to end the day early (the whole sorted list: at most four ids). */
   | { t: "votes"; votes: PlayerId[] }

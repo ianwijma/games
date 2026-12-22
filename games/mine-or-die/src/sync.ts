@@ -4,9 +4,10 @@ import { type AreaCache, cacheView, noteCentre } from "./area/guest";
 import { botsOf } from "./bots";
 import { applyAssign, applyLeft, applyPicks, applyWait, charId } from "./characters";
 import { cloneQueue } from "./craft";
-import { applyDay, fixedPrices, quotaOf, secondsLeft } from "./day";
+import { applyDay, quotaOf, secondsLeft } from "./day";
 import { GENERATOR_VERSION } from "./gen";
 import { type MoveMode, moveStep, NORMAL_MODE, POSITION_GRID } from "./move";
+import { dayPrices, emptyMarket } from "./prices";
 import { RECIPE_IDS, recipeOf } from "./recipes";
 import { seatPlayer, spawnOf } from "./seats";
 import { jobTicks } from "./step";
@@ -40,11 +41,20 @@ export function setupRound(ctx: RealtimeSetup<Config>): Head {
   const difficulty = config.difficulty ?? "normal";
   const minutes = config.dayMinutes ?? TUNING.dayMinutes;
   const seats = players.map((p) => p.id);
+  const priceMode = config.priceMode ?? "fixed";
+  // The lobby draws the seed (d160); the rules only fall back to a draw when none is given. It is
+  // always the first draw (`game.ts` makes the world's seed the same way); day 1's prices come after.
+  const seed = config.seed ?? random.int(0x7fffffff);
   const state: Head = {
     gen: GENERATOR_VERSION,
-    // The lobby draws the seed (d160); the rules only fall back to a draw when none is given.
-    seed: config.seed ?? random.int(0x7fffffff),
-    settings: { side, orePlenty: config.orePlenty ?? "normal", difficulty, dayMinutes: minutes },
+    seed,
+    settings: {
+      side,
+      orePlenty: config.orePlenty ?? "normal",
+      difficulty,
+      dayMinutes: minutes,
+      priceMode,
+    },
     seats,
     players: {},
     day: 1,
@@ -55,7 +65,7 @@ export function setupRound(ctx: RealtimeSetup<Config>): Head {
     quota: quotaOf(1, difficulty),
     nextDayMinutes: minutes,
     ownerWait: config.ownerWait ?? TUNING.ownerWaitMinutes,
-    prices: fixedPrices(),
+    prices: dayPrices(priceMode, emptyMarket(), random),
     names: Object.fromEntries(players.map((p) => [p.id, p.name])),
     finished: false,
     votes: [],

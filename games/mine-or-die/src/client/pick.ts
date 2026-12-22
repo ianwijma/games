@@ -23,7 +23,8 @@ export type PickKind =
   | "mine"
   | "chest"
   | "arm"
-  | "splitter";
+  | "splitter"
+  | "machine";
 
 /** One drawn sprite that a tap can land on. */
 export interface Pickable {
@@ -61,12 +62,13 @@ export function pickAt(drawn: readonly Pickable[], view: View, px: number, py: n
 
 /** The action a tap on `pick` asks for: work on an ore tile or a tree, nothing for the rest. */
 export function actionFor(world: WorldView, pick: Pick): Action | null {
-  // A mine stands on ore, but a tap on it is not work on that ore; nor is a tap on a chest.
+  // A mine stands on ore, but a tap on it is not work on that ore; nor is a tap on a chest or a machine.
   if (
     pick.what === "mine" ||
     pick.what === "chest" ||
     pick.what === "arm" ||
-    pick.what === "splitter"
+    pick.what === "splitter" ||
+    pick.what === "machine"
   ) {
     return null;
   }

@@ -8,7 +8,7 @@ import { UpdateNoticeView } from "./UpdateNotice";
 import { FencedBar, SaveSheet, WorldSlips } from "./WorldSheets";
 import { ExportBackupButton, WorldSaveProvider } from "./world-context";
 import type { WorldController, WorldState } from "./world-controller";
-import { FENCED_MESSAGE, MOVED_TEXT } from "./worlds";
+import { FENCED_LEAVE_CLOSES, FENCED_MESSAGE, FENCED_STOPPED, MOVED_TEXT } from "./worlds";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -134,6 +134,32 @@ describe("Saving and Fenced", () => {
     await click(button("Export backup"));
     expect(c.exportBackup).toHaveBeenCalledTimes(1);
     await act(async () => root.render(<FencedBar controller={c} />));
+  });
+
+  test("Fenced: Reload first, Leave second; the room-closes line only while this tab hosts", async () => {
+    const reload = vi.fn();
+    const c = controller({ fenced: true });
+    let hosting = true;
+    (c as { hosting?: () => boolean }).hosting = () => hosting;
+    await act(async () => root.render(<FencedBar controller={c} onReload={reload} />));
+    const labels = [...host.querySelectorAll("button")].map((b) => b.textContent);
+    expect(labels).toEqual(["Reload", "Export backup", "Leave"]);
+    expect(host.textContent).toContain(FENCED_LEAVE_CLOSES);
+    expect(FENCED_LEAVE_CLOSES).toBe("Leaving closes the room for everyone.");
+    await click(button("Reload"));
+    expect(reload).toHaveBeenCalledTimes(1);
+    hosting = false;
+    await act(async () => root.render(<FencedBar controller={c} onReload={reload} key="b" />));
+    expect(host.textContent).not.toContain(FENCED_LEAVE_CLOSES);
+  });
+
+  test("Fenced: the bar says the world stopped here, and offers Leave", async () => {
+    const c = controller({ fenced: true });
+    await act(async () => root.render(<WorldSlips controller={c} />));
+    expect(host.querySelector("[role=alert]")?.textContent).toContain(FENCED_STOPPED);
+    expect(FENCED_STOPPED).toBe("The world is stopped in this tab.");
+    await click(button("Leave"));
+    expect(c.leaveWithoutSaving).toHaveBeenCalledTimes(1);
   });
 });
 

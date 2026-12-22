@@ -138,21 +138,25 @@ export function buildingOrigin(world: WorldView, x: number, y: number): Building
   return world.chunks[chunkKey(cx, cy)]?.b?.[(y - cy * CHUNK) * CHUNK + (x - cx * CHUNK)];
 }
 
-/** A mine is 2 x 2 from its origin (`KINDS` says which kinds are). */
+/** A mine is 2 x 2 from its origin; this is the ore a mine covers (`KINDS` has every size). */
 export const MINE_SIZE = 2;
 
+/** The widest building (a crafter): its origin is at most this many tiles minus 1 before a tile it covers. */
+const WIDEST = 3;
+
 /**
- * The building that covers tile (x, y): one on it, a 2 x 2 (a mine) whose corner reaches it, or a
- * lane piece (a splitter) whose anchor is a neighbour and whose second lane is this tile.
+ * The building that covers tile (x, y): one on it, a 2 x 2 or 3 x 3 (a mine, a smelter, a crafter)
+ * whose corner reaches it, or a lane piece (a splitter) whose anchor is a neighbour and whose
+ * second lane is this tile.
  */
 export function buildingAt(world: WorldView, x: number, y: number): Building | undefined {
   const here = buildingOrigin(world, x, y);
   if (here) return here;
-  for (let dy = 0; dy < MINE_SIZE; dy++) {
-    for (let dx = 0; dx < MINE_SIZE; dx++) {
+  for (let dy = 0; dy < WIDEST; dy++) {
+    for (let dx = 0; dx < WIDEST; dx++) {
       if (dx === 0 && dy === 0) continue;
       const b = buildingOrigin(world, x - dx, y - dy);
-      if (b && KINDS[b.kind].size === MINE_SIZE) return b;
+      if (b && KINDS[b.kind].size > Math.max(dx, dy)) return b;
     }
   }
   for (const [dx, dy] of DIRS) {

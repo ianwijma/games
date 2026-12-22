@@ -12,6 +12,8 @@ import { footprint, mineStatus } from "../factory";
 import { GROUND, OVERLAY_TREE } from "../gen";
 import { ITEM_IDS, type ItemId, ORE_ITEMS } from "../items";
 import { KINDS, lanesOf } from "../kinds";
+import { machineStatus } from "../machine";
+import { RECIPE_LIST, recipesFor } from "../recipes";
 import { NODE_TICKS, TUNING, WORLD } from "../tuning";
 import type { Building, BuildingKind, ChunkDelta, MineState, Rot, World } from "../types";
 import { buildingAt, isPit, locate, terrainOf, tileAt, walkable } from "../world";
@@ -20,6 +22,7 @@ import {
   type ChunkPart,
   type ChunkPiece,
   type Json,
+  MACHINE_STATUS,
   pieceBytes,
   SECTIONS,
   type Section,
@@ -29,6 +32,8 @@ const CHUNK = WORLD.chunk;
 const TILES = CHUNK * CHUNK;
 /** Kinds of the wire, by name. */
 const STATUS = { working: 0, waiting: 1, empty: 2 } as const;
+/** `mc` status of a working machine. */
+const WORKING = MACHINE_STATUS.indexOf("working");
 
 export const emptyContent = (): ChunkContent => ({
   tk: {},
@@ -36,6 +41,7 @@ export const emptyContent = (): ChunkContent => ({
   b: {},
   mn: {},
   am: {},
+  mc: {},
   cf: {},
   sp: {},
   bl: "",
@@ -228,6 +234,26 @@ function statePictures(
       live.add(key);
     } else delete streak[key];
   }
+  // A smelter or crafter shows its recipe at once; "working" shows at once too and is left only when
+  // no encode saw it for the hold (a craft ends and the next starts: the chunk does not follow).
+  for (const [index, m] of Object.entries(delta.machine ?? {})) {
+    const b = delta.b?.[index];
+    if (!b || !KINDS[b.kind].works) continue;
+    for (const name of ["mr", "ms", "mw"]) keep(name, index);
+    const real = MACHINE_STATUS.indexOf(machineStatus(b, m));
+    const recipe = m.r === undefined ? -1 : RECIPE_LIST.findIndex((r) => r.id === m.r);
+    const was = streak[`ms${index}`];
+    const fresh = was === undefined || streak[`mr${index}`] !== recipe + 1;
+    let seen = streak[`mw${index}`] ?? now;
+    if (real === WORKING) seen = now;
+    // Held: it was shown working, the recipe is the same and an encode saw it working lately.
+    const shown =
+      !fresh && was === WORKING && real !== WORKING && now - seen < hold ? WORKING : real;
+    streak[`mw${index}`] = seen;
+    streak[`mr${index}`] = recipe + 1;
+    streak[`ms${index}`] = shown;
+    out.mc[index] = [recipe, shown];
+  }
   // A building that is gone leaves nothing behind for the next one on its tile. Only a chunk that
   // has or had some of these looks (`hp`): a chunk of belts alone costs nothing here.
   if (live.size === 0 && !streak.hp) return;
@@ -306,9 +332,10 @@ export function encodeContent(
         leftTenths(world, b, mine),
       ];
     }
-    statePictures(world, delta, streak, out);
     splitterHolds(world, delta, out);
   }
+  // A chunk whose last building went has no delta any more: the pictures still look, to forget its keys.
+  statePictures(world, delta ?? {}, streak, out);
   out.bl = blockedBits(world, cx, cy);
   return out;
 }
@@ -488,6 +515,11 @@ const VALID: Record<Section, (v: unknown) => boolean> = {
     isInt(v[2], 0, 10),
   am: (v) =>
     Array.isArray(v) && v.length === 2 && isInt(v[0], -1, ITEM_IDS.length - 1) && isInt(v[1], 0, 2),
+  mc: (v) =>
+    Array.isArray(v) &&
+    v.length === 2 &&
+    isInt(v[0], -1, RECIPE_LIST.length - 1) &&
+    isInt(v[1], 0, MACHINE_STATUS.length - 1),
   cf: (v) => v === 1,
   sp: (v) =>
     Array.isArray(v) &&
@@ -550,6 +582,7 @@ export function applyPart(base: ChunkContent | null, part: ChunkPart): ChunkCont
         b: { ...base.b },
         mn: { ...base.mn },
         am: { ...base.am },
+        mc: { ...base.mc },
         cf: { ...base.cf },
         sp: { ...base.sp },
         bl: base.bl,
@@ -571,6 +604,12 @@ export function applyPart(base: ChunkContent | null, part: ChunkPart): ChunkCont
   // A mine stands on a mine: nothing else to draw it from.
   for (const k of Object.keys(out.mn)) if (out.b[k]?.[0] !== "mine") return null;
   for (const k of Object.keys(out.am)) if (out.b[k]?.[0] !== "arm") return null;
+  // A machine's picture sits on a smelter or crafter, and its recipe is one that kind makes.
+  for (const [k, [recipe]] of Object.entries(out.mc)) {
+    const kind = out.b[k]?.[0] as BuildingKind | undefined;
+    if (!kind || !KINDS[kind].works) return null;
+    if (recipe >= 0 && !recipesFor(kind).some((r) => r.id === RECIPE_LIST[recipe]?.id)) return null;
+  }
   for (const k of Object.keys(out.cf)) if (out.b[k]?.[0] !== "chest") return null;
   for (const k of Object.keys(out.sp)) if (out.b[k]?.[0] !== "splitter") return null;
   return out;

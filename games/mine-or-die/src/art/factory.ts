@@ -43,7 +43,7 @@ export const MINE_OUT: readonly (readonly [number, number])[] = [
   [0, -1],
 ];
 
-type Rect = readonly [number, number, number, number];
+export type Rect = readonly [number, number, number, number];
 
 /** The two visible faces of a rect [x, y, w, d]: S is the left front, E the right front. */
 const fS = (r: Rect, u0: number, u1: number, z0: number, z1: number): Pt[] => [

@@ -5,18 +5,19 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Sprite, Sprites } from "../art/sprites";
 import { OVERLAY_TREE } from "../gen";
-import { terrainOf, type WorldView } from "../world";
+import { locate, terrainOf, type WorldView } from "../world";
 import type { View } from "./geometry";
 import { perfStats } from "./perfstats";
 import { createRenderer, NO_EXTRAS, type Renderer, type ScenePlayer } from "./render";
 
-type Tag = "chunk" | "tree" | "player" | "rock" | "ground" | "other";
+type Tag = "chunk" | "tree" | "player" | "rock" | "ground" | "crafter" | "other";
 const tags = new WeakMap<object, Tag>();
 
 function fakeSprites(): Sprites {
   const made = new Map<string, Sprite>();
   const tagOf = (n: string): Tag => {
     if (n === "tree") return "tree";
+    if (n === "crafter") return "crafter";
     if (n === "figure") return "player";
     if (n === "rockFace" || n === "rockCap") return "rock";
     if (n === "ground" || n === "water") return "ground";
@@ -30,18 +31,24 @@ function fakeSprites(): Sprites {
     if (!s) {
       const canvas = {} as HTMLCanvasElement;
       tags.set(canvas, tagOf(n));
-      s = { canvas, w: 40, h: 60, ax: 20, ay: 50, scale: 1, solid: () => true };
+      // a crafter's body is 164 x 116 px, anchored 82 across and 34 down
+      s =
+        n === "crafter"
+          ? { canvas, w: 164, h: 116, ax: 82, ay: 34, scale: 1, solid: () => true }
+          : { canvas, w: 40, h: 60, ax: 20, ay: 50, scale: 1, solid: () => true };
       made.set(key, s);
     }
     return s;
   };
-  const getters = new Map<string, (...args: unknown[]) => Sprite>();
+  // What goes on a crafter's body has no picture here, so only the body can make the cache draw a tree again.
+  const bare = new Set(["gantry", "beacon", "crafterShadow", "crafterWindow"]);
+  const getters = new Map<string, (...args: unknown[]) => Sprite | null>();
   return new Proxy({} as Sprites, {
     get: (_t, name) => {
       const n = String(name);
       let fn = getters.get(n);
       if (!fn) {
-        fn = (...args: unknown[]) => sprite(n, args);
+        fn = (...args: unknown[]) => (bare.has(n) ? null : sprite(n, args));
         getters.set(n, fn);
       }
       return fn;
@@ -238,6 +245,44 @@ describe("the frame far out", () => {
     expect(q).toBeGreaterThan(-1);
     // Whatever tree is drawn again here is drawn before the player: the player stands over it.
     expect(log.slice(q + 1)).not.toContain("tree");
+  });
+
+  it("draws a tree again on top of a crafter it stands in front of, and not one it stands behind", () => {
+    const { renderer, log } = setup();
+    const w = world();
+    const tree = aTree(w);
+    alone(w, tree);
+    const put = (x: number, y: number): void => {
+      const at = locate(x, y);
+      const delta = w.chunks[at.key] ?? {};
+      w.chunks[at.key] = {
+        ...delta,
+        b: { [at.index]: { id: 1, kind: "crafter-1", x, y, rot: 0, by: "p" } },
+        machine: { [at.index]: { in: [], out: 0, t: 0 } },
+      };
+    };
+    const view: View = { x: tree.x + 0.5, y: tree.y + 0.5, zoom: 0.5, w: 800, h: 600 };
+    // Four tiles up and one across from the tree: its body, depth x + y + 3, is behind the tree.
+    put(tree.x - 4, tree.y - 1);
+    settle(renderer, w, view, [], log);
+    const c = log.indexOf("crafter");
+    expect(c).toBeGreaterThan(-1);
+    expect(perfStats.staticsRedrawn).toBeGreaterThan(0);
+    expect(log.slice(c + 1)).toContain("tree");
+
+    // One tile on and across the other way: the crafter is in front of the tree, drawn last.
+    const front = setup();
+    const w2 = world();
+    alone(w2, tree);
+    const at = locate(tree.x + 1, tree.y);
+    w2.chunks[at.key] = {
+      ...(w2.chunks[at.key] ?? {}),
+      b: { [at.index]: { id: 1, kind: "crafter-1", x: tree.x + 1, y: tree.y, rot: 0, by: "p" } },
+      machine: { [at.index]: { in: [], out: 0, t: 0 } },
+    };
+    settle(front.renderer, w2, view, [], front.log);
+    expect(front.log.indexOf("crafter")).toBeGreaterThan(-1);
+    expect(front.log.slice(front.log.indexOf("crafter") + 1)).not.toContain("tree");
   });
 
   it("redraws nothing when nothing moves near anything tall", () => {

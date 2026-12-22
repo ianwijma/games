@@ -14,7 +14,7 @@ import {
   overBelt,
   placeProblem,
 } from "./builder";
-import { confirmLabel } from "./Hud";
+import { buildName, confirmLabel } from "./Hud";
 
 const C = pitCentre(128);
 const X = C + 6;
@@ -131,5 +131,13 @@ describe("the confirm label", () => {
     expect(confirmLabel("belt", 1, 1)).toBe("Place belt, turn 1");
     expect(confirmLabel("belt", 0, 1)).toBe("Turn belt");
     expect(confirmLabel("belt", 0, 3)).toBe("Turn 3 belts");
+  });
+
+  it("names a crafter as the game does, not by its kind id", () => {
+    expect(buildName("belt")).toBe("belt");
+    expect(buildName("smelter")).toBe("smelter");
+    expect(buildName("crafter-1")).toBe("Crafter I");
+    expect(buildName("crafter-3")).toBe("Crafter III");
+    expect(confirmLabel(buildName("crafter-2"), 1, 0)).toBe("Place Crafter II");
   });
 });

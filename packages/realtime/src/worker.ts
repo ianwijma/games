@@ -237,6 +237,12 @@ export type SimToPage<State = unknown, Snapshot = unknown, Event = unknown> =
       bytes?: number;
       /** `world` games: `WorldDef.toSave(head, world)` taken at the same tick boundary. */
       save?: Json;
+      /**
+       * Additive (2C). A disk capture: ms this simulation could not tick because of it, by its own
+       * clock. The copy and `toSave` of this one, plus the post (structured clone) of the capture
+       * before it: its own post cannot be in the message. No waiting in any queue.
+       */
+      block?: number;
     }
   /**
    * Additive. The rules called `ctx.keep`: the page stores `value` under `key` in its host store,

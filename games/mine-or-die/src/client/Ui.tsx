@@ -26,12 +26,13 @@ import { formatMoney } from "./format";
 import { useSheetGuard } from "./guard";
 import type { Mine } from "./model";
 import type { SeatPopups } from "./pickup";
-import { HOLD_MS, HOLD_SLOP } from "./sheet-touch";
+import { HOLD_MS, HOLD_SLOP, setItemDrag } from "./sheet-touch";
 import {
   HOTBAR,
   ITEM_NAMES,
   recipeName,
   type SheetTab,
+  SLOTS,
   secondsText,
   slotLabel,
   tipText,
@@ -100,6 +101,7 @@ export function useSlotDrag(onDrop: (from: number, to: number | null) => void): 
     };
     const begin = (x: number, y: number) => {
       active = true;
+      setItemDrag(true);
       document.querySelector(`[data-slot="${index}"]`)?.setAttribute("data-dragging", "");
       setDrag({ item: slot.item, x, y });
     };
@@ -143,7 +145,10 @@ export function useSlotDrag(onDrop: (from: number, to: number | null) => void): 
       over?.removeAttribute("data-drop");
       document.querySelector(`[data-slot="${index}"]`)?.removeAttribute("data-dragging");
       over = null;
-      if (active) setDrag(null);
+      if (active) {
+        setDrag(null);
+        setItemDrag(false);
+      }
       active = false;
       cleanup.current = null;
     };
@@ -165,13 +170,24 @@ export function useSlotDrag(onDrop: (from: number, to: number | null) => void): 
   return { start, ghost };
 }
 
-function SlotButton({
+/** What a slot of a machine looks like besides its items. */
+export interface SlotLook {
+  /** The slot cannot take the picked item: it steps back and says so. */
+  muted?: boolean;
+  /** An empty slot shows the item it waits for, faint, with how many a craft takes: "0/2". */
+  ghost?: { item: ItemId; need: number };
+  /** The accessible name when it differs from the item's (an empty output slot, a fuel slot). */
+  label?: string;
+}
+
+export function SlotButton({
   index,
   slot,
   ui,
   onTap,
   onDrag,
   hint,
+  look,
 }: {
   index: number;
   slot: Slot;
@@ -179,9 +195,11 @@ function SlotButton({
   onTap(i: number): void;
   onDrag?: DragStart;
   hint?: string;
+  look?: SlotLook;
 }) {
   const held = !ui.open && ui.held === index;
   const picked = ui.open && ui.picked === index;
+  const ghost = !slot && look?.ghost;
   return (
     <button
       type="button"
@@ -190,8 +208,11 @@ function SlotButton({
       data-slot={index}
       data-held={held || undefined}
       data-picked={picked || undefined}
-      aria-label={slotLabel(slot)}
+      data-muted={look?.muted || undefined}
+      data-ghost={ghost ? "" : undefined}
+      aria-label={look?.label ?? slotLabel(slot)}
       aria-pressed={held || picked}
+      aria-disabled={look?.muted || undefined}
       onPointerDown={onDrag && ((e) => onDrag(e, index, slot))}
       onClick={() => onTap(index)}
     >
@@ -202,7 +223,42 @@ function SlotButton({
           <span className="mod-count">{slot.n}</span>
         </>
       )}
+      {ghost && (
+        <>
+          <ItemIcon item={ghost.item} />
+          <span className="mod-count">0/{ghost.need}</span>
+        </>
+      )}
     </button>
+  );
+}
+
+/** The bag: the slots past the hotbar, as many as the inventory has. The sheet and the machine panel show it. */
+export function BagGrid({
+  inv,
+  ui,
+  onSlot,
+  onDrag,
+}: {
+  inv: readonly Slot[];
+  ui: UiState;
+  onSlot(i: number): void;
+  onDrag?: DragStart;
+}) {
+  return (
+    <div className="mod-grid">
+      {Array.from({ length: SLOTS - HOTBAR }, (_, k) => (
+        <SlotButton
+          // biome-ignore lint/suspicious/noArrayIndexKey: a slot is its place; nothing reorders
+          key={k}
+          index={HOTBAR + k}
+          slot={inv[HOTBAR + k] ?? null}
+          ui={ui}
+          onTap={onSlot}
+          onDrag={onDrag}
+        />
+      ))}
+    </div>
   );
 }
 
@@ -599,19 +655,7 @@ export function Sheet({
     >
       <div className="mod-sheet-main">
         {ui.tab === "items" ? (
-          <div className="mod-grid">
-            {Array.from({ length: 10 }, (_, k) => (
-              <SlotButton
-                // biome-ignore lint/suspicious/noArrayIndexKey: a slot is its place; nothing reorders
-                key={k}
-                index={HOTBAR + k}
-                slot={mine.inv[HOTBAR + k] ?? null}
-                ui={ui}
-                onTap={onSlot}
-                onDrag={onDrag}
-              />
-            ))}
-          </div>
+          <BagGrid inv={mine.inv} ui={ui} onSlot={onSlot} onDrag={onDrag} />
         ) : (
           <CraftView
             mine={mine}

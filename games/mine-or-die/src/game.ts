@@ -35,6 +35,7 @@ import {
   type World,
   type WorldData,
 } from "./types";
+import { GAME_VERSION } from "./version";
 import { createWorld, newWorldData } from "./worldstate";
 
 export type { AreaCache };
@@ -83,7 +84,11 @@ export const game = defineRealtimeGame<
   //    `samples`, `inv` and `full` events are gone, `join` and `assign` carry no items); the day
   //    report is built at the day's end; 20 seats; no world-full limit. A version 15 save is
   //    migrated (`saves.migrate`), a version 15 page never joins a version 16 room.
-  version: 16,
+  // 17: 3A, the full chain: smelters and crafters (`delta.machine`, the `machinePut`, `machineTake`,
+  //    `machineRecipe` and `openMachine` actions, sizes up to 3 x 3), nine more items and a new
+  //    recipe order, the price modes (`settings.priceMode`, the `day` event carries `prices`,
+  //    `world.market`). A version 16 save is migrated (`saves.migrate`).
+  version: GAME_VERSION,
   minPlayers: 1,
   maxPlayers: TUNING.maxSeats,
   defaultConfig: normaliseConfig(undefined),

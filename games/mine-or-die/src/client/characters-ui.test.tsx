@@ -323,7 +323,7 @@ describe("the lobby of a continued world (d123)", () => {
           onChange={onChange}
           disabled={disabled}
           seats={seats}
-          saved={saved}
+          saved={{ characters: saved, priceMode: "fixed" }}
         />,
       ),
     );
@@ -379,7 +379,7 @@ describe("the lobby of a continued world (d123)", () => {
           onChange={() => {}}
           disabled
           seats={seats}
-          saved={[]}
+          saved={{ characters: [], priceMode: "fixed" }}
         />,
       ),
     );
