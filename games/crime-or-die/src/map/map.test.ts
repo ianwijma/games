@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { makeCity } from "./generate";
 import { fromQuery, toQuery } from "./link";
 import { pavementOf, polyAt } from "./lots";
@@ -31,6 +31,9 @@ declare global {
     glob: (files: string[], options: object) => Record<string, string>;
   }
 }
+
+// Whole cities take a while on a slow machine, such as the one that runs the checks.
+vi.setConfig({ testTimeout: 60_000 });
 
 const withSettings = (s: Settings): Settings => ({ ...defaults(), ...s });
 const small = withSettings({
