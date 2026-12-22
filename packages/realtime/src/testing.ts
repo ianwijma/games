@@ -38,7 +38,12 @@ import {
   Hub,
   type HubSnapshot,
 } from "@games/relay-core";
-import type { ActionAnswer, RealtimeHandle, RealtimeSession } from "./client";
+import type {
+  ActionAnswer,
+  RealtimeHandle,
+  RealtimeSession,
+  RealtimeSessionOptions,
+} from "./client";
 import { createRealtimeSession } from "./session";
 import { RealtimeSimulation } from "./simulation";
 import {
@@ -76,6 +81,11 @@ export interface RealtimeTableOptions {
   latencyMs?: number;
   /** Host tool code for every in-process simulation (test tools); rounds started are tools rounds. */
   tools?: AnyHostTools;
+  /**
+   * Extra session options per player (2B: `restore`, `onCapture`, `fromSave`). Called every time a
+   * session is made for that index, `reload` included, so a test can hand the fresh page a new load.
+   */
+  sessionOptions?: (player: number) => Partial<RealtimeSessionOptions>;
 }
 
 export interface RealtimeTable<State, Controls, Action, Config, Snapshot, Event> {
@@ -445,6 +455,7 @@ export async function createRealtimeTable<
   const makeSession = (i: number): Session => {
     const lane = lanes[i] as Lane;
     return createRealtimeSession(definition, {
+      ...options.sessionOptions?.(i),
       transport: transports[i] as Transport,
       storage: storages[i] as TokenStorage,
       clock: pageClock(i),

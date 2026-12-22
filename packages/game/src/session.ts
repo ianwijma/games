@@ -1035,6 +1035,8 @@ export function createSessionCore<A, P, Slice, C>(
     config: () => (host ? host.state.config : (view?.v.config ?? null)),
     round: () => view?.v.round ?? null,
     serverNow: () => client.serverNow(),
+    drainAt: () => client.drainAt,
+    closeInfo: () => client.closeInfo,
     send: (to, data, channel, opts) => client.send(to, data, channel, opts),
     note: (about, text) => hostNote(about, text),
     commit: driverCommit,

@@ -162,6 +162,16 @@ export interface DriverContext<P> {
   round(): number | null;
   /** Relay clock estimate, ms. */
   serverNow(): number;
+  /**
+   * The relay-clock time at which the relay closes this room for an update, or null (2B, d231:
+   * the teardown capture classifies a loss with it).
+   */
+  drainAt(): number | null;
+  /**
+   * Why the connection ended for good, readable already while `LiveDriver.status` runs with
+   * "closed" (the net client sets it first); null while open (2B, d231).
+   */
+  closeInfo(): { reason: string; message?: string; why?: string; code?: string } | null;
   /** Sends on the room. Messages must not use `k: "act"`, `k: "view"` or `k: "ack"` (the session's own). */
   send(to: Recipient, data: Json, channel?: Channel, opts?: SendOptions): boolean;
   /**

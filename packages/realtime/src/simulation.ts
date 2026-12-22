@@ -101,6 +101,10 @@ export class RealtimeSimulation {
 
   private running = false;
   private paused = false;
+  /** A `capture` with `pause` is in force: no tick, no action, no save until `resume`. */
+  private held = false;
+  /** Departures that arrived while held (not `lateJoin`): applied on `resume`. */
+  private heldGone: PlayerId[] = [];
   private disposed = false;
   private timer: unknown = null;
   /** Tick due times are `anchor + (sinceAnchor + 1) * TICK_MS`. */
@@ -174,6 +178,7 @@ export class RealtimeSimulation {
       case "stop":
         this.running = false;
         this.paused = false;
+        this.held = false;
         this.cancelTimer();
         return;
       case "confirmed":
@@ -213,7 +218,18 @@ export class RealtimeSimulation {
           if (this.seatOf.has(m.player)) this.departing.add(m.player);
           return;
         }
+        if (this.held) {
+          // A paused capture applies nothing: the departure waits for `resume`.
+          if (!this.heldGone.includes(m.player)) this.heldGone.push(m.player);
+          return;
+        }
         if (this.running && this.knockOut(m.player)) this.checkResult();
+        return;
+      case "capture":
+        this.capture(m);
+        return;
+      case "resume":
+        this.release();
         return;
       case "letin":
         if (this.late && this.running) {
@@ -227,6 +243,29 @@ export class RealtimeSimulation {
         return;
       default:
     }
+  }
+
+  /** `capture`: a copy of the round now, which is a tick boundary (messages never run inside a tick). */
+  private capture(m: Extract<PageToSim, { t: "capture" }>): void {
+    const state = this.state;
+    if (!state) return;
+    if (m.pause && this.running) {
+      this.held = true;
+      this.cancelTimer();
+    }
+    this.emit({ t: "captured", sim: this.sim, id: m.id, state: clone(state) });
+  }
+
+  /** `resume`: the pause of a capture ends; time goes on from now (nothing is caught up). */
+  private release(): void {
+    if (!this.held) return;
+    this.held = false;
+    if (!this.running) return;
+    this.reanchor();
+    const gone = this.heldGone.splice(0);
+    let changed = false;
+    for (const player of gone) if (this.knockOut(player)) changed = true;
+    if (changed) this.checkResult();
   }
 
   private begin(m: Extract<PageToSim, { t: "start" }>): void {
@@ -301,6 +340,8 @@ export class RealtimeSimulation {
     this.verdicts = [];
     this.confirmedTick = state.tick;
     this.paused = false;
+    this.held = false;
+    this.heldGone = [];
     this.toolTick = true;
     this.toolCalls = new Map();
     this.lastWait = undefined;
@@ -477,7 +518,8 @@ export class RealtimeSimulation {
 
   private onAction(m: Extract<PageToSim, { t: "action" }>): void {
     const state = this.state as RoundState<unknown>;
-    if (!this.running) return;
+    // A paused capture applies nothing; the guest asks again after `resume` (no verdict is stored).
+    if (!this.running || this.held) return;
     // Admissions come before the tick's actions, so a let-in that is already here goes first.
     this.boundary();
     if (!this.seatOf.has(m.player) || this.departing.has(m.player)) return;
@@ -617,7 +659,7 @@ export class RealtimeSimulation {
   }
 
   private afterWork(): void {
-    if (this.running && !this.paused && !this.disposed) {
+    if (this.running && !this.paused && !this.held && !this.disposed) {
       // Handle anything already due, then wait for the next tick.
       this.advance();
       this.schedule();
@@ -626,7 +668,7 @@ export class RealtimeSimulation {
   }
 
   private schedule(): void {
-    if (this.timer !== null || !this.running || this.paused || this.disposed) return;
+    if (this.timer !== null || !this.running || this.paused || this.held || this.disposed) return;
     const wait = Math.max(0, this.due() - this.clock.now() - EPS);
     this.timer = this.clock.setTimer(() => {
       this.timer = null;

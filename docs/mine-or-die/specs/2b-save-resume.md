@@ -429,6 +429,17 @@ Done against the code at `f6107f7` (1A, 1B, 1C, the chunk-cache renderer and 2A 
 - **The `ka` key list** (`packages/realtime/src/session.ts`, kept answers) sends every key in one message; with `checkKept` the list is at most one short key per day.
 - **Guests and the owner's save.** The save exists only in the owner's IndexedDB. No message, action, config or `@config` edit writes it or reads it; guests see only what the round already shows them (state, kept reports through the host store, `roomMeta.saveBytes`). A guest cannot set `roomMeta` (host-only, no action). A guest can send any `device` in its meta and so be suggested someone else's character; the owner still confirms every pick (d123), so the id is only a hint. The device id is visible to everyone in the room through `PeerInfo.meta`; it is random and only used for this match.
 
+### As built (core realtime)
+
+Where the build differs from the text above, this list wins:
+
+- **Heartbeat timing.** The holding and fence heartbeat is one rolling re-commit `HOLD_HEARTBEAT_MS` (2,000 ms) after the relay confirmed the last commit (so about 2.1 s between sends), not a fixed 2,000 ms timer. A slow `committed` then never stacks commits, and the gap stays well under the relay's 3 s `WATCHDOG_MS`.
+- **`DriverContext`** (`packages/game/src/driver.ts`) gains `drainAt()` and `closeInfo()`, so the realtime driver classifies a teardown capture without reaching into the net client.
+- **Refused seat on restore.** When `rejoin` refuses a connected seat, the host sends it `pj` with `drop: 1`: the guest drops its round copy and shows the pending screen.
+- **Worker on `stopRun`.** While a capture is pending, `stopRun` keeps the worker until it answers or `CAPTURE_TIMEOUT_MS` (1 s) passes, then ends it.
+- **Names.** `handle.capture({ pause, kind, ended })`, `handle.resumeCapture()` (not `resume`, which is the session's room resume), `handle.fence()` with `release`, `cancel`, `setError`. Session options `onCapture`, `restore: { load() }`, `fromSave`.
+- **Start from a save** happens on the page in `setup` (the worker `start` message is unchanged); `rng` and `tick` go into the started round.
+
 ### Questions for the owner (safe defaults used meanwhile)
 
 - Device id visible to the whole room through peer meta. Default: yes, as specced.

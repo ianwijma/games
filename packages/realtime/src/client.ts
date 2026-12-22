@@ -6,6 +6,9 @@
 import type {
   Phase,
   PlayerId,
+  SaveEnvelope,
+  SaveKind,
+  SaveRun,
   Session,
   SessionOptions,
   SessionPlayer,
@@ -128,6 +131,84 @@ export interface PendingJoiner {
   why: string | null;
 }
 
+// -- saves (2B) -----------------------------------------------------------------------------
+
+/**
+ * A copy of the owner's round taken inside one tick (`RealtimeSession.capture`, the teardown
+ * capture). The shell turns it into a stored row: it knows the world id, name, revision and clock.
+ */
+export interface RealtimeCapture<State = unknown> {
+  /** Why it was taken. The teardown capture decides this itself; `capture()` takes it from its options. */
+  kind: SaveKind;
+  /** The round's tick at the capture; two captures of one world at the same tick are one save. */
+  tick: number;
+  round: number;
+  /** The game's own part of the round (a private copy). */
+  state: State;
+  /** What the runtime owns: `rng`, `tick`, `round` and the action marks. */
+  run: SaveRun;
+  /** The page's host store at the capture; absent while it is empty. */
+  kept?: Record<string, Json>;
+  /** `capture({ ended: true })`: the world is over (d31). */
+  ended: boolean;
+  /**
+   * The envelope to store: `data` from the definition's `toSave`, `meta` from its `meta`,
+   * `gameVersion` from the build. Throws what the hooks throw (a Failed capture).
+   */
+  toEnvelope(world: {
+    worldId: string;
+    name: string;
+    createdAt: number;
+    savedAt: number;
+    revision: number;
+    generatorVersion?: number;
+  }): SaveEnvelope;
+}
+
+/** What `RealtimeSession.capture` takes. */
+export interface CaptureOptions {
+  /** The worker stays paused at the captured tick until `resume()` or the end. Default true. */
+  pause?: boolean;
+  /** Default "leave". */
+  kind?: SaveKind;
+  /** Default false. */
+  ended?: boolean;
+}
+
+/**
+ * The finalization fence (2B R3-M6): while it is held the owner's page keeps the room's
+ * watchdog fed and starts no run, across term changes. Only an explicit step ends it.
+ */
+export interface FinalizationFence {
+  /** The operation ended (`leaveConfirmed` or `finish` was sent, the move left the room): no restart. */
+  release(): void;
+  /** The operation was stopped (a Failed or Fenced write): the fence lifts and the run restarts. */
+  cancel(): void;
+  /**
+   * The caller's save error shows (or no longer does): with it the fence commits `owner: "away"`, so
+   * the relay's countdown bounds the hold. Without a fence on the way out it sends `ownerBack`.
+   */
+  setError(showing: boolean): void;
+}
+
+/** What the shell's one load of the world settled as (same-room recovery). */
+export type RestoreOutcome =
+  // "save": the stored row as read (the runtime validates and loads it).
+  { status: "save"; envelope: unknown } | { status: "missing" } | { status: "invalid" };
+
+/**
+ * Same-room recovery (d118): the owner's page restores its world from the save instead of the
+ * checkpoint. The shell passes it only for a game with `saves` and a world bound to this room.
+ */
+export interface RealtimeRestore {
+  /**
+   * Called when this page first becomes host of a running round as the room's fixed owner, at most
+   * once per page while it returns a promise (the runtime keeps it: a re-election never loads
+   * twice). Null: this page has no world for this room, so nothing is held back.
+   */
+  load(): Promise<RestoreOutcome> | null;
+}
+
 /** The board's handle. Owned by the session; `detach` ends one board's use of it. */
 export interface RealtimeHandle<State, Controls, Action, Snapshot, Event> {
   /**
@@ -146,6 +227,12 @@ export interface RealtimeHandle<State, Controls, Action, Snapshot, Event> {
   frame(): RealtimeFrame<State, Snapshot, Event>;
   /** Spectate: follow this player, or the next candidate. */
   follow(target: PlayerId | "next"): void;
+  /** Same as `RealtimeSession.capture`. */
+  capture(options?: CaptureOptions): Promise<RealtimeCapture<State> | null>;
+  /** Same as `RealtimeSession.resumeCapture`. */
+  resumeCapture(): void;
+  /** Same as `RealtimeSession.fence`. */
+  fence(): FinalizationFence;
   /** Sends neutral controls and stops draining events for this board. Safe to call twice. */
   detach(): void;
 }
@@ -254,6 +341,22 @@ export interface RealtimeSession<State, Controls, Action, Config, Snapshot, Even
   letIn(id: PlayerId): boolean;
   /** The owner refuses a pending seat: it is kicked and never gets game data. */
   refuse(id: PlayerId): boolean;
+  /**
+   * Owner's page, definitions with `saves` (2B). The worker copies the round at the next tick
+   * boundary and the promise resolves with it; with `pause` (the default) the worker stays paused
+   * at that tick, sends nothing and applies nothing until `resume()`, a restart or the end. Null
+   * when this page has no run, the definition has no `saves`, or the worker does not answer within
+   * `CAPTURE_TIMEOUT_MS` (1 s). Does not call `onCapture`.
+   */
+  capture(options?: CaptureOptions): Promise<RealtimeCapture<State> | null>;
+  /** Lets a worker that `capture` paused go on, from this moment. Nothing else. */
+  resumeCapture(): void;
+  /**
+   * Owner's page: holds the finalization fence until one of its steps ends it (see
+   * `FinalizationFence`). While any fence is held, `holding()` is true, no run is started and the
+   * fence's own 2 s timer re-commits the head. Several fences are counted.
+   */
+  fence(): FinalizationFence;
   /** Debug counters, or null when they are off (the default). */
   stats(): RealtimeStats | null;
 }
@@ -309,6 +412,22 @@ export interface RealtimeSessionOptions extends SessionOptions {
   now?: () => number;
   /** Default: `document.visibilityState` (always visible without a document). */
   visibility?: Visibility;
+  /**
+   * 2B, definitions with `saves`: the owner's page lost its link or is closing while it runs the
+   * round. The runtime asks the worker for a capture first (kind `linkLost`, or `release` when a
+   * relay drain time is known or the close says `why: "update"` or `outdated`) and hands it here,
+   * once per loss and never twice for one tick. The writer lives in the shell and goes on after
+   * the session is disposed.
+   */
+  onCapture?(capture: RealtimeCapture): void;
+  /** 2B, same-room recovery (d118). See `RealtimeRestore`. */
+  restore?: RealtimeRestore;
+  /**
+   * 2B, Continue: the first round started on this page starts from this stored envelope
+   * (`loadSave` with `refuseEnded`; `rejoin` maps the new seats; `rng` and `tick` come back; the
+   * host store is filled from `kept`). A save that does not load refuses Start with its text.
+   */
+  fromSave?: unknown;
 }
 
 /** Opens rooms in "realtime" mode with MAX_SEATS seats. */

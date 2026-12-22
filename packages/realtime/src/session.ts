@@ -12,13 +12,19 @@
  * and the run id it started under, and is dropped when any of them changed.
  */
 import {
+  createEnvelope,
   createRandom,
   createSessionCore,
   type DriverContext,
+  GameError,
   type LiveDriver,
+  loadSave,
   type Phase,
   type PlayDriver,
   type PlayerId,
+  type SaveGame,
+  type SaveKind,
+  type SaveRun,
 } from "@games/game";
 import { memoryStorage } from "@games/net";
 import type { Json, PeerInfo } from "@games/protocol";
@@ -26,22 +32,29 @@ import { type Clock, systemClock } from "@games/relay-core";
 import { ActionQueue, type ActionStore, type SavedActions } from "./actions";
 import type {
   ActionAnswer,
+  CaptureOptions,
   ConnectionOverlay,
+  FinalizationFence,
   KeptEntry,
   KeptReader,
   PendingJoiner,
+  RealtimeCapture,
   RealtimeHandle,
   RealtimeSession,
   RealtimeSessionOptions,
   RealtimeStats,
   RealtimeView,
+  RestoreOutcome,
   SpectateInfo,
   Visibility,
 } from "./client";
 import { type FrameSink, pickFollowing, Replica, type Shown } from "./replica";
 import {
+  type ActionRecord,
+  CAPTURE_TIMEOUT_MS,
   CONTROLS_PER_SECOND,
   HERE_EVERY_MS,
+  HOLD_HEARTBEAT_MS,
   IN_FRONT_STALE_MS,
   KEPT_ANSWERS_PER_SECOND,
   KEPT_FRESH_MS,
@@ -127,6 +140,10 @@ interface Run {
   /** That copy is a restore (x: 1), not a fresh Start. */
   restore: boolean;
   off: () => void;
+  /** Captures asked of this worker and not answered yet (2B): `stopRun` waits for them. */
+  pending: number;
+  /** `stopRun` ran while a capture was pending: the worker ends when the last one is answered. */
+  stopped: boolean;
 }
 
 export function createRealtimeSession<
@@ -170,6 +187,19 @@ export function createRealtimeSession<
   let joinersReader: (() => PendingJoiner[]) | null = null;
   let letInCall: ((id: PlayerId) => boolean) | null = null;
   let refuseCall: ((id: PlayerId) => boolean) | null = null;
+  let captureCall: ((options?: CaptureOptions) => Promise<RealtimeCapture<State> | null>) | null =
+    null;
+  let resumeCall: (() => void) | null = null;
+  let fenceCall: (() => FinalizationFence) | null = null;
+
+  // -- saves (2B): only active when the definition has `saves` ------------------------------
+  const saveGame: SaveGame<State> | null = definition.saves
+    ? { id: definition.id, version: definition.version, saves: definition.saves }
+    : null;
+  /** Continue: the stored envelope the first Start of this page loads (`options.fromSave`). */
+  let startSave: unknown = saveGame ? (options.fromSave ?? null) : null;
+  /** The loaded save's host store, set by that Start and put into the store by the host's `phase`. */
+  let startKept: Record<string, Json> | null = null;
   /** Late joining (the seat lifecycle): `seatGen`, `sg`, the `seats` event and the hooks exist only with it. */
   const lateJoin = definition.lateJoin === true;
 
@@ -203,17 +233,43 @@ export function createRealtimeSession<
     seatsAtStart: "connected",
     setup({ players, config, random, round }) {
       const gameRandom = createRandom(random.int(0x7fffffff));
-      const game = definition.setup({
+      let game = definition.setup({
         players: players.map((p) => ({ id: p.id, name: p.name })),
         config,
         random: gameRandom,
         round,
       });
+      let tick = 0;
+      let rng = gameRandom.state;
+      if (saveGame && startSave !== null) {
+        // Continue (2B): the world of a stored save. Ended worlds cannot be continued (d31). A save
+        // that does not load refuses Start with its text and stays for another try.
+        const loaded = loadSave(saveGame, startSave, { refuseEnded: true });
+        if (!loaded.ok) throw new GameError(loaded.message);
+        const { envelope } = loaded;
+        let state = loaded.state;
+        if (saveGame.saves.rejoin) {
+          // `game` is the fresh state for these seats: who is in the room now.
+          const joined = saveGame.saves.rejoin(loaded.state, game, {
+            gameVersion: envelope.gameVersion,
+            ...(envelope.generatorVersion !== undefined && {
+              generatorVersion: envelope.generatorVersion,
+            }),
+          });
+          if (joined.refused.length > 0) throw new GameError("The world is full for this version.");
+          state = joined.state;
+        }
+        game = state;
+        tick = envelope.run.tick;
+        rng = envelope.run.rng;
+        startKept = envelope.kept ? structuredClone(envelope.kept) : null;
+        startSave = null;
+      }
       return {
         f: 1,
         round,
-        tick: 0,
-        rng: gameRandom.state,
+        tick,
+        rng,
         seats: players.map((p) => p.id),
         ...(lateJoin && { seatGen: 0 }),
         game,
@@ -245,6 +301,9 @@ export function createRealtimeSession<
       joinersReader = built.joiners;
       letInCall = built.letIn;
       refuseCall = built.refuse;
+      captureCall = built.capture;
+      resumeCall = built.resume;
+      fenceCall = built.fence;
       return built.live;
     },
   };
@@ -259,6 +318,9 @@ export function createRealtimeSession<
     joiners: () => PendingJoiner[];
     letIn: (id: PlayerId) => boolean;
     refuse: (id: PlayerId) => boolean;
+    capture: (options?: CaptureOptions) => Promise<RealtimeCapture<State> | null>;
+    resume: () => void;
+    fence: () => FinalizationFence;
   } {
     const replica = new Replica<State, Controls, Snapshot, Event>(definition);
     const store: ActionStore = {
@@ -382,6 +444,45 @@ export function createRealtimeSession<
     /** The newest state the relay confirmed (or that came from its checkpoint): where a restart begins. */
     let confirmed: Round | null = null;
 
+    // -- saves (2B) ----------------------------------------------------------------------
+    /**
+     * Same-room recovery (d118), owner's page: `idle` (not in a term that waits for the save),
+     * `holding` (host in "playing", no run, waiting for the load), `installing` (`R` committed,
+     * waiting for the relay's `committed`), `running` (installed: as without `restore`).
+     */
+    let restoreState: "idle" | "holding" | "installing" | "running" = "idle";
+    /** This page has installed the world (or fallen back to the checkpoint): later terms are ordinary. */
+    let installed = false;
+    /** The page's one load, kept for its life (a re-election never loads twice), and what it settled as. */
+    let loadPromise: Promise<RestoreOutcome> | null = null;
+    let loadOutcome: RestoreOutcome | null = null;
+    /** The term a holding or installing driver belongs to; `seq` is the newest commit of `R`. */
+    let hold: {
+      term: number;
+      epoch: number;
+      round: number;
+      seq: number | null;
+      /** Seats `rejoin` left out of `R`: told they are pending again once `R` is confirmed. */
+      refused: PlayerId[];
+    } | null = null;
+    /** Finalization fences held (R3-M6); `error`: the caller's save error shows. */
+    const fences = new Set<{ error: boolean }>();
+    /**
+     * The keepalive of a holding restore or a fence: it re-commits the head a little after the last
+     * commit the relay confirmed, so the watchdog (3 s) never fires. Rolling: 2A's own heartbeat,
+     * when it runs, keeps pushing it back, and only one of the two commits.
+     */
+    let keepTimer: unknown = null;
+    /** The round and tick of the newest capture of this world: one more at the same tick is no new save. */
+    let lastCapture: { round: number; tick: number } | null = null;
+    let captureCounter = 0;
+
+    const restoreBlocking = () => restoreState === "holding" || restoreState === "installing";
+    const fenced = () => fences.size > 0;
+    /** No run may start, and a takeover commits the checkpoint unchanged (`LiveDriver.holding`). */
+    const heldBack = () => restoreBlocking() || fenced();
+    const fenceError = () => [...fences].some((f) => f.error);
+
     // -- host store (`RealtimeContext.keep`) -------------------------------------------
     // Page memory, outside the run and the saved round: it survives `stopRun` and `startRun`, and
     // is dropped with the round, when another device is named host, and when the page goes.
@@ -495,7 +596,10 @@ export function createRealtimeSession<
       commitTicks.clear();
       if (!current) return;
       current.off();
-      current.port.terminate();
+      // A capture the worker has not answered yet (the background save asks and the page hides in
+      // the same tick): the worker ends with its answer, or at the capture's timeout.
+      if (current.pending > 0) current.stopped = true;
+      else current.port.terminate();
     };
 
     /** Sizes already reported as too big, so a repeating problem logs once, not 4 times a second. */
@@ -679,6 +783,8 @@ export function createRealtimeSession<
         first: true,
         restore,
         off: () => {},
+        pending: 0,
+        stopped: false,
       };
       run = r;
       confirmed = state;
@@ -932,6 +1038,8 @@ export function createRealtimeSession<
     /** One full-game copy to one device; repeated requests are merged into one answer. */
     const requestFull = (from: PlayerId, force = false) => {
       if (!ctx.isHost()) return;
+      // Holding or installing a restore: there is no run, and the restore full goes to everyone.
+      if (restoreBlocking()) return;
       if (lateJoin) {
         // Only a seat of the last head the relay confirmed in this term (never an Admitted seat
         // whose head is not confirmed yet, nor a peer outside the seats).
@@ -1315,7 +1423,9 @@ export function createRealtimeSession<
         stopRun();
         awaySent = true;
         // At once and raw: a hidden iOS page may freeze before a deflate finishes.
-        ctx.recommit({ now: true });
+        const seq = ctx.recommit({ now: true });
+        // Installing: this commit holds `R` again (marked `away`) and is the one that counts.
+        if (restoreState === "installing" && hold && seq !== null) hold.seq = seq;
         return;
       }
       const info = ownerInfo();
@@ -1324,7 +1434,8 @@ export function createRealtimeSession<
       if (waiting) ctx.ownerBack();
       if (phase === "playing") {
         // A failed load restarts only with the owner's Retry tap, never by the page coming back.
-        if (!run && !loadFailed && (confirmed ?? latest)) {
+        // Holding a restore or a fence: no run starts from the checkpoint (2B).
+        if (!run && !loadFailed && !heldBack() && (confirmed ?? latest)) {
           const from = (confirmed ?? latest) as Round;
           latest = from;
           startRun(from, true);
@@ -1335,7 +1446,15 @@ export function createRealtimeSession<
     };
 
     const retryLoad = () => {
-      if (!ctx.isHost() || run || !playingPhase()) return;
+      if (restoreBlocking()) {
+        // The install threw: Install again under the same guard (no run exists to restart).
+        if (!loadFailed || !ctx.isHost()) return;
+        loadFailed = false;
+        invalidate();
+        tryInstall();
+        return;
+      }
+      if (!ctx.isHost() || run || !playingPhase() || fenced()) return;
       const from = confirmed ?? latest;
       if (!from) return;
       latest = from;
@@ -1363,7 +1482,7 @@ export function createRealtimeSession<
         const to = pickHandoff();
         stopRun(); // nobody in front: stop simulating and let the watchdog move on
         if (to !== null) ctx.handoff(to);
-      } else if (!run && (confirmed ?? latest)) {
+      } else if (!run && !heldBack() && (confirmed ?? latest)) {
         // Restart from what the relay confirmed: the last save sent may never have arrived.
         const from = (confirmed ?? latest) as Round;
         latest = from;
@@ -1384,6 +1503,394 @@ export function createRealtimeSession<
       fullAt.clear();
       clearHeld();
       loadFailed = false;
+      restoreReset();
+    };
+
+    // -- capture (2B) ------------------------------------------------------------------------
+
+    /** Builds the capture of a round copy the worker posted, with the host store as it is now. */
+    const buildCapture = (
+      state: Round,
+      opts: { kind: SaveKind; ended: boolean },
+    ): RealtimeCapture<State> => {
+      const saved: SaveRun = {
+        rng: state.rng,
+        tick: state.tick,
+        round: state.round,
+        acts: clone(state.acts as Record<string, ActionRecord>),
+      };
+      const copy = kept.size > 0 ? clone(Object.fromEntries(kept)) : undefined;
+      const capture: RealtimeCapture<State> = {
+        kind: opts.kind,
+        tick: state.tick,
+        round: state.round,
+        ended: opts.ended,
+        state: state.game,
+        run: saved,
+        ...(copy && { kept: copy }),
+        toEnvelope: (world) =>
+          createEnvelope(saveGame as SaveGame<State>, {
+            ...world,
+            kind: capture.kind,
+            ended: capture.ended,
+            run: capture.run,
+            state: capture.state,
+            ...(capture.kept && { kept: capture.kept }),
+          }),
+      };
+      return capture;
+    };
+
+    /**
+     * Asks a worker for a capture and resolves with it, or with null when it does not answer within
+     * `CAPTURE_TIMEOUT_MS`. `detached`: the run is no longer the session's (teardown), so its `keep`
+     * messages that come before the answer are taken here, and its worker is the caller's to end.
+     */
+    const requestCapture = (
+      target: Run,
+      opts: { pause: boolean; kind: SaveKind; ended: boolean },
+      detached: boolean,
+    ): Promise<RealtimeCapture<State> | null> =>
+      new Promise((resolve) => {
+        const id = ++captureCounter;
+        let done = false;
+        let timer: unknown = null;
+        let off = () => {};
+        if (!detached) target.pending++;
+        const finish = (value: RealtimeCapture<State> | null) => {
+          if (done) return;
+          done = true;
+          off();
+          if (timer !== null) clock.clearTimer(timer);
+          if (value === null && !detached && opts.pause) target.port.post({ t: "resume" });
+          if (!detached && --target.pending === 0 && target.stopped) target.port.terminate();
+          resolve(value);
+        };
+        off = target.port.listen((message) => {
+          if (message.sim !== target.id) return;
+          if (message.t === "keep") {
+            // Before the answer, by the worker's order: the store must hold every key up to the
+            // tick. A run the session no longer listens to cannot do it itself.
+            if (detached || target.stopped) kept.set(message.key, message.value);
+          } else if (message.t === "captured" && message.id === id) {
+            let capture: RealtimeCapture<State> | null = null;
+            try {
+              capture = buildCapture(message.state as Round, opts);
+            } catch (error) {
+              console.error("realtime: the capture could not be built", error);
+            }
+            finish(capture);
+          } else if (message.t === "error" && (detached || target.stopped)) finish(null);
+        });
+        timer = clock.setTimer(() => finish(null), CAPTURE_TIMEOUT_MS);
+        target.port.post({ t: "capture", id, pause: opts.pause });
+      });
+
+    const sameTickAsLast = (capture: { round: number; tick: number }) =>
+      lastCapture !== null &&
+      lastCapture.round === capture.round &&
+      lastCapture.tick === capture.tick;
+    const noteCapture = (capture: { round: number; tick: number }) => {
+      lastCapture = { round: capture.round, tick: capture.tick };
+    };
+
+    /** `handle.capture`: this page's run, paused at the captured tick unless `pause` is false. */
+    const capture = (given: CaptureOptions = {}): Promise<RealtimeCapture<State> | null> => {
+      const r = run;
+      if (!saveGame || !r || !runValid(r)) return Promise.resolve(null);
+      return requestCapture(
+        r,
+        { pause: given.pause ?? true, kind: given.kind ?? "leave", ended: given.ended ?? false },
+        false,
+      ).then((result) => {
+        if (result) noteCapture(result);
+        return result;
+      });
+    };
+
+    const resume = () => {
+      const r = run;
+      if (r && runValid(r)) r.port.post({ t: "resume" });
+    };
+
+    /**
+     * Teardown capture (steps 1 to 6): the host's run is detached from the session at once (as
+     * `stopRun` does) but its worker lives until it answered or `CAPTURE_TIMEOUT_MS` passed. Kind
+     * and reason are read here, at the trigger, with the close in hand (`closeInfo`, `drainAt`).
+     * The run is gone afterwards, so a second loss finds nothing to capture (one per loss).
+     */
+    const teardownCapture = () => {
+      const r = run;
+      if (!r || !saveGame || !options.onCapture) return;
+      const info = ctx.closeInfo();
+      const kind: SaveKind =
+        ctx.drainAt() !== null || info?.why === "update" || info?.reason === "outdated"
+          ? "release"
+          : "linkLost";
+      run = null;
+      fullFor.clear();
+      fullInflight = false;
+      commitTicks.clear();
+      r.off();
+      void requestCapture(r, { pause: true, kind, ended: false }, true).then((result) => {
+        r.port.terminate();
+        if (!result || sameTickAsLast(result)) return;
+        noteCapture(result);
+        options.onCapture?.(result);
+      });
+    };
+
+    // -- same-room recovery (2B, d118) -------------------------------------------------------
+
+    /**
+     * Keeps the keepalive in step with what holds: armed while a restore holds or a fence is held,
+     * cleared otherwise. `push`: a commit of this page just went out or was confirmed, so the next
+     * beat is due a full interval from now; any other call leaves a running timer where it is.
+     */
+    function armKeep(push = false) {
+      const needed = !disposed && (restoreState === "holding" || fenced());
+      if (!needed || push) {
+        if (keepTimer !== null) clock.clearTimer(keepTimer);
+        keepTimer = null;
+      }
+      if (!needed || keepTimer !== null) return;
+      keepTimer = clock.setTimer(() => {
+        keepTimer = null;
+        if (disposed || (restoreState !== "holding" && !fenced())) return;
+        if (ctx.isHost()) ctx.recommit();
+        armKeep(true);
+      }, HOLD_HEARTBEAT_MS + 100);
+    }
+
+    function restoreReset() {
+      if (restoreBlocking()) restoreState = "idle";
+      hold = null;
+      armKeep();
+    }
+
+    /** The page's one load: asked once, kept for the page's life. Null: no world for this room. */
+    const ensureLoad = (): Promise<RestoreOutcome> | null => {
+      if (loadPromise !== null) return loadPromise;
+      let asked: Promise<RestoreOutcome> | null;
+      try {
+        asked = options.restore?.load() ?? null;
+      } catch {
+        asked = Promise.resolve({ status: "invalid" });
+      }
+      if (asked === null) return null;
+      loadPromise = asked.then(
+        (outcome) => (loadOutcome = outcome),
+        () => (loadOutcome = { status: "invalid" }),
+      );
+      return loadPromise;
+    };
+
+    /**
+     * This page just became host of a running round: holds the run back and waits for the load
+     * (idle to holding). False when nothing applies: the run starts as it always did.
+     */
+    const enterHolding = (play: Round): boolean => {
+      const owner = ownerInfo();
+      if (!options.restore || !saveGame || installed || owner === null || me() !== owner.creator) {
+        return false;
+      }
+      const promise = ensureLoad();
+      if (promise === null) return false;
+      const mine: NonNullable<typeof hold> = {
+        term: ctx.term(),
+        epoch: ctx.epoch(),
+        round: play.round,
+        seq: null,
+        refused: [],
+      };
+      hold = mine;
+      restoreState = "holding";
+      // 2A's loading heartbeat, kept up here for a page that did not send `ownerBack`.
+      armKeep();
+      // Settled already or later: the kept promise serves every term, the guard decides.
+      void promise.then(() => {
+        if (!disposed && hold === mine) tryInstall();
+      });
+      return true;
+    };
+
+    /** Action marks of `R` (Install step 3): the save's when it is ahead, a refusal when it is behind. */
+    const mergeActs = (play: Round, saved: SaveRun): Record<PlayerId, ActionRecord> => {
+      const fromSave = saved.round === play.round ? saved.acts : {};
+      const out: Record<PlayerId, ActionRecord> = {};
+      for (const id of new Set([...Object.keys(play.acts), ...Object.keys(fromSave)])) {
+        const s = fromSave[id];
+        const c = play.acts[id];
+        if (s && (!c || s.n >= c.n)) {
+          out[id] = { n: s.n, ok: s.ok, ...(s.error !== undefined && { error: s.error }) };
+        } else if (c) {
+          out[id] = { n: c.n, ok: false, error: "The world went back to the last save." };
+        }
+      }
+      return out;
+    };
+
+    /** The load found no usable save: the checkpoint holds the whole world, so play goes on from it. */
+    const installFromCheckpoint = () => {
+      restoreState = "running";
+      installed = true;
+      hold = null;
+      armKeep();
+      const play = latest;
+      if (play && inFront() && !fenced()) startRun(play, true);
+      invalidate();
+    };
+
+    /** Install, steps 1 to 6, in one synchronous call. Throws before it commits anything. */
+    const install = (outcome: RestoreOutcome, mine: NonNullable<typeof hold>, play: Round) => {
+      if (outcome.status !== "save") return installFromCheckpoint();
+      const loaded = loadSave(saveGame as SaveGame<State>, outcome.envelope);
+      if (!loaded.ok) return installFromCheckpoint();
+      const { envelope } = loaded;
+      let game = loaded.state;
+      let refused: PlayerId[] = [];
+      const rejoin = definition.saves?.rejoin;
+      if (rejoin) {
+        const joined = rejoin(loaded.state, play.game, {
+          gameVersion: envelope.gameVersion,
+          ...(envelope.generatorVersion !== undefined && {
+            generatorVersion: envelope.generatorVersion,
+          }),
+        });
+        game = joined.state;
+        refused = joined.refused;
+      }
+      const R: Round = {
+        f: 1,
+        round: play.round,
+        tick: envelope.run.tick,
+        rng: envelope.run.rng,
+        seats:
+          refused.length > 0 ? play.seats.filter((id) => !refused.includes(id)) : [...play.seats],
+        ...(lateJoin && { seatGen: (play.seatGen ?? 0) + (refused.length > 0 ? 1 : 0) }),
+        game,
+        batch: play.batch,
+        acts: mergeActs(play, envelope.run),
+        ...(play.tools && { tools: true as const }),
+      };
+      const bytes = new TextEncoder().encode(JSON.stringify(R)).length + ctx.commitOverhead();
+      if (bytes > MAX_SAVE_BYTES) {
+        throw new Error(
+          `the restored round is ${bytes} bytes, over the limit of ${MAX_SAVE_BYTES}`,
+        );
+      }
+      // A seat left out is a joiner again: gone from the player list this commit rides with.
+      for (const id of refused) ctx.removePlayer(id);
+      const seq = ctx.commit(R, undefined, inFront() ? "ready" : "away");
+      if (seq === null) return; // not connected: the status change that follows resets the term
+      mine.refused = refused;
+      actions.cancelAll();
+      clearHeld();
+      // The host store comes from the save (a page that reloaded has none): before the run starts.
+      dropKept();
+      for (const [key, value] of Object.entries(envelope.kept ?? {})) kept.set(key, clone(value));
+      latest = R;
+      mine.seq = seq;
+      restoreState = "installing";
+      armKeep(); // no heartbeat while installing: the commit of `R` just re-armed the watchdog
+      invalidate();
+    };
+
+    /** The load settled (or Retry): installs when this is still the term it was started for. */
+    function tryInstall() {
+      const mine = hold;
+      const outcome = loadOutcome;
+      const play = latest;
+      if (!mine || !outcome || !play || restoreState !== "holding") return;
+      if (
+        !ctx.isHost() ||
+        ctx.term() !== mine.term ||
+        ctx.epoch() !== mine.epoch ||
+        ctx.phase() !== "playing" ||
+        play.round !== mine.round
+      ) {
+        return;
+      }
+      try {
+        install(outcome, mine, play);
+      } catch (error) {
+        console.error("realtime: the saved world could not be installed", error);
+        loadFailed = true;
+        invalidate();
+      }
+    }
+
+    /** `committed` for the newest commit of `R`: only now may the run start. */
+    const installConfirmed = (seq: number) => {
+      const mine = hold;
+      if (restoreState !== "installing" || !mine || mine.seq === null || seq < mine.seq) return;
+      if (
+        !ctx.isHost() ||
+        ctx.term() !== mine.term ||
+        ctx.epoch() !== mine.epoch ||
+        ctx.phase() !== "playing"
+      ) {
+        return;
+      }
+      const R = latest as Round;
+      restoreState = "running";
+      installed = true;
+      hold = null;
+      confirmed = R;
+      // The seats `R` left out learn it: they drop their copy and wait for the owner's let-in.
+      for (const id of mine.refused) {
+        const peer = ctx.room()?.peers.find((p) => p.id === id);
+        if (peer?.connected)
+          ctx.send(id, json({ k: "pj", e: ctx.epoch(), why: null, drop: 1 }), "reliable");
+      }
+      if (inFront() && !fenced()) startRun(R, true);
+      invalidate();
+    };
+
+    // -- the finalization fence (2B, R3-M6) ------------------------------------------------
+
+    /** The last fence ended by a cancel: the run goes on the way 2A's `retryLoad` restarts it. */
+    const restartAfterFence = () => {
+      if (disposed || !ctx.isHost() || !playingPhase() || restoreBlocking()) return;
+      const r = run;
+      if (r) {
+        // The worker the Leave's capture paused is still there: it goes on from its round.
+        if (runValid(r)) r.port.post({ t: "resume" });
+        return;
+      }
+      const from = confirmed ?? latest;
+      if (!from || !inFront()) return; // a hidden page restarts when it is visible again
+      latest = from;
+      startRun(from, true);
+      invalidate();
+    };
+
+    const fence = (): FinalizationFence => {
+      const entry = { error: false };
+      fences.add(entry);
+      // Its own keepalive: 2A's heartbeat stops for good once `ready` went out in a term.
+      armKeep();
+      const end = () => {
+        if (!fences.delete(entry)) return false;
+        armKeep();
+        return true;
+      };
+      return {
+        release() {
+          end();
+        },
+        cancel() {
+          if (end() && fences.size === 0) restartAfterFence();
+        },
+        setError(showing) {
+          if (!fences.has(entry) || entry.error === showing) return;
+          entry.error = showing;
+          if (!ctx.isHost()) return;
+          // `away` goes out now: the relay's countdown bounds the hold.
+          if (showing) ctx.recommit();
+          else if (inFront() && ownerInfo()?.deadline != null) ctx.ownerBack();
+        },
+      };
     };
 
     const live: LiveDriver<Round, RealtimeView<State>> = {
@@ -1397,10 +1904,13 @@ export function createRealtimeSession<
         if (ownerInfo() === null) return null;
         // In a round the run's own commits carry `ready` (once it holds a playable head); a
         // takeover commit that only republishes the checkpoint never does.
-        if (phase === "playing") return inFront() ? null : "away";
+        // A fence whose caller shows a save error is `away` too: the relay's countdown bounds it.
+        if (phase === "playing") return inFront() && !fenceError() ? null : "away";
         // Lobby and results: the takeover commit is already a playable head.
         return inFront() ? "ready" : awaySent ? "away" : null;
       },
+
+      holding: () => heldBack(),
 
       ownerChanged() {
         // The owner came back (or went): nothing arrived from a host while it was away, so the
@@ -1440,8 +1950,10 @@ export function createRealtimeSession<
             needFull = mySeat() !== null;
             hostChanged = true;
             lastHostMsg = now();
-            // A hidden tab that gets the role does nothing; the relay's watchdog moves on.
-            if (inFront()) startRun(event.play, true);
+            // Same-room recovery: no run until the owner's save is installed (2B). A fence holds
+            // the run back too. A hidden tab that gets the role does nothing; the relay's watchdog
+            // moves on.
+            if (!enterHolding(event.play) && inFront() && !fenced()) startRun(event.play, true);
           } else {
             // Results: nothing to simulate; serve the final copy and offer back to lobby. The
             // round's connected seats get the authoritative final game now: a guest may still
@@ -1475,6 +1987,8 @@ export function createRealtimeSession<
       },
 
       status(status) {
+        // Before the run is stopped: the host's worker is asked for its round (2B, teardown).
+        if (status !== "connected") teardownCapture();
         resetHostTerm();
         earlyFull = null;
         dropSeatsWait();
@@ -1545,6 +2059,17 @@ export function createRealtimeSession<
             if (lateJoin && typeof d.why === "string" && fromHost(from, d.e) && mySeat() === null) {
               pendingWhy = d.why;
               invalidate();
+            } else if (lateJoin && d.drop === 1 && fromHost(from, d.e) && mySeat() !== null) {
+              // The owner's restore left this seat out (2B): the copy of the round goes, the device
+              // waits for a let-in like any joiner.
+              replica.clear();
+              clearHeld();
+              needFull = false;
+              hostChanged = false;
+              roundResult = null;
+              pendingWhy = null;
+              recompute();
+              invalidate();
             }
             return;
           case "s":
@@ -1573,6 +2098,8 @@ export function createRealtimeSession<
       },
 
       committed(seq) {
+        // A confirmed commit pushes the keepalive back: it only fires when nothing else commits.
+        if (restoreState === "holding" || fenced()) armKeep(true);
         evalApprove();
         if (stats && commitSentAt.size > 0) {
           const at = wall();
@@ -1589,6 +2116,7 @@ export function createRealtimeSession<
           }
           sentSaves.delete(q);
         }
+        installConfirmed(seq);
         seatsConfirmed();
         const r = run;
         if (!r || !runValid(r)) return;
@@ -1630,6 +2158,11 @@ export function createRealtimeSession<
           startPump();
           if (play && ctx.isHost()) {
             latest = play;
+            if (startKept !== null) {
+              // Continue: the saved host store is in place before the run's first tick.
+              for (const [key, value] of Object.entries(startKept)) kept.set(key, value);
+              startKept = null;
+            }
             // Only a Start made on this page is fresh: a reload (`rejoin`) or a round with ticks
             // behind it comes from a save and keeps the flag it was saved with.
             if (inFront()) startRun(play, false, !rejoin && play.tick === 0 && play.batch === 0);
@@ -1701,7 +2234,9 @@ export function createRealtimeSession<
       dispose() {
         if (disposed) return;
         disposed = true;
+        teardownCapture();
         stopRun();
+        armKeep(); // disposed: clears the keepalive
         dropSeatsWait();
         dropKept();
         stopPump();
@@ -1829,6 +2364,9 @@ export function createRealtimeSession<
           }
           return { ...f, now: now() };
         },
+        capture: (given) => capture(given),
+        resumeCapture: resume,
+        fence,
         follow(target) {
           const cands = followOrder;
           if (cands.length === 0) return;
@@ -1868,6 +2406,9 @@ export function createRealtimeSession<
       joiners: pendingJoiners,
       letIn,
       refuse,
+      capture,
+      resume,
+      fence,
     };
   }
 
@@ -1901,6 +2442,12 @@ export function createRealtimeSession<
     joiners: () => joinersReader?.() ?? [],
     letIn: (id) => letInCall?.(id) ?? false,
     refuse: (id) => refuseCall?.(id) ?? false,
+    capture: (given) => captureCall?.(given) ?? Promise.resolve(null),
+    resumeCapture: () => resumeCall?.(),
+    fence() {
+      if (!fenceCall) throw new Error("real-time session is not ready");
+      return fenceCall();
+    },
     stats: () => stats,
   };
 }
