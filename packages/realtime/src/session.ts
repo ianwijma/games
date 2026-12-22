@@ -535,32 +535,34 @@ export function createRealtimeSession<
       return list.length === 0 ? null : list;
     };
 
-    /** Sends a full game unless the whole encoded message is over the limit. `bytes`: the state's JSON size. */
+    /**
+     * Sends a full game, packed. The net client drops it when the whole `send` frame, as it goes on
+     * the wire, is over the limit; true here means queued. `onDropped` runs when it was dropped.
+     */
     const sendFull = (
       to: PlayerId | PlayerId[],
       state: Round,
       restore: boolean,
       bytes: number | undefined,
+      onDropped?: () => void,
     ): boolean => {
       const data = json({ k: "f", e: ctx.epoch(), x: restore ? 1 : 0, s: state });
-      if (bytes !== undefined) {
-        // The relay's `send` envelope plus the message around the state, then the state itself.
-        // Measured in UTF-8 bytes (the envelope holds ids and numbers, but a string length is not
-        // a byte count in general).
-        const shell = JSON.stringify({
-          t: "send",
-          to,
-          d: { k: "f", e: ctx.epoch(), x: restore ? 1 : 0, s: null },
-          ch: "reliable",
-        });
-        const total = new TextEncoder().encode(shell).length - "null".length + bytes;
-        if (total > MAX_FULL_GAME_BYTES) {
-          reportTooBig("full game", total, MAX_FULL_GAME_BYTES);
-          return false;
-        }
-        fullTooBig = false;
-      }
-      return ctx.send(to, data, "reliable");
+      return ctx.send(to, data, "reliable", {
+        pack: true,
+        // A full game sent without a size (`bytes` undefined) is a host's own repair: not limited.
+        ...(bytes !== undefined && { maxBytes: MAX_FULL_GAME_BYTES }),
+        onWire: (wireBytes, sent) => {
+          if (!sent) {
+            reportTooBig("full game", wireBytes, MAX_FULL_GAME_BYTES);
+            onDropped?.();
+          } else fullTooBig = false;
+        },
+      });
+    };
+
+    /** Seats whose full game was dropped for its size did not get it: they are not `ready`. */
+    const unready = (to: PlayerId | PlayerId[]) => {
+      for (const id of Array.isArray(to) ? to : [to]) ready.delete(id);
     };
 
     const runValid = (r: Run) =>
@@ -718,7 +720,7 @@ export function createRealtimeSession<
             // only the copy and the prediction are rebuilt.
             latest = state;
             const to = audience(r);
-            if (to !== null && sendFull(to, state, false, message.bytes)) {
+            if (to !== null && sendFull(to, state, false, message.bytes, () => unready(to))) {
               const peers = ctx.room()?.peers ?? [];
               for (const id of to) {
                 if (peers.some((p) => p.id === id && p.connected)) ready.add(id);
@@ -731,7 +733,10 @@ export function createRealtimeSession<
             r.first = false;
             latest = state;
             const to = audience(r);
-            const sent = to === null ? false : sendFull(to, state, r.restore, message.bytes);
+            const sent =
+              to === null
+                ? false
+                : sendFull(to, state, r.restore, message.bytes, () => unready(to));
             ready.clear();
             for (const peer of ctx.room()?.peers ?? []) {
               if (sent && peer.connected && peer.id !== me() && r.seats.has(peer.id)) {
@@ -749,7 +754,7 @@ export function createRealtimeSession<
                 continue;
               }
               if (!peers.some((p) => p.id === id && p.connected)) continue;
-              if (sendFull(id, state, true, message.bytes)) ready.add(id);
+              if (sendFull(id, state, true, message.bytes, () => unready(id))) ready.add(id);
             }
             fullFor.clear();
           }
@@ -789,30 +794,46 @@ export function createRealtimeSession<
         }
         case "save": {
           const state = message.state as Round;
-          const bytes = (message.bytes ?? 0) + ctx.commitOverhead();
-          if (message.bytes !== undefined && bytes > MAX_SAVE_BYTES) {
-            // Not sent: no commit, so no confirmation, and the simulation pauses 500 ms ahead.
-            reportTooBig("save", bytes, MAX_SAVE_BYTES);
-            return;
-          }
-          saveTooBig = false;
-          latest = state;
           // A fixed owner marks its run's commits: `ready` while visible (the session sends it
           // once per term, from the first commit after the first full game), `away` hidden.
+          // The size limit is on the frame as it goes on the wire (after packing), checked by the
+          // net client: a frame over it is dropped, `onWire` says so.
+          const seqBox: { seq: number | null } = { seq: null };
           const seq = ctx.commit(
             state,
             undefined,
             ownerInfo() === null ? undefined : inFront() ? "ready" : "away",
+            {
+              ...(message.bytes !== undefined && { maxBytes: MAX_SAVE_BYTES }),
+              onWire: (bytes, sent) => {
+                const q = seqBox.seq;
+                if (!sent) {
+                  // No commit, so no confirmation, and the simulation pauses 500 ms ahead.
+                  reportTooBig("save", bytes, MAX_SAVE_BYTES);
+                  if (q !== null) {
+                    sentSaves.delete(q);
+                    commitTicks.delete(q);
+                    commitSentAt.delete(q);
+                  }
+                  return;
+                }
+                saveTooBig = false;
+                // `latest` is where a restart without a confirmed save begins: it moves only for
+                // a frame that was not dropped.
+                latest = state;
+                if (stats) {
+                  stats.saves++;
+                  stats.saveBytes += bytes;
+                  stats.maxSaveBytes = Math.max(stats.maxSaveBytes, bytes);
+                }
+              },
+            },
           );
+          seqBox.seq = seq;
           if (seq !== null) {
             commitTicks.set(seq, state.tick);
             sentSaves.set(seq, state);
-            if (stats) {
-              commitSentAt.set(seq, wall());
-              stats.saves++;
-              stats.saveBytes += bytes;
-              stats.maxSaveBytes = Math.max(stats.maxSaveBytes, bytes);
-            }
+            if (stats) commitSentAt.set(seq, wall());
           }
           return;
         }
@@ -935,7 +956,7 @@ export function createRealtimeSession<
       if (ctx.phase() === "ended" && latest) {
         // Results: the state's JSON is not at hand, so measure it here (a rare, single request).
         const bytes = new TextEncoder().encode(JSON.stringify(latest)).length;
-        if (sendFull(from, latest, true, bytes)) ready.add(from);
+        if (sendFull(from, latest, true, bytes, () => unready(from))) ready.add(from);
       }
     };
 
@@ -1294,7 +1315,8 @@ export function createRealtimeSession<
         if (phase !== "playing") return;
         stopRun();
         awaySent = true;
-        ctx.recommit();
+        // At once and raw: a hidden iOS page may freeze before a deflate finishes.
+        ctx.recommit({ now: true });
         return;
       }
       const info = ownerInfo();
@@ -1432,7 +1454,9 @@ export function createRealtimeSession<
               .map((p) => p.id);
             if (to.length > 0) {
               const bytes = new TextEncoder().encode(JSON.stringify(event.play)).length;
-              if (sendFull(to, event.play, true, bytes)) for (const id of to) ready.add(id);
+              if (sendFull(to, event.play, true, bytes, () => unready(to))) {
+                for (const id of to) ready.add(id);
+              }
             }
           }
         } else if (inRound) {

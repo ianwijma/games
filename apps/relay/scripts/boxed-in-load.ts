@@ -23,7 +23,7 @@ import { statSync } from "node:fs";
 import { join } from "node:path";
 import { game } from "@games/boxed-in/game";
 import { createRandom } from "@games/game";
-import { webSocketTransport } from "@games/net";
+import { packFrame, webSocketTransport } from "@games/net";
 import { encode } from "@games/protocol";
 import {
   createRealtimeSession,
@@ -66,8 +66,8 @@ const log = (line: string) => console.log(line);
 
 // -- the largest allowed game ---------------------------------------------------------
 
-/** 20 players with 32-character names, 200 bullets and 400 loot cards, encoded as the three big messages. */
-function largestGame(): Gate[] {
+/** 20 players with 32-character names, 200 bullets and 400 loot cards, encoded as the three big messages (commit and full game packed, as sent). */
+async function largestGame(): Promise<Gate[]> {
   const names = Array.from(
     { length: 20 },
     (_, i) => `${"Player".padEnd(30, "x")}${String(i).padStart(2, "0")}`,
@@ -136,20 +136,29 @@ function largestGame(): Gate[] {
   };
   // The real commit: the session envelope (names, owner, config, acks for all 20) around the round,
   // with the shared view body in `out` (what a save carries when the player list changed).
+  // Both are measured as they go on the wire: packed (deflate, base64), like the net client sends them.
   const commit = encode(
-    realtimeCommitMessage(game, round as never, {
-      players: ids.map((id, i) => ({ id, name: names[i] as string })),
-      config: { map: "board" },
-      epoch: 99_999,
-      seq: 9_999_999,
-    }),
+    await packFrame(
+      realtimeCommitMessage(game, round as never, {
+        players: ids.map((id, i) => ({ id, name: names[i] as string })),
+        config: { map: "board" },
+        epoch: 99_999,
+        seq: 9_999_999,
+      }),
+      false,
+    ),
   );
-  const full = encode({
-    t: "send",
-    to: "all",
-    ch: "reliable",
-    d: { k: "f", e: 99_999, x: 1, s: round } as never,
-  });
+  const full = encode(
+    await packFrame(
+      {
+        t: "send",
+        to: "all",
+        ch: "reliable",
+        d: { k: "f", e: 99_999, x: 1, s: round } as never,
+      },
+      true,
+    ),
+  );
   const events: [number, unknown][] = [];
   for (let i = 0; i < 20; i++) {
     events.push([
@@ -543,7 +552,7 @@ const readPoll = async (page: Page): Promise<Poll | null> =>
 
 async function main(): Promise<boolean> {
   const gates: Gate[] = [];
-  gates.push(...largestGame());
+  gates.push(...(await largestGame()));
 
   const relayPort = RELAY_PORT;
   const relayWs = `ws://127.0.0.1:${relayPort}/ws`;

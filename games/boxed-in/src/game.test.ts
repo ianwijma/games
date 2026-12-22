@@ -1,6 +1,6 @@
-import { createRandom, GameError, MAX_REJECTS } from "@games/game";
+import { createRandom, GameError, MAX_REJECTS, pack, unpack } from "@games/game";
 import { MAX_SAVE_BYTES } from "@games/realtime";
-import { realtimeCommitMessage } from "@games/realtime/testing";
+import { realtimeCommitMessage, realtimeWireBytes } from "@games/realtime/testing";
 import { describe, expect, it } from "vitest";
 import { type Game, gameMaxHp, gameRules, gameTutorial } from "./client/accessors";
 import { createViewer, FOV } from "./client/fov";
@@ -1201,7 +1201,7 @@ describe("round flow (S8)", () => {
     expect(snapBytes).toBeLessThan(1_500);
   });
 
-  it("the whole commit of the biggest game, session envelope included, stays under 32,000", () => {
+  it("the whole commit of the biggest game, session envelope included, fits the wire limit packed", async () => {
     // The relay's own id length; names at the 32-character limit; acks for every seat. A driver
     // commit carries no view entries: a changed roster is sent apart.
     const { save, state } = biggestRound(11);
@@ -1209,19 +1209,25 @@ describe("round flow (S8)", () => {
       id,
       name: `${"Player".padEnd(30, "x")}${String(i).padStart(2, "0")}`,
     }));
-    const message = realtimeCommitMessage(game, save as never, {
+    const options = {
       players,
       config: { map: "board" },
       epoch: 99_999,
       seq: 9_999_999,
-    }) as { out: unknown[] };
-    const commit = size(message);
-    console.log(`biggest game: commit ${commit} bytes (out ${size(message.out)})`);
-    expect(commit).toBeGreaterThan(size(save));
-    expect(commit).toBeLessThan(MAX_SAVE_BYTES);
+    };
+    const message = realtimeCommitMessage(game, save as never, options) as { out: unknown[] };
+    const raw = size(message);
+    // The limit is on the frame as it goes on the wire: packed (deflate, base64).
+    const wire = await realtimeWireBytes(game, save as never, options);
+    console.log(
+      `biggest game: commit ${raw} bytes raw, ${wire} on the wire (out ${size(message.out)})`,
+    );
+    expect(raw).toBeGreaterThan(size(save));
+    expect(wire).toBeLessThan(raw);
+    expect(wire).toBeLessThan(MAX_SAVE_BYTES);
   });
 
-  it("the worst legal commit (20 names of 32 three-byte characters, MAX_REJECTS refusals per seat) stays under 32,000 bytes with margin", () => {
+  it("the worst legal commit (20 names of 32 three-byte characters, MAX_REJECTS refusals per seat) fits the wire limit with margin", async () => {
     const { save, state } = biggestRound(11);
     const players = state.ids.map((id, i) => ({
       id,
@@ -1229,7 +1235,7 @@ describe("round flow (S8)", () => {
       name: `${"漢".repeat(31)}${i % 2 === 0 ? "字" : "語"}`,
     }));
     expect(new TextEncoder().encode(players[0]?.name ?? "").length).toBe(96);
-    const message = realtimeCommitMessage(game, save as never, {
+    const options = {
       players,
       config: { map: "board" },
       epoch: 99_999,
@@ -1237,11 +1243,61 @@ describe("round flow (S8)", () => {
       rejects: MAX_REJECTS,
       // The longest refusal text any rule can give.
       rejectText: "Not possible right now",
-    }) as { out: unknown[] };
-    const commit = size(message);
-    console.log(`worst legal commit: ${commit} bytes (out ${size(message.out)})`);
+    };
+    const message = realtimeCommitMessage(game, save as never, options) as { out: unknown[] };
+    const raw = size(message);
+    const wire = await realtimeWireBytes(game, save as never, options);
+    console.log(
+      `worst legal commit: ${raw} bytes raw, ${wire} on the wire (out ${size(message.out)})`,
+    );
     expect(message.out).toEqual([]);
-    expect(commit).toBeLessThan(MAX_SAVE_BYTES - 1_000);
+    expect(wire).toBeLessThan(raw);
+    expect(wire).toBeLessThan(MAX_SAVE_BYTES - 1_000);
+  });
+
+  it("packing the biggest save and a snapshot makes them smaller and loses nothing", async () => {
+    const { save, state } = biggestRound(11);
+    const snapshot = game.snapshot(state, game.createScratch(state, { tick: 0, seats: state.ids }));
+    const runs = 20;
+    const measure = async (name: string, value: unknown) => {
+      const raw = size(value);
+      const deflated = (
+        await new Response(
+          new Blob([JSON.stringify(value)])
+            .stream()
+            .pipeThrough(new CompressionStream("deflate-raw")),
+        ).arrayBuffer()
+      ).byteLength;
+      const packed = await pack(value as never);
+      const wire = size(packed);
+      let t = performance.now();
+      for (let i = 0; i < runs; i++) await pack(value as never);
+      const packMs = (performance.now() - t) / runs;
+      t = performance.now();
+      for (let i = 0; i < runs; i++) await unpack(packed);
+      const unpackMs = (performance.now() - t) / runs;
+      // `PACK_MEASURE=1 npm test -w @games/boxed-in` prints the numbers.
+      if (
+        (globalThis as { process?: { env?: Record<string, string> } }).process?.env?.PACK_MEASURE
+      ) {
+        console.log(
+          `${name}: raw ${raw} B, deflate ${deflated} B, packed ${wire} B, pack ${packMs.toFixed(2)} ms, unpack ${unpackMs.toFixed(2)} ms`,
+        );
+      }
+      return { raw, wire, packed };
+    };
+    const big = await measure("Boxed In save, 20 seats", save);
+    expect(big.wire).toBeLessThan(big.raw);
+    expect(await unpack(big.packed)).toEqual(JSON.parse(JSON.stringify(save)));
+    // A real snapshot is under the 1,024-character threshold and goes raw. A pair of them (the
+    // second with every number moved) stands in for the 1,500-byte budget the codec would face.
+    const real = await measure("Boxed In snapshot, 20 seats (real)", snapshot);
+    expect(real.wire).toBe(real.raw);
+    const moved = JSON.parse(JSON.stringify(snapshot), (_key, v) =>
+      typeof v === "number" ? Math.round(v * 1.0137 * 1000) / 1000 : v,
+    );
+    const pair = await measure("Boxed In snapshot, pair (about 1,350 B)", [snapshot, moved]);
+    expect(pair.wire).toBeLessThan(pair.raw);
   });
 
   it("is deterministic: the same seed and inputs give the same state", () => {

@@ -1,4 +1,4 @@
-import { createRandom, type PlayerId } from "@games/game";
+import { createRandom, type PlayerId, pack, unpack } from "@games/game";
 import { createTable, type Table } from "@games/game/testing";
 import { describe, expect, it } from "vitest";
 import {
@@ -943,5 +943,38 @@ describe("full games through the table", () => {
     const before = table.view(0).cue.id;
     await botStep(table, 1);
     expect(table.view(0).cue.id).toBe(before + 1);
+  });
+});
+
+describe("packed commits", () => {
+  it("a 12-player game is checkpointed packed, smaller, and loses nothing", async () => {
+    const table = await started(12);
+    for (let step = 0; step < 6; step++) await botStep(table, step);
+    const stored = table.snapshot().rooms[0]?.checkpoint?.state;
+    expect(typeof stored).toBe("string");
+    const state = await unpack(stored as string);
+    const raw = JSON.stringify(state);
+    const bytes = (s: string) => new TextEncoder().encode(s).length;
+    const deflated = (
+      await new Response(
+        new Blob([raw]).stream().pipeThrough(new CompressionStream("deflate-raw")),
+      ).arrayBuffer()
+    ).byteLength;
+    const runs = 20;
+    let t = performance.now();
+    for (let i = 0; i < runs; i++) await pack(state);
+    const packMs = (performance.now() - t) / runs;
+    t = performance.now();
+    for (let i = 0; i < runs; i++) await unpack(stored as string);
+    const unpackMs = (performance.now() - t) / runs;
+    // `PACK_MEASURE=1 npm test -w @games/ohno` prints the numbers.
+    if ((globalThis as { process?: { env?: Record<string, string> } }).process?.env?.PACK_MEASURE) {
+      console.log(
+        `Ohno! commit, 12 players: raw ${bytes(raw)} B, deflate ${deflated} B, packed ${bytes(JSON.stringify(stored))} B, pack ${packMs.toFixed(2)} ms, unpack ${unpackMs.toFixed(2)} ms`,
+      );
+    }
+    expect(bytes(JSON.stringify(stored))).toBeLessThan(bytes(raw));
+    // Everyone still sees the same game.
+    expect(table.view(0).phase).toBe(table.view(11).phase);
   });
 });

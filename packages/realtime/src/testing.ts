@@ -20,12 +20,14 @@ import {
   localTransport,
   memoryStorage,
   packBusy,
+  packFrame,
   packIdle,
   type TokenStorage,
   type Transport,
   type TransportLink,
   trackPack,
   unpack,
+  wireBytes,
 } from "@games/net";
 import type { ClientMessage, Json, ServerMessage } from "@games/protocol";
 import {
@@ -279,9 +281,14 @@ export async function createRealtimeTable<
   const deliver = (i: number, dir: Direction, traffic: Traffic | null, fn: () => void) => {
     const lane = lanes[i] as Lane;
     if (traffic) {
-      for (const observer of [...observers]) {
-        observer({ direction: dir, player: i, message: traffic });
-      }
+      const notify = (message: Traffic) => {
+        for (const observer of [...observers]) observer({ direction: dir, player: i, message });
+      };
+      // Observers read the data as the game sent it: a packed value is inflated first (async,
+      // counted as pack work so `settle` waits for it).
+      if (isPacked(traffic.data)) {
+        void trackPack(unpack(traffic.data)).then((data) => notify({ ...traffic, data }));
+      } else notify(traffic);
     }
     const now = clock.now();
     const wanted = now + latency + (dir === "up" ? lane.upMs : lane.downMs);
@@ -834,4 +841,16 @@ export function realtimeCommitMessage<State, Config>(
     state: state as unknown as Json,
     out: [],
   };
+}
+
+/**
+ * Bytes of that commit as it goes on the wire: the state packed (deflate and base64 when big),
+ * UTF-8 length of the whole message. This is what `MAX_SAVE_BYTES` limits.
+ */
+export async function realtimeWireBytes<State, Config>(
+  definition: Parameters<typeof realtimeCommitMessage<State, Config>>[0],
+  round: RoundState<State>,
+  options: Parameters<typeof realtimeCommitMessage<State, Config>>[2],
+): Promise<number> {
+  return wireBytes(await packFrame(realtimeCommitMessage(definition, round, options), false));
 }
