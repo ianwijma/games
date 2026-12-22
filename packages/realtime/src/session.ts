@@ -231,10 +231,21 @@ export function createRealtimeSession<
     mode: "realtime",
     maxPeers: (game) => game.maxPlayers,
     seatsAtStart: "connected",
-    setup({ players, config, random, round }) {
+    setup({ players, config, random, round, peers }) {
       const gameRandom = createRandom(random.int(0x7fffffff));
       let game = definition.setup({
-        players: players.map((p) => ({ id: p.id, name: p.name })),
+        players: players.map((p) => {
+          // The device id the peer joined with (2B d123), when it is a sane string.
+          const device = (peers?.find((x) => x.id === p.id)?.meta as { device?: unknown } | null)
+            ?.device;
+          return {
+            id: p.id,
+            name: p.name,
+            ...(typeof device === "string" &&
+              device.length >= 1 &&
+              device.length <= 64 && { device }),
+          };
+        }),
         config,
         random: gameRandom,
         round,
@@ -401,6 +412,8 @@ export function createRealtimeSession<
      * again it tells the relay (`ownerBack`) and, with no run to restart, commits `ready`.
      */
     let awaySent = false;
+    /** Guest: the owner was away or loading, and the full game after it has not come yet. */
+    let ownerGap = false;
 
     /** The owner's state, or null in a room without a fixed owner. */
     const ownerInfo = () => ctx.ownerState();
@@ -572,6 +585,9 @@ export function createRealtimeSession<
 
     /** Moves the overlay and the frozen frame time; true when the overlay changed. */
     const recompute = () => {
+      // The owner's wait or load is over but the restore's full game has not come: still loading.
+      if (ownerBlocked()) ownerGap = true;
+      else if (!needFull) ownerGap = false;
       const next = computeOverlay();
       const frozen =
         next !== null ||
@@ -2321,6 +2337,11 @@ export function createRealtimeSession<
         inputEnabled: inputEnabled(),
         spectate,
         ...(loadFailed && { loadFailed: true as const }),
+        ...(ownerGap &&
+          needFull &&
+          seat !== null &&
+          !ownerBlocked() &&
+          playingPhase() && { ownerLoading: true as const }),
         ...(lateJoin && pendingFields()),
       };
     }

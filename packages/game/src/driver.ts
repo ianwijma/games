@@ -57,6 +57,8 @@ export interface DriverSetup<C> {
   /** The round's players in seat order. Fixed for the whole round. */
   players: LobbyPlayer[];
   config: C;
+  /** The relay's seats now (`PeerInfo.meta` of each player), when the host knows them. */
+  peers?: readonly PeerInfo[];
   /** The session's seeded generator; its state is saved as `SessionState.rng`. */
   random: Random;
   /** Relay clock, ms. */

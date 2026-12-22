@@ -258,6 +258,7 @@ export function stepWith<S, Sl, C>(
         random,
         players: seats,
         config: next.config,
+        ...(env.peers && { peers: env.peers }),
         round: env.round,
       });
       next.players = seats;

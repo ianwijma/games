@@ -6,7 +6,7 @@
  * options menu of a building. Plain buttons, all `data-control`, in the dark skin of the inventory sheet.
  */
 import type { PlayerId } from "@games/game";
-import { useTestTools } from "@games/react";
+import { useTestTools, useWorldSave } from "@games/react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { ItemId } from "../items";
 import { PIT_VALUES } from "../tuning";
@@ -201,6 +201,8 @@ export function Menu({
   useSheetGuard(ref);
   // Null unless this is a test build: the "Cheats" row exists only then (d203).
   const tools = useTestTools();
+  // The owner's world api (2B): null for a guest, local play and a game without saves.
+  const world = useWorldSave();
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
       if (e.code === "Escape") onClose();
@@ -238,6 +240,20 @@ export function Menu({
               <span>World settings</span>
               <span aria-hidden="true">{"▸"}</span>
             </button>
+            {world && (
+              // Captures, writes, then leaves; the shell shows "Saving…" and the save error.
+              <button
+                type="button"
+                className="mod-menu-btn"
+                data-control
+                onClick={() => {
+                  onClose();
+                  void world.saveAndLeave().catch(() => {});
+                }}
+              >
+                <span>Save and leave</span>
+              </button>
+            )}
           </Section>
         )}
         {tools && (

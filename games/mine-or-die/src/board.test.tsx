@@ -50,6 +50,8 @@ const shell = vi.hoisted(() => ({
     tapTile(x: number, y: number): boolean;
     cancelTile(): void;
   },
+  // The owner's world api (2B); null as for a guest or local play.
+  world: null as null | { saveAndLeave(): Promise<void> },
 }));
 vi.mock("@games/react", async (importOriginal) => ({
   // The shell's real let-in list (`JoinList`) is what the menu shows.
@@ -57,6 +59,7 @@ vi.mock("@games/react", async (importOriginal) => ({
   useHideChat: (hidden: boolean) => shell.hook(hidden),
   // A release build: no test tools (a test below turns them on).
   useTestTools: () => shell.tools,
+  useWorldSave: () => shell.world,
   // The shell's game-over slip, reduced to what the board hands it.
   GameOver: ({
     headline,
@@ -1347,6 +1350,24 @@ describe("Board: the HUD and the menu (1B)", () => {
       "false",
     ]);
     expect(dialog.textContent).not.toContain("approves joiners");
+  });
+
+  it("the owner's menu has Save and leave, wired to the shell's world api; without the api there is none", () => {
+    const saveAndLeave = vi.fn(async () => {});
+    shell.world = { saveAndLeave };
+    try {
+      mount(1);
+      click($(".mod-menubtn"));
+      click(menuButton("Save and leave") as HTMLButtonElement);
+      expect(saveAndLeave).toHaveBeenCalledTimes(1);
+      expect(host.querySelector(".mod-menu")).toBeNull();
+    } finally {
+      shell.world = null;
+    }
+    // A guest has no world api and no entry.
+    mount(2, { isOwner: false });
+    click($(".mod-menubtn"));
+    expect(menuButton("Save and leave")).toBeUndefined();
   });
 
   describe("the owner's menu: Waiting to join (2A, d227)", () => {

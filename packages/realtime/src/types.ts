@@ -192,7 +192,7 @@ export interface ActionContext<Event> extends RealtimeContext<Event> {
 
 export interface RealtimeSetup<Config> {
   /** Seat order, fixed for the round. */
-  players: { id: PlayerId; name: string }[];
+  players: { id: PlayerId; name: string; device?: string }[];
   config: Config;
   /** Seeded from the session's generator. */
   random: Random;

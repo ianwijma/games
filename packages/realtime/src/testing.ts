@@ -86,6 +86,8 @@ export interface RealtimeTableOptions {
    * session is made for that index, `reload` included, so a test can hand the fresh page a new load.
    */
   sessionOptions?: (player: number) => Partial<RealtimeSessionOptions>;
+  /** The `PeerInfo.meta` each initial player joins with (2B: `{ device }`). */
+  meta?: (player: number) => Json | undefined;
 }
 
 export interface RealtimeTable<State, Controls, Action, Config, Snapshot, Event> {
@@ -543,11 +545,15 @@ export async function createRealtimeTable<
     return call;
   };
 
-  const code = (sessions[0] as Session).create({ name: names[0] as string });
+  const metaOf = (i: number) => {
+    const meta = options.meta?.(i);
+    return meta === undefined ? {} : { meta };
+  };
+  const code = (sessions[0] as Session).create({ name: names[0] as string, ...metaOf(0) });
   await settle();
   const roomCode = await run(code);
   for (let i = 1; i < sessions.length; i++) {
-    await run((sessions[i] as Session).join(roomCode, { name: names[i] as string }));
+    await run((sessions[i] as Session).join(roomCode, { name: names[i] as string, ...metaOf(i) }));
   }
 
   /** The relay's own idea of the host, which a frozen page does not share. */

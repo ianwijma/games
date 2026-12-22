@@ -111,6 +111,11 @@ export interface RealtimeView<State> {
    */
   loadFailed?: true;
   /**
+   * Fixed-owner rooms, guests: the owner's wait or load is over, but the round's full game after
+   * it has not come yet. The shell keeps the "loading the world" slip up until it does.
+   */
+  ownerLoading?: true;
+  /**
    * `lateJoin` games, a joiner the owner has not let in yet: this device is in the room but not in
    * the round (no game data). The shell shows "Waiting for the owner to let you in." `why` is the
    * reason the game's `admit` gave the last time the owner tried, or null.

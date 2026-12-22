@@ -88,6 +88,36 @@ describe("same-room recovery: the owner's page reloads", () => {
     expect(host(t).tick).toBeGreaterThan(cap.tick + 20);
   });
 
+  it("a guest's slip stays up from the owner's wait until the restore's full game arrives", async () => {
+    const { t, env, load } = await reloaded();
+    const slip = (i: number) => {
+      const s = snap(t, i);
+      return (
+        s?.fixedOwner?.deadline != null || s?.fixedOwner?.loading === true || s?.view?.ownerLoading
+      );
+    };
+    expect(slip(1)).toBeTruthy();
+    // The relay's "owner is back" reaches guest 1, but the restore's full game is lost on the way:
+    // the guest asks again about a second later.
+    t.delay(1, "down", 300);
+    load.settle(save(env));
+    await t.advance(100);
+    const lost = t.loseQueued((m) => (m.data as { k?: string } | null)?.k === "f");
+    expect(lost).toBe(true);
+    // Every step until the board plays again: a slip is up, or the board is already live.
+    const gaps: number[] = [];
+    let sawGap = false;
+    for (let ms = 0; ms < 3_000; ms += 5) {
+      await t.advance(5);
+      if (snap(t, 1)?.view?.ownerLoading) sawGap = true;
+      if (!slip(1) && !inputOn(t, 1) && snap(t, 1)?.view?.overlay === null) gaps.push(ms);
+    }
+    expect(sawGap).toBe(true);
+    expect(gaps).toEqual([]);
+    expect(inputOn(t, 1)).toBe(true);
+    expect(snap(t, 1)?.view?.ownerLoading).toBeUndefined();
+  });
+
   it("holding commit is not a playable head: no mark until R, which is marked ready", async () => {
     const { t, cap, env, load, commits } = await reloaded();
     const epoch = t.epoch();

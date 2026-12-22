@@ -176,9 +176,10 @@ describe("save triggers", () => {
     await controller.saveDayEnd();
     const capture = (await session.capture({ kind: "linkLost" })) as RealtimeCapture;
     controller.onTeardown(capture);
-    await flush();
+    // The write runs after compression and an IndexedDB transaction: under load one flush is not
+    // always enough, so wait for the row.
+    await vi.waitFor(async () => expect((await rowOf(store))?.kind).toBe("linkLost"));
     const row = await rowOf(store);
-    expect(row?.kind).toBe("linkLost");
     expect(row?.revision).toBe(2);
   });
 
@@ -356,6 +357,48 @@ describe("Leave and Back to lobby (Final capture)", () => {
     expect(controller.getState().fenced).toBe(true);
     expect(controller.getState().error).toBeNull();
     expect(session.fenceHandle.release).toHaveBeenCalled();
+  });
+
+  test("Back to lobby takes the fence, shows Saving… while the capture and the write are slow, and leaves only after the write", async () => {
+    const { controller, session, faults: f } = await setup();
+    // A slow capture: the Saving… state is up from the tap, the fence is taken first.
+    const realCapture = session.capture.getMockImplementation() as NonNullable<
+      ReturnType<typeof session.capture.getMockImplementation>
+    >;
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    session.capture.mockImplementation(async (options) => {
+      await gate;
+      return realCapture(options);
+    });
+    const order: string[] = [];
+    const proceed = vi.fn(async () => {
+      order.push("proceed");
+    });
+    const done = controller.finalize({
+      phase: "finish",
+      kind: "leave",
+      canDiscard: true,
+      onProceedError: "cancel",
+      proceed,
+    });
+    expect(session.fence).toHaveBeenCalledTimes(1);
+    expect(controller.getState().waiting).toBe("finish");
+    await flush();
+    expect(controller.getState().waiting).toBe("finish");
+    expect(proceed).not.toHaveBeenCalled();
+    // The write is slow too: the capture is in, the row is not.
+    f.hangTx = true;
+    release();
+    await flush();
+    expect(session.capture).toHaveBeenCalledTimes(1);
+    expect(controller.getState().waiting).toBe("finish");
+    expect(proceed).not.toHaveBeenCalled();
+    controller.cancelFinalize();
+    expect(await done).toBe("stopped");
+    expect(controller.getState().waiting).toBeNull();
   });
 
   test("Back to lobby: when it fails the fence is cancelled so play goes on; when it works the fence is released", async () => {

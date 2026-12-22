@@ -267,7 +267,12 @@ export function Room({
   // A fixed-owner game: over the frozen table, "Waiting for (owner)…" with the relay's countdown,
   // "(Owner) is back, loading the world", or (the owner's own) "The world could not be loaded.".
   const failed = realtime && snap.view?.loadFailed === true;
-  const screen = ownerScreen(snap.fixedOwner, snap.me, failed);
+  const screen = ownerScreen(
+    snap.fixedOwner,
+    snap.me,
+    failed,
+    realtime && snap.view?.ownerLoading === true,
+  );
   const ownerSlip = (
     <OwnerSlip
       screen={screen}

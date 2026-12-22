@@ -75,7 +75,7 @@ export function setupRound(ctx: RealtimeSetup<Config>): State {
     const pick = config.picks && Object.hasOwn(config.picks, p.id) ? config.picks[p.id] : undefined;
     state.plays[p.id] = pick?.c
       ? { c: pick.c, name: p.name, device: pick.device }
-      : { c: charId(seat + 1), name: p.name, device: pick?.device ?? "", fresh: true };
+      : { c: charId(seat + 1), name: p.name, device: pick?.device ?? p.device ?? "", fresh: true };
   });
   state.nextChar = players.length + 1;
   return state;

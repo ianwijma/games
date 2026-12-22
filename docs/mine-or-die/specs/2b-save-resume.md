@@ -446,6 +446,13 @@ Where the build differs from the text above, this list wins:
 - **Leaving returns the craft queue.** A seated player who leaves gets the inputs of its queued crafts back into its character's inventory as far as they fit, so an unassigned character holds no half-done jobs.
 - **`rejoin` mode.** `rejoin` gets `ctx.mode`: `"recover"` (same-room recovery) or `"continue"` (a new room from a save); the game never guesses from seed, day or counters.
 
+- **Device per seat from setup.** The realtime `setup` players carry an optional `device` (from the peer's `meta.device`, through the driver setup's `peers`), so a new world records each seat's `lastDevice` from day 1.
+- **Guest loading slip.** The realtime view has `ownerLoading` from the end of the owner's wait until the restore full arrives; the guest keeps the loading slip up for that whole stretch.
+
+### Manual check left for the preview
+
+The pinned-site check (Tests, "Pinned site, by hand") was not run locally: it needs two released site versions with the service worker. Run it on the PR preview before release: a room on version A, release B, tap "Continue in new version"; with a second tab in a room; with storage blocked.
+
 ### Questions for the owner (safe defaults used meanwhile)
 
 - Device id visible to the whole room through peer meta. Default: yes, as specced.
