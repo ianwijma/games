@@ -295,7 +295,7 @@ export function placeProblem(
       return M.cannotBuildThere;
     }
     const tile = tileAt(world, t.x, t.y);
-    if (tile.ground !== GROUND || tile.tree) return M.cannotBuildThere;
+    if (tile.ground !== GROUND || tile.tree || tile.young > 0) return M.cannotBuildThere;
     if (tile.ore !== null) ore = true;
   }
   if (KINDS[kind].blocks) {

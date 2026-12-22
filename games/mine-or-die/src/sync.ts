@@ -22,8 +22,10 @@ import {
   FLAG_INSTANT,
   FLAG_SPEED2,
   FLAG_SPEED3,
+  FLAG_TOOL,
   type Head,
   type PlayerHead,
+  type Scratch,
   type Snapshot,
   type SnapshotRow,
 } from "./types";
@@ -116,7 +118,7 @@ export function modeOfRow(row: SnapshotRow): MoveMode {
   return { speed: f & FLAG_SPEED3 ? 3 : f & FLAG_SPEED2 ? 2 : 1, ghost: (f & FLAG_GHOST) !== 0 };
 }
 
-function rowOf(p: Mover | undefined): SnapshotRow {
+function rowOf(p: Mover | undefined, tooled: boolean): SnapshotRow {
   if (!p) return [0, 0, 0, 0, 0, -1, 0];
   const grid = (v: number) => Math.round(v * POSITION_GRID);
   const job = p.job;
@@ -131,20 +133,22 @@ function rowOf(p: Mover | undefined): SnapshotRow {
     recipe ? RECIPE_IDS.indexOf(recipe.id) : -1,
     head && recipe ? byte(1 - head.left / recipe.ticks) : 0,
   ];
-  const f = flagsOf(p);
+  const f = flagsOf(p) | (tooled ? FLAG_TOOL : 0);
   if (f !== 0) row.push(f);
   return row;
 }
 
 /**
  * The shared 15-a-second message: one row per seat, in seat order, then one per bot in id order.
- * `rate` is there only when it is not 1.
+ * `rate` is there only when it is not 1. `scratch` says whose job runs with its tool (`FLAG_TOOL`);
+ * without it nobody's does.
  */
-export function snapshotOf(state: Head): Snapshot {
+export function snapshotOf(state: Head, scratch?: Scratch): Snapshot {
+  const tooled = (id: string): boolean => scratch?.tools.has(id) ?? false;
   const snapshot: Snapshot = {
     p: [
-      ...state.seats.map((id) => rowOf(state.players[id])),
-      ...botsOf(state).map(([, bot]) => rowOf(bot)),
+      ...state.seats.map((id) => rowOf(state.players[id], tooled(id))),
+      ...botsOf(state).map(([id, bot]) => rowOf(bot, tooled(id))),
     ],
     money: state.money,
     earned: state.earned,

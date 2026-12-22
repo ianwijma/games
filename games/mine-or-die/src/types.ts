@@ -191,8 +191,17 @@ export type MachineStatus = "working" | "idle" | "full" | "nofuel" | "norecipe";
 export interface ChunkDelta {
   /** Tile index -> ore taken so far. */
   taken?: Record<string, number>;
-  /** Tile index -> 0 cut, 1 planted (planting is step 3). */
-  trees?: Record<string, 0 | 1>;
+  /**
+   * Tile index -> 0 cut, 1 a full tree (planted and grown), 2 a young tree (3B, `grow` has its
+   * time). A page's copy also holds 3, a young tree in its second stage (`youngStage`); the host
+   * and a save never do.
+   */
+  trees?: Record<string, 0 | 1 | 2 | 3>;
+  /**
+   * Tile index -> ticks of play a young tree has left to grow, 1 or more; there exactly when
+   * `trees[index]` is 2 (3B). Host truth: a page only learns the stage (`youngStage`).
+   */
+  grow?: Record<string, number>;
   /** Tile index of a building's origin -> the building. */
   b?: Record<string, Building>;
   /** Tile index -> belt contents (host truth). */
@@ -483,6 +492,8 @@ export const NEUTRAL_CONTROLS: Controls = { x: 0, y: 0 };
 
 export type Action =
   | { type: "work"; x: number; y: number }
+  /** A sapling from slot `slot` planted on a tile (3B); the host decides, there is no prediction. */
+  | { type: "plant"; slot: number; x: number; y: number }
   /** `n` crafts of a recipe, 1 to `TUNING.craftHold`: a tap is 1, a hold is more. */
   | { type: "craft"; recipe: string; n: number }
   /**
@@ -588,8 +599,8 @@ export interface Config {
 /**
  * Per player, in seat order: `[x, y, face, job, jobProgress, craftRecipe, craftProgress]`.
  * x and y are in 1/256 tiles; job is 0 none, 1 mine, 2 chop; progress is 0 to 255; craftRecipe is
- * an index into `RECIPE_IDS` or -1 when nothing is queued. `f` is there only when a cheat flag is
- * set (`FLAG_*`). The rows of bots follow the seats' rows, in id order.
+ * an index into `RECIPE_IDS` or -1 when nothing is queued. `f` is there only when a flag is set
+ * (`FLAG_*`: the cheats and `FLAG_TOOL`). The rows of bots follow the seats' rows, in id order.
  */
 export type SnapshotRow = [
   x: number,
@@ -608,6 +619,8 @@ export const FLAG_SPEED3 = 2;
 export const FLAG_GHOST = 4;
 export const FLAG_INSTANT = 8;
 export const FLAG_FREE = 16;
+/** Set while a job runs with its tool (3B): every player sees the figure swing twice as fast. Not a cheat. */
+export const FLAG_TOOL = 32;
 
 export interface Snapshot {
   p: SnapshotRow[];
@@ -719,7 +732,12 @@ export type Event =
   /** A short message for one player (a job the tick had to cancel). Changes no state. */
   | { t: "note"; p: PlayerId; text: string };
 
-/** Host-only scratch. The picture throttles went with the picture events (2C): nothing is kept. */
-export type Scratch = Record<string, never>;
+/**
+ * Host-only scratch (3B): the ids of the seats and bots whose last `runJob` used a tool and whose
+ * job still runs. `stepRound` fills it anew each tick; the snapshot reads it (`FLAG_TOOL`).
+ */
+export interface Scratch {
+  tools: Set<string>;
+}
 
-export const newScratch = (): Scratch => ({});
+export const newScratch = (): Scratch => ({ tools: new Set() });

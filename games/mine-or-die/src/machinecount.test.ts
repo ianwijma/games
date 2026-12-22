@@ -47,6 +47,8 @@ const WORTH: Record<ItemId, number> = {
   "crafter-1": 45,
   "crafter-2": 95,
   "crafter-3": 115,
+  axe: 4,
+  pickaxe: 6,
 };
 
 const C = pitCentre(128);

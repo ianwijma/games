@@ -29,6 +29,8 @@ export const ITEM_IDS = [
   "crafter-1",
   "crafter-2",
   "crafter-3",
+  "axe",
+  "pickaxe",
 ] as const;
 
 export type ItemId = (typeof ITEM_IDS)[number];
@@ -44,9 +46,12 @@ export interface Stack {
 /** The ore of each kind, in the generator's kind order. */
 export const ORE_ITEMS: readonly ItemId[] = ["iron-ore", "copper-ore", "coal", "stone"];
 
-/** Items in one slot. Tools (step 3) will return 1 here. */
-export function stackSize(_item: ItemId): number {
-  return TUNING.stackSize;
+/** The two tools (3B): one to a slot, and they work from any slot (d74, d104). */
+export const TOOL_ITEMS: readonly ItemId[] = ["axe", "pickaxe"];
+
+/** Items in one slot: 1 for a tool, `TUNING.stackSize` for everything else. */
+export function stackSize(item: ItemId): number {
+  return TOOL_ITEMS.includes(item) ? 1 : TUNING.stackSize;
 }
 
 export function isItem(v: unknown): v is ItemId {

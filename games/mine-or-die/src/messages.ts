@@ -48,6 +48,9 @@ export const M = {
   machineRefuses: "The machine does not take that there.",
   nothingToTake: "There is nothing to take there.",
   cannotMakeThat: "That machine cannot make that.",
+  cannotPlantThere: "You cannot plant there.",
+  shutsIn: "That would shut someone in.",
+  stillGrowing: "This tree is still growing.",
 } as const;
 
 /** What the runtime says when a rule threw something that is not a `GameError`. */

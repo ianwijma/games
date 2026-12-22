@@ -329,8 +329,11 @@ function chunkOf(v: unknown, cx: number, cy: number, side: number, what: string)
   const delta: ChunkDelta = {};
   const taken = each("taken", (x, w) => int(x, w, 0, TUNING.oreRich));
   if (taken) delta.taken = taken;
-  const trees = each("trees", (x, w) => oneOf(x, [0, 1] as const, w));
+  const trees = each("trees", (x, w) => oneOf(x, [0, 1, 2] as const, w));
   if (trees) delta.trees = trees;
+  // The time a young tree has left is not bound to today's `treeGrowMinutes`: retuning never breaks a save.
+  const grow = each("grow", (x, w) => int(x, w, 1, 1_000_000));
+  if (grow) delta.grow = grow;
   const b = each("b", (x, w): Building => {
     const o = rec(x, w);
     const kind = isKind(o.kind) ? o.kind : bad(`${w}.kind`);
@@ -356,6 +359,14 @@ function chunkOf(v: unknown, cx: number, cy: number, side: number, what: string)
   if (arm) delta.arm = arm;
   const machine = each("machine", machineOf);
   if (machine) delta.machine = machine;
+  // A young tree and its time left come as a pair, and never on a building's origin tile.
+  for (const [k, v] of Object.entries(delta.trees ?? {})) {
+    if ((v === 2) !== (delta.grow?.[k] !== undefined)) bad(`${what}.trees[${k}] grow`);
+    if (v === 2 && delta.b?.[k] !== undefined) bad(`${what}.trees[${k}] building`);
+  }
+  for (const k of Object.keys(delta.grow ?? {})) {
+    if (delta.trees?.[k] !== 2) bad(`${what}.grow[${k}] tree`);
+  }
   // A building and the record that holds its state come as a pair; a building sits at its own index.
   for (const [k, building] of Object.entries(delta.b ?? {})) {
     const at = locate(building.x, building.y);
@@ -808,7 +819,7 @@ function rejoinState(
       out.plays[spec.seat] = { c: ch.id, name: ch.name, device: device || ch.lastDevice };
       delete out.characters[spec.c];
     } else {
-      const at = freeSpawn(out);
+      const at = freeSpawn(out, out);
       out.players[spec.seat] = {
         x: at.x,
         y: at.y,
@@ -933,7 +944,7 @@ function migrate16(data: Json): Json {
 }
 
 /**
- * Brings a save of version `from` to `from + 1`. 16 to 17: `migrate16`. 15 to 16 (2C): the one state of 2B becomes head
+ * Brings a save of version `from` to `from + 1`. 17 to 18: as it is. 16 to 17: `migrate16`. 15 to 16 (2C): the one state of 2B becomes head
  * plus world. Its kept reports (the envelope's `kept`, each already one whole `DayReport`) move
  * into the world as they are; a save taken in "shift" or "over" also builds that day's report from
  * its samples. `reportId` is the last ended day; `reportFirst` the first day with a report: the
@@ -942,6 +953,8 @@ function migrate16(data: Json): Json {
  */
 export function migrate(data: Json, from: number, kept?: Record<string, Json>): Json {
   if (from === 16) return migrate16(data);
+  // 17 to 18 (3B): nothing changes. `grow` is optional and an old `trees` holds 0 or 1.
+  if (from === 17) return data;
   if (from !== 15) return data;
   const old = data as unknown as State;
   const ended = old.phase !== "day";

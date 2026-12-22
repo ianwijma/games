@@ -7,7 +7,7 @@ import type { ItemId } from "../items";
 import { type Ctx, circle, darken, lighten, OR, type Pt, pathD, poly, rect, seg } from "./draw";
 import { drawMachineIcon } from "./machineicons";
 import { drawOre, type OreKind } from "./things";
-import { drawSapling } from "./tools";
+import { drawAxe, drawPickaxe, drawSapling } from "./tools";
 
 const shade = {
   top: (c: string) => lighten(c, 0.196),
@@ -96,6 +96,12 @@ export function drawItem(c: Ctx, item: ItemId): void {
     }
     case "sapling":
       drawSapling(c);
+      return;
+    case "axe":
+      drawAxe(c);
+      return;
+    case "pickaxe":
+      drawPickaxe(c);
       return;
     case "belt":
       slab(c, 12, 3.5, "#4a4540");

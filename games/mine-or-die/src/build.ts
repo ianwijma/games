@@ -33,14 +33,19 @@ const near = (p: Pick<PlayerHead, "x" | "y">, x: number, y: number, reach: numbe
 const reaches = (p: Pick<PlayerHead, "x" | "y">, b: Building | undefined, x: number, y: number) =>
   b && KINDS[b.kind].works ? machineInReach(b, p) : near(p, x, y, TUNING.buildReachTiles);
 
-/** True when a player's box (half `playerHalf`) overlaps tile (x, y). */
-const standsOn = (head: Head, x: number, y: number): boolean =>
-  // An unassigned character stands where it was left (2B): nothing is built over it either.
-  [
-    ...Object.values(head.players),
-    ...Object.values(head.characters),
-    ...Object.values(head.bots ?? {}),
-  ].some(
+/**
+ * Everyone's body: the seats' players, the unassigned characters (they stand where they were left,
+ * 2B: nothing is built or planted over them either) and the bots.
+ */
+export const bodiesOf = (head: Head): { x: number; y: number }[] => [
+  ...Object.values(head.players),
+  ...Object.values(head.characters),
+  ...Object.values(head.bots ?? {}),
+];
+
+/** True when a body's box (half `playerHalf`) overlaps tile (x, y). */
+export const standsOn = (bodies: readonly { x: number; y: number }[], x: number, y: number) =>
+  bodies.some(
     (p) =>
       Math.abs(p.x - (x + 0.5)) < 0.5 + TUNING.playerHalf &&
       Math.abs(p.y - (y + 0.5)) < 0.5 + TUNING.playerHalf,
@@ -99,13 +104,15 @@ export function place(
       throw new GameError(M.cannotBuildThere);
     }
     const tile = tileAt(world, t.x, t.y);
-    if (tile.ground !== GROUND || tile.tree) throw new GameError(M.cannotBuildThere);
+    if (tile.ground !== GROUND || tile.tree || tile.young > 0) {
+      throw new GameError(M.cannotBuildThere);
+    }
     if (tile.ore !== null) ore = true;
   }
   // A mine takes one kind of ore: the one asked for, or the kind under most of its tiles.
   let mineOre: ItemId | null = null;
   // A building that blocks walking is not put on someone (mine, arm).
-  if (KINDS[kind].blocks && tiles.some((t) => standsOn(head, t.x, t.y))) {
+  if (KINDS[kind].blocks && tiles.some((t) => standsOn(bodiesOf(head), t.x, t.y))) {
     throw new GameError(M.playerInTheWay);
   }
   if (kind === "mine") {

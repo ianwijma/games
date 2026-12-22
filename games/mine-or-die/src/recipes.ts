@@ -168,6 +168,22 @@ export const RECIPE_LIST: readonly Recipe[] = [
     ],
     ["crafter-3", 1],
   ),
+  make(
+    "axe",
+    [
+      ["plank", 2],
+      ["iron-plate", 1],
+    ],
+    ["axe", 1],
+  ),
+  make(
+    "pickaxe",
+    [
+      ["plank", 2],
+      ["iron-plate", 2],
+    ],
+    ["pickaxe", 1],
+  ),
 ];
 
 export const RECIPE_IDS: readonly RecipeId[] = RECIPE_LIST.map((r) => r.id);

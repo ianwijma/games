@@ -43,7 +43,9 @@ function readTileOf(world: World, x: number, y: number): Tile | undefined {
   if (!world.chunks[chunkKey(Math.floor(x / chunk), Math.floor(y / chunk))]) return undefined;
   const t = tileAt(world, x, y);
   const ore = t.ore === null ? 0 : ORE_ITEMS.indexOf(t.ore) + 1;
-  return { ground: t.ground, overlay: t.tree ? OVERLAY_TREE : ore, amount: t.left };
+  // A young tree is a tree on the overview.
+  const tree = t.tree || t.young > 0;
+  return { ground: t.ground, overlay: tree ? OVERLAY_TREE : ore, amount: t.left };
 }
 
 /**

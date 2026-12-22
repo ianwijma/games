@@ -207,6 +207,8 @@ export const ITEM_NAMES: Record<ItemId, string> = {
   "crafter-1": "Crafter I",
   "crafter-2": "Crafter II",
   "crafter-3": "Crafter III",
+  axe: "Axe",
+  pickaxe: "Pickaxe",
 };
 
 /** What a recipe is called in the list: what it makes. */

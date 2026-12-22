@@ -53,6 +53,8 @@ const WORTH: Record<ItemId, number> = {
   "crafter-1": 45,
   "crafter-2": 95,
   "crafter-3": 115,
+  axe: 4,
+  pickaxe: 6,
 };
 
 /** Inventory plus the inputs held by the queue. A craft turns held inputs into the same worth. */

@@ -5,7 +5,7 @@
 import { type ChunkTerrain, GROUND, generateChunk, OVERLAY_TREE, pitCentre, WATER } from "./gen";
 import { type ItemId, ORE_ITEMS } from "./items";
 import { DIRS, KINDS, lanesOf, tilesOf } from "./kinds";
-import { WORLD } from "./tuning";
+import { GROW_TICKS, TUNING, WORLD } from "./tuning";
 import type { Building, ChunkDelta, WorldSettings } from "./types";
 
 /** What a world is made from: any state (host or the page's copy) has these. */
@@ -29,8 +29,23 @@ export interface WorldTile {
   ore: ItemId | null;
   /** Ore left in the tile. */
   left: number;
-  /** A tree stands here (grown with the map, or planted). */
+  /** A full tree stands here (grown with the map, or planted and grown): it can be chopped. */
   tree: boolean;
+  /** A young tree (3B): 0 none, 1 stage one (sprout), 2 stage two. It blocks like a tree and cannot be chopped. */
+  young: 0 | 1 | 2;
+}
+
+/**
+ * The stage of the young tree on tile `index` of a chunk: 0 none, 1 stage one, 2 stage two. The only
+ * place that reads it. A page's copy holds 3 for stage two; the host's holds 2 with `grow`, and
+ * stage two starts when half of the time or less is left.
+ */
+export function youngStage(delta: ChunkDelta | undefined, index: number): 0 | 1 | 2 {
+  const v = delta?.trees?.[index];
+  if (v === 3) return 2;
+  if (v !== 2) return 0;
+  const left = delta?.grow?.[index];
+  return left !== undefined && left * 2 <= GROW_TICKS ? 2 : 1;
 }
 
 /** Keys of chunks seen lately: the tick asks for the same few thousands of times a second. */
@@ -110,7 +125,7 @@ export function isPit(world: WorldView, x: number, y: number): boolean {
 
 /** Tile (x, y) now. Outside the map: water with nothing on it. */
 export function tileAt(world: WorldView, x: number, y: number): WorldTile {
-  if (!inMap(world, x, y)) return { ground: WATER, ore: null, left: 0, tree: false };
+  if (!inMap(world, x, y)) return { ground: WATER, ore: null, left: 0, tree: false, young: 0 };
   const cx = Math.floor(x / CHUNK);
   const cy = Math.floor(y / CHUNK);
   const chunk = terrainOf(world, cx, cy);
@@ -127,7 +142,7 @@ export function tileAt(world: WorldView, x: number, y: number): WorldTile {
     if (left > 0) ore = ORE_ITEMS[overlay - 1] as ItemId;
     else left = 0;
   }
-  return { ground, ore, left, tree };
+  return { ground, ore, left, tree, young: youngStage(delta, index) };
 }
 
 /** The building whose origin is exactly (x, y), if any. */
@@ -199,7 +214,7 @@ export function defaultOre(world: WorldView, x: number, y: number): ItemId | nul
  */
 export function walkable(tile: WorldTile, building: Building | undefined, pit: boolean): boolean {
   if (pit) return false;
-  if (tile.ground !== GROUND || tile.tree) return false;
+  if (tile.ground !== GROUND || tile.tree || tile.young > 0) return false;
   return building === undefined || !KINDS[building.kind].blocks;
 }
 
@@ -208,6 +223,37 @@ export function isBlocked(world: WorldView, x: number, y: number): boolean {
   if (!inMap(world, x, y)) return true;
   if (world.blockedAt) return world.blockedAt(x, y);
   return !walkable(tileAt(world, x, y), buildingAt(world, x, y), isPit(world, x, y));
+}
+
+/**
+ * The open tiles around (sx, sy) when they make a closed pocket of fewer than `TUNING.shutInTiles`
+ * tiles, else null (a way out, or a pocket big enough to live in). `shut` is one more tile counted
+ * as blocked. (sx, sy) is open and is not `shut`. At most about 4 reads for each tile it visits.
+ */
+export function closedPocket(
+  world: WorldView,
+  sx: number,
+  sy: number,
+  shut?: { x: number; y: number },
+): Set<number> | null {
+  const side = world.settings.side;
+  const limit = TUNING.shutInTiles;
+  const seen = new Set<number>([sy * side + sx]);
+  const queue: [number, number][] = [[sx, sy]];
+  for (let i = 0; i < queue.length; i++) {
+    const [x, y] = queue[i] as [number, number];
+    for (const [dx, dy] of DIRS) {
+      const nx = x + dx;
+      const ny = y + dy;
+      if (!inMap(world, nx, ny) || seen.has(ny * side + nx)) continue;
+      if (shut && nx === shut.x && ny === shut.y) continue;
+      if (isBlocked(world, nx, ny)) continue;
+      seen.add(ny * side + nx);
+      if (seen.size >= limit) return null;
+      queue.push([nx, ny]);
+    }
+  }
+  return seen;
 }
 
 /** The round's changes to a chunk, made when there are none yet. */

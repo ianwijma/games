@@ -16,6 +16,7 @@ import { addItem, canTake, countItem, moveSlot, removeItem } from "./inventory";
 import type { ItemId, Slot, Stack } from "./items";
 import { machinePut, machineRecipe, machineTake } from "./machine";
 import { M } from "./messages";
+import { plant } from "./plant";
 import { recipeOf } from "./recipes";
 import { CHOP_GAIN, jobTicks } from "./step";
 import { TUNING } from "./tuning";
@@ -48,11 +49,16 @@ export function work(
   // Reach first: a far-away tile never makes the host build its chunk.
   const dx = a.x + 0.5 - p.x;
   const dy = a.y + 0.5 - p.y;
+  const far = dx * dx + dy * dy;
+  const sight = TUNING.buildReachTiles;
+  if (far > sight * sight) throw new GameError(M.tooFar);
+  // A young tree is told apart from any tile within building reach, so a tap on it says why.
+  const tile = tileAt(world, a.x, a.y);
+  if (tile.young > 0) throw new GameError(M.stillGrowing);
   const reach = TUNING.reachTiles;
-  if (dx * dx + dy * dy > reach * reach) throw new GameError(M.tooFar);
+  if (far > reach * reach) throw new GameError(M.tooFar);
   // Tapping the tile already being worked keeps the job (and its progress) going.
   if (p.job && p.job.x === a.x && p.job.y === a.y) return;
-  const tile = tileAt(world, a.x, a.y);
   if (tile.ore !== null) {
     if (!canTake(inv, [{ item: tile.ore, n: 1 }])) throw new GameError(M.inventoryFull);
     p.job = { kind: "mine", x: a.x, y: a.y, left: jobTicks("mine") };
@@ -189,6 +195,7 @@ function move(inv: Slot[], a: Extract<Action, { type: "move" }>): void {
 const PHASE_TAKES: Record<Phase, readonly Action["type"][]> = {
   day: [
     "work",
+    "plant",
     "craft",
     "cancelCraft",
     "move",
@@ -324,6 +331,9 @@ export function applyAction(
       break;
     case "place":
       place(state, world, actor, p, action);
+      break;
+    case "plant":
+      plant(state, world, actor, p, action);
       break;
     case "remove":
       remove(world, actor, p, action);

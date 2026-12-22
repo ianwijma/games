@@ -25,11 +25,27 @@ export function cutTree(world: World, x: number, y: number): void {
   world.overview.touch(x, y);
 }
 
+/**
+ * Plants a young tree: it blocks like a tree and grows up in `ticks` ticks of play (`stepGrowth`).
+ * The overview reads a young tree as a tree.
+ */
+export function plantTree(world: World, x: number, y: number, ticks: number): void {
+  const { key, index } = locate(x, y);
+  const delta = deltaOf(world, key);
+  const trees = delta.trees ?? {};
+  delta.trees = trees;
+  trees[index] = 2;
+  const grow = delta.grow ?? {};
+  delta.grow = grow;
+  grow[index] = ticks;
+  world.overview.touch(x, y);
+}
+
 /** Drops the empty maps of a chunk and the chunk itself when nothing is left in it. */
 export function pruneChunk(world: Pick<World, "chunks">, key: string): void {
   const delta = world.chunks[key];
   if (!delta) return;
-  for (const map of ["taken", "trees", "b", ...HOLD_MAPS] as const) {
+  for (const map of ["taken", "trees", "grow", "b", ...HOLD_MAPS] as const) {
     const records = delta[map];
     if (records && Object.keys(records).length === 0) delete delta[map];
   }

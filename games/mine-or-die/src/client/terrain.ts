@@ -8,7 +8,7 @@ import { ROCK_BASE, ROCK_JITTER } from "../art/terrain";
 import { type ChunkTerrain, GROUND, MOUNTAIN, OVERLAY_TREE, pitCentre, WATER } from "../gen";
 import { WORLD } from "../tuning";
 import type { ChunkDelta } from "../types";
-import { chunkKey, terrainOf, type WorldView } from "../world";
+import { chunkKey, terrainOf, type WorldView, youngStage } from "../world";
 
 const CHUNK = WORLD.chunk;
 
@@ -20,8 +20,10 @@ export interface TileView {
   ore: number;
   /** A tree stands here. */
   tree: boolean;
-  /** A tree was cut here: its stump is left. */
+  /** A tree was cut here: its stump is left (also a cut planted tree). */
   stump: boolean;
+  /** A young tree (3B): 0 or absent none, 1 stage one, 2 stage two. The reader always sets it. */
+  young?: 0 | 1 | 2;
 }
 
 interface Slot {
@@ -94,6 +96,7 @@ export function createTileReader(): TileReader {
         out.ore = 0;
         out.tree = false;
         out.stump = false;
+        out.young = 0;
         return out;
       }
       const i = (y - cy * CHUNK) * CHUNK + (x - cx * CHUNK);
@@ -107,7 +110,8 @@ export function createTileReader(): TileReader {
       }
       const changed = slot.delta?.trees?.[i];
       out.tree = changed === undefined ? overlay === OVERLAY_TREE : changed === 1;
-      out.stump = changed === 0 && overlay === OVERLAY_TREE;
+      out.stump = changed === 0;
+      out.young = youngStage(slot.delta, i);
       return out;
     },
     level(x, y) {
