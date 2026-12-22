@@ -49,6 +49,10 @@ interface Fake extends WorldSession {
   late: (() => void)[];
   /** While set, a capture's answer waits for it (the test decides when it arrives). */
   gate: Promise<void> | null;
+  /** Holds one capture by its options until the test says (before anything else is decided). */
+  before: ((options: CaptureOptions) => Promise<void>) | null;
+  /** The round the captures are of. */
+  round: number;
 }
 
 function fakeSession(): Fake {
@@ -63,6 +67,8 @@ function fakeSession(): Fake {
     workMs: 0,
     late: [],
     gate: null,
+    before: null,
+    round: 1,
   } as unknown as Fake;
   s.fence = vi.fn(
     () =>
@@ -70,6 +76,7 @@ function fakeSession(): Fake {
   );
   s.capture = vi.fn(async (options: CaptureOptions = {}) => {
     s.calls.push(options);
+    if (s.before) await s.before(options);
     if (s.workMs > (options.timeoutMs ?? 1000)) {
       // Too slow for this request: it times out; the worker's answer comes later, if anyone
       // listens for it.
@@ -86,20 +93,22 @@ function fakeSession(): Fake {
     s.clock += s.captureCost;
     const kind: SaveKind = options.kind ?? "leave";
     const tick = s.tick;
+    const ended = options.ended ?? false;
+    const round = s.round;
     return {
       kind,
       tick,
-      round: 1,
+      round,
       state: toyState({ day: 3 }),
-      run: toyRun({ tick }),
-      ended: false,
+      run: toyRun({ tick, round }),
+      ended,
       blockMs: s.blockMs,
       toEnvelope: (world) =>
         createEnvelope(toyGame, {
           ...world,
           kind,
-          ended: false,
-          run: toyRun({ tick }),
+          ended,
+          run: toyRun({ tick, round }),
           state: toyState({ day: 3, money: tick }),
         }),
     } satisfies RealtimeCapture<unknown> as RealtimeCapture;
@@ -848,3 +857,103 @@ describe("the 'not saved' notice", () => {
     expect(made.controller.getState().notice).toBeNull();
   });
 });
+
+describe("game over and the captures around it", () => {
+  /** Holds the captures of `kind` until the returned function is called. */
+  function holdKind(session: Fake, kind: string) {
+    let open!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      open = resolve;
+    });
+    session.before = async (options) => {
+      if (options.kind === kind) await gate;
+    };
+    return open;
+  }
+
+  test("a Leave during the game-over capture waits for it: the room is left with the world ended", async () => {
+    const { controller, session, store } = await setup();
+    await controller.saveDayEnd();
+    const release = holdKind(session, "dayEnd");
+    const gameOver = controller.saveDayEnd({ ended: true });
+    let rowAtLeave: { kind?: string; ended?: boolean } | null | undefined;
+    const leaving = controller.finalize({
+      phase: "leave",
+      kind: "leave",
+      canDiscard: true,
+      onProceedError: "release",
+      proceed: async () => {
+        rowAtLeave = await row(store);
+      },
+    });
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(rowAtLeave, "not left while the game-over save is on its way").toBeUndefined();
+    release();
+    await gameOver;
+    expect(await leaving).toBe("done");
+    expect(rowAtLeave?.ended, "the row the leave left behind").toBe(true);
+  });
+
+  test("an autosave asked before the game over and answered after it is not the ended row: the game-over save is", async () => {
+    const { controller, session, store, fire } = await setup();
+    await controller.saveDayEnd();
+    await fire(); // a copy sees play, so the autosave writes
+    // The autosave's capture is asked first and answered first, after the game over was asked.
+    let open!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      open = resolve;
+    });
+    session.before = async () => {
+      await gate;
+    };
+    const autosave = made(fire);
+    const gameOver = controller.saveDayEnd({ ended: true });
+    open();
+    await autosave;
+    await gameOver;
+    await vi.waitFor(() => expect(controller.getState().writing).toBe(false));
+    const saved = await row(store);
+    expect(saved?.kind, "the game-over save is the last row").toBe("dayEnd");
+    expect(saved?.ended).toBe(true);
+  });
+
+  test("a capture of an earlier run that comes back with nothing does not undo this run's game over", async () => {
+    const openWorld = async () => {
+      const opened = await made.store.open(toyGame, "world-2");
+      if (!opened.ok) return null;
+      return { writer: opened.writer, info: { worldId: "world-2", name: "Next", createdAt: 2 } };
+    };
+    const made = await setup({ openWorld });
+    const { controller, session } = made;
+    await controller.saveDayEnd();
+    // Run 1's game over: its capture is held, and in the end nothing comes back.
+    session.workMs = 20_000;
+    const release = holdKind(session, "dayEnd");
+    const first = controller.saveDayEnd({ ended: true });
+    await vi.waitFor(() => expect(session.calls.at(-1)?.ended).toBe(true));
+    // A new run (another world), and its own game over is asked (it lands).
+    session.before = null;
+    session.workMs = 0;
+    session.round = 2;
+    await controller.runStarted({ usedSave: false, round: 2 });
+    expect(controller.boundWorldId).toBe("world-2");
+    // Run 1's capture: nothing.
+    session.workMs = 20_000;
+    session.before = async (options) => {
+      if (options.kind === "dayEnd") await new Promise<void>(() => {});
+    };
+    void controller.saveNow({ kind: "dayEnd", pause: false, ended: true, long: true });
+    await vi.waitFor(() => expect(session.calls.filter((c) => c.ended)).toHaveLength(2));
+    release();
+    expect(await first).toBeNull();
+    // Run 2's world is over: nothing else is taken for it.
+    session.workMs = 0;
+    session.before = null;
+    expect(await controller.saveNow({ kind: "background", pause: false })).toBeNull();
+  });
+});
+
+/** Fires the autosave (its timer) without waiting for the cycle to end. */
+function made(fire: (autosave?: boolean) => Promise<void>): Promise<void> {
+  return fire(true);
+}
