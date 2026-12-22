@@ -30,6 +30,8 @@ number is a starting range to tune by playing.
 | 89     | Inland water: a river for boats and a concrete storm channel cars drive in to lose police.          |
 | 90     | In the water you swim slowly to shore. A car sinks and is lost.                                     |
 | 91     | One airport per map, on the hub island. The runway raises heat.                                     |
+| 98     | Transit stops refuse players at heat 3 or more.                                                     |
+| 111    | The hub is the biggest island, in the centre, with the main downtown and the airport. Other islands have smaller centres. A 5–6 km island has 1 safehouse and 4–6 banking spots; the hub has 2 safehouses. |
 
 ## Scale
 
@@ -182,7 +184,7 @@ section 1), so the map is never one grid.
 
 | Point         | Rule                                                                                         |
 | ------------- | -------------------------------------------------------------------------------------------- |
-| Sizes         | The hub island is ~7.5 km with downtown and the airport; spoke islands are 5–6 km (decision 87). With one island, it is the hub. |
+| Sizes         | The hub is the biggest island (~7.5 km), in the centre of the arrangement, with the main downtown and the airport. Spoke islands are 5–6 km with smaller centres: a CBD of 0.8–1.2 km, heights capped at about half the hub's (decisions 87, 111; numbers proposed). With one island, it is the hub. |
 | Straits       | 1–2 km. Islets in the strait can carry a bridge pier.                                        |
 | Crossings     | Two of different kinds per link: a highway suspension bridge on the CBD axis at the narrowest point, plus a lift bridge carrying the express rail, or a tunnel. |
 | Bridge heads  | Become small nuclei: a petrol stop, a store, a banking spot.                                 |
@@ -205,7 +207,8 @@ section 1), so the map is never one grid.
 The game supports three systems. Each map picks a random mix: one, two or all
 three (decision 86, parameter in section 12). Every system works as fast travel
 (decision 8): from any stop, ride to any stop on any network the map has. The
-ride takes 5–20 s and heat freezes (decision 84).
+ride takes 5–20 s and heat freezes (decision 84). Stops refuse players at heat 3
+or more (decision 98).
 
 | System             | Layout (proposed)                                                                                    | Seen from above        |
 | ------------------ | ---------------------------------------------------------------------------------------------------- | ---------------------- |
@@ -225,8 +228,8 @@ ride takes 5–20 s and heat freezes (decision 84).
 
 | Place             | Rule                                                                                     |
 | ----------------- | ---------------------------------------------------------------------------------------- |
-| Banking spots     | 90% of street length within 400 m of one in the core, 800 m in suburbs, 1.5 km in the outer ring. |
-| Safehouses        | 3 per 5 km island (core edge, suburbs, working coast with a water door); 4 on 7.5 km islands. |
+| Banking spots     | 4–6 on a 5–6 km island (decision 111); 8–12 on the hub (proposed). Spread so no street is more than ~1.2 km from one; denser in the CBD and nuclei, one at each bridge head (proposed). |
+| Safehouses        | 1 on a 5–6 km island, 2 on the hub (decision 111). Each has a water door, so boats can bank and bought boats wait there (decision 109; door proposed). |
 | Chop shop         | One per island, in industry (decision 61).                                               |
 | Respray           | Two per island, one near a highway exit.                                                 |
 | Hospital, police  | One each per ~3 km of city; at least one each per island.                                |
@@ -244,7 +247,7 @@ highway ~35 m/s, boat ~20 m/s.
 | Downtown to any coast                  | ~3 min       | ~1.5 min     | —                       | ~30 s     |
 | Edge to edge                           | ~5.5 min     | ~3 min       | ~5 min round the coast  | ~40 s     |
 | Downtown to the next island's downtown | —            | ~4 min       | ~3 min                  | ~45 s     |
-| To the nearest banking spot (core)     | ~30 s        | —            | —                       | —         |
+| To the nearest banking spot            | ~30 s in the CBD, up to ~1.5 min elsewhere | — | —                  | —         |
 
 A 15-minute day (decision 16) covers one or two districts well. The rest of the
 map is for other days and for escapes. On 7.5 km islands, add ~50%.

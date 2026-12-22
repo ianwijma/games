@@ -104,3 +104,21 @@ GAME = about this game. CORE = about the shared libraries.
 | 94  | GAME | The game-over splash reads "LIGHTS OUT". (q70) | README.md |
 | 95  | GAME | On game over the save is marked ended, as in Mine or Die. (q71) | README.md |
 | 96  | GAME | Exact timings, respawn spots and item and target prices are set in the first playtest, inside the confirmed bands. (q72) | README.md |
+| 97  | GAME | Cash handover is allowed even while chased, but the receiver's heat goes up by 1. Refines rows 31 and 32. (q78) | README.md |
+| 98  | GAME | Transit stops refuse players at heat 3 or more. (q79) | README.md, map.md |
+| 99  | GAME | Friendly fire never hits teammates in the same vehicle. It still hits everyone else when it is on. Refines row 48. (q80) | README.md |
+| 100 | GAME | A vehicle carries the highest heat of anyone inside. Each player keeps their own heat when getting out. Heat from a shot goes to the shooter. Refines row 49. (q81) | README.md |
+| 101 | GAME | The quota player count is fixed at day start. Mid-day joiners and leavers don't change it. (q82) | README.md |
+| 102 | GAME | Quitting mid-day replays that day. Accepted as is: it is a casual game. (q83) | README.md |
+| 103 | GAME | Rockets get a small free refill each morning (about 2). Extra rockets are bought. Refines row 64. (q84) | README.md |
+| 104 | GAME | A wrecked bought car can be repaired overnight in the shop or in the morning, for a fee. Its upgrades stay with the car. Replaces row 70. (q85) | README.md |
+| 105 | GAME | Context-sensitive controls: a button is visible only when its action is possible. Sprint shows on foot, drive, brake and nitro show in a vehicle, give up shows while downed. Refines row 13. (q86) | README.md |
+| 106 | GAME | Late joiners always need the owner's let-in, as in Mine or Die (rows 227 and 228). There is no approval setting. Refines row 52. (q87) | README.md |
+| 107 | GAME | A player whose connection drops stays in place, idle, until they reconnect. They keep their carried cash. Refines row 84 for drops only. A player who leaves on purpose still loses it. (q88) | README.md |
+| 108 | GAME | Downed by friendly fire: the carried cash drops at once as a pickup. Refines row 93. (q89) | README.md |
+| 109 | GAME | A bought boat waits at the nearest water-door safehouse. Chop shops refuse bought cars and police cars. (q90) | README.md |
+| 110 | GAME | Hit-list jobs are reserved for their player, placed near today's safehouse, and only use gear the player has. (q91) | README.md |
+| 111 | GAME | The hub is the biggest island, in the centre, with the main downtown and the airport. Other islands have smaller centres. A 5 to 6 km island has 1 safehouse and 4 to 6 banking spots; the hub has 2 safehouses. (q92) | map.md |
+| 112 | GAME | When a co-op game drops to one player, co-op rules stay, including the revive window. (q93) | README.md |
+| 113 | GAME | The team can end the day early when everyone taps "End day". (q94) | README.md |
+| 114 | GAME | Banking spot density is a lobby setting. Default: 4 to 6 per 5 to 6 km island, 8 to 12 on the hub. (q95) | README.md, map.md |

@@ -1,0 +1,27 @@
+# Crime or Die: research
+
+Raw research notes behind the map study. Files are verbatim researcher reports.
+
+Tags mark confidence: V/M = verified or measured, I/G/E = inferred, guessed or estimated.
+
+| File | Covers |
+|---|---|
+| `01-gta1-gta2.md` | GTA 1 and 2 city layouts and patterns |
+| `02-gta3.md` | GTA III islands, links and patterns |
+| `03-vice-city.md` | Vice City (2002) beach island, mainland, bridges |
+| `04-san-andreas.md` | San Andreas cities, freeways, countryside |
+| `05-gta4.md` | GTA IV hub-and-spoke islands, bridges, density |
+| `06-gta5.md` | GTA V city, county, river channel, criticism |
+| `07-gta6.md` | GTA VI regions and layered coast (public info) |
+| `08-transit-metro.md` | Trains, subways and trams across the series |
+| `08b-airports-highways-countryside.md` | Airports, highways and countryside across the series |
+| `08c-water.md` | Water, bridges, boats and swimming across the series |
+| `09-urbanism.md` | Urban models, land-use shares, block sizes, transit spacing |
+| `10-procgen.md` | Survey of island and city generation methods, recommended pipeline |
+| `11-2d-and-vi-deep.md` | GTA 1, GTA 2 and GTA VI in depth, plus generator units |
+| `12-iii-era-deep.md` | GTA III, Vice City and San Andreas in depth, area figures |
+| `13-visual-measurements.md` | Measurements from whole-map images, GTA 1 to VI, with sketches |
+| `14-hd-era-deep.md` | GTA IV and V in depth: bridges, freeways, interchanges, jumps |
+| `15-procgen-coastline-terrain.md` | Coastline, harbour, hills, erosion, rivers, seeding, scoring |
+| `16-procgen-roads.md` | Road network methods, hierarchy, features, scoring |
+| `17-procgen-districts-lots.md` | Districts, lots, buildings, parks, landmarks, scoring |

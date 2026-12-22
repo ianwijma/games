@@ -6,7 +6,7 @@ removed from this file.
 
 GAME = about this game. CORE = about the shared libraries.
 
-The next new question is number 78. Design draft: [README.md](README.md).
+The next new question is number 95. Design draft: [README.md](README.md).
 
 ## Open
 

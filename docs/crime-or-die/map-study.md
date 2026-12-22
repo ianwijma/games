@@ -275,6 +275,8 @@ maths in hashed data, and a generator version stored with the run.
 
 ## Sources
 
+The full reports are in [research/](research/README.md).
+
 Research reports (outside the repo, in the lead's scratchpad): first round per
 game; transit and metro; airports, highways and countryside; water; 2D era and
 VI; III era; HD era; visual measurements; urbanism; procedural survey;
