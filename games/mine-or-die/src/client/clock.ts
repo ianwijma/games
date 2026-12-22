@@ -20,6 +20,16 @@ export const MAX_CORRECTION = 0.2;
 const GAIN = 1 / 12;
 /** Ticks per tick the newest-news line sinks, so a host that runs a little slow is not outrun. */
 const SINK = 0.01;
+/**
+ * More sink per tick for each tick the line is ahead of the newest news (`off` less the news' own
+ * offset): after a stall the news is behind the line by the ticks lost, and a gentle sink alone
+ * takes half a minute to let go of them. Close (a late piece of news) it is a little, far it is firm.
+ */
+const SINK_GAIN = 0.02;
+/** Ticks the line may be ahead of the newest news with no extra sink: ordinary lateness (0.2 s). */
+const SINK_FREE = 3;
+/** Ticks of error at which the correction gain has doubled: gentle when close, firmer when far. */
+const GAIN_SOFT = 6;
 /** Ticks per tick the remembered lateness of the news fades. */
 const LATE_FADE = 0.002;
 /** The most lateness (ticks) the cap makes room for: 0.5 s. */
@@ -45,6 +55,8 @@ export class SmoothClock {
   heard = -1;
   private off = Number.NaN;
   private ftime = 0;
+  /** The offset the newest news alone gives (`heard` less `ftime` then). */
+  private news = Number.NaN;
   private late = 0;
   private lastAt = -1;
 
@@ -73,14 +85,15 @@ export class SmoothClock {
     const dt = since * Math.max(0, rate);
     this.ftime += dt;
     this.late = Math.max(0, this.late - dt * LATE_FADE);
-    this.off -= dt * SINK;
+    this.off -= dt * (SINK + SINK_GAIN * Math.max(0, this.off - this.news - SINK_FREE));
     if (heard !== this.heard) this.hear(heard);
     if (this.heard < 0) return -1;
     if (this.est < 0) {
       this.est = this.heard;
     } else {
       const err = this.off + this.ftime - this.est;
-      const corr = Math.max(-MAX_CORRECTION, Math.min(MAX_CORRECTION, err * GAIN));
+      const gain = GAIN * (1 + Math.abs(err) / GAIN_SOFT);
+      const corr = Math.max(-MAX_CORRECTION, Math.min(MAX_CORRECTION, err * gain));
       const next = this.est + dt * (1 + corr);
       this.est = Math.max(this.est, Math.min(next, this.heard + this.cap(rate)));
     }
@@ -94,6 +107,7 @@ export class SmoothClock {
     if (heard < 0) return;
     this.heard = heard;
     const cand = heard - this.ftime;
+    this.news = cand;
     if (Number.isNaN(this.off) || this.off - cand > RESYNC) {
       // The first news, or one so far behind that the owner stood (or the world is another).
       this.off = cand;
@@ -120,6 +134,21 @@ export interface ArmClock {
   host: number;
   /** The host ticks that passed while the factory stood. */
   stood: number;
+}
+
+/**
+ * The arms' clock for this frame from the host's smoothed tick. The host's own ticks run at one a
+ * tick whatever the cheat rate (the timed part repeats inside a tick), so the host clock runs at 1
+ * and only the swings take the factory's `rate`.
+ */
+export function stepArmClock(
+  host: SmoothClock,
+  prev: ArmClock | null,
+  now: number,
+  heard: number,
+  rate: number,
+): ArmClock {
+  return armClock(prev, host.step(now, 1, heard), rate);
 }
 
 /** The clock for this frame, given the last one (null before any), the host tick and the factory's rate. */

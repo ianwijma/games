@@ -63,10 +63,10 @@ import { caretsOf, ghostCarets } from "./client/carets";
 import { noteChatColours } from "./client/chat-colours";
 import {
   type ArmClock,
-  armClock,
   factoryRate,
   HOST_AHEAD_TICKS,
   SmoothClock,
+  stepArmClock,
 } from "./client/clock";
 import { DayEnd, DayEndMemory } from "./client/dayend";
 import { formatMoney, groupDigits } from "./client/format";
@@ -1486,11 +1486,7 @@ export function Board(props: BoardProps) {
       const newest = frame.latest;
       if (newest) {
         // The same smoothing as the belts' clock: towards the newest tick, never still, never back.
-        armClockNow = armClock(
-          armClockNow,
-          hostClock.step(frame.now, newest.snapshot.rate ?? 1, newest.tick),
-          rate,
-        );
+        armClockNow = stepArmClock(hostClock, armClockNow, frame.now, newest.tick, rate);
       }
       const clock = newest ? (armClockNow ?? undefined) : undefined;
       const extras: Extras = {
