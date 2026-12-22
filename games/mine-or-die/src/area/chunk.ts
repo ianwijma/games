@@ -332,9 +332,10 @@ export function encodeContent(
         leftTenths(world, b, mine),
       ];
     }
-    statePictures(world, delta, streak, out);
     splitterHolds(world, delta, out);
   }
+  // A chunk whose last building went has no delta any more: the pictures still look, to forget its keys.
+  statePictures(world, delta ?? {}, streak, out);
   out.bl = blockedBits(world, cx, cy);
   return out;
 }

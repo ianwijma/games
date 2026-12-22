@@ -206,22 +206,23 @@ describe("what a machine leaves behind", () => {
     const rig = rigOf(1, SIDE);
     station(rig, "smelter", X, Y, { r: "iron-plate", in: [1], f: 1 });
     station(rig, "crafter-1", X + 4, Y);
+    rig.put("arm", X + 8, Y, 0);
+    rig.place(0, X + 4.5, Y + 4.5);
     const l = link(rig, 0);
     l.step();
     const rec = () => rig.world.area.chunks.get(KEY);
     const keys = () => Object.keys(rec()?.streak ?? {});
-    // Three keys of each machine and the flag that the chunk has some.
+    // Three keys of each machine, four of the arm (mode, busy, item, item seen) and the flag that
+    // the chunk has some of these.
     expect(keys().filter((k) => /^m[rsw]\d+$/.test(k))).toHaveLength(6);
+    expect(keys().filter((k) => /^a[mbis]\d+$/.test(k))).toHaveLength(4);
     expect(rec()?.streak.hp).toBe(1);
-    const delta = deltaOf(rig.world, KEY);
-    for (const [i, b] of Object.entries(delta.b ?? {})) {
-      if (b.kind === "smelter" || b.kind === "crafter-1") {
-        delete delta.b?.[i];
-        delete delta.machine?.[i];
-      }
-    }
+    // The player takes all three away with the real action: the last building of the chunk goes,
+    // and the chunk's delta is pruned with it, so `statePictures` has nothing to run on.
+    for (const x of [X, X + 4, X + 8]) rig.act(0, { type: "remove", x, y: Y });
+    expect(rig.world.chunks[KEY]).toBeUndefined();
     l.step();
-    expect(keys().filter((k) => /^m[rsw]\d+$/.test(k))).toEqual([]);
+    expect(keys().filter((k) => /^[a-z]{2,}\d+$/.test(k))).toEqual([]);
     expect(rec()?.streak.hp).toBe(0);
     expect(machinesOf(l.cache, KEY)).toEqual([]);
   });
