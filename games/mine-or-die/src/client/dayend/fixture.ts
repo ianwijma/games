@@ -50,7 +50,13 @@ export function makeGame(o: GameOptions = {}): State {
   return {
     gen: 1,
     seed: o.seed ?? 1,
-    settings: { side: 128, orePlenty: "normal", difficulty: "normal", dayMinutes: minutes },
+    settings: {
+      side: 128,
+      orePlenty: "normal",
+      difficulty: "normal",
+      dayMinutes: minutes,
+      priceMode: "fixed",
+    },
     seats: ids,
     players: {},
     chunks: {},
@@ -67,6 +73,7 @@ export function makeGame(o: GameOptions = {}): State {
     names,
     finished: false,
     nextId: 1,
+    market: { sold: {}, stage: {} },
     votes: [],
     voters: players,
     characters: {},

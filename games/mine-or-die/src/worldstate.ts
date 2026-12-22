@@ -10,6 +10,7 @@ import { OVERLAY_TREE, type Tile } from "./gen";
 import { emptyInventory } from "./inventory";
 import { ORE_ITEMS, type Slot } from "./items";
 import { createOverview } from "./overview";
+import { emptyMarket } from "./prices";
 import { WORLD } from "./tuning";
 import type { World, WorldData, WorldSettings } from "./types";
 import { chunkKey, tileAt } from "./world";
@@ -29,6 +30,7 @@ export function newWorldData(seed: number, settings: WorldSettings): WorldData {
     samples: emptySamples([], 0),
     reports: {},
     beltTick: 0,
+    market: emptyMarket(),
   };
 }
 
@@ -85,6 +87,7 @@ export function dataOf(world: World): WorldData {
     samples: world.samples,
     reports: world.reports,
     beltTick: world.beltTick,
+    market: world.market,
   });
 }
 

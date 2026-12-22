@@ -6,6 +6,7 @@
  *
  * Pure: depends on nothing but types.
  */
+import { TUNING } from "./tuning";
 import type { Building, BuildingKind, ChunkDelta, Rot } from "./types";
 
 /** The unit step of each rotation, in the order of `Rot`: +x, +y, -x, -y. */
@@ -20,11 +21,19 @@ export const DIRS: readonly (readonly [number, number])[] = [
 export type Side = "front" | "back" | "left" | "right";
 
 /** The chunk record that holds a kind's state. */
-export type HoldsMap = "belt" | "split" | "mine" | "chest" | "arm";
+export type HoldsMap = "belt" | "split" | "mine" | "chest" | "arm" | "machine";
+
+/** What a smelter or crafter does (3A): the recipes it makes, its input slots, whether it burns fuel, its speed. */
+export interface Works {
+  makes: "smelter" | "crafter";
+  inputs: 1 | 2 | 3;
+  fuel?: true;
+  speed: number;
+}
 
 export interface KindInfo {
-  /** Tiles on a side: 1 or 2 (a 2 x 2 has its top corner as origin). */
-  size: 1 | 2;
+  /** Tiles on a side: 1, 2 or 3 (a 2 x 2 or 3 x 3 has its top corner as origin). */
+  size: 1 | 2 | 3;
   /**
    * Lanes of a piece 1 deep and `lanes` wide: lane 0 is the anchor tile, each next lane lies one
    * tile further to the right (seen along `rot`). Ports are listed lane by lane: port `p` of `ins`
@@ -43,8 +52,13 @@ export interface KindInfo {
   piece?: true;
   /** A building with an inventory: arms (and machine outputs onto a chest) put items in, arms take them out. */
   inventory?: true;
-  /** Has an output of its own (`outputValid` applies): the mine now, every future machine, the arm. */
-  machine?: true;
+  /** Has an output of its own that it pushes (`outputValid` applies): the mine and the arm. */
+  pushes?: true;
+  /**
+   * A smelter or crafter: slots and a recipe (`MachineState`), no belt ports (`ins` and `outs` are
+   * empty), an arm puts items in and takes the output out. Hand actions work on it too.
+   */
+  works?: Works;
 }
 
 export const KINDS: Record<BuildingKind, KindInfo> = {
@@ -67,8 +81,40 @@ export const KINDS: Record<BuildingKind, KindInfo> = {
     holds: "split",
     piece: true,
   },
-  mine: { size: 2, blocks: true, ins: [], outs: ["front"], holds: "mine", machine: true },
-  arm: { size: 1, blocks: true, ins: ["back"], outs: ["front"], holds: "arm", machine: true },
+  mine: { size: 2, blocks: true, ins: [], outs: ["front"], holds: "mine", pushes: true },
+  arm: { size: 1, blocks: true, ins: ["back"], outs: ["front"], holds: "arm", pushes: true },
+  smelter: {
+    size: 2,
+    blocks: true,
+    ins: [],
+    outs: [],
+    holds: "machine",
+    works: { makes: "smelter", inputs: 1, fuel: true, speed: TUNING.smelterSpeed },
+  },
+  "crafter-1": {
+    size: 3,
+    blocks: true,
+    ins: [],
+    outs: [],
+    holds: "machine",
+    works: { makes: "crafter", inputs: 1, speed: TUNING.crafterSpeed[0] },
+  },
+  "crafter-2": {
+    size: 3,
+    blocks: true,
+    ins: [],
+    outs: [],
+    holds: "machine",
+    works: { makes: "crafter", inputs: 2, speed: TUNING.crafterSpeed[1] },
+  },
+  "crafter-3": {
+    size: 3,
+    blocks: true,
+    ins: [],
+    outs: [],
+    holds: "machine",
+    works: { makes: "crafter", inputs: 3, speed: TUNING.crafterSpeed[2] },
+  },
   chest: {
     size: 1,
     blocks: false,
@@ -83,7 +129,7 @@ export const KINDS: Record<BuildingKind, KindInfo> = {
 export const KIND_IDS = Object.keys(KINDS) as BuildingKind[];
 
 /** Every chunk record a building can have, for clearing them all. */
-export const HOLD_MAPS: readonly HoldsMap[] = ["belt", "split", "mine", "chest", "arm"];
+export const HOLD_MAPS: readonly HoldsMap[] = ["belt", "split", "mine", "chest", "arm", "machine"];
 
 export const isKind = (v: unknown): v is BuildingKind =>
   typeof v === "string" && Object.hasOwn(KINDS, v);
@@ -110,7 +156,7 @@ export function laneTile(
   return { x: b.x + dx * lane, y: b.y + dy * lane };
 }
 
-/** The tiles a building covers at anchor (x, y) turned `rot`: a 2 x 2 has four, a lane piece one per lane. */
+/** The tiles a building covers at anchor (x, y) turned `rot`: a 2 x 2 has four, a 3 x 3 nine (row by row), a lane piece one per lane. */
 export function tilesOf(
   kind: BuildingKind,
   x: number,
@@ -121,13 +167,12 @@ export function tilesOf(
   if (lanes > 1) {
     return Array.from({ length: lanes }, (_, lane) => laneTile({ kind, x, y, rot }, lane));
   }
-  if (KINDS[kind].size === 1) return [{ x, y }];
-  return [
-    { x, y },
-    { x: x + 1, y },
-    { x, y: y + 1 },
-    { x: x + 1, y: y + 1 },
-  ];
+  const size = KINDS[kind].size;
+  const tiles: { x: number; y: number }[] = [];
+  for (let dy = 0; dy < size; dy++) {
+    for (let dx = 0; dx < size; dx++) tiles.push({ x: x + dx, y: y + dy });
+  }
+  return tiles;
 }
 
 /** The tile in front of a 2 x 2 (a mine's output): the corner beside its far edge (spec 1B "Mine output tile"). */

@@ -1,8 +1,8 @@
 import { TUNING } from "./tuning";
 
 /**
- * Every item of step 1 (step 3 adds more). A building is carried as an item of its own name
- * (d134): `mine`, `belt`, `chest`, `splitter`, `arm` (the keys of `KINDS`).
+ * Every item. A building is carried as an item of its own name (d134): `mine`, `belt`, `chest`,
+ * `splitter`, `arm`, `smelter`, `crafter-1` to `crafter-3` (the keys of `KINDS`).
  */
 export const ITEM_IDS = [
   "iron-ore",
@@ -19,6 +19,16 @@ export const ITEM_IDS = [
   "chest",
   "splitter",
   "arm",
+  "copper-plate",
+  "brick",
+  "wire",
+  "crate",
+  "motor",
+  "machine-kit",
+  "smelter",
+  "crafter-1",
+  "crafter-2",
+  "crafter-3",
 ] as const;
 
 export type ItemId = (typeof ITEM_IDS)[number];

@@ -105,6 +105,16 @@ export const ITEM_NAMES: Record<ItemId, string> = {
   chest: "Chest",
   splitter: "Splitter",
   arm: "Arm",
+  "copper-plate": "Copper plate",
+  brick: "Brick",
+  wire: "Wire",
+  crate: "Crate",
+  motor: "Motor",
+  "machine-kit": "Machine kit",
+  smelter: "Smelter",
+  "crafter-1": "Crafter I",
+  "crafter-2": "Crafter II",
+  "crafter-3": "Crafter III",
 };
 
 /** What a recipe is called in the list: what it makes. */

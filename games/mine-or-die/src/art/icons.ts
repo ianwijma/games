@@ -5,6 +5,7 @@
  */
 import type { ItemId } from "../items";
 import { type Ctx, circle, darken, lighten, OR, type Pt, pathD, poly, rect, seg } from "./draw";
+import { drawMachineIcon } from "./machineicons";
 import { drawOre, drawSapling, type OreKind } from "./things";
 
 const shade = {
@@ -155,5 +156,17 @@ export function drawItem(c: Ctx, item: ItemId): void {
       pathD(c, derrick, { stroke: "#a4a098", width: 2, cap: "round", join: "round" });
       return;
     }
+    case "copper-plate":
+    case "brick":
+    case "wire":
+    case "crate":
+    case "motor":
+    case "machine-kit":
+    case "smelter":
+    case "crafter-1":
+    case "crafter-2":
+    case "crafter-3":
+      drawMachineIcon(c, item);
+      return;
   }
 }

@@ -4,7 +4,7 @@
  * emits an event: what a seat sees of them arrives in its area (2C).
  */
 import { GameError, type PlayerId } from "@games/game";
-import { canTakeAll, contentsOf, emptyChest, takeContents } from "./contents";
+import { canTakeAll, contentsOf, emptyChest, runningOf, takeContents } from "./contents";
 import { countAction, sellStack } from "./day";
 import { pruneChunk } from "./edit";
 import { footprint } from "./factory";
@@ -12,6 +12,7 @@ import { GROUND, pitCentre } from "./gen";
 import { addItem, canTake } from "./inventory";
 import type { ItemId } from "./items";
 import { HOLD_MAPS, isKind, KINDS } from "./kinds";
+import { emptyMachine } from "./machine";
 import { M } from "./messages";
 import { TUNING } from "./tuning";
 import type { Action, Building, BuildingKind, Head, PlayerHead, World } from "./types";
@@ -139,6 +140,10 @@ export function place(
     const chests = delta.chest ?? {};
     delta.chest = chests;
     chests[origin.index] = emptyChest();
+  } else if (KINDS[kind].works) {
+    const machines = delta.machine ?? {};
+    delta.machine = machines;
+    machines[origin.index] = emptyMachine();
   } else if (mineOre) {
     const mines = delta.mine ?? {};
     delta.mine = mines;
@@ -170,8 +175,9 @@ export function remove(
   if (!canTake(inv, [{ item: b.kind, n: 1 }])) throw new GameError(M.noRoomForBuilding);
   const { key, index } = locate(b.x, b.y);
   const delta = world.chunks[key];
-  // The building and everything it holds come along, or nothing changes.
-  const held = contentsOf(delta, b.kind, index);
+  // The building and everything it holds come along, or nothing changes. A machine also hands
+  // over the inputs of the craft it was working on; the coal burning in it is lost.
+  const held = [...contentsOf(delta, b.kind, index), ...runningOf(delta, b.kind, index)];
   if (!canTakeAll(inv, b.kind, held)) throw new GameError(M.makeRoomFirst);
   addItem(inv, b.kind, 1);
   for (const h of held) addItem(inv, h.item, h.n);
@@ -247,6 +253,6 @@ export function sell(
   const slot = Number.isInteger(a.slot) ? inv[a.slot] : undefined;
   if (!slot) throw new GameError(M.nothingInSlot);
   if (pitDistance(head, p) > TUNING.buildReachTiles) throw new GameError(M.tooFar);
-  sellStack(head, slot);
+  sellStack(head, world, slot);
   inv[a.slot] = null;
 }

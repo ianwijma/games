@@ -71,7 +71,7 @@ describe("outputValid: a machine outputs only onto a belt piece or a chest", () 
   it("belts, chests and the pieces always count as valid (they have no output of their own)", () => {
     const rig = createRig(1);
     for (const kind of Object.keys(KINDS) as (keyof typeof KINDS)[]) {
-      if (KINDS[kind].machine) continue;
+      if (KINDS[kind].pushes) continue;
       const b = rig.put(kind, X0, Y, 0);
       expect(outputValid(rig.state, b)).toBe(true);
     }
@@ -184,7 +184,11 @@ describe("kinds: the table the rules and the page read", () => {
       Object.entries(KINDS)
         .filter(([, k]) => k.blocks)
         .map(([n]) => n),
-    ).toEqual(["mine", "arm"]);
+    ).toEqual(["mine", "arm", "smelter", "crafter-1", "crafter-2", "crafter-3"]);
+    expect(KINDS.smelter.size).toBe(2);
+    for (const kind of ["crafter-1", "crafter-2", "crafter-3"] as const) {
+      expect(KINDS[kind].size).toBe(3);
+    }
     expect(KINDS.splitter.ins).toEqual(["back", "back"]); // one per lane
     expect(KINDS.splitter.outs).toEqual(["front", "front"]);
     expect(KINDS.belt.ins).toEqual(["back", "left", "right"]);

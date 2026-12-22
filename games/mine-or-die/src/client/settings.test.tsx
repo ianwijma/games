@@ -221,7 +221,7 @@ describe("lobby settings: the rest", () => {
     expect(mineOrDie.ownerTheme?.border).toBe(CHAT_THEME.border);
     expect(mineOrDie.definition.owner).toBe("fixed");
     expect(mineOrDie.definition.lateJoin).toBe(true);
-    expect(mineOrDie.definition.version).toBe(16);
+    expect(mineOrDie.definition.version).toBe(game.version);
   });
 
   it("the module declares the generator version and the saved lobby (2B)", () => {

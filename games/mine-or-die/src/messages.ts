@@ -41,6 +41,12 @@ export const M = {
   alreadySeated: "That player is already in.",
   reportNotKept: "That report is not kept.",
   badSide: "A multiple of 16, from 64 to 65,536.",
+  badPriceMode: "Prices are fixed, random or by demand.",
+  notAnItem: "That is not an item.",
+  notAMachine: "That is not a machine.",
+  machineRefuses: "The machine does not take that there.",
+  nothingToTake: "There is nothing to take there.",
+  cannotMakeThat: "That machine cannot make that.",
 } as const;
 
 /** What the runtime says when a rule threw something that is not a `GameError`. */

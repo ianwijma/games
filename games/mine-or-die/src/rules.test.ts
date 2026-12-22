@@ -77,6 +77,7 @@ describe("setup and config", () => {
       orePlenty: "normal",
       difficulty: "normal",
       dayMinutes: 30,
+      priceMode: "fixed",
     });
   });
 
@@ -528,16 +529,49 @@ describe("hand crafting (d146)", () => {
   it("times every recipe from the table", () => {
     const seconds = Object.fromEntries(RECIPE_LIST.map((r) => [r.id, r.seconds]));
     expect(seconds).toEqual({
-      plank: 0.5,
       "iron-plate": 3.2,
+      "copper-plate": 3.2,
+      brick: 3.2,
+      plank: 0.5,
       gear: 0.5,
+      wire: 0.5,
+      crate: 0.5,
+      motor: 2,
+      "machine-kit": 10,
       belt: 0.5,
       mine: 2,
       chest: 0.5,
       splitter: 2,
       arm: 1,
+      smelter: 2,
+      "crafter-1": 2,
+      "crafter-2": 2,
+      "crafter-3": 2,
     });
-    expect(RECIPE_LIST.map((r) => r.ticks)).toEqual([15, 96, 15, 15, 60, 15, 60, 30]);
+    // The list is in the crafting view's order: materials first, then the buildings.
+    expect(RECIPE_LIST.map((r) => r.id)).toEqual([
+      "iron-plate",
+      "copper-plate",
+      "brick",
+      "plank",
+      "gear",
+      "wire",
+      "crate",
+      "motor",
+      "machine-kit",
+      "belt",
+      "mine",
+      "chest",
+      "splitter",
+      "arm",
+      "smelter",
+      "crafter-1",
+      "crafter-2",
+      "crafter-3",
+    ]);
+    expect(RECIPE_LIST.map((r) => r.ticks)).toEqual([
+      96, 96, 96, 15, 15, 15, 15, 60, 300, 15, 60, 15, 60, 30, 60, 60, 60, 60,
+    ]);
     const rig = createRig(1);
     rig.give(0, "iron-ore", 1);
     rig.give(0, "coal", 1);
@@ -1000,7 +1034,7 @@ describe("snapshot, events and prediction", () => {
     const row = must(snapshotOf(rig.head).p[0]);
     expect(row[3]).toBe(1); // mining
     expect(row[4]).toBe(128); // half way to the next ore
-    expect(row[5]).toBe(1); // iron-plate
+    expect(row[5]).toBe(0); // iron-plate, the first recipe of the list
     expect(row[6]).toBe(80); // 30 of 96 ticks
     expect(row[0] / 256).toBe(me(rig).x);
   });

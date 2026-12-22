@@ -18,6 +18,7 @@ import { sellStack } from "./day";
 import { takeOre } from "./edit";
 import type { ItemId, Slot } from "./items";
 import { inPort, KINDS, outputTile, sourceTile, tilesOf } from "./kinds";
+import { stepMachine } from "./machine";
 import { TICK_RATE, TUNING } from "./tuning";
 import type {
   ArmState,
@@ -25,6 +26,7 @@ import type {
   Building,
   BuildingKind,
   Head,
+  MachineState,
   MineState,
   MineStatus,
   Rot,
@@ -62,6 +64,7 @@ type PieceRef = Ref<BeltTile>;
 type MineRef = Ref<MineState>;
 type ChestRef = Ref<Slot[]>;
 type ArmRef = Ref<ArmState>;
+type MachineRef = Ref<MachineState>;
 
 /** Chunk keys, `cy` then `cx` ascending. */
 export function chunkOrder(chunks: WorldView["chunks"]): string[] {
@@ -79,11 +82,13 @@ function collect(world: WorldView): {
   mines: MineRef[];
   chests: ChestRef[];
   arms: ArmRef[];
+  machines: MachineRef[];
 } {
   const pieces: PieceRef[] = [];
   const mines: MineRef[] = [];
   const chests: ChestRef[] = [];
   const arms: ArmRef[] = [];
+  const machines: MachineRef[] = [];
   for (const key of chunkOrder(world.chunks)) {
     const delta = world.chunks[key];
     if (!delta?.b) continue;
@@ -113,10 +118,15 @@ function collect(world: WorldView): {
           if (rec) arms.push({ b, rec, id, key, index });
           break;
         }
+        case "machine": {
+          const rec = delta.machine?.[i];
+          if (rec) machines.push({ b, rec, id, key, index });
+          break;
+        }
       }
     }
   }
-  return { pieces, mines, chests, arms };
+  return { pieces, mines, chests, arms, machines };
 }
 
 /** The covered ore tile of kind `ore` with the most left, the first of equals. */
@@ -176,8 +186,14 @@ function advanceMine(
  * emitted (a seat sees the factory through its area, 2C). Money from the pit goes to the head.
  */
 export function stepFactory(head: Head, world: World): void {
-  const { pieces, mines, chests, arms } = collect(world);
-  if (pieces.length === 0 && mines.length === 0 && chests.length === 0 && arms.length === 0) {
+  const { pieces, mines, chests, arms, machines } = collect(world);
+  if (
+    pieces.length === 0 &&
+    mines.length === 0 &&
+    chests.length === 0 &&
+    arms.length === 0 &&
+    machines.length === 0
+  ) {
     return;
   }
   const side = world.settings.side;
@@ -190,6 +206,7 @@ export function stepFactory(head: Head, world: World): void {
     x < 0 || y < 0 || x >= side || y >= side ? undefined : chestTiles.get(at(x, y));
 
   for (const m of mines) advanceMine(world, m, chestAt);
+  for (const m of machines) stepMachine(m.b, m.rec);
 
   // The mines that push onto a tile, with the tile they push from (a belt piece takes them only by
   // one of its input sides).
@@ -253,5 +270,5 @@ export function stepFactory(head: Head, world: World): void {
     side,
     (x, y) => isPit(world, x, y),
   );
-  stepBelts(graph, (item) => sellStack(head, { item, n: 1 }), externals);
+  stepBelts(graph, (item) => sellStack(head, world, { item, n: 1 }), externals);
 }

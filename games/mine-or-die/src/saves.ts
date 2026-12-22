@@ -22,17 +22,29 @@ import {
 import { dayTicks, reportOf } from "./day";
 import { GENERATOR_VERSION } from "./gen";
 import { ITEM_IDS, ORE_ITEMS, type Slot, stackSize } from "./items";
-import { isKind, KINDS } from "./kinds";
-import { validSide } from "./parse";
+import { HOLD_MAPS, isKind, KINDS } from "./kinds";
+import { craftTicks } from "./machine";
+import { PRICE_MODES, validSide } from "./parse";
 import { joinState, splitState } from "./picture";
-import { recipeOf } from "./recipes";
+import { emptyMarket, fixedPrices } from "./prices";
+import { recipeOf, recipesFor } from "./recipes";
 import { freeSpawn } from "./seats";
-import { BELT_TICKS_PER_TILE, MONEY_MAX, SPLITTER_SLOTS, TICK_RATE, TUNING, WORLD } from "./tuning";
+import {
+  BELT_TICKS_PER_TILE,
+  MONEY_MAX,
+  PIT_VALUES,
+  SMELTER_COAL_TICKS,
+  SPLITTER_SLOTS,
+  TICK_RATE,
+  TUNING,
+  WORLD,
+} from "./tuning";
 import type {
   ArmState,
   BeltTile,
   BotHead,
   Building,
+  BuildingKind,
   CharacterHead,
   ChunkDelta,
   Controls,
@@ -41,6 +53,8 @@ import type {
   Face,
   Head,
   Job,
+  MachineState,
+  Market,
   MineState,
   Pick as OwnerPick,
   Phase,
@@ -51,6 +65,7 @@ import type {
   World,
   WorldData,
 } from "./types";
+import { GAME_VERSION } from "./version";
 import { locate } from "./world";
 import { dataOf } from "./worldstate";
 
@@ -246,6 +261,43 @@ function armOf(v: unknown, what: string): ArmState {
   return arm;
 }
 
+/** A machine's record read as data; `checkMachine` then checks it against the kind it belongs to. */
+function machineOf(v: unknown, what: string): MachineState {
+  const r = rec(v, what);
+  const full = stackSize("coal");
+  const m: MachineState = {
+    in: arr(r.in, `${what}.in`, 3).map((n) => int(n, `${what}.in`, 0, full)),
+    out: int(r.out, `${what}.out`, 0, full),
+    t: int(r.t, `${what}.t`, 0, MONEY_MAX),
+  };
+  if (r.r !== undefined) {
+    const recipe = recipeOf(r.r);
+    if (!recipe) bad(`${what}.r`);
+    m.r = recipe?.id;
+  }
+  if (r.f !== undefined) m.f = int(r.f, `${what}.f`, 0, full);
+  if (r.b !== undefined) m.b = int(r.b, `${what}.b`, 0, SMELTER_COAL_TICKS);
+  if (r.w !== undefined) m.w = oneOf(r.w, [1] as const, `${what}.w`);
+  return m;
+}
+
+/** A machine's record against its building: a recipe its kind makes, the slots that recipe has, a craft that can be running. */
+function checkMachine(kind: BuildingKind, m: MachineState, what: string): void {
+  const works = KINDS[kind].works;
+  if (!works) bad(`${what} kind`);
+  if (!works?.fuel && (m.f !== undefined || m.b !== undefined)) bad(`${what} fuel`);
+  const recipe = m.r === undefined ? undefined : recipesFor(kind).find((x) => x.id === m.r);
+  if (m.r !== undefined && !recipe) bad(`${what}.r`);
+  if (!recipe) {
+    if (m.in.length !== 0 || m.out !== 0 || m.w !== undefined || m.t !== 0) bad(`${what} state`);
+    return;
+  }
+  if (m.in.length !== recipe.fed.length) bad(`${what}.in`);
+  if (m.out > stackSize(recipe.output.item)) bad(`${what}.out`);
+  if (m.w === undefined ? m.t !== 0 : m.t >= craftTicks(recipe, works?.speed ?? 1))
+    bad(`${what}.t`);
+}
+
 /** One chunk's delta: every record keyed by a tile index inside the map, buildings and their state paired. */
 function chunkOf(v: unknown, cx: number, cy: number, side: number, what: string): ChunkDelta {
   const r = rec(v, what);
@@ -297,13 +349,19 @@ function chunkOf(v: unknown, cx: number, cy: number, side: number, what: string)
   if (chest) delta.chest = chest;
   const arm = each("arm", armOf);
   if (arm) delta.arm = arm;
+  const machine = each("machine", machineOf);
+  if (machine) delta.machine = machine;
   // A building and the record that holds its state come as a pair; a building sits at its own index.
   for (const [k, building] of Object.entries(delta.b ?? {})) {
     const at = locate(building.x, building.y);
     if (at.key !== `${cx},${cy}` || String(at.index) !== k) bad(`${what}.b[${k}] place`);
     if (delta[KINDS[building.kind].holds]?.[k] === undefined) bad(`${what}.b[${k}] state`);
+    const m = delta.machine?.[k];
+    if (m && KINDS[building.kind].holds === "machine") {
+      checkMachine(building.kind, m, `${what}.machine[${k}]`);
+    }
   }
-  for (const map of ["belt", "split", "mine", "chest", "arm"] as const) {
+  for (const map of HOLD_MAPS) {
     for (const k of Object.keys(delta[map] ?? {})) {
       const building = delta.b?.[k];
       if (!building || KINDS[building.kind].holds !== map) bad(`${what}.${map}[${k}] building`);
@@ -388,6 +446,7 @@ function parseHead(v: unknown): Head {
     orePlenty: oneOf(s.orePlenty, ["scarce", "normal", "rich"] as const, "settings.orePlenty"),
     difficulty: oneOf(s.difficulty, ["easy", "normal", "hard"] as const, "settings.difficulty"),
     dayMinutes: oneOf(s.dayMinutes, TUNING.dayMinutesChoices, "settings.dayMinutes"),
+    priceMode: oneOf(s.priceMode, PRICE_MODES, "settings.priceMode"),
   };
 
   const namesRec = rec(r.names, "names");
@@ -495,6 +554,32 @@ function parseHead(v: unknown): Head {
   return head;
 }
 
+/** The market: only priced items, sales counts and demand stages 0 to 2. */
+function marketOf(v: unknown, what: string): Market {
+  const r = rec(v, what);
+  const priced = Object.keys(PIT_VALUES);
+  const sold: Market["sold"] = {};
+  const soldRec = rec(r.sold, `${what}.sold`);
+  for (const item of Object.keys(soldRec)) {
+    sold[oneOf(item, priced, `${what}.sold`) as keyof Market["sold"]] = int(
+      soldRec[item],
+      `${what}.sold`,
+      0,
+      MONEY_MAX,
+    );
+  }
+  const stage: Market["stage"] = {};
+  const stageRec = rec(r.stage, `${what}.stage`);
+  for (const item of Object.keys(stageRec)) {
+    stage[oneOf(item, priced, `${what}.stage`) as keyof Market["stage"]] = oneOf(
+      stageRec[item],
+      [0, 1, 2] as const,
+      `${what}.stage`,
+    );
+  }
+  return { sold, stage };
+}
+
 function parseWorld(v: unknown, head: Head): WorldData {
   const r = rec(v, "world");
   const side = head.settings.side;
@@ -560,6 +645,7 @@ function parseWorld(v: unknown, head: Head): WorldData {
     reports,
     // A save from before the belts had their own clock has none: it starts at 0.
     beltTick: r.beltTick === undefined ? 0 : int(r.beltTick, "beltTick", 0, 2 ** 48),
+    market: marketOf(r.market, "market"),
   };
 }
 
@@ -829,7 +915,20 @@ export function checkKept(kept: Record<string, unknown>, m: SaveMeta): boolean {
 }
 
 /**
- * Brings a save of version `from` to `from + 1`. 15 to 16 (2C): the one state of 2B becomes head
+ * 16 to 17 (3A): the world has a price mode (fixed) and a market with no sales. The day's price
+ * list becomes the whole fixed list: a list saved mid-day has only the eight old items, and the
+ * new ones would sell for nothing.
+ */
+function migrate16(data: Json): Json {
+  const save = structuredClone(data) as unknown as { head: Head; world: WorldData };
+  save.head.settings.priceMode = "fixed";
+  save.head.prices = fixedPrices();
+  save.world.market = emptyMarket();
+  return save as unknown as Json;
+}
+
+/**
+ * Brings a save of version `from` to `from + 1`. 16 to 17: `migrate16`. 15 to 16 (2C): the one state of 2B becomes head
  * plus world. Its kept reports (the envelope's `kept`, each already one whole `DayReport`) move
  * into the world as they are; a save taken in "shift" or "over" also builds that day's report from
  * its samples. `reportId` is the last ended day; `reportFirst` the first day with a report: the
@@ -837,6 +936,7 @@ export function checkKept(kept: Record<string, unknown>, m: SaveMeta): boolean {
  * range: a mid-day save has no report of the running day).
  */
 export function migrate(data: Json, from: number, kept?: Record<string, Json>): Json {
+  if (from === 16) return migrate16(data);
   if (from !== 15) return data;
   const old = data as unknown as State;
   const ended = old.phase !== "day";
@@ -854,6 +954,8 @@ export function migrate(data: Json, from: number, kept?: Record<string, Json>): 
   }
   const reportFirst = lowest ?? (ended ? reportId : reportId + 1);
   const { head, world } = splitState(old, { reportId, reportFirst });
+  // A 2B state has no market (and a version 16 world none): `migrate16` makes it.
+  delete (world as Partial<WorldData>).market;
   if (ended) reports[String(reportId)] = JSON.stringify(reportOf(head, world));
   world.reports = reports;
   delete head.waiting;
@@ -862,7 +964,7 @@ export function migrate(data: Json, from: number, kept?: Record<string, Json>): 
 
 /** The characters of a saved world, for the lobby's pick before the room starts (played ones first). */
 export function charactersOfSave(data: Json): ReturnType<typeof charactersIn> {
-  const saved = fromSave(data, { gameVersion: 16 });
+  const saved = fromSave(data, { gameVersion: GAME_VERSION });
   return charactersIn(joinState(saved.head, saved.world as unknown as WorldData));
 }
 

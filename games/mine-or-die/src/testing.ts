@@ -14,6 +14,8 @@ import { game } from "./game";
 import { GROUND } from "./gen";
 import { addItem } from "./inventory";
 import type { ItemId, Slot } from "./items";
+import { KINDS } from "./kinds";
+import { emptyMachine } from "./machine";
 import { joinState, liveState } from "./picture";
 import { BELT_GAP, BELT_TICKS_PER_TILE } from "./tuning";
 import {
@@ -26,6 +28,7 @@ import {
   type Controls,
   type Event,
   type Head,
+  type MachineState,
   type MineState,
   NEUTRAL_CONTROLS,
   newScratch,
@@ -105,6 +108,8 @@ export interface Rig {
   chestAt(x: number, y: number): Slot[] | undefined;
   /** The mine record at a mine's origin tile, or undefined. */
   mineAt(x: number, y: number): MineState | undefined;
+  /** The record of the smelter or crafter whose origin is (x, y), or undefined. */
+  machineAt(x: number, y: number): MachineState | undefined;
 }
 
 /**
@@ -266,7 +271,9 @@ export function rigFrom(head: Head, world: World, options: { random?: Random } =
         delta.split = { ...delta.split, [index]: { q: [] } };
       } else if (kind === "arm") delta.arm = { ...delta.arm, [index]: { p: 0, t: 0 } };
       else if (kind === "chest") delta.chest = { ...delta.chest, [index]: emptyChest() };
-      else {
+      else if (KINDS[kind].works) {
+        delta.machine = { ...delta.machine, [index]: emptyMachine() };
+      } else {
         const ore = defaultOre(world, x, y) ?? "iron-ore";
         delta.mine = { ...delta.mine, [index]: { held: null, t: 0, ore } };
         for (const t of footprint("mine", x, y)) {
@@ -326,6 +333,10 @@ export function rigFrom(head: Head, world: World, options: { random?: Random } =
     mineAt(x, y) {
       const { key, index } = locate(x, y);
       return world.chunks[key]?.mine?.[index];
+    },
+    machineAt(x, y) {
+      const { key, index } = locate(x, y);
+      return world.chunks[key]?.machine?.[index];
     },
   };
   return rig;

@@ -1,8 +1,9 @@
 /** Checks of untrusted input from guests: controls are rounded to 1/8, actions are shape-checked. */
 import { GameError } from "@games/game";
 import { isCharId, isDevice, isPlayerKey } from "./characters";
-import { type ItemId, ORE_ITEMS } from "./items";
+import { type ItemId, isItem, ORE_ITEMS } from "./items";
 import { isKind } from "./kinds";
+import { SLOT_OUT } from "./machine";
 import { M } from "./messages";
 import { TUNING, WORLD } from "./tuning";
 import type {
@@ -13,6 +14,7 @@ import type {
   Difficulty,
   OrePlenty,
   Pick,
+  PriceMode,
   Rot,
 } from "./types";
 
@@ -179,6 +181,37 @@ export function parseAction(raw: unknown): Action {
       return { type: "openInv", player: playerKey(raw.player) };
     case "closeInv":
       return { type: "closeInv" };
+    case "machinePut":
+      if (!isItem(raw.item)) throw new GameError(M.notAnItem);
+      return {
+        type: "machinePut",
+        x: whole(raw.x, WORLD.maxSide, M.notATile),
+        y: whole(raw.y, WORLD.maxSide, M.notATile),
+        from: whole(raw.from, 1000, M.notASlot),
+        item: raw.item,
+        slot: whole(raw.slot, SLOT_OUT, M.notASlot),
+      };
+    case "machineTake":
+      return {
+        type: "machineTake",
+        x: whole(raw.x, WORLD.maxSide, M.notATile),
+        y: whole(raw.y, WORLD.maxSide, M.notATile),
+        slot: whole(raw.slot, SLOT_OUT, M.notASlot),
+      };
+    case "machineRecipe":
+      if (typeof raw.recipe !== "string") throw new GameError(M.unknownRecipe);
+      return {
+        type: "machineRecipe",
+        x: whole(raw.x, WORLD.maxSide, M.notATile),
+        y: whole(raw.y, WORLD.maxSide, M.notATile),
+        recipe: raw.recipe,
+      };
+    case "openMachine":
+      return {
+        type: "openMachine",
+        x: whole(raw.x, WORLD.maxSide, M.notATile),
+        y: whole(raw.y, WORLD.maxSide, M.notATile),
+      };
     default:
       throw new GameError(M.unknownAction);
   }
@@ -186,6 +219,13 @@ export function parseAction(raw: unknown): Action {
 
 const PLENTY: readonly OrePlenty[] = ["scarce", "normal", "rich"];
 const DIFFICULTY: readonly Difficulty[] = ["easy", "normal", "hard"];
+
+/** The price modes, in the order the lobby lists them (d129). */
+export const PRICE_MODES: readonly PriceMode[] = ["fixed", "random", "demand"];
+
+/** A price mode; a config without one means fixed. */
+export const isPriceMode = (v: unknown): v is PriceMode =>
+  (PRICE_MODES as readonly unknown[]).includes(v);
 
 /** A map side: a whole number of chunks, a multiple of 16 from 64 to 65,536 (d149, d260). */
 export const validSide = (v: unknown): v is number =>
@@ -196,23 +236,30 @@ export const validSide = (v: unknown): v is number =>
   v % WORLD.sideStep === 0;
 
 /**
- * True when a config is playable: `side` (if present) passes `validSide`. The owner page runs it
- * before Start, `createWorld` and `fromSave` run it too, so a hand-made config or an edited save
- * cannot bring another map size. Other fields are cleaned by `normaliseConfig`, never refused.
+ * True when a config is playable: `side` (if present) passes `validSide` and `priceMode` (if
+ * present) is a price mode. The owner page runs it before Start, `createWorld` and `fromSave` run
+ * it too, so a hand-made config or an edited save cannot bring another map size or turn a locked
+ * price mode into fixed. Other fields are cleaned by `normaliseConfig`, never refused.
  */
 export function validConfig(raw: unknown): boolean {
   if (!isRecord(raw)) return raw === undefined || raw === null;
-  return raw.side === undefined || validSide(raw.side);
+  return (
+    (raw.side === undefined || validSide(raw.side)) &&
+    (raw.priceMode === undefined || isPriceMode(raw.priceMode))
+  );
 }
 
 /**
- * The room's `validateConfig`: a map side that `validSide` refuses rejects the change (the lobby
- * never sends one; a hand-made action would otherwise be turned into the default map). Everything
- * else is cleaned by `normaliseConfig`.
+ * The room's `validateConfig`: a map side that `validSide` refuses, or a price mode that is none,
+ * rejects the change (the lobby never sends one; a hand-made action would otherwise be turned into
+ * the default). Everything else is cleaned by `normaliseConfig`.
  */
 export function checkConfig(raw: unknown): Config {
   if (isRecord(raw) && raw.side !== undefined && !validSide(raw.side)) {
     throw new GameError(M.badSide);
+  }
+  if (isRecord(raw) && raw.priceMode !== undefined && !isPriceMode(raw.priceMode)) {
+    throw new GameError(M.badPriceMode);
   }
   return normaliseConfig(raw);
 }
@@ -238,6 +285,7 @@ export function normaliseConfig(raw: unknown): Config {
   ) {
     config.difficulty = raw.difficulty as Difficulty;
   }
+  if (isPriceMode(raw.priceMode)) config.priceMode = raw.priceMode;
   if (
     typeof raw.dayMinutes === "number" &&
     (TUNING.dayMinutesChoices as readonly number[]).includes(raw.dayMinutes)
