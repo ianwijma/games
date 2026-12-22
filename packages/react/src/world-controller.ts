@@ -155,6 +155,12 @@ export const RECOVERY_EVERY_MS = 3_000;
  */
 export const RECOVERY_COST_FACTOR = 50;
 export const RECOVERY_MAX_MS = 60_000;
+/**
+ * The cost is the median of this many recent copies that got a capture (a timed-out capture or a
+ * skipped turn is no sample), and only once there are `RECOVERY_COST_MIN_SAMPLES` of them.
+ */
+export const RECOVERY_COST_SAMPLES = 5;
+export const RECOVERY_COST_MIN_SAMPLES = 3;
 /** A full save about this often while playing (decision 281, replaces the "no timer" of decision 55). */
 export const AUTOSAVE_EVERY_MS = 300_000;
 
@@ -974,11 +980,15 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
     !unbound() &&
     isPlaying();
 
-  /** One copy: a capture that does not pause the run, written on top of the stored full save. Returns the ms it took. */
-  async function recoveryCopy(): Promise<number> {
+  /**
+   * One copy: a capture that does not pause the run, written on top of the stored full save.
+   * Returns the ms it took, or null when no capture came back (skipped, or the worker did not
+   * answer in time): that says nothing about what a copy of this world costs.
+   */
+  async function recoveryCopy(): Promise<number | null> {
     const started = now();
     // A full save in flight comes first (it drops the copy anyway).
-    if (!ready() || writes > 0) return 0;
+    if (!ready() || writes > 0) return null;
     const given = stamp();
     try {
       const capture = await session.capture({
@@ -987,7 +997,8 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
         ended: false,
         recovery: true,
       });
-      if (!capture || !ready() || admit(capture, given) !== null) return now() - started;
+      if (!capture) return null;
+      if (!ready() || admit(capture, given) !== null) return now() - started;
       const same =
         lastSeen !== null && lastSeen.round === capture.round && lastSeen.tick === capture.tick;
       lastSeen = { round: capture.round, tick: capture.tick };
@@ -1083,16 +1094,32 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
     arm(immediate ? 0 : FIRST_SAVE_RETRY_MS);
   }
 
+  /** What the recent copies that got a capture cost, ms, oldest first (at most `RECOVERY_COST_SAMPLES`). */
+  const copyCosts: number[] = [];
+
+  /**
+   * The wait before the next copy. A huge world's copies cost more, so they come further apart:
+   * the median of the recent copies' costs, so one slow copy (a GC pause, a busy disk) never
+   * pushes the next one away. Until there are a few, the base interval.
+   */
+  function recoveryInterval(): number {
+    if (copyCosts.length < RECOVERY_COST_MIN_SAMPLES) return everyMs;
+    const sorted = [...copyCosts].sort((a, b) => a - b);
+    const typical = sorted[(sorted.length - 1) >> 1] ?? 0;
+    return Math.min(RECOVERY_MAX_MS, Math.max(everyMs, typical * RECOVERY_COST_FACTOR));
+  }
+
   function scheduleRecovery(ms: number) {
     if (!recoveryOptions || disposed) return;
     recoveryTimer = setTimer(() => {
       recoveryTimer = null;
       void (async () => {
         const spent = await recoveryCopy();
-        // A huge world's copies cost more, so they come further apart.
-        scheduleRecovery(
-          Math.min(RECOVERY_MAX_MS, Math.max(everyMs, spent * RECOVERY_COST_FACTOR)),
-        );
+        if (spent !== null) {
+          copyCosts.push(spent);
+          if (copyCosts.length > RECOVERY_COST_SAMPLES) copyCosts.shift();
+        }
+        scheduleRecovery(recoveryInterval());
       })();
     }, ms);
   }

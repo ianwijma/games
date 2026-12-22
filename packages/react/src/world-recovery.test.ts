@@ -212,19 +212,53 @@ describe("recovery copies", () => {
   test("a world whose copy is slow gets them further apart: copies take at most 2% of the time, 3 s to 60 s", async () => {
     const { controller, session, live, fire } = await setup();
     await controller.saveDayEnd();
-    session.captureCost = 20; // a copy that costs less than 3 s / 50 stays at 3 s
+    /** Copies at this cost until the interval follows (the median of the recent ones). */
+    const settleAt = async (cost: number) => {
+      session.captureCost = cost;
+      for (let i = 0; i < 3; i++) await fire();
+      return live(false)[0]?.ms;
+    };
+    // A copy that costs less than 3 s / 50 stays at 3 s.
+    expect(await settleAt(20)).toBe(RECOVERY_EVERY_MS);
+    // A huge world on a development machine: 190 ms = 2% of 9.5 s.
+    expect(await settleAt(190)).toBe(9500);
+    // The same world on a phone.
+    expect(await settleAt(1000)).toBe(50_000);
+    expect(await settleAt(5000)).toBe(RECOVERY_MAX_MS);
+    expect(await settleAt(0)).toBe(RECOVERY_EVERY_MS);
+  });
+
+  test("one slow or timed-out copy does not push the next one away; only successful copies count", async () => {
+    const { controller, session, live, fire } = await setup();
+    await controller.saveDayEnd();
+    session.captureCost = 20;
+    await fire();
+    await fire();
+    // The worker does not answer: the capture times out after 1 s with nothing.
+    session.capture.mockImplementationOnce(async (options) => {
+      session.calls.push(options ?? {});
+      session.clock += 1000;
+      return null;
+    });
+    await fire();
+    expect(live(false)[0]?.ms, "a timed-out copy").toBe(RECOVERY_EVERY_MS);
+    // One copy that took a second (a GC pause), among fast ones.
+    session.captureCost = 1000;
+    await fire();
+    expect(live(false)[0]?.ms, "a single slow copy").toBe(RECOVERY_EVERY_MS);
+    session.captureCost = 20;
     await fire();
     expect(live(false)[0]?.ms).toBe(RECOVERY_EVERY_MS);
-    session.captureCost = 190; // a huge world on a development machine: 190 ms = 2% of 9.5 s
-    await fire();
-    expect(live(false)[0]?.ms).toBe(9500);
-    session.captureCost = 1000; // the same world on a phone
-    await fire();
+    // A world that is slow every time: the copies come further apart.
+    session.captureCost = 1000;
+    for (let i = 0; i < 3; i++) await fire();
     expect(live(false)[0]?.ms).toBe(50_000);
-    session.captureCost = 5000;
-    await fire();
-    expect(live(false)[0]?.ms).toBe(RECOVERY_MAX_MS);
-    session.captureCost = 0;
+  });
+
+  test("the first copy alone never stretches the interval", async () => {
+    const { controller, session, live, fire } = await setup();
+    await controller.saveDayEnd();
+    session.captureCost = 1000;
     await fire();
     expect(live(false)[0]?.ms).toBe(RECOVERY_EVERY_MS);
   });
