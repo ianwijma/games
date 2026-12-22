@@ -945,7 +945,7 @@ export function createRenderer(
         }
         const status = machineLook(world, b, extras.pictures);
         const working = status === "working";
-        // The loops run on the world clock, which outside a running day has rate 0: they stand still.
+        // The loops run on the arms' clock (`armClock`), which stands while the factory does.
         const phase = clock.tick * clock.rate + ((b.x * 7 + b.y * 3) % 30);
         const ground = (s: Sprite | null): void => {
           if (!s) return;

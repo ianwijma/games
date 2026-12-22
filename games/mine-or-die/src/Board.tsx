@@ -61,7 +61,7 @@ import {
 } from "./client/builder";
 import { caretsOf, ghostCarets } from "./client/carets";
 import { noteChatColours } from "./client/chat-colours";
-import { type ArmClock, armClock } from "./client/clock";
+import { type ArmClock, armClock, factoryRate } from "./client/clock";
 import { DayEnd, DayEndMemory } from "./client/dayend";
 import { formatMoney, groupDigits } from "./client/format";
 import { GoOnSlip } from "./client/GoOn";
@@ -1448,32 +1448,24 @@ export function Board(props: BoardProps) {
         api.current.setBuildUi(nextBuild);
       }
 
-      // The items glide along the belts the area describes, at the rate the factory moves its belts:
-      // the host's cheat time rate in a running day, 0 (they stand) at a day's end and while the
-      // world waits for "Go on".
-      pics.belts.advance(
-        now,
-        area,
-        world,
-        dayOn && !head.waiting ? (frame.latest?.snapshot.rate ?? 1) : 0,
-      );
+      // Belt items, arms and machines all move at the rate the factory runs at.
+      const rate = factoryRate(dayOn, head.waiting === true, frame.latest?.snapshot.rate);
+      pics.belts.advance(now, area, world, rate);
       // Carets: on the ghost being placed, and on the building whose options menu is open.
       const opened = optionsRef.current;
       const openedB = opened && dayOn ? buildingAt(world, opened.x, opened.y) : undefined;
       const carets = ghostCarets(ghosts);
       if (openedB) carets.push(...caretsOf(openedB));
-      // The host tick now, from the newest snapshot, for the arms' swings (a pause never runs ahead).
+      // The host tick now, from the newest snapshot, for the arms and machines (a pause never runs ahead).
       const newest = frame.latest;
       if (newest) {
         armClockNow = armClock(
           armClockNow,
           newest.tick + Math.min(10, Math.max(0, (frame.now - newest.at) / STEP_MS)),
-          newest.snapshot.rate ?? 1,
+          rate,
         );
       }
-      // Outside a running day the arms' loops stand still (rate 0).
-      const running = newest ? (armClockNow ?? undefined) : undefined;
-      const clock = running && !dayOn ? { tick: running.tick, rate: 0 } : running;
+      const clock = newest ? (armClockNow ?? undefined) : undefined;
       const extras: Extras = {
         pictures,
         ghosts,

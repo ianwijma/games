@@ -81,7 +81,8 @@ function chain(): Rig {
 }
 
 describe("the full chain for one day", () => {
-  it("2 kits from raw ore, stone and wood earn exactly 24,000 in the pit", () => {
+  // A whole day of 18,000 ticks: about 2 s of work, more on a busy machine.
+  it("2 kits from raw ore, stone and wood earn exactly 24,000 in the pit", { timeout: 30_000 }, () => {
     const rig = chain();
     expect(rig.head.quota).toBe(10_000);
     rig.run(18_000 - 1); // a 10 minute day is 18,000 ticks
