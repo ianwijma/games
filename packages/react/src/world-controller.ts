@@ -1296,9 +1296,7 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
         }
         // Armed only now, so two copies never overlap; what this one took is already waited.
         const took = Math.max(0, now() - started);
-        scheduleRecovery(
-          Math.max(Math.min(RECOVERY_REST_MS, everyMs), recoveryInterval() - took),
-        );
+        scheduleRecovery(Math.max(Math.min(RECOVERY_REST_MS, everyMs), recoveryInterval() - took));
       })();
     }, ms);
   }
