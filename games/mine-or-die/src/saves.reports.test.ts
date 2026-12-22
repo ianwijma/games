@@ -113,8 +113,8 @@ describe("a 2B save through loadSave: the reports", () => {
     const e = v15(10, "day", range(1, 9));
     const { rig, head } = load(e);
     expect(head).toMatchObject({ reportFirst: 1, reportId: 9 });
-    // Day 9 is the newest: a mid-day load owes it to nobody (see the report's open finding).
-    for (const n of range(1, 8)) expect(open(rig, n), `day ${n}`).toEqual(e.kept[`day:${n}`]);
+    // Day 9 is the newest: a mid-day load does not push it, but openReport(9) delivers it.
+    for (const n of range(1, 9)) expect(open(rig, n), `day ${n}`).toEqual(e.kept[`day:${n}`]);
     expect(refused(rig, 10)).toBe(true);
   });
 
@@ -123,7 +123,7 @@ describe("a 2B save through loadSave: the reports", () => {
     const { rig, head } = load(e);
     expect(head).toMatchObject({ reportFirst: 6, reportId: 9 });
     for (const n of range(1, 5)) expect(refused(rig, n), `day ${n}`).toBe(true);
-    for (const n of range(6, 8)) expect(open(rig, n), `day ${n}`).toEqual(e.kept[`day:${n}`]);
+    for (const n of range(6, 9)) expect(open(rig, n), `day ${n}`).toEqual(e.kept[`day:${n}`]);
   });
 
   it("a fallback in day 6 saved mid-day: reportId 5, reportFirst 6, openReport(5) refused; after day 6 ends, day 6 opens", () => {

@@ -35,6 +35,17 @@ export type SettingsComponent<C> = ComponentType<{
    */
   // biome-ignore lint/suspicious/noExplicitAny: the shape is whatever the game's `savedLobby` returns
   saved?: any;
+  /**
+   * 2C, the room's published meta (host-set, for example `{ saveBytes }`), or null when the room has
+   * none. Absent only where the shell has no room.
+   */
+  roomMeta?: { saveBytes?: number | null; moved?: boolean } | null;
+  /**
+   * 2C, the editor reports that its draft cannot start a game (a typed value it refused, say):
+   * a reason line while it holds, null once it is fine again. The shell disables Start meanwhile.
+   * Report null when the editor unmounts, or Start stays disabled.
+   */
+  onBlock?(reason: string | null): void;
 }>;
 
 /**

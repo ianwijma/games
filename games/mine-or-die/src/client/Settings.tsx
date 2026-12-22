@@ -5,8 +5,8 @@
  * component draws it when it mounts (unless the owner typed one) and writes it into the config.
  */
 import { useEffect, useId, useRef, useState } from "react";
-import { SEED_MAX } from "../parse";
-import { TUNING } from "../tuning";
+import { SEED_MAX, validSide } from "../parse";
+import { TUNING, WORLD } from "../tuning";
 import type { Character, Config, Difficulty, OrePlenty } from "../types";
 import { LobbyCharacters, type LobbySeat } from "./LobbyCharacters";
 
@@ -36,16 +36,66 @@ export function parseSeed(text: string): number | null {
   return n <= SEED_MAX ? n : null;
 }
 
+/** The map sizes the lobby offers by name (2C, "Map sizes"); anything else is "Custom". */
+export const SIZE_PRESETS: readonly { side: number; label: string }[] = [
+  { side: 128, label: "Small" },
+  { side: 192, label: "Medium" },
+  { side: 256, label: "Large" },
+];
+
+/** What the custom size field says when its value is refused. */
+export const SIDE_HELP = "A multiple of 16, from 64 to 65,536.";
+
+/**
+ * A typed map side: digits only, then the game's own `validSide` (a multiple of 16 from 64 to 65,536).
+ * Null for anything else: 63, 65, 65,552, 1,000,000, 1,024.5, "NaN", an empty field.
+ */
+export function parseSide(text: string): number | null {
+  const t = text.trim();
+  if (!/^\d{1,7}$/.test(t)) return null;
+  const n = Number(t);
+  return validSide(n) ? n : null;
+}
+
+/** A save larger than this makes the lobby hint that a desktop owner runs better (d72). */
+export const DESKTOP_HINT_BYTES = 2 * 1024 * 1024;
+
+/** True when the owner is on a phone and the save is larger than `DESKTOP_HINT_BYTES`. */
+export function wantsDesktopHint(saveBytes: unknown, phone: boolean): boolean {
+  return (
+    phone &&
+    typeof saveBytes === "number" &&
+    Number.isFinite(saveBytes) &&
+    saveBytes > DESKTOP_HINT_BYTES
+  );
+}
+
+/** A phone: a touch screen whose shorter side is 600 px or less. A tablet or a laptop is not. */
+export function onPhone(): boolean {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") return false;
+  const shorter = Math.min(window.screen?.width ?? 0, window.screen?.height ?? 0);
+  return window.matchMedia("(pointer: coarse)").matches && shorter > 0 && shorter <= 600;
+}
+
 export function Settings({
   config,
   onChange,
   disabled,
   seats,
   saved,
+  roomMeta,
+  onBlock,
 }: {
   config: Config;
   onChange(config: Config): void;
   disabled: boolean;
+  /**
+   * The room's published meta (`{ saveBytes }`, 2B), from the shell: the desktop hint (d72) reads
+   * it. Absent: no hint.
+   */
+  roomMeta?: { saveBytes?: number | null } | null;
+  /** The shell's "this draft cannot start" channel: Start stays disabled while a reason is given. */
+  onBlock?(reason: string | null): void;
   /** The lobby's seats, when the shell knows them (a Continue room, 2B). */
   seats?: readonly LobbySeat[];
   /** The characters of the saved world a Continue room starts from (`charactersOfSave`). */
@@ -76,8 +126,88 @@ export function Settings({
 
   const set = (patch: Partial<Config>) => onChange({ ...config, ...patch });
 
+  // The map size: a named preset, or "Custom" with a number field (2C, "Size field"). A typed value
+  // reaches the config only when `validSide` takes it, so a refused one never gets to Start.
+  const side = config.side ?? WORLD.defaultSide;
+  const [custom, setCustom] = useState(() => !SIZE_PRESETS.some((p) => p.side === side));
+  const isCustom = custom || !SIZE_PRESETS.some((p) => p.side === side);
+  const [sideDraft, setSideDraft] = useState<string | null>(null);
+  const sideShown = sideDraft ?? String(side);
+  const sideBad = sideDraft !== null && parseSide(sideDraft) === null;
+
+  // A refused custom size blocks Start (its reason is the line shown under the field). Cleared when
+  // the field is fine again, and when this editor goes away.
+  const blockRef = useRef(onBlock);
+  blockRef.current = onBlock;
+  const block = sideBad && isCustom ? SIDE_HELP : null;
+  useEffect(() => {
+    blockRef.current?.(block);
+  }, [block]);
+  useEffect(() => () => blockRef.current?.(null), []);
+
+  const [phone, setPhone] = useState(false);
+  useEffect(() => setPhone(onPhone()), []);
+  const hint = !disabled && wantsDesktopHint(roomMeta?.saveBytes, phone);
+
   return (
     <div className="stack">
+      <div>
+        <label htmlFor={`${id}-size`}>Map size</label>
+        <select
+          id={`${id}-size`}
+          disabled={disabled}
+          value={isCustom ? "custom" : String(side)}
+          onChange={(e) => {
+            if (e.target.value === "custom") {
+              setCustom(true);
+              return;
+            }
+            setCustom(false);
+            setSideDraft(null);
+            set({ side: Number(e.target.value) });
+          }}
+        >
+          {SIZE_PRESETS.map((p) => (
+            <option key={p.side} value={p.side}>
+              {p.label} · {p.side}
+            </option>
+          ))}
+          <option value="custom">Custom</option>
+        </select>
+        {isCustom && (
+          <>
+            <label htmlFor={`${id}-side`}>Custom size, tiles a side</label>
+            <input
+              id={`${id}-side`}
+              type="number"
+              inputMode="numeric"
+              min={WORLD.minSide}
+              max={WORLD.maxSide}
+              step={WORLD.sideStep}
+              autoComplete="off"
+              readOnly={disabled}
+              value={sideShown}
+              aria-invalid={sideBad || undefined}
+              aria-describedby={sideBad ? `${id}-side-help` : undefined}
+              onChange={(e) => {
+                const text = e.target.value;
+                setSideDraft(text);
+                const n = parseSide(text);
+                if (n !== null) set({ side: n });
+              }}
+            />
+            {sideBad && (
+              <p id={`${id}-side-help`} className="muted" role="alert">
+                {SIDE_HELP}
+              </p>
+            )}
+          </>
+        )}
+        {hint && (
+          <p className="muted">A desktop owner runs a world this big better than a phone.</p>
+        )}
+      </div>
+
       <div>
         <label htmlFor={`${id}-seed`}>World seed</label>
         <div className="row">

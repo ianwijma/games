@@ -28,7 +28,8 @@ export interface ChunkRec {
 /** The newest report's delivery to one seat (2C, "Delivery per seat"). */
 export interface NewestState {
   id: number;
-  state: "want" | "sending" | "done";
+  /** "skipped": no push owed (a joiner in the day, a mid-day load); `openReport` still serves it. */
+  state: "want" | "sending" | "done" | "skipped";
 }
 
 /** An earlier report asked for (2C, "Opening an earlier report"). */

@@ -1582,6 +1582,111 @@ body:has(.mod-menu-joins) .join-banner {
   flex: 1 1 0;
 }
 
+/*
+ * 2C, d124: the minimap, top right under the HUD row (screen-corners.webp, "After"): the menu button
+ * stays in the HUD row above it and the chat is bottom right, so the three never share a spot. 96 px
+ * of map inside a 2 px edge, all one tap target. Below the menu (z-index 14) and the HUD.
+ */
+.mod-minimap {
+  --mod-minimap: 96px;
+  position: absolute;
+  z-index: 11;
+  top: calc(max(8px, env(safe-area-inset-top, 0px)) + 70px);
+  right: max(8px, env(safe-area-inset-right, 0px));
+  box-sizing: border-box;
+  width: calc(var(--mod-minimap) + 4px);
+  height: calc(var(--mod-minimap) + 4px);
+  padding: 0;
+  display: block;
+  overflow: hidden;
+  border: 2px solid var(--mod-plate-edge);
+  border-radius: 8px;
+  background: rgb(35 37 43 / 0.94);
+  cursor: pointer;
+}
+
+.mod-minimap canvas {
+  display: block;
+  width: var(--mod-minimap);
+  height: var(--mod-minimap);
+}
+
+/* Before the grid arrives: a quiet dashed box, nothing to tap (a dashed edge is not only colour). */
+.mod-minimap[data-state="waiting"] {
+  display: grid;
+  place-items: center;
+  border-style: dashed;
+  background: rgb(35 37 43 / 0.55);
+  color: var(--mod-ink);
+  font-size: 14px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  opacity: 0.72;
+  cursor: default;
+  pointer-events: none;
+}
+
+/* The full-screen overview: the whole map edge to edge, a close button top right, zoom bottom right. */
+.mod-overview {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  background: #17181c;
+  color: var(--mod-ink);
+  overscroll-behavior: contain;
+}
+
+.mod-overview-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+  cursor: grab;
+}
+
+.mod-overview-canvas:active {
+  cursor: grabbing;
+}
+
+.mod-overview-close {
+  position: absolute;
+  top: max(8px, env(safe-area-inset-top, 0px));
+  right: max(8px, env(safe-area-inset-right, 0px));
+}
+
+.mod-overview-zoom {
+  position: absolute;
+  right: max(8px, env(safe-area-inset-right, 0px));
+  bottom: max(8px, env(safe-area-inset-bottom, 0px));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mod-overview-note {
+  position: absolute;
+  left: max(8px, env(safe-area-inset-left, 0px));
+  bottom: max(8px, env(safe-area-inset-bottom, 0px));
+  max-width: calc(100% - 80px - env(safe-area-inset-left, 0px));
+  margin: 0;
+  padding: 4px 10px;
+  border: 2px solid var(--mod-plate-edge);
+  border-radius: 8px;
+  background: rgb(35 37 43 / 0.94);
+  font-size: 14px;
+  line-height: 20px;
+  pointer-events: none;
+}
+
 /* The menu's "Waiting to join" heading looks like the other sections' (the core draws an h2). */
 .mod-menu-joins .join-section h2 {
   margin: 12px 0 6px;

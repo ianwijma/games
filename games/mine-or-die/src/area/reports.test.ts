@@ -88,6 +88,13 @@ describe("the newest report", () => {
     nextDay(rig);
     const late = link(rig, 2);
     expect(reportKinds(late.step())).toEqual([]);
+    expect(seatAreaOf(rig.world, late.id).newest).toEqual({ id: 1, state: "skipped" });
+    // The joiner opens the newest report like an earlier one: one transfer, then done.
+    wantReport(late.cache, 1);
+    rig.act(2, { type: "openReport", id: 1 });
+    expect(reportKinds(late.step())).toEqual([1]);
+    expect(reportsOf(late.cache).opened?.id).toBe(1);
+    expect(reportKinds(late.step())).toEqual([]);
     endTheDay(rig);
     expect(reportKinds(late.step())).toEqual([2]);
     const shift = link(rig, 1);
@@ -132,7 +139,12 @@ describe("opening an earlier report", () => {
       expect(() => ask(rig, 1, id), String(id)).toThrow("That report is not kept.");
     }
     expect(() => parseAction({ type: "openReport", id: "2" })).toThrow("That report is not kept.");
-    // The newest comes by the push; asking for it changes nothing.
+    // In the day the newest is not pushed: it is asked for like an earlier one.
+    ask(rig, 1, 3);
+    expect(seatAreaOf(rig.world, rig.ids[1] as string).open).toEqual({ id: 3, state: "asked" });
+    ask(rig, 1, null);
+    // Once the seat had the push (acked), asking for it again changes nothing.
+    seatAreaOf(rig.world, rig.ids[1] as string).newest = { id: 3, state: "done" };
     ask(rig, 1, 3);
     expect(seatAreaOf(rig.world, rig.ids[1] as string).open).toBeNull();
     // Retried: one request.
@@ -184,6 +196,7 @@ describe("opening an earlier report", () => {
     const s = seatAreaOf(rig.world, l.id);
     // Pieces on the way, then the link drops: the stream resets before any ack.
     s.open = { id: 2, state: "sending" };
+    s.newest = { id: 4, state: "done" };
     s.next = 3;
     l.reconnect();
     expect(s.open).toEqual({ id: 3, state: "asked" });

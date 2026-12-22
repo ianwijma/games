@@ -91,6 +91,8 @@ import {
 } from "./client/Hud";
 import { JoinBanner, type JoinControls } from "./client/Join";
 import { keyMove, MOVE_KEYS, typing } from "./client/keys";
+import { Minimap, Overview } from "./client/Minimap";
+import { emptyLive, type MinimapLive, viewCorners } from "./client/mapview";
 import { type Mine, mineChanged, mineOf, readMine, readPlayers } from "./client/model";
 import { OpenedInventory } from "./client/OpenedInventory";
 import { PlayersSheet } from "./client/Players";
@@ -379,6 +381,11 @@ export function Board(props: BoardProps) {
   }, []);
   const [menuOpen, setMenuOpen] = useState(false);
   const [slip, setSlip] = useState(false);
+  // The full-screen overview (2C, d124) and what the minimap draws: written by the render loop.
+  const [overviewOpen, setOverviewOpen] = useState(false);
+  const liveRef = useRef<MinimapLive>(emptyLive());
+  const openOverview = useCallback(() => setOverviewOpen(true), []);
+  const closeOverview = useCallback(() => setOverviewOpen(false), []);
   const lastDay = useRef<number | null>(null);
 
   // Each day's start shows the price slip for 5 s; a reload in the middle of a day shows nothing.
@@ -626,6 +633,7 @@ export function Board(props: BoardProps) {
     if (phase !== "day") {
       setWorldOpen(false);
       setPlayersOpen(false);
+      setOverviewOpen(false);
       setOptions(null);
     }
   }, [phase]);
@@ -704,11 +712,17 @@ export function Board(props: BoardProps) {
   // The chat button sits where the open sheet goes: hide the shell's chat while it is open (d168).
   // Only while the sheet really renders (it needs your inventory). The menu hides it the same way.
   const sheetShown = ui.open && mine !== null;
-  overlayRef.current = menuOpen || worldOpen || playersOpen || options !== null;
+  overlayRef.current = menuOpen || worldOpen || playersOpen || overviewOpen || options !== null;
   // Between days the day-end sequence owns the screen (its report mounts the chat inline): the
   // floating button would sit over the player list. The options menu can open anywhere.
   useHideChat(
-    sheetShown || menuOpen || worldOpen || playersOpen || phase !== "day" || options !== null,
+    sheetShown ||
+      menuOpen ||
+      worldOpen ||
+      playersOpen ||
+      overviewOpen ||
+      phase !== "day" ||
+      options !== null,
   );
   // Opening the sheet closes the on-screen keyboard.
   useBlurOnOpen(sheetShown);
@@ -1129,6 +1143,17 @@ export function Board(props: BoardProps) {
       cam.zoom = clampZoom(cam.zoom, minZoom()); // the cheat turned off: back inside the normal range
       lastView = { x: cam.x, y: cam.y, zoom: cam.zoom, w: size.w, h: size.h };
 
+      // The minimap and the overview redraw from this (2C, d124): the players and the view's corners.
+      const live = liveRef.current;
+      live.side = head.settings.side;
+      live.players = scene.map((s) => ({
+        x: s.x,
+        y: s.y,
+        colour: s.colour,
+        me: s.seat === seat,
+      }));
+      live.view = viewCorners(lastView);
+
       // The ghost of the building in hand, and the belts of a line still waiting for a verdict.
       const inv = mineRef.current?.inv ?? [];
       const heldSlot = uiRef.current.open ? null : uiRef.current.held;
@@ -1362,6 +1387,9 @@ export function Board(props: BoardProps) {
         <div ref={knobRef} className="mod-knob" />
       </div>
       {dayOn && hud && <Hud hud={hud} menuOpen={menuOpen} onMenu={toggleMenu} />}
+      {/* Top right, under the HUD row (d124); a tap opens the whole-map overview. */}
+      {dayOn && hud && !menuOpen && <Minimap cache={cache} live={liveRef} onOpen={openOverview} />}
+      {dayOn && overviewOpen && <Overview cache={cache} live={liveRef} onClose={closeOverview} />}
       {dayOn && menuOpen && state && hud && (
         <Menu
           game={picture ?? pictureOf(state)}

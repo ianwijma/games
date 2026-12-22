@@ -78,8 +78,13 @@ export function openReport(head: Head, seat: SeatArea, id: number | null): void 
     return;
   }
   if (!keptReport(head, id)) throw new GameError(M.reportNotKept);
-  // The newest comes by the push; asking for it again changes nothing.
-  if (id === head.reportId) return;
+  // The newest comes by the push while the seat is owed or has had it; asking again changes
+  // nothing. A seat that is not owed it (joined or loaded mid-day) asks like for an earlier one.
+  if (id === head.reportId) {
+    const n = seat.newest;
+    const notOwed = n?.id === id ? n.state === "skipped" : head.phase === "day";
+    if (!notOwed) return;
+  }
   const open = seat.open;
   if (!open) {
     seat.open = { id, state: "asked" };
@@ -113,7 +118,7 @@ export function noteDayEnd(head: Head, seat: SeatArea): void {
   if (seat.newest && seat.newest.id >= head.reportId) return;
   if (seat.newest === null && head.phase === "day") {
     // A joiner did not play that day: nothing to send.
-    seat.newest = { id: head.reportId, state: "done" };
+    seat.newest = { id: head.reportId, state: "skipped" };
     return;
   }
   seat.newest = { id: head.reportId, state: "want" };
@@ -133,7 +138,9 @@ export function reportsAcked(seat: SeatArea, ids: readonly number[]): void {
 
 /** The stream restarted: pieces in flight may be lost, so every report starts from piece 0. */
 export function reportsReset(seat: SeatArea): void {
-  if (seat.newest && seat.newest.state !== "want") seat.newest.state = "want";
+  if (seat.newest && seat.newest.state !== "want" && seat.newest.state !== "skipped") {
+    seat.newest.state = "want";
+  }
   if (seat.open?.state === "sending") {
     // A waiting request goes first; the guest asks again for the one still on its screen.
     const id = seat.next ?? seat.open.id;
