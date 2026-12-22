@@ -73,6 +73,7 @@ export function useSounds(
     | undefined,
   me: string | null,
   serverNow: () => number,
+  round: "playing" | "ended",
 ): Sounds {
   const [on] = useSound();
   const engine = useRef<Engine | null>(null);
@@ -156,6 +157,18 @@ export function useSounds(
       if (on && hasBeenActive()) e.player.tap();
     });
   }, [on]);
+
+  // The end of the round: the shell's phase goes from "playing" to "ended" while the board is up.
+  // Not read from the frames: the ended copy arrives as a restored full game (or none), and the
+  // director keeps quiet about those. A board that comes up already ended is a page opened on the
+  // results, not an ending.
+  const prevRound = useRef(round);
+  useEffect(() => {
+    const was = prevRound.current;
+    prevRound.current = round;
+    if (was !== "playing" || round !== "ended" || !onRef.current || isHidden()) return;
+    safely(() => engine.current?.player.play("gameOver", 1, 0, true));
+  }, [round]);
 
   // The room's chat: a new last line from someone else sounds, history does not.
   useEffect(() => {

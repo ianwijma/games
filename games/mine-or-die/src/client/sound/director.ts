@@ -64,8 +64,6 @@ export interface FrameFacts {
   restored: boolean;
   /** The page's copy of the round's head. */
   head: Head;
-  /** The round's phase (`props.phase`): "ended" when the round is over. */
-  round: string;
   /** The newest snapshot and when it arrived (`frame.latest`), or null before the first. */
   latest: Pick<ReceivedSnapshot<Snapshot>, "at" | "snapshot"> | null;
   /** The events since the last frame (`frame.events`). */
@@ -211,7 +209,6 @@ export function createDirector(): Director {
   let hardUntil = 0;
   let lastSnapAt = -1;
   let prevPhase: Head["phase"] | null = null;
-  let prevRound: string | null = null;
   let prevSlip = false;
   let prevOpen = 0;
   let prevWaiting = false;
@@ -324,11 +321,6 @@ export function createDirector(): Director {
       }
     }
     prevPhase = phase;
-    if (prevRound !== null && f.round !== prevRound && f.round === "ended" && stateOn) {
-      plain("gameOver");
-    }
-    prevRound = f.round;
-
     if (f.slip && !prevSlip && started && !f.restored && stateOn) {
       if (now - newDayAt < NEW_DAY_RECENT_MS) pricesAt = now + PRICES_AFTER_NEW_DAY_MS;
       else plain("prices");
@@ -433,7 +425,9 @@ export function createDirector(): Director {
 
     // -- digging: the strike that is drawn --------------------------------------------------------
     const tick = Math.floor(now / SWING_FRAME_MS);
-    if (prevTick >= 0 && tick !== prevTick && !quiet) {
+    // Only while the day runs and the factory with it: the snapshot's row still says "working"
+    // under the report screen.
+    if (prevTick >= 0 && tick !== prevTick && !quiet && head.phase === "day" && f.rate > 0) {
       let strike = false;
       for (let t = prevTick + 1; t <= tick && t <= prevTick + 4; t++) {
         if (swingFrame(t * SWING_FRAME_MS) === 2) strike = true;
@@ -635,7 +629,6 @@ export function createDirector(): Director {
       hardUntil = 0;
       lastSnapAt = -1;
       prevPhase = null;
-      prevRound = null;
       prevSlip = false;
       prevOpen = 0;
       prevWaiting = false;

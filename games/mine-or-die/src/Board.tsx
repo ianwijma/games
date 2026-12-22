@@ -286,7 +286,7 @@ export function Board(props: BoardProps) {
   const toolsRef = useRef(testTools);
   toolsRef.current = testTools;
   // Sound: the frame loop and the actions below feed it (`client/sound`); it never throws.
-  const sounds = useSounds(props.chat, props.me, props.serverNow);
+  const sounds = useSounds(props.chat, props.me, props.serverNow, props.phase);
   /** What the frame's sound needs of the screen: how many things are open, and the price slip. */
   const soundRef = useRef({ open: 0, slip: false });
 
@@ -1635,7 +1635,6 @@ export function Board(props: BoardProps) {
         now: frame.now,
         restored: frame.restored,
         head,
-        round: p.phase,
         latest: frame.latest,
         events: frame.events,
         scene,

@@ -89,7 +89,6 @@ function rig(where = { x: 20, y: 20 }): Rig {
     now: 1000,
     restored: false,
     head,
-    round: "playing",
     latest: { at: 1000, snapshot: snap(600) },
     events: [],
     scene: [player(0, where.x, where.y)],
@@ -155,9 +154,6 @@ describe("the game's state", () => {
     r.head.phase = "over";
     expect(r.frame()).toEqual(["dayFailed!"]);
     expect(r.run(500)).toEqual([]);
-    r.f.round = "ended";
-    expect(r.frame()).toEqual(["gameOver!"]);
-    expect(r.run(500)).toEqual([]);
   });
 
   it("the price slip sounds when it opens, 0.6 s later after a new day", () => {
@@ -188,7 +184,6 @@ describe("the game's state", () => {
     // A restored copy in another phase.
     r.head.phase = "day";
     r.f.restored = true;
-    r.f.round = "ended";
     expect(r.frame()).toEqual([]);
     expect(r.run(500)).toEqual([]);
   });
@@ -457,6 +452,29 @@ describe("digging", () => {
     const t0 = r.f.now;
     const heard = r.run(2000, 300);
     expect(heard.filter((n) => n === "mineHit!")).toHaveLength(strikes(t0, r.f.now));
+  });
+
+  it("no strike once the day is over or the factory stands, though the row still says working", () => {
+    const r = rig();
+    r.settle();
+    r.f.scene = [
+      player(0, 20, 20, { working: true, job: 1 }),
+      player(1, 24, 20, { working: true, job: 2 }),
+    ];
+    expect(r.run(1000).filter((n) => n.includes("Hit"))).not.toEqual([]);
+    // The report screen: the head is "shift" or "over".
+    for (const phase of ["shift", "over"] as const) {
+      r.head.phase = phase;
+      r.run(300);
+      expect(r.run(2000).filter((n) => n.includes("Hit"))).toEqual([]);
+      r.head.phase = "day";
+      r.run(300);
+    }
+    // Waiting for a let-in or paused: the rate is 0.
+    r.f.rate = 0;
+    expect(r.run(2000).filter((n) => n.includes("Hit"))).toEqual([]);
+    r.f.rate = 1;
+    expect(r.run(1000).filter((n) => n.includes("Hit"))).not.toEqual([]);
   });
 });
 

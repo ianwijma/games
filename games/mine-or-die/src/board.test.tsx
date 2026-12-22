@@ -4095,7 +4095,6 @@ describe("Board: sound (step 4)", () => {
     expect(frame).toHaveBeenCalledTimes(3);
     expect(facts()).toMatchObject({
       seat: 0,
-      round: "playing",
       restored: false,
       open: 0,
       rate: 1,
@@ -4113,11 +4112,27 @@ describe("Board: sound (step 4)", () => {
     expect(f.drawn).not.toBeNull();
   });
 
-  it("the round's end and a movement key reach the frame", () => {
-    const m = mount(1, { phase: "ended" });
+  it("the round's phase goes to the hook, not through the frames: the end is heard from the shell", () => {
+    const options: { phase: "playing" | "ended" } = { phase: "playing" };
+    const m = mount(1, options);
+    const last = (): unknown => (sound.args[sound.args.length - 1] as unknown[])[3];
+    expect(last()).toBe("playing");
+    expect(facts()).not.toHaveProperty("round");
+    // The round ends while the board is up.
+    options.phase = "ended";
+    m.refresh();
     m.pump();
-    expect(facts().round).toBe("ended");
+    expect(last()).toBe("ended");
+    expect(facts()).not.toHaveProperty("round");
     act(() => root.render(null));
+    // A board that comes up on the results is told "ended" from its first render.
+    sound.args.length = 0;
+    mount(1, { phase: "ended" });
+    expect((sound.args[0] as unknown[])[3]).toBe("ended");
+    act(() => root.render(null));
+  });
+
+  it("a movement key reaches the frame", () => {
     const walker = mount(1);
     key("KeyD");
     walker.pump();

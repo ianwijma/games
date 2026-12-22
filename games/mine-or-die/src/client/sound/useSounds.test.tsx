@@ -63,23 +63,26 @@ let sounds: Sounds;
 
 type Chat = Parameters<typeof useSounds>[0];
 
-function Probe({ chat }: { chat?: Chat }) {
-  sounds = useSounds(chat, "me", () => 1000);
+type Round = "playing" | "ended";
+
+function Probe({ chat, round }: { chat?: Chat; round: Round }) {
+  sounds = useSounds(chat, "me", () => 1000, round);
   return null;
 }
 
-const mount = (chat?: Chat, strict = false) =>
+const mount = (chat?: Chat, strict = false, round: Round = "playing") =>
   act(() =>
     root.render(
       strict ? (
         <StrictMode>
-          <Probe chat={chat} />
+          <Probe chat={chat} round={round} />
         </StrictMode>
       ) : (
-        <Probe chat={chat} />
+        <Probe chat={chat} round={round} />
       ),
     ),
   );
+const setRound = (round: Round) => act(() => root.render(<Probe round={round} />));
 const live = () => fake.players[fake.players.length - 1] as (typeof fake.players)[number];
 const director = () => fake.directors[fake.directors.length - 1] as (typeof fake.directors)[number];
 const facts = { now: 5 } as unknown as FrameFacts;
@@ -202,6 +205,59 @@ describe("useSounds", () => {
     act(() => soundStore.set(false));
     expect(live().music).toHaveBeenCalledWith(null);
     expect(live().loops).toHaveBeenCalledWith([]);
+  });
+
+  describe("the end of the round", () => {
+    const heardOver = () => live().play.mock.calls.filter((c) => c[0] === "gameOver");
+
+    it("plays gameOver once, at your feet, when the phase turns ended while mounted", () => {
+      mount();
+      live().play.mockClear();
+      setRound("ended");
+      expect(heardOver()).toEqual([["gameOver", 1, 0, true]]);
+      // The frames afterwards (restored or not, with or without a game) do not make it again.
+      sounds.frame(facts);
+      setRound("ended");
+      expect(heardOver()).toHaveLength(1);
+    });
+
+    it("strict mode: once", () => {
+      mount(undefined, true);
+      live().play.mockClear();
+      act(() =>
+        root.render(
+          <StrictMode>
+            <Probe round="ended" />
+          </StrictMode>,
+        ),
+      );
+      expect(heardOver()).toHaveLength(1);
+    });
+
+    it("not when the board comes up already ended", () => {
+      mount(undefined, false, "ended");
+      expect(heardOver()).toEqual([]);
+      setRound("ended");
+      expect(heardOver()).toEqual([]);
+    });
+
+    it("not with the switch off, and not on a hidden page", () => {
+      mount();
+      act(() => soundStore.set(false));
+      live().play.mockClear();
+      setRound("ended");
+      expect(heardOver()).toEqual([]);
+      act(() => soundStore.set(true));
+
+      act(() => root.unmount());
+      root = createRoot(host);
+      mount();
+      live().play.mockClear();
+      vi.spyOn(document, "visibilityState", "get").mockImplementation(() => "hidden");
+      setRound("ended");
+      expect(heardOver()).toEqual([]);
+      vi.restoreAllMocks();
+    });
   });
 
   it("a failing director is a silent frame, never an error in the board", () => {

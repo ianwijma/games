@@ -28,6 +28,8 @@ const STEP = 50;
 const SETTLE_MS = 6000;
 /** Every sound the mixer let through since the last test cleared it (the last test compares). */
 const HEARD = new Set<string>();
+/** The sound the hook plays itself at the round's end, not the director. */
+const HOOK_SOUND = "gameOver";
 
 /**
  * Every session test, kept to be run again by the last one: that test fills `HEARD` itself, so it
@@ -87,7 +89,6 @@ function makePage(r: Table, seat: number) {
         now: fr.now,
         restored: fr.restored,
         head,
-        round: session.getSnapshot().phase === "ended" ? "ended" : "playing",
         latest: fr.latest,
         events: fr.events,
         scene,
@@ -525,7 +526,7 @@ describe("a page that catches up is silent", () => {
 });
 
 describe("the rest of the sounds, over the session", () => {
-  it("the day: passed, new, failed, and the end of the round, once on every page", async () => {
+  it("the day: passed, new, failed, and the round's end (the page's sound, not the director's)", async () => {
     const w = await boot();
     await w.settle();
     const state = ["dayPassed", "dayFailed", "newDay", "gameOver", "prices"];
@@ -551,7 +552,12 @@ describe("the rest of the sounds, over the session", () => {
     w.clear();
     expect((await w.act(0, { type: "finish" })).outcome).toBe("accepted");
     await w.run(1500);
-    for (const p of w.pages) expect(only(p.raw, ...state)).toEqual(["gameOver!"]);
+    // The end of the round is the page's, not the director's: the room's phase "ended" makes no
+    // sound here, however the frames look.
+    for (const p of w.pages) {
+      expect(p.session.getSnapshot().phase).toBe("ended");
+      expect(only(p.raw, ...state)).toEqual([]);
+    }
   }, 120_000);
 
   it("people: a line of chat, someone sits down, someone leaves", async () => {
@@ -704,7 +710,9 @@ describe("the end of the file", () => {
       HEARD.clear();
       expect(SCENARIOS.length).toBeGreaterThan(10);
       for (const scenario of SCENARIOS) await scenario();
-      const names = [...EFFECT_NAMES, ...LOOP_NAMES];
+      // `gameOver` is the one sound that is not the director's: `useSounds` plays it when the shell's
+      // phase turns "ended" (`useSounds.test.tsx` hears it from the hook).
+      const names = [...EFFECT_NAMES, ...LOOP_NAMES].filter((n) => n !== HOOK_SOUND);
       expect(names.filter((n) => !HEARD.has(n))).toEqual([]);
     },
     300_000,
