@@ -1,13 +1,17 @@
 /**
- * Builders of worlds the save tests use and of the checked-in step 2 save under `test/saves/` (2C).
- * The version 15 fixtures of 2B (`d4.json`, `d4-at-limit.json`) are checked-in files: this build
- * writes version 16 saves, so it cannot make them again. The step 2 fixture is made here, printed
- * by `saves.print.test.ts` (`PRINT_SAVE=1`) and stored as `.json` (the spec names `.json.gz`; gzip is
- * the shell's, the fixture is the envelope itself).
+ * Builders of worlds the save tests use and of the checked-in saves under `test/saves/`. The
+ * version 15 fixtures of 2B (`d4.json`, `d4-at-limit.json`) are checked-in files: this build writes
+ * version 18 saves, so it cannot make them again. The step 2 (version 16) and step 3b (version 18)
+ * fixtures are made here (`buildStep2`, `buildStep3b`), printed by `saves.print.test.ts`
+ * (`PRINT_SAVE=1`) and stored as `.json` (the spec names `.json.gz`; gzip is the shell's, the
+ * fixture is the envelope itself). The step 3 fixture (version 17, 3A) is a checked-in file that
+ * stays as 3A made it; `buildStep3` still makes the same world. The demo world (`demoRig`) is
+ * printed the same way for the designer's video.
  */
 import { createEnvelope, type GameSaves, type SaveEnvelope, type SaveGame } from "@games/game";
 import type { WorldSave } from "@games/realtime";
 import { dayTicks } from "./day";
+import { plantTree } from "./edit";
 import { game } from "./game";
 import { GENERATOR_VERSION } from "./gen";
 import type { ItemId } from "./items";
@@ -196,9 +200,9 @@ export interface DemoChest {
  *  63   ~  .  #  #  #  .  .  @  v  s  >  B  B  .  .  v  .  .     W wire crafter (Crafter I)
  *  64   ~  ~  #  #  #  .  .  K  K  K  <  B  B  .  M  M  M  .     C crate crafter (Crafter II)
  *  65   .  .  #  #  #  ~  <  K  K  K  <  ~  ~  <  M  M  M  .     M motor crafter (Crafter II)
- *  66   .  .  .  .  .  .  .  K  K  K  .  .  .  .  M  M  M  .     K the kit crafter (Crafter III)
+ *  66   .  .  .  .  .  .  t  K  K  K  .  .  .  .  M  M  M  .     K the kit crafter (Crafter III)
  *  67   .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  ^  .  .     X an extra Crafter III, for the walk
- *  68   .  .  .  .  .  .  .  .  .  .  .  .  .  .  W  W  W  .     I iron plates, U copper plates, B bricks
+ *  68   .  .  .  .  .  .  .  T  .  .  .  .  .  .  W  W  W  .     I iron plates, U copper plates, B bricks
  *  69   .  .  .  .  .  .  .  .  .  c  >  U  U  >  W  W  W  .     (smelters)
  *  70   .  a  >  X  X  X  .  .  .  .  .  U  U  .  W  W  W  .     @        Ola's spot (68.5, 63.5); Gus stands at (65.5, 66.5)
  *  71   .  b  >  X  X  X  .  .  .  .  .  .  .  .  .  .  .  .
@@ -232,6 +236,13 @@ export interface DemoChest {
  *    chests a and b (crates, motors, bricks) feed it by two arms, an arm puts its kits in chest z.
  *
  * Smelters hold coal (the iron one also gets it from the belt); nothing is lit or fed by hand.
+ *
+ * 3B, planted after the warm-up so the chain's state stays as it was (`DEMO_TREES`):
+ *  - t (67, 66) a young leafy tree early in stage one, T (68, 68) a young conifer early in stage
+ *    two (the kind is the tile's: `H(x, y, 10) > 0.35` is a conifer). Both are on the screen of
+ *    a phone from Ola's spot and shut nobody in.
+ *  - Row 67 from x 67 to 75 is open ground, the room to plant in for the video.
+ *  - Ola carries an axe, a pickaxe and 5 saplings; Gus an axe and 3 saplings.
  */
 export const DEMO_MACHINES: readonly DemoMachine[] = [
   { name: "iron", kind: "smelter", x: 72, y: 60, recipe: "iron-plate", in: [20], f: 20, out: 16 },
@@ -365,6 +376,15 @@ export const DEMO_SPOTS: readonly (readonly [number, number])[] = [
 ];
 
 /**
+ * The two young trees of the demo world (3B): where they stand and how many ticks of play they
+ * have left. Stage one lasts from `GROW_TICKS` down to half of it, stage two from there to 0.
+ */
+export const DEMO_TREES: readonly { x: number; y: number; grow: number }[] = [
+  { x: 67, y: 66, grow: GROW_TICKS - 120 }, // leafy, stage one, 4 seconds old
+  { x: 68, y: 68, grow: GROW_TICKS / 2 - 120 }, // conifer, stage two, 4 seconds in
+];
+
+/**
  * The demo world: a 30 minute day, half over, with the chain of `DEMO_MACHINES` built and warmed up
  * until every machine has crafted and all four kinds (smelter, Crafter I, II and III) are in the
  * middle of a craft. Nobody builds or feeds anything by hand: arms do it all.
@@ -425,6 +445,13 @@ export function demoRig(): Rig {
           slots[j] = { item, n };
         });
       }
+      // 3B: tools and saplings in the hotbars, and the two young trees, after the warm-up.
+      rig.give(0, "axe", 1);
+      rig.give(0, "pickaxe", 1);
+      rig.give(0, "sapling", 5);
+      rig.give(1, "axe", 1);
+      rig.give(1, "sapling", 3);
+      for (const t of DEMO_TREES) plantTree(rig.world, t.x, t.y, t.grow);
       return rig;
     }
   }

@@ -38,6 +38,8 @@
 import { loadSave } from "@games/game";
 import type { WorldSave } from "@games/realtime";
 import { describe, expect, it } from "vitest";
+import { H } from "./art/draw";
+import { bodiesOf } from "./build";
 import { toScreen, ZOOM_DEFAULT } from "./client/geometry";
 import { cornerRects, overlaps } from "./client/layout";
 import { dayTicks } from "./day";
@@ -46,6 +48,7 @@ import { GROUND } from "./gen";
 import { KINDS, sideTile, tilesOf } from "./kinds";
 import { labels } from "./labels";
 import { machineStatus } from "./machine";
+import { plantProblem } from "./plant";
 import {
   buildDemo,
   DEMO_ARMS,
@@ -53,11 +56,13 @@ import {
   DEMO_ROUTE,
   DEMO_SPOTS,
   DEMO_SUPPLY,
+  DEMO_TREES,
   saveGame,
 } from "./saves.fixtures";
 import { type Rig, rigFrom } from "./testing";
+import { GROW_TICKS, TUNING } from "./tuning";
 import type { Building, BuildingKind, Head } from "./types";
-import { buildingAt, tileAt } from "./world";
+import { buildingAt, closedPocket, locate, tileAt } from "./world";
 import { invOf } from "./worldstate";
 
 /** Ticks of 3 simulated minutes. */
@@ -81,6 +86,8 @@ const TOP_BAR = 70;
 const WINDOW_TILES = 4;
 
 const FOUR: BuildingKind[] = ["smelter", "crafter-1", "crafter-2", "crafter-3"];
+/** All the two players carry in the demo world (3B). */
+const TOOLS_AND_SAPLINGS: string[] = ["axe", "pickaxe", "sapling"];
 
 /** The save as the designer's script reads it (printed text, parsed again), through `loadSave`. */
 function load(): Rig {
@@ -231,7 +238,7 @@ const ran = (): Run => {
 };
 
 describe("the demo world, as loaded", () => {
-  it("is a 30 minute day, half over, fixed prices, with Ola and Gus near the pit and empty hands", () => {
+  it("is a 30 minute day, half over, fixed prices, with Ola and Gus near the pit carrying only tools and saplings", () => {
     const rig = load();
     const head = rig.head;
     expect(head.phase).toBe("day");
@@ -249,11 +256,85 @@ describe("the demo world, as loaded", () => {
       // near the pit (its middle is 64.5, 64.5), and not inside a building
       expect(Math.hypot((p?.x ?? 0) - 64.5, (p?.y ?? 0) - 64.5)).toBeLessThan(8);
       expect(buildingAt(rig.world, Math.floor(p?.x ?? 0), Math.floor(p?.y ?? 0))).toBeUndefined();
-      // empty hands: nothing in the inventory, so no building ghost shows
-      expect(invOf(rig.world, id).every((slot) => slot === null)).toBe(true);
+      // only tools and saplings in the inventory, so no building ghost shows
+      expect(
+        invOf(rig.world, id).every(
+          (slot) => slot === null || TOOLS_AND_SAPLINGS.includes(slot.item),
+        ),
+      ).toBe(true);
       expect(p?.job).toBeNull();
       expect(p?.ghost).toBeUndefined();
     });
+  });
+
+  it("gives Ola an axe, a pickaxe and 5 saplings with free slots left, and Gus an axe and 3 saplings", () => {
+    const rig = load();
+    const carried = (seat: number): Record<string, number> => {
+      const inv = invOf(rig.world, rig.ids[seat] as string);
+      const items: Record<string, number> = {};
+      for (const s of inv) if (s) items[s.item] = (items[s.item] ?? 0) + s.n;
+      expect(inv.some((s) => s === null)).toBe(true);
+      expect(
+        inv.filter((s) => s?.item === "axe" || s?.item === "pickaxe").every((s) => s?.n === 1),
+      ).toBe(true);
+      return items;
+    };
+    expect(carried(0)).toEqual({ axe: 1, pickaxe: 1, sapling: 5 });
+    expect(carried(1)).toEqual({ axe: 1, sapling: 3 });
+  });
+
+  it("has two young trees on open ground on the phone's screen: a leafy one early in stage one, a conifer early in stage two", () => {
+    const rig = load();
+    const [x, y] = DEMO_SPOTS[0] ?? [0, 0];
+    const view = { x, y, zoom: ZOOM_DEFAULT, w: 844, h: 390 };
+    const corners = cornerRects(view.w, view.h);
+    const minimap = { x: view.w - 8 - 100, y: 70, w: 100, h: 100 };
+    const [leafy, conifer] = DEMO_TREES;
+    const stages = DEMO_TREES.map((t) => {
+      const tile = tileAt(rig.world, t.x, t.y);
+      const p = toScreen(view, t.x + 0.5, t.y + 0.5);
+      // clear of the top bar, the minimap and the hotbar, with the tree's height above its foot
+      const box = { x: p.x - 26, y: p.y - 60, w: 52, h: 73 };
+      expect(box.x, `${t.x},${t.y}`).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.w).toBeLessThanOrEqual(view.w);
+      expect(box.y).toBeGreaterThanOrEqual(TOP_BAR);
+      expect(box.y + box.h).toBeLessThanOrEqual(corners.hotbar.y);
+      expect(overlaps(box, minimap)).toBe(false);
+      expect(tile.tree).toBe(false);
+      return { stage: tile.young, conifer: H(t.x, t.y, 10) > 0.35 };
+    });
+    expect(stages).toEqual([
+      { stage: 1, conifer: false },
+      { stage: 2, conifer: true },
+    ]);
+    // early in each stage: stage one has more than 95% of its time left, stage two more than 90% of half
+    expect((leafy?.grow ?? 0) / GROW_TICKS).toBeGreaterThan(0.95);
+    expect((conifer?.grow ?? 0) / (GROW_TICKS / 2)).toBeGreaterThan(0.9);
+    for (const t of DEMO_TREES) {
+      const { key, index } = locate(t.x, t.y);
+      expect(rig.world.chunks[key]?.trees?.[index]).toBe(2);
+      expect(rig.world.chunks[key]?.grow?.[index]).toBe(t.grow);
+    }
+  });
+
+  it("leaves at least 4 free tiles in a row near Ola to plant on, and shuts nobody in", () => {
+    const rig = load();
+    const [x, y] = DEMO_SPOTS[0] ?? [0, 0];
+    const bodies = bodiesOf(rig.head);
+    const ola = rig.head.players[rig.ids[0] as string] as { x: number; y: number };
+    // the first 4 tiles of row 67 that a sapling of Ola's can go on (the rules, not a guess)
+    const row: number[] = [];
+    for (let tx = 66; tx <= 75; tx++) {
+      if (plantProblem(rig.world, ola, bodies, tx, 67) === null) row.push(tx);
+    }
+    expect(row.length).toBeGreaterThanOrEqual(4);
+    expect(row.slice(0, 4).every((tx, i) => tx === (row[0] as number) + i)).toBe(true);
+    expect(Math.hypot((row[0] as number) + 0.5 - x, 67.5 - y)).toBeLessThan(TUNING.buildReachTiles);
+    // nobody stands in a closed pocket
+    for (const id of rig.ids) {
+      const p = rig.head.players[id] as { x: number; y: number };
+      expect(closedPocket(rig.world, Math.floor(p.x), Math.floor(p.y))).toBeNull();
+    }
   });
 
   it("stands on open ground: no tree, ore or water under or around the chain and the walk", () => {
@@ -458,5 +539,15 @@ describe("the demo world, 3 simulated minutes after the load", () => {
     const iron = stateOf(rig, { x: 72, y: 60 });
     expect(iron.in[0]).toBeGreaterThan(0);
     expect((iron.f ?? 0) + (iron.b ?? 0)).toBeGreaterThan(0);
+  });
+
+  it("grows both young trees up while the chain runs: 5,400 ticks is more than either had left", () => {
+    const { rig } = ran();
+    for (const t of DEMO_TREES) {
+      expect(t.grow).toBeLessThan(TICKS);
+      const tile = tileAt(rig.world, t.x, t.y);
+      expect(tile.tree, `${t.x},${t.y}`).toBe(true);
+      expect(tile.young).toBe(0);
+    }
   });
 });
