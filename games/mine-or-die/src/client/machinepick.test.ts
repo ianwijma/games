@@ -154,10 +154,10 @@ describe("a tap on a machine's tall part", () => {
         const renderer = setup();
         const w = worldWith({ kind: m.kind, x: BX, y: BY, rot });
         const [x, y] = m.tall as [number, number];
+        const [gx, gy] = m.ground as [number, number];
         expect(tap(renderer, w, x, y)).toEqual({ tx: BX, ty: BY, what: "machine" });
         // Without the machine the same tap is the bare tile above its north corner.
-        const bare = tap(setup(), empty(), x, y);
-        expect(bare).toEqual({ tx: BX + m.ground[0], ty: BY + m.ground[1], what: "ground" });
+        expect(tap(setup(), empty(), x, y)).toEqual({ tx: BX + gx, ty: BY + gy, what: "ground" });
         // The list holds the machine's own picture for this rotation, drawn at its box.
         const listed = renderer.pickables().find((p) => p.kind === "machine");
         expect(asked.get(listed?.sprite as object)).toBe(m.asks(rot));
