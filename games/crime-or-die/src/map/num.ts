@@ -67,8 +67,7 @@ export function sin(x: number): number {
   else if (t < -HALF) t = -PI - t;
   const s = t * t;
   return (
-    t *
-    (1 + s * (-1 / 6 + s * (1 / 120 + s * (-1 / 5040 + s * (1 / 362880 - (s * 1) / 39916800)))))
+    t * (1 + s * (-1 / 6 + s * (1 / 120 + s * (-1 / 5040 + s * (1 / 362880 - (s * 1) / 39916800)))))
   );
 }
 

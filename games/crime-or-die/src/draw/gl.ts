@@ -13,7 +13,10 @@ export function makeProgram(gl: WebGL2RenderingContext, vertex: string, fragment
   ] as const) {
     const shader = gl.createShader(type);
     if (!shader) throw new Error("WebGL could not make a shader");
-    gl.shaderSource(shader, `#version 300 es\nprecision highp float;\nprecision highp int;\n${source}`);
+    gl.shaderSource(
+      shader,
+      `#version 300 es\nprecision highp float;\nprecision highp int;\n${source}`,
+    );
     gl.compileShader(shader);
     if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS) && !gl.isContextLost()) {
       throw new Error(`Shader: ${gl.getShaderInfoLog(shader)}`);
@@ -44,14 +47,22 @@ export interface Field {
   bytes?: boolean;
 }
 
-const strideOf = (fields: Field[]) => fields.reduce((n, f) => n + (f.bytes ? f.size : f.size * 4), 0);
+const strideOf = (fields: Field[]) =>
+  fields.reduce((n, f) => n + (f.bytes ? f.size : f.size * 4), 0);
 
 function describe(gl: WebGL2RenderingContext, fields: Field[], perInstance: boolean) {
   const stride = strideOf(fields);
   let offset = 0;
   for (const f of fields) {
     gl.enableVertexAttribArray(f.place);
-    gl.vertexAttribPointer(f.place, f.size, f.bytes ? gl.UNSIGNED_BYTE : gl.FLOAT, false, stride, offset);
+    gl.vertexAttribPointer(
+      f.place,
+      f.size,
+      f.bytes ? gl.UNSIGNED_BYTE : gl.FLOAT,
+      false,
+      stride,
+      offset,
+    );
     if (perInstance) gl.vertexAttribDivisor(f.place, 1);
     offset += f.bytes ? f.size : f.size * 4;
   }

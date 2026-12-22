@@ -228,10 +228,7 @@ export function makeWarp(settings: Settings, seed: number): Warp {
   // More than this and the map would fold over itself.
   const size = Math.min(numberOf(settings, "road-bend"), cell * 0.3);
   if (size === 0) return (x, y) => [x, y];
-  return (x, y) => [
-    x + noise(seed, 31, x, y, cell) * size,
-    y + noise(seed, 32, x, y, cell) * size,
-  ];
+  return (x, y) => [x + noise(seed, 31, x, y, cell) * size, y + noise(seed, 32, x, y, cell) * size];
 }
 
 export interface Layout {

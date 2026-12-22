@@ -16,10 +16,12 @@ export function surprise(now: Settings, locks: Set<string>, random = Math.random
   for (const s of MAP_SETTINGS) {
     if (locks.has(s.name) || s.name.startsWith("reroll-")) continue;
     if (s.kind === "choice") {
-      out[s.name] = (s.options[Math.floor(random() * s.options.length)] ?? s.options[0])?.value ?? s.value;
+      out[s.name] =
+        (s.options[Math.floor(random() * s.options.length)] ?? s.options[0])?.value ?? s.value;
     } else if (s.kind === "number") {
       const pull = random() * random();
-      const v = random() < 0.5 ? s.value - (s.value - s.low) * pull : s.value + (s.high - s.value) * pull;
+      const v =
+        random() < 0.5 ? s.value - (s.value - s.low) * pull : s.value + (s.high - s.value) * pull;
       out[s.name] = Number((Math.round(v / s.step) * s.step).toFixed(4));
     }
   }

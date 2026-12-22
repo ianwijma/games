@@ -136,7 +136,12 @@ void main() {
 
 const skins = LOOKS.length;
 const list = (pick: (l: (typeof LOOKS)[number]) => readonly number[]) =>
-  LOOKS.map((l) => `vec${pick(l).length}(${pick(l).map((v) => v.toFixed(3)).join(",")})`).join(",");
+  LOOKS.map(
+    (l) =>
+      `vec${pick(l).length}(${pick(l)
+        .map((v) => v.toFixed(3))
+        .join(",")})`,
+  ).join(",");
 
 const BUILDING_INPUT = `
 layout(location=0) in vec3 aCorner;  // left/right and front/back from -0.5 to 0.5; 0 floor, 1 top, 2 ridge

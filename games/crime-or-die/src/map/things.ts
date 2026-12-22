@@ -87,7 +87,14 @@ export function measure(islands: Island[]): Totals {
 }
 
 /** x, y: where it stands. dx, dy: which way it faces. dice: 0 to 1, for small differences. */
-export type Emit = (kind: number, x: number, y: number, dx: number, dy: number, dice: number) => void;
+export type Emit = (
+  kind: number,
+  x: number,
+  y: number,
+  dx: number,
+  dy: number,
+  dice: number,
+) => void;
 
 /** The numbers of this kind that fall between two running totals, and where. */
 function each(

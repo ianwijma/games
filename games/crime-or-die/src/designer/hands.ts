@@ -30,7 +30,11 @@ const KEYS: Record<string, [number, number]> = {
 };
 
 /** Starts listening. `moved` is called after every change of the camera. Returns how to stop. */
-export function attachHands(canvas: HTMLCanvasElement, view: CityView, moved: () => void): () => void {
+export function attachHands(
+  canvas: HTMLCanvasElement,
+  view: CityView,
+  moved: () => void,
+): () => void {
   const fingers = new Map<number, { x: number; y: number }>();
   const spot = (e: MouseEvent) => {
     const box = canvas.getBoundingClientRect();

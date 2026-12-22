@@ -185,9 +185,18 @@ export const MAP_SETTINGS: Setting[] = [
   },
   num("Main roads", "spokes", "Roads out of the centre", 5, [2, 12], [2, 90], 1),
   num("Main roads", "loop-size", "Loop size", 30, [10, 60], [3, 92], 1, { unit: "%" }),
-  num("Main roads", "big-block-size", "Big blocks between main roads", 520, [200, 1200], [60, 9000], 10, {
-    unit: "m",
-  }),
+  num(
+    "Main roads",
+    "big-block-size",
+    "Big blocks between main roads",
+    520,
+    [200, 1200],
+    [60, 9000],
+    10,
+    {
+      unit: "m",
+    },
+  ),
   num("Main roads", "road-angle", "Crooked main roads", 7, [0, 30], [0, 45], 1, { unit: "°" }),
   num("Main roads", "road-bend", "Curves", 90, [0, 250], [0, 4000], 5, { unit: "m" }),
   num("Main roads", "road-bend-length", "Length of a curve", 900, [300, 3000], [50, 40_000], 50, {
@@ -208,10 +217,19 @@ export const MAP_SETTINGS: Setting[] = [
     unit: "%",
   }),
 
-  num("Buildings", "small-island-height", "Tall buildings on other islands", 55, [5, 150], [1, 1000], 1, {
-    unit: "%",
-    hint: "Compared with the main island",
-  }),
+  num(
+    "Buildings",
+    "small-island-height",
+    "Tall buildings on other islands",
+    55,
+    [5, 150],
+    [1, 1000],
+    1,
+    {
+      unit: "%",
+      hint: "Compared with the main island",
+    },
+  ),
   num("Buildings", "skyline", "Tallest in the middle", 75, [0, 100], [0, 100], 1, { unit: "%" }),
 
   ...ZONES.flatMap(zoneSettings),
@@ -290,7 +308,11 @@ export function tidy(setting: Setting, raw: unknown): Value {
       return Number.isFinite(n) ? Math.min(setting.max, Math.max(setting.min, n)) : setting.value;
     }
     case "toggle":
-      return raw === true || raw === "yes" ? true : raw === false || raw === "no" ? false : setting.value;
+      return raw === true || raw === "yes"
+        ? true
+        : raw === false || raw === "no"
+          ? false
+          : setting.value;
     case "choice":
       return setting.options.some((o) => o.value === raw) ? (raw as string) : setting.value;
     case "text":

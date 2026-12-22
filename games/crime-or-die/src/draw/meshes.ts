@@ -86,7 +86,17 @@ function fill(out: Packer, p: Poly, surface: number, zone: number) {
       const b = left[i] as number;
       const c = left[(i + 1) % left.length] as number;
       if (side(a, b, c) <= 0) continue;
-      if (left.some((q) => q !== a && q !== b && q !== c && side(a, b, q) > 0 && side(b, c, q) > 0 && side(c, a, q) > 0)) {
+      if (
+        left.some(
+          (q) =>
+            q !== a &&
+            q !== b &&
+            q !== c &&
+            side(a, b, q) > 0 &&
+            side(b, c, q) > 0 &&
+            side(c, a, q) > 0,
+        )
+      ) {
         continue;
       }
       tri(a, b, c);
@@ -96,7 +106,8 @@ function fill(out: Packer, p: Poly, surface: number, zone: number) {
     }
     if (!done) break;
   }
-  for (let i = 1; i < left.length - 1; i++) tri(left[0] as number, left[i] as number, left[i + 1] as number);
+  for (let i = 1; i < left.length - 1; i++)
+    tri(left[0] as number, left[i] as number, left[i + 1] as number);
 }
 
 function quad(
@@ -107,8 +118,16 @@ function quad(
 ) {
   const c = [ax, ay, bx, by, cx, cy, dx, dy] as number[];
   const at = (i: number) => c[i] as number;
-  triangle(out, at(0), at(1), at(2), at(3), at(4), at(5), surface, NO_ZONE, [alpha[0], alpha[0], alpha[1]]);
-  triangle(out, at(0), at(1), at(4), at(5), at(6), at(7), surface, NO_ZONE, [alpha[0], alpha[1], alpha[1]]);
+  triangle(out, at(0), at(1), at(2), at(3), at(4), at(5), surface, NO_ZONE, [
+    alpha[0],
+    alpha[0],
+    alpha[1],
+  ]);
+  triangle(out, at(0), at(1), at(4), at(5), at(6), at(7), surface, NO_ZONE, [
+    alpha[0],
+    alpha[1],
+    alpha[1],
+  ]);
 }
 
 /** The island before anything is built: shallow water, beach and one big slab of asphalt. */
@@ -121,24 +140,49 @@ export function coastMesh(coast: Coast): Uint8Array<ArrayBuffer> {
   const [mx, my] = [coast.x, coast.y];
   for (let i = 0; i < n; i++) {
     const j = (i + 1) % n;
-    const [ax, ay, bx, by] = [at(shore, i * 2), at(shore, i * 2 + 1), at(shore, j * 2), at(shore, j * 2 + 1)];
+    const [ax, ay, bx, by] = [
+      at(shore, i * 2),
+      at(shore, i * 2 + 1),
+      at(shore, j * 2),
+      at(shore, j * 2 + 1),
+    ];
     const push = (x: number, y: number, m: number): [number, number] => {
       const d = Math.hypot(x - mx, y - my) || 1;
       return [x + ((x - mx) / d) * m, y + ((y - my) / d) * m];
     };
     const near = Math.hypot(ax - mx, ay - my) * 0.03 + 25;
-    quad(out, [ax, ay, bx, by, ...push(bx, by, near), ...push(ax, ay, near)], SURFACE.shallow, [230, 90]);
     quad(
       out,
-      [...push(ax, ay, near), ...push(bx, by, near), ...push(bx, by, near * 4), ...push(ax, ay, near * 4)],
+      [ax, ay, bx, by, ...push(bx, by, near), ...push(ax, ay, near)],
+      SURFACE.shallow,
+      [230, 90],
+    );
+    quad(
+      out,
+      [
+        ...push(ax, ay, near),
+        ...push(bx, by, near),
+        ...push(bx, by, near * 4),
+        ...push(ax, ay, near * 4),
+      ],
       SURFACE.shallow,
       [90, 0],
     );
   }
   for (let i = 0; i < n; i++) {
     const j = (i + 1) % n;
-    const [ax, ay, bx, by] = [at(shore, i * 2), at(shore, i * 2 + 1), at(shore, j * 2), at(shore, j * 2 + 1)];
-    const [cx, cy, dx, dy] = [at(city, j * 2), at(city, j * 2 + 1), at(city, i * 2), at(city, i * 2 + 1)];
+    const [ax, ay, bx, by] = [
+      at(shore, i * 2),
+      at(shore, i * 2 + 1),
+      at(shore, j * 2),
+      at(shore, j * 2 + 1),
+    ];
+    const [cx, cy, dx, dy] = [
+      at(city, j * 2),
+      at(city, j * 2 + 1),
+      at(city, i * 2),
+      at(city, i * 2 + 1),
+    ];
     quad(out, [ax, ay, bx, by, cx, cy, dx, dy], kinds[coast.shoreKind[i] as number] as number);
   }
   const p: Poly = { x: [], y: [], tag: [] };
@@ -148,12 +192,25 @@ export function coastMesh(coast: Coast): Uint8Array<ArrayBuffer> {
   }
   for (let i = 0; i < n; i++) {
     const j = (i + 1) % n;
-    triangle(out, mx, my, p.x[i] as number, p.y[i] as number, p.x[j] as number, p.y[j] as number, SURFACE.asphalt, NO_ZONE);
+    triangle(
+      out,
+      mx,
+      my,
+      p.x[i] as number,
+      p.y[i] as number,
+      p.x[j] as number,
+      p.y[j] as number,
+      SURFACE.asphalt,
+      NO_ZONE,
+    );
   }
   return out.done();
 }
 
-export function polysMesh(set: PolySet, surfaceOf: (kind: number) => number): Uint8Array<ArrayBuffer> {
+export function polysMesh(
+  set: PolySet,
+  surfaceOf: (kind: number) => number,
+): Uint8Array<ArrayBuffer> {
   const out = new Packer();
   for (let i = 0; i < set.kind.length; i++) {
     const kind = set.kind[i] as number;
@@ -191,7 +248,14 @@ export function roadsMesh(g: Ground, widths: Widths): Uint8Array<ArrayBuffer> {
         const ax = p.x[i] as number;
         const ay = p.y[i] as number;
         const point = (along: number, across: number) => {
-          out.f(ax + ux * along + uy * across, ay + uy * along - ux * across, along, across, len, half);
+          out.f(
+            ax + ux * along + uy * across,
+            ay + uy * along - ux * across,
+            along,
+            across,
+            len,
+            half,
+          );
           out.b(road, start, end, 0);
         };
         point(0, 0);
@@ -207,7 +271,10 @@ export function roadsMesh(g: Ground, widths: Widths): Uint8Array<ArrayBuffer> {
 }
 
 /** Decks over the water with a shadow, and their road lines. */
-export function bridgesMesh(bridges: Bridge[]): { decks: Uint8Array<ArrayBuffer>; lines: Uint8Array<ArrayBuffer> } {
+export function bridgesMesh(bridges: Bridge[]): {
+  decks: Uint8Array<ArrayBuffer>;
+  lines: Uint8Array<ArrayBuffer>;
+} {
   const decks = new Packer();
   const lines = new Packer();
   for (const b of bridges) {
@@ -220,7 +287,16 @@ export function bridgesMesh(bridges: Bridge[]): { decks: Uint8Array<ArrayBuffer>
       const [x0, y0, x1, y1] = [b.x0 + ox, b.y0 + oy, b.x1 + ox, b.y1 + oy];
       quad(
         decks,
-        [x0 + nx * w, y0 + ny * w, x1 + nx * w, y1 + ny * w, x1 - nx * w, y1 - ny * w, x0 - nx * w, y0 - ny * w],
+        [
+          x0 + nx * w,
+          y0 + ny * w,
+          x1 + nx * w,
+          y1 + ny * w,
+          x1 - nx * w,
+          y1 - ny * w,
+          x0 - nx * w,
+          y0 - ny * w,
+        ],
         surface,
         [alpha, alpha],
       );
@@ -305,7 +381,20 @@ export function buildingPatches(b: Built): Map<string, Packer> {
     if (LOOKS[kind]?.parts[0]?.shop) {
       // The awning over the shop windows, hanging out over the pavement.
       const v = -depth / 2 - AWNING / 2;
-      out.f(x - v * uy, y + v * ux, ux, uy, width - 1, AWNING, 3.2, 3.6, 0, at(BUILDING.dice), kind + 30, 0);
+      out.f(
+        x - v * uy,
+        y + v * ux,
+        ux,
+        uy,
+        width - 1,
+        AWNING,
+        3.2,
+        3.6,
+        0,
+        at(BUILDING.dice),
+        kind + 30,
+        0,
+      );
     }
   }
   return patches;
@@ -319,21 +408,78 @@ export function boxShape(): Float32Array {
   };
   const h = 0.5;
   const wall = (ax: number, ay: number, bx: number, by: number, fx: number, fy: number) =>
-    face([[ax, ay, 0], [bx, by, 0], [bx, by, 1], [ax, ay, 0], [bx, by, 1], [ax, ay, 1]], fx, fy, 0);
+    face(
+      [
+        [ax, ay, 0],
+        [bx, by, 0],
+        [bx, by, 1],
+        [ax, ay, 0],
+        [bx, by, 1],
+        [ax, ay, 1],
+      ],
+      fx,
+      fy,
+      0,
+    );
   wall(-h, -h, h, -h, 0, -1);
   wall(h, -h, h, h, 1, 0);
   wall(h, h, -h, h, 0, 1);
   wall(-h, h, -h, -h, -1, 0);
   // The ridge runs along the front. A flat roof has its ridge at the height of the walls.
-  face([[-h, -h, 1], [h, -h, 1], [h, 0, 2], [-h, -h, 1], [h, 0, 2], [-h, 0, 2]], 0, -1, 1);
-  face([[-h, 0, 2], [h, 0, 2], [h, h, 1], [-h, 0, 2], [h, h, 1], [-h, h, 1]], 0, 1, 1);
-  face([[h, -h, 1], [h, h, 1], [h, 0, 2]], 1, 0, 0);
-  face([[-h, -h, 1], [-h, h, 1], [-h, 0, 2]], -1, 0, 0);
+  face(
+    [
+      [-h, -h, 1],
+      [h, -h, 1],
+      [h, 0, 2],
+      [-h, -h, 1],
+      [h, 0, 2],
+      [-h, 0, 2],
+    ],
+    0,
+    -1,
+    1,
+  );
+  face(
+    [
+      [-h, 0, 2],
+      [h, 0, 2],
+      [h, h, 1],
+      [-h, 0, 2],
+      [h, h, 1],
+      [-h, h, 1],
+    ],
+    0,
+    1,
+    1,
+  );
+  face(
+    [
+      [h, -h, 1],
+      [h, h, 1],
+      [h, 0, 2],
+    ],
+    1,
+    0,
+    0,
+  );
+  face(
+    [
+      [-h, -h, 1],
+      [-h, h, 1],
+      [-h, 0, 2],
+    ],
+    -1,
+    0,
+    0,
+  );
   return Float32Array.from(v);
 }
 
 /** Which blocks and lots start in which patch, so a patch can be worked out on its own. */
-export type PatchIndex = Map<string, { island: number; blocks: number[]; lots: number[]; shops: number[] }[]>;
+export type PatchIndex = Map<
+  string,
+  { island: number; blocks: number[]; lots: number[]; shops: number[] }[]
+>;
 
 export function indexPatches(city: City): PatchIndex {
   const index: PatchIndex = new Map();
@@ -388,12 +534,24 @@ export function thingPatch(city: City, totals: Totals, index: PatchIndex, key: s
   const emit = (kind: number, x: number, y: number, dx: number, dy: number, dice: number) => {
     const look = SPRITES[kind] as (typeof SPRITES)[number];
     const size = 1 + (dice * 2 - 1) * look.vary;
-    const colour = look.colours[Math.floor(dice * 997) % look.colours.length] as [number, number, number];
+    const colour = look.colours[Math.floor(dice * 997) % look.colours.length] as [
+      number,
+      number,
+      number,
+    ];
     const out = perKind[kind] as Packer;
     out.f(x, y, dx, dy, look.width * size, look.depth * size, look.height);
     out.b(look.cell, colour[0], colour[1], colour[2]);
     if (look.shadow) {
-      shades.f(x + look.height * 0.5, y + look.height * 0.6, 1, 0, look.width * size, look.depth * size, 0.05);
+      shades.f(
+        x + look.height * 0.5,
+        y + look.height * 0.6,
+        1,
+        0,
+        look.width * size,
+        look.depth * size,
+        0.05,
+      );
       shades.b(SHADOW, 255, 255, 255);
     }
     if (kind === LAMP) {

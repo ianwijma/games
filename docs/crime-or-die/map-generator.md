@@ -26,27 +26,27 @@ city, `CityView` draws it.
 
 ## How it works
 
-| Topic         | How                                                                                                                                                                                                            |
-| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| New setting   | Add one entry to `settings.ts` and use it in the map maker. The panel, the link and "Surprise me" pick it up.                                                                                                  |
-| Link          | Every setting by its full name, also the unchanged ones, so a new default never changes an old link. Also where you look. The QR code leaves the defaults out, to stay small.                                  |
-| Limits        | The slider covers the normal range. The number box takes far more. Stop ends a run that takes too long.                                                                                                       |
-| Same map      | Only maths that is the same in every browser, and a test that guards it. The page shows a map code: same code = same map. Checked on 2026-12-22 in Chromium, Firefox and WebKit.                                |
-| Old links     | When the map maker changes, an old link can give another map. Raise `GENERATOR_VERSION` in `link.ts`: the page then warns. Until chunk 4 there is no way to keep a map for good.                               |
-| Blocks        | Main roads cut the island in big blocks, each big block gets a zone, streets cut it in blocks, blocks become lots. Whatever is city and not a block is road.                                                    |
-| Curves        | The whole map is bent a little at the end, everywhere in the same way, so roads and blocks keep fitting.                                                                                                      |
-| Small things  | Lamps, hydrants, trees, cars and people are never stored. Each patch of 250 m works out its own from the seed when you look at it.                                                                             |
-| Drawing       | Plain WebGL 2 in a few small files. The camera looks straight down, so tall buildings lean outward by themselves (row 12). No drawing library: less to download on a phone.                                    |
-| Art           | `draw/art.ts` has one building per zone and `draw/sprites.ts` one picture per small thing (row 159). Changing one changes it on the whole map.                                                                 |
+| Topic        | How                                                                                                                                                                              |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| New setting  | Add one entry to `settings.ts` and use it in the map maker. The panel, the link and "Surprise me" pick it up.                                                                    |
+| Link         | Every setting by its full name, also the unchanged ones, so a new default never changes an old link. Also where you look. The QR code leaves the defaults out, to stay small.    |
+| Limits       | The slider covers the normal range. The number box takes far more. Stop ends a run that takes too long.                                                                          |
+| Same map     | Only maths that is the same in every browser, and a test that guards it. The page shows a map code: same code = same map. Checked on 2026-12-22 in Chromium, Firefox and WebKit. |
+| Old links    | When the map maker changes, an old link can give another map. Raise `GENERATOR_VERSION` in `link.ts`: the page then warns. Until chunk 4 there is no way to keep a map for good. |
+| Blocks       | Main roads cut the island in big blocks, each big block gets a zone, streets cut it in blocks, blocks become lots. Whatever is city and not a block is road.                     |
+| Curves       | The whole map is bent a little at the end, everywhere in the same way, so roads and blocks keep fitting.                                                                         |
+| Small things | Lamps, hydrants, trees, cars and people are never stored. Each patch of 250 m works out its own from the seed when you look at it.                                               |
+| Drawing      | Plain WebGL 2 in a few small files. The camera looks straight down, so tall buildings lean outward by themselves (row 12). No drawing library: less to download on a phone.      |
+| Art          | `draw/art.ts` has one building per zone and `draw/sprites.ts` one picture per small thing (row 159). Changing one changes it on the whole map.                                   |
 
 ## Chunks
 
-| #   | Chunk             | What is in it                                                                                                                                                                                                                                                                                                   | State |
-| --- | ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
-| 1   | A city end to end | The page, link, presets, any number of islands, coast with a harbour bay, bridges, zones, 3 main road plans, streets, blocks, alleys, lots, one building per zone, lamps, hydrants, bins, benches, trees, parked cars, standing people, light over the day, speed test                                            | Built |
-| 2   | The full recipe   | The rest of map.md: the 2 other road plans, river, storm channel, hills with height, airport, transit, jumps, banking spots, safehouses, landmarks, district themes. The map score, with failed checks shown on the map                                                                                            | Next  |
-| 3   | Life and art      | Cars that drive, people that walk, trams, boats, more buildings per zone, a page to look at one building up close, walk or drive around yourself                                                                                                                                                                | Later |
-| 4   | Into the game     | Save a map as a level file that never changes, the game loads it, walls and roads the game can use, speed work for phones                                                                                                                                                                                       | Later |
+| #   | Chunk             | What is in it                                                                                                                                                                                                                                                          | State |
+| --- | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
+| 1   | A city end to end | The page, link, presets, any number of islands, coast with a harbour bay, bridges, zones, 3 main road plans, streets, blocks, alleys, lots, one building per zone, lamps, hydrants, bins, benches, trees, parked cars, standing people, light over the day, speed test | Built |
+| 2   | The full recipe   | The rest of map.md: the 2 other road plans, river, storm channel, hills with height, airport, transit, jumps, banking spots, safehouses, landmarks, district themes. The map score, with failed checks shown on the map                                                | Next  |
+| 3   | Life and art      | Cars that drive, people that walk, trams, boats, more buildings per zone, a page to look at one building up close, walk or drive around yourself                                                                                                                       | Later |
+| 4   | Into the game     | Save a map as a level file that never changes, the game loads it, walls and roads the game can use, speed work for phones                                                                                                                                              | Later |
 
 ## Ideas (proposed)
 

@@ -100,10 +100,7 @@ export const LOOKS: Look[] = [
     floor: 3.5,
     lit: 1,
     pattern: 3,
-    parts: [
-      { ...FULL },
-      { x0: 0.16, x1: 0.84, y0: 0.2, y1: 0.8, z0: 1, z1: 1, up: 3.5 },
-    ],
+    parts: [{ ...FULL }, { x0: 0.16, x1: 0.84, y0: 0.2, y1: 0.8, z0: 1, z1: 1, up: 3.5 }],
   },
   {
     // Poor side: a brick block with a water tank.

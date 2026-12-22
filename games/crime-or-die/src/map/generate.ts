@@ -9,7 +9,12 @@ import type { City, Coast, Island, Step, Widths } from "./types";
 
 /** Each step gets its own seed, so a reroll of one leaves the dice of the others alone. */
 function seedOf(settings: Settings, step: string): number {
-  return hash(hashText(String(settings.seed)), hashText(step), numberOf(settings, `reroll-${step}`), 1);
+  return hash(
+    hashText(String(settings.seed)),
+    hashText(step),
+    numberOf(settings, `reroll-${step}`),
+    1,
+  );
 }
 
 const LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";

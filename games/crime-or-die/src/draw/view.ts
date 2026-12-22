@@ -333,7 +333,8 @@ export class CityView {
     const near = numberOf(this.look, "pixel-size");
     const sharp = 1 / Math.min(2, window.devicePixelRatio || 1);
     // Chunky pixels up close, a sharp map from far away.
-    const pixel = camera.height < 450 ? near : camera.height < 1400 ? Math.max(sharp, near / 2) : sharp;
+    const pixel =
+      camera.height < 450 ? near : camera.height < 1400 ? Math.max(sharp, near / 2) : sharp;
     const w = Math.max(1, Math.round(canvas.clientWidth / pixel));
     const h = Math.max(1, Math.round(canvas.clientHeight / pixel));
     if (canvas.width !== w || canvas.height !== h) {
@@ -367,7 +368,8 @@ export class CityView {
     const mpp = camera.height / this.height;
     const { tint, dark } = lightAt(numberOf(look, "time-of-day"));
     // From far away the dusk is too dark to read a map.
-    const bright = share("brightness") * (camera.height > 2500 ? 1.3 : 1 + (camera.height / 2500) * 0.3);
+    const bright =
+      share("brightness") * (camera.height > 2500 ? 1.3 : 1 + (camera.height / 2500) * 0.3);
     const zones = on("show-zones") ? 0.7 : 0;
 
     const begin = (p: Program): Program => {

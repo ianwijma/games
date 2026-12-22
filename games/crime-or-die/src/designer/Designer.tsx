@@ -84,7 +84,12 @@ function Code({ link }: { link: string }) {
     });
   });
   return (
-    <svg className="cod-qr" viewBox={`0 0 ${qr.size} ${qr.size}`} role="img" aria-label="QR code of this map">
+    <svg
+      className="cod-qr"
+      viewBox={`0 0 ${qr.size} ${qr.size}`}
+      role="img"
+      aria-label="QR code of this map"
+    >
       <rect width={qr.size} height={qr.size} fill="#fff" />
       <path d={path} fill="#000" />
     </svg>
@@ -95,21 +100,29 @@ function Code({ link }: { link: string }) {
 export function Designer() {
   const [first, setFirst] = useState<ReturnType<typeof fromQuery> | null>(null);
   useEffect(() => setFirst(fromQuery(window.location.search)), []);
-  return <div className="cod-designer">{first && <Studio first={first.settings} from={first.generator} />}</div>;
+  return (
+    <div className="cod-designer">
+      {first && <Studio first={first.settings} from={first.generator} />}
+    </div>
+  );
 }
 
 function Studio({ first, from }: { first: Settings; from: number }) {
   const [values, setValues] = useState(first);
   const [made, setMade] = useState<Settings | null>(null);
   const [locks, setLocks] = useState(() => new Set<string>());
-  const [open, setOpen] = useState(() => new Set(["Islands", "Main roads", "Show", "Light", "Speed"]));
+  const [open, setOpen] = useState(
+    () => new Set(["Islands", "Main roads", "Show", "Light", "Speed"]),
+  );
   const [panel, setPanel] = useState<"map" | "look" | "file" | null>(null);
   const [find, setFind] = useState("");
   const [live, setLive] = useState(false);
   const [busy, setBusy] = useState<{ text: string; part: number } | null>(null);
   const [info, setInfo] = useState<Info | null>(null);
   const [message, setMessage] = useState<string | null>(
-    from === GENERATOR_VERSION ? null : "This link was made with another version of the generator, so the map can differ.",
+    from === GENERATOR_VERSION
+      ? null
+      : "This link was made with another version of the generator, so the map can differ.",
   );
   const [fps, setFps] = useState(0);
   const [stats, setStats] = useState<Stats>({ calls: 0, triangles: 0, things: 0 });
@@ -124,7 +137,13 @@ function Studio({ first, from }: { first: Settings; from: number }) {
   const view = useRef<CityView | null>(null);
   const worker = useRef<Worker | null>(null);
   const city = useRef<City | null>(null);
-  const test = useRef<{ start: number; frames: number[]; all: Camera; street: Camera; back: Camera } | null>(null);
+  const test = useRef<{
+    start: number;
+    frames: number[];
+    all: Camera;
+    street: Camera;
+    back: Camera;
+  } | null>(null);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   // The newest values, for code that runs outside React.
   const latest = useRef(values);
@@ -191,7 +210,12 @@ function Studio({ first, from }: { first: Settings; from: number }) {
           setBusy(null);
           madeNow.current = wanted;
           setMade(wanted);
-          setInfo({ code: step.city.code, ms: data.ms, islands: step.city.islands.length, buildings });
+          setInfo({
+            code: step.city.code,
+            ms: data.ms,
+            islands: step.city.islands.length,
+            buildings,
+          });
           if (history === "push") window.history.pushState(null, "", linkFor());
           else saveSoon();
         }
@@ -266,7 +290,9 @@ function Studio({ first, from }: { first: Settings; from: number }) {
             const [x, y] = v.toScreen(label.x, label.y);
             // A name that would lie over another one stays away until you zoom in.
             const half = label.text.length * (label.big ? 5.5 : 4);
-            shown = !taken.some(([tx, ty, th]) => Math.abs(tx - x) < th + half && Math.abs(ty - y) < 18);
+            shown = !taken.some(
+              ([tx, ty, th]) => Math.abs(tx - x) < th + half && Math.abs(ty - y) < 18,
+            );
             if (shown) {
               taken.push([x, y, half]);
               span.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%)`;
@@ -429,7 +455,10 @@ function Studio({ first, from }: { first: Settings; from: number }) {
   const keep = () => {
     const title = name.trim();
     if (!title) return;
-    const next = [...mine.filter((p) => p.name !== title), { name: title, settings: mapPart(values) }];
+    const next = [
+      ...mine.filter((p) => p.name !== title),
+      { name: title, settings: mapPart(values) },
+    ];
     setMine(next);
     writeMine(next);
     setName("");
@@ -451,7 +480,12 @@ function Studio({ first, from }: { first: Settings; from: number }) {
       Stop
     </button>
   ) : (
-    <button type="button" className="cod-main" data-dirty={changes > 0 || undefined} onClick={() => go(values)}>
+    <button
+      type="button"
+      className="cod-main"
+      data-dirty={changes > 0 || undefined}
+      onClick={() => go(values)}
+    >
       Regenerate{changes > 0 ? ` (${changes})` : ""}
     </button>
   );
@@ -553,7 +587,11 @@ function Studio({ first, from }: { first: Settings; from: number }) {
         </button>
       </header>
 
-      <aside className="cod-panel cod-left" data-open={panel === "map" || undefined} aria-label="The map">
+      <aside
+        className="cod-panel cod-left"
+        data-open={panel === "map" || undefined}
+        aria-label="The map"
+      >
         <div className="cod-head">
           <h2>The map</h2>
           <p className="cod-note">Press Regenerate to apply.</p>
@@ -631,8 +669,17 @@ function Studio({ first, from }: { first: Settings; from: number }) {
       </aside>
 
       <main className="cod-map">
-        <canvas ref={canvas} tabIndex={0} aria-label="The map. Drag to move, scroll or pinch to zoom." />
-        <div className="cod-names" ref={names} hidden={values["show-names"] !== true} aria-hidden="true">
+        <canvas
+          ref={canvas}
+          tabIndex={0}
+          aria-label="The map. Drag to move, scroll or pinch to zoom."
+        />
+        <div
+          className="cod-names"
+          ref={names}
+          hidden={values["show-names"] !== true}
+          aria-hidden="true"
+        >
           {labels.map((l) => (
             <span key={`${l.text}${l.x}`} data-big={l.big || undefined}>
               {l.text}
@@ -640,10 +687,20 @@ function Studio({ first, from }: { first: Settings; from: number }) {
           ))}
         </div>
         <div className="cod-zoom">
-          <button type="button" className="cod-wide-only" aria-label="Zoom in" onClick={() => zoom(0.55)}>
+          <button
+            type="button"
+            className="cod-wide-only"
+            aria-label="Zoom in"
+            onClick={() => zoom(0.55)}
+          >
             +
           </button>
-          <button type="button" className="cod-wide-only" aria-label="Zoom out" onClick={() => zoom(1.8)}>
+          <button
+            type="button"
+            className="cod-wide-only"
+            aria-label="Zoom out"
+            onClick={() => zoom(1.8)}
+          >
             −
           </button>
           <button type="button" onClick={showAll}>
@@ -676,7 +733,11 @@ function Studio({ first, from }: { first: Settings; from: number }) {
         )}
       </main>
 
-      <aside className="cod-panel cod-right" data-open={panel === "look" || undefined} aria-label="The look">
+      <aside
+        className="cod-panel cod-right"
+        data-open={panel === "look" || undefined}
+        aria-label="The look"
+      >
         <div className="cod-head">
           <h2>The look</h2>
           <p className="cod-note">Changes at once.</p>
@@ -691,7 +752,11 @@ function Studio({ first, from }: { first: Settings; from: number }) {
           />
           <section className="cod-group">
             <h3>
-              <button type="button" aria-expanded={open.has("Speed")} onClick={() => toggleGroup("Speed")}>
+              <button
+                type="button"
+                aria-expanded={open.has("Speed")}
+                onClick={() => toggleGroup("Speed")}
+              >
                 <span>Speed</span>
                 <span aria-hidden="true">{open.has("Speed") ? "−" : "+"}</span>
               </button>
@@ -731,7 +796,12 @@ function Studio({ first, from }: { first: Settings; from: number }) {
               </dl>
             )}
             {open.has("Speed") && (
-              <button type="button" className="cod-block" disabled={result === "running"} onClick={startTest}>
+              <button
+                type="button"
+                className="cod-block"
+                disabled={result === "running"}
+                onClick={startTest}
+              >
                 {result === "running" ? "Flying…" : "Run speed test"}
               </button>
             )}

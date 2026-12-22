@@ -7,7 +7,14 @@ export const COLUMNS = 8;
 type Pen = (colour: string, x: number, y: number, w: number, h: number) => void;
 
 /** A round blob of pixels, lighter at the top left. */
-function blob(pen: Pen, cx: number, cy: number, r: number, colours: [string, string, string], seed: number) {
+function blob(
+  pen: Pen,
+  cx: number,
+  cy: number,
+  r: number,
+  colours: [string, string, string],
+  seed: number,
+) {
   for (let y = -r; y <= r; y++) {
     for (let x = -r; x <= r; x++) {
       const bump = (((x * 7 + y * 13 + seed) % 5) + 5) % 5;
@@ -124,7 +131,15 @@ const COATS: [number, number, number][] = [
 ];
 
 const tree = { cell: 0, width: 7, depth: 7, height: 5, vary: 0.3, shadow: true, colours: LEAVES };
-const bush = { cell: 1, width: 2.4, depth: 2.4, height: 0.7, vary: 0.3, shadow: false, colours: LEAVES };
+const bush = {
+  cell: 1,
+  width: 2.4,
+  depth: 2.4,
+  height: 0.7,
+  vary: 0.3,
+  shadow: false,
+  colours: LEAVES,
+};
 
 const LOOKS_BY_SETTING: Record<string, SpriteLook> = {
   "park-trees": { ...tree, width: 8.5, depth: 8.5, height: 6 },
@@ -132,11 +147,35 @@ const LOOKS_BY_SETTING: Record<string, SpriteLook> = {
   "street-trees": { ...tree, width: 5, depth: 5, height: 4.5, vary: 0.15 },
   "park-bushes": bush,
   "garden-bushes": bush,
-  "street-lamps": { cell: 2, width: 1.6, depth: 1.6, height: 6, vary: 0, shadow: false, colours: PLAIN },
+  "street-lamps": {
+    cell: 2,
+    width: 1.6,
+    depth: 1.6,
+    height: 6,
+    vary: 0,
+    shadow: false,
+    colours: PLAIN,
+  },
   benches: { cell: 5, width: 2, depth: 2, height: 0.3, vary: 0, shadow: false, colours: PLAIN },
   bins: { cell: 4, width: 0.9, depth: 0.9, height: 0.8, vary: 0, shadow: false, colours: PLAIN },
-  "fire-hydrants": { cell: 3, width: 0.9, depth: 0.9, height: 0.6, vary: 0, shadow: false, colours: PLAIN },
-  "parked-cars": { cell: 6, width: 4.5, depth: 4.5, height: 0.7, vary: 0.05, shadow: false, colours: CARS },
+  "fire-hydrants": {
+    cell: 3,
+    width: 0.9,
+    depth: 0.9,
+    height: 0.6,
+    vary: 0,
+    shadow: false,
+    colours: PLAIN,
+  },
+  "parked-cars": {
+    cell: 6,
+    width: 4.5,
+    depth: 4.5,
+    height: 0.7,
+    vary: 0.05,
+    shadow: false,
+    colours: CARS,
+  },
   // Bigger than life, like in the mockups, or you would not see them.
   people: { cell: 7, width: 1.9, depth: 1.9, height: 1, vary: 0.1, shadow: false, colours: COATS },
 };

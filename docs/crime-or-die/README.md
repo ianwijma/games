@@ -21,7 +21,7 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | Decided (rows 1 to 159)    | Loop, quota, cash and banking, police, death and arrest, vehicles, weapons, shop, settings, controls, HUD, day end, game over, audio, and the main map rules. |
 | Open owner questions       | None. Small gaps with a proposed answer are in [Open points](#open-points).                                                                                   |
 | Waits for playtest numbers | Exact timings, respawn spots, item and target prices (row 96). Every map range in [map.md](map.md).                                                           |
-| Next                       | The [map generator](map-generator.md): chunk 1 is built, chunk 2 is the full map recipe (row 158).                                                                 |
+| Next                       | The [map generator](map-generator.md): chunk 1 is built, chunk 2 is the full map recipe (row 158).                                                            |
 
 ## Player journey
 
@@ -412,7 +412,7 @@ A short summary. The full recipe is in [map.md](map.md), the study behind it in
 | Water         | A river for boats and a concrete storm channel for cars (row 89).                                                                                                                      |
 | Water doors   | Every island has a safehouse with one (row 135).                                                                                                                                       |
 | Example       | [The whole map](mockups/map-whole.webp): the right direction (row 149).                                                                                                                |
-| Prototype     | A fast generator with a map viewer: see [map-generator.md](map-generator.md) (rows 85, 155). The map is refined there (row 149).                                                                               |
+| Prototype     | A fast generator with a map viewer: see [map-generator.md](map-generator.md) (rows 85, 155). The map is refined there (row 149).                                                       |
 
 ## Co-op, owner, save
 

@@ -84,7 +84,7 @@ function sectors(plan: Plan, rays: Ray[], rings: Ring[], edge: (a: number) => nu
     const r = (ring.at(0) + ring.at(TAU / 4) + ring.at(TAU / 2) + ring.at((TAU * 3) / 4)) / 4;
     return Math.round(clamp((r * TAU) / 30, 20, 4000));
   };
-  const at =(p: Poly, angle: number, r: number, tag: number) => {
+  const at = (p: Poly, angle: number, r: number, tag: number) => {
     p.x.push(plan.x + cos(angle) * r);
     p.y.push(plan.y + sin(angle) * r);
     p.tag.push(tag);
@@ -177,7 +177,13 @@ function bigBlocks(settings: Settings, plan: Plan, shapes: Poly[], rng: Rng): Po
 }
 
 /** Gives every big block a zone, so that each zone gets its share of the land. */
-function zoneOf(settings: Settings, plan: Plan, cells: Poly[], rng: Rng, edge: (a: number) => number) {
+function zoneOf(
+  settings: Settings,
+  plan: Plan,
+  cells: Poly[],
+  rng: Rng,
+  edge: (a: number) => number,
+) {
   const info = cells.map((p) => {
     const [x, y] = centroid(p);
     const angle = atan2(y - plan.y, x - plan.x);
@@ -193,8 +199,7 @@ function zoneOf(settings: Settings, plan: Plan, cells: Poly[], rng: Rng, edge: (
     const r = edge(angle) * far;
     const x = plan.x + cos(angle) * r;
     const y = plan.y + sin(angle) * r;
-    return (c: Info) =>
-      Math.sqrt((c.x - x) * (c.x - x) + (c.y - y) * (c.y - y)) / plan.mean;
+    return (c: Info) => Math.sqrt((c.x - x) * (c.x - x) + (c.y - y) * (c.y - y)) / plan.mean;
   };
   const give = (zone: number, percent: number, score: (c: Info) => number) => {
     if (percent <= 0) return;
@@ -222,7 +227,11 @@ function zoneOf(settings: Settings, plan: Plan, cells: Poly[], rng: Rng, edge: (
   give(5, share(5), port);
   give(6, share(6), (c) => turn(c.angle, plan.leisure) * 0.6 + (1 - c.far) * 1.8);
   give(7, share(7), hills);
-  give(PARKS, share(PARKS) * 0.5, (c) => Math.abs(c.far - parkFar) + turn(c.angle, parkAngle) * 0.3);
+  give(
+    PARKS,
+    share(PARKS) * 0.5,
+    (c) => Math.abs(c.far - parkFar) + turn(c.angle, parkAngle) * 0.3,
+  );
   give(PARKS, share(PARKS) * 0.5, () => rng.range(0.1, 1));
   give(2, share(2), (c) => c.far * 0.7 + turn(c.angle, plan.rich) * 0.45);
   give(3, share(3), (c) => c.far * 0.7 + turn(c.angle, plan.poor) * 0.45);

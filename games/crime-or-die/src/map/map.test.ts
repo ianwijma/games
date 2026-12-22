@@ -24,7 +24,12 @@ declare global {
 }
 
 const withSettings = (s: Settings): Settings => ({ ...defaults(), ...s });
-const small = withSettings({ "island-count": 2, "hub-size": 2, "island-size-max": 1.5, "island-size-min": 1 });
+const small = withSettings({
+  "island-count": 2,
+  "hub-size": 2,
+  "island-size-max": 1.5,
+  "island-size-min": 1,
+});
 
 /** How many buildings stick out of the lot they stand on. */
 function strays(city: City): number {
@@ -110,7 +115,11 @@ describe("settings and link", () => {
   });
 
   test("a link holds every setting and comes back the same", () => {
-    const settings = withSettings({ seed: "a b&c=d", "fire-hydrants": 1_000_000, "show-names": false });
+    const settings = withSettings({
+      seed: "a b&c=d",
+      "fire-hydrants": 1_000_000,
+      "show-names": false,
+    });
     const query = toQuery(settings);
     for (const s of ALL_SETTINGS) expect(query).toContain(`${s.name}=`);
     expect(fromQuery(query).settings).toEqual(settings);
@@ -120,7 +129,9 @@ describe("settings and link", () => {
   });
 
   test("nonsense in a link becomes a valid setting", () => {
-    const { settings } = fromQuery("?island-count=-5&hub-size=abc&main-road-plan=x&show-names=9&seed=");
+    const { settings } = fromQuery(
+      "?island-count=-5&hub-size=abc&main-road-plan=x&show-names=9&seed=",
+    );
     expect(settings["island-count"]).toBe(1);
     expect(settings["hub-size"]).toBe(5.5);
     expect(settings["main-road-plan"]).toBe("mixed");
@@ -176,7 +187,8 @@ describe("the city", () => {
           slab += (ax * by - bx * ay) / 2;
         }
         let blocks = 0;
-        for (let b = 0; b < island.blocks.kind.length; b++) blocks += area(polyAt(island.blocks, b));
+        for (let b = 0; b < island.blocks.kind.length; b++)
+          blocks += area(polyAt(island.blocks, b));
         expect(blocks / slab, `${island.name}, roughness ${roughness}`).toBeGreaterThan(0.74);
         expect(blocks / slab, `${island.name}, roughness ${roughness}`).toBeLessThan(0.95);
       }
@@ -194,7 +206,8 @@ describe("the city", () => {
           slab.y.push(island.city[i + 1] as number);
         }
         for (let i = 0; i < island.blocks.xy.length; i += 2) {
-          if (!holds(slab, island.blocks.xy[i] as number, island.blocks.xy[i + 1] as number)) over++;
+          if (!holds(slab, island.blocks.xy[i] as number, island.blocks.xy[i + 1] as number))
+            over++;
         }
       }
       expect(over, preset.name).toBe(0);
@@ -225,7 +238,9 @@ describe("the city", () => {
       for (let b = 0; b < island.blocks.kind.length; b++) {
         const kerb = polyAt(island.blocks, b);
         expect(area(kerb)).toBeGreaterThan(0);
-        expect(area(inset(kerb, (t) => pavementOf(t, city.pavement)))).toBeLessThanOrEqual(area(kerb));
+        expect(area(inset(kerb, (t) => pavementOf(t, city.pavement)))).toBeLessThanOrEqual(
+          area(kerb),
+        );
       }
     }
   });

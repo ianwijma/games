@@ -13,7 +13,16 @@ export const BUILDING_STRIDE = 8;
  * x, y: the centre. ux, uy: the direction of the front, so the front faces (uy, -ux).
  * width: along the front. depth, height: metres. dice: 0 to 1, for small differences.
  */
-export const BUILDING = { x: 0, y: 1, ux: 2, uy: 3, width: 4, depth: 5, height: 6, dice: 7 } as const;
+export const BUILDING = {
+  x: 0,
+  y: 1,
+  ux: 2,
+  uy: 3,
+  width: 4,
+  depth: 5,
+  height: 6,
+  dice: 7,
+} as const;
 
 export interface Label {
   text: string;

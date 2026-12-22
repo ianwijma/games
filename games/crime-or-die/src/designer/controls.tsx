@@ -12,7 +12,8 @@ import {
 type Change = (name: string, value: Value) => void;
 
 const decimals = (step: number) => (String(step).split(".")[1] ?? "").length;
-const snap = (s: NumberSetting, v: number) => Number((Math.round(v / s.step) * s.step).toFixed(decimals(s.step)));
+const snap = (s: NumberSetting, v: number) =>
+  Number((Math.round(v / s.step) * s.step).toFixed(decimals(s.step)));
 
 /** The slider runs from 0 to 1000; with `curve` it moves slowly at the low end. */
 function toSlider(s: NumberSetting, v: number): number {
@@ -67,7 +68,12 @@ function ChoiceRow({ s, value, onChange }: { s: ChoiceSetting; value: string; on
   return (
     <>
       <label htmlFor={id}>{s.label}</label>
-      <select id={id} className="cod-wide" value={value} onChange={(e) => onChange(s.name, e.target.value)}>
+      <select
+        id={id}
+        className="cod-wide"
+        value={value}
+        onChange={(e) => onChange(s.name, e.target.value)}
+      >
         {s.options.map((o) => (
           <option key={o.value} value={o.value}>
             {o.label}
@@ -132,7 +138,17 @@ export interface GroupsProps {
 }
 
 /** Settings under their group names. Searching opens every group that has a match. */
-export function Groups({ settings, values, made, locks, open, onToggle, onChange, onLock, find }: GroupsProps) {
+export function Groups({
+  settings,
+  values,
+  made,
+  locks,
+  open,
+  onToggle,
+  onChange,
+  onLock,
+  find,
+}: GroupsProps) {
   const groups = new Map<string, Setting[]>();
   const words = (find ?? "").toLowerCase().split(/\s+/).filter(Boolean);
   for (const s of settings) {
