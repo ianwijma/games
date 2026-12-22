@@ -330,6 +330,29 @@ describe("remove and grab", () => {
     expect(have(rig, "smelter")).toBe(0);
   });
 
+  it("reach is to the nearest tile of the machine, whichever tile is sent", () => {
+    const rig = setup("crafter-1"); // tiles X0..X0+2 by Y..Y+2; the nearest centre east is (X0+2.5, Y+2.5)
+    recipe(rig, "gear");
+    m(rig).out = 3;
+    // 5.8 tiles east of the nearest centre: 5.8 <= 6. The origin's centre is 7.8 away.
+    rig.place(0, X0 + 2.5 + 5.8, Y + 2.5);
+    rig.act(0, { type: "grab", x: X0, y: Y });
+    expect(have(rig, "gear")).toBe(3);
+    // 6.2 tiles from the nearest centre: both are refused, with the same words for any tile.
+    rig.place(0, X0 + 2.5 + 6.2, Y + 2.5);
+    for (const [x, y] of [
+      [X0, Y],
+      [X0 + 2, Y + 2],
+    ] as const) {
+      expect(() => rig.act(0, { type: "grab", x, y })).toThrow(new GameError(M.tooFar));
+      expect(() => rig.act(0, { type: "remove", x, y })).toThrow(new GameError(M.tooFar));
+    }
+    rig.place(0, X0 + 2.5 + 5.8, Y + 2.5);
+    rig.act(0, { type: "remove", x: X0, y: Y });
+    expect(have(rig, "crafter-1")).toBe(1);
+    expect(rig.machineAt(X0, Y)).toBeUndefined();
+  });
+
   it("an idle crafter removes with its items too", () => {
     const rig = setup("crafter-2");
     recipe(rig, "motor");
