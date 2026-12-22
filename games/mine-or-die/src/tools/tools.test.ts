@@ -8,12 +8,13 @@ import { createRealtimeTable } from "@games/realtime/testing";
 import { describe, expect, it } from "vitest";
 import { botsOf } from "../bots";
 import { dayTicks, quotaOf, TICKS_PER_MINUTE } from "../day";
+import { plantTree } from "../edit";
 import { countItem } from "../inventory";
 import { LONGEST_MESSAGE } from "../messages";
 import { NORMAL_MODE } from "../move";
 import { applyEventTo, predictFrom, snapshotOf } from "../sync";
 import { createRig, type Rig, trackedGame } from "../testing";
-import { TUNING } from "../tuning";
+import { GROW_TICKS, TUNING } from "../tuning";
 import {
   type Action,
   type Config,
@@ -494,6 +495,59 @@ describe("cheats: movement and the world", () => {
     call(rig, 0, "refill");
     expect(rig.state.chunks[key]?.taken).toBeUndefined();
     expect(rig.state.chunks[key]?.b).toBeDefined();
+  });
+
+  it("refill gives no ore back under a planted tree, young or grown, and gives it back beside it", () => {
+    const rig = createRig(1);
+    const first = must(rig.find((t) => t.ore !== null));
+    rig.place(0, first.x + 0.5, first.y + 3.5);
+    // Three tiles of one ore patch, each taken empty.
+    const patch: { x: number; y: number }[] = [];
+    for (let dy = -3; dy <= 3 && patch.length < 3; dy++) {
+      for (let dx = -3; dx <= 3 && patch.length < 3; dx++) {
+        const x = first.x + dx;
+        const y = first.y + dy;
+        if (tileAt(rig.state, x, y).ore !== null) patch.push({ x, y });
+      }
+    }
+    const [young, grown, beside] = patch as [
+      { x: number; y: number },
+      { x: number; y: number },
+      { x: number; y: number },
+    ];
+    expect(patch).toHaveLength(3);
+    for (const { x, y } of patch) {
+      const at = locate(x, y);
+      deltaOf(rig.state, at.key).taken = {
+        ...rig.state.chunks[at.key]?.taken,
+        [at.index]: tileAt(rig.state, x, y).left,
+      };
+    }
+    // A young tree on one, a grown one on the second, nothing on the third.
+    plantTree(rig.world, young.x, young.y, GROW_TICKS);
+    const g = locate(grown.x, grown.y);
+    deltaOf(rig.state, g.key).trees = { ...rig.state.chunks[g.key]?.trees, [g.index]: 1 };
+    call(rig, 0, "refill");
+    expect(tileAt(rig.state, beside.x, beside.y).ore).not.toBeNull(); // the ore beside is back
+    for (const t of [young, grown]) expect(tileAt(rig.state, t.x, t.y).ore).toBeNull();
+    // the tree stays what it was, and the young one keeps its time
+    expect(tileAt(rig.state, young.x, young.y).young).toBe(1);
+    expect(rig.state.chunks[locate(young.x, young.y).key]?.grow).toBeDefined();
+    expect(tileAt(rig.state, grown.x, grown.y).tree).toBe(true);
+  });
+
+  it("give of a tool takes one slot each: three axes fill three slots, and too many are refused", () => {
+    const rig = createRig(1);
+    expect(call(rig, 0, "give", { item: "axe", amount: 3 }).note).toBe("p0 gave themselves 3 axe");
+    expect(invOf(rig.world, "p0").filter((s) => s?.item === "axe")).toEqual([
+      { item: "axe", n: 1 },
+      { item: "axe", n: 1 },
+      { item: "axe", n: 1 },
+    ]);
+    expect(refused(rig, 0, "give", { item: "pickaxe", amount: 13 })).toBe(REFUSE.noRoom);
+    expect(call(rig, 0, "give", { item: "pickaxe", amount: 12 }).note).toBe(
+      "p0 gave themselves 12 pickaxe",
+    );
   });
 
   it("an unknown cheat is refused", () => {
