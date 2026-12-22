@@ -89,8 +89,9 @@ A young tree blocks walking and building like a full tree; the fence shows it (d
 ### Growth
 
 - `stepGrowth(world)` runs once in `stepClock`, right before `stepFactory`: every `grow` entry goes down by one; at 0 the entry goes and `trees[index]` becomes 1. It skips chunks without `grow`, and it must run before the early return in `stepFactory` can matter.
-- Growth counts only when the factory advances. It never reads or compares a world tick (`world.area.ticks`, `stamp`, the round's tick): those also run while the day stands still, and start again after a reload.
-- `grow` is part of the world's data, so it is in every copy 2C writes: the save, and the recovery copy of every few seconds. A reload goes on from that copy: at most the seconds since it was written are lost, and the time never starts again at the full 3 minutes.
+- Growth counts only when the factory advances. It never reads or compares a world tick (`world.area.ticks`, `stamp`, the round's tick): those also run while the day stands still, and start again after a reload. Nor `head.dayTick`: the "dayEnd" cheat jumps it and each day resets it.
+- `grow` is written into every copy without extra work (`dataOf` clones the chunks): the full save, and the recovery copy that 2C writes every 3 seconds (up to 15 on a huge world). Reading needs work: `chunkOf` in `saves.ts` builds a chunk from the fields it knows, so it must read `grow` and accept `trees` 2. A copy it refuses is skipped without an error and an older full save loads instead, so a mistake here does not show.
+- A reload goes on from the copy. The whole world goes back to it: a tree planted after the copy is gone, and its sapling is back in the inventory. The time never starts again at the full 3 minutes.
 - What follows from running in `stepClock`:
 
 | Situation                                                       | Growth                                                |
@@ -151,7 +152,9 @@ Sound (step 4, d139). Upgrades and spending money (step 5). Digging up a young t
 - Refill cheat: ore under a planted tree does not come back, ore beside it does.
 - Taps: with a sapling held, on ground, a stump, a belt, ore without a pebble, the pit, a full and a young tree.
 - World ticks without the factory: many host ticks in "shift", on the slip and at rate 0 leave `grow` exactly as it was.
-- Reload in the middle of growing, over the real session (`npm test` and `npm run test:async`): the owner's page goes away without a goodbye and comes back from the recovery copy, once in stage one and once in stage two. `grow` goes on from the copy's value, the guest's page shows the right stage, and the tree is full after the ticks that were left, not later.
+- A save with a young tree in each stage passes `loadSave` directly, with `grow` unchanged.
+- Reload in the middle of growing, over the real session with a guest (`npm test` and `npm run test:async`; model: `area/lifetime.test.ts`, `restore.load` and `t.reload(0)`): the owner's page goes away without a last save, once in stage one and once in stage two. An older copy is taken before planting, and play goes on after the newer one. The expected `grow` is read from the copy's envelope, not from the live world. After the reload `grow` goes on from there, the guest's page shows the right stage again, and the tree is full after the ticks that were left, not later.
+- The recovery copy itself (its code is in the newer 3A, so this test comes after the rebase; model: `saves.recovery.machine.test.ts` there): a full save before planting, then a recovery copy with a young tree in the real store. The load takes the copy, with its `grow`.
 - Real session (`npm test` and `npm run test:async`): a guest plants, both pages show it grow, the guest chops it with an axe.
 - Saves: all fixtures through `migrate` and on for a minute.
 
