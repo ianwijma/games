@@ -51,3 +51,30 @@ describe("the machine panel's head on a phone", () => {
     }
   });
 });
+
+/** The declarations of the first top-level rule for `selector`. */
+function plain(selector: string): string {
+  const at = css.indexOf(`\n${selector} {`);
+  if (at < 0) throw new Error(`no rule for ${selector}`);
+  const from = at + selector.length + 3;
+  return css.slice(from, css.indexOf("\n}\n", from));
+}
+
+describe("the machine panel's body on a short screen (3B)", () => {
+  it("is tight enough that a Crafter III row, the hint and one row of items fit in 844 x 390", () => {
+    // 248 px of panel less its border, its padding and the head's 44 px leaves 184 (measured):
+    // the row (94 px with a two-line slot name), the hint, the gaps and one 60 px row of items.
+    expect(plain(".mod-machine")).toMatch(/padding:\s*6px max\(8px/);
+    expect(plain(".mod-machine")).toMatch(/gap:\s*4px/);
+    expect(plain(".mod-mbody")).toMatch(/gap:\s*4px/);
+    expect(plain(".mod-mhint")).toMatch(/line-height:\s*16px/);
+  });
+
+  it("scrolls with the menu's glow on the edge that has more behind it", () => {
+    const body = plain(".mod-mbody");
+    expect(body).toMatch(/overflow-y:\s*auto/);
+    expect(body).toContain("no-repeat local");
+    expect(body).toContain("radial-gradient(farthest-side at 50% 0");
+    expect(body).toContain("radial-gradient(farthest-side at 50% 100%");
+  });
+});
