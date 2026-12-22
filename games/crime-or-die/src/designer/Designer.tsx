@@ -1,0 +1,1032 @@
+"use client";
+
+/**
+ * The map generator page. Left: what the map is (waits for Regenerate). Right: how you look at it
+ * (at once). On a phone the same panels open from the buttons in the corners.
+ */
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { encode } from "uqr";
+import { type Camera, CityView, type Stats } from "../draw/index";
+import {
+  BUILDING_STRIDE,
+  type City,
+  type FromLink,
+  fromQuery,
+  GENERATOR_VERSION,
+  type Label,
+  LOOK_SETTINGS,
+  MAP_SETTINGS,
+  PRESETS,
+  type Preset,
+  type Settings,
+  toQuery,
+  type Value,
+} from "../map/index";
+import { Groups } from "./controls";
+import { attachHands, limitZoom, zoomAt } from "./hands";
+import { Menu, NamePopup, SurePopup } from "./popups";
+import {
+  freeName,
+  fromFile,
+  isBuiltIn,
+  isTaken,
+  mapPart,
+  presetSettings,
+  readMine,
+  sameMap,
+  toFile,
+  writeMine,
+} from "./shelf";
+import { FLIGHT_MS, flight, type SpeedResult, score } from "./speed";
+import { readSpot, spotText } from "./spot";
+import { newSeed, surprise } from "./surprise";
+import type { FromWorker } from "./worker";
+import "./designer.css";
+
+/** The bundler replaces `process.env.NEXT_PUBLIC_*`; this package does not load Node's types. */
+declare const process: { env: { NEXT_PUBLIC_TEST_TOOLS?: string } };
+
+function download(name: string, content: Blob) {
+  const url = URL.createObjectURL(content);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
+async function copy(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    // Only secure pages get the clipboard. A page on the local network has to do it the old way.
+    const area = document.createElement("textarea");
+    area.value = text;
+    area.style.position = "fixed";
+    document.body.append(area);
+    area.select();
+    const done = document.execCommand("copy");
+    area.remove();
+    return done;
+  }
+}
+
+/** The set with this key put in, or taken out when it was there. */
+function flip(set: Set<string>, key: string): Set<string> {
+  const next = new Set(set);
+  if (!next.delete(key)) next.add(key);
+  return next;
+}
+
+interface Info {
+  code: string;
+  ms: number;
+  islands: number;
+  buildings: number;
+}
+
+function Code({ link }: { link: string }) {
+  const qr = useMemo(() => {
+    try {
+      return encode(link, { ecc: "L", border: 2 });
+    } catch {
+      return null;
+    }
+  }, [link]);
+  if (!qr) return <p className="cod-note">Too many changes for a QR code. Use Share link.</p>;
+  let path = "";
+  qr.data.forEach((row, y) => {
+    row.forEach((dark, x) => {
+      if (dark) path += `M${x} ${y}h1v1h-1z`;
+    });
+  });
+  return (
+    <svg
+      className="cod-qr"
+      viewBox={`0 0 ${qr.size} ${qr.size}`}
+      role="img"
+      aria-label="QR code of this map"
+    >
+      <rect width={qr.size} height={qr.size} fill="#fff" />
+      <path d={path} fill="#000" />
+    </svg>
+  );
+}
+
+/** The settings come from the address, which only exists in the browser. */
+export function Designer() {
+  const [link, setLink] = useState<FromLink | null>(null);
+  useEffect(() => setLink(fromQuery(window.location.search)), []);
+  return <div className="cod-designer">{link && <Studio link={link} />}</div>;
+}
+
+function Studio({ link }: { link: FromLink }) {
+  const first = link.settings;
+  const [values, setValues] = useState(first);
+  const [made, setMade] = useState<Settings | null>(null);
+  const [locks, setLocks] = useState(() => new Set<string>());
+  const [open, setOpen] = useState(
+    () => new Set(["Islands", "Main roads", "Show", "Light", "Speed"]),
+  );
+  const [panel, setPanel] = useState<"map" | "look" | "file" | null>(null);
+  const [find, setFind] = useState("");
+  const [live, setLive] = useState(false);
+  const [busy, setBusy] = useState<{ text: string; part: number } | null>(null);
+  const [info, setInfo] = useState<Info | null>(null);
+  const [message, setMessage] = useState<string | null>(
+    link.generator === GENERATOR_VERSION || link.code
+      ? null
+      : "This link was made with another version of the generator, so the map can differ.",
+  );
+  /** Set when the generator no longer makes the map this link was made of. */
+  const [drift, setDrift] = useState<{ was: string; now: string } | null>(null);
+  const [fps, setFps] = useState(0);
+  const [stats, setStats] = useState<Stats>({ calls: 0, triangles: 0, things: 0 });
+  const [result, setResult] = useState<SpeedResult | "running" | null>(null);
+  const [labels, setLabels] = useState<Label[]>([]);
+  const [mine, setMine] = useState(readMine);
+  /** The preset these settings started from. They may have changed since. */
+  const [chosen, setChosen] = useState<string | null>(
+    () =>
+      link.preset ??
+      [...PRESETS, ...mine].find((p) => sameMap(presetSettings(p), first))?.name ??
+      null,
+  );
+  const [popup, setPopup] = useState<"save" | "rename" | "delete" | null>(null);
+  const [showCode, setShowCode] = useState(false);
+
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const names = useRef<HTMLDivElement>(null);
+  const view = useRef<CityView | null>(null);
+  const worker = useRef<Worker | null>(null);
+  const city = useRef<City | null>(null);
+  const test = useRef<{
+    start: number;
+    frames: number[];
+    all: Camera;
+    street: Camera;
+    back: Camera;
+  } | null>(null);
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  // The newest values, for code that runs outside React.
+  const latest = useRef(values);
+  latest.current = values;
+  const madeNow = useRef(made);
+  madeNow.current = made;
+  const chosenNow = useRef(chosen);
+  chosenNow.current = chosen;
+  const codeNow = useRef<string | undefined>(undefined);
+  /** The map code in the link that opened this page, until the first map is there to compare. */
+  const promised = useRef(link.code);
+  const picker = useRef<HTMLInputElement>(null);
+  const spot = useRef<HTMLInputElement>(null);
+
+  /**
+   * The map on the screen as a link, with the look and the spot of this moment. `whole` leaves the
+   * spot out, so it opens on the whole map.
+   */
+  const linkFor = useCallback((how: { changedOnly?: boolean; whole?: boolean } = {}) => {
+    const v = view.current;
+    const settings = { ...latest.current, ...(madeNow.current ?? {}) };
+    if (v) {
+      settings["view-x"] = how.whole ? 0 : Math.round(v.camera.x);
+      settings["view-y"] = how.whole ? 0 : Math.round(v.camera.y);
+      settings["view-height"] = how.whole ? 0 : Math.round(v.camera.height);
+    }
+    const query = toQuery(settings, {
+      changedOnly: how.changedOnly,
+      preset: chosenNow.current ?? undefined,
+      code: codeNow.current,
+    });
+    return `${window.location.origin}${window.location.pathname}${query}`;
+  }, []);
+
+  /** Browsers allow only so many address changes per second, so wait for a pause. */
+  const saveSoon = useCallback(() => {
+    clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(() => window.history.replaceState(null, "", linkFor()), 350);
+  }, [linkFor]);
+
+  const run = useCallback(
+    (settings: Settings, history: "push" | "keep", fit: boolean) => {
+      const v = view.current;
+      if (!v) return;
+      worker.current?.terminate();
+      const w = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
+      worker.current = w;
+      const wanted = mapPart(settings);
+      const total = Number(wanted["island-count"]) * 2 + 1;
+      let done = 0;
+      let buildings = 0;
+      setBusy({ text: "Drawing the coast", part: 0 });
+      const fail = (why: string) => {
+        w.terminate();
+        setBusy(null);
+        setMessage(`The map could not be made: ${why}. Try fewer or smaller islands.`);
+      };
+      w.onerror = (e) => fail(e.message || "it is too big for this device");
+      w.onmessage = ({ data }: MessageEvent<FromWorker>) => {
+        if (worker.current !== w) return;
+        if ("error" in data) return fail(data.error);
+        const { step } = data;
+        v.add(step);
+        done++;
+        if (step.type === "coast") {
+          if (fit) v.showAll();
+          city.current = null;
+          setLabels([]);
+          setBusy({ text: "Laying the roads", part: done / total });
+        } else if (step.type === "ground") {
+          setLabels(v.labels);
+          setBusy({ text: `Building island ${step.ground.index + 1}`, part: done / total });
+        } else if (step.type === "built") {
+          buildings += step.built.buildings.length / BUILDING_STRIDE;
+          setBusy({ text: "Laying the roads", part: done / total });
+        } else {
+          city.current = step.city;
+          w.terminate();
+          setBusy(null);
+          madeNow.current = wanted;
+          codeNow.current = step.city.code;
+          setMade(wanted);
+          if (promised.current && promised.current !== step.city.code) {
+            setDrift({ was: promised.current, now: step.city.code });
+          }
+          promised.current = null;
+          setInfo({
+            code: step.city.code,
+            ms: data.ms,
+            islands: step.city.islands.length,
+            buildings,
+          });
+          if (history === "push") window.history.pushState(null, "", linkFor());
+          else saveSoon();
+        }
+      };
+      w.postMessage(settings);
+    },
+    [linkFor, saveSoon],
+  );
+
+  // The canvas, the first map and the drawing loop. Runs once.
+  useEffect(() => {
+    const el = canvas.current;
+    if (!el) return;
+    let v: CityView;
+    try {
+      v = new CityView(el);
+    } catch (e) {
+      setMessage(e instanceof Error ? e.message : String(e));
+      return;
+    }
+    view.current = v;
+    if (process.env.NEXT_PUBLIC_TEST_TOOLS === "1") {
+      // For screenshots and measurements from a script.
+      (window as unknown as { cityView: CityView }).cityView = v;
+    }
+    const height = Number(first["view-height"]);
+    if (height > 0) v.camera = { x: Number(first["view-x"]), y: Number(first["view-y"]), height };
+    run(first, "keep", height <= 0);
+    const stop = attachHands(el, v, saveSoon);
+    // A phone can take the graphics memory back from a page in the background. The address holds
+    // everything, so starting over brings the same map back.
+    const lost = (e: Event) => e.preventDefault();
+    const restored = () => window.location.reload();
+    el.addEventListener("webglcontextlost", lost);
+    el.addEventListener("webglcontextrestored", restored);
+    let frame = 0;
+    let last = performance.now();
+    let since = last;
+    let count = 0;
+    const loop = (now: number) => {
+      frame = requestAnimationFrame(loop);
+      const t = test.current;
+      if (t) {
+        if (t.start === 0) t.start = now;
+        else t.frames.push(now - last);
+        const at = (now - t.start) / FLIGHT_MS;
+        if (at >= 1) {
+          test.current = null;
+          v.camera = t.back;
+          setResult(score(t.frames));
+        } else v.camera = flight(at, t.all, t.street);
+      }
+      last = now;
+      v.look = latest.current;
+      v.draw(now);
+      count++;
+      // Follows the camera, except while someone types in it.
+      const field = spot.current;
+      if (field && document.activeElement !== field) {
+        const text = spotText(v.camera);
+        if (field.value !== text) field.value = text;
+      }
+      if (now - since > 500) {
+        setFps(Math.round((count * 1000) / (now - since)));
+        setStats(v.stats);
+        since = now;
+        count = 0;
+      }
+      const list = names.current?.children;
+      if (list) {
+        const h = v.camera.height;
+        const taken: [number, number, number][] = [];
+        for (let i = 0; i < list.length; i++) {
+          const span = list[i] as HTMLElement;
+          const label = v.labels[i];
+          let shown = label !== undefined && (label.big ? h > 1500 : h > 900 && h < 16_000);
+          if (label && shown) {
+            const [x, y] = v.toScreen(label.x, label.y);
+            // A name that would lie over another one stays away until you zoom in.
+            const half = label.text.length * (label.big ? 5.5 : 4);
+            shown = !taken.some(
+              ([tx, ty, th]) => Math.abs(tx - x) < th + half && Math.abs(ty - y) < 18,
+            );
+            if (shown) {
+              taken.push([x, y, half]);
+              span.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%)`;
+            }
+          }
+          span.style.visibility = shown ? "visible" : "hidden";
+        }
+      }
+    };
+    frame = requestAnimationFrame(loop);
+    return () => {
+      cancelAnimationFrame(frame);
+      stop();
+      el.removeEventListener("webglcontextlost", lost);
+      el.removeEventListener("webglcontextrestored", restored);
+      worker.current?.terminate();
+      clearTimeout(saveTimer.current);
+      v.clear();
+      view.current = null;
+    };
+  }, [first, run, saveSoon]);
+
+  // Back and forward in the browser are undo and redo.
+  useEffect(() => {
+    const back = () => {
+      const { settings, preset } = fromQuery(window.location.search);
+      setValues(settings);
+      latest.current = settings;
+      setChosen(preset);
+      const v = view.current;
+      const height = Number(settings["view-height"]);
+      if (v && height > 0) {
+        v.camera = { x: Number(settings["view-x"]), y: Number(settings["view-y"]), height };
+      }
+      if (!madeNow.current || !sameMap(settings, madeNow.current)) run(settings, "keep", false);
+    };
+    window.addEventListener("popstate", back);
+    return () => window.removeEventListener("popstate", back);
+  }, [run]);
+
+  const dirty = made !== null && !sameMap(values, made);
+  useEffect(() => {
+    if (!live || !dirty) return;
+    const timer = setTimeout(() => run(values, "keep", false), 160);
+    return () => clearTimeout(timer);
+  }, [live, dirty, values, run]);
+
+  useEffect(() => {
+    if (!message) return;
+    const timer = setTimeout(() => setMessage(null), 7000);
+    return () => clearTimeout(timer);
+  }, [message]);
+
+  const change = useCallback(
+    (key: string, value: Value) => {
+      setValues((v) => ({ ...v, [key]: value }));
+      if (LOOK_SETTINGS.some((s) => s.name === key)) saveSoon();
+    },
+    [saveSoon],
+  );
+  const toggleGroup = useCallback((g: string) => setOpen((o) => flip(o, g)), []);
+  const toggleLock = useCallback((n: string) => setLocks((l) => flip(l, n)), []);
+
+  /** New settings and the map that belongs to them, in one go. */
+  const go = (settings: Settings, fit = false) => {
+    setValues(settings);
+    latest.current = settings;
+    promised.current = null;
+    setDrift(null);
+    run(settings, "push", fit);
+  };
+  /** The address and the list both say which preset it is, so both change together. */
+  const choose = (name: string | null) => {
+    chosenNow.current = name;
+    setChosen(name);
+  };
+  const loadPreset = (preset: Preset, fit = true) => {
+    choose(preset.name);
+    go({ ...values, ...mapPart(presetSettings(preset)) }, fit);
+  };
+
+  /** A street corner near the middle of the screen, or in the main downtown when far away. */
+  const nearestStreet = (): Camera | null => {
+    const v = view.current;
+    const c = city.current;
+    if (!v || !c) return null;
+    const hub = c.islands[0];
+    const target = v.camera.height > 3000 && hub ? { x: hub.x, y: hub.y } : v.camera;
+    let best = Infinity;
+    const camera = { x: target.x, y: target.y, height: 85 };
+    for (const island of c.islands) {
+      const { xy, start } = island.blocks;
+      for (let b = 0; b + 1 < start.length; b++) {
+        const i = (start[b] as number) * 2;
+        const dx = (xy[i] as number) - target.x;
+        const dy = (xy[i + 1] as number) - target.y;
+        const d = dx * dx + dy * dy;
+        if (d < best) {
+          best = d;
+          camera.x = xy[i] as number;
+          camera.y = xy[i + 1] as number;
+        }
+      }
+    }
+    return camera;
+  };
+  const lookAt = (camera: Camera | null) => {
+    if (camera && view.current) view.current.camera = camera;
+    saveSoon();
+  };
+  const goToSpot = () => {
+    const v = view.current;
+    if (!v || !spot.current) return;
+    const wanted = readSpot(spot.current.value, v.camera);
+    if (!wanted) {
+      setMessage("Type a spot like 300, -200, 180, or paste a link.");
+      return;
+    }
+    lookAt({ ...wanted, height: limitZoom(v, wanted.height) });
+    spot.current.blur();
+    setPanel(null);
+  };
+  const zoom = (factor: number) => {
+    const v = view.current;
+    if (v) zoomAt(v, factor, v.canvas.clientWidth / 2, v.canvas.clientHeight / 2);
+    saveSoon();
+  };
+  const showAll = () => {
+    view.current?.showAll();
+    saveSoon();
+  };
+
+  const startTest = () => {
+    const v = view.current;
+    if (!v) return;
+    const back = { ...v.camera };
+    v.showAll();
+    const all = { ...v.camera, height: limitZoom(v, v.camera.height) };
+    const street = nearestStreet();
+    if (!street) return;
+    setResult("running");
+    setPanel(null);
+    test.current = { start: 0, frames: [], all, street, back };
+  };
+
+  const share = async (whole: boolean) => {
+    const url = linkFor({ whole });
+    window.history.replaceState(null, "", linkFor());
+    if (navigator.share && matchMedia("(pointer: coarse)").matches) {
+      try {
+        await navigator.share({ title: "Crime or Die map", url });
+        return;
+      } catch (e) {
+        // Closing the share sheet is not a problem; anything else falls back to copying.
+        if (e instanceof DOMException && e.name === "AbortError") return;
+      }
+    }
+    const what = whole ? "Link to the whole map" : "Link to this spot";
+    setMessage(
+      (await copy(url)) ? `${what} copied.` : "Could not copy. The link is in the address bar.",
+    );
+  };
+  const saveImage = () => {
+    const v = view.current;
+    if (!v) return;
+    // The picture only exists right after drawing.
+    v.settle();
+    v.draw(performance.now());
+    v.canvas.toBlob((blob) => {
+      if (blob) download(`crime-or-die-${values.seed}.png`, blob);
+    });
+  };
+
+  const changes = made ? MAP_SETTINGS.filter((m) => made[m.name] !== values[m.name]).length : 0;
+  const all = [...PRESETS, ...mine];
+  const current = all.find((p) => p.name === chosen);
+  const own = current !== undefined && mine.includes(current);
+  const altered = current !== undefined && !sameMap(presetSettings(current), values);
+  const title = current ? `${current.name}${altered ? " (changed)" : ""}` : "Your own settings";
+
+  /** Keeps the list of own presets, and says so when the browser will not. */
+  const keep = (list: Preset[], done: string) => {
+    setMine(list);
+    setMessage(
+      writeMine(list)
+        ? done
+        : "This browser does not keep presets. Use Export to save it as a file.",
+    );
+    // At once: the old name in the address no longer means anything.
+    window.history.replaceState(null, "", linkFor());
+  };
+  const savePreset = (name: string) => {
+    const others = mine.filter((p) => !isTaken(p.name, [{ name, settings: {} }]));
+    choose(name);
+    keep([...others, { name, settings: mapPart(values) }], `Saved as ${name}.`);
+  };
+  const renamePreset = (name: string) => {
+    choose(name);
+    keep(
+      mine.map((p) => (p === current ? { ...p, name } : p)),
+      `Renamed to ${name}.`,
+    );
+  };
+  const deletePreset = () => {
+    choose(null);
+    keep(
+      mine.filter((p) => p !== current),
+      `${current?.name} deleted. Its settings are still on the screen.`,
+    );
+  };
+  const exportPreset = () => {
+    const file = toFile({ name: current?.name ?? String(values.seed), settings: values });
+    download(file.name, new Blob([file.text], { type: "application/json" }));
+  };
+  const importPreset = async (file: File) => {
+    // A preset is a few kilobytes; anything big is another file.
+    const found = file.size < 1_000_000 ? fromFile(await file.text()) : null;
+    if (!found) {
+      setMessage(`${file.name} is not a Crime or Die preset.`);
+      return;
+    }
+    const preset = { name: freeName(found.name, mine), settings: found.settings };
+    keep([...mine, preset], `Imported as ${preset.name}.`);
+    loadPreset(preset);
+  };
+  const locked = "Built-in presets stay as they are";
+  const regenerate = busy ? (
+    <button
+      type="button"
+      className="cod-main"
+      onClick={() => {
+        worker.current?.terminate();
+        setBusy(null);
+        setMessage("Stopped.");
+      }}
+    >
+      Stop
+    </button>
+  ) : (
+    <button
+      type="button"
+      className="cod-main"
+      data-dirty={changes > 0 || undefined}
+      onClick={() => go(values)}
+    >
+      Regenerate{changes > 0 ? ` (${changes})` : ""}
+    </button>
+  );
+
+  return (
+    <>
+      <header className="cod-top">
+        <button
+          type="button"
+          className="cod-corner"
+          aria-label="Map settings"
+          aria-expanded={panel === "map"}
+          onClick={() => setPanel(panel === "map" ? null : "map")}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 7h16M4 12h16M4 17h16" />
+          </svg>
+        </button>
+        <button
+          type="button"
+          className="cod-corner cod-middle"
+          aria-expanded={panel === "file"}
+          onClick={() => setPanel(panel === "file" ? null : "file")}
+        >
+          <span>{current ? title : String(values.seed)}</span>
+          <span aria-hidden="true">{panel === "file" ? "▴" : "▾"}</span>
+        </button>
+        <div className="cod-file" data-open={panel === "file" || undefined}>
+          <strong className="cod-title">Crime or Die map</strong>
+          <div className="cod-preset">
+            <label className="cod-field">
+              <span>Preset</span>
+              <select
+                value={current?.name ?? ""}
+                onChange={(e) => {
+                  const p = all.find((q) => q.name === e.target.value);
+                  if (p) loadPreset(p);
+                }}
+              >
+                {!current && <option value="">{title}</option>}
+                <optgroup label="Built-in">
+                  {PRESETS.map((p) => (
+                    <option key={p.name} value={p.name}>
+                      {p === current ? title : p.name}
+                    </option>
+                  ))}
+                </optgroup>
+                {mine.length > 0 && (
+                  <optgroup label="Yours">
+                    {mine.map((p) => (
+                      <option key={p.name} value={p.name}>
+                        {p === current ? title : p.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
+              </select>
+            </label>
+            <Menu
+              label="Preset options"
+              className="cod-dots"
+              items={[
+                {
+                  label: "Save…",
+                  note: "Keep these settings under a name",
+                  onPick: () => setPopup("save"),
+                },
+                {
+                  label: "Rename…",
+                  note: own ? undefined : locked,
+                  disabled: !own,
+                  onPick: () => setPopup("rename"),
+                },
+                {
+                  label: "Reset",
+                  note: `Back to ${current?.name ?? "Dusk City"}`,
+                  disabled: current !== undefined && !altered,
+                  onPick: () => loadPreset(current ?? (PRESETS[0] as Preset), false),
+                },
+                { label: "Export", note: "Save as a file", onPick: exportPreset },
+                {
+                  label: "Import…",
+                  note: "Open a preset file",
+                  onPick: () => picker.current?.click(),
+                },
+                {
+                  label: "Delete…",
+                  note: own ? undefined : locked,
+                  disabled: !own,
+                  onPick: () => setPopup("delete"),
+                },
+              ]}
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="5" r="2" />
+                <circle cx="12" cy="12" r="2" />
+                <circle cx="12" cy="19" r="2" />
+              </svg>
+            </Menu>
+            <input
+              ref={picker}
+              type="file"
+              accept=".json,application/json"
+              hidden
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                // Emptied, so the same file can be picked again.
+                e.target.value = "";
+                if (file) importPreset(file);
+              }}
+            />
+          </div>
+          <label className="cod-field">
+            <span>Seed</span>
+            <input
+              type="text"
+              value={String(values.seed)}
+              maxLength={60}
+              spellCheck={false}
+              onChange={(e) => change("seed", e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") go(values);
+              }}
+            />
+          </label>
+          <button type="button" onClick={() => go({ ...values, seed: newSeed() })}>
+            New seed
+          </button>
+          <button
+            type="button"
+            title="Random settings. Locked ones stay as they are"
+            onClick={() => {
+              choose(null);
+              go(surprise(values, locks), true);
+            }}
+          >
+            Surprise me
+          </button>
+          <span className="cod-wide-only">{regenerate}</span>
+          <span className="cod-space" />
+          <button type="button" aria-expanded={showCode} onClick={() => setShowCode(!showCode)}>
+            QR code
+          </button>
+          <button type="button" onClick={saveImage}>
+            Save image
+          </button>
+          <Menu
+            className="cod-main"
+            items={[
+              {
+                label: "This spot",
+                note: "Opens exactly where you look now",
+                onPick: () => share(false),
+              },
+              {
+                label: "The whole map",
+                note: "Opens with everything in view",
+                onPick: () => share(true),
+              },
+            ]}
+          >
+            Share link ▾
+          </Menu>
+          {showCode && (
+            <div className="cod-code">
+              <Code link={linkFor({ changedOnly: true })} />
+              <p className="cod-note">Point your phone's camera here to open this spot.</p>
+            </div>
+          )}
+        </div>
+        <button
+          type="button"
+          className="cod-corner"
+          aria-label="Look settings"
+          aria-expanded={panel === "look"}
+          onClick={() => setPanel(panel === "look" ? null : "look")}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12Z" />
+            <circle cx="12" cy="12" r="3" />
+          </svg>
+        </button>
+      </header>
+
+      <aside
+        className="cod-panel cod-left"
+        data-open={panel === "map" || undefined}
+        aria-label="The map"
+      >
+        <div className="cod-head">
+          <h2>The map</h2>
+          <p className="cod-note">Press Regenerate to apply.</p>
+          <input
+            type="search"
+            placeholder="Find a setting"
+            aria-label="Find a setting"
+            value={find}
+            onChange={(e) => setFind(e.target.value)}
+          />
+          <label className="cod-check">
+            <input type="checkbox" checked={live} onChange={(e) => setLive(e.target.checked)} />
+            Regenerate while I change things
+          </label>
+        </div>
+        <div className="cod-scroll">
+          <Groups
+            settings={MAP_SETTINGS}
+            values={values}
+            made={made}
+            locks={locks}
+            open={open}
+            onToggle={toggleGroup}
+            onChange={change}
+            onLock={toggleLock}
+            find={find}
+          />
+        </div>
+        <div className="cod-narrow-only cod-foot">{regenerate}</div>
+      </aside>
+
+      <main className="cod-map">
+        <canvas
+          ref={canvas}
+          tabIndex={0}
+          aria-label="The map. Drag to move, scroll or pinch to zoom."
+        />
+        <div
+          className="cod-names"
+          ref={names}
+          hidden={values["show-names"] !== true}
+          aria-hidden="true"
+        >
+          {labels.map((l) => (
+            <span key={`${l.text}${l.x}`} data-big={l.big || undefined}>
+              {l.text}
+            </span>
+          ))}
+        </div>
+        <div className="cod-zoom">
+          <button
+            type="button"
+            className="cod-wide-only"
+            aria-label="Zoom in"
+            onClick={() => zoom(0.55)}
+          >
+            +
+          </button>
+          <button
+            type="button"
+            className="cod-wide-only"
+            aria-label="Zoom out"
+            onClick={() => zoom(1.8)}
+          >
+            −
+          </button>
+          <button type="button" onClick={showAll}>
+            All
+          </button>
+          <button type="button" onClick={() => lookAt(nearestStreet())}>
+            Street
+          </button>
+        </div>
+        <div className="cod-status">
+          {busy ? (
+            <>
+              <span>{busy.text}</span>
+              <progress value={busy.part} max={1} />
+            </>
+          ) : (
+            info && (
+              <span>
+                {fps} fps · {info.buildings.toLocaleString("en")} buildings · made in{" "}
+                {(info.ms / 1000).toFixed(info.ms < 950 ? 2 : 1)} s · {info.code}
+              </span>
+            )
+          )}
+        </div>
+        <div className="cod-narrow-only cod-bottom">{regenerate}</div>
+        {(drift || message) && (
+          <div className="cod-message" role="status">
+            {drift ? (
+              <>
+                <p>
+                  <strong>This map has changed since the link was made.</strong> The generator now
+                  makes another map from the same settings: {drift.was} became {drift.now}.
+                </p>
+                <button type="button" onClick={() => setDrift(null)}>
+                  OK
+                </button>
+              </>
+            ) : (
+              message
+            )}
+          </div>
+        )}
+      </main>
+
+      <aside
+        className="cod-panel cod-right"
+        data-open={panel === "look" || undefined}
+        aria-label="The look"
+      >
+        <div className="cod-head">
+          <h2>The look</h2>
+          <p className="cod-note">Changes at once.</p>
+        </div>
+        <div className="cod-scroll">
+          <form
+            className="cod-spot"
+            onSubmit={(e) => {
+              e.preventDefault();
+              goToSpot();
+            }}
+          >
+            <label htmlFor="cod-spot">Where you look: x, y, height</label>
+            <input
+              id="cod-spot"
+              ref={spot}
+              type="text"
+              autoComplete="off"
+              spellCheck={false}
+              onFocus={(e) => e.target.select()}
+            />
+            <button type="submit">Go</button>
+            <button
+              type="button"
+              onClick={async () => {
+                const text = view.current ? spotText(view.current.camera) : "";
+                setMessage((await copy(text)) ? `${text} copied.` : `Could not copy: ${text}`);
+              }}
+            >
+              Copy
+            </button>
+          </form>
+          <Groups
+            settings={LOOK_SETTINGS}
+            values={values}
+            open={open}
+            onToggle={toggleGroup}
+            onChange={change}
+          />
+          <section className="cod-group">
+            <h3>
+              <button
+                type="button"
+                aria-expanded={open.has("Speed")}
+                onClick={() => toggleGroup("Speed")}
+              >
+                <span>Speed</span>
+                <span aria-hidden="true">{open.has("Speed") ? "−" : "+"}</span>
+              </button>
+            </h3>
+            {open.has("Speed") && (
+              <dl className="cod-facts">
+                <dt>Now</dt>
+                <dd>{fps} fps</dd>
+                <dt>Triangles</dt>
+                <dd>{Math.round(stats.triangles).toLocaleString("en")}</dd>
+                <dt>Draw calls</dt>
+                <dd>{stats.calls}</dd>
+                <dt>Small things</dt>
+                <dd>{stats.things.toLocaleString("en")}</dd>
+                {info && (
+                  <>
+                    <dt>Islands</dt>
+                    <dd>{info.islands}</dd>
+                    <dt>Buildings</dt>
+                    <dd>{info.buildings.toLocaleString("en")}</dd>
+                    <dt>Time to make</dt>
+                    <dd>{(info.ms / 1000).toFixed(2)} s</dd>
+                    <dt title="Same code on two devices = exactly the same map">Map code</dt>
+                    <dd>{info.code}</dd>
+                  </>
+                )}
+                {result && result !== "running" && (
+                  <>
+                    <dt>Test: average</dt>
+                    <dd>{result.average} fps</dd>
+                    <dt>Test: slowest 1%</dt>
+                    <dd>{result.low} fps</dd>
+                    <dt>Test: longest frame</dt>
+                    <dd>{result.worst} ms</dd>
+                  </>
+                )}
+              </dl>
+            )}
+            {open.has("Speed") && (
+              <button
+                type="button"
+                className="cod-block"
+                disabled={result === "running"}
+                onClick={startTest}
+              >
+                {result === "running" ? "Flying…" : "Run speed test"}
+              </button>
+            )}
+          </section>
+        </div>
+      </aside>
+
+      {popup === "save" && (
+        <NamePopup
+          title="Save preset"
+          start={own ? (current?.name ?? "") : ""}
+          check={(name) =>
+            isBuiltIn(name)
+              ? { problem: "A built-in preset has that name.", button: "Save" }
+              : { button: isTaken(name, mine) ? "Replace" : "Save" }
+          }
+          onDone={savePreset}
+          onClose={() => setPopup(null)}
+        />
+      )}
+      {popup === "rename" && current && (
+        <NamePopup
+          title={`Rename ${current.name}`}
+          start={current.name}
+          check={(name) => ({
+            problem: isTaken(
+              name,
+              mine.filter((p) => p !== current),
+            )
+              ? "Another preset has that name."
+              : undefined,
+            button: "Rename",
+          })}
+          onDone={renamePreset}
+          onClose={() => setPopup(null)}
+        />
+      )}
+      {popup === "delete" && current && (
+        <SurePopup
+          title={`Delete ${current.name}?`}
+          text="It is gone from this browser for good. Export it first if you may want it back."
+          button="Delete"
+          onDone={deletePreset}
+          onClose={() => setPopup(null)}
+        />
+      )}
+    </>
+  );
+}

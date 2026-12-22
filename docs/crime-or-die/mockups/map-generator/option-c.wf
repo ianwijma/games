@@ -1,0 +1,70 @@
+# Option C: the map fills the screen, controls float on top
+1440x960
+style clean
+h 20 14 Question 1 of 2 - C: Map first, floating controls .22
+
+# map, edge to edge
+b 0 56 1440 960 .o
+o 120 400 420 660 .f
+o 470 260 980 800 .f
+o 990 600 1320 860 .f
+o 1000 160 1240 380 .f
+l 420 530 470 530
+l 946 640 1010 680
+l 950 420 1040 340
+t 245 520 Island
+t 700 520 Hub
+t 1120 730 Island
+t 1095 265 Island
+
+# icon rail
+b 16 128 96 744 .z2
+z 3
+t 56 148 Islands .c .13 .b
+l 28 180 84 180
+t 56 200 Coast .c .13
+l 28 232 84 232
+t 56 252 Zones .c .13
+l 28 284 84 284
+t 56 304 Roads .c .13
+l 28 336 84 336
+t 56 356 Houses .c .13
+l 28 388 84 388
+t 56 408 Props .c .13
+l 28 440 84 440
+t 56 460 Transit .c .13
+l 28 492 84 492
+t 56 512 Light .c .13
+l 28 544 84 544
+t 56 564 Camera .c .13
+l 28 596 84 596
+t 56 616 Life .c .13
+l 28 648 84 648
+t 56 668 Speed .c .13
+
+# one open group
+b 108 128 428 320
+t 124 144 Islands .b
+t 404 144 x .b
+t 124 180 Island count .13
+slider 240 178 344 198 .p40
+in 356 172 412 204 4 .r6
+t 124 220 Hub size (km) .13
+slider 240 218 344 238 .p60
+in 356 212 412 244 6 .r6
+t 124 260 Water between .13
+slider 240 258 344 278 .p30
+in 356 252 412 284 1.1 .r6
+
+# top right
+btn 1192 72 1308 108 Save image .s
+btn 1320 72 1424 108 Share link
+sel 16 72 216 108 Preset: Dusk City
+
+# bottom bar
+b 420 880 1020 944
+in 436 892 616 932 Seed: dusk-4821
+btn 628 892 736 932 New seed .s
+btn 748 892 1004 932 Regenerate
+b 1280 896 1424 944
+t 1352 912 60 fps | 3.1 s .c .13

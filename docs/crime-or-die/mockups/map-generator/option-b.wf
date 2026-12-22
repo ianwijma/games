@@ -1,0 +1,114 @@
+# Option B: left = the map (needs Regenerate), right = the look (changes at once)
+1440x960
+style clean
+h 20 14 Question 1 of 2 - B: Two sides .22
+
+# top bar
+b 0 56 1440 112
+t 20 76 Crime or Die map .b
+sel 200 66 400 102 Preset: Dusk City
+in 412 66 592 102 Seed: dusk-4821
+btn 604 66 712 102 New seed .s
+btn 724 66 856 102 Regenerate
+btn 1180 66 1296 102 Save image .s
+btn 1308 66 1420 102 Share link
+
+# left panel: the map
+b 0 112 320 960
+t 16 128 The map .b
+t 16 150 Press Regenerate to apply .12 .m
+l 16 176 304 176
+t 16 192 Islands .b
+t 284 192 - .b
+t 16 224 Island count .13
+slider 132 222 232 242 .p40
+in 244 216 304 248 4 .r6
+t 16 264 Hub size (km) .13
+slider 132 262 232 282 .p60
+in 244 256 304 288 6 .r6
+t 16 304 Water between .13
+slider 132 302 232 322 .p30
+in 244 296 304 328 1.1 .r6
+l 16 344 304 344
+t 16 360 Roads .b
+t 284 360 - .b
+t 16 392 Main roads .13
+sel 132 384 304 416 Loop and spokes
+t 16 432 Block length .13
+slider 132 430 232 450 .p50
+in 244 424 304 456 150 .r6
+l 16 472 304 472
+t 16 488 Street props .b
+t 284 488 - .b
+t 16 520 Fire hydrants .13
+slider 132 518 218 538 .p95
+in 226 512 304 544 1000000 .r6
+t 16 560 Street lamps .13
+slider 132 558 218 578 .p35
+in 226 552 304 584 40000 .r6
+l 16 600 304 600
+t 16 616 Coast and hills .b
+t 284 616 + .b
+l 16 644 304 644
+t 16 660 Zones .b
+t 284 660 + .b
+l 16 688 304 688
+t 16 704 Buildings .b
+t 284 704 + .b
+l 16 732 304 732
+t 16 748 Transit and places .b
+t 284 748 + .b
+
+# right panel: the look
+b 1140 112 1440 960
+t 1156 128 The look .b
+t 1156 150 Changes at once .12 .m
+l 1156 176 1424 176
+t 1156 192 Show .b
+chk 1156 220 1280 244 *Buildings
+chk 1296 220 1424 244 *Props
+chk 1156 252 1280 276 *Names
+chk 1296 252 1424 276 Zones
+l 1156 292 1424 292
+t 1156 308 Light .b
+t 1156 340 Time of day .13
+slider 1256 338 1424 358 .p75
+t 1156 372 Lamp glow .13
+slider 1256 370 1424 390 .p60
+l 1156 408 1424 408
+t 1156 424 Camera .b
+t 1156 456 Building lean .13
+slider 1256 454 1424 474 .p50
+t 1156 488 Pixel size .13
+slider 1256 486 1424 506 .p30
+l 1156 524 1424 524
+t 1156 540 Life .b
+t 1156 572 Cars .13
+slider 1256 570 1424 590 .p45
+t 1156 604 People .13
+slider 1256 602 1424 622 .p45
+l 1156 640 1424 640
+t 1156 656 Speed .b
+t 1156 688 60 fps .b
+t 1156 712 41,200 buildings .13
+t 1156 734 Made in 3.1 s .13
+btn 1156 764 1424 804 Run speed test .s
+
+# map
+b 320 112 1140 960 .o
+o 350 230 560 430 .f
+o 540 290 880 700 .f
+o 860 600 1100 820 .f
+o 900 200 1080 370 .f
+l 520 380 560 420
+l 850 610 890 650
+l 860 400 920 340
+t 430 320 Island
+t 690 480 Hub
+t 955 700 Island
+t 965 275 Island
+btn 1080 128 1124 172 + .s
+btn 1080 180 1124 224 - .s
+b 440 896 1020 944
+t 456 912 Building the city: 7 of 12, streets .13
+prog 720 914 1004 926 .p58

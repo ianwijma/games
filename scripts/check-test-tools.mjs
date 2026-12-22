@@ -15,6 +15,10 @@ export const MARKERS = [
   { text: "mod-perf-1", what: "the performance recorder (packages/react/src/tools/perf.ts)" },
   { text: "Walk through walls", what: "Mine or Die's page tools" },
   { text: "gave themselves", what: "Mine or Die's host tools (the worker chunk)" },
+  {
+    text: "cod-designer",
+    what: "the Crime or Die map generator (games/crime-or-die/src/designer)",
+  },
 ];
 
 const EXTENSIONS = new Set([".js", ".css", ".html"]);

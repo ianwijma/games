@@ -1,0 +1,32 @@
+# One engine, two users: the designer and the game
+1240x450
+style clean
+h 20 14 How it works: one engine, used twice .22
+
+b 20 80 240 180
+t 130 104 Settings .c .b
+t 130 132 in the link, by name .c .13
+a 240 130 300 130 .n
+b 300 80 580 180 .f
+t 440 104 Map maker .c .b
+t 440 132 same link = same map .c .13
+a 580 130 640 130 .n
+b 640 80 920 180 .f
+t 780 104 Map drawer .c .b
+t 780 132 whole city down to street .c .13
+a 920 130 980 130 .n
+b 980 80 1220 180
+t 1100 104 Your screen .c .b
+t 1100 132 computer or phone .c .13
+
+b 270 56 950 210 .d
+n 610 220 Shared code, lives with the game .c .14
+
+a 440 330 440 250 .n
+a 780 330 780 250 .n
+b 270 330 580 430
+t 425 354 Map generator page .c .b
+t 425 382 panels, Regenerate, Share .c .13
+b 640 330 950 430
+t 795 354 The game, later .c .b
+t 795 382 loads your exact map .c .13

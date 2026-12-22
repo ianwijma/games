@@ -6,13 +6,13 @@ removed from this file.
 
 GAME = about this game. CORE = about the shared libraries.
 
-The next new question is number 134. Design draft: [README.md](README.md).
+The next new question is number 135. Design draft: [README.md](README.md).
 
 ## Open
 
 Questions the lead cannot answer alone.
 
-None right now.
+- 134 GAME: What is behind a hidden hatch in a court (row 163)? A tunnel to another hatch, a way into the metro, or something else. For now it is only drawn.
 
 ## To be confirmed
 

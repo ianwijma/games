@@ -1,0 +1,447 @@
+/**
+ * The camera hangs straight above the map at `uEye.z` metres. A point at height z is drawn as if
+ * seen from there, so tall buildings lean away from the middle of the screen by themselves.
+ */
+import { LOOKS, SURFACE, SURFACE_COLOURS, ZONE_COLOURS } from "./art";
+
+const COMMON = `
+uniform vec3 uEye;      // x, y of the middle of the screen, and how high the camera hangs
+uniform vec2 uZoom;     // from metres to screen, at ground level
+uniform float uTall;    // stretches buildings
+vec4 place(vec2 p, float z) {
+  vec2 r = p - uEye.xy;
+  // Tops never rise above the camera: the higher, the more they are squeezed.
+  float cap = uEye.z * 0.82;
+  float h = cap * z / (cap + z);
+  float w = uEye.z - h;
+  float n = uEye.z * 0.08, f = uEye.z * 1.05;
+  return vec4(r.x * uZoom.x, -r.y * uZoom.y, (f + n) / (f - n) * w - 2.0 * f * n / (f - n), w);
+}
+`;
+
+const LIGHT = `
+uniform vec3 uTint;
+uniform float uDark;
+uniform float uMpp;     // metres per pixel at ground level
+uniform float uZones;
+float hash(ivec2 c, int k) {
+  uint h = uint(c.x) * 0x8da6b343u ^ uint(c.y) * 0xd8163841u ^ uint(k) * 0xcb1ab31fu;
+  h ^= h >> 13; h *= 0x5bd1e995u; h ^= h >> 15; h *= 0x27d4eb2du; h ^= h >> 14;
+  return float(h >> 8) / 16777216.0;
+}
+// How visible a detail of this many metres is: gone before it would flicker.
+float seen(float metres) { return clamp((metres / uMpp - 0.6) / 1.4, 0.0, 1.0); }
+vec3 zone(int z) {
+  vec3 c[${ZONE_COLOURS.length}] = vec3[](${ZONE_COLOURS.map((c) => `vec3(${c.map((v) => v.toFixed(3)).join(",")})`).join(",")});
+  return c[clamp(z, 0, ${ZONE_COLOURS.length - 1})];
+}
+`;
+
+const S = Object.fromEntries(Object.entries(SURFACE)) as Record<keyof typeof SURFACE, number>;
+
+export const GROUND_VERTEX = `${COMMON}
+layout(location=0) in vec2 aPos;
+layout(location=1) in vec4 aInfo;  // surface, zone (255 = none), see-through, 0
+out vec2 vPos;
+flat out ivec2 vInfo;
+out float vAlpha;
+void main() {
+  vPos = aPos;
+  vInfo = ivec2(aInfo.xy + 0.5);
+  vAlpha = aInfo.z / 255.0;
+  gl_Position = place(aPos, 0.0);
+}`;
+
+export const GROUND_FRAGMENT = `${LIGHT}
+in vec2 vPos;
+flat in ivec2 vInfo;
+in float vAlpha;
+out vec4 colour;
+void main() {
+  vec3 base[${SURFACE_COLOURS.length}] = vec3[](${SURFACE_COLOURS.map((c) => `vec3(${c.map((v) => v.toFixed(3)).join(",")})`).join(",")});
+  int s = vInfo.x;
+  vec3 c = base[s];
+  ivec2 fine = ivec2(floor(vPos * 4.0));
+  ivec2 mid = ivec2(floor(vPos / 1.5));
+  ivec2 wide = ivec2(floor(vPos / 11.0));
+  float n = (hash(fine, 1) - 0.5) * seen(0.25) * 0.10
+          + (hash(mid, 2) - 0.5) * seen(1.5) * 0.12
+          + (hash(wide, 3) - 0.5) * seen(11.0) * 0.12;
+  if (s == ${S.sea} || s == ${S.shallow}) {
+    ivec2 wave = ivec2(floor(vPos / vec2(7.0, 2.0)));
+    n = (hash(wave, 4) > 0.93 ? 0.35 : 0.0) * seen(2.0) + (hash(ivec2(floor(vPos / 60.0)), 5) - 0.5) * 0.10;
+  } else if (s == ${S.park} || s == ${S.field} || s == ${S.lawn} || s == ${S.grass}) {
+    // Tufts up close, and darker clumps so a park reads as trees from far away.
+    n = n * 1.8 + (hash(ivec2(floor(vPos / 26.0)), 6) - 0.5) * (s == ${S.lawn} || s == ${S.grass} ? 0.10 : 0.34);
+    if (s == ${S.field}) n += (mod(floor((vPos.x + vPos.y * 0.3) / 3.0), 2.0) - 0.5) * 0.14 * seen(3.0);
+  } else if (s == ${S.wood}) {
+    // Leaves and moss under the trees.
+    n = n * 2.6 + (hash(ivec2(floor(vPos / 9.0)), 6) - 0.5) * 0.4;
+  } else if (s == ${S.meadow} || s == ${S.dirt}) {
+    n *= 1.7;
+  } else if (s == ${S.flowers}) {
+    float bloom = hash(ivec2(floor(vPos / 0.75)), 8);
+    vec3 petal = bloom > 0.86 ? vec3(0.80, 0.30, 0.42) : bloom > 0.72 ? vec3(0.86, 0.66, 0.30) : bloom > 0.6 ? vec3(0.62, 0.48, 0.80) : c;
+    c = mix(mix(c, vec3(0.5, 0.36, 0.34), 0.5), petal, seen(0.75));
+  } else if (s == ${S.pavement} || s == ${S.plaza} || s == ${S.quay} || s == ${S.path} || s == ${S.alley}) {
+    float tile = s == ${S.alley} ? 1.0 : s == ${S.pavement} || s == ${S.path} ? 1.5 : 3.0;
+    vec2 g = fract(vPos / tile);
+    if (g.x < 0.25 / tile || g.y < 0.25 / tile) n -= 0.16 * seen(0.25);
+  } else if (s == ${S.asphalt} || s == ${S.yard}) {
+    if (hash(ivec2(floor(vPos / vec2(0.5, 3.0))), 7) > 0.985) n -= 0.22 * seen(0.5);
+  }
+  c *= 1.0 + n;
+  if (vInfo.y < 200) c = mix(c, zone(vInfo.y), uZones);
+  colour = vec4(c * uTint, vAlpha);
+}`;
+
+/** A sports field, lying flat, with its own lines. */
+export const FIELD_VERTEX = `${COMMON}
+layout(location=0) in vec2 aCorner;
+layout(location=1) in vec4 iPos;     // x, y, direction
+layout(location=2) in vec3 iSize;    // width, depth, sport
+out vec2 vAt;                        // metres from the middle
+flat out vec3 vSize;
+void main() {
+  vec2 l = aCorner * iSize.xy;
+  vAt = l;
+  vSize = iSize;
+  gl_Position = place(iPos.xy + vec2(l.x * iPos.z - l.y * iPos.w, l.x * iPos.w + l.y * iPos.z), 0.0);
+}`;
+
+export const FIELD_FRAGMENT = `${LIGHT}
+in vec2 vAt;
+flat in vec3 vSize;
+out vec4 colour;
+float ink = 0.0;
+// A line where d is 0. It never gets thinner than a pixel, but fades from far away.
+void draw(float d) { if (abs(d) < max(0.14, uMpp * 0.5)) ink = max(ink, seen(0.35)); }
+// The edge of a box with its middle at m and half sizes h.
+void box(vec2 m, vec2 h) {
+  vec2 q = abs(vAt - m);
+  if (q.x < h.x + 0.2 && q.y < h.y + 0.2) { draw(q.x - h.x); draw(q.y - h.y); }
+}
+void main() {
+  vec2 h = vSize.xy * 0.5;
+  float n = (hash(ivec2(floor(vAt * 4.0)), 21) - 0.5) * 0.12 * seen(0.25);
+  vec3 c;
+  vec2 p = vec2(abs(vAt.x), vAt.y);
+  if (vSize.z < 0.5) {
+    // Football: mowing stripes, halves, circle and penalty boxes.
+    float s = vSize.x / 104.0;
+    c = vec3(0.22, 0.40, 0.22) * (mod(floor((vAt.x + h.x) / (vSize.x / 14.0)), 2.0) < 1.0 ? 1.1 : 0.92);
+    box(vec2(0.0), h - 0.2);
+    draw(vAt.x);
+    draw(length(vAt) - 9.15 * s);
+    if (length(vAt) < 0.4) ink = seen(0.5);
+    float side = sign(vAt.x);
+    box(vec2(side * (h.x - 8.35 * s), 0.0), vec2(8.25 * s, 20.0 * s));
+    box(vec2(side * (h.x - 2.85 * s), 0.0), vec2(2.75 * s, 9.2 * s));
+    if (p.x > h.x - 0.5 && abs(vAt.y) < 3.7) ink = 1.0;
+  } else if (vSize.z < 1.5) {
+    // Baseball: home plate in a corner, a sandy infield and the bases.
+    float s = vSize.x / 98.0;
+    vec2 q = (vAt + h) / s - 7.0;
+    float r = length(q);
+    c = vec3(0.21, 0.38, 0.21) * (mod(floor(r / 7.0), 2.0) < 1.0 ? 1.08 : 0.94);
+    vec3 sand = vec3(0.52, 0.36, 0.24);
+    if (min(q.x, q.y) < -3.0 || r > 88.0) c = vec3(0.24, 0.36, 0.20);
+    else {
+      if (r > 83.0) c = sand;
+      if (length(q - 13.0) < 29.0 && !(q.x > 3.0 && q.y > 3.0 && q.x < 24.4 && q.y < 24.4)) c = sand;
+      if (length(q - 13.0) < 2.7) c = sand;
+      if (r < 84.0 && (q.x > 0.0 || q.y > 0.0)) { draw(q.x * s); draw(q.y * s); }
+    }
+    for (int i = 0; i < 4; i++) {
+      vec2 b = vec2(i == 1 || i == 2 ? 27.4 : 0.0, i > 1 ? 27.4 : 0.0);
+      if (max(abs(q.x - b.x), abs(q.y - b.y)) < 0.7) ink = 1.0;
+    }
+  } else {
+    // Basketball: a coloured court with keys and three-point lines.
+    c = vec3(0.50, 0.27, 0.24);
+    float side = sign(vAt.x);
+    vec2 hoop = vec2(side * (h.x - 1.6), 0.0);
+    if (p.x > h.x - 5.8 && abs(vAt.y) < 2.45) c = vec3(0.24, 0.27, 0.46);
+    box(vec2(0.0), h - 0.15);
+    draw(vAt.x);
+    draw(length(vAt) - 1.8);
+    draw(length(vAt - hoop) - 6.7);
+    box(vec2(side * (h.x - 2.9), 0.0), vec2(2.9, 2.45));
+    if (length(vAt - hoop) < 0.55) { c = vec3(0.95, 0.50, 0.20); ink = 0.0; }
+  }
+  c = mix(c * (1.0 + n), vec3(0.82, 0.80, 0.84), ink * 0.85);
+  colour = vec4(c * uTint, 1.0);
+}`;
+
+/** Half a road: from the kerb of one block to the middle line. The block opposite draws the rest. */
+export const ROAD_VERTEX = `${COMMON}
+layout(location=0) in vec2 aPos;
+layout(location=1) in vec4 aAt;    // along, across from the kerb, length of the edge, half the width
+layout(location=2) in vec4 aInfo;  // road class, corner at the start, corner at the end, 0
+out vec4 vAt;
+flat out ivec3 vInfo;
+void main() {
+  vAt = aAt;
+  vInfo = ivec3(aInfo.xyz + 0.5);
+  gl_Position = place(aPos, 0.0);
+}`;
+
+export const ROAD_FRAGMENT = `${LIGHT}
+in vec4 vAt;
+flat in ivec3 vInfo;
+out vec4 colour;
+void main() {
+  float along = vAt.x, across = vAt.y, len = vAt.z, half_ = vAt.w;
+  float mid = half_ - across;
+  float a = 0.0;
+  vec3 c = vec3(0.62, 0.55, 0.60);
+  float fromCorner = min(vInfo.y == 1 ? along : 1e6, vInfo.z == 1 ? len - along : 1e6);
+  bool open_ = fromCorner > 6.0;
+  float dash = step(mod(along, 9.0), 4.0);
+  if (vInfo.x == 1) {
+    // Highway: solid edge, yellow middle, dashed lanes.
+    c = vec3(0.95, 0.70, 0.30);
+    if (mid < 0.5) a = 1.0 * seen(0.6);
+    else if (across > 0.6 && across < 0.9) { a = 0.8 * seen(0.3); c = vec3(0.75); }
+    else if (half_ > 7.0 && abs(mod(mid - 0.5, 3.6)) < 0.2 && across > 2.0) { a = dash * 0.6 * seen(0.25); c = vec3(0.75); }
+  } else {
+    if (open_ && mid < 0.22) { a = (vInfo.x == 4 ? dash : 1.0) * 0.75 * seen(0.25); c = vInfo.x == 4 ? c : vec3(0.88, 0.62, 0.30); }
+    else if (open_ && half_ > 7.0 && abs(mid - 3.6) < 0.14) a = dash * 0.6 * seen(0.25);
+    // Zebra crossing at a corner.
+    else if (fromCorner > 1.2 && fromCorner < 4.4 && across > 0.4 && mod(across, 1.3) < 0.7 && len > 30.0) a = 0.75 * seen(0.6);
+    if (across < 0.25) { a = 0.55 * seen(0.25); c = vec3(0.08, 0.06, 0.12); }
+  }
+  // From far away a road is a lighter line, so the main roads stand out.
+  if (vInfo.x < 4) {
+    float far = 1.0 - seen(3.0);
+    vec3 line = vInfo.x == 1 ? vec3(0.95, 0.68, 0.28) : vInfo.x == 2 ? vec3(0.62, 0.50, 0.52) : vec3(0.40, 0.33, 0.46);
+    if (far > a) { a = far * (vInfo.x == 3 ? 0.7 : 0.95); c = line; }
+  }
+  if (a < 0.02) discard;
+  colour = vec4(c * uTint * (0.9 + 0.1 * uDark), a);
+}`;
+
+const skins = LOOKS.length;
+const list = (pick: (l: (typeof LOOKS)[number]) => readonly number[]) =>
+  LOOKS.map(
+    (l) =>
+      `vec${pick(l).length}(${pick(l)
+        .map((v) => v.toFixed(3))
+        .join(",")})`,
+  ).join(",");
+
+const BUILDING_INPUT = `
+layout(location=0) in vec3 aCorner;  // left/right and front/back from -0.5 to 0.5; 0 floor, 1 top, 2 ridge
+layout(location=1) in vec3 aFace;    // which way it looks (x, y); 0 wall, 1 roof
+layout(location=2) in vec4 iPos;     // x, y, direction of the front
+layout(location=3) in vec4 iSize;    // width, depth, from height, to height
+layout(location=4) in vec4 iMore;    // ridge, dice, look + 10 * skin, shop
+uniform float uGrow;
+float heightOf() {
+  float z = aCorner.z < 0.5 ? iSize.z : iSize.w + (aCorner.z > 1.5 ? iMore.x : 0.0);
+  return z * uGrow * uTall;
+}
+vec2 spot() {
+  vec2 l = aCorner.xy * iSize.xy;
+  return iPos.xy + vec2(l.x * iPos.z - l.y * iPos.w, l.x * iPos.w + l.y * iPos.z);
+}
+`;
+
+export const BUILDING_VERTEX = `${COMMON}${BUILDING_INPUT}
+out vec3 vAt;        // walls: metres along, metres up. Roofs: metres from the middle
+flat out vec3 vFace;
+flat out vec4 vSize; // width of this side, depth, height, how dark this side is
+flat out vec4 vMore;
+void main() {
+  vec2 l = aCorner.xy * iSize.xy;
+  float z = heightOf();
+  bool side = abs(aFace.x) > 0.5;
+  vFace = aFace;
+  vMore = iMore;
+  float across = side ? iSize.y : iSize.x;
+  if (aFace.z < 0.5) vAt = vec3((side ? l.y : l.x) + across * 0.5, z / max(uTall, 0.01), 0.0);
+  else vAt = vec3(l, aCorner.z);
+  vec2 look = vec2(aFace.x * iPos.z - aFace.y * iPos.w, aFace.x * iPos.w + aFace.y * iPos.z);
+  float light = 0.80 - 0.22 * look.x - 0.14 * look.y;
+  vSize = vec4(aFace.z < 0.5 ? across : iSize.x, iSize.y, iSize.w, light);
+  gl_Position = place(spot(), z);
+}`;
+
+export const BUILDING_FRAGMENT = `${LIGHT}
+uniform float uLit;
+in vec3 vAt;
+flat in vec3 vFace;
+flat in vec4 vSize;
+flat in vec4 vMore;
+out vec4 colour;
+const vec3 WALL[${skins}] = vec3[](${list((l) => l.wall)});
+const vec3 TRIM[${skins}] = vec3[](${list((l) => l.trim)});
+const vec3 ROOF[${skins * 3}] = vec3[](${LOOKS.flatMap((l) => l.roofs)
+  .map((c) => `vec3(${c.map((v) => v.toFixed(3)).join(",")})`)
+  .join(",")});
+const vec4 RULE[${skins}] = vec4[](${list((l) => [l.bay, l.glass, l.floor, l.lit])});
+const float PATTERN[${skins}] = float[](${LOOKS.map((l) => l.pattern.toFixed(1)).join(",")});
+void main() {
+  int look = int(mod(vMore.z + 0.5, 10.0));
+  int skin = int((vMore.z + 0.5) / 10.0);
+  float dice = vMore.y;
+  int id = int(dice * 65535.0);
+  vec3 c;
+  vec3 glow = vec3(0.0);
+  if (skin == 3) {
+    // An awning: stripes in the colour of the shop, lit from below when it is open.
+    float unit = floor(vAt.x / 9.0);
+    vec3 cloth = hash(ivec2(unit, 3), id) > 0.6 ? vec3(0.95, 0.30, 0.62) : hash(ivec2(unit, 4), id) > 0.5 ? vec3(0.30, 0.74, 0.84) : vec3(0.95, 0.62, 0.24);
+    bool open_ = hash(ivec2(unit, 5), id) < 0.8;
+    if (fract(vAt.x / 9.0) < 0.05) discard;
+    float stripe = mod(floor(vAt.x), 2.0) < 1.0 ? 1.0 : mix(1.0, 0.72, seen(1.0));
+    c = cloth * stripe * (open_ ? 0.72 : 0.36);
+    glow = open_ ? c * 0.6 * uDark : vec3(0.0);
+  } else if (vFace.z < 0.5) {
+    vec4 rule = RULE[look];
+    c = skin == 0 ? WALL[look] * (0.86 + 0.3 * fract(dice * 7.0)) : skin == 1 ? vec3(0.42, 0.38, 0.44) : vec3(0.17, 0.15, 0.2);
+    vec2 p = floor(vAt.xy * 4.0) / 4.0;
+    c *= 0.94 + 0.12 * mix(0.5, hash(ivec2(p * 4.0), id), seen(0.25));
+    float up = vAt.y;
+    // Shop windows only on a street: the front, and the side of a building on a corner.
+    int streets = int(vMore.w + 0.5) - 1;
+    bool onStreet = vFace.y < -0.5 || (vFace.x < -0.5 && (streets & 1) == 1) || (vFace.x > 0.5 && (streets & 2) == 2);
+    bool shop = streets >= 0 && onStreet && up < 5.0;
+    if (skin == 0 && shop) {
+      // A bright shop front with a coloured awning, and a door in the middle of the front.
+      float unit = floor(vAt.x / 9.0);
+      vec3 awning = hash(ivec2(unit, 3), id) > 0.6 ? vec3(0.95, 0.30, 0.62) : hash(ivec2(unit, 4), id) > 0.5 ? vec3(0.30, 0.78, 0.86) : vec3(0.95, 0.62, 0.24);
+      bool open_ = hash(ivec2(unit, 5), id) < 0.8;
+      bool gap = fract(vAt.x / 9.0) < 0.06;
+      if (up > 3.4) { c = awning * (mod(floor(vAt.x), 2.0) < 1.0 ? 0.62 : 0.46); glow = open_ ? c * 0.6 * uDark : vec3(0.0); }
+      else if (!gap && up > 0.4) { c = vec3(0.25, 0.2, 0.26); if (open_) { c = vec3(0.98, 0.72, 0.36); glow = c * 0.75 * uDark; } }
+    } else if (skin == 0 && rule.x > 0.0) {
+      vec2 bay = vec2(vAt.x / rule.x, up / rule.z);
+      ivec2 cell = ivec2(floor(bay));
+      vec2 f = fract(bay);
+      float rows = floor(vSize.z / rule.z + 0.01);
+      float edge = (1.0 - rule.y) * 0.5;
+      bool inside = f.x > edge && f.x < 1.0 - edge && f.y > 0.26 && f.y < 0.78 && float(cell.y) < rows && bay.x < floor(vSize.x / rule.x + 0.001) ;
+      float side = vFace.x * 3.0 + vFace.y;
+      bool lit = hash(cell + ivec2(side * 41.0, 0), id) < uLit * rule.w;
+      vec3 warm = mix(vec3(0.96, 0.66, 0.30), vec3(0.98, 0.84, 0.56), hash(cell, id + 9));
+      float s = seen(rule.x * 0.35);
+      if (inside) {
+        vec3 w = lit ? warm : c * 0.42 + vec3(0.02, 0.03, 0.08);
+        c = mix(mix(c, warm, uLit * 0.18), w, s);
+        glow = lit ? warm * 0.55 * uDark * s : vec3(0.0);
+      }
+      // A door at street level, so it can open later.
+      if (vFace.y < -0.5 && up < 2.6 && abs(vAt.x - vSize.x * 0.5) < 1.1) { c = TRIM[look] * 0.5; glow = vec3(0.0); }
+    }
+    c *= vSize.w * (0.72 + 0.28 * clamp(up / 9.0, 0.0, 1.0));
+  } else {
+    int pick = int(fract(dice * 13.0) * 3.0);
+    c = skin == 0 ? ROOF[look * 3 + pick] * (0.88 + 0.26 * fract(dice * 29.0)) : skin == 1 ? vec3(0.46, 0.42, 0.48) : vec3(0.24, 0.2, 0.26);
+    vec2 half_ = vec2(vSize.x, vSize.y) * 0.5;
+    vec2 rim = half_ - abs(vAt.xy);
+    vec2 px = floor(vAt.xy * 4.0) / 4.0;
+    c *= 1.0 + (hash(ivec2(px * 4.0), id) - 0.5) * 0.14 * seen(0.25) + (hash(ivec2(floor(vAt.xy / 2.0)), id) - 0.5) * 0.12 * seen(2.0);
+    float kind = PATTERN[look];
+    if (vMore.x > 0.0) {
+      // Pitched roof: one half catches the light, and rows of tiles run along it.
+      c *= vAt.y < 0.0 ? 1.12 : 0.80;
+      if (kind > 1.5) c *= mod(floor(vAt.x / 0.75), 3.0) < 1.0 ? mix(1.0, 0.82, seen(0.75)) : 1.0;
+      else c *= mod(floor(vAt.y * 2.0), 2.0) < 1.0 ? mix(1.0, 0.86, seen(0.5)) : 1.0;
+      if (abs(vAt.y) < 0.3) c *= mix(1.0, 1.35, seen(0.6));
+    } else {
+      float r = min(rim.x, rim.y);
+      if (r < 0.8) c = mix(c, TRIM[look] * 0.85, seen(0.8));
+      else if (r < 1.3) c *= mix(1.0, 0.6, seen(0.5));
+      else if (skin == 0 && r > 2.5) {
+        // Vents and hatches, one here and there.
+        vec2 g = vAt.xy / 7.0;
+        ivec2 cell = ivec2(floor(g));
+        vec2 f = fract(g) * 7.0 - 1.5 - 2.0 * vec2(hash(cell, id + 2), hash(cell, id + 3));
+        if (hash(cell, id + 1) > 0.66 && f.x > 0.0 && f.y > 0.0 && f.x < 2.25 && f.y < 1.75) {
+          c = mix(c, f.x < 0.3 || f.y < 0.3 ? vec3(0.42, 0.38, 0.46) : vec3(0.13, 0.11, 0.17), seen(1.5));
+        } else if (kind > 2.5 && (fract(vAt.x / 6.0) < 0.05 || fract(vAt.y / 6.0) < 0.05)) c *= mix(1.0, 0.8, seen(0.3));
+      }
+    }
+  }
+  c = mix(c, zone(look), uZones * 0.75);
+  colour = vec4(c * uTint + glow, 1.0);
+}`;
+
+/** The same buildings, pressed flat along the light. Each pixel is darkened once. */
+export const SHADOW_VERTEX = `${COMMON}${BUILDING_INPUT}
+uniform vec2 uSun;
+void main() {
+  float z = heightOf();
+  z = 70.0 * z / (70.0 + z);
+  gl_Position = place(spot() + uSun * z, 0.02);
+}`;
+
+export const SHADOW_FRAGMENT = `
+uniform float uShade;
+out vec4 colour;
+void main() { colour = vec4(0.03, 0.02, 0.08, uShade); }`;
+
+export const SPRITE_VERTEX = `${COMMON}
+layout(location=0) in vec2 aCorner;  // -0.5 to 0.5
+layout(location=1) in vec4 iPos;     // x, y, direction
+layout(location=2) in vec3 iSize;    // width, depth, height above the ground
+layout(location=3) in vec4 iLook;    // picture, colour
+uniform float uGrow;
+out vec2 vUv;
+flat out vec3 vTint;
+flat out int vCell;
+void main() {
+  vec2 l = aCorner * iSize.xy * uGrow;
+  vec2 p = iPos.xy + vec2(l.x * iPos.z - l.y * iPos.w, l.x * iPos.w + l.y * iPos.z);
+  int cell = int(iLook.x + 0.5);
+  vUv = (vec2(cell % 8, cell / 8) + aCorner * 0.998 + 0.5) / 8.0;
+  vTint = iLook.yzw / 255.0;
+  vCell = cell;
+  gl_Position = place(p, iSize.z);
+}`;
+
+export const SPRITE_FRAGMENT = `
+uniform sampler2D uSheet;
+uniform vec3 uTint;
+uniform float uDark;
+in vec2 vUv;
+flat in vec3 vTint;
+flat in int vCell;
+out vec4 colour;
+void main() {
+  vec4 t = texture(uSheet, vUv);
+  if (t.a < 0.5) discard;
+  if (vCell == 8) { colour = vec4(0.03, 0.02, 0.08, 0.42); return; }
+  vec3 c = t.rgb * mix(vec3(1.0), vTint, vCell < 2 || t.r + t.g + t.b > 2.4 ? 1.0 : 0.0);
+  // A lamp head gives light, it does not catch it.
+  bool lamp = (vCell == 2 || vCell == 10) && t.r > 0.7;
+  colour = vec4(lamp ? mix(c * 0.8, c * 1.1, uDark) : c * uTint * 0.8, 1.0);
+}`;
+
+/** Pools of light on the street, in a few flat steps like the rest of the pixel art. */
+export const GLOW_VERTEX = `${COMMON}
+layout(location=0) in vec2 aCorner;
+layout(location=1) in vec4 iPos;
+layout(location=2) in vec2 iSize;
+layout(location=3) in vec4 iLook;    // colour, strength
+out vec2 vAt;
+flat out vec4 vLook;
+void main() {
+  vec2 l = aCorner * iSize;
+  vAt = aCorner * 2.0;
+  vLook = iLook / 255.0;
+  gl_Position = place(iPos.xy + vec2(l.x * iPos.z - l.y * iPos.w, l.x * iPos.w + l.y * iPos.z), 0.3);
+}`;
+
+export const GLOW_FRAGMENT = `
+uniform float uGlow;
+in vec2 vAt;
+flat in vec4 vLook;
+out vec4 colour;
+void main() {
+  float d = 1.0 - length(vAt);
+  if (d <= 0.0) discard;
+  d = floor(d * d * 7.0 + 0.5) / 7.0;
+  colour = vec4(vLook.rgb * d * vLook.a * uGlow, 0.0);
+}`;

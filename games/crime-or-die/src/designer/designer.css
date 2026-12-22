@@ -1,0 +1,647 @@
+/* The map generator page. Every class starts with cod- so nothing leaks into the site. */
+.cod-designer {
+  --ink: #f3ecf7;
+  --soft: #b9aac6;
+  --panel: #1d1629;
+  --raised: #2b2139;
+  --line: #43355a;
+  --amber: #f0ad4a;
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  grid-template: auto 1fr / 330px 1fr 290px;
+  grid-template-areas: "top top top" "left map right";
+  background: #0c0a14;
+  color: var(--ink);
+  font:
+    500 14px / 1.45 system-ui,
+    sans-serif;
+  overscroll-behavior: none;
+}
+.cod-designer button,
+.cod-designer select,
+.cod-designer input[type="text"],
+.cod-designer input[type="search"] {
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--raised);
+  color: inherit;
+  font: inherit;
+}
+.cod-designer label {
+  margin: 0;
+  padding: 0;
+  font-weight: 500;
+}
+.cod-designer button {
+  cursor: pointer;
+  white-space: nowrap;
+}
+.cod-designer button:hover {
+  border-color: var(--amber);
+}
+.cod-designer button:active {
+  background: var(--line);
+}
+.cod-designer button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.cod-designer :focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 1px;
+}
+.cod-designer .cod-main {
+  border-color: transparent;
+  background: var(--amber);
+  color: #23170a;
+  font-weight: 700;
+}
+.cod-designer .cod-main:active {
+  background: #cf8f30;
+}
+.cod-designer input[type="range"],
+.cod-designer input[type="checkbox"],
+.cod-designer progress {
+  accent-color: var(--amber);
+}
+
+.cod-top {
+  grid-area: top;
+  position: relative;
+  z-index: 3;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+}
+.cod-corner {
+  display: none;
+}
+.cod-file {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+}
+.cod-title {
+  margin-right: 8px;
+  font-size: 16px;
+  white-space: nowrap;
+}
+.cod-field {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--soft);
+}
+.cod-field input,
+.cod-field select {
+  width: 140px;
+}
+.cod-field select {
+  width: 184px;
+  text-overflow: ellipsis;
+}
+.cod-preset {
+  display: flex;
+  gap: 4px;
+}
+.cod-designer .cod-dots {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  padding: 0;
+}
+.cod-dots svg {
+  width: 20px;
+  height: 20px;
+  fill: currentColor;
+}
+.cod-menu {
+  position: fixed;
+  inset: auto;
+  width: 270px;
+  margin: 0;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  color: var(--ink);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.5);
+}
+.cod-designer .cod-menu button {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 7px 12px;
+  border-color: transparent;
+  background: none;
+  text-align: left;
+  white-space: normal;
+}
+.cod-designer .cod-menu button:not(:disabled):hover {
+  background: var(--raised);
+}
+.cod-menu .cod-note {
+  display: block;
+}
+.cod-popup {
+  width: min(380px, calc(100vw - 32px));
+  margin: auto;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+  color: var(--ink);
+}
+.cod-popup::backdrop {
+  background: rgb(8 5 14 / 0.6);
+}
+.cod-popup h2 {
+  margin: 0 0 14px;
+  font:
+    700 18px / 1.3 system-ui,
+    sans-serif;
+}
+.cod-popup p {
+  margin: 0;
+}
+.cod-designer .cod-popup input {
+  width: 100%;
+  margin-top: 6px;
+}
+/* Always there, so the pop-up does not jump when a problem shows. */
+.cod-problem {
+  min-height: 34px;
+  padding-top: 6px;
+  color: var(--amber);
+  font-size: 13px;
+}
+.cod-choices {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 10px;
+}
+.cod-space {
+  flex: 1;
+}
+.cod-code {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 14px;
+  width: 300px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+}
+.cod-qr {
+  display: block;
+  width: 100%;
+  border-radius: 6px;
+}
+
+.cod-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--panel);
+}
+.cod-left {
+  grid-area: left;
+  border-right: 1px solid var(--line);
+}
+.cod-right {
+  grid-area: right;
+  border-left: 1px solid var(--line);
+}
+.cod-head {
+  display: grid;
+  gap: 8px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--line);
+}
+.cod-head h2 {
+  margin: 0;
+  font:
+    700 17px / 1.3 system-ui,
+    sans-serif;
+}
+.cod-note {
+  margin: 0;
+  color: var(--soft);
+  font-size: 13px;
+}
+.cod-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-bottom: 24px;
+}
+.cod-group {
+  border-bottom: 1px solid var(--line);
+  padding: 0 16px;
+}
+.cod-group h3 {
+  margin: 0 -16px;
+  font: inherit;
+}
+.cod-group h3 button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  font-weight: 700;
+  text-align: left;
+}
+.cod-group h3 button span:first-child {
+  flex: 1;
+}
+.cod-count {
+  color: var(--amber);
+  font-size: 12px;
+}
+.cod-row {
+  display: grid;
+  grid-template-columns: 1fr 92px 24px;
+  align-items: center;
+  column-gap: 8px;
+  padding-bottom: 12px;
+}
+.cod-right .cod-row {
+  grid-template-columns: 1fr 92px;
+}
+.cod-row > label:not(.cod-check) {
+  grid-column: 1 / -1;
+}
+.cod-row[data-changed] > label {
+  color: var(--amber);
+}
+.cod-row input[type="range"] {
+  width: 100%;
+  min-width: 0;
+  height: 28px;
+}
+.cod-box {
+  position: relative;
+}
+.cod-designer .cod-box input {
+  width: 100%;
+  min-height: 30px;
+  padding: 0 8px;
+  font-variant-numeric: tabular-nums;
+}
+.cod-unit {
+  position: absolute;
+  top: 0;
+  right: 8px;
+  line-height: 30px;
+  color: var(--soft);
+  font-size: 12px;
+  pointer-events: none;
+}
+.cod-wide {
+  grid-column: 1 / 3;
+  min-width: 0;
+}
+.cod-row:has(> .cod-check) {
+  display: block;
+  padding-bottom: 4px;
+}
+.cod-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 30px;
+}
+.cod-designer .cod-check input {
+  width: 18px;
+  height: 18px;
+  min-height: 0;
+  margin: 0;
+}
+.cod-designer .cod-lock {
+  width: 24px;
+  min-height: 30px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--soft);
+}
+.cod-designer .cod-lock[aria-pressed="true"] {
+  color: var(--amber);
+}
+.cod-spot {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 6px;
+  padding: 12px 16px 14px;
+  border-bottom: 1px solid var(--line);
+}
+.cod-spot label {
+  grid-column: 1 / -1;
+}
+.cod-designer .cod-spot input {
+  width: 100%;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+.cod-facts {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px 12px;
+  margin: 0 0 12px;
+}
+.cod-facts dt {
+  color: var(--soft);
+}
+.cod-facts dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.cod-block {
+  width: 100%;
+  margin-bottom: 14px;
+}
+
+.cod-map {
+  grid-area: map;
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.cod-map canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+  touch-action: none;
+  cursor: grab;
+}
+.cod-map canvas:active {
+  cursor: grabbing;
+}
+.cod-map canvas:focus-visible {
+  outline-offset: -2px;
+}
+.cod-names {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.cod-names span {
+  position: absolute;
+  top: 0;
+  left: 0;
+  color: #ffe9b8;
+  font-size: 12px;
+  font-weight: 700;
+  text-shadow:
+    0 0 4px #000,
+    0 1px 2px #000,
+    0 0 2px #000;
+  white-space: nowrap;
+}
+.cod-names span[data-big] {
+  color: #fff;
+  font-size: 18px;
+}
+.cod-zoom {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: grid;
+  gap: 6px;
+}
+.cod-designer .cod-zoom button {
+  min-width: 44px;
+  min-height: 44px;
+  background: rgb(29 22 41 / 0.92);
+}
+.cod-status {
+  position: absolute;
+  bottom: 12px;
+  left: 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: calc(100% - 24px);
+  padding: 7px 12px;
+  border-radius: 8px;
+  background: rgb(29 22 41 / 0.92);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.cod-status:empty {
+  display: none;
+}
+.cod-message {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  max-width: min(460px, calc(100% - 130px));
+  padding: 10px 16px;
+  border: 1px solid var(--amber);
+  border-radius: 10px;
+  background: var(--panel);
+  translate: -50% 0;
+}
+.cod-message p {
+  margin: 0 0 10px;
+}
+.cod-narrow-only {
+  display: none;
+}
+
+/* Between a phone and a big screen the top bar has no room for its labels. */
+@media (max-width: 1330px) {
+  .cod-title,
+  .cod-field span {
+    display: none;
+  }
+}
+
+/* Phones and small windows: the map fills the screen and the panels slide over it. */
+@media (max-width: 1000px) {
+  .cod-designer {
+    grid-template: auto 1fr / 1fr;
+    grid-template-areas: "top" "map";
+    padding-top: env(safe-area-inset-top);
+    font-size: 15px;
+  }
+  .cod-top {
+    display: flex;
+    gap: 8px;
+    padding: 6px 8px;
+  }
+  .cod-designer .cod-corner {
+    display: grid;
+    place-items: center;
+    min-width: 46px;
+    min-height: 44px;
+    padding: 0;
+  }
+  .cod-designer .cod-corner[aria-expanded="true"] {
+    border-color: var(--amber);
+  }
+  .cod-corner svg {
+    width: 24px;
+    height: 24px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .cod-designer .cod-middle {
+    display: flex;
+    flex: 1;
+    justify-content: center;
+    gap: 8px;
+    min-width: 0;
+    padding: 0 12px;
+  }
+  .cod-middle span:first-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .cod-file {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    display: none;
+    grid-template-columns: 1fr 1fr;
+    max-height: calc(100dvh - 60px);
+    overflow-y: auto;
+    padding: 12px;
+    border-bottom: 1px solid var(--line);
+    background: var(--panel);
+  }
+  .cod-file[data-open] {
+    display: grid;
+  }
+  .cod-title,
+  .cod-space,
+  .cod-designer .cod-wide-only {
+    display: none;
+  }
+  .cod-zoom {
+    grid-auto-flow: column;
+  }
+  .cod-field,
+  .cod-preset {
+    grid-column: 1 / -1;
+  }
+  .cod-preset .cod-field {
+    flex: 1;
+    min-width: 0;
+  }
+  .cod-designer .cod-dots {
+    width: 44px;
+  }
+  .cod-field span {
+    display: inline;
+    width: 54px;
+  }
+  .cod-field input,
+  .cod-field select {
+    flex: 1;
+    width: auto;
+    min-width: 0;
+  }
+  .cod-code {
+    position: static;
+    grid-column: 1 / -1;
+    width: auto;
+    max-width: 320px;
+    justify-self: center;
+  }
+  /* 16px text keeps iOS from zooming in on a field; 44px is a fingertip. */
+  .cod-designer button,
+  .cod-designer select,
+  .cod-designer input[type="text"],
+  .cod-designer input[type="search"],
+  .cod-designer .cod-box input {
+    min-height: 44px;
+    font-size: 16px;
+  }
+  .cod-unit {
+    line-height: 44px;
+  }
+  .cod-row {
+    grid-template-columns: 1fr 108px 44px;
+  }
+  .cod-right .cod-row {
+    grid-template-columns: 1fr 108px;
+  }
+  .cod-designer .cod-lock {
+    width: 44px;
+  }
+  .cod-row input[type="range"] {
+    height: 44px;
+  }
+  .cod-check {
+    min-height: 44px;
+  }
+  .cod-panel {
+    grid-area: map;
+    z-index: 2;
+    width: min(340px, 88vw);
+    padding-bottom: env(safe-area-inset-bottom);
+    visibility: hidden;
+    transition:
+      translate 0.18s ease-out,
+      visibility 0.18s;
+  }
+  .cod-left {
+    justify-self: start;
+    translate: -100% 0;
+  }
+  .cod-right {
+    justify-self: end;
+    translate: 100% 0;
+  }
+  .cod-panel[data-open] {
+    visibility: visible;
+    translate: 0 0;
+  }
+  .cod-narrow-only {
+    display: block;
+  }
+  .cod-file > .cod-main {
+    grid-column: 1 / -1;
+  }
+  .cod-foot {
+    padding: 12px 16px;
+    border-top: 1px solid var(--line);
+  }
+  .cod-foot button {
+    width: 100%;
+  }
+  .cod-bottom {
+    position: absolute;
+    right: 12px;
+    bottom: calc(12px + env(safe-area-inset-bottom));
+  }
+  .cod-status {
+    bottom: calc(66px + env(safe-area-inset-bottom));
+    font-size: 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cod-panel {
+    transition: none;
+  }
+}
