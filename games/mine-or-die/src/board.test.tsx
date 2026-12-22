@@ -31,6 +31,7 @@ import {
 } from "./area/guest";
 import type { MachineSlots } from "./area/wire";
 import { Board, type BoardProps } from "./Board";
+import { BeltRuns } from "./client/beltruns";
 import { placeProblem } from "./client/builder";
 import { chatSeatColours } from "./client/chat-colours";
 import { toScreen } from "./client/geometry";
@@ -97,6 +98,25 @@ vi.mock("@games/react", async (importOriginal) => ({
   ),
 }));
 
+// The renderer is the real one; what it was given as its clock each frame is kept for a test.
+const drawn = vi.hoisted(() => ({ clocks: [] as ({ tick: number; rate: number } | undefined)[] }));
+vi.mock("./client/render", async (importOriginal) => {
+  const real = await importOriginal<typeof import("./client/render")>();
+  return {
+    ...real,
+    createRenderer: (...args: Parameters<typeof real.createRenderer>) => {
+      const renderer = real.createRenderer(...args);
+      return {
+        ...renderer,
+        draw: (...a: Parameters<typeof renderer.draw>) => {
+          drawn.clocks.push(a[4]?.clock && { tick: a[4].clock.tick, rate: a[4].clock.rate });
+          return renderer.draw(...a);
+        },
+      };
+    },
+  };
+});
+
 type Register = () => () => void;
 const HideChat = createContext<Register | null>(null);
 shell.hook = (hidden: boolean) => {
@@ -144,6 +164,8 @@ let host: HTMLDivElement;
 let root: Root;
 let queue: FrameRequestCallback[] = [];
 let clock = 0;
+/** The host tick the newest snapshot of a frame carries; a test moves it on. */
+let hostTick = 1;
 /** The world canvas's box: a test sets it before it mounts (a big screen) or while it runs (a resize). */
 const canvasBox = { w: W, h: WORLD_H };
 
@@ -166,6 +188,8 @@ beforeEach(() => {
   root = createRoot(host);
   queue = [];
   clock = 0;
+  hostTick = 1;
+  drawn.clocks = [];
   vi.stubGlobal("requestAnimationFrame", (cb: FrameRequestCallback) => queue.push(cb));
   vi.stubGlobal("cancelAnimationFrame", () => {});
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
@@ -296,7 +320,7 @@ function mount(
     pending = [];
     return {
       now: 0,
-      latest: { tick: 1, at: 0, acks: [], snapshot: snapshot() },
+      latest: { tick: hostTick, at: 0, acks: [], snapshot: snapshot() },
       shown: null,
       predicted: me ? { x: me.x, y: me.y } : null,
       events,
@@ -2433,6 +2457,40 @@ describe("Board: selling and removing (1B)", () => {
     expect(m.act).not.toHaveBeenCalled();
     click(option("Remove"));
     expect(m.act).toHaveBeenCalledWith({ type: "remove", x: tile.x, y: tile.y });
+  });
+});
+
+describe("Board: the factory's clock (3A)", () => {
+  it("the renderer's clock and the belts' rate stand while the world waits for Go on and at the day's end, and run on after", () => {
+    const rig = createRig(1);
+    rig.state.waiting = true;
+    const advance = vi.spyOn(BeltRuns.prototype, "advance");
+    const beltRate = (): unknown => advance.mock.calls.at(-1)?.[3];
+    const drawnClock = () => drawn.clocks.at(-1);
+    hostTick = 100;
+    const m = mount(1, { rig });
+    expect(drawnClock()).toEqual({ tick: 100, rate: 1 });
+    expect(beltRate()).toBe(0);
+    // 30 host ticks pass while it waits: the clock stays at 100.
+    hostTick = 130;
+    m.pump(2);
+    expect(drawnClock()).toEqual({ tick: 100, rate: 1 });
+    expect(beltRate()).toBe(0);
+    // Go on: the clock runs on from 100, not at 140.
+    delete rig.state.waiting;
+    hostTick = 140;
+    m.pump();
+    expect(drawnClock()).toEqual({ tick: 110, rate: 1 });
+    expect(beltRate()).toBe(1);
+    hostTick = 145;
+    m.pump();
+    expect(drawnClock()).toEqual({ tick: 115, rate: 1 });
+    // The day ends: everything stands again, at 115.
+    rig.state.phase = "shift";
+    hostTick = 160;
+    m.pump();
+    expect(drawnClock()).toEqual({ tick: 115, rate: 1 });
+    expect(beltRate()).toBe(0);
   });
 });
 
