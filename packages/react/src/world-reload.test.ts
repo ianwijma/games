@@ -11,7 +11,7 @@
  * R3: a save that is really gone shows the sheet and never closes the room by itself.
  */
 import "fake-indexeddb/auto";
-import { GameError } from "@games/game";
+import { GameError, type SaveEnvelope } from "@games/game";
 import type { Json } from "@games/protocol";
 import {
   defineRealtimeGame,
@@ -20,7 +20,7 @@ import {
 } from "@games/realtime";
 import { createRealtimeTable, type RealtimeTable } from "@games/realtime/testing";
 import { IDBFactory } from "fake-indexeddb";
-import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { type MarkStorage, worldKey } from "./room-mark";
 import { type AnySaveGame, createSaveStore, type SaveStore, type WorldWriter } from "./save-store";
 import { createFakeLocks } from "./save-test-util";
@@ -131,6 +131,9 @@ let writes: Written[];
 let store: SaveStore;
 /** Saves of this kind take this long (real ms) to land: the old tab's slow write. */
 let slow: { kind: string; ms: number } | null;
+/** Every save fails (a full disk) while true; the failed capture is kept for Retry. */
+let failSaves = false;
+let held: SaveEnvelope | null = null;
 let marks: MarkStorage & { map: Map<string, string> };
 let t: Table;
 let page: WorldWiring;
@@ -167,6 +170,10 @@ function loggedStore(inner: SaveStore): SaveStore {
     },
     nextRevision: () => writer.nextRevision(),
     async save(envelope, o) {
+      if (failSaves) {
+        held = envelope;
+        return { status: "failed", revision: 0, error: "disk full" };
+      }
       if (slow && envelope.kind === slow.kind) {
         await new Promise((r) => setTimeout(r, slow?.ms));
       }
@@ -181,8 +188,14 @@ function loggedStore(inner: SaveStore): SaveStore {
       }
       return result;
     },
-    retry: () => writer.retry(),
-    failedCapture: () => writer.failedCapture(),
+    async retry() {
+      if (!held) return writer.retry();
+      if (failSaves) return { status: "failed", revision: 0, error: "disk full" };
+      const envelope = held;
+      held = null;
+      return this.save(envelope);
+    },
+    failedCapture: () => held ?? writer.failedCapture(),
     settled: () => writer.settled(),
     discard: () => writer.discard(),
     release: () => writer.release(),
@@ -304,6 +317,8 @@ async function reload() {
 beforeEach(() => {
   writes = [];
   slow = null;
+  failSaves = false;
+  held = null;
   marks = memoryMarks();
   nextOp = null;
   store = loggedStore(
@@ -426,5 +441,116 @@ describe("a save that is really gone", () => {
     expect(t.hostGame(), "the world was built from the late row").not.toBeNull();
     expect(t.hub.snapshot().rooms).toHaveLength(1);
     expect(controller().info.name).toBe("Ann's world");
+  });
+});
+
+describe("the owner's page hides and shows again", () => {
+  /** As GameShell's visibility listener: the controller first, then the session. */
+  async function hide() {
+    controller().onHidden();
+    await t.setVisible(0, false);
+  }
+  async function show() {
+    await t.setVisible(0, true);
+    controller().onVisible();
+  }
+  let guestView: ReturnType<NonNullable<Table["sessions"][number]>["attach"]> | null = null;
+  const guestTicks = () => {
+    guestView ??= t.sessions[1]?.attach() ?? null;
+    return guestView?.frame().latest?.tick ?? 0;
+  };
+  const ticks = () => host().game.ticks;
+  const resumes = () => vi.spyOn(owner(), "resumeCapture");
+
+  test("hide and show: the world goes on within 2.5 s for the owner and the guest", async () => {
+    await newWorld();
+    await idle(20);
+    const resume = resumes();
+    await hide();
+    await idle(30);
+    const frozen = ticks();
+    const guestFrozen = guestTicks();
+    await idle(100);
+    expect(ticks()).toBe(frozen);
+    await show();
+    await idle(250);
+    expect(ticks(), "the owner's clock").toBeGreaterThan(frozen + 5);
+    expect(guestTicks(), "the guest's clock").toBeGreaterThan(guestFrozen + 5);
+    expect(resume).toHaveBeenCalledTimes(1);
+    expect(controller().getState().error).toBeNull();
+  });
+
+  test("hide and show twice quickly: one resume, the world goes on", async () => {
+    await newWorld();
+    await idle(20);
+    const resume = resumes();
+    await hide();
+    await show();
+    await hide();
+    await show();
+    await idle(250);
+    const after = ticks();
+    await idle(50);
+    expect(ticks()).toBeGreaterThan(after);
+    expect(resume).toHaveBeenCalledTimes(1);
+  });
+
+  test("hide and show during a day end: the world goes on", async () => {
+    await newWorld();
+    await idle(20);
+    const resume = resumes();
+    const dayEnd = controller().saveDayEnd();
+    await hide();
+    await show();
+    await drive(dayEnd);
+    await idle(100);
+    const after = ticks();
+    await idle(100);
+    expect(ticks()).toBeGreaterThan(after + 5);
+    expect(resume).toHaveBeenCalledTimes(1);
+  });
+
+  test("a failed background save: the error sheet keeps it paused until the owner retries", async () => {
+    await newWorld();
+    await idle(20);
+    const resume = resumes();
+    failSaves = true;
+    await hide();
+    await idle(30);
+    await show();
+    await idle(250);
+    expect(controller().getState().error, "the error sheet").not.toBeNull();
+    const frozen = ticks();
+    await idle(100);
+    expect(ticks()).toBe(frozen);
+    expect(resume).not.toHaveBeenCalled();
+    failSaves = false;
+    await drive(controller().retry());
+    await idle(100);
+    expect(controller().getState().error).toBeNull();
+    expect(resume).toHaveBeenCalledTimes(1);
+    expect(ticks()).toBeGreaterThan(frozen + 5);
+  });
+
+  test("showing during a Leave keeps the world paused", async () => {
+    await newWorld();
+    await idle(20);
+    const resume = resumes();
+    await hide();
+    await idle(30);
+    let release: () => void = () => {};
+    const gate = new Promise<void>((r) => {
+      release = r;
+    });
+    const leaving = finalizeLeave(controller(), () => gate);
+    await idle(20);
+    await show();
+    await idle(100);
+    const frozen = ticks();
+    await idle(100);
+    expect(ticks()).toBe(frozen);
+    expect(resume).not.toHaveBeenCalled();
+    release();
+    expect(await drive(leaving)).toBe("done");
   });
 });

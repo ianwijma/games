@@ -40,6 +40,8 @@ export interface WorldInfo {
 export interface WorldSession {
   capture(options?: CaptureOptions): Promise<RealtimeCapture | null>;
   fence(): FinalizationFence;
+  /** Ends the pause of a capture (the worker goes on from now). */
+  resumeCapture?(): void;
   setRoomMeta(meta: Json): void;
   getSnapshot(): { roomMeta: Json | null; status: string; phase: string | null };
   /**
@@ -165,6 +167,12 @@ export interface WorldController {
   saveDayEnd(options?: { ended?: boolean }): Promise<WriteResult | null>;
   /** The owner's page went to the background: capture and pause in the same tick. */
   onHidden(): void;
+  /**
+   * The owner's page is visible again: the background save's pause is released, once. Never while
+   * a Leave (fence), an error sheet or the fenced notice still holds the run; it is released when
+   * that ends (a save that goes through).
+   */
+  onVisible(): void;
   /** The relay's drain time (null: called off). One `release` capture per drain. */
   onDrain(at: number | null): void;
   /** The runtime's teardown capture (`onCapture`), with the stamp it took at the trigger. */
@@ -344,6 +352,27 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
   }
   let fin: Finalizing | null = null;
 
+  /** The background save's capture paused the run, and nothing has released it yet. */
+  let backgroundHeld = false;
+  /** The page is visible again: the pause is released as soon as nothing else holds the run. */
+  let shown = false;
+  /** The background save under way (its capture is posted, so a `resume` after it is in order). */
+  let backgroundSave: Promise<unknown> | null = null;
+
+  /** Releases the background pause, once, when the page is visible and nothing else holds it. */
+  function releaseBackground() {
+    if (!backgroundHeld || !shown || disposed || discarded || backgroundSave !== null) return;
+    // A Leave (its fence and final capture), an error sheet or the fenced notice keep the run
+    // stopped: the owner's choice ends them, and a save that goes through calls this again.
+    if (fin || state.error !== null || state.fenced) return;
+    backgroundHeld = false;
+    try {
+      session.resumeCapture?.();
+    } catch {
+      // the session is gone
+    }
+  }
+
   /** The current run has no world (and none is opening): nothing can be saved. */
   const unbound = () => renewing === null && bound.worldId === null;
 
@@ -396,6 +425,7 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
         savedAt: now(),
         ...(fin === null && state.error?.phase === "auto" && { error: null }),
       });
+      releaseBackground(); // a Retry that went through ends the hold of the error sheet
     } else if (result.status === "final") {
       endedKnown = true;
       set({ savedAt: now() });
@@ -876,7 +906,20 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
     },
     onHidden() {
       if (fin || disposed) return;
-      void saveNow({ kind: "background", pause: true });
+      backgroundHeld = true;
+      shown = false;
+      const save: Promise<unknown> = saveNow({ kind: "background", pause: true })
+        .catch(() => null)
+        .finally(() => {
+          if (backgroundSave === save) backgroundSave = null;
+          releaseBackground();
+        });
+      backgroundSave = save;
+    },
+    onVisible() {
+      if (!backgroundHeld) return;
+      shown = true;
+      releaseBackground();
     },
     onDrain(at) {
       if (at === null) {

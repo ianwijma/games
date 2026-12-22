@@ -438,6 +438,8 @@ function Active({
         const on = () => {
           if (document.visibilityState === "hidden") worldRef.current?.onHidden();
           listener();
+          // After the session posted `hidden: false`: the capture pause ends with it.
+          if (document.visibilityState !== "hidden") worldRef.current?.onVisible();
         };
         document.addEventListener("visibilitychange", on);
         return () => document.removeEventListener("visibilitychange", on);

@@ -190,6 +190,25 @@ describe("chests, mines and labels on the owner's page and a guest's", () => {
     }
   });
 
+  it("a chest that is no longer full stops saying Full at once, and one that fills again says it at once", () => {
+    const rig = rigOf(2);
+    rig.put("chest", X, Y, 0);
+    const key = `${Math.floor(X / 16)},${Math.floor(Y / 16)}`;
+    const [cx, cy] = key.split(",").map(Number) as [number, number];
+    const index = String(locate(X, Y).index);
+    const streak: Record<string, number> = {};
+    const full = (): boolean => encodeContent(rig.world, cx, cy, streak).cf[index] === 1;
+    filled(rig, X, Y, "stone");
+    expect(full()).toBe(true);
+    const slots = rig.chestAt(X, Y) as NonNullable<ReturnType<Rig["chestAt"]>>;
+    slots[0] = null;
+    rig.run(4);
+    expect(full(), "freed: no waiting for the hold").toBe(false);
+    slots[0] = { item: "stone", n: TUNING.stackSize };
+    rig.run(4);
+    expect(full(), "full again").toBe(true);
+  });
+
   it("a mine that outputs into nothing says No valid output", () => {
     const rig = rigOf(2);
     const spot = rig.mineSpot("iron-ore");
@@ -404,7 +423,7 @@ describe("what a busy picture costs the stream", () => {
     expect(idleAfter).toBeLessThanOrEqual(TUNING.pictureHoldTicks + 40);
   });
 
-  it("a chest that stops being full says so only after the hold", () => {
+  it("a chest that stops being full says so at once", () => {
     const rig = rigOf(2);
     rig.put("chest", X, Y, 0);
     filled(rig, X, Y, "stone");
@@ -414,9 +433,6 @@ describe("what a busy picture costs the stream", () => {
     expect(chestsFullOf(l.cache, key)).toEqual([locate(X, Y).index]);
     (rig.chestAt(X, Y) as NonNullable<ReturnType<Rig["chestAt"]>>)[0] = null;
     rig.run(8);
-    l.step();
-    expect(chestsFullOf(l.cache, key)).toHaveLength(1);
-    rig.run(TUNING.pictureHoldTicks);
     l.step();
     expect(chestsFullOf(l.cache, key)).toHaveLength(0);
   });

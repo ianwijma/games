@@ -343,15 +343,15 @@ Built for Mine or Die (2B): the owner's device keeps the worlds in IndexedDB
 ([mine-or-die/save-and-resume.md](mine-or-die/save-and-resume.md)). Nothing is stored on a
 server, so the browser decides how long a save lives.
 
-| Limit                            | What it means                                                                                                                                                 |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Another tab's room blocks a move | "Continue in new version" removes the site pin. A live room mark of another tab keeps the pin, so the move stops with "Still the old version".                |
-| iPhone eviction                  | Safari deletes the storage of a site not used for 7 days unless it runs from the Home Screen. The game asks for persistent storage and shows "Export backup". |
-| Private windows                  | IndexedDB lasts only until the window closes. This cannot be detected; Export backup is the only help.                                                        |
-| Crash loses a stretch            | A crash of the owner's device loses play since the last save (world start, day end, background, drain, link loss, leave). See "What a save loses" below.     |
-| One writer per world             | A second tab that opens the same world fences the first: it stops saving and offers Export backup.                                                            |
-| World size                       | The world-full limit of 1B still applies (40,000 bytes before compression). Streaming and head-only saves are 2C.                                             |
-| Damaged save on reload           | A save row that fails validation stops the reload with Retry and Leave. There is no "start from the room's copy" choice yet; the row is never overwritten.    |
+| Limit                            | What it means                                                                                                                                                                               |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Another tab's room blocks a move | "Continue in new version" removes the site pin. A live room mark of another tab keeps the pin, so the move stops with "Still the old version".                                              |
+| iPhone eviction                  | Safari deletes the storage of a site not used for 7 days unless it runs from the Home Screen. The game asks for persistent storage and shows "Export backup".                               |
+| Private windows                  | IndexedDB lasts only until the window closes. This cannot be detected; Export backup is the only help.                                                                                      |
+| Crash loses a stretch            | A crash of the owner's device loses play since the last save (world start, day end, background, drain, link loss, leave). See "What a save loses" below.                                    |
+| One writer per world             | A second tab that opens the same world fences the first: it stops saving and offers Export backup.                                                                                          |
+| World size                       | The world-full limit of 1B still applies (40,000 bytes before compression). Streaming and head-only saves are 2C.                                                                           |
+| Damaged save on reload           | A save row that fails validation stops the reload with Retry and Leave. There is no "start from the room's copy" choice yet; the row is never overwritten.                                  |
 | Missing save on reload           | A world game reads the row five times, a second apart, then shows "This world's save is missing or damaged on this device." (Retry, Leave). The room stays open until the owner taps Leave. |
 
 ## Mine or Die: 20 players, measured (2C)

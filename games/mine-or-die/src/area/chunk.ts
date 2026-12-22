@@ -135,13 +135,14 @@ function leftTenths(world: World, b: Building, mine: MineState): number {
 const oreIndex = (ore: ItemId): number => ORE_ITEMS.indexOf(ore);
 
 /**
- * The arms and full chests of a chunk, as a page draws them. The picture of a busy arm (moving) and
- * of a full chest shows at once and is left only after `TUNING.pictureHoldTicks` world ticks in
- * which no encode saw it; an arm's item changes only when the shown one was not carried for that
- * long (an arm waiting at the front shows what it holds at once: that is a steady state). So the
- * chunk does not change with every swing, and the page plays the swing itself from "moving".
+ * The arms and full chests of a chunk, as a page draws them. The picture of a busy arm (moving)
+ * shows at once and is left only after `TUNING.pictureHoldTicks` world ticks in which no encode saw
+ * it; an arm's item changes only when the shown one was not carried for that long (an arm waiting
+ * at the front shows what it holds at once: that is a steady state). So the chunk does not change
+ * with every swing, and the page plays the swing itself from "moving". A full chest is shown and
+ * withdrawn at once, with no damping.
  * What was last shown lives in `streak` (`am` mode, `ab` tick last busy, `ai` item + 1, `as` tick
- * the item was last carried, `ah` tick it was first seen holding, `cf` tick a chest was last full),
+ * the item was last carried, `ah` tick it was first seen holding, `cf` tick a chest was full),
  * with the owner's chunk record.
  */
 function statePictures(
@@ -206,9 +207,9 @@ function statePictures(
   for (const [index, slots] of Object.entries(delta.chest ?? {})) {
     if (delta.b?.[index]?.kind !== "chest") continue;
     const key = `cf${index}`;
-    if (chestFull(slots)) streak[key] = now;
-    const last = streak[key];
-    if (last !== undefined && now - last < hold) {
+    // Full is said at once and withdrawn at once: a freed chest never says it for the hold.
+    if (chestFull(slots)) {
+      streak[key] = now;
       out.cf[index] = 1;
       live.add(key);
     } else delete streak[key];
