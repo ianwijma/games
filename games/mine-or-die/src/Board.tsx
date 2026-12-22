@@ -29,6 +29,7 @@ import {
   ownInventory,
   reportsOf,
   wantedMachine,
+  wantInventory,
   wantMachine,
 } from "./area/guest";
 import { sharedSprites } from "./art/shared";
@@ -666,6 +667,55 @@ export function Board(props: BoardProps) {
     [run, setMachinePiece, setMachineSel, setUi],
   );
   /**
+   * Asks the host for the wanted machine's slots. A refusal (the machine is gone, the host sees the
+   * player out of reach) says why and closes the panel, unless the page has moved on since: another
+   * machine is wanted, or the same one was asked for again. While input is off (reconnecting) the
+   * ask waits for it (`owedMachine`) instead of being lost.
+   */
+  const asked = useRef(0);
+  const owedMachine = useRef(false);
+  const askMachine = useCallback(
+    (want: { id: number; x: number; y: number }) => {
+      const p = propsRef.current;
+      if (!enabledOf(p)) {
+        owedMachine.current = true;
+        return;
+      }
+      owedMachine.current = false;
+      const ask = ++asked.current;
+      p.handle.act({ type: "openMachine", x: want.x, y: want.y }).then(
+        (ans) => {
+          if (ans.outcome !== "refused") return;
+          showNote(ans.message ?? "Not now.");
+          if (ask === asked.current && wantedMachine(cacheRef.current)?.id === want.id) {
+            closeMachine(true);
+          }
+        },
+        () => {},
+      );
+    },
+    [closeMachine, showNote],
+  );
+  const inputOn = enabledOf(props);
+  useEffect(() => {
+    if (!inputOn || !owedMachine.current) return;
+    const want = wantedMachine(cacheRef.current);
+    if (want) askMachine(want);
+    else owedMachine.current = false;
+  }, [inputOn, askMachine]);
+  // A new cache (an owner restart gives the page a new one) knows nothing of the machine the page
+  // wants: it is carried over and asked for again.
+  const seenCache = useRef(cache);
+  useEffect(() => {
+    const old = seenCache.current;
+    seenCache.current = cache;
+    if (old === cache) return;
+    const want = wantedMachine(old);
+    if (!want) return;
+    wantMachine(cache, want);
+    askMachine(want);
+  }, [cache, askMachine]);
+  /**
    * A tap on a machine opens its panel in the sheet's place, or says "Too far away". Another
    * player's items you had open give way (a seat has one thing open).
    */
@@ -675,18 +725,18 @@ export function Board(props: BoardProps) {
         showNote(M.tooFar);
         return;
       }
-      if (othersRef.current) {
-        closeOpenedInventory(cacheRef.current);
-        setOthers(null);
-      }
-      wantMachine(cacheRef.current, { id: b.id, x: b.x, y: b.y });
+      // Another player's items, shown or still on their way, give way: nothing of them is kept now.
+      closeOpenedInventory(cacheRef.current);
+      if (othersRef.current) setOthers(null);
+      const want = { id: b.id, x: b.x, y: b.y };
+      wantMachine(cacheRef.current, want);
       setMachinePiece(openedMachine(cacheRef.current));
       const same = machineSelRef.current?.id === b.id;
       if (!same) setMachineSel({ id: b.id, x: b.x, y: b.y, kind: b.kind, list: null });
       if (!uiRef.current.open) setUi(setOpen(uiRef.current, true));
-      run({ type: "openMachine", x: b.x, y: b.y });
+      askMachine(want);
     },
-    [run, setMachinePiece, setMachineSel, setOthers, setUi, showNote],
+    [askMachine, setMachinePiece, setMachineSel, setOthers, setUi, showNote],
   );
   const showRecipes = useCallback(
     (on: boolean) => {
@@ -770,10 +820,16 @@ export function Board(props: BoardProps) {
   useEffect(() => {
     if (hostClosed && machineSelRef.current?.id === machinePiece?.id) closeMachine(false);
   }, [hostClosed, machinePiece, closeMachine]);
-  // Another player's items or the menu's sheets open in the same place: the panel gives way.
-  useEffect(() => {
-    if (others) closeMachine(false);
-  }, [others, closeMachine]);
+  // Another player's items open in the panel's place: it gives way, and the cache keeps only the
+  // player asked for (a piece still on its way after a machine was opened instead shows nothing).
+  const openOthers = useCallback(
+    (who: string) => {
+      closeMachine(false);
+      wantInventory(cacheRef.current, who);
+      run({ type: "openInv", player: who });
+    },
+    [closeMachine, run],
+  );
   const toggleMenu = useCallback(() => setMenuOpen((open) => !open), []);
   const closeOptions = useCallback(() => setOptions(null), []);
   const closeSlip = useCallback(() => setSlip(false), []);
@@ -822,6 +878,8 @@ export function Board(props: BoardProps) {
     turnBuild,
     openOptions,
     openMachine,
+    openOthers,
+    askMachine,
   });
   api.current = {
     run,
@@ -841,6 +899,8 @@ export function Board(props: BoardProps) {
     turnBuild,
     openOptions,
     openMachine,
+    openOthers,
+    askMachine,
   };
 
   // A held or highlighted slot that has been emptied is let go.
@@ -1030,7 +1090,7 @@ export function Board(props: BoardProps) {
       if (!buildRef.current.kind) {
         const who = playerUnder(cx, cy);
         if (who !== null) {
-          api.current.run({ type: "openInv", player: who });
+          api.current.openOthers(who);
           return;
         }
       }
@@ -1445,7 +1505,7 @@ export function Board(props: BoardProps) {
       else if (resetsSeen.n !== area.resets) {
         resetsSeen.n = area.resets;
         const want = wantedMachine(area);
-        if (want) api.current.run({ type: "openMachine", x: want.x, y: want.y });
+        if (want) api.current.askMachine(want);
       }
     };
     raf = requestAnimationFrame(loop);

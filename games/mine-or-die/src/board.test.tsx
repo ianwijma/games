@@ -2822,8 +2822,8 @@ describe("Board: the machine panel (3A)", () => {
   };
 
   /** A player with a clear spot two tiles ahead for a machine of `kind`, and the machine standing there. */
-  function withMachine(kind: BuildingKind, items: [ItemId, number][] = [], gap = 2) {
-    const rig = createRig(1);
+  function withMachine(kind: BuildingKind, items: [ItemId, number][] = [], gap = 2, players = 1) {
+    const rig = createRig(players);
     outer: for (let y = 40; y < 90; y++) {
       for (let x = 40; x < 90; x++) {
         const me = { x: x + 0.5, y: y + 0.5 };
@@ -3260,6 +3260,58 @@ describe("Board: the machine panel (3A)", () => {
     resetArea(m.cache);
     m.pump(3);
     expect(m.act).not.toHaveBeenCalled();
+  });
+
+  describe("another player's items and the panel replace each other (finding 3)", () => {
+    const tapOnPlayer = (m: Mounted, id = 1) => {
+      const me = m.rig.head.players[m.rig.ids[0] as string] as { x: number; y: number };
+      const p = m.rig.head.players[m.rig.ids[1] as string] as { x: number; y: number };
+      const feet = toScreen({ x: me.x, y: me.y, zoom: 1, w: W, h: WORLD_H }, p.x, p.y);
+      pointer($(".mod-canvas"), "pointerdown", id, feet.x, feet.y - 22);
+      pointer($(".mod-canvas"), "pointerup", id, feet.x + 1, feet.y - 21);
+    };
+    /** Their items as the owner's piece brings them. */
+    const theirs = (m: Mounted, n: number) => {
+      const s = Array.from({ length: 15 }, () => null) as ({ item: string; n: number } | null)[];
+      s[2] = { item: "wood", n };
+      applyArea(m.cache, { k: "inv", who: m.rig.ids[1], s });
+      m.pump();
+    };
+    const setup = () => {
+      const w = withMachine("smelter", [], 2, 2);
+      const me = w.rig.state.players[w.rig.ids[0] as string] as { x: number; y: number };
+      w.rig.place(1, me.x, me.y + 1.5);
+      return { ...w, m: mount(2, { rig: w.rig }) };
+    };
+
+    it("a piece of their items still on its way when a machine is tapped open does not close the panel", () => {
+      const { m, machine } = setup();
+      tapOnPlayer(m);
+      expect(m.act).toHaveBeenCalledWith({ type: "openInv", player: m.rig.ids[1] });
+      tapTile(m.rig, machine, 2);
+      expect(panel()).not.toBeNull();
+      theirs(m, 3);
+      feed(machine, slots({ r: "iron-plate", in: [1], st: "idle" }));
+      expect(host.querySelector(".mod-others")).toBeNull();
+      expect(openedInventory(m.cache)).toBeNull();
+      expect(panel().dataset.view).toBe("machine");
+      expect(m.act).not.toHaveBeenCalledWith({ type: "closeInv" });
+    });
+
+    it("opening their items replaces an open machine, and their piece then shows", () => {
+      const { m, machine } = setup();
+      tapTile(m.rig, machine);
+      feed(machine, slots({ r: "iron-plate", in: [1], st: "idle" }));
+      expect(panel()).not.toBeNull();
+      tapOnPlayer(m, 2);
+      expect(host.querySelector(".mod-machine")).toBeNull();
+      expect(m.act).toHaveBeenLastCalledWith({ type: "openInv", player: m.rig.ids[1] });
+      theirs(m, 3);
+      expect($(".mod-others").getAttribute("aria-label")).toBe("Bo's items");
+      // The machine's own piece, late, opens nothing now.
+      feed(machine, slots({ r: "iron-plate", in: [1], st: "idle" }));
+      expect(host.querySelector(".mod-machine")).toBeNull();
+    });
   });
 
   it("a hotbar tap with the panel open picks the item and never starts a ghost", () => {

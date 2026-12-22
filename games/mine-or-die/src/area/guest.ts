@@ -87,6 +87,8 @@ export interface AreaCache {
   wantReport: number | null;
   own: Slot[] | null;
   openedInv: { who: string; slots: Slot[] } | null;
+  /** The player whose items the page asked for: a piece of any other player is not kept. */
+  wantInv: string | null;
   /** The building the page wants open, and the newest piece for it (`s: null`: the host closed it). */
   wantMachine: MachineWant | null;
   openedMachine: MachinePiece | null;
@@ -116,6 +118,7 @@ export function createAreaCache(): AreaCache {
     wantReport: null,
     own: null,
     openedInv: null,
+    wantInv: null,
     wantMachine: null,
     openedMachine: null,
     iv: {},
@@ -322,10 +325,19 @@ function applyInventory(cache: AreaCache, d: Record<string, unknown>): boolean {
   }
   if (s === null) {
     if (cache.openedInv?.who === who) cache.openedInv = null;
-  } else if (validSlots(s)) {
+  } else if (cache.wantInv === who && validSlots(s)) {
+    // Only the player the page still wants: a piece on its way after Close, or after the page
+    // opened a machine instead, shows nothing.
     cache.openedInv = { who, slots: s };
   }
   return false;
+}
+
+/** The page asks for this player's items (or, with null, for none). A piece of anyone else is let go. */
+export function wantInventory(cache: AreaCache, who: string | null): void {
+  if (cache.wantInv === who) return;
+  cache.wantInv = who;
+  if (cache.openedInv?.who !== who) cache.openedInv = null;
 }
 
 // -- an opened machine ------------------------------------------------------------------------------
@@ -632,6 +644,7 @@ export const openedInventory = (cache: AreaCache): { who: string; slots: Slot[] 
 
 /** The player closed the opened inventory: the cache forgets it (the owner is told by the action). */
 export function closeOpenedInventory(cache: AreaCache): void {
+  cache.wantInv = null;
   cache.openedInv = null;
 }
 

@@ -1,0 +1,275 @@
+// @vitest-environment jsdom
+/**
+ * The machine panel over the real session (3A, review findings 2 and 4): the board is mounted on
+ * the owner's own session of a started table, so the host's answers are the real ones (a refusal
+ * is a real `notAMachine`). Nothing here mocks `act`. An owner restart is stood in for by handing
+ * the board a new cache: the table cannot be made to replace its own. `board.test.tsx` has the
+ * panel's screens with a made-up handle.
+ */
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  type AreaCache,
+  createAreaCache,
+  openedMachine,
+  resetArea,
+  wantedMachine,
+} from "../area/guest";
+import { openTable, type TableRig } from "../area/harness";
+import { Board, type BoardProps } from "../Board";
+import { M } from "../messages";
+import { rigFrom } from "../testing";
+import type { MachineState } from "../types";
+import { deltaOf, locate } from "../world";
+import { toScreen } from "./geometry";
+
+vi.mock("@games/react", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@games/react")>()),
+  useHideChat: () => {},
+  useTestTools: () => null,
+  useWorldSave: () => null,
+}));
+
+globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+
+const W = 390;
+const WORLD_H = 780;
+
+let host: HTMLDivElement;
+let root: Root;
+let queue: FrameRequestCallback[] = [];
+let clock = 0;
+
+const box = (w: number, h: number): DOMRect =>
+  ({ x: 0, y: 0, left: 0, top: 0, right: w, bottom: h, width: w, height: h }) as DOMRect;
+
+beforeEach(() => {
+  host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+  queue = [];
+  clock = 0;
+  vi.stubGlobal("requestAnimationFrame", (cb: FrameRequestCallback) => queue.push(cb));
+  vi.stubGlobal("cancelAnimationFrame", () => {});
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+  vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+    return this.classList.contains("mod-canvas") ? box(W, WORLD_H) : box(W, 844);
+  });
+});
+
+afterEach(() => {
+  act(() => root.unmount());
+  host.remove();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+const $ = <T extends Element = HTMLElement>(sel: string): T => {
+  const el = host.querySelector<T>(sel);
+  if (!el) throw new Error(`missing ${sel}`);
+  return el;
+};
+const panel = (): Element | null => host.querySelector(".mod-machine");
+
+interface Spot {
+  x: number;
+  y: number;
+}
+
+/**
+ * The owner's board on the owner's session of a one-seat table, with smelters standing west of the
+ * owner (the pit is east of them), in reach and in the owner's chunks.
+ */
+async function boot() {
+  const r = await openTable(1, { side: 512 });
+  const session = r.t.sessions[0] as (typeof r.t.sessions)[number];
+  const handle = session.attach();
+  // Every action goes to the real session; the spy only counts them.
+  const send = vi.spyOn(handle, "act");
+  const rig = rigFrom(r.head(), r.world());
+  const me = r.head().players[r.idOf(0)] as Spot;
+  const smelter = (dy: number) => {
+    const at = { x: Math.floor(me.x) - 3, y: Math.floor(me.y) + dy };
+    const building = rig.put("smelter", at.x, at.y, 0);
+    Object.assign(rig.machineAt(at.x, at.y) as MachineState, { r: "iron-plate", in: [1], out: 3 });
+    return { at, id: building.id };
+  };
+  // What the page holds after an owner restart: a new cache the session does not stream into (the
+  // host's side stays the real one), and input that is off while it reconnects.
+  const state: { cache: AreaCache | null; input: boolean } = { cache: null, input: true };
+  const cache = (): AreaCache => state.cache ?? (session.area?.get() as AreaCache);
+  const props = (): BoardProps => {
+    const snap = session.getSnapshot();
+    return {
+      handle,
+      view: { ...snap.view, inputEnabled: snap.view?.inputEnabled === true && state.input },
+      me: snap.me,
+      players: snap.players,
+      config: snap.config,
+      phase: "playing",
+      isOwner: snap.isOwner,
+      backToLobby: async () => {},
+      leave: async () => {},
+      serverNow: session.serverNow,
+      areaCache: cache(),
+      areaVersion: session.area?.version() ?? 0,
+    } as unknown as BoardProps;
+  };
+  let shown = { cache: cache(), version: -1 };
+  const show = (): void => {
+    shown = { cache: cache(), version: session.area?.version() ?? 0 };
+    act(() => root.render(<Board {...props()} />));
+  };
+  /** Time passes on the table; the board draws frames meanwhile and is rendered when its cache moved. */
+  const pass = async (ms: number): Promise<void> => {
+    for (let spent = 0; spent < ms; spent += 100) {
+      await act(async () => {
+        await r.t.advance(100);
+        const waiting = queue.splice(0);
+        clock += 16;
+        for (const cb of waiting) cb(clock);
+      });
+      if (cache() !== shown.cache || (session.area?.version() ?? 0) !== shown.version) show();
+    }
+  };
+  const tap = (tile: Spot): void => {
+    const p = r.head().players[r.idOf(0)] as Spot;
+    const s = toScreen({ x: p.x, y: p.y, zoom: 1, w: W, h: WORLD_H }, tile.x + 0.5, tile.y + 0.5);
+    for (const type of ["pointerdown", "pointerup"] as const) {
+      act(() => {
+        $(".mod-canvas").dispatchEvent(
+          new PointerEvent(type, {
+            pointerId: 1,
+            pointerType: "touch",
+            clientX: s.x,
+            clientY: s.y,
+            bubbles: true,
+            cancelable: true,
+          }),
+        );
+      });
+    }
+  };
+  const swapCache = (): void => {
+    state.cache = createAreaCache();
+    show();
+  };
+  const setInput = (on: boolean): void => {
+    state.input = on;
+    show();
+  };
+  const first = smelter(0);
+  show();
+  await pass(1_500);
+  return { r, smelter, first, pass, tap, cache, send, swapCache, setInput };
+}
+
+/** The building at `at` is gone in the host's world; the page's copy of its chunk is not told yet. */
+const removeBuilding = (r: TableRig, at: Spot): void => {
+  const { key, index } = locate(at.x, at.y);
+  const delta = deltaOf(r.world(), key);
+  delete delta.b?.[index];
+  delete delta.machine?.[index];
+};
+
+describe("an owner restart gives the page a new cache (finding 4)", () => {
+  /** How many `openMachine` the board has sent through the real handle. */
+  const asks = (b: Awaited<ReturnType<typeof boot>>): number =>
+    b.send.mock.calls.filter(([a]) => a.type === "openMachine").length;
+
+  it("the wanted machine is carried over and asked for again", async () => {
+    const b = await boot();
+    b.tap(b.first.at);
+    await b.pass(500);
+    expect(openedMachine(b.cache())?.s?.out).toBe(3);
+    expect(asks(b)).toBe(1);
+    const old = b.cache();
+    b.swapCache();
+    expect(b.cache()).not.toBe(old);
+    expect(wantedMachine(b.cache())).toEqual({ id: b.first.id, ...b.first.at });
+    expect(asks(b)).toBe(2);
+    // The new cache has no slots yet (the test's stand-in is not streamed into): the panel waits.
+    await b.pass(300);
+    expect($(".mod-mhint").textContent).toBe("Opening…");
+    expect(asks(b)).toBe(2);
+    expect(panel()).not.toBeNull();
+  }, 60_000);
+
+  it("while input is off the ask waits for it, and goes out once", async () => {
+    const b = await boot();
+    b.tap(b.first.at);
+    await b.pass(500);
+    b.setInput(false);
+    b.swapCache();
+    expect(asks(b)).toBe(1);
+    await b.pass(300);
+    expect(asks(b)).toBe(1);
+    expect(wantedMachine(b.cache())?.id).toBe(b.first.id);
+    b.setInput(true);
+    expect(asks(b)).toBe(2);
+    await b.pass(300);
+    b.setInput(false);
+    b.setInput(true);
+    expect(asks(b)).toBe(2);
+    expect(panel()).not.toBeNull();
+  }, 60_000);
+
+  it("a panel closed while input was off asks for nothing when it comes back", async () => {
+    const b = await boot();
+    b.tap(b.first.at);
+    await b.pass(500);
+    b.setInput(false);
+    b.swapCache();
+    act(() => {
+      $(".mod-mclose").click();
+    });
+    expect(wantedMachine(b.cache())).toBeNull();
+    b.setInput(true);
+    expect(asks(b)).toBe(1);
+  }, 60_000);
+});
+
+describe("a refused openMachine closes the panel (finding 2)", () => {
+  it("a machine removed before the host heard the tap: the note says why and the panel closes", async () => {
+    const b = await boot();
+    removeBuilding(b.r, b.first.at);
+    b.tap(b.first.at);
+    expect(panel()).not.toBeNull();
+    await b.pass(300);
+    expect($(".mod-note").textContent).toBe(M.notAMachine);
+    expect(panel()).toBeNull();
+    expect(wantedMachine(b.cache())).toBeNull();
+  }, 60_000);
+
+  it("a reset that finds the machine gone does not leave the old slots standing", async () => {
+    const b = await boot();
+    b.tap(b.first.at);
+    await b.pass(500);
+    expect($(".mod-machine")).not.toBeNull();
+    expect(openedMachine(b.cache())?.s?.out).toBe(3);
+    // The stream restarts and the owner lost the seat's record (a reloaded world); the machine is
+    // gone meanwhile. The page asks again (its `resets` moved) and is refused.
+    removeBuilding(b.r, b.first.at);
+    b.r.world().area.seats.delete(b.r.idOf(0));
+    resetArea(b.cache());
+    await b.pass(300);
+    expect($(".mod-note").textContent).toBe(M.notAMachine);
+    expect(panel()).toBeNull();
+  }, 60_000);
+
+  it("a refusal for a machine that is no longer the wanted one closes nothing", async () => {
+    const b = await boot();
+    const second = b.smelter(-2);
+    await b.pass(500);
+    removeBuilding(b.r, b.first.at);
+    // The first tap is refused by the host, but the page has moved on to the second machine.
+    b.tap(b.first.at);
+    b.tap(second.at);
+    await b.pass(500);
+    expect(wantedMachine(b.cache())?.id).toBe(second.id);
+    expect(panel()).not.toBeNull();
+    expect(openedMachine(b.cache())?.id).toBe(second.id);
+    expect(openedMachine(b.cache())?.s?.out).toBe(3);
+  }, 60_000);
+});
