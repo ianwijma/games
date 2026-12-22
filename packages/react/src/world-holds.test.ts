@@ -113,7 +113,7 @@ interface Timer {
   live: boolean;
 }
 
-async function setup() {
+async function setup(options: { fresh?: boolean } = {}) {
   const faults: Faults = { failTx: 0, hangTx: false, blockedOpen: false };
   const store = createSaveStore({
     idb: flakyFactory(new IDBFactory(), faults),
@@ -148,8 +148,14 @@ async function setup() {
     recovery: {},
   });
   session.captureHeld = () => controller.holdsRun();
-  // A stored row and one capture of this run, as after a day end.
-  await controller.saveDayEnd();
+  if (options.fresh) {
+    // A brand-new world: no row yet, its first run just started (the first-save loop runs).
+    controller.roomCreated(null);
+    await controller.runStarted({ usedSave: false, round: 1 });
+  } else {
+    // A stored row and one capture of this run, as after a day end.
+    await controller.saveDayEnd();
+  }
   const copyTimers = () => timers.filter((t) => t.live && t.ms !== AUTOSAVE_EVERY_MS).reverse();
   /** Whether a recovery copy is taken when its timer fires now. */
   const copiesOn = async () => {
@@ -337,6 +343,60 @@ describe("another tab took the world (fenced): this tab stops it, says so, offer
     await controller.leaveWithoutSaving();
     expect(left()).toBe(1);
   });
+
+  /** Fires the newest live timer of `ms` and waits a moment for the work it started. */
+  const fireTimer = async (s: Setup, ms: number) => {
+    const timer = s.timers.filter((t) => t.live && t.ms === ms).reverse()[0];
+    if (!timer) throw new Error(`no ${ms} ms timer`);
+    timer.live = false;
+    timer.fn();
+    await settle(s);
+  };
+  const finders: [string, boolean, (s: Setup) => Promise<void>][] = [
+    ["a recovery copy", false, (s) => fireTimer(s, 3000)],
+    ["the first save", true, (s) => fireTimer(s, 500)],
+    [
+      "autosave",
+      false,
+      async (s) => {
+        s.session.tick += 50; // play went on since the last full save, seen by no copy yet
+        // The autosave writes only when a copy saw play since the last full save.
+        const copies = vi.spyOn(s.controller.writer, "saveRecovery");
+        copies.mockResolvedValueOnce({ status: "written", revision: 1 });
+        await fireTimer(s, 3000);
+        await fireTimer(s, AUTOSAVE_EVERY_MS);
+      },
+    ],
+    ["day end", false, async (s) => void (await s.controller.saveDayEnd())],
+    [
+      "hide",
+      false,
+      async (s) => {
+        s.controller.onHidden();
+        await settle(s);
+        s.controller.onVisible();
+      },
+    ],
+  ];
+  for (const [finder, fresh, find] of finders) {
+    test(`found first by ${finder}: the bar shows, the world stops, Leave is not silent`, async () => {
+      const s = await setup({ fresh });
+      await s.store.claim("toy", W); // the other tab
+      await find(s);
+      await settle(s);
+      const state = s.controller.getState();
+      expect(state.fenced, "the bar").toBe(true);
+      expect(state.error).toBeNull();
+      await vi.waitFor(() => expect(s.session.paused, "the world stopped here").toBe(true));
+      expect(s.controller.holdsRun()).toBe(true);
+      // Later triggers keep it so: a day end after the takeover writes nothing, the bar stays.
+      expect(await s.controller.saveDayEnd()).toBeNull();
+      expect(s.controller.getState().fenced).toBe(true);
+      // Leave from the bar leaves (it was told first: the bar).
+      await s.controller.leaveWithoutSaving();
+      expect(s.left()).toBe(1);
+    });
+  }
 
   test("found by a save while playing: the world stops here too", async () => {
     const { controller, session, store } = await setup();

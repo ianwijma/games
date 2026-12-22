@@ -541,8 +541,32 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
 
   const failedExportable = () => (writer.failedCapture() ?? lastEnvelope) !== null;
 
-  /** What a finished write means for the state and the lobby. */
-  function settle(result: WriteResult, envelope: SaveEnvelope | null) {
+  /**
+   * The writer is fenced (another tab took the world), found by any write or check: the bar shows
+   * and the world stops. Every path that sees `writer.fenced` goes through here.
+   */
+  function markFenced() {
+    if (state.fenced) return;
+    set({ fenced: true, ...(state.error?.phase === "auto" && { error: null }) });
+  }
+
+  /**
+   * What a finished write means for the state and the lobby. EVERY writer result goes through
+   * here (full saves, Retry, recovery copies), so no caller can miss an outcome such as `fenced`.
+   * `copy`: a recovery copy, which never shows an error and is never a full row.
+   */
+  function settle(result: WriteResult, envelope: SaveEnvelope | null, copy = false) {
+    if (result.status === "fenced" || writer.fenced) {
+      markFenced();
+      return;
+    }
+    if (copy) {
+      if (result.status === "final") endedKnown = true;
+      // Refused for lack of a full row to build on: write a full save now, not at the next retry.
+      else if (result.status === "stale" && !haveFull) ensureFull(true);
+      // A copy that failed is not an error: the next copy is the retry.
+      return;
+    }
     if (result.status === "written") {
       haveFull = true;
       if (state.notice === SAVE_PENDING_NOTICE) set({ notice: null });
@@ -556,8 +580,6 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
     } else if (result.status === "final") {
       endedKnown = true;
       set({ savedAt: now() });
-    } else if (result.status === "fenced") {
-      set({ fenced: true, ...(state.error?.phase === "auto" && { error: null }) });
     } else if (result.status === "failed" && fin === null && !discarded) {
       set({ error: autoError(failedExportable()) });
     }
@@ -596,8 +618,9 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
       return null;
     }
     if (writer.fenced) {
-      set({ fenced: true });
-      return { status: "fenced", revision: 0 };
+      const fenced: WriteResult = { status: "fenced", revision: 0 };
+      settle(fenced, null);
+      return fenced;
     }
     let envelope: SaveEnvelope;
     try {
@@ -651,7 +674,11 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
       showUnbound();
       return null;
     }
-    if (disposed || discarded || writer.fenced) return null;
+    if (disposed || discarded) return null;
+    if (writer.fenced) {
+      markFenced();
+      return null;
+    }
     // Final: an ended capture exists, so nothing later is taken (the ended row is the last save).
     if (endedKnown && !opts.ended) return null;
     // Set before the capture is awaited: a capture that arrives meanwhile sees it.
@@ -719,7 +746,7 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
     } while (writes > 0);
     if (fin !== f) return;
     if (writer.fenced) {
-      set({ fenced: true });
+      markFenced();
       if (f.options.stopOnFenced) {
         f.fence.cancel();
         setFin(null);
@@ -983,7 +1010,7 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
     }
     if (discarded) return landing?.();
     if (writer.fenced && admit(capture, capture.stamp) === null) {
-      set({ fenced: true });
+      markFenced();
       return landing?.();
     }
     // Final: a capture after an ended one is dropped, so a Leave or a closing page keeps it.
@@ -1137,9 +1164,7 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
         revision: writer.currentRevision(),
         ...(info.generatorVersion !== undefined && { generatorVersion: info.generatorVersion }),
       });
-      const written = await writer.saveRecovery(envelope);
-      // Refused for lack of a full row to build on: write a full save now, not at the next retry.
-      if (written.status === "stale" && !haveFull) ensureFull(true);
+      settle(await writer.saveRecovery(envelope), envelope, true);
     } catch {
       // A copy that could not be taken or written is not an error: the next copy is the retry.
     }
@@ -1182,6 +1207,7 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
     async function attempt() {
       handle = null;
       if (stopped) return;
+      if (writer.fenced) markFenced();
       if (haveFull || disposed || discarded || endedKnown || writer.fenced || bound !== mine) {
         loop.stop();
         return;
