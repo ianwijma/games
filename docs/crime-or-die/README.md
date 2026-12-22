@@ -18,7 +18,7 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 
 | State                      | What                                                                                              |
 | -------------------------- | ------------------------------------------------------------------------------------------------- |
-| Decided (rows 1 to 151)    | Loop, quota, cash and banking, police, death and arrest, vehicles, weapons, shop, settings, controls, HUD, day end, game over, audio, and the main map rules. |
+| Decided (rows 1 to 154)    | Loop, quota, cash and banking, police, death and arrest, vehicles, weapons, shop, settings, controls, HUD, day end, game over, audio, and the main map rules. |
 | Open owner questions       | None. Small gaps with a proposed answer are in [Open points](#open-points).                       |
 | Waits for playtest numbers | Exact timings, respawn spots, item and target prices (row 96). Every map range in [map.md](map.md). |
 | Next                       | The map generator prototype with a simple explorer (row 85), **only when the owner says go**.     |
@@ -79,7 +79,7 @@ History, not the chosen style: round 1 styles ([a](mockups/a-sunny-poster.webp),
 
 ## Lobby and settings
 
-**Locked for the run** (rows 52, 114, 135). Settings start on Normal (row 135).
+**Locked for the run** (rows 52, 114, 135, 154). Settings start on Normal (row 135).
 
 | Setting         | Values                                                                                     | Default |
 | --------------- | ------------------------------------------------------------------------------------------ | ------- |
@@ -89,8 +89,6 @@ History, not the chosen style: round 1 styles ([a](mockups/a-sunny-poster.webp),
 | Police strength | Low, normal, high: police per heat level and reaction speed (row 92)                       | Normal  |
 | Banking spots   | How many per island (row 114). Other levels, such as sparse and dense (proposed)           | 4 to 6; hub 8 to 12 |
 | Seed            | Random or typed                                                                            | Random (proposed) |
-
-Quota growth has no lock rule of its own; locking it like difficulty is (proposed).
 
 **Can change during the run:**
 
@@ -183,7 +181,7 @@ Car, job and till pay are rough start ranges (row 126). Theft is slower than dam
 | Damage         | See above        | Fast, low pay per act, heat builds.                                                            |
 | Car theft      | $1,500 to $3,000 | Deliver to the chop shop, one per island. Pay = list price x car health %. Under 40% health: refused (row 61). |
 | Hit list       | $500 to $1,000   | Your own 3 jobs a day (row 50).                                                                |
-| Crew job       | Pays well (amount open) | One a day, needs 2 or more players (row 127). Everyone who helped gets the same share (row 143). |
+| Crew job       | About 3 normal jobs (proposed) | One a day, needs 2 or more players (row 127). Everyone who helped gets the same share (row 143). |
 | Store hold-ups | $250 to $750     | Needs a drawn gun. The till pays by district, then the store closes for the day (row 63).      |
 | Jump bonus     | See above        | Ramp airtime inside the combo (rows 41, 81).                                                   |
 
@@ -202,6 +200,14 @@ Car, job and till pay are rough start ranges (row 126). Theft is slower than dam
 - If something else destroys your target, you get a new one (row 135).
 - Each job shows a fixed bounty. (proposed)
 
+**Crew job**: a random one of these three each day (row 153).
+
+| Job             | What you do together                                                             |
+| --------------- | -------------------------------------------------------------------------------- |
+| Big robbery     | One holds up the staff of a big store, one keeps police away, one drives.        |
+| Cash van        | Steal a slow cash van and bring it to a safehouse while police chase you.        |
+| Two cars        | Steal two wanted cars and deliver both within the same few minutes.              |
+
 **Store hold-ups**
 
 - Takes a few seconds. A teammate at the door speeds it up. Witnesses call it in (row 135).
@@ -211,7 +217,6 @@ Car, job and till pay are rough start ranges (row 126). Theft is slower than dam
 | Route          | Idea                                                                               |
 | -------------- | ---------------------------------------------------------------------------------- |
 | Stunt routes   | Pay for flips and set stunt jumps. (proposed)                                      |
-| Cash van heist | Stop a van, crack it while a teammate holds off the police.                        |
 | Fronts         | Buy a business at night; it pays a cut every day.                                  |
 | Smuggling      | Crates from the docks, by boat to another island.                                  |
 | Turf           | Clear a rival gang zone for a bounty.                                              |
@@ -560,7 +565,7 @@ Mechanics from modern open-world crime games, reworked into our own identity. No
 | In v1                                                                  | Later                                         |
 | ---------------------------------------------------------------------- | --------------------------------------------- |
 | A generated city of 1 to 4 islands, districts, bridges, jumps, transit (rows 9, 28, 36 to 38, 86) | Entering buildings (row 28), weather |
-| On foot, cars (8 classes), motorbikes, boats, passengers (rows 24, 66, 67) | Smuggling, heists, fronts, turf, cash van |
+| On foot, cars (8 classes), motorbikes, boats, passengers (rows 24, 66, 67) | Smuggling, heists, fronts, turf |
 | Damage, jump bonus, car theft, hit list, crew job, store hold-ups (rows 20, 41, 127) | Crew roles, fame meter (row 26), daily twists (row 125) |
 | Carried cash, banking spots and safehouses (rows 18, 31)               | Versus mode, stunt routes                     |
 | Deep police model (row 22), downed and arrested windows (row 23)       | Meta progression between runs (row 27)        |
@@ -571,13 +576,11 @@ Mechanics from modern open-world crime games, reworked into our own identity. No
 
 ## Open points
 
-No owner question is open now. These small gaps have no row yet; the advice is not decided.
+No owner question is open now. One small gap has no row yet; the advice is not decided.
 
 | Topic                | What is missing                                                                          | Advice (proposed)                      |
 | -------------------- | ---------------------------------------------------------------------------------------- | -------------------------------------- |
 | Car-relative on a phone | Row 21 names gas and brake; row 145 has no Gas button                                  | Up and down on the stick set the speed |
-| Crew job             | What you do in it, and how much it pays (row 127)                                         | Decide before the first playtest       |
-| Quota growth setting | Is it locked for the run (row 115)?                                                       | Yes, like difficulty                   |
 
 **Waits for the playtest (row 96):**
 
