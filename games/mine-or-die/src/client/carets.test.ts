@@ -108,7 +108,9 @@ describe("carets of one building", () => {
 
   it("a machine ghost shows the same carets, refused or not", () => {
     const ghost = { kind: "crafter-2" as const, x: 10, y: 10, rot: 1 as Rot };
-    expect(keys(ghostCarets([{ ...ghost, ok: false }]))).toEqual(keys(caretsOf(at("crafter-2", 1))));
+    expect(keys(ghostCarets([{ ...ghost, ok: false }]))).toEqual(
+      keys(caretsOf(at("crafter-2", 1))),
+    );
     expect(ghostCarets([{ ...ghost, ok: null }])).toEqual([]);
   });
 

@@ -253,9 +253,7 @@ describe("crafter art", () => {
       }
       const lamp = beaconFoot(rot);
       const up = recorded((c) => drawBeacon(c, true)).top;
-      expect((lamp.dx + lamp.dy) * 13 - lamp.z - up).toBeGreaterThanOrEqual(
-        -CRAFTER_HEIGHT - INK,
-      );
+      expect((lamp.dx + lamp.dy) * 13 - lamp.z - up).toBeGreaterThanOrEqual(-CRAFTER_HEIGHT - INK);
     }
   });
 
@@ -269,14 +267,14 @@ describe("crafter art", () => {
       ["1.50", "1.60"],
     ]);
     // the lamp at (2.7, 0.3)
-    expect(ROTS.map((rot) => [beaconFoot(rot).dx.toFixed(1), beaconFoot(rot).dy.toFixed(1)])).toEqual(
-      [
-        ["2.7", "0.3"],
-        ["2.7", "2.7"],
-        ["0.3", "2.7"],
-        ["0.3", "0.3"],
-      ],
-    );
+    expect(
+      ROTS.map((rot) => [beaconFoot(rot).dx.toFixed(1), beaconFoot(rot).dy.toFixed(1)]),
+    ).toEqual([
+      ["2.7", "0.3"],
+      ["2.7", "2.7"],
+      ["0.3", "2.7"],
+      ["0.3", "0.3"],
+    ]);
   });
 
   it("the lit window is drawn only where the front faces the camera, inside its box", () => {
@@ -292,7 +290,11 @@ describe("crafter art", () => {
   });
 
   it("the lamp fits its box, lit and dark, and the shadow fits its box", () => {
-    for (const lit of [false, true]) fits(recorded((c) => drawBeacon(c, lit)), BOXES.beacon);
+    for (const lit of [false, true])
+      fits(
+        recorded((c) => drawBeacon(c, lit)),
+        BOXES.beacon,
+      );
     expect(recorded((c) => drawBeacon(c, true)).log).not.toBe(
       recorded((c) => drawBeacon(c, false)).log,
     );
