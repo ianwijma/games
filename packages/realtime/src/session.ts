@@ -1143,8 +1143,11 @@ export function createRealtimeSession<
             news = true;
           }
         }
-        if (news) {
-          bumpArea();
+        // A cache that wants something told again (and no item finished) still tells the worker now:
+        // the owner's own page has no ack schedule to carry it later.
+        const asks = worldDef.cache.pending?.(cache) === true;
+        if (news || asks) {
+          if (news) bumpArea();
           r.port.post({ t: "areaAck", seat: answer.seat, news: worldDef.cache.news(cache) });
         }
       }

@@ -112,8 +112,32 @@ describe("toSave and fromSave", () => {
     expect(Object.keys(d.head)).not.toContain("samples");
     expect(JSON.stringify(d.head)).not.toContain('"inv"');
     expect(Object.keys(d.world).sort()).toEqual(
-      ["charInv", "chunks", "inv", "nextId", "reports", "samples", "seed", "settings"].sort(),
+      [
+        "beltTick",
+        "charInv",
+        "chunks",
+        "inv",
+        "nextId",
+        "reports",
+        "samples",
+        "seed",
+        "settings",
+      ].sort(),
     );
+  });
+
+  it("the belts' clock is saved; a version 16 save from before it loads with 0, a bad one is refused", () => {
+    const rig = world();
+    rig.world.beltTick = 4321;
+    const d = dataOf(rig);
+    expect((d.world as unknown as { beltTick: number }).beltTick).toBe(4321);
+    const same = saves.fromSave(d, CTX);
+    expect((same.world as unknown as { beltTick: number }).beltTick).toBe(4321);
+    delete (d.world as unknown as { beltTick?: number }).beltTick;
+    const old = saves.fromSave(d, CTX);
+    expect((old.world as unknown as { beltTick: number }).beltTick).toBe(0);
+    (d.world as unknown as { beltTick: number }).beltTick = -5;
+    expect(() => saves.fromSave(d, CTX)).toThrow();
   });
 
   it("the saved JSON has no waiting slip; a resumed day waits", () => {

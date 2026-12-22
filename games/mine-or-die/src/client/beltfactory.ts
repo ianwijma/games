@@ -218,7 +218,7 @@ export function play(seed: number, late = 10): Probe {
   mend(rig, f);
   run(p, 90, { after: 1e9 });
   p.bad.length = 0;
-  p.skip.push([rig.world.area.ticks, rig.world.area.ticks + 100]);
+  p.skip.push([rig.world.beltTick, rig.world.beltTick + 100]);
   run(p, 300);
   return p;
 }

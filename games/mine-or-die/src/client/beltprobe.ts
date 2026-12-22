@@ -14,12 +14,13 @@
  * frames in a row.
  */
 import { unpaired } from "../area/beltsend";
-import { applyArea, areaNews, cacheView, noteCentre } from "../area/guest";
+import { applyArea, areaNews, cacheView, createAreaCache, noteCentre } from "../area/guest";
 import { area, areaAck } from "../area/host";
 import { type Link, link, VIEW_PHONE } from "../area/link";
 import type { Json } from "../area/wire";
 import { ITEM_IDS, type ItemId } from "../items";
-import { createRig, type Rig } from "../testing";
+import { createRig, type Rig, rigFrom } from "../testing";
+import { createWorld, dataOf } from "../worldstate";
 import { BeltRuns, LAG_TICKS, STEP_MS } from "./beltruns";
 
 /** How far (ticks along the group) a drawn item may be from the host's: the page's tolerance. */
@@ -56,6 +57,10 @@ export interface Probe {
   streak: Map<string, number>;
   /** Told of what the owner sends (a debugging aid). */
   onSend?: (tick: number, pieces: Json[]) => void;
+  /** The page's frame clock (ms): it runs on every frame, also while the owner's world stands still. */
+  clock: number;
+  /** Bytes of `bl` pieces the owner has sent since the probe was made (or `traffic` was last read). */
+  belt: number;
 }
 
 export const keyOf = (x: number, y: number): string =>
@@ -83,7 +88,73 @@ export function probe(rig: Rig, x: number, y: number, groups: Group[], watch: Ti
     pending: [],
     last: 0,
     streak: new Map(),
+    clock: 1000,
+    belt: 0,
   };
+}
+
+/** The bytes of belt pieces sent since the last call (what a seat's uplink carries for belts). */
+export function traffic(p: Probe): number {
+  const n = p.belt;
+  p.belt = 0;
+  return n;
+}
+
+/**
+ * The owner's world is made again from a copy of what it saved `back` belt ticks ago (an owner who
+ * reloaded: its world is another object with another stream, its ticks start at the save's) while
+ * the page goes on. `cache`: the page keeps its area cache (the stream restart reached it late or
+ * not at all) or has a new one (a new round or the page's own reload); `reset`: the board's belts
+ * were told `reset` (a restored game).
+ */
+export function reloadWorld(
+  p: Probe,
+  saved: { head: Rig["head"]; data: ReturnType<typeof dataOf> },
+  o: { cache: "keep" | "new"; reset?: boolean },
+): void {
+  const head = structuredClone(saved.head);
+  swapRig(p, rigFrom(head, createWorld(structuredClone(saved.data))), o);
+}
+
+/** The owner's rig is another one (a reload, or Back to lobby and a new run); the page goes on. */
+export function swapRig(p: Probe, rig: Rig, o: { cache: "keep" | "new"; reset?: boolean }): void {
+  const l = link(rig, 0);
+  l.cache = o.cache === "keep" ? p.l.cache : createAreaCache();
+  p.rig = rig;
+  p.l = l;
+  p.pending = [];
+  p.last = 0;
+  p.hist.clear();
+  p.streak.clear();
+  if (o.reset) p.sim.reset();
+}
+
+/** What a reload (or a new run) starts from: a copy of the head and the world's data now. */
+export const saveOf = (rig: Rig): { head: Rig["head"]; data: ReturnType<typeof dataOf> } => ({
+  head: structuredClone(rig.head),
+  data: dataOf(rig.world),
+});
+
+/**
+ * A run of `n` frames of the page while the owner's world does not tick (its page is hidden, the
+ * worker waits): the page's clock goes on, nothing is sent, and the rate the board tells is
+ * `pageRate` (default: as the head says). `compare: false` for a page that has nothing to compare
+ * (it reconnected and has not heard).
+ */
+export function idle(p: Probe, n: number, o: { pageRate?: number; compare?: boolean } = {}): void {
+  for (let i = 0; i < n; i++) {
+    p.clock += STEP_MS;
+    deliver(p, p.rig.world.area.ticks);
+    p.sim.advance(
+      p.clock,
+      p.l.cache,
+      cacheView(p.l.cache, 12345, SETTINGS),
+      o.pageRate ?? boardRate(p.rig),
+    );
+    p.frames += 1;
+    if (o.compare === false) continue;
+    for (const d of differences(p)) p.bad.push(`idle frame ${i} ${d}`);
+  }
 }
 
 /** The owner's save tick: what it sends the seat is on its way for `delay` ticks. */
@@ -94,6 +165,9 @@ function send(p: Probe, tick: number, delay: number): void {
   const at = Math.max(p.last, tick + delay);
   p.last = at;
   const pieces = JSON.parse(JSON.stringify(sent)) as Json[];
+  for (const piece of pieces) {
+    if ((piece as { k?: string }).k === "bl") p.belt += JSON.stringify(piece).length;
+  }
   p.pending.push({ at, pieces });
   p.onSend?.(tick, pieces);
 }
@@ -118,7 +192,7 @@ export function reconnect(p: Probe): void {
 
 /** A change was made to the factory just now: the page cannot show it before the next save tick. */
 export function changed(p: Probe): void {
-  const at = p.rig.world.area.ticks;
+  const at = p.rig.world.beltTick;
   p.skip.push([at, at + SAVE_TICKS + 1]);
 }
 
@@ -127,7 +201,7 @@ export function changed(p: Probe): void {
  * ticks to hear of what is new to it, and what it draws now is of a tick `LAG_TICKS` back.
  */
 export function regroup(p: Probe, groups: Group[]): void {
-  const at = p.rig.world.area.ticks;
+  const at = p.rig.world.beltTick;
   p.groups = groups;
   p.skip.push([at - LAG_TICKS - 1, at + 2 * SAVE_TICKS + 1]);
 }
@@ -175,10 +249,15 @@ function matches(host: Item[], page: Item[], before: Item[]): boolean {
   return true;
 }
 
-/** Where the page's picture is in world ticks (the host's now, for a page that does not say). */
+/**
+ * Where the page's picture is in belt ticks. A page that has not heard yet says -1: the host's now.
+ * A page may be a few ticks past a host that has stopped (it cannot know before the owner's next
+ * word): it is compared with where the host is.
+ */
 const shown = (p: Probe): number => {
+  const now = p.rig.world.beltTick;
   const at = (p.sim as { shownTick?: () => number }).shownTick?.();
-  return at === undefined || at < 0 ? p.rig.world.area.ticks : at;
+  return at === undefined || at < 0 ? now : Math.min(at, now);
 };
 
 /** The groups whose items the page draws differently from every host state near the tick it draws. */
@@ -221,23 +300,42 @@ export interface RunOptions {
   after?: number;
   /** Called after each tick's frame. */
   each?: (tick: number) => void;
+  /**
+   * The rate the page is told the factory moves its belts at, as the board works it out from the
+   * snapshot (1 in a running day; 0 at a day's end, while waiting for "Go on" or at cheat rate 0).
+   * Default: from the head, as the board does.
+   */
+  pageRate?: (tick: number) => number;
+  /** Controls the rig steps with (default: none). */
+  controls?: Parameters<Rig["step"]>[0];
 }
+
+/** The rate the board tells the page's belts: the cheat rate in a running day, else 0. */
+export const boardRate = (rig: Rig): number =>
+  rig.head.phase === "day" && !rig.head.waiting ? (rig.head.rate ?? 1) : 0;
 
 /** Runs `n` ticks: the rules, an update on its save tick, a frame of the page, a comparison. */
 export function run(p: Probe, n: number, o: RunOptions = {}): void {
   const every = o.every ?? SAVE_TICKS;
   const start = p.rig.world.area.ticks;
   for (let i = 0; i < n; i++) {
-    p.rig.step();
+    p.rig.step(o.controls);
     const tick = p.rig.world.area.ticks;
+    const belt = p.rig.world.beltTick;
     const snap = new Map<string, Item[]>();
     for (const [x, y] of [...p.groups.flat(), ...p.watch])
       snap.set(`${x},${y}`, hostQ(p.rig, x, y));
-    p.hist.set(tick, snap);
-    p.hist.delete(tick - KEEP);
+    p.hist.set(belt, snap);
+    p.hist.delete(belt - KEEP);
     if (tick % every === 0 && !o.skip?.(tick)) send(p, tick, o.delay?.(tick) ?? 0);
     deliver(p, tick);
-    p.sim.advance(1000 + tick * STEP_MS, p.l.cache, cacheView(p.l.cache, 12345, SETTINGS));
+    p.clock += STEP_MS;
+    p.sim.advance(
+      p.clock,
+      p.l.cache,
+      cacheView(p.l.cache, 12345, SETTINGS),
+      o.pageRate?.(tick) ?? boardRate(p.rig),
+    );
     p.frames += 1;
     if (tick - start >= (o.after ?? 0)) {
       for (const d of differences(p)) p.bad.push(`tick ${tick} ${d}`);

@@ -46,11 +46,16 @@ describe("the owner's belt news", () => {
     rig.run(7);
     l.step();
     let sent = 0;
+    let told = 0;
     for (let i = 0; i < 60; i++) {
       rig.run(7);
-      sent += bytes(l.step());
+      const pieces = l.step();
+      sent += bytes(pieces);
+      told += news(pieces).length;
     }
-    expect(sent).toBe(0);
+    // No news at all: only the clock now and then (a piece of about 45 bytes every 14 ticks).
+    expect(told).toBe(0);
+    expect(sent).toBeLessThan(100 * ((60 * 7) / 20));
   });
 
   it("tells a whole run when it is new, joined, split or turned, and says nothing of the others", () => {

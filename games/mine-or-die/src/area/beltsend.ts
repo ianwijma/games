@@ -1,7 +1,8 @@
 /**
  * The owner's side of the belt pictures (2C, "Belts on guests"). For each seat the worker keeps the
  * net (`beltnet.ts`) the seat's page keeps: the items of every belt run it told the seat about. At a
- * save tick the net is moved on to the world tick with the page's own function, compared with the
+ * save tick the net is moved on to the belt tick (`WorldData.beltTick`, the belts' own clock: it is
+ * not the world tick, it stands still while the belts do) with the page's own function, compared with the
  * real belts of each chunk the seat holds, and what differs is sent as news (`bl` pieces, in the
  * seat's stream, after the chunk pieces they belong to): an anchor when a run is new to the seat or
  * its shape changed, an item added or taken, the end blocked or freed, the hand-over linked or
@@ -96,12 +97,18 @@ export interface BeltSeat {
   byChunk: Map<string, Set<number>>;
   /** Chunks the page asked to be told again (it could not trust them): forgotten, then anchored. */
   resync: Set<string>;
+  /** The belt tick of the last piece sent to the page (it counts as its clock); -Infinity before any. */
+  sentAt: number;
+  /** The belt tick at the last look at this seat (a standing clock is the same twice in a row). */
+  seen: number;
 }
 
 export const newBeltSeat = (): BeltSeat => ({
   net: newNet(),
   byChunk: new Map(),
   resync: new Set(),
+  sentAt: Number.NEGATIVE_INFINITY,
+  seen: Number.NEGATIVE_INFINITY,
 });
 
 /** The seat's net forgets chunk `key`. */
@@ -419,11 +426,13 @@ export function beltNews(
 export function packBelts(
   host: string,
   now: number,
+  stream: number,
   units: readonly BeltUnit[],
   limit: number,
+  beat = false,
 ): Json[] {
   const pieces: Json[] = [];
-  const piece = (c: unknown[][]): Json => ({ k: "bl", t: now, c }) as unknown as Json;
+  const piece = (c: unknown[][]): Json => ({ k: "bl", t: now, s: stream, c }) as unknown as Json;
   // The message around the entries, then each entry's JSON: all ASCII, so a character is a byte.
   const wrap = pieceBytes(host, piece([]));
   let entries: unknown[][] = [];
@@ -448,5 +457,7 @@ export function packBelts(
     }
   }
   if (entries.length > 0) pieces.push(piece(entries));
+  // Nothing to tell, but the page's clock wants the belt tick: a piece with no entries.
+  else if (beat) pieces.push(piece([]));
   return pieces;
 }

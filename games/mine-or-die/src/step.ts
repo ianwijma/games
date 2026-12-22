@@ -169,6 +169,8 @@ function stepClock(
   ctx: Ctx,
 ): void {
   head.dayTick += 1;
+  // The belts' own clock goes up exactly when the factory moves its belts (see `WorldData.beltTick`).
+  world.beltTick += 1;
   stepFactory(head, world);
   const atMinute = head.dayTick % TICKS_PER_MINUTE === 0;
   if (atMinute) endOfMinute(head, world, inputs, ctx);

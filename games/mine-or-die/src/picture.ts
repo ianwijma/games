@@ -98,6 +98,7 @@ export function splitState(
     charInv,
     samples,
     reports: {},
+    beltTick: 0,
   };
   return { head, world };
 }

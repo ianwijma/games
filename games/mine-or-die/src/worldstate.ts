@@ -28,6 +28,7 @@ export function newWorldData(seed: number, settings: WorldSettings): WorldData {
     charInv: {},
     samples: emptySamples([], 0),
     reports: {},
+    beltTick: 0,
   };
 }
 
@@ -83,6 +84,7 @@ export function dataOf(world: World): WorldData {
     charInv: world.charInv,
     samples: world.samples,
     reports: world.reports,
+    beltTick: world.beltTick,
   });
 }
 

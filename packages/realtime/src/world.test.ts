@@ -554,6 +554,29 @@ describe("area transport and pacing", () => {
     expect(tr.acks.filter((a) => a.from === owner)).toEqual([]);
   });
 
+  it("the owner's own page tells the worker at once what its cache wants told again, with no item installed", async () => {
+    const fx = createWorldGame();
+    const t = await startWorldTable(fx, 3);
+    await t.advance(3_000);
+    const owner = idOf(t, 0);
+    let asked = false;
+    fx.world().override = (seat) => {
+      if (seat !== owner || asked) return null;
+      asked = true;
+      return [{ want: "c7" }];
+    };
+    await t.advance(2_000);
+    expect(asked).toBe(true);
+    // The piece finished no item, so nothing else would have carried the ask to the worker.
+    expect(
+      fx
+        .world()
+        .acks.some(
+          (a) => a.seat === owner && (a.news as { wants?: string[] } | null)?.wants?.[0] === "c7",
+        ),
+    ).toBe(true);
+  });
+
   it("predict is handed the page's area cache, on the owner's page and on a guest", async () => {
     const fx = createWorldGame();
     const t = await startWorldTable(fx, 3);

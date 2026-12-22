@@ -30,8 +30,17 @@ const PIECE_LIMIT = AREA_PIECE_BYTES - 64;
 /** Bytes of belt news a seat gets in a call whose budget is already used up (a whole item went first). */
 const BELT_RESERVE = 2048;
 
+/**
+ * A belt piece with no news goes to a seat when the belts' clock has gone on this many ticks since
+ * its last piece (the page's clock is the newest tick it was told, plus the time since). While the
+ * belts stand still the clock does not move, so nothing is sent.
+ */
+export const BELT_BEAT_TICKS = 8;
+
 /** The most entries one acknowledgement is allowed to name in each list. */
 const NEWS_MAX = 400;
+/** The most belt chunks one acknowledgement may ask to be told again (the page asks for 50). */
+const BELT_ASK_MAX = 50;
 
 /** A seat's record, made when it is first asked for. */
 export function seatAreaOf(world: World, seat: PlayerId): SeatArea {
@@ -299,8 +308,17 @@ export function area(
       s.belts = belts;
       const keys = interest.map((c) => c.key);
       const room = Math.max(budget - used, 0) + BELT_RESERVE;
-      const units = beltNews(world, belts, A.ticks, keys, (k) => s.sent.has(k), room);
-      add(packBelts(host, A.ticks, units, PIECE_LIMIT));
+      // The belts' own clock (not the world tick): it stands still while the belts do.
+      const at = world.beltTick;
+      const units = beltNews(world, belts, at, keys, (k) => s.sent.has(k), room);
+      // With nothing to tell, the page still wants the clock now and then while the belts run, and
+      // once more when they have just stopped (so it knows where they stand).
+      const beat =
+        at !== belts.sentAt && (at - belts.sentAt >= BELT_BEAT_TICKS || at === belts.seen);
+      belts.seen = at;
+      const pieces = packBelts(host, at, A.stream, units, PIECE_LIMIT, beat);
+      if (pieces.length > 0) belts.sentAt = at;
+      add(pieces);
     }
   }
   // Nothing more to send around the seat: whatever report is still owed goes now.
@@ -334,9 +352,11 @@ export function areaAck(world: World, seat: PlayerId, news: unknown): void {
     }
   }
   // The page cannot trust the belt items of these chunks (news came too late): they are told again.
+  // Only a chunk this seat holds belt news of can be asked for, and only so many in one message:
+  // the record stays as small as the seat's view, whatever a page sends.
   if (Array.isArray(n.bl) && s.belts) {
-    for (const key of n.bl.slice(0, NEWS_MAX)) {
-      if (typeof key === "string" && parseKey(key)) s.belts.resync.add(key);
+    for (const key of n.bl.slice(0, BELT_ASK_MAX)) {
+      if (typeof key === "string" && s.belts.byChunk.has(key)) s.belts.resync.add(key);
     }
   }
   if (Array.isArray(n.rep)) {

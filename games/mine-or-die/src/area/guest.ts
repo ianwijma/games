@@ -362,6 +362,13 @@ export function resetArea(cache: AreaCache): void {
   cache.belts = newBeltStore();
 }
 
+/**
+ * True when the cache has something to tell the owner that no piece reported: belt chunks it wants
+ * told again (`areaNews` carries them), or chunks it dropped or needs.
+ */
+export const areaPending = (cache: AreaCache): boolean =>
+  cache.belts.stale.size > 0 || cache.drop.size > 0 || cache.need.size > 0;
+
 /** What changed since the last call: read when an acknowledgement goes out. */
 export function areaNews(cache: AreaCache): AreaNews {
   const news: AreaNews = { ov: cache.overview.ver };

@@ -42,8 +42,10 @@ export interface BeltStore {
   /** News applied since the oldest picture, to play again. */
   log: News[];
   pictures: Picture[];
-  /** The newest owner tick a piece told of. */
+  /** The newest belt tick (the owner's `beltTick`) a piece told of; -1 before any. */
   latest: number;
+  /** The owner's belt stream the store follows (0: none yet, or an owner that tells none). */
+  stream: number;
   /**
    * Chunks whose belt items the page cannot trust (news of them came too late, or the net fell too
    * far behind): the owner is asked to tell them again, with the next news.
@@ -63,6 +65,7 @@ export const newBeltStore = (): BeltStore => ({
   log: [],
   pictures: [],
   latest: -1,
+  stream: 0,
   stale: new Set(),
   asked: new Map(),
   waiting: new Set(),
@@ -86,10 +89,34 @@ const ASK_MAX = 50;
 const isInt = (v: unknown, min: number, max: number): v is number =>
   typeof v === "number" && Number.isInteger(v) && v >= min && v <= max;
 
+/**
+ * The owner's belts are another stream (a world made again: a reload, a new run): what the store
+ * knew is of another clock and another factory, so it is dropped and the store starts from the next
+ * piece. The net stays the same object (a drawing built from it sees `gen` go up).
+ */
+function startStream(store: BeltStore, stream: number): void {
+  const net = store.net;
+  net.runs.clear();
+  net.order = null;
+  net.tick = -1;
+  net.gen += 1;
+  store.inbox = [];
+  store.log = [];
+  store.pictures = [];
+  store.latest = -1;
+  store.stale = new Set();
+  store.asked = new Map();
+  store.waiting = new Set();
+  store.suspect = new Set();
+  store.stream = stream;
+}
+
 /** Takes a `bl` piece (untrusted) into the inbox; false when it is not well formed (nothing is taken). */
 export function applyBeltPiece(store: BeltStore, d: Record<string, unknown>): boolean {
   const { t, c } = d;
+  const s = d.s === undefined ? 0 : d.s;
   if (!isInt(t, 0, Number.MAX_SAFE_INTEGER) || !Array.isArray(c) || c.length > 400) return false;
+  if (!isInt(s, 0, 0x7fffffff)) return false;
   const staged: News[] = [];
   for (const entry of c) {
     if (!Array.isArray(entry) || entry.length < 2 || !parseKey(entry[0])) return false;
@@ -98,6 +125,7 @@ export function applyBeltPiece(store: BeltStore, d: Record<string, unknown>): bo
       staged.push({ t, key: entry[0] as string, news: entry[i] as number[] });
     }
   }
+  if (s !== store.stream) startStream(store, s);
   if (store.inbox.length + staged.length > MAX_INBOX) {
     for (const s of store.inbox) store.stale.add(s.key);
     store.inbox = [];
@@ -111,8 +139,10 @@ export function applyBeltPiece(store: BeltStore, d: Record<string, unknown>): bo
 /** The chunks to ask the owner for with the next acknowledgement (and forgets them). */
 export function takeAsks(store: BeltStore): string[] | undefined {
   if (store.stale.size === 0) return undefined;
-  const keys = [...store.stale].slice(0, ASK_MAX);
-  store.stale = new Set();
+  const all = [...store.stale];
+  const keys = all.slice(0, ASK_MAX);
+  // What does not fit in this message stays for the next one.
+  store.stale = new Set(all.slice(ASK_MAX));
   return keys;
 }
 

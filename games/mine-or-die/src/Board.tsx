@@ -1211,8 +1211,15 @@ export function Board(props: BoardProps) {
         api.current.setBuildUi(nextBuild);
       }
 
-      // The items glide along the belts the area describes, at the host's cheat time rate (0 stops them).
-      pics.belts.advance(now, area, world, frame.latest?.snapshot.rate ?? 1);
+      // The items glide along the belts the area describes, at the rate the factory moves its belts:
+      // the host's cheat time rate in a running day, 0 (they stand) at a day's end and while the
+      // world waits for "Go on".
+      pics.belts.advance(
+        now,
+        area,
+        world,
+        dayOn && !head.waiting ? (frame.latest?.snapshot.rate ?? 1) : 0,
+      );
       // Carets: on the ghost being placed, and on the building whose options menu is open.
       const opened = optionsRef.current;
       const openedB = opened && dayOn ? buildingAt(world, opened.x, opened.y) : undefined;

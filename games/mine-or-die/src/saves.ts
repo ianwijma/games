@@ -558,6 +558,8 @@ function parseWorld(v: unknown, head: Head): WorldData {
     charInv,
     samples: samplesOf(r.samples, head.names, "samples"),
     reports,
+    // A save from before the belts had their own clock has none: it starts at 0.
+    beltTick: r.beltTick === undefined ? 0 : int(r.beltTick, "beltTick", 0, 2 ** 48),
   };
 }
 
@@ -771,6 +773,8 @@ export function rejoin(
     reportFirst: saved.head.reportFirst,
   });
   split.world.reports = structuredClone(data.reports);
+  // The belts' clock goes on from the save (a legacy `State` has none).
+  split.world.beltTick = data.beltTick;
   return { state: { head: split.head, world: split.world as unknown as Json }, refused };
 }
 

@@ -319,6 +319,13 @@ export interface WorldData {
   samples: DaySamples;
   /** The finished days' reports, each encoded once (`JSON.stringify` of a `DayReport`), by day. */
   reports: Record<string, string>;
+  /**
+   * The belts' own clock: raised once every time the factory really moves its belts (not in a
+   * pause, the owner's wait, a day's end, the wait for "Go on" or at cheat rate 0; `rate` times a
+   * tick at a faster cheat rate). Saved with the world, so it goes on after a reload. A save made
+   * before it existed has 0.
+   */
+  beltTick: number;
 }
 
 /**

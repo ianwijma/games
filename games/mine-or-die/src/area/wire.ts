@@ -65,8 +65,12 @@ export interface ChunkPiece {
 
 /**
  * The items on belts, in the seat's stream after the chunk pieces they belong to (`beltsend.ts`):
- * `{k: "bl", t, c}`. `t` is the world tick of the owner's save tick that made it; every piece of news
- * in it is of that tick. `c` is one entry for each chunk, `[key "cx,cy", ...news]`; a run is told by
+ * `{k: "bl", t, s?, c}`. `t` is the belt tick (`WorldData.beltTick`: the belts' own clock, raised only
+ * when the factory really moves its belts) of the owner's save tick that made it; every piece of news
+ * in it is of that tick. `s` is the belt stream id (one per world the owner made, so a reload or a new
+ * run has another): a page that sees a new one drops what it knew and starts from this piece; absent
+ * (an older owner) it is 0. A piece with no entries (`c` empty) only tells the clock: it is sent while
+ * the belts run and nothing else changed. `c` is one entry for each chunk, `[key "cx,cy", ...news]`; a run is told by
  * its start tile index in the chunk, `ticks` are along the run (16 to a belt), and an item is
  * `ticks * 256 + item kind` (a kind is 0 to 255):
  *
@@ -84,6 +88,8 @@ export type BeltEntry = [key: string, ...news: BeltNews[]];
 export interface BeltPiece {
   k: "bl";
   t: number;
+  /** The belt stream id (1 to 2^31 - 1); absent from an older owner. */
+  s?: number;
   c: BeltEntry[];
 }
 

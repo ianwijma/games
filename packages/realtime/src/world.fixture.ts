@@ -100,6 +100,8 @@ export interface TCache {
   partial: { key: string; n: number; got: number } | null;
   fresh: string[];
   dropped: string[];
+  /** Things the cache wants told again (a piece `{want}` adds one; it finishes no item). */
+  wants: string[];
 }
 
 /** A game of its own for every test (its own registries), as `createWorldGame(config)`. */
@@ -247,11 +249,17 @@ export function createWorldGame(
             partial: null,
             fresh: [],
             dropped: [],
+            wants: [],
           };
           caches.push(cache);
           return cache;
         },
         apply(cache, d) {
+          const want = (d as { want?: string }).want;
+          if (typeof want === "string") {
+            cache.wants.push(want);
+            return false;
+          }
           const m = d as { key: string; i: number; n: number };
           if (m.i === 0) cache.partial = { key: m.key, n: m.n, got: 1 };
           else if (cache.partial && cache.partial.key === m.key && m.i === cache.partial.got) {
@@ -274,11 +282,17 @@ export function createWorldGame(
           cache.partial = null;
         },
         news(cache) {
-          const out = { installed: cache.fresh, dropped: cache.dropped };
+          const out = {
+            installed: cache.fresh,
+            dropped: cache.dropped,
+            ...(cache.wants.length > 0 && { wants: cache.wants }),
+          };
           cache.fresh = [];
           cache.dropped = [];
+          cache.wants = [];
           return out;
         },
+        pending: (cache) => cache.wants.length > 0,
       },
     },
   });

@@ -7,7 +7,14 @@
 import { createRandom } from "@games/game";
 import { defineRealtimeGame } from "@games/realtime";
 import { applyAction } from "./act";
-import { type AreaCache, applyArea, areaNews, createAreaCache, resetArea } from "./area/guest";
+import {
+  type AreaCache,
+  applyArea,
+  areaNews,
+  areaPending,
+  createAreaCache,
+  resetArea,
+} from "./area/guest";
 import { area, areaAck, areaReset } from "./area/host";
 import { checkConfig, normaliseConfig, parseAction, parseControls, validConfig } from "./parse";
 import { saves } from "./saves";
@@ -151,6 +158,8 @@ export const game = defineRealtimeGame<
       reset: resetArea,
       // The news is plain JSON (`AreaNews`); the core sends it as it is.
       news: (cache) => areaNews(cache) as never,
+      // The owner's own page tells the worker at once what it wants told again (belts, chunks).
+      pending: areaPending,
     },
   },
 });

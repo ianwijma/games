@@ -87,9 +87,18 @@ export interface AreaWorld {
   reports: Map<number, ReportPiece[]>;
   /** The belt runs of the chunks looked at lately, as they lie in the world (once a stamp). */
   belts: Map<string, RealRuns>;
+  /**
+   * The id of this world's belt stream, told with every belt piece: a world made again (a reload, a
+   * new run) has another, so a page that sees a new one starts its belts over (`beltstore.ts`).
+   */
+  stream: number;
 }
 
+/** A belt stream id: 1 to 2^31 - 1, different for every world made (not part of the rules). */
+export const newStreamId = (): number => 1 + Math.floor(Math.random() * 0x7ffffffe);
+
 export const newAreaWorld = (): AreaWorld => ({
+  stream: newStreamId(),
   stamp: 0,
   ticks: 0,
   nextVer: 0,

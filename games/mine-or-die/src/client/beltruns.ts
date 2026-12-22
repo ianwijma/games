@@ -19,6 +19,7 @@
  * Pure: no timers, no canvas. The caller gives it the frame time.
  */
 import { chunkKeyOf, type Item, type NetRun, TILE } from "../area/beltnet";
+import type { BeltStore } from "../area/beltstore";
 import { type AreaCache, advanceBelts, beltsOf, chunkVersion, splitsOf } from "../area/guest";
 import { exitLanes, splitterLayout } from "../art/pieces";
 import type { BeltQueue } from "../beltflow";
@@ -31,6 +32,11 @@ import { buildingAt, isPit, locate, type WorldView } from "../world";
 export const STEP_MS = 1000 / TICK_RATE;
 /** The picture is this many ticks behind the owner's newest news (0.4 s). */
 export const LAG_TICKS = 12;
+/**
+ * The page's belt clock runs at most this many ticks (at rate 1; more at a faster cheat rate) past
+ * the newest belt tick it was told. The owner tells it at least every `BELT_BEAT_TICKS`.
+ */
+export const AHEAD_TICKS = 18;
 /** A gap between two looks at a splitter (ms) that is not played back. */
 const MAX_GAP_MS = 1000;
 /** Items a tile holds when a run is packed: the belts' own number. */
@@ -147,10 +153,24 @@ export class BeltRuns implements BeltReader {
   private readonly exits = new Map<number, { x: number; y: number } | null>();
   private now = 0;
   private rate = 1;
-  /** The clock: the owner's newest tick heard, when it was heard (ms), and the tick drawn. */
+  /**
+   * The clock, in the owner's belt ticks (`beltTick`, which only moves while the factory moves its
+   * belts): the newest belt tick heard, when it was heard (ms), the estimate of the belt tick now
+   * (never more than `AHEAD_TICKS` past the newest heard: a pause nobody tells of cannot run it away),
+   * and the tick drawn.
+   */
   private heard = -1;
   private heardAt = 0;
+  private est = -1;
   private shown = -1;
+  /** How far behind the estimate the picture is now: `LAG_TICKS` while the belts run, 0 while they stand. */
+  private lag = LAG_TICKS;
+  private lastAt = -1;
+  /** The store and stream the clock belongs to: another one starts it over. */
+  private store: BeltStore | null = null;
+  private stream = 0;
+  /** After `reset`: the news heard up to here is of the world that went; it starts no clock. */
+  private mute: { stream: number; latest: number } | null = null;
   /** How far between the tick drawn and the next one the frame is, 0 to 1. */
   private frac = 0;
   private readonly queue: BeltQueue = [];
@@ -162,42 +182,77 @@ export class BeltRuns implements BeltReader {
   private readonly lanePool = Array.from({ length: CAP + 2 }, () => ({ from: 0, to: 0 }));
   private laneOf = "";
 
-  /** Forgets everything (a new round, a restored game). */
-  reset(): void {
+  /** Starts the clock and the drawing over (the store or the stream is another). */
+  private clear(): void {
     this.chunks.clear();
     this.exits.clear();
     this.holds.clear();
     this.heard = -1;
+    this.est = -1;
     this.shown = -1;
+    this.lag = LAG_TICKS;
   }
 
-  /** The world tick the items are drawn at (before the glide between two ticks), or -1. */
+  /**
+   * Forgets everything (a new round, a restored game). What the cache was told until now is of the
+   * world that went: it starts no clock, the next news of a new stream does.
+   */
+  reset(): void {
+    this.clear();
+    const s = this.store;
+    this.mute = s ? { stream: s.stream, latest: s.latest } : null;
+  }
+
+  /** The belt tick the items are drawn at (before the glide between two ticks), or -1. */
   shownTick(): number {
     return this.shown;
   }
 
   /**
-   * Starts a frame: the page's cache and its world, the frame time (ms) and the host's cheat time
-   * rate (the snapshot's): 0 stops the items, above 1 runs them that many times as fast. The belt
-   * items move on to the tick the frame is at.
+   * Starts a frame: the page's cache and its world, the frame time (ms) and the rate the factory
+   * moves its belts at now: the host's cheat time rate (the snapshot's) while the day runs, 0 when
+   * the day is over, the world waits for "Go on" or the rate is 0 (the belts stand), above 1 that
+   * many times as fast. The belt items move on to the belt tick the frame is at.
    */
   advance(now: number, cache: AreaCache, world: WorldView, rate = 1): void {
-    if (cache !== this.cache) this.reset();
     this.cache = cache;
     this.world = world;
     this.now = now;
     this.rate = Math.max(0, rate);
     const store = beltsOf(cache);
+    if (store !== this.store || store.stream !== this.stream) {
+      // Another cache, or the owner's belts are another world's: its belt ticks are another count.
+      this.clear();
+      this.mute = null;
+      this.store = store;
+      this.stream = store.stream;
+    }
+    if (this.mute) {
+      if (store.stream === this.mute.stream && store.latest === this.mute.latest) return;
+      this.mute = null;
+    }
     if (store.latest !== this.heard) {
-      // The news is of the tick it says: from here the clock runs on from it.
+      // The news is of the belt tick it says: from here the clock runs on from it.
       this.heard = store.latest;
       this.heardAt = now;
     }
     if (this.heard < 0) return;
-    const ticks = this.heard + (Math.max(0, now - this.heardAt) / STEP_MS) * this.rate;
-    const whole = Math.floor(ticks);
-    this.frac = ticks - whole;
-    const target = Math.max(this.shown, whole - LAG_TICKS, 0);
+    // From the newest belt tick heard, on at the belts' rate, but never far past it: nothing was
+    // heard since (the owner's page is hidden, the world is paused), so the belts may not be moving.
+    const cap = AHEAD_TICKS * Math.max(1, this.rate);
+    const run = (Math.max(0, now - this.heardAt) / STEP_MS) * this.rate;
+    this.est = Math.max(this.est, Math.min(this.heard + run, this.heard + cap));
+    const since = this.lastAt < 0 ? 0 : Math.max(0, now - this.lastAt) / STEP_MS;
+    this.lastAt = now;
+    // The picture trails the news a little while the belts run; a standing belt has no news to wait
+    // for, so the trail is worked off (at twice belt speed) and the picture is the newest news.
+    const want = this.rate > 0 ? LAG_TICKS : 0;
+    this.lag = this.lag > want ? Math.max(want, this.lag - since) : want;
+    // While the belts stand the newest belt tick heard is the one they stand at: no further.
+    const at = Math.min(this.est, this.heard + (this.rate > 0 ? cap : 0)) - this.lag;
+    const whole = Math.floor(at);
+    this.frac = at - whole;
+    const target = Math.max(this.shown, whole, 0);
     advanceBelts(cache, target, (run, item) => this.cross(run, item));
     this.shown = store.net.tick;
   }

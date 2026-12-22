@@ -311,6 +311,13 @@ export interface WorldCache<Cache> {
   reset(cache: Cache): void;
   /** What was installed, dropped or is needed since the last call; read when an acknowledgement goes out. */
   news(cache: Cache): Json;
+  /**
+   * True when `news` has something the owner must hear that `apply` did not report (the cache wants
+   * an item told again). Optional. The owner's own page acknowledges at once when it is true, after
+   * the pieces of an answer, without waiting for an item to finish; a guest's acknowledgement goes
+   * out on its own schedule and carries it anyway.
+   */
+  pending?(cache: Cache): boolean;
 }
 
 /**
