@@ -1,5 +1,12 @@
 /** Your own presets: kept in this browser, and in and out as files. Built-in ones never change. */
-import { defaults, GENERATOR_VERSION, MAP_SETTINGS, PRESETS, type Preset, tidy } from "../map/index";
+import {
+  defaults,
+  GENERATOR_VERSION,
+  MAP_SETTINGS,
+  PRESETS,
+  type Preset,
+  tidy,
+} from "../map/index";
 import type { Settings } from "../map/index";
 
 const KEY = "crime-or-die-presets";
@@ -51,7 +58,8 @@ export function readMine(): Preset[] {
     const out: Preset[] = [];
     for (const p of list) {
       const settings = readSettings(p?.settings);
-      if (typeof p?.name === "string" && settings) out.push({ name: freeName(p.name, out), settings });
+      if (typeof p?.name === "string" && settings)
+        out.push({ name: freeName(p.name, out), settings });
     }
     return out;
   } catch {
@@ -70,7 +78,10 @@ export function writeMine(list: Preset[]): boolean {
 }
 
 export function toFile(preset: Preset): { name: string; text: string } {
-  const slug = preset.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  const slug = preset.name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
   return {
     name: `crime-or-die-${slug || "preset"}.json`,
     text: `${JSON.stringify(

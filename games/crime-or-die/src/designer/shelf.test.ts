@@ -21,7 +21,15 @@ describe("own presets", () => {
   });
 
   test("other files are refused", () => {
-    for (const text of ["", "{", "[]", "null", "12", '{"name":"x"}', '{"kind":"crime-or-die-preset"}']) {
+    for (const text of [
+      "",
+      "{",
+      "[]",
+      "null",
+      "12",
+      '{"name":"x"}',
+      '{"kind":"crime-or-die-preset"}',
+    ]) {
       expect(fromFile(text), text).toBeNull();
     }
   });
@@ -46,7 +54,9 @@ describe("own presets", () => {
     expect(isTaken("MY TOWN", mine)).toBe(true);
     expect(freeName("New", mine)).toBe("New");
     expect(freeName("my town", mine)).toBe("my town 2");
-    expect(freeName("Dusk City", [...mine, { name: "Dusk City 2", settings: {} }])).toBe("Dusk City 3");
+    expect(freeName("Dusk City", [...mine, { name: "Dusk City 2", settings: {} }])).toBe(
+      "Dusk City 3",
+    );
   });
 });
 
