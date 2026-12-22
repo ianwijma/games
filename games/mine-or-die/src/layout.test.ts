@@ -10,9 +10,10 @@ import type { External } from "./beltflow";
 import { build, mulberry32 } from "./client/beltfactory";
 import { buildLayout, footprint, type Layout, layoutOf, touchBuildings } from "./factory";
 import { GROUND } from "./gen";
+import { plantProblem } from "./plant";
 import { createRig, type Rig, rigFrom } from "./testing";
 import type { BuildingKind, Rot } from "./types";
-import { buildingAt, inMap, isPit, tileAt } from "./world";
+import { buildingAt, inMap, isPit, locate, tileAt, youngStage } from "./world";
 import { createWorld, dataOf, invOf } from "./worldstate";
 
 /** What a layout says, without the closures and the identity of records. */
@@ -128,4 +129,134 @@ describe("kept belt links", () => {
     rig.run(20);
     expect(layoutOf(rig.world)).toBe(first);
   });
+});
+
+/** Trees (3B) and the kept links live together: a tree is not a building, so no tree work touches them. */
+describe("kept belt links and trees", () => {
+  const hasBuildings = (rig: Rig, x: number, y: number): boolean => {
+    const b = rig.world.chunks[locate(x, y).key]?.b;
+    return b !== undefined && Object.keys(b).length > 0;
+  };
+
+  /**
+   * A tile a sapling can go on, with a tile east of it a belt can go on, in a chunk that has buildings
+   * (`withBuildings`) or none. The planter stands two tiles south of it, in reach of both.
+   */
+  function spot(rig: Rig, withBuildings: boolean): { x: number; y: number } {
+    const found = rig.find((tile, x, y) => {
+      if (hasBuildings(rig, x, y) !== withBuildings) return false;
+      if (plantProblem(rig.world, { x: x + 0.5, y: y + 2.5 }, [], x, y) !== null) return false;
+      return freeFor(rig, "belt", x + 1, y, 0) && tile.ore === null;
+    });
+    if (!found) throw new Error("no spot");
+    rig.place(0, found.x + 0.5, found.y + 2.5);
+    return found;
+  }
+
+  /** A rig with a factory (or none), and its layout made. */
+  function rigWith(factory: boolean): Rig {
+    const rig = createRig(1, { seed: 5 });
+    if (factory) build(rig, mulberry32(3));
+    rig.step();
+    expect(layoutOf(rig.world).empty).toBe(!factory);
+    return rig;
+  }
+
+  const treeOf = (rig: Rig, x: number, y: number) => {
+    const { key, index } = locate(x, y);
+    return rig.world.chunks[key]?.trees?.[index];
+  };
+  const growOf = (rig: Rig, x: number, y: number) => {
+    const { key, index } = locate(x, y);
+    return rig.world.chunks[key]?.grow?.[index];
+  };
+  const stageOf = (rig: Rig, x: number, y: number) => {
+    const { key, index } = locate(x, y);
+    return youngStage(rig.world.chunks[key], index);
+  };
+
+  function plantOn(rig: Rig, at: { x: number; y: number }): void {
+    rig.give(0, "sapling", 1);
+    const slot = invOf(rig.world, "p0").findIndex((s) => s?.item === "sapling");
+    rig.act(0, { type: "plant", slot, x: at.x, y: at.y });
+  }
+
+  it.each([
+    ["a chunk that has buildings", true, true],
+    ["a chunk that has none", true, false],
+    ["a world with no buildings at all", false, false],
+  ])(
+    "planting, growing through both stages and felling keep the same links, in %s",
+    (_, factory, inBuilt) => {
+      const rig = rigWith(factory);
+      const first = layoutOf(rig.world);
+      const at = spot(rig, inBuilt);
+      rig.head.rate = 10;
+      const stages = new Set<number>();
+      const kept = () => expect(layoutOf(rig.world)).toBe(first);
+      plantOn(rig, at);
+      kept();
+      expect(treeOf(rig, at.x, at.y)).toBe(2);
+      while (treeOf(rig, at.x, at.y) === 2) {
+        stages.add(stageOf(rig, at.x, at.y));
+        rig.step();
+        kept();
+      }
+      expect(stages).toEqual(new Set([1, 2]));
+      expect(treeOf(rig, at.x, at.y)).toBe(1);
+      rig.act(0, { type: "work", x: at.x, y: at.y });
+      for (let i = 0; i < 40; i++) {
+        rig.step();
+        kept();
+      }
+      expect(treeOf(rig, at.x, at.y)).toBe(0);
+    },
+  );
+
+  it("placing, removing and turning a building next to a young tree makes new links that equal a full computation", () => {
+    const rig = rigWith(true);
+    const at = spot(rig, true);
+    plantOn(rig, at);
+    const east = { x: at.x + 1, y: at.y };
+    const belt = (rot: Rot) => {
+      rig.give(0, "belt", 1);
+      const slot = invOf(rig.world, "p0").findIndex((s) => s?.item === "belt");
+      rig.act(0, { type: "place", item: "belt", slot, x: east.x, y: east.y, rot });
+    };
+    /** Runs a change to the buildings and checks the links it made. */
+    const changed = (make: () => void): void => {
+      const previous = layoutOf(rig.world);
+      make();
+      rig.step();
+      const now = layoutOf(rig.world);
+      expect(now).not.toBe(previous);
+      expect(shape(now)).toEqual(shape(buildLayout(rig.world)));
+      expect(stageOf(rig, at.x, at.y)).toBe(1);
+    };
+    changed(() => belt(0));
+    changed(() => belt(1));
+    changed(() => rig.act(0, { type: "remove", x: east.x, y: east.y }));
+  });
+
+  it.each([
+    ["with buildings", true],
+    ["with no buildings at all, where the factory step returns early", false],
+  ])(
+    "the time left goes down by exactly one per factory step at the rates 1 and 10, in a world %s",
+    (_, factory) => {
+      const rig = rigWith(factory);
+      const { x, y } = spot(rig, factory);
+      plantOn(rig, { x, y });
+      for (const rate of [1, 10, 1, 10]) {
+        rig.head.rate = rate;
+        for (let i = 0; i < 20; i++) {
+          const grow = growOf(rig, x, y) as number;
+          const tick = rig.world.beltTick;
+          rig.step();
+          expect(rig.world.beltTick - tick).toBe(rate);
+          expect(growOf(rig, x, y)).toBe(grow - (rig.world.beltTick - tick));
+        }
+      }
+    },
+  );
 });
