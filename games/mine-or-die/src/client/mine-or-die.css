@@ -549,6 +549,23 @@ html.mod-noscroll body {
   height: clamp(48px, calc((100dvh - 250px) / 3), 88px);
 }
 
+/*
+ * A phone 320 px tall has room for neither the head (44 px) above three rows nor the rows themselves:
+ * the head moves to the left of the grid and the whole panel fits between the HUD row and the hotbar.
+ */
+@media (orientation: landscape) and (max-height: 360px) {
+  .mod-others {
+    grid-template-columns: 112px minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .mod-others-head {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: flex-start;
+  }
+}
+
 .mod-slot--look {
   cursor: default;
 }
