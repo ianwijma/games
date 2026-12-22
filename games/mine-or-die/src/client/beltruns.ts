@@ -24,11 +24,11 @@
  *
  * Pure: no timers, no canvas. The caller gives it the frame time.
  */
-import { type AreaCache, beltRunsOf, chunkVersion } from "../area/guest";
+import { type AreaCache, beltRunsOf, chunkVersion, splitsOf } from "../area/guest";
 import type { BeltQueue } from "../beltflow";
 import type { ItemId } from "../items";
 import { DIRS } from "../kinds";
-import { BELT_GAP, BELT_TICKS_PER_TILE, TICK_RATE, TUNING, WORLD } from "../tuning";
+import { BELT_GAP, BELT_TICKS_PER_TILE, NODE_TICKS, TICK_RATE, TUNING, WORLD } from "../tuning";
 import type { WorldView } from "../world";
 
 /** Milliseconds of one rules tick. */
@@ -81,6 +81,40 @@ interface ChunkRuns {
   tiles: Map<number, Slot>;
   /** The ids of the runs, to forget the ones a new version no longer has. */
   ids: string[];
+  /** The ids of the splitters that held something. */
+  splits: string[];
+}
+
+/** An item inside a splitter as the page shows it: how long it has been in, and whether it has left. */
+interface HeldItem {
+  item: ItemId;
+  from: number;
+  to: number;
+  age: number;
+  /** The area no longer lists it: it finishes crossing and goes. */
+  gone: boolean;
+}
+
+interface Held {
+  items: HeldItem[];
+  at: number;
+}
+
+/**
+ * Works what the area says a splitter holds (front first) into what the page shows: an item the
+ * page has and the area still lists stays, one the page has and the area dropped finishes its
+ * crossing, one the area lists and the page has not comes in at the back of the splitter.
+ */
+function holdWork(h: Held, wire: readonly { item: ItemId; from: number; to: number }[]): void {
+  const mine = h.items.filter((e) => !e.gone);
+  const next: HeldItem[] = [];
+  for (const w of wire) {
+    const at = mine.findIndex((e) => e.item === w.item && e.from === w.from && e.to === w.to);
+    if (at >= 0) next.push(mine.splice(at, 1)[0] as HeldItem);
+    else next.push({ ...w, age: 0, gone: false });
+  }
+  for (const e of mine) e.gone = true;
+  h.items = [...h.items.filter((e) => e.gone && !mine.includes(e)), ...mine, ...next].slice(0, 6);
 }
 
 /** The pieces of a belt's picture the renderer reads. `BeltRuns` is one. */
@@ -109,11 +143,18 @@ export class BeltRuns implements BeltReader {
   private rate = 1;
   private readonly queue: BeltQueue = [];
   private readonly pool: [ItemId, number][] = Array.from({ length: CAP + 2 }, () => ["coal", 0]);
+  /** What each splitter shows, by chunk key and anchor tile. */
+  private readonly holds = new Map<string, Held>();
+  /** The lanes of the splitter `tile` last answered for (one array, reused). */
+  private readonly laneBuf: { from: number; to: number }[] = [];
+  private readonly lanePool = Array.from({ length: CAP + 2 }, () => ({ from: 0, to: 0 }));
+  private laneOf = "";
 
   /** Forgets everything (a new round, a restored game). */
   reset(): void {
     this.chunks.clear();
     this.runs.clear();
+    this.holds.clear();
   }
 
   /**
@@ -124,6 +165,7 @@ export class BeltRuns implements BeltReader {
     if (cache !== this.cache) {
       this.chunks.clear();
       this.runs.clear();
+      this.holds.clear();
     }
     this.cache = cache;
     this.world = world;
@@ -194,7 +236,27 @@ export class BeltRuns implements BeltReader {
       }
     }
     if (have) for (const id of have.ids) if (!ids.includes(id)) this.runs.delete(id);
-    const made: ChunkRuns = { ver, tiles, ids };
+    // The splitters: what each holds now, worked into what the page already shows of it.
+    const held = splitsOf(cache, key);
+    const splits: string[] = [];
+    for (const [index, wire] of held) {
+      const id = `${key}:${index}`;
+      splits.push(id);
+      let h = this.holds.get(id);
+      if (!h) {
+        h = { items: [], at: -1 };
+        this.holds.set(id, h);
+      }
+      holdWork(h, wire);
+    }
+    // One that holds nothing any more keeps its leaving items until they are out.
+    for (const id of have?.splits ?? []) {
+      if (splits.includes(id)) continue;
+      const h = this.holds.get(id);
+      if (h) holdWork(h, []);
+    }
+    const known = new Set([...splits, ...(have?.splits ?? [])]);
+    const made: ChunkRuns = { ver, tiles, ids, splits: [...known] };
     this.chunks.set(key, made);
     return made;
   }
@@ -204,7 +266,41 @@ export class BeltRuns implements BeltReader {
     const have = this.chunks.get(key);
     if (!have) return;
     for (const id of have.ids) this.runs.delete(id);
+    for (const id of have.splits) this.holds.delete(id);
     this.chunks.delete(key);
+  }
+
+  /** The items inside the splitter at `k`, `i`: ticks inside each, front first; undefined when none. */
+  private inside(k: string, i: number): BeltQueue | undefined {
+    const h = this.holds.get(`${k}:${i}`);
+    if (!h) return undefined;
+    const first = h.at < 0 || this.now - h.at > MAX_GAP_MS;
+    const ticks = first ? 0 : (Math.max(0, this.now - h.at) / STEP_MS) * this.rate;
+    if (h.at !== this.now) {
+      h.at = this.now;
+      let w = 0;
+      for (const e of h.items) {
+        e.age = Math.min(NODE_TICKS, e.age + ticks);
+        if (!(e.gone && e.age >= NODE_TICKS)) h.items[w++] = e;
+      }
+      h.items.length = w;
+    }
+    const q = this.queue;
+    q.length = 0;
+    this.laneBuf.length = 0;
+    for (const e of h.items) {
+      if (q.length >= this.pool.length) break;
+      const slot = this.pool[q.length] as [ItemId, number];
+      slot[0] = e.item;
+      slot[1] = e.age;
+      q.push(slot);
+      const lane = this.lanePool[q.length - 1] as { from: number; to: number };
+      lane.from = e.from;
+      lane.to = e.to;
+      this.laneBuf.push(lane);
+    }
+    this.laneOf = `${k}:${i}`;
+    return q.length > 0 ? q : undefined;
   }
 
   /**
@@ -336,8 +432,9 @@ export class BeltRuns implements BeltReader {
   }
 
   tile(k: string, i: number): BeltQueue | undefined {
-    const slot = this.chunk(k)?.tiles.get(i);
-    if (!slot) return undefined;
+    const made = this.chunk(k);
+    const slot = made?.tiles.get(i);
+    if (!slot) return made ? this.inside(k, i) : undefined;
     const run = slot.run;
     this.step(run);
     const pos = run.pos;
@@ -368,7 +465,8 @@ export class BeltRuns implements BeltReader {
     return e[1];
   }
 
-  lanes(): { from: number; to: number }[] {
-    return NO_LANES;
+  /** The lanes of the items `tile` just gave for the splitter at `k`, `i` (call it right after). */
+  lanes(k?: string, i?: number): { from: number; to: number }[] {
+    return k !== undefined && `${k}:${i}` === this.laneOf ? this.laneBuf : NO_LANES;
   }
 }

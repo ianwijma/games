@@ -503,6 +503,32 @@ export function chestsFullOf(cache: AreaCache, key: string): number[] {
   return have ? Object.keys(have.content.cf).map(Number) : [];
 }
 
+/** An item a splitter holds: its kind, the lane it came in by and the lane it leaves by. */
+export interface HeldItem {
+  item: ItemId;
+  from: number;
+  to: number;
+}
+
+/** The items the splitters of an installed chunk hold, front first, by tile index. */
+export function splitsOf(cache: AreaCache, key: string): Map<number, HeldItem[]> {
+  const out = new Map<number, HeldItem[]>();
+  const have = cache.chunks.get(key);
+  if (!have) return out;
+  for (const [k, flat] of Object.entries(have.content.sp)) {
+    const held: HeldItem[] = [];
+    for (let i = 0; i + 2 < flat.length; i += 3) {
+      held.push({
+        item: ITEM_IDS[flat[i] as number] as ItemId,
+        from: flat[i + 1] as number,
+        to: flat[i + 2] as number,
+      });
+    }
+    out.set(Number(k), held);
+  }
+  return out;
+}
+
 /** The seat's own whole inventory, or null before the first one arrived. */
 export const ownInventory = (cache: AreaCache): Slot[] | null => cache.own;
 

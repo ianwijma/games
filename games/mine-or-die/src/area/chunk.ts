@@ -6,10 +6,11 @@
  *
  * Pure: the world is read, never changed.
  */
+import { exitLanes, splitterLayout } from "../art/pieces";
 import { chestFull } from "../contents";
 import { footprint, mineStatus } from "../factory";
 import { ITEM_IDS, type ItemId, ORE_ITEMS } from "../items";
-import { DIRS, KINDS } from "../kinds";
+import { DIRS, KINDS, lanesOf } from "../kinds";
 import { BELT_TICKS_PER_TILE, TUNING, WORLD } from "../tuning";
 import type { Building, BuildingKind, ChunkDelta, MineState, Rot, World } from "../types";
 import { buildingAt, isPit, locate, terrainOf, tileAt, walkable } from "../world";
@@ -36,6 +37,7 @@ export const emptyContent = (): ChunkContent => ({
   mn: {},
   am: {},
   cf: {},
+  sp: {},
   bl: "",
 });
 
@@ -282,6 +284,41 @@ function statePictures(
   }
 }
 
+/**
+ * The items each splitter of a chunk holds, front first: `[item, lane in, lane out]`. The lane an
+ * item came in by is not kept by the rules; as on a page that watched the belts, the newest item
+ * took the lane the turn `ri` says and the one before it the other. The lane out is the one the
+ * rules take it by: the outputs that lead to a belt, a splitter or the pit, in turn order.
+ */
+function splitterHolds(world: World, delta: ChunkDelta, out: ChunkContent): void {
+  for (const [index, tile] of Object.entries(delta.split ?? {})) {
+    const b = delta.b?.[index];
+    if (b?.kind !== "splitter" || tile.q.length === 0) continue;
+    const layout = splitterLayout(b.rot);
+    const ports = layout.lanes.length;
+    const connected = layout.lanes.map((lane) => {
+      const x = b.x + lane.out.dx;
+      const y = b.y + lane.out.dy;
+      const there = buildingAt(world, x, y)?.kind;
+      return there === "belt" || there === "splitter" || isPit(world, x, y);
+    });
+    const to = exitLanes(tile.q.length, tile.r ?? 0, connected, -1);
+    const taken = new Set<number>();
+    const from: number[] = [];
+    for (let s = tile.q.length - 1; s >= 0; s--) {
+      let lane = ((tile.ri ?? 0) + ports - 1) % ports;
+      for (let p = 0; p < ports; p++) if (!taken.has(p)) lane = p;
+      taken.add(lane);
+      from[s] = lane;
+    }
+    out.sp[index] = tile.q.flatMap(([item], s) => [
+      ITEM_IDS.indexOf(item),
+      from[s] as number,
+      to[s] as number,
+    ]);
+  }
+}
+
 /** What a guest needs of chunk (cx, cy) as it is now. `streak` is the run counters kept between encodes. */
 export function encodeContent(
   world: World,
@@ -308,6 +345,7 @@ export function encodeContent(
       ];
     }
     statePictures(world, delta, streak, out);
+    splitterHolds(world, delta, out);
   }
   out.bl = blockedBits(world, cx, cy);
   return out;
@@ -508,6 +546,12 @@ const VALID: Record<Section, (v: unknown) => boolean> = {
   am: (v) =>
     Array.isArray(v) && v.length === 2 && isInt(v[0], -1, ITEM_IDS.length - 1) && isInt(v[1], 0, 2),
   cf: (v) => v === 1,
+  sp: (v) =>
+    Array.isArray(v) &&
+    (v.length === 3 || v.length === 6) &&
+    v.every((n, i) =>
+      i % 3 === 0 ? isInt(n, 0, ITEM_IDS.length - 1) : isInt(n, 0, lanesOf("splitter") - 1),
+    ),
 };
 
 const BL = /^[0-9a-f]{64}$/;
@@ -565,6 +609,7 @@ export function applyPart(base: ChunkContent | null, part: ChunkPart): ChunkCont
         mn: { ...base.mn },
         am: { ...base.am },
         cf: { ...base.cf },
+        sp: { ...base.sp },
         bl: base.bl,
       }
     : emptyContent();
@@ -586,6 +631,7 @@ export function applyPart(base: ChunkContent | null, part: ChunkPart): ChunkCont
   for (const k of Object.keys(out.mn)) if (out.b[k]?.[0] !== "mine") return null;
   for (const k of Object.keys(out.am)) if (out.b[k]?.[0] !== "arm") return null;
   for (const k of Object.keys(out.cf)) if (out.b[k]?.[0] !== "chest") return null;
+  for (const k of Object.keys(out.sp)) if (out.b[k]?.[0] !== "splitter") return null;
   return out;
 }
 

@@ -42,11 +42,16 @@ export interface ChunkContent {
   am: Record<string, [number, number]>;
   /** A chest that is full (every slot a full stack): `1`; absent otherwise. */
   cf: Record<string, 1>;
+  /**
+   * The items a splitter holds, front first, three numbers each: `[item, lane it came in by, lane it
+   * leaves by]`, one or two items. Nothing about how far along: the page times that itself.
+   */
+  sp: Record<string, number[]>;
   /** The blocked tiles, 256 bits as 64 hex digits (tile index 0 is the first digit's top bit). */
   bl: string;
 }
 
-export const SECTIONS = ["tk", "tr", "b", "rn", "mn", "am", "cf"] as const;
+export const SECTIONS = ["tk", "tr", "b", "rn", "mn", "am", "cf", "sp"] as const;
 export type Section = (typeof SECTIONS)[number];
 
 /** A part of a chunk's content: changes to the sections (`set`, `del`) and, maybe, the new `bl`. */
