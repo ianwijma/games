@@ -119,7 +119,7 @@ describe("an owner reload mid-craft", () => {
     Object.assign(must(rig.machineAt(x0 + 2, y)), { r: "iron-plate", in: [0] });
     Object.assign(must(rig.machineAt(x0 + 5, y)), { r: "gear", in: [0] });
 
-    /** The line at every tick of the day, to find the one the copy was taken at. */
+    /** The line by tick of the day, to compare the loaded world with. */
     const seen = new Map<number, ReturnType<typeof line>>();
     const step = async (): Promise<ReturnType<typeof line>> => {
       await r.t.ticks(1);
@@ -127,13 +127,16 @@ describe("an owner reload mid-craft", () => {
       seen.set(r.head().dayTick, now);
       return now;
     };
-    // Both machines in the middle of a craft, an arm carrying, plates and coal in the slots.
+    // Both machines early in a craft (96 and 20 ticks), so they still are when the copy is taken a
+    // few ticks later; an arm carrying, coal in the slot.
     let now = await step();
     const busy = () =>
       now.smelter.w === 1 &&
       now.smelter.t > 10 &&
+      now.smelter.t < 80 &&
       now.crafter.w === 1 &&
       now.crafter.t > 2 &&
+      now.crafter.t < 10 &&
       (now.smelter.f ?? 0) > 0 &&
       now.arms.some((a) => a?.i !== undefined);
     for (let i = 0; i < 2_000 && !busy(); i++) now = await step();
@@ -152,14 +155,15 @@ describe("an owner reload mid-craft", () => {
     const next = rigFrom(head, world, { random: createRandom(1) });
     const back = line(next, at);
 
-    // It is the line of the tick the copy was taken at, both crafts still running.
-    expect(back).toEqual(must(seen.get(head.dayTick)));
+    // Both crafts are still running, and every item is there once.
     expect(back.smelter.w).toBe(1);
     expect(back.crafter.w).toBe(1);
     expect(count(back)).toEqual({ iron: ORE, coal: COAL });
-    // 600 ticks on it is where the first page's world was then: nothing lost, doubled or done again.
-    const then = head.dayTick + 600;
-    next.run(600);
+    // At the last tick the first page lived it is what that page's world was: nothing lost, doubled
+    // or done again. (Behind the delayed port the copy's own tick may not be one that was looked at.)
+    const then = Math.max(...seen.keys());
+    expect(then - head.dayTick).toBeGreaterThan(600);
+    next.run(then - head.dayTick);
     expect(next.head.dayTick).toBe(then);
     expect(line(next, at)).toEqual(must(seen.get(then)));
     expect(count(line(next, at))).toEqual({ iron: ORE, coal: COAL });
