@@ -114,15 +114,16 @@ class FakeContext {
     this.state = state;
     for (const fn of this.listeners) fn();
   }
+  /** Like the real one: the state changes after the call returns, in the order of the calls. */
   resume = () => {
     this.resumes++;
-    if (this.resumeWorks) this.setState("running");
-    return Promise.resolve();
+    return Promise.resolve().then(() => {
+      if (this.resumeWorks) this.setState("running");
+    });
   };
   suspend = () => {
     this.suspends++;
-    this.setState("suspended");
-    return Promise.resolve();
+    return Promise.resolve().then(() => this.setState("suspended"));
   };
   close = () => {
     this.closed = true;
@@ -400,6 +401,7 @@ describe("the context's life", () => {
     t.ctx().setState("interrupted");
     t.wait(100);
     t.player.tap();
+    await settle();
     expect(t.ctx().resumes).toBe(1);
     expect(t.ctx().state).toBe("running");
     t.wait(1000);
@@ -529,12 +531,14 @@ describe("hidden and the switch", () => {
     t.player.music(wish());
     t.player.loops([voice()]);
     t.player.setHidden(true);
+    await settle();
     const delays = t.ctx().of("delay").length;
     const sources = t.ctx().of("source").length;
     const oscs = t.ctx().of("osc").length;
     t.wait(5000);
     t.ctx().currentTime = 20;
     t.player.setHidden(false);
+    await settle();
     expect(t.ctx().resumes).toBe(1);
     expect(t.ctx().state).toBe("running");
     expect(t.ctx().of("delay")).toHaveLength(delays + 1);
@@ -556,6 +560,42 @@ describe("hidden and the switch", () => {
     expect(t.ctx().state).toBe("running");
     t.player.play("step", 1, 0, true);
     expect(t.ctx().of("source")).toHaveLength(1);
+  });
+
+  it("a quick hide and show: the suspend lands late and the context is resumed anyway", async () => {
+    const t = await ready();
+    t.player.setHidden(true);
+    t.player.setHidden(false);
+    await settle();
+    expect(t.ctx().state).toBe("running");
+    t.player.play("step", 1, 0, true);
+    expect(t.ctx().of("source")).toHaveLength(1);
+  });
+
+  it("the switch off and on at once: the suspend lands late and the context is resumed anyway", async () => {
+    const t = await ready();
+    t.player.setOn(false);
+    t.player.setOn(true);
+    await settle();
+    expect(t.ctx().state).toBe("running");
+    t.player.play("step", 1, 0, true);
+    expect(t.ctx().of("source")).toHaveLength(1);
+  });
+
+  it("a context that becomes suspended while sound is wanted is resumed", async () => {
+    const t = await ready();
+    t.ctx().setState("suspended");
+    await settle();
+    expect(t.ctx().resumes).toBe(1);
+    expect(t.ctx().state).toBe("running");
+  });
+
+  it("a context suspended by the page itself is left alone", async () => {
+    const t = await ready();
+    t.player.setHidden(true);
+    await settle();
+    expect(t.ctx().state).toBe("suspended");
+    expect(t.ctx().resumes).toBe(0);
   });
 
   it("every statechange back to running starts the music and the loops again", async () => {

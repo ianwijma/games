@@ -226,7 +226,10 @@ export function createSoundPlayer(options: PlayerOptions = {}): SoundPlayer {
         bakedRate = ctx.sampleRate;
       }
       ctx.addEventListener("statechange", () => {
-        if (chain?.ctx !== ctx || ctx.state !== "running") return;
+        if (chain?.ctx !== ctx) return;
+        // A suspend that landed late, after we wanted sound again: ask once more.
+        if (ctx.state === "suspended" && !dead && on && !hidden) attempt(() => ctx.resume());
+        if (ctx.state !== "running") return;
         tried = null;
         seen = { at: clock(), time: ctx.currentTime };
         attempt(revive);
@@ -279,10 +282,14 @@ export function createSoundPlayer(options: PlayerOptions = {}): SoundPlayer {
     attempt(() => c.ctx.suspend());
   }
 
-  /** Back from hidden or off: resume, and the `statechange` starts the sound again. */
+  /**
+   * Back from hidden or off. `suspend()` is asynchronous: the state may still read "running" with a
+   * suspend on its way, so always resume. When it is running now, start at once; else the
+   * `statechange` does.
+   */
   function wake(c: Chain): void {
+    attempt(() => c.ctx.resume());
     if (c.ctx.state === "running") revive();
-    else attempt(() => c.ctx.resume());
   }
 
   function replace(): void {
