@@ -213,6 +213,12 @@ export interface CaptureOptions {
   kind?: SaveKind;
   /** Default false. */
   ended?: boolean;
+  /**
+   * A recovery copy, not a save (2C, "Recovery copy"): the capture is not noted as the run's
+   * newest, so a teardown or link capture at the same tick is still taken and written as a full
+   * save. Use it with `pause: false`.
+   */
+  recovery?: boolean;
 }
 
 /**

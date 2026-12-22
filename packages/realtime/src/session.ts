@@ -2382,7 +2382,7 @@ export function createRealtimeSession<
         { pause: given.pause ?? true, kind: given.kind ?? "leave", ended: given.ended ?? false },
         false,
       ).then((result) => {
-        if (result) noteCapture(result);
+        if (result && given.recovery !== true) noteCapture(result);
         return stamped(result, stamp);
       });
     };

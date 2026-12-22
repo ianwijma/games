@@ -490,6 +490,20 @@ describe("teardown capture", () => {
     expect(captures).toHaveLength(0);
   });
 
+  it("a recovery copy is no save: a link loss at the same tick still takes its capture", async () => {
+    const { captures, page } = withCaptures();
+    const t = await makeTable(page);
+    await t.start();
+    await t.ticks(40);
+    // As the previous test, but the capture is a recovery copy (2C): it is not noted as the newest.
+    const copy = await t.run(t.sessions[0]?.capture({ recovery: true }) as Promise<unknown>);
+    expect(copy).not.toBeNull();
+    await t.disconnect(0);
+    await t.advance(50);
+    expect(captures).toHaveLength(1);
+    expect(captures[0]?.kind).toBe("linkLost");
+  });
+
   it("a worker that ticked since the last capture is captured again", async () => {
     const { captures, page } = withCaptures();
     const t = await makeTable(page);

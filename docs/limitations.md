@@ -422,8 +422,17 @@ peer count and every socket unchanged. Notes:
 
 A world is saved at: its first moment (a new world's round, so a reload never finds no row), each
 day end, the page going to the background, a relay drain notice, the first link loss, Leave, the
-final close and game over. There is no autosave timer. **What is lost is everything since the
-last completed one.** (i) A plain reload: the page hides first (the background save, which also
+final close and game over, and (decision 281) about every 5 minutes while playing, when something
+was played since the last one. Between them a **recovery copy** of the world goes to the device
+every 3 seconds (further apart for a huge world, at most 15 s), next to the full save and never
+over it; it is the whole capture, replaced by each write (a delta of the changed chunks saves
+nothing in a busy world, and replaying the inputs takes minutes on a large one: measured in
+`docs/mine-or-die/specs/2c-stream-scale.md`, "Recovery copy and autosave"). **What is lost is
+what was played since the last completed copy or full save** (a few seconds: a plain reload, a
+crashed or killed page and a dead battery alike; measured: 30 ticks, 1 s, after 30 s of play on a
+normal and on a huge world). The numbers below are those of one full save, and also what one
+copy costs (3 ms and 3.3 kB on a normal world, 189 ms and 261 kB on 25,760 belts). (i) A plain
+reload, for a game without the copy: the page hides first (the background save, which also
 pauses the run, so nothing is played after it) and the page's teardown capture follows; both
 need the capture, a gzip and an IndexedDB commit to finish before the page dies. Measured with
 `games/mine-or-die/src/saves.cost.test.ts` on a development machine (Node 22, fake-indexeddb in
@@ -436,10 +445,13 @@ back and validating is about as long as the write. So on a desktop the save of a
 done inside a second; on a phone the largest could take a second or two. A browser does not
 promise that a page that is going away finishes its IndexedDB work, and iOS may end a page with no
 `pagehide` at all (swiped away, killed for memory): then the save of the hide before it is the
-newest, and only the play after it is lost. (ii) A crashed or killed tab (no event): everything
-since the last completed save, up to the whole day in play (a day is 10 to 60 minutes, 30 by default). (iii) A
-dead battery: the same as (ii). In all three the room's checkpoint holds only the head, so the
-reload reads the row; the world is the saved one, never a mix. Restoring a save a minute old
+newest, and only the play after it is lost. (ii) A crashed or killed tab (no event): with the copy,
+what was played since its last committed copy; without it (a game that does not opt in),
+everything since the last completed save, up to the whole day in play (a day is 10 to 60 minutes,
+30 by default). (iii) A dead battery: the same as (ii); the copy is on the device once its
+transaction committed. In all three the room's checkpoint holds only the head, so the reload
+reads the row, and the copy on top of it when it builds on that row; the world is the saved one,
+never a mix. Restoring a save a minute old
 into the room that played on is tested (`saves.minute.test.ts`): the save wins, money, quota and
 every item are those of the save, and a day end that came after it is run once more, once.
 

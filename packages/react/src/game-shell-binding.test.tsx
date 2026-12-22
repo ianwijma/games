@@ -374,6 +374,8 @@ function loggedStore(inner: SaveStore): SaveStore {
         return writer.lockLost;
       },
       nextRevision: () => writer.nextRevision(),
+      currentRevision: () => writer.currentRevision(),
+      saveRecovery: (envelope) => writer.saveRecovery(envelope),
       save: (envelope, o) => log(envelope, writer.save(envelope, o)),
       retry: () => {
         const failed = writer.failedCapture();

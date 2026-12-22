@@ -62,6 +62,8 @@ Full list and dates: [decisions.md](decisions.md).
 
 Chunk limit (decisions 80, 87): a received chunk is kept until the device holds too many, then the farthest are dropped.
 
+**Changed by decision 281 (2026-12-23), which changes decisions 46 and 55:** a full save about every 5 minutes while the world is played (only when something was played since the last one), and a recovery copy of the world on the device every 3 seconds, next to the full save and never over it, dropped when the next full save lands. A plain reload, a crash and a dead battery lose only the last few seconds. Load takes the full save plus the newest copy; a damaged or older copy is ignored. How it is built and measured: [specs/2c-stream-scale.md](specs/2c-stream-scale.md), "Recovery copy and autosave".
+
 ## How it works
 
 Built in slice 2B (rows about streaming are 2C and not built yet). Where it lives: `packages/game/src/save.ts` (envelope and hooks), `packages/react/src/save-store.ts` (store, claims, export), `packages/realtime/src/session.ts` (capture, restore, fence), `games/mine-or-die/src/saves.ts` (the game's hooks).

@@ -22,9 +22,15 @@ import { createRealtimeTable, type RealtimeTable } from "@games/realtime/testing
 import { IDBFactory } from "fake-indexeddb";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { type MarkStorage, worldKey } from "./room-mark";
-import { type AnySaveGame, createSaveStore, type SaveStore, type WorldWriter } from "./save-store";
+import {
+  type AnySaveGame,
+  createSaveStore,
+  type SaveStore,
+  type WorldWriter,
+  type WriteResult,
+} from "./save-store";
 import { createFakeLocks } from "./save-test-util";
-import type { WorldController } from "./world-controller";
+import type { RecoveryOptions, WorldController } from "./world-controller";
 import { startNewWorld, type WorldStart } from "./world-ops";
 import {
   createWorldWiring,
@@ -133,6 +139,14 @@ let store: SaveStore;
 let slow: { kind: string; ms: number } | null;
 /** Every save fails (a full disk) while true; the failed capture is kept for Retry. */
 let failSaves = false;
+/** Full saves of these kinds never reach the device: the page died before the write (a reload's pagehide). */
+let dropKinds: string[] = [];
+/** Recovery copies that were written. */
+let recoveries: SaveEnvelope[] = [];
+/** Every recovery copy fails on the device while true. */
+let failCopies = false;
+/** The pages of this test keep recovery copies and autosave (2C, decision 281); null: they do not. */
+let recoveryOn: RecoveryOptions | null = null;
 let held: SaveEnvelope | null = null;
 let marks: MarkStorage & { map: Map<string, string> };
 let t: Table;
@@ -169,7 +183,18 @@ function loggedStore(inner: SaveStore): SaveStore {
       return writer.lockLost;
     },
     nextRevision: () => writer.nextRevision(),
+    currentRevision: () => writer.currentRevision(),
+    async saveRecovery(envelope) {
+      if (failCopies) return { status: "failed", revision: envelope.revision, error: "crash" };
+      const result = await writer.saveRecovery(envelope);
+      if (result.status === "written") recoveries.push(envelope);
+      return result;
+    },
     async save(envelope, o) {
+      if (dropKinds.includes(envelope.kind)) {
+        // The page died before this write: nothing reaches the device.
+        return new Promise<WriteResult>(() => {});
+      }
       if (failSaves) {
         held = envelope;
         return { status: "failed", revision: 0, error: "disk full" };
@@ -250,6 +275,7 @@ function makePage(): Partial<RealtimeSessionOptions> {
     onController: followKey,
     lockWaitMs: 100,
     lingerMs: 400,
+    ...(recoveryOn && { recovery: recoveryOn }),
   });
   page = wiring;
   nextOp = null;
@@ -318,6 +344,10 @@ beforeEach(() => {
   writes = [];
   slow = null;
   failSaves = false;
+  dropKinds = [];
+  recoveries = [];
+  failCopies = false;
+  recoveryOn = null;
   held = null;
   marks = memoryMarks();
   nextOp = null;
@@ -552,5 +582,86 @@ describe("the owner's page hides and shows again", () => {
     expect(resume).not.toHaveBeenCalled();
     release();
     expect(await drive(leaving)).toBe("done");
+  });
+});
+
+describe("a plain reload loses a few seconds at most (2C, decision 281)", () => {
+  /** Plays `seconds` of fake time; after every 3 s the real clock runs a little, so a copy is taken and written. */
+  async function play(seconds: number) {
+    for (let s = 0; s < seconds; s += 3) {
+      await t.ticks(90);
+      await new Promise((r) => setTimeout(r, 120));
+    }
+  }
+  /** The reload of a page that dies before its own last write (pagehide, teardown) reaches the device. */
+  async function reloadThatDies() {
+    dropKinds = ["linkLost", "background", "leave", "release"];
+    await reload();
+    dropKinds = [];
+    await until(() => t.hostGame() !== null, 10);
+  }
+
+  test("30 s after the last full save, a reload goes back about 1 s, not 30 s", async () => {
+    recoveryOn = { everyMs: 40, autosaveMs: 100_000_000 };
+    await newWorld();
+    await idle(20);
+    const first = (await store.get(worldGame.id, "w-first"))?.revision;
+    expect(first, "the first row").toBe(1);
+    await play(30);
+    await t.ticks(30); // one more second, since the last copy
+    const before = host().game.ticks;
+    expect(before).toBeGreaterThan(850);
+    expect(recoveries.length, "copies were written").toBeGreaterThan(3);
+    // No full save was written in these 30 s.
+    expect(writes.filter((w) => w.revision > 1)).toEqual([]);
+    await reloadThatDies();
+    expect(view()?.loadFailed).toBeUndefined();
+    expect(t.hub.snapshot().rooms).toHaveLength(1);
+    // The world is the newest copy: at most about 4 s (120 ticks) were lost, not the 30 s.
+    expect(before - host().game.ticks).toBeLessThanOrEqual(120);
+    expect(host().game.ticks).toBeGreaterThan(700);
+    // And it plays on from there.
+    const tick = host().tick;
+    await t.ticks(20);
+    expect(host().tick).toBeGreaterThan(tick);
+  });
+
+  test("without copies the same reload goes back to the last full save (the blocker, as it was)", async () => {
+    await newWorld();
+    await idle(20);
+    await play(30);
+    const before = host().game.ticks;
+    await reloadThatDies();
+    expect(before - host().game.ticks).toBeGreaterThan(800);
+  });
+
+  test("a full save that landed after the copies is what loads, and the copy is gone", async () => {
+    recoveryOn = { everyMs: 40, autosaveMs: 100_000_000 };
+    await newWorld();
+    await idle(20);
+    await play(12);
+    await drive(controller().saveNow({ kind: "background", pause: false }));
+    const saved = (await store.get(worldGame.id, "w-first"))?.revision;
+    expect(saved).toBe(2);
+    const fullTicks = writes[writes.length - 1]?.ticks as number;
+    expect(fullTicks).toBeGreaterThan(300);
+    await reloadThatDies();
+    // The full save, or a copy made after it: never a copy from before it.
+    expect(host().game.ticks).toBeGreaterThanOrEqual(fullTicks);
+  });
+
+  test("a copy that cannot be written costs nothing: the reload loads the full save", async () => {
+    recoveryOn = { everyMs: 40, autosaveMs: 100_000_000 };
+    await newWorld();
+    await idle(20);
+    // Every copy fails on the device (the write is lost); full saves still work.
+    failCopies = true;
+    await play(9);
+    expect(controller().getState().error, "a lost copy shows no error").toBeNull();
+    const before = host().game.ticks;
+    await reloadThatDies();
+    expect(view()?.loadFailed).toBeUndefined();
+    expect(host().game.ticks).toBeLessThan(before);
+    expect(host().game.ticks).toBeLessThan(20); // the first row
   });
 });

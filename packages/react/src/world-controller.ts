@@ -129,7 +129,32 @@ export interface WorldControllerOptions {
    * so the owner is never held on a sheet whose only choice is Retry.
    */
   leave?: () => Promise<void>;
+  /**
+   * Recovery copy and autosave (2C, `world` games; off when absent): while the run plays, a copy
+   * of the world goes to the device every few seconds, so a plain reload or a crash loses only
+   * those; and a full save about every five minutes, only when something was played since the
+   * last one. See `RECOVERY_EVERY_MS`.
+   */
+  recovery?: RecoveryOptions | null;
 }
+
+export interface RecoveryOptions {
+  /** The shortest time between two copies, ms (default `RECOVERY_EVERY_MS`). */
+  everyMs?: number;
+  /** Time between autosave checks, ms (default `AUTOSAVE_EVERY_MS`). */
+  autosaveMs?: number;
+}
+
+/** A recovery copy about this often (decision 281). A reload loses at most this much play, and a bit more for a huge world. */
+export const RECOVERY_EVERY_MS = 3_000;
+/**
+ * The next copy waits at least this many times as long as the last one took (capture, envelope and
+ * write), so a huge world's copies stay a small share of the page's time. At most `RECOVERY_MAX_MS`.
+ */
+export const RECOVERY_COST_FACTOR = 8;
+export const RECOVERY_MAX_MS = 15_000;
+/** A full save about this often while playing (decision 281, replaces the "no timer" of decision 55). */
+export const AUTOSAVE_EVERY_MS = 300_000;
 
 export interface WorldController {
   /** The world this page saves now. Changes when a Start makes a new world (`runStarted`). */
@@ -250,6 +275,8 @@ export function inertWriter(gameId: string, worldId = ""): WorldWriter {
     fenced: false,
     lockLost: false,
     nextRevision: () => 0,
+    currentRevision: () => 0,
+    saveRecovery: async () => ({ status: "stale", revision: 0 }),
     save: async () => ({ status: "failed", revision: 0, error: "no world" }),
     retry: async () => ({ status: "stale", revision: 0 }),
     failedCapture: () => null,
@@ -850,6 +877,7 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
     };
     // The kept save of the run before is not this run's: Retry never weighs it against this one.
     unsaved = null;
+    lastSeen = null;
     if (keep) return Promise.resolve();
     // The old world's end (d31) is not this run's: its captures are not Final.
     endedKnown = false;
@@ -862,6 +890,119 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
     renewing = settled;
     return settled;
   }
+
+  // -- recovery copy and autosave (2C, decision 281) -------------------------------------------
+
+  const recoveryOptions = options.recovery ?? null;
+  const everyMs = recoveryOptions?.everyMs ?? RECOVERY_EVERY_MS;
+  const autosaveMs = recoveryOptions?.autosaveMs ?? AUTOSAVE_EVERY_MS;
+  let recoveryTimer: unknown = null;
+  let autosaveTimer: unknown = null;
+  /** The newest tick a recovery copy looked at: what "something was played" is measured against. */
+  let lastSeen: { round: number; tick: number } | null = null;
+
+  const isPlaying = () => {
+    try {
+      return session.getSnapshot().phase === "playing";
+    } catch {
+      return false;
+    }
+  };
+
+  /** Nothing holds, ends or fences this run now, and a run is playing. */
+  const ready = () =>
+    !disposed &&
+    !discarded &&
+    fin === null &&
+    !backgroundHeld &&
+    !state.fenced &&
+    state.error === null &&
+    !writer.fenced &&
+    !endedKnown &&
+    renewing === null &&
+    !unbound() &&
+    isPlaying();
+
+  /** One copy: a capture that does not pause the run, written on top of the stored full save. Returns the ms it took. */
+  async function recoveryCopy(): Promise<number> {
+    const started = now();
+    // A full save in flight comes first (it drops the copy anyway).
+    if (!ready() || writes > 0) return 0;
+    const given = stamp();
+    try {
+      const capture = await session.capture({
+        pause: false,
+        kind: "background",
+        ended: false,
+        recovery: true,
+      });
+      if (!capture || !ready() || admit(capture, given) !== null) return now() - started;
+      const same =
+        lastSeen !== null && lastSeen.round === capture.round && lastSeen.tick === capture.tick;
+      lastSeen = { round: capture.round, tick: capture.tick };
+      // Nothing was played since the last copy, or the stored full save is this very tick.
+      if (
+        same ||
+        (lastCaptured !== null &&
+          lastCaptured.round === capture.round &&
+          lastCaptured.tick === capture.tick)
+      ) {
+        return now() - started;
+      }
+      const envelope = capture.toEnvelope({
+        worldId: info.worldId,
+        name: info.name,
+        createdAt: info.createdAt,
+        savedAt: now(),
+        revision: writer.currentRevision(),
+        ...(info.generatorVersion !== undefined && { generatorVersion: info.generatorVersion }),
+      });
+      await writer.saveRecovery(envelope);
+    } catch {
+      // A copy that could not be taken or written is not an error: the next copy is the retry.
+    }
+    return now() - started;
+  }
+
+  function scheduleRecovery(ms: number) {
+    if (!recoveryOptions || disposed) return;
+    recoveryTimer = setTimer(() => {
+      recoveryTimer = null;
+      void (async () => {
+        const spent = await recoveryCopy();
+        // A huge world's copies cost more, so they come further apart.
+        scheduleRecovery(
+          Math.min(RECOVERY_MAX_MS, Math.max(everyMs, spent * RECOVERY_COST_FACTOR)),
+        );
+      })();
+    }, ms);
+  }
+
+  function scheduleAutosave() {
+    if (!recoveryOptions || disposed) return;
+    autosaveTimer = setTimer(() => {
+      autosaveTimer = null;
+      void (async () => {
+        try {
+          const unchanged =
+            lastSeen !== null &&
+            lastCaptured !== null &&
+            lastSeen.round === lastCaptured.round &&
+            lastSeen.tick === lastCaptured.tick;
+          // Only when play went on since the last full save (the clock only runs while playing).
+          if (ready() && writes === 0 && !unchanged) {
+            await saveNow({ kind: "background", pause: false });
+          }
+        } catch {
+          // a failed capture is tried again at the next autosave
+        }
+        scheduleAutosave();
+      })();
+    }, autosaveMs);
+  }
+
+  scheduleRecovery(everyMs);
+  scheduleAutosave();
 
   if (options.openNow) {
     const binding = bound;
@@ -961,6 +1102,11 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
     dispose(opts = {}) {
       if (disposed) return;
       disposed = true;
+      // No more copies or autosaves: the page's teardown capture is the last write.
+      if (recoveryTimer !== null) clearTimer(recoveryTimer);
+      if (autosaveTimer !== null) clearTimer(autosaveTimer);
+      recoveryTimer = null;
+      autosaveTimer = null;
       let handle: unknown;
       let land!: () => void;
       const landed = new Promise<void>((resolve) => {

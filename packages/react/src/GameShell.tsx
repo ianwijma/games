@@ -422,6 +422,8 @@ function Active({
             runName: run.name,
             worldOp,
             marks: localMarkStorage(),
+            // A `world` game keeps a recovery copy and autosaves (2C, decision 281).
+            ...((game.definition as { world?: unknown }).world !== undefined && { recovery: {} }),
             leave: () => actionRef.current.plainLeave(),
             download: downloadFile,
             onController(controller) {

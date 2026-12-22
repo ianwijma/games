@@ -17,6 +17,7 @@ import {
   type FinalizeResult,
   inertWriter,
   MISSING_WORLD_NOTICE,
+  type RecoveryOptions,
   type WorldController,
   type WorldInfo,
   type WorldSession,
@@ -58,6 +59,11 @@ export interface WorldWiringOptions {
   newWorldId?: () => string;
   /** Test: the world controller's timers. */
   lingerMs?: number;
+  /**
+   * Recovery copy and autosave (2C): on for a `world` game (`{}` takes the defaults), off when
+   * absent. A game whose state is small keeps saving at its moments only.
+   */
+  recovery?: RecoveryOptions | null;
   /**
    * How long a recovery waits in the world lock's line for an older document, ms (default 600): a
    * document that is going away lets go of its lock at once, a live second tab never does.
@@ -137,6 +143,7 @@ export function createWorldWiring(options: WorldWiringOptions): WorldWiring {
       now,
       ...(options.download && { download: options.download }),
       ...(options.lingerMs !== undefined && { lingerMs: options.lingerMs }),
+      ...(options.recovery && { recovery: options.recovery }),
       // A save error always offers "Leave without saving": the page's own leave, no save.
       leave: () => options.leave(),
       // A Start that is not this world (a fresh round after an ended or recovered one) saves
