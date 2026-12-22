@@ -130,7 +130,8 @@ export type EffectName = keyof typeof EFFECTS;
 export const EFFECT_NAMES = Object.keys(EFFECTS) as EffectName[];
 
 export interface Loop {
-  /** Seconds; a steady tone in it has a whole number of cycles in this time. */
+  /** Seconds. A steady tone has a whole number of cycles in it, steady noise a whole number of its
+   * own rounds (2 s, `noiseOf`), so both go on at the loop point. */
   length: number;
   layers: readonly Layer[];
 }
@@ -197,11 +198,11 @@ export const LOOPS = {
     ],
   },
   smelter: {
-    length: 3,
+    length: 4,
     layers: [
-      steady(3, { wave: "noise", filter: "lowpass", f0: 600, vol: 0.5 }),
-      steady(3, { wave: "noise", f0: 380, q: 2, vol: 0.4 }),
-      ...[0.21, 0.35, 0.83, 1.12, 1.64, 1.7, 2.18, 2.71].map((at, i) =>
+      steady(4, { wave: "noise", filter: "lowpass", f0: 600, vol: 0.5 }),
+      steady(4, { wave: "noise", f0: 380, q: 2, vol: 0.4 }),
+      ...[0.21, 0.35, 0.83, 1.12, 1.64, 1.7, 2.18, 2.71, 3.05, 3.4, 3.47].map((at, i) =>
         hiss(at, 1400 + ((i * 7) % 5) * 260, 0.025, 0.3 + (i % 3) * 0.12),
       ),
     ],

@@ -101,18 +101,18 @@ export const lengthOf = (layers: readonly Layer[]): number =>
   Math.max(...layers.map((l) => (l.at ?? 0) + l.dur));
 
 /**
- * A patch as a buffer. With `loop` (seconds) the buffer is exactly that long and what sounds past
+ * A patch as a buffer, at the sample rate of `noise` (`noiseOf`). With `loop` (seconds) the buffer is exactly that long and what sounds past
  * its end is laid over its start, so it repeats without a seam.
  */
 export async function bake(
   layers: readonly Layer[],
-  sampleRate: number,
+  noise: AudioBuffer,
   makeOffline: MakeOffline,
   loop?: number,
 ): Promise<AudioBuffer> {
+  const { sampleRate } = noise;
   const whole = Math.ceil(lengthOf(layers) * sampleRate) + 1;
   const ctx = makeOffline(whole, sampleRate);
-  const noise = noiseOf(ctx);
   for (const layer of layers) playLayer(ctx, ctx.destination, noise, layer, 0);
   const buffer = await ctx.startRendering();
   if (loop === undefined) return buffer;

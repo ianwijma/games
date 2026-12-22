@@ -91,9 +91,10 @@ export function arrange(name: TuneName, day: number, seconds: number): Block[] {
       rests++;
       if (rests % 2 === 0) add(null, REST_BARS, [], 0);
       else {
-        for (let n = 0; n < 2; n++) add(tune.order[0] as string, REST_BARS / 2, ["bass"], 0.6);
+        const quiet = pick(names.filter((n) => n !== last));
+        for (let n = 0; n < 2; n++) add(quiet, REST_BARS / 2, ["bass"], 0.6);
+        last = quiet;
       }
-      last = "";
       thin = true;
       continue;
     }

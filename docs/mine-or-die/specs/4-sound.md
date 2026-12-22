@@ -23,7 +23,29 @@ All in `games/mine-or-die/src/client/sound/` unless named.
 | `director.ts` | Pure: each frame's facts in, wishes, loops and music out. Holds all memory between frames       | To do   |
 | `useSounds.ts`| The hook the board uses: makes player and director, listens for taps, visibility and chat       | To do   |
 
-`Board.tsx` gets: the hook, one `sounds.frame(...)` call at the end of the frame loop, and `sounds.ui(name)` or `sounds.answered(action)` where the page itself acts.
+`Board.tsx` gets: the hook, one `sounds.frame(...)` call at the end of the frame loop, `sounds.ui(name)` where the page itself acts, and `sounds.sent(action)` with `sounds.answered(action, outcome)` around every `handle.act`.
+
+One additive change in the shared packages, for the chat sound: `RealtimeBoardProps.chat` also carries `messages: Pick<ChatChannel, "subscribe" | "getSnapshot">` (`packages/realtime/src/client.ts`, passed in `packages/react/src/RealtimePlay.tsx`). Today a board cannot see the room's messages.
+
+### Between the files
+
+```ts
+// player.ts: the only one that knows Web Audio
+interface SoundPlayer {
+  tap(): void;                       // from a tap or key: make, resume or replace the context
+  setOn(on: boolean): void;          // the shared switch
+  setHidden(hidden: boolean): void;
+  play(name: EffectName, volume: number, pan: number, own: boolean): void; // counts voices
+  loops(wanted: readonly LoopVoice[]): void;   // the whole wanted set; the player fades to it
+  music(wish: MusicWish | null): void;         // null: fade out and stop
+  destroy(): void;
+}
+interface LoopVoice { id: string; loop: LoopName; volume: number; pan: number; seed: number }
+interface MusicWish { day: number; dayMinutes: number; seconds: number; rate: number } // seconds: day clock
+// mixer.ts
+interface Wish { name: EffectName; own: boolean; volume: number; pan: number; distance: number }
+// director.ts: frame facts in, { wishes, loops | null (not looked up now), music } out
+```
 
 ## Triggers
 
@@ -43,7 +65,7 @@ The owner's page and a guest's page use the same sources: both hold an area cach
 
 | Effect | Trigger                                                                                                                                                                                                                                      |
 | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `step` | Every `stepTiles` (3, one stride of the drawn walk) a drawn player moved; a move of more than 2 tiles in a frame only sets the memory. Everyone, at their place                                                                            |
+| `step` | Every `stepTiles` (3, one stride of the drawn walk) a drawn player moved; a move of more than 2 tiles in a frame only sets the memory. Everyone, at their place. The memory is by player id: a seat number moves when someone leaves       |
 | `bump` | Own. The stick or keys push, the predicted position stood still for 120 ms, and the tile ahead in the pushed direction is water or a mountain (`tileAt(...).ground` is not ground). Once; again only after you moved, and at most each 1 s |
 
 ### Digging
@@ -52,9 +74,9 @@ The owner's page and a guest's page use the same sources: both hold an area cach
 | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `mineHit`, `chopHit` | A player with `working` (job 1 or 2), at the moment `swingFrame(now)` enters frame 2, the strike that is drawn. The swing clock is shared, so all hits of a frame fall together and the mixer keeps the nearest                                                 |
 | `treeFall`          | A live chunk change (below): a tile that had a tree has none, at its place                                                                                                                                                                                       |
-| `oreOut`            | A live chunk change: `ore` of a tile went from something to nothing, and no mine covers the tile (a mine empties many tiles, and shows it by falling silent)                                                                                                     |
-| `pickUp`            | Own `gain` event without a `craft` event of yours right after it in the same batch                                                                                                                                                                              |
-| `craftDone`         | Own `gain` event with a `craft` event of yours right after it (`runCraft` emits both). A craft whose output goes on to a later group gives no `gain` and is silent                                                                                                |
+| `oreOut`            | A live chunk change: a mine's status became "empty"; or `ore` of a tile went from something to nothing and no mine covers the tile (dug out by hand, which takes 10 minutes or more)                                                                              |
+| `pickUp`            | Own `gain` event of an ore, wood or a sapling: what work gives                                                                                                                                                                                                   |
+| `craftDone`         | Own `gain` event of anything else: no recipe gives those three. A craft whose output goes on to a later group gives no `gain` and is silent                                                                                                                      |
 
 ### Building and items
 
@@ -67,14 +89,14 @@ The owner's page and a guest's page use the same sources: both hold an area cach
 | `select`                  | A tap on a slot that sends nothing, a recipe picked, a mine's ore picked, a craft queued or cancelled, a vote                                                                                         |
 | `refused`                 | Any note that says no (`showNote`): a refused action, a `note` event, or a refusal of the page itself                                                                                                |
 
-**Own and chunk change, once.** Your own accepted build and the chunk change it causes are two reports of one thing, and either can come first. A ledger matches them: the first report of `<effect>:<x>,<y>` plays and is remembered for 5 s; one report from the other side in that time is swallowed and clears it. So place, remove, place again on one tile gives three sounds. The place of the sound for the ledger is the building's anchor tile, as in the action.
+**Own and chunk change, once.** Your own accepted build and the chunk change it causes are two reports of one thing, and the chunk change often comes first. The answer is what plays, always; the chunk change of your own build never does. When a `place` or `remove` is sent, its anchor tile is noted. A chunk change on a noted tile takes one note away and is silent, also in quiet time. A refused or cancelled action takes its note away; a note nobody took is dropped 5 s after the answer. A `place` that turns a belt (`GhostTile.over` is "turn") plays `turn`, and `confirmBuild` says so.
 
 ### Interface
 
 | Effect           | Trigger                                                                                                                                       |
 | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
 | `open`, `close`  | The number of open things goes up or down: the sheet, a machine panel (with the sheet: one), another player's items, the menu, the overview, a building's options. Not when the day ends |
-| `chat`           | A message with a new `id` from someone else, later than when the board came up                                                                |
+| `chat`           | `chat.messages`: a new last `id`, from someone else, with `at` later than `serverNow()` was when the board came up                            |
 | `joined`, `left` | A player id that is new in, or gone from, `head.seats` (a seat, so also a player let in). Not your own                                         |
 
 ### Machines (loops)
@@ -94,9 +116,9 @@ A chunk change makes sound only when it is news, not when the page catches up.
 - `InstalledChunk` gets `whole: number`: a number that is new for every full install and carried on by diffs (`AreaCache` counts them). A full chunk, a restored cache, a new stream after a reset and a renumbered version therefore never look like a diff. This is page memory, not wire.
 - The director keeps, for the chunks within `hearingTiles`, the last content it saw. It compares only when `whole` is the same and the version moved.
 - A chunk is listened to only after it was within hearing for 2 s: walking back to a chunk brings one diff with everything that happened there.
-- At most 4 changes per chunk and frame play; more is a catch-up and all of it stays silent.
+- Many changes in one diff are normal: a line of belts comes a few at a time. The mixer plays the nearest of each effect.
 
-**Quiet time.** After any of these, snapshots, chunks and events only set the memory for 3 s, and nothing they say plays: the board coming up, a `restored` frame, another cache, `cache.resets` moving, the page shown again after being hidden, a gap of more than 1 s between frames, "Go on", and a jump of your own position by more than 8 tiles. Own taps and answers still sound. The day's end and start still sound after "Go on" and a jump.
+**Quiet time.** After any of these, snapshots, chunks and events only set the memory for 3 s, and nothing they say plays: the board coming up, a `restored` frame, another cache, `cache.resets` moving, the page shown again after being hidden, a gap of more than 1 s between frames, the first snapshot after 2 s without one, "Go on", and a jump of your own position by more than 8 tiles. Own taps and answers still sound. The day's end and start still sound after "Go on" and a jump.
 
 ## Limits (`mixer.ts`)
 
@@ -113,14 +135,18 @@ A chunk change makes sound only when it is news, not when the page catches up.
 - Position: seconds since the start of the phase on the day clock. So a pause and a reload go on at the right place, at the start of the bar.
 - It fades to the next tune over 2 s, comes back over 1 s, and fades out over 0.5 s when it stops.
 - It stops while the factory stands (day end, waiting for "Go on") and when no snapshot came for 2 s.
-- With the cheat time rate at 1, a difference of more than 4 s between the music and the day clock (a day set back, a loaded world) starts it again at the right place. At any other rate only the tune follows the clock.
+- The music runs on its own time once started. The day clock only ever falls a little behind it, and that is taken up at the next tune. A jump of the day clock itself (more than 4 s forward or any step back of more than 4 s between two readings, at rate 1; a new `day`) starts the music again at the right place. At any other cheat rate only the tune follows the clock.
+- Notes are handed over 1 s ahead. After a gap longer than that the music starts again at a bar; a late note is never played.
 
 ## The audio context (`player.ts`)
 
 - Made on the first tap or key on the page (capture phase, `pointerup`, `touchend`, `keydown`), or at once when `navigator.userActivation?.hasBeenActive` (a tap in the lobby counts). Every later tap checks it again.
 - `navigator.audioSession.type = "ambient"` where it exists: the player's own music goes on, and an iPhone's silent switch is obeyed.
 - Not running at a tap (iOS "interrupted" after a call, or "suspended"): `resume()`. Still not running, or `currentTime` standing still, at the next tap more than 0.5 s later: close it and make a new one.
-- Hidden page (`visibilitychange`, `pagehide`): drop the music and loops at once, then `suspend()`. Shown: `resume()`, and music and loops start again as above. Every `statechange` back to "running" does the same, so music never goes on in the middle of a note.
+- Nothing is started while `state` is not "running": the clock stands still then, and all of it would sound at once later.
+- One noise buffer; the patches are baked one after another, loops last, and the baked buffers are kept for a next context with the same sample rate. An effect that is not baked yet is skipped.
+- A tune that faded out, or was dropped, is disposed (`TunePlayer.dispose`).
+- Hidden page (`visibilitychange`, `pagehide`): cut off the effects, the music and the loops at once (disconnect their buses), then `suspend()`. Shown: `resume()`, and music and loops start again as above. Every `statechange` back to "running" does the same, so music never goes on in the middle of a note.
 - The shared switch off (`useSound()`): nothing is made; an existing context drops everything and is suspended. On again: resume.
 - Any error while making or using the context: no sound, never a broken board.
 - `prefers-reduced-motion` does not affect sound.
@@ -148,7 +174,7 @@ The shared sound switch is only in the lobby. The in-game menu gets a section "S
 - `mixer.test.ts`: gaps, nearest first, own first, voice limits.
 - `sources.test.ts`: voices never more than the limits, nearest kept, a voice stays, silent machines skipped.
 - `player.test.ts` (fake context): nothing is made or played with the switch off or before a tap; hidden suspends and drops the music; shown resumes at a bar; an interrupted context is resumed and, when that fails, replaced; a context that throws breaks nothing.
-- `director.test.ts`: every game-state, moving and digging trigger once; quiet time; `craftDone` against `pickUp`; the ledger in both orders and place, remove, place.
+- `director.test.ts`: every game-state, moving and digging trigger once; quiet time; `craftDone` against `pickUp`; own builds with the chunk change before and after the answer, during quiet time, refused, and place, remove, place on one tile.
 - `sounds.session.test.ts`, a real session (`openTable`, `area/harness.ts`) with the owner and two guests, each page with its own director: a guest near another player hears their stroke, place, turn, remove, a tree fall and ore run out, each exactly once; the one who acts hears each exactly once; a guest out of hearing hears none; a full chunk, a reload of the owner's world, a reconnect and a walk back to a changed chunk are silent.
 - Every name in `EFFECTS` and `LOOPS` has a trigger: the tests above note every name they heard, and one test in the session file drives the rest and compares with the lists.
 - `board.test.tsx`: the board calls the hook's functions for each own action, note, open and close; the menu shows the switch.

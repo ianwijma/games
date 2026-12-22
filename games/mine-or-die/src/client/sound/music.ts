@@ -28,8 +28,8 @@ function pulse(ctx: BaseAudioContext, duty: number): PeriodicWave {
 }
 
 export interface TunePlayer {
-  /** Hands over every note that starts before this context time. */
-  schedule(until: number): void;
+  /** Hands over every note that starts from `now` up to `until`; what is already late is left out. */
+  schedule(now: number, until: number): void;
   /** Seconds from the start of the tune's phase at this context time. */
   position(now: number): number;
   /** Fades out over `fade` seconds from `now`. Schedule nothing after this. */
@@ -155,19 +155,19 @@ export function playTune(
   let next = 0;
 
   return {
-    schedule(until) {
+    schedule(now, until) {
       for (;;) {
-        const now = blocks[block];
-        if (!now || zero + now.at >= until) return;
+        const b = blocks[block];
+        if (!b || zero + b.at >= until) return;
         if (!cues) {
-          cues = cuesOf(now);
+          cues = cuesOf(b);
           next = cues.findIndex((c) => c.at >= begin - 1e-6);
           if (next < 0) next = cues.length;
         }
         for (; next < cues.length; next++) {
           const c = cues[next] as Cue;
           if (zero + c.at >= until) return;
-          c.play(zero + c.at);
+          if (zero + c.at >= now) c.play(zero + c.at);
         }
         block++;
         cues = null;
@@ -175,7 +175,9 @@ export function playTune(
     },
     position: (now) => Math.max(begin, now - zero),
     stop(now, fadeOut) {
-      const level = bus.gain.value;
+      // Worked out, not read: a browser may not report a gain that is still fading in.
+      const faded = fade > 0 ? Math.min(1, Math.max(0, (now - at) / fade)) : 1;
+      const level = tune.level * faded;
       bus.gain.cancelScheduledValues(now);
       bus.gain.setValueAtTime(level, now);
       bus.gain.linearRampToValueAtTime(0, now + fadeOut);
