@@ -399,7 +399,7 @@ const EMBER = "#ff9a2a";
 const EMBER_HOT = "#ffd36a";
 
 /** Frames of the smoke loop: frame 0 is the approved picture, and the loop closes after the last. */
-export const SMOKE_FRAMES = 16;
+export const SMOKE_FRAMES = 12;
 
 /**
  * The smoke chain, from the chimney top up: each puff rises to the place of the next as it grows and

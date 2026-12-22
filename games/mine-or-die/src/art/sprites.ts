@@ -420,8 +420,9 @@ export function createSprites(devicePixelRatio = 1): Sprites {
     smelterShadow: (rot) => {
       const k = ((rot % 4) + 4) % 4;
       const b = BOXES.smelterShadow;
+      // A soft dark patch on the ground: half the pixels do (a 3 x 3's is 1.2 MB at 4x).
       return cached(`smelter-shadow:${k}`, () =>
-        makeSprite(b.w, b.h, b.ax, b.ay, scale, (c) => drawSmelterShadow(c, k)),
+        makeSprite(b.w, b.h, b.ax, b.ay, Math.min(scale, 2), (c) => drawSmelterShadow(c, k)),
       );
     },
     smelterGlow: () => {
@@ -447,7 +448,7 @@ export function createSprites(devicePixelRatio = 1): Sprites {
     crafterShadow: () => {
       const b = BOXES.crafterShadow;
       return cached("crafter-shadow", () =>
-        makeSprite(b.w, b.h, b.ax, b.ay, scale, drawCrafterShadow),
+        makeSprite(b.w, b.h, b.ax, b.ay, Math.min(scale, 2), drawCrafterShadow),
       );
     },
     crafterWindow: (rot) => {

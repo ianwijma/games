@@ -1,9 +1,9 @@
 /**
  * The icons of step 3 (G4): the items the new recipes make (ports of `E.item` in the kit sheet,
  * `docs/mine-or-die/mockups/w4.js`) and the carried smelter and crafters (d134). Each draws with its
- * base at the origin, 24 px wide at scale 1, like `drawItem`. They are not in `ITEM_IDS` yet: the
- * rules step adds the items and calls these from `drawItem`. The art is as the owner approved it at
- * gate G4: the smelter is the brick kiln, the crafters are one body with a gantry per tier.
+ * base at the origin, 24 px wide at scale 1, like `drawItem`, which calls these for the new items of
+ * `ITEM_IDS`. The art is as the owner approved it at gate G4: the smelter is the brick kiln, the
+ * crafters are one body with a gantry per tier.
  */
 import {
   type Ctx,

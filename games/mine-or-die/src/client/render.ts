@@ -13,6 +13,19 @@
 import { ARM_FRAMES, armCycle, armFrame, armHand, armLoop } from "../art/arm";
 import { beltPoint, CHEST_TOP } from "../art/factory";
 import { POSE_FRAMES, POSE_IDLE, swingPose, walkPose } from "../art/figure";
+import {
+  beaconFoot,
+  CRAFTER_HEIGHT,
+  CRAFTER_TOP,
+  type CrafterTier,
+  chimneyTop,
+  GANTRY_SWEEP,
+  GANTRY_XS,
+  gantryAt,
+  SMELTER_HEIGHT,
+  SMELTER_TOP,
+  SMOKE_FRAMES,
+} from "../art/machines";
 import { ITEM_Z, insideItems, insideSpot, splitterLayout } from "../art/pieces";
 import { BELT_FRAMES, type Sprite, type Sprites } from "../art/sprites";
 import { GROUND_BACK } from "../art/terrain";
@@ -20,8 +33,9 @@ import { GROUND } from "../gen";
 import type { ItemId } from "../items";
 import { KINDS, lanesOf, tilesOf } from "../kinds";
 import { labels as labelsOf } from "../labels";
+import { machineStatus } from "../machine";
 import { BELT_TICKS_PER_TILE, TUNING, WORLD } from "../tuning";
-import type { BuildingKind, Rot } from "../types";
+import type { Building, BuildingKind, MachineStatus, Rot } from "../types";
 import { locate, type WorldView } from "../world";
 import type { Caret } from "./carets";
 import { CACHE_ZOOM, CHUNK, createChunkCache } from "./chunkcache";
@@ -86,6 +100,39 @@ export const NO_EXTRAS: Extras = { pictures: NO_PICTURES, ghosts: [], colourOf: 
 const NO_CLOCK = { tick: 0, rate: 1 };
 /** How high an arm stands at most, px: its labels sit above this. */
 const ARM_TOP = 58;
+
+/** The tier (1 to 3) of a crafter kind. */
+export const tierOf = (kind: BuildingKind): CrafterTier => Number(kind.slice(-1)) as CrafterTier;
+
+/**
+ * A machine's status for its picture and labels: what the chunk stream last said (`pictures.machines`,
+ * filled once the page gets `mc`), else the world's own record, else "no recipe". The one place the
+ * renderer reads it.
+ */
+export function machineLook(world: WorldView, b: Building, pictures: Pictures): MachineStatus {
+  const { key, index } = locate(b.x, b.y);
+  const said = pictures.machines?.get(pictureKey(key, index));
+  if (said) return said;
+  const rec = world.chunks[key]?.machine?.[index];
+  return rec ? machineStatus(b, rec) : "norecipe";
+}
+
+/** Ticks of the smoke loop, and how many a gantry takes to slide there and back. */
+const SMOKE_LOOP_TICKS = 48;
+const GANTRY_LOOP_TICKS = 60;
+
+/**
+ * How far a machine's sprites reach from its north corner, px at zoom 1: to each side, up and down
+ * (the shadow, the smoke and the gantries included). For culling; `render.test.ts` holds them to the art.
+ */
+export const SMELTER_REACH = { side: 115, up: SMELTER_HEIGHT, down: 100 };
+export const CRAFTER_REACH = { side: 110, up: CRAFTER_HEIGHT + 4, down: 100 };
+/** The most tiles a machine's origin can lie from a tile whose picture it still reaches: the box of buildings read grows by it. */
+export const MACHINE_TILES = 6;
+
+/** The height over the ground of a machine's lowest label: over its chimney and over its gantries. */
+const SMELTER_LABEL = SMELTER_TOP + 40;
+const CRAFTER_LABEL = CRAFTER_TOP + 36;
 
 /** A belt's surface moves one tile in this many ms: as fast as it carries items and players (d159). */
 const BELT_LOOP_MS = 1000 / TUNING.beltTilesPerSec;
@@ -329,7 +376,11 @@ function drawGhost(
           ? [sprites.beltBase(g.rot, g.from), sprites.beltTop(g.rot, g.from, frame)]
           : g.kind === "splitter"
             ? []
-            : [sprites.arm(g.rot, 0)];
+            : g.kind === "smelter"
+              ? [sprites.smelter(g.rot)]
+              : g.kind === "arm"
+                ? [sprites.arm(g.rot, 0)]
+                : [sprites.crafter(tierOf(g.kind), g.rot)];
   for (const s of parts) if (s) putSprite(c, s, a.x, a.y, view.zoom);
   if (g.kind === "splitter") {
     // Both bays, each on its own tile, the one behind first.
@@ -652,10 +703,11 @@ export function createRenderer(
       ? buildingsIn(world, region.x0, region.y0, region.x1, region.y1)
       : buildingsIn(
           world,
-          Math.floor(cull.fx0) - 2,
-          Math.floor(cull.fy0) - 2,
-          Math.ceil(cull.fx1) + 1,
-          Math.ceil(cull.fy1) + 1,
+          // A machine's picture reaches far from its corner (`MACHINE_TILES`): read buildings that far out.
+          Math.floor(cull.fx0) - MACHINE_TILES,
+          Math.floor(cull.fy0) - MACHINE_TILES,
+          Math.ceil(cull.fx1) + 2,
+          Math.ceil(cull.fy1) + 2,
         );
     const covered = new Set<number>();
     for (const b of buildings) {
@@ -879,6 +931,79 @@ export function createRenderer(
         }
         continue;
       }
+      const works = KINDS[b.kind].works;
+      if (works) {
+        const crafter = works.makes === "crafter";
+        const reach = crafter ? CRAFTER_REACH : SMELTER_REACH;
+        if (
+          ax < -reach.side * z ||
+          ax > view.w + reach.side * z ||
+          ay < -reach.down * z ||
+          ay > view.h + reach.up * z
+        ) {
+          continue;
+        }
+        const status = machineLook(world, b, extras.pictures);
+        const working = status === "working";
+        // The loops run on the world clock, which outside a running day has rate 0: they stand still.
+        const phase = clock.tick * clock.rate + ((b.x * 7 + b.y * 3) % 30);
+        const ground = (s: Sprite | null): void => {
+          if (!s) return;
+          if (c) put(c, s, ax, ay, z);
+          // Whatever stands under the shadow or the glow is drawn over it.
+          if (cached) nearSprite(s, ax, ay, z, Number.NEGATIVE_INFINITY, true);
+        };
+        const here = (s: Sprite | null, kd: number, pri: number, x: number, y: number, h = 0) => {
+          if (!s) return;
+          const p = toScreen(view, b.x + x, b.y + y, h);
+          add("item", kd, pri, b.x, s, p, z, false, b.x, b.y);
+          if (cached) nearSprite(s, p.x, p.y, z, kd, false);
+        };
+        if (!crafter) {
+          const k = b.x + b.y + 2;
+          ground(sprites.smelterShadow(b.rot));
+          if (working) ground(sprites.smelterGlow());
+          add("machine", k, 1, b.x, sprites.smelter(b.rot), at, z, true, b.x, b.y);
+          if (working) {
+            add("item", k, 2, b.x, sprites.smelterFire(b.rot), at, z, false, b.x, b.y);
+            const top = chimneyTop(b.rot);
+            const frame = Math.floor(phase / (SMOKE_LOOP_TICKS / SMOKE_FRAMES)) % SMOKE_FRAMES;
+            here(sprites.smoke(frame), k + 0.01, 3, top.dx, top.dy, top.z);
+          }
+        } else {
+          const k = b.x + b.y + 3;
+          const tier = tierOf(b.kind);
+          ground(sprites.crafterShadow());
+          add("machine", k, 1, b.x, sprites.crafter(tier, b.rot), at, z, true, b.x, b.y);
+          if (working) {
+            add("item", k, 2, b.x, sprites.crafterWindow(b.rot), at, z, false, b.x, b.y);
+          }
+          // The gantries slide together along the roof while it works; the far one is drawn first.
+          const slide = working
+            ? GANTRY_SWEEP * Math.sin((phase / GANTRY_LOOP_TICKS) * 2 * Math.PI)
+            : 0;
+          const gantries = GANTRY_XS[tier]
+            .map((x) => gantryAt(b.rot, x + slide))
+            .sort((p, q) => p.dx + p.dy - (q.dx + q.dy));
+          for (let i = 0; i < gantries.length; i++) {
+            const g = gantries[i] as (typeof gantries)[number];
+            here(sprites.gantry(b.rot, working), k, 3 + i, g.dx, g.dy, g.z);
+          }
+          const lamp = beaconFoot(b.rot);
+          here(sprites.beacon(working), k, 9, lamp.dx, lamp.dy, lamp.z);
+        }
+        const size = KINDS[b.kind].size;
+        const text = labelsOf(world, b, { machine: status });
+        if (text.length > 0) {
+          stacks.push({
+            x: b.x + size / 2,
+            y: b.y + size / 2,
+            lift: crafter ? CRAFTER_LABEL : SMELTER_LABEL,
+            labels: text,
+          });
+        }
+        continue;
+      }
       if (at.x < -90 * z || at.x > view.w + 90 * z || at.y < -90 * z || at.y > view.h + 140 * z) {
         continue;
       }
@@ -1069,6 +1194,7 @@ export function createRenderer(
           kind !== "chest" &&
           kind !== "arm" &&
           kind !== "splitter" &&
+          kind !== "machine" &&
           kind !== "pit"
         ) {
           continue;
