@@ -77,6 +77,8 @@ export interface Stats {
   calls: number;
   triangles: number;
   things: number;
+  /** Patches of small things that are still to be worked out. */
+  waiting: number;
 }
 
 const GROUND_FIELDS: Field[] = [
@@ -148,7 +150,7 @@ function boundsOf(points: Float32Array, margin: number): Bounds {
 export class CityView {
   camera: Camera = { x: 0, y: 0, height: 12_000 };
   look: Settings = defaults();
-  stats: Stats = { calls: 0, triangles: 0, things: 0 };
+  stats: Stats = { calls: 0, triangles: 0, things: 0, waiting: 0 };
   labels: Label[] = [];
   bounds: Bounds = { x0: -4000, y0: -4000, x1: 4000, y1: 4000 };
 
@@ -317,6 +319,17 @@ export class CityView {
     }
   }
 
+  /** A finished city in one go. */
+  addCity(city: City) {
+    const { islands, bridges, widths, pavement } = city;
+    this.add({ type: "coast", coasts: islands, bridges, widths, pavement });
+    for (const island of islands) {
+      this.add({ type: "ground", ground: island });
+      this.add({ type: "built", built: island });
+    }
+    this.add({ type: "done", city });
+  }
+
   /** The whole map fits on the screen. */
   showAll() {
     const { x0, y0, x1, y1 } = this.bounds;
@@ -366,7 +379,7 @@ export class CityView {
     if (gl.isContextLost() || this.canvas.clientHeight === 0) return;
     this.resize();
     this.frame++;
-    this.stats = { calls: 0, triangles: 0, things: 0 };
+    this.stats = { calls: 0, triangles: 0, things: 0, waiting: 0 };
     const on = (name: string) => look[name] === true;
     const share = (name: string) => numberOf(look, name) / 100;
     const wide = this.width / this.height;
@@ -563,7 +576,7 @@ export class CityView {
       if (t) {
         t.used = this.frame;
         out.push(t);
-      }
+      } else this.stats.waiting++;
     }
     if (this.things.size > Math.max(KEEP_PATCHES, wanted.length * 2)) {
       for (const [key, t] of this.things) {

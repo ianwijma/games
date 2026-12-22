@@ -1,0 +1,150 @@
+/**
+ * Finds places on a map by what they are, so a picture can be made again without knowing where it
+ * was: "street:downtown", "park:forest", "bridge". Every place has the height of someone looking.
+ */
+import {
+  BUILDING,
+  BUILDING_STRIDE,
+  type City,
+  PARK,
+  PATH,
+  ROAD,
+  SHORE,
+  SPOT,
+  SPOT_STRIDE,
+  ZONES,
+} from "../src/map/index";
+import { polyAt } from "../src/map/lots";
+import { hash } from "../src/map/num";
+import { area, centroid, holds } from "../src/map/poly";
+
+export interface Place {
+  /** As you would ask for it: "alley:poor-side". */
+  kind: string;
+  x: number;
+  y: number;
+  /** Set when the place itself decides how much you want to see, like a whole park. */
+  height?: number;
+}
+
+const nameOf = (list: Record<string, number>, value: number): string =>
+  Object.keys(list).find((k) => list[k] === value) ?? String(value);
+
+/** Every place on the map that has a name. */
+export function allPlaces(city: City): Place[] {
+  const out: Place[] = [];
+  for (const island of city.islands) {
+    out.push({ kind: "island", x: island.x, y: island.y, height: 1800 });
+    const blocks = Array.from({ length: island.blocks.kind.length }, (_, b) =>
+      polyAt(island.blocks, b),
+    );
+    const zoneAt = (x: number, y: number) => {
+      const b = blocks.findIndex((p) => holds(p, x, y));
+      return b < 0 ? "nowhere" : ZONES[island.blocks.kind[b] as number];
+    };
+
+    blocks.forEach((p, b) => {
+      const zone = ZONES[island.blocks.kind[b] as number];
+      p.x.forEach((x, i) => {
+        const j = (i + 1) % p.x.length;
+        const y = p.y[i] as number;
+        const dx = (p.x[j] as number) - x;
+        const dy = (p.y[j] as number) - y;
+        const len = Math.hypot(dx, dy);
+        const tag = p.tag[i] as number;
+        if (len < 45 || tag === ROAD.none) return;
+        const off = (city.widths[tag] as number) / 2;
+        const road = nameOf(ROAD, tag);
+        const at = { x: x + dx / 2 + (dy / len) * off, y: y + dy / 2 - (dx / len) * off };
+        out.push({ kind: `street:${zone}`, ...at }, { kind: `road:${road}`, ...at });
+        out.push({ kind: `corner:${zone}`, x, y });
+      });
+    });
+
+    for (let i = 0; i < island.paths.kind.length; i++) {
+      if (island.paths.kind[i] !== PATH.alley) continue;
+      const [x, y] = centroid(polyAt(island.paths, i));
+      out.push({ kind: `alley:${zoneAt(x, y)}`, x, y });
+    }
+    for (let l = 0; l < island.lots.kind.length; l++) {
+      const p = polyAt(island.lots, l);
+      const [x, y] = centroid(p);
+      const park = island.lotPark[l] as number;
+      const wide = Math.max(...p.y) - Math.min(...p.y);
+      if (park !== PARK.none) {
+        const small = area(p) < 9000 ? "small-" : "";
+        out.push({ kind: `park:${small}${nameOf(PARK, park)}`, x, y, height: wide * 1.1 });
+      } else if ((island.lotBuilding[l] as number) < 0) {
+        out.push({ kind: `empty:${ZONES[island.lots.kind[l] as number]}`, x, y });
+      }
+    }
+    for (let b = 0; b < island.buildingKind.length; b++) {
+      const at = (k: number) => island.buildings[b * BUILDING_STRIDE + k] as number;
+      const front = at(BUILDING.depth) / 2 + 3;
+      out.push({
+        kind: `building:${ZONES[island.buildingKind[b] as number]}`,
+        x: at(BUILDING.x) + at(BUILDING.uy) * front,
+        y: at(BUILDING.y) - at(BUILDING.ux) * front,
+      });
+    }
+    for (let s = 0; s < island.spotKind.length; s++) {
+      out.push({
+        kind: `spot:${nameOf(SPOT, island.spotKind[s] as number)}`,
+        x: island.spots[s * SPOT_STRIDE] as number,
+        y: island.spots[s * SPOT_STRIDE + 1] as number,
+      });
+    }
+    for (let i = 0; i < island.shoreKind.length; i += 3) {
+      const at = (a: Float32Array, k: number) => a[i * 2 + k] as number;
+      out.push({
+        kind: `coast:${nameOf(SHORE, island.shoreKind[i] as number)}`,
+        x: (at(island.shore, 0) + at(island.city, 0)) / 2,
+        y: (at(island.shore, 1) + at(island.city, 1)) / 2,
+      });
+    }
+  }
+  for (const { line } of city.bridges) {
+    const n = line.length / 3;
+    const at = (i: number) => ({ x: line[i * 3] as number, y: line[i * 3 + 1] as number });
+    out.push(
+      { kind: "bridge:middle", ...at(Math.floor(n / 2)) },
+      { kind: "bridge:end", ...at(0) },
+      { kind: "bridge:end", ...at(n - 1) },
+    );
+  }
+  return out;
+}
+
+/** All places of one kind in a fixed random order. "street" finds them in every zone. */
+export function placesLike(places: Place[], wanted: string): Place[] {
+  const mix = (i: number) => hash(i, 91, 7, 3);
+  return places
+    .filter((p) => p.kind === wanted || p.kind.startsWith(`${wanted}:`))
+    .map((p, i) => ({ p, i }))
+    .sort((a, b) => mix(a.i) - mix(b.i))
+    .map(({ p }) => p);
+}
+
+/** What a tour shows: every sort of place a player comes across. */
+export const TOUR = [
+  ...ZONES.filter((z) => z !== "parks").map((z) => `street:${z}`),
+  "alley:downtown",
+  "alley:poor-side",
+  "alley:waterfront",
+  "spot:fire",
+  "spot:hatch",
+  "park:sports",
+  "park:walking",
+  "park:forest",
+  "coast:sand",
+  "coast:quay",
+  "coast:grass",
+  "bridge:middle",
+  "bridge:end",
+  "road:highway",
+  "road:boulevard",
+  "corner:downtown",
+  "corner:suburbs",
+  "empty:poor-side",
+  "building:industry",
+];
