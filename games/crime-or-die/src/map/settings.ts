@@ -196,6 +196,22 @@ export const MAP_SETTINGS: Setting[] = [
   }),
   num("Islands", "bridges-per-link", "Bridges to each island", 2, [0, 5], [0, 16], 1),
   num("Islands", "bridge-width", "Bridge width", 24, [8, 60], [4, 300], 1, { unit: "m" }),
+  {
+    kind: "choice",
+    group: "Islands",
+    name: "bridge-design",
+    label: "Bridge design",
+    value: "mixed",
+    options: [
+      { value: "mixed", label: "A different one each time" },
+      { value: "suspension", label: "Suspension bridge" },
+      { value: "cable-stayed", label: "Cable-stayed bridge" },
+      { value: "arch", label: "Arch bridge" },
+      { value: "truss", label: "Steel truss bridge" },
+      { value: "lift", label: "Lift bridge" },
+      { value: "causeway", label: "Low causeway" },
+    ],
+  },
 
   num("Coast", "coast-stretch", "Stretched", 25, [0, 60], [0, 85], 1, { unit: "%" }),
   num("Coast", "coast-lobes", "Bulges", 4, [2, 9], [2, 60], 1),
@@ -204,6 +220,12 @@ export const MAP_SETTINGS: Setting[] = [
   num("Coast", "harbour-depth", "Harbour bay, how deep", 22, [0, 50], [0, 80], 1, { unit: "%" }),
   num("Coast", "harbour-width", "Harbour bay, how wide", 16, [4, 60], [1, 180], 1, { unit: "°" }),
   num("Coast", "beach-width", "Beach and quay", 90, [10, 300], [0, 3000], 5, { unit: "m" }),
+  num("Coast", "beach-life", "Towels and parasols", 100, [0, 300], [0, 3000], 5, { unit: "%" }),
+  num("Coast", "harbour-life", "Containers and cranes", 100, [0, 160], [0, 1000], 5, {
+    unit: "%",
+  }),
+  num("Coast", "piers", "Piers on each island", 1, [0, 4], [0, 60], 1),
+  num("Coast", "marinas", "Marinas on each island", 1, [0, 4], [0, 60], 1),
 
   {
     kind: "choice",
@@ -271,6 +293,17 @@ export const MAP_SETTINGS: Setting[] = [
     },
   ),
   num("Buildings", "skyline", "Tallest in the middle", 75, [0, 100], [0, 100], 1, { unit: "%" }),
+  num("Buildings", "building-variety", "Different designs", 100, [0, 100], [0, 100], 1, {
+    unit: "%",
+    hint: "At 0% every zone has one design",
+  }),
+  num("Buildings", "yard-things", "Lots with something on them", 92, [0, 100], [0, 100], 1, {
+    unit: "%",
+    hint: "Fences, drives, pools, car parks, building sites",
+  }),
+  num("Buildings", "alley-rubbish", "Rubbish in alleys", 100, [0, 300], [0, 1000], 5, {
+    unit: "%",
+  }),
 
   ...ZONES.flatMap(zoneSettings),
 
@@ -281,6 +314,12 @@ export const MAP_SETTINGS: Setting[] = [
   many("street-trees", "Street trees", 25_000, 300_000),
   many("parked-cars", "Parked cars", 30_000, 300_000),
   many("people", "People", 25_000, 300_000),
+  many("bus-stops", "Bus stops", 1_200, 40_000),
+  many("planters", "Planters", 5_000, 100_000),
+  many("trash-bags", "Rubbish bags", 9_000, 200_000),
+  many("phone-booths", "Phone booths", 1_200, 40_000),
+  many("manholes", "Manholes", 12_000, 200_000),
+  many("mailboxes", "Mailboxes", 8_000, 100_000),
   many("park-trees", "Trees in parks and countryside", 70_000, 500_000, "Green"),
   many("park-bushes", "Bushes in parks and countryside", 40_000, 500_000, "Green"),
   many("garden-trees", "Trees in gardens", 25_000, 300_000, "Green"),

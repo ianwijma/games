@@ -1,0 +1,151 @@
+/** Looks for things that make no sense on a map: the mistakes a player would stumble over. */
+import {
+  BUILDING,
+  BUILDING_STRIDE,
+  type City,
+  type Island,
+  PARK,
+  PATH,
+  SPOT,
+  SPOT_STRIDE,
+  ZONES,
+} from "../src/map/index";
+import { polyAt } from "../src/map/lots";
+import { area, holds, type Poly } from "../src/map/poly";
+
+export interface Finding {
+  what: string;
+  count: number;
+  /** One place where you can go and look. */
+  x: number;
+  y: number;
+}
+
+/** A coarse grid, so "what is near this point" does not walk over the whole island. */
+class Near<T> {
+  private readonly cells = new Map<string, T[]>();
+  constructor(private readonly size: number) {}
+  add(x0: number, y0: number, x1: number, y1: number, item: T) {
+    for (let i = Math.floor(x0 / this.size); i <= Math.floor(x1 / this.size); i++) {
+      for (let j = Math.floor(y0 / this.size); j <= Math.floor(y1 / this.size); j++) {
+        const key = `${i},${j}`;
+        const list = this.cells.get(key);
+        if (list) list.push(item);
+        else this.cells.set(key, [item]);
+      }
+    }
+  }
+  at(x: number, y: number): T[] {
+    return this.cells.get(`${Math.floor(x / this.size)},${Math.floor(y / this.size)}`) ?? [];
+  }
+}
+
+const boxOf = (p: Poly): [number, number, number, number] => [
+  Math.min(...p.x),
+  Math.min(...p.y),
+  Math.max(...p.x),
+  Math.max(...p.y),
+];
+
+export function inspect(city: City): Finding[] {
+  const found = new Map<string, Finding>();
+  const note = (what: string, x: number, y: number) => {
+    const f = found.get(what);
+    if (f) f.count++;
+    else found.set(what, { what, count: 1, x: Math.round(x), y: Math.round(y) });
+  };
+  for (const island of city.islands) check(island, note);
+  return [...found.values()].sort((a, b) => b.count - a.count);
+}
+
+function check(island: Island, note: (what: string, x: number, y: number) => void) {
+  const blocks = new Near<Poly>(200);
+  for (let b = 0; b < island.blocks.kind.length; b++) {
+    const p = polyAt(island.blocks, b);
+    blocks.add(...boxOf(p), p);
+  }
+  const buildings = new Near<number>(100);
+  const at = (b: number, k: number) => island.buildings[b * BUILDING_STRIDE + k] as number;
+  /** Inside the walls of building b, at least `deep` metres. */
+  const within = (b: number, x: number, y: number, deep: number) => {
+    const dx = x - at(b, BUILDING.x);
+    const dy = y - at(b, BUILDING.y);
+    const u = Math.abs(dx * at(b, BUILDING.ux) + dy * at(b, BUILDING.uy));
+    const v = Math.abs(dy * at(b, BUILDING.ux) - dx * at(b, BUILDING.uy));
+    return u < at(b, BUILDING.width) / 2 - deep && v < at(b, BUILDING.depth) / 2 - deep;
+  };
+  for (let b = 0; b < island.buildingKind.length; b++) {
+    const [x, y] = [at(b, BUILDING.x), at(b, BUILDING.y)];
+    const r = Math.hypot(at(b, BUILDING.width), at(b, BUILDING.depth)) / 2;
+    buildings.add(x - r, y - r, x + r, y + r, b);
+  }
+  const names = Object.keys(SPOT);
+  for (let b = 0; b < island.buildingKind.length; b++) {
+    const [w, d] = [at(b, BUILDING.width) / 2, at(b, BUILDING.depth) / 2];
+    const [ux, uy] = [at(b, BUILDING.ux), at(b, BUILDING.uy)];
+    const zone = ZONES[island.buildingZone[b] as number];
+    const [x, y] = [at(b, BUILDING.x), at(b, BUILDING.y)];
+    for (const [s, t] of [
+      [-1, -1],
+      [1, -1],
+      [1, 1],
+      [-1, 1],
+    ] as const) {
+      // Just inside the corner: a wall that stands exactly on the kerb is fine.
+      const px = x + s * (w - 0.7) * ux - t * (d - 0.7) * uy;
+      const py = y + s * (w - 0.7) * uy + t * (d - 0.7) * ux;
+      if (buildings.at(px, py).some((o) => o !== b && within(o, px, py, 0.5))) {
+        note(`${zone}: buildings overlap`, px, py);
+        break;
+      }
+      if (!blocks.at(px, py).some((p) => holds(p, px, py))) {
+        note(`${zone}: a building stands on a road`, px, py);
+        break;
+      }
+    }
+  }
+  const water = new Near<Poly>(100);
+  for (let i = 0; i < island.paths.kind.length; i++) {
+    if (island.paths.kind[i] !== PATH.water) continue;
+    const p = polyAt(island.paths, i);
+    water.add(...boxOf(p), p);
+  }
+  // Blocks and the roads between them. Outside it are the coast and the sea.
+  const city: Poly = { x: [], y: [], tag: [] };
+  for (let i = 0; i < island.city.length; i += 2) {
+    city.x.push(island.city[i] as number);
+    city.y.push(island.city[i + 1] as number);
+    city.tag.push(0);
+  }
+  for (let s = 0; s < island.spotKind.length; s++) {
+    const x = island.spots[s * SPOT_STRIDE] as number;
+    const y = island.spots[s * SPOT_STRIDE + 1] as number;
+    const name = names.find((n) => SPOT[n as keyof typeof SPOT] === island.spotKind[s]);
+    if (buildings.at(x, y).some((b) => within(b, x, y, 0.4)))
+      note(`${name} inside a building`, x, y);
+    if (water.at(x, y).some((p) => holds(p, x, y))) note(`${name} in a pond or a pool`, x, y);
+    if (!blocks.at(x, y).some((p) => holds(p, x, y)) && holds(city, x, y)) {
+      note(`${name} on a road`, x, y);
+    }
+  }
+  const zones = new Map<string, { lots: number; empty: number; x: number; y: number }>();
+  for (let l = 0; l < island.lots.kind.length; l++) {
+    if (island.lotPark[l] !== PARK.none) continue;
+    const zone = ZONES[island.lots.kind[l] as number] as string;
+    const p = polyAt(island.lots, l);
+    const z = zones.get(zone) ?? { lots: 0, empty: 0, x: 0, y: 0 };
+    z.lots += area(p);
+    if ((island.lotBuilding[l] as number) < 0) {
+      z.empty += area(p);
+      z.x = p.x[0] as number;
+      z.y = p.y[0] as number;
+    }
+    zones.set(zone, z);
+  }
+  for (const [zone, z] of zones) {
+    const share = z.empty / z.lots;
+    if (zone !== "countryside" && share > 0.2) {
+      note(`${zone}: ${Math.round(share * 20) * 5}% of the lots are empty on an island`, z.x, z.y);
+    }
+  }
+}

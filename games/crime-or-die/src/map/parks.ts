@@ -133,11 +133,14 @@ function walking(
   if (big && !urban) {
     const [ax, ay] = gates[0] as Point;
     const [bx, by] = gates[1] as Point;
-    const x = cx + ((ax + bx) / 2 - cx) * 0.62;
-    const y = cy + ((ay + by) / 2 - cy) * 0.62;
-    const r = clamp(Math.sqrt(size) * 0.1, 10, 34);
-    if (circle(x, y, r + 6, 8).every(([px, py]) => holds(land, px, py))) {
+    // Between two paths, with the plaza in the middle left dry.
+    const x = cx + ((ax + bx) / 2 - cx) * 0.72;
+    const y = cy + ((ay + by) / 2 - cy) * 0.72;
+    const room = Math.sqrt((x - cx) * (x - cx) + (y - cy) * (y - cy)) - plaza - 3;
+    const r = Math.min(34, Math.sqrt(size) * 0.1, room / 1.15);
+    if (r >= 8 && circle(x, y, r + 6, 8).every(([px, py]) => holds(land, px, py))) {
       out.path(blob(x, y, r, rng), PATH.water);
+      out.pond = [x, y, r * 1.1];
     }
   }
 
@@ -187,7 +190,8 @@ function walking(
       const [bx, by] = at(-u * 0.48, -v * 0.48);
       out.spot(SPOT.bench, bx, by, box.ux * -b - box.uy * a, box.uy * -b + box.ux * a);
     }
-  } else out.spot(big ? SPOT.fountain : SPOT.tree, cx, cy);
+  } else out.spot(big && !out.pond ? SPOT.fountain : big ? SPOT.statue : SPOT.tree, cx, cy);
+  out.pond = null;
   fence(out, land, gates, 5);
 }
 

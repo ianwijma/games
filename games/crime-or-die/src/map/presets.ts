@@ -1,17 +1,39 @@
 /** Ready-made settings. Only what differs from the defaults. */
-import type { Settings } from "./settings";
+import { MAP_SETTINGS, type Settings } from "./settings";
 
 export interface Preset {
   name: string;
   settings: Settings;
 }
 
+/**
+ * Street things are counted over the whole map, so a smaller map needs fewer of them to look as full
+ * as the first preset. Each number is a part of the normal amount.
+ */
+function crowd(streets: number, gardens: number, parks: number): Settings {
+  const out: Settings = {};
+  for (const s of MAP_SETTINGS) {
+    if (s.kind !== "number" || !s.curve) continue;
+    const part = s.name.startsWith("garden-")
+      ? gardens
+      : s.name.startsWith("park-")
+        ? parks
+        : streets;
+    out[s.name] = Math.round((s.value * part) / 50) * 50;
+  }
+  return out;
+}
+
 export const PRESETS: Preset[] = [
   { name: "Dusk City", settings: {} },
-  { name: "One island", settings: { "island-count": 1, seed: "solo-1" } },
+  {
+    name: "One island",
+    settings: { ...crowd(0.5, 0.45, 0.9), "island-count": 1, seed: "solo-1" },
+  },
   {
     name: "Old town",
     settings: {
+      ...crowd(0.23, 0.05, 0.18),
       seed: "old-town",
       "island-count": 1,
       "hub-size": 3,
@@ -29,6 +51,7 @@ export const PRESETS: Preset[] = [
   {
     name: "Tower jungle",
     settings: {
+      ...crowd(0.33, 0.03, 0.4),
       seed: "towers",
       "island-count": 1,
       "hub-size": 4,
@@ -41,6 +64,7 @@ export const PRESETS: Preset[] = [
   {
     name: "Garden suburbs",
     settings: {
+      ...crowd(0.77, 2, 1.1),
       seed: "lawns",
       "island-count": 2,
       "downtown-share": 2,
@@ -48,12 +72,12 @@ export const PRESETS: Preset[] = [
       "industry-share": 4,
       "parks-share": 14,
       "road-bend": 220,
-      "garden-trees": 120000,
     },
   },
   {
     name: "Strict grid",
     settings: {
+      ...crowd(0.57, 0.6, 0.87),
       seed: "grid",
       "island-count": 1,
       "main-road-plan": "cross",
@@ -65,6 +89,7 @@ export const PRESETS: Preset[] = [
   {
     name: "Twelve islands",
     settings: {
+      ...crowd(0.88, 0.47, 1.8),
       seed: "archipelago",
       "island-count": 12,
       "hub-size": 4,

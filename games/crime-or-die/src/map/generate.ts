@@ -1,11 +1,19 @@
 /** The map maker: settings in, city out. The same settings always give exactly the same city. */
-import { layIslands, makeWarp, type Plan } from "./islands";
+import { layIslands, makeWarp } from "./islands";
 import { buildLots } from "./lots";
 import { hash, hashText } from "./num";
 import { numberOf, type Settings } from "./settings";
 import { layStreets } from "./streets";
 import { THINGS } from "./things";
-import type { City, Coast, Island, Step, Widths } from "./types";
+import {
+  BRIDGES,
+  type Bridge,
+  type City,
+  type Coast,
+  type Island,
+  type Step,
+  type Widths,
+} from "./types";
 
 /** Each step gets its own seed, so a reroll of one leaves the dice of the others alone. */
 function seedOf(settings: Settings, step: string): number {
@@ -20,7 +28,7 @@ function seedOf(settings: Settings, step: string): number {
 const LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
 /** A short code over every number of the map. */
-function codeOf(islands: Island[]): string {
+function codeOf(islands: Island[], bridges: Bridge[]): string {
   let h = 0x811c9dc5;
   const eat = (a: Float32Array | Uint32Array | Uint8Array | Int32Array) => {
     const bytes = new Uint8Array(a.buffer, a.byteOffset, a.byteLength);
@@ -30,6 +38,11 @@ function codeOf(islands: Island[]): string {
     for (const a of [i.shore, i.city, i.blocks.xy, i.blocks.tag, i.blocks.kind, i.lots.xy]) eat(a);
     for (const a of [i.lots.kind, i.lotBuilding, i.buildings, i.buildingKind]) eat(a);
     for (const a of [i.lotPark, i.paths.xy, i.paths.kind, i.fields, i.spots, i.spotKind]) eat(a);
+    eat(i.buildingZone);
+  }
+  for (const b of bridges) {
+    eat(b.line);
+    h = hash(h, BRIDGES.indexOf(b.kind), b.road, 7);
   }
   h = hash(h, islands.length, 5, 5);
   let code = "";
@@ -61,9 +74,10 @@ export function* generate(settings: Settings): Generator<Step, City> {
   for (const plan of plans) {
     const ground = layStreets(settings, plan, seeds, warp, widths);
     yield { type: "ground", ground };
-    const built = buildLots(settings, plan as Plan, ground.blocks, buildingSeed, pavement);
+    const coast = coasts[plan.index] as Coast;
+    const built = buildLots(settings, plan, coast, bridges, ground.blocks, buildingSeed, pavement);
     yield { type: "built", built };
-    islands.push({ ...(coasts[plan.index] as Coast), ...ground, ...built });
+    islands.push({ ...coast, ...ground, ...built });
   }
   const city: City = {
     islands,
@@ -72,7 +86,7 @@ export function* generate(settings: Settings): Generator<Step, City> {
     pavement,
     thingSeed: seedOf(settings, "things"),
     thingCounts: THINGS.map((t) => Math.round(numberOf(settings, t.setting))),
-    code: codeOf(islands),
+    code: codeOf(islands, bridges),
   };
   yield { type: "done", city };
   return city;

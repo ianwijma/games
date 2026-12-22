@@ -1,7 +1,15 @@
 /** Step 1 and 2: which islands there are, where they lie, their coast and the bridges. */
 import { atan2, clamp, cos, noise, Rng, ringNoise, sin, TAU, turn } from "./num";
 import { numberOf, type Settings } from "./settings";
-import { type Bridge, type Coast, ROAD, SHORE, type Widths } from "./types";
+import {
+  BRIDGES,
+  type Bridge,
+  type BridgeKind,
+  type Coast,
+  ROAD,
+  SHORE,
+  type Widths,
+} from "./types";
 
 /** Directions in which the coast is measured, evenly round the island. */
 const RAYS = 720;
@@ -304,12 +312,36 @@ export function layIslands(settings: Settings, seed: number, warp: Warp, widths:
   });
 
   const half = numberOf(settings, "bridge-width") / 2;
-  const bridges = crossings.map((c) => bridge(c, beach, half, warp, widths));
+  const wanted = BRIDGES.find((k) => k === settings["bridge-design"]);
+  const design = new Rng(seed, 14);
+  /** What the bridges before this one are, so neighbours differ. */
+  const used: BridgeKind[] = [];
+  const bridges = crossings.map((c): Bridge => {
+    const { line, span } = bridge(c, beach, half, warp, widths);
+    // The road decides what fits: a highway gets a big one, and nobody hangs a short gap on cables.
+    const fits = BRIDGES.filter((k) => {
+      const [road, least] = BRIDGE_FITS[k];
+      return road.includes(c.road) && span >= least && !used.slice(-2).includes(k);
+    });
+    const kind = wanted ?? fits[design.int(fits.length)] ?? "causeway";
+    used.push(kind);
+    return { kind, from: c.a.index, to: c.b.index, line, road: c.road };
+  });
   return { plans, coasts, bridges };
 }
 
+/** Per kind of bridge: the roads that use it, and the shortest gap in metres it makes sense for. */
+const BRIDGE_FITS: Record<BridgeKind, [number[], number]> = {
+  suspension: [[ROAD.highway], 500],
+  "cable-stayed": [[ROAD.highway], 350],
+  arch: [[ROAD.highway, ROAD.boulevard], 250],
+  truss: [[ROAD.highway, ROAD.boulevard], 100],
+  lift: [[ROAD.boulevard], 150],
+  causeway: [[ROAD.boulevard], 0],
+};
+
 /** A smooth line that leaves both islands straight on from the road that ends at the coast there. */
-function bridge(c: Crossing, beach: number, half: number, warp: Warp, widths: Widths): Bridge {
+function bridge(c: Crossing, beach: number, half: number, warp: Warp, widths: Widths) {
   const end = (plan: Plan, angle: number) => {
     const at = (r: number) => warp(plan.x + cos(angle) * r, plan.y + sin(angle) * r);
     const road = cityRadiusAt(plan, angle, beach);
@@ -340,5 +372,5 @@ function bridge(c: Crossing, beach: number, half: number, warp: Warp, widths: Wi
     );
   }
   line.push(b.x, b.y, roadHalf);
-  return { line: Float32Array.from(line), road: c.road };
+  return { line: Float32Array.from(line), span };
 }

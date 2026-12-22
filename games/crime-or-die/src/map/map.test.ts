@@ -1,4 +1,5 @@
 import { describe, expect, test, vi } from "vitest";
+import { DESIGNS, LANDMARK } from "./designs";
 import { makeCity } from "./generate";
 import { fromQuery, toQuery } from "./link";
 import { pavementOf, polyAt } from "./lots";
@@ -22,6 +23,7 @@ import {
   type Island,
   PARK,
   PATH,
+  SPORT,
   SPOT,
 } from "./types";
 
@@ -166,7 +168,7 @@ describe("the city", () => {
   test("the code of the default city does not change by accident", () => {
     // Also checked in Chromium, Firefox and WebKit. When this changes on purpose, raise
     // GENERATOR_VERSION in link.ts, so the page can warn about old links.
-    expect(makeCity(defaults()).code).toMatchInlineSnapshot(`"6KFKUS"`);
+    expect(makeCity(defaults()).code).toMatchInlineSnapshot(`"ZEYRMY"`);
   });
 
   test("every zone is there, close to its share", () => {
@@ -319,7 +321,12 @@ describe("the city", () => {
           number,
           number,
         ];
+        // Car parks, tennis and volleyball lie elsewhere.
+        if (sport > SPORT.basketball) continue;
         sports.add(sport);
+        // A street court lies on an open lot, not in a park.
+        const park = lands.some((p) => holds(p, x, y));
+        if (!park) continue;
         for (const [s, t] of [
           [-1, -1],
           [1, -1],
@@ -394,6 +401,75 @@ describe("the city", () => {
   });
 });
 
+describe("variety", () => {
+  test("no design fills a zone, and never three the same in a row", () => {
+    const city = makeCity(defaults());
+    ZONES.forEach((zone, z) => {
+      const kinds = city.islands.flatMap((i) =>
+        [...i.buildingKind].filter((_, b) => i.buildingZone[b] === z),
+      );
+      if (kinds.length < 60) return;
+      const count = new Map<number, number>();
+      for (const k of kinds) count.set(k, (count.get(k) ?? 0) + 1);
+      expect(Math.max(...count.values()) / kinds.length, zone).toBeLessThan(0.35);
+      expect(count.size, zone).toBeGreaterThan(3);
+    });
+    for (const { buildingKind: k, buildingZone: zone } of city.islands) {
+      for (let b = 2; b < k.length; b++) {
+        const same = k[b] === k[b - 1] && k[b] === k[b - 2] && zone[b] === zone[b - 2];
+        expect(same).toBe(false);
+      }
+    }
+  });
+
+  test("every design is used somewhere, and every island has one landmark", () => {
+    const city = makeCity(withSettings({ "island-count": 5 }));
+    const used = new Set(city.islands.flatMap((i) => [...i.buildingKind]));
+    DESIGNS.forEach((d, k) => {
+      expect(used.has(k), d.name).toBe(true);
+    });
+    for (const { buildingKind } of city.islands) {
+      expect(buildingKind.filter((k) => k === LANDMARK).length).toBe(1);
+    }
+  });
+
+  test("without variety a zone has one design", () => {
+    const city = makeCity({ ...small, "building-variety": 0 });
+    const kinds = new Map<number, Set<number>>();
+    for (const i of city.islands) {
+      i.buildingKind.forEach((k, b) => {
+        const zone = i.buildingZone[b] as number;
+        kinds.set(zone, (kinds.get(zone) ?? new Set()).add(k));
+      });
+    }
+    for (const set of kinds.values()) expect(set.size).toBe(1);
+  });
+
+  test("bridges next to each other differ, unless you ask for one design", () => {
+    const city = makeCity(withSettings({ "island-count": 7, "bridges-per-link": 3 }));
+    const kinds = city.bridges.map((b) => b.kind);
+    expect(new Set(kinds).size).toBeGreaterThan(3);
+    kinds.forEach((kind, i) => {
+      if (i > 0) expect(kind).not.toBe(kinds[i - 1]);
+    });
+    const arches = makeCity({ ...small, "bridge-design": "arch" });
+    expect(new Set(arches.bridges.map((b) => b.kind))).toEqual(new Set(["arch"]));
+  });
+
+  test("a beach has towels, a harbour has containers, and both can be bare", () => {
+    const count = (city: City, spot: number) =>
+      city.islands.reduce((n, i) => n + i.spotKind.filter((k) => k === spot).length, 0);
+    const busy = makeCity(small);
+    for (const spot of [SPOT.towel, SPOT.parasol, SPOT.container, SPOT.ship, SPOT.wheel]) {
+      expect(count(busy, spot)).toBeGreaterThan(0);
+    }
+    const bare = makeCity({ ...small, "beach-life": 0, "harbour-life": 0, piers: 0, marinas: 0 });
+    for (const spot of [SPOT.towel, SPOT.ship, SPOT.wheel, SPOT.boat]) {
+      expect(count(bare, spot)).toBe(0);
+    }
+  });
+});
+
 describe("street things", () => {
   test("the map holds as many as you ask for, cars on corners left out", () => {
     const city = makeCity({ ...small, "fire-hydrants": 20_000, "park-trees": 5_000 });
@@ -406,7 +482,8 @@ describe("street things", () => {
     });
     const of = (name: string) => count[THINGS.findIndex((t) => t.setting === name)];
     expect(of("fire-hydrants")).toBe(20_000);
-    expect(of("park-trees")).toBeGreaterThan(4_900);
+    // A few find no room between the paths, however often they try.
+    expect(of("park-trees")).toBeGreaterThan(4_600);
     expect(of("parked-cars")).toBeGreaterThan(20_000);
   });
 });
