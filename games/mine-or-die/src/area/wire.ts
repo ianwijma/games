@@ -7,11 +7,14 @@
  * - `ov` / `ovd` the overview (`overview/grid.ts`).
  * - `inv` an inventory: `{k, o?, who, s}`.
  * - `bl` the items on belts: `{k, t, c}` (`BeltPiece`).
+ * - `mc` an opened machine, to its opener only: `{k, id, x, y, s}`.
  */
 
 import type { GameSaves } from "@games/game";
 import { relayMessageBytes } from "@games/realtime";
 import type { Slot } from "../items";
+import type { RecipeId } from "../recipes";
+import type { MachineStatus } from "../types";
 
 export type Json = ReturnType<GameSaves<unknown>["toSave"]>;
 
@@ -31,6 +34,12 @@ export interface ChunkContent {
    * front with the item). The busy picture shows at once and is left only after `pictureHoldTicks`.
    */
   am: Record<string, [number, number]>;
+  /**
+   * A smelter or crafter: `[recipe index in RECIPE_LIST (-1 none), status]`, the status a number of
+   * `MACHINE_STATUS`. "Working" shows at once and is left only after `pictureHoldTicks` without an
+   * encode that saw it; the recipe shows at once, and a new recipe drops the hold.
+   */
+  mc: Record<string, [number, number]>;
   /** A chest that is full (every slot a full stack): `1`; absent otherwise. */
   cf: Record<string, 1>;
   /**
@@ -42,7 +51,16 @@ export interface ChunkContent {
   bl: string;
 }
 
-export const SECTIONS = ["tk", "tr", "b", "mn", "am", "cf", "sp"] as const;
+export const SECTIONS = ["tk", "tr", "b", "mn", "am", "mc", "cf", "sp"] as const;
+
+/** The statuses of a machine on the wire: the number in `mc` is the place in this list. */
+export const MACHINE_STATUS: readonly MachineStatus[] = [
+  "working",
+  "idle",
+  "full",
+  "nofuel",
+  "norecipe",
+];
 export type Section = (typeof SECTIONS)[number];
 
 /** A part of a chunk's content: changes to the sections (`set`, `del`) and, maybe, the new `bl`. */
@@ -124,6 +142,41 @@ export interface InventoryPiece {
   who: string;
   /** The slots, or null: the opened inventory is closed (out of reach). */
   s: Slot[] | null;
+}
+
+/** What the host streams about an opened machine: its slots, as counts. 0 for no fuel or no burning coal. */
+export interface MachineSlots {
+  /** The chosen recipe, or null. */
+  r: RecipeId | null;
+  /** Items in each input slot, one per input of the recipe. */
+  in: number[];
+  /** Coal in the fuel slot. */
+  f: number;
+  /** Ticks of work left in the burning coal. */
+  b: number;
+  /** Items in the output slot. */
+  out: number;
+  /** Ticks of progress of the craft in hand. */
+  t: number;
+  /** What the machine's picture shows. */
+  st: MachineStatus;
+}
+
+/** An opened machine, to its opener only. `s: null`: the host closed it (out of reach, or the building is gone). */
+export interface MachinePiece {
+  k: "mc";
+  /** The building's id and its origin tile. */
+  id: number;
+  x: number;
+  y: number;
+  s: MachineSlots | null;
+}
+
+/** The building a page wants open: its id and its origin tile. */
+export interface MachineWant {
+  id: number;
+  x: number;
+  y: number;
 }
 
 /** What a guest's cache tells the owner (`WorldCache.news`). */

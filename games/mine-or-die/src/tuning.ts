@@ -91,6 +91,22 @@ export const TUNING = {
   chunkMaxPieces: 8,
   /** The least ticks between two sends of another player's open inventory: at most 4 a second. */
   invMinTicks: 8,
+  // -- 3A: smelters and crafters ---------------------------------------------------------------
+  /** Stone furnace speed 1. */
+  smelterSpeed: 1,
+  /** Seconds one coal burns: 4 MJ at 90 kW, about 13.9 plates per coal. */
+  smelterSecondsPerCoal: 44.4,
+  /** Assembling machine 1, 2 and 3, for crafter tier I, II and III. */
+  crafterSpeed: [0.5, 0.75, 1.25],
+  /** An arm from a chest or a machine fills an input to this many crafts' worth, and no more. */
+  armFillFactor: 2,
+  /** ... and fuel to this many coal. */
+  armFuelMax: 5,
+  /** Random price mode: the factor of an item is a whole number of thousandths in this band. */
+  randomBandMin: 800,
+  randomBandMax: 1200,
+  /** Demand price mode: nights an item sold most takes to climb back to its normal value. */
+  demandNights: 3,
   /** Versions of a chunk's payload the owner keeps to build a diff from. */
   chunkHistory: 8,
   /** Chunk payloads the owner keeps encoded at once (more are dropped, oldest first). */
@@ -149,6 +165,9 @@ export const MONEY_MAX = Number.MAX_SAFE_INTEGER;
 /** The most minutes a day lasts. */
 export const DAY_MINUTES_MAX = 60;
 
+/** Ticks one coal burns in a smelter. */
+export const SMELTER_COAL_TICKS = ticksOf(TUNING.smelterSecondsPerCoal);
+
 /** Pit values, whole money on the x100 scale (recipes.md, d129, d148). No entry: worth 0 (d156). */
 export const PIT_VALUES = {
   "iron-ore": 100,
@@ -158,8 +177,32 @@ export const PIT_VALUES = {
   wood: 100,
   plank: 200,
   "iron-plate": 400,
+  "copper-plate": 400,
+  brick: 300,
   gear: 500,
+  wire: 1000,
+  crate: 1200,
+  motor: 4000,
+  "machine-kit": 12000,
 } as const;
+
+/** The step of each priced item: the "Step" column of recipes.md. A simple item is never worth more than a complex one. */
+export const PRICE_STEPS: Record<keyof typeof PIT_VALUES, 0 | 1 | 2 | 3> = {
+  "iron-ore": 0,
+  "copper-ore": 0,
+  coal: 0,
+  stone: 0,
+  wood: 0,
+  plank: 1,
+  "iron-plate": 1,
+  "copper-plate": 1,
+  brick: 1,
+  gear: 2,
+  wire: 2,
+  crate: 2,
+  motor: 3,
+  "machine-kit": 3,
+};
 
 export const WORLD = {
   /** The only size in step 1. */
@@ -212,12 +255,22 @@ export const WORLD = {
 
 /** Hand recipes (spec 1A table). Seconds are at hand crafting speed 1. */
 export const RECIPE_SECONDS = {
-  plank: 0.5,
   "iron-plate": 3.2,
+  "copper-plate": 3.2,
+  brick: 3.2,
+  plank: 0.5,
   gear: 0.5,
+  wire: 0.5,
+  crate: 0.5,
+  motor: 2,
+  "machine-kit": 10,
   belt: 0.5,
   mine: 2,
   chest: 0.5,
   splitter: 2,
   arm: 1,
+  smelter: 2,
+  "crafter-1": 2,
+  "crafter-2": 2,
+  "crafter-3": 2,
 } as const;

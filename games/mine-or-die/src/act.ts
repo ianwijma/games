@@ -5,7 +5,7 @@
  */
 import { GameError, type PlayerId } from "@games/game";
 import type { ActionContext } from "@games/realtime";
-import { closeInventory, openInventory, seatAreaOf } from "./area/host";
+import { closeInventory, openInventory, openMachine, seatAreaOf } from "./area/host";
 import { openReport } from "./area/reports";
 import { grab, place, remove, sell, setMineOre } from "./build";
 import { assignCharacter, goOn, pickCharacter } from "./characters";
@@ -14,6 +14,7 @@ import { dayEvent, ensureCounts, startDay } from "./day";
 import { emitQueue } from "./emit";
 import { addItem, canTake, countItem, moveSlot, removeItem } from "./inventory";
 import type { ItemId, Slot, Stack } from "./items";
+import { machinePut, machineRecipe, machineTake } from "./machine";
 import { M } from "./messages";
 import { recipeOf } from "./recipes";
 import { CHOP_GAIN, jobTicks } from "./step";
@@ -205,6 +206,10 @@ const PHASE_TAKES: Record<Phase, readonly Action["type"][]> = {
     "openReport",
     "openInv",
     "closeInv",
+    "machinePut",
+    "machineTake",
+    "machineRecipe",
+    "openMachine",
   ],
   shift: [
     "continueDay",
@@ -258,7 +263,7 @@ function setJoinSettings(
  * nothing is deleted and nothing waits for a guest (2C).
  */
 function continueDay(state: Head, world: World, ctx: ActionContext<Event, World>): void {
-  startDay(state, world, state.day + 1);
+  startDay(state, world, state.day + 1, ctx.random);
   ctx.emit(dayEvent(state, true));
 }
 
@@ -304,6 +309,18 @@ export function applyAction(
       break;
     case "closeInv":
       closeInventory(world, actor);
+      break;
+    case "openMachine":
+      openMachine(world, actor, p, action);
+      break;
+    case "machinePut":
+      machinePut(world, actor, p, action);
+      break;
+    case "machineTake":
+      machineTake(world, actor, p, action);
+      break;
+    case "machineRecipe":
+      machineRecipe(world, actor, p, action);
       break;
     case "place":
       place(state, world, actor, p, action);

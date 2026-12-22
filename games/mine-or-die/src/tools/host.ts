@@ -206,7 +206,7 @@ export const tools = defineHostTools<Head, Event, Scratch>({
         state.reportId = n - 1;
         state.reportFirst = n;
         world.reports = {};
-        startDay(state, world, n);
+        startDay(state, world, n, ctx.random);
         ctx.emit(dayEvent(state, true));
         return noteOf(`${who} jumped to day ${n}`, true);
       }

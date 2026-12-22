@@ -1,0 +1,302 @@
+/// <reference types="node" />
+/**
+ * Saves with machines and price modes (spec 3A, "Saves and versions"): the step 3 fixture is what
+ * `buildStep3` makes, a save in the middle of a craft, an arm's swing and a demand recovery gives the
+ * same run as no save, the older fixtures load and sell the new items, and bad machine records are
+ * refused.
+ */
+import { readFileSync } from "node:fs";
+import { createEnvelope, createRandom, loadSave } from "@games/game";
+import type { WorldSave } from "@games/realtime";
+import { describe, expect, it } from "vitest";
+import { game } from "./game";
+import { GENERATOR_VERSION, pitCentre } from "./gen";
+import type { ItemId } from "./items";
+import { saves } from "./saves";
+import { buildStep3, captureOf, finishDay, saveGame, step3Rig } from "./saves.fixtures";
+import { createRig, type Rig, rigFrom } from "./testing";
+import type { Head, WorldData } from "./types";
+import { invOf } from "./worldstate";
+
+const dir = new URL("../test/saves/", import.meta.url);
+// biome-ignore lint/suspicious/noExplicitAny: the tests edit plain JSON by hand
+type Doc = any;
+const fixture = (file: string): Doc => JSON.parse(readFileSync(new URL(file, dir), "utf8"));
+const json = <T>(v: T): T => JSON.parse(JSON.stringify(v));
+
+function must<T>(v: T | undefined | null): T {
+  if (v === undefined || v === null) throw new Error("missing");
+  return v;
+}
+
+/** A loaded save as a rig that can run on (the waiting slip is down). */
+function rigOfSave(loaded: WorldSave<Head>): Rig {
+  const head = structuredClone(loaded.head);
+  delete head.waiting;
+  const world = must(game.world).create({ config: {}, seed: 0, save: loaded.world });
+  return rigFrom(head, world, { random: createRandom(head.seed + 1) });
+}
+
+function loaded(envelope: Doc): WorldSave<Head> {
+  const result = loadSave(saveGame, envelope);
+  if (!result.ok) throw new Error(`load failed: ${result.code}`);
+  return result.state;
+}
+
+describe("the step 3 fixture", () => {
+  it("is what buildStep3 makes", () => {
+    expect(json(buildStep3())).toEqual(fixture("step3.json"));
+  });
+
+  it("is a version 17 save with a smelter and a crafter mid-craft, an arm mid-swing and demand mid-recovery", () => {
+    const e = fixture("step3.json");
+    expect(e.gameVersion).toBe(game.version);
+    const state = loaded(e);
+    const world = state.world as unknown as WorldData;
+    const delta = must(world.chunks["4,3"]);
+    expect(Object.values(must(delta.machine)).every((m) => m.w === 1)).toBe(true);
+    expect(Object.values(must(delta.arm)).some((a) => a.p === 1)).toBe(true);
+    expect(state.head.settings.priceMode).toBe("demand");
+    expect(world.market).toEqual({ sold: { "copper-ore": 2 }, stage: { stone: 1 } });
+    // stone is in stage 1 of its recovery: floor((100 x 4 + 3) / 6) = 67
+    expect(state.head.prices.stone).toBe(67);
+  });
+});
+
+describe("a save in the middle of everything gives the same run as no save", () => {
+  it("the chain, the arms and the demand market go on exactly as they would have", () => {
+    const control = step3Rig();
+    const copy = rigOfSave(loaded(json(buildStep3())));
+    for (const rig of [control, copy]) rig.run(2500);
+    expect(json(captureOf(copy).world)).toEqual(json(captureOf(control).world));
+    expect(copy.head.dayTick).toBe(control.head.dayTick);
+    // 2500 ticks: both made gears, and the same number
+    const gears = (rig: Rig): number =>
+      rig.chestAt(79, 60)?.reduce((n, s) => n + (s?.n ?? 0), 0) ?? 0;
+    expect(gears(control)).toBeGreaterThan(0);
+    expect(gears(copy)).toBe(gears(control));
+    // into the next day: the market moves the same way
+    for (const rig of [control, copy]) {
+      finishDay(rig);
+      finishDay(rig);
+    }
+    expect(copy.head.prices).toEqual(control.head.prices);
+    expect(copy.world.market).toEqual(control.world.market);
+  });
+});
+
+describe("older fixtures", () => {
+  /** Puts the player at the pit and sells one of an item; returns the money earned. */
+  function sellOne(rig: Rig, item: ItemId): number {
+    const seat = 0;
+    const id = rig.ids[seat] as string;
+    rig.place(seat, pitCentre(128) + 0.5, pitCentre(128) - 1.5);
+    const before = rig.head.money;
+    invOf(rig.world, id).fill(null);
+    rig.give(seat, item, 1);
+    rig.act(seat, { type: "sell", slot: 0 });
+    return rig.head.money - before;
+  }
+
+  for (const file of ["step2.json", "d4.json", "d4-at-limit.json"]) {
+    it(`${file}: becomes a fixed-price world that sells a motor for 4000`, () => {
+      const e = fixture(file);
+      const rig = rigOfSave(loaded(e));
+      expect(rig.head.settings.priceMode).toBe("fixed");
+      expect(rig.world.market).toEqual({ sold: {}, stage: {} });
+      // the whole fixed list, not only the eight old items
+      expect(Object.keys(rig.head.prices)).toHaveLength(14);
+      expect(rig.head.prices["machine-kit"]).toBe(12000);
+      expect(sellOne(rig, "motor")).toBe(4000);
+      expect(sellOne(rig, "copper-plate")).toBe(400);
+      expect(sellOne(rig, "wire")).toBe(1000);
+      expect(rig.world.market.sold).toEqual({ motor: 1, "copper-plate": 1, wire: 1 });
+      rig.run(60);
+    });
+  }
+
+  it("migrate 16 to 17 leaves the input alone and fills in the mode, the list and the market", () => {
+    const old = fixture("step2.json");
+    const data = json(old.data);
+    const out = saves.migrate(data, 16) as Doc;
+    expect(data).toEqual(old.data);
+    expect(out.head.settings.priceMode).toBe("fixed");
+    expect(Object.keys(out.head.prices)).toHaveLength(14);
+    expect(out.world.market).toEqual({ sold: {}, stage: {} });
+  });
+});
+
+describe("a demand world", () => {
+  it("goes from the lobby config through save and load with its mode, prices and market", () => {
+    const rig = createRig(1, { seed: 77, config: { dayMinutes: 10, priceMode: "demand" } });
+    rig.place(0, pitCentre(128) + 0.5, pitCentre(128) - 1.5);
+    rig.give(0, "stone", 5);
+    rig.act(0, { type: "sell", slot: 0 });
+    finishDay(rig);
+    const back = loaded(
+      json(
+        createEnvelope(saveGame, {
+          worldId: "00000000-0000-4000-8000-000000000099",
+          name: "Demand",
+          createdAt: 1_700_000_000_000,
+          savedAt: 1_700_000_100_000,
+          kind: "background",
+          ended: false,
+          revision: 1,
+          generatorVersion: GENERATOR_VERSION,
+          run: { rng: 1, tick: rig.tick, round: 1, acts: {} },
+          state: captureOf(rig),
+        }),
+      ),
+    );
+    expect(back.head.settings.priceMode).toBe("demand");
+    expect(back.head.prices.stone).toBe(50);
+    expect((back.world as unknown as WorldData).market.stage).toEqual({ stone: 0 });
+    // Continue in a new room keeps the mode too
+    const current = json(rig.head);
+    const out = must(
+      saves.rejoin?.(back, current, { gameVersion: game.version, mode: "continue" } as never),
+    );
+    expect(out.state.head.settings.priceMode).toBe("demand");
+    // and the rig that loaded goes on through the recovery as the one that never saved
+    const copy = rigOfSave(back);
+    for (const r of [rig, copy]) {
+      finishDay(r);
+      finishDay(r);
+    }
+    expect(copy.head.prices.stone).toBe(83); // stage 2: floor((100 x 5 + 3) / 6)
+    expect(copy.head.prices).toEqual(rig.head.prices);
+  });
+
+  it("a new world made from the config has the mode in its head", () => {
+    const head = game.setup({
+      players: [{ id: "a", name: "a" }],
+      config: { priceMode: "demand" },
+      random: createRandom(3),
+      round: 1,
+    });
+    expect(head.settings.priceMode).toBe("demand");
+  });
+});
+
+describe("bad machine and market records are refused", () => {
+  /** The fixture with one edit applied, loaded; true when it loads. */
+  function loads(edit: (e: Doc) => void): boolean {
+    const e = fixture("step3.json");
+    edit(e);
+    return loadSave(saveGame, e).ok;
+  }
+  const smelter = (e: Doc) => e.data.world.chunks["4,3"].machine["200"];
+  const crafter = (e: Doc) => e.data.world.chunks["4,3"].machine["203"];
+
+  it("the untouched fixture loads", () => {
+    expect(loads(() => {})).toBe(true);
+  });
+
+  it("an unknown recipe, or one the kind does not make", () => {
+    expect(loads((e) => (smelter(e).r = "plank"))).toBe(false); // a crafter's recipe
+    expect(loads((e) => (smelter(e).r = "nothing"))).toBe(false);
+    expect(loads((e) => (crafter(e).r = "iron-plate"))).toBe(false); // a smelter's recipe
+    expect(loads((e) => (crafter(e).r = "machine-kit"))).toBe(false); // three inputs in a crafter II
+    expect(loads((e) => (smelter(e).r = "brick"))).toBe(true); // brick has one input: fits
+  });
+
+  it("the wrong number of inputs", () => {
+    expect(loads((e) => (smelter(e).in = [1, 1]))).toBe(false);
+    expect(loads((e) => (smelter(e).in = []))).toBe(false);
+    expect(loads((e) => (crafter(e).in = [0, 0]))).toBe(false);
+    expect(
+      loads((e) => {
+        delete crafter(e).r;
+      }),
+    ).toBe(false); // no recipe but slots, a craft and time
+  });
+
+  it("counts out of range", () => {
+    expect(loads((e) => (smelter(e).in = [21]))).toBe(false);
+    expect(loads((e) => (smelter(e).in = [-1]))).toBe(false);
+    expect(loads((e) => (smelter(e).in = [1.5]))).toBe(false);
+    expect(loads((e) => (smelter(e).out = 21))).toBe(false);
+    expect(loads((e) => (smelter(e).f = 21))).toBe(false);
+    expect(loads((e) => (smelter(e).b = 1333))).toBe(false); // a coal burns 1332 ticks
+    expect(loads((e) => (smelter(e).b = 1332))).toBe(true);
+  });
+
+  it("a running craft whose output has no room", () => {
+    // A craft makes 1 plate (or gear) and a slot holds 20: a running craft needs out <= 19.
+    expect(loads((e) => (smelter(e).out = 19))).toBe(true);
+    expect(loads((e) => (smelter(e).out = 20))).toBe(false);
+    expect(loads((e) => (crafter(e).out = 20))).toBe(false);
+    // Standing still (no craft running), a full output slot is a valid, waiting machine.
+    expect(
+      loads((e) => {
+        delete smelter(e).w;
+        smelter(e).t = 0;
+        smelter(e).out = 20;
+      }),
+    ).toBe(true);
+  });
+
+  it("a craft clock that cannot be", () => {
+    expect(loads((e) => (smelter(e).t = 96))).toBe(false); // a smelter craft is 96 ticks: t is below it
+    expect(loads((e) => (smelter(e).t = 95))).toBe(true);
+    expect(loads((e) => (crafter(e).t = 20))).toBe(false); // a crafter II gear is 20 ticks
+    expect(
+      loads((e) => {
+        delete smelter(e).w; // time without a craft
+      }),
+    ).toBe(false);
+    expect(loads((e) => (smelter(e).w = 2))).toBe(false);
+  });
+
+  it("output and a craft with no recipe, fuel on a crafter", () => {
+    expect(
+      loads((e) => {
+        const m = e.data.world.chunks["4,3"].machine;
+        m["203"] = { in: [], out: 1, t: 0 };
+      }),
+    ).toBe(false);
+    expect(
+      loads((e) => {
+        const m = e.data.world.chunks["4,3"].machine;
+        m["203"] = { in: [], out: 0, t: 0, w: 1 };
+      }),
+    ).toBe(false);
+    expect(loads((e) => (crafter(e).f = 1))).toBe(false);
+    expect(loads((e) => (crafter(e).b = 1))).toBe(false);
+  });
+
+  it("a machine with no building, a building with no record", () => {
+    expect(
+      loads((e) => {
+        delete e.data.world.chunks["4,3"].machine["203"];
+      }),
+    ).toBe(false);
+    expect(
+      loads((e) => {
+        e.data.world.chunks["4,3"].machine["205"] = { in: [], out: 0, t: 0 };
+      }),
+    ).toBe(false);
+  });
+
+  it("a bad market or price mode", () => {
+    const market = (e: Doc) => e.data.world.market;
+    expect(loads((e) => (market(e).stage.sapling = 1))).toBe(false); // no price, no stage
+    expect(loads((e) => (market(e).stage.stone = 3))).toBe(false); // 3 is "absent"
+    expect(loads((e) => (market(e).stage.stone = -1))).toBe(false);
+    expect(loads((e) => (market(e).sold.sapling = 1))).toBe(false);
+    expect(loads((e) => (market(e).sold["copper-ore"] = -1))).toBe(false);
+    expect(loads((e) => (market(e).sold.stone = 1.5))).toBe(false);
+    expect(
+      loads((e) => {
+        delete e.data.world.market;
+      }),
+    ).toBe(false);
+    expect(loads((e) => (e.data.head.settings.priceMode = "cheap"))).toBe(false);
+    expect(
+      loads((e) => {
+        delete e.data.head.settings.priceMode;
+      }),
+    ).toBe(false);
+  });
+});

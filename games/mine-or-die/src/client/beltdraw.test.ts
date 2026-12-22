@@ -19,6 +19,8 @@ const X0 = C + 4;
 
 type Tag = "item" | "belt" | "other";
 const tags = new WeakMap<object, Tag>();
+/** The animation frame of every belt surface asked for, in order. */
+const surfaceFrames: number[] = [];
 
 function fakeSprites(): Sprites {
   const made = new Map<string, Sprite>();
@@ -37,7 +39,10 @@ function fakeSprites(): Sprites {
       const n = String(name);
       const tag: Tag =
         n === "beltItem" ? "item" : n === "beltBase" || n === "beltTop" ? "belt" : "other";
-      return (...args: unknown[]) => sprite(`${n}:${args.join(":")}`, tag);
+      return (...args: unknown[]) => {
+        if (n === "beltTop") surfaceFrames.push(args[2] as number);
+        return sprite(`${n}:${args.join(":")}`, tag);
+      };
     },
   });
 }
@@ -119,6 +124,26 @@ function frameLog(cache: AreaCache, sim: BeltRuns, now: number): Tag[] {
   return log;
 }
 
+/** One frame at page time `now`: the belt surfaces' animation frame it drew (all the same). */
+function surfaceAt(
+  renderer: ReturnType<typeof createRenderer>,
+  cache: AreaCache,
+  sim: BeltRuns,
+  now: number,
+  standing: boolean,
+): number {
+  surfaceFrames.length = 0;
+  const world = cacheView(cache, 12345, { side: 128, orePlenty: "normal" });
+  sim.advance(now, cache, world, standing ? 0 : 1);
+  renderer.draw(world, view, [], now, {
+    ...NO_EXTRAS,
+    standing,
+    pictures: { belts: sim, mines: new Map(), ores: new Map(), chests: new Map(), arms: new Map() },
+  });
+  expect(new Set(surfaceFrames).size).toBe(1);
+  return surfaceFrames[0] as number;
+}
+
 function check(log: Tag[], total: number): void {
   expect(log.filter((t) => t === "item").length).toBe(total);
   const lastBelt = log.lastIndexOf("belt");
@@ -147,6 +172,25 @@ describe("belt items are all drawn", () => {
     const cache = pageOf(rig);
     const sim = new BeltRuns();
     for (let f = 0; f < 30; f++) check(frameLog(cache, sim, 1000 + f * 17), 24);
+  });
+
+  it("the surface moves with page time while the factory runs, stands while it stands, and runs on from there", () => {
+    const rig = createRig(1);
+    layout(rig);
+    const cache = pageOf(rig);
+    const sim = new BeltRuns();
+    const renderer = createRenderer(fakeCanvas([]), fakeSprites());
+    // One tile in 1000 / 1.875 ms = 533.33 ms over 8 frames: a frame every 66.67 ms.
+    const running = [0, 40, 80, 120, 160].map((t) =>
+      surfaceAt(renderer, cache, sim, 1000 + t, false),
+    );
+    expect(running).toEqual([0, 0, 1, 1, 2]);
+    // The factory stands for 120 ms of page time: the pattern stays at 2.
+    for (const t of [200, 240, 280]) {
+      expect(surfaceAt(renderer, cache, sim, 1000 + t, true)).toBe(2);
+    }
+    // It runs on from there: 60 ms more is 220 ms of movement in all, 3.3 frames.
+    expect(surfaceAt(renderer, cache, sim, 1000 + 340, false)).toBe(3);
   });
 
   it("a page whose chunk has not arrived draws no items", () => {

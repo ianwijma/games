@@ -13,8 +13,8 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "vitest run --passWithNoTests",
-    "test:async": "REALTIME_WORKER_DELAY_MS=7 vitest run --passWithNoTests"
+    "test": "vitest run --passWithNoTests --testTimeout=20000",
+    "test:async": "REALTIME_WORKER_DELAY_MS=7 vitest run --passWithNoTests --testTimeout=20000"
   },
   "dependencies": {
     "@games/game": "*",

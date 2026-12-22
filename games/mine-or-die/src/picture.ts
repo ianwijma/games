@@ -11,6 +11,7 @@
 import { headOf } from "./characters";
 import { emptyInventory } from "./inventory";
 import type { Slot } from "./items";
+import { emptyMarket } from "./prices";
 import type { Character, Head, State, WorldData } from "./types";
 
 const own = <T>(record: Record<string, T>, key: string): T | undefined =>
@@ -43,6 +44,7 @@ export function joinState(head: Head, data: WorldData): State {
     chunks: w.chunks,
     samples: w.samples,
     nextId: w.nextId,
+    market: w.market,
   };
   if (h.bots) {
     state.bots = {};
@@ -79,7 +81,16 @@ export function splitState(
     characters[id] = headOf(ch);
     charInv[id] = ch.inv;
   }
-  const { chunks, samples, nextId, players: _players, characters: _characters, bots, ...rest } = s;
+  const {
+    chunks,
+    samples,
+    nextId,
+    market,
+    players: _players,
+    characters: _characters,
+    bots,
+    ...rest
+  } = s;
   const head: Head = { ...rest, players, characters, ...reports };
   if (bots) {
     head.bots = {};
@@ -99,11 +110,12 @@ export function splitState(
     samples,
     reports: {},
     beltTick: 0,
+    market,
   };
   return { head, world };
 }
 
-type Parts = Pick<WorldData, "chunks" | "samples" | "nextId" | "inv" | "charInv">;
+type Parts = Pick<WorldData, "chunks" | "samples" | "nextId" | "inv" | "charInv" | "market">;
 
 /**
  * A view of a live head and world as a `State`, reading and writing through. A player's `inv` is
@@ -171,10 +183,12 @@ export function liveState(head: Head, world: Parts): State {
     bots: world.inv,
     characters: world.charInv,
   };
-  const shared = ["chunks", "samples", "nextId"] as const;
+  const shared = ["chunks", "samples", "nextId", "market"] as const;
   return new Proxy(head as unknown as State, {
     get(target, key, receiver) {
-      if (key === "chunks" || key === "samples" || key === "nextId") return world[key];
+      if (key === "chunks" || key === "samples" || key === "nextId" || key === "market") {
+        return world[key];
+      }
       if (typeof key === "string" && Object.hasOwn(itemsOf, key)) {
         const map = Reflect.get(target, key, receiver) as Record<string, object> | undefined;
         return map ? withInv(map, itemsOf[key] as Record<string, Slot[]>) : map;
@@ -182,7 +196,7 @@ export function liveState(head: Head, world: Parts): State {
       return Reflect.get(target, key, receiver);
     },
     set(target, key, value, receiver) {
-      if (key === "chunks" || key === "samples" || key === "nextId") {
+      if (key === "chunks" || key === "samples" || key === "nextId" || key === "market") {
         (world as Record<string, unknown>)[key] = value;
         return true;
       }
@@ -232,6 +246,7 @@ export function pictureOf(head: Head): State {
     chunks: {},
     samples: { minute: 0, startMoney: 0, money: [], players: {}, cur: {} },
     nextId: 1,
+    market: emptyMarket(),
   };
   if (head.bots) {
     state.bots = {};

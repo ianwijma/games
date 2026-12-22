@@ -7,7 +7,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { SEED_MAX, validSide } from "../parse";
 import { TUNING, WORLD } from "../tuning";
-import type { Character, Config, Difficulty, OrePlenty } from "../types";
+import type { Config, Difficulty, OrePlenty, PriceMode, SavedLobby } from "../types";
 import { LobbyCharacters, type LobbySeat } from "./LobbyCharacters";
 
 /** A 32-bit seed from the browser's own random source. */
@@ -27,6 +27,13 @@ const DIFFICULTY: { id: Difficulty; label: string }[] = [
   { id: "easy", label: "Easy" },
   { id: "normal", label: "Normal" },
   { id: "hard", label: "Hard" },
+];
+
+/** The price modes (d129) as the lobby words them. */
+export const PRICE_CHOICES: { id: PriceMode; label: string; help: string }[] = [
+  { id: "fixed", label: "Fixed", help: "Every item always pays its normal price." },
+  { id: "random", label: "Random", help: "Prices change every day, within a band." },
+  { id: "demand", label: "Demand", help: "What you sold most falls in price, then climbs back." },
 ];
 
 /** A typed seed: a whole number from 0 to `SEED_MAX`, or null for anything else. */
@@ -98,8 +105,8 @@ export function Settings({
   onBlock?(reason: string | null): void;
   /** The lobby's seats, when the shell knows them (a Continue room, 2B). */
   seats?: readonly LobbySeat[];
-  /** The characters of the saved world a Continue room starts from (`charactersOfSave`). */
-  saved?: readonly Character[];
+  /** The saved world a Continue room starts from (`lobbyOfSave`); the owner's page only. */
+  saved?: SavedLobby;
 }) {
   const id = useId();
   const latest = useRef({ config, onChange });
@@ -108,16 +115,22 @@ export function Settings({
   // The owner's lobby draws a fresh seed when it mounts unless a typed one is kept (a guest never
   // writes). A guest who becomes the owner while the lobby is open keeps the seed everyone has seen:
   // it draws only when there is none.
+  //
+  // A Continue room starts from a saved world whose price mode is locked (d130). The shell hands
+  // that mode to the owner's page only, so the owner's copy writes it into the config for the
+  // guests to read. One write carries both, so neither overwrites the other.
   const mounted = useRef(false);
+  const savedMode = saved?.priceMode;
   useEffect(() => {
     const first = !mounted.current;
     mounted.current = true;
     if (disabled) return;
     const { config: c, onChange: write } = latest.current;
-    if (c.seedTyped === true) return;
-    if (!first && c.seed !== undefined) return;
-    write({ ...c, seed: drawSeed() });
-  }, [disabled]);
+    const patch: Partial<Config> = {};
+    if (c.seedTyped !== true && (first || c.seed === undefined)) patch.seed = drawSeed();
+    if (savedMode !== undefined && c.priceMode !== savedMode) patch.priceMode = savedMode;
+    if (Object.keys(patch).length > 0) write({ ...c, ...patch });
+  }, [disabled, savedMode]);
 
   const seed = config.seed;
   const [draft, setDraft] = useState<string | null>(null);
@@ -125,6 +138,12 @@ export function Settings({
   const bad = draft !== null && parseSeed(draft) === null;
 
   const set = (patch: Partial<Config>) => onChange({ ...config, ...patch });
+
+  // The owner of a Continue room sees the saved world's own mode at once; everyone else reads it
+  // from the config the owner wrote (above).
+  const locked = saved !== undefined;
+  const mode = savedMode ?? config.priceMode ?? "fixed";
+  const modeHelp = PRICE_CHOICES.find((o) => o.id === mode)?.help;
 
   // The map size: a named preset, or "Custom" with a number field (2C, "Size field"). A typed value
   // reaches the config only when `validSide` takes it, so a refused one never gets to Start.
@@ -277,6 +296,27 @@ export function Settings({
       </div>
 
       <div>
+        <label htmlFor={`${id}-prices`}>Price mode</label>
+        <select
+          id={`${id}-prices`}
+          disabled={disabled || locked}
+          value={mode}
+          aria-describedby={`${id}-prices-help`}
+          onChange={(e) => set({ priceMode: e.target.value as PriceMode })}
+        >
+          {PRICE_CHOICES.map((o) => (
+            <option key={o.id} value={o.id}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+        <p id={`${id}-prices-help`} className="muted">
+          {modeHelp}
+          {locked && " Chosen when this world began. It cannot change."}
+        </p>
+      </div>
+
+      <div>
         <label htmlFor={`${id}-minutes`}>Day length</label>
         <select
           id={`${id}-minutes`}
@@ -309,10 +349,10 @@ export function Settings({
         <p className="muted">How long everyone waits when the owner is away.</p>
       </div>
 
-      {seats && saved && saved.length > 0 && (
+      {seats && saved && saved.characters.length > 0 && (
         <LobbyCharacters
           seats={seats}
-          saved={saved}
+          saved={saved.characters}
           picks={config.picks ?? {}}
           disabled={disabled}
           onChange={(picks) => set({ picks })}

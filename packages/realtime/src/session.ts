@@ -2318,7 +2318,12 @@ export function createRealtimeSession<
           done = true;
           off();
           if (timer !== null) clock.clearTimer(timer);
-          if (value === null && !detached && opts.pause) target.port.post({ t: "resume" });
+          if (value === null && !detached && opts.pause) {
+            // The worker may still answer late and pause: a resume follows it, unless the page's
+            // holds keep the run paused (it resumes the run itself when they end).
+            if (pageHolds()) capturePaused = target;
+            else target.port.post({ t: "resume" });
+          }
           if (!detached && --target.pending === 0) {
             if (target.stopped) target.port.terminate();
             else armRebind(target);
@@ -2339,6 +2344,7 @@ export function createRealtimeSession<
             let capture: RealtimeCapture<State> | null = null;
             try {
               capture = buildCapture(message.state as Round, opts, store, message.save);
+              if (message.block !== undefined) capture.blockMs = message.block;
             } catch (error) {
               console.error("realtime: the capture could not be built", error);
             }
@@ -2386,14 +2392,44 @@ export function createRealtimeSession<
         false,
       ).then((result) => {
         if (result && given.recovery !== true) noteCapture(result);
+        if (result && (given.pause ?? true) && run === r) capturePaused = r;
         return stamped(result, stamp);
       });
+    };
+
+    /** The run a capture paused and nothing has resumed yet (null: none, or another run now). */
+    let capturePaused: Run | null = null;
+    /** The page's save holds still keep the run paused (`captureHeld`). Never throws. */
+    const pageHolds = () => {
+      try {
+        return options.captureHeld?.() === true;
+      } catch {
+        return false;
+      }
+    };
+    /** A resume was asked for (the page's, or a cancelled fence's) that no run could take then. */
+    let owed = false;
+    const resumeRun = (r: Run) => {
+      if (capturePaused === r) capturePaused = null;
+      owed = false;
+      r.port.post({ t: "resume" });
     };
 
     const resume = () => {
       const r = run;
       // A retained world is paused by a capture in any state, so it is resumed in any state.
-      if (r && (worldDef || runValid(r))) r.port.post({ t: "resume" });
+      if (r && (worldDef || runValid(r))) resumeRun(r);
+      else if (capturePaused !== null) owed = true;
+    };
+
+    /**
+     * Right after a reconnect: a resume that was owed (asked while no run could take it) goes to
+     * the run the capture paused, unless the page's holds or a fence still keep it.
+     */
+    const resumeOwed = () => {
+      const r = run;
+      if (!owed || !r || capturePaused !== r || pageHolds() || fenced()) return;
+      resumeRun(r);
     };
 
     const captureKind = (): SaveKind => {
@@ -2415,6 +2451,9 @@ export function createRealtimeSession<
       void requestCapture(r, { pause: false, kind, ended: false }, false).then((result) => {
         if (!result || sameTickAsLast(result)) return;
         noteCapture(result);
+        // The run ended while the worker answered (the page went, a new run replaced it): this
+        // is its last state, and the teardown capture of the same tick is dropped as the same.
+        if (run !== r) result.teardown = true;
         options.onCapture?.(stamped(result, stamp) as RealtimeCapture<State>);
       });
     };
@@ -2446,6 +2485,7 @@ export function createRealtimeSession<
         try {
           if (!result || sameTickAsLast(result)) return;
           noteCapture(result);
+          result.teardown = true; // the run ended with it: its last state
           options.onCapture?.(stamped(result, stamp) as RealtimeCapture<State>);
         } finally {
           teardownOut--;
@@ -2771,13 +2811,18 @@ export function createRealtimeSession<
 
     /** The last fence ended by a cancel: the run goes on the way 2A's `retryLoad` restarts it. */
     const restartAfterFence = () => {
-      if (disposed || !ctx.isHost() || !playingPhase() || restoreBlocking()) return;
+      if (disposed || !playingPhase() || restoreBlocking()) return;
       const r = run;
       if (r) {
-        // The worker the Leave's capture paused is still there: it goes on from its round.
-        if (worldDef || runValid(r)) r.port.post({ t: "resume" });
+        // The worker the Leave's capture paused is still there: it goes on from its round. A world
+        // run is kept while the link is down, so it goes on then too (its host hold is separate).
+        // Not while the page's own holds keep it paused: the page resumes it when they end.
+        if (pageHolds()) return;
+        if (worldDef || (ctx.isHost() && runValid(r))) resumeRun(r);
+        else owed = true;
         return;
       }
+      if (!ctx.isHost()) return;
       const from = confirmed ?? latest;
       if (!from || !inFront()) return; // a hidden page restarts when it is visible again
       latest = from;
@@ -2954,6 +2999,7 @@ export function createRealtimeSession<
         earlyFull = null;
         dropSeatsWait();
         if (status === "connected") {
+          resumeOwed();
           askStartLoad(ctx.phase());
           generation = Math.floor(ctx.serverNow());
           if (playingPhase() && mySeat() !== null) {

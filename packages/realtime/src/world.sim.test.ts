@@ -145,6 +145,29 @@ describe("a world in the worker", () => {
     expect(a.fx.world().jsonCalls).toBe(0);
   });
 
+  it("a capture says how long it blocked the worker: its own work, and the last post of one, never the wait before it", () => {
+    const a = make();
+    a.load();
+    a.run(9);
+    const world = a.fx.world();
+    // The definition's `toSave` reads `world.seed`: it takes 40 ms on this device.
+    Object.defineProperty(world, "seed", {
+      get() {
+        a.clock.advance(40);
+        return 11;
+      },
+    });
+    // Handing the answer over (the structured clone of a real post) takes 25 ms.
+    a.port.listen((m) => {
+      if (m.t === "captured") a.clock.advance(25);
+    });
+    // Paused, so no tick timer runs inside the clock steps above.
+    a.port.post({ t: "capture", id: 1, pause: true });
+    a.clock.advance(700); // the page is busy: this is no cost of a capture
+    a.port.post({ t: "capture", id: 2, pause: true });
+    expect(a.of("captured").map((m) => m.block)).toEqual([40, 65]);
+  });
+
   it("a capture whose toSave throws gets no answer (the page's capture times out) and the run goes on", () => {
     const a = make();
     a.load();

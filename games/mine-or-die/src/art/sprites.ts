@@ -21,6 +21,22 @@ import {
 } from "./factory";
 import { drawFigure, POSE_COUNT } from "./figure";
 import { drawItem } from "./icons";
+import {
+  BOXES,
+  type CrafterTier,
+  crafterWindowBox,
+  drawBeacon,
+  drawCrafterBody,
+  drawCrafterShadow,
+  drawCrafterWindow,
+  drawGantry,
+  drawSmelterBody,
+  drawSmelterFire,
+  drawSmelterGlow,
+  drawSmelterShadow,
+  drawSmoke,
+  SMOKE_FRAMES,
+} from "./machines";
 import { drawSplitterBay, drawSplitterInner, drawSplitterShadow } from "./pieces";
 import {
   drawGround,
@@ -114,6 +130,26 @@ export interface Sprites {
    * waiting at the front), anchored on its tile's north corner. The item in its hand is not in it.
    */
   arm(rot: number, frame: number): Sprite | null;
+  /** The smelter at rest for a `rot` 0..3, anchored on its north corner. Its fire and smoke are not in it. */
+  smelter(rot: number): Sprite | null;
+  /** What a burning smelter adds over its body (peeps, flames), anchored like it. */
+  smelterFire(rot: number): Sprite | null;
+  /** The smelter's shadow, anchored like it. Draw it on the ground, before the objects. */
+  smelterShadow(rot: number): Sprite | null;
+  /** A burning smelter's firelight on the ground: over the shadow, under the body. */
+  smelterGlow(): Sprite | null;
+  /** The smelter's smoke, `frame` 0..`SMOKE_FRAMES`-1 of its loop, anchored on the chimney's top. */
+  smoke(frame: number): Sprite | null;
+  /** The crafter of a tier at rest for a `rot` 0..3, anchored on its north corner. No gantries, lamp or lit window. */
+  crafter(tier: CrafterTier, rot: number): Sprite | null;
+  /** The crafter's shadow (the same for every tier and turn), anchored on its north corner. */
+  crafterShadow(): Sprite | null;
+  /** The lit work window of a working crafter, over its body; null where the front turns away. */
+  crafterWindow(rot: number): Sprite | null;
+  /** One gantry, anchored on the roof over the middle of its span: put one at each of the tier's `gantryAt`. */
+  gantry(rot: number, working: boolean): Sprite | null;
+  /** The crafter's lamp, anchored on its foot. */
+  beacon(working: boolean): Sprite | null;
 }
 
 /** Frames of the belt surface animation. */
@@ -365,6 +401,75 @@ export function createSprites(devicePixelRatio = 1): Sprites {
       const k = ((rot % 4) + 4) % 4;
       return cached(`arm:${k}:${frame}`, () =>
         makeSprite(130, 130, 65, 90, scale, (c) => drawArm(c, k, frame / ARM_FRAMES)),
+      );
+    },
+    smelter: (rot) => {
+      const k = ((rot % 4) + 4) % 4;
+      const b = BOXES.smelterBody;
+      return cached(`smelter:${k}`, () =>
+        makeSprite(b.w, b.h, b.ax, b.ay, scale, (c) => drawSmelterBody(c, k)),
+      );
+    },
+    smelterFire: (rot) => {
+      const k = ((rot % 4) + 4) % 4;
+      const b = BOXES.smelterBody;
+      return cached(`smelter-fire:${k}`, () =>
+        makeSprite(b.w, b.h, b.ax, b.ay, scale, (c) => drawSmelterFire(c, k)),
+      );
+    },
+    smelterShadow: (rot) => {
+      const k = ((rot % 4) + 4) % 4;
+      const b = BOXES.smelterShadow;
+      // A soft dark patch on the ground: half the pixels do (a 3 x 3's is 1.2 MB at 4x).
+      return cached(`smelter-shadow:${k}`, () =>
+        makeSprite(b.w, b.h, b.ax, b.ay, Math.min(scale, 2), (c) => drawSmelterShadow(c, k)),
+      );
+    },
+    smelterGlow: () => {
+      const b = BOXES.smelterGlow;
+      return cached("smelter-glow", () =>
+        makeSprite(b.w, b.h, b.ax, b.ay, Math.min(scale, 2), drawSmelterGlow),
+      );
+    },
+    smoke: (frame) => {
+      const n = ((frame % SMOKE_FRAMES) + SMOKE_FRAMES) % SMOKE_FRAMES;
+      const b = BOXES.smoke;
+      return cached(`smoke:${n}`, () =>
+        makeSprite(b.w, b.h, b.ax, b.ay, Math.min(scale, 2), (c) => drawSmoke(c, n)),
+      );
+    },
+    crafter: (tier, rot) => {
+      const k = ((rot % 4) + 4) % 4;
+      const b = BOXES.crafterBody;
+      return cached(`crafter:${tier}:${k}`, () =>
+        makeSprite(b.w, b.h, b.ax, b.ay, scale, (c) => drawCrafterBody(c, k, tier)),
+      );
+    },
+    crafterShadow: () => {
+      const b = BOXES.crafterShadow;
+      return cached("crafter-shadow", () =>
+        makeSprite(b.w, b.h, b.ax, b.ay, Math.min(scale, 2), drawCrafterShadow),
+      );
+    },
+    crafterWindow: (rot) => {
+      const k = ((rot % 4) + 4) % 4;
+      if (k > 1) return null;
+      const b = crafterWindowBox(k);
+      return cached(`crafter-window:${k}`, () =>
+        makeSprite(b.w, b.h, b.ax, b.ay, scale, (c) => drawCrafterWindow(c, k)),
+      );
+    },
+    gantry: (rot, working) => {
+      const k = ((rot % 4) + 4) % 4;
+      const b = BOXES.gantry;
+      return cached(`gantry:${k}:${working ? 1 : 0}`, () =>
+        makeSprite(b.w, b.h, b.ax, b.ay, scale, (c) => drawGantry(c, k, working)),
+      );
+    },
+    beacon: (working) => {
+      const b = BOXES.beacon;
+      return cached(`beacon:${working ? 1 : 0}`, () =>
+        makeSprite(b.w, b.h, b.ax, b.ay, scale, (c) => drawBeacon(c, working)),
       );
     },
     figure,

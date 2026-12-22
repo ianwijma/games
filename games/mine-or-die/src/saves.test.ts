@@ -74,7 +74,9 @@ const fixture = (file: string): Doc => JSON.parse(readFileSync(new URL(file, dir
 
 /** A version 15 save loaded as the page will (2B's `data`, its `kept` beside it). */
 function loadV15(envelope: Doc, kept: Record<string, unknown> | undefined = envelope.kept) {
-  const data = saves.migrate(json(envelope.data), 15, json(kept ?? {}) as never);
+  const to16 = saves.migrate(json(envelope.data), 15, json(kept ?? {}) as never);
+  // The core goes on to the build's version one step at a time.
+  const data = saves.migrate(to16, 16);
   return saves.fromSave(data, { gameVersion: 15, generatorVersion: GENERATOR_VERSION });
 }
 
@@ -117,6 +119,7 @@ describe("toSave and fromSave", () => {
         "charInv",
         "chunks",
         "inv",
+        "market",
         "nextId",
         "reports",
         "samples",

@@ -4,7 +4,7 @@
  * Read from the same `KINDS` table and tile rules as the host, so the picture never disagrees with
  * what the rules do. Pure; the renderer draws them (`marks.ts`).
  */
-import { inTile, KINDS, outTile, type Side, sideRot } from "../kinds";
+import { inTile, KINDS, outputTile, outTile, type Side, sideRot } from "../kinds";
 import type { Building, Rot } from "../types";
 
 /** One caret: on the tile (x, y), pointing along `dir`. */
@@ -27,9 +27,38 @@ const opposite = (r: Rot): Rot => ((r + 2) % 4) as Rot;
 export const inSides = (kind: Building["kind"]): readonly Side[] =>
   kind === "belt" ? BELT_IN : KINDS[kind].ins;
 
-/** The carets of one building: an `out` on each output tile, an `in` on each input tile. */
+/**
+ * The tile in the middle of the side of a smelter or crafter that faces `side` (a direction, 0 = +x):
+ * a 3 x 3 has one middle tile a side; a 2 x 2 uses the tile a mine's output would (spec 1B).
+ */
+function sideMiddle(b: CaretSite, side: Rot): { x: number; y: number } {
+  if (KINDS[b.kind].size === 2) return outputTile({ x: b.x, y: b.y, rot: side });
+  switch (side) {
+    case 0:
+      return { x: b.x + 3, y: b.y + 1 };
+    case 1:
+      return { x: b.x + 1, y: b.y + 3 };
+    case 2:
+      return { x: b.x - 1, y: b.y + 1 };
+    default:
+      return { x: b.x + 1, y: b.y - 1 };
+  }
+}
+
+/**
+ * The carets of one building: an `out` on each output tile, an `in` on each input tile. A smelter or
+ * crafter takes items by an arm from any side, so it shows one `in` in the middle of each side and
+ * no `out`: its items leave only by arm or by hand (d273).
+ */
 export function caretsOf(b: CaretSite): Caret[] {
   const out: Caret[] = [];
+  if (KINDS[b.kind].works) {
+    for (const side of [0, 1, 2, 3] as const) {
+      const t = sideMiddle(b, side);
+      out.push({ x: t.x, y: t.y, dir: opposite(side), role: "in" });
+    }
+    return out;
+  }
   KINDS[b.kind].outs.forEach((side, port) => {
     const t = outTile(b, port);
     out.push({ x: t.x, y: t.y, dir: sideRot(b.rot, side), role: "out" });

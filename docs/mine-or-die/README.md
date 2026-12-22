@@ -1,6 +1,6 @@
 # Mine or Die: plan
 
-Status: slices 1A to 2C are built (the owner leads, a world can be saved, continued, exported and imported, and the world streams to up to 20 players on maps up to 65,536 tiles a side). 3A and later are specced. The public release is called "Mine or Die" (decision 131).
+Status: slices 1A to 3A are built (the owner leads, a world can be saved, continued, exported and imported, the world streams to up to 20 players on maps up to 65,536 tiles a side, and smelters and crafters make the whole recipe tree). 3B and later are specced. The public release is called "Mine or Die" (decision 131).
 
 Mine or Die is a co-op factory game for up to 20 friends, on phone and desktop. Its real job is to force one core feature: **save and resume beyond the life of a room, client-side only** (see [save-and-resume.md](save-and-resume.md)). The world rules are in [world.md](world.md).
 
@@ -176,16 +176,17 @@ Strict order from 1A to 2C. 3A needs 2C, because machines sync through the strea
 
 ### Slice status
 
-| Slice     | Status                                |
-| --------- | ------------------------------------- |
-| 0C        | Done                                  |
-| 1A        | Done                                  |
-| 1B        | Done                                  |
-| 1C        | Done                                  |
-| 2A        | Done                                  |
-| 2B        | Done                                  |
-| 2C        | Done                                  |
-| 3A, 3B, 4 | Design pass first (they depend on 2C) |
+| Slice | Status                                |
+| ----- | ------------------------------------- |
+| 0C    | Done                                  |
+| 1A    | Done                                  |
+| 1B    | Done                                  |
+| 1C    | Done                                  |
+| 2A    | Done                                  |
+| 2B    | Done                                  |
+| 2C    | Done                                  |
+| 3A    | Done                                  |
+| 3B, 4 | Design pass first (they depend on 2C) |
 
 Rule: slices 0C, 2A, 2B and 2C each start with a design pass against the real code in `packages/`. The pass must close the spec's "Open design findings", with `createTable` / `createRealtimeTable` reproductions first, and get an independent review before coding starts.
 
@@ -193,14 +194,14 @@ The step 1 release has a temporary world-full limit (decision 143) and no durabl
 
 ### Owner gates before code
 
-Pictures the owner approves before that part is built (decisions 104, 107, 109). The layout gates are done. Only the art mockups with four rotations (decision 109) are left. The rest of a slice does not wait for them: workers build with placeholder shapes and swap in the approved art.
+Pictures the owner approves before that part is built (decisions 104, 107, 109). The layout gates are done. Only G5, the art mockups for tools and saplings (decision 109), is left. The rest of a slice does not wait for them: workers build with placeholder shapes and swap in the approved art.
 
 | Gate                                                                                                    | Before     | State                                                                                               |
 | ------------------------------------------------------------------------------------------------------- | ---------- | --------------------------------------------------------------------------------------------------- |
 | G1 Art mockups for step 1, every building in four rotations (decision 109)                              | 1A art, D1 | Approved (decision 173): [g1-*.webp](mockups/README.md)                                             |
 | G2 Inventory, hotbar and crafting sheet (decision 104)                                                  | 1A layout  | Approved (decisions 134, 136): [inventory-layout.webp](mockups/inventory-layout.webp), "After" half |
 | G3 Day-end screen (decision 107)                                                                        | 1B layout  | Approved (decisions 135, 136): [day-end-sequence.webp](mockups/day-end-sequence.webp)               |
-| G4 Art mockups for step 3: arm, smelter, crafter tiers, machine panel, in four rotations (decision 109) | 3A art, D6 | Arm approved in 1C (decision 217); smelter, crafter tiers, machine panel still to draw              |
+| G4 Art mockups for step 3: arm, smelter, crafter tiers, machine panel, in four rotations (decision 109) | 3A art, D6 | Approved (decisions 217, 269 to 272): [g4-*.webp](mockups/README.md)                                |
 | G5 Art for tools and saplings (decision 109)                                                            | 3B art, D7 | To draw                                                                                             |
 
 ### Step 5 (future)

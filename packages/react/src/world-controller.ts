@@ -27,7 +27,7 @@ import type {
   RealtimeCapture,
 } from "@games/realtime";
 import { type ExportFile, exportEnvelope, exportWorld } from "./save-file";
-import type { SaveStore, WorldWriter, WriteResult } from "./save-store";
+import type { AnySaveGame, SaveStore, WorldWriter, WriteResult } from "./save-store";
 
 export interface WorldInfo {
   worldId: string;
@@ -43,7 +43,15 @@ export interface WorldSession {
   /** Ends the pause of a capture (the worker goes on from now). */
   resumeCapture?(): void;
   setRoomMeta(meta: Json): void;
-  getSnapshot(): { roomMeta: Json | null; status: string; phase: string | null };
+  getSnapshot(): {
+    roomMeta: Json | null;
+    status: string;
+    phase: string | null;
+    /** This page hosts the room now. */
+    isHost?: boolean;
+    /** The run's view: its load sheet (`saveLost`, `loadFailed`) says the world was never installed. */
+    view?: { saveLost?: unknown; loadFailed?: unknown } | null;
+  };
   /**
    * The page that is going has a last (teardown) capture on its way. A session without it is
    * taken to have none: a recovery then does not wait for the linger time.
@@ -99,6 +107,8 @@ export interface WorldControllerOptions {
   info: WorldInfo;
   /** For "Export backup" when no capture is at hand: the stored row. */
   store?: SaveStore | null;
+  /** The game, so the exported row is only a recovery copy the game accepts (as `load` does). */
+  game?: AnySaveGame;
   now?: () => number;
   /** Starts the download of an export file. */
   download?: (file: ExportFile) => void;
@@ -145,16 +155,29 @@ export interface RecoveryOptions {
   autosaveMs?: number;
 }
 
-/** A recovery copy about this often (decision 281). A reload loses at most this much play, and a bit more for a huge world. */
-export const RECOVERY_EVERY_MS = 3_000;
 /**
- * The next copy waits at least this many times as long as the last one took (capture, envelope and
- * write), so copies take at most about 2% of the page's time (1 / 50), also on a slow phone: a
- * huge world's copies come further apart. Never under `RECOVERY_EVERY_MS`, at most `RECOVERY_MAX_MS`
- * (a copy that costs more than a second is a world a phone should not play anyway).
+ * A recovery copy starts about this often (decision 281). A reload loses at most this much play plus
+ * the time a copy needs to reach the device (0.2 s on a desktop, up to 1.5 s on a phone-like page
+ * slowed 5 to 6 times): about 4 s there. More for a huge world, see `RECOVERY_COST_FACTOR`.
+ */
+export const RECOVERY_EVERY_MS = 2_500;
+/**
+ * From the start of one copy to the start of the next: at least this many times as long as a
+ * capture blocks the worker (`RealtimeCapture.blockMs`), so copies take at most about 2% of the
+ * time play has (1 / 50), also on a slow phone: a huge world's copies come further apart. Never
+ * under `RECOVERY_EVERY_MS`, at most `RECOVERY_MAX_MS`. Waiting for a busy worker, packing and
+ * writing do not count: they do not hold up a tick, and on a busy phone they are always slow.
  */
 export const RECOVERY_COST_FACTOR = 50;
 export const RECOVERY_MAX_MS = 60_000;
+/** The rest after a copy that took longer than the interval itself. Copies never overlap. */
+export const RECOVERY_REST_MS = 500;
+/**
+ * The cost is the median of this many recent copies that got a capture (a timed-out capture or a
+ * skipped turn is no sample), and only once there are `RECOVERY_COST_MIN_SAMPLES` of them.
+ */
+export const RECOVERY_COST_SAMPLES = 5;
+export const RECOVERY_COST_MIN_SAMPLES = 3;
 /** A full save about this often while playing (decision 281, replaces the "no timer" of decision 55). */
 export const AUTOSAVE_EVERY_MS = 300_000;
 
@@ -170,6 +193,13 @@ export interface WorldController {
   readonly boundWorldId: string | null;
   /** The current run binding, for a capture asked for now (the runtime's `stampCapture`). */
   stamp(): CaptureStamp;
+  /**
+   * A hold keeps the run paused (the runtime's `captureHeld`): the session does not resume a
+   * worker a capture paused on its own; the controller does when its last hold ends.
+   */
+  holdsRun(): boolean;
+  /** This page hosts the room now (the fenced bar: leaving closes it for everyone). */
+  hosting?(): boolean;
   /** A recovery read the saved row after all (it was late): the world's name and dates are the row's. */
   setInfo(info: WorldInfo): void;
   /**
@@ -350,9 +380,102 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
   };
   const listeners = new Set<() => void>();
   const set = (patch: Partial<WorldState>) => {
+    const wasFenced = state.fenced;
     state = { ...state, ...patch };
+    // The sheet and the fenced notice hold the run for as long as they show.
+    holdWhile("sheet", state.error !== null);
+    holdWhile("fenced", state.fenced);
+    if (state.fenced && !wasFenced) stopFenced();
     for (const listener of [...listeners]) listener();
   };
+
+  /**
+   * Another tab took the world: this tab no longer owns it, so it does not run it either (the two
+   * would play it apart). The run is paused at a capture that is never written; the fenced bar
+   * says so and offers Export backup and Leave. A Leave, Back to lobby or move under way has
+   * paused it already. Only a new world of its own (`renew`) lifts the hold, and resumes it.
+   */
+  function stopFenced() {
+    if (disposed || fin !== null) return;
+    // The fenced hold keeps it paused whatever the answer (a capture that times out included).
+    pausedByCapture = true;
+    void session
+      .capture({ pause: true, kind: "background", ended: false })
+      .then((capture) => {
+        if (!capture || !state.fenced) return;
+        // Never written (the other tab owns the row): it is what the bar's Export backup hands
+        // over, the world as it stopped here, not the last full save.
+        fencedEnvelope = capture.toEnvelope({
+          worldId: info.worldId,
+          name: info.name,
+          createdAt: info.createdAt,
+          savedAt: now(),
+          revision: Math.max(1, writer.currentRevision()),
+          ...(info.generatorVersion !== undefined && { generatorVersion: info.generatorVersion }),
+        });
+      })
+      .catch(() => null);
+  }
+  /** The capture `stopFenced` took, as an envelope for Export backup; null until it answered. */
+  let fencedEnvelope: SaveEnvelope | null = null;
+
+  // -- holds ---------------------------------------------------------------------------------
+  /**
+   * Everything that holds the owner's run, in one place. A hold is taken with `acquire(kind)` and
+   * ends with the release it returned (once; a second call does nothing). While any hold is taken
+   * the run is held: no recovery copy, no autosave, no first-save try (`ready`), and a worker that
+   * the background save's capture paused stays paused. When the last hold ends, that worker goes
+   * on (`resumeCapture`, once). Nothing else resumes it or switches the copies on.
+   *
+   *   hidden    the page is in the background (onHidden .. onVisible)
+   *   capture   the background save's capture is on its way (the world is not in it yet)
+   *   finalize  Leave, Back to lobby or the move, from the tap until it is done, stopped or failed
+   *   sheet     the save error sheet shows (follows `state.error`, in `set`)
+   *   fenced    another tab owns the save (follows `state.fenced`, in `set`)
+   */
+  type HoldKind = "hidden" | "capture" | "finalize" | "sheet" | "fenced";
+  const holds = new Map<HoldKind, number>();
+  /** The background save's capture paused the worker: it goes on when the last hold ends. */
+  let pausedByCapture = false;
+
+  function acquire(kind: HoldKind): () => void {
+    holds.set(kind, (holds.get(kind) ?? 0) + 1);
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      const left = (holds.get(kind) ?? 1) - 1;
+      if (left > 0) holds.set(kind, left);
+      else holds.delete(kind);
+      onHoldsChanged();
+    };
+  }
+
+  /** The release of each hold that follows a flag (`holdWhile`). */
+  const flagHolds = new Map<HoldKind, () => void>();
+  /** One hold of `kind`, taken while `on` is true and released when it is not. */
+  function holdWhile(kind: HoldKind, on: boolean) {
+    const release = flagHolds.get(kind);
+    if (on && !release) flagHolds.set(kind, acquire(kind));
+    else if (!on && release) {
+      flagHolds.delete(kind);
+      release();
+    }
+  }
+
+  const isHeld = (kind?: HoldKind) => (kind ? holds.has(kind) : holds.size > 0);
+  // A run with no world starts on the sheet.
+  holdWhile("sheet", state.error !== null);
+
+  function onHoldsChanged() {
+    if (holds.size > 0 || !pausedByCapture || disposed || discarded) return;
+    pausedByCapture = false;
+    try {
+      session.resumeCapture?.();
+    } catch {
+      // the session is gone
+    }
+  }
 
   let disposed = false;
   /** "Leave without saving" outside a finalize: nothing more is written for this page. */
@@ -398,26 +521,10 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
     proceeding?: boolean;
   }
   let fin: Finalizing | null = null;
-
-  /** The background save's capture paused the run, and nothing has released it yet. */
-  let backgroundHeld = false;
-  /** The page is visible again: the pause is released as soon as nothing else holds the run. */
-  let shown = false;
-  /** The background save under way (its capture is posted, so a `resume` after it is in order). */
-  let backgroundSave: Promise<unknown> | null = null;
-
-  /** Releases the background pause, once, when the page is visible and nothing else holds it. */
-  function releaseBackground() {
-    if (!backgroundHeld || !shown || disposed || discarded || backgroundSave !== null) return;
-    // A Leave (its fence and final capture), an error sheet or the fenced notice keep the run
-    // stopped: the owner's choice ends them, and a save that goes through calls this again.
-    if (fin || state.error !== null || state.fenced) return;
-    backgroundHeld = false;
-    try {
-      session.resumeCapture?.();
-    } catch {
-      // the session is gone
-    }
+  /** The finalization starts or ends: its hold goes with it. */
+  function setFin(next: Finalizing | null) {
+    fin = next;
+    holdWhile("finalize", next !== null);
   }
 
   /** The current run has no world (and none is opening): nothing can be saved. */
@@ -463,23 +570,45 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
 
   const failedExportable = () => (writer.failedCapture() ?? lastEnvelope) !== null;
 
-  /** What a finished write means for the state and the lobby. */
-  function settle(result: WriteResult, envelope: SaveEnvelope | null) {
+  /**
+   * The writer is fenced (another tab took the world), found by any write or check: the bar shows
+   * and the world stops. Every path that sees `writer.fenced` goes through here.
+   */
+  function markFenced() {
+    if (state.fenced) return;
+    set({ fenced: true, ...(state.error?.phase === "auto" && { error: null }) });
+  }
+
+  /**
+   * What a finished write means for the state and the lobby. EVERY writer result goes through
+   * here (full saves, Retry, recovery copies), so no caller can miss an outcome such as `fenced`.
+   * `copy`: a recovery copy, which never shows an error and is never a full row.
+   */
+  function settle(result: WriteResult, envelope: SaveEnvelope | null, copy = false) {
+    if (result.status === "fenced" || writer.fenced) {
+      markFenced();
+      return;
+    }
+    if (copy) {
+      if (result.status === "final") endedKnown = true;
+      // Refused for lack of a full row to build on: write a full save now, not at the next retry.
+      else if (result.status === "stale" && !haveFull) ensureFull(true);
+      // A copy that failed is not an error: the next copy is the retry.
+      return;
+    }
     if (result.status === "written") {
       haveFull = true;
       if (state.notice === SAVE_PENDING_NOTICE) set({ notice: null });
       if (envelope?.ended) endedKnown = true;
       if (result.sizeBytes !== undefined) publishSize(result.sizeBytes);
+      // A save that went through ends the sheet of an earlier one (and so its hold).
       set({
         savedAt: now(),
         ...(fin === null && state.error?.phase === "auto" && { error: null }),
       });
-      releaseBackground(); // a Retry that went through ends the hold of the error sheet
     } else if (result.status === "final") {
       endedKnown = true;
       set({ savedAt: now() });
-    } else if (result.status === "fenced") {
-      set({ fenced: true, ...(state.error?.phase === "auto" && { error: null }) });
     } else if (result.status === "failed" && fin === null && !discarded) {
       set({ error: autoError(failedExportable()) });
     }
@@ -518,8 +647,9 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
       return null;
     }
     if (writer.fenced) {
-      set({ fenced: true });
-      return { status: "fenced", revision: 0 };
+      const fenced: WriteResult = { status: "fenced", revision: 0 };
+      settle(fenced, null);
+      return fenced;
     }
     let envelope: SaveEnvelope;
     try {
@@ -573,7 +703,11 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
       showUnbound();
       return null;
     }
-    if (disposed || discarded || writer.fenced) return null;
+    if (disposed || discarded) return null;
+    if (writer.fenced) {
+      markFenced();
+      return null;
+    }
     // Final: an ended capture exists, so nothing later is taken (the ended row is the last save).
     if (endedKnown && !opts.ended) return null;
     // Set before the capture is awaited: a capture that arrives meanwhile sees it.
@@ -581,6 +715,8 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
     if (opts.ended) endedKnown = true;
     // The binding of this moment, the trigger: the answer may come after another run started.
     const given = stamp();
+    // A pausing capture's pause belongs to the registry, whatever its answer.
+    if (opts.pause) pausedByCapture = true;
     const capture = await session.capture({
       pause: opts.pause,
       kind: opts.kind,
@@ -618,13 +754,16 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
     } catch (error) {
       if (f.options.onProceedError === "cancel") f.fence.cancel();
       else f.fence.release();
-      fin = null;
+      // Its hold ends with it: a background pause it outlasted ends now, the copies go on.
+      setFin(null);
       set({ waiting: null });
       f.reject(error);
       return;
     }
     f.fence.release();
-    fin = null;
+    // The run is over here (the room was left, or it is back in the lobby): nothing to resume.
+    pausedByCapture = false;
+    setFin(null);
     set({ waiting: null });
     f.resolve("done");
   }
@@ -638,13 +777,12 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
     } while (writes > 0);
     if (fin !== f) return;
     if (writer.fenced) {
-      set({ fenced: true });
+      markFenced();
       if (f.options.stopOnFenced) {
         f.fence.cancel();
-        fin = null;
+        setFin(null);
         set({ waiting: null, error: null });
         f.resolve("stopped");
-        releaseBackground();
         return;
       }
       return complete(f);
@@ -700,7 +838,7 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
       reject = rej;
     });
     const f: Finalizing = { options: opts, fence, promise, resolve, reject };
-    fin = f;
+    setFin(f);
     set({ waiting: opts.phase, error: null });
     void (async () => {
       if (renewing) {
@@ -710,12 +848,9 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
         if (await saveRun(f)) await evaluate();
         return;
       }
-      try {
-        await finalCapture(opts.kind);
-      } catch {
-        // a capture that could not be taken: the queue below decides
-      }
-      await evaluate();
+      // A final capture that came back with nothing (the worker did not answer in time) is no
+      // save: the error sheet says so, as on Retry, never a silent leave or move.
+      if (await saveRun(f)) await evaluate();
     })();
     return promise;
   }
@@ -729,18 +864,44 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
     if (endedKnown || unbound()) return true;
     const given = stamp();
     const ended = endedRun === bound.runId;
+    // The worker is paused at this capture (also one that times out: it may answer late): the
+    // registry resumes it when the last hold ends (a stopped move, a failed Back to lobby),
+    // never the session on its own.
+    pausedByCapture = true;
     const capture = await session.capture({ pause: true, kind, ended });
+    // Stopped while the worker answered (Stay here at once): nothing holds it any more.
+    onHoldsChanged();
     if (capture && !(endedKnown && !capture.ended)) await submit(capture, given);
     return capture !== null;
   }
 
   /** A finalization whose run could not be captured on Retry: its sheet stays until it is. */
   let runUnsaved: Finalizing | null = null;
+  /** The run whose teardown capture (the worker's last state of it) was handed to the writer. */
+  let tornDownRun: number | null = null;
+  const linkUp = () => {
+    try {
+      return session.getSnapshot().status === "connected";
+    } catch {
+      return false;
+    }
+  };
+  /** The load sheet shows: no world was installed on this page, so there is nothing to capture. */
+  const neverLoaded = () => {
+    try {
+      const view = session.getSnapshot().view;
+      return view != null && (view.saveLost != null || view.loadFailed != null);
+    } catch {
+      return false;
+    }
+  };
 
   /**
-   * Retry's save of a run whose final capture was not written. The run may have stopped meanwhile
-   * (the page hid, the fence keeps it stopped): the newest capture this run handed in is written
-   * instead. With none, the error sheet stays (false): nothing goes on silently.
+   * The final save of a finalization (and Retry's, when it was not written). The run may have
+   * stopped meanwhile (the page hid, the fence keeps it stopped, the worker did not answer): the
+   * newest capture this run handed in while it had no world is written instead, or the run's
+   * teardown capture (its last state) settles it. With neither, the error sheet shows (false):
+   * nothing goes on silently.
    */
   async function saveRun(f: Finalizing): Promise<boolean> {
     runUnsaved = null;
@@ -756,14 +917,23 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
       await submit(held.capture, held.given);
       return true;
     }
-    // A capture of this run was already handed to the writer (e.g. the link dropped while the
-    // world opened): the queue decides, as for any write.
-    if (bound.lastTick !== null) return true;
+    // The run's teardown capture (its last state) was handed to the writer (e.g. the link dropped
+    // while the world opened), or the link is down and a capture of this run was handed in (the
+    // run is gone with the link, 2B "tap while reconnecting"): the queue decides, as for any
+    // write. The load sheet shows (no world was installed here): it already told the owner, and
+    // its Leave goes on. A worker that did not answer on a live link is no save.
+    if (tornDownRun === bound.runId || (bound.lastTick !== null && !linkUp()) || neverLoaded()) {
+      return true;
+    }
     runUnsaved = f;
     f.fence.setError(true);
     set({
       waiting: null,
-      error: { phase: f.options.phase, canDiscard: f.options.canDiscard, canExport: false },
+      error: {
+        phase: f.options.phase,
+        canDiscard: f.options.canDiscard,
+        canExport: failedExportable() || (options.store != null && haveFull && !unbound()),
+      },
     });
     return false;
   }
@@ -802,6 +972,11 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
     }
     if (f) await evaluate();
     else if (writer.failedCapture() !== null) set({ error: autoError(true) });
+    else if (!failed) {
+      // Nothing was kept to write again (the game's `toSave` threw): the sheet and its hold are
+      // gone (the world goes on), and Retry is a new save of the world as it is now.
+      await saveNow({ kind: "background", pause: false });
+    }
   }
 
   async function leaveWithoutSaving() {
@@ -825,11 +1000,15 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
     const f = fin;
     if (!f) return;
     f.fence.cancel();
-    fin = null;
+    // A background pause that began before or during the finalization ends with its hold.
+    setFin(null);
     set({ waiting: null, error: null });
     f.resolve("stopped");
-    // A background pause that began before or during the finalization ends here (shown again).
-    releaseBackground();
+    // Its write failed and stays unwritten: until a full save lands every copy builds on a
+    // revision that never landed and is refused. A new save now; if it fails too, the sheet.
+    if (writer.failedCapture() !== null && !disposed && !discarded) {
+      void saveNow({ kind: "background", pause: false }).catch(() => null);
+    }
   }
 
   // -- triggers ----------------------------------------------------------------------------
@@ -861,11 +1040,16 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
     }
     if (discarded) return landing?.();
     if (writer.fenced && admit(capture, capture.stamp) === null) {
-      set({ fenced: true });
+      markFenced();
       return landing?.();
     }
     // Final: a capture after an ended one is dropped, so a Leave or a closing page keeps it.
     if (endedKnown && !capture.ended) return landing?.();
+    // Only a capture the session marks as the run's end: a world's first save and its link-loss
+    // save come through here too, and their worker lives on.
+    if (capture.teardown === true && capture.stamp && capture.stamp.runId === bound.runId) {
+      tornDownRun = bound.runId;
+    }
     void submit(capture, capture.stamp).finally(() => landing?.());
   }
 
@@ -905,6 +1089,7 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
     haveFull = false;
     fullLoop?.stop();
     publishSize(null);
+    fencedEnvelope = null;
     set({ savedAt: null, error: null, fenced: false });
     if (old !== next.writer) old.release();
     ensureFull();
@@ -960,26 +1145,29 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
     }
   };
 
-  /** Nothing holds, ends or fences this run now, and a run is playing. */
+  /** Nothing holds, ends or fences this run now, and a run is playing: the copies are on. */
   const ready = () =>
     !disposed &&
     !discarded &&
-    fin === null &&
-    !backgroundHeld &&
-    !state.fenced &&
-    state.error === null &&
+    !isHeld() &&
     !writer.fenced &&
     !endedKnown &&
     renewing === null &&
     !unbound() &&
     isPlaying();
 
-  /** One copy: a capture that does not pause the run, written on top of the stored full save. Returns the ms it took. */
-  async function recoveryCopy(): Promise<number> {
-    const started = now();
+  /**
+   * One copy: a capture that does not pause the run, written on top of the stored full save.
+   * Returns the ms it blocked the worker (`blockMs`, the only part that holds up play), or null when
+   * no capture came back (skipped, or the worker did not answer in time): that says nothing about
+   * what a copy of this world costs. How long it waited, and what the page and the device needed to
+   * pack and write it, is not in it: a busy phone is slow at those all the time.
+   */
+  async function recoveryCopy(): Promise<number | null> {
     // A full save in flight comes first (it drops the copy anyway).
-    if (!ready() || writes > 0) return 0;
+    if (!ready() || writes > 0) return null;
     const given = stamp();
+    let blocked: number | null = null;
     try {
       const capture = await session.capture({
         pause: false,
@@ -987,7 +1175,9 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
         ended: false,
         recovery: true,
       });
-      if (!capture || !ready() || admit(capture, given) !== null) return now() - started;
+      if (!capture) return null;
+      blocked = capture.blockMs ?? null;
+      if (!ready() || admit(capture, given) !== null) return blocked;
       const same =
         lastSeen !== null && lastSeen.round === capture.round && lastSeen.tick === capture.tick;
       lastSeen = { round: capture.round, tick: capture.tick };
@@ -998,7 +1188,7 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
           lastCaptured.round === capture.round &&
           lastCaptured.tick === capture.tick)
       ) {
-        return now() - started;
+        return blocked;
       }
       const envelope = capture.toEnvelope({
         worldId: info.worldId,
@@ -1008,13 +1198,11 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
         revision: writer.currentRevision(),
         ...(info.generatorVersion !== undefined && { generatorVersion: info.generatorVersion }),
       });
-      const written = await writer.saveRecovery(envelope);
-      // Refused for lack of a full row to build on: write a full save now, not at the next retry.
-      if (written.status === "stale" && !haveFull) ensureFull(true);
+      settle(await writer.saveRecovery(envelope), envelope, true);
     } catch {
       // A copy that could not be taken or written is not an error: the next copy is the retry.
     }
-    return now() - started;
+    return blocked;
   }
 
   /**
@@ -1053,6 +1241,7 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
     async function attempt() {
       handle = null;
       if (stopped) return;
+      if (writer.fenced) markFenced();
       if (haveFull || disposed || discarded || endedKnown || writer.fenced || bound !== mine) {
         loop.stop();
         return;
@@ -1060,7 +1249,7 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
       running = true;
       try {
         // Not while a Leave saves by itself, an error sheet waits for its Retry, or no run plays.
-        if (fin === null && state.error === null && isPlaying()) {
+        if (!isHeld("finalize") && !isHeld("sheet") && isPlaying()) {
           tries++;
           await saveNow({ kind: "background", pause: false });
         }
@@ -1083,16 +1272,35 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
     arm(immediate ? 0 : FIRST_SAVE_RETRY_MS);
   }
 
+  /** How long the recent captures blocked the worker, ms, oldest first (at most `RECOVERY_COST_SAMPLES`). */
+  const copyCosts: number[] = [];
+
+  /**
+   * The time from the start of one copy to the start of the next. A huge world's captures block the
+   * worker longer, so they come further apart: the median of the recent ones, so one slow capture
+   * (a GC pause) never pushes the next one away. Until there are a few, the base interval.
+   */
+  function recoveryInterval(): number {
+    if (copyCosts.length < RECOVERY_COST_MIN_SAMPLES) return everyMs;
+    const sorted = [...copyCosts].sort((a, b) => a - b);
+    const typical = sorted[(sorted.length - 1) >> 1] ?? 0;
+    return Math.min(RECOVERY_MAX_MS, Math.max(everyMs, typical * RECOVERY_COST_FACTOR));
+  }
+
   function scheduleRecovery(ms: number) {
     if (!recoveryOptions || disposed) return;
     recoveryTimer = setTimer(() => {
       recoveryTimer = null;
       void (async () => {
-        const spent = await recoveryCopy();
-        // A huge world's copies cost more, so they come further apart.
-        scheduleRecovery(
-          Math.min(RECOVERY_MAX_MS, Math.max(everyMs, spent * RECOVERY_COST_FACTOR)),
-        );
+        const started = now();
+        const blocked = await recoveryCopy();
+        if (blocked !== null) {
+          copyCosts.push(blocked);
+          if (copyCosts.length > RECOVERY_COST_SAMPLES) copyCosts.shift();
+        }
+        // Armed only now, so two copies never overlap; what this one took is already waited.
+        const took = Math.max(0, now() - started);
+        scheduleRecovery(Math.max(Math.min(RECOVERY_REST_MS, everyMs), recoveryInterval() - took));
       })();
     }, ms);
   }
@@ -1142,6 +1350,14 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
       return bound.worldId;
     },
     stamp,
+    holdsRun: () => !disposed && !discarded && isHeld(),
+    hosting() {
+      try {
+        return session.getSnapshot().isHost === true;
+      } catch {
+        return false;
+      }
+    },
     setInfo(next) {
       info = next;
     },
@@ -1168,24 +1384,20 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
       return dayEnd;
     },
     onHidden() {
-      if (fin || disposed) return;
-      backgroundHeld = true;
-      shown = false;
-      // The pause ends once the capture is taken: the world is in the capture, so the write goes
+      if (disposed) return;
+      holdWhile("hidden", true);
+      // A Leave, Back to lobby or the move takes its own capture under its own hold.
+      if (fin) return;
+      pausedByCapture = true;
+      // The capture's hold ends once it is taken: the world is in the capture, so the write goes
       // on in the background and a hanging disk never freezes the room.
-      const captureTaken = () => {
-        if (backgroundSave === save) backgroundSave = null;
-        releaseBackground();
-      };
-      const save: Promise<unknown> = saveNow({ kind: "background", pause: true }, captureTaken)
+      const captureTaken = acquire("capture");
+      void saveNow({ kind: "background", pause: true }, captureTaken)
         .catch(() => null)
         .finally(captureTaken);
-      backgroundSave = save;
     },
     onVisible() {
-      if (!backgroundHeld) return;
-      shown = true;
-      releaseBackground();
+      holdWhile("hidden", false);
     },
     onDrain(at) {
       if (at === null) {
@@ -1201,13 +1413,17 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
     retry,
     exportBackup: async () => {
       try {
-        const envelope = writer.failedCapture() ?? lastEnvelope;
+        // Taken over: the world as it stopped here is the newest; else the failed or last capture.
+        const envelope =
+          (state.fenced ? fencedEnvelope : null) ?? writer.failedCapture() ?? lastEnvelope;
         if (envelope) {
           options.download?.(await exportEnvelope(envelope));
           return true;
         }
         if (options.store && bound.worldId !== null) {
-          const file = await exportWorld(options.store, writer.gameId, writer.worldId);
+          const file = await exportWorld(options.store, writer.gameId, writer.worldId, {
+            ...(options.game && { game: options.game }),
+          });
           if (file.ok) {
             options.download?.(file);
             return true;

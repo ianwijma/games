@@ -12,12 +12,13 @@
  * an arm next tick.
  */
 import { armOffer, stepArm } from "./arm";
-import { type External, linkBelts, stepBelts } from "./beltflow";
+import { type BeltGraph, type External, linkBelts, stepBelts } from "./beltflow";
 import { putInChest } from "./contents";
 import { sellStack } from "./day";
 import { takeOre } from "./edit";
 import type { ItemId, Slot } from "./items";
 import { inPort, KINDS, outputTile, sourceTile, tilesOf } from "./kinds";
+import { stepMachine } from "./machine";
 import { TICK_RATE, TUNING } from "./tuning";
 import type {
   ArmState,
@@ -25,6 +26,7 @@ import type {
   Building,
   BuildingKind,
   Head,
+  MachineState,
   MineState,
   MineStatus,
   Rot,
@@ -62,6 +64,7 @@ type PieceRef = Ref<BeltTile>;
 type MineRef = Ref<MineState>;
 type ChestRef = Ref<Slot[]>;
 type ArmRef = Ref<ArmState>;
+type MachineRef = Ref<MachineState>;
 
 /** Chunk keys, `cy` then `cx` ascending. */
 export function chunkOrder(chunks: WorldView["chunks"]): string[] {
@@ -79,11 +82,13 @@ function collect(world: WorldView): {
   mines: MineRef[];
   chests: ChestRef[];
   arms: ArmRef[];
+  machines: MachineRef[];
 } {
   const pieces: PieceRef[] = [];
   const mines: MineRef[] = [];
   const chests: ChestRef[] = [];
   const arms: ArmRef[] = [];
+  const machines: MachineRef[] = [];
   for (const key of chunkOrder(world.chunks)) {
     const delta = world.chunks[key];
     if (!delta?.b) continue;
@@ -113,10 +118,15 @@ function collect(world: WorldView): {
           if (rec) arms.push({ b, rec, id, key, index });
           break;
         }
+        case "machine": {
+          const rec = delta.machine?.[i];
+          if (rec) machines.push({ b, rec, id, key, index });
+          break;
+        }
       }
     }
   }
-  return { pieces, mines, chests, arms };
+  return { pieces, mines, chests, arms, machines };
 }
 
 /** The covered ore tile of kind `ore` with the most left, the first of equals. */
@@ -172,14 +182,30 @@ function advanceMine(
 }
 
 /**
- * One tick of the factory: mines, the belt pieces, arms. It changes the world only; nothing is
- * emitted (a seat sees the factory through its area, 2C). Money from the pit goes to the head.
+ * What a tick reads of the buildings, derived from the world and kept between ticks (host only,
+ * never saved): the buildings by kind in processing order, the lookups by tile, what the mines offer
+ * to the belt pieces and the linked belt graph. `buildLayout` makes it from scratch; it is also the
+ * reference the kept one must equal.
  */
-export function stepFactory(head: Head, world: World): void {
-  const { pieces, mines, chests, arms } = collect(world);
-  if (pieces.length === 0 && mines.length === 0 && chests.length === 0 && arms.length === 0) {
-    return;
-  }
+export interface Layout {
+  pieces: PieceRef[];
+  mines: MineRef[];
+  chests: ChestRef[];
+  arms: ArmRef[];
+  machines: MachineRef[];
+  /** Belt piece (index in `pieces`) by tile. */
+  pieceAt: Map<number, number>;
+  chestAt: (x: number, y: number) => ChestRef | undefined;
+  /** What the mines offer, by piece and input port (arms are added each tick: they move). */
+  mineOffers: (External | undefined)[][];
+  graph: BeltGraph;
+  /** Nothing to step at all. */
+  empty: boolean;
+}
+
+/** The layout of the world's buildings, made from scratch (the old per-tick computation). */
+export function buildLayout(world: WorldView): Layout {
+  const { pieces, mines, chests, arms, machines } = collect(world);
   const side = world.settings.side;
   const at = (x: number, y: number): number => y * side + x;
 
@@ -188,8 +214,6 @@ export function stepFactory(head: Head, world: World): void {
   for (const ch of chests) chestTiles.set(at(ch.b.x, ch.b.y), ch);
   const chestAt = (x: number, y: number): ChestRef | undefined =>
     x < 0 || y < 0 || x >= side || y >= side ? undefined : chestTiles.get(at(x, y));
-
-  for (const m of mines) advanceMine(world, m, chestAt);
 
   // The mines that push onto a tile, with the tile they push from (a belt piece takes them only by
   // one of its input sides).
@@ -202,56 +226,114 @@ export function stepFactory(head: Head, world: World): void {
     mineInto.set(at(o.x, o.y), list);
   }
 
-  // Arms first: they grab and swing, and put into an inventory straight away. One waiting in front
-  // of a belt piece offers its item to the graph below, so it takes its turn like a belt does.
-  for (const a of arms) stepArm(world, a.b, a.rec);
-
-  // The mines and arms that offer an item to a belt piece, by piece and input port: they are
-  // feeders in the round robin like any belt.
   const pieceAt = new Map<number, number>();
   pieces.forEach((r, n) => {
     for (const t of tilesOf(r.b.kind, r.b.x, r.b.y, r.b.rot)) pieceAt.set(at(t.x, t.y), n);
   });
-  const externals: (External | undefined)[][] = [];
-  const offer = (n: number, port: number, e: External): void => {
-    const row = externals[n] ?? [];
-    externals[n] = row;
-    row[port] = e;
-  };
+  const mineOffers: (External | undefined)[][] = [];
   for (const [tile, list] of mineInto) {
     const n = pieceAt.get(tile);
     if (n === undefined) continue;
     for (const { m, from } of list) {
       const port = inPort((pieces[n] as PieceRef).b, from.x, from.y);
       if (port < 0) continue;
-      offer(n, port, {
+      const row = mineOffers[n] ?? [];
+      mineOffers[n] = row;
+      row[port] = {
         peek: () => m.rec.held,
         take: () => {
           m.rec.held = null;
         },
-      });
+      };
     }
   }
+
+  const graph = linkBelts(
+    pieces.map((r) => ({ x: r.b.x, y: r.b.y, rot: r.b.rot, kind: r.b.kind, tile: r.rec })),
+    side,
+    (x, y) => isPit(world, x, y),
+  );
+  const empty =
+    pieces.length === 0 &&
+    mines.length === 0 &&
+    chests.length === 0 &&
+    arms.length === 0 &&
+    machines.length === 0;
+  return { pieces, mines, chests, arms, machines, pieceAt, chestAt, mineOffers, graph, empty };
+}
+
+const layouts = new WeakMap<object, Layout>();
+
+/**
+ * Something about the buildings changed: one was placed, removed or turned, or a record of one was
+ * replaced. Every such change calls this (build.ts, the test rig); the next tick links again. Trees,
+ * ore and the items on belts do not matter here: the layout reads where buildings are and which way
+ * they face, and takes the belts' queues fresh each tick.
+ */
+export function touchBuildings(world: object): void {
+  layouts.delete(world);
+}
+
+/** The kept layout of a world, made again when the buildings changed since. */
+export function layoutOf(world: World): Layout {
+  let layout = layouts.get(world);
+  if (!layout) {
+    layout = buildLayout(world);
+    layouts.set(world, layout);
+  }
+  return layout;
+}
+
+/**
+ * One tick of the factory: mines, the belt pieces, arms. It changes the world only; nothing is
+ * emitted (a seat sees the factory through its area, 2C). Money from the pit goes to the head.
+ */
+export function stepFactory(head: Head, world: World): void {
+  const layout = layoutOf(world);
+  if (layout.empty) return;
+  const { mines, arms, machines, pieceAt, graph } = layout;
+  const side = world.settings.side;
+
+  for (const m of mines) advanceMine(world, m, layout.chestAt);
+  for (const m of machines) stepMachine(m.b, m.rec);
+
+  // Arms first: they grab and swing, and put into an inventory straight away. One waiting in front
+  // of a belt piece offers its item to the graph below, so it takes its turn like a belt does.
+  for (const a of arms) stepArm(world, a.b, a.rec);
+
+  // The mines and arms that offer an item to a belt piece, by piece and input port: they are
+  // feeders in the round robin like any belt. The mines' offers are kept; an arm's is made now and
+  // goes into a copy of its row (it replaces a mine's on the same port).
+  let externals = layout.mineOffers;
+  const copied = new Set<number>();
   for (const a of arms) {
     const o = armOffer(world, a.b, a.rec);
     if (!o) continue;
-    const n = pieceAt.get(at(o.target.x, o.target.y));
+    const n = pieceAt.get(o.target.y * side + o.target.x);
     if (n === undefined) continue;
-    offer(n, o.port, {
+    if (externals === layout.mineOffers) externals = layout.mineOffers.slice();
+    if (!copied.has(n)) {
+      copied.add(n);
+      externals[n] = [...(layout.mineOffers[n] ?? [])];
+    }
+    (externals[n] as (External | undefined)[])[o.port] = {
       peek: () => a.rec.i,
       take: () => {
         delete a.rec.i;
         a.rec.p = 3;
         a.rec.t = 0;
       },
-    });
+    };
   }
 
+  // A queue can be replaced (a grab, a test); the graph reads the tile's own each tick.
+  for (const l of graph.links) l.q = l.tile.q;
   // Items advance, then each tile in order sells, pulls from one feeder (belt piece, mine or arm).
-  const graph = linkBelts(
-    pieces.map((r) => ({ x: r.b.x, y: r.b.y, rot: r.b.rot, kind: r.b.kind, tile: r.rec })),
-    side,
-    (x, y) => isPit(world, x, y),
-  );
-  stepBelts(graph, (item) => sellStack(head, { item, n: 1 }), externals);
+  stepBelts(graph, (item) => sellStack(head, world, { item, n: 1 }), externals);
+}
+
+/** One tick as the old code did it, linking from scratch: the reference the kept layout must equal. */
+export function stepFactoryFresh(head: Head, world: World): void {
+  touchBuildings(world);
+  stepFactory(head, world);
 }

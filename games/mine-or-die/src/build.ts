@@ -4,14 +4,15 @@
  * emits an event: what a seat sees of them arrives in its area (2C).
  */
 import { GameError, type PlayerId } from "@games/game";
-import { canTakeAll, contentsOf, emptyChest, takeContents } from "./contents";
+import { canTakeAll, contentsOf, emptyChest, runningOf, takeContents } from "./contents";
 import { countAction, sellStack } from "./day";
 import { pruneChunk } from "./edit";
-import { footprint } from "./factory";
+import { footprint, touchBuildings } from "./factory";
 import { GROUND, pitCentre } from "./gen";
 import { addItem, canTake } from "./inventory";
 import type { ItemId } from "./items";
 import { HOLD_MAPS, isKind, KINDS } from "./kinds";
+import { emptyMachine, machineInReach } from "./machine";
 import { M } from "./messages";
 import { TUNING } from "./tuning";
 import type { Action, Building, BuildingKind, Head, PlayerHead, World } from "./types";
@@ -23,6 +24,14 @@ const near = (p: Pick<PlayerHead, "x" | "y">, x: number, y: number, reach: numbe
   const dy = y + 0.5 - p.y;
   return dx * dx + dy * dy <= reach * reach;
 };
+
+/**
+ * Reach of `remove` and `grab` to the building at the sent tile (3A "By hand"): a machine is
+ * reached by its nearest tile, whichever of its tiles was sent; every other kind by the sent tile.
+ * A tile with nothing is reached by itself, so a refusal never says what stands out of reach.
+ */
+const reaches = (p: Pick<PlayerHead, "x" | "y">, b: Building | undefined, x: number, y: number) =>
+  b && KINDS[b.kind].works ? machineInReach(b, p) : near(p, x, y, TUNING.buildReachTiles);
 
 /** True when a player's box (half `playerHalf`) overlaps tile (x, y). */
 const standsOn = (head: Head, x: number, y: number): boolean =>
@@ -53,6 +62,7 @@ function turnBelt(
   if (!near(p, a.x, a.y, TUNING.buildReachTiles)) throw new GameError(M.tooFar);
   if (b.rot === a.rot) return;
   b.rot = a.rot;
+  touchBuildings(world);
   countAction(world, actor);
 }
 
@@ -139,6 +149,10 @@ export function place(
     const chests = delta.chest ?? {};
     delta.chest = chests;
     chests[origin.index] = emptyChest();
+  } else if (KINDS[kind].works) {
+    const machines = delta.machine ?? {};
+    delta.machine = machines;
+    machines[origin.index] = emptyMachine();
   } else if (mineOre) {
     const mines = delta.mine ?? {};
     delta.mine = mines;
@@ -151,6 +165,7 @@ export function place(
       taken[at.index] = 0;
     }
   }
+  touchBuildings(world);
   world.overview.buildingAdded(a.x, a.y);
   // Cheat `free`: the item in hand is not used up.
   if (!p.free) inv[a.slot] = slot.n <= 1 ? null : { item: slot.item, n: slot.n - 1 };
@@ -163,15 +178,16 @@ export function remove(
   p: PlayerHead,
   a: Extract<Action, { type: "remove" }>,
 ): void {
-  if (!near(p, a.x, a.y, TUNING.buildReachTiles)) throw new GameError(M.tooFar);
   const b = buildingAt(world, a.x, a.y);
+  if (!reaches(p, b, a.x, a.y)) throw new GameError(M.tooFar);
   if (!b) throw new GameError(M.nothingToRemove);
   const inv = invOf(world, actor);
   if (!canTake(inv, [{ item: b.kind, n: 1 }])) throw new GameError(M.noRoomForBuilding);
   const { key, index } = locate(b.x, b.y);
   const delta = world.chunks[key];
-  // The building and everything it holds come along, or nothing changes.
-  const held = contentsOf(delta, b.kind, index);
+  // The building and everything it holds come along, or nothing changes. A machine also hands
+  // over the inputs of the craft it was working on; the coal burning in it is lost.
+  const held = [...contentsOf(delta, b.kind, index), ...runningOf(delta, b.kind, index)];
   if (!canTakeAll(inv, b.kind, held)) throw new GameError(M.makeRoomFirst);
   addItem(inv, b.kind, 1);
   for (const h of held) addItem(inv, h.item, h.n);
@@ -180,6 +196,7 @@ export function remove(
     for (const map of HOLD_MAPS) delete delta[map]?.[index];
     pruneChunk(world, key);
   }
+  touchBuildings(world);
   world.overview.buildingRemoved(b.x, b.y);
   countAction(world, actor);
 }
@@ -191,8 +208,8 @@ export function grab(
   p: PlayerHead,
   a: Extract<Action, { type: "grab" }>,
 ): void {
-  if (!near(p, a.x, a.y, TUNING.buildReachTiles)) throw new GameError(M.tooFar);
   const b = buildingAt(world, a.x, a.y);
+  if (!reaches(p, b, a.x, a.y)) throw new GameError(M.tooFar);
   if (!b) throw new GameError(M.nothingThere);
   const { key, index } = locate(b.x, b.y);
   const delta = world.chunks[key];
@@ -247,6 +264,6 @@ export function sell(
   const slot = Number.isInteger(a.slot) ? inv[a.slot] : undefined;
   if (!slot) throw new GameError(M.nothingInSlot);
   if (pitDistance(head, p) > TUNING.buildReachTiles) throw new GameError(M.tooFar);
-  sellStack(head, slot);
+  sellStack(head, world, slot);
   inv[a.slot] = null;
 }

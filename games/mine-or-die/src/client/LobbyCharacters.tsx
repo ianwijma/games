@@ -24,7 +24,7 @@ export function LobbyCharacters({
   onChange,
 }: {
   seats: readonly LobbySeat[];
-  /** The characters of the saved world (`charactersOfSave`: the played ones too). */
+  /** The characters of the saved world (`lobbyOfSave`: the played ones too). */
   saved: readonly Character[];
   picks: NonNullable<Config["picks"]>;
   disabled: boolean;

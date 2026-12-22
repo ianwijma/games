@@ -115,6 +115,8 @@ export class RealtimeSimulation {
   private paused = false;
   /** A `capture` with `pause` is in force: no tick, no action, no save until `resume`. */
   private captureHeld = false;
+  /** Ms the post of the last disk capture took (its structured clone); part of the next one's `block`. */
+  private capturePostMs = 0;
   /** `world` games: the host term ended (`hold`): no tick, no action, no save until `unhold`. */
   private hostHeld = false;
   /** `world` games: the owner's page is hidden (`hidden`): no tick, no action, no save until shown. */
@@ -303,9 +305,12 @@ export class RealtimeSimulation {
       this.captureHeld = true;
       this.cancelTimer();
     }
+    const started = this.clock.now();
+    const block = () => Math.max(0, this.clock.now() - started) + this.capturePostMs;
     const world = this.definition.world;
     if (!world) {
-      this.emit({ t: "captured", sim: this.sim, id: m.id, state: clone(state) });
+      const copy = clone(state);
+      this.emit({ t: "captured", sim: this.sim, id: m.id, state: copy, block: block() });
       return;
     }
     // The world is serialised here, at the tick boundary the head is copied at: one tick for both.
@@ -317,7 +322,8 @@ export class RealtimeSimulation {
       this.report("toSave threw", error);
       return;
     }
-    this.emit({ t: "captured", sim: this.sim, id: m.id, state: clone(state), save });
+    const copy = clone(state);
+    this.emit({ t: "captured", sim: this.sim, id: m.id, state: copy, save, block: block() });
   }
 
   /** Runs one area hook of the world; a throw is logged once and skipped. */
@@ -1039,7 +1045,15 @@ export class RealtimeSimulation {
     this.flushing = true;
     try {
       while (this.outbox.length > 0 && !this.disposed) {
-        this.send(this.outbox.shift() as SimToPage);
+        const message = this.outbox.shift() as SimToPage;
+        if (message.t !== "captured" || message.id === undefined) {
+          this.send(message);
+          continue;
+        }
+        // Posting a capture clones it here, on the simulation's time.
+        const started = this.clock.now();
+        this.send(message);
+        this.capturePostMs = Math.max(0, this.clock.now() - started);
       }
     } finally {
       this.flushing = false;
