@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { defineRealtimeGame, MAX_AHEAD_TICKS, type RoundState, TICK_MS } from "./types";
 import type { PageToSim, SimToPage } from "./worker";
 import { inProcessSimulation } from "./worker";
+import { createWorldGame, type Head, type WConfig } from "./world.fixture";
 
 // -- a small dummy game ------------------------------------------------------
 
@@ -414,5 +415,266 @@ describe("realtime simulation", () => {
     port.post(controls("a", 4, fake.now(), 0));
     fake.advance(TICK_MS * 2);
     expect(seen.reduce((a, b) => a + b, 0)).toBe(1);
+  });
+});
+
+// -- 2C: the retained world (hold, rebind, unhold) ---------------------------------
+
+/** The head a `captured` message carries (it must be there). */
+const headOf = (message: SimToPage | undefined) =>
+  (message as Extract<SimToPage, { t: "captured" }>).state as RoundState<Head>;
+
+function makeWorld(options: { late?: boolean; confirm?: boolean; config?: Partial<WConfig> } = {}) {
+  const fx = createWorldGame(options.config);
+  const game = options.late ? { ...fx.game, lateJoin: true as const } : fx.game;
+  const fake = createFakeClock(5_000);
+  const port = inProcessSimulation(game, { clock: fake });
+  const out: SimToPage[] = [];
+  port.listen((m) => {
+    out.push(m);
+    if (m.t === "save" && options.confirm !== false) {
+      port.post({ t: "confirmed", tick: (m.state as RoundState<unknown>).tick });
+    }
+  });
+  const seats = ["a", "b", "c"];
+  port.post({
+    t: "load",
+    sim: 1,
+    state: {
+      f: 1,
+      round: 3,
+      tick: 0,
+      rng: 9,
+      seats,
+      ...(options.late && { seatGen: 0 }),
+      game: { ticks: 0, pad: "" },
+      batch: 0,
+      acts: {},
+      worldEpoch: 1,
+    },
+    offset: 0,
+    config: fx.config,
+    world: { seed: 11, save: null },
+  });
+  const of = <T extends SimToPage["t"]>(t: T) =>
+    out.filter((m): m is Extract<SimToPage, { t: T }> => m.t === t);
+  const tick = () => fx.world().ticks;
+  const run = (ticks: number) => fake.advance(ticks * TICK_MS + 1);
+  return { fx, port, fake, out, of, tick, run };
+}
+
+describe("2C world lifetime: hold, rebind, unhold", () => {
+  it("hold: no tick runs, the timer is cancelled, nothing is posted, a retried action gets its stored answer after the resume", () => {
+    const h = makeWorld();
+    h.run(8);
+    h.port.post({ t: "action", player: "a", n: 1, action: { type: "noop" } });
+    h.port.post({ t: "hold" });
+    const posted = h.out.length;
+    const ticks = h.tick();
+    h.run(30);
+    expect(h.tick()).toBe(ticks);
+    expect(h.out.length).toBe(posted);
+    // Held: an action is not applied and gets no verdict (the guest asks again).
+    h.port.post({ t: "action", player: "b", n: 1, action: { type: "noop" } });
+    expect(h.out.length).toBe(posted);
+    h.port.post({ t: "rebind", sim: 2, missing: [], offset: 0 });
+    const cap = h.of("captured")[0];
+    h.port.post({ t: "unhold", sim: 2, tick: headOf(cap).tick });
+    h.out.length = 0;
+    // Its own verdict was stored before the hold: the retry is answered, not applied twice.
+    h.port.post({ t: "action", player: "a", n: 1, action: { type: "noop" } });
+    h.run(8);
+    const verdicts = h.of("batch").flatMap((b) => b.verdicts);
+    expect(verdicts.filter((v) => v.p === "a" && v.n === 1)).toHaveLength(1);
+  });
+
+  it("`confirmed` raises confirmedTick but never unpauses a held run", () => {
+    const h = makeWorld({ confirm: false });
+    h.run(60);
+    const reached = h.tick();
+    expect(reached).toBeLessThanOrEqual(MAX_AHEAD_TICKS + 7); // paused at the ahead limit
+    h.port.post({ t: "hold" });
+    h.port.post({ t: "confirmed", tick: reached });
+    h.run(30);
+    expect(h.tick()).toBe(reached);
+    h.port.post({ t: "rebind", sim: 2, missing: [], offset: 0 });
+    h.port.post({ t: "unhold", sim: 2, tick: reached });
+    h.run(10);
+    expect(h.tick()).toBeGreaterThan(reached); // the resume sets confirmedTick: it runs again
+  });
+
+  it("rebind answers one `captured` under the new sim with the head at the held tick, worldEpoch + 1; only while held", () => {
+    const h = makeWorld();
+    h.run(10);
+    // Not held: ignored.
+    h.port.post({ t: "rebind", sim: 2, missing: [], offset: 0 });
+    expect(h.of("captured")).toHaveLength(0);
+    h.port.post({ t: "hold" });
+    const at = h.tick();
+    h.port.post({ t: "rebind", sim: 2, missing: [], offset: 0 });
+    const [cap, ...rest] = h.of("captured");
+    expect(rest).toHaveLength(0);
+    expect(cap).toMatchObject({ sim: 2 });
+    expect(cap?.id).toBeUndefined();
+    expect(headOf(cap).tick).toBe(at);
+    expect(headOf(cap).worldEpoch).toBe(2);
+    expect(typeof cap?.bytes).toBe("number");
+    // A stale id is ignored; a newer one binds again (a refused capture): + 1 again.
+    h.port.post({ t: "rebind", sim: 2, missing: [], offset: 0 });
+    h.port.post({ t: "rebind", sim: 1, missing: [], offset: 0 });
+    expect(h.of("captured")).toHaveLength(1);
+    h.port.post({ t: "rebind", sim: 3, missing: [], offset: 0 });
+    expect(headOf(h.of("captured")[1]).worldEpoch).toBe(3);
+    expect(h.of("captured")[1]?.sim).toBe(3);
+  });
+
+  it("rebind clears every seat's held input; the world is untouched", () => {
+    const h = makeWorld();
+    h.port.post({ t: "controls", player: "a", n: 7, at: 5_000, controls: { dx: 1 } });
+    h.run(8);
+    h.port.post({ t: "hold" });
+    const belt = h.fx.world().belt;
+    h.port.post({ t: "rebind", sim: 2, missing: [], offset: 0 });
+    expect(h.fx.world().belt).toBe(belt);
+    h.port.post({ t: "unhold", sim: 2, tick: headOf(h.of("captured")[0]).tick });
+    h.out.length = 0;
+    h.run(10);
+    const snap = h.of("snapshot")[0];
+    expect(snap?.acks).toEqual([0, 0, 0]); // lastN: no old input survives
+  });
+
+  it("rebind of a lateJoin round: missing seats depart (seatGen + 1 each) once; a repeated rebind keeps the worker's seating", () => {
+    const h = makeWorld({ late: true });
+    h.run(8);
+    h.port.post({ t: "hold" });
+    h.port.post({ t: "rebind", sim: 2, missing: ["c"], offset: 0 });
+    const state = h.of("captured")[0]?.state as RoundState<Head>;
+    expect(state.seats).toEqual(["a", "b"]);
+    expect(state.seatGen).toBe(1);
+    expect(state.worldEpoch).toBe(2);
+    // The same seat missing again (a refused capture): nothing departs twice, nothing goes back.
+    h.port.post({ t: "rebind", sim: 3, missing: ["c"], offset: 0 });
+    const again = h.of("captured")[1]?.state as RoundState<Head>;
+    expect(again.seats).toEqual(["a", "b"]);
+    expect(again.seatGen).toBe(1);
+    expect(h.fx.gone).toEqual(["c"]);
+  });
+
+  it("unhold guards: a stale sim and a wrong tick are ignored, a duplicate does nothing", () => {
+    const h = makeWorld();
+    h.run(8);
+    h.port.post({ t: "hold" });
+    h.port.post({ t: "rebind", sim: 2, missing: [], offset: 0 });
+    const tick = headOf(h.of("captured")[0]).tick;
+    h.port.post({ t: "unhold", sim: 1, tick });
+    h.port.post({ t: "unhold", sim: 2, tick: tick + 1 });
+    h.run(20);
+    expect(h.tick()).toBe(tick);
+    h.port.post({ t: "unhold", sim: 2, tick });
+    h.run(20);
+    expect(h.tick()).toBeGreaterThan(tick);
+    const now = h.tick();
+    h.port.post({ t: "unhold", sim: 2, tick });
+    h.run(5);
+    expect(h.tick()).toBeGreaterThanOrEqual(now + 4); // still running
+  });
+
+  it("2B's resume does not clear hostHeld, and unhold does not clear a capture pause", () => {
+    // A capture pause, then a host hold: resume leaves the hold.
+    const a = makeWorld();
+    a.run(8);
+    a.port.post({ t: "capture", id: 1, pause: true });
+    a.port.post({ t: "hold" });
+    a.port.post({ t: "resume" });
+    const at = a.tick();
+    a.run(20);
+    expect(a.tick()).toBe(at);
+    a.port.post({ t: "rebind", sim: 2, missing: [], offset: 0 });
+    a.port.post({ t: "unhold", sim: 2, tick: at });
+    a.run(20);
+    expect(a.tick()).toBeGreaterThan(at);
+
+    // A host hold under a capture pause: unhold leaves the pause, resume ends it.
+    const b = makeWorld();
+    b.run(8);
+    b.port.post({ t: "hold" });
+    b.port.post({ t: "capture", id: 1, pause: true });
+    b.port.post({ t: "rebind", sim: 2, missing: [], offset: 0 });
+    const tick = b.tick();
+    b.port.post({ t: "unhold", sim: 2, tick });
+    b.run(20);
+    expect(b.tick()).toBe(tick);
+    b.port.post({ t: "resume" });
+    b.run(20);
+    expect(b.tick()).toBeGreaterThan(tick);
+  });
+
+  it("`hidden` is a flag of its own: no tick while set, showing re-anchors without catch-up, and hold, capture pause and hidden clear independently", () => {
+    const h = makeWorld();
+    h.run(8);
+    h.port.post({ t: "hidden", hidden: true });
+    const at = h.tick();
+    h.run(40);
+    expect(h.tick()).toBe(at);
+    // The held time is not caught up: showing goes on at the normal pace.
+    h.port.post({ t: "hidden", hidden: false });
+    h.run(10);
+    expect(h.tick()).toBeGreaterThanOrEqual(at + 8);
+    expect(h.tick()).toBeLessThanOrEqual(at + 12);
+
+    // hidden under a host hold: showing leaves the hold, unhold leaves nothing running while hidden.
+    const a = makeWorld();
+    a.run(8);
+    a.port.post({ t: "hidden", hidden: true });
+    a.port.post({ t: "hold" });
+    a.port.post({ t: "hidden", hidden: false });
+    const heldAt = a.tick();
+    a.run(20);
+    expect(a.tick()).toBe(heldAt);
+    a.port.post({ t: "rebind", sim: 2, missing: [], offset: 0 });
+    a.port.post({ t: "unhold", sim: 2, tick: heldAt });
+    a.run(20);
+    expect(a.tick()).toBeGreaterThan(heldAt);
+
+    // unhold does not clear hidden; a capture pause and resume do not either.
+    const b = makeWorld();
+    b.run(8);
+    b.port.post({ t: "hold" });
+    b.port.post({ t: "hidden", hidden: true });
+    b.port.post({ t: "rebind", sim: 2, missing: [], offset: 0 });
+    const tick = b.tick();
+    b.port.post({ t: "unhold", sim: 2, tick });
+    b.run(20);
+    expect(b.tick()).toBe(tick);
+    b.port.post({ t: "capture", id: 1, pause: true });
+    b.port.post({ t: "resume" });
+    b.run(20);
+    expect(b.tick()).toBe(tick);
+    b.port.post({ t: "hidden", hidden: false });
+    b.run(20);
+    expect(b.tick()).toBeGreaterThan(tick);
+
+    // hidden does not clear a capture pause.
+    const c = makeWorld();
+    c.run(8);
+    c.port.post({ t: "capture", id: 1, pause: true });
+    c.port.post({ t: "hidden", hidden: true });
+    c.port.post({ t: "hidden", hidden: false });
+    const paused = c.tick();
+    c.run(20);
+    expect(c.tick()).toBe(paused);
+    c.port.post({ t: "resume" });
+    c.run(20);
+    expect(c.tick()).toBeGreaterThan(paused);
+  });
+
+  it("a disk capture while held answers with the held tick's head and world, under the id it was asked with", () => {
+    const h = makeWorld();
+    h.run(12);
+    h.port.post({ t: "hold" });
+    h.port.post({ t: "capture", id: 9, pause: false });
+    const cap = h.of("captured").find((c) => c.id === 9);
+    expect(headOf(cap).tick).toBe(h.tick());
+    expect(cap?.save).toMatchObject({ ticks: h.tick(), belt: h.fx.world().belt });
   });
 });

@@ -7,14 +7,16 @@ import { DIRS } from "../move";
 import { WORLD } from "../tuning";
 import type { ArmPhase, Building, MineStatus, Rot } from "../types";
 import { buildingOrigin, type WorldView } from "../world";
-import { BeltSim } from "./beltsim";
+import { type BeltReader, BeltRuns } from "./beltruns";
 
 /**
- * Host events keep these current on every device (`belt`, `mine` and `chest` events). The belts are
- * a simulation that glides the items between events; mines and chests are keyed "chunk:index".
+ * What a page draws besides the terrain and the buildings. The belts read the area's runs
+ * (`BeltRuns`: items evenly spaced from the rate); mines and chests are keyed "chunk:index" and kept
+ * current from the installed chunks (`mine` status and ore); arms are drawn from the chunk's mode
+ * (idle, moving: a loop on the clock, holding at the front).
  */
 export interface Pictures {
-  belts: BeltSim;
+  belts: BeltReader;
   mines: ReadonlyMap<string, MineStatus>;
   /** The ore each mine takes, as the host last said. */
   ores: ReadonlyMap<string, ItemId>;
@@ -34,10 +36,12 @@ export interface ArmPicture {
   item: ItemId | null;
   p: ArmPhase;
   at: number;
+  /** A moving arm from the area's state: no swing event, the page plays the swing in a loop. */
+  loop?: boolean;
 }
 
 export const NO_PICTURES: Pictures = {
-  belts: new BeltSim(),
+  belts: new BeltRuns(),
   mines: new Map(),
   ores: new Map(),
   chests: new Map(),

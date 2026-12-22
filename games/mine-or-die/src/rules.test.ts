@@ -11,7 +11,7 @@ import { RECIPE_LIST } from "./recipes";
 import { applyEventTo, predictFrom, snapshotOf, spawnOf } from "./sync";
 import { createRig, fixedRandom, type Rig } from "./testing";
 import { TUNING } from "./tuning";
-import { type Controls, newScratch, type State } from "./types";
+import { type Controls, type Head, newScratch } from "./types";
 import { isBlocked, locate, tileAt } from "./world";
 
 function must<T>(v: T | undefined | null): T {
@@ -110,9 +110,8 @@ describe("hand mining", () => {
     expect(count(rig, "iron-ore")).toBe(0);
     const events = rig.step();
     expect(count(rig, "iron-ore")).toBe(1);
-    expect(events.map((e) => e.t)).toEqual(["tile", "inv", "gain"]);
-    expect(events[0]).toMatchObject({ t: "tile", taken: 1 });
-    expect(events[2]).toEqual({ t: "gain", p: "p0", items: [{ item: "iron-ore", n: 1 }] });
+    expect(events.map((e) => e.t)).toEqual(["gain"]);
+    expect(events[0]).toEqual({ t: "gain", p: "p0", items: [{ item: "iron-ore", n: 1 }] });
     rig.run(60);
     expect(count(rig, "iron-ore")).toBe(2);
     expect(tileAt(rig.state, x, y).left).toBe(600 - 2);
@@ -343,7 +342,7 @@ describe("chopping", () => {
     const events = rig.step();
     expect(count(rig, "wood")).toBe(TUNING.woodPerTree);
     expect(count(rig, "sapling")).toBe(1);
-    expect(events[0]).toMatchObject({ t: "tile", tree: 0 });
+    expect(events.map((e) => e.t)).toContain("gain"); // the felled tree is the world's: no tile event
     expect(tileAt(rig.state, x, y).tree).toBe(false);
     expect(me(rig).job).toBeNull();
   });
@@ -517,13 +516,13 @@ describe("hand crafting (d146)", () => {
     rig.give(0, "wood", 3);
     const events = rig.act(0, { type: "craft", recipe: "plank", n: 1 });
     expect(count(rig, "wood")).toBe(2);
-    expect(events.map((e) => e.t)).toEqual(["inv", "craft"]);
+    expect(events.map((e) => e.t)).toEqual(["craft"]);
     rig.run(14);
     expect(count(rig, "plank")).toBe(0);
     const done = rig.step();
     expect(count(rig, "plank")).toBe(2);
     expect(me(rig).craft).toEqual([]);
-    expect(done.map((e) => e.t)).toEqual(["inv", "gain", "craft"]);
+    expect(done.map((e) => e.t)).toEqual(["gain", "craft"]);
   });
 
   it("times every recipe from the table", () => {
@@ -636,7 +635,7 @@ describe("hand crafting (d146)", () => {
     const events = rig.step();
     expect(count(rig, "plank")).toBe(21);
     expect(me(rig).craft).toEqual([]);
-    expect(events.map((e) => e.t)).toEqual(["inv", "gain", "craft"]);
+    expect(events.map((e) => e.t)).toEqual(["gain", "craft"]);
     rig.run(10);
     expect(count(rig, "plank")).toBe(21);
   });
@@ -666,7 +665,7 @@ describe("cancelling the queue", () => {
     rig.run(7);
     expect(count(rig, "wood")).toBe(0);
     const events = rig.act(0, { type: "cancelCraft" });
-    expect(events.map((e) => e.t)).toEqual(["inv", "craft"]);
+    expect(events.map((e) => e.t)).toEqual(["craft"]);
     expect(me(rig).craft).toEqual([]);
     expect([count(rig, "wood"), count(rig, "iron-ore"), count(rig, "coal")]).toEqual([2, 1, 1]);
     rig.run(200);
@@ -753,7 +752,7 @@ describe("items: move, merge and swap (d105)", () => {
     const events = rig.act(0, { type: "move", from: 0, to: 7 });
     expect(me(rig).inv[0]).toBeNull();
     expect(me(rig).inv[7]).toEqual({ item: "gear", n: 3 });
-    expect(events.map((e) => e.t)).toEqual(["inv"]);
+    expect(events).toEqual([]);
   });
 
   it("merges the same item up to 20 and leaves the rest", () => {
@@ -801,10 +800,11 @@ describe("items: move, merge and swap (d105)", () => {
       emit: () => {},
       owner: null,
       keep: () => {},
+      world: rig.world,
       timing: null,
     };
     expect(() =>
-      game.action(rig.state, newScratch(), "stranger", { type: "move", from: 0, to: 1 }, ctx),
+      game.action(rig.head, newScratch(), "stranger", { type: "move", from: 0, to: 1 }, ctx),
     ).toThrow(GameError);
     expect(() => rig.act(0, { type: "move", from: 0, to: 15 })).toThrow("That is not a slot.");
     expect(() => rig.act(0, { type: "move", from: -1, to: 2 })).toThrow("That is not a slot.");
@@ -951,22 +951,28 @@ describe("snapshot, events and prediction", () => {
       const c = rig.state.settings.side / 2;
       rig.place(0, c - 5, c - 4.5);
       rig.plant(c - 3, c - 5);
-      const snap = snapshotOf(rig.state);
+      const snap = snapshotOf(rig.head);
       const list = samples(150, seed);
+      // The walk reads the host's world as the page's area cache (the cache itself is the next step).
+      const cache = rig.copy();
+      const head = structuredClone(rig.head);
       for (let i = 0; i < list.length; i++) {
         rig.step([list[i], undefined]);
         if (i === 49 || i === list.length - 1) {
-          const predicted = must(predictFrom(snap, 0, list.slice(0, i + 1), rig.state));
+          const predicted = must(predictFrom(snap, 0, list.slice(0, i + 1), head, cache));
           expect(predicted).toEqual({ x: me(rig).x, y: me(rig).y });
         }
       }
-      expect(game.predict?.(snap, 0, list, rig.state)).toEqual({ x: me(rig).x, y: me(rig).y });
+      expect(game.predict?.(snap, 0, list, head, cache as never)).toEqual({
+        x: me(rig).x,
+        y: me(rig).y,
+      });
     }
   });
 
   it("predict gives null for a seat that is not in the snapshot", () => {
     const rig = createRig(1);
-    expect(predictFrom(snapshotOf(rig.state), 3, [], rig.state)).toBeNull();
+    expect(predictFrom(snapshotOf(rig.head), 3, [], rig.head)).toBeNull();
   });
 
   it("keeps a 4-player snapshot far under 1,500 bytes, at the far end of a 65,536 map", () => {
@@ -979,7 +985,7 @@ describe("snapshot, events and prediction", () => {
       p.job = { kind: "chop", x: 1, y: 2, left: 3 };
       p.craft = [{ recipe: "iron-plate", n: 1, left: 10, held: [1, 1] }];
     });
-    const json = JSON.stringify(game.snapshot(rig.state, newScratch()));
+    const json = JSON.stringify(game.snapshot(rig.head, newScratch()));
     expect(json.length).toBeLessThan(500);
     expect(JSON.parse(json).p).toHaveLength(4);
   });
@@ -991,7 +997,7 @@ describe("snapshot, events and prediction", () => {
     rig.act(0, { type: "craft", recipe: "iron-plate", n: 1 });
     rig.act(0, { type: "work", x, y });
     rig.run(30);
-    const row = must(snapshotOf(rig.state).p[0]);
+    const row = must(snapshotOf(rig.head).p[0]);
     expect(row[3]).toBe(1); // mining
     expect(row[4]).toBe(128); // half way to the next ore
     expect(row[5]).toBe(1); // iron-plate
@@ -999,9 +1005,9 @@ describe("snapshot, events and prediction", () => {
     expect(row[0] / 256).toBe(me(rig).x);
   });
 
-  it("applyEvent brings a copy of the start state to the host's state", () => {
+  it("applyEvent brings a copy of the start head to the host's head", () => {
     const { rig, x, y } = onOre();
-    const guest: State = JSON.parse(JSON.stringify(rig.state));
+    const guest: Head = JSON.parse(JSON.stringify(rig.head));
     rig.give(0, "wood", 3);
     rig.give(0, "iron-plate", 2);
     rig.act(0, { type: "craft", recipe: "plank", n: 1 });
@@ -1011,12 +1017,9 @@ describe("snapshot, events and prediction", () => {
     rig.act(0, { type: "move", from: 0, to: 6 });
     rig.act(0, { type: "cancelCraft" });
     const kinds = new Set(rig.events.map((e) => e.t));
-    expect([...kinds].sort()).toEqual(["craft", "gain", "inv", "tile"]);
+    expect([...kinds].sort()).toEqual(["craft", "gain"]);
     for (const e of rig.events) applyEventTo(guest, e);
-    const host = me(rig);
     const copy = must(guest.players[must(rig.ids[0])]);
-    expect(copy.inv).toEqual(host.inv);
-    expect(copy.craft).toEqual(host.craft);
-    expect(guest.chunks).toEqual(rig.state.chunks);
+    expect(copy.craft).toEqual(me(rig).craft);
   });
 });

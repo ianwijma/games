@@ -80,7 +80,7 @@ describe("outputValid: a machine outputs only onto a belt piece or a chest", () 
   it("the page reads the same from the buildings: a copy without host truth agrees", () => {
     const { rig, mine, out } = mineRig();
     rig.put("belt", out.x, out.y, 0);
-    const copy = structuredClone(rig.state);
+    const copy = rig.copy();
     for (const delta of Object.values(copy.chunks)) {
       delete delta.belt;
       delete delta.mine;
@@ -144,7 +144,7 @@ describe("labels: they stack, one drawer for every building", () => {
   it("a page without host truth uses the host's pictures", () => {
     const { rig, mine, out } = mineRig();
     rig.put("belt", out.x, out.y, 0);
-    const copy = structuredClone(rig.state);
+    const copy = rig.copy();
     for (const delta of Object.values(copy.chunks)) delete delta.mine;
     expect(labels(copy, mine)).toEqual([]);
     expect(labels(copy, mine, { mine: "waiting" })).toEqual([FULL]);

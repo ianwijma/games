@@ -197,6 +197,8 @@ export function Room({
         : undefined,
     [game, savedData],
   );
+  // The game's Settings reports a draft that cannot start (2C): Start stays disabled meanwhile.
+  const [settingsBlock, setSettingsBlock] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [chatSlot, setChatSlot] = useState<HTMLElement | null>(null);
@@ -282,6 +284,7 @@ export function Room({
       leaveText={realtime ? leaveLabel(snap.status) : "Leave"}
       onLeave={leave}
       message={realtime ? snap.view?.loadMessage : undefined}
+      lost={realtime && snap.view?.saveLost !== undefined}
       onRetry={() => (session as { retryLoad?(): void }).retryLoad?.()}
       theme={game.ownerTheme}
     />
@@ -453,6 +456,8 @@ export function Room({
                       config={snap.config}
                       disabled={!snap.isOwner}
                       onChange={(config: unknown) => quiet(session.configure(config))}
+                      roomMeta={roomMeta}
+                      onBlock={setSettingsBlock}
                       {...(isRealtimeModule(game) &&
                         game.savedLobby && {
                           seats: snap.players.map((p) => ({
@@ -525,7 +530,7 @@ export function Room({
               {snap.isOwner && (
                 <Button
                   variant="primary"
-                  disabled={needed > 0}
+                  disabled={needed > 0 || settingsBlock !== null}
                   onClick={() => quiet(session.start())}
                 >
                   {startLabel(needed, minNeeded)}

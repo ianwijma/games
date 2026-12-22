@@ -9,6 +9,7 @@ import {
   type Transport,
   type TransportLink,
 } from "@games/net";
+import { MAX_UNPACKED_BYTES, PACK_ESCAPE, PACK_PREFIX } from "@games/protocol";
 import { createFakeClock, type FakeClock, Hub, type HubSnapshot } from "@games/relay-core";
 import { createSession, type Session } from "./session";
 import type { GameDefinition } from "./types";
@@ -38,6 +39,26 @@ export function nodeZlibCodec(): PackCodec | null {
       }
     },
   };
+}
+
+/**
+ * A value of a client frame read at once, as the host's code made it: a commit's `state` and
+ * `out[].d` go on the wire packed when worth it (`"~z1:"` + base64 of deflate-raw), or escaped
+ * (`"~z0:"` + a raw string that starts with `~z`). For tests that look at the frames a page puts on
+ * its socket (`rewriteUp`), which carry the packed form. Throws when it cannot read the value.
+ */
+export function unpackNow<T = unknown>(value: T | string): unknown {
+  if (typeof value !== "string") return value;
+  if (value.startsWith(PACK_ESCAPE)) return value.slice(PACK_ESCAPE.length);
+  if (!value.startsWith(PACK_PREFIX)) return value;
+  const codec = nodeZlibCodec();
+  if (!codec) throw new Error("unpackNow needs Node's zlib");
+  const binary = atob(value.slice(PACK_PREFIX.length));
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  const inflated = codec.inflate(bytes, MAX_UNPACKED_BYTES);
+  if (!(inflated instanceof Uint8Array)) throw new Error("a packed value would not inflate");
+  return JSON.parse(new TextDecoder().decode(inflated));
 }
 
 /** Makes every table in this process use the fast codec, when there is one. */

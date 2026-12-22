@@ -343,15 +343,131 @@ Built for Mine or Die (2B): the owner's device keeps the worlds in IndexedDB
 ([mine-or-die/save-and-resume.md](mine-or-die/save-and-resume.md)). Nothing is stored on a
 server, so the browser decides how long a save lives.
 
-| Limit                            | What it means                                                                                                                                                 |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Another tab's room blocks a move | "Continue in new version" removes the site pin. A live room mark of another tab keeps the pin, so the move stops with "Still the old version".                |
-| iPhone eviction                  | Safari deletes the storage of a site not used for 7 days unless it runs from the Home Screen. The game asks for persistent storage and shows "Export backup". |
-| Private windows                  | IndexedDB lasts only until the window closes. This cannot be detected; Export backup is the only help.                                                        |
-| Crash loses a stretch            | A crash of the owner's device loses play since the last save (day end, background, leave). The same-room reload gets the last save back.                      |
-| One writer per world             | A second tab that opens the same world fences the first: it stops saving and offers Export backup.                                                            |
-| World size                       | The world-full limit of 1B still applies (40,000 bytes before compression). Streaming and head-only saves are 2C.                                             |
-| Damaged save on reload           | A save row that fails validation stops the reload with Retry and Leave. There is no "start from the room's copy" choice yet; the row is never overwritten.    |
+| Limit                            | What it means                                                                                                                                                                               |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Another tab's room blocks a move | "Continue in new version" removes the site pin. A live room mark of another tab keeps the pin, so the move stops with "Still the old version".                                              |
+| iPhone eviction                  | Safari deletes the storage of a site not used for 7 days unless it runs from the Home Screen. The game asks for persistent storage and shows "Export backup".                               |
+| Private windows                  | IndexedDB lasts only until the window closes. This cannot be detected; Export backup is the only help.                                                                                      |
+| Crash loses a stretch            | A crash of the owner's device loses play since the last save (world start, day end, background, drain, link loss, leave). See "What a save loses" below.                                    |
+| One writer per world             | A second tab that opens the same world fences the first: it stops saving and offers Export backup.                                                                                          |
+| World size                       | The world-full limit of 1B still applies (40,000 bytes before compression). Streaming and head-only saves are 2C.                                                                           |
+| Damaged save on reload           | A save row that fails validation stops the reload with Retry and Leave. There is no "start from the room's copy" choice yet; the row is never overwritten.                                  |
+| Missing save on reload           | A world game reads the row five times, a second apart, then shows "This world's save is missing or damaged on this device." (Retry, Leave). The room stays open until the owner taps Leave. |
+
+## Mine or Die: 20 players, measured (2C)
+
+Measured 2026-12-23 on head 88cccea (the second of two runs) by
+`npm run loadtest:mine-or-die -w @games/relay` (slice 2C, d127; the script's header lists the
+flags). **These come from one development machine, on loopback (about 0 ms ping), with the
+real relay as a child process and the owner plus 19 guests as real real-time sessions in one
+Node process on real WebSockets.** The owner's simulation runs in that process too (the
+in-process worker), so the process is the busiest part (67 to 81% of a core, event loop delay
+p99 97 to 121 ms); the relay's worst event-loop second was 9 ms. They are not what a phone on
+wifi will see.
+
+The world is 2,048 tiles a side with 6,084 belts in 39 closed rings, two iron ore on every
+tile, so the belts move all the time. The 20 seats start spread over the rings, then walk
+(random headings, `ghost` set so terrain never holds one) for a 60 s window after every seat has
+its first full view and 5 s of warm-up. A seat holds 800 to 4,000 of the belts in its area
+cache. "Worst roster" is 20 names of 32 three-byte characters with chat (100 characters, one a
+player every 4 s) and actions (open and close an inventory, one refused action every sixth)
+running. "Mixed" is the owner and 10 guests at a desktop view (96 x 96, radius 4) and 9 guests
+at a phone view (32 x 32, radius 2); "all radius 4" puts all 19 guests at the desktop view.
+
+| What                                           | Mixed, short names    | Mixed, worst roster   | All radius 4, short names | All radius 4, worst roster |
+| ---------------------------------------------- | --------------------- | --------------------- | ------------------------- | -------------------------- |
+| Owner upload, mean (limit 250 kB/s = 2 Mbit/s) | 48.2 kB/s (0.39)      | 58.6 kB/s (0.47)      | 53.3 kB/s (0.43)          | 60.1 kB/s (0.48)           |
+| Owner upload, worst 5 s / worst 1 s            | 63.3 / 77.4 kB/s      | 73.4 / 92.0 kB/s      | 72.0 / 95.9 kB/s          | 69.5 / 89.9 kB/s           |
+| Area in the owner's commits                    | 22.6 kB/s             | 25.3 kB/s             | 27.4 kB/s                 | 27.4 kB/s                  |
+| Each guest down (min / mean / max)             | 13.6 / 14.4 / 15.7    | 17.2 / 18.4 / 19.5    | 13.5 / 14.6 / 15.5        | 17.5 / 18.3 / 19.0         |
+| Area at a guest (mean / max)                   | 1.1 / 2.3 kB/s        | 1.2 / 2.0 kB/s        | 1.3 / 2.0 kB/s            | 1.3 / 2.0 kB/s             |
+| Relay messages a second (in / out)             | 453 / 799             | 495 / 1,112           | 392 / 759                 | 422 / 1,031                |
+| Busiest connection (limit 60, owner 120)       | guest 25, owner 22    | guest 29, owner 39    | guest 25, owner 22        | guest 27, owner 40         |
+| Largest commit in the run (limit 64,000)       | 25,707 B              | 24,413 B              | 24,888 B                  | 28,330 B                   |
+| Checkpoint part (limit 48,000)                 | 2,113 B               | 2,425 B               | 2,117 B                   | 2,429 B                    |
+| Largest commit in the window                   | 20,323 B              | 20,295 B              | 24,888 B                  | 24,801 B                   |
+| Snapshots at every guest (need 14.70)          | 15.02 a second        | 15.02 a second        | 15.03 a second            | 14.98 a second             |
+| Process CPU (owner + 19 guests)                | 67% of a core         | 70% of a core         | 77% of a core             | 81% of a core              |
+| Rate-limit refusals                            | 0                     | 0                     | 0                         | 0                          |
+| First full view, radius 2 (p50 / max)          | 5.7 / 6.9 s           | 5.2 / 8.1 s           | none in this run          | none in this run           |
+| First full view, radius 4 (p50 / max)          | 9.9 / 10.4 s          | 9.0 / 10.6 s          | 10.6 / 14.4 s             | 12.2 / 15.4 s              |
+| 21st client                                    | refused, 20 unchanged | refused, 20 unchanged | refused, 20 unchanged     | refused, 20 unchanged      |
+
+**All criteria pass in all four runs**: owner upload under 2 Mbit/s (at most 0.48 mean, 0.77 in
+the worst second), no commit over 64,000 bytes, 15 snapshots a second at every guest, no relay
+rate-limit refusals, the 21st client refused with `room is full` and the roster, the relay's
+peer count and every socket unchanged. Notes:
+
+- The snapshot gate allows 98% of 15 a second (14.7). Baseline comparison: the same four runs
+  were made twice on the 2C baseline (dc80a00) and twice on this head, alternating baseline,
+  head, baseline, head, from separate worktrees, with other agents on the machine (load average
+  at the start of each run: 3.0, 5.6, 1.7, 3.3; 5.2 at the end). Snapshots a second at the
+  slowest guest, in the order mixed-short, mixed-worst, all-r4-short, all-r4-worst:
+  baseline 13.92, 14.43, 14.47, 14.40 (5 gates missed) and 15.02, 15.02, 13.03, 15.02 (2
+  missed); head 15.02, 15.03, 14.73, 15.02 and 15.02, 15.02, 15.03, 14.98 (none missed). Process
+  CPU was 70 to 82% on the baseline and 67 to 81% on the head. The misses come from stalls in
+  the test process (its event loop holds 20 sessions and the simulation; baseline max stalls of
+  520 to 1,081 ms, head 125 to 182 ms in the second run) and from what else the machine is
+  doing, not from the head: it is never slower than the baseline. The head sends more (owner
+  upload 0.39 to 0.48 Mbit/s against 0.28 to 0.38) because belts, arms and splitters are now
+  streamed. A run in a separate process for the guests would remove the stalls; it is not built.
+- The largest commit of a run (24 to 31 kB) can come before the measured window (Start and the
+  20 first views). In the window the largest is 20 to 25 kB, and the checkpoint part (what the
+  48,000 limit counts) is 2.1 kB with short names and 2.4 kB at the worst roster.
+- The first full view is measured from Start for all 20 seats at once: the whole square of the
+  seat's radius held in its cache. 20 seats share one upload, so it is the slowest moment of a
+  run; the time was not measured for a single seat that joins alone.
+
+## Mine or Die: what a save loses, and what one costs (2C)
+
+A world is saved at: its first moment (a new world's round, so a reload never finds no row), each
+day end, the page going to the background, a relay drain notice, the first link loss, Leave, the
+final close and game over, and (decision 281) about every 5 minutes while playing, when something
+was played since the last one. Between them a **recovery copy** of the world goes to the device
+every 3 seconds (further apart for a large world: see the table below), next to the full save and never
+over it; it is the whole capture, replaced by each write (a delta of the changed chunks saves
+nothing in a busy world, and replaying the inputs takes minutes on a large one: measured in
+`docs/mine-or-die/specs/2c-stream-scale.md`, "Recovery copy and autosave"). **What is lost is
+what was played since the last completed copy or full save** (a few seconds: a plain reload, a
+crashed or killed page and a dead battery alike; measured: 30 ticks, 1 s, after 30 s of play on a
+normal world; a huge world's copies come further apart, see the table below). The numbers below
+are those of one full save, and also what one copy costs (3 ms and 3.3 kB on a normal world, 189 ms
+and 261 kB on 25,760 belts). (i) A plain
+reload, for a game without the copy: the page hides first (the background save, which also
+pauses the run, so nothing is played after it) and the page's teardown capture follows; both
+need the capture, a gzip and an IndexedDB commit to finish before the page dies. Measured with
+`games/mine-or-die/src/saves.cost.test.ts` on a development machine (Node 22, fake-indexeddb in
+memory, so a phone and a real disk are slower, say 3 to 6 times): a normal world (507 buildings,
+52 kB of JSON, 6 kB gzipped) takes 1 to 2 ms to capture in the worker, 1 ms for the envelope and 5
+to 16 ms to validate, gzip and write (about 10 to 20 ms in all); 3,421 buildings (358 kB, 34 kB
+gzipped) take 7 + 7 + 29 to 46 ms (about 45 to 60 ms); 31,722 buildings (3.3 MB, 297 kB gzipped,
+far past a real world) take 67 to 72 + 79 to 82 + 288 to 350 ms (about 430 to 500 ms). Reading it
+back and validating is about as long as the write. So on a desktop the save of any real world is
+done inside a second; on a phone the largest could take a second or two. A browser does not
+promise that a page that is going away finishes its IndexedDB work, and iOS may end a page with no
+`pagehide` at all (swiped away, killed for memory): then the save of the hide before it is the
+newest, and only the play after it is lost. (ii) A crashed or killed tab (no event): with the copy,
+what was played since its last committed copy; without it (a game that does not opt in),
+everything since the last completed save, up to the whole day in play (a day is 10 to 60 minutes,
+30 by default). (iii) A dead battery: the same as (ii); the copy is on the device once its
+transaction committed. In all three the room's checkpoint holds only the head, so the reload
+reads the row, and the copy on top of it when it builds on that row; the world is the saved one,
+never a mix. Restoring a save a minute old
+into the room that played on is tested (`saves.minute.test.ts`): the save wins, money, quota and
+every item are those of the save, and a day end that came after it is run once more, once.
+
+**How often a copy is made, and what a reload loses (2C).** A copy that costs more should not
+stutter the game, so the next one waits 50 times as long as the last one took (capture, envelope
+and write), which keeps copies at 2% of the time; never under 3 s, at most 60 s. Measured on a
+development machine with `MEASURE_RECOVERY=1` (`games/mine-or-die/src/recovery.measure.test.ts`:
+capture + JSON + gzip in Node; the write to IndexedDB is added, 189 ms in all for the huge world,
+see above). A phone is 3 to 6 times slower: the column "On a phone" takes 4 times.
+
+| World  | Buildings | One copy (dev) | Copy interval | A reload loses at most | On a phone (4 times slower) |
+| ------ | --------- | -------------- | ------------- | ---------------------- | --------------------------- |
+| Normal | 144       | 1.5 ms         | 3 s           | about 3 s              | 3 s (6 ms a copy)           |
+| Large  | 1,520     | 5 ms           | 3 s           | about 3 s              | 3 s (20 ms a copy)          |
+| Huge   | 25,760    | 189 ms         | 9.5 s         | about 10 s             | 38 s (0.76 s a copy)        |
 
 ## Not built yet (tracked here so it is not forgotten)
 

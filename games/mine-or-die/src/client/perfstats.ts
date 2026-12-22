@@ -10,6 +10,8 @@ export interface PerfStats {
   tilesDrawn: number;
   spritesDrawn: number;
   beltItems: number;
+  /** Chunks of the map the view can touch that have not arrived: drawn as dark smog. */
+  smogChunks: number;
   buildings: number;
   labels: number;
   /**
@@ -41,6 +43,7 @@ export const perfStats: PerfStats = {
   tilesDrawn: 0,
   spritesDrawn: 0,
   beltItems: 0,
+  smogChunks: 0,
   buildings: 0,
   labels: 0,
   cached: 0,

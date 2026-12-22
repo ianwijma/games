@@ -13,7 +13,7 @@
 import { type CSSProperties, useState } from "react";
 import { createPortal } from "react-dom";
 import { joinOptions } from "../characters";
-import { M } from "../messages";
+import { TUNING } from "../tuning";
 import type { Character, State } from "../types";
 import { OWNER_THEME } from "./owner-theme";
 
@@ -53,7 +53,10 @@ export const THEME_STYLE: CSSProperties = Object.fromEntries(
   THEME_VARS.map(([key, name]) => [name, OWNER_THEME[key]]),
 ) as CSSProperties;
 
-/** "3 items", "1 item" or "no items": what an unassigned character holds. */
+/**
+ * "3 items", "1 item" or "no items": what a saved character holds. Only a Continue lobby knows it
+ * (the save's characters); a running round's page holds no one else's items, so the sheets omit it.
+ */
 export function itemsText(c: Pick<Character, "inv">): string {
   const n = c.inv.filter((s) => s !== null).length;
   return n === 0 ? "no items" : n === 1 ? "1 item" : `${n} items`;
@@ -74,12 +77,10 @@ function Prompt({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const suggested = o.canPick && o.suggested ? o.free.find((c) => c.id === o.suggested) : undefined;
-  const others = o.canPick ? o.free.filter((c) => c.id !== suggested?.id) : [];
-  // No real choice (no free character, or none that fits): the plain control of 2A.
-  const choice = o.choice && o.canPick;
-  const full = !o.canPick || !o.canCreate;
-  const refusedAlready = joiner.why === M.full;
+  const suggested = o.suggested ? o.free.find((c) => c.id === o.suggested) : undefined;
+  const others = o.free.filter((c) => c.id !== suggested?.id);
+  // No real choice (no free character): the plain control of 2A.
+  const choice = o.choice;
 
   const choose = async (character: string | null): Promise<void> => {
     if (busy) return;
@@ -104,14 +105,16 @@ function Prompt({
   return (
     <li className="mod-join" data-joiner={joiner.id}>
       <span className="mod-join-text">{text}</span>
+      {o.full && (
+        <span className="mod-join-why" data-world-full>
+          {`The world holds ${TUNING.maxCharacters} characters. A new one cannot join; pick one that is free, or refuse.`}
+        </span>
+      )}
       {joiner.why !== null && <span className="mod-join-why">{joiner.why}</span>}
       {error !== null && (
         <span className="mod-join-why" role="alert">
           {error}
         </span>
-      )}
-      {full && !refusedAlready && error !== M.full && (
-        <span className="mod-join-why">{M.full}</span>
       )}
       <span className="mod-join-actions">
         {choice ? (
@@ -140,33 +143,29 @@ function Prompt({
                 {suggested ? "Pick another" : "Pick a character"}
               </button>
             )}
-            {o.canCreate && (
-              <button
-                type="button"
-                className="mod-jbtn"
-                data-control
-                data-primary={suggested ? undefined : true}
-                disabled={busy}
-                onClick={() => void choose(null)}
-              >
-                New character
-              </button>
-            )}
-          </>
-        ) : (
-          o.canCreate && (
             <button
               type="button"
               className="mod-jbtn"
               data-control
-              data-primary
+              data-primary={suggested ? undefined : true}
               disabled={busy}
-              // No choice: no pick, the admission gives a new character (d162, d227).
-              onClick={() => controls.onLetIn(joiner.id)}
+              onClick={() => void choose(null)}
             >
-              Let in
+              New character
             </button>
-          )
+          </>
+        ) : (
+          <button
+            type="button"
+            className="mod-jbtn"
+            data-control
+            data-primary
+            disabled={busy}
+            // No choice: no pick, the admission gives a new character (d162, d227).
+            onClick={() => controls.onLetIn(joiner.id)}
+          >
+            Let in
+          </button>
         )}
         <button
           type="button"
@@ -191,7 +190,6 @@ function Prompt({
                 onClick={() => void choose(c.id)}
               >
                 <span className="mod-pick-name">{c.name}</span>
-                <span className="mod-pick-items">{itemsText(c)}</span>
               </button>
             </li>
           ))}

@@ -700,10 +700,13 @@ export function Pickups({
   popups,
   seats,
   anchorRefs,
+  colours,
 }: {
   popups: SeatPopups;
   seats: number;
   anchorRefs: MutableRefObject<(HTMLDivElement | null)[]>;
+  /** The colour of each seat's player; a seat without one gets its index's colour. */
+  colours?: readonly string[];
 }) {
   return Array.from({ length: seats }, (_, seat) => (
     <div
@@ -715,7 +718,7 @@ export function Pickups({
       className="mod-pops"
       aria-hidden="true"
       // The pill's edge is the player's colour, so a gain reads as theirs when heads are close.
-      style={{ "--pop-colour": seatColour(seat) } as CSSProperties}
+      style={{ "--pop-colour": colours?.[seat] ?? seatColour(seat) } as CSSProperties}
     >
       {(popups[seat] ?? []).map((p) => (
         <div key={p.id} className="mod-pop" style={{ "--slot": p.slot } as CSSProperties}>

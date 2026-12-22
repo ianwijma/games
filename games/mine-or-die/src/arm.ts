@@ -19,16 +19,16 @@ import { putInChest } from "./contents";
 import type { ItemId, Slot } from "./items";
 import { inPort, KINDS, outSource, outTile, recordOf, sideTile } from "./kinds";
 import { TUNING } from "./tuning";
-import type { ArmState, BeltTile, Building, State } from "./types";
+import type { ArmState, BeltTile, Building } from "./types";
 import { buildingAt, locate, type WorldView } from "./world";
 
 /** One item out of the building covering (x, y), or null. */
-export function takeOne(state: State, x: number, y: number): ItemId | null {
-  const b = buildingAt(state, x, y);
+export function takeOne(world: WorldView, x: number, y: number): ItemId | null {
+  const b = buildingAt(world, x, y);
   if (!b) return null;
   const info = KINDS[b.kind];
   const { key, index } = locate(b.x, b.y);
-  const rec = recordOf(state.chunks[key], b.kind)?.[index];
+  const rec = recordOf(world.chunks[key], b.kind)?.[index];
   if (!rec) return null;
   if (info.piece) {
     const q = (rec as BeltTile).q;
@@ -52,18 +52,18 @@ export type PutResult = "ok" | "full" | "no";
 
 /** One item into the building covering (x, y), from the tile (fx, fy). */
 export function putOne(
-  state: State,
+  world: WorldView,
   x: number,
   y: number,
   item: ItemId,
   fx: number,
   fy: number,
 ): PutResult {
-  const b = buildingAt(state, x, y);
+  const b = buildingAt(world, x, y);
   if (!b) return "no";
   const info = KINDS[b.kind];
   const { key, index } = locate(b.x, b.y);
-  const rec = recordOf(state.chunks[key], b.kind)?.[index];
+  const rec = recordOf(world.chunks[key], b.kind)?.[index];
   if (!rec) return "no";
   if (info.piece) {
     if (inPort(b, fx, fy) < 0) return "no";
@@ -104,20 +104,21 @@ export const NO_OUTPUT = "No valid output";
  * by, or null (the arm holds, or its target is not a belt piece).
  */
 export function armOffer(
-  state: State,
+  world: WorldView,
   b: Building,
   arm: ArmState,
 ): { target: Building; port: number } | null {
   if (arm.p !== 2 || arm.i === undefined) return null;
   const front = sideTile(b, "front");
-  const target = buildingAt(state, front.x, front.y);
+  const target = buildingAt(world, front.x, front.y);
   if (!target || !KINDS[target.kind].piece) return null;
   const port = inPort(target, b.x, b.y);
   return port < 0 ? null : { target, port };
 }
 
 /** One arm's tick. Returns the id of a chest that refused the item, or null. */
-export function stepArm(state: State, b: Building, arm: ArmState): { refused: string | null } {
+export function stepArm(world: WorldView, b: Building, arm: ArmState): { refused: string | null } {
+  const state = world;
   const swing = TUNING.armSwingTicks;
   const here = { x: b.x, y: b.y };
   const front = sideTile(b, "front");

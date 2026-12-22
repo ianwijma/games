@@ -14,10 +14,23 @@
  */
 import { GameOver, useHideChat, useTestTools } from "@games/react";
 import type { RealtimeBoardProps } from "@games/realtime";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  cacheView,
+  chunkInstalled,
+  chunkVersion,
+  closeOpenedInventory,
+  createAreaCache,
+  installedKeys,
+  minesOf,
+  noteCentre,
+  openedInventory,
+  ownInventory,
+  reportsOf,
+} from "./area/guest";
 import { sharedSprites } from "./art/shared";
 import { botName, botsOf } from "./bots";
-import { BeltSim, STEP_MS } from "./client/beltsim";
+import { BeltRuns, STEP_MS } from "./client/beltruns";
 import {
   type BuildState,
   buildCount,
@@ -42,8 +55,9 @@ import {
   unpin,
 } from "./client/builder";
 import { caretsOf, ghostCarets } from "./client/carets";
+import { noteChatColours } from "./client/chat-colours";
 import { type ArmClock, armClock } from "./client/clock";
-import { DayEnd } from "./client/dayend";
+import { DayEnd, DayEndMemory } from "./client/dayend";
 import { formatMoney, groupDigits } from "./client/format";
 import { GoOnSlip } from "./client/GoOn";
 import {
@@ -55,9 +69,9 @@ import {
   GLIDE_STOP_MS,
   glide,
   screenToMove,
+  toScreen,
   type View,
   ZOOM_DEFAULT,
-  ZOOM_MIN,
 } from "./client/geometry";
 import {
   bindGestures,
@@ -77,11 +91,15 @@ import {
 } from "./client/Hud";
 import { JoinBanner, type JoinControls } from "./client/Join";
 import { keyMove, MOVE_KEYS, typing } from "./client/keys";
+import { Minimap, Overview } from "./client/Minimap";
+import { emptyLive, type MinimapLive, viewCorners } from "./client/mapview";
 import { type Mine, mineChanged, mineOf, readMine, readPlayers } from "./client/model";
+import { OpenedInventory } from "./client/OpenedInventory";
 import { PlayersSheet } from "./client/Players";
 import { perfStats } from "./client/perfstats";
 import { actionFor, pickAt } from "./client/pick";
 import { addSeatGains, liveSeatPopups, POPUP_LIFE_MS, type SeatPopups } from "./client/pickup";
+import { forgetChunkPictures, readChunkPictures } from "./client/pictures";
 import { createRenderer, type Extras, type GhostDraw } from "./client/render";
 import { type ArmPicture, type Pictures, pictureKey } from "./client/scene";
 import {
@@ -109,14 +127,17 @@ import {
   useBlurOnOpen,
   useSlotDrag,
 } from "./client/Ui";
+import { viewFields, widestZoom } from "./client/viewspan";
 import { WorldSettings } from "./client/WorldSettings";
 import { CONTENTS } from "./contents";
 import { secondsLeft } from "./day";
 import { footprint } from "./factory";
+import type { AreaCache } from "./game";
 import { pitCentre } from "./gen";
 import type { ItemId } from "./items";
 import { M } from "./messages";
-import { seatColour } from "./palette";
+import { characterColour, playerColour, seatColour } from "./palette";
+import { pictureOf } from "./picture";
 import { TUNING } from "./tuning";
 import type {
   Action,
@@ -125,15 +146,27 @@ import type {
   Config,
   Controls,
   Event,
+  Head,
   MineStatus,
   Rot,
   Snapshot,
-  State,
 } from "./types";
-import { buildingAt, buildingOrigin, isPit, locate, oresUnder } from "./world";
+import { buildingAt, buildingOrigin, isPit, locate, oresUnder, type WorldView } from "./world";
 import "./client/mine-or-die.css";
 
-export type BoardProps = RealtimeBoardProps<State, Controls, Action, Config, Snapshot, Event>;
+/**
+ * What the shell hands the board: the round's head (2C) and the page's area cache. The board draws the
+ * world from the cache, the same on the owner's page and on a guest's.
+ */
+export type BoardProps = RealtimeBoardProps<
+  Head,
+  Controls,
+  Action,
+  Config,
+  Snapshot,
+  Event,
+  AreaCache
+>;
 
 /** How long a refusal stays on screen. */
 const NOTE_MS = 2600;
@@ -141,7 +174,7 @@ const NOTE_MS = 2600;
 const SLIP_MS = 5000;
 
 /** Stands in for the price list before the round's state is known. */
-const NO_PRICES: State["prices"] = {};
+const NO_PRICES: Head["prices"] = {};
 
 const enabledOf = (p: BoardProps): boolean => p.view.inputEnabled && p.view.seat !== null;
 
@@ -178,7 +211,7 @@ interface Options {
 const sameOres = (a: BuildUi["ores"], b: BuildUi["ores"]): boolean =>
   a.length === b.length && a.every((o, i) => o.item === b[i]?.item && o.n === b[i]?.n);
 
-const hudOf = (state: State, me: string | undefined): HudState => ({
+const hudOf = (state: Head, me: string | undefined): HudState => ({
   money: state.money,
   earned: state.earned,
   quota: state.quota,
@@ -203,6 +236,19 @@ export function Board(props: BoardProps) {
   const { view, players } = props;
   const propsRef = useRef(props);
   propsRef.current = props;
+  // The page's area cache: until the first full game there is none, and an empty one stands in
+  // (all smog, no inventory, no report).
+  const emptyCache = useRef<AreaCache | null>(null);
+  emptyCache.current ??= createAreaCache();
+  const cache = props.areaCache ?? emptyCache.current;
+  const cacheRef = useRef(cache);
+  cacheRef.current = cache;
+  /** Moves whenever the cache changed (an item installed or dropped): the loop reads it each frame. */
+  const areaVersion = props.areaVersion ?? 0;
+  const versionRef = useRef(areaVersion);
+  versionRef.current = areaVersion;
+  // The chat colours its names by character: the module's `seatColours` asks the head's colours.
+  if (view.game) noteChatColours(view.game.game);
   // Test tools (null in a release): the next world tap may belong to a tile tool, and the page
   // toggles (zoom out, chunk grid) are read each frame. The loop below reads it through a ref.
   const testTools = useTestTools();
@@ -223,11 +269,22 @@ export function Board(props: BoardProps) {
     setUiState(next);
   }, []);
 
-  const [mine, setMineState] = useState<Mine | null>(() => mineOf(view.game, view.seat, undefined));
+  const [mine, setMineState] = useState<Mine | null>(() =>
+    mineOf(view.game, view.seat, undefined, ownInventory(cache)),
+  );
   const mineRef = useRef(mine);
   const setMine = useCallback((m: Mine | null) => {
     mineRef.current = m;
     setMineState(m);
+  }, []);
+
+  // Another player's items you opened (read-only): the cache holds them, and an inventory piece does
+  // not move the area's version, so the loop compares the cache's copy each frame.
+  const [others, setOthersState] = useState(() => openedInventory(cache));
+  const othersRef = useRef(others);
+  const setOthers = useCallback((o: ReturnType<typeof openedInventory>) => {
+    othersRef.current = o;
+    setOthersState(o);
   }, []);
 
   const [note, setNote] = useState<string | null>(null);
@@ -325,6 +382,11 @@ export function Board(props: BoardProps) {
   }, []);
   const [menuOpen, setMenuOpen] = useState(false);
   const [slip, setSlip] = useState(false);
+  // The full-screen overview (2C, d124) and what the minimap draws: written by the render loop.
+  const [overviewOpen, setOverviewOpen] = useState(false);
+  const liveRef = useRef<MinimapLive>(emptyLive());
+  const openOverview = useCallback(() => setOverviewOpen(true), []);
+  const closeOverview = useCallback(() => setOverviewOpen(false), []);
   const lastDay = useRef<number | null>(null);
 
   // Each day's start shows the price slip for 5 s; a reload in the middle of a day shows nothing.
@@ -446,18 +508,53 @@ export function Board(props: BoardProps) {
   }, []);
 
   const picsRef = useRef<{
-    belts: BeltSim;
+    belts: BeltRuns;
     mines: Map<string, MineStatus>;
     ores: Map<string, ItemId>;
     chests: Map<string, boolean>;
     arms: Map<string, ArmPicture>;
   }>({
-    belts: new BeltSim(),
+    belts: new BeltRuns(),
     mines: new Map(),
     ores: new Map(),
     chests: new Map(),
     arms: new Map(),
   });
+
+  // The mines' pictures (status and ore) come from the installed chunks. A chunk is read again only
+  // when its version moved on: the area's version moves whenever one was installed or dropped.
+  const mineVersions = useRef(new Map<string, number>());
+  const minesOfCache = useRef<AreaCache | null>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the cache changes in place; its version says when
+  useEffect(() => {
+    const pics = picsRef.current;
+    const seen = mineVersions.current;
+    if (minesOfCache.current !== cache) {
+      // A new round has a new cache: what the old one said is not about this world.
+      minesOfCache.current = cache;
+      seen.clear();
+      pics.mines.clear();
+      pics.ores.clear();
+      pics.chests.clear();
+      pics.arms.clear();
+    }
+    const keys = installedKeys(cache);
+    for (const key of keys) {
+      const ver = chunkVersion(cache, key);
+      if (ver === undefined || seen.get(key) === ver) continue;
+      seen.set(key, ver);
+      readChunkPictures(cache, key, pics);
+    }
+    // A chunk the cache let go of is forgotten here too, so a new copy of it is read.
+    if (seen.size > keys.length) {
+      const have = new Set(keys);
+      for (const key of [...seen.keys()]) {
+        if (have.has(key)) continue;
+        seen.delete(key);
+        forgetChunkPictures(pics, key);
+      }
+    }
+  }, [cache, areaVersion]);
 
   /**
    * A hold on a building (or a right-click) opens its options menu near the point held: Grab all
@@ -539,12 +636,31 @@ export function Board(props: BoardProps) {
     if (phase !== "day") {
       setWorldOpen(false);
       setPlayersOpen(false);
+      setOverviewOpen(false);
       setOptions(null);
     }
   }, [phase]);
   const toggleMenu = useCallback(() => setMenuOpen((open) => !open), []);
   const closeOptions = useCallback(() => setOptions(null), []);
   const closeSlip = useCallback(() => setSlip(false), []);
+  // Closing another player's items: the cache forgets them and the owner stops sending.
+  const closeOthers = useCallback(() => {
+    closeOpenedInventory(cacheRef.current);
+    setOthers(null);
+    run({ type: "closeInv" });
+  }, [run, setOthers]);
+  useEffect(() => {
+    if (phase !== "day" && othersRef.current) {
+      closeOpenedInventory(cacheRef.current);
+      setOthers(null);
+    }
+  }, [phase, setOthers]);
+  // The Reports list asks for an earlier day, and says when its screen closed.
+  const openReport = useCallback((id: number | null) => run({ type: "openReport", id }), [run]);
+  // What this page has seen of the day-end sequences: one look per report id (page memory only).
+  const dayEnds = useRef(new DayEndMemory());
+  if (state) dayEnds.current.land(view.round, state.reportId, state.phase !== "day");
+  const onBegin = useCallback((id: number) => dayEnds.current.begin(id), []);
 
   // While a round is on screen the page itself never scrolls or rubber-bands (iOS).
   useEffect(() => {
@@ -562,6 +678,7 @@ export function Board(props: BoardProps) {
     close,
     showNote,
     setMine,
+    setOthers,
     setUi,
     pickup,
     setHud,
@@ -578,6 +695,7 @@ export function Board(props: BoardProps) {
     close,
     showNote,
     setMine,
+    setOthers,
     setUi,
     pickup,
     setHud,
@@ -597,11 +715,17 @@ export function Board(props: BoardProps) {
   // The chat button sits where the open sheet goes: hide the shell's chat while it is open (d168).
   // Only while the sheet really renders (it needs your inventory). The menu hides it the same way.
   const sheetShown = ui.open && mine !== null;
-  overlayRef.current = menuOpen || worldOpen || playersOpen || options !== null;
+  overlayRef.current = menuOpen || worldOpen || playersOpen || overviewOpen || options !== null;
   // Between days the day-end sequence owns the screen (its report mounts the chat inline): the
   // floating button would sit over the player list. The options menu can open anywhere.
   useHideChat(
-    sheetShown || menuOpen || worldOpen || playersOpen || phase !== "day" || options !== null,
+    sheetShown ||
+      menuOpen ||
+      worldOpen ||
+      playersOpen ||
+      overviewOpen ||
+      phase !== "day" ||
+      options !== null,
   );
   // Opening the sheet closes the on-screen keyboard.
   useBlurOnOpen(sheetShown);
@@ -639,7 +763,10 @@ export function Board(props: BoardProps) {
     let camReady = false;
     let size = renderer.resize();
     let lastView: View = { ...cam, w: size.w, h: size.h };
-    let world: State | null = null;
+    /** The world as the page's area cache has it (the cache's view; the same object while it stands). */
+    let world: WorldView | null = null;
+    /** The tiles the canvas shows at its widest zoom, which the controls carry (d153, d259). */
+    let fields = viewFields(size.w, size.h);
     /** The day is on: nothing is sent and no building is held while it is not. */
     let dayOn = true;
     /** Where your figure is drawn: the predicted position, glided (see `glide`). */
@@ -656,21 +783,31 @@ export function Board(props: BoardProps) {
     // Held movement: keys win over the stick; only changes are sent.
     const keys = new Set<string>();
     const stick = { x: 0, y: 0 };
-    let sent = { x: 0, y: 0 };
+    /** What the host last got: the move, and the view (0: not told yet). */
+    let sent = { x: 0, y: 0, vw: 0, vh: 0 };
     /** Shift is held: the keys run instead of walk. */
     let run = false;
     /** The tile you last tapped to work: the renderer lights it while you work (it checks it). */
     let workTarget: { x: number; y: number } | null = null;
     const held = (): boolean => sent.x !== 0 || sent.y !== 0;
+    /**
+     * Sends the move and the view when either changed. The view (`vw`, `vh`) is what the canvas shows
+     * at its widest zoom, so it changes only with the canvas (a resize, a turn of the device), never
+     * with the zoom; the host takes the area's radius from it (d153).
+     */
     const sendControls = (): void => {
+      const p = propsRef.current;
+      const on = enabledOf(p);
       let m = { x: 0, y: 0 };
-      if (enabledOf(propsRef.current) && dayOn) {
+      if (on && dayOn) {
         const k = keyMove(keys, run);
         m = k.x !== 0 || k.y !== 0 ? k : stick;
       }
-      if (m.x === sent.x && m.y === sent.y) return;
-      sent = { x: m.x, y: m.y };
-      propsRef.current.handle.setControls({ x: m.x, y: m.y });
+      const vw = on ? fields.vw : sent.vw;
+      const vh = on ? fields.vh : sent.vh;
+      if (m.x === sent.x && m.y === sent.y && vw === sent.vw && vh === sent.vh) return;
+      sent = { x: m.x, y: m.y, vw, vh };
+      p.handle.setControls({ x: m.x, y: m.y, ...(vw > 0 && vh > 0 && { vw, vh }) });
     };
     const neutral = (): void => {
       keys.clear();
@@ -705,8 +842,36 @@ export function Board(props: BoardProps) {
       return bs.path ?? footprint(bs.kind, bs.origin.x, bs.origin.y, bs.rot);
     };
 
-    /** The lowest zoom: lower with the "Zoom out further" cheat on. */
-    const minZoom = (): number => (toolsRef.current?.flag("zoom") ? TUNING.cheatZoomMin : ZOOM_MIN);
+    /**
+     * The lowest zoom: the canvas's widest zoom (`ZOOM_MIN`, higher on a screen that would show more
+     * than 96 tiles, so it never shows more than the area it asked for). The "Zoom out further" cheat
+     * goes lower, but the view the controls carry stays the one at the widest zoom: past it is smog.
+     */
+    const minZoom = (): number =>
+      toolsRef.current?.flag("zoom") ? TUNING.cheatZoomMin : widestZoom(size.w, size.h);
+
+    /** The other players of the last frame, to tell a tap on one from a tap on the ground. */
+    const others: { id: string; x: number; y: number }[] = [];
+    /** The player under a tap (client px), nearest the finger, or null. Never yourself. */
+    const playerUnder = (cx: number, cy: number): string | null => {
+      const at = local(cx, cy);
+      const z = lastView.zoom;
+      let found: string | null = null;
+      let best = Number.POSITIVE_INFINITY;
+      for (const o of others) {
+        const s = toScreen(lastView, o.x, o.y);
+        const dx = at.x - s.x;
+        const dy = at.y - (s.y - 22 * z);
+        // The body: a little over a tile and a half tall on the screen, about a third of a tile wide.
+        if (Math.abs(dx) > 18 * z || Math.abs(dy) > 30 * z) continue;
+        const d = dx * dx + dy * dy;
+        if (d < best) {
+          best = d;
+          found = o.id;
+        }
+      }
+      return found;
+    };
 
     const tapWorld = (cx: number, cy: number, mouse: boolean): void => {
       if (!world) return;
@@ -718,6 +883,15 @@ export function Board(props: BoardProps) {
         return;
       }
       if (!dayOn) return;
+      // Another player on the screen takes the tap: their items open, read-only (d105). With a
+      // building in hand the tap is the ghost's, whoever stands there.
+      if (!buildRef.current.kind) {
+        const who = playerUnder(cx, cy);
+        if (who !== null) {
+          api.current.run({ type: "openInv", player: who });
+          return;
+        }
+      }
       const at = local(cx, cy);
       const pick = pickAt(renderer.pickables(), lastView, at.x, at.y);
       // The pit takes what is held (a stack, or a building thrown away).
@@ -862,8 +1036,11 @@ export function Board(props: BoardProps) {
     window.addEventListener("blur", neutral);
     document.addEventListener("visibilitychange", onVisibility);
 
+    // A resize or a turn of the device is the only thing that changes the view the controls carry.
     const refit = (): void => {
       size = renderer.resize();
+      fields = viewFields(size.w, size.h);
+      sendControls();
     };
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(refit);
     observer?.observe(canvas);
@@ -883,51 +1060,30 @@ export function Board(props: BoardProps) {
       if (frame.restored) {
         // A new round or a restored game: the camera jumps, and the runtime forgot what we held.
         camReady = false;
-        sent = { x: 0, y: 0 };
+        sent = { x: 0, y: 0, vw: 0, vh: 0 };
         pics.belts.reset();
-        pics.mines.clear();
-        pics.ores.clear();
-        pics.chests.clear();
-        pics.arms.clear();
         pendingRef.current = [];
         sendControls();
       }
       const game = frame.game;
       if (!game) return;
-      world = game.game;
-      dayOn = world.phase === "day";
+      const head = game.game;
+      const area = cacheRef.current;
+      world = cacheView(area, head.seed, head.settings);
+      dayOn = head.phase === "day";
+      // The first controls carry the view, so the host knows the radius before any movement.
+      if (enabledOf(p) && (sent.vw !== fields.vw || sent.vh !== fields.vh)) sendControls();
       const seat = p.view.seat;
       const myId = seat === null ? undefined : game.seats[seat];
       for (const fe of frame.events) {
         const ev = fe.event;
         if (ev.t === "note" && ev.p === myId) api.current.showNote(ev.text);
-        else if (ev.t === "full" && ev.player === myId) api.current.showNote(M.full);
-        else if (ev.t === "belt") pics.belts.apply(ev.k, ev.i, ev.q, ev.r, ev.ri);
-        else if (ev.t === "arm") {
-          pics.arms.set(pictureKey(ev.k, ev.i), {
-            item: ev.item ?? null,
-            p: ev.p,
-            at: ev.at,
-          });
-        } else if (ev.t === "mine") {
-          pics.mines.set(pictureKey(ev.k, ev.i), ev.status);
-          pics.ores.set(pictureKey(ev.k, ev.i), ev.ore);
-        } else if (ev.t === "chest") {
-          pics.chests.set(pictureKey(ev.k, ev.i), ev.full);
-        } else if (ev.t === "build") pics.belts.invalidate();
-        else if (ev.t === "destroy") {
-          const at = locate(ev.x, ev.y);
-          pics.belts.invalidate();
-          pics.mines.delete(pictureKey(at.key, at.index));
-          pics.ores.delete(pictureKey(at.key, at.index));
-          pics.chests.delete(pictureKey(at.key, at.index));
-          pics.arms.delete(pictureKey(at.key, at.index));
-        } else if (ev.t === "gain" && !frame.restored) {
+        else if (ev.t === "gain" && !frame.restored) {
           // Every player's gain, yours too, so it is shown once; not for a head that is off screen.
           let at = game.seats.indexOf(ev.p);
           // A bot's gain: its row comes after the seats (cheats).
           if (at < 0) {
-            const bot = botsOf(game.game).findIndex(([botId]) => botId === ev.p);
+            const bot = botsOf(head).findIndex(([botId]) => botId === ev.p);
             if (bot >= 0) at = game.seats.length + bot;
           }
           if (at >= 0 && onScreen[at]) api.current.pickup(at, ev.items, now);
@@ -946,16 +1102,24 @@ export function Board(props: BoardProps) {
             left: snap.left,
             votes: snap.votes,
             voters: snap.voters,
-            voted: myId !== undefined && world.votes.includes(myId),
+            voted: myId !== undefined && head.votes.includes(myId),
           }
-        : hudOf(world, myId);
+        : hudOf(head, myId);
       const shownHud = hudRef.current;
       if (!shownHud || !sameHud(shownHud, nextHud)) api.current.setHud(nextHud);
 
       const scene = readPlayers(frame, seat);
       const me = scene.find((s) => s.seat === seat);
       if (me) me.target = workTarget;
-      const centre = pitCentre(game.game.settings.side) + 0.5;
+      // The other players, for a tap on one (a bot has no items to look at).
+      others.length = 0;
+      for (const s of scene) {
+        const id = game.seats[s.seat];
+        if (s.seat !== seat && id !== undefined) others.push({ id, x: s.x, y: s.y });
+      }
+      // Where you stand: a full cache lets go of the chunks farthest from you first.
+      if (me) noteCentre(area, me.x, me.y);
+      const centre = pitCentre(head.settings.side) + 0.5;
       if (me) {
         // Your figure is drawn at a glided position, and the camera sits on it (see `glide`).
         if (camReady) glide(drawn, me, dt, held() ? GLIDE_MS : GLIDE_STOP_MS);
@@ -980,6 +1144,17 @@ export function Board(props: BoardProps) {
       cam.zoom = clampZoom(cam.zoom, minZoom()); // the cheat turned off: back inside the normal range
       lastView = { x: cam.x, y: cam.y, zoom: cam.zoom, w: size.w, h: size.h };
 
+      // The minimap and the overview redraw from this (2C, d124): the players and the view's corners.
+      const live = liveRef.current;
+      live.side = head.settings.side;
+      live.players = scene.map((s) => ({
+        x: s.x,
+        y: s.y,
+        colour: s.colour,
+        me: s.seat === seat,
+      }));
+      live.view = viewCorners(lastView);
+
       // The ghost of the building in hand, and the belts of a line still waiting for a verdict.
       const inv = mineRef.current?.inv ?? [];
       const heldSlot = uiRef.current.open ? null : uiRef.current.held;
@@ -997,11 +1172,13 @@ export function Board(props: BoardProps) {
       if (bs.kind && me) {
         const bodies = scene.map((s) => ({ x: s.x, y: s.y }));
         const problem = (k: BuildingKind, x: number, y: number, rot: Rot) =>
-          placeProblem(game.game, k, x, y, me, bodies, rot);
-        tiles = ghostTiles(bs, problem, (k, x, y, rot) => overBelt(game.game, k, x, y, rot));
+          placeProblem(world as WorldView, k, x, y, me, bodies, rot);
+        tiles = ghostTiles(bs, problem, (k, x, y, rot) =>
+          overBelt(world as WorldView, k, x, y, rot),
+        );
         // A mine ghost wears the ore it will take; with several kinds under it the player picks.
-        ore = chosenOre(game.game, bs);
-        ores = oreOptions(game.game, bs);
+        ore = chosenOre(world, bs);
+        ores = oreOptions(world, bs);
         ghostRef.current = { tiles, problem, ore };
         const wears = ore ? { item: ore, name: ITEM_NAMES[ore] } : undefined;
         for (const t of tiles) ghosts.push({ kind: bs.kind, ...t, ore: wears });
@@ -1034,11 +1211,18 @@ export function Board(props: BoardProps) {
         api.current.setBuildUi(nextBuild);
       }
 
-      // The items glide on between the host's pictures, at the host's cheat time rate (0 stops them).
-      pics.belts.advance(now, game.game, frame.latest?.snapshot.rate ?? 1);
+      // The items glide along the belts the area describes, at the rate the factory moves its belts:
+      // the host's cheat time rate in a running day, 0 (they stand) at a day's end and while the
+      // world waits for "Go on".
+      pics.belts.advance(
+        now,
+        area,
+        world,
+        dayOn && !head.waiting ? (frame.latest?.snapshot.rate ?? 1) : 0,
+      );
       // Carets: on the ghost being placed, and on the building whose options menu is open.
       const opened = optionsRef.current;
-      const openedB = opened && dayOn ? buildingAt(game.game, opened.x, opened.y) : undefined;
+      const openedB = opened && dayOn ? buildingAt(world, opened.x, opened.y) : undefined;
       const carets = ghostCarets(ghosts);
       if (openedB) carets.push(...caretsOf(openedB));
       // The host tick now, from the newest snapshot, for the arms' swings (a pause never runs ahead).
@@ -1050,7 +1234,9 @@ export function Board(props: BoardProps) {
           newest.snapshot.rate ?? 1,
         );
       }
-      const clock = newest ? (armClockNow ?? undefined) : undefined;
+      // Outside a running day the arms' loops stand still (rate 0).
+      const running = newest ? (armClockNow ?? undefined) : undefined;
+      const clock = running && !dayOn ? { tick: running.tick, rate: 0 } : running;
       const extras: Extras = {
         pictures,
         ghosts,
@@ -1058,12 +1244,14 @@ export function Board(props: BoardProps) {
         clock,
         colourOf: (id) => {
           const at = game.seats.indexOf(id);
-          return at < 0 ? null : seatColour(at);
+          return at < 0 ? null : playerColour(head, at);
         },
         grid: toolsRef.current?.flag("overlay:grid") === true,
+        // A chunk that has not arrived is dark smog (d81).
+        installed: (cx, cy) => chunkInstalled(area, `${cx},${cy}`),
       };
       const drawStart = performance.now();
-      const out = renderer.draw(game.game, lastView, scene, now, extras);
+      const out = renderer.draw(world, lastView, scene, now, extras);
       perfStats.drawMs = performance.now() - drawStart;
       perfStats.zoom = cam.zoom;
       perfStats.viewW = size.w;
@@ -1087,11 +1275,15 @@ export function Board(props: BoardProps) {
         }
       }
 
-      if (mineChanged(frame, seat, mineShown)) {
-        const next = readMine(frame, seat);
+      const own = ownInventory(area);
+      if (mineChanged(frame, seat, mineShown, own)) {
+        const next = readMine(frame, seat, own);
         mineShown = next;
         api.current.setMine(mineShown);
       }
+      // Another player's items, when the owner sent or changed them.
+      const looked = openedInventory(area);
+      if (looked !== othersRef.current) api.current.setOthers(looked);
     };
     raf = requestAnimationFrame(loop);
 
@@ -1112,7 +1304,15 @@ export function Board(props: BoardProps) {
   const seats = view.game?.seats ?? [];
   const bots = view.game ? botsOf(view.game.game) : [];
   const nameOf = (id: string): string => players.find((p) => p.id === id)?.name ?? id;
-  const colours = (id: string): string => seatColour(Math.max(0, seats.indexOf(id)));
+  // A player's colour is its character's (d165), also in the graphs: a player who left is no longer in
+  // `plays`, so it gets a steady colour of its own from its id.
+  const colours = (id: string): string => {
+    const plays = state && Object.hasOwn(state.plays, id) ? state.plays[id] : undefined;
+    return plays ? characterColour(plays.c) : seatColour(hashOf(id));
+  };
+  // The owner's sheets (players, let-in) still read the legacy full shape of the round: characters
+  // with their items. Only the head is known here, so the items count as none.
+  const picture = useMemo(() => (state ? pictureOf(state) : null), [state]);
   const me = view.seat === null ? undefined : seats[view.seat];
   const ended = props.phase === "ended";
   const dayOn = phase === "day";
@@ -1136,10 +1336,16 @@ export function Board(props: BoardProps) {
   if (options?.kind === "mine" && state) {
     const at = locate(options.x, options.y);
     const current =
-      state.chunks[at.key]?.mine?.[at.index]?.ore ??
+      minesOf(cache, at.key).find((m) => m.index === at.index)?.ore ??
       picsRef.current.ores.get(pictureKey(at.key, at.index));
-    if (current) optionsOre = { current, options: oresUnder(state, options.x, options.y) };
+    if (current) {
+      const world = cacheView(cache, state.seed, state.settings);
+      optionsOre = { current, options: oresUnder(world, options.x, options.y) };
+    }
   }
+
+  // The report of the day end on screen, once the area has installed it.
+  const newestReport = reportsOf(cache).newest;
 
   return (
     <div
@@ -1161,7 +1367,7 @@ export function Board(props: BoardProps) {
               }}
               className="mod-tag"
               data-seat={seat}
-              style={{ color: seatColour(seat) }}
+              style={{ color: view.game ? playerColour(view.game.game, seat) : seatColour(seat) }}
             >
               {nameOf(id)}
             </div>
@@ -1179,18 +1385,28 @@ export function Board(props: BoardProps) {
               {botName(id)}
             </div>
           ))}
-          <Pickups popups={popups} seats={seats.length + bots.length} anchorRefs={popAnchors} />
+          <Pickups
+            popups={popups}
+            seats={seats.length + bots.length}
+            anchorRefs={popAnchors}
+            colours={seats.map((_, seat) => (view.game ? playerColour(view.game.game, seat) : ""))}
+          />
         </div>
       </div>
       <div ref={ringRef} className="mod-stick" hidden aria-hidden="true">
         <div ref={knobRef} className="mod-knob" />
       </div>
       {dayOn && hud && <Hud hud={hud} menuOpen={menuOpen} onMenu={toggleMenu} />}
+      {/* Top right, under the HUD row (d124); a tap opens the whole-map overview. */}
+      {dayOn && hud && !menuOpen && <Minimap cache={cache} live={liveRef} onOpen={openOverview} />}
+      {dayOn && overviewOpen && <Overview cache={cache} live={liveRef} onClose={closeOverview} />}
       {dayOn && menuOpen && state && hud && (
         <Menu
-          game={state}
+          game={picture ?? pictureOf(state)}
           hud={hud}
-          kept={props.kept}
+          reports={state}
+          cache={cache}
+          onOpenReport={openReport}
           colours={colours}
           me={me}
           isOwner={props.isOwner}
@@ -1202,12 +1418,12 @@ export function Board(props: BoardProps) {
         />
       )}
       {/* The let-in prompt under the HUD; the menu has its own section while it is open. */}
-      {!ended && !menuOpen && state && joinControls && (
-        <JoinBanner game={state} controls={joinControls} />
+      {!ended && !menuOpen && picture && joinControls && (
+        <JoinBanner game={picture} controls={joinControls} />
       )}
-      {dayOn && playersOpen && props.isOwner && state && (
+      {dayOn && playersOpen && props.isOwner && picture && (
         <PlayersSheet
-          game={state}
+          game={picture}
           onAssign={(player, character) => ask({ type: "assign", player, character })}
           onClose={closePlayers}
         />
@@ -1282,7 +1498,11 @@ export function Board(props: BoardProps) {
         <div className="mod-btnrow">
           <InventoryButton open={ui.open} onToggle={toggle} />
         </div>
-        {sheetShown && mine && (
+        {dayOn && others && (
+          // Another player's items, to look at (d105): in the sheet's place while they are open.
+          <OpenedInventory name={nameOf(others.who)} slots={others.slots} onClose={closeOthers} />
+        )}
+        {sheetShown && mine && !(dayOn && others) && (
           <Sheet
             mine={mine}
             prices={state?.prices ?? NO_PRICES}
@@ -1309,10 +1529,12 @@ export function Board(props: BoardProps) {
       {!dayOn && !ended && state && me && (
         <DayEnd
           game={state}
+          report={newestReport}
           me={me}
           colours={colours}
           isOwner={props.isOwner}
-          round={props.view.round}
+          start={dayEnds.current.start(state.reportId)}
+          onBegin={onBegin}
           act={run}
           chat={props.chat}
         />
@@ -1334,4 +1556,11 @@ export function Board(props: BoardProps) {
       )}
     </div>
   );
+}
+
+/** A small number from an id, for a colour that stays the same for a player who is not in the round. */
+function hashOf(id: string): number {
+  let h = 0;
+  for (let i = 0; i < id.length; i++) h = (Math.imul(h, 31) + id.charCodeAt(i)) | 0;
+  return Math.abs(h);
 }

@@ -9,8 +9,30 @@ export interface TransportHandlers {
 }
 
 export interface TransportLink {
-  send(message: ClientMessage): void;
+  /** Returns the UTF-8 bytes written to the wire (0 when nothing was sent); a link may return nothing. */
+  // biome-ignore lint/suspicious/noConfusingVoidType: existing links return nothing and must stay assignable
+  send(message: ClientMessage): number | void;
   close(): void;
+  /** Bytes accepted but not yet sent (a WebSocket's `bufferedAmount`). Absent means 0. */
+  queuedBytes?(): number;
+}
+
+/** UTF-8 byte length of a string, without allocating. Lone surrogates count as 3 (U+FFFD), as encoders do. */
+export function utf8Length(text: string): number {
+  let bytes = 0;
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i);
+    if (c < 0x80) bytes += 1;
+    else if (c < 0x800) bytes += 2;
+    else if (c >= 0xd800 && c <= 0xdbff && i + 1 < text.length) {
+      const next = text.charCodeAt(i + 1);
+      if (next >= 0xdc00 && next <= 0xdfff) {
+        bytes += 4;
+        i++;
+      } else bytes += 3;
+    } else bytes += 3;
+  }
+  return bytes;
 }
 
 /** A way to reach a relay. `open` starts one connection; handlers are called asynchronously. */
@@ -53,7 +75,13 @@ export function webSocketTransport(url: string, WebSocketCtor?: typeof WebSocket
       socket.onclose = end;
       return {
         send(message) {
-          if (socket.readyState === 1) socket.send(encode(message));
+          if (socket.readyState !== 1) return 0;
+          const text = encode(message);
+          socket.send(text);
+          return utf8Length(text);
+        },
+        queuedBytes() {
+          return socket.readyState === 1 ? (socket.bufferedAmount ?? 0) : 0;
         },
         close() {
           socket.close();

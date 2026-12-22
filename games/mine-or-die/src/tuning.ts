@@ -80,12 +80,40 @@ export const TUNING = {
   ownerWaitChoices: [1, 2, 5, 10],
   /** How far a tile may be to build on it, remove from it or sell to the pit. */
   buildReachTiles: 6,
-  /** The world-full limit in bytes of the widest round (d143). The envelope test decides. */
-  worldLimitBytes: 40_000,
-  /** Seats in a room (step 1 and 2B; 2C raises it). */
-  maxSeats: 4,
-  /** Picks for players waiting to be let in that State keeps (2B); the oldest goes first. */
-  picksMax: 4,
+  /** Seats in a room: the owner and 19 guests (2C, d121). */
+  maxSeats: 20,
+  /** The area around a seat (2C, d80, d153): the largest radius in chunks, and the default one. */
+  areaMaxRadius: 4,
+  areaDefaultRadius: 2,
+  /** Chunks a guest keeps (2C, d87): past this the farthest are dropped. */
+  areaCacheChunks: 200,
+  /** Pieces one chunk version may take (2C, "Chunk payload"). */
+  chunkMaxPieces: 8,
+  /** The least ticks between two sends of another player's open inventory: at most 4 a second. */
+  invMinTicks: 8,
+  /** Versions of a chunk's payload the owner keeps to build a diff from. */
+  chunkHistory: 8,
+  /** Chunk payloads the owner keeps encoded at once (more are dropped, oldest first). */
+  chunkEncodeCache: 4096,
+  /**
+   * World ticks a busy picture (an arm moving, a chest full) stays shown after the last encode saw
+   * it, and an arm's shown item after it was last carried: a chunk does not change every swing (2C).
+   */
+  pictureHoldTicks: 120,
+  /** The widest view a seat may ask for, tiles, and the range its `vw` and `vh` are clamped to. */
+  viewMaxTiles: 96,
+  viewFieldMax: 256,
+  /**
+   * Characters one world holds, played and unassigned together (2C). A new character beyond it is
+   * refused at the let-in; a saved one always rejoins. Far below what a save accepts (256 in
+   * `saves.ts`), so a world at the cap still saves and loads.
+   */
+  maxCharacters: 64,
+  /**
+   * Picks for players waiting to be let in that State keeps (2B); the oldest goes first. Every
+   * guest of a full room may wait at once: `maxSeats` less the owner.
+   */
+  picksMax: 19,
   /** Longest device id (a UUID) and character name (32 characters, as a seat's). */
   deviceMax: 36,
   nameMax: 32,
@@ -138,6 +166,8 @@ export const WORLD = {
   defaultSide: 128,
   minSide: 64,
   maxSide: 65_536,
+  /** A map side is a whole number of chunks (d149, d260): a multiple of this. */
+  sideStep: 16,
   chunk: 16,
   /** Ore patches are placed per region of this many tiles. */
   region: 64,

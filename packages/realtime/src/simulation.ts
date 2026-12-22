@@ -43,10 +43,18 @@ interface Seat {
   hasSample: boolean;
   /** The newest sample is the page's neutral stand-in: its aim means nothing. */
   standIn: boolean;
+  /**
+   * The last controls sample the rules accepted (`parseControls`), kept apart from the held input:
+   * `clearHeld` does not clear it. `world` games hand it to `WorldDef.area`. Null until one came.
+   */
+  lastControls: unknown;
   /** Shots waiting for the next tick, each with the relay time of the sample that carried it. */
   shots: { timing: ShotTiming; at: number }[];
   connected: boolean;
 }
+
+/** One seat's answer to an `areaWant` (the `area` of a `save` message). */
+type AreaAnswer = { seat: PlayerId; pieces: Json[]; s?: number };
 
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 
@@ -75,6 +83,10 @@ export class RealtimeSimulation {
   private sim = 0;
   private state: RoundState<unknown> | null = null;
   private scratch: unknown = null;
+  /** `world` games: the host-only world. Never copied, never posted. */
+  private world: unknown = undefined;
+  /** `world` games: seats the page asked area for at the next save tick, with their budgets. */
+  private wanted = new Map<PlayerId, { budget: number; s?: number }>();
   private seats: Seat[] = [];
   private seatOf = new Map<PlayerId, Seat>();
   private gone = new Set<PlayerId>();
@@ -102,8 +114,12 @@ export class RealtimeSimulation {
   private running = false;
   private paused = false;
   /** A `capture` with `pause` is in force: no tick, no action, no save until `resume`. */
-  private held = false;
-  /** Departures that arrived while held (not `lateJoin`): applied on `resume`. */
+  private captureHeld = false;
+  /** `world` games: the host term ended (`hold`): no tick, no action, no save until `unhold`. */
+  private hostHeld = false;
+  /** `world` games: the owner's page is hidden (`hidden`): no tick, no action, no save until shown. */
+  private hidden = false;
+  /** Departures that arrived under a capture pause (not `lateJoin`): applied on `resume`. */
   private heldGone: PlayerId[] = [];
   private disposed = false;
   private timer: unknown = null;
@@ -175,15 +191,38 @@ export class RealtimeSimulation {
       case "owner":
         this.owner = m.player;
         return;
+      case "areaWant":
+        for (const { seat, budget, s } of m.seats) {
+          if (Number.isFinite(budget) && budget >= 0) {
+            this.wanted.set(seat, { budget, ...(s !== undefined && { s }) });
+          }
+        }
+        return;
+      case "areaAck":
+        this.areaHook("areaAck", () => this.definition.world?.areaAck(this.world, m.seat, m.news));
+        return;
+      case "areaReset":
+        this.wanted.delete(m.seat);
+        this.areaHook("areaReset", () => this.definition.world?.areaReset(this.world, m.seat));
+        return;
       case "stop":
         this.running = false;
         this.paused = false;
-        this.held = false;
+        this.captureHeld = false;
+        this.hostHeld = false;
+        this.hidden = false;
         this.cancelTimer();
+        return;
+      case "hidden":
+        if (!this.definition.world || this.hidden === m.hidden) return;
+        this.hidden = m.hidden;
+        if (m.hidden) this.cancelTimer();
+        else if (this.running && !this.paused && !this.isHeld) this.reanchor();
         return;
       case "confirmed":
         this.confirmedTick = Math.max(this.confirmedTick, m.tick);
-        if (this.paused && this.ahead() < MAX_AHEAD_TICKS) {
+        // A host hold or a hidden page never unpauses: only `unhold` / showing does.
+        if (this.paused && !this.hostHeld && !this.hidden && this.ahead() < MAX_AHEAD_TICKS) {
           this.paused = false;
           this.reanchor();
         }
@@ -216,9 +255,11 @@ export class RealtimeSimulation {
           // A let-in still queued for a peer that left must not seat it.
           this.letIns = this.letIns.filter((x) => x.player.id !== m.player);
           if (this.seatOf.has(m.player)) this.departing.add(m.player);
+          // Held by the host term: no tick comes, so it is applied now, at the held tick.
+          if ((this.hostHeld || this.hidden) && this.running) this.boundary();
           return;
         }
-        if (this.held) {
+        if (this.captureHeld) {
           // A paused capture applies nothing: the departure waits for `resume`.
           if (!this.heldGone.includes(m.player)) this.heldGone.push(m.player);
           return;
@@ -230,6 +271,15 @@ export class RealtimeSimulation {
         return;
       case "resume":
         this.release();
+        return;
+      case "hold":
+        this.hold();
+        return;
+      case "rebind":
+        this.rebind(m);
+        return;
+      case "unhold":
+        this.unhold(m);
         return;
       case "letin":
         if (this.late && this.running) {
@@ -250,22 +300,107 @@ export class RealtimeSimulation {
     const state = this.state;
     if (!state) return;
     if (m.pause && this.running) {
-      this.held = true;
+      this.captureHeld = true;
       this.cancelTimer();
     }
-    this.emit({ t: "captured", sim: this.sim, id: m.id, state: clone(state) });
+    const world = this.definition.world;
+    if (!world) {
+      this.emit({ t: "captured", sim: this.sim, id: m.id, state: clone(state) });
+      return;
+    }
+    // The world is serialised here, at the tick boundary the head is copied at: one tick for both.
+    let save: Json;
+    try {
+      save = world.toSave(state.game, this.world);
+    } catch (error) {
+      // No answer: the page's capture times out and the world goes on.
+      this.report("toSave threw", error);
+      return;
+    }
+    this.emit({ t: "captured", sim: this.sim, id: m.id, state: clone(state), save });
+  }
+
+  /** Runs one area hook of the world; a throw is logged once and skipped. */
+  private areaHook(what: string, call: () => void): void {
+    if (!this.definition.world || !this.state) return;
+    try {
+      call();
+    } catch (error) {
+      this.report(`${what} threw`, error);
+    }
   }
 
   /** `resume`: the pause of a capture ends; time goes on from now (nothing is caught up). */
   private release(): void {
-    if (!this.held) return;
-    this.held = false;
+    if (!this.captureHeld) return;
+    this.captureHeld = false;
     if (!this.running) return;
-    this.reanchor();
+    // Under a host hold the clock is re-anchored by `unhold`, a hidden page by showing it.
+    if (!this.hostHeld && !this.hidden) this.reanchor();
     const gone = this.heldGone.splice(0);
     let changed = false;
     for (const player of gone) if (this.knockOut(player)) changed = true;
     if (changed) this.checkResult();
+  }
+
+  /** Any hold is in force (capture, host term, hidden page): no tick, no action, no save. */
+  private get isHeld(): boolean {
+    return this.captureHeld || this.hostHeld || this.hidden;
+  }
+
+  /** `hold` (2C): the host term ended. No ticks; what was not sent yet is dropped. */
+  private hold(): void {
+    this.hostHeld = true;
+    this.cancelTimer();
+    // Verdicts stay in `acts`, so a retried action gets its stored answer.
+    this.outbox = [];
+    this.events = [];
+    this.verdicts = [];
+    this.seatEvents = [];
+  }
+
+  /**
+   * `rebind` (2C): the new host term takes the run. No old input survives, the missing seats this
+   * worker still has depart (once: a repeated rebind finds them gone), the world epoch moves, and
+   * the head at this (held) tick goes back in one `captured`, which is where the page reads the seats.
+   */
+  private rebind(m: Extract<PageToSim, { t: "rebind" }>): void {
+    const state = this.state;
+    if (!this.hostHeld || !state || !this.definition.world || m.sim <= this.sim) return;
+    this.sim = m.sim;
+    this.offset = m.offset;
+    // Nothing this run held may reach the new term: input, shots, sequence numbers.
+    this.events = [];
+    this.verdicts = [];
+    this.seatEvents = [];
+    this.letIns = [];
+    this.departing.clear();
+    // The seating is the worker's own: a rebind never takes `seats` or `seatGen` from a head (a
+    // refused capture rebinds again, and an older head would move them back).
+    for (const seat of this.seats) this.clearHeld(seat);
+    if (this.late) {
+      // Each departure is one `seatGen` step, applied at this held tick.
+      for (const id of m.missing) if (this.seatOf.has(id)) this.departing.add(id);
+      this.boundary();
+    } else this.knockOutMany(m.missing);
+    this.events = [];
+    this.verdicts = [];
+    this.seatEvents = [];
+    this.outbox = [];
+    state.worldEpoch = (state.worldEpoch ?? 1) + 1;
+    if (this.running) this.checkResult();
+    const { copy, bytes } = cloneSized(state);
+    this.emit({ t: "captured", sim: this.sim, state: copy, bytes });
+  }
+
+  /** `unhold` (2C): the capture was confirmed. The held time is not caught up. */
+  private unhold(m: Extract<PageToSim, { t: "unhold" }>): void {
+    const state = this.state;
+    if (!this.hostHeld || !state || m.sim !== this.sim || m.tick !== state.tick) return;
+    this.confirmedTick = m.tick;
+    this.hostHeld = false;
+    this.paused = false;
+    if (this.running && !this.captureHeld && !this.hidden) this.reanchor();
   }
 
   private begin(m: Extract<PageToSim, { t: "start" }>): void {
@@ -274,6 +409,7 @@ export class RealtimeSimulation {
     const def = this.definition;
     const random = createRandom(m.seed);
     const game = def.setup({ players: m.players, config: m.config, random, round: m.round });
+    if (def.world) this.world = def.world.create({ config: m.config, seed: m.seed, save: null });
     const state: RoundState<unknown> = {
       f: 1,
       round: m.round,
@@ -281,6 +417,7 @@ export class RealtimeSimulation {
       rng: random.state,
       seats: m.players.map((p) => p.id),
       ...(this.late && { seatGen: 0 }),
+      ...(def.world && { worldEpoch: 1 }),
       game,
       batch: 0,
       acts: {},
@@ -302,6 +439,12 @@ export class RealtimeSimulation {
     if (m.fresh && this.tools) state.tools = true;
     if (this.late) state.seatGen ??= 0;
     this.config = m.config ?? null;
+    const worldDef = this.definition.world;
+    if (worldDef) {
+      // The world is built before anything runs on the head: `playerGone` of a missing seat sees it.
+      if (!m.world) throw new Error("a world game needs its world to load (no `world` in `load`)");
+      this.world = worldDef.create({ config: this.config, seed: m.world.seed, save: m.world.save });
+    }
     this.install(m.sim, state, m.offset);
     // All missing seats first, then the result (the order of the relay's list decides nothing).
     // Their events are already part of the state we hand out, so they are not batched.
@@ -332,6 +475,7 @@ export class RealtimeSimulation {
     });
     this.seats = state.seats.map((id) => this.newSeat(id, true));
     this.seatOf = new Map(this.seats.map((s) => [s.id, s]));
+    this.wanted = new Map();
     this.gone = new Set();
     this.departing = new Set();
     this.letIns = [];
@@ -340,7 +484,9 @@ export class RealtimeSimulation {
     this.verdicts = [];
     this.confirmedTick = state.tick;
     this.paused = false;
-    this.held = false;
+    this.captureHeld = false;
+    this.hostHeld = false;
+    this.hidden = false;
     this.heldGone = [];
     this.toolTick = true;
     this.toolCalls = new Map();
@@ -399,6 +545,7 @@ export class RealtimeSimulation {
       at: 0,
       hasSample: false,
       standIn: false,
+      lastControls: null,
       shots: [],
       connected,
     };
@@ -497,6 +644,8 @@ export class RealtimeSimulation {
     if (parsed === null || parsed === undefined) return;
     seat.lastN = m.n;
     seat.controls = parsed;
+    // The stand-in sample of an input-off page means nothing for a view: only a real one counts.
+    if (m.standIn !== true) seat.lastControls = parsed;
     seat.at = m.at;
     seat.hasSample = true;
     seat.standIn = m.standIn === true;
@@ -519,7 +668,7 @@ export class RealtimeSimulation {
   private onAction(m: Extract<PageToSim, { t: "action" }>): void {
     const state = this.state as RoundState<unknown>;
     // A paused capture applies nothing; the guest asks again after `resume` (no verdict is stored).
-    if (!this.running || this.held) return;
+    if (!this.running || this.isHeld) return;
     // Admissions come before the tick's actions, so a let-in that is already here goes first.
     this.boundary();
     if (!this.seatOf.has(m.player) || this.departing.has(m.player)) return;
@@ -659,7 +808,7 @@ export class RealtimeSimulation {
   }
 
   private afterWork(): void {
-    if (this.running && !this.paused && !this.held && !this.disposed) {
+    if (this.running && !this.paused && !this.isHeld && !this.disposed) {
       // Handle anything already due, then wait for the next tick.
       this.advance();
       this.schedule();
@@ -668,7 +817,7 @@ export class RealtimeSimulation {
   }
 
   private schedule(): void {
-    if (this.timer !== null || !this.running || this.paused || this.held || this.disposed) return;
+    if (this.timer !== null || !this.running || this.paused || this.isHeld || this.disposed) return;
     const wait = Math.max(0, this.due() - this.clock.now() - EPS);
     this.timer = this.clock.setTimer(() => {
       this.timer = null;
@@ -755,15 +904,56 @@ export class RealtimeSimulation {
     this.evalHooks();
     if (state.tick % SNAPSHOT_EVERY === 0) this.flushSnapshot();
     if (state.tick % SAVE_EVERY === 0) {
-      this.emitState("save", state);
+      this.emitState("save", state, false, this.areaFor(state));
     }
   }
 
+  /**
+   * `world` games, at a save tick: the pieces of every seat the page asked for, in the order it
+   * asked, computed in the worker where the world is. A seat that is gone or not seated gets an
+   * empty answer, so the page's request is closed either way.
+   */
+  private areaFor(state: RoundState<unknown>): AreaAnswer[] | undefined {
+    const world = this.definition.world;
+    if (!world || this.wanted.size === 0) return undefined;
+    const answers: AreaAnswer[] = [];
+    for (const [id, { budget, s }] of this.wanted) {
+      const seat = this.seatOf.get(id);
+      let pieces: Json[] = [];
+      if (seat && !this.gone.has(id)) {
+        try {
+          const made = world.area(
+            this.world,
+            state.game,
+            id,
+            (seat.lastControls ?? null) as never,
+            budget,
+          );
+          if (Array.isArray(made)) pieces = made;
+        } catch (error) {
+          this.report("area threw", error);
+        }
+      }
+      answers.push({ seat: id, pieces, ...(s !== undefined && { s }) });
+    }
+    this.wanted.clear();
+    return answers;
+  }
+
   /** A `full` or `save` message: a copy of the round and its encoded size. */
-  private emitState(t: "full" | "save", state: RoundState<unknown>, all = false): void {
+  private emitState(
+    t: "full" | "save",
+    state: RoundState<unknown>,
+    all = false,
+    area?: AreaAnswer[],
+  ): void {
     const { copy, bytes } = cloneSized(state);
+    if (t === "save") {
+      this.emit({ t, sim: this.sim, state: copy, bytes, ...(area && { area }) });
+      return;
+    }
     this.emit(
-      t === "full" && all
+      all
         ? { t, sim: this.sim, state: copy, bytes, all: true }
         : { t, sim: this.sim, state: copy, bytes },
     );
@@ -776,6 +966,7 @@ export class RealtimeSimulation {
     const state = this.state as RoundState<unknown>;
     const random = createRandom(state.rng);
     return {
+      world: this.world,
       tick,
       random,
       seats: state.seats,

@@ -1,35 +1,37 @@
-/** Small changes to the round's chunk records, each paired with the event guests apply. */
+/**
+ * Small changes to the world's chunk records. Every terrain change tells the overview (`touch`); no
+ * event is emitted: the change reaches a seat only as area, never through the shared batch (2C).
+ */
 import { HOLD_MAPS } from "./kinds";
-import type { Event, State } from "./types";
+import type { World } from "./types";
 import { deltaOf, locate } from "./world";
 
-/** Ore taken from a tile: the new total, as the `tile` event says it. */
-export function takeOre(state: State, x: number, y: number, emit: (e: Event) => void): void {
+/** Ore taken from a tile: one more. The overview's cell is read again when the tile is a sample point. */
+export function takeOre(world: World, x: number, y: number): void {
   const { key, index } = locate(x, y);
-  const delta = deltaOf(state, key);
+  const delta = deltaOf(world, key);
   const taken = delta.taken ?? {};
   delta.taken = taken;
-  const total = (taken[index] ?? 0) + 1;
-  taken[index] = total;
-  emit({ t: "tile", k: key, i: index, taken: total });
+  taken[index] = (taken[index] ?? 0) + 1;
+  world.overview.touch(x, y);
 }
 
-export function cutTree(state: State, x: number, y: number, emit: (e: Event) => void): void {
+export function cutTree(world: World, x: number, y: number): void {
   const { key, index } = locate(x, y);
-  const delta = deltaOf(state, key);
+  const delta = deltaOf(world, key);
   const trees = delta.trees ?? {};
   delta.trees = trees;
   trees[index] = 0;
-  emit({ t: "tile", k: key, i: index, tree: 0 });
+  world.overview.touch(x, y);
 }
 
 /** Drops the empty maps of a chunk and the chunk itself when nothing is left in it. */
-export function pruneChunk(state: State, key: string): void {
-  const delta = state.chunks[key];
+export function pruneChunk(world: Pick<World, "chunks">, key: string): void {
+  const delta = world.chunks[key];
   if (!delta) return;
   for (const map of ["taken", "trees", "b", ...HOLD_MAPS] as const) {
     const records = delta[map];
     if (records && Object.keys(records).length === 0) delete delta[map];
   }
-  if (Object.keys(delta).length === 0) delete state.chunks[key];
+  if (Object.keys(delta).length === 0) delete world.chunks[key];
 }

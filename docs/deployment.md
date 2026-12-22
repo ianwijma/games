@@ -370,8 +370,8 @@ Any open PR from a branch in this repo can get its own copy of the site and
 relay, like Vercel's previews. The homelab's Argo CD ApplicationSet (pull
 request generator) deploys them; this repo builds the images.
 
-**To get one, add the `preview` label to the PR.** After the checks pass, a
-comment on the PR gives the addresses:
+**To get one, add the `preview` label to the PR.** Once the images are
+built, a comment on the PR gives the addresses:
 
 | Piece | Address                                   |
 | ----- | ----------------------------------------- |
@@ -394,10 +394,14 @@ version starts with `pr-` has neither: when `version.json` shows a newer
 version, the page moves to it on load, on coming back to the front and on the
 poll, with or without a room, and the worker never serves a pinned old version.
 
-**When it updates.** Every push to a labelled PR runs the CI checks, builds
-both images from the PR's head commit and updates the comment. Argo CD polls,
-so the new commit goes live about 3 to 5 minutes after the comment changes. A
-new push cancels a build that is still running.
+**When it updates.** Every push to a labelled PR builds both images from the
+PR's head commit and updates the comment. Argo CD polls, so the new commit goes
+live about 3 to 5 minutes after the comment changes. A new push cancels a build
+that is still running.
+
+**No tests.** A preview does not run or wait for the checks, so it is live as
+soon as possible, even when a test fails. The PR's own CI run (`ci.yml`) has the
+tests.
 
 **When it is deleted.** Removing the label, closing the PR or merging it
 deletes the preview (Argo CD stops seeing the PR), and the comment says so.
@@ -443,12 +447,12 @@ same commit. Cleanup deletes only versions whose tags are all `pr-<n>-*`;
 
 ### Workflows
 
-| File                                   | Runs on                                                                   | Does                                                                                                         |
-| -------------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `.github/workflows/preview.yml`        | `pull_request`: opened, synchronize, reopened, labeled, unlabeled, closed | Runs `ci.yml`, builds and pushes both images, keeps the sticky comment, deletes `pr-<n>-*` versions on close |
-| `.github/workflows/preview-expiry.yml` | Daily at 04:17 UTC, and by hand                                           | Removes the label from PRs whose head commit is older than `MAX_AGE_DAYS` (7), updates the comment           |
-| `.github/workflows/ci.yml`             | Also `workflow_call`                                                      | The checks a preview needs to pass first                                                                     |
-| `.github/actions/build-image`          | Used by `images.yml`, `preview.yml` and `release.yml`                     | Builds and pushes one image                                                                                  |
+| File                                   | Runs on                                                                   | Does                                                                                               |
+| -------------------------------------- | ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `.github/workflows/preview.yml`        | `pull_request`: opened, synchronize, reopened, labeled, unlabeled, closed | Builds and pushes both images, keeps the sticky comment, deletes `pr-<n>-*` versions on close      |
+| `.github/workflows/preview-expiry.yml` | Daily at 04:17 UTC, and by hand                                           | Removes the label from PRs whose head commit is older than `MAX_AGE_DAYS` (7), updates the comment |
+| `.github/workflows/ci.yml`             | Every PR, pushes to `main` and `develop`, and `workflow_call`             | The checks and tests. Previews do not wait for them; `release.yml` does                            |
+| `.github/actions/build-image`          | Used by `images.yml`, `preview.yml` and `release.yml`                     | Builds and pushes one image                                                                        |
 
 Run the expiry by hand from the Actions tab; the dry-run box is ticked by
 default and only lists what would expire. A label removed by the expiry
@@ -798,6 +802,20 @@ these use the load test (a fixed load) or the ramp (add rooms until it fails).
 
 When running the load test over the internet, the `MAX_CONN_PER_IP` cap applies
 to the machine running it. Raise the cap for the test and put it back after.
+
+The two real-time games have their own load tests, which play the real game
+through the real relay with 20 players:
+
+- `npm run loadtest:boxed-in -w @games/relay`: Boxed In, the host a headless
+  browser (results in `docs/limitations.md`, "Boxed In: measured").
+- `npm run loadtest:mine-or-die -w @games/relay`: Mine or Die (2C), a 2,048 tile
+  world with a factory of 6,000 or more belts, four runs (10 desktop and 9 phone
+  views, then all at radius 4; short names, then the worst legal roster with chat
+  and actions), then a 21st client that must be refused. It exits 0 only when
+  owner upload is under 2 Mbit/s, no commit is over 64 KB, every guest gets 15
+  snapshots a second, the relay refuses nothing for rate and the 21st is refused.
+  `--runs mixed-short --window-s 20` makes a short check; results in
+  `docs/limitations.md`, "Mine or Die: 20 players, measured (2C)".
 
 ### Watching it in production
 

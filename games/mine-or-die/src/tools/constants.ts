@@ -1,7 +1,7 @@
 /**
  * Every number and refusal text of the cheats (test tools, 1C) in one block. Shared by the host
  * appliers (`host.ts`) and the page list (`page.ts`). The rules never import this file; the numbers
- * the rules themselves read (`State.rate`'s upper bound, the lowest zoom) are in `tuning.ts`.
+ * the rules themselves read (`Head.rate`'s upper bound, the lowest zoom) are in `tuning.ts`.
  * Refusals are at most as long as `LONGEST_MESSAGE`, so a verdict never outgrows its reserve.
  */
 export const CHEAT = {
@@ -39,5 +39,4 @@ export const REFUSE = {
   blocked: "That tile is blocked.",
   notChest: "That is not a chest.",
   tooManyBots: "Eight bots at most.",
-  full: "World is full.",
 } as const;

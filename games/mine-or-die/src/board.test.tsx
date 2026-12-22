@@ -21,12 +21,16 @@ import {
 } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { encodeContent, fullPart, parseKey } from "./area/chunk";
+import { type AreaCache, applyArea, createAreaCache, openedInventory } from "./area/guest";
 import { Board, type BoardProps } from "./Board";
 import { placeProblem } from "./client/builder";
+import { chatSeatColours } from "./client/chat-colours";
 import { toScreen } from "./client/geometry";
 import { TAP_MS } from "./client/gestures";
 import { CHAT_LIFT } from "./client/layout";
 import type { Frame } from "./client/model";
+import { perfStats } from "./client/perfstats";
 import { HOLD_MS } from "./client/sheet-touch";
 import { pitCentre } from "./gen";
 import { M } from "./messages";
@@ -35,7 +39,7 @@ import { PALETTE } from "./palette";
 import { RECIPE_LIST } from "./recipes";
 import { snapshotOf } from "./sync";
 import { createRig, type Rig } from "./testing";
-import type { Action, Controls, Event, Snapshot, State } from "./types";
+import type { Action, Controls, Event, Head, Snapshot, State } from "./types";
 import { tileAt } from "./world";
 
 // --- a stand-in for the shell's chat -----------------------------------------------------------
@@ -124,13 +128,15 @@ const W = 390;
 const WORLD_H = 780;
 const SCREEN_H = 844;
 
-type Handle = RealtimeHandle<State, Controls, Action, Snapshot, Event>;
+type Handle = RealtimeHandle<Head, Controls, Action, Snapshot, Event>;
 const NAMES = ["Ann", "Bo", "Cy", "Di"];
 
 let host: HTMLDivElement;
 let root: Root;
 let queue: FrameRequestCallback[] = [];
 let clock = 0;
+/** The world canvas's box: a test sets it before it mounts (a big screen) or while it runs (a resize). */
+const canvasBox = { w: W, h: WORLD_H };
 
 const box = (w: number, h: number): DOMRect =>
   ({
@@ -154,8 +160,10 @@ beforeEach(() => {
   vi.stubGlobal("requestAnimationFrame", (cb: FrameRequestCallback) => queue.push(cb));
   vi.stubGlobal("cancelAnimationFrame", () => {});
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+  canvasBox.w = W;
+  canvasBox.h = WORLD_H;
   vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
-    return this.classList.contains("mod-canvas") ? box(W, WORLD_H) : box(W, SCREEN_H);
+    return this.classList.contains("mod-canvas") ? box(canvasBox.w, canvasBox.h) : box(W, SCREEN_H);
   });
 });
 
@@ -172,11 +180,30 @@ interface Mounted {
   rig: Rig;
   act: ReturnType<typeof vi.fn>;
   setControls: ReturnType<typeof vi.fn>;
+  /** The first controls the board sent (the view it carries), before the mount's calls were cleared. */
+  firstControls: Controls | undefined;
+  /** The page's area cache, as the owner's page keeps it. */
+  cache: AreaCache;
+  /** Chunks arrive: the page installs them whole, as the owner sends them. */
+  install(keys: readonly string[]): void;
   /** Runs the animation frames that are waiting. */
   pump(times?: number): void;
   frame: { value: Frame };
   /** Hands an event to the board with the next frame, as the host's events arrive. */
   emit(e: Event): void;
+  /** The shell hands the board the head and the cache as they are now (a new `view`, a new area version). */
+  refresh(): void;
+}
+
+/** The chunks around a point: the page has them installed, so nothing near it is smog. */
+function chunksAround(x: number, y: number, radius: number): string[] {
+  const cx = Math.floor(x / 16);
+  const cy = Math.floor(y / 16);
+  const keys: string[] = [];
+  for (let j = cy - radius; j <= cy + radius; j++) {
+    for (let i = cx - radius; i <= cx + radius; i++) if (i >= 0 && j >= 0) keys.push(`${i},${j}`);
+  }
+  return keys;
 }
 
 /** Mounts a Board for seat 0 of a round of `players` seats, in the stand-in shell. */
@@ -194,17 +221,41 @@ function mount(
     /** The owner's pending joiners, and the let-in actions the shell may pass (2A). */
     joiners?: { id: string; name: string; why: string | null; device?: string }[];
     joinActions?: BoardProps["joinActions"];
+    /** The chunks the page holds around each player at the start, in chunks of radius. Default 3. */
+    areaRadius?: number;
   } = {},
 ): Mounted {
   const rig = options.rig ?? createRig(players);
   const snapshot = (): Snapshot => {
-    const s = snapshotOf(rig.state);
+    const s = snapshotOf(rig.head);
     const row = s.p[0];
     if (row) options.patch?.(row);
     return s;
   };
-  // Events replace a player's inventory and queue arrays, and only when they change: a copy is
-  // kept until the content differs, as the page's copy of the round does.
+  // The page's area cache, filled the way the owner's page fills it: the chunks near the players
+  // arrive whole, and a chunk the round changes is sent again; the seat's own items follow.
+  const cache = createAreaCache();
+  let version = 0;
+  const installed = new Map<string, string>();
+  const send = (key: string): void => {
+    const at = parseKey(key);
+    if (!at) return;
+    const content = encodeContent(rig.world, at.cx, at.cy, {});
+    const json = JSON.stringify(content);
+    if (installed.get(key) === json) return;
+    installed.set(key, json);
+    applyArea(cache, { k: "ch", key, ver: ++version, i: 0, n: 1, p: fullPart(content) });
+  };
+  const install = (keys: readonly string[]): void => {
+    for (const key of keys) send(key);
+  };
+  for (const id of rig.ids) {
+    const p = rig.head.players[id];
+    if (p) install(chunksAround(p.x, p.y, options.areaRadius ?? 3));
+  }
+  let ownJson = "";
+  // Events replace a player's queue array, and only when it changes: a copy is kept until the
+  // content differs, as the page's copy of the round does.
   const copies = new Map<string, { json: string; copy: unknown }>();
   const copyOf = <T,>(key: string, value: T): T => {
     const json = JSON.stringify(value);
@@ -216,7 +267,17 @@ function mount(
   };
   let pending: Event[] = [];
   const frameOf = (): Frame => {
-    const me = rig.state.players[rig.ids[0] as string];
+    // The chunks the round changed are sent again; the seat's own items when they changed.
+    for (const key of Object.keys(rig.world.chunks)) send(key);
+    const own = rig.state.players[rig.ids[0] as string];
+    if (own) {
+      const json = JSON.stringify(own.inv);
+      if (json !== ownJson) {
+        ownJson = json;
+        applyArea(cache, { k: "inv", o: 1, who: rig.ids[0], s: structuredClone(own.inv) });
+      }
+    }
+    const me = rig.head.players[rig.ids[0] as string];
     const events = pending.map((event) => ({ event }));
     pending = [];
     return {
@@ -233,11 +294,11 @@ function mount(
         rng: 1,
         seats: rig.ids,
         game: {
-          ...rig.state,
+          ...rig.head,
           players: Object.fromEntries(
-            Object.entries(rig.state.players).map(([id, p]) => [
+            Object.entries(rig.head.players).map(([id, p]) => [
               id,
-              { ...p, inv: copyOf(`${id}:inv`, p.inv), craft: copyOf(`${id}:craft`, p.craft) },
+              { ...p, craft: copyOf(`${id}:craft`, p.craft) },
             ]),
           ),
         },
@@ -261,7 +322,7 @@ function mount(
     follow: vi.fn(),
     detach: vi.fn(),
   } as unknown as Handle;
-  const props: BoardProps = {
+  const propsOf = (): BoardProps => ({
     handle,
     view: {
       round: 1,
@@ -289,21 +350,32 @@ function mount(
     backToLobby: async () => {},
     leave: async () => {},
     serverNow: () => 0,
-  };
-  act(() =>
-    root.render(
-      <Shell>
-        <Board {...props} />
-      </Shell>,
-    ),
-  );
+    areaCache: cache,
+    areaVersion: version,
+  });
+  const show = () =>
+    act(() =>
+      root.render(
+        <Shell>
+          <Board {...propsOf()} />
+        </Shell>,
+      ),
+    );
+  show();
   const m: Mounted = {
     rig,
     act: actSpy,
     setControls,
+    firstControls: undefined,
+    cache,
+    install,
     frame: current,
     emit(e) {
       pending.push(e);
+    },
+    refresh() {
+      current.value = frameOf();
+      show();
     },
     pump(times = 1) {
       for (let i = 0; i < times; i++) {
@@ -316,6 +388,9 @@ function mount(
     },
   };
   m.pump();
+  // The first controls carry the view; what the tests count starts after them.
+  m.firstControls = setControls.mock.calls[0]?.[0] as Controls | undefined;
+  setControls.mockClear();
   return m;
 }
 
@@ -493,7 +568,6 @@ describe("Board: hotbar and sheet (d155)", () => {
       document.elementFromPoint = () => el;
     };
     afterEach(() => {
-      // biome-ignore lint/performance/noDelete: restores jsdom's lack of the method
       delete (document as { elementFromPoint?: unknown }).elementFromPoint;
       vi.useRealTimers();
     });
@@ -906,7 +980,7 @@ describe("Board: touch order and tap picking", () => {
     expect(Math.hypot(moving.x, moving.y)).toBeGreaterThan(0.5);
     expect(ringShown()).toBe(true);
     pointer(canvas, "pointerup", 1, 60, 420);
-    expect(m.setControls.mock.calls.at(-1)?.[0]).toEqual({ x: 0, y: 0 });
+    expect(m.setControls.mock.calls.at(-1)?.[0]).toMatchObject({ x: 0, y: 0 });
     expect(ringShown()).toBe(false);
     expect(m.act).not.toHaveBeenCalled();
   });
@@ -921,9 +995,9 @@ describe("Board: touch order and tap picking", () => {
 
     pointer(canvas, "pointerdown", 1, 50, 500);
     pointer(canvas, "pointermove", 1, 120, 500);
-    expect(m.setControls.mock.calls.at(-1)?.[0]).not.toEqual({ x: 0, y: 0 });
+    expect(m.setControls.mock.calls.at(-1)?.[0]).not.toMatchObject({ x: 0, y: 0 });
     pointer(canvas, "pointerdown", 2, 300, 500);
-    expect(m.setControls.mock.calls.at(-1)?.[0]).toEqual({ x: 0, y: 0 });
+    expect(m.setControls.mock.calls.at(-1)?.[0]).toMatchObject({ x: 0, y: 0 });
     expect(ringShown()).toBe(false);
     // 180 px apart become 260: the world comes 1.44 times closer.
     pointer(canvas, "pointermove", 2, 380, 500);
@@ -961,7 +1035,7 @@ describe("Board: touch order and tap picking", () => {
     expect(w.x).toBeLessThan(0);
     expect(w.y).toBeLessThan(0);
     up("KeyW");
-    expect(m.setControls.mock.calls.at(-1)?.[0]).toEqual({ x: 0, y: 0 });
+    expect(m.setControls.mock.calls.at(-1)?.[0]).toMatchObject({ x: 0, y: 0 });
   });
 });
 
@@ -1221,8 +1295,8 @@ describe("Board: pick-up popups", () => {
 });
 
 describe("Board: players (d165)", () => {
-  it("the module's seat colours are the palette", () => {
-    expect(mineOrDie.seatColours).toBe(PALETTE);
+  it("the module's seat colours are the characters' colours (function form)", () => {
+    expect(mineOrDie.seatColours).toBe(chatSeatColours);
   });
 
   it("4 players each get a name label over the head, in their colour", () => {
@@ -1373,7 +1447,7 @@ describe("Board: the HUD and the menu (1B)", () => {
   describe("the owner's menu: Waiting to join (2A, d227)", () => {
     const waiting = [
       { id: "late1", name: "Dana", why: null },
-      { id: "late2", name: "Eli", why: "The world is full for this version." },
+      { id: "late2", name: "Eli", why: "This run is over." },
     ];
     // The shell's `approve` is not needed: Refuse is always there (d228).
     const actions = () => ({ approve: false, letIn: vi.fn(), refuse: vi.fn() });
@@ -1389,7 +1463,7 @@ describe("Board: the HUD and the menu (1B)", () => {
       click($(".mod-menubtn"));
       expect($(".mod-menu-joins").textContent).toContain("Waiting to join");
       expect($(".mod-menu-joins").textContent).toContain("Dana");
-      expect($(".mod-menu-joins").textContent).toContain("The world is full for this version.");
+      expect($(".mod-menu-joins").textContent).toContain("This run is over.");
       expect(labelled("Let in")).toHaveLength(2);
       expect(labelled("Refuse")).toHaveLength(2); // by default, whatever the shell says
       click(labelled("Let in")[1] as HTMLButtonElement);
@@ -1524,8 +1598,11 @@ describe("Board: the HUD and the menu (1B)", () => {
       click(must(menuButton("Players")));
       const dialog = $(".mod-dialog");
       expect(dialog.textContent).toContain("Unassigned characters");
+      // A page holds no one else's items: no count is shown, never a false "no items".
+      expect(dialog.textContent).not.toMatch(/\bitems?\b/i);
       const seat = must(dialog.querySelector<HTMLElement>('[data-seat="p1"]'));
       click(must(button(seat, "Change")));
+      expect(seat.textContent).not.toMatch(/\bitems?\b/i);
       await act(async () => must(button(seat, "Rook")).click());
       expect(m.act).toHaveBeenCalledWith({ type: "assign", player: "p1", character: "c9" });
     });
@@ -1743,15 +1820,15 @@ describe("Board: the HUD and the menu (1B)", () => {
     expect(host.querySelector(".mod-slip")).toBeNull();
   });
 
-  it("the world-full refusal of a tick is shown to you only", () => {
+  it("a note for you is shown to you only", () => {
     const rig = createRig(2);
     const m = mount(2, { rig });
-    m.emit({ t: "full", player: rig.ids[1] as string });
+    m.emit({ t: "note", p: rig.ids[1] as string, text: "Your inventory is full." });
     m.pump();
     expect($('[role="status"]').textContent).toBe("");
-    m.emit({ t: "full", player: rig.ids[0] as string });
+    m.emit({ t: "note", p: rig.ids[0] as string, text: "Your inventory is full." });
     m.pump();
-    expect($('[role="status"]').textContent).toBe("The world is full for this version.");
+    expect($('[role="status"]').textContent).toBe("Your inventory is full.");
   });
 });
 
@@ -2268,22 +2345,83 @@ describe("Board: selling and removing (1B)", () => {
 });
 
 describe("Board: a day that is over, and the end of the round (1B)", () => {
+  /** A day that ends under the page's eyes: the head moves to the shift and counts the report. */
+  const endDay = (m: Mounted): void => {
+    m.rig.state.phase = "shift";
+    m.rig.state.earned = m.rig.state.quota;
+    m.rig.head.reportId = m.rig.head.day;
+    m.refresh();
+    m.pump();
+  };
+
   it("covers the board with the day-end screen and sends nothing from the controls", () => {
-    const rig = createRig(1);
-    rig.state.phase = "shift";
-    rig.state.earned = rig.state.quota;
-    const m = mount(1, { rig });
+    const m = mount(1);
+    endDay(m);
     expect(host.querySelector(".mod-hud")).toBeNull();
     expect(host.querySelector('[data-step="splash"]')).not.toBeNull();
     key("KeyW");
     expect(m.setControls).not.toHaveBeenCalled();
   });
 
-  it("hides the floating chat button during the day end (the report has the chat inline)", () => {
+  it("a page that loads into the shift lands on the report, not the splash (one look per day end)", () => {
     const rig = createRig(1);
     rig.state.phase = "shift";
     rig.state.earned = rig.state.quota;
+    rig.head.reportId = rig.head.day;
     mount(1, { rig });
+    expect(host.querySelector('[data-step="splash"]')).toBeNull();
+    expect(host.querySelector('[data-step="report"]')).not.toBeNull();
+  });
+
+  it("the splash comes from the head and the graphs draw when the report is installed", () => {
+    const m = mount(1);
+    endDay(m);
+    // No report has arrived: the splash shows, and a graph box would be empty.
+    expect(host.querySelector('[data-step="splash"]')?.textContent).toContain("Quota hit");
+    act(() => (host.querySelector(".mod-de") as HTMLElement).click());
+    expect(host.querySelector('[data-step="report"]')).not.toBeNull();
+    expect(host.querySelectorAll('[data-step="report"] polyline[data-player]')).toHaveLength(0);
+    // The last piece lands in the cache; the area's version moves and the board draws it.
+    const id = m.rig.head.reportId;
+    applyArea(m.cache, {
+      k: "rep",
+      id,
+      i: 0,
+      n: 1,
+      h: { day: m.rig.head.day, startMoney: 0, quota: m.rig.head.quota, money: [100, 200, 300] },
+      rows: [{ p: m.rig.ids[0], name: "Ann", from: 0, act: [1, 2, 3], walk: [1, 1, 1] }],
+    });
+    m.refresh();
+    expect(
+      host.querySelectorAll('[data-step="report"] polyline[data-player]').length,
+    ).toBeGreaterThan(0);
+  });
+
+  it("the sequence never starts again for a report id: Continue and a flicker back land on the report", () => {
+    const m = mount(1);
+    endDay(m);
+    expect(host.querySelector('[data-step="splash"]')).not.toBeNull();
+    // Continue: the day is on again; then the same shift is on screen again.
+    m.rig.state.phase = "day";
+    m.refresh();
+    expect(host.querySelector('[data-step="splash"]')).toBeNull();
+    m.rig.state.phase = "shift";
+    m.refresh();
+    expect(host.querySelector('[data-step="splash"]')).toBeNull();
+    expect(host.querySelector('[data-step="report"]')).not.toBeNull();
+    // The next day's end has a new id and its own splash.
+    m.rig.state.phase = "day";
+    m.refresh();
+    m.rig.head.day += 1;
+    m.rig.head.reportId = m.rig.head.day;
+    m.rig.state.phase = "shift";
+    m.refresh();
+    expect(host.querySelector('[data-step="splash"]')).not.toBeNull();
+  });
+
+  it("hides the floating chat button during the day end (the report has the chat inline)", () => {
+    const m = mount(1);
+    endDay(m);
     expect(chatHidden()).toBe(true);
   });
 
@@ -2298,5 +2436,309 @@ describe("Board: a day that is over, and the end of the round (1B)", () => {
     expect($(".gameover").textContent).toContain("Money in total: $12,345");
     expect($(".gameover").textContent).toContain("Days survived: 2");
     expect($(".gameover button").textContent).toBe("Back to lobby");
+  });
+});
+
+// --- 2C: the area, the view the controls carry, the players, the reports ---------------------------
+
+describe("Board: the view the controls carry (2C, d153, d259)", () => {
+  const wheel = (dy: number) =>
+    act(() => {
+      $(".mod").dispatchEvent(
+        new WheelEvent("wheel", { deltaY: dy, bubbles: true, cancelable: true }),
+      );
+    });
+
+  it("the first controls carry vw and vh, measured at the widest zoom 0.7", () => {
+    const m = mount();
+    // 390 x 780 px at zoom 0.7: 390 / (2 x 26 x 0.7) + 780 / (2 x 13 x 0.7) = 10.7 + 42.9, up to 54.
+    expect(m.firstControls).toEqual({ x: 0, y: 0, vw: 54, vh: 54 });
+  });
+
+  it("zooming between 0.7 and 2 sends nothing new", () => {
+    const m = mount();
+    wheel(-600); // in, to the nearest zoom
+    m.pump();
+    expect(perfStats.zoom).toBeCloseTo(2, 5);
+    wheel(1500); // out, to the widest
+    m.pump();
+    expect(perfStats.zoom).toBeCloseTo(0.7, 5);
+    wheel(-300);
+    m.pump();
+    expect(perfStats.zoom).toBeGreaterThan(0.7);
+    expect(m.setControls).not.toHaveBeenCalled();
+  });
+
+  it("a resize or a turn of the device sends the new view, once", () => {
+    const m = mount();
+    canvasBox.w = 780;
+    canvasBox.h = 390;
+    act(() => {
+      window.dispatchEvent(new Event("resize"));
+    });
+    expect(m.setControls).toHaveBeenCalledTimes(1);
+    expect(m.setControls).toHaveBeenLastCalledWith({ x: 0, y: 0, vw: 43, vh: 43 });
+    act(() => {
+      window.dispatchEvent(new Event("resize"));
+    });
+    expect(m.setControls).toHaveBeenCalledTimes(1);
+  });
+
+  it("the movement goes with the view", () => {
+    const m = mount();
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyW", bubbles: true }));
+    });
+    expect(m.setControls.mock.calls.at(-1)?.[0]).toMatchObject({ vw: 54, vh: 54 });
+  });
+
+  describe("a canvas that shows more than 96 tiles at 0.7", () => {
+    const BIG = { w: 4000, h: 2400 };
+    /** A big screen at the lowest zoom shows 169 tiles; the smallest zoom for 96 is about 1.76. */
+    const WIDEST = (BIG.w / 52 + BIG.h / 26) / 96;
+
+    it("gets a raised widest zoom, and asks for at most 96 tiles", () => {
+      canvasBox.w = BIG.w;
+      canvasBox.h = BIG.h;
+      const m = mount();
+      expect(m.firstControls).toEqual({ x: 0, y: 0, vw: 96, vh: 96 });
+      expect(perfStats.zoom).toBeCloseTo(WIDEST, 5);
+      wheel(2000); // as far out as the wheel goes
+      m.pump();
+      expect(perfStats.zoom).toBeCloseTo(WIDEST, 5);
+      expect(m.setControls).not.toHaveBeenCalled();
+    });
+
+    it("the Zoom out cheat goes further out but does not widen the view it asked for", () => {
+      shell.tools = {
+        label: "Cheats",
+        open() {},
+        flag: (id: string) => id === "zoom",
+        tile: null,
+        tapTile: () => false,
+        cancelTile() {},
+      };
+      canvasBox.w = BIG.w;
+      canvasBox.h = BIG.h;
+      const m = mount();
+      wheel(2000);
+      m.pump();
+      expect(perfStats.zoom).toBeLessThan(WIDEST);
+      expect(m.firstControls).toMatchObject({ vw: 96, vh: 96 });
+      expect(m.setControls).not.toHaveBeenCalled();
+      shell.tools = null;
+    });
+
+    it("draws no smog inside the view once the 81 chunks of radius 4 are in", () => {
+      canvasBox.w = BIG.w;
+      canvasBox.h = BIG.h;
+      const settled = mount(1, { rig: createRig(1, { config: { side: 512 } }), areaRadius: 4 });
+      settled.pump(2);
+      expect(perfStats.smogChunks).toBe(0);
+    });
+
+    it("shows smog where the area has not reached (the same screen with radius 2 comes up short)", () => {
+      canvasBox.w = BIG.w;
+      canvasBox.h = BIG.h;
+      const short = mount(1, { rig: createRig(1, { config: { side: 512 } }), areaRadius: 2 });
+      short.pump(2);
+      expect(perfStats.smogChunks).toBeGreaterThan(0);
+    });
+  });
+});
+
+describe("Board: the world from the area cache (2C)", () => {
+  it("a chunk that has not arrived is smog, and is real when it arrives", () => {
+    const rig = createRig(1, { config: { side: 512 } });
+    const m = mount(1, { rig, areaRadius: 0 });
+    m.pump();
+    const before = perfStats.smogChunks;
+    expect(before).toBeGreaterThan(0);
+    const me = rig.head.players[rig.ids[0] as string] as { x: number; y: number };
+    m.install(chunksAround(me.x, me.y, 2));
+    m.pump();
+    expect(perfStats.smogChunks).toBeLessThan(before);
+    m.install(chunksAround(me.x, me.y, 4));
+    m.pump();
+    expect(perfStats.smogChunks).toBe(0);
+  });
+
+  it("your inventory is the cache's: a new one arrives as an area item and the hotbar shows it", () => {
+    const m = mount();
+    const ids = m.rig.ids;
+    const slots = Array.from({ length: 15 }, () => null) as ({ item: string; n: number } | null)[];
+    slots[0] = { item: "wood", n: 7 };
+    applyArea(m.cache, { k: "inv", o: 1, who: ids[0], s: slots });
+    m.pump();
+    expect(slot(0).getAttribute("aria-label")).toBe("Wood, 7");
+  });
+
+  it("buildings come from the cache: a placed belt is in a chunk the page holds", () => {
+    const rig = createRig(1);
+    const at = rig.find((t) => t.ground === 0 && t.ore === null && !t.tree) as {
+      x: number;
+      y: number;
+    };
+    rig.place(0, at.x + 0.5, at.y + 2.5);
+    rig.put("belt", at.x, at.y, 0);
+    const m = mount(1, { rig });
+    m.pump();
+    expect(perfStats.buildings).toBeGreaterThan(0);
+  });
+});
+
+describe("Board: telling players apart (2C, d165)", () => {
+  it("20 players each get a name label, and characters 0 and 10 share a colour", () => {
+    const m = mount(20);
+    const tags = [...host.querySelectorAll<HTMLElement>(".mod-tag")];
+    expect(tags).toHaveLength(20);
+    for (const tag of tags) expect((tag.textContent ?? "").length).toBeGreaterThan(0);
+    expect(new Set(tags.map((t) => t.textContent)).size).toBe(20);
+    const colour = (i: number) => (tags[i] as HTMLElement).style.color;
+    // The colour is the palette's by creation order: the first 10 characters all differ ...
+    expect(new Set(tags.slice(0, 10).map((t) => t.style.color)).size).toBe(10);
+    // ... and the 11th has the first one's colour; the name tells them apart.
+    expect(colour(10)).toBe(colour(0));
+    expect(colour(11)).toBe(colour(1));
+    expect(colour(10)).not.toBe(colour(1));
+    const probe = document.createElement("span");
+    m.rig.ids.forEach((id, seat) => {
+      const n = Number(/^c(\d+)$/.exec(m.rig.head.plays[id]?.c ?? "")?.[1]);
+      probe.style.color = PALETTE[(n - 1) % 10] as string;
+      expect(colour(seat)).toBe(probe.style.color);
+    });
+    // The chat asks for the same colours, by the function form of `seatColours`.
+    const chat = chatSeatColours(m.rig.ids[10] as string, 10);
+    probe.style.color = chat as string;
+    expect(probe.style.color).toBe(colour(10));
+    expect(chatSeatColours("nobody", 3)).toBe(PALETTE[3]);
+  });
+});
+
+describe("Board: another player's items (2C, d105)", () => {
+  /** Two players side by side on bare ground, the camera on the first. */
+  function twoPlayers(): Mounted {
+    const rig = createRig(2);
+    const flat = rig.find((t) => t.ground === 0 && t.ore === null && !t.tree) as {
+      x: number;
+      y: number;
+    };
+    rig.place(0, flat.x + 0.5, flat.y + 0.5);
+    rig.place(1, flat.x + 1.5, flat.y + 0.5);
+    return mount(2, { rig });
+  }
+  const tapOn = (m: Mounted, seat: number) => {
+    const me = m.rig.head.players[m.rig.ids[0] as string] as { x: number; y: number };
+    const p = m.rig.head.players[m.rig.ids[seat] as string] as { x: number; y: number };
+    const feet = toScreen({ x: me.x, y: me.y, zoom: 1, w: W, h: WORLD_H }, p.x, p.y);
+    pointer($(".mod-canvas"), "pointerdown", 1, feet.x, feet.y - 22);
+    pointer($(".mod-canvas"), "pointerup", 1, feet.x + 1, feet.y - 21);
+  };
+  const theirs = (who: string, n: number) => {
+    const slots = Array.from({ length: 15 }, () => null) as ({ item: string; n: number } | null)[];
+    slots[2] = { item: "wood", n };
+    return { k: "inv", who, s: slots };
+  };
+
+  it("a tap on another player sends openInv; a tap on yourself or the ground does not", () => {
+    const m = twoPlayers();
+    tapOn(m, 0);
+    expect(m.act).not.toHaveBeenCalled();
+    tapOn(m, 1);
+    expect(m.act).toHaveBeenCalledTimes(1);
+    expect(m.act).toHaveBeenCalledWith({ type: "openInv", player: m.rig.ids[1] });
+  });
+
+  it("their items show, read-only, and change as the owner sends them", () => {
+    const m = twoPlayers();
+    tapOn(m, 1);
+    expect(host.querySelector(".mod-others")).toBeNull();
+    applyArea(m.cache, theirs(m.rig.ids[1] as string, 3));
+    m.pump();
+    const panel = $(".mod-others");
+    expect(panel.getAttribute("aria-label")).toBe("Bo's items");
+    expect(panel.querySelectorAll("[data-look]")).toHaveLength(15);
+    expect(panel.querySelector('[data-look="2"]')?.getAttribute("aria-label")).toBe("Wood, 3");
+    // Look only: the one button is Close, and no slot takes a tap.
+    expect(panel.querySelectorAll("button")).toHaveLength(1);
+    click(panel.querySelector('[data-look="2"]') as Element);
+    expect(m.act).toHaveBeenCalledTimes(1);
+    applyArea(m.cache, theirs(m.rig.ids[1] as string, 9));
+    m.pump();
+    expect($(".mod-others").querySelector('[data-look="2"]')?.getAttribute("aria-label")).toBe(
+      "Wood, 9",
+    );
+  });
+
+  it("Close sends closeInv and the cache forgets them", () => {
+    const m = twoPlayers();
+    tapOn(m, 1);
+    applyArea(m.cache, theirs(m.rig.ids[1] as string, 3));
+    m.pump();
+    click($(".mod-others-close"));
+    expect(m.act).toHaveBeenLastCalledWith({ type: "closeInv" });
+    expect(host.querySelector(".mod-others")).toBeNull();
+    expect(openedInventory(m.cache)).toBeNull();
+    m.pump();
+    expect(host.querySelector(".mod-others")).toBeNull();
+  });
+
+  it("a refusal from the world (too far) is shown as a note", async () => {
+    const rig = createRig(2);
+    const flat = rig.find((t) => t.ground === 0 && t.ore === null && !t.tree) as {
+      x: number;
+      y: number;
+    };
+    rig.place(0, flat.x + 0.5, flat.y + 0.5);
+    rig.place(1, flat.x + 1.5, flat.y + 0.5);
+    const m = mount(2, { rig, answer: { outcome: "refused", message: "Too far away." } });
+    tapOn(m, 1);
+    await act(async () => {});
+    expect($(".mod-note").textContent).toBe("Too far away.");
+    expect(host.querySelector(".mod-others")).toBeNull();
+  });
+});
+
+describe("Board: reports in the menu (2C, d154)", () => {
+  const openMenu = () => click($(".mod-menubtn"));
+  const days = () => [...host.querySelectorAll<HTMLButtonElement>(".mod-menu .mod-de-day")];
+
+  it("lists days 1 to reportId newest first, with Not available below reportFirst", () => {
+    const rig = createRig(1);
+    rig.head.day = 5;
+    rig.head.reportId = 4;
+    rig.head.reportFirst = 3;
+    mount(1, { rig });
+    openMenu();
+    expect(days().map((d) => d.dataset.day)).toEqual(["4", "3", "2", "1"]);
+    expect(days().map((d) => d.disabled)).toEqual([false, false, true, true]);
+    expect(days()[2]?.textContent).toBe("Day 2, quota hitNot available");
+  });
+
+  it("the newest day opens from the cache with no request; an earlier one is asked for and closed", () => {
+    const rig = createRig(1);
+    rig.head.day = 5;
+    rig.head.reportId = 4;
+    rig.head.reportFirst = 1;
+    const m = mount(1, { rig });
+    applyArea(m.cache, {
+      k: "rep",
+      id: 4,
+      i: 0,
+      n: 1,
+      h: { day: 4, startMoney: 0, quota: 900, money: [100, 200] },
+      rows: [{ p: rig.ids[0], name: "Ann", from: 0, act: [1, 2], walk: [1, 1] }],
+    });
+    openMenu();
+    click(days()[0] as HTMLButtonElement);
+    expect($(".mod-de--fixed").textContent).toContain("Day 4 report");
+    expect(m.act).not.toHaveBeenCalled();
+    click($('[aria-label="Close report"]'));
+    expect(m.act).not.toHaveBeenCalled();
+    click(days()[2] as HTMLButtonElement);
+    expect(m.act).toHaveBeenCalledWith({ type: "openReport", id: 2 });
+    expect($(".mod-de--fixed").getAttribute("data-loading")).toBe("true");
+    click($('[aria-label="Close report"]'));
+    expect(m.act).toHaveBeenLastCalledWith({ type: "openReport", id: null });
   });
 });

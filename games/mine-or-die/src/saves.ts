@@ -1,44 +1,61 @@
 /**
- * Mine or Die's save (2B, d114): the hooks of `GameSaves`. `toSave` writes the whole round state
- * (everything of step 1 plus the characters); `fromSave` reads it back and checks every field, since
- * an imported file can be edited by hand. A file that passes is a legal world: edited money or
- * items are accepted, it is the importer's own world (d28). The finished days' reports are not in
- * the state; the envelope carries them beside it (`kept`, d170) and `checkKept` vets them.
+ * Mine or Die's save (2B, d114; 2C head plus world): the hooks of the game's `world` definition.
+ * `toSave(head, world)` writes `{ head, world }` as plain JSON, taken in the worker at a tick
+ * boundary; `fromSave` reads it back and checks every field, since an imported file can be edited
+ * by hand. A file that passes is a legal world: edited money or items are accepted, it is the
+ * importer's own world (d28). The finished days' reports are in the world, each encoded once.
+ *
+ * A version 15 save (2B: the whole round as one state, `kept` beside it) is turned into head plus
+ * world by `migrate`; a version 16 save is the game's own `{ head, world }`.
  */
 import type { GameSaves, PlayerId, RejoinContext, SaveContext, SaveMeta } from "@games/game";
-import { charactersIn, charNumber, isCharId, isDevice, noteCharacter, shelve } from "./characters";
-import { dayTicks } from "./day";
+import type { WorldSave } from "@games/realtime";
+import {
+  charactersIn,
+  charNumber,
+  isCharId,
+  isDevice,
+  noteCharacter,
+  shelveFrom,
+  suggestFor,
+} from "./characters";
+import { dayTicks, reportOf } from "./day";
 import { GENERATOR_VERSION } from "./gen";
 import { ITEM_IDS, ORE_ITEMS, type Slot, stackSize } from "./items";
 import { isKind, KINDS } from "./kinds";
-import { bound, worldLimit } from "./limit";
+import { validSide } from "./parse";
+import { joinState, splitState } from "./picture";
 import { recipeOf } from "./recipes";
 import { freeSpawn } from "./seats";
 import { BELT_TICKS_PER_TILE, MONEY_MAX, SPLITTER_SLOTS, TICK_RATE, TUNING, WORLD } from "./tuning";
 import type {
   ArmState,
   BeltTile,
-  BotState,
+  BotHead,
   Building,
-  Character,
+  CharacterHead,
   ChunkDelta,
   Controls,
   DayReport,
   DaySamples,
   Face,
+  Head,
   Job,
   MineState,
+  Pick as OwnerPick,
   Phase,
-  Pick,
-  PlayerState,
+  PlayerHead,
   Plays,
   Rot,
   State,
+  World,
+  WorldData,
 } from "./types";
 import { locate } from "./world";
+import { dataOf } from "./worldstate";
 
 /** What `toSave` returns: plain JSON (the type lives in the protocol; this package does not import it). */
-type Json = ReturnType<GameSaves<State>["toSave"]>;
+type Json = ReturnType<GameSaves<unknown>["toSave"]>;
 
 type Rec = Record<string, unknown>;
 
@@ -78,7 +95,10 @@ function keys(r: Rec, what: string, max: number): string[] {
   return list.length <= max ? list.map((k) => key(k, what)) : bad(what);
 }
 
-// -- pieces of the state ----------------------------------------------------------------------
+/** The most bytes one encoded report may take in a save (a day of heavy churn is about 37 KB). */
+const REPORT_BYTES_MAX = 250_000;
+
+// -- pieces of the head and the world ---------------------------------------------------------
 
 function slotOf(v: unknown, what: string): Slot {
   if (v === null) return null;
@@ -104,7 +124,7 @@ function jobOf(v: unknown, side: number, what: string): Job | null {
   };
 }
 
-function craftOf(v: unknown, what: string): PlayerState["craft"] {
+function craftOf(v: unknown, what: string): PlayerHead["craft"] {
   return arr(v, what, TUNING.craftQueueMax).map((g, i) => {
     const r = rec(g, `${what}[${i}]`);
     const recipe = recipeOf(r.recipe) ?? bad(`${what}[${i}].recipe`);
@@ -119,13 +139,12 @@ function craftOf(v: unknown, what: string): PlayerState["craft"] {
   });
 }
 
-function playerOf(v: unknown, side: number, what: string): PlayerState {
+function playerOf(v: unknown, side: number, what: string): PlayerHead {
   const r = rec(v, what);
-  const p: PlayerState = {
+  const p: PlayerHead = {
     x: num(r.x, `${what}.x`, 0, side),
     y: num(r.y, `${what}.y`, 0, side),
     face: oneOf(r.face, [0, 1, 2, 3] as const, `${what}.face`) as Face,
-    inv: slots(r.inv, `${what}.inv`, TUNING.inventorySlots),
     job: jobOf(r.job, side, `${what}.job`),
     craft: craftOf(r.craft, `${what}.craft`),
   };
@@ -141,7 +160,7 @@ function controlsOf(v: unknown, what: string): Controls {
   return { x: num(r.x, `${what}.x`, -1, 1), y: num(r.y, `${what}.y`, -1, 1) };
 }
 
-function botOf(v: unknown, side: number, what: string): BotState {
+function botOf(v: unknown, side: number, what: string): BotHead {
   const r = rec(v, what);
   const target = r.target === null ? null : rec(r.target, `${what}.target`);
   return {
@@ -149,7 +168,6 @@ function botOf(v: unknown, side: number, what: string): BotState {
     y: num(r.y, `${what}.y`, 0, side),
     face: oneOf(r.face, [0, 1, 2, 3] as const, `${what}.face`) as Face,
     controls: controlsOf(r.controls, `${what}.controls`),
-    inv: slots(r.inv, `${what}.inv`, TUNING.inventorySlots),
     job: jobOf(r.job, side, `${what}.job`),
     target: target
       ? {
@@ -162,14 +180,13 @@ function botOf(v: unknown, side: number, what: string): BotState {
   };
 }
 
-function characterOf(v: unknown, side: number, what: string): Character {
+function characterOf(v: unknown, side: number, what: string): CharacterHead {
   const r = rec(v, what);
   if (!isCharId(r.id)) bad(`${what}.id`);
   if (!isDevice(r.lastDevice)) bad(`${what}.lastDevice`);
   return {
     id: r.id as string,
     name: str(r.name, `${what}.name`, TUNING.nameMax),
-    inv: slots(r.inv, `${what}.inv`, TUNING.inventorySlots),
     x: num(r.x, `${what}.x`, 0, side),
     y: num(r.y, `${what}.y`, 0, side),
     lastDevice: r.lastDevice as string,
@@ -187,7 +204,7 @@ function playsOf(v: unknown, what: string): Plays {
   };
 }
 
-function pickOf(v: unknown, what: string): Pick {
+function pickOf(v: unknown, what: string): OwnerPick {
   const r = rec(v, what);
   if (r.c !== null && !isCharId(r.c)) bad(`${what}.c`);
   if (!isDevice(r.device)) bad(`${what}.device`);
@@ -336,22 +353,37 @@ function samplesOf(v: unknown, names: Record<PlayerId, string>, what: string): D
 
 // -- the hooks --------------------------------------------------------------------------------
 
-/** The whole round state as plain JSON. The waiting slip is not saved: a resumed world sets it. */
-function toSave(state: State): Json {
-  const data = JSON.parse(JSON.stringify(state)) as Rec;
-  delete data.waiting;
-  // `fresh` marks a lobby seat of a room that may continue a save: it belongs to the room, not the world.
-  for (const play of Object.values(data.plays as Record<string, Rec>)) delete play.fresh;
-  return data as unknown as Json;
+/**
+ * The save of one tick boundary: the head and the world's data as plain JSON. The waiting slip is
+ * not saved (a resumed world sets it). `fresh` marks a lobby seat of a room that may continue a
+ * save: it belongs to the room, not to the world.
+ */
+export function toSave(head: Head, world: World): Json {
+  const h = structuredClone(head) as unknown as Rec;
+  delete h.waiting;
+  for (const play of Object.values(h.plays as Record<string, Rec>)) delete play.fresh;
+  // Names only for who still needs one: a seat, a waiting pick, a row of today's samples. A player
+  // who left and came back under a new id would otherwise grow `names` past what a save takes.
+  const keep = new Set<string>([
+    ...head.seats,
+    ...Object.keys(head.picks),
+    ...Object.keys(world.samples.players),
+    ...Object.keys(world.samples.cur),
+  ]);
+  const names: Record<string, unknown> = {};
+  for (const [id, name] of Object.entries(head.names)) if (keep.has(id)) names[id] = name;
+  h.names = names;
+  return { head: h, world: dataOf(world) } as unknown as Json;
 }
 
-function parseState(data: Json): State {
-  const r = rec(data, "world");
+function parseHead(v: unknown): Head {
+  const r = rec(v, "head");
   if (int(r.gen, "gen", 0, 1_000_000) !== GENERATOR_VERSION) bad("generator");
   const s = rec(r.settings, "settings");
+  // The size the owner page also checks before Start: a hand-made config cannot bring another map.
   const side = int(s.side, "settings.side", WORLD.minSide, WORLD.maxSide);
-  if (side % 64 !== 0) bad("settings.side");
-  const settings: State["settings"] = {
+  if (!validSide(side)) bad("settings.side");
+  const settings: Head["settings"] = {
     side,
     orePlenty: oneOf(s.orePlenty, ["scarce", "normal", "rich"] as const, "settings.orePlenty"),
     difficulty: oneOf(s.difficulty, ["easy", "normal", "hard"] as const, "settings.difficulty"),
@@ -359,7 +391,7 @@ function parseState(data: Json): State {
   };
 
   const namesRec = rec(r.names, "names");
-  const names: State["names"] = {};
+  const names: Head["names"] = {};
   for (const id of keys(namesRec, "names", 256))
     names[id] = str(namesRec[id], "names", TUNING.nameMax);
 
@@ -376,15 +408,15 @@ function parseState(data: Json): State {
     a.length === b.length && a.every((x) => b.includes(x));
   if (!sameSet(idsOf(playersRec, "players"), seatList)) bad("players");
   if (!sameSet(idsOf(playsRec, "plays"), seatList)) bad("plays");
-  const players: State["players"] = {};
-  const plays: State["plays"] = {};
+  const players: Head["players"] = {};
+  const plays: Head["plays"] = {};
   for (const id of seatList) {
     players[id] = playerOf(playersRec[id], side, `players[${id}]`);
     plays[id] = playsOf(playsRec[id], `plays[${id}]`);
   }
 
   const charsRec = rec(r.characters, "characters");
-  const characters: State["characters"] = {};
+  const characters: Head["characters"] = {};
   for (const id of keys(charsRec, "characters", 256)) {
     const ch = characterOf(charsRec[id], side, `characters[${id}]`);
     if (ch.id !== id) bad("characters id");
@@ -399,7 +431,7 @@ function parseState(data: Json): State {
   }
 
   const picksRec = rec(r.picks, "picks");
-  const picks: State["picks"] = {};
+  const picks: Head["picks"] = {};
   for (const id of keys(picksRec, "picks", TUNING.picksMax)) {
     const pick = pickOf(picksRec[id], `picks[${id}]`);
     if (seatList.includes(id) || (pick.c !== null && !Object.hasOwn(characters, pick.c))) {
@@ -408,8 +440,70 @@ function parseState(data: Json): State {
     picks[id] = pick;
   }
 
+  const phase: Phase = oneOf(r.phase, ["day", "shift", "over"] as const, "phase");
+  const day = int(r.day, "day", 1, MONEY_MAX);
+  const pricesRec = rec(r.prices, "prices");
+  const prices: Head["prices"] = {};
+  for (const item of Object.keys(pricesRec)) {
+    prices[oneOf(item, ITEM_IDS, "prices")] = int(pricesRec[item], "prices", 0, MONEY_MAX);
+  }
+  const votes = arr(r.votes, "votes", TUNING.maxSeats).map((v) => str(v, "votes", 64, 1));
+  if (votes.some((v) => !seatList.includes(v)) || new Set(votes).size !== votes.length)
+    bad("votes");
+
+  // The last ended day: today's while the day is over, yesterday's while it runs.
+  const reportId = int(r.reportId, "reportId", 0, MONEY_MAX);
+  if (reportId !== (phase === "day" ? day - 1 : day)) bad("reportId");
+  const reportFirst = int(r.reportFirst, "reportFirst", 1, reportId + 1);
+
+  const head: Head = {
+    gen: GENERATOR_VERSION,
+    seed: int(r.seed, "seed", 0, 4_294_967_295),
+    settings,
+    seats: seatList,
+    players,
+    day,
+    dayTick: int(r.dayTick, "dayTick", 0, dayTicks(settings.dayMinutes)),
+    phase,
+    money: int(r.money, "money", 0, MONEY_MAX),
+    earned: int(r.earned, "earned", 0, MONEY_MAX),
+    quota: int(r.quota, "quota", 0, MONEY_MAX),
+    nextDayMinutes: oneOf(r.nextDayMinutes, TUNING.dayMinutesChoices, "nextDayMinutes"),
+    ownerWait: oneOf(r.ownerWait, TUNING.ownerWaitChoices, "ownerWait"),
+    prices,
+    names,
+    finished: oneOf(r.finished, [true, false] as const, "finished"),
+    votes,
+    voters: int(r.voters, "voters", 0, TUNING.maxSeats),
+    characters,
+    plays,
+    picks,
+    nextChar,
+    reportId,
+    reportFirst,
+  };
+  if (r.rate !== undefined) head.rate = int(r.rate, "rate", 0, TUNING.cheatRateMax);
+  if (r.bots !== undefined) {
+    const botsRec = rec(r.bots, "bots");
+    const bots: Record<string, BotHead> = {};
+    for (const id of keys(botsRec, "bots", 8)) {
+      if (!/^bot-[1-8]$/.test(id)) bad("bots id");
+      bots[id] = botOf(botsRec[id], side, `bots[${id}]`);
+    }
+    head.bots = bots;
+  }
+  return head;
+}
+
+function parseWorld(v: unknown, head: Head): WorldData {
+  const r = rec(v, "world");
+  const side = head.settings.side;
+  if (int(r.seed, "world.seed", 0, 4_294_967_295) !== head.seed) bad("world.seed");
+  const s = rec(r.settings, "world.settings");
+  if (s.side !== side || s.orePlenty !== head.settings.orePlenty) bad("world.settings");
+
   const chunksRec = rec(r.chunks, "chunks");
-  const chunks: State["chunks"] = {};
+  const chunks: WorldData["chunks"] = {};
   const maxChunks = Math.ceil(side / WORLD.chunk);
   let nextIdMin = 1;
   for (const k of Object.keys(chunksRec)) {
@@ -423,75 +517,72 @@ function parseState(data: Json): State {
     chunks[k] = delta;
   }
 
-  const phase: Phase = oneOf(r.phase, ["day", "shift", "over"] as const, "phase");
-  const dayMinutes = settings.dayMinutes;
-  const pricesRec = rec(r.prices, "prices");
-  const prices: State["prices"] = {};
-  for (const item of Object.keys(pricesRec)) {
-    prices[oneOf(item, ITEM_IDS, "prices")] = int(pricesRec[item], "prices", 0, MONEY_MAX);
+  const invRec = rec(r.inv, "inv");
+  const inv: WorldData["inv"] = {};
+  for (const id of keys(invRec, "inv", TUNING.maxSeats + 8)) {
+    if (!Object.hasOwn(head.players, id) && !Object.hasOwn(head.bots ?? {}, id)) bad("inv owner");
+    inv[id] = slots(invRec[id], `inv[${id}]`, TUNING.inventorySlots);
   }
-  const votes = arr(r.votes, "votes", TUNING.maxSeats).map((v) => str(v, "votes", 64, 1));
-  if (votes.some((v) => !seatList.includes(v)) || new Set(votes).size !== votes.length)
-    bad("votes");
+  const charInvRec = rec(r.charInv, "charInv");
+  const charInv: WorldData["charInv"] = {};
+  for (const id of keys(charInvRec, "charInv", 256)) {
+    if (!Object.hasOwn(head.characters, id)) bad("charInv owner");
+    charInv[id] = slots(charInvRec[id], `charInv[${id}]`, TUNING.inventorySlots);
+  }
 
-  const state: State = {
-    gen: GENERATOR_VERSION,
-    seed: int(r.seed, "seed", 0, 4_294_967_295),
-    settings,
-    seats: seatList,
-    players,
-    chunks,
-    day: int(r.day, "day", 1, MONEY_MAX),
-    dayTick: int(r.dayTick, "dayTick", 0, dayTicks(dayMinutes)),
-    phase,
-    money: int(r.money, "money", 0, MONEY_MAX),
-    earned: int(r.earned, "earned", 0, MONEY_MAX),
-    quota: int(r.quota, "quota", 0, MONEY_MAX),
-    nextDayMinutes: oneOf(r.nextDayMinutes, TUNING.dayMinutesChoices, "nextDayMinutes"),
-    ownerWait: oneOf(r.ownerWait, TUNING.ownerWaitChoices, "ownerWait"),
-    prices,
-    samples: samplesOf(r.samples, names, "samples"),
-    names,
-    finished: oneOf(r.finished, [true, false] as const, "finished"),
-    nextId: int(r.nextId, "nextId", nextIdMin, MONEY_MAX),
-    votes,
-    voters: int(r.voters, "voters", 0, TUNING.maxSeats),
-    characters,
-    plays,
-    picks,
-    nextChar,
-  };
-  if (r.rate !== undefined) state.rate = int(r.rate, "rate", 0, TUNING.cheatRateMax);
-  if (r.bots !== undefined) {
-    const botsRec = rec(r.bots, "bots");
-    const bots: Record<string, BotState> = {};
-    for (const id of keys(botsRec, "bots", 8)) {
-      if (!/^bot-[1-8]$/.test(id)) bad("bots id");
-      bots[id] = botOf(botsRec[id], side, `bots[${id}]`);
+  // Every id from `reportFirst` to `reportId` is kept, whole, and nothing else.
+  const reportsRec = rec(r.reports, "reports");
+  const reports: WorldData["reports"] = {};
+  const wanted = new Set<string>();
+  for (let n = head.reportFirst; n <= head.reportId; n++) wanted.add(String(n));
+  const have = Object.keys(reportsRec);
+  if (have.length !== wanted.size || have.some((k) => !wanted.has(k))) bad("reports");
+  for (const k of have) {
+    const text = str(reportsRec[k], `reports[${k}]`, REPORT_BYTES_MAX);
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(text);
+    } catch {
+      bad(`reports[${k}]`);
     }
-    state.bots = bots;
+    if (!isDayReport(parsed, Number(k))) bad(`reports[${k}]`);
+    reports[k] = text;
   }
-  return state;
+
+  return {
+    seed: head.seed,
+    settings: { side, orePlenty: head.settings.orePlenty },
+    chunks,
+    nextId: int(r.nextId, "nextId", nextIdMin, MONEY_MAX),
+    inv,
+    charInv,
+    samples: samplesOf(r.samples, head.names, "samples"),
+    reports,
+    // A save from before the belts had their own clock has none: it starts at 0.
+    beltTick: r.beltTick === undefined ? 0 : int(r.beltTick, "beltTick", 0, 2 ** 48),
+  };
 }
 
 /**
- * Builds the state from `data`. A world saved in the day waits on the slip until the owner goes
- * on (a room opened from the entry screen); `rejoin` takes the slip down again for the same room.
+ * Builds head and world data from `data`. A world saved in the day waits on the slip until the owner
+ * goes on (a room opened from the entry screen); `rejoin` takes the slip down again for the same room.
  */
-function fromSave(data: Json, _ctx: SaveContext): State {
-  const state = parseState(data);
-  if (state.phase === "day") state.waiting = true;
-  return state;
+export function fromSave(data: Json, _ctx: SaveContext): WorldSave<Head> {
+  const r = rec(data, "save");
+  const head = parseHead(r.head);
+  const world = parseWorld(r.world, head);
+  if (head.phase === "day") head.waiting = true;
+  return { head, world: world as unknown as Json };
 }
 
-/** The list columns: day, money and who played (units as in the state, d148). */
-function meta(state: State): SaveMeta {
+/** The list columns: day, money and who played (units as in the head, d148). */
+export function meta(head: Head): SaveMeta {
   return {
-    day: state.day,
-    money: state.money,
-    players: state.seats.map((id) => {
-      const device = own(state.plays, id)?.device;
-      return { id, name: own(state.names, id) ?? id, ...(device ? { device } : {}) };
+    day: head.day,
+    money: head.money,
+    players: head.seats.map((id) => {
+      const device = own(head.plays, id)?.device;
+      return { id, name: own(head.names, id) ?? id, ...(device ? { device } : {}) };
     }),
   };
 }
@@ -499,9 +590,7 @@ function meta(state: State): SaveMeta {
 interface Spec {
   seat: PlayerId;
   /** keep: the seat's own saved record; take: a character of the world; create: a new one. */
-  how: "keep" | "take" | "create";
-  /** Whether a refusal may drop this seat (it was not seated in the saved world). */
-  isNew: boolean;
+  how: "keep" | "take" | "create" | "wait";
   c: string;
 }
 
@@ -510,29 +599,44 @@ interface Spec {
  * ("continue": `current` is the fresh setup state of a new room): the save holds the world,
  * `current` holds who is in the room (spec "rejoin"). Seats follow `current.seats`; a seat plays
  * the character `current` says, with its place and items from the save, or a new one next to the
- * pit. Every other saved character is unassigned. A seat the world cannot hold (d143) is refused,
- * the last new one first.
+ * pit. Every other saved character is unassigned. A world holds `TUNING.maxCharacters`: the owner
+ * always gets in (an existing character when the world is full); any other seat that would add
+ * one beyond it is returned in `refused`, so the core does not seat it.
  */
-function rejoin(
+function rejoinState(
   saved: State,
-  current: State,
+  current: Head,
   ctx: RejoinContext,
 ): { state: State; refused: PlayerId[] } {
   const lineage = ctx.mode === "recover";
   // Every character of the saved world, played or not.
-  const pool = new Map<string, Character>();
+  const pool = new Map<string, State["characters"][string]>();
   for (const id of saved.seats) {
-    const ch = shelve(saved, id);
-    if (ch) pool.set(ch.id, ch);
+    const p = own(saved.players, id);
+    const plays = own(saved.plays, id);
+    if (p && plays) {
+      const ch = shelveFrom(p, p.inv, plays);
+      pool.set(ch.id, ch);
+    }
   }
   for (const ch of Object.values(saved.characters)) pool.set(ch.id, ch);
 
   let nextChar = Math.max(saved.nextChar, lineage ? current.nextChar : 1);
   const used = new Set<string>();
-  const specs: Spec[] = current.seats.map((seat) => {
+  let created = 0;
+  const wantOf = (seat: PlayerId): string => {
     const cur = own(current.plays, seat);
     // A lobby seat of a room that continues a save (not the same room) picked no saved character.
-    const want = !cur || (!lineage && cur.fresh) ? "" : cur.c;
+    return !cur || (!lineage && cur.fresh) ? "" : cur.c;
+  };
+  // The owner is decided first and always gets in: a world at its cap gives them an existing
+  // character, a free one no other seat asked for by name.
+  const ownerSeat: PlayerId | null =
+    ctx.owner !== undefined && current.seats.includes(ctx.owner)
+      ? ctx.owner
+      : (current.seats[0] ?? null);
+  const decide = (seat: PlayerId): Spec => {
+    const want = wantOf(seat);
     const savedSeat = own(saved.plays, seat);
     if (
       lineage &&
@@ -542,86 +646,97 @@ function rejoin(
       own(saved.players, seat)
     ) {
       used.add(want);
-      return { seat, how: "keep", isNew: false, c: want };
+      return { seat, how: "keep", c: want };
     }
     if (want !== "" && !used.has(want) && pool.has(want)) {
       used.add(want);
-      return { seat, how: "take", isNew: true, c: want };
+      return { seat, how: "take", c: want };
     }
     // A character the save does not have: one made after it (same lineage, its id is above every
     // saved one), or a lobby character; a lobby or clashing id gets the next real one.
+    // The world holds `TUNING.maxCharacters`: a seat that would add one beyond it is refused, a
+    // joiner waiting for the owner, who is told the world has no room (`admitReason`).
+    // Every saved character is kept.
+    if (pool.size + created >= TUNING.maxCharacters) {
+      if (seat !== ownerSeat) return { seat, how: "wait", c: "" };
+      const asked = new Set(current.seats.filter((s) => s !== seat).map(wantOf));
+      const free = [...pool.keys()].filter((id) => !used.has(id));
+      const pickFrom = free.filter((id) => !asked.has(id));
+      const device = own(current.plays, seat)?.device;
+      const best =
+        suggestFor(
+          (pickFrom.length > 0 ? pickFrom : free).map((id) => pool.get(id) as CharacterHead),
+          device,
+        ) ?? (pickFrom.length > 0 ? pickFrom : free)[0];
+      if (best === undefined) return { seat, how: "wait", c: "" };
+      used.add(best);
+      return { seat, how: "take", c: best };
+    }
+    created += 1;
     const n = charNumber(want);
     if (lineage && n !== null && n >= saved.nextChar && !used.has(want)) {
       used.add(want);
       nextChar = Math.max(nextChar, n + 1);
-      return { seat, how: "create", isNew: true, c: want };
+      return { seat, how: "create", c: want };
     }
     const id = `c${nextChar}`;
     nextChar += 1;
     used.add(id);
-    return { seat, how: "create", isNew: true, c: id };
-  });
-
-  const refused: PlayerId[] = [];
-  const build = (list: Spec[]): State => {
-    const out = structuredClone(saved);
-    out.seats = [];
-    out.players = {};
-    out.plays = {};
-    out.characters = {};
-    for (const [id, ch] of pool) out.characters[id] = structuredClone(ch);
-    out.nextChar = nextChar;
-    out.votes = [];
-    for (const spec of list) {
-      const cur = own(current.plays, spec.seat);
-      const device = cur?.device ?? "";
-      const name = own(current.names, spec.seat) ?? own(saved.names, spec.seat) ?? spec.seat;
-      if (spec.how === "keep") {
-        const was = own(saved.plays, spec.seat) as Plays;
-        out.players[spec.seat] = structuredClone(own(saved.players, spec.seat) as PlayerState);
-        out.plays[spec.seat] = { c: was.c, name: was.name, device: device || was.device };
-        delete out.characters[spec.c];
-      } else if (spec.how === "take") {
-        const ch = out.characters[spec.c] as Character;
-        out.players[spec.seat] = { x: ch.x, y: ch.y, face: 0, inv: ch.inv, job: null, craft: [] };
-        out.plays[spec.seat] = { c: ch.id, name: ch.name, device: device || ch.lastDevice };
-        delete out.characters[spec.c];
-      } else {
-        const at = freeSpawn(out);
-        out.players[spec.seat] = {
-          x: at.x,
-          y: at.y,
-          face: at.face,
-          inv: emptyInv(),
-          job: null,
-          craft: [],
-        };
-        out.plays[spec.seat] = { c: spec.c, name: cur?.name ?? name, device };
-      }
-      out.seats.push(spec.seat);
-      out.names[spec.seat] = name;
-      if (!Object.hasOwn(out.samples.cur, spec.seat))
-        out.samples.cur[spec.seat] = { act: 0, walk: 0 };
-      noteCharacter(out, spec.c);
-    }
-    out.votes = saved.votes.filter((v) => out.seats.includes(v));
-    out.voters = out.seats.length;
-    out.ownerWait = current.ownerWait;
-    return out;
+    return { seat, how: "create", c: id };
   };
+  const decided = new Map<PlayerId, Spec>();
+  if (ownerSeat !== null) decided.set(ownerSeat, decide(ownerSeat));
+  for (const seat of current.seats) if (!decided.has(seat)) decided.set(seat, decide(seat));
+  const specs: Spec[] = current.seats.map((seat) => decided.get(seat) as Spec);
+  // Seats left out of the round: the core does not seat them, they wait for the owner's let-in.
+  const refused = specs.filter((s) => s.how === "wait").map((s) => s.seat);
 
-  let list = specs;
-  let out = build(list);
-  while (bound(out, out.seats) > worldLimit()) {
-    let last = -1;
-    list.forEach((spec, i) => {
-      if (spec.isNew) last = i;
-    });
-    if (last < 0) break; // a saved world is never over the limit; nothing left to drop
-    refused.unshift((list[last] as Spec).seat);
-    list = list.filter((_, i) => i !== last);
-    out = build(list);
+  const out = structuredClone(saved);
+  out.seats = [];
+  out.players = {};
+  out.plays = {};
+  out.characters = {};
+  for (const [id, ch] of pool) out.characters[id] = structuredClone(ch);
+  out.nextChar = nextChar;
+  out.votes = [];
+  for (const spec of specs) {
+    if (spec.how === "wait") continue;
+    const cur = own(current.plays, spec.seat);
+    const device = cur?.device ?? "";
+    const name = own(current.names, spec.seat) ?? own(saved.names, spec.seat) ?? spec.seat;
+    if (spec.how === "keep") {
+      const was = own(saved.plays, spec.seat) as Plays;
+      out.players[spec.seat] = structuredClone(
+        own(saved.players, spec.seat) as State["players"][string],
+      );
+      out.plays[spec.seat] = { c: was.c, name: was.name, device: device || was.device };
+      delete out.characters[spec.c];
+    } else if (spec.how === "take") {
+      const ch = out.characters[spec.c] as State["characters"][string];
+      out.players[spec.seat] = { x: ch.x, y: ch.y, face: 0, inv: ch.inv, job: null, craft: [] };
+      out.plays[spec.seat] = { c: ch.id, name: ch.name, device: device || ch.lastDevice };
+      delete out.characters[spec.c];
+    } else {
+      const at = freeSpawn(out);
+      out.players[spec.seat] = {
+        x: at.x,
+        y: at.y,
+        face: at.face,
+        inv: emptyInv(),
+        job: null,
+        craft: [],
+      };
+      out.plays[spec.seat] = { c: spec.c, name: cur?.name ?? name, device };
+    }
+    out.seats.push(spec.seat);
+    out.names[spec.seat] = name;
+    if (!Object.hasOwn(out.samples.cur, spec.seat))
+      out.samples.cur[spec.seat] = { act: 0, walk: 0 };
+    noteCharacter(out, spec.c);
   }
+  out.votes = saved.votes.filter((v) => out.seats.includes(v));
+  out.voters = out.seats.length;
+  out.ownerWait = current.ownerWait;
 
   if (!lineage) {
     // A new room: the old players' ids are gone; their names stay only while today's graph reads them.
@@ -645,9 +760,27 @@ function rejoin(
   return { state: out, refused };
 }
 
+/** `rejoinState` over a save: the world's data goes through the legacy full shape and back. */
+export function rejoin(
+  saved: WorldSave<Head>,
+  current: Head,
+  ctx: RejoinContext,
+): { state: WorldSave<Head>; refused: PlayerId[] } {
+  const data = saved.world as unknown as WorldData;
+  const { state: out, refused } = rejoinState(joinState(saved.head, data), current, ctx);
+  const split = splitState(out, {
+    reportId: saved.head.reportId,
+    reportFirst: saved.head.reportFirst,
+  });
+  split.world.reports = structuredClone(data.reports);
+  // The belts' clock goes on from the save (a legacy `State` has none).
+  split.world.beltTick = data.beltTick;
+  return { state: { head: split.head, world: split.world as unknown as Json }, refused };
+}
+
 const emptyInv = (): Slot[] => Array.from({ length: TUNING.inventorySlots }, () => null);
 
-// -- kept reports -----------------------------------------------------------------------------
+// -- reports ----------------------------------------------------------------------------------
 
 const KEPT_KEY = /^day:([1-9][0-9]{0,5})$/;
 
@@ -676,11 +809,12 @@ function isDayReport(v: unknown, n: number): v is DayReport {
 const jsonBytes = (v: unknown): number => new TextEncoder().encode(JSON.stringify(v)).length;
 
 /**
- * The owner page's host store: only `day:<n>` keys (1 to 6 digits, no leading zero) of days that
- * are over (`n` below the state's day), each a whole `DayReport` that fits the world limit; at most
- * 1,000 of them (spec "Security").
+ * The host store of a 2B save: only `day:<n>` keys (1 to 6 digits, no leading zero) of days that
+ * are over (`n` below the state's day), each a whole `DayReport`; at most 1,000 of them (spec
+ * "Security"). Mine or Die keeps nothing there any more; `migrate` moves what a 2B save has into
+ * the world.
  */
-function checkKept(kept: Record<string, unknown>, m: SaveMeta): boolean {
+export function checkKept(kept: Record<string, unknown>, m: SaveMeta): boolean {
   const names = Object.keys(kept);
   if (names.length > 1000) return false;
   for (const k of names) {
@@ -689,26 +823,56 @@ function checkKept(kept: Record<string, unknown>, m: SaveMeta): boolean {
     const n = Number(match[1]);
     if (n >= m.day) return false;
     const report = kept[k];
-    if (!isDayReport(report, n) || jsonBytes(report) > worldLimit()) return false;
+    if (!isDayReport(report, n) || jsonBytes(report) > REPORT_BYTES_MAX) return false;
   }
   return true;
 }
 
-/** The world's size limit (d143): a loaded save is never over it. */
-const fits = (state: State): boolean => bound(state, state.seats) <= worldLimit();
-
-/** Mine or Die's `saves` opt-in; `version` 15 is the first that has one (a fixture per version). */
-export const saves: GameSaves<State> = {
-  toSave,
-  fromSave,
-  meta,
-  rejoin,
-  checkKept: checkKept as GameSaves<State>["checkKept"],
-  fits,
-  supportsGenerator: (version) => version === GENERATOR_VERSION,
-};
+/**
+ * Brings a save of version `from` to `from + 1`. 15 to 16 (2C): the one state of 2B becomes head
+ * plus world. Its kept reports (the envelope's `kept`, each already one whole `DayReport`) move
+ * into the world as they are; a save taken in "shift" or "over" also builds that day's report from
+ * its samples. `reportId` is the last ended day; `reportFirst` the first day with a report: the
+ * lowest kept day, else `reportId` when this save's day has ended, else `reportId` + 1 (an empty
+ * range: a mid-day save has no report of the running day).
+ */
+export function migrate(data: Json, from: number, kept?: Record<string, Json>): Json {
+  if (from !== 15) return data;
+  const old = data as unknown as State;
+  const ended = old.phase !== "day";
+  const reportId = ended ? old.day : old.day - 1;
+  const reports: Record<string, string> = {};
+  let lowest: number | null = null;
+  for (const [k, report] of Object.entries(kept ?? {})) {
+    const match = KEPT_KEY.exec(k);
+    if (!match) continue;
+    const n = Number(match[1]);
+    // A day that has not ended has no report: `checkKept` refuses it against the state's day.
+    if (n > reportId) continue;
+    reports[String(n)] = JSON.stringify(report);
+    lowest = lowest === null ? n : Math.min(lowest, n);
+  }
+  const reportFirst = lowest ?? (ended ? reportId : reportId + 1);
+  const { head, world } = splitState(old, { reportId, reportFirst });
+  if (ended) reports[String(reportId)] = JSON.stringify(reportOf(head, world));
+  world.reports = reports;
+  delete head.waiting;
+  return { head, world } as unknown as Json;
+}
 
 /** The characters of a saved world, for the lobby's pick before the room starts (played ones first). */
 export function charactersOfSave(data: Json): ReturnType<typeof charactersIn> {
-  return charactersIn(parseState(data));
+  const saved = fromSave(data, { gameVersion: 16 });
+  return charactersIn(joinState(saved.head, saved.world as unknown as WorldData));
 }
+
+/** The save hooks of the game's `world` definition. */
+export const saves = {
+  toSave,
+  fromSave,
+  meta,
+  migrate,
+  rejoin,
+  checkKept: checkKept as (kept: Record<string, Json>, meta: SaveMeta) => boolean,
+  supportsGenerator: (version: number) => version === GENERATOR_VERSION,
+};
