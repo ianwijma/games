@@ -2,10 +2,8 @@
  * The icons of step 3 (G4): the items the new recipes make (ports of `E.item` in the kit sheet,
  * `docs/mine-or-die/mockups/w4.js`) and the carried smelter and crafters (d134). Each draws with its
  * base at the origin, 24 px wide at scale 1, like `drawItem`. They are not in `ITEM_IDS` yet: the
- * rules step adds the items and calls these from `drawItem`.
- *
- * The smelter and crafter icons follow the look picked for the buildings (`SmelterLook`,
- * `CrafterLook`); the one not chosen is deleted with it.
+ * rules step adds the items and calls these from `drawItem`. The art is as the owner approved it at
+ * gate G4: the smelter is the brick kiln, the crafters are one body with a gantry per tier.
  */
 import {
   type Ctx,
@@ -17,12 +15,10 @@ import {
   OR,
   type Pt,
   pathD,
-  poly,
   rect,
   seg,
 } from "./draw";
 import { slab } from "./icons";
-import type { CrafterLook, SmelterLook } from "./machines";
 
 export const MACHINE_ICON_IDS = [
   "copper-plate",
@@ -38,11 +34,6 @@ export const MACHINE_ICON_IDS = [
 ] as const;
 
 export type MachineIconId = (typeof MACHINE_ICON_IDS)[number];
-
-export interface MachineIconLooks {
-  smelter: SmelterLook;
-  crafter: CrafterLook;
-}
 
 /** A small upright cylinder with its base ellipse at the origin, `rx` wide and `h` tall. */
 function can(c: Ctx, rx: number, h: number, colour: string, z0 = 0): void {
@@ -80,32 +71,7 @@ function arch(c: Ctx, g: number, h: number): void {
   pathD(c, path, { stroke: "#e0802c", width: 1.8, cap: "round", join: "round" });
 }
 
-/** The fire mouth on a slab's left face, with a flame when `lit`. */
-function mouth(c: Ctx, a: number, b: number, lit: boolean): void {
-  const q = (u: number, z: number): Pt => [-12 + 12 * u, 6 * u - z];
-  poly(c, [q(a, 7), q(b, 7), q(b, 1.5), q(a, 1.5)], {
-    stroke: LC,
-    width: 1.2,
-    join: "round",
-    fill: "#0c0a09",
-  });
-  if (lit) {
-    const m = q((a + b) / 2, 1.5);
-    pathD(
-      c,
-      `M${m[0] - 2.6} ${m[1]}Q${m[0] - 2.4} ${m[1] - 3} ${m[0]} ${m[1] - 5.4}Q${m[0] + 2.4} ${m[1] - 3} ${m[0] + 2.6} ${m[1]}Z`,
-      {
-        fill: "#ff9a2a",
-      },
-    );
-  }
-}
-
-export function drawMachineIcon(
-  c: Ctx,
-  id: MachineIconId,
-  looks: MachineIconLooks = { smelter: "furnace", crafter: "gantries" },
-): void {
+export function drawMachineIcon(c: Ctx, id: MachineIconId): void {
   switch (id) {
     case "copper-plate":
       slab(c, 11, 3.5, "#e0802c");
@@ -144,45 +110,20 @@ export function drawMachineIcon(
       circle(c, 9, -2, 1.3, { fill: "#c4cad2" });
       return;
     case "smelter":
-      if (looks.smelter === "furnace") {
-        slab(c, 12, 11, "#5c564f");
-        mouth(c, 0.12, 0.55, true);
-        slab(c, 12, 2, "#d9772a", 11);
-        slab(c, 3.5, 9, "#3a3530", 13);
-      } else {
-        slab(c, 12, 3, "#4a443e");
-        can(c, 10, 8, "#a8502f", 3);
-        can(c, 6.4, 4, "#a8502f", 11);
-        slab(c, 3.5, 5, "#a8502f", 3);
-        slab(c, 3, 12, "#a8502f", 3);
-      }
+      slab(c, 12, 3, "#4a443e");
+      can(c, 10, 8, "#a8502f", 3);
+      can(c, 6.4, 4, "#a8502f", 11);
+      slab(c, 3.5, 5, "#a8502f", 3);
+      slab(c, 3, 12, "#a8502f", 3);
       return;
     case "crafter-1":
     case "crafter-2":
     case "crafter-3": {
       const tier = Number(id.slice(-1));
-      if (looks.crafter === "gantries") {
-        slab(c, 12, 9, "#4d5866");
-        slab(c, 12, 1.8, "#d9772a", 6);
-        const gs = tier === 1 ? [0.5] : tier === 2 ? [0.33, 0.7] : [0.25, 0.5, 0.75];
-        for (const g of gs) arch(c, g, 9);
-      } else if (tier === 1) {
-        slab(c, 12, 5, "#4d5866");
-        slab(c, 12, 1.6, "#d9772a", 5);
-        slab(c, 4, 7, "#a4aab4", 6.6);
-        slab(c, 5, 2.4, "#d9772a", 13.6);
-      } else if (tier === 2) {
-        slab(c, 12, 9, "#4d5866");
-        slab(c, 12, 1.6, "#d9772a", 9);
-        slab(c, 7, 4, "#5a6572", 10.6);
-        slab(c, 4, 7, "#4d5866");
-      } else {
-        slab(c, 3, 13, "#3a3530", 12);
-        slab(c, 12, 12, "#4d5866");
-        slab(c, 12, 1.6, "#d9772a", 12);
-        slab(c, 6, 4, "#5a6572", 13.6);
-        can(c, 3.6, 8, "#8a95a5", 0);
-      }
+      slab(c, 12, 9, "#4d5866");
+      slab(c, 12, 1.8, "#d9772a", 6);
+      const gs = tier === 1 ? [0.5] : tier === 2 ? [0.33, 0.7] : [0.25, 0.5, 0.75];
+      for (const g of gs) arch(c, g, 9);
       return;
     }
   }

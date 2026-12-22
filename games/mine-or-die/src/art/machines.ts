@@ -1,22 +1,23 @@
 /**
- * The step 3 machines (G4, spec 3A "Buildings"): the smelter (2 x 2, idle and burning) and the
- * crafter (3 x 3, tiers I to III), each in four rotations (d109). Like the mine, every building is
- * a list of boxes inside its footprint, turned a quarter `rot` times and drawn back to front, with
- * its details put on whichever faces the camera sees.
+ * The step 3 machines (G4, spec 3A "Buildings"): the smelter, a brick kiln (2 x 2, idle and
+ * burning), and the crafter (3 x 3, tiers I to III, idle and working), each in four rotations
+ * (d109). The art is as the owner approved it at gate G4. Like the mine, every building is a list of
+ * boxes inside its footprint, turned a quarter `rot` times and drawn back to front, with its details
+ * put on whichever faces the camera sees.
  *
  * Directions follow the game: 0 = +x (down right), 1 = +y (down left), 2 = -x (up left), 3 = -y (up
  * right). A machine's `rot` is the direction of its front, where the fire mouth or the work window
  * is. Arms load and unload a machine on any side, so there is no chute or spout. The camera only
  * sees the +x and +y faces, so in two of the four rotations the front points away; the state and the
- * direction still read there: the chimney or the tall parts stand at the back (so they come to the
- * front when it turns away), a coaming runs along the front edge of the roof, and the glow shows
- * through vents on every side, as smoke over the roof and as light on the ground.
+ * direction still read there: the chimney or the gantries stand at the back (so they come to the
+ * front when it turns away), the arrow on the kiln's lid points to the front, and the glow shows
+ * through peep holes on every side, as smoke over the roof and as light on the ground.
  *
  * Every drawing sits in tile space with the building's north corner (its x, y) at the origin, like
- * the mine; the sprite cache places the canvas around it.
- *
- * Two looks of each machine were drawn for the owner to pick from (`SmelterLook`, `CrafterLook`).
- * The one chosen is kept and the other deleted.
+ * the mine; the sprite cache places the canvas around it. The `*_TOP` constants are the height of the
+ * body's top above the ground, px, for labels; the `*_HEIGHT` constants are how far a whole drawing
+ * reaches up the screen from its north corner, with the chimney, its smoke and the gantries, for
+ * canvas size and culling.
  */
 import {
   box,
@@ -34,23 +35,7 @@ import {
 } from "./draw";
 import { drawShadow, type Rect } from "./factory";
 
-/** Iron furnace: a riveted steel box with a fire mouth and a chimney. Brick kiln: a stout brick drum. */
-export type SmelterLook = "furnace" | "kiln";
-/** Same body with one gantry per tier, or a machine that grows with each tier. */
-export type CrafterLook = "gantries" | "grows";
 export type CrafterTier = 1 | 2 | 3;
-
-export interface SmelterOptions {
-  look: SmelterLook;
-  burning: boolean;
-}
-
-export interface CrafterOptions {
-  look: CrafterLook;
-  tier: CrafterTier;
-  /** A craft is running: the beacon is lit and the tools glow. */
-  working: boolean;
-}
 
 // ---- the building's frame ----
 
@@ -370,29 +355,23 @@ function groundGlow(c: Ctx, x: number, y: number, w: number, d: number, strength
 
 // ---- the smelter, 2 x 2 ----
 
-/** The smelter's height to the top of its body and to the top of its chimney, px, by look. */
-export const SMELTER_TOP = { furnace: 69, kiln: 64 } as const;
+/** The smelter's height to the top of its body (the dome and its lid), px: its label sits above this. */
+export const SMELTER_TOP = 40;
+/**
+ * How far the smelter's drawing reaches above its north corner on the screen, px, with the top of
+ * its smoke while it burns, in any rotation: the canvas needs this much room above the origin.
+ */
+export const SMELTER_HEIGHT = 116;
+
+/** The top of the smelter's chimney, px. */
+const CHIMNEY_TOP = 64;
 
 /** What the smelter casts on the ground: its shadow and, while it burns, its firelight. Draw it first. */
-export function drawSmelterShadow(c: Ctx, look: SmelterLook, burning: boolean): void {
-  drawShadow(c, 0.1, 0.1, 1.8, 1.8, look === "furnace" ? 41 : 36);
+export function drawSmelterShadow(c: Ctx, burning: boolean): void {
+  drawShadow(c, 0.1, 0.1, 1.8, 1.8, 36);
   // the chimney's shadow is the long thin part of it
-  drawShadow(
-    c,
-    look === "furnace" ? 0.3 : 0.12,
-    look === "furnace" ? 0.72 : 0.78,
-    look === "furnace" ? 0.56 : 0.44,
-    look === "furnace" ? 0.56 : 0.44,
-    SMELTER_TOP[look] - 8,
-  );
+  drawShadow(c, 0.12, 0.78, 0.44, 0.44, CHIMNEY_TOP - 8);
   if (burning) groundGlow(c, 0, 0, 2, 2, 1);
-}
-
-/** The smelter, 2 x 2, its north corner at the origin. `rot` 0..3 is the direction of its front. */
-export function drawSmelter(c: Ctx, rot: number, opt: SmelterOptions): void {
-  const f = frameOf(rot, 2);
-  if (opt.look === "furnace") drawFurnace(c, f, opt.burning);
-  else drawKiln(c, f, opt.burning);
 }
 
 const EMBER = "#ff9a2a";
@@ -410,138 +389,9 @@ function smoke(c: Ctx, top: Pt): void {
     circle(c, top[0] + dx, top[1] + dy, r, { fill: "#d8d8d8", alpha: a });
 }
 
-function drawFurnace(c: Ctx, f: Frame, burning: boolean): void {
-  const steel = "#5c564f";
-  const iron = "#2a2622";
-  const plinth: Rect = [0.03, 0.03, 1.94, 1.94];
-  const body: Rect = [0.12, 0.12, 1.76, 1.76];
-  const chimney: Rect = [0.3, 0.72, 0.56, 0.56];
-  const hatch: Rect = [0.98, 0.45, 0.66, 1.1];
-  const BODY_TOP = 41;
-
-  const parts: Part[] = [
-    {
-      r: plinth,
-      z: 0,
-      h: 5,
-      colour: "#3a3530",
-      layer: 0,
-      deco: () => hazard(c, f, plinth, 5, EMBER, 10),
-    },
-    {
-      r: body,
-      z: 5,
-      h: BODY_TOP - 5,
-      colour: steel,
-      layer: 1,
-      deco: () => {
-        seams(c, f, body, [17, 29], iron);
-        rivets(c, f, body, [0.08, 0.92], [9, 37], lighten(steel, 0.3));
-        // vents with a grille on every side but the front: dark when cold, glowing when it burns
-        for (const s of [1, 2, 3]) {
-          const face = f.face(body, s);
-          if (!face) continue;
-          plate(c, strip(face, 0.3, 0.7, 8, 15), "#0c0a09", 1.2);
-          for (let i = 0; i < 3; i++) {
-            const u = 0.36 + i * 0.14;
-            plate(c, strip(face, u, u + 0.07, 9, 14), burning ? EMBER : "#2a2622", 0.6);
-          }
-        }
-        const front = f.face(body, 0);
-        if (!front) return;
-        // the fire mouth, with its frame and an orange lintel
-        plate(c, strip(front, 0.1, 0.62, 6, 31), lighten(steel, 0.18), 1.4);
-        pl(c, strip(front, 0.14, 0.58, 7, 28), burning ? "#7a2a08" : "#0a0908");
-        if (burning) {
-          flame(c, front, 0.36, 7, 0.13, 17, EMBER);
-          flame(c, front, 0.22, 7, 0.09, 12, EMBER);
-          flame(c, front, 0.5, 7, 0.09, 13, EMBER);
-          flame(c, front, 0.36, 7, 0.07, 10, EMBER_HOT);
-        } else {
-          // cold: grate bars and a heap of ash
-          for (const u of [0.22, 0.3, 0.38, 0.46, 0.54]) {
-            polyline(c, [front.at(u, 7), front.at(u, 13)], { stroke: "#3a3530", width: 1.6 });
-          }
-          pl(c, strip(front, 0.16, 0.56, 7, 9), "#3a3530");
-        }
-        pl(c, strip(front, 0.1, 0.62, 28, 31), "#d9772a");
-        // three vent slats, and the gauge over them
-        for (const z of [9, 15, 21]) {
-          plate(
-            c,
-            strip(front, 0.7, 0.92, z, z + 3.6),
-            burning ? "#c8540f" : darken(steel, 0.4),
-            0.9,
-          );
-        }
-        const g = front.at(0.81, 32);
-        circle(c, g[0], g[1], 4.6, { fill: "#a4a098", stroke: "#111", width: 1.3 });
-        polyline(
-          c,
-          [
-            [g[0], g[1]],
-            [g[0] + (burning ? 2.8 : -2.8), g[1] - (burning ? 2.2 : -1.2)],
-          ],
-          {
-            stroke: burning ? "#c8300a" : "#111",
-            width: 1.4,
-            cap: "round",
-          },
-        );
-      },
-    },
-    // the chimney, with two rings and a cap; it stands at the back
-    {
-      r: chimney,
-      z: BODY_TOP,
-      h: 22,
-      colour: "#3a3530",
-      layer: 2,
-      deco: () => seams(c, f, chimney, [8, 14], "#1a1816"),
-    },
-    { r: [0.26, 0.68, 0.64, 0.64], z: BODY_TOP + 22, h: 6, colour: "#2a2622", layer: 3 },
-    // the loading hatch in the roof: its grate glows when it burns
-    {
-      r: hatch,
-      z: BODY_TOP,
-      h: 3,
-      colour: "#3a3530",
-      layer: 2,
-      deco: () => {
-        const q: Rect = [hatch[0] + 0.1, hatch[1] + 0.12, hatch[2] - 0.2, hatch[3] - 0.24];
-        const z = BODY_TOP + 3;
-        poly(
-          c,
-          [
-            f.pt(q[0], q[1], z),
-            f.pt(q[0] + q[2], q[1], z),
-            f.pt(q[0] + q[2], q[1] + q[3], z),
-            f.pt(q[0], q[1] + q[3], z),
-          ],
-          {
-            stroke: LC,
-            width: 1.2,
-            join: "round",
-            fill: burning ? "#b8420a" : "#0e0c0b",
-          },
-        );
-        for (let i = 0; i < 5; i++) {
-          const x = q[0] + ((i + 0.5) / 5) * q[2];
-          polyline(c, [f.pt(x, q[1], z), f.pt(x, q[1] + q[3], z)], {
-            stroke: burning ? EMBER_HOT : "#3a3530",
-            width: 1.6,
-          });
-        }
-      },
-    },
-    // the coaming along the front edge of the roof: it shows which way the front faces from any side
-    { r: [1.74, 0.12, 0.14, 1.76], z: BODY_TOP, h: 2.6, colour: "#d9772a", layer: 2 },
-  ];
-  drawParts(c, f, parts);
-  if (burning) smoke(c, f.pt(0.58, 1.0, BODY_TOP + 28));
-}
-
-function drawKiln(c: Ctx, f: Frame, burning: boolean): void {
+/** The smelter, 2 x 2, its north corner at the origin. `rot` 0..3 is the direction of its front. */
+export function drawSmelter(c: Ctx, rot: number, burning: boolean): void {
+  const f = frameOf(rot, 2);
   const brick = "#a8502f";
   const iron = "#4a4a54";
   const plinth: Rect = [0.03, 0.03, 1.94, 1.94];
@@ -656,7 +506,7 @@ function drawKiln(c: Ctx, f: Frame, burning: boolean): void {
     drum(c, f, 1, 1, 0.78, DRUM_TOP, 29.5, { colour: brick, rows: 1, top: lighten(brick, 0.04) });
     drum(c, f, 1, 1, 0.62, 29.5, 33.5, { colour: brick, rows: 1, top: lighten(brick, 0.08) });
     drum(c, f, 1, 1, 0.44, 33.5, 37, { colour: brick, rows: 1, top: lighten(brick, 0.12) });
-    drum(c, f, 1, 1, 0.3, 37, 40, { colour: iron, top: lighten(iron, 0.16) });
+    drum(c, f, 1, 1, 0.3, 37, SMELTER_TOP, { colour: iron, top: lighten(iron, 0.16) });
     // a peep hole on every side, glowing when it burns
     for (const [dx, dy] of [
       [1, 0],
@@ -666,7 +516,11 @@ function drawKiln(c: Ctx, f: Frame, burning: boolean): void {
     ] as const)
       peep(dx, dy, 12);
     // the arrow on the lid points to the front
-    const arrow = [f.pt(0.9, 1.1, 40), f.pt(1.1, 1, 40), f.pt(0.9, 0.9, 40)];
+    const arrow = [
+      f.pt(0.9, 1.1, SMELTER_TOP),
+      f.pt(1.1, 1, SMELTER_TOP),
+      f.pt(0.9, 0.9, SMELTER_TOP),
+    ];
     polyline(c, arrow, { stroke: LC, width: 4.6, join: "miter" });
     polyline(c, arrow, { stroke: "#e0802c", width: 2.6, join: "miter" });
   };
@@ -689,36 +543,22 @@ function drawKiln(c: Ctx, f: Frame, burning: boolean): void {
     f,
     upright.filter((p) => !behind(p.r)),
   );
-  if (burning) smoke(c, f.pt(0.33, 1, 64));
+  if (burning) smoke(c, f.pt(0.33, 1, CHIMNEY_TOP));
 }
 
 // ---- the crafter, 3 x 3 ----
 
-/** The crafter's height to the top of its parts, px, by look and tier. */
-export const CRAFTER_TOP = {
-  gantries: [51, 51, 51],
-  grows: [40, 38, 70],
-} as const;
+/** The crafter's height to the top of its body, px, the same in every tier: its label sits above this. */
+export const CRAFTER_TOP = 30;
+/**
+ * How far the crafter's drawing reaches above its north corner on the screen, px, with its gantries
+ * and the lit beacon, in any rotation and tier: the canvas needs this much room above the origin.
+ */
+export const CRAFTER_HEIGHT = 45;
 
-/** The crafter's shadow on the ground. Draw it before anything stands on its tiles. */
-export function drawCrafterShadow(c: Ctx, look: CrafterLook, tier: CrafterTier): void {
-  if (look === "gantries") {
-    drawShadow(c, 0.1, 0.1, 2.8, 2.8, 30);
-    return;
-  }
-  if (tier === 1) drawShadow(c, 0.1, 0.3, 2.8, 2.4, 22);
-  else if (tier === 2) drawShadow(c, 0.1, 0.1, 2.8, 2.8, 26);
-  else {
-    drawShadow(c, 0.1, 0.1, 2.8, 2.8, 30);
-    drawShadow(c, 0.3, 2.0, 0.6, 0.6, 62);
-  }
-}
-
-/** The crafter, 3 x 3, its north corner at the origin. `rot` 0..3 is the direction of its front. */
-export function drawCrafter(c: Ctx, rot: number, opt: CrafterOptions): void {
-  const f = frameOf(rot, 3);
-  if (opt.look === "gantries") drawGantryCrafter(c, f, opt.tier, opt.working);
-  else drawGrowingCrafter(c, f, opt.tier, opt.working);
+/** The crafter's shadow on the ground, the same in every tier. Draw it before anything stands on its tiles. */
+export function drawCrafterShadow(c: Ctx): void {
+  drawShadow(c, 0.1, 0.1, 2.8, 2.8, 30);
 }
 
 /** The tier on a plate: one, two or three bars, on every face the camera sees. */
@@ -756,10 +596,15 @@ function beacon(c: Ctx, f: Frame, x: number, y: number, z: number, working: bool
   });
 }
 
-function drawGantryCrafter(c: Ctx, f: Frame, tier: CrafterTier, working: boolean): void {
+/**
+ * The crafter, 3 x 3, its north corner at the origin. `rot` 0..3 is the direction of its front. The
+ * same body in every tier, with one gantry across the roof per tier.
+ */
+export function drawCrafter(c: Ctx, rot: number, tier: CrafterTier, working: boolean): void {
+  const f = frameOf(rot, 3);
   const plinth: Rect = [0.03, 0.03, 2.94, 2.94];
   const body: Rect = [0.1, 0.1, 2.8, 2.8];
-  const ROOF = 30;
+  const ROOF = CRAFTER_TOP;
   const POST = 16;
 
   const parts: Part[] = [
@@ -848,229 +693,4 @@ function drawGantryCrafter(c: Ctx, f: Frame, tier: CrafterTier, working: boolean
   });
   drawParts(c, f, parts);
   beacon(c, f, 2.7, 0.3, ROOF, working);
-}
-
-function drawGrowingCrafter(c: Ctx, f: Frame, tier: CrafterTier, working: boolean): void {
-  if (tier === 1) drawBench(c, f, working);
-  else if (tier === 2) drawWorkshop(c, f, working);
-  else drawPlant(c, f, working);
-}
-
-/** The foot every grown tier shares: a low plate with the crafter's orange dashes. */
-function crafterFoot(c: Ctx, f: Frame): Part {
-  const plinth: Rect = [0.03, 0.03, 2.94, 2.94];
-  return {
-    r: plinth,
-    z: 0,
-    h: 4,
-    colour: "#2e2a26",
-    layer: 0,
-    deco: () => hazard(c, f, plinth, 4, ORANGE, 12),
-  };
-}
-
-/** A steel roof slab with an orange edge band. */
-function roofSlab(c: Ctx, f: Frame, r: Rect, z: number, h: number, layer = 2): Part {
-  return { r, z, h, colour: "#5a6572", layer, deco: () => trim(c, f, r, z, z + h) };
-}
-
-/** A window strip, lit while the machine works. */
-function windows(
-  c: Ctx,
-  f: Frame,
-  r: Rect,
-  sides: readonly number[],
-  z0: number,
-  z1: number,
-  working: boolean,
-  count: number,
-): void {
-  for (const s of sides) {
-    const face = f.face(r, s);
-    if (!face) continue;
-    for (let i = 0; i < count; i++) {
-      const u = 0.1 + (i * 0.8) / count;
-      plate(
-        c,
-        strip(face, u, u + 0.8 / count - 0.05, z0, z1),
-        working ? "#ffd27a" : "#16222c",
-        1.2,
-      );
-    }
-  }
-}
-
-/** Tier I: a work bench with a small press on it. */
-function drawBench(c: Ctx, f: Frame, working: boolean): void {
-  const benchR: Rect = [0.3, 0.5, 2.4, 2.0];
-  const top: Rect = [0.24, 0.44, 2.52, 2.12];
-  const base: Rect = [0.9, 1.0, 1.0, 1.0];
-  const column: Rect = [1.14, 1.5, 0.26, 0.3];
-  const press: Rect = [0.86, 1.1, 0.9, 0.7];
-  const parts: Part[] = [
-    crafterFoot(c, f),
-    {
-      r: benchR,
-      z: 4,
-      h: 11,
-      colour: STEEL_BLUE,
-      layer: 1,
-      deco: () => {
-        rivets(c, f, benchR, [0.05, 0.95], [8, 13], lighten(STEEL_BLUE, 0.3));
-        for (let s = 0; s < 4; s++) {
-          const face = f.face(benchR, s);
-          if (!face) continue;
-          // a drawer front and a shelf opening
-          plate(c, strip(face, 0.1, 0.42, 6, 13), "#1a1c20", 1.2);
-          plate(c, strip(face, 0.52, 0.9, 6, 13), darken(STEEL_BLUE, 0.3), 1.2);
-          const knob = face.at(0.7, 9.5);
-          circle(c, knob[0], knob[1], 1.5, { fill: "#d8d2c6", stroke: LC, width: 0.8 });
-        }
-      },
-    },
-    roofSlab(c, f, top, 15, 3.4),
-    { r: base, z: 18.4, h: 5, colour: SILVER, layer: 3 },
-    { r: column, z: 23.4, h: 14, colour: DARK_STEEL, layer: 3 },
-    {
-      r: press,
-      z: 37.4,
-      h: 6,
-      colour: ORANGE,
-      layer: 4,
-      deco: () => {
-        for (const s of [0, 1]) {
-          const face = f.face(press, s);
-          if (!face) continue;
-          pl(c, strip(face, 0.15, 0.85, 37.4, 40), working ? "#ffd36a" : darken(ORANGE, 0.4));
-        }
-      },
-    },
-  ];
-  drawParts(c, f, parts);
-  beacon(c, f, 2.5, 0.65, 18.4, working);
-}
-
-/** Tier II: a workshop, a hall with a lit monitor on its roof and a loading bay at the front. */
-function drawWorkshop(c: Ctx, f: Frame, working: boolean): void {
-  const hall: Rect = [0.14, 0.2, 2.0, 2.6];
-  const monitor: Rect = [0.5, 0.7, 1.2, 1.6];
-  const bay: Rect = [2.14, 0.62, 0.78, 1.76];
-  const bayRoof: Rect = [2.1, 0.58, 0.86, 1.84];
-  const vent: Rect = [0.4, 0.34, 0.3, 0.3];
-  const HALL_TOP = 28;
-  const parts: Part[] = [
-    crafterFoot(c, f),
-    {
-      r: hall,
-      z: 4,
-      h: HALL_TOP - 4,
-      colour: STEEL_BLUE,
-      layer: 1,
-      deco: () => {
-        seams(c, f, hall, [14], darken(STEEL_BLUE, 0.5));
-        rivets(c, f, hall, [0.05, 0.95], [7, 24], lighten(STEEL_BLUE, 0.3));
-        windows(c, f, hall, [1, 2, 3], 14, 22, working, 3);
-      },
-    },
-    roofSlab(c, f, [0.1, 0.16, 2.08, 2.68], HALL_TOP, 3),
-    {
-      r: monitor,
-      z: HALL_TOP + 3,
-      h: 9,
-      colour: darken(STEEL_BLUE, 0.1),
-      layer: 3,
-      deco: () => windows(c, f, monitor, [0, 1, 2, 3], HALL_TOP + 5, HALL_TOP + 10, working, 3),
-    },
-    roofSlab(c, f, [0.46, 0.66, 1.28, 1.68], HALL_TOP + 12, 2.6, 4),
-    { r: vent, z: HALL_TOP + 3, h: 12, colour: DARK_STEEL, layer: 3 },
-    {
-      r: bay,
-      z: 4,
-      h: 14,
-      colour: darken(STEEL_BLUE, 0.05),
-      layer: 1,
-      deco: () => {
-        const front = f.face(bay, 0);
-        for (let s = 0; s < 4; s++) {
-          const face = f.face(bay, s);
-          if (!face) continue;
-          // a roller door: dark with slats
-          plate(c, strip(face, 0.12, 0.88, 4, 14), "#1a1c20", 1.4);
-          for (let z = 6; z < 14; z += 2.4)
-            polyline(c, [face.at(0.12, z), face.at(0.88, z)], { stroke: "#3a4048", width: 1 });
-        }
-        if (working && front) pl(c, strip(front, 0.3, 0.7, 4, 7), "#a8641a");
-      },
-    },
-    roofSlab(c, f, bayRoof, 18, 3),
-  ];
-  drawParts(c, f, parts);
-  beacon(c, f, 2.75, 0.76, 21, working);
-}
-
-/** Tier III: a plant, a tall hall with a control room, a gantry, two tanks and a stack. */
-function drawPlant(c: Ctx, f: Frame, working: boolean): void {
-  const hall: Rect = [0.14, 0.14, 2.0, 2.72];
-  const control: Rect = [0.3, 0.36, 0.9, 0.9];
-  const stackR: Rect = [0.3, 2.18, 0.44, 0.44];
-  const HALL_TOP = 30;
-  const tankAt = (y: number): Rect => [2.26, y - 0.3, 0.6, 0.6];
-  const parts: Part[] = [
-    crafterFoot(c, f),
-    {
-      r: hall,
-      z: 4,
-      h: HALL_TOP - 4,
-      colour: STEEL_BLUE,
-      layer: 1,
-      deco: () => {
-        seams(c, f, hall, [14, 22], darken(STEEL_BLUE, 0.5));
-        rivets(c, f, hall, [0.05, 0.95], [7, 27], lighten(STEEL_BLUE, 0.3));
-        windows(c, f, hall, [1, 2, 3], 15, 21, working, 4);
-      },
-    },
-    roofSlab(c, f, [0.1, 0.1, 2.08, 2.8], HALL_TOP, 3),
-    {
-      r: control,
-      z: HALL_TOP + 3,
-      h: 12,
-      colour: darken(STEEL_BLUE, 0.1),
-      layer: 3,
-      deco: () => windows(c, f, control, [0, 1, 2, 3], HALL_TOP + 7, HALL_TOP + 13, working, 2),
-    },
-    roofSlab(c, f, [0.26, 0.32, 0.98, 0.98], HALL_TOP + 15, 2.6, 4),
-    {
-      r: stackR,
-      z: HALL_TOP + 3,
-      h: 33,
-      colour: "#3a3530",
-      layer: 3,
-      deco: () => seams(c, f, stackR, [HALL_TOP + 14, HALL_TOP + 26], "#1a1816"),
-    },
-    { r: [0.26, 2.14, 0.52, 0.52], z: HALL_TOP + 36, h: 5, colour: "#2a2622", layer: 4 },
-    // one gantry across the hall
-    { r: [1.6, 0.3, 0.2, 0.2], z: HALL_TOP + 3, h: 13, colour: DARK_STEEL, layer: 5 },
-    { r: [1.6, 2.5, 0.2, 0.2], z: HALL_TOP + 3, h: 13, colour: DARK_STEEL, layer: 5 },
-    { r: [1.57, 0.26, 0.26, 2.48], z: HALL_TOP + 16, h: 4, colour: ORANGE, layer: 6 },
-  ];
-  // a pipe from each tank to the hall
-  for (const y of [0.85, 2.15]) {
-    const pipe: Rect = [2.14, y - 0.07, 0.2, 0.14];
-    parts.push({ r: pipe, z: 17, h: 5, colour: "#6a645c", layer: 2 });
-  }
-  drawParts(c, f, parts);
-  // the tanks are round: drawn after the hall, the nearer one last
-  const tanks = [0.85, 2.15].map((y) => tankAt(y));
-  const sorted = [...tanks].sort(
-    (a, b) => f.depth(a[0] + a[2] / 2, a[1] + a[3] / 2) - f.depth(b[0] + b[2] / 2, b[1] + b[3] / 2),
-  );
-  for (const t of sorted) {
-    const cx = t[0] + t[2] / 2;
-    const cy = t[1] + t[3] / 2;
-    drum(c, f, cx, cy, 0.32, 4, 24, { colour: "#8a95a5" });
-    drum(c, f, cx, cy, 0.34, 9, 11.4, { colour: "#4a4a54", quiet: true });
-    drum(c, f, cx, cy, 0.34, 16, 18.4, { colour: "#4a4a54", quiet: true });
-    drum(c, f, cx, cy, 0.24, 24, 27, { colour: "#6a7480", top: lighten("#6a7480", 0.2) });
-  }
-  beacon(c, f, 2.05, 0.4, HALL_TOP + 3, working);
 }
