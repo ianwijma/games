@@ -35,7 +35,10 @@ export function OwnerSlip({
   onLeave,
   onRetry,
   theme,
+  message,
 }: {
+  /** "load-failed" only: why (the shell's text for a row it could not read). */
+  message?: string | undefined;
   screen: OwnerScreen;
   ownerName: string;
   /** Relay-clock ms of the owner state's deadline; null while loading. */
@@ -67,6 +70,7 @@ export function OwnerSlip({
         {screen === "load-failed" && (
           <>
             <h1>The world could not be loaded.</h1>
+            {message && <p>{message}</p>}
             <p className="muted">Try again, or leave. Everyone else keeps waiting.</p>
             <Button variant="primary" onClick={onRetry}>
               Retry

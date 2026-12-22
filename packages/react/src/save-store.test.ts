@@ -618,4 +618,21 @@ describe("save store: failures", () => {
     // The newer schema is not this build's: the store reports a failure, it does not hang.
     await expect(store.list("toy")).rejects.toBeTruthy();
   });
+
+  test("open on a database at a newer schema is refused as newer, not unavailable", async () => {
+    const idb = new IDBFactory();
+    await new Promise<void>((resolve, reject) => {
+      const req = idb.open(DB_NAME, 99);
+      req.onupgradeneeded = () => req.result.createObjectStore("later");
+      req.onsuccess = () => {
+        req.result.close();
+        resolve();
+      };
+      req.onerror = () => reject(req.error);
+    });
+    const store = createSaveStore({ idb, locks: null, storage: null });
+    const opened = await store.open(toyGame, W);
+    expect(opened.ok).toBe(false);
+    if (!opened.ok) expect(opened.code).toBe("newer");
+  });
 });

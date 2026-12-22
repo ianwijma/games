@@ -131,7 +131,7 @@ describe("room marks per room (2B, R3-M2)", () => {
     expect(store.data.has(activeKey("mine-or-die", "GHJKLM"))).toBe(false);
   });
 
-  test("the world key is written with the mark and removed with it", () => {
+  test("the world key is written with the mark; only a room that is really over removes it", () => {
     const clock = createFakeClock(1000);
     const store = fakeStore();
     const mark = createActiveMark(store.storage, clock, "mine-or-die", "ABCDEF", {
@@ -139,8 +139,20 @@ describe("room marks per room (2B, R3-M2)", () => {
     });
     mark.start();
     expect(store.data.get(worldKey("mine-or-die", "ABCDEF"))).toBe("w-1");
-    mark.stop();
+    mark.stop({ roomOver: true });
     expect(store.data.size).toBe(0);
+  });
+
+  test("a stop that is not the end of the room (unmount, close for now) keeps the world key", () => {
+    const clock = createFakeClock(1000);
+    const store = fakeStore();
+    const mark = createActiveMark(store.storage, clock, "mine-or-die", "ABCDEF", {
+      worldId: "w-1",
+    });
+    mark.start();
+    mark.stop();
+    expect(store.data.has(activeKey("mine-or-die", "ABCDEF"))).toBe(false);
+    expect(store.data.get(worldKey("mine-or-die", "ABCDEF"))).toBe("w-1");
   });
 
   test("a legacy per-game key is never written and never removed", () => {
@@ -181,18 +193,28 @@ describe("room marks per room (2B, R3-M2)", () => {
       );
     });
 
-    test("removes a world key whose active key is gone or older than the hold", () => {
+    test("room A closed for now, room B opened: A's world key survives the sweep and restore finds it", () => {
+      const clock = createFakeClock(1000);
       const { data, storage } = fakeStore();
-      for (const code of ["GONEXX", "OLDXXX", "FRESHX"]) {
+      data.set(seat("mine-or-die", "AAAAAA"), "token");
+      const a = createActiveMark(storage, clock, "mine-or-die", "AAAAAA", { worldId: "w-a" });
+      a.start();
+      a.stop(); // Close for now: unmount, not the end of the room
+      // Room B is opened: its page sweeps, then writes its own mark.
+      sweepRoomMarks(storage, "mine-or-die", { now: NOW + 10 * MARK_HOLD_MS, keep: "BBBBBB" });
+      expect(readWorldId(storage, "mine-or-die", "AAAAAA", true)).toBe("w-a");
+    });
+
+    test("a stale or missing active key does not take a seated room's world key", () => {
+      const { data, storage } = fakeStore();
+      for (const code of ["GONEXX", "OLDXXX"]) {
         data.set(seat("mine-or-die", code), "token");
         data.set(worldKey("mine-or-die", code), `w-${code}`);
       }
       data.set(activeKey("mine-or-die", "OLDXXX"), String(NOW - MARK_HOLD_MS - 1));
-      data.set(activeKey("mine-or-die", "FRESHX"), String(NOW - 1000));
       sweepRoomMarks(storage, "mine-or-die", { now: NOW });
-      expect(data.has(worldKey("mine-or-die", "GONEXX"))).toBe(false);
-      expect(data.has(worldKey("mine-or-die", "OLDXXX"))).toBe(false);
-      expect(data.has(worldKey("mine-or-die", "FRESHX"))).toBe(true);
+      expect(data.has(worldKey("mine-or-die", "GONEXX"))).toBe(true);
+      expect(data.has(worldKey("mine-or-die", "OLDXXX"))).toBe(true);
       // A stale but seated active key is left to expire in the updater, as today.
       expect(data.has(activeKey("mine-or-die", "OLDXXX"))).toBe(true);
     });

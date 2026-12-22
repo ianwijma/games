@@ -449,6 +449,11 @@ Where the build differs from the text above, this list wins:
 - **Device per seat from setup.** The realtime `setup` players carry an optional `device` (from the peer's `meta.device`, through the driver setup's `peers`), so a new world records each seat's `lastDevice` from day 1.
 - **Guest loading slip.** The realtime view has `ownerLoading` from the end of the owner's wait until the restore full arrives; the guest keeps the loading slip up for that whole stretch.
 
+- **Load results (PR review).** `restore.load()` settles `save`, `missing`, `invalid` (validated and corrupt) or `error` (a read that failed: IndexedDB error, timeout, a newer save or schema). Only `missing` installs from the room's checkpoint. `invalid` and `error` show the load error (Retry, Leave; "saved by a newer version" for a newer save) and never overwrite the row. This replaces the `holding` + `invalid` row of the states table. "Start from the room's copy" after a damaged row is not built (`docs/limitations.md`).
+- **A new run is a new world.** A Start that does not use the loaded save (after game over and Back to lobby, or a fresh Start) gets a new `worldId`, claim and world key; the old row keeps its state. A Continue room reloaded in the lobby still starts from its save.
+- **Sticky `ended`.** Once a capture with `ended: true` exists for a world, no later capture replaces it in the queue and every later capture is dropped as Final.
+- **World keys survive "Close for now".** The sweep deletes a world key only when this browser holds no seat token for that code.
+
 ### Manual check left for the preview
 
 The pinned-site check (Tests, "Pinned site, by hand") was not run locally: it needs two released site versions with the service worker. Run it on the PR preview before release: a room on version A, release B, tap "Continue in new version"; with a second tab in a room; with storage blocked.

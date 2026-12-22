@@ -351,6 +351,7 @@ server, so the browser decides how long a save lives.
 | Crash loses a stretch            | A crash of the owner's device loses play since the last save (day end, background, leave). The same-room reload gets the last save back.                      |
 | One writer per world             | A second tab that opens the same world fences the first: it stops saving and offers Export backup.                                                            |
 | World size                       | The world-full limit of 1B still applies (40,000 bytes before compression). Streaming and head-only saves are 2C.                                             |
+| Damaged save on reload           | A save row that fails validation stops the reload with Retry and Leave. There is no "start from the room's copy" choice yet; the row is never overwritten.    |
 
 ## Not built yet (tracked here so it is not forgotten)
 

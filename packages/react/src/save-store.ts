@@ -646,6 +646,8 @@ export function createSaveStore(options: SaveStoreOptions = {}): SaveStore {
     let running: Promise<void> | null = null;
     let pending: Job | null = null;
     let lastFailed: SaveEnvelope | null = null;
+    let endedSeen = false;
+    let endedDone = false;
     let idleWaiters: (() => void)[] = [];
 
     const finishIdle = () => {
@@ -742,6 +744,9 @@ export function createSaveStore(options: SaveStoreOptions = {}): SaveStore {
         if (result.status === "failed") lastFailed = envelope;
       }
       if (result.status !== "failed") lastFailed = null;
+      if (envelope.ended && (result.status === "written" || result.status === "final")) {
+        endedDone = true;
+      }
       for (const resolve of job.waiters) resolve(result);
     }
 
@@ -764,10 +769,21 @@ export function createSaveStore(options: SaveStoreOptions = {}): SaveStore {
       saveOptions: { auto?: boolean } = {},
     ): Promise<WriteResult> {
       if (fenced || released) return Promise.resolve(stopped(envelope.revision));
+      // The game over save is the last word (d31): once an ended capture was handed in, nothing
+      // that is not ended is ever written for this world, whether the ended one waits, runs, was
+      // written or failed (then it is the capture to retry or export).
+      if (endedSeen && !envelope.ended) {
+        return Promise.resolve<WriteResult>({
+          status: endedDone ? "final" : "stale",
+          revision: envelope.revision,
+        });
+      }
+      if (envelope.ended) endedSeen = true;
       return new Promise<WriteResult>((resolve) => {
         const job: Job = { envelope, auto: saveOptions.auto ?? true, waiters: [resolve] };
         if (running) {
-          // A newer capture replaces the waiting one; both callers get the newer result.
+          // A newer capture replaces the waiting one; both callers get the newer result. A
+          // waiting ended capture is never replaced by one that is not ended (dropped above).
           if (pending) job.waiters.unshift(...pending.waiters);
           pending = job;
         } else {
@@ -839,9 +855,11 @@ export function createSaveStore(options: SaveStoreOptions = {}): SaveStore {
           writer: createWriter(game, gameId, worldId, claimed.gen, claimed.revision, lock, flags),
           revision: claimed.revision,
         };
-      } catch {
+      } catch (error) {
         lock.release();
-        return failure("unavailable");
+        // The database is at a newer schema than this page knows: only a newer page can open it.
+        const name = (error as { name?: unknown } | null)?.name;
+        return failure(name === "VersionError" ? "newer" : "unavailable");
       }
     },
 

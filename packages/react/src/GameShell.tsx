@@ -1,5 +1,5 @@
 "use client";
-import { createSession, type Session } from "@games/game";
+import { createSession, loadSave, type SaveFailureCode, type Session } from "@games/game";
 import { browserStorage, localTransport, type TokenStorage, webSocketTransport } from "@games/net";
 import {
   createRealtimeSession,
@@ -9,7 +9,15 @@ import {
   workerPort,
 } from "@games/realtime";
 import { Hub } from "@games/relay-core";
-import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { parseCode } from "./code";
 import { deviceMeta } from "./device";
 import { downloadFile, sharedSaveStore } from "./download";
@@ -381,6 +389,13 @@ function Active({
   const roomCode = useRef<string | null>(null);
   /** The owner's world of this room (2B), once there is one. */
   const [world, setWorld] = useState<WorldController | null>(null);
+  // Read on every render: a Start that makes a new world changes `info.worldId` in place, and the
+  // controller tells its listeners, so RoomMark writes the new world key.
+  const worldId = useSyncExternalStore(
+    (listener) => world?.subscribe(listener) ?? (() => {}),
+    () => world?.info.worldId,
+    () => undefined,
+  );
   const worldRef = useRef<WorldController | null>(null);
   /** The leave or the move finished: the world's lock goes back at once. */
   const finished = useRef(false);
@@ -408,6 +423,8 @@ function Active({
     let cancelled = false;
     // biome-ignore lint/suspicious/noExplicitAny: the shell is generic over every game
     let current: Session<any, any, any> | null = null;
+    /** This session's world controller. Unlike `worldRef` it survives the cleanup. */
+    let owned: WorldController | null = null;
 
     const adopt = (writer: WorldController["writer"], info: WorldInfo) => {
       const controller = createWorldController({
@@ -416,26 +433,78 @@ function Active({
         info,
         store,
         download: downloadFile,
+        // A Start that is not this world (a fresh round after an ended or recovered one) saves
+        // under a world of its own: new id, its own lock and claim, the same name.
+        openWorld: async () => {
+          if (!saveGame || !store) return null;
+          const worldId = crypto.randomUUID();
+          try {
+            const opened = await store.open(saveGame, worldId, { steal: true });
+            if (!opened.ok) return null;
+            if (cancelled) {
+              opened.writer.release();
+              return null;
+            }
+            return {
+              writer: opened.writer,
+              info: {
+                worldId,
+                name: info.name,
+                createdAt: Date.now(),
+                ...(info.generatorVersion !== undefined && {
+                  generatorVersion: info.generatorVersion,
+                }),
+              },
+            };
+          } catch {
+            return null;
+          }
+        },
       });
       worldRef.current = controller;
+      // Kept for the teardown capture, which the worker answers after the cleanup cleared the ref.
+      owned = controller;
       setWorld(controller);
       return controller;
     };
 
     /** Same-room recovery (d118): this page is the owner of a room whose world key is on file. */
     const recover = async (worldId: string): Promise<RestoreOutcome> => {
-      if (!saveGame || !store) return { status: "invalid" };
+      if (!saveGame || !store) return loadError("unreadable");
       releaseLingering(saveGame.id, worldId);
-      const opened = await store.open(saveGame, worldId, { steal: true });
-      if (!opened.ok) return { status: "invalid" };
+      let opened: Awaited<ReturnType<SaveStore["open"]>>;
+      try {
+        opened = await store.open(saveGame, worldId, { steal: true });
+      } catch {
+        return loadError("unreadable");
+      }
+      if (!opened.ok) return loadError(opened.code === "newer" ? "newer" : "unreadable");
       if (cancelled) {
         opened.writer.release();
-        return { status: "invalid" };
+        return loadError("unreadable");
       }
-      const loaded = await store.load(saveGame, worldId);
+      let loaded: Awaited<ReturnType<SaveStore["load"]>>;
+      try {
+        loaded = await store.load(saveGame, worldId);
+      } catch {
+        opened.writer.release();
+        return loadError("unreadable");
+      }
       if (!loaded.ok) {
-        adopt(opened.writer, recoveredInfo(worldId, Date.now()));
-        return { status: loaded.code === "missing" ? "missing" : "invalid" };
+        // Only a row that is not there starts from the room's copy. A row the page could not read
+        // is never replaced: no writer is adopted, so nothing of this page can overwrite it.
+        if (loaded.code === "missing") {
+          adopt(opened.writer, recoveredInfo(worldId, Date.now()));
+          return { status: "missing" };
+        }
+        opened.writer.release();
+        return loadError(loadErrorKind(loaded.code));
+      }
+      // The runtime would fall back to the room's copy for a row the game cannot load: ask first.
+      const playable = loadSave(saveGame, loaded.envelope);
+      if (!playable.ok) {
+        opened.writer.release();
+        return loadError(loadErrorKind(playable.code));
       }
       const { envelope } = loaded;
       adopt(opened.writer, {
@@ -471,6 +540,14 @@ function Active({
       process.env.NEXT_PUBLIC_TEST_TOOLS === "1" && !online && realtime
         ? game.hostTools
         : undefined;
+    const loadWorld = (): Promise<RestoreOutcome> | null => {
+      if (worldRef.current || !current) return null;
+      const snap = current.getSnapshot();
+      if (snap.code === null) return null;
+      const owner = snap.fixedOwner !== null && snap.fixedOwner.creator === snap.me;
+      const worldId = readWorldId(localMarkStorage(), saveGame?.id ?? "", snap.code, owner);
+      return worldId === null ? null : recover(worldId);
+    };
     const s = realtime
       ? createRealtimeSession(game.definition, {
           transport: transport(),
@@ -481,17 +558,11 @@ function Active({
           // Local play leaves this out and simulates in the page.
           ...(online && { createSimulation: () => workerPort(game.createWorker()) }),
           ...(saveGame && {
-            onCapture: (capture: RealtimeCapture) => worldRef.current?.onTeardown(capture),
-            restore: {
-              load: (): Promise<RestoreOutcome> | null => {
-                if (worldRef.current || !current) return null;
-                const snap = current.getSnapshot();
-                if (snap.code === null) return null;
-                const owner = snap.fixedOwner !== null && snap.fixedOwner.creator === snap.me;
-                const worldId = readWorldId(localMarkStorage(), saveGame.id, snap.code, owner);
-                return worldId === null ? null : recover(worldId);
-              },
-            },
+            // The controller of this session, not `worldRef`: the answer of the worker to `destroy`
+            // comes after the cleanup, and its write goes on after the unmount (it lingers).
+            onCapture: (capture: RealtimeCapture) => owned?.onTeardown(capture),
+            restore: { load: loadWorld, loadForStart: loadWorld },
+            onRunStart: (event: { usedSave: boolean }) => void worldRef.current?.runStarted(event),
             ...(worldOp?.envelope && { fromSave: worldOp.envelope }),
             visibility: ownerVisibility,
           }),
@@ -744,7 +815,7 @@ function Active({
       <UpdateNoticeFor session={session} {...(world && { onMove: onMoveOffer })} />
       {/* Local (single-device) play has no relay and nothing to update under: no mark. */}
       {run.op.kind !== "local" && !forgotten && (
-        <RoomMark session={session} gameId={game.definition.id} worldId={world?.info.worldId} />
+        <RoomMark session={session} gameId={game.definition.id} worldId={worldId} />
       )}
       {world && (
         <>
@@ -878,9 +949,14 @@ function RoomMark({
     return () => {
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("pagehide", onHide);
-      mark.stop();
+      // The world key goes only when the room is really over for this page: closed, or the seat
+      // token is gone (left, moved). Unmounting for "Close for now" keeps it for the resume.
+      mark.stop({
+        roomOver:
+          Boolean(session.getSnapshot().closed) || storage.get(seatKey(gameId, code)) === null,
+      });
     };
-  }, [active, gameId, code, worldId]);
+  }, [active, gameId, code, worldId, session]);
   return null;
 }
 
@@ -897,10 +973,37 @@ function UpdateNoticeFor({
   return <UpdateNotice drainAt={drainAt} serverNow={session.serverNow} onMove={onMove} />;
 }
 
-/** A refusal that only a newer page fixes: the relay is being replaced, or speaks a newer protocol. */
+/**
+ * A refusal that only a newer page fixes: the relay is being replaced, speaks a newer protocol, or
+ * runs another game version than this page (a tagged resume, R3-M7: the seat token is kept).
+ */
 function isOutdatedError(error: unknown): boolean {
   const code = (error as { code?: unknown } | null)?.code;
-  return code === "draining" || code === "unsupported-version";
+  return code === "draining" || code === "unsupported-version" || code === "game-mismatch";
+}
+
+/** Why Same-room recovery could not read the world's row (never "play on from the room's copy"). */
+type LoadErrorKind = "newer" | "unreadable" | "damaged";
+
+const LOAD_ERROR_TEXT: Record<LoadErrorKind, string> = {
+  newer: "This world was saved by a newer version. Update the page.",
+  unreadable: "The saved world could not be read. Try again.",
+  damaged: "The saved world is damaged.",
+};
+
+/**
+ * The load's answer for a row the page could not use. A `RestoreOutcome` kind of its own, so the
+ * runtime shows the load error (Retry, Leave) instead of installing the room's copy over the row.
+ */
+function loadError(kind: LoadErrorKind): RestoreOutcome {
+  return { status: "error", kind, message: LOAD_ERROR_TEXT[kind] };
+}
+
+function loadErrorKind(
+  code: SaveFailureCode | "missing" | "tooLarge" | "locked" | "unavailable",
+): LoadErrorKind {
+  if (code === "newer") return "newer";
+  return code === "unavailable" || code === "locked" ? "unreadable" : "damaged";
 }
 
 /** A leave that did not finish; its mark stays in storage for the next open. */

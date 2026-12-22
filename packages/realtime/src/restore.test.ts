@@ -4,7 +4,7 @@
  * one interleaving of the spec's list ("Same-room recovery"), against a real hub on a fake clock.
  */
 import { afterEach, describe, expect, it } from "vitest";
-import type { RealtimeCapture } from "./client";
+import type { RealtimeCapture, RestoreOutcome } from "./client";
 import {
   failRejoin,
   makeLoad,
@@ -399,16 +399,76 @@ describe("same-room recovery: the row is missing or damaged", () => {
     expect(inputOn(t, 1)).toBe(true);
   });
 
-  it("a load that rejects is an invalid row", async () => {
+  it("a load that rejects is an error: the load error shows, nothing is installed, Retry asks again", async () => {
     const page: Page = { current: {} };
     const t = await makeTable(page);
     await t.start();
     await t.ticks(40);
-    const checkpoint = saved(t);
-    page.current = { restore: { load: () => Promise.reject(new Error("the read threw")) } };
+    let calls = 0;
+    page.current = {
+      restore: {
+        load: () => {
+          calls++;
+          return calls === 1
+            ? Promise.reject(new Error("the read threw"))
+            : Promise.resolve({ status: "missing" as const });
+        },
+      },
+    };
     await t.reload(0);
     await t.advance(400);
-    expect(host(t).tick).toBeGreaterThanOrEqual(checkpoint.tick);
+    expect(snap(t, 0)?.view?.loadFailed).toBe(true);
+    expect(t.hostGame()).toBeNull(); // not from the checkpoint
+    t.sessions[0]?.retryLoad();
+    await t.advance(500);
+    expect(calls).toBe(2);
+    expect(snap(t, 0)?.view?.loadFailed).toBeUndefined();
+    expect(t.hostGame()).not.toBeNull();
+  });
+});
+
+describe("same-room recovery: the shell's load error", () => {
+  const error = {
+    status: "error" as const,
+    kind: "newer",
+    message: "This world was saved by a newer version. Update the page.",
+  };
+
+  it("an error outcome: load error with the message, holding commits go on, no install", async () => {
+    const { t, load, commits, down1 } = await reloaded();
+    load.settle(error);
+    await t.advance(500);
+    expect(snap(t, 0)?.view?.loadFailed).toBe(true);
+    expect(snap(t, 0)?.view?.loadMessage).toBe(error.message);
+    expect(t.hostGame()).toBeNull();
+    expect(commits.marks("ready")).toHaveLength(0);
+    await t.advance(5_000);
+    expect(t.ownerState()).toMatchObject({ deadline: null, loading: true });
+    expect(commits.list.length).toBeGreaterThanOrEqual(3);
+    expect(down1.restoreFulls()).toBe(0);
+  });
+
+  it("Retry clears the kept promise and loads again; an error again shows again", async () => {
+    const page: Page = { current: {} };
+    const t = await makeTable(page);
+    await t.start();
+    await t.ticks(40);
+    const answers: RestoreOutcome[] = [error, error, { status: "missing" }];
+    let calls = 0;
+    page.current = { restore: { load: () => Promise.resolve(answers[calls++] as RestoreOutcome) } };
+    await t.reload(0);
+    await t.advance(400);
+    expect(snap(t, 0)?.view?.loadFailed).toBe(true);
+    t.sessions[0]?.retryLoad();
+    await t.advance(500);
+    expect(calls).toBe(2);
+    expect(snap(t, 0)?.view?.loadFailed).toBe(true);
+    expect(t.hostGame()).toBeNull();
+    t.sessions[0]?.retryLoad();
+    await t.advance(500);
+    expect(calls).toBe(3);
+    expect(snap(t, 0)?.view?.loadFailed).toBeUndefined();
+    expect(t.hostGame()).not.toBeNull();
   });
 });
 

@@ -4,7 +4,6 @@
  * unless a typed one is kept, a guest's copy never writes, "Random" draws again, and a typed seed
  * sets `seedTyped`. The same config makes the same world (`setup`).
  */
-import type { Json } from "@games/protocol";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -220,7 +219,9 @@ describe("lobby settings: the rest", () => {
 
   it("the module declares the generator version and the saved lobby (2B)", () => {
     expect(mineOrDie.generatorVersion).toBe(GENERATOR_VERSION);
-    const rows = mineOrDie.savedLobby?.(d4.data as Json) as { id: string; name: string }[];
+    const rows = mineOrDie.savedLobby?.(
+      d4.data as Parameters<NonNullable<typeof mineOrDie.savedLobby>>[0],
+    ) as { id: string; name: string }[];
     // The D4 fixture: Bo plays c1, Cy plays c2, and c3 waits unassigned.
     expect(rows.map((r) => [r.id, r.name])).toEqual([
       ["c1", "Bo"],

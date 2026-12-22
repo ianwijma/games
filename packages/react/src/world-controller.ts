@@ -84,11 +84,26 @@ export interface WorldControllerOptions {
   clearTimer?: (handle: unknown) => void;
   /** How long the write queue is given to answer after the page's teardown capture. */
   lingerMs?: number;
+  /**
+   * A new world identity for a run that is not the one this controller was bound to: a new
+   * worldId, its claim and lock (`store.open`), and the info of the new row. Null: it could not be
+   * opened. The shell writes the new world key for the room when `info.worldId` changes.
+   */
+  openWorld?: () => Promise<{ writer: WorldWriter; info: WorldInfo } | null>;
 }
 
 export interface WorldController {
+  /** The world this page saves now. Changes when a Start makes a new world (`runStarted`). */
   readonly info: WorldInfo;
   readonly writer: WorldWriter;
+  /**
+   * A round was started on this page (the session's `onRunStart`). Started from a save: this is
+   * that world, nothing changes. Otherwise it is a new world: the first run of a world made for
+   * this room keeps the identity, every later one gets a new worldId (`openWorld`), so the old
+   * row (ended or not) stays what it was and the new run saves under its own row. Saves wait for
+   * the swap. Listeners are told when `info` changes.
+   */
+  runStarted(event: { usedSave: boolean }): Promise<void>;
   getState(): WorldState;
   subscribe(listener: () => void): () => void;
   /** The room was created from this world: the lobby shows the row's size, or none for a new world. */
@@ -139,7 +154,9 @@ const isRecord = (v: unknown): v is Record<string, Json> =>
 export const SAVE_ERROR_TEXT = "The world could not be saved.";
 
 export function createWorldController(options: WorldControllerOptions): WorldController {
-  const { session, writer, info } = options;
+  const { session } = options;
+  let writer = options.writer;
+  let info = options.info;
   const now = options.now ?? Date.now;
   const setTimer = options.setTimer ?? ((fn: () => void, ms: number) => setTimeout(fn, ms));
   const clearTimer =
@@ -167,7 +184,16 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
   let disposed = false;
   let writes = 0;
   let lastEnvelope: SaveEnvelope | null = null;
-  let endedSaved = false;
+  /**
+   * An ended capture of this world was asked for, is queued, running or written (d31): from then on
+   * nothing else is captured or written for it ("A capture after the ended row is dropped as Final").
+   */
+  let endedKnown = false;
+  /** Brand-new world made for this room, no run started yet: its first Start keeps the identity. */
+  let pristine = false;
+  let renewing: Promise<void> | null = null;
+  /** A new world was needed and could not be opened: nothing is saved (the error sheet shows). */
+  let unbound = false;
   let sizeSet: number | null | undefined;
   let moved = false;
   let drainSeen = false;
@@ -198,14 +224,14 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
   /** What a finished write means for the state and the lobby. */
   function settle(result: WriteResult, envelope: SaveEnvelope | null) {
     if (result.status === "written") {
-      if (envelope?.ended) endedSaved = true;
+      if (envelope?.ended) endedKnown = true;
       if (result.sizeBytes !== undefined) publishSize(result.sizeBytes);
       set({
         savedAt: now(),
         ...(fin === null && state.error?.phase === "auto" && { error: null }),
       });
     } else if (result.status === "final") {
-      endedSaved = true;
+      endedKnown = true;
       set({ savedAt: now() });
     } else if (result.status === "fenced") {
       set({ fenced: true, ...(state.error?.phase === "auto" && { error: null }) });
@@ -258,17 +284,27 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
     }
     lastEnvelope = envelope;
     lastCaptured = { round: capture.round, tick: capture.tick, ended: capture.ended };
+    if (envelope.ended) endedKnown = true;
     return write(envelope);
   }
 
   async function saveNow(opts: { kind: SaveKind; pause: boolean; ended?: boolean }) {
-    if (disposed || writer.fenced) return null;
+    if (renewing) await renewing;
+    if (disposed || unbound || writer.fenced) return null;
+    // Final: an ended capture exists, so nothing later is taken (the ended row is the last save).
+    if (endedKnown && !opts.ended) return null;
+    // Set before the capture is awaited: a capture that arrives meanwhile sees it.
+    const wasKnown = endedKnown;
+    if (opts.ended) endedKnown = true;
     const capture = await session.capture({
       pause: opts.pause,
       kind: opts.kind,
       ended: opts.ended ?? false,
     });
-    if (!capture) return null;
+    if (!capture) {
+      endedKnown = wasKnown; // no run, so no ended capture exists
+      return null;
+    }
     // The same tick of the same round with the same end flag is the same save.
     if (
       lastCaptured &&
@@ -366,9 +402,11 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
     set({ waiting: opts.phase, error: null });
     void (async () => {
       try {
-        if (!endedSaved) {
+        if (renewing) await renewing;
+        // After an ended capture there is nothing more to take: the queue below writes that one.
+        if (!endedKnown && !unbound) {
           const capture = await session.capture({ pause: true, kind: opts.kind, ended: false });
-          if (capture) await submit(capture);
+          if (capture && !(endedKnown && !capture.ended)) await submit(capture);
         }
       } catch {
         // a capture that could not be taken: the queue below decides
@@ -435,15 +473,81 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
     }
   }
 
+  function onTeardown(capture: RealtimeCapture) {
+    if (renewing) {
+      void renewing.then(() => onTeardown(capture));
+      return;
+    }
+    if (unbound) return;
+    if (writer.fenced) {
+      set({ fenced: true });
+      return;
+    }
+    // Final: a capture after an ended one is dropped, so a Leave or a closing page keeps it.
+    if (endedKnown && !capture.ended) return;
+    void submit(capture);
+  }
+
+  // -- the world a run belongs to ------------------------------------------------------------
+
+  async function renew() {
+    const old = writer;
+    await old.settled(); // what the old world still writes (its ended row) is done first
+    let next: Awaited<ReturnType<NonNullable<WorldControllerOptions["openWorld"]>>> = null;
+    try {
+      next = (await options.openWorld?.()) ?? null;
+    } catch {
+      next = null;
+    }
+    if (disposed) {
+      next?.writer.release();
+      return;
+    }
+    if (!next) {
+      // Saving this run under the old world would hide it behind a row that is final or another
+      // run's: nothing is saved, and the error sheet says so.
+      unbound = true;
+      set({ error: { phase: "auto", canDiscard: false, canExport: false } });
+      return;
+    }
+    writer = next.writer;
+    info = next.info;
+    endedKnown = false;
+    lastEnvelope = null;
+    lastCaptured = null;
+    sizeSet = undefined;
+    drainSeen = false;
+    publishSize(null);
+    set({ savedAt: null, error: null, fenced: false });
+    old.release();
+  }
+
+  function runStarted(event: { usedSave: boolean }): Promise<void> {
+    if (disposed) return Promise.resolve();
+    const wasPristine = pristine;
+    pristine = false;
+    if (event.usedSave || wasPristine) return Promise.resolve();
+    renewing ??= renew().finally(() => {
+      renewing = null;
+    });
+    return renewing;
+  }
+
   return {
-    info,
-    writer,
+    get info() {
+      return info;
+    },
+    get writer() {
+      return writer;
+    },
+    runStarted,
     getState: () => state,
     subscribe(listener) {
       listeners.add(listener);
       return () => void listeners.delete(listener);
     },
     roomCreated(sizeBytes) {
+      if (sizeBytes === null) pristine = true;
       publishSize(sizeBytes);
     },
     saveNow,
@@ -468,13 +572,7 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
       drainSeen = true;
       void saveNow({ kind: "release", pause: false });
     },
-    onTeardown(capture) {
-      if (writer.fenced) {
-        set({ fenced: true });
-        return;
-      }
-      void submit(capture);
-    },
+    onTeardown,
     finalize,
     retry,
     exportBackup: async () => {

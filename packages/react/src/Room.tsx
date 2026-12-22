@@ -281,6 +281,7 @@ export function Room({
       serverNow={session.serverNow}
       leaveText={realtime ? leaveLabel(snap.status) : "Leave"}
       onLeave={leave}
+      message={realtime ? snap.view?.loadMessage : undefined}
       onRetry={() => (session as { retryLoad?(): void }).retryLoad?.()}
       theme={game.ownerTheme}
     />

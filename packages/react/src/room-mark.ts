@@ -90,13 +90,16 @@ export interface ActiveMark {
   start(): void;
   /** Writes the mark now (page hidden or going away). No-op unless started. */
   touch(): void;
-  /** The room ended or the player left: removes the mark and stops the timer. Idempotent. */
-  stop(): void;
+  /**
+   * The page stops showing the room: removes the active mark and stops the timer. Idempotent.
+   * The world key stays unless `roomOver` (owner left, room closed, move, seat token gone).
+   */
+  stop(options?: { roomOver?: boolean }): void;
 }
 
 export interface ActiveMarkOptions {
   intervalMs?: number;
-  /** The owner's page, room opened from a world: written with the mark, removed with it. */
+  /** The owner's page, room opened from a world: written with the mark, removed when the room is over. */
   worldId?: string;
 }
 
@@ -128,13 +131,15 @@ export function createActiveMark(
     touch() {
       if (running) write();
     },
-    stop() {
+    stop(stopOptions = {}) {
       if (!running) return;
       running = false;
       if (timer !== undefined) clock.clearTimer(timer);
       timer = undefined;
       storage.remove(key);
-      storage.remove(world);
+      // The world key outlives an unmount ("Close for now" keeps the seat, and the reopened room
+      // must find its world again). Only a room that is really over for this page takes it along.
+      if (stopOptions.roomOver) storage.remove(world);
     },
   };
 }
@@ -157,15 +162,14 @@ export function readWorldId(
 /**
  * When a page opens a room: deletes this game's `games:active:` and `games:world:` keys whose code
  * has no seat token left in this browser (a tab closed mid-room only refreshed its mark on
- * `pagehide`), and `games:world:` keys whose active key is gone or older than `holdMs`. `keep` is
- * the room being opened. The legacy per-game key is left alone: it expires as today.
+ * `pagehide`). A seated room keeps its world key even without a live mark ("Closed for now").
+ * `keep` is the room being opened. The legacy per-game key is left alone: it expires as today.
  */
 export function sweepRoomMarks(
   storage: MarkStorage,
   gameId: string,
-  options: { now: number; keep?: string; holdMs?: number },
+  options: { now: number; keep?: string },
 ): void {
-  const holdMs = options.holdMs ?? MARK_HOLD_MS;
   const activePrefix = `games:active:${gameId}:`;
   const worldPrefix = `games:world:${gameId}:`;
   const keep = options.keep === undefined ? null : codeOf(options.keep);
@@ -174,15 +178,9 @@ export function sweepRoomMarks(
     if (!isActive && !key.startsWith(worldPrefix)) continue;
     const code = key.slice(isActive ? activePrefix.length : worldPrefix.length);
     if (code === "" || code === keep) continue;
-    if (storage.get(seatKey(gameId, code)) === null) {
-      storage.remove(key);
-      continue;
-    }
-    if (!isActive) {
-      const at = Number(storage.get(activeKey(gameId, code)));
-      const alive = storage.get(activeKey(gameId, code)) !== null && Number.isFinite(at);
-      if (!alive || options.now - at > holdMs) storage.remove(key);
-    }
+    // A room "Closed for now" has no active key but still has its seat token: its world key stays,
+    // the reopened room needs it. Only a code this browser holds no seat for loses its keys.
+    if (storage.get(seatKey(gameId, code)) === null) storage.remove(key);
   }
 }
 

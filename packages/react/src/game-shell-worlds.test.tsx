@@ -62,6 +62,8 @@ let captureTick = 100;
 let running = true;
 /** Whether a seat token is "stored" for the room (a reload resumes it). */
 let hasSeat = false;
+/** The code the next created or joined fake room gets. */
+let nextCode = "ABC234";
 
 function makeFake(options: Record<string, unknown>): Fake {
   const listeners = new Set<() => void>();
@@ -99,7 +101,7 @@ function makeFake(options: Record<string, unknown>): Fake {
   };
   const enter = () =>
     f.set({
-      code: "ABC234",
+      code: nextCode,
       phase: "lobby",
       players: [
         { id: "p1", name: "Ann", ready: true, connected: true, isOwner: true, isYou: true },
@@ -256,6 +258,7 @@ let host: HTMLElement;
 let root: Root;
 let store: SaveStore;
 let faults: Faults;
+let idb: IDBFactory;
 
 beforeEach(() => {
   localStorage.clear();
@@ -269,8 +272,9 @@ beforeEach(() => {
   faults = { failTx: 0, hangTx: false, blockedOpen: false };
   // jsdom's Blob cannot stream: rows are plain JSON here (the store tests cover gzip, in node).
   vi.stubGlobal("CompressionStream", undefined);
+  idb = new IDBFactory();
   store = createSaveStore({
-    idb: flakyFactory(new IDBFactory(), faults),
+    idb: flakyFactory(idb, faults),
     locks: createFakeLocks(),
     storage: null,
     retryDelayMs: 1,
@@ -802,5 +806,218 @@ describe("the handoff on load", () => {
     await wait(200);
     expect(sessionStorage.getItem("games:move:toy")).toBeNull();
     expect(text()).toContain("This world was not found on this device");
+  });
+});
+
+describe("review fixes (2B)", () => {
+  type Load = () => Promise<RestoreOutcome> | null;
+  const ownerLoad = (): Load => {
+    const f = last();
+    f.set({
+      code: "ABC234",
+      me: "p1",
+      fixedOwner: { creator: "p1", deadline: null, loading: false },
+    });
+    return (f.options.restore as { load: Load }).load;
+  };
+  const rowsOf = async () => store.list("toy");
+  /** Changes a stored row behind the store's back (the store refuses to write such rows). */
+  const tamper = (worldId: string, patch: (row: Record<string, unknown>) => void) =>
+    new Promise<void>((resolve, reject) => {
+      const open = idb.open("games-saves", 1);
+      open.onerror = () => reject(open.error);
+      open.onsuccess = () => {
+        const database = open.result;
+        const tx = database.transaction("saves", "readwrite");
+        const saves = tx.objectStore("saves");
+        const read = saves.get(["toy", worldId]);
+        read.onsuccess = () => {
+          const row = read.result as Record<string, unknown>;
+          patch(row);
+          saves.put(row);
+        };
+        tx.oncomplete = () => {
+          database.close();
+          resolve();
+        };
+        tx.onerror = () => reject(tx.error);
+      };
+    });
+
+  test("the owner leaves the page mid-day: the teardown capture is written after the unmount", async () => {
+    await newWorld();
+    await startPlaying();
+    const f = last();
+    const capture = (await (f.capture as (o: CaptureOptions) => Promise<unknown>)({
+      kind: "release",
+    })) as RealtimeCapture;
+    // The worker answers a moment after destroy, when the shell's own refs are already cleared.
+    f.destroy.mockImplementation(() => {
+      setTimeout(() => (f.options.onCapture as (c: RealtimeCapture) => void)(capture), 20);
+    });
+    await act(async () => root.render(null));
+    await wait(300);
+    expect((await rowsOf()).some((row) => row.kind === "release")).toBe(true);
+  });
+
+  test("close for now, then reopen: the world key stays and recovery loads the saved row", async () => {
+    await newWorld();
+    await startPlaying();
+    await click(button("board-dayend"));
+    const worldId = localStorage.getItem("games:world:toy:ABC234") as string;
+    expect(worldId).toBeTruthy();
+    // "Close for now" keeps the seat token and unmounts the room.
+    localStorage.setItem("games:seat:toy:ABC234", "token");
+    localStorage.setItem("games:last:toy", "ABC234");
+    await act(async () => root.render(null));
+    await wait();
+    expect(localStorage.getItem("games:world:toy:ABC234")).toBe(worldId);
+    expect(localStorage.getItem("games:active:toy:ABC234")).toBeNull();
+    hasSeat = true;
+    root = createRoot(host);
+    await mount(savesModule);
+    const outcome = await ownerLoad()();
+    expect(outcome?.status).toBe("save");
+    expect((outcome as { envelope: { worldId: string } }).envelope.worldId).toBe(worldId);
+  });
+
+  test("a room that is really over takes the world key with it (seat token gone)", async () => {
+    await newWorld();
+    expect(localStorage.getItem("games:world:toy:ABC234")).toBeTruthy();
+    await act(async () => root.render(null));
+    await wait();
+    expect(localStorage.getItem("games:world:toy:ABC234")).toBeNull();
+  });
+
+  test("a row saved by a newer version is not played and not overwritten", async () => {
+    await seedRow("w-new", { state: { day: 6 } });
+    await tamper("w-new", (row) => {
+      row.gameVersion = 99;
+    });
+    const before = (await rowsOf())[0];
+    await reloadOfRoom("w-new");
+    const outcome = (await ownerLoad()()) as unknown as {
+      status: string;
+      kind?: string;
+      message?: string;
+    };
+    expect(outcome.status).toBe("error");
+    expect(outcome.kind).toBe("newer");
+    expect(outcome.message).toBe("This world was saved by a newer version. Update the page.");
+    // The page took no writer: a later day end writes nothing.
+    await startPlaying();
+    await click(button("board-dayend"));
+    await wait(100);
+    expect(await rowsOf()).toEqual([before]);
+  });
+
+  test("a transient read failure is an error with Retry, not invalid; Retry reads the row", async () => {
+    await seedRow("w-flaky", { state: { day: 6 } });
+    await reloadOfRoom("w-flaky");
+    const load = ownerLoad();
+    faults.failTx = 100;
+    const first = (await load()) as unknown as { status: string; kind?: string };
+    expect(first.status).toBe("error");
+    expect(first.kind).toBe("unreadable");
+    faults.failTx = 0;
+    const second = await load();
+    expect(second?.status).toBe("save");
+  });
+
+  test("a damaged row is an error, never invalid", async () => {
+    await seedRow("w-bad");
+    await tamper("w-bad", (row) => {
+      // Same size, not JSON: the row cannot be decoded.
+      row.body = new Uint8Array((row.body as Uint8Array).byteLength).fill(120);
+    });
+    await reloadOfRoom("w-bad");
+    const outcome = (await ownerLoad()()) as unknown as { status: string; kind?: string };
+    expect(outcome.status).toBe("error");
+    expect(outcome.kind).toBe("damaged");
+    expect(await rowsOf()).toHaveLength(1);
+  });
+
+  test("room A closed for now, room B opened: A's world key survives B's sweep and A's restore finds the world", async () => {
+    await newWorld();
+    await startPlaying();
+    await click(button("board-dayend"));
+    const worldId = localStorage.getItem("games:world:toy:ABC234") as string;
+    localStorage.setItem("games:seat:toy:ABC234", "token");
+    await act(async () => root.render(null));
+    await wait();
+    // Room B is opened in the same browser: its mark sweeps the other rooms' keys.
+    hasSeat = false;
+    nextCode = "BBB234";
+    root = createRoot(host);
+    try {
+      await newWorld();
+    } finally {
+      nextCode = "ABC234";
+    }
+    expect(localStorage.getItem("games:world:toy:BBB234")).toBeTruthy();
+    expect(localStorage.getItem("games:world:toy:ABC234")).toBe(worldId);
+    // Reopen A.
+    await act(async () => root.render(null));
+    await wait();
+    hasSeat = true;
+    localStorage.setItem("games:last:toy", "ABC234");
+    root = createRoot(host);
+    await mount(savesModule);
+    const outcome = await ownerLoad()();
+    expect(outcome?.status).toBe("save");
+  });
+
+  test("a Start from the room's copy gets a new world: the shell binds it and the world key follows", async () => {
+    await newWorld();
+    const f = last();
+    const options = f.options as {
+      onRunStart: (e: { usedSave: boolean }) => void;
+      restore: { load: unknown; loadForStart: unknown };
+    };
+    expect(options.restore.loadForStart).toBe(options.restore.load);
+    const before = localStorage.getItem("games:world:toy:ABC234");
+    options.onRunStart({ usedSave: false }); // first run of a brand-new world keeps its identity
+    await wait();
+    expect(localStorage.getItem("games:world:toy:ABC234")).toBe(before);
+    options.onRunStart({ usedSave: false }); // a later fresh run: a new world
+    await wait(100);
+    const after = localStorage.getItem("games:world:toy:ABC234");
+    expect(after).toBeTruthy();
+    expect(after).not.toBe(before);
+  });
+
+  test("a corrupt row shows the load error with Retry and Leave only, and leaves the row alone", async () => {
+    await seedRow("w-bad2");
+    await tamper("w-bad2", (row) => {
+      row.body = new Uint8Array((row.body as Uint8Array).byteLength).fill(120);
+    });
+    const before = (await rowsOf())[0];
+    await reloadOfRoom("w-bad2");
+    const outcome = (await ownerLoad()()) as unknown as { status: string };
+    expect(outcome.status).toBe("error");
+    expect(text()).not.toContain("room's copy");
+    expect(await rowsOf()).toEqual([before]);
+  });
+
+  test("a first resume refused as game-mismatch shows the new-version screen and keeps the seat", async () => {
+    hasSeat = true;
+    localStorage.setItem("games:last:toy", "ABC234");
+    localStorage.setItem("games:seat:toy:ABC234", "token");
+    vi.mocked(createRealtimeSession).mockImplementationOnce(((
+      _definition: unknown,
+      options: Record<string, unknown>,
+    ) => {
+      const made = makeFake(options) as unknown as {
+        session: { resume: ReturnType<typeof vi.fn> };
+      };
+      made.session.resume.mockRejectedValueOnce(
+        Object.assign(new Error("game-mismatch"), { code: "game-mismatch" }),
+      );
+      return made.session as never;
+    }) as never);
+    await mount(savesModule);
+    await wait(100);
+    expect(text()).toContain("A new version is out");
+    expect(localStorage.getItem("games:seat:toy:ABC234")).toBe("token");
   });
 });

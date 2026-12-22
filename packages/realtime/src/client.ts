@@ -110,6 +110,8 @@ export interface RealtimeView<State> {
    * shows "The world could not be loaded." with Retry (`RealtimeSession.retryLoad`) and Leave.
    */
   loadFailed?: true;
+  /** With `loadFailed` from a load that settled as an error: the shell's text for the owner. */
+  loadMessage?: string;
   /**
    * Fixed-owner rooms, guests: the owner's wait or load is over, but the round's full game after
    * it has not come yet. The shell keeps the "loading the world" slip up until it does.
@@ -201,7 +203,14 @@ export interface FinalizationFence {
 /** What the shell's one load of the world settled as (same-room recovery). */
 export type RestoreOutcome =
   // "save": the stored row as read (the runtime validates and loads it).
-  { status: "save"; envelope: unknown } | { status: "missing" } | { status: "invalid" };
+  | { status: "save"; envelope: unknown }
+  | { status: "missing" }
+  // "invalid": the row was read and validated and is corrupt (the run goes on from the room's copy).
+  | { status: "invalid" }
+  // "error": the row could not be used (unreadable, newer than this page, a failed read, or damaged
+  // so the shell will not replace it). The owner sees the load error (Retry, Leave); nothing is
+  // installed from the checkpoint. `kind` is the shell's label, `message` its text.
+  | { status: "error"; kind: string; message: string };
 
 /**
  * Same-room recovery (d118): the owner's page restores its world from the save instead of the
@@ -214,6 +223,13 @@ export interface RealtimeRestore {
    * twice). Null: this page has no world for this room, so nothing is held back.
    */
   load(): Promise<RestoreOutcome> | null;
+  /**
+   * Continue, reloaded in the lobby: the owner's page has no `fromSave` any more, but the room's
+   * world is still on file. Asked in the lobby (and by Start) until it returns a promise, once. A
+   * "save" outcome that loads (not ended) is what the next Start uses, like `fromSave`; anything
+   * else leaves the next Start a fresh world. Null: this page has no world for this room.
+   */
+  loadForStart?(): Promise<RestoreOutcome> | null;
 }
 
 /** The board's handle. Owned by the session; `detach` ends one board's use of it. */
@@ -435,6 +451,12 @@ export interface RealtimeSessionOptions extends SessionOptions {
    * host store is filled from `kept`). A save that does not load refuses Start with its text.
    */
   fromSave?: unknown;
+  /**
+   * 2B: a round was started on this page. `usedSave`: it began from a stored save (`fromSave` or
+   * the lobby load), so it is that world; false: a fresh world, which the shell binds to its own
+   * new world identity unless it is the first run of a brand-new world.
+   */
+  onRunStart?(event: { usedSave: boolean }): void;
 }
 
 /** Opens rooms in "realtime" mode with MAX_SEATS seats. */

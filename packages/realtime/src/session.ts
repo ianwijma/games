@@ -200,6 +200,39 @@ export function createRealtimeSession<
   let startSave: unknown = saveGame ? (options.fromSave ?? null) : null;
   /** The loaded save's host store, set by that Start and put into the store by the host's `phase`. */
   let startKept: Record<string, Json> | null = null;
+  /**
+   * A Continue room reloaded in the lobby has no `fromSave`: the shell's `loadForStart` hands the
+   * row over. "idle": not asked (or the shell had no world yet), "pending", "done" (also once any
+   * Start used a save: the save is used once).
+   */
+  let startAsk: "idle" | "pending" | "done" = options.fromSave !== undefined ? "done" : "idle";
+  const askStartLoad = () => {
+    if (!saveGame || startSave !== null || startAsk !== "idle") return;
+    let asked: Promise<RestoreOutcome> | null;
+    try {
+      asked = options.restore?.loadForStart?.() ?? null;
+    } catch {
+      asked = null;
+    }
+    if (asked === null) return;
+    startAsk = "pending";
+    void asked.then(
+      (outcome) => {
+        startAsk = "done";
+        // An ended world cannot be continued: that Start is a fresh world (its own identity).
+        if (
+          outcome.status === "save" &&
+          startSave === null &&
+          loadSave(saveGame, outcome.envelope, { refuseEnded: true }).ok
+        ) {
+          startSave = outcome.envelope;
+        }
+      },
+      () => {
+        startAsk = "done";
+      },
+    );
+  };
   /** Late joining (the seat lifecycle): `seatGen`, `sg`, the `seats` event and the hooks exist only with it. */
   const lateJoin = definition.lateJoin === true;
 
@@ -252,6 +285,13 @@ export function createRealtimeSession<
       });
       let tick = 0;
       let rng = gameRandom.state;
+      if (saveGame && startSave === null) {
+        askStartLoad();
+        if (startAsk === "pending") {
+          throw new GameError("The saved world is still loading. Try again.");
+        }
+      }
+      const usedSave = saveGame !== null && startSave !== null;
       if (saveGame && startSave !== null) {
         // Continue (2B): the world of a stored save. Ended worlds cannot be continued (d31). A save
         // that does not load refuses Start with its text and stays for another try.
@@ -276,6 +316,14 @@ export function createRealtimeSession<
         rng = envelope.run.rng;
         startKept = envelope.kept ? structuredClone(envelope.kept) : null;
         startSave = null;
+        startAsk = "done";
+      }
+      if (saveGame) {
+        try {
+          options.onRunStart?.({ usedSave });
+        } catch {
+          // the shell's bookkeeping must not refuse a Start
+        }
       }
       return {
         f: 1,
@@ -407,6 +455,8 @@ export function createRealtimeSession<
     let approve = false;
     /** The run's worker failed before its first full game (fixed owner only): Retry or Leave. */
     let loadFailed = false;
+    /** The shell's text when the load settled as an error (shown with `loadFailed`). */
+    let loadMessage: string | null = null;
     /**
      * This page took over hidden, or hid itself in a round and sent `away`: when it is visible
      * again it tells the relay (`ownerBack`) and, with no run to restart, commits `ready`.
@@ -797,6 +847,7 @@ export function createRealtimeSession<
     const startRun = (state: Round, restore: boolean, fresh = false) => {
       stopRun();
       loadFailed = false;
+      loadMessage = null;
       const room = ctx.room();
       const peers = room?.peers ?? [];
       const present = new Set(peers.map((p) => p.id));
@@ -1478,6 +1529,23 @@ export function createRealtimeSession<
         // The install threw: Install again under the same guard (no run exists to restart).
         if (!loadFailed || !ctx.isHost()) return;
         loadFailed = false;
+        if (loadOutcome?.status === "error") {
+          // The load itself failed: ask the shell again (a new promise), still holding.
+          loadMessage = null;
+          loadOutcome = null;
+          loadPromise = null;
+          const again = ensureLoad();
+          const mine = hold;
+          if (again === null) {
+            installFromCheckpoint();
+          } else {
+            void again.then(() => {
+              if (!disposed && hold === mine) tryInstall();
+            });
+          }
+          invalidate();
+          return;
+        }
         invalidate();
         tryInstall();
         return;
@@ -1531,6 +1599,7 @@ export function createRealtimeSession<
       fullAt.clear();
       clearHeld();
       loadFailed = false;
+      loadMessage = null;
       restoreReset();
     };
 
@@ -1716,12 +1785,18 @@ export function createRealtimeSession<
       try {
         asked = options.restore?.load() ?? null;
       } catch {
-        asked = Promise.resolve({ status: "invalid" });
+        asked = Promise.reject(new Error("the load threw"));
       }
       if (asked === null) return null;
+      // A rejected read is an error (Retry asks again), not a corrupt row ("invalid").
+      const failed = (): RestoreOutcome => ({
+        status: "error",
+        kind: "unreadable",
+        message: "The saved world could not be read. Try again.",
+      });
       loadPromise = asked.then(
         (outcome) => (loadOutcome = outcome),
-        () => (loadOutcome = { status: "invalid" }),
+        () => (loadOutcome = failed()),
       );
       return loadPromise;
     };
@@ -1853,6 +1928,13 @@ export function createRealtimeSession<
       ) {
         return;
       }
+      if (outcome.status === "error") {
+        // Stay holding (the heartbeat goes on, the guests stay in Loading); nothing is installed.
+        loadFailed = true;
+        loadMessage = outcome.message;
+        invalidate();
+        return;
+      }
       try {
         install(outcome, mine, play);
       } catch (error) {
@@ -1958,12 +2040,14 @@ export function createRealtimeSession<
         // The owner came back (or went): nothing arrived from a host while it was away, so the
         // "waiting for the host" timer starts afresh.
         lastHostMsg = now();
+        askStartLoad();
         recompute();
         invalidate();
       },
 
       host(event) {
         resetHostTerm();
+        if (event.isHost) askStartLoad();
         if (event.isHost && ownerInfo() !== null) {
           // Visible and the relay counts down: tell it, before the takeover commit. Hidden: the
           // takeover commit is `away` and the page tells the relay when it is visible again.
@@ -2035,6 +2119,7 @@ export function createRealtimeSession<
         earlyFull = null;
         dropSeatsWait();
         if (status === "connected") {
+          askStartLoad();
           generation = Math.floor(ctx.serverNow());
           if (playingPhase() && mySeat() !== null) {
             needFull = true;
@@ -2242,6 +2327,7 @@ export function createRealtimeSession<
             latest = null;
             followed = null;
             followOrder = [];
+            if (phase === "lobby") askStartLoad();
           }
         }
         overlay = null;
@@ -2337,6 +2423,7 @@ export function createRealtimeSession<
         inputEnabled: inputEnabled(),
         spectate,
         ...(loadFailed && { loadFailed: true as const }),
+        ...(loadFailed && loadMessage !== null && { loadMessage }),
         ...(ownerGap &&
           needFull &&
           seat !== null &&
