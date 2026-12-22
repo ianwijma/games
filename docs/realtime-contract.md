@@ -107,20 +107,20 @@ Changing an exported type here changes every real-time game.
 
 Area transport (games with a `world`, all in `types.ts`):
 
-| Constant                       | Value   | Meaning                                                                                          |
-| ------------------------------ | ------- | ------------------------------------------------------------------------------------------------ |
-| `AREA_PIECE_BYTES`             | 8,192   | One piece measured as the whole relay `msg` it arrives in (UTF-8, wrapper and escapes included) |
-| `AREA_WINDOW_BYTES`            | 16,384  | Area bytes in flight (sent, not acknowledged) to one seat                                        |
-| `AREA_ACKS_PER_SECOND`         | 8       | A guest's acknowledgements a second at most                                                      |
-| `AREA_COMMIT_BYTES`            | 64,000  | The whole commit, `out` included                                                                 |
-| `OWNER_UPLOAD_BYTES_PER_S`     | 230,000 | The owner page's one upload bucket (2 Mbit/s is 250,000)                                         |
-| `OWNER_UPLOAD_BURST_BYTES`     | 65,536  | The bucket's burst                                                                               |
-| `AREA_FLOOR`                   | 16,384  | Area gets only what is in the bucket above this                                                  |
-| `AREA_COMMIT_ALLOWANCE_BYTES`  | 40,000  | The most area bytes one commit carries                                                           |
-| `AREA_SEAT_COMMIT_BYTES`       | 8,192   | The most area bytes one seat gets in one commit                                                  |
-| `AREA_QUEUED_STOP_BYTES`       | 65,536  | While `queuedBytes()` is above this, no piece is placed                                          |
-| `AREA_ACK_CREDIT_BYTES`        | 8,192   | Unacknowledged credit that makes a guest acknowledge                                             |
-| `AREA_ACK_AFTER_MS`            | 250     | A guest acknowledges this long after its first unacknowledged piece                              |
+| Constant                      | Value   | Meaning                                                                                         |
+| ----------------------------- | ------- | ----------------------------------------------------------------------------------------------- |
+| `AREA_PIECE_BYTES`            | 8,192   | One piece measured as the whole relay `msg` it arrives in (UTF-8, wrapper and escapes included) |
+| `AREA_WINDOW_BYTES`           | 16,384  | Area bytes in flight (sent, not acknowledged) to one seat                                       |
+| `AREA_ACKS_PER_SECOND`        | 8       | A guest's acknowledgements a second at most                                                     |
+| `AREA_COMMIT_BYTES`           | 64,000  | The whole commit, `out` included                                                                |
+| `OWNER_UPLOAD_BYTES_PER_S`    | 230,000 | The owner page's one upload bucket (2 Mbit/s is 250,000)                                        |
+| `OWNER_UPLOAD_BURST_BYTES`    | 65,536  | The bucket's burst                                                                              |
+| `AREA_FLOOR`                  | 16,384  | Area gets only what is in the bucket above this                                                 |
+| `AREA_COMMIT_ALLOWANCE_BYTES` | 40,000  | The most area bytes one commit carries                                                          |
+| `AREA_SEAT_COMMIT_BYTES`      | 8,192   | The most area bytes one seat gets in one commit                                                 |
+| `AREA_QUEUED_STOP_BYTES`      | 65,536  | While `queuedBytes()` is above this, no piece is placed                                         |
+| `AREA_ACK_CREDIT_BYTES`       | 8,192   | Unacknowledged credit that makes a guest acknowledge                                            |
+| `AREA_ACK_AFTER_MS`           | 250     | A guest acknowledges this long after its first unacknowledged piece                             |
 
 The page also drops a control sample stamped more than 500 ms in the future, and shows
 "waiting" after 1 s without anything from the host.
@@ -139,17 +139,17 @@ With a `world`, `game` is the head: small, committed every save tick, never the 
 Sent as the `d` of a relay `send`. The sender is the relay's `from`, never a payload field.
 `r` = round id, `e` = host epoch.
 
-| `k`    | From → to         | Channel  | Rate         | Carries                                                                                |
-| ------ | ----------------- | -------- | ------------ | -------------------------------------------------------------------------------------- |
-| `c`    | guest → host      | volatile | 30 / s       | `r e g n t f c s?`: generation, sequence, sample time, in front, controls, shot timing |
-| `a`    | guest → host      | reliable | up to 10 / s | `r e n a s?`: action number, action, shot timing for melee                             |
-| `rf`   | guest → host      | reliable | on a gap     | Round it has and last batch applied; asks for a full game                              |
-| `here` | guest → "host"    | reliable | about 1 / s  | Nothing. The relay counts it as a sign of life, also when there is no host             |
-| `s`    | host → all        | volatile | 15 / s       | `r e t a d`: tick, last handled control per seat, the game's snapshot                  |
-| `b`    | host → all        | reliable | up to 15 / s | `r e b ev v`: batch number, events with ticks, verdicts                                |
-| `f`    | host → all or one | reliable | when needed  | `e x s`: the whole `RoundState`. `x` 1 = a restore, 0 only at Start                    |
-| `ar`   | host → one seat   | reliable | `out` of a commit | `world` games: `r we s q d`: one area piece, as an `out` entry of the live commit |
-| `aa`   | guest → host      | reliable | at most 8 / s | `world` games: `r we s cid q g reset?`: acknowledges the stream, reports cache news |
+| `k`    | From → to         | Channel  | Rate              | Carries                                                                                |
+| ------ | ----------------- | -------- | ----------------- | -------------------------------------------------------------------------------------- |
+| `c`    | guest → host      | volatile | 30 / s            | `r e g n t f c s?`: generation, sequence, sample time, in front, controls, shot timing |
+| `a`    | guest → host      | reliable | up to 10 / s      | `r e n a s?`: action number, action, shot timing for melee                             |
+| `rf`   | guest → host      | reliable | on a gap          | Round it has and last batch applied; asks for a full game                              |
+| `here` | guest → "host"    | reliable | about 1 / s       | Nothing. The relay counts it as a sign of life, also when there is no host             |
+| `s`    | host → all        | volatile | 15 / s            | `r e t a d`: tick, last handled control per seat, the game's snapshot                  |
+| `b`    | host → all        | reliable | up to 15 / s      | `r e b ev v`: batch number, events with ticks, verdicts                                |
+| `f`    | host → all or one | reliable | when needed       | `e x s`: the whole `RoundState`. `x` 1 = a restore, 0 only at Start                    |
+| `ar`   | host → one seat   | reliable | `out` of a commit | `world` games: `r we s q d`: one area piece, as an `out` entry of the live commit      |
+| `aa`   | guest → host      | reliable | at most 8 / s     | `world` games: `r we s cid q g reset?`: acknowledges the stream, reports cache news    |
 
 Checks:
 
@@ -188,14 +188,14 @@ Checks:
 
 Every message carries `sim`, the id of the run. The page drops anything from another run.
 
-| Page → simulation                                                                   | Simulation → page                                                |
-| ----------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| `start` (new round), `load` (saved round, with `missing` seats)                     | `snapshot` (every 2 ticks), `batch` (when there is something)    |
-| `full` (asks for the current round)                                                 | `full` (after `start`, after `load`, on request)                 |
-| `controls`, `action` (already checked by the page)                                  | `save` (every 7 ticks), `over` (round ended), `waiting`, `error` |
-| `connected`, `gone`, `confirmed` (relay stored the save of a tick), `clock`, `stop` |                                                                  |
-| `areaWant`, `areaAck`, `areaReset` (`world` games, see "The world and the area")    | `save` also carries `area: [{ seat, pieces, s? }]`; `captured` carries `save` |
-| `hold`, `rebind`, `unhold` (`world` games, see "World lifetime")                    | `captured` without an `id` answers `rebind`, with `bytes`        |
+| Page → simulation                                                                   | Simulation → page                                                                                                                          |
+| ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `start` (new round), `load` (saved round, with `missing` seats)                     | `snapshot` (every 2 ticks), `batch` (when there is something)                                                                              |
+| `full` (asks for the current round)                                                 | `full` (after `start`, after `load`, on request)                                                                                           |
+| `controls`, `action` (already checked by the page)                                  | `save` (every 7 ticks), `over` (round ended), `waiting`, `error`                                                                           |
+| `connected`, `gone`, `confirmed` (relay stored the save of a tick), `clock`, `stop` |                                                                                                                                            |
+| `areaWant`, `areaAck`, `areaReset` (`world` games, see "The world and the area")    | `save` also carries `area: [{ seat, pieces, s? }]`; `captured` carries `save`                                                              |
+| `hold`, `rebind`, `unhold` (`world` games, see "World lifetime")                    | `captured` without an `id` answers `rebind`, with `bytes`                                                                                  |
 | `hidden { hidden }` (`world` games: the owner's page hides or shows)                | A flag of its own: no tick while set; clearing it re-anchors (no catch-up); never cleared by `hold`, `unhold`, `resume` or a capture pause |
 
 - A `load` knocks out every missing seat first, then checks the winner.
@@ -265,15 +265,15 @@ derives the 2B `saves` hooks from the world's `toSave`, `fromSave` and `meta`, o
 `{ head, world }`, so the store and the shell work unchanged). A game without `world` is
 unchanged. Generics: `World` (the host-only object) and `Cache` (a guest's cache) come last.
 
-| Hook of `WorldDef`                                        | Runs                   | Does                                                                                   |
-| --------------------------------------------------------- | ---------------------- | -------------------------------------------------------------------------------------- |
-| `create({ config, seed, save })`                          | worker, at `load`      | Builds the world: new from `seed` (`save` null) or from a loaded world's save data      |
-| `area(world, head, seat, controls \| null, budget)`       | worker, at a save tick | Pieces of whole items for a seat the page asked for, nearest first; `budget` only by the last item |
-| `areaAck(world, seat, news)` / `areaReset(world, seat)`   | worker, between ticks  | The seat's cache news / its stream restarted: forget what it holds                      |
-| `toSave(head, world)`                                     | worker, at a capture   | The save's data; head and world from one tick boundary; never on a save tick            |
-| `fromSave(data, ctx)` returning `{ head, world }`         | page (2B's checks)     | Validates strictly; `world` is the world's save data (plain JSON), not the live world   |
-| `meta(head)`, `migrate`, `rejoin`, `checkKept`, `fits`, `supportsGenerator` | page         | As in `GameSaves`, over the head (`rejoin(saved, currentHead, ctx)`)                   |
-| `cache: { create, apply, reset, news }`                   | page                   | The guest's cache: `apply(cache, d)` takes pieces in order and returns true when an item was installed or dropped; `reset` drops partial items only; `news` returns what changed since the last call |
+| Hook of `WorldDef`                                                          | Runs                   | Does                                                                                                                                                                                                 |
+| --------------------------------------------------------------------------- | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `create({ config, seed, save })`                                            | worker, at `load`      | Builds the world: new from `seed` (`save` null) or from a loaded world's save data                                                                                                                   |
+| `area(world, head, seat, controls \| null, budget)`                         | worker, at a save tick | Pieces of whole items for a seat the page asked for, nearest first; `budget` only by the last item                                                                                                   |
+| `areaAck(world, seat, news)` / `areaReset(world, seat)`                     | worker, between ticks  | The seat's cache news / its stream restarted: forget what it holds                                                                                                                                   |
+| `toSave(head, world)`                                                       | worker, at a capture   | The save's data; head and world from one tick boundary; never on a save tick                                                                                                                         |
+| `fromSave(data, ctx)` returning `{ head, world }`                           | page (2B's checks)     | Validates strictly; `world` is the world's save data (plain JSON), not the live world                                                                                                                |
+| `meta(head)`, `migrate`, `rejoin`, `checkKept`, `fits`, `supportsGenerator` | page                   | As in `GameSaves`, over the head (`rejoin(saved, currentHead, ctx)`)                                                                                                                                 |
+| `cache: { create, apply, reset, news }`                                     | page                   | The guest's cache: `apply(cache, d)` takes pieces in order and returns true when an item was installed or dropped; `reset` drops partial items only; `news` returns what changed since the last call |
 
 Seats in these hooks are player ids. `tick`, `action`, `playerJoined`, `playerGone` and
 `playersGone` get `ctx.world`; it is never JSON-cloned and never sent, and a save tick never
@@ -343,22 +343,22 @@ The world and its worker live as long as the owner's page, not as long as one se
 the page's state of the run; the worker keeps two flags, `hostHeld` (the states below) and 2B's
 capture pause (`captureHeld`), and each message clears only its own.
 
-| State      | Worker                                    | Page                                                       |
-| ---------- | ----------------------------------------- | ---------------------------------------------------------- |
-| running    | ticks                                     | forwards inputs, sends snapshots, batches, saves and area  |
-| held       | no ticks, timer cancelled                 | forwards nothing; drops every worker output but `keep`     |
-| rebinding  | no ticks; answers `rebind` with `captured` | drops everything but the `captured` of the new run id      |
-| confirming | no ticks                                  | has committed the capture; `connected`/`gone` apply at the held tick; full-game requests wait in `fullFor` |
+| State      | Worker                                     | Page                                                                                                       |
+| ---------- | ------------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
+| running    | ticks                                      | forwards inputs, sends snapshots, batches, saves and area                                                  |
+| held       | no ticks, timer cancelled                  | forwards nothing; drops every worker output but `keep`                                                     |
+| rebinding  | no ticks; answers `rebind` with `captured` | drops everything but the `captured` of the new run id                                                      |
+| confirming | no ticks                                   | has committed the capture; `connected`/`gone` apply at the held tick; full-game requests wait in `fullFor` |
 
-| #  | Event                                                   | Next       | Page action |
-| -- | ------------------------------------------------------- | ---------- | ----------- |
-| W1 | the term ends (status, any `host` event, output fails `runValid`) | held | post `hold`; clear the term records but keep the run; reset every area stream |
-| W2 | `host` with `isHost`, playing, same round, checkpoint tick <= the page's newest head | rebinding | new run id `id'`, new term and epoch; post `rebind {sim: id', missing, offset}` (`missing` = the run's own seats the relay no longer lists); `live.save()` stays the newest head (never the checkpoint), so the takeover commit never moves the relay back. The worker keeps its own seating and `seatGen`; the page reads the seats from W3's `captured` (`lateJoin`) |
-| W3 | `captured` (no `id`) of `id'`                           | confirming | measure against `MAX_SAVE_BYTES`; `ctx.commit(head)` with `ready` (visible) or `away`; the page's newest head is the capture. No link (`seq` null): stay, W5 follows |
-| W4 | `committed(n)`, `n` >= the capture's `seq`, same term   | running    | post `unhold {sim, tick}`; reset every area stream; serve the owner's full game and queued ones. A duplicate finds the run running |
-| W5 | the term ends in rebinding or confirming                | held       | as W1; an older `captured` or `committed` is dropped |
-| W6 | `host` without `isHost` and no host named               | held       | wait (the page's `here` makes the owner host again, W2) |
-| W7 | another round or phase, a newer checkpoint tick, another host named, `phase`, `closed`, dispose | ended | `stopRun`; the worker answers a pending disk capture first |
+| #   | Event                                                                                           | Next       | Page action                                                                                                                                                                                                                                                                                                                                                            |
+| --- | ----------------------------------------------------------------------------------------------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| W1  | the term ends (status, any `host` event, output fails `runValid`)                               | held       | post `hold`; clear the term records but keep the run; reset every area stream                                                                                                                                                                                                                                                                                          |
+| W2  | `host` with `isHost`, playing, same round, checkpoint tick <= the page's newest head            | rebinding  | new run id `id'`, new term and epoch; post `rebind {sim: id', missing, offset}` (`missing` = the run's own seats the relay no longer lists); `live.save()` stays the newest head (never the checkpoint), so the takeover commit never moves the relay back. The worker keeps its own seating and `seatGen`; the page reads the seats from W3's `captured` (`lateJoin`) |
+| W3  | `captured` (no `id`) of `id'`                                                                   | confirming | measure against `MAX_SAVE_BYTES`; `ctx.commit(head)` with `ready` (visible) or `away`; the page's newest head is the capture. No link (`seq` null): stay, W5 follows                                                                                                                                                                                                   |
+| W4  | `committed(n)`, `n` >= the capture's `seq`, same term                                           | running    | post `unhold {sim, tick}`; reset every area stream; serve the owner's full game and queued ones. A duplicate finds the run running                                                                                                                                                                                                                                     |
+| W5  | the term ends in rebinding or confirming                                                        | held       | as W1; an older `captured` or `committed` is dropped                                                                                                                                                                                                                                                                                                                   |
+| W6  | `host` without `isHost` and no host named                                                       | held       | wait (the page's `here` makes the owner host again, W2)                                                                                                                                                                                                                                                                                                                |
+| W7  | another round or phase, a newer checkpoint tick, another host named, `phase`, `closed`, dispose | ended      | `stopRun`; the worker answers a pending disk capture first                                                                                                                                                                                                                                                                                                             |
 
 Refusal is proven, never timed. A relay `error` that names the capture's `seq` sends the run from
 confirming back to rebinding under a new run id (`worldEpoch` + 1 again), at most
@@ -373,14 +373,14 @@ marked commit or a `committed` for a later `seq`, so the retry carries it again.
 
 Worker messages (`worker.ts`):
 
-| Message | Guard | Worker action |
-| ------- | ----- | ------------- |
-| `hold` | none | `hostHeld`; cancel the timer; drop the outbox, unflushed events and verdicts (verdicts stay in `acts`, a retried action gets its stored answer) |
-| `rebind {sim, missing, offset}` | `hostHeld`, `sim` newer than the run's | take `sim`; clear every seat's held input; the `missing` seats it still has depart (`lateJoin`: `seatGen` + 1 each, `playerGone` once; a repeat finds them gone, seating and `seatGen` never go back); `worldEpoch` + 1; answer one `captured {sim, state, bytes}` (no `id`). May repeat |
-| `connected`, `gone` | held | applied at the held tick; no tick runs; their events are dropped, the next full game carries them |
-| `confirmed` | held | raises `confirmedTick`; never unpauses |
-| `unhold {sim, tick}` | `hostHeld`, `sim` = the run's, `tick` = the captured tick | `confirmedTick` = `tick`; `hostHeld` off; `paused` off; re-anchor (the held time is not caught up). A stale or duplicate one is ignored. Never ends the capture pause |
-| `resume` (2B) | `captureHeld` | ends the capture pause only; never `hostHeld` |
+| Message                         | Guard                                                     | Worker action                                                                                                                                                                                                                                                                            |
+| ------------------------------- | --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `hold`                          | none                                                      | `hostHeld`; cancel the timer; drop the outbox, unflushed events and verdicts (verdicts stay in `acts`, a retried action gets its stored answer)                                                                                                                                          |
+| `rebind {sim, missing, offset}` | `hostHeld`, `sim` newer than the run's                    | take `sim`; clear every seat's held input; the `missing` seats it still has depart (`lateJoin`: `seatGen` + 1 each, `playerGone` once; a repeat finds them gone, seating and `seatGen` never go back); `worldEpoch` + 1; answer one `captured {sim, state, bytes}` (no `id`). May repeat |
+| `connected`, `gone`             | held                                                      | applied at the held tick; no tick runs; their events are dropped, the next full game carries them                                                                                                                                                                                        |
+| `confirmed`                     | held                                                      | raises `confirmedTick`; never unpauses                                                                                                                                                                                                                                                   |
+| `unhold {sim, tick}`            | `hostHeld`, `sim` = the run's, `tick` = the captured tick | `confirmedTick` = `tick`; `hostHeld` off; `paused` off; re-anchor (the held time is not caught up). A stale or duplicate one is ignored. Never ends the capture pause                                                                                                                    |
+| `resume` (2B)                   | `captureHeld`                                             | ends the capture pause only; never `hostHeld`                                                                                                                                                                                                                                            |
 
 2B disk captures are their own reply: `captured` with the request `id`, matched by that id alone and
 never fenced by the run id or by held state, so a held run saves its held tick and a rebind that

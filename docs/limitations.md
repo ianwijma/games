@@ -372,22 +372,22 @@ player every 4 s) and actions (open and close an inventory, one refused action e
 running. "Mixed" is the owner and 10 guests at a desktop view (96 x 96, radius 4) and 9 guests
 at a phone view (32 x 32, radius 2); "all radius 4" puts all 19 guests at the desktop view.
 
-| What                                                | Mixed, short names | Mixed, worst roster | All radius 4, short names | All radius 4, worst roster |
-| --------------------------------------------------- | ------------------ | ------------------- | ------------------------- | -------------------------- |
-| Owner upload, mean (limit 250 kB/s = 2 Mbit/s)      | 65.3 kB/s (0.52)   | 96.4 kB/s (0.77)    | 64.4 kB/s (0.52)          | 103.5 kB/s (0.83)          |
-| Owner upload, worst 5 s / worst 1 s                 | 83.4 / 117.9 kB/s  | 115.6 / 132.0 kB/s  | 93.8 / 128.2 kB/s         | 118.8 / 141.4 kB/s         |
-| Area in the owner's commits                         | 20.9 kB/s          | 18.8 kB/s           | 20.5 kB/s                 | 26.1 kB/s                  |
-| Each guest down (min / mean / max)                  | 13.6 / 14.2 / 15.0 | 17.2 / 17.9 / 19.1  | 13.3 / 14.1 / 14.9        | 17.4 / 18.3 / 19.7         |
-| Area at a guest (mean / max)                        | 1.1 / 2.0 kB/s     | 1.0 / 2.2 kB/s      | 1.1 / 2.0 kB/s            | 1.4 / 2.9 kB/s             |
-| Relay messages a second (in / out)                  | 407 / 711          | 460 / 1,017         | 337 / 639                 | 409 / 972                  |
-| Busiest connection (limit 60, owner 120)            | guest 25, owner 22 | guest 28, owner 40  | guest 25, owner 22        | guest 26, owner 40         |
-| Largest commit (limit 64,000) / checkpoint part     | 43,515 / 6,428 B   | 43,641 / 13,068 B   | 43,517 / 6,429 B          | 43,640 / 13,033 B          |
-| Largest commit in the window                        | 34,190 B           | 37,407 B            | 34,925 B                  | 35,966 B                   |
-| Snapshots at every guest (need 15)                  | 14.99 a second     | 15.00 a second      | 14.87 a second            | 15.00 a second             |
-| Rate-limit refusals                                 | 0                  | 0                   | 0                         | 0                          |
-| First full view, radius 2 (p50 / max)               | 8.2 / 8.9 s        | 11.1 / 15.3 s       | none in this run          | none in this run           |
-| First full view, radius 4 (p50 / max)               | 13.6 / 15.0 s      | 13.4 / 16.7 s       | 15.3 / 18.8 s             | 18.3 / 22.1 s              |
-| 21st client                                         | refused, 20 unchanged | refused, 20 unchanged | refused, 20 unchanged | refused, 20 unchanged      |
+| What                                            | Mixed, short names    | Mixed, worst roster   | All radius 4, short names | All radius 4, worst roster |
+| ----------------------------------------------- | --------------------- | --------------------- | ------------------------- | -------------------------- |
+| Owner upload, mean (limit 250 kB/s = 2 Mbit/s)  | 65.3 kB/s (0.52)      | 96.4 kB/s (0.77)      | 64.4 kB/s (0.52)          | 103.5 kB/s (0.83)          |
+| Owner upload, worst 5 s / worst 1 s             | 83.4 / 117.9 kB/s     | 115.6 / 132.0 kB/s    | 93.8 / 128.2 kB/s         | 118.8 / 141.4 kB/s         |
+| Area in the owner's commits                     | 20.9 kB/s             | 18.8 kB/s             | 20.5 kB/s                 | 26.1 kB/s                  |
+| Each guest down (min / mean / max)              | 13.6 / 14.2 / 15.0    | 17.2 / 17.9 / 19.1    | 13.3 / 14.1 / 14.9        | 17.4 / 18.3 / 19.7         |
+| Area at a guest (mean / max)                    | 1.1 / 2.0 kB/s        | 1.0 / 2.2 kB/s        | 1.1 / 2.0 kB/s            | 1.4 / 2.9 kB/s             |
+| Relay messages a second (in / out)              | 407 / 711             | 460 / 1,017           | 337 / 639                 | 409 / 972                  |
+| Busiest connection (limit 60, owner 120)        | guest 25, owner 22    | guest 28, owner 40    | guest 25, owner 22        | guest 26, owner 40         |
+| Largest commit (limit 64,000) / checkpoint part | 43,515 / 6,428 B      | 43,641 / 13,068 B     | 43,517 / 6,429 B          | 43,640 / 13,033 B          |
+| Largest commit in the window                    | 34,190 B              | 37,407 B              | 34,925 B                  | 35,966 B                   |
+| Snapshots at every guest (need 15)              | 14.99 a second        | 15.00 a second        | 14.87 a second            | 15.00 a second             |
+| Rate-limit refusals                             | 0                     | 0                     | 0                         | 0                          |
+| First full view, radius 2 (p50 / max)           | 8.2 / 8.9 s           | 11.1 / 15.3 s         | none in this run          | none in this run           |
+| First full view, radius 4 (p50 / max)           | 13.6 / 15.0 s         | 13.4 / 16.7 s         | 15.3 / 18.8 s             | 18.3 / 22.1 s              |
+| 21st client                                     | refused, 20 unchanged | refused, 20 unchanged | refused, 20 unchanged     | refused, 20 unchanged      |
 
 **All criteria pass in all four runs**: owner upload under 2 Mbit/s (at most 0.83 mean, 1.13 in
 the worst second), no commit over 64,000 bytes, 15 snapshots a second at every guest, no relay
