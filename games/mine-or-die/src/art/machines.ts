@@ -15,9 +15,15 @@
  *
  * Every drawing sits in tile space with the building's north corner (its x, y) at the origin, like
  * the mine; the sprite cache places the canvas around it. The `*_TOP` constants are the height of the
- * body's top above the ground, px, for labels; the `*_HEIGHT` constants are how far a whole drawing
- * reaches up the screen from its north corner, with the chimney, its smoke and the gantries, for
- * canvas size and culling.
+ * body's top above the ground, px; the `*_HEIGHT` constants are how far a whole drawing reaches up
+ * the screen from its north corner, with the chimney, its smoke and the gantries, for culling.
+ *
+ * A 3 x 3 frame at 4x scale is about 1.3 MB, so a machine is not drawn whole for every state. Its
+ * body (the idle look) is one picture per kind and rotation; what changes is a small overlay drawn on
+ * top of it, each in its own small `BOXES` entry, which the tests check:
+ * the smelter's fire (its peep holes and the mouth) with its firelight on the ground and a loop of
+ * smoke frames, the crafter's work window, a gantry that slides over the roof (one picture, drawn
+ * once per gantry of the tier) and its lamp. Body and overlays together are the approved look.
  */
 import {
   box,
@@ -50,6 +56,8 @@ interface Face {
 interface Frame {
   k: number;
   rect(r: Rect): Rect;
+  /** Where a footprint point lies in the world, in tiles from the building's north corner. */
+  tile(x: number, y: number): [number, number];
   pt(x: number, y: number, z?: number): Pt;
   /** How far from the camera a point of the footprint is: larger is nearer. */
   depth(x: number, y: number): number;
@@ -73,6 +81,7 @@ function frameOf(rot: number, n: number): Frame {
   return {
     k,
     rect,
+    tile: turn,
     pt: (x, y, z = 0) => {
       const [a, b] = turn(x, y);
       return P(a, b, z);
@@ -361,36 +370,94 @@ export const SMELTER_TOP = 40;
  * How far the smelter's drawing reaches above its north corner on the screen, px, with the top of
  * its smoke while it burns, in any rotation: the canvas needs this much room above the origin.
  */
-export const SMELTER_HEIGHT = 116;
+export const SMELTER_HEIGHT = 131;
 
 /** The top of the smelter's chimney, px. */
 const CHIMNEY_TOP = 64;
 
-/** What the smelter casts on the ground: its shadow and, while it burns, its firelight. Draw it first. */
-export function drawSmelterShadow(c: Ctx, burning: boolean): void {
+/** What the smelter casts on the ground. Draw it first. The chimney's shadow, the long thin part, turns with it. */
+export function drawSmelterShadow(c: Ctx, rot = 0): void {
   drawShadow(c, 0.1, 0.1, 1.8, 1.8, 36);
-  // the chimney's shadow is the long thin part of it
-  drawShadow(c, 0.12, 0.78, 0.44, 0.44, CHIMNEY_TOP - 8);
-  if (burning) groundGlow(c, 0, 0, 2, 2, 1);
+  const [x, y, w, d] = frameOf(rot, 2).rect([0.12, 0.78, 0.44, 0.44]);
+  drawShadow(c, x, y, w, d, CHIMNEY_TOP - 8);
 }
+
+/** The firelight of a burning smelter on the ground round it: draw it over the shadow, under the body. */
+export function drawSmelterGlow(c: Ctx): void {
+  groundGlow(c, 0, 0, 2, 2, 1);
+}
+
+/** The four ways a peep hole can face, as steps in x and y. */
+const SIDES = [
+  [1, 0],
+  [0, 1],
+  [-1, 0],
+  [0, -1],
+] as const;
 
 const EMBER = "#ff9a2a";
 const EMBER_HOT = "#ffd36a";
 
-/** Puffs of smoke over a chimney top at the screen point `top`. */
-function smoke(c: Ctx, top: Pt): void {
-  const puffs: readonly (readonly [number, number, number, number])[] = [
-    [2, -9, 6, 0.42],
-    [8, -22, 8.5, 0.34],
-    [5, -38, 11, 0.26],
-    [12, -56, 13, 0.18],
-  ];
-  for (const [dx, dy, r, a] of puffs)
-    circle(c, top[0] + dx, top[1] + dy, r, { fill: "#d8d8d8", alpha: a });
+/** Frames of the smoke loop: frame 0 is the approved picture, and the loop closes after the last. */
+export const SMOKE_FRAMES = 16;
+
+/**
+ * The smoke chain, from the chimney top up: each puff rises to the place of the next as it grows and
+ * thins, a new one grows at the chimney and the last fades out. [dx, dy, radius, alpha] px.
+ */
+const SMOKE_CHAIN: readonly (readonly [number, number, number, number])[] = [
+  [0, -2, 3, 0],
+  [2, -9, 6, 0.42],
+  [8, -22, 8.5, 0.34],
+  [5, -38, 11, 0.26],
+  [12, -56, 13, 0.18],
+  [14, -68, 14, 0],
+];
+
+/** Puffs of smoke over a chimney top at the origin, `frame` of `SMOKE_FRAMES`. */
+export function drawSmoke(c: Ctx, frame: number): void {
+  const t = (((frame % SMOKE_FRAMES) + SMOKE_FRAMES) % SMOKE_FRAMES) / SMOKE_FRAMES;
+  for (let i = 0; i + 1 < SMOKE_CHAIN.length; i++) {
+    const a = SMOKE_CHAIN[i] as readonly number[];
+    const b = SMOKE_CHAIN[i + 1] as readonly number[];
+    const at = (k: number): number => (a[k] as number) + ((b[k] as number) - (a[k] as number)) * t;
+    circle(c, at(0), at(1), at(2), { fill: "#d8d8d8", alpha: at(3) });
+  }
 }
 
-/** The smelter, 2 x 2, its north corner at the origin. `rot` 0..3 is the direction of its front. */
-export function drawSmelter(c: Ctx, rot: number, burning: boolean): void {
+/** Where the chimney's top is: tiles from the north corner, and px over the ground. */
+export function chimneyTop(rot: number): { dx: number; dy: number; z: number } {
+  const [dx, dy] = frameOf(rot, 2).tile(0.33, 1);
+  return { dx, dy, z: CHIMNEY_TOP };
+}
+
+/** The arched mouth of the kiln on the front face of its porch, `u0` to `u1` across, up to `z1`. */
+function archOf(front: Face, u0: number, u1: number, z1: number): Pt[] {
+  const pts: Pt[] = [front.at(u0, 4), front.at(u0, z1 - 4)];
+  const mid = (u0 + u1) / 2;
+  for (let i = 1; i < 8; i++) {
+    const a = (i / 8) * Math.PI;
+    pts.push(front.at(mid + ((u0 - u1) / 2) * Math.cos(a), z1 - 4 + 5.2 * Math.sin(a)));
+  }
+  pts.push(front.at(u1, z1 - 4), front.at(u1, 4));
+  return pts;
+}
+
+/** The smelter at rest: all but its fire and smoke. 2 x 2, north corner at the origin; `rot` 0..3 is the direction of its front. */
+export function drawSmelterBody(c: Ctx, rot: number): void {
+  drawSmelterLayer(c, rot, false);
+}
+
+/**
+ * What the fire changes on the body: the glowing peep holes and the flames in the mouth, to be drawn
+ * over it (anchored like it). The peeps lie on the drum, so what stands in front of the drum is cut
+ * out of them again.
+ */
+export function drawSmelterFire(c: Ctx, rot: number): void {
+  drawSmelterLayer(c, rot, true);
+}
+
+function drawSmelterLayer(c: Ctx, rot: number, fire: boolean): void {
   const f = frameOf(rot, 2);
   const brick = "#a8502f";
   const iron = "#4a4a54";
@@ -403,12 +470,12 @@ export function drawSmelter(c: Ctx, rot: number, burning: boolean): void {
     if (share <= 0.2) return;
     const q = f.pt(1 + 0.9 * dx, 1 + 0.9 * dy, z);
     archPath(c, q[0], q[1], 3.8 * share + 0.6, 9);
-    c.fillStyle = burning ? EMBER : "#0c0a09";
+    c.fillStyle = fire ? EMBER : "#0c0a09";
     c.fill();
     c.strokeStyle = LC;
     c.lineWidth = 1.6;
     c.stroke();
-    if (burning) circle(c, q[0], q[1] - 4, 8, { fill: EMBER, alpha: 0.28 });
+    if (fire) circle(c, q[0], q[1] - 4, 8, { fill: EMBER, alpha: 0.28 });
   };
 
   const parts: Part[] = [
@@ -459,32 +526,20 @@ export function drawSmelter(c: Ctx, rot: number, burning: boolean): void {
         }
         const front = f.face(porch, 0);
         if (!front) return;
-        // the arched mouth
-        const arch = (u0: number, u1: number, z1: number): Pt[] => {
-          const pts: Pt[] = [front.at(u0, 4), front.at(u0, z1 - 4)];
-          const mid = (u0 + u1) / 2;
-          for (let i = 1; i < 8; i++) {
-            const a = (i / 8) * Math.PI;
-            pts.push(front.at(mid + ((u0 - u1) / 2) * Math.cos(a), z1 - 4 + 5.2 * Math.sin(a)));
-          }
-          pts.push(front.at(u1, z1 - 4), front.at(u1, 4));
-          return pts;
-        };
-        poly(c, arch(0.12, 0.88, 21.5), { stroke: LC, width: 2.4, join: "round", fill: "#8a8278" });
-        poly(c, arch(0.2, 0.8, 19), {
+        // the arched mouth, dark and cold
+        poly(c, archOf(front, 0.12, 0.88, 21.5), {
+          stroke: LC,
+          width: 2.4,
+          join: "round",
+          fill: "#8a8278",
+        });
+        poly(c, archOf(front, 0.2, 0.8, 19), {
           stroke: LC,
           width: 1.6,
           join: "round",
-          fill: burning ? "#7a2a08" : "#0a0908",
+          fill: "#0a0908",
         });
-        if (burning) {
-          flame(c, front, 0.5, 4, 0.14, 12, EMBER);
-          flame(c, front, 0.34, 4, 0.1, 8, EMBER);
-          flame(c, front, 0.66, 4, 0.1, 9, EMBER);
-          flame(c, front, 0.5, 4, 0.08, 7, EMBER_HOT);
-        } else {
-          pl(c, strip(front, 0.24, 0.76, 4, 6), "#3a3530");
-        }
+        pl(c, strip(front, 0.24, 0.76, 4, 6), "#3a3530");
       },
     },
     { r: [1.24, 0.4, 0.76, 1.2], z: 23, h: 2, colour: "#7a3a22", layer: 2 },
@@ -507,14 +562,8 @@ export function drawSmelter(c: Ctx, rot: number, burning: boolean): void {
     drum(c, f, 1, 1, 0.62, 29.5, 33.5, { colour: brick, rows: 1, top: lighten(brick, 0.08) });
     drum(c, f, 1, 1, 0.44, 33.5, 37, { colour: brick, rows: 1, top: lighten(brick, 0.12) });
     drum(c, f, 1, 1, 0.3, 37, SMELTER_TOP, { colour: iron, top: lighten(iron, 0.16) });
-    // a peep hole on every side, glowing when it burns
-    for (const [dx, dy] of [
-      [1, 0],
-      [0, 1],
-      [-1, 0],
-      [0, -1],
-    ] as const)
-      peep(dx, dy, 12);
+    // a peep hole on every side, cold
+    for (const [dx, dy] of SIDES) peep(dx, dy, 12);
     // the arrow on the lid points to the front
     const arrow = [
       f.pt(0.9, 1.1, SMELTER_TOP),
@@ -525,8 +574,31 @@ export function drawSmelter(c: Ctx, rot: number, burning: boolean): void {
     polyline(c, arrow, { stroke: "#e0802c", width: 2.6, join: "miter" });
   };
 
-  // the plinth first, then what is behind the drum, the drum, then what is in front of it
   const upright = parts.filter((p) => p.layer > 0);
+  if (fire) {
+    // the glowing peeps, then what stands in front of the drum cut out of them, then the flames
+    for (const [dx, dy] of SIDES) peep(dx, dy, 12);
+    c.globalCompositeOperation = "destination-out";
+    for (const p of upright.filter((q) => !behind(q.r))) {
+      const q = f.rect(p.r);
+      box(c, q[0], q[1], q[2], q[3], p.h, "#000", p.z);
+    }
+    c.globalCompositeOperation = "source-over";
+    const front = f.face(porch, 0);
+    if (!front) return;
+    poly(c, archOf(front, 0.2, 0.8, 19), {
+      stroke: LC,
+      width: 1.6,
+      join: "round",
+      fill: "#7a2a08",
+    });
+    flame(c, front, 0.5, 4, 0.14, 12, EMBER);
+    flame(c, front, 0.34, 4, 0.1, 8, EMBER);
+    flame(c, front, 0.66, 4, 0.1, 9, EMBER);
+    flame(c, front, 0.5, 4, 0.08, 7, EMBER_HOT);
+    return;
+  }
+  // the plinth first, then what is behind the drum, the drum, then what is in front of it
   drawParts(
     c,
     f,
@@ -543,7 +615,6 @@ export function drawSmelter(c: Ctx, rot: number, burning: boolean): void {
     f,
     upright.filter((p) => !behind(p.r)),
   );
-  if (burning) smoke(c, f.pt(0.33, 1, CHIMNEY_TOP));
 }
 
 // ---- the crafter, 3 x 3 ----
@@ -582,30 +653,125 @@ function tierPlate(
   }
 }
 
-/** A lamp on a short mast: dark when idle, a glowing yellow when the machine works. */
-function beacon(c: Ctx, f: Frame, x: number, y: number, z: number, working: boolean): void {
-  const foot = f.pt(x, y, z);
-  const top = f.pt(x, y, z + 9);
-  polyline(c, [foot, top], { stroke: LC, width: 4.4, cap: "round" });
-  polyline(c, [foot, top], { stroke: "#8a8278", width: 2, cap: "round" });
-  if (working) circle(c, top[0], top[1] - 2, 11, { fill: "#ffd27a", alpha: 0.34 });
-  circle(c, top[0], top[1] - 2, 3.6, {
+/** A lamp on a short mast standing at the origin: dark when idle, a glowing yellow when the machine works. */
+export function drawBeacon(c: Ctx, working: boolean): void {
+  polyline(
+    c,
+    [
+      [0, 0],
+      [0, -9],
+    ],
+    { stroke: LC, width: 4.4, cap: "round" },
+  );
+  polyline(
+    c,
+    [
+      [0, 0],
+      [0, -9],
+    ],
+    { stroke: "#8a8278", width: 2, cap: "round" },
+  );
+  if (working) circle(c, 0, -11, 11, { fill: "#ffd27a", alpha: 0.34 });
+  circle(c, 0, -11, 3.6, {
     fill: working ? "#fff0a0" : "#4a443e",
     stroke: LC,
     width: 1.4,
   });
 }
 
+const ROOF = CRAFTER_TOP;
+const POST = 16;
+const PLINTH: Rect = [0.03, 0.03, 2.94, 2.94];
+const BODY: Rect = [0.1, 0.1, 2.8, 2.8];
+
+/** Where the lamp's foot stands on the roof: tiles from the north corner (x, y) and its height. */
+export function beaconFoot(rot: number): { dx: number; dy: number; z: number } {
+  const [dx, dy] = frameOf(rot, 3).tile(2.7, 0.3);
+  return { dx, dy, z: ROOF };
+}
+
+/** Where a gantry stands along the roof, from the north corner of the body (before the turn), by tier. */
+export const GANTRY_XS: Record<CrafterTier, readonly number[]> = {
+  1: [1.4],
+  2: [0.98, 1.92],
+  3: [0.62, 1.4, 2.18],
+};
+
+/** How far a gantry slides each way while the machine works, in tiles: tier III's neighbours stay clear of each other. */
+export const GANTRY_SWEEP = 0.25;
+
+/** The gantry's reference position: `drawGantry` draws it here, anchored on the roof above its middle. */
+const GANTRY_REF = 1.4;
+
 /**
- * The crafter, 3 x 3, its north corner at the origin. `rot` 0..3 is the direction of its front. The
- * same body in every tier, with one gantry across the roof per tier.
+ * Where a gantry whose posts stand at `x` along the body (before the turn) is anchored on the roof:
+ * tiles from the north corner, and the roof's height. `x` runs along the building's own x, which
+ * the turn maps to a world axis.
  */
-export function drawCrafter(c: Ctx, rot: number, tier: CrafterTier, working: boolean): void {
+export function gantryAt(rot: number, x: number): { dx: number; dy: number; z: number } {
+  const [dx, dy] = frameOf(rot, 3).tile(x, 1.5);
+  return { dx, dy, z: ROOF };
+}
+
+/**
+ * One gantry across the roof: two posts, a tool head and a beam, anchored on the roof above the
+ * middle of its span. Every gantry is the same picture, put at its own `gantryAt`.
+ */
+export function drawGantry(c: Ctx, rot: number, working: boolean): void {
   const f = frameOf(rot, 3);
-  const plinth: Rect = [0.03, 0.03, 2.94, 2.94];
-  const body: Rect = [0.1, 0.1, 2.8, 2.8];
-  const ROOF = CRAFTER_TOP;
-  const POST = 16;
+  const at = f.pt(GANTRY_REF, 1.5, ROOF);
+  c.translate(-at[0], -at[1]);
+  const x = GANTRY_REF;
+  const post = (y: number): Part => ({
+    r: [x - 0.1, y, 0.2, 0.2],
+    z: ROOF,
+    h: POST,
+    colour: DARK_STEEL,
+    layer: 0,
+  });
+  const head: Rect = [x - 0.16, 1.22, 0.32, 0.56];
+  drawParts(c, f, [
+    post(0.32),
+    post(2.48),
+    {
+      r: head,
+      z: ROOF + 2,
+      h: POST - 2,
+      colour: SILVER,
+      layer: 0,
+      deco: () => {
+        for (let s = 0; s < 4; s++) {
+          const face = f.face(head, s);
+          if (!face) continue;
+          pl(c, strip(face, 0, 1, ROOF + 2, ROOF + 6), working ? "#ffd36a" : "#e0802c");
+        }
+      },
+    },
+    { r: [x - 0.13, 0.28, 0.26, 2.44], z: ROOF + POST, h: 5, colour: ORANGE, layer: 1 },
+  ]);
+}
+
+/**
+ * What the work changes on the front of the body: the amber work window and the lit screen, drawn
+ * over the idle ones. Only the two rotations that turn the front towards the camera show it.
+ */
+export function drawCrafterWindow(c: Ctx, rot: number): void {
+  const front = frameOf(rot, 3).face(BODY, 0);
+  if (!front) return;
+  pl(c, strip(front, 0.1, 0.44, 8, 20), "#7a4a0c");
+  for (const u of [0.17, 0.26, 0.35]) pl(c, strip(front, u, u + 0.045, 8, 20), "#a8641a");
+  plate(c, strip(front, 0.52, 0.7, 13, 21), "#3ecf7a", 1.2);
+}
+
+/**
+ * The crafter at rest, 3 x 3, its north corner at the origin; `rot` 0..3 is the direction of its
+ * front. The same body in every tier except the plate with its one, two or three bars; the gantries,
+ * the lamp and the lit window are drawn over it.
+ */
+export function drawCrafterBody(c: Ctx, rot: number, tier: CrafterTier): void {
+  const f = frameOf(rot, 3);
+  const plinth = PLINTH;
+  const body = BODY;
 
   const parts: Part[] = [
     {
@@ -636,14 +802,12 @@ export function drawCrafter(c: Ctx, rot: number, tier: CrafterTier, working: boo
         }
         const front = f.face(body, 0);
         if (!front) return;
-        // the work window: a dark opening behind a rubber curtain, amber inside while it works
+        // the work window: a dark opening behind a rubber curtain (amber inside while it works)
         plate(c, strip(front, 0.08, 0.46, 7, 21), "#ffffff0d", 1.6);
-        pl(c, strip(front, 0.1, 0.44, 8, 20), working ? "#7a4a0c" : "#0a0908");
-        for (const u of [0.17, 0.26, 0.35]) {
-          pl(c, strip(front, u, u + 0.045, 8, 20), working ? "#a8641a" : "#1a1c20");
-        }
-        // the screen and the three buttons under it
-        plate(c, strip(front, 0.52, 0.7, 13, 21), working ? "#3ecf7a" : "#10281a", 1.2);
+        pl(c, strip(front, 0.1, 0.44, 8, 20), "#0a0908");
+        for (const u of [0.17, 0.26, 0.35]) pl(c, strip(front, u, u + 0.045, 8, 20), "#1a1c20");
+        // the screen (lit while it works) and the three buttons under it
+        plate(c, strip(front, 0.52, 0.7, 13, 21), "#10281a", 1.2);
         for (const [u, col] of [
           [0.54, "#ffd36a"],
           [0.6, "#ffd36a"],
@@ -655,42 +819,38 @@ export function drawCrafter(c: Ctx, rot: number, tier: CrafterTier, working: boo
       },
     },
   ];
-
-  // The gantries stand across the roof, one per tier; each is two posts, a tool head and a beam.
-  const xs = tier === 1 ? [1.4] : tier === 2 ? [0.98, 1.92] : [0.62, 1.4, 2.18];
-  const order = [...xs].sort((a, b) => f.depth(a, 1.5) - f.depth(b, 1.5));
-  order.forEach((x, i) => {
-    const post = (y: number): Part => ({
-      r: [x - 0.1, y, 0.2, 0.2],
-      z: ROOF,
-      h: POST,
-      colour: DARK_STEEL,
-      layer: 10 + 3 * i,
-    });
-    const head: Rect = [x - 0.16, 1.22, 0.32, 0.56];
-    parts.push(post(0.32), post(2.48));
-    parts.push({
-      r: head,
-      z: ROOF + 2,
-      h: POST - 2,
-      colour: SILVER,
-      layer: 10 + 3 * i,
-      deco: () => {
-        for (let s = 0; s < 4; s++) {
-          const face = f.face(head, s);
-          if (!face) continue;
-          pl(c, strip(face, 0, 1, ROOF + 2, ROOF + 6), working ? "#ffd36a" : "#e0802c");
-        }
-      },
-    });
-    parts.push({
-      r: [x - 0.13, 0.28, 0.26, 2.44],
-      z: ROOF + POST,
-      h: 5,
-      colour: ORANGE,
-      layer: 11 + 3 * i,
-    });
-  });
   drawParts(c, f, parts);
-  beacon(c, f, 2.7, 0.3, ROOF, working);
 }
+
+// ---- the pictures' sizes ----
+
+/** A picture's logical size and the point of it that sits on its anchor, px (see `makeSprite`). */
+export interface Frame2D {
+  w: number;
+  h: number;
+  ax: number;
+  ay: number;
+}
+
+/** The sizes of every picture of a machine. `machines.test.ts` checks that each drawing fits its box. */
+export const BOXES = {
+  smelterBody: { w: 112, h: 124, ax: 56, ay: 68 },
+  smelterShadow: { w: 176, h: 100, ax: 64, ay: 4 },
+  smelterGlow: { w: 140, h: 70, ax: 70, ay: 6 },
+  /** Anchored on the top of the chimney. */
+  smoke: { w: 48, h: 90, ax: 12, ay: 84 },
+  crafterBody: { w: 164, h: 116, ax: 82, ay: 34 },
+  crafterShadow: { w: 190, h: 100, ax: 82, ay: 4 },
+  /** Anchored on the roof over the middle of the gantry's span. */
+  gantry: { w: 84, h: 70, ax: 42, ay: 46 },
+  /** Anchored on the lamp's foot. */
+  beacon: { w: 32, h: 36, ax: 16, ay: 26 },
+} as const satisfies Record<string, Frame2D>;
+
+/** The lit work window: only the rotations that turn the front to the camera show it, each on its own side of the corner. */
+export const crafterWindowBox = (rot: number): Frame2D => ({
+  w: 80,
+  h: 56,
+  ax: ((rot % 4) + 4) % 4 === 0 ? 4 : 76,
+  ay: -14,
+});
