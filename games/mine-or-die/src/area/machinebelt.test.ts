@@ -11,8 +11,7 @@
  *   belt x0 .. x0 + 11 -> arm x0 + 12 -> smelter x0 + 13 (2 x 2) -> arm x0 + 15 -> chest x0 + 16
  *
  * "The same tick" has one exception: the owner tells a taken item at its next save tick, so for a
- * few ticks after a take the page still holds it (`SETTLE`). The first ticks are left out too
- * (`WARM`).
+ * few ticks after a take the page still holds it (`SETTLE`).
  */
 import { describe, expect, it } from "vitest";
 import { LAG_TICKS } from "../client/beltruns";
@@ -38,13 +37,6 @@ const CRAFT_TICKS = 96;
 const TICKS = 2_400;
 /** Ticks after a take in which the page may still hold the item (a save period and a little). */
 const SETTLE = 10;
-/**
- * Ticks at the start that are not compared exactly. In the first 100 the page holds one item more
- * than the owner from net tick 61 to 83: 23 ticks after the second take, longer than a save
- * period. A full line (items 4 ticks apart, `MATCH` is 6) does not tell the take at once. It is
- * in `area/beltsend.ts` and `beltnet.ts`, which are not this branch's: reported, not fixed.
- */
-const WARM = 100;
 
 /** The mix, front first: 13 ore, a coal, 13 ore, a coal ... so 45 ore and 3 coal in 48 items. */
 const mixAt = (n: number): ItemId => (n % 14 === 13 ? "coal" : "iron-ore");
@@ -154,7 +146,7 @@ describe("a mixed belt, an arm, a smelter, an arm and a chest over the real sess
       const run = store.net.runs.get(line.runStart);
       const owner = hist.get(at);
       const settled = !takes.some((t) => t > at - SETTLE && t <= at);
-      if (run && owner && settled && at - start > WARM) {
+      if (run && owner && settled) {
         compared += 1;
         const page = run.items.map((it): [number, number] => [it.k, it.c]);
         if (JSON.stringify(page) !== JSON.stringify(owner) && wrong.length < 3) {
@@ -181,7 +173,7 @@ describe("a mixed belt, an arm, a smelter, an arm and a chest over the real sess
     }
 
     expect(wrong).toEqual([]);
-    // The page was compared for most of the time (not at a take, nor at the start).
+    // The page was compared for most of the time (not right after a take).
     expect(compared).toBeGreaterThan(1_500);
     // Hand count. The arm swings for 31 ticks an item: 13 ore are in by tick 403, the coal by 434,
     // and from about tick 450 the smelter crafts: (2,400 - 450) / 96 = 20 plates, 21 at most.
