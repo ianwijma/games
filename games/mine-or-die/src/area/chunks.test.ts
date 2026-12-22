@@ -316,7 +316,6 @@ describe("the densest chunk", () => {
     expect(got).toBeDefined();
     expect(Object.keys(got?.content.b ?? {})).toHaveLength(256);
     expect(Object.keys(got?.content.tk ?? {})).toHaveLength(256);
-    expect(Object.keys(got?.content.rn ?? {}).length).toBeGreaterThan(0);
     // What a guest reads back is what the host holds.
     expect(got?.content).toEqual(rig.world.area.chunks.get(`${cx},${cy}`)?.content);
   });

@@ -1,11 +1,11 @@
 /**
  * Every item of a belt run is drawn (2C, "Belts on guests"): on straight and turning belts and while
- * it glides, above the belt surfaces. The page has only what the area carries: a run's item and rate,
- * the same on the owner's page and on a guest's.
+ * it glides, above the belt surfaces. The page has only what the area carries: the items of each
+ * run, the same on the owner's page and on a guest's.
  */
 import { describe, expect, it } from "vitest";
-import { encodeContent, fullPart } from "../area/chunk";
-import { type AreaCache, applyArea, cacheView, createAreaCache } from "../area/guest";
+import { type AreaCache, cacheView, createAreaCache } from "../area/guest";
+import { link } from "../area/link";
 import type { Sprite, Sprites } from "../art/sprites";
 import { pitCentre } from "../gen";
 import type { ItemId } from "../items";
@@ -96,16 +96,13 @@ function fillMixed(rig: Rig): void {
   });
 }
 
-/** The page's cache of the chunks the belts stand in, as the owner sends them. */
+/** The page's cache of what the owner sends a seat standing by the belts: the chunks and the items. */
 function pageOf(rig: Rig): AreaCache {
-  const cache = createAreaCache();
-  let ver = 0;
-  for (const key of Object.keys(rig.world.chunks)) {
-    const [cx, cy] = key.split(",").map(Number) as [number, number];
-    const content = encodeContent(rig.world, cx, cy, {});
-    applyArea(cache, { k: "ch", key, ver: ++ver, i: 0, n: 1, p: fullPart(content) });
-  }
-  return cache;
+  rig.place(0, X0 + 2, Y + 1);
+  const l = link(rig, 0);
+  l.step();
+  l.step();
+  return l.cache;
 }
 
 const view = { x: X0 + 2, y: Y + 1, zoom: 1, w: 390, h: 700 };
@@ -147,16 +144,7 @@ describe("belt items are all drawn", () => {
     for (const [x, y] of AT) {
       rig.fill(x, y, [["coal", 4]]);
     }
-    // The run has stood full and still long enough for the host to call it backed up.
-    const cache = createAreaCache();
-    const streak: Record<string, number> = {};
-    for (let n = 0; n < 4; n++) {
-      for (const key of Object.keys(rig.world.chunks)) {
-        const [cx, cy] = key.split(",").map(Number) as [number, number];
-        const content = encodeContent(rig.world, cx, cy, streak);
-        applyArea(cache, { k: "ch", key, ver: n + 1, i: 0, n: 1, p: fullPart(content) });
-      }
-    }
+    const cache = pageOf(rig);
     const sim = new BeltRuns();
     for (let f = 0; f < 30; f++) check(frameLog(cache, sim, 1000 + f * 17), 24);
   });

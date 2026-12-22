@@ -5,6 +5,7 @@
  */
 import type { PlayerId } from "@games/game";
 import type { OverviewDelivery, OverviewOut } from "../overview";
+import type { BeltSeat, RealRuns } from "./beltsend";
 import type { SeatView } from "./interest";
 import type { ChunkContent, ChunkPiece, ReportPiece } from "./wire";
 
@@ -23,7 +24,7 @@ export interface ChunkRec {
   history: Map<number, ChunkContent>;
   /** Pieces of this version by the version they build on (0: the full chunk). */
   pieces: Map<number, ChunkPiece[]>;
-  /** Encodes in a row each belt run stood full and still, by run start. */
+  /** Per-building counters of what is shown of arms and chests (`statePictures`). */
   streak: Record<string, number>;
 }
 
@@ -65,6 +66,8 @@ export interface SeatArea {
   ovPending: OverviewOut[];
   /** The overview was asked for. */
   ovAsked: boolean;
+  /** The belt items the page holds (`beltsend.ts`); null before the first belt news. */
+  belts: BeltSeat | null;
 }
 
 /** The host-only delivery state of a world. */
@@ -82,6 +85,8 @@ export interface AreaWorld {
   overviewStamp: number;
   /** Encoded report pieces by report id. */
   reports: Map<number, ReportPiece[]>;
+  /** The belt runs of the chunks looked at lately, as they lie in the world (once a stamp). */
+  belts: Map<string, RealRuns>;
 }
 
 export const newAreaWorld = (): AreaWorld => ({
@@ -93,6 +98,7 @@ export const newAreaWorld = (): AreaWorld => ({
   overview: null,
   overviewStamp: -1,
   reports: new Map(),
+  belts: new Map(),
 });
 
 export const newSeatArea = (): SeatArea => ({
@@ -109,4 +115,5 @@ export const newSeatArea = (): SeatArea => ({
   openAt: 0,
   ovPending: [],
   ovAsked: false,
+  belts: null,
 });

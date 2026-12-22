@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { HALF_H, HALF_W, ZOOM_MAX, ZOOM_MIN } from "../client/geometry";
 import { viewFields, viewSpan, widestZoom } from "../client/viewspan";
 import { parseControls } from "../parse";
+import { WORLD } from "../tuning";
 import { centreChunk, chunksPerSide, interestChunks, radiusOf, viewOf } from "./interest";
 
 const view = (n: number) => ({ vw: n, vh: n });
@@ -23,6 +24,27 @@ describe("radius (d153)", () => {
     expect(radiusOf(null)).toBe(2);
     expect(radiusOf({ vw: 10, vh: 90 })).toBe(4);
     expect(radiusOf({ vw: 90, vh: 10 })).toBe(4);
+  });
+});
+
+describe("the margin ring (belts hand over from it)", () => {
+  it("nothing in the outer ring of chunks is on screen at the widest zoom, whatever the canvas", () => {
+    // A run on screen hands over from a run in a chunk the seat holds: the interest square has a ring
+    // beyond what the widest zoom (ZOOM_MIN 0.7, raised on a big screen so it never shows more than 96
+    // tiles) can show, so only the ring nobody sees can miss a hand-over (`beltsend.ts`).
+    const chunk = WORLD.chunk;
+    for (let w = 200; w <= 4000; w += 37) {
+      for (let h = 200; h <= 2400; h += 53) {
+        const { vw, vh } = viewFields(w, h);
+        const r = radiusOf({ vw, vh });
+        const reach = Math.max(vw, vh) / 2;
+        // From any spot of the centre chunk the nearest tile of a chunk r away is more than
+        // (r - 1) chunks off, and the screen reaches no further than that.
+        expect(reach, `canvas ${w} x ${h}`).toBeLessThanOrEqual((r - 1) * chunk);
+      }
+    }
+    expect(viewFields(4000, 2400).vw).toBeLessThanOrEqual(96);
+    expect(radiusOf({ vw: 96, vh: 96 })).toBe(4);
   });
 });
 

@@ -1,11 +1,12 @@
 /**
  * The wire shapes of a seat's area (2C): what the game puts in an area piece's `d`, and how a piece
- * is measured. Four kinds of item, each one or more pieces sent back to back:
+ * is measured. Five kinds of item, each one or more pieces sent back to back:
  *
  * - `ch`  a chunk version: `{k, key, ver, from?, i, n, p}`. `p` is part of the chunk's content.
  * - `rep` a day report: `{k, id, i, n, h?, rows}`. `h` (the header) is in piece 0.
  * - `ov` / `ovd` the overview (`overview/grid.ts`).
  * - `inv` an inventory: `{k, o?, who, s}`.
+ * - `bl` the items on belts: `{k, t, c}` (`BeltPiece`).
  */
 
 import type { GameSaves } from "@games/game";
@@ -22,16 +23,6 @@ export interface ChunkContent {
   tr: Record<string, 0 | 1>;
   /** A building: `[kind, rot, id, by]`. Its tile is the key. */
   b: Record<string, [string, number, number, string]>;
-  /**
-   * A belt run starting at the key tile: `[length, item (-1 none), items on the run, backed up 0|1]`,
-   * and for a thin flowing run the places of its items, front first, in ticks along the run, as of
-   * the last time the count moved, and the list's serial (0..1023; a new one for every list, even
-   * one that looks like the one before).
-   */
-  rn: Record<
-    string,
-    [number, number, number, number] | [number, number, number, number, number[], number]
-  >;
   /** A mine: `[ore kind (0..3), status (0 working, 1 waiting, 2 empty), ore left in tenths (0..10)]`. */
   mn: Record<string, [number, number, number]>;
   /**
@@ -51,7 +42,7 @@ export interface ChunkContent {
   bl: string;
 }
 
-export const SECTIONS = ["tk", "tr", "b", "rn", "mn", "am", "cf", "sp"] as const;
+export const SECTIONS = ["tk", "tr", "b", "mn", "am", "cf", "sp"] as const;
 export type Section = (typeof SECTIONS)[number];
 
 /** A part of a chunk's content: changes to the sections (`set`, `del`) and, maybe, the new `bl`. */
@@ -70,6 +61,30 @@ export interface ChunkPiece {
   i: number;
   n: number;
   p: ChunkPart;
+}
+
+/**
+ * The items on belts, in the seat's stream after the chunk pieces they belong to (`beltsend.ts`):
+ * `{k: "bl", t, c}`. `t` is the world tick of the owner's save tick that made it; every piece of news
+ * in it is of that tick. `c` is one entry for each chunk, `[key "cx,cy", ...news]`; a run is told by
+ * its start tile index in the chunk, `ticks` are along the run (16 to a belt), and an item is
+ * `ticks * 256 + item kind` (a kind is 0 to 255):
+ *
+ * - `[0, start, length, to, blocked 0|1, ...items]` anchor: the whole run, front first. `to` is the
+ *   run id its end hands over to, or -1; `blocked` holds the end while it hands over to nobody.
+ * - `[1, start, item, rank]` an item came in, to be the `rank`th of the run (front is 0);
+ *   `[2, start, ticks]` the item at that place went.
+ * - `[3, start, item?]` the end is blocked (with the front item when the page has none there);
+ *   `[4, start]` it is free (the front item at the end went).
+ * - `[5, start, to, blocked]` the hand-over changed; `[6, start]` the run is gone.
+ * - `[7]` (the whole entry): the page forgets every run of the chunk.
+ */
+export type BeltNews = number[];
+export type BeltEntry = [key: string, ...news: BeltNews[]];
+export interface BeltPiece {
+  k: "bl";
+  t: number;
+  c: BeltEntry[];
 }
 
 export interface ReportHeader {
@@ -117,6 +132,8 @@ export interface AreaNews {
   rep?: number[];
   /** The overview version it holds, or null. */
   ov?: number | null;
+  /** Chunks whose belt items the page cannot trust (news came too late, or it fell behind): tell them again. */
+  bl?: string[];
 }
 
 /**

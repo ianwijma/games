@@ -95,8 +95,6 @@ export const TUNING = {
   chunkHistory: 8,
   /** Chunk payloads the owner keeps encoded at once (more are dropped, oldest first). */
   chunkEncodeCache: 4096,
-  /** Save ticks in a row a run's last tile must stand full and still before it counts as backed up. */
-  backedStreak: 3,
   /**
    * World ticks a busy picture (an arm moving, a chest full) stays shown after the last encode saw
    * it, and an arm's shown item after it was last carried: a chunk does not change every swing (2C).

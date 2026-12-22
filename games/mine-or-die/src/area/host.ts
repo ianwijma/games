@@ -11,6 +11,7 @@ import { createOverviewDelivery, type OverviewDelivery, type OverviewOut } from 
 import { TUNING } from "../tuning";
 import type { Head, World } from "../types";
 import { invOf } from "../worldstate";
+import { beltNews, dropChunk, newBeltSeat, packBelts } from "./beltsend";
 import { diffContent, encodeContent, fullPart, packChunk, parseKey } from "./chunk";
 import { interestChunks, radiusOf, viewOf } from "./interest";
 import {
@@ -272,7 +273,8 @@ export function area(
   // Chunks, nearest first.
   if (me) {
     const radius = radiusOf(s.view);
-    for (const { key, cx, cy } of interestChunks(me.x, me.y, head.settings.side, radius)) {
+    const interest = interestChunks(me.x, me.y, head.settings.side, radius);
+    for (const { key, cx, cy } of interest) {
       if (full()) break;
       const rec = chunkRec(world, key, cx, cy);
       const have = s.installed.get(key);
@@ -286,6 +288,14 @@ export function area(
       add(chunkPieces(host, rec, key, have));
       s.sent.set(key, rec.ver);
       s.since += 1;
+    }
+    // The items on the belts of the chunks the seat holds, after the chunk pieces they belong to.
+    if (!full()) {
+      const belts = s.belts ?? newBeltSeat();
+      s.belts = belts;
+      const keys = interest.map((c) => c.key);
+      const units = beltNews(world, belts, A.ticks, keys, (k) => s.sent.has(k), budget - used);
+      add(packBelts(host, A.ticks, units, PIECE_LIMIT));
     }
   }
   // Nothing more to send around the seat: whatever report is still owed goes now.
@@ -315,6 +325,13 @@ export function areaAck(world: World, seat: PlayerId, news: unknown): void {
       if (typeof key !== "string" || !(s.sent.has(key) || s.installed.has(key))) continue;
       s.installed.delete(key as string);
       s.sent.delete(key as string);
+      if (s.belts) dropChunk(s.belts, key as string);
+    }
+  }
+  // The page cannot trust the belt items of these chunks (news came too late): they are told again.
+  if (Array.isArray(n.bl) && s.belts) {
+    for (const key of n.bl.slice(0, NEWS_MAX)) {
+      if (typeof key === "string" && parseKey(key)) s.belts.resync.add(key);
     }
   }
   if (Array.isArray(n.rep)) {
@@ -332,6 +349,7 @@ export function areaReset(world: World, seat: PlayerId): void {
   if (!s) return;
   s.installed.clear();
   s.sent.clear();
+  s.belts = null;
   s.ownSent = null;
   s.openSent = null;
   s.since = 0;

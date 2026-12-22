@@ -11,8 +11,8 @@ import { chestFull } from "../contents";
 import { footprint, mineStatus } from "../factory";
 import { GROUND, OVERLAY_TREE } from "../gen";
 import { ITEM_IDS, type ItemId, ORE_ITEMS } from "../items";
-import { DIRS, KINDS, lanesOf } from "../kinds";
-import { BELT_TICKS_PER_TILE, NODE_TICKS, TUNING, WORLD } from "../tuning";
+import { KINDS, lanesOf } from "../kinds";
+import { NODE_TICKS, TUNING, WORLD } from "../tuning";
 import type { Building, BuildingKind, ChunkDelta, MineState, Rot, World } from "../types";
 import { buildingAt, isPit, locate, terrainOf, tileAt, walkable } from "../world";
 import {
@@ -34,7 +34,6 @@ export const emptyContent = (): ChunkContent => ({
   tk: {},
   tr: {},
   b: {},
-  rn: {},
   mn: {},
   am: {},
   cf: {},
@@ -135,128 +134,6 @@ function leftTenths(world: World, b: Building, mine: MineState): number {
 
 const oreIndex = (ore: ItemId): number => ORE_ITEMS.indexOf(ore);
 
-/** Most items a run lists by position: a thin run only (a dense one is told by its count). */
-export const RUN_LIST_MAX = 16;
-
-type Listed = Map<string, { sig: number; list: number[] }>;
-/** The lists last sent per run, kept with the owner's record of the chunk (`streak`). */
-const LISTED = new WeakMap<object, Listed>();
-const listedOf = (streak: object): Listed => {
-  const have = LISTED.get(streak);
-  if (have) return have;
-  const made: Listed = new Map();
-  LISTED.set(streak, made);
-  return made;
-};
-
-/**
- * The belt runs of a chunk: chains of belt tiles that follow each other's turn inside the chunk,
- * each tile in one run. `streak` counts, per run start, the encodes in a row the run's last tile
- * stood full and still; a run counts as backed up after `TUNING.backedStreak`.
- */
-function beltRuns(delta: ChunkDelta, streak: Record<string, number>): ChunkContent["rn"] {
-  const belts = new Map<number, Rot>();
-  for (const [index, b] of Object.entries(delta.b ?? {})) {
-    if (b.kind === "belt") belts.set(Number(index), b.rot);
-  }
-  const next = (index: number): number | null => {
-    const rot = belts.get(index);
-    if (rot === undefined) return null;
-    const [dx, dy] = DIRS[rot] as readonly [number, number];
-    const x = (index % CHUNK) + dx;
-    const y = Math.floor(index / CHUNK) + dy;
-    if (x < 0 || y < 0 || x >= CHUNK || y >= CHUNK) return null;
-    const to = y * CHUNK + x;
-    return belts.has(to) ? to : null;
-  };
-  const feeders = new Map<number, number>();
-  for (const index of belts.keys()) {
-    const to = next(index);
-    if (to !== null) feeders.set(to, (feeders.get(to) ?? 0) + 1);
-  }
-  const seen = new Set<number>();
-  const runs: ChunkContent["rn"] = {};
-  const tally = (start: number): void => {
-    const chain: number[] = [];
-    let at: number | null = start;
-    while (at !== null && !seen.has(at)) {
-      seen.add(at);
-      chain.push(at);
-      const to = next(at);
-      at = to !== null && feeders.get(to) === 1 ? to : null;
-    }
-    const kinds = new Map<ItemId, number>();
-    let items = 0;
-    for (const index of chain) {
-      for (const [item] of delta.belt?.[index]?.q ?? []) {
-        items += 1;
-        kinds.set(item, (kinds.get(item) ?? 0) + 1);
-      }
-    }
-    let best: ItemId | null = null;
-    let most = 0;
-    for (const [item, n] of kinds) {
-      if (n > most) {
-        most = n;
-        best = item;
-      }
-    }
-    const last = delta.belt?.[chain[chain.length - 1] as number]?.q ?? [];
-    const still =
-      last.length >= TUNING.beltCap && (last[0]?.[1] ?? 0) >= BELT_TICKS_PER_TILE && items > 0;
-    const key = String(start);
-    streak[key] = still ? (streak[key] ?? 0) + 1 : 0;
-    const backed = (streak[key] ?? 0) >= TUNING.backedStreak;
-    const itemIndex = best === null ? -1 : ITEM_IDS.indexOf(best);
-    // A thin run that flows lists where its items are (ticks along the run, front first) as of the
-    // encode its count last moved: the page draws the items one by one, takes in the ones the list
-    // has and it has not (a mine's output, a splitter's) where they are, and lets go the ones the
-    // list no longer has at the run's end. The list does not change while the count holds and no
-    // item has left (the front item is then further back than at the encode before), so the chunk
-    // does not either; an item that left as another came in is still told.
-    let front = -1;
-    for (let c = chain.length - 1; c >= 0 && front < 0; c--) {
-      const head = delta.belt?.[chain[c] as number]?.q[0];
-      if (head) front = c * BELT_TICKS_PER_TILE + head[1];
-    }
-    const lastFront = streak[`f${key}`];
-    streak[`f${key}`] = front;
-    if (lastFront !== undefined && lastFront >= 0 && front < lastFront) {
-      streak[`x${key}`] = ((streak[`x${key}`] ?? 0) + 1) % 1024;
-    }
-    const memo = listedOf(streak);
-    let listed: number[] | null = null;
-    if (!backed && items > 0 && items <= RUN_LIST_MAX) {
-      const shape = (chain.length * 128 + itemIndex + 1) * 64 + items;
-      const sig = shape * 1024 + (streak[`x${key}`] ?? 0);
-      const have = memo.get(key);
-      if (have && have.sig === sig) {
-        listed = have.list;
-      } else {
-        // A new list, even one that looks like the one before (a belt that cycles): the serial
-        // tells the page it is news.
-        streak[`s${key}`] = ((streak[`s${key}`] ?? 0) + 1) % 1024;
-        listed = [];
-        for (let c = chain.length - 1; c >= 0; c--) {
-          for (const [, p] of delta.belt?.[chain[c] as number]?.q ?? []) {
-            const at = Math.round(c * BELT_TICKS_PER_TILE + p);
-            listed.push(Math.min(chain.length * BELT_TICKS_PER_TILE, at));
-          }
-        }
-        memo.set(key, { sig, list: listed });
-      }
-    } else {
-      memo.delete(key);
-    }
-    runs[key] = listed
-      ? [chain.length, itemIndex, items, backed ? 1 : 0, listed, streak[`s${key}`] ?? 0]
-      : [chain.length, itemIndex, items, backed ? 1 : 0];
-  };
-  for (const index of belts.keys()) if ((feeders.get(index) ?? 0) !== 1) tally(index);
-  for (const index of belts.keys()) if (!seen.has(index)) tally(index); // a ring has no start
-  return runs;
-}
-
 /**
  * The arms and full chests of a chunk, as a page draws them. The picture of a busy arm (moving) and
  * of a full chest shows at once and is left only after `TUNING.pictureHoldTicks` world ticks in
@@ -348,9 +225,8 @@ function statePictures(
 /** Ticks an arm must have held an item at the front before the chunk says so. */
 const ARM_HOLD_SHOWN = 8;
 /**
- * The streak keys of a tile's building: two or more letters and the tile index (`am12`). The belt
- * runs' keys are a start index alone or one letter and it (`f12`), so a new kind of building names
- * its keys with a two letter prefix and `statePictures` cleans them up.
+ * The streak keys of a tile's building: two or more letters and the tile index (`am12`): a new kind
+ * of building names its keys with a two letter prefix and `statePictures` cleans them up.
  */
 const TILE_KEYED = /^[a-z]{2,}\d+$/;
 
@@ -406,7 +282,6 @@ export function encodeContent(
     for (const [index, b] of Object.entries(delta.b ?? {})) {
       out.b[index] = [b.kind, b.rot, b.id, b.by];
     }
-    out.rn = beltRuns(delta, streak);
     for (const [index, mine] of Object.entries(delta.mine ?? {})) {
       const b = delta.b?.[index];
       if (!b) continue;
@@ -575,17 +450,6 @@ const indexOk = (k: string): boolean => /^(0|[1-9]\d{0,2})$/.test(k) && Number(k
 const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
 
-/** A run's list: `items` places along `length` belts, front first, each a belt gap or more behind the last. */
-function validRunList(list: unknown, length: number, items: number): boolean {
-  if (!Array.isArray(list) || list.length !== items || items > RUN_LIST_MAX) return false;
-  let before = length * BELT_TICKS_PER_TILE;
-  for (const p of list) {
-    if (!isInt(p, 0, before)) return false;
-    before = p;
-  }
-  return true;
-}
-
 const BUILDING_KINDS = Object.keys(KINDS) as BuildingKind[];
 
 /** Each section's value check; `null` means the entry is valid. */
@@ -601,14 +465,6 @@ const VALID: Record<Section, (v: unknown) => boolean> = {
     isInt(v[2], 0, Number.MAX_SAFE_INTEGER) &&
     typeof v[3] === "string" &&
     v[3].length <= 64,
-  rn: (v) =>
-    Array.isArray(v) &&
-    (v.length === 4 || v.length === 6) &&
-    isInt(v[0], 1, TILES) &&
-    isInt(v[1], -1, ITEM_IDS.length - 1) &&
-    isInt(v[2], 0, TILES * TUNING.beltCap) &&
-    (v[3] === 0 || v[3] === 1) &&
-    (v.length === 4 || (validRunList(v[4], v[0], v[2]) && isInt(v[5], 0, 1023))),
   mn: (v) =>
     Array.isArray(v) &&
     v.length === 3 &&
@@ -677,7 +533,6 @@ export function applyPart(base: ChunkContent | null, part: ChunkPart): ChunkCont
         tk: { ...base.tk },
         tr: { ...base.tr },
         b: { ...base.b },
-        rn: { ...base.rn },
         mn: { ...base.mn },
         am: { ...base.am },
         cf: { ...base.cf },
@@ -698,8 +553,7 @@ export function applyPart(base: ChunkContent | null, part: ChunkPart): ChunkCont
   }
   if (part.bl !== undefined) out.bl = part.bl;
   if (!BL.test(out.bl)) return null;
-  // A belt run starts on a belt and a mine on a mine: nothing else to draw it from.
-  for (const k of Object.keys(out.rn)) if (out.b[k]?.[0] !== "belt") return null;
+  // A mine stands on a mine: nothing else to draw it from.
   for (const k of Object.keys(out.mn)) if (out.b[k]?.[0] !== "mine") return null;
   for (const k of Object.keys(out.am)) if (out.b[k]?.[0] !== "arm") return null;
   for (const k of Object.keys(out.cf)) if (out.b[k]?.[0] !== "chest") return null;

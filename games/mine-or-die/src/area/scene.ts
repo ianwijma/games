@@ -18,17 +18,18 @@ export function chunkOf(r: TableRig, seat: number): { cx: number; cy: number } {
 export const centreOfSeat = chunkOf;
 
 /**
- * Fills chunk (cx, cy) with loaded belts, taken ore and trees on every tile: the densest chunk
- * (every belt is full, so it stands still while it is sent). Returns nothing; read what was sent.
+ * Fills chunk (cx, cy) with loaded belts, taken ore and trees on every tile, each belt put by an id
+ * of the longest length the wire takes: the densest chunk. Returns nothing; read what was sent.
  */
 export function denseChunk(r: TableRig, cx: number, cy: number): void {
   const rig = rigFrom(r.head(), r.world());
   const delta = deltaOf(r.world(), `${cx},${cy}`);
+  const by = r.idOf(0).padEnd(64, "x");
   for (let ty = 0; ty < 16; ty++) {
     for (let tx = 0; tx < 16; tx++) {
       const x = cx * 16 + tx;
       const y = cy * 16 + ty;
-      rig.put("belt", x, y, ((tx >> 1) + (ty >> 1)) % 4 === 0 ? 1 : 0, r.idOf(0));
+      rig.put("belt", x, y, ((tx >> 1) + (ty >> 1)) % 4 === 0 ? 1 : 0, by);
       rig.fill(x, y, [
         ["iron-ore", 2],
         ["copper-ore", 2],

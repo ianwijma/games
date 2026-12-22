@@ -7,8 +7,8 @@
  * cache, so both get the same.
  */
 import { describe, expect, it } from "vitest";
-import { encodeContent, fullPart } from "../area/chunk";
-import { applyArea, cacheView, createAreaCache } from "../area/guest";
+import { cacheView } from "../area/guest";
+import { link } from "../area/link";
 import { insideItems } from "../art/pieces";
 import { ORE_ITEMS } from "../items";
 import { createRig, type Rig } from "../testing";
@@ -54,17 +54,12 @@ function scene(out: boolean): Rig {
   return rig;
 }
 
-function pageOf(rig: Rig, streak: Record<string, number>, ver = 1) {
-  const cache = createAreaCache();
-  applyArea(cache, {
-    k: "ch",
-    key: KEY,
-    ver,
-    i: 0,
-    n: 1,
-    p: fullPart(encodeContent(rig.world, 3, 4, streak)),
-  });
-  return cache;
+/** A seat standing by the splitter and what the owner has sent it. */
+function pageOf(rig: Rig) {
+  rig.place(0, SPLIT_X, 72);
+  const l = link(rig, 0);
+  l.step();
+  return l;
 }
 
 describe("the items inside a splitter", () => {
@@ -74,7 +69,7 @@ describe("the items inside a splitter", () => {
     const held = rig.splitAt(SPLIT_X, 70)?.q ?? [];
     expect(held.length).toBeGreaterThan(0);
     expect(held.every(([, p]) => p >= NODE_TICKS)).toBe(true);
-    const cache = pageOf(rig, {});
+    const cache = pageOf(rig).cache;
     const sim = new BeltRuns();
     sim.advance(1000, cache, cacheView(cache, 12345, SETTINGS));
     const q = sim.tile(KEY, INDEX);
@@ -99,27 +94,16 @@ describe("the items inside a splitter", () => {
   it("an item that leaves a run onto a splitter is drawn crossing it, never backwards", () => {
     const rig = scene(true);
     rig.run(600);
-    const streak: Record<string, number> = {};
-    const cache = createAreaCache();
-    const view = cacheView(cache, 12345, SETTINGS);
+    const l = pageOf(rig);
+    const view = cacheView(l.cache, 12345, SETTINGS);
     const sim = new BeltRuns();
-    let ver = 0;
     let crossings = 0;
     let was: number[] = [];
     for (let t = 0; t < 400; t++) {
       rig.run(1);
-      // The owner's cadence: an encode every other tick.
-      if (t % 2 === 0) {
-        applyArea(cache, {
-          k: "ch",
-          key: KEY,
-          ver: ++ver,
-          i: 0,
-          n: 1,
-          p: fullPart(encodeContent(rig.world, 3, 4, streak)),
-        });
-      }
-      sim.advance(1000 + t * STEP_MS, cache, view);
+      // The owner's cadence: a save tick every 7 ticks.
+      if (t % 7 === 0) l.step();
+      sim.advance(1000 + t * STEP_MS, l.cache, view);
       sim.tile(KEY, 6 * 16); // the renderer reads the belts before the splitter: the run is stepped
       const now = (sim.tile(KEY, INDEX) ?? []).map((e) => sim.drawPos(e));
       for (const p of now) expect(p).toBeLessThanOrEqual(NODE_TICKS);

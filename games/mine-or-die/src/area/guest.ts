@@ -5,7 +5,7 @@
  * (`news`). The owner's own page keeps the same kind of cache, so the board and `predict` read both
  * alike. Pure: no clock, no random; a piece is untrusted input.
  *
- * Read it through the helpers at the end (`cacheView`, `beltRunsOf`, `ownInventory`, `reportsOf`,
+ * Read it through the helpers at the end (`cacheView`, `beltsOf`, `ownInventory`, `reportsOf`,
  * `overviewGrid`, ...), never through its fields.
  */
 import { ITEM_IDS, type ItemId, ORE_ITEMS, type Slot } from "../items";
@@ -18,6 +18,15 @@ import {
 import { TUNING, WORLD } from "../tuning";
 import type { ChunkDelta, DayReport, MineStatus, WorldSettings } from "../types";
 import type { WorldView } from "../world";
+import type { Item, NetRun } from "./beltnet";
+import {
+  advanceStore,
+  applyBeltPiece,
+  type BeltStore,
+  forgetKey,
+  newBeltStore,
+  takeAsks,
+} from "./beltstore";
 import { applyPart, blockedIn, deltaFrom, isPart, mergeParts, parseKey } from "./chunk";
 import type { AreaNews, ChunkContent, ChunkPart, ReportRow } from "./wire";
 
@@ -77,6 +86,8 @@ export interface AreaCache {
   resets: number;
   /** The view `cacheView` last made, kept while the world's seed and size stay. */
   view: { seed: number; side: number; world: WorldView } | null;
+  /** The items on belts (`advanceBelts`). */
+  belts: BeltStore;
 }
 
 export function createAreaCache(): AreaCache {
@@ -98,6 +109,7 @@ export function createAreaCache(): AreaCache {
     rep: [],
     resets: 0,
     view: null,
+    belts: newBeltStore(),
   };
 }
 
@@ -145,11 +157,17 @@ function install(cache: AreaCache, key: string, ver: number, content: ChunkConte
   while (cache.chunks.size > TUNING.areaCacheChunks) {
     const gone = farthest(cache, key);
     if (gone === null) break;
-    cache.chunks.delete(gone);
-    delete cache.deltas[gone];
-    delete cache.iv[gone];
-    cache.drop.add(gone);
+    evictChunk(cache, gone);
   }
+}
+
+/** The cache lets go of chunk `key` (and the belt items of it); the owner is told with the next news. */
+export function evictChunk(cache: AreaCache, key: string): void {
+  cache.chunks.delete(key);
+  delete cache.deltas[key];
+  delete cache.iv[key];
+  cache.drop.add(key);
+  forgetKey(cache.belts, key);
 }
 
 function needAgain(cache: AreaCache, key: string): void {
@@ -320,6 +338,9 @@ export function applyArea(cache: AreaCache, d: unknown): boolean {
     }
     case "inv":
       return applyInventory(cache, d);
+    case "bl":
+      applyBeltPiece(cache.belts, d);
+      return false;
     default:
       return false;
   }
@@ -337,6 +358,8 @@ export function resetArea(cache: AreaCache): void {
   cache.iv = {};
   resetOverviewCache(cache.overview);
   cache.resets += 1;
+  // The owner tells every belt run again in the new stream.
+  cache.belts = newBeltStore();
 }
 
 /** What changed since the last call: read when an acknowledgement goes out. */
@@ -346,6 +369,8 @@ export function areaNews(cache: AreaCache): AreaNews {
   if (cache.drop.size > 0) news.drop = [...cache.drop];
   if (cache.need.size > 0) news.need = [...cache.need];
   if (cache.rep.length > 0) news.rep = cache.rep;
+  const asks = takeAsks(cache.belts);
+  if (asks) news.bl = asks;
   cache.iv = {};
   cache.drop = new Set();
   cache.need = new Set();
@@ -401,48 +426,22 @@ export function noteCentre(cache: AreaCache, x: number, y: number): void {
   cache.centre = { cx: Math.floor(x / CHUNK), cy: Math.floor(y / CHUNK) };
 }
 
-/** A belt run of an installed chunk: its start tile, length, item, rate and whether it is backed up. */
-export interface BeltRun {
-  /** The tile index of the first belt of the run, and where it is on the map. */
-  index: number;
-  x: number;
-  y: number;
-  /** Belts in the run: follow each belt's turn from the start. */
-  length: number;
-  item: ItemId | null;
-  /** Items on the whole run (within one of the real count; all of them packed when backed up). */
-  items: number;
-  /** Packed and still. */
-  backedUp: boolean;
-  /** A thin flowing run: where its items were (ticks along the run, front first) when the count last moved. */
-  places: readonly number[] | null;
-  /** The list's serial: a different one is a new list, whatever it holds. -1 without a list. */
-  serial: number;
+// -- belts --------------------------------------------------------------------------------------
+
+/**
+ * Moves the page's belt items on to world tick `target` (`beltstore.ts`). `onLeave` is told of each
+ * item that left the end of a run that did not hold it.
+ */
+export function advanceBelts(
+  cache: AreaCache,
+  target: number,
+  onLeave?: (run: NetRun, item: Item) => void,
+): void {
+  advanceStore(cache.belts, target, onLeave);
 }
 
-/** The belt runs of an installed chunk, in tile order; empty for smog or a chunk with none. */
-export function beltRunsOf(cache: AreaCache, key: string): BeltRun[] {
-  const have = cache.chunks.get(key);
-  const at = parseKey(key);
-  if (!have || !at) return [];
-  return Object.entries(have.content.rn)
-    .map(([k, run]) => {
-      const [length, item, items, backed] = run;
-      const index = Number(k);
-      return {
-        index,
-        x: at.cx * CHUNK + (index % CHUNK),
-        y: at.cy * CHUNK + Math.floor(index / CHUNK),
-        length,
-        item: item < 0 ? null : (ITEM_IDS[item] as ItemId),
-        items,
-        backedUp: backed === 1,
-        places: run.length === 6 ? run[4] : null,
-        serial: run.length === 6 ? run[5] : -1,
-      };
-    })
-    .sort((a, b) => a.index - b.index);
-}
+/** The page's belt items (`advanceBelts` moves them). */
+export const beltsOf = (cache: AreaCache): BeltStore => cache.belts;
 
 /** A mine of an installed chunk. */
 export interface MineInfo {
