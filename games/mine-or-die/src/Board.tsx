@@ -1181,7 +1181,11 @@ export function Board(props: BoardProps) {
       // The host decides, and its refusal says why (water, rock). One `plant` per tile at a time.
       const slot = uiRef.current.open ? null : uiRef.current.held;
       const inv = mineRef.current?.inv ?? [];
-      if (slot === null || inv[slot]?.item !== "sapling" || buildingAt(world, pick.tx, pick.ty)) {
+      if (slot === null || inv[slot]?.item !== "sapling") return;
+      // A belt, a chest or an arm covers the tile: nothing to ask the host, but say it, with the
+      // host's own words for the other places that cannot take a tree.
+      if (buildingAt(world, pick.tx, pick.ty)) {
+        api.current.showNote(M.cannotPlantThere);
         return;
       }
       const key = `${pick.tx},${pick.ty}`;

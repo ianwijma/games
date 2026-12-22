@@ -3750,7 +3750,7 @@ describe("Board: planting by tap (3B)", () => {
     expect(m.act).toHaveBeenCalledWith({ type: "sell", slot: 0 });
   });
 
-  it("a belt is not ground, a full tree and a young tree are work", () => {
+  it("a belt is not ground (it says so), a full tree and a young tree are work", async () => {
     const { rig, tile, next } = holding();
     rig.put("belt", tile.x, tile.y, 0);
     set(rig, next, 1);
@@ -3759,7 +3759,9 @@ describe("Board: planting by tap (3B)", () => {
     const m = mount(1, { rig });
     click(slot(0));
     tapAt(rig, tile);
+    await act(async () => {});
     expect(m.act).not.toHaveBeenCalled();
+    expect($('[role="status"]').textContent).toBe(M.cannotPlantThere);
     tapAt(rig, next, 2);
     expect(m.act).toHaveBeenLastCalledWith({ type: "work", x: next.x, y: next.y });
     // The tile is a young tree by what the page holds: the host will say it is still growing.
