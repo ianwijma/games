@@ -1,7 +1,7 @@
 /**
  * Reads what the board draws and shows out of a frame: where each player is and what they are
- * doing (from the snapshot rows), and your own inventory and craft queue (from the page's copy of
- * the round, which the events keep current).
+ * doing (from the snapshot rows), your craft queue (from the head) and your own inventory (from the
+ * page's area cache, where it arrives in the seat's own area payload, 2C).
  */
 import type { RealtimeFrame, RoundState } from "@games/realtime";
 import { botsOf } from "../bots";
@@ -9,10 +9,13 @@ import type { Slot } from "../items";
 import { POSITION_GRID } from "../move";
 import { playerColour, seatColour } from "../palette";
 import { RECIPE_IDS, type RecipeId } from "../recipes";
-import type { CraftGroup, Event, Face, Snapshot, SnapshotRow, State } from "../types";
+import type { CraftGroup, Event, Face, Head, Snapshot, SnapshotRow } from "../types";
 import type { ScenePlayer } from "./render";
 
-export type Frame = RealtimeFrame<State, Snapshot, Event>;
+export type Frame = RealtimeFrame<Head, Snapshot, Event>;
+
+/** Before the first inventory has arrived: nothing in any slot. One array, so a change is a change. */
+export const NO_SLOTS: Slot[] = [];
 
 /** Your side of the round: what the sheet and the hotbar show. */
 export interface Mine {
@@ -32,39 +35,54 @@ export interface Mine {
 /** Progress in twentieths: the sheet's bar moves in steps of 5%. */
 const bucket = (progress: number): number => Math.round(progress * 20);
 
-/** Your inventory and queue out of the page's copy of the round, and the newest snapshot row. */
+/**
+ * Your inventory (the area cache's `ownInventory`, null before the first one arrived) and your queue
+ * out of the head, and the newest snapshot row.
+ */
 export function mineOf(
-  game: RoundState<State> | null,
+  game: RoundState<Head> | null,
   seat: number | null,
   row: SnapshotRow | undefined,
+  inv: Slot[] | null = null,
 ): Mine | null {
   if (seat === null || !game) return null;
   const id = game.seats[seat];
   const me =
     id !== undefined && Object.hasOwn(game.game.players, id) ? game.game.players[id] : undefined;
   if (!me) return null;
+  const slots = inv ?? NO_SLOTS;
   const groups = me.craft
     .filter((c) => RECIPE_IDS.includes(c.recipe as RecipeId))
     .map((c) => ({ recipe: c.recipe as RecipeId, n: c.n }));
   const progress = row && row[5] >= 0 && groups.length > 0 ? (row[6] as number) / 255 : 0;
   return {
-    inv: me.inv,
+    inv: slots,
     groups,
     progress,
     waiting: groups.length > 0 && progress >= 1,
-    invRef: me.inv,
+    invRef: slots,
     craftRef: me.craft,
   };
 }
 
-export const readMine = (frame: Frame, seat: number | null): Mine | null =>
-  mineOf(frame.game, seat, seat === null ? undefined : frame.latest?.snapshot.p[seat]);
+export const readMine = (
+  frame: Frame,
+  seat: number | null,
+  inv: Slot[] | null = null,
+): Mine | null =>
+  mineOf(frame.game, seat, seat === null ? undefined : frame.latest?.snapshot.p[seat], inv);
 
 /**
- * Has what the sheet shows changed since `shown`? Allocates nothing: the inventory and the queue are
- * compared by reference (an event replaces them), the progress by its step.
+ * Has what the sheet shows changed since `shown`? Allocates nothing: the inventory (the cache
+ * replaces it when a new one arrives) and the queue are compared by reference, the progress by its
+ * step.
  */
-export function mineChanged(frame: Frame, seat: number | null, shown: Mine | null): boolean {
+export function mineChanged(
+  frame: Frame,
+  seat: number | null,
+  shown: Mine | null,
+  inv: Slot[] | null = null,
+): boolean {
   const game = frame.game;
   const id = seat === null || !game ? undefined : game.seats[seat];
   const me =
@@ -72,7 +90,7 @@ export function mineChanged(frame: Frame, seat: number | null, shown: Mine | nul
       ? game.game.players[id]
       : undefined;
   if (!me || seat === null) return shown !== null;
-  if (!shown || me.inv !== shown.invRef || me.craft !== shown.craftRef) return true;
+  if (!shown || (inv ?? NO_SLOTS) !== shown.invRef || me.craft !== shown.craftRef) return true;
   const row = frame.latest?.snapshot.p[seat];
   const progress = row && row[5] >= 0 && me.craft.length > 0 ? (row[6] as number) / 255 : 0;
   return bucket(progress) !== bucket(shown.progress) || progress >= 1 !== shown.waiting;

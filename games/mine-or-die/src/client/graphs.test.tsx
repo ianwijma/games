@@ -3,10 +3,9 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { pictureReport } from "../picture";
 import { MONEY_MAX } from "../tuning";
 import type { DayReport } from "../types";
-import { colourOf, makeGame, makeReport } from "./dayend/fixture";
+import { colourOf, makeReport } from "./dayend/fixture";
 import {
   countTicks,
   formatMoney,
@@ -72,11 +71,6 @@ describe("series and ticks", () => {
     expect(lines.map((l) => l.p)).toEqual(["p5", "p4", "p3", "p2", "p1", "p0"]);
     expect([...hotSet(lines, "p0", new Set())].sort()).toEqual(["p0", "p3", "p4", "p5"]);
     expect([...hotSet(lines, null, new Set(["p1"]))].sort()).toEqual(["p1", "p3", "p4", "p5"]);
-  });
-
-  it("builds the same graphs from live samples as from the kept report", () => {
-    const game = makeGame({ players: 3, minutes: 6, day: 2 });
-    expect(pictureReport(game)).toEqual(makeReport(2, { players: 3, minutes: 6 }));
   });
 
   it("nice steps and whole-number ticks", () => {

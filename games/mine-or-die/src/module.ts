@@ -1,12 +1,12 @@
 import type { RealtimeGameModule } from "@games/react";
 import { Board } from "./Board";
+import { chatSeatColours } from "./client/chat-colours";
 import { CHAT_THEME } from "./client/chat-theme";
 import { CHAT_LIFT } from "./client/layout";
 import { OWNER_THEME } from "./client/owner-theme";
 import { Settings } from "./client/Settings";
 import { type AreaCache, game } from "./game";
 import { GENERATOR_VERSION } from "./gen";
-import { PALETTE } from "./palette";
 import { charactersOfSave } from "./saves";
 import type { Action, Config, Controls, Event, Head, Scratch, Snapshot, World } from "./types";
 
@@ -42,7 +42,8 @@ export const mineOrDie: RealtimeGameModule<
   // characters of the loaded save (`Settings` gets them as `saved`).
   generatorVersion: GENERATOR_VERSION,
   savedLobby: (data) => charactersOfSave(data),
-  seatColours: PALETTE,
+  // A player's chat colour is its character's (d165), noted by the board on every render.
+  seatColours: chatSeatColours,
   // The chat's closed button sits above the inventory button, clear of the hotbar (d166).
   chatLift: CHAT_LIFT,
   // The chat wears the game's dark skin instead of the cream notepad (d177).

@@ -70,7 +70,17 @@ export interface Extras {
   carets?: readonly Caret[];
   /** The host tick now (a fraction is fine) and the cheat time rate, to run the arms' swings. */
   clock?: { tick: number; rate: number };
+  /**
+   * Has chunk (cx, cy) arrived in the page's area cache? A chunk of the map that has not is dark
+   * smog (d81): nothing of it is drawn, only the smog. Absent: every chunk counts as arrived.
+   */
+  installed?(cx: number, cy: number): boolean;
 }
+
+/** The dark smog over a chunk that has not arrived (d81). */
+export const SMOG = "#0c0d10";
+/** A chunk's number in the set of smog chunks: a map is at most 4,096 chunks a side. */
+const SMOG_ROW = 8192;
 
 export const NO_EXTRAS: Extras = { pictures: NO_PICTURES, ghosts: [], colourOf: () => null };
 const NO_CLOCK = { tick: 0, rate: 1 };
@@ -489,6 +499,9 @@ export function createRenderer(
   let w = 0;
   let h = 0;
   const picks: PickSlot[] = [];
+  /** The chunks of the frame that are smog (`cy * SMOG_ROW + cx`), and the same as a flat list of pairs. */
+  const smog = new Set<number>();
+  const smogAt: number[] = [];
   const pool: PickSlot[] = [];
   // The tile pictures and the specs they read, reused for every tile of every frame.
   const env = createTileEnv(reader, sprites);
@@ -591,6 +604,26 @@ export function createRenderer(
     if (cached) cachedAt = now;
     else if (cache.bytes > 0 && now - cachedAt > CACHE_IDLE_MS) cache.drop();
 
+    // The chunks of the map in view that have not arrived: smog, drawn as such and nothing else.
+    smog.clear();
+    smogAt.length = 0;
+    const installed = extras.installed;
+    if (installed) {
+      const last = Math.ceil(world.settings.side / CHUNK) - 1;
+      const cx0 = Math.max(0, Math.floor(cull.fx0 / CHUNK));
+      const cx1 = Math.min(last, Math.floor(cull.fx1 / CHUNK));
+      const cy0 = Math.max(0, Math.floor(cull.fy0 / CHUNK));
+      const cy1 = Math.min(last, Math.floor(cull.fy1 / CHUNK));
+      for (let cy = cy0; cy <= cy1; cy++) {
+        for (let cx = cx0; cx <= cx1; cx++) {
+          if (installed(cx, cy)) continue;
+          smog.add(cy * SMOG_ROW + cx);
+          smogAt.push(cx, cy);
+        }
+      }
+    }
+    perfStats.smogChunks = smogAt.length / 2;
+
     const items: Item[] = [];
     const add = (
       kind: Item["kind"],
@@ -659,12 +692,16 @@ export function createRenderer(
       cache.near(view, left, top, left + sp.w * zs, top + sp.h * zs, kd, all, emit);
     };
     if (cached && c) {
-      chunks.draw(c, view, dpr, env, put, covered, side);
+      chunks.draw(c, view, dpr, env, put, covered, side, smog);
     } else {
+      const hasSmog = smog.size > 0;
       for (let y = cull.y0; y <= cull.y1; y++) {
         if (!rowSpan(view, cull, y, row)) continue;
+        const rowChunk = Math.floor(y / CHUNK) * SMOG_ROW;
         for (let x = row.x0; x <= row.x1; x++) {
           perfStats.tilesVisited++;
+          // A tile of a chunk that has not arrived shows nothing of its own: the smog covers it.
+          if (hasSmog && x >= 0 && y >= 0 && smog.has(rowChunk + Math.floor(x / CHUNK))) continue;
           perfStats.tilesDrawn++;
           const dx = x - view.x;
           const dy = y - view.y;
@@ -676,6 +713,29 @@ export function createRenderer(
           // Nothing grows through a building: its own picture covers the tile.
           standingAt(env, x, y, tile, covered.has(y * side + x), sink);
         }
+      }
+    }
+
+    // The smog lies over the ground (and over what a neighbour's image bled into the chunk).
+    if (c && smogAt.length > 0) {
+      const ex = CHUNK * HALF_W * z;
+      const ey = CHUNK * HALF_H * z;
+      c.fillStyle = SMOG;
+      c.strokeStyle = SMOG;
+      c.lineWidth = 1.5;
+      for (let n = 0; n < smogAt.length; n += 2) {
+        const dx = (smogAt[n] as number) * CHUNK - view.x;
+        const dy = (smogAt[n + 1] as number) * CHUNK - view.y;
+        const nx = view.w / 2 + (dx - dy) * HALF_W * z;
+        const ny = view.h / 2 + (dx + dy) * HALF_H * z;
+        c.beginPath();
+        c.moveTo(nx, ny);
+        c.lineTo(nx + ex, ny + ey);
+        c.lineTo(nx, ny + 2 * ey);
+        c.lineTo(nx - ex, ny + ey);
+        c.closePath();
+        c.fill();
+        c.stroke();
       }
     }
 

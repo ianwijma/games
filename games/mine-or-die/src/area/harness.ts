@@ -3,7 +3,11 @@
  * what each seat's page holds. Shared by the area tests.
  */
 import type { RoundState } from "@games/realtime";
-import { createRealtimeTable, type RealtimeTable } from "@games/realtime/testing";
+import {
+  createRealtimeTable,
+  type RealtimeTable,
+  type RealtimeTableOptions,
+} from "@games/realtime/testing";
 import { trackedGame } from "../testing";
 import { tools } from "../tools/host";
 import type { Action, Config, Controls, Event, Head, Snapshot, World } from "../types";
@@ -30,9 +34,10 @@ export async function openTable(
   players: number | string[],
   config: Config = {},
   seed = 21,
+  options: Partial<RealtimeTableOptions> = {},
 ): Promise<TableRig> {
   const tracked = trackedGame();
-  const t = (await createRealtimeTable(tracked.game, { players, tools })) as Table;
+  const t = (await createRealtimeTable(tracked.game, { players, tools, ...options })) as Table;
   await t.run(t.sessions[0]?.configure({ seed, ...config }) as Promise<void>);
   await t.start();
   const round = (): RoundState<Head> => must(t.hostGame());

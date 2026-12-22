@@ -6,14 +6,12 @@
  *   and the lobby's character list read a split save through it.
  * - `liveState`: a view of a live head and world that reads and writes through to them, so a test
  *   can keep saying `rig.state.chunks` and `rig.state.players[id].inv`. Test support only.
- * - `pictureOf`: what the board draws from until the area cache carries the world parts: the head,
- *   and empty world parts (no change to the terrain, no building, empty hands).
+ * - `pictureOf`: the head with empty world parts, for the owner's sheets that list characters.
  */
 import { headOf } from "./characters";
-import { reportOf } from "./day";
 import { emptyInventory } from "./inventory";
 import type { Slot } from "./items";
-import type { Character, DayReport, Head, State, WorldData } from "./types";
+import type { Character, Head, State, WorldData } from "./types";
 
 const own = <T>(record: Record<string, T>, key: string): T | undefined =>
   Object.hasOwn(record, key) ? record[key] : undefined;
@@ -207,19 +205,11 @@ export function liveState(head: Head, world: Parts): State {
 }
 
 /**
- * The day report of a page's picture: today's samples as they stand (empty until the area carries
- * the report to the page), with the day as its id.
- */
-export function pictureReport(state: State): DayReport {
-  return reportOf(
-    { reportId: state.day, day: state.day, quota: state.quota, names: state.names },
-    state,
-  );
-}
-
-/**
- * What the board draws from while the area cache does not carry the world's parts yet: the head,
- * and for the world parts nothing changed, nothing built and empty hands. A new object each call.
+ * The head in the legacy full shape, for the owner's sheets that list characters (`charactersIn`,
+ * `joinOptions`: the players sheet and the let-in prompt). The world parts are empty (no change to the
+ * terrain, nothing built, empty hands): a page holds only its own items, so a character's items
+ * count as none there. The board draws the world from the area cache, not from this. A new object
+ * each call.
  */
 export function pictureOf(head: Head): State {
   const players: State["players"] = {};

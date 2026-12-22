@@ -1,91 +1,63 @@
 "use client";
 /**
- * "Reports" in the menu (spec 1B, "Reports in the menu", d154, d170): every finished day, newest
- * first. The day in `samples` (phase "shift" or "over") draws from the state; an earlier day comes
- * from the host's store (`kept`), which a guest has to ask for: "Loading…" until the answer, and
- * "Not available" when the host's store lost it (another device became host, or a reload).
+ * "Reports" in the menu (spec 1B, "Reports in the menu", d154; 2C, "Reports in the menu"): the days 1
+ * to `reportId`, newest first, read from the head. A day from `reportFirst` on opens; a day below it
+ * is greyed "Not available" and cannot be tapped (a 2B fallback lost it). Tapping a day opens the
+ * "Day N report" layout, no chat and no Continue, with a close button; its graphs draw when the report
+ * is installed and stay empty until then (`data-loading` on the screen says it is still on its way).
+ *
+ * The newest day opens from the area cache's `newest` slot with no request (the owner pushes it). An
+ * earlier day is asked for: `onOpen(id)` sends the action `openReport`, the cache's `wantReport` says
+ * which report the screen waits for, and the answer lands in `opened`. A new stream (`cache.resets`
+ * moved) while the screen still waits asks again.
  */
 import type { PlayerId } from "@games/game";
-import type { KeptReader } from "@games/realtime";
-import { useState } from "react";
-import { pictureReport } from "../../picture";
-import type { DayReport, State } from "../../types";
+import { useEffect, useState } from "react";
+import { type AreaCache, reportsOf, wantReport } from "../../area/guest";
+import type { DayReport, Head } from "../../types";
 import { formatMoney } from "../graphs";
-import { outcomeText } from "./DayEnd";
+import { emptyReport } from "./empty";
 import { ReportScreen } from "./ReportScreen";
 import "./dayend.css";
 
+/** What the list reads of the head. */
+export type ReportsGame = Pick<Head, "reportId" | "reportFirst" | "phase" | "earned" | "quota">;
+
 export interface ReportsSectionProps {
-  game: State;
-  kept?: KeptReader;
+  game: ReportsGame;
+  /** The page's area cache (undefined before the first full game): where the reports land. */
+  cache?: AreaCache | undefined;
   colours(p: PlayerId): string;
   /** Your seat, so your line is in colour and named "You". */
   me?: PlayerId | null;
+  /** Asks the owner for report `id`, or says the screen closed (`null`): the action `openReport`. */
+  onOpen(id: number | null): void;
 }
 
-export const keptKey = (day: number): string => `day:${day}`;
-
-const isNums = (v: unknown): v is number[] =>
-  Array.isArray(v) && v.every((n) => typeof n === "number" && Number.isFinite(n));
-
-/** A kept value is JSON from another device: take it only if it has the shape of a `DayReport`. */
-export function asReport(value: unknown): DayReport | null {
-  if (typeof value !== "object" || value === null) return null;
-  const v = value as Record<string, unknown>;
-  if (
-    typeof v.id !== "number" ||
-    typeof v.day !== "number" ||
-    typeof v.startMoney !== "number" ||
-    typeof v.quota !== "number" ||
-    !isNums(v.money) ||
-    !Array.isArray(v.rows)
-  ) {
-    return null;
-  }
-  const rows: DayReport["rows"] = [];
-  for (const r of v.rows as unknown[]) {
-    if (typeof r !== "object" || r === null) return null;
-    const row = r as Record<string, unknown>;
-    if (
-      typeof row.p !== "string" ||
-      typeof row.name !== "string" ||
-      typeof row.from !== "number" ||
-      !isNums(row.act) ||
-      !isNums(row.walk)
-    ) {
-      return null;
-    }
-    rows.push({ p: row.p, name: row.name, from: row.from, act: row.act, walk: row.walk });
-  }
-  return {
-    id: v.id,
-    day: v.day,
-    startMoney: v.startMoney,
-    quota: v.quota,
-    money: v.money,
-    rows,
-  };
+/** The days 1 to `reportId`, newest first. */
+export function finishedDays(game: Pick<Head, "reportId">): number[] {
+  return Array.from({ length: Math.max(0, game.reportId) }, (_, i) => game.reportId - i);
 }
 
-/** The finished days, newest first: the day in `samples` while the phase is not "day", then earlier. */
-export function finishedDays(game: Pick<State, "day" | "phase">): number[] {
-  const last = game.phase === "day" ? game.day - 1 : game.day;
-  return Array.from({ length: Math.max(0, last) }, (_, i) => last - i);
-}
+/** A day opens when the world still has its report: from `reportFirst` to `reportId`. */
+export const isKept = (game: Pick<Head, "reportId" | "reportFirst">, day: number): boolean =>
+  day >= game.reportFirst && day <= game.reportId;
 
-export function ReportsSection({ game, kept, colours, me = null }: ReportsSectionProps) {
+/** Only the last day of a lost run failed its quota (the run ends there, d170). */
+const failed = (game: Pick<Head, "reportId" | "phase">, day: number): boolean =>
+  game.phase === "over" && day === game.reportId;
+
+export function ReportsSection({ game, cache, colours, me = null, onOpen }: ReportsSectionProps) {
   const [open, setOpen] = useState<number | null>(null);
   const days = finishedDays(game);
-  // Asking for the list of keys is what a guest does on opening Reports.
-  const keys = kept ? kept.keys() : null;
-  const inState = (day: number) => game.phase !== "day" && day === game.day;
-  const available = (day: number): boolean => {
-    if (inState(day)) return true;
-    if (!kept) return false;
-    return keys === null || keys.includes(keptKey(day));
+  const label = (day: number) => `Day ${day}, quota ${failed(game, day) ? "failed" : "hit"}`;
+  const close = () => {
+    setOpen(null);
+    if (open !== null && open !== game.reportId) {
+      if (cache) wantReport(cache, null);
+      onOpen(null);
+    }
   };
-  const label = (day: number) =>
-    `Day ${day}, quota ${inState(day) && game.phase === "over" ? "failed" : "hit"}`;
 
   return (
     <section className="mod-de-reports" aria-label="Reports">
@@ -94,7 +66,7 @@ export function ReportsSection({ game, kept, colours, me = null }: ReportsSectio
       ) : (
         <ul className="mod-de-days">
           {days.map((day) => {
-            const ok = available(day);
+            const ok = isKept(game, day);
             return (
               <li key={day}>
                 <button
@@ -118,36 +90,13 @@ export function ReportsSection({ game, kept, colours, me = null }: ReportsSectio
         <ReportView
           day={open}
           game={game}
-          kept={kept}
+          cache={cache}
           colours={colours}
           me={me}
-          onClose={() => setOpen(null)}
+          onOpen={onOpen}
+          onClose={close}
         />
       )}
-    </section>
-  );
-}
-
-function Shell({ day, onClose, children }: { day: number; onClose(): void; children: string }) {
-  return (
-    <section className="mod-de mod-de--fixed mod-de--empty" data-control data-step="report">
-      <header className="mod-de-head">
-        <div className="mod-de-headtext">
-          <h2>Day {day} report</h2>
-        </div>
-        <button
-          type="button"
-          className="mod-de-close"
-          data-control
-          aria-label="Close report"
-          onClick={onClose}
-        >
-          ×
-        </button>
-      </header>
-      <p className="mod-de-status" role="status">
-        {children}
-      </p>
     </section>
   );
 }
@@ -155,65 +104,54 @@ function Shell({ day, onClose, children }: { day: number; onClose(): void; child
 function ReportView({
   day,
   game,
-  kept,
+  cache,
   colours,
   me,
+  onOpen,
   onClose,
 }: {
   day: number;
-  game: State;
-  kept?: KeptReader;
+  game: ReportsGame;
+  cache: AreaCache | undefined;
   colours(p: PlayerId): string;
   me: PlayerId | null;
+  onOpen(id: number | null): void;
   onClose(): void;
 }) {
-  if (game.phase !== "day" && day === game.day) {
-    return (
-      <ReportScreen
-        report={pictureReport(game)}
-        me={me}
-        colours={colours}
-        outcome={outcomeText(game)}
-        variant="view"
-        onClose={onClose}
-        fixed
-      />
-    );
-  }
-  const entry = kept?.get(keptKey(day));
-  if (!entry || entry.state === "missing") {
-    return (
-      <Shell day={day} onClose={onClose}>
-        Not available
-      </Shell>
-    );
-  }
-  if (entry.state === "loading") {
-    return (
-      <Shell day={day} onClose={onClose}>
-        Loading…
-      </Shell>
-    );
-  }
-  const report = asReport(entry.value);
-  if (!report) {
-    return (
-      <Shell day={day} onClose={onClose}>
-        Not available
-      </Shell>
-    );
-  }
-  // A kept day is a finished day that hit its quota (a failed one ends the run, d170).
-  const earned = (report.money[report.money.length - 1] ?? report.startMoney) - report.startMoney;
+  const newest = day === game.reportId;
+  const resets = cache?.resets ?? 0;
+  const held = cache ? (newest ? reportsOf(cache).newest : reportsOf(cache).opened) : null;
+  const report = held && held.id === day ? held : null;
+  const waiting = !newest && report === null;
+
+  // An earlier day is asked for once, and again after every new stream while it is still wanted.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `resets` moves when the stream restarted
+  useEffect(() => {
+    if (newest || !cache) return;
+    if (reportsOf(cache).opened?.id === day) return;
+    wantReport(cache, day);
+    onOpen(day);
+  }, [newest, cache, day, onOpen, resets]);
+
+  // Every day but a failed last one hit its quota; the sums come with the report.
+  const verdict = failed(game, day) ? "Quota failed" : "Quota hit";
+  const outcome = report
+    ? `${verdict}: ${formatMoney(earnedOf(report))} of ${formatMoney(report.quota)}`
+    : verdict;
   return (
     <ReportScreen
-      report={report}
+      report={report ?? emptyReport(day, day, game.quota)}
       me={me}
       colours={colours}
-      outcome={`Quota hit: ${formatMoney(earned)} of ${formatMoney(report.quota)}`}
+      outcome={outcome}
       variant="view"
       onClose={onClose}
       fixed
+      loading={waiting}
     />
   );
 }
+
+/** What the day earned: the money at its end less the money at its start. */
+const earnedOf = (report: DayReport): number =>
+  (report.money[report.money.length - 1] ?? report.startMoney) - report.startMoney;
