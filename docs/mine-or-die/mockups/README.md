@@ -33,6 +33,20 @@ Directions: 0 = +x (down right), 1 = +y (down left), 2 = -x (up left), 3 = -y (u
 
 Weak spots fixed here: mountains (faceted peaks in three heights), trees (pines and leaf trees), the hidden player outline (a filled silhouette in the player's colour). The wrench is not in the game (decision 85), so it is not redrawn.
 
+## G4: the step 3 art set (decisions 269 to 273)
+
+Approved by the owner (decisions 269 to 272). Only the chosen option is in each image. The drawing code is in `games/mine-or-die/src/art/machines.ts` and `machineicons.ts`.
+
+| File                     | What                                                                                          |
+| ------------------------ | --------------------------------------------------------------------------------------------- |
+| `g4-smelter.webp`        | The brick kiln, idle and burning, in four rotations, and in the game at zoom 0.7.             |
+| `g4-crafters.webp`       | Crafter tiers I, II and III: one body with 1, 2 or 3 gantries, in four rotations.             |
+| `g4-machine-panel.webp`  | The machine panel: the machine's slots above the player's items. Crafter III and a smelter.   |
+| `g4-pick-recipe.webp`    | The recipe list: one row per recipe with inputs, output and time.                             |
+| `g4-icons.webp`          | The new item icons: copper plate, brick, wire, crate, motor, machine kit.                     |
+
+Items leave a smelter or crafter only by arm or by hand (decision 273): the art has no output chute.
+
 ## Layout wireframes (decision 136)
 
 Approved wireframes. They fix the layout, not the art; the art is Furnace Night as above. Item names and numbers in them are illustrations only. The day-end sample numbers count total money against the quota, which differs from decision 99 (only today's earnings count); spec 1B follows decision 99.

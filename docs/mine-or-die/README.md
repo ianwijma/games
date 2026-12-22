@@ -193,14 +193,14 @@ The step 1 release has a temporary world-full limit (decision 143) and no durabl
 
 ### Owner gates before code
 
-Pictures the owner approves before that part is built (decisions 104, 107, 109). The layout gates are done. Only the art mockups with four rotations (decision 109) are left. The rest of a slice does not wait for them: workers build with placeholder shapes and swap in the approved art.
+Pictures the owner approves before that part is built (decisions 104, 107, 109). The layout gates are done. Only G5, the art mockups for tools and saplings (decision 109), is left. The rest of a slice does not wait for them: workers build with placeholder shapes and swap in the approved art.
 
 | Gate                                                                                                    | Before     | State                                                                                               |
 | ------------------------------------------------------------------------------------------------------- | ---------- | --------------------------------------------------------------------------------------------------- |
 | G1 Art mockups for step 1, every building in four rotations (decision 109)                              | 1A art, D1 | Approved (decision 173): [g1-*.webp](mockups/README.md)                                             |
 | G2 Inventory, hotbar and crafting sheet (decision 104)                                                  | 1A layout  | Approved (decisions 134, 136): [inventory-layout.webp](mockups/inventory-layout.webp), "After" half |
 | G3 Day-end screen (decision 107)                                                                        | 1B layout  | Approved (decisions 135, 136): [day-end-sequence.webp](mockups/day-end-sequence.webp)               |
-| G4 Art mockups for step 3: arm, smelter, crafter tiers, machine panel, in four rotations (decision 109) | 3A art, D6 | Arm approved in 1C (decision 217); smelter, crafter tiers, machine panel still to draw              |
+| G4 Art mockups for step 3: arm, smelter, crafter tiers, machine panel, in four rotations (decision 109) | 3A art, D6 | Approved (decisions 217, 269 to 272): [g4-*.webp](mockups/README.md)                                |
 | G5 Art for tools and saplings (decision 109)                                                            | 3B art, D7 | To draw                                                                                             |
 
 ### Step 5 (future)
