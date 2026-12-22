@@ -544,6 +544,8 @@ export function Board(props: BoardProps) {
     layingRef.current = true;
     setLaying(todo.length);
     pendingRef.current = todo.map((t) => ({ kind, ...t, ok: null }));
+    /** The action sent that has no answer yet: the one a closed session leaves hanging. */
+    let unanswered: Action | null = null;
     try {
       for (let i = 0; i < todo.length; i++) {
         const t = todo[i] as GhostTile;
@@ -558,7 +560,9 @@ export function Board(props: BoardProps) {
           ...(kind === "mine" && g.ore ? { ore: g.ore } : {}),
         };
         sounds.sent(action);
+        unanswered = action;
         const ans = await propsRef.current.handle.act(action);
+        unanswered = null;
         sounds.answered(action, ans.outcome, t.over === "turn" ? { turned: true } : undefined);
         pendingRef.current = pendingRef.current.slice(1);
         setLaying(pendingRef.current.length);
@@ -570,6 +574,7 @@ export function Board(props: BoardProps) {
       }
     } catch {
       // The session closed under it: there is nothing more to place.
+      if (unanswered) sounds.answered(unanswered, "cancelled");
     } finally {
       pendingRef.current = [];
       layingRef.current = false;

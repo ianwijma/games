@@ -4222,6 +4222,22 @@ describe("Board: sound (step 4)", () => {
     expect(answered).toHaveBeenCalledWith(open, "accepted");
   });
 
+  it("a confirmed build whose session closed is answered as cancelled", async () => {
+    const rig = createRig(1);
+    const at = standBeforeRun(rig, 1);
+    rig.give(0, "belt", 3);
+    const m = mount(1, { rig, respond: () => Promise.reject(new Error("closed")) });
+    click(slot(0));
+    m.pump();
+    await act(async () => {
+      $(".mod-confirm").click();
+    });
+    const place = { type: "place", slot: 0, item: "belt", x: at.x + 2, y: at.y, rot: 0 };
+    expect(sent).toHaveBeenCalledWith(place);
+    expect(answered).toHaveBeenCalledTimes(1);
+    expect(answered).toHaveBeenCalledWith(place, "cancelled");
+  });
+
   it("a belt placed is sent and answered; one that turns a belt says so", async () => {
     const rig = createRig(1);
     const at = standBeforeRun(rig, 1);
