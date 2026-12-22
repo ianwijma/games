@@ -1,4 +1,5 @@
 import type { Random } from "./random";
+import type { GameSaves } from "./save";
 
 /** Same value as the relay's peer id. */
 export type PlayerId = string;
@@ -69,6 +70,11 @@ export interface GameDefinition<
    * result changes; a countdown that already runs keeps its length.
    */
   ownerWaitMs?(config: Config, game: State | null): number;
+  /**
+   * Opt-in (2B, d114): the owner's device can save a world of this game and continue it later, also
+   * in another room. See `GameSaves`. Absent: no entry-screen offer, no save.
+   */
+  saves?: GameSaves<State>;
 }
 
 /** The wait for a gone owner when a game gives no `ownerWaitMs`, ms (d61, d65, d68). */

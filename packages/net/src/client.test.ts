@@ -26,13 +26,17 @@ function setup() {
       kill: () => link?.close(),
     };
   }
-  function client(storage: TokenStorage = memoryStorage(), mode?: "turn" | "realtime") {
+  function client(
+    storage: TokenStorage = memoryStorage(),
+    mode?: "turn" | "realtime",
+    gameVersion = 1,
+  ) {
     const transport = killable();
     const c = new RoomClient({
       transport,
       ...(mode && { mode }),
       game: "toy",
-      gameVersion: 1,
+      gameVersion,
       clock,
       storage,
       reconnect: { minMs: 100, maxMs: 100 },
@@ -420,8 +424,91 @@ describe("2B design repro", () => {
     hub.drain(clock.now() + 3_600_000); // an unlocked turn-based room is closed at once
     await flush();
     expect(code).toHaveLength(6);
+    // The order of events is unchanged for existing listeners (d230); `closeInfo` is what a status
+    // listener reads (see "closeInfo" below).
     expect(order).toEqual(["status:closed", "closed:room-closed:update"]);
     expect(reasons).toEqual([undefined]);
     expect(a.c.status).toBe("closed");
+  });
+});
+
+describe("closeInfo", () => {
+  it("is set before the status becomes closed, so a status listener reads the reason", async () => {
+    const { hub, clock, flush, client } = setup();
+    const a = client();
+    await Promise.all([a.c.create({ name: "A" }), flush()]);
+    expect(a.c.closeInfo).toBeNull();
+    const seen: unknown[] = [];
+    a.c.on("status", (status) => {
+      if (status === "closed") seen.push(a.c.closeInfo);
+    });
+    hub.drain(clock.now() + 3_600_000);
+    await flush();
+    expect(seen).toEqual([{ reason: "room-closed", why: "update", message: expect.any(String) }]);
+    expect(a.c.closeInfo).toMatchObject({ reason: "room-closed", why: "update" });
+  });
+
+  it("is set for a local close and cleared by a new start", async () => {
+    const { flush, client } = setup();
+    const a = client();
+    await Promise.all([a.c.create({ name: "A" }), flush()]);
+    a.c.close();
+    expect(a.c.closeInfo).toEqual({ reason: "local" });
+    const code = a.c.room?.code ?? "";
+    const resumed = a.c.resume(code);
+    expect(a.c.closeInfo).toBeNull();
+    await Promise.all([resumed, flush()]);
+    expect(a.c.status).toBe("connected");
+  });
+});
+
+describe("tagged resume", () => {
+  it("a page of another version is refused, the seat of the matching page is untouched", async () => {
+    const { flush, client } = setup();
+    const storage = memoryStorage();
+    const owner = client(storage, undefined, 1);
+    const code = await Promise.all([owner.c.create({ name: "A" }), flush()]).then(([r]) => r.code);
+    const statuses = record(owner.c, "status");
+    const old = client(storage, undefined, 2);
+    const attempt = old.c.resume(code);
+    const settled = expect(attempt).rejects.toMatchObject({ code: "game-mismatch" });
+    await flush();
+    await settled;
+    expect(owner.c.status).toBe("connected"); // never replaced
+    expect(statuses).toEqual([]);
+    // Kept: the token is shared with the tab of the right version.
+    expect(storage.get(`games:seat:toy:${code}`)).toBeTypeOf("string");
+    expect(old.c.hasSeat(code)).toBe(true);
+  });
+
+  it("a matching page still resumes", async () => {
+    const { flush, client } = setup();
+    const storage = memoryStorage();
+    const a = client(storage);
+    const code = await Promise.all([a.c.create({ name: "A" }), flush()]).then(([r]) => r.code);
+    const b = client(storage);
+    await Promise.all([b.c.resume(code), flush()]);
+    expect(b.c.status).toBe("connected");
+  });
+
+  it("a mismatch while reconnecting ends as outdated with the code and keeps the seat", async () => {
+    const { clock, flush, client, hub } = setup();
+    const storage = memoryStorage();
+    const a = client(storage);
+    const code = await Promise.all([a.c.create({ name: "A" }), flush()]).then(([r]) => r.code);
+    // The room is now another version than this page (a rolled-out room replaced it).
+    // Simulate with a page that asks the relay for a different version after its link dropped.
+    (a.c as unknown as { options: { gameVersion: number } }).options.gameVersion = 9;
+    const closed = record(a.c, "closed");
+    a.transport.kill();
+    await flush();
+    expect(a.c.status).toBe("reconnecting");
+    clock.advance(100);
+    await flush();
+    expect(hub.stats().rooms).toBe(1);
+    expect(a.c.status).toBe("closed");
+    expect(closed).toMatchObject([{ reason: "outdated", code: "game-mismatch" }]);
+    expect(a.c.closeInfo).toMatchObject({ reason: "outdated", code: "game-mismatch" });
+    expect(storage.get(`games:seat:toy:${code}`)).toBeTypeOf("string");
   });
 });

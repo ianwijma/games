@@ -140,7 +140,18 @@ export type ClientMessage =
   /** First message on a connection: join a room by invite code. */
   | ({ t: "join"; v: number; code: RoomCode; game: string; gameVersion: number } & JoinOptions)
   /** First message on a connection: reclaim a seat after a disconnect or reload. */
-  | { t: "resume"; v: number; code: RoomCode; token: string }
+  | {
+      t: "resume";
+      v: number;
+      code: RoomCode;
+      token: string;
+      /**
+       * The page's game and version. When both are present and differ from the room's, the relay
+       * answers `game-mismatch` before touching the seat. An untagged resume is not checked.
+       */
+      game?: string;
+      gameVersion?: number;
+    }
   /** Non-hosts may only send to "host". */
   | { t: "send"; to: Recipient; ch?: Channel; d: Json }
   /**

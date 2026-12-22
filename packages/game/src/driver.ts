@@ -272,6 +272,14 @@ export interface LiveDriver<P, Slice> {
    * `away` resets it. Absent: `ready` on the first commit of a term, never `away` (turn-based).
    */
   ownerMark?(phase: Phase): OwnerMark | null;
+  /**
+   * Optional (2B, d229). True while the driver holds the run back (same-room recovery waits for the
+   * owner's save). The session's takeover commit then carries the reconciled session state with the
+   * checkpoint's play state unchanged (it does not call `save()`), and a commit the session makes
+   * itself is never marked `ready`: it is not a playable head (`away` still goes out while hidden).
+   * A commit the driver makes itself with an explicit mark (`DriverContext.commit`) is not affected.
+   */
+  holding?(): boolean;
   /** Optional. The relay's owner state (`DriverContext.ownerState`) changed. */
   ownerChanged?(): void;
   /** A room message whose `k` is not the session's own. */
