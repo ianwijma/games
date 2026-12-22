@@ -432,6 +432,14 @@ What the code showed, against the text above:
 - Holds: one registry in the world controller (`acquire(kind)` returns its release). Kinds `hidden`, `capture`, `finalize`, `sheet` (follows `error`), `fenced` (follows `fenced`). While any is held there are no copies, autosaves or first-save tries; when the last ends, a worker the background capture paused resumes, once. Retry with no kept capture (the game's `toSave` threw) ends the sheet and takes a new save; a failed Back to lobby or move ends its hold, so the world and its copies go on.
 - Tested: `world-holds.test.ts` (each hold × each way out ends running with copies on, on a sheet, or left); `world-lifecycle.test.ts` on the real session (holds; a worker frozen before Start and woken after 1.5 s: one first full save, no revision twice, copies on, Leave on the sheet until Retry).
 
+**As built: review of the follow-ups (2026-12-23).**
+
+- `RealtimeCapture.teardown: true` marks a capture its run ended with (the teardown capture, or a `world` link-loss save whose run was gone by the answer). A world's first save and its link-loss save have none. The controller goes on without a final capture only after one of those; it no longer guesses from any capture that came through `onCapture`.
+- One owner for the capture pause: the session option `captureHeld()` (the controller's holds). A cancelled fence resumes a paused `world` run also while the link is down (its host hold is separate), but never while the page holds it; a resume that no run could take is paid right after the reconnect. The final capture's pause goes through the registry, so Stay here (also at once, while the worker answers) resumes it when the last hold ends.
+- Stay here after a failed move write takes a new full save: until one lands, every copy builds on a revision that never landed and is refused. If it fails, the save error sheet shows.
+- Fenced (another tab took the world): this tab no longer owns it, so it stops it (a paused capture that is never written), also when a save finds it while playing. The bar says "The world is stopped in this tab." under the fenced text and offers Export backup and Leave. Only a new world of its own lifts the hold.
+- Tested again with a `world` game on the real session (`world-reload.test.ts`): the four hold cases, the review items, and the hold table. The fake session of `world-holds.test.ts` cancels a fence as the real one does.
+
 ## Open design findings (closed above; kept for the record)
 
 From the third build-readiness review. Line numbers are from the review and may have moved. Each entry is closed only with a `createTable` / `createRealtimeTable` reproduction first, then a fix, then an independent review. R3-M5 was fixed in the Overview text; R3-M7 is in 2B.
