@@ -127,6 +127,8 @@ Case: ore and coal 1:1 on a belt that ends at the smelter's arm. The coal slot f
 
 Also here, from the 3A review: when the day ends while another player's items are open or wanted, the page sends `closeInv`, so the host stops streaming them.
 
+After the smoother belts (PR #43) are in develop: under the "reconnecting" and "waiting" overlays the belt surface keeps sliding while its items stand (`client/clock.ts`: the rate stays 1). Any such overlay counts as standing still, for the surface too, with a test.
+
 ## Version and saves (d295)
 
 - Game version 18. `PROTOCOL_VERSION` and `GENERATOR_VERSION` stay. Nothing for the relay: no relay-first release.
