@@ -106,7 +106,7 @@ change needs ([deployment.md](deployment.md), "Rolling out a change"):
     single relay has. In the per-version layout use
     `https://games-relay.wijma.cloud/<version>/healthz` for each relay.
 - **Save and resume (2B):** the wire changed only by an optional `game` and `gameVersion` on
-  `resume`; `PROTOCOL_VERSION` stays 1 and `SNAPSHOT_FORMAT` stays 1, so `STATE_FILE` files
+  `resume`; `PROTOCOL_VERSION` stays 2 and `SNAPSHOT_FORMAT` stays 1, so `STATE_FILE` files
   stay valid. Release the relay first, then the site: an old relay ignores the tag, so the order
   only makes the version check work. Mine or Die goes to game `version` 15, so a cached older page
   gets `game-mismatch` on join.

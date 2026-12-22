@@ -25,7 +25,7 @@ export interface SessionState<S, C> {
   /** The last few refused actions per peer, so a retry after a lost reply still learns the verdict. */
   rejects: Record<PlayerId, RejectedAction[]>;
   /**
-   * Optional room metadata (2B, d233): set only by the host through `Session.setRoomMeta`, at most
+   * Optional room metadata (2B, d253): set only by the host through `Session.setRoomMeta`, at most
    * `ROOM_META_MAX_BYTES`. In the checkpoint and in every view. Absent when never set, so the
    * commits and views of games that never set it are unchanged.
    */

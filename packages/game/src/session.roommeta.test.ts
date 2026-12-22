@@ -1,5 +1,5 @@
 /**
- * 2B (d233, d229): room metadata (`setRoomMeta`) and `LiveDriver.holding` (same-room recovery's
+ * 2B (d253, d249): room metadata (`setRoomMeta`) and `LiveDriver.holding` (same-room recovery's
  * takeover commit). Both are opt-in: games that use neither see no change.
  */
 import { localTransport, memoryStorage } from "@games/net";
@@ -36,7 +36,7 @@ const counter = (extra: { owner?: "fixed" } = {}) =>
 const checkpointState = (table: Awaited<ReturnType<typeof createTable>>) =>
   table.snapshot().rooms[0]?.checkpoint?.state as unknown as Record<string, unknown>;
 
-describe("room metadata (d233)", () => {
+describe("room metadata (d253)", () => {
   it("a game that never sets it: no key in the checkpoint, the view or the snapshot", async () => {
     const game = counter();
     const table = await createTable(game, { players: 2 });
@@ -273,7 +273,7 @@ describe("room metadata while a live driver plays", () => {
   });
 });
 
-describe("LiveDriver.holding (d229)", () => {
+describe("LiveDriver.holding (d249)", () => {
   /** The owner's page reloads: its old page is gone, a new one resumes the seat and holds. */
   async function reloadedHolding() {
     const { r, a, b, c, code } = await startedRoom();

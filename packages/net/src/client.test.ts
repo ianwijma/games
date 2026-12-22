@@ -424,7 +424,7 @@ describe("2B design repro", () => {
     hub.drain(clock.now() + 3_600_000); // an unlocked turn-based room is closed at once
     await flush();
     expect(code).toHaveLength(6);
-    // The order of events is unchanged for existing listeners (d230); `closeInfo` is what a status
+    // The order of events is unchanged for existing listeners (d250); `closeInfo` is what a status
     // listener reads (see "closeInfo" below).
     expect(order).toEqual(["status:closed", "closed:room-closed:update"]);
     expect(reasons).toEqual([undefined]);

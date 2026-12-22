@@ -303,7 +303,7 @@ Local play and tests run the same loop in-process on a fake clock
 
 A game with `saves` keeps its world on the owner's device. The relay holds none of it
 ([mine-or-die/save-and-resume.md](mine-or-die/save-and-resume.md)). Pieces, all backward
-compatible (`PROTOCOL_VERSION` 1, `SNAPSHOT_FORMAT` 1):
+compatible (`PROTOCOL_VERSION` stays 2, `SNAPSHOT_FORMAT` 1):
 
 - **Room metadata.** The session state has an optional `roomMeta` (at most 1 KB). Only the host
   sets it, with `session.setRoomMeta`; it is in the checkpoint and in every view. Mine or Die

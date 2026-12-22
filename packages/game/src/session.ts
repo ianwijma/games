@@ -491,7 +491,7 @@ export function createSessionCore<A, P, Slice, C>(
     }
     const next = structuredClone(h.state);
     reconcile(game, next, room.peers, now, fixedCreator());
-    // Holding (2B, d229): the checkpoint's play state goes out unchanged, not the driver's.
+    // Holding (2B, d249): the checkpoint's play state goes out unchanged, not the driver's.
     if (live && next.phase !== "lobby" && live.holding?.() !== true) {
       const saved = live.save();
       if (saved !== null) next.game = saved;
@@ -519,7 +519,7 @@ export function createSessionCore<A, P, Slice, C>(
             ? null
             : "ready";
     if (mark === "ready") {
-      // A holding driver's own commits are not a playable head (2B, d229); its explicit ones are.
+      // A holding driver's own commits are not a playable head (2B, d249); its explicit ones are.
       if (explicit === undefined && live?.holding?.() === true) return undefined;
       return readySent ? undefined : "ready";
     }

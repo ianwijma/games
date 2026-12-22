@@ -165,13 +165,13 @@ export interface DriverContext<P> {
   /** Relay clock estimate, ms. */
   serverNow(): number;
   /**
-   * The relay-clock time at which the relay closes this room for an update, or null (2B, d231:
+   * The relay-clock time at which the relay closes this room for an update, or null (2B, d251:
    * the teardown capture classifies a loss with it).
    */
   drainAt(): number | null;
   /**
    * Why the connection ended for good, readable already while `LiveDriver.status` runs with
-   * "closed" (the net client sets it first); null while open (2B, d231).
+   * "closed" (the net client sets it first); null while open (2B, d251).
    */
   closeInfo(): { reason: string; message?: string; why?: string; code?: string } | null;
   /** Sends on the room. Messages must not use `k: "act"`, `k: "view"` or `k: "ack"` (the session's own). */
@@ -285,7 +285,7 @@ export interface LiveDriver<P, Slice> {
    */
   ownerMark?(phase: Phase): OwnerMark | null;
   /**
-   * Optional (2B, d229). True while the driver holds the run back (same-room recovery waits for the
+   * Optional (2B, d249). True while the driver holds the run back (same-room recovery waits for the
    * owner's save). The session's takeover commit then carries the reconciled session state with the
    * checkpoint's play state unchanged (it does not call `save()`), and a commit the session makes
    * itself is never marked `ready`: it is not a playable head (`away` still goes out while hidden).
