@@ -43,10 +43,18 @@ interface Seat {
   hasSample: boolean;
   /** The newest sample is the page's neutral stand-in: its aim means nothing. */
   standIn: boolean;
+  /**
+   * The last controls sample the rules accepted (`parseControls`), kept apart from the held input:
+   * `clearHeld` does not clear it. `world` games hand it to `WorldDef.area`. Null until one came.
+   */
+  lastControls: unknown;
   /** Shots waiting for the next tick, each with the relay time of the sample that carried it. */
   shots: { timing: ShotTiming; at: number }[];
   connected: boolean;
 }
+
+/** One seat's answer to an `areaWant` (the `area` of a `save` message). */
+type AreaAnswer = { seat: PlayerId; pieces: Json[]; s?: number };
 
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 
@@ -75,6 +83,10 @@ export class RealtimeSimulation {
   private sim = 0;
   private state: RoundState<unknown> | null = null;
   private scratch: unknown = null;
+  /** `world` games: the host-only world. Never copied, never posted. */
+  private world: unknown = undefined;
+  /** `world` games: seats the page asked area for at the next save tick, with their budgets. */
+  private wanted = new Map<PlayerId, { budget: number; s?: number }>();
   private seats: Seat[] = [];
   private seatOf = new Map<PlayerId, Seat>();
   private gone = new Set<PlayerId>();
@@ -175,6 +187,20 @@ export class RealtimeSimulation {
       case "owner":
         this.owner = m.player;
         return;
+      case "areaWant":
+        for (const { seat, budget, s } of m.seats) {
+          if (Number.isFinite(budget) && budget >= 0) {
+            this.wanted.set(seat, { budget, ...(s !== undefined && { s }) });
+          }
+        }
+        return;
+      case "areaAck":
+        this.areaHook("areaAck", () => this.definition.world?.areaAck(this.world, m.seat, m.news));
+        return;
+      case "areaReset":
+        this.wanted.delete(m.seat);
+        this.areaHook("areaReset", () => this.definition.world?.areaReset(this.world, m.seat));
+        return;
       case "stop":
         this.running = false;
         this.paused = false;
@@ -253,7 +279,31 @@ export class RealtimeSimulation {
       this.held = true;
       this.cancelTimer();
     }
-    this.emit({ t: "captured", sim: this.sim, id: m.id, state: clone(state) });
+    const world = this.definition.world;
+    if (!world) {
+      this.emit({ t: "captured", sim: this.sim, id: m.id, state: clone(state) });
+      return;
+    }
+    // The world is serialised here, at the tick boundary the head is copied at: one tick for both.
+    let save: Json;
+    try {
+      save = world.toSave(state.game, this.world);
+    } catch (error) {
+      // No answer: the page's capture times out and the world goes on.
+      this.report("toSave threw", error);
+      return;
+    }
+    this.emit({ t: "captured", sim: this.sim, id: m.id, state: clone(state), save });
+  }
+
+  /** Runs one area hook of the world; a throw is logged once and skipped. */
+  private areaHook(what: string, call: () => void): void {
+    if (!this.definition.world || !this.state) return;
+    try {
+      call();
+    } catch (error) {
+      this.report(`${what} threw`, error);
+    }
   }
 
   /** `resume`: the pause of a capture ends; time goes on from now (nothing is caught up). */
@@ -274,6 +324,7 @@ export class RealtimeSimulation {
     const def = this.definition;
     const random = createRandom(m.seed);
     const game = def.setup({ players: m.players, config: m.config, random, round: m.round });
+    if (def.world) this.world = def.world.create({ config: m.config, seed: m.seed, save: null });
     const state: RoundState<unknown> = {
       f: 1,
       round: m.round,
@@ -281,6 +332,7 @@ export class RealtimeSimulation {
       rng: random.state,
       seats: m.players.map((p) => p.id),
       ...(this.late && { seatGen: 0 }),
+      ...(def.world && { worldEpoch: 1 }),
       game,
       batch: 0,
       acts: {},
@@ -302,6 +354,12 @@ export class RealtimeSimulation {
     if (m.fresh && this.tools) state.tools = true;
     if (this.late) state.seatGen ??= 0;
     this.config = m.config ?? null;
+    const worldDef = this.definition.world;
+    if (worldDef) {
+      // The world is built before anything runs on the head: `playerGone` of a missing seat sees it.
+      if (!m.world) throw new Error("a world game needs its world to load (no `world` in `load`)");
+      this.world = worldDef.create({ config: this.config, seed: m.world.seed, save: m.world.save });
+    }
     this.install(m.sim, state, m.offset);
     // All missing seats first, then the result (the order of the relay's list decides nothing).
     // Their events are already part of the state we hand out, so they are not batched.
@@ -332,6 +390,7 @@ export class RealtimeSimulation {
     });
     this.seats = state.seats.map((id) => this.newSeat(id, true));
     this.seatOf = new Map(this.seats.map((s) => [s.id, s]));
+    this.wanted = new Map();
     this.gone = new Set();
     this.departing = new Set();
     this.letIns = [];
@@ -399,6 +458,7 @@ export class RealtimeSimulation {
       at: 0,
       hasSample: false,
       standIn: false,
+      lastControls: null,
       shots: [],
       connected,
     };
@@ -497,6 +557,8 @@ export class RealtimeSimulation {
     if (parsed === null || parsed === undefined) return;
     seat.lastN = m.n;
     seat.controls = parsed;
+    // The stand-in sample of an input-off page means nothing for a view: only a real one counts.
+    if (m.standIn !== true) seat.lastControls = parsed;
     seat.at = m.at;
     seat.hasSample = true;
     seat.standIn = m.standIn === true;
@@ -755,15 +817,56 @@ export class RealtimeSimulation {
     this.evalHooks();
     if (state.tick % SNAPSHOT_EVERY === 0) this.flushSnapshot();
     if (state.tick % SAVE_EVERY === 0) {
-      this.emitState("save", state);
+      this.emitState("save", state, false, this.areaFor(state));
     }
   }
 
+  /**
+   * `world` games, at a save tick: the pieces of every seat the page asked for, in the order it
+   * asked, computed in the worker where the world is. A seat that is gone or not seated gets an
+   * empty answer, so the page's request is closed either way.
+   */
+  private areaFor(state: RoundState<unknown>): AreaAnswer[] | undefined {
+    const world = this.definition.world;
+    if (!world || this.wanted.size === 0) return undefined;
+    const answers: AreaAnswer[] = [];
+    for (const [id, { budget, s }] of this.wanted) {
+      const seat = this.seatOf.get(id);
+      let pieces: Json[] = [];
+      if (seat && !this.gone.has(id)) {
+        try {
+          const made = world.area(
+            this.world,
+            state.game,
+            id,
+            (seat.lastControls ?? null) as never,
+            budget,
+          );
+          if (Array.isArray(made)) pieces = made;
+        } catch (error) {
+          this.report("area threw", error);
+        }
+      }
+      answers.push({ seat: id, pieces, ...(s !== undefined && { s }) });
+    }
+    this.wanted.clear();
+    return answers;
+  }
+
   /** A `full` or `save` message: a copy of the round and its encoded size. */
-  private emitState(t: "full" | "save", state: RoundState<unknown>, all = false): void {
+  private emitState(
+    t: "full" | "save",
+    state: RoundState<unknown>,
+    all = false,
+    area?: AreaAnswer[],
+  ): void {
     const { copy, bytes } = cloneSized(state);
+    if (t === "save") {
+      this.emit({ t, sim: this.sim, state: copy, bytes, ...(area && { area }) });
+      return;
+    }
     this.emit(
-      t === "full" && all
+      all
         ? { t, sim: this.sim, state: copy, bytes, all: true }
         : { t, sim: this.sim, state: copy, bytes },
     );
@@ -776,6 +879,7 @@ export class RealtimeSimulation {
     const state = this.state as RoundState<unknown>;
     const random = createRandom(state.rng);
     return {
+      world: this.world,
       tick,
       random,
       seats: state.seats,

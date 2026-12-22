@@ -188,6 +188,24 @@ export interface RealtimeTable<State, Controls, Action, Config, Snapshot, Event>
   loseQueued(match: (message: Traffic) => boolean): boolean;
   /** Holds the relay's `committed` answers to the host until the returned release is called. */
   holdConfirmations(): () => Promise<void>;
+  /**
+   * Loses every message of any channel to or from `player` that matches (an ack suppressed, a
+   * guest that never answers). The sender has already counted it. Returns an undo.
+   */
+  block(player: number, direction: Direction, match: (message: Traffic) => boolean): () => void;
+  /**
+   * Changes what `player`'s page puts on its socket: `change` gets each raw message and returns a
+   * replacement, `null` to lose it, or `undefined` to leave it. The relay then answers the changed
+   * message for real (a commit with a stale epoch is refused with its `seq`). Returns an undo.
+   */
+  rewriteUp(
+    player: number,
+    change: (message: ClientMessage) => ClientMessage | null | undefined,
+  ): () => void;
+  /** What `queuedBytes()` of `player`'s socket says (a backed-up socket). Default 0. */
+  setQueuedBytes(player: number, bytes: number): void;
+  /** Puts one raw client message on `player`'s socket (a refused kick, a bad alarm), as `sendRaw` does for a send. */
+  sendUp(player: number, message: ClientMessage): void;
 
   /** Starts a relay drain closing at relay-clock time `at` (the table's clock); `null` calls it off. Settles. */
   drain(at: number | null): Promise<void>;
@@ -214,6 +232,10 @@ interface Lane {
   lastUp: number;
   lastDown: number;
   drops: Set<(message: Traffic) => boolean>;
+  /** Any-channel losses per direction (`block`). */
+  blocks: { direction: Direction; match: (message: Traffic) => boolean }[];
+  rewrites: Set<(message: ClientMessage) => ClientMessage | null | undefined>;
+  queued: number;
   blocked: boolean;
   link: TransportLink | null;
   frozen: boolean;
@@ -235,8 +257,20 @@ export async function createRealtimeTable<
   Snapshot,
   Event,
   Scratch,
+  World = unknown,
+  Cache = unknown,
 >(
-  definition: RealtimeGameDefinition<State, Controls, Action, Config, Snapshot, Event, Scratch>,
+  definition: RealtimeGameDefinition<
+    State,
+    Controls,
+    Action,
+    Config,
+    Snapshot,
+    Event,
+    Scratch,
+    World,
+    Cache
+  >,
   options: RealtimeTableOptions = {},
 ): Promise<RealtimeTable<State, Controls, Action, Config, Snapshot, Event>> {
   type Session = RealtimeSession<State, Controls, Action, Config, Snapshot, Event>;
@@ -273,6 +307,9 @@ export async function createRealtimeTable<
     lastUp: 0,
     lastDown: 0,
     drops: new Set(),
+    blocks: [],
+    rewrites: new Set(),
+    queued: 0,
     blocked: false,
     link: null,
     frozen: false,
@@ -352,6 +389,9 @@ export async function createRealtimeTable<
     traffic !== null &&
     traffic.channel === "volatile" &&
     [...(lanes[i] as Lane).drops].some((match) => match(traffic));
+  const blockedOn = (i: number, dir: Direction, traffic: Traffic | null) =>
+    traffic !== null &&
+    (lanes[i] as Lane).blocks.some((b) => b.direction === dir && b.match(traffic));
 
   let holding = false;
   const held: (() => void)[] = [];
@@ -372,19 +412,27 @@ export async function createRealtimeTable<
               return;
             }
             const traffic = downTraffic(i, message);
-            if (dropped(i, traffic)) return;
+            if (dropped(i, traffic) || blockedOn(i, "down", traffic)) return;
             deliver(i, "down", traffic, () => handlers.onMessage(message));
           },
           onClose: () => deliver(i, "down", null, () => handlers.onClose()),
         });
         lane.link = link;
         return {
-          send(message) {
+          send(original) {
+            let message: ClientMessage = original;
+            for (const change of lane.rewrites) {
+              const changed = change(message);
+              if (changed === null) return;
+              if (changed !== undefined) message = changed;
+            }
             const traffic = upTraffic(i, message);
-            if (dropped(i, traffic)) return;
+            if (dropped(i, traffic) || blockedOn(i, "up", traffic)) return;
             deliver(i, "up", traffic, () => link.send(message));
           },
-          close: () => link.close(),
+          // After what was sent before it, as a socket's close flushes its queue (a `leave` is read).
+          close: () => deliver(i, "up", null, () => link.close()),
+          queuedBytes: () => lane.queued,
         };
       },
     };
@@ -780,6 +828,28 @@ export async function createRealtimeTable<
         for (const release of held.splice(0)) release();
         await settle();
       };
+    },
+
+    block(player, direction, match) {
+      const entry = { direction, match };
+      (lanes[player] as Lane).blocks.push(entry);
+      return () => {
+        const list = (lanes[player] as Lane).blocks;
+        const at = list.indexOf(entry);
+        if (at >= 0) list.splice(at, 1);
+      };
+    },
+    rewriteUp(player, change) {
+      const lane = lanes[player] as Lane;
+      lane.rewrites.add(change);
+      return () => void lane.rewrites.delete(change);
+    },
+    setQueuedBytes(player, bytes) {
+      (lanes[player] as Lane).queued = bytes;
+    },
+    sendUp(player, message) {
+      const lane = lanes[player] as Lane;
+      deliver(player, "up", upTraffic(player, message), () => lane.link?.send(message));
     },
 
     async drain(at) {

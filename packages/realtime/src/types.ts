@@ -5,7 +5,14 @@
  * host's device. No `Math.random()`, `Date.now()`, timers or I/O anywhere in a definition: use
  * `ctx.random` and `ctx.tick`. State, Controls, Action, Config, Snapshot and Event are plain JSON.
  */
-import type { GameSaves, PlayerId, Random } from "@games/game";
+import type {
+  GameSaves,
+  PlayerId,
+  Random,
+  RejoinContext,
+  SaveContext,
+  SaveMeta,
+} from "@games/game";
 import type { Json } from "@games/protocol";
 
 // -- timing ------------------------------------------------------------------
@@ -64,6 +71,39 @@ export const HOLD_HEARTBEAT_MS = 2000;
 export const MAX_SAVE_BYTES = 48_000;
 /** UTF-8 bytes of a whole full-game `send` message as it goes on the wire, after packing. */
 export const MAX_FULL_GAME_BYTES = 48_000;
+
+// -- area transport (games with a `world`, 2C) ---------------------------------
+
+/**
+ * One area piece measured as the whole relay message its guest receives (`{t: "msg", from, ch,
+ * d}`) in UTF-8, wrapper and escapes included. A larger piece is a game bug: reported, dropped,
+ * and the seat's stream is reset.
+ */
+export const AREA_PIECE_BYTES = 8_192;
+/** Area bytes in flight (sent, not yet acknowledged) to one seat. Half of it is one piece at most. */
+export const AREA_WINDOW_BYTES = 16_384;
+/** A guest sends at most this many area acknowledgements a second. */
+export const AREA_ACKS_PER_SECOND = 8;
+/** The whole encoded commit, `out` included. The commit without `out` stays under `MAX_SAVE_BYTES`. */
+export const AREA_COMMIT_BYTES = 64_000;
+/** The owner page's upload bucket, bytes a second (2 Mbit/s is 250,000). All owner traffic is charged to it. */
+export const OWNER_UPLOAD_BYTES_PER_S = 230_000;
+/** The bucket's burst, bytes. */
+export const OWNER_UPLOAD_BURST_BYTES = 65_536;
+/** Area only gets what is in the bucket above this floor. */
+export const AREA_FLOOR = 16_384;
+/** The most area bytes one commit carries, whatever the bucket holds. */
+export const AREA_COMMIT_ALLOWANCE_BYTES = 40_000;
+/** The most area bytes one seat gets in one commit. */
+export const AREA_SEAT_COMMIT_BYTES = 8_192;
+/** While the owner's socket has more than this queued, no area piece is placed. */
+export const AREA_QUEUED_STOP_BYTES = 65_536;
+/** An area piece's acknowledgement goes out after this long at the latest, ms. */
+export const AREA_ACK_AFTER_MS = 250;
+/** Unacknowledged credit that triggers an acknowledgement, bytes. */
+export const AREA_ACK_CREDIT_BYTES = 8_192;
+/** What the shell shows when a world's save is missing or damaged on a reload (`RealtimeView.saveLost`). */
+export const WORLD_SAVE_LOST_MESSAGE = "This world's save is missing or damaged on this device.";
 /** Target size of one snapshot for 20 players, bytes. Not enforced; checked in P2. */
 export const SNAPSHOT_TARGET_BYTES = 1_500;
 
@@ -98,7 +138,13 @@ export interface RoundState<S> {
    * (not 0) in a round without `lateJoin`, so such a head is byte for byte what it always was.
    */
   seatGen?: number;
-  /** The game's own state. */
+  /**
+   * Games with a `world` only (absent otherwise): the world epoch, owned by the core and kept in
+   * the round, never in the game's head. It starts at 1 with the round and goes up when a saved
+   * world is loaded. Every area stream names it (`we`); a change resets every stream.
+   */
+  worldEpoch?: number;
+  /** The game's own state. With a `world` it is the head: small, never the world's data. */
   game: S;
   /** Number of the last event batch whose events this state already contains (0 = none). */
   batch: number;
@@ -160,7 +206,8 @@ export interface TickInput<Controls> {
 
 // -- contexts ----------------------------------------------------------------
 
-export interface RealtimeContext<Event> {
+/** Everything of `RealtimeContext` but the world. */
+interface RealtimeContextBase<Event> {
   /** The tick being simulated (state.tick + 1 inside `tick`; the current tick elsewhere). */
   readonly tick: number;
   /** Seeded; its state is saved as `RoundState.rng`. */
@@ -185,10 +232,21 @@ export interface RealtimeContext<Event> {
   keep(key: string, value: Json): void;
 }
 
-export interface ActionContext<Event> extends RealtimeContext<Event> {
+/**
+ * `world`: the host-only world object of a game with a `world`, the same one in every call, never
+ * copied, never sent. Required (typed `World`) in a game that names its `World`; an optional
+ * `unknown` otherwise, so a game without a world, and hand-made contexts in tests, are unchanged.
+ */
+type WorldPart<World> = unknown extends World
+  ? { readonly world?: unknown }
+  : { readonly world: World };
+
+export type RealtimeContext<Event, World = unknown> = RealtimeContextBase<Event> & WorldPart<World>;
+
+export type ActionContext<Event, World = unknown> = RealtimeContext<Event, World> & {
   /** Shot timing sent with the action (melee swing), else null. */
   readonly timing: ShotTiming | null;
-}
+};
 
 export interface RealtimeSetup<Config> {
   /** Seat order, fixed for the round. */
@@ -213,6 +271,77 @@ export interface Point {
   y: number;
 }
 
+// -- the world (2C) ----------------------------------------------------------
+
+/**
+ * What a `world` game saves and loads: the head and the world's own save data (plain JSON, the
+ * shape `WorldDef.create` takes as `save`). `fromSave` returns one. In a capture the `world` field
+ * holds the data `toSave` made in the worker, already serialised.
+ */
+export interface WorldSave<Head> {
+  head: Head;
+  world: Json;
+}
+
+/**
+ * The page's side of the area: what a device keeps of the world it was sent. One per round (a new
+ * round makes a new one). `predict` reads it as its fifth argument.
+ */
+export interface WorldCache<Cache> {
+  /** Makes an empty cache. */
+  create(): Cache;
+  /**
+   * Takes the next piece (`d` of one area piece) in order. The game assembles pieces and installs
+   * whole, valid items. Returns true when this piece finished or dropped an item, so there is news
+   * to report (the core then acknowledges at once, within its rate).
+   */
+  apply(cache: Cache, d: Json): boolean;
+  /** Drops partly received items. Installed items stay (last seen, d87). */
+  reset(cache: Cache): void;
+  /** What was installed, dropped or is needed since the last call; read when an acknowledgement goes out. */
+  news(cache: Cache): Json;
+}
+
+/**
+ * Opt-in `world` of a definition (needs `owner: "fixed"`): the round's `game` state becomes the
+ * head, small and committed every save tick, and the host-only world object lives in the worker.
+ * The world is never copied, never sent whole and never counted against `MAX_SAVE_BYTES`; guests
+ * get pieces of it (the area) next to their snapshots. Seats are player ids.
+ */
+export interface WorldDef<Head, World, Controls, Config, Cache> {
+  /** Builds the world in the worker: from `save` (a loaded world) or, with `save` null, new from `seed`. */
+  create(input: { config: Config; seed: number; save: Json | null }): World;
+  /**
+   * Runs in the worker at a save tick for each seat the page asked for. `controls` is that seat's
+   * last accepted controls sample (null if none yet), kept apart from the held input. Returns the
+   * pieces of whole items in send order (nearest first), one item's pieces back to back. It may
+   * pass `budget` (bytes the core can take for the seat now) only by its last item.
+   */
+  area(world: World, head: Head, seat: PlayerId, controls: Controls | null, budget: number): Json[];
+  /** The seat reported news from its cache (`WorldCache.news`). */
+  areaAck(world: World, seat: PlayerId, news: Json): void;
+  /** The seat's stream restarted: forget what the seat holds. */
+  areaReset(world: World, seat: PlayerId): void;
+  /** Taken in the worker at a tick boundary, so head and world are from one tick. */
+  toSave(head: Head, world: World): Json;
+  /** Runs on the page (2B's checks, a save is untrusted): validates strictly and throws on a bad shape. */
+  fromSave(data: Json, ctx: SaveContext): WorldSave<Head>;
+  /** The list columns of a save; recomputed on every load. */
+  meta(head: Head): SaveMeta;
+  migrate?(data: Json, fromVersion: number): Json;
+  /** Maps the room's current seats onto the saved world (`GameSaves.rejoin`); `current` is the room's head. */
+  rejoin?(
+    saved: WorldSave<Head>,
+    current: Head,
+    ctx: RejoinContext,
+  ): { state: WorldSave<Head>; refused: PlayerId[] };
+  checkKept?(kept: Record<string, Json>, meta: SaveMeta): boolean;
+  fits?(head: Head, world: Json): boolean;
+  supportsGenerator?(version: number): boolean;
+  /** The guest side. */
+  cache: WorldCache<Cache>;
+}
+
 // -- the definition ----------------------------------------------------------
 
 /**
@@ -222,7 +351,8 @@ export interface Point {
  *
  * Generic parameters: State (the game's part of the round), Controls (held input, sampled 30/s),
  * Action (one-off commands), Config (lobby settings), Snapshot (the shared 15/s message), Event
- * (reliable changes), Scratch (host-only, never saved).
+ * (reliable changes), Scratch (host-only, never saved), World (the host-only world object of a
+ * `world` game) and Cache (a guest's area cache).
  */
 export interface RealtimeGameDefinition<
   State,
@@ -232,6 +362,8 @@ export interface RealtimeGameDefinition<
   Snapshot = unknown,
   Event = unknown,
   Scratch = unknown,
+  World = unknown,
+  Cache = unknown,
 > {
   /** Lowercase letters, digits and dashes. */
   id: string;
@@ -286,7 +418,7 @@ export interface RealtimeGameDefinition<
     state: State,
     scratch: Scratch,
     player: { id: PlayerId; name: string },
-    ctx: RealtimeContext<Event>,
+    ctx: RealtimeContext<Event, World>,
   ): void;
 
   /** Controls of a player with nothing pressed. Used when a sample is stale, on drop and restore. */
@@ -308,7 +440,7 @@ export interface RealtimeGameDefinition<
     state: State,
     scratch: Scratch,
     inputs: readonly TickInput<Controls>[],
-    ctx: RealtimeContext<Event>,
+    ctx: RealtimeContext<Event, World>,
   ): void;
   /** A one-off action (pick up, swap, use, drop, reload, hop off, melee). Throw GameError to refuse. */
   action(
@@ -316,7 +448,7 @@ export interface RealtimeGameDefinition<
     scratch: Scratch,
     actor: PlayerId,
     action: Action,
-    ctx: ActionContext<Event>,
+    ctx: ActionContext<Event, World>,
   ): void;
   /**
    * The player left or was kicked: knock them out. Called at most once per player per round, also
@@ -324,7 +456,12 @@ export interface RealtimeGameDefinition<
    * With `lateJoin` it runs at the next tick boundary and the seat leaves `seats` right after
    * (the game's own record of the player stays as this hook leaves it); `playersGone` is not used.
    */
-  playerGone(state: State, scratch: Scratch, player: PlayerId, ctx: RealtimeContext<Event>): void;
+  playerGone(
+    state: State,
+    scratch: Scratch,
+    player: PlayerId,
+    ctx: RealtimeContext<Event, World>,
+  ): void;
   /**
    * Optional. When present, a new host calls it once with all seats missing from the relay instead
    * of `playerGone` once per seat, so a game can knock them out together and only then pick the
@@ -335,7 +472,7 @@ export interface RealtimeGameDefinition<
     state: State,
     scratch: Scratch,
     players: readonly PlayerId[],
-    ctx: RealtimeContext<Event>,
+    ctx: RealtimeContext<Event, World>,
   ): void;
   /** Null while the round runs; checked after every tick, action and playerGone. */
   result(state: State): RealtimeResult | null;
@@ -351,13 +488,16 @@ export interface RealtimeGameDefinition<
   /**
    * Own-movement prediction (R10). From the viewer's pose in `snapshot`, replay `controls` (the
    * samples the host has not handled yet, one tick each, oldest first) against `world` (the
-   * page's copy of the round, for walls). Null when the viewer has no token to move.
+   * page's copy of the round, for walls). Null when the viewer has no token to move. `cache` is the
+   * page's area cache of this round (games with a `world`: terrain and buildings arrive there, not
+   * in `world`); `undefined` without one.
    */
   predict?(
     snapshot: Snapshot,
     seat: number,
     controls: readonly Controls[],
     world: State,
+    cache?: Cache,
   ): Point | null;
   /**
    * Who `viewer` may follow as a spectator, in switching order; null while the viewer still plays.
@@ -371,9 +511,35 @@ export interface RealtimeGameDefinition<
    * about saves is active (no capture, no teardown capture, no restore).
    */
   saves?: GameSaves<State>;
+  /**
+   * Opt-in (2C, needs `owner: "fixed"`, excludes `saves`): the round's `game` state is the head and
+   * the world lives in the worker; see `WorldDef`. `defineRealtimeGame` derives the saves hooks
+   * (`saves`, over `WorldSave`) from it, so 2B's store and shell work unchanged.
+   */
+  world?: WorldDef<State, World, Controls, Config, Cache>;
 }
 
-/** Identity helper for full type inference. */
+/** The 2B saves hooks of a `world` game, derived from its `WorldDef` (over `WorldSave`). */
+function deriveWorldSaves<Head, World, Controls, Config, Cache>(
+  world: WorldDef<Head, World, Controls, Config, Cache>,
+): GameSaves<WorldSave<Head>> {
+  const { migrate, checkKept, fits } = world;
+  const supports = world.supportsGenerator;
+  return {
+    // A capture's `world` is the data the worker's `toSave` already made.
+    toSave: (state) => state.world,
+    fromSave: (data, ctx) => world.fromSave(data, ctx),
+    meta: (state) => world.meta(state.head),
+    ...(migrate && { migrate: (data: Json, from: number) => migrate.call(world, data, from) }),
+    ...(checkKept && {
+      checkKept: (kept: Record<string, Json>, meta: SaveMeta) => checkKept.call(world, kept, meta),
+    }),
+    ...(fits && { fits: (state: WorldSave<Head>) => fits.call(world, state.head, state.world) }),
+    ...(supports && { supportsGenerator: (version: number) => supports.call(world, version) }),
+  };
+}
+
+/** Identity helper for full type inference (a `world` game gets its derived `saves` added). */
 export function defineRealtimeGame<
   State,
   Controls,
@@ -382,13 +548,41 @@ export function defineRealtimeGame<
   Snapshot = unknown,
   Event = unknown,
   Scratch = unknown,
+  World = unknown,
+  Cache = unknown,
 >(
-  definition: RealtimeGameDefinition<State, Controls, Action, Config, Snapshot, Event, Scratch>,
-): RealtimeGameDefinition<State, Controls, Action, Config, Snapshot, Event, Scratch> {
+  definition: RealtimeGameDefinition<
+    State,
+    Controls,
+    Action,
+    Config,
+    Snapshot,
+    Event,
+    Scratch,
+    World,
+    Cache
+  >,
+): RealtimeGameDefinition<State, Controls, Action, Config, Snapshot, Event, Scratch, World, Cache> {
   if (definition.lateJoin && definition.owner !== "fixed") {
     throw new Error(
       `${definition.id}: lateJoin needs owner: "fixed" (the owner's tap lets a joiner in, so the owner must always host)`,
     );
+  }
+  if (definition.world) {
+    if (definition.owner !== "fixed") {
+      throw new Error(
+        `${definition.id}: world needs owner: "fixed" (only the owner's page holds the world)`,
+      );
+    }
+    if (definition.saves) {
+      throw new Error(
+        `${definition.id}: world and saves exclude each other (the world's toSave, fromSave and meta replace them)`,
+      );
+    }
+    return {
+      ...definition,
+      saves: deriveWorldSaves(definition.world) as unknown as GameSaves<State>,
+    };
   }
   return definition;
 }
@@ -433,4 +627,4 @@ export function defineHostTools<State, Event, Scratch = unknown>(
 export type AnyHostTools = HostTools<any, any, any>;
 
 // biome-ignore lint/suspicious/noExplicitAny: generic over every real-time game
-export type AnyRealtimeGame = RealtimeGameDefinition<any, any, any, any, any, any, any>;
+export type AnyRealtimeGame = RealtimeGameDefinition<any, any, any, any, any, any, any, any, any>;

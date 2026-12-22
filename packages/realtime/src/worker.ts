@@ -65,7 +65,23 @@ export type PageToSim =
       fresh?: true;
       /** Additive: the room's config, for the definition's `ownerWaitMs` and `approveJoiners`. */
       config?: unknown;
+      /**
+       * Additive, `world` games: how the worker builds its world: `WorldDef.create({ config, seed,
+       * save })`. `save` null is a new world; else the world's save data (`WorldDef.fromSave`).
+       */
+      world?: { seed: number; save: Json | null };
     }
+  /**
+   * Additive, `world` games: the page wants area pieces for these seats (their queues in the core
+   * are empty); `budget` is the bytes the core can take for the seat now. The answers come in the
+   * next `save` message. Seats are player ids. `s` is the seat's stream number when it asked; the
+   * answer echoes it, so an answer to a stream that was reset since is recognised and dropped.
+   */
+  | { t: "areaWant"; seats: { seat: PlayerId; budget: number; s?: number }[] }
+  /** Additive, `world` games: a seat's cache news (`WorldCache.news`), for `WorldDef.areaAck`. */
+  | { t: "areaAck"; seat: PlayerId; news: Json }
+  /** Additive, `world` games: a seat's area stream restarted (`WorldDef.areaReset`). */
+  | { t: "areaReset"; seat: PlayerId }
   /**
    * Additive. The room owner changed (a leave, the owner grace running out, a takeover). Replaces
    * the simulation's in-memory owner; the same value twice changes nothing.
@@ -167,7 +183,14 @@ export type SimToPage<State = unknown, Snapshot = unknown, Event = unknown> =
    * `bytes` is the UTF-8 size of the state's JSON, measured on the string the copy was made
    * from, so the page can check the whole message size without encoding the state again.
    */
-  | { t: "save"; sim: number; state: RoundState<State>; bytes?: number }
+  | {
+      t: "save";
+      sim: number;
+      state: RoundState<State>;
+      bytes?: number;
+      /** `world` games: this tick's pieces for the seats the page asked for, in the order asked. */
+      area?: { seat: PlayerId; pieces: Json[]; s?: number }[];
+    }
   /** The round ended on this state; the simulation stopped. The page calls `DriverContext.end`. */
   | { t: "over"; sim: number; state: RoundState<State>; result: RealtimeResult }
   /** Paused because it is MAX_AHEAD_TICKS past the last confirmed save. */
@@ -176,7 +199,14 @@ export type SimToPage<State = unknown, Snapshot = unknown, Event = unknown> =
    * Additive (2B). The answer to `capture`: a copy of the round at the tick boundary. Posted after
    * every `keep` of the ticks it holds, so the page's host store is complete when it arrives.
    */
-  | { t: "captured"; sim: number; id: number; state: RoundState<State> }
+  | {
+      t: "captured";
+      sim: number;
+      id: number;
+      state: RoundState<State>;
+      /** `world` games: `WorldDef.toSave(head, world)` taken at the same tick boundary. */
+      save?: Json;
+    }
   /**
    * Additive. The rules called `ctx.keep`: the page stores `value` under `key` in its host store,
    * outside the saved round. Posted at once, so before every later `save` and `full`.

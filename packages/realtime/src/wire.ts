@@ -85,12 +85,31 @@ export interface KeptRequestMessage {
   key: string | null;
 }
 
+/**
+ * Area acknowledgement (games with a `world`): reliable, guest to host. It names the stream it
+ * answers (`r`, `we`, `s`), the guest's `cid` (random per page load), the last piece number
+ * received in order (`q`) and the game's news from its cache (`g`). `reset: 1` asks the host to
+ * restart the stream (a gap). Sent at 8,192 bytes of new credit, 250 ms after the first
+ * unacknowledged piece, or with news; at most `AREA_ACKS_PER_SECOND` a second.
+ */
+export interface AreaAckMessage {
+  k: "aa";
+  r: number;
+  we: number;
+  s: number;
+  cid: string;
+  q: number;
+  g: Json;
+  reset?: 1;
+}
+
 export type GuestMessage<Controls, Action> =
   | ControlsMessage<Controls>
   | ActionMessage<Action>
   | RequestFullMessage
   | HereMessage
-  | KeptRequestMessage;
+  | KeptRequestMessage
+  | AreaAckMessage;
 
 // -- host -> guests ----------------------------------------------------------
 
@@ -193,17 +212,46 @@ export interface PendingWhyMessage {
   drop?: 1;
 }
 
+/**
+ * One area piece (games with a `world`): an `out` entry of the host's live commit, to one seat,
+ * reliable and in order on that seat's socket. `s` is the seat's stream number, `q` the piece
+ * number in the stream (1, 2, ...), `d` the game's piece. The whole relay message that carries it
+ * is at most `AREA_PIECE_BYTES` in UTF-8.
+ */
+export interface AreaPieceMessage {
+  k: "ar";
+  r: number;
+  we: number;
+  s: number;
+  q: number;
+  d: Json;
+}
+
 export type HostMessage<State, Snapshot, Event> =
   | SnapshotMessage<Snapshot>
   | BatchMessage<Event>
   | FullGameMessage<State>
   | KeptAnswerMessage
-  | PendingWhyMessage;
+  | PendingWhyMessage
+  | AreaPieceMessage;
 
 export type RealtimeMessage<State, Controls, Action, Snapshot, Event> =
   | GuestMessage<Controls, Action>
   | HostMessage<State, Snapshot, Event>;
 
 /** Every `k` used here; the session core forwards these to the real-time driver. */
-export const REALTIME_KINDS = ["c", "a", "rf", "here", "s", "b", "f", "kq", "ka", "pj"] as const;
+export const REALTIME_KINDS = [
+  "c",
+  "a",
+  "rf",
+  "here",
+  "s",
+  "b",
+  "f",
+  "kq",
+  "ka",
+  "pj",
+  "ar",
+  "aa",
+] as const;
 export type RealtimeKind = (typeof REALTIME_KINDS)[number];

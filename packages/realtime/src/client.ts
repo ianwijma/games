@@ -16,6 +16,7 @@ import type {
 } from "@games/game";
 import type { Json } from "@games/protocol";
 import type { ReactNode } from "react";
+import type { AreaStats } from "./area";
 import type { AnyHostTools, Muzzle, Point, RealtimeResult, RoundState } from "./types";
 import type { CreateSimulation } from "./worker";
 
@@ -112,6 +113,14 @@ export interface RealtimeView<State> {
   loadFailed?: true;
   /** With `loadFailed` from a load that settled as an error: the shell's text for the owner. */
   loadMessage?: string;
+  /**
+   * `world` games, owner only: a reload found this world's save missing or damaged on this device
+   * (2B's load settled "missing" or "invalid", also a new world that was never saved). Nothing was
+   * installed and the owner left the room, which closed it for everyone. The shell shows
+   * `WORLD_SAVE_LOST_MESSAGE` ("This world's save is missing or damaged on this device.") with
+   * "Import backup" and "Back". The stored row, if any, is left as it is.
+   */
+  saveLost?: "missing" | "invalid";
   /**
    * Fixed-owner rooms, guests: the owner's wait or load is over, but the round's full game after
    * it has not come yet. The shell keeps the "loading the world" slip up until it does.
@@ -397,6 +406,11 @@ export interface RealtimeSession<State, Controls, Action, Config, Snapshot, Even
   fence(): FinalizationFence;
   /** Debug counters, or null when they are off (the default). */
   stats(): RealtimeStats | null;
+  /**
+   * `world` games, owner's page: why a reload found no usable save (see `RealtimeView.saveLost`),
+   * or null. Stays set after the owner left the room, so the shell can still say why.
+   */
+  saveLost(): "missing" | "invalid" | null;
 }
 
 /** What the lobby and results screens read; the same shape as the turn-based snapshot. */
@@ -433,6 +447,8 @@ export interface RealtimeStats {
   restoredFrames: number[];
   /** Device: the newest frame's predicted position and newest snapshot tick, if any. */
   pose: { x: number; y: number; tick: number; at: number } | null;
+  /** `world` games, owner's page: the area transport's counters (live object). */
+  area?: AreaStats;
 }
 
 export interface RealtimeSessionOptions extends SessionOptions {

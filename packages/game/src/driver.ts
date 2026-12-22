@@ -223,6 +223,19 @@ export interface DriverContext<P> {
    */
   commitOverhead(out?: Outgoing[]): number;
   /**
+   * UTF-8 bytes of every message this device wrote to the socket since its client was made (all
+   * messages, monotonic). A driver that paces its own traffic charges its bucket with the growth.
+   */
+  sentBytes(): number;
+  /** Bytes the socket has accepted but not yet sent (`bufferedAmount`); 0 without a live socket. */
+  queuedBytes(): number;
+  /**
+   * Gives up this device's seat for good and closes the link (the net client's `leave`) without
+   * destroying the session, so its UI can still say why. In a fixed-owner room the owner's leave
+   * closes the room. A no-op when there is no link.
+   */
+  leaveRoom(): void;
+  /**
    * Host, while "playing": the round is over. The session commits `play` once with phase "ended"
    * (and `realtimePhase: "ended"`), sends the view messages and tells the driver via `phase`.
    * Returns the seq or null.
@@ -298,6 +311,12 @@ export interface LiveDriver<P, Slice> {
   message(from: PlayerId, data: Json, channel: Channel): void;
   /** The relay stored the host's commit with this seq (any commit, also the session's own). */
   committed(seq: number): void;
+  /**
+   * Optional. The relay refused the host's commit with this `seq` on an open socket (an `error`
+   * that names it: rate limit, stale epoch, bad message). Its `out` reached nobody. An error
+   * without a seq never calls this.
+   */
+  commitRefused?(seq: number): void;
   /**
    * The phase changed, on every device. Host: right after its commit was sent; `play` is the play
    * state of that commit (the fresh one from `setup` at Start). Guest: when the view message

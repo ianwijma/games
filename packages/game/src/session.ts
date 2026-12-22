@@ -1060,6 +1060,12 @@ export function createSessionCore<A, P, Slice, C>(
       const message = { t: "commit", epoch: client.epoch, seq: h.seq + 1, state, out };
       return new TextEncoder().encode(JSON.stringify(message)).length - "null".length;
     },
+    sentBytes: () => client.sentBytes(),
+    queuedBytes: () => client.queuedBytes(),
+    leaveRoom() {
+      rejectAll("You left");
+      client.leave();
+    },
     end: driverEnd,
     handoff: (to) => client.handoff(to),
     addPlayer({ id, name }) {
@@ -1235,6 +1241,9 @@ export function createSessionCore<A, P, Slice, C>(
     }),
     client.on("committed", (seq) => {
       if (!refused) onCommitted(seq);
+    }),
+    client.on("error", ({ seq }) => {
+      if (!refused && seq !== undefined) live?.commitRefused?.(seq);
     }),
     client.on("message", ({ from, ch, d }) => {
       if (refused) return;

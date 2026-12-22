@@ -30,6 +30,7 @@ import { memoryStorage } from "@games/net";
 import type { Json, PeerInfo } from "@games/protocol";
 import { type Clock, systemClock } from "@games/relay-core";
 import { ActionQueue, type ActionStore, type SavedActions } from "./actions";
+import { AreaGuest, AreaOwner, type AreaPlan, relayMessageBytes } from "./area";
 import type {
   ActionAnswer,
   CaptureOptions,
@@ -52,6 +53,8 @@ import type {
 import { type FrameSink, pickFollowing, Replica, type Shown } from "./replica";
 import {
   type ActionRecord,
+  AREA_COMMIT_ALLOWANCE_BYTES,
+  AREA_COMMIT_BYTES,
   CAPTURE_TIMEOUT_MS,
   CONTROLS_PER_SECOND,
   HERE_EVERY_MS,
@@ -68,6 +71,7 @@ import {
   type RealtimeResult,
   type RoundState,
   type ShotTiming,
+  type WorldSave,
 } from "./types";
 import type { BatchMessage, FullGameMessage, SnapshotMessage } from "./wire";
 import { inProcessSimulation, type SimToPage, type SimulationPort } from "./worker";
@@ -88,6 +92,14 @@ const isRec = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null;
 const isInt = (value: unknown): value is number => Number.isInteger(value);
 const clone = <T>(value: T): T => structuredClone(value);
+
+/** The area cache's identity: random per page load, so the owner can tell a reloaded guest from one that dropped. */
+function newCacheId(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  return `${Math.random().toString(36).slice(2)}${Math.random().toString(36).slice(2)}`;
+}
 
 function validShot(value: unknown): value is ShotTiming {
   if (!isRec(value)) return false;
@@ -130,6 +142,8 @@ interface Run {
   term: number;
   epoch: number;
   round: number;
+  /** `world` games: the world epoch the run's area streams name (`we`); constant for the run. */
+  worldEpoch: number;
   seats: Set<PlayerId>;
   /**
    * `lateJoin` only: seats the simulation added that no `committed` has confirmed yet (Admitted).
@@ -155,8 +169,20 @@ export function createRealtimeSession<
   Snapshot,
   Event,
   Scratch,
+  World = unknown,
+  Cache = unknown,
 >(
-  definition: RealtimeGameDefinition<State, Controls, Action, Config, Snapshot, Event, Scratch>,
+  definition: RealtimeGameDefinition<
+    State,
+    Controls,
+    Action,
+    Config,
+    Snapshot,
+    Event,
+    Scratch,
+    World,
+    Cache
+  >,
   options: RealtimeSessionOptions,
 ): RealtimeSession<State, Controls, Action, Config, Snapshot, Event> {
   type Round = RoundState<State>;
@@ -258,6 +284,17 @@ export function createRealtimeSession<
   };
   /** Late joining (the seat lifecycle): `seatGen`, `sg`, the `seats` event and the hooks exist only with it. */
   const lateJoin = definition.lateJoin === true;
+  /** The `world` opt-in (2C): the round's `game` is the head and the world lives in the worker. */
+  const worldDef = definition.world ?? null;
+  /**
+   * How the next run builds its world: a new one from `seed` (`save` null) or a loaded one. Set by
+   * `setup` (Start, Continue) and by the install of a same-room recovery; dropped when the run's
+   * first save shows the world has moved on, so a restart can never rebuild an older world under a
+   * newer head (until the world outlives a term, a `world` run that ends is not restarted).
+   */
+  let worldBoot: { round: number; seed: number; save: Json | null } | null = null;
+  /** Why this device's world save was found missing or damaged on a reload (the owner left the room). */
+  let saveLost: "missing" | "invalid" | null = null;
 
   // Debug counters (see RealtimeStats): off unless asked for, so a normal session pays nothing.
   const stats: RealtimeStats | null =
@@ -289,6 +326,9 @@ export function createRealtimeSession<
     seatsAtStart: "connected",
     setup({ players, config, random, round, peers }) {
       const gameRandom = createRandom(random.int(0x7fffffff));
+      // A `world` game's seed for a new world; drawn only then, so other games' draws are unchanged.
+      const worldSeed = worldDef ? random.int(0x7fffffff) : 0;
+      let worldSave: Json | null = null;
       let game = definition.setup({
         players: players.map((p) => {
           // The device id the peer joined with (2B d123), when it is a sane string.
@@ -322,15 +362,28 @@ export function createRealtimeSession<
         if (!loaded.ok) throw new GameError(loaded.message);
         const { envelope } = loaded;
         let state = loaded.state;
-        if (saveGame.saves.rejoin) {
+        const rejoinContext = {
+          mode: "continue" as const,
+          gameVersion: envelope.gameVersion,
+          ...(envelope.generatorVersion !== undefined && {
+            generatorVersion: envelope.generatorVersion,
+          }),
+        };
+        if (worldDef) {
+          // The loaded state is the head plus the world's save data (`fromSave`'s result).
+          let saved = loaded.state as unknown as WorldSave<State>;
+          if (worldDef.rejoin) {
+            const joined = worldDef.rejoin(saved, game, rejoinContext);
+            if (joined.refused.length > 0) {
+              throw new GameError("The world is full for this version.");
+            }
+            saved = joined.state;
+          }
+          state = saved.head;
+          worldSave = saved.world;
+        } else if (saveGame.saves.rejoin) {
           // `game` is the fresh state for these seats: who is in the room now.
-          const joined = saveGame.saves.rejoin(loaded.state, game, {
-            mode: "continue",
-            gameVersion: envelope.gameVersion,
-            ...(envelope.generatorVersion !== undefined && {
-              generatorVersion: envelope.generatorVersion,
-            }),
-          });
+          const joined = saveGame.saves.rejoin(loaded.state, game, rejoinContext);
           if (joined.refused.length > 0) throw new GameError("The world is full for this version.");
           state = joined.state;
         }
@@ -348,6 +401,7 @@ export function createRealtimeSession<
           // the shell's bookkeeping must not refuse a Start
         }
       }
+      if (worldDef) worldBoot = { round, seed: worldSeed, save: worldSave };
       return {
         f: 1,
         round,
@@ -355,6 +409,7 @@ export function createRealtimeSession<
         rng,
         seats: players.map((p) => p.id),
         ...(lateJoin && { seatGen: 0 }),
+        ...(worldDef && { worldEpoch: 1 }),
         game,
         batch: 0,
         acts: {},
@@ -530,6 +585,26 @@ export function createRealtimeSession<
     const sentSaves = new Map<number, Round>();
     /** The newest state the relay confirmed (or that came from its checkpoint): where a restart begins. */
     let confirmed: Round | null = null;
+
+    // -- area (2C, `world` games only) -------------------------------------------------------
+    /** Owner: the streams to the guests and the one upload bucket. */
+    const area: AreaOwner | null = worldDef
+      ? new AreaOwner({
+          now: () => now(),
+          sentBytes: () => ctx.sentBytes(),
+          queuedBytes: () => ctx.queuedBytes(),
+          post(message) {
+            const r = run;
+            if (r && runValid(r)) r.port.post(message);
+          },
+          report: (what) => console.error(`realtime: ${what}`),
+        })
+      : null;
+    /** Guest: what this page keeps of the stream it is sent; `cid` is random per page load. */
+    const areaGuest: AreaGuest | null = worldDef ? new AreaGuest(newCacheId()) : null;
+    /** Owner: a request for pieces for the owner's own seat is open (the next save answers it). */
+    let ownAsked = false;
+    if (stats && area) stats.area = area.stats;
 
     // -- saves (2B) ----------------------------------------------------------------------
     /**
@@ -778,6 +853,7 @@ export function createRealtimeSession<
       fullAt.delete(id);
       keptTimes.delete(id);
       refusedWhy.delete(id);
+      area?.drop(id);
       ctx.removePlayer(id);
     };
 
@@ -871,6 +947,23 @@ export function createRealtimeSession<
       stopRun();
       loadFailed = false;
       loadMessage = null;
+      // A new run, a new round or a new world epoch: every area stream starts again.
+      area?.resetAll();
+      area?.rebase();
+      ownAsked = false;
+      let world: { seed: number; save: Json | null } | undefined;
+      if (worldDef) {
+        const boot = worldBoot;
+        if (!boot || boot.round !== state.round) {
+          // The world lives in the worker that ended; a head alone cannot rebuild it. Only the
+          // owner's own load (a save) can: Retry and Leave show, nothing is committed.
+          console.error("realtime: the world cannot be rebuilt from the checkpoint; not started");
+          loadFailed = true;
+          invalidate();
+          return;
+        }
+        world = { seed: boot.seed, save: boot.save };
+      }
       const room = ctx.room();
       const peers = room?.peers ?? [];
       const present = new Set(peers.map((p) => p.id));
@@ -880,6 +973,7 @@ export function createRealtimeSession<
         term: ctx.term(),
         epoch: ctx.epoch(),
         round: state.round,
+        worldEpoch: state.worldEpoch ?? 1,
         seats: new Set(state.seats),
         admitted: new Set(),
         first: true,
@@ -904,12 +998,98 @@ export function createRealtimeSession<
         owner: ctx.owner(),
         ...(fresh && { fresh: true as const }),
         ...(ctx.config() !== null && { config: ctx.config() }),
+        ...(world && { world }),
       });
       if (run !== r) return;
       for (const peer of peers) {
         if (!peer.connected && peer.id !== me() && r.seats.has(peer.id)) {
           r.port.post({ t: "connected", player: peer.id, connected: false });
         }
+      }
+    };
+
+    // -- host: area (2C) ---------------------------------------------------------------------
+
+    /** Seats other than the owner's that may be sent area now: connected, with their full game. */
+    const areaSeats = (r: Run): PlayerId[] => {
+      const peers = ctx.room()?.peers ?? [];
+      return [...r.seats].filter(
+        (id) =>
+          id !== me() &&
+          !r.admitted.has(id) &&
+          ready.has(id) &&
+          peers.some((p) => p.id === id && p.connected),
+      );
+    };
+
+    /**
+     * The worker's answers for the seats asked for. The owner's own seat takes its pieces
+     * straight into its cache (no relay, no window, no bucket) and tells the worker the news at
+     * once; every other seat's pieces go to the back of its queue.
+     */
+    const takeArea = (
+      r: Run,
+      answers: { seat: PlayerId; pieces: Json[]; s?: number }[] | undefined,
+    ) => {
+      if (!area || !worldDef || !answers) return;
+      for (const answer of answers) {
+        if (answer.seat !== me()) {
+          area.enqueue(answer.seat, answer.s, answer.pieces);
+          continue;
+        }
+        ownAsked = false;
+        const cache = replica.cache as Cache | undefined;
+        if (cache === undefined) continue;
+        let news = false;
+        for (const d of answer.pieces) {
+          try {
+            if (worldDef.cache.apply(cache, d)) news = true;
+          } catch (error) {
+            console.error("realtime: the area cache threw on a piece; it is dropped", error);
+            worldDef.cache.reset(cache);
+            news = true;
+          }
+        }
+        if (news)
+          r.port.post({ t: "areaAck", seat: answer.seat, news: worldDef.cache.news(cache) });
+      }
+    };
+
+    /** The pieces this commit carries, within what is left of the 64,000 bytes after the head. */
+    const planArea = (r: Run, headAndOverhead: number): AreaPlan | null => {
+      const host = me();
+      if (!area || host === null) return null;
+      const open = new Set(areaSeats(r));
+      return area.plan({
+        host,
+        round: r.round,
+        worldEpoch: r.worldEpoch,
+        order: [...r.seats].filter((id) => id !== host),
+        eligible: (id) => open.has(id),
+        maxBytes: AREA_COMMIT_BYTES - headAndOverhead - 2,
+      });
+    };
+
+    /**
+     * After a save: asks the worker for the seats whose queue is empty (the owner's own seat every
+     * time), and serves one waiting full game of a `world` game (at most one per save tick).
+     */
+    const askArea = (r: Run) => {
+      if (!area || !runValid(r)) return;
+      const open = new Set(areaSeats(r));
+      const asks = area.wants(
+        [...r.seats].filter((id) => id !== me()),
+        (id) => open.has(id),
+      );
+      const own = me();
+      if (own !== null && !ownAsked && replica.cache !== undefined && r.seats.has(own)) {
+        ownAsked = true;
+        asks.push({ seat: own, budget: AREA_COMMIT_ALLOWANCE_BYTES, s: 0 });
+      }
+      if (asks.length > 0) r.port.post({ t: "areaWant", seats: asks });
+      if (fullFor.size > 0 && !fullInflight) {
+        fullInflight = true;
+        r.port.post({ t: "full" });
       }
     };
 
@@ -954,16 +1134,24 @@ export function createRealtimeSession<
           } else {
             fullInflight = false;
             const peers = ctx.room()?.peers ?? [];
-            for (const id of fullFor) {
+            // A `world` game serves at most one guest's full game per save tick; the others wait.
+            let served = false;
+            for (const id of [...fullFor]) {
               if (id === me()) {
                 // The host's own page repairing its copy (a failed `applyEvent`).
                 guestFull(clone(state), true);
+                fullFor.delete(id);
                 continue;
               }
-              if (!peers.some((p) => p.id === id && p.connected)) continue;
+              if (!peers.some((p) => p.id === id && p.connected)) {
+                fullFor.delete(id);
+                continue;
+              }
+              if (worldDef && served) continue;
               if (sendFull(id, state, true, message.bytes)) ready.add(id);
+              fullFor.delete(id);
+              served = true;
             }
-            fullFor.clear();
           }
           return;
         }
@@ -1001,6 +1189,14 @@ export function createRealtimeSession<
         }
         case "save": {
           const state = message.state as Round;
+          // The world has moved on from what the run was built from: a restart must not rebuild it.
+          worldBoot = null;
+          if (area) takeArea(r, message.area);
+          // TODO(2C after 0C): the raw size only plans the area allowance (raw >= packed); the
+          // limits themselves are checked on the packed frame by the net client (`maxBytes`).
+          const bytes = (message.bytes ?? 0) + ctx.commitOverhead();
+          // Area pieces ride as `out`. The pieces are numbered only once sent.
+          const plan = area ? planArea(r, bytes) : null;
           // A fixed owner marks its run's commits: `ready` while visible (the session sends it
           // once per term, from the first commit after the first full game), `away` hidden.
           // The size limit is on the frame as it goes on the wire (after packing), checked by the
@@ -1008,10 +1204,12 @@ export function createRealtimeSession<
           const seqBox: { seq: number | null } = { seq: null };
           const seq = ctx.commit(
             state,
-            undefined,
+            plan && plan.out.length > 0 ? plan.out : undefined,
             ownerInfo() === null ? undefined : inFront() ? "ready" : "away",
             {
-              ...(message.bytes !== undefined && { maxBytes: MAX_SAVE_BYTES }),
+              ...(message.bytes !== undefined && {
+                maxBytes: plan && plan.out.length > 0 ? AREA_COMMIT_BYTES : MAX_SAVE_BYTES,
+              }),
               onWire: (bytes, sent) => {
                 const q = seqBox.seq;
                 if (!sent) {
@@ -1037,6 +1235,8 @@ export function createRealtimeSession<
             },
           );
           seqBox.seq = seq;
+          if (seq !== null) plan?.commit(seq);
+          if (area) askArea(r);
           if (seq !== null) {
             commitTicks.set(seq, state.tick);
             sentSaves.set(seq, state);
@@ -1156,7 +1356,9 @@ export function createRealtimeSession<
       fullAt.set(from, t);
       if (run) {
         fullFor.add(from);
-        if (!fullInflight) {
+        // A `world` game serves a guest's full game at the next save tick (at most one per tick),
+        // so a rejoin storm cannot bury the uplink; the owner's own page is served at once.
+        if (!fullInflight && (!worldDef || from === me())) {
           fullInflight = true;
           run.port.post({ t: "full" });
         }
@@ -1207,6 +1409,13 @@ export function createRealtimeSession<
       } else if (mySeat() === null) return; // waits for the next lobby: nothing gameplay on its handle
       if (stats) keep(stats.fulls, { at: wall(), restore });
       if (restore || replica.game?.round !== state.round) clearHeld();
+      // The area cache belongs to one round: a new round makes a new one (a restore of the same
+      // round keeps it, last seen, until new items replace it).
+      if (worldDef && (replica.cache === undefined || replica.game?.round !== state.round)) {
+        replica.cache = worldDef.cache.create();
+        areaGuest?.forget();
+        ownAsked = false;
+      }
       replica.install(state, restore);
       needFull = false;
       hostChanged = false;
@@ -1284,6 +1493,33 @@ export function createRealtimeSession<
         "reliable",
       );
     }
+
+    // -- area: acknowledgements (host) and pieces (guest) -----------------------------------
+
+    /** Host: a seat's acknowledgement. Only a seat of the run that got its full game counts. */
+    const onAreaAck = (from: PlayerId, d: Record<string, unknown>) => {
+      const r = run;
+      if (!area || !r || !runValid(r) || !r.seats.has(from) || !ready.has(from)) return;
+      area.onAck(from, d, r.round, r.worldEpoch);
+    };
+
+    /** Guest: a piece from the host the relay names, for the round this device has. */
+    const onAreaPiece = (from: PlayerId, d: Record<string, unknown>) => {
+      if (!worldDef || !areaGuest || ctx.isHost() || from !== hostId()) return;
+      if (ctx.status() !== "connected" || !roundPhase()) return;
+      const game = replica.game;
+      const cache = replica.cache as Cache | undefined;
+      if (!game || cache === undefined || mySeat() === null) return;
+      const { r, we, s, q } = d;
+      if (!isInt(r) || !isInt(we) || !isInt(s) || !isInt(q) || q < 1 || r !== game.round) return;
+      areaGuest.piece(
+        { r, we, s, q, d: (d.d ?? null) as Json },
+        relayMessageBytes(from, d as unknown as Json),
+        now(),
+        cache,
+        worldDef.cache,
+      );
+    };
 
     // -- guest: reading the host's store ---------------------------------------------------
 
@@ -1453,6 +1689,18 @@ export function createRealtimeSession<
       const active = connected && mySeat() !== null && playingPhase();
       const owned = !ownerBlocked();
       if (active && replica.game && !needFull && owned) sendControls();
+      if (
+        worldDef &&
+        areaGuest &&
+        connected &&
+        !ctx.isHost() &&
+        hostId() !== null &&
+        replica.cache !== undefined
+      ) {
+        // At most `AREA_ACKS_PER_SECOND` a second; the guest decides when one is due.
+        const ack = areaGuest.take(t, replica.cache as Cache, worldDef.cache);
+        if (ack) ctx.send("host", json(ack), "reliable");
+      }
       actions.pump(
         t,
         active && replica.game !== null && !needFull && roundResult === null && owned,
@@ -1614,6 +1862,9 @@ export function createRealtimeSession<
 
     const resetHostTerm = () => {
       stopRun();
+      // The term ended: pieces on the wire are lost with the link, so every stream starts again.
+      area?.resetAll();
+      ownAsked = false;
       sentSaves.clear();
       confirmed = null;
       ready.clear();
@@ -1637,7 +1888,10 @@ export function createRealtimeSession<
       state: Round,
       opts: { kind: SaveKind; ended: boolean },
       store: Map<string, Json> = kept,
+      worldData?: Json,
     ): RealtimeCapture<State> => {
+      // A `world` capture saves the head plus the data the worker's `toSave` made at the same tick.
+      if (worldDef && worldData === undefined) throw new Error("the worker sent no world save");
       const saved: SaveRun = {
         rng: state.rng,
         tick: state.tick,
@@ -1659,7 +1913,9 @@ export function createRealtimeSession<
             kind: capture.kind,
             ended: capture.ended,
             run: capture.run,
-            state: capture.state,
+            state: worldDef
+              ? ({ head: capture.state, world: worldData } as unknown as State)
+              : capture.state,
             ...(capture.kept && { kept: capture.kept }),
           }),
       };
@@ -1702,7 +1958,7 @@ export function createRealtimeSession<
           } else if (message.t === "captured" && message.id === id) {
             let capture: RealtimeCapture<State> | null = null;
             try {
-              capture = buildCapture(message.state as Round, opts, store);
+              capture = buildCapture(message.state as Round, opts, store, message.save);
             } catch (error) {
               console.error("realtime: the capture could not be built", error);
             }
@@ -1904,25 +2160,55 @@ export function createRealtimeSession<
       invalidate();
     };
 
+    /**
+     * A `world` game found no usable save on a reload: the checkpoint holds only the head, so there
+     * is nothing to play on. Nothing is installed and no head with an empty world is committed; the
+     * owner leaves, which closes the room, and `saveLost` tells the shell why. The stored row, if
+     * any, is left as it is.
+     */
+    const worldSaveLost = (why: "missing" | "invalid") => {
+      saveLost = why;
+      restoreState = "idle";
+      hold = null;
+      armKeep();
+      invalidate();
+      ctx.leaveRoom();
+    };
+
     /** Install, steps 1 to 6, in one synchronous call. Throws before it commits anything. */
     const install = (outcome: RestoreOutcome, mine: NonNullable<typeof hold>, play: Round) => {
-      if (outcome.status !== "save") return installFromCheckpoint();
+      if (outcome.status !== "save") {
+        return worldDef ? worldSaveLost(outcome.status) : installFromCheckpoint();
+      }
       const loaded = loadSave(saveGame as SaveGame<State>, outcome.envelope);
-      if (!loaded.ok) return installFromCheckpoint();
+      if (!loaded.ok) return worldDef ? worldSaveLost("invalid") : installFromCheckpoint();
       const { envelope } = loaded;
       let game = loaded.state;
+      let loadedWorld: Json | null = null;
       let refused: PlayerId[] = [];
-      const rejoin = definition.saves?.rejoin;
-      if (rejoin) {
-        const joined = rejoin(loaded.state, play.game, {
-          mode: "recover",
-          gameVersion: envelope.gameVersion,
-          ...(envelope.generatorVersion !== undefined && {
-            generatorVersion: envelope.generatorVersion,
-          }),
-        });
-        game = joined.state;
-        refused = joined.refused;
+      const rejoinContext = {
+        mode: "recover" as const,
+        gameVersion: envelope.gameVersion,
+        ...(envelope.generatorVersion !== undefined && {
+          generatorVersion: envelope.generatorVersion,
+        }),
+      };
+      if (worldDef) {
+        let saved = loaded.state as unknown as WorldSave<State>;
+        if (worldDef.rejoin) {
+          const joined = worldDef.rejoin(saved, play.game, rejoinContext);
+          saved = joined.state;
+          refused = joined.refused;
+        }
+        game = saved.head;
+        loadedWorld = saved.world;
+      } else {
+        const rejoin = definition.saves?.rejoin;
+        if (rejoin) {
+          const joined = rejoin(loaded.state, play.game, rejoinContext);
+          game = joined.state;
+          refused = joined.refused;
+        }
       }
       const R: Round = {
         f: 1,
@@ -1932,6 +2218,8 @@ export function createRealtimeSession<
         seats:
           refused.length > 0 ? play.seats.filter((id) => !refused.includes(id)) : [...play.seats],
         ...(lateJoin && { seatGen: (play.seatGen ?? 0) + (refused.length > 0 ? 1 : 0) }),
+        // A saved world is loaded: the world epoch moves, so every area stream starts again.
+        ...(worldDef && { worldEpoch: (play.worldEpoch ?? 0) + 1 }),
         game,
         batch: play.batch,
         acts: mergeActs(play, envelope.run),
@@ -1962,6 +2250,7 @@ export function createRealtimeSession<
       dropKept();
       for (const [key, value] of Object.entries(envelope.kept ?? {})) kept.set(key, clone(value));
       latest = R;
+      if (worldDef) worldBoot = { round: R.round, seed: 0, save: loadedWorld };
       mine.seq = seq;
       restoreState = "installing";
       armKeep(); // no heartbeat while installing: the commit of `R` just re-armed the watchdog
@@ -2219,11 +2508,14 @@ export function createRealtimeSession<
           ready.delete(id);
           fronts.delete(id);
           fullFor.delete(id);
+          area?.drop(id);
           r?.port.post({ t: "gone", player: id });
         } else if (r) {
-          // Join or rejoin: a new input sequence starts, and the device needs the whole game.
+          // Join or rejoin: a new input sequence starts, and the device needs the whole game. Its
+          // area stream starts again too: the seat is back with a cache of its own.
           ready.delete(id);
           tracks.delete(id);
+          if (r.seats.has(id)) area?.reset(id);
           r.port.post({ t: "connected", player: id, connected: false });
           if (peer.connected) r.port.post({ t: "connected", player: id, connected: true });
           requestFull(id, true);
@@ -2249,6 +2541,12 @@ export function createRealtimeSession<
             return;
           case "ka":
             onKeptAnswer(from, d);
+            return;
+          case "aa":
+            onAreaAck(from, d);
+            return;
+          case "ar":
+            onAreaPiece(from, d);
             return;
           case "pj":
             // The owner's `admit` refused the let-in: shown on the pending screen.
@@ -2293,7 +2591,14 @@ export function createRealtimeSession<
         }
       },
 
+      commitRefused(seq) {
+        // An `error` that names a commit: its `out` reached nobody. Errors without a seq never get here.
+        area?.commitRefused(seq);
+      },
+
       committed(seq) {
+        // A `committed` for a later seq proves an older unconfirmed commit with pieces was refused.
+        area?.committed(seq);
         // The keepalive is timed from each send, not from a confirmation: the relay re-arms on every
         // commit it receives, so a slow link must not stretch the gap. Only a commit made after
         // our last beat (2A's loading heartbeat) is confirmed here, and then it stands in for the
@@ -2496,6 +2801,7 @@ export function createRealtimeSession<
         spectate,
         ...(loadFailed && { loadFailed: true as const }),
         ...(loadFailed && loadMessage !== null && { loadMessage }),
+        ...(saveLost && { saveLost }),
         ...(ownerGap &&
           needFull &&
           seat !== null &&
@@ -2665,5 +2971,6 @@ export function createRealtimeSession<
       return fenceCall();
     },
     stats: () => stats,
+    saveLost: () => saveLost,
   };
 }
