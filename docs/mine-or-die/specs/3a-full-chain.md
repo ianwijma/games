@@ -10,39 +10,39 @@ Already built in 1C: the arm (d207, d209) and the 1x2 splitter (d214). The chest
 
 ## Gate G4: approved (d269 to d272)
 
-| What           | Chosen                                                                          |
-| -------------- | ------------------------------------------------------------------------------- |
-| Smelter        | Brick kiln                                                                      |
-| Crafter tiers  | One body, 1, 2 or 3 gantries for tier I, II, III                                |
-| Machine panel  | Machine above the player's items                                                |
-| Recipe list    | Rows                                                                            |
+| What           | Chosen                                                                        |
+| -------------- | ----------------------------------------------------------------------------- |
+| Smelter        | Brick kiln                                                                    |
+| Crafter tiers  | One body, 1, 2 or 3 gantries for tier I, II, III                              |
+| Machine panel  | Machine above the player's items                                              |
+| Recipe list    | Rows                                                                          |
 | Machine output | Only by arm or by hand: no chute, no output caret, no "No valid output" label |
 
 ## Buildings
 
-| Kind         | Size  | Inputs | Fuel | Speed | Makes   | Cost, by hand                       | Hand time |
-| ------------ | ----- | ------ | ---- | ----- | ------- | ----------------------------------- | --------- |
-| `smelter`    | 2 x 2 | 1      | yes  | 1     | smelter | 10 brick (d76)                      | 2 s       |
-| `crafter-1`  | 3 x 3 | 1      | no   | 0.5   | crafter | 10 brick + 5 gear + 5 wire (d76)    | 2 s       |
-| `crafter-2`  | 3 x 3 | 2      | no   | 0.75  | crafter | 1 `crafter-1` + 5 motor + 10 brick  | 2 s       |
-| `crafter-3`  | 3 x 3 | 3      | no   | 1.25  | crafter | 1 `crafter-2` + 2 machine-kit       | 2 s       |
+| Kind        | Size  | Inputs | Fuel | Speed | Makes   | Cost, by hand                      | Hand time |
+| ----------- | ----- | ------ | ---- | ----- | ------- | ---------------------------------- | --------- |
+| `smelter`   | 2 x 2 | 1      | yes  | 1     | smelter | 10 brick (d76)                     | 2 s       |
+| `crafter-1` | 3 x 3 | 1      | no   | 0.5   | crafter | 10 brick + 5 gear + 5 wire (d76)   | 2 s       |
+| `crafter-2` | 3 x 3 | 2      | no   | 0.75  | crafter | 1 `crafter-1` + 5 motor + 10 brick | 2 s       |
+| `crafter-3` | 3 x 3 | 3      | no   | 1.25  | crafter | 1 `crafter-2` + 2 machine-kit      | 2 s       |
 
 All have one output slot, block walking (d159), and are carried as items of their own name (d134). Names shown: Smelter, Crafter I, Crafter II, Crafter III. They may stand on ore (like a chest).
 
 ## Recipes
 
-| Recipe         | In                          | Out | Time (s) | Machine | By hand       |
-| -------------- | --------------------------- | --- | -------- | ------- | ------------- |
-| `iron-plate`   | 1 iron-ore                  | 1   | 3.2      | smelter | plus 1 coal   |
-| `copper-plate` | 1 copper-ore                | 1   | 3.2      | smelter | plus 1 coal   |
-| `brick`        | 2 stone                     | 1   | 3.2      | smelter | plus 1 coal   |
-| `plank`        | 1 wood                      | 2   | 0.5      | crafter | same          |
-| `gear`         | 1 iron-plate                | 1   | 0.5      | crafter | same          |
-| `wire`         | 1 copper-plate              | 2   | 0.5      | crafter | same          |
-| `crate`        | 1 plank + 1 iron-plate      | 1   | 0.5      | crafter | same          |
-| `motor`        | 1 gear + 2 wire             | 1   | 2        | crafter | same          |
-| `machine-kit`  | 1 crate + 1 motor + 1 brick | 1   | 10       | crafter | same          |
-| buildings      | their costs                 | 1   | as today | no      | hand only     |
+| Recipe         | In                          | Out | Time (s) | Machine | By hand     |
+| -------------- | --------------------------- | --- | -------- | ------- | ----------- |
+| `iron-plate`   | 1 iron-ore                  | 1   | 3.2      | smelter | plus 1 coal |
+| `copper-plate` | 1 copper-ore                | 1   | 3.2      | smelter | plus 1 coal |
+| `brick`        | 2 stone                     | 1   | 3.2      | smelter | plus 1 coal |
+| `plank`        | 1 wood                      | 2   | 0.5      | crafter | same        |
+| `gear`         | 1 iron-plate                | 1   | 0.5      | crafter | same        |
+| `wire`         | 1 copper-plate              | 2   | 0.5      | crafter | same        |
+| `crate`        | 1 plank + 1 iron-plate      | 1   | 0.5      | crafter | same        |
+| `motor`        | 1 gear + 2 wire             | 1   | 2        | crafter | same        |
+| `machine-kit`  | 1 crate + 1 motor + 1 brick | 1   | 10       | crafter | same        |
+| buildings      | their costs                 | 1   | as today | no      | hand only   |
 
 A machine lists the recipes it makes (`smelter` or `crafter`) whose inputs fit its input slots. Gear stays 1 plate and the arm keeps its 1C cost. New pit values: copper-plate 400, brick 300, wire 1000, crate 1200, motor 4000, machine-kit 12000. The new buildings have none.
 
@@ -79,11 +79,11 @@ Counts are enough, because a slot can only hold what the recipe says and a recip
 
 `accepts(b, rec, slot, item)` returns the room for that item (0: refused). One function for hand and arm. Slot numbers: 0, 1, 2 inputs, 3 fuel, 4 output.
 
-| Slot  | Takes                                        |
-| ----- | -------------------------------------------- |
-| Input | the chosen recipe's input at that index      |
-| Fuel  | coal, also with no recipe chosen             |
-| Out   | nothing; it can only be taken from           |
+| Slot  | Takes                                   |
+| ----- | --------------------------------------- |
+| Input | the chosen recipe's input at that index |
+| Fuel  | coal, also with no recipe chosen        |
+| Out   | nothing; it can only be taken from      |
 
 ### Cycle (`stepMachine`), once per factory tick
 
@@ -109,14 +109,14 @@ Coal burns only while a craft runs. Order in `stepFactory`: mines, machines, arm
 
 Every action checks day phase and reach first: the nearest tile of the machine is within `buildReachTiles`.
 
-| Action                                       | Does                                                                                                                                   |
-| -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `machinePut {x, y, from, item, slot}`        | Moves `min(stack, room)` from inventory slot `from`. `item` must be what is there. Moving nothing is a refusal.                         |
-| `machineTake {x, y, slot}`                   | Moves what fits of that slot (inputs, fuel or output) into the inventory. Moving nothing is a refusal.                                  |
-| `machineRecipe {x, y, recipe}`               | All or nothing. The input slots, the output slot and the inputs of the running craft go to the changer, or it is refused. `f` and `b` stay. Picking the recipe it already has changes nothing. |
-| `openMachine {x, y, id}`, `closeInv`         | Opens and closes the slot stream (Sync). `id` is the building the page tapped; another building on that tile is refused.              |
-| `remove`                                     | As today, with all slots, the fuel and the inputs of the running craft, or refused. The burning buffer `b` is lost.                      |
-| `grab`                                       | The slots and the fuel as far as they fit. The running craft goes on.                                                                    |
+| Action                                | Does                                                                                                                                                                                           |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `machinePut {x, y, from, item, slot}` | Moves `min(stack, room)` from inventory slot `from`. `item` must be what is there. Moving nothing is a refusal.                                                                                |
+| `machineTake {x, y, slot}`            | Moves what fits of that slot (inputs, fuel or output) into the inventory. Moving nothing is a refusal.                                                                                         |
+| `machineRecipe {x, y, recipe}`        | All or nothing. The input slots, the output slot and the inputs of the running craft go to the changer, or it is refused. `f` and `b` stay. Picking the recipe it already has changes nothing. |
+| `openMachine {x, y, id}`, `closeInv`  | Opens and closes the slot stream (Sync). `id` is the building the page tapped; another building on that tile is refused.                                                                       |
+| `remove`                              | As today, with all slots, the fuel and the inputs of the running craft, or refused. The burning buffer `b` is lost.                                                                            |
+| `grab`                                | The slots and the fuel as far as they fit. The running craft goes on.                                                                                                                          |
 
 `Holds` gets a second list, `running`, for the inputs of the craft in progress. Only `remove` reads it; `grab` never does, or the items would be there twice.
 
@@ -140,7 +140,7 @@ Nothing about a machine is in the head or the snapshot.
 
 - **Chunk sections** (new, next to `mn`): `mc[idx] = [recipe index | -1, status]`, `am[idx] = [item index | -1, mode]` with mode 0 idle, 1 moving, 2 holding, and `cf[idx] = 1` for a full chest. `am`, `cf` and the damping below are built in 2C, not here; its final format wins over this text. This slice adds `mc` in the same way.
 - A picture change must not make a diff every swing or craft. The busy picture (an arm moving, a machine working, a chest full) shows at once. It is left only when no encode has seen it for `pictureHoldTicks` (120, 4 s, in world ticks). An arm's item is held the same way: it changes when the shown item was not carried for that long. The last-seen ticks live with the owner's chunk record; a chunk encoded for the first time shows what is there.
-- A page plays a moving arm's swing in a loop on `armClock` (`client/clock.ts`), offset by tile, and a holding arm waiting at the front with its item. Arm and machine loops stand still outside a running day. The belts are 2C's and are not touched.
+- A page plays a moving arm's swing in a loop on `armClock` (`client/clock.ts`), offset by tile, and a holding arm waiting at the front with its item. Belts, arms and machines share one rate (`factoryRate`): all hold their pose at a day's end and while a loaded world waits for "Go on", and run on from there.
 - **An opened machine** is an area piece to the opener only: `{k: "mc", id, x, y, s: {r, in, f, b, out, t, st} | null}`, on change, at most every `invMinTicks`. A seat has one thing open: a player's inventory or a machine; opening one replaces the other. It closes (`s: null`) out of reach or when that building id is gone.
 - The page keeps the id it wants (`wantMachine`, like `wantReport`) and ignores a piece for any other, so one still on its way after Close opens nothing. When the area resets (`cache.resets`: a new owner run, a rejoin) it sends `openMachine` again, or `openInv` for another player's items it has open. `areaReset` on the owner clears what was last sent.
 - A slot's contents reach nobody but the opener.
@@ -187,16 +187,16 @@ Easy to forget, and silent when forgotten:
 
 ## Tuning (`src/tuning.ts`)
 
-| Name                    | Value             | Basis                                                       |
-| ----------------------- | ----------------- | ----------------------------------------------------------- |
-| `smelterSpeed`          | 1                 | Stone furnace speed 1                                       |
-| `smelterSecondsPerCoal` | 44.4              | 4 MJ of coal at 90 kW, about 13.9 plates per coal           |
-| `crafterSpeed`          | 0.5 / 0.75 / 1.25 | Assembling machine 1 / 2 / 3                                |
-| `armFillFactor`         | 2                 | Ours                                                        |
-| `armFuelMax`            | 5                 | Ours                                                        |
-| `pictureHoldTicks`      | 120               | Ours: longer than one smelter craft (96)                    |
-| `randomBand`            | 800 to 1200       | Ours, thousandths                                           |
-| `demandNights`          | 3                 | d129 ("3 to 4 nights")                                      |
+| Name                    | Value             | Basis                                             |
+| ----------------------- | ----------------- | ------------------------------------------------- |
+| `smelterSpeed`          | 1                 | Stone furnace speed 1                             |
+| `smelterSecondsPerCoal` | 44.4              | 4 MJ of coal at 90 kW, about 13.9 plates per coal |
+| `crafterSpeed`          | 0.5 / 0.75 / 1.25 | Assembling machine 1 / 2 / 3                      |
+| `armFillFactor`         | 2                 | Ours                                              |
+| `armFuelMax`            | 5                 | Ours                                              |
+| `pictureHoldTicks`      | 120               | Ours: longer than one smelter craft (96)          |
+| `randomBand`            | 800 to 1200       | Ours, thousandths                                 |
+| `demandNights`          | 3                 | d129 ("3 to 4 nights")                            |
 
 ## Tests
 

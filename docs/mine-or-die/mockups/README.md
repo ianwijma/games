@@ -37,13 +37,13 @@ Weak spots fixed here: mountains (faceted peaks in three heights), trees (pines 
 
 Approved by the owner (decisions 269 to 272). Only the chosen option is in each image. The drawing code is in `games/mine-or-die/src/art/machines.ts` and `machineicons.ts`.
 
-| File                     | What                                                                                          |
-| ------------------------ | --------------------------------------------------------------------------------------------- |
-| `g4-smelter.webp`        | The brick kiln, idle and burning, in four rotations, and in the game at zoom 0.7.             |
-| `g4-crafters.webp`       | Crafter tiers I, II and III: one body with 1, 2 or 3 gantries, in four rotations.             |
-| `g4-machine-panel.webp`  | The machine panel: the machine's slots above the player's items. Crafter III and a smelter.   |
-| `g4-pick-recipe.webp`    | The recipe list: one row per recipe with inputs, output and time.                             |
-| `g4-icons.webp`          | The new item icons: copper plate, brick, wire, crate, motor, machine kit.                     |
+| File                    | What                                                                                        |
+| ----------------------- | ------------------------------------------------------------------------------------------- |
+| `g4-smelter.webp`       | The brick kiln, idle and burning, in four rotations, and in the game at zoom 0.7.           |
+| `g4-crafters.webp`      | Crafter tiers I, II and III: one body with 1, 2 or 3 gantries, in four rotations.           |
+| `g4-machine-panel.webp` | The machine panel: the machine's slots above the player's items. Crafter III and a smelter. |
+| `g4-pick-recipe.webp`   | The recipe list: one row per recipe with inputs, output and time.                           |
+| `g4-icons.webp`         | The new item icons: copper plate, brick, wire, crate, motor, machine kit.                   |
 
 Items leave a smelter or crafter only by arm or by hand (decision 273): the art has no output chute.
 
