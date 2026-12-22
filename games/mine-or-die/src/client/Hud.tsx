@@ -556,6 +556,20 @@ export function OptionsMenu({
   const ref = useRef<HTMLDivElement>(null);
   const [picking, setPicking] = useState(false);
   useSheetGuard(ref);
+  // The hold that opened this menu ends in a `click` over the scrim (or a button), which closed the
+  // menu at once or pressed a button. Only a press that started here, after the menu opened, counts;
+  // a click with no pointer behind it (`detail` 0: the keyboard, assistive tech) always counts.
+  const pressed = useRef(false);
+  const press = (): void => {
+    pressed.current = true;
+  };
+  const only =
+    (act: () => void) =>
+    (e: { detail: number }): void => {
+      const mine = pressed.current || e.detail === 0;
+      pressed.current = false;
+      if (mine) act();
+    };
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
       if (e.code === "Escape") onClose();
@@ -575,12 +589,14 @@ export function OptionsMenu({
         data-control
         tabIndex={-1}
         aria-label="Close"
-        onClick={onClose}
+        onPointerDown={press}
+        onClick={only(onClose)}
       />
       <div
         ref={ref}
         className="mod-opts"
         data-control
+        onPointerDownCapture={press}
         role="menu"
         aria-label={`${kind} options`}
         style={{ left, top, width: OPTIONS_W, maxHeight: `calc(100% - ${top + 8}px)` }}
@@ -591,7 +607,7 @@ export function OptionsMenu({
             role="menuitem"
             className="mod-opts-btn"
             data-control
-            onClick={onGrab}
+            onClick={only(onGrab)}
           >
             Grab all items
           </button>
@@ -604,7 +620,7 @@ export function OptionsMenu({
             data-control
             disabled={!several}
             aria-expanded={several ? picking : undefined}
-            onClick={() => setPicking((p) => !p)}
+            onClick={only(() => setPicking((p) => !p))}
           >
             <span>Mine: {ITEM_NAMES[ore.current]}</span>
             {several && <span aria-hidden="true">{picking ? "▾" : "▸"}</span>}
@@ -619,7 +635,7 @@ export function OptionsMenu({
                 className="mod-opts-ore"
                 data-control
                 aria-pressed={o.item === ore.current}
-                onClick={() => onOre(o.item)}
+                onClick={only(() => onOre(o.item))}
               >
                 <ItemIcon item={o.item} />
                 <span className="mod-ore-name">{ITEM_NAMES[o.item]}</span>
@@ -634,7 +650,7 @@ export function OptionsMenu({
           className="mod-opts-btn"
           data-danger
           data-control
-          onClick={onRemove}
+          onClick={only(onRemove)}
         >
           Remove
         </button>

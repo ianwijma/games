@@ -2306,6 +2306,38 @@ describe("Board: selling and removing (1B)", () => {
     expect(host.querySelector(".mod-opts")).toBeNull();
   });
 
+  it("the click of the finger that held the building closes nothing and presses nothing; the next tap outside closes it", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const rig = createRig(1);
+    const tile = belt(rig);
+    const m = mount(1, { rig });
+    /** The click a touch leaves when it lifts (`detail` 1), as the browser sends it over what is there. */
+    const lift = (el: Element) =>
+      act(() => {
+        el.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
+      });
+    holdOn(rig, tile);
+    const scrim = $(".mod-opts-scrim");
+    lift(scrim);
+    expect(host.querySelector(".mod-opts")).not.toBeNull();
+    // It does not press a button under the finger either.
+    lift(option("Remove"));
+    expect(host.querySelector(".mod-opts")).not.toBeNull();
+    expect(m.act).not.toHaveBeenCalled();
+    // A following tap outside, down then up then click, closes it.
+    pointer(scrim, "pointerdown", 8, 5, 5);
+    pointer(scrim, "pointerup", 8, 5, 5);
+    lift(scrim);
+    expect(host.querySelector(".mod-opts")).toBeNull();
+    // A press that started on a button does press it.
+    holdOn(rig, tile);
+    pointer(option("Remove"), "pointerdown", 9, 100, 100);
+    pointer(option("Remove"), "pointerup", 9, 100, 100);
+    lift(option("Remove"));
+    expect(m.act).toHaveBeenCalledWith({ type: "remove", x: tile.x, y: tile.y });
+    expect(host.querySelector(".mod-opts")).toBeNull();
+  });
+
   it("Grab all items sends a grab, for a belt, a mine and a chest alike", () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const rig = createRig(1);
