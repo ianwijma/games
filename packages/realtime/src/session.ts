@@ -2415,6 +2415,9 @@ export function createRealtimeSession<
       void requestCapture(r, { pause: false, kind, ended: false }, false).then((result) => {
         if (!result || sameTickAsLast(result)) return;
         noteCapture(result);
+        // The run ended while the worker answered (the page went, a new run replaced it): this
+        // is its last state, and the teardown capture of the same tick is dropped as the same.
+        if (run !== r) result.teardown = true;
         options.onCapture?.(stamped(result, stamp) as RealtimeCapture<State>);
       });
     };
@@ -2446,6 +2449,7 @@ export function createRealtimeSession<
         try {
           if (!result || sameTickAsLast(result)) return;
           noteCapture(result);
+          result.teardown = true; // the run ended with it: its last state
           options.onCapture?.(stamped(result, stamp) as RealtimeCapture<State>);
         } finally {
           teardownOut--;

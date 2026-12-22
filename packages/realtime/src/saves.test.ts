@@ -302,6 +302,21 @@ describe("teardown capture", () => {
     expect(captures).toHaveLength(1); // nothing more for a link that came back
   });
 
+  it("a teardown capture says so (`teardown: true`): the run ended with it", async () => {
+    const { captures, page } = withCaptures();
+    const t = await makeTable(page);
+    await t.start();
+    await t.ticks(50);
+    await t.disconnect(0);
+    await t.advance(50);
+    expect(captures[0]?.teardown).toBe(true);
+    // A capture asked by the page is no teardown.
+    await t.reconnect(0);
+    await t.ticks(10);
+    const asked = t.sessions[0]?.capture({ pause: false }) as Promise<RealtimeCapture | null>;
+    expect((await t.run(asked))?.teardown).toBeUndefined();
+  });
+
   it("run binding: the stamp is read at the trigger, not when the worker answers", async () => {
     const captures: RealtimeCapture[] = [];
     let binding = { worldId: "w-1", runId: 1 };

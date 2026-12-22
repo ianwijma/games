@@ -182,6 +182,12 @@ export interface RealtimeCapture<State = unknown> {
    */
   stamp?: CaptureStamp | null;
   /**
+   * The run ended with this capture (the teardown capture of a closing page or a lost link of a
+   * game without `world`): it is the run's last state. Absent on every capture whose worker lives
+   * on (`capture()`, a `world` page's link-loss save, a new world's first save).
+   */
+  teardown?: true;
+  /**
    * The envelope to store: `data` from the definition's `toSave`, `meta` from its `meta`,
    * `gameVersion` from the build. Throws what the hooks throw (a Failed capture).
    */

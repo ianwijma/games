@@ -449,6 +449,35 @@ describe("Leave and Back to lobby (Final capture)", () => {
     expect((await rowOf(store))?.kind).toBe("leave");
   });
 
+  test("a save handed in by the session whose worker lives on (a world's first or link-loss save) is no teardown: Leave still shows the sheet", async () => {
+    const { controller, session } = await setup();
+    for (const kind of ["background", "linkLost"] as const) {
+      const capture = (await session.capture({ kind, pause: false })) as RealtimeCapture;
+      capture.stamp = controller.stamp();
+      controller.onTeardown(capture);
+    }
+    await untilIdle(controller);
+    session.running = false; // the worker does not answer the Leave's capture
+    const proceed = vi.fn(async () => {});
+    void controller.finalize(leaveOptions(proceed));
+    await untilError(controller);
+    expect(controller.getState().error?.phase).toBe("leave");
+    expect(proceed).not.toHaveBeenCalled();
+  });
+
+  test("after the run's real teardown capture, Leave goes on with it", async () => {
+    const { controller, session, store } = await setup();
+    const capture = (await session.capture({ kind: "linkLost", pause: false })) as RealtimeCapture;
+    capture.stamp = controller.stamp();
+    capture.teardown = true;
+    controller.onTeardown(capture);
+    session.running = false;
+    const proceed = vi.fn(async () => {});
+    expect(await controller.finalize(leaveOptions(proceed))).toBe("done");
+    expect(proceed).toHaveBeenCalledTimes(1);
+    expect((await rowOf(store))?.kind).toBe("linkLost");
+  });
+
   test("the final capture times out: Leave without saving still leaves; Export offers the stored row", async () => {
     const { controller, session } = await setup();
     await controller.saveDayEnd();

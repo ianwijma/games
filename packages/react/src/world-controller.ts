@@ -957,7 +957,11 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
     }
     // Final: a capture after an ended one is dropped, so a Leave or a closing page keeps it.
     if (endedKnown && !capture.ended) return landing?.();
-    if (capture.stamp && capture.stamp.runId === bound.runId) tornDownRun = bound.runId;
+    // Only a capture the session marks as the run's end: a world's first save and its link-loss
+    // save come through here too, and their worker lives on.
+    if (capture.teardown === true && capture.stamp && capture.stamp.runId === bound.runId) {
+      tornDownRun = bound.runId;
+    }
     void submit(capture, capture.stamp).finally(() => landing?.());
   }
 

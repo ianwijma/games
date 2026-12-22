@@ -802,6 +802,24 @@ describe("world lifetime: disk captures (2B) and the fence", () => {
     expect(loss[0]?.stamp).toEqual({ worldId: "w-1", runId: 1 });
   });
 
+  it("the world's first save and its link-loss save are no teardown: the worker lives on", async () => {
+    const fx = fixture();
+    const saved: RealtimeCapture<Head>[] = [];
+    const t = await startWorldTable(fx, 3, savedWith(saved));
+    await t.advance(800);
+    await t.disconnect(0);
+    await t.advance(500);
+    expect(saved.map((c) => c.kind)).toEqual(["background", "linkLost"]);
+    expect(saved.map((c) => c.teardown)).toEqual([undefined, undefined]);
+    // The page goes: its run really ends, and that capture says so.
+    await t.reconnect(0);
+    await t.advance(500);
+    t.sessions[0]?.destroy();
+    await t.advance(500);
+    // (Its link closes first: the link-loss save of that tick is the one handed over.)
+    expect(saved.slice(2).map((c) => c.teardown)).toEqual([true]);
+  });
+
   it("a final Leave while held drains the capture before the worker ends", async () => {
     const fx = fixture();
     const saved: RealtimeCapture<Head>[] = [];
