@@ -3,9 +3,9 @@ import { GameError } from "@games/game";
 import { describe, expect, it } from "vitest";
 import { footprint } from "./factory";
 import { countItem } from "./inventory";
-import type { BuildingKind } from "./types";
 import { M } from "./messages";
 import { createRig, type Rig } from "./testing";
+import type { BuildingKind } from "./types";
 import { buildingAt, isBlocked } from "./world";
 import { invOf } from "./worldstate";
 

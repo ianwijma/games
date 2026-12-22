@@ -124,7 +124,9 @@ describe("the config", () => {
   });
 
   it("a world is not made from a config with a bad mode", () => {
-    expect(() => game.world?.create({ config: { priceMode: "x" } as never, seed: 1, save: null })).toThrow();
+    expect(() =>
+      game.world?.create({ config: { priceMode: "x" } as never, seed: 1, save: null }),
+    ).toThrow();
   });
 });
 

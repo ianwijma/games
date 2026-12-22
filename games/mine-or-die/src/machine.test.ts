@@ -131,29 +131,32 @@ const CASES: Case[] = [
 ];
 
 describe("every recipe in every machine that makes it", () => {
-  it.each(CASES)("%s makes %s in %i ticks, then the next on the tick after", (kind, recipe, inputs, out, outN, ticks) => {
-    const rig = withMachine(kind, recipe);
-    // Three crafts' worth in the slots (and a coal for a smelter: one lasts 1332 ticks, 3 x 96 = 288).
-    inputs.forEach(([item, n], slot) => putIn(rig, slot, item, 3 * n));
-    if (KINDS[kind].works?.fuel) putIn(rig, 3, "coal", 1);
-    rig.run(ticks - 1);
-    expect(m(rig).out).toBe(0);
-    expect(m(rig).w).toBe(1);
-    rig.run(1);
-    expect(m(rig).out).toBe(outN);
-    expect(m(rig).w).toBeUndefined();
-    expect(m(rig).t).toBe(0);
-    // The second craft starts on the next tick: it is done `ticks` later, not before.
-    rig.run(ticks - 1);
-    expect(m(rig).out).toBe(outN);
-    rig.run(1);
-    expect(m(rig).out).toBe(2 * outN);
-    rig.run(ticks);
-    expect(m(rig).out).toBe(3 * outN);
-    expect(m(rig).in).toEqual(inputs.map(() => 0));
-    expect(machineStatus({ kind }, m(rig))).toBe("idle");
-    expect(out).toBe(must(recipesFor(kind).find((r) => r.id === recipe)).output.item);
-  });
+  it.each(CASES)(
+    "%s makes %s in %i ticks, then the next on the tick after",
+    (kind, recipe, inputs, out, outN, ticks) => {
+      const rig = withMachine(kind, recipe);
+      // Three crafts' worth in the slots (and a coal for a smelter: one lasts 1332 ticks, 3 x 96 = 288).
+      for (const [slot, [item, n]] of inputs.entries()) putIn(rig, slot, item, 3 * n);
+      if (KINDS[kind].works?.fuel) putIn(rig, 3, "coal", 1);
+      rig.run(ticks - 1);
+      expect(m(rig).out).toBe(0);
+      expect(m(rig).w).toBe(1);
+      rig.run(1);
+      expect(m(rig).out).toBe(outN);
+      expect(m(rig).w).toBeUndefined();
+      expect(m(rig).t).toBe(0);
+      // The second craft starts on the next tick: it is done `ticks` later, not before.
+      rig.run(ticks - 1);
+      expect(m(rig).out).toBe(outN);
+      rig.run(1);
+      expect(m(rig).out).toBe(2 * outN);
+      rig.run(ticks);
+      expect(m(rig).out).toBe(3 * outN);
+      expect(m(rig).in).toEqual(inputs.map(() => 0));
+      expect(machineStatus({ kind }, m(rig))).toBe("idle");
+      expect(out).toBe(must(recipesFor(kind).find((r) => r.id === recipe)).output.item);
+    },
+  );
 });
 
 describe("which machine lists which recipe", () => {

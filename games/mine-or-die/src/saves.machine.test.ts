@@ -71,7 +71,8 @@ describe("a save in the middle of everything gives the same run as no save", () 
     expect(json(captureOf(copy).world)).toEqual(json(captureOf(control).world));
     expect(copy.head.dayTick).toBe(control.head.dayTick);
     // 2500 ticks: both made gears, and the same number
-    const gears = (rig: Rig): number => rig.chestAt(79, 60)?.reduce((n, s) => n + (s?.n ?? 0), 0) ?? 0;
+    const gears = (rig: Rig): number =>
+      rig.chestAt(79, 60)?.reduce((n, s) => n + (s?.n ?? 0), 0) ?? 0;
     expect(gears(control)).toBeGreaterThan(0);
     expect(gears(copy)).toBe(gears(control));
     // into the next day: the market moves the same way
