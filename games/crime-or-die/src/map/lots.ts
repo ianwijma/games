@@ -1,5 +1,6 @@
 /** Step 6: blocks become lots, and every lot gets one building that lies fully inside it. */
-import { band, Extras } from "./extras";
+import { DESIGNS, type Design, LANDMARK, pickDesign } from "./designs";
+import { band, Extras, type Point } from "./extras";
 import { cityRadiusAt, type Plan } from "./islands";
 import { atan2, clamp, Rng } from "./num";
 import { layPark, parkRules } from "./parks";
@@ -17,7 +18,19 @@ import {
   tightBox,
 } from "./poly";
 import { numberOf, PARKS, type Settings, ZONES } from "./settings";
-import { type Built, PARK, PATH, ROAD, SPOT } from "./types";
+import { dressShore } from "./shore";
+import {
+  type Bridge,
+  BUILDING,
+  BUILDING_STRIDE,
+  type Built,
+  type Coast,
+  PARK,
+  PATH,
+  ROAD,
+  SPOT,
+} from "./types";
+import { dressAlley, dressYard, useLot, Yard } from "./yards";
 
 /** One polygon out of a set. */
 export function polyAt(set: PolySet, i: number): Poly {
@@ -65,6 +78,9 @@ function rulesFor(settings: Settings, zone: number): ZoneRules {
 
 export const pavementOf = (tag: number, pavement: number): number =>
   tag === ROAD.highway ? 0 : tag === ROAD.boulevard ? pavement * 1.6 : pavement;
+
+/** How much lies about in the alleys of each zone, in the order of `ZONES`. */
+const DIRTY = [1, 0.9, 0.3, 1.2, 0.25, 0.8, 0.5, 0.2, 0];
 
 interface Room {
   /** Left and right end, the front line and the depth, in the lot's own directions. */
@@ -130,6 +146,8 @@ function roomIn(lot: Poly, ux: number, uy: number, garden: number, size: number)
 export function buildLots(
   settings: Settings,
   plan: Plan,
+  coast: Coast,
+  bridges: Bridge[],
   blocks: PolySet,
   seed: number,
   pavement: number,
@@ -151,6 +169,15 @@ export function buildLots(
   const parks = parkRules(settings);
   // Parks roll their own dice, so another kind of park changes no building.
   const green = new Rng(seed, 41, plan.index);
+  // And so does everything on the lots.
+  const dress = new Rng(seed, 42, plan.index);
+  const variety = numberOf(settings, "building-variety") / 100;
+  const yardThings = numberOf(settings, "yard-things") / 100;
+  const alleyDirt = numberOf(settings, "alley-rubbish") / 100;
+  const zones: number[] = [];
+  /** The designs of the two buildings before this one. */
+  let last: [number, number] = [-1, -1];
+  dressShore(extras, settings, coast, bridges, new Rng(seed, 43, plan.index));
 
   const addLot = (lot: Poly, zone: number, building: number, park: number, firstPath: number) => {
     lots.push(lot, zone);
@@ -192,13 +219,41 @@ export function buildLots(
     const centre = zone === 0 ? 1 - skyline * clamp(far, 0, 1) : 1;
     const dice = rng.next();
     const top = Math.max(r.floorsMin, r.floorsMax * tall);
-    const floors = Math.max(
-      1,
-      Math.round(r.floorsMin + (top - r.floorsMin) * centre * dice * (0.4 + 0.6 * dice)),
-    );
+    const kind = pickDesign(zone, width, deep, variety, last, rng);
+    last = [kind, last[0]];
+    const design = DESIGNS[kind] as Design;
+    const wanted = r.floorsMin + (top - r.floorsMin) * centre * dice * (0.4 + 0.6 * dice);
+    const floors = clamp(Math.round(wanted * (design.tall ?? 1)), 1, design.most ?? Infinity);
     buildings.push(x, y, ux, uy, width, deep, floors * r.floorHeight, rng.next(), corner);
-    kinds.push(zone);
+    kinds.push(kind);
+    zones.push(zone);
     return true;
+  };
+
+  /** Fills in what stands around the last building, or on a lot without one. */
+  const furnish = (lot: Poly, zone: number, ux: number, uy: number, made: boolean) => {
+    if (dress.next() >= yardThings) return;
+    if (made) {
+      const at = (k: number) => buildings[buildings.length - BUILDING_STRIDE + k] as number;
+      const [x, y] = [at(BUILDING.x), at(BUILDING.y)];
+      const walls = {
+        u: x * ux + y * uy,
+        v: y * ux - x * uy,
+        width: at(BUILDING.width),
+        depth: at(BUILDING.depth),
+      };
+      const design = DESIGNS[kinds[kinds.length - 1] as number] as Design;
+      dressYard(new Yard(extras, lot, ux, uy, walls, dress), zone, design.name);
+      return;
+    }
+    const room = roomIn(lot, ux, uy, 1, area(lot));
+    const free = room && {
+      u: (room.lo + room.hi) / 2,
+      v: room.front + room.deep / 2,
+      width: room.hi - room.lo,
+      depth: room.deep,
+    };
+    useLot(new Yard(extras, lot, ux, uy, null, dress), zone, free);
   };
 
   for (let b = 0; b < blocks.kind.length; b++) {
@@ -244,6 +299,11 @@ export function buildLots(
       if (!open[k]) continue;
       const u = bounds[k] as number;
       extras.path(band(land, box.ux, box.uy, u - alley / 2, u + alley / 2), PATH.alley);
+      const end = (v: number): Point => [u * box.ux - v * box.uy, u * box.uy + v * box.ux];
+      const stop = k === courtAt ? courtHalf : 1;
+      const dirt = alleyDirt * (DIRTY[zone] as number);
+      dressAlley(extras, end(box.v0), end(middleLine - stop), alley / 2, dirt, dress);
+      dressAlley(extras, end(middleLine + stop), end(box.v1), alley / 2, dirt, dress);
       if (k !== courtAt) {
         extras.spot(
           SPOT.lamp,
@@ -257,6 +317,17 @@ export function buildLots(
     for (let row = 1; back && row < rows; row++) {
       const v = box.v0 + (deep * row) / rows;
       extras.path(band(land, -box.uy, box.ux, v - alley / 2, v + alley / 2), PATH.alley);
+      const at = (u: number): Point => [u * box.ux - v * box.uy, u * box.uy + v * box.ux];
+      const dirt = alleyDirt * (DIRTY[zone] as number);
+      // From crossing to crossing, so nothing stands in the way of another alley.
+      const stops = [box.u0, ...bounds.filter((_, k) => open[k]), box.u1];
+      for (let k = 0; k + 1 < stops.length; k++) {
+        const gap = alley / 2 + 1;
+        const a = (stops[k] as number) + (k > 0 ? gap : 0);
+        const b = (stops[k + 1] as number) - (k + 2 < stops.length ? gap : 0);
+        const shift = court ? courtHalf : 0;
+        dressAlley(extras, at(a + shift), at(b - shift), alley / 2, dirt, dress);
+      }
     }
     if (court) {
       const u = bounds[courtAt] as number;
@@ -321,16 +392,23 @@ export function buildLots(
                 box.uy,
                 (k === 0 ? 1 : 0) + (k === columns - 1 ? 2 : 0),
               ));
-        addLot(lot, zone, made ? kinds.length - 1 : -1, PARK.none, extras.pathCount);
+        const from = extras.pathCount;
+        if (site.x.length > 2) {
+          if (flip) furnish(site, zone, -box.ux, -box.uy, made);
+          else furnish(site, zone, box.ux, box.uy, made);
+        }
+        addLot(lot, zone, made ? kinds.length - 1 : -1, PARK.none, from);
       }
     }
   }
+  crown();
   return {
     index: plan.index,
     lots: lots.pack(),
     lotBuilding: Int32Array.from(lotBuilding),
     buildings: Float32Array.from(buildings),
     buildingKind: Uint8Array.from(kinds),
+    buildingZone: Uint8Array.from(zones),
     lotPark: Uint8Array.from(lotPark),
     paths: extras.paths.pack(),
     lotPaths: Uint32Array.from(lotPaths),
@@ -338,4 +416,28 @@ export function buildLots(
     spots: Float32Array.from(extras.spots),
     spotKind: Uint8Array.from(extras.spotKind),
   };
+
+  /** The big downtown building nearest the centre becomes the tower you can find your way by. */
+  function crown() {
+    let best = -1;
+    let bestScore = Infinity;
+    for (let b = 0; b < kinds.length; b++) {
+      if (zones[b] !== 0) continue;
+      const at = (k: number) => buildings[b * BUILDING_STRIDE + k] as number;
+      const narrow = Math.min(at(BUILDING.width), at(BUILDING.depth));
+      if (narrow < 26) continue;
+      const dx = at(BUILDING.x) - plan.x;
+      const dy = at(BUILDING.y) - plan.y;
+      const score = Math.sqrt(dx * dx + dy * dy) - narrow * 6;
+      if (score < bestScore) {
+        best = b;
+        bestScore = score;
+      }
+    }
+    if (best < 0 || variety === 0) return;
+    kinds[best] = LANDMARK;
+    const height = best * BUILDING_STRIDE + BUILDING.height;
+    const highest = numberOf(settings, "downtown-floors-max") * tall * 3.5;
+    buildings[height] = Math.max(highest * 1.1, (buildings[height] as number) * 1.2);
+  }
 }

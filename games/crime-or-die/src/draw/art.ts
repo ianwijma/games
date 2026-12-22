@@ -1,292 +1,543 @@
 /**
- * What things look like. One building per zone for now; replacing a row here changes that building
- * on the whole map. Colours are as seen at dusk; the time of day tints them.
+ * What things look like. Buildings have one row per design (`map/designs.ts` has their shape);
+ * changing a row changes that building on the whole map. Colours are as seen at dusk; the time of
+ * day tints them.
  */
+import { DESIGNS } from "../map/index";
 
 type Rgb = readonly [number, number, number];
-
-/** One box of a building. Sizes are parts of the building's own width, depth and height. */
-export interface Part {
-  /** Left, right, front, back: 0 to 1 over the footprint. */
-  x0: number;
-  x1: number;
-  y0: number;
-  y1: number;
-  /** From and to, as a part of the height. */
-  z0: number;
-  z1: number;
-  /** Extra metres on top of `z1`. */
-  up?: number;
-  /** At most this many metres high. */
-  cap?: number;
-  /** Metres the ridge of a pitched roof stands above the walls. */
-  ridge?: number;
-  /** 0 the zone's wall, 1 plain concrete, 2 dark metal. */
-  skin?: number;
-  /** Shop windows along the street on the ground floor. */
-  shop?: boolean;
-  /** Only when the building is at least this many metres high. */
-  from?: number;
-}
 
 export interface Look {
   wall: Rgb;
   /** Three roofs, picked per building. */
-  roofs: [Rgb, Rgb, Rgb];
+  roofs: readonly [Rgb, Rgb, Rgb];
   trim: Rgb;
-  /** Metres from window to window, and how much of that is glass. 0 = no windows. */
+  /** Metres from window to window, and how much of that is glass. */
   bay: number;
   glass: number;
   /** Metres per floor. */
   floor: number;
   /** How many windows are lit, compared with the rest of the city. */
   lit: number;
-  /** Roof pattern: 0 flat with vents, 1 tiles, 2 ribbed metal, 3 panels. */
-  pattern: number;
-  parts: Part[];
+  /** Roof: 0 vents, 1 tiles, 2 ribbed metal, 3 panels, 4 parking places, 5 roof garden. */
+  roof: number;
 }
 
-const FULL = { x0: 0, x1: 1, y0: 0, y1: 1, z0: 0, z1: 1 };
+const base: Look = {
+  wall: [0.27, 0.13, 0.32],
+  roofs: [
+    [0.33, 0.18, 0.4],
+    [0.22, 0.24, 0.44],
+    [0.45, 0.17, 0.34],
+  ],
+  trim: [0.55, 0.36, 0.6],
+  bay: 3.4,
+  glass: 0.62,
+  floor: 3.5,
+  lit: 1.15,
+  roof: 0,
+};
+const brick: Look = {
+  ...base,
+  wall: [0.4, 0.19, 0.16],
+  roofs: [
+    [0.36, 0.23, 0.2],
+    [0.43, 0.28, 0.18],
+    [0.29, 0.2, 0.22],
+  ],
+  trim: [0.55, 0.36, 0.28],
+  bay: 3,
+  glass: 0.46,
+  lit: 1.1,
+};
+const harbour: Look = {
+  ...base,
+  wall: [0.38, 0.2, 0.17],
+  roofs: [
+    [0.4, 0.24, 0.2],
+    [0.31, 0.22, 0.24],
+    [0.46, 0.3, 0.2],
+  ],
+  trim: [0.62, 0.44, 0.33],
+  bay: 5,
+  glass: 0.4,
+  lit: 0.8,
+  roof: 1,
+};
+const pale: Look = {
+  ...base,
+  wall: [0.4, 0.4, 0.42],
+  roofs: [
+    [0.2, 0.36, 0.38],
+    [0.26, 0.4, 0.36],
+    [0.34, 0.37, 0.45],
+  ],
+  trim: [0.66, 0.68, 0.64],
+  bay: 4.2,
+  glass: 0.66,
+  lit: 1,
+  roof: 3,
+};
+const home: Look = {
+  ...base,
+  wall: [0.46, 0.38, 0.32],
+  roofs: [
+    [0.44, 0.24, 0.2],
+    [0.34, 0.27, 0.27],
+    [0.4, 0.33, 0.24],
+  ],
+  trim: [0.68, 0.58, 0.48],
+  bay: 4,
+  glass: 0.42,
+  lit: 1,
+  roof: 1,
+};
+const works: Look = {
+  ...base,
+  wall: [0.33, 0.33, 0.38],
+  roofs: [
+    [0.36, 0.37, 0.42],
+    [0.42, 0.4, 0.4],
+    [0.3, 0.33, 0.38],
+  ],
+  trim: [0.58, 0.52, 0.4],
+  bay: 9,
+  glass: 0.5,
+  floor: 8,
+  lit: 0.5,
+  roof: 2,
+};
+const seaside: Look = {
+  ...base,
+  wall: [0.44, 0.32, 0.42],
+  roofs: [
+    [0.24, 0.44, 0.5],
+    [0.55, 0.3, 0.44],
+    [0.56, 0.46, 0.28],
+  ],
+  trim: [0.78, 0.62, 0.7],
+  glass: 0.6,
+  lit: 1.3,
+  roof: 3,
+};
+const farm: Look = {
+  ...base,
+  wall: [0.42, 0.18, 0.15],
+  roofs: [
+    [0.36, 0.3, 0.26],
+    [0.4, 0.22, 0.18],
+    [0.33, 0.31, 0.24],
+  ],
+  trim: [0.7, 0.6, 0.5],
+  bay: 6,
+  glass: 0.3,
+  lit: 0.6,
+  roof: 2,
+};
 
-/** In the order of `ZONES`. Parks have none. */
-export const LOOKS: Look[] = [
-  {
-    // Downtown: a shop base with a tower on it.
-    wall: [0.27, 0.13, 0.32],
+const PAINT: Record<string, Look> = {
+  tower: base,
+  "slab-tower": {
+    ...base,
+    wall: [0.15, 0.2, 0.36],
     roofs: [
-      [0.33, 0.18, 0.4],
-      [0.22, 0.24, 0.44],
-      [0.45, 0.17, 0.34],
+      [0.18, 0.24, 0.42],
+      [0.24, 0.3, 0.4],
+      [0.2, 0.2, 0.36],
     ],
-    trim: [0.55, 0.36, 0.6],
-    bay: 3.4,
-    glass: 0.62,
-    floor: 3.5,
-    lit: 1.15,
-    pattern: 0,
-    parts: [
-      { ...FULL, cap: 14, shop: true },
-      { x0: 0.13, x1: 0.87, y0: 0.12, y1: 0.88, z0: 0, z1: 1, from: 20 },
-      { x0: 0.36, x1: 0.64, y0: 0.36, y1: 0.64, z0: 1, z1: 1, up: 5, skin: 1, from: 30 },
-    ],
-  },
-  {
-    // Old waterfront: a long warehouse with a pitched roof.
-    wall: [0.38, 0.2, 0.17],
-    roofs: [
-      [0.4, 0.24, 0.2],
-      [0.31, 0.22, 0.24],
-      [0.46, 0.3, 0.2],
-    ],
-    trim: [0.62, 0.44, 0.33],
-    bay: 5,
-    glass: 0.4,
-    floor: 3.5,
-    lit: 0.8,
-    pattern: 1,
-    parts: [{ ...FULL, ridge: 5, shop: true }],
-  },
-  {
-    // Rich side: pale flats with a set-back top floor.
-    wall: [0.4, 0.4, 0.42],
-    roofs: [
-      [0.2, 0.36, 0.38],
-      [0.26, 0.4, 0.36],
-      [0.34, 0.37, 0.45],
-    ],
-    trim: [0.66, 0.68, 0.64],
-    bay: 4.2,
-    glass: 0.66,
-    floor: 3.5,
-    lit: 1,
-    pattern: 3,
-    parts: [{ ...FULL }, { x0: 0.16, x1: 0.84, y0: 0.2, y1: 0.8, z0: 1, z1: 1, up: 3.5 }],
-  },
-  {
-    // Poor side: a brick block with a water tank.
-    wall: [0.4, 0.19, 0.16],
-    roofs: [
-      [0.36, 0.23, 0.2],
-      [0.43, 0.28, 0.18],
-      [0.29, 0.2, 0.22],
-    ],
-    trim: [0.55, 0.36, 0.28],
-    bay: 3,
-    glass: 0.46,
-    floor: 3.5,
-    lit: 1.1,
-    pattern: 0,
-    parts: [
-      { ...FULL, shop: true },
-      { x0: 0.12, x1: 0.24, y0: 0.6, y1: 0.76, z0: 1, z1: 1, up: 4, skin: 2 },
-    ],
-  },
-  {
-    // Suburbs: a house with a garage.
-    wall: [0.46, 0.38, 0.32],
-    roofs: [
-      [0.44, 0.24, 0.2],
-      [0.34, 0.27, 0.27],
-      [0.4, 0.33, 0.24],
-    ],
-    trim: [0.68, 0.58, 0.48],
-    bay: 4,
-    glass: 0.42,
-    floor: 3.5,
-    lit: 1,
-    pattern: 1,
-    parts: [
-      { x0: 0, x1: 0.68, y0: 0, y1: 1, z0: 0, z1: 1, ridge: 3.6 },
-      { x0: 0.68, x1: 1, y0: 0.16, y1: 0.78, z0: 0, z1: 1, cap: 3.2, ridge: 1.6 },
-    ],
-  },
-  {
-    // Industry: a factory hall with a chimney and a tank.
-    wall: [0.33, 0.33, 0.38],
-    roofs: [
-      [0.36, 0.37, 0.42],
-      [0.42, 0.4, 0.4],
-      [0.3, 0.33, 0.38],
-    ],
-    trim: [0.58, 0.52, 0.4],
-    bay: 9,
-    glass: 0.5,
-    floor: 8,
-    lit: 0.5,
-    pattern: 2,
-    parts: [
-      { x0: 0, x1: 0.78, y0: 0, y1: 1, z0: 0, z1: 1, ridge: 3 },
-      { x0: 0.82, x1: 1, y0: 0.05, y1: 0.4, z0: 0, z1: 0.7, skin: 1 },
-      { x0: 0.86, x1: 0.93, y0: 0.6, y1: 0.68, z0: 0, z1: 1, up: 18, skin: 2 },
-    ],
-  },
-  {
-    // Leisure coast: a bright hotel.
-    wall: [0.44, 0.32, 0.42],
-    roofs: [
-      [0.24, 0.44, 0.5],
-      [0.55, 0.3, 0.44],
-      [0.56, 0.46, 0.28],
-    ],
-    trim: [0.78, 0.62, 0.7],
-    bay: 3.4,
-    glass: 0.6,
-    floor: 3.5,
+    trim: [0.4, 0.52, 0.7],
+    bay: 2.6,
+    glass: 0.8,
     lit: 1.3,
-    pattern: 3,
-    parts: [
-      { ...FULL, shop: true },
-      { x0: 0.4, x1: 0.6, y0: 0.1, y1: 0.4, z0: 1, z1: 1, up: 4, skin: 1 },
-    ],
+    roof: 3,
   },
-  {
-    // Countryside: a barn.
-    wall: [0.42, 0.18, 0.15],
+  "twin-towers": {
+    ...base,
+    wall: [0.33, 0.16, 0.24],
     roofs: [
-      [0.36, 0.3, 0.26],
-      [0.4, 0.22, 0.18],
-      [0.33, 0.31, 0.24],
+      [0.42, 0.2, 0.3],
+      [0.36, 0.17, 0.24],
+      [0.3, 0.2, 0.34],
     ],
-    trim: [0.7, 0.6, 0.5],
-    bay: 6,
-    glass: 0.3,
-    floor: 3.5,
-    lit: 0.6,
-    pattern: 2,
-    parts: [
-      { x0: 0, x1: 0.62, y0: 0, y1: 1, z0: 0, z1: 1, ridge: 5 },
-      { x0: 0.7, x1: 1, y0: 0.1, y1: 0.6, z0: 0, z1: 0.8, ridge: 3 },
+    trim: [0.72, 0.42, 0.46],
+    bay: 3,
+    glass: 0.55,
+  },
+  "stepped-tower": {
+    ...base,
+    wall: [0.4, 0.29, 0.26],
+    roofs: [
+      [0.42, 0.32, 0.3],
+      [0.36, 0.27, 0.3],
+      [0.46, 0.35, 0.27],
+    ],
+    trim: [0.8, 0.62, 0.42],
+    bay: 2.8,
+    glass: 0.42,
+  },
+  "office-court": {
+    ...base,
+    wall: [0.23, 0.28, 0.33],
+    roofs: [
+      [0.24, 0.32, 0.36],
+      [0.29, 0.29, 0.38],
+      [0.2, 0.3, 0.3],
+    ],
+    trim: [0.5, 0.64, 0.66],
+    glass: 0.74,
+    lit: 0.8,
+    roof: 5,
+  },
+  "parking-garage": {
+    ...base,
+    wall: [0.34, 0.31, 0.36],
+    roofs: [
+      [0.27, 0.25, 0.32],
+      [0.3, 0.28, 0.33],
+      [0.25, 0.24, 0.3],
+    ],
+    trim: [0.52, 0.49, 0.54],
+    bay: 5.5,
+    glass: 0.86,
+    lit: 0.25,
+    roof: 4,
+  },
+  "landmark-tower": {
+    ...base,
+    wall: [0.2, 0.17, 0.42],
+    roofs: [
+      [0.3, 0.26, 0.56],
+      [0.3, 0.26, 0.56],
+      [0.3, 0.26, 0.56],
+    ],
+    trim: [0.95, 0.74, 0.4],
+    bay: 2.6,
+    glass: 0.72,
+    lit: 1.7,
+    roof: 3,
+  },
+  warehouse: harbour,
+  "warehouse-row": {
+    ...harbour,
+    wall: [0.34, 0.24, 0.22],
+    roofs: [
+      [0.3, 0.3, 0.34],
+      [0.42, 0.27, 0.2],
+      [0.33, 0.24, 0.26],
+    ],
+    roof: 2,
+  },
+  "market-hall": {
+    ...harbour,
+    wall: [0.24, 0.33, 0.32],
+    roofs: [
+      [0.24, 0.36, 0.34],
+      [0.3, 0.34, 0.3],
+      [0.22, 0.32, 0.36],
+    ],
+    trim: [0.8, 0.7, 0.46],
+    lit: 1.4,
+    roof: 3,
+  },
+  loft: {
+    ...harbour,
+    wall: [0.34, 0.17, 0.2],
+    roofs: [
+      [0.31, 0.24, 0.29],
+      [0.36, 0.29, 0.28],
+      [0.27, 0.23, 0.3],
+    ],
+    bay: 3.6,
+    glass: 0.7,
+    lit: 1.2,
+    roof: 0,
+  },
+  "terrace-flats": pale,
+  "corner-flats": {
+    ...pale,
+    wall: [0.46, 0.4, 0.36],
+    roofs: [
+      [0.4, 0.36, 0.36],
+      [0.3, 0.38, 0.32],
+      [0.43, 0.39, 0.32],
+    ],
+    trim: [0.74, 0.66, 0.54],
+    roof: 5,
+  },
+  villa: {
+    ...home,
+    wall: [0.56, 0.5, 0.46],
+    roofs: [
+      [0.52, 0.32, 0.22],
+      [0.3, 0.33, 0.4],
+      [0.44, 0.36, 0.3],
+    ],
+    trim: [0.84, 0.78, 0.7],
+    glass: 0.55,
+  },
+  "courtyard-block": {
+    ...pale,
+    wall: [0.44, 0.34, 0.3],
+    roofs: [
+      [0.4, 0.26, 0.22],
+      [0.34, 0.27, 0.28],
+      [0.28, 0.32, 0.36],
+    ],
+    trim: [0.72, 0.58, 0.44],
+    bay: 3.2,
+    glass: 0.5,
+    roof: 1,
+  },
+  "brick-block": brick,
+  terrace: {
+    ...brick,
+    wall: [0.44, 0.26, 0.2],
+    roofs: [
+      [0.34, 0.24, 0.24],
+      [0.4, 0.3, 0.24],
+      [0.3, 0.26, 0.28],
+    ],
+    trim: [0.64, 0.46, 0.34],
+  },
+  "slab-flats": {
+    ...brick,
+    wall: [0.37, 0.34, 0.36],
+    roofs: [
+      [0.33, 0.3, 0.33],
+      [0.37, 0.33, 0.31],
+      [0.29, 0.29, 0.35],
+    ],
+    trim: [0.5, 0.56, 0.6],
+    bay: 2.8,
+    glass: 0.52,
+    roof: 3,
+  },
+  tenement: {
+    ...brick,
+    wall: [0.34, 0.2, 0.22],
+    roofs: [
+      [0.32, 0.22, 0.26],
+      [0.38, 0.23, 0.23],
+      [0.28, 0.23, 0.24],
     ],
   },
-];
+  church: {
+    ...brick,
+    wall: [0.43, 0.38, 0.38],
+    roofs: [
+      [0.26, 0.3, 0.38],
+      [0.32, 0.26, 0.3],
+      [0.24, 0.34, 0.33],
+    ],
+    trim: [0.74, 0.66, 0.5],
+    bay: 5,
+    glass: 0.34,
+    floor: 7,
+    lit: 1.8,
+    roof: 1,
+  },
+  "house-garage": home,
+  "corner-house": {
+    ...home,
+    wall: [0.42, 0.42, 0.4],
+    roofs: [
+      [0.3, 0.32, 0.38],
+      [0.42, 0.28, 0.24],
+      [0.32, 0.3, 0.28],
+    ],
+  },
+  bungalow: {
+    ...home,
+    wall: [0.5, 0.43, 0.36],
+    roofs: [
+      [0.38, 0.35, 0.3],
+      [0.46, 0.33, 0.24],
+      [0.29, 0.35, 0.34],
+    ],
+  },
+  "twin-house": {
+    ...home,
+    wall: [0.43, 0.3, 0.27],
+    roofs: [
+      [0.36, 0.23, 0.23],
+      [0.29, 0.28, 0.33],
+      [0.41, 0.29, 0.21],
+    ],
+  },
+  factory: works,
+  "saw-tooth-hall": {
+    ...works,
+    wall: [0.38, 0.27, 0.25],
+    roofs: [
+      [0.38, 0.31, 0.32],
+      [0.33, 0.33, 0.37],
+      [0.41, 0.33, 0.29],
+    ],
+  },
+  "distribution-hall": {
+    ...works,
+    wall: [0.29, 0.35, 0.43],
+    roofs: [
+      [0.4, 0.42, 0.47],
+      [0.36, 0.4, 0.46],
+      [0.44, 0.43, 0.45],
+    ],
+    trim: [0.86, 0.6, 0.3],
+    glass: 0.2,
+    roof: 3,
+  },
+  "power-works": {
+    ...works,
+    wall: [0.34, 0.31, 0.32],
+    roofs: [
+      [0.31, 0.3, 0.33],
+      [0.37, 0.32, 0.3],
+      [0.29, 0.31, 0.35],
+    ],
+    lit: 0.9,
+    roof: 0,
+  },
+  hotel: seaside,
+  "hotel-court": {
+    ...seaside,
+    wall: [0.5, 0.42, 0.37],
+    roofs: [
+      [0.58, 0.42, 0.3],
+      [0.36, 0.48, 0.48],
+      [0.56, 0.35, 0.36],
+    ],
+    trim: [0.86, 0.74, 0.58],
+  },
+  arcade: {
+    ...seaside,
+    wall: [0.3, 0.17, 0.4],
+    roofs: [
+      [0.36, 0.22, 0.48],
+      [0.22, 0.3, 0.5],
+      [0.5, 0.22, 0.42],
+    ],
+    trim: [0.98, 0.42, 0.72],
+    lit: 1.8,
+    roof: 0,
+  },
+  motel: {
+    ...seaside,
+    wall: [0.52, 0.41, 0.33],
+    roofs: [
+      [0.5, 0.31, 0.25],
+      [0.31, 0.43, 0.43],
+      [0.5, 0.41, 0.29],
+    ],
+    roof: 1,
+  },
+  barn: farm,
+  farmhouse: {
+    ...farm,
+    wall: [0.52, 0.46, 0.4],
+    roofs: [
+      [0.41, 0.26, 0.2],
+      [0.34, 0.31, 0.29],
+      [0.43, 0.33, 0.21],
+    ],
+    lit: 1,
+    roof: 1,
+  },
+  greenhouses: { ...farm, wall: [0.42, 0.5, 0.46], trim: [0.7, 0.78, 0.72], lit: 1.5, roof: 3 },
+};
 
-/** Ground surfaces. The number is the place in the list. */
-export const SURFACE = {
-  sea: 0,
-  grass: 1,
-  sand: 2,
-  quay: 3,
-  asphalt: 4,
-  pavement: 5,
-  lawn: 6,
-  plaza: 7,
-  yard: 8,
-  park: 9,
-  field: 10,
-  deck: 11,
-  shallow: 12,
-  shade: 13,
-  alley: 14,
-  path: 15,
-  dirt: 16,
-  fence: 17,
-  flowers: 18,
-  pitch: 19,
-  court: 20,
-  wood: 21,
-  meadow: 22,
-} as const;
+/** Six colours per design, for the texture the building shader reads. */
+export const LOOK_COLUMNS = 6;
+export function looksTexture(): Float32Array {
+  const out: number[] = [];
+  for (const d of DESIGNS) {
+    const l = PAINT[d.name] ?? base;
+    out.push(...l.wall, l.roof, ...l.trim, 0);
+    for (const r of l.roofs) out.push(...r, 0);
+    out.push(l.bay, l.glass, l.floor, l.lit);
+  }
+  return Float32Array.from(out);
+}
 
-export const SURFACE_COLOURS: Rgb[] = [
-  [0.075, 0.11, 0.24],
-  [0.2, 0.29, 0.2],
-  [0.6, 0.5, 0.36],
-  [0.36, 0.33, 0.38],
-  [0.17, 0.14, 0.23],
-  [0.36, 0.3, 0.41],
-  [0.23, 0.32, 0.21],
-  [0.3, 0.25, 0.34],
-  [0.31, 0.29, 0.32],
-  [0.16, 0.3, 0.19],
-  [0.31, 0.34, 0.19],
-  [0.3, 0.27, 0.33],
-  [0.13, 0.26, 0.42],
-  [0.03, 0.03, 0.08],
-  [0.22, 0.18, 0.25],
-  [0.44, 0.38, 0.42],
-  [0.36, 0.29, 0.22],
-  [0.09, 0.08, 0.11],
-  [0.2, 0.32, 0.19],
-  [0.22, 0.38, 0.22],
-  [0.3, 0.27, 0.36],
-  [0.11, 0.2, 0.13],
-  [0.24, 0.36, 0.2],
-];
+/** Ground surfaces: a name and its colour. */
+const SURFACES = {
+  sea: [0.075, 0.11, 0.24],
+  grass: [0.2, 0.29, 0.2],
+  sand: [0.6, 0.5, 0.36],
+  quay: [0.36, 0.33, 0.38],
+  asphalt: [0.17, 0.14, 0.23],
+  pavement: [0.36, 0.3, 0.41],
+  lawn: [0.23, 0.32, 0.21],
+  plaza: [0.3, 0.25, 0.34],
+  yard: [0.31, 0.29, 0.32],
+  park: [0.16, 0.3, 0.19],
+  field: [0.31, 0.34, 0.19],
+  shallow: [0.13, 0.26, 0.42],
+  shade: [0.03, 0.03, 0.08],
+  alley: [0.22, 0.18, 0.25],
+  path: [0.44, 0.38, 0.42],
+  dirt: [0.36, 0.29, 0.22],
+  fence: [0.09, 0.08, 0.11],
+  flowers: [0.2, 0.32, 0.19],
+  pitch: [0.22, 0.38, 0.22],
+  court: [0.3, 0.27, 0.36],
+  wood: [0.11, 0.2, 0.13],
+  meadow: [0.24, 0.36, 0.2],
+  lot: [0.21, 0.18, 0.26],
+  hedge: [0.13, 0.25, 0.14],
+  planks: [0.42, 0.31, 0.23],
+  rubber: [0.42, 0.24, 0.24],
+  wheat: [0.5, 0.41, 0.2],
+  crops: [0.24, 0.36, 0.16],
+  soil: [0.31, 0.22, 0.17],
+  picket: [0.66, 0.6, 0.6],
+} as const satisfies Record<string, Rgb>;
+
+export type SurfaceName = keyof typeof SURFACES;
+/** The number of each surface, for the ground shader. */
+export const SURFACE = Object.fromEntries(
+  Object.keys(SURFACES).map((name, i) => [name, i]),
+) as Record<SurfaceName, number>;
+export const SURFACE_COLOURS: Rgb[] = Object.values(SURFACES);
+
+const surfaces = (...names: SurfaceName[]): number[] => names.map((n) => SURFACE[n]);
 
 /** What an empty bit of a lot looks like, per zone. */
-export const LOT_SURFACE: number[] = [
-  SURFACE.plaza,
-  SURFACE.yard,
-  SURFACE.lawn,
-  SURFACE.yard,
-  SURFACE.lawn,
-  SURFACE.yard,
-  SURFACE.plaza,
-  SURFACE.field,
-  SURFACE.park,
-];
+export const LOT_SURFACE = surfaces(
+  "plaza",
+  "yard",
+  "lawn",
+  "yard",
+  "lawn",
+  "yard",
+  "plaza",
+  "field",
+  "park",
+);
 
 /** The ground of each kind of park, in the order of `PARK`. */
-export const PARK_SURFACE: number[] = [
-  SURFACE.park,
-  SURFACE.meadow,
-  SURFACE.park,
-  SURFACE.wood,
-  SURFACE.park,
-];
+export const PARK_SURFACE = surfaces("park", "meadow", "park", "wood", "park");
 
 /** In the order of `PATH`. */
-export const PATH_SURFACE: number[] = [
-  SURFACE.alley,
-  SURFACE.path,
-  SURFACE.dirt,
-  SURFACE.shallow,
-  SURFACE.meadow,
-  SURFACE.fence,
-  SURFACE.flowers,
-  SURFACE.pitch,
-  SURFACE.court,
-];
+export const PATH_SURFACE = surfaces(
+  "alley",
+  "path",
+  "dirt",
+  "shallow",
+  "meadow",
+  "fence",
+  "flowers",
+  "pitch",
+  "court",
+  "lot",
+  "hedge",
+  "planks",
+  "sand",
+  "rubber",
+  "wheat",
+  "crops",
+  "soil",
+  "picket",
+);
 
 /** For the "zone colours" layer, in the order of `ZONES`. */
 export const ZONE_COLOURS: Rgb[] = [

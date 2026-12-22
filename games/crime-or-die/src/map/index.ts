@@ -1,4 +1,5 @@
 /** The map maker. Pure: no screen, no React. The map generator page and the game both use it. */
+export { DESIGNS, type Design, type Part } from "./designs";
 export { generate, makeCity } from "./generate";
 export { type FromLink, fromQuery, GENERATOR_VERSION, type LinkExtras, toQuery } from "./link";
 export { PRESETS, type Preset } from "./presets";

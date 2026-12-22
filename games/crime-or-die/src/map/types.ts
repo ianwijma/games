@@ -62,6 +62,16 @@ export const PATH = {
   flowers: 6,
   pitch: 7,
   court: 8,
+  /** Asphalt of a car park or a filling station. */
+  lot: 9,
+  hedge: 10,
+  planks: 11,
+  sand: 12,
+  rubber: 13,
+  wheat: 14,
+  crops: 15,
+  soil: 16,
+  picket: 17,
 } as const;
 
 /** What kind of green a lot is. `none` for every lot that is not a park. */
@@ -69,21 +79,92 @@ export const PARK = { none: 0, sports: 1, walking: 2, forest: 3, green: 4 } as c
 
 /** Numbers per sports field in `Built.fields`: centre, direction, width, depth, sport. */
 export const FIELD_STRIDE = 7;
-export const SPORT = { football: 0, baseball: 1, basketball: 2 } as const;
-
-/** A single thing with its own place, unlike the street things that are spread evenly. */
-export const SPOT = {
-  lamp: 0,
-  bench: 1,
-  tree: 2,
-  bush: 3,
-  person: 4,
-  tent: 5,
-  fire: 6,
-  crate: 7,
-  hatch: 8,
-  fountain: 9,
+/** `parking` is not a sport, but it is lines on the ground just the same. */
+export const SPORT = {
+  football: 0,
+  baseball: 1,
+  basketball: 2,
+  volleyball: 3,
+  tennis: 4,
+  parking: 5,
 } as const;
+/** A car park has rows this deep: places, a lane, places. And places this wide. In metres. */
+export const PARKING = { row: 16, place: 5, wide: 2.7 } as const;
+
+const SPOT_NAMES = [
+  ...["lamp", "bench", "tree", "bush", "person", "tent", "fire", "crate", "hatch", "fountain"],
+  // Backyards, alleys and industry
+  ...["dumpster", "trash", "barrel", "pallet", "container", "truck", "car", "wreck", "tyres"],
+  ...["spool", "tank", "silo", "crane", "digger", "pipes", "cone", "vent"],
+  // The coast
+  ...["gantry", "ship", "boat", "bollard", "towel", "parasol", "lifeguard", "kiosk", "palm"],
+  ...["rock", "wheel", "lighthouse", "lounger"],
+  // Homes, parks and squares
+  ...["stall", "planter", "statue", "table", "trampoline", "shed", "playset", "clothesline"],
+  ...["wheelie", "hoop", "pump", "canopy", "bales", "tractor", "windmill", "grave"],
+] as const;
+export type SpotName =
+  | "lamp"
+  | "bench"
+  | "tree"
+  | "bush"
+  | "person"
+  | "tent"
+  | "fire"
+  | "crate"
+  | "hatch"
+  | "fountain"
+  | "dumpster"
+  | "trash"
+  | "barrel"
+  | "pallet"
+  | "container"
+  | "truck"
+  | "car"
+  | "wreck"
+  | "tyres"
+  | "spool"
+  | "tank"
+  | "silo"
+  | "crane"
+  | "digger"
+  | "pipes"
+  | "cone"
+  | "vent"
+  | "gantry"
+  | "ship"
+  | "boat"
+  | "bollard"
+  | "towel"
+  | "parasol"
+  | "lifeguard"
+  | "kiosk"
+  | "palm"
+  | "rock"
+  | "wheel"
+  | "lighthouse"
+  | "lounger"
+  | "stall"
+  | "planter"
+  | "statue"
+  | "table"
+  | "trampoline"
+  | "shed"
+  | "playset"
+  | "clothesline"
+  | "wheelie"
+  | "hoop"
+  | "pump"
+  | "canopy"
+  | "bales"
+  | "tractor"
+  | "windmill"
+  | "grave";
+/** A single thing with its own place, unlike the street things that are spread evenly. */
+export const SPOT = Object.fromEntries(SPOT_NAMES.map((name, i) => [name, i])) as Record<
+  SpotName,
+  number
+>;
 /** x, y and which way it faces. */
 export const SPOT_STRIDE = 4;
 
@@ -102,8 +183,10 @@ export interface Built {
   /** Per lot: which building stands on it, or -1. */
   lotBuilding: Int32Array;
   buildings: Float32Array;
-  /** Per building: its zone, which decides what it looks like. */
+  /** Per building: its place in `DESIGNS`, which decides its shape and what it looks like. */
   buildingKind: Uint8Array;
+  /** Per building: its zone. */
+  buildingZone: Uint8Array;
   /** Per lot: a `PARK` value. */
   lotPark: Uint8Array;
   /** Kind = a `PATH` value. Later ones lie on top of earlier ones. */
@@ -119,7 +202,21 @@ export interface Built {
 
 export type Island = Coast & Ground & Built;
 
+/** How a bridge is built. The two bridges between the same islands are never the same kind. */
+export const BRIDGES = [
+  "suspension",
+  "cable-stayed",
+  "arch",
+  "truss",
+  "lift",
+  "causeway",
+] as const;
+export type BridgeKind = (typeof BRIDGES)[number];
+
 export interface Bridge {
+  kind: BridgeKind;
+  /** The island whose lamps stand on it. */
+  owner: number;
   /**
    * The middle line from coast road to coast road: x, y and half the width, for every point. It
    * leaves each island in the direction of the road it belongs to.

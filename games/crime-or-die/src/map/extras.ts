@@ -54,6 +54,14 @@ export class Extras {
   readonly fields: number[] = [];
   readonly spots: number[] = [];
   readonly spotKind: number[] = [];
+  /** x, y and radius of water where `along` puts nothing. */
+  pond: [number, number, number] | null = null;
+
+  private wet(x: number, y: number): boolean {
+    if (!this.pond) return false;
+    const [px, py, r] = this.pond;
+    return (x - px) * (x - px) + (y - py) * (y - py) < r * r;
+  }
 
   path(points: Point[] | Poly, kind: number) {
     const p = Array.isArray(points) ? polyOf(points) : points;
@@ -108,13 +116,9 @@ export class Extras {
       const ux = (bx - ax) / len;
       const uy = (by - ay) / len;
       while (next <= len) {
-        this.spot(
-          kind,
-          ax + ux * next - uy * off * side,
-          ay + uy * next + ux * off * side,
-          ux * side,
-          uy * side,
-        );
+        const x = ax + ux * next - uy * off * side;
+        const y = ay + uy * next + ux * off * side;
+        if (!this.wet(x, y)) this.spot(kind, x, y, ux * side, uy * side);
         side = -side;
         next += every;
       }
