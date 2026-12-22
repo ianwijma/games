@@ -157,6 +157,8 @@ export function leavePlayer(
   }
   const left = ch ? headOf(ch) : undefined;
   applyLeft(head, id, left);
+  // The minute in progress is theirs no more (a return starts at zero); their rows of the day stay.
+  delete world.samples.cur[id];
   ctx.emit({ t: "left", p: id, ...(left && { ch: left }) });
   if (voted) ctx.emit({ t: "votes", votes: [...head.votes] });
 }

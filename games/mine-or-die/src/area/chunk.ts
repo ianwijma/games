@@ -134,10 +134,17 @@ function beltRuns(delta: ChunkDelta, streak: Record<string, number>): ChunkConte
     const key = String(start);
     streak[key] = still ? (streak[key] ?? 0) + 1 : 0;
     const backed = (streak[key] ?? 0) >= TUNING.backedStreak;
-    const level = Math.max(0, Math.min(TUNING.beltCap, Math.round(items / chain.length)));
-    // Items a minute: `level` items a tile moving at the belt's speed (a full belt is 450).
-    const perMin = backed ? 0 : Math.round(level * TUNING.beltTilesPerSec * 60);
-    runs[key] = [chain.length, best === null ? -1 : ITEM_IDS.indexOf(best), perMin, backed ? 1 : 0];
+    // The items on the run, as they are: the page spaces them evenly along the whole run. A count
+    // that moved by one item since the last encode is not sent again (the items come and go at the
+    // ends of a thin run all the time), but never to or from none: one item must show.
+    const nKey = `n${key}`;
+    const prev = streak[nKey];
+    const sent =
+      !backed && prev !== undefined && prev > 0 && items > 0 && Math.abs(items - prev) <= 1
+        ? prev
+        : items;
+    streak[nKey] = sent;
+    runs[key] = [chain.length, best === null ? -1 : ITEM_IDS.indexOf(best), sent, backed ? 1 : 0];
   };
   for (const index of belts.keys()) if ((feeders.get(index) ?? 0) !== 1) tally(index);
   for (const index of belts.keys()) if (!seen.has(index)) tally(index); // a ring has no start
@@ -346,7 +353,7 @@ const VALID: Record<Section, (v: unknown) => boolean> = {
     v.length === 4 &&
     isInt(v[0], 1, TILES) &&
     isInt(v[1], -1, ITEM_IDS.length - 1) &&
-    isInt(v[2], 0, 100_000) &&
+    isInt(v[2], 0, TILES * TUNING.beltCap) &&
     (v[3] === 0 || v[3] === 1),
   mn: (v) =>
     Array.isArray(v) &&

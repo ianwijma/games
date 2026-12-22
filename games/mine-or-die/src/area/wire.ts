@@ -22,7 +22,7 @@ export interface ChunkContent {
   tr: Record<string, 0 | 1>;
   /** A building: `[kind, rot, id, by]`. Its tile is the key. */
   b: Record<string, [string, number, number, string]>;
-  /** A belt run starting at the key tile: `[length, item (-1 none), items a minute, backed up 0|1]`. */
+  /** A belt run starting at the key tile: `[length, item (-1 none), items on the run, backed up 0|1]`. */
   rn: Record<string, [number, number, number, number]>;
   /** A mine: `[ore kind (0..3), status (0 working, 1 waiting, 2 empty), ore left in tenths (0..10)]`. */
   mn: Record<string, [number, number, number]>;

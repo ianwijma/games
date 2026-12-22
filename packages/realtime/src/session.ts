@@ -1019,6 +1019,10 @@ export function createRealtimeSession<
           return;
         }
         world = { seed: boot.seed, save: boot.save };
+        // A new worker's world restarts its version counters: the owner's cache (its own
+        // overview and chunk versions) would ignore the lower ones. A new cache, readers told.
+        replica.cache = worldDef.cache.create();
+        bumpArea();
       }
       const room = ctx.room();
       const peers = room?.peers ?? [];

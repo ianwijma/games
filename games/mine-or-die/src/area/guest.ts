@@ -410,8 +410,8 @@ export interface BeltRun {
   /** Belts in the run: follow each belt's turn from the start. */
   length: number;
   item: ItemId | null;
-  /** Items a minute (0 when backed up). */
-  perMin: number;
+  /** Items on the whole run (within one of the real count; all of them packed when backed up). */
+  items: number;
   /** Packed and still. */
   backedUp: boolean;
 }
@@ -422,7 +422,7 @@ export function beltRunsOf(cache: AreaCache, key: string): BeltRun[] {
   const at = parseKey(key);
   if (!have || !at) return [];
   return Object.entries(have.content.rn)
-    .map(([k, [length, item, perMin, backed]]) => {
+    .map(([k, [length, item, items, backed]]) => {
       const index = Number(k);
       return {
         index,
@@ -430,7 +430,7 @@ export function beltRunsOf(cache: AreaCache, key: string): BeltRun[] {
         y: at.cy * CHUNK + Math.floor(index / CHUNK),
         length,
         item: item < 0 ? null : (ITEM_IDS[item] as ItemId),
-        perMin,
+        items,
         backedUp: backed === 1,
       };
     })

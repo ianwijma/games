@@ -1,9 +1,9 @@
 /**
  * Items on belts, drawn from what the area carries (2C, "Belts on guests"). A page has no belt
- * contents any more: a chunk says, for each run of belts, the item, the items a minute and whether
- * the run is backed up. So the items are drawn evenly spaced, as many to a tile as the rate says, and
- * glide along the belt at its speed; a run whose rate changes eases to the new spacing over about
- * half a second; a backed-up run is drawn packed and still.
+ * contents any more: a chunk says, for each run of belts, the item, how many items are on the run and
+ * whether it is backed up. So that many items are drawn evenly spaced along the whole run (several
+ * tiles apart on a thin one) and glide along it at the belt's speed; a run whose count changes eases
+ * to the new spacing over about half a second; a backed-up run is drawn packed at its end and still.
  *
  * The same picture on the owner's page and on a guest's: both read their area cache. Nothing is
  * stepped for runs that are not on the screen: a run catches up the first time it is read (the
@@ -26,18 +26,17 @@ export const EASE_MS = 500;
 const EASE_TAU = EASE_MS / 3;
 /** A gap longer than this between two looks at a run (ms) is not played back. */
 const MAX_GAP_MS = 1000;
-/** Items a tile holds when a run is packed, and the tiles' pace: the belts' own numbers. */
+/** Items a tile holds when a run is packed: the belts' own number. */
 const CAP = TUNING.beltCap;
-const PER_TILE_PER_MIN = TUNING.beltTilesPerSec * 60;
 const CHUNK = WORLD.chunk;
 
 /** One run of belts as the page draws it: its target, what is shown now and where its pattern is. */
 interface Run {
   length: number;
   item: ItemId | null;
-  /** Items to a tile the area says (0 when empty, the cap when backed up). */
+  /** Items on the whole run, as the area says. */
   target: number;
-  /** Items to a tile drawn now: eases to `target`. */
+  /** Items on the run drawn now: eases to `target`. */
   level: number;
   backed: boolean;
   /** Where the pattern is, as a fraction of one spacing (0 up to, not including, 1). */
@@ -79,7 +78,7 @@ export class BeltRuns implements BeltReader {
   private now = 0;
   private rate = 1;
   private readonly queue: BeltQueue = [];
-  private readonly pool: [ItemId, number][] = Array.from({ length: CAP + 1 }, () => ["coal", 0]);
+  private readonly pool: [ItemId, number][] = Array.from({ length: CAP + 2 }, () => ["coal", 0]);
 
   /** Forgets everything (a new round, a restored game). */
   reset(): void {
@@ -118,10 +117,8 @@ export class BeltRuns implements BeltReader {
     const tiles = new Map<number, Slot>();
     for (const r of beltRunsOf(cache, key)) {
       const id = `${key}:${r.index}`;
-      // Items to a tile: whole numbers from the host's rounded rate (113 a minute is one), to a hundredth.
-      const target = r.backedUp
-        ? CAP
-        : Math.min(CAP, Math.round((r.perMin / PER_TILE_PER_MIN) * 100) / 100);
+      // Items on the whole run: what the host counted (within one), at most a full belt.
+      const target = Math.min(r.length * CAP, r.items);
       let run = this.runs.get(id);
       if (!run) {
         // First seen: shown at once, no easing from nothing; neighbours start out of step.
@@ -176,7 +173,7 @@ export class BeltRuns implements BeltReader {
     if (Math.abs(gap) < 0.01) run.level = run.target;
     else run.level += gap * (1 - Math.exp(-dt / EASE_TAU));
     if (run.backed && Math.abs(run.target - run.level) < 0.05) return; // packed and still
-    const spacing = spacingOf(run.level);
+    const spacing = spacingOf(run.level, run.length * BELT_TICKS_PER_TILE);
     const ticks = (dt / STEP_MS) * this.rate;
     run.phase = (run.phase + ticks / spacing) % 1;
   }
@@ -192,22 +189,36 @@ export class BeltRuns implements BeltReader {
     q.length = 0;
     let n = 0;
     const put = (pos: number): void => {
+      if (n >= this.pool.length) return;
       const e = this.pool[n++] as [ItemId, number];
       e[0] = item;
       e[1] = pos;
       q.push(e);
     };
+    const T = BELT_TICKS_PER_TILE;
+    const total = run.length * T;
     if (run.backed && Math.abs(run.target - run.level) < 0.05) {
-      // Backed up: the tile is full, the front item at its end, a gap apart.
-      for (let m = 0; m < CAP; m++) put(BELT_TICKS_PER_TILE - m * BELT_GAP);
-      return q;
+      // Backed up: the items packed a gap apart from the end of the run, the front one at its end.
+      const count = Math.round(run.target);
+      const hi = Math.min(count, (run.length - slot.j) * CAP);
+      for (let m = (run.length - 1 - slot.j) * CAP; m < hi; m++) {
+        put(total - m * BELT_GAP - slot.j * T);
+      }
+      return q.length > 0 ? q : undefined;
     }
-    const spacing = spacingOf(run.level);
-    const room = this.pool.length;
-    for (let p = run.phase * spacing; p < BELT_TICKS_PER_TILE && n < room; p += spacing) put(p);
+    // Moving: the run's items evenly spaced along the whole run, from `phase` of one spacing.
+    const spacing = spacingOf(run.level, total);
+    const start = run.phase * spacing;
+    const from = slot.j * T;
+    const to = from + T;
+    for (let m = Math.max(0, Math.floor((from - start) / spacing)); ; m++) {
+      const pos = start + m * spacing;
+      if (pos >= to || pos >= total) break;
+      if (pos >= from) put(pos - from);
+    }
     // Front first, as the belt's own queue keeps them.
     q.reverse();
-    return q;
+    return q.length > 0 ? q : undefined;
   }
 
   drawPos(e: readonly [unknown, number]): number {
@@ -219,7 +230,10 @@ export class BeltRuns implements BeltReader {
   }
 }
 
-/** Ticks between two items at `level` items to a tile: never closer than the belt's own gap. */
-function spacingOf(level: number): number {
-  return Math.max(BELT_GAP, BELT_TICKS_PER_TILE / Math.max(1, level));
+/**
+ * Ticks between two items when `level` items are spread over a run of `total` ticks: never closer
+ * than the belt's own gap, and as wide as it takes (several tiles for a thin run).
+ */
+function spacingOf(level: number, total: number): number {
+  return Math.max(BELT_GAP, total / Math.max(1, level));
 }

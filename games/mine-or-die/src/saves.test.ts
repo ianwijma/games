@@ -98,6 +98,8 @@ describe("toSave and fromSave", () => {
     const loaded = saves.fromSave(dataOf(rig), CTX);
     const expected = json(rig.head);
     for (const play of Object.values(expected.plays) as Doc[]) delete play.fresh;
+    // The name of a player who left (Dana) is not saved: no seat, pick or day row reads it.
+    delete expected.names.p2;
     expect(loaded.head).toEqual({ ...expected, waiting: true });
     expect(loaded.world).toEqual(dataOf(rig).world);
     expect(Object.keys(rig.world.reports)).toEqual(["1"]);

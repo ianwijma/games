@@ -361,6 +361,17 @@ export function toSave(head: Head, world: World): Json {
   const h = structuredClone(head) as unknown as Rec;
   delete h.waiting;
   for (const play of Object.values(h.plays as Record<string, Rec>)) delete play.fresh;
+  // Names only for who still needs one: a seat, a waiting pick, a row of today's samples. A player
+  // who left and came back under a new id would otherwise grow `names` past what a save takes.
+  const keep = new Set<string>([
+    ...head.seats,
+    ...Object.keys(head.picks),
+    ...Object.keys(world.samples.players),
+    ...Object.keys(world.samples.cur),
+  ]);
+  const names: Record<string, unknown> = {};
+  for (const [id, name] of Object.entries(head.names)) if (keep.has(id)) names[id] = name;
+  h.names = names;
   return { head: h, world: dataOf(world) } as unknown as Json;
 }
 
@@ -576,7 +587,7 @@ export function meta(head: Head): SaveMeta {
 interface Spec {
   seat: PlayerId;
   /** keep: the seat's own saved record; take: a character of the world; create: a new one. */
-  how: "keep" | "take" | "create";
+  how: "keep" | "take" | "create" | "wait";
   c: string;
 }
 
@@ -603,6 +614,7 @@ function rejoinState(saved: State, current: Head, ctx: RejoinContext): State {
 
   let nextChar = Math.max(saved.nextChar, lineage ? current.nextChar : 1);
   const used = new Set<string>();
+  let created = 0;
   const specs: Spec[] = current.seats.map((seat) => {
     const cur = own(current.plays, seat);
     // A lobby seat of a room that continues a save (not the same room) picked no saved character.
@@ -624,6 +636,11 @@ function rejoinState(saved: State, current: Head, ctx: RejoinContext): State {
     }
     // A character the save does not have: one made after it (same lineage, its id is above every
     // saved one), or a lobby character; a lobby or clashing id gets the next real one.
+    // The world holds `TUNING.maxCharacters`: a seat that would add one beyond it stays out of the
+    // round, a joiner waiting for the owner, who is told the world has no room (`admitReason`).
+    // Every saved character is kept.
+    if (pool.size + created >= TUNING.maxCharacters) return { seat, how: "wait", c: "" };
+    created += 1;
     const n = charNumber(want);
     if (lineage && n !== null && n >= saved.nextChar && !used.has(want)) {
       used.add(want);
@@ -645,6 +662,7 @@ function rejoinState(saved: State, current: Head, ctx: RejoinContext): State {
   out.nextChar = nextChar;
   out.votes = [];
   for (const spec of specs) {
+    if (spec.how === "wait") continue;
     const cur = own(current.plays, spec.seat);
     const device = cur?.device ?? "";
     const name = own(current.names, spec.seat) ?? own(saved.names, spec.seat) ?? spec.seat;

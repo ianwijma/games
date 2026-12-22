@@ -516,6 +516,44 @@ describe("world lifetime: refusals and the seating", () => {
     spy.mockRestore();
   });
 
+  it("Retry after a failed rebind gives the owner a new area cache (the new worker's version counters restart)", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const fx = fixture();
+    let envelope: unknown = null;
+    const t = await startWorldTable(fx, 3, {
+      sessionOptions: (i) =>
+        i === 0
+          ? { restore: { load: () => Promise.resolve({ status: "save", envelope } as never) } }
+          : {},
+    });
+    await t.advance(800);
+    const cap = (await t.run(
+      t.sessions[0]?.capture({ pause: false, kind: "linkLost" }) as Promise<RealtimeCapture<Head>>,
+    )) as RealtimeCapture<Head>;
+    envelope = cap.toEnvelope({ worldId: "w", name: "W", createdAt: 1, savedAt: 2, revision: 1 });
+    const refuse = refuseCaptures(t, epochOf(t) + 1, 7);
+    await t.disconnect(0);
+    await t.reconnect(0);
+    await t.advance(1_000);
+    refuse.off();
+    expect(t.sessions[0]?.getSnapshot().view?.loadFailed).toBe(true);
+    const area = t.sessions[0]?.area;
+    const before = area?.get();
+    const version = area?.version() as number;
+    expect(before).toBeDefined();
+    let bumps = 0;
+    const off = area?.subscribe(() => bumps++);
+    t.sessions[0]?.retryLoad();
+    await t.advance(2_000);
+    off?.();
+    expect(t.sessions[0]?.getSnapshot().view?.loadFailed).toBeUndefined();
+    expect(area?.get()).toBeDefined();
+    expect(area?.get()).not.toBe(before); // a new cache: old versions cannot shadow the new worker's
+    expect(area?.version() as number).toBeGreaterThan(version);
+    expect(bumps).toBeGreaterThan(0);
+    spy.mockRestore();
+  });
+
   it("a departure at the rebind that ends the round: `over` is not dropped", async () => {
     const fx = createWorldGame({ items: 1, itemBytes: 6_000 }, { lateJoin: true });
     const t = await startWorldTable(fx, 3);

@@ -66,7 +66,7 @@ function layout(rig: Rig): void {
   rig.put("belt", X0 + 4, Y + 1, 1);
 }
 
-/** 15 items on the run: 2.5 a tile, which the host rounds to a level of 3. */
+/** 15 items on the run: 2.5 a tile. */
 const MIX: ItemId[][] = [
   ["coal", "iron-ore", "coal", "coal"],
   ["coal", "coal"],
@@ -137,8 +137,8 @@ describe("belt items are all drawn", () => {
     fillMixed(rig);
     const cache = pageOf(rig);
     const sim = new BeltRuns();
-    // 3 to a tile on 6 tiles: 18, in every frame, wherever the pattern is.
-    for (let f = 0; f < 90; f++) check(frameLog(cache, sim, 1000 + f * 17), 18);
+    // The 15 items the run holds, in every frame, wherever the pattern is.
+    for (let f = 0; f < 90; f++) check(frameLog(cache, sim, 1000 + f * 17), 15);
   });
 
   it("a backed-up run shows four to a tile, packed", () => {

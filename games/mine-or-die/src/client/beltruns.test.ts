@@ -20,7 +20,7 @@ const SETTINGS = { side: 128, orePlenty: "normal" as const };
 function install(
   cache: AreaCache,
   ver: number,
-  run: { perMin: number; backed?: boolean; item?: number },
+  run: { items: number; backed?: boolean; item?: number },
 ): void {
   const b: Record<string, [string, number, number, string]> = {};
   for (let i = 0; i < LENGTH; i++) b[String(START + i)] = ["belt", 0, i + 1, "p0"];
@@ -33,7 +33,7 @@ function install(
     p: {
       set: {
         b,
-        rn: { [String(START)]: [LENGTH, run.item ?? COAL, run.perMin, run.backed ? 1 : 0] },
+        rn: { [String(START)]: [LENGTH, run.item ?? COAL, run.items, run.backed ? 1 : 0] },
       },
       bl: "0".repeat(64),
     },
@@ -46,7 +46,7 @@ const tileOf = (sim: BeltRuns, j: number) => sim.tile(KEY, START + j);
 const positions = (sim: BeltRuns, j: number): number[] =>
   (tileOf(sim, j) ?? []).map((e) => sim.drawPos(e));
 
-function setup(run: { perMin: number; backed?: boolean }) {
+function setup(run: { items: number; backed?: boolean }) {
   const cache = createAreaCache();
   install(cache, 1, run);
   const sim = new BeltRuns();
@@ -57,13 +57,13 @@ function setup(run: { perMin: number; backed?: boolean }) {
 
 describe("a moving run", () => {
   it("holds as many items on a tile as its rate says, all of its item, evenly spaced", () => {
-    // 450 a minute is a full belt (4 to a tile, 4 ticks apart); 225 is 2 (8 apart); 113 is 1.
-    for (const [perMin, n] of [
-      [450, 4],
-      [225, 2],
-      [113, 1],
+    // 20 items on 5 tiles is a full belt (4 to a tile, 4 ticks apart); 10 is 2 (8 apart); 5 is 1.
+    for (const [items, n] of [
+      [20, 4],
+      [10, 2],
+      [5, 1],
     ] as const) {
-      const { sim, at } = setup({ perMin });
+      const { sim, at } = setup({ items });
       at(1000);
       for (let j = 0; j < LENGTH; j++) {
         const q = tileOf(sim, j) ?? [];
@@ -81,7 +81,7 @@ describe("a moving run", () => {
   });
 
   it("never packs closer than the belt's own gap", () => {
-    const { sim, at } = setup({ perMin: 450 });
+    const { sim, at } = setup({ items: 20 });
     at(0);
     const p = positions(sim, 0);
     expect(p).toHaveLength(4);
@@ -89,7 +89,7 @@ describe("a moving run", () => {
   });
 
   it("glides at the belt's speed: one tile in 16 ticks", () => {
-    const { sim, at } = setup({ perMin: 225 }); // 2 to a tile, 8 ticks apart
+    const { sim, at } = setup({ items: 10 }); // 2 to a tile, 8 ticks apart
     at(1000);
     const before = positions(sim, 2);
     at(1000 + 4 * STEP_MS); // 4 ticks on
@@ -101,13 +101,13 @@ describe("a moving run", () => {
   });
 
   it("the cheat time rate runs it faster, and 0 stops it", () => {
-    const fast = setup({ perMin: 113 });
+    const fast = setup({ items: 5 });
     fast.at(1000);
     const a = positions(fast.sim, 0)[0] as number;
     fast.at(1000 + 2 * STEP_MS, 4); // 8 ticks of belt in 2 steps
     const b = positions(fast.sim, 0)[0] as number;
     expect((b - a + 16) % 16).toBeCloseTo(8, 5);
-    const still = setup({ perMin: 113 });
+    const still = setup({ items: 5 });
     still.at(1000, 0);
     const c = positions(still.sim, 0)[0];
     still.at(3000, 0);
@@ -115,12 +115,12 @@ describe("a moving run", () => {
   });
 
   it("draws nothing off the run, for an empty run, or for a chunk that has not arrived", () => {
-    const { sim, at, cache } = setup({ perMin: 225 });
+    const { sim, at, cache } = setup({ items: 10 });
     at(1000);
     expect(sim.tile(KEY, START + LENGTH)).toBeUndefined(); // the tile after the run
     expect(sim.tile(KEY, START - 1)).toBeUndefined();
     expect(sim.tile("9,9", START)).toBeUndefined();
-    install(cache, 2, { perMin: 0 }); // nothing on it, and not backed up
+    install(cache, 2, { items: 0 }); // nothing on it, and not backed up
     at(2000);
     expect(sim.tile(KEY, START)).toBeUndefined();
   });
@@ -128,7 +128,7 @@ describe("a moving run", () => {
 
 describe("a backed-up run", () => {
   it("is packed and still: four to a tile, the front at the end, whatever the time", () => {
-    const { sim, at } = setup({ perMin: 0, backed: true });
+    const { sim, at } = setup({ items: 20, backed: true });
     at(1000);
     for (let j = 0; j < LENGTH; j++) {
       expect(positions(sim, j)).toEqual([16, 12, 8, 4]);
@@ -142,10 +142,10 @@ describe("a backed-up run", () => {
 
 describe("a new rate", () => {
   it("eases in over about half a second, no jump", () => {
-    const { sim, at, cache } = setup({ perMin: 113 }); // 1 to a tile
+    const { sim, at, cache } = setup({ items: 5 }); // 1 to a tile
     at(1000);
     expect(positions(sim, 1)).toHaveLength(1);
-    install(cache, 2, { perMin: 450 }); // the run fills up
+    install(cache, 2, { items: 20 }); // the run fills up
     at(1000); // the same frame it arrived: still what it was
     expect(positions(sim, 1)).toHaveLength(1);
     const counts: number[] = [];
@@ -164,9 +164,9 @@ describe("a new rate", () => {
   });
 
   it("a run that fills up to a stop ends packed and still", () => {
-    const { sim, at, cache } = setup({ perMin: 225 });
+    const { sim, at, cache } = setup({ items: 10 });
     at(1000);
-    install(cache, 2, { perMin: 0, backed: true });
+    install(cache, 2, { items: 20, backed: true });
     for (let t = 50; t <= 2000; t += 50) at(1000 + t);
     expect(positions(sim, 3)).toEqual([16, 12, 8, 4]);
     at(5000);
@@ -174,11 +174,11 @@ describe("a new rate", () => {
   });
 
   it("keeps its place in the pattern when the chunk is sent again with the same rate", () => {
-    const { sim, at, cache } = setup({ perMin: 225 });
+    const { sim, at, cache } = setup({ items: 10 });
     at(1000);
     at(1000 + 3 * STEP_MS);
     const before = positions(sim, 2);
-    install(cache, 2, { perMin: 225 }); // a new version of the chunk, nothing changed on the run
+    install(cache, 2, { items: 10 }); // a new version of the chunk, nothing changed on the run
     at(1000 + 3 * STEP_MS);
     expect(positions(sim, 2)).toEqual(before);
   });
@@ -186,7 +186,7 @@ describe("a new rate", () => {
 
 describe("what the renderer reads", () => {
   it("has no lanes (splitters carry no items on a page) and draws an item where it is", () => {
-    const { sim, at } = setup({ perMin: 225 });
+    const { sim, at } = setup({ items: 10 });
     at(1000);
     expect(sim.lanes()).toEqual([]);
     const e = tileOf(sim, 0)?.[0] as [string, number];
@@ -194,7 +194,7 @@ describe("what the renderer reads", () => {
   });
 
   it("a new cache (a new round) starts over", () => {
-    const first = setup({ perMin: 450 });
+    const first = setup({ items: 20 });
     first.at(1000);
     expect(positions(first.sim, 0)).toHaveLength(4);
     const next = createAreaCache();
