@@ -637,6 +637,20 @@ describe("11. commit", () => {
     expect(h.conn.of("error")).toHaveLength(2);
   });
 
+  it("a malformed commit that still has a number `seq` is refused with that seq; other bad messages name none", () => {
+    const { hub } = setup();
+    const h = create(hub);
+    h.send({ t: "commit", epoch: "one", seq: 4, state: 1, out: [] });
+    expect(h.conn.of("error").at(-1)).toMatchObject({ code: "bad-message", seq: 4 });
+    h.send({ t: "commit", epoch: 1, seq: "x", state: 1, out: [] });
+    expect(h.conn.of("error").at(-1)?.code).toBe("bad-message");
+    expect(h.conn.of("error").at(-1)).not.toHaveProperty("seq");
+    h.send({ t: "ping" });
+    expect(h.conn.of("error").at(-1)).not.toHaveProperty("seq");
+    h.send({ t: "alarm", epoch: "one", seq: 9 });
+    expect(h.conn.of("error").at(-1)).not.toHaveProperty("seq");
+  });
+
   it("a rejected commit delivers nothing and leaves the checkpoint alone", () => {
     const { hub } = setup();
     const h = create(hub);

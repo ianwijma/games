@@ -196,6 +196,32 @@ describe("save envelope: load", () => {
     expect(loadSave(game(), envelope({ gameVersion: 2 })).ok).toBe(true);
   });
 
+  it("migrate gets the envelope's kept reports as a private copy (2C)", () => {
+    const seen: (Record<string, unknown> | undefined)[] = [];
+    const reading = game(
+      {
+        checkKept: () => true,
+        migrate(data, _from, kept) {
+          seen.push(kept && structuredClone(kept));
+          // Changing the copy changes neither the envelope nor what `checkKept` is shown.
+          if (kept) kept["day:1"] = "changed";
+          return data;
+        },
+      },
+      3,
+    );
+    const old = envelope({ gameVersion: 2, data: { day: 1, money: 5, names: [] } });
+    const withKept = { ...old, kept: { "day:1": { id: 1 } } };
+    const loaded = loadSave(reading, withKept);
+    expect(loaded.ok).toBe(true);
+    expect(seen).toEqual([{ "day:1": { id: 1 } }]);
+    expect(withKept.kept).toEqual({ "day:1": { id: 1 } });
+    // A save without kept reports gets an empty record.
+    seen.length = 0;
+    loadSave(reading, old);
+    expect(seen).toEqual([{}]);
+  });
+
   it("an older save whose migrate throws is incompatible (d22)", () => {
     const broken = game({
       migrate() {

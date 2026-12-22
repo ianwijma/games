@@ -104,14 +104,29 @@ describe("setup from a save", () => {
     expect(snap(b, 0)?.phase).toBe("lobby");
   });
 
-  it("a seat rejoin refuses stops Start: the world is full for this version", async () => {
+  it("a seat rejoin refuses stays out of the round and waits for the owner's let-in", async () => {
     const a = await makeTable({ current: {} });
     await a.start();
     await a.ticks(30);
     const { env } = await takeEnvelope(a);
 
     const b = await makeTable({ current: { fromSave: env } });
-    refuseSeats.add(b.sessions[1]?.getSnapshot().me as string);
+    const left = b.sessions[1]?.getSnapshot().me as string;
+    refuseSeats.add(left);
+    await b.start();
+    await b.ticks(10);
+    expect(host(b).seats).not.toContain(left);
+    expect(b.sessions[0]?.joiners().map((j) => j.id)).toContain(left);
+  });
+
+  it("every seat refused stops Start: the world is full for this version", async () => {
+    const a = await makeTable({ current: {} });
+    await a.start();
+    await a.ticks(30);
+    const { env } = await takeEnvelope(a);
+
+    const b = await makeTable({ current: { fromSave: env } });
+    for (const s of b.sessions) refuseSeats.add(s.getSnapshot().me as string);
     await expect(b.start()).rejects.toThrow("The world is full for this version.");
   });
 
@@ -274,6 +289,7 @@ describe("teardown capture", () => {
     await t.start();
     await t.ticks(50);
     await t.disconnect(0);
+    await t.advance(50); // the worker's answer is a message away
     expect(captures).toHaveLength(1);
     expect(captures[0]?.kind).toBe("linkLost");
     expect(captures[0]?.tick).toBeGreaterThanOrEqual((t.savedGame() as { tick: number }).tick);
@@ -317,6 +333,7 @@ describe("teardown capture", () => {
     await t.start();
     await t.ticks(70);
     await t.disconnect(0);
+    await t.advance(50); // the worker's answer is a message away
     const cap = captures[0] as RealtimeCapture<SaveState>;
     expect(cap.kept).toEqual({ "day:1": { t: 30 }, "day:2": { t: 60 } });
     expect(cap.run.tick).toBe(cap.tick);
@@ -403,6 +420,7 @@ describe("teardown capture", () => {
     await t.ticks(40);
     await t.drain(t.clock.now() + 60_000);
     await t.disconnect(0);
+    await t.advance(50); // the worker's answer is a message away
     expect(captures).toHaveLength(1);
     expect(captures[0]?.kind).toBe("release");
   });
@@ -472,6 +490,20 @@ describe("teardown capture", () => {
     expect(captures).toHaveLength(0);
   });
 
+  it("a recovery copy is no save: a link loss at the same tick still takes its capture", async () => {
+    const { captures, page } = withCaptures();
+    const t = await makeTable(page);
+    await t.start();
+    await t.ticks(40);
+    // As the previous test, but the capture is a recovery copy (2C): it is not noted as the newest.
+    const copy = await t.run(t.sessions[0]?.capture({ recovery: true }) as Promise<unknown>);
+    expect(copy).not.toBeNull();
+    await t.disconnect(0);
+    await t.advance(50);
+    expect(captures).toHaveLength(1);
+    expect(captures[0]?.kind).toBe("linkLost");
+  });
+
   it("a worker that ticked since the last capture is captured again", async () => {
     const { captures, page } = withCaptures();
     const t = await makeTable(page);
@@ -480,6 +512,7 @@ describe("teardown capture", () => {
     await t.run(t.sessions[0]?.capture({ pause: false }) as Promise<unknown>);
     await t.ticks(20);
     await t.disconnect(0);
+    await t.advance(50); // the worker's answer is a message away
     expect(captures).toHaveLength(1);
   });
 

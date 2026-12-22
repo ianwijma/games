@@ -267,7 +267,7 @@ export type ServerMessage =
   | { t: "committed"; seq: number }
   | { t: "alarm"; id: string }
   | { t: "pong"; n: number; now: number }
-  | { t: "error"; code: ErrorCode; message: string }
+  | { t: "error"; code: ErrorCode; message: string; seq?: number }
   /** The relay closes the connection right after this. Do not auto-reconnect. */
   | { t: "bye"; reason: ByeReason; message?: string; why?: ByeWhy };
 

@@ -2,8 +2,8 @@ name: Preview
 
 # Per-PR preview deployments (see "Preview deployments" in docs/deployment.md).
 #
-# For an open PR from a branch in this repo that has the `preview` label, this runs the CI checks
-# and then pushes two images built from the PR's head commit:
+# For an open PR from a branch in this repo that has the `preview` label, this pushes two images
+# built from the PR's head commit, without waiting for CI:
 #
 #   ghcr.io/ianwijma/games-web:pr-<n>-<head sha>     NEXT_PUBLIC_RELAY_URL=wss://games-relay-pr-<n>.wijma.cloud/ws
 #   ghcr.io/ianwijma/games-relay:pr-<n>-<head sha>
@@ -44,7 +44,8 @@ env:
   HEAD_SHA: ${{ github.event.pull_request.head.sha }}
 
 jobs:
-  checks:
+  images:
+    # No tests here, so a preview is live as soon as possible. The PR's own CI run (ci.yml) has them.
     # Same-repo PRs only; open; and either just labelled `preview` or a new commit on a labelled PR.
     if: >-
       github.event.pull_request.head.repo.full_name == github.repository &&
@@ -53,12 +54,6 @@ jobs:
         (contains(fromJSON('["opened", "synchronize", "reopened"]'), github.event.action) &&
          contains(github.event.pull_request.labels.*.name, 'preview'))
       )
-    permissions:
-      contents: read
-    uses: ./.github/workflows/ci.yml
-
-  images:
-    needs: checks
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:

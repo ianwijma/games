@@ -194,53 +194,136 @@ export function regionPatches(
   settings: PatchSettings,
 ): RegionPatch[] {
   observer?.({ what: "region", rx, ry });
-  const side = settings.side;
-  const centre = pitCentre(side);
-  const regionKey = ry * 4096 + rx;
-  const x0 = rx * WORLD.region;
-  const y0 = ry * WORLD.region;
-  const spanX = Math.max(1, Math.min(WORLD.region, side - x0) - 2 * WORLD.patchMargin);
-  const spanY = Math.max(1, Math.min(WORLD.region, side - y0) - 2 * WORLD.patchMargin);
+  const g = regionGeometry(rx, ry, settings.side);
   const out: RegionPatch[] = [];
   for (let kind = 0; kind < ORE_KINDS.length; kind++) {
-    const count =
-      TUNING.orePatchesMin +
-      (hash(seed, SALT_COUNT, kind, regionKey) % (TUNING.orePatchesMax - TUNING.orePatchesMin + 1));
-    for (let index = 0; index < count; index++) {
-      const slot = kind * 16 + index * 4;
-      const r =
-        WORLD.patchRadiusMin +
-        (hash(seed, SALT_RADIUS, slot, regionKey) %
-          (WORLD.patchRadiusMax - WORLD.patchRadiusMin + 1));
-      let first: Disc | null = null;
-      let firstGround: Disc | null = null;
-      let chosen: Disc | null = null;
-      for (let probe = 0; probe < WORLD.patchProbes; probe++) {
-        const cx = x0 + WORLD.patchMargin + (hash(seed, SALT_X, slot + probe, regionKey) % spanX);
-        const cy = y0 + WORLD.patchMargin + (hash(seed, SALT_Y, slot + probe, regionKey) % spanY);
-        const disc = { cx, cy, r };
-        first ??= disc;
-        if (noiseGround(seed, cx, cy, centre) !== GROUND) continue;
-        firstGround ??= disc;
-        if (isOpenLand(seed, side, centre, disc)) {
-          chosen = disc;
-          break;
-        }
-      }
-      if (!chosen) {
-        out.push(
-          firstGround
-            ? { ...firstGround, kind, index, fate: "blocked" }
-            : { ...(first as Disc), kind, index, fate: "no-ground" },
-        );
-      } else if (discReachesPit(chosen, centre)) {
-        out.push({ ...chosen, kind, index, fate: "near-pit" });
-      } else {
-        out.push({ ...chosen, kind, index, fate: "kept" });
-      }
-    }
+    const count = candidateCount(seed, kind, g);
+    for (let index = 0; index < count; index++) out.push(resolveCandidate(seed, g, kind, index));
   }
   return out;
+}
+
+/** What one region's candidates are drawn from. */
+interface RegionGeometry {
+  side: number;
+  centre: number;
+  regionKey: number;
+  x0: number;
+  y0: number;
+  spanX: number;
+  spanY: number;
+}
+
+function regionGeometry(rx: number, ry: number, side: number): RegionGeometry {
+  const x0 = rx * WORLD.region;
+  const y0 = ry * WORLD.region;
+  return {
+    side,
+    centre: pitCentre(side),
+    regionKey: ry * 4096 + rx,
+    x0,
+    y0,
+    spanX: Math.max(1, Math.min(WORLD.region, side - x0) - 2 * WORLD.patchMargin),
+    spanY: Math.max(1, Math.min(WORLD.region, side - y0) - 2 * WORLD.patchMargin),
+  };
+}
+
+const candidateCount = (seed: number, kind: number, g: RegionGeometry): number =>
+  TUNING.orePatchesMin +
+  (hash(seed, SALT_COUNT, kind, g.regionKey) % (TUNING.orePatchesMax - TUNING.orePatchesMin + 1));
+
+const candidateRadius = (seed: number, slot: number, g: RegionGeometry): number =>
+  WORLD.patchRadiusMin +
+  (hash(seed, SALT_RADIUS, slot, g.regionKey) % (WORLD.patchRadiusMax - WORLD.patchRadiusMin + 1));
+
+const probeX = (seed: number, slot: number, probe: number, g: RegionGeometry): number =>
+  g.x0 + WORLD.patchMargin + (hash(seed, SALT_X, slot + probe, g.regionKey) % g.spanX);
+
+const probeY = (seed: number, slot: number, probe: number, g: RegionGeometry): number =>
+  g.y0 + WORLD.patchMargin + (hash(seed, SALT_Y, slot + probe, g.regionKey) % g.spanY);
+
+/** One candidate and its fate: the first probe on open land wins (see `regionPatches`). */
+function resolveCandidate(
+  seed: number,
+  g: RegionGeometry,
+  kind: number,
+  index: number,
+): RegionPatch {
+  const slot = kind * 16 + index * 4;
+  const r = candidateRadius(seed, slot, g);
+  let first: Disc | null = null;
+  let firstGround: Disc | null = null;
+  let chosen: Disc | null = null;
+  for (let probe = 0; probe < WORLD.patchProbes; probe++) {
+    const disc = { cx: probeX(seed, slot, probe, g), cy: probeY(seed, slot, probe, g), r };
+    first ??= disc;
+    if (noiseGround(seed, disc.cx, disc.cy, g.centre) !== GROUND) continue;
+    firstGround ??= disc;
+    if (isOpenLand(seed, g.side, g.centre, disc)) {
+      chosen = disc;
+      break;
+    }
+  }
+  if (!chosen) {
+    return firstGround
+      ? { ...firstGround, kind, index, fate: "blocked" }
+      : { ...(first as Disc), kind, index, fate: "no-ground" };
+  }
+  return { ...chosen, kind, index, fate: discReachesPit(chosen, g.centre) ? "near-pit" : "kept" };
+}
+
+const MAX_CANDIDATES_CACHED = 8192;
+let candidateCache: { seed: number; side: number; map: Map<number, RegionPatch> } | null = null;
+
+/** `resolveCandidate`, remembered: the points of one overview cell share a region. */
+function resolveCached(seed: number, g: RegionGeometry, kind: number, index: number): RegionPatch {
+  let cache = candidateCache;
+  if (!cache || cache.seed !== seed || cache.side !== g.side) {
+    cache = { seed, side: g.side, map: new Map() };
+    candidateCache = cache;
+  } else if (cache.map.size >= MAX_CANDIDATES_CACHED) cache.map.clear();
+  const key = g.regionKey * 8 + kind * 2 + index;
+  let p = cache.map.get(key);
+  if (!p) {
+    p = resolveCandidate(seed, g, kind, index);
+    cache.map.set(key, p);
+  }
+  return p;
+}
+
+/**
+ * The kept regional patch covering tile (x, y), or null: the same answer as looking through
+ * `regionSurvivors` in kind order, without resolving the region. A candidate can only cover the tile
+ * when one of its (cheap, hashed) probe centres is within its radius, so only those few candidates
+ * are resolved. Use it for point queries; chunks share one region lookup instead.
+ */
+export function keptPatchAt(
+  seed: number,
+  x: number,
+  y: number,
+  settings: PatchSettings,
+): RegionPatch | null {
+  const rx = (x - (x % WORLD.region)) / WORLD.region;
+  const ry = (y - (y % WORLD.region)) / WORLD.region;
+  const g = regionGeometry(rx, ry, settings.side);
+  for (let kind = 0; kind < ORE_KINDS.length; kind++) {
+    const count = candidateCount(seed, kind, g);
+    for (let index = 0; index < count; index++) {
+      const slot = kind * 16 + index * 4;
+      const r = candidateRadius(seed, slot, g);
+      const r2 = r * r;
+      let near = false;
+      for (let probe = 0; probe < WORLD.patchProbes && !near; probe++) {
+        const dx = x - probeX(seed, slot, probe, g);
+        const dy = y - probeY(seed, slot, probe, g);
+        near = dx * dx + dy * dy <= r2;
+      }
+      if (!near) continue;
+      const p = resolveCached(seed, g, kind, index);
+      if (p.fate === "kept" && inDisc(p, x, y)) return p;
+    }
+  }
+  return null;
 }
 
 const regionCache = new Map<string, RegionPatch[]>();

@@ -7,10 +7,10 @@ import type { ReactNode } from "react";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Action, State } from "../../types";
+import type { Action, DayReport, State } from "../../types";
 import { DayEnd } from "./DayEnd";
-import { colourOf, makeGame } from "./fixture";
-import { GRAPH_MS, SPLASH_MS } from "./sequence";
+import { colourOf, dayEndOf, makeGame, reportFrom } from "./fixture";
+import { DayEndMemory, GRAPH_MS, SPLASH_MS, type Step } from "./sequence";
 
 declare global {
   var IS_REACT_ACT_ENVIRONMENT: boolean;
@@ -36,35 +36,44 @@ vi.mock("@games/react", async (importOriginal) => ({
 
 const mounted: { host: HTMLDivElement; root: Root }[] = [];
 
-function mount(
-  game: State,
-  o: {
-    me?: string;
-    isOwner?: boolean;
-    act?: (a: Action) => void;
-    chat?: boolean;
-    round?: number;
-  } = {},
-) {
-  const host = document.createElement("div");
-  document.body.append(host);
-  const root = createRoot(host);
+interface MountOptions {
+  me?: string;
+  isOwner?: boolean;
+  act?: (a: Action) => void;
+  chat?: boolean;
+  /** The day's report as the area installed it; absent: installed, null: not arrived yet. */
+  report?: DayReport | null;
+  /** The board's page memory: where the sequence starts, and told when it began. */
+  memory?: DayEndMemory;
+  start?: Step;
+}
+
+/** The screen for a game, as the board renders it. */
+function screen(game: State, o: MountOptions = {}) {
   const chat: { inline(): ReactNode } | undefined = o.chat
     ? { inline: () => <div data-testid="chat">chat box</div> }
     : undefined;
-  act(() =>
-    root.render(
-      <DayEnd
-        game={game}
-        me={o.me ?? "p0"}
-        colours={colourOf}
-        isOwner={o.isOwner ?? false}
-        round={o.round}
-        act={o.act ?? (() => {})}
-        chat={chat}
-      />,
-    ),
+  const head = dayEndOf(game);
+  return (
+    <DayEnd
+      game={head}
+      report={o.report === undefined ? reportFrom(game) : o.report}
+      me={o.me ?? "p0"}
+      colours={colourOf}
+      isOwner={o.isOwner ?? false}
+      start={o.start ?? o.memory?.start(head.reportId) ?? "splash"}
+      onBegin={o.memory ? (id) => o.memory?.begin(id) : undefined}
+      act={o.act ?? (() => {})}
+      chat={chat}
+    />
   );
+}
+
+function mount(game: State, o: MountOptions = {}) {
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  act(() => root.render(screen(game, o)));
   mounted.push({ host, root });
   return { host, root };
 }
@@ -90,7 +99,6 @@ const q = <T extends Element>(host: Element, sel: string): T => {
 beforeEach(() => {
   world.api = null;
   vi.useFakeTimers();
-  sessionStorage.clear();
 });
 afterEach(() => {
   for (const m of mounted.splice(0)) {
@@ -154,7 +162,6 @@ describe("the sequence", () => {
     expect(a.host.querySelector('[aria-pressed="true"]')).toBeNull();
     expect(a.host.querySelector(".mod-de-modal")).toBeNull();
 
-    sessionStorage.clear();
     const b = mount(makeGame({ seed: 2 }));
     wait(SPLASH_MS, GRAPH_MS, GRAPH_MS);
     expect(stepOf(b.host)).toBe("walk");
@@ -178,23 +185,81 @@ describe("the sequence", () => {
     expect(stepOf(two.host)).toBe("actions");
   });
 
-  it("a reload after it was seen lands on the report, not the splash", () => {
+  it("starts once for a report id: the page remembers, a second mount lands on the report", () => {
+    const memory = new DayEndMemory();
+    memory.land(1, 6, false);
     const game = makeGame({ seed: 5, day: 7 });
-    const first = mount(game);
+    const first = mount(game, { memory });
     expect(stepOf(first.host)).toBe("splash");
-    // A reload is a new mount of the same day-end (the first one stays here, only to be cleaned up).
-    const again = mount(game);
+    // The same day end again (the screen came back): the sequence does not start again.
+    const again = mount(game, { memory });
     expect(stepOf(again.host)).toBe("report");
     // The next day's end is a new one.
-    const next = mount(makeGame({ seed: 5, day: 8 }));
+    const next = mount(makeGame({ seed: 5, day: 8 }), { memory });
     expect(stepOf(next.host)).toBe("splash");
   });
 
-  it("the same typed seed in another round of the same tab plays the sequence again", () => {
-    const game = makeGame({ seed: 5, day: 1 });
-    mount(game, { round: 3 });
-    expect(stepOf(mount(game, { round: 3 }).host)).toBe("report"); // a reload of round 3
-    expect(stepOf(mount(game, { round: 4 }).host)).toBe("splash"); // a replay is round 4
+  it("never restarts for an id, whatever the screen does in between", () => {
+    const memory = new DayEndMemory();
+    memory.land(1, 0, false);
+    const game = makeGame({ day: 3 });
+    const a = mount(game, { memory });
+    wait(SPLASH_MS);
+    expect(stepOf(a.host)).toBe("money");
+    // The screen comes back (a remount): the report, not the splash.
+    const b = mount(game, { memory });
+    expect(stepOf(b.host)).toBe("report");
+    // Continue and the next shift is a new id: its splash.
+    expect(memory.start(3)).toBe("report");
+    expect(memory.start(4)).toBe("splash");
+  });
+
+  it("a page that loads into the shift lands on the report; the next day end plays its splash", () => {
+    const memory = new DayEndMemory();
+    memory.land(1, 7, true); // the first head this page sees is already in the shift of day 7
+    expect(memory.start(7)).toBe("report");
+    expect(memory.start(8)).toBe("splash");
+    // A page that loads in the middle of a day has seen no day end.
+    const day = new DayEndMemory();
+    day.land(1, 7, false);
+    expect(day.start(8)).toBe("splash");
+  });
+
+  it("a new round plays its sequences again, whatever the old one saw", () => {
+    const memory = new DayEndMemory();
+    memory.land(3, 5, false);
+    memory.begin(5);
+    expect(memory.start(5)).toBe("report");
+    memory.land(4, 0, false); // another round: its report ids start at 1 again
+    expect(memory.start(1)).toBe("splash");
+  });
+
+  it("the splash never waits for the report: it shows from the head with no report installed", () => {
+    const { host } = mount(makeGame({ day: 4, earned: 1000, quota: 900 }), { report: null });
+    expect(stepOf(host)).toBe("splash");
+    expect(host.textContent).toContain("Quota hit");
+    expect(host.textContent).toContain("$1,000 of $900");
+  });
+
+  it("the graphs stay empty until the report is installed, then draw", () => {
+    const game = makeGame({ players: 4 });
+    const { host, root } = mount(game, { report: null });
+    wait(SPLASH_MS, GRAPH_MS);
+    expect(stepOf(host)).toBe("actions");
+    expect(host.querySelector('[data-graph="actions"]')).not.toBeNull();
+    expect(host.querySelectorAll("polyline[data-player]")).toHaveLength(0);
+    // The last piece lands: the report is installed and the same box draws.
+    act(() => root.render(screen(game, {})));
+    expect(stepOf(host)).toBe("actions");
+    expect(host.querySelectorAll("polyline[data-player]").length).toBeGreaterThan(0);
+  });
+
+  it("a report of another day does not draw in this day end", () => {
+    const game = makeGame({ players: 3, day: 5 });
+    const old = reportFrom(makeGame({ players: 3, day: 4 }));
+    const { host } = mount(game, { report: old });
+    wait(SPLASH_MS, GRAPH_MS);
+    expect(host.querySelectorAll("polyline[data-player]")).toHaveLength(0);
   });
 
   it("nothing in the animation reacts to a tap in any other way", () => {
@@ -314,11 +379,7 @@ describe("the world save (2B, d46, d120)", () => {
     // A new api object (the shell's state changed) for the same day end saves nothing more.
     const again = api();
     world.api = again;
-    act(() =>
-      root.render(
-        <DayEnd game={makeGame({ day: 4 })} me="p0" colours={colourOf} isOwner act={() => {}} />,
-      ),
-    );
+    act(() => root.render(screen(makeGame({ day: 4 }), { isOwner: true })));
     expect(again.saveDayEnd).not.toHaveBeenCalled();
     expect(mine.saveDayEnd).toHaveBeenCalledTimes(1);
   });
@@ -335,11 +396,7 @@ describe("the world save (2B, d46, d120)", () => {
     const mine = api();
     world.api = mine;
     const { root } = mount(makeGame({ day: 4 }), { isOwner: true });
-    act(() =>
-      root.render(
-        <DayEnd game={makeGame({ day: 5 })} me="p0" colours={colourOf} isOwner act={() => {}} />,
-      ),
-    );
+    act(() => root.render(screen(makeGame({ day: 5 }), { isOwner: true })));
     expect(mine.saveDayEnd).toHaveBeenCalledTimes(2);
   });
 

@@ -4,8 +4,10 @@
  */
 import { createRealtimeTable } from "@games/realtime/testing";
 import { describe, expect, it } from "vitest";
-import { joinOptions, shelve } from "./characters";
+import { joinOptions, shelveFrom } from "./characters";
 import { game } from "./game";
+import { emptyInventory } from "./inventory";
+import { pictureOf } from "./picture";
 import { tools } from "./tools/host";
 
 const DEVICES = ["dev-ann", "dev-bo"];
@@ -23,14 +25,18 @@ describe("a new world records the devices", () => {
     if (!state) throw new Error("no round");
     for (const [i, seat] of state.seats.entries()) {
       expect(state.plays[seat]?.device).toBe(DEVICES[i]);
-      expect(shelve(state, seat)?.lastDevice).toBe(DEVICES[i]);
+      const [p, plays] = [state.players[seat], state.plays[seat]];
+      if (!p || !plays) throw new Error("no seat");
+      expect(shelveFrom(p, emptyInventory(), plays).lastDevice).toBe(DEVICES[i]);
     }
     // The second seat leaves: its character stays, and its device is offered that character.
     const [, bo] = state.seats;
-    const ch = shelve(state, bo as string);
-    if (!ch) throw new Error("no character");
-    state.characters[ch.id] = ch;
-    expect(joinOptions(state, "p9", "dev-bo").suggested).toBe(ch.id);
-    expect(joinOptions(state, "p9", "dev-ann").suggested).toBeNull();
+    const [p, plays] = [state.players[bo as string], state.plays[bo as string]];
+    if (!p || !plays) throw new Error("no character");
+    const ch = shelveFrom(p, emptyInventory(), plays);
+    const picture = pictureOf(state);
+    picture.characters[ch.id] = ch;
+    expect(joinOptions(picture, "p9", "dev-bo").suggested).toBe(ch.id);
+    expect(joinOptions(picture, "p9", "dev-ann").suggested).toBeNull();
   });
 });

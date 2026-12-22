@@ -23,7 +23,9 @@ function fakeSprites(): Sprites {
     return "other";
   };
   const sprite = (n: string, args: unknown[]): Sprite => {
-    const key = `${n}:${args.map((a) => JSON.stringify(a)).join(":")}`;
+    // Called for every tile of every frame: no `JSON.stringify` for the numbers.
+    let key = n;
+    for (const a of args) key += `:${typeof a === "number" ? a : JSON.stringify(a)}`;
     let s = made.get(key);
     if (!s) {
       const canvas = {} as HTMLCanvasElement;
@@ -33,11 +35,17 @@ function fakeSprites(): Sprites {
     }
     return s;
   };
+  const getters = new Map<string, (...args: unknown[]) => Sprite>();
   return new Proxy({} as Sprites, {
-    get:
-      (_t, name) =>
-      (...args: unknown[]) =>
-        sprite(String(name), args),
+    get: (_t, name) => {
+      const n = String(name);
+      let fn = getters.get(n);
+      if (!fn) {
+        fn = (...args: unknown[]) => sprite(n, args);
+        getters.set(n, fn);
+      }
+      return fn;
+    },
   });
 }
 

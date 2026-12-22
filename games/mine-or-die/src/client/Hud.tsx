@@ -8,10 +8,11 @@
 import type { PlayerId } from "@games/game";
 import { useTestTools, useWorldSave } from "@games/react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
+import type { AreaCache } from "../area/guest";
 import type { ItemId } from "../items";
 import { PIT_VALUES } from "../tuning";
 import type { BuildingKind, State } from "../types";
-import { ReportsSection, type ReportsSectionProps } from "./dayend";
+import { type ReportsGame, ReportsSection } from "./dayend";
 import { formatClock, formatMoney, groupDigits, quotaShare } from "./format";
 import { useSheetGuard } from "./guard";
 import { type JoinControls, JoinSection } from "./Join";
@@ -173,7 +174,9 @@ export function EndDayVote({
 export function Menu({
   game,
   hud,
-  kept,
+  reports,
+  cache,
+  onOpenReport,
   colours,
   me,
   isOwner,
@@ -185,7 +188,12 @@ export function Menu({
 }: {
   game: State;
   hud: HudState;
-  kept: ReportsSectionProps["kept"];
+  /** The report ids and phase the list reads (the head's). */
+  reports: ReportsGame;
+  /** The page's area cache, where the reports land. */
+  cache?: AreaCache | undefined;
+  /** Sends `openReport`: a day's id, or null when the screen closed. */
+  onOpenReport(id: number | null): void;
   colours(p: PlayerId): string;
   me?: PlayerId | null;
   isOwner: boolean;
@@ -223,7 +231,13 @@ export function Menu({
           </div>
         )}
         <Section title="Reports">
-          <ReportsSection game={game} kept={kept} colours={colours} me={me} />
+          <ReportsSection
+            game={reports}
+            cache={cache}
+            colours={colours}
+            me={me}
+            onOpen={onOpenReport}
+          />
         </Section>
         <Section title="World seed">
           <p className="mod-seed">{game.seed}</p>

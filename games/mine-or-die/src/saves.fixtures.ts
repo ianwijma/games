@@ -1,23 +1,33 @@
 /**
- * Builders of the checked-in saves under `test/saves/` (2B) and of worlds the save tests use. A
- * fixture is made here, printed by `saves.print.test.ts` (`PRINT_SAVE=1`) and stored as `.json`
- * (the spec names `.json.gz`; gzip is the shell's, the fixture is the envelope itself).
+ * Builders of worlds the save tests use and of the checked-in step 2 save under `test/saves/` (2C).
+ * The version 15 fixtures of 2B (`d4.json`, `d4-at-limit.json`) are checked-in files: this build
+ * writes version 16 saves, so it cannot make them again. The step 2 fixture is made here, printed
+ * by `saves.print.test.ts` (`PRINT_SAVE=1`) and stored as `.json` (the spec names `.json.gz`; gzip is
+ * the shell's, the fixture is the envelope itself).
  */
-import { createEnvelope, createRandom, type SaveEnvelope, type SaveGame } from "@games/game";
+import { createEnvelope, type GameSaves, type SaveEnvelope, type SaveGame } from "@games/game";
+import type { WorldSave } from "@games/realtime";
 import { dayTicks } from "./day";
 import { game } from "./game";
 import { GENERATOR_VERSION } from "./gen";
-import { bound, worldLimit } from "./limit";
+import { toSave } from "./saves";
 import { joinPlayer, leavePlayer } from "./seats";
 import { createRig, type Rig } from "./testing";
-import type { Controls, Event, State } from "./types";
+import type { Controls, Head } from "./types";
+import { invOf } from "./worldstate";
 
 /** The part of the definition the save functions read. */
-export const saveGame: SaveGame<State> = {
+export const saveGame: SaveGame<WorldSave<Head>> = {
   id: game.id,
   version: game.version,
-  saves: game.saves as NonNullable<typeof game.saves>,
+  // `defineRealtimeGame` derives the hooks over the capture (head and world data); its type says `Head`.
+  saves: game.saves as unknown as GameSaves<WorldSave<Head>>,
 };
+
+/** What the worker's capture hands the page: the head and the world's save data, from one tick. */
+export function captureOf(rig: Rig): WorldSave<Head> {
+  return { head: structuredClone(rig.head), world: toSave(rig.head, rig.world) };
+}
 
 /** Ends today's day with the quota met and starts the next one (what the owner does). */
 export function finishDay(rig: Rig): void {
@@ -35,23 +45,13 @@ export function rigInDay(day: number, players = 2, seed = 2024): Rig {
   return rig;
 }
 
-const ctxOf = (rig: Rig) => ({
-  tick: rig.tick,
-  random: createRandom(rig.tick + 1),
-  seats: rig.state.seats,
-  emit: (_e: Event) => {},
-  owner: rig.owner,
-  keep: () => {},
-});
-
 /** Someone joins with `device` and leaves again: their character stays, unassigned, with its items. */
 export function leaveACharacter(rig: Rig, id: string, name: string, device: string): void {
-  rig.state.picks[id] = { c: null, device };
-  joinPlayer(rig.state, { id, name }, ctxOf(rig));
-  const p = rig.state.players[id];
-  if (!p) throw new Error("no joiner");
-  p.inv[0] = { item: "gear", n: 7 };
-  leavePlayer(rig.state, id, ctxOf(rig));
+  rig.head.picks[id] = { c: null, device };
+  joinPlayer(rig.head, rig.world, { id, name }, rig.ctx());
+  if (!rig.head.players[id]) throw new Error("no joiner");
+  invOf(rig.world, id)[0] = { item: "gear", n: 7 };
+  leavePlayer(rig.head, rig.world, id, rig.ctx());
 }
 
 /** A small factory, items in hands and a job and a craft in progress, and a minute walked. */
@@ -86,8 +86,12 @@ export function walk(rig: Rig, ticks: number): void {
   rig.run(ticks, controls);
 }
 
-/** The D4 world: day 4, mid-day, two players, a factory, an unassigned character, three kept days. */
-export function buildD4(): SaveEnvelope {
+/**
+ * The step 2 world (the first release's save, which 3A and 3B migrate from): the D4 world of 2B
+ * made again by this build: day 4, mid-day, two players, a factory, an unassigned character, three
+ * reports in the world.
+ */
+export function buildStep2(): SaveEnvelope {
   const rig = rigInDay(4);
   leaveACharacter(rig, "p2", "Dana", "11111111-2222-4333-8444-555555555555");
   rig.state.names.p0 = "Bo";
@@ -98,8 +102,8 @@ export function buildD4(): SaveEnvelope {
   walk(rig, 2400);
   busy(rig);
   return createEnvelope(saveGame, {
-    worldId: "00000000-0000-4000-8000-000000000004",
-    name: "Fixture D4",
+    worldId: "00000000-0000-4000-8000-000000000016",
+    name: "Fixture step 2",
     createdAt: 1_700_000_000_000,
     savedAt: 1_700_000_100_000,
     kind: "background",
@@ -107,59 +111,6 @@ export function buildD4(): SaveEnvelope {
     revision: 7,
     generatorVersion: GENERATOR_VERSION,
     run: { rng: 0x1234abcd, tick: rig.tick, round: 1, acts: { p1: { n: 3, ok: true } } },
-    state: rig.state,
-    kept: Object.fromEntries(rig.kept) as never,
-  });
-}
-
-/**
- * The D4 world filled to the limit (for 2C): empty belts and then single felled trees until `bound`
- * is within 175 bytes of `worldLimitBytes`.
- */
-export function buildD4AtLimit(): SaveEnvelope {
-  const rig = rigInDay(4);
-  leaveACharacter(rig, "p2", "Dana", "11111111-2222-4333-8444-555555555555");
-  furnish(rig);
-  walk(rig, 600);
-  busy(rig);
-  const limit = worldLimit();
-  const seats = rig.state.seats;
-  const side = rig.state.settings.side;
-  // Belts first (big in the bound, small in the file), a row at a time on open ground.
-  const spot = rig.mineSpot("iron-ore", 2);
-  if (!spot) throw new Error("no mine spot");
-  let y = spot.y + 3;
-  let x = spot.x;
-  while (bound(rig.state, seats) < limit - 600 && y < side - 2) {
-    rig.put("belt", x, y, 0);
-    x += 1;
-    if (x >= side - 2) {
-      x = spot.x;
-      y += 1;
-    }
-  }
-  // Single trees to land close under the limit: a record costs about nine bytes in the bound.
-  let index = 0;
-  while (bound(rig.state, seats) < limit - 90) {
-    const cx = 0;
-    const cy = 0;
-    const key = `${cx},${cy}`;
-    const delta = rig.state.chunks[key] ?? {};
-    rig.state.chunks[key] = delta;
-    delta.trees = { ...delta.trees, [String(index)]: 0 };
-    index += 1;
-  }
-  return createEnvelope(saveGame, {
-    worldId: "00000000-0000-4000-8000-0000000000d4",
-    name: "Fixture D4 at the limit",
-    createdAt: 1_700_000_000_000,
-    savedAt: 1_700_000_200_000,
-    kind: "dayEnd",
-    ended: false,
-    revision: 12,
-    generatorVersion: GENERATOR_VERSION,
-    run: { rng: 0x0badf00d, tick: rig.tick, round: 1, acts: {} },
-    state: rig.state,
-    kept: Object.fromEntries(rig.kept) as never,
+    state: captureOf(rig),
   });
 }

@@ -1,7 +1,7 @@
 /** The splitter and arm art: every turn draws, the turns differ, and the swing runs as described. */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NODE_TICKS } from "../tuning";
-import { ARM_FRAMES, armCycle, armFrame, armHand, armPose, drawArm } from "./arm";
+import { ARM_FRAMES, armCycle, armFrame, armHand, armLoop, armPose, drawArm } from "./arm";
 import type { Ctx } from "./draw";
 import {
   drawSplitterBay,
@@ -163,6 +163,11 @@ describe("splitter art", () => {
 });
 
 describe("arm art", () => {
+  it("a looping arm outside a day (rate 0) stands at the back whatever its offset", () => {
+    for (const offset of [0, 7, 19, 29]) expect(armLoop(123, 0, 15, offset)).toBe(0);
+    expect(armLoop(123, 1, 15, 7)).toBeGreaterThan(0);
+  });
+
   it("draws four different turns", () => {
     const drawn = [0, 1, 2, 3].map((rot) => recorded((c) => drawArm(c, rot, 0)));
     for (const d of drawn) expect(d.length).toBeGreaterThan(100);

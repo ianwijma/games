@@ -209,6 +209,7 @@ describe("same-room recovery: the owner's page reloads", () => {
 
     await t.setVisible(0, true);
     expect(t.ownerState()).toMatchObject({ deadline: null, loading: true });
+    await t.advance(10); // the worker's load is a message away
     expect(host(t).tick).toBeGreaterThanOrEqual(cap.tick); // started from R, not the checkpoint
     await t.advance(600);
     expect(t.ownerState()).toMatchObject({ deadline: null, loading: false });

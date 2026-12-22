@@ -468,6 +468,80 @@ html.mod-noscroll body {
   min-height: 48px;
 }
 
+/*
+ * Another player's items (2C, d105): the same panel as the sheet, its slots only to look at. They are
+ * no buttons, so no pointer cursor and no press.
+ */
+.mod-others {
+  pointer-events: auto;
+  align-self: center;
+  width: min(480px, 100%);
+  display: grid;
+  gap: 8px;
+  padding: 8px max(8px, env(safe-area-inset-right)) 8px max(8px, env(safe-area-inset-left));
+  background: var(--mod-panel);
+  border: 2px solid var(--mod-panel-edge);
+  border-bottom: 0;
+  border-radius: 12px 12px 0 0;
+  touch-action: none;
+}
+
+.mod-others-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mod-others-text {
+  min-width: 0;
+}
+
+.mod-others-text h2 {
+  margin: 0;
+  font-size: 16px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mod-others-text p {
+  margin: 0;
+  font-size: 12px;
+  color: rgb(242 239 230 / 0.7);
+}
+
+.mod-others-close {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--mod-plate-edge);
+  border-radius: 8px;
+  background: var(--mod-plate);
+  color: var(--mod-ink);
+  cursor: pointer;
+}
+
+/*
+ * The look-only panel has 3 rows of square slots: on a short landscape phone (390 px) that is taller
+ * than the room above the hotbar and slid under the HUD row, hiding its title and Close. The slots
+ * give up height first (never below 48 px, and back to square on tall screens).
+ */
+.mod-others .mod-grid .mod-slot {
+  aspect-ratio: auto;
+  height: clamp(48px, calc((100dvh - 250px) / 3), 88px);
+}
+
+.mod-slot--look {
+  cursor: default;
+}
+
+.mod-slot--look:active {
+  transform: none;
+}
+
 .mod-tabs {
   min-width: 0;
   margin: 0;
@@ -1516,6 +1590,111 @@ body:has(.mod-menu-joins) .join-banner {
 
 .mod-dialog-foot > * {
   flex: 1 1 0;
+}
+
+/*
+ * 2C, d124: the minimap, top right under the HUD row (screen-corners.webp, "After"): the menu button
+ * stays in the HUD row above it and the chat is bottom right, so the three never share a spot. 96 px
+ * of map inside a 2 px edge, all one tap target. Below the menu (z-index 14) and the HUD.
+ */
+.mod-minimap {
+  --mod-minimap: 96px;
+  position: absolute;
+  z-index: 11;
+  top: calc(max(8px, env(safe-area-inset-top, 0px)) + 70px);
+  right: max(8px, env(safe-area-inset-right, 0px));
+  box-sizing: border-box;
+  width: calc(var(--mod-minimap) + 4px);
+  height: calc(var(--mod-minimap) + 4px);
+  padding: 0;
+  display: block;
+  overflow: hidden;
+  border: 2px solid var(--mod-plate-edge);
+  border-radius: 8px;
+  background: rgb(35 37 43 / 0.94);
+  cursor: pointer;
+}
+
+.mod-minimap canvas {
+  display: block;
+  width: var(--mod-minimap);
+  height: var(--mod-minimap);
+}
+
+/* Before the grid arrives: a quiet dashed box, nothing to tap (a dashed edge is not only colour). */
+.mod-minimap[data-state="waiting"] {
+  display: grid;
+  place-items: center;
+  border-style: dashed;
+  background: rgb(35 37 43 / 0.55);
+  color: var(--mod-ink);
+  font-size: 14px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  opacity: 0.72;
+  cursor: default;
+  pointer-events: none;
+}
+
+/* The full-screen overview: the whole map edge to edge, a close button top right, zoom bottom right. */
+.mod-overview {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  background: #17181c;
+  color: var(--mod-ink);
+  overscroll-behavior: contain;
+}
+
+.mod-overview-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+  cursor: grab;
+}
+
+.mod-overview-canvas:active {
+  cursor: grabbing;
+}
+
+.mod-overview-close {
+  position: absolute;
+  top: max(8px, env(safe-area-inset-top, 0px));
+  right: max(8px, env(safe-area-inset-right, 0px));
+}
+
+.mod-overview-zoom {
+  position: absolute;
+  right: max(8px, env(safe-area-inset-right, 0px));
+  bottom: max(8px, env(safe-area-inset-bottom, 0px));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mod-overview-note {
+  position: absolute;
+  left: max(8px, env(safe-area-inset-left, 0px));
+  bottom: max(8px, env(safe-area-inset-bottom, 0px));
+  max-width: calc(100% - 80px - env(safe-area-inset-left, 0px));
+  margin: 0;
+  padding: 4px 10px;
+  border: 2px solid var(--mod-plate-edge);
+  border-radius: 8px;
+  background: rgb(35 37 43 / 0.94);
+  font-size: 14px;
+  line-height: 20px;
+  pointer-events: none;
 }
 
 /* The menu's "Waiting to join" heading looks like the other sections' (the core draws an h2). */

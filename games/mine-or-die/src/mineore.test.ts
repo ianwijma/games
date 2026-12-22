@@ -98,11 +98,8 @@ describe("which ore a new mine takes", () => {
     const rig = rigAt(MAJORITY);
     const events = build(rig, MAJORITY, "coal");
     expect(mineOf(rig, MAJORITY).ore).toBe("coal");
-    // A guest hears of it at once.
-    const { key, index } = locate(MAJORITY.x, MAJORITY.y);
-    expect(events.filter((e) => e.t === "mine")).toEqual([
-      { t: "mine", k: key, i: index, status: "working", ore: "coal" },
-    ]);
+    // No event tells a guest: the mine's picture is in its area (2C).
+    expect(events).toEqual([]);
   });
 
   it("refuses an ore that is not under it, and changes nothing", () => {
@@ -191,11 +188,7 @@ describe("what a mine takes", () => {
         tile.left + (rig.state.chunks[key]?.taken?.[index] ?? 0);
     }
     expect(oresUnder(rig.state, MAJORITY.x, MAJORITY.y).map((o) => o.item)).toEqual(["iron-ore"]);
-    const events = rig.run(TUNING.mineSecondsPerOre * 30);
-    const { key, index } = locate(MAJORITY.x, MAJORITY.y);
-    expect(events.filter((e) => e.t === "mine")).toEqual([
-      { t: "mine", k: key, i: index, status: "empty", ore: "coal" },
-    ]);
+    rig.run(TUNING.mineSecondsPerOre * 30);
     expect(mineOf(rig, MAJORITY).held).toBeNull();
   });
 });
@@ -213,8 +206,7 @@ describe("changing the ore", () => {
       ore: "coal",
     });
     expect(mineOf(rig, MAJORITY).ore).toBe("coal");
-    const { key, index } = locate(MAJORITY.x, MAJORITY.y);
-    expect(events).toEqual([{ t: "mine", k: key, i: index, status: "working", ore: "coal" }]);
+    expect(events).toEqual([]);
     // And back.
     rig.act(1, { type: "setMineOre", x: MAJORITY.x, y: MAJORITY.y, ore: "iron-ore" });
     expect(mineOf(rig, MAJORITY).ore).toBe("iron-ore");
@@ -229,7 +221,6 @@ describe("changing the ore", () => {
     rig.act(0, { type: "setMineOre", x: MAJORITY.x, y: MAJORITY.y, ore: "coal" });
     expect(mine.held).toBe("iron-ore");
     expect(mine.ore).toBe("coal");
-    expect(rig.events.at(-1)).toMatchObject({ t: "mine", status: "waiting", ore: "coal" });
   });
 
   it("refuses a kind that is not under it, one that is used up, a non-mine and a far mine", () => {

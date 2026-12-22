@@ -73,6 +73,41 @@ describe("export", () => {
     expect(exportFileName("///")).toBe("world.mod.json.gz");
   });
 
+  test("after a crash the file holds the newest recovery copy, not the full save of minutes ago", async () => {
+    const { store } = setup();
+    const writer = await stored(store, "w1", { state: { money: 10 } });
+    // A copy of the world as it was 3 s ago, on top of the stored full save.
+    const copy = await writer.saveRecovery(
+      toyEnvelope(writer, {
+        revision: writer.currentRevision(),
+        kind: "background",
+        state: { money: 777 },
+        savedAt: 9000,
+      }),
+    );
+    expect(copy.status).toBe("written");
+    const file = await exportWorld(store, "toy", "w1");
+    if (!file.ok) throw new Error(file.message);
+    const envelope = JSON.parse(dec(await gunzipBytes(file.bytes, 1e6)));
+    expect(envelope.data.money).toBe(777);
+    expect(envelope.worldId).toBe("w1");
+    expect(envelope.revision).toBe(1);
+  });
+
+  test("a copy that builds on an older full save is not exported", async () => {
+    const { store } = setup();
+    const writer = await stored(store, "w1", { state: { money: 10 } });
+    await writer.saveRecovery(
+      toyEnvelope(writer, { revision: 1, kind: "background", state: { money: 777 } }),
+    );
+    await writer.save(toyEnvelope(writer, { state: { money: 20 } }));
+    await writer.settled();
+    const file = await exportWorld(store, "toy", "w1");
+    if (!file.ok) throw new Error(file.message);
+    const envelope = JSON.parse(dec(await gunzipBytes(file.bytes, 1e6)));
+    expect(envelope.data.money).toBe(20);
+  });
+
   test("a missing world has no file", async () => {
     const { store } = setup();
     expect(await exportWorld(store, "toy", "nope")).toMatchObject({ ok: false, code: "missing" });

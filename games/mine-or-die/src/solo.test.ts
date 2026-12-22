@@ -191,7 +191,8 @@ describe("a solo player reaches day 2 by hand", () => {
     expect(rig.state.earned).toBeGreaterThanOrEqual(rig.state.quota);
     rig.act(0, { type: "continueDay" });
     expect(rig.state).toMatchObject({ day: 2, phase: "day", quota: 12000 });
-    expect(rig.keeps.map((k) => k.key)).toEqual(["day:1"]);
+    expect(Object.keys(rig.world.reports)).toEqual(["1"]);
+    expect(rig.head).toMatchObject({ reportId: 1, reportFirst: 1 });
     // A whole day played tick by tick: about 4 s on a CI runner, so 5 s was too tight.
   }, 30_000);
 });

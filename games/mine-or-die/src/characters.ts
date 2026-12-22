@@ -1,20 +1,34 @@
 /**
  * Characters (2B, d19, d20, d36, d123, d162, d227, d228): what a world keeps of a player between
  * rooms. A seat plays one character; a player who leaves puts theirs down, and it stays in the
- * world with its items, out of reach, until the owner picks it for someone. Everything here is
- * pure; the host and every page's copy apply the same events through these functions.
+ * world with its items, out of reach, until the owner picks it for someone. In 2C the head keeps a
+ * character without its items; the items are the world's (`World.inv` for a played one,
+ * `World.charInv` for an unassigned one). The host applies the rules to head and world; every
+ * page's copy applies the same events to its head alone.
  *
  * The device id (`PeerInfo.meta.device`) is only a hint for the owner's prompt: the owner confirms
  * every pick (d123), so a guest that sends another device's id gains nothing.
  */
 import { GameError, type PlayerId } from "@games/game";
 import { addItem, cloneInventory, emptyInventory } from "./inventory";
-import { worldFull } from "./limit";
+import type { Slot } from "./items";
 import { M } from "./messages";
 import { recipeOf } from "./recipes";
 import { freeSpawn } from "./seats";
 import { TUNING } from "./tuning";
-import type { Action, Character, Event, Pick, Plays, State } from "./types";
+import type {
+  Action,
+  Character,
+  CharacterHead,
+  Event,
+  Head,
+  Pick as OwnerPick,
+  PlayerHead,
+  Plays,
+  State,
+  World,
+} from "./types";
+import { charInvOf, invOf } from "./worldstate";
 
 /** The id of a character made by the rules: "c" and a number. */
 export const charId = (n: number): string => `c${n}`;
@@ -40,51 +54,70 @@ export const isPlayerKey = (v: unknown): v is string =>
 
 export const cloneCharacter = (c: Character): Character => ({ ...c, inv: cloneInventory(c.inv) });
 
+/** A character as the head keeps it: without its items. */
+export const headOf = (c: CharacterHead): CharacterHead => ({
+  id: c.id,
+  name: c.name,
+  x: c.x,
+  y: c.y,
+  lastDevice: c.lastDevice,
+});
+
 const own = <T>(record: Record<string, T>, key: string): T | undefined =>
   Object.hasOwn(record, key) ? record[key] : undefined;
 
 /**
- * The character a seat puts down: its pose and items. What the hand crafting queue still holds
- * (items taken out of the inventory for crafts that did not finish) goes back into the inventory as
- * far as it fits; the rest is lost with the queue. Changes nothing.
+ * The character a seat puts down, from its pose, its items and its record: what the hand crafting
+ * queue still holds (items taken out of the inventory for crafts that did not finish) goes back
+ * into the items as far as it fits; the rest is lost with the queue. Changes nothing.
  */
-export function shelve(state: State, id: PlayerId): Character | null {
-  const p = own(state.players, id);
-  const plays = own(state.plays, id);
-  if (!p || !plays) return null;
-  const inv = cloneInventory(p.inv);
+export function shelveFrom(
+  p: Pick<PlayerHead, "x" | "y" | "craft">,
+  inv: Slot[],
+  plays: Plays,
+): Character {
+  const items = cloneInventory(inv);
   for (const group of p.craft) {
     const recipe = recipeOf(group.recipe);
     recipe?.inputs.forEach((input, i) => {
       const held = group.held[i] ?? 0;
-      if (held > 0) addItem(inv, input.item, held);
+      if (held > 0) addItem(items, input.item, held);
     });
   }
-  return { id: plays.c, name: plays.name, inv, x: p.x, y: p.y, lastDevice: plays.device };
+  return { id: plays.c, name: plays.name, inv: items, x: p.x, y: p.y, lastDevice: plays.device };
 }
 
-/** Files a character that no seat plays now. */
-export function putDown(state: State, ch: Character): void {
-  state.characters[ch.id] = cloneCharacter(ch);
+/** `shelveFrom` for a seat of the round: its pose and record from the head, its items from the world. */
+export function shelve(head: Head, world: Pick<World, "inv">, id: PlayerId): Character | null {
+  const p = own(head.players, id);
+  const plays = own(head.plays, id);
+  if (!p || !plays) return null;
+  return shelveFrom(p, invOf(world, id), plays);
+}
+
+/** Files a character that no seat plays now: its record in the head, its items in the world. */
+export function putDown(head: Head, world: Pick<World, "charInv">, ch: Character): void {
+  head.characters[ch.id] = headOf(ch);
+  world.charInv[ch.id] = cloneInventory(ch.inv);
 }
 
 /** Notes that "c<n>" exists, so the next new character is numbered above it. */
-export function noteCharacter(state: State, id: string): void {
+export function noteCharacter(head: Pick<Head, "nextChar">, id: string): void {
   const n = charNumber(id);
-  if (n !== null) state.nextChar = Math.max(state.nextChar, n + 1);
+  if (n !== null) head.nextChar = Math.max(head.nextChar, n + 1);
 }
 
 /**
  * A copy takes `left`: the seat's figure is gone, and the character it played is unassigned (d36).
  * Without `ch` (an event from before 2B) only the seat goes.
  */
-export function applyLeft(state: State, id: PlayerId, ch: Character | undefined): void {
-  state.seats = state.seats.filter((s) => s !== id);
-  state.votes = state.votes.filter((v) => v !== id);
+export function applyLeft(head: Head, id: PlayerId, ch: CharacterHead | undefined): void {
+  head.seats = head.seats.filter((s) => s !== id);
+  head.votes = head.votes.filter((v) => v !== id);
   if (!ch) return;
-  putDown(state, ch);
-  delete state.players[id];
-  delete state.plays[id];
+  head.characters[ch.id] = headOf(ch);
+  delete head.players[id];
+  delete head.plays[id];
 }
 
 /** What a character looks like in the lists the owner reads. */
@@ -93,7 +126,10 @@ export interface CharacterRow extends Character {
   seat: PlayerId | null;
 }
 
-/** Every character of the world, played ones first (seat order), then the unassigned by id. */
+/**
+ * Every character of the world, played ones first (seat order), then the unassigned by id. Over a
+ * page's picture (`State`): the items are what its area cache holds.
+ */
 export function charactersIn(state: State): CharacterRow[] {
   const rows: CharacterRow[] = [];
   for (const id of state.seats) {
@@ -115,7 +151,9 @@ export function charactersIn(state: State): CharacterRow[] {
 }
 
 /** The unassigned characters, by id number (newest last). A character a pick holds is still free. */
-export function freeCharacters(state: State): Character[] {
+export function freeCharacters<C extends CharacterHead>(state: {
+  characters: Record<string, C>;
+}): C[] {
   return Object.values(state.characters).sort(
     (a, b) => (charNumber(a.id) ?? 0) - (charNumber(b.id) ?? 0) || (a.id < b.id ? -1 : 1),
   );
@@ -126,11 +164,11 @@ export function freeCharacters(state: State): Character[] {
  * null. Several: the newest. The device id is only a hint.
  */
 export function suggestFor(
-  characters: Iterable<Character>,
+  characters: Iterable<CharacterHead>,
   device: string | undefined,
 ): string | null {
   if (!device) return null;
-  let best: Character | null = null;
+  let best: CharacterHead | null = null;
   for (const c of characters) {
     if (c.lastDevice !== device) continue;
     if (best === null || (charNumber(c.id) ?? 0) >= (charNumber(best.id) ?? 0)) best = c;
@@ -138,8 +176,21 @@ export function suggestFor(
   return best ? best.id : null;
 }
 
+/** The characters a world holds: the unassigned ones and the ones seats play. */
+export function characterCount(state: Pick<Head, "characters" | "plays">): number {
+  const ids = new Set(Object.keys(state.characters));
+  for (const p of Object.values(state.plays)) ids.add(p.c);
+  return ids.size;
+}
+
+/** The world holds as many characters as it may: a new one cannot join (`TUNING.maxCharacters`). */
+export const worldFull = (state: Pick<Head, "characters" | "plays">): boolean =>
+  characterCount(state) >= TUNING.maxCharacters;
+
 /** What the owner's prompt for a joiner offers (d162, d227, d228). */
 export interface JoinOptions {
+  /** The world is at its character cap: only an unassigned character can be let in. */
+  full: boolean;
   /** The unassigned character the joiner's device played last, or null. */
   suggested: string | null;
   /** Unassigned characters the owner may pick (not already picked for another joiner). */
@@ -149,20 +200,9 @@ export interface JoinOptions {
    * at least one free character. Otherwise the plain "Let in" / "Refuse".
    */
   choice: boolean;
-  /** A new character fits the world (d143): the "new character" button, and the plain "Let in". */
-  canCreate: boolean;
-  /**
-   * An existing character fits: the seat's footprint alone is enough. False: no pick is possible,
-   * the joiner stays pending and the owner sees `M.full`. True with `canCreate` false: offer only
-   * `free`, with `M.full` as the reason.
-   */
-  canPick: boolean;
 }
 
-/**
- * Reads ahead what `admit` will decide, to choose the prompt's buttons. The `admit` call at the
- * tick boundary decides (it reads the same function).
- */
+/** Reads ahead what the prompt for a joiner offers, from a page's picture of the round. */
 export function joinOptions(state: State, player: PlayerId, device: string): JoinOptions {
   const taken = new Set(
     Object.entries(state.picks)
@@ -170,72 +210,71 @@ export function joinOptions(state: State, player: PlayerId, device: string): Joi
       .map(([, p]) => p.c),
   );
   const free = freeCharacters(state).filter((c) => !taken.has(c.id));
-  const seats = state.seats.includes(player) ? state.seats : [...state.seats, player];
   return {
+    full: worldFull(state),
     suggested: suggestFor(free, device),
     free,
     choice: free.length > 0,
-    canCreate: !worldFull(state, seats, [], 0),
-    canPick: !worldFull(state, seats, [], -1),
   };
 }
 
 /** The pick that holds for this joiner, or undefined (no pick: a new character). */
-export const pickOf = (state: State, player: PlayerId): Pick | undefined =>
-  own(state.picks, player);
+export const pickOf = (head: Pick<Head, "picks">, player: PlayerId): OwnerPick | undefined =>
+  own(head.picks, player);
 
 /** Another pending joiner's pick already holds this character. */
-function heldByOther(state: State, player: PlayerId, c: string): boolean {
-  return Object.entries(state.picks).some(([id, p]) => id !== player && p.c === c);
+function heldByOther(head: Pick<Head, "picks">, player: PlayerId, c: string): boolean {
+  return Object.entries(head.picks).some(([id, p]) => id !== player && p.c === c);
 }
 
 /** The owner picks the character of a joiner who waits (the let-in follows). */
 export function pickCharacter(
-  state: State,
+  head: Head,
   a: Extract<Action, { type: "pick" }>,
   emit: (e: Event) => void,
 ): void {
   if (!isPlayerKey(a.player)) throw new GameError(M.notAPlayer);
-  if (state.seats.includes(a.player)) throw new GameError(M.alreadySeated);
+  if (head.seats.includes(a.player)) throw new GameError(M.alreadySeated);
   if (a.character !== null) {
-    if (!Object.hasOwn(state.characters, a.character)) throw new GameError(M.notACharacter);
-    if (heldByOther(state, a.player, a.character)) throw new GameError(M.charTaken);
+    if (!Object.hasOwn(head.characters, a.character)) throw new GameError(M.notACharacter);
+    if (heldByOther(head, a.player, a.character)) throw new GameError(M.charTaken);
   }
-  const picks: Record<PlayerId, Pick> = {};
-  for (const [id, p] of Object.entries(state.picks)) if (id !== a.player) picks[id] = { ...p };
+  const picks: Record<PlayerId, OwnerPick> = {};
+  for (const [id, p] of Object.entries(head.picks)) if (id !== a.player) picks[id] = { ...p };
   picks[a.player] = { c: a.character, device: a.device };
   for (const id of Object.keys(picks)) {
     if (Object.keys(picks).length <= TUNING.picksMax) break;
     delete picks[id]; // the oldest goes
   }
-  state.picks = picks;
+  head.picks = picks;
   emit({ t: "picks", picks: structuredClone(picks) });
 }
 
 /** A copy takes the `picks` event. */
-export function applyPicks(state: State, picks: Record<PlayerId, Pick>): void {
-  state.picks = structuredClone(picks);
+export function applyPicks(head: Head, picks: Record<PlayerId, OwnerPick>): void {
+  head.picks = structuredClone(picks);
 }
 
 /** The owner moves a seated player to another character (or a new one); the old one is put down. */
 export function assignCharacter(
-  state: State,
+  head: Head,
+  world: World,
   a: Extract<Action, { type: "assign" }>,
   emit: (e: Event) => void,
 ): void {
-  const p = isPlayerKey(a.player) ? own(state.players, a.player) : undefined;
-  const plays = isPlayerKey(a.player) ? own(state.plays, a.player) : undefined;
-  if (!p || !plays || !state.seats.includes(a.player)) throw new GameError(M.notAPlayer);
+  const p = isPlayerKey(a.player) ? own(head.players, a.player) : undefined;
+  const plays = isPlayerKey(a.player) ? own(head.plays, a.player) : undefined;
+  if (!p || !plays || !head.seats.includes(a.player)) throw new GameError(M.notAPlayer);
   if (a.character === plays.c) return;
-  const taken = a.character === null ? undefined : own(state.characters, a.character);
+  const taken = a.character === null ? undefined : own(head.characters, a.character);
   if (a.character !== null) {
     if (!taken) throw new GameError(M.notACharacter);
-    if (heldByOther(state, a.player, a.character)) throw new GameError(M.charTaken);
-  } else if (worldFull(state, state.seats, [], 1)) {
-    throw new GameError(M.full);
+    if (heldByOther(head, a.player, a.character)) throw new GameError(M.charTaken);
   }
-  const drop = shelve(state, a.player) as Character;
+  const drop = shelve(head, world, a.player) as Character;
   const device = plays.device;
+  // The seat's items become the taken character's (or a new character's empty ones).
+  const items = taken ? cloneInventory(charInvOf(world, taken.id)) : emptyInventory();
   const e: Extract<Event, { t: "assign" }> = taken
     ? {
         t: "assign",
@@ -245,57 +284,57 @@ export function assignCharacter(
         dev: device,
         x: taken.x,
         y: taken.y,
-        inv: cloneInventory(taken.inv),
-        drop,
+        drop: headOf(drop),
       }
     : (() => {
-        const at = freeSpawn(state);
+        const at = freeSpawn(head);
         return {
           t: "assign" as const,
           p: a.player,
-          c: charId(state.nextChar),
-          cn: state.names[a.player] ?? plays.name,
+          c: charId(head.nextChar),
+          cn: head.names[a.player] ?? plays.name,
           dev: device,
           x: at.x,
           y: at.y,
-          inv: emptyInventory(),
-          drop,
+          drop: headOf(drop),
         };
       })();
-  applyAssign(state, e);
+  putDown(head, world, drop);
+  delete world.charInv[e.c];
+  world.inv[a.player] = items;
+  applyAssign(head, e);
   emit(e);
 }
 
-/** A copy takes the `assign` event (the host applied the same). */
-export function applyAssign(state: State, e: Extract<Event, { t: "assign" }>): void {
-  const p = own(state.players, e.p);
+/** A copy takes the `assign` event (the host applied the same to the head, and moved the items). */
+export function applyAssign(head: Head, e: Extract<Event, { t: "assign" }>): void {
+  const p = own(head.players, e.p);
   if (!p) return;
-  if (e.drop) putDown(state, e.drop);
-  delete state.characters[e.c];
-  noteCharacter(state, e.c);
+  if (e.drop) head.characters[e.drop.id] = headOf(e.drop);
+  delete head.characters[e.c];
+  noteCharacter(head, e.c);
   p.x = e.x;
   p.y = e.y;
-  p.inv = cloneInventory(e.inv);
   p.job = null;
   p.craft = [];
-  state.plays[e.p] = { c: e.c, name: e.cn, device: e.dev };
+  head.plays[e.p] = { c: e.c, name: e.cn, device: e.dev };
 }
 
 /** The owner ends the waiting slip of a world resumed from the entry screen. */
-export function goOn(state: State, emit: (e: Event) => void): void {
-  if (!state.waiting) return;
-  delete state.waiting;
+export function goOn(head: Head, emit: (e: Event) => void): void {
+  if (!head.waiting) return;
+  delete head.waiting;
   emit({ t: "wait", on: false });
 }
 
 /** A copy takes the `wait` event. */
-export function applyWait(state: State, on: boolean): void {
-  if (on) state.waiting = true;
-  else delete state.waiting;
+export function applyWait(head: Head, on: boolean): void {
+  if (on) head.waiting = true;
+  else delete head.waiting;
 }
 
 /** A plays record as a joiner's event reads it. */
-export const playsOf = (c: Character, device: string): Plays => ({
+export const playsOf = (c: CharacterHead, device: string): Plays => ({
   c: c.id,
   name: c.name,
   device,

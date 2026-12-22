@@ -6,11 +6,8 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { charactersIn } from "../characters";
-import { worldFull } from "../limit";
-import { M } from "../messages";
 import type { State } from "../types";
 import { useSheetGuard } from "./guard";
-import { itemsText } from "./Join";
 
 export function PlayersSheet({
   game,
@@ -41,7 +38,6 @@ export function PlayersSheet({
   // A character a waiting joiner's pick holds cannot be given to a seat (`assign` refuses it).
   const held = new Set(Object.values(game.picks).map((p) => p.c));
   const free = rows.filter((r) => r.seat === null);
-  const canNew = !worldFull(game, game.seats, [], 1);
 
   const assign = async (player: string, character: string | null): Promise<void> => {
     if (busy) return;
@@ -137,7 +133,6 @@ export function PlayersSheet({
                               onClick={() => void assign(seat, c.id)}
                             >
                               <span className="mod-pick-name">{c.name}</span>
-                              <span className="mod-pick-items">{itemsText(c)}</span>
                             </button>
                           </li>
                         ))}
@@ -146,11 +141,10 @@ export function PlayersSheet({
                             type="button"
                             className="mod-jbtn mod-pick"
                             data-control
-                            disabled={busy || !canNew}
+                            disabled={busy}
                             onClick={() => void assign(seat, null)}
                           >
                             <span className="mod-pick-name">New character</span>
-                            {!canNew && <span className="mod-pick-items">{M.full}</span>}
                           </button>
                         </li>
                       </ul>
@@ -170,7 +164,7 @@ export function PlayersSheet({
                   <li key={c.id} className="mod-player" data-character={c.id}>
                     <span className="mod-player-text">
                       <span className="mod-player-name">{c.name}</span>
-                      <span className="mod-player-char">{itemsText(c)}, out of reach</span>
+                      <span className="mod-player-char">Out of reach</span>
                     </span>
                   </li>
                 ))}

@@ -2,7 +2,7 @@
 /** Players (d165): the palette keeps its rules. */
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { PALETTE, seatColour } from "./palette";
+import { characterColour, PALETTE, playerColour, seatColour } from "./palette";
 
 const GROUND = "#1a1512";
 /** Smallest allowed distance, in 0..255 RGB steps, from the brass and danger colours of the shell. */
@@ -70,5 +70,47 @@ describe("palette (d165)", () => {
     expect(new Set([0, 1, 2, 3].map(seatColour)).size).toBe(4);
     expect(seatColour(10)).toBe(seatColour(0));
     expect(seatColour(0)).toBe(PALETTE[0]);
+  });
+});
+
+describe("a character's colour (2C, d165)", () => {
+  it("is palette[n mod 10] by creation order: the first 10 differ, 0 and 10 share", () => {
+    // Ids count up from 1 (the lobby's `c<seat + 1>`); the first character is order 0.
+    const first = Array.from({ length: 10 }, (_, n) => characterColour(`c${n + 1}`));
+    expect(new Set(first).size).toBe(10);
+    expect(characterColour("c1")).toBe(PALETTE[0]);
+    expect(characterColour("c11")).toBe(characterColour("c1"));
+    expect(characterColour("c20")).toBe(PALETTE[9]);
+    expect(characterColour("c123456")).toBe(PALETTE[5]);
+  });
+
+  it("follows the character, not the seat: a reassign or a seat change keeps it", () => {
+    const round = {
+      seats: ["a", "b"],
+      plays: { a: { c: "c8" }, b: { c: "c2" } },
+    };
+    expect(playerColour(round, 0)).toBe(PALETTE[7]);
+    expect(playerColour(round, 1)).toBe(PALETTE[1]);
+    const swapped = { seats: ["b", "a"], plays: round.plays };
+    expect(playerColour(swapped, 0)).toBe(PALETTE[1]);
+    expect(playerColour(swapped, 1)).toBe(PALETTE[7]);
+  });
+
+  it("an id without a number, or a seat without a record, falls back to the seat index", () => {
+    expect(characterColour("zzz", 3)).toBe(PALETTE[3]);
+    expect(characterColour(undefined, 12)).toBe(PALETTE[2]);
+    expect(playerColour({ seats: ["a"], plays: {} }, 0)).toBe(PALETTE[0]);
+  });
+
+  it("20 players: characters 0 and 10 share a colour, every other pair of the first 10 differs", () => {
+    const round = {
+      seats: Array.from({ length: 20 }, (_, i) => `p${i}`),
+      plays: Object.fromEntries(
+        Array.from({ length: 20 }, (_, i) => [`p${i}`, { c: `c${i + 1}` }]),
+      ),
+    };
+    const colours = round.seats.map((_, seat) => playerColour(round, seat));
+    expect(colours[0]).toBe(colours[10]);
+    expect(new Set(colours).size).toBe(10);
   });
 });

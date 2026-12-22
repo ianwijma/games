@@ -1,15 +1,20 @@
 /**
  * A small rig for testing the pure rules without the real-time runtime: it builds a round with
- * `game.setup`, steps it with given inputs and collects events.
+ * `game.setup` and the world with the definition's `create`, steps them with given inputs and
+ * collects events. `rig.head` and `rig.world` are the real parts; `rig.state` is a view that reads
+ * and writes through to both (`liveState`), in the legacy full shape, for tests that say
+ * `rig.state.chunks` or `rig.state.players[id].inv`.
  */
 import { createRandom, type Random } from "@games/game";
 import type { ActionContext, RealtimeContext, TickInput } from "@games/realtime";
 import { emptyChest } from "./contents";
+import { ensureCounts } from "./day";
 import { footprint } from "./factory";
 import { game } from "./game";
 import { GROUND } from "./gen";
 import { addItem } from "./inventory";
 import type { ItemId, Slot } from "./items";
+import { joinState, liveState } from "./picture";
 import { BELT_GAP, BELT_TICKS_PER_TILE } from "./tuning";
 import {
   type Action,
@@ -20,14 +25,17 @@ import {
   type Config,
   type Controls,
   type Event,
+  type Head,
   type MineState,
   NEUTRAL_CONTROLS,
   newScratch,
   type Rot,
   type Scratch,
   type State,
+  type World,
 } from "./types";
 import { defaultOre, deltaOf, isPit, locate, tileAt, type WorldTile } from "./world";
+import { dataOf, invOf } from "./worldstate";
 
 /** A generator that always answers the same number: `next()` is `value`, `int(n)` is 0. */
 export const fixedRandom = (value: number): Random => ({
@@ -45,7 +53,14 @@ export interface RigOptions {
 }
 
 export interface Rig {
+  /** The round's head, as the real-time state keeps it. */
+  head: Head;
+  /** The host-only world, as `ctx.world` gives it. */
+  world: World;
+  /** A view of both in the legacy full shape: reads and writes go through to `head` and `world`. */
   state: State;
+  /** A plain deep copy of `state` (a proxy cannot be `structuredClone`d). */
+  copy(): State;
   ids: string[];
   /** The host-only scratch of the round. */
   scratch: Scratch;
@@ -57,9 +72,8 @@ export interface Rig {
   connected: boolean[];
   /** Every event emitted so far, in order. */
   events: Event[];
-  /** Every `ctx.keep` call so far, in order, and the host store they make. */
-  keeps: { key: string; value: unknown }[];
-  kept: Map<string, unknown>;
+  /** The context the rules get (a new object each call): for tests that call a rule directly. */
+  ctx(): RealtimeContext<Event, World>;
   step(controls?: (Controls | undefined)[]): Event[];
   run(n: number, controls?: (Controls | undefined)[]): Event[];
   act(seat: number, action: Action): Event[];
@@ -93,48 +107,99 @@ export interface Rig {
   mineAt(x: number, y: number): MineState | undefined;
 }
 
+/**
+ * The game with its world tracked: whatever world the runtime makes (`createRealtimeTable` runs the
+ * worker's code in process) is kept, so a test can read it. `world()` is the newest.
+ */
+export function trackedGame() {
+  const def = game.world;
+  if (!def) throw new Error("mine-or-die has no world");
+  const worlds: World[] = [];
+  const calls = { toSave: 0 };
+  const tracked: typeof game = {
+    ...game,
+    world: {
+      ...def,
+      create(input) {
+        const world = def.create(input);
+        worlds.push(world);
+        return world;
+      },
+      toSave(head, world) {
+        calls.toSave += 1;
+        return def.toSave(head, world);
+      },
+    },
+  };
+  return {
+    game: tracked,
+    worlds,
+    world: (): World => worlds[worlds.length - 1] as World,
+    /** How many times the core serialised the world (`toSave`): only at a capture. */
+    toSaves: (): number => calls.toSave,
+  };
+}
+
+/** The world of a new round, as the definition's `create` makes it (the worker does the same). */
+export function createRigWorld(seed: number, config: Config): World {
+  const def = game.world;
+  if (!def) throw new Error("mine-or-die has no world");
+  return def.create({ config, seed, save: null });
+}
+
 export function createRig(players: number, options: RigOptions = {}): Rig {
   const ids = Array.from({ length: players }, (_, i) => `p${i}`);
   const seed = options.seed ?? 12345;
-  const state = game.setup({
+  const config: Config = { seed, ...options.config };
+  const head = game.setup({
     players: ids.map((id) => ({ id, name: id })),
-    config: { seed, ...options.config },
+    config,
     random: createRandom(seed),
     round: 1,
   });
-  const random = options.random ?? createRandom(seed + 1);
+  const world = createRigWorld(seed, config);
+  return rigFrom(head, world, { random: options.random ?? createRandom(seed + 1) });
+}
+
+/**
+ * A rig over a head and a world that exist already (a loaded save's): its seats are the head's.
+ * The dice default to a generator of `head.seed + 1`.
+ */
+export function rigFrom(head: Head, world: World, options: { random?: Random } = {}): Rig {
+  const ids = [...head.seats];
+  ensureCounts(head, world);
+  const random = options.random ?? createRandom(head.seed + 1);
   const events: Event[] = [];
-  const keeps: { key: string; value: unknown }[] = [];
-  const kept = new Map<string, unknown>();
   const scratch = newScratch();
-  const ctxFor = (): RealtimeContext<Event> => ({
+  const ctxFor = (): RealtimeContext<Event, World> => ({
     tick: rig.tick,
     random,
     seats: ids,
     emit: (e) => events.push(e),
     owner: rig.owner,
-    keep: (key, value) => {
-      const copy = JSON.parse(JSON.stringify(value));
-      keeps.push({ key, value: copy });
-      kept.set(key, copy);
+    keep: () => {
+      throw new Error("Mine or Die keeps nothing in the host store any more (2C)");
     },
+    world,
   });
   const player = (seat: number) => {
-    const p = state.players[ids[seat] as string];
+    const p = head.players[ids[seat] as string];
     if (!p) throw new Error("no seat");
     return p;
   };
 
   const rig: Rig = {
-    state,
+    head,
+    world,
+    state: liveState(head, world),
+    copy: () => joinState(head, dataOf(world)),
     ids,
     scratch,
     tick: 0,
     owner: ids[0] ?? null,
     connected: ids.map(() => true),
     events,
-    keeps,
-    kept,
+    ctx: ctxFor,
     step(controls = []) {
       const from = events.length;
       rig.tick += 1;
@@ -146,7 +211,7 @@ export function createRig(players: number, options: RigOptions = {}): Rig {
         shots: [],
         connected: rig.connected[seat] ?? true,
       }));
-      game.tick(state, scratch, inputs, ctxFor());
+      game.tick(head, scratch, inputs, ctxFor());
       return events.slice(from);
     },
     run(n, controls = []) {
@@ -156,8 +221,8 @@ export function createRig(players: number, options: RigOptions = {}): Rig {
     },
     act(seat, action) {
       const from = events.length;
-      const ctx: ActionContext<Event> = { ...ctxFor(), timing: null };
-      game.action(state, scratch, ids[seat] as string, action, ctx);
+      const ctx: ActionContext<Event, World> = { ...ctxFor(), timing: null };
+      game.action(head, scratch, ids[seat] as string, action, ctx);
       return events.slice(from);
     },
     place(seat, x, y) {
@@ -166,16 +231,16 @@ export function createRig(players: number, options: RigOptions = {}): Rig {
       p.y = y;
     },
     give(seat, item, n) {
-      const left = addItem(player(seat).inv, item, n);
+      const left = addItem(invOf(world, ids[seat] as string), item, n);
       if (left > 0) throw new Error("inventory full");
     },
     find(match) {
-      const c = state.settings.side / 2;
-      for (let r = 0; r < state.settings.side / 2; r++) {
+      const c = head.settings.side / 2;
+      for (let r = 0; r < head.settings.side / 2; r++) {
         for (let y = c - r; y <= c + r; y++) {
           for (let x = c - r; x <= c + r; x++) {
             if (Math.max(Math.abs(x - c), Math.abs(y - c)) !== r) continue;
-            if (match(tileAt(state, x, y), x, y)) return { x, y };
+            if (match(tileAt(world, x, y), x, y)) return { x, y };
           }
         }
       }
@@ -183,46 +248,48 @@ export function createRig(players: number, options: RigOptions = {}): Rig {
     },
     plant(x, y) {
       const { key, index } = locate(x, y);
-      const delta = deltaOf(state, key);
+      const delta = deltaOf(world, key);
       const trees = delta.trees ?? {};
       delta.trees = trees;
       trees[index] = 1;
+      world.overview.touch(x, y);
     },
     put(kind, x, y, rot, by = ids[0] as string) {
       const { key, index } = locate(x, y);
-      const delta = deltaOf(state, key);
-      const b: Building = { id: state.nextId, kind, x, y, rot, by };
-      state.nextId += 1;
+      const delta = deltaOf(world, key);
+      const b: Building = { id: world.nextId, kind, x, y, rot, by };
+      world.nextId += 1;
       delta.b = { ...delta.b, [index]: b };
+      world.overview.buildingAdded(x, y);
       if (kind === "belt") delta.belt = { ...delta.belt, [index]: { q: [] } };
       else if (kind === "splitter") {
         delta.split = { ...delta.split, [index]: { q: [] } };
       } else if (kind === "arm") delta.arm = { ...delta.arm, [index]: { p: 0, t: 0 } };
       else if (kind === "chest") delta.chest = { ...delta.chest, [index]: emptyChest() };
       else {
-        const ore = defaultOre(state, x, y) ?? "iron-ore";
+        const ore = defaultOre(world, x, y) ?? "iron-ore";
         delta.mine = { ...delta.mine, [index]: { held: null, t: 0, ore } };
         for (const t of footprint("mine", x, y)) {
-          if (tileAt(state, t.x, t.y).ore === null) continue;
+          if (tileAt(world, t.x, t.y).ore === null) continue;
           const at = locate(t.x, t.y);
-          const d = deltaOf(state, at.key);
+          const d = deltaOf(world, at.key);
           d.taken = { ...d.taken, [at.index]: d.taken?.[at.index] ?? 0 };
         }
       }
       return b;
     },
     mineSpot(ore = "iron-ore", minOre = 1) {
-      const c = state.settings.side / 2;
-      for (let r = 0; r < state.settings.side / 2 - 2; r++) {
+      const c = head.settings.side / 2;
+      for (let r = 0; r < head.settings.side / 2 - 2; r++) {
         for (let y = c - r; y <= c + r; y++) {
           for (let x = c - r; x <= c + r; x++) {
             if (Math.max(Math.abs(x - c), Math.abs(y - c)) !== r) continue;
-            const tiles = footprint("mine", x, y).map((t) => tileAt(state, t.x, t.y));
+            const tiles = footprint("mine", x, y).map((t) => tileAt(world, t.x, t.y));
             const free = footprint("mine", x, y).every(
               (t, i) =>
                 (tiles[i] as WorldTile).ground === GROUND &&
                 !(tiles[i] as WorldTile).tree &&
-                !isPit(state, t.x, t.y),
+                !isPit(world, t.x, t.y),
             );
             if (free && tiles.filter((t) => t.ore === ore).length >= minOre) return { x, y };
           }
@@ -242,23 +309,23 @@ export function createRig(players: number, options: RigOptions = {}): Rig {
     },
     beltAt(x, y) {
       const { key, index } = locate(x, y);
-      return state.chunks[key]?.belt?.[index];
+      return world.chunks[key]?.belt?.[index];
     },
     splitAt(x, y) {
       const { key, index } = locate(x, y);
-      return state.chunks[key]?.split?.[index];
+      return world.chunks[key]?.split?.[index];
     },
     armAt(x, y) {
       const { key, index } = locate(x, y);
-      return state.chunks[key]?.arm?.[index];
+      return world.chunks[key]?.arm?.[index];
     },
     chestAt(x, y) {
       const { key, index } = locate(x, y);
-      return state.chunks[key]?.chest?.[index];
+      return world.chunks[key]?.chest?.[index];
     },
     mineAt(x, y) {
       const { key, index } = locate(x, y);
-      return state.chunks[key]?.mine?.[index];
+      return world.chunks[key]?.mine?.[index];
     },
   };
   return rig;

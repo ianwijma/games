@@ -2,7 +2,8 @@
  * 2B (d253, d249): room metadata (`setRoomMeta`) and `LiveDriver.holding` (same-room recovery's
  * takeover commit). Both are opt-in: games that use neither see no change.
  */
-import { localTransport, memoryStorage } from "@games/net";
+import { localTransport, memoryStorage, type Transport } from "@games/net";
+import type { ClientMessage } from "@games/protocol";
 import { createFakeClock, Hub } from "@games/relay-core";
 import { describe, expect, it } from "vitest";
 import { createSessionCore, type DriverContext, type PlayDriver } from "./driver";
@@ -158,6 +159,8 @@ interface Bits {
   saved: Play;
   ctx: DriverContext<Play> | null;
   hosted: number;
+  /** The seqs `LiveDriver.commitRefused` heard of (a test sets the array). */
+  refused?: number[];
 }
 
 function liveDriver(bits: Bits) {
@@ -186,6 +189,7 @@ function liveDriver(bits: Bits) {
         snapshot: () => bits.saved,
         ownerMark: () => (bits.hidden ? "away" : "ready"),
         holding: () => bits.holding,
+        commitRefused: (seq) => void bits.refused?.push(seq),
         dispose: () => {},
       };
     },
@@ -197,7 +201,24 @@ function liveRoom(count: number) {
   const clock = createFakeClock();
   const queue: (() => void)[] = [];
   const hub = new Hub({ clock });
-  const transport = localTransport(hub, { defer: (f) => void queue.push(f) });
+  const inner = localTransport(hub, { defer: (f) => void queue.push(f) });
+  /** A test changes (or, with `null`, loses) what a page puts on its socket. */
+  const rewrite: { up: ((message: ClientMessage) => ClientMessage | null | undefined) | null } = {
+    up: null,
+  };
+  const transport: Transport = {
+    open(handlers) {
+      const link = inner.open(handlers);
+      return {
+        send(message) {
+          const changed = rewrite.up?.(message);
+          if (changed === null) return 0;
+          return link.send(changed ?? message);
+        },
+        close: () => link.close(),
+      };
+    },
+  };
   const settle = async () => {
     for (let idle = 0; idle < 3; ) {
       if (queue.length > 0) {
@@ -240,7 +261,7 @@ function liveRoom(count: number) {
   const room = () => hub.snapshot().rooms[0];
   const checkpointGame = () =>
     (room()?.checkpoint?.state as unknown as { game: Play } | undefined)?.game;
-  return { clock, settle, make, run, bits, hub, room, checkpointGame };
+  return { clock, settle, make, run, bits, hub, room, checkpointGame, rewrite };
 }
 
 async function startedRoom() {
@@ -270,6 +291,40 @@ describe("room metadata while a live driver plays", () => {
     for (const s of [a, b, c]) expect(s.getSnapshot().roomMeta).toEqual({ saveBytes: 500 });
     const state = r.room()?.checkpoint?.state as unknown as SessionState<Play, never> | undefined;
     expect(state?.roomMeta).toEqual({ saveBytes: 500 });
+  });
+});
+
+describe("DriverContext: commitRefused and leaveRoom", () => {
+  it("an `error` that names a commit reaches the driver with its seq; one without a seq does not", async () => {
+    const { r } = await startedRoom();
+    const bits = r.bits[0] as Bits;
+    bits.refused = [];
+    let once = true;
+    r.rewrite.up = (m) => {
+      if (m.t !== "commit" || !once) return undefined;
+      once = false;
+      return { ...m, epoch: m.epoch - 1 }; // stale: refused, and the relay names the seq
+    };
+    bits.ctx?.commit({ n: 8 });
+    await r.settle();
+    expect(bits.refused).toHaveLength(1);
+    const seq = r.room()?.checkpoint?.seq as number;
+    expect((bits.refused as number[])[0]).toBeGreaterThan(seq);
+    // A refusal that names no commit (a malformed message) is not a commit's.
+    r.rewrite.up = (m) => (m.t === "commit" ? ({ t: "commit", epoch: "x" } as never) : undefined);
+    bits.ctx?.commit({ n: 9 });
+    await r.settle();
+    expect(bits.refused).toHaveLength(1);
+    r.rewrite.up = null;
+  });
+
+  it("the owner's leaveRoom gives up the seat and closes the room; no session is destroyed", async () => {
+    const { r, a, b } = await startedRoom();
+    r.bits[0]?.ctx?.leaveRoom();
+    await r.settle();
+    expect(r.room()).toBeUndefined();
+    expect(b.getSnapshot().closed).toBeTruthy();
+    expect(a.getSnapshot()).toBeDefined(); // the UI can still say why
   });
 });
 
@@ -325,6 +380,48 @@ describe("LiveDriver.holding (d249)", () => {
     r.clock.advance(5_000);
     await r.settle();
     expect(r.room()?.checkpoint?.seq).toBe(seq);
+  });
+
+  /** Ready went out and is taken back: the loading heartbeat must run again, or the watchdog fires. */
+  const beatsAgain = async (r: Awaited<ReturnType<typeof reloadedHolding>>["r"]) => {
+    const seq = r.room()?.checkpoint?.seq as number;
+    for (let t = 0; t < 8_000; t += 500) {
+      r.clock.advance(500);
+      await r.settle();
+    }
+    expect(r.room()?.checkpoint?.seq).toBeGreaterThan(seq);
+    expect(r.room()?.fixedOwner).toMatchObject({ deadline: null, loading: true });
+    expect(r.bits[0]?.hosted).toBe(1); // never re-elected
+  };
+
+  it("a refused ready (an `error` that names it) is taken back and the heartbeat starts again", async () => {
+    const { r } = await reloadedHolding();
+    let once = true;
+    r.rewrite.up = (m) => {
+      if (m.t !== "commit" || !once) return undefined;
+      once = false;
+      return { ...m, epoch: m.epoch - 1 };
+    };
+    r.bits[0]?.ctx?.commit({ n: 6 }, [], "ready");
+    await r.settle();
+    expect(once).toBe(false);
+    expect(r.checkpointGame()).toEqual({ n: 5 }); // refused
+    await beatsAgain(r);
+  });
+
+  it("a ready that never got its `committed`, proven refused by a later one, restarts the heartbeat", async () => {
+    const { r } = await reloadedHolding();
+    let once = true;
+    r.rewrite.up = (m) => {
+      if (m.t !== "commit" || !once) return undefined;
+      once = false;
+      return null; // lost
+    };
+    r.bits[0]?.ctx?.commit({ n: 6 }, [], "ready");
+    await r.settle();
+    r.bits[0]?.ctx?.commit({ n: 7 }); // a later commit: its `committed` proves the lost one refused
+    await r.settle();
+    await beatsAgain(r);
   });
 
   it("hidden while holding: the next holding commit carries away and a countdown starts", async () => {

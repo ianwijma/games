@@ -40,6 +40,8 @@ export interface ReportScreenProps {
   footer?: ReactNode;
   /** Draws over the whole window instead of its parent (the menu's view). */
   fixed?: boolean;
+  /** The report is still on its way: the graphs stay empty (`data-loading`). */
+  loading?: boolean;
 }
 
 /** The top name of a graph, for the summary of a day without chat. */
@@ -59,6 +61,7 @@ export function ReportScreen({
   chat,
   footer,
   fixed = false,
+  loading = false,
 }: ReportScreenProps) {
   const [open, setOpen] = useState<GraphKind | null>(null);
   const rootRef = useRef<HTMLElement>(null);
@@ -71,6 +74,7 @@ export function ReportScreen({
       className={`mod-de mod-de--report mod-de--${variant}${fixed ? " mod-de--fixed" : ""}`}
       data-control
       data-step="report"
+      data-loading={loading || undefined}
       aria-label={`Day ${report.day} report`}
       onContextMenu={(e) => e.preventDefault()}
     >

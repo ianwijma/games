@@ -422,6 +422,8 @@ function Active({
             runName: run.name,
             worldOp,
             marks: localMarkStorage(),
+            // A `world` game keeps a recovery copy and autosaves (2C, decision 281).
+            ...((game.definition as { world?: unknown }).world !== undefined && { recovery: {} }),
             leave: () => actionRef.current.plainLeave(),
             download: downloadFile,
             onController(controller) {
@@ -438,6 +440,8 @@ function Active({
         const on = () => {
           if (document.visibilityState === "hidden") worldRef.current?.onHidden();
           listener();
+          // After the session posted `hidden: false`: the capture pause ends with it.
+          if (document.visibilityState !== "hidden") worldRef.current?.onVisible();
         };
         document.addEventListener("visibilitychange", on);
         return () => document.removeEventListener("visibilitychange", on);

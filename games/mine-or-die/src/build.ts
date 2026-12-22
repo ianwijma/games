@@ -1,34 +1,36 @@
-/** Building actions: place, remove, grab, set a mine's ore, and selling a stack into the pit (spec 1B "Rules"). */
+/**
+ * Building actions: place, remove, grab, set a mine's ore, and selling a stack into the pit (spec 1B
+ * "Rules"). They change the world (chunks, items, the overview's dots) and the head (money); none
+ * emits an event: what a seat sees of them arrives in its area (2C).
+ */
 import { GameError, type PlayerId } from "@games/game";
-import type { ActionContext } from "@games/realtime";
 import { canTakeAll, contentsOf, emptyChest, takeContents } from "./contents";
 import { countAction, sellStack } from "./day";
 import { pruneChunk } from "./edit";
-import { emitInventory } from "./emit";
-import { emitPicture, footprint } from "./factory";
+import { footprint } from "./factory";
 import { GROUND, pitCentre } from "./gen";
 import { addItem, canTake } from "./inventory";
 import type { ItemId } from "./items";
 import { HOLD_MAPS, isKind, KINDS } from "./kinds";
-import { type Add, worldFull } from "./limit";
 import { M } from "./messages";
 import { TUNING } from "./tuning";
-import type { Action, Building, BuildingKind, Event, PlayerState, Scratch, State } from "./types";
+import type { Action, Building, BuildingKind, Head, PlayerHead, World } from "./types";
 import { buildingAt, defaultOre, deltaOf, inMap, isPit, locate, oresUnder, tileAt } from "./world";
+import { invOf } from "./worldstate";
 
-const near = (p: PlayerState, x: number, y: number, reach: number): boolean => {
+const near = (p: Pick<PlayerHead, "x" | "y">, x: number, y: number, reach: number): boolean => {
   const dx = x + 0.5 - p.x;
   const dy = y + 0.5 - p.y;
   return dx * dx + dy * dy <= reach * reach;
 };
 
 /** True when a player's box (half `playerHalf`) overlaps tile (x, y). */
-const standsOn = (state: State, x: number, y: number): boolean =>
+const standsOn = (head: Head, x: number, y: number): boolean =>
   // An unassigned character stands where it was left (2B): nothing is built over it either.
   [
-    ...Object.values(state.players),
-    ...Object.values(state.characters),
-    ...Object.values(state.bots ?? {}),
+    ...Object.values(head.players),
+    ...Object.values(head.characters),
+    ...Object.values(head.bots ?? {}),
   ].some(
     (p) =>
       Math.abs(p.x - (x + 0.5)) < 0.5 + TUNING.playerHalf &&
@@ -39,40 +41,38 @@ const standsOn = (state: State, x: number, y: number): boolean =>
  * A belt placed onto a belt turns it to the new way (d219). The belt keeps its id, its builder and
  * its items (an item's place on the tile is ticks travelled, the same on any shape), and nothing is
  * taken from the inventory. The same way is accepted and changes nothing. The turn counts as a
- * placement and tells guests with the `build` event, which carries the building as it now is.
+ * placement.
  */
 function turnBelt(
-  state: State,
+  world: World,
   actor: PlayerId,
-  p: PlayerState,
+  p: PlayerHead,
   b: Building,
   a: Extract<Action, { type: "place" }>,
-  ctx: ActionContext<Event>,
 ): void {
   if (!near(p, a.x, a.y, TUNING.buildReachTiles)) throw new GameError(M.tooFar);
   if (b.rot === a.rot) return;
   b.rot = a.rot;
-  countAction(state, actor);
-  ctx.emit({ t: "build", b: { ...b } });
+  countAction(world, actor);
 }
 
 export function place(
-  state: State,
+  head: Head,
+  world: World,
   actor: PlayerId,
-  p: PlayerState,
+  p: PlayerHead,
   a: Extract<Action, { type: "place" }>,
-  ctx: ActionContext<Event>,
-  scratch: Scratch,
 ): void {
   // A belt onto a belt turns that belt (d219): no belt is used, so the slot does not matter.
   if (a.item === "belt") {
-    const there = buildingAt(state, a.x, a.y);
+    const there = buildingAt(world, a.x, a.y);
     if (there?.kind === "belt") {
-      turnBelt(state, actor, p, there, a, ctx);
+      turnBelt(world, actor, p, there, a);
       return;
     }
   }
-  const slot = Number.isInteger(a.slot) ? p.inv[a.slot] : undefined;
+  const inv = invOf(world, actor);
+  const slot = Number.isInteger(a.slot) ? inv[a.slot] : undefined;
   if (!slot) throw new GameError(M.nothingInSlot);
   // A building is carried as an item of its own name (the keys of `KINDS`).
   const kind: BuildingKind | undefined = isKind(slot.item) ? slot.item : undefined;
@@ -85,48 +85,41 @@ export function place(
   }
   let ore = false;
   for (const t of tiles) {
-    if (!inMap(state, t.x, t.y) || isPit(state, t.x, t.y) || buildingAt(state, t.x, t.y)) {
+    if (!inMap(world, t.x, t.y) || isPit(world, t.x, t.y) || buildingAt(world, t.x, t.y)) {
       throw new GameError(M.cannotBuildThere);
     }
-    const tile = tileAt(state, t.x, t.y);
+    const tile = tileAt(world, t.x, t.y);
     if (tile.ground !== GROUND || tile.tree) throw new GameError(M.cannotBuildThere);
     if (tile.ore !== null) ore = true;
   }
   // A mine takes one kind of ore: the one asked for, or the kind under most of its tiles.
   let mineOre: ItemId | null = null;
   // A building that blocks walking is not put on someone (mine, arm).
-  if (KINDS[kind].blocks && tiles.some((t) => standsOn(state, t.x, t.y))) {
+  if (KINDS[kind].blocks && tiles.some((t) => standsOn(head, t.x, t.y))) {
     throw new GameError(M.playerInTheWay);
   }
   if (kind === "mine") {
     if (!ore) throw new GameError(M.needsOre);
-    mineOre = a.ore ?? defaultOre(state, a.x, a.y);
-    if (!mineOre || !oresUnder(state, a.x, a.y).some((o) => o.item === mineOre)) {
+    mineOre = a.ore ?? defaultOre(world, a.x, a.y);
+    if (!mineOre || !oresUnder(world, a.x, a.y).some((o) => o.item === mineOre)) {
       throw new GameError(M.oreNotUnder);
     }
   }
 
   const origin = locate(a.x, a.y);
-  const adds: Add[] = [
-    { key: origin.key, map: "b", index: origin.index, kind },
-    { key: origin.key, map: KINDS[kind].holds, index: origin.index },
-  ];
   const fresh: { x: number; y: number }[] = [];
   if (kind === "mine") {
     for (const t of tiles) {
-      if (tileAt(state, t.x, t.y).ore === null) continue;
+      if (tileAt(world, t.x, t.y).ore === null) continue;
       const at = locate(t.x, t.y);
-      if (state.chunks[at.key]?.taken?.[at.index] !== undefined) continue;
-      adds.push({ key: at.key, map: "taken", index: at.index });
+      if (world.chunks[at.key]?.taken?.[at.index] !== undefined) continue;
       fresh.push(t);
     }
   }
-  // Check and write are one step: nothing runs between them.
-  if (worldFull(state, ctx.seats, adds)) throw new GameError(M.full);
 
-  const b: Building = { id: state.nextId, kind, x: a.x, y: a.y, rot: a.rot, by: actor };
-  state.nextId += 1;
-  const delta = deltaOf(state, origin.key);
+  const b: Building = { id: world.nextId, kind, x: a.x, y: a.y, rot: a.rot, by: actor };
+  world.nextId += 1;
+  const delta = deltaOf(world, origin.key);
   const buildings = delta.b ?? {};
   delta.b = buildings;
   buildings[origin.index] = b;
@@ -152,106 +145,90 @@ export function place(
     mines[origin.index] = { held: null, t: 0, ore: mineOre };
     for (const t of fresh) {
       const at = locate(t.x, t.y);
-      const d = deltaOf(state, at.key);
+      const d = deltaOf(world, at.key);
       const taken = d.taken ?? {};
       d.taken = taken;
       taken[at.index] = 0;
-      ctx.emit({ t: "tile", k: at.key, i: at.index, taken: 0 });
     }
   }
+  world.overview.buildingAdded(a.x, a.y);
   // Cheat `free`: the item in hand is not used up.
-  if (!p.free) p.inv[a.slot] = slot.n <= 1 ? null : { item: slot.item, n: slot.n - 1 };
-  countAction(state, actor);
-  emitInventory(actor, p, ctx.emit);
-  ctx.emit({ t: "build", b: { ...b } });
-  // A guest learns which ore the mine takes at once.
-  if (kind === "mine") emitPicture(state, scratch, ctx.tick, b, origin.key, origin.index, ctx.emit);
+  if (!p.free) inv[a.slot] = slot.n <= 1 ? null : { item: slot.item, n: slot.n - 1 };
+  countAction(world, actor);
 }
 
 export function remove(
-  state: State,
+  world: World,
   actor: PlayerId,
-  p: PlayerState,
+  p: PlayerHead,
   a: Extract<Action, { type: "remove" }>,
-  ctx: ActionContext<Event>,
-  scratch: Scratch,
 ): void {
   if (!near(p, a.x, a.y, TUNING.buildReachTiles)) throw new GameError(M.tooFar);
-  const b = buildingAt(state, a.x, a.y);
+  const b = buildingAt(world, a.x, a.y);
   if (!b) throw new GameError(M.nothingToRemove);
-  if (!canTake(p.inv, [{ item: b.kind, n: 1 }])) throw new GameError(M.noRoomForBuilding);
+  const inv = invOf(world, actor);
+  if (!canTake(inv, [{ item: b.kind, n: 1 }])) throw new GameError(M.noRoomForBuilding);
   const { key, index } = locate(b.x, b.y);
-  const delta = state.chunks[key];
+  const delta = world.chunks[key];
   // The building and everything it holds come along, or nothing changes.
   const held = contentsOf(delta, b.kind, index);
-  if (!canTakeAll(p.inv, b.kind, held)) throw new GameError(M.makeRoomFirst);
-  addItem(p.inv, b.kind, 1);
-  for (const h of held) addItem(p.inv, h.item, h.n);
+  if (!canTakeAll(inv, b.kind, held)) throw new GameError(M.makeRoomFirst);
+  addItem(inv, b.kind, 1);
+  for (const h of held) addItem(inv, h.item, h.n);
   if (delta) {
     delete delta.b?.[index];
     for (const map of HOLD_MAPS) delete delta[map]?.[index];
-    pruneChunk(state, key);
+    pruneChunk(world, key);
   }
-  scratch.belts.delete(`${key}:${index}`);
-  scratch.mines.delete(`${key}:${index}`);
-  scratch.chests.delete(`${key}:${index}`);
-  scratch.arms.delete(`${key}:${index}`);
-  countAction(state, actor);
-  emitInventory(actor, p, ctx.emit);
-  ctx.emit({ t: "destroy", x: b.x, y: b.y });
+  world.overview.buildingRemoved(b.x, b.y);
+  countAction(world, actor);
 }
 
 /** "Grab all items": what the building holds into the inventory as far as it fits, in order. */
 export function grab(
-  state: State,
+  world: World,
   actor: PlayerId,
-  p: PlayerState,
+  p: PlayerHead,
   a: Extract<Action, { type: "grab" }>,
-  ctx: ActionContext<Event>,
-  scratch: Scratch,
 ): void {
   if (!near(p, a.x, a.y, TUNING.buildReachTiles)) throw new GameError(M.tooFar);
-  const b = buildingAt(state, a.x, a.y);
+  const b = buildingAt(world, a.x, a.y);
   if (!b) throw new GameError(M.nothingThere);
   const { key, index } = locate(b.x, b.y);
-  const delta = state.chunks[key];
+  const delta = world.chunks[key];
   const held = contentsOf(delta, b.kind, index);
   if (!delta || held.length === 0) throw new GameError(M.nothingToGrab);
-  if (!held.some((h) => canTake(p.inv, [{ item: h.item, n: 1 }]))) {
+  const inv = invOf(world, actor);
+  if (!held.some((h) => canTake(inv, [{ item: h.item, n: 1 }]))) {
     throw new GameError(M.inventoryFull);
   }
-  takeContents(delta, b.kind, index, p.inv);
-  countAction(state, actor);
-  emitInventory(actor, p, ctx.emit);
-  emitPicture(state, scratch, ctx.tick, b, key, index, ctx.emit);
+  takeContents(delta, b.kind, index, inv);
+  countAction(world, actor);
 }
 
 /** A mine takes another of the ore kinds still under it. */
 export function setMineOre(
-  state: State,
+  world: World,
   actor: PlayerId,
-  p: PlayerState,
+  p: PlayerHead,
   a: Extract<Action, { type: "setMineOre" }>,
-  ctx: ActionContext<Event>,
-  scratch: Scratch,
 ): void {
   if (!near(p, a.x, a.y, TUNING.buildReachTiles)) throw new GameError(M.tooFar);
-  const b = buildingAt(state, a.x, a.y);
+  const b = buildingAt(world, a.x, a.y);
   if (b?.kind !== "mine") throw new GameError(M.notAMine);
   const { key, index } = locate(b.x, b.y);
-  const mine = state.chunks[key]?.mine?.[index];
+  const mine = world.chunks[key]?.mine?.[index];
   if (!mine) throw new GameError(M.notAMine);
-  if (!oresUnder(state, b.x, b.y).some((o) => o.item === a.ore)) {
+  if (!oresUnder(world, b.x, b.y).some((o) => o.item === a.ore)) {
     throw new GameError(M.oreNotUnder);
   }
   mine.ore = a.ore;
-  countAction(state, actor);
-  emitPicture(state, scratch, ctx.tick, b, key, index, ctx.emit);
+  countAction(world, actor);
 }
 
 /** The distance from a player to the nearest pit tile centre, tiles. */
-function pitDistance(state: State, p: PlayerState): number {
-  const c = pitCentre(state.settings.side);
+function pitDistance(head: Head, p: PlayerHead): number {
+  const c = pitCentre(head.settings.side);
   const lo = c - 0.5;
   const hi = c + 1.5;
   const x = Math.max(lo, Math.min(hi, p.x));
@@ -260,16 +237,16 @@ function pitDistance(state: State, p: PlayerState): number {
 }
 
 export function sell(
-  state: State,
+  head: Head,
+  world: World,
   actor: PlayerId,
-  p: PlayerState,
+  p: PlayerHead,
   a: Extract<Action, { type: "sell" }>,
-  ctx: ActionContext<Event>,
 ): void {
-  const slot = Number.isInteger(a.slot) ? p.inv[a.slot] : undefined;
+  const inv = invOf(world, actor);
+  const slot = Number.isInteger(a.slot) ? inv[a.slot] : undefined;
   if (!slot) throw new GameError(M.nothingInSlot);
-  if (pitDistance(state, p) > TUNING.buildReachTiles) throw new GameError(M.tooFar);
-  sellStack(state, slot);
-  p.inv[a.slot] = null;
-  emitInventory(actor, p, ctx.emit);
+  if (pitDistance(head, p) > TUNING.buildReachTiles) throw new GameError(M.tooFar);
+  sellStack(head, slot);
+  inv[a.slot] = null;
 }

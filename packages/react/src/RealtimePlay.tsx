@@ -5,21 +5,23 @@ import {
   type ComponentProps,
   type CSSProperties,
   type ReactNode,
+  useCallback,
   useEffect,
   useState,
+  useSyncExternalStore,
 } from "react";
 import { Chat } from "./Chat";
 import { HideChatScope, useHideChat } from "./hide-chat";
 import { JoinBanner, PendingSlip } from "./JoinSlips";
 import { roundScreen } from "./lobby";
-import type { RealtimeGameModule } from "./types";
+import type { RealtimeGameModule, SeatColours } from "./types";
 import { Button, cardClass } from "./ui";
 import { useWorldSave } from "./world-context";
 
 // biome-ignore lint/suspicious/noExplicitAny: the shell is generic over every game
-type AnyRealtimeModule = RealtimeGameModule<any, any, any, any, any, any, any>;
+type AnyRealtimeModule = RealtimeGameModule<any, any, any, any, any, any, any, any, any>;
 // biome-ignore lint/suspicious/noExplicitAny: the shell is generic over every game
-type AnyRealtimeSession = RealtimeSession<any, any, any, any, any, any>;
+type AnyRealtimeSession = RealtimeSession<any, any, any, any, any, any, any>;
 // biome-ignore lint/suspicious/noExplicitAny: the shell is generic over every game
 type AnyHandle = RealtimeHandle<any, any, any, any, any>;
 
@@ -45,7 +47,7 @@ export function RealtimePlay({
   const phase = snap.phase === "ended" ? "ended" : "playing";
   const screen = roundScreen(phase, snap.view);
   // Never docked here: a round owns the whole screen, so the chat waits behind its button.
-  const chat = (colours?: readonly string[], lift?: string) => (
+  const chat = (colours?: SeatColours, lift?: string) => (
     <Chat
       chat={session.chat}
       players={snap.players}
@@ -168,6 +170,17 @@ function AttachedBoard({
   const [handle, setHandle] = useState<AnyHandle | null>(null);
   // The owner of a world: "Back to lobby" captures and writes first (2B "Final capture").
   const world = useWorldSave();
+  // A `world` game: the board re-renders when the area cache changed (`areaVersion`).
+  const area = session.area;
+  const subscribeArea = useCallback(
+    (listener: () => void) => area?.subscribe(listener) ?? (() => {}),
+    [area],
+  );
+  const areaVersion = useSyncExternalStore(
+    subscribeArea,
+    () => area?.version() ?? 0,
+    () => 0,
+  );
   useEffect(() => {
     // StrictMode mounts, unmounts and mounts again: each attach is paired with its own detach.
     const attached = session.attach();
@@ -207,6 +220,7 @@ function AttachedBoard({
               chat={{ inline: inlineChat }}
               kept={session.kept}
               {...(joinActions && { joinActions })}
+              {...(area && { areaCache: area.get(), areaVersion })}
             />
           }
           chat={chat}
