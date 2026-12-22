@@ -610,7 +610,7 @@ html.mod-noscroll body {
   min-height: 0;
 }
 
-/* The queue: a row of fixed height (empty or not) and a caption line, so the list never moves. */
+/* The queue: a row of fixed height and a caption line; empty, it is one short line (below). */
 .mod-queue {
   flex: none;
   display: flex;
@@ -745,6 +745,35 @@ html.mod-noscroll body {
 .mod-cancel:disabled {
   opacity: 0.4;
   cursor: default;
+}
+
+/*
+ * Nothing queued: one short line, the caption left and the (off) cancel button right. `:where`
+ * keeps the descendants at the weight of the rules above, so they only win by coming later.
+ */
+.mod-queue[data-empty] {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+}
+
+:where(.mod-queue[data-empty]) .mod-qrow {
+  display: contents;
+}
+
+:where(.mod-queue[data-empty]) .mod-chips {
+  display: none;
+}
+
+:where(.mod-queue[data-empty]) .mod-caption {
+  flex: 1 1 auto;
+  min-width: 0;
+  order: -1;
+}
+
+:where(.mod-queue[data-empty]) .mod-cancel {
+  height: 32px;
 }
 
 /* The list of every known recipe scrolls inside itself. */

@@ -463,7 +463,14 @@ function Chip({
   );
 }
 
-/** A fixed-height row, empty or not, so the recipe list below never moves (d175). */
+/** How long after a press on a recipe the list is still kept steady when the queue changes size. */
+const QUEUE_PRESS_MS = 1500;
+
+/**
+ * The queue: its row of chips (fixed height) and a caption line (d175). With nothing queued it is
+ * one short line instead, so a short phone has room for more than one recipe; `CraftView` keeps
+ * the pressed recipe in place when it grows.
+ */
 function Queue({
   mine,
   onCancelGroup,
@@ -475,7 +482,7 @@ function Queue({
 }) {
   const empty = mine.groups.length === 0;
   return (
-    <section className="mod-queue" aria-label="Crafting queue">
+    <section className="mod-queue" aria-label="Crafting queue" data-empty={empty || undefined}>
       <div className="mod-qrow">
         <ol className="mod-chips" data-scroll="x">
           {mine.groups.map((g, i) => (
@@ -587,10 +594,39 @@ function CraftView({
   onCancelAll(): void;
 }) {
   const p = { inv: mine.inv, craft: mine.craftRef };
+  const listRef = useRef<HTMLUListElement>(null);
+  const press = useRef<{ row: Element; top: number; at: number } | null>(null);
+  const empty = mine.groups.length === 0;
+  const wasEmpty = useRef(empty);
+  // The queue is compact when empty and full-size otherwise, so the list below moves when the first
+  // craft is queued (and when the last one ends). The row the finger just pressed is kept where it
+  // is, so a second tap lands on the same recipe; a row that the full queue would now cover goes
+  // to the top of the list instead.
+  useLayoutEffect(() => {
+    if (wasEmpty.current === empty) return;
+    wasEmpty.current = empty;
+    const list = listRef.current;
+    const pressed = press.current;
+    press.current = null;
+    if (!list || !pressed?.row.isConnected) return;
+    if (performance.now() - pressed.at > QUEUE_PRESS_MS) return;
+    const target = Math.max(pressed.top, list.getBoundingClientRect().top);
+    list.scrollTop += pressed.row.getBoundingClientRect().top - target;
+  }, [empty]);
   return (
     <div className="mod-craft">
       <Queue mine={mine} onCancelGroup={onCancelGroup} onCancelAll={onCancelAll} />
-      <ul className="mod-recipes" data-scroll="y">
+      <ul
+        ref={listRef}
+        className="mod-recipes"
+        data-scroll="y"
+        onPointerDownCapture={(e) => {
+          const row = (e.target as Element).closest(".mod-recipe");
+          press.current = row
+            ? { row, top: row.getBoundingClientRect().top, at: performance.now() }
+            : null;
+        }}
+      >
         {RECIPE_LIST.map((r) => (
           <li key={r.id}>
             <RecipeRow

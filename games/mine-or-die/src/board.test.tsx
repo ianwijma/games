@@ -796,6 +796,62 @@ describe("Board: hotbar and sheet (d155)", () => {
     ]);
   });
 
+  it("an empty queue is one short line, and queuing a craft keeps the pressed recipe where it was", () => {
+    const rig = createRig(1);
+    rig.give(0, "wood", 4);
+    const m = mount(1, { rig });
+    openCraft();
+    expect($(".mod-queue").dataset.empty).toBe("true");
+    // jsdom has no layout: stand in for it. The list starts below the queue (44 px empty, 94 px
+    // with a chip) and the recipe rows are 60 px apart inside it, scrolled by `scrollTop`.
+    const list = $<HTMLElement>(".mod-recipes");
+    let scrollTop = 0;
+    Object.defineProperty(list, "scrollTop", {
+      get: () => scrollTop,
+      set: (v: number) => {
+        scrollTop = v;
+      },
+    });
+    const listTop = () => 100 + ($(".mod-queue").dataset.empty ? 44 : 94);
+    list.getBoundingClientRect = () => ({ top: listTop() }) as DOMRect;
+    const rows = [...host.querySelectorAll<HTMLElement>(".mod-recipe")];
+    rows.forEach((row, i) => {
+      row.getBoundingClientRect = () => ({ top: listTop() + i * 60 - scrollTop }) as DOMRect;
+    });
+    const plank = must(rows.find((r) => r.dataset.recipe === "plank"));
+    const top = () => plank.getBoundingClientRect().top;
+
+    // The plank row is 3 rows down; scroll so that it sits 70 px below the list's top.
+    scrollTop = 3 * 60 - 70;
+    expect(top()).toBe(144 + 70);
+    pointer(plank, "pointerdown", 1, 100, top() + 20);
+    pointer(plank, "pointerup", 1, 100, top() + 20);
+    rig.act(0, { type: "craft", recipe: "plank", n: 1 });
+    m.pump();
+    expect($(".mod-queue").dataset.empty).toBeUndefined();
+    expect(top()).toBe(144 + 70);
+
+    // A row the full queue would now cover goes to the top of the list instead.
+    rig.act(0, { type: "cancelCraft" });
+    m.pump();
+    expect($(".mod-queue").dataset.empty).toBe("true");
+    scrollTop = 3 * 60 - 10;
+    pointer(plank, "pointerdown", 1, 100, top() + 20);
+    pointer(plank, "pointerup", 1, 100, top() + 20);
+    expect(top()).toBe(144 + 10);
+    rig.act(0, { type: "craft", recipe: "plank", n: 1 });
+    m.pump();
+    expect(top()).toBe(194);
+
+    // No press on a recipe, no adjustment.
+    rig.act(0, { type: "cancelCraft" });
+    m.pump();
+    scrollTop = 100;
+    rig.act(0, { type: "craft", recipe: "plank", n: 1 });
+    m.pump();
+    expect(scrollTop).toBe(100);
+  });
+
   it("a tap on a chip cancels one of its group; a hold cancels the whole group, and only that", () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const rig = createRig(1);
