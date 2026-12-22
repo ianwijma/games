@@ -490,6 +490,13 @@ const SURFACES = {
   crops: [0.24, 0.36, 0.16],
   soil: [0.31, 0.22, 0.17],
   picket: [0.66, 0.6, 0.6],
+  wet: [0.4, 0.32, 0.26],
+  foam: [0.62, 0.7, 0.82],
+  rock: [0.33, 0.31, 0.36],
+  cliff: [0.4, 0.33, 0.31],
+  wall: [0.2, 0.18, 0.24],
+  mud: [0.25, 0.22, 0.2],
+  reeds: [0.27, 0.32, 0.17],
 } as const satisfies Record<string, Rgb>;
 
 export type SurfaceName = keyof typeof SURFACES;

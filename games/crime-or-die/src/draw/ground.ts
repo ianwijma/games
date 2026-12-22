@@ -118,71 +118,137 @@ export function quad(
   ]);
 }
 
-/** The island before anything is built: shallow water, beach and one big slab of asphalt. */
+/**
+ * Per kind of shore, in the order of `SHORE`: the ground behind the sand and rock, what covers the
+ * drop to the water, how far out the water stays shallow, and how clearly you see that.
+ */
+const SHORE_LOOK: { back: number; face: number; shallow: number; clear: number; foam: number }[] = [
+  { back: SURFACE.grass, face: SURFACE.rock, shallow: 42, clear: 215, foam: 5 },
+  { back: SURFACE.grass, face: SURFACE.rock, shallow: 95, clear: 245, foam: 6 },
+  { back: SURFACE.quay, face: SURFACE.wall, shallow: 14, clear: 60, foam: 0 },
+  { back: SURFACE.pavement, face: SURFACE.wall, shallow: 22, clear: 130, foam: 2 },
+  { back: SURFACE.grass, face: SURFACE.cliff, shallow: 28, clear: 170, foam: 8 },
+  { back: SURFACE.grass, face: SURFACE.rock, shallow: 30, clear: 160, foam: 5 },
+  { back: SURFACE.reeds, face: SURFACE.mud, shallow: 70, clear: 200, foam: 0 },
+];
+
+/** The island before anything is built: the water's edge and one big slab of asphalt. */
 export function coastMesh(coast: Coast): Uint8Array<ArrayBuffer> {
   const out = new Packer();
   const n = coast.shoreKind.length;
-  const kinds = [SURFACE.grass, SURFACE.sand, SURFACE.quay];
   const at = (a: Float32Array, i: number) => a[i] as number;
-  const { shore, city } = coast;
+  const { shore, city, sand, rock, drop } = coast;
   const [mx, my] = [coast.x, coast.y];
-  for (let i = 0; i < n; i++) {
-    const j = (i + 1) % n;
-    const [ax, ay, bx, by] = [
-      at(shore, i * 2),
-      at(shore, i * 2 + 1),
-      at(shore, j * 2),
-      at(shore, j * 2 + 1),
-    ];
-    const push = (x: number, y: number, m: number): [number, number] => {
-      const d = Math.hypot(x - mx, y - my) || 1;
-      return [x + ((x - mx) / d) * m, y + ((y - my) / d) * m];
-    };
-    const near = Math.hypot(ax - mx, ay - my) * 0.03 + 25;
-    quad(
-      out,
-      [ax, ay, bx, by, ...push(bx, by, near), ...push(ax, ay, near)],
-      SURFACE.shallow,
-      [230, 90],
-    );
-    quad(
-      out,
-      [
-        ...push(ax, ay, near),
-        ...push(bx, by, near),
-        ...push(bx, by, near * 4),
-        ...push(ax, ay, near * 4),
-      ],
-      SURFACE.shallow,
-      [90, 0],
-    );
-  }
-  for (let i = 0; i < n; i++) {
-    const j = (i + 1) % n;
-    const [ax, ay, bx, by] = [
-      at(shore, i * 2),
-      at(shore, i * 2 + 1),
-      at(shore, j * 2),
-      at(shore, j * 2 + 1),
-    ];
-    const [cx, cy, dx, dy] = [
-      at(city, j * 2),
-      at(city, j * 2 + 1),
-      at(city, i * 2),
-      at(city, i * 2 + 1),
-    ];
-    quad(out, [ax, ay, bx, by, cx, cy, dx, dy], kinds[coast.shoreKind[i] as number] as number);
-    // A promenade between the coast road and the beach.
-    const toward = (x: number, y: number, sx: number, sy: number) => {
-      const t = Math.min(1, PROMENADE / (Math.hypot(sx - x, sy - y) || 1));
-      return [x + (sx - x) * t, y + (sy - y) * t];
-    };
-    quad(
-      out,
-      [...toward(dx, dy, ax, ay), ...toward(cx, cy, bx, by), cx, cy, dx, dy],
-      SURFACE.pavement,
-    );
-  }
+  const look = (i: number) => SHORE_LOOK[coast.shoreKind[i] as number] as (typeof SHORE_LOOK)[0];
+  /** A spot at point i, so many metres from the water inland. Less than 0 is out at sea. */
+  const spot = (i: number, inland: number): [number, number] => {
+    const [x, y] = [at(shore, i * 2), at(shore, i * 2 + 1)];
+    const [ex, ey] = [at(city, i * 2) - x, at(city, i * 2 + 1) - y];
+    const d = Math.hypot(ex, ey) || 1;
+    const t = Math.min(inland, d) / d;
+    return [x + ex * t, y + ey * t];
+  };
+  const out2sea = (i: number, m: number): [number, number] => {
+    const [x, y] = [at(shore, i * 2), at(shore, i * 2 + 1)];
+    const d = Math.hypot(x - mx, y - my) || 1;
+    return [x + ((x - mx) / d) * m, y + ((y - my) / d) * m];
+  };
+  type Side = (i: number) => [number, number];
+  const strip = (
+    from: Side,
+    to: Side,
+    surface: (i: number) => number,
+    alpha: (i: number) => [number, number] = () => [255, 255],
+    deep: (i: number) => [number, number] = () => [0, 0],
+  ) => {
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n;
+      const s = surface(i);
+      if (s < 0) continue;
+      const [a, b] = [alpha(i), alpha(j)];
+      const [p, q] = [deep(i), deep(j)];
+      const corners = [
+        [...from(i), a[0], p[0]],
+        [...from(j), b[0], q[0]],
+        [...to(j), b[1], q[1]],
+        [...to(i), a[1], p[1]],
+      ] as [number, number, number, number][];
+      for (const k of [0, 1, 2, 0, 2, 3]) {
+        const [x, y, see, down] = corners[k] as [number, number, number, number];
+        out.f(x, y);
+        out.b(s, NO_ZONE, Math.round(see), Math.min(255, Math.round(down * 4)));
+      }
+    }
+  };
+  // Kinds run into each other over a few points, or the water would show a seam.
+  const soft = (pick: (i: number) => number, reach: number) => {
+    const from = Array.from({ length: n }, (_, i) => pick(i));
+    return from.map((_, i) => {
+      let sum = 0;
+      for (let k = -reach; k <= reach; k++) sum += from[(i + k + n) % n] as number;
+      return sum / (reach * 2 + 1);
+    });
+  };
+  const shallow = soft((i) => look(i).shallow, 7);
+  const clear = soft((i) => look(i).clear, 7);
+  const foam = soft((i) => look(i).foam, 3);
+  const of = (list: number[], i: number) => list[i] as number;
+  const edge: Side = (i) => spot(i, 0);
+  const below = (i: number): number => at(drop, i);
+
+  strip(
+    edge,
+    (i) => out2sea(i, of(shallow, i)),
+    () => SURFACE.shallow,
+    (i) => [of(clear, i), of(clear, i) * 0.4],
+  );
+  strip(
+    (i) => out2sea(i, of(shallow, i)),
+    (i) => out2sea(i, of(shallow, i) * 3.4),
+    () => SURFACE.shallow,
+    (i) => [of(clear, i) * 0.4, 0],
+  );
+  strip(
+    edge,
+    (i) => out2sea(i, of(foam, i)),
+    (i) => (of(foam, i) > 0.5 ? SURFACE.foam : -1),
+    () => [235, 0],
+    (i) => [below(i), below(i)],
+  );
+  // What covers the drop: a slope of rock, or a straight wall when there is no rock.
+  const wallTop = (i: number) => at(sand, i) + at(rock, i);
+  strip(
+    (i) => spot(i, at(sand, i)),
+    (i) => spot(i, wallTop(i)),
+    (i) => (at(drop, i) > 0.2 || at(rock, i) > 0.5 ? look(i).face : -1),
+    undefined,
+    (i) => [below(i), 0],
+  );
+  const beach = (i: number) => (at(sand, i) > 0.3 || at(sand, (i + 1) % n) > 0.3 ? 1 : 0);
+  const mud = (i: number) => look(i).face === SURFACE.mud;
+  strip(
+    edge,
+    (i) => spot(i, at(sand, i)),
+    (i) => (beach(i) ? (mud(i) ? SURFACE.mud : SURFACE.sand) : -1),
+    undefined,
+    (i) => [below(i), below(i)],
+  );
+  strip(
+    edge,
+    (i) => spot(i, Math.min(5, at(sand, i) * 0.4)),
+    (i) => (beach(i) && !mud(i) ? SURFACE.wet : -1),
+    () => [255, 150],
+    (i) => [below(i), below(i)],
+  );
+  const road: Side = (i) => [at(city, i * 2), at(city, i * 2 + 1)];
+  strip((i) => spot(i, wallTop(i)), road, (i) => look(i).back);
+  // A promenade next to the coast road.
+  const wide = (i: number) => {
+    const [x, y] = road(i);
+    const d = Math.hypot(at(shore, i * 2) - x, at(shore, i * 2 + 1) - y);
+    return spot(i, Math.max(wallTop(i), d - PROMENADE));
+  };
+  strip(wide, road, () => SURFACE.pavement);
   for (let i = 0; i < n; i++) {
     const j = (i + 1) % n;
     triangle(

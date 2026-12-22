@@ -132,7 +132,7 @@ export function dressShore(
     }
   }
 
-  for (const kind of [SHORE.sand, SHORE.quay, SHORE.grass]) {
+  for (const kind of Object.values(SHORE)) {
     // Lamps along the promenade, on every shore.
     for (const run of runsOf(coast, kind)) {
       let next = 10;
@@ -165,7 +165,7 @@ export function dressShore(
   for (const run of runsOf(coast, SHORE.quay)) {
     for (const [n, i] of run.entries()) docks(pieceOf(coast, i), n);
   }
-  const wild = runsOf(coast, SHORE.grass);
+  const wild = runsOf(coast, SHORE.park);
   const tower = wild[0]?.[Math.floor((wild[0]?.length ?? 0) / 2)];
   if (tower !== undefined) {
     const p = pieceOf(coast, tower);

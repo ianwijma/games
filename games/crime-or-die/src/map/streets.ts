@@ -259,7 +259,8 @@ function zoneOf(
   });
   type Info = (typeof info)[number];
   const total = info.reduce((sum, c) => sum + c.size, 0);
-  const zones = new Uint8Array(cells.length).fill(SUBURBS);
+  const zones = new Uint8Array(cells.length).fill(plan.theme < 0 ? SUBURBS : plan.theme);
+  if (plan.theme >= 0) return { zones, info };
   const free = new Set(info.keys());
   const near = (angle: number, far: number) => {
     const r = edge(angle) * far;
@@ -370,8 +371,7 @@ export function layStreets(
   warp: Warp,
   widths: Widths,
 ): Ground {
-  const beach = numberOf(settings, "beach-width");
-  const edge = (angle: number) => cityRadiusAt(plan, angle, beach);
+  const edge = (angle: number) => cityRadiusAt(plan, angle);
   const roads = new Rng(seeds.roads, 20, plan.index);
   const cells = bigBlocks(settings, plan, mainRoads(settings, plan, roads, edge), roads);
   const { zones, info } = zoneOf(settings, plan, cells, new Rng(seeds.zones, 21, plan.index), edge);

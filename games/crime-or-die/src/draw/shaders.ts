@@ -42,23 +42,31 @@ const S = Object.fromEntries(Object.entries(SURFACE)) as Record<keyof typeof SUR
 
 export const GROUND_VERTEX = `${COMMON}
 layout(location=0) in vec2 aPos;
-layout(location=1) in vec4 aInfo;  // surface, zone (255 = none), see-through, 0
+layout(location=1) in vec4 aInfo;  // surface, zone (255 = none), see-through, quarter metres below the city
 out vec2 vPos;
 flat out ivec2 vInfo;
 out float vAlpha;
+out float vDeep;
 void main() {
   vPos = aPos;
   vInfo = ivec2(aInfo.xy + 0.5);
   vAlpha = aInfo.z / 255.0;
+  vDeep = aInfo.w / 4.0;
   gl_Position = place(aPos, 0.0);
+  // Below the city: the foot of a cliff or a quay lies further from the camera.
+  if (vDeep > 0.0) {
+    gl_Position.xy *= gl_Position.w / (gl_Position.w + vDeep * 0.7);
+  }
 }`;
 
 export const GROUND_FRAGMENT = `${LIGHT}
 in vec2 vPos;
 flat in ivec2 vInfo;
 in float vAlpha;
+in float vDeep;
 out vec4 colour;
 void main() {
+  float alpha = vAlpha;
   vec3 base[${SURFACE_COLOURS.length}] = vec3[](${SURFACE_COLOURS.map((c) => `vec3(${c.map((v) => v.toFixed(3)).join(",")})`).join(",")});
   int s = vInfo.x;
   vec3 c = base[s];
@@ -104,10 +112,32 @@ void main() {
     float row = fract((vPos.x + vPos.y * 0.3) / 1.6);
     if (row < 0.36) c = mix(c, vec3(0.27, 0.20, 0.15), (s == ${S.crops} ? 0.75 : 0.35) * seen(0.6));
     n = n * 1.5 + (hash(ivec2(floor(vPos / 14.0)), 6) - 0.5) * 0.12;
+  } else if (s == ${S.foam}) {
+    // White water in loose flecks, thicker against the shore.
+    float fleck = hash(ivec2(floor(vPos / 0.5)), 11) * 0.45 + hash(ivec2(floor(vPos / vec2(2.5, 1.5))), 12) * 0.55;
+    alpha = fleck < vAlpha * 0.95 ? 0.35 + 0.5 * vAlpha : 0.0;
+    alpha = mix(vAlpha * 0.4, alpha, seen(0.8));
+  } else if (s == ${S.rock} || s == ${S.cliff}) {
+    // Boulders: light on top, dark in the cracks. A cliff has layers as well.
+    float big = hash(ivec2(floor(vPos / 2.4)), 13), small = hash(ivec2(floor(vPos / 0.9)), 14);
+    n += (big - 0.5) * 0.5 * seen(1.6) + (small - 0.5) * 0.42 * seen(0.7);
+    if (small < 0.13) n -= 0.3 * seen(0.7);
+    if (s == ${S.cliff}) n += (mod(floor(vDeep / 1.7), 2.0) - 0.5) * 0.2 * seen(1.2);
+    n -= clamp(vDeep / 26.0, 0.0, 1.0) * 0.34;
+  } else if (s == ${S.wall}) {
+    n += (mod(floor(vPos.x + vPos.y), 6.0) < 1.0 ? -0.25 : 0.0) * seen(0.8);
+  } else if (s == ${S.mud}) {
+    // Wet mud with little streams in it.
+    float vein = hash(ivec2(floor(vPos / vec2(3.0, 1.0))), 15);
+    if (vein > 0.86) c = mix(c, base[${S.shallow}], 0.55 * seen(1.0));
+    n *= 1.6;
+  } else if (s == ${S.reeds}) {
+    n = n * 2.2 + (hash(ivec2(floor(vPos / vec2(0.5, 1.5))), 16) - 0.5) * 0.4 * seen(0.5);
+    if (hash(ivec2(floor(vPos / vec2(9.0, 5.0))), 17) > 0.83) c = mix(c, base[${S.shallow}], 0.8);
   }
   c *= 1.0 + n;
   if (vInfo.y < 200) c = mix(c, zone(vInfo.y), uZones);
-  colour = vec4(c * uTint, vAlpha);
+  colour = vec4(c * uTint, alpha);
 }`;
 
 /** A sports field, lying flat, with its own lines. */

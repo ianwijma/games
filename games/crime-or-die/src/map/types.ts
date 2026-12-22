@@ -4,8 +4,19 @@ import type { PolySet } from "./poly";
 /** Road classes, also the tags on the edges of blocks. */
 export const ROAD = { none: 0, highway: 1, boulevard: 2, avenue: 3, street: 4 } as const;
 
-/** What the shore looks like at a point of the coast. */
-export const SHORE = { grass: 0, sand: 1, quay: 2 } as const;
+/**
+ * What the shore looks like at a point of the coast. park: green, with coves and rocky points.
+ * wall: the city right at the water. rocks: a bank of loose stone. marsh: mud and reeds.
+ */
+export const SHORE = {
+  park: 0,
+  sand: 1,
+  quay: 2,
+  wall: 3,
+  cliff: 4,
+  rocks: 5,
+  marsh: 6,
+} as const;
 
 /** Numbers per building in `Island.buildings`: see `BUILDING`. */
 export const BUILDING_STRIDE = 9;
@@ -49,6 +60,11 @@ export interface Coast {
    * coast road runs just inside it.
    */
   city: Float32Array;
+  /** Per point, in metres: sand from the water inland, then rock, then the rest up to `city`. */
+  sand: Float32Array;
+  rock: Float32Array;
+  /** Per point: how far the land stands above the sea. The rock or a wall covers that height. */
+  drop: Float32Array;
 }
 
 /** Ground that lies on top of a lot or a block: alleys, paths and what is in a park. */

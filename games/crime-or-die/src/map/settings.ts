@@ -180,6 +180,22 @@ const many = (
     hint: "On the whole map",
   });
 
+/** A side of the island, or leave it to the dice. */
+const side = (group: string, name: string, label: string, free: string): Setting => ({
+  kind: "choice",
+  group,
+  name,
+  label,
+  value: "any",
+  options: [
+    { value: "any", label: free },
+    { value: "north", label: "North" },
+    { value: "east", label: "East" },
+    { value: "south", label: "South" },
+    { value: "west", label: "West" },
+  ],
+});
+
 /** Everything that decides what the map IS. Changing one of these needs Regenerate. */
 export const MAP_SETTINGS: Setting[] = [
   { kind: "text", group: "Islands", name: "seed", label: "Seed", value: "dusk-4821" },
@@ -194,6 +210,37 @@ export const MAP_SETTINGS: Setting[] = [
   num("Islands", "water-between", "Water between islands", 1000, [100, 3000], [20, 50_000], 10, {
     unit: "m",
   }),
+  {
+    kind: "choice",
+    group: "Islands",
+    name: "island-layout",
+    label: "How the islands lie",
+    value: "around",
+    options: [
+      { value: "around", label: "Around the main island" },
+      { value: "row", label: "In a row, main island in the middle" },
+      { value: "chain", label: "In a row, main island at the end" },
+    ],
+  },
+  num("Islands", "island-row-direction", "Direction of the row", 0, [0, 360], [0, 360], 5, {
+    unit: "°",
+    hint: "0 runs to the east, 90 to the south",
+  }),
+  {
+    kind: "toggle",
+    group: "Islands",
+    name: "same-direction",
+    label: "All stretched the same way",
+    value: false,
+  },
+  num("Islands", "island-direction", "Stretched in this direction", 0, [0, 180], [0, 360], 5, {
+    unit: "°",
+    hint: "0 is north to south, 90 is west to east",
+  }),
+  num("Islands", "islet-count", "Islets", 2, [0, 12], [0, 300], 1, {
+    hint: "Tiny islands with one use each, such as villas or a park",
+  }),
+  num("Islands", "islet-size", "Islet size", 0.6, [0.3, 1.5], [0.2, 10], 0.05, { unit: "km" }),
   num("Islands", "bridges-per-link", "Bridges to each island", 2, [0, 5], [0, 16], 1),
   num("Islands", "bridge-width", "Bridge width", 24, [8, 60], [4, 300], 1, { unit: "m" }),
   {
@@ -217,15 +264,53 @@ export const MAP_SETTINGS: Setting[] = [
   num("Coast", "coast-lobes", "Bulges", 4, [2, 9], [2, 60], 1),
   num("Coast", "coast-lobe-size", "Bulge size", 14, [0, 40], [0, 90], 1, { unit: "%" }),
   num("Coast", "coast-roughness", "Rough edge", 4, [0, 20], [0, 60], 1, { unit: "%" }),
-  num("Coast", "harbour-depth", "Harbour bay, how deep", 22, [0, 50], [0, 80], 1, { unit: "%" }),
-  num("Coast", "harbour-width", "Harbour bay, how wide", 16, [4, 60], [1, 180], 1, { unit: "°" }),
-  num("Coast", "beach-width", "Beach and quay", 90, [10, 300], [0, 3000], 5, { unit: "m" }),
-  num("Coast", "beach-life", "Towels and parasols", 100, [0, 300], [0, 3000], 5, { unit: "%" }),
-  num("Coast", "harbour-life", "Containers and cranes", 100, [0, 160], [0, 1000], 5, {
+  num("Coast", "coast-wildness", "Bays and points", 100, [0, 200], [0, 500], 5, {
+    unit: "%",
+    hint: "At 0% the water follows the outline of the island",
+  }),
+  num("Coast", "coast-park-width", "Green between road and sea", 105, [30, 300], [10, 2000], 5, {
+    unit: "m",
+  }),
+  num("Coast", "cliff-height", "Height of the cliffs", 20, [4, 45], [0, 60], 1, { unit: "m" }),
+  ...(
+    [
+      ["park-coast", "Green shore with coves", 34],
+      ["cliff-coast", "Cliffs", 24],
+      ["sea-wall-coast", "Sea wall", 16],
+      ["rocky-coast", "Rock bank", 14],
+      ["marsh-coast", "Marsh", 12],
+    ] as const
+  ).map(([name, label, value]) =>
+    num("Coast", name, label, value, [0, 100], [0, 100], 1, {
+      hint: "How much, compared with the others. Harbour and beach are taken off first",
+    }),
+  ),
+
+  num("Beach", "beach-coast", "Coast that is beach", 24, [0, 60], [0, 100], 1, { unit: "%" }),
+  side("Beach", "beach-side", "Beach side", "Across from the harbour"),
+  num("Beach", "beach-width", "Beach width", 55, [15, 160], [0, 1500], 5, { unit: "m" }),
+  num("Beach", "beach-life", "Towels and parasols", 100, [0, 300], [0, 3000], 5, { unit: "%" }),
+  num("Beach", "piers", "Small piers on each island", 1, [0, 4], [0, 60], 1),
+  num("Beach", "funfair-piers", "Funfair piers on each island", 1, [0, 3], [0, 40], 1, {
+    hint: "A big pier with a roller coaster, a wheel and arcades",
+  }),
+  num("Beach", "funfair-pier-length", "Funfair pier length", 380, [150, 800], [80, 5000], 10, {
+    unit: "m",
+  }),
+  num("Beach", "marinas", "Marinas on each island", 1, [0, 4], [0, 60], 1),
+
+  num("Harbour", "harbour-coast", "Coast that is harbour", 20, [0, 60], [0, 100], 1, { unit: "%" }),
+  side("Harbour", "harbour-side", "Harbour side", "Anywhere"),
+  num("Harbour", "harbour-depth", "Harbour bay, how deep", 22, [0, 50], [0, 80], 1, { unit: "%" }),
+  num("Harbour", "harbour-width", "Harbour bay, how wide", 16, [4, 60], [1, 180], 1, {
+    unit: "°",
+  }),
+  num("Harbour", "port-depth", "Port between road and quay", 210, [60, 500], [20, 3000], 10, {
+    unit: "m",
+  }),
+  num("Harbour", "harbour-life", "Containers, cranes and ships", 100, [0, 160], [0, 1000], 5, {
     unit: "%",
   }),
-  num("Coast", "piers", "Piers on each island", 1, [0, 4], [0, 60], 1),
-  num("Coast", "marinas", "Marinas on each island", 1, [0, 4], [0, 60], 1),
 
   {
     kind: "choice",

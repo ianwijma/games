@@ -161,7 +161,6 @@ export function buildLots(
   const alley = numberOf(settings, "alley-width");
   const skyline = numberOf(settings, "skyline") / 100;
   const tall = plan.index === 0 ? 1 : numberOf(settings, "small-island-height") / 100;
-  const beach = numberOf(settings, "beach-width");
   const middle = Math.max(0.12, Math.sqrt(numberOf(settings, "downtown-share") / 100));
   const lots = new PolyList();
   const lotBuilding: number[] = [];
@@ -219,7 +218,7 @@ export function buildLots(
     const y = u * uy + v * ux;
     const dx = x - plan.x;
     const dy = y - plan.y;
-    const far = Math.sqrt(dx * dx + dy * dy) / cityRadiusAt(plan, atan2(dy, dx), beach) / middle;
+    const far = Math.sqrt(dx * dx + dy * dy) / cityRadiusAt(plan, atan2(dy, dx)) / middle;
     const centre = zone === 0 ? 1 - skyline * clamp(far, 0, 1) : 1;
     const dice = rng.next();
     const top = Math.max(r.floorsMin, r.floorsMax * tall);
@@ -271,7 +270,7 @@ export function buildLots(
       const [cx, cy] = centroid(land);
       const dx = cx - plan.x;
       const dy = cy - plan.y;
-      const far = Math.sqrt(dx * dx + dy * dy) / cityRadiusAt(plan, atan2(dy, dx), beach);
+      const far = Math.sqrt(dx * dx + dy * dy) / cityRadiusAt(plan, atan2(dy, dx));
       const from = extras.pathCount;
       extras.land = land;
       const park = layPark(extras, land, far < middle * 1.7, parks, green);
