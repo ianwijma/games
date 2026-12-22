@@ -235,6 +235,8 @@ function mount(
     joinActions?: BoardProps["joinActions"];
     /** The chunks the page holds around each player at the start, in chunks of radius. Default 3. */
     areaRadius?: number;
+    /** Input is on while `on` is true (a reconnecting page has it off); `refresh` hands the change over. */
+    input?: { on: boolean };
   } = {},
 ): Mounted {
   const rig = options.rig ?? createRig(players);
@@ -342,7 +344,7 @@ function mount(
       game: current.value.game,
       result: null,
       overlay: null,
-      inputEnabled: true,
+      inputEnabled: options.input?.on ?? true,
       spectate: null,
       ...(options.joiners && { joiners: options.joiners }),
     },
@@ -3277,12 +3279,59 @@ describe("Board: the machine panel (3A)", () => {
       applyArea(m.cache, { k: "inv", who: m.rig.ids[1], s });
       m.pump();
     };
-    const setup = () => {
+    const setup = (options: Parameters<typeof mount>[1] = {}) => {
       const w = withMachine("smelter", [], 2, 2);
       const me = w.rig.state.players[w.rig.ids[0] as string] as { x: number; y: number };
       w.rig.place(1, me.x, me.y + 1.5);
-      return { ...w, m: mount(2, { rig: w.rig }) };
+      return { ...w, me, m: mount(2, { rig: w.rig, ...options }) };
     };
+
+    it("out of reach, a tap on a player says Too far away and leaves the open panel alone", () => {
+      const { m, machine, me } = setup();
+      tapTile(m.rig, machine);
+      feed(machine, slots({ r: "iron-plate", in: [1], st: "idle" }));
+      m.rig.place(1, me.x, me.y + 7.5);
+      m.refresh();
+      m.pump();
+      m.act.mockClear();
+      tapOnPlayer(m, 2);
+      expect($(".mod-note").textContent).toBe(M.tooFar);
+      expect(panel()).not.toBeNull();
+      expect(m.act).not.toHaveBeenCalled();
+    });
+
+    it("while reconnecting a tap on a player closes nothing and asks nothing", () => {
+      const input = { on: true };
+      const { m, machine } = setup({ input });
+      tapTile(m.rig, machine);
+      feed(machine, slots({ r: "iron-plate", in: [1], st: "idle" }));
+      input.on = false;
+      m.refresh();
+      m.pump();
+      m.act.mockClear();
+      tapOnPlayer(m, 2);
+      expect(panel()).not.toBeNull();
+      expect(m.act).not.toHaveBeenCalled();
+    });
+
+    it("a refusal from the host shows its note and leaves nothing half open", async () => {
+      const refuse = {
+        respond: async (a: Action) =>
+          a.type === "openInv"
+            ? { outcome: "refused" as const, message: "Not a player" }
+            : { outcome: "accepted" as const },
+      };
+      const { m, machine } = setup(refuse);
+      tapTile(m.rig, machine);
+      feed(machine, slots({ r: "iron-plate", in: [1], st: "idle" }));
+      tapOnPlayer(m, 2);
+      await act(async () => {});
+      expect($(".mod-note").textContent).toBe("Not a player");
+      expect(host.querySelector(".mod-machine")).toBeNull();
+      expect(host.querySelector(".mod-others")).toBeNull();
+      expect(m.cache.wantInv).toBeNull();
+      expect(m.act).toHaveBeenLastCalledWith({ type: "closeInv" });
+    });
 
     it("a piece of their items still on its way when a machine is tapped open does not close the panel", () => {
       const { m, machine } = setup();

@@ -823,12 +823,31 @@ export function Board(props: BoardProps) {
   // Another player's items open in the panel's place: it gives way, and the cache keeps only the
   // player asked for (a piece still on its way after a machine was opened instead shows nothing).
   const openOthers = useCallback(
-    (who: string) => {
+    (who: string, them: { x: number; y: number }, me: { x: number; y: number }) => {
+      // Nothing changes before the host could say yes: input off or out of reach leaves an open
+      // panel as it is.
+      if (!enabledOf(propsRef.current)) return;
+      if (Math.hypot(them.x - me.x, them.y - me.y) > TUNING.buildReachTiles) {
+        showNote(M.tooFar);
+        return;
+      }
       closeMachine(false);
       wantInventory(cacheRef.current, who);
-      run({ type: "openInv", player: who });
+      propsRef.current.handle.act({ type: "openInv", player: who }).then(
+        (ans) => {
+          if (ans.outcome !== "refused") return;
+          showNote(ans.message ?? "Not now.");
+          // The host refused and kept what was open: nothing stays half open, here or there.
+          if (cacheRef.current.wantInv === who) {
+            closeOpenedInventory(cacheRef.current);
+            setOthers(null);
+            run({ type: "closeInv" });
+          }
+        },
+        () => {},
+      );
     },
-    [closeMachine, run],
+    [closeMachine, run, setOthers, showNote],
   );
   const toggleMenu = useCallback(() => setMenuOpen((open) => !open), []);
   const closeOptions = useCallback(() => setOptions(null), []);
@@ -1055,10 +1074,10 @@ export function Board(props: BoardProps) {
     /** The other players of the last frame, to tell a tap on one from a tap on the ground. */
     const others: { id: string; x: number; y: number }[] = [];
     /** The player under a tap (client px), nearest the finger, or null. Never yourself. */
-    const playerUnder = (cx: number, cy: number): string | null => {
+    const playerUnder = (cx: number, cy: number): { id: string; x: number; y: number } | null => {
       const at = local(cx, cy);
       const z = lastView.zoom;
-      let found: string | null = null;
+      let found: { id: string; x: number; y: number } | null = null;
       let best = Number.POSITIVE_INFINITY;
       for (const o of others) {
         const s = toScreen(lastView, o.x, o.y);
@@ -1069,7 +1088,7 @@ export function Board(props: BoardProps) {
         const d = dx * dx + dy * dy;
         if (d < best) {
           best = d;
-          found = o.id;
+          found = o;
         }
       }
       return found;
@@ -1090,7 +1109,7 @@ export function Board(props: BoardProps) {
       if (!buildRef.current.kind) {
         const who = playerUnder(cx, cy);
         if (who !== null) {
-          api.current.openOthers(who);
+          api.current.openOthers(who.id, who, drawn);
           return;
         }
       }
