@@ -947,6 +947,11 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
     setFin(null);
     set({ waiting: null, error: null });
     f.resolve("stopped");
+    // Its write failed and stays unwritten: until a full save lands every copy builds on a
+    // revision that never landed and is refused. A new save now; if it fails too, the sheet.
+    if (writer.failedCapture() !== null && !disposed && !discarded) {
+      void saveNow({ kind: "background", pause: false }).catch(() => null);
+    }
   }
 
   // -- triggers ----------------------------------------------------------------------------

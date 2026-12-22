@@ -757,3 +757,252 @@ describe("a plain reload loses a few seconds at most (2C, decision 281)", () => 
     expect(host().game.ticks).toBeLessThan(20); // the first row
   });
 });
+
+// -- the holds of the owner's run, with a `world` game (its worker outlives the link) -----------
+
+describe("world game: every hold ends (the world runs with copies on, a sheet says why not, or the page left)", () => {
+  /** As GameShell's visibility listener: the controller first, then the session. */
+  async function hide() {
+    controller().onHidden();
+    await t.setVisible(0, false);
+  }
+  async function show() {
+    await t.setVisible(0, true);
+    controller().onVisible();
+  }
+  /** Steps until a recovery copy past the first `written` lands (copies are spaced by their cost). */
+  async function untilCopy(written: number) {
+    for (let i = 0; i < 600 && recoveries.length <= written; i++) await step();
+  }
+  async function expectRunning() {
+    await idle(10);
+    const c = controller();
+    expect(c.getState().error).toBeNull();
+    expect(c.getState().waiting).toBeNull();
+    expect(c.getState().fenced).toBe(false);
+    const tick = host().tick;
+    const written = recoveries.length;
+    await idle(30);
+    expect(host().tick, "the world runs").toBeGreaterThan(tick);
+    await untilCopy(written);
+    expect(recoveries.length, "the recovery copies are on").toBeGreaterThan(written);
+  }
+  async function playing() {
+    recoveryOn = { everyMs: 20 };
+    await newWorld();
+    await idle(20);
+  }
+  const finalize = (phase: "leave" | "finish" | "move", proceed: () => Promise<void>) =>
+    controller().finalize(
+      phase === "move"
+        ? {
+            phase,
+            kind: "release",
+            stopOnFenced: true,
+            canDiscard: false,
+            onProceedError: "cancel",
+            proceed,
+          }
+        : {
+            phase,
+            kind: "leave",
+            canDiscard: true,
+            onProceedError: phase === "leave" ? "release" : "cancel",
+            proceed,
+          },
+    );
+
+  // The four real-session hold cases of world-lifecycle.test.ts, again with a `world` game.
+
+  test("Retry after a failed background save: the world goes on at once, no hide and show needed", async () => {
+    await playing();
+    failSaves = true;
+    await hide();
+    await idle(30);
+    await show();
+    await idle(20);
+    expect(controller().getState().error, "the save error sheet").not.toBeNull();
+    const tick = host().tick;
+    await idle(20);
+    expect(host().tick, "the sheet holds the run").toBe(tick);
+    failSaves = false;
+    await drive(controller().retry());
+    await expectRunning();
+  });
+
+  test("Back to lobby that fails while the background save held the run: it runs, copies come back", async () => {
+    await playing();
+    await hide();
+    const finishing = finalize("finish", async () => {
+      throw new Error("the room refused");
+    }).catch(() => "failed");
+    await show();
+    expect(await drive(finishing)).toBe("failed");
+    await expectRunning();
+  });
+
+  test("the move whose final capture times out stops on its sheet; Stay here: it runs, copies on", async () => {
+    await playing();
+    await hide();
+    await idle(5);
+    t.freezeSimulation(0);
+    let handoff = false;
+    const moving = finalize("move", async () => {
+      handoff = true;
+    });
+    await show();
+    await idle(150);
+    expect(controller().getState().error?.phase, "a sheet says why not").toBe("move");
+    expect(handoff).toBe(false);
+    controller().cancelFinalize();
+    expect(await drive(moving)).toBe("stopped");
+    await t.wakeSimulation(0);
+    await expectRunning();
+  });
+
+  test("hide, link drop and back, show: it runs, copies on", async () => {
+    await playing();
+    await hide();
+    await idle(5);
+    await t.disconnect(0);
+    await idle(5);
+    await t.reconnect(0);
+    await idle(20);
+    await show();
+    await expectRunning();
+  });
+
+  // Review items.
+
+  test("Leave while the worker does not answer, after the world's first save: the sheet, never a silent leave", async () => {
+    await playing();
+    expect(writes.length, "the first save came in through onCapture").toBeGreaterThan(0);
+    t.freezeSimulation(0);
+    let left = false;
+    const leaving = finalizeLeave(controller(), async () => {
+      left = true;
+    });
+    await idle(150);
+    expect(left, "no leave without the save").toBe(false);
+    expect(controller().getState().error?.phase).toBe("leave");
+    await t.wakeSimulation(0);
+    await drive(controller().retry());
+    expect(await drive(leaving)).toBe("done");
+    expect(left).toBe(true);
+  });
+
+  test("the move's write fails, the link drops, Stay here, the link comes back: the world runs", async () => {
+    await playing();
+    failSaves = true;
+    const moving = finalize("move", async () => {});
+    await until(() => controller().getState().error !== null, 10);
+    await t.disconnect(0);
+    await idle(5);
+    controller().cancelFinalize();
+    failSaves = false;
+    expect(await drive(moving)).toBe("stopped");
+    await idle(5);
+    await t.reconnect(0);
+    await idle(30);
+    // The failed write's sheet is gone with the move; a later save clears any other.
+    await expectRunning();
+  });
+
+  test("the hide's own save finds another tab took the world: stopped here, the bar says so", async () => {
+    await playing();
+    const other = await store.open(saveGame, "w-first", { steal: true });
+    if (!other.ok) throw new Error(other.message);
+    await hide();
+    await idle(30);
+    await show();
+    await idle(30);
+    const c = controller();
+    expect(c.getState().fenced).toBe(true);
+    expect(c.getState().error).toBeNull();
+    const tick = host().tick;
+    await idle(60);
+    expect(host().tick, "this tab does not run the world").toBe(tick);
+    expect(c.holdsRun()).toBe(true);
+    other.writer.release();
+  });
+
+  test("another tab takes the world while it plays: it stops here too", async () => {
+    await playing();
+    const other = await store.open(saveGame, "w-first", { steal: true });
+    if (!other.ok) throw new Error(other.message);
+    await drive(controller().saveDayEnd());
+    await idle(30);
+    expect(controller().getState().fenced).toBe(true);
+    const tick = host().tick;
+    await idle(60);
+    expect(host().tick, "this tab does not run the world").toBe(tick);
+    other.writer.release();
+  });
+
+  // The hold table, on the real session with a `world` game.
+
+  type Kind = "background" | "leave" | "finish" | "move";
+  type Way = "success" | "fail+retry" | "cancel" | "link drop" | "hide/show" | "proceed fails";
+  const expected = (kind: Kind, way: Way) => {
+    if (kind === "background") return "running";
+    if (way === "cancel") return "running";
+    if (way === "proceed fails") return kind === "leave" ? "left" : "running";
+    return "left";
+  };
+  for (const kind of ["background", "leave", "finish", "move"] as Kind[]) {
+    for (const way of [
+      "success",
+      "fail+retry",
+      "cancel",
+      "link drop",
+      "hide/show",
+      "proceed fails",
+    ] as Way[]) {
+      test(`table: ${kind} × ${way}`, async () => {
+        await playing();
+        const c = controller();
+        if (way === "fail+retry") failSaves = true;
+        let proceeded = false;
+        let finalizing: Promise<unknown> | null = null;
+        if (kind === "background") await hide();
+        else {
+          finalizing = finalize(kind, async () => {
+            if (way === "proceed fails") {
+              if (kind === "leave") proceeded = true; // the page's own leave error
+              throw new Error("no link");
+            }
+            proceeded = true;
+          }).catch(() => null);
+        }
+        if (way === "fail+retry") {
+          await until(() => c.getState().error !== null, 10);
+          if (kind === "background") await show();
+          failSaves = false;
+          await drive(c.retry());
+        } else if (way === "cancel") {
+          c.cancelFinalize(); // Stay here at once, while the worker answers the capture
+        } else if (way === "link drop") {
+          await t.disconnect(0);
+          await idle(5);
+          await t.reconnect(0);
+          await idle(20);
+        } else if (way === "hide/show") {
+          c.onHidden();
+          await idle(10);
+          c.onVisible();
+        }
+        if (finalizing) await drive(finalizing);
+        if (kind === "background") await show();
+        await idle(10);
+        let end: string;
+        if (proceeded) end = "left";
+        else if (c.getState().error !== null || c.getState().fenced) end = "sheet";
+        else {
+          await expectRunning();
+          end = "running";
+        }
+        expect(end).toBe(expected(kind, way));
+      });
+    }
+  }
+});
