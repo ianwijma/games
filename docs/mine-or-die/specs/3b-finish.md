@@ -112,6 +112,21 @@ A young tree blocks walking and building like a full tree; the fence shows it (d
 - `actionFor` gives `work` for a young tree too, so the player reads `stillGrowing`.
 - Drawing: `Sprites.youngTree(kind, stage)` (built with the G5 art). `Sprites.sapling()` has no user and goes. Pick kind stays "tree"; it is `tall` like a tree. A cut planted tree leaves a stump: `stump` is `changed === 0`, no longer tied to the generated tree.
 
+## A blocked smelter says so (d299)
+
+Case: ore and coal 1:1 on a belt that ends at the smelter's arm. The coal slot fills up (20), coal lies at the front of the belt, the ore behind it cannot come through, and the smelter stops without a word.
+
+- Three new machine statuses, at the end of `MACHINE_STATUS`: `muchcoal`, `muchore` (iron or copper ore), `muchstone`. Labels and panel text: "Too much coal", "Too much ore", "Too much stone". Smelters only.
+- New file `jam.ts`. The blocker, read from the world as it is now, needs all of this:
+  1. `machineStatus` is `idle` (then coal can block) or `nofuel` (then the recipe's input can block). "Full", "No recipe" and "working" stay as they are.
+  2. An arm faces the smelter, and the belt or splitter behind it holds a front item that stands (a belt: `frontAtEnd`; a splitter: ready to go on) and that the smelter has no room for: coal in the first case, the recipe's input in the second.
+  3. No arm that faces the smelter holds an item or has one behind it that it may take (`armWants`).
+- No flicker: the label shows once the blocker was there at every look for `TUNING.jamTicks` (60 ticks, 2 s) of the belts' own clock (`world.beltTick`, so a pause does not count), and goes at the first look without it. What was seen is kept per building id in `world.area`, not saved: after a reload the label is back after those 2 s. Looks more than 30 ticks apart start again.
+- One function, `shownStatus(world, b, m)`, gives the status for the chunk picture (`area/chunk.ts`) and for an opened machine (`area/host.ts`), so the label and the panel say the same. `machineStatus` stays pure and unchanged.
+- Nothing moves or removes an item. When a player takes the coal off the belt or out of the slot, the label goes.
+
+Also here, from the 3A review: when the day ends while another player's items are open or wanted, the page sends `closeInv`, so the host stops streaming them.
+
 ## Version and saves (d295)
 
 - Game version 18. `PROTOCOL_VERSION` and `GENERATOR_VERSION` stay. Nothing for the relay: no relay-first release.
@@ -133,6 +148,7 @@ Only "refill" changes (see Data): bots look for `tile.tree`, which is a full tre
 | `toolSpeed`       | 2     | Ours  |
 | `treeGrowMinutes` | 3     | Ours  |
 | `shutInTiles`     | 40    | Ours  |
+| `jamTicks`        | 60    | Ours  |
 
 ## Polish
 
@@ -156,6 +172,8 @@ Sound (step 4, d139). Upgrades and spending money (step 5). Digging up a young t
 - Reload in the middle of growing, over the real session with a guest (`npm test` and `npm run test:async`; model: `area/lifetime.test.ts`, `restore.load` and `t.reload(0)`): the owner's page goes away without a last save, once in stage one and once in stage two. An older copy is taken before planting, and play goes on after the newer one. The expected `grow` is read from the copy's envelope, not from the live world. After the reload `grow` goes on from there, the guest's page shows the right stage again, and the tree is full after the ticks that were left, not later.
 - The recovery copy itself (its code is in the newer 3A, so this test comes after the rebase; model: `saves.recovery.machine.test.ts` there): a full save before planting, then a recovery copy with a young tree in the real store. The load takes the copy, with its `grow`.
 - Real session (`npm test` and `npm run test:async`): a guest plants, both pages show it grow, the guest chops it with an axe.
+- Blocked smelter, on a guest's page over the real session (sync and async): ore and coal 1:1 on a belt end in "Too much coal", in the label and in the panel; the other way round "Too much ore", and "Too much stone" for bricks. It goes when a player clears the belt, and also when they empty the slot. It never shows while the smelter still gets work, on a belt that runs on past the arm, or when the output is full; it changes at most once on and once off in a run (no flicker); a pause does not bring it closer. No item count changes because of it.
+- Day end with another player's items open, and with them only wanted: the host stops sending them.
 - Saves: all fixtures through `migrate` and on for a minute.
 
 ## Done when
