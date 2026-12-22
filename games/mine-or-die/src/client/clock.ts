@@ -1,3 +1,5 @@
+import { TICK_RATE } from "../tuning";
+
 /**
  * How fast the factory runs now, for everything the page moves by itself (belt items, arms,
  * machines): the host's cheat time rate in a running day, 0 (all stands still) at a day's end and
@@ -5,6 +7,103 @@
  */
 export const factoryRate = (dayOn: boolean, waiting: boolean, rate: number | undefined): number =>
   dayOn && !waiting ? (rate ?? 1) : 0;
+
+/** Milliseconds of one rules tick. */
+export const STEP_MS = 1000 / TICK_RATE;
+
+/** How far past the newest snapshot's host tick the arms' and machines' clock may run (ticks). */
+export const HOST_AHEAD_TICKS = 10;
+
+/** The most a smoothed clock speeds up or slows down to meet the news (0.2: 20%). */
+export const MAX_CORRECTION = 0.2;
+/** The share of the error (in ticks) a clock corrects per tick it runs: about 0.4 s to meet the news. */
+const GAIN = 1 / 12;
+/** Ticks per tick the newest-news line sinks, so a host that runs a little slow is not outrun. */
+const SINK = 0.01;
+/** Ticks per tick the remembered lateness of the news fades. */
+const LATE_FADE = 0.002;
+/** The most lateness (ticks) the cap makes room for: 0.5 s. */
+const MAX_LATE = 15;
+/** News this many ticks (1 s) behind the best so far is not late but a stall: the line starts over. */
+const RESYNC = 30;
+/** News going back by more than this is another world's count, not a late piece. */
+const RELOAD_BACK = 10;
+
+/**
+ * A clock on the owner's ticks that the page runs by itself, between pieces of news that arrive late
+ * and unevenly. It keeps the line `off + ftime`: the least delayed news so far puts the owner's tick
+ * now (`ftime` is the ticks the page's clock ran at the factory's rate). The clock runs towards that
+ * line a little faster or slower (never more than `MAX_CORRECTION`, so never back and never still
+ * while it runs) instead of stopping at a limit and jumping at the next piece. The limit stays as a
+ * safety: never more than `ahead` ticks (times the rate) plus twice the lateness seen past the newest
+ * tick heard, so a pause nobody tells of cannot run it away.
+ */
+export class SmoothClock {
+  /** The estimate of the owner's tick now, or -1 before any news. */
+  est = -1;
+  /** The newest tick heard, or -1. */
+  heard = -1;
+  private off = Number.NaN;
+  private ftime = 0;
+  private late = 0;
+  private lastAt = -1;
+
+  constructor(private readonly ahead: number) {}
+
+  /** Forgets the news: the next piece starts the clock over. */
+  reset(): void {
+    this.est = -1;
+    this.heard = -1;
+    this.off = Number.NaN;
+    this.late = 0;
+  }
+
+  /** The furthest past the newest tick heard the clock may run now, at `rate`. */
+  cap(rate: number): number {
+    return this.ahead * Math.max(1, rate) + 2 * this.late;
+  }
+
+  /**
+   * The clock at frame time `now` (ms), the rate the owner's ticks run at (0 stands) and the newest
+   * tick heard (-1 for none). Returns the estimate, or -1 before any news.
+   */
+  step(now: number, rate: number, heard: number): number {
+    const since = this.lastAt < 0 ? 0 : Math.max(0, now - this.lastAt) / STEP_MS;
+    this.lastAt = now;
+    const dt = since * Math.max(0, rate);
+    this.ftime += dt;
+    this.late = Math.max(0, this.late - dt * LATE_FADE);
+    this.off -= dt * SINK;
+    if (heard !== this.heard) this.hear(heard);
+    if (this.heard < 0) return -1;
+    if (this.est < 0) {
+      this.est = this.heard;
+    } else {
+      const err = this.off + this.ftime - this.est;
+      const corr = Math.max(-MAX_CORRECTION, Math.min(MAX_CORRECTION, err * GAIN));
+      const next = this.est + dt * (1 + corr);
+      this.est = Math.max(this.est, Math.min(next, this.heard + this.cap(rate)));
+    }
+    // A standing clock is at the newest tick heard.
+    if (rate <= 0) this.est = Math.max(this.est, this.heard);
+    return this.est;
+  }
+
+  private hear(heard: number): void {
+    if (heard < 0 || (this.heard >= 0 && heard < this.heard - RELOAD_BACK)) this.reset();
+    if (heard < 0) return;
+    this.heard = heard;
+    const cand = heard - this.ftime;
+    if (Number.isNaN(this.off) || this.off - cand > RESYNC) {
+      // The first news, or one so far behind that the owner stood (or the world is another).
+      this.off = cand;
+      this.late = 0;
+    } else {
+      this.late = Math.min(MAX_LATE, Math.max(this.late, this.off - cand));
+      this.off = Math.max(this.off, cand);
+    }
+  }
+}
 
 /**
  * The clock the arms' swings (`armCycle`) and the machines' smoke and gantries run on: the host tick
@@ -22,12 +121,6 @@ export interface ArmClock {
   /** The host ticks that passed while the factory stood. */
   stood: number;
 }
-
-/**
- * The host tick going back by more than this is a reload of the owner's world, not the small step
- * back a new snapshot makes of the ticks the page had run ahead (at most 10).
- */
-const RELOAD_BACK = 10;
 
 /** The clock for this frame, given the last one (null before any), the host tick and the factory's rate. */
 export function armClock(prev: ArmClock | null, tick: number, rate: number): ArmClock {

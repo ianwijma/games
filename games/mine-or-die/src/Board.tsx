@@ -61,7 +61,13 @@ import {
 } from "./client/builder";
 import { caretsOf, ghostCarets } from "./client/carets";
 import { noteChatColours } from "./client/chat-colours";
-import { type ArmClock, armClock, factoryRate } from "./client/clock";
+import {
+  type ArmClock,
+  armClock,
+  factoryRate,
+  HOST_AHEAD_TICKS,
+  SmoothClock,
+} from "./client/clock";
 import { DayEnd, DayEndMemory } from "./client/dayend";
 import { formatMoney, groupDigits } from "./client/format";
 import { GoOnSlip } from "./client/GoOn";
@@ -1304,6 +1310,7 @@ export function Board(props: BoardProps) {
 
     let buildShown: BuildUi = NO_BUILD;
     let armClockNow: ArmClock | null = null;
+    const hostClock = new SmoothClock(HOST_AHEAD_TICKS);
 
     const loop = (now: number): void => {
       raf = requestAnimationFrame(loop);
@@ -1478,9 +1485,10 @@ export function Board(props: BoardProps) {
       // The host tick now, from the newest snapshot, for the arms and machines (a pause never runs ahead).
       const newest = frame.latest;
       if (newest) {
+        // The same smoothing as the belts' clock: towards the newest tick, never still, never back.
         armClockNow = armClock(
           armClockNow,
-          newest.tick + Math.min(10, Math.max(0, (frame.now - newest.at) / STEP_MS)),
+          hostClock.step(frame.now, newest.snapshot.rate ?? 1, newest.tick),
           rate,
         );
       }

@@ -28,8 +28,9 @@ import { DIRS, tilesOf } from "../kinds";
 import { NODE_TICKS, TICK_RATE, TUNING, WORLD } from "../tuning";
 import { buildingAt, isPit, locate, type WorldView } from "../world";
 
-/** Milliseconds of one rules tick. */
-export const STEP_MS = 1000 / TICK_RATE;
+import { SmoothClock, STEP_MS } from "./clock";
+
+export { STEP_MS };
 /** The picture is this many ticks behind the owner's newest news (0.4 s). */
 export const LAG_TICKS = 12;
 /**
@@ -155,14 +156,13 @@ export class BeltRuns implements BeltReader {
   private rate = 1;
   /**
    * The clock, in the owner's belt ticks (`beltTick`, which only moves while the factory moves its
-   * belts): the newest belt tick heard, when it was heard (ms), the estimate of the belt tick now
-   * (never more than `AHEAD_TICKS` past the newest heard: a pause nobody tells of cannot run it away),
-   * and the tick drawn.
+   * belts): it runs smoothly towards the newest belt tick heard (never more than `AHEAD_TICKS` past
+   * it, plus the lateness seen: a pause nobody tells of cannot run it away), and the tick drawn.
    */
-  private heard = -1;
-  private heardAt = 0;
-  private est = -1;
+  private readonly clock = new SmoothClock(AHEAD_TICKS);
   private shown = -1;
+  /** The tick the items are drawn at, with its fraction (-1 before any). */
+  private drawn = -1;
   /** How far behind the estimate the picture is now: `LAG_TICKS` while the belts run, 0 while they stand. */
   private lag = LAG_TICKS;
   private lastAt = -1;
@@ -187,10 +187,15 @@ export class BeltRuns implements BeltReader {
     this.chunks.clear();
     this.exits.clear();
     this.holds.clear();
-    this.heard = -1;
-    this.est = -1;
+    this.clock.reset();
     this.shown = -1;
+    this.drawn = -1;
     this.lag = LAG_TICKS;
+  }
+
+  /** The belt tick the items are drawn at, with the glide between two ticks, or -1. */
+  drawnTick(): number {
+    return this.drawn;
   }
 
   /**
@@ -231,25 +236,20 @@ export class BeltRuns implements BeltReader {
       if (store.stream === this.mute.stream && store.latest === this.mute.latest) return;
       this.mute = null;
     }
-    if (store.latest !== this.heard) {
-      // The news is of the belt tick it says: from here the clock runs on from it.
-      this.heard = store.latest;
-      this.heardAt = now;
-    }
-    if (this.heard < 0) return;
-    // From the newest belt tick heard, on at the belts' rate, but never far past it: nothing was
-    // heard since (the owner's page is hidden, the world is paused), so the belts may not be moving.
-    const cap = AHEAD_TICKS * Math.max(1, this.rate);
-    const run = (Math.max(0, now - this.heardAt) / STEP_MS) * this.rate;
-    this.est = Math.max(this.est, Math.min(this.heard + run, this.heard + cap));
+    // The clock runs on at the belts' rate, a little faster or slower to meet the news (never back,
+    // never still), and never far past the newest belt tick heard: if nothing is heard (the owner's
+    // page is hidden, the world is paused) the belts may not be moving.
     const since = this.lastAt < 0 ? 0 : Math.max(0, now - this.lastAt) / STEP_MS;
     this.lastAt = now;
+    if (this.clock.step(now, this.rate, store.latest) < 0) return;
+    const cap = this.clock.cap(this.rate);
     // The picture trails the news a little while the belts run; a standing belt has no news to wait
     // for, so the trail is worked off (at twice belt speed) and the picture is the newest news.
     const want = this.rate > 0 ? LAG_TICKS : 0;
     this.lag = this.lag > want ? Math.max(want, this.lag - since) : want;
     // While the belts stand the newest belt tick heard is the one they stand at: no further.
-    const at = Math.min(this.est, this.heard + (this.rate > 0 ? cap : 0)) - this.lag;
+    const at = Math.min(this.clock.est, this.clock.heard + (this.rate > 0 ? cap : 0)) - this.lag;
+    this.drawn = at;
     const whole = Math.floor(at);
     this.frac = at - whole;
     const target = Math.max(this.shown, whole, 0);
