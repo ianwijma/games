@@ -158,13 +158,16 @@ export interface RecoveryOptions {
 /** A recovery copy about this often (decision 281). A reload loses at most this much play, and a bit more for a huge world. */
 export const RECOVERY_EVERY_MS = 3_000;
 /**
- * The next copy waits at least this many times as long as the last one took (capture, envelope and
- * write), so copies take at most about 2% of the page's time (1 / 50), also on a slow phone: a
- * huge world's copies come further apart. Never under `RECOVERY_EVERY_MS`, at most `RECOVERY_MAX_MS`
- * (a copy that costs more than a second is a world a phone should not play anyway).
+ * From the start of one copy to the start of the next: at least this many times as long as a
+ * capture blocks the worker (`RealtimeCapture.blockMs`), so copies take at most about 2% of the
+ * time play has (1 / 50), also on a slow phone: a huge world's copies come further apart. Never
+ * under `RECOVERY_EVERY_MS`, at most `RECOVERY_MAX_MS`. Waiting for a busy worker, packing and
+ * writing do not count: they do not hold up a tick, and on a busy phone they are always slow.
  */
 export const RECOVERY_COST_FACTOR = 50;
 export const RECOVERY_MAX_MS = 60_000;
+/** The rest after a copy that took longer than the interval itself. Copies never overlap. */
+export const RECOVERY_REST_MS = 500;
 /**
  * The cost is the median of this many recent copies that got a capture (a timed-out capture or a
  * skipped turn is no sample), and only once there are `RECOVERY_COST_MIN_SAMPLES` of them.
@@ -1151,14 +1154,16 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
 
   /**
    * One copy: a capture that does not pause the run, written on top of the stored full save.
-   * Returns the ms it took, or null when no capture came back (skipped, or the worker did not
-   * answer in time): that says nothing about what a copy of this world costs.
+   * Returns the ms it blocked the worker (`blockMs`, the only part that holds up play), or null when
+   * no capture came back (skipped, or the worker did not answer in time): that says nothing about
+   * what a copy of this world costs. How long it waited, and what the page and the device needed to
+   * pack and write it, is not in it: a busy phone is slow at those all the time.
    */
   async function recoveryCopy(): Promise<number | null> {
-    const started = now();
     // A full save in flight comes first (it drops the copy anyway).
     if (!ready() || writes > 0) return null;
     const given = stamp();
+    let blocked: number | null = null;
     try {
       const capture = await session.capture({
         pause: false,
@@ -1167,7 +1172,8 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
         recovery: true,
       });
       if (!capture) return null;
-      if (!ready() || admit(capture, given) !== null) return now() - started;
+      blocked = capture.blockMs ?? null;
+      if (!ready() || admit(capture, given) !== null) return blocked;
       const same =
         lastSeen !== null && lastSeen.round === capture.round && lastSeen.tick === capture.tick;
       lastSeen = { round: capture.round, tick: capture.tick };
@@ -1178,7 +1184,7 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
           lastCaptured.round === capture.round &&
           lastCaptured.tick === capture.tick)
       ) {
-        return now() - started;
+        return blocked;
       }
       const envelope = capture.toEnvelope({
         worldId: info.worldId,
@@ -1192,7 +1198,7 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
     } catch {
       // A copy that could not be taken or written is not an error: the next copy is the retry.
     }
-    return now() - started;
+    return blocked;
   }
 
   /**
@@ -1262,13 +1268,13 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
     arm(immediate ? 0 : FIRST_SAVE_RETRY_MS);
   }
 
-  /** What the recent copies that got a capture cost, ms, oldest first (at most `RECOVERY_COST_SAMPLES`). */
+  /** How long the recent captures blocked the worker, ms, oldest first (at most `RECOVERY_COST_SAMPLES`). */
   const copyCosts: number[] = [];
 
   /**
-   * The wait before the next copy. A huge world's copies cost more, so they come further apart:
-   * the median of the recent copies' costs, so one slow copy (a GC pause, a busy disk) never
-   * pushes the next one away. Until there are a few, the base interval.
+   * The time from the start of one copy to the start of the next. A huge world's captures block the
+   * worker longer, so they come further apart: the median of the recent ones, so one slow capture
+   * (a GC pause) never pushes the next one away. Until there are a few, the base interval.
    */
   function recoveryInterval(): number {
     if (copyCosts.length < RECOVERY_COST_MIN_SAMPLES) return everyMs;
@@ -1282,12 +1288,17 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
     recoveryTimer = setTimer(() => {
       recoveryTimer = null;
       void (async () => {
-        const spent = await recoveryCopy();
-        if (spent !== null) {
-          copyCosts.push(spent);
+        const started = now();
+        const blocked = await recoveryCopy();
+        if (blocked !== null) {
+          copyCosts.push(blocked);
           if (copyCosts.length > RECOVERY_COST_SAMPLES) copyCosts.shift();
         }
-        scheduleRecovery(recoveryInterval());
+        // Armed only now, so two copies never overlap; what this one took is already waited.
+        const took = Math.max(0, now() - started);
+        scheduleRecovery(
+          Math.max(Math.min(RECOVERY_REST_MS, everyMs), recoveryInterval() - took),
+        );
       })();
     }, ms);
   }

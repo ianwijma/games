@@ -186,6 +186,8 @@ describe("handle.capture", () => {
       }) as Promise<RealtimeCapture<SaveState> | null>,
     )) as RealtimeCapture<SaveState>;
     expect(cap.kind).toBe("release");
+    // What it cost the worker comes with it (nothing on a fake clock).
+    expect(cap.blockMs).toBe(0);
     await t.ticks(30);
     expect(host(t).tick).toBeGreaterThan(cap.tick + 20);
   });

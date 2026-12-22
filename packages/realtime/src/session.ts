@@ -2344,6 +2344,7 @@ export function createRealtimeSession<
             let capture: RealtimeCapture<State> | null = null;
             try {
               capture = buildCapture(message.state as Round, opts, store, message.save);
+              if (message.block !== undefined) capture.blockMs = message.block;
             } catch (error) {
               console.error("realtime: the capture could not be built", error);
             }

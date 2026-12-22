@@ -188,6 +188,11 @@ export interface RealtimeCapture<State = unknown> {
    */
   teardown?: true;
   /**
+   * Ms the capture kept the simulation from ticking, as the worker measured it (2C): its own work,
+   * never the time a message waited in a queue. What the shell spaces its recovery copies by.
+   */
+  blockMs?: number;
+  /**
    * The envelope to store: `data` from the definition's `toSave`, `meta` from its `meta`,
    * `gameVersion` from the build. Throws what the hooks throw (a Failed capture).
    */

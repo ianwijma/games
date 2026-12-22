@@ -12,6 +12,7 @@ import {
   createWorldController,
   RECOVERY_EVERY_MS,
   RECOVERY_MAX_MS,
+  RECOVERY_REST_MS,
   SAVE_PENDING_NOTICE,
   type WorldSession,
 } from "./world-controller";
@@ -32,7 +33,10 @@ interface Fake extends WorldSession {
   tick: number;
   /** Fake clock, ms; a capture can make it jump. */
   clock: number;
+  /** Elapsed ms until a capture answers (a busy worker's queue included). */
   captureCost: number;
+  /** What the worker says the capture blocked it for, ms. */
+  blockMs: number;
 }
 
 function fakeSession(): Fake {
@@ -43,6 +47,7 @@ function fakeSession(): Fake {
     tick: 100,
     clock: 5000,
     captureCost: 0,
+    blockMs: 0,
   } as unknown as Fake;
   s.fence = vi.fn(
     () =>
@@ -61,6 +66,7 @@ function fakeSession(): Fake {
       state: toyState({ day: 3 }),
       run: toyRun({ tick }),
       ended: false,
+      blockMs: s.blockMs,
       toEnvelope: (world) =>
         createEnvelope(toyGame, {
           ...world,
@@ -209,12 +215,56 @@ describe("recovery copies", () => {
     expect(copies).toHaveBeenCalledTimes(2);
   });
 
-  test("a world whose copy is slow gets them further apart: copies take at most 2% of the time, 3 s to 60 s", async () => {
+  test("a busy worker, a slow page or a slow write does not stretch the interval: copies keep starting every 3 s", async () => {
+    const { controller, session, copies, live, fire } = await setup();
+    await controller.saveDayEnd();
+    session.blockMs = 3; // what the capture itself costs the worker: nothing
+    // The answer waits 400 ms in the queue of a busy worker, the write takes another 600 ms.
+    session.captureCost = 400;
+    const write = copies.getMockImplementation();
+    copies.mockImplementation(async (envelope) => {
+      session.clock += 600;
+      return write ? write(envelope) : { status: "written", revision: envelope.revision };
+    });
+    for (let i = 0; i < 6; i++) {
+      await fire();
+      // Counted from the start of the last copy, which took 1 s in all.
+      expect(live(false)[0]?.ms, `copy ${i + 1}`).toBe(RECOVERY_EVERY_MS - 1000);
+    }
+    expect(copies).toHaveBeenCalledTimes(6);
+  });
+
+  test("a copy that takes longer than the interval: the next one starts after it, with a short rest, never beside it", async () => {
+    const { controller, session, copies, live, timers } = await setup();
+    await controller.saveDayEnd();
+    session.blockMs = 3;
+    let land!: () => void;
+    copies.mockImplementationOnce(
+      (envelope) =>
+        new Promise((resolve) => {
+          land = () => resolve({ status: "written", revision: envelope.revision });
+        }),
+    );
+    const timer = live(false)[0];
+    if (!timer) throw new Error("no copy timer");
+    timer.live = false;
+    timer.fn();
+    await vi.waitFor(() => expect(copies).toHaveBeenCalledTimes(1));
+    session.clock += 7000; // the write hangs past two intervals
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(live(false), "no copy is armed while one is in flight").toEqual([]);
+    land();
+    await vi.waitFor(() => expect(live(false)).toHaveLength(1));
+    expect(live(false)[0]?.ms).toBe(RECOVERY_REST_MS);
+    expect(timers.length).toBeGreaterThan(0);
+  });
+
+  test("a world whose capture blocks the worker long gets copies further apart, 3 s to 60 s", async () => {
     const { controller, session, live, fire } = await setup();
     await controller.saveDayEnd();
-    /** Copies at this cost until the interval follows (the median of the recent ones). */
+    /** Copies that block this long until the interval follows (the median of the recent ones). */
     const settleAt = async (cost: number) => {
-      session.captureCost = cost;
+      session.blockMs = cost;
       for (let i = 0; i < 3; i++) await fire();
       return live(false)[0]?.ms;
     };
@@ -231,7 +281,7 @@ describe("recovery copies", () => {
   test("one slow or timed-out copy does not push the next one away; only successful copies count", async () => {
     const { controller, session, live, fire } = await setup();
     await controller.saveDayEnd();
-    session.captureCost = 20;
+    session.blockMs = 20;
     await fire();
     await fire();
     // The worker does not answer: the capture times out after 1 s with nothing.
@@ -241,16 +291,16 @@ describe("recovery copies", () => {
       return null;
     });
     await fire();
-    expect(live(false)[0]?.ms, "a timed-out copy").toBe(RECOVERY_EVERY_MS);
-    // One copy that took a second (a GC pause), among fast ones.
-    session.captureCost = 1000;
+    expect(live(false)[0]?.ms, "a timed-out copy").toBe(RECOVERY_EVERY_MS - 1000);
+    // One copy that blocked for a second (a GC pause), among fast ones.
+    session.blockMs = 1000;
     await fire();
     expect(live(false)[0]?.ms, "a single slow copy").toBe(RECOVERY_EVERY_MS);
-    session.captureCost = 20;
+    session.blockMs = 20;
     await fire();
     expect(live(false)[0]?.ms).toBe(RECOVERY_EVERY_MS);
     // A world that is slow every time: the copies come further apart.
-    session.captureCost = 1000;
+    session.blockMs = 1000;
     for (let i = 0; i < 3; i++) await fire();
     expect(live(false)[0]?.ms).toBe(50_000);
   });
@@ -258,7 +308,7 @@ describe("recovery copies", () => {
   test("the first copy alone never stretches the interval", async () => {
     const { controller, session, live, fire } = await setup();
     await controller.saveDayEnd();
-    session.captureCost = 1000;
+    session.blockMs = 1000;
     await fire();
     expect(live(false)[0]?.ms).toBe(RECOVERY_EVERY_MS);
   });
