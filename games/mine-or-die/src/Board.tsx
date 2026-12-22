@@ -1620,8 +1620,11 @@ export function Board(props: BoardProps) {
         <div ref={knobRef} className="mod-knob" />
       </div>
       {dayOn && hud && <Hud hud={hud} menuOpen={menuOpen} onMenu={toggleMenu} />}
-      {/* Top right, under the HUD row (d124); a tap opens the whole-map overview. */}
-      {dayOn && hud && !menuOpen && <Minimap cache={cache} live={liveRef} onOpen={openOverview} />}
+      {/* Top right, under the HUD row (d124); a tap opens the whole-map overview. A machine panel
+          is wider than the room left of it on a short phone (667 px): the map steps aside. */}
+      {dayOn && hud && !menuOpen && !machineSel && (
+        <Minimap cache={cache} live={liveRef} onOpen={openOverview} />
+      )}
       {dayOn && overviewOpen && <Overview cache={cache} live={liveRef} onClose={closeOverview} />}
       {dayOn && menuOpen && state && hud && (
         <Menu

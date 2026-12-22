@@ -230,6 +230,24 @@ describe("an owner restart gives the page a new cache (finding 4)", () => {
   }, 60_000);
 });
 
+describe("the minimap and the panel", () => {
+  // At 667 px the 640 px panel runs under the minimap (top right) and the map took the taps meant
+  // for "Pick recipe" and Close. The panel has the room; the map steps aside and comes back.
+  it("the minimap is gone while a panel is open and back after Close", async () => {
+    const b = await boot();
+    expect(host.querySelector(".mod-minimap")).not.toBeNull();
+    b.tap(b.first.at);
+    await b.pass(500);
+    expect(panel()).not.toBeNull();
+    expect(host.querySelector(".mod-minimap")).toBeNull();
+    act(() => {
+      $(".mod-mclose").click();
+    });
+    expect(panel()).toBeNull();
+    expect(host.querySelector(".mod-minimap")).not.toBeNull();
+  }, 60_000);
+});
+
 describe("a refused openMachine closes the panel (finding 2)", () => {
   it("a machine removed before the host heard the tap: the note says why and the panel closes", async () => {
     const b = await boot();
