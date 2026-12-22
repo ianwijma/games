@@ -14,7 +14,8 @@ import {
   type Totals,
   type Widths,
 } from "../map/index";
-import { lightAt } from "./art";
+import { LOOK_COLUMNS, lightAt, looksTexture } from "./art";
+import { bridgesMesh } from "./bridges";
 import {
   dropMesh,
   type Field,
@@ -25,19 +26,14 @@ import {
   type Program,
   type Shape,
 } from "./gl";
+import { blocksMesh, coastMesh, coastRoadMesh, lotsMesh, pathsMesh, roadsMesh } from "./ground";
 import {
   BUILDING_PATCH,
-  blocksMesh,
+  bigSolids,
   boxShape,
-  bridgesMesh,
   buildingPatches,
-  coastMesh,
-  coastRoadMesh,
   indexPatches,
-  lotsMesh,
   type PatchIndex,
-  pathsMesh,
-  roadsMesh,
   thingPatch,
 } from "./meshes";
 import {
@@ -53,6 +49,9 @@ import {
   ROAD_VERTEX,
   SHADOW_FRAGMENT,
   SHADOW_VERTEX,
+  SOLID_FRAGMENT,
+  SOLID_SHADOW_VERTEX,
+  SOLID_VERTEX,
   SPRITE_FRAGMENT,
   SPRITE_VERTEX,
 } from "./shaders";
@@ -105,6 +104,12 @@ const SPRITE_FIELDS: Field[] = [
   { place: 2, size: 3 },
   { place: 3, size: 4, bytes: true },
 ];
+const SOLID_FIELDS: Field[] = [
+  { place: 2, size: 4 },
+  { place: 3, size: 4 },
+  { place: 4, size: 1 },
+  { place: 5, size: 4, bytes: true },
+];
 const SPORT_FIELDS: Field[] = [
   { place: 1, size: 4 },
   { place: 2, size: 3 },
@@ -127,12 +132,15 @@ interface Things {
   shades: Mesh;
   upTo: { size: number; count: number }[];
   glows: Mesh;
+  solids: Mesh;
   used: number;
   born: number;
 }
 
 /** Milliseconds a new building takes to rise. */
 const RISE = 900;
+/** From higher than this, in metres of map on the screen, cranes and ships are left out. */
+const BIG_THINGS = 9000;
 const PATCHES_PER_FRAME = 5;
 const KEEP_PATCHES = 260;
 
@@ -156,12 +164,21 @@ export class CityView {
 
   private readonly gl: WebGL2RenderingContext;
   private readonly programs: Record<
-    "ground" | "road" | "field" | "building" | "shadow" | "sprite" | "glow",
+    | "ground"
+    | "road"
+    | "field"
+    | "building"
+    | "shadow"
+    | "solid"
+    | "solidShadow"
+    | "sprite"
+    | "glow",
     Program
   >;
   private readonly box: Shape;
   private readonly square: Shape;
   private readonly sheet: WebGLTexture;
+  private readonly looks: WebGLTexture;
   private readonly sea: Mesh;
   private coasts: Layer[] = [];
   private blocks: Layer[] = [];
@@ -169,7 +186,9 @@ export class CityView {
   private paths: Layer[] = [];
   private fields: Layer[] = [];
   private roads: Layer[] = [];
-  private bridges: { decks: Mesh; lines: Mesh; coastRoads: Mesh } | null = null;
+  private bridges: { decks: Mesh; lines: Mesh; solids: Mesh; coastRoads: Mesh } | null = null;
+  /** Cranes, ships and towers, per island. */
+  private bigs: Layer[] = [];
   private buildings: Patch[] = [];
   private things = new Map<string, Things>();
   private city: City | null = null;
@@ -194,6 +213,8 @@ export class CityView {
       field: makeProgram(gl, FIELD_VERTEX, FIELD_FRAGMENT),
       building: makeProgram(gl, BUILDING_VERTEX, BUILDING_FRAGMENT),
       shadow: makeProgram(gl, SHADOW_VERTEX, SHADOW_FRAGMENT),
+      solid: makeProgram(gl, SOLID_VERTEX, SOLID_FRAGMENT),
+      solidShadow: makeProgram(gl, SOLID_SHADOW_VERTEX, SHADOW_FRAGMENT),
       sprite: makeProgram(gl, SPRITE_VERTEX, SPRITE_FRAGMENT),
       glow: makeProgram(gl, GLOW_VERTEX, GLOW_FRAGMENT),
     };
@@ -207,6 +228,23 @@ export class CityView {
     this.sheet = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, this.sheet);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, drawSprites());
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    this.looks = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, this.looks);
+    const rows = looksTexture();
+    const lines = rows.length / 4 / LOOK_COLUMNS;
+    gl.texImage2D(
+      gl.TEXTURE_2D,
+      0,
+      gl.RGBA32F,
+      LOOK_COLUMNS,
+      lines,
+      0,
+      gl.RGBA,
+      gl.FLOAT,
+      rows,
+    );
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
     // The sea follows the camera; its corners are filled in every frame.
@@ -223,6 +261,7 @@ export class CityView {
       this.paths,
       this.fields,
       this.roads,
+      this.bigs,
       this.buildings,
     ]) {
       for (const l of list) dropMesh(gl, l.mesh);
@@ -238,7 +277,7 @@ export class CityView {
   }
 
   private dropPatch(t: Things) {
-    for (const mesh of [t.sprites, t.shades, t.glows]) dropMesh(this.gl, mesh);
+    for (const mesh of [t.sprites, t.shades, t.glows, t.solids]) dropMesh(this.gl, mesh);
   }
 
   private dropThings() {
@@ -267,10 +306,11 @@ export class CityView {
           });
         }
         this.bounds = all;
-        const { decks, lines } = bridgesMesh(step.bridges, step.widths);
+        const { decks, lines, solids } = bridgesMesh(step.bridges, step.widths);
         this.bridges = {
           decks: makeMesh(gl, decks, GROUND_FIELDS),
           lines: makeMesh(gl, lines, ROAD_FIELDS),
+          solids: makeMesh(gl, solids, SOLID_FIELDS, this.box),
           coastRoads: makeMesh(gl, coastRoadMesh(step.coasts, step.widths), ROAD_FIELDS),
         };
         return;
@@ -289,10 +329,16 @@ export class CityView {
         const { built } = step;
         const bounds = boundsOf(built.lots.xy, 10);
         this.lots.push({ mesh: makeMesh(gl, lotsMesh(built), GROUND_FIELDS), bounds });
-        this.paths.push({ mesh: makeMesh(gl, pathsMesh(built), GROUND_FIELDS), bounds });
+        // Piers and ships lie outside every lot.
+        const wide = boundsOf(built.paths.xy, 150);
+        this.paths.push({ mesh: makeMesh(gl, pathsMesh(built), GROUND_FIELDS), bounds: wide });
         this.fields.push({
           mesh: makeMesh(gl, built.fields.slice(), SPORT_FIELDS, this.square),
-          bounds,
+          bounds: wide,
+        });
+        this.bigs.push({
+          mesh: makeMesh(gl, bigSolids(built), SOLID_FIELDS, this.box),
+          bounds: wide,
         });
         const now = performance.now();
         for (const [key, data] of buildingPatches(step.built)) {
@@ -472,16 +518,28 @@ export class CityView {
       return 1 - (1 - t) * (1 - t) * (1 - t);
     };
     const buildings = on("show-buildings") ? this.buildings.filter((b) => visible(b.bounds)) : [];
-    if (on("show-shadows") && buildings.length > 0) {
-      const p = begin(this.programs.shadow);
-      gl.uniform2f(p.at("uSun"), 0.55, 0.65);
-      gl.uniform1f(p.at("uShade"), 0.42);
-      for (const b of buildings) {
-        gl.uniform1f(p.at("uGrow"), grow(b.born));
-        copies(b.mesh, this.box.count);
+    const things = on("show-things") ? this.visibleThings(view, now) : [];
+    const solids: Mesh[] = things.map((t) => t.solids);
+    if (on("show-things") && camera.height < BIG_THINGS) {
+      for (const b of this.bigs) if (visible(b.bounds)) solids.push(b.mesh);
+    }
+    if (on("show-buildings") && this.bridges) solids.push(this.bridges.solids);
+    if (on("show-shadows")) {
+      // All shadows lie at one height, so where two overlap it does not get darker.
+      for (const program of [this.programs.shadow, this.programs.solidShadow]) {
+        const p = begin(program);
+        gl.uniform2f(p.at("uSun"), 0.55, 0.65);
+        gl.uniform1f(p.at("uShade"), 0.42);
+        if (program === this.programs.solidShadow) {
+          for (const mesh of solids) copies(mesh, this.box.count);
+          continue;
+        }
+        for (const b of buildings) {
+          gl.uniform1f(p.at("uGrow"), grow(b.born));
+          copies(b.mesh, this.box.count);
+        }
       }
     }
-    const things = on("show-things") ? this.visibleThings(view, now) : [];
     if (things.length > 0) {
       const p = begin(this.programs.sprite);
       gl.activeTexture(gl.TEXTURE0);
@@ -502,11 +560,18 @@ export class CityView {
     gl.disable(gl.BLEND);
     if (buildings.length > 0) {
       const p = begin(this.programs.building);
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, this.looks);
+      gl.uniform1i(p.at("uLooks"), 1);
       gl.uniform1f(p.at("uLit"), share("lit-windows") * (0.25 + 0.75 * dark));
       for (const b of buildings) {
         gl.uniform1f(p.at("uGrow"), grow(b.born));
         copies(b.mesh, this.box.count);
       }
+    }
+    if (solids.length > 0) {
+      begin(this.programs.solid);
+      for (const mesh of solids) copies(mesh, this.box.count);
     }
     const glow = share("lamp-glow") * dark;
     if (things.length > 0 && glow > 0.01) {
@@ -568,6 +633,7 @@ export class CityView {
           upTo: p.upTo,
           shades: makeMesh(this.gl, p.shades, SPRITE_FIELDS, this.square),
           glows: makeMesh(this.gl, p.glows, GLOW_FIELDS, this.square),
+          solids: makeMesh(this.gl, p.solids, SOLID_FIELDS, this.box),
           used: 0,
           born: now,
         };

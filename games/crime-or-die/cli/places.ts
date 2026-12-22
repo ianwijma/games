@@ -6,6 +6,8 @@ import {
   BUILDING,
   BUILDING_STRIDE,
   type City,
+  DESIGNS,
+  type Design,
   PARK,
   PATH,
   ROAD,
@@ -29,6 +31,16 @@ export interface Place {
 
 const nameOf = (list: Record<string, number>, value: number): string =>
   Object.keys(list).find((k) => list[k] === value) ?? String(value);
+
+/** Things that do not fit in a picture of someone on foot. */
+const BIG: Record<string, number> = {
+  ship: 190,
+  gantry: 130,
+  crane: 130,
+  wheel: 120,
+  lighthouse: 100,
+  windmill: 80,
+};
 
 /** Every place on the map that has a name. */
 export function allPlaces(city: City): Place[] {
@@ -81,17 +93,29 @@ export function allPlaces(city: City): Place[] {
     for (let b = 0; b < island.buildingKind.length; b++) {
       const at = (k: number) => island.buildings[b * BUILDING_STRIDE + k] as number;
       const front = at(BUILDING.depth) / 2 + 3;
-      out.push({
-        kind: `building:${ZONES[island.buildingKind[b] as number]}`,
+      const place = {
         x: at(BUILDING.x) + at(BUILDING.uy) * front,
         y: at(BUILDING.y) - at(BUILDING.ux) * front,
-      });
+      };
+      const design = DESIGNS[island.buildingKind[b] as number] as Design;
+      const wide = Math.max(at(BUILDING.width), at(BUILDING.depth));
+      out.push(
+        { kind: `building:${ZONES[island.buildingZone[b] as number]}`, ...place },
+        {
+          kind: `design:${design.name}`,
+          x: at(BUILDING.x),
+          y: at(BUILDING.y),
+          height: Math.max(55, wide * 1.7),
+        },
+      );
     }
     for (let s = 0; s < island.spotKind.length; s++) {
+      const name = nameOf(SPOT, island.spotKind[s] as number);
       out.push({
-        kind: `spot:${nameOf(SPOT, island.spotKind[s] as number)}`,
+        kind: `spot:${name}`,
         x: island.spots[s * SPOT_STRIDE] as number,
         y: island.spots[s * SPOT_STRIDE + 1] as number,
+        height: BIG[name],
       });
     }
     for (let i = 0; i < island.shoreKind.length; i += 3) {
@@ -103,11 +127,12 @@ export function allPlaces(city: City): Place[] {
       });
     }
   }
-  for (const { line } of city.bridges) {
+  for (const { line, kind } of city.bridges) {
     const n = line.length / 3;
     const at = (i: number) => ({ x: line[i * 3] as number, y: line[i * 3 + 1] as number });
     out.push(
       { kind: "bridge:middle", ...at(Math.floor(n / 2)) },
+      { kind: `bridge:${kind}`, ...at(Math.floor(n / 2)), height: 420 },
       { kind: "bridge:end", ...at(0) },
       { kind: "bridge:end", ...at(n - 1) },
     );
@@ -145,6 +170,13 @@ export const TOUR = [
   "road:boulevard",
   "corner:downtown",
   "corner:suburbs",
-  "empty:poor-side",
+  "building:suburbs",
+  "building:rich-side",
   "building:industry",
+  "building:countryside",
+  ...ZONES.filter((z) => z !== "parks").map((z) => `empty:${z}`),
+  ...["wheel", "boat", "ship", "gantry", "lighthouse", "crane", "stall", "canopy", "grave"].map(
+    (s) => `spot:${s}`,
+  ),
+  ...["suspension", "cable-stayed", "arch", "truss", "lift", "causeway"].map((k) => `bridge:${k}`),
 ];

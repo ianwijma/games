@@ -5,6 +5,7 @@ import {
   type City,
   type Island,
   PARK,
+  PATH,
   SPOT,
   SPOT_STRIDE,
   ZONES,
@@ -82,7 +83,7 @@ function check(island: Island, note: (what: string, x: number, y: number) => voi
   for (let b = 0; b < island.buildingKind.length; b++) {
     const [w, d] = [at(b, BUILDING.width) / 2, at(b, BUILDING.depth) / 2];
     const [ux, uy] = [at(b, BUILDING.ux), at(b, BUILDING.uy)];
-    const zone = ZONES[island.buildingKind[b] as number];
+    const zone = ZONES[island.buildingZone[b] as number];
     const [x, y] = [at(b, BUILDING.x), at(b, BUILDING.y)];
     for (const [s, t] of [
       [-1, -1],
@@ -103,11 +104,28 @@ function check(island: Island, note: (what: string, x: number, y: number) => voi
       }
     }
   }
+  const water = new Near<Poly>(100);
+  for (let i = 0; i < island.paths.kind.length; i++) {
+    if (island.paths.kind[i] !== PATH.water) continue;
+    const p = polyAt(island.paths, i);
+    water.add(...boxOf(p), p);
+  }
+  // Blocks and the roads between them. Outside it are the coast and the sea.
+  const city: Poly = { x: [], y: [], tag: [] };
+  for (let i = 0; i < island.city.length; i += 2) {
+    city.x.push(island.city[i] as number);
+    city.y.push(island.city[i + 1] as number);
+    city.tag.push(0);
+  }
   for (let s = 0; s < island.spotKind.length; s++) {
     const x = island.spots[s * SPOT_STRIDE] as number;
     const y = island.spots[s * SPOT_STRIDE + 1] as number;
     const name = names.find((n) => SPOT[n as keyof typeof SPOT] === island.spotKind[s]);
     if (buildings.at(x, y).some((b) => within(b, x, y, 0.4))) note(`${name} inside a building`, x, y);
+    if (water.at(x, y).some((p) => holds(p, x, y))) note(`${name} in a pond or a pool`, x, y);
+    if (!blocks.at(x, y).some((p) => holds(p, x, y)) && holds(city, x, y)) {
+      note(`${name} on a road`, x, y);
+    }
   }
   const zones = new Map<string, { lots: number; empty: number; x: number; y: number }>();
   for (let l = 0; l < island.lots.kind.length; l++) {

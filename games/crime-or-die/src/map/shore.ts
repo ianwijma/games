@@ -288,7 +288,8 @@ export function dressShore(
         if (len === 0) continue;
         const [ux, uy] = [ex / len, ey / len];
         // A causeway lies on a bank of rocks.
-        for (let d = 0; kind === "causeway" && d < len; d += 5) {
+        const overWater = i > 0 && i + 6 < line.length;
+        for (let d = 0; kind === "causeway" && overWater && d < len; d += 5) {
           for (const s of [-1, 1]) {
             const off = (half + rng.range(3, 7)) * s;
             const at = d + rng.range(0, 4);

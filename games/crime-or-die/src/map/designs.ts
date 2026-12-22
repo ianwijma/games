@@ -242,7 +242,7 @@ export const DESIGNS: Design[] = [
   },
   {
     name: "church",
-    zones: { "poor-side": 1.4, suburbs: 0.5, waterfront: 2, "rich-side": 1 },
+    zones: { "poor-side": 0.8, suburbs: 0.15, waterfront: 1, "rich-side": 0.6 },
     room: [14, 18],
     most: 3,
     parts: [

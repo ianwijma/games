@@ -4,5 +4,12 @@ export { generate, makeCity } from "./generate";
 export { type FromLink, fromQuery, GENERATOR_VERSION, type LinkExtras, toQuery } from "./link";
 export { PRESETS, type Preset } from "./presets";
 export * from "./settings";
-export { measure, THINGS, type Totals, thingsOnBlock, thingsOnLot } from "./things";
+export {
+  measure,
+  THINGS,
+  type ThingKind,
+  type Totals,
+  thingsOnBlock,
+  thingsOnLot,
+} from "./things";
 export * from "./types";

@@ -45,6 +45,10 @@ export class Yard {
       const reach = t.r + r;
       if ((t.u - u) * (t.u - u) + (t.v - v) * (t.v - v) < reach * reach) return false;
     }
+    return this.inside(u, v, r);
+  }
+  /** On the lot, with this much room to its edge? */
+  inside(u: number, v: number, r: number): boolean {
     return (
       holds(this.lot, ...this.at(u - r, v)) &&
       holds(this.lot, ...this.at(u + r, v)) &&
@@ -184,9 +188,11 @@ function home(y: Yard) {
   drive(y, garage, 2.3, PATH.paved, front + w.depth * 0.18);
   drive(y, w.u - w.width * 0.16, 0.7, PATH.paved, front + 0.3);
   y.keep(garage, (e.v0 + front) / 2, 3);
-  if (rng.next() < 0.45) y.put("car", garage, front - 3, 1);
+  if (rng.next() < 0.45 && y.inside(garage, front - 3, 2.3)) y.put("car", garage, front - 3, 1);
   if (rng.next() < 0.6) y.drop("wheelie", 0.7, [garage + 3, garage + 5, front - 3, front], 0);
-  if (rng.next() < 0.3) y.put("hoop", garage + 3, front - 2.5, 1);
+  if (rng.next() < 0.3 && y.inside(garage + 3, front - 2.5, 1)) {
+    y.put("hoop", garage + 3, front - 2.5, 1);
+  }
   const style = rng.next();
   if (style < 0.42) y.fence(PATH.fence, 0.18, "open");
   else if (style < 0.68) y.fence(PATH.hedge, 0.55, "open");
@@ -236,9 +242,8 @@ function estate(y: Yard) {
   const front = w.v - w.depth / 2;
   drive(y, w.u, 2.6, PATH.paved, front + 0.3);
   y.fence(rng.next() < 0.75 ? PATH.hedge : PATH.fence, 0.7, "gate", w.u, 3.6);
-  y.put("planter", w.u - 4, front - 1.6);
-  y.put("planter", w.u + 4, front - 1.6);
-  if (rng.next() < 0.3) y.put("car", w.u, front - 4, 1);
+  for (const s of [-4, 4]) if (y.inside(w.u + s, front - 1.6, 1)) y.put("planter", w.u + s, front - 1.6);
+  if (rng.next() < 0.3 && y.inside(w.u, front - 3, 2.3)) y.put("car", w.u, front - 3, 1);
   const back = y.back;
   if (back[3] - back[2] > 9 && rng.next() < 0.5) pool(y, back, 5.5, 3);
   if (rng.next() < 0.4) y.drop("table", 1.8, back);
@@ -621,7 +626,15 @@ function cropField(y: Yard) {
 }
 
 /** Rubbish and steam along an alley, on both sides, so there is always a way through. */
-export function dressAlley(out: Extras, a: Point, b: Point, half: number, dirty: number, rng: Rng) {
+export function dressAlley(
+  out: Extras,
+  land: Poly,
+  a: Point,
+  b: Point,
+  half: number,
+  dirty: number,
+  rng: Rng,
+) {
   const dx = b[0] - a[0];
   const dy = b[1] - a[1];
   const len = Math.sqrt(dx * dx + dy * dy);
@@ -631,14 +644,14 @@ export function dressAlley(out: Extras, a: Point, b: Point, half: number, dirty:
     if (rng.next() > dirty) continue;
     const side = rng.next() < 0.5 ? 1 : -1;
     const roll = rng.next();
-    const put = (name: SpotName, off: number, more = 0) =>
-      out.spot(
-        SPOT[name],
-        a[0] + ux * (t + more) - uy * off * side,
-        a[1] + uy * (t + more) + ux * off * side,
-        ux * side,
-        uy * side,
-      );
+    const put = (name: SpotName, off: number, more = 0) => {
+      const x = a[0] + ux * (t + more) - uy * off * side;
+      const y = a[1] + uy * (t + more) + ux * off * side;
+      // The end of an alley can be cut off by a slanted street.
+      if (holds(land, x + ux * 1.5, y + uy * 1.5) && holds(land, x - ux * 1.5, y - uy * 1.5)) {
+        out.spot(SPOT[name], x, y, ux * side, uy * side);
+      }
+    };
     if (roll < 0.36) {
       put("dumpster", half - 0.75);
       if (rng.next() < 0.7) put("trash", half - 0.6, 2.4);

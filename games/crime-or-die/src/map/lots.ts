@@ -287,9 +287,22 @@ export function buildLots(
     }
     let back = rows > 1 && rng.next() * 100 < r.back;
     // A hidden court lies where an alley between the lots meets the alley behind them.
-    const court = rows === 2 && columns > 1 && rng.next() * 100 < r.courts;
-    const courtAt = court ? 1 + rng.int(columns - 1) : -1;
+    let court = rows === 2 && columns > 1 && rng.next() * 100 < r.courts;
+    let courtAt = court ? 1 + rng.int(columns - 1) : -1;
     const courtHalf = Math.min(rng.range(8, 13), deep * 0.2, (long / columns) * 0.4);
+    if (court) {
+      // In a slanted block that spot can lie on the street.
+      const u = bounds[courtAt] as number;
+      const v = box.v0 + deep / 2;
+      const reach = courtHalf + 6;
+      court = [-1, 1].every((s) =>
+        [-1, 1].every((t) => {
+          const [a, b] = [u + s * reach, v + t * reach];
+          return holds(land, a * box.ux - b * box.uy, a * box.uy + b * box.ux);
+        }),
+      );
+      if (!court) courtAt = -1;
+    }
     if (court) {
       open[courtAt] = true;
       back = true;
@@ -302,17 +315,10 @@ export function buildLots(
       const end = (v: number): Point => [u * box.ux - v * box.uy, u * box.uy + v * box.ux];
       const stop = k === courtAt ? courtHalf : 1;
       const dirt = alleyDirt * (DIRTY[zone] as number);
-      dressAlley(extras, end(box.v0), end(middleLine - stop), alley / 2, dirt, dress);
-      dressAlley(extras, end(middleLine + stop), end(box.v1), alley / 2, dirt, dress);
-      if (k !== courtAt) {
-        extras.spot(
-          SPOT.lamp,
-          u * box.ux - middleLine * box.uy,
-          u * box.uy + middleLine * box.ux,
-          -box.uy,
-          box.ux,
-        );
-      }
+      dressAlley(extras, land, end(box.v0), end(middleLine - stop), alley / 2, dirt, dress);
+      dressAlley(extras, land, end(middleLine + stop), end(box.v1), alley / 2, dirt, dress);
+      const lamp = end(middleLine);
+      if (k !== courtAt && holds(land, ...lamp)) extras.spot(SPOT.lamp, ...lamp, -box.uy, box.ux);
     }
     for (let row = 1; back && row < rows; row++) {
       const v = box.v0 + (deep * row) / rows;
@@ -326,7 +332,7 @@ export function buildLots(
         const a = (stops[k] as number) + (k > 0 ? gap : 0);
         const b = (stops[k + 1] as number) - (k + 2 < stops.length ? gap : 0);
         const shift = court ? courtHalf : 0;
-        dressAlley(extras, at(a + shift), at(b - shift), alley / 2, dirt, dress);
+        dressAlley(extras, land, at(a + shift), at(b - shift), alley / 2, dirt, dress);
       }
     }
     if (court) {

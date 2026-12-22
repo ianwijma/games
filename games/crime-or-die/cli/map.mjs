@@ -208,9 +208,17 @@ const commands = {
     console.log(`${city.islands.length} islands, ${city.bridges.length} bridges`);
     console.log(`${sum((i) => i.blocks.kind.length)} blocks, ${sum((i) => i.lots.kind.length)} lots`);
     cod.ZONES.forEach((zone, z) => {
-      const n = sum((i) => i.buildingKind.filter((k) => k === z).length);
-      if (n > 0) console.log(`  ${zone.padEnd(14)} ${n} buildings`);
+      const n = sum((i) => i.buildingZone.filter((k) => k === z).length);
+      if (n === 0) return;
+      const designs = cod.DESIGNS.map(({ name }, d) => ({
+        name,
+        n: sum((i) => i.buildingKind.filter((k, b) => k === d && i.buildingZone[b] === z).length),
+      }));
+      const top = designs.filter((d) => d.n > 0).sort((a, b) => b.n - a.n);
+      const list = top.map((d) => `${d.name} ${Math.round((d.n / n) * 100)}%`).join(", ");
+      console.log(`  ${zone.padEnd(14)} ${n} buildings: ${list}`);
     });
+    console.log(`  bridges: ${city.bridges.map((b) => b.kind).join(", ")}`);
     for (const [name, kind] of Object.entries(cod.SPOT)) {
       const n = sum((i) => i.spotKind.filter((k) => k === kind).length);
       if (n > 0) console.log(`  ${name.padEnd(14)} ${n}`);

@@ -1,0 +1,119 @@
+/**
+ * Coloured boxes and beams with a real height: cranes, containers, ships, the towers and cables of a
+ * bridge. Everything is one box, stretched between two ends that may differ in height.
+ */
+import { Packer } from "./gl";
+
+export type Colour = readonly [number, number, number];
+
+export const PATTERN = {
+  plain: 0,
+  /** Ribbed steel, like a container. */
+  ribs: 1,
+  /** Open steelwork you can see through. */
+  lattice: 2,
+  /** Gives light by itself. */
+  light: 3,
+  /** Every other metre white. */
+  stripes: 4,
+  /** Rows of lit windows. */
+  windows: 5,
+  planks: 6,
+} as const;
+
+export class Solids {
+  readonly out = new Packer();
+  private x = 0;
+  private y = 0;
+  private dx = 1;
+  private dy = 0;
+
+  /** What follows is placed from here: `a` metres along the direction, `b` metres to its side. */
+  at(x: number, y: number, dx = 1, dy = 0): this {
+    this.x = x;
+    this.y = y;
+    this.dx = dx;
+    this.dy = dy;
+    return this;
+  }
+
+  private world(a: number, b: number): [number, number] {
+    return [this.x + a * this.dx - b * this.dy, this.y + a * this.dy + b * this.dx];
+  }
+
+  private push(
+    ends: [number, number, number, number],
+    heights: [number, number, number, number],
+    width: number,
+    colour: Colour,
+    pattern: number,
+  ) {
+    this.out.f(...ends, ...heights, width);
+    this.out.b(colour[0], colour[1], colour[2], pattern);
+  }
+
+  /** From a0 to a1, from b0 to b1, from height z0 to z1. `far` is the top at the a1 end. */
+  box(
+    [a0, a1]: readonly [number, number],
+    [b0, b1]: readonly [number, number],
+    [z0, z1]: readonly [number, number],
+    colour: Colour,
+    pattern: number = PATTERN.plain,
+    far = z1,
+  ) {
+    // Patterns run along the long side.
+    if (b1 - b0 > a1 - a0 && far === z1) {
+      const a = (a0 + a1) / 2;
+      const ends = [...this.world(a, b0), ...this.world(a, b1)] as [number, number, number, number];
+      this.push(ends, [z0, z1, z0, z1], a1 - a0, colour, pattern);
+      return;
+    }
+    const b = (b0 + b1) / 2;
+    const ends = [...this.world(a0, b), ...this.world(a1, b)] as [number, number, number, number];
+    this.push(ends, [z0, z1, z0, far], b1 - b0, colour, pattern);
+  }
+
+  /** A bar from one point to another, `thick` metres wide and `high` metres high. */
+  beam(
+    [a0, b0, z0]: readonly [number, number, number],
+    [a1, b1, z1]: readonly [number, number, number],
+    thick: number,
+    colour: Colour,
+    pattern: number = PATTERN.plain,
+    high = thick,
+  ) {
+    const h = high / 2;
+    if ((a1 - a0) * (a1 - a0) + (b1 - b0) * (b1 - b0) < 0.01) {
+      const t = thick / 2;
+      const top = Math.max(z0, z1);
+      this.box([a0 - t, a0 + t], [b0 - t, b0 + t], [Math.min(z0, z1), top], colour, pattern);
+      return;
+    }
+    const ends = [...this.world(a0, b0), ...this.world(a1, b1)] as [number, number, number, number];
+    this.push(ends, [z0 - h, z0 + h, z1 - h, z1 + h], thick, colour, pattern);
+  }
+
+  /** A round tower or tank, made of four boxes that together have eight sides. */
+  round(
+    a: number,
+    b: number,
+    r: number,
+    [z0, z1]: readonly [number, number],
+    colour: Colour,
+    pattern: number = PATTERN.plain,
+  ) {
+    for (let k = 0; k < 4; k++) {
+      const angle = (k * Math.PI) / 4;
+      const [c, s] = [Math.cos(angle) * r, Math.sin(angle) * r];
+      const ends = [...this.world(a - c, b - s), ...this.world(a + c, b + s)] as [
+        number,
+        number,
+        number,
+        number,
+      ];
+      this.push(ends, [z0, z1, z0, z1], r * 0.828, colour, pattern);
+    }
+  }
+}
+
+export const SOLID_BYTES = 40;
