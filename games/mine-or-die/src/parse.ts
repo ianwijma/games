@@ -187,7 +187,7 @@ export function parseAction(raw: unknown): Action {
 const PLENTY: readonly OrePlenty[] = ["scarce", "normal", "rich"];
 const DIFFICULTY: readonly Difficulty[] = ["easy", "normal", "hard"];
 
-/** A map side: a whole number of chunks, a multiple of 16 from 64 to 65,536 (d149, d255). */
+/** A map side: a whole number of chunks, a multiple of 16 from 64 to 65,536 (d149, d260). */
 export const validSide = (v: unknown): v is number =>
   typeof v === "number" &&
   Number.isInteger(v) &&

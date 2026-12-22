@@ -762,7 +762,7 @@ export function Board(props: BoardProps) {
     let lastView: View = { ...cam, w: size.w, h: size.h };
     /** The world as the page's area cache has it (the cache's view; the same object while it stands). */
     let world: WorldView | null = null;
-    /** The tiles the canvas shows at its widest zoom, which the controls carry (d153, d254). */
+    /** The tiles the canvas shows at its widest zoom, which the controls carry (d153, d259). */
     let fields = viewFields(size.w, size.h);
     /** The day is on: nothing is sent and no building is held while it is not. */
     let dayOn = true;

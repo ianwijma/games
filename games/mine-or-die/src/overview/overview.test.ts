@@ -909,7 +909,7 @@ describe("delivery per seat", () => {
   });
 });
 
-describe("sliced build (d258)", () => {
+describe("sliced build (d263)", () => {
   it("a build in slices of 2,048 cells equals one build, edits in between included", () => {
     const side = 2048; // 16-tile cells, 128 x 128
     const one = fakeWorld(side, AREA);

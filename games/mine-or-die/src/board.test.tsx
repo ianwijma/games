@@ -2441,7 +2441,7 @@ describe("Board: a day that is over, and the end of the round (1B)", () => {
 
 // --- 2C: the area, the view the controls carry, the players, the reports ---------------------------
 
-describe("Board: the view the controls carry (2C, d153, d254)", () => {
+describe("Board: the view the controls carry (2C, d153, d259)", () => {
   const wheel = (dy: number) =>
     act(() => {
       $(".mod").dispatchEvent(

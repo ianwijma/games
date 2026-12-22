@@ -50,7 +50,7 @@ export interface SeatArea {
   open: OpenState | null;
   /** One earlier report waiting its turn. */
   next: number | null;
-  /** Items placed for the seat since a report item, while one waits (2C design pass, d252). */
+  /** Items placed for the seat since a report item, while one waits (2C design pass, d257). */
   since: number;
   /** The player whose inventory the seat has open. */
   invOpen: string | null;

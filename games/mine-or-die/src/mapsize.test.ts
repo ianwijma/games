@@ -1,4 +1,4 @@
-/** The map size field (2C, d149, d255): a multiple of 16 from 64 to 65,536. */
+/** The map size field (2C, d149, d260): a multiple of 16 from 64 to 65,536. */
 import { describe, expect, it } from "vitest";
 import { game } from "./game";
 import { normaliseConfig, validConfig, validSide } from "./parse";

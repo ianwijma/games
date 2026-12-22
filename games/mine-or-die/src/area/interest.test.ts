@@ -126,7 +126,7 @@ describe("the chunks of a seat", () => {
   });
 });
 
-describe("the widest zoom of a canvas (d153, d254)", () => {
+describe("the widest zoom of a canvas (d153, d259)", () => {
   it("is ZOOM_MIN on a phone and a laptop", () => {
     expect(widestZoom(390, 844)).toBe(ZOOM_MIN);
     expect(widestZoom(1440, 900)).toBe(ZOOM_MIN);

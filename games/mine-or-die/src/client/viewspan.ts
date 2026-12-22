@@ -1,5 +1,5 @@
 /**
- * What the canvas shows at its widest zoom, in tiles (2C, d153, d254): the `vw` and `vh` a page
+ * What the canvas shows at its widest zoom, in tiles (2C, d153, d259): the `vw` and `vh` a page
  * sends with its controls, and the widest zoom a very large screen is held to.
  */
 import { TUNING } from "../tuning";

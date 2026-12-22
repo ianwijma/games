@@ -1,6 +1,6 @@
 /**
  * Day reports in the area (2C): the newest report pushed to every seat (the state table), earlier
- * ones opened on request (the second table), report turns between chunks (d252) and the sizes. The
+ * ones opened on request (the second table), report turns between chunks (d257) and the sizes. The
  * tables are tested on the host's side with `link`; the runtime tests follow below them.
  */
 import { relayMessageBytes } from "@games/realtime";
@@ -46,7 +46,7 @@ describe("the newest report", () => {
     expect(reportsOf(l.cache).newest).toEqual(JSON.parse(rig.world.reports["1"] as string));
   });
 
-  it("goes after the view's first chunk in the day, at most every other item (d252)", () => {
+  it("goes after the view's first chunk in the day, at most every other item (d257)", () => {
     const rig = rigOf(2);
     endTheDay(rig);
     nextDay(rig);

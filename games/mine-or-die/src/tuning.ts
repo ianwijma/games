@@ -154,7 +154,7 @@ export const WORLD = {
   defaultSide: 128,
   minSide: 64,
   maxSide: 65_536,
-  /** A map side is a whole number of chunks (d149, d255): a multiple of this. */
+  /** A map side is a whole number of chunks (d149, d260): a multiple of this. */
   sideStep: 16,
   chunk: 16,
   /** Ore patches are placed per region of this many tiles. */

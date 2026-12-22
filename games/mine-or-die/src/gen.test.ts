@@ -505,7 +505,7 @@ describe("generator: rejected patches, pinned seeds", () => {
   }
 });
 
-describe("generator: sides that are a multiple of 16 but not of 64 (d255)", () => {
+describe("generator: sides that are a multiple of 16 but not of 64 (d260)", () => {
   for (const side of [64, 80, 144, 2_064, 65_520]) {
     const settings: WorldSettings = { side, orePlenty: "normal" };
     it(`side ${side}: pit centre, start rules, chunk equals point query, edge chunks`, () => {
