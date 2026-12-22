@@ -1490,6 +1490,7 @@ export function Board(props: BoardProps) {
         ghosts,
         carets,
         clock,
+        standing: rate <= 0,
         colourOf: (id) => {
           const at = game.seats.indexOf(id);
           return at < 0 ? null : playerColour(head, at);

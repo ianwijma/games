@@ -84,6 +84,8 @@ export interface Extras {
   carets?: readonly Caret[];
   /** The host tick now (a fraction is fine) and the cheat time rate, to run the arms' swings. */
   clock?: { tick: number; rate: number };
+  /** The factory stands (a pause, a day's end): the belts' surface holds its pattern. Absent: it runs. */
+  standing?: boolean;
   /**
    * Has chunk (cx, cy) arrived in the page's area cache? A chunk of the map that has not is dark
    * smog (d81): nothing of it is drawn, only the smog. Absent: every chunk counts as arrived.
@@ -567,6 +569,9 @@ export function createRenderer(
   const seen = { x: 0, y: 0, zoom: 1, w: 0, h: 0, cached: false };
   /** When a frame last drew chunk images: they are let go after a while without. */
   let cachedAt = 0;
+  /** How long the belts' surface has moved (ms): page time less the time the factory stood. */
+  let beltMs = 0;
+  let beltSeen: number | null = null;
   let scratch: HTMLCanvasElement | null = null;
   // Per seat, kept between frames: how it moves, and the pose chosen this frame.
   const motions: Motion[] = [];
@@ -793,7 +798,12 @@ export function createRenderer(
 
     // Buildings. Mine shadows and every belt lie on the ground, all beds first and then all tops, so
     // neighbours join cleanly; mines and the items on belts stand up and are sorted with the rest.
-    const frame = Math.floor(now / (BELT_LOOP_MS / BELT_FRAMES)) % BELT_FRAMES;
+    // The surface moves by page time while the factory runs, at the speed items ride at 1x; it
+    // stands where it was while the factory stands (a pause, a day's end). A page-time jump
+    // (a hidden tab) counts as a frame at most.
+    if (beltSeen !== null && !extras.standing) beltMs += Math.min(100, Math.max(0, now - beltSeen));
+    beltSeen = now;
+    const frame = Math.floor(beltMs / (BELT_LOOP_MS / BELT_FRAMES)) % BELT_FRAMES;
     const belts: { x: number; y: number; k: string; i: number; rot: Rot; from: Rot | null }[] = [];
     const nodes: { x: number; y: number; k: string; i: number; rot: Rot }[] = [];
     const marks: { x: number; y: number; colour: string }[] = [];
