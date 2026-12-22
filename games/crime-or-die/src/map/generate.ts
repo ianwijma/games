@@ -4,7 +4,7 @@ import { buildLots } from "./lots";
 import { hash, hashText } from "./num";
 import { numberOf, type Settings } from "./settings";
 import { layStreets } from "./streets";
-import { THINGS } from "./things";
+import { CAR_WIDTH, THINGS } from "./things";
 import {
   BRIDGES,
   type Bridge,
@@ -84,6 +84,10 @@ export function* generate(settings: Settings): Generator<Step, City> {
     bridges,
     widths,
     pavement,
+    parkedOver: Math.min(
+      (numberOf(settings, "parked-on-pavement") / 100) * CAR_WIDTH,
+      pavement * 0.5,
+    ),
     thingSeed: seedOf(settings, "things"),
     thingCounts: THINGS.map((t) => Math.round(numberOf(settings, t.setting))),
     code: codeOf(islands, bridges),

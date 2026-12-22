@@ -211,31 +211,36 @@ void main() {
 export const ROAD_VERTEX = `${COMMON}
 layout(location=0) in vec2 aPos;
 layout(location=1) in vec4 aAt;    // along, across from the kerb, length of the edge, half the width
-layout(location=2) in vec4 aInfo;  // road class, corner at the start, corner at the end, 0
+layout(location=2) in float aRun;  // metres along the whole road, for the dashes
+layout(location=3) in vec4 aInfo;  // road class, corner at the start, corner at the end, draws the middle line
 out vec4 vAt;
-flat out ivec3 vInfo;
+out float vRun;
+flat out ivec4 vInfo;
 void main() {
   vAt = aAt;
-  vInfo = ivec3(aInfo.xyz + 0.5);
+  vRun = aRun;
+  vInfo = ivec4(aInfo + 0.5);
   gl_Position = place(aPos, 0.0);
 }`;
 
 export const ROAD_FRAGMENT = `${LIGHT}
 in vec4 vAt;
-flat in ivec3 vInfo;
+in float vRun;
+flat in ivec4 vInfo;
 out vec4 colour;
 void main() {
   float along = vAt.x, across = vAt.y, len = vAt.z, half_ = vAt.w;
-  float mid = half_ - across;
+  // The block across the road leaves the middle to this one, or the other way round.
+  float mid = vInfo.w == 1 ? abs(half_ - across) : max(half_ - across, 1.0);
   float a = 0.0;
   vec3 c = vec3(0.62, 0.55, 0.60);
   float fromCorner = min(vInfo.y == 1 ? along : 1e6, vInfo.z == 1 ? len - along : 1e6);
   bool open_ = fromCorner > 6.0;
-  float dash = step(mod(along, 9.0), 4.0);
+  float dash = step(mod(vRun, 9.0), 4.0);
   if (vInfo.x == 1) {
     // Highway: solid edge, yellow middle, dashed lanes.
     c = vec3(0.95, 0.70, 0.30);
-    if (mid < 0.5) a = 1.0 * seen(0.6);
+    if (mid < 0.45) a = 1.0 * seen(0.6);
     else if (across > 0.6 && across < 0.9) { a = 0.8 * seen(0.3); c = vec3(0.75); }
     else if (half_ > 7.0 && abs(mod(mid - 0.5, 3.6)) < 0.2 && across > 2.0) { a = dash * 0.6 * seen(0.25); c = vec3(0.75); }
   } else {

@@ -227,6 +227,8 @@ export interface City {
   bridges: Bridge[];
   widths: Widths;
   pavement: number;
+  /** How many metres of a parked car stand on the pavement. */
+  parkedOver: number;
   /** For street things: the seed of that step and how many of each kind. */
   thingSeed: number;
   thingCounts: number[];

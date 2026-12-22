@@ -5,7 +5,9 @@ import {
   type Built,
   type City,
   DESIGNS,
+  type Life,
   SPOT,
+  SPOT_LIFE,
   SPOT_STRIDE,
   THINGS,
   type Totals,
@@ -250,8 +252,18 @@ export interface ThingPatch {
 export const SPRITE_BYTES = 32;
 const SHADOW = cellOf("shadow");
 
-/** Trees, cars, lamps and people of one patch, and the light they and the shops give. */
-export function thingPatch(city: City, totals: Totals, index: PatchIndex, key: string): ThingPatch {
+/**
+ * Trees and lamps of one patch, and the light they and the shops give. `examples`: which places for
+ * a car or a person get one to look at (see `Life`).
+ */
+export function thingPatch(
+  city: City,
+  totals: Totals,
+  index: PatchIndex,
+  key: string,
+  examples: Life[] = [],
+): ThingPatch {
+  const empty = (life: Life | undefined) => life !== undefined && !examples.includes(life);
   const perKind = THINGS.map(() => new Packer());
   const shades = new Packer();
   const glows = new Packer();
@@ -309,7 +321,10 @@ export function thingPatch(city: City, totals: Totals, index: PatchIndex, key: s
     dy: number,
     dice: number,
     zone: number,
-  ) => put(thingProp(kind, zone, dice), kind, x, y, dx, dy, dice);
+  ) => {
+    if (empty(THINGS[kind]?.life)) return;
+    put(thingProp(kind, zone, dice), kind, x, y, dx, dy, dice);
+  };
   for (const e of index.get(key)?.parts ?? []) {
     for (const b of e.blocks) thingsOnBlock(city, totals, e.island, b, emit);
     for (const l of e.lots) thingsOnLot(city, totals, e.island, l, emit);
@@ -317,8 +332,9 @@ export function thingPatch(city: City, totals: Totals, index: PatchIndex, key: s
     if (!island) continue;
     for (const s of e.spots) {
       const at = (k: number) => island.spots[s * SPOT_STRIDE + k] as number;
-      const prop = SPOTS[island.spotKind[s] as number] as Prop;
-      put(prop, -1, at(0), at(1), at(2), at(3), diceOf(s));
+      const kind = island.spotKind[s] as number;
+      if (empty(SPOT_LIFE[kind])) continue;
+      put(SPOTS[kind] as Prop, -1, at(0), at(1), at(2), at(3), diceOf(s));
     }
     for (const s of e.shops) {
       const at = (k: number) => island.buildings[s * BUILDING_STRIDE + k] as number;

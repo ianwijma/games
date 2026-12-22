@@ -2,7 +2,7 @@
 import { BRIDGES, type Bridge, ROAD, type Widths } from "../map/index";
 import { SURFACE } from "./art";
 import { Packer } from "./gl";
-import { quad } from "./ground";
+import { OVER, quad } from "./ground";
 import { type Colour, PATTERN, Solids } from "./solids";
 
 interface LinePoint {
@@ -97,10 +97,13 @@ export function bridgesMesh(
         const p = outside[i] as LinePoint;
         const q = outside[i + 1] as LinePoint;
         const point = (o: LinePoint, kerb: boolean) => {
-          const w = kerb ? o.half * side : 0;
+          // One of the two halves draws the middle line.
+          const over = side === 1 ? OVER : 0;
+          const w = kerb ? o.half * side : -over;
+          const along = o.at - crossing;
           lines.f(o.x + o.nx * w, o.y + o.ny * w);
-          lines.f(o.at - crossing, kerb ? 0 : o.half, long, o.half);
-          lines.b(b.road, 1, 1, 0);
+          lines.f(along, kerb ? 0 : o.half + over, long, o.half, along);
+          lines.b(b.road, 1, 1, side === 1 ? 1 : 0);
         };
         point(p, true);
         point(q, true);

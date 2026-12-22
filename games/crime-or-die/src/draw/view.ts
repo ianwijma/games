@@ -7,6 +7,7 @@ import {
   type City,
   defaults,
   type Label,
+  type Life,
   measure,
   numberOf,
   type Settings,
@@ -87,7 +88,8 @@ const GROUND_FIELDS: Field[] = [
 const ROAD_FIELDS: Field[] = [
   { place: 0, size: 2 },
   { place: 1, size: 4 },
-  { place: 2, size: 4, bytes: true },
+  { place: 2, size: 1 },
+  { place: 3, size: 4, bytes: true },
 ];
 const BOX_FIELDS: Field[] = [
   { place: 0, size: 3 },
@@ -191,6 +193,8 @@ export class CityView {
   private bigs: Layer[] = [];
   private buildings: Patch[] = [];
   private things = new Map<string, Things>();
+  /** Which examples the patches above were made with. */
+  private examples = "";
   private city: City | null = null;
   private totals: Totals | null = null;
   private index: PatchIndex = new Map();
@@ -601,6 +605,13 @@ export class CityView {
   private visibleThings(view: Bounds, now: number): Things[] {
     const { city, totals, camera } = this;
     if (!city || !totals || camera.height > numberOf(this.look, "detail-distance")) return [];
+    const examples: Life[] = [];
+    if (this.look["show-cars"] === true) examples.push("cars");
+    if (this.look["show-people"] === true) examples.push("people");
+    if (examples.join() !== this.examples) {
+      this.examples = examples.join();
+      this.dropThings();
+    }
     const out: Things[] = [];
     let made = 0;
     const wanted: { key: string; far: number }[] = [];
@@ -617,7 +628,7 @@ export class CityView {
       let t = this.things.get(key);
       if (!t && made < PATCHES_PER_FRAME) {
         made++;
-        const p = thingPatch(city, totals, this.index, key);
+        const p = thingPatch(city, totals, this.index, key, examples);
         t = {
           sprites: makeMesh(this.gl, p.sprites, SPRITE_FIELDS, this.square),
           upTo: p.upTo,

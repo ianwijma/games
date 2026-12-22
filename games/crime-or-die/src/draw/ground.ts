@@ -223,50 +223,142 @@ export const lotsMesh = (b: Built) =>
 export const pathsMesh = (b: Built) =>
   polysMesh(b.paths, (kind) => PATH_SURFACE[kind] as number, false);
 
+/** One side of a block, with the half of the road that lies along it. */
+interface Kerb {
+  road: number;
+  half: number;
+  ax: number;
+  ay: number;
+  ux: number;
+  uy: number;
+  len: number;
+  /** 1 when the road ends in a corner there. */
+  start: number;
+  end: number;
+  /** Metres of the same road before this side, so the dashes run on through a bend. */
+  before: number;
+}
+
+function kerbsOf(g: Ground, widths: Widths): Kerb[] {
+  const out: Kerb[] = [];
+  for (let b = 0; b < g.blocks.kind.length; b++) {
+    const p = polyAt(g.blocks, b);
+    const n = p.x.length;
+    const dir = (i: number): [number, number, number] => {
+      const j = (i + 1) % n;
+      const dx = (p.x[j] as number) - (p.x[i] as number);
+      const dy = (p.y[j] as number) - (p.y[i] as number);
+      const len = Math.hypot(dx, dy) || 1;
+      return [dx / len, dy / len, len];
+    };
+    let before = 0;
+    for (let i = 0; i < n; i++) {
+      const road = p.tag[i] as number;
+      const [ux, uy, len] = dir(i);
+      const [px, py] = dir((i - 1 + n) % n);
+      const [qx, qy] = dir((i + 1) % n);
+      const start = px * ux + py * uy < 0.85 ? 1 : 0;
+      const end = qx * ux + qy * uy < 0.85 ? 1 : 0;
+      if (start === 1) before = 0;
+      const [ax, ay] = [p.x[i] as number, p.y[i] as number];
+      const half = (widths[road] ?? 0) / 2;
+      if (half > 0) out.push({ road, half, ax, ay, ux, uy, len, start, end, before });
+      before += len;
+    }
+  }
+  return out;
+}
+
+/**
+ * The parts of every side where it draws the middle line. The side across the road covers the same
+ * middle, so only one of the two may draw it: the first one in the list.
+ */
+function middles(kerbs: Kerb[]): [number, number][][] {
+  const CELL = 60;
+  const cells = new Map<string, number[]>();
+  const mid = (k: Kerb, t: number): [number, number] => [
+    k.ax + k.ux * t + k.uy * k.half,
+    k.ay + k.uy * t - k.ux * k.half,
+  ];
+  const cellsOf = (k: Kerb): Set<string> => {
+    const keys = new Set<string>();
+    const steps = Math.ceil(k.len / (CELL / 2));
+    for (let s = 0; s <= steps; s++) {
+      const [x, y] = mid(k, (k.len * s) / steps);
+      for (const dx of [-3, 3]) {
+        for (const dy of [-3, 3]) {
+          keys.add(`${Math.floor((x + dx) / CELL)},${Math.floor((y + dy) / CELL)}`);
+        }
+      }
+    }
+    return keys;
+  };
+  return kerbs.map((k, i) => {
+    const keys = cellsOf(k);
+    const others = new Set<number>();
+    for (const key of keys) for (const o of cells.get(key) ?? []) others.add(o);
+    for (const key of keys) {
+      const list = cells.get(key);
+      if (list) list.push(i);
+      else cells.set(key, [i]);
+    }
+    let own: [number, number][] = [[0, k.len]];
+    for (const o of others) {
+      const q = kerbs[o] as Kerb;
+      if (q.road !== k.road || q.ux * k.ux + q.uy * k.uy > -0.9) continue;
+      const along = (t: number) => {
+        const [x, y] = mid(q, t);
+        const [dx, dy] = [x - k.ax, y - k.ay];
+        return [dx * k.ux + dy * k.uy, dx * k.uy - dy * k.ux - k.half] as const;
+      };
+      const [from, offA] = along(q.len);
+      const [to, offB] = along(0);
+      if (Math.min(Math.abs(offA), Math.abs(offB)) > 3 || Math.abs(offA + offB) > 8) continue;
+      own = own.flatMap(([s, t]): [number, number][] => {
+        const parts: [number, number][] = [];
+        if (from > s + 0.3) parts.push([s, Math.min(t, from)]);
+        if (to < t - 0.3) parts.push([Math.max(s, to), t]);
+        return parts;
+      });
+    }
+    return own;
+  });
+}
+
+/** How far a side reaches over the middle, so it can draw the whole middle line. */
+export const OVER = 0.5;
+
 /** The lines on the roads, taken from the kerbs, so they always fit the streets. */
 export function roadsMesh(g: Ground, widths: Widths): Uint8Array<ArrayBuffer> {
   const out = new Packer();
+  const kerbs = kerbsOf(g, widths);
+  const own = middles(kerbs);
+  const strip = (k: Kerb, from: number, to: number, middle: number) => {
+    const wide = k.half + OVER * middle;
+    const point = (along: number, across: number) => {
+      out.f(k.ax + k.ux * along + k.uy * across, k.ay + k.uy * along - k.ux * across);
+      out.f(along, across, k.len, k.half, k.before + along);
+      out.b(k.road, k.start, k.end, middle);
+    };
+    point(from, 0);
+    point(to, 0);
+    point(to, wide);
+    point(from, 0);
+    point(to, wide);
+    point(from, wide);
+  };
   // Small roads first: where two meet, the bigger one keeps its lines.
   for (const road of [4, 3, 2, 1]) {
-    const half = (widths[road] as number) / 2;
-    for (let b = 0; b < g.blocks.kind.length; b++) {
-      const p = polyAt(g.blocks, b);
-      const n = p.x.length;
-      const dir = (i: number): [number, number, number] => {
-        const j = (i + 1) % n;
-        const dx = (p.x[j] as number) - (p.x[i] as number);
-        const dy = (p.y[j] as number) - (p.y[i] as number);
-        const len = Math.hypot(dx, dy) || 1;
-        return [dx / len, dy / len, len];
-      };
-      for (let i = 0; i < n; i++) {
-        if (p.tag[i] !== road) continue;
-        const [ux, uy, len] = dir(i);
-        const [px, py] = dir((i - 1 + n) % n);
-        const [qx, qy] = dir((i + 1) % n);
-        const start = px * ux + py * uy < 0.85 ? 1 : 0;
-        const end = qx * ux + qy * uy < 0.85 ? 1 : 0;
-        const ax = p.x[i] as number;
-        const ay = p.y[i] as number;
-        const point = (along: number, across: number) => {
-          out.f(
-            ax + ux * along + uy * across,
-            ay + uy * along - ux * across,
-            along,
-            across,
-            len,
-            half,
-          );
-          out.b(road, start, end, 0);
-        };
-        point(0, 0);
-        point(len, 0);
-        point(len, half);
-        point(0, 0);
-        point(len, half);
-        point(0, half);
+    kerbs.forEach((k, i) => {
+      if (k.road !== road) return;
+      let at = 0;
+      for (const [from, to] of own[i] as [number, number][]) {
+        if (from > at) strip(k, at, from, 0);
+        strip(k, from, to, 1);
+        at = to;
       }
-    }
+      if (at < k.len) strip(k, at, k.len, 0);
+    });
   }
   return out.done();
 }
@@ -287,7 +379,8 @@ export function coastRoadMesh(coasts: Coast[], widths: Widths): Uint8Array<Array
       const len = Math.hypot(dx, dy) || 1;
       const point = (t: number, across: number) => {
         out.f(ax + dx * t - (dy / len) * across, ay + dy * t + (dx / len) * across);
-        out.f(along + len * t, across, 1e6, half);
+        // The blocks on the land side draw the middle line.
+        out.f(along + len * t, across, 1e6, half, along + len * t);
         out.b(road, 0, 0, 0);
       };
       point(0, 0);

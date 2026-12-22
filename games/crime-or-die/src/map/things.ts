@@ -6,7 +6,7 @@ import { polyAt } from "./lots";
 import { cos, hash, sin, TAU, unit } from "./num";
 import { area, holds, type Poly } from "./poly";
 import { ZONES, type ZoneName } from "./settings";
-import { BUILDING, BUILDING_STRIDE, type City, type Island, ROAD } from "./types";
+import { BUILDING, BUILDING_STRIDE, type City, type Island, ROAD, SPOT } from "./types";
 
 /** How many there are per zone, compared with the other zones. Not named = none. */
 type Spread = Partial<Record<ZoneName, number>>;
@@ -23,7 +23,22 @@ export interface ThingKind {
   jitter: number;
   /** Rough size in metres, so far away the small kinds can be left out. */
   size: number;
+  /** Not a thing but a place for one: see `LIFE`. */
+  life?: Life;
 }
+
+/**
+ * Cars and people are never part of a map. The map only knows places where one makes sense: a
+ * parking place, a spot on the pavement. The map generator shows examples there. The game leaves
+ * those out (`show-cars` and `show-people` off) and fills the same places with its own.
+ */
+export type Life = "cars" | "people";
+/** The spots that are such a place, by their number in `SPOT`. */
+export const SPOT_LIFE: Partial<Record<number, Life>> = {
+  [SPOT.car]: "cars",
+  [SPOT.truck]: "cars",
+  [SPOT.person]: "people",
+};
 
 const TOWN: Spread = {
   downtown: 1,
@@ -64,7 +79,7 @@ export const THINGS: ThingKind[] = [
   { setting: "park-trees", on: "green", spread: WILD, jitter: 0.45, size: 6 },
   { setting: "garden-trees", on: "green", spread: GARDENS, jitter: 0.45, size: 6 },
   { setting: "street-trees", on: "kerb", spread: TREES, offset: 1.2, jitter: 0.12, size: 5 },
-  { setting: "parked-cars", on: "kerb", spread: CARS, offset: -1.3, jitter: 0.45, size: 4.4 },
+  { setting: "parked-cars", on: "kerb", spread: CARS, jitter: 0.45, size: 4.4, life: "cars" },
   { setting: "bus-stops", on: "kerb", spread: TOWN, offset: 1.3, jitter: 0.4, size: 3.5 },
   { setting: "park-bushes", on: "green", spread: WILD, jitter: 0.45, size: 2 },
   { setting: "garden-bushes", on: "green", spread: GARDENS, jitter: 0.45, size: 2 },
@@ -77,7 +92,7 @@ export const THINGS: ThingKind[] = [
   { setting: "bins", on: "kerb", spread: TOWN, offset: 0.8, jitter: 0.45, size: 0.8 },
   { setting: "mailboxes", on: "kerb", spread: HOMES, offset: 0.7, jitter: 0.3, size: 0.8 },
   { setting: "fire-hydrants", on: "kerb", spread: TOWN, offset: 0.5, jitter: 0.3, size: 0.7 },
-  { setting: "people", on: "kerb", spread: WALKERS, offset: 1.6, jitter: 0.45, size: 0.8 },
+  { setting: "people", on: "kerb", spread: WALKERS, jitter: 0.45, size: 0.8, life: "people" },
 ];
 
 /** How close the trees stand in each kind of park (`PARK`). Farmland and gardens count as 1. */
@@ -181,8 +196,9 @@ function each(
   }
 }
 
-/** The length of a parking place along the kerb, in metres. */
+/** The length of a parking place along the kerb, and how wide a car is, in metres. */
 const PLACE = 6;
+export const CAR_WIDTH = 2.2;
 
 /** Everything along the kerb of one block. */
 export function thingsOnBlock(city: City, totals: Totals, n: number, block: number, emit: Emit) {
@@ -196,6 +212,8 @@ export function thingsOnBlock(city: City, totals: Totals, n: number, block: numb
     if (weight === 0) return;
     let edge = 0;
     let passed = 0;
+    /** The parking place the car before this one took. */
+    let last = -1;
     each(city, totals, kind, n, block, (weighed, i) => {
       const at = weighed / weight;
       // The numbers come in order, so the walk round the block only ever goes forward.
@@ -213,14 +231,19 @@ export function thingsOnBlock(city: City, totals: Totals, n: number, block: numb
         }
         let along = at - passed;
         const dice = unit(hash(city.thingSeed, kind, i, 2));
-        if (thing.setting === "parked-cars") {
-          // In a parking place, and never on a corner or a crossing.
-          along = (Math.floor(along / PLACE) + 0.5) * PLACE;
-          if (along < 9 || along > len - 9) return;
-        }
         const ux = ex / len;
         const uy = ey / len;
         let off = thing.offset ?? 0;
+        // Lamps and bins stand clear of the cars that are parked half on the pavement.
+        if (off > 0) off = Math.max(off, Math.min(city.parkedOver + 0.55, city.pavement * 0.8));
+        if (thing.setting === "parked-cars") {
+          // In a parking place, one car in each, and never on a corner or a crossing.
+          const place = Math.floor(along / PLACE);
+          along = (place + 0.5) * PLACE;
+          if (along < 9 || along > len - 9 || last === edge * 1000 + place) return;
+          last = edge * 1000 + place;
+          off = city.parkedOver - CAR_WIDTH / 2 - 0.1;
+        }
         let dx = ux;
         let dy = uy;
         if (thing.setting === "people") {
