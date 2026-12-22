@@ -397,12 +397,12 @@ export function Board(props: BoardProps) {
     [],
   );
 
-  /** Sends a one-off action; a refusal comes back as a note. */
+  /** Sends a one-off action; a refusal comes back as a note. Resolves once the host has answered. */
   const run = useCallback(
-    (action: Action) => {
+    (action: Action): Promise<void> => {
       const p = propsRef.current;
-      if (!enabledOf(p)) return;
-      p.handle.act(action).then(
+      if (!enabledOf(p)) return Promise.resolve();
+      return p.handle.act(action).then(
         (ans) => {
           if (ans.outcome === "refused") showNote(ans.message ?? "Not now.");
         },
@@ -1041,6 +1041,8 @@ export function Board(props: BoardProps) {
     let run = false;
     /** The tile you last tapped to work: the renderer lights it while you work (it checks it). */
     let workTarget: { x: number; y: number } | null = null;
+    /** The tiles a `plant` is on its way for (`"x,y"`): a second tap on one waits for the answer. */
+    const planting = new Set<string>();
     const held = (): boolean => sent.x !== 0 || sent.y !== 0;
     /**
      * Sends the move and the view when either changed. The view (`vw`, `vh`) is what the canvas shows
@@ -1171,7 +1173,23 @@ export function Board(props: BoardProps) {
       }
       const action = actionFor(world, pick);
       if (action?.type === "work") workTarget = { x: action.x, y: action.y };
-      if (action) api.current.run(action);
+      if (action) {
+        api.current.run(action);
+        return;
+      }
+      // A sapling in hand and nothing else to do with the tile (not a building, not the pit): plant.
+      // The host decides, and its refusal says why (water, rock). One `plant` per tile at a time.
+      const slot = uiRef.current.open ? null : uiRef.current.held;
+      const inv = mineRef.current?.inv ?? [];
+      if (slot === null || inv[slot]?.item !== "sapling" || buildingAt(world, pick.tx, pick.ty)) {
+        return;
+      }
+      const key = `${pick.tx},${pick.ty}`;
+      if (planting.has(key)) return;
+      planting.add(key);
+      void api.current
+        .run({ type: "plant", slot, x: pick.tx, y: pick.ty })
+        .then(() => planting.delete(key));
     };
 
     let ghostMoved = false;

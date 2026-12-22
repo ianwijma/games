@@ -13,7 +13,7 @@
  * sea image.
  *
  * An image is painted again only when something that shows in it changed: a signature per chunk is
- * read each frame (ore emptied, trees cut or planted, the tiles buildings cover) and compared with
+ * read each frame (ore emptied, trees cut, planted or grown a stage, the tiles buildings cover) and compared with
  * the one it was painted from. The signatures cost a few reads per chunk and allocate nothing. At
  * most `MAX_PAINTS` images (and about `PAINT_MS` ms) are painted per frame, so a pan or a zoom never
  * hitches; a chunk that is not ready is drawn tile by tile by the caller, or shows its older image.
@@ -276,7 +276,7 @@ export function createChunkCache(reader: TileReader, options: ChunkCacheOptions 
   let sea: ChunkImage | null = null;
   let coveredSet: ReadonlySet<number> = new Set();
   let coveredSide = 0;
-  const tile: TileView = { ground: 0, ore: 0, tree: false, stump: false };
+  const tile: TileView = { ground: 0, ore: 0, tree: false, stump: false, young: 0 };
   let looked = 0;
   // Cover counts per chunk of the frame's range.
   const grid = new Int32Array(MAX_GRID);
@@ -333,12 +333,13 @@ export function createChunkCache(reader: TileReader, options: ChunkCacheOptions 
           }
         }
       }
-      // Trees: cut (0) and planted (1) tiles.
+      // Trees: cut (0), full (1) and young (2 and 3, the two stages). The signature depends on the
+      // order, so two changes (one tree going 2 to 3, another 1 to 0) cannot cancel out.
       const trees = delta.trees;
       if (trees) {
         for (let i = 0; i < TILES; i++) {
           const v = trees[i];
-          if (v !== undefined) tree = (tree + Math.imul(i * 2 + v + 1, 0x85ebca6b)) | 0;
+          if (v !== undefined) tree = (Math.imul(tree, 31) + i * 4 + v + 1) | 0;
         }
       }
     }

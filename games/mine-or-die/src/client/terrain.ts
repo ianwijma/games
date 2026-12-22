@@ -22,8 +22,8 @@ export interface TileView {
   tree: boolean;
   /** A tree was cut here: its stump is left (also a cut planted tree). */
   stump: boolean;
-  /** A young tree (3B): 0 or absent none, 1 stage one, 2 stage two. The reader always sets it. */
-  young?: 0 | 1 | 2;
+  /** A young tree (3B): 0 none, 1 stage one, 2 stage two. */
+  young: 0 | 1 | 2;
 }
 
 interface Slot {

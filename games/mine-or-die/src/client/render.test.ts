@@ -49,7 +49,15 @@ describe("the work highlight", () => {
   });
 });
 
-const motion = (): Motion => ({ x: 0, y: 0, phase: 0, movedAt: -1e9, seen: false });
+const motion = (): Motion => ({
+  x: 0,
+  y: 0,
+  phase: 0,
+  movedAt: -1e9,
+  seen: false,
+  at: Number.NEGATIVE_INFINITY,
+  extra: 0,
+});
 const player = (over: Partial<ScenePlayer> = {}): ScenePlayer => ({
   seat: 0,
   x: 5.5,

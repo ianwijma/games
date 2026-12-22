@@ -58,7 +58,6 @@ import {
   drawWorkTile,
   type OreKind,
 } from "./things";
-import { drawSapling } from "./tools";
 import { drawYoungTree, type YoungKind, type YoungStage } from "./youngtree";
 
 export interface Sprite {
@@ -90,7 +89,6 @@ export interface Sprites {
   stump(): Sprite | null;
   /** A planted young tree: a mound in a fence, `stage` 1 a sprout, 2 nearly grown. Anchored on its foot, like `tree`. */
   youngTree(kind: YoungKind, stage: YoungStage): Sprite | null;
-  sapling(): Sprite | null;
   pit(): Sprite | null;
   pitShadow(): Sprite | null;
   pitGlow(): Sprite | null;
@@ -354,7 +352,6 @@ export function createSprites(devicePixelRatio = 1): Sprites {
       cached(`work-tile:${colour}`, () =>
         makeSprite(72, 44, 36, 9, scale, (c) => drawWorkTile(c, colour)),
       ),
-    sapling: () => cached("sapling", () => makeSprite(32, 44, 16, 40, scale, drawSapling)),
     pit: () => cached("pit", () => makeSprite(168, 108, 84, 14, scale, drawPit)),
     pitShadow: () => cached("pit-shadow", () => makeSprite(176, 96, 84, 4, scale, drawPitShadow)),
     pitGlow: () =>

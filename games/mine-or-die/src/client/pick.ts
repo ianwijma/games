@@ -60,7 +60,10 @@ export function pickAt(drawn: readonly Pickable[], view: View, px: number, py: n
   return { tx: t.x, ty: t.y, what: "ground" };
 }
 
-/** The action a tap on `pick` asks for: work on an ore tile or a tree, nothing for the rest. */
+/**
+ * The action a tap on `pick` asks for: work on an ore tile, a tree or a young tree (the host says it
+ * is still growing), nothing for the rest.
+ */
 export function actionFor(world: WorldView, pick: Pick): Action | null {
   // A mine stands on ore, but a tap on it is not work on that ore; nor is a tap on a chest or a machine.
   if (
@@ -73,6 +76,7 @@ export function actionFor(world: WorldView, pick: Pick): Action | null {
     return null;
   }
   const tile = tileAt(world, pick.tx, pick.ty);
-  if (tile.ore !== null || tile.tree) return { type: "work", x: pick.tx, y: pick.ty };
+  if (tile.ore !== null || tile.tree || tile.young > 0)
+    return { type: "work", x: pick.tx, y: pick.ty };
   return null;
 }

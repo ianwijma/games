@@ -9,6 +9,7 @@ import type { Sprite, Sprites, TreeKind } from "../art/sprites";
 import { type GroundSpec, type RockCapSpec, shadeOf, type WaterSpec } from "../art/terrain";
 import type { OreKind } from "../art/things";
 import { GROUND, MOUNTAIN, WATER } from "../gen";
+import { GROW_TICKS } from "../tuning";
 import type { WorldView } from "../world";
 import { toScreen, type View } from "./geometry";
 import { createTileEnv, flatSpriteAt, type StandingSink, standingAt } from "./standing";
@@ -61,7 +62,7 @@ describe("what a tile draws", () => {
     reader.begin(world);
     const sprites = fakeSprites();
     const env = createTileEnv(reader, sprites);
-    const tile: TileView = { ground: GROUND, ore: 0, tree: false, stump: false };
+    const tile: TileView = { ground: GROUND, ore: 0, tree: false, stump: false, young: 0 };
     const groundSpec: GroundSpec = {
       kind: "l",
       shade: 0,
@@ -189,7 +190,7 @@ describe("what a tile draws", () => {
     // Find a tree.
     const w: WorldView = { ...world, chunks: {} };
     reader.begin(w);
-    const tile: TileView = { ground: GROUND, ore: 0, tree: false, stump: false };
+    const tile: TileView = { ground: GROUND, ore: 0, tree: false, stump: false, young: 0 };
     let found: { x: number; y: number } | null = null;
     for (let y = 0; y < 128 && !found; y++) {
       for (let x = 0; x < 128 && !found; x++) {
@@ -212,5 +213,101 @@ describe("what a tile draws", () => {
     const cut: WorldView = { ...world, chunks: { [key]: { trees: { [index]: 0 } } } };
     reader.begin(cut);
     expect(kinds(false)).toEqual(["stump"]);
+  });
+});
+
+describe("a young tree", () => {
+  const env = createTileEnv(createTileReader(), fakeSprites());
+  const tileOf = (young: 0 | 1 | 2): TileView => ({
+    ground: GROUND,
+    ore: 0,
+    tree: young === 0,
+    stump: false,
+    young,
+  });
+  /** What a tile hands the sink: the one standing thing, with the sprite's own name from the proxy. */
+  const standing = (x: number, y: number, young: 0 | 1 | 2) => {
+    const out: {
+      kind: string;
+      k: number;
+      pri: number;
+      sprite: Sprite;
+      wx: number;
+      wy: number;
+      wz: number;
+      zr: number;
+      tall: boolean;
+    }[] = [];
+    standingAt(env, x, y, tileOf(young), false, (kind, k, pri, _x, sprite, wx, wy, wz, zr, tall) =>
+      out.push({ kind, k, pri, sprite, wx, wy, wz, zr, tall }),
+    );
+    return out;
+  };
+  const sprites = env.sprites;
+
+  it("draws each stage of each kind, by the same kind test as the full tree", () => {
+    const seen = new Set<string>();
+    for (let x = 0; x < 40; x++) {
+      const kind = H(x, 5, 10) > 0.35 ? "pine" : "leaf";
+      for (const stage of [1, 2] as const) {
+        const [d, ...rest] = standing(x, 5, stage);
+        expect(rest).toEqual([]);
+        expect(d?.sprite).toBe(sprites.youngTree(kind, stage));
+        seen.add(`${kind}:${stage}`);
+      }
+    }
+    expect([...seen].sort()).toEqual(["leaf:1", "leaf:2", "pine:1", "pine:2"]);
+  });
+
+  it("stands where the full tree stands, sorts like it, is tall, a tree to pick, and has no size factor", () => {
+    for (let x = 0; x < 40; x++) {
+      const [full] = standing(x, 9, 0);
+      for (const stage of [1, 2] as const) {
+        const [young] = standing(x, 9, stage);
+        expect(young).toMatchObject({
+          kind: "tree",
+          k: full?.k,
+          pri: full?.pri,
+          wx: full?.wx,
+          wy: full?.wy,
+          wz: 0,
+          zr: 1,
+          tall: true,
+        });
+      }
+      expect(full?.zr).not.toBe(1);
+    }
+  });
+
+  it("is read by the reader as its stage and not as a tree: the job's tile keeps to full trees", () => {
+    const reader = createTileReader();
+    const key = "4,4";
+    const index = 5 * 16 + 5;
+    const read = (
+      trees: Record<string, 0 | 1 | 2 | 3>,
+      grow?: Record<string, number>,
+    ): TileView => {
+      reader.begin({ ...world, chunks: { [key]: { trees, ...(grow && { grow }) } } });
+      return reader.tile(4 * 16 + 5, 4 * 16 + 5, tileOf(0));
+    };
+    expect(read({ [index]: 2 }, { [index]: GROW_TICKS })).toMatchObject({ tree: false, young: 1 });
+    expect(read({ [index]: 2 }, { [index]: GROW_TICKS / 2 })).toMatchObject({
+      tree: false,
+      young: 2,
+    });
+    expect(read({ [index]: 3 })).toMatchObject({ tree: false, stump: false, young: 2 });
+    expect(read({ [index]: 1 })).toMatchObject({ tree: true, young: 0 });
+    expect(read({ [index]: 0 })).toMatchObject({ tree: false, stump: true, young: 0 });
+  });
+
+  it("is not drawn under a building, and a stump is still a stump", () => {
+    const covered: string[] = [];
+    standingAt(env, 3, 3, tileOf(1), true, (kind) => covered.push(kind));
+    expect(covered).toEqual([]);
+    const stump: string[] = [];
+    standingAt(env, 3, 3, { ...tileOf(0), tree: false, stump: true }, false, (kind) =>
+      stump.push(kind),
+    );
+    expect(stump).toEqual(["stump"]);
   });
 });

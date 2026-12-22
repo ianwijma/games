@@ -150,6 +150,8 @@ export interface ScenePlayer {
   working: boolean;
   /** What the work is: 0 none, 1 mine, 2 chop (the snapshot row's job). */
   job: 0 | 1 | 2;
+  /** The job runs with its tool (the row's `FLAG_TOOL`): the figure swings twice as fast. */
+  tool?: boolean;
   /** The tile the player tapped to start the work, known only for yourself; others are guessed. */
   target?: { x: number; y: number } | null;
   /** Job progress 0 to 1, drawn as a thin bar under the feet while working. */
@@ -192,10 +194,25 @@ export interface Motion {
   /** When the position last changed, ms. */
   movedAt: number;
   seen: boolean;
+  /** When the last frame was, ms. */
+  at: number;
+  /** The ms the swing's clock is ahead of the page's, in one swing cycle: it runs at double speed with a tool. */
+  extra: number;
 }
 
-/** Moves the memory to the new position: walking adds to the stride, a jump only resets it. */
-export function stepMotion(m: Motion, x: number, y: number, now: number): void {
+/** One whole swing: its four frames. */
+const SWING_CYCLE_MS = SWING_FRAME_MS * POSE_FRAMES;
+
+/**
+ * Moves the memory to the new position: walking adds to the stride, a jump only resets it. With
+ * `tool` (the row's `FLAG_TOOL`) the swing's clock runs twice as fast from here on. It is a clock that
+ * gains time, so the pose does not jump when the tool turns on or off.
+ */
+export function stepMotion(m: Motion, x: number, y: number, now: number, tool = false): void {
+  if (tool && m.at > Number.NEGATIVE_INFINITY) {
+    m.extra = (m.extra + Math.max(0, now - m.at)) % SWING_CYCLE_MS;
+  }
+  m.at = now;
   if (m.seen) {
     const dx = x - m.x;
     const dy = y - m.y;
@@ -219,7 +236,7 @@ export const swingFrame = (now: number): number => Math.floor(now / SWING_FRAME_
 
 /** The figure's pose now: swinging while working, walking while it moved lately, else standing. */
 export function poseOf(p: ScenePlayer, m: Motion, now: number): number {
-  if (p.working) return swingPose(p.job === 2, swingFrame(now));
+  if (p.working) return swingPose(p.job === 2, swingFrame(now + m.extra));
   if (now - m.movedAt < WALK_HOLD_MS) return walkPose(strideFrame(m.phase));
   return POSE_IDLE;
 }
@@ -547,7 +564,7 @@ export function createRenderer(
   let sprites = typeof source === "function" ? source() : source;
   const ctx = canvas.getContext("2d");
   const reader = createTileReader();
-  const tile: TileView = { ground: GROUND, ore: 0, tree: false, stump: false };
+  const tile: TileView = { ground: GROUND, ore: 0, tree: false, stump: false, young: 0 };
   let dpr = 1;
   let w = 0;
   let h = 0;
@@ -1101,10 +1118,18 @@ export function createRenderer(
       const p = players[i] as ScenePlayer;
       let m = motions[p.seat];
       if (!m) {
-        m = { x: 0, y: 0, phase: 0, movedAt: -1e9, seen: false };
+        m = {
+          x: 0,
+          y: 0,
+          phase: 0,
+          movedAt: -1e9,
+          seen: false,
+          at: Number.NEGATIVE_INFINITY,
+          extra: 0,
+        };
         motions[p.seat] = m;
       }
-      stepMotion(m, p.x, p.y, now);
+      stepMotion(m, p.x, p.y, now, p.tool === true);
       poses[i] = poseOf(p, m, now);
       if (c && p.working && p.job > 0 && z >= WORK_ZOOM) {
         wantJob = p.job;

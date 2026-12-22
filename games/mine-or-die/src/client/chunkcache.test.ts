@@ -3,6 +3,7 @@
  * tests can say which chunks were painted again after a change and which were left alone.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { H } from "../art/draw";
 import type { Sprite, Sprites } from "../art/sprites";
 import { OVERLAY_TREE } from "../gen";
 import { terrainOf, type WorldView } from "../world";
@@ -246,6 +247,54 @@ describe("the chunk cache: what is painted again", () => {
     w.chunks[MIDDLE] = { trees: { [tree.i]: 1 } };
     frame(r, w, BLOCK);
     expect(paints(r, BLOCK)[MIDDLE]).toEqual([1, 3]);
+  });
+
+  it("a young tree repaints the standing image at each stage, and what is drawn over players follows", () => {
+    const r = rig();
+    const w = world();
+    frame(r, w, BLOCK);
+    const at = inMiddle(w, (o) => o === OVERLAY_TREE);
+    const kind = H(at.x, at.y, 10) > 0.35 ? "pine" : "leaf";
+    /** What the chunk's list (what `near` hands over) holds on the tile. */
+    const listed = () =>
+      r.cache
+        .entry(4, 4)
+        .list.filter((d) => d.tx === at.x && d.ty === at.y)
+        .map((d) => d.sprite);
+    // The tree is felled and a sapling planted on its stump (stage one), grows (two), and is full.
+    w.chunks[MIDDLE] = { trees: { [at.i]: 0 } };
+    frame(r, w, BLOCK);
+    expect(paints(r, BLOCK)[MIDDLE]).toEqual([1, 2]);
+    expect(listed()).toEqual([r.sprites.stump()]);
+    let count = 2;
+    for (const [value, sprite] of [
+      [2, r.sprites.youngTree(kind, 1)],
+      [3, r.sprites.youngTree(kind, 2)],
+      [1, null],
+    ] as const) {
+      w.chunks[MIDDLE] = { trees: { [at.i]: value } };
+      frame(r, w, BLOCK);
+      expect(paints(r, BLOCK)[MIDDLE]).toEqual([1, ++count]);
+      if (sprite) expect(listed()).toEqual([sprite]);
+      else expect(listed()).toHaveLength(1);
+    }
+    expect(listed()[0]).not.toBe(r.sprites.youngTree(kind, 2));
+    // Nothing changes: nothing is painted.
+    frame(r, w, BLOCK);
+    expect(r.cache.painted).toBe(0);
+  });
+
+  it("two changes in one chunk that would cancel in a sum still repaint it", () => {
+    const r = rig();
+    const w = world();
+    const a = inMiddle(w, () => true);
+    // One tree goes from stage one to stage two while another is cut.
+    w.chunks[MIDDLE] = { trees: { [a.i]: 2, [a.i + 1]: 1 } };
+    frame(r, w, BLOCK);
+    expect(paints(r, BLOCK)[MIDDLE]).toEqual([1, 1]);
+    w.chunks[MIDDLE] = { trees: { [a.i]: 3, [a.i + 1]: 0 } };
+    frame(r, w, BLOCK);
+    expect(paints(r, BLOCK)[MIDDLE]).toEqual([1, 2]);
   });
 
   it("a building placed over a tile and taken away repaints that chunk's standing image each time", () => {
