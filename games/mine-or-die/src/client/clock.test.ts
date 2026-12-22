@@ -16,28 +16,72 @@ describe("factoryRate", () => {
     let clock = armClock(null, 100, factoryRate(true, true, undefined));
     for (let tick = 101; tick < 160; tick++) {
       clock = armClock(clock, tick, factoryRate(true, true, undefined));
-      expect(clock).toEqual({ tick: 100, rate: 1 });
+      expect(clock.tick).toBe(100);
+      expect(clock.rate).toBe(1);
     }
-    expect(armClock(clock, 160, factoryRate(true, false, undefined)).tick).toBe(160);
+    // 59 host ticks passed while it stood: the clock goes on from 100, one tick per host tick.
+    expect(armClock(clock, 160, factoryRate(true, false, undefined)).tick).toBe(101);
   });
 });
 
 describe("armClock", () => {
   it("runs with the host tick and carries the rate", () => {
-    expect(armClock(null, 10.5, 1)).toEqual({ tick: 10.5, rate: 1 });
-    expect(armClock({ tick: 10.5, rate: 1 }, 11, 3)).toEqual({ tick: 11, rate: 3 });
+    expect(armClock(null, 10.5, 1)).toEqual({ tick: 10.5, rate: 1, host: 10.5, stood: 0 });
+    expect(armClock({ tick: 10.5, rate: 1, host: 10.5, stood: 0 }, 11, 3)).toEqual({
+      tick: 11,
+      rate: 3,
+      host: 11,
+      stood: 0,
+    });
   });
 
-  it("stops while time is paused, so an arm keeps its pose, and runs on after", () => {
+  it("stops while time is paused, so an arm keeps its pose, and runs on from it after", () => {
     const running = armClock(null, 107.5, 1);
     const pose = armCycle(1, 100, running.tick, running.rate, 15);
     const paused = armClock(running, 200, 0);
-    expect(paused).toEqual(running);
+    expect(paused.tick).toBe(107.5);
     expect(armCycle(1, 100, paused.tick, paused.rate, 15)).toBe(pose);
-    expect(armClock(paused, 201, 1).tick).toBe(201);
+    // 92.5 host ticks stood; the first tick after is one tick on, not a jump to 201.
+    expect(armClock(paused, 201, 1).tick).toBe(108.5);
+    expect(armClock(armClock(paused, 201, 1), 202.5, 1).tick).toBe(110);
   });
 
-  it("a page that loads while paused has a clock to draw by", () => {
-    expect(armClock(null, 50, 0)).toEqual({ tick: 50, rate: 1 });
+  it("a second pause stands where the clock stood, and the earlier one stays out", () => {
+    let c = armClock(null, 100, 1);
+    c = armClock(c, 110, 0);
+    c = armClock(c, 120, 1);
+    expect(c.tick).toBe(110);
+    c = armClock(c, 130, 1);
+    expect(c.tick).toBe(120);
+    c = armClock(c, 150, 0);
+    expect(c.tick).toBe(120);
+    expect(armClock(c, 160, 1).tick).toBe(130);
+  });
+
+  it("a change of the rate does not move the clock, only the rate it runs at", () => {
+    const c = armClock(armClock(armClock(null, 100, 1), 110, 0), 120, 3);
+    expect(c).toEqual({ tick: 110, rate: 3, host: 120, stood: 10 });
+    expect(armClock(c, 121, 2).tick).toBe(111);
+  });
+
+  it("a page that loads while paused has a clock to draw by, and it runs on from there", () => {
+    const c = armClock(null, 50, 0);
+    expect(c).toEqual({ tick: 50, rate: 1, host: 50, stood: 0 });
+    expect(armClock(armClock(c, 80, 0), 81, 1).tick).toBe(51);
+  });
+
+  it("a host tick that goes back after an owner reload starts the clock again from it", () => {
+    const stood = armClock(armClock(armClock(null, 100, 1), 160, 0), 161, 1);
+    expect(stood.tick).toBe(101);
+    expect(armClock(stood, 20, 1)).toEqual({ tick: 20, rate: 1, host: 20, stood: 0 });
+    // Also when the reloaded world waits: it holds the host's tick, and runs on from it.
+    const waiting = armClock(stood, 20, 0);
+    expect(waiting).toEqual({ tick: 20, rate: 1, host: 20, stood: 0 });
+    expect(armClock(armClock(waiting, 30, 0), 31, 1).tick).toBe(21);
+  });
+
+  it("the small step back of a new snapshot is not a reload", () => {
+    const c = armClock(armClock(armClock(null, 100, 1), 110, 0), 120, 1);
+    expect(armClock(c, 117, 1)).toEqual({ tick: 107, rate: 1, host: 117, stood: 10 });
   });
 });
