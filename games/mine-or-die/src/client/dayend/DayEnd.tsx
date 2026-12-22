@@ -151,6 +151,7 @@ export function DayEnd({
         me={me}
         colours={colours}
         outcome={outcomeText(game)}
+        gameOver={over}
         variant="day"
         chat={chat?.inline()}
         footer={

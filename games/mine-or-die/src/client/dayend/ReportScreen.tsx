@@ -42,6 +42,8 @@ export interface ReportScreenProps {
   fixed?: boolean;
   /** The report is still on its way: the graphs stay empty (`data-loading`). */
   loading?: boolean;
+  /** The quota failed on this day: the title says the game is over. */
+  gameOver?: boolean;
 }
 
 /** The top name of a graph, for the summary of a day without chat. */
@@ -62,11 +64,13 @@ export function ReportScreen({
   footer,
   fixed = false,
   loading = false,
+  gameOver = false,
 }: ReportScreenProps) {
   const [open, setOpen] = useState<GraphKind | null>(null);
   const rootRef = useRef<HTMLElement>(null);
   useNoPageScroll(rootRef);
   const end = report.money[report.money.length - 1] ?? report.startMoney;
+  const title = gameOver ? `Day ${report.day}: game over` : `Day ${report.day} report`;
 
   return (
     <section
@@ -75,12 +79,12 @@ export function ReportScreen({
       data-control
       data-step="report"
       data-loading={loading || undefined}
-      aria-label={`Day ${report.day} report`}
+      aria-label={title}
       onContextMenu={(e) => e.preventDefault()}
     >
       <header className="mod-de-head">
         <div className="mod-de-headtext">
-          <h2>Day {report.day} report</h2>
+          <h2>{title}</h2>
           <p>{outcome}</p>
         </div>
         {onClose && (

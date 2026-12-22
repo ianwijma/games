@@ -148,6 +148,7 @@ function ReportView({
       me={me}
       colours={colours}
       outcome={outcome}
+      gameOver={failed(game, day)}
       variant="view"
       onClose={onClose}
       fixed
