@@ -96,9 +96,13 @@ function shape(settings: Settings, seed: number, index: number, size: number, th
     waves.push({ k, w, phase: rng.range(0, TAU) });
     total += w;
   }
-  // Bumps of about 700, 280 and 120 metres, whatever the size of the island.
-  const bumps = (metres: number) => Math.round(clamp((size * 2.8) / metres, 5, RAYS / 4));
-  const [wide, medium, fine] = [bumps(700), bumps(280), bumps(120)] as const;
+  // Bays and points of about 2400, 900 and 330 metres, whatever the size of the island. None is
+  // deeper than a quarter of its width, or the coast would be all spikes.
+  const swells = ([2400, 900, 330] as const).map((metres, k) => ({
+    corners: Math.round(clamp((size * 2.8) / metres, 4, RAYS / 4)),
+    deep: Math.min(rough * 2 * ([0.5, 0.33, 0.17][k] as number), (metres * 0.5) / size),
+    channel: 200 + 1000 * k + index,
+  }));
   const radius = new Float64Array(RAYS);
   let x0 = 0;
   let x1 = 0;
@@ -111,12 +115,9 @@ function shape(settings: Settings, seed: number, index: number, size: number, th
     let r = stretch / Math.sqrt(c * c + s * s);
     let lobe = 0;
     for (const wave of waves) lobe += sin(wave.k * angle + wave.phase) * wave.w;
-    const t = i / RAYS;
-    const edge =
-      ringNoise(seed, 200 + index, t, wide) * 0.55 +
-      ringNoise(seed, 1200 + index, t, medium) * 0.3 +
-      ringNoise(seed, 2200 + index, t, fine) * 0.15;
-    r *= Math.max(0.2, 1 + (lobeSize * lobe * 1.6) / total + rough * edge * 2);
+    let edge = 0;
+    for (const w of swells) edge += ringNoise(seed, w.channel, i / RAYS, w.corners) * w.deep;
+    r *= Math.max(0.2, 1 + (lobeSize * lobe * 1.6) / total + edge);
     const b = turn(angle, working) / bayWidth;
     if (b < 1) r *= 1 - bay * (1 - b * b) * (1 - b * b);
     radius[i] = r;

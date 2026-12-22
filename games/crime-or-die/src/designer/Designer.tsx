@@ -629,9 +629,16 @@ function Studio({ link }: { link: FromLink }) {
               >
                 {!current && <option value="">{title}</option>}
                 <optgroup label="Built-in">
-                  {PRESETS.map((p) => (
+                  {PRESETS.filter((p) => !p.like).map((p) => (
                     <option key={p.name} value={p.name}>
                       {p === current ? title : p.name}
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label="In the style of">
+                  {PRESETS.filter((p) => p.like).map((p) => (
+                    <option key={p.name} value={p.name}>
+                      {p === current ? title : `${p.name} (${p.like})`}
                     </option>
                   ))}
                 </optgroup>

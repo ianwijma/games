@@ -17,6 +17,9 @@ Commands
   compare <name>       The saved pictures next to the same spots now.
   places [kind]        What there is to see, or the places of one kind with their links.
   info                 The map in numbers.
+  presets              Every preset as a whole map, glued into sheets.
+  crowd                How full every preset is, compared with the first one. 1.00 is just as full.
+  link                 The same map as a link for the page, and as a command. Works both ways.
   check                Looks for mistakes on many maps: overlaps, things inside walls, empty land.
   browsers             Is the map the same in Chromium, Firefox and WebKit?
   settings [words]     Every setting with its range.
@@ -28,8 +31,10 @@ Where
 
 Which map
   --preset <name>      A built-in preset, or --preset-file <file> for an exported one.
-  --link <link>        A link from the page. Its spot is used when you name no place.
-  --<setting> <value>  Any setting by its full name: --island-count 4 --time-of-day 12.
+  --link <link>        A link from the page, whole or from the "?". Its spot is used when you name
+                       no place. You can also paste the link as a loose word.
+  --<setting> <value>  Any setting by its full name, the same name as in the link:
+                       ?island-count=4&time-of-day=12 is --island-count 4 --time-of-day 12.
 
 Pictures
   --as <who>           walker (55 m), driver (150 m) or bird (600 m). Default: walker.
@@ -49,7 +54,8 @@ const flags = {};
 const words = [];
 const args = process.argv.slice(2);
 for (let i = 0; i < args.length; i++) {
-  if (!args[i].startsWith("--")) words.push(args[i]);
+  if (/^(https?:|\?)/.test(args[i])) flags.link = args[i];
+  else if (!args[i].startsWith("--")) words.push(args[i]);
   else if (args[i + 1] === undefined || args[i + 1].startsWith("--"))
     flags[args[i].slice(2)] = true;
   else flags[args[i].slice(2)] = args[++i];
@@ -243,6 +249,59 @@ const commands = {
       if (n > 0) console.log(`  ${name.padEnd(14)} ${n}`);
     }
     console.log(linkTo({ x: 0, y: 0, height: 0 }));
+  },
+
+  crowd() {
+    const kinds = ["street-lamps", "garden-trees", "park-trees"];
+    const roomOf = (s) => {
+      const { lines } = cod.measure(cod.makeCity(s).islands);
+      return kinds.map((name) => lines[cod.THINGS.findIndex((t) => t.setting === name)].all);
+    };
+    const normal = roomOf(cod.defaults());
+    console.log("How full it is, and between brackets the numbers for crowd() that make it 1.00");
+    for (const p of cod.PRESETS) {
+      const s = { ...cod.defaults(), ...p.settings };
+      const room = roomOf(s);
+      const parts = kinds.map((name, k) => {
+        const land = room[k] / normal[k];
+        const full = s[name] / cod.defaults()[name] / land;
+        return `${name} ${full.toFixed(2)} (${land.toFixed(2)})`;
+      });
+      console.log(`${p.name.padEnd(24)} ${parts.join("  ")}`);
+    }
+  },
+
+  async presets() {
+    const { browser, page } = await openPage();
+    const pictures = [];
+    for (const p of cod.PRESETS) {
+      const s = { ...cod.defaults(), ...p.settings, ...changedSettings() };
+      const code = await page.evaluate(
+        ([s, w, h]) => window.cod.load(s, w, h),
+        [s, width, height],
+      );
+      const image = await page.evaluate((c) => window.cod.single(c), { x: 0, y: 0, height: 0 });
+      pictures.push({ label: `${p.name}   ${p.like ? `like ${p.like}` : ""}   ${code}`, image });
+    }
+    const columns = Number(flags.columns ?? 4);
+    for (let i = 0; i * columns * 3 < pictures.length; i++) {
+      const part = pictures.slice(i * columns * 3, (i + 1) * columns * 3);
+      const image = await page.evaluate(
+        ([t, p, c]) => window.cod.sheet(t, p, c),
+        ["Presets", part, columns],
+      );
+      write(`presets-${i + 1}`, image);
+    }
+    await browser.close();
+  },
+
+  link() {
+    const changed = Object.entries(settings).filter(([k, v]) => v !== cod.findSetting(k).value);
+    const c = spot ?? { x: 0, y: 0, height: 0 };
+    console.log(`Page      /crime-or-die/map/${linkTo(c)}`);
+    const quote = (v) => (/^[\w.-]+$/.test(String(v)) ? v : `"${v}"`);
+    const words = changed.map(([k, v]) => `--${k} ${v === true ? "yes" : v === false ? "no" : quote(v)}`);
+    console.log(`Command   npm run map -w @games/crime-or-die -- tour ${words.join(" ")}`);
   },
 
   places() {

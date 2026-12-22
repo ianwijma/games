@@ -263,7 +263,7 @@ export const MAP_SETTINGS: Setting[] = [
   num("Coast", "coast-stretch", "Stretched", 25, [0, 60], [0, 85], 1, { unit: "%" }),
   num("Coast", "coast-lobes", "Bulges", 4, [2, 9], [2, 60], 1),
   num("Coast", "coast-lobe-size", "Bulge size", 14, [0, 40], [0, 90], 1, { unit: "%" }),
-  num("Coast", "coast-roughness", "Rough edge", 4, [0, 20], [0, 60], 1, { unit: "%" }),
+  num("Coast", "coast-roughness", "Rough edge", 7, [0, 25], [0, 60], 1, { unit: "%" }),
   num("Coast", "coast-wildness", "Bays and points", 100, [0, 200], [0, 500], 5, {
     unit: "%",
     hint: "At 0% the water follows the outline of the island",
