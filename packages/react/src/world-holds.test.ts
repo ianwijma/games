@@ -161,7 +161,7 @@ async function setup() {
     await vi.waitFor(() => expect(copyTimers()).toHaveLength(1));
     return session.calls.filter((c) => c.recovery).length > before;
   };
-  return { controller, session, faults, timers, copiesOn, left: () => left };
+  return { controller, session, faults, timers, copiesOn, left: () => left, store };
 }
 
 type Setup = Awaited<ReturnType<typeof setup>>;
@@ -320,6 +320,32 @@ describe("every hold ends: the world runs with copies on, a sheet says why not, 
       });
     }
   }
+});
+
+describe("another tab took the world (fenced): this tab stops it, says so, offers Export and Leave", () => {
+  test("found by the hide's own save: after show it stays stopped, under the bar, and Leave leaves", async () => {
+    const { controller, session, store, left, copiesOn } = await setup();
+    await store.claim("toy", W); // another tab opened the world
+    controller.onHidden();
+    await vi.waitFor(() => expect(controller.getState().fenced).toBe(true));
+    controller.onVisible();
+    await settle({ controller } as Setup);
+    expect(controller.getState().error, "the bar, not the sheet").toBeNull();
+    expect(session.paused, "this tab does not run the world").toBe(true);
+    expect(controller.holdsRun(), "the runtime does not resume it either").toBe(true);
+    expect(await copiesOn()).toBe(false);
+    await controller.leaveWithoutSaving();
+    expect(left()).toBe(1);
+  });
+
+  test("found by a save while playing: the world stops here too", async () => {
+    const { controller, session, store } = await setup();
+    await store.claim("toy", W);
+    await controller.saveDayEnd();
+    await vi.waitFor(() => expect(controller.getState().fenced).toBe(true));
+    await vi.waitFor(() => expect(session.paused, "this tab does not run the world").toBe(true));
+    expect(session.calls.at(-1)).toMatchObject({ pause: true });
+  });
 });
 
 describe("the two holds that were not released", () => {

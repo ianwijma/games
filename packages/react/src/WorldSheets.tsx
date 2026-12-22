@@ -3,7 +3,7 @@ import { useState, useSyncExternalStore } from "react";
 import { type OwnerTheme, ownerThemeStyle } from "./owner";
 import { Button } from "./ui";
 import type { WorldController, WorldState } from "./world-controller";
-import { FENCED_MESSAGE, SAVE_ERROR_HELP, SAVE_ERROR_TITLE, SAVING_TEXT } from "./worlds";
+import { FENCED_MESSAGE, FENCED_STOPPED, SAVE_ERROR_HELP, SAVE_ERROR_TITLE, SAVING_TEXT } from "./worlds";
 
 const noop = () => () => {};
 const idle: WorldState = {
@@ -123,7 +123,10 @@ export function WorldSlips({
   return null;
 }
 
-/** "This world is now saved in another tab. This tab no longer saves." with Export backup. */
+/**
+ * "This world is now saved in another tab. This tab no longer saves." The world is stopped here
+ * (the other tab owns it now), so the bar says that too and offers Export backup and Leave.
+ */
 export function FencedBar({
   controller,
   theme,
@@ -134,7 +137,9 @@ export function FencedBar({
   const [failed, setFailed] = useState(false);
   return (
     <div className="save-bar" style={ownerThemeStyle(theme)} role="alert">
-      <span className="grow">{FENCED_MESSAGE}</span>
+      <span className="grow">
+        {FENCED_MESSAGE} {FENCED_STOPPED}
+      </span>
       {failed && <span className="muted">The backup could not be made.</span>}
       <Button
         size="small"
@@ -143,6 +148,9 @@ export function FencedBar({
         }}
       >
         Export backup
+      </Button>
+      <Button size="small" variant="danger" onClick={() => void controller.leaveWithoutSaving()}>
+        Leave
       </Button>
     </div>
   );

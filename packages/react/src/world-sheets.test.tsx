@@ -8,7 +8,7 @@ import { UpdateNoticeView } from "./UpdateNotice";
 import { FencedBar, SaveSheet, WorldSlips } from "./WorldSheets";
 import { ExportBackupButton, WorldSaveProvider } from "./world-context";
 import type { WorldController, WorldState } from "./world-controller";
-import { FENCED_MESSAGE, MOVED_TEXT } from "./worlds";
+import { FENCED_MESSAGE, FENCED_STOPPED, MOVED_TEXT } from "./worlds";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -134,6 +134,15 @@ describe("Saving and Fenced", () => {
     await click(button("Export backup"));
     expect(c.exportBackup).toHaveBeenCalledTimes(1);
     await act(async () => root.render(<FencedBar controller={c} />));
+  });
+
+  test("Fenced: the bar says the world stopped here, and offers Leave", async () => {
+    const c = controller({ fenced: true });
+    await act(async () => root.render(<WorldSlips controller={c} />));
+    expect(host.querySelector("[role=alert]")?.textContent).toContain(FENCED_STOPPED);
+    expect(FENCED_STOPPED).toBe("The world is stopped in this tab.");
+    await click(button("Leave"));
+    expect(c.leaveWithoutSaving).toHaveBeenCalledTimes(1);
   });
 });
 

@@ -369,12 +369,28 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
   };
   const listeners = new Set<() => void>();
   const set = (patch: Partial<WorldState>) => {
+    const wasFenced = state.fenced;
     state = { ...state, ...patch };
     // The sheet and the fenced notice hold the run for as long as they show.
     holdWhile("sheet", state.error !== null);
     holdWhile("fenced", state.fenced);
+    if (state.fenced && !wasFenced) stopFenced();
     for (const listener of [...listeners]) listener();
   };
+
+  /**
+   * Another tab took the world: this tab no longer owns it, so it does not run it either (the two
+   * would play it apart). The run is paused at a capture that is never written; the fenced bar
+   * says so and offers Export backup and Leave. A Leave, Back to lobby or move under way has
+   * paused it already. Only a new world of its own (`renew`) lifts the hold, and resumes it.
+   */
+  function stopFenced() {
+    if (disposed || fin !== null) return;
+    pausedByCapture = true;
+    void session
+      .capture({ pause: true, kind: "background", ended: false })
+      .catch(() => null);
+  }
 
   // -- holds ---------------------------------------------------------------------------------
   /**
