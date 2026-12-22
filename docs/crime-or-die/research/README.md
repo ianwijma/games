@@ -25,4 +25,4 @@ Tags mark confidence: V/M = verified or measured, I/G/E = inferred, guessed or e
 | `15-procgen-coastline-terrain.md` | Coastline, harbour, hills, erosion, rivers, seeding, scoring |
 | `16-procgen-roads.md` | Road network methods, hierarchy, features, scoring |
 | `17-procgen-districts-lots.md` | Districts, lots, buildings, parks, landmarks, scoring |
-| `20-mobile-shooting.md` | Aiming and shooting on phones: schemes, aim help, thumb reach, four control schemes (decisions 146 to 148) |
+| `20-mobile-shooting.md` | Aiming and shooting on phones: schemes, aim help, thumb reach, four control schemes (decisions 146 to 151) |

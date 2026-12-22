@@ -13,13 +13,35 @@
   var THEMES = ["auto", "light", "dark"];
   var THEME_LABEL = { auto: "Auto", light: "Light", dark: "Dark" };
 
-  var size = get("cod-size"); if (["0", "1", "2"].indexOf(size) < 0) size = "0";
-  var theme = get("cod-theme"); if (THEMES.indexOf(theme) < 0) theme = "auto";
+  // The artifact server blocks localStorage, so the choice would be lost on every
+  // page. It travels in the link instead (?ts=1&th=dark). Storage is only a bonus.
+  var q = {};
+  try { q = new URLSearchParams(location.search); } catch (e) { q = { get: function () { return null; } }; }
+  var size = q.get("ts") || get("cod-size"); if (["0", "1", "2"].indexOf(size) < 0) size = "0";
+  var theme = q.get("th") || get("cod-theme"); if (THEMES.indexOf(theme) < 0) theme = "auto";
   function apply() {
     root.setAttribute("data-size", size);
     if (theme === "auto") root.removeAttribute("data-theme"); else root.setAttribute("data-theme", theme);
   }
   apply();
+  function carry() {
+    var p = [];
+    if (size !== "0") p.push("ts=" + size);
+    if (theme !== "auto") p.push("th=" + theme);
+    return p.join("&");
+  }
+  function withChoice(href) {
+    var m = /^([^?#]*\.html)(\?[^#]*)?(#.*)?$/.exec(href);
+    if (!m || /^[a-z]+:/i.test(href)) return href;
+    var c = carry();
+    return m[1] + (c ? "?" + c : "") + (m[3] || "");
+  }
+  document.addEventListener("click", function (e) {
+    var a = e.target.closest && e.target.closest("a[href]");
+    if (!a) return;
+    var h = a.getAttribute("href"), n = withChoice(h);
+    if (n !== h) a.setAttribute("href", n);
+  }, true);
 
   function el(tag, attrs, html) {
     var n = document.createElement(tag);
@@ -46,8 +68,11 @@
       themeBtn.textContent = "Theme: " + THEME_LABEL[theme];
     }
     labels();
-    sizeBtn.addEventListener("click", function () { size = String((+size + 1) % 3); put("cod-size", size); apply(); labels(); });
-    themeBtn.addEventListener("click", function () { theme = THEMES[(THEMES.indexOf(theme) + 1) % 3]; put("cod-theme", theme); apply(); labels(); });
+    function remember() {
+      try { history.replaceState(null, "", location.pathname + (carry() ? "?" + carry() : "") + location.hash); } catch (e) { /* sandbox */ }
+    }
+    sizeBtn.addEventListener("click", function () { size = String((+size + 1) % 3); put("cod-size", size); apply(); labels(); remember(); });
+    themeBtn.addEventListener("click", function () { theme = THEMES[(THEMES.indexOf(theme) + 1) % 3]; put("cod-theme", theme); apply(); labels(); remember(); });
     menuBtn.addEventListener("click", function () {
       var open = document.body.classList.toggle("menu-open");
       menuBtn.setAttribute("aria-expanded", open ? "true" : "false");

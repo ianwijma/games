@@ -25,16 +25,11 @@
     <div class="card t"><p class="small muted">Banking spots</p><p class="big">4 to 6</p><p class="small">Hub: 8 to 12</p><span data-d="114,143"></span></div>
   </div>
 
-  <figure class="oldpic">
-    <img src="img/map-whole.webp" alt="Older mockup of a whole map" loading="lazy">
-    <figcaption><b>Older drawing, not the target.</b> Tap to enlarge.</figcaption>
-    <div class="oldnote"><b>What changed since this drawing:</b><ul>
-      <li>It shows three tiny islands with one role each (suburb, centre, industry). Now every island has all zones (row 44) and its own special (row 138).</li>
-      <li>Downtown is a grid. Now the map is not a grid (row 37).</li>
-      <li>The water gaps are narrow, and there is no airport. Now the hub has the airport (row 91), and straits are 0.8 to 1.5 km.</li>
-      <li>Islands are now 5 to 7 km (hub) and 3.5 to 5 km (others).</li></ul>
-      <p class="small" style="margin:.4rem 0 0">No generator exists yet. New pictures come after the prototype.</p></div>
+  <figure>
+    <img src="img/map-whole.webp" alt="Example map with three islands, drawn from the recipe" loading="lazy">
+    <figcaption><b>One example, the right direction (row 149).</b> Three islands, drawn by hand from the rules below. It is not a fixed layout, and no generator exists yet. Roads are drawn about twice too wide so you can see them. Where the picture and a rule differ, the rule wins. Tap to enlarge.</figcaption>
   </figure>
+  <p class="small muted">The recipe stays as it is for now. The map is refined later in the map viewer (look around, generate again, compare several maps, adjust). That work starts only when the owner says so. <span data-d="85,149"></span></p>
 
   <h2>Island sizes</h2>
   <p>Size is the longer side of the island's bounding box. The hub is drawn first. The others fit in what is left. <span data-d="138"></span></p>
@@ -420,12 +415,10 @@
       <p class="small">Tests of the generator, not of one map: the same seed gives the same map on every device, and the time budget holds. Test in play: if an island gets under half its fair share of team time, its special or its distance is wrong.</p>
     </div></details>
 
-  <h2>More older pictures</h2>
+  <h2>More pictures</h2>
   <div class="gallery">
-    <figure class="oldpic"><img src="img/map-closeup.webp" alt="Older close-up mockup of part of a map" loading="lazy"><figcaption><b>Close-up.</b> Older drawing. It is not a generated map, because no generator exists yet.</figcaption>
-      <div class="oldnote"><b>Out of date:</b> small islands with one role each, a grid downtown, no walking alleys and no skeleton roads.</div></figure>
-    <figure class="oldpic"><img src="img/map-sheet.webp" alt="Older contact sheet of map mockups" loading="lazy"><figcaption><b>Map sheet.</b> Older drawing.</figcaption>
-      <div class="oldnote"><b>Out of date:</b> same as the whole-map picture: old island sizes, narrow water, no airport, every island with one role.</div></figure>
+    <figure><img src="img/map-closeup.webp" alt="Close-up of part of the example map" loading="lazy"><figcaption><b>Close-up</b> of the example map. Roads are drawn about twice too wide.</figcaption></figure>
+    <figure><img src="img/map-sheet.webp" alt="Sheet with the example map and details" loading="lazy"><figcaption><b>Map sheet.</b> The same example, with details.</figcaption></figure>
   </div>
 </main>
 <script>

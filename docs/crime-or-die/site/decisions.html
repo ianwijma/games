@@ -15,9 +15,9 @@
 <body data-page="decisions">
 <main>
   <h1>Decisions</h1>
-  <p class="lede">All 146 rows the owner confirmed. The log is append only: a changed decision gets a new row that names the row it changes.</p>
+  <p class="lede">All 151 rows the owner confirmed. The log is append only: a changed decision gets a new row that names the row it changes.</p>
   <p><span class="b b-game">GAME</span> is about this game. <span class="b b-core">CORE</span> is about the shared libraries. Only 2 rows are CORE: 17 (1 to 8 players) and 19 (city repair and saving at night). The topic tags and the "changed" marks are added on this site to help you read. The topic tags are not in the source.</p>
-  <div class="callout"><p><b>Rows 115 to 146</b> came from a review and change many earlier rules. Where an older row and a newer row disagree, <b>the newer row wins</b>. Use the "Changed later" filter to see which older rows are affected.</p></div>
+  <div class="callout"><p><b>Rows 115 to 151</b> came from a review and from the controls research. They change many earlier rules. Where an older row and a newer row disagree, <b>the newer row wins</b>. Use the "Changed later" filter to see which older rows are affected.</p></div>
 
   <div class="widget">
     <label for="q">Search words or a number</label>
@@ -35,7 +35,7 @@
       <button class="chip" type="button" data-ch="" aria-pressed="true">All rows</button>
       <button class="chip" type="button" data-ch="later" aria-pressed="false">Changed later</button>
       <button class="chip" type="button" data-ch="replaced" aria-pressed="false">Replaced, fully or in part</button>
-      <button class="chip" type="button" data-ch="new" aria-pressed="false">New: rows 115 to 146</button>
+      <button class="chip" type="button" data-ch="new" aria-pressed="false">New: rows 115 to 151</button>
     </div>
     <div class="chips"><button class="chip" type="button" id="reset">Clear all filters</button></div>
   </div>
@@ -55,8 +55,8 @@
     (out[r[0]] = out[r[0]] || []).push(r);
     (inn[r[2]] = inn[r[2]] || []).push(r);
   });
-  var VERB_OUT = { refines: "Refines", replaces: "Replaces", part: "Replaces part of", fills: "Fills in", quiet: "Changes (without naming it)" };
-  var VERB_IN = { refines: "Refined by", replaces: "Replaced by", part: "Partly replaced by", fills: "Filled in by", quiet: "Changed by" };
+  var VERB_OUT = { refines: "Refines", replaces: "Replaces", part: "Replaces part of", fills: "Fills in", settles: "Settles", quiet: "Changes (without naming it)" };
+  var VERB_IN = { refines: "Refined by", replaces: "Replaced by", part: "Partly replaced by", fills: "Filled in by", settles: "Settled by", quiet: "Changed by" };
   var QUIET_NOTE = " (the row did not name it)";
 
   function link(n) { return '<a href="#d' + n + '">' + n + "</a>"; }
@@ -82,11 +82,11 @@
     if (n >= 115) meta += '<span class="b b-game">New</span>';
 
     var rel = [];
-    ["replaces", "part", "refines", "fills", "quiet"].forEach(function (k) {
+    ["replaces", "part", "refines", "fills", "settles", "quiet"].forEach(function (k) {
       var ns = (out[n] || []).filter(function (r) { return r[1] === k; }).map(function (r) { return link(r[2]); });
       if (ns.length) rel.push(VERB_OUT[k] + " " + ns.join(", ") + (k === "quiet" ? QUIET_NOTE : ""));
     });
-    ["replaces", "part", "refines", "fills", "quiet"].forEach(function (k) {
+    ["replaces", "part", "refines", "fills", "settles", "quiet"].forEach(function (k) {
       var ns = (inn[n] || []).filter(function (r) { return r[1] === k; }).map(function (r) { return link(r[0]); });
       if (ns.length) rel.push(VERB_IN[k] + " " + ns.join(", "));
     });

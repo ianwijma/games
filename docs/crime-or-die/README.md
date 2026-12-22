@@ -310,7 +310,7 @@ The 8 weapons of v1 (row 65). Notes are proposed unless numbered.
 | ------------- | --------------------------------------------------------------------------------------------- |
 | Unlocks       | The shop unlocks a weapon for the run; ammo refills each morning (row 64), except rockets (row 103). |
 | Aim           | You aim yourself: an aim stick on a phone (row 147), the mouse on desktop (row 84). The auto-aim of row 13 stays as light help on a phone. (proposed) |
-| In a vehicle  | Shooting works the same as on foot, for everyone inside (row 146).                            |
+| In a vehicle  | Shooting works the same as on foot (row 146). Passengers shoot; the driver only in solo play (row 150). |
 | Friendly fire | On by default (row 48). Never hits teammates in the same vehicle (row 99).                    |
 | Pickups       | Health, armour, ammo, today-only weapons, and the odd cash crate (row 68).                    |
 

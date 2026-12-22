@@ -110,16 +110,27 @@
     </table></div></div></details>
 
   <h2>Phone controls: what the shooting study says</h2>
-  <p>Report 20 backs rows 142, 145 and 146. It teaches the basics of aiming on a phone and advises on Crime or Die. Controls only. Each claim is tagged verified, search summary or inference. It is advice, not a decision. <span data-d="142,145,146"></span></p>
+  <p>Report 20 backs rows 142 to 148. It teaches the basics of aiming on a phone and advises on Crime or Die. Controls only. Each claim is tagged verified, search summary or inference. <span data-d="142,145,146,147,148"></span></p>
+  <div class="callout o"><p><b>The owner chose scheme C, not the one the report recommends.</b> The report recommends <b>scheme A</b>, "tap or drag": tap and the game aims, drag and you aim. The owner chose <b>scheme C</b>, "button as aim stick": the shoot button is an aim stick, and pushing past the ring fires. Other ways come later as settings. <span data-d="147"></span></p>
+  <p>The report named handbrake against shooting on one thumb as a weak point. In the game, a solo driver has a separate small shoot button, and handbrake and shooting cannot be used at once. <span data-d="148,150,151"></span></p></div>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Scheme</th><th>Idea</th><th>Result</th></tr></thead>
+    <tbody>
+      <tr><td><b>A</b>: tap or drag</td><td>Tap = the game aims. Drag = you aim.</td><td>Recommended by the report. <span class="b b-later">Later, as a setting</span></td></tr>
+      <tr><td><b>B</b>: one button, game aims</td><td>Hold one button, fire at the nearest.</td><td><span class="b b-later">Later, as a setting</span></td></tr>
+      <tr><td><b>C</b>: button as aim stick</td><td>Push to aim, push past the ring to fire.</td><td><span class="b b-dec">Chosen for v1</span> (147)</td></tr>
+      <tr><td><b>D</b>: auto-fire helper</td><td>Shooting runs by itself. The button is free.</td><td><span class="b b-later">Later, as a setting</span></td></tr>
+    </tbody>
+  </table></div>
   <div class="cards">
     <div class="card"><h3>The game picks the target</h3><p>Nearly every phone shooter hides the hard part of aiming. The player moves and decides when to fire.</p></div>
     <div class="card o"><h3>Wrong target is the complaint</h3><p>GTA port reviews complain the lock picks the wrong person in a crowd, not that auto-aim exists.</p></div>
     <div class="card t"><h3>Tap and drag</h3><p>The best-liked pattern gives both: tap and the game aims, drag and you aim.</p></div>
     <div class="card"><h3>Thumbs hide the screen</h3><p>Keep aim drags short and buttons low.</p></div>
     <div class="card o"><h3>One changing button is normal</h3><p>The risk is the change happening at the wrong moment.</p></div>
-    <div class="card t"><h3>Drivers who shoot need a third input</h3><p>Handbrake and nitro are the new problem. This is open question 128.</p></div>
+    <div class="card t"><h3>Drivers who shoot need a third input</h3><p>Handbrake and nitro are the new problem. The design answers it: a co-op driver does not shoot, a solo driver has a small shoot button.</p><span data-d="148,150"></span></div>
   </div>
-  <p class="small muted">The report ends with four control schemes, a recommendation, a prototype test plan and open questions for the owner. It says what it could not open: some sites returned errors, and it found no developer talk to read in full.</p>
+  <p class="small muted">The report ends with the four schemes above, a recommendation, a prototype test plan and open questions for the owner. It says what it could not open: some sites returned errors, and it found no developer talk to read in full.</p>
 
   <h2>The research files</h2>
   <details class="fold"><summary><span class="sumtxt">20 report files in <code>research/</code></span></summary>
@@ -142,13 +153,13 @@
         <tr><td>20</td><td>Aiming and shooting on phones (controls)</td></tr>
       </tbody>
     </table></div>
-    <p class="small muted">The map study cites fan wikis and map sites, plus papers on procedural city generation (Parish and Muller 2001, Chen 2008, Lechner 2004, Galin 2010, Vanegas 2012, Boeing 2019) and the Red Blob Games map generators. The raw reports are in the repo, not on this site. The files are numbered 01 to 17 and 20, so 18 and 19 are missing, and the repo's research index does not list 20 yet.</p></div></details>
+    <p class="small muted">The map study cites fan wikis and map sites, plus papers on procedural city generation (Parish and Muller 2001, Chen 2008, Lechner 2004, Galin 2010, Vanegas 2012, Boeing 2019) and the Red Blob Games map generators. The raw reports are in the repo, not on this site. The files are numbered 01 to 17 and 20, so numbers 18 and 19 do not exist.</p></div></details>
 
   <h2>What the research says about next steps</h2>
   <div class="kv">
     <div><dt>Map</dt><dd>A map generator prototype with a simple explorer, started only when the owner says so. <span data-d="85"></span></dd></div>
     <div><dt>Quality</dt><dd>An automatic checklist scores every generated map. A failed island is redone with the next seed variant. See the <a href="map.html">Map page</a>.</dd></div>
-    <div><dt>Controls</dt><dd>The owner asked for deep research first. Questions 127 (aiming and shooting) and 128 (the main button in a car) wait for it. See <a href="coop.html#open">open points</a>.</dd></div>
+    <div><dt>Controls</dt><dd>Aiming and the driving buttons are decided (rows 147, 148, 150, 151). Small gaps are on the <a href="coop.html#open">Co-op page</a>.</dd></div>
   </div>
 </main>
 </body>

@@ -1,4 +1,4 @@
-/* The 146 owner-confirmed decisions, from docs/crime-or-die/decisions.md.
+/* The 151 owner-confirmed decisions, from docs/crime-or-die/decisions.md.
    [number, type (G = GAME, C = CORE), text]. Texts are lightly trimmed: the "(qNN)" question tags are dropped. */
 window.DECISIONS = [
 [1,"G","Working title is “Crime or Die”. It is a codename, not final."],
@@ -146,5 +146,10 @@ window.DECISIONS = [
 [143,"G","13 more small rules accepted: (1) taking a bag gives +1 heat only if the giver is at heat 2 or more; (2) police seeing a remembered car gives heat 1; (3) selling or wrecking the same car type again pays the team less, and recovers a little every night; (4) chop shops also take cars that are not wanted today, at a low price; (5) bought bikes and boats can be repaired like cars; (6) wrecking pays less than the current table, so two wrecked cars never beat one stolen car; (7) the crew job pays everyone who helped the same share; (8) income upgrades count for the whole team; (9) islands other than the hub keep 4 to 6 banking spots at their new size; (10) a new game defaults to 1 island; (11) wanted cars and jobs can be on other islands, with at least one wanted car per island a day; (12) alleys fit walkers and bikes, not cars; (13) the game saves at day end and again when everyone is Ready."],
 [144,"G","The compact HUD is accepted as drawn: one cash display, blue armour over red health in one bar, a phone-shaped clock, siren lights for heat."],
 [145,"G","Driving on a phone: the left stick sets the direction, and the further you push it, the faster you go. There is no Gas button. Replaces “gas while driving” in row 142. The wheel is accepted as drawn (weapons, exit, horn). What the main button does in a car (the handbrake is an idea) is decided after the shooting research."],
-[146,"G","Shooting works the same on foot and in a car, for the driver too. How it works is decided after research into mobile shooting controls. Refines row 67."]
+[146,"G","Shooting works the same on foot and in a car, for the driver too. How it works is decided after research into mobile shooting controls. Refines row 67."],
+[147,"G","How you aim on a phone is a setting. The first version ships one way: the shoot button is an aim stick, and pushing past the ring fires (option C). Other ways, such as tap or drag, game aims, and guns that fire by themselves, come later as settings. Settles row 146."],
+[148,"G","The main button is the handbrake for the driver, and shoot for everyone else, passengers included. The driver shoots with a smaller shoot button beside it that aims the same way. Nitro is a swipe right on the wheel while driving (option B as drawn). Settles row 145."],
+[149,"G","The new map example (mockups/map-whole.webp) is the right direction, and the map recipe stays as it is for now. The map is refined later in the map viewer from row 85: look around, generate again, compare several maps, adjust. That work still starts only when the owner says so."],
+[150,"G","In co-op the driver cannot shoot; passengers do. Only in solo play can the driver shoot, with the smaller shoot button of row 148. Replaces “for the driver too” in row 146 and refines row 148."],
+[151,"G","Driving on a phone: horn is swipe down on the wheel; from standstill, pull the stick back to reverse; a driver gets out to hand over the bag. In solo play, handbrake and shooting cannot be used at the same time."]
 ];
