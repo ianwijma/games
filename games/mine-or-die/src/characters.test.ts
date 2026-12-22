@@ -5,28 +5,26 @@
  * Pure rules on the rig, with every event applied to a second copy (a guest's page), and the
  * let-in through the whole runtime (`createRealtimeTable`).
  */
-import { createRandom, type PlayerId } from "@games/game";
+import type { PlayerId } from "@games/game";
 import { createRealtimeTable, type RealtimeTable } from "@games/realtime/testing";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { charactersIn, freeCharacters, joinOptions, shelve, suggestFor } from "./characters";
 import { game } from "./game";
-import { bound, setWorldLimit, worldFull } from "./limit";
 import { parseAction } from "./parse";
+import { pictureOf } from "./picture";
 import { admitReason, joinPlayer, leavePlayer } from "./seats";
 import { applyEventTo } from "./sync";
 import { createRig } from "./testing";
 import { tools } from "./tools/host";
 import { TUNING } from "./tuning";
-import type { Action, Config, Controls, Event, Snapshot, State } from "./types";
+import type { Action, Config, Controls, Event, Head, Snapshot } from "./types";
 
-type Table = RealtimeTable<State, Controls, Action, Config, Snapshot, Event>;
+type Table = RealtimeTable<Head, Controls, Action, Config, Snapshot, Event>;
 
 function must<T>(v: T | undefined | null): T {
   if (v === undefined || v === null) throw new Error("missing");
   return v;
 }
-
-afterEach(() => setWorldLimit(null));
 
 const DEVICE_A = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
 const DEVICE_B = "11111111-2222-4333-8444-555555555555";
@@ -34,30 +32,23 @@ const DEVICE_B = "11111111-2222-4333-8444-555555555555";
 /** A rig and a guest's copy that takes every event the host emits. */
 function pair(players = 2) {
   const rig = createRig(players);
-  const guest: State = JSON.parse(JSON.stringify(rig.state));
+  const guest: Head = JSON.parse(JSON.stringify(rig.head));
   let seen = 0;
   const sync = () => {
     for (const e of rig.events.slice(seen)) applyEventTo(guest, e);
     seen = rig.events.length;
   };
-  const ctx = () => ({
-    tick: rig.tick,
-    random: createRandom(rig.tick + 1),
-    seats: rig.state.seats,
-    emit: (e: Event) => rig.events.push(e),
-    owner: rig.owner,
-    keep: () => {},
-  });
+  const ctx = () => rig.ctx();
   /** Someone joins (the owner's pick first, when given). */
   const join = (id: string, name: string, pick?: { c: string | null; device: string }) => {
     if (pick) {
       rig.act(0, { type: "pick", player: id, character: pick.c, device: pick.device });
     }
-    joinPlayer(rig.state, { id, name }, ctx());
+    joinPlayer(rig.head, rig.world, { id, name }, ctx());
     sync();
   };
   const leave = (id: string) => {
-    leavePlayer(rig.state, id, ctx());
+    leavePlayer(rig.head, rig.world, id, ctx());
     sync();
   };
   const act = (seat: number, action: Action) => {
@@ -69,7 +60,7 @@ function pair(players = 2) {
 }
 
 /** What the host and a guest must agree on after every step. */
-const people = (s: State) => ({
+const people = (s: Head) => ({
   seats: s.seats,
   players: s.players,
   plays: s.plays,
@@ -94,7 +85,7 @@ describe("the new character is the default (d162, d227)", () => {
     expect(plays).toEqual({ c: "c3", name: "Dana", device: "" });
     expect(rig.state.players.p2?.inv.every((s) => s === null)).toBe(true);
     expect(rig.state.nextChar).toBe(4);
-    expect(people(guest)).toEqual(people(rig.state));
+    expect(people(guest)).toEqual(people(rig.head));
   });
 
   it("with no free character the prompt has no choice (plain Let in)", () => {
@@ -102,7 +93,6 @@ describe("the new character is the default (d162, d227)", () => {
     const options = joinOptions(rig.state, "p2", DEVICE_A);
     expect(options.choice).toBe(false);
     expect(options.free).toEqual([]);
-    expect(options.canCreate).toBe(true);
   });
 });
 
@@ -126,7 +116,7 @@ describe("a player who leaves keeps the character (d36)", () => {
       lastDevice: DEVICE_B,
     });
     expect(rig.state.characters.c3?.inv[0]).toEqual({ item: "gear", n: 7 });
-    expect(people(guest)).toEqual(people(rig.state));
+    expect(people(guest)).toEqual(people(rig.head));
   });
 
   it("its items are out of reach: nobody can act as it, and a build over it is refused", () => {
@@ -156,7 +146,7 @@ describe("a player who leaves keeps the character (d36)", () => {
     rig.act(1, { type: "craft", recipe: "plank", n: 2 });
     const before = must(rig.state.players.p1);
     expect(before.craft[0]?.held).toEqual([2]);
-    const ch = must(shelve(rig.state, "p1"));
+    const ch = must(shelve(rig.head, rig.world, "p1"));
     const wood = ch.inv.filter((s) => s?.item === "wood").reduce((n, s) => n + (s?.n ?? 0), 0);
     expect(wood).toBe(6);
   });
@@ -216,7 +206,7 @@ describe("the owner's pick is the let-in (d123, d140, d227)", () => {
     expect(rig.state.players.p3).toMatchObject({ x: ch.x, y: ch.y });
     expect(rig.state.players.p3?.inv[0]).toEqual({ item: "gear", n: 1 });
     expect(rig.state.picks.p3).toBeUndefined();
-    expect(people(guest)).toEqual(people(rig.state));
+    expect(people(guest)).toEqual(people(rig.head));
   });
 
   it("pick another unassigned character, or a new one", () => {
@@ -261,7 +251,7 @@ describe("the owner's pick is the let-in (d123, d140, d227)", () => {
     expect(() => act(0, { type: "assign", player: "p1", character: "c3" })).toThrow(/taken/i);
     // Defence in depth: if the character is gone anyway, the let-in waits for a new pick.
     delete rig.state.characters.c3;
-    expect(admitReason(rig.state, { id: "p3", name: "Dana" })).toMatch(/taken/i);
+    expect(admitReason(rig.head, { id: "p3", name: "Dana" })).toMatch(/taken/i);
   });
 
   it("parseAction checks the shape and the device", () => {
@@ -299,14 +289,14 @@ describe("reassign (d123): the owner moves a seat to another character", () => {
     const down = must(rig.state.characters.c2);
     expect(down.inv[3]).toEqual({ item: "plank", n: 9 });
     expect(rig.state.characters.c3).toBeUndefined();
-    expect(people(guest)).toEqual(people(rig.state));
+    expect(people(guest)).toEqual(people(rig.head));
     // Back again, and to a new character.
     act(0, { type: "assign", player: "p1", character: "c2" });
     expect(rig.state.players.p1?.inv[3]).toEqual({ item: "plank", n: 9 });
     act(0, { type: "assign", player: "p1", character: null });
     expect(rig.state.plays.p1?.c).toBe("c4");
     expect(rig.state.characters.c2).toBeDefined();
-    expect(people(guest)).toEqual(people(rig.state));
+    expect(people(guest)).toEqual(people(rig.head));
   });
 
   it("is owner-only, needs a seated player and a free character; the same one is a no-op", () => {
@@ -321,57 +311,13 @@ describe("reassign (d123): the owner moves a seat to another character", () => {
     expect(JSON.stringify(rig.state)).toBe(before);
   });
 
-  it("a new character that does not fit the world is refused", () => {
+  it("there is no limit on new characters: the world takes every one (d143 is gone)", () => {
     const { rig, act } = pair();
-    setWorldLimit(bound(rig.state, rig.state.seats));
-    expect(() => act(0, { type: "assign", player: "p1", character: null })).toThrow(
-      "The world is full for this version.",
-    );
-  });
-});
-
-describe("characters count in the bound at full width (d143)", () => {
-  it("an unassigned character grows `bound`, a played one is not counted twice", () => {
-    const { rig, join, leave } = pair();
-    const base = bound(rig.state, rig.state.seats);
-    join("p2", "Dana");
-    const seated = bound(rig.state, rig.state.seats);
-    leave("p2");
-    const shelved = bound(rig.state, rig.state.seats);
-    expect(seated).toBeGreaterThan(base);
-    // The character at a full record is narrower than a full player record, but it is there.
-    expect(shelved).toBeGreaterThan(base);
-    expect(shelved).toBeLessThan(seated);
-  });
-
-  it("worldFull reads a change in characters through its last argument", () => {
-    const rig = createRig(2);
-    const base = bound(rig.state, rig.state.seats);
-    setWorldLimit(base);
-    expect(worldFull(rig.state, rig.state.seats, [], 0)).toBe(false);
-    expect(worldFull(rig.state, rig.state.seats, [], 1)).toBe(true);
-  });
-
-  it("every pick reserves a seat; a new character reserves its record as well", () => {
-    const { rig, join, leave } = pair();
-    join("p2", "Dana");
-    leave("p2");
-    const seats = [...rig.state.seats, "p3"];
-    // Limit that takes the seat and the existing character moving in, but not a new character.
-    setWorldLimit(bound(rig.state, seats, [], 0, -1));
-    expect(admitReason(rig.state, { id: "p3", name: "Eli" })).toBe(
-      "The world is full for this version.",
-    );
-    rig.state.picks.p3 = { c: "c3", device: "" };
-    expect(admitReason(rig.state, { id: "p3", name: "Eli" })).toBeNull();
-    // The prompt reads the same check ahead.
-    delete rig.state.picks.p3;
-    const options = joinOptions(rig.state, "p3", "");
-    expect(options.canPick).toBe(true);
-    expect(options.canCreate).toBe(false);
-    // Not even the seat fits: no pick is possible.
-    setWorldLimit(bound(rig.state, rig.state.seats));
-    expect(joinOptions(rig.state, "p3", "").canPick).toBe(false);
+    for (let i = 0; i < 30; i++) {
+      act(0, { type: "assign", player: "p1", character: null });
+    }
+    expect(Object.keys(rig.head.characters).length).toBe(30);
+    expect(admitReason(rig.head, { id: "p3", name: "Eli" })).toBeNull();
   });
 });
 
@@ -396,7 +342,7 @@ describe("the world waits on its slip until the owner goes on (2B)", () => {
 
   it("a guest's copy follows the wait event", () => {
     const rig = createRig(2);
-    const guest: State = JSON.parse(JSON.stringify(rig.state));
+    const guest: Head = JSON.parse(JSON.stringify(rig.head));
     guest.waiting = true;
     rig.state.waiting = true;
     for (const e of rig.act(0, { type: "goOn" })) applyEventTo(guest, e);
@@ -442,7 +388,7 @@ describe("through the runtime (createRealtimeTable)", () => {
       expect(round.game.characters[freed.id]).toBeUndefined();
       expect(round.game.picks[id]).toBeUndefined();
     }
-    expect(charactersIn(hostRound(t).game).map((c) => c.seat)).toContain(id);
+    expect(charactersIn(pictureOf(hostRound(t).game)).map((c) => c.seat)).toContain(id);
   });
 
   it("the plain Let in (no pick) seats a new character", async () => {
@@ -455,21 +401,5 @@ describe("through the runtime (createRealtimeTable)", () => {
     await t.advance(500);
     expect(hostRound(t).game.plays[id]).toMatchObject({ c: "c3", name: "Dana" });
     expect(must(t.game(j)).game.plays[id]?.c).toBe("c3");
-  });
-
-  it("a new character that does not fit keeps the joiner pending with the full message", async () => {
-    const t = await newTable(2);
-    await t.advance(500);
-    const j = await t.addPlayer("Dana");
-    await t.advance(300);
-    const id = idOf(t, j);
-    const head = hostRound(t);
-    setWorldLimit(bound(head.game, [...head.seats, id], [], 0) - 1);
-    expect(t.sessions[0]?.letIn(id)).toBe(true);
-    await t.advance(500);
-    expect(hostRound(t).game.seats).not.toContain(id);
-    expect(t.sessions[0]?.getSnapshot().view?.joiners?.[0]?.why).toBe(
-      "The world is full for this version.",
-    );
   });
 });

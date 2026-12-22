@@ -27,6 +27,7 @@ export {
   isRealtimeModule,
   type LobbyHooks,
   type RealtimeGameModule,
+  type SeatColours,
   type SettingsComponent,
   type TestToolsOption,
 } from "./types";

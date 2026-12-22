@@ -52,6 +52,23 @@ function record<K extends keyof RoomEvents>(c: RoomClient, event: K) {
   return seen;
 }
 
+describe("RoomClient errors", () => {
+  it("passes the seq of a refused commit through to the `error` event, and only then", async () => {
+    const { flush, client } = setup();
+    const a = client();
+    const created = a.c.create({ name: "Ann" });
+    await flush();
+    await created;
+    const errors = record(a.c, "error");
+    a.c.commit(5, { n: 1 }, []);
+    await flush();
+    expect(errors).toEqual([]);
+    a.c.commit(3, { n: 2 }, []); // seq must increase: refused, and the relay names it
+    await flush();
+    expect(errors).toEqual([{ code: "bad-message", message: "seq must increase", seq: 3 }]);
+  });
+});
+
 describe("RoomClient", () => {
   it("creates, joins and tracks room info immutably", async () => {
     const { flush, client } = setup();

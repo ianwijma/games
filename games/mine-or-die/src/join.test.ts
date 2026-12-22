@@ -6,32 +6,28 @@
 import { createRandom } from "@games/game";
 import type { RoundState } from "@games/realtime";
 import { createRealtimeTable, type RealtimeTable } from "@games/realtime/testing";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
+import { TICKS_PER_MINUTE } from "./day";
 import { game } from "./game";
 import { pitCentre } from "./gen";
-import { countItem } from "./inventory";
-import { bound, setWorldLimit } from "./limit";
 import { normaliseConfig, parseAction } from "./parse";
-import { admitReason } from "./seats";
+import { admitReason, joinPlayer } from "./seats";
 import { applyEventTo, snapshotOf } from "./sync";
 import { createRig } from "./testing";
 import { tools } from "./tools/host";
 import { TUNING } from "./tuning";
-import type { Action, Config, Controls, Event, Snapshot, State } from "./types";
+import type { Action, Config, Controls, Event, Head, Snapshot } from "./types";
 
-type Table = RealtimeTable<State, Controls, Action, Config, Snapshot, Event>;
-type Round = RoundState<State>;
+type Table = RealtimeTable<Head, Controls, Action, Config, Snapshot, Event>;
+type Round = RoundState<Head>;
 
 const C = pitCentre(128);
 const SEED = 21;
-const FULL = "The world is full for this version.";
 
 function must<T>(v: T | undefined | null): T {
   if (v === undefined || v === null) throw new Error("missing");
   return v;
 }
-
-afterEach(() => setWorldLimit(null));
 
 async function newTable(players: number, config: Config = {}): Promise<Table> {
   const t = (await createRealtimeTable(game, { players, tools })) as Table;
@@ -66,8 +62,8 @@ describe("the settings (d130)", () => {
     const rig = createRig(2, { config: { ownerWait: 5 } });
     expect(rig.state.ownerWait).toBe(5);
     // In a round the round's value wins over the lobby's.
-    expect(game.ownerWaitMs?.({ ownerWait: 1 }, rig.state)).toBe(300_000);
-    expect(game.approveJoiners?.({}, rig.state)).toBe(true);
+    expect(game.ownerWaitMs?.({ ownerWait: 1 }, rig.head)).toBe(300_000);
+    expect(game.approveJoiners?.({}, rig.head)).toBe(true);
     expect(createRig(1).state).toMatchObject({ ownerWait: 2 });
   });
 
@@ -78,6 +74,15 @@ describe("the settings (d130)", () => {
     expect(normaliseConfig({ ownerWait: 3 }).ownerWait).toBeUndefined();
     expect(normaliseConfig({ ownerWait: "5" }).ownerWait).toBeUndefined();
     expect(normaliseConfig({ approveJoiners: true })).not.toHaveProperty("approveJoiners");
+  });
+
+  it("the lobby's picks cover every seat of a full room, not four", () => {
+    const picks = Object.fromEntries(
+      Array.from({ length: TUNING.maxSeats }, (_, i) => [`p${i}`, { c: `c${i + 1}`, device: "" }]),
+    );
+    const out = normaliseConfig({ picks }).picks ?? {};
+    expect(Object.keys(out)).toHaveLength(TUNING.maxSeats);
+    expect(TUNING.picksMax).toBeGreaterThanOrEqual(TUNING.maxSeats - 1);
   });
 
   it("settings action: owner only, a known wait only, in a day and in the shift", () => {
@@ -92,11 +97,11 @@ describe("the settings (d130)", () => {
     expect(rig.state).toMatchObject({ ownerWait: 5 });
     expect(events).toEqual([{ t: "joinset", ownerWait: 5 }]);
     // A guest's copy takes it from the event.
-    const copy = createRig(2).state;
+    const copy = createRig(2).head;
     applyEventTo(copy, must(events[0]));
     expect(copy).toMatchObject({ ownerWait: 5 });
     // The hooks follow.
-    expect(game.ownerWaitMs?.({}, rig.state)).toBe(300_000);
+    expect(game.ownerWaitMs?.({}, rig.head)).toBe(300_000);
     // Also in the shift; not once the run is over.
     rig.state.phase = "shift";
     rig.act(0, { type: "setJoinSettings", ownerWait: 1 });
@@ -163,7 +168,6 @@ describe("playerJoined and playerGone", () => {
     expect(head.game.seats).toEqual(head.seats);
     expect(snapshotOf(head.game).p).toHaveLength(3);
     const me = must(head.game.players[id]);
-    expect(me.inv.every((s) => s === null)).toBe(true);
     expect(me.job).toBeNull();
     expect(Math.abs(me.x - C)).toBeLessThanOrEqual(4);
     expect(Math.abs(me.y - C)).toBeLessThanOrEqual(4);
@@ -192,7 +196,7 @@ describe("playerJoined and playerGone", () => {
     expect(new Set(spots).size).toBe(3);
   });
 
-  it("a departed player's figure leaves the map and the character stays, counted in the bound", async () => {
+  it("a departed player's figure leaves the map and the character stays, unassigned", async () => {
     const t = await newTable(3);
     await t.advance(500);
     const gone = idOf(t, 2);
@@ -205,13 +209,9 @@ describe("playerJoined and playerGone", () => {
     // The character is kept, unassigned and out of reach (2B, d36).
     expect(head.game.players[gone]).toBeUndefined();
     const record = must(Object.values(head.game.characters)[0]);
-    expect(record.inv).toHaveLength(TUNING.inventorySlots);
+    expect(record).not.toHaveProperty("inv"); // its items are the world's
     expect(head.game.names[gone]).toBeDefined();
     expect(await t.act(1, { type: "work", x: 0, y: 0 })).toMatchObject({ outcome: "refused" });
-    // Kept characters count in `bound`: dropping the character would shrink it.
-    const without: State = JSON.parse(JSON.stringify(head.game));
-    without.characters = {};
-    expect(bound(head.game, head.seats)).toBeGreaterThan(bound(without, head.seats));
     // Guests' copies lost the figure too.
     expect(must(t.game(1)).game.seats).toEqual(head.seats);
   });
@@ -220,13 +220,14 @@ describe("playerJoined and playerGone", () => {
     const rig = createRig(2);
     rig.state.votes = [must(rig.ids[1])];
     const events: Event[] = [];
-    game.playerGone(rig.state, rig.scratch, must(rig.ids[1]), {
+    game.playerGone(rig.head, rig.scratch, must(rig.ids[1]), {
       tick: 1,
       random: createRandom(1),
       seats: rig.ids,
       emit: (e) => events.push(e),
       owner: rig.owner,
       keep: () => {},
+      world: rig.world,
     });
     expect(rig.state.seats).toEqual([rig.ids[0]]);
     expect(rig.state.votes).toEqual([]);
@@ -236,42 +237,36 @@ describe("playerJoined and playerGone", () => {
     ]);
   });
 
-  it("late joiner's day samples: `from` is the minute they joined", async () => {
-    const t = await newTable(2, { dayMinutes: 10 });
-    await t.advance(3 * 60_000 + 20_000);
-    const j = await join(t);
-    await letIn(t, j);
-    await t.advance(130_000);
-    const id = idOf(t, j);
-    for (const [name, round] of [
-      ["host", hostRound(t)],
-      ["joiner", must(t.game(j))],
-      ["guest", must(t.game(1))],
-    ] as const) {
-      const s = round.game.samples;
-      expect(s.minute, name).toBe(5);
-      const row = must(s.players[id]);
-      expect(row.from, name).toBe(3);
-      expect(row.act, name).toHaveLength(s.minute - row.from);
-    }
+  it("late joiner's day samples: `from` is the minute they joined", () => {
+    const rig = createRig(2, { config: { dayMinutes: 10 } });
+    rig.run(3 * TICKS_PER_MINUTE + 20);
+    joinPlayer(rig.head, rig.world, { id: "late", name: "Late" }, rig.ctx());
+    rig.ids.push("late"); // the rig's inputs follow the seats
+    rig.connected.push(true);
+    rig.run(2 * TICKS_PER_MINUTE);
+    const s = rig.world.samples;
+    expect(s.minute).toBe(5);
+    const row = must(s.players.late);
+    expect(row.from).toBe(3);
+    expect(row.act).toHaveLength(s.minute - row.from);
     // The first two players have a row from minute 0.
-    expect(must(hostRound(t).game.samples.players[idOf(t, 0)]).from).toBe(0);
+    expect(must(s.players[must(rig.ids[0])]).from).toBe(0);
   });
 });
 
 describe("admit (d143, d227)", () => {
   it("passes in a running day", () => {
     const rig = createRig(2);
-    expect(admitReason(rig.state, { id: "late", name: "Late" })).toBeNull();
-    expect(game.admit?.(rig.state, { id: "late", name: "Late" })).toBeNull();
+    expect(admitReason(rig.head, { id: "late", name: "Late" })).toBeNull();
+    expect(game.admit?.(rig.head, { id: "late", name: "Late" })).toBeNull();
   });
 
   it("refuses in phase over, passes in the shift", () => {
     const rig = createRig(2);
     rig.state.phase = "shift";
-    expect(admitReason(rig.state, { id: "late", name: "Late" })).toBeNull();
+    expect(admitReason(rig.head, { id: "late", name: "Late" })).toBeNull();
     rig.state.phase = "over";
-    expect(admitReason(rig.state, { id: "late", name: "Late" })).toBe("This run is over.");
+    expect(admitReason(rig.head, { id: "late", name: "Late" })).toBe("This run is over.");
   });
 
   it("let in between days: a tap during the shift admits and spawns at the pit", async () => {
@@ -289,7 +284,6 @@ describe("admit (d143, d227)", () => {
     expect(head.seats).toContain(idOf(t, j));
     const me = must(head.game.players[idOf(t, j)]);
     expect(Math.abs(me.x - C)).toBeLessThanOrEqual(4);
-    expect(me.inv.every((s) => s === null)).toBe(true);
     expect(owner(t).joiners()).toEqual([]);
 
     // They are in the next day: the owner continues and the new player acts.
@@ -297,7 +291,7 @@ describe("admit (d143, d227)", () => {
     await t.advance(500);
     const next = hostRound(t).game;
     expect(next.phase).toBe("day");
-    expect(next.samples.cur[idOf(t, j)]).toBeDefined();
+    expect(next.seats).toContain(idOf(t, j));
     // Seated: a craft with nothing to craft from is refused for its items, not for the seat.
     expect(await t.act(j, { type: "craft", recipe: "plank", n: 1 })).toEqual({
       outcome: "refused",
@@ -307,7 +301,9 @@ describe("admit (d143, d227)", () => {
 
   it("a let-in after the run is over is refused and the joiner stays pending", async () => {
     const t = await newTable(2, { dayMinutes: 10 });
-    await t.advance(10 * 60_000 + 2000);
+    // The day's end by the test tool, not ten minutes of ticks with an area encode in each.
+    expect((await t.tool(0, "dayEnd")).outcome).toBe("accepted");
+    await t.advance(300);
     expect(hostRound(t).game.phase).toBe("over");
     const j = await join(t);
     expect(owner(t).letIn(idOf(t, j))).toBe(true);
@@ -319,43 +315,12 @@ describe("admit (d143, d227)", () => {
     expect(t.sessions[j]?.getSnapshot().view?.pending).toEqual({ why: "This run is over." });
   });
 
-  it("at the limit a let-in is refused; after a building is removed it passes", async () => {
-    const t = await newTable(2);
-    await t.advance(500);
-    expect((await t.tool(0, "give", { item: "belt", amount: 1 })).outcome).toBe("accepted");
-    await t.advance(100);
-    const place: Action = { type: "place", slot: 0, item: "belt", x: C - 4, y: C, rot: 0 };
-    expect((await t.act(0, place)).outcome).toBe("accepted");
-    await t.advance(300);
-    const j = await join(t);
-    const head = hostRound(t);
-    // One byte short for a third seat.
-    const need = bound(head.game, [...head.seats, idOf(t, j)]);
-    setWorldLimit(need - 1);
-    expect(owner(t).letIn(idOf(t, j))).toBe(true);
-    await t.advance(500);
-    expect(hostRound(t).seats).toHaveLength(2);
-    expect(owner(t).joiners()).toEqual([{ id: idOf(t, j), name: "Dana", why: FULL }]);
-    expect(t.sessions[j]?.getSnapshot().view?.pending).toEqual({ why: FULL });
-    expect(t.sessions[j]?.getSnapshot().view?.game).toBeNull(); // no game data
-
-    // The belt goes: the next tap passes.
-    expect((await t.act(0, { type: "remove", x: C - 4, y: C })).outcome).toBe("accepted");
-    await t.advance(200);
-    await letIn(t, j);
-    expect(hostRound(t).seats).toHaveLength(3);
-    expect(countItem(must(hostRound(t).game.players[idOf(t, 0)]).inv, "belt")).toBe(1);
-  });
-
-  it("a let-in and a place for the last bytes on one tick: the let-in passes, the place is refused", async () => {
+  it("a let-in and a place on one tick both pass: there is no size limit (2C)", async () => {
     const t = await newTable(2);
     await t.advance(500);
     expect((await t.tool(0, "give", { item: "belt", amount: 1 })).outcome).toBe("accepted");
     await t.advance(100);
     const j = await join(t);
-    const head = hostRound(t);
-    // Room for the seat, not for the seat and a belt.
-    setWorldLimit(bound(head.game, [...head.seats, idOf(t, j)]));
 
     const handle = t.sessions[0]?.attach();
     expect(owner(t).letIn(idOf(t, j))).toBe(true);
@@ -368,9 +333,8 @@ describe("admit (d143, d227)", () => {
       rot: 0,
     });
     await t.advance(500);
-    // Admissions run before the tick's actions: the seat took the last bytes.
     expect(hostRound(t).seats).toContain(idOf(t, j));
-    expect(await answer).toEqual({ outcome: "refused", message: FULL });
+    expect(await answer).toEqual({ outcome: "accepted" });
     handle?.detach();
   });
 });

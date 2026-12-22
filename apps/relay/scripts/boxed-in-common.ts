@@ -270,12 +270,14 @@ export async function startRelayChild(options: {
   port: number;
   stateFile: string;
   snapshotMs: number;
+  /** The `ALLOWED_GAMES` of the relay. Default "boxed-in". */
+  allowedGames?: string;
 }): Promise<RelayChild> {
   const env = {
     ...process.env,
     PORT: String(options.port),
     HOST: "127.0.0.1",
-    ALLOWED_GAMES: "boxed-in",
+    ALLOWED_GAMES: options.allowedGames ?? "boxed-in",
     MAX_CONN_PER_IP: "256",
     STATE_FILE: options.stateFile,
     SNAPSHOT_INTERVAL_MS: String(options.snapshotMs),

@@ -1,17 +1,11 @@
 /** The arm (spec 1C, "Arm and inventory intake", d207 to d209): what it takes, what it puts, its swing. */
-import { afterEach, describe, expect, it } from "vitest";
-import { PICTURE_REFRESH_TICKS } from "./factory";
+import { describe, expect, it } from "vitest";
 import { pitCentre } from "./gen";
 import type { ItemId, Slot } from "./items";
 import { DIRS } from "./kinds";
-import { type Add, bound, setWorldLimit, utf8Length } from "./limit";
-import { applyEventTo, predictFrom, snapshotOf, withoutHostTruth } from "./sync";
 import { createRig, type Rig } from "./testing";
 import { TUNING } from "./tuning";
-import type { Event, Rot } from "./types";
-import { isBlocked, locate } from "./world";
-
-afterEach(() => setWorldLimit(null));
+import type { Rot } from "./types";
 
 const C = pitCentre(128);
 const X0 = C + 4;
@@ -24,19 +18,6 @@ function must<T>(v: T | undefined | null): T {
 }
 
 const stack = (item: ItemId, n: number = TUNING.stackSize): Slot => ({ item, n });
-const sizeOf = (rig: Rig): number =>
-  utf8Length(
-    JSON.stringify({
-      f: 1,
-      round: 1,
-      tick: rig.tick,
-      rng: -2147483648,
-      seats: rig.ids,
-      game: rig.state,
-      batch: 1,
-      acts: Object.fromEntries(rig.ids.map((id) => [id, { n: 1, ok: true }])),
-    }),
-  );
 const d = (r: number): readonly [number, number] =>
   DIRS[((r % 4) + 4) % 4] as readonly [number, number];
 const chestItems = (rig: Rig, x: number, y: number): [ItemId, number][] =>
@@ -191,55 +172,15 @@ describe("arm: what it moves", () => {
   });
 });
 
-describe("arm: pictures and the swing clock", () => {
-  const armEvents = (events: Event[]) => events.filter((e) => e.t === "arm");
-
-  it("says every phase change with its tick, and the item", () => {
+describe("arm: the swing clock", () => {
+  it("no event carries an arm's picture: it reaches a seat only in its area (2C)", () => {
     const rig = createRig(1);
-    const { A, back, front } = armAt(rig);
+    const { back, front } = armAt(rig);
     rig.put("chest", back.x, back.y, 0);
     rig.put("chest", front.x, front.y, 0);
     must(rig.chestAt(back.x, back.y))[0] = stack("coal", 1);
-    const at = locate(A.x, A.y);
     const events = rig.run(2 * SWING + 1);
-    expect(armEvents(events)).toEqual([
-      { t: "arm", k: at.key, i: at.index, p: 1, at: 1, item: "coal" },
-      { t: "arm", k: at.key, i: at.index, p: 3, at: SWING + 1 },
-      { t: "arm", k: at.key, i: at.index, p: 0, at: 2 * SWING + 1 },
-    ]);
-  });
-
-  it("says an idle arm again now and then, so a reloaded page catches up", () => {
-    const rig = createRig(1);
-    armAt(rig);
-    const events = rig.run(PICTURE_REFRESH_TICKS + 2);
-    expect(armEvents(events).length).toBeGreaterThanOrEqual(1);
-    expect(armEvents(events)[0]).toMatchObject({ p: 0 });
-  });
-
-  it("at a rate above 1 a picture's tick is in host ticks, so the page's clock matches the host's", () => {
-    const rig = createRig(1);
-    const { A, back, front } = armAt(rig);
-    rig.put("chest", back.x, back.y, 0);
-    rig.put("chest", front.x, front.y, 0);
-    must(rig.chestAt(back.x, back.y))[0] = stack("coal", 5);
-    rig.state.rate = 3;
-    const events = rig.run(1); // the grab is the first of the three game ticks
-    const grab = armEvents(events).at(-1);
-    expect(grab).toMatchObject({ p: 1, item: "coal" });
-    expect(grab && "at" in grab ? grab.at : NaN).toBeCloseTo(1 / 3, 9);
-    // One host tick later the page counts (now - at) * rate game ticks: the arm's own count.
-    rig.run(1);
-    const at = (grab && "at" in grab ? grab.at : 0) as number;
-    expect((rig.tick - at) * 3).toBeCloseTo(must(rig.armAt(A.x, A.y)).t, 9);
-  });
-
-  it("a refresh is sent once a host tick, not once for every repeat of a high rate", () => {
-    const rig = createRig(1);
-    armAt(rig);
-    rig.state.rate = 10;
-    const events = rig.run(PICTURE_REFRESH_TICKS + 1);
-    expect(armEvents(events)).toHaveLength(1);
+    expect(events.map((e) => e.t)).toEqual([]);
   });
 
   it("at rate 10 it moves ten times as fast", () => {
@@ -324,25 +265,15 @@ describe("arm: owning", () => {
 });
 
 describe("arm: it blocks walking, and is not put on someone", () => {
-  it("a player cannot walk through it, and `predict` matches the host", () => {
+  // `predict` against the arm waits for the area cache (the next step of 2C): the head holds no building.
+  it("a player cannot walk through it", () => {
     const rig = createRig(1);
     rig.put("arm", X0 + 1, Y, 0);
     rig.place(0, X0 + 0.5, Y + 0.5);
-    const snap = snapshotOf(rig.state);
-    const start = structuredClone(rig.state);
     const go = { x: 1, y: 0 };
     for (let i = 0; i < 20; i++) rig.step([go]);
-    const p = must(rig.state.players.p0);
+    const p = must(rig.head.players.p0);
     expect(p.x).toBeLessThan(X0 + 1 - TUNING.playerHalf + 0.01);
-    const predicted = must(
-      predictFrom(
-        snap,
-        0,
-        Array.from({ length: 20 }, () => go),
-        start,
-      ),
-    );
-    expect(predicted).toEqual({ x: p.x, y: p.y });
   });
 
   it("placing one where a player or a bot stands is refused", () => {
@@ -354,13 +285,12 @@ describe("arm: it blocks walking, and is not put on someone", () => {
       "Someone is standing there.",
     );
     rig.place(1, X0 + 8.5, Y + 8.5);
-    rig.state.bots = {
+    rig.head.bots = {
       "bot-1": {
         x: X0 + 0.5,
         y: Y + 0.5,
         face: 0,
         controls: { x: 0, y: 0 },
-        inv: [],
         job: null,
         target: null,
         wander: null,
@@ -370,87 +300,22 @@ describe("arm: it blocks walking, and is not put on someone", () => {
     expect(() => rig.act(0, { type: "place", slot: 0, item: "arm", x: X0, y: Y, rot: 0 })).toThrow(
       "Someone is standing there.",
     );
-    delete rig.state.bots;
+    delete rig.head.bots;
     rig.act(0, { type: "place", slot: 0, item: "arm", x: X0, y: Y, rot: 0 });
     expect(rig.armAt(X0, Y)).toEqual({ p: 0, t: 0 });
   });
 });
 
-describe("guests: the new kinds", () => {
-  it("hear of an arm and a splitter by their build events, hold none of their state, and lose them with destroy", () => {
-    const host = createRig(1);
-    const guest = structuredClone(host.state);
-    host.place(0, X0 + 0.5, Y + 2.5);
-    // Facing south (rot 1) the splitter's second lane lies to the west: it covers X0 + 1 and X0 + 2.
-    [
-      { kind: "arm", x: X0 },
-      { kind: "splitter", x: X0 + 2 },
-    ].forEach(({ kind, x }) => {
-      host.give(0, kind as "arm" | "splitter", 1);
-      for (const e of host.act(0, {
-        type: "place",
-        slot: 0,
-        item: kind as "arm" | "splitter",
-        x,
-        y: Y,
-        rot: 1,
-      })) {
-        applyEventTo(guest, e);
-      }
-    });
-    must(host.splitAt(X0 + 2, Y)).q.push(["coal", 3]);
-    const chunk = (s: typeof guest) => s.chunks[`${Math.floor(X0 / 16)},${Math.floor(Y / 16)}`];
-    expect(chunk(guest)?.arm).toBeUndefined();
-    expect(chunk(guest)?.split).toBeUndefined();
-    expect(Object.keys(chunk(guest)?.b ?? {})).toHaveLength(2);
-    expect(withoutHostTruth(guest).chunks).toEqual(withoutHostTruth(host.state).chunks);
-    // They stand where the host's rules say: the arm blocks walking on the guest's copy too, the
-    // splitter does not on either of its tiles.
-    expect(isBlocked(guest, X0, Y)).toBe(true);
-    expect(isBlocked(guest, X0 + 1, Y)).toBe(false);
-    expect(isBlocked(guest, X0 + 2, Y)).toBe(false);
-    // The splitter is removed through its second tile.
-    for (const x of [X0, X0 + 1]) {
-      for (const e of host.act(0, { type: "remove", x, y: Y })) applyEventTo(guest, e);
-    }
-    expect(chunk(guest)).toBeUndefined();
-    // An arm picture is for the board: the copy keeps nothing of it.
-    const before = JSON.stringify(guest);
-    applyEventTo(guest, { t: "arm", k: "4,4", i: 1, p: 2, at: 10, item: "coal" });
-    expect(JSON.stringify(guest)).toBe(before);
-  });
-});
-
-describe("arm: the world-full bound", () => {
-  it("counts the arm at its widest from placement, so no tick can pass the limit", () => {
+describe("arm: no size limit (2C)", () => {
+  it("an arm holds an item at any phase and the head stays the head", () => {
     const rig = createRig(1);
     rig.give(0, "arm", 1);
     rig.place(0, X0 + 0.5, Y + 2.5);
-    const at = locate(X0, Y);
-    const add: Add[] = [
-      { key: at.key, map: "b", index: at.index, kind: "arm" },
-      { key: at.key, map: "arm", index: at.index },
-    ];
-    // One byte too few: refused, nothing changes.
-    setWorldLimit(bound(rig.state, rig.ids, add) - 1);
-    const before = JSON.stringify(rig.state.chunks);
-    expect(() => rig.act(0, { type: "place", slot: 0, item: "arm", x: X0, y: Y, rot: 0 })).toThrow(
-      "The world is full for this version.",
-    );
-    expect(JSON.stringify(rig.state.chunks)).toBe(before);
-    // Exactly enough: placed, and then it can hold an item at any phase without passing the bound.
-    setWorldLimit(bound(rig.state, rig.ids, add));
     rig.act(0, { type: "place", slot: 0, item: "arm", x: X0, y: Y, rot: 0 });
-    // A chest behind it and nothing in front: it grabs, swings and holds; the bound never moves
-    // and the real size never passes it.
     rig.put("chest", X0 - 1, Y, 0);
     must(rig.chestAt(X0 - 1, Y))[0] = stack("copper-ore", 4);
-    const limit = bound(rig.state, rig.ids);
-    for (let i = 0; i < 200; i++) {
-      rig.step();
-      expect(bound(rig.state, rig.ids)).toBe(limit);
-      expect(sizeOf(rig)).toBeLessThanOrEqual(limit);
-    }
+    for (let i = 0; i < 200; i++) rig.step();
     expect(must(rig.armAt(X0, Y)).i).toBe("copper-ore"); // holding it: nothing in front takes it
+    expect(Object.keys(rig.head)).not.toContain("chunks"); // the world's data is not the head's
   });
 });

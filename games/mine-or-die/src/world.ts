@@ -13,6 +13,12 @@ export interface WorldView {
   seed: number;
   settings: WorldSettings;
   chunks: Record<string, ChunkDelta>;
+  /**
+   * A page's view of the world (2C): where a body cannot stand, read from the chunks the page has
+   * installed (a tile in a chunk that has not arrived is smog and walkable). Absent on the host,
+   * which reads the terrain, the changes and the buildings itself.
+   */
+  blockedAt?: (x: number, y: number) => boolean;
 }
 
 /** One tile as it is now. */
@@ -27,20 +33,66 @@ export interface WorldTile {
   tree: boolean;
 }
 
-export const chunkKey = (cx: number, cy: number): string => `${cx},${cy}`;
+/** Keys of chunks seen lately: the tick asks for the same few thousands of times a second. */
+const keys = new Map<number, string>();
+const KEYS_MAX = 4096;
+
+export const chunkKey = (cx: number, cy: number): string => {
+  if (!(cx >= 0 && cy >= 0 && cx < 4096 && cy < 4096 && Number.isInteger(cx + cy))) {
+    return `${cx},${cy}`;
+  }
+  const n = cy * 4096 + cx;
+  let key = keys.get(n);
+  if (key === undefined) {
+    if (keys.size >= KEYS_MAX) keys.clear();
+    key = `${cx},${cy}`;
+    keys.set(n, key);
+  }
+  return key;
+};
 
 const CHUNK = WORLD.chunk;
-const cache = new Map<string, ChunkTerrain>();
+
+/** The terrain made for one seed and settings: chunks by `cy * 2^22 + cx`. */
+interface TerrainSet {
+  seed: number;
+  side: number;
+  plenty: string;
+  chunks: Map<number, ChunkTerrain>;
+}
+const TERRAIN_MAX = 1024;
+const terrainSets: TerrainSet[] = [];
+let terrainCount = 0;
+let lastSet: TerrainSet | null = null;
 
 /** The untouched terrain of a chunk, from a cache. */
 export function terrainOf(world: WorldView, cx: number, cy: number): ChunkTerrain {
   const s = world.settings;
-  const key = `${world.seed}|${s.side}|${s.orePlenty}|${cx},${cy}`;
-  let chunk = cache.get(key);
+  let set = lastSet;
+  if (!set || set.seed !== world.seed || set.side !== s.side || set.plenty !== s.orePlenty) {
+    set =
+      terrainSets.find(
+        (t) => t.seed === world.seed && t.side === s.side && t.plenty === s.orePlenty,
+      ) ?? null;
+    if (!set) {
+      set = { seed: world.seed, side: s.side, plenty: s.orePlenty, chunks: new Map() };
+      terrainSets.push(set);
+    }
+    lastSet = set;
+  }
+  const key = cy * 4194304 + cx;
+  let chunk = set.chunks.get(key);
   if (!chunk) {
-    if (cache.size >= 1024) cache.clear();
+    if (terrainCount >= TERRAIN_MAX) {
+      // Everything goes at once, as it always did; the set in use starts again, empty.
+      for (const t of terrainSets) t.chunks.clear();
+      terrainSets.length = 0;
+      terrainSets.push(set);
+      terrainCount = 0;
+    }
     chunk = generateChunk(world.seed, cx, cy, s);
-    cache.set(key, chunk);
+    set.chunks.set(key, chunk);
+    terrainCount++;
   }
   return chunk;
 }
@@ -81,8 +133,9 @@ export function tileAt(world: WorldView, x: number, y: number): WorldTile {
 /** The building whose origin is exactly (x, y), if any. */
 export function buildingOrigin(world: WorldView, x: number, y: number): Building | undefined {
   if (x < 0 || y < 0) return undefined;
-  const { key, index } = locate(x, y);
-  return world.chunks[key]?.b?.[index];
+  const cx = Math.floor(x / CHUNK);
+  const cy = Math.floor(y / CHUNK);
+  return world.chunks[chunkKey(cx, cy)]?.b?.[(y - cy * CHUNK) * CHUNK + (x - cx * CHUNK)];
 }
 
 /** A mine is 2 x 2 from its origin (`KINDS` says which kinds are). */
@@ -135,14 +188,22 @@ export function defaultOre(world: WorldView, x: number, y: number): ItemId | nul
   return best ? best.item : null;
 }
 
+/**
+ * Whether a player can stand on a tile, from what is on it: ground, no tree, no building that
+ * blocks (mine, arm), not the pit. Pure: the host's tick (`isBlocked`) and the chunk payload's
+ * blocked tiles both use it, so a page predicts what the host does.
+ */
+export function walkable(tile: WorldTile, building: Building | undefined, pit: boolean): boolean {
+  if (pit) return false;
+  if (tile.ground !== GROUND || tile.tree) return false;
+  return building === undefined || !KINDS[building.kind].blocks;
+}
+
 /** True where a player cannot stand: water, mountain, a tree, a building that blocks (mine, arm), the pit, or off the map. */
 export function isBlocked(world: WorldView, x: number, y: number): boolean {
   if (!inMap(world, x, y)) return true;
-  if (isPit(world, x, y)) return true;
-  const t = tileAt(world, x, y);
-  if (t.ground !== GROUND || t.tree) return true;
-  const b = buildingAt(world, x, y);
-  return b !== undefined && KINDS[b.kind].blocks;
+  if (world.blockedAt) return world.blockedAt(x, y);
+  return !walkable(tileAt(world, x, y), buildingAt(world, x, y), isPit(world, x, y));
 }
 
 /** The round's changes to a chunk, made when there are none yet. */

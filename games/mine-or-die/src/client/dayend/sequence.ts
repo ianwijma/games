@@ -2,7 +2,6 @@
  * The steps of the day-end sequence and how long each lasts (spec 1B, "Day-end sequence" and
  * "Defaults"): splash 3 s, each graph 4 s, then the final report. A tap skips ahead, per device.
  */
-import type { State } from "../../types";
 
 export type Step = "splash" | "money" | "actions" | "walk" | "report";
 
@@ -29,26 +28,29 @@ export const DURATION: Record<Step, number> = {
 export const isAnimating = (s: Step): boolean => s !== "report";
 
 /**
- * Which day-end this is, from the state: a reload or a late device that has already shown it
- * lands on the report, not on the splash. Not the clock, which a reload loses. The round id is in
- * the key: a typed seed replayed in the same tab is another round and shows its sequence again.
+ * What a page remembers of the day-end sequences it has started (2C, "The sequence is one-shot"):
+ * the newest report id whose sequence began. The head's `reportId` says which day end this is; a
+ * page that has not started it yet begins at the splash, one that has (or that loaded into the
+ * shift) lands on the report. Page memory only: nothing is stored, a reload lands on the report.
  */
-export const seenKey = (game: Pick<State, "seed" | "day" | "phase">, round = 0): string =>
-  `mod-dayend:${round}:${game.seed}:${game.day}:${game.phase}`;
+export class DayEndMemory {
+  private round: unknown = Symbol("no round yet");
+  private started = 0;
 
-/** Storage may be absent or throw (a private window); then the sequence just plays. */
-export function wasSeen(key: string): boolean {
-  try {
-    return globalThis.sessionStorage?.getItem(key) === "1";
-  } catch {
-    return false;
+  /** The first head this page sees: if it is in the shift already, that day end counts as seen. */
+  land(round: unknown, reportId: number, inShift: boolean): void {
+    if (this.round === round) return;
+    this.round = round;
+    this.started = inShift ? reportId : 0;
   }
-}
 
-export function markSeen(key: string): void {
-  try {
-    globalThis.sessionStorage?.setItem(key, "1");
-  } catch {
-    // Nothing to remember it with; a reload plays the sequence again.
+  /** Where the sequence for report `id` starts: the splash the first time, the report after. */
+  start(id: number): Step {
+    return id > this.started ? "splash" : "report";
+  }
+
+  /** The sequence for `id` began (called when its screen mounts): it never starts again. */
+  begin(id: number): void {
+    if (id > this.started) this.started = id;
   }
 }

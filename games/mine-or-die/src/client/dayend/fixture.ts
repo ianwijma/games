@@ -1,5 +1,6 @@
 /** A finished day as a `State`, for the day-end tests and the screenshot page. No rules run. */
 import type { DayReport, DaySamples, Phase, State } from "../../types";
+import type { DayEndGame } from "./DayEnd";
 
 export const NAMES = ["Ana", "Cy", "Bo", "Dee", "Eli", "Fay"];
 
@@ -75,13 +76,12 @@ export function makeGame(o: GameOptions = {}): State {
   };
 }
 
-/** The same day as a kept report (what `ctx.keep("day:N", ...)` stores). */
-export function makeReport(day: number, o: GameOptions = {}): DayReport {
-  const game = makeGame({ ...o, day });
+/** The day of a game as its report: what the world builds at the day end and the area carries. */
+export function reportFrom(game: State): DayReport {
   const s = game.samples;
   return {
-    id: day,
-    day,
+    id: game.day,
+    day: game.day,
     startMoney: s.startMoney,
     quota: game.quota,
     money: [...s.money],
@@ -97,6 +97,20 @@ export function makeReport(day: number, o: GameOptions = {}): DayReport {
     }),
   };
 }
+
+/** The same day as a report of its own: day `day` of a game made with `o`. */
+export function makeReport(day: number, o: GameOptions = {}): DayReport {
+  return reportFrom(makeGame({ ...o, day }));
+}
+
+/** What the day-end screen reads of the head for a game: the report id is the day (2C). */
+export const dayEndOf = (game: State): DayEndGame => ({
+  day: game.day,
+  phase: game.phase,
+  earned: game.earned,
+  quota: game.quota,
+  reportId: game.day,
+});
 
 const PICK = ["#f28c28", "#4f9dff", "#ff7ab8", "#a78bfa", "#4fd8e0", "#f2efe6"];
 /** Seat colours by id "pN". */

@@ -1,14 +1,15 @@
 import type { RealtimeGameModule } from "@games/react";
 import { Board } from "./Board";
+import { chatSeatColours } from "./client/chat-colours";
 import { CHAT_THEME } from "./client/chat-theme";
 import { CHAT_LIFT } from "./client/layout";
 import { OWNER_THEME } from "./client/owner-theme";
 import { Settings } from "./client/Settings";
-import { game } from "./game";
+import { type AreaCache, game } from "./game";
 import { GENERATOR_VERSION } from "./gen";
-import { PALETTE } from "./palette";
 import { charactersOfSave } from "./saves";
-import type { Action, Config, Controls, Event, Scratch, Snapshot, State } from "./types";
+import { TUNING } from "./tuning";
+import type { Action, Config, Controls, Event, Head, Scratch, Snapshot, World } from "./types";
 
 /** The bundler replaces `process.env.NEXT_PUBLIC_*`; this package does not load Node's types. */
 declare const process: { env: { NEXT_PUBLIC_TEST_TOOLS?: string } };
@@ -18,29 +19,32 @@ declare const process: { env: { NEXT_PUBLIC_TEST_TOOLS?: string } };
  * with `new Worker(new URL(...))`; the shell starts it and ends it with the session.
  */
 export const mineOrDie: RealtimeGameModule<
-  State,
+  Head,
   Controls,
   Action,
   Config,
   Snapshot,
   Event,
-  Scratch
+  Scratch,
+  World,
+  AreaCache
 > = {
   kind: "realtime",
   definition: game,
   title: "Mine or Die",
-  description: "Mine, build and feed the pit to meet the daily quota. 1 to 4 players, co-op.",
+  description: "Mine, build and feed the pit to meet the daily quota. 1 to 20 players, co-op.",
   Board,
   Settings,
   lobby: {
-    seats: 4,
+    seats: TUNING.maxSeats,
     minPlayers: () => 1,
   },
   // 2B: the generator version goes on the saves of a new world; a Continue lobby lists the
   // characters of the loaded save (`Settings` gets them as `saved`).
   generatorVersion: GENERATOR_VERSION,
   savedLobby: (data) => charactersOfSave(data),
-  seatColours: PALETTE,
+  // A player's chat colour is its character's (d165), noted by the board on every render.
+  seatColours: chatSeatColours,
   // The chat's closed button sits above the inventory button, clear of the hotbar (d166).
   chatLift: CHAT_LIFT,
   // The chat wears the game's dark skin instead of the cream notepad (d177).

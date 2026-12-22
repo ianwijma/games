@@ -319,6 +319,40 @@ describe("save store: writers", () => {
     expect(a.lockLost).toBe(true);
   });
 
+  test("recovery with waitMs waits in the lock's line: the older document finishes its write and is not fenced; a holder that never lets go is stolen from after the wait", async () => {
+    const locks = createFakeLocks();
+    const { make, clock } = setup({ locks });
+    const tabA = make();
+    const tabB = make();
+    const a = await writer(tabA);
+    let opened: OpenedWorld | StoreFailure | null = null;
+    void tabB.open(toyGame, W, { steal: true, waitMs: 500 }).then((o) => {
+      opened = o;
+    });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(opened, "B waits for A's lock").toBeNull();
+    // A's last write lands (A is not fenced: B has not claimed), then A lets go.
+    expect((await a.save(toyEnvelope(a, { state: { day: 9 } }))).status).toBe("written");
+    expect(a.fenced).toBe(false);
+    a.release();
+    await vi.waitFor(() => expect(opened).not.toBeNull());
+    expect((opened as unknown as OpenedWorld).ok).toBe(true);
+    expect((await tabB.get("toy", W))?.meta.day).toBe(9);
+    // A holder that never lets go: after the wait B steals the lock, as before.
+    const c = await writer(tabA, "w2");
+    let second: OpenedWorld | StoreFailure | null = null;
+    void tabB.open(toyGame, "w2", { steal: true, waitMs: 500 }).then((o) => {
+      second = o;
+    });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(second).toBeNull();
+    clock.advance(500);
+    await vi.waitFor(() => expect(second).not.toBeNull());
+    expect((second as unknown as OpenedWorld).ok).toBe(true);
+    expect((await c.save(toyEnvelope(c))).status).toBe("fenced");
+    expect(c.lockLost).toBe(true);
+  });
+
   test("a world nobody has opened claims generation 1 with revision 0", async () => {
     const { store } = setup();
     expect(await store.claim("toy", "fresh")).toEqual({ gen: 1, revision: 0 });

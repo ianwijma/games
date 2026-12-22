@@ -1,16 +1,16 @@
 /**
- * Every item on a belt is drawn, of every kind, on straight and turning belts and while it glides,
- * above the belt surfaces; a guest gets all of them from the `belt` events (owner report: coal and
- * iron ore were on the belts but only copper showed).
+ * Every item of a belt run is drawn (2C, "Belts on guests"): on straight and turning belts and while
+ * it glides, above the belt surfaces. The page has only what the area carries: the items of each
+ * run, the same on the owner's page and on a guest's.
  */
 import { describe, expect, it } from "vitest";
+import { type AreaCache, cacheView, createAreaCache } from "../area/guest";
+import { link } from "../area/link";
 import type { Sprite, Sprites } from "../art/sprites";
 import { pitCentre } from "../gen";
 import type { ItemId } from "../items";
 import { createRig, type Rig } from "../testing";
-import type { Event, State } from "../types";
-import { locate } from "../world";
-import { BeltSim } from "./beltsim";
+import { BeltRuns } from "./beltruns";
 import { createRenderer, NO_EXTRAS } from "./render";
 
 const C = pitCentre(128);
@@ -59,20 +59,21 @@ function fakeCanvas(log: Tag[]): HTMLCanvasElement {
   return { getContext: () => c } as unknown as HTMLCanvasElement;
 }
 
-/** A straight line of 4 belts east, then a turn south: 2 more tiles. */
+/** A straight line of 4 belts east, then a turn south: 2 more tiles. One run of 6. */
 function layout(rig: Rig): void {
   for (let i = 0; i < 4; i++) rig.put("belt", X0 + i, Y, 0);
   rig.put("belt", X0 + 4, Y, 1);
   rig.put("belt", X0 + 4, Y + 1, 1);
 }
 
+/** 15 items on the run: 2.5 a tile. */
 const MIX: ItemId[][] = [
-  ["coal", "iron-ore", "copper-ore", "coal"],
-  ["iron-ore", "coal"],
-  ["copper-ore", "iron-ore", "coal"],
-  ["plank"],
-  ["gear", "iron-plate", "wood"],
-  ["coal", "iron-ore"],
+  ["coal", "iron-ore", "coal", "coal"],
+  ["coal", "coal"],
+  ["coal", "iron-ore", "coal"],
+  ["coal"],
+  ["coal", "coal", "wood"],
+  ["coal", "coal"],
 ];
 const AT = [
   [X0, Y],
@@ -83,8 +84,7 @@ const AT = [
   [X0 + 4, Y + 1],
 ] as const;
 
-function fillMixed(rig: Rig): number {
-  let n = 0;
+function fillMixed(rig: Rig): void {
   MIX.forEach((items, j) => {
     const [x, y] = AT[j] as readonly [number, number];
     rig.fill(
@@ -93,17 +93,25 @@ function fillMixed(rig: Rig): number {
       items.map((item) => [item, 1] as [ItemId, number]),
       12 + (j % 3) * 2,
     );
-    n += items.length;
   });
-  return n;
+}
+
+/** The page's cache of what the owner sends a seat standing by the belts: the chunks and the items. */
+function pageOf(rig: Rig): AreaCache {
+  rig.place(0, X0 + 2, Y + 1);
+  const l = link(rig, 0);
+  l.step();
+  l.step();
+  return l.cache;
 }
 
 const view = { x: X0 + 2, y: Y + 1, zoom: 1, w: 390, h: 700 };
 
-function frameLog(world: State, sim: BeltSim, now: number): Tag[] {
+function frameLog(cache: AreaCache, sim: BeltRuns, now: number): Tag[] {
   const log: Tag[] = [];
   const renderer = createRenderer(fakeCanvas(log), fakeSprites());
-  sim.advance(now, world);
+  const world = cacheView(cache, 12345, { side: 128, orePlenty: "normal" });
+  sim.advance(now, cache, world);
   renderer.draw(world, view, [], now, {
     ...NO_EXTRAS,
     pictures: { belts: sim, mines: new Map(), ores: new Map(), chests: new Map(), arms: new Map() },
@@ -120,46 +128,32 @@ function check(log: Tag[], total: number): void {
 }
 
 describe("belt items are all drawn", () => {
-  it("the host draws every item of every kind, on straight and turning belts, while gliding", () => {
+  it("every item of the run, on straight and turning belts, while gliding", () => {
     const rig = createRig(1);
     layout(rig);
-    const total = fillMixed(rig);
-    const sim = new BeltSim();
-    for (let f = 0; f < 90; f++) {
-      const log = frameLog(rig.state, sim, 1000 + f * 17);
-      check(log, total);
-    }
+    fillMixed(rig);
+    const cache = pageOf(rig);
+    const sim = new BeltRuns();
+    // The 15 items the run holds, in every frame, wherever the pattern is.
+    for (let f = 0; f < 90; f++) check(frameLog(cache, sim, 1000 + f * 17), 15);
   });
 
-  it("a guest draws every item the belt events carry, with no belt contents of its own", () => {
+  it("a backed-up run shows four to a tile, packed", () => {
     const rig = createRig(1);
     layout(rig);
-    const total = fillMixed(rig);
-    const events: Event[] = [];
-    // The host's own events: the first tick announces every tile once, with its whole queue.
-    for (const e of rig.step()) if (e.t === "belt") events.push(e);
-    expect(events.length).toBe(AT.length);
-    const guest: State = structuredClone(rig.state);
-    for (const d of Object.values(guest.chunks)) {
-      delete d.belt;
-      delete d.mine;
+    for (const [x, y] of AT) {
+      rig.fill(x, y, [["coal", 4]]);
     }
-    const sim = new BeltSim();
-    for (const e of events) if (e.t === "belt") sim.apply(e.k, e.i, e.q);
-    // Everything the host holds is known to the guest, kind for kind, tile for tile.
-    let known = 0;
-    MIX.forEach((_items, j) => {
-      const [x, y] = AT[j] as readonly [number, number];
-      const at = locate(x, y);
-      const host = rig.beltAt(x, y)?.q.map((e) => e[0]) ?? [];
-      const copy = sim.tile(at.key, at.index)?.map((e) => e[0]) ?? [];
-      known += copy.length;
-      expect(copy.slice().sort()).toEqual(host.slice().sort());
-    });
-    expect(known).toBe(total);
-    for (let f = 0; f < 60; f++) {
-      const log = frameLog(guest, sim, 5000 + f * 17);
-      check(log, total);
-    }
+    const cache = pageOf(rig);
+    const sim = new BeltRuns();
+    for (let f = 0; f < 30; f++) check(frameLog(cache, sim, 1000 + f * 17), 24);
+  });
+
+  it("a page whose chunk has not arrived draws no items", () => {
+    const rig = createRig(1);
+    layout(rig);
+    fillMixed(rig);
+    const log = frameLog(createAreaCache(), new BeltRuns(), 1000);
+    expect(log.filter((t) => t === "item")).toHaveLength(0);
   });
 });

@@ -111,31 +111,61 @@ export function toyEnvelope(
   });
 }
 
-/** A Web Locks manager with `ifAvailable` and `steal`, enough for the store. */
+/**
+ * A Web Locks manager with `ifAvailable`, `steal` and a line (a plain request waits for the holder,
+ * and a `signal` takes it out of the line), enough for the store.
+ */
 export function createFakeLocks() {
   const held = new Map<string, { abort(): void }>();
+  const lines = new Map<string, (() => void)[]>();
+  const next = (name: string) => lines.get(name)?.shift()?.();
   const locks: WorldLocks & { held: Map<string, { abort(): void }> } = {
     held,
     request(name, options, callback) {
       return new Promise<unknown>((resolve, reject) => {
+        const grant = () => {
+          const entry = { abort: () => reject(new DOMException("stolen", "AbortError")) };
+          held.set(name, entry);
+          const done = () => {
+            if (held.get(name) === entry) {
+              held.delete(name);
+              next(name);
+            }
+          };
+          Promise.resolve(callback({ name })).then(
+            (v) => {
+              done();
+              resolve(v);
+            },
+            (e) => {
+              done();
+              reject(e);
+            },
+          );
+        };
         const current = held.get(name);
         if (current && options.ifAvailable) {
           Promise.resolve(callback(null)).then(resolve, reject);
           return;
         }
         if (current && options.steal) current.abort();
-        const entry = { abort: () => reject(new DOMException("stolen", "AbortError")) };
-        held.set(name, entry);
-        Promise.resolve(callback({ name })).then(
-          (v) => {
-            if (held.get(name) === entry) held.delete(name);
-            resolve(v);
-          },
-          (e) => {
-            if (held.get(name) === entry) held.delete(name);
-            reject(e);
-          },
-        );
+        else if (current) {
+          const line = lines.get(name) ?? [];
+          lines.set(name, line);
+          const turn = () => {
+            options.signal?.removeEventListener("abort", leave);
+            grant();
+          };
+          const leave = () => {
+            const at = line.indexOf(turn);
+            if (at >= 0) line.splice(at, 1);
+            reject(new DOMException("aborted", "AbortError"));
+          };
+          line.push(turn);
+          options.signal?.addEventListener("abort", leave);
+          return;
+        }
+        grant();
       });
     },
   };

@@ -27,6 +27,15 @@ import {
   SNAPSHOT_FORMAT,
 } from "./snapshot";
 
+/** The seq of a raw message that claims to be a commit, so a refusal can name it. Never throws. */
+function rawCommitSeq(raw: unknown): number | undefined {
+  if (typeof raw !== "object" || raw === null) return undefined;
+  const o = raw as { t?: unknown; seq?: unknown };
+  return o.t === "commit" && typeof o.seq === "number" && Number.isFinite(o.seq)
+    ? o.seq
+    : undefined;
+}
+
 export interface Connection {
   send(message: ServerMessage): void;
   /** The hub calls this after sending `bye`, and on pre-join failures. */
@@ -49,6 +58,8 @@ export interface HubOptions {
   allowedGames?: readonly string[];
   volatileDropBytes?: number;
   rateLimit?: { burst: number; perSecond: number };
+  /** The bucket of a room's current host. Defaults to `rateLimit` if that is set, else 240 burst, 120/s. */
+  hostRate?: { burst: number; perSecond: number };
 }
 
 /** One live connection. `seat` stays set after a disconnect so a zombie socket can be recognised. */
@@ -154,6 +165,7 @@ export class Hub {
   private readonly allowedGames: readonly string[] | undefined;
   private readonly volatileDropBytes: number;
   private readonly rate: { burst: number; perSecond: number };
+  private readonly hostRate: { burst: number; perSecond: number };
   private changes = 0;
   /** Relay-clock time at which every remaining room is closed; null while not draining. */
   private drainAt: number | null = null;
@@ -169,6 +181,7 @@ export class Hub {
     this.allowedGames = options.allowedGames;
     this.volatileDropBytes = options.volatileDropBytes ?? 64 * 1024;
     this.rate = options.rateLimit ?? { burst: 120, perSecond: 60 };
+    this.hostRate = options.hostRate ?? options.rateLimit ?? { burst: 240, perSecond: 120 };
   }
 
   /** Cancels every timer and forgets all rooms. Call when shutting the relay down. */
@@ -447,9 +460,10 @@ export class Hub {
     if (ctx.done) return;
     // Every intake looks at a fixed-owner deadline first, so a late timer cannot let anything in.
     if (ctx.room && this.ownerExpired(ctx.room)) return;
-    if (!this.takeToken(ctx)) return this.fail(ctx, "rate-limited", "too many messages");
+    if (!this.takeToken(ctx))
+      return this.fail(ctx, "rate-limited", "too many messages", rawCommitSeq(raw));
     const msg = parseClientMessage(raw);
-    if (!msg) return this.fail(ctx, "bad-message", "invalid message");
+    if (!msg) return this.fail(ctx, "bad-message", "invalid message", rawCommitSeq(raw));
     if (msg.t !== "ping" && msg.t !== "send") this.changes++;
 
     const joined = ctx.seat !== null;
@@ -481,10 +495,11 @@ export class Hub {
       this.elect(room);
     }
     if (hostOnlyTypes.has(msg.t)) {
+      const seq = msg.t === "commit" ? msg.seq : undefined;
       if (room.hostId !== seat.info.id)
-        return this.fail(ctx, "not-host", "only the host may do that");
+        return this.fail(ctx, "not-host", "only the host may do that", seq);
       if ((msg as { epoch: number }).epoch !== room.epoch)
-        return this.fail(ctx, "stale-epoch", "stale epoch");
+        return this.fail(ctx, "stale-epoch", "stale epoch", seq);
     }
     switch (msg.t) {
       case "send":
@@ -508,7 +523,8 @@ export class Hub {
 
   private takeToken(ctx: Ctx): boolean {
     const now = this.clock.now();
-    const { burst, perSecond } = this.rate;
+    const isHost = ctx.seat !== null && ctx.room !== null && ctx.room.hostId === ctx.seat.info.id;
+    const { burst, perSecond } = isHost ? this.hostRate : this.rate;
     ctx.tokens = Math.min(burst, ctx.tokens + ((now - ctx.lastRefill) / 1000) * perSecond);
     ctx.lastRefill = now;
     if (ctx.tokens < 1) return false;
@@ -517,8 +533,10 @@ export class Hub {
   }
 
   /** Reports an error. Before the connection has joined, that is fatal. */
-  private fail(ctx: Ctx, code: ErrorCode, message: string): undefined {
-    ctx.conn.send({ t: "error", code, message });
+  private fail(ctx: Ctx, code: ErrorCode, message: string, seq?: number): undefined {
+    ctx.conn.send(
+      seq === undefined ? { t: "error", code, message } : { t: "error", code, message, seq },
+    );
     if (!ctx.seat) {
       ctx.done = true;
       ctx.conn.close();
@@ -822,7 +840,7 @@ export class Hub {
 
   private commit(ctx: Ctx, room: Room, seat: Seat, msg: Extract<ClientMessage, { t: "commit" }>) {
     const min = room.checkpoint ? room.checkpoint.seq + 1 : 0;
-    if (msg.seq < min) return this.fail(ctx, "bad-message", "seq must increase");
+    if (msg.seq < min) return this.fail(ctx, "bad-message", "seq must increase", msg.seq);
     room.checkpoint = { seq: msg.seq, state: msg.state };
     ctx.conn.send({ t: "committed", seq: msg.seq });
     if (room.owner && msg.owner !== undefined) this.ownerMark(room, msg.owner);

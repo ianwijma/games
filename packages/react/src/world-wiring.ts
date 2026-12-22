@@ -12,11 +12,12 @@ import { type MarkStorage, readWorldId } from "./room-mark";
 import type { ExportFile } from "./save-file";
 import type { AnySaveGame, SaveStore } from "./save-store";
 import {
+  awaitLingering,
   createWorldController,
   type FinalizeResult,
   inertWriter,
   MISSING_WORLD_NOTICE,
-  releaseLingering,
+  type RecoveryOptions,
   type WorldController,
   type WorldInfo,
   type WorldSession,
@@ -58,6 +59,21 @@ export interface WorldWiringOptions {
   newWorldId?: () => string;
   /** Test: the world controller's timers. */
   lingerMs?: number;
+  /**
+   * Recovery copy and autosave (2C): on for a `world` game (`{}` takes the defaults), off when
+   * absent. A game whose state is small keeps saving at its moments only.
+   */
+  recovery?: RecoveryOptions | null;
+  /**
+   * How long a recovery waits in the world lock's line for an older document, ms (default 600): a
+   * document that is going away lets go of its lock at once, a live second tab never does.
+   */
+  lockWaitMs?: number;
+  /**
+   * How long a recovery that finds no row waits for the old tab's last write before it opens (and
+   * so fences) the world, ms (default 4000).
+   */
+  lateWriteMs?: number;
 }
 
 export type WorldSessionOptions = Pick<
@@ -86,6 +102,8 @@ const recoveredInfo = (worldId: string, now: number): WorldInfo => ({
 export function createWorldWiring(options: WorldWiringOptions): WorldWiring {
   const { saveGame, store, worldOp } = options;
   const now = options.now ?? Date.now;
+  const lockWaitMs = options.lockWaitMs ?? 600;
+  const lateWriteMs = options.lateWriteMs ?? 4000;
   const newWorldId = options.newWorldId ?? (() => crypto.randomUUID());
   let cancelled = false;
   /** The controller of the current run, cleared when the page goes. */
@@ -131,6 +149,7 @@ export function createWorldWiring(options: WorldWiringOptions): WorldWiring {
       now,
       ...(options.download && { download: options.download }),
       ...(options.lingerMs !== undefined && { lingerMs: options.lingerMs }),
+      ...(options.recovery && { recovery: options.recovery }),
       // A save error always offers "Leave without saving": the page's own leave, no save.
       leave: () => options.leave(),
       // A Start that is not this world (a fresh round after an ended or recovered one) saves
@@ -143,12 +162,87 @@ export function createWorldWiring(options: WorldWiringOptions): WorldWiring {
     return made;
   };
 
-  /** Same-room recovery (d118): this page is the owner of a room whose world key is on file. */
+  /** The world of a recovery whose row was read as missing: the runtime may ask again (a late write). */
+  let recovering: { worldId: string; writer: WorldController["writer"] } | null = null;
+
+  /** Reads the row of `worldId` with the writer this page holds. The writer is released on an error. */
+  const readRow = async (
+    worldId: string,
+    writer: WorldController["writer"],
+    first: boolean,
+  ): Promise<RestoreOutcome> => {
+    let loaded: Awaited<ReturnType<SaveStore["load"]>>;
+    try {
+      loaded = await store.load(saveGame, worldId);
+    } catch {
+      if (first) writer.release();
+      return loadError("unreadable");
+    }
+    if (!loaded.ok) {
+      // Only a row that is not there starts from the room's copy. A row the page could not read
+      // is never replaced: no writer is adopted, so nothing of this page can overwrite it.
+      if (loaded.code === "missing") {
+        if (first) {
+          adopt(writer, recoveredInfo(worldId, now()));
+          recovering = { worldId, writer };
+        }
+        return { status: "missing" };
+      }
+      if (first) writer.release();
+      return loadError(loadErrorKind(loaded.code));
+    }
+    // The runtime would fall back to the room's copy for a row the game cannot load: ask first.
+    const playable = loadSave(saveGame, loaded.envelope);
+    if (!playable.ok) {
+      if (first) writer.release();
+      return loadError(loadErrorKind(playable.code));
+    }
+    const { envelope } = loaded;
+    const info: WorldInfo = {
+      worldId,
+      name: envelope.name,
+      createdAt: envelope.createdAt,
+      ...(envelope.generatorVersion !== undefined && {
+        generatorVersion: envelope.generatorVersion,
+      }),
+    };
+    // A later read found the row (a write that was late): the world is the saved one, not "Recovered".
+    if (first) adopt(writer, info);
+    else controller?.setInfo(info);
+    return { status: "save", envelope };
+  };
+
+  /**
+   * No row yet: the old tab's last write may still be on its way, and `open` fences that tab (its
+   * claim is replaced), so a write that comes later is refused and no re-read could ever find it.
+   * So the row is waited for first, before anything is opened or fenced: up to `lateWriteMs`,
+   * looking every 100 ms. A row that is there (the normal case) costs one read.
+   */
+  const awaitLateRow = async (worldId: string) => {
+    const end = Date.now() + lateWriteMs;
+    try {
+      while (!cancelled && (await store.get(saveGame.id, worldId)) === null) {
+        if (Date.now() >= end) return;
+        await new Promise<void>((resolve) => setTimeout(resolve, 100));
+      }
+    } catch {
+      // unreadable: `open` and the read after it say so
+    }
+  };
+
+  /**
+   * Same-room recovery (d118): this page is the owner of a room whose world key is on file. The
+   * old page's last write is waited for first: this page's own old document (its linger), or an
+   * older tab or document that holds the world's lock (it lets go on its own, or after
+   * `lockWaitMs` the lock is stolen).
+   */
   const recover = async (worldId: string): Promise<RestoreOutcome> => {
-    releaseLingering(saveGame.id, worldId);
+    const lingers = awaitLingering(saveGame.id, worldId);
+    if (lingers) await lingers;
+    await awaitLateRow(worldId);
     let opened: Awaited<ReturnType<SaveStore["open"]>>;
     try {
-      opened = await store.open(saveGame, worldId, { steal: true });
+      opened = await store.open(saveGame, worldId, { steal: true, waitMs: lockWaitMs });
     } catch {
       return loadError("unreadable");
     }
@@ -157,39 +251,7 @@ export function createWorldWiring(options: WorldWiringOptions): WorldWiring {
       opened.writer.release();
       return loadError("unreadable");
     }
-    let loaded: Awaited<ReturnType<SaveStore["load"]>>;
-    try {
-      loaded = await store.load(saveGame, worldId);
-    } catch {
-      opened.writer.release();
-      return loadError("unreadable");
-    }
-    if (!loaded.ok) {
-      // Only a row that is not there starts from the room's copy. A row the page could not read
-      // is never replaced: no writer is adopted, so nothing of this page can overwrite it.
-      if (loaded.code === "missing") {
-        adopt(opened.writer, recoveredInfo(worldId, now()));
-        return { status: "missing" };
-      }
-      opened.writer.release();
-      return loadError(loadErrorKind(loaded.code));
-    }
-    // The runtime would fall back to the room's copy for a row the game cannot load: ask first.
-    const playable = loadSave(saveGame, loaded.envelope);
-    if (!playable.ok) {
-      opened.writer.release();
-      return loadError(loadErrorKind(playable.code));
-    }
-    const { envelope } = loaded;
-    adopt(opened.writer, {
-      worldId,
-      name: envelope.name,
-      createdAt: envelope.createdAt,
-      ...(envelope.generatorVersion !== undefined && {
-        generatorVersion: envelope.generatorVersion,
-      }),
-    });
-    return { status: "save", envelope };
+    return readRow(worldId, opened.writer, true);
   };
 
   const isOwner = (snap: ReturnType<WiringSession["getSnapshot"]>) =>
@@ -222,6 +284,10 @@ export function createWorldWiring(options: WorldWiringOptions): WorldWiring {
    */
   const loadWorld = (running: boolean): Promise<RestoreOutcome> | null => {
     const current = options.session();
+    // The runtime asks again after a read that found no row: the same writer reads it once more.
+    if (controller && recovering && running && !cancelled) {
+      return readRow(recovering.worldId, recovering.writer, false);
+    }
     if (controller || !current) return null;
     const snap = current.getSnapshot();
     if (snap.code === null) return null;

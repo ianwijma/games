@@ -107,7 +107,7 @@ export interface WriteResult {
 export interface WorldLocks {
   request(
     name: string,
-    options: { ifAvailable?: boolean; steal?: boolean },
+    options: { ifAvailable?: boolean; steal?: boolean; signal?: AbortSignal },
     callback: (lock: unknown) => Promise<unknown> | unknown,
   ): Promise<unknown>;
 }
@@ -150,6 +150,18 @@ export interface WorldWriter {
   save(envelope: SaveEnvelope, options?: { auto?: boolean }): Promise<WriteResult>;
   /** Writes the newest Failed capture again, one attempt. `stale` when there is none. */
   retry(): Promise<WriteResult>;
+  /** The newest `revision` handed out so far (what a recovery copy built on, see `saveRecovery`). */
+  currentRevision(): number;
+  /**
+   * Writes a recovery copy (2C, "Recovery copy"): the world as it is now, on top of the stored full
+   * save. Its `revision` is `currentRevision()` at the capture. It never replaces the full save: it
+   * is a row of its own, written only while the stored full save still has that revision (one
+   * transaction), dropped by the next full save that lands, and never queued behind or in front of
+   * one: while a full save runs or waits it is `stale` at once. It never retries and never shows an
+   * error: the next copy is the retry. At most one is written at a time; a newer one replaces the
+   * waiting one.
+   */
+  saveRecovery(envelope: SaveEnvelope): Promise<WriteResult>;
   /** The newest capture whose write ended Failed, for "Export backup". */
   failedCapture(): SaveEnvelope | null;
   /** Resolves when the running write and the waiting capture have settled. */
@@ -172,18 +184,29 @@ export interface SaveStore {
   claim(gameId: string, worldId: string): Promise<{ gen: number; revision: number }>;
   /**
    * Opens a world for writing. Lock first, claim after: a refused lock claims nothing and fences
-   * no one. `steal` is for same-room recovery; the default asks `ifAvailable`.
+   * no one. `steal` is for same-room recovery; the default asks `ifAvailable`. `waitMs` with
+   * `steal`: the lock is first asked for in the line (up to `waitMs`), so an older document that is
+   * still writing its last save (a reload) lets go on its own and is never fenced mid-write; only
+   * when it does not, the lock is stolen.
    */
   open(
     game: AnySaveGame,
     worldId: string,
-    options?: { steal?: boolean },
+    options?: { steal?: boolean; waitMs?: number },
   ): Promise<OpenedWorld | StoreFailure>;
   /** The device's worlds of one game, newest save first. Bodies stay packed. */
   list(gameId: string): Promise<SaveListEntry[]>;
   get(gameId: string, worldId: string): Promise<SaveRow | null>;
   /** The stored envelope of a world, unpacked and shape-checked, no game code run (for export). */
   readEnvelope(
+    gameId: string,
+    worldId: string,
+  ): Promise<{ ok: true; envelope: SaveEnvelope } | StoreFailure>;
+  /**
+   * `readEnvelope`, with the recovery copy on top when it builds on exactly the stored full save
+   * (merged the way `load` does). For export: after a crash the file holds the newest state.
+   */
+  readNewest(
     gameId: string,
     worldId: string,
   ): Promise<{ ok: true; envelope: SaveEnvelope } | StoreFailure>;
@@ -200,6 +223,33 @@ export interface SaveStore {
 }
 
 const key = (gameId: string, worldId: string): [string, string] => [gameId, worldId];
+
+/**
+ * The recovery copy of a world (2C): a row of the same store under a key of its own. It has no
+ * `savedAt` (it has `at`), so the list's index never holds it, and `list` never shows it.
+ */
+const recoveryKey = (gameId: string, worldId: string): [string, string] => [
+  gameId,
+  `${worldId}#recovery`,
+];
+
+/** What a recovery row stores of the envelope besides its body. */
+type RecoveryHeader = Omit<SaveEnvelope, "run" | "data" | "kept">;
+
+/** One recovery row: the envelope's header and body, and the full save it builds on. */
+interface RecoveryRow {
+  gameId: string;
+  /** `${worldId}#recovery`. */
+  worldId: string;
+  /** The `revision` the stored full save had when the copy was made; the copy is valid only while it still has it. */
+  base: number;
+  /** When it was taken (ms). */
+  at: number;
+  header: RecoveryHeader;
+  sizeBytes: number;
+  enc: "gzip" | "json";
+  body: Uint8Array;
+}
 const lockName = (gameId: string, worldId: string) => `games-world:${gameId}:${worldId}`;
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
@@ -434,14 +484,59 @@ export function createSaveStore(options: SaveStoreOptions = {}): SaveStore {
 
   // -- locks ------------------------------------------------------------------------------
 
+  /**
+   * Waits in the lock's line for up to `waitMs`: the lock, or null when the holder did not let go
+   * in time (the caller then steals). A lock stolen after it was granted calls `onLost`.
+   */
+  function waitForLock(
+    manager: WorldLocks,
+    name: string,
+    waitMs: number,
+    onLost: () => void,
+  ): Promise<{ release(): void } | null> {
+    return new Promise((resolve) => {
+      let granted = false;
+      const controller = typeof AbortController === "undefined" ? null : new AbortController();
+      const timer = clock.setTimer(() => {
+        if (!granted) {
+          if (controller) controller.abort();
+          else resolve(null);
+        }
+      }, waitMs);
+      try {
+        manager
+          .request(name, controller ? { signal: controller.signal } : {}, () => {
+            granted = true;
+            clock.clearTimer(timer);
+            return new Promise<void>((release) => resolve({ release: () => release() }));
+          })
+          .catch(() => {
+            clock.clearTimer(timer);
+            // Not granted: the wait ran out. Granted: another page stole it.
+            if (granted) onLost();
+            else resolve(null);
+          });
+      } catch {
+        clock.clearTimer(timer);
+        resolve(null);
+      }
+    });
+  }
+
   /** Holds the Web Lock until `release`; null when it is taken (`ifAvailable`) or unsupported. */
   function acquireLock(
     name: string,
     mode: "ifAvailable" | "steal",
     onLost: () => void,
+    waitMs = 0,
   ): Promise<{ release(): void } | null> {
     const manager = locks;
     if (!manager) return Promise.resolve({ release() {} });
+    if (mode === "steal" && waitMs > 0) {
+      return waitForLock(manager, name, waitMs, onLost).then(
+        (waited) => waited ?? acquireLock(name, mode, onLost),
+      );
+    }
     return new Promise((resolve) => {
       try {
         manager
@@ -548,6 +643,57 @@ export function createSaveStore(options: SaveStoreOptions = {}): SaveStore {
     }
   }
 
+  /**
+   * The recovery copy of a world as an envelope, or null: none stored, it builds on another
+   * revision than `base` (a newer full save landed, or an older one is stored), it cannot be read,
+   * or it is not a valid envelope. Never throws: a copy that is not usable is no copy, and the
+   * caller goes on with the full save.
+   */
+  async function readRecovery(
+    gameId: string,
+    worldId: string,
+    base: number,
+  ): Promise<SaveEnvelope | null> {
+    try {
+      const database = await db();
+      const raw = await transact<unknown>(
+        database,
+        ["saves"],
+        "readonly",
+        (tx, done) => get(tx.objectStore("saves"), recoveryKey(gameId, worldId), done),
+        undefined,
+      );
+      if (!isRecord(raw) || raw.gameId !== gameId || raw.base !== base) return null;
+      const { header, body: stored, enc, sizeBytes } = raw;
+      if (
+        !isRecord(header) ||
+        !isBytes(stored) ||
+        (enc !== "gzip" && enc !== "json") ||
+        typeof sizeBytes !== "number" ||
+        header.worldId !== worldId
+      ) {
+        return null;
+      }
+      // `decode` reads the columns it checks from a row-like value.
+      const decoded = await decode({ enc, sizeBytes, body: stored } as SaveListEntry & {
+        body: Uint8Array;
+      });
+      if (!isRecord(decoded) || !isCleanJson(decoded)) return null;
+      const checked = validateEnvelope(
+        {
+          ...header,
+          run: decoded.run,
+          data: decoded.data,
+          ...(decoded.kept !== undefined && { kept: decoded.kept }),
+        },
+        { gameId },
+      );
+      return checked.ok ? checked.envelope : null;
+    } catch {
+      return null;
+    }
+  }
+
   // -- writing ----------------------------------------------------------------------------
 
   let persistAsked = false;
@@ -585,6 +731,50 @@ export function createSaveStore(options: SaveStoreOptions = {}): SaveStore {
                 done("stale");
               } else {
                 saves.put(row);
+                // The recovery copy builds on the full save before this one: it goes with it, in
+                // the same transaction (a newer full save always drops it).
+                saves.delete(recoveryKey(row.gameId, row.worldId));
+                done("written");
+              }
+            },
+          );
+        });
+      },
+      "stale",
+    );
+  }
+
+  /**
+   * The write transaction of a recovery copy: the claim is this writer's, the full save is there,
+   * not ended, and still at the revision the copy builds on; then the copy replaces the one before.
+   * One `put`: a write that does not finish leaves the old copy, never half of one.
+   */
+  async function writeRecoveryRow(
+    row: RecoveryRow,
+    gen: number,
+    worldId: string,
+  ): Promise<TxVerdict> {
+    const database = await db();
+    return transact<TxVerdict>(
+      database,
+      ["saves", "claims"],
+      "readwrite",
+      (tx, done) => {
+        const claims = tx.objectStore("claims");
+        const saves = tx.objectStore("saves");
+        get<{ gen?: unknown } | undefined>(claims, key(row.gameId, worldId), (current) => {
+          if (current?.gen !== gen) {
+            done("fenced");
+            return;
+          }
+          get<{ revision?: unknown; ended?: unknown } | undefined>(
+            saves,
+            key(row.gameId, worldId),
+            (full) => {
+              if (full?.ended === true) done("final");
+              else if (full === undefined || full.revision !== row.base) done("stale");
+              else {
+                saves.put(row);
                 done("written");
               }
             },
@@ -617,6 +807,7 @@ export function createSaveStore(options: SaveStoreOptions = {}): SaveStore {
           get<Record<string, unknown> | undefined>(saves, key(gameId, worldId), (old) => {
             if (!old) return;
             if (old.ended !== true) saves.put({ ...old, ended: true });
+            saves.delete(recoveryKey(gameId, worldId));
             done("marked");
           });
         });
@@ -800,6 +991,92 @@ export function createSaveStore(options: SaveStoreOptions = {}): SaveStore {
       });
     }
 
+    // -- the recovery copy (2C) ----------------------------------------------------------------
+
+    let recoveryRunning = false;
+    let recoveryPending: Job | null = null;
+
+    /** One attempt at one copy. Never throws, never retries. */
+    async function recoveryAttempt(envelope: SaveEnvelope): Promise<WriteResult> {
+      const revision = envelope.revision;
+      if (fenced || released) return stopped(revision);
+      // A full save in flight comes first: it drops the copy when it lands anyway.
+      if (running || pending) return { status: "stale", revision };
+      try {
+        const { enc, body } = await encode(envelope);
+        const row: RecoveryRow = {
+          gameId,
+          worldId: recoveryKey(gameId, worldId)[1],
+          base: revision,
+          at: envelope.savedAt,
+          header: {
+            format: envelope.format,
+            gameId: envelope.gameId,
+            worldId: envelope.worldId,
+            name: envelope.name,
+            gameVersion: envelope.gameVersion,
+            ...(envelope.generatorVersion !== undefined && {
+              generatorVersion: envelope.generatorVersion,
+            }),
+            createdAt: envelope.createdAt,
+            savedAt: envelope.savedAt,
+            kind: envelope.kind,
+            ended: false,
+            revision,
+            meta: envelope.meta,
+          },
+          sizeBytes: body.byteLength,
+          enc,
+          body,
+        };
+        const verdict = await withTimeout(writeRecoveryRow(row, gen, worldId), writeTimeoutMs);
+        if (verdict === "fenced") {
+          fence();
+          return stopped(revision);
+        }
+        return verdict === "written"
+          ? { status: "written", revision, sizeBytes: row.sizeBytes }
+          : { status: verdict, revision };
+      } catch (error) {
+        return { status: "failed", revision, error: errorText(error) };
+      }
+    }
+
+    function saveRecovery(envelope: SaveEnvelope): Promise<WriteResult> {
+      if (fenced || released) return Promise.resolve(stopped(envelope.revision));
+      if (envelope.worldId !== worldId || envelope.gameId !== gameId) {
+        return Promise.resolve<WriteResult>({
+          status: "failed",
+          revision: envelope.revision,
+          error: "The capture belongs to another world",
+        });
+      }
+      // An ended capture is a full save's business (d31), never a copy.
+      if (envelope.ended) return Promise.resolve({ status: "stale", revision: envelope.revision });
+      return new Promise<WriteResult>((resolve) => {
+        const job: Job = { envelope, auto: false, waiters: [resolve] };
+        if (recoveryRunning) {
+          // The newer copy replaces the waiting one.
+          for (const waiter of recoveryPending?.waiters ?? []) {
+            waiter({ status: "stale", revision: recoveryPending?.envelope.revision ?? 0 });
+          }
+          recoveryPending = job;
+          return;
+        }
+        recoveryRunning = true;
+        void (async () => {
+          let next: Job | null = job;
+          while (next) {
+            const result = await recoveryAttempt(next.envelope);
+            for (const waiter of next.waiters) waiter(result);
+            next = recoveryPending;
+            recoveryPending = null;
+          }
+          recoveryRunning = false;
+        })();
+      });
+    }
+
     return {
       gameId,
       worldId,
@@ -811,6 +1088,8 @@ export function createSaveStore(options: SaveStoreOptions = {}): SaveStore {
         return flags.lockLost;
       },
       nextRevision: () => ++counter,
+      currentRevision: () => counter,
+      saveRecovery,
       save,
       retry() {
         const capture = lastFailed;
@@ -835,6 +1114,9 @@ export function createSaveStore(options: SaveStoreOptions = {}): SaveStore {
         pending = null;
         for (const resolve of waiting?.waiters ?? [])
           resolve(stopped(waiting?.envelope.revision ?? 0));
+        const copy = recoveryPending;
+        recoveryPending = null;
+        for (const resolve of copy?.waiters ?? []) resolve(stopped(copy?.envelope.revision ?? 0));
         lock.release();
       },
     };
@@ -854,6 +1136,7 @@ export function createSaveStore(options: SaveStoreOptions = {}): SaveStore {
         () => {
           flags.lockLost = true;
         },
+        openOptions.waitMs ?? 0,
       );
       if (!lock) return failure("locked");
       try {
@@ -904,9 +1187,26 @@ export function createSaveStore(options: SaveStoreOptions = {}): SaveStore {
     get: getRow,
     readEnvelope,
 
+    async readNewest(gameId, worldId) {
+      const read = await readEnvelope(gameId, worldId);
+      if (!read.ok || read.envelope.ended) return read;
+      const copy = await readRecovery(gameId, worldId, read.envelope.revision);
+      return copy ? { ok: true, envelope: copy } : read;
+    },
+
     async load(game, worldId, loadOptions) {
       const read = await readEnvelope(game.id, worldId);
       if (!read.ok) return read;
+      // The newest state: the recovery copy on top of this full save, when it builds on exactly
+      // this revision and the game accepts it. A copy that is missing, older, damaged or refused
+      // is ignored: the full save is what loads, never worse than without copies.
+      if (!read.envelope.ended) {
+        const copy = await readRecovery(game.id, worldId, read.envelope.revision);
+        if (copy) {
+          const fromCopy = loadSave(game, copy, loadOptions);
+          if (fromCopy.ok) return fromCopy;
+        }
+      }
       const loaded = loadSave(game, read.envelope, loadOptions);
       return loaded.ok ? loaded : toFailure(loaded);
     },
@@ -919,6 +1219,7 @@ export function createSaveStore(options: SaveStoreOptions = {}): SaveStore {
         "readwrite",
         (tx) => {
           tx.objectStore("saves").delete(key(gameId, worldId));
+          tx.objectStore("saves").delete(recoveryKey(gameId, worldId));
           tx.objectStore("claims").delete(key(gameId, worldId));
         },
         undefined,

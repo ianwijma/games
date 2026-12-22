@@ -1,28 +1,55 @@
 /**
  * Mine or Die: the pure rules. One `defineRealtimeGame` export; the logic lives in `act.ts`,
  * `step.ts`, `move.ts` and `sync.ts`. Deterministic: only `ctx.random` and `ctx.tick`, no clocks.
+ * From 2C the round state is a small head; the world (chunks, buildings, items, samples, reports)
+ * lives in the worker beside it and reaches `tick`, `action` and the seat hooks as `ctx.world`.
  */
+import { createRandom } from "@games/game";
 import { defineRealtimeGame } from "@games/realtime";
 import { applyAction } from "./act";
-import { normaliseConfig, parseAction, parseControls } from "./parse";
+import {
+  type AreaCache,
+  applyArea,
+  areaNews,
+  areaPending,
+  createAreaCache,
+  resetArea,
+} from "./area/guest";
+import { area, areaAck, areaReset } from "./area/host";
+import { checkConfig, normaliseConfig, parseAction, parseControls, validConfig } from "./parse";
 import { saves } from "./saves";
 import { admitReason, joinPlayer, leavePlayer } from "./seats";
 import { stepRound } from "./step";
 import { applyEventTo, predictFrom, setupRound, snapshotOf } from "./sync";
-import { TUNING } from "./tuning";
+import { TUNING, WORLD } from "./tuning";
 import {
   type Action,
   type Config,
   type Controls,
   type Event,
+  type Head,
   NEUTRAL_CONTROLS,
   newScratch,
   type Scratch,
   type Snapshot,
-  type State,
+  type World,
+  type WorldData,
 } from "./types";
+import { createWorld, newWorldData } from "./worldstate";
 
-export const game = defineRealtimeGame<State, Controls, Action, Config, Snapshot, Event, Scratch>({
+export type { AreaCache };
+
+export const game = defineRealtimeGame<
+  Head,
+  Controls,
+  Action,
+  Config,
+  Snapshot,
+  Event,
+  Scratch,
+  World,
+  AreaCache
+>({
   id: "mine-or-die",
   // 4: reach 2.5 and work that survives crafting (d179, d180). Not a shape change, but an old host
   // would apply the old rules to a new page, so mixed rooms are refused.
@@ -50,11 +77,17 @@ export const game = defineRealtimeGame<State, Controls, Action, Config, Snapshot
   //    `waiting`), the `pick`, `assign` and `goOn` actions, the `picks`, `assign` and `wait` events,
   //    the `join` and `left` events carry the character; `Config.picks`. The first version with a
   //    save (`saves`), so no older save exists.
-  version: 15,
+  // 16: 2C, streaming and 20 players: the state is a head (`reportId`, `reportFirst`) and the world
+  //    is the worker's (`world`); no event carries a tile, building, belt, mine, chest, arm,
+  //    inventory or sample (the `tile`, `build`, `destroy`, `belt`, `mine`, `chest`, `arm`, `refill`,
+  //    `samples`, `inv` and `full` events are gone, `join` and `assign` carry no items); the day
+  //    report is built at the day's end; 20 seats; no world-full limit. A version 15 save is
+  //    migrated (`saves.migrate`), a version 15 page never joins a version 16 room.
+  version: 16,
   minPlayers: 1,
   maxPlayers: TUNING.maxSeats,
   defaultConfig: normaliseConfig(undefined),
-  validateConfig: normaliseConfig,
+  validateConfig: checkConfig,
   // The owner's device is always the host; guests wait with a countdown when it is away (d116).
   owner: "fixed",
   // A player may join a running round; the owner lets them in (d44, d125, d227).
@@ -71,28 +104,62 @@ export const game = defineRealtimeGame<State, Controls, Action, Config, Snapshot
 
   setup: setupRound,
   createScratch: newScratch,
-  tick(state, scratch, inputs, ctx) {
-    stepRound(state, scratch, inputs, ctx);
+  tick(state, _scratch, inputs, ctx) {
+    // A chunk is encoded for the area at most once a stamp: every tick and action raises it.
+    ctx.world.area.stamp += 1;
+    ctx.world.area.ticks += 1;
+    stepRound(state, ctx.world, inputs, ctx);
   },
-  action(state, scratch, actor, action, ctx) {
-    applyAction(state, scratch, actor, action, ctx);
+  action(state, _scratch, actor, action, ctx) {
+    ctx.world.area.stamp += 1;
+    applyAction(state, ctx.world, actor, action, ctx);
   },
   playerJoined(state, _scratch, player, ctx) {
-    joinPlayer(state, player, ctx);
+    joinPlayer(state, ctx.world, player, ctx);
   },
   playerGone(state, _scratch, player, ctx) {
     // A player who leaves stops working and their figure leaves the map; their record stays in
-    // State, out of reach (2A). The owner leaving after a failed day ends the round.
-    leavePlayer(state, player, ctx);
+    // the world, out of reach (2A). The owner leaving after a failed day ends the round.
+    leavePlayer(state, ctx.world, player, ctx);
     if (state.phase === "over" && player === ctx.owner) state.finished = true;
   },
   // A co-op round has no ranking; it ends only when the owner finishes a failed run (d4, d31).
   // The placements list everyone who played this room, a departed player included (their name stays).
   result: (state) =>
     state.finished ? { winner: null, placements: Object.keys(state.names) } : null,
-  // The owner's device saves the world and continues it later, also in another room (2B, d114).
-  saves,
   snapshot: (state) => snapshotOf(state),
   applyEvent: applyEventTo,
   predict: predictFrom,
+  // The owner's device holds the world and saves it to continue later, also in another room (2B,
+  // d114): the save is `{ head, world }` (`saves.ts`), taken in the worker at a tick boundary.
+  world: {
+    create({ config, seed, save }) {
+      if (save) return createWorld(save as unknown as WorldData);
+      // The owner page checked the size before Start; so does the world (d149).
+      if (!validConfig(config)) throw new Error("bad config");
+      const cfg = normaliseConfig(config);
+      // The round's seed is the lobby's, else the first draw of the round's generator, as `setup` makes it.
+      const worldSeed = cfg.seed ?? createRandom(seed).int(0x7fffffff);
+      return createWorld(
+        newWorldData(worldSeed, {
+          side: cfg.side ?? WORLD.defaultSide,
+          orePlenty: cfg.orePlenty ?? "normal",
+        }),
+      );
+    },
+    // What a seat is sent of the world, what its cache reports, and the cache itself (`area/`).
+    area,
+    areaAck,
+    areaReset,
+    ...saves,
+    cache: {
+      create: createAreaCache,
+      apply: applyArea,
+      reset: resetArea,
+      // The news is plain JSON (`AreaNews`); the core sends it as it is.
+      news: (cache) => areaNews(cache) as never,
+      // The owner's own page tells the worker at once what it wants told again (belts, chunks).
+      pending: areaPending,
+    },
+  },
 });

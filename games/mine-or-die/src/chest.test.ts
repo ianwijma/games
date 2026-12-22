@@ -6,7 +6,6 @@ import { pitCentre } from "./gen";
 import { countItem } from "./inventory";
 import type { ItemId, Slot } from "./items";
 import { RECIPE_LIST } from "./recipes";
-import { applyEventTo, withoutHostTruth } from "./sync";
 import { createRig, type Rig } from "./testing";
 import { PIT_VALUES, RECIPE_SECONDS, TUNING } from "./tuning";
 import type { Event, PlayerState, Rot } from "./types";
@@ -62,10 +61,7 @@ describe("chest: placing and removing", () => {
     const events = rig.act(0, { type: "place", slot: 0, item: "chest", x: CX, y: CY, rot: 0 });
     expect(rig.chestAt(CX, CY)).toEqual([null, null, null]);
     expect(countItem(me(rig).inv, "chest")).toBe(0);
-    expect(events.map((e) => e.t)).toEqual(["inv", "build"]);
-    expect(events.find((e) => e.t === "build")).toMatchObject({
-      b: { kind: "chest", x: CX, y: CY },
-    });
+    expect(events).toEqual([]); // the building reaches a seat only in its area (2C)
   });
 
   it("refuses the pit, a building and a tile out of reach", () => {
@@ -98,7 +94,7 @@ describe("chest: placing and removing", () => {
     expect(countItem(me(rig).inv, "chest")).toBe(1);
     expect(countItem(me(rig).inv, "iron-ore")).toBe(12);
     expect(countItem(me(rig).inv, "coal")).toBe(3);
-    expect(events.map((e) => e.t)).toEqual(["inv", "destroy"]);
+    expect(events).toEqual([]);
   });
 
   it("is refused with 'Make room first.' when it all does not fit, and nothing changes", () => {
@@ -162,26 +158,6 @@ describe("chest: placing and removing", () => {
   });
 });
 
-describe("chest: guests", () => {
-  it("hear of a chest by its build event, never hold its slots, and lose it with the destroy event", () => {
-    const host = createRig(1);
-    const guest = structuredClone(host.state);
-    host.give(0, "chest", 1);
-    host.place(0, CX + 0.5, CY + 2.5);
-    for (const e of host.act(0, { type: "place", slot: 0, item: "chest", x: CX, y: CY, rot: 0 })) {
-      applyEventTo(guest, e);
-    }
-    must(host.chestAt(CX, CY))[0] = stack("coal", 4);
-    const chunk = (s: typeof guest) => s.chunks[`${Math.floor(CX / 16)},${Math.floor(CY / 16)}`];
-    expect(chunk(guest)?.chest).toBeUndefined(); // the guest copy holds buildings only
-    expect(withoutHostTruth(guest).chunks).toEqual(withoutHostTruth(host.state).chunks);
-    expect(chunk(guest)?.b).toBeDefined();
-    for (const e of host.act(0, { type: "remove", x: CX, y: CY })) applyEventTo(guest, e);
-    expect(chunk(guest)).toBeUndefined();
-    expect(withoutHostTruth(guest).chunks).toEqual(withoutHostTruth(host.state).chunks);
-  });
-});
-
 describe("chest: intake", () => {
   // The belt that points at the chest, for each way it can point.
   const FROM: Record<Rot, [number, number]> = { 0: [-1, 0], 1: [0, -1], 2: [1, 0], 3: [0, 1] };
@@ -242,7 +218,7 @@ describe("chest: intake", () => {
     expect(mine.held).toBeNull();
   });
 
-  it("a mine keeps its ore when the chest has no room, and the chest says Full", () => {
+  it("a mine keeps its ore when the chest has no room", () => {
     const rig = createRig(1);
     const at = must(rig.mineSpot());
     rig.put("mine", at.x, at.y, 0);
@@ -250,17 +226,16 @@ describe("chest: intake", () => {
     rig.put("chest", out.x, out.y, 0);
     const mine = must(rig.mineAt(at.x, at.y));
     must(rig.chestAt(out.x, out.y)).splice(0, 3, stack("wood"), stack("wood"), stack("wood"));
-    const events = rig.run(TUNING.mineSecondsPerOre * 30 + 1);
+    rig.run(TUNING.mineSecondsPerOre * 30 + 1);
     expect(mine.held).toBe(mine.ore);
     expect(held(rig, out.x, out.y)).toEqual([
       ["wood", 20],
       ["wood", 20],
       ["wood", 20],
     ]);
-    expect(events.filter((e) => e.t === "chest").at(-1)).toMatchObject({ full: true });
   });
 
-  it("a chest with no free slot for the kind offered says Full, and says it is not once it takes it", () => {
+  it("a chest with no free slot for the kind offered refuses it, and takes a kind it has room for", () => {
     const rig = createRig(1);
     const at = must(rig.mineSpot());
     rig.put("mine", at.x, at.y, 0);
@@ -275,24 +250,11 @@ describe("chest: intake", () => {
     );
     const mine = must(rig.mineAt(at.x, at.y));
     mine.held = "iron-ore";
-    const said: boolean[] = [];
-    for (const e of rig.run(3)) if (e.t === "chest") said.push(e.full);
-    expect(said).toEqual([true]); // said once: it stays full while the ore is refused
-    // A coal goes in, whatever Full said before, and the chest says it is not full now.
+    rig.run(3);
+    expect(mine.held).toBe("iron-ore"); // it stays full while the ore is refused
     mine.held = "coal";
-    const events = rig.step();
+    rig.step();
     expect(held(rig, out.x, out.y)[1]).toEqual(["coal", 3]);
-    expect(events.filter((e) => e.t === "chest")).toEqual([
-      { t: "chest", k: expect.any(String), i: expect.any(Number), full: false },
-    ]);
-  });
-
-  it("a chest of three full stacks says Full with nothing offered", () => {
-    const rig = createRig(1);
-    rig.put("chest", CX, CY, 0);
-    must(rig.chestAt(CX, CY)).splice(0, 3, stack("wood"), stack("coal"), stack("stone"));
-    const events = rig.run(1);
-    expect(events.filter((e) => e.t === "chest")).toMatchObject([{ full: true }]);
   });
 });
 
@@ -308,8 +270,7 @@ describe("grab all items", () => {
     expect(rig.chestAt(CX, CY)).toEqual([null, null, null]);
     expect(countItem(me(rig).inv, "iron-ore")).toBe(7);
     expect(countItem(me(rig).inv, "coal")).toBe(20);
-    expect(events.map((e) => e.t)).toEqual(["inv", "chest"]);
-    expect(events[1]).toMatchObject({ t: "chest", full: false });
+    expect(events).toEqual([]);
     expect(rig.chestAt(CX, CY)).toBeDefined(); // the chest stays
   });
 
@@ -382,8 +343,7 @@ describe("grab all items", () => {
     expect(rig.beltAt(CX, CY)?.q).toEqual([]);
     expect(countItem(me(rig).inv, "coal")).toBe(2);
     expect(countItem(me(rig).inv, "iron-ore")).toBe(1);
-    expect(events.map((e) => e.t)).toEqual(["inv", "belt"]);
-    expect(events[1]).toMatchObject({ t: "belt", q: [] });
+    expect(events).toEqual([]);
   });
 
   it("a belt grab with room for one kind leaves the other items where they were", () => {
@@ -412,8 +372,7 @@ describe("grab all items", () => {
     const events = rig.act(0, { type: "grab", x: at.x + 1, y: at.y + 1 }); // any tile of the mine
     expect(mine.held).toBeNull();
     expect(countItem(me(rig).inv, "coal")).toBe(1);
-    expect(events.map((e) => e.t)).toEqual(["inv", "mine"]);
-    expect(events[1]).toMatchObject({ t: "mine", status: "working", ore: mine.ore });
+    expect(events).toEqual([]);
     expect(() => rig.act(0, { type: "grab", x: at.x, y: at.y })).toThrow("Nothing to grab.");
   });
 

@@ -56,6 +56,8 @@ export interface ChunkFrame {
     put: PutSprite,
     covered: ReadonlySet<number>,
     side: number,
+    /** Chunks drawn as smog by the caller (`cy * 8192 + cx`): nothing of their own is drawn. */
+    skip?: ReadonlySet<number>,
   ): void;
   /** The chunks whose standing image was drawn this frame (what a tap may land on). */
   readonly stands: readonly ChunkEntry[];
@@ -176,7 +178,7 @@ export function createChunkFrame(reader: TileReader, cache: ChunkCache): ChunkFr
       box.y1 = (ry1 + 2) * CHUNK - 1;
       return true;
     },
-    draw(c, view, dpr, env, put, covered, side) {
+    draw(c, view, dpr, env, put, covered, side, skip) {
       vis.length = 0;
       stands.length = 0;
       drawn = 0;
@@ -186,6 +188,7 @@ export function createChunkFrame(reader: TileReader, cache: ChunkCache): ChunkFr
         for (let cx = ax0; cx <= ax1; cx++) {
           if (!onScreen(view, cx, cy)) continue;
           if (cx >= -1 && cy >= -1 && cx <= count && cy <= count) {
+            if (skip && cx >= 0 && cy >= 0 && skip.has(cy * 8192 + cx)) continue;
             vis.push(cache.entry(cx, cy));
             continue;
           }

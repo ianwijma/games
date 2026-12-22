@@ -6,14 +6,14 @@
 import { GameError, type PlayerId } from "@games/game";
 import type { ActionContext, RealtimeContext, TickInput } from "@games/realtime";
 import { M } from "./messages";
-import type { Action, Controls, Event, State } from "./types";
+import type { Action, Controls, Event, Head } from "./types";
 
 const sameList = (a: readonly string[], b: readonly string[]): boolean =>
   a.length === b.length && a.every((v, i) => v === b[i]);
 
 /** A player votes or takes the vote back. Idempotent: a repeat changes nothing and says nothing. */
 export function voteEndDay(
-  state: State,
+  state: Head,
   actor: PlayerId,
   a: Extract<Action, { type: "voteEndDay" }>,
   ctx: ActionContext<Event>,
@@ -30,7 +30,7 @@ export function voteEndDay(
  * every seated player has voted. Returns true when the day should end now.
  */
 export function stepVotes(
-  state: State,
+  state: Head,
   inputs: readonly TickInput<Controls>[],
   ctx: RealtimeContext<Event>,
 ): boolean {

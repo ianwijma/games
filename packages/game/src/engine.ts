@@ -259,6 +259,7 @@ export function stepWith<S, Sl, C>(
         players: seats,
         config: next.config,
         ...(env.peers && { peers: env.peers }),
+        ...(next.ownerId && { owner: next.ownerId }),
         round: env.round,
       });
       next.players = seats;

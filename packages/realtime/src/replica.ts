@@ -46,12 +46,23 @@ export class Replica<State, Controls, Snapshot, Event> {
   private samples: { n: number; controls: Controls }[] = [];
   /** An `applyEvent` failure was logged already (once per replica, not per batch). */
   private applyFailed = false;
+  /**
+   * `world` games: the page's area cache of the installed round (`WorldCache`), handed to `predict`
+   * as its fifth argument. One per round: the session makes a new one when the round changes.
+   * `undefined` for a game without a world.
+   */
+  cache: unknown = undefined;
+  /** Called when `clear` dropped a cache, so a board that draws from it re-renders. */
+  onCacheDropped: (() => void) | null = null;
 
   constructor(private readonly definition: AnyRealtimeGame) {}
 
   clear(): void {
     this.game = null;
     this.snaps = [];
+    const hadCache = this.cache !== undefined;
+    this.cache = undefined;
+    if (hadCache) this.onCacheDropped?.();
     this.clearPrediction();
   }
 
@@ -175,6 +186,7 @@ export class Replica<State, Controls, Snapshot, Event> {
       seat,
       this.samples.map((s) => s.controls),
       game.game,
+      this.cache,
     );
   }
 

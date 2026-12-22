@@ -13,7 +13,8 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run --passWithNoTests",
+    "test:async": "REALTIME_WORKER_DELAY_MS=7 vitest run --passWithNoTests"
   },
   "dependencies": {
     "@games/game": "*",
@@ -25,6 +26,7 @@
     "@types/node": "^22.19.0",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
+    "fake-indexeddb": "6.2.8",
     "jsdom": "31.3.0",
     "react-dom": "19.3.1",
     "typescript": "5.9.3",

@@ -4,12 +4,12 @@ on:
   pull_request:
   push:
     branches: [main, develop]
-  # preview.yml runs these checks before it builds a preview.
+  # release.yml runs these checks before a release.
   workflow_call:
 
 concurrency:
-  # github.workflow is the caller's name when called, so a preview's checks and the PR's own CI
-  # run do not cancel each other.
+  # github.workflow is the caller's name when called, so a release's checks and a branch's own
+  # CI run do not cancel each other.
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 

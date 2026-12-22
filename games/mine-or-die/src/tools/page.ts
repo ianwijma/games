@@ -12,11 +12,13 @@ import { ITEM_NAMES } from "../client/slots";
 import { ItemIcon } from "../client/Ui";
 import { game } from "../game";
 import { ITEM_IDS } from "../items";
-import { bound, worldLimit } from "../limit";
-import type { State } from "../types";
+import type { Head } from "../types";
 import { CHEAT } from "./constants";
 
 const kb = (bytes: number): string => (bytes / 1000).toFixed(1);
+
+/** The head's size as it is committed: the world's data is never in it (2C). */
+const headBytes = (head: Head): number => new TextEncoder().encode(JSON.stringify(head)).length;
 
 /** What the performance recorder logs each frame, from integers the loop and the renderer keep. */
 const PERF_COLUMNS: PerfColumn[] = [
@@ -47,7 +49,7 @@ const PERF_COLUMNS: PerfColumn[] = [
   { name: "chunksKept" },
 ];
 
-export const pageTools = definePageTools<State>({
+export const pageTools = definePageTools<Head>({
   groups: [
     { id: "items", label: "Items" },
     { id: "time", label: "Time" },
@@ -212,8 +214,8 @@ export const pageTools = definePageTools<State>({
   overlays: [
     {
       id: "state",
-      label: "State size",
-      read: (world) => `${kb(bound(world, world.seats))} / ${kb(worldLimit())} KB`,
+      label: "Head size",
+      read: (head) => `${kb(headBytes(head))} KB`,
     },
     { id: "grid", label: "Chunk grid", read: () => "on" },
   ],

@@ -8,7 +8,7 @@ import { pitCentre } from "../gen";
 import { createRig } from "../testing";
 import type { State } from "../types";
 import { locate } from "../world";
-import { BeltSim } from "./beltsim";
+import { BeltRuns } from "./beltruns";
 import { createRenderer, type Extras, type GhostDraw, NO_EXTRAS } from "./render";
 
 const C = pitCentre(128);
@@ -56,7 +56,7 @@ function frameOf(world: State, extras: Extras): { sprites: string[]; texts: stri
 }
 
 const pictures = (chests: Map<string, boolean>): Extras["pictures"] => ({
-  belts: new BeltSim(),
+  belts: new BeltRuns(),
   mines: new Map(),
   ores: new Map(),
   chests,

@@ -38,7 +38,9 @@ const world = (): WorldView => ({
 function fakeSprites(size: readonly [number, number, number, number] = [10, 10, 5, 8]): Sprites {
   const made = new Map<string, Sprite>();
   const sprite = (name: string, args: unknown[]): Sprite => {
-    const key = `${name}:${args.map((a) => JSON.stringify(a)).join(":")}`;
+    // Called for every tile of every frame: no `JSON.stringify` for the numbers.
+    let key = name;
+    for (const a of args) key += `:${typeof a === "number" ? a : JSON.stringify(a)}`;
     let s = made.get(key);
     if (!s) {
       const canvas = {} as HTMLCanvasElement;
@@ -48,11 +50,17 @@ function fakeSprites(size: readonly [number, number, number, number] = [10, 10, 
     }
     return s;
   };
+  const getters = new Map<string, (...args: unknown[]) => Sprite>();
   return new Proxy({} as Sprites, {
-    get:
-      (_t, name) =>
-      (...args: unknown[]) =>
-        sprite(String(name), args),
+    get: (_t, name) => {
+      const n = String(name);
+      let fn = getters.get(n);
+      if (!fn) {
+        fn = (...args: unknown[]) => sprite(n, args);
+        getters.set(n, fn);
+      }
+      return fn;
+    },
   });
 }
 
