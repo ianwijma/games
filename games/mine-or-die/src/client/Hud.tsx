@@ -409,6 +409,13 @@ export function confirmLabel(what: string, count: number, turns: number): string
   return `${placed}, turn ${turns}`;
 }
 
+/**
+ * A building's name in the confirm button: the kind as it is ("belt", "smelter"), but a crafter by
+ * the name it has everywhere else ("Crafter II", not "crafter-2").
+ */
+export const buildName = (kind: BuildingKind): string =>
+  kind.startsWith("crafter-") ? ITEM_NAMES[kind as ItemId] : kind;
+
 /** Turn and confirm for the building held (d138). The turn button turns a single ghost only. */
 export function BuildBar({
   kind,
@@ -439,7 +446,7 @@ export function BuildBar({
   onTurn(): void;
   onConfirm(): void;
 }) {
-  const what = kind;
+  const what = buildName(kind);
   const busy = pending > 0;
   return (
     <>
