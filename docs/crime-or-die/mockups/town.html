@@ -1,0 +1,36 @@
+<!doctype html><meta charset="utf-8"><title>Town, round 3</title>
+<style>
+  html,body{margin:0;background:#15131c;color:#f4efe6;font-family:'Trebuchet MS','DejaVu Sans',Verdana,sans-serif}
+  h1{margin:0;padding:30px 0 20px;text-align:center;font-size:44px}
+  .grid{display:grid;grid-template-columns:repeat(2,auto);gap:26px 30px;justify-content:center;padding:0 40px 36px}
+  .c{display:flex;flex-direction:column;align-items:center;gap:12px}
+  .ph{border-radius:22px;padding:7px;background:#000;box-shadow:0 0 0 2px #3a3646}
+  .ph>div{border-radius:16px}
+  .l{font-size:25px;font-weight:800;text-align:center}
+  .l b{color:#ffd45e;margin-right:6px}
+  .l small{display:block;font-size:16px;font-weight:600;color:#bdb5c9;margin-top:3px}
+</style>
+<body><script src="co.js"></script><script src="town.js"></script>
+<script>
+  // ?k=r1 single landscape. ?k=r1&z=1 zoomed out. No k: the sheet. ?fav=r1 picks the zoomed-out panel.
+  const Q = new URLSearchParams(location.search);
+  const NEAR = { vb: [-250, -340, 844, 390], town: CO.town, zoom: 1 };
+  const ZV = 2.6;
+  const FAR = (fav) => ({ vb: [172 - 422 * ZV, -150 - 195 * ZV + 150, 844 * ZV, 390 * ZV], size: [844, 390], town: CO.town, zoom: ZV, nohud: true, top: () => { const v = [172 - 422 * ZV, -195 * ZV, 844 * ZV, 390 * ZV]; return '<g transform="translate(' + v[0] + ' ' + v[1] + ') scale(' + ZV + ') translate(' + -v[0] + ' ' + -v[1] + ')">' + CO.hud(v[0], v[1], 844) + '</g>'; } });
+  if (Q.get('k')) {
+    const far = Q.get('z'), o = far ? FAR() : NEAR;
+    document.body.appendChild(CO.view(Q.get('k'), o, 844, 390));
+  } else {
+    const fav = Q.get('fav') || 'r1', s = 0.75;
+    document.body.insertAdjacentHTML('beforeend', '<h1>' + (Q.get('t') || 'Question 1 of 17: Art style, round 3') + '</h1><div class="grid" id="g"></div>');
+    const NM = { r1: 'Brick and soot', r2: 'Dusk shopfronts', r3: 'Concrete slabs' };
+    const panel = (key, tag, name, sub, o) => {
+      const c = document.createElement('div'); c.className = 'c';
+      const p = document.createElement('div'); p.className = 'ph'; p.appendChild(CO.view(key, o, Math.round(844 * s), Math.round(390 * s)));
+      const l = document.createElement('div'); l.className = 'l'; l.innerHTML = '<b>' + tag + ':</b>' + name + (sub ? '<small>' + sub + '</small>' : '');
+      c.appendChild(p); c.appendChild(l); document.getElementById('g').appendChild(c);
+    };
+    ['r1', 'r2', 'r3'].forEach((k) => panel(k, k.toUpperCase(), NM[k], '', NEAR));
+    panel(fav, fav.toUpperCase() + ' zoomed out', NM[fav], 'A few city blocks', FAR());
+  }
+</script></body>

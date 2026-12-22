@@ -1,0 +1,25 @@
+<!doctype html><meta charset="utf-8"><title>Art direction</title>
+<style>
+  html,body{margin:0;background:#15131c;color:#f4efe6;font-family:'Trebuchet MS','DejaVu Sans',Verdana,sans-serif}
+  body{width:1500px;padding:0 0 36px}
+  h1{margin:0;padding:34px 0 22px;text-align:center;font-size:44px;letter-spacing:.5px}
+  .row{display:flex;gap:28px;justify-content:center}
+  .c{display:flex;flex-direction:column;align-items:center;gap:16px}
+  .ph{border-radius:34px;padding:8px;background:#000;box-shadow:0 0 0 2px #3a3646}
+  .ph>div{border-radius:27px}
+  .l{font-size:30px;font-weight:800}
+  .l b{color:#ffd45e;margin-right:6px}
+</style>
+<body><h1 id="t">Art direction</h1><div class="row" id="r"></div>
+<script src="co.js"></script>
+<script>
+  const q = new URLSearchParams(location.search).get('t');
+  if (q) document.getElementById('t').textContent = q;
+  const s = 0.84, w = Math.round(390 * s), h = Math.round(844 * s), r = document.getElementById('r');
+  [['a', 'A', 'Sunny poster'], ['b', 'B', 'Neon night'], ['c', 'C', 'Pixel grit'], ['d', 'D', 'Toy diorama']].forEach((k) => {
+    const c = document.createElement('div'); c.className = 'c';
+    const p = document.createElement('div'); p.className = 'ph'; p.appendChild(CO.view(k[0], {}, w, h));
+    const l = document.createElement('div'); l.className = 'l'; l.innerHTML = '<b>' + k[1] + ':</b>' + k[2];
+    c.appendChild(p); c.appendChild(l); r.appendChild(c);
+  });
+</script></body>

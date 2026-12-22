@@ -1,0 +1,30 @@
+<!doctype html><meta charset="utf-8"><title>City layout</title>
+<style>
+  html,body{margin:0;background:#15131c;color:#f4efe6;font-family:'Trebuchet MS','DejaVu Sans',Verdana,sans-serif}
+  h1{margin:0;padding:30px 0 20px;text-align:center;font-size:46px}
+  .wrap{display:flex;gap:36px;justify-content:center;align-items:flex-start;padding:0 40px 36px}
+  .col{display:flex;flex-direction:column;gap:22px}
+  .c{display:flex;flex-direction:column;align-items:center;gap:12px}
+  .ph{border-radius:22px;padding:7px;background:#000;box-shadow:0 0 0 2px #3a3646}
+  .ph>div{border-radius:16px}
+  .l{font-size:25px;font-weight:800;text-align:center}
+  .l b{color:#ffd45e;margin-right:6px}
+  .l small{display:block;font-size:17px;font-weight:600;color:#bdb5c9;margin-top:4px;max-width:860px}
+  ul{margin:0;padding:0 0 0 24px;font-size:21px;line-height:1.5;max-width:860px}
+  ul b{color:#ffd45e}
+</style>
+<body><script src="co.js"></script><script src="town.js"></script><script src="map.js"></script>
+<script>
+  // ?v=far or ?v=near single image. No v: the combined sheet.
+  const Q = new URLSearchParams(location.search);
+  const FAR = { vb: [0, 0, 9000, 7600], size: [1180, 996], zoom: 9000 / 1180, town: CO.map, nohud: true };
+  const NEAR = { vb: [3330, 2575, 844, 390], zoom: 1, town: CO.map };
+  if (Q.get('v')) {
+    document.body.appendChild(Q.get('v') === 'far' ? CO.view('r2', FAR, 1180, 996) : CO.view('r2', NEAR, 844, 390));
+  } else {
+    document.body.insertAdjacentHTML('beforeend', '<h1>City layout: first look</h1><div class="wrap"><div class="c" id="a"></div><div class="col"><div class="c" id="b"></div><ul><li><b>Islands:</b> west suburbs, centre, south-east industry, joined by three bridges</li><li><b>Tram line:</b> west avenue, over the bridge, through downtown, over the south bridge</li><li><b>Districts:</b> dense centre, suburbs with gardens, parks, docks, industrial</li><li><b>Orange rings:</b> car ramps and jumps</li></ul></div></div>');
+    const panel = (id, o, w, h, label, sub) => { const p = document.createElement('div'); p.className = 'ph'; p.appendChild(CO.view('r2', o, w, h)); const l = document.createElement('div'); l.className = 'l'; l.innerHTML = label + '<small>' + sub + '</small>'; const el = document.getElementById(id); el.appendChild(p); el.appendChild(l); };
+    panel('a', FAR, 1180, 996, '<b>Whole map</b>3-island example', 'Buildings at 3x. Far out, one pixel is about 16 units.');
+    panel('b', NEAR, 844, 390, '<b>Close-up</b>at play zoom', 'Suburb, bridge with a ramp and a car mid-jump (shadow stays on the deck), park edge, then the centre.');
+  }
+</script></body>
