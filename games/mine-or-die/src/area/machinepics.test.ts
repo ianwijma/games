@@ -239,20 +239,58 @@ describe("what a machine leaves behind", () => {
   });
 });
 
-describe("what a machine costs the stream", () => {
-  /** chest, arm, smelter, arm, chest in a row inside chunk 16,16: the smelter is fed and emptied by arms. */
-  function line(rig: Rig): MachineState {
-    rig.put("chest", X - 2, Y, 0);
-    rig.put("arm", X - 1, Y, 0);
-    const m = station(rig, "smelter", X, Y, { r: "iron-plate", in: [0] });
-    rig.put("arm", X + 2, Y, 0);
-    rig.put("chest", X + 3, Y, 0);
-    const source = rig.chestAt(X - 2, Y) as NonNullable<ReturnType<Rig["chestAt"]>>;
-    source[0] = { item: "iron-ore", n: TUNING.stackSize };
-    source[1] = { item: "coal", n: TUNING.stackSize };
-    source[2] = { item: "iron-ore", n: TUNING.stackSize };
-    return m;
+/** chest, arm, smelter, arm, chest in a row inside chunk 16,16: the smelter is fed and emptied by arms. */
+function line(rig: Rig): MachineState {
+  rig.put("chest", X - 2, Y, 0);
+  rig.put("arm", X - 1, Y, 0);
+  const m = station(rig, "smelter", X, Y, { r: "iron-plate", in: [0] });
+  rig.put("arm", X + 2, Y, 0);
+  rig.put("chest", X + 3, Y, 0);
+  const source = rig.chestAt(X - 2, Y) as NonNullable<ReturnType<Rig["chestAt"]>>;
+  source[0] = { item: "iron-ore", n: TUNING.stackSize };
+  source[1] = { item: "coal", n: TUNING.stackSize };
+  source[2] = { item: "iron-ore", n: TUNING.stackSize };
+  return m;
+}
+
+/**
+ * Chunk (cx, cy) full of machines and arms: 16 blocks of 4 x 4 tiles, a machine in the corner of
+ * each and an arm on every other tile of the block.
+ */
+function denseMachines(rig: Rig, cx: number, cy: number): { machines: number; arms: number } {
+  const kinds: BuildingKind[] = ["smelter", "crafter-1", "crafter-2", "crafter-3"];
+  const size = (kind: BuildingKind): number => (kind === "smelter" ? 2 : 3);
+  let machines = 0;
+  let arms = 0;
+  for (let block = 0; block < 16; block++) {
+    const kind = kinds[block % 4] as BuildingKind;
+    const ox = cx * 16 + (block % 4) * 4;
+    const oy = cy * 16 + Math.floor(block / 4) * 4;
+    const list = recipesFor(kind);
+    const recipe = list[list.length - 1];
+    if (!recipe) throw new Error("no recipe");
+    station(rig, kind, ox, oy, {
+      r: recipe.id,
+      in: recipe.fed.map(() => 5),
+      f: 3,
+      out: 7,
+    });
+    machines += 1;
+    for (let ty = 0; ty < 4; ty++) {
+      for (let tx = 0; tx < 4; tx++) {
+        if (tx < size(kind) && ty < size(kind)) continue;
+        rig.put("arm", ox + tx, oy + ty, ((tx + ty) % 4) as 0 | 1 | 2 | 3, "p000000000");
+        const arm = rig.armAt(ox + tx, oy + ty) as NonNullable<ReturnType<Rig["armAt"]>>;
+        arm.i = ITEM_IDS[(tx * 4 + ty) % ITEM_IDS.length] as ItemId;
+        arm.p = (1 + (tx % 3)) as 1 | 2 | 3;
+        arms += 1;
+      }
+    }
   }
+  return { machines, arms };
+}
+
+describe("what a machine costs the stream", () => {
   const versionsOf = (pieces: { k: string; key?: string; ver?: number }[]): number[] =>
     pieces.filter((p) => p.k === "ch" && p.key === KEY).map((p) => p.ver as number);
 
@@ -305,36 +343,7 @@ describe("what a machine costs the stream", () => {
     const rig = rigOf(1);
     const cx = 3;
     const cy = 3;
-    const kinds: BuildingKind[] = ["smelter", "crafter-1", "crafter-2", "crafter-3"];
-    const size = (kind: BuildingKind): number => (kind === "smelter" ? 2 : 3);
-    let machines = 0;
-    let arms = 0;
-    // 16 blocks of 4 x 4 tiles: a machine in the corner, an arm on every other tile of the block.
-    for (let block = 0; block < 16; block++) {
-      const kind = kinds[block % 4] as BuildingKind;
-      const ox = cx * 16 + (block % 4) * 4;
-      const oy = cy * 16 + Math.floor(block / 4) * 4;
-      const list = recipesFor(kind);
-      const recipe = list[list.length - 1];
-      if (!recipe) throw new Error("no recipe");
-      station(rig, kind, ox, oy, {
-        r: recipe.id,
-        in: recipe.fed.map(() => 5),
-        f: 3,
-        out: 7,
-      });
-      machines += 1;
-      for (let ty = 0; ty < 4; ty++) {
-        for (let tx = 0; tx < 4; tx++) {
-          if (tx < size(kind) && ty < size(kind)) continue;
-          rig.put("arm", ox + tx, oy + ty, ((tx + ty) % 4) as 0 | 1 | 2 | 3, "p000000000");
-          const arm = rig.armAt(ox + tx, oy + ty) as NonNullable<ReturnType<Rig["armAt"]>>;
-          arm.i = ITEM_IDS[(tx * 4 + ty) % ITEM_IDS.length] as ItemId;
-          arm.p = (1 + (tx % 3)) as 1 | 2 | 3;
-          arms += 1;
-        }
-      }
-    }
+    const { machines, arms } = denseMachines(rig, cx, cy);
     // By hand: 4 smelters with 12 arms each and 12 crafters with 7 each.
     expect(machines).toBe(16);
     expect(arms).toBe(4 * 12 + 12 * 7);
