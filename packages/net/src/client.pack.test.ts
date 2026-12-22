@@ -1,7 +1,7 @@
 import type { ClientMessage, Json } from "@games/protocol";
 import { PACK_PREFIX } from "@games/protocol";
 import { createFakeClock, Hub } from "@games/relay-core";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { RoomClient, type RoomEvents } from "./client";
 import { isPacked, packBusy, packIdle } from "./pack";
 import { memoryStorage } from "./storage";
@@ -58,7 +58,7 @@ function setup() {
     return { c, transport, sent };
   }
   const checkpoint = () => hub.snapshot().rooms[0]?.checkpoint ?? null;
-  return { clock, hub, flush, client, checkpoint };
+  return { clock, hub, flush, client, checkpoint, queue };
 }
 
 function record<K extends keyof RoomEvents>(c: RoomClient, event: K) {
@@ -282,6 +282,62 @@ describe("RoomClient packing", () => {
     await flush();
     expect(a.sent.filter((m) => m.t === "commit")).toEqual([]);
     expect(packBusy()).toBe(false);
+  });
+
+  it("a frame that cannot be packed is dropped alone: the next one still goes and packIdle resolves", async () => {
+    const { a, b, flush } = await pair();
+    const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const got = record(b.c, "message");
+    const wire: [number, boolean][] = [];
+    const poison = {
+      toJSON() {
+        throw new Error("cannot stringify");
+      },
+    } as unknown as Json;
+    a.c.send("all", big(20_000, 1), "reliable", { pack: true }); // packing: the next ones wait
+    a.c.send("all", poison, "reliable", { pack: true, onWire: (n, s) => wire.push([n, s]) });
+    a.c.send("all", "after");
+    await flush();
+    await packIdle();
+    expect(wire).toEqual([[0, false]]);
+    expect(got.map((m) => (typeof m.d === "string" ? m.d : "big"))).toEqual(["big", "after"]);
+    expect(packBusy()).toBe(false);
+    // The outbox still works afterwards.
+    a.c.send("all", big(20_000, 2), "reliable", { pack: true });
+    a.c.send("all", "again");
+    await flush();
+    expect(got.at(-1)?.d).toBe("again");
+    errors.mockRestore();
+  });
+
+  it("a now commit too big for one message goes the packed way instead", async () => {
+    const { a, flush, checkpoint } = await pair();
+    const huge = big(400_000, 7); // far over maxMessageBytes raw, small once packed
+    a.c.commit(1, huge, [], undefined, "away", { now: true });
+    expect(a.sent.filter((m) => m.t === "commit")).toEqual([]); // not raw, not at once
+    await flush();
+    const commits = a.sent.filter((m) => m.t === "commit") as (ClientMessage & { t: "commit" })[];
+    expect(commits).toHaveLength(1);
+    expect(isPacked(commits[0]?.state)).toBe(true);
+    expect(commits[0]?.owner).toBe("away");
+    expect(checkpoint()?.seq).toBe(1);
+  });
+
+  it("the close of a link waits behind a pending unpack: frames, then the close", async () => {
+    const { a, b, flush, queue } = await pair();
+    const events: string[] = [];
+    b.c.on("message", () => events.push("message"));
+    b.c.on("status", (s) => events.push(`status:${s}`));
+    a.c.send("all", big(30_000, 1), "reliable", { pack: true });
+    await packIdle(); // the packed frame is on its way
+    while (queue.length) queue.shift()?.(); // delivered to b: its unpack is now pending
+    expect(packBusy()).toBe(true);
+    b.transport.kill();
+    while (queue.length) queue.shift()?.();
+    expect(events).toEqual([]); // nothing handled before the unpack is done
+    await flush();
+    expect(events[0]).toBe("message");
+    expect(events.indexOf("status:reconnecting")).toBeGreaterThan(0);
   });
 
   it("a string that starts with ~z survives a send and a commit", async () => {

@@ -1012,12 +1012,12 @@ describe("2A design repro", () => {
 
 describe("packed saves", () => {
   /** The dummy game with a pad in its state from tick 10: `pad(n)` gives the text. */
-  const padded = (pad: (n: number) => string) =>
+  const padded = (pad: (n: number) => string, at = 10) =>
     ({
       ...dummy,
       tick(state: S, scratch: unknown, inputs: never, ctx: never) {
         (dummy.tick as (...a: unknown[]) => void)(state, scratch, inputs, ctx);
-        if ((ctx as { tick: number }).tick === 10) {
+        if ((ctx as { tick: number }).tick === at) {
           (state as S & { pad?: string }).pad = pad(MAX_SAVE_BYTES * 2);
         }
       },
@@ -1060,6 +1060,46 @@ describe("packed saves", () => {
     } finally {
       errors.mockRestore();
     }
+  });
+
+  it("a dropped save does not move `latest`: a host that comes back commits a state it sent, not the dropped one", async () => {
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      // The pad is there before the first save, so every save is dropped.
+      const t = await createRealtimeTable(padded(noise, 2), { players: 2, seed: 5 });
+      await t.start();
+      await t.ticks(30);
+      const h = t.hostIndex();
+      const before = t.snapshot().rooms[0]?.checkpoint?.seq as number;
+      await t.disconnect(1 - h);
+      await t.disconnect(h);
+      await t.reconnect(h);
+      await t.advance(500);
+      // The comeback commits the head again: the relay holds a newer checkpoint, and it is not
+      // one of the dropped (padded) states.
+      expect(t.hostIndex()).toBe(h);
+      expect(t.snapshot().rooms[0]?.checkpoint?.seq as number).toBeGreaterThan(before);
+      expect(t.savedGame()).not.toBeNull();
+      expect(padOf(t.savedGame())).toBeUndefined();
+    } finally {
+      errors.mockRestore();
+    }
+  });
+
+  it("loseQueued matches a packed save on its unpacked data", async () => {
+    const t = await createRealtimeTable(
+      padded((n) => "abc".repeat(n / 3), 2),
+      { players: 2, seed: 5 },
+    );
+    await t.start();
+    const h = t.hostIndex();
+    t.delay(h, "up", 400); // the host's saves stay in flight for a while
+    await t.ticks(12);
+    const lost = t.loseQueued((m) => {
+      const pad = (m.data as { game?: { game?: { pad?: string } } } | null)?.game?.game?.pad;
+      return m.channel === "commit" && typeof pad === "string";
+    });
+    expect(lost).toBe(true);
   });
 
   it("a new host restores from a packed save and play goes on", async () => {

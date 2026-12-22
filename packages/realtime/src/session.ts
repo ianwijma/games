@@ -537,16 +537,19 @@ export function createRealtimeSession<
 
     /**
      * Sends a full game, packed. The net client drops it when the whole `send` frame, as it goes on
-     * the wire, is over the limit; true here means queued. `onDropped` runs when it was dropped.
+     * the wire, is over the limit; true here means queued. A dropped one leaves its seats not
+     * `ready`, unless a later full game was sent to the seat since (that one counts).
      */
     const sendFull = (
       to: PlayerId | PlayerId[],
       state: Round,
       restore: boolean,
       bytes: number | undefined,
-      onDropped?: () => void,
     ): boolean => {
       const data = json({ k: "f", e: ctx.epoch(), x: restore ? 1 : 0, s: state });
+      const ids = Array.isArray(to) ? to : [to];
+      const attempt = ++fullCounter;
+      for (const id of ids) fullAttempt.set(id, attempt);
       return ctx.send(to, data, "reliable", {
         pack: true,
         // A full game sent without a size (`bytes` undefined) is a host's own repair: not limited.
@@ -554,16 +557,14 @@ export function createRealtimeSession<
         onWire: (wireBytes, sent) => {
           if (!sent) {
             reportTooBig("full game", wireBytes, MAX_FULL_GAME_BYTES);
-            onDropped?.();
+            for (const id of ids) if (fullAttempt.get(id) === attempt) ready.delete(id);
           } else fullTooBig = false;
         },
       });
     };
-
-    /** Seats whose full game was dropped for its size did not get it: they are not `ready`. */
-    const unready = (to: PlayerId | PlayerId[]) => {
-      for (const id of Array.isArray(to) ? to : [to]) ready.delete(id);
-    };
+    /** The newest full-game attempt per seat, so only the latest one's drop un-readies it. */
+    let fullCounter = 0;
+    const fullAttempt = new Map<PlayerId, number>();
 
     const runValid = (r: Run) =>
       run === r && ctx.isHost() && ctx.term() === r.term && ctx.epoch() === r.epoch;
@@ -575,6 +576,7 @@ export function createRealtimeSession<
       r.seats.delete(id);
       r.admitted.delete(id);
       ready.delete(id);
+      fullAttempt.delete(id);
       tracks.delete(id);
       fronts.delete(id);
       actionTimes.delete(id);
@@ -720,7 +722,7 @@ export function createRealtimeSession<
             // only the copy and the prediction are rebuilt.
             latest = state;
             const to = audience(r);
-            if (to !== null && sendFull(to, state, false, message.bytes, () => unready(to))) {
+            if (to !== null && sendFull(to, state, false, message.bytes)) {
               const peers = ctx.room()?.peers ?? [];
               for (const id of to) {
                 if (peers.some((p) => p.id === id && p.connected)) ready.add(id);
@@ -733,10 +735,7 @@ export function createRealtimeSession<
             r.first = false;
             latest = state;
             const to = audience(r);
-            const sent =
-              to === null
-                ? false
-                : sendFull(to, state, r.restore, message.bytes, () => unready(to));
+            const sent = to === null ? false : sendFull(to, state, r.restore, message.bytes);
             ready.clear();
             for (const peer of ctx.room()?.peers ?? []) {
               if (sent && peer.connected && peer.id !== me() && r.seats.has(peer.id)) {
@@ -754,7 +753,7 @@ export function createRealtimeSession<
                 continue;
               }
               if (!peers.some((p) => p.id === id && p.connected)) continue;
-              if (sendFull(id, state, true, message.bytes, () => unready(id))) ready.add(id);
+              if (sendFull(id, state, true, message.bytes)) ready.add(id);
             }
             fullFor.clear();
           }
@@ -956,7 +955,7 @@ export function createRealtimeSession<
       if (ctx.phase() === "ended" && latest) {
         // Results: the state's JSON is not at hand, so measure it here (a rare, single request).
         const bytes = new TextEncoder().encode(JSON.stringify(latest)).length;
-        if (sendFull(from, latest, true, bytes, () => unready(from))) ready.add(from);
+        if (sendFull(from, latest, true, bytes)) ready.add(from);
       }
     };
 
@@ -1454,7 +1453,7 @@ export function createRealtimeSession<
               .map((p) => p.id);
             if (to.length > 0) {
               const bytes = new TextEncoder().encode(JSON.stringify(event.play)).length;
-              if (sendFull(to, event.play, true, bytes, () => unready(to))) {
+              if (sendFull(to, event.play, true, bytes)) {
                 for (const id of to) ready.add(id);
               }
             }

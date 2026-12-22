@@ -19,7 +19,7 @@ import type {
   RoomMode,
   ServerMessage,
 } from "@games/protocol";
-import { normalizeCode, PROTOCOL_VERSION } from "@games/protocol";
+import { LIMITS, normalizeCode, PROTOCOL_VERSION } from "@games/protocol";
 import { type Clock, systemClock } from "@games/relay-core";
 import { holdPack, startPackFrame, startUnpackMessage, wireBytes } from "./pack";
 import { memoryStorage, type TokenStorage } from "./storage";
@@ -68,6 +68,8 @@ interface Outbox {
 interface InItem {
   /** Null: the link closed. */
   message: ServerMessage | Promise<ServerMessage> | null;
+  /** The frame as received: handled unchanged when unpacking fails. */
+  raw: ServerMessage | null;
   release: () => void;
 }
 
@@ -716,7 +718,8 @@ export class RoomClient {
   /** Queues the frame behind any that wait. Returns false (dropped) unless connected. */
   private transmit(message: ClientMessage, opts?: CommitOptions): boolean {
     if (this.status !== "connected" || !this.link) return false;
-    if (message.t === "commit" && opts?.now) {
+    // A `now` commit goes out raw: one the relay would refuse for its size takes the packed path.
+    if (message.t === "commit" && opts?.now && wireBytes(message) <= LIMITS.maxMessageBytes) {
       this.sendNow(message, opts);
       return true;
     }
@@ -766,18 +769,31 @@ export class RoomClient {
 
   private async drainOutbox(box: Outbox) {
     box.running = true;
-    while (!box.dead && box.entries.length > 0) {
-      const entry = box.entries[0] as OutEntry;
-      entry.work ??= startPackFrame(entry.frame, entry.pack);
-      const frame = await entry.work;
-      if (box.dead) return;
-      // Dropped (by a `now` commit) or replaced while it was packing: look again.
-      if (box.entries[0] !== entry) continue;
-      box.entries.shift();
-      if (this.link && this.status === "connected") this.deliver(this.link, frame, entry.opts);
-      entry.release();
+    try {
+      while (!box.dead && box.entries.length > 0) {
+        const entry = box.entries[0] as OutEntry;
+        try {
+          entry.work ??= startPackFrame(entry.frame, entry.pack);
+          const frame = await entry.work;
+          if (box.dead) return;
+          // Dropped (by a `now` commit) or replaced while it was packing: look again.
+          if (box.entries[0] !== entry) continue;
+          box.entries.shift();
+          if (this.link && this.status === "connected") this.deliver(this.link, frame, entry.opts);
+          entry.release();
+        } catch (error) {
+          // A frame that cannot be packed or sent is lost like one on a dropped socket; the rest go on.
+          if (box.dead) return;
+          if (box.entries[0] === entry) box.entries.shift();
+          entry.release();
+          const onWire = entry.opts?.onWire;
+          if (onWire) queueMicrotask(() => onWire(0, false));
+          console.error(error);
+        }
+      }
+    } finally {
+      box.running = false;
     }
-    box.running = false;
   }
 
   /** The frame goes to the relay unless it is over `maxBytes`. Reports to `onWire` later, never inside the caller. */
@@ -819,25 +835,35 @@ export class RoomClient {
       else this.handle(work);
       return;
     }
-    inbox.items.push({ message: work, release: holdPack() });
+    inbox.items.push({ message: work, raw: message, release: holdPack() });
     if (!inbox.running) void this.drainInbox(inbox);
   }
 
   private async drainInbox(inbox: Inbox) {
     inbox.running = true;
-    while (!inbox.dead && inbox.items.length > 0) {
-      const item = inbox.items[0] as InItem;
-      const message = await item.message;
-      if (inbox.dead) return;
-      inbox.items.shift();
-      try {
-        if (message === null) this.linkLost("connection closed before welcome");
-        else this.handle(message);
-      } finally {
-        item.release();
+    try {
+      while (!inbox.dead && inbox.items.length > 0) {
+        const item = inbox.items[0] as InItem;
+        let message: ServerMessage | null;
+        try {
+          message = await item.message;
+        } catch {
+          message = item.raw; // could not be unpacked: handled as received
+        }
+        if (inbox.dead) return;
+        inbox.items.shift();
+        try {
+          if (message === null) this.linkLost("connection closed before welcome");
+          else this.handle(message);
+        } catch (error) {
+          console.error(error);
+        } finally {
+          item.release();
+        }
       }
+    } finally {
+      inbox.running = false;
     }
-    inbox.running = false;
   }
 
   private dropInbox() {

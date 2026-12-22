@@ -176,6 +176,12 @@ interface HostState<P, C> {
   unconfirmed: [number, ViewMessage<Json, C>][];
   /** `viewKey` of the state the peers last received a view of. */
   viewKey?: string;
+  /** The state of the newest commit that was sent or is queued and not known dropped (R4). */
+  wire: SessionState<P, C>;
+  /** Each size-limited commit's `wire` before it: the way back when frames are dropped. */
+  wireBase: WeakMap<object, SessionState<P, C>>;
+  /** Frames the size limit dropped. */
+  wireDropped: WeakSet<object>;
 }
 
 const asJson = (value: unknown) => value as Json;
@@ -412,7 +418,15 @@ export function createSessionCore<A, P, Slice, C>(
       : initialState<P, C>(game, options.seed ?? randomSeed());
     state.acks ??= {};
     state.rejects ??= {};
-    host = { state, seq: checkpoint?.seq ?? 0, alarm: undefined, unconfirmed: [] };
+    host = {
+      state,
+      seq: checkpoint?.seq ?? 0,
+      alarm: undefined,
+      unconfirmed: [],
+      wire: state,
+      wireBase: new WeakMap(),
+      wireDropped: new WeakSet(),
+    };
     const round = state.game === null ? null : (driver.roundOf?.(state.game as P) ?? null);
     // A checkpoint of another phase or round than the one this page last knew (the relay was
     // restored from an older save): tell the driver first, so it drops what belonged to the old one.
@@ -597,6 +611,7 @@ export function createSessionCore<A, P, Slice, C>(
     if (!client.commit(seq, asJson(next), out, realtimePhase, mark)) return false;
     markSent(mark);
     h.state = next;
+    h.wire = next;
     h.seq = seq;
     h.viewKey = viewKey(next);
     syncWait(next);
@@ -643,8 +658,24 @@ export function createSessionCore<A, P, Slice, C>(
     const mark = markFor("playing", ownerMark ?? null);
     // A frame dropped for its size (`maxBytes`, after packing) never reached the relay: the head
     // goes back to what the relay holds, unless a later commit has moved on. The seq stays (gaps are fine).
+    // "Back" is the newest commit that was sent or is still queued, not simply the one before this
+    // (that may have been dropped too): walk the chain past every dropped state.
+    h.wireBase.set(next, h.wire);
     const onWire = (bytes: number, sent: boolean) => {
-      if (!sent && h.state === next) h.state = previous;
+      if (!sent) {
+        h.wireDropped.add(next);
+        if (h.wire === next) {
+          let back: State | undefined = h.wireBase.get(next);
+          while (back && h.wireDropped.has(back)) back = h.wireBase.get(back);
+          h.wire = back ?? previous;
+        }
+        if (h.state === next) h.state = h.wire;
+        // A `ready` that never reached the relay does not count: the term is still unready.
+        if (mark === "ready" && host === h) {
+          readySent = false;
+          startHeartbeat();
+        }
+      }
       opts?.onWire?.(bytes, sent);
     };
     const wireOpts: SendOptions | undefined =
@@ -652,6 +683,7 @@ export function createSessionCore<A, P, Slice, C>(
     if (!client.commit(seq, asJson(next), out, undefined, mark, wireOpts)) return null;
     markSent(mark);
     h.state = next;
+    h.wire = next;
     h.seq = seq;
     if (viewChanged) {
       h.viewKey = viewKey(next);

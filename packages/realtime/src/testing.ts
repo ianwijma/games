@@ -284,10 +284,16 @@ export async function createRealtimeTable<
       const notify = (message: Traffic) => {
         for (const observer of [...observers]) observer({ direction: dir, player: i, message });
       };
-      // Observers read the data as the game sent it: a packed value is inflated first (async,
-      // counted as pack work so `settle` waits for it).
+      // Observers and `loseQueued` read the data as the game sent it: a packed value is inflated
+      // first (async, counted as pack work so `settle` waits for it). The in-flight record (what
+      // `loseQueued` matches) is a copy that gets the inflated data as soon as it is known.
       if (isPacked(traffic.data)) {
-        void trackPack(unpack(traffic.data)).then((data) => notify({ ...traffic, data }));
+        const inflight: Traffic = { ...traffic };
+        void trackPack(unpack(traffic.data)).then((data) => {
+          inflight.data = data;
+          notify(inflight);
+        });
+        traffic = inflight;
       } else notify(traffic);
     }
     const now = clock.now();
