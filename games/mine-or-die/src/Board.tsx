@@ -1830,6 +1830,7 @@ export function Board(props: BoardProps) {
           index={tip.index}
           slot={mine.inv[tip.index] ?? null}
           stamp={tip.stamp}
+          sheetOpen={ui.open}
           prices={state?.prices ?? NO_PRICES}
         />
       )}

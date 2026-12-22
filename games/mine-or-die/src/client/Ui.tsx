@@ -696,16 +696,19 @@ export function SlotTip({
   slot,
   stamp,
   prices,
+  sheetOpen,
 }: {
   index: number;
   slot: Slot;
   stamp: number;
+  /** The sheet is open: a tap on the world does not plant then. */
+  sheetOpen: boolean;
   /** Today's pit prices: the label shows the unit price only. */
   prices: State["prices"];
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const text = tipText(slot);
-  const hint = tipHint(slot);
+  const hint = tipHint(slot, sheetOpen, index);
   const worth = slotWorth(slot, prices);
   // The text and the stamp are not read inside: a new one means a new label to place.
   // biome-ignore lint/correctness/useExhaustiveDependencies: see above

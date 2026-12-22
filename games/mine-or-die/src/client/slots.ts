@@ -229,15 +229,22 @@ export const tipText = (slot: Slot): string | null => {
   return stackSize(slot.item) === 1 ? ITEM_NAMES[slot.item] : `${ITEM_NAMES[slot.item]} ×${slot.n}`;
 };
 
-/** The extra line under the name of an item that does something when held: a tool or a sapling. */
-export const tipHint = (slot: Slot): string | null => {
+/**
+ * The extra line under the name of an item that does something when held: a tool or a sapling.
+ * With the sheet open a tap on the world does not plant (a tap on a slot picks it up to move), so
+ * the sapling's line says what to do instead of promising what does not work.
+ */
+export const tipHint = (slot: Slot, sheetOpen = false, index = 0): string | null => {
   switch (slot?.item) {
     case "axe":
       return `Chops ${TUNING.toolSpeed}x faster`;
     case "pickaxe":
       return `Mines ${TUNING.toolSpeed}x faster`;
     case "sapling":
-      return "Tap the ground to plant";
+      if (!sheetOpen) return "Tap the ground to plant";
+      return index < HOTBAR
+        ? "Close the bag, then tap the ground"
+        : "Move it to the hotbar to plant";
     default:
       return null;
   }

@@ -132,6 +132,15 @@ describe("the tip of a tool and of a sapling", () => {
     expect(tipText({ item: "wood", n: 1 })).toBe("Wood ×1");
   });
 
+  it("does not promise planting while the sheet is open", () => {
+    const sapling = { item: "sapling", n: 4 } as const;
+    expect(tipHint(sapling, true, 1)).toBe("Close the bag, then tap the ground");
+    expect(tipHint(sapling, true, 10)).toBe("Move it to the hotbar to plant");
+    expect(tipHint(sapling, false, 10)).toBe("Tap the ground to plant");
+    // A tool works from any slot, so its line is the same with the sheet open.
+    expect(tipHint({ item: "axe", n: 1 }, true, 10)).toBe(`Chops ${TUNING.toolSpeed}x faster`);
+  });
+
   it("stays longer when there is a second line to read", () => {
     expect(tipMs({ item: "axe", n: 1 })).toBe(TIP_HINT_MS);
     expect(tipMs({ item: "sapling", n: 4 })).toBe(TIP_HINT_MS);
