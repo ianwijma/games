@@ -18,7 +18,8 @@ import { digest, factory, runTo } from "./scene";
 import { trace } from "./trace";
 import type { Json, MachinePiece } from "./wire";
 
-const C = pitCentre(512);
+const SIDE = 512;
+const C = pitCentre(SIDE);
 const X = C + 5;
 const Y = C + 6;
 const KEY = `${Math.floor(X / 16)},${Math.floor(Y / 16)}`;
@@ -40,7 +41,7 @@ function station(
 
 /** A rig of 3 seats with a working, partly filled smelter, and seat 1 standing next to it. */
 function opening() {
-  const rig = rigOf(3);
+  const rig = rigOf(3, SIDE);
   const made = station(rig, "smelter", X, Y, {
     r: "iron-plate",
     in: [3],

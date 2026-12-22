@@ -18,7 +18,9 @@ import { openTable } from "./harness";
 import { link, rigOf } from "./link";
 import { type Json, pieceBytes } from "./wire";
 
-const C = pitCentre(512);
+/** The map these tests stand on: larger than the rig's small one, for the chunks they name. */
+const SIDE = 512;
+const C = pitCentre(SIDE);
 const X = C + 5;
 const Y = C + 6;
 const KEY = `${Math.floor(X / 16)},${Math.floor(Y / 16)}`;
@@ -48,7 +50,7 @@ function shown(l: ReturnType<typeof link>, x = X, y = Y): [string | null, string
 
 describe("the picture of a machine in the chunk", () => {
   it("says the recipe's place in the list and the status's number, per machine", () => {
-    const rig = rigOf(2);
+    const rig = rigOf(2, SIDE);
     // Statuses by hand: no recipe norecipe 4; inputs and fuel there working 0; no input idle 1;
     // inputs but no coal nofuel 3; output at 20 full 2.
     station(rig, "smelter", X, Y);
@@ -67,7 +69,7 @@ describe("the picture of a machine in the chunk", () => {
   });
 
   it("a seat reads it from the chunk, in range, whoever owns the world", () => {
-    const rig = rigOf(2);
+    const rig = rigOf(2, SIDE);
     station(rig, "smelter", X, Y, { r: "iron-plate", in: [1], f: 1 });
     station(rig, "crafter-1", X + 4, Y, { r: "gear", in: [0] });
     for (const seat of [0, 1]) {
@@ -79,7 +81,7 @@ describe("the picture of a machine in the chunk", () => {
   });
 
   it("a chunk encoded for the first time shows what is there, and the busy picture is held after", () => {
-    const rig = rigOf(2);
+    const rig = rigOf(2, SIDE);
     const m = station(rig, "smelter", X, Y, { r: "iron-plate", in: [0], f: 1 });
     const l = link(rig, 0);
     l.step();
@@ -104,7 +106,7 @@ describe("the picture of a machine in the chunk", () => {
   });
 
   it("a hold that restarts: a machine seen working again is held from then on", () => {
-    const rig = rigOf(1);
+    const rig = rigOf(1, SIDE);
     const m = station(rig, "smelter", X, Y, { r: "iron-plate", in: [1], f: 1 });
     const l = link(rig, 0);
     l.step();
@@ -124,7 +126,7 @@ describe("the picture of a machine in the chunk", () => {
   });
 
   it("a recipe change shows at once and drops the hold", () => {
-    const rig = rigOf(1);
+    const rig = rigOf(1, SIDE);
     const m = station(rig, "smelter", X, Y, { r: "iron-plate", in: [1], f: 1 });
     const l = link(rig, 0);
     l.step();
@@ -138,7 +140,7 @@ describe("the picture of a machine in the chunk", () => {
   });
 
   it("a machine that loses its recipe says so at once", () => {
-    const rig = rigOf(1);
+    const rig = rigOf(1, SIDE);
     const m = station(rig, "smelter", X, Y, { r: "iron-plate", in: [1], f: 1 });
     const l = link(rig, 0);
     l.step();
@@ -201,7 +203,7 @@ describe("what a guest takes of an mc entry", () => {
 
 describe("what a machine leaves behind", () => {
   it("a chunk with machines only is pruned when the machines are gone", () => {
-    const rig = rigOf(1);
+    const rig = rigOf(1, SIDE);
     station(rig, "smelter", X, Y, { r: "iron-plate", in: [1], f: 1 });
     station(rig, "crafter-1", X + 4, Y);
     const l = link(rig, 0);
@@ -225,7 +227,7 @@ describe("what a machine leaves behind", () => {
   });
 
   it("a machine replaced by one with no recipe on the same tile keeps no hold of the old one", () => {
-    const rig = rigOf(1);
+    const rig = rigOf(1, SIDE);
     station(rig, "smelter", X, Y, { r: "iron-plate", in: [1], f: 1 });
     const l = link(rig, 0);
     l.step();
@@ -295,7 +297,7 @@ describe("what a machine costs the stream", () => {
     pieces.filter((p) => p.k === "ch" && p.key === KEY).map((p) => p.ver as number);
 
   it("a smelter with an arm in and an arm out, fed for 60 s, makes at most 5 chunk versions", () => {
-    const rig = rigOf(2);
+    const rig = rigOf(2, SIDE);
     line(rig);
     const l = link(rig, 0);
     const seen = new Set<number>();
@@ -313,7 +315,7 @@ describe("what a machine costs the stream", () => {
   });
 
   it("a stopped one shows it within 5 s", () => {
-    const rig = rigOf(2);
+    const rig = rigOf(2, SIDE);
     const m = line(rig);
     const l = link(rig, 0);
     for (let i = 0; i < 100; i++) {
@@ -340,7 +342,7 @@ describe("what a machine costs the stream", () => {
   });
 
   it("the densest chunk of machines and arms arrives in at most 8 pieces of 8 KB", () => {
-    const rig = rigOf(1);
+    const rig = rigOf(1, SIDE);
     const cx = 3;
     const cy = 3;
     const { machines, arms } = denseMachines(rig, cx, cy);
