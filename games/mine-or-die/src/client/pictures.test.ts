@@ -5,6 +5,7 @@
  * Each test is one thing 1A to 1C draws, on the owner's page (seat 0) and a guest's (seat 1).
  */
 import { describe, expect, it } from "vitest";
+import { encodeContent } from "../area/chunk";
 import { armsOf, cacheView, chestsFullOf } from "../area/guest";
 import { link, rigOf as rigOfSide, SMALL_SIDE } from "../area/link";
 import { type Json, pieceBytes } from "../area/wire";
@@ -149,9 +150,12 @@ describe("arms on the owner's page and a guest's", () => {
       for (let tick = 0; tick < 30; tick++) {
         const f = frameOf(rig, l, tick);
         for (const n of armFrames(f)) seen.add(n);
-        expect(f.calls.some((c) => c.name === "heldItem" && c.args[0] === "iron-ore")).toBe(true);
+        // The item rides out only: none in the hand on the return half of the loop.
+        const out = (armFrames(f)[0] as number) <= ARM_FRAMES / 2;
+        expect(f.calls.some((c) => c.name === "heldItem" && c.args[0] === "iron-ore")).toBe(out);
       }
       expect(seen.size).toBeGreaterThan(10);
+      expect(Math.max(...seen)).toBeGreaterThan(ARM_FRAMES / 2);
       expect(Math.max(...seen)).toBeLessThanOrEqual(ARM_FRAMES);
     }
   });
@@ -314,6 +318,67 @@ describe("what a busy picture costs the stream", () => {
     // The timeout: 60 s of play, 15 rules ticks and a save tick each second of it. About 1 s alone
     // and 5 s on a loaded CI runner; shortening the minute would weaken the "at most 5" claim.
   }, 30_000);
+
+  it("an arm holding before a belt that cannot take its item makes at most 5 versions in 60 s", () => {
+    const rig = rigOf(2);
+    swing(rig);
+    // The front chest becomes a belt that ends in nothing and is full, but for a gap now and then
+    // (other feeders take the room): the arm holds for a few ticks before every item goes on.
+    const l = link(rig, 0);
+    const key = `${Math.floor(X / 16)},${Math.floor(Y / 16)}`;
+    const at = locate(X + 1, Y);
+    const delta = deltaOf(rig.world, at.key);
+    delete delta.b?.[at.index];
+    delete delta.chest?.[at.index];
+    rig.put("belt", X + 1, Y, 0);
+    const jam = (): void => rig.fill(X + 1, Y, [["stone", TUNING.beltCap]]);
+    jam();
+    // The belt's own items change the chunk too (this test moves them by hand); what is counted is
+    // how often the arm's picture changes.
+    const arm = (): string => JSON.stringify(armsOf(l.cache, key));
+    let shown = arm();
+    let changes = 0;
+    let held = 0;
+    for (let tick = 0; tick < 60 * TICK_RATE; tick += 4) {
+      for (let i = 0; i < 4; i++) {
+        // Room for one item once the arm has held 3 ticks; full again right after.
+        held = rig.armAt(X, Y)?.p === 2 ? held + 1 : 0;
+        if (held === 3) rig.fill(X + 1, Y, []);
+        else jam();
+        rig.run(1);
+      }
+      l.step();
+      if (arm() !== shown) {
+        shown = arm();
+        changes += 1;
+      }
+    }
+    expect(changes).toBeLessThanOrEqual(5);
+  }, 30_000);
+
+  it("a building replaced on the same tile keeps nothing of the one before in the stream's counters", () => {
+    const rig = rigOf(2);
+    swing(rig);
+    rig.run(10);
+    const streak: Record<string, number> = {};
+    const key = `${Math.floor(X / 16)},${Math.floor(Y / 16)}`;
+    const [cx, cy] = key.split(",").map(Number) as [number, number];
+    encodeContent(rig.world, cx, cy, streak);
+    expect(Object.keys(streak).some((k) => /^(am|ab)\d+$/.test(k))).toBe(true);
+    const at = locate(X, Y);
+    const delta = deltaOf(rig.world, at.key);
+    delete delta.b?.[at.index];
+    delete delta.arm?.[at.index];
+    const gone = locate(X - 1, Y);
+    delete delta.b?.[gone.index];
+    delete delta.chest?.[gone.index];
+    const there = locate(X + 1, Y);
+    delete delta.b?.[there.index];
+    delete delta.chest?.[there.index];
+    rig.put("belt", X, Y, 0);
+    encodeContent(rig.world, cx, cy, streak);
+    expect(Object.keys(streak).filter((k) => /^(a[a-z]|cf)\d+$/.test(k))).toEqual([]);
+  });
 
   it("an arm that stops shows idle within the hold, and not before it", () => {
     const rig = rigOf(2);

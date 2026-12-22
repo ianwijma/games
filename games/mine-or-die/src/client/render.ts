@@ -841,7 +841,12 @@ export function createRenderer(
         const rec = world.chunks[key]?.arm?.[index];
         const held = pic ? pic.item : (rec?.i ?? null);
         const s = pic?.loop
-          ? armLoop(clock.tick, clock.rate, TUNING.armSwingTicks, (b.x * 7 + b.y * 3) % 30)
+          ? armLoop(
+              clock.tick,
+              clock.rate,
+              TUNING.armSwingTicks,
+              (b.x * 7 + b.y * 3) % (2 * TUNING.armSwingTicks),
+            )
           : armCycle(
               pic?.p ?? rec?.p ?? 0,
               pic?.at ?? clock.tick - (rec?.t ?? 0),
@@ -852,7 +857,8 @@ export function createRenderer(
         const f = armFrame(s);
         const k = b.x + b.y + 1;
         add("arm", k, 1, b.x, sprites.arm(b.rot, f), at, z, true, b.x, b.y);
-        if (held) {
+        // On the return half of a swing the hand is empty (develop's phase 3 shows no item).
+        if (held && !(pic?.loop && f > ARM_FRAMES / 2)) {
           const hand = armHand(b.rot, f / ARM_FRAMES);
           add(
             "item",

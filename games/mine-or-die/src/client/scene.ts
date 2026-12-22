@@ -12,7 +12,8 @@ import { type BeltReader, BeltRuns } from "./beltruns";
 /**
  * What a page draws besides the terrain and the buildings. The belts read the area's runs
  * (`BeltRuns`: items evenly spaced from the rate); mines and chests are keyed "chunk:index" and kept
- * current from the installed chunks (`mine` status and ore); arms wait for step 3.
+ * current from the installed chunks (`mine` status and ore); arms are drawn from the chunk's mode
+ * (idle, moving: a loop on the clock, holding at the front).
  */
 export interface Pictures {
   belts: BeltReader;

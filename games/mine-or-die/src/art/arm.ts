@@ -50,11 +50,12 @@ export function armCycle(
  * Where a moving arm's swing is when the page only knows it moves (the area says "moving", not
  * which tick a swing began): the whole cycle (out and back, `2 * swingTicks` host ticks) played in a
  * loop on the clock, shifted by `offset` ticks so neighbours do not swing in step. With `rate` 0 the
- * loop stands still.
+ * loop stands still at the back (0), whatever the offset.
  */
 export function armLoop(tick: number, rate: number, swingTicks: number, offset: number): number {
+  if (rate <= 0) return 0;
   const period = 2 * swingTicks;
-  const at = (((tick * Math.max(0, rate) + offset) % period) + period) % period;
+  const at = (((tick * rate + offset) % period) + period) % period;
   return at / period;
 }
 

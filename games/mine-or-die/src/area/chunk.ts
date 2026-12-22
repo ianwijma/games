@@ -230,7 +230,8 @@ function beltRuns(delta: ChunkDelta, streak: Record<string, number>): ChunkConte
  * long (an arm waiting at the front shows what it holds at once: that is a steady state). So the
  * chunk does not change with every swing, and the page plays the swing itself from "moving".
  * What was last shown lives in `streak` (`am` mode, `ab` tick last busy, `ai` item + 1, `as` tick
- * the item was last carried, `cf` tick a chest was last full), with the owner's chunk record.
+ * the item was last carried, `ah` tick it was first seen holding, `cf` tick a chest was last full),
+ * with the owner's chunk record.
  */
 function statePictures(
   world: World,
@@ -240,13 +241,27 @@ function statePictures(
 ): void {
   const now = world.area.ticks;
   const hold = TUNING.pictureHoldTicks;
-  const arms = new Set<string>();
+  // Every tile-keyed streak key written in this encode: the others are of a building that is gone.
+  const live = new Set<string>();
+  const keep = (name: string, index: string): string => {
+    const key = `${name}${index}`;
+    live.add(key);
+    return key;
+  };
   for (const [index, arm] of Object.entries(delta.arm ?? {})) {
     if (delta.b?.[index]?.kind !== "arm") continue;
-    arms.add(index);
+    for (const name of ["am", "ab", "ai", "as"]) keep(name, index);
     const item = arm.i === undefined ? -1 : ITEM_IDS.indexOf(arm.i);
-    const real = arm.p === 2 && item >= 0 ? 2 : arm.p === 0 && item < 0 ? 0 : 1;
+    let real = arm.p === 2 && item >= 0 ? 2 : arm.p === 0 && item < 0 ? 0 : 1;
+    // Waiting at the front shows only once it has lasted: an arm before a contended belt holds a
+    // few ticks every swing, and each flip would be a chunk version.
     const was = streak[`am${index}`];
+    if (real === 2) {
+      // An arm met for the first time (a chunk sent afresh) has no history to wait on.
+      const first = streak[keep("ah", index)] ?? (was === undefined ? now - ARM_HOLD_SHOWN : now);
+      streak[`ah${index}`] = first;
+      if (now - first < ARM_HOLD_SHOWN) real = 1;
+    }
     let mode = real;
     let shown = item;
     if (was !== undefined) {
@@ -277,25 +292,33 @@ function statePictures(
     streak[`ai${index}`] = shown + 1;
     out.am[index] = [shown, mode];
   }
-  const chests = new Set<string>();
   for (const [index, slots] of Object.entries(delta.chest ?? {})) {
     if (delta.b?.[index]?.kind !== "chest") continue;
-    chests.add(index);
-    if (chestFull(slots)) streak[`cf${index}`] = now;
-    const last = streak[`cf${index}`];
-    if (last !== undefined && now - last < hold) out.cf[index] = 1;
-    else delete streak[`cf${index}`];
+    const key = `cf${index}`;
+    if (chestFull(slots)) streak[key] = now;
+    const last = streak[key];
+    if (last !== undefined && now - last < hold) {
+      out.cf[index] = 1;
+      live.add(key);
+    } else delete streak[key];
   }
   // A building that is gone leaves nothing behind for the next one on its tile. Only a chunk that
   // has or had some of these looks (`hp`): a chunk of belts alone costs nothing here.
-  if (arms.size + chests.size === 0 && !streak.hp) return;
-  streak.hp = arms.size + chests.size > 0 ? 1 : 0;
+  if (live.size === 0 && !streak.hp) return;
+  streak.hp = live.size > 0 ? 1 : 0;
   for (const key of Object.keys(streak)) {
-    const m = /^(am|ab|ai|as|cf)(\d+)$/.exec(key);
-    if (!m) continue;
-    if (!(m[1] === "cf" ? chests : arms).has(m[2] as string)) delete streak[key];
+    if (TILE_KEYED.test(key) && !live.has(key)) delete streak[key];
   }
 }
+
+/** Ticks an arm must have held an item at the front before the chunk says so. */
+const ARM_HOLD_SHOWN = 8;
+/**
+ * The streak keys of a tile's building: two or more letters and the tile index (`am12`). The belt
+ * runs' keys are a start index alone or one letter and it (`f12`), so a new kind of building names
+ * its keys with a two letter prefix and `statePictures` cleans them up.
+ */
+const TILE_KEYED = /^[a-z]{2,}\d+$/;
 
 /**
  * The items each splitter of a chunk holds standing, front first (blocked: ready to go on and not
