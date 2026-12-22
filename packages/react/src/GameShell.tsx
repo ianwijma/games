@@ -1,13 +1,7 @@
 "use client";
-import { createSession, loadSave, type SaveFailureCode, type Session } from "@games/game";
+import { createSession, type Session } from "@games/game";
 import { browserStorage, localTransport, type TokenStorage, webSocketTransport } from "@games/net";
-import {
-  createRealtimeSession,
-  type RealtimeCapture,
-  type RestoreOutcome,
-  type Visibility,
-  workerPort,
-} from "@games/realtime";
+import { createRealtimeSession, type Visibility, workerPort } from "@games/realtime";
 import { Hub } from "@games/relay-core";
 import {
   type ReactNode,
@@ -37,7 +31,6 @@ import {
   createActiveMark,
   localMarkStorage,
   prepareReload,
-  readWorldId,
   seatGone,
   sweepRoomMarks,
   worldKey,
@@ -52,17 +45,16 @@ import { useSession } from "./useSession";
 import type { WorldsApi } from "./WorldEntry";
 import { WorldSlips } from "./WorldSheets";
 import { WorldSaveProvider } from "./world-context";
-import {
-  createWorldController,
-  inertWriter,
-  MISSING_WORLD_NOTICE,
-  releaseLingering,
-  type WorldController,
-  type WorldInfo,
-  type WorldSession,
-} from "./world-controller";
+import type { WorldController } from "./world-controller";
 import { startContinue, startImport, startNewWorld, type WorldStart } from "./world-ops";
-import { defaultWorldName, isIos, isIosOutsideStandalone, readPlatform } from "./worlds";
+import {
+  createWorldWiring,
+  finalizeBackToLobby,
+  finalizeLeave,
+  finalizeMove,
+  type WiringSession,
+} from "./world-wiring";
+import { isIos, isIosOutsideStandalone, readPlatform } from "./worlds";
 
 /** The bundler replaces `process.env.NEXT_PUBLIC_TEST_TOOLS`; this package does not load Node's types. */
 declare const process: { env: { NEXT_PUBLIC_TEST_TOOLS?: string } };
@@ -349,15 +341,6 @@ export function GameShell({
   );
 }
 
-const RECOVERED_NAME = "Recovered world";
-
-/** What the world's own record says when a recovered room finds no usable row. */
-const recoveredInfo = (worldId: string, now: number): WorldInfo => ({
-  worldId,
-  name: RECOVERED_NAME,
-  createdAt: now,
-});
-
 /** Owns exactly one session, created when it mounts and destroyed when it unmounts. */
 function Active({
   game,
@@ -429,108 +412,24 @@ function Active({
     let cancelled = false;
     // biome-ignore lint/suspicious/noExplicitAny: the shell is generic over every game
     let current: Session<any, any, any> | null = null;
-    /** This session's world controller. Unlike `worldRef` it survives the cleanup. */
-    let owned: WorldController | null = null;
-
-    /** A world of its own: new id, its own claim and lock. Null when it could not be opened. */
-    const openNewWorld = async (name: string, generatorVersion: number | undefined) => {
-      if (!saveGame || !store) return null;
-      const worldId = crypto.randomUUID();
-      try {
-        const opened = await store.open(saveGame, worldId, { steal: true });
-        if (!opened.ok) return null;
-        if (cancelled) {
-          opened.writer.release();
-          return null;
-        }
-        return {
-          writer: opened.writer,
-          info: {
-            worldId,
-            name,
-            createdAt: Date.now(),
-            ...(generatorVersion !== undefined && { generatorVersion }),
-          },
-        };
-      } catch {
-        return null;
-      }
-    };
-
-    const adopt = (
-      writer: WorldController["writer"],
-      info: WorldInfo,
-      extra: { openNow?: boolean; notice?: string } = {},
-    ) => {
-      const controller = createWorldController({
-        session: current as unknown as WorldSession,
-        writer,
-        info,
-        store,
-        ...extra,
-        download: downloadFile,
-        // A save error always offers "Leave without saving": the page's own leave, no save.
-        leave: () => actionRef.current.plainLeave(),
-        // A Start that is not this world (a fresh round after an ended or recovered one) saves
-        // under a world of its own: new id, its own lock and claim, the same name.
-        openWorld: () => openNewWorld(info.name, info.generatorVersion),
-      });
-      worldRef.current = controller;
-      // Kept for the teardown capture, which the worker answers after the cleanup cleared the ref.
-      owned = controller;
-      setWorld(controller);
-      return controller;
-    };
-
-    /** Same-room recovery (d118): this page is the owner of a room whose world key is on file. */
-    const recover = async (worldId: string): Promise<RestoreOutcome> => {
-      if (!saveGame || !store) return loadError("unreadable");
-      releaseLingering(saveGame.id, worldId);
-      let opened: Awaited<ReturnType<SaveStore["open"]>>;
-      try {
-        opened = await store.open(saveGame, worldId, { steal: true });
-      } catch {
-        return loadError("unreadable");
-      }
-      if (!opened.ok) return loadError(opened.code === "newer" ? "newer" : "unreadable");
-      if (cancelled) {
-        opened.writer.release();
-        return loadError("unreadable");
-      }
-      let loaded: Awaited<ReturnType<SaveStore["load"]>>;
-      try {
-        loaded = await store.load(saveGame, worldId);
-      } catch {
-        opened.writer.release();
-        return loadError("unreadable");
-      }
-      if (!loaded.ok) {
-        // Only a row that is not there starts from the room's copy. A row the page could not read
-        // is never replaced: no writer is adopted, so nothing of this page can overwrite it.
-        if (loaded.code === "missing") {
-          adopt(opened.writer, recoveredInfo(worldId, Date.now()));
-          return { status: "missing" };
-        }
-        opened.writer.release();
-        return loadError(loadErrorKind(loaded.code));
-      }
-      // The runtime would fall back to the room's copy for a row the game cannot load: ask first.
-      const playable = loadSave(saveGame, loaded.envelope);
-      if (!playable.ok) {
-        opened.writer.release();
-        return loadError(loadErrorKind(playable.code));
-      }
-      const { envelope } = loaded;
-      adopt(opened.writer, {
-        worldId,
-        name: envelope.name,
-        createdAt: envelope.createdAt,
-        ...(envelope.generatorVersion !== undefined && {
-          generatorVersion: envelope.generatorVersion,
-        }),
-      });
-      return { status: "save", envelope };
-    };
+    // The world of this session (2B): the same wiring the real-session lifecycle test runs.
+    const wiring =
+      saveGame && store
+        ? createWorldWiring({
+            saveGame,
+            store,
+            session: () => current as unknown as WiringSession | null,
+            runName: run.name,
+            worldOp,
+            marks: localMarkStorage(),
+            leave: () => actionRef.current.plainLeave(),
+            download: downloadFile,
+            onController(controller) {
+              worldRef.current = controller;
+              setWorld(controller);
+            },
+          })
+        : null;
 
     // The owner page's visibility: the background save asks the worker before the run stops.
     const ownerVisibility: Visibility = {
@@ -554,39 +453,6 @@ function Active({
       process.env.NEXT_PUBLIC_TEST_TOOLS === "1" && !online && realtime
         ? game.hostTools
         : undefined;
-    /**
-     * A run on the owner's page that has no world: the load of its room's world failed (the row is
-     * left alone, no writer was taken), or the room's world key is not on file. Saving it under an
-     * old key would hide it behind another world, and a reconnect would recover that world over
-     * it: it gets a world of its own at once (an inert writer until it is open, so a capture taken
-     * meanwhile waits for it or shows the save error), and the world key follows (RoomMark reads
-     * the controller's `boundWorldId`; null, while it has none, removes the key).
-     */
-    const startFreshWorld = (notice?: string) => {
-      if (!current || worldRef.current || cancelled || !saveGame) return;
-      const snap = current.getSnapshot();
-      if (snap.fixedOwner === null || snap.fixedOwner.creator !== snap.me) return;
-      const name = notice ? RECOVERED_NAME : defaultWorldName(run.name);
-      adopt(
-        inertWriter(saveGame.id),
-        { worldId: "", name, createdAt: Date.now() },
-        { openNow: true, ...(notice && { notice }) },
-      );
-    };
-    const loadWorld = (): Promise<RestoreOutcome> | null => {
-      if (worldRef.current || !current) return null;
-      const snap = current.getSnapshot();
-      if (snap.code === null) return null;
-      const owner = snap.fixedOwner !== null && snap.fixedOwner.creator === snap.me;
-      const worldId = readWorldId(localMarkStorage(), saveGame?.id ?? "", snap.code, owner);
-      if (worldId !== null) return recover(worldId);
-      // The owner resumes a running round of a game with saves, and this browser has no world key
-      // for the room (cleared storage, another tab's close before 2B's fix): the round goes on
-      // from the room's copy, which holds the whole world, saved as a new world, and the owner is
-      // told so. Never an unsaved run with nothing said.
-      if (owner && snap.phase === "playing") startFreshWorld(MISSING_WORLD_NOTICE);
-      return null;
-    };
     const s = realtime
       ? createRealtimeSession(game.definition, {
           transport: transport(),
@@ -596,20 +462,7 @@ function Active({
           // The worker belongs to the session: it starts with the host role and ends with destroy/leave.
           // Local play leaves this out and simulates in the page.
           ...(online && { createSimulation: () => workerPort(game.createWorker()) }),
-          ...(saveGame && {
-            // The controller of this session, not `worldRef`: the answer of the worker to `destroy`
-            // comes after the cleanup, and its write goes on after the unmount (it lingers).
-            onCapture: (capture: RealtimeCapture) => owned?.onTeardown(capture),
-            // The run binding of this moment: the runtime reads it at a capture's trigger.
-            stampCapture: () => owned?.stamp() ?? null,
-            restore: { load: loadWorld, loadForStart: loadWorld },
-            onRunStart: (event: { usedSave: boolean; round: number }) => {
-              if (worldRef.current) void worldRef.current.runStarted(event);
-              else if (!event.usedSave) startFreshWorld();
-            },
-            ...(worldOp?.envelope && { fromSave: worldOp.envelope }),
-            visibility: ownerVisibility,
-          }),
+          ...(wiring && { ...wiring.sessionOptions, visibility: ownerVisibility }),
         })
       : createSession(game.definition, {
           transport: transport(),
@@ -621,7 +474,7 @@ function Active({
     if (realtime && online && storage) {
       leaver.current = createLeaver({ session: s, storage, transport, gameId: game.definition.id });
     }
-    if (saveGame && worldOp) adopt(worldOp.writer, worldOp.info);
+    wiring?.start();
     // Every page of a game with saves tells the room which device it is (2B d123).
     const meta = realtime && online && game.definition.saves !== undefined ? deviceMeta() : null;
 
@@ -692,7 +545,7 @@ function Active({
       leaver.current = null;
       s.destroy();
       // The teardown capture of `destroy` answers within a second; the world's lock waits for it.
-      worldRef.current?.dispose({ immediate: finished.current });
+      wiring?.dispose({ immediate: finished.current });
       worldRef.current = null;
     };
   }, []);
@@ -735,25 +588,13 @@ function Active({
   const leave = async () => {
     const owner = worldRef.current;
     if (!owner) return plainLeave();
-    const result = await owner.finalize({
-      phase: "leave",
-      kind: "leave",
-      canDiscard: true,
-      onProceedError: "release",
-      proceed: plainLeave,
-    });
+    const result = await finalizeLeave(owner, plainLeave);
     if (result === "done") finished.current = true;
   };
   const backToLobby = async () => {
     const owner = worldRef.current;
     if (!owner || !session) return;
-    await owner.finalize({
-      phase: "finish",
-      kind: "leave",
-      canDiscard: true,
-      onProceedError: "cancel",
-      proceed: () => session.backToLobby(),
-    });
+    await finalizeBackToLobby(owner, () => session.backToLobby());
   };
   /**
    * The move (spec "The move"): stop play, wait for the write, close the old room, write the
@@ -762,35 +603,27 @@ function Active({
   const move = async () => {
     const owner = worldRef.current;
     if (!owner || !session) return;
-    const { worldId } = owner.info;
-    const result = await owner.finalize({
-      phase: "move",
-      kind: "release",
-      stopOnFenced: true,
-      canDiscard: false,
-      onProceedError: "cancel",
-      proceed: async () => {
-        await owner.announceMove();
-        const snap = session.getSnapshot();
-        if (snap.status === "connected") await session.leaveConfirmed().catch(() => {});
-        writeHandoff(sessionHandoffStorage(), game.definition.id, {
-          worldId,
-          from: siteVersion ?? "",
-          at: Date.now(),
-        });
-        lastRoom.set(game.definition.id, null);
-        if (snap.code) {
-          browserStorage().remove(seatKey(game.definition.id, snap.code));
-          // Now, not when React gets to unmount the mark: the site asks about other rooms next.
-          const marks = localMarkStorage();
-          marks.remove(activeKey(game.definition.id, snap.code));
-          marks.remove(worldKey(game.definition.id, snap.code));
-        }
-        latest.current.onCodeChange?.(null);
-        setForgotten(true);
-      },
+    const { result, worldId } = await finalizeMove(owner, async (worldId) => {
+      await owner.announceMove();
+      const snap = session.getSnapshot();
+      if (snap.status === "connected") await session.leaveConfirmed().catch(() => {});
+      writeHandoff(sessionHandoffStorage(), game.definition.id, {
+        worldId,
+        from: siteVersion ?? "",
+        at: Date.now(),
+      });
+      lastRoom.set(game.definition.id, null);
+      if (snap.code) {
+        browserStorage().remove(seatKey(game.definition.id, snap.code));
+        // Now, not when React gets to unmount the mark: the site asks about other rooms next.
+        const marks = localMarkStorage();
+        marks.remove(activeKey(game.definition.id, snap.code));
+        marks.remove(worldKey(game.definition.id, snap.code));
+      }
+      latest.current.onCodeChange?.(null);
+      setForgotten(true);
     });
-    if (result !== "done") return;
+    if (result !== "done" || worldId === null) return;
     finished.current = true;
     if (!moveSite) return onReload();
     const plan = await moveSite().catch((): MoveResult => "current");
@@ -1034,30 +867,6 @@ function isOutdatedError(error: unknown, resumed: boolean): boolean {
   // Only a resume (this page's own seat) says the page is the old one. A join or a create that is
   // refused for the game's version may be a newer page meeting an older room: reloading loops.
   return code === "game-mismatch" && resumed;
-}
-
-/** Why Same-room recovery could not read the world's row (never "play on from the room's copy"). */
-type LoadErrorKind = "newer" | "unreadable" | "damaged";
-
-const LOAD_ERROR_TEXT: Record<LoadErrorKind, string> = {
-  newer: "This world was saved by a newer version. Update the page.",
-  unreadable: "The saved world could not be read. Try again.",
-  damaged: "The saved world is damaged.",
-};
-
-/**
- * The load's answer for a row the page could not use. A `RestoreOutcome` kind of its own, so the
- * runtime shows the load error (Retry, Leave) instead of installing the room's copy over the row.
- */
-function loadError(kind: LoadErrorKind): RestoreOutcome {
-  return { status: "error", kind, message: LOAD_ERROR_TEXT[kind] };
-}
-
-function loadErrorKind(
-  code: SaveFailureCode | "missing" | "tooLarge" | "locked" | "unavailable",
-): LoadErrorKind {
-  if (code === "newer") return "newer";
-  return code === "unavailable" || code === "locked" ? "unreadable" : "damaged";
 }
 
 /** A leave that did not finish; its mark stays in storage for the next open. */

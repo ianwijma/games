@@ -1,0 +1,617 @@
+// @vitest-environment node
+/// <reference types="node" />
+/**
+ * 2B lifecycle against the REAL real-time session (`createRealtimeTable`: real relay hub, real
+ * session, in-process simulation on a fake clock), the real world wiring GameShell uses
+ * (`createWorldWiring`, `finalize*`), the real world controller and the real save store on
+ * fake-indexeddb. Player 0 is the owner's page; a reload makes a new page with a new wiring.
+ *
+ * I1: a stored row is never replaced by another run's state or by an older state of its own run.
+ * I2: while a run plays on the owner's page, a day end either writes that run's state or the page
+ *     tells the owner why not (save error, notice, fenced).
+ */
+import "fake-indexeddb/auto";
+import { createEnvelope, GameError, type SaveEnvelope } from "@games/game";
+import {
+  defineRealtimeGame,
+  type RealtimeCapture,
+  type RealtimeSessionOptions,
+} from "@games/realtime";
+import { createRealtimeTable, type RealtimeTable } from "@games/realtime/testing";
+import { IDBFactory } from "fake-indexeddb";
+import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import { type MarkStorage, worldKey } from "./room-mark";
+import { type AnySaveGame, createSaveStore, type SaveStore, type WorldWriter } from "./save-store";
+import { createFakeLocks, REAL_RELOAD_ORDER } from "./save-test-util";
+import { MISSING_WORLD_NOTICE, type WorldController } from "./world-controller";
+import { startContinue, startNewWorld, type WorldStart } from "./world-ops";
+import {
+  createWorldWiring,
+  finalizeBackToLobby,
+  finalizeLeave,
+  finalizeMove,
+  type WiringSession,
+  type WorldWiring,
+} from "./world-wiring";
+
+// -- a tiny real-time game with saves: `note` is the world lineage, `ticks` its progress -------
+
+interface LifeState {
+  ticks: number;
+  /** Which world the round plays: a fresh Start makes a new one, a Start from a save keeps its. */
+  note: string;
+}
+
+const isRecord = (v: unknown): v is Record<string, unknown> =>
+  typeof v === "object" && v !== null && !Array.isArray(v);
+
+const lifeGame = defineRealtimeGame<
+  LifeState,
+  { dx: number },
+  { type: "noop" },
+  Record<string, never>,
+  { t: number },
+  string
+>({
+  id: "life",
+  version: 1,
+  minPlayers: 2,
+  maxPlayers: 4,
+  defaultConfig: {},
+  owner: "fixed",
+  ownerWaitMs: () => 20_000,
+  neutralControls: { dx: 0 },
+  parseControls: () => ({ dx: 0 }),
+  parseAction(raw) {
+    if ((raw as { type?: string })?.type === "noop") return { type: "noop" };
+    throw new GameError("bad action");
+  },
+  setup: ({ round }) => ({ ticks: 0, note: `L${round}` }),
+  createScratch: () => null,
+  tick(state) {
+    state.ticks++;
+  },
+  action() {},
+  playerGone() {},
+  result: () => null,
+  snapshot: (state) => ({ t: state.ticks }),
+  applyEvent() {},
+  saves: {
+    toSave: (s) => ({ ticks: s.ticks, note: s.note }),
+    fromSave(data) {
+      if (!isRecord(data) || typeof data.ticks !== "number" || typeof data.note !== "string") {
+        throw new Error("bad save");
+      }
+      return { ticks: data.ticks, note: data.note };
+    },
+    meta: (s) => ({ day: s.ticks, money: 0, players: [] }),
+    checkKept: () => true,
+  },
+});
+const saveGame = lifeGame as unknown as AnySaveGame;
+type Table = RealtimeTable<
+  LifeState,
+  { dx: number },
+  { type: "noop" },
+  Record<string, never>,
+  { t: number },
+  string
+>;
+
+// -- the browser of the owner: its save store (every written row logged) and local storage -----
+
+interface Written {
+  worldId: string;
+  revision: number;
+  note: string;
+  ticks: number;
+}
+let writes: Written[];
+let store: SaveStore;
+/** `open` of a world made for a run ("w-new-*"): passes, fails, or waits for `release`. */
+let gate: { mode: "pass" | "fail" | "hold"; waiting: (() => void)[] };
+let marks: MarkStorage & { map: Map<string, string> };
+let newIds: number;
+
+function memoryMarks(): MarkStorage & { map: Map<string, string> } {
+  const map = new Map<string, string>();
+  return {
+    map,
+    set: (k, v) => void map.set(k, v),
+    remove: (k) => void map.delete(k),
+    get: (k) => map.get(k) ?? null,
+    keys: () => [...map.keys()],
+  };
+}
+
+function loggedStore(inner: SaveStore): SaveStore {
+  const into = writes;
+  const wrap = (writer: WorldWriter): WorldWriter => {
+    const log = async (
+      envelope: SaveEnvelope,
+      result: Promise<Awaited<ReturnType<WorldWriter["save"]>>>,
+    ) => {
+      const r = await result;
+      if (r.status === "written" && r.revision === envelope.revision) {
+        const data = envelope.data as { ticks: number; note: string };
+        into.push({
+          worldId: writer.worldId,
+          revision: envelope.revision,
+          note: data.note,
+          ticks: data.ticks,
+        });
+      }
+      return r;
+    };
+    return {
+      get gameId() {
+        return writer.gameId;
+      },
+      get worldId() {
+        return writer.worldId;
+      },
+      get gen() {
+        return writer.gen;
+      },
+      get fenced() {
+        return writer.fenced;
+      },
+      get lockLost() {
+        return writer.lockLost;
+      },
+      nextRevision: () => writer.nextRevision(),
+      save: (envelope, o) => log(envelope, writer.save(envelope, o)),
+      retry: () => {
+        const failed = writer.failedCapture();
+        const result = writer.retry();
+        return failed ? log(failed, result) : result;
+      },
+      failedCapture: () => writer.failedCapture(),
+      settled: () => writer.settled(),
+      discard: () => writer.discard(),
+      release: () => writer.release(),
+    };
+  };
+  return {
+    ...inner,
+    async open(game, worldId, o) {
+      if (worldId.startsWith("w-new")) {
+        if (gate.mode === "fail") throw new Error("quota");
+        if (gate.mode === "hold") await new Promise<void>((r) => gate.waiting.push(r));
+      }
+      const opened = await inner.open(game, worldId, o);
+      return opened.ok ? { ...opened, writer: wrap(opened.writer) } : opened;
+    },
+  };
+}
+
+// -- the owner's page: one wiring per page load, wired as GameShell wires it -------------------
+
+let t: Table;
+/** The current page of player 0. */
+let page: WorldWiring;
+/** The page a new session of player 0 is made with: set before `reload`. */
+let nextOp: WorldStart | null;
+/** Events of the owner's page in order (for the fake-session order check). */
+let events: string[];
+
+const owner = () => t.sessions[0] as unknown as WiringSession & Table["sessions"][number];
+const code = () => owner().getSnapshot().code as string;
+
+/** RoomMark: the room's world key follows the controller's `boundWorldId`. */
+function followKey(controller: WorldController) {
+  const sync = () => {
+    if (!t) return; // the test is over
+    const c = owner().getSnapshot().code;
+    if (c === null || page?.controller !== controller) return;
+    const id = controller.boundWorldId;
+    if (id === null) marks.remove(worldKey(lifeGame.id, c));
+    else marks.set(worldKey(lifeGame.id, c), id);
+  };
+  controller.subscribe(sync);
+  queueMicrotask(sync);
+}
+
+function makePage(): Partial<RealtimeSessionOptions> {
+  let mine: WiringSession | null = null;
+  const wiring = createWorldWiring({
+    saveGame,
+    store,
+    session: () => {
+      mine ??= (t?.sessions[0] as unknown as WiringSession | undefined) ?? null;
+      return mine;
+    },
+    runName: "Ann",
+    worldOp: nextOp,
+    marks,
+    newWorldId: () => `w-new-${++newIds}`,
+    leave: async () => {
+      await drive(owner().leaveConfirmed());
+    },
+    onController: (controller) => {
+      events.push("controller");
+      followKey(controller);
+    },
+  });
+  page = wiring;
+  nextOp = null;
+  const { restore } = wiring.sessionOptions;
+  return {
+    ...wiring.sessionOptions,
+    restore: {
+      load() {
+        const snap = mine?.getSnapshot() ?? t?.sessions[0]?.getSnapshot();
+        events.push(`load:phase=${snap?.phase ?? null}`);
+        return restore?.load() ?? null;
+      },
+      loadForStart: () => restore?.loadForStart?.() ?? null,
+    },
+  };
+}
+
+/** Runs fake time and real time (IndexedDB, the controller's timers) until `pending` settles. */
+async function drive<T>(pending: Promise<T>, maxSteps = 600): Promise<T> {
+  let done = false;
+  pending.then(
+    () => {
+      done = true;
+    },
+    () => {
+      done = true;
+    },
+  );
+  for (let i = 0; i < maxSteps && !done; i++) await step();
+  if (!done) throw new Error("did not settle");
+  return pending;
+}
+async function step(ms = 10) {
+  await t.advance(ms);
+  await new Promise((r) => setTimeout(r, 1));
+}
+async function idle(n = 30) {
+  for (let i = 0; i < n; i++) await step();
+}
+
+const controller = () => {
+  const c = page.controller;
+  if (!c) throw new Error("the owner's page has no world controller");
+  return c;
+};
+const host = () => t.hostGame() as NonNullable<ReturnType<Table["hostGame"]>>;
+
+/** The page is the owner's page of a room made from `op` (New world, Continue). */
+async function openRoom(op: WorldStart) {
+  nextOp = op;
+  t = (await createRealtimeTable(lifeGame, {
+    players: 2,
+    seed: 5,
+    sessionOptions: (i) => (i === 0 ? makePage() : {}),
+  })) as Table;
+  page.start();
+  controller().roomCreated(op.sizeBytes);
+  await idle(5);
+}
+async function newWorld() {
+  const outcome = await startNewWorld(store, saveGame, "Ann's world", {
+    newWorldId: () => "w-first",
+  });
+  if (!outcome.ok) throw new Error(outcome.message);
+  await openRoom(outcome.start);
+}
+async function continueWorld(worldId: string) {
+  const outcome = await startContinue(store, saveGame, worldId);
+  if (!outcome.ok) throw new Error(outcome.message);
+  await openRoom(outcome.start);
+}
+async function seedRow(worldId: string, ticks: number, note: string) {
+  const opened = await store.open(saveGame, worldId, { steal: true });
+  if (!opened.ok) throw new Error(opened.message);
+  await opened.writer.save(
+    createEnvelope(saveGame, {
+      worldId,
+      name: "Old world",
+      createdAt: 1,
+      savedAt: 2,
+      kind: "dayEnd",
+      ended: false,
+      revision: opened.writer.nextRevision(),
+      run: { round: 1, tick: ticks, rng: 1, acts: {}, deadlines: {} } as never,
+      state: { ticks, note },
+    }),
+  );
+  opened.writer.release();
+}
+async function start() {
+  await drive(t.start());
+  await idle(5);
+}
+async function backToLobby() {
+  await drive(finalizeBackToLobby(controller(), () => owner().backToLobby()));
+  await idle(5);
+}
+async function dayEnd() {
+  await drive(controller().saveDayEnd());
+  await idle(5);
+}
+/** The page reloads: the old page goes (as GameShell's cleanup), a new page resumes the seat. */
+async function reload() {
+  const old = page;
+  owner().destroy();
+  old.dispose();
+  await drive(t.reload(0));
+  await idle(40);
+}
+
+const TOLD = (c: WorldController | null) => {
+  const s = c?.getState();
+  return s !== undefined && (s.error !== null || s.notice !== null || s.fenced);
+};
+
+/** I1: per world, in write order: one lineage, rising revisions, ticks that never go back. */
+function expectI1() {
+  const byWorld = new Map<string, Written[]>();
+  for (const w of writes) byWorld.set(w.worldId, [...(byWorld.get(w.worldId) ?? []), w]);
+  for (const [worldId, rows] of byWorld) {
+    const first = rows[0] as Written;
+    for (const [i, row] of rows.entries()) {
+      const label = `${worldId} write ${i}`;
+      expect(row.note, label).toBe(first.note);
+      if (i === 0) continue;
+      const before = rows[i - 1] as Written;
+      expect(row.revision, label).toBeGreaterThan(before.revision);
+      expect(row.ticks, label).toBeGreaterThanOrEqual(before.ticks);
+    }
+  }
+}
+
+/** I2: a day end of the running round writes this run's state, or the owner is told. */
+async function expectI2() {
+  await t.ticks(20);
+  const { note, tick } = { note: host().game.note, tick: host().tick };
+  const count = writes.length;
+  if (page.controller) await dayEnd();
+  const saved = writes.slice(count).some((w) => w.note === note && w.ticks >= tick);
+  expect(saved || TOLD(page.controller), `saved or told (note ${note}, tick ${tick})`).toBe(true);
+}
+
+beforeEach(() => {
+  writes = [];
+  gate = { mode: "pass", waiting: [] };
+  marks = memoryMarks();
+  newIds = 0;
+  nextOp = null;
+  events = [];
+  store = loggedStore(
+    createSaveStore({
+      idb: new IDBFactory(),
+      locks: createFakeLocks(),
+      storage: null,
+      retryDelayMs: 1,
+    }),
+  );
+});
+afterEach(() => {
+  page?.dispose({ immediate: true });
+  for (const s of t?.sessions ?? []) s.destroy();
+  // The next table's pages must never see this one's sessions.
+  t = undefined as unknown as Table;
+});
+
+/** A new world playing, with one day-end save, 40 ticks on. */
+async function playing() {
+  await newWorld();
+  await start();
+  await t.ticks(30);
+  await dayEnd();
+  await t.ticks(40);
+}
+
+describe("real session: reload", () => {
+  test("reload mid-day with the world key: the row is recovered and saving goes on", async () => {
+    await playing();
+    const saved = writes.at(-1) as Written;
+    await reload();
+    expect(controller().boundWorldId).toBe("w-first");
+    expect(host().game.note).toBe(saved.note);
+    await expectI2();
+    expect(writes.at(-1)?.worldId).toBe("w-first");
+    expectI1();
+  });
+
+  test("reload mid-day without the world key: a Recovered world, the owner is told, it saves", async () => {
+    await playing();
+    marks.remove(worldKey(lifeGame.id, code()));
+    await reload();
+    expect(page.controller, "the recovered run has a world controller").not.toBeNull();
+    expect(controller().getState().notice).toBe(MISSING_WORLD_NOTICE);
+    expect(controller().info.name).toBe("Recovered world");
+    expect(controller().boundWorldId).toMatch(/^w-new-/);
+    expect(marks.get(worldKey(lifeGame.id, code()))).toBe(controller().boundWorldId);
+    await expectI2();
+    expect(writes.at(-1)?.worldId).toBe(controller().boundWorldId);
+    expectI1();
+  });
+
+  test("reload in the lobby of a Continue room, then Start: the round is the saved world", async () => {
+    await seedRow("w-old", 50, "LS");
+    await continueWorld("w-old");
+    marks.set(worldKey(lifeGame.id, code()), "w-old");
+    await reload();
+    await start();
+    expect(host().game.note).toBe("LS");
+    await expectI2();
+    expect(writes.at(-1)?.worldId).toBe("w-old");
+    expectI1();
+  });
+
+  test("the real session asks for the load before its phase is known (REAL_RELOAD_ORDER)", async () => {
+    await playing();
+    events.length = 0;
+    marks.remove(worldKey(lifeGame.id, code()));
+    await reload();
+    expect(events.slice(0, 2)).toEqual(REAL_RELOAD_ORDER);
+  });
+});
+
+describe("real session: Start", () => {
+  test("Start with the save (Continue): the round is the saved world, saved under it", async () => {
+    await seedRow("w-old", 50, "LS");
+    await continueWorld("w-old");
+    await start();
+    expect(host().game.note).toBe("LS");
+    expect(host().game.ticks).toBeGreaterThanOrEqual(50);
+    await expectI2();
+    expect(writes.at(-1)?.worldId).toBe("w-old");
+    expectI1();
+  });
+
+  test("Start without the save (Back to lobby after a Continue): a new world, the old row stays", async () => {
+    await seedRow("w-old", 50, "LS");
+    await continueWorld("w-old");
+    await start();
+    await t.ticks(20);
+    await backToLobby();
+    const old = await store.get(lifeGame.id, "w-old");
+    await start();
+    expect(host().game.note).not.toBe("LS");
+    expect(controller().boundWorldId).toMatch(/^w-new-/);
+    await expectI2();
+    expect(writes.at(-1)?.worldId).toBe(controller().boundWorldId);
+    expect((await store.get(lifeGame.id, "w-old"))?.revision).toBe(old?.revision);
+    expectI1();
+  });
+
+  test("New world, Back to lobby, Start: the second run gets a world of its own", async () => {
+    await playing();
+    await backToLobby();
+    await start();
+    expect(controller().boundWorldId).toMatch(/^w-new-/);
+    await expectI2();
+    expectI1();
+  });
+});
+
+describe("real session: two tabs of one world", () => {
+  test("tab B takes the seat and recovers; tab A's late capture is never written over B", async () => {
+    await playing();
+    const a = page;
+    const aController = controller();
+    // A capture of tab A's run, stamped by A, that reaches A's writer only after B has written.
+    const late = (await drive(
+      owner().capture({ pause: false, kind: "linkLost" }),
+    )) as RealtimeCapture;
+    expect(late.stamp).toEqual(aController.stamp());
+    await drive(t.reload(0)); // tab B: a new page of the same seat; A stays open
+    await idle(40);
+    expect(page).not.toBe(a);
+    expect(controller().boundWorldId).toBe("w-first");
+    await expectI2();
+    const bLast = writes.at(-1) as Written;
+    aController.onTeardown(late);
+    await idle(20);
+    expect(writes.at(-1)).toEqual(bLast);
+    expectI1();
+    a.dispose({ immediate: true });
+  });
+});
+
+describe("real session: Retry after a failed world open", () => {
+  /** Continue, Start from the save, Back to lobby, Start without it: the new world fails to open. */
+  async function unbound() {
+    await seedRow("w-old", 50, "LS");
+    await continueWorld("w-old");
+    await start();
+    await t.ticks(20);
+    await backToLobby();
+    gate.mode = "fail";
+    await start();
+    await idle(10);
+    expect(controller().boundWorldId).toBeNull();
+    expect(controller().getState().error).not.toBeNull();
+    await t.ticks(40);
+    gate.mode = "pass";
+  }
+  /** What was written for the run's new world when the leave, lobby or move went on. */
+  let atProceed: Written[] | null;
+  const proceedWith = (then: () => Promise<void>) => () => {
+    const id = controller().boundWorldId;
+    atProceed = writes.filter((w) => w.worldId === id);
+    return then();
+  };
+  /** Retry on the sheet: the world opens, the run is saved, then the finalization goes on. */
+  async function retry<T>(finalizing: Promise<T>) {
+    atProceed = null;
+    await idle(10);
+    expect(controller().getState().error, "the save error sheet").not.toBeNull();
+    expect(atProceed, "nothing went on before Retry").toBeNull();
+    const note = host().game.note;
+    const tick = host().tick;
+    await drive(controller().retry());
+    const result = await drive(finalizing);
+    expect(controller().boundWorldId).toMatch(/^w-new-/);
+    const before = atProceed as Written[] | null;
+    expect(before?.length, "writes of the run before it went on").toBeGreaterThan(0);
+    expect(before?.at(-1)?.note).toBe(note);
+    expect(before?.at(-1)?.ticks).toBeGreaterThanOrEqual(tick);
+    expectI1();
+    return result;
+  }
+
+  test("Leave", async () => {
+    await unbound();
+    const c = controller();
+    const leave = proceedWith(() => owner().leaveConfirmed());
+    expect(await retry(finalizeLeave(c, leave))).toBe("done");
+  });
+
+  test("Back to lobby", async () => {
+    await unbound();
+    const c = controller();
+    const lobby = proceedWith(() => owner().backToLobby());
+    expect(await retry(finalizeBackToLobby(c, lobby))).toBe("done");
+    expect(owner().getSnapshot().phase).toBe("lobby");
+  });
+
+  test("the move", async () => {
+    await unbound();
+    const c = controller();
+    let handoff: string | null = null;
+    const moved = await retry(
+      finalizeMove(c, (worldId) => {
+        handoff = worldId;
+        return proceedWith(() => owner().leaveConfirmed())();
+      }),
+    );
+    expect(moved.result).toBe("done");
+    expect(handoff).toBe(c.boundWorldId);
+    expect(moved.worldId).toBe(c.boundWorldId);
+  });
+});
+
+describe("real session: the move while the run's world is still opening", () => {
+  test("the handoff carries the world the save went to", async () => {
+    await seedRow("w-old", 50, "LS");
+    await continueWorld("w-old");
+    await start();
+    await t.ticks(20);
+    await backToLobby();
+    gate.mode = "hold";
+    await start();
+    await t.ticks(20);
+    const c = controller();
+    expect(c.boundWorldId).toBeNull();
+    let handoff: string | null = null;
+    const moving = finalizeMove(c, async (worldId) => {
+      handoff = worldId;
+      await owner().leaveConfirmed();
+    });
+    await idle(5);
+    for (const open of gate.waiting.splice(0)) open();
+    const moved = await drive(moving);
+    expect(moved.result).toBe("done");
+    expect(handoff).toMatch(/^w-new-/);
+    expect(handoff).toBe(c.boundWorldId);
+    expect(writes.at(-1)?.worldId).toBe(handoff);
+    expectI1();
+  });
+});

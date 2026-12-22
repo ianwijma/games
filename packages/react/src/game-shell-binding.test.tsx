@@ -25,6 +25,7 @@ import {
   createFakeLocks,
   type Faults,
   flakyFactory,
+  REAL_RELOAD_ORDER,
   toyGame,
   toyRun,
   toyState,
@@ -82,6 +83,8 @@ interface Fake {
   destroy: ReturnType<typeof vi.fn>;
 }
 const fakes: Fake[] = [];
+/** The owner page's events in order, as REAL_RELOAD_ORDER names them. */
+const events: string[] = [];
 
 const captureOf = (kind: SaveKind, ended: boolean, stamp: unknown): RealtimeCapture => {
   const { tick, round, day, lineage } = room;
@@ -155,6 +158,7 @@ function makeFake(options: Options) {
     setTimeout(() => options.onCapture?.(capture), 20);
   };
   const ask = (viaStart: boolean) => {
+    if (!viaStart) events.push(`load:phase=${f.snap.phase}`);
     if (shared) return shared;
     const asked = (viaStart ? options.restore?.loadForStart?.() : options.restore?.load()) ?? null;
     shared = asked;
@@ -198,8 +202,8 @@ function makeFake(options: Options) {
     join: vi.fn(async () => {}),
     resume: vi.fn(async () => {
       if (!room.exists) throw Object.assign(new Error("gone"), { code: "room-not-found" });
-      enter();
       if (room.phase === "lobby") {
+        enter();
         void ask(true)?.then((outcome) => {
           if (outcome.status === "save" && !(outcome.envelope as SaveEnvelope).ended) {
             startSave ??= outcome.envelope as SaveEnvelope;
@@ -207,8 +211,15 @@ function makeFake(options: Options) {
         });
         return;
       }
-      // Host of a running round as the fixed owner: the runtime asks for the load.
+      // Host of a running round as the fixed owner: the runtime asks for the load while the
+      // snapshot has the room and its owner but no phase yet (REAL_RELOAD_ORDER), then the phase.
+      f.set({
+        code: CODE,
+        fixedOwner: { creator: "p1", deadline: null, loading: true },
+        phase: null,
+      });
       const load = ask(false);
+      enter();
       if (load === null) {
         f.running = true;
         return;
@@ -282,6 +293,7 @@ vi.mocked(createRealtimeSession).mockImplementation(
 let api: ReturnType<typeof useWorldSave> = null;
 const Board = ({ backToLobby }: { backToLobby(): Promise<void> }) => {
   api = useWorldSave();
+  if (api !== null && !events.includes("controller")) events.push("controller");
   return (
     <button type="button" onClick={() => void backToLobby().catch(() => {})}>
       board-lobby
@@ -392,6 +404,7 @@ beforeEach(() => {
   sessionStorage.clear();
   localStorage.setItem("games:name", "Ann");
   fakes.length = 0;
+  events.length = 0;
   writes = [];
   lineages = 0;
   room = { exists: false, phase: "lobby", round: 0, tick: 0, day: 0, lineage: "", ended: false };
@@ -519,6 +532,19 @@ describe("finding 2: a close that keeps the seat keeps the world key", () => {
     await act(async () => a.close({ reason: "replaced" }));
     await wait();
     expect(localStorage.getItem(WORLD_KEY)).toBe(worldId);
+  });
+});
+
+describe("the fake session keeps the real session's order of events", () => {
+  test("reload mid-day: the load is asked before the phase is known, then the world (REAL_RELOAD_ORDER)", async () => {
+    await newWorld();
+    await start();
+    playDay();
+    await closeTab();
+    events.length = 0;
+    localStorage.removeItem(WORLD_KEY);
+    await openTab();
+    expect(events.slice(0, 2)).toEqual(REAL_RELOAD_ORDER);
   });
 });
 

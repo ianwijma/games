@@ -14,6 +14,14 @@ import {
 import type { Json } from "@games/protocol";
 import type { WorldLocks, WorldWriter } from "./save-store";
 
+/**
+ * The owner page's events on a reload mid-day, in the order the REAL real-time session makes
+ * them (asserted in world-lifecycle.test.ts): the runtime asks for the load while the snapshot's
+ * phase is still null, then the page gets its world controller. The fake session of the jsdom
+ * GameShell tests must make the same order (game-shell-binding.test.tsx).
+ */
+export const REAL_RELOAD_ORDER = ["load:phase=null", "controller"];
+
 export interface ToyState {
   day: number;
   money: number;

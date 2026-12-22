@@ -552,18 +552,24 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
     void (async () => {
       try {
         if (renewing) await renewing;
-        // After an ended capture there is nothing more to take: the queue below writes that one.
-        if (!endedKnown && !unbound()) {
-          const given = stamp();
-          const capture = await session.capture({ pause: true, kind: opts.kind, ended: false });
-          if (capture && !(endedKnown && !capture.ended)) await submit(capture, given);
-        }
+        await finalCapture(opts.kind);
       } catch {
         // a capture that could not be taken: the queue below decides
       }
       await evaluate();
     })();
     return promise;
+  }
+
+  /**
+   * Step 2 of a finalization: the run's capture, handed to the writer. Nothing for a run with no
+   * world (the error sheet says so) or after an ended capture (the queue writes that one).
+   */
+  async function finalCapture(kind: SaveKind) {
+    if (endedKnown || unbound()) return;
+    const given = stamp();
+    const capture = await session.capture({ pause: true, kind, ended: false });
+    if (capture && !(endedKnown && !capture.ended)) await submit(capture, given);
   }
 
   async function retry() {
@@ -576,7 +582,16 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
         renewing = null;
       });
       await renewing;
-      if (f) await evaluate();
+      if (f && fin === f) {
+        // The world is open now: Leave, Back to lobby or the move saves the run first (its final
+        // capture was skipped while it had no world), and goes on only once that write settled.
+        try {
+          await finalCapture(f.options.kind);
+        } catch {
+          // a capture that could not be taken: the queue below decides
+        }
+        await evaluate();
+      }
       return;
     }
     const failed = writer.failedCapture();

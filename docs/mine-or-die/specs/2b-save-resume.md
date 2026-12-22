@@ -439,6 +439,9 @@ Where the build differs from the text above, this list wins:
 - **Worker on `stopRun`.** While a capture is pending, `stopRun` keeps the worker until it answers or `CAPTURE_TIMEOUT_MS` (1 s) passes, then ends it.
 - **Names.** `handle.capture({ pause, kind, ended })`, `handle.resumeCapture()` (not `resume`, which is the session's room resume), `handle.fence()` with `release`, `cancel`, `setError`. Session options `onCapture`, `restore: { load() }`, `fromSave`.
 - **Start from a save** happens on the page in `setup` (the worker `start` message is unchanged); `rng` and `tick` go into the started round.
+- **The load is asked before the phase is known.** The runtime calls `restore.load()` when the page becomes host of a running round as the fixed owner, while the snapshot's `phase` is still `null`. The shell decides "running round" from which call it got (`load` vs `loadForStart`), not from the snapshot: a reload with no world key opens a "Recovered world" with the notice.
+- **One wiring for the owner's world.** `packages/react/src/world-wiring.ts` (`createWorldWiring`, `finalizeLeave`, `finalizeBackToLobby`, `finalizeMove`) is what GameShell uses, and what `world-lifecycle.test.ts` runs against the real session (`createRealtimeTable`). The jsdom shell tests keep a fake session, checked against the real one's order of events (`REAL_RELOAD_ORDER`).
+- **Retry after a failed world open** during Leave, Back to lobby or the move takes the run's capture and waits for its write before the step goes on. The move reads the world it hands over only after that write settled, and does not go on without one.
 
 ### As built (Mine or Die)
 

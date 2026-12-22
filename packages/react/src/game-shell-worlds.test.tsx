@@ -621,7 +621,11 @@ describe("owner page rules", () => {
     await seedRow("w-recover", { state: { day: 6 } });
     await reloadOfRoom("w-recover");
     const f = last();
-    const load = (f.options.restore as { load(): Promise<RestoreOutcome> | null }).load;
+    const restore = f.options.restore as {
+      load(): Promise<RestoreOutcome> | null;
+      loadForStart(): Promise<RestoreOutcome> | null;
+    };
+    const { load } = restore;
     // Not yet in a room: nothing to bind to.
     expect(load()).toBeNull();
     f.set({
@@ -629,7 +633,9 @@ describe("owner page rules", () => {
       me: "p1",
       fixedOwner: { creator: "p2", deadline: null, loading: false },
     });
-    expect(load()).toBeNull();
+    // The lobby's load reads the snapshot: not the fixed owner, no world. (The runtime asks `load`
+    // only of the fixed owner of a running round, before its snapshot knows the phase.)
+    expect(restore.loadForStart()).toBeNull();
     f.set({ fixedOwner: { creator: "p1", deadline: null, loading: false } });
     const outcome = await load();
     expect(outcome?.status).toBe("save");
@@ -976,7 +982,9 @@ describe("review fixes (2B)", () => {
       onRunStart: (e: { usedSave: boolean }) => void;
       restore: { load: unknown; loadForStart: unknown };
     };
-    expect(options.restore.loadForStart).toBe(options.restore.load);
+    // Two calls (the runtime shares one read between them): `load` is the running round's.
+    expect(options.restore.loadForStart).toBeTypeOf("function");
+    expect(options.restore.load).toBeTypeOf("function");
     const before = localStorage.getItem("games:world:toy:ABC234");
     options.onRunStart({ usedSave: false }); // first run of a brand-new world keeps its identity
     await wait();
