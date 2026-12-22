@@ -4,7 +4,7 @@
  * ticks the test sets.
  */
 import { describe, expect, it } from "vitest";
-import { jamLine } from "./area/jamline";
+import { addRow, jamLine } from "./area/jamline";
 import { rigOf } from "./area/link";
 import { pitCentre } from "./gen";
 import type { ItemId } from "./items";
@@ -22,8 +22,10 @@ const ORE = ["iron-ore", "coal", "coal", "coal"] as ItemId[];
 function line(patch: Partial<MachineState>, front: ItemId[], back: ItemId) {
   const rig = rigOf(1, SIDE);
   const made = jamLine(rig, X, Y, patch, front, back);
-  const look = (tick: number) => {
+  /** A look at a belt tick; the host tick is a tenth of it unless given (the cheat rate 10). */
+  const look = (tick: number, host = Math.floor(tick / 10)) => {
     rig.world.beltTick = tick;
+    rig.world.area.ticks = host;
     return shownStatus(rig.world, made.smelter, made.m);
   };
   return { rig, ...made, look };
@@ -73,21 +75,28 @@ describe("a blocked smelter", () => {
     expect(look(120)).toBe("muchcoal");
   });
 
-  it("looks apart by more than the gap start again, and looks a cheat rate 10 apart belong together", () => {
+  it("looks more than the gap of host ticks apart start again, whatever the belts' clock did", () => {
     const { look } = line({ r: "iron-plate", in: [0], f: 20 }, COAL, "iron-ore");
     expect(look(0)).toBe("idle");
-    // 7 ticks of a save period at rate 10: 70 belt ticks.
-    expect(look(70)).toBe("muchcoal");
-    expect(look(70 + LOOK_GAP)).toBe("muchcoal");
+    // A save period at the cheat rate 10: 7 host ticks, 70 belt ticks. They belong together.
+    expect(look(70, 7)).toBe("muchcoal");
+    expect(look(140, 14)).toBe("muchcoal");
     const late = line({ r: "iron-plate", in: [0], f: 20 }, COAL, "iron-ore");
     expect(late.look(0)).toBe("idle");
-    expect(late.look(LOOK_GAP + 1)).toBe("idle");
-    expect(late.look(LOOK_GAP + 1 + TUNING.jamTicks)).toBe("muchcoal");
+    expect(late.look(100, LOOK_GAP + 1)).toBe("idle");
+    expect(late.look(100 + TUNING.jamTicks, LOOK_GAP + 2)).toBe("muchcoal");
+    // 10 seconds away: at rate 1 and at rate 10 alike the 2 seconds start again.
+    for (const rate of [1, 10]) {
+      const away = line({ r: "iron-plate", in: [0], f: 20 }, COAL, "iron-ore");
+      away.look(0);
+      expect(away.look(TUNING.jamTicks, 7)).toBe("muchcoal");
+      expect(away.look(TUNING.jamTicks + 300 * rate, 7 + 300)).toBe("idle");
+    }
   });
 
-  it("a clock that stands still does not bring it closer", () => {
+  it("a clock that stands still does not bring it closer, however many host ticks pass", () => {
     const { look } = line({ r: "iron-plate", in: [0], f: 20 }, COAL, "iron-ore");
-    for (let i = 0; i < 500; i++) expect(look(10)).toBe("idle");
+    for (let i = 0; i < 500; i++) expect(look(10, i)).toBe("idle");
   });
 
   it("never shows while it still gets work", () => {
@@ -171,13 +180,119 @@ describe("a blocked smelter", () => {
   });
 });
 
+/** A smelter with the rows the test adds, and a look at a tick (belt and host alike). */
+function rows(patch: Partial<MachineState>, x = X + 12) {
+  const rig = rigOf(1, SIDE);
+  const smelter = rig.put("smelter", x, Y, 0);
+  const m = rig.machineAt(x, Y) as MachineState;
+  Object.assign(m, structuredClone(patch));
+  const look = (tick: number) => {
+    rig.world.beltTick = tick;
+    rig.world.area.ticks = Math.floor(tick / 10);
+    return shownStatus(rig.world, smelter, m);
+  };
+  /** The status after a long look: it must have shown by now if it ever does. */
+  const settled = () => {
+    look(0);
+    return look(TUNING.jamTicks + 10);
+  };
+  return { rig, smelter, m, x, look, settled };
+}
+
+describe("the missing item must be stuck behind the blocker (condition 4)", () => {
+  const PLATE: Partial<MachineState> = { r: "iron-plate", in: [0], f: 20 };
+
+  it("two separate belts: coal used up beside a full ore belt says No coal", () => {
+    const t = rows({ r: "iron-plate", in: [20] });
+    addRow(t.rig, t.x, Y, ["iron-ore", "iron-ore"], "iron-ore");
+    addRow(t.rig, t.x, Y + 1, [], null);
+    expect(t.settled()).toBe("nofuel");
+  });
+
+  it("two separate belts: ore used up beside a full coal belt says it waits", () => {
+    const t = rows(PLATE);
+    addRow(t.rig, t.x, Y, ["coal", "coal"], "coal");
+    addRow(t.rig, t.x, Y + 1, [], null);
+    expect(t.settled()).toBe("idle");
+  });
+
+  it("a belt that holds only the wrong item never gives the label", () => {
+    const t = rows(PLATE);
+    addRow(t.rig, t.x, Y, ["coal", "coal"], "coal");
+    expect(t.settled()).toBe("idle");
+    const bricks = rows({ r: "brick", in: [20] });
+    addRow(bricks.rig, bricks.x, Y, ["stone", "stone"], "stone");
+    expect(bricks.settled()).toBe("nofuel");
+  });
+
+  it("a slow mine's stone on another belt does not give the label for the coal in front of the arm", () => {
+    const t = rows({ r: "brick", in: [1], f: 20 });
+    addRow(t.rig, t.x, Y, ["coal", "coal"], "coal");
+    addRow(t.rig, t.x, Y + 1, [], null);
+    // Many crafts: a stone arrives on the other belt, stands, and goes into the smelter.
+    for (let craft = 0; craft < 6; craft++) {
+      t.rig.fill(t.x - 2, Y + 1, [["stone", 1]], 5);
+      t.m.in[0] = 1;
+      for (let tick = craft * 100; tick < craft * 100 + 100; tick += 7) {
+        expect(t.look(tick), `craft ${craft} at ${tick}`).toBe("idle");
+      }
+    }
+  });
+
+  it("shows with a second arm at an empty belt when the mixed belt is blocked", () => {
+    const t = rows(PLATE);
+    addRow(t.rig, t.x, Y, COAL, "iron-ore");
+    addRow(t.rig, t.x, Y + 1, [], null);
+    expect(t.settled()).toBe("muchcoal");
+  });
+
+  it("shows with the missing item many tiles upstream", () => {
+    const t = rows(PLATE);
+    addRow(t.rig, t.x, Y, ["coal", "coal"], "coal");
+    for (let k = 4; k <= 12; k++) t.rig.put("belt", t.x - k, Y, 0);
+    t.rig.fill(t.x - 12, Y, [["iron-ore", 1]]);
+    t.rig.fill(t.x - 3, Y, [["coal", 4]]);
+    expect(t.settled()).toBe("muchcoal");
+    // Not when the search stops at 64 pieces before it gets there.
+    const far = rows(PLATE);
+    addRow(far.rig, far.x, Y, ["coal", "coal"], "coal");
+    for (let k = 4; k <= 80; k++) far.rig.put("belt", far.x - k, Y, 0);
+    far.rig.fill(far.x - 80, Y, [["iron-ore", 1]]);
+    expect(far.settled()).toBe("idle");
+  });
+
+  it("shows with a standing splitter in between, and not when the splitter lets items go another way", () => {
+    const build = (standing: boolean) => {
+      const t = rows(PLATE);
+      addRow(t.rig, t.x, Y, ["coal", "coal"], "coal");
+      t.rig.put("splitter", t.x - 4, Y, 0);
+      t.rig.put("belt", t.x - 5, Y, 0);
+      t.rig.fill(t.x - 4, Y, [["coal", 1]], standing ? 16 : 0);
+      t.rig.fill(t.x - 5, Y, [["iron-ore", 1]]);
+      // The tile between the splitter and the belt in front of the arm.
+      t.rig.fill(t.x - 3, Y, [["coal", 4]]);
+      return t;
+    };
+    expect(build(true).settled()).toBe("muchcoal");
+    expect(build(false).settled()).toBe("idle");
+  });
+
+  it("never shows when the belt that feeds the blocker holds nothing the smelter lacks, whatever stands beside it", () => {
+    const t = rows(PLATE);
+    addRow(t.rig, t.x, Y, ["coal", "coal"], "coal");
+    addRow(t.rig, t.x, Y + 1, ["iron-ore"], "iron-ore");
+    // The other arm has ore and takes it: the smelter still gets work.
+    expect(t.settled()).toBe("idle");
+  });
+});
+
 describe("the memory of blocked smelters", () => {
   it("forgets a smelter that nobody looks at any more", () => {
     const { rig, look } = line({ r: "iron-plate", in: [0], f: 20 }, COAL, "iron-ore");
     look(0);
     look(TUNING.jamTicks);
     expect(rig.world.area.jams.size).toBe(1);
-    rig.world.beltTick = TUNING.jamTicks + 3 * LOOK_GAP;
+    rig.world.area.ticks = TUNING.jamTicks + 3 * LOOK_GAP;
     sweepJams(rig.world);
     expect(rig.world.area.jams.size).toBe(0);
   });

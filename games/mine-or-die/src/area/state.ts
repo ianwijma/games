@@ -101,12 +101,12 @@ export interface AreaWorld {
   stream: number;
   /**
    * What `shownStatus` saw of blocked smelters, by building id: the belt tick of the first look of
-   * the run and of the last one (`jam.ts`). Shared by the chunk picture and the opened machine, so
-   * both say the same. Not saved. An entry goes at the first look without a blocker, and one not
-   * looked at for a while is swept.
+   * the run, and the host tick (`ticks`) of the last look (`jam.ts`). Shared by the chunk picture
+   * and the opened machine, so both say the same. Not saved. An entry goes at the first look
+   * without a blocker, and one not looked at for a while is swept.
    */
-  jams: Map<number, { from: number; last: number }>;
-  /** The belt tick the jams were last swept at. */
+  jams: Map<number, { from: number; seen: number }>;
+  /** The host tick the jams were last swept at. */
   jamSweep: number;
 }
 

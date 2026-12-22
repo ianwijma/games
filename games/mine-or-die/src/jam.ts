@@ -9,6 +9,7 @@
  * and the label goes at the first look without it. Only a smelter that is `idle` or `nofuel` looks.
  */
 import { frontAtEnd, readyOf } from "./beltflow";
+import { layoutOf } from "./factory";
 import type { ItemId, Slot } from "./items";
 import { KINDS, recordOf, sideTile } from "./kinds";
 import { armWants, machineStatus, recipeIn, SLOT_OUT, slotFor, slotItem } from "./machine";
@@ -17,13 +18,12 @@ import type { ArmState, BeltTile, Building, MachineState, MachineStatus, World }
 import { buildingAt, locate, type WorldView } from "./world";
 
 /**
- * Looks further apart than this many belt ticks do not belong to one run: it starts again. A chunk
- * a guest holds is looked at every `SAVE_EVERY` (7) ticks, and the belts' clock runs up to
- * `cheatRateMax` times faster than that, so the gap is 30 ticks of a normal rate times the fastest
- * rate: at the cheat rate 10 two looks are 70 belt ticks apart and still belong together.
+ * Looks further apart than this many host ticks (`world.area.ticks`, one a tick at every cheat rate)
+ * do not belong to one run: it starts again, so someone coming back to a chunk does not see the
+ * label at once. A chunk a guest holds is looked at every `SAVE_EVERY` (7) host ticks.
  */
-export const LOOK_GAP = 30 * TUNING.cheatRateMax;
-/** Belt ticks between two sweeps of the memory. */
+export const LOOK_GAP = 30;
+/** Host ticks between two sweeps of the memory. */
 const SWEEP_EVERY = 30;
 
 /** The record of the building `b` of the state, by its kind. */
@@ -87,14 +87,9 @@ function standingFront(world: WorldView, source: Building): ItemId | null {
  * (coal when it waits for input; the recipe's input when it lacks coal), and no arm that faces the
  * smelter holds an item or has one behind it that it may take.
  */
-function blockerOf(
-  world: WorldView,
-  b: Building,
-  m: MachineState,
-  base: MachineStatus,
-): ItemId | null {
+function blockerOf(world: World, b: Building, m: MachineState, base: MachineStatus): ItemId | null {
   const recipe = recipeIn(m);
-  let blocker: ItemId | null = null;
+  const found: { item: ItemId; source: Building }[] = [];
   for (const arm of armsFacing(world, b)) {
     if ((recordAt(world, arm) as ArmState | undefined)?.i !== undefined) return null;
     const back = sideTile(arm, "back");
@@ -105,9 +100,54 @@ function blockerOf(
     if (item === null || slotFor(b, m, item) >= 0) continue;
     const fits =
       base === "idle" ? item === "coal" : recipe?.fed.some((f) => f.item === item) === true;
-    if (fits) blocker ??= item;
+    if (fits) found.push({ item, source });
   }
-  return blocker;
+  if (found.length === 0) return null;
+  // Only now, with conditions 1 to 3 holding: is what the smelter misses stuck behind a blocker?
+  const missing = missingItems(m, base);
+  for (const { item, source } of found) {
+    if (stuckBehind(world, source, missing)) return item;
+  }
+  return null;
+}
+
+/** What the smelter lacks: the inputs below one craft's need (idle), or coal (no fuel). */
+function missingItems(m: MachineState, base: MachineStatus): ItemId[] {
+  if (base === "nofuel") return ["coal"];
+  const recipe = recipeIn(m);
+  return recipe ? recipe.fed.filter((f, i) => (m.in[i] ?? 0) < f.n).map((f) => f.item) : [];
+}
+
+/** The most belt pieces the search for a missing item looks at. */
+const SEARCH_PIECES = 64;
+
+/**
+ * True when one of the `missing` items lies on the belt piece `source` or on a piece upstream of it
+ * (the pieces that feed it, and what feeds those, at most `SEARCH_PIECES`), so it is stuck behind
+ * the blocker. A splitter counts, and the search goes on past it, only when its own front item
+ * stands: otherwise its items may leave another way. Reads the kept layout, changes nothing.
+ */
+function stuckBehind(world: World, source: Building, missing: readonly ItemId[]): boolean {
+  if (missing.length === 0) return false;
+  const layout = layoutOf(world);
+  const start = layout.pieceAt.get(source.y * world.settings.side + source.x);
+  if (start === undefined) return false;
+  const seen = new Set<number>([start]);
+  const queue = [start];
+  for (let h = 0; h < queue.length; h++) {
+    const link = layout.graph.links[queue[h] as number];
+    if (!link) continue;
+    const q = link.tile.q;
+    if (link.kind === "splitter" && !((q[0]?.[1] ?? -1) >= link.ready)) continue;
+    if (q.some(([item]) => missing.includes(item))) return true;
+    for (const f of link.feeders) {
+      if (!f || seen.has(f.from)) continue;
+      if (seen.size >= SEARCH_PIECES) return false;
+      seen.add(f.from);
+      queue.push(f.from);
+    }
+  }
+  return false;
 }
 
 /** The status a blocking item gives. */
@@ -120,10 +160,10 @@ const jamStatus = (item: ItemId): MachineStatus =>
  */
 export function sweepJams(world: World): void {
   const area = world.area;
-  const now = world.beltTick;
+  const now = area.ticks;
   if (now >= area.jamSweep && now - area.jamSweep < SWEEP_EVERY) return;
   area.jamSweep = now;
-  for (const [id, seen] of area.jams) if (now - seen.last > LOOK_GAP) area.jams.delete(id);
+  for (const [id, jam] of area.jams) if (now - jam.seen > LOOK_GAP) area.jams.delete(id);
 }
 
 /**
@@ -135,7 +175,8 @@ export function sweepJams(world: World): void {
 export function shownStatus(world: World, b: Building, m: MachineState): MachineStatus {
   const base = machineStatus(b, m);
   const area = world.area;
-  const now = world.beltTick;
+  const belt = world.beltTick;
+  const host = area.ticks;
   sweepJams(world);
   const looks = KINDS[b.kind].works?.makes === "smelter" && (base === "idle" || base === "nofuel");
   const item = looks ? blockerOf(world, b, m, base) : null;
@@ -143,11 +184,11 @@ export function shownStatus(world: World, b: Building, m: MachineState): Machine
     area.jams.delete(b.id);
     return base;
   }
-  let seen = area.jams.get(b.id);
-  if (!seen || now - seen.last > LOOK_GAP || now < seen.last) {
-    seen = { from: now, last: now };
-    area.jams.set(b.id, seen);
+  let jam = area.jams.get(b.id);
+  if (!jam || host - jam.seen > LOOK_GAP || host < jam.seen) {
+    jam = { from: belt, seen: host };
+    area.jams.set(b.id, jam);
   }
-  seen.last = now;
-  return now - seen.from >= TUNING.jamTicks ? jamStatus(item) : base;
+  jam.seen = host;
+  return belt - jam.from >= TUNING.jamTicks ? jamStatus(item) : base;
 }

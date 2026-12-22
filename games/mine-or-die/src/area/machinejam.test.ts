@@ -13,31 +13,36 @@ import { LOOK_GAP } from "../jam";
 import { labels } from "../labels";
 import { rigFrom } from "../testing";
 import { TUNING } from "../tuning";
-import type { MachineState } from "../types";
+import type { MachineState, MachineStatus } from "../types";
 import { deltaOf, isPit, locate } from "../world";
 import { machinesOf, openedMachine, wantMachine } from "./guest";
 import { openTable, type TableRig } from "./harness";
-import { itemsIn, jamLine } from "./jamline";
+import { addRow, itemsIn, jamLine } from "./jamline";
 
 const COAL = ["coal", "iron-ore", "iron-ore", "iron-ore"] as ItemId[];
 const ORE = ["iron-ore", "coal", "coal", "coal"] as ItemId[];
 const STILL: Partial<MachineState> = { r: "iron-plate", in: [0], f: 20 };
 
 /** A table with the line next to seat 0, and a guest (seat 1) that holds the chunk. */
-async function start(patch: Partial<MachineState>, front: ItemId[], back: ItemId, build = true) {
+async function start(
+  patch: Partial<MachineState>,
+  front: ItemId[],
+  back: ItemId | null,
+  build = true,
+) {
   const r = await openTable(2, { side: 512 });
   const rig = rigFrom(r.head(), r.world());
   const me = r.head().players[r.idOf(0)] as { x: number; y: number };
-  // The nearest spot east of the seat where the line (5 x 4 tiles) is clear of the pit.
+  // The nearest spot east of the seat where the line (15 x 4 tiles) is clear of the pit.
   let x = 0;
   let y = 0;
   let best = Number.POSITIVE_INFINITY;
-  for (let sx = 3; sx <= 14; sx++) {
+  for (let sx = 14; sx <= 24; sx++) {
     for (let sy = -8; sy <= 8; sy++) {
       const cx = Math.floor(me.x) + sx;
       const cy = Math.floor(me.y) + sy;
       let clear = true;
-      for (let dx = -3; dx <= 1; dx++) {
+      for (let dx = -14; dx <= 1; dx++) {
         for (let dy = -1; dy <= 2; dy++) if (isPit(r.world(), cx + dx, cy + dy)) clear = false;
       }
       if (clear && sx * sx + sy * sy < best) {
@@ -83,14 +88,35 @@ async function openPanel(line: Line) {
   const b = line.smelter as NonNullable<typeof line.smelter>;
   const cache = line.r.cacheOf(1);
   wantMachine(cache, { id: b.id, x: line.x, y: line.y });
+  // The guest stands beside the smelter: opening needs reach.
+  await jump(line.r, 1, line.x + 3, line.y);
   const answer = await line.r.t.act(1, { type: "openMachine", x: line.x, y: line.y, id: b.id });
   expect(answer.outcome).toBe("accepted");
   await line.r.t.ticks(30);
   return openedMachine(cache)?.s;
 }
 
+/** A tool jump: a cheat that may be refused for a while (rate limit, blocked tile). */
+async function jump(r: TableRig, seat: number, x: number, y: number): Promise<void> {
+  let done = false;
+  for (let d = 0; d < 20 && !done; d++) {
+    const answer = await r.t.tool(seat, "teleport", { x: x + (d % 5), y: y + Math.floor(d / 5) });
+    done = answer.outcome === "accepted";
+    if (!done) await r.t.advance(700);
+  }
+  expect(done).toBe(true);
+}
+
 async function rate(r: TableRig, value: number): Promise<void> {
   expect((await r.t.tool(0, "rate", { rate: value })).outcome).toBe("accepted");
+}
+
+/** What a player reads: the label's lines over the smelter (the page's own picture) and the panel's words. */
+async function texts(line: Line): Promise<{ label: string[]; panel: string }> {
+  const b = line.smelter as NonNullable<typeof line.smelter>;
+  const label = labels(line.r.world(), b, { machine: line.page() as MachineStatus });
+  const panel = statusWords((await openPanel(line)) as never);
+  return { label, panel };
 }
 
 /** What the line holds, and the belts and the arm as they lie: nothing may change by the label. */
@@ -256,4 +282,101 @@ describe("a blocked smelter over the real session", () => {
     await line.r.t.ticks(30);
     expect(line.r.world().area.jams.size).toBe(0);
   }, 120_000);
+});
+
+describe("a blocked smelter and what is missing (condition 4), over the real session", () => {
+  it("coal used up beside a full ore belt says No coal, in the label and in the panel", async () => {
+    const line = await start({ r: "iron-plate", in: [20] }, ["iron-ore", "iron-ore"], "iron-ore");
+    addRow(line.rig, line.x, line.y + 1, [], null);
+    expect(await watch(line, 200)).toEqual(["nofuel"]);
+    expect(await texts(line)).toEqual({ label: ["No coal"], panel: "No coal" });
+  }, 120_000);
+
+  it("ore used up beside a full coal belt still says it waits for ore", async () => {
+    const line = await start(STILL, ["coal", "coal", "coal", "coal"], "coal");
+    addRow(line.rig, line.x, line.y + 1, [], null);
+    expect(await watch(line, 200)).toEqual(["idle"]);
+    expect(await texts(line)).toEqual({ label: [], panel: "Waiting for iron ore" });
+  }, 120_000);
+
+  it("a belt that holds only the wrong item never gives the label", async () => {
+    const line = await start({ r: "brick", in: [20] }, ["stone", "stone", "stone"], "stone");
+    expect(await watch(line, 200)).toEqual(["nofuel"]);
+    expect((await texts(line)).panel).toBe("No coal");
+  }, 120_000);
+
+  it("one slow mine over many crafts never switches the label on", async () => {
+    const line = await start({ r: "brick", in: [1], f: 20 }, ["coal", "coal"], "coal");
+    addRow(line.rig, line.x, line.y + 1, [], null);
+    const m = line.m as MachineState;
+    const seen = new Set<string>();
+    let crafts = 0;
+    let out = m.out;
+    for (let round = 0; round < 8; round++) {
+      // One stone from the slow mine reaches the second belt, and the arm takes it.
+      line.rig.fill(line.x - 2, line.y + 1, [["stone", 1]]);
+      for (const s of await watch(line, 100)) seen.add(s);
+      if (m.out !== out) crafts += 1;
+      out = m.out;
+    }
+    expect(crafts).toBeGreaterThanOrEqual(3);
+    expect([...seen].filter((s) => s.startsWith("much"))).toEqual([]);
+    expect((await texts(line)).panel).not.toMatch(/^Too much/);
+  }, 240_000);
+
+  it("shows with a second arm at an empty belt when the mixed belt is blocked", async () => {
+    const line = await start(STILL, COAL, "iron-ore");
+    addRow(line.rig, line.x, line.y + 1, [], null);
+    expect(await until(line, "muchcoal", 200)).toBeGreaterThan(0);
+    expect(await texts(line)).toEqual({ label: ["Too much coal"], panel: "Too much coal" });
+  }, 120_000);
+
+  it("shows with the missing item many tiles upstream", async () => {
+    const line = await start(STILL, ["coal", "coal"], "coal");
+    const { rig, x, y } = line;
+    for (let k = 4; k <= 12; k++) rig.put("belt", x - k, y, 0);
+    rig.fill(x - 12, y, [["iron-ore", 1]]);
+    expect(await until(line, "muchcoal", 200)).toBeGreaterThan(0);
+    expect((await texts(line)).panel).toBe("Too much coal");
+  }, 120_000);
+
+  it("shows with a standing splitter in between, and not when it lets items go another way", async () => {
+    for (const standing of [true, false]) {
+      const line = await start(STILL, ["coal", "coal"], "coal");
+      const { rig, x, y } = line;
+      rig.put("splitter", x - 4, y, 0);
+      rig.put("belt", x - 5, y, 0);
+      rig.fill(x - 4, y, [["coal", 1]], 16);
+      rig.fill(x - 5, y, [["iron-ore", 1]]);
+      // The splitter's other lane leads away on a belt with room: its items do not stand.
+      if (!standing) for (let k = 1; k <= 8; k++) rig.put("belt", x - 3, y + k, 1);
+      const runs = await watch(line, 200);
+      expect(runs.includes("muchcoal"), `standing ${standing}`).toBe(standing);
+    }
+  }, 240_000);
+
+  it("coming back to a chunk after 10 s starts the 2 s again, at the rates 1 and 10", async () => {
+    for (const speed of [1, 10]) {
+      const line = await start(STILL, COAL, "iron-ore");
+      if (speed !== 1) await rate(line.r, speed);
+      const { r } = line;
+      const b = line.smelter as NonNullable<typeof line.smelter>;
+      expect(await until(line, "muchcoal", 200), `rate ${speed}`).toBeGreaterThan(0);
+      const first = r.world().area.jams.get(b.id) as { from: number };
+      // Everybody leaves for 10 s (300 host ticks, whatever the rate): nobody looks at the chunk.
+      const homes = [0, 1].map((s) => {
+        const p = r.head().players[r.idOf(s)] as { x: number; y: number };
+        return { x: Math.floor(p.x), y: Math.floor(p.y) };
+      });
+      for (const s of [0, 1]) await jump(r, s, homes[s]?.x ?? 0, (homes[s]?.y ?? 0) + 200);
+      await r.t.ticks(300);
+      for (const s of [0, 1]) await jump(r, s, homes[s]?.x ?? 0, homes[s]?.y ?? 0);
+      await r.t.ticks(20);
+      const again = r.world().area.jams.get(b.id);
+      expect(again, `rate ${speed}`).toBeDefined();
+      // A new run: it began after the 300 ticks away, not at the first look of the old one.
+      expect(again?.from ?? 0, `rate ${speed}`).toBeGreaterThanOrEqual(first.from + 300);
+      expect(await until(line, "muchcoal", 200)).toBeGreaterThan(0);
+    }
+  }, 300_000);
 });
