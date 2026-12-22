@@ -62,6 +62,10 @@ session call hangs because nothing is delivered until the table settles.
    the game still finishes with the same result.
 5. Deadlines, if any: `table.advance(ms)` fires `onDeadline`.
 
+Packages that simulate whole games run with `--testTimeout=20000` in their `test` script: CI is 5
+to 10 times slower than a desktop, so a 0.6 s test can pass Vitest's default of 5 s there. Keep a
+single test under about 1 s on a desktop anyway.
+
 ## Adding a real-time game
 
 For games where players act continuously (movement, shooting), not in turns. Read the
