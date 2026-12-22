@@ -957,6 +957,28 @@ describe("world lifetime: a rebind the worker never answers", () => {
     spy.mockRestore();
   });
 
+  it("background copies asked meanwhile do not hold it off: the load sheet still comes 2 s after the rebind", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const fx = fixture();
+    const t = await startWorldTable(fx, 3);
+    await t.advance(800);
+    await t.disconnect(0);
+    t.freezeSimulation(0); // the worker died without a word
+    await t.reconnect(0);
+    // The page keeps asking for recovery copies (each may wait 15 s for a slow worker).
+    for (let i = 0; i < 6; i++) {
+      void t.sessions[0]?.capture({
+        pause: false,
+        kind: "background",
+        recovery: true,
+        timeoutMs: 15_000,
+      });
+      await t.advance(400);
+    }
+    expect(t.sessions[0]?.getSnapshot().view?.loadFailed, "2.4 s after the rebind").toBe(true);
+    spy.mockRestore();
+  });
+
   it("is counted from when every pending disk capture has answered", async () => {
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
     const fx = fixture();

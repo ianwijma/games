@@ -16,6 +16,7 @@ import {
   toyState,
 } from "./save-test-util";
 import {
+  BACKGROUND_CAPTURE_TIMEOUT_MS,
   createWorldController,
   releaseLingering,
   type WorldController,
@@ -134,7 +135,16 @@ describe("save triggers", () => {
     const [a, b] = await Promise.all([controller.saveDayEnd(), controller.saveDayEnd()]);
     expect(a).toBe(b);
     expect(a?.status).toBe("written");
-    expect(session.calls).toEqual([{ pause: false, kind: "dayEnd", ended: false }]);
+    // Nobody waits for a day end: the long limit, and a late answer still counts.
+    expect(session.calls).toEqual([
+      {
+        pause: false,
+        kind: "dayEnd",
+        ended: false,
+        timeoutMs: BACKGROUND_CAPTURE_TIMEOUT_MS,
+        onLate: expect.any(Function),
+      },
+    ]);
     const row = await rowOf(store);
     expect(row?.kind).toBe("dayEnd");
     expect(row?.revision).toBe(1);
@@ -154,7 +164,10 @@ describe("save triggers", () => {
   test("going to the background captures and pauses; not while a leave is under way", async () => {
     const { controller, session, store } = await setup();
     controller.onHidden();
-    expect(session.calls).toEqual([{ pause: true, kind: "background", ended: false }]);
+    // The page went to the background: 1 s, but a late answer is still written.
+    expect(session.calls).toEqual([
+      { pause: true, kind: "background", ended: false, onLate: expect.any(Function) },
+    ]);
     await vi.waitFor(async () => expect((await rowOf(store))?.kind).toBe("background"));
     void controller.finalize({
       phase: "leave",
@@ -254,7 +267,10 @@ describe("Leave and Back to lobby (Final capture)", () => {
     expect(order).toEqual(["proceed row=leave"]);
     expect(session.fence).toHaveBeenCalledTimes(1);
     expect(session.fenceHandle.release).toHaveBeenCalledTimes(1);
-    expect(session.calls).toEqual([{ pause: true, kind: "leave", ended: false }]);
+    // A person waits: the default 1 s, and a late answer is still taken while the sheet is open.
+    expect(session.calls).toEqual([
+      { pause: true, kind: "leave", ended: false, onLate: expect.any(Function) },
+    ]);
   });
 
   test("two taps: one capture, one write, one leave", async () => {
@@ -529,7 +545,12 @@ describe("the move (steps 1 to 3)", () => {
     );
     expect(result).toBe("done");
     expect(rowAtProceed).toBe("release");
-    expect(session.calls[0]).toEqual({ pause: true, kind: "release", ended: false });
+    expect(session.calls[0]).toEqual({
+      pause: true,
+      kind: "release",
+      ended: false,
+      onLate: expect.any(Function),
+    });
   });
 
   test("a day end during the wait is waited for too", async () => {

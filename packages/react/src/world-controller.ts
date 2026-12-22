@@ -180,6 +180,29 @@ export const RECOVERY_COST_SAMPLES = 5;
 export const RECOVERY_COST_MIN_SAMPLES = 3;
 /** A full save about this often while playing (decision 281, replaces the "no timer" of decision 55). */
 export const AUTOSAVE_EVERY_MS = 300_000;
+/**
+ * How long a capture nobody waits for (a recovery copy, the autosave, the retried first save) may
+ * take, ms. On a slow device a capture of a large world can take more than the 1 s a person waits
+ * (Leave, the background save): it still lands. One such capture at a time.
+ */
+export const BACKGROUND_CAPTURE_TIMEOUT_MS = 15_000;
+/** The owner is told when nothing was written for this long while play went on. */
+export const NOT_SAVED_NOTICE_AFTER_MS = 180_000;
+export const NOT_SAVED_NOTICE =
+  "This world was not saved for a few minutes. This device may be too slow for it.";
+
+/** One save's capture: what it is, and how long it may take. */
+export interface SaveNowOptions {
+  kind: SaveKind;
+  pause: boolean;
+  ended?: boolean;
+  /** Nobody waits for it: it may take `BACKGROUND_CAPTURE_TIMEOUT_MS`, one such at a time. */
+  background?: boolean;
+  /** It may take `BACKGROUND_CAPTURE_TIMEOUT_MS` (day end, game over), never skipped for another. */
+  long?: boolean;
+  /** An answer after the limit is still written, if it fits the run. */
+  late?: boolean;
+}
 
 export interface WorldController {
   /** The world this page saves now. Changes when a Start makes a new world (`runStarted`). */
@@ -215,11 +238,7 @@ export interface WorldController {
   /** The room was created from this world: the lobby shows the row's size, or none for a new world. */
   roomCreated(sizeBytes: number | null): void;
   /** Takes one capture and writes it. Null when there is no run to capture. */
-  saveNow(options: {
-    kind: SaveKind;
-    pause: boolean;
-    ended?: boolean;
-  }): Promise<WriteResult | null>;
+  saveNow(options: SaveNowOptions): Promise<WriteResult | null>;
   /** The game's day end begins (`ended`: the world is lost, d31). Written at once. */
   saveDayEnd(options?: { ended?: boolean }): Promise<WriteResult | null>;
   /** The owner's page went to the background: capture and pause in the same tick. */
@@ -508,6 +527,20 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
   let haveFull = true;
   /** The first-save loop of the current world, if one runs. */
   let fullLoop: { stop(): void; now(): void } | null = null;
+  /** A capture nobody waits for (copy, autosave, first save) is on its way: one at a time. */
+  let backgroundCapture = false;
+  /** When the world was last known to be safe on the device: a write landed, or nothing changed. */
+  let safeAt = now();
+  /** The tick of the newest recovery copy that was written. */
+  let lastCopied: { round: number; tick: number } | null = null;
+  /** The world is safe on the device as of now: the "not saved" notice goes. */
+  /** The owner dismissed the "not saved" notice; cleared by the next save that lands. */
+  let notSavedDismissed = false;
+  function safeNow() {
+    safeAt = now();
+    notSavedDismissed = false;
+    if (state.notice === NOT_SAVED_NOTICE) set({ notice: null });
+  }
   /** The newest capture of a run that had no world then (refused as `unbound`). */
   let unsaved: { capture: RealtimeCapture; given: CaptureStamp } | null = null;
 
@@ -590,6 +623,7 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
       return;
     }
     if (copy) {
+      if (result.status === "written") safeNow();
       if (result.status === "final") endedKnown = true;
       // Refused for lack of a full row to build on: write a full save now, not at the next retry.
       else if (result.status === "stale" && !haveFull) ensureFull(true);
@@ -598,6 +632,7 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
     }
     if (result.status === "written") {
       haveFull = true;
+      safeNow();
       if (state.notice === SAVE_PENDING_NOTICE) set({ notice: null });
       if (envelope?.ended) endedKnown = true;
       if (result.sizeBytes !== undefined) publishSize(result.sizeBytes);
@@ -681,7 +716,7 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
   }
 
   async function saveNow(
-    opts: { kind: SaveKind; pause: boolean; ended?: boolean },
+    opts: SaveNowOptions,
     /** Called once the capture is taken (or none could be), before the write starts. */
     captured?: () => void,
   ) {
@@ -692,14 +727,13 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
     }
   }
 
-  async function saveNowInner(
-    opts: { kind: SaveKind; pause: boolean; ended?: boolean },
-    captured?: () => void,
-  ) {
+  async function saveNowInner(opts: SaveNowOptions, captured?: () => void) {
     if (renewing) await renewing;
+    // The world is lost (game over): that sticks for this run whatever arrives first, so every
+    // later capture of it (a teardown, a Leave, a late answer) is written ended (d31).
+    if (opts.ended) endedRun = bound.runId;
     if (unbound()) {
       // The world is lost even while the run has no world: it sticks (Retry writes it ended).
-      if (opts.ended) endedRun = bound.runId;
       showUnbound();
       return null;
     }
@@ -717,14 +751,30 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
     const given = stamp();
     // A pausing capture's pause belongs to the registry, whatever its answer.
     if (opts.pause) pausedByCapture = true;
-    const capture = await session.capture({
-      pause: opts.pause,
-      kind: opts.kind,
-      ended: opts.ended ?? false,
-    });
+    // Nobody waits for a background save: it may take long on a slow device, one at a time.
+    if (opts.background) {
+      if (backgroundCapture) {
+        endedKnown = wasKnown;
+        return null;
+      }
+      backgroundCapture = true;
+    }
+    let capture: RealtimeCapture | null;
+    try {
+      capture = await session.capture({
+        pause: opts.pause,
+        kind: opts.kind,
+        ended: opts.ended ?? false,
+        ...((opts.background || opts.long) && { timeoutMs: BACKGROUND_CAPTURE_TIMEOUT_MS }),
+        // An answer after the limit is still a true picture of its tick: written if it fits.
+        ...(opts.late && { onLate: (late: RealtimeCapture) => lateSave(late, given) }),
+      });
+    } finally {
+      if (opts.background) backgroundCapture = false;
+    }
     captured?.();
     if (!capture) {
-      endedKnown = wasKnown; // no run, so no ended capture exists
+      endedKnown = wasKnown; // no answer yet, so no ended capture exists (`endedRun` stays)
       return null;
     }
     // The same tick of the same round with the same end flag is the same save.
@@ -740,6 +790,18 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
       return null;
     }
     return submit(capture, given);
+  }
+
+  /**
+   * A save's capture answered after its limit (day end, game over, the page going to the
+   * background on a slow device): written if the page is still there and it fits the run (`admit`
+   * in `submit`: the same world and run, nothing newer stored); written ended when the run's world
+   * is lost.
+   */
+  function lateSave(late: RealtimeCapture, given: CaptureStamp) {
+    if (disposed || discarded || writer.fenced) return;
+    if (endedKnown && !late.ended && endedRun !== given.runId) return;
+    void submit(late, given);
   }
 
   // -- finalization ------------------------------------------------------------------------
@@ -868,11 +930,38 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
     // registry resumes it when the last hold ends (a stopped move, a failed Back to lobby),
     // never the session on its own.
     pausedByCapture = true;
-    const capture = await session.capture({ pause: true, kind, ended });
+    const f = fin;
+    const capture = await session.capture({
+      pause: true,
+      kind,
+      ended,
+      // A person waits: 1 s, then the sheet. Should the answer come after all while that sheet is
+      // open, it is the save the sheet waits for.
+      onLate: (late) => {
+        if (f) void lateFinal(f, late, given);
+      },
+    });
     // Stopped while the worker answered (Stay here at once): nothing holds it any more.
     onHoldsChanged();
     if (capture && !(endedKnown && !capture.ended)) await submit(capture, given);
     return capture !== null;
+  }
+
+  /**
+   * The final capture of `f` answered after its time ran out, while its sheet ("the world could not
+   * be saved", no capture to write) is still open: written if it fits the run, then the
+   * finalization goes on the way a Retry that worked does. Ignored once the owner chose otherwise.
+   */
+  async function lateFinal(f: Finalizing, late: RealtimeCapture, given: CaptureStamp) {
+    // The page went: nothing is written or run for it any more.
+    if (disposed || discarded) return;
+    if (fin !== f || runUnsaved !== f || admit(late, given) !== null) return;
+    if (endedKnown && !late.ended) return;
+    runUnsaved = null;
+    f.fence.setError(false);
+    set({ error: null, waiting: f.options.phase });
+    await submit(late, given);
+    await evaluate();
   }
 
   /** A finalization whose run could not be captured on Retry: its sheet stays until it is. */
@@ -1082,6 +1171,7 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
     binding.worldId = next.info.worldId;
     endedKnown = false;
     lastEnvelope = null;
+    lastCopied = null;
     lastCaptured = null;
     sizeSet = undefined;
     drainSeen = false;
@@ -1110,6 +1200,8 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
     // The kept save of the run before is not this run's: Retry never weighs it against this one.
     unsaved = null;
     lastSeen = null;
+    // Time in the lobby is no time without a save: the "not saved" clock starts with the run.
+    safeAt = now();
     fullLoop?.stop(); // it belonged to the run before
     if (keep) {
       ensureFull(); // a brand-new world's first run: its first save is not there yet
@@ -1152,6 +1244,7 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
     !isHeld() &&
     !writer.fenced &&
     !endedKnown &&
+    endedRun !== bound.runId &&
     renewing === null &&
     !unbound() &&
     isPlaying();
@@ -1165,29 +1258,45 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
    */
   async function recoveryCopy(): Promise<number | null> {
     // A full save in flight comes first (it drops the copy anyway).
-    if (!ready() || writes > 0) return null;
+    if (!ready() || writes > 0 || backgroundCapture) return null;
     const given = stamp();
     let blocked: number | null = null;
+    backgroundCapture = true;
     try {
-      const capture = await session.capture({
-        pause: false,
-        kind: "background",
-        ended: false,
-        recovery: true,
-      });
+      let capture: RealtimeCapture | null;
+      try {
+        // Nobody waits for it: on a slow device it may take long, and still lands.
+        capture = await session.capture({
+          pause: false,
+          kind: "background",
+          ended: false,
+          recovery: true,
+          timeoutMs: BACKGROUND_CAPTURE_TIMEOUT_MS,
+        });
+      } finally {
+        backgroundCapture = false;
+      }
       if (!capture) return null;
       blocked = capture.blockMs ?? null;
-      if (!ready() || admit(capture, given) !== null) return blocked;
-      const same =
-        lastSeen !== null && lastSeen.round === capture.round && lastSeen.tick === capture.tick;
+      // Written only if it still fits: the same world, the same run, nothing newer stored. A hold
+      // that began meanwhile (the page went to the background) does not drop it: it is taken.
+      const fits =
+        !disposed &&
+        !discarded &&
+        !writer.fenced &&
+        !endedKnown &&
+        endedRun !== bound.runId &&
+        renewing === null &&
+        !unbound();
+      if (!fits || admit(capture, given) !== null) return blocked;
+      const at = (t: { round: number; tick: number } | null) =>
+        t !== null && t.round === capture.round && t.tick === capture.tick;
+      const same = at(lastSeen);
       lastSeen = { round: capture.round, tick: capture.tick };
       // Nothing was played since the last copy, or the stored full save is this very tick.
-      if (
-        same ||
-        (lastCaptured !== null &&
-          lastCaptured.round === capture.round &&
-          lastCaptured.tick === capture.tick)
-      ) {
+      if (same || at(lastCaptured)) {
+        // Nothing to lose when the device holds this very tick already.
+        if ((haveFull && at(lastCaptured)) || at(lastCopied)) safeNow();
         return blocked;
       }
       const envelope = capture.toEnvelope({
@@ -1198,7 +1307,9 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
         revision: writer.currentRevision(),
         ...(info.generatorVersion !== undefined && { generatorVersion: info.generatorVersion }),
       });
-      settle(await writer.saveRecovery(envelope), envelope, true);
+      const written = await writer.saveRecovery(envelope);
+      if (written.status === "written") lastCopied = { round: capture.round, tick: capture.tick };
+      settle(written, envelope, true);
     } catch {
       // A copy that could not be taken or written is not an error: the next copy is the retry.
     }
@@ -1251,7 +1362,7 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
         // Not while a Leave saves by itself, an error sheet waits for its Retry, or no run plays.
         if (!isHeld("finalize") && !isHeld("sheet") && isPlaying()) {
           tries++;
-          await saveNow({ kind: "background", pause: false });
+          await saveNow({ kind: "background", pause: false, background: true });
         }
       } catch {
         // a capture that could not be taken: the next try
@@ -1287,6 +1398,20 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
     return Math.min(RECOVERY_MAX_MS, Math.max(everyMs, typical * RECOVERY_COST_FACTOR));
   }
 
+  /**
+   * Nothing reached the device for `NOT_SAVED_NOTICE_AFTER_MS` while the world was played and
+   * nothing held it: the owner is told (a slip, never a sheet). The next write that lands, or a copy
+   * that finds the device holds the newest tick already, takes it away.
+   */
+  function notSavedCheck() {
+    if (disposed || discarded || isHeld() || !isPlaying() || state.notice !== null) return;
+    // The game is over: the world is saved as ended, nothing more is to be written.
+    if (endedKnown || endedRun === bound.runId) return;
+    // Dismissed: not again until a save has landed and then none came for as long again.
+    if (notSavedDismissed) return;
+    if (now() - safeAt >= NOT_SAVED_NOTICE_AFTER_MS) set({ notice: NOT_SAVED_NOTICE });
+  }
+
   function scheduleRecovery(ms: number) {
     if (!recoveryOptions || disposed) return;
     recoveryTimer = setTimer(() => {
@@ -1298,6 +1423,7 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
           copyCosts.push(blocked);
           if (copyCosts.length > RECOVERY_COST_SAMPLES) copyCosts.shift();
         }
+        notSavedCheck();
         // Armed only now, so two copies never overlap; what this one took is already waited.
         const took = Math.max(0, now() - started);
         scheduleRecovery(Math.max(Math.min(RECOVERY_REST_MS, everyMs), recoveryInterval() - took));
@@ -1318,7 +1444,7 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
             lastSeen.tick === lastCaptured.tick;
           // Only when play went on since the last full save (the clock only runs while playing).
           if (ready() && writes === 0 && !unchanged) {
-            await saveNow({ kind: "background", pause: false });
+            await saveNow({ kind: "background", pause: false, background: true });
           }
         } catch {
           // a failed capture is tried again at the next autosave
@@ -1376,11 +1502,16 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
     },
     saveNow,
     saveDayEnd(opts = {}) {
-      dayEnd ??= saveNow({ kind: "dayEnd", pause: false, ended: opts.ended ?? false }).finally(
-        () => {
-          dayEnd = null;
-        },
-      );
+      // Day end and game over: nobody waits, so the long limit, and a later answer still counts.
+      dayEnd ??= saveNow({
+        kind: "dayEnd",
+        pause: false,
+        ended: opts.ended ?? false,
+        long: true,
+        late: true,
+      }).finally(() => {
+        dayEnd = null;
+      });
       return dayEnd;
     },
     onHidden() {
@@ -1392,7 +1523,8 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
       // The capture's hold ends once it is taken: the world is in the capture, so the write goes
       // on in the background and a hanging disk never freezes the room.
       const captureTaken = acquire("capture");
-      void saveNow({ kind: "background", pause: true }, captureTaken)
+      // A person may come back at once: 1 s, but a later answer is still written.
+      void saveNow({ kind: "background", pause: true, late: true }, captureTaken)
         .catch(() => null)
         .finally(captureTaken);
     },
@@ -1437,6 +1569,7 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
     leaveWithoutSaving,
     cancelFinalize,
     dismissNotice() {
+      if (state.notice === NOT_SAVED_NOTICE) notSavedDismissed = true;
       if (state.notice !== null) set({ notice: null });
     },
     announceMove,

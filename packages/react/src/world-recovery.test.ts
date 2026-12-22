@@ -9,11 +9,14 @@ import { createSaveStore } from "./save-store";
 import { createFakeLocks, toyGame, toyRun, toyState } from "./save-test-util";
 import {
   AUTOSAVE_EVERY_MS,
+  BACKGROUND_CAPTURE_TIMEOUT_MS,
   createWorldController,
+  NOT_SAVED_NOTICE,
   RECOVERY_EVERY_MS,
   RECOVERY_MAX_MS,
   RECOVERY_REST_MS,
   SAVE_PENDING_NOTICE,
+  type WorldControllerOptions,
   type WorldSession,
 } from "./world-controller";
 
@@ -37,6 +40,15 @@ interface Fake extends WorldSession {
   captureCost: number;
   /** What the worker says the capture blocked it for, ms. */
   blockMs: number;
+  /**
+   * How long the worker needs to answer a capture, ms (a slow device). Over the request's limit
+   * (`timeoutMs`, else 1 s) the request answers null at once; the answer itself waits in `late`
+   * until the test lets it arrive, and then goes to the request's `onLate`.
+   */
+  workMs: number;
+  late: (() => void)[];
+  /** While set, a capture's answer waits for it (the test decides when it arrives). */
+  gate: Promise<void> | null;
 }
 
 function fakeSession(): Fake {
@@ -48,6 +60,9 @@ function fakeSession(): Fake {
     clock: 5000,
     captureCost: 0,
     blockMs: 0,
+    workMs: 0,
+    late: [],
+    gate: null,
   } as unknown as Fake;
   s.fence = vi.fn(
     () =>
@@ -55,6 +70,18 @@ function fakeSession(): Fake {
   );
   s.capture = vi.fn(async (options: CaptureOptions = {}) => {
     s.calls.push(options);
+    if (s.workMs > (options.timeoutMs ?? 1000)) {
+      // Too slow for this request: it times out; the worker's answer comes later, if anyone
+      // listens for it.
+      const onLate = options.onLate;
+      if (onLate) s.late.push(() => onLate(answer(options)));
+      return null;
+    }
+    if (s.gate) await s.gate;
+    s.clock += s.workMs;
+    return answer(options);
+  });
+  const answer = (options: CaptureOptions): RealtimeCapture => {
     if (!s.frozen) s.tick += 10;
     s.clock += s.captureCost;
     const kind: SaveKind = options.kind ?? "leave";
@@ -76,7 +103,7 @@ function fakeSession(): Fake {
           state: toyState({ day: 3, money: tick }),
         }),
     } satisfies RealtimeCapture<unknown> as RealtimeCapture;
-  });
+  };
   s.setRoomMeta = vi.fn((_meta: Json) => {});
   s.getSnapshot = () => ({ roomMeta: null, status: "connected", phase: s.phase });
   return s;
@@ -88,7 +115,9 @@ interface Timer {
   live: boolean;
 }
 
-async function setup(options: { recovery?: boolean } = {}) {
+async function setup(
+  options: { recovery?: boolean; openWorld?: WorldControllerOptions["openWorld"] } = {},
+) {
   const store = createSaveStore({
     idb: new IDBFactory(),
     locks: createFakeLocks(),
@@ -116,6 +145,7 @@ async function setup(options: { recovery?: boolean } = {}) {
     },
     lingerMs: 20,
     ...(options.recovery !== false && { recovery: {} }),
+    ...(options.openWorld && { openWorld: options.openWorld }),
   });
   /** The live timers of one kind, newest first. */
   const live = (autosave: boolean) =>
@@ -149,7 +179,13 @@ describe("recovery copies", () => {
     session.calls.length = 0;
     await fire();
     expect(session.calls).toEqual([
-      { pause: false, kind: "background", ended: false, recovery: true },
+      {
+        pause: false,
+        kind: "background",
+        ended: false,
+        recovery: true,
+        timeoutMs: BACKGROUND_CAPTURE_TIMEOUT_MS,
+      },
     ]);
     expect(copies).toHaveBeenCalledTimes(1);
     const envelope = copies.mock.calls[0]?.[0];
@@ -349,9 +385,15 @@ describe("recovery copies", () => {
     });
     controller.onVisible();
     open();
-    // The slow capture is answered (its call is logged when it is), then everything is written.
-    await vi.waitFor(() => expect(session.calls.some((c) => c.kind === "background")).toBe(true));
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    // Both captures are answered (a call is logged when it is answered): the slow background one
+    // and the move's own.
+    await vi.waitFor(() => {
+      expect(session.calls.some((c) => c.kind === "background")).toBe(true);
+      expect(session.calls.some((c) => c.kind === "release")).toBe(true);
+    });
+    // From an answer to its write starting is a chain of promises only: one turn of the event
+    // loop runs it, and then `writing` says whether a write is still open.
+    await new Promise((resolve) => setImmediate(resolve));
     await vi.waitFor(() => expect(controller.getState().writing).toBe(false));
     controller.cancelFinalize();
     expect(session.resumeCapture).toHaveBeenCalled();
@@ -498,7 +540,14 @@ describe("autosave", () => {
     await fire();
     session.calls.length = 0;
     await fire(true);
-    expect(session.calls).toEqual([{ pause: false, kind: "background", ended: false }]);
+    expect(session.calls).toEqual([
+      {
+        pause: false,
+        kind: "background",
+        ended: false,
+        timeoutMs: BACKGROUND_CAPTURE_TIMEOUT_MS,
+      },
+    ]);
     const saved = await row(store);
     expect(saved?.revision).toBe(2);
     expect(saved?.kind).toBe("background");
@@ -518,5 +567,284 @@ describe("autosave", () => {
     expect(session.calls).toEqual([]);
     session.phase = "playing";
     expect((await row(store))?.revision).toBe(1);
+  });
+});
+
+describe("a worker that needs 3 s for every capture (a slow device): saves still land", () => {
+  /** Fires the newest live timer of `ms` and waits until the cycle it started is done. */
+  async function fireAt(made: Awaited<ReturnType<typeof setup>>, ms: number) {
+    const timer = made.timers.filter((t) => t.live && t.ms === ms).reverse()[0];
+    if (!timer) throw new Error(`no ${ms} ms timer`);
+    timer.live = false;
+    timer.fn();
+    await vi.waitFor(() => expect(made.session.calls.length).toBeGreaterThan(0));
+    await new Promise((resolve) => setImmediate(resolve));
+    await vi.waitFor(() => expect(made.controller.getState().writing).toBe(false));
+  }
+
+  test("a new world's first full save lands", async () => {
+    const made = await setup();
+    made.controller.roomCreated(null);
+    await made.controller.runStarted({ usedSave: false, round: 1 });
+    made.session.workMs = 3000;
+    await fireAt(made, 500);
+    expect((await row(made.store))?.revision, "the first row").toBe(1);
+  });
+
+  test("recovery copies land", async () => {
+    const { controller, session, copies, fire } = await setup();
+    await controller.saveDayEnd();
+    session.workMs = 3000;
+    await fire();
+    expect(copies).toHaveBeenCalledTimes(1);
+    expect((await copies.mock.results[0]?.value)?.status).toBe("written");
+  });
+
+  test("the autosave lands", async () => {
+    const { controller, session, store, fire } = await setup();
+    await controller.saveDayEnd();
+    session.workMs = 3000;
+    await fire(); // a copy sees that play went on
+    await fire(true);
+    expect((await row(store))?.revision, "the autosave's row").toBe(2);
+  });
+
+  test("the interval follows the blocking time, not the 3 s the answer took", async () => {
+    const { controller, session, live, fire } = await setup();
+    await controller.saveDayEnd();
+    session.workMs = 3000;
+    session.blockMs = 100; // 50 x 100 ms: 5 s from the start of one copy to the next
+    for (let i = 0; i < 3; i++) await fire();
+    expect(live(false)[0]?.ms).toBe(5000 - 3000);
+  });
+
+  test("a late answer of an older run, or of another world, is refused", async () => {
+    const openWorld = async () => {
+      const opened = await made.store.open(toyGame, "world-2");
+      if (!opened.ok) return null;
+      return { writer: opened.writer, info: { worldId: "world-2", name: "Next", createdAt: 2 } };
+    };
+    const made = await setup({ openWorld });
+    const { controller, session, copies } = made;
+    await controller.saveDayEnd();
+    session.workMs = 3000;
+    // The same run: a slow copy lands.
+    await made.fire();
+    expect(copies).toHaveBeenCalledTimes(1);
+    // A copy is asked; before its answer, a new run starts (Back to lobby, Start): an older run.
+    let open!: () => void;
+    session.gate = new Promise<void>((resolve) => {
+      open = resolve;
+    });
+    const timer = made.live(false)[0];
+    if (!timer) throw new Error("no copy timer");
+    timer.live = false;
+    timer.fn();
+    await vi.waitFor(() => expect(session.calls.at(-1)?.recovery).toBe(true));
+    await controller.runStarted({ usedSave: true, round: 2 });
+    session.gate = null;
+    open();
+    await vi.waitFor(() => expect(made.live(false)).toHaveLength(1));
+    expect(copies, "the older run's answer").toHaveBeenCalledTimes(1);
+    // Another world: the run that asked is saved under world-1, the answer comes after world-2 opened.
+    session.gate = new Promise<void>((resolve) => {
+      open = resolve;
+    });
+    const next = made.live(false)[0];
+    if (!next) throw new Error("no copy timer");
+    next.live = false;
+    next.fn();
+    await vi.waitFor(() => expect(session.calls.at(-1)?.recovery).toBe(true));
+    await controller.runStarted({ usedSave: false, round: 3 });
+    expect(controller.boundWorldId).toBe("world-2");
+    session.gate = null;
+    open();
+    await vi.waitFor(() => expect(made.live(false).length).toBeGreaterThan(0));
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(copies, "the other world's answer").toHaveBeenCalledTimes(1);
+    expect(await made.store.get("toy", "world-2"), "nothing of world-1 under world-2").toBeNull();
+  });
+
+  test("the owner is told only when nothing was written for 3 minutes of play; a landed copy takes it away", async () => {
+    const { controller, session, copies, fire } = await setup();
+    await controller.saveDayEnd();
+    // A world at rest: nothing to write, nothing to tell, however long.
+    session.frozen = true;
+    for (let i = 0; i < 4; i++) {
+      session.clock += 60_000;
+      await fire();
+    }
+    expect(controller.getState().notice, "nothing was played").toBeNull();
+    // Played, but every write is lost on this device.
+    session.frozen = false;
+    copies.mockResolvedValue({ status: "failed", revision: 1, error: "disk" });
+    session.clock += 60_000;
+    await fire();
+    expect(controller.getState().notice, "one minute").toBeNull();
+    for (let i = 0; i < 3; i++) {
+      session.clock += 60_000;
+      await fire();
+    }
+    expect(controller.getState().notice).toBe(NOT_SAVED_NOTICE);
+    expect(controller.getState().error, "a slip, never the sheet").toBeNull();
+    copies.mockRestore();
+    await fire();
+    expect(controller.getState().notice, "a copy landed").toBeNull();
+  });
+
+  test("a Leave whose capture timed out: the sheet; the late answer is written and the leave goes on", async () => {
+    const { controller, session, store } = await setup();
+    await controller.saveDayEnd();
+    session.workMs = 3000;
+    const proceed = vi.fn(async () => {});
+    const done = controller.finalize({
+      phase: "leave",
+      kind: "leave",
+      canDiscard: true,
+      onProceedError: "release",
+      proceed,
+    });
+    await vi.waitFor(() => expect(controller.getState().error?.phase).toBe("leave"));
+    expect(proceed).not.toHaveBeenCalled();
+    expect(session.late, "the worker's answer is on its way").toHaveLength(1);
+    session.late.shift()?.();
+    expect(await done).toBe("done");
+    expect(proceed).toHaveBeenCalledTimes(1);
+    expect((await row(store))?.kind, "the late capture was written first").toBe("leave");
+  });
+
+  test("a late answer to a Leave after the page went does nothing: no write, no leave", async () => {
+    const { controller, session, store, copies, writer } = await setup();
+    await controller.saveDayEnd();
+    const before = await row(store);
+    const saves = vi.spyOn(writer, "save");
+    session.workMs = 3000;
+    const proceed = vi.fn(async () => {});
+    void controller.finalize({
+      phase: "leave",
+      kind: "leave",
+      canDiscard: true,
+      onProceedError: "release",
+      proceed,
+    });
+    await vi.waitFor(() => expect(controller.getState().error?.phase).toBe("leave"));
+    // The page goes (its writer still lingers a moment, as after any page's end).
+    controller.dispose();
+    session.late.shift()?.();
+    // Taking the late answer would hand it to the writer at once, in this same turn.
+    expect(saves, "nothing is written for a page that went").not.toHaveBeenCalled();
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(proceed, "the page is gone").not.toHaveBeenCalled();
+    expect((await row(store))?.revision).toBe(before?.revision);
+    expect(copies).not.toHaveBeenCalled();
+  });
+
+  test("day end and game over wait as long as a copy, and a late answer still counts", async () => {
+    const { controller, session, store } = await setup();
+    await controller.saveDayEnd();
+    session.workMs = 3000;
+    expect((await controller.saveDayEnd({ ended: true }))?.status, "game over, 3 s").toBe(
+      "written",
+    );
+    expect((await row(store))?.ended).toBe(true);
+  });
+
+  test("game over whose capture never comes in time: whatever lands next for that run is written ended", async () => {
+    const { controller, session, store, copies, fire } = await setup();
+    await controller.saveDayEnd();
+    session.workMs = 20_000; // past every limit
+    expect(await controller.saveDayEnd({ ended: true })).toBeNull();
+    // A copy finds nothing to do: the world is lost, no copy may build on the old row.
+    await fire();
+    expect(copies).not.toHaveBeenCalled();
+    // The page goes: its teardown capture (taken before, not ended) is written ended.
+    session.workMs = 0;
+    const teardown = (await session.capture({ kind: "linkLost", pause: false })) as RealtimeCapture;
+    teardown.stamp = controller.stamp();
+    controller.onTeardown(teardown);
+    await vi.waitFor(async () => expect((await row(store))?.kind).toBe("linkLost"));
+    expect((await row(store))?.ended, "the lost world stays lost").toBe(true);
+  });
+
+  test("the page goes to the background on a slow device: the late answer is written", async () => {
+    const { controller, session, store } = await setup();
+    await controller.saveDayEnd();
+    session.workMs = 3000;
+    session.resumeCapture = vi.fn();
+    controller.onHidden();
+    await vi.waitFor(() => expect(session.late).toHaveLength(1));
+    session.late.shift()?.();
+    await vi.waitFor(async () => expect((await row(store))?.kind).toBe("background"));
+  });
+
+  test("a copy under way when the page goes to the background still finishes", async () => {
+    const { controller, session, copies, live } = await setup();
+    await controller.saveDayEnd();
+    session.resumeCapture = vi.fn();
+    let open!: () => void;
+    session.gate = new Promise<void>((resolve) => {
+      open = resolve;
+    });
+    const timer = live(false)[0];
+    if (!timer) throw new Error("no copy timer");
+    timer.live = false;
+    timer.fn();
+    await vi.waitFor(() => expect(session.calls.at(-1)?.recovery).toBe(true));
+    controller.onHidden();
+    session.gate = null;
+    open();
+    await vi.waitFor(() => expect(copies, "the copy under way").toHaveBeenCalledTimes(1));
+  });
+});
+
+describe("the 'not saved' notice", () => {
+  /** Copies fail on the device (or not), and the clock moves a minute per copy. */
+  async function minutes(made: Awaited<ReturnType<typeof setup>>, n: number) {
+    for (let i = 0; i < n; i++) {
+      made.session.clock += 60_000;
+      await made.fire();
+    }
+  }
+  const failing = (made: Awaited<ReturnType<typeof setup>>) =>
+    made.copies.mockResolvedValue({ status: "failed", revision: 1, error: "disk" });
+
+  test("never once the game is over: the world is saved, as ended", async () => {
+    const made = await setup();
+    await made.controller.saveDayEnd({ ended: true });
+    await minutes(made, 4);
+    expect(made.controller.getState().notice).toBeNull();
+  });
+
+  test("dismissed, it stays away until a save landed and then 3 more minutes passed without one", async () => {
+    const made = await setup();
+    await made.controller.saveDayEnd();
+    failing(made);
+    await minutes(made, 4);
+    expect(made.controller.getState().notice).toBe(NOT_SAVED_NOTICE);
+    made.controller.dismissNotice();
+    await minutes(made, 4);
+    expect(made.controller.getState().notice, "dismissed").toBeNull();
+    made.copies.mockRestore();
+    await made.fire(); // a copy lands
+    const fresh = vi.spyOn(made.writer, "saveRecovery");
+    fresh.mockResolvedValue({ status: "failed", revision: 1, error: "disk" });
+    await minutes(made, 2);
+    expect(made.controller.getState().notice, "2 minutes since the last landed copy").toBeNull();
+    await minutes(made, 2);
+    expect(made.controller.getState().notice, "then it fails for 3 minutes again").toBe(
+      NOT_SAVED_NOTICE,
+    );
+  });
+
+  test("minutes in the lobby do not count: a Start after them shows no notice", async () => {
+    const made = await setup();
+    made.session.phase = "lobby";
+    made.session.clock += 600_000;
+    made.session.phase = "playing";
+    await made.controller.runStarted({ usedSave: true, round: 2 });
+    failing(made);
+    made.session.clock += 1000;
+    await made.fire();
+    expect(made.controller.getState().notice).toBeNull();
   });
 });
