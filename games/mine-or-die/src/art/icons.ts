@@ -14,7 +14,7 @@ const shade = {
 };
 
 /** A small isometric slab: width `w`, height `h`, lifted `z0`, centred on the origin. */
-function slab(c: Ctx, w: number, h: number, colour: string, z0 = 0): void {
+export function slab(c: Ctx, w: number, h: number, colour: string, z0 = 0): void {
   const y0 = -z0;
   poly(
     c,
