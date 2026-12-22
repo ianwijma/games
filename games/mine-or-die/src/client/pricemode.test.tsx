@@ -7,9 +7,13 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { game } from "../game";
+import { mineOrDie } from "../module";
 import { fixedPrices } from "../prices";
+import { saves, toSave } from "../saves";
+import { createRig } from "../testing";
 import { PIT_VALUES } from "../tuning";
-import type { Character, Config, PriceMode } from "../types";
+import type { Config, PriceMode, SavedLobby } from "../types";
 import { formatMoney } from "./format";
 import { PriceList, PriceSlip, priceChange } from "./Hud";
 import { PRICE_CHOICES, Settings } from "./Settings";
@@ -101,7 +105,7 @@ describe("the price list", () => {
 });
 
 describe("the price mode setting", () => {
-  const mount = (config: Config, disabled = false, saved?: Character[]) => {
+  const mount = (config: Config, disabled = false, saved?: SavedLobby) => {
     const onChange = vi.fn();
     act(() =>
       root.render(
@@ -144,11 +148,65 @@ describe("the price mode setting", () => {
   });
 
   it("is locked on Continue and for everyone but the owner", () => {
-    mount({ seed: 1, priceMode: "demand" }, false, []);
+    mount({ seed: 1, priceMode: "demand" }, false, { characters: [], priceMode: "demand" });
     expect(select().disabled).toBe(true);
     expect(select().value).toBe("demand");
     expect(host.textContent).toContain("It cannot change");
     mount({ seed: 1 }, true);
     expect(select().disabled).toBe(true);
+  });
+
+  it("a Continue lobby shows the saved world's mode and its help line, whatever the config says", () => {
+    const onChange = mount({ seed: 1, seedTyped: true }, false, {
+      characters: [],
+      priceMode: "random",
+    });
+    expect(select().value).toBe("random");
+    const help = host.querySelector(`#${select().getAttribute("aria-describedby")}`);
+    expect(help?.textContent).toContain(PRICE_CHOICES[1]?.help);
+    expect(help?.textContent).toContain("It cannot change");
+    // The owner's copy writes the mode into the config, where the guests read it.
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenLastCalledWith({ seed: 1, seedTyped: true, priceMode: "random" });
+  });
+
+  it("writes the saved mode together with the seed, and not at all when the config has it", () => {
+    const onChange = mount({}, false, { characters: [], priceMode: "demand" });
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenLastCalledWith({ seed: 5, priceMode: "demand" });
+    onChange.mockClear();
+    act(() => root.unmount());
+    root = createRoot(host);
+    const again = mount({ seed: 5, seedTyped: true, priceMode: "demand" }, false, {
+      characters: [],
+      priceMode: "demand",
+    });
+    expect(again).not.toHaveBeenCalled();
+  });
+
+  it("a guest reads the mode the owner wrote, and writes nothing", () => {
+    const onChange = mount({ seed: 1, priceMode: "demand" }, true);
+    expect(select().value).toBe("demand");
+    expect(onChange).not.toHaveBeenCalled();
+    const help = host.querySelector(`#${select().getAttribute("aria-describedby")}`);
+    expect(help?.textContent).toBe(PRICE_CHOICES[2]?.help);
+  });
+
+  it("a demand world goes from the lobby config through save and load to the Continue lobby", () => {
+    // The new world: the lobby's config makes a demand world.
+    const rig = createRig(1, { seed: 7, config: { priceMode: "demand" } });
+    expect(rig.head.settings.priceMode).toBe("demand");
+    // Saved as the worker writes it, then loaded as the shell does.
+    const data = JSON.parse(JSON.stringify(toSave(rig.head, rig.world)));
+    const lobby = mineOrDie.savedLobby?.(data) as SavedLobby;
+    expect(lobby.priceMode).toBe("demand");
+    // A new room's config knows nothing of it: the lobby still shows the saved world's mode.
+    const onChange = mount({ seed: 1, seedTyped: true }, false, lobby);
+    expect(select().value).toBe("demand");
+    expect(select().disabled).toBe(true);
+    expect(onChange).toHaveBeenLastCalledWith({ seed: 1, seedTyped: true, priceMode: "demand" });
+    // The world runs with the saved mode, not with the room's config.
+    const loaded = saves.fromSave(data, { gameVersion: game.version });
+    expect(loaded.head.settings.priceMode).toBe("demand");
   });
 });

@@ -551,6 +551,14 @@ export type Action =
   /** Opens the slot stream of the machine covering a tile (replaces an open inventory); `closeInv` closes it. */
   | { type: "openMachine"; x: number; y: number };
 
+/** What a Continue lobby reads of the saved world (`savedLobby`; the shell hands it to `Settings`). */
+export interface SavedLobby {
+  /** Every character of the world, the played ones first. */
+  characters: Character[];
+  /** The world's own price mode: the lobby shows it, and it never changes. */
+  priceMode: PriceMode;
+}
+
 /** Lobby settings. All optional; the lobby `Settings` fills them in. */
 export interface Config {
   /** The map seed (a whole number 0 to 4,294,967,295); random when left out. */

@@ -13,7 +13,7 @@ import { GENERATOR_VERSION } from "../gen";
 import { mineOrDie } from "../module";
 import { SEED_MAX } from "../parse";
 import { saves } from "../saves";
-import type { Config } from "../types";
+import type { Config, SavedLobby } from "../types";
 import { CHAT_THEME } from "./chat-theme";
 import { OWNER_THEME } from "./owner-theme";
 import { drawSeed, parseSeed, Settings } from "./Settings";
@@ -234,9 +234,10 @@ describe("lobby settings: the rest", () => {
     // The shell hands `savedLobby` the envelope's data migrated to this build: `loadSave` chains
     // 15 -> 16 -> 17 one step at a time.
     const migrated = saves.migrate(saves.migrate(d4.data, 15), 16);
-    const rows = mineOrDie.savedLobby?.(
+    const lobby = mineOrDie.savedLobby?.(
       migrated as Parameters<NonNullable<typeof mineOrDie.savedLobby>>[0],
-    ) as { id: string; name: string }[];
+    ) as SavedLobby;
+    const rows = lobby.characters;
     // The D4 fixture: Bo plays c1, Cy plays c2, and c3 waits unassigned.
     expect(rows.map((r) => [r.id, r.name])).toEqual([
       ["c1", "Bo"],
@@ -263,7 +264,7 @@ describe("lobby settings: the rest", () => {
           onChange={onChange}
           disabled={false}
           seats={[{ id: "p9", name: "Dana", device: "dev-b" }]}
-          saved={rows}
+          saved={{ characters: rows, priceMode: "fixed" }}
         />,
       ),
     );

@@ -149,7 +149,7 @@ Nothing about a machine is in the head or the snapshot.
 ## Saves and versions
 
 - Game `version` 17. `GENERATOR_VERSION` stays 3. No `PROTOCOL_VERSION` bump.
-- `migrate` 16 to 17: `settings.priceMode = "fixed"`, `head.prices` the whole fixed list (a saved mid-day list has only the 8 old items, and the new ones would sell for 0), `world.market = {sold: {}, stage: {}}`. 15 goes through 16. No code or test names the current version as a number (`saves.ts` `charactersOfSave`, `saves.test.ts`): it reads `game.version`, and version 16 tests read `step2.json`, which is not made again.
+- `migrate` 16 to 17: `settings.priceMode = "fixed"`, `head.prices` the whole fixed list (a saved mid-day list has only the 8 old items, and the new ones would sell for 0), `world.market = {sold: {}, stage: {}}`. 15 goes through 16. No code or test names the current version as a number (`saves.ts` `lobbyOfSave`, `saves.test.ts`): it reads `game.version`, and version 16 tests read `step2.json`, which is not made again.
 - `parseWorld` checks every `MachineState`: a known recipe this kind makes, `in` with exactly the recipe's inputs (empty without a recipe), counts 0 to 20, `b` 0 to `smelterCoalTicks`, `t` below the craft's ticks, `t` 0 without `w`, `out` 0 and no `w` without a recipe, fuel fields only on a smelter. `market` has known priced items only.
 - `market` goes through every place a world field needs: `newWorldData`, `dataOf`, `parseWorld`, `joinState`, `splitState`.
 - `step2.json` (version 16) and both `d4` files load and run. `step3.json` is the new fixture, made by `buildStep3()`: a smelter and a crafter mid-craft, an arm mid-swing, demand mode mid-recovery.

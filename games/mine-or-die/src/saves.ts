@@ -61,6 +61,7 @@ import type {
   PlayerHead,
   Plays,
   Rot,
+  SavedLobby,
   State,
   World,
   WorldData,
@@ -962,10 +963,16 @@ export function migrate(data: Json, from: number, kept?: Record<string, Json>): 
   return { head, world } as unknown as Json;
 }
 
-/** The characters of a saved world, for the lobby's pick before the room starts (played ones first). */
-export function charactersOfSave(data: Json): ReturnType<typeof charactersIn> {
+/**
+ * What a Continue lobby shows of a saved world: its characters for the pick before the room starts
+ * (played ones first) and its price mode, which the lobby cannot change (3A, d130).
+ */
+export function lobbyOfSave(data: Json): SavedLobby {
   const saved = fromSave(data, { gameVersion: GAME_VERSION });
-  return charactersIn(joinState(saved.head, saved.world as unknown as WorldData));
+  return {
+    characters: charactersIn(joinState(saved.head, saved.world as unknown as WorldData)),
+    priceMode: saved.head.settings.priceMode,
+  };
 }
 
 /** The save hooks of the game's `world` definition. */
