@@ -795,9 +795,11 @@ describe("world lifetime: disk captures (2B) and the fence", () => {
     binding = { worldId: "w-2", runId: 2 }; // another run binds before the worker answers
     await t.wakeSimulation(0);
     await t.advance(500);
-    expect(saved).toHaveLength(1);
-    expect(saved[0]?.kind).toBe("linkLost");
-    expect(saved[0]?.stamp).toEqual({ worldId: "w-1", runId: 1 });
+    // The first capture of the new world (kind "background", stamped at the start) is not the loss.
+    const loss = saved.filter((c) => c.kind !== "background");
+    expect(loss).toHaveLength(1);
+    expect(loss[0]?.kind).toBe("linkLost");
+    expect(loss[0]?.stamp).toEqual({ worldId: "w-1", runId: 1 });
   });
 
   it("a final Leave while held drains the capture before the worker ends", async () => {
@@ -814,7 +816,7 @@ describe("world lifetime: disk captures (2B) and the fence", () => {
     t.sessions[0]?.destroy(); // the page is gone: its run ends with the capture answered first
     const cap = await t.run(asked);
     expect(cap?.tick).toBe(held);
-    expect(saved.every((c) => c.tick === held)).toBe(true);
+    expect(saved.filter((c) => c.kind !== "background").every((c) => c.tick === held)).toBe(true);
   });
 
   it("a final Leave while confirming drains the capture before the worker ends", async () => {
@@ -834,7 +836,7 @@ describe("world lifetime: disk captures (2B) and the fence", () => {
     const cap = await t.run(asked);
     expect(cap?.tick).toBe(held);
     await release();
-    expect(saved.every((c) => c.tick === held)).toBe(true);
+    expect(saved.filter((c) => c.kind !== "background").every((c) => c.tick === held)).toBe(true);
   });
 
   it("a finalization fence keeps the worker paused through the resume", async () => {

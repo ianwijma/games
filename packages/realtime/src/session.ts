@@ -75,6 +75,9 @@ import {
   type RealtimeResult,
   type RoundState,
   type ShotTiming,
+  WORLD_LOAD_RETRY_MS,
+  WORLD_LOAD_TRIES,
+  WORLD_SAVE_LOST_MESSAGE,
   type WorldSave,
 } from "./types";
 import type { BatchMessage, FullGameMessage, SnapshotMessage } from "./wire";
@@ -337,6 +340,8 @@ export function createRealtimeSession<
   let startRefused: PlayerId[] = [];
   /** Why this device's world save was found missing or damaged on a reload (the owner left the room). */
   let saveLost: "missing" | "invalid" | null = null;
+  /** Teardown captures asked for and not yet handed to `onCapture` (`teardownPending`). */
+  let teardownOut = 0;
 
   // Debug counters (see RealtimeStats): off unless asked for, so a normal session pays nothing.
   const stats: RealtimeStats | null =
@@ -697,6 +702,13 @@ export function createRealtimeSession<
      * when it runs, keeps pushing it back, and only one of the two commits.
      */
     let keepTimer: unknown = null;
+    /**
+     * A `world` game's read that found no usable row is asked again (the old tab's last write may
+     * still be landing): `lostReads` counts the reads that came back empty, `lostTimer` is the wait
+     * before the next one. Only after the last one does the owner see the sheet.
+     */
+    let lostReads = 0;
+    let lostTimer: unknown = null;
     /** The round and tick of the newest capture of this world: one more at the same tick is no new save. */
     let lastCapture: { round: number; tick: number } | null = null;
     let captureCounter = 0;
@@ -2138,10 +2150,14 @@ export function createRealtimeSession<
           loadOutcome = null;
           loadPromise = null;
           sharedLoad = null;
+          // Retry on the lost-save sheet is one read, then the sheet again.
+          saveLost = null;
+          lostReads = WORLD_LOAD_TRIES - 1;
           const again = ensureLoad();
           const mine = hold;
           if (again === null) {
-            installFromCheckpoint();
+            if (worldDef) worldSaveGone("missing");
+            else installFromCheckpoint();
           } else {
             void again.then(() => {
               if (!disposed && hold === mine) tryInstall();
@@ -2388,18 +2404,16 @@ export function createRealtimeSession<
      * A `world` page lost its link: the worker stays (it is held next), but 2B's disk save of the
      * world as it is goes out all the same. No pause, the worker is not ended.
      */
-    const linkCapture = () => {
+    const linkCapture = (kind: SaveKind = captureKind()) => {
       const r = run;
       if (!r || !saveGame || !options.onCapture) return;
       // Read at the trigger (2B): a rebind or a new run may come before the worker answers.
       const stamp = takeStamp();
-      void requestCapture(r, { pause: false, kind: captureKind(), ended: false }, false).then(
-        (result) => {
-          if (!result || sameTickAsLast(result)) return;
-          noteCapture(result);
-          options.onCapture?.(stamped(result, stamp) as RealtimeCapture<State>);
-        },
-      );
+      void requestCapture(r, { pause: false, kind, ended: false }, false).then((result) => {
+        if (!result || sameTickAsLast(result)) return;
+        noteCapture(result);
+        options.onCapture?.(stamped(result, stamp) as RealtimeCapture<State>);
+      });
     };
 
     /**
@@ -2411,6 +2425,7 @@ export function createRealtimeSession<
     const teardownCapture = () => {
       const r = run;
       if (!r || !saveGame || !options.onCapture) return;
+      teardownOut++;
       const kind = captureKind();
       // The session's store goes with `closed` and `dispose`, before the worker answers: the
       // capture keeps its own copy, which the worker's late `keep` messages still update.
@@ -2425,9 +2440,13 @@ export function createRealtimeSession<
       r.off();
       void requestCapture(r, { pause: true, kind, ended: false }, true, store).then((result) => {
         r.port.terminate();
-        if (!result || sameTickAsLast(result)) return;
-        noteCapture(result);
-        options.onCapture?.(stamped(result, stamp) as RealtimeCapture<State>);
+        try {
+          if (!result || sameTickAsLast(result)) return;
+          noteCapture(result);
+          options.onCapture?.(stamped(result, stamp) as RealtimeCapture<State>);
+        } finally {
+          teardownOut--;
+        }
       });
     };
 
@@ -2460,7 +2479,13 @@ export function createRealtimeSession<
     function restoreReset() {
       if (restoreBlocking()) restoreState = "idle";
       hold = null;
+      stopLostRead();
       armKeep();
+    }
+
+    function stopLostRead() {
+      if (lostTimer !== null) clock.clearTimer(lostTimer);
+      lostTimer = null;
     }
 
     /** The page's one load: asked once, kept for the page's life. Null: no world for this room. */
@@ -2546,17 +2571,40 @@ export function createRealtimeSession<
 
     /**
      * A `world` game found no usable save on a reload: the checkpoint holds only the head, so there
-     * is nothing to play on. Nothing is installed and no head with an empty world is committed; the
-     * owner leaves, which closes the room, and `saveLost` tells the shell why. The stored row, if
-     * any, is left as it is.
+     * is nothing to play on. Nothing is installed and no head with an empty world is committed.
+     * The row may only be late (the old tab's last write still landing), so the read is asked again
+     * `WORLD_LOAD_TRIES` times, `WORLD_LOAD_RETRY_MS` apart, while the page keeps holding (the
+     * guests keep waiting). When the row is really gone the owner sees the load sheet with
+     * `WORLD_SAVE_LOST_MESSAGE` (Retry, Leave) and `saveLost` tells the shell why. The room closes
+     * only when the owner taps Leave. The stored row, if any, is left as it is.
      */
-    const worldSaveLost = (why: "missing" | "invalid") => {
+    const worldSaveLost = (why: "missing" | "invalid", mine: NonNullable<typeof hold>) => {
+      lostReads++;
+      if (lostReads < WORLD_LOAD_TRIES && lostTimer === null) {
+        lostTimer = clock.setTimer(() => {
+          lostTimer = null;
+          if (disposed || hold !== mine || restoreState !== "holding") return;
+          loadOutcome = null;
+          loadPromise = null;
+          sharedLoad = null;
+          const again = ensureLoad();
+          if (again === null) return worldSaveGone(why);
+          void again.then(() => {
+            if (!disposed && hold === mine) tryInstall();
+          });
+        }, WORLD_LOAD_RETRY_MS);
+        return;
+      }
+      worldSaveGone(why);
+    };
+
+    /** The reads are used up: the owner's sheet (the guests keep waiting; nothing is installed). */
+    const worldSaveGone = (why: "missing" | "invalid") => {
       saveLost = why;
-      restoreState = "idle";
-      hold = null;
-      armKeep();
+      loadFailed = true;
+      loadMessage = WORLD_SAVE_LOST_MESSAGE;
+      loadOutcome = { status: "error", kind: why, message: WORLD_SAVE_LOST_MESSAGE };
       invalidate();
-      ctx.leaveRoom();
     };
 
     /** Install, steps 1 to 6, in one synchronous call. Throws before it commits anything. */
@@ -2564,10 +2612,10 @@ export function createRealtimeSession<
       if (outcome.status !== "save") {
         // "error" is handled before install (Retry); never reaches here.
         if (outcome.status === "error") return;
-        return worldDef ? worldSaveLost(outcome.status) : installFromCheckpoint();
+        return worldDef ? worldSaveLost(outcome.status, mine) : installFromCheckpoint();
       }
       const loaded = loadSave(saveGame as SaveGame<State>, outcome.envelope);
-      if (!loaded.ok) return worldDef ? worldSaveLost("invalid") : installFromCheckpoint();
+      if (!loaded.ok) return worldDef ? worldSaveLost("invalid", mine) : installFromCheckpoint();
       const { envelope } = loaded;
       let game = loaded.state;
       let loadedWorld: Json | null = null;
@@ -3126,7 +3174,11 @@ export function createRealtimeSession<
               // A round this page started (Start, or Continue into a new room) is its own world:
               // a later re-election never loads a stored one over it (teardown capture, step 6).
               if (!rejoin) installed = true;
-              startRun(play, false, !rejoin && play.tick === 0 && play.batch === 0);
+              const fresh = !rejoin && play.tick === 0 && play.batch === 0;
+              startRun(play, false, fresh);
+              // A new world has a row from its first moment: a reload before the first day end,
+              // background or drain save finds this one, never "no row" (2C, "Missing save").
+              if (fresh && worldDef) linkCapture("background");
             }
           }
         } else {
@@ -3200,6 +3252,7 @@ export function createRealtimeSession<
         teardownCapture();
         stopRun();
         armKeep(); // disposed: clears the keepalive
+        stopLostRead();
         dropSeatsWait();
         dropKept();
         stopPump();
@@ -3422,5 +3475,6 @@ export function createRealtimeSession<
     },
     stats: () => stats,
     saveLost: () => saveLost,
+    teardownPending: () => teardownOut > 0,
   };
 }

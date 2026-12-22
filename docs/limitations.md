@@ -348,10 +348,11 @@ server, so the browser decides how long a save lives.
 | Another tab's room blocks a move | "Continue in new version" removes the site pin. A live room mark of another tab keeps the pin, so the move stops with "Still the old version".                |
 | iPhone eviction                  | Safari deletes the storage of a site not used for 7 days unless it runs from the Home Screen. The game asks for persistent storage and shows "Export backup". |
 | Private windows                  | IndexedDB lasts only until the window closes. This cannot be detected; Export backup is the only help.                                                        |
-| Crash loses a stretch            | A crash of the owner's device loses play since the last save (day end, background, leave). The same-room reload gets the last save back.                      |
+| Crash loses a stretch            | A crash of the owner's device loses play since the last save (world start, day end, background, drain, link loss, leave). See "What a save loses" below.     |
 | One writer per world             | A second tab that opens the same world fences the first: it stops saving and offers Export backup.                                                            |
 | World size                       | The world-full limit of 1B still applies (40,000 bytes before compression). Streaming and head-only saves are 2C.                                             |
 | Damaged save on reload           | A save row that fails validation stops the reload with Retry and Leave. There is no "start from the room's copy" choice yet; the row is never overwritten.    |
+| Missing save on reload           | A world game reads the row five times, a second apart, then shows "This world's save is missing or damaged on this device." (Retry, Leave). The room stays open until the owner taps Leave. |
 
 ## Mine or Die: 20 players, measured (2C)
 
@@ -416,6 +417,31 @@ peer count and every socket unchanged. Notes:
 - The first full view is measured from Start for all 20 seats at once: the whole square of the
   seat's radius held in its cache. 20 seats share one upload, so it is the slowest moment of a
   run; the time was not measured for a single seat that joins alone.
+
+## Mine or Die: what a save loses, and what one costs (2C)
+
+A world is saved at: its first moment (a new world's round, so a reload never finds no row), each
+day end, the page going to the background, a relay drain notice, the first link loss, Leave, the
+final close and game over. There is no autosave timer. **What is lost is everything since the
+last completed one.** (i) A plain reload: the page hides first (the background save, which also
+pauses the run, so nothing is played after it) and the page's teardown capture follows; both
+need the capture, a gzip and an IndexedDB commit to finish before the page dies. Measured with
+`games/mine-or-die/src/saves.cost.test.ts` on a development machine (Node 22, fake-indexeddb in
+memory, so a phone and a real disk are slower, say 3 to 6 times): a normal world (507 buildings,
+52 kB of JSON, 6 kB gzipped) takes 1 to 2 ms to capture in the worker, 1 ms for the envelope and 5
+to 16 ms to validate, gzip and write (about 10 to 20 ms in all); 3,421 buildings (358 kB, 34 kB
+gzipped) take 7 + 7 + 29 to 46 ms (about 45 to 60 ms); 31,722 buildings (3.3 MB, 297 kB gzipped,
+far past a real world) take 67 to 72 + 79 to 82 + 288 to 350 ms (about 430 to 500 ms). Reading it
+back and validating is about as long as the write. So on a desktop the save of any real world is
+done inside a second; on a phone the largest could take a second or two. A browser does not
+promise that a page that is going away finishes its IndexedDB work, and iOS may end a page with no
+`pagehide` at all (swiped away, killed for memory): then the save of the hide before it is the
+newest, and only the play after it is lost. (ii) A crashed or killed tab (no event): everything
+since the last completed save, up to the whole day in play (a day is 10 to 60 minutes, 30 by default). (iii) A
+dead battery: the same as (ii). In all three the room's checkpoint holds only the head, so the
+reload reads the row; the world is the saved one, never a mix. Restoring a save a minute old
+into the room that played on is tested (`saves.minute.test.ts`): the save wins, money, quota and
+every item are those of the save, and a day end that came after it is run once more, once.
 
 ## Not built yet (tracked here so it is not forgotten)
 

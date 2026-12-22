@@ -233,6 +233,8 @@ function makePage(): Partial<RealtimeSessionOptions> {
       events.push("controller");
       followKey(controller);
     },
+    // A live second tab never lets go of the lock: the recovery steals it after this wait.
+    lockWaitMs: 30,
   });
   page = wiring;
   nextOp = null;

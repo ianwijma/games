@@ -42,6 +42,11 @@ export interface WorldSession {
   fence(): FinalizationFence;
   setRoomMeta(meta: Json): void;
   getSnapshot(): { roomMeta: Json | null; status: string; phase: string | null };
+  /**
+   * The page that is going has a last (teardown) capture on its way. A session without it is
+   * taken to have none: a recovery then does not wait for the linger time.
+   */
+  teardownPending?(): boolean;
 }
 
 export type FinalizePhase = "leave" | "finish" | "move";
@@ -136,6 +141,8 @@ export interface WorldController {
   readonly boundWorldId: string | null;
   /** The current run binding, for a capture asked for now (the runtime's `stampCapture`). */
   stamp(): CaptureStamp;
+  /** A recovery read the saved row after all (it was late): the world's name and dates are the row's. */
+  setInfo(info: WorldInfo): void;
   /**
    * A round was started on this page (the session's `onRunStart`). Started from a save: this is
    * that world, nothing changes. Otherwise it is a new world: the first run of a world made for
@@ -181,13 +188,37 @@ export interface WorldController {
 }
 
 /** Writers of a world this page just left: still held for a moment so a late capture is written. */
-const lingering = new Map<WorldWriter, { cancel(): void; releaseNow(): void }>();
+const lingering = new Map<
+  WorldWriter,
+  { cancel(): void; releaseNow(): void; landed: Promise<void> }
+>();
 
 /** Gives the lock of a world this page left a moment ago back now (a Continue of it follows). */
 export function releaseLingering(gameId: string, worldId: string): void {
   for (const [writer, entry] of [...lingering]) {
     if (writer.gameId === gameId && writer.worldId === worldId) entry.releaseNow();
   }
+}
+
+/**
+ * Same-room recovery of a world this page left a moment ago (a reload): its lock goes back only
+ * after the page's last write of it landed. The teardown capture of the page that went is on its
+ * way (the worker answers within a second) and is the newest save there is; reading before it
+ * would find an older row, or none. The wait ends when that write settled, or when the linger
+ * time is up, whichever is first. Null: nothing lingers, nothing to wait for (not even a tick).
+ */
+export function awaitLingering(gameId: string, worldId: string): Promise<void> | null {
+  const entries = [...lingering]
+    .filter(([writer]) => writer.gameId === gameId && writer.worldId === worldId)
+    .map(([, entry]) => entry);
+  // Nothing lingers: nothing to wait for, not even a tick.
+  if (entries.length === 0) return null;
+  return Promise.all(
+    entries.map(async (entry) => {
+      await entry.landed;
+      entry.releaseNow();
+    }),
+  ).then(() => {});
 }
 
 const isRecord = (v: unknown): v is Record<string, Json> =>
@@ -719,20 +750,23 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
     }
   }
 
+  /** Set by `dispose`: says the page's last write (a teardown capture) has landed or was dropped. */
+  let landing: (() => void) | null = null;
+
   function onTeardown(capture: RealtimeCapture) {
     if (renewing) {
       // The run's world may still be opening: the binding decides once it settled.
       void renewing.then(() => onTeardown(capture));
       return;
     }
-    if (discarded) return;
+    if (discarded) return landing?.();
     if (writer.fenced && admit(capture, capture.stamp) === null) {
       set({ fenced: true });
-      return;
+      return landing?.();
     }
     // Final: a capture after an ended one is dropped, so a Leave or a closing page keeps it.
-    if (endedKnown && !capture.ended) return;
-    void submit(capture, capture.stamp);
+    if (endedKnown && !capture.ended) return landing?.();
+    void submit(capture, capture.stamp).finally(() => landing?.());
   }
 
   // -- the world a run belongs to ------------------------------------------------------------
@@ -818,6 +852,9 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
       return bound.worldId;
     },
     stamp,
+    setInfo(next) {
+      info = next;
+    },
     runStarted,
     getState: () => state,
     subscribe(listener) {
@@ -882,9 +919,17 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
       if (disposed) return;
       disposed = true;
       let handle: unknown;
+      let land!: () => void;
+      const landed = new Promise<void>((resolve) => {
+        land = resolve;
+      });
+      let released = false;
       const release = () => {
+        if (released) return;
+        released = true;
         if (handle !== undefined) clearTimer(handle);
         lingering.delete(writer);
+        land();
         void writer.settled().then(() => writer.release());
       };
       if (opts.immediate) {
@@ -892,13 +937,27 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
         return;
       }
       // The teardown capture of a page that is closing answers within a second: let it be written.
-      handle = setTimer(release, lingerMs);
+      landing = land;
+      // No capture on its way (a lobby, a run that never started): nothing to wait for.
+      let pending = false;
+      try {
+        pending = session.teardownPending?.() === true;
+      } catch {
+        pending = false;
+      }
+      if (!pending) land();
+      handle = setTimer(() => {
+        land();
+        release();
+      }, lingerMs);
       lingering.set(writer, {
         cancel() {
           clearTimer(handle);
           lingering.delete(writer);
+          land();
         },
         releaseNow: release,
+        landed,
       });
     },
   };

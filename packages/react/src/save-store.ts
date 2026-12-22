@@ -107,7 +107,7 @@ export interface WriteResult {
 export interface WorldLocks {
   request(
     name: string,
-    options: { ifAvailable?: boolean; steal?: boolean },
+    options: { ifAvailable?: boolean; steal?: boolean; signal?: AbortSignal },
     callback: (lock: unknown) => Promise<unknown> | unknown,
   ): Promise<unknown>;
 }
@@ -172,12 +172,15 @@ export interface SaveStore {
   claim(gameId: string, worldId: string): Promise<{ gen: number; revision: number }>;
   /**
    * Opens a world for writing. Lock first, claim after: a refused lock claims nothing and fences
-   * no one. `steal` is for same-room recovery; the default asks `ifAvailable`.
+   * no one. `steal` is for same-room recovery; the default asks `ifAvailable`. `waitMs` with
+   * `steal`: the lock is first asked for in the line (up to `waitMs`), so an older document that is
+   * still writing its last save (a reload) lets go on its own and is never fenced mid-write; only
+   * when it does not, the lock is stolen.
    */
   open(
     game: AnySaveGame,
     worldId: string,
-    options?: { steal?: boolean },
+    options?: { steal?: boolean; waitMs?: number },
   ): Promise<OpenedWorld | StoreFailure>;
   /** The device's worlds of one game, newest save first. Bodies stay packed. */
   list(gameId: string): Promise<SaveListEntry[]>;
@@ -434,14 +437,59 @@ export function createSaveStore(options: SaveStoreOptions = {}): SaveStore {
 
   // -- locks ------------------------------------------------------------------------------
 
+  /**
+   * Waits in the lock's line for up to `waitMs`: the lock, or null when the holder did not let go
+   * in time (the caller then steals). A lock stolen after it was granted calls `onLost`.
+   */
+  function waitForLock(
+    manager: WorldLocks,
+    name: string,
+    waitMs: number,
+    onLost: () => void,
+  ): Promise<{ release(): void } | null> {
+    return new Promise((resolve) => {
+      let granted = false;
+      const controller = typeof AbortController === "undefined" ? null : new AbortController();
+      const timer = clock.setTimer(() => {
+        if (!granted) {
+          if (controller) controller.abort();
+          else resolve(null);
+        }
+      }, waitMs);
+      try {
+        manager
+          .request(name, controller ? { signal: controller.signal } : {}, () => {
+            granted = true;
+            clock.clearTimer(timer);
+            return new Promise<void>((release) => resolve({ release: () => release() }));
+          })
+          .catch(() => {
+            clock.clearTimer(timer);
+            // Not granted: the wait ran out. Granted: another page stole it.
+            if (granted) onLost();
+            else resolve(null);
+          });
+      } catch {
+        clock.clearTimer(timer);
+        resolve(null);
+      }
+    });
+  }
+
   /** Holds the Web Lock until `release`; null when it is taken (`ifAvailable`) or unsupported. */
   function acquireLock(
     name: string,
     mode: "ifAvailable" | "steal",
     onLost: () => void,
+    waitMs = 0,
   ): Promise<{ release(): void } | null> {
     const manager = locks;
     if (!manager) return Promise.resolve({ release() {} });
+    if (mode === "steal" && waitMs > 0) {
+      return waitForLock(manager, name, waitMs, onLost).then(
+        (waited) => waited ?? acquireLock(name, mode, onLost),
+      );
+    }
     return new Promise((resolve) => {
       try {
         manager
@@ -854,6 +902,7 @@ export function createSaveStore(options: SaveStoreOptions = {}): SaveStore {
         () => {
           flags.lockLost = true;
         },
+        openOptions.waitMs ?? 0,
       );
       if (!lock) return failure("locked");
       try {

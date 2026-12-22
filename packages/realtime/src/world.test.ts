@@ -21,6 +21,9 @@ import {
   MAX_SAVE_BYTES,
   OWNER_UPLOAD_BURST_BYTES,
   OWNER_UPLOAD_BYTES_PER_S,
+  WORLD_LOAD_RETRY_MS,
+  WORLD_LOAD_TRIES,
+  WORLD_SAVE_LOST_MESSAGE,
 } from "./types";
 import {
   createWorldGame,
@@ -885,13 +888,22 @@ describe("R3-M4: one backed-up guest costs the others nothing", () => {
 // -- a reload: the save is the world --------------------------------------------------------------
 
 describe("a reload of a world game", () => {
-  const settled = (outcome: unknown) => ({ load: () => Promise.resolve(outcome as never) });
-
-  it("a missing save closes the room: nothing is installed and no head with an empty world is committed", async () => {
+  it("a save that is really gone is read again, then the owner sees the sheet; the room stays open until the owner taps Leave", async () => {
     for (const status of ["missing", "invalid"] as const) {
       const fx = createWorldGame({ items: 1, itemBytes: 6_000 });
+      let reads = 0;
       const t = await startWorldTable(fx, 3, {
-        sessionOptions: (i) => (i === 0 ? { restore: settled({ status }) } : {}),
+        sessionOptions: (i) =>
+          i === 0
+            ? {
+                restore: {
+                  load: () => {
+                    reads++;
+                    return Promise.resolve({ status } as never);
+                  },
+                },
+              }
+            : {},
       });
       await t.advance(1_000);
       const worlds = fx.worlds.length;
@@ -902,18 +914,141 @@ describe("a reload of a world game", () => {
           heads.push((unpackNow(m.state) as { game: { tick: number } }).game.tick);
         return undefined;
       });
+      reads = 0;
       await t.reload(0);
-      await t.advance(1_500);
+      // In the middle of the reads: still loading, no sheet, the room is open.
+      await t.advance(WORLD_LOAD_RETRY_MS * 2 + 200);
+      expect(reads).toBeGreaterThan(1);
+      expect(reads).toBeLessThan(WORLD_LOAD_TRIES);
+      expect(t.sessions[0]?.getSnapshot().view?.loadFailed).toBeUndefined();
+      expect(t.sessions[0]?.saveLost()).toBeNull();
+      // The reads are used up: the sheet.
+      await t.advance(WORLD_LOAD_RETRY_MS * WORLD_LOAD_TRIES);
+      expect(reads).toBe(WORLD_LOAD_TRIES);
       expect(t.sessions[0]?.saveLost()).toBe(status);
-      expect(t.sessions[0]?.getSnapshot().status).toBe("closed");
-      expect(t.hub.snapshot().rooms).toHaveLength(0);
-      for (const i of [1, 2]) expect(t.sessions[i]?.getSnapshot().closed).not.toBeNull();
+      const view = t.sessions[0]?.getSnapshot().view;
+      expect(view?.loadFailed).toBe(true);
+      expect(view?.loadMessage).toBe(WORLD_SAVE_LOST_MESSAGE);
+      // The room is not closed by the page itself, however long the sheet is up.
+      await t.advance(10_000);
+      expect(t.sessions[0]?.getSnapshot().status).toBe("connected");
+      expect(t.hub.snapshot().rooms).toHaveLength(1);
+      for (const i of [1, 2]) expect(t.sessions[i]?.getSnapshot().closed).toBeNull();
       expect(fx.worlds.length).toBe(worlds); // no world was made, no run started
       expect(t.hostGame()).toBeNull();
       // The reloaded page commits at most the checkpoint's own head (the takeover of a holding
       // page): never a newer one, never one with an empty world.
       expect(heads.every((tick) => tick === checkpoint)).toBe(true);
+      // Only the owner's tap closes the room.
+      await t.run(t.sessions[0]?.leaveConfirmed() as Promise<unknown>);
+      await t.advance(1_500);
+      expect(t.hub.snapshot().rooms).toHaveLength(0);
+      for (const i of [1, 2]) expect(t.sessions[i]?.getSnapshot().closed).not.toBeNull();
     }
+  });
+
+  it("a row that is only late (the old tab's write lands during the reads) is found: the room stays and the world goes on from it", async () => {
+    const fx = createWorldGame();
+    let envelope: unknown = null;
+    let reads = 0;
+    let appears = 3; // the third read finds the row
+    const t = await startWorldTable(fx, 3, {
+      sessionOptions: (i) =>
+        i === 0
+          ? {
+              restore: {
+                load: () => {
+                  reads++;
+                  return Promise.resolve(
+                    reads < appears
+                      ? { status: "missing" }
+                      : ({ status: "save", envelope } as never),
+                  );
+                },
+              },
+            }
+          : {},
+    });
+    await t.advance(3_000);
+    const cap = (await t.run(
+      t.sessions[0]?.capture({ pause: false, kind: "linkLost" }) as Promise<RealtimeCapture<Head>>,
+    )) as RealtimeCapture<Head>;
+    envelope = cap.toEnvelope({ worldId: "w", name: "W", createdAt: 1, savedAt: 2, revision: 1 });
+    const guests = [1, 2].map((i) => idOf(t, i));
+    const worlds = fx.worlds.length;
+    reads = 0;
+    appears = 3;
+    await t.reload(0);
+    await t.advance(WORLD_LOAD_RETRY_MS * 4);
+    expect(reads).toBe(3);
+    expect(t.sessions[0]?.saveLost()).toBeNull();
+    expect(t.sessions[0]?.getSnapshot().view?.loadFailed).toBeUndefined();
+    expect(fx.worlds.length).toBe(worlds + 1); // a world, built from the row
+    expect(t.hub.snapshot().rooms).toHaveLength(1);
+    // Both guests kept their seats and the run goes on.
+    expect(t.hostGame()?.seats).toEqual(expect.arrayContaining(guests));
+    for (const i of [1, 2]) expect(t.sessions[i]?.getSnapshot().closed).toBeNull();
+    const tick = t.hostGame()?.tick as number;
+    await t.advance(1_000);
+    expect(t.hostGame()?.tick as number).toBeGreaterThan(tick);
+  });
+
+  it("Retry on the sheet reads once; a row that is there now installs and the room never closed", async () => {
+    const fx = createWorldGame();
+    let envelope: unknown = null;
+    let there = false;
+    const t = await startWorldTable(fx, 3, {
+      sessionOptions: (i) =>
+        i === 0
+          ? {
+              restore: {
+                load: () =>
+                  Promise.resolve(
+                    there
+                      ? ({ status: "save", envelope } as never)
+                      : { status: "missing" as const },
+                  ),
+              },
+            }
+          : {},
+    });
+    await t.advance(3_000);
+    const cap = (await t.run(
+      t.sessions[0]?.capture({ pause: false, kind: "linkLost" }) as Promise<RealtimeCapture<Head>>,
+    )) as RealtimeCapture<Head>;
+    envelope = cap.toEnvelope({ worldId: "w", name: "W", createdAt: 1, savedAt: 2, revision: 1 });
+    await t.reload(0);
+    await t.advance(WORLD_LOAD_RETRY_MS * (WORLD_LOAD_TRIES + 1));
+    expect(t.sessions[0]?.getSnapshot().view?.loadFailed).toBe(true);
+    there = true;
+    t.sessions[0]?.retryLoad();
+    await t.advance(1_000);
+    expect(t.sessions[0]?.getSnapshot().view?.loadFailed).toBeUndefined();
+    expect(t.sessions[0]?.saveLost()).toBeNull();
+    expect(t.hostGame()).not.toBeNull();
+    expect(t.hub.snapshot().rooms).toHaveLength(1);
+  });
+
+  it("a new world's round is saved at once (the first row): the shell has a capture before any day end, hide or drain", async () => {
+    const fx = createWorldGame();
+    const captures: RealtimeCapture<Head>[] = [];
+    const t = await startWorldTable(fx, 3, {
+      sessionOptions: (i) =>
+        i === 0 ? { onCapture: (c: RealtimeCapture<Head>) => void captures.push(c) } : {},
+    });
+    await t.advance(300);
+    expect(captures).toHaveLength(1);
+    expect(captures[0]?.kind).toBe("background");
+    expect(captures[0]?.tick).toBeLessThan(10);
+    // It is a whole save: the envelope loads.
+    const envelope = captures[0]?.toEnvelope({
+      worldId: "w",
+      name: "W",
+      createdAt: 1,
+      savedAt: 2,
+      revision: 1,
+    });
+    expect(envelope?.data).toMatchObject({ head: { ticks: expect.any(Number) } });
   });
 
   it("a saved world is loaded: the world epoch moves, every stream restarts, guests keep their cache and get the items again under the new epoch", async () => {

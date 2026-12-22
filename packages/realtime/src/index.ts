@@ -91,6 +91,8 @@ export {
   TICK_RATE,
   type TickInput,
   TOOL_CALLS_PER_SECOND,
+  WORLD_LOAD_RETRY_MS,
+  WORLD_LOAD_TRIES,
   WORLD_SAVE_LOST_MESSAGE,
   type WorldCache,
   type WorldDef,

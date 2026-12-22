@@ -121,10 +121,11 @@ export interface RealtimeView<State> {
   areaStopped?: true;
   /**
    * `world` games, owner only: a reload found this world's save missing or damaged on this device
-   * (2B's load settled "missing" or "invalid", also a new world that was never saved). Nothing was
-   * installed and the owner left the room, which closed it for everyone. The shell shows
-   * `WORLD_SAVE_LOST_MESSAGE` ("This world's save is missing or damaged on this device.") with
-   * "Import backup" and "Back". The stored row, if any, is left as it is.
+   * (2B's load settled "missing" or "invalid" on each of `WORLD_LOAD_TRIES` reads, a second apart).
+   * Nothing was installed and the room is NOT closed: it stays, and the guests keep waiting, until
+   * the owner taps Leave. The shell shows the load sheet with `loadMessage`
+   * (`WORLD_SAVE_LOST_MESSAGE`: "This world's save is missing or damaged on this device."), Retry
+   * (one more read) and Leave. The stored row, if any, is left as it is.
    */
   saveLost?: "missing" | "invalid";
   /**
@@ -446,9 +447,15 @@ export interface RealtimeSession<State, Controls, Action, Config, Snapshot, Even
   stats(): RealtimeStats | null;
   /**
    * `world` games, owner's page: why a reload found no usable save (see `RealtimeView.saveLost`),
-   * or null. Stays set after the owner left the room, so the shell can still say why.
+   * or null. Set once the reads are used up, until Retry asks again.
    */
   saveLost(): "missing" | "invalid" | null;
+  /**
+   * True from `destroy` (or a close) until the teardown capture it asked for was handed to
+   * `onCapture`: the page that is going has one last save on its way. A page that reloads
+   * recovers only after it landed (`awaitLingering`).
+   */
+  teardownPending(): boolean;
 }
 
 /** What the lobby and results screens read; the same shape as the turn-based snapshot. */

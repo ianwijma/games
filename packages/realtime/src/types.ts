@@ -111,6 +111,10 @@ export const AREA_ACK_AFTER_MS = 250;
 export const AREA_ACK_CREDIT_BYTES = 8_192;
 /** What the shell shows when a world's save is missing or damaged on a reload (`RealtimeView.saveLost`). */
 export const WORLD_SAVE_LOST_MESSAGE = "This world's save is missing or damaged on this device.";
+/** A reload that finds no usable save reads it this many times before the owner sees the sheet. */
+export const WORLD_LOAD_TRIES = 5;
+/** The wait between those reads, ms (about 4 s of waiting in all). */
+export const WORLD_LOAD_RETRY_MS = 1_000;
 /** Target size of one snapshot for 20 players, bytes. Not enforced; checked in P2. */
 export const SNAPSHOT_TARGET_BYTES = 1_500;
 
