@@ -177,6 +177,11 @@ async function boot(seats = 1) {
     state.cache = createAreaCache();
     show();
   };
+  /** The page goes back to the session's own cache (the first one). */
+  const swapBack = (): void => {
+    state.cache = null;
+    show();
+  };
   const setInput = (on: boolean): void => {
     state.input = on;
     show();
@@ -184,7 +189,7 @@ async function boot(seats = 1) {
   const first = smelter(0);
   show();
   await pass(1_500);
-  return { r, smelter, first, pass, tap, tapPlayer, cache, send, swapCache, setInput };
+  return { r, smelter, first, pass, tap, tapPlayer, cache, send, swapCache, swapBack, setInput };
 }
 
 /** The building at `at` is gone in the host's world; the page's copy of its chunk is not told yet. */
@@ -235,6 +240,26 @@ describe("an owner restart gives the page a new cache (finding 4)", () => {
     b.setInput(true);
     expect(asks(b)).toBe(2);
     expect(panel()).not.toBeNull();
+  }, 60_000);
+
+  it("the old cache forgets what it was carried from: a second pass through it asks for nothing", async () => {
+    const b = await boot();
+    b.tap(b.first.at);
+    await b.pass(500);
+    const first = b.cache();
+    b.swapCache();
+    expect(wantedMachine(first)).toBeNull();
+    expect(asks(b)).toBe(2);
+    act(() => {
+      $(".mod-mclose").click();
+    });
+    // Back to the first cache, and its stream restarts: the closed machine is not asked for.
+    b.swapBack();
+    expect(b.cache()).toBe(first);
+    resetArea(first);
+    await b.pass(300);
+    expect(asks(b)).toBe(2);
+    expect(panel()).toBeNull();
   }, 60_000);
 
   it("a panel closed while input was off asks for nothing when it comes back", async () => {

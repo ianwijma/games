@@ -726,6 +726,10 @@ export function Board(props: BoardProps) {
     if (machine) wantMachine(cache, machine);
     else if (who !== null) wantInventory(cache, who);
     else return;
+    // The old cache no longer wants it: a closed panel must not be asked for again if the page
+    // ever goes back to that cache and the stream restarts.
+    wantMachine(old, null);
+    wantInventory(old, null);
     askOpen();
   }, [cache, askOpen]);
   /**
