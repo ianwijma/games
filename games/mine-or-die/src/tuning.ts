@@ -172,6 +172,23 @@ export const NODE_TICKS = BELT_GAP;
 /** Items a splitter holds at most: one slot per lane. */
 export const SPLITTER_SLOTS = 2;
 
+/** Sound (spec 4, d108). The length of the music phases is in `client/sound/arrange.ts`. */
+export const SOUND = {
+  /** Seconds one tune takes to fade into the next. */
+  musicFadeSeconds: 2,
+  /** Machines that sound at once. */
+  maxMachineVoices: 6,
+  /** Effects that sound at once. */
+  maxEffectVoices: 12,
+  /** Level of all effects and of the music, before the limiter. */
+  effectVolume: 0.6,
+  musicVolume: 0.35,
+  /** Tiles a sound carries: past this it is not heard. */
+  hearingTiles: 14,
+  /** Tiles a walking player moves for one step sound (one stride of the drawn walk). */
+  stepTiles: 3,
+} as const;
+
 /** Money, earned and the quota never pass this; it only bounds how wide a number can be. */
 export const MONEY_MAX = Number.MAX_SAFE_INTEGER;
 
