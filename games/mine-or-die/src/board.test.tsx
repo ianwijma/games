@@ -3253,6 +3253,31 @@ describe("Board: the machine panel (3A)", () => {
     expect(m.act).toHaveBeenLastCalledWith({ type: "closeInv" });
   });
 
+  it("a late refusal of an earlier ask does not close the panel after the same machine was asked for again", async () => {
+    type Answer = { outcome: "accepted" | "refused"; message?: string };
+    let late: (a: Answer) => void = () => {};
+    let asks = 0;
+    const respond = (a: Action): Promise<Answer> => {
+      if (a.type !== "openMachine") return Promise.resolve({ outcome: "accepted" });
+      // The first ask's verdict waits; the second is accepted at once.
+      return ++asks === 1
+        ? new Promise<Answer>((r) => (late = r))
+        : Promise.resolve({ outcome: "accepted" });
+    };
+    const w = withMachine("smelter");
+    const m = mount(1, { rig: w.rig, respond });
+    tapTile(w.rig, w.machine);
+    feed(w.machine, slots({ r: "iron-plate", in: [1], st: "idle" }));
+    resetArea(m.cache);
+    m.pump(3);
+    expect(asks).toBe(2);
+    await act(async () => late({ outcome: "refused", message: "Too late" }));
+    // The note is shown, the panel stays: the second ask is the one that counts.
+    expect($(".mod-note").textContent).toBe("Too late");
+    expect(panel()).not.toBeNull();
+    expect(m.act).not.toHaveBeenCalledWith({ type: "closeInv" });
+  });
+
   it("a new stream asks for the open machine again, once, and after Close it asks for nothing", () => {
     const { m, machine } = open("smelter");
     feed(machine, slots({ r: "brick", in: [0], st: "idle" }));
