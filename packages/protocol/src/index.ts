@@ -22,7 +22,7 @@ export const PACK_ESCAPE = "~z0:";
 /** A value whose JSON text is shorter than this many characters is never packed. */
 export const PACK_MIN_CHARS = 1024;
 /** A packed value that inflates past this many bytes is not trusted: it is delivered unchanged. */
-export const MAX_UNPACKED_BYTES = 16 * 1024 * 1024;
+export const MAX_UNPACKED_BYTES = 1024 * 1024;
 
 export type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
 

@@ -15,6 +15,7 @@ import {
   type SessionState,
   trimRejects,
 } from "@games/game";
+import { useFastPackCodec } from "@games/game/testing";
 import {
   isPacked,
   localTransport,
@@ -227,6 +228,8 @@ export async function createRealtimeTable<
 ): Promise<RealtimeTable<State, Controls, Action, Config, Snapshot, Event>> {
   type Session = RealtimeSession<State, Controls, Action, Config, Snapshot, Event>;
   type Handle = RealtimeHandle<State, Controls, Action, Snapshot, Event>;
+
+  useFastPackCodec();
 
   const count = options.players ?? definition.minPlayers;
   const names =

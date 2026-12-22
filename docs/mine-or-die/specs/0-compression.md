@@ -203,13 +203,13 @@ None of these numbers may be assumed in a spec until measured.
 | 2 Codec             | Platform `CompressionStream("deflate-raw")`, async, no dependency                                              | 240      |
 | 3 Where the save is | On the page, in net; the page keeps its raw copies; `latest` is set only once the save went out                | 242      |
 | 4 Async takeover    | The inbox unpacks the `host` frame before `handle()`, so `initHost` stays sync                                 | 242      |
-| 5 Harness           | Real codec; `settle` waits for `packIdle()`; one serial codec chain                                            | 244      |
+| 5 Harness           | Node sync zlib, same bytes (`setPackCodec`); `settle` waits for `packIdle()`; one serial codec chain           | 244, 246 |
 | 6 Threshold         | 1,024 JSON characters (`PACK_MIN_CHARS`)                                                                       | 241      |
 | 7 Wrapper           | `"~z1:"` + base64; raw strings starting with `~z` escaped as `"~z0:"`; at most raw + 6 bytes                   | 241      |
 | 8 Snapshots         | Not packed (a real 20-seat snapshot is 674 bytes, under the threshold)                                         | 240      |
 | 9 Fence             | `PROTOCOL_VERSION` 2; relay first; production runs the single relay                                            | 245      |
 | 10 Limits           | `MAX_SAVE_BYTES`, `MAX_FULL_GAME_BYTES` unchanged in name and value; count the whole frame as sent             | 243      |
-| 11 Browsers         | Safari/iOS 16.4, Chrome 103, Firefox 113 (`deflate-raw`); base64 by `btoa`/`atob` (`toBase64` is Safari 18.2+) | 245      |
+| 11 Browsers         | Safari/iOS 16.4, Chrome 103, Firefox 113 (`deflate-raw`); base64 by `btoa`/`atob` (`toBase64` is Safari 18.2+) | 245, 247 |
 
 ## Measured
 

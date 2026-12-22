@@ -112,6 +112,49 @@ async function run(
   return out;
 }
 
+// -- codec seam --------------------------------------------------------------
+
+/**
+ * Raw deflate and inflate of bytes. The default is the platform streams; a test harness may set a
+ * faster one that writes the same format. `inflate` returns null when the output passes `cap` bytes.
+ */
+export interface PackCodec {
+  deflate(bytes: Uint8Array): Uint8Array | Promise<Uint8Array>;
+  inflate(bytes: Uint8Array, cap: number): Uint8Array | null | Promise<Uint8Array | null>;
+}
+
+let codec: PackCodec | null = null;
+
+/** Replaces the platform streams for every pack job. `null` goes back to them (the default). */
+export function setPackCodec(next: PackCodec | null): void {
+  codec = next;
+}
+
+let support: { c: unknown; d: unknown; ok: boolean } | null = null;
+
+/**
+ * True when this page can pack and unpack: a codec is set, or the platform has deflate-raw
+ * streams. A page that cannot is refused by the client (an old browser).
+ */
+export function supportsPacking(): boolean {
+  if (codec) return true;
+  const c = platform.CompressionStream;
+  const d = platform.DecompressionStream;
+  if (support && support.c === c && support.d === d) return support.ok;
+  let ok = false;
+  try {
+    if (c !== undefined && d !== undefined) {
+      new c("deflate-raw");
+      new d("deflate-raw");
+      ok = true;
+    }
+  } catch {
+    ok = false;
+  }
+  support = { c, d, ok };
+  return ok;
+}
+
 const CHUNK = 0x8000;
 
 function toBase64(bytes: Uint8Array): string {
@@ -144,11 +187,13 @@ function packJson(value: Json, json: string): Promise<Json> {
   return serial(async () => {
     try {
       const input = new TextEncoder().encode(json);
-      const deflated = await run(
-        new (platform.CompressionStream as StreamCtor)("deflate-raw"),
-        input,
-        Number.POSITIVE_INFINITY,
-      );
+      const deflated = codec
+        ? await codec.deflate(input)
+        : await run(
+            new (platform.CompressionStream as StreamCtor)("deflate-raw"),
+            input,
+            Number.POSITIVE_INFINITY,
+          );
       if (!deflated) return value;
       const packed = PACK_PREFIX + toBase64(deflated);
       // Never larger: the packed string costs two quotes on the wire.
@@ -165,7 +210,7 @@ function packJson(value: Json, json: string): Promise<Json> {
  */
 export function startPack(value: Json): Json | Promise<Json> {
   if (typeof value === "string" && value.startsWith("~z")) return PACK_ESCAPE + value;
-  if (platform.CompressionStream === undefined) return value;
+  if (!codec && platform.CompressionStream === undefined) return value;
   const json = JSON.stringify(value);
   if (json === undefined || json.length < PACK_MIN_CHARS) return value;
   return packJson(value, json);
@@ -177,18 +222,25 @@ export function pack(value: Json): Promise<Json> {
 }
 
 /** The reading side of `startPack`: at once for an escaped or plain value, else a promise. */
-export function startUnpack(value: Json, maxBytes = MAX_UNPACKED_BYTES): Json | Promise<Json> {
+export function startUnpack(
+  value: Json,
+  maxBytes = MAX_UNPACKED_BYTES,
+  inflate = true,
+): Json | Promise<Json> {
   if (typeof value !== "string") return value;
   if (value.startsWith(PACK_ESCAPE)) return value.slice(PACK_ESCAPE.length);
-  if (!value.startsWith(PACK_PREFIX) || platform.DecompressionStream === undefined) return value;
+  if (!inflate || !value.startsWith(PACK_PREFIX)) return value;
+  if (!codec && platform.DecompressionStream === undefined) return value;
   return serial(async () => {
     try {
       const input = fromBase64(value.slice(PACK_PREFIX.length));
-      const inflated = await run(
-        new (platform.DecompressionStream as StreamCtor)("deflate-raw"),
-        input,
-        maxBytes,
-      );
+      const inflated = codec
+        ? await codec.inflate(input, maxBytes)
+        : await run(
+            new (platform.DecompressionStream as StreamCtor)("deflate-raw"),
+            input,
+            maxBytes,
+          );
       if (!inflated) return value;
       return JSON.parse(new TextDecoder().decode(inflated)) as Json;
     } catch {
@@ -256,10 +308,18 @@ export function packFrame(frame: ClientMessage, packSend: boolean): Promise<Clie
   return Promise.resolve(startPackFrame(frame, packSend));
 }
 
-/** A relay message with its `host` checkpoint state and `msg` data unpacked, at once if nothing needs inflating. */
-export function startUnpackMessage(message: ServerMessage): ServerMessage | Promise<ServerMessage> {
+/**
+ * A relay message with its `host` checkpoint state and `msg` data unpacked, at once if nothing needs
+ * inflating. `host`: only a `msg` from this peer is inflated (a packed value comes from the host
+ * alone); from anyone else only the escape is removed. Undefined: every `msg` is inflated.
+ */
+export function startUnpackMessage(
+  message: ServerMessage,
+  host?: string | null,
+): ServerMessage | Promise<ServerMessage> {
   if (message.t === "msg") {
-    const d = startUnpack(message.d);
+    const inflate = host === undefined || message.from === host;
+    const d = startUnpack(message.d, MAX_UNPACKED_BYTES, inflate);
     if (!isPromise(d)) return d === message.d ? message : { ...message, d };
     return d.then((unpacked) => ({ ...message, d: unpacked }));
   }

@@ -1,8 +1,10 @@
 import {
   localTransport,
   memoryStorage,
+  type PackCodec,
   packBusy,
   packIdle,
+  setPackCodec,
   type TokenStorage,
   type Transport,
   type TransportLink,
@@ -10,6 +12,39 @@ import {
 import { createFakeClock, type FakeClock, Hub, type HubSnapshot } from "@games/relay-core";
 import { createSession, type Session } from "./session";
 import type { GameDefinition } from "./types";
+
+/** The part of `node:zlib` the test codec uses. */
+interface NodeZlib {
+  deflateRawSync(bytes: Uint8Array): Uint8Array;
+  inflateRawSync(bytes: Uint8Array, options: { maxOutputLength: number }): Uint8Array;
+}
+
+/**
+ * A pack codec on Node's synchronous zlib: the same deflate-raw format as the platform streams, a
+ * fraction of the cost (a stream job is a thread-pool round trip). Test harnesses only. Null when
+ * Node's zlib is not there. Found without an import, so no package needs Node types or a bundler rule.
+ */
+export function nodeZlibCodec(): PackCodec | null {
+  const proc = (globalThis as { process?: { getBuiltinModule?: (id: string) => unknown } }).process;
+  const zlib = proc?.getBuiltinModule?.("node:zlib") as NodeZlib | undefined;
+  if (!zlib?.deflateRawSync || !zlib.inflateRawSync) return null;
+  return {
+    deflate: (bytes) => zlib.deflateRawSync(bytes),
+    inflate: (bytes, cap) => {
+      try {
+        return zlib.inflateRawSync(bytes, { maxOutputLength: cap });
+      } catch {
+        return null;
+      }
+    },
+  };
+}
+
+/** Makes every table in this process use the fast codec, when there is one. */
+export function useFastPackCodec(): void {
+  const codec = nodeZlibCodec();
+  if (codec) setPackCodec(codec);
+}
 
 export interface Table<A, V, C> {
   /** Index = seat order. All are already joined in one room, phase "lobby". */
@@ -73,6 +108,7 @@ export async function createTable<S, A extends { type: string }, V, C>(
   game: GameDefinition<S, A, V, C>,
   options: { players?: number | string[]; seed?: number } = {},
 ): Promise<Table<A, V, C>> {
+  useFastPackCodec();
   const count = options.players ?? game.minPlayers;
   const names =
     typeof count === "number" ? Array.from({ length: count }, (_, i) => `Player ${i + 1}`) : count;

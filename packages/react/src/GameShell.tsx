@@ -5,7 +5,7 @@ import { createRealtimeSession, workerPort } from "@games/realtime";
 import { Hub } from "@games/relay-core";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { parseCode } from "./code";
-import { Entry } from "./Entry";
+import { Entry, OLD_BROWSER_TEXT } from "./Entry";
 import { createLeaver, finishLeave, isLeaving } from "./leave";
 import { Room } from "./Room";
 import { createActiveMark, localMarkStorage, prepareReload } from "./room-mark";
@@ -255,8 +255,15 @@ function Active({
             "Could not finish leaving. Open the game again to try once more.",
           );
         }
-        const code = op.kind === "create" || op.kind === "local" ? undefined : op.code;
-        const message = error instanceof Error ? error.message : "Could not connect";
+        // A browser that cannot play is told so, even for a remembered room (which is otherwise
+        // forgotten quietly): the message is OLD_BROWSER_TEXT, from the client.
+        const old = (error as { code?: unknown } | null)?.code === "old-browser";
+        const code = old || op.kind === "create" || op.kind === "local" ? undefined : op.code;
+        const message = old
+          ? OLD_BROWSER_TEXT
+          : error instanceof Error
+            ? error.message
+            : "Could not connect";
         latest.current.onExit(message, code, false, isOutdatedError(error));
       }
     }, 0);

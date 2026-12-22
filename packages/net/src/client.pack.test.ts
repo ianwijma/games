@@ -1,9 +1,9 @@
 import type { ClientMessage, Json } from "@games/protocol";
-import { PACK_PREFIX } from "@games/protocol";
+import { MAX_UNPACKED_BYTES, PACK_PREFIX } from "@games/protocol";
 import { createFakeClock, Hub } from "@games/relay-core";
 import { describe, expect, it, vi } from "vitest";
 import { RoomClient, type RoomEvents } from "./client";
-import { isPacked, packBusy, packIdle } from "./pack";
+import { isPacked, pack, packBusy, packIdle, setPackCodec, unpack } from "./pack";
 import { memoryStorage } from "./storage";
 import { localTransport, type Transport, type TransportLink } from "./transport";
 
@@ -16,6 +16,16 @@ const big = (chars: number, tag = 0): Json => ({
     on: true,
   })),
 });
+
+/** Runs bytes through a platform stream (a second, independent route to the platform's own format). */
+async function through(
+  bytes: Uint8Array,
+  stream: { readable: ReadableStream<Uint8Array>; writable: WritableStream<BufferSource> },
+): Promise<Uint8Array> {
+  const source = new Blob([bytes as BlobPart]).stream();
+  const out = await new Response(source.pipeThrough(stream)).arrayBuffer();
+  return new Uint8Array(out);
+}
 
 function setup() {
   const clock = createFakeClock();
@@ -139,7 +149,9 @@ describe("RoomClient packing", () => {
     b.c.send("host", { n: 2 });
     await flush();
     expect(atGuest.map((m) => m.d)).toEqual([large, "after-1", { n: 2 }]);
-    expect(atHost.map((m) => m.d)).toEqual([large, "after-1", { n: 2 }]);
+    // A packed value comes from the host alone: from a guest it arrives as the packed string.
+    expect(isPacked(atHost[0]?.d)).toBe(true);
+    expect(atHost.slice(1).map((m) => m.d)).toEqual(["after-1", { n: 2 }]);
   });
 
   it("drops a frame over maxBytes after packing, calls onWire(_, false) and the relay never sees it", async () => {
@@ -240,11 +252,11 @@ describe("RoomClient packing", () => {
     expect(commits.map((m) => m.seq)).toEqual([1, 2, 3]);
   });
 
-  it("commit with now sends at once, raw, and drops the commits still waiting", async () => {
+  it("commit with now sends at once, raw, and drops the saves still waiting", async () => {
     const { a, flush, checkpoint } = await pair();
     const wire: boolean[] = [];
-    a.c.commit(1, big(20_000, 1), [{ to: "all", d: "x" }]); // packing
-    a.c.commit(2, big(20_000, 2), [{ to: "all", d: "y" }], undefined, undefined, {
+    a.c.commit(1, big(20_000, 1), []); // packing
+    a.c.commit(2, big(20_000, 2), [], undefined, undefined, {
       onWire: (_, sent) => wire.push(sent),
     }); // waiting
     const now = big(20_000, 9);
@@ -256,6 +268,24 @@ describe("RoomClient packing", () => {
     const seqs = (a.sent.filter((m) => m.t === "commit") as { seq: number }[]).map((m) => m.seq);
     expect(seqs).toEqual([3]);
     expect(wire).toEqual([]);
+    expect(checkpoint()?.seq).toBe(3);
+    expect(packBusy()).toBe(false);
+  });
+
+  it("commit with now keeps a waiting commit that carries out, and goes out behind it", async () => {
+    const { a, b, flush, checkpoint } = await pair();
+    const got = record(b.c, "message");
+    a.c.commit(1, big(20_000, 1), [{ to: "all", d: big(6_000, 8) }]); // a view: packing
+    a.c.commit(2, big(20_000, 2), []); // a save: dropped
+    const now = big(20_000, 9);
+    a.c.commit(3, now, [], undefined, "away", { now: true });
+    expect(a.sent.filter((m) => m.t === "commit")).toEqual([]); // not at once: it waits behind seq 1
+    await flush();
+    const commits = a.sent.filter((m) => m.t === "commit") as (ClientMessage & { t: "commit" })[];
+    expect(commits.map((m) => m.seq)).toEqual([1, 3]);
+    expect(commits[1]?.state).toEqual(now); // still raw
+    expect(commits[1]?.owner).toBe("away");
+    expect(got.map((m) => m.d)).toEqual([big(6_000, 8)]);
     expect(checkpoint()?.seq).toBe(3);
     expect(packBusy()).toBe(false);
   });
@@ -274,14 +304,161 @@ describe("RoomClient packing", () => {
     expect(packBusy()).toBe(false);
   });
 
-  it("leave goes out at once and drops what waits", async () => {
+  it("leave with an empty outbox goes out at once", async () => {
     const { a, flush } = await pair();
-    a.c.commit(1, big(20_000, 1), []);
     a.c.leave();
     expect(a.sent.at(-1)).toEqual({ t: "leave" });
     await flush();
-    expect(a.sent.filter((m) => m.t === "commit")).toEqual([]);
     expect(packBusy()).toBe(false);
+  });
+
+  it("leave closes at once but lets a queued commit go out first, then sends leave", async () => {
+    const { a, b, flush, checkpoint } = await pair();
+    const events = record(a.c, "closed");
+    const peers = record(b.c, "peer");
+    a.c.commit(1, big(20_000, 1), [{ to: "all", d: "x" }]);
+    a.c.leave();
+    expect(a.c.status).toBe("closed"); // the caller sees it closed now
+    expect(events).toEqual([{ reason: "local" }]);
+    expect(a.sent.some((m) => m.t === "leave")).toBe(false);
+    await flush();
+    const kinds = a.sent.map((m) => m.t).filter((t) => t === "commit" || t === "leave");
+    expect(kinds).toEqual(["commit", "leave"]);
+    expect(checkpoint()?.seq).toBe(1);
+    expect(peers.some((p) => p.ev === "leave")).toBe(true);
+    expect(packBusy()).toBe(false);
+  });
+
+  it("leave goes out after 1000 ms even when the codec never answers", async () => {
+    const { a, clock } = await pair();
+    let release: (bytes: Uint8Array) => void = () => undefined;
+    setPackCodec({
+      deflate: () => new Promise<Uint8Array>((resolve) => (release = resolve)),
+      inflate: () => null,
+    });
+    try {
+      a.c.commit(1, big(20_000, 1), []);
+      a.c.leave();
+      await Promise.resolve();
+      clock.advance(999);
+      expect(a.sent.some((m) => m.t === "leave")).toBe(false);
+      clock.advance(1);
+      expect(a.sent.at(-1)).toEqual({ t: "leave" });
+      expect(a.sent.some((m) => m.t === "commit")).toBe(false);
+    } finally {
+      release(new Uint8Array(0)); // lets the stuck job end so later tests are not blocked
+      setPackCodec(null);
+      await packIdle();
+    }
+  });
+
+  it("a codec set with setPackCodec writes the same wire string and round-trips", async () => {
+    const value = big(20_000, 4);
+    const platform = await pack(value);
+    expect(isPacked(platform)).toBe(true);
+    const calls: string[] = [];
+    setPackCodec({
+      deflate: async (bytes) => {
+        calls.push("deflate");
+        return through(bytes, new CompressionStream("deflate-raw"));
+      },
+      inflate: async (bytes, cap) => {
+        calls.push("inflate");
+        const out = await through(bytes, new DecompressionStream("deflate-raw"));
+        return out.length > cap ? null : out;
+      },
+    });
+    try {
+      expect(await pack(value)).toBe(platform);
+      expect(await unpack(platform)).toEqual(value);
+      expect(calls).toEqual(["deflate", "inflate"]);
+    } finally {
+      setPackCodec(null);
+    }
+  });
+
+  it("a packed msg from a guest is delivered as the raw string and never inflated", async () => {
+    const { a, b, flush } = await pair();
+    const value = big(20_000, 5);
+    const packed = await pack(value);
+    expect(isPacked(packed)).toBe(true);
+    let inflates = 0;
+    setPackCodec({
+      deflate: () => new Uint8Array(0),
+      inflate: () => {
+        inflates++;
+        return null;
+      },
+    });
+    try {
+      const atHost = record(a.c, "message");
+      const atGuest = record(b.c, "message");
+      b.c.send("host", packed); // guest to host
+      a.c.send("all", "~z0:plain"); // the escape is still removed for everyone
+      await flush();
+      expect(atHost.map((m) => m.d)).toEqual([packed]);
+      expect(atGuest.map((m) => m.d)).toEqual(["~z0:plain"]); // one escape level removed
+      expect(inflates).toBe(0);
+    } finally {
+      setPackCodec(null);
+    }
+  });
+
+  it("a packed value that inflates past the cap is delivered unchanged", async () => {
+    const huge = { rows: "x".repeat(MAX_UNPACKED_BYTES + 100) };
+    const packed = await pack(huge);
+    expect(isPacked(packed)).toBe(true);
+    expect(await unpack(packed)).toBe(packed);
+  });
+
+  it("an old browser: create, join and resume are refused at once and nothing is sent", async () => {
+    const { client } = setup();
+    const platform = globalThis as unknown as Record<string, unknown>;
+    const saved = { c: platform.CompressionStream, d: platform.DecompressionStream };
+    class broken {
+      constructor(format: string) {
+        throw new TypeError(`unsupported format ${format}`);
+      }
+    }
+    platform.CompressionStream = broken;
+    platform.DecompressionStream = broken;
+    try {
+      const x = client();
+      const refused = [
+        x.c.create({ name: "Ann" }),
+        x.c.join("ABC234", { name: "Bob" }),
+        x.c.resume("ABC234"),
+      ];
+      for (const p of refused) await expect(p).rejects.toMatchObject({ code: "old-browser" });
+      expect(x.sent).toEqual([]);
+      expect(x.c.status).toBe("idle");
+    } finally {
+      platform.CompressionStream = saved.c;
+      platform.DecompressionStream = saved.d;
+    }
+  });
+
+  it("no commit onto a link the transport closed, even while an unpack is pending", async () => {
+    const { a, flush, queue } = await pair();
+    const events: string[] = [];
+    a.c.on("status", (s) => events.push(s));
+    // The host sends itself a packed message: its own inbox is busy unpacking when the link closes.
+    a.c.send(a.c.me as string, big(30_000, 1), "reliable", { pack: true });
+    await packIdle();
+    while (queue.length) queue.shift()?.();
+    expect(packBusy()).toBe(true);
+    a.transport.kill();
+    while (queue.length) queue.shift()?.();
+    expect(events).toEqual([]); // the close event waits behind the unpack
+    expect(a.c.status).toBe("connected");
+    expect(a.c.isHost).toBe(true);
+    const before = a.sent.length;
+    expect(a.c.commit(1, big(20_000, 2), [])).toBe(false);
+    expect(a.c.commit(2, { n: 1 }, [])).toBe(false);
+    expect(a.c.send("all", "late")).toBe(false);
+    expect(a.sent.length).toBe(before);
+    await flush();
+    expect(events[0]).toBe("reconnecting");
   });
 
   it("a frame that cannot be packed is dropped alone: the next one still goes and packIdle resolves", async () => {

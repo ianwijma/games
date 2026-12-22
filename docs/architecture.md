@@ -459,7 +459,9 @@ before any handler sees the frame, in arrival order, so `initHost` and the
 game code still get plain values. The relay stores and forwards the strings
 unchanged. Size limits (`MAX_SAVE_BYTES`, `MAX_FULL_GAME_BYTES`) count the
 bytes as sent. The codec is the platform `CompressionStream`, so the oldest
-browsers are Safari 16.4, Chrome 103 and Firefox 113. A v1 client cannot read
+browsers are Safari 16.4, Chrome 103 and Firefox 113; an older one is told
+it is too old before it connects. Only values from the host are unpacked, up
+to 1 MiB. A v1 client cannot read
 packed state, hence the bump: deploy the relay before the site.
 
 ## Decisions and their reasons
