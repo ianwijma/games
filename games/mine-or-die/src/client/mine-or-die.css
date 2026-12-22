@@ -766,6 +766,17 @@ html.mod-noscroll body {
   cursor: default;
 }
 
+/* The empty queue's button is 32 px high: the touch area grows to 44 px, the look stays. */
+.mod-cancel {
+  position: relative;
+}
+
+.mod-cancel::after {
+  content: "";
+  position: absolute;
+  inset: -8px 0; /* from the padding edge: 2 px border and 6 px more */
+}
+
 /*
  * Nothing queued: one short line, the caption left and the (off) cancel button right. `:where`
  * keeps the descendants at the weight of the rules above, so they only win by coming later.
