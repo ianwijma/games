@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import type { Ctx } from "../art/draw";
 import { POSE_COUNT, POSE_IDLE, swingPose, walkPose } from "../art/figure";
 import { drawWorkTile } from "../art/things";
+import { drawLabelStack } from "./marks";
 import {
   knownTarget,
   type Motion,
@@ -187,4 +188,39 @@ describe("the tile being worked", () => {
     expect(workTile(5.5, 5.5, 0, (x, y) => x === 6 && y === 6, out)).toBe(true);
     expect(workTile(5.5, 5.5, 1, (x, y) => x === 6 && y === 6, out)).toBe(false);
   });
+});
+
+describe("the label stack's box", () => {
+  /** A context that measures 7 px a letter and remembers each pill it was asked to draw. */
+  function drawn(labels: string[], zoom: number) {
+    const pills: { x: number; y: number; w: number; h: number }[] = [];
+    const c = {
+      measureText: (t: string) => ({ width: t.length * 7 * zoom }),
+      beginPath: () => undefined,
+      fill: () => undefined,
+      stroke: () => undefined,
+      fillText: () => undefined,
+      roundRect: (x: number, y: number, w: number, h: number) => pills.push({ x, y, w, h }),
+    } as unknown as CanvasRenderingContext2D;
+    const view = { x: 3, y: 4, zoom, w: 800, h: 600 };
+    const box = drawLabelStack(c, view, { x: 5.5, y: 6.5, lift: 40, labels });
+    return { box, pills };
+  }
+
+  const cases: [string, string[]][] = [
+    ["one line", ["Full"]],
+    ["two lines", ["Too much coal", "Full"]],
+  ];
+  for (const zoom of [1, 2.5]) {
+    for (const [name, labels] of cases) {
+      it(`is the pills plus their rim: ${name}, zoom ${zoom}`, () => {
+        const { box, pills } = drawn(labels, zoom);
+        expect(pills).toHaveLength(labels.length);
+        expect(box.left).toBeCloseTo(Math.min(...pills.map((p) => p.x)) - 1);
+        expect(box.right).toBeCloseTo(Math.max(...pills.map((p) => p.x + p.w)) + 1);
+        expect(box.top).toBeCloseTo(Math.min(...pills.map((p) => p.y)) - 1);
+        expect(box.bottom).toBeCloseTo(Math.max(...pills.map((p) => p.y + p.h)) + 1);
+      });
+    }
+  }
 });

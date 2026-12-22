@@ -42,7 +42,7 @@ import { CACHE_ZOOM, CHUNK, createChunkCache } from "./chunkcache";
 import { createChunkFrame, type TileBox } from "./chunkframe";
 import { cullOf, newCull, rowSpan, type Span } from "./cull";
 import { HALF_H, HALF_W, toScreen, toTile, type View } from "./geometry";
-import { drawArmArrow, drawCaret, drawLabelStack, type LabelStack } from "./marks";
+import { drawArmArrow, drawCaret, drawLabelStack, type LabelStack, type ScreenBox } from "./marks";
 import { perfStats } from "./perfstats";
 import type { Pickable, PickKind } from "./pick";
 import { beltFrom, buildingsIn, NO_PICTURES, type Pictures, pictureKey } from "./scene";
@@ -172,7 +172,12 @@ export interface Label {
 
 export interface Frame {
   labels: Label[];
+  /** Where the building label stacks drawn on the screen are, px: name tags keep clear of them. */
+  boxes: readonly ScreenBox[];
 }
+
+/** No stack on the screen: one shared list, nothing made per frame. */
+const NO_BOXES: ScreenBox[] = [];
 
 /** Walk cycles per tile walked (one cycle is two steps). Owner, D1 play test: 0.5 looked too quick. */
 export const STRIDE_CYCLES_PER_TILE = 1 / 3;
@@ -1322,10 +1327,17 @@ export function createRenderer(
     seen.w = view.w;
     seen.h = view.h;
 
+    let boxes: ScreenBox[] = NO_BOXES;
     if (c) {
       for (const g of extras.ghosts) drawGhost(c, g, view, sprites, frame);
       for (const m of marks) drawMark(c, view, m);
-      for (const s of stacks) drawLabelStack(c, view, s);
+      for (const s of stacks) {
+        const b = drawLabelStack(c, view, s);
+        if (b.right > 0 && b.left < view.w && b.bottom > 0 && b.top < view.h) {
+          if (boxes === NO_BOXES) boxes = [];
+          boxes.push(b);
+        }
+      }
       for (const caret of extras.carets ?? []) drawCaret(c, view, caret);
       if (extras.grid) drawChunkGrid(c, world, view);
     }
@@ -1360,7 +1372,7 @@ export function createRenderer(
     perfStats.chunksPainted = cached ? cache.painted : 0;
     perfStats.chunkMB = cache.bytes / 1048576;
     perfStats.chunksKept = cache.images;
-    return { labels };
+    return { labels, boxes };
   }
 
   /** The player's outline, only where a tall thing is drawn over them. */

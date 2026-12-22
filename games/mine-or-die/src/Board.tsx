@@ -1542,7 +1542,7 @@ export function Board(props: BoardProps) {
       perfStats.players = scene.length;
       if (newest && newest.tick !== perfStats.tick) perfStats.snapshots++;
       perfStats.tick = newest ? newest.tick : 0;
-      const lifts = tagLifts(out.labels);
+      const lifts = tagLifts(out.labels, out.boxes);
       for (const l of out.labels) {
         const el = tagRefs.current[l.seat];
         if (!el) continue;
