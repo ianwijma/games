@@ -60,10 +60,11 @@ export async function exportWorld(
   store: SaveStore,
   gameId: string,
   worldId: string,
-  options: { gzip?: boolean } = {},
+  options: { gzip?: boolean; game?: AnySaveGame } = {},
 ): Promise<({ ok: true } & ExportFile) | StoreFailure> {
-  // The newest valid recovery copy on top of the full save, as `load` merges them.
-  const read = await store.readNewest(gameId, worldId);
+  // The newest valid recovery copy on top of the full save, as `load` merges them (with `game`,
+  // only a copy the game accepts, so the file always imports).
+  const read = await store.readNewest(gameId, worldId, options.game);
   if (!read.ok) return read;
   return { ok: true, ...(await exportEnvelope(read.envelope, options)) };
 }

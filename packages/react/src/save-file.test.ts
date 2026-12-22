@@ -108,6 +108,27 @@ describe("export", () => {
     expect(envelope.data.money).toBe(20);
   });
 
+  test("a copy the game refuses is not exported: the file is the full save, and it imports", async () => {
+    const { store } = setup();
+    const writer = await stored(store, "w1", { state: { money: 10 } });
+    // A copy of a valid shape whose state the game's `fromSave` refuses (a note over its limit).
+    const copy = await writer.saveRecovery(
+      toyEnvelope(writer, {
+        revision: writer.currentRevision(),
+        kind: "background",
+        state: { money: 777, note: "x".repeat(100_001) },
+      }),
+    );
+    expect(copy.status).toBe("written");
+    const file = await exportWorld(store, "toy", "w1", { game: toyGame });
+    if (!file.ok) throw new Error(file.message);
+    const envelope = JSON.parse(dec(await gunzipBytes(file.bytes, 1e6)));
+    expect(envelope.data.money).toBe(10);
+    const imported = await importWorld(store, toyGame, file.bytes);
+    if (!imported.ok) throw new Error(`the exported file does not import: ${imported.message}`);
+    expect((imported.loaded.state as { money: number }).money).toBe(10);
+  });
+
   test("a missing world has no file", async () => {
     const { store } = setup();
     expect(await exportWorld(store, "toy", "nope")).toMatchObject({ ok: false, code: "missing" });

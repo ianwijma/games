@@ -145,6 +145,7 @@ export function createWorldWiring(options: WorldWiringOptions): WorldWiring {
       writer,
       info,
       store,
+      game: saveGame,
       ...extra,
       now,
       ...(options.download && { download: options.download }),

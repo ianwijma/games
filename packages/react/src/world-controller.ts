@@ -27,7 +27,7 @@ import type {
   RealtimeCapture,
 } from "@games/realtime";
 import { type ExportFile, exportEnvelope, exportWorld } from "./save-file";
-import type { SaveStore, WorldWriter, WriteResult } from "./save-store";
+import type { AnySaveGame, SaveStore, WorldWriter, WriteResult } from "./save-store";
 
 export interface WorldInfo {
   worldId: string;
@@ -105,6 +105,8 @@ export interface WorldControllerOptions {
   info: WorldInfo;
   /** For "Export backup" when no capture is at hand: the stored row. */
   store?: SaveStore | null;
+  /** The game, so the exported row is only a recovery copy the game accepts (as `load` does). */
+  game?: AnySaveGame;
   now?: () => number;
   /** Starts the download of an export file. */
   download?: (file: ExportFile) => void;
@@ -1267,7 +1269,9 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
           return true;
         }
         if (options.store && bound.worldId !== null) {
-          const file = await exportWorld(options.store, writer.gameId, writer.worldId);
+          const file = await exportWorld(options.store, writer.gameId, writer.worldId, {
+            ...(options.game && { game: options.game }),
+          });
           if (file.ok) {
             options.download?.(file);
             return true;
