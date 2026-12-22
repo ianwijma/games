@@ -204,11 +204,13 @@ export interface SaveStore {
   ): Promise<{ ok: true; envelope: SaveEnvelope } | StoreFailure>;
   /**
    * `readEnvelope`, with the recovery copy on top when it builds on exactly the stored full save
-   * (merged the way `load` does). For export: after a crash the file holds the newest state.
+   * (merged the way `load` does). For export: after a crash the file holds the newest state. With
+   * `game`, a copy the game refuses (`loadSave`, as `load` checks it) is skipped for the full save.
    */
   readNewest(
     gameId: string,
     worldId: string,
+    game?: AnySaveGame,
   ): Promise<{ ok: true; envelope: SaveEnvelope } | StoreFailure>;
   /** Reads, unpacks and validates a world with `loadSave`. Every load goes through here. */
   load<State>(
@@ -1187,11 +1189,14 @@ export function createSaveStore(options: SaveStoreOptions = {}): SaveStore {
     get: getRow,
     readEnvelope,
 
-    async readNewest(gameId, worldId) {
+    async readNewest(gameId, worldId, game) {
       const read = await readEnvelope(gameId, worldId);
       if (!read.ok || read.envelope.ended) return read;
       const copy = await readRecovery(gameId, worldId, read.envelope.revision);
-      return copy ? { ok: true, envelope: copy } : read;
+      if (!copy) return read;
+      // The same check as `load`: a copy the game refuses is no copy, the full save goes out.
+      if (game && !loadSave(game, copy).ok) return read;
+      return { ok: true, envelope: copy };
     },
 
     async load(game, worldId, loadOptions) {

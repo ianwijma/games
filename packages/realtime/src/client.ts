@@ -182,6 +182,17 @@ export interface RealtimeCapture<State = unknown> {
    */
   stamp?: CaptureStamp | null;
   /**
+   * The run ended with this capture (the teardown capture of a closing page or a lost link of a
+   * game without `world`): it is the run's last state. Absent on every capture whose worker lives
+   * on (`capture()`, a `world` page's link-loss save, a new world's first save).
+   */
+  teardown?: true;
+  /**
+   * Ms the capture kept the simulation from ticking, as the worker measured it (2C): its own work,
+   * never the time a message waited in a queue. What the shell spaces its recovery copies by.
+   */
+  blockMs?: number;
+  /**
    * The envelope to store: `data` from the definition's `toSave`, `meta` from its `meta`,
    * `gameVersion` from the build. Throws what the hooks throw (a Failed capture).
    */
@@ -530,6 +541,13 @@ export interface RealtimeSessionOptions extends SessionOptions {
    * put on the capture as `stamp`, so the shell's writer can refuse a capture of another run.
    */
   stampCapture?(): CaptureStamp | null;
+  /**
+   * 2C: the page still holds a run that a `capture({ pause: true })` paused (its save holds: a
+   * hidden page, a save error sheet, a Leave under way). While it returns true the runtime never
+   * resumes that worker on its own (a cancelled fence, a reconnect); the page calls
+   * `resumeCapture` when its last hold ends. Absent: nothing holds it.
+   */
+  captureHeld?(): boolean;
   /** 2B, same-room recovery (d118). See `RealtimeRestore`. */
   restore?: RealtimeRestore;
   /**

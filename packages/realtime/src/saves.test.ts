@@ -186,6 +186,8 @@ describe("handle.capture", () => {
       }) as Promise<RealtimeCapture<SaveState> | null>,
     )) as RealtimeCapture<SaveState>;
     expect(cap.kind).toBe("release");
+    // What it cost the worker comes with it (nothing on a fake clock).
+    expect(cap.blockMs).toBe(0);
     await t.ticks(30);
     expect(host(t).tick).toBeGreaterThan(cap.tick + 20);
   });
@@ -300,6 +302,21 @@ describe("teardown capture", () => {
     expect(t.hostIndex()).toBe(0);
     expect(host(t).tick).toBeGreaterThan(captures[0]?.tick as number);
     expect(captures).toHaveLength(1); // nothing more for a link that came back
+  });
+
+  it("a teardown capture says so (`teardown: true`): the run ended with it", async () => {
+    const { captures, page } = withCaptures();
+    const t = await makeTable(page);
+    await t.start();
+    await t.ticks(50);
+    await t.disconnect(0);
+    await t.advance(50);
+    expect(captures[0]?.teardown).toBe(true);
+    // A capture asked by the page is no teardown.
+    await t.reconnect(0);
+    await t.ticks(10);
+    const asked = t.sessions[0]?.capture({ pause: false }) as Promise<RealtimeCapture | null>;
+    expect((await t.run(asked))?.teardown).toBeUndefined();
   });
 
   it("run binding: the stamp is read at the trigger, not when the worker answers", async () => {

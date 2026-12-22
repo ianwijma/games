@@ -78,7 +78,7 @@ export interface WorldWiringOptions {
 
 export type WorldSessionOptions = Pick<
   RealtimeSessionOptions,
-  "onCapture" | "stampCapture" | "restore" | "onRunStart" | "fromSave"
+  "onCapture" | "stampCapture" | "captureHeld" | "restore" | "onRunStart" | "fromSave"
 >;
 
 export interface WorldWiring {
@@ -145,6 +145,7 @@ export function createWorldWiring(options: WorldWiringOptions): WorldWiring {
       writer,
       info,
       store,
+      game: saveGame,
       ...extra,
       now,
       ...(options.download && { download: options.download }),
@@ -175,6 +176,11 @@ export function createWorldWiring(options: WorldWiringOptions): WorldWiring {
     try {
       loaded = await store.load(saveGame, worldId);
     } catch {
+      if (first) writer.release();
+      return loadError("unreadable");
+    }
+    // The page went during the read: no controller is adopted for it, its lock goes back.
+    if (cancelled) {
       if (first) writer.release();
       return loadError("unreadable");
     }
@@ -239,7 +245,11 @@ export function createWorldWiring(options: WorldWiringOptions): WorldWiring {
   const recover = async (worldId: string): Promise<RestoreOutcome> => {
     const lingers = awaitLingering(saveGame.id, worldId);
     if (lingers) await lingers;
+    // A page that went during a wait opens nothing: `open` claims the world and so fences the tab
+    // that plays it now.
+    if (cancelled) return loadError("unreadable");
     await awaitLateRow(worldId);
+    if (cancelled) return loadError("unreadable");
     let opened: Awaited<ReturnType<SaveStore["open"]>>;
     try {
       opened = await store.open(saveGame, worldId, { steal: true, waitMs: lockWaitMs });
@@ -308,6 +318,8 @@ export function createWorldWiring(options: WorldWiringOptions): WorldWiring {
     onCapture: (capture: RealtimeCapture) => owned?.onTeardown(capture),
     // The run binding of this moment: the runtime reads it at a capture's trigger.
     stampCapture: () => owned?.stamp() ?? null,
+    // One owner for the capture pause: the controller's holds (it resumes when the last ends).
+    captureHeld: () => owned?.holdsRun() ?? false,
     restore: { load: () => loadWorld(true), loadForStart: () => loadWorld(false) },
     onRunStart: (event: { usedSave: boolean; round: number }) => {
       if (controller) void controller.runStarted(event);

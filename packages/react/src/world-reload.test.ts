@@ -143,10 +143,19 @@ let failSaves = false;
 let dropKinds: string[] = [];
 /** The next this many full saves are lost without a trace (their capture never came). */
 let loseFull = 0;
+/**
+ * While a list, every full save that is not lost waits here until the test releases it (calls
+ * each function): the row cannot appear behind the test's back.
+ */
+let holdFull: (() => void)[] | null = null;
 /** Recovery copies that were written. */
 let recoveries: SaveEnvelope[] = [];
+/** Recovery copies that reached the device layer, written or not. */
+let copyTries = 0;
 /** Every recovery copy fails on the device while true. */
 let failCopies = false;
+/** Every recovery copy takes this long (real ms) to reach the device: a slow disk. */
+let copyDelayMs = 0;
 /** The pages of this test keep recovery copies and autosave (2C, decision 281); null: they do not. */
 let recoveryOn: RecoveryOptions | null = null;
 let held: SaveEnvelope | null = null;
@@ -187,7 +196,9 @@ function loggedStore(inner: SaveStore): SaveStore {
     nextRevision: () => writer.nextRevision(),
     currentRevision: () => writer.currentRevision(),
     async saveRecovery(envelope) {
+      copyTries++;
       if (failCopies) return { status: "failed", revision: envelope.revision, error: "crash" };
+      if (copyDelayMs > 0) await new Promise((r) => setTimeout(r, copyDelayMs));
       const result = await writer.saveRecovery(envelope);
       if (result.status === "written") recoveries.push(envelope);
       return result;
@@ -198,6 +209,8 @@ function loggedStore(inner: SaveStore): SaveStore {
         loseFull--;
         return { status: "stale", revision: envelope.revision };
       }
+      const gate = holdFull;
+      if (gate) await new Promise<void>((resolve) => gate.push(resolve));
       if (dropKinds.includes(envelope.kind)) {
         // The page died before this write: nothing reaches the device.
         return new Promise<WriteResult>(() => {});
@@ -361,8 +374,11 @@ beforeEach(() => {
   failSaves = false;
   dropKinds = [];
   loseFull = 0;
+  holdFull = null;
   recoveries = [];
+  copyTries = 0;
   failCopies = false;
+  copyDelayMs = 0;
   recoveryOn = null;
   held = null;
   marks = memoryMarks();
@@ -462,6 +478,29 @@ describe("a save that is really gone", () => {
     await idle(20);
     expect(t.hub.snapshot().rooms).toHaveLength(0);
     expect(t.sessions[1]?.getSnapshot().closed).not.toBeNull();
+  });
+
+  test("a page that goes during the wait for a late row opens nothing and fences no one", async () => {
+    await newWorld();
+    await t.ticks(20);
+    const envelope = await readEnvelope(worldGame.id, "w-first");
+    await store.delete(worldGame.id, "w-first");
+    await reload();
+    // The new page waits (up to 1 s, real time) for the old tab's last write. Meanwhile the world
+    // is played on in another tab, and this page goes (closed, or the room changed).
+    await idle(5);
+    expect(t.hostGame(), "still waiting for a late row").toBeNull();
+    const live = await store.open(saveGame, "w-first", { steal: true });
+    if (!live.ok) throw new Error(live.message);
+    const open = vi.spyOn(store, "open");
+    owner().destroy();
+    page.dispose();
+    await new Promise((r) => setTimeout(r, 1300));
+    expect(open, "the page that went opened the world").not.toHaveBeenCalled();
+    expect(live.writer.fenced).toBe(false);
+    const written = await live.writer.save({ ...envelope, revision: live.writer.nextRevision() });
+    expect(written.status).toBe("written");
+    live.writer.release();
   });
 
   test("the old tab is still writing when the new tab opens: its write is waited for, not fenced", async () => {
@@ -631,11 +670,31 @@ describe("the owner's page hides and shows again", () => {
 });
 
 describe("a plain reload loses a few seconds at most (2C, decision 281)", () => {
-  /** Plays `seconds` of fake time; after every 3 s the real clock runs a little, so a copy is taken and written. */
-  async function play(seconds: number) {
+  /**
+   * Plays `seconds` of fake time in steps of 3 s. After each step the play stands still (no fake
+   * time) until the copy of that very tick is written (`written`), or until a copy reached the
+   * device and failed (`tried`). However slow the machine, every step ends with its copy: the
+   * real clock only decides how long the wait takes, never what is checked.
+   */
+  async function play(seconds: number, copies: "written" | "tried" | null = null) {
     for (let s = 0; s < seconds; s += 3) {
       await t.ticks(90);
-      await new Promise((r) => setTimeout(r, 120));
+      if (copies === "written") {
+        const tick = host().game.ticks;
+        await vi.waitFor(
+          () => {
+            const newest = recoveries.at(-1)?.data as { head: { ticks: number } } | undefined;
+            expect(newest?.head.ticks ?? -1).toBeGreaterThanOrEqual(tick);
+          },
+          { timeout: 20_000, interval: 5 },
+        );
+      } else if (copies === "tried") {
+        const tries = copyTries;
+        await vi.waitFor(() => expect(copyTries).toBeGreaterThan(tries), {
+          timeout: 20_000,
+          interval: 5,
+        });
+      }
     }
   }
   /** The reload of a page that dies before its own last write (pagehide, teardown) reaches the device. */
@@ -649,10 +708,14 @@ describe("a plain reload loses a few seconds at most (2C, decision 281)", () => 
   test("30 s after the last full save, a reload goes back about 1 s, not 30 s", async () => {
     recoveryOn = { everyMs: 40, autosaveMs: 100_000_000 };
     await newWorld();
-    await idle(20);
+    // The first row is written as the world starts; its write is real IndexedDB work.
+    await vi.waitFor(async () => expect(await store.get(worldGame.id, "w-first")).not.toBeNull(), {
+      timeout: 20_000,
+      interval: 5,
+    });
     const first = (await store.get(worldGame.id, "w-first"))?.revision;
     expect(first, "the first row").toBe(1);
-    await play(30);
+    await play(30, "written");
     await t.ticks(30); // one more second, since the last copy
     const before = host().game.ticks;
     expect(before).toBeGreaterThan(850);
@@ -671,6 +734,28 @@ describe("a plain reload loses a few seconds at most (2C, decision 281)", () => 
     expect(host().tick).toBeGreaterThan(tick);
   });
 
+  test("a worker that is busy all the time and a slow disk: the copies keep coming, a reload loses little", async () => {
+    recoveryOn = { everyMs: 100, autosaveMs: 100_000_000 };
+    await newWorld();
+    await idle(20);
+    // Every copy: the worker answers only after 60 ms (busy with something else), the write takes
+    // another 60 ms. The old interval (50 times the elapsed time) would be 6 s after three copies.
+    copyDelayMs = 60;
+    const before = recoveries.length;
+    const until = Date.now() + 4000;
+    while (Date.now() < until) {
+      t.freezeSimulation(0);
+      await new Promise((r) => setTimeout(r, 60));
+      await t.wakeSimulation(0);
+      await t.ticks(3);
+    }
+    // One about every 120 to 200 ms (100 ms is shorter than a copy takes, so it rests in between).
+    expect(recoveries.length - before, "copies in 4 s").toBeGreaterThan(8);
+    const played = host().game.ticks;
+    await reloadThatDies();
+    expect(played - host().game.ticks).toBeLessThanOrEqual(30);
+  });
+
   test("without copies the same reload goes back to the last full save (the blocker, as it was)", async () => {
     await newWorld();
     await idle(20);
@@ -684,7 +769,7 @@ describe("a plain reload loses a few seconds at most (2C, decision 281)", () => 
     recoveryOn = { everyMs: 40, autosaveMs: 100_000_000 };
     await newWorld();
     await idle(20);
-    await play(12);
+    await play(12, "written");
     await drive(controller().saveNow({ kind: "background", pause: false }));
     const saved = (await store.get(worldGame.id, "w-first"))?.revision;
     expect(saved).toBe(2);
@@ -698,11 +783,18 @@ describe("a plain reload loses a few seconds at most (2C, decision 281)", () => 
   test("the first full saves are lost and the page hides right after Start: a row still comes, and a reload finds the world", async () => {
     recoveryOn = { everyMs: 40, autosaveMs: 100_000_000 };
     loseFull = 2; // the save of the first moment and the hide's save never reach the device
+    // Every full save after those two waits at the gate until the check below is done: the
+    // retries (a growing wait, and at once when a copy finds no row) cannot write the row early.
+    const gate: (() => void)[] = [];
+    holdFull = gate;
     await newWorld();
     controller().onHidden();
     await t.setVisible(0, false);
-    await idle(5);
+    // Both lost saves reached the device layer (in whichever order the triggers came).
+    await vi.waitFor(() => expect(loseFull).toBe(0), { timeout: 20_000, interval: 5 });
     expect(await store.get(worldGame.id, "w-first"), "no row yet").toBeNull();
+    holdFull = null;
+    for (const release of gate.splice(0)) release();
     await t.setVisible(0, true);
     controller().onVisible();
     // Tried again, with a wait that grows, until a row exists.
@@ -725,7 +817,7 @@ describe("a plain reload loses a few seconds at most (2C, decision 281)", () => 
     await idle(20);
     // Every copy fails on the device (the write is lost); full saves still work.
     failCopies = true;
-    await play(9);
+    await play(9, "tried");
     expect(controller().getState().error, "a lost copy shows no error").toBeNull();
     const before = host().game.ticks;
     await reloadThatDies();
@@ -733,4 +825,274 @@ describe("a plain reload loses a few seconds at most (2C, decision 281)", () => 
     expect(host().game.ticks).toBeLessThan(before);
     expect(host().game.ticks).toBeLessThan(20); // the first row
   });
+});
+
+// -- the holds of the owner's run, with a `world` game (its worker outlives the link) -----------
+
+describe("world game: every hold ends (the world runs with copies on, a sheet says why not, or the page left)", () => {
+  /** As GameShell's visibility listener: the controller first, then the session. */
+  async function hide() {
+    controller().onHidden();
+    await t.setVisible(0, false);
+  }
+  async function show() {
+    await t.setVisible(0, true);
+    controller().onVisible();
+  }
+  /** Steps until a recovery copy past the first `written` lands (copies are spaced by their cost). */
+  async function untilCopy(written: number) {
+    for (let i = 0; i < 600 && recoveries.length <= written; i++) await step();
+  }
+  async function expectRunning() {
+    await idle(10);
+    const c = controller();
+    expect(c.getState().error).toBeNull();
+    expect(c.getState().waiting).toBeNull();
+    expect(c.getState().fenced).toBe(false);
+    const tick = host().tick;
+    const written = recoveries.length;
+    await idle(30);
+    expect(host().tick, "the world runs").toBeGreaterThan(tick);
+    await untilCopy(written);
+    expect(recoveries.length, "the recovery copies are on").toBeGreaterThan(written);
+  }
+  async function playing() {
+    recoveryOn = { everyMs: 20 };
+    await newWorld();
+    await idle(20);
+  }
+  const finalize = (phase: "leave" | "finish" | "move", proceed: () => Promise<void>) =>
+    controller().finalize(
+      phase === "move"
+        ? {
+            phase,
+            kind: "release",
+            stopOnFenced: true,
+            canDiscard: false,
+            onProceedError: "cancel",
+            proceed,
+          }
+        : {
+            phase,
+            kind: "leave",
+            canDiscard: true,
+            onProceedError: phase === "leave" ? "release" : "cancel",
+            proceed,
+          },
+    );
+
+  // The four real-session hold cases of world-lifecycle.test.ts, again with a `world` game.
+
+  test("Retry after a failed background save: the world goes on at once, no hide and show needed", async () => {
+    await playing();
+    failSaves = true;
+    await hide();
+    await idle(30);
+    await show();
+    await idle(20);
+    expect(controller().getState().error, "the save error sheet").not.toBeNull();
+    const tick = host().tick;
+    await idle(20);
+    expect(host().tick, "the sheet holds the run").toBe(tick);
+    failSaves = false;
+    await drive(controller().retry());
+    await expectRunning();
+  });
+
+  test("Back to lobby that fails while the background save held the run: it runs, copies come back", async () => {
+    await playing();
+    await hide();
+    const finishing = finalize("finish", async () => {
+      throw new Error("the room refused");
+    }).catch(() => "failed");
+    await show();
+    expect(await drive(finishing)).toBe("failed");
+    await expectRunning();
+  });
+
+  test("the move whose final capture times out stops on its sheet; Stay here: it runs, copies on", async () => {
+    await playing();
+    await hide();
+    await idle(5);
+    t.freezeSimulation(0);
+    let handoff = false;
+    const moving = finalize("move", async () => {
+      handoff = true;
+    });
+    await show();
+    await idle(150);
+    expect(controller().getState().error?.phase, "a sheet says why not").toBe("move");
+    expect(handoff).toBe(false);
+    controller().cancelFinalize();
+    expect(await drive(moving)).toBe("stopped");
+    await t.wakeSimulation(0);
+    await expectRunning();
+  });
+
+  test("hide, link drop and back, show: it runs, copies on", async () => {
+    await playing();
+    await hide();
+    await idle(5);
+    await t.disconnect(0);
+    await idle(5);
+    await t.reconnect(0);
+    await idle(20);
+    await show();
+    await expectRunning();
+  });
+
+  // Review items.
+
+  test("Leave while the worker does not answer, after the world's first save: the sheet, never a silent leave", async () => {
+    await playing();
+    expect(writes.length, "the first save came in through onCapture").toBeGreaterThan(0);
+    t.freezeSimulation(0);
+    let left = false;
+    const leaving = finalizeLeave(controller(), async () => {
+      left = true;
+    });
+    await idle(150);
+    expect(left, "no leave without the save").toBe(false);
+    expect(controller().getState().error?.phase).toBe("leave");
+    await t.wakeSimulation(0);
+    await drive(controller().retry());
+    expect(await drive(leaving)).toBe("done");
+    expect(left).toBe(true);
+  });
+
+  test("the move's write fails, the link drops, Stay here, the link comes back: the world runs", async () => {
+    await playing();
+    failSaves = true;
+    const moving = finalize("move", async () => {});
+    await until(() => controller().getState().error !== null, 10);
+    await t.disconnect(0);
+    await idle(5);
+    controller().cancelFinalize();
+    failSaves = false;
+    expect(await drive(moving)).toBe("stopped");
+    await idle(5);
+    await t.reconnect(0);
+    await idle(30);
+    // The failed write's sheet is gone with the move; a later save clears any other.
+    await expectRunning();
+  });
+
+  test("the hide's own save finds another tab took the world: stopped here, the bar says so", async () => {
+    await playing();
+    const other = await store.open(saveGame, "w-first", { steal: true });
+    if (!other.ok) throw new Error(other.message);
+    await hide();
+    await idle(30);
+    await show();
+    await idle(30);
+    const c = controller();
+    expect(c.getState().fenced).toBe(true);
+    expect(c.getState().error).toBeNull();
+    const tick = host().tick;
+    await idle(60);
+    expect(host().tick, "this tab does not run the world").toBe(tick);
+    expect(c.holdsRun()).toBe(true);
+    expect(c.hosting?.(), "still the host: the bar says leaving closes the room").toBe(true);
+    other.writer.release();
+  });
+
+  test("the takeover is found while the worker does not answer: the world stays stopped once it does", async () => {
+    await playing();
+    failSaves = true;
+    await drive(controller().saveDayEnd()); // fails: the sheet, its capture kept for Retry
+    expect(controller().getState().error).not.toBeNull();
+    const other = await store.open(saveGame, "w-first", { steal: true });
+    if (!other.ok) throw new Error(other.message);
+    failSaves = false;
+    t.freezeSimulation(0); // the stopping capture will time out
+    await drive(controller().retry()); // Retry finds the takeover
+    expect(controller().getState().fenced).toBe(true);
+    await idle(150); // past the capture's 1 s
+    await t.wakeSimulation(0);
+    await idle(20);
+    const tick = host().tick;
+    await idle(60);
+    expect(host().tick, "the bar says stopped, and it is").toBe(tick);
+    other.writer.release();
+  });
+
+  test("another tab takes the world while it plays: it stops here too", async () => {
+    await playing();
+    const other = await store.open(saveGame, "w-first", { steal: true });
+    if (!other.ok) throw new Error(other.message);
+    await drive(controller().saveDayEnd());
+    await idle(30);
+    expect(controller().getState().fenced).toBe(true);
+    const tick = host().tick;
+    await idle(60);
+    expect(host().tick, "this tab does not run the world").toBe(tick);
+    other.writer.release();
+  });
+
+  // The hold table, on the real session with a `world` game.
+
+  type Kind = "background" | "leave" | "finish" | "move";
+  type Way = "success" | "fail+retry" | "cancel" | "link drop" | "hide/show" | "proceed fails";
+  const expected = (kind: Kind, way: Way) => {
+    if (kind === "background") return "running";
+    if (way === "cancel") return "running";
+    if (way === "proceed fails") return kind === "leave" ? "left" : "running";
+    return "left";
+  };
+  for (const kind of ["background", "leave", "finish", "move"] as Kind[]) {
+    for (const way of [
+      "success",
+      "fail+retry",
+      "cancel",
+      "link drop",
+      "hide/show",
+      "proceed fails",
+    ] as Way[]) {
+      test(`table: ${kind} × ${way}`, async () => {
+        await playing();
+        const c = controller();
+        if (way === "fail+retry") failSaves = true;
+        let proceeded = false;
+        let finalizing: Promise<unknown> | null = null;
+        if (kind === "background") await hide();
+        else {
+          finalizing = finalize(kind, async () => {
+            if (way === "proceed fails") {
+              if (kind === "leave") proceeded = true; // the page's own leave error
+              throw new Error("no link");
+            }
+            proceeded = true;
+          }).catch(() => null);
+        }
+        if (way === "fail+retry") {
+          await until(() => c.getState().error !== null, 10);
+          if (kind === "background") await show();
+          failSaves = false;
+          await drive(c.retry());
+        } else if (way === "cancel") {
+          c.cancelFinalize(); // Stay here at once, while the worker answers the capture
+        } else if (way === "link drop") {
+          await t.disconnect(0);
+          await idle(5);
+          await t.reconnect(0);
+          await idle(20);
+        } else if (way === "hide/show") {
+          c.onHidden();
+          await idle(10);
+          c.onVisible();
+        }
+        if (finalizing) await drive(finalizing);
+        if (kind === "background") await show();
+        await idle(10);
+        let end: string;
+        if (proceeded) end = "left";
+        else if (c.getState().error !== null || c.getState().fenced) end = "sheet";
+        else {
+          await expectRunning();
+          end = "running";
+        }
+        expect(end).toBe(expected(kind, way));
+      });
+    }
+  }
 });
