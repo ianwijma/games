@@ -16,11 +16,16 @@ import {
   trimRejects,
 } from "@games/game";
 import {
+  isPacked,
   localTransport,
   memoryStorage,
+  packBusy,
+  packIdle,
   type TokenStorage,
   type Transport,
   type TransportLink,
+  trackPack,
+  unpack,
 } from "@games/net";
 import type { ClientMessage, Json, ServerMessage } from "@games/protocol";
 import {
@@ -447,11 +452,37 @@ export async function createRealtimeTable<
 
   // -- time ---------------------------------------------------------------------------------
 
-  const settle = async () => {
+  const ticks5 = async () => {
     for (let round = 0; round < 5; round++) {
       clock.advance(0);
       await Promise.resolve();
       await Promise.resolve();
+    }
+  };
+  /**
+   * The relay's checkpoint state, unpacked. A save is a packed string at the relay, and inflating
+   * is async, so `settle` keeps this current and `savedGame` (sync) reads it.
+   */
+  let saved: { packed: Json; state: Json } | null = null;
+  const refreshSaved = async () => {
+    const state = relay.hub.snapshot().rooms[0]?.checkpoint?.state;
+    if (state === undefined || !isPacked(state)) {
+      saved = null;
+      return;
+    }
+    if (saved?.packed === state) return;
+    saved = { packed: state, state: await trackPack(unpack(state)) };
+  };
+  /** Also waits out pack and unpack work (real, async); the fake clock does not move meanwhile. */
+  const settle = async () => {
+    for (;;) {
+      await ticks5();
+      await packIdle();
+      if (packBusy()) continue;
+      await ticks5();
+      if (packBusy()) continue;
+      await refreshSaved();
+      return;
     }
   };
 
@@ -606,8 +637,10 @@ export async function createRealtimeTable<
       return current ? (jsonCopy(current) as RoundState<State>) : null;
     },
     savedGame() {
-      const state = relay.hub.snapshot().rooms[0]?.checkpoint?.state as
+      const stored = relay.hub.snapshot().rooms[0]?.checkpoint?.state;
+      const state = (isPacked(stored) ? (saved?.packed === stored ? saved.state : null) : stored) as
         | { game?: RoundState<State> | null }
+        | null
         | undefined;
       return state?.game ? jsonCopy(state.game) : null;
     },

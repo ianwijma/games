@@ -1,6 +1,8 @@
 import {
   localTransport,
   memoryStorage,
+  packBusy,
+  packIdle,
   type TokenStorage,
   type Transport,
   type TransportLink,
@@ -82,13 +84,23 @@ export async function createTable<S, A extends { type: string }, V, C>(
   relay.base = localTransport(relay.hub, { defer });
   let down = false;
 
-  const settle = async () => {
+  const drain = async () => {
     for (let idle = 0; idle < 3; ) {
       if (queue.length > 0) {
         idle = 0;
         while (queue.length > 0) queue.shift()?.();
       } else idle++;
       await Promise.resolve();
+    }
+  };
+  /** Delivers until the queue is empty and no pack or unpack work (real, async) is in flight. */
+  const settle = async () => {
+    for (;;) {
+      await drain();
+      await packIdle();
+      if (queue.length > 0 || packBusy()) continue;
+      await drain();
+      if (queue.length === 0 && !packBusy()) return;
     }
   };
 
@@ -204,6 +216,8 @@ export async function createTable<S, A extends { type: string }, V, C>(
       const next = queue.shift();
       if (!next) return false;
       next();
+      for (let i = 0; i < 3; i++) await Promise.resolve();
+      await packIdle();
       for (let i = 0; i < 3; i++) await Promise.resolve();
       return true;
     },

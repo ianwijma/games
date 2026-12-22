@@ -21,8 +21,62 @@ import type {
 } from "@games/protocol";
 import { normalizeCode, PROTOCOL_VERSION } from "@games/protocol";
 import { type Clock, systemClock } from "@games/relay-core";
+import { holdPack, startPackFrame, startUnpackMessage, wireBytes } from "./pack";
 import { memoryStorage, type TokenStorage } from "./storage";
 import type { Transport, TransportLink } from "./transport";
+
+/** What a sender can ask of one frame. */
+export interface SendOptions {
+  /** `send` only: pack `d` (a `commit` always packs its state and `out`). */
+  pack?: boolean;
+  /** Drop the frame, after packing, when its UTF-8 JSON is longer than this many bytes. */
+  maxBytes?: number;
+  /**
+   * Called once, never inside the call that queued the frame: `sent` true when the frame went to
+   * the relay, false when it was dropped for `maxBytes`. Not called when the link ended first, or
+   * a newer commit replaced this one while it waited. `bytes` is the frame's wire size.
+   */
+  onWire?: (bytes: number, sent: boolean) => void;
+}
+
+export interface CommitOptions extends SendOptions {
+  /**
+   * Send at once and raw (not packed), and drop every commit still waiting to go out (their seqs
+   * are older than this one). For a page that may freeze right after.
+   */
+  now?: boolean;
+}
+
+interface OutEntry {
+  frame: ClientMessage;
+  pack: boolean;
+  opts: SendOptions | undefined;
+  /** Set when packing has started. A waiting commit that has not started can be replaced. */
+  work: ClientMessage | Promise<ClientMessage> | null;
+  /** A commit with no `out`: a newer one of the same kind replaces it while it waits. */
+  replaceable: boolean;
+  release: () => void;
+}
+
+/** The frames waiting to go out on one link. */
+interface Outbox {
+  entries: OutEntry[];
+  running: boolean;
+  dead: boolean;
+}
+
+interface InItem {
+  /** Null: the link closed. */
+  message: ServerMessage | Promise<ServerMessage> | null;
+  release: () => void;
+}
+
+/** The frames received on one link, handled strictly in order. */
+interface Inbox {
+  items: InItem[];
+  running: boolean;
+  dead: boolean;
+}
 
 /** A refusal or failure from the relay. `closed`: the connection ended first. `no-seat`: nothing stored to resume. */
 export class RelayError extends Error {
@@ -146,6 +200,8 @@ export class RoomClient {
   private handshakeTimer: unknown;
   private reconnectTimer: unknown;
   private attempts = 0;
+  private outbox: Outbox = { entries: [], running: false, dead: false };
+  private inbox: Inbox = { items: [], running: false, dead: true };
 
   constructor(options: RoomClientOptions) {
     this.options = options;
@@ -206,14 +262,18 @@ export class RoomClient {
     return this.storage.get(this.key(normalizeCode(code) ?? code)) !== null;
   }
 
-  /** Returns false (message dropped) unless connected. */
-  send(to: Recipient, d: Json, ch?: Channel): boolean {
-    return this.transmit({ t: "send", to, d, ...(ch && { ch }) });
+  /**
+   * Returns false (message dropped) unless connected; true means queued. A big `d` is packed first
+   * when `opts.pack` is set, and frames go out in the order they were queued.
+   */
+  send(to: Recipient, d: Json, ch?: Channel, opts?: SendOptions): boolean {
+    return this.transmit({ t: "send", to, d, ...(ch && { ch }) }, opts);
   }
 
   /**
    * Host only. Stores `state` as the checkpoint and delivers `out`, atomically. `owner` (fixed-owner
    * rooms; the relay ignores it elsewhere): `"away"` starts the owner's wait, `"ready"` ends it.
+   * A big `state` or `out[].d` is packed first (see `CommitOptions` for `now`).
    */
   commit(
     seq: number,
@@ -221,16 +281,20 @@ export class RoomClient {
     out: Outgoing[],
     realtimePhase?: RealtimePhase,
     owner?: OwnerMark,
+    opts?: CommitOptions,
   ): boolean {
-    return this.hostOnly((epoch) => ({
-      t: "commit",
-      epoch,
-      seq,
-      state,
-      out,
-      ...(realtimePhase !== undefined && { realtimePhase }),
-      ...(owner !== undefined && { owner }),
-    }));
+    return this.hostOnly(
+      (epoch) => ({
+        t: "commit",
+        epoch,
+        seq,
+        state,
+        out,
+        ...(realtimePhase !== undefined && { realtimePhase }),
+        ...(owner !== undefined && { owner }),
+      }),
+      opts,
+    );
   }
 
   /** Host only. Wake the current host at relay-clock time `at`; null cancels. */
@@ -316,7 +380,7 @@ export class RoomClient {
         () => settle(new RelayError("closed", "the relay did not answer")),
         timeoutMs,
       );
-      this.link?.send({ t: "leave" });
+      this.transmit({ t: "leave" });
     });
   }
 
@@ -370,11 +434,14 @@ export class RoomClient {
       this.abandonLink();
       this.linkLost("handshake timed out");
     }, HANDSHAKE_TIMEOUT_MS);
+    this.dropInbox();
+    const inbox: Inbox = { items: [], running: false, dead: false };
+    this.inbox = inbox;
     try {
       this.link = this.transport.open({
         onOpen: () => live() && this.link?.send(first),
-        onMessage: (message) => live() && this.handle(message),
-        onClose: () => live() && this.linkLost("connection closed before welcome"),
+        onMessage: (message) => live() && this.receive(inbox, message),
+        onClose: () => live() && this.receive(inbox, null),
       });
     } catch {
       this.abandonLink();
@@ -389,6 +456,8 @@ export class RoomClient {
   private abandonLink() {
     this.generation++;
     this.stopTimers();
+    this.dropOutbox();
+    this.dropInbox();
     const link = this.link;
     this.link = null;
     link?.close();
@@ -416,6 +485,8 @@ export class RoomClient {
   private linkLost(message: string) {
     this.link = null;
     this.stopTimers();
+    this.dropOutbox();
+    this.dropInbox();
     if (this.pending) {
       this.pending.reject(new RelayError("closed", message));
       this.pending = null;
@@ -642,15 +713,144 @@ export class RoomClient {
     if (this.code !== null) this.storage.remove(this.key(this.code));
   }
 
-  private transmit(message: ClientMessage): boolean {
+  /** Queues the frame behind any that wait. Returns false (dropped) unless connected. */
+  private transmit(message: ClientMessage, opts?: CommitOptions): boolean {
     if (this.status !== "connected" || !this.link) return false;
-    this.link.send(message);
+    if (message.t === "commit" && opts?.now) {
+      this.sendNow(message, opts);
+      return true;
+    }
+    const box = this.outbox;
+    const waiting = box.entries.length > 0;
+    const entry: OutEntry = {
+      frame: message,
+      pack: opts?.pack === true,
+      opts,
+      work: null,
+      replaceable: message.t === "commit" && message.out.length === 0,
+      release: () => undefined,
+    };
+    if (!waiting) {
+      const work = startPackFrame(message, entry.pack);
+      // Nothing to wait for and nothing in front: out it goes, in this very call.
+      if (!(work instanceof Promise)) {
+        this.deliver(this.link, work, opts);
+        return true;
+      }
+      entry.work = work;
+    }
+    this.queue(box, entry);
     return true;
   }
 
-  private hostOnly(build: (epoch: number) => ClientMessage): boolean {
+  /** Adds an entry to the outbox, or lets a waiting save be replaced by this newer one. */
+  private queue(box: Outbox, entry: OutEntry) {
+    const last = box.entries[box.entries.length - 1];
+    if (last && entry.replaceable && last.replaceable && last.work === null) {
+      const before = last.frame as Extract<ClientMessage, { t: "commit" }>;
+      const now = entry.frame as Extract<ClientMessage, { t: "commit" }>;
+      entry.frame = {
+        ...now,
+        ...(now.realtimePhase === undefined &&
+          before.realtimePhase !== undefined && { realtimePhase: before.realtimePhase }),
+        ...(now.owner === undefined && before.owner !== undefined && { owner: before.owner }),
+      };
+      last.release();
+      box.entries[box.entries.length - 1] = entry;
+    } else {
+      box.entries.push(entry);
+    }
+    entry.release = holdPack();
+    if (!box.running) void this.drainOutbox(box);
+  }
+
+  private async drainOutbox(box: Outbox) {
+    box.running = true;
+    while (!box.dead && box.entries.length > 0) {
+      const entry = box.entries[0] as OutEntry;
+      entry.work ??= startPackFrame(entry.frame, entry.pack);
+      const frame = await entry.work;
+      if (box.dead) return;
+      // Dropped (by a `now` commit) or replaced while it was packing: look again.
+      if (box.entries[0] !== entry) continue;
+      box.entries.shift();
+      if (this.link && this.status === "connected") this.deliver(this.link, frame, entry.opts);
+      entry.release();
+    }
+    box.running = false;
+  }
+
+  /** The frame goes to the relay unless it is over `maxBytes`. Reports to `onWire` later, never inside the caller. */
+  private deliver(link: TransportLink, frame: ClientMessage, opts?: SendOptions) {
+    const bytes = opts?.maxBytes !== undefined || opts?.onWire ? wireBytes(frame) : 0;
+    const sent = opts?.maxBytes === undefined || bytes <= opts.maxBytes;
+    if (sent) link.send(frame);
+    const onWire = opts?.onWire;
+    if (onWire) queueMicrotask(() => onWire(bytes, sent));
+  }
+
+  /** A `now` commit: out at once, raw, after everything older that still waits is dropped. */
+  private sendNow(message: ClientMessage, opts: CommitOptions) {
+    const box = this.outbox;
+    const dropped = box.entries.filter((e) => e.frame.t === "commit");
+    box.entries = box.entries.filter((e) => e.frame.t !== "commit");
+    for (const entry of dropped) entry.release();
+    if (this.link) this.deliver(this.link, message, opts);
+  }
+
+  private dropOutbox() {
+    const box = this.outbox;
+    if (box.dead) return;
+    box.dead = true;
+    for (const entry of box.entries) entry.release();
+    box.entries = [];
+    this.outbox = { entries: [], running: false, dead: false };
+  }
+
+  // -- inbox ---------------------------------------------------------------
+
+  /** `null`: the link closed. Handled at once when nothing waits in front of it. */
+  private receive(inbox: Inbox, message: ServerMessage | null) {
+    // A pong only measures time: it must not wait behind an unpack.
+    if (message?.t === "pong") return this.handle(message);
+    const work = message === null ? null : startUnpackMessage(message);
+    if (inbox.items.length === 0 && !inbox.running && !(work instanceof Promise)) {
+      if (work === null) this.linkLost("connection closed before welcome");
+      else this.handle(work);
+      return;
+    }
+    inbox.items.push({ message: work, release: holdPack() });
+    if (!inbox.running) void this.drainInbox(inbox);
+  }
+
+  private async drainInbox(inbox: Inbox) {
+    inbox.running = true;
+    while (!inbox.dead && inbox.items.length > 0) {
+      const item = inbox.items[0] as InItem;
+      const message = await item.message;
+      if (inbox.dead) return;
+      inbox.items.shift();
+      try {
+        if (message === null) this.linkLost("connection closed before welcome");
+        else this.handle(message);
+      } finally {
+        item.release();
+      }
+    }
+    inbox.running = false;
+  }
+
+  private dropInbox() {
+    const inbox = this.inbox;
+    if (inbox.dead) return;
+    inbox.dead = true;
+    for (const item of inbox.items) item.release();
+    inbox.items = [];
+  }
+
+  private hostOnly(build: (epoch: number) => ClientMessage, opts?: CommitOptions): boolean {
     if (!this.isHost) return false;
-    return this.transmit(build(this.epoch));
+    return this.transmit(build(this.epoch), opts);
   }
 
   private setStatus(status: RoomStatus) {
