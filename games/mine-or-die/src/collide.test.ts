@@ -165,23 +165,23 @@ describe("prediction among players", () => {
   it("a lone walker predicts exactly what the host does", () => {
     const { rig, c, y } = open(1);
     rig.place(0, c - 6, y);
-    const snap = snapshotOf(rig.state);
+    const snap = snapshotOf(rig.head);
     const list: Controls[] = Array.from({ length: 80 }, (_, i) => ({
       x: i < 40 ? 1 : -0.5,
       y: 0.25,
     }));
     for (const controls of list) rig.step([controls]);
-    expect(predictFrom(snap, 0, list, rig.state)).toEqual({ x: at(rig, 0).x, y: at(rig, 0).y });
+    expect(predictFrom(snap, 0, list, rig.head)).toEqual({ x: at(rig, 0).x, y: at(rig, 0).y });
   });
 
   it("treats the others as static bodies and stops at them", () => {
     const { rig, c, y } = open();
     rig.place(0, c - 6, y);
     rig.place(1, c - 4, y);
-    const snap = snapshotOf(rig.state);
+    const snap = snapshotOf(rig.head);
     const other = at(rig, 1);
     const list: Controls[] = Array.from({ length: 100 }, () => east);
-    const predicted = must(predictFrom(snap, 0, list, rig.state));
+    const predicted = must(predictFrom(snap, 0, list, rig.head));
     expect(predicted.x).toBeLessThan(other.x);
     expect(Math.hypot(predicted.x - other.x, predicted.y - other.y)).toBeGreaterThanOrEqual(
       TOUCH - SLACK,
@@ -192,10 +192,10 @@ describe("prediction among players", () => {
     const { rig, c, y } = open();
     rig.place(0, c - 6, y);
     rig.place(1, c - 6 + TOUCH, y);
-    const snap = snapshotOf(rig.state);
+    const snap = snapshotOf(rig.head);
     const pose = { x: at(rig, 0).x, y: at(rig, 0).y };
     const idle: Controls[] = Array.from({ length: 30 }, () => ({ x: 0, y: 0 }));
-    expect(predictFrom(snap, 0, idle, rig.state)).toEqual(pose);
+    expect(predictFrom(snap, 0, idle, rig.head)).toEqual(pose);
     const body = [{ x: pose.x + TOUCH, y: pose.y }];
     const next = moveStep(rig.state, { ...pose, face: 0 }, { x: 0, y: 0 }, body, -1);
     expect(next).toEqual({ ...pose, face: 0 });

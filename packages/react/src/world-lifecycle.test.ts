@@ -161,6 +161,8 @@ function loggedStore(inner: SaveStore): SaveStore {
         return writer.lockLost;
       },
       nextRevision: () => writer.nextRevision(),
+      currentRevision: () => writer.currentRevision(),
+      saveRecovery: (envelope) => writer.saveRecovery(envelope),
       save: (envelope, o) => log(envelope, writer.save(envelope, o)),
       retry: () => {
         const failed = writer.failedCapture();
@@ -233,6 +235,8 @@ function makePage(): Partial<RealtimeSessionOptions> {
       events.push("controller");
       followKey(controller);
     },
+    // A live second tab never lets go of the lock: the recovery steals it after this wait.
+    lockWaitMs: 30,
   });
   page = wiring;
   nextOp = null;

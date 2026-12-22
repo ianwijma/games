@@ -803,6 +803,20 @@ these use the load test (a fixed load) or the ramp (add rooms until it fails).
 When running the load test over the internet, the `MAX_CONN_PER_IP` cap applies
 to the machine running it. Raise the cap for the test and put it back after.
 
+The two real-time games have their own load tests, which play the real game
+through the real relay with 20 players:
+
+- `npm run loadtest:boxed-in -w @games/relay`: Boxed In, the host a headless
+  browser (results in `docs/limitations.md`, "Boxed In: measured").
+- `npm run loadtest:mine-or-die -w @games/relay`: Mine or Die (2C), a 2,048 tile
+  world with a factory of 6,000 or more belts, four runs (10 desktop and 9 phone
+  views, then all at radius 4; short names, then the worst legal roster with chat
+  and actions), then a 21st client that must be refused. It exits 0 only when
+  owner upload is under 2 Mbit/s, no commit is over 64 KB, every guest gets 15
+  snapshots a second, the relay refuses nothing for rate and the 21st is refused.
+  `--runs mixed-short --window-s 20` makes a short check; results in
+  `docs/limitations.md`, "Mine or Die: 20 players, measured (2C)".
+
 ### Watching it in production
 
 `GET /healthz` returns the number of rooms, seats and live connections, the

@@ -16,6 +16,8 @@ by decision 79.
 
 ## Verdict
 
+Built in slice 2C (2026-12-22): the world is host-only, guests get their area streamed (`docs/realtime-contract.md`, `specs/2c-stream-scale.md`); the 20-player load test is in `docs/limitations.md`.
+
 Owner leads on `@games/realtime` (decision 67). No protocol change is expected. Relay-core and real-time contract changes are allowed when backward compatible and tested (decision 113).
 
 - The owner's device runs players and factory in the existing worker. It is the

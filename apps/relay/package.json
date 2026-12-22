@@ -13,6 +13,7 @@
     "test": "vitest run --passWithNoTests",
     "restart-check": "tsx scripts/restart-check.ts",
     "loadtest:boxed-in": "tsx scripts/boxed-in-load.ts",
+    "loadtest:mine-or-die": "tsx scripts/mine-or-die-load.ts",
     "handover:boxed-in": "tsx scripts/boxed-in-handover.ts"
   },
   "dependencies": {
@@ -23,6 +24,7 @@
   "devDependencies": {
     "@games/boxed-in": "*",
     "@games/game": "*",
+    "@games/mine-or-die": "*",
     "@games/net": "*",
     "@games/realtime": "*",
     "@games/tic-tac-toe": "*",

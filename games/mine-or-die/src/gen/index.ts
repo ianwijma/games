@@ -11,6 +11,7 @@ import { hash, unit } from "./hash";
 import { GROUND, inForest, noiseGround } from "./noise";
 import {
   inDisc,
+  keptPatchAt,
   type PatchSettings,
   pitCentre,
   type RegionPatch,
@@ -78,7 +79,8 @@ interface Ctx {
   centre: number;
   ore: number;
   start: StartPatches;
-  survivors: RegionPatch[];
+  /** The kept regional patch over a tile, first in kind order, or null. */
+  patchAt: (x: number, y: number) => RegionPatch | null;
 }
 
 const CLEAR2 = WORLD.startClear * WORLD.startClear;
@@ -92,9 +94,8 @@ function tileIn(c: Ctx, x: number, y: number): Tile {
     if (inDisc(p, x, y)) return { ground: GROUND, overlay: p.kind + 1, amount: c.ore };
   }
   if (noise === GROUND) {
-    for (const p of c.survivors) {
-      if (inDisc(p, x, y)) return { ground: GROUND, overlay: p.kind + 1, amount: c.ore };
-    }
+    const p = c.patchAt(x, y);
+    if (p) return { ground: GROUND, overlay: p.kind + 1, amount: c.ore };
   }
   const forced = inDisc(c.start.forest, x, y);
   if (!forced && noise !== GROUND) return { ground: noise, overlay: OVERLAY_NONE, amount: 0 };
@@ -107,12 +108,13 @@ function tileIn(c: Ctx, x: number, y: number): Tile {
 
 function contextFor(seed: number, rx: number, ry: number, settings: WorldSettings): Ctx {
   const patchSettings: PatchSettings = { side: settings.side };
+  const survivors = regionSurvivors(seed, rx, ry, patchSettings);
   return {
     seed,
     centre: pitCentre(settings.side),
     ore: orePerTile(settings.orePlenty),
     start: startPatches(seed, patchSettings),
-    survivors: regionSurvivors(seed, rx, ry, patchSettings),
+    patchAt: (x, y) => survivors.find((p) => inDisc(p, x, y)) ?? null,
   };
 }
 
@@ -121,6 +123,41 @@ const regionOf = (tile: number): number => (tile - (tile % WORLD.region)) / WORL
 /** One tile, exactly as `generateChunk` makes it, without making the chunk. */
 export function generateTile(seed: number, x: number, y: number, settings: WorldSettings): Tile {
   return tileIn(contextFor(seed, regionOf(x), regionOf(y), settings), x, y);
+}
+
+let fastCtx: { seed: number; side: number; plenty: OrePlenty; ctx: Ctx } | null = null;
+
+/**
+ * The same tile as `generateTile`, cheap when the queries are scattered over the map (the overview
+ * reads thousands of points, almost each in a region of its own). It never resolves a region's
+ * patches: only the few candidates whose probes lie near the tile. Nothing here is cached per
+ * region, so it also leaves the region cache to the chunks.
+ */
+export function generateTileFast(
+  seed: number,
+  x: number,
+  y: number,
+  settings: WorldSettings,
+): Tile {
+  let known = fastCtx;
+  if (
+    !known ||
+    known.seed !== seed ||
+    known.side !== settings.side ||
+    known.plenty !== settings.orePlenty
+  ) {
+    const patchSettings: PatchSettings = { side: settings.side };
+    const ctx: Ctx = {
+      seed,
+      centre: pitCentre(settings.side),
+      ore: orePerTile(settings.orePlenty),
+      start: startPatches(seed, patchSettings),
+      patchAt: (tx, ty) => keptPatchAt(seed, tx, ty, patchSettings),
+    };
+    known = { seed, side: settings.side, plenty: settings.orePlenty, ctx };
+    fastCtx = known;
+  }
+  return tileIn(known.ctx, x, y);
 }
 
 /** The 16 x 16 tiles of chunk (cx, cy). Reads its own region's patches and the start patches only. */

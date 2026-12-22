@@ -79,6 +79,14 @@ export interface RealtimeTableOptions {
   profile?: "fast" | "real";
   /** One-way delay of every message, ms. Default 0. */
   latencyMs?: number;
+  /**
+   * One-way delay, ms, of every message between a page and its worker, in both directions, as a real
+   * `Worker` delivers them (asynchronously). Default 0: a synchronous port, the answer lands inside
+   * the call. A test that shows a race between the page and its worker sets this. Messages still
+   * arrive in order, and a terminated worker drops what is on the way. Default: the environment's
+   * `REALTIME_WORKER_DELAY_MS` (see `npm run test:async`), else 0.
+   */
+  workerDelayMs?: number;
   /** Host tool code for every in-process simulation (test tools); rounds started are tools rounds. */
   tools?: AnyHostTools;
   /**
@@ -188,6 +196,26 @@ export interface RealtimeTable<State, Controls, Action, Config, Snapshot, Event>
   loseQueued(match: (message: Traffic) => boolean): boolean;
   /** Holds the relay's `committed` answers to the host until the returned release is called. */
   holdConfirmations(): () => Promise<void>;
+  /** Delivers every `committed` answer to the host twice (a duplicate confirmation) until the returned undo. */
+  duplicateConfirmations(): () => void;
+  /**
+   * Loses every message of any channel to or from `player` that matches (an ack suppressed, a
+   * guest that never answers). The sender has already counted it. Returns an undo.
+   */
+  block(player: number, direction: Direction, match: (message: Traffic) => boolean): () => void;
+  /**
+   * Changes what `player`'s page puts on its socket: `change` gets each raw message and returns a
+   * replacement, `null` to lose it, or `undefined` to leave it. The relay then answers the changed
+   * message for real (a commit with a stale epoch is refused with its `seq`). Returns an undo.
+   */
+  rewriteUp(
+    player: number,
+    change: (message: ClientMessage) => ClientMessage | null | undefined,
+  ): () => void;
+  /** What `queuedBytes()` of `player`'s socket says (a backed-up socket). Default 0. */
+  setQueuedBytes(player: number, bytes: number): void;
+  /** Puts one raw client message on `player`'s socket (a refused kick, a bad alarm), as `sendRaw` does for a send. */
+  sendUp(player: number, message: ClientMessage): void;
 
   /** Starts a relay drain closing at relay-clock time `at` (the table's clock); `null` calls it off. Settles. */
   drain(at: number | null): Promise<void>;
@@ -214,6 +242,10 @@ interface Lane {
   lastUp: number;
   lastDown: number;
   drops: Set<(message: Traffic) => boolean>;
+  /** Any-channel losses per direction (`block`). */
+  blocks: { direction: Direction; match: (message: Traffic) => boolean }[];
+  rewrites: Set<(message: ClientMessage) => ClientMessage | null | undefined>;
+  queued: number;
   blocked: boolean;
   link: TransportLink | null;
   frozen: boolean;
@@ -225,6 +257,21 @@ interface Lane {
 }
 
 const STEP_MS = 10;
+
+/**
+ * The default `workerDelayMs` of every table: `REALTIME_WORKER_DELAY_MS` in the environment (the
+ * packages' `test:async` script sets it), so a whole suite runs again over a delayed worker port
+ * without a second copy of its files.
+ */
+function envWorkerDelayMs(): number {
+  const raw = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process
+    ?.env?.REALTIME_WORKER_DELAY_MS;
+  const n = raw === undefined ? 0 : Number(raw);
+  return Number.isFinite(n) && n > 0 ? n : 0;
+}
+
+/** True when this run's tables default to a delayed worker port (`npm run test:async`). */
+export const delayedWorkerByDefault = envWorkerDelayMs() > 0;
 const jsonCopy = <T>(value: T): T => JSON.parse(JSON.stringify(value));
 
 export async function createRealtimeTable<
@@ -235,8 +282,20 @@ export async function createRealtimeTable<
   Snapshot,
   Event,
   Scratch,
+  World = unknown,
+  Cache = unknown,
 >(
-  definition: RealtimeGameDefinition<State, Controls, Action, Config, Snapshot, Event, Scratch>,
+  definition: RealtimeGameDefinition<
+    State,
+    Controls,
+    Action,
+    Config,
+    Snapshot,
+    Event,
+    Scratch,
+    World,
+    Cache
+  >,
   options: RealtimeTableOptions = {},
 ): Promise<RealtimeTable<State, Controls, Action, Config, Snapshot, Event>> {
   type Session = RealtimeSession<State, Controls, Action, Config, Snapshot, Event>;
@@ -251,6 +310,7 @@ export async function createRealtimeTable<
       : [...count];
   const fast = (options.profile ?? "fast") === "fast";
   const latency = options.latencyMs ?? 0;
+  const workerDelayMs = options.workerDelayMs ?? envWorkerDelayMs();
   const clock = createFakeClock();
 
   // -- deliveries: timers on the fake clock, remembered so a test can lose one -------------
@@ -273,6 +333,9 @@ export async function createRealtimeTable<
     lastUp: 0,
     lastDown: 0,
     drops: new Set(),
+    blocks: [],
+    rewrites: new Set(),
+    queued: 0,
     blocked: false,
     link: null,
     frozen: false,
@@ -352,8 +415,12 @@ export async function createRealtimeTable<
     traffic !== null &&
     traffic.channel === "volatile" &&
     [...(lanes[i] as Lane).drops].some((match) => match(traffic));
+  const blockedOn = (i: number, dir: Direction, traffic: Traffic | null) =>
+    traffic !== null &&
+    (lanes[i] as Lane).blocks.some((b) => b.direction === dir && b.match(traffic));
 
   let holding = false;
+  let duplicating = false;
   const held: (() => void)[] = [];
 
   const makeTransport = (i: number): Transport => {
@@ -372,19 +439,30 @@ export async function createRealtimeTable<
               return;
             }
             const traffic = downTraffic(i, message);
-            if (dropped(i, traffic)) return;
+            if (dropped(i, traffic) || blockedOn(i, "down", traffic)) return;
             deliver(i, "down", traffic, () => handlers.onMessage(message));
+            if (message.t === "committed" && duplicating) {
+              deliver(i, "down", null, () => handlers.onMessage(message));
+            }
           },
           onClose: () => deliver(i, "down", null, () => handlers.onClose()),
         });
         lane.link = link;
         return {
-          send(message) {
+          send(original) {
+            let message: ClientMessage = original;
+            for (const change of lane.rewrites) {
+              const changed = change(message);
+              if (changed === null) return;
+              if (changed !== undefined) message = changed;
+            }
             const traffic = upTraffic(i, message);
-            if (dropped(i, traffic)) return;
+            if (dropped(i, traffic) || blockedOn(i, "up", traffic)) return;
             deliver(i, "up", traffic, () => link.send(message));
           },
-          close: () => link.close(),
+          // After what was sent before it, as a socket's close flushes its queue (a `leave` is read).
+          close: () => deliver(i, "up", null, () => link.close()),
+          queuedBytes: () => lane.queued,
         };
       },
     };
@@ -424,21 +502,32 @@ export async function createRealtimeTable<
     const lane = lanes[i] as Lane;
     const listeners = new Set<(message: SimToPage) => void>();
     let ended = false;
+    const workerDelay = workerDelayMs;
+    const toPage = (message: SimToPage) => {
+      if (!ended) for (const listener of [...listeners]) listener(message);
+    };
     const simulation = new RealtimeSimulation(
       definition,
       simClock(i),
       (message) => {
-        if (!ended) for (const listener of [...listeners]) listener(message);
+        if (ended) return;
+        if (workerDelay > 0) clock.setTimer(() => toPage(message), workerDelay);
+        else toPage(message);
       },
       options.tools ?? null,
     );
     sims[i] = simulation;
+    const toWorker = (message: Parameters<RealtimeSimulation["handle"]>[0]) => {
+      if (ended) return;
+      if (lane.frozen || lane.simFrozen)
+        lane.simPending.push({ key: null, fn: () => simulation.handle(message) });
+      else simulation.handle(message);
+    };
     return {
       post(message) {
         if (ended) return;
-        if (lane.frozen || lane.simFrozen)
-          lane.simPending.push({ key: null, fn: () => simulation.handle(message) });
-        else simulation.handle(message);
+        if (workerDelay > 0) clock.setTimer(() => toWorker(message), workerDelay);
+        else toWorker(message);
       },
       listen(listener) {
         listeners.add(listener);
@@ -780,6 +869,35 @@ export async function createRealtimeTable<
         for (const release of held.splice(0)) release();
         await settle();
       };
+    },
+
+    duplicateConfirmations() {
+      duplicating = true;
+      return () => {
+        duplicating = false;
+      };
+    },
+
+    block(player, direction, match) {
+      const entry = { direction, match };
+      (lanes[player] as Lane).blocks.push(entry);
+      return () => {
+        const list = (lanes[player] as Lane).blocks;
+        const at = list.indexOf(entry);
+        if (at >= 0) list.splice(at, 1);
+      };
+    },
+    rewriteUp(player, change) {
+      const lane = lanes[player] as Lane;
+      lane.rewrites.add(change);
+      return () => void lane.rewrites.delete(change);
+    },
+    setQueuedBytes(player, bytes) {
+      (lanes[player] as Lane).queued = bytes;
+    },
+    sendUp(player, message) {
+      const lane = lanes[player] as Lane;
+      deliver(player, "up", upTraffic(player, message), () => lane.link?.send(message));
     },
 
     async drain(at) {

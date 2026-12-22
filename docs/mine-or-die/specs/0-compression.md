@@ -213,7 +213,7 @@ None of these numbers may be assumed in a spec until measured.
 
 ## Measured
 
-Node 22, average of 20 runs (`games/mine-or-die/src/pack.measure.test.ts`, the Boxed In and Ohno! size tests; `PACK_MEASURE=1` prints them). Packed = the wire string with prefix and quotes.
+Node 22, average of 20 runs (the Boxed In and Ohno! size tests; `PACK_MEASURE=1` prints them. The Mine or Die numbers are from before slice 2C, which removed their test along with the world-full limit). Packed = the wire string with prefix and quotes.
 
 | Case                                              | Raw bytes | Deflate | Packed    | Pack ms | Unpack ms |
 | ------------------------------------------------- | --------: | ------: | --------- | ------: | --------: |

@@ -374,6 +374,8 @@ function loggedStore(inner: SaveStore): SaveStore {
         return writer.lockLost;
       },
       nextRevision: () => writer.nextRevision(),
+      currentRevision: () => writer.currentRevision(),
+      saveRecovery: (envelope) => writer.saveRecovery(envelope),
       save: (envelope, o) => log(envelope, writer.save(envelope, o)),
       retry: () => {
         const failed = writer.failedCapture();
@@ -787,6 +789,8 @@ describe("invariants over every moment", () => {
     const a = last();
     // Tab B resumes the seat and recovers the world; A hears `replaced` afterwards.
     await openTab();
+    // A live tab A never lets go of the world's lock: B waits in its line (600 ms), then steals.
+    await wait(700);
     await act(async () => a.close({ reason: "replaced" }));
     await wait(150);
     await expectI2(1);

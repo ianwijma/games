@@ -5,16 +5,14 @@
 import { createRandom, GameError } from "@games/game";
 import type { ActionContext } from "@games/realtime";
 import { createRealtimeTable } from "@games/realtime/testing";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { botsOf } from "../bots";
 import { dayTicks, quotaOf, TICKS_PER_MINUTE } from "../day";
-import { game } from "../game";
 import { countItem } from "../inventory";
-import { bound, setWorldLimit, withWorldLimit } from "../limit";
 import { LONGEST_MESSAGE } from "../messages";
 import { NORMAL_MODE } from "../move";
 import { applyEventTo, predictFrom, snapshotOf } from "../sync";
-import { createRig, type Rig } from "../testing";
+import { createRig, type Rig, trackedGame } from "../testing";
 import { TUNING } from "../tuning";
 import {
   type Action,
@@ -22,15 +20,14 @@ import {
   type Controls,
   type Event,
   FLAG_GHOST,
+  type Head,
   type Snapshot,
-  type State,
 } from "../types";
 import { deltaOf, isBlocked, locate, tileAt } from "../world";
+import { invOf } from "../worldstate";
 import { CHEAT, REFUSE } from "./constants";
 import { tools } from "./host";
 import { pageTools } from "./page";
-
-afterEach(() => setWorldLimit(null));
 
 interface Called {
   note: string | null;
@@ -48,9 +45,10 @@ function call(rig: Rig, seat: number, id: string, args?: unknown): Called {
     emit: (e) => events.push(e),
     owner: rig.ids[0] ?? null,
     keep: () => {},
+    world: rig.world,
     timing: null,
   };
-  const r = tools.apply(rig.state, rig.scratch, rig.ids[seat] as string, id, args, ctx);
+  const r = tools.apply(rig.head, rig.scratch, rig.ids[seat] as string, id, args, ctx);
   rig.events.push(...events);
   return { note: r.note, ...(r.resync && { resync: true as const }), events };
 }
@@ -68,13 +66,14 @@ const refused = (rig: Rig, seat: number, id: string, args?: unknown): string => 
 /** Steps like the simulation: the tool tick first, then the game's tick. */
 function step(rig: Rig, n = 1, controls: (Controls | undefined)[] = []): void {
   for (let i = 0; i < n; i++) {
-    tools.tick?.(rig.state, rig.scratch, {
+    tools.tick?.(rig.head, rig.scratch, {
       tick: rig.tick + 1,
       random: createRandom(1),
       seats: rig.ids,
       emit: (e) => rig.events.push(e),
       owner: rig.ids[0] ?? null,
       keep: () => {},
+      world: rig.world,
     });
     rig.step(controls);
   }
@@ -106,7 +105,7 @@ describe("cheats: items", () => {
     const r = call(rig, 1, "give", { item: "iron-ore", amount: 50 });
     expect(r.note).toBe("p1 gave themselves 50 iron ore");
     expect(countItem(me(rig, 1).inv, "iron-ore")).toBe(50);
-    expect(r.events).toEqual([{ t: "inv", p: "p1", inv: me(rig, 1).inv }]);
+    expect(r.events).toEqual([]); // the items are the world's: no inventory event (2C)
     expect(r.resync).toBeUndefined();
   });
 
@@ -223,16 +222,12 @@ describe("cheats: items", () => {
       { item: "gear", n: 20 },
       { item: "gear", n: 20 },
     ]);
-    // The page hears its picture: it is full.
-    expect(filled.events).toEqual([
-      { t: "chest", k: expect.any(String), i: expect.any(Number), full: true },
-    ]);
+    // The picture of the chest is the area's: no event.
+    expect(filled.events).toEqual([]);
     const emptied = call(rig, 0, "chest", { x: 70, y: 70, item: "empty" });
     expect(emptied.note).toBe("p0 emptied a chest");
     expect(rig.chestAt(70, 70)).toEqual([null, null, null]);
-    expect(emptied.events).toEqual([
-      { t: "chest", k: expect.any(String), i: expect.any(Number), full: false },
-    ]);
+    expect(emptied.events).toEqual([]);
   });
 
   it("chest refuses what is not a chest, bad items and bad tiles, changing nothing", () => {
@@ -343,17 +338,15 @@ describe("cheats: time and days", () => {
     expect(rig.state.quota).toBe(quotaOf(7, "normal"));
     expect(rig.state.money).toBe(777);
     expect(rig.state.samples.startMoney).toBe(777);
-    expect(rig.keeps).toEqual([]);
+    // The jump leaves no report behind it: the days before 7 are "not available".
+    expect(rig.world.reports).toEqual({});
+    expect(rig.head).toMatchObject({ reportId: 6, reportFirst: 7 });
     expect(r.events).toEqual([expect.objectContaining({ t: "day", day: 7, started: true })]);
     // A page's copy follows through the event.
-    const copy = structuredClone(rig.state);
+    const copy = structuredClone(rig.head);
     copy.day = 1;
     for (const e of r.events) applyEventTo(copy, e);
     expect(copy.day).toBe(7);
-    // The end of day 7 keeps its report under day:7.
-    rig.state.phase = "shift";
-    rig.act(0, { type: "continueDay" });
-    expect(rig.kept.has("day:7")).toBe(true);
   });
 
   it("day refuses days outside 1 to 99 and a finished round", () => {
@@ -417,17 +410,18 @@ describe("cheats: movement and the world", () => {
     rig.place(0, at.x + 0.5, at.y + 0.5);
     rig.plant(at.x + 1, at.y);
     // Without the cheat the tree stops the player.
-    const plain = structuredClone(rig.state);
+    const plain = rig.copy();
     expect(isBlocked(plain, at.x + 1, at.y)).toBe(true);
     call(rig, 0, "ghost", { on: true });
     call(rig, 0, "speed", { speed: 2 });
-    const snapshot = snapshotOf(rig.state);
+    const snapshot = snapshotOf(rig.head);
     const row = must(snapshot.p[0]);
     expect(row[7]).toBe(FLAG_GHOST | 1);
     const controls: Controls[] = Array.from({ length: 12 }, () => ({ x: 1, y: 0 }));
     rig.run(12, controls);
     expect(me(rig).x).toBeGreaterThan(at.x + 1.5);
-    const predicted = must(predictFrom(snapshot, 0, controls, rig.state));
+    // The walk reads the host's world as the page's area cache (the cache itself is the next step).
+    const predicted = must(predictFrom(snapshot, 0, controls, rig.head, rig.world));
     expect(predicted.x).toBe(me(rig).x);
     expect(predicted.y).toBe(me(rig).y);
   });
@@ -466,8 +460,8 @@ describe("cheats: movement and the world", () => {
   it("walking without cheats is unchanged by an explicit normal mode", () => {
     expect(NORMAL_MODE).toEqual({ speed: 1, ghost: false });
     const rig = createRig(1);
-    expect(snapshotOf(rig.state).p[0]).toHaveLength(7);
-    expect(snapshotOf(rig.state).rate).toBeUndefined();
+    expect(snapshotOf(rig.head).p[0]).toHaveLength(7);
+    expect(snapshotOf(rig.head).rate).toBeUndefined();
   });
 
   it("refill gives the ore back in the 3x3 chunks around you, to every page", () => {
@@ -478,16 +472,11 @@ describe("cheats: movement and the world", () => {
     const left = tileAt(rig.state, ore.x, ore.y).left;
     deltaOf(rig.state, at.key).taken = { [at.index]: 40 };
     expect(tileAt(rig.state, ore.x, ore.y).left).toBe(left - 40);
-    const copy = structuredClone(rig.state);
-    const before = bound(rig.state, rig.ids);
     const r = call(rig, 0, "refill");
     expect(r.note).toBe("p0 refilled ore nearby");
     expect(tileAt(rig.state, ore.x, ore.y).left).toBe(left);
     expect(rig.state.chunks[at.key]).toBeUndefined();
-    expect(bound(rig.state, rig.ids)).toBeLessThan(before);
-    expect(r.events).toEqual([{ t: "refill", k: at.key }]);
-    for (const e of r.events) applyEventTo(copy, e);
-    expect(copy.chunks[at.key]).toBeUndefined();
+    expect(r.events).toEqual([]); // the ore is the world's: no event (2C)
     // Far away chunks keep what they have.
     const far = locate(0, 0);
     deltaOf(rig.state, far.key).taken = { 0: 1 };
@@ -548,22 +537,13 @@ describe("cheats: bots", () => {
     expect(Object.keys(rig.state.bots ?? {})).toHaveLength(8);
   });
 
-  it("is refused when the world would be full, and the bound counts bots", () => {
+  it("a bot's items are the world's, under its id; removing the bots takes them away", () => {
     const rig = createRig(1);
-    const none = bound(rig.state, rig.ids);
-    const one = bound(rig.state, rig.ids, [], 1);
-    expect(one).toBeGreaterThan(none);
-    withWorldLimit(one - 1, () => {
-      expect(refused(rig, 0, "bots", { what: "add" })).toBe(REFUSE.full);
-    });
-    expect(rig.state.bots).toBeUndefined();
-    withWorldLimit(one, () => {
-      expect(call(rig, 0, "bots", { what: "add" }).note).toBe("p0 added Bot 1");
-    });
-    expect(bound(rig.state, rig.ids)).toBe(one);
-    // Each bot is counted at its widest, not as it is now.
-    const two = bound(rig.state, rig.ids, [], 1);
-    expect(two - one).toBeGreaterThan(0);
+    expect(call(rig, 0, "bots", { what: "add" }).note).toBe("p0 added Bot 1");
+    expect(rig.world.inv["bot-1"]).toHaveLength(TUNING.inventorySlots);
+    expect(rig.head.bots?.["bot-1"]).not.toHaveProperty("inv");
+    call(rig, 0, "bots", { what: "remove" });
+    expect(rig.world.inv["bot-1"]).toBeUndefined();
   });
 
   it("walk and mine: a bot near ore gathers it with the game's own work code", () => {
@@ -573,10 +553,10 @@ describe("cheats: bots", () => {
     withBots(rig, 1);
     const bot = must(rig.state.bots?.["bot-1"]);
     step(rig, 900);
-    expect(bot.inv.some((s) => s !== null)).toBe(true);
+    expect(bot).toBeDefined();
+    expect(invOf(rig.world, "bot-1").some((s) => s !== null)).toBe(true);
     // Its pick-ups reach the pages like a player's.
     expect(rig.events.some((e) => e.t === "gain" && e.p === "bot-1")).toBe(true);
-    expect(rig.events.some((e) => e.t === "inv" && e.p === "bot-1")).toBe(true);
   });
 
   it("same seed, same bot paths", () => {
@@ -625,7 +605,7 @@ describe("cheats: bots", () => {
   it("bots are bodies after the seats in the snapshot, drawn in the colours after the seats", () => {
     const rig = createRig(2);
     withBots(rig, 2);
-    const snapshot = snapshotOf(rig.state);
+    const snapshot = snapshotOf(rig.head);
     expect(snapshot.p).toHaveLength(4);
     const bots = botsOf(rig.state);
     expect(bots.map(([id]) => id)).toEqual(["bot-1", "bot-2"]);
@@ -640,23 +620,14 @@ describe("cheats: bots", () => {
   it("bots never count: not in the samples, and the owner's continueDay works with them", () => {
     const rig = createRig(1, { config: { dayMinutes: 10 } });
     withBots(rig, 2);
-    const events = rig.run(TICKS_PER_MINUTE);
-    const samples = events.filter((e) => e.t === "samples");
-    expect(samples).toHaveLength(1);
-    expect(JSON.stringify(samples)).not.toContain("bot-");
+    rig.run(TICKS_PER_MINUTE);
+    expect(rig.world.samples.minute).toBe(1);
+    expect(JSON.stringify(rig.world.samples)).not.toContain("bot-");
     rig.state.phase = "shift";
     rig.act(0, { type: "continueDay" });
     expect(rig.state.day).toBe(2);
     expect(rig.state.phase).toBe("day");
     expect(Object.keys(rig.state.bots ?? {})).toHaveLength(2);
-    // A page's copy of the bots' inventories follows the inventory event.
-    const copy = structuredClone(rig.state);
-    applyEventTo(copy, {
-      t: "inv",
-      p: "bot-1",
-      inv: [{ item: "wood", n: 3 }, ...Array(14).fill(null)],
-    });
-    expect(copy.bots?.["bot-1"]?.inv[0]).toEqual({ item: "wood", n: 3 });
   });
 
   it("bots do not move while the day is not on", () => {
@@ -688,18 +659,18 @@ describe("cheats: bots", () => {
 describe("cheats: snapshot and page list", () => {
   it("the snapshot carries rate only when it is not 1, and flags only when set", () => {
     const rig = createRig(1);
-    expect(snapshotOf(rig.state).rate).toBeUndefined();
+    expect(snapshotOf(rig.head).rate).toBeUndefined();
     call(rig, 0, "rate", { rate: 3 });
     call(rig, 0, "speed", { speed: 3 });
     call(rig, 0, "instant", { on: true });
-    const s: Snapshot = snapshotOf(rig.state);
+    const s: Snapshot = snapshotOf(rig.head);
     expect(s.rate).toBe(3);
     expect(s.p[0]?.[7]).toBe(2 | 8);
   });
 
   it("the switches show the host's truth: flag events keep a page's copy, a restore carries them", () => {
     const rig = createRig(1);
-    const copy = structuredClone(rig.state);
+    const copy: Head = structuredClone(rig.head);
     const id = rig.ids[0] as string;
     const on = (tool: string) =>
       pageTools.tools.find((t) => t.id === tool)?.value?.(copy, id) === true;
@@ -716,12 +687,12 @@ describe("cheats: snapshot and page list", () => {
     for (const e of call(rig, 0, "ghost", { on: false }).events) applyEventTo(copy, e);
     expect(on("ghost")).toBe(false);
     // A reload restores the whole state: the flags are in it.
-    const restored = JSON.parse(JSON.stringify(rig.state)) as State;
+    const restored = JSON.parse(JSON.stringify(rig.head)) as Head;
     expect(pageTools.tools.find((t) => t.id === "instant")?.value?.(restored, id)).toBe(true);
     // Normal snapshots stay as they were when nothing is set.
     const clean = createRig(1);
-    expect(snapshotOf(clean.state).p[0]).toHaveLength(7);
-    expect("rate" in snapshotOf(clean.state)).toBe(false);
+    expect(snapshotOf(clean.head).p[0]).toHaveLength(7);
+    expect("rate" in snapshotOf(clean.head)).toBe(false);
   });
 
   it("every host tool in the page list is a case of the host, and the labels are the check's markers", () => {
@@ -736,10 +707,10 @@ describe("cheats: snapshot and page list", () => {
     expect(TUNING.cheatZoomMin).toBe(0.2);
   });
 
-  it("the State size overlay reads the game's own measure against the limit", () => {
+  it("the head size overlay reads the head's own size, which holds no world data", () => {
     const rig = createRig(1);
     const state = must(pageTools.overlays?.find((o) => o.id === "state"));
-    expect(state.read(rig.state)).toMatch(/^\d+\.\d \/ 40\.0 KB$/);
+    expect(state.read(rig.head)).toMatch(/^\d+\.\d KB$/);
     expect(must(pageTools.overlays?.find((o) => o.id === "grid")).label).toBe("Chunk grid");
   });
 });
@@ -757,9 +728,11 @@ function refusedOrNot(rig: Rig, id: string): string {
 describe("cheats through the whole runtime", () => {
   const config: Config = { seed: 21 };
   type T = Awaited<ReturnType<typeof newTable>>;
+  let tracked = trackedGame();
 
   async function newTable(withTools: boolean) {
-    const t = await createRealtimeTable(game, {
+    tracked = trackedGame();
+    const t = await createRealtimeTable(tracked.game, {
       players: 2,
       ...(withTools && { tools }),
     });
@@ -776,22 +749,19 @@ describe("cheats through the whole runtime", () => {
     expect(t.hostGame()?.tools).toBeUndefined();
     const answer = await t.tool(1, "give", { item: "gear", amount: 5 });
     expect(answer).toEqual({ outcome: "refused", message: "invalid action" });
-    expect(
-      t.hostGame()?.game.players[t.hostGame()?.seats[1] as string]?.inv.every((s) => s === null),
-    ).toBe(true);
+    const id = t.hostGame()?.seats[1] as string;
+    expect(invOf(tracked.world(), id).every((s) => s === null)).toBe(true);
   });
 
-  it("give reaches the player's page by its event, and the room reads the note", async () => {
+  it("give fills the world's items of the player, no page holds them, and the room reads the note", async () => {
     const t = await newTable(true);
     expect(await t.tool(1, "give", { item: "iron-ore", amount: 50 })).toEqual({
       outcome: "accepted",
     });
     await t.ticks(10);
     const id = t.hostGame()?.seats[1] as string;
-    for (const i of [0, 1]) {
-      const inv = t.game(i)?.game.players[id]?.inv ?? [];
-      expect(countItem(inv, "iron-ore")).toBe(50);
-    }
+    expect(countItem(invOf(tracked.world(), id), "iron-ore")).toBe(50);
+    for (const i of [0, 1]) expect(t.game(i)?.game.players[id]).not.toHaveProperty("inv");
     for (const i of [0, 1]) {
       expect(lines(t, i)).toEqual([["Player 2 gave themselves 50 iron ore", true]]);
     }

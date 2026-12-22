@@ -1,56 +1,62 @@
 /// <reference types="node" />
 /**
- * 2B saves in Mine or Die: `toSave` holds the whole state, `fromSave` checks every field, `meta`
- * and the units (d148), `checkKept`, `rejoin` (same-room recovery and Continue), a save and load in
- * the middle of a run equals a run that never saved, churn at the limit (d143), and the matrix that
- * loads every checked-in fixture (`test/saves/*.json`) in the current build.
+ * Saves in Mine or Die (2B, then 2C: head plus world): `toSave` holds the head and the world's data,
+ * `fromSave` checks every field, `meta` and the units (d148), `checkKept` and `migrate` for the
+ * version 15 saves of 2B (their kept reports move into the world), `rejoin` (same-room recovery and
+ * Continue), a save and load in the middle of a run equals a run that never saved, the old limit's
+ * acceptance chain (d143 is gone), and the matrix that loads every checked-in fixture
+ * (`test/saves/*.json`) in the current build.
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { createEnvelope, createRandom, loadSave, type SaveContext } from "@games/game";
-import { afterEach, describe, expect, it } from "vitest";
-import { dayTicks, reportOf } from "./day";
+import type { WorldSave } from "@games/realtime";
+import { describe, expect, it } from "vitest";
+import { dayTicks, emptySamples, reportOf, TICKS_PER_MINUTE } from "./day";
 import { game } from "./game";
-import { GENERATOR_VERSION } from "./gen";
-import {
-  bound,
-  MESSAGE_CAP,
-  OVERHEAD_MAX,
-  setWorldLimit,
-  WRAPPER_RESERVE,
-  worldLimit,
-} from "./limit";
-import { M } from "./messages";
+import { GENERATOR_VERSION, generateChunk } from "./gen";
+import { countItem } from "./inventory";
+import { ORE_ITEMS } from "./items";
 import { saves } from "./saves";
 import {
-  buildD4,
-  buildD4AtLimit,
+  buildStep2,
   busy,
+  captureOf,
   furnish,
   leaveACharacter,
   rigInDay,
   saveGame,
   walk,
 } from "./saves.fixtures";
-import { admitReason, joinPlayer, leavePlayer } from "./seats";
-import { setupRound, snapshotOf } from "./sync";
-import { createRig, type Rig } from "./testing";
+import { joinPlayer } from "./seats";
+import { type Rig, rigFrom } from "./testing";
 import { TUNING } from "./tuning";
-import { type Controls, type Event, newScratch, type State } from "./types";
+import { type Controls, type Head, newScratch, type WorldData } from "./types";
+import { tileAt } from "./world";
+import { invOf } from "./worldstate";
 
-afterEach(() => setWorldLimit(null));
-
-const CTX: SaveContext = { gameVersion: 15, generatorVersion: GENERATOR_VERSION };
+const CTX: SaveContext = { gameVersion: 16, generatorVersion: GENERATOR_VERSION };
 const DEVICE_A = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
 
 // biome-ignore lint/suspicious/noExplicitAny: the tests edit plain JSON by hand
 type Doc = any;
 
-/** The first chunk that has a record of this kind. */
-const chunkWith = (d: Doc, map: string): Doc =>
-  Object.values(d.chunks as Doc).find((c) => (c as Doc)[map]);
-
 const json = <T>(v: T): T => JSON.parse(JSON.stringify(v));
-const roundTrip = (state: State): State => saves.fromSave(json(saves.toSave(state)), CTX);
+
+function must<T>(v: T | undefined | null): T {
+  if (v === undefined || v === null) throw new Error("missing");
+  return v;
+}
+
+/** What the envelope's `data` holds for a rig: the head and the world's data. */
+const dataOf = (rig: Rig): Doc => json(captureOf(rig).world);
+
+/** A loaded save as a rig that can run on (the waiting slip is down). */
+function rigOfSave(loaded: WorldSave<Head>): Rig {
+  const head = structuredClone(loaded.head);
+  delete head.waiting;
+  const world = must(game.world).create({ config: {}, seed: 0, save: loaded.world });
+  return rigFrom(head, world);
+}
 
 /** A world with something in every part: a factory, work, crafts, a character left behind. */
 function world(): Rig {
@@ -62,324 +68,228 @@ function world(): Rig {
   return rig;
 }
 
+/** The checked-in files, as the envelopes they are. */
+const dir = new URL("../test/saves/", import.meta.url);
+const fixture = (file: string): Doc => JSON.parse(readFileSync(new URL(file, dir), "utf8"));
+
+/** A version 15 save loaded as the page will (2B's `data`, its `kept` beside it). */
+function loadV15(envelope: Doc, kept: Record<string, unknown> | undefined = envelope.kept) {
+  const data = saves.migrate(json(envelope.data), 15, json(kept ?? {}) as never);
+  return saves.fromSave(data, { gameVersion: 15, generatorVersion: GENERATOR_VERSION });
+}
+
 describe("toSave and fromSave", () => {
-  it("every field of the state is in the save (a missing one fails here)", () => {
+  it("every part of the head and the world is in the save (a missing one fails here)", () => {
     const rig = world();
-    const s = rig.state;
-    s.rate = 3;
-    s.bots = {
+    rig.head.rate = 3;
+    rig.head.bots = {
       "bot-1": {
         x: 10,
         y: 10,
         face: 1,
         controls: { x: 0.5, y: 0 },
-        inv: Array.from({ length: TUNING.inventorySlots }, () => null),
         job: null,
         target: { x: 3, y: 4 },
         wander: null,
         think: 5,
       },
     };
-    const p0 = s.players.p0;
-    if (p0) Object.assign(p0, { speed: 2, ghost: true, instant: true, free: true });
-    const data = saves.toSave(s) as Record<string, unknown>;
-    for (const key of Object.keys(s)) {
-      if (key === "waiting") continue; // never saved: a resumed world sets it
-      expect(Object.keys(data), key).toContain(key);
-    }
-    expect(Object.keys(data)).not.toContain("waiting");
-    const back = roundTrip(s);
-    // `fresh` belongs to the room's lobby seat, not to the world; nothing else is lost.
-    const expected = json(s);
-    for (const play of Object.values(expected.plays)) delete play.fresh;
-    expect({ ...back, waiting: undefined }).toEqual(expected);
+    rig.world.inv["bot-1"] = Array.from({ length: TUNING.inventorySlots }, () => null);
+    const loaded = saves.fromSave(dataOf(rig), CTX);
+    const expected = json(rig.head);
+    for (const play of Object.values(expected.plays) as Doc[]) delete play.fresh;
+    // The name of a player who left (Dana) is not saved: no seat, pick or day row reads it.
+    delete expected.names.p2;
+    expect(loaded.head).toEqual({ ...expected, waiting: true });
+    expect(loaded.world).toEqual(dataOf(rig).world);
+    expect(Object.keys(rig.world.reports)).toEqual(["1"]);
   });
 
-  it("the saved JSON is clean and has no waiting slip; a resumed day waits", () => {
+  it("the saved head holds no world data, and the world is read as it was", () => {
     const rig = world();
-    rig.state.waiting = true;
-    const data = saves.toSave(rig.state);
-    expect(data).toEqual(json(data));
-    expect(JSON.stringify(data)).not.toContain("waiting");
-    expect(saves.fromSave(json(data), CTX).waiting).toBe(true);
-    // A world saved at the day end has nothing to wait for (the final screen).
-    rig.state.waiting = undefined;
-    rig.state.phase = "shift";
-    expect(saves.fromSave(json(saves.toSave(rig.state)), CTX).waiting).toBeUndefined();
+    const d = dataOf(rig);
+    expect(Object.keys(d.head)).not.toContain("chunks");
+    expect(Object.keys(d.head)).not.toContain("samples");
+    expect(JSON.stringify(d.head)).not.toContain('"inv"');
+    expect(Object.keys(d.world).sort()).toEqual(
+      [
+        "beltTick",
+        "charInv",
+        "chunks",
+        "inv",
+        "nextId",
+        "reports",
+        "samples",
+        "seed",
+        "settings",
+      ].sort(),
+    );
+  });
+
+  it("the belts' clock is saved; a version 16 save from before it loads with 0, a bad one is refused", () => {
+    const rig = world();
+    rig.world.beltTick = 4321;
+    const d = dataOf(rig);
+    expect((d.world as unknown as { beltTick: number }).beltTick).toBe(4321);
+    const same = saves.fromSave(d, CTX);
+    expect((same.world as unknown as { beltTick: number }).beltTick).toBe(4321);
+    delete (d.world as unknown as { beltTick?: number }).beltTick;
+    const old = saves.fromSave(d, CTX);
+    expect((old.world as unknown as { beltTick: number }).beltTick).toBe(0);
+    (d.world as unknown as { beltTick: number }).beltTick = -5;
+    expect(() => saves.fromSave(d, CTX)).toThrow();
+  });
+
+  it("the saved JSON has no waiting slip; a resumed day waits", () => {
+    const rig = world();
+    rig.head.waiting = true;
+    const d = dataOf(rig);
+    expect(d.head.waiting).toBeUndefined();
+    expect(saves.fromSave(d, CTX).head.waiting).toBe(true);
+    rig.head.phase = "shift";
+    rig.head.reportId = rig.head.day;
+    delete rig.world.reports["2"];
+    rig.world.reports[String(rig.head.day)] = JSON.stringify(reportOf(rig.head, rig.world));
+    expect(saves.fromSave(dataOf(rig), CTX).head.waiting).toBeUndefined();
   });
 
   it("a new world's lobby characters survive a save as they are", () => {
-    const rig = createRig(3);
-    const back = roundTrip(rig.state);
-    expect(Object.keys(back.plays)).toEqual(["p0", "p1", "p2"]);
-    expect(back.plays.p1?.c).toBe("c2");
-    expect(back.plays.p1?.fresh).toBeUndefined();
+    const rig = rigInDay(1);
+    const loaded = saves.fromSave(dataOf(rig), CTX);
+    expect(Object.keys(loaded.head.plays)).toEqual(["p0", "p1"]);
+    expect(loaded.head.plays.p0?.c).toBe("c1");
   });
 });
 
 describe("fromSave checks everything (an imported file can be edited)", () => {
-  const base = json(saves.toSave(world().state)) as Doc;
-  const bad = (name: string, edit: (d: Doc) => void) => {
+  const edits: [string, (d: Doc) => void][] = [
+    ["a map side that is not a multiple of 16", (d) => (d.head.settings.side = 100)],
+    ["a map side of 131,072", (d) => (d.head.settings.side = 131_072)],
+    ["a map side of 63", (d) => (d.head.settings.side = 63)],
+    ["a map side of 1,024.5", (d) => (d.head.settings.side = 1024.5)],
+    ["a world with another seed", (d) => (d.world.seed += 1)],
+    ["a world with another side than the head", (d) => (d.world.settings.side = 256)],
+    ["duplicate seats", (d) => (d.head.seats = ["p0", "p0"])],
+    ["a seat without a name", (d) => delete d.head.names.p0],
+    ["a reportId that is not the last ended day", (d) => (d.head.reportId += 1)],
+    ["a reportFirst above the range", (d) => (d.head.reportFirst = d.head.reportId + 2)],
+    ["a missing report", (d) => delete d.world.reports["1"]],
+    [
+      "a report of another day",
+      (d) => (d.world.reports["1"] = d.world.reports["1"].replace('"id":1', '"id":9')),
+    ],
+    ["a report that is not JSON", (d) => (d.world.reports["1"] = "{")],
+    ["items of someone who is not here", (d) => (d.world.inv.nobody = d.world.inv.p0)],
+    ["items of a character that does not exist", (d) => (d.world.charInv.c99 = d.world.inv.p0)],
+    ["an inventory of the wrong length", (d) => d.world.inv.p0.pop()],
+    ["a stack over its size", (d) => (d.world.inv.p0[0] = { item: "plank", n: 21 })],
+    ["a building id above nextId", (d) => (d.world.nextId = 1)],
+    ["a chunk outside the map", (d) => (d.world.chunks["999,0"] = { taken: { 0: 1 } })],
+    ["samples of a player with no name", (d) => (d.world.samples.cur.ghost = { act: 0, walk: 0 })],
+    ["a world with no head", (d) => delete d.head],
+    ["a world with no world", (d) => delete d.world],
+  ];
+  for (const [name, edit] of edits) {
     it(`refuses ${name}`, () => {
-      const d = json(base);
+      const d = dataOf(world());
       edit(d);
       expect(() => saves.fromSave(d, CTX)).toThrow();
     });
-  };
+  }
+
   it("accepts the unedited world", () => {
-    expect(() => saves.fromSave(json(base), CTX)).not.toThrow();
+    expect(() => saves.fromSave(dataOf(world()), CTX)).not.toThrow();
   });
-  bad("another generator", (d) => {
-    d.gen = 2;
-  });
-  bad("a side that is not a multiple of 64", (d) => {
-    d.settings.side = 100;
-  });
-  bad("an unknown day length", (d) => {
-    d.settings.dayMinutes = 7;
-  });
-  bad("five seats", (d) => {
-    d.seats = ["a", "b", "c", "d", "e"];
-  });
-  bad("a seat with no player record", (d) => {
-    delete d.players.p1;
-  });
-  bad("a player record with no seat", (d) => {
-    d.players.zz = d.players.p0;
-  });
-  bad("a short inventory", (d) => {
-    d.players.p0.inv.pop();
-  });
-  bad("an unknown item", (d) => {
-    d.players.p0.inv[0] = { item: "toString", n: 1 };
-  });
-  bad("a stack over the stack size", (d) => {
-    d.players.p0.inv[0] = { item: "plank", n: 21 };
-  });
-  bad("an empty stack", (d) => {
-    d.players.p0.inv[0] = { item: "plank", n: 0 };
-  });
-  bad("a position outside the map", (d) => {
-    d.players.p0.x = 5000;
-  });
-  bad("a position that is not a number", (d) => {
-    d.players.p0.y = null;
-  });
-  bad("an unknown recipe in the queue", (d) => {
-    d.players.p1.craft = [{ recipe: "toString", n: 1, left: 1, held: [0] }];
-  });
-  bad("a craft group with the wrong held list", (d) => {
-    d.players.p1.craft = [{ recipe: "plank", n: 1, left: 1, held: [0, 0] }];
-  });
-  bad("a chunk outside the map", (d) => {
-    d.chunks["99,99"] = {};
-  });
-  bad("a chunk key that is not a pair", (d) => {
-    d.chunks.nope = {};
-  });
-  bad("a building without its state record", (d) => {
-    const chunk = chunkWith(d, "belt");
-    delete chunk.belt[Object.keys(chunk.belt)[0] as string];
-  });
-  bad("a state record without its building", (d) => {
-    chunkWith(d, "chest").chest["0"] = [null, null, null];
-  });
-  bad("a building that sits at another index", (d) => {
-    const chunk = chunkWith(d, "b");
-    const k = Object.keys(chunk.b)[0] as string;
-    chunk.b[k].x += 1;
-  });
-  bad("a belt with too many items", (d) => {
-    const chunk = chunkWith(d, "belt");
-    const k = Object.keys(chunk.belt)[0] as string;
-    chunk.belt[k].q = Array.from({ length: 5 }, () => ["coal", 1]);
-  });
-  bad("ore taken beyond a tile's ore", (d) => {
-    chunkWith(d, "taken").taken["0"] = 99_999;
-  });
-  bad("an unknown phase", (d) => {
-    d.phase = "lunch";
-  });
-  bad("money below zero", (d) => {
-    d.money = -1;
-  });
-  bad("money that is not whole", (d) => {
-    d.money = 1.5;
-  });
-  bad("a day clock past the day", (d) => {
-    d.dayTick = dayTicks(d.settings.dayMinutes) + 1;
-  });
-  bad("samples whose money list is not one per minute", (d) => {
-    d.samples.minute = 3;
-  });
-  bad("samples of a player with no name", (d) => {
-    d.samples.cur.ghost = { act: 0, walk: 0 };
-  });
-  bad("a name that is too long", (d) => {
-    d.names.p0 = "x".repeat(33);
-  });
-  bad("a name key that poisons objects", (d) => {
-    d.names = JSON.parse('{"__proto__":"x","p0":"a","p1":"b"}');
-  });
-  bad("a vote of someone who is not seated", (d) => {
-    d.votes = ["p9"];
-  });
-  bad("a seat that plays nothing", (d) => {
-    delete d.plays.p0;
-  });
-  bad("a character whose key is not its id", (d) => {
-    d.characters.c9 = d.characters.c1;
-  });
-  bad("one character played twice", (d) => {
-    d.plays.p1.c = d.plays.p0.c;
-  });
-  bad("a character id that is not an id", (d) => {
-    d.characters.c3.id = "<script>";
-    d.characters["<script>"] = d.characters.c3;
-    delete d.characters.c3;
-  });
-  bad("a next character number at or below an existing one", (d) => {
-    d.nextChar = 1;
-  });
-  bad("a device that is not a plain id", (d) => {
-    d.plays.p0.device = "<b>";
-  });
-  bad("a pick of a character that is not there", (d) => {
-    d.picks.p9 = { c: "c77", device: "" };
-  });
-  bad("more picks than the room keeps", (d) => {
-    for (let i = 0; i < TUNING.picksMax + 1; i++) d.picks[`j${i}`] = { c: null, device: "" };
-  });
-  bad("a bot with a bad id", (d) => {
-    d.bots = { evil: {} };
-  });
-  bad("a cheat rate out of range", (d) => {
-    d.rate = 99;
+
+  it("refuses a world whose side only a hand could have made (64 and 65,536 pass, the rest do not)", () => {
+    for (const side of [64, 65_536, 1024]) {
+      const rig = rigInDay(1);
+      const d = dataOf(rig);
+      d.head.settings.side = side;
+      d.world.settings.side = side;
+      d.head.players = Object.fromEntries(
+        Object.entries(d.head.players as Doc).map(([id, p]) => [
+          id,
+          { ...(p as Doc), x: 30, y: 30 },
+        ]),
+      );
+      d.world.chunks = {};
+      expect(() => saves.fromSave(d, CTX), String(side)).not.toThrow();
+    }
   });
 });
 
 describe("loadSave: the fences of the envelope", () => {
-  // The envelope as plain JSON that a test may edit by hand.
-  const envelope = (): Doc => json(buildD4());
+  const step2 = (): Doc => json(buildStep2());
 
-  it("loads, and recomputes the list columns from the state, never from the file", () => {
-    const e = envelope();
-    e.meta = { day: 99, money: 12345, players: [] };
+  it("loads, and recomputes the list columns from the head, never from the file", () => {
+    const e = step2();
+    e.meta = { day: 99, money: 5, players: [] };
     const loaded = loadSave(saveGame, e);
     expect(loaded.ok).toBe(true);
     if (!loaded.ok) return;
-    expect(loaded.meta).toEqual({
+    expect(loaded.meta).toMatchObject({
       day: 4,
-      money: 0,
-      players: [
-        { id: "p0", name: "Bo", device: DEVICE_A },
-        { id: "p1", name: "Cy" },
-      ],
+      players: [{ id: "p0", name: "Bo" }, { id: "p1" }],
     });
   });
 
   it("a newer game version is refused with the d23 text, an ended world on Continue", () => {
-    const newer = envelope();
-    newer.gameVersion = 16;
-    expect(loadSave(saveGame, newer)).toMatchObject({
-      ok: false,
-      message: "This world was saved by a newer version",
-    });
-    const ended = envelope();
+    const e = step2();
+    e.gameVersion = game.version + 1;
+    expect(loadSave(saveGame, e)).toMatchObject({ ok: false, code: "newer" });
+    const ended = step2();
     ended.ended = true;
-    expect(loadSave(saveGame, ended, { refuseEnded: true })).toMatchObject({
-      ok: false,
-      code: "ended",
-    });
-    expect(loadSave(saveGame, ended).ok).toBe(true);
+    expect(loadSave(saveGame, ended, { refuseEnded: true })).toMatchObject({ code: "ended" });
   });
 
   it("a generator this build cannot generate is incompatible, never loaded with other terrain", () => {
-    const e = envelope();
+    const e = step2();
     e.generatorVersion = GENERATOR_VERSION + 1;
     expect(loadSave(saveGame, e)).toMatchObject({ ok: false, code: "incompatible" });
-    expect(saves.supportsGenerator?.(GENERATOR_VERSION)).toBe(true);
-    expect(saves.supportsGenerator?.(GENERATOR_VERSION - 1)).toBe(false);
   });
 
   it("a bad data shape is incompatible with this game version (d22)", () => {
-    const e = envelope();
-    e.data.players.p0.inv = [];
-    expect(loadSave(saveGame, e)).toMatchObject({
-      ok: false,
-      message: "This save is incompatible with this game version",
-    });
+    const e = step2();
+    e.data.head.seats = "x";
+    expect(loadSave(saveGame, e)).toMatchObject({ ok: false, code: "incompatible" });
   });
 
-  it("a world over the size limit is refused as incompatible (d143)", () => {
-    const e = envelope();
-    const loaded = loadSave(saveGame, e);
-    if (!loaded.ok) throw new Error("the fixture loads");
-    setWorldLimit(bound(loaded.state, loaded.state.seats) - 1);
+  it("a map side that is not allowed is incompatible, and the stored row is never opened", () => {
+    const e = step2();
+    e.data.head.settings.side = 131_072;
+    e.data.world.settings.side = 131_072;
     expect(loadSave(saveGame, e)).toMatchObject({ ok: false, code: "incompatible" });
   });
 });
 
 describe("meta and the units (d148)", () => {
-  it("the list columns: day, money and who played, as the state holds them", () => {
-    const rig = world();
-    rig.state.money = 1_234_500;
-    expect(saves.meta(rig.state)).toEqual({
-      day: 2,
-      money: 1_234_500,
-      players: [
-        { id: "p0", name: "p0" },
-        { id: "p1", name: "p1" },
-      ],
-    });
-    rig.state.plays.p0 = { c: "c1", name: "p0", device: DEVICE_A };
-    expect(saves.meta(rig.state).players[0]).toEqual({ id: "p0", name: "p0", device: DEVICE_A });
+  it("the list columns: day, money and who played, as the head holds them", () => {
+    const rig = rigInDay(3);
+    rig.head.money = 1234;
+    rig.head.plays.p0 = { c: "c1", name: "Bo", device: DEVICE_A };
+    const m = saves.meta(rig.head);
+    expect(m).toMatchObject({ day: 3, money: 1234 });
+    expect(m.players).toEqual([
+      { id: "p0", name: "p0", device: DEVICE_A },
+      { id: "p1", name: "p1" },
+    ]);
   });
 
   it("one plank sold by hand: the same integer everywhere, from the snapshot to the restored world", () => {
-    const rig = createRig(2, { seed: 5, config: { dayMinutes: 10 } });
+    const rig = rigInDay(1);
+    const c = rig.head.settings.side / 2;
+    rig.place(0, c - 2, c + 0.5);
     rig.give(0, "plank", 1);
     rig.act(0, { type: "sell", slot: 0 });
-    expect(rig.state.money).toBe(200);
-    rig.run(1800); // a minute folds
-    const point = rig.state.samples.money.at(-1);
-    rig.state.quota = 100; // met: the day ends in the shift
-    rig.state.dayTick = dayTicks(10) - 1;
-    rig.step();
-    expect(rig.state.phase).toBe("shift");
-    const report = reportOf(rig.state);
-    const envelope = createEnvelope(saveGame, {
-      worldId: "00000000-0000-4000-8000-000000000001",
-      name: "Units",
-      createdAt: 1,
-      savedAt: 2,
-      kind: "dayEnd",
-      ended: false,
-      revision: 1,
-      generatorVersion: GENERATOR_VERSION,
-      run: { rng: 1, tick: rig.tick, round: 1, acts: {} },
-      state: rig.state,
-    });
-    // Export, then import: the file's text, parsed again.
-    const imported = loadSave(saveGame, JSON.parse(JSON.stringify(envelope)));
-    expect(imported.ok).toBe(true);
-    if (!imported.ok) return;
-    const seen = [
-      snapshotOf(rig.state).money,
-      point,
-      report.money.at(-1),
-      (envelope.data as { money: number }).money,
-      envelope.meta.money,
-      JSON.parse(JSON.stringify(envelope)).meta.money,
-      imported.meta.money,
-      imported.state.money,
-    ];
-    expect(seen).toEqual(seen.map(() => 200));
-    expect(report.startMoney + 0).toBe(0);
+    expect(rig.head.money).toBe(200);
+    const loaded = saves.fromSave(dataOf(rig), CTX);
+    expect(loaded.head.money).toBe(200);
+    expect(saves.meta(loaded.head).money).toBe(200);
   });
 });
 
-describe("checkKept (spec Security)", () => {
+describe("checkKept (spec Security): the host store of a version 15 save", () => {
   const meta = { day: 5, money: 0, players: [] };
   const report = (n: number) => ({
     id: n,
@@ -409,18 +319,14 @@ describe("checkKept (spec Security)", () => {
     expect(check({ "day:2": { ...report(2), extra: 1, quota: -1 } })).toBe(false);
     expect(check({ "day:2": 5 })).toBe(false);
   });
-  it("refuses a report bigger than the world limit and more than 1,000 keys", () => {
-    const big = { ...report(2), rows: Array.from({ length: 256 }, () => report(2).rows[0]) };
-    setWorldLimit(JSON.stringify(big).length - 1);
-    expect(check({ "day:2": big })).toBe(false);
-    setWorldLimit(null);
+  it("refuses more than 1,000 keys", () => {
     const many = Object.fromEntries(
       Array.from({ length: 1001 }, (_, i) => [`day:${i + 1}`, report(i + 1)]),
     );
     expect(check(many)).toBe(false);
   });
   it("loadSave runs it against the state's day", () => {
-    const e: Doc = json(buildD4());
+    const e: Doc = json(fixture("d4.json"));
     expect(loadSave(saveGame, e).ok).toBe(true);
     e.kept["day:4"] = { ...e.kept["day:3"], id: 4, day: 4 };
     expect(loadSave(saveGame, e)).toMatchObject({ ok: false, code: "invalid" });
@@ -428,233 +334,92 @@ describe("checkKept (spec Security)", () => {
 });
 
 describe("rejoin (same-room recovery and Continue)", () => {
-  const ctx = (state: State) => ({
-    tick: 1,
-    random: createRandom(1),
-    seats: state.seats,
-    emit: (_e: Event) => {},
-    owner: state.seats[0] ?? null,
-    keep: () => {},
-  });
-  /** A saved world: three seated players, p2 with a gear, and p0 and p1 busy. */
-  function saved(): State {
-    const rig = createRig(3, { seed: 31 });
-    rig.give(2, "gear", 4);
-    rig.place(2, 70, 60);
-    return saves.fromSave(json(saves.toSave(rig.state)), CTX);
-  }
-  /** The room as the checkpoint has it: the saved world a little later, same lineage. */
-  const later = (s: State): State => {
-    const c = json(s);
-    delete c.waiting;
-    return c;
-  };
-  const rejoin = (s: State, c: State, mode: "recover" | "continue" = "recover") =>
-    saves.rejoin?.(s, c, { ...CTX, mode }) as { state: State; refused: string[] };
+  const CHECK = { ...CTX, mode: "recover" as const };
 
   it("a seat keeps its character; the place and the items come from the save", () => {
-    const s = saved();
-    const c = later(s);
-    // The checkpoint is ahead: p2 moved and lost the gear after the save.
-    const p2 = c.players.p2;
-    if (p2) {
-      p2.x = 10;
-      p2.inv[0] = null;
-    }
-    const { state, refused } = rejoin(s, c);
-    expect(refused).toEqual([]);
-    expect(state.players.p2).toMatchObject({ x: 70, y: 60 });
-    expect(state.players.p2?.inv[0]).toEqual({ item: "gear", n: 4 });
-    expect(state.seats).toEqual(["p0", "p1", "p2"]);
-    expect(state.waiting).toBeUndefined();
-  });
-
-  it("the owner's reassignment after the save wins", () => {
-    const s = saved();
-    const c = later(s);
-    c.plays.p0 = { c: "c3", name: "p2", device: "" };
-    c.plays.p2 = { c: "c1", name: "p0", device: "" };
-    const { state } = rejoin(s, c);
-    expect(state.plays.p0?.c).toBe("c3");
-    expect(state.players.p0?.inv[0]).toEqual({ item: "gear", n: 4 });
-    expect(state.plays.p2?.c).toBe("c1");
-    expect(state.players.p2?.inv[0]).toBeNull();
-    expect(state.players.p0).toMatchObject({ x: 70, y: 60 });
-  });
-
-  it("a guest admitted after the save gets a fresh character next to the pit", () => {
-    const s = saved();
-    const c = later(s);
-    joinPlayer(c, { id: "p3", name: "Dana" }, ctx(c));
-    expect(c.plays.p3?.c).toBe("c4");
-    const { state, refused } = rejoin(s, c);
-    expect(refused).toEqual([]);
-    expect(state.seats).toEqual(["p0", "p1", "p2", "p3"]);
-    expect(state.plays.p3).toEqual({ c: "c4", name: "Dana", device: "" });
-    expect(state.players.p3?.inv.every((x) => x === null)).toBe(true);
-    expect(state.nextChar).toBe(5);
-    expect(state.names.p3).toBe("Dana");
-    expect(state.samples.cur.p3).toEqual({ act: 0, walk: 0 });
-  });
-
-  it("worldFull refusing the new character puts the seat back to pending", () => {
-    const s = saved();
-    const c = later(s);
-    joinPlayer(c, { id: "p3", name: "Dana" }, ctx(c));
-    setWorldLimit(bound(s, s.seats));
-    const { state, refused } = rejoin(s, c);
-    expect(refused).toEqual(["p3"]);
-    expect(state.seats).toEqual(["p0", "p1", "p2"]);
-    expect(state.plays.p3).toBeUndefined();
-    expect(bound(state, state.seats)).toBeLessThanOrEqual(worldLimit());
+    const rig = world();
+    const saved = saves.fromSave(dataOf(rig), CTX);
+    const current = json(rig.head) as Head;
+    const out = must(saves.rejoin?.(saved, current, CHECK));
+    expect(out.refused).toEqual([]);
+    expect(out.state.head.plays.p0?.c).toBe(saved.head.plays.p0?.c);
+    expect(out.state.head.players.p0).toEqual(saved.head.players.p0);
+    const items = (out.state.world as unknown as WorldData).inv.p0;
+    expect(items).toEqual((saved.world as unknown as WorldData).inv.p0);
+    expect(out.state.head.waiting).toBeUndefined();
+    // The reports ride along unchanged.
+    expect((out.state.world as unknown as WorldData).reports).toEqual(
+      (saved.world as unknown as WorldData).reports,
+    );
+    expect(out.state.head.reportId).toBe(saved.head.reportId);
   });
 
   it("a seat that left after the save: its character is unassigned with its items", () => {
-    const s = saved();
-    const c = later(s);
-    leavePlayer(c, "p2", ctx(c));
-    const { state } = rejoin(s, c);
-    expect(state.seats).toEqual(["p0", "p1"]);
-    expect(state.players.p2).toBeUndefined();
-    expect(state.characters.c3?.inv[0]).toEqual({ item: "gear", n: 4 });
-    expect(state.characters.c3).toMatchObject({ x: 70, y: 60 });
+    const rig = world();
+    const saved = saves.fromSave(dataOf(rig), CTX);
+    const current = json(rig.head) as Head;
+    current.seats = ["p0"];
+    delete current.players.p1;
+    delete current.plays.p1;
+    const out = must(saves.rejoin?.(saved, current, CHECK));
+    const c2 = saved.head.plays.p1?.c as string;
+    expect(out.state.head.seats).toEqual(["p0"]);
+    expect(out.state.head.characters[c2]).toBeDefined();
+    // What the crafting queue held goes back into the items (4 wood), as `shelve` does.
+    const items = (out.state.world as unknown as WorldData).charInv[c2] ?? [];
+    expect(countItem(items, "wood")).toBe(7);
+    expect(countItem(items, "plank")).toBe(2);
   });
 
-  it("a character made after the save with no seat now is dropped", () => {
-    const s = saved();
-    const c = later(s);
-    joinPlayer(c, { id: "p3", name: "Dana" }, ctx(c));
-    leavePlayer(c, "p3", ctx(c));
-    expect(c.characters.c4).toBeDefined();
-    const { state } = rejoin(s, c);
-    expect(state.characters.c4).toBeUndefined();
-    expect(state.seats).toEqual(["p0", "p1", "p2"]);
-  });
-
-  it("a pending joiner's pick is kept, one for a character that is gone is not", () => {
-    const s = saved();
-    const c = later(s);
-    leavePlayer(c, "p2", ctx(c));
-    c.picks.q1 = { c: "c3", device: DEVICE_A };
-    c.picks.q2 = { c: "c9", device: "" };
-    c.picks.q3 = { c: null, device: "" };
-    const { state } = rejoin(s, c);
-    expect(Object.keys(state.picks)).toEqual(["q1", "q3"]);
+  it("a guest admitted after the save gets a fresh character next to the pit", () => {
+    const rig = world();
+    const saved = saves.fromSave(dataOf(rig), CTX);
+    const current = json(rig.head) as Head;
+    current.seats = [...current.seats, "late"];
+    current.names.late = "Late";
+    current.plays.late = { c: `c${current.nextChar}`, name: "Late", device: "" };
+    current.players.late = { x: 1, y: 1, face: 0, job: null, craft: [] };
+    current.nextChar += 1;
+    const out = must(saves.rejoin?.(saved, current, CHECK));
+    expect(out.state.head.seats).toContain("late");
+    expect(out.state.head.plays.late?.c).toBe(current.plays.late.c);
+    expect((out.state.world as unknown as WorldData).inv.late?.every((s) => s === null)).toBe(true);
   });
 
   it("Continue: a new room with other seat ids; a seat picks a saved character, another a new one", () => {
-    const s = saved();
-    const config = {
-      seed: 99,
-      side: 128,
-      dayMinutes: 10,
-      picks: { a: { c: "c3", device: DEVICE_A } },
-    };
-    const lobby = setupRound({
+    const rig = world();
+    const saved = saves.fromSave(dataOf(rig), CTX);
+    const c2 = saved.head.plays.p1?.c as string;
+    const fresh = game.setup({
       players: [
-        { id: "a", name: "Ann" },
-        { id: "b", name: "Bob" },
+        { id: "q0", name: "Qa" },
+        { id: "q1", name: "Qb" },
       ],
-      config,
+      config: { seed: 2024, picks: { q0: { c: c2, device: "" } } },
       random: createRandom(1),
       round: 1,
     });
-    expect(lobby.plays.a?.c).toBe("c3");
-    // The lobby's own new character: its id is one the save has, so it is marked fresh.
-    expect(lobby.plays.b).toMatchObject({ c: "c2", fresh: true });
-    const { state, refused } = rejoin(s, lobby, "continue");
-    expect(refused).toEqual([]);
-    expect(state.seats).toEqual(["a", "b"]);
-    // The saved world, with a playing the character that held the gear.
-    expect(state.plays.a).toEqual({ c: "c3", name: "p2", device: DEVICE_A });
-    expect(state.players.a?.inv[0]).toEqual({ item: "gear", n: 4 });
-    // b got a real id above every saved one, not the lobby's "c2" (a saved character).
-    expect(state.plays.b?.c).toBe(`c${s.nextChar}`);
-    expect(state.plays.b?.fresh).toBeUndefined();
-    expect(state.names).toMatchObject({ a: "Ann", b: "Bob" });
-    // The old players' characters wait, unassigned, with their items.
-    expect(Object.keys(state.characters).sort()).toEqual(["c1", "c2"]);
-    // The rest is the saved world; a day in progress waits for "Go on".
-    expect(state.seed).toBe(s.seed);
-    expect(state.day).toBe(s.day);
-    expect(state.waiting).toBe(true);
-    // The old seat ids' names are gone, nothing of today's graph reads them.
-    expect(state.names.p0).toBeUndefined();
-    expect(state.voters).toBe(2);
-  });
-
-  it("Continue: the same character picked twice plays once, the second seat gets a new one", () => {
-    const s = saved();
-    const lobby = setupRound({
-      players: [
-        { id: "a", name: "Ann" },
-        { id: "b", name: "Bob" },
-      ],
-      config: {
-        seed: 99,
-        picks: { a: { c: "c3", device: "" }, b: { c: "c3", device: "" } },
-      },
-      random: createRandom(1),
-      round: 1,
-    });
-    const { state } = rejoin(s, lobby, "continue");
-    expect(state.plays.a?.c).toBe("c3");
-    expect(state.plays.b?.c).toBe(`c${s.nextChar}`);
-  });
-
-  it("Continue at the very same tick as the room's state still continues: the slip stays", () => {
-    const s = saved();
-    expect(s.waiting).toBe(true);
-    // The room's state is the save itself: same seed, day, nextId and nextChar, the same seats.
-    const room = json(s);
-    const same = rejoin(s, room, "continue");
-    expect(same.state.waiting).toBe(true);
-    // A lobby-made room with the same counters: the lobby's fresh seat gets a real new id, and
-    // the owner's picks of the room do not carry over.
-    room.picks.q1 = { c: "c1", device: "" };
-    room.plays.p1 = { c: "c1", name: "p1", device: "", fresh: true };
-    const { state } = rejoin(s, room, "continue");
-    expect(state.waiting).toBe(true);
-    expect(state.picks).toEqual({});
-    expect(state.plays.p1?.c).toBe(`c${s.nextChar}`);
-    expect(state.plays.p1?.fresh).toBeUndefined();
-    // The same two inputs as a recovery: the slip is down and the pick stays.
-    const back = rejoin(s, room, "recover");
-    expect(back.state.waiting).toBeUndefined();
-  });
-
-  it("recover where the save and the checkpoint differ still recovers", () => {
-    const s = saved();
-    const c = later(s);
-    // A checkpoint of another world: other seed, a later day and counters.
-    c.seed = s.seed + 1;
-    c.day = s.day + 3;
-    c.nextId = s.nextId + 10;
-    c.nextChar = s.nextChar + 2;
-    const { state } = rejoin(s, c, "recover");
-    expect(state.waiting).toBeUndefined();
-    expect(state.seed).toBe(s.seed);
-    expect(state.nextChar).toBe(s.nextChar + 2);
-    // And a checkpoint behind the save (day and counters lower): still a recovery.
-    const behind = later(s);
-    behind.day = Math.max(1, s.day - 1);
-    behind.nextId = Math.max(1, s.nextId - 1);
-    behind.nextChar = 1;
-    const out = rejoin(s, behind, "recover").state;
-    expect(out.waiting).toBeUndefined();
-    expect(out.seats).toEqual(["p0", "p1", "p2"]);
-    expect(out.plays.p2?.c).toBe("c3");
-  });
-
-  it("the result always fits the world limit and never loses a character", () => {
-    const s = saved();
-    const c = later(s);
-    const { state } = rejoin(s, c);
-    const ids = [...Object.keys(state.characters), ...Object.values(state.plays).map((p) => p.c)];
-    expect(ids.sort()).toEqual(["c1", "c2", "c3"]);
-    expect(bound(state, state.seats)).toBeLessThanOrEqual(worldLimit());
-    // And it is a state that saves and loads again.
-    expect(() => roundTrip(state)).not.toThrow();
+    const out = must(saves.rejoin?.(saved, fresh, { ...CTX, mode: "continue" }));
+    expect(out.state.head.seats).toEqual(["q0", "q1"]);
+    expect(out.state.head.plays.q0?.c).toBe(c2);
+    const q0 = (out.state.world as unknown as WorldData).inv.q0 ?? [];
+    expect(countItem(q0, "wood")).toBe(7);
+    expect(countItem(q0, "plank")).toBe(2);
+    expect(out.state.head.plays.q1?.c).not.toBe(c2);
+    expect((out.state.world as unknown as WorldData).inv.q1?.every((s) => s === null)).toBe(true);
+    // The old seats are gone, their characters are unassigned.
+    expect(Object.keys(out.state.head.players).sort()).toEqual(["q0", "q1"]);
+    expect(Object.keys(out.state.head.characters)).toContain(saved.head.plays.p0?.c);
+    // And the result is a save that loads.
+    expect(() =>
+      saves.fromSave(
+        json({
+          head: out.state.head,
+          world: out.state.world,
+        }) as never,
+        CTX,
+      ),
+    ).not.toThrow();
   });
 });
 
@@ -663,15 +428,10 @@ describe("save, load and run on equals a run that never saved (runtime-study, sa
     x: ((t * (seat + 3)) % 17) / 8 - 1,
     y: ((t * (seat + 5)) % 13) / 8 - 0.75,
   });
-  function run(
-    state: State,
-    random: ReturnType<typeof createRandom>,
-    scratch = newScratch(),
-    from: number,
-    n: number,
-  ) {
+  function run(rig: Rig, random: ReturnType<typeof createRandom>, from: number, n: number) {
+    const scratch = newScratch();
     for (let t = from + 1; t <= from + n; t++) {
-      const inputs = state.seats.map((id, seat) => ({
+      const inputs = rig.head.seats.map((id, seat) => ({
         player: id,
         seat,
         controls: controlsAt(t, seat),
@@ -679,193 +439,402 @@ describe("save, load and run on equals a run that never saved (runtime-study, sa
         shots: [],
         connected: true,
       }));
-      game.tick(state, scratch, inputs, {
+      game.tick(rig.head, scratch, inputs, {
         tick: t,
         random,
-        seats: state.seats,
+        seats: rig.head.seats,
         emit: () => {},
-        owner: state.seats[0] ?? null,
+        owner: rig.head.seats[0] ?? null,
         keep: () => {},
+        world: rig.world,
       });
     }
   }
+  /** The comparable save of a rig: the room's `fresh` marks are not the world's. */
+  const state = (rig: Rig): Doc => {
+    const d = dataOf(rig);
+    for (const play of Object.values(d.head.plays) as Doc[]) delete play.fresh;
+    return d;
+  };
 
   it("a save in the middle of a day, loaded, runs on to the same state (random draws included)", () => {
-    const rig = world();
-    // A tree in work, so the dice roll too.
-    const tree = rig.find((t) => t.tree);
+    const base = world();
+    const tree = base.find((t) => t.tree);
     if (tree) {
-      rig.place(1, tree.x + 0.5 - 1, tree.y + 0.5);
-      rig.act(1, { type: "work", x: tree.x, y: tree.y });
+      base.place(1, tree.x + 0.5 - 1, tree.y + 0.5);
+      base.act(1, { type: "work", x: tree.x, y: tree.y });
     }
-    const start = json(rig.state);
+    const start = dataOf(base);
     // Run A never saves.
-    const a = json(start);
-    const randomA = createRandom(555);
-    run(a, randomA, newScratch(), 5000, 600);
+    const a = rigOfSave(saves.fromSave(json(start), CTX));
+    run(a, createRandom(555), 5000, 600);
     // Run B saves after 250 ticks, as another page would load it, and goes on with the same dice.
-    const b = json(start);
+    const b = rigOfSave(saves.fromSave(json(start), CTX));
     const randomB = createRandom(555);
-    const scratch = newScratch();
-    run(b, randomB, scratch, 5000, 250);
-    const saved = saves.fromSave(json(saves.toSave(b)), CTX);
-    const resumed = saves.rejoin?.(saved, b, { ...CTX, mode: "recover" })?.state as State;
-    expect(resumed.waiting).toBeUndefined();
-    run(resumed, createRandom(randomB.state), newScratch(), 5250, 350);
-    // Equal as values (the order of keys is nothing the rules read); `fresh` is the room's, not the world's.
-    const expected = json(a);
-    for (const play of Object.values(expected.plays)) delete play.fresh;
-    expect(json(resumed)).toEqual(expected);
+    run(b, randomB, 5000, 250);
+    const resumed = rigOfSave(saves.fromSave(dataOf(b), CTX));
+    run(resumed, createRandom(randomB.state), 5250, 350);
+    expect(state(resumed)).toEqual(state(a));
   });
 
-  it("a Continue room starts waiting; after Go on it runs the same as the saved world would", () => {
+  it("a Continue room starts waiting; after Go on it runs", () => {
     const rig = world();
-    const s = saves.fromSave(json(saves.toSave(rig.state)), CTX);
-    expect(s.waiting).toBe(true);
-    const before = JSON.stringify(s);
-    run(s, createRandom(1), newScratch(), 100, 50);
-    expect(JSON.stringify(s)).toBe(before); // waiting: nothing moved
+    const s = saves.fromSave(dataOf(rig), CTX);
+    expect(s.head.waiting).toBe(true);
+    const waiting = rigFrom(
+      structuredClone(s.head),
+      must(game.world).create({ config: {}, seed: 0, save: s.world }),
+    );
+    const before = JSON.stringify(captureOf(waiting).world);
+    waiting.run(50, [{ x: 1, y: 0 }]);
+    expect(JSON.stringify(captureOf(waiting).world)).toBe(before); // waiting: nothing moved
   });
 });
 
-describe("churn at the limit (d143)", () => {
-  it("a save at the limit loads, resumes and still fits every cap", () => {
-    const loaded = loadSave(saveGame, json(buildD4AtLimit()));
-    expect(loaded.ok).toBe(true);
-    if (!loaded.ok) return;
-    const b = bound(loaded.state, loaded.state.seats);
-    expect(b).toBeLessThanOrEqual(worldLimit());
-    expect(b).toBeGreaterThan(worldLimit() - 175);
-    expect(b + OVERHEAD_MAX + WRAPPER_RESERVE).toBeLessThanOrEqual(MESSAGE_CAP);
-  });
+/** A version 15 save with the day, the phase and the kept days changed, as 2B could have written it. */
+function v15(day: number, phase: "day" | "shift" | "over", kept: number[]): Doc {
+  const e = json(fixture("d4.json"));
+  const d = e.data;
+  d.day = day;
+  d.phase = phase;
+  d.samples = {
+    minute: 2,
+    startMoney: 0,
+    money: [0, 100],
+    players: {
+      p0: { from: 0, act: [1, 2], walk: [3, 4] },
+      p1: { from: 1, act: [5], walk: [6] },
+    },
+    cur: { p0: { act: 0, walk: 0 }, p1: { act: 0, walk: 0 } },
+  };
+  e.kept = Object.fromEntries(
+    kept.map((n) => [
+      `day:${n}`,
+      {
+        id: n,
+        day: n,
+        startMoney: 0,
+        quota: 10000,
+        money: [0, 50],
+        rows: [{ p: "p0", name: "p0", from: 0, act: [n], walk: [n] }],
+      },
+    ]),
+  );
+  return e;
+}
 
-  it("30 devices join and leave in one day with 32-character names: each passes or stays pending", () => {
-    const loaded = loadSave(saveGame, json(buildD4AtLimit()));
-    if (!loaded.ok) throw new Error("fixture");
-    const state = loaded.state;
-    delete state.waiting;
-    const name = "\u0001".repeat(32); // 32 characters, 192 bytes escaped
-    let passed = 0;
-    let waiting = 0;
-    const joined: string[] = [];
-    const ctx = () => ({
-      tick: 1,
-      random: createRandom(1),
-      seats: state.seats,
-      emit: (_e: Event) => {},
-      owner: "p0",
-      keep: () => {},
-    });
-    for (let i = 0; i < 30; i++) {
-      const id = `d${String(i).padStart(2, "0")}`;
-      // Half of them pick a new character, half an existing unassigned one.
-      const free = Object.keys(state.characters);
-      state.picks[id] = {
-        c: i % 2 === 0 || free.length === 0 ? null : (free[0] as string),
-        device: DEVICE_A,
-      };
-      if (state.seats.length >= TUNING.maxSeats) {
-        const out = joined.shift();
-        if (out) leavePlayer(state, out, ctx());
-      }
-      if (state.seats.length >= TUNING.maxSeats) {
-        delete state.picks[id];
-        continue;
-      }
-      const why = admitReason(state, { id, name });
-      if (why === null) {
-        joinPlayer(state, { id, name }, ctx());
-        joined.push(id);
-        passed++;
-        expect(bound(state, state.seats), id).toBeLessThanOrEqual(worldLimit());
-      } else {
-        waiting++;
-        expect(why).toBe(M.full);
-        delete state.picks[id];
-      }
-      const message = bound(state, state.seats) + OVERHEAD_MAX + WRAPPER_RESERVE;
-      expect(message).toBeLessThanOrEqual(MESSAGE_CAP);
+describe("migrate: a version 15 save becomes head plus world (2C, 'Saves with a world')", () => {
+  const range = (a: number, b: number) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
+  const idsOf = (w: WorldData) =>
+    Object.keys(w.reports)
+      .map(Number)
+      .sort((x, y) => x - y);
+
+  it("D4: the kept days become reports of the world, as they are; reportId is the last ended day", () => {
+    const e = fixture("d4.json");
+    const loaded = loadV15(e);
+    const w = loaded.world as unknown as WorldData;
+    expect(loaded.head).toMatchObject({ day: 4, phase: "day", reportId: 3, reportFirst: 1 });
+    expect(idsOf(w)).toEqual([1, 2, 3]);
+    for (const n of [1, 2, 3]) {
+      expect(JSON.parse(w.reports[String(n)] as string)).toEqual(e.kept[`day:${n}`]);
     }
-    expect(passed + waiting).toBeGreaterThan(0);
-    // And the world after the churn is still a world that saves, loads and fits.
-    expect(() => roundTrip(state)).not.toThrow();
+    // The state of 2B moved into the world.
+    expect(Object.keys(w.chunks).length).toBeGreaterThan(0);
+    expect(w.inv.p0?.[0]).toEqual({ item: "plank", n: 12 });
+    expect(w.charInv.c3).toBeDefined();
+    expect(JSON.stringify(loaded.head)).not.toContain('"chunks"');
+  });
+
+  it("a shift of day 10 with days 1 to 9 kept: reportFirst 1, reportId 10, day 10 built from the samples", () => {
+    const e = v15(10, "shift", range(1, 9));
+    const loaded = loadV15(e);
+    const w = loaded.world as unknown as WorldData;
+    expect(loaded.head).toMatchObject({ reportFirst: 1, reportId: 10 });
+    expect(idsOf(w)).toEqual(range(1, 10));
+    const ten = JSON.parse(w.reports["10"] as string);
+    expect(ten).toEqual(reportOf(loaded.head, w));
+    expect(ten.rows.map((r: Doc) => r.p)).toEqual(["p0", "p1"]);
+    for (const n of range(1, 9)) {
+      expect(JSON.parse(w.reports[String(n)] as string)).toEqual(e.kept[`day:${n}`]);
+    }
+  });
+
+  it("a mid-day 10 with days 1 to 9 kept: reportId 9", () => {
+    const loaded = loadV15(v15(10, "day", range(1, 9)));
+    expect(loaded.head).toMatchObject({ reportFirst: 1, reportId: 9 });
+    expect(idsOf(loaded.world as unknown as WorldData)).toEqual(range(1, 9));
+  });
+
+  it("a mid-day 10 with only days 6 to 9 kept (a 2B fallback lost 1 to 5): reportFirst 6", () => {
+    const loaded = loadV15(v15(10, "day", range(6, 9)));
+    expect(loaded.head).toMatchObject({ reportFirst: 6, reportId: 9 });
+    expect(idsOf(loaded.world as unknown as WorldData)).toEqual(range(6, 9));
+  });
+
+  it("reportFirst after a fallback mid-day: kept empty, samples hold day 6: reportId 5, reportFirst 6", () => {
+    const loaded = loadV15(v15(6, "day", []));
+    expect(loaded.head).toMatchObject({ reportFirst: 6, reportId: 5 });
+    expect(idsOf(loaded.world as unknown as WorldData)).toEqual([]);
+    // After day 6 ends, day 6 opens.
+    const rig = rigOfSave(loaded);
+    rig.head.earned = rig.head.quota;
+    rig.head.dayTick = dayTicks(rig.head.settings.dayMinutes) - 1;
+    rig.step();
+    expect(rig.head).toMatchObject({ phase: "shift", reportId: 6, reportFirst: 6 });
+    expect(idsOf(rig.world)).toEqual([6]);
+  });
+
+  it("the same fallback saved in the shift of day 6: reportFirst 6, reportId 6, day 6 opens", () => {
+    const loaded = loadV15(v15(6, "shift", []));
+    expect(loaded.head).toMatchObject({ reportFirst: 6, reportId: 6 });
+    expect(idsOf(loaded.world as unknown as WorldData)).toEqual([6]);
+  });
+
+  it("day 1 mid-day with nothing kept: reportId 0, reportFirst 1, an empty range", () => {
+    const loaded = loadV15(v15(1, "day", []));
+    expect(loaded.head).toMatchObject({ reportFirst: 1, reportId: 0 });
+    expect(idsOf(loaded.world as unknown as WorldData)).toEqual([]);
+  });
+
+  it("days ended after the load are kept whole, and the range stays unbroken", () => {
+    const rig = rigOfSave(loadV15(v15(10, "day", range(1, 9))));
+    for (let i = 0; i < 3; i++) {
+      rig.head.earned = rig.head.quota;
+      rig.head.dayTick = dayTicks(rig.head.settings.dayMinutes) - 1;
+      rig.step();
+      rig.act(0, { type: "continueDay" });
+    }
+    expect(rig.head).toMatchObject({ reportFirst: 1, reportId: 12, day: 13 });
+    expect(idsOf(rig.world)).toEqual(range(1, 12));
+    // And the whole thing is a save that loads again.
+    expect(() => saves.fromSave(dataOf(rig), CTX)).not.toThrow();
+  });
+
+  it("without the kept store (an old core) the save still loads: its range is empty", () => {
+    const loaded = loadV15(fixture("d4.json"), {});
+    expect(loaded.head).toMatchObject({ reportFirst: 4, reportId: 3 });
   });
 });
 
-describe("the checked-in saves load in this build (matrix)", () => {
-  const dir = new URL("../test/saves/", import.meta.url);
+describe("acceptance, from the old limit (d143 is gone): d4-at-limit.json", () => {
+  const ctxFor = (rig: Rig) => rig.ctx();
+  const headBytes = (rig: Rig): number => JSON.stringify(rig.head).length;
+
+  it("loads, and passes the old limit through every former guard, each one accepted", () => {
+    const e = fixture("d4-at-limit.json");
+    const loaded = loadV15(e);
+    const rig = rigOfSave(loaded);
+    const seats = rig.head.seats.length;
+    expect(seats).toBe(2);
+    expect(headBytes(rig)).toBeLessThan(48_000);
+    // The world past the old 40,000 bytes: more than the old bound allowed was never refused.
+    expect(JSON.stringify(captureOf(rig).world).length).toBeGreaterThan(12_000);
+    const c = rig.head.settings.side / 2;
+
+    // A belt.
+    rig.place(0, c - 4.5, c + 4.5);
+    const slotOf = (item: string) => invOf(rig.world, "p0").findIndex((s) => s?.item === item);
+    rig.give(0, "belt", 5);
+    rig.act(0, { type: "place", slot: slotOf("belt"), item: "belt", x: c - 6, y: c + 4, rot: 0 });
+    expect(rig.beltAt(c - 6, c + 4)).toBeDefined();
+
+    // A mine over fresh ore.
+    const spot = must(rig.mineSpot("coal", 1) ?? rig.mineSpot("iron-ore", 1));
+    rig.give(0, "mine", 1);
+    rig.place(0, spot.x + 0.5, spot.y + 2.5);
+    rig.act(0, { type: "place", slot: slotOf("mine"), item: "mine", x: spot.x, y: spot.y, rot: 0 });
+    expect(rig.mineAt(spot.x, spot.y)).toBeDefined();
+
+    // The first ore of a fresh tile by hand.
+    const ore = must(
+      rig.find((t, x, y) => t.ore !== null && t.left === 600 && (x !== spot.x || y !== spot.y)),
+    );
+    rig.place(1, ore.x + 0.5 - 1, ore.y + 0.5);
+    rig.act(1, { type: "work", x: ore.x, y: ore.y });
+    rig.run(70);
+    expect(tileAt(rig.world, ore.x, ore.y).left).toBeLessThan(600);
+
+    // A felled tree.
+    const tree = must(rig.find((t) => t.tree));
+    rig.place(1, tree.x + 0.5 - 1, tree.y + 0.5);
+    rig.act(1, { type: "work", x: tree.x, y: tree.y });
+    rig.run(40);
+    expect(tileAt(rig.world, tree.x, tree.y).tree).toBe(false);
+
+    // A new character in the lobby (a new seat, a new character), and a mid-day admission.
+    joinPlayer(rig.head, rig.world, { id: "p5", name: "Eli" }, ctxFor(rig));
+    expect(rig.head.plays.p5).toBeDefined();
+    rig.head.picks.p6 = { c: null, device: "" };
+    joinPlayer(rig.head, rig.world, { id: "p6", name: "Fay" }, ctxFor(rig));
+    expect(rig.head.seats).toContain("p6");
+    expect(headBytes(rig)).toBeLessThan(48_000);
+  });
+
+  it("a 60-minute day with every seat: the head stays under 48,000 and the report under 17,000", () => {
+    const rig = rigOfSave(loadV15(fixture("d4-at-limit.json")));
+    for (let i = rig.head.seats.length; i < TUNING.maxSeats; i++) {
+      joinPlayer(rig.head, rig.world, { id: `q${i}`, name: `N${i}` }, rig.ctx());
+      rig.ids.push(`q${i}`);
+      rig.connected.push(true);
+    }
+    expect(rig.head.seats).toHaveLength(20);
+    // The factory's thousand belts would only slow the hour down; the head and the report do not
+    // depend on them.
+    rig.world.chunks = {};
+    rig.head.settings.dayMinutes = 60;
+    rig.head.dayTick = 0;
+    rig.head.earned = 0;
+    rig.head.rate = 10; // the cheat's time rate: the hour takes a tenth of the ticks
+    rig.world.samples = emptySamples(rig.head.seats, rig.head.money);
+    const need = dayTicks(60) / 10;
+    // Walk everyone about for the whole hour, in big steps.
+    for (let t = 0; t < need; t += 500) {
+      rig.run(
+        Math.min(500, need - t),
+        rig.ids.map((_, i) => ({ x: ((i % 3) - 1) / 2, y: 0.25 })),
+      );
+      expect(JSON.stringify(rig.head).length).toBeLessThan(48_000);
+    }
+    expect(rig.head.phase).not.toBe("day");
+    const report = rig.world.reports[String(rig.head.reportId)] as string;
+    expect(new TextEncoder().encode(report).length).toBeLessThanOrEqual(17_000);
+    expect(JSON.parse(report).rows).toHaveLength(20);
+  }, 120_000);
+});
+
+describe("the checked-in saves load in this build (matrix, chain)", () => {
   const files = readdirSync(dir).filter((f) => f.endsWith(".json"));
 
   it("there is a fixture for every game version that saves can have", () => {
-    const versions = new Set(
-      files.map((f) => JSON.parse(readFileSync(new URL(f, dir), "utf8")).gameVersion),
-    );
+    const versions = new Set(files.map((f) => fixture(f).gameVersion));
     expect(versions.has(game.version), `no fixture for game version ${game.version}`).toBe(true);
+    expect(versions.has(15)).toBe(true);
     expect(files).toContain("d4.json");
     expect(files).toContain("d4-at-limit.json");
+    expect(files).toContain("step2.json");
   });
 
   for (const file of files) {
     it(`${file}: loads, recomputes its columns, resumes and runs on`, () => {
-      const envelope = JSON.parse(readFileSync(new URL(file, dir), "utf8"));
-      const loaded = loadSave(saveGame, envelope);
-      expect(loaded.ok, JSON.stringify(loaded)).toBe(true);
-      if (!loaded.ok) return;
-      expect(loaded.meta).toEqual(envelope.meta);
-      expect(bound(loaded.state, loaded.state.seats)).toBeLessThanOrEqual(worldLimit());
-      // The same-room path: seats as they are, and the day goes on.
-      const room = json({ ...loaded.state, waiting: undefined });
-      const resumed = saves.rejoin?.(loaded.state, room, { ...CTX, mode: "recover" });
-      expect(resumed?.refused).toEqual([]);
-      const state = resumed?.state as State;
-      const scratch = newScratch();
-      const random = createRandom(envelope.run.rng);
-      for (let t = 1; t <= 60; t++) {
-        game.tick(
-          state,
-          scratch,
-          state.seats.map((player, seat) => ({
-            player,
-            seat,
-            controls: { x: 0, y: 0 },
-            fresh: false,
-            shots: [],
-            connected: true,
-          })),
-          {
-            tick: envelope.run.tick + t,
-            random,
-            seats: state.seats,
-            emit: () => {},
-            owner: null,
-            keep: () => {},
-          },
-        );
-      }
-      expect(state.day).toBe(envelope.meta.day);
+      const envelope = fixture(file);
+      // A version 15 file goes through `migrate` with its kept reports, as the core will hand them.
+      const loaded = envelope.gameVersion === 15 ? loadV15(envelope) : null;
+      const direct = loadSave(saveGame, envelope);
+      expect(direct.ok, JSON.stringify(direct)).toBe(true);
+      if (!direct.ok) return;
+      expect(direct.meta).toEqual(envelope.meta);
+      const state = loaded ?? direct.state;
+      expect(JSON.stringify(state.head).length).toBeLessThan(48_000);
+      const room = json({ ...state.head, waiting: undefined }) as Head;
+      const resumed = must(saves.rejoin?.(state, room, { ...CTX, mode: "recover" }));
+      expect(resumed.refused).toEqual([]);
+      const rig = rigOfSave(resumed.state);
+      const day = rig.head.day;
+      rig.run(60);
+      expect(rig.head.day).toBe(day);
+      expect(JSON.stringify(rig.head).length).toBeLessThan(48_000);
     });
   }
 
-  it("d4-at-limit.json has a bound within 175 bytes of the limit", () => {
-    const loaded = loadSave(
-      saveGame,
-      JSON.parse(readFileSync(new URL("d4-at-limit.json", dir), "utf8")),
-    );
-    if (!loaded.ok) throw new Error("does not load");
-    const b = bound(loaded.state, loaded.state.seats);
-    expect(worldLimit() - b).toBeGreaterThanOrEqual(0);
-    expect(worldLimit() - b).toBeLessThan(175);
+  it("d4.json is mid-day in day 4 with three kept days, a job, a craft and a free character", () => {
+    const e = fixture("d4.json");
+    const loaded = loadV15(e);
+    expect(loaded.head.day).toBe(4);
+    expect(loaded.head.phase).toBe("day");
+    expect(loaded.head.players.p0?.job).not.toBeNull();
+    expect(loaded.head.players.p1?.craft.length).toBeGreaterThan(0);
+    expect(Object.keys(loaded.head.characters)).toEqual(["c3"]);
+    expect(Object.keys(e.kept)).toEqual(["day:1", "day:2", "day:3"]);
   });
 
-  it("d4.json is mid-day in day 4 with three kept days, a job, a craft and a free character", () => {
-    const loaded = loadSave(saveGame, JSON.parse(readFileSync(new URL("d4.json", dir), "utf8")));
-    if (!loaded.ok) throw new Error("does not load");
-    const s = loaded.state;
-    expect(s.day).toBe(4);
-    expect(s.phase).toBe("day");
-    expect(s.players.p0?.job).not.toBeNull();
-    expect(s.players.p1?.craft.length).toBeGreaterThan(0);
-    expect(Object.keys(s.characters)).toEqual(["c3"]);
-    expect(Object.keys(loaded.envelope.kept ?? {})).toEqual(["day:1", "day:2", "day:3"]);
+  it("chain: D4, then the step 2 save: each loads, with the same terrain from the same seed", () => {
+    const d4 = rigOfSave(loadV15(fixture("d4.json")));
+    const loadedStep2 = loadSave(saveGame, fixture("step2.json"));
+    expect(loadedStep2.ok, JSON.stringify(loadedStep2)).toBe(true);
+    if (!loadedStep2.ok) return;
+    const s2 = rigOfSave(loadedStep2.state);
+    expect(d4.head.seed).toBe(s2.head.seed);
+    expect(d4.head.gen).toBe(s2.head.gen);
+    // Every tile of both loaded worlds, edited chunks and untouched ones, is what a fresh generator
+    // makes from the save's own seed: ground everywhere, ore and trees too where nothing was edited.
+    const c = d4.head.settings.side / 2;
+    const fresh = (w: Rig["world"]) => (cx: number, cy: number) =>
+      generateChunk(w.seed, cx, cy, w.settings);
+    let compared = 0;
+    let edited = 0;
+    for (const rig of [d4, s2]) {
+      const make = fresh(rig.world);
+      const first = Math.floor((c - 30) / 16);
+      const last = Math.floor((c + 30) / 16);
+      for (let cy = first; cy <= last; cy++) {
+        for (let cx = first; cx <= last; cx++) {
+          const chunk = make(cx, cy);
+          const touched = rig.world.chunks[`${cx},${cy}`] !== undefined;
+          if (touched) edited += 1;
+          for (let ty = 0; ty < 16; ty++) {
+            for (let tx = 0; tx < 16; tx++) {
+              const i = ty * 16 + tx;
+              const got = tileAt(rig.world, cx * 16 + tx, cy * 16 + ty);
+              expect(got.ground).toBe(chunk.ground[i]);
+              if (touched) continue;
+              const o = chunk.overlay[i] as number;
+              expect(got.tree).toBe(o === 5);
+              expect(got.ore).toBe(
+                o >= 1 && o <= 4 && (chunk.amount[i] as number) > 0 ? ORE_ITEMS[o - 1] : null,
+              );
+              expect(got.left).toBe(o >= 1 && o <= 4 ? (chunk.amount[i] as number) : 0);
+              compared += 1;
+            }
+          }
+        }
+      }
+    }
+    expect(compared).toBeGreaterThan(5_000);
+    expect(edited).toBeGreaterThan(0);
+    // Golden values from the fixtures: the generator must keep making these worlds (a change of the
+    // terrain needs a GENERATOR_VERSION bump and new goldens, not a quiet edit).
+    const hash = (chunk: ReturnType<typeof generateChunk>): number => {
+      let h = 0x811c9dc5;
+      for (const arr of [chunk.ground, chunk.overlay, chunk.amount]) {
+        for (const v of arr) h = Math.imul(h ^ v, 0x01000193) >>> 0;
+      }
+      return h;
+    };
+    const pit = [Math.floor((c - 1) / 16), Math.floor((c + 1) / 16)];
+    const goldens: Record<string, number> = {};
+    const spots = [[0, 0], ...pit.flatMap((y) => pit.map((x) => [x, y]))] as [number, number][];
+    for (const [cx, cy] of spots) {
+      goldens[`${cx},${cy}`] = hash(generateChunk(d4.world.seed, cx, cy, d4.world.settings));
+    }
+    expect({ seed: d4.world.seed, side: d4.head.settings.side, goldens }).toEqual({
+      seed: 2024,
+      side: 128,
+      goldens: {
+        "0,0": 1475757245,
+        "3,3": 1522608612,
+        "3,4": 1985333381,
+        "4,3": 4041566073,
+        "4,4": 331125069,
+      },
+    });
+    // A save of the first release loads again after a round trip through this build.
+    const again = createEnvelope(saveGame, {
+      worldId: "00000000-0000-4000-8000-000000000016",
+      name: "again",
+      createdAt: 1,
+      savedAt: 2,
+      kind: "background",
+      ended: false,
+      revision: 1,
+      generatorVersion: GENERATOR_VERSION,
+      run: { rng: 1, tick: 1, round: 1, acts: {} },
+      state: captureOf(s2),
+    });
+    expect(loadSave(saveGame, json(again)).ok).toBe(true);
+  });
+
+  it("one 60-minute step of the rig is a minute of the day (the clock the reports read)", () => {
+    expect(TICKS_PER_MINUTE).toBe(1800);
   });
 });

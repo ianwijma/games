@@ -140,7 +140,7 @@ describe("queueing a craft", () => {
     const events = rig.act(0, make("plank"));
     expect(shape(rig)).toEqual([["plank", 1]]);
     expect(count(rig, "wood")).toBe(4);
-    expect(events.map((e) => e.t)).toEqual(["inv", "craft"]);
+    expect(events.map((e) => e.t)).toEqual(["craft"]);
   });
 
   it("a hold queues n, or as many as can be made", () => {
@@ -160,7 +160,7 @@ describe("queueing a craft", () => {
   it("refuses when nothing can be made, changing nothing", () => {
     const rig = createRig(1);
     rig.give(0, "stone", 3);
-    const before = structuredClone(rig.state);
+    const before = rig.copy();
     const n = rig.events.length;
     expect(() => rig.act(0, make("plank", 10))).toThrow("Not enough items.");
     expect(rig.state).toEqual(before);
@@ -194,7 +194,7 @@ describe("queueing a craft", () => {
       rig.act(0, make("gear"));
     }
     expect(me(rig).craft).toHaveLength(10);
-    const before = structuredClone(rig.state);
+    const before = rig.copy();
     expect(() => rig.act(0, make("plank"))).toThrow("The queue is full.");
     expect(rig.state).toEqual(before);
     rig.act(0, make("gear"));
@@ -343,7 +343,7 @@ describe("running the chain", () => {
     rig.act(0, make("belt"));
     rig.run(14);
     const done = rig.step();
-    expect(done.map((e) => e.t)).toEqual(["inv", "gain", "craft"]);
+    expect(done.map((e) => e.t)).toEqual(["gain", "craft"]);
     expect(done.find((e) => e.t === "gain")).toEqual({
       t: "gain",
       p: "p0",
@@ -421,7 +421,7 @@ describe("waiting for room", () => {
     rig.run(5);
     me(rig).inv[13] = null; // the stone that was there is gone: 20 less
     const events = rig.step();
-    expect(events.map((e) => e.t)).toEqual(["inv", "gain", "craft"]);
+    expect(events.map((e) => e.t)).toEqual(["gain", "craft"]);
     expect(count(rig, "plank")).toBe(1);
     expect(me(rig).craft).toEqual([{ recipe: "belt", n: 1, left: 15, held: [1, 1] }]);
     check(rig, v0 - 20);
@@ -432,7 +432,7 @@ describe("waiting for room", () => {
 
   it("a waiting head cannot be cancelled below one craft", () => {
     const { rig } = waiting();
-    const before = structuredClone(rig.state);
+    const before = rig.copy();
     const n = rig.events.length;
     expect(() => rig.act(0, cancel(0, "plank"))).toThrow("That craft is done. Make room for it.");
     expect(() => rig.act(0, cancel(0, "plank", true))).toThrow(
@@ -445,7 +445,7 @@ describe("waiting for room", () => {
   it("cancel all drops what depends on it and leaves the waiting head", () => {
     const { rig, v0 } = waiting();
     const events = rig.act(0, { type: "cancelCraft" });
-    expect(events.map((e) => e.t)).toEqual(["inv", "craft"]);
+    expect(events.map((e) => e.t)).toEqual(["craft"]);
     expect(me(rig).craft).toEqual([{ recipe: "plank", n: 1, left: 0, held: [1] }]);
     expect(count(rig, "gear")).toBe(20);
     check(rig, v0);
@@ -474,7 +474,7 @@ describe("cancelling in the middle of a chain", () => {
   it("one craft of a group with spare output changes nothing else", () => {
     const { rig, v0 } = chain();
     const events = rig.act(0, cancel(1, "gear"));
-    expect(events.map((e) => e.t)).toEqual(["inv", "craft"]);
+    expect(events.map((e) => e.t)).toEqual(["craft"]);
     expect(shape(rig)).toEqual([
       ["plank", 10],
       ["gear", 19],
@@ -590,7 +590,7 @@ describe("cancelling in the middle of a chain", () => {
     const { rig, v0 } = chain();
     rig.run(7);
     const events = rig.act(0, { type: "cancelCraft" });
-    expect(events.map((e) => e.t)).toEqual(["inv", "craft"]);
+    expect(events.map((e) => e.t)).toEqual(["craft"]);
     expect(me(rig).craft).toEqual([]);
     expect(count(rig, "wood")).toBe(10);
     expect(count(rig, "iron-plate")).toBe(20);
@@ -602,7 +602,7 @@ describe("cancelling in the middle of a chain", () => {
     rig.run(5);
     const inv = me(rig).inv;
     for (let i = 0; i < 15; i++) inv[i] = stone();
-    const before = structuredClone(rig.state);
+    const before = rig.copy();
     const n = rig.events.length;
     expect(() => rig.act(0, cancel(1, "gear", true))).toThrow("Make room first");
     expect(() => rig.act(0, { type: "cancelCraft" })).toThrow("Make room first");
@@ -623,7 +623,7 @@ describe("cancelling in the middle of a chain", () => {
 
   it("refuses a group that changed since it was shown", () => {
     const { rig } = chain();
-    const before = structuredClone(rig.state);
+    const before = rig.copy();
     const n = rig.events.length;
     expect(() => rig.act(0, cancel(1, "plank"))).toThrow("The queue changed.");
     expect(() => rig.act(0, cancel(9, "gear"))).toThrow("The queue changed.");
@@ -648,7 +648,7 @@ describe("events and sync", () => {
   it("the queue event is a copy, and a guest applying it gets the host's queue", () => {
     const { rig } = chain();
     rig.run(20);
-    const guest = structuredClone(rig.state);
+    const guest = structuredClone(rig.head);
     const id = must(rig.ids[0]);
     must(guest.players[id]).craft = [];
     const queued = rig.events.filter((e) => e.t === "craft");

@@ -36,9 +36,12 @@ export function OwnerSlip({
   onRetry,
   theme,
   message,
+  lost,
 }: {
   /** "load-failed" only: why (the shell's text for a row it could not read). */
   message?: string | undefined;
+  /** "load-failed" only: the world's save is missing or damaged (the runtime's `saveLost`). */
+  lost?: boolean | undefined;
   screen: OwnerScreen;
   ownerName: string;
   /** Relay-clock ms of the owner state's deadline; null while loading. */
@@ -71,7 +74,11 @@ export function OwnerSlip({
           <>
             <h1>The world could not be loaded.</h1>
             {message && <p>{message}</p>}
-            <p className="muted">Try again, or leave. Everyone else keeps waiting.</p>
+            <p className="muted">
+              {lost
+                ? "Try again, or leave and use Import file on the start screen to go on from a backup. Everyone else keeps waiting until you leave."
+                : "Try again, or leave. Everyone else keeps waiting."}
+            </p>
             <Button variant="primary" onClick={onRetry}>
               Retry
             </Button>

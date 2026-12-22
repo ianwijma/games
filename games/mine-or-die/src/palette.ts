@@ -18,7 +18,30 @@ export const PALETTE: readonly string[] = [
   "#ff8f7a", // salmon
 ];
 
-/** A player's colour: by index in the round's seat order, derived, never stored (before 2B). */
+/** A colour by index; any whole number, the palette repeats. */
 export function seatColour(seat: number): string {
   return PALETTE[((seat % PALETTE.length) + PALETTE.length) % PALETTE.length] as string;
+}
+
+/**
+ * A character's colour (2C, d165): `PALETTE[n mod 10]`, `n` the character's creation order in the
+ * world (0 for the first). Ids are "c" and a number that counts up from 1 (`nextChar`), so `n` is
+ * that number minus one. Derived, never stored, so a save, a rename, a reassign or a seat change
+ * keeps it, and the first 10 characters of a world all differ. At 20 players two share a colour;
+ * the name tells them apart. An id with no number gets `fallback`.
+ */
+export function characterColour(characterId: string | undefined, fallback = 0): string {
+  const n = characterId === undefined ? Number.NaN : Number(/^c(\d{1,6})$/.exec(characterId)?.[1]);
+  return seatColour(Number.isFinite(n) ? Math.max(0, n - 1) : fallback);
+}
+
+/** The colour of the player in `seat` of a round: its character's, else the seat index's. */
+export function playerColour(
+  round: { seats: readonly string[]; plays: Record<string, { c: string } | undefined> },
+  seat: number,
+): string {
+  const id = round.seats[seat];
+  const book = round.plays as Record<string, { c: string } | undefined> | undefined;
+  const plays = id !== undefined && book && Object.hasOwn(book, id) ? book[id] : undefined;
+  return characterColour(plays?.c, seat);
 }

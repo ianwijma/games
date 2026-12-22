@@ -16,6 +16,7 @@ import type {
 } from "@games/game";
 import type { Json } from "@games/protocol";
 import type { ReactNode } from "react";
+import type { AreaStats } from "./area";
 import type { AnyHostTools, Muzzle, Point, RealtimeResult, RoundState } from "./types";
 import type { CreateSimulation } from "./worker";
 
@@ -113,6 +114,21 @@ export interface RealtimeView<State> {
   /** With `loadFailed` from a load that settled as an error: the shell's text for the owner. */
   loadMessage?: string;
   /**
+   * `world` games, owner only: the world's head leaves no room beside it for the pieces of the area
+   * stream (the head takes the whole 64,000 bytes of a commit, counted packed), so the guests get no
+   * more of the map until it gets smaller. The shell or the game may say so. The core logs it once.
+   */
+  areaStopped?: true;
+  /**
+   * `world` games, owner only: a reload found this world's save missing or damaged on this device
+   * (2B's load settled "missing" or "invalid" on each of `WORLD_LOAD_TRIES` reads, a second apart).
+   * Nothing was installed and the room is NOT closed: it stays, and the guests keep waiting, until
+   * the owner taps Leave. The shell shows the load sheet with `loadMessage`
+   * (`WORLD_SAVE_LOST_MESSAGE`: "This world's save is missing or damaged on this device."), Retry
+   * (one more read) and Leave. The stored row, if any, is left as it is.
+   */
+  saveLost?: "missing" | "invalid";
+  /**
    * Fixed-owner rooms, guests: the owner's wait or load is over, but the round's full game after
    * it has not come yet. The shell keeps the "loading the world" slip up until it does.
    */
@@ -197,6 +213,12 @@ export interface CaptureOptions {
   kind?: SaveKind;
   /** Default false. */
   ended?: boolean;
+  /**
+   * A recovery copy, not a save (2C, "Recovery copy"): the capture is not noted as the run's
+   * newest, so a teardown or link capture at the same tick is still taken and written as a full
+   * save. Use it with `pause: false`.
+   */
+  recovery?: boolean;
 }
 
 /**
@@ -288,8 +310,30 @@ export interface JoinActions {
   refuse(id: PlayerId): boolean;
 }
 
+/**
+ * `world` games: the page's area cache (the object `predict` gets) and a signal for its changes.
+ * The cache is changed in place, so a reader watches `version()`: it moves when an item was
+ * installed or dropped and when a new round made a new cache.
+ */
+export interface AreaCacheReader<Cache> {
+  /** The cache of the installed round, or undefined before the first full game. */
+  get(): Cache | undefined;
+  /** Counts the changes; never goes back. */
+  version(): number;
+  /** Calls `listener` after every change. Returns an unsubscribe function. */
+  subscribe(listener: () => void): () => void;
+}
+
 /** Props of a real-time game's Board (packages/react passes these). */
-export interface RealtimeBoardProps<State, Controls, Action, Config, Snapshot, Event> {
+export interface RealtimeBoardProps<
+  State,
+  Controls,
+  Action,
+  Config,
+  Snapshot,
+  Event,
+  Cache = unknown,
+> {
   handle: RealtimeHandle<State, Controls, Action, Snapshot, Event>;
   view: RealtimeView<State>;
   me: PlayerId | null;
@@ -318,6 +362,14 @@ export interface RealtimeBoardProps<State, Controls, Action, Config, Snapshot, E
    * own banner; a board may list the joiners in its menu with these. Absent for everyone else.
    */
   joinActions?: JoinActions;
+  /**
+   * `world` games only: the page's area cache, the same object `predict` gets. Changed in place:
+   * draw from it on every frame, and let `areaVersion` re-render the board when an item installs.
+   * Undefined for a game without `world`, and before the first full game.
+   */
+  areaCache?: Cache;
+  /** `world` games only: moves whenever `areaCache` changed (see `AreaCacheReader.version`). */
+  areaVersion?: number;
 }
 
 /** Reads the host store (`RealtimeContext.keep`). Wherever the host is, the same calls work. */
@@ -340,8 +392,10 @@ export type KeptEntry =
  * round runs or has ended, null in the lobby, so packages/react's lobby works unchanged.
  * `act` is not used: actions go through the handle.
  */
-export interface RealtimeSession<State, Controls, Action, Config, Snapshot, Event>
+export interface RealtimeSession<State, Controls, Action, Config, Snapshot, Event, Cache = unknown>
   extends Session<never, RealtimeView<State>, Config> {
+  /** `world` games: the area cache and its change signal (see `AreaCacheReader`). Undefined otherwise. */
+  readonly area: AreaCacheReader<Cache> | undefined;
   /** A handle for one mounted board. The same session serves every attach. */
   attach(): RealtimeHandle<State, Controls, Action, Snapshot, Event>;
   /**
@@ -397,6 +451,17 @@ export interface RealtimeSession<State, Controls, Action, Config, Snapshot, Even
   fence(): FinalizationFence;
   /** Debug counters, or null when they are off (the default). */
   stats(): RealtimeStats | null;
+  /**
+   * `world` games, owner's page: why a reload found no usable save (see `RealtimeView.saveLost`),
+   * or null. Set once the reads are used up, until Retry asks again.
+   */
+  saveLost(): "missing" | "invalid" | null;
+  /**
+   * True from `destroy` (or a close) until the teardown capture it asked for was handed to
+   * `onCapture`: the page that is going has one last save on its way. A page that reloads
+   * recovers only after it landed (`awaitLingering`).
+   */
+  teardownPending(): boolean;
 }
 
 /** What the lobby and results screens read; the same shape as the turn-based snapshot. */
@@ -433,6 +498,8 @@ export interface RealtimeStats {
   restoredFrames: number[];
   /** Device: the newest frame's predicted position and newest snapshot tick, if any. */
   pose: { x: number; y: number; tick: number; at: number } | null;
+  /** `world` games, owner's page: the area transport's counters (live object). */
+  area?: AreaStats;
 }
 
 export interface RealtimeSessionOptions extends SessionOptions {

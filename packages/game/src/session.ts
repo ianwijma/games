@@ -281,6 +281,12 @@ export function createSessionCore<A, P, Slice, C>(
   let waitAsked: number | null = null;
   /** True once this term has sent a commit marked `ready` (reset by a host change and by `away`). */
   let readySent = false;
+  /**
+   * The seq of the commit that carried `ready`, until the relay confirmed it. It counts as sent
+   * only on its `committed`: a refusal (an `error` naming the seq, or a `committed` for a later
+   * seq) takes the mark back, so the next commit of the driver carries it again.
+   */
+  let readySeq: number | null = null;
   let heartbeat: unknown = null;
 
   const listeners = new Set<() => void>();
@@ -527,11 +533,15 @@ export function createSessionCore<A, P, Slice, C>(
   };
 
   /** Call after a commit went out with `mark`. */
-  const markSent = (mark: OwnerMark | undefined) => {
+  const markSent = (mark: OwnerMark | undefined, seq: number) => {
     if (mark === "ready") {
       readySent = true;
+      readySeq = seq;
       stopHeartbeat();
-    } else if (mark === "away") readySent = false;
+    } else if (mark === "away") {
+      readySent = false;
+      readySeq = null;
+    }
   };
 
   /** Asks the relay for a new wait length when `ms` differs from what it has. Host only. */
@@ -586,7 +596,7 @@ export function createSessionCore<A, P, Slice, C>(
     );
     if (!sent) return null;
     h.seq = seq;
-    markSent(mark);
+    markSent(mark, seq);
     return seq;
   };
 
@@ -644,7 +654,7 @@ export function createSessionCore<A, P, Slice, C>(
         : undefined;
     const mark = markFor(next.phase);
     if (!client.commit(seq, asJson(next), out, realtimePhase, mark)) return false;
-    markSent(mark);
+    markSent(mark, seq);
     h.state = next;
     h.wire = next;
     h.seq = seq;
@@ -716,7 +726,7 @@ export function createSessionCore<A, P, Slice, C>(
     const wireOpts: SendOptions | undefined =
       opts?.maxBytes === undefined && !opts?.onWire ? opts : { ...opts, onWire };
     if (!client.commit(seq, asJson(next), out, undefined, mark, wireOpts)) return null;
-    markSent(mark);
+    markSent(mark, seq);
     h.state = next;
     h.wire = next;
     h.seq = seq;
@@ -768,6 +778,15 @@ export function createSessionCore<A, P, Slice, C>(
 
   /** The relay stored every commit up to `seq`: only now may the host see (and resolve) its own view. */
   const onCommitted = (seq: number) => {
+    if (readySeq !== null && seq >= readySeq) {
+      // Its own `committed` counts the mark; a later seq proves the marked commit was refused.
+      if (seq > readySeq) {
+        readySent = false;
+        // The mark went out and was taken back: the watchdog is fed by the heartbeat again.
+        if (host !== null && client.status === "connected") startHeartbeat();
+      }
+      readySeq = null;
+    }
     const h = host;
     if (h) {
       const ready = h.unconfirmed.filter(([s]) => s <= seq);
@@ -1060,6 +1079,12 @@ export function createSessionCore<A, P, Slice, C>(
       const message = { t: "commit", epoch: client.epoch, seq: h.seq + 1, state, out };
       return new TextEncoder().encode(JSON.stringify(message)).length - "null".length;
     },
+    sentBytes: () => client.sentBytes(),
+    queuedBytes: () => client.queuedBytes(),
+    leaveRoom() {
+      rejectAll("You left");
+      client.leave();
+    },
     end: driverEnd,
     handoff: (to) => client.handoff(to),
     addPlayer({ id, name }) {
@@ -1135,6 +1160,7 @@ export function createSessionCore<A, P, Slice, C>(
       if (status !== "connected") {
         host = null;
         readySent = false;
+        readySeq = null;
         waitAsked = null;
         stopHeartbeat();
       }
@@ -1178,6 +1204,7 @@ export function createSessionCore<A, P, Slice, C>(
       termCounter++;
       // A new term: the relay's Present/Waiting/Loading is decided afresh by this host's commits.
       readySent = false;
+      readySeq = null;
       waitAsked = null;
       stopHeartbeat();
       if (event.isHost) {
@@ -1235,6 +1262,15 @@ export function createSessionCore<A, P, Slice, C>(
     }),
     client.on("committed", (seq) => {
       if (!refused) onCommitted(seq);
+    }),
+    client.on("error", ({ seq }) => {
+      if (refused || seq === undefined) return;
+      if (seq === readySeq) {
+        readySent = false;
+        readySeq = null;
+        if (host !== null && client.status === "connected") startHeartbeat();
+      }
+      live?.commitRefused?.(seq);
     }),
     client.on("message", ({ from, ch, d }) => {
       if (refused) return;

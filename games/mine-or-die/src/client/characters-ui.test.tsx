@@ -9,9 +9,9 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { emptyInventory } from "../inventory";
-import { bound, setWorldLimit } from "../limit";
 import { M } from "../messages";
 import { createRig } from "../testing";
+import { TUNING } from "../tuning";
 import type { Character, Config, State } from "../types";
 import { GoOnSlip } from "./GoOn";
 import { type JoinControls, JoinSection } from "./Join";
@@ -38,7 +38,6 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   host.remove();
-  setWorldLimit(null);
 });
 
 const character = (id: string, name: string, lastDevice: string, items = 0): Character => ({
@@ -95,6 +94,21 @@ function controls(over: Partial<JoinControls> = {}): JoinControls & {
 const show = (game: State, c: JoinControls) =>
   act(() => root.render(<JoinSection game={game} controls={c} />));
 
+describe("the join prompt in a full world", () => {
+  it("tells the owner that a new character cannot join, and only then", () => {
+    const game = world(character("c5", "Rook", DEVICE_A));
+    show(game, controls());
+    expect(host.querySelector("[data-world-full]")).toBeNull();
+    for (let i = 10; Object.keys(game.characters).length + 2 < TUNING.maxCharacters; i++) {
+      game.characters[`c${i}`] = character(`c${i}`, `N${i}`, DEVICE_B);
+    }
+    show(game, controls());
+    expect(host.querySelector("[data-world-full]")?.textContent).toBe(
+      "The world holds 64 characters. A new one cannot join; pick one that is free, or refuse.",
+    );
+  });
+});
+
 describe("the join prompt (d123, d162, d227, d228)", () => {
   it("a free character of this device: play as it, pick another, new character, refuse", async () => {
     const game = world(character("c5", "Rook", DEVICE_A), character("c6", "Sable", DEVICE_B, 3));
@@ -131,9 +145,10 @@ describe("the join prompt (d123, d162, d227, d228)", () => {
     click(named("Pick another"));
     const list = host.querySelector('[aria-label="Characters"]');
     expect(list?.textContent).toContain("Sable");
-    expect(list?.textContent).toContain("3 items");
+    // A page holds no one else's items: no count, not even a false "no items".
+    expect(list?.textContent).not.toMatch(/items?/);
     expect(list?.textContent).not.toContain("Rook"); // the suggested one has its own button
-    await clickAsync(named("Sable3 items"));
+    await clickAsync(named("Sable"));
     expect(c.onPick).toHaveBeenCalledWith("p9", "c6", DEVICE_A);
     expect(c.onLetIn).toHaveBeenCalledWith("p9");
   });
@@ -189,27 +204,10 @@ describe("the join prompt (d123, d162, d227, d228)", () => {
     expect(c.onPick).not.toHaveBeenCalled();
   });
 
-  it("the world is full: no character fits, only Refuse and the message", () => {
+  it("a character is always offered: there is no size limit any more (2C)", () => {
     const game = world(character("c5", "Rook", DEVICE_A));
-    setWorldLimit(bound(game, game.seats)); // the seat's footprint alone does not fit
     show(game, controls());
-    expect(text()).toContain("The world is full for this version.");
-    expect(labels()).toEqual(["Refuse"]);
-  });
-
-  it("only the new record does not fit: existing characters only, with the message", () => {
-    const game = world(character("c5", "Rook", DEVICE_A));
-    setWorldLimit(bound(game, [...game.seats, "p9"], [], 0, -1));
-    show(game, controls());
-    expect(text()).toContain("The world is full for this version.");
-    expect(labels()).toEqual(["Play as Rook", "Refuse"]);
-  });
-
-  it("shows the message once when `admit` already said it", () => {
-    const game = world();
-    setWorldLimit(bound(game, game.seats));
-    show(game, controls({ joiners: [{ id: "p9", name: "Dana", why: M.full, device: DEVICE_A }] }));
-    expect(text().split(M.full).length - 1).toBe(1);
+    expect(labels()).toEqual(["Play as Rook", "New character", "Refuse"]);
   });
 
   it("every control is a button of at least 44 px (CSS) and nothing is a text input", () => {
@@ -238,7 +236,8 @@ describe("the players sheet (d36, d123)", () => {
     expect(seats[0]?.textContent).toContain(`plays ${game.plays.p0?.name}`);
     const free = host.querySelector('[aria-label="Unassigned characters"]');
     expect(free?.textContent).toContain("Rook");
-    expect(free?.textContent).toContain("2 items, out of reach");
+    expect(free?.textContent).toContain("Out of reach");
+    expect(free?.textContent).not.toMatch(/items?/);
   });
 
   it("Change lists the free characters and a new one; a tap reassigns the seat", async () => {
@@ -270,10 +269,9 @@ describe("the players sheet (d36, d123)", () => {
     expect(seat.querySelector('[aria-label="Characters for p1"]')).not.toBeNull();
   });
 
-  it("a character held by a waiting joiner's pick is not offered; a full world blocks a new one", () => {
+  it("a character held by a waiting joiner's pick is not offered; a new one always is", () => {
     const game = world(character("c9", "Rook", DEVICE_A));
     game.picks.p8 = { c: "c9", device: "" };
-    setWorldLimit(bound(game, game.seats));
     act(() =>
       root.render(<PlayersSheet game={game} onAssign={async () => null} onClose={() => {}} />),
     );
@@ -281,8 +279,7 @@ describe("the players sheet (d36, d123)", () => {
     click(seat.querySelector("button") as HTMLButtonElement);
     const list = seat.querySelector('[aria-label="Characters for p1"]') as HTMLElement;
     expect(list.textContent).not.toContain("Rook");
-    expect(list.textContent).toContain(M.full);
-    expect((list.querySelector("button") as HTMLButtonElement).disabled).toBe(true);
+    expect((list.querySelector("button") as HTMLButtonElement).disabled).toBe(false);
   });
 
   it("Close calls back", () => {
