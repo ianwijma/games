@@ -9,7 +9,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fixedPrices } from "../prices";
 import { PIT_VALUES } from "../tuning";
-import type { Config, PriceMode } from "../types";
+import type { Character, Config, PriceMode } from "../types";
 import { formatMoney } from "./format";
 import { PriceList, PriceSlip, priceChange } from "./Hud";
 import { PRICE_CHOICES, Settings } from "./Settings";
@@ -101,7 +101,7 @@ describe("the price list", () => {
 });
 
 describe("the price mode setting", () => {
-  const mount = (config: Config, disabled = false, saved?: unknown[]) => {
+  const mount = (config: Config, disabled = false, saved?: Character[]) => {
     const onChange = vi.fn();
     act(() =>
       root.render(

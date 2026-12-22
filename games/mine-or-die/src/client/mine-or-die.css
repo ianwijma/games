@@ -1289,6 +1289,7 @@ body:has(.mod-menu-joins) .join-banner {
   );
   overflow-y: auto;
   overscroll-behavior: contain;
+  touch-action: pan-y;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -2270,6 +2271,31 @@ body:has(.mod-joinbar) .join-banner:not(.mod-joinbar) {
   font-weight: 700;
   line-height: 20px;
   opacity: 0.7;
+}
+
+/* A narrow screen: the name and Close share the first row, the status and Pick recipe the second. */
+@media (max-width: 560px) {
+  /* Wide enough that the status and the button cannot join the first row. */
+  .mod-machine[data-view="machine"] .mod-mtitle {
+    flex: 1 1 150px;
+    order: 1;
+  }
+
+  .mod-machine[data-view="machine"] .mod-mclose {
+    order: 2;
+  }
+
+  .mod-machine[data-view="machine"] .mod-status {
+    order: 3;
+  }
+
+  .mod-machine[data-view="machine"] .mod-mspace {
+    order: 4;
+  }
+
+  .mod-machine[data-view="machine"] .mod-mbtn {
+    order: 5;
+  }
 }
 
 /* A slot that does not take the picked item steps back; a ghost waits for its item. */
