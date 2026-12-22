@@ -91,7 +91,10 @@ import {
 } from "./client/Hud";
 import { JoinBanner, type JoinControls } from "./client/Join";
 import { keyMove, MOVE_KEYS, typing } from "./client/keys";
+import { MachinePanel } from "./client/MachinePanel";
 import { Minimap, Overview } from "./client/Minimap";
+import { useOpenedMachine, wantMachine } from "./client/machinefeed";
+import { viewOf } from "./client/machineview";
 import { emptyLive, type MinimapLive, viewCorners } from "./client/mapview";
 import { type Mine, mineChanged, mineOf, readMine, readPlayers } from "./client/model";
 import { OpenedInventory } from "./client/OpenedInventory";
@@ -135,9 +138,12 @@ import { footprint } from "./factory";
 import type { AreaCache } from "./game";
 import { pitCentre } from "./gen";
 import type { ItemId } from "./items";
+import { KINDS } from "./kinds";
+import { machineInReach } from "./machine";
 import { M } from "./messages";
 import { characterColour, playerColour, seatColour } from "./palette";
 import { pictureOf } from "./picture";
+import type { RecipeId } from "./recipes";
 import { TUNING } from "./tuning";
 import type {
   Action,
@@ -199,6 +205,15 @@ const NO_BUILD: BuildUi = {
   ores: [],
   ore: null,
 };
+
+/** The machine whose panel is open, and whether its recipe list shows (null: when it has no recipe). */
+interface MachineSel {
+  id: number;
+  x: number;
+  y: number;
+  kind: BuildingKind;
+  list: boolean | null;
+}
 
 /** The building whose options menu is open, and where it opened. */
 interface Options {
@@ -286,6 +301,30 @@ export function Board(props: BoardProps) {
     othersRef.current = o;
     setOthersState(o);
   }, []);
+
+  // The machine whose panel is open: the page has asked the host for it (`wantMachine`), and its
+  // slots come as the stream's pieces (`useOpenedMachine`, see `client/machinefeed.ts`). `list` is
+  // the recipe list showing; null leaves the choice to the machine (no recipe: the list).
+  const [machineSel, setMachineSelState] = useState<MachineSel | null>(null);
+  const machineSelRef = useRef(machineSel);
+  const setMachineSel = useCallback((m: MachineSel | null) => {
+    machineSelRef.current = m;
+    setMachineSelState(m);
+  }, []);
+  const machinePiece = useOpenedMachine();
+  const machineSlots =
+    machineSel && machinePiece && machinePiece.id === machineSel.id ? machinePiece.s : null;
+  const machineView =
+    machineSel && machineSlots
+      ? viewOf(machineSel.x, machineSel.y, machineSel.kind, machineSlots)
+      : null;
+  const machineViewRef = useRef(machineView);
+  machineViewRef.current = machineView;
+  const listing = machineSel
+    ? (machineSel.list ?? (machineSlots !== null && machineSlots.r === null))
+    : false;
+  const listingRef = useRef(listing);
+  listingRef.current = listing;
 
   const [note, setNote] = useState<string | null>(null);
   const noteTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -576,7 +615,7 @@ export function Board(props: BoardProps) {
   const tapSlot = useCallback(
     (i: number) => {
       const inv = mineRef.current?.inv ?? [];
-      const r = slotTap(uiRef.current, i, inv);
+      const r = slotTap(uiRef.current, i, inv, machineViewRef.current);
       if (r.ui !== uiRef.current) setUi(r.ui);
       if (r.send) run(r.send);
       // The tap does what it did; the label only names what is in the slot (not after a move).
@@ -587,25 +626,91 @@ export function Board(props: BoardProps) {
   // A drag from one slot to another: the same `move` as tap-then-tap.
   const dropSlot = useCallback(
     (from: number, to: number | null) => {
-      const r = slotDrop(uiRef.current, from, to, mineRef.current?.inv ?? []);
+      const r = slotDrop(
+        uiRef.current,
+        from,
+        to,
+        mineRef.current?.inv ?? [],
+        machineViewRef.current,
+      );
       if (r.ui !== uiRef.current) setUi(r.ui);
       if (r.send) run(r.send);
     },
     [run, setUi],
   );
-  const toggle = useCallback(() => setUi(setOpen(uiRef.current, !uiRef.current.open)), [setUi]);
+
+  /** Closes the machine panel: the page stops wanting it, and the host is told unless it closed it itself. */
+  const closeMachine = useCallback(
+    (tell: boolean) => {
+      if (!machineSelRef.current) return;
+      setMachineSel(null);
+      wantMachine(null);
+      if (uiRef.current.open) setUi(setOpen(uiRef.current, false));
+      if (tell) run({ type: "closeInv" });
+    },
+    [run, setMachineSel, setUi],
+  );
+  /**
+   * A tap on a machine opens its panel in the sheet's place, or says "Too far away". Another
+   * player's items you had open give way (a seat has one thing open).
+   */
+  const openMachine = useCallback(
+    (b: Building, who: { x: number; y: number } | null) => {
+      if (who && !machineInReach(b, who)) {
+        showNote(M.tooFar);
+        return;
+      }
+      if (othersRef.current) {
+        closeOpenedInventory(cacheRef.current);
+        setOthers(null);
+      }
+      wantMachine({ id: b.id, x: b.x, y: b.y });
+      const same = machineSelRef.current?.id === b.id;
+      if (!same) setMachineSel({ id: b.id, x: b.x, y: b.y, kind: b.kind, list: null });
+      if (!uiRef.current.open) setUi(setOpen(uiRef.current, true));
+      run({ type: "openMachine", x: b.x, y: b.y });
+    },
+    [run, setMachineSel, setOthers, setUi, showNote],
+  );
+  const showRecipes = useCallback(
+    (on: boolean) => {
+      const sel = machineSelRef.current;
+      if (sel) setMachineSel({ ...sel, list: on });
+    },
+    [setMachineSel],
+  );
+  const pickRecipe = useCallback(
+    (recipe: RecipeId) => {
+      const sel = machineSelRef.current;
+      if (!sel) return;
+      run({ type: "machineRecipe", x: sel.x, y: sel.y, recipe });
+      setMachineSel({ ...sel, list: false });
+    },
+    [run, setMachineSel],
+  );
+  const closePanel = useCallback(() => closeMachine(true), [closeMachine]);
+
+  const toggle = useCallback(() => {
+    if (machineSelRef.current) closeMachine(true);
+    else setUi(setOpen(uiRef.current, !uiRef.current.open));
+  }, [closeMachine, setUi]);
   const close = useCallback(() => {
-    if (uiRef.current.open) setUi(setOpen(uiRef.current, false));
-  }, [setUi]);
+    if (machineSelRef.current) closeMachine(true);
+    else if (uiRef.current.open) setUi(setOpen(uiRef.current, false));
+  }, [closeMachine, setUi]);
   const drag = useSlotDrag(dropSlot);
   // Escape lets go of one thing per press: a menu, dialog, options menu or the chat first (each
-  // closes itself on the same key, so this stays out of the way), then the sheet, then the held item.
+  // closes itself on the same key, so this stays out of the way), then the machine's recipe list
+  // (back to the machine), the machine panel or the sheet, then the held item.
   const overlayRef = useRef(false);
   const pressEscape = useCallback(() => {
     if (overlayRef.current || document.querySelector(".chat.sheet")) return;
-    if (uiRef.current.open) setUi(setOpen(uiRef.current, false));
+    if (machineSelRef.current) {
+      if (listingRef.current) showRecipes(false);
+      else closeMachine(true);
+    } else if (uiRef.current.open) setUi(setOpen(uiRef.current, false));
     else setUi(letGo(uiRef.current));
-  }, [setUi]);
+  }, [closeMachine, setUi, showRecipes]);
   const onTab = useCallback((t: SheetTab) => setUi(setTab(uiRef.current, t)), [setUi]);
   const onCraft = useCallback(
     (recipe: string, n: number) => run({ type: "craft", recipe, n }),
@@ -640,6 +745,19 @@ export function Board(props: BoardProps) {
       setOptions(null);
     }
   }, [phase]);
+  // The panel closes with the day's end, and when the host closes the piece (`s: null`: out of reach
+  // or the machine is gone). The host already knows in the second case, so nothing is sent.
+  useEffect(() => {
+    if (phase !== "day") closeMachine(true);
+  }, [phase, closeMachine]);
+  const hostClosed = machinePiece !== null && machinePiece.s === null;
+  useEffect(() => {
+    if (hostClosed && machineSelRef.current?.id === machinePiece?.id) closeMachine(false);
+  }, [hostClosed, machinePiece, closeMachine]);
+  // Another player's items or the menu's sheets open in the same place: the panel gives way.
+  useEffect(() => {
+    if (others) closeMachine(false);
+  }, [others, closeMachine]);
   const toggleMenu = useCallback(() => setMenuOpen((open) => !open), []);
   const closeOptions = useCallback(() => setOptions(null), []);
   const closeSlip = useCallback(() => setSlip(false), []);
@@ -686,6 +804,7 @@ export function Board(props: BoardProps) {
     confirmBuild,
     turnBuild,
     openOptions,
+    openMachine,
   });
   api.current = {
     run,
@@ -703,6 +822,7 @@ export function Board(props: BoardProps) {
     confirmBuild,
     turnBuild,
     openOptions,
+    openMachine,
   };
 
   // A held or highlighted slot that has been emptied is let go.
@@ -902,6 +1022,14 @@ export function Board(props: BoardProps) {
         return;
       }
       const bs = buildRef.current;
+      // A machine in reach opens its panel. With a building in hand only a tap on the machine's own
+      // tile does; anywhere else the ghost is placed as before.
+      const tapped = bs.kind ? tileUnder(cx, cy) : null;
+      const machine = tapped ? buildingAt(world, tapped.x, tapped.y) : buildingUnder(cx, cy);
+      if (machine && KINDS[machine.kind].works) {
+        api.current.openMachine(machine, drawn);
+        return;
+      }
       if (bs.kind) {
         // A building is held: a tap puts the ghost there; a mouse click places it.
         const t = tileUnder(cx, cy);
@@ -983,6 +1111,9 @@ export function Board(props: BoardProps) {
         // A mouse always drags or clicks the ghost; a finger must start on it (or just beside it).
         if (mouse) return true;
         const t = tileUnder(x, y);
+        // A machine's own tiles are left out, so one beside the ghost can still be tapped.
+        const on = world ? buildingAt(world, t.x, t.y) : undefined;
+        if (on && KINDS[on.kind].works) return false;
         return ghostFootprint().some((g) => Math.abs(g.x - t.x) <= 1 && Math.abs(g.y - t.y) <= 1);
       },
       building(x, y) {
@@ -1455,7 +1586,7 @@ export function Board(props: BoardProps) {
         />
       )}
       {dayOn && slip && state && !menuOpen && (
-        <PriceSlip prices={state.prices} onClose={closeSlip} />
+        <PriceSlip prices={state.prices} mode={state.settings.priceMode} onClose={closeSlip} />
       )}
       {dayOn && options && (
         <OptionsMenu
@@ -1502,7 +1633,20 @@ export function Board(props: BoardProps) {
           // Another player's items, to look at (d105): in the sheet's place while they are open.
           <OpenedInventory name={nameOf(others.who)} slots={others.slots} onClose={closeOthers} />
         )}
-        {sheetShown && mine && !(dayOn && others) && (
+        {sheetShown && mine && dayOn && machineSel && (
+          <MachinePanel
+            machine={{ x: machineSel.x, y: machineSel.y, kind: machineSel.kind, s: machineSlots }}
+            mine={mine}
+            ui={ui}
+            listing={listing}
+            onSlot={tapSlot}
+            onDrag={drag.start}
+            onList={showRecipes}
+            onPick={pickRecipe}
+            onClose={closePanel}
+          />
+        )}
+        {sheetShown && mine && !machineSel && !(dayOn && others) && (
           <Sheet
             mine={mine}
             prices={state?.prices ?? NO_PRICES}

@@ -187,6 +187,19 @@ export function machineStatus(b: Pick<Building, "kind">, m: MachineState): Machi
 
 // -- by hand ----------------------------------------------------------------------------------
 
+/** True when the nearest tile of the building is within build reach of the player at `p`. */
+export function machineInReach(
+  b: Pick<Building, "kind" | "x" | "y" | "rot">,
+  p: Pick<PlayerHead, "x" | "y">,
+): boolean {
+  const reach = TUNING.buildReachTiles;
+  return tilesOf(b.kind, b.x, b.y, b.rot).some((t) => {
+    const dx = t.x + 0.5 - p.x;
+    const dy = t.y + 0.5 - p.y;
+    return dx * dx + dy * dy <= reach * reach;
+  });
+}
+
 /** The machine covering (x, y), when its nearest tile is within reach. */
 function machineAtTile(
   world: World,
@@ -197,13 +210,7 @@ function machineAtTile(
   const b = buildingAt(world, x, y);
   const m = b ? machineOf(world, b) : undefined;
   if (!b || !m) throw new GameError(M.notAMachine);
-  const reach = TUNING.buildReachTiles;
-  const near = tilesOf(b.kind, b.x, b.y, b.rot).some((t) => {
-    const dx = t.x + 0.5 - p.x;
-    const dy = t.y + 0.5 - p.y;
-    return dx * dx + dy * dy <= reach * reach;
-  });
-  if (!near) throw new GameError(M.tooFar);
+  if (!machineInReach(b, p)) throw new GameError(M.tooFar);
   return { b, m };
 }
 

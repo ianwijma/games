@@ -5,12 +5,19 @@
  * to the device and sends nothing. Sheet open: tap an item to highlight it, then tap a slot to move
  * it there (`move`, d105); tapping the highlighted item again cancels. Closing the sheet keeps the
  * held slot.
+ *
+ * The machine panel (spec 3A) is the sheet's other face: the same picked item and the same drags, with
+ * the machine's slots as more places. Every place on screen is one number: 0 to 14 an inventory slot,
+ * `MACHINE_BASE` plus the machine's own slot number a slot of the machine. A tap on an item and then
+ * on a machine slot puts it in (`machinePut`); a tap on a machine slot with nothing picked takes what
+ * is there (`machineTake`).
  */
 import { countItem } from "../inventory";
 import type { ItemId, Slot } from "../items";
+import { accepts, SLOT_OUT, slotCount, slotItem } from "../machine";
 import { RECIPE_LIST, type Recipe } from "../recipes";
 import { TUNING } from "../tuning";
-import type { Action } from "../types";
+import type { Action, BuildingKind, MachineState } from "../types";
 
 export const HOTBAR = TUNING.hotbarSlots;
 export const SLOTS = TUNING.inventorySlots;
@@ -41,8 +48,78 @@ export function setOpen(ui: UiState, open: boolean): UiState {
 
 export const setTab = (ui: UiState, tab: SheetTab): UiState => ({ ...ui, tab, picked: null });
 
-/** A tap on a slot (the hotbar's are 0 to 4, the sheet's 5 to 14), or the matching key. */
-export function slotTap(ui: UiState, slot: number, inv: readonly Slot[]): TapResult {
+/** The first number of a machine's slots: past the inventory's, so one number names any place on screen. */
+export const MACHINE_BASE = 100;
+
+/** The place number of a machine's own slot (0 to 2 inputs, 3 fuel, 4 output). */
+export const machinePlace = (slot: number): number => MACHINE_BASE + slot;
+
+/** The machine's own slot number of a place, or null when the place is an inventory slot. */
+export const machineSlotOf = (place: number): number | null =>
+  place >= MACHINE_BASE && place <= MACHINE_BASE + SLOT_OUT ? place - MACHINE_BASE : null;
+
+/** The machine the panel shows: where it stands, what it is and what its slots hold now. */
+export interface MachineView {
+  x: number;
+  y: number;
+  kind: BuildingKind;
+  state: MachineState;
+}
+
+/** True when the machine's slot holds something to take. */
+const hasContent = (m: MachineView, slot: number): boolean =>
+  slotItem(m, m.state, slot) !== null && slotCount(m.state, slot) > 0;
+
+/** The `machinePut` of the stack in inventory slot `from` into machine slot `slot`, or null when the slot refuses it. */
+function putOf(
+  m: MachineView,
+  from: number,
+  slot: number,
+  inv: readonly Slot[],
+): Extract<Action, { type: "machinePut" }> | null {
+  const have = inv[from];
+  if (!have || accepts(m, m.state, slot, have.item) <= 0) return null;
+  return { type: "machinePut", x: m.x, y: m.y, from, item: have.item, slot };
+}
+
+/**
+ * True for a machine slot that does not take the picked item: the panel mutes it. Nothing is muted
+ * with nothing picked, and a slot is never muted for an item it takes.
+ */
+export function isMuted(
+  ui: UiState,
+  place: number,
+  inv: readonly Slot[],
+  machine: MachineView | null,
+): boolean {
+  const slot = machineSlotOf(place);
+  const have = ui.open && ui.picked !== null ? inv[ui.picked] : null;
+  if (slot === null || !machine || !have) return false;
+  return accepts(machine, machine.state, slot, have.item) <= 0;
+}
+
+/**
+ * A tap on a slot (the hotbar's are 0 to 4, the sheet's 5 to 14, a machine's `machinePlace`), or the
+ * matching key. `machine` is the open panel's machine, or null with none.
+ */
+export function slotTap(
+  ui: UiState,
+  slot: number,
+  inv: readonly Slot[],
+  machine: MachineView | null = null,
+): TapResult {
+  const into = machineSlotOf(slot);
+  if (into !== null) {
+    if (!ui.open || !machine) return { ui };
+    if (ui.picked === null) {
+      const take = { type: "machineTake", x: machine.x, y: machine.y, slot: into } as const;
+      return hasContent(machine, into) ? { ui, send: take } : { ui };
+    }
+    // A slot that refuses the item changes nothing: the item stays picked for another slot.
+    if (!inv[ui.picked]) return { ui: { ...ui, picked: null } };
+    const put = putOf(machine, ui.picked, into, inv);
+    return put ? { ui: { ...ui, picked: null }, send: put } : { ui };
+  }
   if (slot < 0 || slot >= SLOTS) return { ui };
   if (!ui.open) {
     if (slot >= HOTBAR) return { ui };
@@ -63,15 +140,30 @@ export const letGo = (ui: UiState): UiState => (ui.held === null ? ui : { ...ui,
 /**
  * An item dragged from one slot onto another: the same `move` as tap-then-tap (merge the same
  * items, swap different ones). Dropping on its own slot, on an empty source or outside is nothing.
+ * With a machine open an item dropped on one of its slots is put there, and a machine slot dropped on
+ * an inventory slot is taken; a drop between two machine slots, or on a slot that refuses, is nothing.
  */
 export function slotDrop(
   ui: UiState,
   from: number,
   to: number | null,
   inv: readonly Slot[],
+  machine: MachineView | null = null,
 ): TapResult {
   const next = ui.picked === null ? ui : { ...ui, picked: null };
-  if (to === null || from === to || !inv[from]) return { ui: next };
+  if (to === null || from === to) return { ui: next };
+  const out = machineSlotOf(from);
+  const into = machineSlotOf(to);
+  if (out !== null || into !== null) {
+    if (!machine || (out !== null && into !== null)) return { ui: next };
+    if (out !== null) {
+      if (to < 0 || to >= SLOTS || !hasContent(machine, out)) return { ui: next };
+      return { ui: next, send: { type: "machineTake", x: machine.x, y: machine.y, slot: out } };
+    }
+    const put = into === null ? null : putOf(machine, from, into, inv);
+    return put ? { ui: next, send: put } : { ui: next };
+  }
+  if (!inv[from]) return { ui: next };
   if (from < 0 || from >= SLOTS || to < 0 || to >= SLOTS) return { ui: next };
   return { ui: next, send: { type: "move", from, to } };
 }
