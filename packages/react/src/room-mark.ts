@@ -99,8 +99,25 @@ export interface ActiveMark {
 
 export interface ActiveMarkOptions {
   intervalMs?: number;
-  /** The owner's page, room opened from a world: written with the mark, removed when the room is over. */
-  worldId?: string;
+  /**
+   * The owner's page, room opened from a world: written with the mark, removed when the room is
+   * over. Null: the run has no world (none could be opened yet), so the key is removed at once and
+   * a reload never restores another run's world over it.
+   */
+  worldId?: string | null;
+}
+
+/**
+ * Whether a close ends this page's seat for good, so the room's world key may go (2B). Only
+ * `left`, `kicked` and `room-closed` (any `why`: update, owner-gone, owner-left), or a seat token
+ * the client forgot (`resume-failed`, `room-not-found`, `bad-token`, a room closed for an update
+ * while away). `replaced`, `outdated`, `game-mismatch`, `error` and `local` keep the seat: another
+ * tab or a newer page of this browser resumes it and needs the key.
+ */
+export function seatGone(closed: { reason: string } | null, hasToken: boolean): boolean {
+  if (!hasToken) return true;
+  if (closed === null) return false;
+  return closed.reason === "left" || closed.reason === "kicked" || closed.reason === "room-closed";
 }
 
 /** The mark of one room (`code`) of one game. Only this room's own keys are ever removed. */
@@ -125,7 +142,8 @@ export function createActiveMark(
     start() {
       if (running) return;
       running = true;
-      if (options.worldId !== undefined) storage.set(world, options.worldId);
+      if (options.worldId === null) storage.remove(world);
+      else if (options.worldId !== undefined) storage.set(world, options.worldId);
       tick();
     },
     touch() {

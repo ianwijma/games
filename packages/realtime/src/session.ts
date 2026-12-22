@@ -33,6 +33,7 @@ import { ActionQueue, type ActionStore, type SavedActions } from "./actions";
 import type {
   ActionAnswer,
   CaptureOptions,
+  CaptureStamp,
   ConnectionOverlay,
   FinalizationFence,
   KeptEntry,
@@ -342,7 +343,7 @@ export function createRealtimeSession<
       }
       if (saveGame) {
         try {
-          options.onRunStart?.({ usedSave });
+          options.onRunStart?.({ usedSave, round });
         } catch {
           // the shell's bookkeeping must not refuse a Start
         }
@@ -1720,17 +1721,35 @@ export function createRealtimeSession<
       lastCapture = { round: capture.round, tick: capture.tick };
     };
 
+    /** The shell's run binding, read at a capture's trigger (2B). Never throws. */
+    const takeStamp = (): CaptureStamp | null | undefined => {
+      if (!options.stampCapture) return undefined;
+      try {
+        return options.stampCapture();
+      } catch {
+        return null;
+      }
+    };
+    const stamped = (
+      result: RealtimeCapture<State> | null,
+      stamp: CaptureStamp | null | undefined,
+    ) => {
+      if (result && stamp !== undefined) result.stamp = stamp;
+      return result;
+    };
+
     /** `handle.capture`: this page's run, paused at the captured tick unless `pause` is false. */
     const capture = (given: CaptureOptions = {}): Promise<RealtimeCapture<State> | null> => {
       const r = run;
       if (!saveGame || !r || !runValid(r)) return Promise.resolve(null);
+      const stamp = takeStamp();
       return requestCapture(
         r,
         { pause: given.pause ?? true, kind: given.kind ?? "leave", ended: given.ended ?? false },
         false,
       ).then((result) => {
         if (result) noteCapture(result);
-        return result;
+        return stamped(result, stamp);
       });
     };
 
@@ -1756,6 +1775,9 @@ export function createRealtimeSession<
       // The session's store goes with `closed` and `dispose`, before the worker answers: the
       // capture keeps its own copy, which the worker's late `keep` messages still update.
       const store = new Map(kept);
+      // Who the capture belongs to is read now, at the trigger: the page may bind another run or
+      // go away before the worker answers.
+      const stamp = takeStamp();
       run = null;
       fullFor.clear();
       fullInflight = false;
@@ -1765,7 +1787,7 @@ export function createRealtimeSession<
         r.port.terminate();
         if (!result || sameTickAsLast(result)) return;
         noteCapture(result);
-        options.onCapture?.(result);
+        options.onCapture?.(stamped(result, stamp) as RealtimeCapture<State>);
       });
     };
 
@@ -1915,15 +1937,23 @@ export function createRealtimeSession<
         acts: mergeActs(play, envelope.run),
         ...(play.tools && { tools: true as const }),
       };
-      const bytes = new TextEncoder().encode(JSON.stringify(R)).length + ctx.commitOverhead();
-      if (bytes > MAX_SAVE_BYTES) {
-        throw new Error(
-          `the restored round is ${bytes} bytes, over the limit of ${MAX_SAVE_BYTES}`,
-        );
-      }
       // A seat left out is a joiner again: gone from the player list this commit rides with.
       for (const id of refused) ctx.removePlayer(id);
-      const seq = ctx.commit(R, undefined, inFront() ? "ready" : "away");
+      // The size limit is the frame as it goes on the wire, packed (0C, d243), the same measure as
+      // every save: the net client drops a frame over it and says so in `onWire`. Raw JSON is no
+      // measure: a world far over 48,000 bytes raw may pack well under it.
+      const seqBox: { seq: number | null } = { seq: null };
+      const seq = ctx.commit(R, undefined, inFront() ? "ready" : "away", {
+        maxBytes: MAX_SAVE_BYTES,
+        onWire: (bytes, sent) => {
+          if (sent) return;
+          console.error(
+            `realtime: the restored round is ${bytes} bytes once packed, over the limit of ${MAX_SAVE_BYTES}; it was not installed`,
+          );
+          if (seqBox.seq !== null) installDropped(mine, seqBox.seq, play);
+        },
+      });
+      seqBox.seq = seq;
       if (seq === null) return; // not connected: the status change that follows resets the term
       mine.refused = refused;
       actions.cancelAll();
@@ -1937,6 +1967,20 @@ export function createRealtimeSession<
       armKeep(); // no heartbeat while installing: the commit of `R` just re-armed the watchdog
       invalidate();
     };
+
+    /**
+     * The commit of `R` was over the limit once packed and was never sent: nothing was installed.
+     * Back to holding on the checkpoint with the load error (Retry, Leave), as an Install that threw.
+     */
+    function installDropped(mine: NonNullable<typeof hold>, seq: number, play: Round) {
+      if (disposed || hold !== mine || mine.seq !== seq || restoreState !== "installing") return;
+      mine.seq = null;
+      latest = play;
+      restoreState = "holding";
+      loadFailed = true;
+      armKeep();
+      invalidate();
+    }
 
     /** The load settled (or Retry): installs when this is still the term it was started for. */
     function tryInstall() {

@@ -187,6 +187,8 @@ describe("save triggers", () => {
     const { controller, session, store } = await setup();
     await controller.saveDayEnd();
     const capture = (await session.capture({ kind: "linkLost" })) as RealtimeCapture;
+    // The runtime stamps a teardown capture at its trigger (`stampCapture`).
+    capture.stamp = controller.stamp();
     controller.onTeardown(capture);
     // The write runs after compression and an IndexedDB transaction: under load one flush is not
     // always enough, so wait for the row.
@@ -544,6 +546,7 @@ describe("holding the lock", () => {
   test("a disposed controller still writes a teardown capture that arrives within the linger", async () => {
     const { controller, session, store } = await setup();
     const capture = (await session.capture({ kind: "linkLost" })) as RealtimeCapture;
+    capture.stamp = controller.stamp();
     controller.dispose();
     controller.onTeardown(capture);
     await vi.waitFor(async () => expect((await rowOf(store))?.kind).toBe("linkLost"));

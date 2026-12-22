@@ -161,6 +161,11 @@ export interface RealtimeCapture<State = unknown> {
   /** `capture({ ended: true })`: the world is over (d31). */
   ended: boolean;
   /**
+   * 2B: who the capture belongs to, from the session option `stampCapture`, read when the capture
+   * was asked for (the trigger), never when the worker answered. Absent without that option.
+   */
+  stamp?: CaptureStamp | null;
+  /**
    * The envelope to store: `data` from the definition's `toSave`, `meta` from its `meta`,
    * `gameVersion` from the build. Throws what the hooks throw (a Failed capture).
    */
@@ -172,6 +177,16 @@ export interface RealtimeCapture<State = unknown> {
     revision: number;
     generatorVersion?: number;
   }): SaveEnvelope;
+}
+
+/**
+ * The run a capture was taken from (2B run binding). `runId` counts the runs the owner's page has
+ * seen, so an older run has a smaller one; `worldId` is the world that run saves under, or null
+ * while it has none yet (a new world still opening, or none could be opened).
+ */
+export interface CaptureStamp {
+  worldId: string | null;
+  runId: number;
 }
 
 /** What `RealtimeSession.capture` takes. */
@@ -443,6 +458,11 @@ export interface RealtimeSessionOptions extends SessionOptions {
    * the session is disposed.
    */
   onCapture?(capture: RealtimeCapture): void;
+  /**
+   * 2B run binding: read when a capture is asked for (a teardown's trigger, or `capture()`), and
+   * put on the capture as `stamp`, so the shell's writer can refuse a capture of another run.
+   */
+  stampCapture?(): CaptureStamp | null;
   /** 2B, same-room recovery (d118). See `RealtimeRestore`. */
   restore?: RealtimeRestore;
   /**
@@ -454,9 +474,10 @@ export interface RealtimeSessionOptions extends SessionOptions {
   /**
    * 2B: a round was started on this page. `usedSave`: it began from a stored save (`fromSave` or
    * the lobby load), so it is that world; false: a fresh world, which the shell binds to its own
-   * new world identity unless it is the first run of a brand-new world.
+   * new world identity unless it is the first run of a brand-new world. `round`: the round id
+   * of the started run (its captures carry it).
    */
-  onRunStart?(event: { usedSave: boolean }): void;
+  onRunStart?(event: { usedSave: boolean; round: number }): void;
 }
 
 /** Opens rooms in "realtime" mode with MAX_SEATS seats. */

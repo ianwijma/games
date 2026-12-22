@@ -9,9 +9,47 @@ import {
   prepareReload,
   readWorldId,
   safeStorage,
+  seatGone,
   sweepRoomMarks,
   worldKey,
 } from "./room-mark";
+
+describe("seatGone: which close takes the world key along (2B)", () => {
+  test.each([
+    ["left", true, true],
+    ["kicked", true, true],
+    ["room-closed", true, true],
+    ["replaced", true, false],
+    ["outdated", true, false],
+    ["game-mismatch", true, false],
+    ["error", true, false],
+    ["resume-failed", true, false],
+    ["resume-failed", false, true],
+    ["outdated", false, true],
+  ])("%s, token on file %s: seat gone %s", (reason, token, gone) => {
+    expect(seatGone({ reason }, token)).toBe(gone);
+  });
+
+  test("no close: gone only when the token is", () => {
+    expect(seatGone(null, true)).toBe(false);
+    expect(seatGone(null, false)).toBe(true);
+  });
+
+  test("a mark with a null world id removes the room's world key", () => {
+    const data = new Map<string, string>([[worldKey("toy", "ABC234"), "w-old"]]);
+    const storage: MarkStorage = {
+      set: (k, v) => void data.set(k, v),
+      remove: (k) => void data.delete(k),
+      get: (k) => data.get(k) ?? null,
+      keys: () => [...data.keys()],
+    };
+    const clock = createFakeClock();
+    const mark = createActiveMark(storage, clock, "toy", "ABC234", { worldId: null });
+    mark.start();
+    expect(data.has(worldKey("toy", "ABC234"))).toBe(false);
+    mark.stop();
+  });
+});
 
 function fakeStore() {
   const data = new Map<string, string>();

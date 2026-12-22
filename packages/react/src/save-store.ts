@@ -769,6 +769,14 @@ export function createSaveStore(options: SaveStoreOptions = {}): SaveStore {
       saveOptions: { auto?: boolean } = {},
     ): Promise<WriteResult> {
       if (fenced || released) return Promise.resolve(stopped(envelope.revision));
+      // A capture of another world is never written under this one's key (run binding, 2B).
+      if (envelope.worldId !== worldId || envelope.gameId !== gameId) {
+        return Promise.resolve<WriteResult>({
+          status: "failed",
+          revision: envelope.revision,
+          error: "The capture belongs to another world",
+        });
+      }
       // The game over save is the last word (d31): once an ended capture was handed in, nothing
       // that is not ended is ever written for this world, whether the ended one waits, runs, was
       // written or failed (then it is the capture to retry or export).

@@ -8,11 +8,24 @@
  *   finalize({ phase })  Leave, Back to lobby and the move: fence, capture, "Saving...", wait for
  *                        the queue, then the error sheet or `proceed`
  *
+ * Run binding: the controller is bound to one run at a time (`bound`: a run id it counts, the
+ * round id the runtime gave that run, and the world it saves under, or null while it has none).
+ * Every capture carries the binding of the moment it was asked for (`stamp()`, read by the runtime
+ * at a teardown's trigger and here for the controller's own captures). `admit` is the one gate in
+ * front of the writer: a capture of an older run, of another world, of another round or older
+ * than the last one taken of this run writes nothing. One of the current run that has no world to
+ * go to shows the save error, never nothing.
+ *
  * The writer lives here, not in the driver, so a write goes on after the session is gone.
  */
 import type { SaveEnvelope, SaveKind } from "@games/game";
 import type { Json } from "@games/protocol";
-import type { CaptureOptions, FinalizationFence, RealtimeCapture } from "@games/realtime";
+import type {
+  CaptureOptions,
+  CaptureStamp,
+  FinalizationFence,
+  RealtimeCapture,
+} from "@games/realtime";
 import { type ExportFile, exportEnvelope, exportWorld } from "./save-file";
 import type { SaveStore, WorldWriter, WriteResult } from "./save-store";
 
@@ -36,7 +49,7 @@ export type FinalizePhase = "leave" | "finish" | "move";
 export interface WorldError {
   /** What was running when the write failed: a save on its own, or Leave, Back to lobby, the move. */
   phase: FinalizePhase | "auto";
-  /** Leave and Back to lobby may go on without the save (d152); the move may not. */
+  /** "Leave without saving" is offered: Leave and Back to lobby (d152), and any save error of a page that can leave. */
   canDiscard: boolean;
   /** There is a capture to export. */
   canExport: boolean;
@@ -53,6 +66,8 @@ export interface WorldState {
   fenced: boolean;
   /** When the last write completed (ms), or null. */
   savedAt: number | null;
+  /** Something the owner must know about this world (e.g. it is saved as a new world now). */
+  notice: string | null;
 }
 
 export interface FinalizeOptions {
@@ -87,7 +102,7 @@ export interface WorldControllerOptions {
   /**
    * A new world identity for a run that is not the one this controller was bound to: a new
    * worldId, its claim and lock (`store.open`), and the info of the new row. Null: it could not be
-   * opened. The shell writes the new world key for the room when `info.worldId` changes.
+   * opened. The shell writes the new world key for the room when `boundWorldId` changes.
    */
   openWorld?: () => Promise<{ writer: WorldWriter; info: WorldInfo } | null>;
   /**
@@ -95,6 +110,18 @@ export interface WorldControllerOptions {
    * the save error shows from the start and Retry tries `openWorld` again.
    */
   unbound?: boolean;
+  /**
+   * The run has no world yet (an `inertWriter`): `openWorld` is asked at once. Captures wait for
+   * it; if it fails the save error shows, as with `unbound`.
+   */
+  openNow?: boolean;
+  /** Shown to the owner from the start (`WorldState.notice`). */
+  notice?: string;
+  /**
+   * The page's own leave, without a save: with it every save error offers "Leave without saving",
+   * so the owner is never held on a sheet whose only choice is Retry.
+   */
+  leave?: () => Promise<void>;
 }
 
 export interface WorldController {
@@ -102,13 +129,21 @@ export interface WorldController {
   readonly info: WorldInfo;
   readonly writer: WorldWriter;
   /**
+   * The world the current run saves under, or null while it has none (a new world still opening,
+   * or none could be opened). The room's world key follows it: null removes the key, so a reload
+   * never restores another run's world over this one.
+   */
+  readonly boundWorldId: string | null;
+  /** The current run binding, for a capture asked for now (the runtime's `stampCapture`). */
+  stamp(): CaptureStamp;
+  /**
    * A round was started on this page (the session's `onRunStart`). Started from a save: this is
    * that world, nothing changes. Otherwise it is a new world: the first run of a world made for
    * this room keeps the identity, every later one gets a new worldId (`openWorld`), so the old
-   * row (ended or not) stays what it was and the new run saves under its own row. Saves wait for
-   * the swap. Listeners are told when `info` changes.
+   * row (ended or not) stays what it was and the new run saves under its own row. Either way the
+   * controller binds the new run: captures of the run before are refused from now on.
    */
-  runStarted(event: { usedSave: boolean }): Promise<void>;
+  runStarted(event: { usedSave: boolean; round?: number }): Promise<void>;
   getState(): WorldState;
   subscribe(listener: () => void): () => void;
   /** The room was created from this world: the lobby shows the row's size, or none for a new world. */
@@ -125,7 +160,7 @@ export interface WorldController {
   onHidden(): void;
   /** The relay's drain time (null: called off). One `release` capture per drain. */
   onDrain(at: number | null): void;
-  /** The runtime's teardown capture (`onCapture`). */
+  /** The runtime's teardown capture (`onCapture`), with the stamp it took at the trigger. */
   onTeardown(capture: RealtimeCapture): void;
   /** Leave, Back to lobby or the move. Two calls share one run. */
   finalize(options: FinalizeOptions): Promise<FinalizeResult>;
@@ -133,10 +168,12 @@ export interface WorldController {
   retry(): Promise<void>;
   /** The error sheet or the fenced notice: download the capture (or the stored row). */
   exportBackup(): Promise<boolean>;
-  /** The error sheet, Leave and Back to lobby only: go on without writing. */
+  /** The error sheet: go on without writing (Leave, Back to lobby, or the page's `leave`). */
   leaveWithoutSaving(): Promise<void>;
   /** The error sheet, the move: stop it. The fence lifts and play goes on. */
   cancelFinalize(): void;
+  /** The notice was read. */
+  dismissNotice(): void;
   /** The move: tells the guests why the room closes (waits briefly for the room to carry it). */
   announceMove(): Promise<void>;
   /** The page leaves this world. Written work is given a moment, then the lock is released. */
@@ -158,11 +195,15 @@ const isRecord = (v: unknown): v is Record<string, Json> =>
 
 export const SAVE_ERROR_TEXT = "The world could not be saved.";
 
+/** The owner resumed a running room whose world this browser has no key for (2B). */
+export const MISSING_WORLD_NOTICE =
+  "This room's world was not found on this device. It is saved as a new world from now on.";
+
 /**
- * The writer of a run that has no world yet (the new world could not be opened): it writes
- * nothing and holds no lock. Used with `unbound`; Retry swaps it for a real one.
+ * The writer of a run that has no world yet (the new world is opening, or could not be opened):
+ * it writes nothing and holds no lock. Used with `unbound` or `openNow`; a real one replaces it.
  */
-export function inertWriter(gameId: string, worldId: string): WorldWriter {
+export function inertWriter(gameId: string, worldId = ""): WorldWriter {
   return {
     gameId,
     worldId,
@@ -179,6 +220,19 @@ export function inertWriter(gameId: string, worldId: string): WorldWriter {
   };
 }
 
+/** One run of the page and the world it saves under (null: none yet, or none could be opened). */
+interface RunBinding {
+  runId: number;
+  /** The runtime's round id of the run; null for the run a page found running (recovered). */
+  round: number | null;
+  worldId: string | null;
+  /** The newest capture of this run handed to the writer: an older one is never written after it. */
+  lastTick: number | null;
+}
+
+/** Why `admit` refused a capture. `unbound` is the current run with no world: the owner is told. */
+type Refusal = "older-run" | "older-tick" | "unbound" | "foreign";
+
 export function createWorldController(options: WorldControllerOptions): WorldController {
   const { session } = options;
   let writer = options.writer;
@@ -189,17 +243,32 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
     options.clearTimer ??
     ((handle: unknown) => clearTimeout(handle as ReturnType<typeof setTimeout>));
   const lingerMs = options.lingerMs ?? 1100;
+  const canLeave = options.leave !== undefined;
+  const autoError = (canExport: boolean): WorldError => ({
+    phase: "auto",
+    canDiscard: canLeave,
+    canExport,
+  });
 
   // A controller of a writer that was about to be released takes it over (StrictMode, a quick return).
   lingering.get(writer)?.cancel();
   lingering.delete(writer);
 
+  const startsUnbound = options.unbound === true || options.openNow === true;
+  let bound: RunBinding = {
+    runId: 0,
+    round: null,
+    worldId: startsUnbound ? null : info.worldId,
+    lastTick: null,
+  };
+
   let state: WorldState = {
     writing: false,
     waiting: null,
-    error: options.unbound ? { phase: "auto", canDiscard: false, canExport: false } : null,
+    error: options.unbound ? autoError(false) : null,
     fenced: false,
     savedAt: null,
+    notice: options.notice ?? null,
   };
   const listeners = new Set<() => void>();
   const set = (patch: Partial<WorldState>) => {
@@ -208,6 +277,8 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
   };
 
   let disposed = false;
+  /** "Leave without saving" outside a finalize: nothing more is written for this page. */
+  let discarded = false;
   let writes = 0;
   let lastEnvelope: SaveEnvelope | null = null;
   /**
@@ -218,8 +289,6 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
   /** Brand-new world made for this room, no run started yet: its first Start keeps the identity. */
   let pristine = false;
   let renewing: Promise<void> | null = null;
-  /** A new world was needed and could not be opened: nothing is saved (the error sheet shows). */
-  let unbound = options.unbound === true;
   let sizeSet: number | null | undefined;
   let moved = false;
   let drainSeen = false;
@@ -235,6 +304,11 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
   }
   let fin: Finalizing | null = null;
 
+  /** The current run has no world (and none is opening): nothing can be saved. */
+  const unbound = () => renewing === null && bound.worldId === null;
+
+  const stamp = (): CaptureStamp => ({ worldId: bound.worldId, runId: bound.runId });
+
   const publishSize = (bytes: number | null) => {
     if (sizeSet === bytes) return;
     sizeSet = bytes;
@@ -245,15 +319,31 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
     }
   };
 
-  /** A capture came while no world could be opened for this run: the save error stays up. */
+  /** A capture of the current run has no world to go to: the save error stays up (never silent). */
   const showUnbound = () => {
+    if (discarded) return;
     if (state.error === null || state.savedAt !== null) {
-      set({
-        savedAt: null,
-        error: state.error ?? { phase: "auto", canDiscard: false, canExport: false },
-      });
+      set({ savedAt: null, error: state.error ?? autoError(false) });
     }
   };
+
+  /**
+   * The gate in front of the writer (run binding). Null: the capture is of the run the writer is
+   * bound to and newer than what this run handed in before.
+   */
+  function admit(capture: RealtimeCapture, given: CaptureStamp | null | undefined): Refusal | null {
+    // A capture with no stamp cannot be placed: refused, and the owner is told.
+    if (!given) return "unbound";
+    if (given.runId < bound.runId) return "older-run";
+    if (given.runId !== bound.runId) return "foreign";
+    // The world of this run, resolved since the trigger when it was still opening then.
+    const worldId = given.worldId ?? bound.worldId;
+    if (worldId === null || bound.worldId === null) return "unbound";
+    if (worldId !== bound.worldId || writer.worldId !== bound.worldId) return "foreign";
+    if (bound.round !== null && capture.round !== bound.round) return "foreign";
+    if (bound.lastTick !== null && capture.tick < bound.lastTick) return "older-tick";
+    return null;
+  }
 
   const failedExportable = () => (writer.failedCapture() ?? lastEnvelope) !== null;
 
@@ -271,8 +361,8 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
       set({ savedAt: now() });
     } else if (result.status === "fenced") {
       set({ fenced: true, ...(state.error?.phase === "auto" && { error: null }) });
-    } else if (result.status === "failed" && fin === null) {
-      set({ error: { phase: "auto", canDiscard: false, canExport: failedExportable() } });
+    } else if (result.status === "failed" && fin === null && !discarded) {
+      set({ error: autoError(failedExportable()) });
     }
   }
 
@@ -293,7 +383,17 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
     return result;
   }
 
-  async function submit(capture: RealtimeCapture): Promise<WriteResult> {
+  /** Writes a capture of the bound run; refuses (writes nothing) any other. */
+  async function submit(
+    capture: RealtimeCapture,
+    given: CaptureStamp | null | undefined,
+  ): Promise<WriteResult | null> {
+    if (discarded) return null;
+    const refused = admit(capture, given);
+    if (refused !== null) {
+      if (refused === "unbound" || refused === "foreign") showUnbound();
+      return null;
+    }
     if (writer.fenced) {
       set({ fenced: true });
       return { status: "fenced", revision: 0 };
@@ -318,6 +418,7 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
       settle(failed, null);
       return failed;
     }
+    bound.lastTick = capture.tick;
     lastEnvelope = envelope;
     lastCaptured = { round: capture.round, tick: capture.tick, ended: capture.ended };
     if (envelope.ended) endedKnown = true;
@@ -326,16 +427,18 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
 
   async function saveNow(opts: { kind: SaveKind; pause: boolean; ended?: boolean }) {
     if (renewing) await renewing;
-    if (unbound) {
+    if (unbound()) {
       showUnbound();
       return null;
     }
-    if (disposed || writer.fenced) return null;
+    if (disposed || discarded || writer.fenced) return null;
     // Final: an ended capture exists, so nothing later is taken (the ended row is the last save).
     if (endedKnown && !opts.ended) return null;
     // Set before the capture is awaited: a capture that arrives meanwhile sees it.
     const wasKnown = endedKnown;
     if (opts.ended) endedKnown = true;
+    // The binding of this moment, the trigger: the answer may come after another run started.
+    const given = stamp();
     const capture = await session.capture({
       pause: opts.pause,
       kind: opts.kind,
@@ -355,7 +458,7 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
     ) {
       return null;
     }
-    return submit(capture);
+    return submit(capture, given);
   }
 
   // -- finalization ------------------------------------------------------------------------
@@ -399,14 +502,14 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
     }
     // Unbound: this run has no world to save under, so Leave and Back to lobby say so, and the
     // owner decides (they may go on without the save, never silently).
-    if (writer.failedCapture() !== null || unbound) {
+    if (writer.failedCapture() !== null || unbound()) {
       f.fence.setError(true);
       set({
         waiting: null,
         error: {
           phase: f.options.phase,
           canDiscard: f.options.canDiscard,
-          canExport: !unbound,
+          canExport: !unbound(),
         },
       });
       return;
@@ -450,9 +553,10 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
       try {
         if (renewing) await renewing;
         // After an ended capture there is nothing more to take: the queue below writes that one.
-        if (!endedKnown && !unbound) {
+        if (!endedKnown && !unbound()) {
+          const given = stamp();
           const capture = await session.capture({ pause: true, kind: opts.kind, ended: false });
-          if (capture && !(endedKnown && !capture.ended)) await submit(capture);
+          if (capture && !(endedKnown && !capture.ended)) await submit(capture, given);
         }
       } catch {
         // a capture that could not be taken: the queue below decides
@@ -466,9 +570,9 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
     const f = fin;
     set({ error: null, ...(f && { waiting: f.options.phase }) });
     f?.fence.setError(false);
-    if (unbound) {
+    if (unbound()) {
       // No world was opened for this run: try again. A failure puts the error back.
-      renewing ??= renew().finally(() => {
+      renewing ??= renew(bound).finally(() => {
         renewing = null;
       });
       await renewing;
@@ -488,17 +592,24 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
       }
     }
     if (f) await evaluate();
-    else if (writer.failedCapture() !== null) {
-      set({ error: { phase: "auto", canDiscard: false, canExport: true } });
-    }
+    else if (writer.failedCapture() !== null) set({ error: autoError(true) });
   }
 
   async function leaveWithoutSaving() {
     const f = fin;
-    if (!f?.options.canDiscard) return;
+    if (f) {
+      if (!f.options.canDiscard) return;
+      writer.discard();
+      set({ error: null });
+      await complete(f);
+      return;
+    }
+    // A save error outside Leave or Back to lobby: the page's own leave, with nothing more written.
+    if (!options.leave) return;
+    discarded = true;
     writer.discard();
     set({ error: null });
-    await complete(f);
+    await options.leave();
   }
 
   function cancelFinalize() {
@@ -530,25 +641,24 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
 
   function onTeardown(capture: RealtimeCapture) {
     if (renewing) {
+      // The run's world may still be opening: the binding decides once it settled.
       void renewing.then(() => onTeardown(capture));
       return;
     }
-    if (unbound) {
-      showUnbound();
-      return;
-    }
-    if (writer.fenced) {
+    if (discarded) return;
+    if (writer.fenced && admit(capture, capture.stamp) === null) {
       set({ fenced: true });
       return;
     }
     // Final: a capture after an ended one is dropped, so a Leave or a closing page keeps it.
     if (endedKnown && !capture.ended) return;
-    void submit(capture);
+    void submit(capture, capture.stamp);
   }
 
   // -- the world a run belongs to ------------------------------------------------------------
 
-  async function renew() {
+  /** Opens a world for the run `binding`; it binds only if that is still the current run. */
+  async function renew(binding: RunBinding) {
     const old = writer;
     await old.settled(); // what the old world still writes (its ended row) is done first
     let next: Awaited<ReturnType<NonNullable<WorldControllerOptions["openWorld"]>>> = null;
@@ -557,20 +667,21 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
     } catch {
       next = null;
     }
-    if (disposed) {
+    if (disposed || discarded || bound !== binding) {
+      // The page went away, or another run started meanwhile: this world is no one's. The run
+      // stays without a world, so a capture of it is refused, never written to the old one.
       next?.writer.release();
       return;
     }
     if (!next) {
       // Saving this run under the old world would hide it behind a row that is final or another
       // run's: nothing is saved, and the error sheet says so.
-      unbound = true;
-      set({ savedAt: null, error: { phase: "auto", canDiscard: false, canExport: false } });
+      set({ savedAt: null, error: autoError(false) });
       return;
     }
-    unbound = false;
     writer = next.writer;
     info = next.info;
+    binding.worldId = next.info.worldId;
     endedKnown = false;
     lastEnvelope = null;
     lastCaptured = null;
@@ -578,18 +689,40 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
     drainSeen = false;
     publishSize(null);
     set({ savedAt: null, error: null, fenced: false });
-    old.release();
+    if (old !== next.writer) old.release();
   }
 
-  function runStarted(event: { usedSave: boolean }): Promise<void> {
+  function runStarted(event: { usedSave: boolean; round?: number }): Promise<void> {
     if (disposed) return Promise.resolve();
     const wasPristine = pristine;
     pristine = false;
-    if (event.usedSave || wasPristine) return Promise.resolve();
-    renewing ??= renew().finally(() => {
-      renewing = null;
+    const keep = event.usedSave || wasPristine;
+    // A new run: every capture of the run before is refused from here on.
+    bound = {
+      runId: bound.runId + 1,
+      round: event.round ?? null,
+      worldId: keep ? bound.worldId : null,
+      lastTick: null,
+    };
+    if (keep) return Promise.resolve();
+    // The old world's end (d31) is not this run's: its captures are not Final.
+    endedKnown = false;
+    lastCaptured = null;
+    const binding = bound;
+    const opening = renew(binding);
+    const settled = opening.finally(() => {
+      if (renewing === settled) renewing = null;
     });
-    return renewing;
+    renewing = settled;
+    return settled;
+  }
+
+  if (options.openNow) {
+    const binding = bound;
+    const settled = renew(binding).finally(() => {
+      if (renewing === settled) renewing = null;
+    });
+    renewing = settled;
   }
 
   return {
@@ -599,6 +732,10 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
     get writer() {
       return writer;
     },
+    get boundWorldId() {
+      return bound.worldId;
+    },
+    stamp,
     runStarted,
     getState: () => state,
     subscribe(listener) {
@@ -641,7 +778,7 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
           options.download?.(await exportEnvelope(envelope));
           return true;
         }
-        if (options.store) {
+        if (options.store && bound.worldId !== null) {
           const file = await exportWorld(options.store, writer.gameId, writer.worldId);
           if (file.ok) {
             options.download?.(file);
@@ -655,6 +792,9 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
     },
     leaveWithoutSaving,
     cancelFinalize,
+    dismissNotice() {
+      if (state.notice !== null) set({ notice: null });
+    },
     announceMove,
     dispose(opts = {}) {
       if (disposed) return;

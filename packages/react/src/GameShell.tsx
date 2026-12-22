@@ -38,6 +38,7 @@ import {
   localMarkStorage,
   prepareReload,
   readWorldId,
+  seatGone,
   sweepRoomMarks,
   worldKey,
 } from "./room-mark";
@@ -54,6 +55,7 @@ import { WorldSaveProvider } from "./world-context";
 import {
   createWorldController,
   inertWriter,
+  MISSING_WORLD_NOTICE,
   releaseLingering,
   type WorldController,
   type WorldInfo,
@@ -347,10 +349,12 @@ export function GameShell({
   );
 }
 
+const RECOVERED_NAME = "Recovered world";
+
 /** What the world's own record says when a recovered room finds no usable row. */
 const recoveredInfo = (worldId: string, now: number): WorldInfo => ({
   worldId,
-  name: "Recovered world",
+  name: RECOVERED_NAME,
   createdAt: now,
 });
 
@@ -390,11 +394,12 @@ function Active({
   const roomCode = useRef<string | null>(null);
   /** The owner's world of this room (2B), once there is one. */
   const [world, setWorld] = useState<WorldController | null>(null);
-  // Read on every render: a Start that makes a new world changes `info.worldId` in place, and the
-  // controller tells its listeners, so RoomMark writes the new world key.
+  // Read on every render: a Start that makes a new world changes the bound world in place, and the
+  // controller tells its listeners, so RoomMark writes the new world key. Null (a run with no
+  // world) removes the key; undefined (no world on this page) leaves it alone.
   const worldId = useSyncExternalStore(
     (listener) => world?.subscribe(listener) ?? (() => {}),
-    () => world?.info.worldId,
+    () => (world ? world.boundWorldId : undefined),
     () => undefined,
   );
   const worldRef = useRef<WorldController | null>(null);
@@ -452,14 +457,20 @@ function Active({
       }
     };
 
-    const adopt = (writer: WorldController["writer"], info: WorldInfo, unbound = false) => {
+    const adopt = (
+      writer: WorldController["writer"],
+      info: WorldInfo,
+      extra: { openNow?: boolean; notice?: string } = {},
+    ) => {
       const controller = createWorldController({
         session: current as unknown as WorldSession,
         writer,
         info,
         store,
-        ...(unbound && { unbound }),
+        ...extra,
         download: downloadFile,
+        // A save error always offers "Leave without saving": the page's own leave, no save.
+        leave: () => actionRef.current.plainLeave(),
         // A Start that is not this world (a fresh round after an ended or recovered one) saves
         // under a world of its own: new id, its own lock and claim, the same name.
         openWorld: () => openNewWorld(info.name, info.generatorVersion),
@@ -543,42 +554,38 @@ function Active({
       process.env.NEXT_PUBLIC_TEST_TOOLS === "1" && !online && realtime
         ? game.hostTools
         : undefined;
+    /**
+     * A run on the owner's page that has no world: the load of its room's world failed (the row is
+     * left alone, no writer was taken), or the room's world key is not on file. Saving it under an
+     * old key would hide it behind another world, and a reconnect would recover that world over
+     * it: it gets a world of its own at once (an inert writer until it is open, so a capture taken
+     * meanwhile waits for it or shows the save error), and the world key follows (RoomMark reads
+     * the controller's `boundWorldId`; null, while it has none, removes the key).
+     */
+    const startFreshWorld = (notice?: string) => {
+      if (!current || worldRef.current || cancelled || !saveGame) return;
+      const snap = current.getSnapshot();
+      if (snap.fixedOwner === null || snap.fixedOwner.creator !== snap.me) return;
+      const name = notice ? RECOVERED_NAME : defaultWorldName(run.name);
+      adopt(
+        inertWriter(saveGame.id),
+        { worldId: "", name, createdAt: Date.now() },
+        { openNow: true, ...(notice && { notice }) },
+      );
+    };
     const loadWorld = (): Promise<RestoreOutcome> | null => {
       if (worldRef.current || !current) return null;
       const snap = current.getSnapshot();
       if (snap.code === null) return null;
       const owner = snap.fixedOwner !== null && snap.fixedOwner.creator === snap.me;
       const worldId = readWorldId(localMarkStorage(), saveGame?.id ?? "", snap.code, owner);
-      return worldId === null ? null : recover(worldId);
-    };
-    /**
-     * A run started on the owner's page that has no world: the load of its room's world failed
-     * (the row is left alone, no writer was taken). Saving it under that key would hide it behind
-     * the old world, and a reconnect would recover the old world over it: it gets a world of its
-     * own, and the world key follows (RoomMark reads the controller's `info`).
-     */
-    const startFreshWorld = async () => {
-      if (!current || worldRef.current || cancelled) return;
-      const snap = current.getSnapshot();
-      if (snap.fixedOwner === null || snap.fixedOwner.creator !== snap.me) return;
-      const name = defaultWorldName(run.name);
-      const opened = await openNewWorld(name, undefined);
-      if (!opened) {
-        // Nothing can be saved: the save error shows (Retry opens the world again), never "saved".
-        const oldId = readWorldId(localMarkStorage(), saveGame?.id ?? "", snap.code ?? "", true);
-        if (cancelled || worldRef.current || oldId === null || !saveGame) return;
-        adopt(
-          inertWriter(saveGame.id, oldId),
-          { worldId: oldId, name, createdAt: Date.now() },
-          true,
-        );
-        return;
-      }
-      if (cancelled || worldRef.current) {
-        opened.writer.release();
-        return;
-      }
-      adopt(opened.writer, opened.info);
+      if (worldId !== null) return recover(worldId);
+      // The owner resumes a running round of a game with saves, and this browser has no world key
+      // for the room (cleared storage, another tab's close before 2B's fix): the round goes on
+      // from the room's copy, which holds the whole world, saved as a new world, and the owner is
+      // told so. Never an unsaved run with nothing said.
+      if (owner && snap.phase === "playing") startFreshWorld(MISSING_WORLD_NOTICE);
+      return null;
     };
     const s = realtime
       ? createRealtimeSession(game.definition, {
@@ -593,10 +600,12 @@ function Active({
             // The controller of this session, not `worldRef`: the answer of the worker to `destroy`
             // comes after the cleanup, and its write goes on after the unmount (it lingers).
             onCapture: (capture: RealtimeCapture) => owned?.onTeardown(capture),
+            // The run binding of this moment: the runtime reads it at a capture's trigger.
+            stampCapture: () => owned?.stamp() ?? null,
             restore: { load: loadWorld, loadForStart: loadWorld },
-            onRunStart: (event: { usedSave: boolean }) => {
+            onRunStart: (event: { usedSave: boolean; round: number }) => {
               if (worldRef.current) void worldRef.current.runStarted(event);
-              else if (!event.usedSave) void startFreshWorld();
+              else if (!event.usedSave) startFreshWorld();
             },
             ...(worldOp?.envelope && { fromSave: worldOp.envelope }),
             visibility: ownerVisibility,
@@ -789,8 +798,8 @@ function Active({
     latest.current.onMoved(worldId, plan, run.name);
   };
   // The page's world api: stable functions that read the latest closures.
-  const actionRef = useRef({ leave, backToLobby, move });
-  actionRef.current = { leave, backToLobby, move };
+  const actionRef = useRef({ leave, backToLobby, move, plainLeave });
+  actionRef.current = { leave, backToLobby, move, plainLeave };
   const actions = useMemo(
     () => ({
       saveAndLeave: () => actionRef.current.leave(),
@@ -958,7 +967,7 @@ function RoomMark({
   // biome-ignore lint/suspicious/noExplicitAny: generic over every game
   session: Session<any, any, any>;
   gameId: string;
-  worldId?: string | undefined;
+  worldId?: string | null | undefined;
 }) {
   const snap = useSession(session);
   const code = snap.code;
@@ -988,11 +997,14 @@ function RoomMark({
     return () => {
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("pagehide", onHide);
-      // The world key goes only when the room is really over for this page: closed, or the seat
-      // token is gone (left, moved). Unmounting for "Close for now" keeps it for the resume.
+      // The world key goes only when this page's seat is really gone (`seatGone`: left, kicked,
+      // room closed, or the token forgotten). A close that keeps the seat (`replaced` by another
+      // tab, `outdated`, `game-mismatch`) or "Close for now" keeps it for the tab that resumes.
       mark.stop({
-        roomOver:
-          Boolean(session.getSnapshot().closed) || storage.get(seatKey(gameId, code)) === null,
+        roomOver: seatGone(
+          session.getSnapshot().closed,
+          storage.get(seatKey(gameId, code)) !== null,
+        ),
       });
     };
   }, [active, gameId, code, worldId, session]);

@@ -454,6 +454,22 @@ Where the build differs from the text above, this list wins:
 - **Sticky `ended`.** Once a capture with `ended: true` exists for a world, no later capture replaces it in the queue and every later capture is dropped as Final.
 - **World keys survive "Close for now".** The sweep deletes a world key only when this browser holds no seat token for that code.
 
+### As built (run binding, final review)
+
+- **Run binding.** Every capture carries a `stamp: CaptureStamp { worldId: string | null; runId: number }` (`@games/realtime`), read from the session option `stampCapture()` when the capture is asked for: at the teardown's trigger, or when `capture()` is called. Never when the worker answers. The world controller counts runs: `runStarted({ usedSave, round })` binds a new `runId` and round. A Start from a save, or the first Start of a brand-new world, keeps the world; any other Start has `worldId: null` until its new world is open.
+- **One gate in front of the writer** (`admit` in `world-controller.ts`). It writes nothing for a capture of an older run, of another world or round, or older than the last capture this run handed in. When the current run has no world (still opening and the page went away, or it could not be opened), its capture is refused and the save error shows. The store's writer also refuses an envelope whose `worldId` is not its own.
+- **World key follows the bound world.** `boundWorldId` null removes `games:world:<gameId>:<CODE>`, so a reload never restores another run's world over an unbound run. Every save error offers "Leave without saving" (the page's plain leave), so a failing IndexedDB never traps the owner on Retry.
+- **Closed reasons and the world key** (`seatGone`):
+
+  | Close                                                                       | World key           |
+  | --------------------------------------------------------------------------- | ------------------- |
+  | `left`, `kicked`, `room-closed` (any `why`: update, owner-gone, owner-left) | removed             |
+  | Seat token forgotten (`resume-failed`: `room-not-found`, `bad-token`)       | removed             |
+  | `replaced`, `outdated`, `game-mismatch`, `error`, `local`, "Close for now"  | kept (seat is kept) |
+
+- **No world key on an owner resume** of a running room of a game with saves: the round goes on from the room's copy (it holds the whole world in 2B), saved as a new world "Recovered world", and the owner sees "This room's world was not found on this device. It is saved as a new world from now on." If that world cannot be opened, the save error shows.
+- **Packed-size check on restore.** Install commits `R` with `maxBytes: MAX_SAVE_BYTES` and checks it on the packed frame, the same measure as every save (0C, d243). A world over 48,000 bytes raw that packs under the limit installs. A frame that is still over the limit is dropped: the page goes back to holding with the load error (Retry, Leave).
+
 ### Manual check left for the preview
 
 The pinned-site check (Tests, "Pinned site, by hand") was not run locally: it needs two released site versions with the service worker. Run it on the PR preview before release: a room on version A, release B, tap "Continue in new version"; with a second tab in a room; with storage blocked.

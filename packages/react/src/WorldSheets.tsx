@@ -12,6 +12,7 @@ const idle: WorldState = {
   error: null,
   fenced: false,
   savedAt: null,
+  notice: null,
 };
 
 /** The world's state as React state (a world-less page reads an idle one). */
@@ -109,6 +110,16 @@ export function WorldSlips({
     );
   }
   if (state.fenced) return <FencedBar controller={controller} theme={theme} />;
+  if (state.notice) {
+    return (
+      <div className="save-bar" style={ownerThemeStyle(theme)} role="status">
+        <span className="grow">{state.notice}</span>
+        <Button size="small" onClick={() => controller.dismissNotice()}>
+          OK
+        </Button>
+      </div>
+    );
+  }
   return null;
 }
 

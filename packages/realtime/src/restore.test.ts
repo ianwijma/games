@@ -427,6 +427,41 @@ describe("same-room recovery: the row is missing or damaged", () => {
   });
 });
 
+describe("same-room recovery: the restored round's size is the packed frame (0C, d243)", () => {
+  /** The save's `draws` padded to `n` numbers: raw JSON far over 48,000 bytes. */
+  const padded = (env: unknown, draws: number[]) => {
+    const copy = JSON.parse(JSON.stringify(env)) as { data: { draws: number[] } };
+    copy.data.draws = draws;
+    return copy;
+  };
+
+  it("a world whose raw JSON is over 48,000 bytes but packs under it is installed and plays", async () => {
+    const { t, env, load, commits } = await reloaded();
+    const draws = Array.from({ length: 30_000 }, (_, i) => i % 7);
+    expect(JSON.stringify(draws).length).toBeGreaterThan(48_000);
+    load.settle(save(padded(env, draws)));
+    await t.advance(500);
+    expect(snap(t, 0)?.view?.loadFailed).toBeUndefined();
+    expect(commits.marks("ready")).toHaveLength(1);
+    await t.ticks(10);
+    expect(host(t).game.draws.length).toBeGreaterThan(30_000);
+  });
+
+  it("a world still over the limit once packed is not installed: the load error shows, nothing plays", async () => {
+    const { t, env, load, commits } = await reloaded();
+    let x = 7;
+    const draws = Array.from({ length: 30_000 }, () => {
+      x = (x * 1103515245 + 12345) % 2147483648;
+      return x / 2147483648;
+    });
+    load.settle(save(padded(env, draws)));
+    await t.advance(500);
+    expect(snap(t, 0)?.view?.loadFailed).toBe(true);
+    expect(commits.marks("ready")).toHaveLength(0);
+    expect(t.hostGame()).toBeNull();
+  });
+});
+
 describe("same-room recovery: the shell's load error", () => {
   const error = {
     status: "error" as const,

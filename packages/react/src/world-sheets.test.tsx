@@ -30,6 +30,7 @@ const idle: WorldState = {
   error: null,
   fenced: false,
   savedAt: null,
+  notice: null,
 };
 
 function controller(state: Partial<WorldState> = {}) {

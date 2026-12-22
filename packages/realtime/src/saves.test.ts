@@ -286,6 +286,31 @@ describe("teardown capture", () => {
     expect(captures).toHaveLength(1); // nothing more for a link that came back
   });
 
+  it("run binding: the stamp is read at the trigger, not when the worker answers", async () => {
+    const captures: RealtimeCapture[] = [];
+    let binding = { worldId: "w-1", runId: 1 };
+    const page: Page = {
+      current: { onCapture: (c) => captures.push(c), stampCapture: () => binding },
+    };
+    const t = await makeTable(page);
+    await t.start();
+    await t.ticks(30);
+    t.freezeSimulation(0);
+    await t.disconnect(0);
+    // The page binds another run before the worker answers: the capture keeps the old stamp.
+    binding = { worldId: "w-2", runId: 2 };
+    await t.wakeSimulation(0);
+    await t.advance(100);
+    expect(captures).toHaveLength(1);
+    expect(captures[0]?.stamp).toEqual({ worldId: "w-1", runId: 1 });
+    // handle.capture is stamped when asked too.
+    await t.reconnect(0);
+    await t.ticks(10);
+    const asked = t.sessions[0]?.capture({ pause: false }) as Promise<RealtimeCapture | null>;
+    binding = { worldId: "w-3", runId: 3 };
+    expect((await t.run(asked))?.stamp).toEqual({ worldId: "w-2", runId: 2 });
+  });
+
   it("the capture is built from the worker's round, with the host store", async () => {
     const { captures, page } = withCaptures();
     const t = await makeTable(page);

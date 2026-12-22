@@ -2,6 +2,7 @@ export {
   type ActionAnswer,
   type ActionOutcome,
   type CaptureOptions,
+  type CaptureStamp,
   type ConnectionOverlay,
   createRealtimeSession,
   type FinalizationFence,

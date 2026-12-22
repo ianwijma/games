@@ -852,7 +852,9 @@ describe("review fixes (2B)", () => {
       kind: "release",
     })) as RealtimeCapture;
     // The worker answers a moment after destroy, when the shell's own refs are already cleared.
+    // The runtime stamps it at the trigger (destroy) with the shell's run binding.
     f.destroy.mockImplementation(() => {
+      capture.stamp = (f.options.stampCapture as () => RealtimeCapture["stamp"])();
       setTimeout(() => (f.options.onCapture as (c: RealtimeCapture) => void)(capture), 20);
     });
     await act(async () => root.render(null));
