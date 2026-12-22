@@ -365,8 +365,69 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
   const listeners = new Set<() => void>();
   const set = (patch: Partial<WorldState>) => {
     state = { ...state, ...patch };
+    // The sheet and the fenced notice hold the run for as long as they show.
+    holdWhile("sheet", state.error !== null);
+    holdWhile("fenced", state.fenced);
     for (const listener of [...listeners]) listener();
   };
+
+  // -- holds ---------------------------------------------------------------------------------
+  /**
+   * Everything that holds the owner's run, in one place. A hold is taken with `acquire(kind)` and
+   * ends with the release it returned (once; a second call does nothing). While any hold is taken
+   * the run is held: no recovery copy, no autosave, no first-save try (`ready`), and a worker that
+   * the background save's capture paused stays paused. When the last hold ends, that worker goes
+   * on (`resumeCapture`, once). Nothing else resumes it or switches the copies on.
+   *
+   *   hidden    the page is in the background (onHidden .. onVisible)
+   *   capture   the background save's capture is on its way (the world is not in it yet)
+   *   finalize  Leave, Back to lobby or the move, from the tap until it is done, stopped or failed
+   *   sheet     the save error sheet shows (follows `state.error`, in `set`)
+   *   fenced    another tab owns the save (follows `state.fenced`, in `set`)
+   */
+  type HoldKind = "hidden" | "capture" | "finalize" | "sheet" | "fenced";
+  const holds = new Map<HoldKind, number>();
+  /** The background save's capture paused the worker: it goes on when the last hold ends. */
+  let pausedByCapture = false;
+
+  function acquire(kind: HoldKind): () => void {
+    holds.set(kind, (holds.get(kind) ?? 0) + 1);
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      const left = (holds.get(kind) ?? 1) - 1;
+      if (left > 0) holds.set(kind, left);
+      else holds.delete(kind);
+      onHoldsChanged();
+    };
+  }
+
+  /** The release of each hold that follows a flag (`holdWhile`). */
+  const flagHolds = new Map<HoldKind, () => void>();
+  /** One hold of `kind`, taken while `on` is true and released when it is not. */
+  function holdWhile(kind: HoldKind, on: boolean) {
+    const release = flagHolds.get(kind);
+    if (on && !release) flagHolds.set(kind, acquire(kind));
+    else if (!on && release) {
+      flagHolds.delete(kind);
+      release();
+    }
+  }
+
+  const isHeld = (kind?: HoldKind) => (kind ? holds.has(kind) : holds.size > 0);
+  // A run with no world starts on the sheet.
+  holdWhile("sheet", state.error !== null);
+
+  function onHoldsChanged() {
+    if (holds.size > 0 || !pausedByCapture || disposed || discarded) return;
+    pausedByCapture = false;
+    try {
+      session.resumeCapture?.();
+    } catch {
+      // the session is gone
+    }
+  }
 
   let disposed = false;
   /** "Leave without saving" outside a finalize: nothing more is written for this page. */
@@ -412,26 +473,10 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
     proceeding?: boolean;
   }
   let fin: Finalizing | null = null;
-
-  /** The background save's capture paused the run, and nothing has released it yet. */
-  let backgroundHeld = false;
-  /** The page is visible again: the pause is released as soon as nothing else holds the run. */
-  let shown = false;
-  /** The background save under way (its capture is posted, so a `resume` after it is in order). */
-  let backgroundSave: Promise<unknown> | null = null;
-
-  /** Releases the background pause, once, when the page is visible and nothing else holds it. */
-  function releaseBackground() {
-    if (!backgroundHeld || !shown || disposed || discarded || backgroundSave !== null) return;
-    // A Leave (its fence and final capture), an error sheet or the fenced notice keep the run
-    // stopped: the owner's choice ends them, and a save that goes through calls this again.
-    if (fin || state.error !== null || state.fenced) return;
-    backgroundHeld = false;
-    try {
-      session.resumeCapture?.();
-    } catch {
-      // the session is gone
-    }
+  /** The finalization starts or ends: its hold goes with it. */
+  function setFin(next: Finalizing | null) {
+    fin = next;
+    holdWhile("finalize", next !== null);
   }
 
   /** The current run has no world (and none is opening): nothing can be saved. */
@@ -484,11 +529,11 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
       if (state.notice === SAVE_PENDING_NOTICE) set({ notice: null });
       if (envelope?.ended) endedKnown = true;
       if (result.sizeBytes !== undefined) publishSize(result.sizeBytes);
+      // A save that went through ends the sheet of an earlier one (and so its hold).
       set({
         savedAt: now(),
         ...(fin === null && state.error?.phase === "auto" && { error: null }),
       });
-      releaseBackground(); // a Retry that went through ends the hold of the error sheet
     } else if (result.status === "final") {
       endedKnown = true;
       set({ savedAt: now() });
@@ -632,13 +677,16 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
     } catch (error) {
       if (f.options.onProceedError === "cancel") f.fence.cancel();
       else f.fence.release();
-      fin = null;
+      // Its hold ends with it: a background pause it outlasted ends now, the copies go on.
+      setFin(null);
       set({ waiting: null });
       f.reject(error);
       return;
     }
     f.fence.release();
-    fin = null;
+    // The run is over here (the room was left, or it is back in the lobby): nothing to resume.
+    pausedByCapture = false;
+    setFin(null);
     set({ waiting: null });
     f.resolve("done");
   }
@@ -655,10 +703,9 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
       set({ fenced: true });
       if (f.options.stopOnFenced) {
         f.fence.cancel();
-        fin = null;
+        setFin(null);
         set({ waiting: null, error: null });
         f.resolve("stopped");
-        releaseBackground();
         return;
       }
       return complete(f);
@@ -714,7 +761,7 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
       reject = rej;
     });
     const f: Finalizing = { options: opts, fence, promise, resolve, reject };
-    fin = f;
+    setFin(f);
     set({ waiting: opts.phase, error: null });
     void (async () => {
       if (renewing) {
@@ -842,6 +889,11 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
     }
     if (f) await evaluate();
     else if (writer.failedCapture() !== null) set({ error: autoError(true) });
+    else if (!failed) {
+      // Nothing was kept to write again (the game's `toSave` threw): the sheet and its hold are
+      // gone (the world goes on), and Retry is a new save of the world as it is now.
+      await saveNow({ kind: "background", pause: false });
+    }
   }
 
   async function leaveWithoutSaving() {
@@ -865,11 +917,10 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
     const f = fin;
     if (!f) return;
     f.fence.cancel();
-    fin = null;
+    // A background pause that began before or during the finalization ends with its hold.
+    setFin(null);
     set({ waiting: null, error: null });
     f.resolve("stopped");
-    // A background pause that began before or during the finalization ends here (shown again).
-    releaseBackground();
   }
 
   // -- triggers ----------------------------------------------------------------------------
@@ -1001,14 +1052,11 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
     }
   };
 
-  /** Nothing holds, ends or fences this run now, and a run is playing. */
+  /** Nothing holds, ends or fences this run now, and a run is playing: the copies are on. */
   const ready = () =>
     !disposed &&
     !discarded &&
-    fin === null &&
-    !backgroundHeld &&
-    !state.fenced &&
-    state.error === null &&
+    !isHeld() &&
     !writer.fenced &&
     !endedKnown &&
     renewing === null &&
@@ -1106,7 +1154,7 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
       running = true;
       try {
         // Not while a Leave saves by itself, an error sheet waits for its Retry, or no run plays.
-        if (fin === null && state.error === null && isPlaying()) {
+        if (!isHeld("finalize") && !isHeld("sheet") && isPlaying()) {
           tries++;
           await saveNow({ kind: "background", pause: false });
         }
@@ -1230,24 +1278,20 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
       return dayEnd;
     },
     onHidden() {
-      if (fin || disposed) return;
-      backgroundHeld = true;
-      shown = false;
-      // The pause ends once the capture is taken: the world is in the capture, so the write goes
+      if (disposed) return;
+      holdWhile("hidden", true);
+      // A Leave, Back to lobby or the move takes its own capture under its own hold.
+      if (fin) return;
+      pausedByCapture = true;
+      // The capture's hold ends once it is taken: the world is in the capture, so the write goes
       // on in the background and a hanging disk never freezes the room.
-      const captureTaken = () => {
-        if (backgroundSave === save) backgroundSave = null;
-        releaseBackground();
-      };
-      const save: Promise<unknown> = saveNow({ kind: "background", pause: true }, captureTaken)
+      const captureTaken = acquire("capture");
+      void saveNow({ kind: "background", pause: true }, captureTaken)
         .catch(() => null)
         .finally(captureTaken);
-      backgroundSave = save;
     },
     onVisible() {
-      if (!backgroundHeld) return;
-      shown = true;
-      releaseBackground();
+      holdWhile("hidden", false);
     },
     onDrain(at) {
       if (at === null) {

@@ -24,7 +24,11 @@ import { leaveLabel } from "./RealtimePlay";
 import { type MarkStorage, worldKey } from "./room-mark";
 import { type AnySaveGame, createSaveStore, type SaveStore, type WorldWriter } from "./save-store";
 import { createFakeLocks, REAL_RELOAD_ORDER } from "./save-test-util";
-import { MISSING_WORLD_NOTICE, type WorldController } from "./world-controller";
+import {
+  MISSING_WORLD_NOTICE,
+  type RecoveryOptions,
+  type WorldController,
+} from "./world-controller";
 import { startContinue, startNewWorld, type WorldStart } from "./world-ops";
 import {
   createWorldWiring,
@@ -45,6 +49,9 @@ interface LifeState {
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
+
+/** The next this many `toSave` calls throw (the game's own code failed). */
+let toSaveThrows = 0;
 
 const lifeGame = defineRealtimeGame<
   LifeState,
@@ -78,7 +85,13 @@ const lifeGame = defineRealtimeGame<
   snapshot: (state) => ({ t: state.ticks }),
   applyEvent() {},
   saves: {
-    toSave: (s) => ({ ticks: s.ticks, note: s.note }),
+    toSave: (s) => {
+      if (toSaveThrows > 0) {
+        toSaveThrows--;
+        throw new Error("toSave failed");
+      }
+      return { ticks: s.ticks, note: s.note };
+    },
     fromSave(data) {
       if (!isRecord(data) || typeof data.ticks !== "number" || typeof data.note !== "string") {
         throw new Error("bad save");
@@ -113,6 +126,10 @@ let store: SaveStore;
 let gate: { mode: "pass" | "fail" | "hold"; waiting: (() => void)[] };
 let marks: MarkStorage & { map: Map<string, string> };
 let newIds: number;
+/** Recovery copies and autosave for the pages of this test (2C); null: off. */
+let recoveryOn: RecoveryOptions | null;
+/** Recovery copies written, in order. */
+let copies: number[];
 
 function memoryMarks(): MarkStorage & { map: Map<string, string> } {
   const map = new Map<string, string>();
@@ -162,7 +179,11 @@ function loggedStore(inner: SaveStore): SaveStore {
       },
       nextRevision: () => writer.nextRevision(),
       currentRevision: () => writer.currentRevision(),
-      saveRecovery: (envelope) => writer.saveRecovery(envelope),
+      saveRecovery: async (envelope) => {
+        const r = await writer.saveRecovery(envelope);
+        if (r.status === "written") copies.push((envelope.data as { ticks: number }).ticks);
+        return r;
+      },
       save: (envelope, o) => log(envelope, writer.save(envelope, o)),
       retry: () => {
         const failed = writer.failedCapture();
@@ -237,6 +258,7 @@ function makePage(): Partial<RealtimeSessionOptions> {
     },
     // A live second tab never lets go of the lock: the recovery steals it after this wait.
     lockWaitMs: 30,
+    ...(recoveryOn && { recovery: recoveryOn }),
   });
   page = wiring;
   nextOp = null;
@@ -386,6 +408,9 @@ beforeEach(() => {
   newIds = 0;
   nextOp = null;
   events = [];
+  toSaveThrows = 0;
+  recoveryOn = null;
+  copies = [];
   store = loggedStore(
     createSaveStore({
       idb: new IDBFactory(),
@@ -835,6 +860,84 @@ describe("real session: Back to lobby while the link is down", () => {
     });
     expect(await drive(leaving)).toBe("done");
     expect(left).toBe(true);
+  });
+});
+
+describe("real session: every hold ends (the world runs with copies on, or a sheet says why not)", () => {
+  /** The run plays on: its tick moves, and a new recovery copy is written. */
+  async function expectRunning(c: WorldController) {
+    await idle(10);
+    expect(c.getState().error).toBeNull();
+    expect(c.getState().waiting).toBeNull();
+    const tick = host().tick;
+    const written = copies.length;
+    await idle(40);
+    expect(host().tick, "the world runs").toBeGreaterThan(tick);
+    expect(copies.length, "the recovery copies are on").toBeGreaterThan(written);
+  }
+
+  test("Retry after a toSave that threw: the world goes on at once, no hide and show needed", async () => {
+    recoveryOn = { everyMs: 20 };
+    await playing();
+    const c = controller();
+    toSaveThrows = 1;
+    c.onHidden(); // the background save pauses the run; the game's toSave throws
+    await idle(10);
+    expect(c.getState().error, "the save error sheet").not.toBeNull();
+    c.onVisible();
+    const tick = host().tick;
+    await idle(20);
+    expect(host().tick, "the sheet holds the run").toBe(tick);
+    await drive(c.retry());
+    await expectRunning(c);
+  });
+
+  test("Back to lobby that fails while the background save held the run: it runs, copies come back", async () => {
+    recoveryOn = { everyMs: 20 };
+    await playing();
+    const c = controller();
+    c.onHidden();
+    const finishing = finalizeBackToLobby(c, async () => {
+      throw new Error("the room refused");
+    }).catch(() => "failed");
+    c.onVisible();
+    expect(await drive(finishing)).toBe("failed");
+    await expectRunning(c);
+  });
+
+  test("the move whose final capture times out stops on its sheet; Stay here: it runs, copies on", async () => {
+    recoveryOn = { everyMs: 20 };
+    await playing();
+    const c = controller();
+    c.onHidden();
+    await idle(5);
+    t.freezeSimulation(0); // the worker answers nothing: the move's capture times out (1 s)
+    let handoff: string | null = null;
+    const moving = finalizeMove(c, async (worldId) => {
+      handoff = worldId;
+    });
+    c.onVisible();
+    await idle(150);
+    expect(c.getState().error?.phase, "a sheet says why not").toBe("move");
+    expect(handoff, "no handoff without the save").toBeNull();
+    c.cancelFinalize();
+    expect((await drive(moving)).result).toBe("stopped");
+    await t.wakeSimulation(0);
+    await expectRunning(c);
+  });
+
+  test("hide, link drop and back, show: it runs, copies on", async () => {
+    recoveryOn = { everyMs: 20 };
+    await playing();
+    const c = controller();
+    c.onHidden();
+    await idle(5);
+    await t.disconnect(0);
+    await idle(5);
+    await t.reconnect(0);
+    await idle(20);
+    c.onVisible();
+    await expectRunning(c);
   });
 });
 
