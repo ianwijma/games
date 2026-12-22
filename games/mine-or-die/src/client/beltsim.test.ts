@@ -15,7 +15,7 @@ const X0 = C + 4;
 
 /** A guest's copy of the round: the buildings, but not what the belts hold. */
 function guestOf(rig: Rig): State {
-  const copy: State = structuredClone(rig.state);
+  const copy: State = rig.copy();
   for (const delta of Object.values(copy.chunks)) {
     for (const map of HOLD_MAPS) delete delta[map];
   }

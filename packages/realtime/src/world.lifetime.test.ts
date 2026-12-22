@@ -176,6 +176,41 @@ describe("world lifetime: a term change keeps the run", () => {
     commits.off();
   });
 
+  it("a hidden owner page keeps the run: same worker and world, no tick while hidden, no rollback, owner away then ready", async () => {
+    const fx = fixture();
+    const t = await startWorldTable(fx, 3);
+    await t.advance(1_000);
+    const commits = commitsOf(t);
+    const ticks = watchTicks(t);
+    const worker = fx.world();
+    const before = headTick(t);
+    expect(before).toBeGreaterThan(0);
+    await t.setVisible(0, false);
+    await ticks.poll(200);
+    // Away: the head is committed marked `away` and the owner's wait counts down.
+    expect(t.ownerState()?.deadline).not.toBeNull();
+    expect(commits.list.some((c) => c.owner === "away")).toBe(true);
+    const frozen = fx.world().ticks;
+    await ticks.poll(2_000);
+    expect(fx.world().ticks).toBe(frozen);
+    expect(fx.world()).toBe(worker);
+
+    await t.setVisible(0, true);
+    await ticks.poll(1_500);
+    // Back: the same worker and world go on, the owner is ready and the wait is over.
+    expect(fx.worlds).toHaveLength(1);
+    expect(fx.world()).toBe(worker);
+    expect(fx.world().ticks).toBeGreaterThan(frozen);
+    expect(t.ownerState()?.deadline ?? null).toBeNull();
+    expect(commits.list.some((c) => c.owner === "ready")).toBe(true);
+    expect(ticks.monotonic()).toBe(true);
+    expect(headTick(t)).toBeGreaterThan(before);
+    // The hidden time was not caught up: far fewer ticks than the wall time between.
+    expect(fx.world().ticks - frozen).toBeLessThan(60);
+    expectNoItemLost(fx, t);
+    commits.off();
+  });
+
   it("watchdog twice: the owner page frozen past two watchdog removals, then woken: two rebinds, the older `captured` is dropped, one resume", async () => {
     const fx = fixture();
     const t = await startWorldTable(fx, 3);

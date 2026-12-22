@@ -3,7 +3,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { reportOf } from "../day";
+import { pictureReport } from "../picture";
 import { MONEY_MAX } from "../tuning";
 import type { DayReport } from "../types";
 import { colourOf, makeGame, makeReport } from "./dayend/fixture";
@@ -76,7 +76,7 @@ describe("series and ticks", () => {
 
   it("builds the same graphs from live samples as from the kept report", () => {
     const game = makeGame({ players: 3, minutes: 6, day: 2 });
-    expect(reportOf(game)).toEqual(makeReport(2, { players: 3, minutes: 6 }));
+    expect(pictureReport(game)).toEqual(makeReport(2, { players: 3, minutes: 6 }));
   });
 
   it("nice steps and whole-number ticks", () => {

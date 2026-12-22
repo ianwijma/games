@@ -14,7 +14,7 @@
  */
 import { GameOver, useHideChat, useTestTools } from "@games/react";
 import type { RealtimeBoardProps } from "@games/realtime";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { sharedSprites } from "./art/shared";
 import { botName, botsOf } from "./bots";
 import { BeltSim, STEP_MS } from "./client/beltsim";
@@ -113,10 +113,12 @@ import { WorldSettings } from "./client/WorldSettings";
 import { CONTENTS } from "./contents";
 import { secondsLeft } from "./day";
 import { footprint } from "./factory";
+import type { AreaCache } from "./game";
 import { pitCentre } from "./gen";
 import type { ItemId } from "./items";
 import { M } from "./messages";
 import { playerColour, seatColour } from "./palette";
+import { pictureHandle, pictureView } from "./picture.handle";
 import { TUNING } from "./tuning";
 import type {
   Action,
@@ -125,6 +127,7 @@ import type {
   Config,
   Controls,
   Event,
+  Head,
   MineStatus,
   Rot,
   Snapshot,
@@ -133,6 +136,10 @@ import type {
 import { buildingAt, buildingOrigin, isPit, locate, oresUnder } from "./world";
 import "./client/mine-or-die.css";
 
+/**
+ * What the board draws from while the area cache does not carry the world's parts (2C step A): the
+ * head as the game keeps it, turned into the legacy full picture (`pictureOf`) by `Board` below.
+ */
 export type BoardProps = RealtimeBoardProps<State, Controls, Action, Config, Snapshot, Event>;
 
 /** How long a refusal stays on screen. */
@@ -199,7 +206,7 @@ const sameHud = (a: HudState, b: HudState): boolean =>
   a.voters === b.voters &&
   a.voted === b.voted;
 
-export function Board(props: BoardProps) {
+function BoardCore(props: BoardProps) {
   const { view, players } = props;
   const propsRef = useRef(props);
   propsRef.current = props;
@@ -901,28 +908,7 @@ export function Board(props: BoardProps) {
       for (const fe of frame.events) {
         const ev = fe.event;
         if (ev.t === "note" && ev.p === myId) api.current.showNote(ev.text);
-        else if (ev.t === "full" && ev.player === myId) api.current.showNote(M.full);
-        else if (ev.t === "belt") pics.belts.apply(ev.k, ev.i, ev.q, ev.r, ev.ri);
-        else if (ev.t === "arm") {
-          pics.arms.set(pictureKey(ev.k, ev.i), {
-            item: ev.item ?? null,
-            p: ev.p,
-            at: ev.at,
-          });
-        } else if (ev.t === "mine") {
-          pics.mines.set(pictureKey(ev.k, ev.i), ev.status);
-          pics.ores.set(pictureKey(ev.k, ev.i), ev.ore);
-        } else if (ev.t === "chest") {
-          pics.chests.set(pictureKey(ev.k, ev.i), ev.full);
-        } else if (ev.t === "build") pics.belts.invalidate();
-        else if (ev.t === "destroy") {
-          const at = locate(ev.x, ev.y);
-          pics.belts.invalidate();
-          pics.mines.delete(pictureKey(at.key, at.index));
-          pics.ores.delete(pictureKey(at.key, at.index));
-          pics.chests.delete(pictureKey(at.key, at.index));
-          pics.arms.delete(pictureKey(at.key, at.index));
-        } else if (ev.t === "gain" && !frame.restored) {
+        else if (ev.t === "gain" && !frame.restored) {
           // Every player's gain, yours too, so it is shown once; not for a head that is off screen.
           let at = game.seats.indexOf(ev.p);
           // A bot's gain: its row comes after the seats (cheats).
@@ -1340,4 +1326,25 @@ export function Board(props: BoardProps) {
       )}
     </div>
   );
+}
+
+/** The screen over a picture of the round (`State`): what the board's tests mount. */
+export const PictureBoard = BoardCore;
+
+/** What the shell hands the board: the game keeps a head (2C), the board draws a picture of it. */
+export type HeadBoardProps = RealtimeBoardProps<
+  Head,
+  Controls,
+  Action,
+  Config,
+  Snapshot,
+  Event,
+  AreaCache
+>;
+
+/** The screen: the head turned into the picture `BoardCore` draws (until the area cache is wired in). */
+export function Board(props: HeadBoardProps) {
+  const handle = useMemo(() => pictureHandle(props.handle), [props.handle]);
+  const view = useMemo(() => pictureView(props.view), [props.view]);
+  return <BoardCore {...props} handle={handle} view={view} />;
 }

@@ -1,11 +1,18 @@
 /** The day: quota, phases and their commands, day length, samples and kept reports (spec 1B). */
 import { createRandom } from "@games/game";
 import { describe, expect, it } from "vitest";
-import { dayTicks, foldMinute, quotaOf, reportOf, TICKS_PER_MINUTE } from "./day";
+import {
+  endDay as closeDay,
+  dayTicks,
+  foldMinute,
+  quotaOf,
+  reportOf,
+  TICKS_PER_MINUTE,
+} from "./day";
 import { game } from "./game";
 import { pitCentre } from "./gen";
 import { normaliseConfig, parseAction } from "./parse";
-import { applyEventTo, spawnOf, withoutHostTruth } from "./sync";
+import { spawnOf } from "./sync";
 import { createRig, type Rig } from "./testing";
 import { MONEY_MAX, TUNING } from "./tuning";
 import type { Action, Config, DaySamples, Difficulty, Phase } from "./types";
@@ -26,6 +33,7 @@ const goneCtx = (rig: Rig) => ({
   emit: () => {},
   owner: rig.owner,
   keep: () => {},
+  world: rig.world,
 });
 
 const lengthOf = (rig: Rig): number => dayTicks(rig.state.settings.dayMinutes);
@@ -168,17 +176,17 @@ describe("day clock and phases", () => {
     const rig = createRig(2, { config: SHORT });
     endDay(rig);
     expect(rig.state.phase).toBe("over");
-    expect(game.result(rig.state)).toBeNull();
+    expect(game.result(rig.head)).toBeNull();
     // A guest leaving does not end it; the owner leaving does.
-    game.playerGone(rig.state, rig.scratch, must(rig.ids[1]), goneCtx(rig));
-    expect(game.result(rig.state)).toBeNull();
-    game.playerGone(rig.state, rig.scratch, must(rig.ids[0]), goneCtx(rig));
-    expect(game.result(rig.state)).toEqual({ winner: null, placements: rig.ids });
+    game.playerGone(rig.head, rig.scratch, must(rig.ids[1]), goneCtx(rig));
+    expect(game.result(rig.head)).toBeNull();
+    game.playerGone(rig.head, rig.scratch, must(rig.ids[0]), goneCtx(rig));
+    expect(game.result(rig.head)).toEqual({ winner: null, placements: rig.ids });
 
     const b = createRig(2, { config: SHORT });
     endDay(b);
     b.act(0, { type: "finish" });
-    expect(game.result(b.state)).toEqual({ winner: null, placements: b.ids });
+    expect(game.result(b.head)).toEqual({ winner: null, placements: b.ids });
   });
 
   it("the owner leaving in a successful shift does not end the round", () => {
@@ -186,8 +194,8 @@ describe("day clock and phases", () => {
     rig.state.earned = rig.state.quota;
     endDay(rig);
     expect(rig.state.phase).toBe("shift");
-    game.playerGone(rig.state, rig.scratch, must(rig.ids[0]), goneCtx(rig));
-    expect(game.result(rig.state)).toBeNull();
+    game.playerGone(rig.head, rig.scratch, must(rig.ids[0]), goneCtx(rig));
+    expect(game.result(rig.head)).toBeNull();
   });
 
   it("continueDay: day + 1, earned 0, the new quota, new prices, samples reset, phase day", () => {
@@ -277,7 +285,7 @@ describe("samples (d135)", () => {
     expect(rig.state.samples.minute).toBe(10);
     expect(rig.state.samples.money.at(-1)).toBe(1700);
     expect(rig.state.phase).toBe("over"); // the last partial minute was folded before the phase changed
-    expect(rig.events.filter((e) => e.t === "samples")).toHaveLength(10);
+    expect(rig.events.some((e) => (e.t as string) === "samples")).toBe(false); // no samples event (2C)
   });
 
   it("each action kind counts once and nothing else counts", () => {
@@ -369,17 +377,6 @@ describe("samples (d135)", () => {
     expect(must(rig.state.samples.cur.p0).act).toBe(TUNING.actPerMinuteMax);
   });
 
-  it("a guest applying the samples event ends up with the host's samples", () => {
-    const host = createRig(2, { config: SHORT });
-    const guest = structuredClone(host.state);
-    host.state.samples.cur.p0 = { act: 3, walk: 250 };
-    toMinuteFor(host, 1);
-    host.connected[1] = false;
-    toMinuteFor(host, 2);
-    for (const e of host.events) applyEventTo(guest, e);
-    expect(withoutHostTruth(guest).samples).toEqual(withoutHostTruth(host.state).samples);
-  });
-
   it("a 60-minute day with 20 players encodes to under 22 KB", () => {
     const s: DaySamples = {
       minute: 0,
@@ -431,24 +428,25 @@ describe("world seed and lobby settings (d160, d130)", () => {
   });
 });
 
-describe("kept reports (d154, d169, d170)", () => {
+describe("day reports (2C: built at the day's end, kept in the world)", () => {
   it("setup writes every seat's name into names", () => {
     const rig = createRig(3);
     expect(rig.state.names).toEqual({ p0: "p0", p1: "p1", p2: "p2" });
   });
 
-  it("day end keeps no report; continueDay keeps the day once, then resets", () => {
+  it("day end builds the report into the world and raises reportId; continueDay deletes none", () => {
     const rig = createRig(2, { config: SHORT });
     rig.state.earned = rig.state.quota;
     rig.state.money = 12345;
     rig.state.samples.cur.p0 = { act: 2, walk: 100 };
+    expect(rig.head).toMatchObject({ reportId: 0, reportFirst: 1 });
     endDay(rig);
-    expect(rig.keeps).toEqual([]);
+    expect(rig.head).toMatchObject({ reportId: 1, reportFirst: 1 });
+    expect(Object.keys(rig.world.reports)).toEqual(["1"]);
     const before = structuredClone(rig.state.samples);
-    expect("reports" in rig.state).toBe(false);
+    const kept = { key: "day:1", value: JSON.parse(rig.world.reports["1"] as string) };
     rig.act(0, { type: "continueDay" });
-    expect(rig.keeps).toHaveLength(1);
-    const kept = must(rig.keeps[0]);
+    expect(Object.keys(rig.world.reports)).toEqual(["1"]);
     expect(kept.key).toBe("day:1");
     expect(kept.value).toEqual({
       id: 1,
@@ -468,7 +466,7 @@ describe("kept reports (d154, d169, d170)", () => {
       ["day", "id", "money", "quota", "rows", "startMoney"].sort(),
     );
     expect(rig.state.samples.minute).toBe(0);
-    expect(JSON.stringify(rig.state)).not.toContain("reports");
+    expect(JSON.stringify(rig.head)).not.toContain("rows"); // the head holds no report
   });
 
   it("a run of 40 days keeps 40 whole reports, each equal to its day's samples", {
@@ -481,24 +479,52 @@ describe("kept reports (d154, d169, d170)", () => {
       rig.state.money += 100 * day;
       rig.state.samples.cur.p0 = { act: day, walk: 0 };
       endDay(rig);
-      seen.push(reportOf(rig.state));
-      expect(rig.state.samples.minute).toBe(10); // one day in the state, never more
+      seen.push(reportOf(rig.head, rig.world));
+      expect(rig.state.samples.minute).toBe(10); // one day in the samples, never more
       rig.act(0, { type: "continueDay" });
     }
-    expect(rig.keeps.map((k) => k.key)).toEqual(
-      Array.from({ length: 40 }, (_, i) => `day:${i + 1}`),
+    expect(Object.keys(rig.world.reports)).toEqual(
+      Array.from({ length: 40 }, (_, i) => String(i + 1)),
     );
-    for (const [i, k] of rig.keeps.entries()) expect(k.value).toEqual(seen[i]);
+    expect(rig.head).toMatchObject({ reportId: 40, reportFirst: 1 });
+    for (const [i, s] of seen.entries()) {
+      expect(JSON.parse(rig.world.reports[String(i + 1)] as string)).toEqual(s);
+    }
     expect(must(seen[39]).quota).toBe(quotaOf(40, "normal"));
   });
 
-  it("the last day of a failed run stays in samples: no keep, no continue", () => {
+  it("the last day of a failed run has its report too, and there is no continue", () => {
     const rig = createRig(1, { config: SHORT });
     endDay(rig);
     expect(rig.state.phase).toBe("over");
     expect(() => rig.act(0, { type: "continueDay" })).toThrow("The day is over.");
-    expect(rig.keeps).toEqual([]);
+    expect(rig.head).toMatchObject({ reportId: 1, reportFirst: 1 });
+    expect(Object.keys(rig.world.reports)).toEqual(["1"]);
     expect(rig.state.samples.minute).toBe(10);
+  });
+
+  it("the worst report, 20 players for 60 minutes at the widest names and counters, is at most 17,000 bytes", () => {
+    const rig = createRig(1, { config: { dayMinutes: 60 } });
+    // Ids of 9 characters; names of 32 control characters, each escaped to 6 bytes (194 in all).
+    const ids = Array.from({ length: 20 }, (_, i) => `p${String(i).padStart(8, "0")}`);
+    for (const id of ids) rig.head.names[id] = "\u0001".repeat(32);
+    const wide = 10 ** 15; // 16 digits
+    rig.head.day = wide;
+    rig.head.quota = wide;
+    rig.head.reportId = wide - 1;
+    rig.world.samples.startMoney = wide;
+    for (let m = 0; m < 60; m++) {
+      foldMinute(
+        rig.world.samples,
+        wide,
+        ids.map((p) => ({ p, act: 9999, walk: 999 })),
+      );
+    }
+    closeDay(rig.head, rig.world);
+    const text = rig.world.reports[String(wide)] as string;
+    const bytes = new TextEncoder().encode(text).length;
+    expect(bytes).toBeGreaterThan(16_800);
+    expect(bytes).toBeLessThanOrEqual(17_000);
   });
 });
 
@@ -538,7 +564,7 @@ describe("place and remove", () => {
       by: "p0",
     });
     expect(rig.beltAt(C - 6, C + 4)).toEqual({ q: [] });
-    expect(events.map((e) => e.t)).toEqual(["inv", "build"]);
+    expect(events).toEqual([]); // the building reaches a seat only in its area (2C)
     expect(rig.state.nextId).toBe(2);
   });
 
@@ -602,7 +628,7 @@ describe("place and remove", () => {
       t: 0,
       ore: "iron-ore", // the kind under most of its tiles
     });
-    expect(events.some((e) => e.t === "build")).toBe(true);
+    expect(events).toEqual([]);
     // Every covered ore tile has a taken entry (so the mine's mining never grows the state).
     for (const [dx, dy] of [
       [0, 0],
@@ -642,7 +668,7 @@ describe("place and remove", () => {
     ]);
     expect(rig.beltAt(C - 6, C + 4)).toBeUndefined();
     expect(rig.state.chunks).toEqual({});
-    expect(rig.events.at(-1)).toEqual({ t: "destroy", x: C - 6, y: C + 4 });
+    expect(rig.events).toEqual([]);
     expect(rig.state.samples.cur.p1?.act).toBe(1);
     expect(() => rig.act(1, { type: "remove", x: C - 6, y: C + 4 })).toThrow(
       "There is nothing to remove there.",

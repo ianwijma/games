@@ -297,8 +297,30 @@ export interface JoinActions {
   refuse(id: PlayerId): boolean;
 }
 
+/**
+ * `world` games: the page's area cache (the object `predict` gets) and a signal for its changes.
+ * The cache is changed in place, so a reader watches `version()`: it moves when an item was
+ * installed or dropped and when a new round made a new cache.
+ */
+export interface AreaCacheReader<Cache> {
+  /** The cache of the installed round, or undefined before the first full game. */
+  get(): Cache | undefined;
+  /** Counts the changes; never goes back. */
+  version(): number;
+  /** Calls `listener` after every change. Returns an unsubscribe function. */
+  subscribe(listener: () => void): () => void;
+}
+
 /** Props of a real-time game's Board (packages/react passes these). */
-export interface RealtimeBoardProps<State, Controls, Action, Config, Snapshot, Event> {
+export interface RealtimeBoardProps<
+  State,
+  Controls,
+  Action,
+  Config,
+  Snapshot,
+  Event,
+  Cache = unknown,
+> {
   handle: RealtimeHandle<State, Controls, Action, Snapshot, Event>;
   view: RealtimeView<State>;
   me: PlayerId | null;
@@ -327,6 +349,14 @@ export interface RealtimeBoardProps<State, Controls, Action, Config, Snapshot, E
    * own banner; a board may list the joiners in its menu with these. Absent for everyone else.
    */
   joinActions?: JoinActions;
+  /**
+   * `world` games only: the page's area cache, the same object `predict` gets. Changed in place:
+   * draw from it on every frame, and let `areaVersion` re-render the board when an item installs.
+   * Undefined for a game without `world`, and before the first full game.
+   */
+  areaCache?: Cache;
+  /** `world` games only: moves whenever `areaCache` changed (see `AreaCacheReader.version`). */
+  areaVersion?: number;
 }
 
 /** Reads the host store (`RealtimeContext.keep`). Wherever the host is, the same calls work. */
@@ -349,8 +379,10 @@ export type KeptEntry =
  * round runs or has ended, null in the lobby, so packages/react's lobby works unchanged.
  * `act` is not used: actions go through the handle.
  */
-export interface RealtimeSession<State, Controls, Action, Config, Snapshot, Event>
+export interface RealtimeSession<State, Controls, Action, Config, Snapshot, Event, Cache = unknown>
   extends Session<never, RealtimeView<State>, Config> {
+  /** `world` games: the area cache and its change signal (see `AreaCacheReader`). Undefined otherwise. */
+  readonly area: AreaCacheReader<Cache> | undefined;
   /** A handle for one mounted board. The same session serves every attach. */
   attach(): RealtimeHandle<State, Controls, Action, Snapshot, Event>;
   /**

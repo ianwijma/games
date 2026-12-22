@@ -33,6 +33,7 @@ import { ActionQueue, type ActionStore, type SavedActions } from "./actions";
 import { AreaGuest, AreaOwner, type AreaPlan, relayMessageBytes } from "./area";
 import type {
   ActionAnswer,
+  AreaCacheReader,
   CaptureOptions,
   CaptureStamp,
   ConnectionOverlay,
@@ -197,7 +198,7 @@ export function createRealtimeSession<
     Cache
   >,
   options: RealtimeSessionOptions,
-): RealtimeSession<State, Controls, Action, Config, Snapshot, Event> {
+): RealtimeSession<State, Controls, Action, Config, Snapshot, Event, Cache> {
   type Round = RoundState<State>;
   type Handle = RealtimeHandle<State, Controls, Action, Snapshot, Event>;
 
@@ -231,6 +232,28 @@ export function createRealtimeSession<
     null;
   let resumeCall: (() => void) | null = null;
   let fenceCall: (() => FinalizationFence) | null = null;
+  /** Where the live driver's replica keeps the area cache; set by `makeLive`. */
+  let areaCacheGet: (() => unknown) | null = null;
+  let areaVersion = 0;
+  const areaListeners = new Set<() => void>();
+  /** The area cache changed (an item installed or dropped, a new round's cache): readers re-render. */
+  const bumpArea = () => {
+    areaVersion++;
+    for (const listener of [...areaListeners]) listener();
+  };
+  /** `world` games only; undefined for a game without `world`. */
+  const areaReader: AreaCacheReader<Cache> | undefined = definition.world
+    ? {
+        get: () => areaCacheGet?.() as Cache | undefined,
+        version: () => areaVersion,
+        subscribe(listener) {
+          areaListeners.add(listener);
+          return () => {
+            areaListeners.delete(listener);
+          };
+        },
+      }
+    : undefined;
 
   // -- saves (2B): only active when the definition has `saves` ------------------------------
   const saveGame: SaveGame<State> | null = definition.saves
@@ -474,6 +497,8 @@ export function createRealtimeSession<
     fence: () => FinalizationFence;
   } {
     const replica = new Replica<State, Controls, Snapshot, Event>(definition);
+    areaCacheGet = () => replica.cache;
+    replica.onCacheDropped = bumpArea;
     const store: ActionStore = {
       read() {
         const code = ctx.room()?.code;
@@ -1020,6 +1045,9 @@ export function createRealtimeSession<
         ...(world && { world }),
       });
       if (run !== r) return;
+      // A world run that starts under a hidden owner page does not tick until the page shows.
+      if (worldDef && ownerInfo() !== null && !inFront())
+        r.port.post({ t: "hidden", hidden: true });
       for (const peer of peers) {
         if (!peer.connected && peer.id !== me() && r.seats.has(peer.id)) {
           r.port.post({ t: "connected", player: peer.id, connected: false });
@@ -1069,8 +1097,10 @@ export function createRealtimeSession<
             news = true;
           }
         }
-        if (news)
+        if (news) {
+          bumpArea();
           r.port.post({ t: "areaAck", seat: answer.seat, news: worldDef.cache.news(cache) });
+        }
       }
     };
 
@@ -1571,6 +1601,7 @@ export function createRealtimeSession<
       // round keeps it, last seen, until new items replace it).
       if (worldDef && (replica.cache === undefined || replica.game?.round !== state.round)) {
         replica.cache = worldDef.cache.create();
+        bumpArea();
         areaGuest?.forget();
         ownAsked = false;
       }
@@ -1670,13 +1701,14 @@ export function createRealtimeSession<
       if (!game || cache === undefined || mySeat() === null) return;
       const { r, we, s, q } = d;
       if (!isInt(r) || !isInt(we) || !isInt(s) || !isInt(q) || q < 1 || r !== game.round) return;
-      areaGuest.piece(
+      const installed = areaGuest.piece(
         { r, we, s, q, d: (d.d ?? null) as Json },
         relayMessageBytes(from, d as unknown as Json),
         now(),
         cache,
         worldDef.cache,
       );
+      if (installed) bumpArea();
     };
 
     // -- guest: reading the host's store ---------------------------------------------------
@@ -1928,7 +1960,9 @@ export function createRealtimeSession<
       const phase = ctx.phase();
       if (!inFront()) {
         if (phase !== "playing") return;
-        stopRun();
+        // A `world` run is the world: it stays and only stops ticking (2A background pause).
+        if (worldDef && run) run.port.post({ t: "hidden", hidden: true });
+        else stopRun();
         awaySent = true;
         // At once and raw: a hidden iOS page may freeze before a deflate finishes.
         const seq = ctx.recommit({ now: true });
@@ -1941,6 +1975,8 @@ export function createRealtimeSession<
       awaySent = false;
       if (waiting) ctx.ownerBack();
       if (phase === "playing") {
+        // A kept world run goes on from now; the hidden time is not caught up.
+        if (worldDef && run) run.port.post({ t: "hidden", hidden: false });
         // A failed load restarts only with the owner's Retry tap, never by the page coming back.
         // Holding a restore or a fence: no run starts from the checkpoint (2B).
         if (!run && !loadFailed && !heldBack() && (confirmed ?? latest)) {
@@ -3205,6 +3241,7 @@ export function createRealtimeSession<
       if (!keptReader) throw new Error("real-time session is not ready");
       return keptReader;
     },
+    area: areaReader,
     retryLoad: () => retryRun?.(),
     approveJoiners: () => approveReader?.() ?? false,
     joiners: () => joinersReader?.() ?? [],

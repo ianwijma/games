@@ -8,8 +8,7 @@ import type { Sprite, Sprites } from "../art/sprites";
 import { pitCentre } from "../gen";
 import type { ItemId } from "../items";
 import { createRig, type Rig } from "../testing";
-import type { Event, State } from "../types";
-import { locate } from "../world";
+import type { State } from "../types";
 import { BeltSim } from "./beltsim";
 import { createRenderer, NO_EXTRAS } from "./render";
 
@@ -131,32 +130,21 @@ describe("belt items are all drawn", () => {
     }
   });
 
-  it("a guest draws every item the belt events carry, with no belt contents of its own", () => {
+  it("a guest draws every item of the pictures it is given, with no belt contents of its own", () => {
+    // The pictures reach a guest in its area (the next step of 2C); here a copy of the host's belts.
     const rig = createRig(1);
     layout(rig);
     const total = fillMixed(rig);
-    const events: Event[] = [];
-    // The host's own events: the first tick announces every tile once, with its whole queue.
-    for (const e of rig.step()) if (e.t === "belt") events.push(e);
-    expect(events.length).toBe(AT.length);
-    const guest: State = structuredClone(rig.state);
-    for (const d of Object.values(guest.chunks)) {
+    rig.step();
+    const guest: State = rig.copy();
+    const sim = new BeltSim();
+    for (const [key, d] of Object.entries(guest.chunks)) {
+      for (const [index, tile] of Object.entries(d.belt ?? {})) {
+        sim.apply(key, Number(index), tile.q);
+      }
       delete d.belt;
       delete d.mine;
     }
-    const sim = new BeltSim();
-    for (const e of events) if (e.t === "belt") sim.apply(e.k, e.i, e.q);
-    // Everything the host holds is known to the guest, kind for kind, tile for tile.
-    let known = 0;
-    MIX.forEach((_items, j) => {
-      const [x, y] = AT[j] as readonly [number, number];
-      const at = locate(x, y);
-      const host = rig.beltAt(x, y)?.q.map((e) => e[0]) ?? [];
-      const copy = sim.tile(at.key, at.index)?.map((e) => e[0]) ?? [];
-      known += copy.length;
-      expect(copy.slice().sort()).toEqual(host.slice().sort());
-    });
-    expect(known).toBe(total);
     for (let f = 0; f < 60; f++) {
       const log = frameLog(guest, sim, 5000 + f * 17);
       check(log, total);

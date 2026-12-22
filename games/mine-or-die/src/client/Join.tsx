@@ -13,7 +13,6 @@
 import { type CSSProperties, useState } from "react";
 import { createPortal } from "react-dom";
 import { joinOptions } from "../characters";
-import { M } from "../messages";
 import type { Character, State } from "../types";
 import { OWNER_THEME } from "./owner-theme";
 
@@ -74,12 +73,10 @@ function Prompt({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const suggested = o.canPick && o.suggested ? o.free.find((c) => c.id === o.suggested) : undefined;
-  const others = o.canPick ? o.free.filter((c) => c.id !== suggested?.id) : [];
-  // No real choice (no free character, or none that fits): the plain control of 2A.
-  const choice = o.choice && o.canPick;
-  const full = !o.canPick || !o.canCreate;
-  const refusedAlready = joiner.why === M.full;
+  const suggested = o.suggested ? o.free.find((c) => c.id === o.suggested) : undefined;
+  const others = o.free.filter((c) => c.id !== suggested?.id);
+  // No real choice (no free character): the plain control of 2A.
+  const choice = o.choice;
 
   const choose = async (character: string | null): Promise<void> => {
     if (busy) return;
@@ -110,9 +107,6 @@ function Prompt({
           {error}
         </span>
       )}
-      {full && !refusedAlready && error !== M.full && (
-        <span className="mod-join-why">{M.full}</span>
-      )}
       <span className="mod-join-actions">
         {choice ? (
           <>
@@ -140,33 +134,29 @@ function Prompt({
                 {suggested ? "Pick another" : "Pick a character"}
               </button>
             )}
-            {o.canCreate && (
-              <button
-                type="button"
-                className="mod-jbtn"
-                data-control
-                data-primary={suggested ? undefined : true}
-                disabled={busy}
-                onClick={() => void choose(null)}
-              >
-                New character
-              </button>
-            )}
-          </>
-        ) : (
-          o.canCreate && (
             <button
               type="button"
               className="mod-jbtn"
               data-control
-              data-primary
+              data-primary={suggested ? undefined : true}
               disabled={busy}
-              // No choice: no pick, the admission gives a new character (d162, d227).
-              onClick={() => controls.onLetIn(joiner.id)}
+              onClick={() => void choose(null)}
             >
-              Let in
+              New character
             </button>
-          )
+          </>
+        ) : (
+          <button
+            type="button"
+            className="mod-jbtn"
+            data-control
+            data-primary
+            disabled={busy}
+            // No choice: no pick, the admission gives a new character (d162, d227).
+            onClick={() => controls.onLetIn(joiner.id)}
+          >
+            Let in
+          </button>
         )}
         <button
           type="button"

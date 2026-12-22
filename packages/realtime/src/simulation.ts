@@ -117,6 +117,8 @@ export class RealtimeSimulation {
   private captureHeld = false;
   /** `world` games: the host term ended (`hold`): no tick, no action, no save until `unhold`. */
   private hostHeld = false;
+  /** `world` games: the owner's page is hidden (`hidden`): no tick, no action, no save until shown. */
+  private hidden = false;
   /** Departures that arrived under a capture pause (not `lateJoin`): applied on `resume`. */
   private heldGone: PlayerId[] = [];
   private disposed = false;
@@ -208,12 +210,19 @@ export class RealtimeSimulation {
         this.paused = false;
         this.captureHeld = false;
         this.hostHeld = false;
+        this.hidden = false;
         this.cancelTimer();
+        return;
+      case "hidden":
+        if (!this.definition.world || this.hidden === m.hidden) return;
+        this.hidden = m.hidden;
+        if (m.hidden) this.cancelTimer();
+        else if (this.running && !this.paused && !this.isHeld) this.reanchor();
         return;
       case "confirmed":
         this.confirmedTick = Math.max(this.confirmedTick, m.tick);
-        // A host hold never unpauses: only `unhold` does.
-        if (this.paused && !this.hostHeld && this.ahead() < MAX_AHEAD_TICKS) {
+        // A host hold or a hidden page never unpauses: only `unhold` / showing does.
+        if (this.paused && !this.hostHeld && !this.hidden && this.ahead() < MAX_AHEAD_TICKS) {
           this.paused = false;
           this.reanchor();
         }
@@ -247,7 +256,7 @@ export class RealtimeSimulation {
           this.letIns = this.letIns.filter((x) => x.player.id !== m.player);
           if (this.seatOf.has(m.player)) this.departing.add(m.player);
           // Held by the host term: no tick comes, so it is applied now, at the held tick.
-          if (this.hostHeld && this.running) this.boundary();
+          if ((this.hostHeld || this.hidden) && this.running) this.boundary();
           return;
         }
         if (this.captureHeld) {
@@ -326,17 +335,17 @@ export class RealtimeSimulation {
     if (!this.captureHeld) return;
     this.captureHeld = false;
     if (!this.running) return;
-    // Under a host hold the clock is re-anchored by `unhold`, not here.
-    if (!this.hostHeld) this.reanchor();
+    // Under a host hold the clock is re-anchored by `unhold`, a hidden page by showing it.
+    if (!this.hostHeld && !this.hidden) this.reanchor();
     const gone = this.heldGone.splice(0);
     let changed = false;
     for (const player of gone) if (this.knockOut(player)) changed = true;
     if (changed) this.checkResult();
   }
 
-  /** Either hold is in force: no tick, no action, no save. */
+  /** Any hold is in force (capture, host term, hidden page): no tick, no action, no save. */
   private get isHeld(): boolean {
-    return this.captureHeld || this.hostHeld;
+    return this.captureHeld || this.hostHeld || this.hidden;
   }
 
   /** `hold` (2C): the host term ended. No ticks; what was not sent yet is dropped. */
@@ -401,7 +410,7 @@ export class RealtimeSimulation {
     this.confirmedTick = m.tick;
     this.hostHeld = false;
     this.paused = false;
-    if (this.running && !this.captureHeld) this.reanchor();
+    if (this.running && !this.captureHeld && !this.hidden) this.reanchor();
   }
 
   private begin(m: Extract<PageToSim, { t: "start" }>): void {
@@ -487,6 +496,7 @@ export class RealtimeSimulation {
     this.paused = false;
     this.captureHeld = false;
     this.hostHeld = false;
+    this.hidden = false;
     this.heldGone = [];
     this.toolTick = true;
     this.toolCalls = new Map();

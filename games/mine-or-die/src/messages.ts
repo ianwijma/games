@@ -1,7 +1,4 @@
-/**
- * Every refusal text of the rules, as constants. None holds a player's text, so the world-full
- * limit can take the longest of them as the width of a verdict (`limit.ts`).
- */
+/** Every refusal text of the rules, as constants. None holds a player's text. */
 export const M = {
   notInRound: "You are not in this round.",
   unknownAction: "Unknown action",
@@ -34,7 +31,6 @@ export const M = {
   oreNotUnder: "That ore is not under it.",
   notAMine: "That is not a mine.",
   nothingThere: "There is nothing there.",
-  full: "The world is full for this version.",
   notAWait: "That is not an owner wait.",
   runOver: "This run is over.",
   waiting: "Waiting for the owner to go on.",

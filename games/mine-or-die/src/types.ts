@@ -2,6 +2,7 @@
 import type { PlayerId } from "@games/game";
 import type { OrePlenty, WorldSettings } from "./gen";
 import type { ItemId, Slot } from "./items";
+import type { Overview } from "./overview/grid";
 
 export type { OrePlenty, WorldSettings };
 
@@ -33,13 +34,15 @@ export interface CraftGroup {
   held: number[];
 }
 
-export interface PlayerState {
+/**
+ * A seat's player as the head keeps it (2C): the figure and its running work. The inventory is the
+ * world's (`World.inv`), never in the head.
+ */
+export interface PlayerHead {
   /** Tile units, a multiple of 1/256. Tile (x, y) covers [x, x + 1) on both axes. */
   x: number;
   y: number;
   face: Face;
-  /** 15 slots; 0 to 4 are the hotbar. */
-  inv: Slot[];
   job: Job | null;
   /**
    * Groups, at most `craftQueueMax`; [0] runs. Inputs not yet `held` are still to come from the
@@ -57,18 +60,24 @@ export interface PlayerState {
   free?: true;
 }
 
+/** A player as a page's picture holds it: the head's figure and the inventory the area carries. */
+export interface PlayerState extends PlayerHead {
+  /** 15 slots; 0 to 4 are the hotbar. */
+  inv: Slot[];
+}
+
 /**
- * A bot player (test tools, 1C): it lives in `State.bots`, not as a seat. The game's normal step
+ * A bot player (test tools, 1C): it lives in `Head.bots`, not as a seat. The game's normal step
  * moves it with its held `controls` and runs its work `job` with the same code as a seat; only
- * `tools/host.ts` decides what it does (`target`, `wander`, `think`).
+ * `tools/host.ts` decides what it does (`target`, `wander`, `think`). Its inventory is the
+ * world's, under its id.
  */
-export interface BotState {
+export interface BotHead {
   x: number;
   y: number;
   face: Face;
   /** Held movement, as a seat's controls. */
   controls: Controls;
-  inv: Slot[];
   job: Job | null;
   /** The ore or tree tile it walks to, or null. */
   target: { x: number; y: number } | null;
@@ -76,6 +85,11 @@ export interface BotState {
   wander: Controls | null;
   /** The tick it thinks again. */
   think: number;
+}
+
+/** A bot as a page's picture holds it. */
+export interface BotState extends BotHead {
+  inv: Slot[];
 }
 
 /** 0 = output towards +x, then clockwise in screen terms (the same turns as `Face`). */
@@ -185,18 +199,24 @@ export interface DaySamples {
  * A character (2B, d19, d20, d36, d123): what a world keeps of a player between rooms. A seat plays
  * one; the character is stored here only while no seat plays it (items out of reach, d36). A
  * played character lives in `players[seat]` and `plays[seat]`, and goes back here when its seat
- * leaves. The save writes both kinds the same way (`saves.ts`).
+ * leaves. The save writes both kinds the same way (`saves.ts`). In 2C the head keeps the
+ * character without its items (`CharacterHead`); the items are `World.inv` (played) or
+ * `World.charInv` (unassigned).
  */
-export interface Character {
+export interface CharacterHead {
   /** "c" and 1 to 6 digits, made by `newCharacterId`. */
   id: string;
   name: string;
-  inv: Slot[];
   /** Tile units. */
   x: number;
   y: number;
   /** The device id (`PeerInfo.meta.device`) that last played it, "" when unknown. */
   lastDevice: string;
+}
+
+/** A character with its items, as the world's save and a page's picture hold it. */
+export interface Character extends CharacterHead {
+  inv: Slot[];
 }
 
 /** Which character a seat plays now, and the device that plays it. */
@@ -224,6 +244,110 @@ export interface Pick {
   device: string;
 }
 
+/**
+ * The round's head (2C): what the real-time state keeps now. Small, committed every save tick,
+ * never holds the world's data (chunks, buildings, belts, inventories, samples, reports).
+ */
+export interface Head {
+  /** The generator version this round was made with. */
+  gen: number;
+  seed: number;
+  settings: GameSettings;
+  /** The round's players in seat order. */
+  seats: PlayerId[];
+  players: Record<PlayerId, PlayerHead>;
+  day: number;
+  /** Ticks into the day. */
+  dayTick: number;
+  phase: Phase;
+  /** Whole numbers on the x100 scale (d148). `earned` is today only (d99). */
+  money: number;
+  earned: number;
+  quota: number;
+  /** The day length that starts at the next day (d107). */
+  nextDayMinutes: number;
+  /** Minutes the room waits for a gone owner (2A, d130): copied from the lobby, owner changes it. */
+  ownerWait: number;
+  /** Today's price list; an item without an entry is worth 0. */
+  prices: Partial<Record<ItemId, number>>;
+  /** One name per seat, for the graph labels. */
+  names: Record<PlayerId, string>;
+  /** Set by `finish` (or the owner leaving after a failed day): the round is over. */
+  finished: boolean;
+  /** The seated players who voted to end the day early, sorted; reset at each day start. */
+  votes: PlayerId[];
+  /** How many seated players are connected now: the vote needs all of them. Set by the host each tick. */
+  voters: number;
+  /** Characters no seat plays (2B): their items stay out of reach. Keyed by character id. */
+  characters: Record<string, CharacterHead>;
+  /** The character each seat plays (2B); every seat has one. */
+  plays: Record<PlayerId, Plays>;
+  /** The owner's picks for players who wait to be let in (2B); at most `TUNING.picksMax`. */
+  picks: Record<PlayerId, Pick>;
+  /** The number the next new character gets: its id is "c" and this. */
+  nextChar: number;
+  /** A world resumed from the entry screen waits for the owner's "Go on" (2B). */
+  waiting?: true;
+  /** Cheat: ticks of the timed part per tick, 0 (paused), 1 to 10. Absent: 1. */
+  rate?: number;
+  /** Cheat: bot players, ids `bot-1` to `bot-8`. Absent: none. */
+  bots?: Record<string, BotHead>;
+  /** The last ended day's id: raised once per day end, so it is the day number (0 before the first). */
+  reportId: number;
+  /** The first day that has a report; every id from here to `reportId` is in the world. */
+  reportFirst: number;
+}
+
+/** What one seat's report delivery is doing (2C, "Delivery per seat"). A placeholder for the area. */
+export interface SeatDelivery {
+  report: "none" | "want" | "sending" | "done";
+  /** The earlier report being sent, or null. */
+  open: number | null;
+  /** One earlier report waiting, or null. */
+  next: number | null;
+}
+
+/**
+ * The world's own data: what a save writes, plain JSON. The host-only `World` is this plus what is
+ * rebuilt after a load.
+ */
+export interface WorldData {
+  seed: number;
+  /** The generator's inputs (`side`, `orePlenty`); the day settings are the head's. */
+  settings: WorldSettings;
+  /** Only chunks with changes, keyed "cx,cy". */
+  chunks: Record<string, ChunkDelta>;
+  /** The id the next building gets. */
+  nextId: number;
+  /** The items of every seat's player and of every bot, by id. */
+  inv: Record<string, Slot[]>;
+  /** The items of the characters no seat plays, by character id. */
+  charInv: Record<string, Slot[]>;
+  /** The day's samples (d135), the minute in progress included. */
+  samples: DaySamples;
+  /** The finished days' reports, each encoded once (`JSON.stringify` of a `DayReport`), by day. */
+  reports: Record<string, string>;
+}
+
+/**
+ * The host-only world (2C): mutable, lives in the worker, never JSON-cloned and never sent whole.
+ * `WorldData` plus the parts that are not saved.
+ */
+export interface World extends WorldData {
+  /** Fed by every terrain change and every building added or removed; the grid builds on request. */
+  overview: Overview;
+  /** Per seat: what is left to send of the newest report and of earlier ones. Not saved. */
+  delivery: Map<PlayerId, SeatDelivery>;
+  /** Times something serialised the live world (a test counts them: it is never done). */
+  jsonCalls: number;
+  toJSON(): Record<string, never>;
+}
+
+/**
+ * A page's picture of the round, the legacy full shape (head plus world parts). Nothing sends it
+ * any more: the board builds one from the head and the area cache it holds (`client/picture.ts`),
+ * and `migrate` reads a 2B save through it. Not what the game keeps in the real-time state.
+ */
 export interface State {
   /** The generator version this round was made with. */
   gen: number;
@@ -426,8 +550,12 @@ export interface SampleRow {
   walk: number;
 }
 
+/**
+ * What the rules emit. 2C: no event carries a tile, a building, a belt, a mine, a chest, an
+ * arm, an inventory or a sample: the world's data travels only in a seat's area (the shared
+ * channels ended).
+ */
 export type Event =
-  | { t: "tile"; k: string; i: number; taken?: number; tree?: 0 | 1 }
   /** Cheat: a player's flags changed (the page's copy, so its switches show the host's truth). */
   | {
       t: "flags";
@@ -437,28 +565,6 @@ export type Event =
       instant?: true;
       free?: true;
     }
-  /** Cheat: the ore taken in this chunk is given back (its `taken` map is gone). */
-  | { t: "refill"; k: string }
-  /** A building was placed (guests keep it for walking and drawing). */
-  | { t: "build"; b: Building }
-  /** The building with this origin was removed. */
-  | { t: "destroy"; x: number; y: number }
-  /**
-   * A belt tile's picture (also a splitter's): all its items front first,
-   * `[item, ticks along the tile]`, and its turns `r` (and a splitter's `ri`) when not 0.
-   */
-  | { t: "belt"; k: string; i: number; q: [ItemId, number][]; r?: number; ri?: number }
-  /**
-   * An arm's picture: the item it holds (none: absent), its phase and the host tick the phase
-   * began. Sent on every phase change and now and then again (`PICTURE_REFRESH_TICKS`).
-   */
-  | { t: "arm"; k: string; i: number; p: ArmPhase; at: number; item?: ItemId }
-  /** A mine's status and the ore it takes. */
-  | { t: "mine"; k: string; i: number; status: MineStatus; ore: ItemId }
-  /** A chest's status: full when it refuses what is offered (or every slot is a full stack). */
-  | { t: "chest"; k: string; i: number; full: boolean }
-  /** A minute was folded into the samples: the money then and the counts of the seated players. */
-  | { t: "samples"; money: number; rows: SampleRow[] }
   /** The day, its phase or the day lengths changed (day end, Continue, finish, setDayLength). */
   | {
       t: "day";
@@ -466,22 +572,22 @@ export type Event =
       phase: Phase;
       quota: number;
       money: number;
-      /** Today's earnings: a page's copy has no other way to learn them (the report reads it). */
+      /** Today's earnings: a page's copy has no other way to learn them (the splash reads it). */
       earned: number;
       minutes: number;
       next: number;
       finished: boolean;
-      /** True when this is the start of a new day: the samples were reset. */
+      /** True when this is the start of a new day. */
       started: boolean;
+      /** The head's `reportId` now: raised at a day end, which is when the report is built. */
+      reportId: number;
     }
-  /** A tick-time world-full refusal for one player. Changes no state. */
-  | { t: "full"; player: PlayerId }
   /** Who voted to end the day early (the whole sorted list: at most four ids). */
   | { t: "votes"; votes: PlayerId[] }
   /**
    * A player took a seat (2A): their record, so every copy has the same `seats` order. 2B: the
-   * character they play (`c`, its name `cn`, the device `dev`) and its items (`inv`, absent: none);
-   * an unassigned character leaves `characters`.
+   * character they play (`c`, its name `cn`, the device `dev`); an unassigned character leaves
+   * `characters`. Its items are the world's: they go to the owner's area, not here.
    */
   | {
       t: "join";
@@ -493,18 +599,17 @@ export type Event =
       c: string;
       cn: string;
       dev: string;
-      inv?: Slot[];
     }
   /**
    * A seat left (2A): the figure is gone from `seats`. 2B: `ch` is the character it played, now
-   * unassigned (its items out of reach); every copy files it under `characters`.
+   * unassigned; every copy files it under `characters` (without items: those are the world's).
    */
-  | { t: "left"; p: PlayerId; ch?: Character }
+  | { t: "left"; p: PlayerId; ch?: CharacterHead }
   /** The owner's picks changed (2B): the whole record. */
   | { t: "picks"; picks: Record<PlayerId, Pick> }
   /**
-   * A seat plays another character (2B): its pose and items, and the character it put down (`drop`,
-   * now unassigned). The taken character leaves `characters`.
+   * A seat plays another character (2B): its pose, and the character it put down (`drop`, now
+   * unassigned). The taken character leaves `characters`.
    */
   | {
       t: "assign";
@@ -514,33 +619,19 @@ export type Event =
       dev: string;
       x: number;
       y: number;
-      inv: Slot[];
-      drop?: Character;
+      drop?: CharacterHead;
     }
   /** The waiting slip came down or went up (2B). */
   | { t: "wait"; on: boolean }
   /** The owner's join settings changed (2A, d130). */
   | { t: "joinset"; ownerWait: number }
-  | { t: "inv"; p: PlayerId; inv: Slot[] }
   | { t: "craft"; p: PlayerId; q: CraftGroup[] }
   /** A work job gave a player these items (ore, or wood and maybe a sapling). Changes no state. */
   | { t: "gain"; p: PlayerId; items: { item: ItemId; n: number }[] }
   /** A short message for one player (a job the tick had to cancel). Changes no state. */
   | { t: "note"; p: PlayerId; text: string };
 
-/** Host-only: what the throttled `belt`, `mine` and `chest` events last said. Never saved. */
-export interface Scratch {
-  belts: Map<string, { tick: number; sig: string }>;
-  /** "status:ore" of each mine. */
-  mines: Map<string, string>;
-  chests: Map<string, boolean>;
-  /** "phase:item" of each arm. */
-  arms: Map<string, string>;
-}
+/** Host-only scratch. The picture throttles went with the picture events (2C): nothing is kept. */
+export type Scratch = Record<string, never>;
 
-export const newScratch = (): Scratch => ({
-  belts: new Map(),
-  mines: new Map(),
-  chests: new Map(),
-  arms: new Map(),
-});
+export const newScratch = (): Scratch => ({});

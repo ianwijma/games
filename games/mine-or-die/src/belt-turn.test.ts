@@ -2,7 +2,6 @@
 import { describe, expect, it } from "vitest";
 import { pitCentre } from "./gen";
 import { countItem } from "./inventory";
-import { applyEventTo, withoutHostTruth } from "./sync";
 import { createRig, type Rig } from "./testing";
 import type { Rot } from "./types";
 import { buildingAt } from "./world";
@@ -47,9 +46,8 @@ describe("belt onto belt: the rules", () => {
     expect(b).toMatchObject({ id: old.id, kind: "belt", rot: 1, by: "someone-else" });
     expect(must(rig.beltAt(X, Y))).toEqual(before); // every item, in its place
     expect(countItem(mine(rig).inv, "belt")).toBe(3);
-    // One thing is told: the building as it is now. No inventory change.
-    expect(events.map((e) => e.t)).toEqual(["build"]);
-    expect(events[0]).toMatchObject({ b: { id: old.id, rot: 1, by: "someone-else" } });
+    // Nothing is told: the building as it is now reaches a seat in its area.
+    expect(events).toEqual([]);
   });
 
   it("counts as one placement for the player who turned it", () => {
@@ -65,7 +63,7 @@ describe("belt onto belt: the rules", () => {
     const rig = rigWith(3);
     rig.put("belt", X, Y, 3);
     rig.fill(X, Y, [["coal", 1]], 4);
-    const before = structuredClone(rig.state);
+    const before = rig.copy();
     const events = rig.act(0, belt(3));
     expect(events).toEqual([]);
     expect(rig.state).toEqual(before);
@@ -116,14 +114,11 @@ describe("belt onto belt: the rules", () => {
   });
 });
 
-describe("belt onto belt: guests", () => {
-  it("a guest hears the turn by the build event and ends with the host's buildings", () => {
+describe("belt onto belt: no event", () => {
+  it("the turn changes the world only; a seat learns it in its area (2C)", () => {
     const host = rigWith(1);
     host.put("belt", X, Y, 0);
-    const guest = structuredClone(host.state);
-    for (const e of host.act(0, belt(2))) applyEventTo(guest, e);
-    expect(must(buildingAt(guest, X, Y)).rot).toBe(2);
-    expect(withoutHostTruth(guest).chunks).toEqual(withoutHostTruth(host.state).chunks);
-    expect(guest.nextId).toBe(host.state.nextId);
+    expect(host.act(0, belt(2))).toEqual([]);
+    expect(must(buildingAt(host.world, X, Y)).rot).toBe(2);
   });
 });

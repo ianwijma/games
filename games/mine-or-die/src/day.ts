@@ -1,11 +1,22 @@
 /**
- * The day: its clock, the quota, the price list, the per-minute samples and the phase changes
- * (spec 1B "Rules", "Day samples", "Kept reports"). Everything here is whole numbers.
+ * The day: its clock, the quota, the price list, the per-minute samples, the phase changes and the
+ * day report (spec 1B "Rules", "Day samples"; 2C "Day report"). Everything here is whole numbers.
+ * The head holds the clock, money and phase; the samples and the finished days' reports are the
+ * world's.
  */
 import type { PlayerId } from "@games/game";
 import type { Stack } from "./items";
 import { MONEY_MAX, PIT_VALUES, TICK_RATE, TUNING } from "./tuning";
-import type { DayReport, DaySamples, Difficulty, Event, Phase, SampleRow, State } from "./types";
+import type {
+  DayReport,
+  DaySamples,
+  Difficulty,
+  Event,
+  Head,
+  Phase,
+  SampleRow,
+  WorldData,
+} from "./types";
 
 export const TICKS_PER_MINUTE = 60 * TICK_RATE;
 
@@ -26,20 +37,20 @@ export function quotaOf(day: number, difficulty: Difficulty): number {
 }
 
 /** What one item is worth today: 0 for an item without a price (d156). */
-export const priceOf = (state: State, item: string): number =>
+export const priceOf = (state: Pick<Head, "prices">, item: string): number =>
   (state.prices as Record<string, number | undefined>)[item] ?? 0;
 
 /** Today's price list: the fixed pit values of step 1 (d129). */
-export const fixedPrices = (): State["prices"] => ({ ...PIT_VALUES });
+export const fixedPrices = (): Head["prices"] => ({ ...PIT_VALUES });
 
 /** Money stops at `MONEY_MAX`; it never goes down in step 1. */
-export const addMoney = (state: State, amount: number): void => {
+export const addMoney = (state: Pick<Head, "money" | "earned">, amount: number): void => {
   state.money = Math.min(MONEY_MAX, state.money + amount);
   state.earned = Math.min(MONEY_MAX, state.earned + amount);
 };
 
 /** Sells a stack into the pit: the whole stack, at today's price. */
-export function sellStack(state: State, stack: Stack): number {
+export function sellStack(state: Pick<Head, "prices" | "money" | "earned">, stack: Stack): number {
   const worth = priceOf(state, stack.item) * stack.n;
   if (worth > 0) addMoney(state, worth);
   return worth;
@@ -51,22 +62,37 @@ export function emptySamples(seats: readonly PlayerId[], startMoney: number): Da
   return { minute: 0, startMoney, money: [], players: {}, cur };
 }
 
+/**
+ * Every seat has counts for the minute in progress. The world is made before the seats are known
+ * (the head holds them), so the first tick and the first action make them.
+ */
+export function ensureCounts(head: Pick<Head, "seats">, world: Pick<WorldData, "samples">): void {
+  const cur = world.samples.cur;
+  for (const id of head.seats) if (!Object.hasOwn(cur, id)) cur[id] = { act: 0, walk: 0 };
+}
+
 /** One action of a player, counted in the minute in progress. */
-export function countAction(state: State, player: PlayerId): void {
-  const c = Object.hasOwn(state.samples.cur, player) ? state.samples.cur[player] : undefined;
+export function countAction(world: Pick<WorldData, "samples">, player: PlayerId): void {
+  const cur = world.samples.cur;
+  const c = Object.hasOwn(cur, player) ? cur[player] : undefined;
   if (c) c.act = Math.min(TUNING.actPerMinuteMax, c.act + 1);
 }
 
 /** `hundredths` of a tile walked, counted in the minute in progress. Not while carried. */
-export function countWalk(state: State, player: PlayerId, tiles: number): void {
-  const c = Object.hasOwn(state.samples.cur, player) ? state.samples.cur[player] : undefined;
+export function countWalk(
+  world: Pick<WorldData, "samples">,
+  player: PlayerId,
+  tiles: number,
+): void {
+  const cur = world.samples.cur;
+  const c = Object.hasOwn(cur, player) ? cur[player] : undefined;
   if (!c || !(tiles > 0)) return;
   c.walk = Math.min(TUNING.walkPerMinuteMax, c.walk + Math.round(tiles * 100));
 }
 
 /**
- * Appends one minute to the samples. The host and a guest (from the `samples` event) both call it,
- * so the two copies grow the same way. A player coming back first gets a 0 for each minute away.
+ * Appends one minute to the samples. A player coming back first gets a 0 for each minute away.
+ * Only the host folds: guests get the day's graphs from the report.
  */
 export function foldMinute(s: DaySamples, money: number, rows: readonly SampleRow[]): void {
   const m = s.minute;
@@ -87,12 +113,22 @@ export function foldMinute(s: DaySamples, money: number, rows: readonly SampleRo
   }
 }
 
-/** The minute's counts of the seated players; whole tiles leave `cur`, the rest stays there. */
-export function takeMinute(state: State, seated: readonly PlayerId[]): SampleRow[] {
+/**
+ * The minute's counts of the seated players; whole tiles leave `cur`, the rest stays there. A
+ * seated player with no counts yet starts at zero (the world is made before the seats are known).
+ */
+export function takeMinute(
+  world: Pick<WorldData, "samples">,
+  seated: readonly PlayerId[],
+): SampleRow[] {
   const rows: SampleRow[] = [];
+  const cur = world.samples.cur;
   for (const p of seated) {
-    const c = Object.hasOwn(state.samples.cur, p) ? state.samples.cur[p] : undefined;
-    if (!c) continue;
+    let c = Object.hasOwn(cur, p) ? cur[p] : undefined;
+    if (!c) {
+      c = { act: 0, walk: 0 };
+      cur[p] = c;
+    }
     const tiles = Math.floor(c.walk / 100);
     rows.push({ p, act: c.act, walk: tiles });
     c.act = 0;
@@ -101,20 +137,26 @@ export function takeMinute(state: State, seated: readonly PlayerId[]): SampleRow
   return rows;
 }
 
-/** The report of the day in `samples`: copies, without `cur` (d169). */
-export function reportOf(state: State): DayReport {
-  const s = state.samples;
+/**
+ * The report of the day in `samples` (d169): copies, without `cur`, one row per player with an
+ * entry, seated or gone, each with the name from the head (`id` is the head's `reportId`).
+ */
+export function reportOf(
+  head: Pick<Head, "reportId" | "day" | "quota" | "names">,
+  world: Pick<WorldData, "samples">,
+): DayReport {
+  const s = world.samples;
   return {
-    id: state.day,
-    day: state.day,
+    id: head.reportId,
+    day: head.day,
     startMoney: s.startMoney,
-    quota: state.quota,
+    quota: head.quota,
     money: [...s.money],
     rows: Object.keys(s.players).map((p) => {
       const row = s.players[p] as DaySamples["players"][string];
       return {
         p,
-        name: Object.hasOwn(state.names, p) ? (state.names[p] as string) : p,
+        name: Object.hasOwn(head.names, p) ? (head.names[p] as string) : p,
         from: row.from,
         act: [...row.act],
         walk: [...row.walk],
@@ -124,59 +166,70 @@ export function reportOf(state: State): DayReport {
 }
 
 /**
- * Starts day `n` (1B `continueDay`, and the cheat that jumps to a day): the clock, today's
- * earnings, the quota, the day length picked for it, the prices and the samples start over; the
- * phase is "day". It keeps no report and emits nothing; the caller sends `dayEvent(state, true)`.
+ * A day ended (the phase became "shift" or "over"): `reportId` goes up by one, so it is the day
+ * number, and the world builds the day's report from its samples and keeps it, encoded, for the
+ * rest of the run. Nothing is emitted and nothing is deleted: a slow guest holds no one up.
  */
-export function startDay(state: State, n: number): void {
-  state.day = n;
-  state.dayTick = 0;
-  state.earned = 0;
-  state.quota = quotaOf(n, state.settings.difficulty);
-  state.settings.dayMinutes = state.nextDayMinutes;
-  state.prices = fixedPrices();
-  state.samples = emptySamples(state.seats, state.money);
-  state.votes = [];
-  state.phase = "day";
+export function endDay(head: Head, world: Pick<WorldData, "samples" | "reports">): void {
+  head.reportId += 1;
+  world.reports[String(head.reportId)] = JSON.stringify(reportOf(head, world));
 }
 
-/** The `day` event for the state as it is now. */
-export function dayEvent(state: State, started: boolean): Event {
+/**
+ * Starts day `n` (1B `continueDay`, and the cheat that jumps to a day): the clock, today's
+ * earnings, the quota, the day length picked for it, the prices and the samples start over; the
+ * phase is "day". It emits nothing; the caller sends `dayEvent(head, true)`.
+ */
+export function startDay(head: Head, world: Pick<WorldData, "samples">, n: number): void {
+  head.day = n;
+  head.dayTick = 0;
+  head.earned = 0;
+  head.quota = quotaOf(n, head.settings.difficulty);
+  head.settings.dayMinutes = head.nextDayMinutes;
+  head.prices = fixedPrices();
+  world.samples = emptySamples(head.seats, head.money);
+  head.votes = [];
+  head.phase = "day";
+}
+
+/** The `day` event for the head as it is now. */
+export function dayEvent(head: Head, started: boolean): Event {
   return {
     t: "day",
-    day: state.day,
-    phase: state.phase,
-    quota: state.quota,
-    money: state.money,
-    earned: state.earned,
-    minutes: state.settings.dayMinutes,
-    next: state.nextDayMinutes,
-    finished: state.finished,
+    day: head.day,
+    phase: head.phase,
+    quota: head.quota,
+    money: head.money,
+    earned: head.earned,
+    minutes: head.settings.dayMinutes,
+    next: head.nextDayMinutes,
+    finished: head.finished,
     started,
+    reportId: head.reportId,
   };
 }
 
-/** A guest takes the `day` event: the clock, phase and day lengths, and a new day's reset samples. */
-export function applyDay(state: State, e: Extract<Event, { t: "day" }>): void {
-  state.day = e.day;
-  state.phase = e.phase as Phase;
-  state.quota = e.quota;
-  state.settings.dayMinutes = e.minutes;
-  state.nextDayMinutes = e.next;
-  state.finished = e.finished;
+/** A guest takes the `day` event: the clock, phase, day lengths and the id of the newest report. */
+export function applyDay(head: Head, e: Extract<Event, { t: "day" }>): void {
+  head.day = e.day;
+  head.phase = e.phase as Phase;
+  head.quota = e.quota;
+  head.settings.dayMinutes = e.minutes;
+  head.nextDayMinutes = e.next;
+  head.finished = e.finished;
   // A page's copy never sells; only the snapshot and this event bring it the day's totals.
-  state.earned = e.earned;
-  state.money = e.money;
+  head.earned = e.earned;
+  head.money = e.money;
+  head.reportId = e.reportId;
   if (e.started) {
-    state.dayTick = 0;
-    state.votes = [];
-    state.prices = fixedPrices();
-    state.samples = emptySamples(state.seats, e.money);
+    head.dayTick = 0;
+    head.votes = [];
+    head.prices = fixedPrices();
   }
 }
 
 /** Seconds left of the day, whole, rounded up. */
-export function secondsLeft(state: State): number {
-  const left = dayTicks(state.settings.dayMinutes) - state.dayTick;
+export function secondsLeft(head: Pick<Head, "settings" | "dayTick">): number {
+  const left = dayTicks(head.settings.dayMinutes) - head.dayTick;
   return Math.max(0, Math.ceil(left / TICK_RATE));
 }

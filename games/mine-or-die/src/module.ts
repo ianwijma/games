@@ -4,11 +4,11 @@ import { CHAT_THEME } from "./client/chat-theme";
 import { CHAT_LIFT } from "./client/layout";
 import { OWNER_THEME } from "./client/owner-theme";
 import { Settings } from "./client/Settings";
-import { game } from "./game";
+import { type AreaCache, game } from "./game";
 import { GENERATOR_VERSION } from "./gen";
 import { PALETTE } from "./palette";
 import { charactersOfSave } from "./saves";
-import type { Action, Config, Controls, Event, Scratch, Snapshot, State } from "./types";
+import type { Action, Config, Controls, Event, Head, Scratch, Snapshot, World } from "./types";
 
 /** The bundler replaces `process.env.NEXT_PUBLIC_*`; this package does not load Node's types. */
 declare const process: { env: { NEXT_PUBLIC_TEST_TOOLS?: string } };
@@ -18,13 +18,15 @@ declare const process: { env: { NEXT_PUBLIC_TEST_TOOLS?: string } };
  * with `new Worker(new URL(...))`; the shell starts it and ends it with the session.
  */
 export const mineOrDie: RealtimeGameModule<
-  State,
+  Head,
   Controls,
   Action,
   Config,
   Snapshot,
   Event,
-  Scratch
+  Scratch,
+  World,
+  AreaCache
 > = {
   kind: "realtime",
   definition: game,

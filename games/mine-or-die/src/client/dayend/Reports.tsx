@@ -8,7 +8,7 @@
 import type { PlayerId } from "@games/game";
 import type { KeptReader } from "@games/realtime";
 import { useState } from "react";
-import { reportOf } from "../../day";
+import { pictureReport } from "../../picture";
 import type { DayReport, State } from "../../types";
 import { formatMoney } from "../graphs";
 import { outcomeText } from "./DayEnd";
@@ -170,7 +170,7 @@ function ReportView({
   if (game.phase !== "day" && day === game.day) {
     return (
       <ReportScreen
-        report={reportOf(game)}
+        report={pictureReport(game)}
         me={me}
         colours={colours}
         outcome={outcomeText(game)}

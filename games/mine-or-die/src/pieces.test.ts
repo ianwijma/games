@@ -510,12 +510,13 @@ describe("splitter: owning items", () => {
     rig.put("splitter", 79, Y, 3);
     rig.place(0, 77.5, Y + 0.5);
     const p = () => must(rig.state.players.p0);
-    const snap = snapshotOf(rig.state);
-    const start = structuredClone(rig.state);
+    const snap = snapshotOf(rig.head);
+    const start = structuredClone(rig.head);
     const go = { x: 1, y: 0 };
     for (let i = 0; i < 60; i++) rig.step([go]);
     const controls = Array.from({ length: 60 }, () => go);
-    const predicted = must(predictFrom(snap, 0, controls, start));
+    // The walk reads the host's world as the page's area cache (the cache itself is the next step).
+    const predicted = must(predictFrom(snap, 0, controls, start, rig.world));
     expect(p().x).toBeGreaterThan(81); // over both of its tiles and beyond
     expect(predicted).toEqual({ x: p().x, y: p().y });
   });

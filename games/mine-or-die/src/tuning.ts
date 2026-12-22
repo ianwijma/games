@@ -80,10 +80,8 @@ export const TUNING = {
   ownerWaitChoices: [1, 2, 5, 10],
   /** How far a tile may be to build on it, remove from it or sell to the pit. */
   buildReachTiles: 6,
-  /** The world-full limit in bytes of the widest round (d143). The envelope test decides. */
-  worldLimitBytes: 40_000,
-  /** Seats in a room (step 1 and 2B; 2C raises it). */
-  maxSeats: 4,
+  /** Seats in a room: the owner and 19 guests (2C, d121). */
+  maxSeats: 20,
   /** The area around a seat (2C, d80, d153): the largest radius in chunks, and the default one. */
   areaMaxRadius: 4,
   areaDefaultRadius: 2,

@@ -196,6 +196,7 @@ Every message carries `sim`, the id of the run. The page drops anything from ano
 | `connected`, `gone`, `confirmed` (relay stored the save of a tick), `clock`, `stop` |                                                                  |
 | `areaWant`, `areaAck`, `areaReset` (`world` games, see "The world and the area")    | `save` also carries `area: [{ seat, pieces, s? }]`; `captured` carries `save` |
 | `hold`, `rebind`, `unhold` (`world` games, see "World lifetime")                    | `captured` without an `id` answers `rebind`, with `bytes`        |
+| `hidden { hidden }` (`world` games: the owner's page hides or shows)                | A flag of its own: no tick while set; clearing it re-anchors (no catch-up); never cleared by `hold`, `unhold`, `resume` or a capture pause |
 
 - A `load` knocks out every missing seat first, then checks the winner.
 - `SimulationPort` is `post`, `listen`, `terminate`. `workerPort(worker)` wraps a real `Worker`;
@@ -280,6 +281,15 @@ serialises it. `controls` is the seat's last accepted sample (not a stand-in), k
 apart from the held input: a drop does not clear it. `predict(snapshot, seat, controls, head,
 cache)` gets the page's cache of this round as its fifth argument (`undefined` without a world);
 a new round makes a new cache, a world epoch change keeps it until new items replace it.
+
+**The board reads the same cache.** A `world` game's board gets `areaCache` (the object `predict`
+gets, changed in place) and `areaVersion` (a number that moves on every install or drop and on a new
+round's cache) in `RealtimeBoardProps<…, Cache>`; the shell re-renders the board when it moves
+(`RealtimeSession.area`: `get()`, `version()`, `subscribe()`). Both are undefined without a `world`.
+`RealtimeGameModule` takes `World` and `Cache` after `Scratch`. The owner's page hiding does not end
+a `world` run: the worker gets `hidden` and keeps its world (games without `world` still stop the run).
+The chat's `seatColours` is an array by seat index or a function `(player, seat) => colour | undefined`
+(`SeatColours`; `undefined` falls back to the shell's colour).
 
 **The page asks, the worker answers at a save tick.** After each save the page posts `areaWant
 { seats: [{ seat, budget, s }] }` for every seat with an empty queue, a request open for none

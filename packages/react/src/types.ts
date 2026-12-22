@@ -118,6 +118,16 @@ export interface GameModule<S, A extends { type: string }, V, C> {
 // biome-ignore lint/suspicious/noExplicitAny: the shell is generic over every game
 export type TestToolsOption = () => Promise<PageTools<any>>;
 
+/**
+ * Colours of the seats in the chat: an array by seat index (wrapping), or a function from the
+ * sender (`player` id and its `seat`, the index in the room's player list) to a CSS colour, so a
+ * game can colour by something else, e.g. its character. A function that returns `undefined` falls
+ * back to the shell's colour for that seat.
+ */
+export type SeatColours =
+  | readonly string[]
+  | ((player: PlayerId, seat: number) => string | undefined);
+
 /** Everything the site needs to list and mount a real-time game. */
 export interface RealtimeGameModule<
   State,
@@ -127,13 +137,28 @@ export interface RealtimeGameModule<
   Snapshot = unknown,
   Event = unknown,
   Scratch = unknown,
+  World = unknown,
+  Cache = unknown,
 > {
   kind: "realtime";
-  definition: RealtimeGameDefinition<State, Controls, Action, C, Snapshot, Event, Scratch>;
+  definition: RealtimeGameDefinition<
+    State,
+    Controls,
+    Action,
+    C,
+    Snapshot,
+    Event,
+    Scratch,
+    World,
+    Cache
+  >;
   title: string;
   description: string;
-  /** Edge to edge; gets a handle for controls, actions and frames, never `act()` or a view. */
-  Board: ComponentType<RealtimeBoardProps<State, Controls, Action, C, Snapshot, Event>>;
+  /**
+   * Edge to edge; gets a handle for controls, actions and frames, never `act()` or a view. A
+   * `world` game's board also gets `areaCache` and `areaVersion`.
+   */
+  Board: ComponentType<RealtimeBoardProps<State, Controls, Action, C, Snapshot, Event, Cache>>;
   /**
    * Starts the game's simulation worker (an entry file calling `runRealtimeWorker`), e.g.
    * `() => new Worker(new URL("./worker.ts", import.meta.url), { type: "module" })`.
@@ -143,10 +168,11 @@ export interface RealtimeGameModule<
   Preferences?: ComponentType;
   lobby?: LobbyHooks<C>;
   /**
-   * The board's colour for each seat of a round (CSS colours, by seat index). The chat uses them
-   * during a round, so a player is the same colour there as on the board.
+   * The board's colour for each seat of a round (CSS colours, by seat index, or a `SeatColours`
+   * function of the player and seat). The chat uses them during a round, so a player is the same
+   * colour there as on the board.
    */
-  seatColours?: readonly string[];
+  seatColours?: SeatColours;
   /**
    * A CSS length. In a round the closed chat button then sits at the bottom right, this far above
    * the bottom safe-area inset, instead of at the top right. For games that use the bottom corner.
@@ -188,11 +214,11 @@ export type AnyGameModule =
   // biome-ignore lint/suspicious/noExplicitAny: the shell is generic over every game
   | GameModule<any, any, any, any>
   // biome-ignore lint/suspicious/noExplicitAny: the shell is generic over every game
-  | RealtimeGameModule<any, any, any, any, any, any, any>;
+  | RealtimeGameModule<any, any, any, any, any, any, any, any, any>;
 
 export function isRealtimeModule(
   game: AnyGameModule,
   // biome-ignore lint/suspicious/noExplicitAny: the shell is generic over every game
-): game is RealtimeGameModule<any, any, any, any, any, any, any> {
+): game is RealtimeGameModule<any, any, any, any, any, any, any, any, any> {
   return game.kind === "realtime";
 }

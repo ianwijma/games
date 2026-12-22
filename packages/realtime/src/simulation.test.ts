@@ -622,6 +622,65 @@ describe("2C world lifetime: hold, rebind, unhold", () => {
     expect(b.tick()).toBeGreaterThan(tick);
   });
 
+  it("`hidden` is a flag of its own: no tick while set, showing re-anchors without catch-up, and hold, capture pause and hidden clear independently", () => {
+    const h = makeWorld();
+    h.run(8);
+    h.port.post({ t: "hidden", hidden: true });
+    const at = h.tick();
+    h.run(40);
+    expect(h.tick()).toBe(at);
+    // The held time is not caught up: showing goes on at the normal pace.
+    h.port.post({ t: "hidden", hidden: false });
+    h.run(10);
+    expect(h.tick()).toBeGreaterThanOrEqual(at + 8);
+    expect(h.tick()).toBeLessThanOrEqual(at + 12);
+
+    // hidden under a host hold: showing leaves the hold, unhold leaves nothing running while hidden.
+    const a = makeWorld();
+    a.run(8);
+    a.port.post({ t: "hidden", hidden: true });
+    a.port.post({ t: "hold" });
+    a.port.post({ t: "hidden", hidden: false });
+    const heldAt = a.tick();
+    a.run(20);
+    expect(a.tick()).toBe(heldAt);
+    a.port.post({ t: "rebind", sim: 2, missing: [], offset: 0 });
+    a.port.post({ t: "unhold", sim: 2, tick: heldAt });
+    a.run(20);
+    expect(a.tick()).toBeGreaterThan(heldAt);
+
+    // unhold does not clear hidden; a capture pause and resume do not either.
+    const b = makeWorld();
+    b.run(8);
+    b.port.post({ t: "hold" });
+    b.port.post({ t: "hidden", hidden: true });
+    b.port.post({ t: "rebind", sim: 2, missing: [], offset: 0 });
+    const tick = b.tick();
+    b.port.post({ t: "unhold", sim: 2, tick });
+    b.run(20);
+    expect(b.tick()).toBe(tick);
+    b.port.post({ t: "capture", id: 1, pause: true });
+    b.port.post({ t: "resume" });
+    b.run(20);
+    expect(b.tick()).toBe(tick);
+    b.port.post({ t: "hidden", hidden: false });
+    b.run(20);
+    expect(b.tick()).toBeGreaterThan(tick);
+
+    // hidden does not clear a capture pause.
+    const c = makeWorld();
+    c.run(8);
+    c.port.post({ t: "capture", id: 1, pause: true });
+    c.port.post({ t: "hidden", hidden: true });
+    c.port.post({ t: "hidden", hidden: false });
+    const paused = c.tick();
+    c.run(20);
+    expect(c.tick()).toBe(paused);
+    c.port.post({ t: "resume" });
+    c.run(20);
+    expect(c.tick()).toBeGreaterThan(paused);
+  });
+
   it("a disk capture while held answers with the held tick's head and world, under the id it was asked with", () => {
     const h = makeWorld();
     h.run(12);

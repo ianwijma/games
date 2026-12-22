@@ -9,7 +9,7 @@
 import type { PlayerId } from "@games/game";
 import { ExportBackupButton, useWorldSave } from "@games/react";
 import { type KeyboardEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
-import { reportOf } from "../../day";
+import { pictureReport } from "../../picture";
 import type { Action, DayReport, State } from "../../types";
 import { formatMoney, GRAPH_TEXT, Graph, PlayerList } from "../graphs";
 import { ReportScreen } from "./ReportScreen";
@@ -114,7 +114,7 @@ export function DayEnd({ game, me, colours, isOwner, act, chat, round }: DayEndP
 
   const rootRef = useRef<HTMLElement>(null);
   useNoPageScroll(rootRef);
-  const report = useMemo(() => reportOf(game), [game]);
+  const report = useMemo(() => pictureReport(game), [game]);
 
   if (step === "report") {
     const action: Action = over ? { type: "finish" } : { type: "continueDay" };

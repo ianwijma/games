@@ -12,6 +12,7 @@ import { game } from "../game";
 import { GENERATOR_VERSION } from "../gen";
 import { mineOrDie } from "../module";
 import { SEED_MAX } from "../parse";
+import { saves } from "../saves";
 import type { Config } from "../types";
 import { CHAT_THEME } from "./chat-theme";
 import { OWNER_THEME } from "./owner-theme";
@@ -214,13 +215,14 @@ describe("lobby settings: the rest", () => {
     expect(mineOrDie.ownerTheme?.border).toBe(CHAT_THEME.border);
     expect(mineOrDie.definition.owner).toBe("fixed");
     expect(mineOrDie.definition.lateJoin).toBe(true);
-    expect(mineOrDie.definition.version).toBe(15);
+    expect(mineOrDie.definition.version).toBe(16);
   });
 
   it("the module declares the generator version and the saved lobby (2B)", () => {
     expect(mineOrDie.generatorVersion).toBe(GENERATOR_VERSION);
+    // The shell hands `savedLobby` the envelope's data migrated to this build.
     const rows = mineOrDie.savedLobby?.(
-      d4.data as Parameters<NonNullable<typeof mineOrDie.savedLobby>>[0],
+      saves.migrate(d4.data, 15) as Parameters<NonNullable<typeof mineOrDie.savedLobby>>[0],
     ) as { id: string; name: string }[];
     // The D4 fixture: Bo plays c1, Cy plays c2, and c3 waits unassigned.
     expect(rows.map((r) => [r.id, r.name])).toEqual([

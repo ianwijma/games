@@ -52,13 +52,17 @@ export class Replica<State, Controls, Snapshot, Event> {
    * `undefined` for a game without a world.
    */
   cache: unknown = undefined;
+  /** Called when `clear` dropped a cache, so a board that draws from it re-renders. */
+  onCacheDropped: (() => void) | null = null;
 
   constructor(private readonly definition: AnyRealtimeGame) {}
 
   clear(): void {
     this.game = null;
     this.snaps = [];
+    const hadCache = this.cache !== undefined;
     this.cache = undefined;
+    if (hadCache) this.onCacheDropped?.();
     this.clearPrediction();
   }
 

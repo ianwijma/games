@@ -34,7 +34,7 @@ describe("voteEndDay: counting", () => {
     const events = vote(rig, 0);
     expect(rig.state.votes).toEqual(["p0", "p2"]);
     expect(events).toEqual([{ t: "votes", votes: ["p0", "p2"] }]);
-    expect(snapshotOf(rig.state).votes).toBe(2);
+    expect(snapshotOf(rig.head).votes).toBe(2);
   });
 
   it("a second vote of the same player changes nothing and says nothing", () => {
@@ -55,7 +55,7 @@ describe("voteEndDay: counting", () => {
 
   it("a guest's copy follows the votes event and keeps its own vote", () => {
     const host = metRig(3);
-    const guest = JSON.parse(JSON.stringify(host.state)) as typeof host.state;
+    const guest = JSON.parse(JSON.stringify(host.head)) as typeof host.head;
     for (const e of vote(host, 1)) applyEventTo(guest, e);
     expect(guest.votes).toEqual(["p1"]);
     for (const e of vote(host, 1, false)) applyEventTo(guest, e);
@@ -105,7 +105,7 @@ describe("voteEndDay: refusals", () => {
     const rig = metRig(2);
     expect(() =>
       game.action(
-        rig.state,
+        rig.head,
         rig.scratch,
         "stranger",
         { type: "voteEndDay", on: true },
@@ -116,6 +116,7 @@ describe("voteEndDay: refusals", () => {
           emit: () => {},
           owner: rig.owner,
           keep: () => {},
+          world: rig.world,
           timing: null,
         },
       ),
@@ -154,7 +155,7 @@ describe("voteEndDay: ending the day", () => {
     rig.step();
     expect(rig.state.samples.minute).toBe(2);
     expect(rig.state.samples.money).toHaveLength(2);
-    expect(rig.events.filter((e) => e.t === "samples")).toHaveLength(2);
+    expect(rig.events.some((e) => (e.t as string) === "samples")).toBe(false); // no samples event (2C)
   });
 
   it("a player who leaves completes the vote of the others", () => {
@@ -170,17 +171,17 @@ describe("voteEndDay: ending the day", () => {
 
   it("the snapshot's voters is the players present: a leaver lowers it, a return raises it", () => {
     const rig = metRig(3);
-    expect(snapshotOf(rig.state).voters).toBe(3);
+    expect(snapshotOf(rig.head).voters).toBe(3);
     rig.step();
-    expect(snapshotOf(rig.state).voters).toBe(3);
+    expect(snapshotOf(rig.head).voters).toBe(3);
     rig.connected[2] = false;
     rig.step();
-    expect(snapshotOf(rig.state).voters).toBe(2);
+    expect(snapshotOf(rig.head).voters).toBe(2);
     vote(rig, 0);
-    expect(snapshotOf(rig.state)).toMatchObject({ votes: 1, voters: 2 });
+    expect(snapshotOf(rig.head)).toMatchObject({ votes: 1, voters: 2 });
     rig.connected[2] = true;
     rig.step();
-    expect(snapshotOf(rig.state)).toMatchObject({ votes: 1, voters: 3 });
+    expect(snapshotOf(rig.head)).toMatchObject({ votes: 1, voters: 3 });
   });
 
   it("a leaver is out of N too: 1 of 3 votes, one leaves, the last present vote makes 2/2 and ends", () => {
@@ -188,7 +189,7 @@ describe("voteEndDay: ending the day", () => {
     vote(rig, 0);
     rig.connected[2] = false;
     rig.step();
-    expect(snapshotOf(rig.state)).toMatchObject({ votes: 1, voters: 2 });
+    expect(snapshotOf(rig.head)).toMatchObject({ votes: 1, voters: 2 });
     expect(rig.state.phase).toBe("day");
     vote(rig, 1);
     rig.step();
@@ -248,13 +249,13 @@ describe("voteEndDay: reset", () => {
     vote(rig, 1);
     rig.step();
     expect(rig.state.phase).toBe("shift");
-    const guest = JSON.parse(JSON.stringify(rig.state)) as typeof rig.state;
+    const guest = JSON.parse(JSON.stringify(rig.head)) as typeof rig.head;
     guest.votes = ["p0", "p1"];
     const events = rig.act(0, { type: "continueDay" });
     expect(rig.state.votes).toEqual([]);
     expect(rig.state.phase).toBe("day");
     for (const e of events) applyEventTo(guest, e);
     expect(guest.votes).toEqual([]);
-    expect(snapshotOf(rig.state).votes).toBe(0);
+    expect(snapshotOf(rig.head).votes).toBe(0);
   });
 });

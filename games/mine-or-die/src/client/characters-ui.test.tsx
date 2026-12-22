@@ -9,7 +9,6 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { emptyInventory } from "../inventory";
-import { bound, setWorldLimit } from "../limit";
 import { M } from "../messages";
 import { createRig } from "../testing";
 import type { Character, Config, State } from "../types";
@@ -38,7 +37,6 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   host.remove();
-  setWorldLimit(null);
 });
 
 const character = (id: string, name: string, lastDevice: string, items = 0): Character => ({
@@ -189,27 +187,10 @@ describe("the join prompt (d123, d162, d227, d228)", () => {
     expect(c.onPick).not.toHaveBeenCalled();
   });
 
-  it("the world is full: no character fits, only Refuse and the message", () => {
+  it("a character is always offered: there is no size limit any more (2C)", () => {
     const game = world(character("c5", "Rook", DEVICE_A));
-    setWorldLimit(bound(game, game.seats)); // the seat's footprint alone does not fit
     show(game, controls());
-    expect(text()).toContain("The world is full for this version.");
-    expect(labels()).toEqual(["Refuse"]);
-  });
-
-  it("only the new record does not fit: existing characters only, with the message", () => {
-    const game = world(character("c5", "Rook", DEVICE_A));
-    setWorldLimit(bound(game, [...game.seats, "p9"], [], 0, -1));
-    show(game, controls());
-    expect(text()).toContain("The world is full for this version.");
-    expect(labels()).toEqual(["Play as Rook", "Refuse"]);
-  });
-
-  it("shows the message once when `admit` already said it", () => {
-    const game = world();
-    setWorldLimit(bound(game, game.seats));
-    show(game, controls({ joiners: [{ id: "p9", name: "Dana", why: M.full, device: DEVICE_A }] }));
-    expect(text().split(M.full).length - 1).toBe(1);
+    expect(labels()).toEqual(["Play as Rook", "New character", "Refuse"]);
   });
 
   it("every control is a button of at least 44 px (CSS) and nothing is a text input", () => {
@@ -270,10 +251,9 @@ describe("the players sheet (d36, d123)", () => {
     expect(seat.querySelector('[aria-label="Characters for p1"]')).not.toBeNull();
   });
 
-  it("a character held by a waiting joiner's pick is not offered; a full world blocks a new one", () => {
+  it("a character held by a waiting joiner's pick is not offered; a new one always is", () => {
     const game = world(character("c9", "Rook", DEVICE_A));
     game.picks.p8 = { c: "c9", device: "" };
-    setWorldLimit(bound(game, game.seats));
     act(() =>
       root.render(<PlayersSheet game={game} onAssign={async () => null} onClose={() => {}} />),
     );
@@ -281,8 +261,7 @@ describe("the players sheet (d36, d123)", () => {
     click(seat.querySelector("button") as HTMLButtonElement);
     const list = seat.querySelector('[aria-label="Characters for p1"]') as HTMLElement;
     expect(list.textContent).not.toContain("Rook");
-    expect(list.textContent).toContain(M.full);
-    expect((list.querySelector("button") as HTMLButtonElement).disabled).toBe(true);
+    expect((list.querySelector("button") as HTMLButtonElement).disabled).toBe(false);
   });
 
   it("Close calls back", () => {

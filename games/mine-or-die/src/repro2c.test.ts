@@ -7,9 +7,9 @@ import { createRealtimeTable, type RealtimeTable } from "@games/realtime/testing
 import { describe, expect, it } from "vitest";
 import { game } from "./game";
 import { tools } from "./tools/host";
-import type { Action, Config, Controls, Event, Snapshot, State } from "./types";
+import type { Action, Config, Controls, Event, Head, Snapshot } from "./types";
 
-type Table = RealtimeTable<State, Controls, Action, Config, Snapshot, Event>;
+type Table = RealtimeTable<Head, Controls, Action, Config, Snapshot, Event>;
 
 function must<T>(v: T | undefined | null): T {
   if (v === undefined || v === null) throw new Error("missing");

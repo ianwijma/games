@@ -21,7 +21,7 @@ import {
 } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { Board, type BoardProps } from "./Board";
+import { PictureBoard as Board, type BoardProps } from "./Board";
 import { placeProblem } from "./client/builder";
 import { toScreen } from "./client/geometry";
 import { TAP_MS } from "./client/gestures";
@@ -198,7 +198,7 @@ function mount(
 ): Mounted {
   const rig = options.rig ?? createRig(players);
   const snapshot = (): Snapshot => {
-    const s = snapshotOf(rig.state);
+    const s = snapshotOf(rig.head);
     const row = s.p[0];
     if (row) options.patch?.(row);
     return s;
@@ -493,7 +493,6 @@ describe("Board: hotbar and sheet (d155)", () => {
       document.elementFromPoint = () => el;
     };
     afterEach(() => {
-      // biome-ignore lint/performance/noDelete: restores jsdom's lack of the method
       delete (document as { elementFromPoint?: unknown }).elementFromPoint;
       vi.useRealTimers();
     });
@@ -1373,7 +1372,7 @@ describe("Board: the HUD and the menu (1B)", () => {
   describe("the owner's menu: Waiting to join (2A, d227)", () => {
     const waiting = [
       { id: "late1", name: "Dana", why: null },
-      { id: "late2", name: "Eli", why: "The world is full for this version." },
+      { id: "late2", name: "Eli", why: "This run is over." },
     ];
     // The shell's `approve` is not needed: Refuse is always there (d228).
     const actions = () => ({ approve: false, letIn: vi.fn(), refuse: vi.fn() });
@@ -1389,7 +1388,7 @@ describe("Board: the HUD and the menu (1B)", () => {
       click($(".mod-menubtn"));
       expect($(".mod-menu-joins").textContent).toContain("Waiting to join");
       expect($(".mod-menu-joins").textContent).toContain("Dana");
-      expect($(".mod-menu-joins").textContent).toContain("The world is full for this version.");
+      expect($(".mod-menu-joins").textContent).toContain("This run is over.");
       expect(labelled("Let in")).toHaveLength(2);
       expect(labelled("Refuse")).toHaveLength(2); // by default, whatever the shell says
       click(labelled("Let in")[1] as HTMLButtonElement);
@@ -1743,15 +1742,15 @@ describe("Board: the HUD and the menu (1B)", () => {
     expect(host.querySelector(".mod-slip")).toBeNull();
   });
 
-  it("the world-full refusal of a tick is shown to you only", () => {
+  it("a note for you is shown to you only", () => {
     const rig = createRig(2);
     const m = mount(2, { rig });
-    m.emit({ t: "full", player: rig.ids[1] as string });
+    m.emit({ t: "note", p: rig.ids[1] as string, text: "Your inventory is full." });
     m.pump();
     expect($('[role="status"]').textContent).toBe("");
-    m.emit({ t: "full", player: rig.ids[0] as string });
+    m.emit({ t: "note", p: rig.ids[0] as string, text: "Your inventory is full." });
     m.pump();
-    expect($('[role="status"]').textContent).toBe("The world is full for this version.");
+    expect($('[role="status"]').textContent).toBe("Your inventory is full.");
   });
 });
 

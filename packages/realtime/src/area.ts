@@ -443,7 +443,7 @@ export class AreaGuest {
    * guest table: an older stream is dropped without credit; a newer `r`, `we` or `s` is adopted
    * (`last` 0, partial items dropped); a duplicate is dropped and acknowledged again; a gap drops
    * partial items and makes the next ack a reset ack; the next piece in order earns credit and is
-   * applied.
+   * applied. Returns true when the cache applied the piece and it finished or dropped an item.
    */
   piece<Cache>(
     m: { r: number; we: number; s: number; q: number; d: Json },
@@ -451,10 +451,10 @@ export class AreaGuest {
     now: number,
     cache: Cache,
     def: WorldCache<Cache>,
-  ): void {
+  ): boolean {
     const older =
       m.r < this.r || (m.r === this.r && (m.we < this.we || (m.we === this.we && m.s < this.s)));
-    if (older) return;
+    if (older) return false;
     if (m.r !== this.r || m.we !== this.we || m.s !== this.s) {
       this.r = m.r;
       this.we = m.we;
@@ -468,12 +468,12 @@ export class AreaGuest {
     }
     if (m.q <= this.last) {
       this.again = true;
-      return;
+      return false;
     }
     if (m.q > this.last + 1) {
       def.reset(cache);
       this.gap = true;
-      return;
+      return false;
     }
     this.last = m.q;
     this.credit += bytes;
@@ -487,6 +487,7 @@ export class AreaGuest {
       installed = true;
     }
     if (installed) this.news = true;
+    return installed;
   }
 
   /** Whether an acknowledgement is due now (before the rate limit). */

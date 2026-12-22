@@ -155,6 +155,12 @@ export type PageToSim =
    * ignored. Never ends a capture pause (a finalization fence keeps it).
    */
   | { t: "unhold"; sim: number; tick: number }
+  /**
+   * Additive, `world` games (2A background pause): the owner's page is hidden (`hidden: true`) or
+   * visible again. A flag of its own: no tick while it is set, and clearing it re-anchors the clock
+   * (the hidden time is not caught up). Independent of `hostHeld` and the 2B capture pause.
+   */
+  | { t: "hidden"; hidden: boolean }
   /** Stop ticking for good (round over, host lost, tab hidden). */
   | { t: "stop" };
 

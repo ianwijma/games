@@ -26,7 +26,7 @@ import {
   unreadLabel,
 } from "./chat-helpers";
 import { useChatHidden } from "./hide-chat";
-import type { ChatTheme } from "./types";
+import type { ChatTheme, SeatColours } from "./types";
 
 /** How long a peek stays (ms). The slide in and out are inside it (`.chat-peek` animation). */
 export const PEEK_MS = 4000;
@@ -41,6 +41,24 @@ const THEME_VARS: readonly [keyof ChatTheme, string][] = [
   ["accent", "--chat-accent"],
   ["button", "--chat-button"],
 ];
+
+/**
+ * The colour of a seat in the chat: from the array by seat index (wrapping), or from the game's
+ * function of the player and seat; the shell's own colour for the seat when there is none.
+ */
+export function seatColour(
+  colours: SeatColours | undefined,
+  player: PlayerId,
+  seat: number,
+): string {
+  const own =
+    typeof colours === "function"
+      ? colours(player, seat)
+      : colours && colours.length > 0
+        ? colours[seat % colours.length]
+        : undefined;
+  return own ?? `var(--p${(seat % 4) + 1})`;
+}
 
 /** The theme as inline custom properties; undefined when nothing is set, so no style attribute. */
 export function themeStyle(theme: ChatTheme | undefined): CSSProperties | undefined {
@@ -132,8 +150,11 @@ export function Chat({
    * as one of the row, so it never floats over what the page shows.
    */
   fabSlot?: HTMLElement | null;
-  /** A colour per seat, when the game on screen has its own; otherwise the lobby's. */
-  colours?: readonly string[];
+  /**
+   * A colour per seat, when the game on screen has its own; otherwise the lobby's. An array by
+   * seat index, or a function of the player and seat (`SeatColours`).
+   */
+  colours?: SeatColours;
   /**
    * A CSS length (a round's `chatLift`): the closed button goes to the bottom right, this far above
    * the bottom safe-area inset, instead of the top right.
@@ -374,8 +395,7 @@ export function Chat({
                   peekSeat < 0
                     ? undefined
                     : ({
-                        "--c":
-                          colours?.[peekSeat % colours.length] ?? `var(--p${(peekSeat % 4) + 1})`,
+                        "--c": seatColour(colours, peek.from, peekSeat),
                       } as CSSProperties)
                 }
               >
@@ -480,9 +500,7 @@ export function Chat({
                     style={
                       seat < 0
                         ? undefined
-                        : ({
-                            "--c": colours?.[seat % colours.length] ?? `var(--p${(seat % 4) + 1})`,
-                          } as CSSProperties)
+                        : ({ "--c": seatColour(colours, m.from, seat) } as CSSProperties)
                     }
                     aria-hidden="true"
                   >

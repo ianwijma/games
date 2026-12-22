@@ -10,6 +10,7 @@ export {
 export {
   type ActionAnswer,
   type ActionOutcome,
+  type AreaCacheReader,
   type CaptureOptions,
   type CaptureStamp,
   type ConnectionOverlay,

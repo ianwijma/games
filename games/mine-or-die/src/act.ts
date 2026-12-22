@@ -8,27 +8,28 @@ import type { ActionContext } from "@games/realtime";
 import { grab, place, remove, sell, setMineOre } from "./build";
 import { assignCharacter, goOn, pickCharacter } from "./characters";
 import { cloneQueue, maxCraftable } from "./craft";
-import { dayEvent, reportOf, startDay } from "./day";
-import { emitInventory, emitQueue } from "./emit";
+import { dayEvent, ensureCounts, startDay } from "./day";
+import { emitQueue } from "./emit";
 import { addItem, canTake, countItem, moveSlot, removeItem } from "./inventory";
-import type { ItemId, Stack } from "./items";
+import type { ItemId, Slot, Stack } from "./items";
 import { M } from "./messages";
 import { recipeOf } from "./recipes";
 import { CHOP_GAIN, jobTicks } from "./step";
 import { TUNING } from "./tuning";
-import type { Action, CraftGroup, Event, Face, Phase, PlayerState, Scratch, State } from "./types";
+import type { Action, CraftGroup, Event, Face, Head, Phase, PlayerHead, World } from "./types";
 import { voteEndDay } from "./vote";
-import { tileAt } from "./world";
+import { tileAt, type WorldView } from "./world";
+import { invOf } from "./worldstate";
 
-export function playerOf(state: State, id: PlayerId): PlayerState {
-  const p = Object.hasOwn(state.players, id) ? state.players[id] : undefined;
-  // A departed player's record stays in State, out of reach (2A): only a seat acts.
-  if (!p || !state.seats.includes(id)) throw new GameError(M.notInRound);
+export function playerOf(head: Head, id: PlayerId): PlayerHead {
+  const p = Object.hasOwn(head.players, id) ? head.players[id] : undefined;
+  // A departed player's record stays in the head, out of reach (2A): only a seat acts.
+  if (!p || !head.seats.includes(id)) throw new GameError(M.notInRound);
   return p;
 }
 
 /** The way a player faces to look at a tile: along the stronger axis. */
-function faceTo(p: Pick<PlayerState, "x" | "y">, x: number, y: number): Face {
+function faceTo(p: Pick<PlayerHead, "x" | "y">, x: number, y: number): Face {
   const dx = x + 0.5 - p.x;
   const dy = y + 0.5 - p.y;
   return Math.abs(dx) >= Math.abs(dy) ? (dx >= 0 ? 0 : 2) : dy >= 0 ? 1 : 3;
@@ -36,8 +37,9 @@ function faceTo(p: Pick<PlayerState, "x" | "y">, x: number, y: number): Face {
 
 /** Starts a work job for a seat's player or a bot (same code, same reach and room checks). */
 export function work(
-  state: State,
-  p: Pick<PlayerState, "x" | "y" | "face" | "inv" | "job">,
+  world: WorldView,
+  p: Pick<PlayerHead, "x" | "y" | "face" | "job">,
+  inv: readonly Slot[],
   a: Extract<Action, { type: "work" }>,
 ): void {
   // Reach first: a far-away tile never makes the host build its chunk.
@@ -47,12 +49,12 @@ export function work(
   if (dx * dx + dy * dy > reach * reach) throw new GameError(M.tooFar);
   // Tapping the tile already being worked keeps the job (and its progress) going.
   if (p.job && p.job.x === a.x && p.job.y === a.y) return;
-  const tile = tileAt(state, a.x, a.y);
+  const tile = tileAt(world, a.x, a.y);
   if (tile.ore !== null) {
-    if (!canTake(p.inv, [{ item: tile.ore, n: 1 }])) throw new GameError(M.inventoryFull);
+    if (!canTake(inv, [{ item: tile.ore, n: 1 }])) throw new GameError(M.inventoryFull);
     p.job = { kind: "mine", x: a.x, y: a.y, left: jobTicks("mine") };
   } else if (tile.tree) {
-    if (!canTake(p.inv, CHOP_GAIN)) throw new GameError(M.inventoryFull);
+    if (!canTake(inv, CHOP_GAIN)) throw new GameError(M.inventoryFull);
     p.job = { kind: "chop", x: a.x, y: a.y, left: jobTicks("chop") };
   } else {
     throw new GameError(M.nothingToWorkOn);
@@ -62,7 +64,8 @@ export function work(
 
 function craft(
   id: PlayerId,
-  p: PlayerState,
+  p: PlayerHead,
+  inv: Slot[],
   a: Extract<Action, { type: "craft" }>,
   emit: (e: Event) => void,
 ): void {
@@ -74,13 +77,13 @@ function craft(
   // A group never holds more than `craftGroupMax` crafts: its width stays bounded.
   const room = merges ? TUNING.craftGroupMax - last.n : TUNING.craftGroupMax;
   if (room < 1) throw new GameError(M.queueFull);
-  const crafts = Math.min(a.n, maxCraftable(p, recipe), room);
+  const crafts = Math.min(a.n, maxCraftable({ inv, craft: p.craft }, recipe), room);
   if (!(crafts >= 1)) throw new GameError(M.notEnoughItems);
   // A running job is left alone (d179): crafting and mining go on side by side.
   // What the inventory has goes in now; the rest is due from the groups before.
   const held = recipe.inputs.map((input) => {
-    const take = Math.min(crafts * input.n, countItem(p.inv, input.item));
-    removeItem(p.inv, input.item, take);
+    const take = Math.min(crafts * input.n, countItem(inv, input.item));
+    removeItem(inv, input.item, take);
     return take;
   });
   if (last !== undefined && merges) {
@@ -91,7 +94,6 @@ function craft(
   } else {
     p.craft.push({ recipe: recipe.id, n: crafts, left: recipe.ticks, held });
   }
-  if (held.some((h) => h > 0)) emitInventory(id, p, emit);
   emitQueue(id, p, emit);
 }
 
@@ -102,7 +104,8 @@ function craft(
  */
 function cancelCraft(
   id: PlayerId,
-  p: PlayerState,
+  p: PlayerHead,
+  inv: Slot[],
   a: Extract<Action, { type: "cancelCraft" }>,
   emit: (e: Event) => void,
 ): void {
@@ -164,25 +167,19 @@ function cancelCraft(
   for (const [item, n] of Object.entries(refund) as [ItemId, number][]) {
     if (n > 0) refunds.push({ item, n });
   }
-  if (!canTake(p.inv, refunds)) throw new GameError(M.makeRoom);
-  for (const r of refunds) addItem(p.inv, r.item, r.n);
+  if (!canTake(inv, refunds)) throw new GameError(M.makeRoom);
+  for (const r of refunds) addItem(inv, r.item, r.n);
   p.craft = cut;
-  if (refunds.length > 0) emitInventory(id, p, emit);
   emitQueue(id, p, emit);
 }
 
-function move(
-  id: PlayerId,
-  p: PlayerState,
-  a: Extract<Action, { type: "move" }>,
-  emit: (e: Event) => void,
-): void {
-  const last = p.inv.length - 1;
+function move(inv: Slot[], a: Extract<Action, { type: "move" }>): void {
+  const last = inv.length - 1;
   if (a.from < 0 || a.from > last || a.to < 0 || a.to > last) {
     throw new GameError(M.notASlot);
   }
-  if (!p.inv[a.from]) throw new GameError(M.nothingInSlot);
-  if (moveSlot(p.inv, a.from, a.to)) emitInventory(id, p, emit);
+  if (!inv[a.from]) throw new GameError(M.nothingInSlot);
+  moveSlot(inv, a.from, a.to);
 }
 
 /** Which actions each phase takes; anything else is refused ("Phase commands"). */
@@ -229,9 +226,9 @@ const WAITING_TAKES: readonly Action["type"][] = [
 
 /** The owner's join settings (2A, d130): how long the room waits for a gone owner, and approval. */
 function setJoinSettings(
-  state: State,
+  state: Head,
   a: Extract<Action, { type: "setJoinSettings" }>,
-  ctx: ActionContext<Event>,
+  ctx: ActionContext<Event, World>,
 ): void {
   if (!(TUNING.ownerWaitChoices as readonly number[]).includes(a.ownerWait)) {
     throw new GameError(M.notAWait);
@@ -240,17 +237,19 @@ function setJoinSettings(
   ctx.emit({ t: "joinset", ownerWait: a.ownerWait });
 }
 
-/** The owner starts the next day: today's report goes to the host's store, then everything resets. */
-function continueDay(state: State, ctx: ActionContext<Event>): void {
-  ctx.keep(`day:${state.day}`, reportOf(state));
-  startDay(state, state.day + 1);
+/**
+ * The owner starts the next day. Today's report was built at the day's end and stays in the world;
+ * nothing is deleted and nothing waits for a guest (2C).
+ */
+function continueDay(state: Head, world: World, ctx: ActionContext<Event, World>): void {
+  startDay(state, world, state.day + 1);
   ctx.emit(dayEvent(state, true));
 }
 
 function setDayLength(
-  state: State,
+  state: Head,
   a: Extract<Action, { type: "setDayLength" }>,
-  ctx: ActionContext<Event>,
+  ctx: ActionContext<Event, World>,
 ): void {
   if (!(TUNING.dayMinutesChoices as readonly number[]).includes(a.minutes)) {
     throw new GameError(M.notAMinute);
@@ -260,13 +259,14 @@ function setDayLength(
 }
 
 export function applyAction(
-  state: State,
-  scratch: Scratch,
+  state: Head,
+  world: World,
   actor: PlayerId,
   action: Action,
-  ctx: ActionContext<Event>,
+  ctx: ActionContext<Event, World>,
 ): void {
   const p = playerOf(state, actor);
+  ensureCounts(state, world);
   if (!PHASE_TAKES[state.phase].includes(action.type)) throw new GameError(M.dayOver);
   if (OWNER_ONLY.includes(action.type) && ctx.owner !== actor) throw new GameError(M.ownerOnly);
   if (state.waiting && !WAITING_TAKES.includes(action.type)) throw new GameError(M.waiting);
@@ -275,28 +275,28 @@ export function applyAction(
       pickCharacter(state, action, ctx.emit);
       break;
     case "assign":
-      assignCharacter(state, action, ctx.emit);
+      assignCharacter(state, world, action, ctx.emit);
       break;
     case "goOn":
       goOn(state, ctx.emit);
       break;
     case "place":
-      place(state, actor, p, action, ctx, scratch);
+      place(state, world, actor, p, action);
       break;
     case "remove":
-      remove(state, actor, p, action, ctx, scratch);
+      remove(world, actor, p, action);
       break;
     case "grab":
-      grab(state, actor, p, action, ctx, scratch);
+      grab(world, actor, p, action);
       break;
     case "setMineOre":
-      setMineOre(state, actor, p, action, ctx, scratch);
+      setMineOre(world, actor, p, action);
       break;
     case "sell":
-      sell(state, actor, p, action, ctx);
+      sell(state, world, actor, p, action);
       break;
     case "continueDay":
-      continueDay(state, ctx);
+      continueDay(state, world, ctx);
       break;
     case "setDayLength":
       setDayLength(state, action, ctx);
@@ -312,16 +312,16 @@ export function applyAction(
       ctx.emit(dayEvent(state, false));
       break;
     case "work":
-      work(state, p, action);
+      work(world, p, invOf(world, actor), action);
       break;
     case "craft":
-      craft(actor, p, action, ctx.emit);
+      craft(actor, p, invOf(world, actor), action, ctx.emit);
       break;
     case "cancelCraft":
-      cancelCraft(actor, p, action, ctx.emit);
+      cancelCraft(actor, p, invOf(world, actor), action, ctx.emit);
       break;
     case "move":
-      move(actor, p, action, ctx.emit);
+      move(invOf(world, actor), action);
       break;
   }
 }
