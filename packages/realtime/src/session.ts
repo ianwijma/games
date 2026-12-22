@@ -2318,7 +2318,12 @@ export function createRealtimeSession<
           done = true;
           off();
           if (timer !== null) clock.clearTimer(timer);
-          if (value === null && !detached && opts.pause) target.port.post({ t: "resume" });
+          if (value === null && !detached && opts.pause) {
+            // The worker may still answer late and pause: a resume follows it, unless the page's
+            // holds keep the run paused (it resumes the run itself when they end).
+            if (pageHolds()) capturePaused = target;
+            else target.port.post({ t: "resume" });
+          }
           if (!detached && --target.pending === 0) {
             if (target.stopped) target.port.terminate();
             else armRebind(target);

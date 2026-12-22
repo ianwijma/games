@@ -386,9 +386,27 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
    */
   function stopFenced() {
     if (disposed || fin !== null) return;
+    // The fenced hold keeps it paused whatever the answer (a capture that times out included).
     pausedByCapture = true;
-    void session.capture({ pause: true, kind: "background", ended: false }).catch(() => null);
+    void session
+      .capture({ pause: true, kind: "background", ended: false })
+      .then((capture) => {
+        if (!capture || !state.fenced) return;
+        // Never written (the other tab owns the row): it is what the bar's Export backup hands
+        // over, the world as it stopped here, not the last full save.
+        fencedEnvelope = capture.toEnvelope({
+          worldId: info.worldId,
+          name: info.name,
+          createdAt: info.createdAt,
+          savedAt: now(),
+          revision: Math.max(1, writer.currentRevision()),
+          ...(info.generatorVersion !== undefined && { generatorVersion: info.generatorVersion }),
+        });
+      })
+      .catch(() => null);
   }
+  /** The capture `stopFenced` took, as an envelope for Export backup; null until it answered. */
+  let fencedEnvelope: SaveEnvelope | null = null;
 
   // -- holds ---------------------------------------------------------------------------------
   /**
@@ -686,6 +704,8 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
     if (opts.ended) endedKnown = true;
     // The binding of this moment, the trigger: the answer may come after another run started.
     const given = stamp();
+    // A pausing capture's pause belongs to the registry, whatever its answer.
+    if (opts.pause) pausedByCapture = true;
     const capture = await session.capture({
       pause: opts.pause,
       kind: opts.kind,
@@ -833,14 +853,13 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
     if (endedKnown || unbound()) return true;
     const given = stamp();
     const ended = endedRun === bound.runId;
+    // The worker is paused at this capture (also one that times out: it may answer late): the
+    // registry resumes it when the last hold ends (a stopped move, a failed Back to lobby),
+    // never the session on its own.
+    pausedByCapture = true;
     const capture = await session.capture({ pause: true, kind, ended });
-    // The worker is paused at this capture: the registry resumes it when the last hold ends (a
-    // stopped move, a failed Back to lobby), never the session on its own.
-    if (capture) {
-      pausedByCapture = true;
-      // Stopped while the worker answered (Stay here at once): nothing holds it any more.
-      onHoldsChanged();
-    }
+    // Stopped while the worker answered (Stay here at once): nothing holds it any more.
+    onHoldsChanged();
     if (capture && !(endedKnown && !capture.ended)) await submit(capture, given);
     return capture !== null;
   }
@@ -1059,6 +1078,7 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
     haveFull = false;
     fullLoop?.stop();
     publishSize(null);
+    fencedEnvelope = null;
     set({ savedAt: null, error: null, fenced: false });
     if (old !== next.writer) old.release();
     ensureFull();
@@ -1369,7 +1389,9 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
     retry,
     exportBackup: async () => {
       try {
-        const envelope = writer.failedCapture() ?? lastEnvelope;
+        // Taken over: the world as it stopped here is the newest; else the failed or last capture.
+        const envelope =
+          (state.fenced ? fencedEnvelope : null) ?? writer.failedCapture() ?? lastEnvelope;
         if (envelope) {
           options.download?.(await exportEnvelope(envelope));
           return true;

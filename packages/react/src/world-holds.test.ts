@@ -5,6 +5,8 @@ import type { Json } from "@games/protocol";
 import type { CaptureOptions, FinalizationFence, RealtimeCapture } from "@games/realtime";
 import { IDBFactory } from "fake-indexeddb";
 import { describe, expect, test, vi } from "vitest";
+import { gunzipBytes } from "./gzip";
+import type { ExportFile } from "./save-file";
 import { createSaveStore } from "./save-store";
 import {
   createFakeLocks,
@@ -126,6 +128,7 @@ async function setup(options: { fresh?: boolean } = {}) {
   if (!opened.ok) throw new Error(opened.message);
   const session = fakeSession();
   const timers: Timer[] = [];
+  const downloads: ExportFile[] = [];
   let left = 0;
   const controller = createWorldController({
     session,
@@ -145,6 +148,7 @@ async function setup(options: { fresh?: boolean } = {}) {
     leave: async () => {
       left++;
     },
+    download: (file) => void downloads.push(file),
     recovery: {},
   });
   session.captureHeld = () => controller.holdsRun();
@@ -167,7 +171,7 @@ async function setup(options: { fresh?: boolean } = {}) {
     await vi.waitFor(() => expect(copyTimers()).toHaveLength(1));
     return session.calls.filter((c) => c.recovery).length > before;
   };
-  return { controller, session, faults, timers, copiesOn, left: () => left, store };
+  return { controller, session, faults, timers, copiesOn, left: () => left, store, downloads };
 }
 
 type Setup = Awaited<ReturnType<typeof setup>>;
@@ -397,6 +401,21 @@ describe("another tab took the world (fenced): this tab stops it, says so, offer
       expect(s.left()).toBe(1);
     });
   }
+
+  test("the bar's Export backup holds the world as it stopped, not the last full save", async () => {
+    const s = await setup();
+    const stored = s.session.tick; // the day end's row
+    s.session.tick += 500; // minutes of play since then, kept only in copies
+    await s.store.claim("toy", W);
+    await fireTimer(s, 3000); // a copy finds the takeover; the world stops at a capture
+    await vi.waitFor(() => expect(s.session.paused).toBe(true));
+    const stoppedAt = s.session.tick;
+    expect(stoppedAt).toBeGreaterThan(stored + 500);
+    expect(await s.controller.exportBackup()).toBe(true);
+    const file = s.downloads.at(-1) as ExportFile;
+    const envelope = JSON.parse(new TextDecoder().decode(await gunzipBytes(file.bytes, 1 << 20)));
+    expect(envelope.run.tick, "the stopped world").toBe(stoppedAt);
+  });
 
   test("found by a save while playing: the world stops here too", async () => {
     const { controller, session, store } = await setup();

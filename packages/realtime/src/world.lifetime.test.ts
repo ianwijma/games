@@ -897,6 +897,25 @@ describe("world lifetime: disk captures (2B) and the fence", () => {
     expectNoItemLost(fx, t);
   });
 
+  it("a pausing capture that times out while the page holds the run: the worker stays paused when it answers late", async () => {
+    const fx = fixture();
+    const t = await startWorldTable(fx, 3, {
+      sessionOptions: (i: number) => (i === 0 ? { captureHeld: () => true } : {}),
+    });
+    await t.advance(800);
+    t.freezeSimulation(0);
+    const asked = t.sessions[0]?.capture({
+      pause: true,
+      kind: "background",
+    }) as Promise<RealtimeCapture<Head> | null>;
+    await t.advance(1_200);
+    expect(await t.run(asked)).toBeNull();
+    await t.wakeSimulation(0); // the late capture pauses it; no resume follows while held
+    const held = fx.world().ticks;
+    await t.advance(1_000);
+    expect(fx.world().ticks, "stopped while the page holds it").toBe(held);
+  });
+
   it("the page's holds own the capture pause: no resume while `captureHeld` says so, one when it ends", async () => {
     const fx = fixture();
     let holding = true;

@@ -926,6 +926,26 @@ describe("world game: every hold ends (the world runs with copies on, a sheet sa
     other.writer.release();
   });
 
+  test("the takeover is found while the worker does not answer: the world stays stopped once it does", async () => {
+    await playing();
+    failSaves = true;
+    await drive(controller().saveDayEnd()); // fails: the sheet, its capture kept for Retry
+    expect(controller().getState().error).not.toBeNull();
+    const other = await store.open(saveGame, "w-first", { steal: true });
+    if (!other.ok) throw new Error(other.message);
+    failSaves = false;
+    t.freezeSimulation(0); // the stopping capture will time out
+    await drive(controller().retry()); // Retry finds the takeover
+    expect(controller().getState().fenced).toBe(true);
+    await idle(150); // past the capture's 1 s
+    await t.wakeSimulation(0);
+    await idle(20);
+    const tick = host().tick;
+    await idle(60);
+    expect(host().tick, "the bar says stopped, and it is").toBe(tick);
+    other.writer.release();
+  });
+
   test("another tab takes the world while it plays: it stops here too", async () => {
     await playing();
     const other = await store.open(saveGame, "w-first", { steal: true });
