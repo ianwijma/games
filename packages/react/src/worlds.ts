@@ -28,6 +28,16 @@ export function defaultWorldName(owner: string, now: Date = new Date()): string 
   return `World of ${owner.trim() || "the owner"}, ${date}`;
 }
 
+/**
+ * `10000` -> "$10,000", the way the game's own screens write money. Grouped by hand (not
+ * `toLocaleString`, which differs between devices); the integer itself is never scaled or rounded.
+ */
+export function formatMoney(money: number): string {
+  const whole = Number.isFinite(money) ? Math.trunc(money) : 0;
+  const sign = whole < 0 ? "-" : "";
+  return `${sign}$${String(Math.abs(whole)).replace(/\B(?=(\d{3})+(?!\d))/g, ",")}`;
+}
+
 /** "unavailable" for a size that is not known (null), never "0". */
 export function formatSize(bytes: number | null | undefined): string {
   if (typeof bytes !== "number" || !Number.isFinite(bytes) || bytes < 0) return "unavailable";

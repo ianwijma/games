@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import {
   defaultWorldName,
+  formatMoney,
   formatSaved,
   formatSize,
   isIos,
@@ -9,6 +10,17 @@ import {
   READ_FAILED_TEXT,
   worldsErrorText,
 } from "./worlds";
+
+describe("money in the Continue list", () => {
+  test("is grouped like the game's own screens, never scaled", () => {
+    expect(formatMoney(0)).toBe("$0");
+    expect(formatMoney(120)).toBe("$120");
+    expect(formatMoney(10000)).toBe("$10,000");
+    expect(formatMoney(1234567)).toBe("$1,234,567");
+    expect(formatMoney(-2500)).toBe("-$2,500");
+    expect(formatMoney(Number.NaN)).toBe("$0");
+  });
+});
 
 describe("world names, sizes and times", () => {
   test("the default name is World of (owner), (date)", () => {

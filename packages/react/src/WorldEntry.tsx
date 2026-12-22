@@ -5,6 +5,7 @@ import { Button, cardClass, inputClass } from "./ui";
 import {
   defaultWorldName,
   ENDED_TAG,
+  formatMoney,
   formatSaved,
   formatSize,
   HOME_SCREEN_LINE,
@@ -52,7 +53,7 @@ export function WorldRow({
   top?: boolean;
 }) {
   const [confirm, setConfirm] = useState(false);
-  const detail = `Day ${entry.meta.day} · $${entry.meta.money} · ${players(entry)}`;
+  const detail = `Day ${entry.meta.day} · ${formatMoney(entry.meta.money)} · ${players(entry)}`;
   const saved = `Saved ${formatSaved(entry.savedAt, now)} · ${formatSize(entry.sizeBytes)}`;
   return (
     <li className={`world-row${entry.ended ? " ended" : ""}${top ? " top" : ""}`}>
