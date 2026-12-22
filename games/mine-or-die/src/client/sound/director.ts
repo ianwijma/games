@@ -307,7 +307,9 @@ export function createDirector(): Director {
     // -- the game's state -------------------------------------------------------------------------
     const phase = head.phase;
     if (prevPhase !== null && phase !== prevPhase) {
-      if (prevPhase === "day") endedAt = now;
+      // Any change: the board closes sheets at the day's end and an inventory left open is
+      // counted again at the new day's start.
+      endedAt = now;
       if (stateOn) {
         if (prevPhase === "day" && phase === "shift") plain("dayPassed");
         else if (prevPhase === "day" && phase === "over") plain("dayFailed");

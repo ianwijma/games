@@ -226,6 +226,30 @@ describe("the interface", () => {
     expect(r.frame()).toEqual(["open!"]);
   });
 
+  it("is silent when the board opens its sheets for the new day, too", () => {
+    const r = rig();
+    r.settle();
+    r.head.phase = "shift";
+    r.frame();
+    r.run(1000);
+    r.f.open = 1;
+    expect(r.frame()).toEqual(["open!"]);
+    r.f.open = 0;
+    expect(r.frame()).toEqual(["close!"]);
+    r.f.open = 1;
+    r.frame();
+    r.head.phase = "day";
+    r.f.open = 0;
+    expect(r.frame()).toEqual(["newDay!"]);
+    r.f.open = 1;
+    expect(r.run(300)).toEqual([]);
+    r.f.open = 0;
+    expect(r.run(100)).toEqual([]);
+    r.run(600);
+    r.f.open = 1;
+    expect(r.frame()).toEqual(["open!"]);
+  });
+
   it("joined and left: other players' seats, not your own", () => {
     const r = rig();
     r.settle();
