@@ -102,6 +102,24 @@ describe("active mark", () => {
   });
 });
 
+describe("2B design repro", () => {
+  test("two tabs of one game share one active key", () => {
+    // R3-M2: the mark has no room or tab identity, so tab B's stop erases tab A's live mark.
+    const clock = createFakeClock(1000);
+    const store = fakeStore(); // one browser's localStorage, shared by both tabs
+    const tabA = createActiveMark(store.storage, clock, "mine-or-die"); // room ABCDEF
+    const tabB = createActiveMark(store.storage, clock, "mine-or-die"); // room GHJKLM
+    tabA.start();
+    tabB.start();
+    expect([...store.data.keys()]).toEqual(["games:active:mine-or-die"]);
+    tabB.stop();
+    // Tab A is still live, yet the key is gone until its next 60 s refresh or touch.
+    expect(store.data.has(activeKey("mine-or-die"))).toBe(false);
+    tabA.touch();
+    expect(store.data.get(activeKey("mine-or-die"))).toBe("1000");
+  });
+});
+
 describe("prepareReload", () => {
   test("forgets the remembered room and leaves every mark alone", () => {
     const local = fakeStore();

@@ -182,8 +182,9 @@ Strict order from 1A to 2C. 3A needs 2C, because machines sync through the strea
 | 1A        | Done                                  |
 | 1B        | Done                                  |
 | 1C        | Done                                  |
-| 2A        | In progress (design pass done)        |
-| 2B, 2C    | Design pass first                     |
+| 2A        | Done                                  |
+| 2B        | In progress (design pass done)        |
+| 2C        | Design pass first                     |
 | 3A, 3B, 4 | Design pass first (they depend on 2C) |
 
 Rule: slices 0C, 2A, 2B and 2C each start with a design pass against the real code in `packages/`. The pass must close the spec's "Open design findings", with `createTable` / `createRealtimeTable` reproductions first, and get an independent review before coding starts.

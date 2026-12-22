@@ -475,3 +475,46 @@ describe("owner: fixed, real-time: hooks", () => {
     expect(owner.approveJoiners()).toBe(false);
   });
 });
+
+describe("2B design repro", () => {
+  it("a host that stops committing past the watchdog is removed and re-elected in a new term, Loading, with its run gone", async () => {
+    // R3-M6: a shell that holds the worker frozen for a local save longer than WATCHDOG_MS (3 s)
+    // gets this today. The owner stays the only possible host, so it is re-elected at once (epoch
+    // +2: one for the removal, one for the re-election), the room goes to Loading, and the page's
+    // run is stopped. The run comes back by itself when the simulation wakes.
+    const t = await make();
+    await t.start();
+    await t.ticks(30);
+    expect(t.hostIndex()).toBe(0);
+    const epoch = t.epoch() as number;
+    const before = t.hostGame()?.tick as number;
+    expect(t.ownerState()).toMatchObject({ deadline: null, loading: false });
+
+    t.freezeSimulation(0); // no commit from now on, the page and its socket live
+    await t.advance(2_500);
+    expect(t.epoch()).toBe(epoch); // inside the watchdog: nothing happened
+    expect(inputOn(t, 1)).toBe(false); // guests already wait: no snapshots arrive
+    await t.advance(1_000); // past WATCHDOG_MS
+    expect(t.epoch()).toBe(epoch + 2);
+    expect(t.hostIndex()).toBe(0); // the owner is host again (a fixed owner has no other)
+    expect(snap(t, 0)?.isHost).toBe(true);
+    expect(t.ownerState()).toMatchObject({ deadline: null, loading: true });
+    expect(t.hostGame()).toBeNull(); // the run is gone
+    expect(inputOn(t, 1)).toBe(false);
+
+    await t.advance(10_000); // still frozen: nothing more happens, no countdown, no deadline
+    expect(t.epoch()).toBe(epoch + 2);
+    expect(t.ownerState()).toMatchObject({ deadline: null, loading: true });
+
+    await t.wakeSimulation(0);
+    // The run restarts from the relay's checkpoint, a little behind where it was.
+    const restarted = t.hostGame()?.tick as number;
+    expect(restarted).toBeGreaterThan(0);
+    expect(restarted).toBeLessThanOrEqual(before);
+    expect(t.epoch()).toBe(epoch + 2);
+    await t.ticks(30);
+    expect(t.hostGame()?.tick as number).toBeGreaterThan(restarted + 15); // ticks advance again
+    expect(t.ownerState()).toMatchObject({ deadline: null, loading: false });
+    expect(inputOn(t, 1)).toBe(true);
+  });
+});

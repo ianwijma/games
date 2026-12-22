@@ -1390,6 +1390,39 @@ describe("2A design repro", () => {
   // 1c is covered: snapshot.test.ts, "drops rooms that expired during downtime and counts them".
 });
 
+describe("2B design repro", () => {
+  it("resume carries no game or version and replaces the old socket before any check", () => {
+    // R3-M7: the relay cannot refuse a resume by version, so a page of another build takes the
+    // seat from the matching page before it can reject the welcome.
+    const { hub } = setup();
+    const owner = create(hub, { gameVersion: 5 }, "owner");
+    const guest = client(hub);
+    guest.send({ t: "join", ...base, gameVersion: 5, code: owner.code, name: "g" });
+    learn(guest);
+    expect(guest.conn.of("welcome")[0]?.room.gameVersion).toBe(5);
+    const wrong = client(hub);
+    wrong.send({ t: "join", ...base, gameVersion: 4, code: owner.code, name: "x" });
+    expect(err(wrong)).toBe("game-mismatch"); // a join is checked against the room's version
+
+    // The resume has no version field. Extra fields are not read; the old socket goes at once.
+    const resumed = client(hub);
+    resumed.send({
+      t: "resume",
+      v: PROTOCOL_VERSION,
+      code: owner.code,
+      token: owner.token,
+      game: "ono",
+      gameVersion: 4,
+    });
+    expect(owner.conn.of("bye")).toEqual([{ t: "bye", reason: "replaced" }]);
+    expect(owner.conn.closed).toBe(true);
+    expect(err(resumed)).toBeUndefined();
+    const welcome = resumed.conn.of("welcome")[0];
+    expect(welcome).toMatchObject({ you: owner.id, token: owner.token });
+    expect(welcome?.room.gameVersion).toBe(5); // the room's own; nothing was compared
+  });
+});
+
 describe("2A fixed owner", () => {
   const WAIT = 60_000;
   const MIN = 60_000;

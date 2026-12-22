@@ -115,6 +115,47 @@ function drive(h: ReturnType<typeof make>, ticks: number, from = 0) {
   }
 }
 
+// -- 2B design repro -----------------------------------------------------------
+
+describe("2B design repro", () => {
+  it("an action above the stored mark is applied even when its effect is already in the state", () => {
+    // R3-B3: the state already holds the effect of action 7 (total 5), but the stored mark is 6.
+    const h = make();
+    const saved: RoundState<S> = {
+      f: 1,
+      round: 3,
+      tick: 40,
+      rng: 1,
+      seats: ["a", "b"],
+      game: { x: [0, 0], noise: 0, total: 5, alive: ["a", "b"], gone: [], endAt: 0 },
+      batch: 0,
+      acts: { a: { n: 6, ok: true } },
+    };
+    h.port.post({ t: "load", sim: 2, state: saved, offset: 0, missing: [] });
+    const act = (n: number): PageToSim => ({
+      t: "action",
+      player: "a",
+      n,
+      action: { type: "add", v: 5 },
+    });
+    h.port.post(act(7));
+    let state = h.full();
+    expect(state.game.total).toBe(10); // applied on top of the effect that was already there
+    expect(state.acts.a).toEqual({ n: 7, ok: true });
+    h.port.post(act(7));
+    state = h.full();
+    expect(state.game.total).toBe(10); // the repeat only replays the stored verdict
+    h.port.post(act(5));
+    state = h.full();
+    expect(state.game.total).toBe(10); // below the mark: ignored
+    expect(state.acts.a).toEqual({ n: 7, ok: true });
+    expect(h.of("batch").flatMap((b) => b.verdicts)).toEqual([
+      { p: "a", n: 7, ok: true },
+      { p: "a", n: 7, ok: true },
+    ]);
+  });
+});
+
 // -- tests -------------------------------------------------------------------
 
 describe("realtime simulation", () => {

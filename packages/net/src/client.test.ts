@@ -402,3 +402,26 @@ describe("RoomClient", () => {
     expect(seen).toEqual([3]);
   });
 });
+
+describe("2B design repro", () => {
+  it("a final bye reports status closed before the closed event carries the reason", async () => {
+    // R3-M2: a page that starts its teardown on the first non-connected status has no reason yet.
+    const { hub, clock, flush, client } = setup();
+    const a = client();
+    const code = await Promise.all([a.c.create({ name: "A" }), flush()]).then(([r]) => r.code);
+    const order: string[] = [];
+    const reasons: (string | undefined)[] = [];
+    a.c.on("status", (status) => {
+      order.push(`status:${status}`);
+      // What a status listener can see at that moment: the reason is not known yet.
+      reasons.push(order.filter((o) => o === "closed").length === 0 ? undefined : "seen");
+    });
+    a.c.on("closed", ({ reason, why }) => order.push(`closed:${reason}:${why}`));
+    hub.drain(clock.now() + 3_600_000); // an unlocked turn-based room is closed at once
+    await flush();
+    expect(code).toHaveLength(6);
+    expect(order).toEqual(["status:closed", "closed:room-closed:update"]);
+    expect(reasons).toEqual([undefined]);
+    expect(a.c.status).toBe("closed");
+  });
+});
