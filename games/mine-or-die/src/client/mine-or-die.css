@@ -121,6 +121,9 @@ html.mod-noscroll body {
   height: 0;
   pointer-events: none;
   will-change: transform;
+  /* Over the HUD row (12): on a phone on its side the head is near the top, and a popup that rises
+     under the Quota tile cannot be read. It is gone after a second. */
+  z-index: 13;
 }
 
 .mod-pop {
