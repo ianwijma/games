@@ -146,7 +146,8 @@ function push(
 ): void {
   for (const key of sc.keys) {
     const [cx, cy] = key.split(",").map(Number) as [number, number];
-    const streak = (streaks[key] = streaks[key] ?? {});
+    const streak = streaks[key] ?? {};
+    streaks[key] = streak;
     applyArea(cache, {
       k: "ch",
       key,
@@ -264,7 +265,9 @@ function look(f: Flow, countWithin: number | null): void {
       const off = Math.abs(cur.length - real(f.sc.rig, tiles));
       f.worst = Math.max(f.worst, off);
       if (off > countWithin) {
-        f.bad.push(`tick ${f.sc.rig.tick} run ${i}: drawn ${cur.length}, host ${real(f.sc.rig, tiles)}`);
+        f.bad.push(
+          `tick ${f.sc.rig.tick} run ${i}: drawn ${cur.length}, host ${real(f.sc.rig, tiles)}`,
+        );
       }
     }
   });
@@ -295,7 +298,8 @@ function drive(
   }
 }
 
-const report = (f: Flow): string => `${f.bad.length} bad frames of ${f.frames}:\n${f.bad.slice(0, 3).join("\n")}`;
+const report = (f: Flow): string =>
+  `${f.bad.length} bad frames of ${f.frames}:\n${f.bad.slice(0, 3).join("\n")}`;
 
 describe("drawn belt items keep their identity", () => {
   const kinds: Kind[] = ["pit", "chest", "splitter", "edge", "open"];

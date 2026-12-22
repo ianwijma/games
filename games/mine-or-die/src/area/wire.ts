@@ -25,9 +25,13 @@ export interface ChunkContent {
   /**
    * A belt run starting at the key tile: `[length, item (-1 none), items on the run, backed up 0|1]`,
    * and for a thin flowing run the places of its items, front first, in ticks along the run, as of
-   * the last time the count moved.
+   * the last time the count moved, and the list's serial (0..1023; a new one for every list, even
+   * one that looks like the one before).
    */
-  rn: Record<string, [number, number, number, number] | [number, number, number, number, number[]]>;
+  rn: Record<
+    string,
+    [number, number, number, number] | [number, number, number, number, number[], number]
+  >;
   /** A mine: `[ore kind (0..3), status (0 working, 1 waiting, 2 empty), ore left in tenths (0..10)]`. */
   mn: Record<string, [number, number, number]>;
   /**

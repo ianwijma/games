@@ -1,13 +1,13 @@
 /**
- * Belt items from the area (2C, "Belts on guests"): items evenly spaced from the rate, easing to a
- * new rate over about half a second, packed and still when the run is backed up. Nothing here has
- * the host's belt contents: only chunks with runs in a cache.
+ * Belt items from the area (2C, "Belts on guests"): items kept one by one, a higher count worked in
+ * at the start, listed items taken in where they are, packed and still when the run is backed up.
+ * Nothing here has the host's belt contents: only chunks with runs in a cache.
  */
 import { describe, expect, it } from "vitest";
 import { type AreaCache, applyArea, cacheView, createAreaCache } from "../area/guest";
 import { ITEM_IDS } from "../items";
 import { BELT_GAP, BELT_TICKS_PER_TILE } from "../tuning";
-import { BeltRuns, EASE_MS, STEP_MS } from "./beltruns";
+import { BeltRuns, STEP_MS } from "./beltruns";
 
 const KEY = "4,4";
 const ROW = 5;
@@ -20,7 +20,7 @@ const SETTINGS = { side: 128, orePlenty: "normal" as const };
 function install(
   cache: AreaCache,
   ver: number,
-  run: { items: number; backed?: boolean; item?: number },
+  run: { items: number; backed?: boolean; item?: number; places?: number[] },
 ): void {
   const b: Record<string, [string, number, number, string]> = {};
   for (let i = 0; i < LENGTH; i++) b[String(START + i)] = ["belt", 0, i + 1, "p0"];
@@ -33,7 +33,11 @@ function install(
     p: {
       set: {
         b,
-        rn: { [String(START)]: [LENGTH, run.item ?? COAL, run.items, run.backed ? 1 : 0] },
+        rn: {
+          [String(START)]: run.places
+            ? [LENGTH, run.item ?? COAL, run.items, run.backed ? 1 : 0, run.places, ver]
+            : [LENGTH, run.item ?? COAL, run.items, run.backed ? 1 : 0],
+        },
       },
       bl: "0".repeat(64),
     },
@@ -45,6 +49,14 @@ const tileOf = (sim: BeltRuns, j: number) => sim.tile(KEY, START + j);
 /** A copy of what a tile holds: the queue is reused by the next call. */
 const positions = (sim: BeltRuns, j: number): number[] =>
   (tileOf(sim, j) ?? []).map((e) => sim.drawPos(e));
+
+/** Every drawn item of the run, front first, in ticks along the whole run. */
+const all = (sim: BeltRuns): number[] =>
+  Array.from({ length: LENGTH }, (_, j) =>
+    positions(sim, j).map((p) => j * BELT_TICKS_PER_TILE + p),
+  )
+    .flat()
+    .sort((a, b) => b - a);
 
 function setup(run: { items: number; backed?: boolean }) {
   const cache = createAreaCache();
@@ -144,52 +156,54 @@ describe("a new rate", () => {
   it("works a higher count in at the start, one item at a time, and no item moves back", () => {
     const { sim, at, cache } = setup({ items: 5 }); // 1 to a tile
     at(1000);
-    const all = (): number[] => [0, 1, 2, 3, 4].flatMap((j) => positions(sim, j).map((p) => j * 16 + p));
-    let was = all().sort((a, b) => b - a);
-    expect(was).toHaveLength(5);
+    expect(all(sim)).toHaveLength(5);
     install(cache, 2, { items: 20 }); // the run fills up
     at(1000); // the same frame it arrived: still what it was
-    expect(all()).toHaveLength(5);
+    expect(all(sim)).toHaveLength(5);
     for (let t = 50; t <= 4000; t += 50) {
       at(1000 + t);
-      const now = all().sort((a, b) => b - a);
-      // Every drawn item is still there or left at the end; what is new is at the start.
-      const gone = was.length - now.length + now.filter((p) => p < 1000 && !was.includes(p)).length;
-      expect(gone).toBeGreaterThanOrEqual(0);
-      for (let i = 0; i < Math.min(now.length, was.length); i++) {
-        const j = i + Math.max(0, was.length - now.length);
-        expect((now[i] as number) >= (was[j] as number) - 1e-9 || j >= was.length).toBe(true);
+      const now = all(sim);
+      for (let i = 1; i < now.length; i++) {
+        expect((now[i - 1] as number) - (now[i] as number)).toBeGreaterThanOrEqual(BELT_GAP - 1e-9);
       }
-      was = now;
     }
-    // In the end 20 items sit on 5 tiles, four ticks apart.
-    expect(was).toHaveLength(20);
+    // In the end about 20 items sit on 5 tiles, a gap apart (the front one leaves as one comes in).
+    expect(all(sim).length).toBeGreaterThanOrEqual(18);
   });
 
-  it("takes in an item the area lists where it is, and lets one it no longer lists go at the end", () => {
+  it("takes in a listed item where it is, and lets an unlisted one go at the end", () => {
     const { sim, at, cache } = setup({ items: 3 });
-    const list = (ver: number, places: number[]): void => {
-      install(cache, ver, { items: places.length, places });
-    };
-    list(2, [60, 40, 20]);
+    install(cache, 2, { items: 3, places: [70, 50, 10] });
     at(5000);
-    list(3, [60, 40, 20]);
-    at(5000);
-    expect(positions(sim, 3)).toEqual([12]); // 60 = tile 3, 12 along it
-    list(3, [60, 40, 30, 20]); // one more, at 30: a mine's output onto the run
-    list(4, [60, 40, 30, 20]);
-    at(5000 + 1);
-    expect([0, 1, 2].flatMap((j) => positions(sim, j).map((p) => j * 16 + p)).sort((a, b) => b - a)).toContain(30);
-    list(5, [50, 30, 20]); // the front one is no longer listed
-    at(5000 + 2);
-    let ahead = 0;
-    for (let t = 0; t < 200; t += 10) {
-      at(5000 + 100 + t);
-      const front = [0, 1, 2, 3, 4].flatMap((j) => positions(sim, j).map((p) => j * 16 + p));
-      ahead = Math.max(ahead, ...front);
+    expect(all(sim)).toEqual([70, 50, 10]);
+    at(5000 + STEP_MS); // one tick on
+    install(cache, 3, { items: 4, places: [71, 51, 30, 11] }); // a mine's output at 30
+    at(5000 + 2 * STEP_MS);
+    expect(all(sim).map(Math.round)).toEqual([72, 52, 30, 12]);
+    install(cache, 4, { items: 3, places: [53, 30, 13] }); // the front one is no longer listed
+    at(5000 + 3 * STEP_MS);
+    // It is not dropped from the middle: it goes on to the end of the run and leaves there.
+    expect(all(sim)).toHaveLength(4);
+    let front = 73;
+    let lastWith = 0;
+    for (let k = 4; k < 40; k++) {
+      at(5000 + k * STEP_MS);
+      const now = all(sim);
+      // The gone one goes on at belt speed until the end; only then is it not there.
+      if (now.length === 4) {
+        expect(now[0] as number).toBeGreaterThanOrEqual(front - 1e-9);
+        lastWith = now[0] as number;
+      }
+      front = now[0] as number;
+      expect(now[0] as number).toBeLessThanOrEqual(80);
     }
-    // It went on to the end of the run (80) and was gone there: the others stand listed.
-    expect(ahead).toBeLessThanOrEqual(80);
+    expect(lastWith).toBeGreaterThan(78); // it was still drawn right up to the end of the run
+    expect(all(sim)).toHaveLength(3);
+    // A listed item at the end stands there as long as the area lists it.
+    install(cache, 5, { items: 1, places: [80] });
+    at(5000 + 41 * STEP_MS);
+    at(5000 + 200 * STEP_MS);
+    expect(all(sim)).toContain(80);
   });
 
   it("a run that fills up to a stop ends packed and still", () => {

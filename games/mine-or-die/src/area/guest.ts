@@ -416,6 +416,8 @@ export interface BeltRun {
   backedUp: boolean;
   /** A thin flowing run: where its items were (ticks along the run, front first) when the count last moved. */
   places: readonly number[] | null;
+  /** The list's serial: a different one is a new list, whatever it holds. -1 without a list. */
+  serial: number;
 }
 
 /** The belt runs of an installed chunk, in tile order; empty for smog or a chunk with none. */
@@ -435,7 +437,8 @@ export function beltRunsOf(cache: AreaCache, key: string): BeltRun[] {
         item: item < 0 ? null : (ITEM_IDS[item] as ItemId),
         items,
         backedUp: backed === 1,
-        places: run.length === 5 ? run[4] : null,
+        places: run.length === 6 ? run[4] : null,
+        serial: run.length === 6 ? run[5] : -1,
       };
     })
     .sort((a, b) => a.index - b.index);

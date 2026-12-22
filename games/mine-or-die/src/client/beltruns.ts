@@ -53,9 +53,10 @@ interface Run {
   /** Items on the whole run, as the area says. */
   target: number;
   backed: boolean;
-  /** The places the area listed, as it says now, and the ones last worked in. */
+  /** The places the area listed, as it says now, with their serial, and the serial last worked in. */
   incoming: readonly number[] | null;
-  listed: readonly number[] | null;
+  serial: number;
+  heard: number;
   /** Where the first drawing puts a pattern without a list, as a fraction of one spacing. */
   phase: number;
   /** The drawn items, front first: ticks along the run (the front at most `total`). */
@@ -97,9 +98,6 @@ const NO_LANES: { from: number; to: number }[] = [];
 /** The tile of a run an item at `p` ticks is drawn on: a tile owns the items up to and with its end. */
 const tileOf = (p: number, length: number): number =>
   p <= 0 ? 0 : Math.min(length - 1, Math.ceil(p / T) - 1);
-
-const sameList = (a: readonly number[] | null, b: readonly number[] | null): boolean =>
-  a === b || (a !== null && b !== null && a.length === b.length && a.every((v, i) => v === b[i]));
 
 export class BeltRuns implements BeltReader {
   private cache: AreaCache | null = null;
@@ -162,7 +160,8 @@ export class BeltRuns implements BeltReader {
           target,
           backed: r.backedUp,
           incoming: r.places,
-          listed: null,
+          serial: r.serial,
+          heard: -1,
           // Neighbours start out of step.
           phase: (((r.index * 0.618034) % 1) + 1) % 1,
           pos: new Float64Array(r.length * CAP),
@@ -178,6 +177,7 @@ export class BeltRuns implements BeltReader {
         run.target = target;
         run.backed = r.backedUp;
         run.incoming = r.places;
+        run.serial = r.serial;
       }
       // The tiles of the run: from its start, along each belt's turn.
       let x = r.index % CHUNK;
@@ -253,7 +253,7 @@ export class BeltRuns implements BeltReader {
 
   /** The first look at a run: the area's items shown at once, with nothing to come from. */
   private place(run: Run): void {
-    run.listed = run.incoming;
+    run.heard = run.backed || !run.incoming ? -1 : run.serial;
     run.n = 0;
     if (run.incoming && !run.backed) {
       for (const p of run.incoming) this.insert(run, run.n, p);
@@ -312,14 +312,17 @@ export class BeltRuns implements BeltReader {
       limit = to - BELT_GAP;
     }
     const places = run.backed ? null : run.incoming;
-    if (!sameList(places, run.listed)) {
+    const heard = places ? run.serial : -1;
+    if (heard !== run.heard) {
       if (places) this.work(run, places);
-      run.listed = places;
+      run.heard = heard;
     }
     // Out at the end: the ones the area no longer lists; with no list, the front one while the run
     // flows and while more are drawn than the area says.
     while (run.n > 0 && (pos[0] as number) >= total - END_EPS) {
-      const out = places ? run.gone[0] === 1 : !run.backed || run.n > run.target || run.gone[0] === 1;
+      const out = places
+        ? run.gone[0] === 1
+        : !run.backed || run.n > run.target || run.gone[0] === 1;
       if (!out) break;
       this.leave(run);
     }

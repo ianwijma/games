@@ -93,9 +93,11 @@ type Listed = Map<string, { sig: number; list: number[] }>;
 /** The lists last sent per run, kept with the owner's record of the chunk (`streak`). */
 const LISTED = new WeakMap<object, Listed>();
 const listedOf = (streak: object): Listed => {
-  let m = LISTED.get(streak);
-  if (!m) LISTED.set(streak, (m = new Map()));
-  return m;
+  const have = LISTED.get(streak);
+  if (have) return have;
+  const made: Listed = new Map();
+  LISTED.set(streak, made);
+  return made;
 };
 
 /**
@@ -182,6 +184,9 @@ function beltRuns(delta: ChunkDelta, streak: Record<string, number>): ChunkConte
       if (have && have.sig === sig) {
         listed = have.list;
       } else {
+        // A new list, even one that looks like the one before (a belt that cycles): the serial
+        // tells the page it is news.
+        streak[`s${key}`] = ((streak[`s${key}`] ?? 0) + 1) % 1024;
         listed = [];
         for (let c = chain.length - 1; c >= 0; c--) {
           for (const [, p] of delta.belt?.[chain[c] as number]?.q ?? []) {
@@ -195,7 +200,7 @@ function beltRuns(delta: ChunkDelta, streak: Record<string, number>): ChunkConte
       memo.delete(key);
     }
     runs[key] = listed
-      ? [chain.length, itemIndex, items, backed ? 1 : 0, listed]
+      ? [chain.length, itemIndex, items, backed ? 1 : 0, listed, streak[`s${key}`] ?? 0]
       : [chain.length, itemIndex, items, backed ? 1 : 0];
   };
   for (const index of belts.keys()) if ((feeders.get(index) ?? 0) !== 1) tally(index);
@@ -488,12 +493,12 @@ const VALID: Record<Section, (v: unknown) => boolean> = {
     v[3].length <= 64,
   rn: (v) =>
     Array.isArray(v) &&
-    (v.length === 4 || v.length === 5) &&
+    (v.length === 4 || v.length === 6) &&
     isInt(v[0], 1, TILES) &&
     isInt(v[1], -1, ITEM_IDS.length - 1) &&
     isInt(v[2], 0, TILES * TUNING.beltCap) &&
     (v[3] === 0 || v[3] === 1) &&
-    (v.length === 4 || validRunList(v[4], v[0], v[2])),
+    (v.length === 4 || (validRunList(v[4], v[0], v[2]) && isInt(v[5], 0, 1023))),
   mn: (v) =>
     Array.isArray(v) &&
     v.length === 3 &&
