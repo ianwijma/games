@@ -823,6 +823,8 @@ describe("the box lid (S6)", () => {
   });
 
   it("always opens the lid over the playable board (3000 seeds)", () => {
+    // One expect at the end: 30,000 of them took a third of the test's time.
+    const wrong: string[] = [];
     for (const id of ["board", "test"] as const) {
       const map = id === "board" ? board : testMap;
       for (let seed = 1; seed <= 3000; seed++) {
@@ -830,11 +832,12 @@ describe("the box lid (S6)", () => {
         for (const rect of rects.slice(1)) {
           const cx = (must(rect[0]) + must(rect[2])) / 2;
           const cy = (must(rect[1]) + must(rect[3])) / 2;
-          expect(isFree(map, cx, cy)).toBe(true);
+          if (!isFree(map, cx, cy)) wrong.push(`${id} map, seed ${seed}: ${cx}, ${cy}`);
         }
       }
     }
-  });
+    expect(wrong).toEqual([]);
+  }, 30_000);
 
   it("test map, seed 2312: the last opening is not on a wall", () => {
     const rects = buildLid({ map: "test" }, createRandom(2312));
