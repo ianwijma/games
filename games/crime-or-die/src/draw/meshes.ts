@@ -8,9 +8,9 @@ import {
   type Coast,
   type Ground,
   THINGS,
+  type Totals,
   thingsOnBlock,
   thingsOnLot,
-  type Totals,
   type Widths,
 } from "../map/index";
 import { polyAt } from "../map/lots";

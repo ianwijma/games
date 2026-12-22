@@ -26,10 +26,10 @@ import {
   type Shape,
 } from "./gl";
 import {
+  BUILDING_PATCH,
   blocksMesh,
   boxShape,
   bridgesMesh,
-  BUILDING_PATCH,
   buildingPatches,
   coastMesh,
   indexPatches,

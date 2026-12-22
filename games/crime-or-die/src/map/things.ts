@@ -3,8 +3,7 @@
  * works out its own from the seed when someone looks at it. That is what makes a million possible.
  */
 import { polyAt } from "./lots";
-import { hash, TAU, unit } from "./num";
-import { cos, sin } from "./num";
+import { cos, hash, sin, TAU, unit } from "./num";
 import { area } from "./poly";
 import { ZONES } from "./settings";
 import { BUILDING, BUILDING_STRIDE, type City, type Island, ROAD } from "./types";

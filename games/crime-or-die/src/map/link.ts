@@ -1,6 +1,5 @@
 /** Settings to a link and back. Every setting is written by its full name. */
-import { ALL_SETTINGS, defaults, type Settings, type Value } from "./settings";
-import { tidy } from "./settings";
+import { ALL_SETTINGS, defaults, type Settings, tidy, type Value } from "./settings";
 
 /**
  * Goes up when the same settings start to give another map. A link stores it, so the page can say
