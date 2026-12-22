@@ -424,14 +424,15 @@ A world is saved at: its first moment (a new world's round, so a reload never fi
 day end, the page going to the background, a relay drain notice, the first link loss, Leave, the
 final close and game over, and (decision 281) about every 5 minutes while playing, when something
 was played since the last one. Between them a **recovery copy** of the world goes to the device
-every 3 seconds (further apart for a huge world, at most 15 s), next to the full save and never
+every 3 seconds (further apart for a large world: see the table below), next to the full save and never
 over it; it is the whole capture, replaced by each write (a delta of the changed chunks saves
 nothing in a busy world, and replaying the inputs takes minutes on a large one: measured in
 `docs/mine-or-die/specs/2c-stream-scale.md`, "Recovery copy and autosave"). **What is lost is
 what was played since the last completed copy or full save** (a few seconds: a plain reload, a
 crashed or killed page and a dead battery alike; measured: 30 ticks, 1 s, after 30 s of play on a
-normal and on a huge world). The numbers below are those of one full save, and also what one
-copy costs (3 ms and 3.3 kB on a normal world, 189 ms and 261 kB on 25,760 belts). (i) A plain
+normal world; a huge world's copies come further apart, see the table below). The numbers below
+are those of one full save, and also what one copy costs (3 ms and 3.3 kB on a normal world, 189 ms
+and 261 kB on 25,760 belts). (i) A plain
 reload, for a game without the copy: the page hides first (the background save, which also
 pauses the run, so nothing is played after it) and the page's teardown capture follows; both
 need the capture, a gzip and an IndexedDB commit to finish before the page dies. Measured with
@@ -454,6 +455,19 @@ reads the row, and the copy on top of it when it builds on that row; the world i
 never a mix. Restoring a save a minute old
 into the room that played on is tested (`saves.minute.test.ts`): the save wins, money, quota and
 every item are those of the save, and a day end that came after it is run once more, once.
+
+**How often a copy is made, and what a reload loses (2C).** A copy that costs more should not
+stutter the game, so the next one waits 50 times as long as the last one took (capture, envelope
+and write), which keeps copies at 2% of the time; never under 3 s, at most 60 s. Measured on a
+development machine with `MEASURE_RECOVERY=1` (`games/mine-or-die/src/recovery.measure.test.ts`:
+capture + JSON + gzip in Node; the write to IndexedDB is added, 189 ms in all for the huge world,
+see above). A phone is 3 to 6 times slower: the column "On a phone" takes 4 times.
+
+| World  | Buildings | One copy (dev) | Copy interval | A reload loses at most | On a phone (4 times slower) |
+| ------ | --------- | -------------- | ------------- | ---------------------- | --------------------------- |
+| Normal | 144       | 1.5 ms         | 3 s           | about 3 s              | 3 s (6 ms a copy)           |
+| Large  | 1,520     | 5 ms           | 3 s           | about 3 s              | 3 s (20 ms a copy)          |
+| Huge   | 25,760    | 189 ms         | 9.5 s         | about 10 s             | 38 s (0.76 s a copy)        |
 
 ## Not built yet (tracked here so it is not forgotten)
 

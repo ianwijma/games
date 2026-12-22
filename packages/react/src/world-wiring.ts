@@ -69,6 +69,11 @@ export interface WorldWiringOptions {
    * document that is going away lets go of its lock at once, a live second tab never does.
    */
   lockWaitMs?: number;
+  /**
+   * How long a recovery that finds no row waits for the old tab's last write before it opens (and
+   * so fences) the world, ms (default 4000).
+   */
+  lateWriteMs?: number;
 }
 
 export type WorldSessionOptions = Pick<
@@ -98,6 +103,7 @@ export function createWorldWiring(options: WorldWiringOptions): WorldWiring {
   const { saveGame, store, worldOp } = options;
   const now = options.now ?? Date.now;
   const lockWaitMs = options.lockWaitMs ?? 600;
+  const lateWriteMs = options.lateWriteMs ?? 4000;
   const newWorldId = options.newWorldId ?? (() => crypto.randomUUID());
   let cancelled = false;
   /** The controller of the current run, cleared when the page goes. */
@@ -207,6 +213,24 @@ export function createWorldWiring(options: WorldWiringOptions): WorldWiring {
   };
 
   /**
+   * No row yet: the old tab's last write may still be on its way, and `open` fences that tab (its
+   * claim is replaced), so a write that comes later is refused and no re-read could ever find it.
+   * So the row is waited for first, before anything is opened or fenced: up to `lateWriteMs`,
+   * looking every 100 ms. A row that is there (the normal case) costs one read.
+   */
+  const awaitLateRow = async (worldId: string) => {
+    const end = Date.now() + lateWriteMs;
+    try {
+      while (!cancelled && (await store.get(saveGame.id, worldId)) === null) {
+        if (Date.now() >= end) return;
+        await new Promise<void>((resolve) => setTimeout(resolve, 100));
+      }
+    } catch {
+      // unreadable: `open` and the read after it say so
+    }
+  };
+
+  /**
    * Same-room recovery (d118): this page is the owner of a room whose world key is on file. The
    * old page's last write is waited for first: this page's own old document (its linger), or an
    * older tab or document that holds the world's lock (it lets go on its own, or after
@@ -215,6 +239,7 @@ export function createWorldWiring(options: WorldWiringOptions): WorldWiring {
   const recover = async (worldId: string): Promise<RestoreOutcome> => {
     const lingers = awaitLingering(saveGame.id, worldId);
     if (lingers) await lingers;
+    await awaitLateRow(worldId);
     let opened: Awaited<ReturnType<SaveStore["open"]>>;
     try {
       opened = await store.open(saveGame, worldId, { steal: true, waitMs: lockWaitMs });

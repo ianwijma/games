@@ -12,6 +12,7 @@ import {
   createWorldController,
   RECOVERY_EVERY_MS,
   RECOVERY_MAX_MS,
+  SAVE_PENDING_NOTICE,
   type WorldSession,
 } from "./world-controller";
 
@@ -208,12 +209,18 @@ describe("recovery copies", () => {
     expect(copies).toHaveBeenCalledTimes(2);
   });
 
-  test("a world whose copy is slow gets them further apart, at most 15 s", async () => {
+  test("a world whose copy is slow gets them further apart: copies take at most 2% of the time, 3 s to 60 s", async () => {
     const { controller, session, live, fire } = await setup();
     await controller.saveDayEnd();
-    session.captureCost = 500; // 500 ms a copy
+    session.captureCost = 20; // a copy that costs less than 3 s / 50 stays at 3 s
     await fire();
-    expect(live(false)[0]?.ms).toBe(4000);
+    expect(live(false)[0]?.ms).toBe(RECOVERY_EVERY_MS);
+    session.captureCost = 190; // a huge world on a development machine: 190 ms = 2% of 9.5 s
+    await fire();
+    expect(live(false)[0]?.ms).toBe(9500);
+    session.captureCost = 1000; // the same world on a phone
+    await fire();
+    expect(live(false)[0]?.ms).toBe(50_000);
     session.captureCost = 5000;
     await fire();
     expect(live(false)[0]?.ms).toBe(RECOVERY_MAX_MS);
@@ -222,12 +229,169 @@ describe("recovery copies", () => {
     expect(live(false)[0]?.ms).toBe(RECOVERY_EVERY_MS);
   });
 
+  test("the world resumes once the capture is taken, even when the write hangs", async () => {
+    const { controller, session, writer } = await setup({ recovery: false });
+    session.resumeCapture = vi.fn();
+    // A hanging IndexedDB: the write never answers.
+    vi.spyOn(writer, "save").mockImplementation(() => new Promise(() => {}));
+    controller.onHidden();
+    controller.onVisible();
+    await vi.waitFor(() => expect(session.resumeCapture).toHaveBeenCalledTimes(1));
+  });
+
+  test("cancelling a move begun during the background save lets the copies and autosaves go on", async () => {
+    const { controller, session, fire } = await setup();
+    await controller.saveDayEnd();
+    session.resumeCapture = vi.fn();
+    const answer = session.capture.getMockImplementation() as NonNullable<
+      ReturnType<typeof session.capture.getMockImplementation>
+    >;
+    let open!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      open = resolve;
+    });
+    // The background save's capture is slow: the move begins before it is answered.
+    session.capture.mockImplementationOnce(async (options) => {
+      await gate;
+      return answer(options);
+    });
+    controller.onHidden();
+    void controller.finalize({
+      phase: "move",
+      kind: "release",
+      canDiscard: false,
+      onProceedError: "cancel",
+      proceed: () => new Promise(() => {}),
+    });
+    controller.onVisible();
+    open();
+    // The slow capture is answered (its call is logged when it is), then everything is written.
+    await vi.waitFor(() => expect(session.calls.some((c) => c.kind === "background")).toBe(true));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    await vi.waitFor(() => expect(controller.getState().writing).toBe(false));
+    controller.cancelFinalize();
+    expect(session.resumeCapture).toHaveBeenCalled();
+    session.calls.length = 0;
+    await fire();
+    expect(session.calls.filter((c) => c.recovery)).toHaveLength(1);
+  });
+
   test("the page's end stops the copies", async () => {
     const { controller, live, session } = await setup();
     controller.dispose({ immediate: true });
     expect(live(false)).toEqual([]);
     expect(live(true)).toEqual([]);
     expect(session.calls).toEqual([]);
+  });
+});
+
+describe("a new world's first full save", () => {
+  /** A brand-new world: no row yet, its first run just started. */
+  async function fresh() {
+    const made = await setup();
+    made.controller.roomCreated(null);
+    await made.controller.runStarted({ usedSave: false, round: 1 });
+    /** The timers of the first-save loop (not the copy's 3 s, not the autosave's 5 minutes). */
+    const retries = () =>
+      made.timers.filter((t) => t.live && t.ms !== RECOVERY_EVERY_MS && t.ms !== AUTOSAVE_EVERY_MS);
+    const fireRetry = async () => {
+      const timer = retries().reverse()[0];
+      if (!timer) throw new Error("no first-save timer");
+      timer.live = false;
+      timer.fn();
+      await vi.waitFor(async () => {
+        if (retries().length === 0) expect(await row(made.store)).not.toBeNull();
+      });
+    };
+    /** The first `n` captures of a full save are lost (the worker is still booting). */
+    const lose = (n: number) => {
+      const answer = made.session.capture.getMockImplementation() as NonNullable<
+        ReturnType<typeof made.session.capture.getMockImplementation>
+      >;
+      let left = n;
+      made.session.capture.mockImplementation(async (options) => {
+        if (left > 0 && options?.recovery !== true) {
+          left--;
+          made.session.calls.push(options ?? {});
+          return null;
+        }
+        return answer(options);
+      });
+    };
+    return { ...made, retries, fireRetry, lose };
+  }
+
+  test("tried again until a row exists: no give-up, the wait doubles up to 5 s", async () => {
+    const { store, retries, fireRetry, lose, controller } = await fresh();
+    lose(12);
+    const waits: number[] = [];
+    expect(await row(store)).toBeNull();
+    for (let i = 0; i < 12; i++) {
+      waits.push(retries()[0]?.ms ?? -1);
+      await fireRetry();
+      expect(await row(store)).toBeNull();
+    }
+    expect(waits).toEqual([500, 500, 1000, 2000, 4000, 5000, 5000, 5000, 5000, 5000, 5000, 5000]);
+    // The thirteenth try gets through.
+    await fireRetry();
+    const saved = await row(store);
+    expect(saved?.kind).toBe("background");
+    expect(saved?.revision).toBe(1);
+    expect(retries()).toEqual([]);
+    expect(controller.getState().error).toBeNull();
+  });
+
+  test("the owner is told after 3 tries, with a slip that never blocks play; it goes with the row", async () => {
+    const { controller, retries, fireRetry, lose, session } = await fresh();
+    lose(3);
+    await fireRetry();
+    await fireRetry();
+    expect(controller.getState().notice).toBeNull();
+    await fireRetry();
+    expect(controller.getState().notice).toBe(SAVE_PENDING_NOTICE);
+    expect(controller.getState().error, "a slip, not the save error sheet").toBeNull();
+    expect(controller.getState().waiting).toBeNull();
+    expect(retries()).toHaveLength(1);
+    // Play was never held: no pause was asked of the run.
+    expect(session.calls.every((c) => c.pause === false)).toBe(true);
+    await fireRetry();
+    expect(controller.getState().notice).toBeNull();
+  });
+
+  test("a copy refused for lack of a full row makes a full save at once", async () => {
+    const { controller, store, retries, timers, copies } = await fresh();
+    expect(controller.getState().savedAt).toBeNull();
+    // The 3 s copy: nothing to build on.
+    const copyTimer = timers.filter((t) => t.live && t.ms === RECOVERY_EVERY_MS)[0];
+    if (!copyTimer) throw new Error("no copy timer");
+    copyTimer.live = false;
+    copyTimer.fn();
+    await vi.waitFor(() => expect(copies).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() => expect(retries()[0]?.ms).toBe(0));
+    // The refusal asked for a full save with no wait.
+    expect(retries()[0]?.ms).toBe(0);
+    const timer = retries()[0];
+    if (!timer) throw new Error("no timer");
+    timer.live = false;
+    timer.fn();
+    await vi.waitFor(async () => expect(await row(store)).not.toBeNull());
+    expect((await row(store))?.revision).toBe(1);
+  });
+
+  test("a hidden page's save counts: the loop ends with the row", async () => {
+    const { controller, store, retries, session } = await fresh();
+    session.resumeCapture = vi.fn();
+    controller.onHidden();
+    await vi.waitFor(async () => expect(await row(store)).not.toBeNull());
+    await vi.waitFor(() => expect(controller.getState().writing).toBe(false));
+    // The first-save timer finds the row and ends.
+    const timer = retries()[0];
+    if (timer) {
+      timer.live = false;
+      timer.fn();
+    }
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(retries()).toEqual([]);
   });
 });
 

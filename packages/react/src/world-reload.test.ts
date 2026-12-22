@@ -141,6 +141,8 @@ let slow: { kind: string; ms: number } | null;
 let failSaves = false;
 /** Full saves of these kinds never reach the device: the page died before the write (a reload's pagehide). */
 let dropKinds: string[] = [];
+/** The next this many full saves are lost without a trace (their capture never came). */
+let loseFull = 0;
 /** Recovery copies that were written. */
 let recoveries: SaveEnvelope[] = [];
 /** Every recovery copy fails on the device while true. */
@@ -191,6 +193,11 @@ function loggedStore(inner: SaveStore): SaveStore {
       return result;
     },
     async save(envelope, o) {
+      if (loseFull > 0) {
+        // A capture that never made it (a worker still booting): nothing is written, nothing said.
+        loseFull--;
+        return { status: "stale", revision: envelope.revision };
+      }
       if (dropKinds.includes(envelope.kind)) {
         // The page died before this write: nothing reaches the device.
         return new Promise<WriteResult>(() => {});
@@ -274,6 +281,7 @@ function makePage(): Partial<RealtimeSessionOptions> {
     },
     onController: followKey,
     lockWaitMs: 100,
+    lateWriteMs: 1000,
     lingerMs: 400,
     ...(recoveryOn && { recovery: recoveryOn }),
   });
@@ -289,6 +297,13 @@ async function step(ms = 10) {
 async function idle(n = 30) {
   for (let i = 0; i < n; i++) await step();
 }
+/** The stored envelope of a world (the test reads it to put it back later). */
+async function readEnvelope(gameId: string, worldId: string): Promise<SaveEnvelope> {
+  const read = await store.readEnvelope(gameId, worldId);
+  if (!read.ok) throw new Error(read.message);
+  return read.envelope;
+}
+
 /** Fake time and real time (IndexedDB, timers) until `pending` settles. */
 async function drive<T>(pending: Promise<T>, maxSteps = 900): Promise<T> {
   let done = false;
@@ -345,6 +360,7 @@ beforeEach(() => {
   slow = null;
   failSaves = false;
   dropKinds = [];
+  loseFull = 0;
   recoveries = [];
   failCopies = false;
   recoveryOn = null;
@@ -448,6 +464,35 @@ describe("a save that is really gone", () => {
     expect(t.sessions[1]?.getSnapshot().closed).not.toBeNull();
   });
 
+  test("the old tab is still writing when the new tab opens: its write is waited for, not fenced", async () => {
+    await newWorld();
+    await t.ticks(60);
+    const envelope = await readEnvelope(worldGame.id, "w-first");
+    await store.delete(worldGame.id, "w-first");
+    // The delete reset the claim counter: one claim is burned so the page's writer is fenced.
+    const burnt = await store.open(saveGame, "w-first", { steal: true });
+    if (!burnt.ok) throw new Error(burnt.message);
+    burnt.writer.release();
+    // The old tab: it holds the world's lock and writes its last save a moment later (real time).
+    const oldTab = await store.open(saveGame, "w-first", { steal: true });
+    if (!oldTab.ok) throw new Error(oldTab.message);
+    const late = new Promise<WriteResult>((resolve) => {
+      setTimeout(() => {
+        oldTab.writer
+          .save({ ...envelope, revision: oldTab.writer.nextRevision() })
+          .then(resolve, () => resolve({ status: "failed", revision: 0 }));
+      }, 450);
+    });
+    // The new tab opens now, in the real order: the old one has not written yet.
+    await reload();
+    await until(() => t.hostGame() !== null || owner().saveLost() !== null, 50);
+    expect((await late).status, "the old tab's write was not fenced").toBe("written");
+    expect(owner().saveLost()).toBeNull();
+    expect(t.hostGame(), "the world was built from the late row").not.toBeNull();
+    expect(t.hub.snapshot().rooms).toHaveLength(1);
+    oldTab.writer.release();
+  });
+
   test("a row that lands during the reads is found: the room never closed and the world is the saved one", async () => {
     await newWorld();
     await t.ticks(60);
@@ -510,7 +555,7 @@ describe("the owner's page hides and shows again", () => {
     expect(controller().getState().error).toBeNull();
   });
 
-  test("hide and show twice quickly: one resume, the world goes on", async () => {
+  test("hide and show twice quickly: one resume per pause (the pause ends once the capture is taken), the world goes on", async () => {
     await newWorld();
     await idle(20);
     const resume = resumes();
@@ -522,7 +567,7 @@ describe("the owner's page hides and shows again", () => {
     const after = ticks();
     await idle(50);
     expect(ticks()).toBeGreaterThan(after);
-    expect(resume).toHaveBeenCalledTimes(1);
+    expect(resume).toHaveBeenCalledTimes(2);
   });
 
   test("hide and show during a day end: the world goes on", async () => {
@@ -648,6 +693,30 @@ describe("a plain reload loses a few seconds at most (2C, decision 281)", () => 
     await reloadThatDies();
     // The full save, or a copy made after it: never a copy from before it.
     expect(host().game.ticks).toBeGreaterThanOrEqual(fullTicks);
+  });
+
+  test("the first full saves are lost and the page hides right after Start: a row still comes, and a reload finds the world", async () => {
+    recoveryOn = { everyMs: 40, autosaveMs: 100_000_000 };
+    loseFull = 2; // the save of the first moment and the hide's save never reach the device
+    await newWorld();
+    controller().onHidden();
+    await t.setVisible(0, false);
+    await idle(5);
+    expect(await store.get(worldGame.id, "w-first"), "no row yet").toBeNull();
+    await t.setVisible(0, true);
+    controller().onVisible();
+    // Tried again, with a wait that grows, until a row exists.
+    await vi.waitFor(async () => expect(await store.get(worldGame.id, "w-first")).not.toBeNull(), {
+      timeout: 8000,
+      interval: 50,
+    });
+    await idle(10);
+    await t.ticks(30);
+    await reloadThatDies();
+    expect(view()?.loadFailed).toBeUndefined();
+    expect(owner().saveLost()).toBeNull();
+    expect(t.hub.snapshot().rooms).toHaveLength(1);
+    expect(controller().boundWorldId).toBe("w-first");
   });
 
   test("a copy that cannot be written costs nothing: the reload loads the full save", async () => {

@@ -202,6 +202,14 @@ export interface SaveStore {
     gameId: string,
     worldId: string,
   ): Promise<{ ok: true; envelope: SaveEnvelope } | StoreFailure>;
+  /**
+   * `readEnvelope`, with the recovery copy on top when it builds on exactly the stored full save
+   * (merged the way `load` does). For export: after a crash the file holds the newest state.
+   */
+  readNewest(
+    gameId: string,
+    worldId: string,
+  ): Promise<{ ok: true; envelope: SaveEnvelope } | StoreFailure>;
   /** Reads, unpacks and validates a world with `loadSave`. Every load goes through here. */
   load<State>(
     game: SaveGame<State>,
@@ -1178,6 +1186,13 @@ export function createSaveStore(options: SaveStoreOptions = {}): SaveStore {
 
     get: getRow,
     readEnvelope,
+
+    async readNewest(gameId, worldId) {
+      const read = await readEnvelope(gameId, worldId);
+      if (!read.ok || read.envelope.ended) return read;
+      const copy = await readRecovery(gameId, worldId, read.envelope.revision);
+      return copy ? { ok: true, envelope: copy } : read;
+    },
 
     async load(game, worldId, loadOptions) {
       const read = await readEnvelope(game.id, worldId);
