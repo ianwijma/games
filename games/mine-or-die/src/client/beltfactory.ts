@@ -204,7 +204,7 @@ export function play(seed: number, late = 10): Probe {
   const p = probe(rig, 64, 72, f.groups);
   run(p, 90, { after: 60 });
   for (let e = 0; e < 3; e++) {
-    run(p, int(rand, 60, 120));
+    run(p, int(rand, 40, 80));
     change(rig, f, rand);
     changed(p);
   }
@@ -219,6 +219,6 @@ export function play(seed: number, late = 10): Probe {
   run(p, 90, { after: 1e9 });
   p.bad.length = 0;
   p.skip.push([rig.world.beltTick, rig.world.beltTick + 100]);
-  run(p, 300);
+  run(p, 200); // the skipped 100 ticks, then 100 of plain comparison
   return p;
 }

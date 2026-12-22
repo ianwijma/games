@@ -156,17 +156,23 @@ describe("the guest's cache", () => {
   });
 
   it("drops the farthest chunk past 200, tells the owner, and gets an evicted chunk back in full", () => {
-    const rig = rigOf(1, 1024);
+    const rig = rigOf(1, 512);
     const l = link(rig, 0);
     const p = rig.head.players[l.id];
     expect(p).toBeDefined();
     const first = centreOf(rig, 0);
     const visited: { cx: number; cy: number }[] = [];
-    // Nine jumps of 5 chunks: 9 x 25 = 225 chunks, none shared.
-    for (let i = 0; i < 9; i++) {
+    // Nine jumps of 5 chunks: 9 x 25 = 225 chunks, none shared. The first spot is far from the
+    // other eight (a 3 x 3 grid around the last), so it is the one the full cache drops.
+    const spots: [number, number][] = [[8, 8]];
+    for (const dy of [-5, 0, 5]) {
+      for (const dx of [-5, 0, 5]) if (dx !== 0 || dy !== 0) spots.push([22 + dx, 22 + dy]);
+    }
+    spots.push([22, 22]);
+    for (const [sx, sy] of spots) {
       if (p) {
-        p.x = (8 + i * 5 + 0.5) * 16;
-        p.y = 8.5 * 16;
+        p.x = (sx + 0.5) * 16;
+        p.y = (sy + 0.5) * 16;
       }
       visited.push(centreOf(rig, 0));
       l.step();
@@ -178,7 +184,10 @@ describe("the guest's cache", () => {
     expect(chunkInstalled(l.cache, here)).toBe(true);
     // The owner heard of the drop: back at the first spot, the chunk comes in full.
     expect(first.cx).not.toBe(visited[8]?.cx);
-    if (p) p.x = (8 + 0.5) * 16;
+    if (p) {
+      p.x = (8 + 0.5) * 16;
+      p.y = (8 + 0.5) * 16;
+    }
     const back = l.step();
     const homePieces = back.filter((d) => (d as { key?: string }).key === home) as unknown as {
       from?: number;

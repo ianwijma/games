@@ -6,8 +6,8 @@
  */
 import { describe, expect, it } from "vitest";
 import { createRig } from "../testing";
-import { ANCHOR, packItem } from "./beltnet";
-import { applyBeltPiece, newBeltStore, takeAsks } from "./beltstore";
+import { ANCHOR, chunkKeyOf, FORGET, packItem, runId } from "./beltnet";
+import { advanceStore, applyBeltPiece, newBeltStore, takeAsks } from "./beltstore";
 import { areaAck } from "./host";
 import { link } from "./link";
 
@@ -57,6 +57,51 @@ describe("the chunks a page asks to be told again", () => {
     expect(third).toHaveLength(20);
     expect(takeAsks(store)).toBeUndefined();
     expect([...(first ?? []), ...(second ?? []), ...(third ?? [])]).toEqual(all);
+  });
+});
+
+describe("a page that was hidden for over a minute", () => {
+  const piece = (t: number, key: string, news: number[]): Record<string, unknown> => ({
+    k: "bl",
+    t,
+    c: [[key, news]],
+  });
+  const line = [ANCHOR, 5, 4, -1, 0, packItem(10, 0)];
+
+  it("asks again for a chunk with no belts that got a line meanwhile", () => {
+    const store = newBeltStore();
+    advanceStore(store, 100);
+    // The news of the new line waits in the inbox (its tick is not reached) when the page wakes.
+    expect(applyBeltPiece(store, piece(5000, "3,4", line))).toBe(true);
+    advanceStore(store, 100 + 2000);
+    expect(store.inbox).toHaveLength(0);
+    expect(takeAsks(store)).toContain("3,4");
+  });
+
+  it("shows the new line once the owner answers, and drops a line removed meanwhile", () => {
+    const store = newBeltStore();
+    advanceStore(store, 100);
+    store.net.runs.set(runId(7, 7, 0), {
+      id: runId(7, 7, 0),
+      length: 1,
+      total: 16,
+      items: [],
+      blocked: false,
+      to: -1,
+    });
+    expect(applyBeltPiece(store, piece(5000, "3,4", line))).toBe(true);
+    advanceStore(store, 100 + 2000);
+    const asks = takeAsks(store) ?? [];
+    expect(asks).toContain("3,4");
+    expect(asks).toContain("7,7");
+    // The owner's answer: the new chunk's line, and nothing for the chunk whose line is gone.
+    expect(applyBeltPiece(store, piece(2100, "3,4", [FORGET]))).toBe(true);
+    expect(applyBeltPiece(store, piece(2100, "3,4", line))).toBe(true);
+    expect(applyBeltPiece(store, piece(2100, "7,7", [FORGET]))).toBe(true);
+    advanceStore(store, 2100);
+    const ids = [...store.net.runs.keys()].map(chunkKeyOf);
+    expect(ids).toContain("3,4");
+    expect(ids).not.toContain("7,7");
   });
 });
 

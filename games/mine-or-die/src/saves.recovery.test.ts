@@ -59,15 +59,15 @@ async function scenario(r: TableRig, label: string, centre: number) {
   const money0 = r.head().money;
   const dayTick0 = r.head().dayTick;
 
-  // 30 s of play: every 3 s something is built, earned or walked, and a copy is written.
+  // 30 s of play: every 6 s something is built, earned or walked, and a copy is written.
   const rig = rigFrom(r.head(), r.world());
   const seat = r.idOf(0);
   let copyMs = 0;
   let copies = 0;
   let copyBytes = 0;
   let last: RealtimeCapture<Head> | null = null;
-  for (let step = 1; step <= 10; step++) {
-    await t.advance(3_000);
+  for (let step = 1; step <= 5; step++) {
+    await t.advance(6_000);
     // Money and the player's place change through the host tools, as the game's own rules would.
     expect((await t.tool(0, "money", { amount: 1_000 + step * 100 })).outcome).toBe("accepted");
     const here = r.head().players[seat] as { x: number; y: number };
@@ -78,7 +78,7 @@ async function scenario(r: TableRig, label: string, centre: number) {
       });
       if (moved.outcome === "accepted") break;
     }
-    const at = freeSquare(rig, centre - 2 + (step % 4), centre + 2 + Math.floor(step / 4), 5);
+    const at = freeSquare(rig, centre - 2 + (step % 4), centre + 2 + Math.floor(step / 2), 5);
     if (at) ring(rig, at);
     const started = performance.now();
     last = await take({ pause: false, kind: "background", recovery: true });

@@ -276,6 +276,8 @@ export function advanceStore(
   if (net.tick < 0) net.tick = target;
   if (target - net.tick > MAX_CATCH) {
     for (const id of net.runs.keys()) store.stale.add(chunkKeyOf(id));
+    // The news dropped below may be of a chunk the net has no run in (a line built meanwhile).
+    for (const n of store.inbox) store.stale.add(n.key);
     net.runs.clear();
     net.order = null;
     net.gen += 1;
