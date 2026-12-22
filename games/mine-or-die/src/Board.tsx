@@ -1778,7 +1778,7 @@ export function Board(props: BoardProps) {
           onClose={closeOptions}
         />
       )}
-      <div ref={dockRef} className="mod-dock">
+      <div ref={dockRef} className="mod-dock" inert={!dayOn}>
         <Note text={note} />
         {buildShown && buildUi.kind && (
           <BuildBar
@@ -1829,7 +1829,7 @@ export function Board(props: BoardProps) {
           />
         )}
       </div>
-      <Hotbar inv={mine?.inv ?? []} ui={ui} onTap={tapSlot} onDrag={drag.start} />
+      <Hotbar inv={mine?.inv ?? []} ui={ui} onTap={tapSlot} onDrag={drag.start} inert={!dayOn} />
       {drag.ghost}
       {tip && mine && (tip.index < HOTBAR || bagShown) && (
         <SlotTip

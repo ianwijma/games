@@ -2717,6 +2717,15 @@ describe("Board: a day that is over, and the end of the round (1B)", () => {
     expect(m.setControls).not.toHaveBeenCalled();
   });
 
+  it("the hotbar and the dock under the day-end screen take no focus (inert), and are live again by day", () => {
+    const m = mount(1);
+    expect(host.querySelector(".mod-hotbar")?.hasAttribute("inert")).toBe(false);
+    expect(host.querySelector(".mod-dock")?.hasAttribute("inert")).toBe(false);
+    endDay(m);
+    expect(host.querySelector(".mod-hotbar")?.hasAttribute("inert")).toBe(true);
+    expect(host.querySelector(".mod-dock")?.hasAttribute("inert")).toBe(true);
+  });
+
   it("a page that loads into the shift lands on the report, not the splash (one look per day end)", () => {
     const rig = createRig(1);
     rig.state.phase = "shift";

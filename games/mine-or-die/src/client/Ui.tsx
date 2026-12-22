@@ -273,14 +273,17 @@ export function Hotbar({
   ui,
   onTap,
   onDrag,
+  inert,
 }: {
   inv: readonly Slot[];
   ui: UiState;
   onTap(i: number): void;
   onDrag?: DragStart;
+  /** Under the day-end screen: no focus, no taps. */
+  inert?: boolean;
 }) {
   return (
-    <div className="mod-hotbar" role="toolbar" aria-label="Hotbar" data-control>
+    <div className="mod-hotbar" role="toolbar" aria-label="Hotbar" data-control inert={inert}>
       {Array.from({ length: HOTBAR }, (_, i) => (
         <SlotButton
           // biome-ignore lint/suspicious/noArrayIndexKey: a slot is its place; nothing reorders
