@@ -2,6 +2,13 @@
 import { useEffect, useState } from "react";
 import { cleanCodeInput, parseCode } from "./code";
 import { Button, cardClass, inputClass } from "./ui";
+import {
+  ContinueList,
+  NewWorldSlip,
+  WorldButtons,
+  type WorldsApi,
+  type WorldView,
+} from "./WorldEntry";
 
 const NAME_KEY = "games:name";
 const readName = () => {
@@ -40,28 +47,40 @@ export interface EntryProps {
   onCreate(name: string): void;
   onJoin(name: string, code: string): void;
   onLocal(name: string): void;
+  /**
+   * A game with saves (2B d122): "New world", "Continue" and "Import file" take the place of
+   * "Create game". Absent for every other game, whose entry is unchanged.
+   */
+  worlds?: WorldsApi | undefined;
+  /** A world is being opened for the new version (the move): a short status instead of the form. */
+  opening?: boolean;
 }
 
 export function Entry(props: EntryProps) {
   const [name, setName] = useState("");
   const [code, setCode] = useState(cleanCodeInput(props.prefillCode));
   const [touched, setTouched] = useState(false);
+  const [worldView, setWorldView] = useState<WorldView>(
+    props.worlds?.stillOld ? "continue" : "home",
+  );
+  const [skipInvite, setSkipInvite] = useState(false);
 
   useEffect(() => setName(readName()), []);
   useEffect(() => setCode(cleanCodeInput(props.prefillCode)), [props.prefillCode]);
 
   const trimmed = name.trim();
   const parsed = parseCode(code);
-  const go = (fn: () => void) => {
+  const go = (fn: (name: string) => void) => {
     setTouched(true);
     if (trimmed === "") return;
     saveName(trimmed);
-    fn();
+    fn(trimmed);
   };
 
   const noRoom = props.error !== null && /no such room|room not found/i.test(props.error);
   const topError = props.error !== null && !noRoom ? props.error : null;
-  const invited = props.online && props.error === null && parseCode(props.prefillCode) !== null;
+  const invited =
+    props.online && !skipInvite && props.error === null && parseCode(props.prefillCode) !== null;
 
   const nameField = (
     <div>
@@ -93,6 +112,38 @@ export function Entry(props: EntryProps) {
     );
   }
 
+  if (props.opening) {
+    return (
+      <div className={`${cardClass} narrow flex flex-col gap-4`}>
+        <h1 className="text-2xl">{props.title}</h1>
+        <p role="status" className="muted">
+          Opening your world…
+        </p>
+      </div>
+    );
+  }
+
+  if (props.worlds && props.online && worldView !== "home") {
+    const back = () => setWorldView("home");
+    return worldView === "new" ? (
+      <NewWorldSlip
+        ownerName={trimmed}
+        nameField={nameField}
+        go={go}
+        api={props.worlds}
+        onBack={back}
+      />
+    ) : (
+      <ContinueList
+        api={props.worlds}
+        nameField={nameField}
+        go={go}
+        onBack={back}
+        reload={props.onReload}
+      />
+    );
+  }
+
   if (invited) {
     return (
       <div className="flex flex-col gap-3">
@@ -117,9 +168,23 @@ export function Entry(props: EntryProps) {
             Join game
           </Button>
           <hr />
-          <Button className="w-full" onClick={() => go(() => props.onCreate(trimmed))}>
-            Create a new game instead
-          </Button>
+          {props.worlds ? (
+            <Button
+              className="w-full"
+              onClick={() =>
+                go(() => {
+                  setSkipInvite(true);
+                  setWorldView("new");
+                })
+              }
+            >
+              Start a new world instead
+            </Button>
+          ) : (
+            <Button className="w-full" onClick={() => go(() => props.onCreate(trimmed))}>
+              Create a new game instead
+            </Button>
+          )}
         </form>
       </div>
     );
@@ -141,13 +206,22 @@ export function Entry(props: EntryProps) {
         {nameField}
         {props.online && (
           <>
-            <Button
-              variant="primary"
-              className="w-full"
-              onClick={() => go(() => props.onCreate(trimmed))}
-            >
-              Create game
-            </Button>
+            {props.worlds ? (
+              <WorldButtons
+                api={props.worlds}
+                go={go}
+                onNew={() => setWorldView("new")}
+                onContinue={() => setWorldView("continue")}
+              />
+            ) : (
+              <Button
+                variant="primary"
+                className="w-full"
+                onClick={() => go(() => props.onCreate(trimmed))}
+              >
+                Create game
+              </Button>
+            )}
             <hr />
             <form
               className="flex flex-col gap-2"

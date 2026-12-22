@@ -1390,6 +1390,90 @@ describe("2A design repro", () => {
   // 1c is covered: snapshot.test.ts, "drops rooms that expired during downtime and counts them".
 });
 
+describe("2B design repro", () => {
+  it("resume carries no game or version and replaces the old socket before any check", () => {
+    // R3-M7: the relay cannot refuse a resume by version, so a page of another build takes the
+    // seat from the matching page before it can reject the welcome.
+    const { hub } = setup();
+    const owner = create(hub, { gameVersion: 5 }, "owner");
+    const guest = client(hub);
+    guest.send({ t: "join", ...base, gameVersion: 5, code: owner.code, name: "g" });
+    learn(guest);
+    expect(guest.conn.of("welcome")[0]?.room.gameVersion).toBe(5);
+    const wrong = client(hub);
+    wrong.send({ t: "join", ...base, gameVersion: 4, code: owner.code, name: "x" });
+    expect(err(wrong)).toBe("game-mismatch"); // a join is checked against the room's version
+
+    // An untagged resume (an older page) cannot be checked; the old socket goes at once.
+    // (A tagged resume of another version is refused: see "tagged resume" below.)
+    const resumed = client(hub);
+    resumed.send({
+      t: "resume",
+      v: PROTOCOL_VERSION,
+      code: owner.code,
+      token: owner.token,
+    });
+    expect(owner.conn.of("bye")).toEqual([{ t: "bye", reason: "replaced" }]);
+    expect(owner.conn.closed).toBe(true);
+    expect(err(resumed)).toBeUndefined();
+    const welcome = resumed.conn.of("welcome")[0];
+    expect(welcome).toMatchObject({ you: owner.id, token: owner.token });
+    expect(welcome?.room.gameVersion).toBe(5); // the room's own; nothing was compared
+  });
+
+  describe("tagged resume", () => {
+    const tagged = (hub: Hub, owner: Client, extra: Record<string, unknown>) => {
+      const r = client(hub);
+      r.send({ t: "resume", v: PROTOCOL_VERSION, code: owner.code, token: owner.token, ...extra });
+      return r;
+    };
+
+    it("another version: game-mismatch, the owner's socket and the room stay untouched", () => {
+      const { hub } = setup();
+      const owner = create(hub, { gameVersion: 5 }, "owner");
+      owner.conn.clear();
+      const r = tagged(hub, owner, { game: "ono", gameVersion: 4 });
+      expect(err(r)).toBe("game-mismatch");
+      expect(owner.conn.of("bye")).toEqual([]);
+      expect(owner.conn.closed).toBe(false);
+      expect(owner.conn.sent).toEqual([]); // no peer event, no new epoch
+      expect(r.conn.of("welcome")).toEqual([]);
+    });
+
+    it("another game: game-mismatch", () => {
+      const { hub } = setup();
+      const owner = create(hub, { gameVersion: 5 }, "owner");
+      const r = tagged(hub, owner, { game: "other", gameVersion: 5 });
+      expect(err(r)).toBe("game-mismatch");
+      expect(owner.conn.closed).toBe(false);
+    });
+
+    it("the matching tag resumes as before", () => {
+      const { hub } = setup();
+      const owner = create(hub, { gameVersion: 5 }, "owner");
+      const r = tagged(hub, owner, { game: "ono", gameVersion: 5 });
+      expect(err(r)).toBeUndefined();
+      expect(owner.conn.of("bye")).toEqual([{ t: "bye", reason: "replaced" }]);
+      expect(r.conn.of("welcome")[0]).toMatchObject({ you: owner.id, token: owner.token });
+    });
+
+    it("the mismatch comes before the token check, so it never reveals a seat", () => {
+      const { hub } = setup();
+      const owner = create(hub, { gameVersion: 5 }, "owner");
+      const r = client(hub);
+      r.send({
+        t: "resume",
+        v: PROTOCOL_VERSION,
+        code: owner.code,
+        token: "nope",
+        game: "ono",
+        gameVersion: 4,
+      });
+      expect(err(r)).toBe("game-mismatch");
+    });
+  });
+});
+
 describe("2A fixed owner", () => {
   const WAIT = 60_000;
   const MIN = 60_000;

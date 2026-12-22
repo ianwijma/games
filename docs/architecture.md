@@ -208,7 +208,7 @@ deadline.
     `room-not-found` or `bad-token` then ends on the "New version" screen, not
     on "Reconnecting" or "Disconnected" (`pastDrain` in `packages/net`).
   - **Reload** forgets the remembered room and reloads the page. The room mark
-    `games:active:<gameId>` is not touched: this tab's mark went when its room
+    `games:active:<gameId>:<CODE>` is not touched: this tab's mark went when its room
     closed, and another tab may have a live room of its own. In a browser with
     no other room the next load moves to the newest site. A first
     resume that the relay refuses for good (`bad-token`, `room-not-found`)
@@ -220,7 +220,7 @@ deadline.
   `X` is built with the relay address `.../X/ws`, so it only ever talks to the
   relay of its own version. A reload inside a game must therefore stay on site
   `X`. A service worker does that: while the browser has a room (a fresh
-  `games:active:<gameId>` key, written by the shell about once a minute), it
+  `games:active:<gameId>:<CODE>` key, written by the shell about once a minute), it
   serves the site from its cache of `X`, until 75 minutes after this browser
   first saw the newer version. Everyone else gets the newest site on load. See [deployment.md](deployment.md), "Site
   configuration". Without that pin, a reload would land on the new site, whose
@@ -298,6 +298,39 @@ shows it as it arrives.
 
 Local play and tests run the same loop in-process on a fake clock
 (`createRealtimeTable` in `@games/realtime/testing`).
+
+### Saves beyond the room (opt-in `saves`)
+
+A game with `saves` keeps its world on the owner's device. The relay holds none of it
+([mine-or-die/save-and-resume.md](mine-or-die/save-and-resume.md)). Pieces, all backward
+compatible (`PROTOCOL_VERSION` stays 2, `SNAPSHOT_FORMAT` 1):
+
+- **Room metadata.** The session state has an optional `roomMeta` (at most 1 KB). Only the host
+  sets it, with `session.setRoomMeta`; it is in the checkpoint and in every view. Mine or Die
+  publishes `{ saveBytes }`. Never set, the key is absent and other games change nothing.
+- **Capture and store.** The runtime copies the round inside one tick (`handle.capture`), with the
+  next revision of its writer. The save store (`@games/react`) compresses and writes it to
+  IndexedDB: one `saves` row per world, one `claims` row with the writer generation. A page that
+  does not hold the newest generation is fenced: it writes nothing and says so. An `ended` row
+  never changes.
+- **Tagged resume.** `resume` may carry `game` and `gameVersion`. A different value fails with
+  `game-mismatch` before the relay touches the seat. An old client sends none and is not checked.
+- **`closeInfo`.** The client sets `closeInfo` (reason, `why`, message) before it reports status
+  `closed`, so a status listener can tell an update from a lost link. The shell uses it to class
+  the teardown capture (`release` or `linkLost`).
+- **Holding and the fence.** On the owner's page, `LiveDriver.holding()` true means the session
+  commits the unchanged checkpoint and starts no run. Same-room recovery holds the room while it
+  loads the save, then installs the restored round and runs only after the relay accepted it.
+  Leave and the move hold the same way (the fence) while the write runs, with a 2 s heartbeat so
+  the watchdog does not remove the owner.
+- **Room marks per room.** `games:active:<gameId>:<CODE>` per room, so one tab closing never
+  erases another tab's mark. The owner's page also writes `games:world:<gameId>:<CODE>` (the world
+  id) so a reload finds its save.
+- **The move.** "Continue in new version" waits for the save, closes the old room, writes the
+  world id to `sessionStorage` (`games:move:<gameId>`), removes the site pin and takes the newest
+  site through the updater's activation path (`moveSite`, `movePlan` in `apps/web/src/updater.ts`).
+  The new page opens a room from that world. Another tab's live room mark keeps the pin: the move
+  stays on this version.
 
 ## Writing a game
 

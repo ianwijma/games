@@ -27,6 +27,7 @@ import type {
   BotState,
   Building,
   BuildingKind,
+  Character,
   ChunkDelta,
   MineState,
   PlayerState,
@@ -99,6 +100,26 @@ const widePlayer = (side: number): PlayerState => {
     free: true,
   } as PlayerState;
 };
+
+/** The widest id of a character: "c" and ten digits, distinct by number. */
+const wideCharId = (i: number): string => `c${String(i).padStart(10, "0")}`;
+/** A device id at its widest: 36 characters that never need an escape. */
+const WIDE_DEVICE = "0123456789abcdef0123456789abcdef0123";
+
+/** A character at its widest (2B): a full inventory, a 24-char position, a wide name and device. */
+function wideCharacter(id: string): Character {
+  return {
+    id,
+    name: WIDE_NAME,
+    inv: Array.from({ length: TUNING.inventorySlots }, () => ({
+      item: LONGEST_ITEM,
+      n: TUNING.stackSize,
+    })) as Character["inv"],
+    x: WIDE_FLOAT,
+    y: WIDE_FLOAT,
+    lastDevice: WIDE_DEVICE,
+  };
+}
 
 /** A bot at its widest: pose, controls, a full inventory, a job and its memory. */
 const wideBot = (side: number): BotState => {
@@ -227,15 +248,30 @@ export function widest(
   seats: readonly PlayerId[],
   extra: readonly Add[] = [],
   extraBots = 0,
+  extraChars = 0,
 ): RoundState<State> {
   const players: State["players"] = {};
+  const plays: State["plays"] = {};
   const names: State["names"] = {};
   const acts: RoundState<State>["acts"] = {};
-  // A departed player's record stays in State (2A), so it stays in the bound at its widest.
-  const records = [...new Set([...seats, ...Object.keys(game.players)])];
-  for (const id of records) {
+  // Whoever plays has a record at its widest. A departed player's character is in `characters`
+  // (2B), but their name and samples stay (2A), so those ids stay in the bound too.
+  const played = [...new Set([...seats, ...Object.keys(game.players)])];
+  const records = [...new Set([...played, ...Object.keys(game.names)])];
+  for (const id of played) {
     players[id] = widePlayer(game.settings.side);
-    names[id] = WIDE_NAME;
+    plays[id] = { c: wideCharId(0), name: WIDE_NAME, device: WIDE_DEVICE, fresh: true };
+  }
+  for (const id of records) names[id] = WIDE_NAME;
+  // Every unassigned character at a full record; `extraChars` is the change a step would make
+  // (a new character that is put down: +1, one taken out: -1).
+  const characters: State["characters"] = {};
+  const count = Math.max(0, Object.keys(game.characters).length + extraChars);
+  for (let i = 0; i < count; i++) characters[wideCharId(i)] = wideCharacter(wideCharId(i));
+  // The owner's picks are reserved from the start: `picksMax` of them at their widest.
+  const picks: State["picks"] = {};
+  for (let i = 0; i < TUNING.picksMax; i++) {
+    picks[`p${String(i).padStart(10, "0")}`] = { c: wideCharId(i), device: WIDE_DEVICE };
   }
   for (const id of seats) acts[id] = { n: MONEY_MAX, ok: false, error: LONGEST_MESSAGE };
   const wide: State = {
@@ -260,6 +296,11 @@ export function widest(
     nextId: MONEY_MAX,
     votes: seats.map(() => WIDE_ID),
     voters: MONEY_MAX,
+    characters,
+    plays,
+    picks,
+    nextChar: MONEY_MAX,
+    waiting: true,
     rate: TUNING.cheatRateMax,
   };
   const bots = wideBots(game, extraBots);
@@ -301,8 +342,9 @@ export function bound(
   seats: readonly PlayerId[],
   extra: readonly Add[] = [],
   extraBots = 0,
+  extraChars = 0,
 ): number {
-  return utf8Length(JSON.stringify(widest(game, seats, extra, extraBots)));
+  return utf8Length(JSON.stringify(widest(game, seats, extra, extraBots, extraChars)));
 }
 
 /** `worldLimitBytes`; a test may lower it for one round (the worked example sets B + 175). */
@@ -334,6 +376,7 @@ export function worldFull(
   game: State,
   seats: readonly PlayerId[],
   change: readonly Add[],
+  extraChars = 0,
 ): boolean {
-  return bound(game, seats, change) > limitBytes;
+  return bound(game, seats, change, 0, extraChars) > limitBytes;
 }

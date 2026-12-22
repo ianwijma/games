@@ -15,12 +15,15 @@ const SLOP = 6;
 export function UpdateNoticeView({
   minutes,
   onDismiss,
+  onMove,
   lift = 0,
   dragging = false,
   ...handlers
 }: {
   minutes: number;
   onDismiss(): void;
+  /** The owner of a world (2B): the offer to move it to the new version. */
+  onMove?: (() => void) | undefined;
   lift?: number;
   dragging?: boolean;
   onPointerDown?(e: PointerEvent<HTMLElement>): void;
@@ -40,6 +43,11 @@ export function UpdateNoticeView({
         <strong className="block">{noticeTitle()}</strong>
         <span>{noticeText(minutes)}</span>
       </div>
+      {onMove && (
+        <button type="button" className="btn small primary" onClick={onMove}>
+          Continue in new version
+        </button>
+      )}
       <button type="button" className="btn small" onClick={onDismiss}>
         Dismiss
       </button>
@@ -54,9 +62,12 @@ export function UpdateNoticeView({
 export function UpdateNotice({
   drainAt,
   serverNow,
+  onMove,
 }: {
   drainAt: number | null;
   serverNow(): number;
+  /** The owner of a world: the notice offers "Continue in new version". */
+  onMove?: (() => void) | undefined;
 }) {
   const [notice, setNotice] = useState<Notice | null>(null);
   const controller = useRef<ReturnType<typeof createNoticeController> | null>(null);
@@ -118,6 +129,7 @@ export function UpdateNotice({
     <UpdateNoticeView
       key={notice.id}
       minutes={notice.minutes}
+      onMove={onMove}
       lift={lift}
       dragging={dragging}
       onDismiss={() => controller.current?.dismiss()}

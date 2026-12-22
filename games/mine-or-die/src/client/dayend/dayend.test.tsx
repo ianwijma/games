@@ -17,6 +17,23 @@ declare global {
 }
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
+// The shell's world api (2B) as the owner's page gets it; null is a guest or a game without saves.
+// `ExportBackupButton` is stood in with its contract (the api's `ios`); the real one is tested in
+// `packages/react` (world-sheets.test.tsx).
+const world = vi.hoisted(() => ({
+  api: null as null | { ios: boolean; saveDayEnd: (o?: { ended?: boolean }) => Promise<void> },
+}));
+vi.mock("@games/react", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@games/react")>()),
+  useWorldSave: () => world.api,
+  ExportBackupButton: ({ className }: { className?: string }) =>
+    world.api?.ios ? (
+      <button type="button" className={className}>
+        Export backup
+      </button>
+    ) : null,
+}));
+
 const mounted: { host: HTMLDivElement; root: Root }[] = [];
 
 function mount(
@@ -71,6 +88,7 @@ const q = <T extends Element>(host: Element, sel: string): T => {
 };
 
 beforeEach(() => {
+  world.api = null;
   vi.useFakeTimers();
   sessionStorage.clear();
 });
@@ -276,5 +294,89 @@ describe("the report", () => {
     click(waiting);
     expect(guestAct).not.toHaveBeenCalled();
     expect(guest.host.textContent).not.toContain("Continue");
+  });
+});
+
+describe("the world save (2B, d46, d120)", () => {
+  const api = (ios = false) => ({ ios, saveDayEnd: vi.fn(async () => {}) });
+  const skipToReport = (host: HTMLElement) => click(q(host, ".mod-de"));
+  const exportButton = (host: HTMLElement) =>
+    [...host.querySelectorAll("button")].find((b) => b.textContent === "Export backup");
+
+  it("saves once as the sequence starts, not again as it runs or re-renders", () => {
+    const mine = api();
+    world.api = mine;
+    const { host, root } = mount(makeGame({ day: 4 }), { isOwner: true });
+    expect(mine.saveDayEnd).toHaveBeenCalledTimes(1);
+    expect(mine.saveDayEnd).toHaveBeenCalledWith({ ended: false });
+    wait(SPLASH_MS, GRAPH_MS, GRAPH_MS, GRAPH_MS);
+    expect(stepOf(host)).toBe("report");
+    // A new api object (the shell's state changed) for the same day end saves nothing more.
+    const again = api();
+    world.api = again;
+    act(() =>
+      root.render(
+        <DayEnd game={makeGame({ day: 4 })} me="p0" colours={colourOf} isOwner act={() => {}} />,
+      ),
+    );
+    expect(again.saveDayEnd).not.toHaveBeenCalled();
+    expect(mine.saveDayEnd).toHaveBeenCalledTimes(1);
+  });
+
+  it("a day end in phase over is the final one: ended true", () => {
+    const mine = api();
+    world.api = mine;
+    mount(makeGame({ day: 6, phase: "over" }), { isOwner: true });
+    expect(mine.saveDayEnd).toHaveBeenCalledTimes(1);
+    expect(mine.saveDayEnd).toHaveBeenCalledWith({ ended: true });
+  });
+
+  it("the next day's end saves again", () => {
+    const mine = api();
+    world.api = mine;
+    const { root } = mount(makeGame({ day: 4 }), { isOwner: true });
+    act(() =>
+      root.render(
+        <DayEnd game={makeGame({ day: 5 })} me="p0" colours={colourOf} isOwner act={() => {}} />,
+      ),
+    );
+    expect(mine.saveDayEnd).toHaveBeenCalledTimes(2);
+  });
+
+  it("a guest has no world api: nothing saves, no Export backup", () => {
+    const { host } = mount(makeGame({ day: 4 }), { isOwner: false });
+    skipToReport(host);
+    expect(stepOf(host)).toBe("report");
+    expect(exportButton(host)).toBeUndefined();
+  });
+
+  it("a save that fails does not break the screen", () => {
+    const mine = api();
+    mine.saveDayEnd.mockRejectedValue(new Error("no"));
+    world.api = mine;
+    const { host } = mount(makeGame({ day: 4 }), { isOwner: true });
+    expect(stepOf(host)).toBe("splash");
+  });
+
+  it("Export backup: the owner on an iPhone, on the final screen only", () => {
+    world.api = api(true);
+    const { host } = mount(makeGame({ day: 4 }), { isOwner: true });
+    expect(exportButton(host)).toBeUndefined();
+    skipToReport(host);
+    expect(exportButton(host)).toBeTruthy();
+  });
+
+  it("Export backup: not for the owner on another platform", () => {
+    world.api = api(false);
+    const { host } = mount(makeGame({ day: 4 }), { isOwner: true });
+    skipToReport(host);
+    expect(exportButton(host)).toBeUndefined();
+  });
+
+  it("Export backup: not in the footer of a player who is not the owner", () => {
+    world.api = api(true);
+    const { host } = mount(makeGame({ day: 4 }), { isOwner: false });
+    skipToReport(host);
+    expect(exportButton(host)).toBeUndefined();
   });
 });

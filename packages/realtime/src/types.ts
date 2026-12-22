@@ -5,7 +5,7 @@
  * host's device. No `Math.random()`, `Date.now()`, timers or I/O anywhere in a definition: use
  * `ctx.random` and `ctx.tick`. State, Controls, Action, Config, Snapshot and Event are plain JSON.
  */
-import type { PlayerId, Random } from "@games/game";
+import type { GameSaves, PlayerId, Random } from "@games/game";
 import type { Json } from "@games/protocol";
 
 // -- timing ------------------------------------------------------------------
@@ -48,6 +48,10 @@ export const HISTORY_MS = 500;
 export const INTERPOLATION_DELAY_MS = 100;
 /** Seats in a real-time room. */
 export const MAX_SEATS = 20;
+/** The worker has this long to answer a capture (2B); later the answer is dropped and the worker ends. */
+export const CAPTURE_TIMEOUT_MS = 1000;
+/** While the owner's page holds the run back (restore) or a finalization fence, it re-commits this often. */
+export const HOLD_HEARTBEAT_MS = 2000;
 
 // -- sizes -------------------------------------------------------------------
 
@@ -188,7 +192,7 @@ export interface ActionContext<Event> extends RealtimeContext<Event> {
 
 export interface RealtimeSetup<Config> {
   /** Seat order, fixed for the round. */
-  players: { id: PlayerId; name: string }[];
+  players: { id: PlayerId; name: string; device?: string }[];
   config: Config;
   /** Seeded from the session's generator. */
   random: Random;
@@ -360,6 +364,13 @@ export interface RealtimeGameDefinition<
    * Absent: nobody spectates.
    */
   spectate?(state: State, viewer: PlayerId): PlayerId[] | null;
+  /**
+   * Opt-in (2B, d114): the owner's device can save a world of this game and continue it later, also
+   * in another room. `State` here is the game's own part of the round (`RoundState.game`); the
+   * runtime owns the rest of a save (`SaveRun`: `rng`, `tick`, `round`, `acts`). Absent: nothing
+   * about saves is active (no capture, no teardown capture, no restore).
+   */
+  saves?: GameSaves<State>;
 }
 
 /** Identity helper for full type inference. */

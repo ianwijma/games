@@ -6,6 +6,7 @@
 import { GameError, type PlayerId } from "@games/game";
 import type { ActionContext } from "@games/realtime";
 import { grab, place, remove, sell, setMineOre } from "./build";
+import { assignCharacter, goOn, pickCharacter } from "./characters";
 import { cloneQueue, maxCraftable } from "./craft";
 import { dayEvent, reportOf, startDay } from "./day";
 import { emitInventory, emitQueue } from "./emit";
@@ -199,8 +200,11 @@ const PHASE_TAKES: Record<Phase, readonly Action["type"][]> = {
     "setDayLength",
     "setJoinSettings",
     "voteEndDay",
+    "pick",
+    "assign",
+    "goOn",
   ],
-  shift: ["continueDay", "setDayLength", "setJoinSettings"],
+  shift: ["continueDay", "setDayLength", "setJoinSettings", "pick", "assign"],
   over: ["finish"],
 };
 
@@ -209,6 +213,18 @@ const OWNER_ONLY: readonly Action["type"][] = [
   "setDayLength",
   "setJoinSettings",
   "finish",
+  "pick",
+  "assign",
+  "goOn",
+];
+
+/** A world resumed from the entry screen waits for the owner (2B): only the owner's settings and picks. */
+const WAITING_TAKES: readonly Action["type"][] = [
+  "goOn",
+  "pick",
+  "assign",
+  "setJoinSettings",
+  "setDayLength",
 ];
 
 /** The owner's join settings (2A, d130): how long the room waits for a gone owner, and approval. */
@@ -253,7 +269,17 @@ export function applyAction(
   const p = playerOf(state, actor);
   if (!PHASE_TAKES[state.phase].includes(action.type)) throw new GameError(M.dayOver);
   if (OWNER_ONLY.includes(action.type) && ctx.owner !== actor) throw new GameError(M.ownerOnly);
+  if (state.waiting && !WAITING_TAKES.includes(action.type)) throw new GameError(M.waiting);
   switch (action.type) {
+    case "pick":
+      pickCharacter(state, action, ctx.emit);
+      break;
+    case "assign":
+      assignCharacter(state, action, ctx.emit);
+      break;
+    case "goOn":
+      goOn(state, ctx.emit);
+      break;
     case "place":
       place(state, actor, p, action, ctx, scratch);
       break;

@@ -106,9 +106,13 @@ export function parseClientMessage(value: unknown): ClientMessage | null {
         ...j,
       } as ClientMessage;
     }
-    case "resume":
+    case "resume": {
       if (!isInt(o.v) || !isStr(o.code) || !isStr(o.token)) return null;
-      return { t: "resume", v: o.v, code: o.code, token: o.token };
+      const resume: ClientMessage = { t: "resume", v: o.v, code: o.code, token: o.token };
+      if (isStr(o.game)) resume.game = o.game;
+      if (isInt(o.gameVersion)) resume.gameVersion = o.gameVersion;
+      return resume;
+    }
     case "send": {
       if (!has(o, "d")) return null;
       const to = parseTo(o.to, true);

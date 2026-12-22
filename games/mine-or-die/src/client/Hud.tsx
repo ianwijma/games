@@ -6,7 +6,7 @@
  * options menu of a building. Plain buttons, all `data-control`, in the dark skin of the inventory sheet.
  */
 import type { PlayerId } from "@games/game";
-import { type Joiner, JoinList, useTestTools } from "@games/react";
+import { useTestTools, useWorldSave } from "@games/react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { ItemId } from "../items";
 import { PIT_VALUES } from "../tuning";
@@ -14,7 +14,7 @@ import type { BuildingKind, State } from "../types";
 import { ReportsSection, type ReportsSectionProps } from "./dayend";
 import { formatClock, formatMoney, groupDigits, quotaShare } from "./format";
 import { useSheetGuard } from "./guard";
-import { OWNER_THEME } from "./owner-theme";
+import { type JoinControls, JoinSection } from "./Join";
 import { ITEM_NAMES } from "./slots";
 import { ItemIcon } from "./Ui";
 
@@ -166,13 +166,6 @@ export function EndDayVote({
   );
 }
 
-/** The owner's let-in control in the menu: who waits and what the two buttons do (2A, d227). */
-export interface JoinControls {
-  joiners: readonly Joiner[];
-  onLetIn(id: string): void;
-  onRefuse(id: string): void;
-}
-
 /**
  * The menu sheet: the vote to end the day, "Waiting to join" (owner, while anyone is pending),
  * reports, the seed, and (owner) the world settings.
@@ -187,6 +180,7 @@ export function Menu({
   joins,
   onVote,
   onWorldSettings,
+  onPlayers,
   onClose,
 }: {
   game: State;
@@ -199,12 +193,16 @@ export function Menu({
   joins?: JoinControls | undefined;
   onVote(on: boolean): void;
   onWorldSettings(): void;
+  /** Opens the players sheet (owner). Absent: no button. */
+  onPlayers?: (() => void) | undefined;
   onClose(): void;
 }) {
   const ref = useRef<HTMLElement>(null);
   useSheetGuard(ref);
   // Null unless this is a test build: the "Cheats" row exists only then (d203).
   const tools = useTestTools();
+  // The owner's world api (2B): null for a guest, local play and a game without saves.
+  const world = useWorldSave();
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
       if (e.code === "Escape") onClose();
@@ -221,13 +219,7 @@ export function Menu({
         {isOwner && joins && joins.joiners.length > 0 && (
           // The shell's own banner steps aside while this is on screen (`mine-or-die.css`).
           <div className="mod-menu-joins">
-            <JoinList
-              joiners={joins.joiners}
-              approve
-              onLetIn={joins.onLetIn}
-              onRefuse={joins.onRefuse}
-              theme={OWNER_THEME}
-            />
+            <JoinSection game={game} controls={joins} />
           </div>
         )}
         <Section title="Reports">
@@ -238,10 +230,30 @@ export function Menu({
         </Section>
         {isOwner && (
           <Section title="World">
+            {onPlayers && (
+              <button type="button" className="mod-menu-btn" data-control onClick={onPlayers}>
+                <span>Players</span>
+                <span aria-hidden="true">{"▸"}</span>
+              </button>
+            )}
             <button type="button" className="mod-menu-btn" data-control onClick={onWorldSettings}>
               <span>World settings</span>
               <span aria-hidden="true">{"▸"}</span>
             </button>
+            {world && (
+              // Captures, writes, then leaves; the shell shows "Saving…" and the save error.
+              <button
+                type="button"
+                className="mod-menu-btn"
+                data-control
+                onClick={() => {
+                  onClose();
+                  void world.saveAndLeave().catch(() => {});
+                }}
+              >
+                <span>Save and leave</span>
+              </button>
+            )}
           </Section>
         )}
         {tools && (

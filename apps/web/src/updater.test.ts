@@ -1,8 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   addReloaded,
   HOLD_MS,
   isPreviewVersion,
+  movePlan,
+  moveSite,
   parseReloaded,
   pinAction,
   roomIsLive,
@@ -223,5 +225,66 @@ describe("shouldUpdate", () => {
       expect(shouldUpdate({ ...release, hasRoom: true })).toBe(false);
       expect(shouldUpdate({ ...release, hasRoom: false })).toBe(true);
     });
+  });
+});
+
+describe("movePlan (2B, the move)", () => {
+  it("is current for the same or an unknown latest", () => {
+    expect(movePlan({ mine: "v1", latest: "v1", otherRoom: false })).toBe("current");
+    expect(movePlan({ mine: "v1", latest: "v1", otherRoom: true })).toBe("current");
+    expect(movePlan({ mine: "v1", latest: null, otherRoom: false })).toBe("current");
+    expect(movePlan({ mine: "v1", latest: undefined, otherRoom: true })).toBe("current");
+    expect(movePlan({ mine: "v1", latest: "", otherRoom: false })).toBe("current");
+  });
+
+  it("is blocked for a newer site while another tab has a live room", () => {
+    expect(movePlan({ mine: "v1", latest: "v2", otherRoom: true })).toBe("blocked");
+  });
+
+  it("is switch for a newer site otherwise", () => {
+    expect(movePlan({ mine: "v1", latest: "v2", otherRoom: false })).toBe("switch");
+  });
+});
+
+describe("moveSite (2B, the move)", () => {
+  const reload = vi.fn();
+  const stub = (version: string | null, keys: Record<string, string> = {}) => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        version === null ? { ok: false } : { ok: true, json: async () => ({ version }) },
+      ),
+    );
+    vi.stubGlobal("location", { reload, origin: "https://games.example" });
+    const names = Object.keys(keys);
+    vi.stubGlobal("localStorage", {
+      length: names.length,
+      key: (i: number) => names[i] ?? null,
+      getItem: (k: string) => keys[k] ?? null,
+    });
+  };
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    reload.mockClear();
+  });
+
+  it("current: the newest is this build or cannot be read, nothing reloads", async () => {
+    stub("dev");
+    expect(await moveSite()).toBe("current");
+    stub(null);
+    expect(await moveSite()).toBe("current");
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it("blocked: another tab's live room keeps the pin, nothing reloads", async () => {
+    stub("v9", { "games:active:mine-or-die:ABC234": String(Date.now()) });
+    expect(await moveSite()).toBe("blocked");
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it("switch: with no worker running the page reloads from the network", async () => {
+    stub("v9", { "games:active:mine-or-die:ABC234": String(Date.now() - HOLD_MS - 1000) });
+    expect(await moveSite()).toBe("switch");
+    expect(reload).toHaveBeenCalledTimes(1);
   });
 });

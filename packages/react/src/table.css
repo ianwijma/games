@@ -1589,3 +1589,104 @@ fieldset.paper {
     animation: none;
   }
 }
+
+/*
+ * Worlds (2B). The Continue list on the entry screen, and the owner's save slips: "Saving…", the
+ * save error (Retry, Export backup, Leave without saving) and the fenced bar. The slips are
+ * `.owner-slip`s, so a game's `ownerTheme` skins them; they sit above the board (100) and the
+ * update notice (200) keeps its place on top. A sheet never scrolls the page: a tall one (a phone on
+ * its side) scrolls inside its card. Nothing on them can be selected or long-pressed.
+ */
+.world-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: min(60dvh, 420px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.world-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.world-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 10px 8px;
+  min-height: 56px;
+  border-radius: 10px;
+}
+.world-open {
+  cursor: pointer;
+  border: 2px solid var(--paper-edge);
+}
+.world-open:active {
+  transform: translateY(1px);
+}
+.world-name {
+  overflow-wrap: anywhere;
+}
+.world-tag {
+  align-self: flex-start;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 800;
+  border: 2px solid currentColor;
+}
+.world-row.ended .world-main {
+  opacity: 0.7;
+}
+.owner-slip.save-slip {
+  z-index: 160;
+}
+.owner-slip.save-slip .slip-card {
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.save-bar {
+  position: fixed;
+  left: 8px;
+  right: 8px;
+  bottom: max(8px, env(safe-area-inset-bottom));
+  z-index: 140;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  font-size: 0.9rem;
+  color: var(--slip-text, var(--ink));
+  background: var(--slip-panel, linear-gradient(180deg, #fffaf0, var(--paper)));
+  box-shadow:
+    0 2px 0 var(--slip-border, var(--paper-edge)),
+    0 10px 18px rgb(0 0 0 / 0.4);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.save-bar .btn {
+  color: var(--slip-button-text, var(--ink));
+  background: var(--slip-button, linear-gradient(180deg, #fffdf6, var(--paper)));
+}
+.save-bar .grow {
+  flex: 1;
+  min-width: 12ch;
+}
+.update-notice .btn.primary {
+  color: var(--ink);
+}

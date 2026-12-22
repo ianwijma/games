@@ -192,7 +192,7 @@ describe("playerJoined and playerGone", () => {
     expect(new Set(spots).size).toBe(3);
   });
 
-  it("a departed player's figure leaves the map and the record stays, counted in the bound", async () => {
+  it("a departed player's figure leaves the map and the character stays, counted in the bound", async () => {
     const t = await newTable(3);
     await t.advance(500);
     const gone = idOf(t, 2);
@@ -202,16 +202,15 @@ describe("playerJoined and playerGone", () => {
     expect(head.seats).toEqual([idOf(t, 0), idOf(t, 1)]);
     expect(head.game.seats).toEqual(head.seats);
     expect(snapshotOf(head.game).p).toHaveLength(2); // no row, no figure
-    // The record is kept, out of reach.
-    const record = must(head.game.players[gone]);
-    expect(record.job).toBeNull();
+    // The character is kept, unassigned and out of reach (2B, d36).
+    expect(head.game.players[gone]).toBeUndefined();
+    const record = must(Object.values(head.game.characters)[0]);
     expect(record.inv).toHaveLength(TUNING.inventorySlots);
     expect(head.game.names[gone]).toBeDefined();
     expect(await t.act(1, { type: "work", x: 0, y: 0 })).toMatchObject({ outcome: "refused" });
-    // Kept records count in `bound`: dropping the record would shrink it.
+    // Kept characters count in `bound`: dropping the character would shrink it.
     const without: State = JSON.parse(JSON.stringify(head.game));
-    delete without.players[gone];
-    delete without.names[gone];
+    without.characters = {};
     expect(bound(head.game, head.seats)).toBeGreaterThan(bound(without, head.seats));
     // Guests' copies lost the figure too.
     expect(must(t.game(1)).game.seats).toEqual(head.seats);
@@ -232,7 +231,7 @@ describe("playerJoined and playerGone", () => {
     expect(rig.state.seats).toEqual([rig.ids[0]]);
     expect(rig.state.votes).toEqual([]);
     expect(events).toEqual([
-      { t: "left", p: "p1" },
+      { t: "left", p: "p1", ch: expect.objectContaining({ id: "c2", name: "p1" }) },
       { t: "votes", votes: [] },
     ]);
   });

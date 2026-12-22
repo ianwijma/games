@@ -24,7 +24,16 @@ export interface SessionState<S, C> {
   acks: Record<PlayerId, number>;
   /** The last few refused actions per peer, so a retry after a lost reply still learns the verdict. */
   rejects: Record<PlayerId, RejectedAction[]>;
+  /**
+   * Optional room metadata (2B, d253): set only by the host through `Session.setRoomMeta`, at most
+   * `ROOM_META_MAX_BYTES`. In the checkpoint and in every view. Absent when never set, so the
+   * commits and views of games that never set it are unchanged.
+   */
+  roomMeta?: Json;
 }
+
+/** The most bytes (UTF-8 of the JSON) the room metadata may take. */
+export const ROOM_META_MAX_BYTES = 1024;
 
 export interface RejectedAction {
   n: number;
@@ -79,6 +88,8 @@ export interface ViewPayload<V, C> {
   game: V | null;
   /** Round id from `PlayDriver.roundOf`; absent for turn games and outside a round. */
   round?: number;
+  /** `SessionState.roomMeta`; absent when never set. */
+  roomMeta?: Json;
 }
 
 /** Host -> peer, inside a commit. */
@@ -247,6 +258,7 @@ export function stepWith<S, Sl, C>(
         random,
         players: seats,
         config: next.config,
+        ...(env.peers && { peers: env.peers }),
         round: env.round,
       });
       next.players = seats;
@@ -386,6 +398,7 @@ export function viewMessage<S, Sl, C>(
       config: state.config,
       game: state.game === null ? null : driver.view(state.game, isPlayer ? peer : null),
       ...(round !== null && { round }),
+      ...(state.roomMeta !== undefined && { roomMeta: state.roomMeta }),
     },
   };
 }

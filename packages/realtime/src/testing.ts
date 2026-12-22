@@ -38,7 +38,12 @@ import {
   Hub,
   type HubSnapshot,
 } from "@games/relay-core";
-import type { ActionAnswer, RealtimeHandle, RealtimeSession } from "./client";
+import type {
+  ActionAnswer,
+  RealtimeHandle,
+  RealtimeSession,
+  RealtimeSessionOptions,
+} from "./client";
 import { createRealtimeSession } from "./session";
 import { RealtimeSimulation } from "./simulation";
 import {
@@ -76,6 +81,13 @@ export interface RealtimeTableOptions {
   latencyMs?: number;
   /** Host tool code for every in-process simulation (test tools); rounds started are tools rounds. */
   tools?: AnyHostTools;
+  /**
+   * Extra session options per player (2B: `restore`, `onCapture`, `fromSave`). Called every time a
+   * session is made for that index, `reload` included, so a test can hand the fresh page a new load.
+   */
+  sessionOptions?: (player: number) => Partial<RealtimeSessionOptions>;
+  /** The `PeerInfo.meta` each initial player joins with (2B: `{ device }`). */
+  meta?: (player: number) => Json | undefined;
 }
 
 export interface RealtimeTable<State, Controls, Action, Config, Snapshot, Event> {
@@ -103,7 +115,8 @@ export interface RealtimeTable<State, Controls, Action, Config, Snapshot, Event>
    * storage. Resolves with its index once its `join` was answered (accepted or refused: a refusal
    * rejects, as `session.join` does).
    */
-  addPlayer(name: string): Promise<number>;
+  /** `meta` is the peer's `PeerInfo.meta` (2B: `{ device }`). */
+  addPlayer(name: string, meta?: Json): Promise<number>;
   /**
    * Puts a raw room message on the wire from `player` (to "host" or an id), as a hostile or
    * confused client would. Nothing checks it.
@@ -445,6 +458,7 @@ export async function createRealtimeTable<
   const makeSession = (i: number): Session => {
     const lane = lanes[i] as Lane;
     return createRealtimeSession(definition, {
+      ...options.sessionOptions?.(i),
       transport: transports[i] as Transport,
       storage: storages[i] as TokenStorage,
       clock: pageClock(i),
@@ -531,11 +545,15 @@ export async function createRealtimeTable<
     return call;
   };
 
-  const code = (sessions[0] as Session).create({ name: names[0] as string });
+  const metaOf = (i: number) => {
+    const meta = options.meta?.(i);
+    return meta === undefined ? {} : { meta };
+  };
+  const code = (sessions[0] as Session).create({ name: names[0] as string, ...metaOf(0) });
   await settle();
   const roomCode = await run(code);
   for (let i = 1; i < sessions.length; i++) {
-    await run((sessions[i] as Session).join(roomCode, { name: names[i] as string }));
+    await run((sessions[i] as Session).join(roomCode, { name: names[i] as string, ...metaOf(i) }));
   }
 
   /** The relay's own idea of the host, which a frozen page does not share. */
@@ -603,7 +621,7 @@ export async function createRealtimeTable<
       await settle();
     },
 
-    async addPlayer(name) {
+    async addPlayer(name, meta) {
       const i = sessions.length;
       names.push(name);
       lanes.push(newLane());
@@ -612,7 +630,9 @@ export async function createRealtimeTable<
       transports.push(makeTransport(i));
       sessions.push(makeSession(i));
       handles.push((sessions[i] as Session).attach());
-      await run((sessions[i] as Session).join(roomCode, { name }));
+      await run(
+        (sessions[i] as Session).join(roomCode, { name, ...(meta !== undefined && { meta }) }),
+      );
       return i;
     },
     sendRaw(player, to, data, channel = "reliable") {

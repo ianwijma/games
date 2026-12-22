@@ -25,11 +25,13 @@ export function ownerScreen(
   info: { creator: string; deadline: number | null; loading: boolean } | null,
   me: string | null,
   loadFailed: boolean,
+  awaitingFull = false,
 ): OwnerScreen {
   if (info === null) return null;
   if (me === info.creator) return loadFailed ? "load-failed" : null;
   if (info.deadline !== null) return "waiting";
-  if (info.loading) return "loading";
+  // The owner is back, but the world's full game has not reached this guest yet.
+  if (info.loading || awaitingFull) return "loading";
   return null;
 }
 

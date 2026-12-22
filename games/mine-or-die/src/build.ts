@@ -24,7 +24,12 @@ const near = (p: PlayerState, x: number, y: number, reach: number): boolean => {
 
 /** True when a player's box (half `playerHalf`) overlaps tile (x, y). */
 const standsOn = (state: State, x: number, y: number): boolean =>
-  [...Object.values(state.players), ...Object.values(state.bots ?? {})].some(
+  // An unassigned character stands where it was left (2B): nothing is built over it either.
+  [
+    ...Object.values(state.players),
+    ...Object.values(state.characters),
+    ...Object.values(state.bots ?? {}),
+  ].some(
     (p) =>
       Math.abs(p.x - (x + 0.5)) < 0.5 + TUNING.playerHalf &&
       Math.abs(p.y - (y + 0.5)) < 0.5 + TUNING.playerHalf,

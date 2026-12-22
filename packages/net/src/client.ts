@@ -214,6 +214,11 @@ export class RoomClient {
   me: PeerId | null = null;
   /** Relay-clock ms at which the relay closes this room for an update (see `serverNow`); null = no drain. */
   drainAt: number | null = null;
+  /**
+   * Why the connection ended for good: the same payload as the `closed` event, set before `status`
+   * becomes `closed` (so a status listener can read it). Null while open and after a new start.
+   */
+  closeInfo: RoomEvents["closed"] | null = null;
   private readonly options: RoomClientOptions;
   private readonly clock: Clock;
   private readonly storage: TokenStorage;
@@ -291,7 +296,7 @@ export class RoomClient {
     const normalized = normalizeCode(code) ?? code;
     const token = this.storage.get(this.key(normalized));
     if (token === null) return Promise.reject(new RelayError("no-seat", "no stored seat"));
-    return this.begin({ t: "resume", v: PROTOCOL_VERSION, code: normalized, token }, normalized);
+    return this.begin(this.resumeMessage(normalized, token), normalized);
   }
 
   hasSeat(code: string): boolean {
@@ -494,6 +499,7 @@ export class RoomClient {
     this.code = code;
     this.room = null;
     this.me = null;
+    this.closeInfo = null;
     this.attempts = 0;
     this.setStatus("connecting");
     return new Promise((resolve, reject) => {
@@ -560,6 +566,8 @@ export class RoomClient {
     const pending = this.pending;
     this.pending = null;
     pending?.reject(new RelayError("closed", closed.message ?? "connection closed"));
+    // Set before the status changes, so a status listener can already read why.
+    this.closeInfo = closed;
     this.setStatus(status);
     this.emit("closed", closed);
   }
@@ -601,7 +609,7 @@ export class RoomClient {
       this.reconnectTimer = undefined;
       const token = this.code ? this.storage.get(this.key(this.code)) : null;
       if (this.code === null || token === null) return this.resumeFailed("seat token missing");
-      this.openLink({ t: "resume", v: PROTOCOL_VERSION, code: this.code, token });
+      this.openLink(this.resumeMessage(this.code, token));
     }, delay);
   }
 
@@ -776,6 +784,14 @@ export class RoomClient {
           this.forgetToken();
           this.shutdown("closed", { reason: "outdated", message: message.message });
         } else this.resumeFailed(message.message, message.code);
+      } else if (message.code === "game-mismatch") {
+        // This page is another version than the room. The token stays: it is shared (localStorage)
+        // with the tab of the right version. The page shows its "new version" screen.
+        this.shutdown("closed", {
+          reason: "outdated",
+          message: message.message,
+          code: "game-mismatch",
+        });
       } else if (message.code === "unsupported-version" || message.code === "draining") {
         // Retrying cannot help: only a newer page can. The seat is kept for that page.
         this.shutdown("closed", { reason: "outdated", message: message.message });
@@ -790,6 +806,18 @@ export class RoomClient {
 
   private key(code: string): string {
     return `games:seat:${this.options.game}:${code.toUpperCase()}`;
+  }
+
+  /** A resume carries the page's game and version, so the relay can refuse a mismatch first. */
+  private resumeMessage(code: string, token: string): ClientMessage {
+    return {
+      t: "resume",
+      v: PROTOCOL_VERSION,
+      code,
+      token,
+      game: this.options.game,
+      gameVersion: this.options.gameVersion,
+    };
   }
 
   private forgetToken() {

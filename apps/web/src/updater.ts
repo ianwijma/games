@@ -131,6 +131,28 @@ export function switchPlan({
   return hasPending ? "activate" : "check";
 }
 
+/**
+ * What "Continue in new version" does with the site (2B, "The move"). Called after the page removed
+ * its own room mark, so `otherRoom` is another tab's live room.
+ *  current  this build is the newest, or the newest is unknown: no reload, the room opens here
+ *  blocked  a newer site exists, but another tab needs this version: no reload, the pin stays
+ *  switch   remove the pin and take the newest site (every way of it reloads)
+ */
+export type MovePlan = "current" | "blocked" | "switch";
+
+export function movePlan({
+  mine,
+  latest,
+  otherRoom,
+}: {
+  mine: string;
+  latest: string | null | undefined;
+  otherRoom: boolean;
+}): MovePlan {
+  if (!latest || latest === mine) return "current";
+  return otherRoom ? "blocked" : "switch";
+}
+
 const META_CACHE = "site-meta";
 /** Where the pin lives in the META cache; the worker reads the same key (`<scope>__site-pin`). */
 const PIN_PATH = "/__site-pin";
@@ -354,6 +376,31 @@ async function switchTo(registration: ServiceWorkerRegistration, latest: string)
   reload();
 }
 
+/** Set by `startUpdater`: takes the page to `latest` (waits for a running check first). */
+let switcher: ((latest: string) => Promise<void>) | null = null;
+
+/**
+ * The owner's "Continue in new version" (2B): reads `/version.json`, asks `movePlan`, and on
+ * `switch` removes the pin and runs the updater's activation path, which reloads. `current` and
+ * `blocked` reload nothing; the caller opens a room here or stays. No controlling worker (or no
+ * updater running): a plain reload, since the network gives the newest site.
+ */
+export async function moveSite(): Promise<MovePlan> {
+  const latest = await fetchLatest();
+  const plan = movePlan({
+    mine: siteVersion,
+    latest: latest?.version ?? null,
+    otherRoom: hasRoom(Date.now()),
+  });
+  if (plan !== "switch" || !latest) return plan;
+  if (switcher) await switcher(latest.version);
+  else {
+    await removePin();
+    location.reload();
+  }
+  return plan;
+}
+
 /**
  * Registers the worker and keeps the page up to date. Returns a function that stops it.
  * Does nothing outside a production build or without service worker support.
@@ -365,6 +412,24 @@ export function startUpdater(): () => void {
   let lastCheck = 0;
   let busy = false;
   let stopped = false;
+
+  switcher = async (latest) => {
+    // Two switches never overlap: wait for a running check (bounded, then go on).
+    const until = Date.now() + WORKER_TIMEOUT_MS;
+    while (busy && Date.now() < until) await new Promise((resolve) => setTimeout(resolve, 100));
+    busy = true;
+    try {
+      if (!registration || !navigator.serviceWorker.controller) {
+        await removePin();
+        location.reload();
+        return;
+      }
+      await removePin();
+      await switchTo(registration, latest);
+    } finally {
+      busy = false;
+    }
+  };
 
   /** Keeps the pin in step with the room: written while a room needs this version, else removed. */
   async function syncPin(room: boolean, due: boolean): Promise<void> {
@@ -434,6 +499,7 @@ export function startUpdater(): () => void {
 
   return () => {
     stopped = true;
+    switcher = null;
     clearInterval(timer);
     document.removeEventListener("visibilitychange", onVisible);
   };

@@ -5,7 +5,9 @@ import { CHAT_LIFT } from "./client/layout";
 import { OWNER_THEME } from "./client/owner-theme";
 import { Settings } from "./client/Settings";
 import { game } from "./game";
+import { GENERATOR_VERSION } from "./gen";
 import { PALETTE } from "./palette";
+import { charactersOfSave } from "./saves";
 import type { Action, Config, Controls, Event, Scratch, Snapshot, State } from "./types";
 
 /** The bundler replaces `process.env.NEXT_PUBLIC_*`; this package does not load Node's types. */
@@ -34,6 +36,10 @@ export const mineOrDie: RealtimeGameModule<
     seats: 4,
     minPlayers: () => 1,
   },
+  // 2B: the generator version goes on the saves of a new world; a Continue lobby lists the
+  // characters of the loaded save (`Settings` gets them as `saved`).
+  generatorVersion: GENERATOR_VERSION,
+  savedLobby: (data) => charactersOfSave(data),
   seatColours: PALETTE,
   // The chat's closed button sits above the inventory button, clear of the hotbar (d166).
   chatLift: CHAT_LIFT,

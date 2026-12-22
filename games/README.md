@@ -131,6 +131,49 @@ Opt-ins (all optional; a game without them behaves as always):
   (`--slip-*`). Left out: cream paper. A game also shows the let-in control in its own menu with
   `JoinList` and sets `--join-banner-top` under its HUD.
 
+### Saves (opt-in, fixed-owner games)
+
+A world that outlives its room. Add `saves` to the definition and the owner's device keeps the
+world in IndexedDB; the shell shows New world, Continue and Import file before a room exists.
+Mine or Die (`games/mine-or-die/src/saves.ts`) is the example. The types are in
+`packages/game/src/save.ts`. Every hook is pure and deterministic.
+
+| `saves` hook                  | One line                                                                                                                                                                      |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `toSave(state)`               | Plain JSON of everything the game keeps outside the runtime's `run` (rng, tick): clocks and every ongoing job.                                                                |
+| `fromSave(data, ctx)`         | Builds the state back. Validate every field and throw on a bad shape: an imported file can be edited. `ctx` has `gameVersion`, `generatorVersion`.                            |
+| `meta(state)`                 | The Continue list columns (`day`, `money`, `players`). Recomputed on every load, never read from the file.                                                                    |
+| `migrate(data, fromVersion)`  | Optional. Brings `data` to `fromVersion + 1`; called for every version from the save's to the build's. A throw means "incompatible".                                          |
+| `rejoin(saved, current, ctx)` | Optional. Maps the room's seats onto the saved world and returns `{ state, refused }`. `ctx.mode` is `"recover"` (same-room reload) or `"continue"` (a new room from a save). |
+| `checkKept(kept, meta)`       | Optional. Vets the owner page's host store (`keep`) that the save carries. Absent: a save with a non-empty `kept` is refused.                                                 |
+| `fits(state)`                 | Optional. The game's own size limit on a loaded state. False: refused as incompatible.                                                                                        |
+| `supportsGenerator(version)`  | Optional. False for a `generatorVersion` this build cannot generate; the world is never loaded with other terrain.                                                            |
+
+On the module (`RealtimeGameModule`): `generatorVersion` (a seeded generator's version, put on the
+saves of a new world) and `savedLobby(data)` (what the lobby of a Continue room shows about the
+loaded world; the result is the `saved` prop of `Settings`).
+
+On the board, `useWorldSave()` from `@games/react` is `null` for guests, games without `saves` and
+local play. For the owner it has `saveDayEnd({ ended })` (call it when the day-end sequence starts;
+`ended: true` when the world is lost; twice in one tick writes once), `exportBackup()`,
+`saveAndLeave()`, `newRoomFromLastSave()`, `backToLobby()`, and `saving`, `error`, `fenced`.
+`<ExportBackupButton />` shows "Export backup" on iPhone and iPad (`always` shows it everywhere).
+The shell does the other saves itself: leave, background, relay drain, link loss, game over.
+
+Bump `version` when a change needs a `migrate` step or changes what a client accepts, and check in
+a fixture for every version:
+
+1. Build the save with `createEnvelope` in a `*.fixtures.ts` next to the game
+   (`games/mine-or-die/src/saves.fixtures.ts`).
+2. Print it with the print test (`PRINT_SAVE=1 npx vitest run src/saves.print.test.ts`; it only
+   prints) and put the JSON in `test/saves/<name>.json` with the file tools.
+3. The matrix test (`saves.test.ts`, "the checked-in saves load in this build") loads every file in
+   `test/saves/` through `migrate` and `fromSave`, and fails when the current `version` has no
+   fixture. A later version with no data change needs a fixture, not a `migrate` step.
+
+Also test: a save, load and run on equals a run that never saved; a world over its size limit is
+refused; a save from a newer version is refused.
+
 ### Rules
 
 - Pure and deterministic: no `Math.random()`, `Date.now()`, timers or I/O. Use `ctx.random`

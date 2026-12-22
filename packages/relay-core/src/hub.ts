@@ -607,6 +607,14 @@ export class Hub {
     const code = normalizeCode(msg.code);
     const room = code ? this.rooms.get(code) : undefined;
     if (!room || this.ownerExpired(room)) return this.fail(ctx, "room-not-found", "no such room");
+    // A tagged resume of another game or version is refused before the seat is touched: the old
+    // socket stays. An untagged resume (an older page) cannot be checked.
+    if (
+      (msg.game !== undefined && msg.game !== room.game) ||
+      (msg.gameVersion !== undefined && msg.gameVersion !== room.gameVersion)
+    ) {
+      return this.fail(ctx, "game-mismatch", "room runs a different game or version");
+    }
     let seat: Seat | undefined;
     for (const s of room.seats.values()) if (s.token === msg.token) seat = s;
     if (!seat) return this.fail(ctx, "bad-token", "unknown token");

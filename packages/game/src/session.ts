@@ -28,6 +28,7 @@ import {
   OWNER_HEARTBEAT_MS,
   pruneAnswers,
   type RejectedAction,
+  ROOM_META_MAX_BYTES,
   reconcile,
   runDeadline,
   type SessionState,
@@ -74,6 +75,8 @@ export interface SessionPlayer extends LobbyPlayer {
   connected: boolean;
   isOwner: boolean;
   isYou: boolean;
+  /** 2B (d123): the device id the player joined with (`PeerInfo.meta.device`), when it sent one. */
+  device?: string;
 }
 
 export interface SessionSnapshot<V, C> {
@@ -112,12 +115,18 @@ export interface SessionSnapshot<V, C> {
    * relay's welcome had no `fixedOwner` (an old relay): the page then plays without the opt-in.
    */
   fixedOwner: OwnerInfo | null;
+  /**
+   * The room metadata of the last confirmed view (`Session.setRoomMeta`), or null when the host
+   * never set one. The same for everyone in the room.
+   */
+  roomMeta: Json | null;
 }
 
 export interface Session<A, V, C> {
   /** Opens a room and returns its invite code. */
-  create(options: { name: string }): Promise<string>;
-  join(code: string, options: { name: string }): Promise<void>;
+  create(options: { name: string; meta?: Json }): Promise<string>;
+  /** `meta` is the peer's `PeerInfo.meta` (the shell sends `{ device }`, 2B d123). */
+  join(code: string, options: { name: string; meta?: Json }): Promise<void>;
   /** Reclaims the seat stored for `code` (after a reload). */
   resume(code: string): Promise<void>;
   hasSeat(code: string): boolean;
@@ -144,6 +153,14 @@ export interface Session<A, V, C> {
   start(): Promise<void>;
   /** Owner only. */
   backToLobby(): Promise<void>;
+  /**
+   * Host only (the owner's page): sets the room metadata, at most `ROOM_META_MAX_BYTES` of JSON
+   * (throws `GameError` over it). It is part of the checkpoint and of every view (`snapshot.roomMeta`),
+   * and start, end and back to lobby keep it. In the lobby and at results it makes a session commit;
+   * while playing it rides in the driver's next commit. Called while this page is not host, the
+   * newest value is kept and set when it is host again; with the room gone it is dropped.
+   */
+  setRoomMeta(meta: Json): void;
   /** Relay clock estimate, ms. */
   serverNow(): number;
   /** Latest relay ping round trip in ms, or null before the first pong (`RoomClient.rtt`). */
@@ -405,6 +422,8 @@ export function createSessionCore<A, P, Slice, C>(
   // -- host ----------------------------------------------------------------
 
   let host: HostState<P, C> | null = null;
+  /** The newest `setRoomMeta` value this page could not apply yet (not host). Dropped with the room. */
+  let pendingRoomMeta: Json | undefined;
 
   const randomSeed = () => globalThis.crypto.getRandomValues(new Uint32Array(1))[0] as number;
 
@@ -418,6 +437,16 @@ export function createSessionCore<A, P, Slice, C>(
       : initialState<P, C>(game, options.seed ?? randomSeed());
     state.acks ??= {};
     state.rejects ??= {};
+    // A value set while this page was not host (or before the first host event) wins over the checkpoint's.
+    // Only the owner's page may set it: a guest that calls it and later becomes host drops it.
+    if (pendingRoomMeta !== undefined) {
+      // (A brand-new room has no owner yet: its creator is it.)
+      const owner = fixedCreator() ?? state.ownerId ?? (checkpoint === null ? client.me : null);
+      if (client.me !== null && client.me === owner) {
+        state.roomMeta = pendingRoomMeta;
+      }
+      pendingRoomMeta = undefined;
+    }
     host = {
       state,
       seq: checkpoint?.seq ?? 0,
@@ -462,7 +491,8 @@ export function createSessionCore<A, P, Slice, C>(
     }
     const next = structuredClone(h.state);
     reconcile(game, next, room.peers, now, fixedCreator());
-    if (live && next.phase !== "lobby") {
+    // Holding (2B, d249): the checkpoint's play state goes out unchanged, not the driver's.
+    if (live && next.phase !== "lobby" && live.holding?.() !== true) {
       const saved = live.save();
       if (saved !== null) next.game = saved;
     }
@@ -488,7 +518,11 @@ export function createSessionCore<A, P, Slice, C>(
           : readySent
             ? null
             : "ready";
-    if (mark === "ready") return readySent ? undefined : "ready";
+    if (mark === "ready") {
+      // A holding driver's own commits are not a playable head (2B, d249); its explicit ones are.
+      if (explicit === undefined && live?.holding?.() === true) return undefined;
+      return readySent ? undefined : "ready";
+    }
     return mark ?? undefined;
   };
 
@@ -571,7 +605,8 @@ export function createSessionCore<A, P, Slice, C>(
   };
 
   /** What a peer's view shows of the session itself; a change during play needs a view of its own. */
-  const viewKey = (state: State) => JSON.stringify([state.ownerId, state.players]);
+  const viewKey = (state: State) =>
+    JSON.stringify([state.ownerId, state.players, state.roomMeta ?? null]);
 
   /**
    * The view messages of one commit, for every peer but us. Peers whose view is identical share one
@@ -705,6 +740,30 @@ export function createSessionCore<A, P, Slice, C>(
     const next: State = { ...h.state, game: play, phase: "ended" };
     reconcile(game, next, room.peers, Math.floor(client.serverNow()), fixedCreator());
     return commit(next) ? h.seq : null;
+  };
+
+  const setRoomMeta = (meta: Json) => {
+    const text = JSON.stringify(meta);
+    if (text === undefined || new TextEncoder().encode(text).length > ROOM_META_MAX_BYTES) {
+      throw new GameError(`Room metadata is at most ${ROOM_META_MAX_BYTES} bytes of JSON`);
+    }
+    if (destroyed || closedInfo !== null) return; // the room is gone: dropped
+    const value = JSON.parse(text) as Json; // a private copy
+    const h = host;
+    if (!h || !client.isHost || client.status !== "connected") {
+      pendingRoomMeta = value;
+      return;
+    }
+    pendingRoomMeta = undefined;
+    if (JSON.stringify(h.state.roomMeta) === text) return;
+    if (livePlaying()) {
+      // Rides in the driver's next commit, which sends the new view (`viewKey` changed).
+      h.state.roomMeta = value;
+      return;
+    }
+    const next = structuredClone(h.state);
+    next.roomMeta = value;
+    if (!commit(next)) pendingRoomMeta = value;
   };
 
   /** The relay stored every commit up to `seq`: only now may the host see (and resolve) its own view. */
@@ -979,6 +1038,8 @@ export function createSessionCore<A, P, Slice, C>(
     config: () => (host ? host.state.config : (view?.v.config ?? null)),
     round: () => view?.v.round ?? null,
     serverNow: () => client.serverNow(),
+    drainAt: () => client.drainAt,
+    closeInfo: () => client.closeInfo,
     send: (to, data, channel, opts) => client.send(to, data, channel, opts),
     note: (about, text) => hostNote(about, text),
     commit: driverCommit,
@@ -1031,6 +1092,9 @@ export function createSessionCore<A, P, Slice, C>(
 
   // -- wiring --------------------------------------------------------------
 
+  const MISMATCH_MESSAGE =
+    "This room runs a different game or version than this page. Reload the page to update, then rejoin.";
+
   const mismatch = () => {
     const room = client.room;
     return (
@@ -1043,8 +1107,7 @@ export function createSessionCore<A, P, Slice, C>(
   const refuse = () => {
     refused = true;
     host = null;
-    const message =
-      "This room runs a different game or version than this page. Reload the page to update, then rejoin.";
+    const message = MISMATCH_MESSAGE;
     closedInfo = { reason: "game-mismatch", message };
     rejectAll(message);
     disposeLive();
@@ -1086,13 +1149,17 @@ export function createSessionCore<A, P, Slice, C>(
     }),
     client.on("closed", ({ reason, message, why, code }) => {
       if (reason === "local" || refused) return;
-      closedInfo = {
-        reason,
-        ...(message !== undefined && { message }),
-        ...(why !== undefined && { why }),
-        ...(code !== undefined && { code }),
-      };
+      closedInfo =
+        code === "game-mismatch"
+          ? { reason: "game-mismatch", message: MISMATCH_MESSAGE }
+          : {
+              reason,
+              ...(message !== undefined && { message }),
+              ...(why !== undefined && { why }),
+              ...(code !== undefined && { code }),
+            };
       host = null;
+      pendingRoomMeta = undefined;
       stopHeartbeat();
       rejectAll(message ?? "Disconnected");
       disposeLive();
@@ -1201,12 +1268,18 @@ export function createSessionCore<A, P, Slice, C>(
     const room = client.room;
     const me = client.me;
     const v = view?.v;
-    const players: SessionPlayer[] = (v?.players ?? []).map((p) => ({
-      ...p,
-      connected: room?.peers.find((peer) => peer.id === p.id)?.connected ?? false,
-      isOwner: p.id === v?.ownerId,
-      isYou: p.id === me,
-    }));
+    const players: SessionPlayer[] = (v?.players ?? []).map((p) => {
+      const peer = room?.peers.find((x) => x.id === p.id);
+      // The device id the peer joined with (2B d123), when it is a sane string.
+      const device = (peer?.meta as { device?: unknown } | null | undefined)?.device;
+      return {
+        ...p,
+        connected: peer?.connected ?? false,
+        isOwner: p.id === v?.ownerId,
+        isYou: p.id === me,
+        ...(typeof device === "string" && device.length >= 1 && device.length <= 64 && { device }),
+      };
+    });
     return {
       status: client.status,
       code: room?.code ?? null,
@@ -1221,6 +1294,7 @@ export function createSessionCore<A, P, Slice, C>(
       closed: closedInfo,
       drainAt: closedInfo === null ? client.drainAt : null,
       fixedOwner: fixedCreator() === null ? null : (room?.fixedOwner ?? null),
+      roomMeta: v?.roomMeta ?? null,
     };
   };
 
@@ -1235,6 +1309,7 @@ export function createSessionCore<A, P, Slice, C>(
     destroyed = true;
     for (const off of unsubscribe) off();
     host = null;
+    pendingRoomMeta = undefined;
     stopHeartbeat();
   };
 
@@ -1244,9 +1319,10 @@ export function createSessionCore<A, P, Slice, C>(
   };
 
   return {
-    async create({ name }) {
+    async create({ name, meta }) {
       const room = await client.create({
         name,
+        ...(meta !== undefined && { meta }),
         maxPeers: Math.min(driver.maxPeers(game), LIMITS.maxPeersPerRoom),
         // One opt-in, both modes: the relay binds the room to this seat and times the owner's wait.
         ...(optedIn && { fixedOwner: { waitMs: waitFor(game.defaultConfig, null) } }),
@@ -1255,10 +1331,10 @@ export function createSessionCore<A, P, Slice, C>(
       });
       return room.code;
     },
-    async join(code, { name }) {
+    async join(code, { name, meta }) {
       joining = true;
       try {
-        await client.join(code, { name });
+        await client.join(code, { name, ...(meta !== undefined && { meta }) });
       } finally {
         joining = false;
       }
@@ -1306,6 +1382,7 @@ export function createSessionCore<A, P, Slice, C>(
     configure: (config) => submit({ type: "@config", config } as { type: string }),
     start: () => submit({ type: "@start" }),
     backToLobby: () => submit({ type: "@lobby" }),
+    setRoomMeta,
     serverNow: () => client.serverNow(),
     rtt: () => client.rtt(),
     chat,

@@ -1,10 +1,20 @@
 /** Checks of untrusted input from guests: controls are rounded to 1/8, actions are shape-checked. */
 import { GameError } from "@games/game";
+import { isCharId, isDevice, isPlayerKey } from "./characters";
 import { type ItemId, ORE_ITEMS } from "./items";
 import { isKind } from "./kinds";
 import { M } from "./messages";
 import { TUNING, WORLD } from "./tuning";
-import type { Action, BuildingKind, Config, Controls, Difficulty, OrePlenty, Rot } from "./types";
+import type {
+  Action,
+  BuildingKind,
+  Config,
+  Controls,
+  Difficulty,
+  OrePlenty,
+  Pick,
+  Rot,
+} from "./types";
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
@@ -46,6 +56,21 @@ const craftCount = (v: unknown): number => {
   }
   return v;
 };
+
+const playerKey = (v: unknown): string => {
+  if (!isPlayerKey(v)) throw new GameError(M.notAPlayer);
+  return v;
+};
+
+/** A character id, or null for a new one. */
+const characterOrNew = (v: unknown): string | null => {
+  if (v === null) return null;
+  if (!isCharId(v)) throw new GameError(M.notACharacter);
+  return v;
+};
+
+/** A device id; anything else is "unknown" (the id is only a hint, d123). */
+const deviceOf = (v: unknown): string => (isDevice(v) ? v : "");
 
 /** A valid action, or a GameError. */
 export function parseAction(raw: unknown): Action {
@@ -120,6 +145,21 @@ export function parseAction(raw: unknown): Action {
       return { type: "voteEndDay", on: raw.on };
     case "finish":
       return { type: "finish" };
+    case "pick":
+      return {
+        type: "pick",
+        player: playerKey(raw.player),
+        character: characterOrNew(raw.character),
+        device: deviceOf(raw.device),
+      };
+    case "assign":
+      return {
+        type: "assign",
+        player: playerKey(raw.player),
+        character: characterOrNew(raw.character),
+      };
+    case "goOn":
+      return { type: "goOn" };
     default:
       throw new GameError(M.unknownAction);
   }
@@ -162,6 +202,16 @@ export function normaliseConfig(raw: unknown): Config {
     (TUNING.ownerWaitChoices as readonly number[]).includes(raw.ownerWait)
   ) {
     config.ownerWait = raw.ownerWait;
+  }
+  if (isRecord(raw.picks)) {
+    // The owner's choice of character per lobby seat when a room starts from a saved world (2B).
+    const picks: Record<string, Pick> = {};
+    for (const [id, p] of Object.entries(raw.picks).slice(0, TUNING.picksMax)) {
+      if (!isPlayerKey(id) || !isRecord(p)) continue;
+      if (p.c !== null && !isCharId(p.c)) continue;
+      picks[id] = { c: p.c, device: deviceOf(p.device) };
+    }
+    if (Object.keys(picks).length > 0) config.picks = picks;
   }
   return config;
 }

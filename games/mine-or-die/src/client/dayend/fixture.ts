@@ -68,6 +68,10 @@ export function makeGame(o: GameOptions = {}): State {
     nextId: 1,
     votes: [],
     voters: players,
+    characters: {},
+    plays: {},
+    picks: {},
+    nextChar: 1,
   };
 }
 

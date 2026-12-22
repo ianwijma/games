@@ -5,6 +5,7 @@
 import { defineRealtimeGame } from "@games/realtime";
 import { applyAction } from "./act";
 import { normaliseConfig, parseAction, parseControls } from "./parse";
+import { saves } from "./saves";
 import { admitReason, joinPlayer, leavePlayer } from "./seats";
 import { stepRound } from "./step";
 import { applyEventTo, predictFrom, setupRound, snapshotOf } from "./sync";
@@ -45,9 +46,13 @@ export const game = defineRealtimeGame<State, Controls, Action, Config, Snapshot
   // 14: 2A, the owner leads and players join a running round: the head gains `seatGen`, snapshots
   //    `sg`, State the owner's settings (`ownerWait`); the `join`, `left` and `joinset`
   //    events and the `setJoinSettings` action; a departed player's record stays, out of `seats`.
-  version: 14,
+  // 15: 2B, save and resume: characters in State (`characters`, `plays`, `picks`, `nextChar`,
+  //    `waiting`), the `pick`, `assign` and `goOn` actions, the `picks`, `assign` and `wait` events,
+  //    the `join` and `left` events carry the character; `Config.picks`. The first version with a
+  //    save (`saves`), so no older save exists.
+  version: 15,
   minPlayers: 1,
-  maxPlayers: 4,
+  maxPlayers: TUNING.maxSeats,
   defaultConfig: normaliseConfig(undefined),
   validateConfig: normaliseConfig,
   // The owner's device is always the host; guests wait with a countdown when it is away (d116).
@@ -82,9 +87,11 @@ export const game = defineRealtimeGame<State, Controls, Action, Config, Snapshot
     if (state.phase === "over" && player === ctx.owner) state.finished = true;
   },
   // A co-op round has no ranking; it ends only when the owner finishes a failed run (d4, d31).
-  // The placements list everyone who played, a departed player's record included.
+  // The placements list everyone who played this room, a departed player included (their name stays).
   result: (state) =>
-    state.finished ? { winner: null, placements: Object.keys(state.players) } : null,
+    state.finished ? { winner: null, placements: Object.keys(state.names) } : null,
+  // The owner's device saves the world and continues it later, also in another room (2B, d114).
+  saves,
   snapshot: (state) => snapshotOf(state),
   applyEvent: applyEventTo,
   predict: predictFrom,

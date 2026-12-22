@@ -1,6 +1,6 @@
 # Mine or Die: plan
 
-Status: specced, nothing built. The public release is called "Mine or Die" (decision 131).
+Status: slices 1A to 2B are built (the owner leads, and a world can be saved, continued, exported and imported). 2C and later are specced. The public release is called "Mine or Die" (decision 131).
 
 Mine or Die is a co-op factory game for up to 20 friends, on phone and desktop. Its real job is to force one core feature: **save and resume beyond the life of a room, client-side only** (see [save-and-resume.md](save-and-resume.md)). The world rules are in [world.md](world.md).
 
@@ -182,8 +182,9 @@ Strict order from 1A to 2C. 3A needs 2C, because machines sync through the strea
 | 1A        | Done                                  |
 | 1B        | Done                                  |
 | 1C        | Done                                  |
-| 2A        | In progress (design pass done)        |
-| 2B, 2C    | Design pass first                     |
+| 2A        | Done                                  |
+| 2B        | Done                                  |
+| 2C        | Design pass first                     |
 | 3A, 3B, 4 | Design pass first (they depend on 2C) |
 
 Rule: slices 0C, 2A, 2B and 2C each start with a design pass against the real code in `packages/`. The pass must close the spec's "Open design findings", with `createTable` / `createRealtimeTable` reproductions first, and get an independent review before coding starts.

@@ -108,6 +108,15 @@ describe("parseClientMessage", () => {
     expect(parseClientMessage({ t: "resume", v: 1, token: "x" })).toBeNull();
   });
 
+  it("keeps a well typed game tag on resume and drops a badly typed one", () => {
+    const base = { t: "resume", v: 1, code: "ABC234", token: "abc" };
+    const tagged = { ...base, game: "ono", gameVersion: 3 };
+    expect(parseClientMessage(tagged)).toEqual(tagged);
+    expect(parseClientMessage({ ...base, game: "ono" })).toEqual({ ...base, game: "ono" });
+    expect(parseClientMessage({ ...base, game: 5, gameVersion: "3" })).toEqual(base);
+    expect(parseClientMessage({ ...base, gameVersion: 1.5 })).toEqual(base);
+  });
+
   it("rejects bad send", () => {
     expect(parseClientMessage({ t: "send", to: "host" })).toBeNull();
     expect(parseClientMessage({ t: "send", to: 5, d: 1 })).toBeNull();

@@ -202,6 +202,7 @@ export function stepRound(
   ctx: RealtimeContext<Event>,
 ): void {
   if (state.phase !== "day") return; // controls are ignored and nothing moves
+  if (state.waiting) return; // a world resumed from the entry screen waits for "Go on" (2B)
   const rate = Math.max(0, Math.min(TUNING.cheatRateMax, Math.floor(state.rate ?? 1)));
   const bots = botsOf(state);
   const seats = state.seats.length;

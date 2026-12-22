@@ -55,6 +55,12 @@ describe("which slip", () => {
     expect(ownerScreen(room(null, true), "g", false)).toBe("loading");
     expect(ownerScreen(room(null), "g", false)).toBeNull();
   });
+  test("a guest keeps the loading slip until the world's full game arrives", () => {
+    expect(ownerScreen(room(null), "g", false, true)).toBe("loading");
+    expect(ownerScreen(room(1_000), "g", false, true)).toBe("waiting");
+    expect(ownerScreen(room(null), "o", false, true)).toBeNull();
+    expect(ownerScreen(null, "g", false, true)).toBeNull();
+  });
   test("the countdown wins over a stale loading flag", () => {
     expect(ownerScreen(room(1_000, true), "g", false)).toBe("waiting");
   });

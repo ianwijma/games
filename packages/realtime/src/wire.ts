@@ -185,7 +185,12 @@ export interface KeptAnswerMessage {
 export interface PendingWhyMessage {
   k: "pj";
   e: number;
-  why: string;
+  why: string | null;
+  /**
+   * Additive (2B): the owner's restore left this device's seat out of the round (its character did
+   * not fit the saved world). The device drops its copy of the round and waits like any joiner.
+   */
+  drop?: 1;
 }
 
 export type HostMessage<State, Snapshot, Event> =

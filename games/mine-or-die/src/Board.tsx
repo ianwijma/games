@@ -45,6 +45,7 @@ import { caretsOf, ghostCarets } from "./client/carets";
 import { type ArmClock, armClock } from "./client/clock";
 import { DayEnd } from "./client/dayend";
 import { formatMoney, groupDigits } from "./client/format";
+import { GoOnSlip } from "./client/GoOn";
 import {
   type Camera,
   clampZoom,
@@ -74,8 +75,10 @@ import {
   OptionsMenu,
   PriceSlip,
 } from "./client/Hud";
+import { JoinBanner, type JoinControls } from "./client/Join";
 import { keyMove, MOVE_KEYS, typing } from "./client/keys";
 import { type Mine, mineChanged, mineOf, readMine, readPlayers } from "./client/model";
+import { PlayersSheet } from "./client/Players";
 import { perfStats } from "./client/perfstats";
 import { actionFor, pickAt } from "./client/pick";
 import { addSeatGains, liveSeatPopups, POPUP_LIFE_MS, type SeatPopups } from "./client/pickup";
@@ -295,6 +298,19 @@ export function Board(props: BoardProps) {
     [showNote],
   );
 
+  /**
+   * An owner action whose verdict the screen waits for (a pick, then the let-in; an assign): the
+   * refusal text, or null once the rules accepted it.
+   */
+  const ask = useCallback(async (action: Action): Promise<string | null> => {
+    try {
+      const ans = await propsRef.current.handle.act(action);
+      return ans.outcome === "refused" ? (ans.message ?? "Not now.") : null;
+    } catch {
+      return "Not now.";
+    }
+  }, []);
+
   // --- the HUD, the menu, the price slip ---------------------------------------------------------
 
   const state = view.game?.game ?? null;
@@ -512,9 +528,17 @@ export function Board(props: BoardProps) {
     setWorldOpen(true);
   }, []);
   const closeWorld = useCallback(() => setWorldOpen(false), []);
+  // The players sheet (owner), the same way.
+  const [playersOpen, setPlayersOpen] = useState(false);
+  const openPlayers = useCallback(() => {
+    setMenuOpen(false);
+    setPlayersOpen(true);
+  }, []);
+  const closePlayers = useCallback(() => setPlayersOpen(false), []);
   useEffect(() => {
     if (phase !== "day") {
       setWorldOpen(false);
+      setPlayersOpen(false);
       setOptions(null);
     }
   }, [phase]);
@@ -573,10 +597,12 @@ export function Board(props: BoardProps) {
   // The chat button sits where the open sheet goes: hide the shell's chat while it is open (d168).
   // Only while the sheet really renders (it needs your inventory). The menu hides it the same way.
   const sheetShown = ui.open && mine !== null;
-  overlayRef.current = menuOpen || worldOpen || options !== null;
+  overlayRef.current = menuOpen || worldOpen || playersOpen || options !== null;
   // Between days the day-end sequence owns the screen (its report mounts the chat inline): the
   // floating button would sit over the player list. The options menu can open anywhere.
-  useHideChat(sheetShown || menuOpen || worldOpen || phase !== "day" || options !== null);
+  useHideChat(
+    sheetShown || menuOpen || worldOpen || playersOpen || phase !== "day" || options !== null,
+  );
   // Opening the sheet closes the on-screen keyboard.
   useBlurOnOpen(sheetShown);
 
@@ -1093,6 +1119,17 @@ export function Board(props: BoardProps) {
 
   const buildShown = dayOn && !ui.open && buildUi.kind !== null;
 
+  // The owner's let-in prompt (2B): the pick goes first, the let-in follows its verdict (d140).
+  const joinControls: JoinControls | null =
+    props.isOwner && props.joinActions
+      ? {
+          joiners: props.view.joiners ?? [],
+          onLetIn: (id) => void propsRef.current.joinActions?.letIn(id),
+          onRefuse: (id) => void propsRef.current.joinActions?.refuse(id),
+          onPick: (id, character, device) => ask({ type: "pick", player: id, character, device }),
+        }
+      : null;
+
   // A mine's options: the ore it takes (the host's page knows it, a guest has the host's picture)
   // and the kinds still under it.
   let optionsOre: { current: ItemId; options: { item: ItemId; n: number }[] } | undefined;
@@ -1157,18 +1194,30 @@ export function Board(props: BoardProps) {
           colours={colours}
           me={me}
           isOwner={props.isOwner}
-          joins={
-            props.joinActions
-              ? {
-                  joiners: props.view.joiners ?? [],
-                  onLetIn: (id) => void props.joinActions?.letIn(id),
-                  onRefuse: (id) => void props.joinActions?.refuse(id),
-                }
-              : undefined
-          }
+          joins={joinControls ?? undefined}
           onVote={(on) => run({ type: "voteEndDay", on })}
           onWorldSettings={openWorld}
+          onPlayers={openPlayers}
           onClose={closeMenu}
+        />
+      )}
+      {/* The let-in prompt under the HUD; the menu has its own section while it is open. */}
+      {!ended && !menuOpen && state && joinControls && (
+        <JoinBanner game={state} controls={joinControls} />
+      )}
+      {dayOn && playersOpen && props.isOwner && state && (
+        <PlayersSheet
+          game={state}
+          onAssign={(player, character) => ask({ type: "assign", player, character })}
+          onClose={closePlayers}
+        />
+      )}
+      {/* A world resumed mid-day from the entry screen waits for the owner's "Go on" (2B). */}
+      {dayOn && state?.waiting === true && !menuOpen && (
+        <GoOnSlip
+          names={seats.map(nameOf)}
+          isOwner={props.isOwner}
+          onGoOn={() => void ask({ type: "goOn" })}
         />
       )}
       {dayOn && worldOpen && props.isOwner && state && (

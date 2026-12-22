@@ -3,6 +3,8 @@ import { type AnyGameModule, GameShell } from "@games/react";
 import { useEffect, useState } from "react";
 import { findGame } from "../../src/games";
 import { relayUrl } from "../../src/relay";
+import { moveSite } from "../../src/updater";
+import { siteVersion } from "../../src/version";
 
 type AnyModule = AnyGameModule;
 
@@ -33,6 +35,8 @@ export function GameClient({ slug }: { slug: string }) {
       game={module}
       relayUrl={relayUrl}
       initialCode={code}
+      moveSite={moveSite}
+      siteVersion={siteVersion}
       onCodeChange={(next) => {
         const url = `${location.pathname}${location.search}${next ? `#${next}` : ""}`;
         history.replaceState(null, "", url);

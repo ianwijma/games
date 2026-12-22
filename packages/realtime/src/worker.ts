@@ -105,6 +105,14 @@ export type PageToSim =
   | { t: "letin"; player: { id: PlayerId; name: string }; connected?: boolean }
   /** The relay confirmed the save of this tick. The simulation may run MAX_AHEAD_TICKS past it. */
   | { t: "confirmed"; tick: number }
+  /**
+   * Additive (2B). Copies the round at this tick boundary and answers with `captured` (the same
+   * `id`). With `pause` the simulation then stays paused (no tick, no action applied, no save)
+   * until `resume`, `stop` or a new `load`.
+   */
+  | { t: "capture"; id: number; pause: boolean }
+  /** Additive (2B). Ends the pause of a `capture` and goes on from this moment (no catch-up). */
+  | { t: "resume" }
   /** Stop ticking for good (round over, host lost, tab hidden). */
   | { t: "stop" };
 
@@ -164,6 +172,11 @@ export type SimToPage<State = unknown, Snapshot = unknown, Event = unknown> =
   | { t: "over"; sim: number; state: RoundState<State>; result: RealtimeResult }
   /** Paused because it is MAX_AHEAD_TICKS past the last confirmed save. */
   | { t: "waiting"; sim: number; tick: number }
+  /**
+   * Additive (2B). The answer to `capture`: a copy of the round at the tick boundary. Posted after
+   * every `keep` of the ticks it holds, so the page's host store is complete when it arrives.
+   */
+  | { t: "captured"; sim: number; id: number; state: RoundState<State> }
   /**
    * Additive. The rules called `ctx.keep`: the page stores `value` under `key` in its host store,
    * outside the saved round. Posted at once, so before every later `save` and `full`.
