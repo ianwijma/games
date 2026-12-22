@@ -286,6 +286,11 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
    * nothing else is captured or written for it ("A capture after the ended row is dropped as Final").
    */
   let endedKnown = false;
+  /**
+   * The run whose world is lost (an ended save was asked for it), also while it had no world:
+   * every capture of that run is written ended.
+   */
+  let endedRun: number | null = null;
   /** Brand-new world made for this room, no run started yet: its first Start keeps the identity. */
   let pristine = false;
   let renewing: Promise<void> | null = null;
@@ -416,6 +421,8 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
         revision: writer.nextRevision(),
         ...(info.generatorVersion !== undefined && { generatorVersion: info.generatorVersion }),
       });
+      // The run was lost while it had no world: its capture is saved as the ended world it is.
+      if (given?.runId === endedRun && !envelope.ended) envelope = { ...envelope, ended: true };
     } catch (error) {
       // The game's own `toSave` threw: nothing to write, nothing to export.
       const failed: WriteResult = {
@@ -436,6 +443,8 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
   async function saveNow(opts: { kind: SaveKind; pause: boolean; ended?: boolean }) {
     if (renewing) await renewing;
     if (unbound()) {
+      // The world is lost even while the run has no world: it sticks (Retry writes it ended).
+      if (opts.ended) endedRun = bound.runId;
       showUnbound();
       return null;
     }
@@ -565,8 +574,14 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
     fin = f;
     set({ waiting: opts.phase, error: null });
     void (async () => {
+      if (renewing) {
+        // The world was still opening: the same rule as Retry, so a run that stopped meanwhile
+        // (the page hid) writes its kept save or keeps the sheet up, never a silent leave.
+        await renewing.catch(() => {});
+        if (await saveRun(f)) await evaluate();
+        return;
+      }
       try {
-        if (renewing) await renewing;
         await finalCapture(opts.kind);
       } catch {
         // a capture that could not be taken: the queue below decides
@@ -584,7 +599,8 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
   async function finalCapture(kind: SaveKind): Promise<boolean> {
     if (endedKnown || unbound()) return true;
     const given = stamp();
-    const capture = await session.capture({ pause: true, kind, ended: false });
+    const ended = endedRun === bound.runId;
+    const capture = await session.capture({ pause: true, kind, ended });
     if (capture && !(endedKnown && !capture.ended)) await submit(capture, given);
     return capture !== null;
   }
@@ -611,6 +627,9 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
       await submit(held.capture, held.given);
       return true;
     }
+    // A capture of this run was already handed to the writer (e.g. the link dropped while the
+    // world opened): the queue decides, as for any write.
+    if (bound.lastTick !== null) return true;
     runUnsaved = f;
     f.fence.setError(true);
     set({
@@ -765,6 +784,8 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
       worldId: keep ? bound.worldId : null,
       lastTick: null,
     };
+    // The kept save of the run before is not this run's: Retry never weighs it against this one.
+    unsaved = null;
     if (keep) return Promise.resolve();
     // The old world's end (d31) is not this run's: its captures are not Final.
     endedKnown = false;

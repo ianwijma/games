@@ -683,6 +683,107 @@ describe("real session: Retry after a failed world open", () => {
     expect((await drive(moving)).result).toBe("stopped");
     expect(handoff).toBeNull();
   });
+
+  test("the kept save of an earlier run is dropped on a new run: the next run's own is written", async () => {
+    await unbound();
+    await t.ticks(100);
+    await t.disconnect(0); // run 1 (no world) keeps its teardown capture, at a high tick
+    await idle(5);
+    await t.reconnect(0);
+    await idle(20);
+    const c = controller();
+    const lobby = finalizeBackToLobby(c, () => owner().backToLobby());
+    await idle(10);
+    await drive(c.leaveWithoutSaving());
+    await drive(lobby);
+    await idle(5);
+    gate.mode = "fail";
+    await start(); // run 2: no world either, its link drops at a lower tick
+    expect(c.boundWorldId).toBeNull();
+    gate.mode = "pass";
+    atProceed = null;
+    const leaving = finalizeLeave(
+      c,
+      proceedWith(() => owner().leaveConfirmed()),
+    );
+    const note = await stoppedOnSheet(true);
+    expect(c.getState().error, "run 2's own capture was kept and written").toBeNull();
+    expect(await drive(leaving)).toBe("done");
+    expect((atProceed as Written[] | null)?.at(-1)?.note).toBe(note);
+    expectI1();
+  });
+
+  test("a lost game while the run has no world is written ended", async () => {
+    await unbound();
+    const c = controller();
+    await drive(c.saveDayEnd({ ended: true }));
+    const leaving = finalizeLeave(
+      c,
+      proceedWith(() => owner().leaveConfirmed()),
+    );
+    await stoppedOnSheet(true);
+    expect(await drive(leaving)).toBe("done");
+    const row = await store.get(lifeGame.id, c.boundWorldId as string);
+    expect(row?.ended, "the row of a lost world is ended").toBe(true);
+  });
+
+  test("the link drops while Retry opens the world: its written capture counts, no false save error", async () => {
+    await unbound();
+    atProceed = null;
+    const c = controller();
+    const leaving = finalizeLeave(
+      c,
+      proceedWith(() => owner().leaveConfirmed()),
+    );
+    await idle(10);
+    expect(c.getState().error, "the save error sheet").not.toBeNull();
+    const note = host().game.note;
+    gate.mode = "hold";
+    const retrying = c.retry();
+    await idle(5);
+    await t.disconnect(0);
+    await idle(5);
+    await t.reconnect(0);
+    await idle(20);
+    await t.setVisible(0, false);
+    await idle(5);
+    for (const open of gate.waiting.splice(0)) open();
+    await drive(retrying);
+    await idle(10);
+    expect(c.getState().error, "no save error: the run's capture was written").toBeNull();
+    expect(await drive(leaving)).toBe("done");
+    expect((atProceed as Written[] | null)?.at(-1)?.note).toBe(note);
+    expectI1();
+  });
+});
+
+describe("real session: Leave while the run's world is still opening", () => {
+  test("the page hides before the capture: the save error stays, no silent leave", async () => {
+    await seedRow("w-old", 50, "LS");
+    await continueWorld("w-old");
+    await start();
+    await t.ticks(20);
+    await backToLobby();
+    gate.mode = "hold";
+    await start();
+    await t.ticks(20);
+    const c = controller();
+    expect(c.boundWorldId).toBeNull();
+    let left = false;
+    const leaving = finalizeLeave(c, async () => {
+      left = true;
+    });
+    await idle(5);
+    await t.setVisible(0, false);
+    await idle(5);
+    for (const open of gate.waiting.splice(0)) open();
+    await idle(20);
+    expect(left, "no leave without a save or the owner's choice").toBe(false);
+    expect(c.getState().error?.phase).toBe("leave");
+    await drive(c.leaveWithoutSaving());
+    expect(await drive(leaving)).toBe("done");
+    expect(left).toBe(true);
+  });
 });
 
 describe("real session: Back to lobby while the link is down", () => {
