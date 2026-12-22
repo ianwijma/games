@@ -15,13 +15,13 @@ makes and shows it. Wireframes: [mockups/map-generator/](mockups/map-generator/)
 
 ## Parts
 
-| Part       | Where                             | Job                                                          |
-| ---------- | --------------------------------- | ------------------------------------------------------------ |
-| Settings   | `games/crime-or-die/src/map`      | One list with every setting: name, limits, default           |
-| Map maker  | `games/crime-or-die/src/map`      | Settings in, city out. Pure code, no screen                  |
-| Map drawer | `games/crime-or-die/src/draw`     | Draws a city from far away to street level. No panels        |
-| Page       | `games/crime-or-die/src/designer` | Panels, Regenerate, Share. The game won't need it            |
-| CLI        | `games/crime-or-die/cli`          | Pictures, comparisons and checks from the command line       |
+| Part       | Where                             | Job                                                    |
+| ---------- | --------------------------------- | ------------------------------------------------------ |
+| Settings   | `games/crime-or-die/src/map`      | One list with every setting: name, limits, default     |
+| Map maker  | `games/crime-or-die/src/map`      | Settings in, city out. Pure code, no screen            |
+| Map drawer | `games/crime-or-die/src/draw`     | Draws a city from far away to street level. No panels  |
+| Page       | `games/crime-or-die/src/designer` | Panels, Regenerate, Share. The game won't need it      |
+| CLI        | `games/crime-or-die/cli`          | Pictures, comparisons and checks from the command line |
 
 The game will use the first three as they are: `makeCity(settings)` gives the
 city, `CityView` draws it.
@@ -61,7 +61,7 @@ page by its full name, a preset, or a link from the page. Pictures land in
 | Curves       | The whole map is bent a little at the end, everywhere in the same way, so roads and blocks keep fitting.                                                                                                                                                                         |
 | Small things | Lamps, hydrants, trees, cars and people are never stored. Each patch of 250 m works out its own from the seed when you look at it.                                                                                                                                               |
 | Drawing      | Plain WebGL 2 in a few small files. The camera looks straight down, so tall buildings lean outward by themselves (row 12). No drawing library: less to download on a phone.                                                                                                      |
-| Designs      | `map/designs.ts` lists 35 buildings as boxes, with how often each stands in which zone. Never three the same in a row, and one landmark tower per island. `draw/art.ts` gives them their colours, windows and roof under the same name. A new building is one entry in each.      |
+| Designs      | `map/designs.ts` lists 35 buildings as boxes, with how often each stands in which zone. Never three the same in a row, and one landmark tower per island. `draw/art.ts` gives them their colours, windows and roof under the same name. A new building is one entry in each.     |
 | Lots         | `map/yards.ts` dresses what is around a building (fences, driveways, pools, containers) and gives every open lot a use, such as a car park, market, building site or playground. It also puts the rubbish in the alleys.                                                         |
 | Shore        | `map/shore.ts` fills the strip between the coast road and the sea: a beach with a pier and a marina, a harbour with cranes and ships, or a green coast with a footpath and a lighthouse.                                                                                         |
 | Bridges      | Six kinds. The road and the length decide which ones fit, and bridges after each other always differ. `draw/bridges.ts` builds the towers, cables and arches.                                                                                                                    |
