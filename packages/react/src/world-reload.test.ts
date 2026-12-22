@@ -143,8 +143,15 @@ let failSaves = false;
 let dropKinds: string[] = [];
 /** The next this many full saves are lost without a trace (their capture never came). */
 let loseFull = 0;
+/**
+ * While a list, every full save that is not lost waits here until the test releases it (calls
+ * each function): the row cannot appear behind the test's back.
+ */
+let holdFull: (() => void)[] | null = null;
 /** Recovery copies that were written. */
 let recoveries: SaveEnvelope[] = [];
+/** Recovery copies that reached the device layer, written or not. */
+let copyTries = 0;
 /** Every recovery copy fails on the device while true. */
 let failCopies = false;
 /** Every recovery copy takes this long (real ms) to reach the device: a slow disk. */
@@ -189,6 +196,7 @@ function loggedStore(inner: SaveStore): SaveStore {
     nextRevision: () => writer.nextRevision(),
     currentRevision: () => writer.currentRevision(),
     async saveRecovery(envelope) {
+      copyTries++;
       if (failCopies) return { status: "failed", revision: envelope.revision, error: "crash" };
       if (copyDelayMs > 0) await new Promise((r) => setTimeout(r, copyDelayMs));
       const result = await writer.saveRecovery(envelope);
@@ -201,6 +209,8 @@ function loggedStore(inner: SaveStore): SaveStore {
         loseFull--;
         return { status: "stale", revision: envelope.revision };
       }
+      const gate = holdFull;
+      if (gate) await new Promise<void>((resolve) => gate.push(resolve));
       if (dropKinds.includes(envelope.kind)) {
         // The page died before this write: nothing reaches the device.
         return new Promise<WriteResult>(() => {});
@@ -364,7 +374,9 @@ beforeEach(() => {
   failSaves = false;
   dropKinds = [];
   loseFull = 0;
+  holdFull = null;
   recoveries = [];
+  copyTries = 0;
   failCopies = false;
   copyDelayMs = 0;
   recoveryOn = null;
@@ -658,11 +670,31 @@ describe("the owner's page hides and shows again", () => {
 });
 
 describe("a plain reload loses a few seconds at most (2C, decision 281)", () => {
-  /** Plays `seconds` of fake time; after every 3 s the real clock runs a little, so a copy is taken and written. */
-  async function play(seconds: number) {
+  /**
+   * Plays `seconds` of fake time in steps of 3 s. After each step the play stands still (no fake
+   * time) until the copy of that very tick is written (`written`), or until a copy reached the
+   * device and failed (`tried`). However slow the machine, every step ends with its copy: the
+   * real clock only decides how long the wait takes, never what is checked.
+   */
+  async function play(seconds: number, copies: "written" | "tried" | null = null) {
     for (let s = 0; s < seconds; s += 3) {
       await t.ticks(90);
-      await new Promise((r) => setTimeout(r, 120));
+      if (copies === "written") {
+        const tick = host().game.ticks;
+        await vi.waitFor(
+          () => {
+            const newest = recoveries.at(-1)?.data as { head: { ticks: number } } | undefined;
+            expect(newest?.head.ticks ?? -1).toBeGreaterThanOrEqual(tick);
+          },
+          { timeout: 20_000, interval: 5 },
+        );
+      } else if (copies === "tried") {
+        const tries = copyTries;
+        await vi.waitFor(() => expect(copyTries).toBeGreaterThan(tries), {
+          timeout: 20_000,
+          interval: 5,
+        });
+      }
     }
   }
   /** The reload of a page that dies before its own last write (pagehide, teardown) reaches the device. */
@@ -676,10 +708,14 @@ describe("a plain reload loses a few seconds at most (2C, decision 281)", () => 
   test("30 s after the last full save, a reload goes back about 1 s, not 30 s", async () => {
     recoveryOn = { everyMs: 40, autosaveMs: 100_000_000 };
     await newWorld();
-    await idle(20);
+    // The first row is written as the world starts; its write is real IndexedDB work.
+    await vi.waitFor(async () => expect(await store.get(worldGame.id, "w-first")).not.toBeNull(), {
+      timeout: 20_000,
+      interval: 5,
+    });
     const first = (await store.get(worldGame.id, "w-first"))?.revision;
     expect(first, "the first row").toBe(1);
-    await play(30);
+    await play(30, "written");
     await t.ticks(30); // one more second, since the last copy
     const before = host().game.ticks;
     expect(before).toBeGreaterThan(850);
@@ -733,7 +769,7 @@ describe("a plain reload loses a few seconds at most (2C, decision 281)", () => 
     recoveryOn = { everyMs: 40, autosaveMs: 100_000_000 };
     await newWorld();
     await idle(20);
-    await play(12);
+    await play(12, "written");
     await drive(controller().saveNow({ kind: "background", pause: false }));
     const saved = (await store.get(worldGame.id, "w-first"))?.revision;
     expect(saved).toBe(2);
@@ -747,11 +783,18 @@ describe("a plain reload loses a few seconds at most (2C, decision 281)", () => 
   test("the first full saves are lost and the page hides right after Start: a row still comes, and a reload finds the world", async () => {
     recoveryOn = { everyMs: 40, autosaveMs: 100_000_000 };
     loseFull = 2; // the save of the first moment and the hide's save never reach the device
+    // Every full save after those two waits at the gate until the check below is done: the
+    // retries (a growing wait, and at once when a copy finds no row) cannot write the row early.
+    const gate: (() => void)[] = [];
+    holdFull = gate;
     await newWorld();
     controller().onHidden();
     await t.setVisible(0, false);
-    await idle(5);
+    // Both lost saves reached the device layer (in whichever order the triggers came).
+    await vi.waitFor(() => expect(loseFull).toBe(0), { timeout: 20_000, interval: 5 });
     expect(await store.get(worldGame.id, "w-first"), "no row yet").toBeNull();
+    holdFull = null;
+    for (const release of gate.splice(0)) release();
     await t.setVisible(0, true);
     controller().onVisible();
     // Tried again, with a wait that grows, until a row exists.
@@ -774,7 +817,7 @@ describe("a plain reload loses a few seconds at most (2C, decision 281)", () => 
     await idle(20);
     // Every copy fails on the device (the write is lost); full saves still work.
     failCopies = true;
-    await play(9);
+    await play(9, "tried");
     expect(controller().getState().error, "a lost copy shows no error").toBeNull();
     const before = host().game.ticks;
     await reloadThatDies();
