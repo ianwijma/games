@@ -733,12 +733,18 @@ export function SlotTip({
   stamp,
   prices,
   sheetOpen,
+  controls,
+  note,
 }: {
   index: number;
   slot: Slot;
   stamp: number;
   /** The sheet is open: a tap on the world does not plant then. */
   sheetOpen: boolean;
+  /** The build buttons (Turn, Place, the ore picker) are up: the label stays clear of them. */
+  controls: boolean;
+  /** The refusal note on screen, if any: the label does not cover it either. */
+  note: string | null;
   /** Today's pit prices: the label shows the unit price only. */
   prices: State["prices"];
 }) {
@@ -761,10 +767,27 @@ export function SlotTip({
       Math.max(at.left + at.width / 2 - area.left - w / 2, 6),
       area.width - w - 6,
     );
-    const above = at.top - area.top - h - 6;
+    let above = at.top - area.top - h - 6;
+    // The build buttons sit just above the hotbar, where this label goes: it must not hide Place.
+    // Whatever of them it would overlap, it rides above (the ore picker sits over the other two).
+    if (controls || note) {
+      const x0 = left + area.left;
+      const x1 = x0 + w;
+      const bars = [...root.querySelectorAll(".mod-buildbar, .mod-ores, .mod-note span")].map((c) =>
+        c.getBoundingClientRect(),
+      );
+      for (let pass = 0; pass < bars.length; pass++) {
+        const y0 = above + area.top;
+        const hit = bars.find(
+          (b) => x0 < b.right && x1 > b.left && y0 < b.bottom && y0 + h > b.top,
+        );
+        if (!hit) break;
+        above = hit.top - area.top - h - 6;
+      }
+    }
     el.style.left = `${Math.round(left)}px`;
     el.style.top = `${Math.round(above >= 4 ? above : at.bottom - area.top + 6)}px`;
-  }, [index, text, stamp]);
+  }, [index, text, stamp, controls, note]);
   if (!text) return null;
   return (
     <div

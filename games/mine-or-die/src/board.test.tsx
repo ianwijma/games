@@ -1250,6 +1250,56 @@ describe("Board: item name on tap", () => {
     expect(m.act).not.toHaveBeenCalled();
   });
 
+  it("the label does not cover Turn or Place, nor a note, when it would sit over them", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const rig = createRig(1);
+    standBeforeRun(rig, 1);
+    rig.give(0, "belt", 3);
+    const m = mount(1, { rig });
+    // jsdom has no layout: the board is 667 x 320, the belt slot sits under the build bar, the label
+    // is 90 x 36, and the bar and a note are where the stylesheet puts them.
+    const boxes: Record<string, [number, number, number, number]> = {
+      ".mod-buildbar": [200, 196, 460, 248],
+      ".mod-note span": [225, 158, 442, 196],
+    };
+    const rectOf = ([l, t, r, b]: [number, number, number, number]) =>
+      ({ left: l, top: t, right: r, bottom: b, width: r - l, height: b - t }) as DOMRect;
+    const spy = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (
+      this: Element,
+    ) {
+      for (const [sel, box] of Object.entries(boxes)) if (this.matches(sel)) return rectOf(box);
+      if (this.matches('[data-slot="0"]')) return rectOf([360, 256, 420, 300]);
+      if (this.querySelector(":scope > .mod-tip")) return rectOf([0, 0, 667, 320]);
+      return rectOf([0, 0, 0, 0]);
+    });
+    const w = vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return this.classList.contains("mod-tip") ? 90 : 0;
+    });
+    const h = vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return this.classList.contains("mod-tip") ? 36 : 0;
+    });
+    try {
+      click(slot(0));
+      m.pump();
+      // Over its slot the label would be at 214..250, on top of Place (196..248): it rides above.
+      expect($(".mod-confirm")).not.toBeNull();
+      expect($(".mod-tip").style.top).toBe("154px");
+      // A note that arrives while it is up: the label moves above that too.
+      m.emit({ t: "note", p: rig.ids[0] as string, text: "You cannot build there." });
+      m.pump();
+      expect($(".mod-note").textContent).toBe("You cannot build there.");
+      expect($(".mod-tip").style.top).toBe("116px");
+    } finally {
+      spy.mockRestore();
+      w.mockRestore();
+      h.mockRestore();
+    }
+  });
+
   it("in the sheet a tap names the item, and tap-then-tap still moves without a label", () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const rig = createRig(1);
