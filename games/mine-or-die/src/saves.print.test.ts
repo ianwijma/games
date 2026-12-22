@@ -1,7 +1,12 @@
 import { it } from "vitest";
-import { buildStep2 } from "./saves.fixtures";
+import { buildStep2, buildStep3 } from "./saves.fixtures";
 
 /** `PRINT_SAVE=1 npx vitest run src/saves.print.test.ts` prints the step 2 fixture (`test/saves/step2.json`). */
 it.skipIf(!process.env.PRINT_SAVE)("prints step2", () => {
   process.stdout.write(`@@step2.json\n${JSON.stringify(buildStep2())}\n@@end\n`);
+});
+
+/** The same for the step 3 fixture (`test/saves/step3.json`). */
+it.skipIf(!process.env.PRINT_SAVE)("prints step3", () => {
+  process.stdout.write(`@@step3.json\n${JSON.stringify(buildStep3())}\n@@end\n`);
 });
