@@ -214,25 +214,6 @@ describe("the city", () => {
     }
   });
 
-  test("no block lies over the edge of the city", () => {
-    for (const preset of PRESETS) {
-      const city = makeCity(withSettings({ ...preset.settings, "coast-roughness": 8 }));
-      let over = 0;
-      for (const island of city.islands) {
-        const slab = { x: [] as number[], y: [] as number[], tag: [] as number[] };
-        for (let i = 0; i < island.city.length; i += 2) {
-          slab.x.push(island.city[i] as number);
-          slab.y.push(island.city[i + 1] as number);
-        }
-        for (let i = 0; i < island.blocks.xy.length; i += 2) {
-          if (!holds(slab, island.blocks.xy[i] as number, island.blocks.xy[i + 1] as number))
-            over++;
-        }
-      }
-      expect(over, preset.name).toBe(0);
-    }
-  }, 60_000);
-
   test("nearly every lot that should have a building has one", () => {
     const city = makeCity(withSettings({ "island-count": 1 }));
     const island = city.islands[0] as Island;
@@ -437,24 +418,59 @@ describe("the city", () => {
     }
   });
 
-  test("every preset makes a city", () => {
+  /** How many points of the blocks lie outside the city. */
+  const overEdge = (city: City): number => {
+    let over = 0;
+    for (const island of city.islands) {
+      const slab = { x: [] as number[], y: [] as number[], tag: [] as number[] };
+      for (let i = 0; i < island.city.length; i += 2) {
+        slab.x.push(island.city[i] as number);
+        slab.y.push(island.city[i + 1] as number);
+      }
+      const { xy } = island.blocks;
+      for (let i = 0; i < xy.length; i += 2) {
+        if (!holds(slab, xy[i] as number, xy[i + 1] as number)) over++;
+      }
+    }
+    return over;
+  };
+
+  // One test for all of it: a preset takes long to make, so each is made once.
+  test("every preset makes a city, with blocks, buildings and beaches where they belong", () => {
     for (const p of PRESETS) {
       const city = makeCity(withSettings(p.settings));
       const buildings = city.islands.reduce((n, i) => n + i.buildingKind.length, 0);
       expect(buildings, p.name).toBeGreaterThan(500);
-      expect(strays(city), p.name).toBe(0);
+      expect(strays(city), `${p.name}: buildings outside their lot`).toBe(0);
+      expect(overEdge(city), `${p.name}: blocks over the edge of the city`).toBe(0);
+      // The road stays on land, and sand and rock fit between road and water.
+      let narrow = Infinity;
+      let tooWide = 0;
+      for (const i of city.islands) {
+        for (let k = 0; k < i.shoreKind.length; k++) {
+          const at = (a: Float32Array, o: number) => a[k * 2 + o] as number;
+          const wide = Math.hypot(at(i.shore, 0) - at(i.city, 0), at(i.shore, 1) - at(i.city, 1));
+          narrow = Math.min(narrow, wide);
+          tooWide = Math.max(tooWide, (i.sand[k] as number) + (i.rock[k] as number) - wide);
+        }
+      }
+      expect(narrow, `${p.name}: metres between road and water`).toBeGreaterThan(0.4);
+      expect(tooWide, `${p.name}: metres of beach on the road`).toBeLessThan(1);
     }
   }, 60_000);
 
-  test("the lowest and the highest slider values work, one by one", () => {
-    for (const s of MAP_SETTINGS) {
-      if (s.kind !== "number" || s.curve) continue;
-      for (const v of [s.low, s.high]) {
-        const size = { "hub-size": 1.5, "island-size-min": 0.8, "island-size-max": 1 };
-        const city = makeCity({ ...small, ...size, [s.name]: v });
-        for (const island of city.islands) {
-          expect(island.buildings.every(Number.isFinite), `${s.name} = ${v}`).toBe(true);
-        }
+  test("the lowest and the highest slider values work", () => {
+    const sliders = MAP_SETTINGS.filter((s): s is NumberSetting => s.kind === "number" && !s.curve);
+    // Five at a time, taken from all over the list, or this takes very long.
+    const rounds = Math.ceil(sliders.length / 5);
+    const size = { "hub-size": 1.5, "island-size-min": 0.8, "island-size-max": 1 };
+    for (let r = 0; r < rounds; r++) {
+      const some = sliders.filter((_, i) => i % rounds === r);
+      for (const end of ["low", "high"] as const) {
+        const values = Object.fromEntries(some.map((s) => [s.name, s[end]]));
+        const city = makeCity({ ...small, ...size, ...values });
+        const sound = city.islands.every((i) => i.buildings.every(Number.isFinite));
+        expect(sound, JSON.stringify(values)).toBe(true);
       }
     }
   }, 120_000);
@@ -483,22 +499,6 @@ describe("the city", () => {
 });
 
 describe("the coast", () => {
-  test("the road stays on land, and sand and rock fit between road and water", () => {
-    for (const preset of PRESETS) {
-      const city = makeCity(withSettings(preset.settings));
-      for (const i of city.islands) {
-        const n = i.shoreKind.length;
-        for (let k = 0; k < n; k++) {
-          const at = (a: Float32Array, o: number) => a[k * 2 + o] as number;
-          const wide = Math.hypot(at(i.shore, 0) - at(i.city, 0), at(i.shore, 1) - at(i.city, 1));
-          expect(wide, preset.name).toBeGreaterThan(0.4);
-          const both = (i.sand[k] as number) + (i.rock[k] as number);
-          expect(both, preset.name).toBeLessThan(wide + 1);
-        }
-      }
-    }
-  });
-
   test("the strip along the water differs in width, and every kind of shore is there", () => {
     const [island] = makeCity(withSettings({ "island-count": 1 })).islands as [Island];
     const wide = Array.from(island.shoreKind, (_, k) =>

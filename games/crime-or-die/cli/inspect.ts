@@ -23,12 +23,13 @@ export interface Finding {
 
 /** A coarse grid, so "what is near this point" does not walk over the whole island. */
 class Near<T> {
-  private readonly cells = new Map<string, T[]>();
+  private readonly cells = new Map<number, T[]>();
+  private readonly none: T[] = [];
   constructor(private readonly size: number) {}
   add(x0: number, y0: number, x1: number, y1: number, item: T) {
     for (let i = Math.floor(x0 / this.size); i <= Math.floor(x1 / this.size); i++) {
       for (let j = Math.floor(y0 / this.size); j <= Math.floor(y1 / this.size); j++) {
-        const key = `${i},${j}`;
+        const key = i * 1e6 + j;
         const list = this.cells.get(key);
         if (list) list.push(item);
         else this.cells.set(key, [item]);
@@ -36,7 +37,8 @@ class Near<T> {
     }
   }
   at(x: number, y: number): T[] {
-    return this.cells.get(`${Math.floor(x / this.size)},${Math.floor(y / this.size)}`) ?? [];
+    const key = Math.floor(x / this.size) * 1e6 + Math.floor(y / this.size);
+    return this.cells.get(key) ?? this.none;
   }
 }
 
@@ -47,15 +49,40 @@ const boxOf = (p: Poly): [number, number, number, number] => [
   Math.max(...p.y),
 ];
 
-/** Blocks and the roads between them. Outside it are the coast and the sea. */
-function cityOf(island: Island): Poly {
-  const city: Poly = { x: [], y: [], tag: [] };
-  for (let i = 0; i < island.city.length; i += 2) {
-    city.x.push(island.city[i] as number);
-    city.y.push(island.city[i + 1] as number);
-    city.tag.push(0);
+/**
+ * Blocks and the roads between them. Outside it are the coast and the sea. Its outline has
+ * thousands of points, so the edges are kept per strip of land, from north to south.
+ */
+class Town {
+  private readonly strips = new Map<number, [number, number, number, number][]>();
+  readonly x0: number;
+  readonly x1: number;
+  readonly y0: number;
+  readonly y1: number;
+  constructor({ city }: Island) {
+    let [x0, x1, y0, y1] = [Infinity, -Infinity, Infinity, -Infinity];
+    for (let i = 0, j = city.length - 2; i < city.length; j = i, i += 2) {
+      const [ax, ay] = [city[j] as number, city[j + 1] as number];
+      const [bx, by] = [city[i] as number, city[i + 1] as number];
+      [x0, x1] = [Math.min(x0, bx), Math.max(x1, bx)];
+      [y0, y1] = [Math.min(y0, by), Math.max(y1, by)];
+      const last = Math.floor(Math.max(ay, by) / 40);
+      for (let s = Math.floor(Math.min(ay, by) / 40); s <= last; s++) {
+        const strip = this.strips.get(s);
+        if (strip) strip.push([ax, ay, bx, by]);
+        else this.strips.set(s, [[ax, ay, bx, by]]);
+      }
+    }
+    [this.x0, this.x1, this.y0, this.y1] = [x0, x1, y0, y1];
   }
-  return city;
+  holds(x: number, y: number): boolean {
+    let inside = false;
+    for (const [ax, ay, bx, by] of this.strips.get(Math.floor(y / 40)) ?? []) {
+      if (ay > y === by > y) continue;
+      if (x < ((bx - ax) * (y - ay)) / (by - ay) + ax) inside = !inside;
+    }
+    return inside;
+  }
 }
 
 export function inspect(city: City): Finding[] {
@@ -68,12 +95,12 @@ export function inspect(city: City): Finding[] {
   for (const island of city.islands) check(island, note);
   // A bridge flies over water, not over the houses of an island it does not go to.
   for (const island of city.islands) {
-    const town = cityOf(island);
+    const town = new Town(island);
     for (const { line, from, to } of city.bridges) {
       if (island.index === from || island.index === to) continue;
       for (let k = 0; k < line.length; k += 3) {
         const [x, y] = [line[k] as number, line[k + 1] as number];
-        if (!holds(town, x, y)) continue;
+        if (!town.holds(x, y)) continue;
         note("a bridge runs over another island", x, y);
         break;
       }
@@ -89,21 +116,24 @@ function check(island: Island, note: (what: string, x: number, y: number) => voi
     blocks.add(...boxOf(p), p);
   }
   const buildings = new Near<number>(100);
-  const at = (b: number, k: number) => island.buildings[b * BUILDING_STRIDE + k] as number;
+  // Asked for millions of times, so not looked up through the import every time.
+  const [data, stride, B] = [island.buildings, BUILDING_STRIDE, BUILDING];
+  const at = (b: number, k: number) => data[b * stride + k] as number;
   /** Inside the walls of building b, at least `deep` metres. */
   const within = (b: number, x: number, y: number, deep: number) => {
-    const dx = x - at(b, BUILDING.x);
-    const dy = y - at(b, BUILDING.y);
-    const u = Math.abs(dx * at(b, BUILDING.ux) + dy * at(b, BUILDING.uy));
-    const v = Math.abs(dy * at(b, BUILDING.ux) - dx * at(b, BUILDING.uy));
-    return u < at(b, BUILDING.width) / 2 - deep && v < at(b, BUILDING.depth) / 2 - deep;
+    const dx = x - at(b, B.x);
+    const dy = y - at(b, B.y);
+    const u = Math.abs(dx * at(b, B.ux) + dy * at(b, B.uy));
+    const v = Math.abs(dy * at(b, B.ux) - dx * at(b, B.uy));
+    return u < at(b, B.width) / 2 - deep && v < at(b, B.depth) / 2 - deep;
   };
   for (let b = 0; b < island.buildingKind.length; b++) {
     const [x, y] = [at(b, BUILDING.x), at(b, BUILDING.y)];
     const r = Math.hypot(at(b, BUILDING.width), at(b, BUILDING.depth)) / 2;
     buildings.add(x - r, y - r, x + r, y + r, b);
   }
-  const names = Object.keys(SPOT);
+  const names: string[] = [];
+  for (const [name, kind] of Object.entries(SPOT)) names[kind] = name;
   for (let b = 0; b < island.buildingKind.length; b++) {
     const [w, d] = [at(b, BUILDING.width) / 2, at(b, BUILDING.depth) / 2];
     const [ux, uy] = [at(b, BUILDING.ux), at(b, BUILDING.uy)];
@@ -134,17 +164,16 @@ function check(island: Island, note: (what: string, x: number, y: number) => voi
     const p = polyAt(island.paths, i);
     water.add(...boxOf(p), p);
   }
-  const city = cityOf(island);
+  const town = new Town(island);
   // A road is never so wide that you can't see a block from the middle of it.
-  const [x0, y0, x1, y1] = boxOf(city);
   const ring = Array.from({ length: 16 }, (_, i): [number, number] => {
     const [a, r] = [(i / 8) * Math.PI * 2, i < 8 ? 20 : 40];
     return [Math.cos(a) * r, Math.sin(a) * r];
   });
   const paved = (x: number, y: number) =>
-    holds(city, x, y) && !blocks.at(x, y).some((p) => holds(p, x, y));
-  for (let x = x0; x < x1; x += 30) {
-    for (let y = y0; y < y1; y += 30) {
+    town.holds(x, y) && !blocks.at(x, y).some((p) => holds(p, x, y));
+  for (let x = town.x0; x < town.x1; x += 30) {
+    for (let y = town.y0; y < town.y1; y += 30) {
       if (paved(x, y) && ring.every(([a, b]) => paved(x + a, y + b))) {
         note("a plain of asphalt where a block should be", x, y);
       }
@@ -155,17 +184,17 @@ function check(island: Island, note: (what: string, x: number, y: number) => voi
     const y = island.spots[s * SPOT_STRIDE + 1] as number;
     // On a roof.
     if ((island.spots[s * SPOT_STRIDE + 4] as number) > 0) continue;
-    const name = names.find((n) => SPOT[n as keyof typeof SPOT] === island.spotKind[s]);
+    const name = names[island.spotKind[s] as number];
     // A sign hangs on a wall, and boats and rocks belong in the water.
     if (name === "sign") continue;
     if (name === "boat" || name === "rock") {
-      if (holds(city, x, y)) note(`${name} in the city`, x, y);
+      if (town.holds(x, y)) note(`${name} in the city`, x, y);
       continue;
     }
     if (buildings.at(x, y).some((b) => within(b, x, y, 0.4)))
       note(`${name} inside a building`, x, y);
     if (water.at(x, y).some((p) => holds(p, x, y))) note(`${name} in a pond or a pool`, x, y);
-    if (!blocks.at(x, y).some((p) => holds(p, x, y)) && holds(city, x, y)) {
+    if (paved(x, y)) {
       note(`${name} on a road`, x, y);
     }
   }
