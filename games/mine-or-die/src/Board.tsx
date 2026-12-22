@@ -449,11 +449,13 @@ export function Board(props: BoardProps) {
     if (first && dayMinutes * 60 - left >= SLIP_MS / 1000) return;
     setSlip(true);
   }, [day, left, dayMinutes, phase]);
+  // While the slip is touched or scrolled the time stands still; after that it has its full time again.
+  const [slipHeld, setSlipHeld] = useState(false);
   useEffect(() => {
-    if (!slip) return;
+    if (!slip || slipHeld) return;
     const timer = setTimeout(() => setSlip(false), SLIP_MS);
     return () => clearTimeout(timer);
-  }, [slip]);
+  }, [slip, slipHeld]);
 
   // --- building ---------------------------------------------------------------------------------
 
@@ -1616,7 +1618,12 @@ export function Board(props: BoardProps) {
         />
       )}
       {dayOn && slip && state && !menuOpen && (
-        <PriceSlip prices={state.prices} mode={state.settings.priceMode} onClose={closeSlip} />
+        <PriceSlip
+          prices={state.prices}
+          mode={state.settings.priceMode}
+          onClose={closeSlip}
+          onHold={setSlipHeld}
+        />
       )}
       {dayOn && options && (
         <OptionsMenu

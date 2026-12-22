@@ -159,18 +159,73 @@ export function PriceList({
   );
 }
 
-/** Today's prices, a slip over the world for a few seconds or until it is tapped (Defaults). */
+/** How long after its last scroll event the slip counts as scrolled (a flick keeps on a moment). */
+const SLIP_SCROLL_MS = 250;
+
+/**
+ * Today's prices, a slip over the world for a few seconds or until it is tapped (Defaults). While a
+ * finger is on it or it scrolls (a short phone shows 3 of its 14 rows) `onHold(true)` says so, and
+ * `onHold(false)` when it is let go; the board runs the time out only while it is not held.
+ */
 export function PriceSlip({
   prices,
   mode,
   onClose,
+  onHold,
 }: {
   prices: State["prices"];
   mode?: PriceMode;
   onClose(): void;
+  onHold?(held: boolean): void;
 }) {
+  const touches = useRef(new Set<number>());
+  const scrolling = useRef(false);
+  const settle = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const hold = useRef(onHold);
+  hold.current = onHold;
+  const held = useRef(false);
+  const update = (): void => {
+    const now = touches.current.size > 0 || scrolling.current;
+    if (now === held.current) return;
+    held.current = now;
+    hold.current?.(now);
+  };
+  useEffect(
+    () => () => {
+      if (settle.current) clearTimeout(settle.current);
+      // Gone while held (the menu opened over it): the board must not wait for a release.
+      if (held.current) hold.current?.(false);
+    },
+    [],
+  );
+  const lift = (e: { pointerId: number }): void => {
+    touches.current.delete(e.pointerId);
+    update();
+  };
   return (
-    <button type="button" className="mod-slip" data-control onClick={onClose}>
+    <button
+      type="button"
+      className="mod-slip"
+      data-control
+      onClick={onClose}
+      onPointerDown={(e) => {
+        touches.current.add(e.pointerId);
+        update();
+      }}
+      onPointerUp={lift}
+      onPointerCancel={lift}
+      onPointerLeave={lift}
+      onScroll={() => {
+        scrolling.current = true;
+        update();
+        if (settle.current) clearTimeout(settle.current);
+        settle.current = setTimeout(() => {
+          settle.current = null;
+          scrolling.current = false;
+          update();
+        }, SLIP_SCROLL_MS);
+      }}
+    >
       <span className="mod-slip-title">Today's prices</span>
       <PriceList prices={prices} {...(mode && { mode })} />
       <span className="mod-slip-hint">Tap to close</span>

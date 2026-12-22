@@ -1826,6 +1826,51 @@ describe("Board: the HUD and the menu (1B)", () => {
     expect(host.querySelector(".mod-slip")).toBeNull();
   });
 
+  const slipPointer = (type: "pointerdown" | "pointerup" | "pointercancel") =>
+    act(() => {
+      $(".mod-slip").dispatchEvent(
+        new PointerEvent(type, { pointerId: 7, pointerType: "touch", bubbles: true }),
+      );
+    });
+  const slipShown = () => host.querySelector(".mod-slip") !== null;
+
+  it("the price slip waits while it is touched, then has its full 5 s again (finding 6)", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    mount();
+    act(() => vi.advanceTimersByTime(3000));
+    slipPointer("pointerdown");
+    act(() => vi.advanceTimersByTime(20_000));
+    expect(slipShown()).toBe(true);
+    slipPointer("pointerup");
+    act(() => vi.advanceTimersByTime(4900));
+    expect(slipShown()).toBe(true);
+    act(() => vi.advanceTimersByTime(200));
+    expect(slipShown()).toBe(false);
+  });
+
+  it("the price slip waits while it scrolls, and a cancelled touch does not hold it for good", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    mount();
+    act(() => vi.advanceTimersByTime(3000));
+    // A finger starts a scroll: the browser cancels the pointer and the scroll events follow.
+    slipPointer("pointerdown");
+    slipPointer("pointercancel");
+    for (let i = 0; i < 20; i++) {
+      act(() => {
+        $(".mod-slip").dispatchEvent(new Event("scroll"));
+        vi.advanceTimersByTime(100);
+      });
+    }
+    // 2 s of scrolling: it is past the original 5 s mark (3 s + 2 s) and still there.
+    expect(slipShown()).toBe(true);
+    // The last scroll event settles after 250 ms; then the full time starts again.
+    act(() => vi.advanceTimersByTime(250));
+    act(() => vi.advanceTimersByTime(4900));
+    expect(slipShown()).toBe(true);
+    act(() => vi.advanceTimersByTime(200));
+    expect(slipShown()).toBe(false);
+  });
+
   it("a reload in the middle of a day shows no price slip", () => {
     const rig = createRig(1);
     rig.state.dayTick = 600 * 30;
