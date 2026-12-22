@@ -68,6 +68,9 @@ const LOOKAHEAD = 1;
 const LOOP_FADE = 0.3;
 /** Seconds a change of a loop's volume takes. */
 const LOOP_RAMP = 0.2;
+/** A music wish older than this is not guessed forward when the context runs again, milliseconds. */
+const STALE_WISH_MS = 1000;
+
 /** The least spread between two taps that tells a resume did not help, milliseconds. */
 const TAP_GAP = 500;
 /** Seconds a place sound is cut over when an own sound needs its voice. */
@@ -271,6 +274,12 @@ export function createSoundPlayer(options: PlayerOptions = {}): SoundPlayer {
   function revive(): void {
     if (!active()) return;
     cut();
+    if (wish && clock() - wishAt > STALE_WISH_MS) {
+      // Long ago: a guess would be wrong. The next frame brings the facts and starts it.
+      wish = null;
+      wanted = [];
+      return;
+    }
     syncLoops();
     if (wish) {
       const passed = ((clock() - wishAt) / 1000) * wish.rate;

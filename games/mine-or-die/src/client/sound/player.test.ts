@@ -525,7 +525,7 @@ describe("hidden and the switch", () => {
     expect(t.ctx().of("delay")).toHaveLength(delays);
   });
 
-  it("shown resumes, and the music comes back at a bar and the loops with it", async () => {
+  it("shown soon resumes, and the music comes back at a bar and the loops with it", async () => {
     const t = await ready();
     t.ctx().currentTime = 10;
     t.player.music(wish());
@@ -535,7 +535,7 @@ describe("hidden and the switch", () => {
     const delays = t.ctx().of("delay").length;
     const sources = t.ctx().of("source").length;
     const oscs = t.ctx().of("osc").length;
-    t.wait(5000);
+    t.wait(500);
     t.ctx().currentTime = 20;
     t.player.setHidden(false);
     await settle();
@@ -560,6 +560,29 @@ describe("hidden and the switch", () => {
     expect(t.ctx().state).toBe("running");
     t.player.play("step", 1, 0, true);
     expect(t.ctx().of("source")).toHaveLength(1);
+  });
+
+  it("shown after a long time: nothing is guessed or started, the next frame starts it", async () => {
+    const t = await ready();
+    t.ctx().currentTime = 10;
+    t.player.music(wish());
+    t.player.loops([voice()]);
+    t.player.setHidden(true);
+    await settle();
+    const delays = t.ctx().of("delay").length;
+    const sources = t.ctx().of("source").length;
+    t.wait(5000);
+    t.ctx().currentTime = 20;
+    t.player.setHidden(false);
+    await settle();
+    expect(t.ctx().state).toBe("running");
+    expect(t.ctx().of("delay")).toHaveLength(delays);
+    expect(t.ctx().of("source")).toHaveLength(sources);
+    // The next frame brings the facts again.
+    t.player.music(wish({ seconds: 105 }));
+    t.player.loops([voice()]);
+    expect(t.ctx().of("delay")).toHaveLength(delays + 1);
+    expect(t.ctx().of("source")).toHaveLength(sources + 1);
   });
 
   it("a quick hide and show: the suspend lands late and the context is resumed anyway", async () => {
