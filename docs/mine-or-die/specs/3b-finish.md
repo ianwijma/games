@@ -17,7 +17,7 @@ Gate G5 (tool and sapling art, d109) is approved: decisions 290 to 293, images `
 | `axe`     | 2 planks + 1 iron plate  | 0.5 s   | 1     | none      |
 | `pickaxe` | 2 planks + 2 iron plates | 0.5 s   | 1     | none      |
 
-- Both ids go at the end of `ITEM_IDS`; both recipes at the end of `RECIPE_LIST`, hand only (no `machine`). The wire uses indexes into both lists.
+- Both ids go at the end of `ITEM_IDS`; both recipes in `RECIPE_LIST` right after `plank` (so they sit near the top of the crafting view), hand only (no `machine`). The wire uses indexes into both lists.
 - `stackSize(item)` returns 1 for the two tools and 20 for the rest. The two direct reads of `TUNING.stackSize` in `area/guest.ts`: `validSlots` must use `stackSize(slot.item)`; `validMachine` may stay (no recipe takes or makes a tool).
 - Tools travel like every item: belts, arms, chests (one a slot), the pit (worth nothing, d156).
 - Icons: `drawItem` in `art/icons.ts`. The new sapling icon (d292) replaces the old one everywhere an item icon is drawn.
