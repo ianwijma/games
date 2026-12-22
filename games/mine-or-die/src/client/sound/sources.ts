@@ -4,7 +4,6 @@
  * comparison of two versions of a chunk's content. Pure and cheap: it runs four times a second, and a
  * chunk's list of machines is made again only when the chunk's version (or full install) changed.
  */
-import { chunkKeyOf, runAt } from "../../area/beltnet";
 import { parseKey } from "../../area/chunk";
 import {
   type AreaCache,
@@ -16,7 +15,7 @@ import {
   minesOf,
 } from "../../area/guest";
 import type { ChunkContent } from "../../area/wire";
-import { DIRS, KINDS } from "../../kinds";
+import { KINDS } from "../../kinds";
 import { SOUND, WORLD } from "../../tuning";
 import { buildingAt, chunkKey, tileAt, type WorldView } from "../../world";
 import type { BeltReader } from "../beltruns";
@@ -90,29 +89,6 @@ function machinesIn(cache: AreaCache, world: WorldView, key: string): Source[] {
   return out;
 }
 
-/** The tiles of a chunk's belt runs: tile index -> run id (`beltruns.ts` walks the same way). */
-function runTiles(cache: AreaCache, world: WorldView, key: string): Map<number, number> {
-  const tiles = new Map<number, number>();
-  const buildings = world.chunks[key]?.b;
-  for (const [id, run] of beltsOf(cache).net.runs) {
-    if (chunkKeyOf(id) !== key) continue;
-    let index = runAt(id).index;
-    let x = index % CHUNK;
-    let y = Math.floor(index / CHUNK);
-    for (let j = 0; j < run.length; j++) {
-      index = y * CHUNK + x;
-      tiles.set(index, id);
-      const b = buildings?.[index];
-      if (!b) break;
-      const d = DIRS[b.rot] as readonly [number, number];
-      x += d[0];
-      y += d[1];
-      if (x < 0 || y < 0 || x >= CHUNK || y >= CHUNK) break;
-    }
-  }
-  return tiles;
-}
-
 /**
  * Chooses the voices: the nearest first, at most `SOUND.maxMachineVoices`, `PER_KIND` of a kind, and
  * one that sounded (`chosen`) counts `STICKY_TILES` nearer. Sorts `cands` (by `e`), fills `out`, and
@@ -165,10 +141,9 @@ export function pickVoices(cands: Source[], chosen: Set<string>, out: Source[]):
 interface ChunkMemory {
   ver: number;
   whole: number | undefined;
-  /** The belt net's count of changes the run tiles were made for. */
-  gen: number;
   machines: Source[];
-  runs: Map<number, number> | null;
+  /** The look (`stamp`) that last used this chunk: older ones are out of range and dropped. */
+  used: number;
 }
 
 export interface Sources {
@@ -180,12 +155,14 @@ export interface Sources {
   voices(
     cache: AreaCache,
     world: WorldView,
-    belts: Pick<BeltReader, "tile">,
+    belts: Pick<BeltReader, "tile" | "runOf">,
     x: number,
     y: number,
   ): readonly Source[];
   /** Forgets the chunk lists and who sounded. */
   forget(): void;
+  /** How many chunks' machine lists are kept: the ones the last look used. */
+  remembered(): number;
 }
 
 export function createSources(): Sources {
@@ -208,13 +185,15 @@ export function createSources(): Sources {
     }
     const whole = chunkWhole(cache, key);
     const have = memory.get(key);
-    if (have && have.ver === ver && have.whole === whole) return have;
+    if (have && have.ver === ver && have.whole === whole) {
+      have.used = stamp;
+      return have;
+    }
     const made: ChunkMemory = {
       ver,
       whole,
-      gen: -1,
       machines: machinesIn(cache, world, key),
-      runs: null,
+      used: stamp,
     };
     memory.set(key, made);
     return made;
@@ -270,7 +249,6 @@ export function createSources(): Sources {
         }
       }
       // Belts: the tiles within reach that have an item on them, on a run that moves.
-      const gen = beltsOf(cache).net.gen;
       const t0x = Math.floor(x - BELT_TILES);
       const t1x = Math.floor(x + BELT_TILES);
       const t0y = Math.floor(y - BELT_TILES);
@@ -286,11 +264,7 @@ export function createSources(): Sources {
           if (world.chunks[key]?.b?.[index]?.kind !== "belt") continue;
           const mem = memoryOf(cache, world, key);
           if (!mem) continue;
-          if (mem.runs === null || mem.gen !== gen) {
-            mem.runs = runTiles(cache, world, key);
-            mem.gen = gen;
-          }
-          const id = mem.runs.get(index);
+          const id = belts.runOf(key, index);
           if (id === undefined || !belts.tile(key, index) || !isMoving(cache, id)) continue;
           const at = ty * 65536 + tx;
           let s = beltTiles.get(at);
@@ -304,8 +278,11 @@ export function createSources(): Sources {
         }
       }
       if (movingAt.size > 512) movingAt.clear();
+      // A long walk must not keep every chunk it passed: what this look did not use is dropped.
+      for (const [key, mem] of memory) if (mem.used !== stamp) memory.delete(key);
       return pickVoices(cands, chosen, out);
     },
+    remembered: () => memory.size,
     forget() {
       owner = null;
       memory.clear();

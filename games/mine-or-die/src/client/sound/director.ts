@@ -86,7 +86,7 @@ export interface FrameFacts {
   cache: AreaCache;
   world: WorldView;
   /** The belts as drawn (`pics.belts`). */
-  belts: Pick<BeltReader, "tile">;
+  belts: Pick<BeltReader, "tile" | "runOf">;
   /** How fast the factory runs (`factoryRate`): 0 when it stands. */
   rate: number;
   /** How many things are open: the sheet, a machine panel, another's items, the menu, the overview, options. */

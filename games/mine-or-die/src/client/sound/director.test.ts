@@ -51,7 +51,7 @@ const player = (seat: number, x: number, y: number, more: Partial<ScenePlayer> =
     ...more,
   }) as ScenePlayer;
 
-const NO_BELTS = { tile: () => undefined };
+const NO_BELTS = { tile: () => undefined, runOf: () => undefined };
 
 /** The heard names of a frame: a name, and "!" after it for your own. */
 const label = (w: { name: string; own: boolean }): string => `${w.name}${w.own ? "!" : ""}`;

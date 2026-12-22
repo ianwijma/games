@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Item, NetRun } from "../../area/beltnet";
 import { diffContent, emptyContent, fullPart } from "../../area/chunk";
 import { type AreaCache, applyArea, beltsOf, cacheView, createAreaCache } from "../../area/guest";
@@ -74,7 +74,7 @@ const rigOf = (): { cache: AreaCache; world: () => WorldView } => {
   return { cache, world: () => cacheView(cache, 7, SETTINGS) };
 };
 
-const NO_BELTS = { tile: () => undefined };
+const NO_BELTS = { tile: () => undefined, runOf: () => undefined };
 const loopsOf = (voices: readonly Source[]): LoopName[] => voices.map((v) => v.loop);
 
 describe("machines near a point", () => {
@@ -295,7 +295,12 @@ function runOn(
   const net = beltsOf(cache).net;
   net.runs.set(id, run);
   net.gen += 1;
+  for (let j = 0; j < length; j++) RUN_TILES.set(row * CHUNK + from + j, id);
 }
+
+/** What the belt reader says of tile -> run for the runs `runOn` made (chunk 0,0). */
+const RUN_TILES = new Map<number, number>();
+beforeEach(() => RUN_TILES.clear());
 
 const beltRow = (row: number, from: number, length: number): ChunkContent =>
   content((c) => {
@@ -303,9 +308,10 @@ const beltRow = (row: number, from: number, length: number): ChunkContent =>
   });
 
 /** A reader that says the tiles `has` names carry an item. */
-const reader = (has: (index: number) => boolean): Pick<BeltReader, "tile"> => ({
+const reader = (has: (index: number) => boolean): Pick<BeltReader, "tile" | "runOf"> => ({
   tile: (_key: string, index: number): BeltQueue | undefined =>
     has(index) ? [["coal", 1]] : undefined,
+  runOf: (_key: string, index: number): number | undefined => RUN_TILES.get(index),
 });
 
 describe("belts near a point", () => {
@@ -325,6 +331,49 @@ describe("belts near a point", () => {
     );
     expect(loopsOf(out)).toEqual(["belt"]);
     expect(out[0]?.d).toBeLessThanOrEqual(BELT_TILES);
+  });
+
+  it("does not walk the net's runs: the reader already knows which run a tile is on", () => {
+    const { cache, world } = rigOf();
+    install(cache, "0,0", 1, beltRow(8, 2, 10));
+    runOn(cache, 8, 2, 10, [[20, 19]]);
+    const walked = vi.spyOn(beltsOf(cache).net.runs, Symbol.iterator);
+    const entries = vi.spyOn(beltsOf(cache).net.runs, "entries");
+    const sources = createSources();
+    for (let i = 0; i < 3; i++) {
+      beltsOf(cache).net.gen += 1;
+      const out = sources.voices(
+        cache,
+        world(),
+        reader(() => true),
+        6,
+        8.5,
+      );
+      expect(loopsOf(out)).toEqual(["belt"]);
+    }
+    expect(walked).not.toHaveBeenCalled();
+    expect(entries).not.toHaveBeenCalled();
+  });
+
+  it("forgets the chunks it left far behind", () => {
+    const { cache, world } = rigOf();
+    const sources = createSources();
+    // A long walk along a row of chunks, each with a working mine.
+    for (let cx = 0; cx < 8; cx++) {
+      install(
+        cache,
+        `${cx},0`,
+        1,
+        content((c) => mine(c, 4, 4)),
+      );
+    }
+    for (let cx = 0; cx < 8; cx++) {
+      sources.voices(cache, world(), NO_BELTS, cx * CHUNK + 4, 4);
+    }
+    expect(sources.remembered()).toBeLessThanOrEqual(
+      (2 * Math.ceil(SOUND.hearingTiles / CHUNK) + 2) ** 2,
+    );
+    expect(sources.remembered()).toBeLessThan(8);
   });
 
   it("a standing belt is silent (its items did not move)", () => {
