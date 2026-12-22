@@ -1,17 +1,21 @@
 "use client";
 /**
- * The world settings dialog (1B feedback item 8): a modal in the game's dark skin, owner only. For
- * now it holds the day length; later world settings go here too. Changes are a draft until Save;
- * Cancel, the close button, Escape and a tap on the dark around it throw the draft away. A native
- * `<dialog>` opened with `showModal` gives the focus trap and the inert world behind it.
+ * The world settings dialog (1B feedback item 8): a modal in the game's dark skin, owner only. It
+ * holds the day length and, since 2A, the owner wait (d130). Changes
+ * are a draft until Save; Cancel, the close button, Escape and a tap on the dark around it throw
+ * the draft away. A native `<dialog>` opened with `showModal` gives the focus trap and the inert
+ * world behind it.
  */
 import { useEffect, useRef, useState } from "react";
+import { TUNING } from "../tuning";
 import { DayLengthPicker } from "./DayLengthPicker";
 import { useSheetGuard } from "./guard";
 
 export interface WorldSettingsValues {
   /** The day length from the next day on, in minutes. */
   dayMinutes: number;
+  /** Minutes the room waits for a gone owner (2A, d130). */
+  ownerWait: number;
 }
 
 export function WorldSettings({
@@ -26,7 +30,9 @@ export function WorldSettings({
   const ref = useRef<HTMLDialogElement>(null);
   useSheetGuard(ref);
   const [draft, setDraft] = useState<WorldSettingsValues>(values);
-  const changed = draft.dayMinutes !== values.dayMinutes;
+  const dayChanged = draft.dayMinutes !== values.dayMinutes;
+  const joinChanged = draft.ownerWait !== values.ownerWait;
+  const changed = dayChanged || joinChanged;
 
   useEffect(() => {
     const el = ref.current;
@@ -88,6 +94,24 @@ export function WorldSettings({
               minutes={draft.dayMinutes}
               onPick={(dayMinutes) => setDraft({ ...draft, dayMinutes })}
             />
+          </section>
+          <section className="mod-section">
+            <h3>Owner wait</h3>
+            <fieldset className="mod-chips-row" aria-label="Owner wait">
+              {TUNING.ownerWaitChoices.map((m) => (
+                <button
+                  type="button"
+                  key={m}
+                  className="mod-choice"
+                  data-control
+                  aria-pressed={draft.ownerWait === m}
+                  onClick={() => setDraft({ ...draft, ownerWait: m })}
+                >
+                  {m} min
+                </button>
+              ))}
+            </fieldset>
+            <p className="mod-caption">How long everyone waits when you are away</p>
           </section>
         </div>
         <footer className="mod-dialog-foot">

@@ -1,6 +1,7 @@
 import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { RoomClient, type RoomEvents, webSocketTransport } from "@games/net";
 import { createFakeClock } from "@games/relay-core";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { loadState } from "./persistence";
@@ -147,6 +148,102 @@ describe("restart with a state file", () => {
     await waitFor("timeout applied", () => players.every((p) => p.view()?.timeouts === 1));
     expect(players[0]?.view()?.turn).not.toBe(turnBefore);
     expect(players.map(movesOf)).toEqual([[1], [1]]);
+  });
+});
+
+describe("a fixed-owner room across a restart", () => {
+  const WAIT = 20_000;
+  const clients: RoomClient[] = [];
+  afterEach(() => {
+    for (const c of clients.splice(0)) c.close();
+  });
+
+  const mk = (relay: RunningRelay) => {
+    const c = new RoomClient({
+      transport: webSocketTransport(wsUrl(relay)),
+      mode: "realtime",
+      game: "test",
+      gameVersion: 1,
+      reconnect: { minMs: 20, maxMs: 100 },
+    });
+    clients.push(c);
+    return c;
+  };
+  /** An owner (the host, playing) and a guest in a fixed-owner real-time room. */
+  async function fixedRoom(clock: ReturnType<typeof createFakeClock>) {
+    const relay = await start({ port: 0, hub: { clock } });
+    const owner = mk(relay);
+    const info = await owner.create({ name: "Ann", fixedOwner: { waitMs: WAIT } });
+    const guest = mk(relay);
+    await guest.join(info.code, { name: "Bob" });
+    await waitFor("owner is host", () => owner.isHost);
+    owner.commit(1, { n: 1 }, [], "playing");
+    await waitFor("commit stored", () => relay.hub.snapshot().rooms[0]?.checkpoint?.seq === 1);
+    return { relay, owner, guest, info };
+  }
+  const allBack = () => clients.every((c) => c.status === "connected");
+  async function down(relay: RunningRelay) {
+    await quiesce(relay.hub);
+    await relay.close();
+    await waitFor("clients to notice", () => clients.every((c) => c.status === "reconnecting"));
+  }
+  const closedOf = (c: RoomClient) => {
+    const seen: RoomEvents["closed"][] = [];
+    c.on("closed", (e) => void seen.push(e));
+    return seen;
+  };
+
+  it("a Waiting room keeps its deadline, and closes at it on the new relay", async () => {
+    const clock = createFakeClock();
+    const { relay, owner, guest } = await fixedRoom(clock);
+    owner.commit(2, { n: 2 }, [], undefined, "away");
+    const deadline = clock.now() + WAIT;
+    await waitFor("guest sees the wait", () => guest.room?.fixedOwner?.deadline === deadline);
+    clock.advance(5000); // time passes, D is still ahead
+    await down(relay);
+    const second = await start({ port: relay.port, hub: { clock } });
+    await waitFor("clients to resume", allBack);
+    expect(owner.room?.fixedOwner?.deadline).toBe(deadline);
+    expect(guest.room?.fixedOwner?.deadline).toBe(deadline);
+    const closed = closedOf(guest);
+    clock.advance(WAIT - 5000 - 1);
+    expect(second.hub.stats().rooms).toBe(1);
+    clock.advance(1);
+    await waitFor("closed", () => closed.length === 1);
+    expect(closed[0]).toMatchObject({ reason: "room-closed", why: "owner-gone" });
+    expect(second.hub.stats().rooms).toBe(0);
+  });
+
+  it("a Present room starts its wait at the restore, and ownerBack then loads", async () => {
+    const clock = createFakeClock();
+    const { relay, owner, guest } = await fixedRoom(clock);
+    expect(guest.room?.fixedOwner?.deadline).toBeNull();
+    clock.advance(2000); // less than the watchdog: the owner is still Present when the relay stops
+    await down(relay);
+    await start({ port: relay.port, hub: { clock } });
+    await waitFor("clients to resume", allBack);
+    const deadline = clock.now() + WAIT;
+    expect(guest.room?.fixedOwner).toMatchObject({ deadline, loading: false });
+    expect(owner.room?.fixedOwner).toMatchObject({ deadline, loading: false });
+    await waitFor("owner is host again", () => owner.isHost);
+    owner.setRoom({ ownerBack: true });
+    await waitFor("loading", () => guest.room?.fixedOwner?.loading === true);
+    expect(guest.room?.fixedOwner?.deadline).toBeNull();
+  });
+
+  it("a deadline that passed while the relay was down drops the room; resume gets room-not-found", async () => {
+    const clock = createFakeClock();
+    const { relay, owner, guest } = await fixedRoom(clock);
+    owner.commit(2, { n: 2 }, [], undefined, "away");
+    await waitFor("guest sees the wait", () => guest.room?.fixedOwner?.deadline != null);
+    const closed = [closedOf(owner), closedOf(guest)];
+    await down(relay);
+    clock.advance(WAIT + 1);
+    const second = await start({ port: relay.port, hub: { clock } });
+    expect(second.hub.stats().rooms).toBe(0);
+    expect(logs.some((l) => /restored 0 rooms \(1 expired/.test(l.message))).toBe(true);
+    await waitFor("both told", () => closed.every((c) => c.length === 1));
+    for (const c of closed) expect(c[0]).toMatchObject({ reason: "resume-failed" });
   });
 });
 

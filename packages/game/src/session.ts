@@ -1,7 +1,7 @@
 import { RoomClient, type RoomStatus, type TokenStorage, type Transport } from "@games/net";
-import type { Checkpoint, Json, Outgoing } from "@games/protocol";
+import type { ByeWhy, Checkpoint, Json, Outgoing, OwnerInfo, OwnerMark } from "@games/protocol";
 import { LIMITS } from "@games/protocol";
-import type { Clock } from "@games/relay-core";
+import { type Clock, systemClock } from "@games/relay-core";
 import {
   CHAT,
   type ChatChannel,
@@ -19,6 +19,7 @@ import {
   LIVE_MAX_REJECTS,
   MAX_REJECTS,
   OWNER_GRACE_MS,
+  OWNER_HEARTBEAT_MS,
   pruneAnswers,
   type RejectedAction,
   reconcile,
@@ -33,6 +34,7 @@ import {
   viewOutgoing,
 } from "./engine";
 import {
+  DEFAULT_OWNER_WAIT_MS,
   type GameDefinition,
   GameError,
   type LobbyPlayer,
@@ -87,14 +89,23 @@ export interface SessionSnapshot<V, C> {
   /**
    * Set when the session ended for good (kicked, room closed, seat lost...).
    * `why: "update"`: the room was closed because a newer version replaces the relay.
+   * `why: "owner-gone"` or `"owner-left"`: the owner of a fixed-owner room did not come back, or left.
    * `reason: "outdated"`: a reconnect was refused because this page is too old; reload it.
    */
-  closed: { reason: string; message?: string; why?: "update" } | null;
+  closed: { reason: string; message?: string; why?: ByeWhy; code?: string } | null;
   /**
    * Relay-clock ms (compare with `Session.serverNow()`) at which the relay will close this room
    * for an update; null when it is not draining, the drain was called off, or the session ended.
    */
   drainAt: number | null;
+  /**
+   * The relay's owner state of a fixed-owner room (`owner: "fixed"`), else null. `deadline`
+   * (relay-clock ms, compare with `Session.serverNow()`) is not null while the owner is gone or
+   * hidden: guests freeze and count down to it. `loading`: the owner is back and loads the
+   * world (no countdown). `creator` is the owner's id; it never changes. Also null when the
+   * relay's welcome had no `fixedOwner` (an old relay): the page then plays without the opt-in.
+   */
+  fixedOwner: OwnerInfo | null;
 }
 
 export interface Session<A, V, C> {
@@ -194,6 +205,55 @@ export function createSessionCore<A, P, Slice, C>(
     ...(options.reconnect && { reconnect: options.reconnect }),
   });
 
+  const clock: Clock = options.clock ?? systemClock;
+
+  // -- fixed owner (2A, d116) ----------------------------------------------
+
+  const optedIn = game.owner === "fixed";
+  let warnedOldRelay = false;
+  /**
+   * The relay's creator of a fixed-owner room: the owner, always. Null when the game did not opt
+   * in, or the welcome had no `fixedOwner` (an old relay): the page then plays as a game without
+   * the opt-in and says so once in the console.
+   */
+  const fixedCreator = (): PlayerId | null => {
+    if (!optedIn) return null;
+    const info = client.room?.fixedOwner;
+    if (info) return info.creator;
+    if (client.room && !warnedOldRelay) {
+      warnedOldRelay = true;
+      console.warn(
+        `${game.id}: the relay did not bind the room to its owner (an old relay); playing without a fixed owner`,
+      );
+    }
+    return null;
+  };
+  /** Guests wait while the owner is away or loading: their actions are held, not sent. */
+  const ownerBlocked = (): boolean => {
+    const info = fixedCreator() === null ? undefined : client.room?.fixedOwner;
+    return (
+      info !== undefined && client.me !== info.creator && (info.deadline !== null || info.loading)
+    );
+  };
+  const clampWait = (ms: number) =>
+    Math.min(LIMITS.ownerWaitMaxMs, Math.max(LIMITS.ownerWaitMinMs, Math.round(ms)));
+  /** The hook's wait for a state (null = outside a round), clamped to the relay's range. */
+  const waitFor = (config: C, play: P | null) => {
+    let ms: number = DEFAULT_OWNER_WAIT_MS;
+    try {
+      const asked = driver.ownerWaitMs?.(config, play);
+      if (asked !== undefined && Number.isFinite(asked)) ms = asked;
+    } catch (error) {
+      console.warn(`${game.id}: ownerWaitMs threw; using the default wait`, error);
+    }
+    return clampWait(ms);
+  };
+  /** What this host last asked the relay for, so a repeated value is not sent again. */
+  let waitAsked: number | null = null;
+  /** True once this term has sent a commit marked `ready` (reset by a host change and by `away`). */
+  let readySent = false;
+  let heartbeat: unknown = null;
+
   const listeners = new Set<() => void>();
   let closedInfo: SessionSnapshot<Slice, C>["closed"] = null;
   let destroyed = false;
@@ -243,6 +303,7 @@ export function createSessionCore<A, P, Slice, C>(
   const transmit = (entry: Pending) => {
     if (view === null || client.status !== "connected") return;
     if (host === null && client.isHost) return; // host event not processed yet; it flushes afterwards
+    if (ownerBlocked()) return; // the owner is away: held until its `owner` message says it is back
     // During live play a guest has one session command outstanding: the checkpoint keeps only the
     // newest refusal per peer, so two outstanding ones could lose the older one's refusal.
     if (
@@ -374,19 +435,97 @@ export function createSessionCore<A, P, Slice, C>(
     const now = opts.now ?? Math.floor(client.serverNow());
     if (!opts.takeover && livePlaying()) {
       // Peer and owner changes wait in memory for the driver's next commit.
-      reconcile(game, h.state, room.peers, now);
+      reconcile(game, h.state, room.peers, now, fixedCreator());
       syncOwnerAlarm(h);
       giveOwner(false);
       return;
     }
     const next = structuredClone(h.state);
-    reconcile(game, next, room.peers, now);
+    reconcile(game, next, room.peers, now, fixedCreator());
     if (live && next.phase !== "lobby") {
       const saved = live.save();
       if (saved !== null) next.game = saved;
     }
     commit(next, { apart: opts.takeover === true && live !== undefined });
     giveOwner(opts.takeover === true);
+  };
+
+  // -- fixed owner: marks, wait, heartbeat ---------------------------------
+
+  /**
+   * The mark of the commit being made, or undefined for none. `explicit` is the driver's own
+   * answer for a commit it makes (`DriverContext.commit`); else the live driver's `ownerMark`;
+   * else (turn-based, or a live driver without one) `ready` on the first commit of a term. `ready`
+   * is sent once per term: a duplicate would only be a plain commit.
+   */
+  const markFor = (phase: Phase, explicit?: OwnerMark | null): OwnerMark | undefined => {
+    if (fixedCreator() === null || !client.isHost) return undefined;
+    const mark =
+      explicit !== undefined
+        ? explicit
+        : live?.ownerMark
+          ? live.ownerMark(phase)
+          : readySent
+            ? null
+            : "ready";
+    if (mark === "ready") return readySent ? undefined : "ready";
+    return mark ?? undefined;
+  };
+
+  /** Call after a commit went out with `mark`. */
+  const markSent = (mark: OwnerMark | undefined) => {
+    if (mark === "ready") {
+      readySent = true;
+      stopHeartbeat();
+    } else if (mark === "away") readySent = false;
+  };
+
+  /** Asks the relay for a new wait length when `ms` differs from what it has. Host only. */
+  const askWait = (ms: number) => {
+    const info = fixedCreator() === null ? undefined : client.room?.fixedOwner;
+    if (!info || !client.isHost) return;
+    const wait = clampWait(ms);
+    if (wait === info.waitMs || wait === waitAsked) return;
+    if (client.setRoom({ ownerWaitMs: wait })) waitAsked = wait;
+  };
+
+  /** The hook evaluated on a state the session itself committed (turn-based, lobby, results, takeover). */
+  const syncWait = (state: State) => {
+    if (driver.ownerWaitMs === undefined || fixedCreator() === null) return;
+    askWait(waitFor(state.config, state.phase === "lobby" ? null : (state.game as P | null)));
+  };
+
+  const stopHeartbeat = () => {
+    if (heartbeat !== null) clock.clearTimer(heartbeat);
+    heartbeat = null;
+  };
+
+  /**
+   * From `ownerBack` until the first `ready` commit of the term: the head again every
+   * `OWNER_HEARTBEAT_MS`, unmarked while visible and `away` once hidden. It keeps the relay's
+   * watchdog fed while a slow world loads.
+   */
+  const startHeartbeat = () => {
+    if (heartbeat !== null || readySent) return;
+    const beat = () => {
+      heartbeat = null;
+      if (destroyed || readySent || host === null || client.status !== "connected") return;
+      recommit();
+      heartbeat = clock.setTimer(beat, OWNER_HEARTBEAT_MS);
+    };
+    heartbeat = clock.setTimer(beat, OWNER_HEARTBEAT_MS);
+  };
+
+  /** The head we hold, committed again as seq + 1 with no `out` (the mark is the driver's). */
+  const recommit = (): number | null => {
+    const h = host;
+    if (!h || !client.room || client.me === null) return null;
+    const seq = h.seq + 1;
+    const mark = markFor(h.state.phase);
+    if (!client.commit(seq, asJson(h.state), [], undefined, mark)) return null;
+    h.seq = seq;
+    markSent(mark);
+    return seq;
   };
 
   /** The owner last given to the live driver; undefined before the first call. */
@@ -440,10 +579,13 @@ export function createSessionCore<A, P, Slice, C>(
       driver.mode === "realtime" && (next.phase !== before || next.phase === "lobby")
         ? next.phase
         : undefined;
-    if (!client.commit(seq, asJson(next), out, realtimePhase)) return false;
+    const mark = markFor(next.phase);
+    if (!client.commit(seq, asJson(next), out, realtimePhase, mark)) return false;
+    markSent(mark);
     h.state = next;
     h.seq = seq;
     h.viewKey = viewKey(next);
+    syncWait(next);
     // A real-time room is locked by the relay itself, from `realtimePhase`.
     const locked = next.phase !== "lobby";
     if (driver.mode !== "realtime" && room.locked !== locked) client.setRoom({ locked });
@@ -462,7 +604,7 @@ export function createSessionCore<A, P, Slice, C>(
   };
 
   /** The driver's own commit while "playing": its play state plus the session's lobby fields. */
-  const driverCommit = (play: P, out: Outgoing[] = []): number | null => {
+  const driverCommit = (play: P, out: Outgoing[] = [], ownerMark?: OwnerMark): number | null => {
     const h = host;
     if (!h || !client.room || client.me === null || h.state.phase !== "playing") return null;
     const seq = h.seq + 1;
@@ -475,7 +617,10 @@ export function createSessionCore<A, P, Slice, C>(
     // view is repaired by the next host's takeover commit; a returning peer gets its own. Our own
     // copy is applied when the relay confirms the commit.
     const viewChanged = h.viewKey !== undefined && h.viewKey !== viewKey(next);
-    if (!client.commit(seq, asJson(next), out)) return null;
+    // The run's own commit: it marks itself (`ready` once it holds a playable head, `away` hidden).
+    const mark = markFor("playing", ownerMark ?? null);
+    if (!client.commit(seq, asJson(next), out, undefined, mark)) return null;
+    markSent(mark);
     h.state = next;
     h.seq = seq;
     if (viewChanged) {
@@ -496,7 +641,7 @@ export function createSessionCore<A, P, Slice, C>(
     const room = client.room;
     if (!h || !room || client.me === null || h.state.phase !== "playing") return null;
     const next: State = { ...h.state, game: play, phase: "ended" };
-    reconcile(game, next, room.peers, Math.floor(client.serverNow()));
+    reconcile(game, next, room.peers, Math.floor(client.serverNow()), fixedCreator());
     return commit(next) ? h.seq : null;
   };
 
@@ -545,6 +690,7 @@ export function createSessionCore<A, P, Slice, C>(
         round: h.seq + 1,
         connected: connectedIds(),
         peers: client.room?.peers ?? [],
+        fixedOwner: fixedCreator(),
       });
       next.acks[from] = n;
       commit(next); // if not connected the sender simply retries after the next host event
@@ -766,11 +912,21 @@ export function createSessionCore<A, P, Slice, C>(
     players: () => host?.state.players ?? view?.v.players ?? [],
     shared: () => (view?.v.game ?? null) as Json | null,
     owner: () => (host ? host.state.ownerId : (view?.v.ownerId ?? null)),
+    config: () => (host ? host.state.config : (view?.v.config ?? null)),
     round: () => view?.v.round ?? null,
     serverNow: () => client.serverNow(),
     send: (to, data, channel) => client.send(to, data, channel),
     note: (about, text) => hostNote(about, text),
     commit: driverCommit,
+    recommit: () => recommit(),
+    ownerState: () => (fixedCreator() === null ? null : (client.room?.fixedOwner ?? null)),
+    ownerBack() {
+      if (fixedCreator() === null || !client.isHost || host === null) return false;
+      if (!client.setRoom({ ownerBack: true })) return false;
+      startHeartbeat();
+      return true;
+    },
+    setOwnerWaitMs: (ms) => askWait(ms),
     commitOverhead(out = []) {
       const h = host;
       if (!h) return 0;
@@ -781,6 +937,24 @@ export function createSessionCore<A, P, Slice, C>(
     },
     end: driverEnd,
     handoff: (to) => client.handoff(to),
+    addPlayer({ id, name }) {
+      const h = host;
+      if (!client.isHost || !h || h.state.phase === "lobby") return false;
+      if (h.state.players.some((p) => p.id === id)) return false;
+      // In memory: it rides on the driver's next commit, and its view reaches everyone then.
+      h.state.players = [...h.state.players, { id, name, ready: true }];
+      refresh();
+      return true;
+    },
+    removePlayer(id) {
+      const h = host;
+      if (!client.isHost || !h || h.state.phase === "lobby") return false;
+      if (!h.state.players.some((p) => p.id === id)) return false;
+      h.state.players = h.state.players.filter((p) => p.id !== id);
+      refresh();
+      return true;
+    },
+    kick: (peer, reason) => (client.isHost ? client.kick(peer, reason) : false),
     refresh: () => refresh(),
   };
   const live = driver.live?.(ctx);
@@ -831,7 +1005,12 @@ export function createSessionCore<A, P, Slice, C>(
         resendChat();
       }
       // Without a link we cannot be sure we are still host; only a `host` event grants the role.
-      if (status !== "connected") host = null;
+      if (status !== "connected") {
+        host = null;
+        readySent = false;
+        waitAsked = null;
+        stopHeartbeat();
+      }
       live?.status(status);
       refresh();
     }),
@@ -841,22 +1020,35 @@ export function createSessionCore<A, P, Slice, C>(
     client.on("drain", () => {
       if (!refused) refresh();
     }),
-    client.on("closed", ({ reason, message, why }) => {
+    client.on("closed", ({ reason, message, why, code }) => {
       if (reason === "local" || refused) return;
       closedInfo = {
         reason,
         ...(message !== undefined && { message }),
         ...(why !== undefined && { why }),
+        ...(code !== undefined && { code }),
       };
       host = null;
+      stopHeartbeat();
       rejectAll(message ?? "Disconnected");
       disposeLive();
+      refresh();
+    }),
+    client.on("owner", () => {
+      if (refused) return;
+      // Guests held their actions while the owner was away: they go out now it is back.
+      flush(false);
+      live?.ownerChanged?.();
       refresh();
     }),
     client.on("host", (event) => {
       if (refused) return;
       resync = true;
       termCounter++;
+      // A new term: the relay's Present/Waiting/Loading is decided afresh by this host's commits.
+      readySent = false;
+      waitAsked = null;
+      stopHeartbeat();
       if (event.isHost) {
         initHost(event.hostId, event.epoch, event.checkpoint);
       } else {
@@ -964,6 +1156,7 @@ export function createSessionCore<A, P, Slice, C>(
       view: live ? live.snapshot() : ((v?.game ?? null) as Slice | null),
       closed: closedInfo,
       drainAt: closedInfo === null ? client.drainAt : null,
+      fixedOwner: fixedCreator() === null ? null : (room?.fixedOwner ?? null),
     };
   };
 
@@ -978,6 +1171,7 @@ export function createSessionCore<A, P, Slice, C>(
     destroyed = true;
     for (const off of unsubscribe) off();
     host = null;
+    stopHeartbeat();
   };
 
   /** A join or resume that the room's identity check refused must not look like success. */
@@ -990,6 +1184,10 @@ export function createSessionCore<A, P, Slice, C>(
       const room = await client.create({
         name,
         maxPeers: Math.min(driver.maxPeers(game), LIMITS.maxPeersPerRoom),
+        // One opt-in, both modes: the relay binds the room to this seat and times the owner's wait.
+        ...(optedIn && { fixedOwner: { waitMs: waitFor(game.defaultConfig, null) } }),
+        // Real-time only: the relay keeps the room open while a round runs.
+        ...(game.lateJoin === true && { lateJoin: true as const }),
       });
       return room.code;
     },

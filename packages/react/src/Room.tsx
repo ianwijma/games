@@ -5,6 +5,8 @@ import { Chat } from "./Chat";
 import { inviteLink } from "./code";
 import { copyText } from "./copy";
 import { minPlayersFor, playersNeeded, seatLayout, startLabel } from "./lobby";
+import { OwnerSlip } from "./OwnerSlips";
+import { ownerClosed, ownerClosedText, ownerClosedTitle, ownerScreen } from "./owner";
 import { leaveLabel, RealtimePlay } from "./RealtimePlay";
 import { SoundToggle } from "./SoundToggle";
 import { type AnyGameModule, isRealtimeModule } from "./types";
@@ -27,6 +29,15 @@ const closedText: Record<string, string> = {
   error: "The connection failed.",
 };
 
+/** A seat kicked while it was still waiting for the owner's let-in was refused, not removed. */
+export const refusedText = "The owner didn't let you in this time.";
+
+/** The closed screen's words: `refused` (kicked while pending) changes only the `kicked` text. */
+export const closedMessage = (reason: string, message?: string, refused = false) =>
+  reason === "kicked" && refused
+    ? refusedText
+    : (closedText[reason] ?? message ?? "The game has ended.");
+
 /** Closed because a newer version replaced the relay, or refused to reconnect an old page: reloading is the way on. */
 export const isUpdateClose = (reason: string, why?: string) =>
   why === "update" || reason === "outdated";
@@ -35,16 +46,42 @@ export function Closed({
   reason,
   message,
   why,
+  code,
+  fixed = false,
+  isOwner = false,
+  refused = false,
   onExit,
   onReload,
 }: {
   reason: string;
+  /** The seat was still waiting for the owner's let-in when it was kicked: a refusal. */
+  refused?: boolean;
   message?: string | undefined;
   why?: string | undefined;
+  /** With `reason: "resume-failed"`: the relay's refusal (`room-not-found` or `bad-token`). */
+  code?: string | undefined;
+  /** The game has `owner: "fixed"`: the owner's closed worlds get their own words. */
+  fixed?: boolean;
+  /** This device is the room's owner. */
+  isOwner?: boolean;
   onExit(): void;
   /** Forgets the room, then reloads the page. Without it an update close offers "Back to start". */
   onReload?: (() => void) | undefined;
 }) {
+  const worldClosed = isUpdateClose(reason, why)
+    ? null
+    : ownerClosed(fixed, isOwner, reason, why, code);
+  if (worldClosed) {
+    return (
+      <div className={`${cardClass} narrow flex flex-col gap-3`} role="alert">
+        <h1 className="text-xl">{ownerClosedTitle[worldClosed]}</h1>
+        <p>{ownerClosedText[worldClosed]}</p>
+        <Button variant="primary" onClick={() => onExit()}>
+          Back to start
+        </Button>
+      </div>
+    );
+  }
   if (onReload && isUpdateClose(reason, why)) {
     return (
       <div className={`${cardClass} narrow flex flex-col gap-3`} role="alert">
@@ -62,8 +99,8 @@ export function Closed({
   }
   return (
     <div className={`${cardClass} narrow flex flex-col gap-3`} role="alert">
-      <h1 className="text-xl">Disconnected</h1>
-      <p>{closedText[reason] ?? message ?? "The game has ended."}</p>
+      <h1 className="text-xl">{reason === "kicked" && refused ? "Not let in" : "Disconnected"}</h1>
+      <p>{closedMessage(reason, message, refused)}</p>
       <Button variant="primary" onClick={() => onExit()}>
         Back to start
       </Button>
@@ -118,6 +155,10 @@ export function Room({
   onLeave?(): Promise<void>;
 }) {
   const snap = useSession(session);
+  // Remembers that this seat waited for the owner's let-in: a kick then is the owner's refusal.
+  const wasPending = useRef(false);
+  if ((snap.view as { pending?: unknown } | null | undefined)?.pending) wasPending.current = true;
+  else if (!snap.closed) wasPending.current = false;
   const [toast, setToast] = useState<string | null>(null);
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [chatSlot, setChatSlot] = useState<HTMLElement | null>(null);
@@ -154,6 +195,10 @@ export function Room({
         reason={snap.closed.reason}
         message={snap.closed.message}
         why={snap.closed.why}
+        code={snap.closed.code}
+        fixed={game.definition.owner === "fixed"}
+        isOwner={snap.isOwner}
+        refused={wasPending.current}
         onExit={onExit}
         onReload={onReload}
       />
@@ -172,19 +217,6 @@ export function Room({
 
   const realtime = isRealtimeModule(game);
   const turnGame = isRealtimeModule(game) ? null : game;
-  if (realtime && onLeave && (snap.phase === "playing" || snap.phase === "ended")) {
-    return (
-      <RealtimePlay
-        game={game}
-        // biome-ignore lint/suspicious/noExplicitAny: the session is the real-time one for a real-time module
-        session={session as any}
-        // biome-ignore lint/suspicious/noExplicitAny: the view is the real-time view for a real-time module
-        snap={snap as any}
-        leave={onLeave}
-      />
-    );
-  }
-
   const leave =
     realtime && onLeave
       ? () => void onLeave().catch(() => {})
@@ -192,6 +224,38 @@ export function Room({
           session.leave();
           onExit(true);
         };
+  // A fixed-owner game: over the frozen table, "Waiting for (owner)…" with the relay's countdown,
+  // "(Owner) is back, loading the world", or (the owner's own) "The world could not be loaded.".
+  const failed = realtime && snap.view?.loadFailed === true;
+  const screen = ownerScreen(snap.fixedOwner, snap.me, failed);
+  const ownerSlip = (
+    <OwnerSlip
+      screen={screen}
+      ownerName={snap.players.find((p) => p.isOwner)?.name ?? "the owner"}
+      deadline={snap.fixedOwner?.deadline ?? null}
+      serverNow={session.serverNow}
+      leaveText={realtime ? leaveLabel(snap.status) : "Leave"}
+      onLeave={leave}
+      onRetry={() => (session as { retryLoad?(): void }).retryLoad?.()}
+      theme={game.ownerTheme}
+    />
+  );
+  if (realtime && onLeave && (snap.phase === "playing" || snap.phase === "ended")) {
+    return (
+      <>
+        <RealtimePlay
+          game={game}
+          // biome-ignore lint/suspicious/noExplicitAny: the session is the real-time one for a real-time module
+          session={session as any}
+          // biome-ignore lint/suspicious/noExplicitAny: the view is the real-time view for a real-time module
+          snap={snap as any}
+          leave={onLeave}
+        />
+        {ownerSlip}
+      </>
+    );
+  }
+
   const away = snap.players.filter((p) => !p.connected && !p.isYou).map((p) => p.name);
   const you = snap.players.find((p) => p.isYou);
   const owner = snap.players.find((p) => p.isOwner);
@@ -430,6 +494,8 @@ export function Room({
             </div>
           </>
         )}
+
+        {ownerSlip}
 
         {toast && (
           <div role="alert" className="toast">

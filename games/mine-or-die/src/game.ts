@@ -5,8 +5,10 @@
 import { defineRealtimeGame } from "@games/realtime";
 import { applyAction } from "./act";
 import { normaliseConfig, parseAction, parseControls } from "./parse";
+import { admitReason, joinPlayer, leavePlayer } from "./seats";
 import { stepRound } from "./step";
 import { applyEventTo, predictFrom, setupRound, snapshotOf } from "./sync";
+import { TUNING } from "./tuning";
 import {
   type Action,
   type Config,
@@ -40,11 +42,24 @@ export const game = defineRealtimeGame<State, Controls, Action, Config, Snapshot
   // 12: the map generator (GENERATOR_VERSION 2): no water or mountain within 50 tiles of the pit
   //    centre, and ore patches only on open land with a clear margin. Same seed, other world.
   // 13: the start clear radius is 30 tiles, down from 50 (GENERATOR_VERSION 3). Other worlds.
-  version: 13,
+  // 14: 2A, the owner leads and players join a running round: the head gains `seatGen`, snapshots
+  //    `sg`, State the owner's settings (`ownerWait`); the `join`, `left` and `joinset`
+  //    events and the `setJoinSettings` action; a departed player's record stays, out of `seats`.
+  version: 14,
   minPlayers: 1,
   maxPlayers: 4,
   defaultConfig: normaliseConfig(undefined),
   validateConfig: normaliseConfig,
+  // The owner's device is always the host; guests wait with a countdown when it is away (d116).
+  owner: "fixed",
+  // A player may join a running round; the owner lets them in (d44, d125, d227).
+  lateJoin: true,
+  // The round's value in a round, the lobby's before it (d130).
+  ownerWaitMs: (config, round) =>
+    (round ? round.ownerWait : (config.ownerWait ?? TUNING.ownerWaitMinutes)) * 60_000,
+  // The owner can always refuse a late joiner: Refuse sits next to Let in (d228).
+  approveJoiners: () => true,
+  admit: admitReason,
   neutralControls: NEUTRAL_CONTROLS,
   parseControls,
   parseAction,
@@ -57,14 +72,19 @@ export const game = defineRealtimeGame<State, Controls, Action, Config, Snapshot
   action(state, scratch, actor, action, ctx) {
     applyAction(state, scratch, actor, action, ctx);
   },
+  playerJoined(state, _scratch, player, ctx) {
+    joinPlayer(state, player, ctx);
+  },
   playerGone(state, _scratch, player, ctx) {
-    // A player who leaves just stops working. The owner leaving after a failed day ends the round.
-    const p = Object.hasOwn(state.players, player) ? state.players[player] : undefined;
-    if (p) p.job = null;
+    // A player who leaves stops working and their figure leaves the map; their record stays in
+    // State, out of reach (2A). The owner leaving after a failed day ends the round.
+    leavePlayer(state, player, ctx);
     if (state.phase === "over" && player === ctx.owner) state.finished = true;
   },
   // A co-op round has no ranking; it ends only when the owner finishes a failed run (d4, d31).
-  result: (state) => (state.finished ? { winner: null, placements: [...state.seats] } : null),
+  // The placements list everyone who played, a departed player's record included.
+  result: (state) =>
+    state.finished ? { winner: null, placements: Object.keys(state.players) } : null,
   snapshot: (state) => snapshotOf(state),
   applyEvent: applyEventTo,
   predict: predictFrom,

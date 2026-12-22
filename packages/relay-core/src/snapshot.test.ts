@@ -638,6 +638,201 @@ describe("revision", () => {
   });
 });
 
+describe("fixed owner across a restart", () => {
+  const WAIT = 10 * MIN;
+  const fxRoom = (waitMs = WAIT, extra: Record<string, unknown> = {}) => {
+    const clock = createFakeClock(START);
+    const hub = new Hub({ clock });
+    const h = create(
+      hub,
+      clock.now(),
+      { mode: "realtime", fixedOwner: { waitMs }, ...extra },
+      "owner",
+    );
+    const g = join(hub, clock.now(), h.code, "guest");
+    return { clock, hub, h, g };
+  };
+  const state = (hub: Hub) => hub.snapshot().rooms[0]?.fixedOwner;
+  const epochOf = (c: Client) => lastHost(c)?.epoch as number;
+  let seq = 1;
+  const commit = (c: Client, extra: Record<string, unknown> = {}) =>
+    c.send({ t: "commit", epoch: epochOf(c), seq: seq++, state: seq, out: [], ...extra });
+  const welcomeOwner = (c: Client) => c.conn.of("welcome").at(-1)?.room.fixedOwner;
+
+  it("the snapshot carries the owner state and lateJoin; a plain room carries neither", () => {
+    const { hub, h } = fxRoom(WAIT, { lateJoin: true });
+    expect(state(hub)).toEqual({ creator: h.id, waitMs: WAIT, deadline: null, loading: false });
+    expect(hub.snapshot().rooms[0]?.lateJoin).toBe(true);
+    h.drop();
+    expect(state(hub)).toEqual({
+      creator: h.id,
+      waitMs: WAIT,
+      deadline: START + WAIT,
+      loading: false,
+    });
+    const plain = duo().hub.snapshot().rooms[0];
+    expect(plain).not.toHaveProperty("fixedOwner");
+    expect(plain).not.toHaveProperty("lateJoin");
+  });
+
+  it("a Waiting room with D after the restart is kept as is", () => {
+    const { clock, hub, h } = fxRoom();
+    h.drop();
+    clock.advance(MIN);
+    const next = reboot(hub.snapshot(), clock.now() + MIN);
+    expect(next.result).toMatchObject({ ok: true, rooms: 1, expired: 0 });
+    expect(state(next.hub)).toMatchObject({ deadline: START + WAIT, loading: false });
+    const r = resume(next.hub, h);
+    expect(welcomeOwner(r)).toMatchObject({ deadline: START + WAIT });
+    expect(r.conn.of("owner")).toHaveLength(0);
+    next.clock.advance(START + WAIT - next.clock.now() - 1);
+    expect(next.hub.stats().rooms).toBe(1);
+    next.clock.advance(1);
+    expect(next.hub.stats().rooms).toBe(0);
+    expect(r.conn.of("bye").at(-1)).toMatchObject({ reason: "room-closed", why: "owner-gone" });
+  });
+
+  it("a Present room restarts as Waiting from the restore time", () => {
+    const { clock, hub, h } = fxRoom();
+    clock.advance(5 * MIN);
+    const at = clock.now() + MIN;
+    const next = reboot(hub.snapshot(), at);
+    expect(state(next.hub)).toMatchObject({ deadline: at + WAIT, loading: false });
+    expect(welcomeOwner(resume(next.hub, h))).toMatchObject({ deadline: at + WAIT });
+    next.clock.advance(WAIT - 1);
+    expect(next.hub.stats().rooms).toBe(1);
+    next.clock.advance(1);
+    expect(next.hub.stats().rooms).toBe(0);
+  });
+
+  it("a Loading room restarts as Waiting from the restore time; ownerBack then loads again", () => {
+    const { clock, hub, h } = fxRoom();
+    commit(h, { realtimePhase: "playing" });
+    h.drop();
+    const h2 = resume(hub, h);
+    h2.send({ t: "room", epoch: epochOf(h2), ownerBack: true });
+    expect(state(hub)).toMatchObject({ deadline: null, loading: true });
+    const at = clock.now() + MIN;
+    const next = reboot(hub.snapshot(), at);
+    expect(state(next.hub)).toMatchObject({ deadline: at + WAIT, loading: false });
+    const h3 = resume(next.hub, h);
+    h3.send({ t: "room", epoch: epochOf(h3), ownerBack: true });
+    expect(state(next.hub)).toMatchObject({ deadline: null, loading: true });
+    expect(h3.conn.of("owner").at(-1)).toEqual({
+      t: "owner",
+      deadline: null,
+      loading: true,
+      waitMs: WAIT,
+    });
+  });
+
+  it("a D that passed while the relay was down drops the room and counts it as expired", () => {
+    const { hub, h } = fxRoom();
+    const other = create(hub, START, {}, "plain");
+    h.drop();
+    const next = reboot(hub.snapshot(), START + WAIT);
+    expect(next.result).toMatchObject({ ok: true, rooms: 1, expired: 1 });
+    const r = resume(next.hub, h);
+    expect(errCode(r)).toBe("room-not-found");
+    expect(r.conn.closed).toBe(true);
+    expect(resume(next.hub, other).conn.of("welcome")).toHaveLength(1);
+  });
+
+  it("a D one millisecond ahead survives", () => {
+    const { hub, h } = fxRoom();
+    h.drop();
+    const next = reboot(hub.snapshot(), START + WAIT - 1);
+    expect(next.result).toMatchObject({ ok: true, rooms: 1, expired: 0 });
+    next.clock.advance(1);
+    expect(next.hub.stats().rooms).toBe(0);
+  });
+
+  it("long wait across the old TTL: a restart at minute 40 keeps the room until D", () => {
+    const { clock, hub, h, g } = fxRoom(60 * MIN);
+    h.drop();
+    g.drop();
+    clock.advance(40 * MIN);
+    const next = reboot(hub.snapshot(), clock.now());
+    expect(next.result).toMatchObject({ ok: true, rooms: 1, expired: 0 });
+    expect(state(next.hub)).toMatchObject({ deadline: START + 60 * MIN });
+    next.clock.advance(19 * MIN);
+    expect(next.hub.stats().rooms).toBe(1);
+    next.clock.advance(MIN - 1);
+    expect(next.hub.stats().rooms).toBe(1);
+    next.clock.advance(1);
+    expect(next.hub.stats().rooms).toBe(0);
+  });
+
+  it("a fixed-owner room is not dropped by the empty-room TTL on restore", () => {
+    const { clock, hub, h, g } = fxRoom(60 * MIN);
+    h.drop();
+    g.drop();
+    clock.advance(45 * MIN);
+    const next = reboot(hub.snapshot(), clock.now() + 10 * MIN);
+    expect(next.result).toMatchObject({ ok: true, rooms: 1, expired: 0 });
+    expect(next.clock.pendingTimers()).toBe(1);
+  });
+
+  it("skips a room with a bad fixedOwner or lateJoin and keeps the others", () => {
+    const damages: Record<string, unknown>[] = [
+      { fixedOwner: { creator: "nobody", waitMs: WAIT, deadline: null, loading: false } },
+      { fixedOwner: { waitMs: WAIT, deadline: null, loading: false } },
+      { fixedOwner: "x" },
+      { fixedOwner: null },
+      { fixedOwner: { creator: "$", waitMs: 5, deadline: null, loading: false } },
+      { fixedOwner: { creator: "$", waitMs: 3_600_001, deadline: null, loading: false } },
+      { fixedOwner: { creator: "$", waitMs: "x", deadline: null, loading: false } },
+      { fixedOwner: { creator: "$", waitMs: WAIT, deadline: "x", loading: false } },
+      { fixedOwner: { creator: "$", waitMs: WAIT, deadline: null, loading: "no" } },
+      { fixedOwner: { creator: "$", waitMs: WAIT, deadline: START + 5, loading: true } },
+      { lateJoin: false },
+      { lateJoin: "yes" },
+    ];
+    for (const damage of damages) {
+      const { clock, hub, h } = fxRoom();
+      const good = create(hub, clock.now(), { mode: "realtime", fixedOwner: { waitMs: WAIT } });
+      const snap = copy(hub.snapshot()) as unknown as { rooms: Record<string, unknown>[] };
+      const room = snap.rooms.find((r) => r.code === h.code) as Record<string, unknown>;
+      const fixed = damage.fixedOwner;
+      if (fixed && typeof fixed === "object") {
+        const f = fixed as Record<string, unknown>;
+        if (f.creator === "$") f.creator = h.id;
+      }
+      Object.assign(room, damage);
+      const next = new Hub({ clock: createFakeClock(START + 1000) });
+      const result = next.restore(snap);
+      expect(result, JSON.stringify(damage)).toMatchObject({ ok: true, rooms: 1 });
+      expect(result.ok && result.skipped).toHaveLength(1);
+      expect(errCode(resume(next, h))).toBe("room-not-found");
+      expect(resume(next, good).conn.of("welcome")).toHaveLength(1);
+    }
+  });
+
+  it("lateJoin survives a restart: open while playing, locked when ended", () => {
+    const { clock, hub, h } = fxRoom(WAIT, { lateJoin: true });
+    commit(h, { realtimePhase: "playing" });
+    expect(hub.snapshot().rooms[0]).toMatchObject({ lateJoin: true, locked: false });
+    const next = reboot(hub.snapshot(), clock.now());
+    const h2 = resume(next.hub, h);
+    expect(h2.conn.of("welcome")[0]?.room).toMatchObject({ lateJoin: true, locked: false });
+    const late = join(next.hub, next.clock.now(), h.code, "late");
+    expect(late.conn.of("welcome")).toHaveLength(1);
+    commit(h2, { realtimePhase: "ended", seq: 5 * RESTORE_SEQ_GAP }); // above the restored seq
+    expect(errCode(join(next.hub, next.clock.now(), h.code, "after"))).toBe("room-locked");
+    h2.send({ t: "room", epoch: epochOf(h2), locked: false });
+    expect(errCode(h2)).toBe("bad-message");
+  });
+
+  it("closing at D bumps the revision, so the state file is rewritten", () => {
+    const { clock, hub, h } = fxRoom();
+    h.drop();
+    const r = hub.revision;
+    clock.advance(WAIT);
+    expect(hub.stats().rooms).toBe(0);
+    expect(hub.revision).toBeGreaterThan(r);
+  });
+});
+
 describe("restore while draining", () => {
   it("keeps only rooms in progress, and never lets a join in", () => {
     const hub = new Hub({ clock: createFakeClock(START) });

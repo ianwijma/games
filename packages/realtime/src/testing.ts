@@ -52,6 +52,10 @@ export interface Traffic {
   channel: "reliable" | "volatile" | "commit";
   /** The `d` of a send, the `state` of a commit. */
   data: unknown;
+  /** Commits only: the seq of the commit. */
+  seq?: number;
+  /** Commits only: the owner mark (`away` or `ready`) it carried, if any. */
+  owner?: "away" | "ready";
 }
 
 export interface RealtimeTableOptions {
@@ -86,6 +90,23 @@ export interface RealtimeTable<State, Controls, Action, Config, Snapshot, Event>
   /** The owner goes back to the lobby. */
   backToLobby(): Promise<void>;
 
+  /**
+   * A new device joins the room now, whatever the phase (late join): its own session, socket and
+   * storage. Resolves with its index once its `join` was answered (accepted or refused: a refusal
+   * rejects, as `session.join` does).
+   */
+  addPlayer(name: string): Promise<number>;
+  /**
+   * Puts a raw room message on the wire from `player` (to "host" or an id), as a hostile or
+   * confused client would. Nothing checks it.
+   */
+  sendRaw(
+    player: number,
+    to: PlayerId | "host" | "all",
+    data: Json,
+    channel?: "reliable" | "volatile",
+  ): void;
+
   /** Sets a player's held controls through its board handle. */
   setControls(player: number, controls: Controls, shot?: Muzzle): void;
   /** Queues an action through the board handle and settles until it is answered. */
@@ -98,6 +119,19 @@ export interface RealtimeTable<State, Controls, Action, Config, Snapshot, Event>
   hostGame(): RoundState<State> | null;
   /** The round in the relay's checkpoint (the last confirmed save), or null. */
   savedGame(): RoundState<State> | null;
+  /**
+   * The relay's owner state of a fixed-owner room (`owner: "fixed"`): `deadline` (relay-clock ms,
+   * the table's clock) is set while the owner is gone or hidden, `loading` while it is back and
+   * has no playable head. Null in a room without the opt-in.
+   */
+  ownerState(): {
+    creator: PlayerId;
+    waitMs: number;
+    deadline: number | null;
+    loading: boolean;
+  } | null;
+  /** The relay's host epoch (it moves on every host change), or null without a room. */
+  epoch(): number | null;
 
   indexOf(playerId: PlayerId): number;
   /** Index of the session the relay treats as host, -1 if none. */
@@ -189,7 +223,9 @@ export async function createRealtimeTable<
 
   const count = options.players ?? definition.minPlayers;
   const names =
-    typeof count === "number" ? Array.from({ length: count }, (_, i) => `Player ${i + 1}`) : count;
+    typeof count === "number"
+      ? Array.from({ length: count }, (_, i) => `Player ${i + 1}`)
+      : [...count];
   const fast = (options.profile ?? "fast") === "fast";
   const latency = options.latencyMs ?? 0;
   const clock = createFakeClock();
@@ -208,7 +244,7 @@ export async function createRealtimeTable<
   relay.base = localTransport(relay.hub, { defer: (fn) => schedule(0, null, fn) });
   let down = false;
 
-  const lanes: Lane[] = names.map(() => ({
+  const newLane = (): Lane => ({
     upMs: 0,
     downMs: 0,
     lastUp: 0,
@@ -222,7 +258,8 @@ export async function createRealtimeTable<
     simPending: [],
     visible: true,
     listeners: new Set(),
-  }));
+  });
+  const lanes: Lane[] = names.map(newLane);
   const storages: TokenStorage[] = names.map(() => memoryStorage());
   const sessions: Session[] = [];
   const handles: Handle[] = [];
@@ -262,7 +299,14 @@ export async function createRealtimeTable<
       };
     }
     if (message.t === "commit") {
-      return { from: idOf(i), to: "relay", channel: "commit", data: message.state };
+      return {
+        from: idOf(i),
+        to: "relay",
+        channel: "commit",
+        data: message.state,
+        seq: message.seq,
+        ...(message.owner !== undefined && { owner: message.owner }),
+      };
     }
     return null;
   };
@@ -278,7 +322,7 @@ export async function createRealtimeTable<
   let holding = false;
   const held: (() => void)[] = [];
 
-  const transports: Transport[] = names.map((_, i) => {
+  const makeTransport = (i: number): Transport => {
     const lane = lanes[i] as Lane;
     return {
       open(handlers) {
@@ -310,7 +354,8 @@ export async function createRealtimeTable<
         };
       },
     };
-  });
+  };
+  const transports: Transport[] = names.map((_, i) => makeTransport(i));
 
   // -- clocks: a frozen page or worker keeps its timers but runs them only on wake ---------
 
@@ -511,6 +556,24 @@ export async function createRealtimeTable<
       await settle();
     },
 
+    async addPlayer(name) {
+      const i = sessions.length;
+      names.push(name);
+      lanes.push(newLane());
+      storages.push(memoryStorage());
+      sims.push(null);
+      transports.push(makeTransport(i));
+      sessions.push(makeSession(i));
+      handles.push((sessions[i] as Session).attach());
+      await run((sessions[i] as Session).join(roomCode, { name }));
+      return i;
+    },
+    sendRaw(player, to, data, channel = "reliable") {
+      const lane = lanes[player] as Lane;
+      const message: ClientMessage = { t: "send", to, d: data, ch: channel };
+      deliver(player, "up", upTraffic(player, message), () => lane.link?.send(message));
+    },
+
     setControls: (player, controls, shot) =>
       (handles[player] as Handle).setControls(controls, shot),
 
@@ -548,6 +611,11 @@ export async function createRealtimeTable<
         | undefined;
       return state?.game ? jsonCopy(state.game) : null;
     },
+    ownerState() {
+      const fixed = relay.hub.snapshot().rooms[0]?.fixedOwner;
+      return fixed ? { ...fixed } : null;
+    },
+    epoch: () => relay.hub.snapshot().rooms[0]?.epoch ?? null,
 
     indexOf: (playerId) => sessions.findIndex((s) => s.getSnapshot().me === playerId),
     hostIndex,

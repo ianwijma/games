@@ -55,6 +55,10 @@ function parseJoinFields(o: Obj): JoinOptions | null {
 const isPhase = (v: unknown): v is RealtimePhase =>
   v === "lobby" || v === "playing" || v === "ended";
 
+/** An owner wait (`fixedOwner.waitMs`, `ownerWaitMs`): an integer in the allowed range. */
+const isOwnerWait = (v: unknown): v is number =>
+  isInt(v) && v >= LIMITS.ownerWaitMinMs && v <= LIMITS.ownerWaitMaxMs;
+
 const isGame = (v: unknown): v is string =>
   isStr(v) && v.length > 0 && v.length <= LIMITS.maxGameIdLength && /^[a-z0-9-]+$/.test(v);
 
@@ -78,6 +82,14 @@ export function parseClientMessage(value: unknown): ClientMessage | null {
       if (o.maxPeers !== undefined) {
         if (!isInt(o.maxPeers)) return null;
         msg.maxPeers = o.maxPeers;
+      }
+      if (o.fixedOwner !== undefined) {
+        if (!isObj(o.fixedOwner) || !isOwnerWait(o.fixedOwner.waitMs)) return null;
+        msg.fixedOwner = { waitMs: o.fixedOwner.waitMs };
+      }
+      if (o.lateJoin !== undefined) {
+        if (o.lateJoin !== true || o.mode !== "realtime") return null;
+        msg.lateJoin = true;
       }
       return msg;
     }
@@ -128,6 +140,10 @@ export function parseClientMessage(value: unknown): ClientMessage | null {
         if (!isPhase(o.realtimePhase)) return null;
         msg.realtimePhase = o.realtimePhase;
       }
+      if (o.owner !== undefined) {
+        if (o.owner !== "away" && o.owner !== "ready") return null;
+        msg.owner = o.owner;
+      }
       return msg;
     }
     case "alarm": {
@@ -145,6 +161,14 @@ export function parseClientMessage(value: unknown): ClientMessage | null {
       if (o.maxPeers !== undefined) {
         if (!isInt(o.maxPeers)) return null;
         msg.maxPeers = o.maxPeers;
+      }
+      if (o.ownerWaitMs !== undefined) {
+        if (!isOwnerWait(o.ownerWaitMs)) return null;
+        msg.ownerWaitMs = o.ownerWaitMs;
+      }
+      if (o.ownerBack !== undefined) {
+        if (o.ownerBack !== true) return null;
+        msg.ownerBack = true;
       }
       return msg;
     }

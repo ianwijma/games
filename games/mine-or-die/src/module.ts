@@ -2,6 +2,7 @@ import type { RealtimeGameModule } from "@games/react";
 import { Board } from "./Board";
 import { CHAT_THEME } from "./client/chat-theme";
 import { CHAT_LIFT } from "./client/layout";
+import { OWNER_THEME } from "./client/owner-theme";
 import { Settings } from "./client/Settings";
 import { game } from "./game";
 import { PALETTE } from "./palette";
@@ -42,6 +43,8 @@ export const mineOrDie: RealtimeGameModule<
   chatPeek: true,
   // "Close after sending" is on by default; the peek then confirms your own message (d185).
   chatAutoClose: true,
+  // The owner slips and the let-in banner wear the game's dark skin too (2A, d227).
+  ownerTheme: OWNER_THEME,
   // Cheats and debug tools: a test build only. The literal check folds to false in a release.
   testTools:
     process.env.NEXT_PUBLIC_TEST_TOOLS === "1"

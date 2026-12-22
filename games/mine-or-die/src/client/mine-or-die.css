@@ -1046,6 +1046,31 @@ html.mod-noscroll body {
   border-radius: 12px;
 }
 
+/*
+ * Late join (2A, d227): the shell draws the owner's let-in banner at the top centre, outside `.mod`.
+ * It starts under the HUD row (8 px + the quota tile, 60 px, + 8 px air = 76 px) in both
+ * orientations, clear of the menu button, and ends above the hotbar, the chat button and the
+ * inventory button: its height is the screen minus the HUD row, the hotbar row (64 px + 8 px air)
+ * and the safe-area insets, and never more than 40% of the screen. Its colours are `OWNER_THEME`.
+ */
+body:has(.mod) {
+  --join-banner-top: 74px;
+  --join-banner-top-landscape: 74px;
+}
+
+body:has(.mod) .join-banner {
+  max-height: min(
+    40vh,
+    calc(100dvh - 76px - 72px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))
+  );
+  overscroll-behavior: contain;
+}
+
+/* The open menu has its own "Waiting to join" section: the banner steps aside. */
+body:has(.mod-menu-joins) .join-banner {
+  display: none;
+}
+
 .mod-menu-scroll {
   min-height: 0;
   padding: 4px 12px 12px;
@@ -1491,6 +1516,17 @@ html.mod-noscroll body {
 
 .mod-dialog-foot > * {
   flex: 1 1 0;
+}
+
+/* The menu's "Waiting to join" heading looks like the other sections' (the core draws an h2). */
+.mod-menu-joins .join-section h2 {
+  margin: 12px 0 6px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  opacity: 0.72;
 }
 
 /* The game-over slip covers the day-end screen (its overlays go up to z-index 60). */

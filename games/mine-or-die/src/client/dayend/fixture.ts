@@ -60,6 +60,7 @@ export function makeGame(o: GameOptions = {}): State {
     earned: o.earned ?? minutes * 100,
     quota: o.quota ?? 900,
     nextDayMinutes: minutes,
+    ownerWait: 2,
     prices: {},
     samples: makeSamples(players, minutes, startMoney),
     names,

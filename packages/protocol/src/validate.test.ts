@@ -170,6 +170,87 @@ describe("commit realtimePhase", () => {
   });
 });
 
+describe("2A owner fields", () => {
+  const commit = { t: "commit", epoch: 1, seq: 1, state: 1, out: [] };
+
+  it("create: fixedOwner.waitMs is an integer from 10,000 to 3,600,000", () => {
+    for (const waitMs of [10_000, 120_000, 3_600_000]) {
+      expect(parseClientMessage({ ...create, fixedOwner: { waitMs } })).toMatchObject({
+        fixedOwner: { waitMs },
+      });
+    }
+    const bad: unknown[] = [
+      { waitMs: 9_999 },
+      { waitMs: 3_600_001 },
+      { waitMs: 60_000.5 },
+      { waitMs: "60000" },
+      { waitMs: null },
+      {},
+      null,
+      5,
+      true,
+      [],
+    ];
+    for (const fixedOwner of bad) {
+      expect(parseClientMessage({ ...create, fixedOwner })).toBeNull();
+    }
+  });
+
+  it("create: only the known keys of fixedOwner are kept", () => {
+    const m = parseClientMessage({ ...create, fixedOwner: { waitMs: 20_000, extra: 1 } });
+    expect(m).toMatchObject({ fixedOwner: { waitMs: 20_000 } });
+    expect((m as { fixedOwner: object }).fixedOwner).toEqual({ waitMs: 20_000 });
+  });
+
+  it("create: lateJoin is true and only for real-time rooms", () => {
+    expect(parseClientMessage({ ...create, mode: "realtime", lateJoin: true })).toMatchObject({
+      lateJoin: true,
+    });
+    expect(parseClientMessage({ ...create, mode: "turn", lateJoin: true })).toBeNull();
+    for (const lateJoin of [false, "true", 1, null]) {
+      expect(parseClientMessage({ ...create, mode: "realtime", lateJoin })).toBeNull();
+    }
+  });
+
+  it("create: absent fields leave the message unchanged", () => {
+    const m = parseClientMessage(create);
+    expect(m).toEqual(create);
+    expect(m).not.toHaveProperty("fixedOwner");
+    expect(m).not.toHaveProperty("lateJoin");
+  });
+
+  it("commit: owner is away or ready, or absent", () => {
+    for (const owner of ["away", "ready"]) {
+      expect(parseClientMessage({ ...commit, owner })).toMatchObject({ owner });
+    }
+    expect(parseClientMessage(commit)).not.toHaveProperty("owner");
+    for (const bad of ["Away", "", "present", 1, null, true]) {
+      expect(parseClientMessage({ ...commit, owner: bad })).toBeNull();
+    }
+  });
+
+  it("room: ownerWaitMs in range and ownerBack true, or absent", () => {
+    const room = { t: "room", epoch: 1 };
+    expect(parseClientMessage({ ...room, ownerWaitMs: 60_000, ownerBack: true })).toEqual({
+      ...room,
+      ownerWaitMs: 60_000,
+      ownerBack: true,
+    });
+    expect(parseClientMessage(room)).toEqual(room);
+    for (const bad of [9_999, 3_600_001, 1.5, "60000", null]) {
+      expect(parseClientMessage({ ...room, ownerWaitMs: bad })).toBeNull();
+    }
+    for (const bad of [false, "true", 1, null]) {
+      expect(parseClientMessage({ ...room, ownerBack: bad })).toBeNull();
+    }
+  });
+
+  it("join ignores the owner fields", () => {
+    const m = parseClientMessage({ ...join, fixedOwner: { waitMs: 1 }, lateJoin: true });
+    expect(m).toEqual(join);
+  });
+});
+
 describe("integers", () => {
   it("refuses integers too large to count with exactly", () => {
     const big = 2 ** 60;

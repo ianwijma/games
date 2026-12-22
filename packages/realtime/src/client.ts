@@ -102,6 +102,30 @@ export interface RealtimeView<State> {
   /** False while frozen (overlay, no full game yet, not in the round, round over). */
   inputEnabled: boolean;
   spectate: SpectateInfo | null;
+  /**
+   * Fixed-owner rooms, owner only: the run's worker failed before its first full game. The shell
+   * shows "The world could not be loaded." with Retry (`RealtimeSession.retryLoad`) and Leave.
+   */
+  loadFailed?: true;
+  /**
+   * `lateJoin` games, a joiner the owner has not let in yet: this device is in the room but not in
+   * the round (no game data). The shell shows "Waiting for the owner to let you in." `why` is the
+   * reason the game's `admit` gave the last time the owner tried, or null.
+   */
+  pending?: { why: string | null };
+  /**
+   * `lateJoin` games, the owner's page only: everyone in the room who waits to be let in (a roster
+   * peer that is not in the head's seats). Present, possibly empty, while a round is playing.
+   */
+  joiners?: PendingJoiner[];
+}
+
+/** Someone who waits for the owner's tap (`RealtimeView.joiners`). */
+export interface PendingJoiner {
+  id: PlayerId;
+  name: string;
+  /** What `admit` answered on the last tap ("The world is full for this version."), else null. */
+  why: string | null;
 }
 
 /** The board's handle. Owned by the session; `detach` ends one board's use of it. */
@@ -124,6 +148,19 @@ export interface RealtimeHandle<State, Controls, Action, Snapshot, Event> {
   follow(target: PlayerId | "next"): void;
   /** Sends neutral controls and stops draining events for this board. Safe to call twice. */
   detach(): void;
+}
+
+/**
+ * The owner's let-in controls (`lateJoin` games), for a board that shows them itself, e.g. in its
+ * menu. The list is `RealtimeView.joiners`.
+ */
+export interface JoinActions {
+  /** The definition's `approveJoiners`: with it a joiner can also be refused. */
+  approve: boolean;
+  /** Lets a pending joiner in; false when it cannot be done now. */
+  letIn(id: PlayerId): boolean;
+  /** Refuses a pending joiner: it is kicked. */
+  refuse(id: PlayerId): boolean;
 }
 
 /** Props of a real-time game's Board (packages/react passes these). */
@@ -151,6 +188,11 @@ export interface RealtimeBoardProps<State, Controls, Action, Config, Snapshot, E
    * host and the board re-renders when the answer arrives. `keys()` is null until known.
    */
   kept?: KeptReader;
+  /**
+   * Only on the owner's page of a `lateJoin` game: the let-in controls. The shell also shows its
+   * own banner; a board may list the joiners in its menu with these. Absent for everyone else.
+   */
+  joinActions?: JoinActions;
 }
 
 /** Reads the host store (`RealtimeContext.keep`). Wherever the host is, the same calls work. */
@@ -188,6 +230,30 @@ export interface RealtimeSession<State, Controls, Action, Config, Snapshot, Even
    * `getSnapshot()` return a new view, so a board that reads it re-renders.
    */
   readonly kept: KeptReader;
+  /**
+   * Owner, fixed-owner rooms, after `RealtimeView.loadFailed`: starts the run again from the same
+   * head. Does nothing otherwise.
+   */
+  retryLoad(): void;
+  /**
+   * The definition's `approveJoiners` as last evaluated (the worker's while a run is active, the
+   * page's otherwise). Meaningful on the host (the owner's page).
+   */
+  approveJoiners(): boolean;
+  /**
+   * `lateJoin` games, the owner's page: who waits to be let in, in join order (the same list as
+   * `RealtimeView.joiners`; a change makes `getSnapshot()` return a new view). Empty elsewhere.
+   */
+  joiners(): PendingJoiner[];
+  /**
+   * The owner taps "Let in" for a pending seat. The worker admits it at its next tick boundary
+   * (departures first); `admit` may refuse, which shows as `PendingJoiner.why`. False when this
+   * page cannot do it (not the host, no run, the id is not pending). The owner's tap only: a
+   * game never calls it on its own.
+   */
+  letIn(id: PlayerId): boolean;
+  /** The owner refuses a pending seat: it is kicked and never gets game data. */
+  refuse(id: PlayerId): boolean;
   /** Debug counters, or null when they are off (the default). */
   stats(): RealtimeStats | null;
 }

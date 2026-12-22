@@ -154,6 +154,23 @@ export function Settings({
           ))}
         </select>
       </div>
+
+      <div>
+        <label htmlFor={`${id}-wait`}>Wait for the owner</label>
+        <select
+          id={`${id}-wait`}
+          disabled={disabled}
+          value={config.ownerWait ?? TUNING.ownerWaitMinutes}
+          onChange={(e) => set({ ownerWait: Number(e.target.value) })}
+        >
+          {TUNING.ownerWaitChoices.map((m) => (
+            <option key={m} value={m}>
+              {m} {m === 1 ? "minute" : "minutes"}
+            </option>
+          ))}
+        </select>
+        <p className="muted">How long everyone waits when the owner is away.</p>
+      </div>
     </div>
   );
 }

@@ -824,6 +824,184 @@ input.code {
   }
 }
 
+/*
+ * The owner is away or loading (2A, OwnerSlips.tsx): a slip of paper over the frozen table, above
+ * a real-time board (z-index 100) and below the update notice (200). A game's skin (`ownerTheme`)
+ * sets --slip-panel, -text, -muted, -border, -button, -button-text, -accent and -backdrop. Nothing
+ * on it can be selected: a long press on a phone must not start a text selection over the buttons.
+ */
+.owner-slip {
+  position: fixed;
+  inset: 0;
+  z-index: 150;
+  display: grid;
+  place-items: center;
+  padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
+  background: var(--slip-backdrop, rgb(0 0 0 / 0.55));
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+/* The joiner's waiting screen: a game's `screen` colour covers the table instead of dimming it. */
+.owner-slip.pending-slip {
+  background: var(--slip-screen, var(--slip-backdrop, rgb(0 0 0 / 0.55)));
+}
+.owner-slip .slip-card {
+  width: min(100%, 360px);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  text-align: center;
+  padding: 20px 16px;
+  border-radius: 12px;
+  background: var(--slip-panel, linear-gradient(180deg, #fffaf0, var(--paper)));
+  color: var(--slip-text, var(--ink));
+  box-shadow:
+    0 2px 0 var(--slip-border, var(--paper-edge)),
+    0 10px 18px rgb(0 0 0 / 0.4);
+}
+.owner-slip h1 {
+  font-size: 1.25rem;
+}
+.owner-slip .slip-count {
+  font-size: 2.75rem;
+  font-weight: 800;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  color: var(--slip-accent, inherit);
+}
+.owner-slip .muted {
+  font-size: 0.9rem;
+  color: var(--slip-muted, var(--ink-soft));
+}
+.owner-slip .btn {
+  color: var(--slip-button-text, var(--ink));
+  background: var(--slip-button, linear-gradient(180deg, #fffdf6, var(--paper)));
+}
+.owner-slip .btn.primary {
+  background: var(--slip-button, linear-gradient(180deg, #f3c768, var(--brass)));
+}
+.owner-slip .btn.danger {
+  background: none;
+  color: var(--slip-text, var(--danger));
+  border-color: var(--slip-border, #e6b5a9);
+}
+
+/*
+ * Late join (2A, JoinSlips.tsx). The joiner's pending screen is an `.owner-slip`. The owner's
+ * let-in banner sits at the top centre under the HUD row (`--join-banner-top`, a game sets it to
+ * its HUD's height), above the board (z-index 100) and below the owner slip (150). It never reaches
+ * the bottom row (hotbar, chat button): the list scrolls inside 40% of the screen. The game's skin
+ * is the same --slip-* custom properties as the owner slips. Nothing on it can be selected.
+ */
+.join-banner {
+  position: fixed;
+  z-index: 120;
+  top: calc(max(0px, env(safe-area-inset-top)) + var(--join-banner-top, 52px));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(calc(100vw - 32px), 420px);
+  max-height: 40vh;
+  overflow-y: auto;
+  padding: 2px 10px;
+  border-radius: 10px;
+  background: var(--slip-panel, linear-gradient(180deg, #fffaf0, var(--paper)));
+  color: var(--slip-text, var(--ink));
+  box-shadow:
+    0 2px 0 var(--slip-border, var(--paper-edge)),
+    0 8px 16px rgb(0 0 0 / 0.4);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.join-one,
+.join-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+.join-one {
+  justify-content: space-between;
+}
+.join-name {
+  flex: 1 1 8rem;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+.join-why {
+  flex: 1 1 100%;
+  font-size: 0.85rem;
+  color: var(--slip-muted, var(--ink-soft));
+}
+.join-actions {
+  display: flex;
+  gap: 8px;
+}
+.join-head {
+  width: 100%;
+  min-height: 44px;
+  font: inherit;
+  font-weight: 800;
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.join-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.join-head + .join-list {
+  margin-top: 6px;
+}
+.join-section {
+  user-select: none;
+  -webkit-user-select: none;
+  color: var(--slip-text, var(--ink));
+}
+.join-section h2 {
+  margin: 0 0 6px;
+  font-size: 1rem;
+}
+.join-banner .btn,
+.join-section .btn {
+  min-height: 44px;
+  padding: 6px 14px;
+  color: var(--slip-button-text, var(--ink));
+  background: var(--slip-button, linear-gradient(180deg, #fffdf6, var(--paper)));
+}
+.join-banner .btn.primary,
+.join-section .btn.primary {
+  background: var(--slip-button, linear-gradient(180deg, #f3c768, var(--brass)));
+}
+.join-banner .btn.danger,
+.join-section .btn.danger {
+  background: none;
+  color: var(--slip-text, var(--danger));
+  border: 2px solid var(--slip-border, #e6b5a9);
+}
+/*
+ * A phone on its side has little height and the player stands in the middle of the screen, name tag
+ * above them: the banner shrinks and moves to the right, under the HUD's menu corner, so it never
+ * reaches the centre of the screen.
+ */
+@media (orientation: landscape) and (max-height: 520px) {
+  .join-banner {
+    top: calc(max(0px, env(safe-area-inset-top)) + var(--join-banner-top-landscape, 8px));
+    left: auto;
+    right: calc(max(8px, env(safe-area-inset-right)));
+    transform: none;
+    width: min(calc(50vw - 16px), 340px);
+    max-height: 60vh;
+    padding: 2px 8px;
+  }
+}
+
 /* ---- layout helpers shared by the lobby and the games ---- */
 .stack {
   display: flex;

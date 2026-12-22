@@ -23,6 +23,13 @@ export interface RoomSnapshot {
   dueAlarms: string[];
   /** Relay-clock time the last peer disconnected; null if someone was connected. */
   emptySince: number | null;
+  /**
+   * Fixed-owner rooms only. `deadline` is the relay-clock time the room closes (the owner is
+   * waited for); null while the owner is present or loading. Absent in files of an older relay.
+   */
+  fixedOwner?: { creator: string; waitMs: number; deadline: number | null; loading: boolean };
+  /** Late-join rooms only: the room locks when the round has ended, not when it starts. */
+  lateJoin?: true;
 }
 
 export interface HubSnapshot {
@@ -153,5 +160,17 @@ function roomProblem(r: unknown): string | null {
     alarmIds.add(id);
   }
   if (r.emptySince !== null && !isNum(r.emptySince)) return "emptySince";
+  if (r.lateJoin !== undefined && r.lateJoin !== true) return "lateJoin";
+  if (r.fixedOwner !== undefined) {
+    const f = r.fixedOwner;
+    if (!isObj(f)) return "fixedOwner";
+    if (!isStr(f.creator) || !ids.has(f.creator)) return "fixedOwner creator";
+    if (!isInt(f.waitMs) || f.waitMs < LIMITS.ownerWaitMinMs || f.waitMs > LIMITS.ownerWaitMaxMs) {
+      return "fixedOwner waitMs";
+    }
+    if (f.deadline !== null && !isNum(f.deadline)) return "fixedOwner deadline";
+    if (typeof f.loading !== "boolean") return "fixedOwner loading";
+    if (f.deadline !== null && f.loading) return "fixedOwner loading with a deadline";
+  }
   return null;
 }

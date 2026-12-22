@@ -29,6 +29,7 @@ import type {
   ConnectionOverlay,
   KeptEntry,
   KeptReader,
+  PendingJoiner,
   RealtimeHandle,
   RealtimeSession,
   RealtimeSessionOptions,
@@ -65,6 +66,8 @@ const FUTURE_SLACK_MS = 500;
 const FULL_MIN_GAP_MS = 1000;
 /** How often the host refreshes the simulation's relay-clock offset. */
 const CLOCK_EVERY_MS = 1000;
+/** A snapshot of a newer seat generation with no `seats` event within this long asks for a full game. */
+const SEATS_WAIT_MS = 1000;
 
 const json = (value: unknown) => value as Json;
 const isRec = (value: unknown): value is Record<string, unknown> =>
@@ -114,6 +117,11 @@ interface Run {
   epoch: number;
   round: number;
   seats: Set<PlayerId>;
+  /**
+   * `lateJoin` only: seats the simulation added that no `committed` has confirmed yet (Admitted).
+   * They are in `seats` but get no snapshot, batch or full game until their head is confirmed.
+   */
+  admitted: Set<PlayerId>;
   /** The next `full` from the simulation is the shared copy for everyone. */
   first: boolean;
   /** That copy is a restore (x: 1), not a fresh Start. */
@@ -157,6 +165,13 @@ export function createRealtimeSession<
   let attachHandle: (() => Handle) | null = null;
   let keptReader: KeptReader | null = null;
   let toolCall: ((id: string, args?: unknown) => Promise<ActionAnswer>) | null = null;
+  let approveReader: (() => boolean) | null = null;
+  let retryRun: (() => void) | null = null;
+  let joinersReader: (() => PendingJoiner[]) | null = null;
+  let letInCall: ((id: PlayerId) => boolean) | null = null;
+  let refuseCall: ((id: PlayerId) => boolean) | null = null;
+  /** Late joining (the seat lifecycle): `seatGen`, `sg`, the `seats` event and the hooks exist only with it. */
+  const lateJoin = definition.lateJoin === true;
 
   // Debug counters (see RealtimeStats): off unless asked for, so a normal session pays nothing.
   const stats: RealtimeStats | null =
@@ -200,6 +215,7 @@ export function createRealtimeSession<
         tick: 0,
         rng: gameRandom.state,
         seats: players.map((p) => p.id),
+        ...(lateJoin && { seatGen: 0 }),
         game,
         batch: 0,
         acts: {},
@@ -210,11 +226,25 @@ export function createRealtimeSession<
     // so a seat that waited for the next lobby sees the same results (null while the round runs).
     view: (play) => roundViewOf(definition, play),
     roundOf: (play) => play.round,
+    // The page's evaluation (lobby, results, a takeover, a stopped run); a running worker's own
+    // arrives as a `hooks` message.
+    ...(definition.ownerWaitMs && {
+      ownerWaitMs: (config: Config, play: Round | null) =>
+        (definition.ownerWaitMs as NonNullable<typeof definition.ownerWaitMs>)(
+          config,
+          play?.game ?? null,
+        ),
+    }),
     live(ctx) {
       const built = makeLive(ctx);
       attachHandle = built.attach;
       keptReader = built.kept;
       toolCall = built.tool;
+      approveReader = built.approve;
+      retryRun = built.retry;
+      joinersReader = built.joiners;
+      letInCall = built.letIn;
+      refuseCall = built.refuse;
       return built.live;
     },
   };
@@ -224,6 +254,11 @@ export function createRealtimeSession<
     attach: () => Handle;
     kept: KeptReader;
     tool: (id: string, args?: unknown) => Promise<ActionAnswer>;
+    approve: () => boolean;
+    retry: () => void;
+    joiners: () => PendingJoiner[];
+    letIn: (id: PlayerId) => boolean;
+    refuse: (id: PlayerId) => boolean;
   } {
     const replica = new Replica<State, Controls, Snapshot, Event>(definition);
     const store: ActionStore = {
@@ -293,6 +328,40 @@ export function createRealtimeSession<
     let earlyFull: { from: PlayerId; m: FullGameMessage<State> } | null = null;
     let lastClock = Number.NEGATIVE_INFINITY;
 
+    // -- fixed owner (2A) ------------------------------------------------------------
+    /** `approveJoiners` as last evaluated: the worker's while a run is active, else the page's. */
+    let approve = false;
+    /** The run's worker failed before its first full game (fixed owner only): Retry or Leave. */
+    let loadFailed = false;
+    /**
+     * This page took over hidden, or hid itself in a round and sent `away`: when it is visible
+     * again it tells the relay (`ownerBack`) and, with no run to restart, commits `ready`.
+     */
+    let awaySent = false;
+
+    /** The owner's state, or null in a room without a fixed owner. */
+    const ownerInfo = () => ctx.ownerState();
+    /** A guest of a fixed-owner room while the owner is away or loading: frozen, controls ignored. */
+    const ownerBlocked = (): boolean => {
+      const info = ownerInfo();
+      return info !== null && ctx.me() !== info.creator && (info.deadline !== null || info.loading);
+    };
+
+    // -- late joining (the seat lifecycle) ----------------------------------------------
+    /** Guest: why the owner's last let-in of this device was refused (`pj`), until a full game. */
+    let pendingWhy: string | null = null;
+    /** Guest: a snapshot of a newer seat generation arrived; asks for a full game if no `seats` event follows. */
+    let seatsWait: { sg: number; timer: unknown } | null = null;
+    /** Host: why `admit` refused each pending peer's last let-in. */
+    const refusedWhy = new Map<PlayerId, string>();
+    /** The pending list and flags the cached view was built from. */
+    let pendingKey = "";
+
+    const dropSeatsWait = () => {
+      if (seatsWait) clock.clearTimer(seatsWait.timer);
+      seatsWait = null;
+    };
+
     // -- host state ------------------------------------------------------------------
     let run: Run | null = null;
     let runCounter = 0;
@@ -356,6 +425,13 @@ export function createRealtimeSession<
     const mySeat = (): number | null => {
       const id = me();
       if (id === null || !roundPhase()) return null;
+      // A late-join round changes its seats while it runs: the installed copy's `seats` is the
+      // order (the session's player list stays the Start list and the roster).
+      const copy = lateJoin ? replica.game : null;
+      if (copy) {
+        const at = copy.seats.indexOf(id);
+        return at < 0 ? null : at;
+      }
       // The session's player list is the round's seat list in seat order and always the current
       // round's; an old copy in the replica (a missed Start) must not decide who plays.
       const index = ctx.players().findIndex((p) => p.id === id);
@@ -375,6 +451,8 @@ export function createRealtimeSession<
     const computeOverlay = (): ConnectionOverlay => {
       if (mySeat() === null || !playingPhase()) return null;
       if (ctx.status() !== "connected") return "reconnecting";
+      // The owner is away or loading: the shell's own slip says so, not "waiting for the host".
+      if (ownerBlocked()) return null;
       if (needFull && hostChanged) return "switching-host";
       if (hostId() === null) return "waiting";
       if (now() - lastHostMsg > WAITING_AFTER_MS) return "waiting";
@@ -386,13 +464,17 @@ export function createRealtimeSession<
       replica.game !== null &&
       !needFull &&
       overlay === null &&
+      !ownerBlocked() &&
       playingPhase() &&
       roundResult === null;
 
     /** Moves the overlay and the frozen frame time; true when the overlay changed. */
     const recompute = () => {
       const next = computeOverlay();
-      const frozen = next !== null || (needFull && mySeat() !== null && playingPhase());
+      const frozen =
+        next !== null ||
+        (ownerBlocked() && mySeat() !== null && playingPhase()) ||
+        (needFull && mySeat() !== null && playingPhase());
       if (frozen && frozenAt === null) frozenAt = now();
       if (!frozen) frozenAt = null;
       if (next !== overlay) {
@@ -436,8 +518,21 @@ export function createRealtimeSession<
      * Null when nobody else is a seat.
      */
     const audience = (r: Run): PlayerId[] | null => {
-      const seated = (ctx.room()?.peers ?? []).filter((p) => p.id !== me() && r.seats.has(p.id));
+      const seated = (ctx.room()?.peers ?? []).filter(
+        (p) => p.id !== me() && r.seats.has(p.id) && !r.admitted.has(p.id),
+      );
       return seated.length === 0 ? null : seated.map((p) => p.id);
+    };
+
+    /**
+     * Who snapshots and batches go to. Late join: only a `ready` seat (it got a full game of this
+     * generation), so a seat whose full has not gone out hears nothing. Otherwise the audience.
+     */
+    const playAudience = (r: Run): PlayerId[] | null => {
+      const to = audience(r);
+      if (!lateJoin || to === null) return to;
+      const list = to.filter((id) => ready.has(id));
+      return list.length === 0 ? null : list;
     };
 
     /** Sends a full game unless the whole encoded message is over the limit. `bytes`: the state's JSON size. */
@@ -471,9 +566,101 @@ export function createRealtimeSession<
     const runValid = (r: Run) =>
       run === r && ctx.isHost() && ctx.term() === r.term && ctx.epoch() === r.epoch;
 
+    // -- host: the seat lifecycle (`lateJoin`) -----------------------------------------
+
+    /** Forgets everything the page keeps about a departed seat (its wire records). */
+    const dropSeat = (r: Run, id: PlayerId) => {
+      r.seats.delete(id);
+      r.admitted.delete(id);
+      ready.delete(id);
+      tracks.delete(id);
+      fronts.delete(id);
+      actionTimes.delete(id);
+      fullFor.delete(id);
+      fullAt.delete(id);
+      keptTimes.delete(id);
+      refusedWhy.delete(id);
+      ctx.removePlayer(id);
+    };
+
+    /** The simulation changed the seats: departures are forgotten, new seats are Admitted. */
+    const applySeatEvents = (r: Run, changes: { g: number; seats: PlayerId[] }[]) => {
+      for (const change of changes) {
+        const now = new Set(change.seats);
+        for (const id of [...r.seats]) if (!now.has(id)) dropSeat(r, id);
+        for (const id of change.seats) {
+          if (r.seats.has(id)) continue;
+          r.seats.add(id);
+          r.admitted.add(id);
+          refusedWhy.delete(id);
+        }
+      }
+      invalidate();
+    };
+
+    /** Roster peers named by a head's seats join the session's player list (`isPlayer`, names). */
+    const syncPlayers = (seats: readonly PlayerId[]) => {
+      const have = new Set(ctx.players().map((p) => p.id));
+      const peers = ctx.room()?.peers ?? [];
+      for (const id of seats) {
+        if (have.has(id)) continue;
+        const peer = peers.find((p) => p.id === id);
+        if (peer) ctx.addPlayer({ id: peer.id, name: peer.name });
+      }
+    };
+
+    /**
+     * The relay confirmed a head: its seats are Seated. A seat the simulation added (Admitted) now
+     * gets its full game, joins the audience and the session's player list. Only here.
+     */
+    const seatsConfirmed = () => {
+      if (!lateJoin || !confirmed) return;
+      syncPlayers(confirmed.seats);
+      const r = run;
+      if (!r || !runValid(r)) return;
+      for (const id of [...r.admitted]) {
+        if (!confirmed.seats.includes(id)) continue;
+        r.admitted.delete(id);
+        const peer = ctx.room()?.peers.find((p) => p.id === id);
+        if (peer?.connected) requestFull(id, true);
+      }
+    };
+
+    /** Peers in the room that are in no seat of the head the host runs: they wait for the owner's tap. */
+    const pendingJoiners = (): PendingJoiner[] => {
+      if (!lateJoin || !ctx.isHost() || ctx.phase() !== "playing") return [];
+      const head = new Set<PlayerId>([...(latest?.seats ?? []), ...(run?.seats ?? [])]);
+      if (head.size === 0) return [];
+      return [...(ctx.room()?.peers ?? [])]
+        .filter((p) => p.connected && p.id !== me() && !head.has(p.id))
+        .sort((a, b) => a.joinedAt - b.joinedAt)
+        .map((p) => ({ id: p.id, name: p.name, why: refusedWhy.get(p.id) ?? null }));
+    };
+
+    const letIn = (id: PlayerId): boolean => {
+      const r = run;
+      if (!r || !runValid(r) || ctx.phase() !== "playing") return false;
+      const peer = ctx.room()?.peers.find((p) => p.id === id);
+      if (!peer || id === me() || r.seats.has(id) || latest?.seats.includes(id)) return false;
+      refusedWhy.delete(id);
+      r.port.post({
+        t: "letin",
+        player: { id: peer.id, name: peer.name },
+        connected: peer.connected,
+      });
+      invalidate();
+      return true;
+    };
+
+    const refuse = (id: PlayerId): boolean => {
+      if (!pendingJoiners().some((p) => p.id === id)) return false;
+      return ctx.kick(id, "The owner did not let you in");
+    };
+
     /** `fresh`: `state` is the round a real Start just made (never one loaded from a save). */
     const startRun = (state: Round, restore: boolean, fresh = false) => {
       stopRun();
+      loadFailed = false;
       const room = ctx.room();
       const peers = room?.peers ?? [];
       const present = new Set(peers.map((p) => p.id));
@@ -484,6 +671,7 @@ export function createRealtimeSession<
         epoch: ctx.epoch(),
         round: state.round,
         seats: new Set(state.seats),
+        admitted: new Set(),
         first: true,
         restore,
         off: () => {},
@@ -503,6 +691,7 @@ export function createRealtimeSession<
         missing,
         owner: ctx.owner(),
         ...(fresh && { fresh: true as const }),
+        ...(ctx.config() !== null && { config: ctx.config() }),
       });
       if (run !== r) return;
       for (const peer of peers) {
@@ -573,15 +762,17 @@ export function createRealtimeSession<
             e: epoch,
             t: message.tick,
             a: message.acks,
+            ...(message.sg !== undefined && { sg: message.sg }),
             d: message.snapshot as Snapshot,
           };
-          const to = audience(r);
+          const to = playAudience(r);
           if (to !== null) ctx.send(to, json(m), "volatile");
           if (stats) keep(stats.snapshots, [message.tick, wall()]);
           guestSnapshot(m);
           return;
         }
         case "batch": {
+          if (message.seats) applySeatEvents(r, message.seats);
           const m: BatchMessage<Event> = {
             k: "b",
             r: r.round,
@@ -589,8 +780,9 @@ export function createRealtimeSession<
             b: message.b,
             ev: message.events as [number, Event][],
             v: message.verdicts,
+            ...(message.seats && { sv: message.seats }),
           };
-          const to = audience(r);
+          const to = playAudience(r);
           if (to !== null) ctx.send(to, json(m), "reliable");
           guestBatch(m);
           return;
@@ -605,7 +797,13 @@ export function createRealtimeSession<
           }
           saveTooBig = false;
           latest = state;
-          const seq = ctx.commit(state);
+          // A fixed owner marks its run's commits: `ready` while visible (the session sends it
+          // once per term, from the first commit after the first full game), `away` hidden.
+          const seq = ctx.commit(
+            state,
+            undefined,
+            ownerInfo() === null ? undefined : inFront() ? "ready" : "away",
+          );
           if (seq !== null) {
             commitTicks.set(seq, state.tick);
             sentSaves.set(seq, state);
@@ -635,10 +833,31 @@ export function createRealtimeSession<
           ctx.end(latest);
           return;
         }
-        case "error":
-          console.error(`realtime simulation failed: ${message.message}`);
-          stopRun();
+        case "hooks":
+          if (message.ownerWaitMs !== undefined) ctx.setOwnerWaitMs(message.ownerWaitMs);
+          if (message.approveJoiners !== undefined && message.approveJoiners !== approve) {
+            approve = message.approveJoiners;
+            invalidate();
+          }
           return;
+        case "refused":
+          // `admit` said no: the peer stays pending; the owner's control and its screen show why.
+          refusedWhy.set(message.player, message.why);
+          ctx.send(message.player, json({ k: "pj", e: epoch, why: message.why }), "reliable");
+          invalidate();
+          return;
+        case "error": {
+          console.error(`realtime simulation failed: ${message.message}`);
+          const loading = r.first;
+          stopRun();
+          // A fixed owner whose world did not load sees Retry and Leave; the heartbeat goes on, so
+          // the guests stay in Loading and nothing closes the room.
+          if (loading && ownerInfo() !== null) {
+            loadFailed = true;
+            invalidate();
+          }
+          return;
+        }
         default:
       }
     }
@@ -692,7 +911,13 @@ export function createRealtimeSession<
 
     /** One full-game copy to one device; repeated requests are merged into one answer. */
     const requestFull = (from: PlayerId, force = false) => {
-      if (!ctx.isHost() || !roundSeats().has(from)) return;
+      if (!ctx.isHost()) return;
+      if (lateJoin) {
+        // Only a seat of the last head the relay confirmed in this term (never an Admitted seat
+        // whose head is not confirmed yet, nor a peer outside the seats).
+        const head = confirmed ?? (ctx.phase() === "ended" ? latest : null);
+        if (!head?.seats.includes(from)) return;
+      } else if (!roundSeats().has(from)) return;
       // A guest that keeps asking gets one full game a second at most (each is a copy of up to 48 KB and a
       // reliable send, paid from the host's relay allowance). It asks again while it still waits.
       const t = now();
@@ -719,7 +944,9 @@ export function createRealtimeSession<
      * `KEPT_ANSWERS_PER_SECOND` a second per guest (the rest are dropped; the guest retries).
      */
     const onKeptRequest = (from: PlayerId, d: Record<string, unknown>) => {
-      if (!ctx.isHost() || !roundSeats().has(from)) return;
+      if (!ctx.isHost()) return;
+      // A late-join round answers only a seat that got a full game of the current generation.
+      if (lateJoin ? !ready.has(from) : !roundSeats().has(from)) return;
       const round = run?.round ?? latest?.round ?? null;
       if (round === null || d.r !== round) return;
       const key = d.key;
@@ -740,8 +967,14 @@ export function createRealtimeSession<
       from === hostId() && e === ctx.epoch() && ctx.status() === "connected" && roundPhase();
 
     function guestFull(state: Round, restore: boolean) {
-      // A seat that waits for the next lobby keeps no copy of the round: nothing gameplay on its handle.
-      if (mySeat() === null) return;
+      if (lateJoin) {
+        // A pending device leaves its screen on a full game that seats it. The full comes from the
+        // host the relay names, in the current epoch (`fromHost`), so a guest cannot forge it.
+        const id = me();
+        if (id === null || !state.seats.includes(id)) return;
+        pendingWhy = null;
+        dropSeatsWait();
+      } else if (mySeat() === null) return; // waits for the next lobby: nothing gameplay on its handle
       if (stats) keep(stats.fulls, { at: wall(), restore });
       if (restore || replica.game?.round !== state.round) clearHeld();
       replica.install(state, restore);
@@ -760,8 +993,34 @@ export function createRealtimeSession<
       const game = replica.game;
       if (needFull || !game || m.r !== game.round || mySeat() === null) return;
       if (!isInt(m.t) || !Array.isArray(m.a)) return;
+      if (lateJoin) {
+        // Its acks and the game's seat indices belong to one seat generation: only the installed one.
+        const sg = m.sg ?? 0;
+        const have = game.seatGen ?? 0;
+        if (sg !== have) {
+          if (sg > have) awaitSeats(sg);
+          return;
+        }
+      }
       lastHostMsg = now();
       replica.snapshot(m, now());
+    }
+
+    /** A newer seat generation was seen: its `seats` event should follow within `SEATS_WAIT_MS`. */
+    function awaitSeats(sg: number) {
+      if (seatsWait && seatsWait.sg >= sg) return;
+      dropSeatsWait();
+      const wait = { sg, timer: null as unknown };
+      wait.timer = clock.setTimer(() => {
+        if (seatsWait !== wait) return;
+        seatsWait = null;
+        if ((replica.game?.seatGen ?? 0) >= sg || disposed) return;
+        const id = me();
+        if (ctx.isHost()) {
+          if (id !== null) requestFull(id, true);
+        } else sendRequestFull();
+      }, SEATS_WAIT_MS);
+      seatsWait = wait;
     }
 
     function guestBatch(m: BatchMessage<Event>) {
@@ -781,6 +1040,7 @@ export function createRealtimeSession<
         recompute();
         invalidate();
       } else if (result === "applied") {
+        if (seatsWait && (replica.game?.seatGen ?? 0) >= seatsWait.sg) dropSeatsWait();
         updateResult();
         invalidate();
       }
@@ -961,17 +1221,18 @@ export function createRealtimeSession<
       const t = now();
       const connected = ctx.status() === "connected";
       const active = connected && mySeat() !== null && playingPhase();
-      if (active && replica.game && !needFull) sendControls();
+      const owned = !ownerBlocked();
+      if (active && replica.game && !needFull && owned) sendControls();
       actions.pump(
         t,
-        active && replica.game !== null && !needFull && roundResult === null,
+        active && replica.game !== null && !needFull && roundResult === null && owned,
         sendAction,
       );
       // "I am here": any visible, connected device says so about once a second while it waits for
       // a host or a full game, and while the room has no host at all, whether or not it plays in
       // the round (a seat that missed Start can host: it loads the save and serves it). Without
       // this, a room whose candidates all were hidden stays without a host.
-      if (connected && !ctx.isHost() && inFront() && t - lastHere >= HERE_EVERY_MS) {
+      if (connected && !ctx.isHost() && owned && inFront() && t - lastHere >= HERE_EVERY_MS) {
         const noHost = hostId() === null;
         const waiting =
           noHost || (active && (needFull || overlay === "waiting" || overlay === "switching-host"));
@@ -1019,8 +1280,63 @@ export function createRealtimeSession<
       return null;
     };
 
+    /**
+     * A fixed owner's page hides or shows (d117, d150, d226). In a round, hiding pauses the run and
+     * commits the head marked `away`, which starts the countdown; showing sends `ownerBack` and
+     * starts the run again from that head (its first commit after the first full is `ready`). In
+     * lobby and results hiding starts nothing: a socket the phone closes is a drop like any other;
+     * only a page that took over hidden (or sent `away`) tells the relay when it is visible again,
+     * and commits `ready` at once, as it already has a playable head.
+     */
+    const onOwnerVisibility = () => {
+      const phase = ctx.phase();
+      if (!inFront()) {
+        if (phase !== "playing") return;
+        stopRun();
+        awaySent = true;
+        ctx.recommit();
+        return;
+      }
+      const info = ownerInfo();
+      const waiting = awaySent || (info !== null && info.deadline !== null);
+      awaySent = false;
+      if (waiting) ctx.ownerBack();
+      if (phase === "playing") {
+        // A failed load restarts only with the owner's Retry tap, never by the page coming back.
+        if (!run && !loadFailed && (confirmed ?? latest)) {
+          const from = (confirmed ?? latest) as Round;
+          latest = from;
+          startRun(from, true);
+        }
+      } else if (waiting) {
+        ctx.recommit();
+      }
+    };
+
+    const retryLoad = () => {
+      if (!ctx.isHost() || run || !playingPhase()) return;
+      const from = confirmed ?? latest;
+      if (!from) return;
+      latest = from;
+      startRun(from, true);
+      invalidate();
+    };
+
+    /** The page's evaluation of `approveJoiners` when no run does it (lobby, results, stopped). */
+    const evalApprove = () => {
+      if (run || !definition.approveJoiners) return;
+      const config = ctx.config();
+      if (config === null) return;
+      const value = definition.approveJoiners(config as Config, latest?.game ?? null) === true;
+      if (value === approve) return;
+      approve = value;
+      invalidate();
+    };
+
     const offVisibility = visibility.subscribe(() => {
-      if (disposed || !ctx.isHost() || !playingPhase()) return;
+      if (disposed || !ctx.isHost()) return;
+      if (ownerInfo() !== null) return onOwnerVisibility();
+      if (!playingPhase()) return;
       if (!inFront()) {
         if (!run) return;
         const to = pickHandoff();
@@ -1046,6 +1362,7 @@ export function createRealtimeSession<
       actionTimes.clear();
       fullAt.clear();
       clearHeld();
+      loadFailed = false;
     };
 
     const live: LiveDriver<Round, RealtimeView<State>> = {
@@ -1055,8 +1372,33 @@ export function createRealtimeSession<
         run?.port.post({ t: "owner", player: id });
       },
 
+      ownerMark(phase) {
+        if (ownerInfo() === null) return null;
+        // In a round the run's own commits carry `ready` (once it holds a playable head); a
+        // takeover commit that only republishes the checkpoint never does.
+        if (phase === "playing") return inFront() ? null : "away";
+        // Lobby and results: the takeover commit is already a playable head.
+        return inFront() ? "ready" : awaySent ? "away" : null;
+      },
+
+      ownerChanged() {
+        // The owner came back (or went): nothing arrived from a host while it was away, so the
+        // "waiting for the host" timer starts afresh.
+        lastHostMsg = now();
+        recompute();
+        invalidate();
+      },
+
       host(event) {
         resetHostTerm();
+        if (event.isHost && ownerInfo() !== null) {
+          // Visible and the relay counts down: tell it, before the takeover commit. Hidden: the
+          // takeover commit is `away` and the page tells the relay when it is visible again.
+          if (inFront()) {
+            if (ownerInfo()?.deadline !== null) ctx.ownerBack();
+            awaySent = false;
+          } else awaySent = true;
+        }
         // The store is kept only while this page stays host of the round: another device named
         // host has its own, and a guest's cache belongs to the host it asked.
         if (!event.isHost || event.phase === "lobby" || event.phase === null) dropKept();
@@ -1071,6 +1413,8 @@ export function createRealtimeSession<
         }
         if (event.isHost && event.play && inRound) {
           latest = event.play;
+          // A seat the checkpoint holds is a player (a let-in whose ack was lost, a join that raced).
+          if (lateJoin) syncPlayers(event.play.seats);
           if (event.phase === "playing") {
             needFull = mySeat() !== null;
             hostChanged = true;
@@ -1102,6 +1446,7 @@ export function createRealtimeSession<
             sendRequestFull();
           }
         }
+        evalApprove();
         recompute();
         invalidate();
       },
@@ -1109,6 +1454,7 @@ export function createRealtimeSession<
       status(status) {
         resetHostTerm();
         earlyFull = null;
+        dropSeatsWait();
         if (status === "connected") {
           generation = Math.floor(ctx.serverNow());
           if (playingPhase() && mySeat() !== null) {
@@ -1126,6 +1472,10 @@ export function createRealtimeSession<
         if (!ctx.isHost()) return;
         const id = peer.id;
         const r = run;
+        if (lateJoin) {
+          if (ev === "leave" || ev === "kick") refusedWhy.delete(id);
+          invalidate(); // the owner's list of who waits changed
+        }
         if (ev === "drop") {
           ready.delete(id);
           fronts.delete(id);
@@ -1167,6 +1517,13 @@ export function createRealtimeSession<
           case "ka":
             onKeptAnswer(from, d);
             return;
+          case "pj":
+            // The owner's `admit` refused the let-in: shown on the pending screen.
+            if (lateJoin && typeof d.why === "string" && fromHost(from, d.e) && mySeat() === null) {
+              pendingWhy = d.why;
+              invalidate();
+            }
+            return;
           case "s":
             if (fromHost(from, d.e)) guestSnapshot(d as unknown as SnapshotMessage<Snapshot>);
             return;
@@ -1193,6 +1550,7 @@ export function createRealtimeSession<
       },
 
       committed(seq) {
+        evalApprove();
         if (stats && commitSentAt.size > 0) {
           const at = wall();
           for (const [q, sent] of commitSentAt) {
@@ -1208,6 +1566,7 @@ export function createRealtimeSession<
           }
           sentSaves.delete(q);
         }
+        seatsConfirmed();
         const r = run;
         if (!r || !runValid(r)) return;
         let tick = -1;
@@ -1222,6 +1581,8 @@ export function createRealtimeSession<
 
       phase({ phase, play }: { phase: Phase; play: Round | null }) {
         resetHostTerm();
+        dropSeatsWait();
+        pendingWhy = null;
         // A new round or back in the lobby drops the store; the results screen keeps it.
         if (phase === "playing" || phase === "lobby") dropKept();
         // A session whose first news is "playing" rejoined a running round (a reload): the stored
@@ -1283,6 +1644,7 @@ export function createRealtimeSession<
         if (early && phase !== "lobby" && fromHost(early.from, early.m.e)) {
           guestFull(early.m.s, early.m.x === 1);
         }
+        evalApprove();
         recompute();
         invalidate();
       },
@@ -1298,6 +1660,14 @@ export function createRealtimeSession<
           sharedSeen = shared;
           viewDirty = true;
         }
+        if (lateJoin) {
+          // The pending list and this device's pending state are part of the view.
+          const key = JSON.stringify([pendingJoiners(), pendingWhy, mySeat() === null]);
+          if (key !== pendingKey) {
+            pendingKey = key;
+            viewDirty = true;
+          }
+        }
         if (viewDirty || viewCache === null) {
           viewCache = buildView();
           viewDirty = false;
@@ -1309,6 +1679,7 @@ export function createRealtimeSession<
         if (disposed) return;
         disposed = true;
         stopRun();
+        dropSeatsWait();
         dropKept();
         stopPump();
         offVisibility();
@@ -1355,7 +1726,16 @@ export function createRealtimeSession<
         overlay: seat === null ? null : overlay,
         inputEnabled: inputEnabled(),
         spectate,
+        ...(loadFailed && { loadFailed: true as const }),
+        ...(lateJoin && pendingFields()),
       };
+    }
+
+    /** `pending` for a device waiting to be let in, `joiners` for the owner's page (`lateJoin`). */
+    function pendingFields(): Pick<RealtimeView<State>, "pending" | "joiners"> {
+      if (ctx.phase() !== "playing") return {};
+      if (ctx.isHost()) return { joiners: pendingJoiners() };
+      return mySeat() === null ? { pending: { why: pendingWhy } } : {};
     }
 
     // -- the board's handle ----------------------------------------------------------------
@@ -1455,7 +1835,17 @@ export function createRealtimeSession<
       return actions.enqueue({ type: "@tools", id, args } as unknown as Action, null);
     };
 
-    return { live, attach, kept: reader, tool };
+    return {
+      live,
+      attach,
+      kept: reader,
+      tool,
+      approve: () => approve,
+      retry: retryLoad,
+      joiners: pendingJoiners,
+      letIn,
+      refuse,
+    };
   }
 
   const core = createSessionCore<never, Round, RealtimeView<State>, Config>({
@@ -1483,6 +1873,11 @@ export function createRealtimeSession<
       if (!keptReader) throw new Error("real-time session is not ready");
       return keptReader;
     },
+    retryLoad: () => retryRun?.(),
+    approveJoiners: () => approveReader?.() ?? false,
+    joiners: () => joinersReader?.() ?? [],
+    letIn: (id) => letInCall?.(id) ?? false,
+    refuse: (id) => refuseCall?.(id) ?? false,
     stats: () => stats,
   };
 }

@@ -113,6 +113,8 @@ export function parseAction(raw: unknown): Action {
       return { type: "continueDay" };
     case "setDayLength":
       return { type: "setDayLength", minutes: whole(raw.minutes, 1000, M.notAMinute) };
+    case "setJoinSettings":
+      return { type: "setJoinSettings", ownerWait: whole(raw.ownerWait, 1000, M.notAWait) };
     case "voteEndDay":
       if (typeof raw.on !== "boolean") throw new GameError(M.unknownAction);
       return { type: "voteEndDay", on: raw.on };
@@ -154,6 +156,12 @@ export function normaliseConfig(raw: unknown): Config {
     (TUNING.dayMinutesChoices as readonly number[]).includes(raw.dayMinutes)
   ) {
     config.dayMinutes = raw.dayMinutes;
+  }
+  if (
+    typeof raw.ownerWait === "number" &&
+    (TUNING.ownerWaitChoices as readonly number[]).includes(raw.ownerWait)
+  ) {
+    config.ownerWait = raw.ownerWait;
   }
   return config;
 }

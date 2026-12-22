@@ -75,6 +75,9 @@ export const TUNING = {
   /** The default day length in minutes (d130) and the lengths the owner may pick. */
   dayMinutes: 30,
   dayMinutesChoices: [10, 20, 30, 45, 60],
+  /** How long the room waits for a gone owner, in minutes, and the choices (2A, d130). */
+  ownerWaitMinutes: 2,
+  ownerWaitChoices: [1, 2, 5, 10],
   /** How far a tile may be to build on it, remove from it or sell to the pit. */
   buildReachTiles: 6,
   /** The world-full limit in bytes of the widest round (d143). The envelope test decides. */

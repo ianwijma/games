@@ -35,6 +35,8 @@ export const M = {
   notAMine: "That is not a mine.",
   nothingThere: "There is nothing there.",
   full: "The world is full for this version.",
+  notAWait: "That is not an owner wait.",
+  runOver: "This run is over.",
 } as const;
 
 /** What the runtime says when a rule threw something that is not a `GameError`. */

@@ -21,7 +21,8 @@ import { tileAt } from "./world";
 
 export function playerOf(state: State, id: PlayerId): PlayerState {
   const p = Object.hasOwn(state.players, id) ? state.players[id] : undefined;
-  if (!p) throw new GameError(M.notInRound);
+  // A departed player's record stays in State, out of reach (2A): only a seat acts.
+  if (!p || !state.seats.includes(id)) throw new GameError(M.notInRound);
   return p;
 }
 
@@ -196,13 +197,32 @@ const PHASE_TAKES: Record<Phase, readonly Action["type"][]> = {
     "setMineOre",
     "sell",
     "setDayLength",
+    "setJoinSettings",
     "voteEndDay",
   ],
-  shift: ["continueDay", "setDayLength"],
+  shift: ["continueDay", "setDayLength", "setJoinSettings"],
   over: ["finish"],
 };
 
-const OWNER_ONLY: readonly Action["type"][] = ["continueDay", "setDayLength", "finish"];
+const OWNER_ONLY: readonly Action["type"][] = [
+  "continueDay",
+  "setDayLength",
+  "setJoinSettings",
+  "finish",
+];
+
+/** The owner's join settings (2A, d130): how long the room waits for a gone owner, and approval. */
+function setJoinSettings(
+  state: State,
+  a: Extract<Action, { type: "setJoinSettings" }>,
+  ctx: ActionContext<Event>,
+): void {
+  if (!(TUNING.ownerWaitChoices as readonly number[]).includes(a.ownerWait)) {
+    throw new GameError(M.notAWait);
+  }
+  state.ownerWait = a.ownerWait;
+  ctx.emit({ t: "joinset", ownerWait: a.ownerWait });
+}
 
 /** The owner starts the next day: today's report goes to the host's store, then everything resets. */
 function continueDay(state: State, ctx: ActionContext<Event>): void {
@@ -254,6 +274,9 @@ export function applyAction(
       break;
     case "setDayLength":
       setDayLength(state, action, ctx);
+      break;
+    case "setJoinSettings":
+      setJoinSettings(state, action, ctx);
       break;
     case "voteEndDay":
       voteEndDay(state, actor, action, ctx);

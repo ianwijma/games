@@ -231,16 +231,18 @@ export function widest(
   const players: State["players"] = {};
   const names: State["names"] = {};
   const acts: RoundState<State>["acts"] = {};
-  for (const id of seats) {
+  // A departed player's record stays in State (2A), so it stays in the bound at its widest.
+  const records = [...new Set([...seats, ...Object.keys(game.players)])];
+  for (const id of records) {
     players[id] = widePlayer(game.settings.side);
     names[id] = WIDE_NAME;
-    acts[id] = { n: MONEY_MAX, ok: false, error: LONGEST_MESSAGE };
   }
+  for (const id of seats) acts[id] = { n: MONEY_MAX, ok: false, error: LONGEST_MESSAGE };
   const wide: State = {
     gen: game.gen,
     seed: game.seed,
     settings: game.settings,
-    seats: game.seats,
+    seats: [...seats],
     players,
     chunks: wideChunks(game, extra),
     day: MONEY_MAX,
@@ -250,8 +252,9 @@ export function widest(
     earned: MONEY_MAX,
     quota: MONEY_MAX,
     nextDayMinutes: DAY_MINUTES_MAX,
+    ownerWait: Math.max(...TUNING.ownerWaitChoices),
     prices: game.prices,
-    samples: wideSamples(seats),
+    samples: wideSamples(records),
     names,
     finished: false,
     nextId: MONEY_MAX,
@@ -269,6 +272,8 @@ export function widest(
     seats: [...seats],
     game: wide,
     batch: MONEY_MAX,
+    // The seat generation of a `lateJoin` round (2A): +1 on every admission or removal.
+    seatGen: MONEY_MAX,
     acts,
   };
 }

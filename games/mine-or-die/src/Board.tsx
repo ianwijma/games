@@ -1157,6 +1157,15 @@ export function Board(props: BoardProps) {
           colours={colours}
           me={me}
           isOwner={props.isOwner}
+          joins={
+            props.joinActions
+              ? {
+                  joiners: props.view.joiners ?? [],
+                  onLetIn: (id) => void props.joinActions?.letIn(id),
+                  onRefuse: (id) => void props.joinActions?.refuse(id),
+                }
+              : undefined
+          }
           onVote={(on) => run({ type: "voteEndDay", on })}
           onWorldSettings={openWorld}
           onClose={closeMenu}
@@ -1164,9 +1173,17 @@ export function Board(props: BoardProps) {
       )}
       {dayOn && worldOpen && props.isOwner && state && (
         <WorldSettings
-          values={{ dayMinutes: state.nextDayMinutes }}
+          values={{
+            dayMinutes: state.nextDayMinutes,
+            ownerWait: state.ownerWait,
+          }}
           onSave={(values) => {
-            run({ type: "setDayLength", minutes: values.dayMinutes });
+            if (values.dayMinutes !== state.nextDayMinutes) {
+              run({ type: "setDayLength", minutes: values.dayMinutes });
+            }
+            if (values.ownerWait !== state.ownerWait) {
+              run({ type: "setJoinSettings", ownerWait: values.ownerWait });
+            }
             closeWorld();
           }}
           onClose={closeWorld}

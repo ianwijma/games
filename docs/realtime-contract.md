@@ -192,6 +192,38 @@ Every message carries `sim`, the id of the run. The page drops anything from ano
   under StrictMode there is still one socket, one writer and one worker. The worker belongs to
   the session, not to the board.
 
+## The fixed owner and late joiners (opt-ins)
+
+Both are opt-in on the definition (`owner: "fixed"`, `lateJoin: true`); a game without them is
+unchanged. How to use them: [games/README.md](../games/README.md). Relay side:
+[architecture.md](architecture.md).
+
+- **Owner state.** The relay's `owner` message and `RoomInfo.fixedOwner` give `{ creator, waitMs,
+  deadline, loading }`. `deadline` (relay clock) not null: the owner is away; guests freeze and
+  count down with `serverNow()`. `loading`: the owner is back (`room { ownerBack }`) and its
+  world is not playable yet. Neither: play goes on. `ownerWaitMs(config, game)` is the wait
+  length; the worker posts it when it changes, the page evaluates it when no run is active.
+- **The `ready` mark.** Only a commit marked `owner: "ready"` ends Loading (and a running
+  countdown). The owner's page marks a commit only when it is host in this term, visible, and has
+  a playable head: in `lobby` and `ended` its takeover commit; in `playing` the run's first commit
+  after its first `full`. A hidden page marks `owner: "away"`: the run stops and the countdown
+  starts. From `ownerBack` to the first `ready` the page repeats its last commit every 2 s
+  (heartbeat) to keep the relay watchdog fed.
+- **Seat lifecycle (`lateJoin`).** A join in a running round is _pending_: a roster entry only, no
+  game data and no input accepted; pending is derived (a roster peer not in the head's
+  `seats`), never stored. The owner's tap (`session.letIn`) is the only way in: at the next tick
+  boundary the worker applies departures first (`playerGone`, the seat leaves `seats`, `seatGen`
+  goes up by one), then admissions in arrival order: `admit(state, player)` (a string keeps the
+  joiner pending and goes to the owner and to the joiner as `{ k: "pj", why }`), then the seat is
+  appended, `seatGen` goes up by one and `playerJoined` runs. The joiner gets its `full`, snapshots and
+  input only after the relay's `committed` for the head that holds it. A socket drop is not a
+  departure.
+- **`seatGen` and `sg`.** `Round.seatGen` (absent without `lateJoin`) is the seat generation, +1 on
+  every admission or removal. A core `seats { g, seats }` event in the batch tells guests, which
+  take their seat index from the installed round's `seats`. Snapshots carry `sg`; a guest applies
+  one only when `sg` equals its `seatGen`, and asks for a full game (`rf`) when a higher one is not
+  followed by the `seats` event within 1 s. A `full` always resets both.
+
 ## Decisions
 
 | Decision                                                                                                            | Why                                                                                                                   |

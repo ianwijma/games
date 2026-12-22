@@ -20,6 +20,8 @@ import type {
   Channel,
   Json,
   Outgoing,
+  OwnerInfo,
+  OwnerMark,
   PeerEvent,
   PeerInfo,
   Recipient,
@@ -41,6 +43,13 @@ export interface SessionGame<C> {
   defaultConfig: C;
   /** Normalise untrusted config from the owner; throw GameError if invalid. */
   validateConfig?(config: unknown): C;
+  /** `owner: "fixed"` (see `GameDefinition.owner`): the room is created with `fixedOwner`. */
+  owner?: "fixed";
+  /**
+   * `lateJoin: true` (real-time games with a fixed owner): the room is created with
+   * `create { lateJoin: true }`, so the relay keeps it open while a round runs.
+   */
+  lateJoin?: true;
 }
 
 /** Given to `setup` on the host when the owner starts a round. */
@@ -107,6 +116,13 @@ export interface PlayDriver<P, Slice, C> {
    * the same phase and calls `LiveDriver.phase` again. Turn games leave it out.
    */
   roundOf?(play: P): number | null;
+  /**
+   * Optional, with `owner: "fixed"`: how long the room waits for a gone owner, ms. `play` is the
+   * round's play state, null outside a round. Pure. The session evaluates it at create and after
+   * every commit it makes itself; a driver whose play runs elsewhere (a worker) tells the session
+   * with `DriverContext.setOwnerWaitMs` when its own evaluation changes.
+   */
+  ownerWaitMs?(config: C, play: P | null): number;
   /** Creates the live part, once per session (also under React StrictMode). */
   live?(ctx: DriverContext<P>): LiveDriver<P, Slice>;
 }
@@ -137,6 +153,11 @@ export interface DriverContext<P> {
    * last commit); on a guest the last view's owner. Null when none is known.
    */
   owner(): PlayerId | null;
+  /**
+   * The room's config: on the host the session's current state, on a guest the last view's. Null
+   * before the first view. A driver passes it to its pure hooks (`ownerWaitMs`).
+   */
+  config(): unknown;
   /** Round id (`PlayDriver.roundOf`) of the confirmed view the UI shows; null before one or outside a round. */
   round(): number | null;
   /** Relay clock estimate, ms. */
@@ -153,7 +174,32 @@ export interface DriverContext<P> {
    * and delivers `out` atomically. No `realtimePhase` (no change). Returns the commit's seq, or
    * null when not host or not connected. The relay's confirmation arrives as `LiveDriver.committed`.
    */
-  commit(play: P, out?: Outgoing[]): number | null;
+  commit(play: P, out?: Outgoing[], mark?: OwnerMark): number | null;
+  /**
+   * Host, any phase (fixed-owner rooms): commits the head the session holds again, as a new
+   * commit with seq + 1, no `out` and no change of phase. The mark is `LiveDriver.ownerMark`'s.
+   * For the loading heartbeat, the hide commit (`away`) and the re-commit after `ownerBack` in
+   * lobby and results (`ready`). Null when not host or not connected.
+   */
+  recommit(): number | null;
+  /**
+   * Fixed-owner rooms: the latest owner state of the relay (the welcome, then every `owner`
+   * message), or null in a room without `fixedOwner`. `deadline` is relay-clock ms
+   * (compare with `serverNow()`). `LiveDriver.ownerChanged` fires on every change.
+   */
+  ownerState(): OwnerInfo | null;
+  /**
+   * Host, fixed-owner rooms: the owner's visible page is back. Sends `room { ownerBack: true }`
+   * (the relay drops the countdown and enters Loading) and starts the loading heartbeat: until a
+   * commit marked `ready` has gone out, the session repeats its head every `OWNER_HEARTBEAT_MS`.
+   * False when not host, not connected or not a fixed-owner room.
+   */
+  ownerBack(): boolean;
+  /**
+   * Fixed-owner rooms: the driver evaluated `ownerWaitMs` itself (a worker does, after each tick)
+   * and the value is `ms`. The session tells the relay when it differs from the relay's.
+   */
+  setOwnerWaitMs(ms: number): void;
   /**
    * Bytes of the whole encoded `commit` message that `commit(play, out)` would send, without the
    * play state itself (the session's lobby fields, the envelope and `out`). Add the encoded size
@@ -169,6 +215,17 @@ export interface DriverContext<P> {
   end(play: P): number | null;
   /** Host: give up the role (hidden tab). */
   handoff(to?: PlayerId): boolean;
+  /**
+   * Host, while "playing" or "ended" (`lateJoin` rooms): adds a player to the session's player list
+   * (`players()`, and the next view every device gets), so `isPlayer` and the names work for a
+   * seat that joined mid-round. In memory until the driver's next commit. False when not host,
+   * in the lobby, or the id is already listed.
+   */
+  addPlayer(player: { id: PlayerId; name: string }): boolean;
+  /** Host (`lateJoin` rooms): drops a departed seat from the session's player list. */
+  removePlayer(id: PlayerId): boolean;
+  /** Host: removes a seat from the room (the owner refuses a joiner). False when not host or not connected. */
+  kick(peer: PlayerId, reason?: string): boolean;
   /** The driver's `snapshot()` changed: rebuild the session snapshot and notify subscribers. */
   refresh(): void;
 }
@@ -204,6 +261,16 @@ export interface LiveDriver<P, Slice> {
    * same event, so a driver orders `gone` before the new owner.
    */
   owner?(id: PlayerId | null): void;
+  /**
+   * Optional, fixed-owner rooms. The mark the session puts on a commit it makes itself (takeover,
+   * Start, results, `recommit`): `"away"` (this page is hidden: the relay starts the countdown),
+   * `"ready"` (this page is host, visible and has a playable head: the relay ends the wait) or
+   * null. `phase` is the phase of the commit. The session sends `ready` once per term until an
+   * `away` resets it. Absent: `ready` on the first commit of a term, never `away` (turn-based).
+   */
+  ownerMark?(phase: Phase): OwnerMark | null;
+  /** Optional. The relay's owner state (`DriverContext.ownerState`) changed. */
+  ownerChanged?(): void;
   /** A room message whose `k` is not the session's own. */
   message(from: PlayerId, data: Json, channel: Channel): void;
   /** The relay stored the host's commit with this seq (any commit, also the session's own). */

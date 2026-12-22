@@ -99,6 +99,25 @@ Rules the relay enforces (the full list is the doc comments in
   commits nothing for 3 s (`WATCHDOG_MS`) is removed from the candidates and the
   next one is elected. It catches a host whose socket is alive but whose page is
   frozen. See "Real-time games".
+- **A fixed owner (opt-in, `owner: "fixed"`).** The creator's seat is stored as
+  `creator` and is the only seat that can host: every other seat gets `canHost:
+  false` whatever it sends, `handoff` is refused and the owner cannot be kicked.
+  The relay, not the guests, decides when the owner is gone: when the creator
+  drops, resumes on a new socket, is removed by the watchdog or sends a commit
+  marked `owner: "away"` (its page is hidden), it starts one **owner deadline**
+  (`waitMs`, set by the game) and tells everyone with an `owner` message. The
+  deadline is kept across further drops and elections. The owner's visible page
+  sends `room { ownerBack }` (Loading: no countdown, the watchdog is armed, the
+  owner's heartbeat commit feeds it) and its first playable head is a commit
+  marked `owner: "ready"`, which ends the wait. At the deadline, or when the
+  creator sends `leave`, the relay closes the room (`bye` with `owner-gone` or
+  `owner-left`). The deadline beats the empty-room expiry, also across a relay
+  restart.
+- **Joining a game in progress (opt-in, `lateJoin`).** Without it a room locks at
+  Start. With it the lock follows the phase inside the commit that sets it:
+  locked only when the round has `ended`; lobby and playing stay open up to
+  `maxPeers`, and the host cannot lock the room by hand. A joiner gets a relay seat
+  at once but no game data: it is pending until the owner lets it in.
 - **Rooms expire** 30 minutes after the last peer disconnects. Time the relay
   spent not running counts.
 - **Draining.** Told that a newer relay version is live (`hub.drain(at)`), the
@@ -373,7 +392,8 @@ a game gets them without writing anything. Each is covered by a test.
   the game's page. The seat is kept per browser, not per tab.
 - **Leave means leave.** After pressing Leave, a reload shows the entry screen.
 - **The owner keeps the role through a reload.** Ownership passes on only after
-  the owner has been gone for 15 seconds, or has left.
+  the owner has been gone for 15 seconds, or has left. A game with `owner: "fixed"`
+  never passes it on: the room waits for the owner, then closes.
 - **A turn timer keeps running** through reloads, disconnects, host changes and
   relay restarts, and fires exactly once.
 - **A relay restart is a short disconnect**, not the end of the game (when the

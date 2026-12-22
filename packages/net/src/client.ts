@@ -8,6 +8,8 @@ import type {
   JoinOptions,
   Json,
   Outgoing,
+  OwnerInfo,
+  OwnerMark,
   PeerEvent,
   PeerId,
   PeerInfo,
@@ -71,12 +73,50 @@ export interface RoomEvents {
     reason: ByeReason | "resume-failed" | "outdated" | "local";
     message?: string;
     why?: ByeWhy;
+    /** With `reason: "resume-failed"`: the relay's refusal (`room-not-found`: the room is gone; `bad-token`: the seat is). */
+    code?: ErrorCode;
   };
   /** The relay-clock time at which the relay closes this room for an update; null = called off. */
   drain: number | null;
+  /**
+   * The owner state of a fixed-owner room changed (`room.fixedOwner` is already updated and a
+   * `room` event fired). `deadline`: relay-clock time (see `serverNow`) at which the room closes
+   * because the owner is away; null while the owner is present or loading. `loading`: the owner's
+   * page is back but has no playable head yet (no countdown). `waitMs`: the next wait's length.
+   * Fires only in a fixed-owner room; a message of the wrong type is ignored.
+   */
+  owner: { deadline: number | null; loading: boolean; waitMs: number };
 }
 
 const HANDSHAKE_TIMEOUT_MS = 10_000;
+
+const isFiniteNumber = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
+
+/**
+ * The welcome's optional room fields (`fixedOwner`, `lateJoin`) with their types checked: a field
+ * of the wrong type is dropped, so a page never reads a value it cannot trust. The same object is
+ * returned when nothing needs to change.
+ */
+function checkedRoom(room: RoomInfo): RoomInfo {
+  const { fixedOwner, lateJoin } = room as { fixedOwner?: unknown; lateJoin?: unknown };
+  const fixedOk =
+    fixedOwner === undefined ||
+    (typeof fixedOwner === "object" &&
+      fixedOwner !== null &&
+      typeof (fixedOwner as OwnerInfo).creator === "string" &&
+      isFiniteNumber((fixedOwner as OwnerInfo).waitMs) &&
+      ((fixedOwner as OwnerInfo).deadline === null ||
+        isFiniteNumber((fixedOwner as OwnerInfo).deadline)) &&
+      typeof (fixedOwner as OwnerInfo).loading === "boolean");
+  const lateOk = lateJoin === undefined || lateJoin === true;
+  if (fixedOk && lateOk) return room;
+  const { fixedOwner: _f, lateJoin: _l, ...rest } = room;
+  return {
+    ...rest,
+    ...(fixedOk && fixedOwner !== undefined && { fixedOwner: fixedOwner as OwnerInfo }),
+    ...(lateOk && lateJoin === true && { lateJoin: true as const }),
+  };
+}
 
 type Listener = (payload: never) => void;
 
@@ -121,7 +161,18 @@ export class RoomClient {
     return this.room?.epoch ?? 0;
   }
 
-  create(options: JoinOptions & { maxPeers?: number }): Promise<RoomInfo> {
+  /**
+   * `fixedOwner`: this seat is the only host and the relay closes the room when it is away for
+   * more than `waitMs` (10,000 to 3,600,000). `lateJoin` (real-time rooms): the room stays open
+   * until the round has ended.
+   */
+  create(
+    options: JoinOptions & {
+      maxPeers?: number;
+      fixedOwner?: { waitMs: number };
+      lateJoin?: true;
+    },
+  ): Promise<RoomInfo> {
     return this.begin({
       t: "create",
       v: PROTOCOL_VERSION,
@@ -160,8 +211,17 @@ export class RoomClient {
     return this.transmit({ t: "send", to, d, ...(ch && { ch }) });
   }
 
-  /** Host only. Stores `state` as the checkpoint and delivers `out`, atomically. */
-  commit(seq: number, state: Json, out: Outgoing[], realtimePhase?: RealtimePhase): boolean {
+  /**
+   * Host only. Stores `state` as the checkpoint and delivers `out`, atomically. `owner` (fixed-owner
+   * rooms; the relay ignores it elsewhere): `"away"` starts the owner's wait, `"ready"` ends it.
+   */
+  commit(
+    seq: number,
+    state: Json,
+    out: Outgoing[],
+    realtimePhase?: RealtimePhase,
+    owner?: OwnerMark,
+  ): boolean {
     return this.hostOnly((epoch) => ({
       t: "commit",
       epoch,
@@ -169,6 +229,7 @@ export class RoomClient {
       state,
       out,
       ...(realtimePhase !== undefined && { realtimePhase }),
+      ...(owner !== undefined && { owner }),
     }));
   }
 
@@ -177,8 +238,17 @@ export class RoomClient {
     return this.hostOnly((epoch) => ({ t: "alarm", epoch, id, at }));
   }
 
-  /** Host only. */
-  setRoom(change: { locked?: boolean; maxPeers?: number }): boolean {
+  /**
+   * Host only. `ownerWaitMs`: the length of the next owner wait (fixed-owner rooms; a running wait
+   * keeps its length). `ownerBack`: the owner's visible page is back as host, which ends the
+   * countdown and starts Loading. Both are ignored by the relay in a room without `fixedOwner`.
+   */
+  setRoom(change: {
+    locked?: boolean;
+    maxPeers?: number;
+    ownerWaitMs?: number;
+    ownerBack?: true;
+  }): boolean {
     return this.hostOnly((epoch) => ({ t: "room", epoch, ...change }));
   }
 
@@ -381,9 +451,13 @@ export class RoomClient {
     }, delay);
   }
 
-  private resumeFailed(message: string) {
+  private resumeFailed(message: string, code?: ErrorCode) {
     this.forgetToken();
-    this.shutdown("closed", { reason: "resume-failed", message });
+    this.shutdown("closed", {
+      reason: "resume-failed",
+      message,
+      ...(code !== undefined && { code }),
+    });
   }
 
   // -- incoming ------------------------------------------------------------
@@ -446,6 +520,8 @@ export class RoomClient {
       case "drain":
         this.setDrain(typeof message.at === "number" ? message.at : null);
         return;
+      case "owner":
+        return this.onOwner(room, message);
       case "msg":
         this.emit("message", { from: message.from, ch: message.ch, d: message.d });
         return;
@@ -454,12 +530,27 @@ export class RoomClient {
     }
   }
 
+  /** Keeps `room.fixedOwner` current and tells listeners. A message of the wrong type is ignored. */
+  private onOwner(room: RoomInfo, message: Extract<ServerMessage, { t: "owner" }>) {
+    const { deadline, loading, waitMs } = message as {
+      deadline: unknown;
+      loading: unknown;
+      waitMs: unknown;
+    };
+    if (!room.fixedOwner) return;
+    if (deadline !== null && !isFiniteNumber(deadline)) return;
+    if (typeof loading !== "boolean" || !isFiniteNumber(waitMs)) return;
+    if (deadline !== null && loading) return;
+    this.updateRoom({ ...room, fixedOwner: { ...room.fixedOwner, deadline, loading, waitMs } });
+    this.emit("owner", { deadline, loading, waitMs });
+  }
+
   private onWelcome(message: Extract<ServerMessage, { t: "welcome" }>) {
     const previous = this.room;
     this.me = message.you;
     this.code = message.room.code;
     this.storage.set(this.key(message.room.code), message.token);
-    this.room = message.room;
+    this.room = checkedRoom(message.room);
     this.offset = message.now - this.clock.now();
     this.bestRtt = Number.POSITIVE_INFINITY;
     this.latestRtt = null;
@@ -469,8 +560,8 @@ export class RoomClient {
     this.handshakeTimer = undefined;
     this.setStatus("connected");
     this.setDrain(typeof message.drainAt === "number" ? message.drainAt : null);
-    this.emit("room", message.room);
-    const { hostId, epoch } = message.room;
+    this.emit("room", this.room);
+    const { hostId, epoch } = this.room;
     // Host changes that happened while we were away. If we are host, the relay follows up with `host` + checkpoint.
     if (
       hostId !== null &&
@@ -482,7 +573,7 @@ export class RoomClient {
     this.ping();
     const pending = this.pending;
     this.pending = null;
-    pending?.resolve(message.room);
+    pending?.resolve(this.room);
   }
 
   private ping() {
@@ -530,7 +621,7 @@ export class RoomClient {
           // The room was closed for the update while this peer was away, so it never got the bye.
           this.forgetToken();
           this.shutdown("closed", { reason: "outdated", message: message.message });
-        } else this.resumeFailed(message.message);
+        } else this.resumeFailed(message.message, message.code);
       } else if (message.code === "unsupported-version" || message.code === "draining") {
         // Retrying cannot help: only a newer page can. The seat is kept for that page.
         this.shutdown("closed", { reason: "outdated", message: message.message });
