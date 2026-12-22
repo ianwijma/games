@@ -571,7 +571,18 @@ details.fold > .body {
   display: grid;
   gap: 0.2rem;
   margin: 1rem 0 0.5rem;
+  padding: 0;
+  list-style: none;
   grid-template-columns: minmax(0, 1fr);
+}
+.loop > li {
+  display: flex;
+}
+.loop > li.arrow {
+  display: block;
+}
+.loop > li > .node {
+  flex: 1;
 }
 .loop .node {
   text-decoration: none;
@@ -934,6 +945,15 @@ dialog.zoom img {
 }
 .widget label {
   display: block;
+  font-weight: 600;
+  margin: 0.8rem 0 0.3rem;
+}
+fieldset.chips {
+  border: 0;
+  padding: 0;
+  min-width: 0;
+}
+.widget .lab {
   font-weight: 600;
   margin: 0.8rem 0 0.3rem;
 }

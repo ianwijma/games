@@ -30,7 +30,9 @@
       const l = document.createElement('div'); l.className = 'l'; l.innerHTML = '<b>' + tag + ':</b>' + name + (sub ? '<small>' + sub + '</small>' : '');
       c.appendChild(p); c.appendChild(l); document.getElementById('g').appendChild(c);
     };
-    ['r1', 'r2', 'r3'].forEach((k) => panel(k, k.toUpperCase(), NM[k], '', NEAR));
+    ['r1', 'r2', 'r3'].forEach((k) => {
+      panel(k, k.toUpperCase(), NM[k], '', NEAR);
+    });
     panel(fav, fav.toUpperCase() + ' zoomed out', NM[fav], 'A few city blocks', FAR());
   }
 </script></body>

@@ -38,7 +38,9 @@
       c.appendChild(p); c.appendChild(l); parent.appendChild(c);
     };
     const NM = { c: 'Pixel grit', c1: 'Soot and rust', c2: 'Sodium dusk', c3: 'Concrete bleach' };
-    ['c', 'c1', 'c2', 'c3'].forEach((k) => panel(document.getElementById('g'), k, k.toUpperCase(), NM[k], k === 'c' ? 'Current, for reference' : '', L(), Math.round(844 * s), Math.round(390 * s)));
+    ['c', 'c1', 'c2', 'c3'].forEach((k) => {
+      panel(document.getElementById('g'), k, k.toUpperCase(), NM[k], k === 'c' ? 'Current, for reference' : '', L(), Math.round(844 * s), Math.round(390 * s));
+    });
     panel(document.getElementById('p'), fav, fav.toUpperCase(), NM[fav], 'Portrait, HUD and controls', Pt(true), Math.round(390 * s), Math.round(844 * s));
   }
 </script></body>

@@ -201,9 +201,9 @@
     // Open all / close all
     var folds = main.querySelectorAll("details.fold");
     if (folds.length > 2) {
-      var bar = el("div", { class: "foldbar" });
-      var o = el("button", { class: "btn", type: "button" }, "Open all sections");
-      var c = el("button", { class: "btn", type: "button" }, "Close all sections");
+      const bar = el("div", { class: "foldbar" });
+      const o = el("button", { class: "btn", type: "button" }, "Open all sections");
+      const c = el("button", { class: "btn", type: "button" }, "Close all sections");
       o.addEventListener("click", function () {
         folds.forEach(function (d) {
           d.open = true;
@@ -216,7 +216,7 @@
       });
       bar.appendChild(o);
       bar.appendChild(c);
-      var first = folds[0];
+      const first = folds[0];
       first.parentNode.insertBefore(bar, first);
     }
 
@@ -249,7 +249,7 @@
     function (e) {
       var t = e.target;
       if (t && t.tagName === "IMG" && !t.getAttribute("data-failed")) {
-        var box = document.createElement("div");
+        const box = document.createElement("div");
         box.className = "missing";
         box.textContent = "Image not available yet: " + (t.getAttribute("src") || "");
         t.setAttribute("data-failed", "1");

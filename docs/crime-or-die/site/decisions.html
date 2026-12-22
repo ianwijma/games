@@ -22,21 +22,21 @@
   <div class="widget">
     <label for="q">Search words or a number</label>
     <input id="q" class="search" type="search" placeholder="for example: heat, quota, 48" autocomplete="off">
-    <label style="margin-top:1rem">Type</label>
-    <div class="chips" id="types">
+    <p class="lab" id="lab-type" style="margin-top:1rem">Type</p>
+    <fieldset class="chips" id="types" aria-labelledby="lab-type">
       <button class="chip" type="button" data-type="" aria-pressed="true">All</button>
       <button class="chip" type="button" data-type="G" aria-pressed="false">GAME</button>
       <button class="chip" type="button" data-type="C" aria-pressed="false">CORE</button>
-    </div>
-    <label>Topic</label>
-    <div class="chips" id="topics"></div>
-    <label>Changes</label>
-    <div class="chips" id="changes">
+    </fieldset>
+    <p class="lab" id="lab-topic">Topic</p>
+    <fieldset class="chips" id="topics" aria-labelledby="lab-topic"></fieldset>
+    <p class="lab" id="lab-changes">Changes</p>
+    <fieldset class="chips" id="changes" aria-labelledby="lab-changes">
       <button class="chip" type="button" data-ch="" aria-pressed="true">All rows</button>
       <button class="chip" type="button" data-ch="later" aria-pressed="false">Changed later</button>
       <button class="chip" type="button" data-ch="replaced" aria-pressed="false">Replaced, fully or in part</button>
       <button class="chip" type="button" data-ch="new" aria-pressed="false">New: rows 115 to 154</button>
-    </div>
+    </fieldset>
     <div class="chips"><button class="chip" type="button" id="reset">Clear all filters</button></div>
   </div>
 
@@ -52,8 +52,10 @@
 
   var out = {}, inn = {}; // out[n]: what row n changes; inn[n]: what changes row n
   R.forEach(function (r) {
-    (out[r[0]] = out[r[0]] || []).push(r);
-    (inn[r[2]] = inn[r[2]] || []).push(r);
+    if (!out[r[0]]) out[r[0]] = [];
+    out[r[0]].push(r);
+    if (!inn[r[2]]) inn[r[2]] = [];
+    inn[r[2]].push(r);
   });
   var VERB_OUT = { refines: "Refines", replaces: "Replaces", part: "Replaces part of", fills: "Fills in", settles: "Settles", quiet: "Changes (without naming it)" };
   var VERB_IN = { refines: "Refined by", replaces: "Replaced by", part: "Partly replaced by", fills: "Filled in by", settles: "Settled by", quiet: "Changed by" };

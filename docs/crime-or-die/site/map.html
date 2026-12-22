@@ -89,7 +89,7 @@
     <button class="btn" type="button" data-sk="B" role="tab" aria-selected="false">B: hub, one hill</button>
   </div>
   <p class="small muted" id="skinfo">Sketch A: twin riverside roads. The hub lies to the north.</p>
-  <div class="chips" id="key" role="group" aria-label="Map key"></div>
+  <fieldset class="chips" id="key" aria-label="Map key"></fieldset>
   <div class="mapbox">
     <svg class="isle" id="isle" viewBox="0 0 380 260" role="img" aria-label="Zoning sketch of one island. Use the key buttons above to read each zone."></svg>
     <div class="zinfo" id="zinfo" aria-live="polite"><h3>Pick a zone</h3><p>Tap a key button or a spot on the map. The facts show here.</p></div>
@@ -540,7 +540,7 @@
   function fillHill() {
     var n = it.value === "n" ? 5 : 3, keep = Math.min(hl.selectedIndex < 0 ? 0 : hl.selectedIndex, n - 1);
     hl.innerHTML = "";
-    for (var i = 0; i < n; i++) { var o = document.createElement("option"); o.value = i; o.textContent = LV[i]; hl.appendChild(o); }
+    for (let i = 0; i < n; i++) { const o = document.createElement("option"); o.value = i; o.textContent = LV[i]; hl.appendChild(o); }
     hl.selectedIndex = keep;
   }
   function shares() {

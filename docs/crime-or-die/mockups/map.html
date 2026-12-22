@@ -58,8 +58,12 @@
       return BX(x, y, w, h, 0, z, { roof: roofC, win: { cw: 9, rows: Math.max(3, Math.round(z / 9)) }, lc, deco });
     };
     const hash2 = (a, b, k) => { let s = (a * 131 + b * 71 + k * 977) % 2147483647 || 1; const r = () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; return [r(), r()]; };
-    rowA.forEach((b) => add(106 + 200, bld(b[0], 106, b[1], 200, b[2], b[3])));
-    rowB.forEach((b) => add(105, bld(b[0], -94, b[1], 200, b[2], b[3])));
+    rowA.forEach((b) => {
+      add(106 + 200, bld(b[0], 106, b[1], 200, b[2], b[3]));
+    });
+    rowB.forEach((b) => {
+      add(105, bld(b[0], -94, b[1], 200, b[2], b[3]));
+    });
     // awnings on the avenue front
     [[16, 164], [192, 128], [458, 132], [602, 116]].forEach((a, k) => { let q = ''; for (let x = a[0] + 8; x < a[0] + a[1] - 8; x += 10) q += rect(x, 306, 10, 10, 'fill="' + S.tw.awn[(x / 10 & 1) ? 1 : 0] + '"'); add(318, q); });
     // posts at the alley mouths (they stop cars, officers and walkers pass)
@@ -69,9 +73,13 @@
     add(372, car(70, 338, true, '#c8a030')); add(372, car(300, 338, true, '#3a6a8a')); add(380, car(560, 369, true, S.c.car)); add(380, car(690, 369, true, '#5a8a5a')); add(250, car(ST0 + 10, 210, false, '#a83322')); add(120, car(ST0 + 30, 90, false, '#3a6a8a'));
     // people: two in alleys, some on the pavement
     const NPC = [{ shirt: '#d87a8a', shirt2: '#e8dca0', cap: '#3b5b9a', pants: '#26375a' }, { shirt: '#3b6aa0', shirt2: '#e8dca0', cap: '#d8a028', pants: '#26375a' }, { shirt: '#c8a030', shirt2: '#e8dca0', cap: '#1f6a6a', pants: '#2a2a3a' }];
-    [[186, 220, 0], [326, 120, 1], [596, 190, 2], [724, 60, 0], [250, 312, 1], [520, 312, 2], [424, 300, 0]].forEach((p) => add(p[1] + 8, person(p[0], p[1], { col: NPC[p[2]], sc: 0.95, pose: 'stand' })));
+    [[186, 220, 0], [326, 120, 1], [596, 190, 2], [724, 60, 0], [250, 312, 1], [520, 312, 2], [424, 300, 0]].forEach((p) => {
+      add(p[1] + 8, person(p[0], p[1], { col: NPC[p[2]], sc: 0.95, pose: 'stand' }));
+    });
     // street trees on the avenue pavement
-    [60, 250, 520, 780].forEach((x) => add(312, S.tree(x, 314, 22)));
+    [60, 250, 520, 780].forEach((x) => {
+      add(312, S.tree(x, 314, 22));
+    });
     // the player, on foot in an alley with a gun drawn is for the other mockups; here a bike rider is not drawn
     it.sort((a, b) => a[0] - b[0]);
     S.gr.pool = [[250, 312, 180], [650, 312, 180]];
