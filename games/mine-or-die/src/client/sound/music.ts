@@ -1,9 +1,10 @@
 /**
- * Plays one tune on an audio context: notes are handed to the context a little ahead of time, so a
- * slow frame is never heard. One oscillator per note, about 15 notes a second.
+ * Plays the blocks of a tune (`arrange.ts`) on an audio context: notes are handed to the context a
+ * little ahead of time, so a slow frame is never heard. One oscillator per note, about 15 a second.
  */
+import type { Block } from "./arrange";
 import { type Layer, playLayer } from "./synth";
-import { hzOf, type Note, scoreOf, type Tune } from "./tunes";
+import { barSeconds, hzOf, type Note, type Score, scoreOf, type Tune } from "./tunes";
 
 const DRUMS: Readonly<Record<"k" | "s" | "h", readonly Layer[]>> = {
   // The kick starts high and has a click, or a phone speaker would not play it.
@@ -29,23 +30,40 @@ function pulse(ctx: BaseAudioContext, duty: number): PeriodicWave {
 export interface TunePlayer {
   /** Hands over every note that starts before this context time. */
   schedule(until: number): void;
-  /** Seconds into the loop at this context time. */
+  /** Seconds from the start of the tune's phase at this context time. */
   position(now: number): number;
-  /** Fades out from `at` over `fade` seconds and lets go of everything. */
-  stop(at: number, fade: number): void;
+  /** Fades out over `fade` seconds from `now`. Schedule nothing after this. */
+  stop(now: number, fade: number): void;
+  /** Lets go of the output at once: whatever still sounds is cut off. */
+  dispose(): void;
 }
 
-/** Starts `tune` at context time `at`, `from` seconds into its loop, fading in over `fade`. */
+/** One thing to start: a note or a drum. */
+interface Cue {
+  /** Seconds from the start of the phase. */
+  at: number;
+  play(t: number): void;
+}
+
+/**
+ * Starts at context time `at`, at the last bar line at or before `from` (seconds from the start of
+ * the phase), fading in over `fade` seconds. So it never comes in halfway a note.
+ */
 export function playTune(
   ctx: BaseAudioContext,
   out: AudioNode,
   noise: AudioBuffer,
   tune: Tune,
+  blocks: readonly Block[],
   at: number,
   fade: number,
   from = 0,
 ): TunePlayer {
-  const score = scoreOf(tune);
+  const bar = barSeconds(tune);
+  const begin = Math.floor(from / bar + 1e-6) * bar;
+  /** The context time of the start of the phase. */
+  const zero = at - begin;
+
   const bus = ctx.createGain();
   bus.gain.setValueAtTime(fade > 0 ? 0 : tune.level, at);
   if (fade > 0) bus.gain.linearRampToValueAtTime(tune.level, at + fade);
@@ -71,96 +89,97 @@ export function playTune(
 
   const leadWave = pulse(ctx, tune.leadDuty);
   const thin = pulse(ctx, 0.25);
-  const started = at - from;
-  const live = new Set<OscillatorNode>();
 
   /** `keep` is how much of the level is left at the end of a note. */
-  const play = (
+  const cue = (
+    block: Block,
     note: Note,
-    t: number,
     wave: PeriodicWave,
     to: AudioNode,
-    vol: number,
+    volume: number,
     keep: number,
-  ) => {
-    const osc = ctx.createOscillator();
-    osc.setPeriodicWave(wave);
-    osc.frequency.value = hzOf(note.midi);
-    const env = ctx.createGain();
-    // A small gap before the next note keeps repeated notes apart.
-    const end = t + note.dur * 0.94;
-    env.gain.setValueAtTime(0, t);
-    env.gain.linearRampToValueAtTime(vol, t + 0.008);
-    env.gain.exponentialRampToValueAtTime(vol * keep, end - 0.012);
-    env.gain.linearRampToValueAtTime(0, end);
-    osc.connect(env).connect(to);
-    osc.start(t);
-    osc.stop(end);
-    live.add(osc);
-    osc.onended = () => {
-      live.delete(osc);
-      env.disconnect();
-    };
-  };
+  ): Cue => ({
+    at: block.at + note.at,
+    play(t) {
+      const vol = volume * block.level;
+      const osc = ctx.createOscillator();
+      osc.setPeriodicWave(wave);
+      osc.frequency.value = hzOf(note.midi);
+      const env = ctx.createGain();
+      // A small gap before the next note keeps repeated notes apart.
+      const end = t + note.dur * 0.94;
+      env.gain.setValueAtTime(0, t);
+      env.gain.linearRampToValueAtTime(vol, t + 0.008);
+      env.gain.exponentialRampToValueAtTime(vol * keep, end - 0.012);
+      env.gain.linearRampToValueAtTime(0, end);
+      osc.connect(env).connect(to);
+      osc.start(t);
+      osc.stop(end);
+    },
+  });
 
-  interface Cursor {
-    items: readonly { at: number }[];
-    next: number;
-    round: number;
-    put: (i: number, t: number) => void;
+  const scores = new Map<string, Score>();
+  function cuesOf(block: Block): Cue[] {
+    if (block.section === null) return [];
+    const score = scores.get(block.section) ?? scoreOf(tune, block.section);
+    scores.set(block.section, score);
+    const cues: Cue[] = [];
+    const has = (part: Block["parts"][number]) => block.parts.includes(part);
+    if (has("lead")) {
+      const vol = tune.leadVolume;
+      for (const n of score.lead) cues.push(cue(block, n, leadWave, leadOut, vol, 0.45));
+    }
+    if (has("arp")) {
+      for (const n of score.arp) cues.push(cue(block, n, thin, leadOut, tune.arpVolume, 0.12));
+    }
+    if (has("bass")) {
+      for (const n of score.bass) cues.push(cue(block, n, thin, bassOut, tune.bassVolume, 0.4));
+    }
+    if (has("drums")) {
+      for (const hit of score.drums) {
+        cues.push({
+          at: block.at + hit.at,
+          play: (t) => {
+            for (const layer of DRUMS[hit.drum]) playLayer(ctx, drumOut, noise, layer, t);
+          },
+        });
+      }
+    }
+    return cues.sort((a, b) => a.at - b.at);
   }
-  const cursor = (
-    items: readonly { at: number }[],
-    put: (i: number, t: number) => void,
-  ): Cursor => {
-    const first = items.findIndex((item) => item.at >= from);
-    return first < 0 ? { items, next: 0, round: 1, put } : { items, next: first, round: 0, put };
-  };
-  const noteCursor = (
-    notes: readonly Note[],
-    wave: PeriodicWave,
-    to: AudioNode,
-    vol: number,
-    keep: number,
-  ) =>
-    cursor(notes, (i, t) => {
-      const note = notes[i];
-      if (note) play(note, t, wave, to, vol, keep);
-    });
-  const cursors = [
-    noteCursor(score.lead, leadWave, leadOut, tune.leadVolume, 0.45),
-    noteCursor(score.arp, thin, leadOut, tune.arpVolume, 0.12),
-    noteCursor(score.bass, thin, bassOut, tune.bassVolume, 0.4),
-    cursor(score.drums, (i, t) => {
-      const hit = score.drums[i];
-      if (hit) for (const layer of DRUMS[hit.drum]) playLayer(ctx, drumOut, noise, layer, t);
-    }),
-  ];
+
+  // The block being handed over; the ones that ended before `begin` are skipped.
+  let block = blocks.findIndex((b) => b.at + b.seconds > begin + 1e-6);
+  if (block < 0) block = blocks.length;
+  let cues: Cue[] | null = null;
+  let next = 0;
 
   return {
     schedule(until) {
-      for (const c of cursors) {
-        for (;;) {
-          const item = c.items[c.next];
-          if (!item) break;
-          const t = started + c.round * score.loop + item.at;
-          if (t >= until) break;
-          c.put(c.next, t);
-          c.next++;
-          if (c.next === c.items.length) {
-            c.next = 0;
-            c.round++;
-          }
+      for (;;) {
+        const now = blocks[block];
+        if (!now || zero + now.at >= until) return;
+        if (!cues) {
+          cues = cuesOf(now);
+          next = cues.findIndex((c) => c.at >= begin - 1e-6);
+          if (next < 0) next = cues.length;
         }
+        for (; next < cues.length; next++) {
+          const c = cues[next] as Cue;
+          if (zero + c.at >= until) return;
+          c.play(zero + c.at);
+        }
+        block++;
+        cues = null;
       }
     },
-    position: (now) => Math.max(0, now - started) % score.loop,
-    stop(when, fadeOut) {
+    position: (now) => Math.max(begin, now - zero),
+    stop(now, fadeOut) {
       const level = bus.gain.value;
-      bus.gain.cancelScheduledValues(when);
-      bus.gain.setValueAtTime(level, when);
-      bus.gain.linearRampToValueAtTime(0, when + fadeOut);
-      for (const osc of live) osc.stop(when + fadeOut);
+      bus.gain.cancelScheduledValues(now);
+      bus.gain.setValueAtTime(level, now);
+      bus.gain.linearRampToValueAtTime(0, now + fadeOut);
     },
+    dispose: () => bus.disconnect(),
   };
 }

@@ -39,7 +39,10 @@ export interface Tune {
   bassVolume: number;
   drumVolume: number;
   sections: Readonly<Record<string, Section>>;
+  /** The sections as the tune was written; `arrange.ts` starts with it and then varies. */
   order: readonly string[];
+  /** Every so many sections come 16 quiet bars: only a soft bass, or nothing. 0: never. */
+  restEvery: number;
 }
 
 const MORNING_LEAD = [
@@ -118,6 +121,7 @@ export const TUNES: Readonly<Record<TuneName, Tune>> = {
       },
     },
     order: ["wake", "walk", "hill", "stride"],
+    restEvery: 0,
   },
 
   busy: {
@@ -179,6 +183,7 @@ export const TUNES: Readonly<Record<TuneName, Tune>> = {
       },
     },
     order: ["gears", "shift", "lift", "breather", "gears", "lift"],
+    restEvery: 9,
   },
 
   last: {
@@ -240,6 +245,7 @@ export const TUNES: Readonly<Record<TuneName, Tune>> = {
       },
     },
     order: ["rush", "chase", "clock", "rush", "chase"],
+    restEvery: 0,
   },
 };
 
@@ -266,7 +272,7 @@ const CHORDS: Readonly<Record<Chord, readonly [number, number, number]>> = {
 };
 
 export interface Note {
-  /** Seconds from the start of the loop. */
+  /** Seconds from the start of the section. */
   at: number;
   dur: number;
   midi: number;
@@ -277,9 +283,11 @@ export interface Hit {
   drum: "k" | "s" | "h";
 }
 
+export type Part = "lead" | "arp" | "bass" | "drums";
+
 export interface Score {
-  /** Length of the loop in seconds. */
-  loop: number;
+  /** Length in seconds. */
+  length: number;
   /** One note at a time per voice, in order. */
   lead: Note[];
   arp: Note[];
@@ -287,40 +295,39 @@ export interface Score {
   drums: Hit[];
 }
 
-/** Bars to timed notes. Every note ends inside the loop, so the loop point falls in silence. */
-export function scoreOf(tune: Tune): Score {
+export const barSeconds = (tune: Tune): number => 240 / tune.bpm;
+
+/** A section's bars as timed notes. Every note ends inside it, so any section may follow. */
+export function scoreOf(tune: Tune, name: string): Score {
+  const section = tune.sections[name];
+  if (!section) throw new Error(`no section ${name}`);
   const eighth = 30 / tune.bpm;
   const sixteenth = eighth / 2;
-  const score: Score = { loop: 0, lead: [], arp: [], bass: [], drums: [] };
-  let bar = 0;
-  for (const name of tune.order) {
-    const section = tune.sections[name];
-    if (!section) throw new Error(`no section ${name}`);
-    for (const [i, chord] of section.chords.entries()) {
-      const t = bar * 8 * eighth;
-      const tones = CHORDS[chord];
-      const [root, , fifth] = tones;
-      const line = section.lead?.[i]?.split(" ");
-      if (line) voice(score.lead, line, t, eighth, midiOf);
-      const low = root - 24 < 36 ? root - 12 : root - 24;
-      const bassOf: Record<string, number> = { r: low, f: low + fifth - root, o: low + 12 };
-      voice(score.bass, [...section.bass], t, eighth, (c) => bassOf[c] ?? low);
-      for (const [s, c] of [...section.arp].entries()) {
-        if (c === ".") continue;
-        const n = Number(c);
-        const midi = (tones[n % 3] ?? root) + 12 * Math.floor(n / 3);
-        score.arp.push({ at: t + s * sixteenth, dur: sixteenth * 1.6, midi });
+  const score: Score = { length: 0, lead: [], arp: [], bass: [], drums: [] };
+  for (const [i, chord] of section.chords.entries()) {
+    const t = i * 8 * eighth;
+    const tones = CHORDS[chord];
+    const [root, , fifth] = tones;
+    const line = section.lead?.[i]?.split(" ");
+    if (line) voice(score.lead, line, t, eighth, midiOf);
+    const low = root - 24 < 36 ? root - 12 : root - 24;
+    const bassOf: Record<string, number> = { r: low, f: low + fifth - root, o: low + 12 };
+    voice(score.bass, [...section.bass], t, eighth, (c) => bassOf[c] ?? low);
+    for (const [s, c] of [...section.arp].entries()) {
+      if (c === ".") continue;
+      const n = Number(c);
+      const midi = (tones[n % 3] ?? root) + 12 * Math.floor(n / 3);
+      score.arp.push({ at: t + s * sixteenth, dur: sixteenth * 1.6, midi });
+    }
+    const drums = section.drums[i % section.drums.length] ?? "";
+    for (const [s, c] of [...drums].entries()) {
+      if (c === "k" || c === "s" || c === "h") {
+        score.drums.push({ at: t + s * sixteenth, drum: c });
       }
-      const drums = section.drums[i % section.drums.length] ?? "";
-      for (const [s, c] of [...drums].entries()) {
-        if (c === "k" || c === "s" || c === "h")
-          score.drums.push({ at: t + s * sixteenth, drum: c });
-      }
-      bar++;
     }
   }
-  score.loop = bar * 8 * eighth;
-  trim(score.arp, score.loop);
+  score.length = section.chords.length * barSeconds(tune);
+  trim(score.arp, score.length);
   return score;
 }
 
@@ -345,9 +352,9 @@ function voice(
   }
 }
 
-/** One note at a time: a note ends where the next one starts, and at the end of the loop. */
-function trim(notes: Note[], loop: number): void {
+/** One note at a time: a note ends where the next one starts, and at the end of the section. */
+function trim(notes: Note[], length: number): void {
   for (const [i, note] of notes.entries()) {
-    note.dur = Math.min(note.dur, (notes[i + 1]?.at ?? loop) - note.at);
+    note.dur = Math.min(note.dur, (notes[i + 1]?.at ?? length) - note.at);
   }
 }
