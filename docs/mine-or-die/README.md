@@ -178,7 +178,7 @@ Strict order from 1A to 2C. 3A needs 2C, because machines sync through the strea
 
 | Slice     | Status                                |
 | --------- | ------------------------------------- |
-| 0C        | Design pass first                     |
+| 0C        | Done                                  |
 | 1A        | Done                                  |
 | 1B        | Done                                  |
 | 1C        | Done                                  |

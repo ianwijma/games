@@ -770,9 +770,12 @@ the realistic one: the smallest container the homelab can give.
   per-game. Ohno!'s state (112 cards, 12 players) should be near the 8 KB tested;
   a long board game could be several times larger.
 - **TLS and the proxy add CPU** that was not measured here.
-- **Compression would cut bandwidth several times** for JSON this repetitive,
-  at a cost in relay CPU and memory per connection. It is off. It is the first
-  thing to try if upload becomes the limit.
+- **Game state is compressed by the clients** (0C, protocol 2): commit
+  states, full games and views above 1,024 characters go as deflate-raw plus
+  base64 inside the JSON frame. The relay does no compression work. A Boxed In
+  save of 25.7 KB goes as 9.8 KB, an Ohno! state of 7.2 KB as 1.9 KB.
+  Snapshots, actions and controls are not compressed. WebSocket
+  `permessage-deflate` stays off.
 - **Sending changes instead of full views** is the larger fix for turn-based
   bandwidth, and binary snapshots for real-time. Neither is built.
 
@@ -812,5 +815,6 @@ over 60% of the line. Process-level metrics from the relay itself are not built.
 - Rooms spread over several relay processes. Several relays now run side by
   side, one per site version, but a version has one process and a room never
   moves between relays
-- Compression, patches or binary frames
+- Patches or binary frames. Game state is compressed on the clients (0C);
+  snapshots are not
 - Per-IP limits on creating rooms and guessing codes

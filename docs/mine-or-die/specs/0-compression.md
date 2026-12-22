@@ -1,6 +1,6 @@
 # Core slice 0C: compressed state (d171)
 
-Core only (`packages/*`), for every game. Runs alongside 1A. 1B does not wait for it, and the 1B world-full limit is never set from a compression ratio (d172). No demo of its own (d133): it ends at a measurements table. Status: **design pass first**, like 2A.
+Core only (`packages/*`), for every game. Runs alongside 1A. 1B does not wait for it, and the 1B world-full limit is never set from a compression ratio (d172). No demo of its own (d133): it ends at a measurements table. Status: **done**. The design pass settled every item below as decisions 240-245; see "Built" and "Measured" at the end.
 
 ## Goal
 
@@ -194,6 +194,37 @@ None of these numbers may be assumed in a spec until measured.
 - The measurements table is filled in and attached to the PR. It does not change `worldLimitBytes` (d172).
 - `npm test && npm run typecheck && npm run build`, `npm run lint`, the asset and version checks pass.
 - `docs/architecture.md` ("Compatibility"), `docs/limitations.md` ("Save size") and `docs/deployment.md` ("What would move these numbers", "Not built yet") say what is built.
+
+## Built
+
+| Item                | Settled as                                                                                                     | Decision |
+| ------------------- | -------------------------------------------------------------------------------------------------------------- | -------- |
+| 1 Layer             | A: `@games/net` (`packages/net/src/pack.ts`, outbox and inbox in `client.ts`)                                  | 240      |
+| 2 Codec             | Platform `CompressionStream("deflate-raw")`, async, no dependency                                              | 240      |
+| 3 Where the save is | On the page, in net; the page keeps its raw copies; `latest` is set only once the save went out                | 242      |
+| 4 Async takeover    | The inbox unpacks the `host` frame before `handle()`, so `initHost` stays sync                                 | 242      |
+| 5 Harness           | Real codec; `settle` waits for `packIdle()`; one serial codec chain                                            | 244      |
+| 6 Threshold         | 1,024 JSON characters (`PACK_MIN_CHARS`)                                                                       | 241      |
+| 7 Wrapper           | `"~z1:"` + base64; raw strings starting with `~z` escaped as `"~z0:"`; at most raw + 6 bytes                   | 241      |
+| 8 Snapshots         | Not packed (a real 20-seat snapshot is 674 bytes, under the threshold)                                         | 240      |
+| 9 Fence             | `PROTOCOL_VERSION` 2; relay first; production runs the single relay                                            | 245      |
+| 10 Limits           | `MAX_SAVE_BYTES`, `MAX_FULL_GAME_BYTES` unchanged in name and value; count the whole frame as sent             | 243      |
+| 11 Browsers         | Safari/iOS 16.4, Chrome 103, Firefox 113 (`deflate-raw`); base64 by `btoa`/`atob` (`toBase64` is Safari 18.2+) | 245      |
+
+## Measured
+
+Node 22, average of 20 runs (`games/mine-or-die/src/pack.measure.test.ts`, the Boxed In and Ohno! size tests; `PACK_MEASURE=1` prints them). Packed = the wire string with prefix and quotes.
+
+| Case                                              | Raw bytes | Deflate | Packed    | Pack ms | Unpack ms |
+| ------------------------------------------------- | --------: | ------: | --------- | ------: | --------: |
+| Mine or Die world at the 1B limit (full of belts) |    14,206 |   2,248 | 3,006     |    0.55 |      0.33 |
+| Mine or Die `widest(round)` at the same bound     |    39,983 |   1,853 | 2,478     |    0.52 |      0.50 |
+| Boxed In save, 20 seats                           |    25,670 |   7,370 | 9,834     |    1.06 |      0.51 |
+| Boxed In whole commit, worst legal (wire)         |    30,357 |         | 10,434    |         |           |
+| Boxed In snapshot, real, 20 seats                 |       674 |     168 | 674 (raw) |       0 |         0 |
+| Ohno! commit state, 12 players                    |     7,195 |   1,390 | 1,862     |    0.40 |      0.19 |
+
+Base64 adds 33% to the deflated bytes (the Deflate and Packed columns). Not measured yet: times on a real mid-range phone as host (4.3 saves a second for 10 minutes) and inflate on a phone guest and takeover. Until then no spec may assume phone timings; the Node times are about 1 ms per save. None of this changes `worldLimitBytes` (d172).
 
 ## If 0C slips
 
