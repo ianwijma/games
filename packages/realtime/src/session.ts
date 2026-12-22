@@ -2373,6 +2373,8 @@ export function createRealtimeSession<
     /** Install, steps 1 to 6, in one synchronous call. Throws before it commits anything. */
     const install = (outcome: RestoreOutcome, mine: NonNullable<typeof hold>, play: Round) => {
       if (outcome.status !== "save") {
+        // "error" is handled before install (Retry); never reaches here.
+        if (outcome.status === "error") return;
         return worldDef ? worldSaveLost(outcome.status) : installFromCheckpoint();
       }
       const loaded = loadSave(saveGame as SaveGame<State>, outcome.envelope);
