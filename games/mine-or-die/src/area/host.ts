@@ -27,6 +27,8 @@ import { type ChunkContent, hostIdOf, type InventoryPiece, type Json, pieceBytes
 
 /** What packing a piece may use: a little under the limit, so a longer host id later still fits. */
 const PIECE_LIMIT = AREA_PIECE_BYTES - 64;
+/** Bytes of belt news a seat gets in a call whose budget is already used up (a whole item went first). */
+const BELT_RESERVE = 2048;
 
 /** The most entries one acknowledgement is allowed to name in each list. */
 const NEWS_MAX = 400;
@@ -290,11 +292,14 @@ export function area(
       s.since += 1;
     }
     // The items on the belts of the chunks the seat holds, after the chunk pieces they belong to.
-    if (!full()) {
+    // They are told even when a whole item (an overview, a chunk) has used the budget: a belt told
+    // late is wrong on the page for as long as the stream is busy, and its news are small.
+    {
       const belts = s.belts ?? newBeltSeat();
       s.belts = belts;
       const keys = interest.map((c) => c.key);
-      const units = beltNews(world, belts, A.ticks, keys, (k) => s.sent.has(k), budget - used);
+      const room = Math.max(budget - used, 0) + BELT_RESERVE;
+      const units = beltNews(world, belts, A.ticks, keys, (k) => s.sent.has(k), room);
       add(packBelts(host, A.ticks, units, PIECE_LIMIT));
     }
   }

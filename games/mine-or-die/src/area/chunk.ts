@@ -54,15 +54,20 @@ export function parseKey(key: unknown): { cx: number; cy: number } | null {
 
 // -- the owner: encode -------------------------------------------------------------------------
 
-/** The blocked tiles of a chunk as 64 hex digits, from the same `walkable` the tick uses. */
-function blockedBits(world: World, cx: number, cy: number): string {
-  // A building covers a tile from at most one tile away (a mine's corner, a splitter's lane), so
-  // with none in this chunk or the eight around it `buildingAt` can only answer nothing: skip it.
-  // `buildingAt` looks at the origins within one tile of the tile (itself, the 2 x 2 corner, the
-  // lane neighbours), so only a tile within one tile of an origin can have an answer at all.
+/** The widest building's side in tiles: its origin is at most `WIDEST - 1` tiles before a tile it covers. */
+const WIDEST = Math.max(...Object.values(KINDS).map((k) => k.size));
+
+/**
+ * The tiles of chunk (cx, cy) that can have a building answer from `buildingAt`: with no building in
+ * this chunk or the eight around it `buildingAt` can only answer nothing, so the rest is skipped.
+ * `buildingAt` looks for an origin up to `widest - 1` tiles before the tile (the corner of a 2 x 2
+ * or 3 x 3) or one tile to any side (a lane piece), so only a tile in that reach of an origin counts.
+ */
+export function reachMask(world: World, cx: number, cy: number, widest: number): Uint8Array {
   const x0 = cx * CHUNK;
   const y0 = cy * CHUNK;
   const near = new Uint8Array(TILES);
+  const after = Math.max(widest - 1, 1);
   for (let dy = -1; dy <= 1; dy++) {
     for (let dx = -1; dx <= 1; dx++) {
       const b = world.chunks[`${cx + dx},${cy + dy}`]?.b;
@@ -72,14 +77,23 @@ function blockedBits(world: World, cx: number, cy: number): string {
       for (const at of Object.keys(b)) {
         const ox = bx + (Number(at) % CHUNK);
         const oy = by + Math.floor(Number(at) / CHUNK);
-        for (let ty = Math.max(oy - 1, y0); ty <= Math.min(oy + 1, y0 + CHUNK - 1); ty++) {
-          for (let tx = Math.max(ox - 1, x0); tx <= Math.min(ox + 1, x0 + CHUNK - 1); tx++) {
+        for (let ty = Math.max(oy - 1, y0); ty <= Math.min(oy + after, y0 + CHUNK - 1); ty++) {
+          for (let tx = Math.max(ox - 1, x0); tx <= Math.min(ox + after, x0 + CHUNK - 1); tx++) {
             near[(ty - y0) * CHUNK + (tx - x0)] = 1;
           }
         }
       }
     }
   }
+  return near;
+}
+
+/** The blocked tiles of a chunk as 64 hex digits, from the same `walkable` the tick uses. */
+function blockedBits(world: World, cx: number, cy: number): string {
+  const x0 = cx * CHUNK;
+  const y0 = cy * CHUNK;
+  const near = reachMask(world, cx, cy, WIDEST);
+  // `near` is what the loop below needs; the rest reads the terrain once, not through `tileAt`.
   // The terrain and the chunk's changes are read once, not through `tileAt` for each tile.
   const side = world.settings.side;
   const whole = x0 + CHUNK <= side && y0 + CHUNK <= side;

@@ -60,6 +60,9 @@ const MAX_GAP = 1800;
 /** Runs kept per world between stamps: the chunks looked at lately. */
 const MEMO_CHUNKS = 4096;
 
+/** What a pair is worth in `unpaired` before its distance is taken off: above `MAX_RUN` x `MATCH`. */
+const PAIR = 4096;
+
 /** An item on a real run: ticks along the run and the kind. */
 interface Real {
   c: number;
@@ -221,11 +224,18 @@ export function unpaired(
     for (let i = 0; i < P && all; i++) all = near(i, i);
     if (all) return { takes, adds };
   }
+  // The pairing keeps order and kind; among the pairings with the most pairs, the one with the
+  // least total distance wins, so a take is the item that is really gone (not the next one that is
+  // only a gap away) and distance is a limit and a tie-break, never the way items are told apart.
+  // A pair is worth `PAIR` less its distance (at most `MATCH`, and `PAIR` is above any sum of them).
   const W = R + 1;
-  const best = new Uint16Array((P + 1) * W);
+  const best = new Int32Array((P + 1) * W);
+  const worth = (a: number, b: number): number =>
+    near(a, b) ? PAIR - Math.abs((pred[a] as Item).c - (real[b] as Real).c) : 0;
   for (let a = P - 1; a >= 0; a--) {
     for (let b = R - 1; b >= 0; b--) {
-      const hit = near(a, b) ? 1 + (best[(a + 1) * W + b + 1] as number) : 0;
+      const w = worth(a, b);
+      const hit = w > 0 ? w + (best[(a + 1) * W + b + 1] as number) : 0;
       best[a * W + b] = Math.max(
         hit,
         best[(a + 1) * W + b] as number,
@@ -237,11 +247,14 @@ export function unpaired(
   let b = 0;
   while (a < P && b < R) {
     const here = best[a * W + b] as number;
-    if (near(a, b) && here === 1 + (best[(a + 1) * W + b + 1] as number)) {
+    const w = worth(a, b);
+    // On a tie an item is taken from the front first (an arm takes the front one): equal items are
+    // told apart by nothing else.
+    if ((best[(a + 1) * W + b] as number) === here) takes.push(a++);
+    else if (w > 0 && here === w + (best[(a + 1) * W + b + 1] as number)) {
       a += 1;
       b += 1;
-    } else if ((best[(a + 1) * W + b] as number) === here) takes.push(a++);
-    else adds.push(b++);
+    } else adds.push(b++);
   }
   while (a < P) takes.push(a++);
   while (b < R) adds.push(b++);
