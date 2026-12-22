@@ -969,16 +969,17 @@ html.mod-noscroll body {
     border-color: var(--mod-ink);
   }
 
-  /* No button above the sheet any more: it can use that room. */
+  /* No button above the sheet any more: it can use that room, but its top, with the Items and Craft
+     tabs, stays under the HUD row (78 px, as the machine panel) so it can always be tapped. */
   .mod-sheet {
     height: min(
       max(240px, 50dvh),
       calc(
         100dvh -
         var(--mod-hotbar) -
+        78px -
         env(safe-area-inset-bottom, 0px) -
-        var(--mod-kb, 0px) -
-        16px
+        var(--mod-kb, 0px)
       )
     );
   }
