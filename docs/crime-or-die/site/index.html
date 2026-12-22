@@ -14,24 +14,24 @@
 <main>
   <h1>Crime or Die</h1>
   <p class="lede">A top-down city game for 1 to 8 friends, on phone and desktop. Smash things all day for cash. Bank it before the police catch you. Spend it at night. Miss the daily quota and the run ends.</p>
-  <p><span class="b b-dec">Decided</span> means the owner confirmed it. <span class="b b-prop">Proposed</span> means a starting idea, tuned by playing. Nothing is built yet (decision 3). "Crime or Die" is a codename.</p>
+  <p><span class="b b-dec">Decided</span> means the owner confirmed it, with a row number in the <a href="decisions.html">decision log</a>. <span class="b b-prop">Proposed</span> means a starting idea, tuned by playing. Nothing is built yet (decision 3). "Crime or Die" is a codename.</p>
 
   <div class="cards">
     <div class="card"><p class="small muted">Players</p><p class="big">1 to 8</p><span data-d="4,17"></span></div>
     <div class="card o"><p class="small muted">One day</p><p class="big">15 min</p><span data-d="16"></span></div>
     <div class="card t"><p class="small muted">Day 1 quota, solo</p><p class="big">$5,000</p><span data-d="82"></span></div>
-    <div class="card"><p class="small muted">Islands</p><p class="big">1 to 4</p><span data-d="36"></span></div>
-    <div class="card o"><p class="small muted">Owner decisions</p><p class="big">114</p><a href="decisions.html">See all</a></div>
+    <div class="card"><p class="small muted">Islands</p><p class="big">1 to 4</p><span data-d="36,143"></span></div>
+    <div class="card o"><p class="small muted">Owner decisions</p><p class="big">146</p><a href="decisions.html">See all</a></div>
   </div>
 
   <h2>The loop</h2>
   <p>One run is this loop, repeated. Tap a step to read more.</p>
   <div class="loop" role="list">
     <a class="node day" href="earning.html" role="listitem"><b><span class="n">1</span>Day</b>15 minutes. Wreck things, steal cars, rob stores, do jobs. Cash is carried, not safe.</a>
-    <div class="arrow" aria-hidden="true">&darr;<span class="side"></span></div>
+    <div class="arrow" aria-hidden="true">&darr;</div>
     <a class="node day" href="journey.html#bank" role="listitem"><b><span class="n">2</span>Bank</b>Take cash to a banking spot or safehouse. Only banked cash counts.</a>
     <div class="arrow" aria-hidden="true">&darr;</div>
-    <a class="node night" href="gear.html#night" role="listitem"><b><span class="n">3</span>Night</b>Shop screen. Spend the team wallet on gear for tomorrow.</a>
+    <a class="node night" href="gear.html#night" role="listitem"><b><span class="n">3</span>Night</b>Shop screen. Spend the team wallet on gear and income upgrades.</a>
     <div class="arrow" aria-hidden="true">&darr;</div>
     <a class="node q" href="coop.html#quota" role="listitem"><b><span class="n">4</span>Quota</b>The team must bank the daily quota. It grows every day.</a>
   </div>
@@ -39,14 +39,25 @@
     <div><b>Quota hit</b><br>Next morning. The quota is higher (10, 20 or 30% by difficulty).</div>
     <div><b>Quota missed</b><br>Game over: "LIGHTS OUT". The save is marked ended.</div>
   </div>
-  <p class="small muted">The loop comes from <span data-d="5,15,18,25"></span></p>
+  <p class="small muted">The loop comes from <span data-d="5,15,18,25,124"></span></p>
 
   <h2>What makes it different</h2>
   <div class="cards">
-    <div class="card o"><h3>Greed against getting home</h3><p>Every hit shows +$ at once. But the cash sits in your pocket until you bank it. Downed or arrested means you lose it.</p><span data-d="18,23,30"></span></div>
-    <div class="card t"><h3>Co-op with friendly fire</h3><p>One team wallet, personal gear. Teammates revive you and hand over cash. Friendly fire is on by default.</p><span data-d="25,48,69"></span></div>
-    <div class="card"><h3>Deep police</h3><p>Sight cones, witnesses who phone it in, a search circle, and police who remember your car.</p><span data-d="22"></span></div>
-    <div class="card o"><h3>A new city every run</h3><p>1 to 4 generated islands. Same map every day, new traffic and jobs.</p><span data-d="9,36,46"></span></div>
+    <div class="card o"><h3>Greed against getting home</h3><p>Every hit shows +$ at once. But the cash sits in one bag until you bank it. Downed or arrested means you lose the bag.</p><span data-d="18,23,30,120"></span></div>
+    <div class="card t"><h3>Co-op with friendly fire</h3><p>One team wallet, personal gear. Teammates revive you (about 45 s) and hand over the bag. Friendly fire is on by default.</p><span data-d="25,48,69,127"></span></div>
+    <div class="card"><h3>Deep police</h3><p>Sight cones, witnesses who phone it in, a search circle, and police who remember your car for 3 minutes.</p><span data-d="22,122"></span></div>
+    <div class="card o"><h3>A new city every run</h3><p>1 to 4 generated islands, each with its own reason to visit. Same map every day, new traffic and jobs.</p><span data-d="9,36,46,138"></span></div>
+  </div>
+
+  <h2>What changed in the review</h2>
+  <p>32 new rows (115 to 146) settled most open points. The biggest changes:</p>
+  <div class="cards">
+    <div class="card t"><h3>"Chased" has a meaning</h3><p>Heat 2 or more. Below that, normal banking spots still take your cash.</p><span data-d="116"></span></div>
+    <div class="card"><h3>Quota growth is a setting</h3><p>Same step every day (default) or stacking. Each extra player adds a flat 25%.</p><span data-d="115"></span></div>
+    <div class="card o"><h3>Smaller islands</h3><p>Hub 5 to 7 km. Other islands 3.5 to 5 km. Each needs a special reason to visit.</p><span data-d="138"></span></div>
+    <div class="card t"><h3>Income upgrades</h3><p>The shop sells upgrades that raise income, so the wallet keeps a use.</p><span data-d="124"></span></div>
+    <div class="card"><h3>New touch controls</h3><p>One large main button, a small wheel button, a weapon wheel. Driving speed comes from the stick.</p><span data-d="142,145"></span></div>
+    <div class="card o"><h3>Compact HUD</h3><p>One cash display, one health and armour bar, a phone-shaped clock.</p><span data-d="139,144"></span></div>
   </div>
 
   <h2>Look and tone</h2>
@@ -63,7 +74,8 @@
 
   <h2>Where the design stands</h2>
   <div class="kv">
-    <div><dt><span class="b b-dec">Decided</span></dt><dd>Loop, quota, cash and banking, police, downed and arrested, vehicles, weapons, shop, settings, HUD, day end, game over, audio, and the map rules. No open owner questions.</dd></div>
+    <div><dt><span class="b b-dec">Decided</span></dt><dd>Rows 1 to 146: loop, quota, cash and banking, police, downed and arrested, vehicles, weapons, shop, settings, controls, HUD, day end, game over, audio, and the main map rules.</dd></div>
+    <div><dt><span class="b b-prop">Open</span></dt><dd>Two questions wait for research: how aiming and shooting work on a phone, and what the main button does in a car (questions 127 and 128). A short list of smaller points is on the <a href="coop.html#open">Co-op page</a>.</dd></div>
     <div><dt><span class="b b-later">Waits</span></dt><dd>Exact timings, respawn spots, item and target prices, inside the confirmed bands (decision 96). Every map range.</dd></div>
     <div><dt><span class="b b-prop">Next</span></dt><dd>A map generator prototype with a simple explorer, <b>only when the owner says go</b> (decision 85). Nothing else is built before that.</dd></div>
   </div>
@@ -72,12 +84,12 @@
   <div class="cards">
     <a class="card" href="journey.html"><h3>Player journey</h3><p>Lobby to game over, step by step.</p></a>
     <a class="card o" href="earning.html"><h3>Earning</h3><p>Damage, theft, hit list, hold-ups, jumps. Pay calculator.</p></a>
-    <a class="card t" href="police.html"><h3>Police and heat</h3><p>Five heat levels. Downed and arrested.</p></a>
+    <a class="card t" href="police.html"><h3>Police and heat</h3><p>Five heat levels. Where you can bank. Downed and arrested.</p></a>
     <a class="card" href="gear.html"><h3>Gear and shop</h3><p>Weapons, vehicles, transit, the night shop.</p></a>
-    <a class="card o" href="coop.html"><h3>Co-op rules</h3><p>Owner, joining, leaving, quota calculator.</p></a>
-    <a class="card t" href="screens.html"><h3>Screens</h3><p>Mockups of the look, HUD and menus.</p></a>
-    <a class="card" href="map.html"><h3>Map</h3><p>Islands, zoning, transit, generator numbers.</p></a>
-    <a class="card o" href="decisions.html"><h3>Decisions</h3><p>All 114 rows. Search and filter.</p></a>
+    <a class="card o" href="coop.html"><h3>Co-op rules</h3><p>Owner, leaving, quota calculator, open points.</p></a>
+    <a class="card t" href="screens.html"><h3>Screens</h3><p>Controls, HUD and mockups. Older drawings are labelled.</p></a>
+    <a class="card" href="map.html"><h3>Map</h3><p>Islands, zoning, roads, transit, generator numbers.</p></a>
+    <a class="card o" href="decisions.html"><h3>Decisions</h3><p>All 146 rows. Search and filter.</p></a>
     <a class="card t" href="research.html"><h3>Research</h3><p>What was measured and what was guessed.</p></a>
   </div>
   <p class="small muted">Source: <code>docs/crime-or-die/</code> in the games repo. The repo files win if this site disagrees.</p>

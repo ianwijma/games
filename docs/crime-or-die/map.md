@@ -8,8 +8,9 @@ come from [map-study.md](map-study.md). Decided points carry their number from
 number is a starting range to tune by playing.
 
 The whole-map pictures `mockups/map-whole.webp`, `map-sheet.webp` and
-`map-closeup.webp` are **history, not the target**. They show tiny islands with
-one role each, from before decisions 44, 111 and 138.
+`map-closeup.webp` were redrawn on 2026-12-22 from the rules below. They show
+**one example** with 3 islands, not a fixed layout. Roads are drawn about twice
+too wide so you can see them. Where a picture and a rule differ, the rule wins.
 
 ## Fixed by decisions
 

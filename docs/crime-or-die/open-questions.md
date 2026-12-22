@@ -6,7 +6,7 @@ removed from this file.
 
 GAME = about this game. CORE = about the shared libraries.
 
-The next new question is number 127. Design draft: [README.md](README.md).
+The next new question is number 130. Design draft: [README.md](README.md).
 
 ## Open
 
@@ -20,9 +20,7 @@ Questions the lead has answered. Each needs a yes from the owner.
 
 | #   | Type | Question | Proposed | Why |
 | --- | ---- | -------- | -------- | --- |
-| 123 | GAME | VISUAL. The main button is Gas while driving (row 142), and row 67 lets only passengers shoot. Can the driver shoot, and how? | Yes, light guns, with a small Fire button beside Gas | Solo players could never shoot from a car otherwise. |
-| 125 | GAME | VISUAL. Is the compact HUD right (row 139)? | Yes, as drawn | Drawn from the owner's description. |
-| 126 | GAME | VISUAL. Main button and wheel (row 142): which swipe does what, and how do sprint, nitro and brake work? | Being drawn | Drawn from the owner's description. |
+| 129 | GAME | Four control details for driving on a phone | Horn on swipe down. From standstill, pull the stick back to reverse. A driver gets out to hand over the bag. Handbrake and shooting at the same time is not possible. | No row covers them, and the driver has no free swipe left. |
 
 ## Watch in the playtest
 

@@ -1,8 +1,8 @@
 # Crime or Die: research
 
-Raw research notes behind the map study. Files are verbatim researcher reports.
+Raw research notes behind the map study (01 to 17) and the phone controls (20). Files are verbatim researcher reports.
 
-Tags mark confidence: V/M = verified or measured, I/G/E = inferred, guessed or estimated.
+Tags mark confidence: V/M = verified or measured, I/G/E = inferred, guessed or estimated. File 20 also uses S = search summary only.
 
 | File | Covers |
 |---|---|
@@ -25,3 +25,4 @@ Tags mark confidence: V/M = verified or measured, I/G/E = inferred, guessed or e
 | `15-procgen-coastline-terrain.md` | Coastline, harbour, hills, erosion, rivers, seeding, scoring |
 | `16-procgen-roads.md` | Road network methods, hierarchy, features, scoring |
 | `17-procgen-districts-lots.md` | Districts, lots, buildings, parks, landmarks, scoring |
+| `20-mobile-shooting.md` | Aiming and shooting on phones: schemes, aim help, thumb reach, four control schemes (decisions 146 to 148) |

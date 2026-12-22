@@ -110,7 +110,8 @@ body.menu-open #nav { display: block; }
 main { padding: 1.25rem 1rem 4rem; min-width: 0; max-width: 62rem; width: 100%; margin: 0 auto; }
 @media (min-width: 62em) {
   .layout { grid-template-columns: 14.5rem minmax(0, 1fr); }
-  #nav { display: block; position: sticky; top: 4.1rem; align-self: start; height: calc(100vh - 4.1rem); overflow-y: auto; border-bottom: 0; border-right: 1px solid var(--line); padding-top: 1rem; }
+  /* A plain block, not a scroll box: the mouse wheel always scrolls the page. */
+  #nav { display: block; align-self: start; border-bottom: 0; border-right: 1px solid var(--line); padding-top: 1rem; }
   .menu-btn { display: none; }
   main { padding: 2rem 2rem 5rem; }
 }
@@ -262,6 +263,16 @@ figcaption { font-size: 0.88rem; color: var(--muted); margin-top: 0.4rem; max-wi
 .gallery figure { margin: 0; }
 .gallery figure.tall img { max-height: 32rem; width: auto; margin: 0 auto; }
 .missing { border: 2px dashed var(--orange); border-radius: 0.8rem; padding: 1.2rem; background: var(--orange-soft); color: var(--text); font-size: 0.9rem; min-height: 8rem; display: grid; place-items: center; text-align: left; }
+figure.oldpic img { border: 3px dashed var(--orange); opacity: 0.82; }
+.oldnote { border-left: 6px solid var(--orange); background: var(--orange-soft); padding: 0.6rem 0.9rem; border-radius: 0 0.6rem 0.6rem 0; margin-top: 0.5rem; font-size: 0.9rem; max-width: 65ch; }
+.oldnote b { display: block; margin-bottom: 0.2rem; }
+.oldnote ul { margin: 0.2rem 0 0; padding-left: 1.2rem; }
+.btnrow { display: flex; gap: 0.6rem; flex-wrap: wrap; margin-bottom: 1rem; }
+.swipe { display: grid; gap: 0.5rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); margin: 0 0 1.5rem; }
+.swipe > div { background: var(--surface); border: 2px solid var(--line); border-radius: 0.8rem; padding: 0.7rem 0.9rem; }
+.swipe > div.open { border-style: dashed; border-color: var(--orange); background: var(--orange-soft); }
+.rel { font-size: 0.8rem; color: var(--muted); margin-top: 0.35rem; }
+.rel a { font-weight: 600; }
 dialog.zoom { max-width: 96vw; max-height: 96vh; padding: 0.8rem; border: 2px solid var(--line); border-radius: 1rem; background: var(--surface); color: var(--text); }
 dialog.zoom::backdrop { background: rgba(10, 10, 20, 0.75); }
 dialog.zoom img { display: block; max-width: 90vw; max-height: 78vh; margin: 0.6rem auto 0; border-radius: 0.5rem; }

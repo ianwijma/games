@@ -1,0 +1,70 @@
+<!doctype html><meta charset="utf-8"><title>Crime or Die screens</title>
+<!-- Day-end, game-over and phone screens on the R2 "Dusk shopfronts" scene. ?s=day-end | game-over | phone. 844 x 390, shot at device scale 2.
+     Words use a plain bold sans font (W, M and N differ clearly). Numbers follow decisions 33, 80, 82, 115 and 126:
+       4 players: day-1 quota $5,000 + 3 x 25% = $8,750. Default step 10% of that = $875 a day. Day 3 quota $10,500. Day 4 $11,375. Day 7 $14,000.
+       Quotas of days 1 to 6 add up to $65,625. -->
+<style>
+  html,body{margin:0;background:#15131c;overflow:hidden}
+  .in{position:relative;width:844px;height:390px}
+  .in svg.ov{position:absolute;left:0;top:0;width:100%;height:100%}
+</style>
+<body><script src="co.js"></script><script src="town.js"></script>
+<script>
+  const C = CO, rect = C.rect, circ = C.circ, line = C.line, poly = C.poly, star = C.star;
+  const INK = '#07050a', PANEL = '#2a2234', EDGE = '#5a6078', GOLD = '#ffd070', TXT = '#fff2a0', SUB = '#c4b4d0', RED = '#e85a3a', GRN = '#6ab04a', CYN = '#40e0ff', PNK = '#ff4aa0', ORG = '#ff9a30', BLU = '#4a7aff';
+  const FONT = "'Trebuchet MS','DejaVu Sans',Verdana,sans-serif";
+  const T = (s, x, y, size, fill, anchor, w) => '<text x="' + x + '" y="' + y + '" font-family="' + FONT + '" font-weight="' + (w || 800) + '" font-size="' + size + '" fill="' + (fill || TXT) + '" text-anchor="' + (anchor || 'start') + '" stroke="' + INK + '" stroke-width="' + Math.max(1, size * 0.12) + '" paint-order="stroke" stroke-linejoin="round">' + s + '</text>';
+  const box = (x, y, w, h, fl) => rect(x, y, w, h, 'fill="' + INK + '"') + rect(x + 2, y + 2, w - 4, h - 4, 'fill="' + EDGE + '"') + rect(x + 4, y + 4, w - 8, h - 8, 'fill="' + (fl || PANEL) + '"');
+  const bar = (x, y, w, h, p, col) => rect(x, y, w, h, 'fill="' + INK + '"') + rect(x + 2, y + 2, (w - 4) * p, h - 4, 'fill="' + col + '"');
+  const dimmer = (o) => rect(0, 0, 844, 390, 'fill="#0b0614" opacity="' + o + '"');
+  const PLAYERS = [['MAX', ORG], ['JO', CYN], ['KAI', PNK], ['ZED', GRN]];
+
+  const SCREENS = {
+    'day-end': () => {
+      const earned = [4100, 2950, 2030, 1540], total = earned.reduce((a, b) => a + b, 0); // 10,620
+      let s = dimmer(0.5) + box(10, 10, 824, 48, '#3a2a14') + T('DAY 3 DONE', 422, 46, 34, GOLD, 'middle');
+      s += box(10, 66, 266, 208) + T('BANKED VS QUOTA', 22, 90, 15, SUB) + bar(24, 100, 238, 20, 1, GRN) + T('$' + total.toLocaleString('en-US'), 143, 156, 36, TXT, 'middle') + T('QUOTA $10,500', 143, 180, 17, SUB, 'middle') + T('PASSED', 143, 214, 28, GRN, 'middle') + T('4 players: $8,750 + $875 a day', 143, 238, 13, SUB, 'middle', 700) + T('Day 4 quota: $11,375', 143, 258, 14, TXT, 'middle');
+      s += box(286, 66, 266, 208) + T('EARNED PER PLAYER', 298, 90, 15, SUB);
+      PLAYERS.forEach((p, i) => { const y = 100 + i * 38; s += circ(308, y + 12, 8, 'fill="' + p[1] + '" stroke="' + INK + '" stroke-width="2"') + T(p[0], 324, y + 17, 17, TXT) + T('$' + earned[i].toLocaleString('en-US'), 538, y + 17, 17, TXT, 'end') + bar(324, y + 22, 214, 10, earned[i] / 4100, p[1]); });
+      s += T('TOTAL $' + total.toLocaleString('en-US'), 538, 268, 14, SUB, 'end');
+      s += box(562, 66, 272, 208) + T('HEAT OVER TIME', 574, 90, 15, SUB) + rect(580, 104, 240, 150, 'fill="#1a1424"') + '<polyline points="580,250 620,220 660,220 690,160 730,160 760,116 790,160 820,184" fill="none" stroke="' + RED + '" stroke-width="4" stroke-linejoin="miter"/>' + T('DAY START', 580, 266, 12, SUB, 'start', 700) + T('DAY END', 820, 266, 12, SUB, 'end', 700);
+      s += box(10, 282, 296, 98, '#2a2040') + T('BEST MOMENTS', 22, 302, 14, GOLD) + box(18, 308, 132, 64, '#241c2c') + T('BIGGEST COMBO', 26, 326, 12, SUB, 'start', 700) + T('x3', 26, 360, 28, TXT) + T('MAX', 142, 364, 13, ORG, 'end') + box(156, 308, 142, 64, '#241c2c') + T('LONGEST JUMP', 164, 326, 12, SUB, 'start', 700) + T('142 m', 164, 360, 28, TXT) + T('JO', 290, 364, 13, CYN, 'end');
+      s += box(314, 282, 300, 98, '#3a1a2a') + T('WORST AWARDS', 326, 302, 14, '#ff9a8a');
+      [['MOST MONEY LOST', 'KAI -$640', PNK], ['WORST DRIVER', 'MAX 14 CRASHES', ORG], ['BIGGEST COWARD', 'ZED FLED 9x', GRN]].forEach((a, i) => { const y = 310 + i * 22; s += rect(324, y, 280, 20, 'fill="#241c2c"') + T(a[0], 330, y + 15, 12, SUB, 'start', 700) + T(a[1], 598, y + 15, 12, a[2], 'end'); });
+      s += box(622, 282, 212, 98, '#241c2c') + T('CHAT', 634, 302, 14, SUB) + T('MAX: Bank now!', 634, 322, 13, TXT, 'start', 700) + T('KAI: One more jump', 634, 340, 13, PNK, 'start', 700) + box(676, 346, 150, 28, '#5a4a28') + T('READY', 751, 367, 18, GOLD, 'middle');
+      return s;
+    },
+    'game-over': () => {
+      let s = dimmer(0.62) + rect(0, 40, 844, 74, 'fill="#3a0f14"') + rect(0, 40, 844, 4, 'fill="' + RED + '"') + rect(0, 110, 844, 4, 'fill="' + RED + '"') + T('LIGHTS OUT', 422, 98, 44, '#ffe8a0', 'middle');
+      s += T('QUOTA MISSED ON DAY 7: $9,420 OF $14,000', 422, 140, 18, SUB, 'middle');
+      s += box(40, 156, 200, 150) + T('DAYS SURVIVED', 140, 180, 13, SUB, 'middle') + T('6', 140, 226, 40, TXT, 'middle') + T('TOTAL BANKED', 140, 252, 13, SUB, 'middle') + T('$77,660', 140, 286, 28, GRN, 'middle');
+      s += box(250, 156, 554, 150) + T('HIGHLIGHTS', 264, 180, 15, GOLD);
+      [['MAX', ORG, 'BIGGEST HAUL $2,900'], ['JO', CYN, 'LONGEST JUMP 142 m'], ['KAI', PNK, 'MOST SMASHES 318'], ['ZED', GRN, 'MOST HEAT SHED 9']].forEach((p, i) => { const y = 190 + i * 28; s += circ(274, y + 8, 8, 'fill="' + p[1] + '" stroke="' + INK + '" stroke-width="2"') + T(p[0], 292, y + 15, 17, TXT) + T(p[2], 790, y + 15, 17, SUB, 'end'); });
+      s += box(322, 322, 200, 52, '#5a4a28') + T('NEW RUN', 422, 357, 24, GOLD, 'middle');
+      return s;
+    },
+    phone: () => {
+      const px = 307, py = 14; let s = dimmer(0.6) + rect(px, py, 230, 364, 'fill="' + INK + '" rx="16"') + rect(px + 5, py + 5, 220, 354, 'fill="#3a3646" rx="12"') + rect(px + 12, py + 22, 206, 320, 'fill="#1a1424"') + rect(px + 100, py + 9, 30, 6, 'fill="' + INK + '"');
+      s += T('2:41', px + 20, py + 44, 14, SUB) + T('DAY 3', px + 210, py + 44, 14, SUB, 'end');
+      const tiles = [['Hit list', RED], ['Wanted', BLU], ['Transit map', '#e8c83a'], ['Team', GRN], ['Chat', CYN], ['Settings', '#9a9aa8']];
+      tiles.forEach((t, i) => {
+        const tx = px + 20 + (i % 3) * 66, ty = py + 64 + Math.floor(i / 3) * 130, ix = tx + 3, iy = ty + 3;
+        s += rect(tx, ty, 58, 58, 'fill="' + INK + '"') + rect(tx + 3, ty + 3, 52, 52, 'fill="' + t[1] + '"');
+        if (i === 0) s += circ(ix + 26, iy + 26, 18, 'fill="none" stroke="' + INK + '" stroke-width="4"') + circ(ix + 26, iy + 26, 8, 'fill="none" stroke="' + INK + '" stroke-width="4"') + rect(ix + 24, iy + 2, 4, 48, 'fill="' + INK + '"') + rect(ix + 2, iy + 24, 48, 4, 'fill="' + INK + '"');
+        if (i === 1) s += rect(ix + 4, iy + 22, 44, 16, 'fill="' + INK + '"') + rect(ix + 12, iy + 12, 28, 12, 'fill="' + INK + '"') + circ(ix + 40, iy + 10, 7, 'fill="' + RED + '" stroke="' + INK + '" stroke-width="2"') + circ(ix + 40, iy + 10, 3, 'fill="#fff"');
+        if (i === 2) s += line(ix + 4, iy + 44, ix + 22, iy + 8, 'stroke="' + INK + '" stroke-width="4"') + line(ix + 22, iy + 8, ix + 46, iy + 40, 'stroke="' + INK + '" stroke-width="4"') + circ(ix + 22, iy + 8, 5, 'fill="' + INK + '"') + circ(ix + 4, iy + 44, 5, 'fill="' + INK + '"') + circ(ix + 46, iy + 40, 5, 'fill="' + INK + '"');
+        if (i === 3) s += circ(ix + 16, iy + 14, 8, 'fill="' + INK + '"') + circ(ix + 36, iy + 14, 8, 'fill="' + INK + '"') + rect(ix + 4, iy + 26, 24, 22, 'fill="' + INK + '"') + rect(ix + 24, iy + 26, 24, 22, 'fill="' + INK + '"');
+        if (i === 4) s += rect(ix + 2, iy + 6, 48, 30, 'fill="' + INK + '"') + poly([[ix + 10, iy + 34], [ix + 10, iy + 48], [ix + 24, iy + 34]], 'fill="' + INK + '"') + rect(ix + 10, iy + 14, 32, 4, 'fill="' + t[1] + '"') + rect(ix + 10, iy + 22, 22, 4, 'fill="' + t[1] + '"');
+        if (i === 5) s += circ(ix + 26, iy + 26, 14, 'fill="none" stroke="' + INK + '" stroke-width="7"') + [[22, 2], [22, 42], [2, 22], [42, 22]].map((q) => rect(ix + q[0], iy + q[1], 8, 8, 'fill="' + INK + '"')).join('');
+        const lines = t[0] === 'Transit map' ? ['Transit', 'map'] : [t[0]];
+        lines.forEach((l, k) => { s += T(l, tx + 29, ty + 78 + k * 16, 14, TXT, 'middle'); });
+      });
+      return s;
+    },
+  };
+  const key = new URLSearchParams(location.search).get('s') || 'day-end';
+  const inn = document.createElement('div'); inn.className = 'in';
+  inn.appendChild(CO.view('r2', { vb: [-250, -340, 844, 390], town: CO.town, zoom: 1, bs: 3, nohud: true }, 844, 390));
+  inn.insertAdjacentHTML('beforeend', '<svg class="ov" viewBox="0 0 844 390" xmlns="http://www.w3.org/2000/svg">' + SCREENS[key]() + '</svg>');
+  document.body.appendChild(inn);
+</script></body>

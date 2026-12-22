@@ -16,46 +16,62 @@
   <p class="lede">Eight weapons, eight car classes, bikes, boats and transit. You buy at night on a shop screen. Gear is personal. The wallet is shared.</p>
 
   <h2 id="night">The night shop</h2>
-  <p>A shop screen, not a place you walk. One team wallet. Anyone can spend it on gear for anyone. The night ends when everyone is Ready. <span data-d="25,69"></span></p>
+  <p>A shop screen, not a place you walk. One team wallet. Anyone can spend it on gear for anyone. Buys can be undone until everyone is Ready. <span data-d="25,69,135"></span></p>
   <div class="tabs" role="tablist" aria-label="Shop tabs">
     <button class="btn on" role="tab" aria-selected="true" data-tab="guns" type="button">Guns</button>
     <button class="btn" role="tab" aria-selected="false" data-tab="garage" type="button">Garage</button>
+    <button class="btn" role="tab" aria-selected="false" data-tab="rep" type="button">Repairs</button>
     <button class="btn" role="tab" aria-selected="false" data-tab="upg" type="button">Upgrades</button>
   </div>
   <div class="panel" id="p-guns" role="tabpanel">
     <div class="kv">
       <div><dt>Unlock</dt><dd>The shop unlocks a weapon for the run. <span data-d="64"></span></dd></div>
-      <div><dt>Ammo</dt><dd>Refills every morning.</dd></div>
-      <div><dt>Rockets</dt><dd>About 2 free each morning. Extras are bought. <span data-d="103"></span></dd></div>
+      <div><dt>Ammo</dt><dd>Refills every morning, except rockets.</dd></div>
+      <div><dt>Rockets</dt><dd>About 2 free each morning. Buy extra rockets here. <span data-d="103"></span></dd></div>
+      <div><dt>Kept when downed</dt><dd>Today's guns and ammo stay with you. <span data-d="135"></span></dd></div>
     </div>
   </div>
   <div class="panel" id="p-garage" role="tabpanel" hidden>
     <div class="kv">
       <div><dt>Buy</dt><dd>A car, bike or boat.</dd></div>
-      <div><dt>Car or bike</dt><dd>Waits at the morning safehouse.</dd></div>
-      <div><dt>Boat</dt><dd>Waits at the nearest water-door safehouse. <span data-d="109"></span></dd></div>
-      <div><dt>Wrecked</dt><dd>Repair it for a fee, overnight or in the morning. Its upgrades stay. (Old rule 70, "gone", was replaced.) <span data-d="70,104"></span></dd></div>
+      <div><dt>Car or bike</dt><dd>Waits at the morning safehouse (proposed).</dd></div>
+      <div><dt>Boat</dt><dd>Waits at the nearest water-door safehouse. Every island has one. <span data-d="109,135"></span></dd></div>
+    </div>
+  </div>
+  <div class="panel" id="p-rep" role="tabpanel" hidden>
+    <div class="kv">
+      <div><dt>What</dt><dd>A bought car, bike or boat, wrecked or sunk, can always be repaired. Overnight or in the morning. <span data-d="104,130,143"></span></dd></div>
+      <div><dt>Fee</dt><dd>Fixed per vehicle. Paid from the team wallet. Its upgrades stay. <span data-d="130,135"></span></dd></div>
+      <div><dt>Stolen cars</dt><dd>A stolen car that sinks is lost. <span data-d="90,130"></span></dd></div>
+      <div><dt>Respray</dt><dd>Not here. A respray shop in the city, about $500, paid from carried cash. <span data-d="84,135"></span></dd></div>
     </div>
   </div>
   <div class="panel" id="p-upg" role="tabpanel" hidden>
-    <div class="cards">
-      <div class="card"><h3>Armour</h3></div><div class="card o"><h3>Health</h3></div><div class="card t"><h3>Nitro</h3></div>
-      <div class="card"><h3>Tyres</h3></div><div class="card o"><h3>Cash bag</h3></div><div class="card t"><h3>Revive speed</h3></div>
-    </div>
     <p>3 levels each. The price rises per level. <span data-d="71"></span></p>
+    <div class="table-wrap"><table style="min-width:0">
+      <thead><tr><th>Upgrade</th><th>Belongs to</th></tr></thead>
+      <tbody>
+        <tr><td><b>Armour, health</b></td><td>The player</td></tr>
+        <tr><td><b>Cash bag</b>: raises the line above which others see your cash. For example $5,000, $15,000, $40,000</td><td>The player</td></tr>
+        <tr><td><b>Revive speed</b></td><td>The player</td></tr>
+        <tr><td><b>Nitro, tyres</b></td><td>The car</td></tr>
+        <tr><td><b>Income</b>: for example +10% per level on car prices, tills or job pay</td><td>The whole team</td></tr>
+      </tbody>
+    </table></div>
+    <p class="small muted">Decisions 71, 124, 131, 135, 143.</p>
   </div>
   <div class="kv">
     <div><dt>Gear is personal</dt><dd>It belongs to the player it was bought for. <span data-d="25,69"></span></dd></div>
     <div><dt>Prices</dt><dd>Day-1 buys cost $1,000 to $3,000. Late items cost $20,000 or more. Exact prices wait for playtest. <span data-d="83,96"></span></dd></div>
     <div><dt>Spending and quota</dt><dd>Spending never lowers the quota count. <span data-d="84"></span></dd></div>
-    <div><dt>Ending the night</dt><dd>Everyone Ready. The owner can force it after 60 s. <span data-d="84"></span></dd></div>
+    <div><dt>Ending the night</dt><dd>Everyone Ready. The owner can force it after 60 s. <span data-d="25,84"></span></dd></div>
   </div>
 
   <h2>Weapons</h2>
   <p>The 8 weapons of v1. <span data-d="65"></span> The notes are <span class="b b-prop">Proposed</span>.</p>
   <div class="cards">
-    <div class="card"><h3>Fists and bat</h3><p>Always there from run start. Smash props.</p><span data-d="54"></span></div>
-    <div class="card o"><h3>Pistol</h3><p>First shop buy.</p></div>
+    <div class="card"><h3>Fists and bat</h3><p>Yours from run start. Smash props.</p><span data-d="54"></span></div>
+    <div class="card o"><h3>Pistol</h3><p>First shop buy. Free for a friend who joins on a later day.</p><span data-d="135"></span></div>
     <div class="card t"><h3>SMG</h3><p>Spray from a car window too.</p></div>
     <div class="card"><h3>Shotgun</h3><p>Close range. Big knockback on cars.</p></div>
     <div class="card o"><h3>Molotov or grenade</h3><p>Area damage. Chain reactions.</p></div>
@@ -63,7 +79,7 @@
     <div class="card"><h3>Rocket launcher</h3><p>Late shop item. About 2 free rockets a morning.</p><span data-d="103"></span></div>
   </div>
   <div class="kv">
-    <div><dt>Aim</dt><dd>Auto-aim at the nearest target in front. <span data-d="13"></span> Hold-to-aim for free aim is <span class="b b-prop">Proposed</span>.</dd></div>
+    <div><dt>Aim and shoot</dt><dd><span class="b b-prop">Open</span> Shooting works the same on foot and in a car, for the driver too. <b>How it works on a phone is not decided.</b> It waits for the mobile shooting research (question 127). <span data-d="13,146"></span></dd></div>
     <div><dt>World pickups</dt><dd>Health, armour, ammo, today-only weapons, the odd cash crate. <span data-d="64,68"></span></dd></div>
     <div><dt>Friendly fire</dt><dd>On by default. The owner can switch it on the fly. Never hits teammates in the same vehicle. <span data-d="48,99"></span></dd></div>
   </div>
@@ -71,19 +87,20 @@
   <h2>Getting around</h2>
   <div class="cards">
     <div class="card"><h3>On foot</h3><p>Slow, with a short sprint. For shooting, hold-ups and banking.</p><span data-d="39"></span></div>
-    <div class="card o"><h3>Cars</h3><p>8 classes: small, sedan, sports, van, truck, police, taxi, bus. Steal any, carjack drivers. Police: patrol cars only.</p><span data-d="59,66"></span></div>
-    <div class="card t"><h3>Passengers</h3><p>Up to 4 per car. The driver drives. Passengers shoot from the windows.</p><span data-d="67"></span></div>
-    <div class="card"><h3>Motorbikes</h3><p>Fast, fragile, lane splitting. You fly off on a hard crash.</p></div>
-    <div class="card o"><h3>Boats</h3><p>Round the coast, up the river, through canals, across straits. In the water you swim slowly. A car sinks and is lost.</p><span data-d="24,90"></span></div>
+    <div class="card o"><h3>Cars</h3><p>8 classes: small, sedan, sports, van, truck, police, taxi, bus. Police: patrol cars only.</p><span data-d="59,66"></span></div>
+    <div class="card t"><h3>Passengers</h3><p>Up to 4 per car. The driver drives. Passengers shoot from the windows. A passenger can take the wheel when the driver's connection drops.</p><span data-d="67,135"></span></div>
+    <div class="card"><h3>Motorbikes</h3><p>Fit between cars and in alleys. You fly off in a crash.</p><span data-d="135,143"></span></div>
+    <div class="card o"><h3>Boats</h3><p>Round the coast, on the river and between islands. One hit-list job type needs one.</p><span data-d="24,133"></span></div>
     <div class="card t"><h3>Transit</h3><p>Fast travel across the map. Safe while riding. Heat freezes.</p><span data-d="8,86"></span></div>
+    <div class="card"><h3>In the water</h3><p>You swim slowly to shore. A car sinks: a stolen car is lost, a bought one can be repaired.</p><span data-d="90,130"></span></div>
   </div>
 
   <h2 id="transit">Transit</h2>
-  <p>Each map gets a random mix of one, two or all three systems. Walk into any stop: a network map opens. Pick any stop on any network. The ride takes 5 to 20 s. Stops refuse players at heat 3 or more. <span data-d="86,98"></span></p>
+  <p>Each map gets a random mix of one, two or all three systems. Walk into any stop: a network map opens. Pick any other stop on the network. The ride takes 5 to 20 s, the walk not included (proposed). Stops refuse players at heat 3 or more. <span data-d="86,98,121"></span></p>
   <div class="cards">
-    <div class="card o"><h3>Street trams</h3><span class="b b-prop">Proposed</span><p>2 to 4 lines per island. Stops every 400 to 500 m. They also run in the world and flatten cars. You cannot steer or steal them.</p></div>
-    <div class="card"><h3>Elevated express</h3><span class="b b-prop">Proposed</span><p>A viaduct in the highway median and over the lift bridges. Stops every 1 to 1.5 km. About 6 to 8 per island.</p></div>
-    <div class="card t"><h3>Underground metro</h3><span class="b b-prop">Proposed</span><p>1 to 3 lines per island. Stops every 0.8 to 1.5 km. Street entrances. Its own view, like building interiors.</p></div>
+    <div class="card o"><h3>Street trams</h3><span class="b b-prop">Proposed</span><p>2 to 3 lines per island, 3 to 5 on the hub. Stops every 400 to 500 m. In the street they don't brake for cars and flatten them. Cannot be stolen.</p><span data-d="135"></span></div>
+    <div class="card"><h3>Elevated express</h3><span class="b b-prop">Proposed</span><p>A viaduct in the highway median and over the lift bridges. Stops every 0.8 to 1.3 km.</p></div>
+    <div class="card t"><h3>Underground metro</h3><span class="b b-prop">Proposed</span><p>Radial lines from downtown. Stops every 0.7 to 1.2 km. Street entrances. Its own layer view, like building interiors.</p></div>
   </div>
   <p class="small muted">Seven possible mixes, equal weight. More on the <a href="map.html#transit">Map page</a>.</p>
 </main>

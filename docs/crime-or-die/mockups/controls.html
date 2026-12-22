@@ -1,0 +1,37 @@
+<!doctype html><meta charset="utf-8"><title>Crime or Die controls</title>
+<!-- Final phone controls on the R2 town. ?s=hud-landscape (844 x 390) | hud-portrait (390 x 844) | hud-driving (both, with the wheel directions) | weapon-wheel (both) | bg (scene only, with a grid).
+     Shot at device scale 2 (1.5 for the two-phone pictures). Needs co.js, town.js, controls.js. -->
+<style>
+  html,body{margin:0;background:#15131c;overflow:hidden;font-family:'Trebuchet MS','DejaVu Sans',Verdana,sans-serif;color:#f4efe6}
+  .row{display:flex;gap:30px;align-items:flex-start;width:max-content}.col{width:844px}
+  .leg{margin-top:16px;font-size:27px;font-weight:800;line-height:1.25}.leg h2{margin:0 0 4px;font-size:32px;color:#ffd45e}
+  .leg table{border-collapse:collapse}.leg td{padding:2px 22px 2px 0}.leg td:first-child{color:#ffd45e;width:84px}.leg .note{font-size:24px;color:#c9c0d8;font-weight:700;margin-top:6px}
+</style>
+<body><script src="co.js"></script><script src="town.js"></script><script src="controls.js"></script>
+<script>
+  const PL = { land: [362, 226], port: [178, 361] };   // where the player stands on screen in the two views
+  const grid = (w, h) => { let s = ''; for (let x = 0; x < w; x += 50) s += line(x, 0, x, h, 'stroke="#fff" stroke-opacity=".5"') + H(String(x), x + 2, 12, 11, '#fff'); for (let y = 0; y < h; y += 50) s += line(0, y, w, y, 'stroke="#fff" stroke-opacity=".5"') + H(String(y), 2, y + 12, 11, '#fff'); return s; };
+  // weapon wheel over the on-foot screen (decision 142): thumb swipes up from the wheel button
+  const wheelScreen = (land) => {
+    const L = CB[land ? 'land' : 'port'], wb = L.wheel;
+    const base = topHud(land) + stick(...L.stick) + aimRing(L.main[0], L.main[1], L.ring) + shootBtn(L.main[0], L.main[1], L.main[2]);
+    const wheelOpen = circ(wb[0], wb[1], wb[2] + 6, 'fill="#07050a" fill-opacity=".5" stroke="' + GOLD + '" stroke-width="5"') + IC.wheelI(wb[0], wb[1], 12);
+    return land
+      ? base + wheelOpen + weaponWheel(430, 170, 92, 2, wb[0], wb[1], 0.8)
+      : base + wheelOpen + weaponWheel(195, 500, 120, 2, wb[0], wb[1], 1);
+  };
+  const s = new URLSearchParams(location.search).get('s') || 'hud-landscape';
+  const row = document.createElement('div'); row.className = 'row'; document.body.appendChild(row);
+  const pair = (svgL, svgP, legend) => {
+    const c = document.createElement('div'); c.className = 'col'; c.appendChild(screen(true, svgL)); c.insertAdjacentHTML('beforeend', legend || ''); row.appendChild(c); row.appendChild(screen(false, svgP));
+  };
+  const LEG_DRIVE = '<div class="leg"><h2>Driving</h2><table><tr><td>Stick</td><td>Steer. Push further = faster</td></tr><tr><td>Big</td><td>Handbrake</td></tr><tr><td>Small</td><td>Shoot. Push past the ring to fire</td></tr></table>'
+    + '<h2 style="margin-top:18px">Wheel button: swipe</h2><table><tr><td>&#9650;</td><td>Weapon wheel</td></tr><tr><td>&#9664;</td><td>Exit car</td></tr><tr><td>&#9658;</td><td>Nitro</td></tr><tr><td>&#9660;</td><td>Horn (proposal)</td></tr></table></div>';
+  const LEG_WHEEL = '<div class="leg"><h2>The weapon wheel</h2><table><tr><td>1</td><td>Press the wheel button</td></tr><tr><td>2</td><td>Swipe up and keep going</td></tr><tr><td>3</td><td>Slide to a weapon, lift your thumb</td></tr></table>'
+    + '<h2 style="margin-top:18px">On foot: swipe</h2><table><tr><td>&#9650;</td><td>Weapon wheel</td></tr><tr><td>&#9664;</td><td>Hand over</td></tr><tr><td>&#9658;</td><td>Last weapon</td></tr><tr><td>&#9660;</td><td>Give up (only when downed)</td></tr></table><div class="note">Greyed weapons are locked.</div></div>';
+  if (s === 'hud-landscape') row.appendChild(screen(true, onFoot(true, PL.land)));
+  else if (s === 'hud-portrait') row.appendChild(screen(false, onFoot(false, PL.port)));
+  else if (s === 'hud-driving') pair(carSvg(...PL.land) + driving(true, PL.land), carSvg(...PL.port) + driving(false, PL.port), LEG_DRIVE);
+  else if (s === 'weapon-wheel') pair(wheelScreen(true), wheelScreen(false), LEG_WHEEL);
+  else pair(grid(844, 390) + circ(...PL.land, 6, 'fill="red"'), grid(390, 844) + circ(...PL.port, 6, 'fill="red"'));
+</script></body>

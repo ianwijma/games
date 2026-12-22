@@ -10,12 +10,14 @@
 <link rel="stylesheet" href="style.css">
 <script src="app.js"></script>
 <script src="decisions-data.js"></script>
+<script src="decisions-topics.js"></script>
 </head>
 <body data-page="decisions">
 <main>
   <h1>Decisions</h1>
-  <p class="lede">All 114 rows the owner confirmed. The log is append only: a changed decision gets a new row that names the row it changes.</p>
-  <p><span class="b b-game">GAME</span> is about this game. <span class="b b-core">CORE</span> is about the shared libraries. Only 2 rows are CORE: 17 (1 to 8 players) and 19 (city repair and saving at night). The topic tags are added on this site to help you filter. They are not in the source.</p>
+  <p class="lede">All 146 rows the owner confirmed. The log is append only: a changed decision gets a new row that names the row it changes.</p>
+  <p><span class="b b-game">GAME</span> is about this game. <span class="b b-core">CORE</span> is about the shared libraries. Only 2 rows are CORE: 17 (1 to 8 players) and 19 (city repair and saving at night). The topic tags and the "changed" marks are added on this site to help you read. The topic tags are not in the source.</p>
+  <div class="callout"><p><b>Rows 115 to 146</b> came from a review and change many earlier rules. Where an older row and a newer row disagree, <b>the newer row wins</b>. Use the "Changed later" filter to see which older rows are affected.</p></div>
 
   <div class="widget">
     <label for="q">Search words or a number</label>
@@ -28,7 +30,14 @@
     </div>
     <label>Topic</label>
     <div class="chips" id="topics"></div>
-    <div class="chips"><button class="chip" type="button" id="changed" aria-pressed="false">Only rows that were changed later</button><button class="chip" type="button" id="reset">Clear all filters</button></div>
+    <label>Changes</label>
+    <div class="chips" id="changes">
+      <button class="chip" type="button" data-ch="" aria-pressed="true">All rows</button>
+      <button class="chip" type="button" data-ch="later" aria-pressed="false">Changed later</button>
+      <button class="chip" type="button" data-ch="replaced" aria-pressed="false">Replaced, fully or in part</button>
+      <button class="chip" type="button" data-ch="new" aria-pressed="false">New: rows 115 to 146</button>
+    </div>
+    <div class="chips"><button class="chip" type="button" id="reset">Clear all filters</button></div>
   </div>
 
   <p class="count" id="count" aria-live="polite"></p>
@@ -37,50 +46,60 @@
 </main>
 <script>
 (function () {
-  var D = window.DECISIONS, T = window.DECISION_TOPICS;
+  var D = window.DECISIONS, T = window.DECISION_TOPICS, R = window.DECISION_RELATIONS;
   var topicOf = {};
   Object.keys(T).forEach(function (t) { T[t].forEach(function (n) { topicOf[n] = t; }); });
 
-  // Which rows change other rows
-  var changes = {}, changedBy = {};
-  D.forEach(function (d) {
-    var re = /(Refines|Replaces|Fills in)\s+rows?\s+(\d+(?:\s*(?:,|and)\s*\d+)*)/g, m;
-    while ((m = re.exec(d[2]))) {
-      m[2].match(/\d+/g).forEach(function (n) {
-        n = +n;
-        (changes[d[0]] = changes[d[0]] || []).push([m[1], n]);
-        (changedBy[n] = changedBy[n] || []).push([m[1], d[0]]);
-      });
-    }
+  var out = {}, inn = {}; // out[n]: what row n changes; inn[n]: what changes row n
+  R.forEach(function (r) {
+    (out[r[0]] = out[r[0]] || []).push(r);
+    (inn[r[2]] = inn[r[2]] || []).push(r);
   });
-  (changedBy[76] = changedBy[76] || []).push(["Wording set by", 94]);
-  var replaced = {};
-  D.forEach(function (d) { if (/Replaces row \d+/.test(d[2])) replaced[+d[2].match(/Replaces row (\d+)/)[1]] = d[0]; });
+  var VERB_OUT = { refines: "Refines", replaces: "Replaces", part: "Replaces part of", fills: "Fills in", quiet: "Changes (without naming it)" };
+  var VERB_IN = { refines: "Refined by", replaces: "Replaced by", part: "Partly replaced by", fills: "Filled in by", quiet: "Changed by" };
+  var QUIET_NOTE = " (the row did not name it)";
 
   function link(n) { return '<a href="#d' + n + '">' + n + "</a>"; }
   function esc(s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;"); }
+  function status(n) {
+    var i = inn[n] || [];
+    if (i.some(function (r) { return r[1] === "replaces"; })) return "replaced";
+    if (i.some(function (r) { return r[1] === "part"; })) return "part";
+    if (i.length) return "later";
+    return "";
+  }
 
   var list = document.getElementById("list");
   var rows = D.map(function (d) {
-    var n = d[0], a = document.createElement("article");
-    a.className = "drow" + (replaced[n] ? " old" : "");
+    var n = d[0], st = status(n), a = document.createElement("article");
+    a.className = "drow" + (st === "replaced" ? " old" : "");
     a.id = "d" + n;
     var meta = '<span class="b ' + (d[1] === "C" ? "b-core" : "b-game") + '">' + (d[1] === "C" ? "CORE" : "GAME") + "</span>" +
       '<span class="b b-later">' + topicOf[n] + "</span>";
-    if (replaced[n]) meta += ' <span class="b b-prop">Replaced by ' + replaced[n] + "</span>";
-    var after = (changedBy[n] || []).filter(function (c) { return !(replaced[n] && c[1] === replaced[n]); })
-      .map(function (c) { return (c[0] === "Refines" ? "Refined by " : c[0] === "Fills in" ? "Filled in by " : c[0] === "Replaces" ? "Replaced by " : c[0] + " ") + link(c[1]); });
-    var before = (changes[n] || []).map(function (c) { return (c[0] === "Fills in" ? "Fills in " : c[0] === "Replaces" ? "Replaces " : "Refines ") + link(c[1]); });
-    var extra = before.concat(after);
-    if (extra.length) meta += ' <span class="small muted">' + extra.join(" &middot; ") + "</span>";
-    a.innerHTML = '<div class="no">' + n + "</div><div><p>" + esc(d[2]) + '</p><div class="meta">' + meta + "</div></div>";
+    if (st === "replaced") meta += '<span class="b b-prop">Replaced</span>';
+    else if (st === "part") meta += '<span class="b b-prop">Partly replaced</span>';
+    else if (st === "later") meta += '<span class="b b-dec">Changed later</span>';
+    if (n >= 115) meta += '<span class="b b-game">New</span>';
+
+    var rel = [];
+    ["replaces", "part", "refines", "fills", "quiet"].forEach(function (k) {
+      var ns = (out[n] || []).filter(function (r) { return r[1] === k; }).map(function (r) { return link(r[2]); });
+      if (ns.length) rel.push(VERB_OUT[k] + " " + ns.join(", ") + (k === "quiet" ? QUIET_NOTE : ""));
+    });
+    ["replaces", "part", "refines", "fills", "quiet"].forEach(function (k) {
+      var ns = (inn[n] || []).filter(function (r) { return r[1] === k; }).map(function (r) { return link(r[0]); });
+      if (ns.length) rel.push(VERB_IN[k] + " " + ns.join(", "));
+    });
+    var relHtml = rel.length ? '<p class="rel">' + rel.join(" &middot; ") + "</p>" : "";
+    a.innerHTML = '<div class="no">' + n + "</div><div><p>" + esc(d[2]) + '</p><div class="meta">' + meta + "</div>" + relHtml + "</div>";
     list.appendChild(a);
-    return { n: n, type: d[1], topic: topicOf[n], text: (n + " " + d[2] + " " + topicOf[n]).toLowerCase(), el: a, changed: !!(changedBy[n] || replaced[n]), };
+    return { n: n, type: d[1], topic: topicOf[n], st: st, text: (n + " " + d[2] + " " + topicOf[n]).toLowerCase(), el: a };
   });
 
-  var st = { q: "", type: "", topic: "", changed: false };
+  var st = { q: "", type: "", topic: "", ch: "" };
   var $q = document.getElementById("q"), $count = document.getElementById("count"), $none = document.getElementById("none");
-  var typeBtns = document.querySelectorAll("#types .chip"), topicBox = document.getElementById("topics"), topicBtns = [];
+  var typeBtns = document.querySelectorAll("#types .chip"), chBtns = document.querySelectorAll("#changes .chip");
+  var topicBox = document.getElementById("topics"), topicBtns = [];
 
   function mkTopic(label, val) {
     var b = document.createElement("button");
@@ -92,21 +111,28 @@
   mkTopic("All topics", "");
   Object.keys(T).forEach(function (t) { mkTopic(t + " (" + T[t].length + ")", t); });
   typeBtns.forEach(function (b) { b.addEventListener("click", function () { st.type = b.getAttribute("data-type"); render(); }); });
+  chBtns.forEach(function (b) { b.addEventListener("click", function () { st.ch = b.getAttribute("data-ch"); render(); }); });
   $q.addEventListener("input", function () { st.q = $q.value.trim().toLowerCase(); render(); });
-  var $ch = document.getElementById("changed");
-  $ch.addEventListener("click", function () { st.changed = !st.changed; render(); });
-  document.getElementById("reset").addEventListener("click", function () { st = { q: "", type: "", topic: "", changed: false }; $q.value = ""; render(); });
+  function clear() { st = { q: "", type: "", topic: "", ch: "" }; $q.value = ""; render(); }
+  document.getElementById("reset").addEventListener("click", clear);
 
+  function chOk(r) {
+    if (!st.ch) return true;
+    if (st.ch === "later") return r.st !== "";
+    if (st.ch === "replaced") return r.st === "replaced" || r.st === "part";
+    if (st.ch === "new") return r.n >= 115;
+    return true;
+  }
   function render() {
     var words = st.q ? st.q.split(/\s+/) : [], shown = 0;
     rows.forEach(function (r) {
-      var ok = (!st.type || r.type === st.type) && (!st.topic || r.topic === st.topic) && (!st.changed || r.changed) &&
+      var ok = (!st.type || r.type === st.type) && (!st.topic || r.topic === st.topic) && chOk(r) &&
         words.every(function (w) { return /^\d+$/.test(w) ? String(r.n) === w || r.text.indexOf(w) >= 0 : r.text.indexOf(w) >= 0; });
       r.el.hidden = !ok; if (ok) shown++;
     });
     typeBtns.forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-type") === st.type)); });
     topicBtns.forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-topic") === st.topic)); });
-    $ch.setAttribute("aria-pressed", String(st.changed));
+    chBtns.forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-ch") === st.ch)); });
     $count.textContent = "Showing " + shown + " of " + rows.length + " decisions";
     $none.hidden = shown !== 0;
   }
@@ -115,7 +141,7 @@
     if (!/^#d\d+$/.test(h)) return;
     var r = rows.filter(function (x) { return "#d" + x.n === h; })[0];
     if (!r) return;
-    if (r.el.hidden) { st = { q: "", type: "", topic: "", changed: false }; $q.value = ""; render(); }
+    if (r.el.hidden) clear();
     r.el.scrollIntoView({ block: "center" });
   }
   window.addEventListener("hashchange", jump);

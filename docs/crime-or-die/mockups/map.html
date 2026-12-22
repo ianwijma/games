@@ -1,30 +1,109 @@
 <!doctype html><meta charset="utf-8"><title>City layout</title>
+<!-- ?v=whole  the whole 3-island map (map-whole.webp), 2664 x 1920
+     ?v=near   a district at play zoom, zoomed out (map-closeup.webp), 844 x 390 at device scale 2
+     ?v=sheet  both, with a legend (map-sheet.webp), 2480 x 1380
+     Needs co.js, town.js (for the r2 style) and map.js. Everything on the whole map is generated from rules, nothing is placed by hand. -->
 <style>
   html,body{margin:0;background:#15131c;color:#f4efe6;font-family:'Trebuchet MS','DejaVu Sans',Verdana,sans-serif}
-  h1{margin:0;padding:30px 0 20px;text-align:center;font-size:46px}
-  .wrap{display:flex;gap:36px;justify-content:center;align-items:flex-start;padding:0 40px 36px}
-  .col{display:flex;flex-direction:column;gap:22px}
-  .c{display:flex;flex-direction:column;align-items:center;gap:12px}
-  .ph{border-radius:22px;padding:7px;background:#000;box-shadow:0 0 0 2px #3a3646}
-  .ph>div{border-radius:16px}
-  .l{font-size:25px;font-weight:800;text-align:center}
-  .l b{color:#ffd45e;margin-right:6px}
-  .l small{display:block;font-size:17px;font-weight:600;color:#bdb5c9;margin-top:4px;max-width:860px}
-  ul{margin:0;padding:0 0 0 24px;font-size:21px;line-height:1.5;max-width:860px}
-  ul b{color:#ffd45e}
+  canvas{display:block}
+  #sheet{width:2480px;height:1380px;position:relative}
+  #sheet h1{position:absolute;left:0;top:0;width:1800px;margin:0;text-align:center;font-size:44px;line-height:70px}
+  #sheet #mapc{position:absolute;left:0;top:70px;width:1800px;height:auto}
+  #side{position:absolute;left:1830px;top:14px;width:630px}
+  #side h2{margin:14px 0 8px;font-size:30px;color:#ffd45e}
+  .sw{display:grid;grid-template-columns:1fr 1fr;gap:8px 14px;font-size:24px;font-weight:700}
+  .sw div{display:flex;align-items:center;gap:10px}
+  .sw i{display:inline-block;width:34px;height:22px;border:2px solid #07050a;flex:none}
+  .sw i.l{height:8px;border-radius:4px;margin:7px 0}
+  p.n{font-size:23px;line-height:1.3;margin:6px 0;font-weight:600;color:#d8d0e8}
+  #near{margin-top:10px;border:3px solid #3a3646;border-radius:10px;overflow:hidden;width:630px;height:291px}
+  #near>div{transform:scale(.746);transform-origin:0 0}
 </style>
 <body><script src="co.js"></script><script src="town.js"></script><script src="map.js"></script>
 <script>
-  // ?v=far or ?v=near single image. No v: the combined sheet.
-  const Q = new URLSearchParams(location.search);
-  const FAR = { vb: [0, 0, 9000, 7600], size: [1180, 996], zoom: 9000 / 1180, town: CO.map, nohud: true };
-  const NEAR = { vb: [3330, 2575, 844, 390], zoom: 1, town: CO.map };
-  if (Q.get('v')) {
-    document.body.appendChild(Q.get('v') === 'far' ? CO.view('r2', FAR, 1180, 996) : CO.view('r2', NEAR, 844, 390));
+  const Q = new URLSearchParams(location.search), V = Q.get('v') || 'whole';
+  const C = CO, { rect, circ, ell, line, poly, mix, BX, CY, RR, person, CAMS } = C;
+
+  /* ---------- the close-up: one district at play zoom, zoomed out so a whole building block fits ----------
+     1 m = 4 px, so the view is about 211 x 97 m. Cars are 4.5 m long (18 px), a lot is 50 m deep (200 px). */
+  function nearScene(key) {
+    const S = C.STY[key]; C.setStyle(key);
+    S.ol = 'stroke="#07050a" stroke-width="2" stroke-linejoin="round"'; S.nz = 2;
+    const cam = CAMS.top({ OX: 422, OY: 195, K: 0.0011, Ky: 0.0016, zs: 0 }); C.setCam(cam);
+    const P = S.p, INK = '#07050a'; let g = '', it = [];
+    const add = (y, s) => it.push([y, s]);
+    const AV = 322, ST0 = 398, ST1 = 446;            // avenue top edge, small street between x 398 and 446
+    const ALLEYS = [[180, 192], [320, 332], [590, 602], [718, 730]];   // 3 m walking alleys, straight through both rows
+    g += rect(-100, -100, 1100, 700, 'fill="' + P.walk + '"');
+    // avenue at the bottom (18 m), small street (12 m) up the middle
+    g += rect(-100, AV, 1100, 120, 'fill="' + P.road + '"') + rect(ST0, -100, ST1 - ST0, AV + 100, 'fill="' + P.road + '"');
+    g += rect(-100, AV - 2, 1100, 3, 'fill="' + P.curb + '"') + rect(ST0 - 2, -100, 3, AV + 100, 'fill="' + P.curb + '"') + rect(ST1 - 1, -100, 3, AV + 100, 'fill="' + P.curb + '"');
+    for (let x = -20; x < 860; x += 40) g += rect(x, 358, 22, 3, 'fill="' + P.line + '" fill-opacity=".85"');
+    for (let y = -10; y < AV - 10; y += 36) g += rect(ST0 + 22, y, 3, 20, 'fill="' + P.line + '" fill-opacity=".85"');
+    for (let x = ST0 - 20; x < ST1 + 28; x += 12) g += rect(x, AV + 8, 6, 22, 'fill="' + P.cross + '" fill-opacity=".9"');                 // crossing over the avenue
+    // alleys: paved strips, a post in the middle of each end
+    ALLEYS.forEach((a) => { g += rect(a[0], -100, a[1] - a[0], AV + 100, 'fill="#6a5a70"') + rect(a[0] + 5, -100, 2, AV + 100, 'fill="#07050a" fill-opacity=".25"'); });
+    // two rows of lots back to back: the front row on the avenue, the back row up to the next street (cut by the top of the picture)
+    const rowA = [[16, 164, 78, 0], [192, 128, 96, 1], [332, 54, 64, 5], [458, 132, 88, 2], [602, 116, 104, 3], [730, 100, 70, 4]];
+    const rowB = [[16, 164, 100, 5], [192, 128, 70, 4], [332, 54, 110, 3], [458, 132, 62, 0], [602, 116, 84, 1], [730, 100, 98, 2]];
+    S.shVec = (z) => [z * 0.3, z * 0.22]; S.shG = 'opacity=".4"';
+    const bld = (x, y, w, h, z, ci) => {
+      const lc = [x + w / 2, y + h / 2], roofC = S.tw.bld[ci];
+      const deco = (rp) => { // parapet, roof units, skylights, a stair box
+        let s = ''; const a = rp(x + 7, y + 7), b = rp(x + w - 7, y + h - 7);
+        s += rect(a[0], a[1], b[0] - a[0], b[1] - a[1], 'fill="#000" fill-opacity=".16" stroke="' + mix(roofC, '#ffffff', 0.25) + '" stroke-width="2"');
+        for (let k = 0; k < 4; k++) { const hx = hash2(x, y, k), px = x + 16 + hx[0] * (w - 52), py = y + 16 + hx[1] * (h - 46), p = rp(px, py); s += rect(p[0], p[1], 22, 14, 'fill="' + mix(roofC, '#8a8e98', 0.55) + '" stroke="' + INK + '" stroke-width="1.5"') + rect(p[0] + 3, p[1] + 3, 16, 3, 'fill="#000" fill-opacity=".3"'); }
+        const sk = rp(x + w * 0.62, y + h * 0.58); s += rect(sk[0], sk[1], 26, 18, 'fill="#9ad8f0" fill-opacity=".8" stroke="' + INK + '" stroke-width="1.5"');
+        return s; };
+      return BX(x, y, w, h, 0, z, { roof: roofC, win: { cw: 9, rows: Math.max(3, Math.round(z / 9)) }, lc, deco });
+    };
+    const hash2 = (a, b, k) => { let s = (a * 131 + b * 71 + k * 977) % 2147483647 || 1; const r = () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; return [r(), r()]; };
+    rowA.forEach((b) => add(106 + 200, bld(b[0], 106, b[1], 200, b[2], b[3])));
+    rowB.forEach((b) => add(105, bld(b[0], -94, b[1], 200, b[2], b[3])));
+    // awnings on the avenue front
+    [[16, 164], [192, 128], [458, 132], [602, 116]].forEach((a, k) => { let q = ''; for (let x = a[0] + 8; x < a[0] + a[1] - 8; x += 10) q += rect(x, 306, 10, 10, 'fill="' + S.tw.awn[(x / 10 & 1) ? 1 : 0] + '"'); add(318, q); });
+    // posts at the alley mouths (they stop cars, officers and walkers pass)
+    ALLEYS.forEach((a) => { const x = (a[0] + a[1]) / 2; add(320, CY(x, 318, 3, 0, 8, { roof: '#c8c0a0' }) + circ(x, 310, 3, 'fill="#e8c83a" stroke="' + INK + '" stroke-width="1"')); });
+    // cars on the avenue and the small street (4.5 m = 18 px)
+    const car = (x, y, hz, col) => { const w = hz ? 26 : 11, h = hz ? 11 : 26; let s = BX(x, y, w, h, 0, 5, { roof: col, wall: col, lc: [x + w / 2, y + h / 2] }); s += hz ? rect(x + 16, y + 2, 4, h - 4, 'fill="' + S.c.glass + '"') + rect(x + 4, y + 2, 4, h - 4, 'fill="' + S.c.glass + '"') + rect(x + 9, y + 4, 6, h - 8, 'fill="#fff" fill-opacity=".18"') : rect(x + 2, y + 5, w - 4, 4, 'fill="' + S.c.glass + '"') + rect(x + 2, y + 16, w - 4, 4, 'fill="' + S.c.glass + '"') + rect(x + 4, y + 9, w - 8, 7, 'fill="#fff" fill-opacity=".18"'); return s; };
+    add(372, car(70, 338, true, '#c8a030')); add(372, car(300, 338, true, '#3a6a8a')); add(380, car(560, 369, true, S.c.car)); add(380, car(690, 369, true, '#5a8a5a')); add(250, car(ST0 + 10, 210, false, '#a83322')); add(120, car(ST0 + 30, 90, false, '#3a6a8a'));
+    // people: two in alleys, some on the pavement
+    const NPC = [{ shirt: '#d87a8a', shirt2: '#e8dca0', cap: '#3b5b9a', pants: '#26375a' }, { shirt: '#3b6aa0', shirt2: '#e8dca0', cap: '#d8a028', pants: '#26375a' }, { shirt: '#c8a030', shirt2: '#e8dca0', cap: '#1f6a6a', pants: '#2a2a3a' }];
+    [[186, 220, 0], [326, 120, 1], [596, 190, 2], [724, 60, 0], [250, 312, 1], [520, 312, 2], [424, 300, 0]].forEach((p) => add(p[1] + 8, person(p[0], p[1], { col: NPC[p[2]], sc: 0.95, pose: 'stand' })));
+    // street trees on the avenue pavement
+    [60, 250, 520, 780].forEach((x) => add(312, S.tree(x, 314, 22)));
+    // the player, on foot in an alley with a gun drawn is for the other mockups; here a bike rider is not drawn
+    it.sort((a, b) => a[0] - b[0]);
+    S.gr.pool = [[250, 312, 180], [650, 312, 180]];
+    return '<g>' + g + '</g>' + it.map((i) => i[1]).join('');
+  }
+  const nearView = (w, h) => CO.view('r2', { vb: [0, 0, 844, 390], size: [844, 390], town: nearScene, nohud: true }, w, h);
+  const nearLabels = () => {
+    const T = (s, x, y, a) => '<text x="' + x + '" y="' + y + '" font-family="\'Trebuchet MS\',\'DejaVu Sans\',sans-serif" font-weight="800" font-size="17" fill="#fff2a0" text-anchor="' + (a || 'middle') + '" stroke="#07050a" stroke-width="3.5" paint-order="stroke" stroke-linejoin="round">' + s + '</text>';
+    return T('AVENUE 18 m', 120, 383) + T('SMALL STREET 12 m', 422, 30) + T('WALKING ALLEY 3 m', 186, 18) + T('WALKING ALLEY', 596, 18) + T('FRONT ROW: LOTS 50 m DEEP', 250, 250) + T('BACK ROW', 100, 60);
+  };
+
+  if (V === 'whole') {
+    const c = document.createElement('canvas'); MAPGEN.draw(c, { scale: 2 }); document.body.appendChild(c); document.title = MAPGEN.W * 2 + 'x' + MAPGEN.H * 2;
+  } else if (V === 'near') {
+    const w = document.createElement('div'); w.style.cssText = 'width:844px;height:390px;position:relative;overflow:hidden';
+    w.appendChild(nearView(844, 390));
+    w.insertAdjacentHTML('beforeend', '<svg style="position:absolute;left:0;top:0" width="844" height="390" viewBox="0 0 844 390" xmlns="http://www.w3.org/2000/svg">' + nearLabels() + '</svg>');
+    document.body.appendChild(w);
   } else {
-    document.body.insertAdjacentHTML('beforeend', '<h1>City layout: first look</h1><div class="wrap"><div class="c" id="a"></div><div class="col"><div class="c" id="b"></div><ul><li><b>Islands:</b> west suburbs, centre, south-east industry, joined by three bridges</li><li><b>Tram line:</b> west avenue, over the bridge, through downtown, over the south bridge</li><li><b>Districts:</b> dense centre, suburbs with gardens, parks, docks, industrial</li><li><b>Orange rings:</b> car ramps and jumps</li></ul></div></div>');
-    const panel = (id, o, w, h, label, sub) => { const p = document.createElement('div'); p.className = 'ph'; p.appendChild(CO.view('r2', o, w, h)); const l = document.createElement('div'); l.className = 'l'; l.innerHTML = label + '<small>' + sub + '</small>'; const el = document.getElementById(id); el.appendChild(p); el.appendChild(l); };
-    panel('a', FAR, 1180, 996, '<b>Whole map</b>3-island example', 'Buildings at 3x. Far out, one pixel is about 16 units.');
-    panel('b', NEAR, 844, 390, '<b>Close-up</b>at play zoom', 'Suburb, bridge with a ramp and a car mid-jump (shadow stays on the deck), park edge, then the centre.');
+    document.body.insertAdjacentHTML('beforeend', '<div id="sheet"><h1>City layout: a 3-island example</h1><canvas id="mapc"></canvas><div id="side"></div></div>');
+    MAPGEN.draw(document.getElementById('mapc'), { scale: 2 });
+    const P = MAPGEN.PAL, rgb = (c) => 'rgb(' + c.map(Math.round).join(',') + ')';
+    const sw = (c, t, l) => '<div><i class="' + (l ? 'l' : '') + '" style="background:' + c + '"></i>' + t + '</div>';
+    const size = (o) => { let a = 1e9, b = -1e9, c = 1e9, d = -1e9; for (let i = 0; i < 360; i++) { const th = (i / 360) * Math.PI * 2, x = o.R(th) * Math.cos(th), y = o.R(th) * Math.sin(th); a = Math.min(a, x); b = Math.max(b, x); c = Math.min(c, y); d = Math.max(d, y); } return (Math.max(b - a, d - c) / 1000).toFixed(1); };
+    const I = MAPGEN.ISL;
+    document.getElementById('side').innerHTML =
+      '<h2>Every island has all zones</h2><div class="sw">' + sw(rgb(P.roofs.down[0]), 'Downtown') + sw(rgb(P.roofs.old[0]), 'Old waterfront') + sw(rgb(P.roofs.rich[0]), 'Rich side') + sw(rgb(P.roofs.poor[0]), 'Poor side') + sw(rgb(P.roofs.sub[0]), 'Suburbs, curved') + sw(rgb(P.roofs.ind[0]), 'Industry, port') + sw(rgb(P.roofs.leis[0]), 'Leisure coast') + sw(rgb(P.park), 'Parks') + sw(rgb(P.hill), 'Hills') + sw(rgb(P.air), 'Airport, hub only') + '</div>' +
+      '<h2>Roads and water</h2><div class="sw">' + sw('#f0b848', 'Highway', 1) + sw('#f2e2b0', 'Boulevard', 1) + sw(rgb(P.ave), 'Avenue, big block edge', 1) + sw(rgb(P.street), 'Street', 1) + sw(rgb(P.alley), 'Walking alley', 1) + sw('#2f7ae0', 'River', 1) + sw('#6a86a8', 'Storm channel', 1) + sw('#c8d0e0', 'Tunnel, dashed', 1) + '</div>' +
+      '<p class="n">Hub ' + size(I[0]) + ' km, west ' + size(I[1]) + ' km, south-east ' + size(I[2]) + ' km. Straits 1.25 and 1.05 km, two crossings each. Every island draws a different road skeleton. 1 pixel is 6 m; roads are drawn about 2x too wide.</p>' +
+      '<h2>Close-up: big block, small street, alleys</h2><div id="near"></div>';
+    const nw = document.createElement('div'); nw.style.cssText = 'width:844px;height:390px;position:relative'; nw.appendChild(nearView(844, 390));
+    nw.insertAdjacentHTML('beforeend', '<svg style="position:absolute;left:0;top:0" width="844" height="390" viewBox="0 0 844 390" xmlns="http://www.w3.org/2000/svg">' + nearLabels() + '</svg>');
+    document.getElementById('near').appendChild(nw);
   }
 </script></body>

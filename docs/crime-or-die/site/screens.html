@@ -13,42 +13,81 @@
 <body data-page="screens">
 <main>
   <h1>Screens</h1>
-  <p class="lede">The accepted mockups. They are pictures only, not game code. Tap a picture to enlarge it.</p>
+  <p class="lede">Controls, HUD and mockups. The pictures are drawings only, not game code. Tap a picture to enlarge it.</p>
+  <div class="callout o"><p><b>Some pictures are older than the rules.</b> Where a picture and a decision row differ, the row wins. Older drawings have a dashed orange frame and a note on what changed. New drawings come later.</p></div>
+
+  <h2 id="controls">Controls</h2>
+  <h3>Phone: two buttons</h3>
+  <p>A large <b>main button</b> that changes with the situation, and a smaller <b>wheel button</b> above or beside it. <span data-d="142"></span></p>
+  <div class="table-wrap"><table style="min-width:0">
+    <thead><tr><th>Situation</th><th>Main button</th><th>Status</th></tr></thead>
+    <tbody>
+      <tr><td>On foot</td><td>Attack</td><td><span class="b b-dec">Decided</span> (142)</td></tr>
+      <tr><td>Beside a money bag</td><td>Pick up</td><td><span class="b b-dec">Decided</span> (142)</td></tr>
+      <tr><td>Beside a downed teammate</td><td>Help</td><td><span class="b b-dec">Decided</span> (142)</td></tr>
+      <tr><td>Driving</td><td>Not decided</td><td><span class="b b-prop">Open</span> question 128</td></tr>
+    </tbody>
+  </table></div>
+  <div class="kv">
+    <div><dt>Left stick</dt><dd>Left thumb in landscape, at the bottom in portrait. <b>While driving it sets the direction, and the further you push, the faster you go. There is no Gas button.</b> <span data-d="13,145"></span></dd></div>
+    <div><dt>Wheel button</dt><dd>For actions used less often: press and swipe a way. Accepted as drawn: weapons, exit, horn. <span data-d="142,145"></span></dd></div>
+    <div><dt>Weapon wheel</dt><dd>Swipe up on the wheel button, then swipe on to the weapon, in one movement. <span data-d="142"></span></dd></div>
+    <div><dt>Only what works</dt><dd>An action shows only when it is possible. <span data-d="105"></span></dd></div>
+    <div><dt>Steering</dt><dd>A personal setting. Screen-relative: push where the car should go. Car-relative: turn plus gas and brake. Default screen-relative (proposed). <span data-d="21"></span></dd></div>
+    <div><dt>Desktop</dt><dd>WASD or arrows. Mouse aim. Click to fire. E to enter. Space to brake. <span data-d="84"></span></dd></div>
+  </div>
+  <p><b>Still open:</b></p>
+  <div class="swipe">
+    <div class="open"><b>Aiming and shooting</b><br>The same on foot and in a car, for the driver too. How it works on a phone waits for the research. <span class="rel">Question 127. <a href="decisions.html#d146">Row 146</a></span></div>
+    <div class="open"><b>Main button in a car</b><br>The handbrake is an idea. Where nitro, brake and sprint go is open too. <span class="rel">Question 128. <a href="decisions.html#d145">Row 145</a></span></div>
+    <div class="open"><b>Which swipe does what</b><br>On the wheel button. Not yet drawn.</div>
+  </div>
+  <p class="small muted">The README table still lists "Driving: Gas" for the main button. Row 145 replaced that: there is no Gas button.</p>
+
+  <h2>HUD</h2>
+  <p>The compact HUD is accepted as drawn (rows 139 and 144):</p>
+  <div class="cards">
+    <div class="card"><h3>Cash</h3><p>Carried and banked / quota in one element.</p></div>
+    <div class="card o"><h3>Health</h3><p>One bar: blue armour over red health. Armour drains first.</p></div>
+    <div class="card t"><h3>Day clock</h3><p>Shaped like a phone. Tap it to open the phone menu.</p></div>
+    <div class="card"><h3>Heat</h3><p>Siren lights (our own symbol), colour-safe.</p></div>
+  </div>
+  <div class="kv">
+    <div><dt>Landscape</dt><dd>"Corners": cash top-left, minimap and clock top-right, heat lights under the minimap. <span data-d="72"></span></dd></div>
+    <div><dt>Portrait</dt><dd>"Top band" across the top, the minimap below it. <span data-d="73"></span></dd></div>
+    <div><dt>Combo</dt><dd>Shown live with the floating +$. <span data-d="18"></span></dd></div>
+    <div><dt>Phone menu</dt><dd>App tiles: hit list, wanted cars, transit map, team, chat, settings. <span data-d="74,86"></span></dd></div>
+    <div><dt>Minimap</dt><dd>Islands, streets, transit, bridges, safehouses, banking spots, teammates, the search circle. No fog (proposed).</dd></div>
+    <div><dt>Weapon and ammo</dt><dd><span class="b b-prop">No place yet.</span> Proposed advice: show ammo by the main button.</dd></div>
+  </div>
+  <p><b>The accepted drawing of the compact HUD is not among the pictures on this site.</b> The two HUD pictures below are the earlier ones.</p>
+  <div class="gallery">
+    <figure class="oldpic"><img src="img/screen-hud-landscape.webp" alt="Older landscape HUD drawing" loading="lazy"><figcaption><b>Landscape HUD.</b> Older drawing.</figcaption>
+      <div class="oldnote"><b>Out of date:</b><ul><li>Heat shows as red and blue stars. It must be siren lights (rows 79, 144).</li><li>A Brake button shows on foot. It should be hidden (row 105).</li><li>Shows day 3 with a $5,000 quota. At 10% growth day 3 is $6,000 or more.</li><li>Two touch buttons now replace this button layout (row 142).</li><li>Cash, health bar and phone-shaped clock follow rows 139 and 144.</li></ul></div></figure>
+    <figure class="tall oldpic"><img src="img/screen-hud-portrait.webp" alt="Older portrait HUD drawing" loading="lazy"><figcaption><b>Portrait HUD.</b> Older drawing.</figcaption>
+      <div class="oldnote"><b>Out of date:</b><ul><li>Heat shows as stars, not siren lights.</li><li>No health or armour bar, and no phone-shaped clock.</li><li>Day 3 with a $5,000 quota.</li></ul></div></figure>
+  </div>
+
+  <h2>Phone menu and end screens</h2>
+  <div class="gallery">
+    <figure class="tall oldpic"><img src="img/screen-phone.webp" alt="Older in-game phone menu drawing" loading="lazy"><figcaption><b>The in-game phone.</b> Older drawing. <span data-d="74"></span></figcaption>
+      <div class="oldnote"><b>Out of date:</b><ul><li>One tile says "TRAM MAP". It should say "Transit map", because a map can have trams, an express and a metro (row 86).</li><li>The phone now opens from the phone-shaped clock (row 139).</li></ul></div></figure>
+    <figure class="oldpic"><img src="img/screen-day-end.webp" alt="Older day end screen drawing" loading="lazy"><figcaption><b>Day end.</b> Older drawing. <span data-d="75"></span></figcaption>
+      <div class="oldnote"><b>Out of date:</b><ul><li>Shows 4 players on day 3 with a $5,000 quota. For 4 players, day 1 alone is $8,750 and day 3 is about $10,500 or more.</li><li>Shows a biggest combo of X7. The combo caps at x3 (row 80), if this is the multiplier.</li><li>Credit goes to whoever earned the cash (row 135).</li></ul></div></figure>
+    <figure class="oldpic"><img src="img/screen-game-over.webp" alt="Older game over drawing" loading="lazy"><figcaption><b>Game over.</b> Older drawing. <span data-d="76,94"></span></figcaption>
+      <div class="oldnote"><b>Out of date:</b><ul><li>It reads "THE CITY WINS". The splash is "LIGHTS OUT" (row 94).</li><li>Shows 4 players, 6 days and $31,400 banked. Surviving 6 days with 4 players needs about $65,000 or more.</li></ul></div></figure>
+  </div>
+  <div class="callout"><p><b>No picture yet for:</b> the lobby, the morning vote, the night shop, downed and arrested, the compact HUD, the two-button controls and the weapon wheel.</p></div>
 
   <h2>The look</h2>
-  <p>"R2: Dusk shopfronts": a gritty pixel city with lit shopfronts, neon doors and pools of light. <span data-d="11,29"></span></p>
+  <p>"R2: Dusk shopfronts": a gritty pixel city with lit shopfronts, neon doors and pools of light. These two pictures still show the accepted look. Their small cash display and clock are early ones. <span data-d="11,29"></span></p>
   <div class="gallery">
     <figure><img src="img/town-r2-landscape.webp" alt="Dusk shopfronts mockup, landscape phone view" loading="lazy"><figcaption>Dusk shopfronts, landscape. On foot, one building front about fills the screen.</figcaption></figure>
     <figure><img src="img/town-r2-zoomed-out.webp" alt="Dusk shopfronts mockup zoomed out while driving" loading="lazy"><figcaption>Zoomed out. When you drive fast the camera shows a few streets around you. <span data-d="12"></span></figcaption></figure>
   </div>
   <h3>Building scale</h3>
-  <p>Buildings are 3x the R2 lot size. Player, car and tram keep their size. The R2 pictures above show the lot size before this decision. <span data-d="35"></span></p>
+  <p>Buildings are 3x the R2 lot size. Player, car and tram keep their size. "3x" compares with our own R2 picture, not with GTA. The R2 pictures above show the lot size before this decision. <span data-d="35"></span></p>
   <figure><img src="img/scale-s3.webp" alt="Building scale mockup at 3 times the lot size" loading="lazy"><figcaption>Building scale at 3x.</figcaption></figure>
-
-  <h2>HUD</h2>
-  <div class="gallery">
-    <figure><img src="img/screen-hud-landscape.webp" alt="Landscape HUD mockup called Corners" loading="lazy"><figcaption><b>Landscape: "Corners".</b> Carried $ and the banked / quota bar top-left. Minimap and clock top-right. Heat lights under the minimap. <span data-d="72"></span></figcaption></figure>
-    <figure class="tall"><img src="img/screen-hud-portrait.webp" alt="Portrait HUD mockup called Top band" loading="lazy"><figcaption><b>Portrait: "Top band".</b> A band across the top, the minimap below it. <span data-d="73"></span></figcaption></figure>
-  </div>
-
-  <h2>Phone menu and end screens</h2>
-  <div class="gallery">
-    <figure class="tall"><img src="img/screen-phone.webp" alt="In-game phone menu with app tiles" loading="lazy"><figcaption><b>The in-game phone.</b> App tiles: hit list, wanted cars, transit map, team, chat, settings. <span data-d="74"></span></figcaption></figure>
-    <figure><img src="img/screen-day-end.webp" alt="Day end screen mockup with graphs" loading="lazy"><figcaption><b>Day end.</b> Banked vs quota, earned per player, heat over time, best moment, "worst" awards. <span data-d="75"></span></figcaption></figure>
-    <figure><img src="img/screen-game-over.webp" alt="Game over splash mockup reading LIGHTS OUT" loading="lazy"><figcaption><b>Game over.</b> The "LIGHTS OUT" splash. <span data-d="76,94"></span></figcaption></figure>
-  </div>
-
-  <h2>Controls</h2>
-  <div class="cards">
-    <div class="card"><h3>Landscape phone</h3><p>Twin-thumb. Left stick. Fire, Enter and Brake on the right. Auto-aim.</p><span data-d="13"></span></div>
-    <div class="card o"><h3>Portrait phone</h3><p>Stick at the bottom. Buttons stacked on the right.</p><span data-d="13"></span></div>
-    <div class="card t"><h3>Desktop</h3><p>WASD or arrows. Mouse aim. Click to fire. E to enter. Space to brake.</p><span data-d="84"></span></div>
-  </div>
-  <div class="kv">
-    <div><dt>Context buttons</dt><dd>A button shows only when its action is possible. Sprint on foot. Drive, brake, nitro in a vehicle. Give up while downed. Hand over and Help appear the same way. <span data-d="105"></span></dd></div>
-    <div><dt>Steering</dt><dd>A personal setting. Screen-relative: push where the car should go. Car-relative: turn plus gas and brake. <span data-d="21"></span></dd></div>
-    <div><dt>Weapon swap</dt><dd>Tap the gun icon. <span class="b b-prop">Proposed</span></dd></div>
-  </div>
 
   <h2>Sound, hints and access</h2>
   <div class="kv">
@@ -60,7 +99,7 @@
 
   <details class="fold"><summary><span class="sumtxt">Older mockups (history, not the chosen style)</span></summary>
     <div class="body">
-      <p>Round 1 tried four looks: sunny poster, neon night, pixel grit and toy diorama. The owner chose gritty pixel art (decision 11), and the town round chose R2 (decision 29). The repo keeps these in <code>docs/crime-or-die/mockups/</code>.</p>
+      <p>Round 1 tried four looks: sunny poster, neon night, pixel grit and toy diorama. The owner chose gritty pixel art (decision 11), and the town round chose R2 (decision 29). The repo keeps these in <code>docs/crime-or-die/mockups/</code>. Map pictures are on the <a href="map.html">Map page</a>.</p>
     </div></details>
 </main>
 </body>

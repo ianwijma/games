@@ -1,4 +1,4 @@
-/* The 114 owner-confirmed decisions, from docs/crime-or-die/decisions.md.
+/* The 146 owner-confirmed decisions, from docs/crime-or-die/decisions.md.
    [number, type (G = GAME, C = CORE), text]. Texts are lightly trimmed: the "(qNN)" question tags are dropped. */
 window.DECISIONS = [
 [1,"G","Working title is “Crime or Die”. It is a codename, not final."],
@@ -114,15 +114,37 @@ window.DECISIONS = [
 [111,"G","The hub is the biggest island, in the centre, with the main downtown and the airport. Other islands have smaller centres. A 5 to 6 km island has 1 safehouse and 4 to 6 banking spots; the hub has 2 safehouses."],
 [112,"G","When a co-op game drops to one player, co-op rules stay, including the revive window."],
 [113,"G","The team can end the day early when everyone taps “End day”."],
-[114,"G","Banking spot density is a lobby setting. Default: 4 to 6 per 5 to 6 km island, 8 to 12 on the hub."]
+[114,"G","Banking spot density is a lobby setting. Default: 4 to 6 per 5 to 6 km island, 8 to 12 on the hub."],
+[115,"G","How the quota grows is a lobby setting: the same step every day (default, 10, 20 or 30% of the day-1 quota by difficulty) or stacking on the day before. Each extra player adds a flat 25%. Refines rows 33, 52 and 53."],
+[116,"G","“Chased” means heat 2 or more. Below that, normal banking spots take your cash. Refines row 31."],
+[117,"G","Banking again and again at a safehouse during a chase is allowed for now. Watch it in the playtest."],
+[118,"G","Police cars pay little, both wrecked and sold. Chop shops take them at a low price. Repeating the same car type pays less each time, and that drop carries over to the next days. Replaces the police-car part of row 109."],
+[119,"G","Picking up cash that dropped when a teammate downed someone gives +1 heat, the same as a handover. Refines rows 93 and 108."],
+[120,"G","Carried cash is one bag. You hand over or drop the whole bag or nothing. Refines rows 32 and 97."],
+[121,"G","Transit may be used to escape heat 1 and 2. Accepted as is. Refines the “transit freezes heat” part of row 84."],
+[122,"G","Police remember your car for 3 more minutes after you lose them, or until a respray. Refines row 22."],
+[123,"G","Boredom and combo count per player. District fatigue counts for the whole team. Refines row 80."],
+[124,"G","The shop sells upgrades that raise income, for example +10% per level on car prices, tills or job pay. Refines row 71."],
+[125,"G","Daily twists come later, not in v1."],
+[126,"G","Rough pay ranges to start from: store hold-up $250 to $750, hit-list job $500 to $1,000, stolen car $1,500 to $3,000."],
+[127,"G","One crew job a day that needs 2 or more players and pays well. The revive window is about 45 s. Refines row 23."],
+[128,"G","“End day” shows only once the quota is banked. Disconnected players don’t count for the vote. Refines row 113."],
+[129,"G","Hit-list jobs are spread over the whole island, not kept near today’s safehouse. Replaces that part of row 110."],
+[130,"G","A bought car can always be repaired the next day, wrecked or sunk. The fee is fixed per car. Only stolen cars are lost in the water. Refines rows 90 and 104."],
+[131,"G","The cash bag upgrade raises the amount above which others see your cash, for example $5,000, $15,000 and $40,000. Refines rows 71 and 84."],
+[132,"G","If the owner’s page reloads mid-day, the day starts again. No mid-day save."],
+[133,"G","One hit-list job type is a delivery by boat. Refines row 62."],
+[134,"G","The hub gets at most one hilly side. It is never mostly hills or countryside. Refines row 88."],
+[135,"G","24 small rules accepted. Police: (1) more wanted players means more police, up to a team maximum; (2) only players with heat can be arrested; (3) an arrest is a drive to the station, and teammates can wreck that car to free you; (4) you come back at the nearest hospital, or at the station after an arrest. Money: (5) in a bank together, everyone below heat 2 banks, and from a hotter car you get out first; (6) the pay bonus uses your own heat; (7) 3 to 5 wanted car models a day, each paid once a day per team; (8) a hold-up takes a few seconds, a teammate at the door speeds it up, witnesses call it in; (9) a destroyed job target is replaced; (10) the day-end screen credits whoever earned the cash; (11) a respray is paid from carried cash, repairs from the team wallet. Gear: (12) health, armour, cash bag and revive speed belong to the player, nitro and tyres to the car; (13) today’s guns and ammo stay when downed; (14) shop buys can be undone until everyone is Ready. City: (15) smashed things return the next day, traffic and people during the day; (16) trams don’t brake for cars and can’t be stolen; (17) bikes fit between cars, and you fly off in a crash; (18) 25 to 50 jumps per island, 50 to 100 on the hub; (19) every island has a safehouse with a water door. Team: (20) a passenger can take the wheel when the driver drops; (21) the day clock starts after the safehouse vote, and no votes means yesterday’s safehouse; (22) solo or co-op rules are set each morning; (23) a friend joining on a later day gets a free pistol; (24) settings start on Normal, and banking density is locked for the run."],
+[136,"G","Islands draw their main roads from a deck of 5 skeletons: loop and spokes, shore ring, coastal trunk with spurs, cross, twin riverside roads. No repeats on one map. A deck of about 20 district themes adds variety."],
+[137,"G","Big blocks between main roads, with smaller roads inside them, and narrow walking alleys between some buildings."],
+[138,"G","Island sizes: the hub is 5 to 7 km and always the biggest, the other islands are 3.5 to 5 km. Every island must have enough to do to be worth the trip. Replaces the sizes in rows 45 and 87."],
+[139,"G","Compact HUD: carried and banked cash in one element; health and armour in one bar, with blue armour over red health, armour draining first; the day clock is shaped like a phone and opens the phone menu when tapped. Refines rows 72 to 74."],
+[140,"G","One action button on phones: press it for the main action, or press and swipe up, down, left or right for up to four more. Refines rows 13 and 105."],
+[141,"G","The attack button (shoot or hit) is always on screen, in the same spot, separate from the action button. Refines rows 105 and 140."],
+[142,"G","Two touch buttons. A large main button changes with the situation: attack on foot, gas while driving, pick up beside a money bag, help beside a downed teammate, and so on. A smaller wheel button above or beside it holds actions used less often: press and swipe a way. Swipe up opens a bigger weapon wheel, and you swipe on to the weapon in one movement. Replaces rows 140 and 141."],
+[143,"G","13 more small rules accepted: (1) taking a bag gives +1 heat only if the giver is at heat 2 or more; (2) police seeing a remembered car gives heat 1; (3) selling or wrecking the same car type again pays the team less, and recovers a little every night; (4) chop shops also take cars that are not wanted today, at a low price; (5) bought bikes and boats can be repaired like cars; (6) wrecking pays less than the current table, so two wrecked cars never beat one stolen car; (7) the crew job pays everyone who helped the same share; (8) income upgrades count for the whole team; (9) islands other than the hub keep 4 to 6 banking spots at their new size; (10) a new game defaults to 1 island; (11) wanted cars and jobs can be on other islands, with at least one wanted car per island a day; (12) alleys fit walkers and bikes, not cars; (13) the game saves at day end and again when everyone is Ready."],
+[144,"G","The compact HUD is accepted as drawn: one cash display, blue armour over red health in one bar, a phone-shaped clock, siren lights for heat."],
+[145,"G","Driving on a phone: the left stick sets the direction, and the further you push it, the faster you go. There is no Gas button. Replaces “gas while driving” in row 142. The wheel is accepted as drawn (weapons, exit, horn). What the main button does in a car (the handbrake is an idea) is decided after the shooting research."],
+[146,"G","Shooting works the same on foot and in a car, for the driver too. How it works is decided after research into mobile shooting controls. Refines row 67."]
 ];
-window.DECISION_TOPICS = {
-  "Basics and scope": [1,2,3,4,5,10,16,17,26,27,84,85,96,102],
-  "Earning and cash": [6,14,18,20,30,31,32,41,50,51,61,62,63,80,81,97,110],
-  "Quota and run": [15,33,40,53,82,101,113],
-  "Police and heat": [22,42,49,57,58,59,60,92,98,100],
-  "Co-op and lobby": [19,23,34,43,48,52,55,56,93,99,106,107,108,112],
-  "Gear and shop": [7,24,25,54,64,65,66,67,68,69,70,71,83,103,104,109],
-  "Map and world": [8,9,28,36,37,38,44,45,46,47,86,87,88,89,90,91,111,114],
-  "Look, screens, controls": [11,12,13,21,29,35,39,72,73,74,75,76,77,78,79,94,95,105]
-};

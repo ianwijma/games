@@ -13,7 +13,7 @@
 <body data-page="research">
 <main>
   <h1>Research</h1>
-  <p class="lede">The map rules come from a study of the main GTA maps, real-world urbanism and procedural generation. We copy patterns only: no places, shapes or names. <span data-d="47"></span></p>
+  <p class="lede">Two studies back the design. The map rules come from a study of the main GTA maps, real-world urbanism and procedural generation. The phone controls come from a study of mobile shooting. We copy patterns only: no places, shapes or names. <span data-d="47"></span></p>
 
   <h2>How sure is each number?</h2>
   <div class="cards">
@@ -22,24 +22,34 @@
     <div class="card"><span class="b b-later">Proposed</span><h3>Our own starting range</h3><p>A design guess, taken from the study. Tuned by playing the generator.</p></div>
     <div class="card o"><span class="b b-dec">Decided</span><h3>Owner decision</h3><p>Confirmed. Has a number in the <a href="decisions.html">decision log</a>.</p></div>
   </div>
-  <p class="small muted">The raw reports tag each fact: V or M (verified or measured), I, G or E (inferred, guessed or estimated). Drawn road widths on game maps are stylised and run wide.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Study</th><th>Tags in the raw reports</th></tr></thead>
+    <tbody>
+      <tr><td>Map study</td><td>V or M: verified or measured. I, G or E: inferred, guessed or estimated.</td></tr>
+      <tr><td>Mobile shooting study</td><td>V: opened and read. S: search summary only. I: my own inference.</td></tr>
+    </tbody>
+  </table></div>
+  <p class="small muted">Drawn road widths on game maps are stylised and run wide. GTA IV's measured blocks carry about 15% error. Vice City's measured values are weak, because its sketch does not match other sources. For GTA VI the reports and fan maps disagree even more.</p>
 
   <h2>What is measured, and what is ours</h2>
   <div class="table-wrap"><table>
     <thead><tr><th>Thing</th><th>Measured in the classics</th><th>Our value</th><th>Status</th></tr></thead>
     <tbody>
-      <tr><td>Island size</td><td>1.5 to 2.5 km (M)</td><td>Hub ~7.5 km, others 5 to 6 km</td><td><span class="b b-dec">Decided</span> (45, 87)</td></tr>
-      <tr><td>Strait</td><td>400 to 900 m (M)</td><td>1 to 2 km</td><td><span class="b b-prop">Proposed</span></td></tr>
-      <tr><td>Big bridge</td><td>400 to 760 m (M)</td><td>1.2 to 2.2 km</td><td><span class="b b-prop">Proposed</span></td></tr>
-      <tr><td>Downtown block</td><td>80 to 220 m (M)</td><td>150 to 250 m</td><td><span class="b b-prop">Proposed</span></td></tr>
-      <tr><td>Street widths</td><td>8 to 13 m street, 13 to 18 avenue, 26 to 32 boulevard, 20 to 25 highway</td><td>Same, car-sized</td><td><span class="b b-prop">Proposed</span></td></tr>
-      <tr><td>Jumps per map</td><td>20 to 70 (counts from fans)</td><td>15 to 30 per island, 70% in the city</td><td><span class="b b-prop">Proposed</span> (count)</td></tr>
-      <tr><td>Building scale</td><td>n/a</td><td>3x the R2 lot size</td><td><span class="b b-dec">Decided</span> (35)</td></tr>
-      <tr><td>Hilliness weights</td><td>n/a</td><td>None 15%, one hill 35%, wedge 30%, hilly 12%, rural 8%</td><td><span class="b b-prop">Proposed</span> (rule is decided: 88)</td></tr>
+      <tr><td>Island size</td><td>1.5 to 2.5 km (M)</td><td>Hub 5 to 7 km, others 3.5 to 5 km</td><td><span class="b b-dec">Decided</span> (138)</td></tr>
+      <tr><td>Strait</td><td>400 to 900 m (M)</td><td>0.8 to 1.5 km</td><td><span class="b b-prop">Proposed</span></td></tr>
+      <tr><td>Big bridge</td><td>400 to 760 m (M)</td><td>1 to 1.7 km</td><td><span class="b b-prop">Proposed</span></td></tr>
+      <tr><td>Downtown block</td><td>80 to 155 m (M), up to 220 m (E)</td><td>Building block 106 to 115 x 130 to 180 m</td><td><span class="b b-prop">Proposed</span></td></tr>
+      <tr><td>Street widths</td><td>8 to 13 m street, 13 to 18 avenue, 26 to 32 boulevard, 20 to 25 highway (drawn)</td><td>Same, car-sized, kerb to kerb</td><td><span class="b b-prop">Proposed</span></td></tr>
+      <tr><td>Jumps per map</td><td>20 to 70 (counts from fans)</td><td>25 to 50 per island, 50 to 100 on the hub</td><td><span class="b b-dec">Decided</span> (135)</td></tr>
+      <tr><td>Building scale</td><td>n/a</td><td>3x the R2 lot size (our own picture, not GTA)</td><td><span class="b b-dec">Decided</span> (35)</td></tr>
+      <tr><td>Highway layout</td><td>One or two patterns per landmass</td><td>One of 5 skeletons per island</td><td><span class="b b-dec">Decided</span> (136)</td></tr>
+      <tr><td>Hilliness weights</td><td>n/a</td><td>None 15%, one hill 35%, wedge 30%, hilly 12%, rural 8% (hub: 20, 45, 35)</td><td><span class="b b-prop">Proposed</span> (rule is decided: 88, 134)</td></tr>
+      <tr><td>Bank distance</td><td>n/a</td><td>90% of city streets within 1.4 km at default density, in a straight line</td><td><span class="b b-prop">Proposed</span></td></tr>
       <tr><td>Prices and timings</td><td>n/a</td><td>Bands set. Exact values at playtest</td><td><span class="b b-later">Waits</span> (96)</td></tr>
+      <tr><td>Generator speed</td><td>no source</td><td>About 2 s per island, under 10 s for 4</td><td><span class="b b-prop">Guess</span>: the prototype measures it first</td></tr>
     </tbody>
   </table></div>
-  <div class="callout"><p><b>Scale lesson.</b> A classic city island is 1.5 to 2.5 km across. Our buildings are 3x bigger, so a 5 km island holds about as many blocks across as one of those. Decision 45's 5 to 7.5 km is right because of the 3x scale.</p></div>
+  <div class="callout"><p><b>Scale lesson.</b> A classic city island is 1.5 to 2.5 km across with straits of 400 to 900 m. That is 10 to 17 residential blocks across. Our "3x" compares with our own mockup, not with GTA. The owner made our islands smaller than the first draft (decision 138). Four islands are still about 40 to 95 km<sup>2</sup> of land, against about 48 km<sup>2</sup> for GTA V. That is a lot to fill, so every island needs its own reason to visit.</p></div>
 
   <h2>The maps at a glance</h2>
   <p class="muted small">Land area in km<sup>2</sup>, with the playable core in brackets where the study gives one. E means estimated.</p>
@@ -49,7 +59,7 @@
       <tr><td>GTA 1 (97)</td><td>3 cities, ~1 each</td><td>River city: 3 landmasses and islets</td><td>3 short, 100 to 150 m. Tunnel system</td><td>unknown</td></tr>
       <tr><td>GTA 2 (99)</td><td>3 districts, ~1 each</td><td>Districts, water at the edge</td><td>none</td><td>unknown</td></tr>
       <tr><td>GTA III (01)</td><td>8.1 (4.4)</td><td>3 in a row</td><td>2 big (610, 750 m) and a 4-portal tunnel</td><td>20</td></tr>
-      <tr><td>Vice City (02)</td><td>9.1 (5.6)</td><td>2 big and 6 islets</td><td>4 bay crossings, 190 to 410 m</td><td>36</td></tr>
+      <tr><td>Vice City (02)</td><td>9.1 (5.6)</td><td>2 big and 6 islets</td><td>4 bay crossings; 3 measured, 190 to 410 m</td><td>36</td></tr>
       <tr><td>San Andreas (04)</td><td>38 (31.5)</td><td>1 state, bays, 3 lakes</td><td>~6, 150 to 600 m (E)</td><td>70</td></tr>
       <tr><td>GTA IV (08)</td><td>16 (7 to 8.4)</td><td>4 big and 3 tiny islands</td><td>7 bridges and 1 tunnel, 400 to 760 m</td><td>50</td></tr>
       <tr><td>GTA V (13)</td><td>76 (48)</td><td>1 island</td><td>~1 big, 650 m. Tunnels in passes</td><td>50</td></tr>
@@ -99,8 +109,20 @@
       </tbody>
     </table></div></div></details>
 
+  <h2>Phone controls: what the shooting study says</h2>
+  <p>Report 20 backs rows 142, 145 and 146. It teaches the basics of aiming on a phone and advises on Crime or Die. Controls only. Each claim is tagged verified, search summary or inference. It is advice, not a decision. <span data-d="142,145,146"></span></p>
+  <div class="cards">
+    <div class="card"><h3>The game picks the target</h3><p>Nearly every phone shooter hides the hard part of aiming. The player moves and decides when to fire.</p></div>
+    <div class="card o"><h3>Wrong target is the complaint</h3><p>GTA port reviews complain the lock picks the wrong person in a crowd, not that auto-aim exists.</p></div>
+    <div class="card t"><h3>Tap and drag</h3><p>The best-liked pattern gives both: tap and the game aims, drag and you aim.</p></div>
+    <div class="card"><h3>Thumbs hide the screen</h3><p>Keep aim drags short and buttons low.</p></div>
+    <div class="card o"><h3>One changing button is normal</h3><p>The risk is the change happening at the wrong moment.</p></div>
+    <div class="card t"><h3>Drivers who shoot need a third input</h3><p>Handbrake and nitro are the new problem. This is open question 128.</p></div>
+  </div>
+  <p class="small muted">The report ends with four control schemes, a recommendation, a prototype test plan and open questions for the owner. It says what it could not open: some sites returned errors, and it found no developer talk to read in full.</p>
+
   <h2>The research files</h2>
-  <details class="fold"><summary><span class="sumtxt">19 report files in <code>research/</code></span></summary>
+  <details class="fold"><summary><span class="sumtxt">20 report files in <code>research/</code></span></summary>
     <div class="body"><div class="table-wrap"><table>
       <thead><tr><th>File</th><th>Covers</th></tr></thead>
       <tbody>
@@ -117,15 +139,16 @@
         <tr><td>15</td><td>Procedural generation: coastline, harbour, hills, erosion, rivers, seeding, scoring</td></tr>
         <tr><td>16</td><td>Procedural generation: road networks, hierarchy, scoring</td></tr>
         <tr><td>17</td><td>Procedural generation: districts, lots, buildings, parks, landmarks, scoring</td></tr>
+        <tr><td>20</td><td>Aiming and shooting on phones (controls)</td></tr>
       </tbody>
     </table></div>
-    <p class="small muted">The study cites fan wikis and map sites, plus papers on procedural city generation (Parish and Muller 2001, Chen 2008, Lechner 2004, Galin 2010, Vanegas 2012, Boeing 2019) and the Red Blob Games map generators. The raw reports are in the repo, not on this site.</p></div></details>
+    <p class="small muted">The map study cites fan wikis and map sites, plus papers on procedural city generation (Parish and Muller 2001, Chen 2008, Lechner 2004, Galin 2010, Vanegas 2012, Boeing 2019) and the Red Blob Games map generators. The raw reports are in the repo, not on this site. The files are numbered 01 to 17 and 20, so 18 and 19 are missing, and the repo's research index does not list 20 yet.</p></div></details>
 
   <h2>What the research says about next steps</h2>
   <div class="kv">
-    <div><dt>Next</dt><dd>A map generator prototype with a simple explorer, started only when the owner says so. <span data-d="85"></span></dd></div>
-    <div><dt>Quality</dt><dd>An automatic checklist scores every generated map. A failed seed moves to the next variant. See the <a href="map.html">Map page</a>.</dd></div>
-    <div><dt>Open owner questions</dt><dd>None right now.</dd></div>
+    <div><dt>Map</dt><dd>A map generator prototype with a simple explorer, started only when the owner says so. <span data-d="85"></span></dd></div>
+    <div><dt>Quality</dt><dd>An automatic checklist scores every generated map. A failed island is redone with the next seed variant. See the <a href="map.html">Map page</a>.</dd></div>
+    <div><dt>Controls</dt><dd>The owner asked for deep research first. Questions 127 (aiming and shooting) and 128 (the main button in a car) wait for it. See <a href="coop.html#open">open points</a>.</dd></div>
   </div>
 </main>
 </body>

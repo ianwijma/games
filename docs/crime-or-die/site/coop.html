@@ -13,31 +13,34 @@
 <body data-page="coop">
 <main>
   <h1>Co-op rules</h1>
-  <p class="lede">Solo or 1 to 8 players. It follows the Mine or Die 2A rules: the owner runs the city and keeps the save. <span data-d="17,84"></span></p>
+  <p class="lede">Solo or 1 to 8 players. It follows the Mine or Die 2A rules, with one difference: no mid-day save. The owner runs the city and keeps the save. <span data-d="17,84,132"></span></p>
 
   <h2>Who does what</h2>
   <div class="cards">
-    <div class="card"><h3>The owner</h3><ul class="tidy"><li>Sets lobby options.</li><li>Lets late joiners in.</li><li>Breaks vote ties.</li><li>Can force the night to end after 60 s.</li><li>Can switch friendly fire.</li></ul><span data-d="48,52,55,84,106"></span></div>
-    <div class="card o"><h3>The team</h3><ul class="tidy"><li>Shares one wallet.</li><li>Shares one quota.</li><li>Votes on the morning safehouse.</li><li>Can end the day early.</li></ul><span data-d="25,55,113"></span></div>
-    <div class="card t"><h3>Each player</h3><ul class="tidy"><li>Own gear and vehicles.</li><li>Own heat.</li><li>Own 3 hit-list jobs.</li><li>Own steering setting.</li></ul><span data-d="21,25,49,50"></span></div>
+    <div class="card"><h3>The owner</h3><ul class="tidy"><li>Sets lobby options.</li><li>Lets late joiners in.</li><li>Breaks vote ties.</li><li>Can force the night to end after 60 s.</li><li>Can switch friendly fire.</li><li>Sets the owner wait.</li></ul><span data-d="48,52,55,84,106"></span></div>
+    <div class="card o"><h3>The team</h3><ul class="tidy"><li>Shares one wallet.</li><li>Shares one quota.</li><li>Votes on the morning safehouse.</li><li>Can end the day early, once the quota is banked.</li></ul><span data-d="25,55,113,128"></span></div>
+    <div class="card t"><h3>Each player</h3><ul class="tidy"><li>Own gear and vehicles.</li><li>Own heat.</li><li>Own 3 hit-list jobs.</li><li>Own steering setting.</li><li>Own boredom and combo.</li></ul><span data-d="21,25,49,50,123"></span></div>
   </div>
 
   <h2>Joining, leaving, dropping</h2>
   <div class="kv">
     <div><dt>Joining</dt><dd>Anyone with the code, also mid-day. Always after the owner's let-in. There is no approval setting. <span data-d="84,106"></span></dd></div>
-    <div><dt>A mid-day joiner</dt><dd>Appears at today's safehouse with $0 carried and their own gear. <span data-d="56"></span></dd></div>
-    <div><dt>Leaving on purpose</dt><dd>You lose the cash you carry. Gear stays with the character. <span data-d="84"></span></dd></div>
-    <div><dt>Connection drops</dt><dd>You stay in place, idle, until you reconnect. You keep your cash. <span data-d="107"></span></dd></div>
-    <div><dt>Owner drops</dt><dd>The game pauses with the same countdown as Mine or Die. <span data-d="84"></span></dd></div>
-    <div><dt>Down to one player</dt><dd>Co-op rules stay, including the revive window. <span data-d="112"></span></dd></div>
+    <div><dt>A mid-day joiner</dt><dd>Appears at today's safehouse with $0 carried and their own gear. On a later day, a new friend gets a free pistol. <span data-d="56,135"></span></dd></div>
+    <div><dt>Leaving on purpose</dt><dd>You lose the cash you carry. Gear stays with the character (proposed). <span data-d="84"></span></dd></div>
+    <div><dt>Connection drops</dt><dd>You stay in place, idle, until you reconnect. You keep your cash. A passenger can take the wheel if you were driving. <span data-d="107,135"></span></dd></div>
+    <div><dt>Owner drops or goes to the background</dt><dd>The game pauses for everyone, with the owner-wait countdown. <span data-d="84"></span></dd></div>
+    <div><dt>Owner's page reloads</dt><dd>The day starts again. No mid-day save. <span data-d="19,132"></span></dd></div>
+    <div><dt>Owner leaves</dt><dd>The whole lobby disconnects. Continuing replays that day. <span data-d="84,102"></span></dd></div>
+    <div><dt>Down to one player</dt><dd>Co-op rules stay for that day, including the revive window. Solo or co-op rules are set again each morning. <span data-d="112,135"></span></dd></div>
   </div>
 
   <h2>Helping each other</h2>
   <div class="kv">
-    <div><dt>Hand over cash</dt><dd>Stand close, tap Hand over, you give all you carry. A runner can bank for the crew. Allowed while chased, but the receiver gets +1 heat. <span data-d="32,84,97"></span></dd></div>
-    <div><dt>Revive</dt><dd>Hold Help next to a downed player for 3 s. <span data-d="23"></span></dd></div>
-    <div><dt>Free</dt><dd>Wreck the patrol car that holds an arrested player. <span data-d="23"></span></dd></div>
-    <div><dt>Hold-ups</dt><dd>A teammate at the store door fills the hold-up bar faster. <span data-d="63"></span></dd></div>
+    <div><dt>Hand over cash</dt><dd>Stand close, tap Hand over. You give the whole bag or nothing. A runner can bank for the crew. Allowed while chased. The receiver gets +1 heat only if the giver is at heat 2 or more. <span data-d="32,84,97,120,143"></span></dd></div>
+    <div><dt>Revive</dt><dd>Hold Help next to a downed player for 3 s (time proposed). The window is about 45 s. <span data-d="23,127"></span></dd></div>
+    <div><dt>Free</dt><dd>Wreck the police car that holds an arrested player. <span data-d="23,135"></span></dd></div>
+    <div><dt>Hold-ups</dt><dd>A teammate at the store door speeds it up. <span data-d="135"></span></dd></div>
+    <div><dt>Crew job</dt><dd>One a day. Needs 2 or more players. Everyone who helped gets the same share. <span data-d="127,143"></span></dd></div>
     <div><dt>Cars</dt><dd>Up to 4 per car. Passengers shoot from the windows. <span data-d="67"></span></dd></div>
     <div><dt>Shop</dt><dd>Anyone can spend the team wallet on gear for anyone. <span data-d="69"></span></dd></div>
   </div>
@@ -46,53 +49,71 @@
   <div class="kv">
     <div><dt>Default</dt><dd>On. A lobby setting the owner can change on the fly. <span data-d="48"></span></dd></div>
     <div><dt>Same vehicle</dt><dd>It never hits teammates inside the same vehicle. <span data-d="99"></span></dd></div>
-    <div><dt>If a teammate downs you</dt><dd>Your carried cash drops at once as a pickup anyone can grab. <span data-d="93,108"></span></dd></div>
+    <div><dt>If a teammate downs you</dt><dd>Your carried cash drops at once as a pickup anyone can grab. Whoever grabs it gets +1 heat if you were at heat 2 or more. <span data-d="93,108,119,143"></span></dd></div>
     <div><dt>Later</dt><dd>A real versus mode. <span class="b b-prop">Proposed</span></dd></div>
   </div>
 
   <h2 id="quota">Quota and run</h2>
   <div class="kv">
     <div><dt>Quota</dt><dd>A daily cash quota. Miss it and the run ends. <span data-d="15"></span></dd></div>
-    <div><dt>Day 1</dt><dd>$5,000 banked, solo. +25% per extra player. <span data-d="82"></span></dd></div>
-    <div><dt>Growth</dt><dd>10, 20 or 30% a day, set by difficulty. <span data-d="53"></span></dd></div>
+    <div><dt>Day 1</dt><dd>$5,000 banked, solo. Each extra player adds a flat 25%. <span data-d="82,115"></span></dd></div>
+    <div><dt>Growth</dt><dd>A lobby setting. Default: the same step every day, 10, 20 or 30% of the day-1 quota by difficulty. Option: stacking on the day before. <span data-d="53,115"></span></dd></div>
     <div><dt>Players counted</dt><dd>Fixed at day start. Joiners and leavers mid-day do not change it. <span data-d="101"></span></dd></div>
     <div><dt>Islands</dt><dd>More islands do not raise the quota. <span data-d="40"></span></dd></div>
     <div><dt>Only banked cash</dt><dd>Cash banked today at a banking spot or safehouse. Spending in the shop never lowers it. <span data-d="18,31,84"></span></dd></div>
+    <div><dt>Score</dt><dd>Days survived, then total banked. <span data-d="84"></span></dd></div>
     <div><dt>Meta</dt><dd>No progression between runs in v1. <span data-d="27"></span></dd></div>
   </div>
 
   <h2>Quota calculator</h2>
   <div class="widget">
-    <p class="small muted">A guide, not game code. The design says "+25% per extra player" and "grows 10, 20 or 30% a day" but not how they combine. This assumes players add up (+25% each) and daily growth compounds.</p>
+    <p class="small muted">Same step: day 1 total x (1 + growth x (day - 1)). Stacking: day 1 total x (1 + growth) to the power (day - 1). Day 1 total = $5,000 x (1 + 0.25 x extra players). The design table gives the solo and the same-step numbers. Stacking with several players is my reading, not written down.</p>
     <label for="pl">Players: <span id="plv">1</span></label>
     <input id="pl" type="range" min="1" max="8" step="1" value="1">
     <label for="df">Difficulty (growth a day)</label>
     <select id="df"><option value="10">Easy: 10%</option><option value="20" selected>Normal: 20%</option><option value="30">Hard: 30%</option></select>
+    <label for="gm">Growth setting</label>
+    <select id="gm"><option value="step" selected>Same step every day (default)</option><option value="stack">Stacking on the day before</option></select>
     <label for="dy">Day: <span id="dyv">1</span></label>
     <input id="dy" type="range" min="1" max="15" step="1" value="1">
     <div class="result" aria-live="polite"><p class="small muted" style="margin:0">The team must bank</p><p class="big" id="q" style="margin:0">$5,000</p><p class="small muted" style="margin:0" id="perp"></p></div>
   </div>
-  <div class="callout o"><p><b>Gap in the docs.</b> It is not written down whether the daily growth compounds or adds. It is also not written down whether the player bonus adds or compounds. Ask the owner before building.</p></div>
 
   <h2>Saving</h2>
   <div class="kv">
-    <div><dt>When</dt><dd>Only at night. Quitting mid-day replays that day. <span data-d="19,102"></span></dd></div>
-    <div><dt>What</dt><dd>Seed, day, quota, wallet, each player's gear and vehicles. Not the city. <span data-d="19"></span></dd></div>
+    <div><dt>When</dt><dd>Only at night: at day end, and again when everyone is Ready. Quitting mid-day replays that day. <span data-d="19,102,143"></span></dd></div>
+    <div><dt>What</dt><dd>Seed and locked settings, day, wallet, total banked, player highlights, each player's gear and vehicles, and the lasting pay drop per car type. Not damage to the city. <span data-d="19,52,76,84,118"></span></dd></div>
     <div><dt>After game over</dt><dd>The save is marked ended. <span data-d="95"></span></dd></div>
   </div>
+
+  <h2 id="open">Open points</h2>
+  <p>No rule yet, or two rules that clash. The advice is <span class="b b-prop">Proposed</span>, not decided. Also see the <a href="screens.html#controls">controls</a> on the Screens page.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Topic</th><th>What is missing</th><th>Advice</th></tr></thead>
+    <tbody>
+      <tr><td><b>Shooting on a phone</b></td><td>Aiming and shooting, on foot and in a car, for the driver too (rows 142, 146). Question 127.</td><td>Decided after the mobile shooting research</td></tr>
+      <tr><td><b>Main button in a car</b></td><td>No Gas button: the stick sets speed (row 145). What the main button does, and where handbrake and nitro go. Question 128.</td><td>Decided after the same research</td></tr>
+      <tr><td><b>Swipes, sprint, nitro, brake</b></td><td>Which swipe does what. The README calls this question 126, but the question list has only 127 and 128</td><td>Sprint: stick to its edge. Nitro: double-tap</td></tr>
+      <tr><td><b>Main button order</b></td><td>Which action wins when two fit, such as attack and help</td><td>Help first</td></tr>
+      <tr><td><b>Wrecks in a combo</b></td><td>At x3 combo and heat 5, two traffic cars can pay more than a stolen car</td><td>Car wrecks don't get the combo bonus</td></tr>
+      <tr><td><b>Crew job</b></td><td>What you do in it, and how much it pays</td><td>Decide before the first playtest</td></tr>
+      <tr><td><b>Quota growth setting</b></td><td>Is it locked for the run?</td><td>Yes, like difficulty</td></tr>
+    </tbody>
+  </table></div>
 </main>
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); };
+  function fmt(n) { return "$" + Math.round(n).toLocaleString("en-US"); }
   function go() {
-    var p = +$("pl").value, g = +$("df").value / 100, d = +$("dy").value;
+    var p = +$("pl").value, g = +$("df").value / 100, d = +$("dy").value, stack = $("gm").value === "stack";
     $("plv").textContent = p; $("dyv").textContent = d;
     var day1 = 5000 * (1 + 0.25 * (p - 1));
-    var q = day1 * Math.pow(1 + g, d - 1);
-    $("q").textContent = "$" + Math.round(q).toLocaleString("en-US");
-    $("perp").textContent = "About $" + Math.round(q / p).toLocaleString("en-US") + " per player. Day 1 is $" + Math.round(day1).toLocaleString("en-US") + ".";
+    var q = stack ? day1 * Math.pow(1 + g, d - 1) : day1 * (1 + g * (d - 1));
+    $("q").textContent = fmt(q);
+    $("perp").textContent = "About " + fmt(q / p) + " per player. Day 1 is " + fmt(day1) + ".";
   }
-  ["pl", "df", "dy"].forEach(function (id) { $(id).addEventListener("input", go); });
+  ["pl", "df", "gm", "dy"].forEach(function (id) { $(id).addEventListener("input", go); });
   go();
 })();
 </script>

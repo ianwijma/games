@@ -13,72 +13,88 @@
 <body data-page="earning">
 <main>
   <h1>Earning</h1>
-  <p class="lede">Four ways to earn in v1. Damage is fast and low pay. Theft is slower and pays more. All cash is carried until banked. <span data-d="5,6,20,51"></span></p>
+  <p class="lede">Damage is fast and pays little. Theft, jobs and hold-ups are slower and pay more. All cash is carried until banked. <span data-d="5,6,20,51"></span></p>
 
   <h2>The routes</h2>
+  <p>Car, job and till pay are rough start ranges the owner set. Theft is slower than damage but must pay more, search and drive included. <span data-d="6,126"></span></p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Route</th><th>Pay</th><th>How it works</th></tr></thead>
+    <tbody>
+      <tr><td><b>Damage</b></td><td>See below</td><td>Fast, low pay per act, heat builds.</td></tr>
+      <tr><td><b>Car theft</b></td><td>$1,500 to $3,000</td><td>Deliver to the chop shop (one per island). Pay = list price x car health %. Under 40% health: refused.</td></tr>
+      <tr><td><b>Hit list</b></td><td>$500 to $1,000</td><td>Your own 3 jobs a day.</td></tr>
+      <tr><td><b>Crew job</b></td><td>Pays well (amount open)</td><td>One a day. Needs 2 or more players. Everyone who helped gets the same share.</td></tr>
+      <tr><td><b>Store hold-up</b></td><td>$250 to $750</td><td>Needs a drawn gun. The till pays by district, then the store closes for the day.</td></tr>
+      <tr><td><b>Jump bonus</b></td><td>$20 per 0.5 s</td><td>Ramp airtime inside the combo.</td></tr>
+    </tbody>
+  </table></div>
+  <p class="small muted">Decisions 20, 50, 61, 63, 126, 127, 143. Pay for the crew job is not set yet: "decide before the first playtest" is the proposed advice.</p>
+
   <div class="cards">
-    <div class="card o"><h3>1. Damage</h3><span class="b b-dec">v1</span><p>Hit props, cars, shops and people. Fast. Low pay per hit. Heat builds.</p><span data-d="14,18,20"></span></div>
-    <div class="card"><h3>2. Car theft</h3><span class="b b-dec">v1</span><p>A wanted board lists 3 to 5 models a day. Deliver one to the chop shop (one per island).</p>
-      <ul class="tidy"><li>Pay = list price x car health %.</li><li>Under 40% health: refused.</li><li>Bought cars and police cars: refused.</li></ul><span data-d="6,61,109"></span></div>
-    <div class="card t"><h3>3. Hit list</h3><span class="b b-dec">v1</span><p>Each player gets their own 3 jobs a day. Fixed bounty.</p>
-      <ul class="tidy"><li>Wreck a target.</li><li>Deliver a package in time.</li><li>Escape at heat 4.</li><li>Hold up a named store.</li></ul>
-      <p class="small">Jobs are placed near today's safehouse and only need gear you own.</p><span data-d="50,62,110"></span></div>
-    <div class="card o"><h3>4. Store hold-ups</h3><span class="b b-dec">v1</span><p>Needs a drawn gun. The gun fills a bar. A teammate at the door fills it faster. The till pays by district. Then the store closes for the day. Witnesses call it in.</p><span data-d="63"></span></div>
-    <div class="card"><h3>5. Jump bonus</h3><span class="b b-dec">v1</span><p>Airtime off a ramp pays inside the combo: $20 per 0.5 s, plus one combo step on landing.</p><span data-d="38,41,81"></span></div>
+    <div class="card"><h3>Car theft</h3>
+      <ul class="tidy"><li>3 to 5 wanted models a day. Each pays once a day for the whole team.</li><li>They can be on other islands. Every island has at least one a day.</li><li>Cars that are not wanted sell at a low price. So do police cars.</li><li>Bought cars are refused.</li></ul><span data-d="61,109,118,135,143"></span></div>
+    <div class="card t"><h3>Hit list</h3>
+      <ul class="tidy"><li>Wreck a target.</li><li>Deliver a package in time.</li><li>Escape at heat 4.</li><li>Hold up a named store.</li><li>Deliver by boat.</li></ul>
+      <p class="small">Reserved for their player. Only need gear you own. Spread over the whole island, and can be on other islands. If something else destroys your target, you get a new one. Each job shows a fixed bounty (proposed).</p><span data-d="50,62,110,129,133,135,143"></span></div>
+    <div class="card o"><h3>Store hold-ups</h3>
+      <p>Takes a few seconds. A teammate at the door speeds it up. Witnesses call it in.</p><span data-d="63,135"></span></div>
+    <div class="card"><h3>Jump bonus</h3><p>$20 per 0.5 s of airtime, plus one combo step on landing.</p><span data-d="38,41,81"></span></div>
   </div>
   <details class="fold"><summary><span class="sumtxt">Later routes (not in v1)</span></summary>
     <div class="body"><ul class="tidy">
       <li><b>Stunt routes</b>: paid flips and set jumps. <span class="b b-prop">Proposed</span></li>
       <li><b>Cash van heist</b>: stop a van, crack it while a teammate holds off police.</li>
       <li><b>Fronts</b>: buy a business at night, it pays a daily cut.</li>
-      <li><b>Smuggling</b>: crates from the docks by boat. Boats are v1.</li>
+      <li><b>Smuggling</b>: crates from the docks by boat.</li>
       <li><b>Turf</b>: clear a rival gang zone for a bounty.</li>
+      <li><b>Daily twists</b>: a runaway truck, a street party. <span data-d="125"></span></li>
     </ul></div></details>
-  <p class="muted small">Theft pace <span class="b b-prop">Proposed</span>: a delivered car is worth about 2 minutes of good damage, takes about 3 minutes, and raises no heat unless seen.</p>
 
   <h2>What damage pays</h2>
-  <p><span class="b b-prop">Proposed</span> The per-target values are a starting table. Exact numbers wait for playtest (decision 96). Bars are not to scale.</p>
+  <p><span class="b b-prop">Proposed</span> A starting table. Exact numbers wait for playtest (decision 96). Bars are not to scale. Wrecking pays less than a stolen car, so two wrecked cars never beat one stolen car. <span data-d="143"></span></p>
   <div class="bars">
-    <div class="bar"><div class="lab"><b>Small props: bins, lamps, signs, benches</b><span>$10 to $50</span></div><div class="track"><div class="fill" style="width:10%"></div></div></div>
-    <div class="bar"><div class="lab"><b>A person knocked over</b><span>$50</span></div><div class="track"><div class="fill" style="width:14%"></div></div></div>
-    <div class="bar"><div class="lab"><b>Shop window, bus shelter, hydrant</b><span>$100 to $300</span></div><div class="track"><div class="fill" style="width:30%"></div></div></div>
-    <div class="bar"><div class="lab"><b>Parked car wrecked / blown up</b><span>$300 / $600</span></div><div class="track"><div class="fill" style="width:45%"></div></div></div>
-    <div class="bar"><div class="lab"><b>Moving traffic car blown up</b><span>$800</span></div><div class="track"><div class="fill" style="width:55%"></div></div></div>
-    <div class="bar"><div class="lab"><b>Police car wrecked (and heat)</b><span>$1,500</span></div><div class="track"><div class="fill" style="width:70%"></div></div></div>
-    <div class="bar"><div class="lab"><b>Big set piece: fuel station, billboard, crane</b><span>$2,000 to $5,000, one per district a day</span></div><div class="track"><div class="fill" style="width:92%"></div></div></div>
+    <div class="bar"><div class="lab"><b>Small props: bins, lamps, signs, benches</b><span>$10 to $30</span></div><div class="track"><div class="fill" style="width:4%"></div></div></div>
+    <div class="bar"><div class="lab"><b>A person knocked over</b><span>$30</span></div><div class="track"><div class="fill" style="width:5%"></div></div></div>
+    <div class="bar"><div class="lab"><b>Shop window, bus shelter, hydrant</b><span>$50 to $150</span></div><div class="track"><div class="fill" style="width:12%"></div></div></div>
+    <div class="bar"><div class="lab"><b>Parked car wrecked / blown up</b><span>$150 / $300</span></div><div class="track"><div class="fill" style="width:22%"></div></div></div>
+    <div class="bar"><div class="lab"><b>Moving traffic car blown up</b><span>$350</span></div><div class="track"><div class="fill" style="width:25%"></div></div></div>
+    <div class="bar"><div class="lab"><b>Police car wrecked (and heat)</b><span>$100: little, on purpose</span></div><div class="track"><div class="fill" style="width:8%"></div></div></div>
+    <div class="bar"><div class="lab"><b>Big set piece: fuel station, billboard, crane</b><span>$1,000 to $2,500, one per district a day</span></div><div class="track"><div class="fill" style="width:80%"></div></div></div>
   </div>
+  <div class="callout o"><p><b>Open point.</b> Two traffic cars pay $700, or $1,400 at heat 5. The cheapest stolen car pays $1,500. But at a x3 combo and heat 5, two traffic cars could pay up to $4,200. Proposed fix: car wrecks don't get the combo bonus. Watch it in the playtest.</p></div>
 
-  <h2>The four multipliers</h2>
-  <p><span class="b b-dec">Decided</span> Start values <span data-d="18,80"></span> Tuned by play.</p>
+  <h2>The multipliers</h2>
+  <p><span class="b b-dec">Decided</span> Start values, tuned by play. Boredom and combo count per player. District fatigue counts for the whole team. <span data-d="18,80,123"></span></p>
   <div class="cards">
-    <div class="card"><h3>Boredom</h3><p class="big">-15%</p><p>Each repeat of the same target type within a minute pays 15% less. Recovers over a minute.</p></div>
-    <div class="card o"><h3>Combo</h3><p class="big">up to x3</p><p>Different hits within 3 seconds chain a multiplier. Variety pays.</p></div>
-    <div class="card t"><h3>Heat bonus</h3><p class="big">x1 to x2</p><p>x1 at heat 0, up to x2 at heat 5. Risk pays.</p></div>
-    <div class="card"><h3>District fatigue</h3><p class="big">-25%</p><p>A district that is wrecked a lot pays 25% less. This pushes you to travel.</p></div>
+    <div class="card"><h3>Boredom</h3><p class="big">-15%</p><p>Each repeat of the same target type within a minute pays 15% less. Recovers over a minute. Per player.</p></div>
+    <div class="card o"><h3>Combo</h3><p class="big">up to x3</p><p>Different hits within 3 seconds chain a multiplier. Variety pays. Per player.</p></div>
+    <div class="card t"><h3>Heat bonus</h3><p class="big">x1 to x2</p><p>x1 at heat 0, up to x2 at heat 5. Uses your own heat, also in a hotter car. <span data-d="135"></span></p></div>
+    <div class="card"><h3>District fatigue</h3><p class="big">-25%</p><p>A district that is wrecked a lot pays 25% less. Team-wide. Pushes you to travel.</p></div>
+    <div class="card o"><h3>Same car type</h3><p class="big">less each time</p><p>Wrecking or selling the same car type again pays the team less. The drop carries over to the next days and recovers a little every night. <span data-d="118,143"></span></p></div>
   </div>
 
   <h2>Try the pay maths</h2>
   <div class="widget" id="calc">
-    <p class="small muted">A rough guide, not game code. Assumes the four multipliers multiply, boredom compounds per repeat, and heat grows evenly from x1 to x2. The design text does not say how they combine.</p>
+    <p class="small muted">A rough guide, not game code. The docs do not say how the multipliers combine. This assumes they multiply, boredom compounds per repeat, and heat grows evenly from x1 to x2. District fatigue is team-wide. The rest is yours.</p>
     <label for="base">Target</label>
     <select id="base">
-      <option value="30">Small prop (about $30)</option>
-      <option value="50">Person knocked over ($50)</option>
-      <option value="200">Shop window, shelter, hydrant (about $200)</option>
-      <option value="300">Parked car wrecked ($300)</option>
-      <option value="600">Parked car blown up ($600)</option>
-      <option value="800">Traffic car blown up ($800)</option>
-      <option value="1500">Police car wrecked ($1,500)</option>
-      <option value="3500">Set piece (about $3,500)</option>
+      <option value="20">Small prop (about $20)</option>
+      <option value="30">Person knocked over ($30)</option>
+      <option value="100">Shop window, shelter, hydrant (about $100)</option>
+      <option value="150">Parked car wrecked ($150)</option>
+      <option value="300">Parked car blown up ($300)</option>
+      <option value="350">Traffic car blown up ($350)</option>
+      <option value="100">Police car wrecked ($100)</option>
+      <option value="1750">Set piece (about $1,750)</option>
     </select>
     <label for="rep">Repeats of this target type in the last minute: <span id="repv">0</span></label>
     <input id="rep" type="range" min="0" max="10" step="1" value="0">
     <label for="combo">Combo multiplier: x<span id="combov">1</span></label>
     <input id="combo" type="range" min="1" max="3" step="0.5" value="1">
-    <label for="heat">Heat level: <span id="heatv">0</span></label>
+    <label for="heat">Your heat level: <span id="heatv">0</span></label>
     <input id="heat" type="range" min="0" max="5" step="1" value="0">
-    <div class="check"><input id="fat" type="checkbox"><label for="fat" style="margin:0">District is worn out (-25%)</label></div>
-    <div class="result" aria-live="polite"><p class="small muted" style="margin:0">This hit pays about</p><p class="big" id="out" style="margin:0">$30</p></div>
+    <div class="check"><input id="fat" type="checkbox"><label for="fat" style="margin:0">District is worn out (-25%, team-wide)</label></div>
+    <div class="result" aria-live="polite"><p class="small muted" style="margin:0">This hit pays about</p><p class="big" id="out" style="margin:0">$20</p></div>
 
     <label for="air" style="margin-top:1.4rem">Jump airtime: <span id="airv">0</span> seconds</label>
     <input id="air" type="range" min="0" max="6" step="0.5" value="0">
@@ -88,9 +104,11 @@
   <h2>Carried cash and the risk</h2>
   <div class="kv">
     <div><dt>Live +$</dt><dd>Every hit shows a floating +$ with its multipliers. <span data-d="18"></span></dd></div>
+    <div><dt>One bag</dt><dd>You hand over or drop the whole bag, or nothing. <span data-d="120"></span></dd></div>
     <div><dt>At risk</dt><dd>Downed or arrested and not saved in time: you lose it all. Unbanked cash at day end is lost. <span data-d="23,30"></span></dd></div>
     <div><dt>Jobs and loot</dt><dd>Delivered cars, hold-up tills and bounties are carried cash too. <span data-d="51"></span></dd></div>
     <div><dt>Cash crates</dt><dd>The odd cash crate lies in the world. Its cash is carried. <span data-d="68"></span></dd></div>
+    <div><dt>Income upgrades</dt><dd>The shop sells upgrades such as +10% per level on car prices, tills or job pay. They count for the whole team. <span data-d="124,143"></span></dd></div>
   </div>
 </main>
 <script>
