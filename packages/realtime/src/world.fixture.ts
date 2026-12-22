@@ -93,6 +93,10 @@ export function createWorldGame(
   /** The cache `predict` was last given, per seat index. */
   const predictCache = new Map<number, TCache | undefined>();
   let cacheCounter = 0;
+  /** Every `playerGone` call, in order. */
+  const gone: string[] = [];
+  /** A test sets `when`: the round is over from then on. */
+  const ending = { when: false };
 
   const game = defineRealtimeGame<
     Head,
@@ -131,8 +135,10 @@ export function createWorldGame(
       }
     },
     action() {},
-    playerGone() {},
-    result: () => null,
+    playerGone(_state, _scratch, player) {
+      gone.push(player);
+    },
+    result: () => (ending.when ? { winner: null, placements: [] } : null),
     snapshot: (state) => ({ t: state.ticks }),
     applyEvent() {},
     predict(_snapshot, seat, _controls, _head, cache) {
@@ -258,6 +264,8 @@ export function createWorldGame(
     installs,
     caches,
     predictCache,
+    gone,
+    ending,
     /** The newest world (the owner's run). */
     world: () => worlds[worlds.length - 1] as TestWorld,
   };

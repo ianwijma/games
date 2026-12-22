@@ -13,8 +13,9 @@ import type { WorldSave } from "@games/realtime";
 import { describe, expect, it } from "vitest";
 import { dayTicks, emptySamples, reportOf, TICKS_PER_MINUTE } from "./day";
 import { game } from "./game";
-import { GENERATOR_VERSION } from "./gen";
+import { GENERATOR_VERSION, generateChunk } from "./gen";
 import { countItem } from "./inventory";
+import { ORE_ITEMS } from "./items";
 import { saves } from "./saves";
 import {
   buildStep2,
@@ -729,19 +730,68 @@ describe("the checked-in saves load in this build (matrix, chain)", () => {
     const s2 = rigOfSave(loadedStep2.state);
     expect(d4.head.seed).toBe(s2.head.seed);
     expect(d4.head.gen).toBe(s2.head.gen);
-    // The same seed makes the same terrain wherever neither world changed it.
+    // Every tile of both loaded worlds, edited chunks and untouched ones, is what a fresh generator
+    // makes from the save's own seed: ground everywhere, ore and trees too where nothing was edited.
     const c = d4.head.settings.side / 2;
+    const fresh = (w: Rig["world"]) => (cx: number, cy: number) =>
+      generateChunk(w.seed, cx, cy, w.settings);
     let compared = 0;
-    for (let y = c - 30; y < c + 30; y += 3) {
-      for (let x = c - 30; x < c + 30; x += 3) {
-        const [ka, kb] = [d4.world.chunks, s2.world.chunks];
-        const key = `${Math.floor(x / 16)},${Math.floor(y / 16)}`;
-        if (ka[key] || kb[key]) continue;
-        expect(tileAt(d4.world, x, y)).toEqual(tileAt(s2.world, x, y));
-        compared += 1;
+    let edited = 0;
+    for (const rig of [d4, s2]) {
+      const make = fresh(rig.world);
+      const first = Math.floor((c - 30) / 16);
+      const last = Math.floor((c + 30) / 16);
+      for (let cy = first; cy <= last; cy++) {
+        for (let cx = first; cx <= last; cx++) {
+          const chunk = make(cx, cy);
+          const touched = rig.world.chunks[`${cx},${cy}`] !== undefined;
+          if (touched) edited += 1;
+          for (let ty = 0; ty < 16; ty++) {
+            for (let tx = 0; tx < 16; tx++) {
+              const i = ty * 16 + tx;
+              const got = tileAt(rig.world, cx * 16 + tx, cy * 16 + ty);
+              expect(got.ground).toBe(chunk.ground[i]);
+              if (touched) continue;
+              const o = chunk.overlay[i] as number;
+              expect(got.tree).toBe(o === 5);
+              expect(got.ore).toBe(
+                o >= 1 && o <= 4 && (chunk.amount[i] as number) > 0 ? ORE_ITEMS[o - 1] : null,
+              );
+              expect(got.left).toBe(o >= 1 && o <= 4 ? (chunk.amount[i] as number) : 0);
+              compared += 1;
+            }
+          }
+        }
       }
     }
-    expect(compared).toBeGreaterThan(100);
+    expect(compared).toBeGreaterThan(5_000);
+    expect(edited).toBeGreaterThan(0);
+    // Golden values from the fixtures: the generator must keep making these worlds (a change of the
+    // terrain needs a GENERATOR_VERSION bump and new goldens, not a quiet edit).
+    const hash = (chunk: ReturnType<typeof generateChunk>): number => {
+      let h = 0x811c9dc5;
+      for (const arr of [chunk.ground, chunk.overlay, chunk.amount]) {
+        for (const v of arr) h = Math.imul(h ^ v, 0x01000193) >>> 0;
+      }
+      return h;
+    };
+    const pit = [Math.floor((c - 1) / 16), Math.floor((c + 1) / 16)];
+    const goldens: Record<string, number> = {};
+    const spots = [[0, 0], ...pit.flatMap((y) => pit.map((x) => [x, y]))] as [number, number][];
+    for (const [cx, cy] of spots) {
+      goldens[`${cx},${cy}`] = hash(generateChunk(d4.world.seed, cx, cy, d4.world.settings));
+    }
+    expect({ seed: d4.world.seed, side: d4.head.settings.side, goldens }).toEqual({
+      seed: 2024,
+      side: 128,
+      goldens: {
+        "0,0": 1475757245,
+        "3,3": 1522608612,
+        "3,4": 1985333381,
+        "4,3": 4041566073,
+        "4,4": 331125069,
+      },
+    });
     // A save of the first release loads again after a round trip through this build.
     const again = createEnvelope(saveGame, {
       worldId: "00000000-0000-4000-8000-000000000016",

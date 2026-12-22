@@ -333,6 +333,8 @@ export function resetArea(cache: AreaCache): void {
   if (cache.asm) needAgain(cache, cache.asm.key);
   cache.asm = null;
   cache.repAsm = null;
+  // Unsent installs name versions of the old stream; a reloaded world numbers versions again.
+  cache.iv = {};
   resetOverviewCache(cache.overview);
   cache.resets += 1;
 }

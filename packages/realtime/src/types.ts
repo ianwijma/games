@@ -62,6 +62,8 @@ export const CAPTURE_TIMEOUT_MS = 1000;
  * long fails through the teardown drain. Counted from when every pending disk capture has answered.
  */
 export const REBIND_TIMEOUT_MS = 2000;
+/** A refused capture rebinds again at most this often per host term; then the run fails. */
+export const MAX_REBIND_REFUSALS = 5;
 /** While the owner's page holds the run back (restore) or a finalization fence, it re-commits this often. */
 export const HOLD_HEARTBEAT_MS = 2000;
 

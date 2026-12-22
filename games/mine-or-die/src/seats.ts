@@ -15,26 +15,49 @@ import { M } from "./messages";
 import type { Event, Face, Head, World } from "./types";
 import { charInvOf } from "./worldstate";
 
-/** Where seat `i` starts: a free tile beside the pit (the pit covers `centre - 1` to `centre + 1`). */
+/** The spots beside the pit: four on its sides, then two rings of eight (20 seats, one each). */
+const SPAWN_SPOTS = 20;
+const RING_NEAR = 4.5;
+const RING_FAR = 7;
+
+/** A spot on a ring around the pit centre, on a tile's middle, facing the pit. */
+function ringSpot(c: number, radius: number, k: number, turn: number) {
+  const angle = (k / 8 + turn) * 2 * Math.PI;
+  const dx = Math.cos(angle) * radius;
+  const dy = Math.sin(angle) * radius;
+  const x = Math.floor(c + 0.5 + dx) + 0.5;
+  const y = Math.floor(c + 0.5 + dy) + 0.5;
+  // Facing the pit: 0 east, 1 south, 2 west, 3 north.
+  const face: Face = Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 2 : 0) : dy > 0 ? 3 : 1;
+  return { x, y, face };
+}
+
+/**
+ * Where seat `i` starts: a free tile beside the pit (the pit covers `centre - 1` to `centre + 1`).
+ * The ground within `startClear` tiles of the pit is bare, so every spot is walkable without a look
+ * at the world; 20 seats get 20 different spots.
+ */
 export function spawnOf(side: number, seat: number): { x: number; y: number; face: Face } {
   const c = pitCentre(side);
-  const spots: { x: number; y: number; face: Face }[] = [
-    { x: c - 2, y: c + 0.5, face: 0 },
-    { x: c + 3, y: c + 0.5, face: 2 },
-    { x: c + 0.5, y: c - 2, face: 1 },
-    { x: c + 0.5, y: c + 3, face: 3 },
-  ];
-  return spots[((seat % spots.length) + spots.length) % spots.length] as {
-    x: number;
-    y: number;
-    face: Face;
-  };
+  const spot = ((seat % SPAWN_SPOTS) + SPAWN_SPOTS) % SPAWN_SPOTS;
+  switch (spot) {
+    case 0:
+      return { x: c - 2, y: c + 0.5, face: 0 };
+    case 1:
+      return { x: c + 3, y: c + 0.5, face: 2 };
+    case 2:
+      return { x: c + 0.5, y: c - 2, face: 1 };
+    case 3:
+      return { x: c + 0.5, y: c + 3, face: 3 };
+    default:
+      return spot < 12
+        ? ringSpot(c, RING_NEAR, spot - 4, 1 / 16)
+        : ringSpot(c, RING_FAR, spot - 12, 0);
+  }
 }
 
 /** A new player stands at least this far (tiles, either axis) from everyone seated. */
 const SPAWN_CLEAR = 1.5;
-/** The spots beside the pit (`spawnOf` has four). */
-const SPAWN_SPOTS = 4;
 
 /** The first spot beside the pit that nobody stands on, else the one of the next seat index. */
 export function freeSpawn(

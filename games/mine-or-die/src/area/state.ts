@@ -69,6 +69,8 @@ export interface SeatArea {
 export interface AreaWorld {
   /** Raised by every tick and action: a chunk is encoded again at most once a stamp. */
   stamp: number;
+  /** Raised by every tick only (actions do not): the clock of rate limits counted in ticks. */
+  ticks: number;
   /** The newest chunk version number made. */
   nextVer: number;
   chunks: Map<string, ChunkRec>;
@@ -82,6 +84,7 @@ export interface AreaWorld {
 
 export const newAreaWorld = (): AreaWorld => ({
   stamp: 0,
+  ticks: 0,
   nextVer: 0,
   chunks: new Map(),
   seats: new Map(),

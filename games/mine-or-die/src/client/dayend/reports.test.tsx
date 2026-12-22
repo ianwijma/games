@@ -149,6 +149,23 @@ describe("opening a day", () => {
     expect(onOpen).not.toHaveBeenCalled();
   });
 
+  it("the newest day not in the newest slot (a skipped seat) is asked for like an earlier one", () => {
+    const cache = createAreaCache();
+    const { onOpen, show } = render(game(), cache);
+    click(rows()[0]);
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    expect(onOpen).toHaveBeenCalledWith(6);
+    expect(cache.wantReport).toBe(6);
+    expect(host.querySelector(".mod-de--fixed")?.getAttribute("data-loading")).toBe("true");
+    // The owner answers as for an earlier report: it lands in `opened`.
+    install(cache, makeReport(6, { players: 3 }));
+    show();
+    expect(host.querySelector(".mod-de--fixed")?.getAttribute("data-loading")).toBeNull();
+    expect(host.querySelectorAll(".mod-de--fixed .mod-de-thumb")).toHaveLength(3);
+    click(host.querySelector('.mod-de--fixed [aria-label="Close report"]'));
+    expect(onOpen).toHaveBeenLastCalledWith(null);
+  });
+
   it("the newest day's graphs stay empty until it is installed, then draw", () => {
     const cache = createAreaCache();
     const { show } = render(game(), cache);

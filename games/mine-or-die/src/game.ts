@@ -9,7 +9,7 @@ import { defineRealtimeGame } from "@games/realtime";
 import { applyAction } from "./act";
 import { type AreaCache, applyArea, areaNews, createAreaCache, resetArea } from "./area/guest";
 import { area, areaAck, areaReset } from "./area/host";
-import { normaliseConfig, parseAction, parseControls, validConfig } from "./parse";
+import { checkConfig, normaliseConfig, parseAction, parseControls, validConfig } from "./parse";
 import { saves } from "./saves";
 import { admitReason, joinPlayer, leavePlayer } from "./seats";
 import { stepRound } from "./step";
@@ -80,7 +80,7 @@ export const game = defineRealtimeGame<
   minPlayers: 1,
   maxPlayers: TUNING.maxSeats,
   defaultConfig: normaliseConfig(undefined),
-  validateConfig: normaliseConfig,
+  validateConfig: checkConfig,
   // The owner's device is always the host; guests wait with a countdown when it is away (d116).
   owner: "fixed",
   // A player may join a running round; the owner lets them in (d44, d125, d227).
@@ -100,6 +100,7 @@ export const game = defineRealtimeGame<
   tick(state, _scratch, inputs, ctx) {
     // A chunk is encoded for the area at most once a stamp: every tick and action raises it.
     ctx.world.area.stamp += 1;
+    ctx.world.area.ticks += 1;
     stepRound(state, ctx.world, inputs, ctx);
   },
   action(state, _scratch, actor, action, ctx) {

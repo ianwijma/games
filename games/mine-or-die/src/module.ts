@@ -8,6 +8,7 @@ import { Settings } from "./client/Settings";
 import { type AreaCache, game } from "./game";
 import { GENERATOR_VERSION } from "./gen";
 import { charactersOfSave } from "./saves";
+import { TUNING } from "./tuning";
 import type { Action, Config, Controls, Event, Head, Scratch, Snapshot, World } from "./types";
 
 /** The bundler replaces `process.env.NEXT_PUBLIC_*`; this package does not load Node's types. */
@@ -31,11 +32,11 @@ export const mineOrDie: RealtimeGameModule<
   kind: "realtime",
   definition: game,
   title: "Mine or Die",
-  description: "Mine, build and feed the pit to meet the daily quota. 1 to 4 players, co-op.",
+  description: "Mine, build and feed the pit to meet the daily quota. 1 to 20 players, co-op.",
   Board,
   Settings,
   lobby: {
-    seats: 4,
+    seats: TUNING.maxSeats,
     minPlayers: () => 1,
   },
   // 2B: the generator version goes on the saves of a new world; a Continue lobby lists the

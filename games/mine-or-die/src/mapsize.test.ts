@@ -1,5 +1,6 @@
 /** The map size field (2C, d149, d255): a multiple of 16 from 64 to 65,536. */
 import { describe, expect, it } from "vitest";
+import { game } from "./game";
 import { normaliseConfig, validConfig, validSide } from "./parse";
 
 describe("map side", () => {
@@ -19,6 +20,17 @@ describe("map side", () => {
     }
     expect(validConfig({ side: "128" })).toBe(false);
     expect(validConfig({ side: null })).toBe(false);
+  });
+
+  it("the room's validateConfig refuses a bad side instead of turning it into the default", () => {
+    const check = game.validateConfig;
+    if (!check) throw new Error("no validateConfig");
+    for (const side of [63, 100, 131_072, 1_024.5, "128", null]) {
+      expect(() => check({ side }), String(side)).toThrow();
+    }
+    expect(check({ side: 64, orePlenty: "huge" })).toEqual({ side: 64 });
+    expect(check({})).toEqual({});
+    expect(check(undefined)).toEqual({});
   });
 
   it("a config without a side is valid (the default applies)", () => {

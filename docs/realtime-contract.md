@@ -353,7 +353,7 @@ capture pause (`captureHeld`), and each message clears only its own.
 | #  | Event                                                   | Next       | Page action |
 | -- | ------------------------------------------------------- | ---------- | ----------- |
 | W1 | the term ends (status, any `host` event, output fails `runValid`) | held | post `hold`; clear the term records but keep the run; reset every area stream |
-| W2 | `host` with `isHost`, playing, same round, checkpoint tick <= the page's newest head | rebinding | new run id `id'`, new term and epoch; post `rebind {sim: id', missing, offset, seats?, seatGen?}`; `live.save()` stays the newest head (never the checkpoint), so the takeover commit never moves the relay back; `seats` and `seatGen` (`lateJoin`) come from the committed head it rebinds to |
+| W2 | `host` with `isHost`, playing, same round, checkpoint tick <= the page's newest head | rebinding | new run id `id'`, new term and epoch; post `rebind {sim: id', missing, offset}` (`missing` = the run's own seats the relay no longer lists); `live.save()` stays the newest head (never the checkpoint), so the takeover commit never moves the relay back. The worker keeps its own seating and `seatGen`; the page reads the seats from W3's `captured` (`lateJoin`) |
 | W3 | `captured` (no `id`) of `id'`                           | confirming | measure against `MAX_SAVE_BYTES`; `ctx.commit(head)` with `ready` (visible) or `away`; the page's newest head is the capture. No link (`seq` null): stay, W5 follows |
 | W4 | `committed(n)`, `n` >= the capture's `seq`, same term   | running    | post `unhold {sim, tick}`; reset every area stream; serve the owner's full game and queued ones. A duplicate finds the run running |
 | W5 | the term ends in rebinding or confirming                | held       | as W1; an older `captured` or `committed` is dropped |
@@ -361,7 +361,11 @@ capture pause (`captureHeld`), and each message clears only its own.
 | W7 | another round or phase, a newer checkpoint tick, another host named, `phase`, `closed`, dispose | ended | `stopRun`; the worker answers a pending disk capture first |
 
 Refusal is proven, never timed. A relay `error` that names the capture's `seq` sends the run from
-confirming back to rebinding under a new run id (`worldEpoch` + 1 again). A `committed` for a later
+confirming back to rebinding under a new run id (`worldEpoch` + 1 again), at most
+`MAX_REBIND_REFUSALS` (5) times per host term; the next refusal fails the run (`loadFailed`, the
+worker ends through the teardown drain). Retry of a `world` run loads again (2B: the newest device
+save), it never restarts from a head. A worker `over` ends the round in every mode but held. The
+rebind does not re-base the upload bucket: the takeover and capture commits are charged. A `committed` for a later
 `seq` (the heartbeat or the takeover commit) confirms it (W4). A capture with no `error` and no later
 `committed` waits; a dead link ends the term (W5). The 2A `ready` mark counts as sent only on its
 `committed` and not after a later `away`: the session takes it back on an `error` that names the
@@ -372,7 +376,7 @@ Worker messages (`worker.ts`):
 | Message | Guard | Worker action |
 | ------- | ----- | ------------- |
 | `hold` | none | `hostHeld`; cancel the timer; drop the outbox, unflushed events and verdicts (verdicts stay in `acts`, a retried action gets its stored answer) |
-| `rebind {sim, missing, offset, seats?, seatGen?}` | `hostHeld`, `sim` newer than the run's | take `sim`; clear every seat's held input; take `seats` and `seatGen` from the given head; `missing` depart (`lateJoin`: `seatGen` + 1 each); `worldEpoch` + 1; answer one `captured {sim, state, bytes}` (no `id`). May repeat |
+| `rebind {sim, missing, offset}` | `hostHeld`, `sim` newer than the run's | take `sim`; clear every seat's held input; the `missing` seats it still has depart (`lateJoin`: `seatGen` + 1 each, `playerGone` once; a repeat finds them gone, seating and `seatGen` never go back); `worldEpoch` + 1; answer one `captured {sim, state, bytes}` (no `id`). May repeat |
 | `connected`, `gone` | held | applied at the held tick; no tick runs; their events are dropped, the next full game carries them |
 | `confirmed` | held | raises `confirmedTick`; never unpauses |
 | `unhold {sim, tick}` | `hostHeld`, `sim` = the run's, `tick` = the captured tick | `confirmedTick` = `tick`; `hostHeld` off; `paused` off; re-anchor (the held time is not caught up). A stale or duplicate one is ignored. Never ends the capture pause |

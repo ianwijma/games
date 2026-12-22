@@ -360,9 +360,9 @@ export class RealtimeSimulation {
   }
 
   /**
-   * `rebind` (2C): the new host term takes the run. No old input survives, the seats come from the
-   * committed head, the missing ones depart, the world epoch moves, and the head at this (held)
-   * tick goes back in one `captured`.
+   * `rebind` (2C): the new host term takes the run. No old input survives, the missing seats this
+   * worker still has depart (once: a repeated rebind finds them gone), the world epoch moves, and
+   * the head at this (held) tick goes back in one `captured`, which is where the page reads the seats.
    */
   private rebind(m: Extract<PageToSim, { t: "rebind" }>): void {
     const state = this.state;
@@ -375,18 +375,8 @@ export class RealtimeSimulation {
     this.seatEvents = [];
     this.letIns = [];
     this.departing.clear();
-    if (m.seats) {
-      const old = this.seatOf;
-      state.seats = [...m.seats];
-      this.seats = state.seats.map((id) => old.get(id) ?? this.newSeat(id, true));
-      this.seatOf = new Map(this.seats.map((s) => [s.id, s]));
-      for (const id of old.keys()) {
-        if (this.seatOf.has(id)) continue;
-        this.gone.delete(id);
-        this.toolCalls.delete(id);
-      }
-      if (this.late && m.seatGen !== undefined) state.seatGen = m.seatGen;
-    }
+    // The seating is the worker's own: a rebind never takes `seats` or `seatGen` from a head (a
+    // refused capture rebinds again, and an older head would move them back).
     for (const seat of this.seats) this.clearHeld(seat);
     if (this.late) {
       // Each departure is one `seatGen` step, applied at this held tick.

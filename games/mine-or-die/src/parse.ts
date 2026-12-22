@@ -205,6 +205,18 @@ export function validConfig(raw: unknown): boolean {
   return raw.side === undefined || validSide(raw.side);
 }
 
+/**
+ * The room's `validateConfig`: a map side that `validSide` refuses rejects the change (the lobby
+ * never sends one; a hand-made action would otherwise be turned into the default map). Everything
+ * else is cleaned by `normaliseConfig`.
+ */
+export function checkConfig(raw: unknown): Config {
+  if (isRecord(raw) && raw.side !== undefined && !validSide(raw.side)) {
+    throw new GameError(M.badSide);
+  }
+  return normaliseConfig(raw);
+}
+
 /** The largest seed the lobby can type (d160). */
 export const SEED_MAX = 4_294_967_295;
 

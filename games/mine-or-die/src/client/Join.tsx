@@ -52,7 +52,10 @@ export const THEME_STYLE: CSSProperties = Object.fromEntries(
   THEME_VARS.map(([key, name]) => [name, OWNER_THEME[key]]),
 ) as CSSProperties;
 
-/** "3 items", "1 item" or "no items": what an unassigned character holds. */
+/**
+ * "3 items", "1 item" or "no items": what a saved character holds. Only a Continue lobby knows it
+ * (the save's characters); a running round's page holds no one else's items, so the sheets omit it.
+ */
 export function itemsText(c: Pick<Character, "inv">): string {
   const n = c.inv.filter((s) => s !== null).length;
   return n === 0 ? "no items" : n === 1 ? "1 item" : `${n} items`;
@@ -181,7 +184,6 @@ function Prompt({
                 onClick={() => void choose(c.id)}
               >
                 <span className="mod-pick-name">{c.name}</span>
-                <span className="mod-pick-items">{itemsText(c)}</span>
               </button>
             </li>
           ))}

@@ -137,18 +137,11 @@ export type PageToSim =
   | { t: "hold" }
   /**
    * Additive, `world` games. Only while `hostHeld`, and only with a `sim` newer than the run's: the
-   * run takes `sim`, clears every seat's held input, takes `seats` and `seatGen` from the committed
-   * head it rebinds to (when given), lets `missing` depart, raises `worldEpoch` by one and answers
-   * with one `captured` (no `id`) under the new `sim`. May repeat (a refused capture).
+   * run takes `sim`, clears every seat's held input, lets the `missing` seats it still has depart
+   * (its own seating and `seatGen` stand: no head sets them), raises `worldEpoch` by one and
+   * answers with one `captured` (no `id`) under the new `sim`. May repeat (a refused capture).
    */
-  | {
-      t: "rebind";
-      sim: number;
-      missing: PlayerId[];
-      offset: number;
-      seats?: PlayerId[];
-      seatGen?: number;
-    }
+  | { t: "rebind"; sim: number; missing: PlayerId[]; offset: number }
   /**
    * Additive, `world` games. Ends `hostHeld`: only when `sim` is the run's and `tick` is the tick
    * of the last `rebind`'s `captured`; sets `confirmedTick` to it. A stale or duplicate one is

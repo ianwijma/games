@@ -77,8 +77,10 @@ describe("inventories", () => {
     l.step();
     rig.act(1, { type: "openInv", player: id0 });
     let sent = 0;
-    // 30 save ticks of 7 game ticks each... here one stamp each: 8 stamps between sends at most.
+    // One game tick per round; actions raise the stamp too (here 3 extra), which must not count.
     for (let i = 0; i < 40; i++) {
+      rig.step();
+      rig.world.area.stamp += 3;
       rig.give(0, "stone", 1);
       sent += invPieces(l.step()).filter((p) => p.who === id0).length;
     }

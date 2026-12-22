@@ -425,8 +425,32 @@ export class AreaGuest {
   /** `cid`: random per page load. */
   constructor(readonly cid: string) {}
 
-  /** A new round or a cleared view: forgets the stream. */
-  forget(): void {
+  /** The newest stream a piece was dropped from before this guest had a cache (see `missed`). */
+  private lost: { r: number; we: number; s: number } | null = null;
+
+  /**
+   * A piece of this stream arrived before the guest had a cache or a phase to put it in: it earned
+   * no credit and left no gap, so the owner's window would stay full. The first ack after the
+   * install is a reset ack of that stream, which restarts it.
+   */
+  missed(m: { r: number; we: number; s: number }): void {
+    const lost = this.lost;
+    if (lost && !AreaGuest.newer(m, lost)) return;
+    this.lost = { r: m.r, we: m.we, s: m.s };
+  }
+
+  private static newer(
+    a: { r: number; we: number; s: number },
+    b: { r: number; we: number; s: number },
+  ): boolean {
+    if (a.r !== b.r) return a.r > b.r;
+    if (a.we !== b.we) return a.we > b.we;
+    return a.s > b.s;
+  }
+
+  /** A new round or a cleared view: forgets the stream (and what was missed of another round). */
+  forget(round?: number): void {
+    if (this.lost && this.lost.r !== round) this.lost = null;
     this.r = -1;
     this.we = -1;
     this.s = -1;
@@ -464,6 +488,8 @@ export class AreaGuest {
       this.firstAt = null;
       this.again = false;
       this.gap = false;
+      // A newer stream restarts on its own: what was missed of an older one no longer matters.
+      if (this.lost && AreaGuest.newer(m, this.lost)) this.lost = null;
       def.reset(cache);
     }
     if (m.q <= this.last) {
@@ -492,8 +518,9 @@ export class AreaGuest {
 
   /** Whether an acknowledgement is due now (before the rate limit). */
   private due(now: number): boolean {
-    if (this.r < 0) return false;
+    if (this.r < 0 && this.lost === null) return false;
     return (
+      this.lost !== null ||
       this.gap ||
       this.again ||
       this.news ||
@@ -508,16 +535,20 @@ export class AreaGuest {
     while (this.sentAt.length > 0 && now - (this.sentAt[0] as number) >= 1000) this.sentAt.shift();
     if (this.sentAt.length >= AREA_ACKS_PER_SECOND) return null;
     this.sentAt.push(now);
+    const lost = this.lost;
+    // The missed stream is the one to restart, unless a newer one has been adopted since.
+    const ofLost = lost !== null && (this.r < 0 || !AreaGuest.newer(this, lost));
     const ack: AreaAckMessage = {
       k: "aa",
-      r: this.r,
-      we: this.we,
-      s: this.s,
+      r: ofLost ? lost.r : this.r,
+      we: ofLost ? lost.we : this.we,
+      s: ofLost ? lost.s : this.s,
       cid: this.cid,
-      q: this.last,
+      q: ofLost && !(lost.r === this.r && lost.we === this.we && lost.s === this.s) ? 0 : this.last,
       g: def.news(cache),
-      ...(this.gap && { reset: 1 as const }),
+      ...((this.gap || lost !== null) && { reset: 1 as const }),
     };
+    this.lost = null;
     this.credit = 0;
     this.firstAt = null;
     this.news = false;

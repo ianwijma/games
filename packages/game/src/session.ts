@@ -780,7 +780,11 @@ export function createSessionCore<A, P, Slice, C>(
   const onCommitted = (seq: number) => {
     if (readySeq !== null && seq >= readySeq) {
       // Its own `committed` counts the mark; a later seq proves the marked commit was refused.
-      if (seq > readySeq) readySent = false;
+      if (seq > readySeq) {
+        readySent = false;
+        // The mark went out and was taken back: the watchdog is fed by the heartbeat again.
+        if (host !== null && client.status === "connected") startHeartbeat();
+      }
       readySeq = null;
     }
     const h = host;
@@ -1264,6 +1268,7 @@ export function createSessionCore<A, P, Slice, C>(
       if (seq === readySeq) {
         readySent = false;
         readySeq = null;
+        if (host !== null && client.status === "connected") startHeartbeat();
       }
       live?.commitRefused?.(seq);
     }),

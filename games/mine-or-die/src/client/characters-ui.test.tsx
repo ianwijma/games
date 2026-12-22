@@ -129,9 +129,10 @@ describe("the join prompt (d123, d162, d227, d228)", () => {
     click(named("Pick another"));
     const list = host.querySelector('[aria-label="Characters"]');
     expect(list?.textContent).toContain("Sable");
-    expect(list?.textContent).toContain("3 items");
+    // A page holds no one else's items: no count, not even a false "no items".
+    expect(list?.textContent).not.toMatch(/items?/);
     expect(list?.textContent).not.toContain("Rook"); // the suggested one has its own button
-    await clickAsync(named("Sable3 items"));
+    await clickAsync(named("Sable"));
     expect(c.onPick).toHaveBeenCalledWith("p9", "c6", DEVICE_A);
     expect(c.onLetIn).toHaveBeenCalledWith("p9");
   });
@@ -219,7 +220,8 @@ describe("the players sheet (d36, d123)", () => {
     expect(seats[0]?.textContent).toContain(`plays ${game.plays.p0?.name}`);
     const free = host.querySelector('[aria-label="Unassigned characters"]');
     expect(free?.textContent).toContain("Rook");
-    expect(free?.textContent).toContain("2 items, out of reach");
+    expect(free?.textContent).toContain("Out of reach");
+    expect(free?.textContent).not.toMatch(/items?/);
   });
 
   it("Change lists the free characters and a new one; a tap reassigns the seat", async () => {

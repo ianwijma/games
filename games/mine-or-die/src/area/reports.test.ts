@@ -101,6 +101,23 @@ describe("the newest report", () => {
     expect(reportKinds(shift.step())).toEqual([2]);
   });
 
+  it("a seat seen on day 1, quiet across the first day end and Continue, is owed report 1", () => {
+    const rig = rigOf(2);
+    const l = link(rig, 1);
+    l.step();
+    expect(seatAreaOf(rig.world, l.id).newest).toEqual({ id: 0, state: "done" });
+    endTheDay(rig);
+    nextDay(rig);
+    expect(reportKinds(l.step())).toEqual([1]);
+    expect(reportsOf(l.cache).newest?.id).toBe(1);
+    // A stream reset on day 1 does not make report 0 owed.
+    const other = rigOf(2);
+    const o = link(other, 1);
+    o.step();
+    o.reconnect();
+    expect(reportKinds(o.step())).toEqual([]);
+  });
+
   it("after a stream reset it is sent again from piece 0 and installs once", () => {
     const rig = rigOf(2);
     endTheDay(rig);

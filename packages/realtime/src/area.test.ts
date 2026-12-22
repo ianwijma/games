@@ -384,6 +384,23 @@ function guestSetup() {
 }
 
 describe("the guest's table", () => {
+  it("pieces that came before the cache existed: the first ack after the install is a reset ack of that stream", () => {
+    const { guest, def, cache } = guestSetup();
+    guest.missed({ r: 5, we: 1, s: 3 });
+    guest.forget(5); // the full game installed: the new round's cache
+    const ack = guest.take(0, cache, def);
+    expect(ack).toMatchObject({ r: 5, we: 1, s: 3, q: 0, reset: 1 });
+    expect(guest.take(1, cache, def)).toBeNull(); // once
+    // Missed pieces of another round are forgotten with the install.
+    guest.missed({ r: 4, we: 1, s: 1 });
+    guest.forget(5);
+    expect(guest.take(2, cache, def)).toBeNull();
+    // A newer stream adopted later restarts on its own: no reset ack for the older one.
+    guest.missed({ r: 5, we: 1, s: 3 });
+    guest.piece({ r: 5, we: 1, s: 4, q: 1, d: { v: 1 } }, 1_000, 0, cache, def);
+    expect(guest.take(3, cache, def)?.reset).toBeUndefined();
+  });
+
   it("adopts a newer stream (last 0, partial items dropped) and takes the next piece in order", () => {
     const { guest, calls, piece } = guestSetup();
     piece(1, 1);

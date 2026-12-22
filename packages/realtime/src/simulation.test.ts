@@ -543,34 +543,21 @@ describe("2C world lifetime: hold, rebind, unhold", () => {
     expect(snap?.acks).toEqual([0, 0, 0]); // lastN: no old input survives
   });
 
-  it("rebind of a lateJoin round: missing seats depart (seatGen + 1 each), seats and seatGen come from the given head", () => {
+  it("rebind of a lateJoin round: missing seats depart (seatGen + 1 each) once; a repeated rebind keeps the worker's seating", () => {
     const h = makeWorld({ late: true });
     h.run(8);
     h.port.post({ t: "hold" });
-    h.port.post({
-      t: "rebind",
-      sim: 2,
-      missing: ["c"],
-      offset: 0,
-      seats: ["a", "b", "c"],
-      seatGen: 4,
-    });
+    h.port.post({ t: "rebind", sim: 2, missing: ["c"], offset: 0 });
     const state = h.of("captured")[0]?.state as RoundState<Head>;
     expect(state.seats).toEqual(["a", "b"]);
-    expect(state.seatGen).toBe(5);
+    expect(state.seatGen).toBe(1);
     expect(state.worldEpoch).toBe(2);
-    // The next rebind takes the head's seats again, whatever the worker held.
-    h.port.post({
-      t: "rebind",
-      sim: 3,
-      missing: [],
-      offset: 0,
-      seats: ["a", "b", "c"],
-      seatGen: 4,
-    });
+    // The same seat missing again (a refused capture): nothing departs twice, nothing goes back.
+    h.port.post({ t: "rebind", sim: 3, missing: ["c"], offset: 0 });
     const again = h.of("captured")[1]?.state as RoundState<Head>;
-    expect(again.seats).toEqual(["a", "b", "c"]);
-    expect(again.seatGen).toBe(4);
+    expect(again.seats).toEqual(["a", "b"]);
+    expect(again.seatGen).toBe(1);
+    expect(h.fx.gone).toEqual(["c"]);
   });
 
   it("unhold guards: a stale sim and a wrong tick are ignored, a duplicate does nothing", () => {

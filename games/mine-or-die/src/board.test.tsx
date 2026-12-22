@@ -1598,8 +1598,11 @@ describe("Board: the HUD and the menu (1B)", () => {
       click(must(menuButton("Players")));
       const dialog = $(".mod-dialog");
       expect(dialog.textContent).toContain("Unassigned characters");
+      // A page holds no one else's items: no count is shown, never a false "no items".
+      expect(dialog.textContent).not.toMatch(/\bitems?\b/i);
       const seat = must(dialog.querySelector<HTMLElement>('[data-seat="p1"]'));
       click(must(button(seat, "Change")));
+      expect(seat.textContent).not.toMatch(/\bitems?\b/i);
       await act(async () => must(button(seat, "Rook")).click());
       expect(m.act).toHaveBeenCalledWith({ type: "assign", player: "p1", character: "c9" });
     });

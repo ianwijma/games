@@ -256,9 +256,9 @@ export function area(
       add([{ k: "inv", who: target, s: null } satisfies InventoryPiece]);
     } else {
       const json = JSON.stringify(invOf(world, target));
-      if (json !== s.openSent && A.stamp - s.openAt >= TUNING.invMinTicks) {
+      if (json !== s.openSent && A.ticks - s.openAt >= TUNING.invMinTicks) {
         s.openSent = json;
-        s.openAt = A.stamp;
+        s.openAt = A.ticks;
         add([{ k: "inv", who: target, s: JSON.parse(json) } satisfies InventoryPiece]);
       }
     }
@@ -347,7 +347,7 @@ export function openInventory(head: Head, world: World, actor: PlayerId, target:
   const s = seatAreaOf(world, actor);
   s.invOpen = target;
   s.openSent = null;
-  s.openAt = -TUNING.invMinTicks;
+  s.openAt = world.area.ticks - TUNING.invMinTicks;
 }
 
 /** The action `closeInv`: nothing more of the opened inventory is sent. */

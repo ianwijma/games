@@ -8,7 +8,6 @@ import { useEffect, useRef, useState } from "react";
 import { charactersIn } from "../characters";
 import type { State } from "../types";
 import { useSheetGuard } from "./guard";
-import { itemsText } from "./Join";
 
 export function PlayersSheet({
   game,
@@ -134,7 +133,6 @@ export function PlayersSheet({
                               onClick={() => void assign(seat, c.id)}
                             >
                               <span className="mod-pick-name">{c.name}</span>
-                              <span className="mod-pick-items">{itemsText(c)}</span>
                             </button>
                           </li>
                         ))}
@@ -166,7 +164,7 @@ export function PlayersSheet({
                   <li key={c.id} className="mod-player" data-character={c.id}>
                     <span className="mod-player-text">
                       <span className="mod-player-name">{c.name}</span>
-                      <span className="mod-player-char">{itemsText(c)}, out of reach</span>
+                      <span className="mod-player-char">Out of reach</span>
                     </span>
                   </li>
                 ))}

@@ -66,6 +66,7 @@ import {
   KEPT_RETRY_MS,
   MAX_ACTIONS_PER_SECOND,
   MAX_FULL_GAME_BYTES,
+  MAX_REBIND_REFUSALS,
   MAX_SAVE_BYTES,
   type Muzzle,
   REBIND_TIMEOUT_MS,
@@ -169,8 +170,10 @@ interface Run {
   mode: "running" | "held" | "rebinding" | "confirming";
   /** `confirming`: the capture's commit `seq` and the tick it holds. */
   capture: { seq: number; tick: number } | null;
-  /** The committed head the last rebind took `seats` and `seatGen` from (a refused capture rebinds again). */
+  /** The committed head the last rebind started from (a refused capture rebinds again). */
   head: RoundState<unknown> | null;
+  /** Captures the relay refused in this term (`MAX_REBIND_REFUSALS` rebinds, then the run fails). */
+  refusals: number;
   /** The rebinding timeout (`REBIND_TIMEOUT_MS`), null while not armed. */
   rebindTimer: unknown;
 }
@@ -1024,6 +1027,7 @@ export function createRealtimeSession<
         mode: "running",
         capture: null,
         head: null,
+        refusals: 0,
         rebindTimer: null,
       };
       run = r;
@@ -1179,32 +1183,27 @@ export function createRealtimeSession<
 
     /**
      * W2: this term takes the held run over. `head` is the committed head (the relay checkpoint, or
-     * the same one again after a refused capture): the worker takes `seats` and `seatGen` from it.
+     * the same one again after a refused capture). The worker keeps its own seating and departs the
+     * `missing` seats it still has; the page reads the seats from its `captured` (`onRebound`).
      */
     const rebindRun = (r: Run, head: Round) => {
       const peers = ctx.room()?.peers ?? [];
       const present = new Set(peers.map((p) => p.id));
-      const base = lateJoin ? head.seats : [...r.seats];
-      const missing = base.filter((id) => !present.has(id));
+      const missing = [...r.seats].filter((id) => !present.has(id));
       r.id = ++runCounter;
+      if (r.term !== ctx.term()) r.refusals = 0;
       r.term = ctx.term();
       r.epoch = ctx.epoch();
       r.mode = "rebinding";
       r.capture = null;
       r.head = head;
       confirmed = head;
-      if (lateJoin) {
-        const seated = new Set(head.seats.filter((id) => !missing.includes(id)));
-        for (const id of [...r.seats]) if (!seated.has(id)) dropSeat(r, id);
-        for (const id of seated) r.seats.add(id);
-        r.admitted.clear();
-      }
+      if (lateJoin) r.admitted.clear();
       r.port.post({
         t: "rebind",
         sim: r.id,
         missing,
         offset: ctx.serverNow() - clock.now(),
-        ...(lateJoin && { seats: [...head.seats], seatGen: head.seatGen ?? 0 }),
       });
       if (run !== r) return;
       for (const id of r.seats) {
@@ -1229,6 +1228,12 @@ export function createRealtimeSession<
       }
       saveTooBig = false;
       latest = state;
+      if (lateJoin) {
+        // The worker's seating is the truth: the departed seats go, the page's run follows it.
+        const seated = new Set(state.seats);
+        for (const id of [...r.seats]) if (!seated.has(id)) dropSeat(r, id);
+        for (const id of seated) r.seats.add(id);
+      }
       const seq = ctx.commit(
         state,
         undefined,
@@ -1251,8 +1256,8 @@ export function createRealtimeSession<
       r.mode = "running";
       r.capture = null;
       r.port.post({ t: "unhold", sim: r.id, tick: capture.tick });
+      // No `rebase` here: the takeover and the capture commit are this run's traffic and are charged.
       area?.resetAll();
-      area?.rebase();
       ownAsked = false;
       const own = me();
       if (own !== null && r.seats.has(own)) fullFor.add(own);
@@ -1267,6 +1272,12 @@ export function createRealtimeSession<
       if (message.t === "captured") {
         // A disk capture answers its own request (`requestCapture`); only a rebind's answer has no id.
         if (worldDef && message.id === undefined) onRebound(r, message);
+        return;
+      }
+      if (message.t === "over" && r.mode !== "held" && runValid(r)) {
+        // The round ended whatever the run was doing (a departure at the rebind can end it).
+        latest = message.state as Round;
+        ctx.end(latest);
         return;
       }
       if (r.mode !== "running") {
@@ -1442,11 +1453,6 @@ export function createRealtimeSession<
           kept.set(message.key, message.value);
           invalidate();
           return;
-        case "over": {
-          latest = message.state as Round;
-          ctx.end(latest);
-          return;
-        }
         case "hooks":
           if (message.ownerWaitMs !== undefined) ctx.setOwnerWaitMs(message.ownerWaitMs);
           if (message.approveJoiners !== undefined && message.approveJoiners !== approve) {
@@ -1602,7 +1608,7 @@ export function createRealtimeSession<
       if (worldDef && (replica.cache === undefined || replica.game?.round !== state.round)) {
         replica.cache = worldDef.cache.create();
         bumpArea();
-        areaGuest?.forget();
+        areaGuest?.forget(state.round);
         ownAsked = false;
       }
       replica.install(state, restore);
@@ -1698,9 +1704,18 @@ export function createRealtimeSession<
       if (ctx.status() !== "connected" || !roundPhase()) return;
       const game = replica.game;
       const cache = replica.cache as Cache | undefined;
-      if (!game || cache === undefined || mySeat() === null) return;
       const { r, we, s, q } = d;
-      if (!isInt(r) || !isInt(we) || !isInt(s) || !isInt(q) || q < 1 || r !== game.round) return;
+      if (!isInt(r) || !isInt(we) || !isInt(s) || !isInt(q) || q < 1) return;
+      if (!game || cache === undefined || mySeat() === null) {
+        // Dropped without credit or gap: the first ack after the install restarts the stream.
+        areaGuest.missed({ r, we, s });
+        return;
+      }
+      if (r !== game.round) {
+        // The next round's first pieces can beat its full game.
+        if (r > game.round) areaGuest.missed({ r, we, s });
+        return;
+      }
       const installed = areaGuest.piece(
         { r, we, s, q, d: (d.d ?? null) as Json },
         relayMessageBytes(from, d as unknown as Json),
@@ -2020,6 +2035,19 @@ export function createRealtimeSession<
       const from = confirmed ?? latest;
       if (!from) return;
       latest = from;
+      if (worldDef) {
+        // The world lived in the worker that ended: a head cannot rebuild it. Load again (2B), so
+        // the newest device save is read and installed.
+        loadFailed = false;
+        loadMessage = null;
+        loadOutcome = null;
+        loadPromise = null;
+        installed = false;
+        if (enterHolding(from)) {
+          invalidate();
+          return;
+        }
+      }
       startRun(from, true);
       invalidate();
     };
@@ -2869,6 +2897,15 @@ export function createRealtimeSession<
         // W3 refused (proven by its seq, never timed): rebind again under a new run id.
         const r = run;
         if (r && r.mode === "confirming" && r.capture?.seq === seq && r.head && runValid(r)) {
+          if (++r.refusals > MAX_REBIND_REFUSALS) {
+            // The relay keeps refusing: the run fails (its capture drains in `stopRun`), and Retry
+            // loads the newest device save.
+            console.error("realtime: the relay refused the held world's capture again and again");
+            loadFailed = true;
+            stopRun();
+            invalidate();
+            return;
+          }
           rebindRun(r, r.head as Round);
         }
       },

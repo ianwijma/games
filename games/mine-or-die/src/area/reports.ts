@@ -114,7 +114,11 @@ export function waitingReports(
 
 /** The newest report's state when the seat first appears or a day ends. */
 export function noteDayEnd(head: Head, seat: SeatArea): void {
-  if (head.reportId <= 0) return;
+  if (head.reportId <= 0) {
+    // Present before the first day end: owed report 1 (id 0 is "nothing yet", never sent).
+    if (seat.newest === null) seat.newest = { id: 0, state: "done" };
+    return;
+  }
   if (seat.newest && seat.newest.id >= head.reportId) return;
   if (seat.newest === null && head.phase === "day") {
     // A joiner did not play that day: nothing to send.
@@ -138,7 +142,12 @@ export function reportsAcked(seat: SeatArea, ids: readonly number[]): void {
 
 /** The stream restarted: pieces in flight may be lost, so every report starts from piece 0. */
 export function reportsReset(seat: SeatArea): void {
-  if (seat.newest && seat.newest.state !== "want" && seat.newest.state !== "skipped") {
+  if (
+    seat.newest &&
+    seat.newest.id > 0 &&
+    seat.newest.state !== "want" &&
+    seat.newest.state !== "skipped"
+  ) {
     seat.newest.state = "want";
   }
   if (seat.open?.state === "sending") {

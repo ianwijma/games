@@ -88,6 +88,8 @@ describe("day report at a real table", () => {
     const r = await openTable(3);
     const { t } = r;
     await t.advance(1_000);
+    // The seat was seen on day 1 (owed report 1) whatever the timing of the disconnect.
+    await until(r, () => seatAreaOf(r.world(), r.idOf(1)).newest !== null);
     await t.disconnect(1);
     await endDay(r);
     await continueDay(r);

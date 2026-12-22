@@ -53,7 +53,7 @@ export function ReportsSection({ game, cache, colours, me = null, onOpen }: Repo
   const label = (day: number) => `Day ${day}, quota ${failed(game, day) ? "failed" : "hit"}`;
   const close = () => {
     setOpen(null);
-    if (open !== null && open !== game.reportId) {
+    if (open !== null && (open !== game.reportId || cache?.wantReport === open)) {
       if (cache) wantReport(cache, null);
       onOpen(null);
     }
@@ -120,15 +120,19 @@ function ReportView({
 }) {
   const newest = day === game.reportId;
   const resets = cache?.resets ?? 0;
-  const held = cache ? (newest ? reportsOf(cache).newest : reportsOf(cache).opened) : null;
+  // The newest day is in `newest` (pushed) or, for a seat not owed the push, in `opened`.
+  const slots = cache ? reportsOf(cache) : null;
+  const held = slots && (newest && slots.newest?.id === day ? slots.newest : slots.opened);
   const report = held && held.id === day ? held : null;
-  const waiting = !newest && report === null;
+  const waiting = report === null && (!newest || !!cache);
 
-  // An earlier day is asked for once, and again after every new stream while it is still wanted.
+  // A day not held is asked for once, and again after every new stream while it is still wanted.
+  // The newest is pushed to a seat that is owed it; asking then changes nothing at the owner.
   // biome-ignore lint/correctness/useExhaustiveDependencies: `resets` moves when the stream restarted
   useEffect(() => {
-    if (newest || !cache) return;
-    if (reportsOf(cache).opened?.id === day) return;
+    if (!cache) return;
+    const s = reportsOf(cache);
+    if (s.opened?.id === day || (newest && s.newest?.id === day)) return;
     wantReport(cache, day);
     onOpen(day);
   }, [newest, cache, day, onOpen, resets]);

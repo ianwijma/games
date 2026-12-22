@@ -16,6 +16,7 @@ import {
   createAreaCache,
   installedKeys,
   noteCentre,
+  resetArea,
 } from "./guest";
 import { area, areaAck, areaReset } from "./host";
 import { interestChunks } from "./interest";
@@ -358,6 +359,20 @@ describe("a seat's record", () => {
     expect(rig.world.area.seats.has(l.id)).toBe(true);
     areaReset(rig.world, l.id);
     expect(kindsOf(l.step()).includes("ch")).toBe(true);
+  });
+});
+
+describe("a new stream", () => {
+  it("drops the unsent installs: a stale version never acks into a reloaded world", () => {
+    const rig = rigOf(2);
+    const cache = createAreaCache();
+    rig.world.area.stamp += 1;
+    const id = rig.ids[0] as string;
+    const sent = JSON.parse(JSON.stringify(area(rig.world, rig.head, id, VIEW_PHONE, 1e9)));
+    for (const piece of sent as Json[]) applyArea(cache, piece);
+    expect(Object.keys(cache.iv).length).toBeGreaterThan(0);
+    resetArea(cache);
+    expect(areaNews(cache).iv).toBeUndefined();
   });
 });
 

@@ -4,7 +4,9 @@
  * object, loses no belt item or held item against what a run without a drop makes (the fixture's
  * world is a function of the tick), and never lowers the head's tick.
  */
+import { utf8Length } from "@games/net";
 import type { ClientMessage } from "@games/protocol";
+import { encode } from "@games/protocol";
 import { describe, expect, it, vi } from "vitest";
 import type { RealtimeCapture } from "./client";
 import { MAX_AHEAD_TICKS, type RoundState } from "./types";
@@ -396,6 +398,125 @@ describe("world lifetime: a capture the relay refuses", () => {
     expect(t.ownerState()?.deadline ?? null).toBeNull();
     expect(t.ownerState()?.loading).toBe(false);
     commits.off();
+  });
+});
+
+/** Every commit with a head of `epoch` or later is refused (a stale relay epoch), `limit` times. */
+function refuseCaptures(t: WorldTable, epoch: number, limit: number) {
+  const heads = new Set<number>();
+  const off = t.rewriteUp(0, (m: ClientMessage) => {
+    if (m.t !== "commit" || heads.size >= limit) return undefined;
+    const game = (m.state as { game?: RoundState<Head> | null } | null)?.game;
+    if ((game?.worldEpoch ?? 0) < epoch) return undefined;
+    heads.add(game?.worldEpoch as number);
+    return { ...m, epoch: m.epoch - 1 };
+  });
+  /** The captures refused: one per world epoch (a re-sent mark of the same head is not another). */
+  return { off, count: () => heads.size };
+}
+
+describe("world lifetime: refusals and the seating", () => {
+  it("a refused capture with a missing lateJoin seat: playerGone runs once, seatGen never goes back", async () => {
+    const fx = createWorldGame({ items: 1, itemBytes: 6_000 }, { lateJoin: true });
+    const t = await startWorldTable(fx, 3);
+    await t.advance(800);
+    const gen = t.hostGame()?.seatGen as number;
+    const epoch0 = epochOf(t);
+    await t.disconnect(0);
+    await t.advance(100);
+    await t.run(t.sessions[2]?.leaveConfirmed() as Promise<void>);
+    const gone0 = fx.gone.length;
+    const undo = refuseCapture(t, epoch0 + 1, "stale");
+    await t.reconnect(0);
+    const gens: number[] = [];
+    for (let spent = 0; spent < 2_000; spent += 10) {
+      await t.advance(10);
+      gens.push(t.hostGame()?.seatGen as number);
+    }
+    undo();
+    expect(epochOf(t)).toBe(epoch0 + 2); // refused once, rebound once
+    expect(fx.gone.slice(gone0).filter((id) => id === idOf(t, 2))).toHaveLength(1);
+    expect(gens.every((g, i) => i === 0 || g >= (gens[i - 1] as number))).toBe(true);
+    expect(t.hostGame()?.seatGen).toBe(gen + 1);
+    expect(t.hostGame()?.seats).not.toContain(idOf(t, 2));
+    expect(t.savedGame()?.seatGen).toBe(gen + 1);
+  });
+
+  it("a relay that refuses every capture: five more rebinds in the term, then the run fails and Retry loads the save", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const fx = fixture();
+    let envelope: unknown = null;
+    const t = await startWorldTable(fx, 3, {
+      sessionOptions: (i) =>
+        i === 0
+          ? { restore: { load: () => Promise.resolve({ status: "save", envelope } as never) } }
+          : {},
+    });
+    await t.advance(800);
+    const cap = (await t.run(
+      t.sessions[0]?.capture({ pause: false, kind: "linkLost" }) as Promise<RealtimeCapture<Head>>,
+    )) as RealtimeCapture<Head>;
+    envelope = cap.toEnvelope({ worldId: "w", name: "W", createdAt: 1, savedAt: 2, revision: 1 });
+    const epoch0 = epochOf(t);
+    const refuse = refuseCaptures(t, epoch0 + 1, 7);
+    await t.disconnect(0);
+    await t.reconnect(0);
+    await t.advance(1_000); // inside the relay's 3 s watchdog
+    refuse.off();
+    // The first capture and five more, no sixth rebind: the run failed.
+    expect(refuse.count()).toBe(6);
+    expect(t.sessions[0]?.getSnapshot().view?.loadFailed).toBe(true);
+    expect(fx.worlds).toHaveLength(1);
+    const dead = fx.world().ticks;
+    t.sessions[0]?.retryLoad();
+    await t.advance(2_000);
+    expect(t.sessions[0]?.getSnapshot().view?.loadFailed).toBeUndefined();
+    expect(fx.worlds).toHaveLength(2); // built from the save
+    expect(fx.worlds[0]?.ticks).toBe(dead); // the old worker ended
+    expect(fx.world().ticks).toBeGreaterThan(cap.tick);
+    spy.mockRestore();
+  });
+
+  it("a departure at the rebind that ends the round: `over` is not dropped", async () => {
+    const fx = createWorldGame({ items: 1, itemBytes: 6_000 }, { lateJoin: true });
+    const t = await startWorldTable(fx, 3);
+    await t.advance(800);
+    await t.disconnect(0);
+    await t.advance(100);
+    await t.run(t.sessions[2]?.leaveConfirmed() as Promise<void>);
+    fx.ending.when = true; // the rules end the round when the rebind checks them
+    await t.reconnect(0);
+    await t.advance(1_500);
+    expect(t.sessions[1]?.getSnapshot().phase).toBe("ended");
+  });
+
+  it("the takeover and capture commits are charged to the upload bucket after a resume", async () => {
+    const fx = fixture();
+    const t = await startWorldTable(fx, 3, {
+      sessionOptions: (i) => (i === 0 ? { stats: true } : {}),
+    });
+    await t.advance(800);
+    let sent = 0;
+    const gaps: number[] = [];
+    const off = t.rewriteUp(0, (m: ClientMessage) => {
+      if (m.t === "commit") {
+        const charged = t.sessions[0]?.stats()?.area?.charged as number;
+        gaps.push(charged - sent);
+      }
+      sent += utf8Length(encode(m));
+      return undefined;
+    });
+    await t.advance(300);
+    await t.disconnect(0);
+    await t.reconnect(0);
+    await t.advance(2_000);
+    off();
+    expect(epochOf(t)).toBeGreaterThan(1);
+    // A charge made at a commit covers what was sent before it: once the capture is resumed, the
+    // gap between charged and sent is what it was before the drop (the takeover and the capture
+    // commit are in `charged`).
+    expect(gaps.length).toBeGreaterThan(3);
+    expect(gaps[gaps.length - 1]).toBe(gaps[0]);
   });
 });
 

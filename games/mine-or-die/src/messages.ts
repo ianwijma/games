@@ -39,6 +39,7 @@ export const M = {
   notACharacter: "That is not a character.",
   alreadySeated: "That player is already in.",
   reportNotKept: "That report is not kept.",
+  badSide: "A multiple of 16, from 64 to 65,536.",
 } as const;
 
 /** What the runtime says when a rule threw something that is not a `GameError`. */
