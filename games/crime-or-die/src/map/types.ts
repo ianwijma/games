@@ -132,7 +132,11 @@ export const SPORT = {
   apron: 7,
   /** The lanes of a running track; the football field inside it is a field of its own. */
   track: 8,
+  /** Rows of containers as a painting, for when you are too far away to see the real ones. */
+  stacks: 9,
 } as const;
+/** One place in a stack of containers: how long and how wide, in metres. */
+export const STACK = { long: 12.9, wide: 2.7 } as const;
 /** Metres from one railway track to the next. */
 export const RAIL_GAP = 5;
 /** A car park has rows this deep: places, a lane, places. And places this wide. In metres. */

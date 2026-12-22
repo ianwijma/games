@@ -489,7 +489,10 @@ export class CityView {
     layer(this.blocks);
     layer(this.lots);
     layer(this.paths);
-    begin(this.programs.field);
+    const lines = begin(this.programs.field);
+    // Too far away for small things: the containers in the harbour are painted on the ground.
+    const far = !on("show-things") || camera.height > numberOf(look, "detail-distance");
+    gl.uniform1f(lines.at("uFar"), far && on("show-things") ? 1 : 0);
     for (const f of this.fields) if (visible(f.bounds)) copies(f.mesh, this.square.count);
     if (on("show-markings")) {
       begin(this.programs.road);

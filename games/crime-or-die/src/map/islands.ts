@@ -174,10 +174,10 @@ function place(settings: Settings, plans: Plan[], water: number, seed: number): 
     const rng = new Rng(seed, 12, i);
     let best = Infinity;
     let parent = 0;
-    /** Tries one spot next to island `p`. */
-    const consider = (p: number, angle: number) => {
+    /** Tries one spot next to island `p`, or `more` metres further out. */
+    const consider = (p: number, angle: number, more = 0) => {
       const them = plans[p] as Plan;
-      const d = radiusAt(them, angle) + radiusAt(me, angle + TAU / 2) + strait;
+      const d = radiusAt(them, angle) + radiusAt(me, angle + TAU / 2) + strait + more;
       const x = them.x + cos(angle) * d;
       const y = them.y + sin(angle) * d;
       const gaps: number[] = [];
@@ -191,6 +191,15 @@ function place(settings: Settings, plans: Plan[], water: number, seed: number): 
         const gap = Math.sqrt(dx * dx + dy * dy) - reach;
         if (gap < reach * (islet ? 0.02 : 0.08) + strait * 0.8) return;
         if (other.theme < 0) gaps.push(gap);
+      }
+      // Beside a main bridge, not under it.
+      for (const [a, b] of islet ? links : []) {
+        const [from, to] = [plans[a] as Plan, plans[b] as Plan];
+        const [ex, ey] = [to.x - from.x, to.y - from.y];
+        const long = Math.sqrt(ex * ex + ey * ey) || 1;
+        const along = ((x - from.x) * ex + (y - from.y) * ey) / long;
+        const off = Math.abs((x - from.x) * ey - (y - from.y) * ex) / long;
+        if (along > 0 && along < long && off < me.mean * 1.15 + 60) return;
       }
       let score = Math.sqrt((x - hub.x) * (x - hub.x) + (y - hub.y) * (y - hub.y));
       score += rng.range(0, 0.35) * hub.mean + (p === 0 ? 0 : hub.mean * 0.5);
@@ -211,12 +220,13 @@ function place(settings: Settings, plans: Plan[], water: number, seed: number): 
         layout === "chain" ? [i - 1, lane] : [Math.max(0, i - 2), i % 2 ? lane : lane + TAU / 2];
       consider(p, way + rng.range(-0.1, 0.1));
     }
-    if (best === Infinity) {
+    // No room next to anything: then a bit further out.
+    for (let out = 0; best === Infinity && out < 40; out++) {
       const turns = i < 40 ? 36 : 18;
       const start = rng.range(0, TAU);
       for (let t = 0; t < Math.min(i, 14); t++) {
         const p = i <= 14 ? t : rng.int(i);
-        for (let k = 0; k < turns; k++) consider(p, start + (k / turns) * TAU);
+        for (let k = 0; k < turns; k++) consider(p, start + (k / turns) * TAU, out * me.mean);
       }
     }
     links.push([parent, i]);
@@ -245,13 +255,36 @@ interface Crossing {
   road: number;
 }
 
-function link(a: Plan, b: Plan, count: number, out: Crossing[]) {
+/** Does a bridge from `a` at one angle to `b` at another run over an island that has no part in it? */
+function overLand(a: Plan, from: number, b: Plan, to: number, all: Plan[]): boolean {
+  const end = (p: Plan, angle: number) => {
+    const r = radiusAt(p, angle);
+    return [p.x + cos(angle) * r, p.y + sin(angle) * r] as const;
+  };
+  const [ax, ay] = end(a, from);
+  const [bx, by] = end(b, to);
+  const steps = clamp(Math.ceil(Math.max(Math.abs(bx - ax), Math.abs(by - ay)) / 60), 2, 200);
+  for (const p of all) {
+    if (p === a || p === b) continue;
+    for (let k = 0; k <= steps; k++) {
+      const x = ax + ((bx - ax) * k) / steps - p.x;
+      const y = ay + ((by - ay) * k) / steps - p.y;
+      const d = Math.sqrt(x * x + y * y);
+      if (d < p.mean * 3 && d < radiusAt(p, atan2(y, x)) + 45) return true;
+    }
+  }
+  return false;
+}
+
+/** The first bridge of a `sure` link always comes, or part of the map could not be reached. */
+function link(a: Plan, b: Plan, count: number, sure: boolean, all: Plan[], out: Crossing[]) {
   const angle = atan2(b.y - a.y, b.x - a.x);
   for (let k = 0; k < count; k++) {
     // 0, 1, -1, 2, -2…: the first one on the straight line between the centres.
     const step = Math.floor((k + 1) / 2) * (k % 2 === 1 ? 1 : -1);
     const da = clamp(step * 0.3, -1.2, 1.2);
     const db = clamp((da * a.mean) / b.mean, -1.2, 1.2);
+    if ((k > 0 || !sure) && overLand(a, angle + da, b, angle + TAU / 2 - db, all)) continue;
     const quiet = a.theme >= 0 || b.theme >= 0;
     const road = k === 0 && !quiet ? ROAD.highway : ROAD.boulevard;
     out.push({
@@ -305,7 +338,8 @@ export function layIslands(settings: Settings, seed: number, warp: Warp, widths:
   const perLink = Math.round(numberOf(settings, "bridges-per-link"));
   for (const [a, b] of links) {
     const islet = b >= big;
-    link(plans[a] as Plan, plans[b] as Plan, islet ? Math.min(1, perLink) : perLink, crossings);
+    const many = islet ? Math.min(1, perLink) : perLink;
+    link(plans[a] as Plan, plans[b] as Plan, many, true, plans, crossings);
   }
   if (perLink > 0) {
     const linked = new Set(links.map(([a, b]) => a * 1000 + b));
@@ -319,7 +353,9 @@ export function layIslands(settings: Settings, seed: number, warp: Warp, widths:
         const at = atan2(dy, dx);
         const gap = Math.sqrt(dx * dx + dy * dy) - radiusAt(p, at) - radiusAt(q, at + TAU / 2);
         const islets = (a >= big ? 1 : 0) + (b >= big ? 1 : 0);
-        if (gap < water * (islets === 0 ? 1.7 : islets === 1 ? 0.9 : 0.5)) link(p, q, 1, crossings);
+        if (gap < water * (islets === 0 ? 1.7 : islets === 1 ? 0.9 : 0.5)) {
+          link(p, q, 1, false, plans, crossings);
+        }
       }
     }
   }

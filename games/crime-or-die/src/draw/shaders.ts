@@ -2,8 +2,9 @@
  * The camera hangs straight above the map at `uEye.z` metres. A point at height z is drawn as if
  * seen from there, so tall buildings lean away from the middle of the screen by themselves.
  */
-import { RAIL_GAP } from "../map/index";
+import { RAIL_GAP, STACK } from "../map/index";
 import { SURFACE, SURFACE_COLOURS, ZONE_COLOURS } from "./art";
+import { BOXES } from "./palette";
 import { PATTERN } from "./solids";
 
 const COMMON = `
@@ -151,16 +152,20 @@ layout(location=1) in vec4 iPos;     // x, y, direction
 layout(location=2) in vec3 iSize;    // width, depth, sport
 out vec2 vAt;                        // metres from the middle
 flat out vec3 vSize;
+flat out float vDice;
 void main() {
   vec2 l = aCorner * iSize.xy;
   vAt = l;
   vSize = iSize;
+  vDice = fract(iPos.x * 0.137 + iPos.y * 0.291);
   gl_Position = place(iPos.xy + vec2(l.x * iPos.z - l.y * iPos.w, l.x * iPos.w + l.y * iPos.z), 0.0);
 }`;
 
 export const FIELD_FRAGMENT = `${LIGHT}
+uniform float uFar;                  // 1 when small things are not drawn
 in vec2 vAt;
 flat in vec3 vSize;
+flat in float vDice;
 out vec4 colour;
 float ink = 0.0;
 // A line where d is 0. It never gets thinner than a pixel, but fades from far away.
@@ -205,6 +210,17 @@ void main() {
       vec2 b = vec2(i == 1 || i == 2 ? 27.4 : 0.0, i > 1 ? 27.4 : 0.0);
       if (max(abs(q.x - b.x), abs(q.y - b.y)) < 0.7) ink = 1.0;
     }
+  } else if (vSize.z > 8.5) {
+    // Containers from far away: a colour per place, and here and there none.
+    if (uFar < 0.5) discard;
+    vec2 q = (vAt + h) / vec2(${STACK.long}, ${STACK.wide});
+    ivec2 cell = ivec2(floor(q)) + ivec2(floor(vSize.x * 7.0 + vDice * 991.0), 0);
+    if (int(floor(q.x)) % 7 == 6 || hash(cell, 31) > 0.5 + vDice * 0.45) discard;
+    vec3 boxes[${BOXES.length}] = vec3[](${BOXES.map((b) => `vec3(${b.map((v) => (v / 255).toFixed(3)).join(",")})`).join(",")});
+    c = boxes[int(hash(cell, 32) * ${BOXES.length - 0.01})];
+    if (fract(q.x) > 0.95) c *= 0.4;
+    c = mix(vec3(0.40, 0.36, 0.38), c, 0.35 + 0.65 * seen(${STACK.wide}));
+    n = 0.0;
   } else if (vSize.z > 7.5) {
     // A running track: six lanes round a field, with straights and two half circles.
     float r = h.y;

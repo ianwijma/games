@@ -47,6 +47,17 @@ const boxOf = (p: Poly): [number, number, number, number] => [
   Math.max(...p.y),
 ];
 
+/** Blocks and the roads between them. Outside it are the coast and the sea. */
+function cityOf(island: Island): Poly {
+  const city: Poly = { x: [], y: [], tag: [] };
+  for (let i = 0; i < island.city.length; i += 2) {
+    city.x.push(island.city[i] as number);
+    city.y.push(island.city[i + 1] as number);
+    city.tag.push(0);
+  }
+  return city;
+}
+
 export function inspect(city: City): Finding[] {
   const found = new Map<string, Finding>();
   const note = (what: string, x: number, y: number) => {
@@ -55,6 +66,19 @@ export function inspect(city: City): Finding[] {
     else found.set(what, { what, count: 1, x: Math.round(x), y: Math.round(y) });
   };
   for (const island of city.islands) check(island, note);
+  // A bridge flies over water, not over the houses of an island it does not go to.
+  for (const island of city.islands) {
+    const town = cityOf(island);
+    for (const { line, from, to } of city.bridges) {
+      if (island.index === from || island.index === to) continue;
+      for (let k = 0; k < line.length; k += 3) {
+        const [x, y] = [line[k] as number, line[k + 1] as number];
+        if (!holds(town, x, y)) continue;
+        note("a bridge runs over another island", x, y);
+        break;
+      }
+    }
+  }
   return [...found.values()].sort((a, b) => b.count - a.count);
 }
 
@@ -110,13 +134,7 @@ function check(island: Island, note: (what: string, x: number, y: number) => voi
     const p = polyAt(island.paths, i);
     water.add(...boxOf(p), p);
   }
-  // Blocks and the roads between them. Outside it are the coast and the sea.
-  const city: Poly = { x: [], y: [], tag: [] };
-  for (let i = 0; i < island.city.length; i += 2) {
-    city.x.push(island.city[i] as number);
-    city.y.push(island.city[i + 1] as number);
-    city.tag.push(0);
-  }
+  const city = cityOf(island);
   // A road is never so wide that you can't see a block from the middle of it.
   const [x0, y0, x1, y1] = boxOf(city);
   const ring = Array.from({ length: 16 }, (_, i): [number, number] => {

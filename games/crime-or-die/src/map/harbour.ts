@@ -18,6 +18,7 @@ import {
   SPORT,
   SPOT,
   type SpotName,
+  STACK,
 } from "./types";
 
 /** Which way a thing on a quay looks. */
@@ -407,18 +408,28 @@ function stack(
   inland: boolean,
   life: number,
 ) {
-  const bays = Math.floor(length / 12.9);
+  const bays = Math.floor(length / STACK.long);
   const full = b.rng.range(0.45, 0.98) * Math.min(1, 0.35 + life * 0.65);
+  let [wanted, put] = [0, 0];
   for (let k = 0; k < bays; k++) {
     // A gap to cross over every now and then.
     if (k % 7 === 6) continue;
     for (let r = 0; r < rows; r++) {
       if (b.rng.next() > full) continue;
-      const [along, across] = [(k + 0.5) * 12.9, (r + 0.5) * 2.7];
-      if (inland) b.put("container", s0 + across, q0 + along, "inland", 1);
-      else b.put("container", s0 + along, q0 + across, "along", 1);
+      const [along, across] = [(k + 0.5) * STACK.long, (r + 0.5) * STACK.wide];
+      wanted++;
+      if (
+        inland
+          ? b.put("container", s0 + across, q0 + along, "inland", 1)
+          : b.put("container", s0 + along, q0 + across, "along", 1)
+      )
+        put++;
     }
   }
+  if (bays === 0 || put < wanted * 0.8) return;
+  const [long, wide] = [bays * STACK.long, rows * STACK.wide];
+  if (inland) b.lines(s0 + wide / 2, q0 + long / 2, long, wide, SPORT.stacks, "inland");
+  else b.lines(s0 + long / 2, q0 + wide / 2, long, wide, SPORT.stacks);
 }
 
 /** Basins between old piers, with long sheds on them. */

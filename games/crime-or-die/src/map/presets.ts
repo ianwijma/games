@@ -463,7 +463,7 @@ const STUDIES: Preset[] = [
     name: "Four boroughs",
     like: "GTA IV",
     settings: {
-      ...crowd(1.16, 0.39, 0.27),
+      ...crowd(1.16, 0.39, 0.62),
       ...coast(20, 5, 45, 28, 2),
       ...land(16, 9, 7, 30, 16, 3, 0, 6),
       seed: "four-boroughs",

@@ -3,7 +3,7 @@
  * paths cross: clubhouse, tables, something to eat. The fields lie in rows along that path, all
  * square to it, close together. Courts of one kind share one fence. Baseball fields turn their home
  * plates to the square, so four of them make a wheel. A loop goes round the park and joins the
- * gates. Measured parks: docs/crime-or-die/research/20-sports-parks-and-shops.md.
+ * gates. Measured parks: docs/crime-or-die/research/21-sports-parks-and-shops.md.
  */
 import { blob, circle, type Extras, type Point, pointsOf, rounded } from "./extras";
 import { clamp, type Rng } from "./num";
