@@ -189,15 +189,16 @@ html.mod-noscroll body {
   white-space: nowrap;
   pointer-events: none;
   animation: mod-tip 1.5s linear both;
-  display: flex;
-  flex-wrap: wrap;
+  /* Two columns, name and price; the hint spans both, so the label is as wide as its widest line
+     and no wider (in a wrapping flex row the hint's count next to the name widened it). */
+  display: grid;
+  grid-template-columns: 1fr auto;
   align-items: baseline;
-  gap: 0 20px;
 }
 
 /* A tool or a sapling: what it does, on a line of its own under the name (14 px, the smallest label). */
 .mod-tip-hint {
-  flex-basis: 100%;
+  grid-column: 1 / -1;
   font-size: 14px;
   font-weight: 600;
   line-height: 20px;
@@ -206,6 +207,7 @@ html.mod-noscroll body {
 
 /* Name and count on the left; the unit price on the right. */
 .mod-tip-worth {
+  margin-left: 20px;
   font-variant-numeric: tabular-nums;
 }
 
