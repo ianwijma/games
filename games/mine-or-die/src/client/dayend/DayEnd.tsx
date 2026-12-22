@@ -7,6 +7,7 @@
  * timer: it unmounts this screen when the phase goes back to "day".
  */
 import type { PlayerId } from "@games/game";
+import { ExportBackupButton, useWorldSave } from "@games/react";
 import { type KeyboardEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { reportOf } from "../../day";
 import type { Action, DayReport, State } from "../../types";
@@ -99,12 +100,23 @@ export function DayEnd({ game, me, colours, isOwner, act, chat, round }: DayEndP
     return () => clearTimeout(timer);
   }, [step]);
 
+  // The owner's page saves the world as the sequence starts (d46); a guest has no world api. Once
+  // per day end: the ref remembers the day, so a re-render or a new api object saves nothing more.
+  const world = useWorldSave();
+  const savedDay = useRef<number | null>(null);
+  const over = game.phase === "over";
+  const day = game.day;
+  useEffect(() => {
+    if (!world || savedDay.current === day) return;
+    savedDay.current = day;
+    void world.saveDayEnd({ ended: over }).catch(() => {});
+  }, [world, day, over]);
+
   const rootRef = useRef<HTMLElement>(null);
   useNoPageScroll(rootRef);
   const report = useMemo(() => reportOf(game), [game]);
 
   if (step === "report") {
-    const over = game.phase === "over";
     const action: Action = over ? { type: "finish" } : { type: "continueDay" };
     return (
       <ReportScreen
@@ -116,14 +128,18 @@ export function DayEnd({ game, me, colours, isOwner, act, chat, round }: DayEndP
         chat={chat?.inline()}
         footer={
           isOwner ? (
-            <button
-              type="button"
-              className="mod-de-main-btn"
-              data-control
-              onClick={() => act(action)}
-            >
-              {over ? "Back to lobby" : "Continue"}
-            </button>
+            <>
+              <button
+                type="button"
+                className="mod-de-main-btn"
+                data-control
+                onClick={() => act(action)}
+              >
+                {over ? "Back to lobby" : "Continue"}
+              </button>
+              {/* iPhone and iPad only (d120); renders nothing without the owner's world api. */}
+              <ExportBackupButton className="mod-de-main-btn" />
+            </>
           ) : (
             <button type="button" className="mod-de-main-btn" data-control disabled>
               Waiting for the owner

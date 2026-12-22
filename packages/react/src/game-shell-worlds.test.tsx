@@ -544,6 +544,44 @@ describe("owner page rules", () => {
     remove.mockRestore();
   });
 
+  const setsBeforeUnload = (add: { mock: { calls: unknown[][] } }) =>
+    add.mock.calls.some((call) => call[0] === "beforeunload");
+  const joinGame = async (game: AnyGameModule) => {
+    await mount(game);
+    const input = host.querySelector("#games-code") as HTMLInputElement;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(
+        input,
+        "ABC234",
+      );
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await click(button("Join"));
+  };
+
+  test("a guest's page never sets beforeunload", async () => {
+    const add = vi.spyOn(window, "addEventListener");
+    await joinGame(savesModule);
+    expect(last().snap.isOwner).toBe(false);
+    await startPlaying();
+    expect(setsBeforeUnload(add)).toBe(false);
+    add.mockRestore();
+  });
+
+  test("a game without saves never sets beforeunload, owner or guest", async () => {
+    const add = vi.spyOn(window, "addEventListener");
+    await mount(plainModule);
+    await click(button("Create game"));
+    await startPlaying();
+    expect(last().snap.isOwner).toBe(true);
+    expect(setsBeforeUnload(add)).toBe(false);
+    await act(async () => root.render(null));
+    await joinGame(plainModule);
+    await startPlaying();
+    expect(setsBeforeUnload(add)).toBe(false);
+    add.mockRestore();
+  });
+
   test("a drain captures once without pausing", async () => {
     await newWorld();
     await startPlaying();
