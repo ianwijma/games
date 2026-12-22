@@ -97,6 +97,11 @@ export const TUNING = {
   chunkEncodeCache: 4096,
   /** Save ticks in a row a run's last tile must stand full and still before it counts as backed up. */
   backedStreak: 3,
+  /**
+   * World ticks a busy picture (an arm moving, a chest full) stays shown after the last encode saw
+   * it, and an arm's shown item after it was last carried: a chunk does not change every swing (2C).
+   */
+  pictureHoldTicks: 120,
   /** The widest view a seat may ask for, tiles, and the range its `vw` and `vh` are clamped to. */
   viewMaxTiles: 96,
   viewFieldMax: 256,
@@ -106,8 +111,11 @@ export const TUNING = {
    * `saves.ts`), so a world at the cap still saves and loads.
    */
   maxCharacters: 64,
-  /** Picks for players waiting to be let in that State keeps (2B); the oldest goes first. */
-  picksMax: 4,
+  /**
+   * Picks for players waiting to be let in that State keeps (2B); the oldest goes first. Every
+   * guest of a full room may wait at once: `maxSeats` less the owner.
+   */
+  picksMax: 19,
   /** Longest device id (a UUID) and character name (32 characters, as a seat's). */
   deviceMax: 36,
   nameMax: 32,

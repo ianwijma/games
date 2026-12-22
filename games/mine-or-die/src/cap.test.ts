@@ -2,17 +2,20 @@
  * The character cap of a world (2C): the 65th new character is refused at the let-in, a saved one
  * always rejoins, and a world at the cap still saves and loads (the save takes 256).
  */
-import { createRandom } from "@games/game";
+import { createEnvelope, createRandom } from "@games/game";
+import { createRealtimeTable, type RealtimeTable } from "@games/realtime/testing";
 import { describe, expect, it } from "vitest";
 import { characterCount } from "./characters";
 import { game } from "./game";
 import { GENERATOR_VERSION } from "./gen";
 import { M } from "./messages";
 import { saves } from "./saves";
-import { captureOf, leaveACharacter } from "./saves.fixtures";
+import { captureOf, leaveACharacter, saveGame } from "./saves.fixtures";
 import { admitReason, joinPlayer, leavePlayer } from "./seats";
 import { createRig, type Rig } from "./testing";
+import { tools } from "./tools/host";
 import { TUNING } from "./tuning";
+import type { Action, Config, Controls, Event, Head, Snapshot } from "./types";
 
 const DEVICE = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
 const CTX = { gameVersion: 16, generatorVersion: GENERATOR_VERSION };
@@ -104,6 +107,102 @@ describe("the character cap", () => {
       saved = saves.fromSave(JSON.parse(JSON.stringify(out.state)), CTX);
     }
     expect(everSeen.size).toBe(TUNING.maxCharacters);
+  });
+
+  /** Continue `rig`'s world into a room of `ids` (the first is the owner), none of them picking. */
+  function continueInto(rig: Rig, ids: string[], owner = ids[0] as string) {
+    const saved = saves.fromSave(JSON.parse(JSON.stringify(captureOf(rig).world)), CTX);
+    const fresh = game.setup({
+      players: ids.map((id) => ({ id, name: id.toUpperCase() })),
+      config: { seed: 7 },
+      random: createRandom(1),
+      round: 1,
+    });
+    const out = saves.rejoin?.(saved, fresh, { ...CTX, mode: "continue", owner });
+    if (!out) throw new Error("no rejoin");
+    return out;
+  }
+
+  it("Continue into a full world: the owner always gets in, the others are refused", () => {
+    const rig = worldOf(TUNING.maxCharacters);
+    const out = continueInto(rig, ["own", "g1", "g2", "g3"]);
+    const head = out.state.head;
+    expect(out.refused.sort()).toEqual(["g1", "g2", "g3"]);
+    expect(head.seats).toEqual(["own"]);
+    expect(head.players.own).toBeDefined();
+    // The owner plays an existing character: the world still holds 64.
+    const had = [
+      ...Object.keys(rig.head.characters),
+      ...Object.values(rig.head.plays).map((p) => p.c),
+    ];
+    expect(had).toContain(head.plays.own?.c);
+    expect(characterCount(head)).toBe(TUNING.maxCharacters);
+    // A refused seat is told why, and is let in as an existing free character.
+    expect(admitReason(head, { id: "g1", name: "G1" })).toBe(M.noRoomForCharacter);
+    const free = Object.keys(head.characters)[0] as string;
+    head.picks.g1 = { c: free, device: DEVICE };
+    expect(admitReason(head, { id: "g1", name: "G1" })).toBeNull();
+  });
+
+  it("Continue into a world with room for one: the owner gets it, the others are refused", () => {
+    const rig = worldOf(TUNING.maxCharacters - 1);
+    const out = continueInto(rig, ["own", "g1", "g2"]);
+    expect(out.refused.sort()).toEqual(["g1", "g2"]);
+    expect(out.state.head.seats).toEqual(["own"]);
+    expect(characterCount(out.state.head)).toBe(TUNING.maxCharacters);
+    // The owner leads even when listed last.
+    const last = continueInto(worldOf(TUNING.maxCharacters - 1), ["g1", "g2", "own"], "own");
+    expect(last.refused.sort()).toEqual(["g1", "g2"]);
+    expect(last.state.head.seats).toEqual(["own"]);
+  });
+
+  it("through the session: a full world continued by four seats seats the owner, the rest wait and can be let in", async () => {
+    const rig = worldOf(TUNING.maxCharacters);
+    const env = createEnvelope(saveGame, {
+      worldId: "00000000-0000-4000-8000-0000000000cc",
+      name: "Full",
+      createdAt: 1_700_000_000_000,
+      savedAt: 1_700_000_100_000,
+      kind: "background",
+      ended: false,
+      revision: 1,
+      generatorVersion: GENERATOR_VERSION,
+      run: { rng: 1, tick: rig.tick, round: 1, acts: {} },
+      state: captureOf(rig),
+    });
+    const t = (await createRealtimeTable(game, {
+      players: 4,
+      tools,
+      sessionOptions: (i) => (i === 0 ? { fromSave: env } : {}),
+    })) as RealtimeTable<Head, Controls, Action, Config, Snapshot, Event>;
+    await t.start();
+    await t.advance(500);
+    const round = t.hostGame() as { game: Head; seats: string[] };
+    expect(round.seats).toHaveLength(1);
+    const ownerId = round.seats[0] as string;
+    expect(round.game.players[ownerId]).toBeDefined();
+    expect(round.game.plays[ownerId]).toBeDefined();
+    const owner = t.sessions[0];
+    const waiting = owner?.joiners() ?? [];
+    expect(waiting).toHaveLength(3);
+    // The pick UI offers existing characters; one of the three is let in as one.
+    const [first] = waiting;
+    const free = Object.keys(round.game.characters)[0] as string;
+    const picked = await t.act(0, {
+      type: "pick",
+      player: first?.id as string,
+      character: free,
+      device: DEVICE,
+    });
+    expect(picked.outcome).toBe("accepted");
+    expect(owner?.letIn(first?.id as string)).toBe(true);
+    await t.advance(500);
+    expect((t.hostGame() as { seats: string[] }).seats).toContain(first?.id);
+    // Another is let in with no pick: a new character, and there is no room for one.
+    const second = owner?.joiners().find((j) => j.id !== first?.id);
+    expect(owner?.letIn(second?.id as string)).toBe(true);
+    await t.advance(500);
+    expect(owner?.joiners().find((j) => j.id === second?.id)?.why).toBe(M.noRoomForCharacter);
   });
 
   it("a world at the cap saves and loads, characters and all", () => {

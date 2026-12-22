@@ -99,6 +99,7 @@ import { PlayersSheet } from "./client/Players";
 import { perfStats } from "./client/perfstats";
 import { actionFor, pickAt } from "./client/pick";
 import { addSeatGains, liveSeatPopups, POPUP_LIFE_MS, type SeatPopups } from "./client/pickup";
+import { forgetChunkPictures, readChunkPictures } from "./client/pictures";
 import { createRenderer, type Extras, type GhostDraw } from "./client/render";
 import { type ArmPicture, type Pictures, pictureKey } from "./client/scene";
 import {
@@ -534,22 +535,24 @@ export function Board(props: BoardProps) {
       seen.clear();
       pics.mines.clear();
       pics.ores.clear();
+      pics.chests.clear();
+      pics.arms.clear();
     }
     const keys = installedKeys(cache);
     for (const key of keys) {
       const ver = chunkVersion(cache, key);
       if (ver === undefined || seen.get(key) === ver) continue;
       seen.set(key, ver);
-      for (const m of minesOf(cache, key)) {
-        const at = pictureKey(key, m.index);
-        pics.mines.set(at, m.status);
-        pics.ores.set(at, m.ore);
-      }
+      readChunkPictures(cache, key, pics);
     }
     // A chunk the cache let go of is forgotten here too, so a new copy of it is read.
     if (seen.size > keys.length) {
       const have = new Set(keys);
-      for (const key of [...seen.keys()]) if (!have.has(key)) seen.delete(key);
+      for (const key of [...seen.keys()]) {
+        if (have.has(key)) continue;
+        seen.delete(key);
+        forgetChunkPictures(pics, key);
+      }
     }
   }, [cache, areaVersion]);
 
@@ -1059,8 +1062,6 @@ export function Board(props: BoardProps) {
         camReady = false;
         sent = { x: 0, y: 0, vw: 0, vh: 0 };
         pics.belts.reset();
-        pics.chests.clear();
-        pics.arms.clear();
         pendingRef.current = [];
         sendControls();
       }
@@ -1226,7 +1227,9 @@ export function Board(props: BoardProps) {
           newest.snapshot.rate ?? 1,
         );
       }
-      const clock = newest ? (armClockNow ?? undefined) : undefined;
+      // Outside a running day the arms' loops stand still (rate 0).
+      const running = newest ? (armClockNow ?? undefined) : undefined;
+      const clock = running && !dayOn ? { tick: running.tick, rate: 0 } : running;
       const extras: Extras = {
         pictures,
         ghosts,

@@ -414,6 +414,8 @@ export interface BeltRun {
   items: number;
   /** Packed and still. */
   backedUp: boolean;
+  /** A thin flowing run: where its items were (ticks along the run, front first) when the count last moved. */
+  places: readonly number[] | null;
 }
 
 /** The belt runs of an installed chunk, in tile order; empty for smog or a chunk with none. */
@@ -422,7 +424,8 @@ export function beltRunsOf(cache: AreaCache, key: string): BeltRun[] {
   const at = parseKey(key);
   if (!have || !at) return [];
   return Object.entries(have.content.rn)
-    .map(([k, [length, item, items, backed]]) => {
+    .map(([k, run]) => {
+      const [length, item, items, backed] = run;
       const index = Number(k);
       return {
         index,
@@ -432,6 +435,7 @@ export function beltRunsOf(cache: AreaCache, key: string): BeltRun[] {
         item: item < 0 ? null : (ITEM_IDS[item] as ItemId),
         items,
         backedUp: backed === 1,
+        places: run.length === 5 ? run[4] : null,
       };
     })
     .sort((a, b) => a.index - b.index);
@@ -468,6 +472,32 @@ export function minesOf(cache: AreaCache, key: string): MineInfo[] {
       };
     })
     .sort((a, b) => a.index - b.index);
+}
+
+/** An arm of an installed chunk: the item it holds or shows and its mode (0 idle, 1 moving, 2 holding). */
+export interface ArmInfo {
+  index: number;
+  item: ItemId | null;
+  mode: 0 | 1 | 2;
+}
+
+/** The arms of an installed chunk, in tile order. */
+export function armsOf(cache: AreaCache, key: string): ArmInfo[] {
+  const have = cache.chunks.get(key);
+  if (!have) return [];
+  return Object.entries(have.content.am)
+    .map(([k, [item, mode]]) => ({
+      index: Number(k),
+      item: item < 0 ? null : (ITEM_IDS[item] as ItemId),
+      mode: mode as 0 | 1 | 2,
+    }))
+    .sort((a, b) => a.index - b.index);
+}
+
+/** The tile indexes of the full chests of an installed chunk. */
+export function chestsFullOf(cache: AreaCache, key: string): number[] {
+  const have = cache.chunks.get(key);
+  return have ? Object.keys(have.content.cf).map(Number) : [];
 }
 
 /** The seat's own whole inventory, or null before the first one arrived. */

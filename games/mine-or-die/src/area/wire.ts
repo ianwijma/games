@@ -22,15 +22,27 @@ export interface ChunkContent {
   tr: Record<string, 0 | 1>;
   /** A building: `[kind, rot, id, by]`. Its tile is the key. */
   b: Record<string, [string, number, number, string]>;
-  /** A belt run starting at the key tile: `[length, item (-1 none), items on the run, backed up 0|1]`. */
-  rn: Record<string, [number, number, number, number]>;
+  /**
+   * A belt run starting at the key tile: `[length, item (-1 none), items on the run, backed up 0|1]`,
+   * and for a thin flowing run the places of its items, front first, in ticks along the run, as of
+   * the last time the count moved.
+   */
+  rn: Record<string, [number, number, number, number] | [number, number, number, number, number[]]>;
   /** A mine: `[ore kind (0..3), status (0 working, 1 waiting, 2 empty), ore left in tenths (0..10)]`. */
   mn: Record<string, [number, number, number]>;
+  /**
+   * An arm: `[item held or shown (-1 none), mode]`, mode 0 idle (at the back, facing its grab side),
+   * 1 moving (the page plays the swing in a loop, no event per swing), 2 holding (waiting at the
+   * front with the item). The busy picture shows at once and is left only after `pictureHoldTicks`.
+   */
+  am: Record<string, [number, number]>;
+  /** A chest that is full (every slot a full stack): `1`; absent otherwise. */
+  cf: Record<string, 1>;
   /** The blocked tiles, 256 bits as 64 hex digits (tile index 0 is the first digit's top bit). */
   bl: string;
 }
 
-export const SECTIONS = ["tk", "tr", "b", "rn", "mn"] as const;
+export const SECTIONS = ["tk", "tr", "b", "rn", "mn", "am", "cf"] as const;
 export type Section = (typeof SECTIONS)[number];
 
 /** A part of a chunk's content: changes to the sections (`set`, `del`) and, maybe, the new `bl`. */

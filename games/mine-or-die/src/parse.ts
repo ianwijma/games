@@ -253,7 +253,7 @@ export function normaliseConfig(raw: unknown): Config {
   if (isRecord(raw.picks)) {
     // The owner's choice of character per lobby seat when a room starts from a saved world (2B).
     const picks: Record<string, Pick> = {};
-    for (const [id, p] of Object.entries(raw.picks).slice(0, TUNING.picksMax)) {
+    for (const [id, p] of Object.entries(raw.picks).slice(0, TUNING.maxSeats)) {
       if (!isPlayerKey(id) || !isRecord(p)) continue;
       if (p.c !== null && !isCharId(p.c)) continue;
       picks[id] = { c: p.c, device: deviceOf(p.device) };

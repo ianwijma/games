@@ -10,7 +10,7 @@
  * `draw` also works without a 2D context (tests): it still builds the list of what is on screen,
  * so name labels and tap picking see the same frame.
  */
-import { ARM_FRAMES, armCycle, armFrame, armHand } from "../art/arm";
+import { ARM_FRAMES, armCycle, armFrame, armHand, armLoop } from "../art/arm";
 import { beltPoint, CHEST_TOP } from "../art/factory";
 import { POSE_FRAMES, POSE_IDLE, swingPose, walkPose } from "../art/figure";
 import { ITEM_Z, insideItems, insideSpot, splitterLayout } from "../art/pieces";
@@ -840,13 +840,15 @@ export function createRenderer(
         const pic = extras.pictures.arms.get(pictureKey(key, index));
         const rec = world.chunks[key]?.arm?.[index];
         const held = pic ? pic.item : (rec?.i ?? null);
-        const s = armCycle(
-          pic?.p ?? rec?.p ?? 0,
-          pic?.at ?? clock.tick - (rec?.t ?? 0),
-          clock.tick,
-          clock.rate,
-          TUNING.armSwingTicks,
-        );
+        const s = pic?.loop
+          ? armLoop(clock.tick, clock.rate, TUNING.armSwingTicks, (b.x * 7 + b.y * 3) % 30)
+          : armCycle(
+              pic?.p ?? rec?.p ?? 0,
+              pic?.at ?? clock.tick - (rec?.t ?? 0),
+              clock.tick,
+              clock.rate,
+              TUNING.armSwingTicks,
+            );
         const f = armFrame(s);
         const k = b.x + b.y + 1;
         add("arm", k, 1, b.x, sprites.arm(b.rot, f), at, z, true, b.x, b.y);

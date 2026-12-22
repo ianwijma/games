@@ -1,9 +1,21 @@
 /**
  * Items on belts, drawn from what the area carries (2C, "Belts on guests"). A page has no belt
- * contents any more: a chunk says, for each run of belts, the item, how many items are on the run and
- * whether it is backed up. So that many items are drawn evenly spaced along the whole run (several
- * tiles apart on a thin one) and glide along it at the belt's speed; a run whose count changes eases
- * to the new spacing over about half a second; a backed-up run is drawn packed at its end and still.
+ * contents: a chunk says, for each run of belts, the item, how many items are on the run, whether it
+ * is backed up and, for a thin run that flows, where its items were when the count last moved. The
+ * page keeps the items it draws as things of their own, and one rule decides where they are:
+ *
+ * - Each drawn item keeps its identity and only moves forward, at the belt's speed, or stands still
+ *   a gap behind the item ahead (a queue at the end of the run when it is backed up).
+ * - A new item appears only at the start of a run, or where the area lists one the page does not
+ *   draw (a mine's, an arm's or a splitter's output onto the run: where it really was added). An item
+ *   leaves only at the end of the run.
+ * - A corrected count is worked in at those points, never by spacing the row again, so a packed row
+ *   never spreads and no item slides back. Items that the area no longer lists go on to the run's
+ *   end and leave there; a run with no list (a dense one) takes the missing ones in at its start and
+ *   lets the front one go at its end while it flows.
+ *
+ * A run seen for the first time (or after a long look away) is shown at once: its listed places, or
+ * evenly from its end when backed up, spread along the run when flowing without a list.
  *
  * The same picture on the owner's page and on a guest's: both read their area cache. Nothing is
  * stepped for runs that are not on the screen: a run catches up the first time it is read (the
@@ -21,26 +33,37 @@ import type { WorldView } from "../world";
 
 /** Milliseconds of one rules tick. */
 export const STEP_MS = 1000 / TICK_RATE;
-/** A rate change is eased in about this long (ms): the time constant is a third of it. */
-export const EASE_MS = 500;
-const EASE_TAU = EASE_MS / 3;
-/** A gap longer than this between two looks at a run (ms) is not played back. */
+/** A gap longer than this between two looks at a run (ms) is not played back: the run is shown anew. */
 const MAX_GAP_MS = 1000;
 /** Items a tile holds when a run is packed: the belts' own number. */
 const CAP = TUNING.beltCap;
 const CHUNK = WORLD.chunk;
+const T = BELT_TICKS_PER_TILE;
+const END_EPS = 1e-9;
+/** A drawn item and a listed one this close (ticks) are the same item: the news is a little late. */
+const SAME = 12;
 
-/** One run of belts as the page draws it: its target, what is shown now and where its pattern is. */
+/** One run of belts as the page draws it: what the area says, and the items drawn on it. */
 interface Run {
   length: number;
-  item: ItemId | null;
+  /** Ticks along the whole run. */
+  total: number;
+  /** The item the run carries, as last said: new items are of it. */
+  item: ItemId;
   /** Items on the whole run, as the area says. */
   target: number;
-  /** Items on the run drawn now: eases to `target`. */
-  level: number;
   backed: boolean;
-  /** Where the pattern is, as a fraction of one spacing (0 up to, not including, 1). */
+  /** The places the area listed, as it says now, and the ones last worked in. */
+  incoming: readonly number[] | null;
+  listed: readonly number[] | null;
+  /** Where the first drawing puts a pattern without a list, as a fraction of one spacing. */
   phase: number;
+  /** The drawn items, front first: ticks along the run (the front at most `total`). */
+  pos: Float64Array;
+  kind: ItemId[];
+  /** 1: the area no longer has this item; it leaves when it is at the end. */
+  gone: Uint8Array;
+  n: number;
   /** The frame time (ms) of the last step, or -1 when the run was never looked at. */
   at: number;
 }
@@ -55,6 +78,8 @@ interface ChunkRuns {
   ver: number;
   /** Tile index -> its run. */
   tiles: Map<number, Slot>;
+  /** The ids of the runs, to forget the ones a new version no longer has. */
+  ids: string[];
 }
 
 /** The pieces of a belt's picture the renderer reads. `BeltRuns` is one. */
@@ -68,6 +93,13 @@ export interface BeltReader {
 }
 
 const NO_LANES: { from: number; to: number }[] = [];
+
+/** The tile of a run an item at `p` ticks is drawn on: a tile owns the items up to and with its end. */
+const tileOf = (p: number, length: number): number =>
+  p <= 0 ? 0 : Math.min(length - 1, Math.ceil(p / T) - 1);
+
+const sameList = (a: readonly number[] | null, b: readonly number[] | null): boolean =>
+  a === b || (a !== null && b !== null && a.length === b.length && a.every((v, i) => v === b[i]));
 
 export class BeltRuns implements BeltReader {
   private cache: AreaCache | null = null;
@@ -108,35 +140,44 @@ export class BeltRuns implements BeltReader {
     if (!cache || !world) return undefined;
     const ver = chunkVersion(cache, key);
     if (ver === undefined) {
-      if (this.chunks.has(key)) this.chunks.delete(key);
+      this.forget(key);
       return undefined;
     }
     const have = this.chunks.get(key);
     if (have && have.ver === ver) return have;
     const buildings = world.chunks[key]?.b;
     const tiles = new Map<number, Slot>();
+    const ids: string[] = [];
     for (const r of beltRunsOf(cache, key)) {
       const id = `${key}:${r.index}`;
-      // Items on the whole run: what the host counted (within one), at most a full belt.
+      ids.push(id);
+      // Items on the whole run: what the host counted, at most a full belt.
       const target = Math.min(r.length * CAP, r.items);
       let run = this.runs.get(id);
       if (!run) {
-        // First seen: shown at once, no easing from nothing; neighbours start out of step.
         run = {
           length: r.length,
-          item: r.item,
+          total: r.length * T,
+          item: r.item ?? "coal",
           target,
-          level: target,
           backed: r.backedUp,
+          incoming: r.places,
+          listed: null,
+          // Neighbours start out of step.
           phase: (((r.index * 0.618034) % 1) + 1) % 1,
+          pos: new Float64Array(r.length * CAP),
+          kind: new Array<ItemId>(r.length * CAP).fill("coal"),
+          gone: new Uint8Array(r.length * CAP),
+          n: 0,
           at: -1,
         };
         this.runs.set(id, run);
       } else {
-        run.length = r.length;
-        run.item = r.item;
+        this.resize(run, r.length);
+        if (r.item !== null) run.item = r.item;
         run.target = target;
         run.backed = r.backedUp;
+        run.incoming = r.places;
       }
       // The tiles of the run: from its start, along each belt's turn.
       let x = r.index % CHUNK;
@@ -152,30 +193,143 @@ export class BeltRuns implements BeltReader {
         if (x < 0 || y < 0 || x >= CHUNK || y >= CHUNK) break;
       }
     }
-    const made: ChunkRuns = { ver, tiles };
+    if (have) for (const id of have.ids) if (!ids.includes(id)) this.runs.delete(id);
+    const made: ChunkRuns = { ver, tiles, ids };
     this.chunks.set(key, made);
     return made;
   }
 
-  /** Moves a run on to the frame time: its level eases to the target, its pattern glides. */
-  private step(run: Run): void {
-    if (run.at === this.now) return;
-    if (run.at < 0) {
-      // The first look: what the area says now, with nothing to ease from.
-      run.level = run.target;
-      run.at = this.now;
+  /** Drops chunk `key` and its runs (it left the cache). */
+  private forget(key: string): void {
+    const have = this.chunks.get(key);
+    if (!have) return;
+    for (const id of have.ids) this.runs.delete(id);
+    this.chunks.delete(key);
+  }
+
+  /**
+   * A run that grew or shrank at its end (a belt added or taken there): the items stay where they
+   * are; the ones past a new end are gone.
+   */
+  private resize(run: Run, length: number): void {
+    if (length === run.length) return;
+    run.length = length;
+    run.total = length * T;
+    if (run.pos.length < length * CAP) {
+      const pos = new Float64Array(length * CAP);
+      pos.set(run.pos.subarray(0, run.n));
+      run.pos = pos;
+      const gone = new Uint8Array(length * CAP);
+      gone.set(run.gone.subarray(0, run.n));
+      run.gone = gone;
+      for (let i = run.kind.length; i < length * CAP; i++) run.kind.push("coal");
+    }
+    while (run.n > 0 && (run.pos[0] as number) > run.total) this.leave(run);
+  }
+
+  /** The front item leaves the run (at its end). */
+  private leave(run: Run): void {
+    run.pos.copyWithin(0, 1, run.n);
+    run.kind.copyWithin(0, 1, run.n);
+    run.gone.copyWithin(0, 1, run.n);
+    run.n -= 1;
+  }
+
+  /** A new item at index `k` (so ahead of the item now there), `p` ticks along: false when no room. */
+  private insert(run: Run, k: number, p: number): boolean {
+    if (run.n >= run.pos.length) return false;
+    const ahead = k > 0 ? (run.pos[k - 1] as number) - BELT_GAP : run.total;
+    const at = Math.min(p, ahead);
+    if (at < 0 || (k < run.n && at < (run.pos[k] as number) + BELT_GAP)) return false;
+    run.pos.copyWithin(k + 1, k, run.n);
+    run.kind.copyWithin(k + 1, k, run.n);
+    run.gone.copyWithin(k + 1, k, run.n);
+    run.pos[k] = at;
+    run.kind[k] = run.item;
+    run.gone[k] = 0;
+    run.n += 1;
+    return true;
+  }
+
+  /** The first look at a run: the area's items shown at once, with nothing to come from. */
+  private place(run: Run): void {
+    run.listed = run.incoming;
+    run.n = 0;
+    if (run.incoming && !run.backed) {
+      for (const p of run.incoming) this.insert(run, run.n, p);
       return;
     }
-    const dt = Math.min(MAX_GAP_MS, Math.max(0, this.now - run.at));
+    const n = Math.min(run.target, run.length * CAP);
+    // Packed from the end when backed up; else spread along the whole run, never closer than a gap.
+    const spacing = run.backed ? BELT_GAP : Math.max(BELT_GAP, run.total / Math.max(1, n));
+    const first = run.backed ? 0 : run.phase;
+    for (let k = 0; k < n; k++) {
+      run.pos[k] = run.total - (k + first) * spacing;
+      run.kind[k] = run.item;
+      run.gone[k] = 0;
+    }
+    run.n = n;
+  }
+
+  /**
+   * The area listed the run's items again: each listed item is told from the drawn ones by its place
+   * (the same item is within `SAME` ticks). A listed item with no drawn one is new, and is taken in
+   * where it is; a drawn item with no listed one is gone, and leaves at the end of the run.
+   */
+  private work(run: Run, list: readonly number[]): void {
+    const pos = run.pos;
+    let j = 0;
+    for (const l of list) {
+      while (j < run.n && (pos[j] as number) > l + SAME) run.gone[j++] = 1;
+      if (j < run.n && Math.abs((pos[j] as number) - l) <= SAME) {
+        run.gone[j++] = 0;
+      } else if (this.insert(run, j, l)) {
+        j++;
+      }
+    }
+    while (j < run.n) run.gone[j++] = 1;
+  }
+
+  /** Moves a run on to the frame time: its items go forward, then what the area says is worked in. */
+  private step(run: Run): void {
+    if (run.at === this.now) return;
+    const gap = this.now - run.at;
+    const first = run.at < 0 || gap > MAX_GAP_MS;
     run.at = this.now;
-    if (dt === 0) return;
-    const gap = run.target - run.level;
-    if (Math.abs(gap) < 0.01) run.level = run.target;
-    else run.level += gap * (1 - Math.exp(-dt / EASE_TAU));
-    if (run.backed && Math.abs(run.target - run.level) < 0.05) return; // packed and still
-    const spacing = spacingOf(run.level, run.length * BELT_TICKS_PER_TILE);
-    const ticks = (dt / STEP_MS) * this.rate;
-    run.phase = (run.phase + ticks / spacing) % 1;
+    if (first) {
+      this.place(run);
+      return;
+    }
+    const ticks = (Math.max(0, gap) / STEP_MS) * this.rate;
+    const pos = run.pos;
+    const total = run.total;
+    // Forward, at the belt's speed, or standing a gap behind the item ahead (the front: at the end).
+    let limit = total;
+    for (let i = 0; i < run.n; i++) {
+      const p = pos[i] as number;
+      const to = Math.max(p, Math.min(p + ticks, limit));
+      pos[i] = to;
+      limit = to - BELT_GAP;
+    }
+    const places = run.backed ? null : run.incoming;
+    if (!sameList(places, run.listed)) {
+      if (places) this.work(run, places);
+      run.listed = places;
+    }
+    // Out at the end: the ones the area no longer lists; with no list, the front one while the run
+    // flows and while more are drawn than the area says.
+    while (run.n > 0 && (pos[0] as number) >= total - END_EPS) {
+      const out = places ? run.gone[0] === 1 : !run.backed || run.n > run.target || run.gone[0] === 1;
+      if (!out) break;
+      this.leave(run);
+    }
+    // Without a list, in at the start one at a time while fewer are drawn than the area says.
+    if (!places && run.target > run.n && (run.n === 0 || (pos[run.n - 1] as number) >= BELT_GAP)) {
+      pos[run.n] = 0;
+      run.kind[run.n] = run.item;
+      run.gone[run.n] = 0;
+      run.n += 1;
+    }
   }
 
   tile(k: string, i: number): BeltQueue | undefined {
@@ -183,41 +337,27 @@ export class BeltRuns implements BeltReader {
     if (!slot) return undefined;
     const run = slot.run;
     this.step(run);
-    const item = run.item;
-    if (item === null || run.level < 0.5) return undefined;
+    const pos = run.pos;
+    const j = slot.j;
+    // The items are front first, so the tile numbers fall along them: find the first on this tile.
+    let lo = 0;
+    let hi = run.n;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (tileOf(pos[mid] as number, run.length) > j) lo = mid + 1;
+      else hi = mid;
+    }
     const q = this.queue;
     q.length = 0;
-    let n = 0;
-    const put = (pos: number): void => {
-      if (n >= this.pool.length) return;
-      const e = this.pool[n++] as [ItemId, number];
-      e[0] = item;
-      e[1] = pos;
+    const from = j * T;
+    for (let m = lo; m < run.n && q.length < this.pool.length; m++) {
+      const p = pos[m] as number;
+      if (tileOf(p, run.length) !== j) break;
+      const e = this.pool[q.length] as [ItemId, number];
+      e[0] = run.kind[m] as ItemId;
+      e[1] = p - from;
       q.push(e);
-    };
-    const T = BELT_TICKS_PER_TILE;
-    const total = run.length * T;
-    if (run.backed && Math.abs(run.target - run.level) < 0.05) {
-      // Backed up: the items packed a gap apart from the end of the run, the front one at its end.
-      const count = Math.round(run.target);
-      const hi = Math.min(count, (run.length - slot.j) * CAP);
-      for (let m = (run.length - 1 - slot.j) * CAP; m < hi; m++) {
-        put(total - m * BELT_GAP - slot.j * T);
-      }
-      return q.length > 0 ? q : undefined;
     }
-    // Moving: the run's items evenly spaced along the whole run, from `phase` of one spacing.
-    const spacing = spacingOf(run.level, total);
-    const start = run.phase * spacing;
-    const from = slot.j * T;
-    const to = from + T;
-    for (let m = Math.max(0, Math.floor((from - start) / spacing)); ; m++) {
-      const pos = start + m * spacing;
-      if (pos >= to || pos >= total) break;
-      if (pos >= from) put(pos - from);
-    }
-    // Front first, as the belt's own queue keeps them.
-    q.reverse();
     return q.length > 0 ? q : undefined;
   }
 
@@ -228,12 +368,4 @@ export class BeltRuns implements BeltReader {
   lanes(): { from: number; to: number }[] {
     return NO_LANES;
   }
-}
-
-/**
- * Ticks between two items when `level` items are spread over a run of `total` ticks: never closer
- * than the belt's own gap, and as wide as it takes (several tiles for a thin run).
- */
-function spacingOf(level: number, total: number): number {
-  return Math.max(BELT_GAP, total / Math.max(1, level));
 }

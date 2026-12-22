@@ -35,6 +35,8 @@ export interface ArmPicture {
   item: ItemId | null;
   p: ArmPhase;
   at: number;
+  /** A moving arm from the area's state: no swing event, the page plays the swing in a loop. */
+  loop?: boolean;
 }
 
 export const NO_PICTURES: Pictures = {

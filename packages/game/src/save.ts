@@ -110,6 +110,8 @@ export interface RejoinContext extends SaveContext {
    * import into a new room: `current` is the fresh setup state of that room.
    */
   mode: "recover" | "continue";
+  /** The room's owner (the seat that created it), when the session knows it. */
+  owner?: PlayerId;
 }
 
 /**

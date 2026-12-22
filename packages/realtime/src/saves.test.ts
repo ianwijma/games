@@ -104,14 +104,29 @@ describe("setup from a save", () => {
     expect(snap(b, 0)?.phase).toBe("lobby");
   });
 
-  it("a seat rejoin refuses stops Start: the world is full for this version", async () => {
+  it("a seat rejoin refuses stays out of the round and waits for the owner's let-in", async () => {
     const a = await makeTable({ current: {} });
     await a.start();
     await a.ticks(30);
     const { env } = await takeEnvelope(a);
 
     const b = await makeTable({ current: { fromSave: env } });
-    refuseSeats.add(b.sessions[1]?.getSnapshot().me as string);
+    const left = b.sessions[1]?.getSnapshot().me as string;
+    refuseSeats.add(left);
+    await b.start();
+    await b.ticks(10);
+    expect(host(b).seats).not.toContain(left);
+    expect(b.sessions[0]?.joiners().map((j) => j.id)).toContain(left);
+  });
+
+  it("every seat refused stops Start: the world is full for this version", async () => {
+    const a = await makeTable({ current: {} });
+    await a.start();
+    await a.ticks(30);
+    const { env } = await takeEnvelope(a);
+
+    const b = await makeTable({ current: { fromSave: env } });
+    for (const s of b.sessions) refuseSeats.add(s.getSnapshot().me as string);
     await expect(b.start()).rejects.toThrow("The world is full for this version.");
   });
 

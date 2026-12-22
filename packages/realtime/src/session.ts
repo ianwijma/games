@@ -333,6 +333,8 @@ export function createRealtimeSession<
    * newer head (until the world outlives a term, a `world` run that ends is not restarted).
    */
   let worldBoot: { round: number; seed: number; save: Json | null } | null = null;
+  /** Seats a Continue's `rejoin` refused: out of the round, off the player list once it runs. */
+  let startRefused: PlayerId[] = [];
   /** Why this device's world save was found missing or damaged on a reload (the owner left the room). */
   let saveLost: "missing" | "invalid" | null = null;
 
@@ -364,7 +366,7 @@ export function createRealtimeSession<
     mode: "realtime",
     maxPeers: (game) => game.maxPlayers,
     seatsAtStart: "connected",
-    setup({ players, config, random, round, peers }) {
+    setup({ players, config, random, round, peers, owner }) {
       const gameRandom = createRandom(random.int(0x7fffffff));
       // A `world` game's seed for a new world; drawn only then, so other games' draws are unchanged.
       const worldSeed = worldDef ? random.int(0x7fffffff) : 0;
@@ -388,6 +390,7 @@ export function createRealtimeSession<
       });
       let tick = 0;
       let rng = gameRandom.state;
+      startRefused = [];
       if (saveGame && startSave === null) {
         askStartLoad("lobby");
         if (startAsk === "pending") {
@@ -408,15 +411,25 @@ export function createRealtimeSession<
           ...(envelope.generatorVersion !== undefined && {
             generatorVersion: envelope.generatorVersion,
           }),
+          ...(owner !== undefined && { owner }),
+        };
+        /**
+         * Seats `rejoin` refused. With late joining they stay out of the round and wait for the
+         * owner's let-in; otherwise (or when nobody is left) the Start is refused.
+         */
+        const leftOut = (refused: PlayerId[]) => {
+          if (refused.length === 0) return;
+          if (!lateJoin || refused.length >= players.length) {
+            throw new GameError("The world is full for this version.");
+          }
+          startRefused = [...refused];
         };
         if (worldDef) {
           // The loaded state is the head plus the world's save data (`fromSave`'s result).
           let saved = loaded.state as unknown as WorldSave<State>;
           if (worldDef.rejoin) {
             const joined = worldDef.rejoin(saved, game, rejoinContext);
-            if (joined.refused.length > 0) {
-              throw new GameError("The world is full for this version.");
-            }
+            leftOut(joined.refused);
             saved = joined.state;
           }
           state = saved.head;
@@ -424,7 +437,7 @@ export function createRealtimeSession<
         } else if (saveGame.saves.rejoin) {
           // `game` is the fresh state for these seats: who is in the room now.
           const joined = saveGame.saves.rejoin(loaded.state, game, rejoinContext);
-          if (joined.refused.length > 0) throw new GameError("The world is full for this version.");
+          leftOut(joined.refused);
           state = joined.state;
         }
         game = state;
@@ -447,7 +460,7 @@ export function createRealtimeSession<
         round,
         tick,
         rng,
-        seats: players.map((p) => p.id),
+        seats: players.map((p) => p.id).filter((id) => !startRefused.includes(id)),
         ...(lateJoin && { seatGen: 0 }),
         ...(worldDef && { worldEpoch: 1 }),
         game,
@@ -2565,6 +2578,7 @@ export function createRealtimeSession<
         ...(envelope.generatorVersion !== undefined && {
           generatorVersion: envelope.generatorVersion,
         }),
+        ...(ownerInfo() !== null && { owner: (ownerInfo() as { creator: string }).creator }),
       };
       if (worldDef) {
         let saved = loaded.state as unknown as WorldSave<State>;
@@ -3098,6 +3112,9 @@ export function createRealtimeSession<
           startPump();
           if (play && ctx.isHost()) {
             latest = play;
+            // Seats a Continue left out wait for the owner's let-in, as joiners do.
+            for (const id of startRefused) if (!play.seats.includes(id)) ctx.removePlayer(id);
+            startRefused = [];
             if (startKept !== null) {
               // Continue: the saved host store is in place before the run's first tick.
               for (const [key, value] of Object.entries(startKept)) kept.set(key, value);

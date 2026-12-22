@@ -141,26 +141,55 @@ describe("a backed-up run", () => {
 });
 
 describe("a new rate", () => {
-  it("eases in over about half a second, no jump", () => {
+  it("works a higher count in at the start, one item at a time, and no item moves back", () => {
     const { sim, at, cache } = setup({ items: 5 }); // 1 to a tile
     at(1000);
-    expect(positions(sim, 1)).toHaveLength(1);
+    const all = (): number[] => [0, 1, 2, 3, 4].flatMap((j) => positions(sim, j).map((p) => j * 16 + p));
+    let was = all().sort((a, b) => b - a);
+    expect(was).toHaveLength(5);
     install(cache, 2, { items: 20 }); // the run fills up
     at(1000); // the same frame it arrived: still what it was
-    expect(positions(sim, 1)).toHaveLength(1);
-    const counts: number[] = [];
-    for (let t = 50; t <= EASE_MS * 2; t += 50) {
+    expect(all()).toHaveLength(5);
+    for (let t = 50; t <= 4000; t += 50) {
       at(1000 + t);
-      counts.push(positions(sim, 1).length);
+      const now = all().sort((a, b) => b - a);
+      // Every drawn item is still there or left at the end; what is new is at the start.
+      const gone = was.length - now.length + now.filter((p) => p < 1000 && !was.includes(p)).length;
+      expect(gone).toBeGreaterThanOrEqual(0);
+      for (let i = 0; i < Math.min(now.length, was.length); i++) {
+        const j = i + Math.max(0, was.length - now.length);
+        expect((now[i] as number) >= (was[j] as number) - 1e-9 || j >= was.length).toBe(true);
+      }
+      was = now;
     }
-    // It starts thin, passes through the counts in between (where the pattern falls on the tile) and
-    // ends at 4 to a tile, steadily.
-    expect(counts[0]).toBeLessThan(4);
-    expect(counts.every((n) => n >= 1 && n <= 4)).toBe(true);
-    expect(new Set(counts).size).toBeGreaterThanOrEqual(3);
-    expect(counts.slice(-4)).toEqual([4, 4, 4, 4]);
-    // About half a second: by then the spacing is near its end value.
-    expect(counts[EASE_MS / 50 - 1]).toBeGreaterThanOrEqual(3);
+    // In the end 20 items sit on 5 tiles, four ticks apart.
+    expect(was).toHaveLength(20);
+  });
+
+  it("takes in an item the area lists where it is, and lets one it no longer lists go at the end", () => {
+    const { sim, at, cache } = setup({ items: 3 });
+    const list = (ver: number, places: number[]): void => {
+      install(cache, ver, { items: places.length, places });
+    };
+    list(2, [60, 40, 20]);
+    at(5000);
+    list(3, [60, 40, 20]);
+    at(5000);
+    expect(positions(sim, 3)).toEqual([12]); // 60 = tile 3, 12 along it
+    list(3, [60, 40, 30, 20]); // one more, at 30: a mine's output onto the run
+    list(4, [60, 40, 30, 20]);
+    at(5000 + 1);
+    expect([0, 1, 2].flatMap((j) => positions(sim, j).map((p) => j * 16 + p)).sort((a, b) => b - a)).toContain(30);
+    list(5, [50, 30, 20]); // the front one is no longer listed
+    at(5000 + 2);
+    let ahead = 0;
+    for (let t = 0; t < 200; t += 10) {
+      at(5000 + 100 + t);
+      const front = [0, 1, 2, 3, 4].flatMap((j) => positions(sim, j).map((p) => j * 16 + p));
+      ahead = Math.max(ahead, ...front);
+    }
+    // It went on to the end of the run (80) and was gone there: the others stand listed.
+    expect(ahead).toBeLessThanOrEqual(80);
   });
 
   it("a run that fills up to a stop ends packed and still", () => {

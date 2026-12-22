@@ -17,6 +17,7 @@ import {
   isDevice,
   noteCharacter,
   shelveFrom,
+  suggestFor,
 } from "./characters";
 import { dayTicks, reportOf } from "./day";
 import { GENERATOR_VERSION } from "./gen";
@@ -596,9 +597,15 @@ interface Spec {
  * ("continue": `current` is the fresh setup state of a new room): the save holds the world,
  * `current` holds who is in the room (spec "rejoin"). Seats follow `current.seats`; a seat plays
  * the character `current` says, with its place and items from the save, or a new one next to the
- * pit. Every other saved character is unassigned. No seat is refused any more (2C: no size limit).
+ * pit. Every other saved character is unassigned. A world holds `TUNING.maxCharacters`: the owner
+ * always gets in (an existing character when the world is full); any other seat that would add
+ * one beyond it is returned in `refused`, so the core does not seat it.
  */
-function rejoinState(saved: State, current: Head, ctx: RejoinContext): State {
+function rejoinState(
+  saved: State,
+  current: Head,
+  ctx: RejoinContext,
+): { state: State; refused: PlayerId[] } {
   const lineage = ctx.mode === "recover";
   // Every character of the saved world, played or not.
   const pool = new Map<string, State["characters"][string]>();
@@ -615,10 +622,19 @@ function rejoinState(saved: State, current: Head, ctx: RejoinContext): State {
   let nextChar = Math.max(saved.nextChar, lineage ? current.nextChar : 1);
   const used = new Set<string>();
   let created = 0;
-  const specs: Spec[] = current.seats.map((seat) => {
+  const wantOf = (seat: PlayerId): string => {
     const cur = own(current.plays, seat);
     // A lobby seat of a room that continues a save (not the same room) picked no saved character.
-    const want = !cur || (!lineage && cur.fresh) ? "" : cur.c;
+    return !cur || (!lineage && cur.fresh) ? "" : cur.c;
+  };
+  // The owner is decided first and always gets in: a world at its cap gives them an existing
+  // character, a free one no other seat asked for by name.
+  const ownerSeat: PlayerId | null =
+    ctx.owner !== undefined && current.seats.includes(ctx.owner)
+      ? ctx.owner
+      : (current.seats[0] ?? null);
+  const decide = (seat: PlayerId): Spec => {
+    const want = wantOf(seat);
     const savedSeat = own(saved.plays, seat);
     if (
       lineage &&
@@ -636,10 +652,24 @@ function rejoinState(saved: State, current: Head, ctx: RejoinContext): State {
     }
     // A character the save does not have: one made after it (same lineage, its id is above every
     // saved one), or a lobby character; a lobby or clashing id gets the next real one.
-    // The world holds `TUNING.maxCharacters`: a seat that would add one beyond it stays out of the
-    // round, a joiner waiting for the owner, who is told the world has no room (`admitReason`).
+    // The world holds `TUNING.maxCharacters`: a seat that would add one beyond it is refused, a
+    // joiner waiting for the owner, who is told the world has no room (`admitReason`).
     // Every saved character is kept.
-    if (pool.size + created >= TUNING.maxCharacters) return { seat, how: "wait", c: "" };
+    if (pool.size + created >= TUNING.maxCharacters) {
+      if (seat !== ownerSeat) return { seat, how: "wait", c: "" };
+      const asked = new Set(current.seats.filter((s) => s !== seat).map(wantOf));
+      const free = [...pool.keys()].filter((id) => !used.has(id));
+      const pickFrom = free.filter((id) => !asked.has(id));
+      const device = own(current.plays, seat)?.device;
+      const best =
+        suggestFor(
+          (pickFrom.length > 0 ? pickFrom : free).map((id) => pool.get(id) as CharacterHead),
+          device,
+        ) ?? (pickFrom.length > 0 ? pickFrom : free)[0];
+      if (best === undefined) return { seat, how: "wait", c: "" };
+      used.add(best);
+      return { seat, how: "take", c: best };
+    }
     created += 1;
     const n = charNumber(want);
     if (lineage && n !== null && n >= saved.nextChar && !used.has(want)) {
@@ -651,7 +681,13 @@ function rejoinState(saved: State, current: Head, ctx: RejoinContext): State {
     nextChar += 1;
     used.add(id);
     return { seat, how: "create", c: id };
-  });
+  };
+  const decided = new Map<PlayerId, Spec>();
+  if (ownerSeat !== null) decided.set(ownerSeat, decide(ownerSeat));
+  for (const seat of current.seats) if (!decided.has(seat)) decided.set(seat, decide(seat));
+  const specs: Spec[] = current.seats.map((seat) => decided.get(seat) as Spec);
+  // Seats left out of the round: the core does not seat them, they wait for the owner's let-in.
+  const refused = specs.filter((s) => s.how === "wait").map((s) => s.seat);
 
   const out = structuredClone(saved);
   out.seats = [];
@@ -719,7 +755,7 @@ function rejoinState(saved: State, current: Head, ctx: RejoinContext): State {
   } else {
     out.picks = {};
   }
-  return out;
+  return { state: out, refused };
 }
 
 /** `rejoinState` over a save: the world's data goes through the legacy full shape and back. */
@@ -729,13 +765,13 @@ export function rejoin(
   ctx: RejoinContext,
 ): { state: WorldSave<Head>; refused: PlayerId[] } {
   const data = saved.world as unknown as WorldData;
-  const out = rejoinState(joinState(saved.head, data), current, ctx);
+  const { state: out, refused } = rejoinState(joinState(saved.head, data), current, ctx);
   const split = splitState(out, {
     reportId: saved.head.reportId,
     reportFirst: saved.head.reportFirst,
   });
   split.world.reports = structuredClone(data.reports);
-  return { state: { head: split.head, world: split.world as unknown as Json }, refused: [] };
+  return { state: { head: split.head, world: split.world as unknown as Json }, refused };
 }
 
 const emptyInv = (): Slot[] => Array.from({ length: TUNING.inventorySlots }, () => null);

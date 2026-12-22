@@ -76,6 +76,15 @@ describe("the settings (d130)", () => {
     expect(normaliseConfig({ approveJoiners: true })).not.toHaveProperty("approveJoiners");
   });
 
+  it("the lobby's picks cover every seat of a full room, not four", () => {
+    const picks = Object.fromEntries(
+      Array.from({ length: TUNING.maxSeats }, (_, i) => [`p${i}`, { c: `c${i + 1}`, device: "" }]),
+    );
+    const out = normaliseConfig({ picks }).picks ?? {};
+    expect(Object.keys(out)).toHaveLength(TUNING.maxSeats);
+    expect(TUNING.picksMax).toBeGreaterThanOrEqual(TUNING.maxSeats - 1);
+  });
+
   it("settings action: owner only, a known wait only, in a day and in the shift", () => {
     const rig = createRig(2, { config: { dayMinutes: 10 } });
     const set: Action = { type: "setJoinSettings", ownerWait: 5 };
