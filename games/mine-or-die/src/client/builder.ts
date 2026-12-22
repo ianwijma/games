@@ -129,13 +129,13 @@ export function dirOf(a: Tile, b: Tile): Rot | null {
   return null;
 }
 
-/** The tile two steps in front of a player standing at (x, y); a mine's corner is set so its near edge is 2 tiles away. */
+/** The tile two steps in front of a player standing at (x, y); a bigger building's corner is set so its near edge is 2 tiles away. */
 export function frontOf(kind: BuildingKind, x: number, y: number, face: Face): Tile {
   const [dx, dy] = DIRS[face] as readonly [number, number];
   const fx = Math.floor(x) + 2 * dx;
   const fy = Math.floor(y) + 2 * dy;
-  if (KINDS[kind].size === 1) return { x: fx, y: fy };
-  return { x: dx < 0 ? fx - 1 : fx, y: dy < 0 ? fy - 1 : fy };
+  const reach = KINDS[kind].size - 1;
+  return { x: dx < 0 ? fx - reach : fx, y: dy < 0 ? fy - reach : fy };
 }
 
 /** Holding a different building (or none) starts over; holding the same one changes nothing. */
