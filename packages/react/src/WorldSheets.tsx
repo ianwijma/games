@@ -1,0 +1,138 @@
+"use client";
+import { useState, useSyncExternalStore } from "react";
+import { type OwnerTheme, ownerThemeStyle } from "./owner";
+import { Button } from "./ui";
+import type { WorldController, WorldState } from "./world-controller";
+import { FENCED_MESSAGE, SAVE_ERROR_HELP, SAVE_ERROR_TITLE, SAVING_TEXT } from "./worlds";
+
+const noop = () => () => {};
+const idle: WorldState = {
+  writing: false,
+  waiting: null,
+  error: null,
+  fenced: false,
+  savedAt: null,
+};
+
+/** The world's state as React state (a world-less page reads an idle one). */
+export function useWorldState(controller: WorldController | null): WorldState {
+  return useSyncExternalStore(
+    controller ? controller.subscribe : noop,
+    controller ? controller.getState : () => idle,
+    () => idle,
+  );
+}
+
+/** The error sheet's pieces, apart from the screen so a test can read them. */
+export function SaveSheet({
+  error,
+  controller,
+  theme,
+}: {
+  error: NonNullable<WorldState["error"]>;
+  controller: WorldController;
+  theme?: OwnerTheme | undefined;
+}) {
+  const [exported, setExported] = useState<"idle" | "done" | "failed">("idle");
+  const [busy, setBusy] = useState(false);
+  const once = (fn: () => Promise<unknown>) => {
+    // Two taps on one choice: the first runs; the sheet is gone until it settles.
+    if (busy) return;
+    setBusy(true);
+    void fn().finally(() => setBusy(false));
+  };
+  return (
+    <div className="owner-slip save-slip" style={ownerThemeStyle(theme)}>
+      <div className="slip-card" role="alertdialog" aria-labelledby="save-error-title">
+        <h1 id="save-error-title">{SAVE_ERROR_TITLE}</h1>
+        <p className="muted">{SAVE_ERROR_HELP}</p>
+        <Button variant="primary" disabled={busy} onClick={() => once(() => controller.retry())}>
+          Retry
+        </Button>
+        {error.canExport && (
+          <Button
+            disabled={busy}
+            onClick={() =>
+              once(async () => setExported((await controller.exportBackup()) ? "done" : "failed"))
+            }
+          >
+            Export backup
+          </Button>
+        )}
+        {exported === "done" && <p className="muted">The backup file was saved.</p>}
+        {exported === "failed" && (
+          <p className="muted" role="alert">
+            The backup could not be made.
+          </p>
+        )}
+        {error.canDiscard ? (
+          <Button
+            variant="danger"
+            disabled={busy}
+            onClick={() => once(() => controller.leaveWithoutSaving())}
+          >
+            Leave without saving
+          </Button>
+        ) : (
+          error.phase === "move" && (
+            <Button variant="danger" disabled={busy} onClick={() => controller.cancelFinalize()}>
+              Stay here
+            </Button>
+          )
+        )}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * What the owner's page shows about saving, over the table: "Saving…" while Leave, Back to lobby or
+ * the move waits for the write, the save error sheet (d152), and the fenced notice. Nothing here can
+ * be selected, and nothing scrolls the page.
+ */
+export function WorldSlips({
+  controller,
+  theme,
+}: {
+  controller: WorldController;
+  theme?: OwnerTheme | undefined;
+}) {
+  const state = useWorldState(controller);
+  if (state.error) return <SaveSheet error={state.error} controller={controller} theme={theme} />;
+  if (state.waiting) {
+    return (
+      <div className="owner-slip save-slip" style={ownerThemeStyle(theme)}>
+        <div className="slip-card" role="status" aria-live="polite">
+          <h1>{SAVING_TEXT}</h1>
+        </div>
+      </div>
+    );
+  }
+  if (state.fenced) return <FencedBar controller={controller} theme={theme} />;
+  return null;
+}
+
+/** "This world is now saved in another tab. This tab no longer saves." with Export backup. */
+export function FencedBar({
+  controller,
+  theme,
+}: {
+  controller: WorldController;
+  theme?: OwnerTheme | undefined;
+}) {
+  const [failed, setFailed] = useState(false);
+  return (
+    <div className="save-bar" style={ownerThemeStyle(theme)} role="alert">
+      <span className="grow">{FENCED_MESSAGE}</span>
+      {failed && <span className="muted">The backup could not be made.</span>}
+      <Button
+        size="small"
+        onClick={() => {
+          void controller.exportBackup().then((ok) => setFailed(!ok));
+        }}
+      >
+        Export backup
+      </Button>
+    </div>
+  );
+}

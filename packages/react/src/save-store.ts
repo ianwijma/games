@@ -205,6 +205,10 @@ const lockName = (gameId: string, worldId: string) => `games-world:${gameId}:${w
 const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
 
+/** A byte array, also one made in another realm (a test's jsdom window against Node's IndexedDB). */
+const isBytes = (v: unknown): v is Uint8Array =>
+  v instanceof Uint8Array || Object.prototype.toString.call(v) === "[object Uint8Array]";
+
 const textEncoder = new TextEncoder();
 const textDecoder = new TextDecoder("utf-8", { fatal: true });
 
@@ -476,7 +480,7 @@ export function createSaveStore(options: SaveStoreOptions = {}): SaveStore {
   }
 
   async function decode(row: SaveListEntry & { body: Uint8Array }): Promise<unknown> {
-    if (!(row.body instanceof Uint8Array) || row.body.byteLength !== row.sizeBytes) {
+    if (!isBytes(row.body) || row.body.byteLength !== row.sizeBytes) {
       throw new Error("The stored body does not match its size");
     }
     const bytes =
@@ -499,7 +503,7 @@ export function createSaveStore(options: SaveStoreOptions = {}): SaveStore {
     const entry = rowEntry(raw);
     if (!entry || entry.gameId !== gameId || entry.worldId !== worldId) return null;
     const body = (raw as { body?: unknown }).body;
-    if (!(body instanceof Uint8Array)) return null;
+    if (!isBytes(body)) return null;
     return { ...entry, body };
   }
 

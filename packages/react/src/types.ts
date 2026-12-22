@@ -1,4 +1,5 @@
 import type { GameDefinition, PlayerId, SessionPlayer } from "@games/game";
+import type { Json } from "@games/protocol";
 import type { AnyHostTools, RealtimeBoardProps, RealtimeGameDefinition } from "@games/realtime";
 import type { ComponentType } from "react";
 import type { OwnerTheme } from "./owner";
@@ -23,6 +24,17 @@ export type SettingsComponent<C> = ComponentType<{
   config: C;
   onChange(config: C): void;
   disabled: boolean;
+  /**
+   * 2B, a game with `savedLobby`: the room's seats (with the device each joined with), so the
+   * lobby can show who plays which saved character.
+   */
+  seats?: readonly { id: PlayerId; name: string; device?: string | undefined }[];
+  /**
+   * 2B, a Continue room's lobby: what the game's `savedLobby` made of the loaded save's data
+   * (the owner's page only). Absent in a new world. Each game types its own.
+   */
+  // biome-ignore lint/suspicious/noExplicitAny: the shape is whatever the game's `savedLobby` returns
+  saved?: any;
 }>;
 
 /**
@@ -94,6 +106,8 @@ export interface GameModule<S, A extends { type: string }, V, C> {
   ownerTheme?: OwnerTheme;
   /** Cheat and debug tools for testing; see `TestToolsOption`. Absent: none. */
   testTools?: TestToolsOption;
+  /** With `definition.saves`: the version of a seeded generator, put on the saves of a new world. */
+  generatorVersion?: number;
 }
 
 /**
@@ -159,6 +173,14 @@ export interface RealtimeGameModule<
    * Online, the worker loads the tools itself (`runRealtimeWorker(game, { tools })`).
    */
   hostTools?: () => Promise<AnyHostTools>;
+  /** With `definition.saves`: the version of a seeded generator, put on the saves of a new world. */
+  generatorVersion?: number;
+  /**
+   * With `definition.saves`: what the lobby of a Continue room shows about the loaded world. Called
+   * with the save's `data` (migrated to this build's version); the result goes to `Settings` as its
+   * `saved` prop, on the owner's page.
+   */
+  savedLobby?(data: Json): unknown;
 }
 
 /** Either kind of game; `kind` tells them apart. */

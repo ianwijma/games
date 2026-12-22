@@ -743,7 +743,18 @@ export function createRealtimeSession<
       return [...(ctx.room()?.peers ?? [])]
         .filter((p) => p.connected && p.id !== me() && !head.has(p.id))
         .sort((a, b) => a.joinedAt - b.joinedAt)
-        .map((p) => ({ id: p.id, name: p.name, why: refusedWhy.get(p.id) ?? null }));
+        .map((p) => {
+          // The device id the peer joined with (2B d123): a hint for the owner's character prompt.
+          const device = (p.meta as { device?: unknown } | null | undefined)?.device;
+          return {
+            id: p.id,
+            name: p.name,
+            why: refusedWhy.get(p.id) ?? null,
+            ...(typeof device === "string" &&
+              device.length >= 1 &&
+              device.length <= 64 && { device }),
+          };
+        });
     };
 
     const letIn = (id: PlayerId): boolean => {

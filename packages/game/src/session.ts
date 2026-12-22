@@ -75,6 +75,8 @@ export interface SessionPlayer extends LobbyPlayer {
   connected: boolean;
   isOwner: boolean;
   isYou: boolean;
+  /** 2B (d123): the device id the player joined with (`PeerInfo.meta.device`), when it sent one. */
+  device?: string;
 }
 
 export interface SessionSnapshot<V, C> {
@@ -1266,12 +1268,18 @@ export function createSessionCore<A, P, Slice, C>(
     const room = client.room;
     const me = client.me;
     const v = view?.v;
-    const players: SessionPlayer[] = (v?.players ?? []).map((p) => ({
-      ...p,
-      connected: room?.peers.find((peer) => peer.id === p.id)?.connected ?? false,
-      isOwner: p.id === v?.ownerId,
-      isYou: p.id === me,
-    }));
+    const players: SessionPlayer[] = (v?.players ?? []).map((p) => {
+      const peer = room?.peers.find((x) => x.id === p.id);
+      // The device id the peer joined with (2B d123), when it is a sane string.
+      const device = (peer?.meta as { device?: unknown } | null | undefined)?.device;
+      return {
+        ...p,
+        connected: peer?.connected ?? false,
+        isOwner: p.id === v?.ownerId,
+        isYou: p.id === me,
+        ...(typeof device === "string" && device.length >= 1 && device.length <= 64 && { device }),
+      };
+    });
     return {
       status: client.status,
       code: room?.code ?? null,

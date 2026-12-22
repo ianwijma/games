@@ -129,6 +129,8 @@ export interface PendingJoiner {
   name: string;
   /** What `admit` answered on the last tap ("The world is full for this version."), else null. */
   why: string | null;
+  /** 2B (d123): the device id the peer joined with (`PeerInfo.meta.device`, 1 to 64 characters), else absent. */
+  device?: string;
 }
 
 // -- saves (2B) -----------------------------------------------------------------------------

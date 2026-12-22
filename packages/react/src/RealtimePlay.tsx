@@ -14,6 +14,7 @@ import { JoinBanner, PendingSlip } from "./JoinSlips";
 import { roundScreen } from "./lobby";
 import type { RealtimeGameModule } from "./types";
 import { Button, cardClass } from "./ui";
+import { useWorldSave } from "./world-context";
 
 // biome-ignore lint/suspicious/noExplicitAny: the shell is generic over every game
 type AnyRealtimeModule = RealtimeGameModule<any, any, any, any, any, any, any>;
@@ -165,6 +166,8 @@ function AttachedBoard({
   banner: ReactNode;
 }) {
   const [handle, setHandle] = useState<AnyHandle | null>(null);
+  // The owner of a world: "Back to lobby" captures and writes first (2B "Final capture").
+  const world = useWorldSave();
   useEffect(() => {
     // StrictMode mounts, unmounts and mounts again: each attach is paired with its own detach.
     const attached = session.attach();
@@ -198,7 +201,7 @@ function AttachedBoard({
               config={snap.config}
               phase={phase}
               isOwner={snap.isOwner}
-              backToLobby={() => session.backToLobby()}
+              backToLobby={() => (world ? world.backToLobby() : session.backToLobby())}
               leave={leave}
               serverNow={session.serverNow}
               chat={{ inline: inlineChat }}

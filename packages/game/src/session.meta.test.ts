@@ -69,4 +69,16 @@ describe("peer meta on create and join (d123)", () => {
     const { peers } = await room({});
     for (const peer of peers) expect("meta" in peer).toBe(false);
   });
+
+  it("the snapshot's players carry a sane device id, others none", async () => {
+    const { a, b } = await room({ create: { device: "d-ann" }, join: { device: 7 } });
+    const players = a.getSnapshot().players;
+    expect(players.find((p) => p.name === "Ann")?.device).toBe("d-ann");
+    const bob = players.find((p) => p.name === "Bob");
+    expect(bob && "device" in bob).toBe(false);
+    // Every device sees the same ids.
+    expect(b.getSnapshot().players.find((p) => p.name === "Ann")?.device).toBe("d-ann");
+    const none = await room({});
+    for (const p of none.a.getSnapshot().players) expect("device" in p).toBe(false);
+  });
 });

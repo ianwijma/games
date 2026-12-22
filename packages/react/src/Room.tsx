@@ -1,6 +1,6 @@
 "use client";
 import { GameError, type Session } from "@games/game";
-import { type CSSProperties, useCallback, useEffect, useRef, useState } from "react";
+import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Chat } from "./Chat";
 import { inviteLink } from "./code";
 import { copyText } from "./copy";
@@ -12,6 +12,8 @@ import { SoundToggle } from "./SoundToggle";
 import { type AnyGameModule, isRealtimeModule } from "./types";
 import { Button, cardClass } from "./ui";
 import { useSession } from "./useSession";
+import { useWorldSave } from "./world-context";
+import { formatSize, MOVED_TEXT, MOVED_TITLE } from "./worlds";
 
 // biome-ignore lint/suspicious/noExplicitAny: the shell is generic over every game
 type AnySession = Session<any, any, any>;
@@ -50,10 +52,16 @@ export function Closed({
   fixed = false,
   isOwner = false,
   refused = false,
+  moved = false,
   onExit,
   onReload,
+  onMove,
 }: {
   reason: string;
+  /** The owner closed the room by moving the world to a new version (2B): guests ask for a new code. */
+  moved?: boolean;
+  /** The owner of a world: "Continue in new version" after an update close. */
+  onMove?: (() => void) | undefined;
   /** The seat was still waiting for the owner's let-in when it was kicked: a refusal. */
   refused?: boolean;
   message?: string | undefined;
@@ -71,6 +79,17 @@ export function Closed({
   const worldClosed = isUpdateClose(reason, why)
     ? null
     : ownerClosed(fixed, isOwner, reason, why, code);
+  if (worldClosed === "left" && moved) {
+    return (
+      <div className={`${cardClass} narrow flex flex-col gap-3`} role="alert">
+        <h1 className="text-xl">{MOVED_TITLE}</h1>
+        <p>{MOVED_TEXT}</p>
+        <Button variant="primary" onClick={() => onExit()}>
+          Back to start
+        </Button>
+      </div>
+    );
+  }
   if (worldClosed) {
     return (
       <div className={`${cardClass} narrow flex flex-col gap-3`} role="alert">
@@ -91,7 +110,12 @@ export function Closed({
             ? "A new version is out. Reload to keep playing."
             : "A new version is out. This room was closed."}
         </p>
-        <Button variant="primary" onClick={onReload}>
+        {onMove && (
+          <Button variant="primary" onClick={onMove}>
+            Continue in new version
+          </Button>
+        )}
+        <Button variant={onMove ? "secondary" : "primary"} onClick={onReload}>
           Reload
         </Button>
       </div>
@@ -159,6 +183,20 @@ export function Room({
   const wasPending = useRef(false);
   if ((snap.view as { pending?: unknown } | null | undefined)?.pending) wasPending.current = true;
   else if (!snap.closed) wasPending.current = false;
+  // The owner's move closes the room with a view that said so; the flag outlives the close.
+  const movedRoom = useRef(false);
+  const roomMeta = snap.roomMeta as { saveBytes?: number | null; moved?: boolean } | null;
+  if (roomMeta?.moved === true) movedRoom.current = true;
+  const world = useWorldSave();
+  // A Continue room's lobby shows what the game makes of the loaded save (owner's page only).
+  const savedData = world?.savedData ?? null;
+  const saved = useMemo(
+    () =>
+      savedData !== null && isRealtimeModule(game) && game.savedLobby
+        ? game.savedLobby(savedData)
+        : undefined,
+    [game, savedData],
+  );
   const [toast, setToast] = useState<string | null>(null);
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [chatSlot, setChatSlot] = useState<HTMLElement | null>(null);
@@ -199,6 +237,8 @@ export function Room({
         fixed={game.definition.owner === "fixed"}
         isOwner={snap.isOwner}
         refused={wasPending.current}
+        moved={movedRoom.current}
+        onMove={world ? () => void world.newRoomFromLastSave() : undefined}
         onExit={onExit}
         onReload={onReload}
       />
@@ -407,11 +447,46 @@ export function Room({
                       config={snap.config}
                       disabled={!snap.isOwner}
                       onChange={(config: unknown) => quiet(session.configure(config))}
+                      {...(isRealtimeModule(game) &&
+                        game.savedLobby && {
+                          seats: snap.players.map((p) => ({
+                            id: p.id,
+                            name: p.name,
+                            ...(p.device !== undefined && { device: p.device }),
+                          })),
+                          ...(saved !== undefined && { saved }),
+                        })}
                     />
                     {!snap.isOwner && <p className="muted">Only {ownerName} can change these.</p>}
                   </fieldset>
                 </section>
               )}
+
+              {(roomMeta !== null && "saveBytes" in roomMeta) || world ? (
+                <section className="paper slip">
+                  <fieldset className="flex flex-col gap-2">
+                    <legend>World</legend>
+                    {roomMeta !== null && "saveBytes" in roomMeta && (
+                      <p role="status" data-testid="world-save-size">
+                        Save size: {formatSize(roomMeta.saveBytes)}
+                      </p>
+                    )}
+                    {world && snap.isOwner && (
+                      <div className="row">
+                        <Button onClick={() => void world.saveAndLeave().catch(() => {})}>
+                          Save and leave
+                        </Button>
+                        <Button
+                          disabled={typeof roomMeta?.saveBytes !== "number"}
+                          onClick={() => void world.newRoomFromLastSave().catch(() => {})}
+                        >
+                          New room from last save
+                        </Button>
+                      </div>
+                    )}
+                  </fieldset>
+                </section>
+              ) : null}
 
               <section className="paper slip">
                 <fieldset className="flex flex-col gap-2">

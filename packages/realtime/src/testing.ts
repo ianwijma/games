@@ -113,7 +113,8 @@ export interface RealtimeTable<State, Controls, Action, Config, Snapshot, Event>
    * storage. Resolves with its index once its `join` was answered (accepted or refused: a refusal
    * rejects, as `session.join` does).
    */
-  addPlayer(name: string): Promise<number>;
+  /** `meta` is the peer's `PeerInfo.meta` (2B: `{ device }`). */
+  addPlayer(name: string, meta?: Json): Promise<number>;
   /**
    * Puts a raw room message on the wire from `player` (to "host" or an id), as a hostile or
    * confused client would. Nothing checks it.
@@ -614,7 +615,7 @@ export async function createRealtimeTable<
       await settle();
     },
 
-    async addPlayer(name) {
+    async addPlayer(name, meta) {
       const i = sessions.length;
       names.push(name);
       lanes.push(newLane());
@@ -623,7 +624,9 @@ export async function createRealtimeTable<
       transports.push(makeTransport(i));
       sessions.push(makeSession(i));
       handles.push((sessions[i] as Session).attach());
-      await run((sessions[i] as Session).join(roomCode, { name }));
+      await run(
+        (sessions[i] as Session).join(roomCode, { name, ...(meta !== undefined && { meta }) }),
+      );
       return i;
     },
     sendRaw(player, to, data, channel = "reliable") {

@@ -1,9 +1,11 @@
 export { CardBack, Logo } from "./brand";
 export { cleanCodeInput, inviteLink, parseCode } from "./code";
+export { deviceMeta, getDeviceId } from "./device";
 export { GameOver } from "./GameOver";
 export { GameShell } from "./GameShell";
 export { useHideChat } from "./hide-chat";
 export { JoinBanner, JoinList, PendingSlip } from "./JoinSlips";
+export type { Handoff, MoveResult, MoveSite } from "./move";
 export { formatCountdown, type Joiner, joinTitle, type OwnerTheme } from "./owner";
 export { SOUND_KEY, type SoundStore, soundStore, useSound } from "./sound";
 export {
@@ -29,3 +31,4 @@ export {
   type TestToolsOption,
 } from "./types";
 export { useSession } from "./useSession";
+export { ExportBackupButton, useWorldSave, type WorldSaveApi } from "./world-context";

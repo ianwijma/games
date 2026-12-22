@@ -294,6 +294,13 @@ describe("pickPageCache", () => {
     expect(pick({ pin: "v1", supersededAt: { "site-v1": now - 1000 } })).toBe("site-v1");
   });
 
+  it("the move (2B): after the pin is removed the new worker serves its own version; with another tab's pin it still serves the old one", () => {
+    // `moveSite` removes the pin when no other tab has a room: the worker of v2 serves v2.
+    expect(pick({ pin: null })).toBe("site-v2");
+    // `blocked`: the other tab's pin stays, and pages of this browser keep coming from v1.
+    expect(pick({ pin: "v1" })).toBe("site-v1");
+  });
+
   it("serves a pinned cache without a superseded note (not noted yet)", () => {
     expect(pick({ pin: "v1", supersededAt: {} })).toBe("site-v1");
   });

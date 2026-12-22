@@ -140,6 +140,33 @@ async function letIn(t: Table, player: number) {
   await t.advance(500);
 }
 
+describe("late join: the joiner's device id (2B d123)", () => {
+  it("a pending joiner carries the device it joined with; a bad or absent one carries none", async () => {
+    const cases: [unknown, string | undefined][] = [
+      [{ device: "dev-dana" }, "dev-dana"],
+      [{ device: 42 }, undefined],
+      [{ device: "x".repeat(65) }, undefined],
+      [{ device: "" }, undefined],
+      [undefined, undefined],
+    ];
+    for (const [meta, device] of cases) {
+      const t = await make(2);
+      await t.start();
+      await t.ticks(10);
+      const i = await t.addPlayer("Dana", meta as never);
+      await t.advance(500);
+      const [joiner] = owner(t).joiners();
+      expect(joiner).toEqual({
+        id: idOf(t, i),
+        name: "Dana",
+        why: null,
+        ...(device !== undefined && { device }),
+      });
+      expect("device" in (joiner as object)).toBe(device !== undefined);
+    }
+  });
+});
+
 describe("late join: the owner's tap seats a pending joiner", () => {
   it("three seats, a fourth is pending with no game data, then let in; a fifth is refused", async () => {
     const t = await make(3);
