@@ -99,6 +99,15 @@ export interface AreaWorld {
    * new run) has another, so a page that sees a new one starts its belts over (`beltstore.ts`).
    */
   stream: number;
+  /**
+   * What `shownStatus` saw of blocked smelters, by building id: the belt tick of the first look of
+   * the run and of the last one (`jam.ts`). Shared by the chunk picture and the opened machine, so
+   * both say the same. Not saved. An entry goes at the first look without a blocker, and one not
+   * looked at for a while is swept.
+   */
+  jams: Map<number, { from: number; last: number }>;
+  /** The belt tick the jams were last swept at. */
+  jamSweep: number;
 }
 
 /** A belt stream id: 1 to 2^31 - 1, different for every world made (not part of the rules). */
@@ -115,6 +124,8 @@ export const newAreaWorld = (): AreaWorld => ({
   overviewStamp: -1,
   reports: new Map(),
   belts: new Map(),
+  jams: new Map(),
+  jamSweep: 0,
 });
 
 export const newSeatArea = (): SeatArea => ({

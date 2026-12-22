@@ -889,12 +889,13 @@ export function Board(props: BoardProps) {
   }, [tellClose, setOthers]);
   useEffect(() => {
     // Also while their items are only wanted, not on screen yet: a wish left over would open them
-    // again on the next day.
+    // again on the next day. The owner is told too, once, so it stops streaming them.
     if (phase !== "day" && (othersRef.current || wantedInventory(cacheRef.current) !== null)) {
       closeOpenedInventory(cacheRef.current);
       setOthers(null);
+      tellClose();
     }
-  }, [phase, setOthers]);
+  }, [phase, setOthers, tellClose]);
   // The Reports list asks for an earlier day, and says when its screen closed.
   const openReport = useCallback((id: number | null) => run({ type: "openReport", id }), [run]);
   // What this page has seen of the day-end sequences: one look per report id (page memory only).

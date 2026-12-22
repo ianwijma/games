@@ -3642,6 +3642,41 @@ describe("Board: the machine panel (3A)", () => {
       expect(m.cache.wantInv).toBeNull();
     });
 
+    /** The day ends under the page's eyes. */
+    const endDay = (m: Mounted) => {
+      m.rig.state.phase = "shift";
+      m.rig.state.earned = m.rig.state.quota;
+      m.rig.head.reportId = m.rig.head.day;
+      m.refresh();
+      m.pump();
+    };
+
+    it("a day that ends with their items open tells the owner once, so it stops sending them (3B)", () => {
+      const { m } = setup();
+      tapOnPlayer(m);
+      theirs(m, 3);
+      expect($(".mod-others")).not.toBeNull();
+      m.act.mockClear();
+      endDay(m);
+      expect(host.querySelector(".mod-others")).toBeNull();
+      expect(m.act.mock.calls).toEqual([[{ type: "closeInv" }]]);
+      m.refresh();
+      m.pump(3);
+      expect(m.act).toHaveBeenCalledTimes(1);
+    });
+
+    it("a day that ends with their items only wanted tells the owner once too (3B)", () => {
+      const { m } = setup();
+      tapOnPlayer(m);
+      expect(m.cache.wantInv).toBe(m.rig.ids[1]);
+      m.act.mockClear();
+      endDay(m);
+      expect(m.act.mock.calls).toEqual([[{ type: "closeInv" }]]);
+      m.refresh();
+      m.pump(3);
+      expect(m.act).toHaveBeenCalledTimes(1);
+    });
+
     it("closing a panel while input is off owes the close, and it goes out once when input is back", () => {
       const input = { on: true };
       const { m, machine } = setup({ input });

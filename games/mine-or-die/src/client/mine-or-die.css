@@ -2222,7 +2222,10 @@ body:has(.mod-joinbar) .join-banner:not(.mod-joinbar) {
 }
 
 .mod-status[data-st="full"],
-.mod-status[data-st="nofuel"] {
+.mod-status[data-st="nofuel"],
+.mod-status[data-st="muchcoal"],
+.mod-status[data-st="muchore"],
+.mod-status[data-st="muchstone"] {
   border: 2px dashed var(--mod-short);
 }
 

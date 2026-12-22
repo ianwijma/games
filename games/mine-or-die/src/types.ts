@@ -184,8 +184,20 @@ export interface MachineState {
   t: number;
 }
 
-/** What a machine's picture shows. `idle`: it waits for input. */
-export type MachineStatus = "working" | "idle" | "full" | "nofuel" | "norecipe";
+/**
+ * What a machine's picture shows. `idle`: it waits for input. `muchcoal`, `muchore` and `muchstone`
+ * (a smelter only, from `shownStatus`, never from `machineStatus`): an item at the end of its belt
+ * has no room, and the smelter waits for something behind it (d299).
+ */
+export type MachineStatus =
+  | "working"
+  | "idle"
+  | "full"
+  | "nofuel"
+  | "norecipe"
+  | "muchcoal"
+  | "muchore"
+  | "muchstone";
 
 /** What changed in one chunk. The terrain itself is never stored (d96). */
 export interface ChunkDelta {

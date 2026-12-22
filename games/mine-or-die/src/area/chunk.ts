@@ -11,8 +11,8 @@ import { chestFull } from "../contents";
 import { footprint, mineStatus } from "../factory";
 import { GROUND, OVERLAY_TREE } from "../gen";
 import { ITEM_IDS, type ItemId, ORE_ITEMS } from "../items";
+import { shownStatus, sweepJams } from "../jam";
 import { KINDS, lanesOf } from "../kinds";
-import { machineStatus } from "../machine";
 import { RECIPE_LIST, recipesFor } from "../recipes";
 import { NODE_TICKS, TUNING, WORLD } from "../tuning";
 import type { Building, BuildingKind, ChunkDelta, MineState, Rot, World } from "../types";
@@ -183,6 +183,8 @@ function statePictures(
 ): void {
   const now = world.area.ticks;
   const hold = TUNING.pictureHoldTicks;
+  // A blocked smelter that is gone from every look leaves nothing behind either.
+  sweepJams(world);
   // Every tile-keyed streak key written in this encode: the others are of a building that is gone.
   const live = new Set<string>();
   const keep = (name: string, index: string): string => {
@@ -250,7 +252,7 @@ function statePictures(
     const b = delta.b?.[index];
     if (!b || !KINDS[b.kind].works) continue;
     for (const name of ["mr", "ms", "mw"]) keep(name, index);
-    const real = MACHINE_STATUS.indexOf(machineStatus(b, m));
+    const real = MACHINE_STATUS.indexOf(shownStatus(world, b, m));
     const recipe = m.r === undefined ? -1 : RECIPE_LIST.findIndex((r) => r.id === m.r);
     const was = streak[`ms${index}`];
     const fresh = was === undefined || streak[`mr${index}`] !== recipe + 1;

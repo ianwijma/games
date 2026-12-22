@@ -152,6 +152,8 @@ export const TUNING = {
   treeGrowMinutes: 3,
   /** A closed pocket of fewer open tiles than this counts as being shut in. */
   shutInTiles: 40,
+  /** Belt ticks a blocked smelter must have been blocked at every look before it says so (d299). */
+  jamTicks: 60,
 } as const;
 
 /** Ticks of play a planted tree takes to grow up. */

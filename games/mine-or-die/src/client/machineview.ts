@@ -6,6 +6,7 @@
 import type { MachineSlots } from "../area/wire";
 import type { ItemId } from "../items";
 import { KINDS } from "../kinds";
+import { MUCH_COAL, MUCH_ORE, MUCH_STONE } from "../labels";
 import { craftTicks, SLOT_FUEL, SLOT_OUT } from "../machine";
 import { type Recipe, recipeOf } from "../recipes";
 import { TICK_RATE } from "../tuning";
@@ -79,6 +80,9 @@ export function statusWords(s: MachineSlots): string {
   if (s.st === "working") return "Working";
   if (s.st === "full") return "Output full";
   if (s.st === "nofuel") return "No coal";
+  if (s.st === "muchcoal") return MUCH_COAL;
+  if (s.st === "muchore") return MUCH_ORE;
+  if (s.st === "muchstone") return MUCH_STONE;
   const missing = recipe.fed.find((f, i) => (s.in[i] ?? 0) < f.n);
   return missing ? `Waiting for ${ITEM_NAMES[missing.item].toLowerCase()}` : "Waiting";
 }

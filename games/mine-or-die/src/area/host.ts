@@ -6,7 +6,8 @@
  */
 import { GameError, type PlayerId } from "@games/game";
 import { AREA_PIECE_BYTES } from "@games/realtime";
-import { machineAtTile, machineInReach, machineOf, machineStatus, recipeIn } from "../machine";
+import { shownStatus } from "../jam";
+import { machineAtTile, machineInReach, machineOf, recipeIn } from "../machine";
 import { M } from "../messages";
 import { createOverviewDelivery, type OverviewDelivery, type OverviewOut } from "../overview";
 import { TUNING } from "../tuning";
@@ -303,7 +304,7 @@ export function area(
       s.mcSent = null;
       add([{ k: "mc", id: open.id, x: open.x, y: open.y, s: null } satisfies MachinePiece]);
     } else {
-      const slots = machineSlots(b, m);
+      const slots = machineSlots(world, b, m);
       const json = JSON.stringify(slots);
       if (json !== s.mcSent && A.ticks - s.mcAt >= TUNING.invMinTicks) {
         s.mcSent = json;
@@ -448,7 +449,7 @@ export function closeInventory(world: World, actor: PlayerId): void {
 // -- machines (actions) ------------------------------------------------------------------------------
 
 /** What the opener sees of a machine: the slots as counts, one input per input of the recipe. */
-export function machineSlots(b: Building, m: MachineState): MachineSlots {
+export function machineSlots(world: World, b: Building, m: MachineState): MachineSlots {
   const recipe = recipeIn(m);
   return {
     r: recipe ? recipe.id : null,
@@ -457,7 +458,7 @@ export function machineSlots(b: Building, m: MachineState): MachineSlots {
     b: m.b ?? 0,
     out: m.out,
     t: m.t,
-    st: machineStatus(b, m),
+    st: shownStatus(world, b, m),
   };
 }
 

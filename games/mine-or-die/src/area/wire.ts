@@ -60,6 +60,9 @@ export const MACHINE_STATUS: readonly MachineStatus[] = [
   "full",
   "nofuel",
   "norecipe",
+  "muchcoal",
+  "muchore",
+  "muchstone",
 ];
 export type Section = (typeof SECTIONS)[number];
 
