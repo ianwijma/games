@@ -707,6 +707,50 @@ describe("world lifetime: disk captures (2B) and the fence", () => {
     expectNoItemLost(fx, t);
   });
 
+  it("run binding: a disk capture of a held worker carries the stamp of the moment it was asked", async () => {
+    const fx = fixture();
+    let binding = { worldId: "w-1", runId: 1 };
+    const t = await startWorldTable(fx, 3, {
+      sessionOptions: (i: number) => (i === 0 ? { stampCapture: () => binding } : {}),
+    });
+    await t.advance(800);
+    await t.disconnect(0);
+    t.freezeSimulation(0);
+    const asked = t.sessions[0]?.capture({
+      pause: false,
+      kind: "linkLost",
+    }) as Promise<RealtimeCapture<Head> | null>;
+    binding = { worldId: "w-1", runId: 2 }; // a rebind starts the next run before the answer
+    await t.reconnect(0);
+    await t.wakeSimulation(0);
+    const cap = await t.run(asked);
+    expect(cap?.stamp).toEqual({ worldId: "w-1", runId: 1 });
+  });
+
+  it("run binding: the link-loss capture of a world page is stamped at the loss", async () => {
+    const fx = fixture();
+    const saved: RealtimeCapture<Head>[] = [];
+    let binding = { worldId: "w-1", runId: 1 };
+    const t = await startWorldTable(fx, 3, {
+      sessionOptions: (i: number) =>
+        i === 0
+          ? {
+              onCapture: (c: RealtimeCapture<Head>) => void saved.push(c),
+              stampCapture: () => binding,
+            }
+          : {},
+    });
+    await t.advance(800);
+    t.freezeSimulation(0);
+    await t.disconnect(0);
+    binding = { worldId: "w-2", runId: 2 }; // another run binds before the worker answers
+    await t.wakeSimulation(0);
+    await t.advance(500);
+    expect(saved).toHaveLength(1);
+    expect(saved[0]?.kind).toBe("linkLost");
+    expect(saved[0]?.stamp).toEqual({ worldId: "w-1", runId: 1 });
+  });
+
   it("a final Leave while held drains the capture before the worker ends", async () => {
     const fx = fixture();
     const saved: RealtimeCapture<Head>[] = [];

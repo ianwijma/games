@@ -2297,11 +2297,13 @@ export function createRealtimeSession<
     const linkCapture = () => {
       const r = run;
       if (!r || !saveGame || !options.onCapture) return;
+      // Read at the trigger (2B): a rebind or a new run may come before the worker answers.
+      const stamp = takeStamp();
       void requestCapture(r, { pause: false, kind: captureKind(), ended: false }, false).then(
         (result) => {
           if (!result || sameTickAsLast(result)) return;
           noteCapture(result);
-          options.onCapture?.(result);
+          options.onCapture?.(stamped(result, stamp) as RealtimeCapture<State>);
         },
       );
     };
