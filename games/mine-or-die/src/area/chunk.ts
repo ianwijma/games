@@ -11,7 +11,7 @@ import { chestFull } from "../contents";
 import { footprint, mineStatus } from "../factory";
 import { ITEM_IDS, type ItemId, ORE_ITEMS } from "../items";
 import { DIRS, KINDS, lanesOf } from "../kinds";
-import { BELT_TICKS_PER_TILE, TUNING, WORLD } from "../tuning";
+import { BELT_TICKS_PER_TILE, NODE_TICKS, TUNING, WORLD } from "../tuning";
 import type { Building, BuildingKind, ChunkDelta, MineState, Rot, World } from "../types";
 import { buildingAt, isPit, locate, terrainOf, tileAt, walkable } from "../world";
 import {
@@ -285,7 +285,9 @@ function statePictures(
 }
 
 /**
- * The items each splitter of a chunk holds, front first: `[item, lane in, lane out]`. The lane an
+ * The items each splitter of a chunk holds standing, front first (blocked: ready to go on and not
+ * gone on): `[item, lane in, lane out]`. An item only crossing is not listed, the page draws it
+ * where a belt run ends on the splitter. The lane an
  * item came in by is not kept by the rules; as on a page that watched the belts, the newest item
  * took the lane the turn `ri` says and the one before it the other. The lane out is the one the
  * rules take it by: the outputs that lead to a belt, a splitter or the pit, in turn order.
@@ -311,11 +313,11 @@ function splitterHolds(world: World, delta: ChunkDelta, out: ChunkContent): void
       taken.add(lane);
       from[s] = lane;
     }
-    out.sp[index] = tile.q.flatMap(([item], s) => [
-      ITEM_IDS.indexOf(item),
-      from[s] as number,
-      to[s] as number,
-    ]);
+    // Only the ones standing (ready to go on): the page draws every crossing itself.
+    const standing = tile.q.flatMap(([item, pos], s) =>
+      pos >= NODE_TICKS ? [ITEM_IDS.indexOf(item), from[s] as number, to[s] as number] : [],
+    );
+    if (standing.length > 0) out.sp[index] = standing;
   }
 }
 

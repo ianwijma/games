@@ -12,7 +12,7 @@ import { encodeContent, fullPart } from "../area/chunk";
 import { type AreaCache, applyArea, cacheView, createAreaCache } from "../area/guest";
 import { ORE_ITEMS } from "../items";
 import { createRig, type Rig } from "../testing";
-import { BELT_TICKS_PER_TILE, TICK_RATE } from "../tuning";
+import { BELT_TICKS_PER_TILE, NODE_TICKS, TICK_RATE } from "../tuning";
 import { terrainOf } from "../world";
 import { BeltRuns, STEP_MS } from "./beltruns";
 
@@ -20,6 +20,8 @@ const SETTINGS = { side: 128, orePlenty: "normal" as const };
 const T = BELT_TICKS_PER_TILE;
 const X0 = 48;
 const EPS = 1e-6;
+/** Over a whole line with a splitter (four runs and what it holds), the drawn count is the host's within this. */
+const LINE_WITHIN = 3;
 /** An item that came in at a run's start is this far along (ticks) when the page first hears of it. */
 const START_ZONE = 12;
 
@@ -81,7 +83,7 @@ function belts(rig: Rig, tiles: Tiles, rot: 0 | 3 = 0): void {
 const real = (rig: Rig, tiles: Tiles): number =>
   tiles.reduce((n, [x, y]) => n + (rig.beltAt(x, y)?.q.length ?? 0), 0);
 
-type Kind = "pit" | "chest" | "splitter" | "edge" | "open";
+type Kind = "pit" | "chest" | "splitter" | "merge" | "edge" | "open";
 
 interface Scene {
   rig: Rig;
@@ -90,6 +92,8 @@ interface Scene {
   keys: string[];
   /** The x of each mine: it puts items on the belt row below it, within a tile or so. */
   mineXs: number[];
+  /** A splitter on the line: where it is and what the page reads it by. */
+  split?: { x: number; y: number; key: string; index: number };
 }
 
 /** Whether tile `x` of a run is where a mine (or a splitter's output) really adds items. */
@@ -123,7 +127,32 @@ function scene(kind: Kind, n: number): Scene {
       belts(rig, TO_PIT, 3);
       belts(rig, two);
       const mineXs = mines(rig, Math.min(n, 4), X0, 70);
-      return { rig, runs: [into, one, two, TO_PIT], keys: ["3,4", "4,4"], mineXs };
+      const split = { x: X0 + 8, y: 70, key: "3,4", index: 6 * 16 + 8 };
+      return { rig, runs: [into, one, two, TO_PIT], keys: ["3,4", "4,4"], mineXs, split };
+    }
+    case "merge": {
+      // Two lines join into one belt: a belt with two feeders starts a run of its own.
+      const a = row(X0, X0 + 7, 70);
+      const b = [...row(X0, X0 + 7, 75), [56, 75], [56, 74], [56, 73], [56, 72], [56, 71]] as Tiles;
+      const m = row(56, 63, 70);
+      belts(rig, a);
+      belts(rig, row(X0, X0 + 7, 75));
+      belts(rig, [[56, 75]], 3);
+      belts(
+        rig,
+        [
+          [56, 74],
+          [56, 73],
+          [56, 72],
+          [56, 71],
+        ],
+        3,
+      );
+      belts(rig, m);
+      rig.put("chest", 64, 70, 0);
+      const top = mines(rig, Math.min(n, 3), X0, 70);
+      const low = mines(rig, Math.min(n, 2), X0, 75);
+      return { rig, runs: [a, b, m], keys: ["3,4", "4,4"], mineXs: [...top, ...low] };
     }
     case "edge": {
       // One line over the edge between chunks (3, 4) and (4, 4): two runs, ending at a chest.
@@ -220,11 +249,16 @@ interface Flow {
   streak: Record<string, Record<string, number>>;
   ver: number;
   prev: (number[] | undefined)[];
+  /** The places inside the splitter a frame ago. */
+  splitPrev?: number[];
   last: number;
   bad: string[];
   /** Frames looked at, and how far the drawn count was from the host's at most. */
   frames: number;
   worst: number;
+  /** Steady frames the host's splitter held an item, and the ones the page drew it empty. */
+  heldFrames: number;
+  emptyFrames: number;
 }
 
 function flow(sc: Scene): Flow {
@@ -241,6 +275,8 @@ function flow(sc: Scene): Flow {
     bad: [],
     frames: 0,
     worst: 0,
+    heldFrames: 0,
+    emptyFrames: 0,
   };
 }
 
@@ -271,6 +307,41 @@ function look(f: Flow, countWithin: number | null): void {
       }
     }
   });
+  // The splitter: what the page draws inside it keeps to the splitter (never past its far edge),
+  // is never further back than a frame before, and over the line (runs, splitter, runs) nothing
+  // vanishes or comes from nowhere: the drawn total is the host's within a few items.
+  const sp = f.sc.split;
+  if (sp) {
+    const q = f.sim.tile(sp.key, sp.index) ?? [];
+    const cur = q.map((e) => f.sim.drawPos(e)).sort((a, b) => b - a);
+    for (const p of cur) {
+      if (p < -EPS || p > NODE_TICKS + EPS) f.bad.push(`tick ${f.sc.rig.tick} splitter at ${p}`);
+    }
+    if (
+      f.splitPrev &&
+      dtTicks > 0 &&
+      !follows(f.splitPrev, cur, NODE_TICKS, dtTicks, () => false)
+    ) {
+      f.bad.push(`tick ${f.sc.rig.tick} splitter ${f.splitPrev.join(" ")} -> ${cur.join(" ")}`);
+    }
+    f.splitPrev = cur;
+    if (countWithin !== null) {
+      const hostSplit = f.sc.rig.splitAt(sp.x, sp.y)?.q.length ?? 0;
+      const total =
+        f.sc.runs.reduce((n, tiles) => n + drawnOn(f.sim, tiles).length, 0) + cur.length;
+      const host = f.sc.runs.reduce((n, tiles) => n + real(f.sc.rig, tiles), 0) + hostSplit;
+      const off = Math.abs(total - host);
+      f.worst = Math.max(f.worst, off);
+      // No item vanishes inside the building: when the host holds one, the page draws one.
+      if (hostSplit > 0) {
+        f.heldFrames += 1;
+        if (cur.length === 0) f.emptyFrames += 1;
+      }
+      if (off > LINE_WITHIN) {
+        f.bad.push(`tick ${f.sc.rig.tick} line: drawn ${total}, host ${host}`);
+      }
+    }
+  }
   f.last = now;
   f.frames += 1;
 }
@@ -302,7 +373,7 @@ const report = (f: Flow): string =>
   `${f.bad.length} bad frames of ${f.frames}:\n${f.bad.slice(0, 3).join("\n")}`;
 
 describe("drawn belt items keep their identity", () => {
-  const kinds: Kind[] = ["pit", "chest", "splitter", "edge", "open"];
+  const kinds: Kind[] = ["pit", "chest", "splitter", "merge", "edge", "open"];
   for (const kind of kinds) {
     for (const n of [1, 3, 6]) {
       it(`${kind}, ${n} mine${n > 1 ? "s" : ""}: late, skipped and merged updates, then steady`, () => {
@@ -320,6 +391,11 @@ describe("drawn belt items keep their identity", () => {
         f.bad.length = 0;
         f.worst = 0;
         drive(f, rand, 300, { most: 3, skip: 0, merge: 0, within: 1 });
+        if (sc.split) {
+          // The page draws what crosses the splitter: it is seldom empty while the host holds one.
+          expect(f.heldFrames).toBeGreaterThan(5);
+          expect(f.emptyFrames / f.heldFrames).toBeLessThan(0.15);
+        }
         expect(f.bad.length, report(f)).toBe(0);
       });
     }

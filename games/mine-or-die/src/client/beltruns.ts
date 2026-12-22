@@ -25,11 +25,12 @@
  * Pure: no timers, no canvas. The caller gives it the frame time.
  */
 import { type AreaCache, beltRunsOf, chunkVersion, splitsOf } from "../area/guest";
+import { exitLanes, splitterLayout } from "../art/pieces";
 import type { BeltQueue } from "../beltflow";
 import type { ItemId } from "../items";
-import { DIRS } from "../kinds";
+import { DIRS, tilesOf } from "../kinds";
 import { BELT_GAP, BELT_TICKS_PER_TILE, NODE_TICKS, TICK_RATE, TUNING, WORLD } from "../tuning";
-import type { WorldView } from "../world";
+import { buildingAt, isPit, locate, type WorldView } from "../world";
 
 /** Milliseconds of one rules tick. */
 export const STEP_MS = 1000 / TICK_RATE;
@@ -40,6 +41,8 @@ const CAP = TUNING.beltCap;
 const CHUNK = WORLD.chunk;
 const T = BELT_TICKS_PER_TILE;
 const END_EPS = 1e-9;
+/** Ticks an item the area does not list waits at the far edge of a splitter after crossing it. */
+const GRACE = 4;
 /** A drawn item and a listed one this close (ticks) are the same item: the news is a little late. */
 const SAME = 12;
 
@@ -67,6 +70,8 @@ interface Run {
   n: number;
   /** The frame time (ms) of the last step, or -1 when the run was never looked at. */
   at: number;
+  /** The tile just past the run's end (map coordinates), or null when the run ends at a hole. */
+  exit: { x: number; y: number } | null;
 }
 
 /** A tile of a run: which run, and how far along it (in belts). */
@@ -98,23 +103,38 @@ interface HeldItem {
 interface Held {
   items: HeldItem[];
   at: number;
+  /** The output lane the next item that crosses is given (the page alternates them). */
+  turn: number;
 }
 
 /**
- * Works what the area says a splitter holds (front first) into what the page shows: an item the
- * page has and the area still lists stays, one the page has and the area dropped finishes its
- * crossing, one the area lists and the page has not comes in at the back of the splitter.
+ * Works what the area says a splitter holds (front first: the items standing in it, blocked) into
+ * what the page shows. The page draws the crossing of every other item itself (`cross`), so an
+ * item the area lists is first looked for among those: it is the same one, now standing. One the
+ * page has and the area does not list finishes its crossing and goes; one the area lists and the
+ * page has not stands there at once.
  */
 function holdWork(h: Held, wire: readonly { item: ItemId; from: number; to: number }[]): void {
-  const mine = h.items.filter((e) => !e.gone);
+  const pool = h.items.slice();
   const next: HeldItem[] = [];
   for (const w of wire) {
-    const at = mine.findIndex((e) => e.item === w.item && e.from === w.from && e.to === w.to);
-    if (at >= 0) next.push(mine.splice(at, 1)[0] as HeldItem);
-    else next.push({ ...w, age: 0, gone: false });
+    let at = pool.findIndex((e) => !e.gone && e.item === w.item && e.from === w.from);
+    if (at < 0) at = pool.findIndex((e) => e.item === w.item);
+    if (at >= 0) {
+      const e = pool.splice(at, 1)[0] as HeldItem;
+      e.from = w.from;
+      e.to = w.to;
+      e.gone = false;
+      next.push(e);
+    } else {
+      next.push({ ...w, age: NODE_TICKS, gone: false });
+    }
   }
-  for (const e of mine) e.gone = true;
-  h.items = [...h.items.filter((e) => e.gone && !mine.includes(e)), ...mine, ...next].slice(0, 6);
+  // The ones the area does not list: a standing one has gone on by its belt; one still crossing
+  // finishes (and waits a moment for the area to list it, if it is about to stand).
+  const rest = pool.filter((e) => e.gone || e.age < NODE_TICKS);
+  for (const e of rest) e.gone = true;
+  h.items = [...rest, ...next].slice(0, 6);
 }
 
 /** The pieces of a belt's picture the renderer reads. `BeltRuns` is one. */
@@ -211,6 +231,7 @@ export class BeltRuns implements BeltReader {
           gone: new Uint8Array(r.length * CAP),
           n: 0,
           at: -1,
+          exit: null,
         };
         this.runs.set(id, run);
       } else {
@@ -224,6 +245,7 @@ export class BeltRuns implements BeltReader {
       // The tiles of the run: from its start, along each belt's turn.
       let x = r.index % CHUNK;
       let y = Math.floor(r.index / CHUNK);
+      run.exit = null;
       for (let j = 0; j < r.length; j++) {
         const index = y * CHUNK + x;
         tiles.set(index, { run, j });
@@ -232,6 +254,7 @@ export class BeltRuns implements BeltReader {
         const d = DIRS[b.rot] as readonly [number, number];
         x += d[0];
         y += d[1];
+        if (j === r.length - 1) run.exit = { x: b.x + d[0], y: b.y + d[1] };
         if (x < 0 || y < 0 || x >= CHUNK || y >= CHUNK) break;
       }
     }
@@ -244,7 +267,7 @@ export class BeltRuns implements BeltReader {
       splits.push(id);
       let h = this.holds.get(id);
       if (!h) {
-        h = { items: [], at: -1 };
+        h = { items: [], at: -1, turn: 0 };
         this.holds.set(id, h);
       }
       holdWork(h, wire);
@@ -266,25 +289,63 @@ export class BeltRuns implements BeltReader {
     const have = this.chunks.get(key);
     if (!have) return;
     for (const id of have.ids) this.runs.delete(id);
-    for (const id of have.splits) this.holds.delete(id);
+    for (const id of this.holds.keys()) if (id.startsWith(`${key}:`)) this.holds.delete(id);
     this.chunks.delete(key);
+  }
+
+  /** Moves a splitter's items on to the frame time; the ones the area does not list go when across. */
+  private age(h: Held): void {
+    if (h.at === this.now) return;
+    const first = h.at < 0 || this.now - h.at > MAX_GAP_MS;
+    const ticks = first ? 0 : (Math.max(0, this.now - h.at) / STEP_MS) * this.rate;
+    h.at = this.now;
+    let w = 0;
+    for (const e of h.items) {
+      // One the area lists stands at the far edge; one it does not waits `GRACE` more ticks there.
+      e.age = Math.min(e.gone ? NODE_TICKS + GRACE : NODE_TICKS, e.age + ticks);
+      if (!(e.gone && e.age >= NODE_TICKS + GRACE)) h.items[w++] = e;
+    }
+    h.items.length = w;
+  }
+
+  /**
+   * An item left the end of a run: when what lies past the end is a splitter, the page draws the
+   * crossing itself (the area does not list an item for the few ticks it is inside): it comes in by
+   * the lane the run feeds and goes out by the next lane that leads somewhere.
+   */
+  private cross(run: Run, item: ItemId): void {
+    const world = this.world;
+    const exit = run.exit;
+    if (!world || !exit) return;
+    const b = buildingAt(world, exit.x, exit.y);
+    if (b?.kind !== "splitter") return;
+    const lane = tilesOf("splitter", b.x, b.y, b.rot).findIndex(
+      (t) => t.x === exit.x && t.y === exit.y,
+    );
+    if (lane < 0) return;
+    const at = locate(b.x, b.y);
+    const id = `${at.key}:${at.index}`;
+    let h = this.holds.get(id);
+    if (!h) {
+      h = { items: [], at: this.now, turn: 0 };
+      this.holds.set(id, h);
+    }
+    this.age(h);
+    const layout = splitterLayout(b.rot);
+    const leads = layout.lanes.map((l) => {
+      const o = buildingAt(world, b.x + l.out.dx, b.y + l.out.dy)?.kind;
+      return o === "belt" || o === "splitter" || isPit(world, b.x + l.out.dx, b.y + l.out.dy);
+    });
+    const to = exitLanes(1, h.turn, leads, -1)[0] as number;
+    h.turn = (to + 1) % layout.lanes.length;
+    if (h.items.length < 6) h.items.push({ item, from: lane, to, age: 0, gone: true });
   }
 
   /** The items inside the splitter at `k`, `i`: ticks inside each, front first; undefined when none. */
   private inside(k: string, i: number): BeltQueue | undefined {
     const h = this.holds.get(`${k}:${i}`);
     if (!h) return undefined;
-    const first = h.at < 0 || this.now - h.at > MAX_GAP_MS;
-    const ticks = first ? 0 : (Math.max(0, this.now - h.at) / STEP_MS) * this.rate;
-    if (h.at !== this.now) {
-      h.at = this.now;
-      let w = 0;
-      for (const e of h.items) {
-        e.age = Math.min(NODE_TICKS, e.age + ticks);
-        if (!(e.gone && e.age >= NODE_TICKS)) h.items[w++] = e;
-      }
-      h.items.length = w;
-    }
+    this.age(h);
     const q = this.queue;
     q.length = 0;
     this.laneBuf.length = 0;
@@ -292,7 +353,7 @@ export class BeltRuns implements BeltReader {
       if (q.length >= this.pool.length) break;
       const slot = this.pool[q.length] as [ItemId, number];
       slot[0] = e.item;
-      slot[1] = e.age;
+      slot[1] = Math.min(NODE_TICKS, e.age);
       q.push(slot);
       const lane = this.lanePool[q.length - 1] as { from: number; to: number };
       lane.from = e.from;
@@ -420,6 +481,7 @@ export class BeltRuns implements BeltReader {
         ? run.gone[0] === 1
         : !run.backed || run.n > run.target || run.gone[0] === 1;
       if (!out) break;
+      this.cross(run, run.kind[0] as ItemId);
       this.leave(run);
     }
     // Without a list, in at the start one at a time while fewer are drawn than the area says.
