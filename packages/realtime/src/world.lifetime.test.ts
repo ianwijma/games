@@ -335,6 +335,34 @@ function refuseCapture(t: WorldTable, epoch: number, how: "lose" | "stale") {
   });
 }
 
+describe("world lifetime: a capture dropped for size", () => {
+  it("fails the run, and a later `committed` never makes the dropped head the confirmed one", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const fx = fixture();
+    const t = await startWorldTable(fx, 3);
+    await t.advance(800);
+    const small = (t.savedGame() as RoundState<Head>).tick;
+    const epoch0 = t.savedGame()?.worldEpoch;
+    // The worker's head grows past the 48,000 limit (it does not compress), then the rebind.
+    fx.world().growHead = 60_000;
+    await t.advance(100); // the worker ticks on, its saves are dropped for size
+    await t.disconnect(0);
+    await t.reconnect(0); // the capture at the held tick carries the big head
+    await t.advance(1_000);
+    expect(t.sessions[0]?.getSnapshot().view?.loadFailed).toBe(true);
+    // The relay never stored the capture.
+    expect(t.savedGame()?.game.pad.length).toBeLessThan(60_000);
+    expect(t.savedGame()?.tick).toBeGreaterThanOrEqual(small);
+    // Later commits of the page (its heartbeat) are confirmed by the relay: the head it stores is
+    // still the last one it was sent, never the dropped capture.
+    await t.advance(5_000);
+    expect(t.sessions[0]?.getSnapshot().view?.loadFailed).toBe(true);
+    expect(t.savedGame()?.game.pad.length).toBeLessThan(60_000);
+    expect(t.savedGame()?.worldEpoch).toBe(epoch0);
+    spy.mockRestore();
+  });
+});
+
 describe("world lifetime: a capture the relay refuses", () => {
   it("refused on an open socket (an `error` that names its seq): a new rebind under worldEpoch + 1 again, then the resume", async () => {
     const fx = fixture();

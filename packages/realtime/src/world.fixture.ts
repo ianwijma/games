@@ -67,6 +67,8 @@ export class TestWorld {
   have = new Map<string, Set<string>>();
   /** A test takes over what `area` returns (null: the normal items). */
   override: ((seat: string, budget: number) => Json[] | null) | null = null;
+  /** A test sets a length: from the next tick the head's pad is this long (an incompressible head). */
+  growHead: number | null = null;
   constructor(
     readonly config: WConfig,
     readonly seed: number,
@@ -145,6 +147,8 @@ export function createWorldGame(
     createScratch: () => null,
     tick(state, _scratch, _inputs, ctx) {
       state.ticks++;
+      const grow = ctx.world.growHead;
+      if (grow !== null && state.pad.length !== grow) state.pad = noise(grow);
       ctx.world.ticks++;
       ctx.world.belt++;
       if (state.ticks % 5 === 0) {

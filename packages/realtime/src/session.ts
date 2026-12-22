@@ -1226,6 +1226,7 @@ export function createRealtimeSession<
       }
       // The size limit is on the packed frame, checked by the net client. A capture over it fails
       // the run like a refused one: it cannot be committed, so it cannot be the page's head.
+      const seqBox: { seq: number | null } = { seq: null };
       const seq = ctx.commit(
         state,
         undefined,
@@ -1238,6 +1239,13 @@ export function createRealtimeSession<
               latest = state;
               return;
             }
+            // The relay never stored it: no later `committed` may count as this head.
+            const q = seqBox.seq;
+            if (q !== null) {
+              sentSaves.delete(q);
+              commitTicks.delete(q);
+              commitSentAt.delete(q);
+            }
             reportTooBig("save", bytes, MAX_SAVE_BYTES);
             if (disposed || run !== r || r.mode !== "confirming") return;
             loadFailed = true;
@@ -1248,6 +1256,7 @@ export function createRealtimeSession<
       );
       // No link: the status change that follows holds the run again (W5).
       if (seq === null) return;
+      seqBox.seq = seq;
       if (r.rebindTimer !== null) clock.clearTimer(r.rebindTimer);
       r.rebindTimer = null;
       r.worldEpoch = state.worldEpoch ?? r.worldEpoch + 1;
@@ -1421,7 +1430,15 @@ export function createRealtimeSession<
                 const q = seqBox.seq;
                 if (!sent) {
                   // No commit, so no confirmation, and the simulation pauses 500 ms ahead.
-                  reportTooBig("save", bytes, MAX_SAVE_BYTES);
+                  // The limit that applied: the whole commit within `AREA_COMMIT_BYTES` when it
+                  // carried pieces and was over that, else the head within `MAX_SAVE_BYTES`.
+                  reportTooBig(
+                    "save",
+                    bytes,
+                    plan && plan.out.length > 0 && bytes > AREA_COMMIT_BYTES
+                      ? AREA_COMMIT_BYTES
+                      : MAX_SAVE_BYTES,
+                  );
                   // Its pieces reached nobody: the seats' streams restart.
                   if (q !== null) area?.commitRefused(q);
                   if (q !== null) {

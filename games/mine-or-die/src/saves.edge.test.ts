@@ -6,7 +6,7 @@
  * stay inside the limits as they go on the wire (packed): 48,000 without `out`, 64,000 whole.
  */
 import { AREA_COMMIT_BYTES, MAX_SAVE_BYTES, type RealtimeCapture } from "@games/realtime";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { openTable, type TableRig } from "./area/harness";
 import { digest, factory, runTo } from "./area/scene";
 import { trace } from "./area/trace";
@@ -113,6 +113,7 @@ describe("the largest map, saved and restored", () => {
             }
           : {},
     });
+    const tooBig = vi.spyOn(console, "error");
     const tr = trace(r);
     await scene(r);
     const { t } = r;
@@ -155,12 +156,20 @@ describe("the largest map, saved and restored", () => {
     expect(Object.keys(ref.world().chunks).sort()).toEqual(restoredKeys);
     expect(stateOf(ref)).toBe(restored);
 
-    // Every commit of the owner's page fit as it went on the wire.
+    // Every commit of the owner's page fit as it went on the wire. A frame dropped for size never
+    // reaches the trace, so the check is that none was dropped: no "too big" report, no seq gap.
+    expect(tooBig.mock.calls.filter((c) => String(c[0]).includes("over the limit"))).toEqual([]);
     expect(tr.commits.length).toBeGreaterThan(0);
     for (const c of tr.commits) {
       expect(c.bare, `commit ${c.seq} without out`).toBeLessThanOrEqual(MAX_SAVE_BYTES);
       expect(c.whole, `commit ${c.seq}`).toBeLessThanOrEqual(AREA_COMMIT_BYTES);
     }
+    const seqs = tr.commits.map((c) => c.seq).sort((a, b) => a - b);
+    for (let i = 1; i < seqs.length; i++) {
+      const gap = (seqs[i] as number) - (seqs[i - 1] as number);
+      expect(gap, `commits ${seqs[i - 1]} to ${seqs[i]}`).toBeLessThanOrEqual(1);
+    }
+    tooBig.mockRestore();
     tr.off();
   });
 });

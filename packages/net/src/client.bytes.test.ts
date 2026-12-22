@@ -2,7 +2,7 @@ import type { ClientMessage } from "@games/protocol";
 import { encode } from "@games/protocol";
 import { createFakeClock, Hub } from "@games/relay-core";
 import { describe, expect, it } from "vitest";
-import { RoomClient } from "./client";
+import { commitHeadBytes, RoomClient } from "./client";
 import { packBusy, packIdle } from "./pack";
 import { memoryStorage } from "./storage";
 import {
@@ -216,6 +216,63 @@ describe("RoomClient upload counters", () => {
     await Promise.resolve();
     expect(state.frames).toHaveLength(frames);
     expect(seen.at(-1)?.[1]).toBe(false);
+  });
+
+  it("commitHeadBytes is the exact size of the commit without its out", () => {
+    const outs = [
+      [{ to: "all" as const, d: { text: 'héllo € 😀 "quoted" \\ 日本語' } }],
+      [
+        { to: "all" as const, d: { n: 1 } },
+        { to: ["a", "b"], d: [1, 2, 3] },
+      ],
+    ];
+    for (const out of outs) {
+      const frame = {
+        t: "commit",
+        seq: 7,
+        state: { rows: [1, 2, 3], s: "é€" },
+        out,
+      } as unknown as ClientMessage;
+      const whole = bytesOf(JSON.stringify(frame));
+      const direct = bytesOf(JSON.stringify({ ...frame, out: [] }));
+      expect(commitHeadBytes(frame, whole)).toBe(direct);
+    }
+    const bare = { t: "commit", seq: 1, state: {}, out: [] } as unknown as ClientMessage;
+    expect(commitHeadBytes(bare, 99)).toBe(99);
+  });
+
+  it("a now commit is measured raw: headMaxBytes applies to the raw head that goes out", async () => {
+    const { flush, state, client } = setup();
+    const c = client();
+    const created = c.create({ name: "Ann" });
+    await flush();
+    await created;
+    const rows = Array.from({ length: 800 }, (_, i) => ({ id: i % 7, name: "repeats-a-lot" }));
+    const out = [{ to: "all" as const, d: { text: "y" } }];
+    const seen: [number, boolean][] = [];
+    const onWire = (bytes: number, sent: boolean) => seen.push([bytes, sent]);
+    const rawHead = bytesOf(JSON.stringify({ rows }));
+    // Fits packed (see the test above) but not raw: a `now` commit goes raw, so it is dropped.
+    const frames = state.frames.length;
+    c.commit(1, { rows }, out, undefined, undefined, {
+      now: true,
+      headMaxBytes: rawHead - 1,
+      onWire,
+    });
+    await flush();
+    await Promise.resolve();
+    expect(state.frames).toHaveLength(frames);
+    expect(seen.at(-1)?.[1]).toBe(false);
+    // The raw head within the limit: sent, raw.
+    c.commit(2, { rows }, out, undefined, undefined, {
+      now: true,
+      headMaxBytes: rawHead + 200,
+      onWire,
+    });
+    await flush();
+    await Promise.resolve();
+    expect(state.frames).toHaveLength(frames + 1);
+    expect(seen.at(-1)?.[1]).toBe(true);
   });
 
   it("counts the leave frame too", async () => {

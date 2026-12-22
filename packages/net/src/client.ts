@@ -40,7 +40,9 @@ export interface SendOptions {
   maxBytes?: number;
   /**
    * `commit` with `out` only: also drop the frame when the commit without its `out` (the checkpoint
-   * part, as packed on the wire) is longer than this many bytes. `onWire` still gets the whole size.
+   * part, as it goes on the wire) is longer than this many bytes. `onWire` still gets the whole size.
+   * The limit applies to what is actually sent: the packed head for a queued commit, the raw head
+   * for a `now` commit (it goes raw, so a head that fits only packed is dropped there).
    */
   headMaxBytes?: number;
   /**
@@ -92,14 +94,20 @@ const newOutbox = (): Outbox => ({
   onDrained: null,
 });
 
+/**
+ * The wire bytes of a commit without its `out`, from the whole frame's `bytes`: the whole minus the
+ * bytes of the `out` array plus the 2 of an empty `[]`. Exact (same encoding, same position), and
+ * only `out` is stringified, not the state again.
+ */
+export function commitHeadBytes(frame: ClientMessage, bytes: number): number {
+  return frame.t === "commit" && frame.out.length > 0 ? bytes - wireBytes(frame.out) + 2 : bytes;
+}
+
 /** Whether a frame of `bytes` wire bytes is within the limits its sender asked for. */
 function fitsLimits(frame: ClientMessage, bytes: number, opts: SendOptions | undefined): boolean {
   if (opts?.maxBytes !== undefined && bytes > opts.maxBytes) return false;
-  if (opts?.headMaxBytes !== undefined) {
-    const head =
-      frame.t === "commit" && frame.out.length > 0 ? wireBytes({ ...frame, out: [] }) : bytes;
-    if (head > opts.headMaxBytes) return false;
-  }
+  if (opts?.headMaxBytes !== undefined && commitHeadBytes(frame, bytes) > opts.headMaxBytes)
+    return false;
   return true;
 }
 
@@ -968,7 +976,8 @@ export class RoomClient {
    * A `now` commit goes out at once, raw (never packed). Waiting saves (commits without `out`) are
    * dropped, their seqs are older. Every other waiting entry (a commit with a view, a send) goes out
    * first, raw, in queue order, so the relay sees the seqs in order. One packing right now is not
-   * sent again: the drain loop sees it is no longer at the front.
+   * sent again: the drain loop sees it is no longer at the front. Raw frames are measured raw:
+   * `maxBytes` and `headMaxBytes` apply to the bytes that really go on the wire here.
    */
   private sendNow(message: ClientMessage, opts: CommitOptions) {
     const box = this.outbox;
