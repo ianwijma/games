@@ -3,6 +3,7 @@
 (Full researcher report, verbatim. Agent: architect -> researcher: HD-era deep map study.)
 
 **Limits first**
+
 - I did not view any map images and did not measure from pixels. Downloading images would have meant creating files through the shell, which your rules forbid. The sizes below come from fan area figures. Every distance or block size I give is I or G.
 - Rockstar has never published an official area for either map.
 - I got no usable data on street widths, block sizes, ramp spacing, parks or building height. Those are G or I.
@@ -11,6 +12,7 @@
 ## GTA IV: Liberty City
 
 **Whole map**
+
 - Total area is about 16 km² (16.14 including water). Land is about 3 sq mi, or 8.4 km² by a second fan measure. V (fan figures).
 - A 2008 poster derived 3.0 sq mi of land and 6 sq mi for the bounding box. The scale was 967 px per mile on IGN's map scan. V.
 - That puts the bounding box at roughly 4 × 4 km. I.
@@ -20,20 +22,21 @@
 - There are no routes out of the city. V.
 
 **Layout and links**
+
 - Broker and Dukes share a big southeastern island. Bohan is a small northeastern island. Algonquin is the central island. Alderney sits to the west, across the river. V.
 - Small islands: Charge (industrial, under the East Borough Bridge), Colony (cemetery, lighthouse, hospital, linked by Leaper's Bridge) and Happiness (statue, no road link). V.
 - Every island except Happiness is linked to Algonquin by bridge or tunnel. V.
 
-| Link | Between | Real-world model |
-|---|---|---|
-| Broker Bridge | Broker and Algonquin | Brooklyn Bridge |
-| Algonquin Bridge | Algonquin and Broker | Manhattan Bridge |
-| East Borough Bridge | Algonquin, Dukes, Bohan and Charge | Triborough Bridge |
-| Dukes Bay Bridge | Dukes and Bohan | Throgs Neck Bridge |
-| Northwood Heights Bridge | Bohan and Algonquin | Alexander Hamilton Bridge |
-| Hickey Bridge | Algonquin and Alderney | George Washington Bridge |
-| Tudor Bridge | Tudor and Acter Industrial Park | Wittpenn Bridge |
-| Booth Tunnel | Algonquin and Alderney | Lincoln Tunnel |
+| Link                     | Between                            | Real-world model          |
+| ------------------------ | ---------------------------------- | ------------------------- |
+| Broker Bridge            | Broker and Algonquin               | Brooklyn Bridge           |
+| Algonquin Bridge         | Algonquin and Broker               | Manhattan Bridge          |
+| East Borough Bridge      | Algonquin, Dukes, Bohan and Charge | Triborough Bridge         |
+| Dukes Bay Bridge         | Dukes and Bohan                    | Throgs Neck Bridge        |
+| Northwood Heights Bridge | Bohan and Algonquin                | Alexander Hamilton Bridge |
+| Hickey Bridge            | Algonquin and Alderney             | George Washington Bridge  |
+| Tudor Bridge             | Tudor and Acter Industrial Park    | Wittpenn Bridge           |
+| Booth Tunnel             | Algonquin and Alderney             | Lincoln Tunnel            |
 
 - All entries are V. The bridge table is from Grand Theft Wiki. The Booth Tunnel is from two pages.
 - **Dukes–Bohan gap filled:** two crossings exist. The Dukes Bay Bridge is the direct one. The East Borough Bridge is a multi-way crossing that also touches Algonquin and Charge. V.
@@ -41,6 +44,7 @@
 - Two bridges join Broker to Algonquin, so a second crossing is always one island-length away. V.
 
 **Highways (V for names, G for geometry)**
+
 - Each borough has one main freeway:
   - Algonquin–Dukes Expressway: Midtown Algonquin to Francis Airport, along the Broker/Dukes boundary. About 1.9 mi.
   - Broker–Dukes Expressway: Downtown Algonquin to northern Dukes, along the east and north shore of the shared island.
@@ -52,13 +56,13 @@
 
 **Per borough**
 
-| Part | Notes |
-|---|---|
+| Part      | Notes                                                                                                                                                                                                                              |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Algonquin | Dense skyscraper core. Middle Park (alien-shaped lake) is the big green space. Star Junction (Times Square), Rotterdam Tower and the Civilization Committee building sit in the middle. Streets are named after state capitals. V. |
-| Broker | Brownstones, projects, a Coney Island boardwalk (Firefly Island). Downtown Broker, Outlook Park, BOABO under the bridges. East districts are rougher. V. |
-| Dukes | Mostly residential. Francis International Airport at the eastern end of the Algonquin–Dukes Expressway. Stadium in Meadow Hills area. V. |
-| Bohan | Smallest island. Run-down projects. Few jumps. V. |
-| Alderney | Industrial and suburban. Container port (Port Tudor), a nuclear plant in Acter, a prison. V. |
+| Broker    | Brownstones, projects, a Coney Island boardwalk (Firefly Island). Downtown Broker, Outlook Park, BOABO under the bridges. East districts are rougher. V.                                                                           |
+| Dukes     | Mostly residential. Francis International Airport at the eastern end of the Algonquin–Dukes Expressway. Stadium in Meadow Hills area. V.                                                                                           |
+| Bohan     | Smallest island. Run-down projects. Few jumps. V.                                                                                                                                                                                  |
+| Alderney  | Industrial and suburban. Container port (Port Tudor), a nuclear plant in Acter, a prison. V.                                                                                                                                       |
 
 - Bohan is the smallest island, described as "practically upstate". V.
 - **Airport:** Francis International sits in Dukes. You cannot fly its aircraft. V. Runway count not found.
@@ -67,12 +71,14 @@
 - **Density gradient:** high-rise Algonquin, then mid-rise Broker, then low-rise Dukes, then industrial Alderney. I.
 
 **Reception**
+
 - Praised: density and atmosphere. Forum posters call it "so alive, so dense" next to V. V.
 - Criticised: traffic on console was too light for a city modelled on New York. Star Junction has too few pedestrians. Some say the city is lifeless despite the crowds, and vehicle variety is low. V.
 
 ## GTA V: Los Santos and Blaine County
 
 **Size**
+
 - Total is 29.28 sq mi (75.84 km²). Land is 48.15 km² (18.59 sq mi). Water is 27.69 km². V (fan).
 - Wikipedia's "49 sq mi" figure is widely repeated but conflicts with the above. I trust 75.84 km² more. V.
 - **Rural vs urban gap filled:**
@@ -82,6 +88,7 @@
 - The map is one island. Ocean lies west, south and east. Blaine County is north of Route 68. V.
 
 **Los Santos districts**
+
 - Wikipedia lists 39 districts, each mapped to an LA counterpart. V.
 - Ring order, west to east:
   - Pacific coast: Del Perro, Vespucci (canals), Pacific Bluffs.
@@ -96,6 +103,7 @@
 - The Vinewood Hills form a ridge along the north edge of the city, so the hills mark where city ends and county begins. I.
 
 **Roads**
+
 - Four Interstates: I-1 Los Santos Freeway, I-2 Del Perro, I-4 Olympic, I-5 La Puerta. I-3 is absent. V.
 - Rural and urban routes: Route 1 Great Ocean Highway, 11 Tongva Drive, 13 Senora, 15 Palomino, 20 Elysian Fields, 68. V.
 - Interstates circle the metro area "before ending or merging into other roads". V.
@@ -109,6 +117,7 @@
 - Lanes: four each way on I-4. V. Others G.
 
 **River and water**
+
 - The Los Santos River channel is a concrete drain. The only source was a stunt-jump entry (La Puerta storm drain). Its route is not found. V for the drain, G for the rest.
 - Canals: Vespucci Canals, modelled on the Venice Canals. V.
 - Alamo Sea is a large inland lake modelled on the Salton Sea. Stab City is on its west shore, Sandy Shores on its south shore. V.
@@ -116,14 +125,17 @@
 - Mirror Park has a small lake. V.
 
 **Airport**
+
 - LSIA is based on LAX. Three runways: one north–south and two west–east. The west–east pair are 740 m each. The north–south one is 595 m. V. The page's runway labels are inconsistent.
 - It sits in the south, reached from I-5 via Little Seoul, SA-22 and SA-19. V.
 - Fort Zancudo (military) is in the west of Blaine County, and McKenzie Field is at Grapeseed. V.
 
 **Rail and metro**
+
 - Los Santos Transit Arrow line runs in the I-4 median with Strawberry Station. V. The Brown Streak Railroad exists but I found no V-era route. Station counts not found.
 
 **Blaine County**
+
 - Grand Senora Desert in the centre, with a wind farm, Palmer-Taylor power station and Bolingbroke prison. V.
 - Sandy Shores is on the south shore of the Alamo Sea. Harmony is a few buildings on Route 68. Grapeseed is a farm town to the northeast. Paleto Bay is a small town on the north tip. V.
 - Mount Chiliad, the highest point, has a tramway from Pala Springs. Summit is about 800 m in game coordinates. V.
@@ -131,41 +143,43 @@
 - Towns on the main road are about a county-length apart, so Route 68 and the Great Ocean Highway work as long chase roads. I.
 
 **Stunt jumps**
+
 - There are 50 jumps, and 25 are enough for 100% completion. V.
 - Split by GTABase: 40 in Los Santos and 10 in Blaine. By CollectPin: Los Santos 38, Grand Senora 3, Mount Chiliad 2, Paleto 2, Sandy Shores 2, Vinewood Hills 2, Blaine 1. V.
 - Clusters on Elysian Island, LSIA, La Puerta, Little Seoul and Pillbox Hill. V.
 
 **Reception**
+
 - Praised: Los Santos as "the finest realisation of a city in gaming" (PC Gamer), and the Eurogamer, GamesRadar+ and Game Informer reviews called the world vibrant. V.
 - Criticised: Screen Rant found the content too spread out and preferred the smaller, denser San Andreas. V. Forum players say Los Santos feels empty or artificial. V.
 - I found no critic quote that calls Blaine County empty. Fans mostly like it. V.
 
 ## Patterns a generator could encode
 
-| # | Pattern | Number | Mark |
-|---|---|---|---|
-| 1 | Land share of the whole map | IV about 52% (8.4 of 16 km²). V about 63% (48 of 76 km²) | V |
-| 2 | City share of land | IV about 100%. V about 31% | V |
-| 3 | Water around the city | IV is all islands. V is ocean on three sides plus one lake | V |
-| 4 | Downtown position | IV: central island, linked to every other island. V: city centre, shifted south and east | V/I |
-| 5 | Ring order | High-rise core, then mid-rise, then low-rise residential, then industrial or port at the water edge | I |
-| 6 | Hub island | One central island, with each outer island linked to it by at least one bridge or tunnel | V |
-| 7 | Second crossing | Broker has two bridges to the hub. Give each big island 2 links | V |
-| 8 | Outer-to-outer link | One bridge between two outer islands (Dukes Bay Bridge) | V |
-| 9 | Locked start | Bridges closed at the start, then unlocked in stages (2 stages in IV) | V |
-| 10 | Freeway per island | 1 named freeway on each of 5 IV landmasses, 4 interstates plus about 6 routes in V | V |
-| 11 | Orbital road | One orbital road around the industrial island | V |
-| 12 | Freeway along shore | Broker–Dukes and Union Drive run along the water edge | V |
-| 13 | Stack | 2 levels at the I-5/I-4 junction, 4 levels at the East LS interchange | V |
-| 14 | Interchange spacing | 300 to 430 m between linked junctions | V |
-| 15 | Elevated freeway | One fully elevated freeway with 4 lanes each way and a rail line in the median | V |
-| 16 | Block size | G: 80 to 120 m in dense districts, 150 to 250 m in suburbs | G |
-| 17 | Lanes | G: 2 lanes for local, 4 for arterial, 6 to 8 for freeway | G |
-| 18 | Airport | One airport on the edge, 2 to 3 runways of 600 to 750 m each, reached by two exits in a row | V/I |
-| 19 | Rural zones | Mountain, lake, desert, one farm town, one coast town, military base, prison | V |
-| 20 | Stunt jumps | About 50. Place 60% to 80% in the city. Cluster them at the port, airport and freeway interchanges | V |
-| 21 | Density | Give the dense core pedestrians and traffic. Both games were criticised when the core was too quiet | V |
-| 22 | Chase loops | A ring of freeway plus two crossings of a river or channel gives a loop of at least 3 crossings | I |
+| #   | Pattern                     | Number                                                                                              | Mark |
+| --- | --------------------------- | --------------------------------------------------------------------------------------------------- | ---- |
+| 1   | Land share of the whole map | IV about 52% (8.4 of 16 km²). V about 63% (48 of 76 km²)                                            | V    |
+| 2   | City share of land          | IV about 100%. V about 31%                                                                          | V    |
+| 3   | Water around the city       | IV is all islands. V is ocean on three sides plus one lake                                          | V    |
+| 4   | Downtown position           | IV: central island, linked to every other island. V: city centre, shifted south and east            | V/I  |
+| 5   | Ring order                  | High-rise core, then mid-rise, then low-rise residential, then industrial or port at the water edge | I    |
+| 6   | Hub island                  | One central island, with each outer island linked to it by at least one bridge or tunnel            | V    |
+| 7   | Second crossing             | Broker has two bridges to the hub. Give each big island 2 links                                     | V    |
+| 8   | Outer-to-outer link         | One bridge between two outer islands (Dukes Bay Bridge)                                             | V    |
+| 9   | Locked start                | Bridges closed at the start, then unlocked in stages (2 stages in IV)                               | V    |
+| 10  | Freeway per island          | 1 named freeway on each of 5 IV landmasses, 4 interstates plus about 6 routes in V                  | V    |
+| 11  | Orbital road                | One orbital road around the industrial island                                                       | V    |
+| 12  | Freeway along shore         | Broker–Dukes and Union Drive run along the water edge                                               | V    |
+| 13  | Stack                       | 2 levels at the I-5/I-4 junction, 4 levels at the East LS interchange                               | V    |
+| 14  | Interchange spacing         | 300 to 430 m between linked junctions                                                               | V    |
+| 15  | Elevated freeway            | One fully elevated freeway with 4 lanes each way and a rail line in the median                      | V    |
+| 16  | Block size                  | G: 80 to 120 m in dense districts, 150 to 250 m in suburbs                                          | G    |
+| 17  | Lanes                       | G: 2 lanes for local, 4 for arterial, 6 to 8 for freeway                                            | G    |
+| 18  | Airport                     | One airport on the edge, 2 to 3 runways of 600 to 750 m each, reached by two exits in a row         | V/I  |
+| 19  | Rural zones                 | Mountain, lake, desert, one farm town, one coast town, military base, prison                        | V    |
+| 20  | Stunt jumps                 | About 50. Place 60% to 80% in the city. Cluster them at the port, airport and freeway interchanges  | V    |
+| 21  | Density                     | Give the dense core pedestrians and traffic. Both games were criticised when the core was too quiet | V    |
+| 22  | Chase loops                 | A ring of freeway plus two crossings of a river or channel gives a loop of at least 3 crossings     | I    |
 
 ## Not verified
 
@@ -178,6 +192,7 @@
 - Francis airport runways.
 
 ## Sources
+
 - [Wikipedia: Liberty City](https://en.wikipedia.org/wiki/Liberty_City_(Grand_Theft_Auto))
 - [Wikipedia: Los Santos](https://en.wikipedia.org/wiki/Los_Santos_(Grand_Theft_Auto))
 - [Grand Theft Wiki: Liberty City in GTA IV Era](https://www.grandtheftwiki.com/Liberty_City_in_GTA_IV_Era)

@@ -11,6 +11,7 @@
 Each city has its own 256×256 map (V). gtaside.com calls them "flat grids" (V). Level one of each city unlocks level two, in the order Liberty City, San Andreas, Vice City (V).
 
 **Liberty City** (New York)
+
 - **Layout (V):** A Manhattan-like central island with a big park ("Park") in the middle. Smaller river islands are Law Island and Nixon Island. Two mainlands sit east, a big one southeast and a smaller one northeast. New Guernsey is the west/northwest landmass.
 - **Districts (V):** 14 to 20 depending on the wiki.
   - Central Island: Island City, Island Heights, No Law, Park.
@@ -23,17 +24,20 @@ Each city has its own 256×256 map (V). gtaside.com calls them "flat grids" (V).
 - **Chase loops (I):** Bridge pairs between islands, plus the train loop.
 
 **San Andreas** (San Francisco)
+
 - **Layout (V):** Two landmasses. 16 of 17 districts are on the northern one. Aye Valley runs east-west through the middle. Hill districts (Telephone, Wood and Soviet Hill) sit north of it. Docks line the southern shore, with Marina and Sailor's Wharf south. Sunview is alone on the south/southeast landmass.
 - **Bridge and slopes (V):** One red Golden Gate-style bridge. The layout does not match real San Francisco and "faces the wrong direction".
 - **Transit (V):** Trams are decoration only. There is no usable train.
 - **Terrain (I):** The hills are probably shown by names and tile art, not true height (G).
 
 **Vice City** (Miami)
+
 - **Layout (V):** A big mainland, a small peninsula and an island, with a looped train through both. An army-base island lies south of Vice Beach. There are 10 districts, the fewest. The city core is mid-mainland and the west end is low density (V).
 - **Coast (V):** Beaches and hotels line much of the shore.
 - **Wiki note:** The source page contradicts itself on compass directions, so treat them as unreliable.
 
 **GTA 1 lessons (I):**
+
 - A central island with a park inside a ring of water is easy to read.
 - 2 to 3 landmasses linked by a few bridges create chokepoints.
 - A train loop gives a second route.
@@ -43,6 +47,7 @@ Each city has its own 256×256 map (V). gtaside.com calls them "flat grids" (V).
 Each district is 256×256 with about 1 km² (V). They unlock Downtown, then Residential, then Industrial (V). Each has its own gangs, phones and garages (V). Totals across all three: 52 neighborhoods, 17 train stations, 22 garages, 15 hospitals, 10 police stations (V, gtatoday).
 
 **Downtown**
+
 - **Layout (V):** The densest core, with the most sidewalk coverage. It is surrounded by water and has some older docks.
 - **Neighborhoods (V):** Altamount, Avalon, Flotsam, Fruitbat, Funabashi, Omnitron, Shiroto, Sunnyside, Ukita, Zarelli.
 - **Landmarks (V):** Office towers, a university, a main church, casinos, Sunnyside Asylum, Zaibatsu HQ (sources disagree on whether it is here or in Residential).
@@ -50,11 +55,13 @@ Each district is 256×256 with about 1 km² (V). They unlock Downtown, then Resi
 - **Police (V):** SWAT is the top response.
 
 **Residential**
+
 - **Layout (V):** More spread out, with suburbs, apartments, trailer parks and parkland covering about 1/6 of the map. It has 15 neighborhoods and is split into at least 3 sections.
 - **Landmarks (V):** The Mall, Alma Mater prison, Scientist Research Center (SE), Redneck trailer park (NW edge), The Village (NE), a hydro dam (H2000 power station in Xenoton).
 - **Police (V):** The FBI is the top response.
 
 **Industrial**
+
 - **Layout (V):** The highest building concentration and the least open water. It has 14 neighborhoods and is also split into at least 3 sections.
 - **Landmarks (V):** Docks (Azeri Heights, Lubyanka), a sewage plant, a construction yard, DeCon Labs, an army base, and Mad Island (the name hints at water).
 - **Police (V):** The army is the top response.
@@ -70,6 +77,7 @@ Each district is 256×256 with about 1 km² (V). They unlock Downtown, then Resi
 All sizes are fan estimates. Rockstar gives ratios only.
 
 **Whole map**
+
 - **Size:** Rockstar's Rob Nelson: about 2× GTA V and 3× RDR2 (V, via secondary reports). Land is about 84 to 86 km² (community map and leak, V). One post-launch estimate is 175 km² total, about 114 km² land (V). The sheet is about 21×20 km and roughly half is water (V).
 - **Compression:** Regions sit only 2.6 to 3.6 "city widths" from Vice City, compared with 13 to 125 in real Florida (V).
 - **Traversal:** About 25 to 30 minutes from the Keys north to the map's top (V, SVG).
@@ -78,6 +86,7 @@ All sizes are fan estimates. Rockstar gives ratios only.
 - **Road width:** Vice City roads are about 15% narrower than GTA V's (V).
 
 **Vice City** (east/southeast coast, Vice-Dale County)
+
 - **Size:** About twice Los Santos. Measured figures are 16.6 vs 9.1 km² and 13.0 vs 10.8 km² (V, disputed boundary).
 - **Shape:** A mainland core, then Catalan Bay, then the barrier-island strip of Vice Beach (Ocean Beach and Washington Beach) (V).
 - **Downtown:** Skyscraper core on the bayfront, with Sahara Arena and Shoreline Marina (V).
@@ -96,6 +105,7 @@ All sizes are fan estimates. Rockstar gives ratios only.
 - **Criticism (V):** Rush-hour traffic makes driving near downtown almost impossible (SVG). Cubed3 said the size can be tedious. Jeuxvideo called the gang hideouts formulaic.
 
 **Regions** (all positions V unless marked)
+
 - **Leonida Keys:** The southern chain, linked by long bridges and a single linear road. Key Lento is a landmark. Seaplanes, diving and boat parties.
 - **Grassrivers:** Everglades marsh, south/southwest of Vice City, large. Sawgrass, mangroves, jetties. Hamlet is the last town. Watson Bay is on the northwest edge. Estimated land is 84 km² without it and 108 km² with it (V).
 - **Ambrosia:** Central, around Lake Leonida. Sugar country, cane fields, the Allied Crystal refinery, farm towns.
@@ -107,15 +117,16 @@ All sizes are fan estimates. Rockstar gives ratios only.
 
 **Units** (1 tile = 3.9 m)
 
-| Element | Value | Basis |
-|---|---|---|
-| Small level | 256×256 tiles, about 1 km² | V (GTA 1/2) |
-| Local street | 2 lanes, about 6 to 8 m, 2 tiles | G |
-| Arterial | 4 lanes, about 14 m | G |
-| Block | 60 to 100 m, about 16 to 25 tiles | G, I |
-| Highway | 6+ lanes, about 25 m, elevated or ringed | G |
+| Element      | Value                                    | Basis       |
+| ------------ | ---------------------------------------- | ----------- |
+| Small level  | 256×256 tiles, about 1 km²               | V (GTA 1/2) |
+| Local street | 2 lanes, about 6 to 8 m, 2 tiles         | G           |
+| Arterial     | 4 lanes, about 14 m                      | G           |
+| Block        | 60 to 100 m, about 16 to 25 tiles        | G, I        |
+| Highway      | 6+ lanes, about 25 m, elevated or ringed | G           |
 
 **Rules**
+
 1. **Zones:** Split the map into 3 distinct zones of about 1 km² (GTA 2). Order them dense core, mixed, industrial.
 2. **Water:** Core surrounded by water on 2 or 3 sides, with one park or lake pocket. About 1/6 of Residential is parkland.
 3. **Islands:** 1 central island plus 2 to 3 small islands and 2 landmasses (GTA 1 Liberty). Link each landmass with at least 2 bridges. A single bridge makes a chokepoint, and 2 or more makes a chase loop.
@@ -130,6 +141,7 @@ All sizes are fan estimates. Rockstar gives ratios only.
 12. **Avoid:** Single-road dead ends over 2 km. Traffic jams in the core hurt chases in VI.
 
 ## Sources
+
 - [GTA Today, GTA 2](https://gtatoday.com/maps/gta-2)
 - [gtamap.io, GTA 2](https://gtamap.io/gta-2-map/)
 - [gtamap.io, GTA 6 Vice City](https://gtamap.io/gta-6-map/vice-city/)

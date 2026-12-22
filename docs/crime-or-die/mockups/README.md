@@ -4,16 +4,16 @@ Pictures made while designing the game. Mockups only, not game code. Own identit
 
 ## Which pictures are current
 
-| Picture                                                      | Status      | What it shows                                                                 |
-| ------------------------------------------------------------ | ----------- | ----------------------------------------------------------------------------- |
-| `town-r2-landscape.webp`, `town-r2-zoomed-out.webp`          | Current     | The R2 town at play zoom and zoomed out.                                      |
-| `scale-s3.webp`                                              | Current     | Building scale 3x (decision 35). `scale-sheet.webp` compares 1.5x, 2x and 3x. |
-| `map-whole.webp`, `map-sheet.webp`, `map-closeup.webp`       | Current, redrawn 2026-12-22 | A 3-island example from `map.md`. Hub in the middle with the airport. Each island has all zones and its own road skeleton (loop and spokes, twin riverside roads, coastal trunk with spurs). Water gaps 1.05 and 1.25 km, two crossings each. Big blocks with small streets and walking alleys, no plain grid. Decisions 44, 91, 111, 134 to 138. |
-| `screen-day-end.webp`, `screen-game-over.webp`, `screen-phone.webp` | Current, redrawn 2026-12-22 | Day-end, "LIGHTS OUT" and phone menu. Numbers follow decisions 33, 80, 82, 115 and 126 (see below). |
-| `screen-hud-landscape.webp`, `screen-hud-portrait.webp`      | **History** | Old HUD: two cash boxes, heat stars, a Brake button on foot, no health or weapon. Replaced by the compact HUD (decisions 139 and 144), the main button and the wheel button (decision 142). To be redrawn once the buttons are final. |
-| `a-*`, `b-*`, `c-*`, `d-*`, `art-direction.webp`, `sheet.html` | **History** | Round 1: four looks (sunny poster, neon night, pixel grit, toy diorama). The owner chose pixel grit. |
-| `grit-*`                                                     | **History** | Round 2: three grittier pixel variants. Led to R2. |
-| `town-r1-*`, `town-r3-*`, `town-sheet.webp`                  | **History** | Round 3 towns in the two looks that lost to R2. |
+| Picture                                                             | Status                      | What it shows                                                                                                                                                                                                                                                                                                                                     |
+| ------------------------------------------------------------------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `town-r2-landscape.webp`, `town-r2-zoomed-out.webp`                 | Current                     | The R2 town at play zoom and zoomed out.                                                                                                                                                                                                                                                                                                          |
+| `scale-s3.webp`                                                     | Current                     | Building scale 3x (decision 35). `scale-sheet.webp` compares 1.5x, 2x and 3x.                                                                                                                                                                                                                                                                     |
+| `map-whole.webp`, `map-sheet.webp`, `map-closeup.webp`              | Current, redrawn 2026-12-22 | A 3-island example from `map.md`. Hub in the middle with the airport. Each island has all zones and its own road skeleton (loop and spokes, twin riverside roads, coastal trunk with spurs). Water gaps 1.05 and 1.25 km, two crossings each. Big blocks with small streets and walking alleys, no plain grid. Decisions 44, 91, 111, 134 to 138. |
+| `screen-day-end.webp`, `screen-game-over.webp`, `screen-phone.webp` | Current, redrawn 2026-12-22 | Day-end, "LIGHTS OUT" and phone menu. Numbers follow decisions 33, 80, 82, 115 and 126 (see below).                                                                                                                                                                                                                                               |
+| `screen-hud-landscape.webp`, `screen-hud-portrait.webp`             | **History**                 | Old HUD: two cash boxes, heat stars, a Brake button on foot, no health or weapon. Replaced by the compact HUD (decisions 139 and 144), the main button and the wheel button (decision 142). To be redrawn once the buttons are final.                                                                                                             |
+| `a-*`, `b-*`, `c-*`, `d-*`, `art-direction.webp`, `sheet.html`      | **History**                 | Round 1: four looks (sunny poster, neon night, pixel grit, toy diorama). The owner chose pixel grit.                                                                                                                                                                                                                                              |
+| `grit-*`                                                            | **History**                 | Round 2: three grittier pixel variants. Led to R2.                                                                                                                                                                                                                                                                                                |
+| `town-r1-*`, `town-r3-*`, `town-sheet.webp`                         | **History**                 | Round 3 towns in the two looks that lost to R2.                                                                                                                                                                                                                                                                                                   |
 
 ## The numbers on the day-end and game-over screens
 
@@ -21,16 +21,16 @@ Pictures made while designing the game. Mockups only, not game code. Own identit
 
 ## Files
 
-| File                              | What                                                                                 |
-| --------------------------------- | ------------------------------------------------------------------------------------ |
-| `co.js`                           | Drawing code. Plain JS, builds inline SVG. Four styles, three cameras. No deps. Its pixel font draws W, M and N alike, so new pictures set words in a plain bold font instead. |
-| `town.js`                         | The R2 town (and styles r1 to r3). Needs `co.js`.                                    |
-| `scale.html`, `town.html`         | Pages for the scale and town pictures. `?s=3` and similar pick one view.              |
-| `screens.html`                    | Day-end, game-over and phone screens. `?s=day-end`, `?s=game-over`, `?s=phone`. 844 x 390, device scale 2. |
-| `map.js`                          | The whole-map generator. Every pixel comes from rules in `map.md`: islands, zones, districts, skeletons, bridges. One pixel is 12 m before the 2x upscale; roads are drawn about 2x too wide. |
-| `map.html`                        | `?v=whole` (2664 x 1920), `?v=near` (844 x 390, device scale 2), `?v=sheet` (2480 x 1380, with legend). |
-| `a-*.html` to `d-*.html`, `sheet.html`, `grit.html` | History pages for round 1 and 2.                                  |
-| `*.webp`                          | Rendered images.                                                                      |
+| File                                                | What                                                                                                                                                                                          |
+| --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `co.js`                                             | Drawing code. Plain JS, builds inline SVG. Four styles, three cameras. No deps. Its pixel font draws W, M and N alike, so new pictures set words in a plain bold font instead.                |
+| `town.js`                                           | The R2 town (and styles r1 to r3). Needs `co.js`.                                                                                                                                             |
+| `scale.html`, `town.html`                           | Pages for the scale and town pictures. `?s=3` and similar pick one view.                                                                                                                      |
+| `screens.html`                                      | Day-end, game-over and phone screens. `?s=day-end`, `?s=game-over`, `?s=phone`. 844 x 390, device scale 2.                                                                                    |
+| `map.js`                                            | The whole-map generator. Every pixel comes from rules in `map.md`: islands, zones, districts, skeletons, bridges. One pixel is 12 m before the 2x upscale; roads are drawn about 2x too wide. |
+| `map.html`                                          | `?v=whole` (2664 x 1920), `?v=near` (844 x 390, device scale 2), `?v=sheet` (2480 x 1380, with legend).                                                                                       |
+| `a-*.html` to `d-*.html`, `sheet.html`, `grit.html` | History pages for round 1 and 2.                                                                                                                                                              |
+| `*.webp`                                            | Rendered images.                                                                                                                                                                              |
 
 ## Re-render
 

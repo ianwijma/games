@@ -202,16 +202,16 @@ Scale used: 21 km over 1932 px = 10.9 m/px (E). Blocks are not visible, so no bl
 
 ## Summary table
 
-| Map | Scale used | Block (m) downtown / res / industry | Road width (m) highway / avenue / street | Land % | Park % of land | Industry+port % of land | Dense core % of land | Bridges (count, length) | Coast |
-|---|---|---|---|---|---|---|---|---|---|
-| GTA 1 LC | 0.52 m/px, ~1 km | 130-155 / 80-100 / 100-130 (M) | - / 26 / 13 (M) | ~50 (M) | ~8 (M) | ~5 (E) | ~70 (E) | 3, 100-150 m (M) | smooth stair-step diagonal |
-| GTA 2 downtown | 1.3 m/px, ~1 km | 130-170 / 80-100 / 200 (M) | - / 16-20 / 10 (M) | ~95 (M) | 3-4 (E) | ~15 (E) | ~70 (E) | 0 (M) | straight, docks |
-| GTA III | 2.26 m/px, 4 km | 135-150 / 135-160 / 270-340 (M) | - / 28-32 / 15-18 (M) | ~32 (E) | ~5 (E) | ~10 (E) | ~35 (E) | 2 big 610, 750 m (M) + 2 tunnels | smooth/bays, hills |
-| Vice City | 2.07 m/px, 4 km | 125-200 / ~200 / - (E) | - / 29-37 / 17 (M) | ~24 (M) | ~15 (E) | ~5 (E) | ~20 (E) | 3, 190-410 m (M) | smooth, long beach |
-| San Andreas | 3.1 m/px, 6 km | 125-155 / 60-125 / 190-310 (M) | 25 / 12-15 / 8-10 (E) | ~70 (M) | ~1 in cities (E) | ~5 (E) | ~36 (cities) (E) | ~6, 150-600 m (E) | bays + lakes, medium |
-| GTA IV | 2.1 m/px, 3.5 km | 80-105 / 105-170 / 150-250 (M) | 18-20 / 13 / 8 (M) | ~45 (M) | ~3 (M) | ~12 (E) | ~45 (E) | ~8, 400-760 m (M) | jagged at docks |
-| GTA V | 4.1 m/px, 8 km | 160-220 / 100-185 / 250-400 (E) | 22 / 12-14 / 6-8 (E) | ~62 (M) | ~2 (E) | ~8 of urban (E) | ~22 (E) | ~1 big 650 m (M) | smooth + beach arcs |
-| GTA VI | 10.9 m/px, 21 km | not visible (E 160-270) | not visible | ~24 (E) | ~3 (E) | ~5 (E) | ~25 (E) | 1 causeway ~3.6 km (E) | very jagged, keys |
+| Map            | Scale used       | Block (m) downtown / res / industry | Road width (m) highway / avenue / street | Land %  | Park % of land   | Industry+port % of land | Dense core % of land | Bridges (count, length)          | Coast                      |
+| -------------- | ---------------- | ----------------------------------- | ---------------------------------------- | ------- | ---------------- | ----------------------- | -------------------- | -------------------------------- | -------------------------- |
+| GTA 1 LC       | 0.52 m/px, ~1 km | 130-155 / 80-100 / 100-130 (M)      | - / 26 / 13 (M)                          | ~50 (M) | ~8 (M)           | ~5 (E)                  | ~70 (E)              | 3, 100-150 m (M)                 | smooth stair-step diagonal |
+| GTA 2 downtown | 1.3 m/px, ~1 km  | 130-170 / 80-100 / 200 (M)          | - / 16-20 / 10 (M)                       | ~95 (M) | 3-4 (E)          | ~15 (E)                 | ~70 (E)              | 0 (M)                            | straight, docks            |
+| GTA III        | 2.26 m/px, 4 km  | 135-150 / 135-160 / 270-340 (M)     | - / 28-32 / 15-18 (M)                    | ~32 (E) | ~5 (E)           | ~10 (E)                 | ~35 (E)              | 2 big 610, 750 m (M) + 2 tunnels | smooth/bays, hills         |
+| Vice City      | 2.07 m/px, 4 km  | 125-200 / ~200 / - (E)              | - / 29-37 / 17 (M)                       | ~24 (M) | ~15 (E)          | ~5 (E)                  | ~20 (E)              | 3, 190-410 m (M)                 | smooth, long beach         |
+| San Andreas    | 3.1 m/px, 6 km   | 125-155 / 60-125 / 190-310 (M)      | 25 / 12-15 / 8-10 (E)                    | ~70 (M) | ~1 in cities (E) | ~5 (E)                  | ~36 (cities) (E)     | ~6, 150-600 m (E)                | bays + lakes, medium       |
+| GTA IV         | 2.1 m/px, 3.5 km | 80-105 / 105-170 / 150-250 (M)      | 18-20 / 13 / 8 (M)                       | ~45 (M) | ~3 (M)           | ~12 (E)                 | ~45 (E)              | ~8, 400-760 m (M)                | jagged at docks            |
+| GTA V          | 4.1 m/px, 8 km   | 160-220 / 100-185 / 250-400 (E)     | 22 / 12-14 / 6-8 (E)                     | ~62 (M) | ~2 (E)           | ~8 of urban (E)         | ~22 (E)              | ~1 big 650 m (M)                 | smooth + beach arcs        |
+| GTA VI         | 10.9 m/px, 21 km | not visible (E 160-270)             | not visible                              | ~24 (E) | ~3 (E)           | ~5 (E)                  | ~25 (E)              | 1 causeway ~3.6 km (E)           | very jagged, keys          |
 
 Ranges across the 3D-era maps (III to V): land 24-70 % of sheet; urban 20-45 % of land; park 1-5 % of land; downtown block 80-220 m.
 

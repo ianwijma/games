@@ -9,6 +9,7 @@ Tags: **[V]** = read on a page this session. **[I]** = inferred or from memory (
 **GTA 1 / GTA 2:** No airport found on the wiki pages [?]. GTA 1 has only a flight cutscene. GTA 2 has three districts, each with a higher wanted cap (4, 5, 6) [V]. Districts take the place of an airport as a place to escalate.
 
 **GTA III (Francis Intl):**
+
 - Sits in the southern half of Shoreside Vale, the only mainland borough. A river cuts it off from the residential part [V].
 - Reached by a main road from Staunton Island and a subway station [V]. The station is southeast of the terminal [V].
 - A rear entrance has a fire station and a car park [V].
@@ -17,6 +18,7 @@ Tags: **[V]** = read on a page this session. **[I]** = inferred or from memory (
 - Steep hills and stacked bridges around it make vehicle missions poor [V].
 
 **Vice City (Escobar):**
+
 - On its own peninsula in the southwest, with Fort Baxter air base to the north [V].
 - Four runways, one of them curved [V].
 - Three terminals plus a VIP terminal. Metal detectors strip weapons at the doors [V].
@@ -24,6 +26,7 @@ Tags: **[V]** = read on a page this session. **[I]** = inferred or from memory (
 - No rail. Cross-city travel uses 4 bridges [V, search].
 
 **San Andreas:**
+
 - **LS airport:**
   - At the southern edge, modeled on LAX [V].
   - Two runways joined in a U, with grass between them [V].
@@ -43,12 +46,14 @@ Tags: **[V]** = read on a page this session. **[I]** = inferred or from memory (
 - Air travel is menu-only. No plane actually moves [V].
 
 **GTA IV (Francis, Dukes):**
+
 - Water on three sides [V]. Runway layout copies LaGuardia [V].
 - Two expressways have exits to it, plus a rail station [V].
 - Entering the runway gives 4 stars (NOOSE, FIB). Hovering in a heli gives only 2 [V].
 - The terminal has no interior [V].
 
 **GTA V (LSIA):**
+
 - Three runways: one north-south (~595 m) and two west-east (~740 m) [V].
 - Taxiways are tight [V].
 - Secure zones: entering without authorisation gives 3 stars [V]. Hangars are for sale at the south end [V].
@@ -58,6 +63,7 @@ Tags: **[V]** = read on a page this session. **[I]** = inferred or from memory (
 **GTA VI:** No public airport detail found [?].
 
 **Airport patterns**
+
 - The airport sits on a coast or corner, with water on at least one side. Two games use an island or peninsula for it.
 - Runways point along or into the water. This leaves a clear approach and clear land around the site.
 - There is usually one road and rail link, plus a service gate. One road in, so chases funnel to it.
@@ -70,16 +76,19 @@ Tags: **[V]** = read on a page this session. **[I]** = inferred or from memory (
 **GTA 1 / 2:** No highways found [?].
 
 **GTA III:**
+
 - Bridges and tunnels join the 3 islands. The main drivable loop on each island is a ring [I].
 - Shoreside Vale has roads and bridges at different heights, plus hills [V].
 
 **Vice City:**
+
 - No freeway ring [I].
 - Four road bridges over Ocean Bay link the mainland and the beach island [V, search].
 - A hurricane warning closes all four at the start [V, search].
 - These bridges work as plot gates.
 
 **San Andreas:**
+
 - Freeways link the cities with rail lines and empty desert [V, search].
 - Las Venturas is joined to the Los Santos side by several bridges [V, search].
 - A tunnel runs under the LS airport [V].
@@ -87,12 +96,14 @@ Tags: **[V]** = read on a page this session. **[I]** = inferred or from memory (
 - Chases on the long straights; stunt jumps off ramps and bridges [I].
 
 **GTA IV:**
+
 - Each borough has one main expressway [V, search]: Broker-Dukes, Algonquin-Dukes, Northern (Bohan) and Union Drive East/West.
 - Boroughs are islands joined by bridges, except Broker and Dukes, which touch [V].
 - Bridges: Algonquin, Broker, East Borough, Hickey and others [V]. Booth Tunnel links Alderney and Algonquin [V].
 - Alderney's own highways are not found [?].
 
 **GTA V:**
+
 - A coastal spine plus an inland line [V, search].
 - The Great Ocean Highway (Route 1) runs from Del Perro north to Dignity Village. It then becomes the Senora Freeway, which passes through Braddock Tunnel and becomes Route 13 at Grapeseed [V].
 - Route 68 is a cross-link between the two [V].
@@ -100,6 +111,7 @@ Tags: **[V]** = read on a page this session. **[I]** = inferred or from memory (
 - Stacked interchanges and sunken freeways in Los Santos: [I]. I could not confirm them.
 
 **Highway patterns**
+
 - A spine plus a few spokes, not a full ring. V uses a coastal spine plus an inland line, linked by a cross-road.
 - Water crossings are bridges and tunnels in pairs (IV has a bridge plus the Booth Tunnel). They double as chokepoints and story gates.
 - A tunnel on a freeway under an airport (SA) saves surface space.
@@ -116,6 +128,7 @@ Tags: **[V]** = read on a page this session. **[I]** = inferred or from memory (
 **Vice City:** No countryside. Two islands plus small bay islands [V, search].
 
 **San Andreas:**
+
 - Five rural counties between the cities [V, search]: Red, Flint, Whetstone, Tierra Robada and Bone. No source gave the share of the map [?].
 - Red County is open from the start. It has plains and patches of forest [V]. It's the only countryside crossable at the start without a 4-star wanted level [V].
 - Flint and Whetstone hold forest and farms. Bone and Tierra Robada are desert [V, search].
@@ -126,6 +139,7 @@ Tags: **[V]** = read on a page this session. **[I]** = inferred or from memory (
 **GTA IV:** Little countryside. The wiki found nothing for "upstate" [?].
 
 **GTA V:**
+
 - Blaine County is the northern half [V]: desert, forest, canyon, a lake, farms, and towns like Sandy Shores, Grapeseed and Paleto Bay.
 - Mount Chiliad: sign says 2,744 m; the wiki says it is only a little over 2,600 ft in-game [V, search].
 - Grapeseed is at the southeast base and Paleto Bay at the northwest base [V, search].
@@ -133,6 +147,7 @@ Tags: **[V]** = read on a page this session. **[I]** = inferred or from memory (
 - Dirt tracks, hiding spots and mountain jumps: [I].
 
 **GTA VI (public):**
+
 - Leonida is a fictional Florida with several counties [V].
 - Rockstar's own comparison: about 2x GTA V [search; sources disagree on exact numbers].
 - Fan estimates vary. About half is water [search].
@@ -142,6 +157,7 @@ Tags: **[V]** = read on a page this session. **[I]** = inferred or from memory (
 - No airport details [?].
 
 **Countryside patterns**
+
 - Only SA and V have a real rural zone. III, VC, GTA 1 and 2 have none and use city density instead.
 - A rural region touches the first city and opens early (SA's Red County).
 - Mountain next to a city and sea: Chiliad is west of LS in SA and at Grapeseed/Paleto in V [V, search].
@@ -149,11 +165,13 @@ Tags: **[V]** = read on a page this session. **[I]** = inferred or from memory (
 - Small towns act as rest stops with a police station.
 
 ## Gaps and cautions
+
 - Several wiki pages are disambiguation pages or 404s. The search tool also returns summaries, not raw pages.
 - GTA 1/2 airports, runway headings for III, and the elevation of the stacked LS interchanges are not confirmed.
 - The percentage of each map that is rural is not found for any game.
 
 ## Sources
+
 - https://www.grandtheftwiki.com/Escobar_International_Airport
 - https://www.grandtheftwiki.com/Francis_International_Airport_in_GTA_III_Era
 - https://www.grandtheftwiki.com/Francis_International_Airport_in_GTA_IV_Era

@@ -7,6 +7,7 @@
 I could not get wiki pages on boat routes, police-boat chases, boat stunt jumps, GTA 2 water, GTA V's river or its dams. Those items are mostly I.
 
 ## GTA 1 (Liberty City, San Andreas, Vice City; top-down)
+
 - Liberty City is based on New York. A river separates two large mainlands from a central Manhattan-style island, with small islands in the river (Law Island, Nixon Island). **V**
 - Road bridges are the main links. The river is wide, and ferry or boat travel is not a core mechanic. **V**
 - Brocklyn Docks sits on the east bank. **V** New Guernsey is a separate western landmass. **V**
@@ -18,6 +19,7 @@ I could not get wiki pages on boat routes, police-boat chases, boat stunt jumps,
   - The only boat is a dinghy used in two missions, and the player can't drive it. **V**
 
 ## GTA 2 (Anywhere City; top-down)
+
 - Three sectors, Downtown, Residential and Industrial, unlocked in order. **V**
 - Water is minor: some small docks downtown, and "Mad Island" in the northwest. **V**
 - Any contact with water kills instantly. **V**
@@ -25,6 +27,7 @@ I could not get wiki pages on boat routes, police-boat chases, boat stunt jumps,
 - Pattern: sectors are gated by wanted level and gang territory, not by water. **V**
 
 ## GTA III (Liberty City, 2001)
+
 - Three islands: Portland, Staunton Island and Shoreside Vale. **V**
 - Shoreside Vale has a river from Cochrane Dam down to Wichita Gardens. **V**
 - Portland has a harbour and the Atlantic Quays. **V**
@@ -38,6 +41,7 @@ I could not get wiki pages on boat routes, police-boat chases, boat stunt jumps,
 - Water: you can't swim. Submerging drains health, and the body floats up. Water is a wall. **V**
 
 ## Vice City (1986)
+
 - Two main islands (mainland and Vice Beach) plus six smaller ones, split by a Biscayne-like bay. **V**
 - Every island has a road bridge. **V**
 - Leaf Links is three islands joined by bridges. A pedestrian bridge crosses between its halves. **V**
@@ -53,6 +57,7 @@ I could not get wiki pages on boat routes, police-boat chases, boat stunt jumps,
 - Boats (dinghy, speedboat and others) are used for missions and shortcuts. **I**
 
 ## GTA San Andreas (2004)
+
 - The state reads as islands joined by bridges. **V**
 - Water: San Andreas is the first game with swimming and diving. **V** There is an oxygen bar. **V** A car sinks with you unless you get out. **V** Swimming between islands attracts heavy police attention. **V**
 - Los Santos storm drain, the Los Angeles River analogue: **V**
@@ -66,6 +71,7 @@ I could not get wiki pages on boat routes, police-boat chases, boat stunt jumps,
 - Los Santos beaches, a Santa Monica-style pier (Santa Maria Beach), the Ocean Docks, the bay-and-hills layout of San Fierro and a desert Las Venturas with no sea are all I.
 
 ## GTA IV (Liberty City, 2008)
+
 - The boroughs are islands, and every island has a bridge to Algonquin. **V**
   - Two bridges link Algonquin and Broker.
   - One bridge links Dukes and Bohan.
@@ -83,6 +89,7 @@ I could not get wiki pages on boat routes, police-boat chases, boat stunt jumps,
 - Swimming exists. **I**
 
 ## GTA V (Los Santos, 2013)
+
 - The Pacific borders Los Santos on the east, south and west. **V**
 - Beach and pier (Vespucci Beach, Del Perro Pier) are Venice and Santa Monica analogues, with a marina at Puerto del Sol. **V** Boats are spawned near the pier (Seasharks). **V**
 - Vespucci Canals are shallow and wadeable, with a tunnel under Palomino Avenue. **V**
@@ -94,6 +101,7 @@ I could not get wiki pages on boat routes, police-boat chases, boat stunt jumps,
 - Swimming works, with sinking cars. **I**
 
 ## GTA VI (public information only)
+
 - Rockstar's six regions: Vice City, Leonida Keys, Grassrivers, Port Gellhorn, Ambrosia and Mount Kalaga. **V (secondary sources)**
 - Vice City sits on a bay, with barrier islands between the mainland and Vice Beach, and a cruise-ship port. **V**
 - The Keys are linked by long low causeways, like the Overseas Highway. Trailers show boats under bridges. **V (secondary, trailer-based)**
@@ -101,6 +109,7 @@ I could not get wiki pages on boat routes, police-boat chases, boat stunt jumps,
 - Canal networks are claimed with no source. **Unverified**
 
 ## Patterns for our top-down city
+
 1. **Water divides, bridges link.** Every game here splits the city into 3 or more landmasses, and each pair is joined by at least one bridge.
 2. **Bridge variety.**
    - Suspension: the long, iconic span between big districts.
@@ -125,6 +134,7 @@ I could not get wiki pages on boat routes, police-boat chases, boat stunt jumps,
 9. **Inland water.** A lake (Alamo Sea, Sherman Reservoir, Cochrane Dam) gives a rural counterweight to the sea.
 
 Sources
+
 - https://www.grandtheftwiki.com/Liberty_City_in_GTA_III
 - https://www.grandtheftwiki.com/Vice_City_in_GTA_Vice_City
 - https://www.grandtheftwiki.com/Los_Santos_in_GTA_V
