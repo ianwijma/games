@@ -3385,6 +3385,79 @@ describe("Board: the machine panel (3A)", () => {
       expect(m.act).toHaveBeenCalledTimes(1);
     });
 
+    it("when the host closes their items the wish goes, so a new stream does not ask again", () => {
+      const { m } = setup();
+      tapOnPlayer(m);
+      theirs(m, 3);
+      // A late close of someone else leaves the wish alone.
+      applyArea(m.cache, { k: "inv", who: m.rig.ids[0], s: null });
+      expect(m.cache.wantInv).toBe(m.rig.ids[1]);
+      expect($(".mod-others")).not.toBeNull();
+      applyArea(m.cache, { k: "inv", who: m.rig.ids[1], s: null });
+      m.pump();
+      expect(host.querySelector(".mod-others")).toBeNull();
+      expect(m.cache.wantInv).toBeNull();
+      m.act.mockClear();
+      resetArea(m.cache);
+      m.pump(3);
+      expect(m.act).not.toHaveBeenCalled();
+    });
+
+    it("a day that ends before their first piece came leaves no wish for the next day", () => {
+      const { m } = setup();
+      tapOnPlayer(m);
+      expect(m.cache.wantInv).toBe(m.rig.ids[1]);
+      m.rig.state.phase = "shift";
+      m.rig.state.earned = m.rig.state.quota;
+      m.rig.head.reportId = m.rig.head.day;
+      m.refresh();
+      m.pump();
+      expect(m.cache.wantInv).toBeNull();
+    });
+
+    it("closing a panel while input is off owes the close, and it goes out once when input is back", () => {
+      const input = { on: true };
+      const { m, machine } = setup({ input });
+      tapTile(m.rig, machine);
+      feed(machine, slots({ r: "iron-plate", in: [1], st: "idle" }));
+      input.on = false;
+      m.refresh();
+      m.pump();
+      m.act.mockClear();
+      esc();
+      expect(host.querySelector(".mod-machine")).toBeNull();
+      expect(m.act).not.toHaveBeenCalled();
+      input.on = true;
+      m.refresh();
+      m.pump();
+      expect(m.act.mock.calls).toEqual([[{ type: "closeInv" }]]);
+      m.refresh();
+      m.pump();
+      expect(m.act).toHaveBeenCalledTimes(1);
+    });
+
+    it("closing their items while input is off owes the close, unless something opens meanwhile", () => {
+      const input = { on: true };
+      const { m, machine } = setup({ input });
+      tapOnPlayer(m);
+      theirs(m, 3);
+      input.on = false;
+      m.refresh();
+      m.pump();
+      m.act.mockClear();
+      click($(".mod-others-close"));
+      expect(m.act).not.toHaveBeenCalled();
+      // The machine is opened before input is back: only its open goes out.
+      tapTile(m.rig, machine, 2);
+      expect(m.act).not.toHaveBeenCalled();
+      input.on = true;
+      m.refresh();
+      m.pump();
+      expect(m.act.mock.calls).toEqual([
+        [{ type: "openMachine", x: machine.x, y: machine.y, id: machine.id }],
+      ]);
+    });
+
     it("out of reach, a tap on a player says Too far away and leaves the open panel alone", () => {
       const { m, machine, me } = setup();
       tapTile(m.rig, machine);

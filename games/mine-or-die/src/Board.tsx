@@ -655,6 +655,19 @@ export function Board(props: BoardProps) {
     [run, setUi],
   );
 
+  /**
+   * Tells the host that nothing is open any more. While input is off (reconnecting) the close is
+   * owed (`owedClose`) and goes out once input is back, so the host does not stream to a closed panel.
+   */
+  const owedClose = useRef(false);
+  const tellClose = useCallback(() => {
+    if (!enabledOf(propsRef.current)) {
+      owedClose.current = true;
+      return;
+    }
+    owedClose.current = false;
+    run({ type: "closeInv" });
+  }, [run]);
   /** Closes the machine panel: the page stops wanting it, and the host is told unless it closed it itself. */
   const closeMachine = useCallback(
     (tell: boolean) => {
@@ -663,9 +676,9 @@ export function Board(props: BoardProps) {
       wantMachine(cacheRef.current, null);
       setMachinePiece(null);
       if (uiRef.current.open) setUi(setOpen(uiRef.current, false));
-      if (tell) run({ type: "closeInv" });
+      if (tell) tellClose();
     },
-    [run, setMachinePiece, setMachineSel, setUi],
+    [tellClose, setMachinePiece, setMachineSel, setUi],
   );
   /**
    * Asks the host for what the page wants open: the machine's slots, or else another player's items.
@@ -682,6 +695,8 @@ export function Board(props: BoardProps) {
       owedOpen.current = false;
       return;
     }
+    // Something is open again: only the open goes out, a close owed before it is moot.
+    owedClose.current = false;
     const p = propsRef.current;
     if (!enabledOf(p)) {
       owedOpen.current = true;
@@ -704,16 +719,18 @@ export function Board(props: BoardProps) {
           // The host refused and kept what was open: nothing stays half open, here or there.
           closeOpenedInventory(cache);
           setOthers(null);
-          run({ type: "closeInv" });
+          tellClose();
         }
       },
       () => {},
     );
-  }, [closeMachine, run, setOthers, showNote]);
+  }, [closeMachine, tellClose, setOthers, showNote]);
   const inputOn = enabledOf(props);
   useEffect(() => {
-    if (inputOn && owedOpen.current) askOpen();
-  }, [inputOn, askOpen]);
+    if (!inputOn) return;
+    if (owedOpen.current) askOpen();
+    if (owedClose.current) tellClose();
+  }, [inputOn, askOpen, tellClose]);
   // A new cache (an owner restart gives the page a new one) knows nothing of what the page wants
   // open: it is carried over and asked for again.
   const seenCache = useRef(cache);
@@ -861,10 +878,12 @@ export function Board(props: BoardProps) {
   const closeOthers = useCallback(() => {
     closeOpenedInventory(cacheRef.current);
     setOthers(null);
-    run({ type: "closeInv" });
-  }, [run, setOthers]);
+    tellClose();
+  }, [tellClose, setOthers]);
   useEffect(() => {
-    if (phase !== "day" && othersRef.current) {
+    // Also while their items are only wanted, not on screen yet: a wish left over would open them
+    // again on the next day.
+    if (phase !== "day" && (othersRef.current || wantedInventory(cacheRef.current) !== null)) {
       closeOpenedInventory(cacheRef.current);
       setOthers(null);
     }

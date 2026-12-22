@@ -324,6 +324,9 @@ function applyInventory(cache: AreaCache, d: Record<string, unknown>): boolean {
     return false;
   }
   if (s === null) {
+    // The host closed this player's items: the wish goes with them, or a reload would ask again.
+    // A late close of anyone else leaves the current wish alone.
+    if (cache.wantInv === who) cache.wantInv = null;
     if (cache.openedInv?.who === who) cache.openedInv = null;
   } else if (cache.wantInv === who && validSlots(s)) {
     // Only the player the page still wants: a piece on its way after Close, or after the page
