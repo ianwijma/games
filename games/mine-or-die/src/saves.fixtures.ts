@@ -15,7 +15,7 @@ import type { RecipeId } from "./recipes";
 import { toSave } from "./saves";
 import { joinPlayer, leavePlayer } from "./seats";
 import { createRig, type Rig } from "./testing";
-import { BELT_TICKS_PER_TILE } from "./tuning";
+import { BELT_TICKS_PER_TILE, GROW_TICKS } from "./tuning";
 import type { BuildingKind, Controls, Head, Rot } from "./types";
 import { invOf } from "./worldstate";
 
@@ -444,6 +444,64 @@ export function buildDemo(): SaveEnvelope {
     revision: 1,
     generatorVersion: GENERATOR_VERSION,
     run: { rng: 0x2345bcde, tick: rig.tick, round: 1, acts: {} },
+    state: captureOf(rig),
+  });
+}
+
+/** The tiles of the step 3b world, a block of four trees east of the pit with the player between them. */
+export const STEP3B_TREES = {
+  grown: { x: 74, y: 70 },
+  cut: { x: 76, y: 70 },
+  stageTwo: { x: 74, y: 72 },
+  stageOne: { x: 76, y: 72 },
+} as const;
+
+/**
+ * The step 3b world (3B): version 18. Four saplings are planted by the rules in a clear spot: the
+ * first two grow up (one is felled with the axe, which leaves a stump), the third is planted after
+ * them and a little over half grown, the fourth a few ticks before the save and a sprout. The
+ * player carries an axe and a pickaxe. This is the live rig the fixture is saved from.
+ */
+export function step3bRig(): Rig {
+  const rig = createRig(2, { seed: 2024, config: { dayMinutes: 10 } });
+  rig.state.names.p0 = "Bo";
+  rig.state.names.p1 = "Cy";
+  rig.state.plays.p0 = { c: "c1", name: "Bo", device: "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee" };
+  rig.state.plays.p1 = { c: "c2", name: "Cy", device: "" };
+  rig.place(0, 75.5, 71.5);
+  rig.give(0, "sapling", 4);
+  rig.give(0, "axe", 1);
+  rig.give(0, "pickaxe", 1);
+  const plant = (at: { x: number; y: number }): void => {
+    const slot = invOf(rig.world, rig.ids[0] as string).findIndex((s) => s?.item === "sapling");
+    rig.act(0, { type: "plant", slot, x: at.x, y: at.y });
+  };
+  plant(STEP3B_TREES.grown);
+  plant(STEP3B_TREES.cut);
+  rig.run(GROW_TICKS);
+  const { cut } = STEP3B_TREES;
+  rig.act(0, { type: "work", x: cut.x, y: cut.y });
+  rig.run(20);
+  plant(STEP3B_TREES.stageTwo);
+  rig.run(GROW_TICKS / 2 + 100);
+  plant(STEP3B_TREES.stageOne);
+  rig.run(50);
+  return rig;
+}
+
+/** The step 3b fixture (`test/saves/step3b.json`), made by `step3bRig`. */
+export function buildStep3b(): SaveEnvelope {
+  const rig = step3bRig();
+  return createEnvelope(saveGame, {
+    worldId: "00000000-0000-4000-8000-000000000019",
+    name: "Fixture step 3b",
+    createdAt: 1_700_000_000_000,
+    savedAt: 1_700_000_100_000,
+    kind: "background",
+    ended: false,
+    revision: 11,
+    generatorVersion: GENERATOR_VERSION,
+    run: { rng: 0x3456cdef, tick: rig.tick, round: 1, acts: {} },
     state: captureOf(rig),
   });
 }
