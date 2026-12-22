@@ -7,7 +7,8 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { SEED_MAX } from "../parse";
 import { TUNING } from "../tuning";
-import type { Config, Difficulty, OrePlenty } from "../types";
+import type { Character, Config, Difficulty, OrePlenty } from "../types";
+import { LobbyCharacters, type LobbySeat } from "./LobbyCharacters";
 
 /** A 32-bit seed from the browser's own random source. */
 export function drawSeed(): number {
@@ -39,10 +40,16 @@ export function Settings({
   config,
   onChange,
   disabled,
+  seats,
+  saved,
 }: {
   config: Config;
   onChange(config: Config): void;
   disabled: boolean;
+  /** The lobby's seats, when the shell knows them (a Continue room, 2B). */
+  seats?: readonly LobbySeat[];
+  /** The characters of the saved world a Continue room starts from (`charactersOfSave`). */
+  saved?: readonly Character[];
 }) {
   const id = useId();
   const latest = useRef({ config, onChange });
@@ -171,6 +178,16 @@ export function Settings({
         </select>
         <p className="muted">How long everyone waits when the owner is away.</p>
       </div>
+
+      {seats && saved && saved.length > 0 && (
+        <LobbyCharacters
+          seats={seats}
+          saved={saved}
+          picks={config.picks ?? {}}
+          disabled={disabled}
+          onChange={(picks) => set({ picks })}
+        />
+      )}
     </div>
   );
 }

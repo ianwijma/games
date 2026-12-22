@@ -1545,6 +1545,259 @@ body:has(.mod-menu-joins) .join-banner {
   margin: 0;
 }
 
+/*
+ * Characters (2B): the owner's let-in prompt, the players sheet, the "Go on" slip and the lobby's
+ * character list. The prompt also shows in the banner outside `.mod` (a portal), so its colours come
+ * from the shell's --slip-* properties with the game's dark tokens as the fallback.
+ */
+.mod-joinbar,
+.mod-joinbar *,
+.mod-join-section,
+.mod-join-section * {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* The game's banner replaces the shell's; both would sit on the same spot. */
+body:has(.mod-joinbar) .join-banner:not(.mod-joinbar) {
+  display: none;
+}
+
+.mod-joinbar {
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+}
+
+.mod-join-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mod-join {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  padding: 6px 0;
+}
+
+.mod-join-text {
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+
+.mod-join-why {
+  font-size: 14px;
+  color: var(--slip-muted, rgb(242 239 230 / 0.7));
+}
+
+.mod-join-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.mod-jbtn {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 2px solid var(--slip-border, #34373f);
+  border-radius: 8px;
+  background: var(--slip-button, #23252b);
+  color: var(--slip-button-text, #f2efe6);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 800;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.mod-jbtn[data-primary] {
+  border-color: var(--slip-accent, #ffd36a);
+  background: var(--slip-accent, #ffd36a);
+  color: #1a1816;
+}
+
+.mod-jbtn[data-danger] {
+  background: transparent;
+  border-color: var(--slip-text, #f2efe6);
+  color: var(--slip-text, #f2efe6);
+}
+
+.mod-jbtn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* The characters to choose from: a short list that scrolls inside itself. */
+.mod-pick-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 176px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+
+.mod-pick {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  text-align: left;
+}
+
+.mod-pick-name {
+  overflow-wrap: anywhere;
+}
+
+.mod-pick-items {
+  flex: none;
+  font-size: 13px;
+  font-weight: 700;
+  opacity: 0.75;
+}
+
+/* The players sheet. */
+.mod-players {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mod-player {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 2px solid var(--mod-plate-edge);
+  border-radius: 8px;
+  background: var(--mod-plate);
+}
+
+.mod-player-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mod-player-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.mod-player-name {
+  font-size: 16px;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+
+.mod-player-char {
+  font-size: 14px;
+  opacity: 0.75;
+  overflow-wrap: anywhere;
+}
+
+.mod-players-error {
+  margin: 8px 0 0;
+  color: var(--mod-short);
+  font-weight: 700;
+}
+
+/* The "Go on" slip: centred over the world; only the card takes touches. */
+.mod-goon {
+  position: absolute;
+  inset: 0;
+  z-index: 12;
+  display: grid;
+  place-items: center;
+  padding: 8px;
+  pointer-events: none;
+}
+
+.mod-goon-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(320px, 100%);
+  max-height: calc(100% - 140px);
+  padding: 12px 14px;
+  border: 2px solid var(--mod-ink);
+  border-radius: 12px;
+  background: rgb(31 33 38 / 0.97);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  pointer-events: auto;
+}
+
+.mod-goon-title {
+  margin: 0;
+  font-family: inherit;
+  font-size: 20px;
+  font-weight: 800;
+}
+
+.mod-goon-hint {
+  margin: 0;
+  font-size: 15px;
+  opacity: 0.8;
+}
+
+.mod-goon-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.mod .mod-goon-btn {
+  width: 100%;
+}
+
+/* The lobby of a continued world: one row per seat, on the shell's paper. */
+.mod-lobby-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mod-lobby-seat {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.mod-lobby-name {
+  font-weight: 800;
+}
+
+.mod-lobby-select,
+.mod-lobby-hint {
+  min-height: 44px;
+}
+
 /* chat peek */
 /* The bubble wears the chat's dark skin (CHAT_THEME vars, set on its slot); the sender's name is
    in their seat colour. A heavier edge, like the hotbar's. */

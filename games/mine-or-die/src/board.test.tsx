@@ -189,7 +189,7 @@ function mount(
     /** Changes seat 0's snapshot row before it is handed to the board. */
     patch?: (row: Snapshot["p"][number]) => void;
     /** The owner's pending joiners, and the let-in actions the shell may pass (2A). */
-    joiners?: { id: string; name: string; why: string | null }[];
+    joiners?: { id: string; name: string; why: string | null; device?: string }[];
     joinActions?: BoardProps["joinActions"];
   } = {},
 ): Mounted {
@@ -1390,6 +1390,129 @@ describe("Board: the HUD and the menu (1B)", () => {
       mount(1, { joiners: waiting, joinActions: actions(), isOwner: false });
       click($(".mod-menubtn"));
       expect(section()).toBeNull();
+    });
+  });
+
+  describe("characters on the board (2B, d123, d140)", () => {
+    const rook = (): State["characters"][string] => ({
+      id: "c9",
+      name: "Rook",
+      inv: Array.from({ length: 20 }, () => null),
+      x: 30,
+      y: 30,
+      lastDevice: "dev-a",
+    });
+    const button = (root: ParentNode, label: string): HTMLButtonElement | undefined =>
+      [...root.querySelectorAll<HTMLButtonElement>("button")].find((b) =>
+        b.textContent?.startsWith(label),
+      );
+
+    it("a world that waits for Go on: the owner sees who is in and taps Go on", () => {
+      const rig = createRig(2);
+      rig.state.waiting = true;
+      const m = mount(2, { rig });
+      expect($(".mod-goon").textContent).toContain("Ready to go on?");
+      expect($(".mod-goon").textContent).toContain("Ann");
+      expect($(".mod-goon").textContent).toContain("Bo");
+      click(must(button(host, "Go on")));
+      expect(m.act).toHaveBeenCalledWith({ type: "goOn" });
+    });
+
+    it("a guest sees the waiting line only, and no slip once the world goes on", () => {
+      const rig = createRig(2);
+      rig.state.waiting = true;
+      mount(2, { rig, isOwner: false });
+      expect($(".mod-goon").textContent).toContain("Waiting for the owner");
+      expect(button(host, "Go on")).toBeUndefined();
+      act(() => root.render(null));
+      mount(2);
+      expect(host.querySelector(".mod-goon")).toBeNull();
+    });
+
+    it("the let-in prompt sends the pick first, then lets the joiner in", async () => {
+      const rig = createRig(1);
+      rig.state.characters.c9 = rook();
+      const joinActions = { approve: false, letIn: vi.fn(() => true), refuse: vi.fn(() => true) };
+      const m = mount(1, {
+        rig,
+        joiners: [{ id: "late", name: "Dana", why: null, device: "dev-a" }],
+        joinActions,
+      });
+      const bar = must(document.querySelector<HTMLElement>(".mod-joinbar"));
+      expect(bar.textContent).toContain("Dana joined. Last time this device played Rook.");
+      await act(async () => must(button(bar, "Play as Rook")).click());
+      expect(m.act).toHaveBeenCalledWith({
+        type: "pick",
+        player: "late",
+        character: "c9",
+        device: "dev-a",
+      });
+      expect(joinActions.letIn).toHaveBeenCalledWith("late");
+    });
+
+    it("a refused pick keeps the joiner waiting and shows why", async () => {
+      const rig = createRig(1);
+      rig.state.characters.c9 = rook();
+      const joinActions = { approve: false, letIn: vi.fn(() => true), refuse: vi.fn(() => true) };
+      mount(1, {
+        rig,
+        respond: async () => ({ outcome: "refused", message: M.charTaken }),
+        joiners: [{ id: "late", name: "Dana", why: null, device: "dev-a" }],
+        joinActions,
+      });
+      const bar = must(document.querySelector<HTMLElement>(".mod-joinbar"));
+      await act(async () => must(button(bar, "New character")).click());
+      expect(joinActions.letIn).not.toHaveBeenCalled();
+      expect(bar.textContent).toContain(M.charTaken);
+    });
+
+    it("with no free character the banner is the plain Let in and Refuse", () => {
+      const joinActions = { approve: false, letIn: vi.fn(() => true), refuse: vi.fn(() => true) };
+      const m = mount(1, {
+        joiners: [{ id: "late", name: "Dana", why: null }],
+        joinActions,
+      });
+      const bar = must(document.querySelector<HTMLElement>(".mod-joinbar"));
+      expect([...bar.querySelectorAll("button")].map((b) => b.textContent)).toEqual([
+        "Let in",
+        "Refuse",
+      ]);
+      click(must(button(bar, "Let in")));
+      expect(joinActions.letIn).toHaveBeenCalledWith("late");
+      expect(m.act).not.toHaveBeenCalled();
+    });
+
+    it("no banner for a guest; the open menu carries the prompt instead", () => {
+      const joiners = [{ id: "late", name: "Dana", why: null }];
+      const joinActions = { approve: false, letIn: vi.fn(() => true), refuse: vi.fn(() => true) };
+      mount(1, { joiners, joinActions, isOwner: false });
+      expect(document.querySelector(".mod-joinbar")).toBeNull();
+      act(() => root.render(null));
+      mount(1, { joiners, joinActions });
+      expect(document.querySelector(".mod-joinbar")).not.toBeNull();
+      click($(".mod-menubtn"));
+      expect(document.querySelector(".mod-joinbar")).toBeNull();
+      expect($(".mod-menu-joins").textContent).toContain("Dana joined.");
+    });
+
+    it("the players sheet reassigns a seat's character", async () => {
+      const rig = createRig(2);
+      rig.state.characters.c9 = rook();
+      const m = mount(2, { rig });
+      click($(".mod-menubtn"));
+      click(must(menuButton("Players")));
+      const dialog = $(".mod-dialog");
+      expect(dialog.textContent).toContain("Unassigned characters");
+      const seat = must(dialog.querySelector<HTMLElement>('[data-seat="p1"]'));
+      click(must(button(seat, "Change")));
+      await act(async () => must(button(seat, "Rook")).click());
+      expect(m.act).toHaveBeenCalledWith({ type: "assign", player: "p1", character: "c9" });
+    });
+
+    it("a guest's menu has no Players entry", () => {
+      mount(2, { isOwner: false });
+      click($(".mod-menubtn"));
+      expect(menuButton("Players")).toBeUndefined();
     });
   });
 
