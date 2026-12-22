@@ -447,12 +447,12 @@ same commit. Cleanup deletes only versions whose tags are all `pr-<n>-*`;
 
 ### Workflows
 
-| File                                   | Runs on                                                                   | Does                                                                                                         |
-| -------------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `.github/workflows/preview.yml`        | `pull_request`: opened, synchronize, reopened, labeled, unlabeled, closed | Builds and pushes both images, keeps the sticky comment, deletes `pr-<n>-*` versions on close                |
-| `.github/workflows/preview-expiry.yml` | Daily at 04:17 UTC, and by hand                                           | Removes the label from PRs whose head commit is older than `MAX_AGE_DAYS` (7), updates the comment           |
-| `.github/workflows/ci.yml`             | Every PR, pushes to `main` and `develop`, and `workflow_call`             | The checks and tests. Previews do not wait for them; `release.yml` does                                      |
-| `.github/actions/build-image`          | Used by `images.yml`, `preview.yml` and `release.yml`                     | Builds and pushes one image                                                                                  |
+| File                                   | Runs on                                                                   | Does                                                                                               |
+| -------------------------------------- | ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `.github/workflows/preview.yml`        | `pull_request`: opened, synchronize, reopened, labeled, unlabeled, closed | Builds and pushes both images, keeps the sticky comment, deletes `pr-<n>-*` versions on close      |
+| `.github/workflows/preview-expiry.yml` | Daily at 04:17 UTC, and by hand                                           | Removes the label from PRs whose head commit is older than `MAX_AGE_DAYS` (7), updates the comment |
+| `.github/workflows/ci.yml`             | Every PR, pushes to `main` and `develop`, and `workflow_call`             | The checks and tests. Previews do not wait for them; `release.yml` does                            |
+| `.github/actions/build-image`          | Used by `images.yml`, `preview.yml` and `release.yml`                     | Builds and pushes one image                                                                        |
 
 Run the expiry by hand from the Actions tab; the dry-run box is ticked by
 default and only lists what would expire. A label removed by the expiry
