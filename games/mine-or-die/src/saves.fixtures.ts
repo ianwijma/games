@@ -15,6 +15,7 @@ import type { RecipeId } from "./recipes";
 import { toSave } from "./saves";
 import { joinPlayer, leavePlayer } from "./seats";
 import { createRig, type Rig } from "./testing";
+import { BELT_TICKS_PER_TILE } from "./tuning";
 import type { BuildingKind, Controls, Head, Rot } from "./types";
 import { invOf } from "./worldstate";
 
@@ -180,30 +181,48 @@ export interface DemoChest {
 /**
  * The demo world: the whole 3A chain, from ore to machine kit to the pit, running by itself. Tile
  * coordinates; the pit is at 63..65 on both axes (seed 2024, side 128: open ground with no tree and
- * no ore from x 61 to 78 and y 58 to 73, checked in `demo.test.ts`). Stand at (71.5, 66.5) for the
- * best view of a phone (see `DEMO_SPOTS`). The map, x across, y down:
+ * no ore from x 61 to 79 and y 54 to 73, checked in `demo.test.ts`). Stand at (68.5, 63.5) (`@`) for
+ * the best view of a phone (see `DEMO_SPOTS`). The map, x across, y down:
  *
- *      62 63 64 65 66 67 68 69 70 71 72 73 74 75 76 77
- *  58   .  .  o  >  ~  ~  ~  ~  ~  ~  ~  .  .  .  .  .     > v < ^  an arm, the way it faces
- *  59   .  .  .  .  .  .  .  .  .  .  v  .  .  .  .  .     ~        a belt
- *  60   .  .  P  P  P  .  C  C  C  .  I  I  .  G  G  G     #        the pit (63..65 x 63..65)
- *  61   w  >  P  P  P  >  C  C  C  <  I  I  >  G  G  G     o w s c  chests of ore, wood, stone, copper
- *  62   .  .  P  P  P  .  C  C  C  .  .  .  .  G  G  G     a b z    chests of X (z takes its kits)
- *  63   .  #  #  #  .  .  .  v  s  >  B  B  .  .  v  .     P plank crafter (Crafter I)
- *  64   .  #  #  #  .  .  K  K  K  <  B  B  .  M  M  M     G gear crafter (Crafter I)
- *  65   .  #  #  #  ~  <  K  K  K  <  ~  ~  <  M  M  M     W wire crafter (Crafter I)
- *  66   .  .  .  .  .  .  K  K  K  .  .  .  .  M  M  M     C crate crafter (Crafter II)
- *  67   .  .  .  .  .  .  .  .  .  .  .  .  .  .  ^  .     M motor crafter (Crafter II)
- *  68   .  .  .  .  .  .  .  .  .  .  .  .  .  W  W  W     K the kit crafter (Crafter III)
- *  69   .  .  .  .  .  .  .  .  c  >  U  U  >  W  W  W     X an extra Crafter III, for the walk
- *  70   a  >  X  X  X  .  .  .  .  .  U  U  .  W  W  W     I iron plates, U copper plates, B bricks
- *  71   b  >  X  X  X  .  .  .  .  .  .  .  .  .  .  .     (smelters)
- *  72   z  <  X  X  X  .  .  .  .  .  .  .  .  .  .  .
+ *      61 62 63 64 65 66 67 68 69 70 71 72 73 74 75 76 77 78
+ *  56   .  l  >  l  >  l  >  l  >  l  >  ~  ~  .  .  .  .  .     > v < ^  an arm, the way it faces
+ *  57   .  .  .  .  .  .  .  .  .  .  .  S  ~  .  .  .  .  .     ~        a belt
+ *                                                                     S        the splitter (72, 58), two lanes
+ *  58   ~  ~  ~  ~  ~  ~  ~  ~  ~  ~  ~  S  <  o  <  o  <  o     #        the pit (63..65 x 63..65)
+ *  59   ~  .  .  .  .  .  .  .  .  .  .  v  .  ^  .  .  .  ^     o l w s c  chests of ore, coal, wood, stone, copper
+ *  60   ~  .  .  P  P  P  .  C  C  C  .  I  I  o  G  G  G  o     a b z    chests of X (z takes its kits)
+ *  61   ~  w  >  P  P  P  >  C  C  C  <  I  I  >  G  G  G  .     P plank crafter (Crafter I)
+ *  62   ~  .  .  P  P  P  .  C  C  C  .  .  .  .  G  G  G  .     G gear crafter (Crafter I)
+ *  63   ~  .  #  #  #  .  .  @  v  s  >  B  B  .  .  v  .  .     W wire crafter (Crafter I)
+ *  64   ~  ~  #  #  #  .  .  K  K  K  <  B  B  .  M  M  M  .     C crate crafter (Crafter II)
+ *  65   .  .  #  #  #  ~  <  K  K  K  <  ~  ~  <  M  M  M  .     M motor crafter (Crafter II)
+ *  66   .  .  .  .  .  .  .  K  K  K  .  .  .  .  M  M  M  .     K the kit crafter (Crafter III)
+ *  67   .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  ^  .  .     X an extra Crafter III, for the walk
+ *  68   .  .  .  .  .  .  .  .  .  .  .  .  .  .  W  W  W  .     I iron plates, U copper plates, B bricks
+ *  69   .  .  .  .  .  .  .  .  .  c  >  U  U  >  W  W  W  .     (smelters)
+ *  70   .  a  >  X  X  X  .  .  .  .  .  U  U  .  W  W  W  .     @        Ola's spot (68.5, 63.5); Gus stands at (65.5, 66.5)
+ *  71   .  b  >  X  X  X  .  .  .  .  .  .  .  .  .  .  .  .
+ *  72   .  z  <  X  X  X  .  .  .  .  .  .  .  .  .  .  .  .
  *
  * What flows where:
- *  - iron: the mixed belt (13 ore to 1 coal, 7 tiles of it filled; chest `o` adds ore by an arm)
- *    runs along y 58 and turns down at x 72 into the arm at (72, 59), which feeds the iron smelter.
- *    Its plates go by two arms: west into the crate crafter C, east into the gear crafter G.
+ *  - iron: the mixed belt. Two supply lines of chests feed the two lanes of the splitter S from the
+ *    east: ore on its lane at (72, 58), coal on its lane at (72, 57). The ground north east of
+ *    the smelter is not open (trees from x 73 on at y 55, from x 74 at y 56, and (77, 57)), so
+ *    the lines differ. Ore: the arm at (73, 58) drops into the splitter from the chest at (74, 58);
+ *    arms refill that chest from (76, 58) and (74, 60), and (76, 58) from (78, 58), which has
+ *    (78, 60) behind it: 5 chests. Coal: the arm at (71, 56) takes from the chest at (70, 56) and
+ *    drops onto a belt of 3 tiles (72, 56), (73, 56), (73, 57) that ends in the splitter's second
+ *    lane; arms hand the chests on along y 56 (62, 64, 66, 68, 70): 5 chests. In both lines the
+ *    last arm sets the pace: one item every 30 ticks (2 x `armSwingTicks`). The splitter has a
+ *    single queue of two items and takes its two lanes in turn, so one ore and one coal follow
+ *    each other onto the belt. The arm at (72, 59) takes from the splitter, any item the
+ *    smelter takes now, whenever it is idle: a splitter gives its front item at any time, but an
+ *    arm takes from a plain belt tile only at its end, and on a belt that runs on an item never
+ *    stays there (it is pulled on in the tick it arrives). So the splitter is the place of the
+ *    arm. What the smelter does not take goes on by the splitter's lane at (72, 58) to the belt:
+ *    west along y 58 (71 to 62), down x 61 (58 to 63), east along y 64 (61, 62) into the pit at
+ *    (63, 64). The pit buys ore and coal at 100 each, so nothing can jam. The iron plates go by
+ *    two arms: west into the crate crafter C, east into the gear crafter G.
  *  - crates: chest `w` -> arm -> P (planks) -> arm -> C -> arm (69, 63) -> K.
  *  - motors: chest `c` -> arm -> U -> arm -> W (wire) -> arm (76, 67) -> M; G -> arm (76, 63) -> M;
  *    M -> arm (74, 65) -> a 2 tile belt -> arm (71, 65) -> K.
@@ -215,7 +234,7 @@ export interface DemoChest {
  * Smelters hold coal (the iron one also gets it from the belt); nothing is lit or fed by hand.
  */
 export const DEMO_MACHINES: readonly DemoMachine[] = [
-  { name: "iron", kind: "smelter", x: 72, y: 60, recipe: "iron-plate", in: [10], f: 6, out: 16 },
+  { name: "iron", kind: "smelter", x: 72, y: 60, recipe: "iron-plate", in: [20], f: 20, out: 16 },
   { name: "copper", kind: "smelter", x: 72, y: 69, recipe: "copper-plate", in: [3], f: 8, out: 3 },
   { name: "brick", kind: "smelter", x: 72, y: 63, recipe: "brick", in: [4], f: 8, out: 6 },
   { name: "plank", kind: "crafter-1", x: 64, y: 60, recipe: "plank", in: [1], out: 10 },
@@ -229,8 +248,17 @@ export const DEMO_MACHINES: readonly DemoMachine[] = [
 
 /** The arms: x, y and the way they face (0: +x, 1: +y, 2: -x, 3: -y). Each takes from its back tile. */
 export const DEMO_ARMS: readonly (readonly [number, number, Rot])[] = [
-  [65, 58, 0], // iron ore chest -> the mixed belt
-  [72, 59, 1], // the mixed belt -> iron smelter
+  [73, 58, 2], // ore line: the chest at (74, 58) -> the splitter's ore lane
+  [75, 58, 2], // ore line: (76, 58) -> (74, 58)
+  [77, 58, 2], // ore line: (78, 58) -> (76, 58)
+  [74, 59, 3], // ore line: (74, 60) -> (74, 58)
+  [78, 59, 3], // ore line: (78, 60) -> (78, 58)
+  [71, 56, 0], // coal line: the chest at (70, 56) -> the belt (72, 56) to the splitter's coal lane
+  [69, 56, 0], // coal line: (68, 56) -> (70, 56)
+  [67, 56, 0], // coal line: (66, 56) -> (68, 56)
+  [65, 56, 0], // coal line: (64, 56) -> (66, 56)
+  [63, 56, 0], // coal line: (62, 56) -> (64, 56)
+  [72, 59, 1], // the splitter -> iron smelter (what the smelter wants; the rest flows on)
   [63, 61, 0], // wood chest -> plank crafter
   [67, 61, 0], // planks -> crate crafter
   [71, 61, 2], // iron plates -> crate crafter
@@ -250,19 +278,31 @@ export const DEMO_ARMS: readonly (readonly [number, number, Rot])[] = [
   [63, 72, 2], // the extra crafter -> chest z
 ];
 
+/**
+ * The mixed belt's tiles in the order items travel, from the splitter's front on to the pit: west
+ * along y 58 (71 to 62), down x 61 (58 to 63), then east along y 64 (61, 62) into the pit (18 tiles).
+ */
+export const DEMO_ROUTE: readonly (readonly [number, number, Rot])[] = [
+  ...[71, 70, 69, 68, 67, 66, 65, 64, 63, 62].map((x): [number, number, Rot] => [x, 58, 2]),
+  ...[58, 59, 60, 61, 62, 63].map((y): [number, number, Rot] => [61, y, 1]),
+  [61, 64, 0],
+  [62, 64, 0],
+];
+
 /** The belts: x, y and the way they flow. */
 export const DEMO_BELTS: readonly (readonly [number, number, Rot])[] = [
-  ...[66, 67, 68, 69, 70, 71].map((x): [number, number, Rot] => [x, 58, 0]),
-  [72, 58, 1], // the mixed belt turns down into the arm at (72, 59)
+  ...DEMO_ROUTE,
+  [72, 56, 0], // the coal belt: east, down and west into the splitter's coal lane
+  [73, 56, 1],
+  [73, 57, 2],
   [73, 65, 2], // the motor belt
   [72, 65, 2],
   [66, 65, 2], // the kit belt: one tile, into the pit
 ];
 
-/** The mixed belt, from its front tile back, and the tiles of its run. */
-const ORE_BELT: readonly (readonly [number, number])[] = [
-  [72, 58],
-  ...[71, 70, 69, 68, 67, 66].map((x): [number, number] => [x, 58]),
+/** The splitters: x, y (the anchor, lane 0) and the way they face. Lane 1 is the tile to the right. */
+export const DEMO_SPLITTERS: readonly (readonly [number, number, Rot])[] = [
+  [72, 58, 2], // the mixed belt: lanes (72, 58) and (72, 57), facing west
 ];
 
 /** 3 stacks of 20 of one item. */
@@ -278,9 +318,30 @@ const crates: [ItemId, number][] = [
   ["brick", 20],
 ];
 
+/**
+ * The supply chests of the two lines (5 chests of 60 each: 300 s at an arm's item a second). Their
+ * arms are in `DEMO_ARMS`; `demoRig` fills them again once the warm-up is done.
+ */
+export const DEMO_SUPPLY: readonly DemoChest[] = [
+  ...[
+    [74, 58],
+    [76, 58],
+    [78, 58],
+    [74, 60],
+    [78, 60],
+  ].map(([x, y]) => ({ x: x as number, y: y as number, stacks: threeOf("iron-ore") })),
+  ...[
+    [70, 56],
+    [68, 56],
+    [66, 56],
+    [64, 56],
+    [62, 56],
+  ].map(([x, y]) => ({ x: x as number, y: y as number, stacks: threeOf("coal") })),
+];
+
 /** The chests, filled beforehand: 3 stacks of 20 each. */
 export const DEMO_CHESTS: readonly DemoChest[] = [
-  { x: 64, y: 58, stacks: threeOf("iron-ore") },
+  ...DEMO_SUPPLY,
   { x: 62, y: 61, stacks: threeOf("wood") },
   { x: 70, y: 63, stacks: threeOf("stone") },
   { x: 70, y: 69, stacks: threeOf("copper-ore") },
@@ -292,16 +353,16 @@ export const DEMO_CHESTS: readonly DemoChest[] = [
 /**
  * Where the two players stand. Ola's spot is the best view of a phone (844 x 390 at zoom 1: a tile
  * is 52 x 26 px, so the view covers 16.2 tiles either way along x - y and 15 along x + y): from
- * (71.5, 66.5) every machine, the pit, the walk and all but the top left corner of the belt are in
- * view. Gus stands next to the pit.
+ * (68.5, 63.5) every building middle, the pit and the walk are on the screen, and the 7 belt tiles
+ * from (71, 58) to (65, 58) are clear of the top bar and the minimap. (It was (71.5, 66.5) before
+ * the belt ran on to the pit: the belt along y 58 is above the screen from there. The coal chests
+ * along y 56 and the wire crafter are under the top bar and the hotbar from here.) Gus stands next
+ * to the pit.
  */
 export const DEMO_SPOTS: readonly (readonly [number, number])[] = [
-  [71.5, 66.5],
+  [68.5, 63.5],
   [65.5, 66.5],
 ];
-
-/** The mixed belt's items, front first: 13 ore, a coal, 13 ore, a coal ... */
-const mixAt = (n: number): ItemId => (n % 14 === 13 ? "coal" : "iron-ore");
 
 /**
  * The demo world: a 30 minute day, half over, with the chain of `DEMO_MACHINES` built and warmed up
@@ -332,13 +393,10 @@ export function demoRig(): Rig {
     if (!state) throw new Error(`no ${m.name}`);
     Object.assign(state, { r: m.recipe, in: [...m.in], out: m.out, ...(m.f ? { f: m.f } : {}) });
   }
-  // The mixed belt: 7 full tiles, 28 items, front first (13 ore, a coal, 13 ore, a coal).
-  ORE_BELT.forEach(([x, y], j) => {
-    rig.fill(
-      x,
-      y,
-      [0, 1, 2, 3].map((k) => [mixAt(4 * j + k), 1] as [ItemId, number]),
-    );
+  for (const [x, y, rot] of DEMO_SPLITTERS) rig.put("splitter", x, y, rot);
+  // The mixed belt starts out as it will run: an ore, a coal, an ore ... one to a tile, mid-tile.
+  DEMO_ROUTE.forEach(([x, y], j) => {
+    rig.fill(x, y, [[j % 2 === 0 ? "iron-ore" : "coal", 1]], BELT_TICKS_PER_TILE / 2);
   });
   // Warm-up: run until every machine has made something and the four kinds are mid-craft at once.
   const made = new Map<string, number>();
@@ -359,7 +417,16 @@ export function demoRig(): Rig {
       kinds.every((k) =>
         DEMO_MACHINES.some((m) => m.kind === k && rig.machineAt(m.x, m.y)?.w === 1),
       );
-    if (ready) return rig;
+    if (ready) {
+      // The supply starts full for whoever loads it: 5 chests of 60 on each line.
+      for (const c of DEMO_SUPPLY) {
+        const slots = rig.chestAt(c.x, c.y) ?? [];
+        c.stacks.forEach(([item, n], j) => {
+          slots[j] = { item, n };
+        });
+      }
+      return rig;
+    }
   }
   throw new Error("the demo chain never settled");
 }

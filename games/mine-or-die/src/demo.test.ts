@@ -3,7 +3,8 @@
  * text, parsed again, through `loadSave`) and run for 3 simulated minutes: 3 x 60 x 30 = 5,400 ticks.
  * Nobody builds or feeds anything by hand; the arms do it all.
  *
- * The money, worked out by hand (a kit sells for 12,000):
+ * The money, worked out by hand (a kit sells for 12,000; an iron ore or a coal sold into the pit
+ * brings 100):
  *  - The kit crafter (Crafter III, speed 1.25) makes a kit in ceil(10 / 1.25 x 30) = 240 ticks.
  *  - At the save it is 112 ticks into its third kit (the first two are sold: 2 x 12,000 = 24,000),
  *    so that kit is done 240 - 112 = 128 ticks after the load, and one more every 240 ticks:
@@ -14,9 +15,23 @@
  *  - Sold within 5,400 ticks: 128 + 240 j + 31 <= 5,400 gives j <= 21.9, so j = 0 .. 21: 22 kits
  *    (the 23rd is done at 128 + 240 x 22 = 5,408, after the end). The last one (j = 21) is done at
  *    5,168 and sold at 5,199.
- *  - 22 x 12,000 = 264,000, and 24,000 + 264,000 = 288,000 in all.
+ *  - 22 x 12,000 = 264,000 for the kits after the load, 24 kits = 288,000 in all.
  *  - The first minute: kits sell at 159, 399, 639, ... 1,599 ticks (5.3 s, 13.3 s, ... 53.3 s):
- *    7 kits, 84,000 more, so 108,000 a minute after the load.
+ *    7 kits, 84,000 more.
+ *  - Ore and coal: the mixed belt's two last arms hand an item over every 30 ticks (15 ticks swing
+ *    out, 15 back), 180 each in 5,400 ticks and 60 each in the first 1,800: 360 and 120 items.
+ *    The iron smelter (a craft of ceil(3.2 x 30) = 96 ticks, 16 ticks into one at the load, so it
+ *    completes at 80 + 96 j; it never stops) takes what it needs by its arm and the rest runs on to
+ *    the pit:
+ *      - ore: one per craft started, 56 crafts in 5,400 ticks (80 + 96 j <= 5,400 gives j = 0..55),
+ *        and its slot goes from 19 to 20: 57 ore taken. Coal: it burns 1,332 ticks a coal (44.4 s),
+ *        740 left at the load: a coal is taken at 740, 2,072, 3,404 and 4,736 ticks: 4 coal.
+ *      - the pit buys 360 - 61 = 299, and one more that was on the belt at the load: 300 items,
+ *        30,000, so after 3 minutes the money is 288,000 + 3,100 (the 31 the pit bought during the
+ *        warm-up) + 30,000 = 321,100.
+ *      - the first minute: 18 crafts started (80 + 96 j <= 1,800 gives j = 0..17) and the slot's
+ *        1 more make 19 ore, and 1 coal (at 740): 120 - 20 = 100, and the one from the belt: 101,
+ *        10,100, and the money is 24,000 + 3,100 + 84,000 + 10,100 = 121,200.
  *  - The extra Crafter III has the same craft and clock, and its arm puts the kit in a chest at once:
  *    the 2 kits of the save and 22 more make 24 in the chest.
  */
@@ -24,13 +39,22 @@ import { loadSave } from "@games/game";
 import type { WorldSave } from "@games/realtime";
 import { describe, expect, it } from "vitest";
 import { toScreen, ZOOM_DEFAULT } from "./client/geometry";
+import { cornerRects, overlaps } from "./client/layout";
 import { dayTicks } from "./day";
 import { game } from "./game";
 import { GROUND } from "./gen";
 import { KINDS, sideTile, tilesOf } from "./kinds";
 import { labels } from "./labels";
 import { machineStatus } from "./machine";
-import { buildDemo, DEMO_ARMS, DEMO_MACHINES, DEMO_SPOTS, saveGame } from "./saves.fixtures";
+import {
+  buildDemo,
+  DEMO_ARMS,
+  DEMO_MACHINES,
+  DEMO_ROUTE,
+  DEMO_SPOTS,
+  DEMO_SUPPLY,
+  saveGame,
+} from "./saves.fixtures";
 import { type Rig, rigFrom } from "./testing";
 import type { Building, BuildingKind, Head } from "./types";
 import { buildingAt, tileAt } from "./world";
@@ -40,6 +64,8 @@ import { invOf } from "./worldstate";
 const TICKS = 5_400;
 /** What a machine kit sells for (fixed prices). */
 const KIT = 12_000;
+/** What an iron ore or a coal sells for into the pit (fixed prices). */
+const PIT_ITEM = 100;
 /** Ticks from a kit being done to its sale: 0 for the arm's grab, 15 of swing, 16 on the belt tile. */
 const SALE_DELAY = 31;
 /** The kit crafter's craft, and how far into it the save is. */
@@ -49,6 +75,10 @@ const KIT_T = 112;
 const WINDOW = 300;
 /** A belt tile with items that does not change for this long (20 s) is jammed. */
 const JAM = 600;
+/** The top bar's height at 844 x 390, px: the minimap sits just under it (`mine-or-die.css`). */
+const TOP_BAR = 70;
+/** The stretch of the mixed belt that must be mixed: 4 tiles. */
+const WINDOW_TILES = 4;
 
 const FOUR: BuildingKind[] = ["smelter", "crafter-1", "crafter-2", "crafter-3"];
 
@@ -78,12 +108,24 @@ const isOpen = (rig: Rig, x: number, y: number): boolean => {
   return t.ground === GROUND && !t.tree && t.ore === null;
 };
 
+/** The ore and coal the pit has bought (the belt's items, 100 each). */
+const pitOf = (rig: Rig): number =>
+  (rig.world.market.sold["iron-ore"] ?? 0) + (rig.world.market.sold.coal ?? 0);
+
 interface Run {
   rig: Rig;
   money0: number;
   sold0: number;
+  /** Ore and coal the pit had bought at the load. */
+  pit0: number;
+  /** The money and the ore and coal the pit had bought after 60 seconds. */
+  minute: { money: number; pit: number };
   /** The tick of each sale, counted from the load. */
   sales: number[];
+  /** Every 30 ticks (and at the load) where a stretch of 4 belt tiles of the mixed belt is not mixed. */
+  mixed: string[];
+  /** The items in the supply chests of each line at the end of minutes 0, 1, 2 and 3: [ore, coal]. */
+  supply: [number, number][];
   /** Ticks in which at least one machine of a kind worked, and the 10 s windows it worked in. */
   worked: Record<string, { ticks: number; windows: Set<number> }>;
   /** Anything that said "No recipe", "No coal" or "No valid output", with the tick. */
@@ -98,7 +140,11 @@ function simulate(): Run {
     rig,
     money0: rig.head.money,
     sold0: rig.world.market.sold["machine-kit"] ?? 0,
+    pit0: pitOf(rig),
+    minute: { money: 0, pit: 0 },
     sales: [],
+    mixed: [],
+    supply: [],
     worked: Object.fromEntries(FOUR.map((k) => [k, { ticks: 0, windows: new Set<number>() }])),
     said: [],
     jams: [],
@@ -113,11 +159,44 @@ function simulate(): Run {
       }
     }
   };
+  // Every second, each stretch of 4 tiles along the mixed belt (the route, 18 tiles: 15 stretches)
+  // holds ore and coal, and not more than 2 ore to 1 coal, plus one ore: when the smelter's arm takes
+  // one of its 4 coals in the 3 minutes, a stretch of 4 tiles holds 3 ore and 1 coal for a moment
+  // (the arm gives no coal back to the belt). Measured: 4 such stretches, at 26 s and 70 s.
+  const mix = (tick: number): void => {
+    for (let j = 0; j + WINDOW_TILES <= DEMO_ROUTE.length; j++) {
+      let ore = 0;
+      let coal = 0;
+      for (const [x, y] of DEMO_ROUTE.slice(j, j + WINDOW_TILES)) {
+        for (const [item] of rig.beltAt(x, y)?.q ?? []) {
+          if (item === "iron-ore") ore += 1;
+          else if (item === "coal") coal += 1;
+          else run.mixed.push(`${tick}: ${item} on the mixed belt`);
+        }
+      }
+      if (ore === 0 || coal === 0 || ore > 2 * coal + 1) {
+        run.mixed.push(
+          `${tick}: tiles ${j}..${j + WINDOW_TILES - 1} hold ${ore} ore, ${coal} coal`,
+        );
+      }
+    }
+  };
+  const supplied = (): [number, number] => {
+    const count = (item: string): number =>
+      DEMO_SUPPLY.reduce(
+        (n, c) =>
+          n + (rig.chestAt(c.x, c.y) ?? []).reduce((m, s) => m + (s?.item === item ? s.n : 0), 0),
+        0,
+      );
+    return [count("iron-ore"), count("coal")];
+  };
   listen(0);
+  mix(0);
+  run.supply.push(supplied());
   let money = rig.head.money;
   for (let tick = 1; tick <= TICKS; tick++) {
     rig.step();
-    if (rig.head.money > money) run.sales.push(tick);
+    if (rig.head.money - money >= KIT) run.sales.push(tick);
     money = rig.head.money;
     for (const kind of FOUR) {
       const busy = DEMO_MACHINES.some(
@@ -129,7 +208,12 @@ function simulate(): Run {
       w.ticks += 1;
       w.windows.add(Math.floor((tick - 1) / WINDOW));
     }
-    if (tick % 30 === 0) listen(tick);
+    if (tick % 30 === 0) {
+      listen(tick);
+      mix(tick);
+    }
+    if (tick % 1_800 === 0) run.supply.push(supplied());
+    if (tick === 1_800) run.minute = { money: rig.head.money, pit: pitOf(rig) };
     for (const b of belts) {
       const q = JSON.stringify(rig.beltAt(b.x, b.y)?.q ?? []);
       const last = seen.get(`${b.x},${b.y}`);
@@ -174,24 +258,34 @@ describe("the demo world, as loaded", () => {
 
   it("stands on open ground: no tree, ore or water under or around the chain and the walk", () => {
     const rig = load();
-    for (let y = 58; y <= 73; y++) {
-      for (let x = 61; x <= 78; x++) expect(isOpen(rig, x, y), `${x}, ${y}`).toBe(true);
+    const blocked: string[] = [];
+    // The supply lines: the ground north east of the smelter has trees from (73, 55), (74, 56) and
+    // at (77, 57), so the coal line runs along y 56 to the west of x 74.
+    for (let y = 56; y <= 73; y++) {
+      for (let x = 60; x <= (y < 58 ? 73 : 79); x++) {
+        if (!isOpen(rig, x, y)) blocked.push(`${x}, ${y}`);
+      }
     }
+    expect(blocked).toEqual([]);
     for (let y = 67; y <= 75; y++) {
       for (let x = 61; x <= 69; x++) expect(isOpen(rig, x, y), `${x}, ${y}`).toBe(true);
     }
     // the part of the world the view shows is the whole thing: nothing but the pit is built on
     for (const b of buildingsOf(rig)) {
-      expect(b.x).toBeGreaterThanOrEqual(62);
-      expect(b.x).toBeLessThanOrEqual(77);
-      expect(b.y).toBeGreaterThanOrEqual(58);
+      expect(b.x).toBeGreaterThanOrEqual(61);
+      expect(b.x).toBeLessThanOrEqual(78);
+      expect(b.y).toBeGreaterThanOrEqual(56);
       expect(b.y).toBeLessThanOrEqual(72);
     }
   });
 
   it("is already running: every machine has its recipe, and all four kinds are mid-craft", () => {
     const rig = load();
-    expect(rig.head.money).toBe(2 * KIT); // two kits are sold already: the chain has worked
+    // two kits are sold already: the chain has worked; so are the ore and coal that went by the arm
+    // into the pit during the warm-up, at 100 each
+    const sold = rig.world.market.sold;
+    expect(sold["machine-kit"]).toBe(2);
+    expect(rig.head.money).toBe(2 * KIT + PIT_ITEM * ((sold["iron-ore"] ?? 0) + (sold.coal ?? 0)));
     for (const m of DEMO_MACHINES) {
       const s = stateOf(rig, m);
       expect(s.r, m.name).toBe(m.recipe);
@@ -246,8 +340,9 @@ describe("the demo world, as loaded", () => {
   it("shows the whole chain on a phone (844 x 390, zoom 1) from Ola's spot", () => {
     // A tile is 52 x 26 px at zoom 1, so the view reaches 422 / 26 = 16.2 tiles along x - y and
     // 195 / 13 = 15 along x + y: a slanted rectangle of about 16.2 x 15 x 2 = 486 tiles. Ola's spot
-    // (71.5, 66.5) is the middle of the chain: every building has its middle on the screen (the ore
-    // chest in the top left corner sits on its very edge), and so does the pit.
+    // (68.5, 63.5) is the middle of the chain: every building has its middle on the screen (the
+    // coal chests along y 56 under the top bar, the wire crafter at the bottom behind the hotbar),
+    // and so does the pit.
     const rig = load();
     const [x, y] = DEMO_SPOTS[0] ?? [0, 0];
     const view = { x, y, zoom: ZOOM_DEFAULT, w: 844, h: 390 };
@@ -261,12 +356,38 @@ describe("the demo world, as loaded", () => {
       expect(inView(b.x + size / 2, b.y + size / 2), `${b.kind} ${b.x},${b.y}`).toBe(true);
     }
   });
+
+  it("shows at least 6 tiles of the mixed belt from Ola's spot, clear of the top bar, the minimap and the hotbar", () => {
+    // Ola's spot (68.5, 63.5): the belt along y 58 from (71, 58) to (65, 58) and beyond is 7 to 13
+    // tiles up the screen from her, between the top bar (70 px, where the minimap starts) and the
+    // hotbar (the screen's last 64 px). The corner pieces (inventory and chat buttons) are not on it.
+    const [x, y] = DEMO_SPOTS[0] ?? [0, 0];
+    const view = { x, y, zoom: ZOOM_DEFAULT, w: 844, h: 390 };
+    const corners = cornerRects(view.w, view.h);
+    const minimap = { x: view.w - 8 - 100, y: 70, w: 100, h: 100 };
+    const clear = (tx: number, ty: number): boolean => {
+      const p = toScreen(view, tx, ty);
+      // a tile is 52 x 26 px: its whole diamond is clear when its middle is 13 px from the edges
+      const box = { x: p.x - 26, y: p.y - 13, w: 52, h: 26 };
+      return (
+        box.x >= 0 &&
+        box.x + box.w <= view.w &&
+        box.y >= TOP_BAR &&
+        box.y + box.h <= corners.hotbar.y &&
+        ![minimap, corners.inventory, corners.chat].some((r) => overlaps(box, r))
+      );
+    };
+    const seen = DEMO_ROUTE.filter(([tx, ty]) => clear(tx + 0.5, ty + 0.5));
+    expect(seen.length).toBeGreaterThanOrEqual(6);
+    // the front of the belt is in it: the tiles next to the splitter
+    expect(seen.some(([tx, ty]) => tx === 71 && ty === 58)).toBe(true);
+  });
 });
 
 describe("the demo world, 3 simulated minutes after the load", () => {
-  it("sells 22 kits by belt and earns 264,000 (worked out by hand at the top of the file)", () => {
-    const { rig, money0, sold0, sales } = ran();
-    expect(money0).toBe(2 * KIT);
+  it("sells 22 kits by belt and earns 264,000 for them, and 321,100 with ore and coal (worked out by hand at the top of the file)", () => {
+    const { rig, money0, sold0, pit0, sales } = ran();
+    // the kit sales are the ones that add 12,000: the pit's ore and coal add 100 at a time
     expect(sales.length).toBe(22);
     // exactly the hand count: the j-th kit is done at 128 + 240 j and sold 31 ticks later
     expect(sales).toEqual(
@@ -274,10 +395,12 @@ describe("the demo world, 3 simulated minutes after the load", () => {
     );
     expect(sales.filter((t) => t <= 1_800)).toEqual([159, 399, 639, 879, 1119, 1359, 1599]);
     expect((rig.world.market.sold["machine-kit"] ?? 0) - sold0).toBe(22);
-    expect(rig.head.money - money0).toBe(22 * KIT);
-    expect(rig.head.money).toBe(288_000);
-    // nothing but kits was sold, and nobody sold anything by hand
-    expect(rig.world.market.sold).toEqual({ "machine-kit": 24 });
+    // nothing but kits, ore and coal was sold, and nobody sold anything by hand
+    expect(Object.keys(rig.world.market.sold).sort()).toEqual(["coal", "iron-ore", "machine-kit"]);
+    expect(rig.world.market.sold["machine-kit"]).toBe(24);
+    const pit = (rig.world.market.sold["iron-ore"] ?? 0) + (rig.world.market.sold.coal ?? 0);
+    expect(rig.head.money).toBe(24 * KIT + PIT_ITEM * pit);
+    expect(rig.head.money - money0).toBe(22 * KIT + PIT_ITEM * (pit - pit0));
     // the extra crafter made its 22 kits too: 24 with the 2 of the save
     const stacks = rig.chestAt(62, 72) ?? [];
     expect(stacks.reduce((n, s) => n + (s?.item === "machine-kit" ? s.n : 0), 0)).toBe(24);
@@ -297,6 +420,32 @@ describe("the demo world, 3 simulated minutes after the load", () => {
     expect(share("crafter-3")).toBeGreaterThan(0.99);
     expect(share("crafter-2")).toBeGreaterThan(0.6);
     expect(share("crafter-1")).toBeGreaterThan(0.35);
+  });
+
+  it("keeps ore and coal mixed on the belt, in every stretch of 4 tiles, every second for 3 minutes", () => {
+    // every stretch of 4 tiles, every second from the load on, 3 minutes: ore and coal both there
+    expect(ran().mixed).toEqual([]);
+  });
+
+  it("has supply for 5 minutes: each line hands out 60 items a minute out of 300, the pit buys what the smelter leaves", () => {
+    const { supply, rig, pit0, minute, money0 } = ran();
+    // 5 chests of 60 on each line, an item every 30 ticks from the last arm: 60 a minute
+    expect(supply).toEqual([
+      [300, 300],
+      [240, 240],
+      [180, 180],
+      [120, 120],
+    ]);
+    // the smelter took 57 ore and 4 coal, so the pit bought 360 - 61 = 299, and 1 more that was
+    // on the belt at the load (see the top of the file): 300 in 3 minutes, 101 in the first
+    expect(pitOf(rig) - pit0).toBe(300);
+    expect(minute.pit - pit0).toBe(101);
+    expect(minute.money - money0).toBe(7 * KIT + PIT_ITEM * 101);
+    expect(rig.head.money - money0).toBe(22 * KIT + PIT_ITEM * 300);
+    // the belt ends the 3 minutes still carrying both
+    const left = DEMO_ROUTE.flatMap(([x, y]) => (rig.beltAt(x, y)?.q ?? []).map(([item]) => item));
+    expect(left).toContain("iron-ore");
+    expect(left).toContain("coal");
   });
 
   it("never says No recipe, No coal or No valid output, and no belt jams", () => {
