@@ -472,6 +472,8 @@ Where the build differs from the text above, this list wins:
 
 - **No world key on an owner resume** of a running room of a game with saves: the round goes on from the room's copy (it holds the whole world in 2B), saved as a new world "Recovered world", and the owner sees "This room's world was not found on this device. It is saved as a new world from now on." If that world cannot be opened, the save error shows.
 - **Packed-size check on restore.** Install commits `R` with `maxBytes: MAX_SAVE_BYTES` and checks it on the packed frame, the same measure as every save (0C, d243). A world over 48,000 bytes raw that packs under the limit installs. A frame that is still over the limit is dropped: the page goes back to holding with the load error (Retry, Leave).
+- **Retry after the run stopped.** When Retry opens the world but the run stopped meanwhile (the page hid while the sheet showed; the fence keeps it stopped), the newest capture of that run the controller saw (refused while it had no world, e.g. a teardown capture) is written before Leave or the move goes on. With none, the sheet stays: Leave goes on only with "Leave without saving", the move stops with the save error. Never a silent leave or a handoff of a world with no row.
+- **Back to lobby offline.** Once the write settled, "Saving…" goes; while `finish` waits for the link the page shows its reconnecting state ("Close for now"). `finish` is sent once when the link is back. A Leave tapped meanwhile goes on at once (the save is already written).
 
 ### Manual check left for the preview
 

@@ -20,6 +20,7 @@ import {
 import { createRealtimeTable, type RealtimeTable } from "@games/realtime/testing";
 import { IDBFactory } from "fake-indexeddb";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import { leaveLabel } from "./RealtimePlay";
 import { type MarkStorage, worldKey } from "./room-mark";
 import { type AnySaveGame, createSaveStore, type SaveStore, type WorldWriter } from "./save-store";
 import { createFakeLocks, REAL_RELOAD_ORDER } from "./save-test-util";
@@ -585,6 +586,150 @@ describe("real session: Retry after a failed world open", () => {
     expect(moved.result).toBe("done");
     expect(handoff).toBe(c.boundWorldId);
     expect(moved.worldId).toBe(c.boundWorldId);
+  });
+
+  /**
+   * The sheet of `finalizing` shows; the owner switches apps (the run stops and the fence keeps it
+   * stopped), so Retry's capture finds no run. `seen`: the link dropped first while the sheet
+   * showed, so the controller saw that run's teardown capture.
+   */
+  async function stoppedOnSheet(seen: boolean) {
+    await idle(10);
+    expect(controller().getState().error, "the save error sheet").not.toBeNull();
+    const note = host().game.note;
+    if (seen) {
+      await t.disconnect(0);
+      await idle(5);
+      await t.reconnect(0);
+      await idle(20);
+    }
+    await t.setVisible(0, false);
+    await idle(5);
+    await drive(controller().retry());
+    await idle(10);
+    return note;
+  }
+
+  test("Leave, run stopped on the sheet, a capture seen: it is written, then the leave", async () => {
+    await unbound();
+    atProceed = null;
+    const c = controller();
+    const leaving = finalizeLeave(
+      c,
+      proceedWith(() => owner().leaveConfirmed()),
+    );
+    const note = await stoppedOnSheet(true);
+    expect(await drive(leaving)).toBe("done");
+    const before = atProceed as Written[] | null;
+    expect(before?.length, "written before the leave").toBeGreaterThan(0);
+    expect(before?.at(-1)?.note).toBe(note);
+    expectI1();
+  });
+
+  test("Leave, run stopped on the sheet, no capture: the sheet stays until Leave without saving", async () => {
+    await unbound();
+    atProceed = null;
+    const c = controller();
+    let left = false;
+    const leaving = finalizeLeave(
+      c,
+      proceedWith(async () => {
+        left = true;
+      }),
+    );
+    await stoppedOnSheet(false);
+    expect(left, "no leave without a save or the owner's choice").toBe(false);
+    expect(c.getState().error?.phase).toBe("leave");
+    expect(c.getState().error?.canDiscard).toBe(true);
+    await drive(c.leaveWithoutSaving());
+    expect(await drive(leaving)).toBe("done");
+    expect(left).toBe(true);
+  });
+
+  test("the move, run stopped on the sheet, a capture seen: it is written, then the handoff", async () => {
+    await unbound();
+    atProceed = null;
+    const c = controller();
+    let handoff: string | null = null;
+    const moving = finalizeMove(c, (worldId) => {
+      handoff = worldId;
+      return proceedWith(() => owner().leaveConfirmed())();
+    });
+    const note = await stoppedOnSheet(true);
+    const moved = await drive(moving);
+    expect(moved.result).toBe("done");
+    expect(handoff).toBe(c.boundWorldId);
+    const before = atProceed as Written[] | null;
+    expect(before?.length, "written before the handoff").toBeGreaterThan(0);
+    expect(before?.at(-1)?.note).toBe(note);
+    expectI1();
+  });
+
+  test("the move, run stopped on the sheet, no capture: it stops with the save error", async () => {
+    await unbound();
+    const c = controller();
+    let handoff: string | null = null;
+    const moving = finalizeMove(c, async (worldId) => {
+      handoff = worldId;
+    });
+    await stoppedOnSheet(false);
+    expect(handoff, "no handoff of a world with no row").toBeNull();
+    expect(c.getState().error?.phase).toBe("move");
+    await drive(c.retry()); // a second Retry: still no capture, still the sheet
+    await idle(10);
+    expect(handoff, "no handoff after a second Retry").toBeNull();
+    expect(c.getState().error?.phase).toBe("move");
+    c.cancelFinalize();
+    expect((await drive(moving)).result).toBe("stopped");
+    expect(handoff).toBeNull();
+  });
+});
+
+describe("real session: Back to lobby while the link is down", () => {
+  /** Back to lobby: the write settles, then the link drops before `finish` is sent. */
+  async function finishOffline() {
+    await playing();
+    const c = controller();
+    let lobbies = 0;
+    let last = owner().getSnapshot().phase;
+    owner().subscribe(() => {
+      const phase = owner().getSnapshot().phase;
+      if (phase !== last && phase === "lobby") lobbies++;
+      last = phase;
+    });
+    let settled = false;
+    const finishing = finalizeBackToLobby(c, async () => {
+      settled = !c.getState().writing;
+      await t.disconnect(0);
+      return owner().backToLobby();
+    });
+    await idle(20);
+    expect(settled, "the write settled before finish").toBe(true);
+    expect(owner().getSnapshot().status).toBe("reconnecting");
+    return { c, finishing, lobbies: () => lobbies };
+  }
+
+  test("no Saving… over the reconnecting state; finish goes out once the link is back", async () => {
+    const { c, finishing, lobbies } = await finishOffline();
+    expect(c.getState().waiting, "no Saving… once the write settled").toBeNull();
+    expect(c.getState().error).toBeNull();
+    expect(leaveLabel(owner().getSnapshot().status)).toBe("Close for now");
+    await t.reconnect(0);
+    expect(await drive(finishing)).toBe("done");
+    await idle(10);
+    expect(owner().getSnapshot().phase).toBe("lobby");
+    expect(lobbies(), "finish went out once").toBe(1);
+  });
+
+  test("the owner leaves while finish waits for the link: the leave goes on", async () => {
+    const { c, finishing } = await finishOffline();
+    finishing.catch(() => {}); // closed with the session at the end
+    let left = false;
+    const leaving = finalizeLeave(c, async () => {
+      left = true;
+    });
+    expect(await drive(leaving)).toBe("done");
+    expect(left).toBe(true);
   });
 });
 

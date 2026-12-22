@@ -294,6 +294,8 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
   let drainSeen = false;
   let lastCaptured: { round: number; tick: number; ended: boolean } | null = null;
   let dayEnd: Promise<WriteResult | null> | null = null;
+  /** The newest capture of a run that had no world then (refused as `unbound`). */
+  let unsaved: { capture: RealtimeCapture; given: CaptureStamp } | null = null;
 
   interface Finalizing {
     options: FinalizeOptions;
@@ -301,6 +303,8 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
     promise: Promise<FinalizeResult>;
     resolve(result: FinalizeResult): void;
     reject(error: unknown): void;
+    /** The save settled: step 4 runs. */
+    proceeding?: boolean;
   }
   let fin: Finalizing | null = null;
 
@@ -391,6 +395,10 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
     if (discarded) return null;
     const refused = admit(capture, given);
     if (refused !== null) {
+      // The newest capture of this run while it has no world: Retry writes it once one opened.
+      if (refused === "unbound" && given && given.runId === bound.runId) {
+        if (unsaved === null || capture.tick >= unsaved.capture.tick) unsaved = { capture, given };
+      }
       if (refused === "unbound" || refused === "foreign") showUnbound();
       return null;
     }
@@ -464,7 +472,10 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
   // -- finalization ------------------------------------------------------------------------
 
   async function complete(f: Finalizing) {
-    set({ error: null, waiting: f.options.phase });
+    // Back to lobby: the save is safe now, so no "Saving…" while `finish` waits for the link (the
+    // page shows its reconnecting state, with its way out).
+    f.proceeding = true;
+    set({ error: null, waiting: f.options.phase === "finish" ? null : f.options.phase });
     try {
       await f.options.proceed();
     } catch (error) {
@@ -518,6 +529,10 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
   }
 
   function finalize(opts: FinalizeOptions): Promise<FinalizeResult> {
+    // Leave while Back to lobby waits for the link: the save settled, so the leave goes on.
+    if (fin?.proceeding && fin.options.phase === "finish" && opts.phase === "leave") {
+      return opts.proceed().then((): FinalizeResult => "done");
+    }
     // Two taps: one leave, one finish.
     if (fin) return fin.promise;
     const lobby = session.getSnapshot().phase === "lobby";
@@ -564,12 +579,45 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
   /**
    * Step 2 of a finalization: the run's capture, handed to the writer. Nothing for a run with no
    * world (the error sheet says so) or after an ended capture (the queue writes that one).
+   * False: there was no run to capture.
    */
-  async function finalCapture(kind: SaveKind) {
-    if (endedKnown || unbound()) return;
+  async function finalCapture(kind: SaveKind): Promise<boolean> {
+    if (endedKnown || unbound()) return true;
     const given = stamp();
     const capture = await session.capture({ pause: true, kind, ended: false });
     if (capture && !(endedKnown && !capture.ended)) await submit(capture, given);
+    return capture !== null;
+  }
+
+  /** A finalization whose run could not be captured on Retry: its sheet stays until it is. */
+  let runUnsaved: Finalizing | null = null;
+
+  /**
+   * Retry's save of a run whose final capture was not written. The run may have stopped meanwhile
+   * (the page hid, the fence keeps it stopped): the newest capture this run handed in is written
+   * instead. With none, the error sheet stays (false): nothing goes on silently.
+   */
+  async function saveRun(f: Finalizing): Promise<boolean> {
+    runUnsaved = null;
+    let taken = false;
+    try {
+      taken = await finalCapture(f.options.kind);
+    } catch {
+      // a capture that could not be taken: the queue below decides
+    }
+    if (taken || fin !== f || unbound()) return true;
+    const held = unsaved;
+    if (held !== null && held.given.runId === bound.runId) {
+      await submit(held.capture, held.given);
+      return true;
+    }
+    runUnsaved = f;
+    f.fence.setError(true);
+    set({
+      waiting: null,
+      error: { phase: f.options.phase, canDiscard: f.options.canDiscard, canExport: false },
+    });
+    return false;
   }
 
   async function retry() {
@@ -582,16 +630,14 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
         renewing = null;
       });
       await renewing;
-      if (f && fin === f) {
-        // The world is open now: Leave, Back to lobby or the move saves the run first (its final
-        // capture was skipped while it had no world), and goes on only once that write settled.
-        try {
-          await finalCapture(f.options.kind);
-        } catch {
-          // a capture that could not be taken: the queue below decides
-        }
-        await evaluate();
-      }
+      // The world is open now: Leave, Back to lobby or the move saves the run first (its final
+      // capture was skipped while it had no world), and goes on only once that write settled.
+      if (f && fin === f && (await saveRun(f))) await evaluate();
+      return;
+    }
+    if (f && runUnsaved === f) {
+      // The run is still unsaved (no capture last time): try again, never go on without it.
+      if (await saveRun(f)) await evaluate();
       return;
     }
     const failed = writer.failedCapture();
