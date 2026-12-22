@@ -295,14 +295,17 @@ export function dressShore(
 
   function footpath(run: Run) {
     const line: Point[] = [];
+    let wood = false;
     for (const [n, i] of run.entries()) {
       const p = pieceOf(coast, i);
       if (p.deep < 20) continue;
       line.push(p.at(0, 0.45 + rng.range(-0.08, 0.08)));
       if (n % 3 === 1) put("bench", p.at(0, 0.45 + 3.4 / p.deep), p.ax, p.ay, 1);
-      // Clumps of green with open grass in between.
-      const clump = rng.next() < 0.4 ? 9 : 2;
-      for (let k = 0; k < clump; k++) {
+      if (n % 7 === 4) put("table", p.at(0.5, 0.45 - 5 / p.deep), p.ax, p.ay, 2);
+      // Woods and open grass take turns along the path.
+      if (rng.next() < 0.35) wood = !wood;
+      const plants = Math.round(Math.min(120, (p.long * p.deep) / (wood ? 85 : 330)));
+      for (let k = 0; k < plants; k++) {
         const t = rng.next() < 0.5 ? rng.range(0.12, 0.34) : rng.range(0.58, 0.85);
         const roll = rng.next();
         put(roll < 0.5 ? "bush" : roll < 0.88 ? "tree" : "rock", p.at(rng.next(), t), 1, 0, 1.9);
