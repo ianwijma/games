@@ -2995,6 +2995,20 @@ describe("Board: the machine panel (3A)", () => {
     expect(m.act.mock.calls).toHaveLength(sent);
   });
 
+  it("a tap on a bag item names it in the panel, also when Craft was the last tab (finding 8)", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const w = withMachine("smelter");
+    const inv = w.rig.state.players[w.rig.ids[0] as string]?.inv;
+    if (inv) inv[6] = { item: "coal", n: 2 };
+    mount(1, { rig: w.rig });
+    openCraft();
+    tapTile(w.rig, w.machine);
+    feed(w.machine, slots({ r: "iron-plate", in: [1], st: "idle" }));
+    expect(panel().querySelector(".mod-grid")).not.toBeNull();
+    click(slot(6));
+    expect($(".mod-tip-name").textContent).toBe("Coal ×2");
+  });
+
   describe("drag", () => {
     const mouse = (target: Element, type: "pointerdown" | "pointermove" | "pointerup", x: number) =>
       act(() => {

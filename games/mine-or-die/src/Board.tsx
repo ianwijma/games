@@ -851,6 +851,8 @@ export function Board(props: BoardProps) {
   // The chat button sits where the open sheet goes: hide the shell's chat while it is open (d168).
   // Only while the sheet really renders (it needs your inventory). The menu hides it the same way.
   const sheetShown = ui.open && mine !== null;
+  // The bag's slots are on screen: the sheet's Items tab, or the machine panel (whatever tab was last).
+  const bagShown = sheetShown && (machineSel !== null || ui.tab === "items");
   overlayRef.current = menuOpen || worldOpen || playersOpen || overviewOpen || options !== null;
   // Between days the day-end sequence owns the screen (its report mounts the chat inline): the
   // floating button would sit over the player list. The options menu can open anywhere.
@@ -1690,7 +1692,7 @@ export function Board(props: BoardProps) {
       </div>
       <Hotbar inv={mine?.inv ?? []} ui={ui} onTap={tapSlot} onDrag={drag.start} />
       {drag.ghost}
-      {tip && mine && (tip.index < HOTBAR || (sheetShown && ui.tab === "items")) && (
+      {tip && mine && (tip.index < HOTBAR || bagShown) && (
         <SlotTip
           index={tip.index}
           slot={mine.inv[tip.index] ?? null}
