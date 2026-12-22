@@ -295,6 +295,10 @@ function checkMachine(kind: BuildingKind, m: MachineState, what: string): void {
   }
   if (m.in.length !== recipe.fed.length) bad(`${what}.in`);
   if (m.out > stackSize(recipe.output.item)) bad(`${what}.out`);
+  // A craft only starts with room for its output, and the output slot only fills by that craft.
+  if (m.w !== undefined && m.out + recipe.output.n > stackSize(recipe.output.item)) {
+    bad(`${what}.out`);
+  }
   if (m.w === undefined ? m.t !== 0 : m.t >= craftTicks(recipe, works?.speed ?? 1))
     bad(`${what}.t`);
 }

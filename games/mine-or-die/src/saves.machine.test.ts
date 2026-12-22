@@ -222,6 +222,21 @@ describe("bad machine and market records are refused", () => {
     expect(loads((e) => (smelter(e).b = 1332))).toBe(true);
   });
 
+  it("a running craft whose output has no room", () => {
+    // A craft makes 1 plate (or gear) and a slot holds 20: a running craft needs out <= 19.
+    expect(loads((e) => (smelter(e).out = 19))).toBe(true);
+    expect(loads((e) => (smelter(e).out = 20))).toBe(false);
+    expect(loads((e) => (crafter(e).out = 20))).toBe(false);
+    // Standing still (no craft running), a full output slot is a valid, waiting machine.
+    expect(
+      loads((e) => {
+        delete smelter(e).w;
+        smelter(e).t = 0;
+        smelter(e).out = 20;
+      }),
+    ).toBe(true);
+  });
+
   it("a craft clock that cannot be", () => {
     expect(loads((e) => (smelter(e).t = 96))).toBe(false); // a smelter craft is 96 ticks: t is below it
     expect(loads((e) => (smelter(e).t = 95))).toBe(true);
