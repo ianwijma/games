@@ -16,8 +16,15 @@ import { TUNING } from "./tuning";
 import type { ArmState, BeltTile, Building, MachineState, MachineStatus, World } from "./types";
 import { buildingAt, locate, type WorldView } from "./world";
 
-/** Looks further apart than this many belt ticks do not belong to one run: it starts again. */
-const LOOK_GAP = 30;
+/**
+ * Looks further apart than this many belt ticks do not belong to one run: it starts again. A chunk
+ * a guest holds is looked at every `SAVE_EVERY` (7) ticks, and the belts' clock runs up to
+ * `cheatRateMax` times faster than that, so the gap is 30 ticks of a normal rate times the fastest
+ * rate: at the cheat rate 10 two looks are 70 belt ticks apart and still belong together.
+ */
+export const LOOK_GAP = 30 * TUNING.cheatRateMax;
+/** Belt ticks between two sweeps of the memory. */
+const SWEEP_EVERY = 30;
 
 /** The record of the building `b` of the state, by its kind. */
 function recordAt(world: WorldView, b: Building): unknown {
@@ -80,7 +87,12 @@ function standingFront(world: WorldView, source: Building): ItemId | null {
  * (coal when it waits for input; the recipe's input when it lacks coal), and no arm that faces the
  * smelter holds an item or has one behind it that it may take.
  */
-function blockerOf(world: WorldView, b: Building, m: MachineState, base: MachineStatus): ItemId | null {
+function blockerOf(
+  world: WorldView,
+  b: Building,
+  m: MachineState,
+  base: MachineStatus,
+): ItemId | null {
   const recipe = recipeIn(m);
   let blocker: ItemId | null = null;
   for (const arm of armsFacing(world, b)) {
@@ -109,7 +121,7 @@ const jamStatus = (item: ItemId): MachineStatus =>
 export function sweepJams(world: World): void {
   const area = world.area;
   const now = world.beltTick;
-  if (now >= area.jamSweep && now - area.jamSweep < LOOK_GAP) return;
+  if (now >= area.jamSweep && now - area.jamSweep < SWEEP_EVERY) return;
   area.jamSweep = now;
   for (const [id, seen] of area.jams) if (now - seen.last > LOOK_GAP) area.jams.delete(id);
 }
