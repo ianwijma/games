@@ -202,7 +202,10 @@ export function layMarina(out: Extras, site: Site, rng: Rng): boolean {
   for (let k = 0; k < arms; k++) {
     const s = (k - (arms - 1) / 2) * pitch;
     const d1 = 9 + long * rng.range(0.8, 1);
-    out.deck([walk.at(8, s - 1), walk.at(d1, s - 1), walk.at(d1, s + 1), walk.at(8, s + 1)], PATH.planks);
+    out.deck(
+      [walk.at(8, s - 1), walk.at(d1, s - 1), walk.at(d1, s + 1), walk.at(8, s + 1)],
+      PATH.planks,
+    );
     for (let d = 14; d < d1 - 2; d += 4.6) {
       for (const side of [-1, 1]) {
         if (rng.next() < 0.76) walk.put("boat", d, s + side * 5.4, side > 0 ? 1 : 3);

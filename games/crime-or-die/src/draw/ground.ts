@@ -258,7 +258,11 @@ export function coastMesh(coast: Coast): Uint8Array<ArrayBuffer> {
     (i) => [below(i), below(i)],
   );
   const road: Side = (i) => [at(city, i * 2), at(city, i * 2 + 1)];
-  strip((i) => spot(i, wallTop(i)), road, (i) => look(i).back);
+  strip(
+    (i) => spot(i, wallTop(i)),
+    road,
+    (i) => look(i).back,
+  );
   // A promenade next to the coast road.
   const wide = (i: number) => {
     const [x, y] = road(i);

@@ -440,10 +440,19 @@ export const MAP_SETTINGS: Setting[] = [
   many("benches", "Benches", 6_000, 100_000),
   many("street-trees", "Street trees", 25_000, 300_000),
   many("parked-cars", "Places for a parked car", 30_000, 300_000),
-  num("Street things", "parked-on-pavement", "Cars park on the pavement", 40, [0, 100], [0, 100], 5, {
-    unit: "%",
-    hint: "This part of a car stands on the pavement, so the road keeps more room",
-  }),
+  num(
+    "Street things",
+    "parked-on-pavement",
+    "Cars park on the pavement",
+    40,
+    [0, 100],
+    [0, 100],
+    5,
+    {
+      unit: "%",
+      hint: "This part of a car stands on the pavement, so the road keeps more room",
+    },
+  ),
   many("people", "Places for a person", 25_000, 300_000),
   many("bus-stops", "Bus stops", 1_200, 40_000),
   many("planters", "Planters", 5_000, 100_000),

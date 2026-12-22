@@ -71,7 +71,13 @@ class Berth {
   }
   private way(way: Way): Point {
     const { dx, dy } = this;
-    return way === "along" ? [dx, dy] : way === "back" ? [-dx, -dy] : way === "inland" ? [-dy, dx] : [dy, -dx];
+    return way === "along"
+      ? [dx, dy]
+      : way === "back"
+        ? [-dx, -dy]
+        : way === "inland"
+          ? [-dy, dx]
+          : [dy, -dx];
   }
 
   /** How far inland the port goes, at the least, over a part of the quay. */
@@ -268,20 +274,23 @@ function corners(b: Berth, deep: number, life: number) {
         b.ground(s - 17, s + 17, q - 17, q + 17, PATH.lot);
         for (let r = 0; r < 5; r++) {
           for (const k of [-1, 1]) {
-            if (rng.next() < 0.8 * life) b.put("container", s + k * 6.6, q - 12 + r * 5.4, "along", 1);
+            if (rng.next() < 0.8 * life)
+              b.put("container", s + k * 6.6, q - 12 + r * 5.4, "along", 1);
           }
         }
       } else if (roll < 0.42) {
         b.ground(s - 17, s + 17, q - 17, q + 17, PATH.lot);
         for (let r = -2; r <= 2; r++) {
-          if (rng.next() < 0.7) b.put("truck", s + r * 5.4, q, rng.next() < 0.5 ? "sea" : "inland", 1);
+          if (rng.next() < 0.7)
+            b.put("truck", s + r * 5.4, q, rng.next() < 0.5 ? "sea" : "inland", 1);
         }
       } else if (roll < 0.55) {
         b.ground(s - 17, s + 17, q - 9, q + 9, PATH.lot);
         b.lines(s, q, PARKING.wide * 12, PARKING.row, SPORT.parking);
         for (let k = 0; k < 12; k++) {
           for (const side of [-5.5, 5.5]) {
-            if (rng.next() < 0.45) b.put("car", s + (k - 5.5) * PARKING.wide, q + side, "inland", 1);
+            if (rng.next() < 0.45)
+              b.put("car", s + (k - 5.5) * PARKING.wide, q + side, "inland", 1);
           }
         }
       } else if (roll < 0.86) {
@@ -292,7 +301,9 @@ function corners(b: Berth, deep: number, life: number) {
         }
       } else {
         for (let k = 0; k < 7; k++) {
-          const name = (["pallet", "barrel", "spool", "pipes", "tyres"] as const)[rng.int(5)] as SpotName;
+          const name = (["pallet", "barrel", "spool", "pipes", "tyres"] as const)[
+            rng.int(5)
+          ] as SpotName;
           b.put(name, s + rng.range(-15, 15), q + rng.range(-15, 15), "along", 2.5);
         }
       }
@@ -431,7 +442,8 @@ function oldPiers(b: Berth, deep: number, life: number) {
           roll < 0.4 ? ["barge", 44] : roll < 0.7 ? ["trawler", 26] : ["tug", 22]
         ) as [SpotName, number];
         if (q + size > reach - 6) break;
-        if (rng.next() < 0.62 * life) b.put(name, s, q + size / 2, rng.next() < 0.5 ? "inland" : "sea", 1);
+        if (rng.next() < 0.62 * life)
+          b.put(name, s, q + size / 2, rng.next() < 0.5 ? "inland" : "sea", 1);
         q += size + rng.range(4, 16);
       }
     }
@@ -444,7 +456,9 @@ function oldPiers(b: Berth, deep: number, life: number) {
       for (let q = 34; q + 30 < reach + 8; q += 66) b.put("hall", s, q, "inland", 11);
     }
     for (let i = 0; i < 9 * life; i++) {
-      const name = (["pallet", "crate", "barrel", "spool", "crate"] as const)[rng.int(5)] as SpotName;
+      const name = (["pallet", "crate", "barrel", "spool", "crate"] as const)[
+        rng.int(5)
+      ] as SpotName;
       b.put(name, s + (rng.next() < 0.5 ? -1 : 1) * (half - 3), rng.range(4, reach), "along", 1.2);
     }
   }
@@ -525,7 +539,12 @@ function oil(b: Berth, deep: number, life: number) {
   if (b.clear(mid - 66, mid + 66, -reach - 30, -4)) {
     b.pier(mid - 4, mid + 4, reach, PATH.quay);
     b.out.deck(
-      [b.at(mid - 46, -reach - 9), b.at(mid + 46, -reach - 9), b.at(mid + 46, -reach), b.at(mid - 46, -reach)],
+      [
+        b.at(mid - 46, -reach - 9),
+        b.at(mid + 46, -reach - 9),
+        b.at(mid + 46, -reach),
+        b.at(mid - 46, -reach),
+      ],
       PATH.quay,
     );
     if (rng.next() < life) b.put("tanker", mid, -reach - 21, "along", 1);
@@ -540,13 +559,19 @@ function oil(b: Berth, deep: number, life: number) {
       if (roll < 0.08) continue;
       b.ground(s + 1, s + cell - 1, q + 1, q + cell - 1, PATH.soil);
       b.out.stroke(
-        [b.at(s + 1, q + 1), b.at(s + cell - 1, q + 1), b.at(s + cell - 1, q + cell - 1), b.at(s + 1, q + cell - 1)],
+        [
+          b.at(s + 1, q + 1),
+          b.at(s + cell - 1, q + 1),
+          b.at(s + cell - 1, q + cell - 1),
+          b.at(s + 1, q + cell - 1),
+        ],
         true,
         0.6,
         PATH.quay,
       );
       if (roll < 0.62) b.put("bigtank", cs, cq, "along", 15);
-      else for (const u of [-9, 9]) for (const v of [-9, 9]) b.put("tank", cs + u, cq + v, "along", 6);
+      else
+        for (const u of [-9, 9]) for (const v of [-9, 9]) b.put("tank", cs + u, cq + v, "along", 6);
     }
   }
   for (let s = 20; s < long - 20; s += 13) if (rng.next() < 0.5) b.put("pipes", s, 9, "along", 2);
@@ -625,7 +650,13 @@ function shipyard(b: Berth, deep: number, life: number) {
   }
   for (let i = 0; i < 40 * life; i++) {
     const name = (["pipes", "pallet", "barrel", "spool", "crate"] as const)[rng.int(5)] as SpotName;
-    b.put(name, rng.range(8, long - 8), rng.range(6, deep - 8), rng.next() < 0.5 ? "along" : "inland", 2.4);
+    b.put(
+      name,
+      rng.range(8, long - 8),
+      rng.range(6, deep - 8),
+      rng.next() < 0.5 ? "along" : "inland",
+      2.4,
+    );
   }
   b.put("crane", 48 + 28, reach * 0.4, "along", 3);
   masts(b, 16, deep, 84);

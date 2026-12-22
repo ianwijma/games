@@ -71,21 +71,26 @@ export const ROOFS = {
   watertower: {
     solids: (s, dice) => {
       const c: Colour = dice < 0.6 ? [128, 88, 60] : [112, 74, 62];
-      for (const a of [-1.5, 1.5]) for (const b of [-1.5, 1.5]) s.beam([a, b, 0], [a * 0.9, b * 0.9, 4], 0.3, DARK);
+      for (const a of [-1.5, 1.5])
+        for (const b of [-1.5, 1.5]) s.beam([a, b, 0], [a * 0.9, b * 0.9, 4], 0.3, DARK);
       s.round(0, 0, 2.2, [4, 7.6], c, PATTERN.planks);
       s.round(0, 0, 2.4, [7.6, 8.1], [176, 138, 104]);
       s.round(0, 0, 1.5, [8.1, 8.9], [204, 166, 128]);
       s.round(0, 0, 0.5, [8.9, 9.4], [226, 196, 160]);
     },
   },
-  helipad: { sprites: [flat("helipad", 15, 15, { height: 0.3 })], glow: [150, 220, 255, 70, 20, 0] },
+  helipad: {
+    sprites: [flat("helipad", 15, 15, { height: 0.3 })],
+    glow: [150, 220, 255, 70, 20, 0],
+  },
   /** A bar under a roof with strings of light round it. */
   roofbar: {
     solids: (s, dice) => {
       const c = one(CLOTH, dice);
       s.box([-3, 3], [-1, 1], [0, 1.1], WOOD, PATTERN.planks);
       s.box([-2.6, 2.6], [-0.5, 0.5], [1.1, 1.2], WARM, PATTERN.light);
-      for (const a of [-3.2, 3.2]) for (const b of [-1.6, 1.6]) s.box([a - 0.1, a + 0.1], [b - 0.1, b + 0.1], [0, 2.7], DARK);
+      for (const a of [-3.2, 3.2])
+        for (const b of [-1.6, 1.6]) s.box([a - 0.1, a + 0.1], [b - 0.1, b + 0.1], [0, 2.7], DARK);
       s.box([-3.6, 3.6], [-2, 2], [2.7, 2.95], c, PATTERN.stripes);
     },
     glow: [255, 200, 130, 150, 15, 0],

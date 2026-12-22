@@ -9,16 +9,7 @@ import { layFunfairPier, layMarina, layPier } from "./piers";
 import { holds } from "./poly";
 import { numberOf, type Settings } from "./settings";
 import { type Land, outline, roadsTaken } from "./taken";
-import {
-  type Bridge,
-  type Coast,
-  PARKING,
-  PATH,
-  SHORE,
-  SPORT,
-  SPOT,
-  type SpotName,
-} from "./types";
+import { type Bridge, type Coast, PARKING, PATH, SHORE, SPORT, SPOT, type SpotName } from "./types";
 
 /** One point of the coast. */
 export interface Piece {
@@ -389,7 +380,8 @@ export function dressShore(
     }
     every(run, 95, (p) => {
       const edge = p.sand + p.rock + 4;
-      if (p.deep - edge > 14) put(rng.next() < 0.7 ? "bench" : "table", p.at(edge), p.ax, p.ay, 1.6);
+      if (p.deep - edge > 14)
+        put(rng.next() < 0.7 ? "bench" : "table", p.at(edge), p.ax, p.ay, 1.6);
     });
     plants(run, 1);
     boulders(run, 0.42);

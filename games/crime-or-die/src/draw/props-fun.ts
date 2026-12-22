@@ -39,10 +39,18 @@ export const FUNFAIR = {
       const smooth = (i: number, t: number) => {
         const [p, q, r, u] = [at(i - 1), at(i), at(i + 1), at(i + 2)];
         return [0, 1, 2].map((k) => {
-          const [a, b, c, d] = [p, q, r, u].map((v) => v[k] as number) as [number, number, number, number];
+          const [a, b, c, d] = [p, q, r, u].map((v) => v[k] as number) as [
+            number,
+            number,
+            number,
+            number,
+          ];
           return (
             0.5 *
-            (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t)
+            (2 * b +
+              (c - a) * t +
+              (2 * a - 5 * b + 4 * c - d) * t * t +
+              (3 * b - a - 3 * c + d) * t * t * t)
           );
         }) as [number, number, number];
       };
@@ -50,7 +58,8 @@ export const FUNFAIR = {
         for (let k = 0; k < 3; k++) {
           const [p, q] = [smooth(i, k / 3), smooth(i, (k + 1) / 3)];
           s.beam(p, q, 1.8, (i + k) % 2 ? RED : [226, 92, 70], PATTERN.lattice, 0.5);
-          if (k !== 1 && p[2] > 2) s.box([p[0] - 0.2, p[0] + 0.2], [p[1] - 0.2, p[1] + 0.2], [0, p[2]], PAPER);
+          if (k !== 1 && p[2] > 2)
+            s.box([p[0] - 0.2, p[0] + 0.2], [p[1] - 0.2, p[1] + 0.2], [0, p[2]], PAPER);
         }
       }
       // A train on its way up.
@@ -60,7 +69,8 @@ export const FUNFAIR = {
       }
       s.box([24, 40], [-13, -7.6], [0, 3.6], PAPER, PATTERN.planks);
       s.box([23.4, 40.6], [-13.6, -7], [3.6, 4], RED, PATTERN.stripes);
-      for (let a = -34; a <= 34; a += 6.8) s.box([a - 0.2, a + 0.2], [14.6, 15], [0, 3], WARM, PATTERN.light);
+      for (let a = -34; a <= 34; a += 6.8)
+        s.box([a - 0.2, a + 0.2], [14.6, 15], [0, 3], WARM, PATTERN.light);
     },
     glow: [255, 170, 120, 130, 70, 0],
   },
@@ -72,7 +82,12 @@ export const FUNFAIR = {
       for (let k = 0; k < 10; k++) {
         const a = (k / 10) * Math.PI * 2;
         const [x, y] = [Math.cos(a) * 4.6, Math.sin(a) * 4.6];
-        s.box([x - 0.6, x + 0.6], [y - 0.25, y + 0.25], [1, 2], one([PAPER, WOOD, DARK], k / 10, 3));
+        s.box(
+          [x - 0.6, x + 0.6],
+          [y - 0.25, y + 0.25],
+          [1, 2],
+          one([PAPER, WOOD, DARK], k / 10, 3),
+        );
       }
       s.round(0, 0, 1.4, [0.5, 4.4], YELLOW, PATTERN.light);
       s.round(0, 0, 6.6, [4.2, 5], PINK, PATTERN.light);
@@ -105,7 +120,12 @@ export const FUNFAIR = {
         const a = (k / 14) * Math.PI * 2;
         const [c, n] = [Math.cos(a), Math.sin(a)];
         s.beam([c * 5, n * 5, 10.4], [c * 9, n * 9, 5], 0.14, STEEL);
-        s.box([c * 9 - 0.4, c * 9 + 0.4], [n * 9 - 0.4, n * 9 + 0.4], [4.4, 5.2], one(CLOTH, k / 14, 3));
+        s.box(
+          [c * 9 - 0.4, c * 9 + 0.4],
+          [n * 9 - 0.4, n * 9 + 0.4],
+          [4.4, 5.2],
+          one(CLOTH, k / 14, 3),
+        );
       }
     },
     glow: [255, 210, 130, 130, 26, 0],
@@ -160,7 +180,13 @@ export const FUNFAIR = {
     solids: (s, dice) => {
       const c = one([RED, BLUE, YELLOW, [70, 128, 96]] as Colour[], dice);
       for (let k = 0; k < 5; k++) {
-        s.box([-12, 12], [-k * 1.1 - 1.1, -k * 1.1], [0, 0.7 + k * 0.6], k % 2 ? c : PAPER, PATTERN.planks);
+        s.box(
+          [-12, 12],
+          [-k * 1.1 - 1.1, -k * 1.1],
+          [0, 0.7 + k * 0.6],
+          k % 2 ? c : PAPER,
+          PATTERN.planks,
+        );
       }
       s.box([-12.4, 12.4], [-7, -5.4], [0, 6], CONCRETE);
       s.box([-12.6, 12.6], [-7.2, -2.6], [6, 6.4], STEEL, PATTERN.ribs);

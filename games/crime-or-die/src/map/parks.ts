@@ -256,4 +256,3 @@ function forest(out: Extras, land: Poly, urban: boolean, rules: ParkRules, rng: 
     out.spot(SPOT.bench, cx + dx * 4, cy + dy * 4, -dy, dx);
   }
 }
-

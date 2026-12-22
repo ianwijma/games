@@ -276,10 +276,7 @@ const commands = {
     const pictures = [];
     for (const p of cod.PRESETS) {
       const s = { ...cod.defaults(), ...p.settings, ...changedSettings() };
-      const code = await page.evaluate(
-        ([s, w, h]) => window.cod.load(s, w, h),
-        [s, width, height],
-      );
+      const code = await page.evaluate(([s, w, h]) => window.cod.load(s, w, h), [s, width, height]);
       const image = await page.evaluate((c) => window.cod.single(c), { x: 0, y: 0, height: 0 });
       pictures.push({ label: `${p.name}   ${p.like ? `like ${p.like}` : ""}   ${code}`, image });
     }
@@ -300,7 +297,9 @@ const commands = {
     const c = spot ?? { x: 0, y: 0, height: 0 };
     console.log(`Page      /crime-or-die/map/${linkTo(c)}`);
     const quote = (v) => (/^[\w.-]+$/.test(String(v)) ? v : `"${v}"`);
-    const words = changed.map(([k, v]) => `--${k} ${v === true ? "yes" : v === false ? "no" : quote(v)}`);
+    const words = changed.map(
+      ([k, v]) => `--${k} ${v === true ? "yes" : v === false ? "no" : quote(v)}`,
+    );
     console.log(`Command   npm run map -w @games/crime-or-die -- tour ${words.join(" ")}`);
   },
 

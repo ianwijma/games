@@ -83,7 +83,9 @@ function suits(kind: number, angle: number, sides: Sides): number {
   const near = (side: number, wide: number) => clamp(1 - turn(angle, side) / wide, 0, 1);
   switch (kind) {
     case SHORE.cliff:
-      return 0.5 + near(sides.hills, 1.1) * 3 + near(sides.rich, 0.8) - near(sides.working, 1.3) * 0.5;
+      return (
+        0.5 + near(sides.hills, 1.1) * 3 + near(sides.rich, 0.8) - near(sides.working, 1.3) * 0.5
+      );
     case SHORE.marsh:
       return 0.3 + near(sides.hills, 1) * 1.5 + near(sides.poor, 0.8);
     case SHORE.wall:
@@ -212,7 +214,8 @@ export function layShoreline(
   for (const s of stretches) {
     const count = s.to - s.from;
     const each = (visit: (i: number, x: number, metres: number) => void) => {
-      for (let k = 0; k < count; k++) visit(wrap(s.from + k), (k + 0.5) / count, (k + 0.5) * perRay);
+      for (let k = 0; k < count; k++)
+        visit(wrap(s.from + k), (k + 0.5) / count, (k + 0.5) * perRay);
     };
     each((i) => {
       kind[i] = s.kind;

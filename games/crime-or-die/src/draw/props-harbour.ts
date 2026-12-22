@@ -74,7 +74,8 @@ export const HARBOUR = {
       s.box([-2.4, 2.4], [-30, 30], [38, 42], BLUE, PATTERN.ribs);
       s.box([-3, 3], [-8, -2], [42, 45], PAPER);
       s.beam([0, -5, 16], [0, -5, 38], 0.3, DARK);
-      for (const b of [-29, 29]) s.box([-0.5, 0.5], [b - 0.5, b + 0.5], [42, 42.9], BEACON, PATTERN.light);
+      for (const b of [-29, 29])
+        s.box([-0.5, 0.5], [b - 0.5, b + 0.5], [42, 42.9], BEACON, PATTERN.light);
     },
     glow: [255, 224, 176, 110, 40, 0],
   },
@@ -96,7 +97,8 @@ export const HARBOUR = {
     big: true,
     solids: (s) => {
       s.beam([-30, 0, 1.4], [26, 0, 9], 1.6, STEEL, PATTERN.lattice, 1.6);
-      for (const a of [-12, 4, 18]) s.box([a - 0.3, a + 0.3], [-0.6, 0.6], [0, 3 + (a + 30) * 0.13], DARK);
+      for (const a of [-12, 4, 18])
+        s.box([a - 0.3, a + 0.3], [-0.6, 0.6], [0, 3 + (a + 30) * 0.13], DARK);
       s.box([25, 28], [-1.6, 1.6], [7, 10.6], YELLOW);
     },
   },
@@ -114,11 +116,20 @@ export const HARBOUR = {
   wagon: {
     solids: (s, dice) => {
       s.box([-7, 7], [-1.3, 1.3], [0.5, 1.2], DARK);
-      if (dice < 0.45) s.box([-6.2, 6.2], [-1.25, 1.25], [1.2, 3.8], one(BOXES, dice, 3), PATTERN.ribs);
+      if (dice < 0.45)
+        s.box([-6.2, 6.2], [-1.25, 1.25], [1.2, 3.8], one(BOXES, dice, 3), PATTERN.ribs);
       else if (dice < 0.7) {
         s.box([-6.6, 6.6], [-1.3, 1.3], [1.2, 3], [98, 72, 62], PATTERN.ribs);
         s.box([-6.2, 6.2], [-1, 1], [3, 3.2], [40, 36, 46]);
-      } else s.beam([-6.4, 0, 2.6], [6.4, 0, 2.6], 2.6, one([DARK, PAPER, STEEL], dice, 5), PATTERN.plain, 2.8);
+      } else
+        s.beam(
+          [-6.4, 0, 2.6],
+          [6.4, 0, 2.6],
+          2.6,
+          one([DARK, PAPER, STEEL], dice, 5),
+          PATTERN.plain,
+          2.8,
+        );
     },
   },
   loco: {
@@ -192,7 +203,8 @@ export const HARBOUR = {
       s.box([-62, -48], [-4, 4], [23, 34], one([BLUE, RED, YELLOW], dice, 3));
       s.box([-61, -49], [-3.2, 3.2], [34, 35], DARK);
       for (let a = -76; a < 34; a += 9) {
-        for (const b of [-10.9, 10.9]) s.box([a, a + 6], [b - 0.9, b + 0.9], [17, 19], [238, 140, 54]);
+        for (const b of [-10.9, 10.9])
+          s.box([a, a + 6], [b - 0.9, b + 0.9], [17, 19], [238, 140, 54]);
       }
       s.round(26, 0, 3, [23.3, 27], [226, 222, 226]);
     },
@@ -241,7 +253,16 @@ export const HARBOUR = {
     solids: (s, dice) => {
       s.box([-22, 19], [-4.6, 4.6], [0, 2.4], one(HULLS, dice));
       s.box([19, 21.6], [-3.2, 3.2], [0, 2.6], one(HULLS, dice));
-      const load = one([[44, 40, 50], [142, 74, 50], [158, 142, 122], [82, 74, 84]] as Colour[], dice, 5);
+      const load = one(
+        [
+          [44, 40, 50],
+          [142, 74, 50],
+          [158, 142, 122],
+          [82, 74, 84],
+        ] as Colour[],
+        dice,
+        5,
+      );
       s.box([-15, 17], [-3.8, 3.8], [2.4, 2.6], load);
       s.box([-10, 12], [-2.6, 2.6], [2.6, 3.4], load);
       s.box([-21, -17], [-3.4, 3.4], [2.4, 5], PAPER, PATTERN.windows);

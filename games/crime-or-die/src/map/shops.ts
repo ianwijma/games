@@ -71,8 +71,15 @@ export function dressShops(
   if (!kinds || busy <= 0) return;
   const deep = Math.min(4.4, room - 2.1);
   const sides: { from: Point; along: Point; out: Point; long: number }[] = [];
-  const side = (u0: number, v0: number, du: number, dv: number, ou: number, ov: number, long: number) =>
-    sides.push({ from: [u0, v0], along: [du, dv], out: [ou, ov], long });
+  const side = (
+    u0: number,
+    v0: number,
+    du: number,
+    dv: number,
+    ou: number,
+    ov: number,
+    long: number,
+  ) => sides.push({ from: [u0, v0], along: [du, dv], out: [ou, ov], long });
   for (const part of design.parts) {
     if (!part.shop) continue;
     const [left, right] = [(part.x0 - 0.5) * h.width, (part.x1 - 0.5) * h.width];

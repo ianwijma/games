@@ -143,10 +143,12 @@ const SPOT_LIST = {
   street: "lamp bench tree bush person tent fire crate hatch fountain",
   yard: "dumpster trash barrel pallet container truck car wreck tyres spool tank silo crane digger",
   yard2: "pipes cone vent",
-  coast: "gantry ship boat bollard towel parasol lifeguard kiosk palm rock wheel lighthouse lounger",
+  coast:
+    "gantry ship boat bollard towel parasol lifeguard kiosk palm rock wheel lighthouse lounger",
   home: "stall planter statue table trampoline shed playset clothesline wheelie hoop pump canopy",
   farm: "bales tractor windmill grave",
-  harbour: "hall mast goliath coal ore gravel scrap conveyor bigtank wagon loco newcars gate beacon",
+  harbour:
+    "hall mast goliath coal ore gravel scrap conveyor bigtank wagon loco newcars gate beacon",
   ships: "tanker cruiser ferry trawler tug barge",
   funfair: "coaster carousel droptower swings arcade tickets seastack",
   shops: "terrace sign icecream rack fruit billboard",
