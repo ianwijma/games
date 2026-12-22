@@ -1,6 +1,6 @@
 /**
  * The three tunes of a day (d110), written for this game: a calm morning, a steady busy groove and
- * a fast one for the last minutes. Data plus the pure step from bars to timed notes; `render.ts`
+ * a fast one for the last minutes. Data plus the pure step from bars to timed notes; `music.ts`
  * makes them audible.
  *
  * All three use only the white keys (C major, D dorian, A minor), so a cross-fade never clashes.
@@ -73,7 +73,7 @@ const BUSY_A: Section = {
 export const TUNES: Readonly<Record<TuneName, Tune>> = {
   morning: {
     bpm: 96,
-    level: 1,
+    level: 1.5,
     leadDuty: 0.5,
     leadVolume: 0.3,
     arpVolume: 0.13,
@@ -122,7 +122,7 @@ export const TUNES: Readonly<Record<TuneName, Tune>> = {
 
   busy: {
     bpm: 112,
-    level: 1,
+    level: 1.85,
     leadDuty: 0.25,
     leadVolume: 0.24,
     arpVolume: 0.12,
@@ -183,7 +183,7 @@ export const TUNES: Readonly<Record<TuneName, Tune>> = {
 
   last: {
     bpm: 144,
-    level: 1,
+    level: 1.8,
     leadDuty: 0.25,
     leadVolume: 0.24,
     arpVolume: 0.12,
@@ -313,7 +313,8 @@ export function scoreOf(tune: Tune): Score {
       }
       const drums = section.drums[i % section.drums.length] ?? "";
       for (const [s, c] of [...drums].entries()) {
-        if (c === "k" || c === "s" || c === "h") score.drums.push({ at: t + s * sixteenth, drum: c });
+        if (c === "k" || c === "s" || c === "h")
+          score.drums.push({ at: t + s * sixteenth, drum: c });
       }
       bar++;
     }
