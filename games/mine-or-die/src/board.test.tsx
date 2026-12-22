@@ -30,6 +30,7 @@ import {
   resetArea,
 } from "./area/guest";
 import type { MachineSlots } from "./area/wire";
+import { H } from "./art/draw";
 import { Board, type BoardProps } from "./Board";
 import { BeltRuns } from "./client/beltruns";
 import { placeProblem } from "./client/builder";
@@ -40,6 +41,7 @@ import { CHAT_LIFT } from "./client/layout";
 import type { Frame } from "./client/model";
 import { perfStats } from "./client/perfstats";
 import { HOLD_MS } from "./client/sheet-touch";
+import { plantTree } from "./edit";
 import { footprint } from "./factory";
 import { pitCentre } from "./gen";
 import type { ItemId } from "./items";
@@ -49,8 +51,9 @@ import { PALETTE } from "./palette";
 import { RECIPE_LIST } from "./recipes";
 import { snapshotOf } from "./sync";
 import { createRig, type Rig } from "./testing";
+import { GROW_TICKS, TUNING } from "./tuning";
 import type { Action, BuildingKind, Controls, Event, Head, Snapshot, State } from "./types";
-import { tileAt } from "./world";
+import { deltaOf, locate, tileAt } from "./world";
 
 // --- a stand-in for the shell's chat -----------------------------------------------------------
 
@@ -3683,5 +3686,154 @@ describe("Board: the machine panel (3A)", () => {
       id: w.machine.id,
     });
     expect(host.querySelector(".mod-machine")).not.toBeNull();
+  });
+});
+
+describe("Board: planting by tap (3B)", () => {
+  /** A sapling held in slot 0, the player on bare ground, and the tile two to the east of them. */
+  function holding() {
+    const rig = createRig(1);
+    rig.give(0, "sapling", 3);
+    const at = standBeforeRun(rig, 2);
+    const tile = { x: at.x + 2, y: at.y };
+    return { rig, tile, next: { x: at.x + 3, y: at.y } };
+  }
+  /** Taps the tile with the camera on the player: a touch down and up on its middle. */
+  const tapAt = (rig: Rig, tile: { x: number; y: number }, id = 1) => {
+    const canvas = $(".mod-canvas");
+    const at = over(rig, tile);
+    pointer(canvas, "pointerdown", id, at.x, at.y);
+    pointer(canvas, "pointerup", id, at.x, at.y);
+  };
+  const set = (rig: Rig, tile: { x: number; y: number }, v: 0 | 1) => {
+    const { key, index } = locate(tile.x, tile.y);
+    const delta = deltaOf(rig.world, key);
+    delta.trees = { ...delta.trees, [index]: v };
+  };
+  const planted = (m: Mounted) => m.act.mock.calls.filter(([a]) => a.type === "plant");
+
+  it("a tap on bare ground plants from the held slot, and a stump is bare ground", () => {
+    const { rig, tile, next } = holding();
+    set(rig, next, 0);
+    const m = mount(1, { rig });
+    click(slot(0));
+    tapAt(rig, tile);
+    expect(m.act).toHaveBeenCalledTimes(1);
+    expect(m.act).toHaveBeenCalledWith({ type: "plant", slot: 0, x: tile.x, y: tile.y });
+    tapAt(rig, next, 2);
+    expect(m.act).toHaveBeenLastCalledWith({ type: "plant", slot: 0, x: next.x, y: next.y });
+  });
+
+  it("nothing is planted with nothing held, with the sheet open, or with another item held", () => {
+    const { rig, tile } = holding();
+    rig.give(0, "wood", 2);
+    const m = mount(1, { rig });
+    tapAt(rig, tile);
+    expect(m.act).not.toHaveBeenCalled();
+    click(slot(1));
+    tapAt(rig, tile, 2);
+    expect(m.act).not.toHaveBeenCalled();
+    click(slot(0));
+    click($(".mod-invbtn"));
+    tapAt(rig, tile, 3);
+    expect(planted(m)).toHaveLength(0);
+  });
+
+  it("the pit sells what is held: a sapling is not planted in it", () => {
+    const rig = createRig(1);
+    rig.give(0, "sapling", 3);
+    const c = pitCentre(rig.state.settings.side);
+    const m = mount(1, { rig });
+    click(slot(0));
+    tapAt(rig, { x: c, y: c });
+    expect(m.act).toHaveBeenCalledTimes(1);
+    expect(m.act).toHaveBeenCalledWith({ type: "sell", slot: 0 });
+  });
+
+  it("a belt is not ground, a full tree and a young tree are work", () => {
+    const { rig, tile, next } = holding();
+    rig.put("belt", tile.x, tile.y, 0);
+    set(rig, next, 1);
+    const young = { x: next.x + 1, y: next.y };
+    plantTree(rig.world, young.x, young.y, GROW_TICKS);
+    const m = mount(1, { rig });
+    click(slot(0));
+    tapAt(rig, tile);
+    expect(m.act).not.toHaveBeenCalled();
+    tapAt(rig, next, 2);
+    expect(m.act).toHaveBeenLastCalledWith({ type: "work", x: next.x, y: next.y });
+    // The tile is a young tree by what the page holds: the host will say it is still growing.
+    tapAt(rig, young, 3);
+    expect(m.act).toHaveBeenLastCalledWith({ type: "work", x: young.x, y: young.y });
+    expect(planted(m)).toHaveLength(0);
+  });
+
+  it("ore is work, whether or not its pebble is drawn", () => {
+    const rig = createRig(1);
+    rig.give(0, "sapling", 3);
+    // A tile whose picture has no pebble (`H(x, y, 11)` of 0.5 or more) is still ore.
+    const ore = rig.find((t, x, y) => t.ore !== null && H(x, y, 11) >= 0.5) as {
+      x: number;
+      y: number;
+    };
+    rig.place(0, ore.x + 0.5, ore.y + 1.3);
+    const m = mount(1, { rig });
+    click(slot(0));
+    tapAt(rig, ore);
+    expect(m.act).toHaveBeenCalledTimes(1);
+    expect(m.act).toHaveBeenCalledWith({ type: "work", x: ore.x, y: ore.y });
+  });
+
+  it("water and rock are asked of the host, whose refusal says why", async () => {
+    const { rig, tile } = holding();
+    const m = mount(1, { rig, answer: { outcome: "refused", message: M.cannotPlantThere } });
+    click(slot(0));
+    tapAt(rig, tile);
+    await act(async () => {});
+    expect(planted(m)).toHaveLength(1);
+    expect($('[role="status"]').textContent).toBe(M.cannotPlantThere);
+  });
+
+  it("one plant per tile is on its way: a second tap waits for the answer", async () => {
+    const { rig, tile, next } = holding();
+    const answers: ((v: { outcome: "accepted" }) => void)[] = [];
+    const m = mount(1, {
+      rig,
+      respond: () => new Promise((resolve) => answers.push(resolve)),
+    });
+    click(slot(0));
+    tapAt(rig, tile);
+    tapAt(rig, tile, 2);
+    expect(planted(m)).toHaveLength(1);
+    // Another tile is its own.
+    tapAt(rig, next, 3);
+    expect(planted(m)).toHaveLength(2);
+    await act(async () => {
+      for (const answer of answers) answer({ outcome: "accepted" });
+    });
+    tapAt(rig, tile, 4);
+    expect(planted(m)).toHaveLength(3);
+  });
+});
+
+describe("Board: the tip of a tool and of a sapling (3B)", () => {
+  it("names what each does on a line under the name, and nothing under plain items", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const rig = createRig(1);
+    rig.give(0, "axe", 1);
+    rig.give(0, "pickaxe", 1);
+    rig.give(0, "sapling", 4);
+    rig.give(0, "wood", 3);
+    mount(1, { rig });
+    const hint = (i: number): string | null => {
+      click(slot(i));
+      return host.querySelector(".mod-tip-hint")?.textContent ?? null;
+    };
+    expect(hint(0)).toBe(`Chops ${TUNING.toolSpeed}x faster`);
+    expect(hint(1)).toBe(`Mines ${TUNING.toolSpeed}x faster`);
+    expect(hint(2)).toBe("Tap the ground to plant");
+    expect($(".mod-tip-name").textContent).toBe("Sapling ×4");
+    expect(hint(3)).toBeNull();
+    expect($(".mod-tip-name").textContent).toBe("Wood ×3");
   });
 });

@@ -223,6 +223,20 @@ export const TIP_MS = 1500;
 export const tipText = (slot: Slot): string | null =>
   slot ? `${ITEM_NAMES[slot.item]} ×${slot.n}` : null;
 
+/** The extra line under the name of an item that does something when held: a tool or a sapling. */
+export const tipHint = (slot: Slot): string | null => {
+  switch (slot?.item) {
+    case "axe":
+      return `Chops ${TUNING.toolSpeed}x faster`;
+    case "pickaxe":
+      return `Mines ${TUNING.toolSpeed}x faster`;
+    case "sapling":
+      return "Tap the ground to plant";
+    default:
+      return null;
+  }
+};
+
 /** The accessible label of a slot. */
 export const slotLabel = (slot: Slot): string =>
   slot ? `${ITEM_NAMES[slot.item]}, ${slot.n}` : "Empty slot";

@@ -190,8 +190,18 @@ html.mod-noscroll body {
   pointer-events: none;
   animation: mod-tip 1.5s linear both;
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: 20px;
+  gap: 0 20px;
+}
+
+/* A tool or a sapling: what it does, on a line of its own under the name (14 px, the smallest label). */
+.mod-tip-hint {
+  flex-basis: 100%;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  color: rgb(242 239 230 / 0.78);
 }
 
 /* Name and count on the left; the unit price on the right. */

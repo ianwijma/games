@@ -35,6 +35,7 @@ import {
   SLOTS,
   secondsText,
   slotLabel,
+  tipHint,
   tipText,
   type UiState,
 } from "./slots";
@@ -703,6 +704,7 @@ export function SlotTip({
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const text = tipText(slot);
+  const hint = tipHint(slot);
   const worth = slotWorth(slot, prices);
   // The text and the stamp are not read inside: a new one means a new label to place.
   // biome-ignore lint/correctness/useExhaustiveDependencies: see above
@@ -732,6 +734,7 @@ export function SlotTip({
           <span className="mod-tip-price">{formatMoney(worth.unit)}</span>
         </span>
       )}
+      {hint && <span className="mod-tip-hint">{hint}</span>}
     </div>
   );
 }
