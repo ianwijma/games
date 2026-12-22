@@ -30,7 +30,7 @@ import {
   ROAD,
   SPOT,
 } from "./types";
-import { dressAlley, dressYard, useLot, Yard } from "./yards";
+import { dressAlley, dressYard, fillLot, Yard } from "./yards";
 
 /** One polygon out of a set. */
 export function polyAt(set: PolySet, i: number): Poly {
@@ -76,11 +76,15 @@ function rulesFor(settings: Settings, zone: number): ZoneRules {
   };
 }
 
+/** Next to a highway it is a verge with a crash barrier instead of a pavement. */
 export const pavementOf = (tag: number, pavement: number): number =>
-  tag === ROAD.highway ? 0 : tag === ROAD.boulevard ? pavement * 1.6 : pavement;
+  tag === ROAD.highway ? pavement * 1.4 : tag === ROAD.boulevard ? pavement * 1.6 : pavement;
 
 /** How much lies about in the alleys of each zone, in the order of `ZONES`. */
 const DIRTY = [1, 0.9, 0.3, 1.2, 0.25, 0.8, 0.5, 0.2, 0];
+
+/** Zones without a blade of grass next to the highway: downtown, both coasts and the works. */
+const STONY = [0, 1, 3, 5, 6];
 
 interface Room {
   /** Left and right end, the front line and the depth, in the lot's own directions. */
@@ -253,7 +257,7 @@ export function buildLots(
       width: room.hi - room.lo,
       depth: room.deep,
     };
-    useLot(new Yard(extras, lot, ux, uy, null, dress), zone, free);
+    fillLot(new Yard(extras, lot, ux, uy, null, dress), zone, free);
   };
 
   for (let b = 0; b < blocks.kind.length; b++) {
@@ -261,6 +265,7 @@ export function buildLots(
     const kerb = polyAt(blocks, b);
     const land = inset(kerb, (tag) => pavementOf(tag, pavement));
     if (land.x.length < 3) continue;
+    verge(kerb, zone);
     const r = rules[zone];
     if (!r) {
       const [cx, cy] = centroid(land);
@@ -268,7 +273,9 @@ export function buildLots(
       const dy = cy - plan.y;
       const far = Math.sqrt(dx * dx + dy * dy) / cityRadiusAt(plan, atan2(dy, dx), beach);
       const from = extras.pathCount;
+      extras.land = land;
       const park = layPark(extras, land, far < middle * 1.7, parks, green);
+      extras.land = null;
       addLot(land, PARKS, -1, park, from);
       continue;
     }
@@ -422,6 +429,31 @@ export function buildLots(
     spots: Float32Array.from(extras.spots),
     spotKind: Uint8Array.from(extras.spotKind),
   };
+
+  /** A crash barrier along every highway, on grass outside the dense parts of town. */
+  function verge(kerb: Poly, zone: number) {
+    const wide = pavementOf(ROAD.highway, pavement);
+    if (wide < 1) return;
+    const n = kerb.x.length;
+    const grass = !STONY.includes(zone);
+    for (let i = 0; i < n; i++) {
+      if (kerb.tag[i] !== ROAD.highway) continue;
+      const j = (i + 1) % n;
+      const [ax, ay] = [kerb.x[i] as number, kerb.y[i] as number];
+      const [ex, ey] = [(kerb.x[j] as number) - ax, (kerb.y[j] as number) - ay];
+      const len = Math.sqrt(ex * ex + ey * ey);
+      // It stops where the pavement of another street begins.
+      const from = kerb.tag[(i - 1 + n) % n] === ROAD.highway ? 0 : wide * 1.5;
+      const to = len - (kerb.tag[j] === ROAD.highway ? 0 : wide * 1.5);
+      if (to - from < 1) continue;
+      const at = (along: number, off: number): Point => [
+        ax + (ex * along - ey * off) / len,
+        ay + (ey * along + ex * off) / len,
+      ];
+      if (grass) extras.path([at(from, 0), at(to, 0), at(to, wide), at(from, wide)], PATH.clearing);
+      extras.stroke([at(from, wide * 0.3), at(to, wide * 0.3)], false, 0.22, PATH.picket);
+    }
+  }
 
   /** The big downtown building nearest the centre becomes the tower you can find your way by. */
   function crown() {

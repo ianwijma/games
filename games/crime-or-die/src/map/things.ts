@@ -111,11 +111,16 @@ export function measure(islands: Island[]): Totals {
       return length;
     }),
   );
-  const greens = islands.map(({ lots, lotPark }) =>
-    Array.from(
-      { length: lots.kind.length },
-      (_, l) => area(polyAt(lots, l)) * (CLOSE[lotPark[l] as number] as number),
-    ),
+  const greens = islands.map(({ lots, lotPark, lotPaths, paths }) =>
+    Array.from({ length: lots.kind.length }, (_, l) => {
+      const all = area(polyAt(lots, l));
+      let free = all;
+      // Nothing grows on a path or between the crops.
+      for (let i = lotPaths[l * 2] as number; i < (lotPaths[l * 2 + 1] as number); i++) {
+        free -= area(polyAt(paths, i));
+      }
+      return Math.max(free, all * 0.05) * (CLOSE[lotPark[l] as number] as number);
+    }),
   );
   const known = new Map<string, Line>();
   const lines = THINGS.map(({ on, spread }): Line => {

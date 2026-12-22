@@ -320,9 +320,9 @@ void main() {
     vec2 pane = vFace.z < 0.5 ? vAt.xy / vec2(1.6, 1.4) : vAt.xy / vec2(1.6, 1.2);
     vec2 f = fract(pane);
     float warm = hash(ivec2(floor(pane)), id);
-    c = mix(vec3(0.34, 0.48, 0.50), vec3(0.52, 0.64, 0.58), warm);
-    if (vFace.z > 0.5) c *= vAt.y < 0.0 ? 1.1 : 0.9; else c *= vSize.w * 0.95;
-    glow = vec3(0.42, 0.40, 0.22) * (0.5 + 0.5 * warm) * uDark * min(1.0, uLit * 1.6);
+    c = mix(vec3(0.20, 0.31, 0.35), vec3(0.28, 0.40, 0.41), warm);
+    if (vFace.z > 0.5) c *= vAt.y < 0.0 ? 1.15 : 0.85; else c *= vSize.w * 0.95;
+    glow = vec3(0.30, 0.25, 0.10) * (0.4 + 0.6 * warm) * uDark * min(1.0, uLit * 1.8);
     if (f.x < 0.14 || f.y < 0.12) { float s = seen(0.3); c = mix(c, TRIM * 0.8, s); glow *= 1.0 - s; }
   } else if (skin == 3) {
     // An awning: stripes in the colour of the shop, lit from below when it is open.

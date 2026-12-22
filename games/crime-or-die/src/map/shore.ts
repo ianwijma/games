@@ -5,6 +5,7 @@
  */
 import type { Extras, Point } from "./extras";
 import { clamp, type Rng } from "./num";
+import { holds, type Poly } from "./poly";
 import { numberOf, type Settings } from "./settings";
 import { type Bridge, type Coast, PATH, SHORE, SPORT, SPOT, type SpotName } from "./types";
 
@@ -61,14 +62,43 @@ function pieceOf(coast: Coast, i: number): Piece {
   };
 }
 
+/** Remembers what stands where, on a grid, so ten thousand towels stay fast. */
+class Taken {
+  /** Bigger than any two radii together. */
+  private static readonly CELL = 40;
+  private readonly cells = new Map<number, { x: number; y: number; r: number }[]>();
+  private static key(i: number, j: number) {
+    return i * 1_000_003 + j;
+  }
+  add(x: number, y: number, r: number) {
+    const key = Taken.key(Math.floor(x / Taken.CELL), Math.floor(y / Taken.CELL));
+    const list = this.cells.get(key);
+    if (list) list.push({ x, y, r });
+    else this.cells.set(key, [{ x, y, r }]);
+  }
+  free(x: number, y: number, r: number): boolean {
+    const [ci, cj] = [Math.floor(x / Taken.CELL), Math.floor(y / Taken.CELL)];
+    for (let i = ci - 1; i <= ci + 1; i++) {
+      for (let j = cj - 1; j <= cj + 1; j++) {
+        for (const t of this.cells.get(Taken.key(i, j)) ?? []) {
+          const reach = t.r + r;
+          if ((t.x - x) * (t.x - x) + (t.y - y) * (t.y - y) < reach * reach) return false;
+        }
+      }
+    }
+    return true;
+  }
+}
+
 export function dressShore(
   out: Extras,
   settings: Settings,
   coast: Coast,
-  bridges: Bridge[],
+  allBridges: Bridge[],
   rng: Rng,
 ) {
   const water = numberOf(settings, "water-between");
+  const bridges = allBridges.filter((b) => b.from === coast.index || b.to === coast.index);
   /** True close to a bridge, where nothing may stand. */
   const underBridge = ([x, y]: Point, room = 24): boolean =>
     bridges.some(({ line }) => {
@@ -82,16 +112,25 @@ export function dressShore(
       }
       return false;
     });
-  const taken: { x: number; y: number; r: number }[] = [];
-  const free = ([x, y]: Point, r: number) =>
-    !underBridge([x, y], 18 + r) &&
-    !taken.some((t) => (t.x - x) * (t.x - x) + (t.y - y) * (t.y - y) < (t.r + r) * (t.r + r));
+  const taken = new Taken();
+  const free = ([x, y]: Point, r: number) => taken.free(x, y, r);
   const put = (name: SpotName, at: Point, dx: number, dy: number, r: number): boolean => {
     if (!free(at, r)) return false;
-    if (r > 1.5) taken.push({ x: at[0], y: at[1], r });
+    if (r > 1.5) taken.add(at[0], at[1], r);
     out.spot(SPOT[name], at[0], at[1], dx, dy);
     return true;
   };
+  // Nothing under or against a bridge.
+  for (const { line } of bridges) {
+    for (let i = 0; i + 3 < line.length; i += 3) {
+      const [ax, ay] = [line[i] as number, line[i + 1] as number];
+      const [ex, ey] = [(line[i + 3] as number) - ax, (line[i + 4] as number) - ay];
+      const steps = Math.max(1, Math.ceil(Math.sqrt(ex * ex + ey * ey) / 10));
+      for (let k = 0; k <= steps; k++) {
+        taken.add(ax + (ex * k) / steps, ay + (ey * k) / steps, 19);
+      }
+    }
+  }
 
   for (const kind of [SHORE.sand, SHORE.quay, SHORE.grass]) {
     // Lamps along the promenade, on every shore.
@@ -161,7 +200,7 @@ export function dressShore(
       out.spot(SPOT.stall, ...to(reach + 30, side * 18), p.ox, p.oy);
       out.spot(SPOT.lamp, ...to(reach + 40, side * 21), -p.oy * side, p.ox * side);
     }
-    for (let d = 0; d < p.deep; d += 8) taken.push({ x: to(d)[0], y: to(d)[1], r: 10 });
+    for (let d = 0; d < p.deep; d += 8) taken.add(...to(d), 10);
   }
 
   function marina(i: number) {
@@ -183,7 +222,7 @@ export function dressShore(
         }
       }
       out.spot(SPOT.lamp, ...to(long - 1), p.ox, p.oy);
-      taken.push({ x: start[0], y: start[1], r: 8 });
+      taken.add(...start, 8);
     }
   }
 
@@ -205,7 +244,7 @@ export function dressShore(
       const at = p.at(0.5, 0.42);
       if (free(at, 11)) {
         out.field(at[0], at[1], p.ax, p.ay, 17, 8.5, SPORT.volleyball);
-        taken.push({ x: at[0], y: at[1], r: 11 });
+        taken.add(...at, 11);
       }
     }
     for (let d = rng.range(2, 12); d < p.long; d += rng.range(10, 19)) {
@@ -218,7 +257,7 @@ export function dressShore(
       const [dx, dy] = [p.ox + p.ax * lean, p.oy + p.ay * lean];
       const len = Math.sqrt(dx * dx + dy * dy);
       if (!put(rng.next() < 0.18 ? "lounger" : "towel", at, dx / len, dy / len, 1.2)) continue;
-      taken.push({ x: at[0], y: at[1], r: 0.9 });
+      taken.add(...at, 0.9);
       if (rng.next() < 0.45) put("parasol", [at[0] + p.ax * 1.7, at[1] + p.ay * 1.7], 1, 0, 0);
     }
     if (rng.next() < 0.1) put("boat", p.at(0.5, 0.93), p.ox, p.oy, 3);
@@ -260,10 +299,12 @@ export function dressShore(
       if (p.deep < 20) continue;
       line.push(p.at(0, 0.45 + rng.range(-0.08, 0.08)));
       if (n % 3 === 1) put("bench", p.at(0, 0.45 + 3.4 / p.deep), p.ax, p.ay, 1);
-      for (let k = 0; k < 3; k++) {
+      // Clumps of green with open grass in between.
+      const clump = rng.next() < 0.4 ? 9 : 2;
+      for (let k = 0; k < clump; k++) {
         const t = rng.next() < 0.5 ? rng.range(0.12, 0.34) : rng.range(0.58, 0.85);
         const roll = rng.next();
-        put(roll < 0.55 ? "bush" : roll < 0.85 ? "tree" : "rock", p.at(rng.next(), t), 1, 0, 2.4);
+        put(roll < 0.5 ? "bush" : roll < 0.88 ? "tree" : "rock", p.at(rng.next(), t), 1, 0, 1.9);
       }
       for (let k = 0; k < 3; k++) {
         if (rng.next() < 0.6) put("rock", p.at(rng.next(), rng.range(0.94, 1.03)), p.ax, p.ay, 1.6);
@@ -273,8 +314,17 @@ export function dressShore(
   }
 
   function lampsOnBridges() {
-    for (const { line, owner, kind } of bridges) {
-      if (owner !== coast.index) continue;
+    const town: Poly = { x: [], y: [], tag: [] };
+    for (let i = 0; i < coast.city.length; i += 2) {
+      town.x.push(coast.city[i] as number);
+      town.y.push(coast.city[i + 1] as number);
+    }
+    for (const { line, from, kind } of bridges) {
+      // Each island lights its own half. A bridge can come in along the coast road, where the side
+      // of the bridge is the middle of that road.
+      const points = line.length / 3;
+      const own = (i: number) => (from === coast.index ? i < points / 2 : i >= points / 2);
+      const onLand = (x: number, y: number) => holds(town, x, y);
       let next = 30;
       let side = 1;
       for (let i = 0; i + 3 < line.length; i += 3) {
@@ -288,7 +338,7 @@ export function dressShore(
         if (len === 0) continue;
         const [ux, uy] = [ex / len, ey / len];
         // A causeway lies on a bank of rocks.
-        const overWater = i > 0 && i + 6 < line.length;
+        const overWater = i > 0 && i + 6 < line.length && own(i / 3);
         for (let d = 0; kind === "causeway" && overWater && d < len; d += 5) {
           for (const s of [-1, 1]) {
             const off = (half + rng.range(3, 7)) * s;
@@ -298,13 +348,8 @@ export function dressShore(
         }
         for (; next < len; next += 28) {
           const off = (half + 0.6) * side;
-          out.spot(
-            SPOT.lamp,
-            ax + ux * next - uy * off,
-            ay + uy * next + ux * off,
-            ux * side,
-            uy * side,
-          );
+          const [x, y] = [ax + ux * next - uy * off, ay + uy * next + ux * off];
+          if (own(i / 3) && !onLand(x, y)) out.spot(SPOT.lamp, x, y, ux * side, uy * side);
           side = -side;
         }
         next -= len;

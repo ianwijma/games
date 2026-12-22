@@ -1,5 +1,5 @@
 /** Bridges: the deck with its road lines, and per kind of bridge what stands on it. */
-import { type Bridge, BRIDGES, ROAD, type Widths } from "../map/index";
+import { BRIDGES, type Bridge, ROAD, type Widths } from "../map/index";
 import { SURFACE } from "./art";
 import { Packer } from "./gl";
 import { quad } from "./ground";
@@ -123,7 +123,7 @@ const PAINT: Colour[] = [
   [92, 104, 146],
 ];
 const RAIL: Colour = [128, 122, 138];
-const CABLE: Colour = [52, 48, 60];
+const CABLE: Colour = [158, 148, 160];
 const STONE: Colour = [146, 138, 150];
 const BEACON: Colour = [255, 70, 60];
 
@@ -227,18 +227,18 @@ function build(
           const p = spotAt(points, d);
           const foot = p.half + 2.6;
           s.at(p.x, p.y, p.ny, -p.nx);
-          s.beam([0, s1 * foot, 0], [0, s1 * 1.1, high], 3, STONE, PATTERN.plain, 5);
-          for (let far = 20; far < reach; far += 17) {
+          s.beam([0, s1 * foot, 0], [0, s1 * 1.1, high], 3.4, paint, PATTERN.plain, 5);
+          for (let far = 24; far < reach; far += 28) {
             const top = high * (0.62 + (0.36 * far) / reach);
             for (const way of [-1, 1]) {
               const q = spotAt(points, d + way * far);
               const off = s1 * (q.half + 1.4);
-              s.at(0, 0).beam([p.x, p.y, top], [q.x + q.nx * off, q.y + q.ny * off, 0.6], 0.3, CABLE);
+              s.at(0, 0).beam([p.x, p.y, top], [q.x + q.nx * off, q.y + q.ny * off, 0.6], 0.4, CABLE);
             }
           }
         }
         s.at(spotAt(points, d).x, spotAt(points, d).y, 1, 0);
-        s.box([-1.6, 1.6], [-1.6, 1.6], [high * 0.6, high + 4], STONE);
+        s.box([-1.8, 1.8], [-1.8, 1.8], [high * 0.6, high + 4], paint);
         s.box([-0.6, 0.6], [-0.6, 0.6], [high + 4, high + 5], BEACON, PATTERN.light);
       }
       return;

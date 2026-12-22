@@ -132,7 +132,8 @@ export function allPlaces(city: City): Place[] {
     const at = (i: number) => ({ x: line[i * 3] as number, y: line[i * 3 + 1] as number });
     out.push(
       { kind: "bridge:middle", ...at(Math.floor(n / 2)) },
-      { kind: `bridge:${kind}`, ...at(Math.floor(n / 2)), height: 420 },
+      // Where there is most to see: at a tower, not between them.
+      { kind: `bridge:${kind}`, ...at(Math.round(n * (kind === "suspension" ? 0.25 : 0.5))), height: 190 },
       { kind: "bridge:end", ...at(0) },
       { kind: "bridge:end", ...at(n - 1) },
     );

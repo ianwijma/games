@@ -325,7 +325,7 @@ export function layIslands(settings: Settings, seed: number, warp: Warp, widths:
     });
     const kind = wanted ?? fits[design.int(fits.length)] ?? "causeway";
     used.push(kind);
-    return { kind, owner: c.a.index, line, road: c.road };
+    return { kind, from: c.a.index, to: c.b.index, line, road: c.road };
   });
   return { plans, coasts, bridges };
 }

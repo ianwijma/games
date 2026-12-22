@@ -6,7 +6,7 @@ import { band, type Extras, type Point } from "./extras";
 import { clamp, type Rng } from "./num";
 import { type Box, extent, holds, type Poly } from "./poly";
 import { ZONES } from "./settings";
-import { PARKING, PATH, SPORT, SPOT, type SpotName } from "./types";
+import { PARKING, PATH, ROAD, SPORT, SPOT, type SpotName } from "./types";
 
 /** A building in the lot's own directions: `u` along the street, `v` away from it. */
 export interface Walls {
@@ -31,6 +31,15 @@ export class Yard {
     readonly rng: Rng,
   ) {
     this.e = extent(lot, ux, uy);
+  }
+
+  /** The street side is a highway: no way in there. */
+  get closed(): boolean {
+    const { lot, ux, uy, e } = this;
+    const n = lot.x.length;
+    const v = (i: number) => (lot.y[i] as number) * ux - (lot.x[i] as number) * uy;
+    const near = e.v0 + (e.v1 - e.v0) * 0.12;
+    return lot.tag.some((tag, i) => tag === ROAD.highway && (v(i) + v((i + 1) % n)) / 2 < near);
   }
 
   at(u: number, v: number): Point {
@@ -60,8 +69,12 @@ export class Yard {
     this.taken.push({ u, v, r });
   }
 
-  /** Puts something at exactly this place. `turn` 0 faces along the street, 1 away from it. */
+  /**
+   * Puts something at exactly this place, unless that is off the lot. `turn` 0 faces along the
+   * street, 1 away from it.
+   */
   put(name: SpotName, u: number, v: number, turn = 0) {
+    if (!holds(this.lot, ...this.at(u, v))) return;
     const [dx, dy] = turn % 2 === 0 ? [this.ux, this.uy] : [-this.uy, this.ux];
     const s = turn > 1 ? -1 : 1;
     this.out.spot(SPOT[name], ...this.at(u, v), dx * s, dy * s);
@@ -185,16 +198,21 @@ function home(y: Yard) {
   const front = w.v - w.depth / 2;
   // The garage is on the right.
   const garage = w.u + w.width * 0.34;
-  drive(y, garage, 2.3, PATH.paved, front + w.depth * 0.18);
-  drive(y, w.u - w.width * 0.16, 0.7, PATH.paved, front + 0.3);
-  y.keep(garage, (e.v0 + front) / 2, 3);
-  if (rng.next() < 0.45 && y.inside(garage, front - 3, 2.3)) y.put("car", garage, front - 3, 1);
-  if (rng.next() < 0.6) y.drop("wheelie", 0.7, [garage + 3, garage + 5, front - 3, front], 0);
-  if (rng.next() < 0.3 && y.inside(garage + 3, front - 2.5, 1)) {
-    y.put("hoop", garage + 3, front - 2.5, 1);
+  const { closed } = y;
+  if (!closed) {
+    drive(y, garage, 2.3, PATH.paved, front + w.depth * 0.18);
+    drive(y, w.u - w.width * 0.16, 0.7, PATH.paved, front + 0.3);
+    y.keep(garage, (e.v0 + front) / 2, 3);
+    if (rng.next() < 0.45 && y.inside(garage, front - 3, 2.3)) y.put("car", garage, front - 3, 1);
+    if (rng.next() < 0.6) y.drop("wheelie", 0.7, [garage + 3, garage + 5, front - 3, front], 0);
+    if (rng.next() < 0.3 && y.inside(garage + 3, front - 2.5, 1)) {
+      y.put("hoop", garage + 3, front - 2.5, 1);
+    }
   }
   const style = rng.next();
-  if (style < 0.42) y.fence(PATH.fence, 0.18, "open");
+  // A thick hedge against the noise of the highway.
+  if (closed) y.fence(PATH.hedge, 0.9, "shut");
+  else if (style < 0.42) y.fence(PATH.fence, 0.18, "open");
   else if (style < 0.68) y.fence(PATH.hedge, 0.55, "open");
   else if (style < 0.86) y.fence(PATH.picket, 0.16, "gate", garage, 3.2);
   const back = y.back;
@@ -240,10 +258,15 @@ function estate(y: Yard) {
   const { rng, e } = y;
   const w = y.walls as Walls;
   const front = w.v - w.depth / 2;
-  drive(y, w.u, 2.6, PATH.paved, front + 0.3);
-  y.fence(rng.next() < 0.75 ? PATH.hedge : PATH.fence, 0.7, "gate", w.u, 3.6);
-  for (const s of [-4, 4]) if (y.inside(w.u + s, front - 1.6, 1)) y.put("planter", w.u + s, front - 1.6);
-  if (rng.next() < 0.3 && y.inside(w.u, front - 3, 2.3)) y.put("car", w.u, front - 3, 1);
+  if (y.closed) y.fence(PATH.hedge, 0.9, "shut");
+  else {
+    drive(y, w.u, 2.6, PATH.paved, front + 0.3);
+    y.fence(rng.next() < 0.75 ? PATH.hedge : PATH.fence, 0.7, "gate", w.u, 3.6);
+    for (const s of [-4, 4]) {
+      if (y.inside(w.u + s, front - 1.6, 1)) y.put("planter", w.u + s, front - 1.6);
+    }
+    if (rng.next() < 0.3 && y.inside(w.u, front - 3, 2.3)) y.put("car", w.u, front - 3, 1);
+  }
   const back = y.back;
   if (back[3] - back[2] > 9 && rng.next() < 0.5) pool(y, back, 5.5, 3);
   if (rng.next() < 0.4) y.drop("table", 1.8, back);
@@ -298,7 +321,17 @@ function works(y: Yard) {
   const place = (name: SpotName, r: number, times: number, turn?: number) => {
     for (let i = 0; i < times; i++) y.drop(name, r, yard, turn);
   };
-  place("truck", 5.4, rng.int(3), 1);
+  // Staff park in a row in front of the hall.
+  const front = w.v - w.depth / 2;
+  if (front - e.v0 > 6.5) {
+    const full = rng.range(0.1, 0.8);
+    for (let u = w.u - w.width / 2 + 2; u < w.u + w.width / 2 - 2; u += 3) {
+      if (Math.abs(u - w.u) < 7 || rng.next() > full || !y.free(u, front - 3, 1.4)) continue;
+      y.put("car", u, front - 3, rng.next() < 0.5 ? 1 : 3);
+      y.keep(u, front - 3, 1.4);
+    }
+  }
+  place("truck", 5.4, rng.int(4), 1);
   if (rng.next() < 0.35) place("tank", 7.5, 1 + rng.int(3), 0);
   if (rng.next() < 0.25) place("silo", 4, 2 + rng.int(3), 0);
   if (rng.next() < 0.6) containers(y, [e.u0 + 2, e.u1 - 2, w.v + w.depth / 2 + 3, e.v1 - 2]);
@@ -378,7 +411,7 @@ const USES: [Use, Partial<Record<(typeof ZONES)[number], number>>][] = [
 ];
 
 /** Finds a use for a lot without a building. `room` is the biggest rectangle that fits on it. */
-export function useLot(y: Yard, zone: number, room: Walls | null) {
+export function fillLot(y: Yard, zone: number, room: Walls | null) {
   const name = ZONES[zone] as (typeof ZONES)[number];
   const small = !room || room.width < 16 || room.depth < 16;
   if (small && name !== "countryside") return scrap(y, zone);
@@ -436,7 +469,7 @@ function buildingSite(y: Yard, room: Walls | null) {
   y.ground([y.e.u0, y.e.u1, y.e.v0, y.e.v1], PATH.dirt);
   y.fence(PATH.fence, 0.2, "gate", r.u, 4.5);
   // The floor of what comes, with the walls half laid out.
-  const [w, d] = [r.width * 0.3, r.depth * 0.26];
+  const [w, d] = [Math.min(24, r.width * 0.3), Math.min(18, r.depth * 0.26)];
   const v = r.v + r.depth * 0.12;
   y.ground([r.u - w, r.u + w, v - d, v + d], PATH.lot);
   for (const s of [-1, 0, 1]) {
@@ -447,11 +480,15 @@ function buildingSite(y: Yard, room: Walls | null) {
   y.put("crane", r.u - w - 2.5, v - d);
   y.keep(r.u - w - 2.5, v - d, 2.5);
   const yard = areaOf(r);
-  y.drop("digger", 3, yard);
-  y.drop("container", 5, yard, 0);
-  y.drop("pipes", 3, yard);
-  y.drop("truck", 4.6, yard);
-  for (let i = 0; i < 4; i++) y.drop("pallet", 1.3, yard);
+  // The bigger the site, the more there is going on.
+  const much = clamp(Math.round((r.width * r.depth) / 1800), 1, 4);
+  for (let i = 0; i < much; i++) {
+    y.drop("digger", 3, yard);
+    y.drop("container", 5, yard, 0);
+    y.drop("pipes", 3, yard);
+    y.drop("truck", 4.6, yard);
+  }
+  for (let i = 0; i < 3 + much * 2; i++) y.drop("pallet", 1.3, yard);
   for (let i = 0; i < 5; i++) y.drop("cone", 0.6, [y.e.u0, y.e.u1, y.e.v0, y.e.v0 + 4]);
   if (rng.next() < 0.5) y.drop("lamp", 1, yard);
 }
@@ -472,6 +509,30 @@ function square(y: Yard, room: Walls | null) {
     y.put("tree", u, v);
     y.put("bench", u - s * 4.4, v, 1);
     y.put("lamp", u, v - t * 4.4, t > 0 ? 0 : 2);
+    y.keep(u, v, 5.5);
+  }
+  // Benches round the middle, and a terrace with a kiosk when there is room for one.
+  const ring = Math.min(6.5, a - 7, b - 7);
+  if (ring > 4) {
+    y.ground([r.u - ring, r.u + ring, r.v - ring, r.v + ring], PATH.alley);
+    for (const s of [-1, 1]) {
+      y.put("bench", r.u, r.v + s * (ring - 1), s > 0 ? 2 : 0);
+      y.put("bench", r.u + s * (ring - 1), r.v, s > 0 ? 3 : 1);
+    }
+  }
+  y.keep(r.u, r.v, Math.max(3, ring));
+  if (r.width < 34 || r.depth < 30) return;
+  const side = y.rng.next() < 0.5 ? -1 : 1;
+  const [ku, kv] = [r.u + side * a * 0.95, r.v];
+  y.put("kiosk", ku, kv, side > 0 ? 1 : 3);
+  y.keep(ku, kv, 3.4);
+  for (let i = 0; i < 5; i++) {
+    const u = ku - side * y.rng.range(3, 9);
+    const v = kv + y.rng.range(-8, 8);
+    if (!y.free(u, v, 1.6)) continue;
+    y.keep(u, v, 1.6);
+    y.put("table", u, v);
+    y.put("parasol", u, v);
   }
 }
 

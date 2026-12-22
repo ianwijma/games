@@ -215,8 +215,9 @@ export type BridgeKind = (typeof BRIDGES)[number];
 
 export interface Bridge {
   kind: BridgeKind;
-  /** The island whose lamps stand on it. */
-  owner: number;
+  /** The islands it joins, in the direction of `line`. */
+  from: number;
+  to: number;
   /**
    * The middle line from coast road to coast road: x, y and half the width, for every point. It
    * leaves each island in the direction of the road it belongs to.

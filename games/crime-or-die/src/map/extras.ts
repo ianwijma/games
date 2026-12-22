@@ -1,6 +1,6 @@
 /** What lies on top of the lots: alleys, paths, sports fields and things with their own place. */
 import { cos, type Rng, sin, TAU } from "./num";
-import { clip, type Poly, PolyList } from "./poly";
+import { clip, holds, type Poly, PolyList } from "./poly";
 import { SPOT } from "./types";
 
 export type Point = [number, number];
@@ -56,11 +56,14 @@ export class Extras {
   readonly spotKind: number[] = [];
   /** x, y and radius of water where `along` puts nothing. */
   pond: [number, number, number] | null = null;
+  /** The land `along` stays on. */
+  land: Poly | null = null;
 
-  private wet(x: number, y: number): boolean {
-    if (!this.pond) return false;
+  private fits(x: number, y: number): boolean {
+    if (this.land && !holds(this.land, x, y)) return false;
+    if (!this.pond) return true;
     const [px, py, r] = this.pond;
-    return (x - px) * (x - px) + (y - py) * (y - py) < r * r;
+    return (x - px) * (x - px) + (y - py) * (y - py) >= r * r;
   }
 
   path(points: Point[] | Poly, kind: number) {
@@ -118,7 +121,7 @@ export class Extras {
       while (next <= len) {
         const x = ax + ux * next - uy * off * side;
         const y = ay + uy * next + ux * off * side;
-        if (!this.wet(x, y)) this.spot(kind, x, y, ux * side, uy * side);
+        if (this.fits(x, y)) this.spot(kind, x, y, ux * side, uy * side);
         side = -side;
         next += every;
       }
