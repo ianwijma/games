@@ -503,6 +503,10 @@ export const chunkVersion = (cache: AreaCache, key: string): number | undefined 
 export const chunkWhole = (cache: AreaCache, key: string): number | undefined =>
   cache.chunks.get(key)?.whole;
 
+/** The content of an installed chunk, or undefined. Read only: a new version is a new object. */
+export const chunkContent = (cache: AreaCache, key: string): ChunkContent | undefined =>
+  cache.chunks.get(key)?.content;
+
 /** The keys of the installed chunks. */
 export const installedKeys = (cache: AreaCache): string[] => [...cache.chunks.keys()];
 

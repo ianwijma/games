@@ -3,7 +3,14 @@
  * chunk's changes only inside one `whole` (4-sound, "Live chunk changes").
  */
 import { describe, expect, it } from "vitest";
-import { applyArea, chunkWhole, createAreaCache, evictChunk, resetArea } from "./guest";
+import {
+  applyArea,
+  chunkContent,
+  chunkWhole,
+  createAreaCache,
+  evictChunk,
+  resetArea,
+} from "./guest";
 import type { ChunkPart } from "./wire";
 
 const BL = "0".repeat(64);
@@ -40,6 +47,19 @@ describe("chunkWhole", () => {
     expect(a).toBeDefined();
     expect(b).toBeDefined();
     expect(a).not.toBe(b);
+  });
+
+  it("chunkContent is the installed content, a new object for each version", () => {
+    const cache = createAreaCache();
+    expect(chunkContent(cache, "0,0")).toBeUndefined();
+    applyArea(cache, full("0,0", 1));
+    const first = chunkContent(cache, "0,0");
+    expect(first?.tr).toEqual({});
+    applyArea(cache, diff("0,0", 2, 1, { set: { tr: { "7": 0 } } }));
+    const second = chunkContent(cache, "0,0");
+    expect(second).not.toBe(first);
+    expect(second?.tr).toEqual({ "7": 0 });
+    expect(first?.tr).toEqual({});
   });
 
   it("a diff carries it on", () => {
