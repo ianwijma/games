@@ -167,7 +167,8 @@ function browserPath(name) {
 }
 async function openPage(name = "chromium") {
   const playwright = await import("playwright");
-  const args = ["--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "--use-angle=gl"];
+  // Drawn by the processor. A virtual machine that lends out its graphics card can hang on this.
+  const args = ["--enable-unsafe-swiftshader", "--use-angle=swiftshader"];
   const browser = await playwright[name].launch({
     executablePath: browserPath(name),
     args: name === "chromium" ? args : [],

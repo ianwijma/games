@@ -150,4 +150,7 @@ countryside, settings for everything new.
 - No river mouths, spits, dunes or gardens with a jetty yet.
 - The preset names are ours, but the land shares come from estimates in the map
   study, so they are close to each game and not measured copies.
-- Measured on one desktop computer only. How a phone copes is not known yet.
+- Speed test on one iPhone (2026-12-23, map A7Y9W6, 7,231 buildings): 59 fps on
+  average, 23 fps in the slowest 1%, longest frame 90 ms, map made in 0.47 s. The
+  owner saw one short hiccup; its cause is not known yet. No Android phone and no
+  older phone measured.
