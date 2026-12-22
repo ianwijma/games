@@ -473,6 +473,18 @@ html.mod-noscroll body {
   touch-action: none;
 }
 
+/*
+ * A short phone on its side (667 wide and the like): the minimap (96 px and its edge, 8 px from the
+ * screen's edge) reaches the same rows as the sheet, and a centred 480 px sheet runs 5 px under it,
+ * tabs included. The sheet keeps clear of it instead: 116 px free on the right, 8 px of air.
+ */
+@media (max-width: 711px) and (max-height: 520px) {
+  .mod-sheet {
+    margin-right: 116px;
+    width: min(480px, calc(100% - 124px));
+  }
+}
+
 .mod-sheet-main {
   min-height: 0;
   min-width: 0;
