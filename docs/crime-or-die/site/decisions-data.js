@@ -1,4 +1,4 @@
-/* The 151 owner-confirmed decisions, from docs/crime-or-die/decisions.md.
+/* The 154 owner-confirmed decisions, from docs/crime-or-die/decisions.md.
    [number, type (G = GAME, C = CORE), text]. Texts are lightly trimmed: the "(qNN)" question tags are dropped. */
 window.DECISIONS = [
 [1,"G","Working title is “Crime or Die”. It is a codename, not final."],
@@ -151,5 +151,8 @@ window.DECISIONS = [
 [148,"G","The main button is the handbrake for the driver, and shoot for everyone else, passengers included. The driver shoots with a smaller shoot button beside it that aims the same way. Nitro is a swipe right on the wheel while driving (option B as drawn). Settles row 145."],
 [149,"G","The new map example (mockups/map-whole.webp) is the right direction, and the map recipe stays as it is for now. The map is refined later in the map viewer from row 85: look around, generate again, compare several maps, adjust. That work still starts only when the owner says so."],
 [150,"G","In co-op the driver cannot shoot; passengers do. Only in solo play can the driver shoot, with the smaller shoot button of row 148. Replaces “for the driver too” in row 146 and refines row 148."],
-[151,"G","Driving on a phone: horn is swipe down on the wheel; from standstill, pull the stick back to reverse; a driver gets out to hand over the bag. In solo play, handbrake and shooting cannot be used at the same time."]
+[151,"G","Driving on a phone: horn is swipe down on the wheel; from standstill, pull the stick back to reverse; a driver gets out to hand over the bag. In solo play, handbrake and shooting cannot be used at the same time."],
+[152,"G","The example map picture stays as it is, although its hub is arranged much like the GTA V city. It is only an example. Placement is worked out in the map viewer, where row 47 (no copies) still applies."],
+[153,"G","The daily crew job is a different one each day, picked at random from three: a big store robbery (one holds up the staff, one keeps police away, one drives), stealing a slow cash van together and bringing it to a safehouse during a chase, or two wanted cars delivered within the same few minutes. Fills in row 127."],
+[154,"G","The quota growth setting (row 115) is locked for the run."]
 ];
