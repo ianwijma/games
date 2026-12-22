@@ -7,7 +7,7 @@ import { GameError, type PlayerId } from "@games/game";
 import { canTakeAll, contentsOf, emptyChest, runningOf, takeContents } from "./contents";
 import { countAction, sellStack } from "./day";
 import { pruneChunk } from "./edit";
-import { footprint } from "./factory";
+import { footprint, touchBuildings } from "./factory";
 import { GROUND, pitCentre } from "./gen";
 import { addItem, canTake } from "./inventory";
 import type { ItemId } from "./items";
@@ -62,6 +62,7 @@ function turnBelt(
   if (!near(p, a.x, a.y, TUNING.buildReachTiles)) throw new GameError(M.tooFar);
   if (b.rot === a.rot) return;
   b.rot = a.rot;
+  touchBuildings(world);
   countAction(world, actor);
 }
 
@@ -164,6 +165,7 @@ export function place(
       taken[at.index] = 0;
     }
   }
+  touchBuildings(world);
   world.overview.buildingAdded(a.x, a.y);
   // Cheat `free`: the item in hand is not used up.
   if (!p.free) inv[a.slot] = slot.n <= 1 ? null : { item: slot.item, n: slot.n - 1 };
@@ -194,6 +196,7 @@ export function remove(
     for (const map of HOLD_MAPS) delete delta[map]?.[index];
     pruneChunk(world, key);
   }
+  touchBuildings(world);
   world.overview.buildingRemoved(b.x, b.y);
   countAction(world, actor);
 }
