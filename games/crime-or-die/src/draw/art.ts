@@ -216,6 +216,15 @@ export const SURFACE = {
   deck: 11,
   shallow: 12,
   shade: 13,
+  alley: 14,
+  path: 15,
+  dirt: 16,
+  fence: 17,
+  flowers: 18,
+  pitch: 19,
+  court: 20,
+  wood: 21,
+  meadow: 22,
 } as const;
 
 export const SURFACE_COLOURS: Rgb[] = [
@@ -233,6 +242,15 @@ export const SURFACE_COLOURS: Rgb[] = [
   [0.3, 0.27, 0.33],
   [0.13, 0.26, 0.42],
   [0.03, 0.03, 0.08],
+  [0.22, 0.18, 0.25],
+  [0.44, 0.38, 0.42],
+  [0.36, 0.29, 0.22],
+  [0.09, 0.08, 0.11],
+  [0.2, 0.32, 0.19],
+  [0.22, 0.38, 0.22],
+  [0.3, 0.27, 0.36],
+  [0.11, 0.2, 0.13],
+  [0.24, 0.36, 0.2],
 ];
 
 /** What an empty bit of a lot looks like, per zone. */
@@ -246,6 +264,28 @@ export const LOT_SURFACE: number[] = [
   SURFACE.plaza,
   SURFACE.field,
   SURFACE.park,
+];
+
+/** The ground of each kind of park, in the order of `PARK`. */
+export const PARK_SURFACE: number[] = [
+  SURFACE.park,
+  SURFACE.meadow,
+  SURFACE.park,
+  SURFACE.wood,
+  SURFACE.park,
+];
+
+/** In the order of `PATH`. */
+export const PATH_SURFACE: number[] = [
+  SURFACE.alley,
+  SURFACE.path,
+  SURFACE.dirt,
+  SURFACE.shallow,
+  SURFACE.meadow,
+  SURFACE.fence,
+  SURFACE.flowers,
+  SURFACE.pitch,
+  SURFACE.court,
 ];
 
 /** For the "zone colours" layer, in the order of `ZONES`. */

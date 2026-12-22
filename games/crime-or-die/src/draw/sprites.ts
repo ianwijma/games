@@ -91,6 +91,44 @@ const DRAWINGS: ((pen: Pen) => void)[] = [
       }
     }
   },
+  // 9 tent: white parts take the colour of the cloth
+  (pen) => {
+    pen("#17121f", 3, 5, 26, 22);
+    pen("#ffffff", 4, 6, 24, 9);
+    pen("#c4c4c4", 4, 16, 24, 10);
+    pen("#17121f", 4, 15, 24, 1);
+    pen("#2a2233", 23, 13, 5, 6);
+  },
+  // 10 a fire in an oil barrel
+  (pen) => {
+    pen("#1a1216", 7, 7, 18, 18);
+    pen("#4a3230", 9, 9, 14, 14);
+    pen("#ff8a2e", 10, 10, 12, 12);
+    pen("#ffd25e", 13, 12, 6, 8);
+    pen("#fff3b0", 15, 14, 3, 3);
+  },
+  // 11 crate
+  (pen) => {
+    pen("#1d1412", 5, 5, 22, 22);
+    pen("#7d5638", 6, 6, 20, 20);
+    pen("#5b3d29", 6, 12, 20, 1);
+    pen("#5b3d29", 6, 19, 20, 1);
+    pen("#96704a", 7, 7, 18, 2);
+  },
+  // 12 hatch in the ground, a crack of light round the lid
+  (pen) => {
+    pen("#0f0d14", 4, 4, 24, 24);
+    pen("#5fae86", 6, 6, 20, 20);
+    pen("#3b3d4a", 7, 7, 17, 17);
+    pen("#565a6b", 8, 8, 15, 2);
+    pen("#23242e", 13, 14, 6, 3);
+  },
+  // 13 fountain
+  (pen) => {
+    blob(pen, 15, 15, 15, ["#6d6478", "#8d8398", "#a79db2"], 2);
+    blob(pen, 15, 15, 12, ["#24497a", "#2f63a0", "#4f8ccb"], 1);
+    blob(pen, 15, 15, 4, ["#8d8398", "#cfe4ff", "#ffffff"], 0);
+  },
 ];
 
 export const SHADOW = 8;
@@ -105,6 +143,8 @@ export interface SpriteLook {
   vary: number;
   shadow: boolean;
   colours: [number, number, number][];
+  /** Light on the ground: red, green, blue, strength, metres across, metres in front of it. */
+  glow?: [number, number, number, number, number, number];
 }
 
 const PLAIN: [number, number, number][] = [[255, 255, 255]];
@@ -155,6 +195,7 @@ const LOOKS_BY_SETTING: Record<string, SpriteLook> = {
     vary: 0,
     shadow: false,
     colours: PLAIN,
+    glow: [255, 176, 84, 120, 17, 1.5],
   },
   benches: { cell: 5, width: 2, depth: 2, height: 0.3, vary: 0, shadow: false, colours: PLAIN },
   bins: { cell: 4, width: 0.9, depth: 0.9, height: 0.8, vary: 0, shadow: false, colours: PLAIN },
@@ -181,6 +222,39 @@ const LOOKS_BY_SETTING: Record<string, SpriteLook> = {
 };
 
 export const SPRITES: SpriteLook[] = THINGS.map((t) => LOOKS_BY_SETTING[t.setting] as SpriteLook);
+
+const small = (cell: number, size: number, more: Partial<SpriteLook> = {}): SpriteLook => ({
+  cell,
+  width: size,
+  depth: size,
+  height: 0.8,
+  vary: 0,
+  shadow: false,
+  colours: PLAIN,
+  ...more,
+});
+const TENTS: [number, number, number][] = [
+  [86, 116, 160],
+  [176, 96, 64],
+  [104, 130, 84],
+  [150, 140, 150],
+];
+
+/** In the order of `SPOT`. `like`: the street thing of about the same size, drawn from as far away. */
+export const SPOTS: { look: SpriteLook; like: number }[] = (
+  [
+    ["street-lamps", LOOKS_BY_SETTING["street-lamps"]],
+    ["benches", LOOKS_BY_SETTING.benches],
+    ["park-trees", LOOKS_BY_SETTING["street-trees"]],
+    ["park-bushes", LOOKS_BY_SETTING["park-bushes"]],
+    ["people", LOOKS_BY_SETTING.people],
+    ["parked-cars", small(9, 4, { height: 1.4, vary: 0.1, colours: TENTS })],
+    ["street-lamps", small(10, 1.5, { glow: [255, 130, 48, 190, 14, 0] })],
+    ["benches", small(11, 1.7)],
+    ["park-bushes", small(12, 2.6, { height: 0.1, glow: [96, 230, 160, 90, 8, 0] })],
+    ["parked-cars", small(13, 10, { height: 0.6, glow: [130, 180, 255, 70, 17, 0] })],
+  ] as [string, SpriteLook][]
+).map(([setting, look]) => ({ look, like: THINGS.findIndex((t) => t.setting === setting) }));
 
 export function drawSprites(): HTMLCanvasElement {
   const canvas = document.createElement("canvas");

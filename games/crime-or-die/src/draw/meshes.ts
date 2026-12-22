@@ -7,6 +7,9 @@ import {
   type City,
   type Coast,
   type Ground,
+  PARK,
+  ROAD,
+  SPOT_STRIDE,
   THINGS,
   type Totals,
   thingsOnBlock,
@@ -15,11 +18,13 @@ import {
 } from "../map/index";
 import { polyAt } from "../map/lots";
 import type { Poly, PolySet } from "../map/poly";
-import { LOOKS, LOT_SURFACE, SURFACE } from "./art";
+import { LOOKS, LOT_SURFACE, PARK_SURFACE, PATH_SURFACE, SURFACE } from "./art";
 import { Packer } from "./gl";
-import { SHADOW, SPRITES } from "./sprites";
+import { SHADOW, SPOTS, SPRITES, type SpriteLook } from "./sprites";
 
 const NO_ZONE = 255;
+/** Width of the pavement along the beach, in metres. */
+const PROMENADE = 5;
 
 function triangle(
   out: Packer,
@@ -184,6 +189,16 @@ export function coastMesh(coast: Coast): Uint8Array<ArrayBuffer> {
       at(city, i * 2 + 1),
     ];
     quad(out, [ax, ay, bx, by, cx, cy, dx, dy], kinds[coast.shoreKind[i] as number] as number);
+    // A promenade between the coast road and the beach.
+    const toward = (x: number, y: number, sx: number, sy: number) => {
+      const t = Math.min(1, PROMENADE / (Math.hypot(sx - x, sy - y) || 1));
+      return [x + (sx - x) * t, y + (sy - y) * t];
+    };
+    quad(
+      out,
+      [...toward(dx, dy, ax, ay), ...toward(cx, cy, bx, by), cx, cy, dx, dy],
+      SURFACE.pavement,
+    );
   }
   const p: Poly = { x: [], y: [], tag: [] };
   for (let i = 0; i < n; i++) {
@@ -207,20 +222,28 @@ export function coastMesh(coast: Coast): Uint8Array<ArrayBuffer> {
   return out.done();
 }
 
-export function polysMesh(
+function polysMesh(
   set: PolySet,
-  surfaceOf: (kind: number) => number,
+  surfaceOf: (kind: number, i: number) => number,
+  zoned = true,
 ): Uint8Array<ArrayBuffer> {
   const out = new Packer();
   for (let i = 0; i < set.kind.length; i++) {
     const kind = set.kind[i] as number;
-    fill(out, polyAt(set, i), surfaceOf(kind), kind);
+    fill(out, polyAt(set, i), surfaceOf(kind, i), zoned ? kind : NO_ZONE);
   }
   return out.done();
 }
 
 export const blocksMesh = (g: Ground) => polysMesh(g.blocks, () => SURFACE.pavement);
-export const lotsMesh = (b: Built) => polysMesh(b.lots, (zone) => LOT_SURFACE[zone] as number);
+export const lotsMesh = (b: Built) =>
+  polysMesh(b.lots, (zone, i) => {
+    const park = b.lotPark[i] as number;
+    return (park === PARK.none ? LOT_SURFACE[zone] : PARK_SURFACE[park]) as number;
+  });
+/** Alleys, and the paths, ponds and fields in parks. */
+export const pathsMesh = (b: Built) =>
+  polysMesh(b.paths, (kind) => PATH_SURFACE[kind] as number, false);
 
 /** The lines on the roads, taken from the kerbs, so they always fit the streets. */
 export function roadsMesh(g: Ground, widths: Widths): Uint8Array<ArrayBuffer> {
@@ -270,63 +293,128 @@ export function roadsMesh(g: Ground, widths: Widths): Uint8Array<ArrayBuffer> {
   return out.done();
 }
 
-/** Decks over the water with a shadow, and their road lines. */
-export function bridgesMesh(bridges: Bridge[]): {
+/** The outer half of the coast road, which no block draws. */
+export function coastRoadMesh(coasts: Coast[], widths: Widths): Uint8Array<ArrayBuffer> {
+  const out = new Packer();
+  const road = ROAD.avenue;
+  const half = (widths[road] as number) / 2;
+  for (const { city } of coasts) {
+    const n = city.length / 2;
+    let along = 0;
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n;
+      const [ax, ay] = [city[i * 2] as number, city[i * 2 + 1] as number];
+      const dx = (city[j * 2] as number) - ax;
+      const dy = (city[j * 2 + 1] as number) - ay;
+      const len = Math.hypot(dx, dy) || 1;
+      const point = (t: number, across: number) => {
+        out.f(ax + dx * t - (dy / len) * across, ay + dy * t + (dx / len) * across);
+        out.f(along + len * t, across, 1e6, half);
+        out.b(road, 0, 0, 0);
+      };
+      point(0, 0);
+      point(1, 0);
+      point(1, half);
+      point(0, 0);
+      point(1, half);
+      point(0, half);
+      along += len;
+    }
+  }
+  return out.done();
+}
+
+interface LinePoint {
+  x: number;
+  y: number;
+  half: number;
+  /** Metres from the start of the bridge. */
+  at: number;
+  /** To the left of the line. */
+  nx: number;
+  ny: number;
+}
+
+/** Decks over the water with a shadow and a kerb, and their road lines. */
+export function bridgesMesh(
+  bridges: Bridge[],
+  widths: Widths,
+): {
   decks: Uint8Array<ArrayBuffer>;
   lines: Uint8Array<ArrayBuffer>;
 } {
   const decks = new Packer();
   const lines = new Packer();
+  // The line starts in the middle of the coast road. The kerbs and lines start next to that road.
+  const crossing = (widths[ROAD.avenue] as number) / 2;
   for (const b of bridges) {
-    const dx = b.x1 - b.x0;
-    const dy = b.y1 - b.y0;
-    const len = Math.hypot(dx, dy) || 1;
-    const nx = -dy / len;
-    const ny = dx / len;
-    const strip = (w: number, ox: number, oy: number, surface: number, alpha: number) => {
-      const [x0, y0, x1, y1] = [b.x0 + ox, b.y0 + oy, b.x1 + ox, b.y1 + oy];
-      quad(
-        decks,
-        [
-          x0 + nx * w,
-          y0 + ny * w,
-          x1 + nx * w,
-          y1 + ny * w,
-          x1 - nx * w,
-          y1 - ny * w,
-          x0 - nx * w,
-          y0 - ny * w,
-        ],
-        surface,
-        [alpha, alpha],
-      );
+    const n = b.line.length / 3;
+    const points: LinePoint[] = [];
+    for (let i = 0; i < n; i++) {
+      const [x, y, half] = [0, 1, 2].map((k) => b.line[i * 3 + k] as number) as [
+        number,
+        number,
+        number,
+      ];
+      const h = Math.max(0, i - 1) * 3;
+      const j = Math.min(n - 1, i + 1) * 3;
+      const dx = (b.line[j] as number) - (b.line[h] as number);
+      const dy = (b.line[j + 1] as number) - (b.line[h + 1] as number);
+      const len = Math.hypot(dx, dy) || 1;
+      const last = points[i - 1];
+      const at = last ? last.at + Math.hypot(x - last.x, y - last.y) : 0;
+      points.push({ x, y, half, at, nx: -dy / len, ny: dx / len });
+    }
+    const total = (points[n - 1] as LinePoint).at;
+    /** The part of the line from one distance to another. */
+    const part = (from: number, to: number): LinePoint[] => {
+      const out: LinePoint[] = [];
+      for (let i = 0; i + 1 < n; i++) {
+        const p = points[i] as LinePoint;
+        const q = points[i + 1] as LinePoint;
+        if (q.at <= from || p.at >= to) continue;
+        const cutAt = (d: number): LinePoint => {
+          const t = (d - p.at) / (q.at - p.at || 1);
+          const mix = (k: keyof LinePoint) => p[k] + (q[k] - p[k]) * t;
+          return { x: mix("x"), y: mix("y"), half: mix("half"), at: d, nx: mix("nx"), ny: mix("ny") };
+        };
+        if (out.length === 0) out.push(p.at < from ? cutAt(from) : p);
+        out.push(q.at > to ? cutAt(to) : q);
+      }
+      return out;
     };
-    strip(b.width / 2 + 2, 22, 26, SURFACE.shade, 120);
-    strip(b.width / 2 + 2, 0, 0, SURFACE.pavement, 255);
-    strip(b.width / 2, 0, 0, SURFACE.asphalt, 255);
+    const strip = (list: LinePoint[], more: number, shift: number, surface: number, a: number) => {
+      for (let i = 0; i + 1 < list.length; i++) {
+        const p = list[i] as LinePoint;
+        const q = list[i + 1] as LinePoint;
+        const side = (o: LinePoint, s: number) => [
+          o.x + o.nx * (o.half + more) * s + shift,
+          o.y + o.ny * (o.half + more) * s + shift * 1.2,
+        ];
+        quad(decks, [...side(p, 1), ...side(q, 1), ...side(q, -1), ...side(p, -1)], surface, [a, a]);
+      }
+    };
+    const outside = part(crossing, total - crossing);
+    strip(part(crossing + 60, total - crossing - 60), 2, 22, SURFACE.shade, 120);
+    strip(outside, 2.5, 0, SURFACE.pavement, 255);
+    strip(points, 0, 0, SURFACE.asphalt, 255);
+    const long = total - crossing * 2;
     for (const side of [1, -1]) {
-      const half = b.width / 2;
-      const point = (along: number, across: number) => {
-        const w = (half - across) * side;
-        lines.f(
-          b.x0 + (dx / len) * along + nx * w,
-          b.y0 + (dy / len) * along + ny * w,
-          along,
-          across,
-          len,
-          half,
-        );
-        lines.b(1, 0, 0, 0);
-      };
-      for (const [a, c] of [
-        [0, 0],
-        [len, 0],
-        [len, half],
-        [0, 0],
-        [len, half],
-        [0, half],
-      ] as const) {
-        point(a, c);
+      for (let i = 0; i + 1 < outside.length; i++) {
+        const p = outside[i] as LinePoint;
+        const q = outside[i + 1] as LinePoint;
+        const point = (o: LinePoint, kerb: boolean) => {
+          const w = kerb ? o.half * side : 0;
+          lines.f(o.x + o.nx * w, o.y + o.ny * w);
+          lines.f(o.at - crossing, kerb ? 0 : o.half, long, o.half);
+          lines.b(b.road, 1, 1, 0);
+        };
+        point(p, true);
+        point(q, true);
+        point(q, false);
+        point(p, true);
+        point(q, false);
+        point(p, false);
       }
     }
   }
@@ -375,7 +463,7 @@ export function buildingPatches(b: Built): Map<string, Packer> {
         part.ridge ?? 0,
         at(BUILDING.dice),
         kind + 10 * (part.skin ?? 0),
-        part.shop ? 1 : 0,
+        part.shop ? 1 + at(BUILDING.corner) : 0,
       );
     }
     if (LOOKS[kind]?.parts[0]?.shop) {
@@ -475,40 +563,67 @@ export function boxShape(): Float32Array {
   return Float32Array.from(v);
 }
 
-/** Which blocks and lots start in which patch, so a patch can be worked out on its own. */
-export type PatchIndex = Map<
-  string,
-  { island: number; blocks: number[]; lots: number[]; shops: number[] }[]
->;
+/** What starts in which patch, so a patch can be worked out on its own. */
+export interface PatchEntry {
+  /** Everything in the patch lies inside this. A park can reach far out of its own square. */
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+  parts: { island: number; blocks: number[]; lots: number[]; shops: number[]; spots: number[] }[];
+}
+export type PatchIndex = Map<string, PatchEntry>;
 
 export function indexPatches(city: City): PatchIndex {
   const index: PatchIndex = new Map();
   city.islands.forEach((island, n) => {
     const entry = (x: number, y: number) => {
       const key = `${Math.floor(x / THING_PATCH)},${Math.floor(y / THING_PATCH)}`;
-      let list = index.get(key);
-      if (!list) {
-        list = [];
-        index.set(key, list);
+      let patch = index.get(key);
+      if (!patch) {
+        patch = { x0: x, y0: y, x1: x, y1: y, parts: [] };
+        index.set(key, patch);
       }
-      let e = list.find((q) => q.island === n);
-      if (!e) {
-        e = { island: n, blocks: [], lots: [], shops: [] };
-        list.push(e);
+      let part = patch.parts.find((q) => q.island === n);
+      if (!part) {
+        part = { island: n, blocks: [], lots: [], shops: [], spots: [] };
+        patch.parts.push(part);
       }
-      return e;
+      return { patch, part };
+    };
+    const reach = (patch: PatchEntry, x: number, y: number) => {
+      patch.x0 = Math.min(patch.x0, x);
+      patch.y0 = Math.min(patch.y0, y);
+      patch.x1 = Math.max(patch.x1, x);
+      patch.y1 = Math.max(patch.y1, y);
     };
     for (const what of ["blocks", "lots"] as const) {
       const set = island[what];
       for (let i = 0; i < set.kind.length; i++) {
-        const p = (set.start[i] as number) * 2;
-        entry(set.xy[p] as number, set.xy[p + 1] as number)[what].push(i);
+        const p = set.start[i] as number;
+        const { patch, part } = entry(set.xy[p * 2] as number, set.xy[p * 2 + 1] as number);
+        part[what].push(i);
+        for (let k = p; k < (set.start[i + 1] as number); k++) {
+          reach(patch, set.xy[k * 2] as number, set.xy[k * 2 + 1] as number);
+        }
       }
     }
     for (let b = 0; b < island.buildingKind.length; b++) {
       if (!LOOKS[island.buildingKind[b] as number]?.parts[0]?.shop) continue;
       const at = b * BUILDING_STRIDE;
-      entry(island.buildings[at] as number, island.buildings[at + 1] as number).shops.push(b);
+      const [x, y] = [island.buildings[at] as number, island.buildings[at + 1] as number];
+      const { patch, part } = entry(x, y);
+      part.shops.push(b);
+      reach(patch, x, y);
+    }
+    for (let s = 0; s < island.spotKind.length; s++) {
+      const [x, y] = [
+        island.spots[s * SPOT_STRIDE] as number,
+        island.spots[s * SPOT_STRIDE + 1] as number,
+      ];
+      const { patch, part } = entry(x, y);
+      part.spots.push(s);
+      reach(patch, x, y);
     }
   });
   return index;
@@ -523,7 +638,6 @@ export interface ThingPatch {
   glows: Uint8Array<ArrayBuffer>;
 }
 
-const LAMP = THINGS.findIndex((t) => t.setting === "street-lamps");
 export const SPRITE_BYTES = 32;
 
 /** Trees, cars, lamps and people of one patch, and the light they and the shops give. */
@@ -531,15 +645,21 @@ export function thingPatch(city: City, totals: Totals, index: PatchIndex, key: s
   const perKind = THINGS.map(() => new Packer());
   const shades = new Packer();
   const glows = new Packer();
-  const emit = (kind: number, x: number, y: number, dx: number, dy: number, dice: number) => {
-    const look = SPRITES[kind] as (typeof SPRITES)[number];
+  const put = (
+    look: SpriteLook,
+    out: Packer,
+    x: number,
+    y: number,
+    dx: number,
+    dy: number,
+    dice: number,
+  ) => {
     const size = 1 + (dice * 2 - 1) * look.vary;
     const colour = look.colours[Math.floor(dice * 997) % look.colours.length] as [
       number,
       number,
       number,
     ];
-    const out = perKind[kind] as Packer;
     out.f(x, y, dx, dy, look.width * size, look.depth * size, look.height);
     out.b(look.cell, colour[0], colour[1], colour[2]);
     if (look.shadow) {
@@ -554,16 +674,25 @@ export function thingPatch(city: City, totals: Totals, index: PatchIndex, key: s
       );
       shades.b(SHADOW, 255, 255, 255);
     }
-    if (kind === LAMP) {
-      glows.f(x + dy * 1.5, y - dx * 1.5, 1, 0, 17, 17);
-      glows.b(255, 176, 84, 120);
+    if (look.glow) {
+      const [red, greenish, blue, strength, across, out] = look.glow;
+      glows.f(x + dy * out, y - dx * out, 1, 0, across, across);
+      glows.b(red, greenish, blue, strength);
     }
   };
-  for (const e of index.get(key) ?? []) {
+  const emit = (kind: number, x: number, y: number, dx: number, dy: number, dice: number) =>
+    put(SPRITES[kind] as SpriteLook, perKind[kind] as Packer, x, y, dx, dy, dice);
+  for (const e of index.get(key)?.parts ?? []) {
     for (const b of e.blocks) thingsOnBlock(city, totals, e.island, b, emit);
     for (const l of e.lots) thingsOnLot(city, totals, e.island, l, emit);
     const island = city.islands[e.island];
     if (!island) continue;
+    for (const s of e.spots) {
+      const at = (k: number) => island.spots[s * SPOT_STRIDE + k] as number;
+      const { look, like } = SPOTS[island.spotKind[s] as number] as (typeof SPOTS)[number];
+      // Drawn together with the street things of about its size.
+      put(look, perKind[like] as Packer, at(0), at(1), at(2), at(3), ((s * 37) % 101) / 101);
+    }
     for (const s of e.shops) {
       const at = (k: number) => island.buildings[s * BUILDING_STRIDE + k] as number;
       const out = at(BUILDING.depth) / 2 + 2;

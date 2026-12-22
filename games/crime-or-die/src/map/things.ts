@@ -4,7 +4,7 @@
  */
 import { polyAt } from "./lots";
 import { cos, hash, sin, TAU, unit } from "./num";
-import { area } from "./poly";
+import { area, holds, type Poly } from "./poly";
 import { ZONES } from "./settings";
 import { BUILDING, BUILDING_STRIDE, type City, type Island, ROAD } from "./types";
 
@@ -39,7 +39,13 @@ export const THINGS: ThingKind[] = [
 const WILD = new Set([ZONES.indexOf("parks"), ZONES.indexOf("countryside")]);
 const GARDEN = new Set([ZONES.indexOf("suburbs"), ZONES.indexOf("rich-side")]);
 
-/** Running totals over the whole map: metres of kerb per block, square metres of green per lot. */
+/** How close the trees stand in each kind of park (`PARK`). Farmland and gardens count as 1. */
+const CLOSE = [1, 0.4, 0.5, 5, 1.5];
+
+/**
+ * Running totals over the whole map: metres of kerb per block, and square metres of green per lot,
+ * where a forest counts several times.
+ */
 export interface Totals {
   kerb: Float64Array[];
   wild: Float64Array[];
@@ -73,7 +79,9 @@ export function measure(islands: Island[]): Totals {
       w[l] = all.wild;
       g[l] = all.garden;
       const zone = lots.kind[l] as number;
-      if (WILD.has(zone)) all.wild += area(polyAt(lots, l));
+      if (WILD.has(zone)) {
+        all.wild += area(polyAt(lots, l)) * (CLOSE[island.lotPark[l] as number] as number);
+      }
       else if (GARDEN.has(zone)) all.garden += area(polyAt(lots, l));
     }
     w[lots.kind.length] = all.wild;
@@ -162,7 +170,25 @@ export function thingsOnBlock(city: City, totals: Totals, n: number, block: numb
   });
 }
 
-/** Trees and bushes on one lot. None stands inside the building. */
+/** The paths of a lot, each with the box it lies in, so most can be skipped at a glance. */
+function pathsOf(island: Island, lot: number) {
+  const from = island.lotPaths[lot * 2] as number;
+  const to = island.lotPaths[lot * 2 + 1] as number;
+  const out: { p: Poly; x0: number; x1: number; y0: number; y1: number }[] = [];
+  for (let i = from; i < to; i++) {
+    const p = polyAt(island.paths, i);
+    out.push({
+      p,
+      x0: Math.min(...p.x),
+      x1: Math.max(...p.x),
+      y0: Math.min(...p.y),
+      y1: Math.max(...p.y),
+    });
+  }
+  return out;
+}
+
+/** Trees and bushes on one lot. None stands inside the building or on a path. */
 export function thingsOnLot(city: City, totals: Totals, n: number, lot: number, emit: Emit) {
   const island = city.islands[n] as Island;
   const zone = island.lots.kind[lot] as number;
@@ -176,10 +202,11 @@ export function thingsOnLot(city: City, totals: Totals, n: number, lot: number, 
   const at = (k: number) => island.buildings[b + k] as number;
   const ox = p.x[0] as number;
   const oy = p.y[0] as number;
+  const paths = pathsOf(island, lot);
   THINGS.forEach((thing, kind) => {
     if (thing.where !== where) return;
     each(city, kind, totals.all[where], from, to, (_, i) => {
-      for (let attempt = 0; attempt < 4; attempt++) {
+      for (let attempt = 0; attempt < 8; attempt++) {
         const roll = (k: number) => unit(hash(city.thingSeed, kind, i, 10 + attempt * 3 + k));
         // A random spot in a triangle of the lot; the lot is a fan of triangles from its first point.
         let pick = roll(0) * area(p);
@@ -207,6 +234,21 @@ export function thingsOnLot(city: City, totals: Totals, n: number, lot: number, 
           const deep = Math.abs(dy * at(BUILDING.ux) - dx * at(BUILDING.uy));
           if (across < at(BUILDING.width) / 2 + 2 && deep < at(BUILDING.depth) / 2 + 2) continue;
         }
+        // A tree keeps its crown off the path too, or a forest would hide its own trails.
+        const room = thing.size / 2;
+        const inTheWay = paths.some(
+          (q) =>
+            x > q.x0 - room &&
+            x < q.x1 + room &&
+            y > q.y0 - room &&
+            y < q.y1 + room &&
+            (holds(q.p, x, y) ||
+              holds(q.p, x + room, y) ||
+              holds(q.p, x - room, y) ||
+              holds(q.p, x, y + room) ||
+              holds(q.p, x, y - room)),
+        );
+        if (inTheWay) continue;
         emit(kind, x, y, 1, 0, unit(hash(city.thingSeed, kind, i, 2)));
         return;
       }

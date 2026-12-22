@@ -87,17 +87,37 @@ function num(
 
 /** Starting values per zone, from docs/crime-or-die/map.md section 1. */
 const ZONE_START: Record<ZoneName, number[]> = {
-  // share, floors min, floors max, block depth, block length, lot width, lot depth, cover, setback, alleys, empty
-  downtown: [6, 10, 60, 112, 155, 56, 52, 92, 0, 70, 3],
-  waterfront: [4, 3, 8, 110, 130, 46, 52, 75, 0, 70, 5],
-  "rich-side": [10, 4, 10, 112, 185, 52, 52, 55, 4, 50, 3],
-  "poor-side": [12, 3, 6, 110, 150, 44, 52, 66, 0, 75, 4],
-  suburbs: [0, 1, 2, 112, 230, 40, 52, 26, 9, 30, 4],
-  industry: [14, 1, 3, 250, 320, 120, 118, 55, 8, 0, 10],
-  "leisure-coast": [7, 2, 8, 110, 170, 58, 52, 55, 3, 60, 5],
-  countryside: [7, 1, 2, 330, 420, 150, 150, 6, 24, 0, 45],
-  parks: [8, 0, 0, 380, 420, 0, 0, 0, 0, 0, 0],
+  // share, floors min, floors max, block depth, block length, lot width, lot depth, cover, setback,
+  // alleys between lots, empty, alley behind the lots, hidden courts
+  downtown: [6, 10, 60, 112, 155, 56, 52, 92, 0, 45, 3, 45, 14],
+  waterfront: [4, 3, 8, 110, 130, 46, 52, 75, 0, 45, 5, 40, 10],
+  "rich-side": [10, 4, 10, 112, 185, 52, 52, 55, 4, 25, 3, 15, 4],
+  "poor-side": [12, 3, 6, 110, 150, 44, 52, 66, 0, 55, 4, 50, 16],
+  suburbs: [0, 1, 2, 112, 230, 40, 52, 26, 9, 10, 4, 10, 2],
+  industry: [14, 1, 3, 250, 320, 120, 118, 55, 8, 0, 10, 0, 0],
+  "leisure-coast": [7, 2, 8, 110, 170, 58, 52, 55, 3, 40, 5, 25, 5],
+  countryside: [7, 1, 2, 330, 420, 150, 150, 6, 24, 0, 45, 0, 0],
+  parks: [8, 0, 0, 380, 420, 0, 0, 0, 0, 0, 0, 0, 0],
 };
+
+/** What kinds of park there are, and what is in them. The numbers are compared with each other. */
+const PARK_SETTINGS: Setting[] = (
+  [
+    ["sports-parks", "Sports parks", 35],
+    ["walking-parks", "Walking parks", 35],
+    ["forest-parks", "Forest parks", 30],
+    ["football-fields", "Football fields", 40],
+    ["baseball-fields", "Baseball fields", 30],
+    ["basketball-courts", "Basketball courts", 30],
+  ] as const
+).map(([name, label, value], i) =>
+  num("Parks", name, label, value, [0, 100], [0, 100], 1, {
+    hint:
+      i < 3
+        ? "How many, compared with the other kinds of park"
+        : "How many, compared with the other sports. Downtown gets more courts, the suburbs more fields",
+  }),
+);
 
 function zoneSettings(zone: ZoneName): Setting[] {
   const v = ZONE_START[zone];
@@ -113,7 +133,12 @@ function zoneSettings(zone: ZoneName): Setting[] {
     num(g, `${zone}-block-depth`, "Block depth", at(3), [60, 400], [20, 5000], 1, { unit: "m" }),
     num(g, `${zone}-block-length`, "Block length", at(4), [60, 500], [20, 5000], 1, { unit: "m" }),
   );
-  if (zone === "parks") return out;
+  if (zone === "parks") {
+    return out.concat(
+      PARK_SETTINGS,
+      num(g, "park-path-width", "Path width", 3.5, [1.5, 10], [0.5, 80], 0.5, { unit: "m" }),
+    );
+  }
   return out.concat(
     num(g, `${zone}-floors-min`, "Lowest building", at(1), [1, 40], [1, 1000], 1, {
       unit: "floors",
@@ -127,7 +152,18 @@ function zoneSettings(zone: ZoneName): Setting[] {
       unit: "%",
     }),
     num(g, `${zone}-front-garden`, "Building set back", at(8), [0, 30], [0, 500], 1, { unit: "m" }),
-    num(g, `${zone}-alleys`, "Blocks with an alley", at(9), [0, 100], [0, 100], 1, { unit: "%" }),
+    num(g, `${zone}-alleys`, "Alleys between lots", at(9), [0, 100], [0, 100], 1, {
+      unit: "%",
+      hint: "From street to street, straight through the block",
+    }),
+    num(g, `${zone}-back-alleys`, "Alleys behind the lots", at(11), [0, 100], [0, 100], 1, {
+      unit: "%",
+      hint: "Along the middle of the block, the other way round",
+    }),
+    num(g, `${zone}-courts`, "Hidden courts", at(12), [0, 60], [0, 100], 1, {
+      unit: "%",
+      hint: "Blocks with a small open spot inside, reached by an alley",
+    }),
     num(g, `${zone}-empty-lots`, "Empty lots", at(10), [0, 60], [0, 100], 1, { unit: "%" }),
   );
 }
@@ -180,11 +216,15 @@ export const MAP_SETTINGS: Setting[] = [
       { value: "loop-and-spokes", label: "Loop and spokes" },
       { value: "shore-ring", label: "Shore ring" },
       { value: "cross", label: "Cross" },
+      { value: "main-street", label: "Main street" },
       { value: "none", label: "No plan, streets only" },
     ],
   },
   num("Main roads", "spokes", "Roads out of the centre", 5, [2, 12], [2, 90], 1),
-  num("Main roads", "loop-size", "Loop size", 30, [10, 60], [3, 92], 1, { unit: "%" }),
+  num("Main roads", "loop-size", "Loop size", 30, [10, 60], [3, 92], 1, {
+    unit: "%",
+    hint: "The loop always goes round the whole downtown, so it can be bigger than this",
+  }),
   num(
     "Main roads",
     "big-block-size",
@@ -212,7 +252,7 @@ export const MAP_SETTINGS: Setting[] = [
     unit: "%",
     hint: "100% is a strict grid inside each big block",
   }),
-  num("Streets", "alley-width", "Alley width", 3, [1, 10], [0.5, 60], 0.5, { unit: "m" }),
+  num("Streets", "alley-width", "Alley width", 4, [1, 10], [0.5, 60], 0.5, { unit: "m" }),
   num("Streets", "pocket-parks", "Blocks that are a small park", 3, [0, 30], [0, 100], 1, {
     unit: "%",
   }),
@@ -241,7 +281,7 @@ export const MAP_SETTINGS: Setting[] = [
   many("street-trees", "Street trees", 25_000, 300_000),
   many("parked-cars", "Parked cars", 30_000, 300_000),
   many("people", "People", 25_000, 300_000),
-  many("park-trees", "Trees in parks and countryside", 60_000, 500_000, "Green"),
+  many("park-trees", "Trees in parks and countryside", 70_000, 500_000, "Green"),
   many("park-bushes", "Bushes in parks and countryside", 40_000, 500_000, "Green"),
   many("garden-trees", "Trees in gardens", 25_000, 300_000, "Green"),
   many("garden-bushes", "Bushes in gardens", 30_000, 300_000, "Green"),

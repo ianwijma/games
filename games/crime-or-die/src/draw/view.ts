@@ -32,16 +32,19 @@ import {
   bridgesMesh,
   buildingPatches,
   coastMesh,
+  coastRoadMesh,
   indexPatches,
   lotsMesh,
   type PatchIndex,
+  pathsMesh,
   roadsMesh,
-  THING_PATCH,
   thingPatch,
 } from "./meshes";
 import {
   BUILDING_FRAGMENT,
   BUILDING_VERTEX,
+  FIELD_FRAGMENT,
+  FIELD_VERTEX,
   GLOW_FRAGMENT,
   GLOW_VERTEX,
   GROUND_FRAGMENT,
@@ -100,6 +103,10 @@ const SPRITE_FIELDS: Field[] = [
   { place: 2, size: 3 },
   { place: 3, size: 4, bytes: true },
 ];
+const SPORT_FIELDS: Field[] = [
+  { place: 1, size: 4 },
+  { place: 2, size: 3 },
+];
 const GLOW_FIELDS: Field[] = [
   { place: 1, size: 4 },
   { place: 2, size: 2 },
@@ -147,7 +154,7 @@ export class CityView {
 
   private readonly gl: WebGL2RenderingContext;
   private readonly programs: Record<
-    "ground" | "road" | "building" | "shadow" | "sprite" | "glow",
+    "ground" | "road" | "field" | "building" | "shadow" | "sprite" | "glow",
     Program
   >;
   private readonly box: Shape;
@@ -157,8 +164,10 @@ export class CityView {
   private coasts: Layer[] = [];
   private blocks: Layer[] = [];
   private lots: Layer[] = [];
+  private paths: Layer[] = [];
+  private fields: Layer[] = [];
   private roads: Layer[] = [];
-  private bridges: { decks: Mesh; lines: Mesh } | null = null;
+  private bridges: { decks: Mesh; lines: Mesh; coastRoads: Mesh } | null = null;
   private buildings: Patch[] = [];
   private things = new Map<string, Things>();
   private city: City | null = null;
@@ -180,6 +189,7 @@ export class CityView {
     this.programs = {
       ground: makeProgram(gl, GROUND_VERTEX, GROUND_FRAGMENT),
       road: makeProgram(gl, ROAD_VERTEX, ROAD_FRAGMENT),
+      field: makeProgram(gl, FIELD_VERTEX, FIELD_FRAGMENT),
       building: makeProgram(gl, BUILDING_VERTEX, BUILDING_FRAGMENT),
       shadow: makeProgram(gl, SHADOW_VERTEX, SHADOW_FRAGMENT),
       sprite: makeProgram(gl, SPRITE_VERTEX, SPRITE_FRAGMENT),
@@ -204,19 +214,20 @@ export class CityView {
   /** Forgets the city, for a new one. */
   clear() {
     const { gl } = this;
-    for (const list of [this.coasts, this.blocks, this.lots, this.roads, this.buildings]) {
+    for (const list of [
+      this.coasts,
+      this.blocks,
+      this.lots,
+      this.paths,
+      this.fields,
+      this.roads,
+      this.buildings,
+    ]) {
       for (const l of list) dropMesh(gl, l.mesh);
+      list.length = 0;
     }
-    if (this.bridges) {
-      dropMesh(gl, this.bridges.decks);
-      dropMesh(gl, this.bridges.lines);
-    }
+    if (this.bridges) for (const mesh of Object.values(this.bridges)) dropMesh(gl, mesh);
     this.dropThings();
-    this.coasts = [];
-    this.blocks = [];
-    this.lots = [];
-    this.roads = [];
-    this.buildings = [];
     this.bridges = null;
     this.city = null;
     this.totals = null;
@@ -254,10 +265,11 @@ export class CityView {
           });
         }
         this.bounds = all;
-        const { decks, lines } = bridgesMesh(step.bridges);
+        const { decks, lines } = bridgesMesh(step.bridges, step.widths);
         this.bridges = {
           decks: makeMesh(gl, decks, GROUND_FIELDS),
           lines: makeMesh(gl, lines, ROAD_FIELDS),
+          coastRoads: makeMesh(gl, coastRoadMesh(step.coasts, step.widths), ROAD_FIELDS),
         };
         return;
       }
@@ -272,9 +284,13 @@ export class CityView {
         return;
       }
       case "built": {
-        this.lots.push({
-          mesh: makeMesh(gl, lotsMesh(step.built), GROUND_FIELDS),
-          bounds: boundsOf(step.built.lots.xy, 10),
+        const { built } = step;
+        const bounds = boundsOf(built.lots.xy, 10);
+        this.lots.push({ mesh: makeMesh(gl, lotsMesh(built), GROUND_FIELDS), bounds });
+        this.paths.push({ mesh: makeMesh(gl, pathsMesh(built), GROUND_FIELDS), bounds });
+        this.fields.push({
+          mesh: makeMesh(gl, built.fields.slice(), SPORT_FIELDS, this.square),
+          bounds,
         });
         const now = performance.now();
         for (const [key, data] of buildingPatches(step.built)) {
@@ -419,8 +435,12 @@ export class CityView {
     layer(this.coasts);
     layer(this.blocks);
     layer(this.lots);
+    layer(this.paths);
+    begin(this.programs.field);
+    for (const f of this.fields) if (visible(f.bounds)) copies(f.mesh, this.square.count);
     if (on("show-markings")) {
       begin(this.programs.road);
+      if (this.bridges) triangles(this.bridges.coastRoads);
       layer(this.roads);
     }
     if (this.bridges) {
@@ -515,17 +535,14 @@ export class CityView {
     if (!city || !totals || camera.height > numberOf(this.look, "detail-distance")) return [];
     const out: Things[] = [];
     let made = 0;
-    const from = (v: number) => Math.floor(v / THING_PATCH) - 1;
-    const to = (v: number) => Math.floor(v / THING_PATCH) + 1;
     const wanted: { key: string; far: number }[] = [];
-    for (let px = from(view.x0); px <= to(view.x1); px++) {
-      for (let py = from(view.y0); py <= to(view.y1); py++) {
-        const key = `${px},${py}`;
-        if (!this.index.has(key)) continue;
-        const dx = (px + 0.5) * THING_PATCH - camera.x;
-        const dy = (py + 0.5) * THING_PATCH - camera.y;
-        wanted.push({ key, far: dx * dx + dy * dy });
-      }
+    for (const [key, p] of this.index) {
+      // A bit of room for glows and tree tops that reach past the edge.
+      if (p.x1 < view.x0 - 20 || p.x0 > view.x1 + 20) continue;
+      if (p.y1 < view.y0 - 20 || p.y0 > view.y1 + 20) continue;
+      const dx = (p.x0 + p.x1) / 2 - camera.x;
+      const dy = (p.y0 + p.y1) / 2 - camera.y;
+      wanted.push({ key, far: dx * dx + dy * dy });
     }
     wanted.sort((a, b) => a.far - b.far);
     for (const { key } of wanted) {

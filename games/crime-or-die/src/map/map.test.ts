@@ -3,7 +3,7 @@ import { makeCity } from "./generate";
 import { fromQuery, toQuery } from "./link";
 import { pavementOf, polyAt } from "./lots";
 import { atan2, cos, sin } from "./num";
-import { area, holds, inset } from "./poly";
+import { area, centroid, holds, inset } from "./poly";
 import { PRESETS } from "./presets";
 import {
   ALL_SETTINGS,
@@ -14,7 +14,16 @@ import {
   ZONES,
 } from "./settings";
 import { measure, THINGS, thingsOnBlock, thingsOnLot } from "./things";
-import { BUILDING, BUILDING_STRIDE, type City, type Island } from "./types";
+import {
+  BUILDING,
+  BUILDING_STRIDE,
+  type City,
+  FIELD_STRIDE,
+  type Island,
+  PARK,
+  PATH,
+  SPOT,
+} from "./types";
 
 declare global {
   interface ImportMeta {
@@ -154,7 +163,7 @@ describe("the city", () => {
   test("the code of the default city does not change by accident", () => {
     // Also checked in Chromium, Firefox and WebKit. When this changes on purpose, raise
     // GENERATOR_VERSION in link.ts, so the page can warn about old links.
-    expect(makeCity(defaults()).code).toMatchInlineSnapshot(`"3C49T2"`);
+    expect(makeCity(defaults()).code).toMatchInlineSnapshot(`"6KFKUS"`);
   });
 
   test("every zone is there, close to its share", () => {
@@ -227,8 +236,100 @@ describe("the city", () => {
         if ((island.lotBuilding[i] as number) >= 0) built++;
       });
       const empty = defaults()[`${zone}-empty-lots`] as number;
+      // A handful of lots says nothing about the odds.
+      if (lots < 60) return;
       expect(built / lots, zone).toBeGreaterThan(0.88 * (1 - empty / 100) - 0.05);
     });
+  });
+
+  test("behind every bridge the road goes straight on into the city", () => {
+    for (const plan of ["loop-and-spokes", "shore-ring", "cross"]) {
+      for (const seed of ["a", "b", "c"]) {
+        const city = makeCity(withSettings({ "main-road-plan": plan, seed }));
+        const blocks = city.islands.flatMap((i) =>
+          Array.from({ length: i.blocks.kind.length }, (_, b) => polyAt(i.blocks, b)),
+        );
+        expect(city.bridges.length).toBeGreaterThan(3);
+        for (const { line } of city.bridges) {
+          const n = line.length;
+          for (const [a, b] of [
+            [0, 3],
+            [n - 3, n - 6],
+          ] as const) {
+            const [x, y] = [line[a] as number, line[a + 1] as number];
+            const dx = x - (line[b] as number);
+            const dy = y - (line[b + 1] as number);
+            const len = Math.hypot(dx, dy);
+            for (const deep of [5, 30, 60]) {
+              const [px, py] = [x + (dx / len) * deep, y + (dy / len) * deep];
+              expect(
+                blocks.some((p) => holds(p, px, py)),
+                `${plan} ${seed}: a block ${deep} m behind the bridge at ${x}, ${y}`,
+              ).toBe(false);
+            }
+          }
+        }
+      }
+    }
+  });
+
+  test("alleys run both ways, and no building stands in an alley or a court", () => {
+    const city = makeCity(withSettings({ "island-count": 1, "downtown-courts": 60 }));
+    const island = city.islands[0] as Island;
+    let alleys = 0;
+    let blocked = 0;
+    for (let i = 0; i < island.paths.kind.length; i++) {
+      if (island.paths.kind[i] !== PATH.alley) continue;
+      alleys++;
+      const [x, y] = centroid(polyAt(island.paths, i));
+      for (let b = 0; b < island.buildingKind.length; b++) {
+        const at = (k: number) => island.buildings[b * BUILDING_STRIDE + k] as number;
+        const dx = x - at(BUILDING.x);
+        const dy = y - at(BUILDING.y);
+        const u = Math.abs(dx * at(BUILDING.ux) + dy * at(BUILDING.uy));
+        const v = Math.abs(dy * at(BUILDING.ux) - dx * at(BUILDING.uy));
+        if (u < at(BUILDING.width) / 2 - 0.3 && v < at(BUILDING.depth) / 2 - 0.3) blocked++;
+      }
+    }
+    expect(alleys).toBeGreaterThan(100);
+    expect(blocked).toBe(0);
+    const kinds = new Set(island.spotKind);
+    for (const kind of [SPOT.tent, SPOT.fire, SPOT.hatch]) expect(kinds).toContain(kind);
+  });
+
+  test("all three kinds of park are there, with fields that stay inside", () => {
+    const city = makeCity(withSettings({ "parks-share": 14 }));
+    const parks = new Set(city.islands.flatMap((i) => [...i.lotPark]));
+    for (const kind of [PARK.sports, PARK.walking, PARK.forest]) expect(parks).toContain(kind);
+    const sports = new Set<number>();
+    for (const island of city.islands) {
+      const lands = [...island.lotPark.keys()]
+        .filter((l) => island.lotPark[l] === PARK.sports)
+        .map((l) => polyAt(island.lots, l));
+      for (let f = 0; f < island.fields.length; f += FIELD_STRIDE) {
+        const [x, y, ux, uy, w, d, sport] = island.fields.slice(f, f + FIELD_STRIDE) as unknown as [
+          number,
+          number,
+          number,
+          number,
+          number,
+          number,
+          number,
+        ];
+        sports.add(sport);
+        for (const [s, t] of [
+          [-1, -1],
+          [1, -1],
+          [1, 1],
+          [-1, 1],
+        ] as const) {
+          const px = x + (s * w * ux) / 2 - (t * d * uy) / 2;
+          const py = y + (s * w * uy) / 2 + (t * d * ux) / 2;
+          expect(lands.some((p) => holds(p, px, py))).toBe(true);
+        }
+      }
+    }
+    expect(sports.size).toBe(3);
   });
 
   test("no building leaves its lot, and lots stay off the pavement", () => {

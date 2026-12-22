@@ -1,9 +1,11 @@
 /** Step 6: blocks become lots, and every lot gets one building that lies fully inside it. */
-import type { Plan } from "./islands";
-import { cityRadiusAt } from "./islands";
+import { band, Extras } from "./extras";
+import { cityRadiusAt, type Plan } from "./islands";
 import { atan2, clamp, Rng } from "./num";
+import { layPark, parkRules } from "./parks";
 import {
   area,
+  centroid,
   clip,
   extent,
   holds,
@@ -15,7 +17,7 @@ import {
   tightBox,
 } from "./poly";
 import { numberOf, PARKS, type Settings, ZONES } from "./settings";
-import { type Built, ROAD } from "./types";
+import { type Built, PARK, PATH, ROAD, SPOT } from "./types";
 
 /** One polygon out of a set. */
 export function polyAt(set: PolySet, i: number): Poly {
@@ -38,6 +40,8 @@ interface ZoneRules {
   cover: number;
   garden: number;
   alleys: number;
+  back: number;
+  courts: number;
   empty: number;
   floorHeight: number;
 }
@@ -52,6 +56,8 @@ function rulesFor(settings: Settings, zone: number): ZoneRules {
     cover: at("building-cover") / 100,
     garden: at("front-garden"),
     alleys: at("alleys"),
+    back: at("back-alleys"),
+    courts: at("courts"),
     empty: at("empty-lots"),
     floorHeight: ZONES[zone] === "industry" ? 8 : 3.5,
   };
@@ -139,8 +145,28 @@ export function buildLots(
   const lotBuilding: number[] = [];
   const buildings: number[] = [];
   const kinds: number[] = [];
+  const lotPark: number[] = [];
+  const lotPaths: number[] = [];
+  const extras = new Extras();
+  const parks = parkRules(settings);
+  // Parks roll their own dice, so another kind of park changes no building.
+  const green = new Rng(seed, 41, plan.index);
 
-  const build = (lot: Poly, zone: number, r: ZoneRules, ux: number, uy: number): boolean => {
+  const addLot = (lot: Poly, zone: number, building: number, park: number, firstPath: number) => {
+    lots.push(lot, zone);
+    lotBuilding.push(building);
+    lotPark.push(park);
+    lotPaths.push(firstPath, extras.pathCount);
+  };
+
+  const build = (
+    lot: Poly,
+    zone: number,
+    r: ZoneRules,
+    ux: number,
+    uy: number,
+    corner: number,
+  ): boolean => {
     const size = area(lot);
     const spot = roomIn(lot, ux, uy, r.garden, size);
     if (!spot) return false;
@@ -170,7 +196,7 @@ export function buildLots(
       1,
       Math.round(r.floorsMin + (top - r.floorsMin) * centre * dice * (0.4 + 0.6 * dice)),
     );
-    buildings.push(x, y, ux, uy, width, deep, floors * r.floorHeight, rng.next());
+    buildings.push(x, y, ux, uy, width, deep, floors * r.floorHeight, rng.next(), corner);
     kinds.push(zone);
     return true;
   };
@@ -182,8 +208,13 @@ export function buildLots(
     if (land.x.length < 3) continue;
     const r = rules[zone];
     if (!r) {
-      lots.push(land, PARKS);
-      lotBuilding.push(-1);
+      const [cx, cy] = centroid(land);
+      const dx = cx - plan.x;
+      const dy = cy - plan.y;
+      const far = Math.sqrt(dx * dx + dy * dy) / cityRadiusAt(plan, atan2(dy, dx), beach);
+      const from = extras.pathCount;
+      const park = layPark(extras, land, far < middle * 1.7, parks, green);
+      addLot(land, PARKS, -1, park, from);
       continue;
     }
     const box = tightBox(land);
@@ -191,42 +222,92 @@ export function buildLots(
     const long = box.u1 - box.u0;
     const rows = clamp(Math.round(deep / r.lotDepth), 1, 60);
     const columns = clamp(Math.round(long / r.lotWidth), 1, 400);
-    // An alley runs straight through both rows, between the same lots.
-    const alleyAt = columns > 1 && rng.next() * 100 < r.alleys ? 1 + rng.int(columns - 1) : -1;
-    const jitter: number[] = [];
+    /** Where the lots of every row meet: the same places in each row, so alleys run straight on. */
+    const bounds: number[] = [];
+    const open: boolean[] = [];
     for (let k = 0; k <= columns; k++) {
-      jitter.push(k === 0 || k === columns ? 0 : rng.range(-0.22, 0.22));
+      const inside = k > 0 && k < columns;
+      bounds.push(box.u0 + (long * (k + (inside ? rng.range(-0.22, 0.22) : 0))) / columns);
+      open.push(inside && rng.next() * 100 < r.alleys);
     }
+    let back = rows > 1 && rng.next() * 100 < r.back;
+    // A hidden court lies where an alley between the lots meets the alley behind them.
+    const court = rows === 2 && columns > 1 && rng.next() * 100 < r.courts;
+    const courtAt = court ? 1 + rng.int(columns - 1) : -1;
+    const courtHalf = Math.min(rng.range(8, 13), deep * 0.2, (long / columns) * 0.4);
+    if (court) {
+      open[courtAt] = true;
+      back = true;
+    }
+    const middleLine = box.v0 + deep / 2;
+    for (let k = 1; k < columns; k++) {
+      if (!open[k]) continue;
+      const u = bounds[k] as number;
+      extras.path(band(land, box.ux, box.uy, u - alley / 2, u + alley / 2), PATH.alley);
+      if (k !== courtAt) {
+        extras.spot(
+          SPOT.lamp,
+          u * box.ux - middleLine * box.uy,
+          u * box.uy + middleLine * box.ux,
+          -box.uy,
+          box.ux,
+        );
+      }
+    }
+    for (let row = 1; back && row < rows; row++) {
+      const v = box.v0 + (deep * row) / rows;
+      extras.path(band(land, -box.uy, box.ux, v - alley / 2, v + alley / 2), PATH.alley);
+    }
+    if (court) {
+      const u = bounds[courtAt] as number;
+      const x = u * box.ux - middleLine * box.uy;
+      const y = u * box.uy + middleLine * box.ux;
+      const wide = band(land, box.ux, box.uy, u - courtHalf, u + courtHalf);
+      const square = band(wide, -box.uy, box.ux, middleLine - courtHalf, middleLine + courtHalf);
+      extras.path(square, PATH.alley);
+      const poor = zone === 0 || zone === 1 || zone === 3;
+      extras.court(x, y, box.ux, box.uy, courtHalf, poor, rng);
+    }
+    const behind = back ? alley / 2 : 0;
     for (let row = 0; row < rows; row++) {
       const v0 = box.v0 + (deep * row) / rows;
       const v1 = box.v0 + (deep * (row + 1)) / rows;
       let strip = land;
-      if (row > 0) strip = clip(strip, -box.uy, box.ux, v0, ROAD.none);
-      if (row < rows - 1) strip = clip(strip, box.uy, -box.ux, -v1, ROAD.none);
+      if (row > 0) strip = clip(strip, -box.uy, box.ux, v0 + behind, ROAD.none);
+      if (row < rows - 1) strip = clip(strip, box.uy, -box.ux, -(v1 - behind), ROAD.none);
       if (strip.x.length < 3) continue;
       const flip = row >= rows / 2;
       for (let k = 0; k < columns; k++) {
-        const u0 = box.u0 + (long * (k + (jitter[k] as number))) / columns;
-        const u1 = box.u0 + (long * (k + 1 + (jitter[k + 1] as number))) / columns;
+        const u0 = (bounds[k] as number) + (open[k] ? alley / 2 : 0);
+        const u1 = (bounds[k + 1] as number) - (open[k + 1] ? alley / 2 : 0);
         let lot = strip;
-        if (k > 0) {
-          const gap = k === alleyAt ? alley / 2 : 0;
-          lot = clip(lot, box.ux, box.uy, u0 + gap, ROAD.none);
-        }
-        if (k < columns - 1) {
-          const gap = k + 1 === alleyAt ? alley / 2 : 0;
-          lot = clip(lot, -box.ux, -box.uy, -(u1 - gap), ROAD.none);
-        }
+        if (k > 0) lot = clip(lot, box.ux, box.uy, u0, ROAD.none);
+        if (k < columns - 1) lot = clip(lot, -box.ux, -box.uy, -u1, ROAD.none);
         if (lot.x.length < 3) continue;
         const size = area(lot);
         if (size < 40) continue;
-        lots.push(lot, zone);
+        // Next to a court the building takes the bigger part that is left: beside it or in front.
+        let site = lot;
+        if (k === courtAt || k + 1 === courtAt) {
+          const side =
+            k === courtAt
+              ? clip(lot, box.ux, box.uy, (bounds[k] as number) + courtHalf, ROAD.none)
+              : clip(lot, -box.ux, -box.uy, -((bounds[k + 1] as number) - courtHalf), ROAD.none);
+          const front =
+            row === 0
+              ? clip(lot, box.uy, -box.ux, -(middleLine - courtHalf), ROAD.none)
+              : clip(lot, -box.uy, box.ux, middleLine + courtHalf, ROAD.none);
+          site = area(side) > area(front) ? side : front;
+        }
         const small = size < 0.3 * r.lotWidth * r.lotDepth;
         const made =
           !small &&
+          site.x.length > 2 &&
           rng.next() * 100 >= r.empty &&
-          build(lot, zone, r, flip ? -box.ux : box.ux, flip ? -box.uy : box.uy);
-        lotBuilding.push(made ? kinds.length - 1 : -1);
+          (flip
+            ? build(site, zone, r, -box.ux, -box.uy, (k === columns - 1 ? 1 : 0) + (k === 0 ? 2 : 0))
+            : build(site, zone, r, box.ux, box.uy, (k === 0 ? 1 : 0) + (k === columns - 1 ? 2 : 0)));
+        addLot(lot, zone, made ? kinds.length - 1 : -1, PARK.none, extras.pathCount);
       }
     }
   }
@@ -236,5 +317,11 @@ export function buildLots(
     lotBuilding: Int32Array.from(lotBuilding),
     buildings: Float32Array.from(buildings),
     buildingKind: Uint8Array.from(kinds),
+    lotPark: Uint8Array.from(lotPark),
+    paths: extras.paths.pack(),
+    lotPaths: Uint32Array.from(lotPaths),
+    fields: Float32Array.from(extras.fields),
+    spots: Float32Array.from(extras.spots),
+    spotKind: Uint8Array.from(extras.spotKind),
   };
 }

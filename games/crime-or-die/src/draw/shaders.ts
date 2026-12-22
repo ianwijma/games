@@ -72,10 +72,19 @@ void main() {
     n = (hash(wave, 4) > 0.93 ? 0.35 : 0.0) * seen(2.0) + (hash(ivec2(floor(vPos / 60.0)), 5) - 0.5) * 0.10;
   } else if (s == ${S.park} || s == ${S.field} || s == ${S.lawn} || s == ${S.grass}) {
     // Tufts up close, and darker clumps so a park reads as trees from far away.
-    n = n * 1.8 + (hash(ivec2(floor(vPos / 26.0)), 6) - 0.5) * (s == ${S.lawn} ? 0.10 : 0.34);
+    n = n * 1.8 + (hash(ivec2(floor(vPos / 26.0)), 6) - 0.5) * (s == ${S.lawn} || s == ${S.grass} ? 0.10 : 0.34);
     if (s == ${S.field}) n += (mod(floor((vPos.x + vPos.y * 0.3) / 3.0), 2.0) - 0.5) * 0.14 * seen(3.0);
-  } else if (s == ${S.pavement} || s == ${S.plaza} || s == ${S.quay}) {
-    float tile = s == ${S.pavement} ? 1.5 : 3.0;
+  } else if (s == ${S.wood}) {
+    // Leaves and moss under the trees.
+    n = n * 2.6 + (hash(ivec2(floor(vPos / 9.0)), 6) - 0.5) * 0.4;
+  } else if (s == ${S.meadow} || s == ${S.dirt}) {
+    n *= 1.7;
+  } else if (s == ${S.flowers}) {
+    float bloom = hash(ivec2(floor(vPos / 0.75)), 8);
+    vec3 petal = bloom > 0.86 ? vec3(0.80, 0.30, 0.42) : bloom > 0.72 ? vec3(0.86, 0.66, 0.30) : bloom > 0.6 ? vec3(0.62, 0.48, 0.80) : c;
+    c = mix(mix(c, vec3(0.5, 0.36, 0.34), 0.5), petal, seen(0.75));
+  } else if (s == ${S.pavement} || s == ${S.plaza} || s == ${S.quay} || s == ${S.path} || s == ${S.alley}) {
+    float tile = s == ${S.alley} ? 1.0 : s == ${S.pavement} || s == ${S.path} ? 1.5 : 3.0;
     vec2 g = fract(vPos / tile);
     if (g.x < 0.25 / tile || g.y < 0.25 / tile) n -= 0.16 * seen(0.25);
   } else if (s == ${S.asphalt} || s == ${S.yard}) {
@@ -84,6 +93,84 @@ void main() {
   c *= 1.0 + n;
   if (vInfo.y < 200) c = mix(c, zone(vInfo.y), uZones);
   colour = vec4(c * uTint, vAlpha);
+}`;
+
+/** A sports field, lying flat, with its own lines. */
+export const FIELD_VERTEX = `${COMMON}
+layout(location=0) in vec2 aCorner;
+layout(location=1) in vec4 iPos;     // x, y, direction
+layout(location=2) in vec3 iSize;    // width, depth, sport
+out vec2 vAt;                        // metres from the middle
+flat out vec3 vSize;
+void main() {
+  vec2 l = aCorner * iSize.xy;
+  vAt = l;
+  vSize = iSize;
+  gl_Position = place(iPos.xy + vec2(l.x * iPos.z - l.y * iPos.w, l.x * iPos.w + l.y * iPos.z), 0.0);
+}`;
+
+export const FIELD_FRAGMENT = `${LIGHT}
+in vec2 vAt;
+flat in vec3 vSize;
+out vec4 colour;
+float ink = 0.0;
+// A line where d is 0. It never gets thinner than a pixel, but fades from far away.
+void draw(float d) { if (abs(d) < max(0.14, uMpp * 0.5)) ink = max(ink, seen(0.35)); }
+// The edge of a box with its middle at m and half sizes h.
+void box(vec2 m, vec2 h) {
+  vec2 q = abs(vAt - m);
+  if (q.x < h.x + 0.2 && q.y < h.y + 0.2) { draw(q.x - h.x); draw(q.y - h.y); }
+}
+void main() {
+  vec2 h = vSize.xy * 0.5;
+  float n = (hash(ivec2(floor(vAt * 4.0)), 21) - 0.5) * 0.12 * seen(0.25);
+  vec3 c;
+  vec2 p = vec2(abs(vAt.x), vAt.y);
+  if (vSize.z < 0.5) {
+    // Football: mowing stripes, halves, circle and penalty boxes.
+    float s = vSize.x / 104.0;
+    c = vec3(0.22, 0.40, 0.22) * (mod(floor((vAt.x + h.x) / (vSize.x / 14.0)), 2.0) < 1.0 ? 1.1 : 0.92);
+    box(vec2(0.0), h - 0.2);
+    draw(vAt.x);
+    draw(length(vAt) - 9.15 * s);
+    if (length(vAt) < 0.4) ink = seen(0.5);
+    float side = sign(vAt.x);
+    box(vec2(side * (h.x - 8.35 * s), 0.0), vec2(8.25 * s, 20.0 * s));
+    box(vec2(side * (h.x - 2.85 * s), 0.0), vec2(2.75 * s, 9.2 * s));
+    if (p.x > h.x - 0.5 && abs(vAt.y) < 3.7) ink = 1.0;
+  } else if (vSize.z < 1.5) {
+    // Baseball: home plate in a corner, a sandy infield and the bases.
+    float s = vSize.x / 98.0;
+    vec2 q = (vAt + h) / s - 7.0;
+    float r = length(q);
+    c = vec3(0.21, 0.38, 0.21) * (mod(floor(r / 7.0), 2.0) < 1.0 ? 1.08 : 0.94);
+    vec3 sand = vec3(0.52, 0.36, 0.24);
+    if (min(q.x, q.y) < -3.0 || r > 88.0) c = vec3(0.24, 0.36, 0.20);
+    else {
+      if (r > 83.0) c = sand;
+      if (length(q - 13.0) < 29.0 && !(q.x > 3.0 && q.y > 3.0 && q.x < 24.4 && q.y < 24.4)) c = sand;
+      if (length(q - 13.0) < 2.7) c = sand;
+      if (r < 84.0 && (q.x > 0.0 || q.y > 0.0)) { draw(q.x * s); draw(q.y * s); }
+    }
+    for (int i = 0; i < 4; i++) {
+      vec2 b = vec2(i == 1 || i == 2 ? 27.4 : 0.0, i > 1 ? 27.4 : 0.0);
+      if (max(abs(q.x - b.x), abs(q.y - b.y)) < 0.7) ink = 1.0;
+    }
+  } else {
+    // Basketball: a coloured court with keys and three-point lines.
+    c = vec3(0.50, 0.27, 0.24);
+    float side = sign(vAt.x);
+    vec2 hoop = vec2(side * (h.x - 1.6), 0.0);
+    if (p.x > h.x - 5.8 && abs(vAt.y) < 2.45) c = vec3(0.24, 0.27, 0.46);
+    box(vec2(0.0), h - 0.15);
+    draw(vAt.x);
+    draw(length(vAt) - 1.8);
+    draw(length(vAt - hoop) - 6.7);
+    box(vec2(side * (h.x - 2.9), 0.0), vec2(2.9, 2.45));
+    if (length(vAt - hoop) < 0.55) { c = vec3(0.95, 0.50, 0.20); ink = 0.0; }
+  }
+  c = mix(c * (1.0 + n), vec3(0.82, 0.80, 0.84), ink * 0.85);
+  colour = vec4(c * uTint, 1.0);
 }`;
 
 /** Half a road: from the kerb of one block to the middle line. The block opposite draws the rest. */
@@ -216,7 +303,10 @@ void main() {
     vec2 p = floor(vAt.xy * 4.0) / 4.0;
     c *= 0.94 + 0.12 * mix(0.5, hash(ivec2(p * 4.0), id), seen(0.25));
     float up = vAt.y;
-    bool shop = vMore.w > 0.5 && up < 5.0;
+    // Shop windows only on a street: the front, and the side of a building on a corner.
+    int streets = int(vMore.w + 0.5) - 1;
+    bool onStreet = vFace.y < -0.5 || (vFace.x < -0.5 && (streets & 1) == 1) || (vFace.x > 0.5 && (streets & 2) == 2);
+    bool shop = streets >= 0 && onStreet && up < 5.0;
     if (skin == 0 && shop) {
       // A bright shop front with a coloured awning, and a door in the middle of the front.
       float unit = floor(vAt.x / 9.0);
@@ -325,7 +415,7 @@ void main() {
   if (vCell == 8) { colour = vec4(0.03, 0.02, 0.08, 0.42); return; }
   vec3 c = t.rgb * mix(vec3(1.0), vTint, vCell < 2 || t.r + t.g + t.b > 2.4 ? 1.0 : 0.0);
   // A lamp head gives light, it does not catch it.
-  bool lamp = vCell == 2 && t.r > 0.7;
+  bool lamp = (vCell == 2 || vCell == 10) && t.r > 0.7;
   colour = vec4(lamp ? mix(c * 0.8, c * 1.1, uDark) : c * uTint * 0.8, 1.0);
 }`;
 

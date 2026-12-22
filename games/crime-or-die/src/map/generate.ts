@@ -29,6 +29,7 @@ function codeOf(islands: Island[]): string {
   for (const i of islands) {
     for (const a of [i.shore, i.city, i.blocks.xy, i.blocks.tag, i.blocks.kind, i.lots.xy]) eat(a);
     for (const a of [i.lots.kind, i.lotBuilding, i.buildings, i.buildingKind]) eat(a);
+    for (const a of [i.lotPark, i.paths.xy, i.paths.kind, i.fields, i.spots, i.spotKind]) eat(a);
   }
   h = hash(h, islands.length, 5, 5);
   let code = "";

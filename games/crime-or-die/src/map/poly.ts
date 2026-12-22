@@ -264,7 +264,25 @@ export function inset(p: Poly, by: (tag: number) => number): Poly {
   if (out.x.length < 3 || area(out) <= 0) return emptyPoly();
   // A long thin tip can fold over itself. Then cut the edges off one by one: that takes a little too
   // much of a dented shape, but never leaves it.
-  return out.x.every((x, i) => holds(p, x, out.y[i] as number)) ? out : trimmed(p, by);
+  return out.x.every((x, i) => touches(p, x, out.y[i] as number)) ? out : trimmed(p, by);
+}
+
+/** True inside the shape and up to half a metre outside it. */
+function touches(p: Poly, x: number, y: number): boolean {
+  if (holds(p, x, y)) return true;
+  const n = p.x.length;
+  for (let i = 0, j = n - 1; i < n; j = i++) {
+    const ax = p.x[j] as number;
+    const ay = p.y[j] as number;
+    const ex = (p.x[i] as number) - ax;
+    const ey = (p.y[i] as number) - ay;
+    const len = ex * ex + ey * ey;
+    const t = len === 0 ? 0 : Math.min(1, Math.max(0, ((x - ax) * ex + (y - ay) * ey) / len));
+    const dx = ax + ex * t - x;
+    const dy = ay + ey * t - y;
+    if (dx * dx + dy * dy < 0.25) return true;
+  }
+  return false;
 }
 
 function trimmed(p: Poly, by: (tag: number) => number): Poly {

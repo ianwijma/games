@@ -282,7 +282,8 @@ export function layIslands(settings: Settings, seed: number, warp: Warp, widths:
       const c = cos(angle);
       const s = sin(angle);
       const r = radiusAt(plan, angle);
-      const inner = cityRadiusAt(plan, angle, beach);
+      // The blocks end in the middle of the coast road; the other half of that road is outside them.
+      const inner = Math.min(r, cityRadiusAt(plan, angle, beach) + (widths[ROAD.avenue] as number) / 2);
       const [x, y] = warp(plan.x + c * r, plan.y + s * r);
       const [cx, cy] = warp(plan.x + c * inner, plan.y + s * inner);
       shore[i * 2] = x;
@@ -299,13 +300,42 @@ export function layIslands(settings: Settings, seed: number, warp: Warp, widths:
     return { index: plan.index, name: plan.name, x: plan.x, y: plan.y, shore, shoreKind, city };
   });
 
-  const width = numberOf(settings, "bridge-width");
-  const bridges = crossings.map(({ a, b, from, to, road }): Bridge => {
-    const ra = cityRadiusAt(a, from.angle, beach);
-    const rb = cityRadiusAt(b, to.angle, beach);
-    const [x0, y0] = warp(a.x + cos(from.angle) * ra, a.y + sin(from.angle) * ra);
-    const [x1, y1] = warp(b.x + cos(to.angle) * rb, b.y + sin(to.angle) * rb);
-    return { x0, y0, x1, y1, width: Math.min(width, widths[road] ?? width) || width, road };
-  });
+  const half = numberOf(settings, "bridge-width") / 2;
+  const bridges = crossings.map((c) => bridge(c, beach, half, warp, widths));
   return { plans, coasts, bridges };
+}
+
+/** A smooth line that leaves both islands straight on from the road that ends at the coast there. */
+function bridge(c: Crossing, beach: number, half: number, warp: Warp, widths: Widths): Bridge {
+  const end = (plan: Plan, angle: number) => {
+    const at = (r: number) => warp(plan.x + cos(angle) * r, plan.y + sin(angle) * r);
+    const road = cityRadiusAt(plan, angle, beach);
+    const [x, y] = at(road);
+    const [sx, sy] = at(Math.max(road, radiusAt(plan, angle)));
+    const [ix, iy] = at(road - 40);
+    const len = Math.sqrt((x - ix) * (x - ix) + (y - iy) * (y - iy));
+    return { x, y, sx, sy, dx: (x - ix) / len, dy: (y - iy) / len };
+  };
+  const a = end(c.a, c.from.angle);
+  const b = end(c.b, c.to.angle);
+  const span = Math.sqrt((b.sx - a.sx) * (b.sx - a.sx) + (b.sy - a.sy) * (b.sy - a.sy));
+  const pull = span * 0.8;
+  const roadHalf = (widths[c.road] as number) / 2;
+  const line = [a.x, a.y, roadHalf];
+  const steps = clamp(Math.round(span / 40), 6, 400);
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const u = t * t * (3 - 2 * t);
+    const from = t * (1 - t) * (1 - t) * pull;
+    const to = t * t * (1 - t) * pull;
+    // As wide as the road at both ends, and its own width over the water.
+    const over = clamp((Math.min(t, 1 - t) * span) / 120, 0, 1);
+    line.push(
+      a.sx + (b.sx - a.sx) * u + a.dx * from + b.dx * to,
+      a.sy + (b.sy - a.sy) * u + a.dy * from + b.dy * to,
+      roadHalf + (half - roadHalf) * over,
+    );
+  }
+  line.push(b.x, b.y, roadHalf);
+  return { line: Float32Array.from(line), road: c.road };
 }
