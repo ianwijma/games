@@ -21,7 +21,14 @@ import type {
 } from "@games/protocol";
 import { LIMITS, normalizeCode, PROTOCOL_VERSION } from "@games/protocol";
 import { type Clock, systemClock } from "@games/relay-core";
-import { holdPack, startPackFrame, startUnpackMessage, supportsPacking, wireBytes } from "./pack";
+import {
+  escapeFrame,
+  holdPack,
+  startPackFrame,
+  startUnpackMessage,
+  supportsPacking,
+  wireBytes,
+} from "./pack";
 import { memoryStorage, type TokenStorage } from "./storage";
 import type { Transport, TransportLink } from "./transport";
 
@@ -897,9 +904,9 @@ export class RoomClient {
     for (const entry of waiting) {
       entry.release();
       const save = entry.frame.t === "commit" && entry.frame.out.length === 0;
-      if (!save && link) this.deliverRaw(link, entry.frame, entry.opts);
+      if (!save && link) this.deliverRaw(link, escapeFrame(entry.frame), entry.opts);
     }
-    if (link) this.deliver(link, message, opts);
+    if (link) this.deliver(link, escapeFrame(message), opts);
   }
 
   /** Sends an unpacked frame unless it is over `maxBytes` (or the relay's message limit). */

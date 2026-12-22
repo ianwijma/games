@@ -2,6 +2,7 @@ import type { ClientMessage, Json } from "@games/protocol";
 import { PACK_ESCAPE, PACK_MIN_CHARS, PACK_PREFIX } from "@games/protocol";
 import { describe, expect, it } from "vitest";
 import {
+  escapeFrame,
   isPacked,
   pack,
   packBusy,
@@ -201,6 +202,29 @@ describe("packFrame", () => {
   it("leaves other frames alone", async () => {
     const frame: ClientMessage = { t: "ping", n: 1 };
     expect(await packFrame(frame, true)).toBe(frame);
+  });
+});
+
+describe("escapeFrame", () => {
+  const commit = (state: Json, d: Json): ClientMessage => ({
+    t: "commit",
+    epoch: 1,
+    seq: 3,
+    state,
+    out: [{ to: "all", d }],
+  });
+
+  it("never deflates, but escapes every ~z value so the reader gets it back unchanged", async () => {
+    const big = compressible(8000);
+    const raw = escapeFrame(commit("~z1:state", "~zview")) as ClientMessage & { t: "commit" };
+    expect(raw.state).toBe(`${PACK_ESCAPE}~z1:state`);
+    expect(raw.out[0]?.d).toBe(`${PACK_ESCAPE}~zview`);
+    expect(await unpack(raw.state)).toBe("~z1:state");
+    expect(await unpack(raw.out[0]?.d as Json)).toBe("~zview");
+    const send = escapeFrame({ t: "send", to: "host", d: "~z0:x" }) as { d: Json };
+    expect(send.d).toBe(`${PACK_ESCAPE}~z0:x`);
+    const plain = commit(big, big);
+    expect(escapeFrame(plain)).toBe(plain);
   });
 });
 

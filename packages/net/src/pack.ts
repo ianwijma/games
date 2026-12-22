@@ -218,6 +218,36 @@ export function startPack(value: Json): Json | Promise<Json> {
   return packJson(value, json);
 }
 
+/** A value sent raw (never deflated) still needs the escape: a `~z` string would read as packed. */
+function escapeOnly(value: Json): Json {
+  return typeof value === "string" && value.startsWith("~z") ? PACK_ESCAPE + value : value;
+}
+
+/**
+ * A client frame as it goes on the wire raw (the `now` path): nothing is deflated, but every value
+ * `startPackFrame` would pack gets the escape, so the reader's `unpack` returns it unchanged.
+ */
+export function escapeFrame(frame: ClientMessage): ClientMessage {
+  if (frame.t === "send") {
+    const d = escapeOnly(frame.d);
+    return d === frame.d ? frame : { ...frame, d };
+  }
+  if (frame.t === "commit") {
+    const state = escapeOnly(frame.state);
+    const ds = frame.out.map((o) => escapeOnly(o.d));
+    const same =
+      state === frame.state &&
+      sameItems(
+        ds,
+        frame.out.map((o) => o.d),
+      );
+    return same
+      ? frame
+      : { ...frame, state, out: frame.out.map((o, i) => ({ ...o, d: ds[i] as Json })) };
+  }
+  return frame;
+}
+
 /** Packs a value that is at least `PACK_MIN_CHARS` of JSON, if that makes it smaller. Never throws. */
 export function pack(value: Json): Promise<Json> {
   return Promise.resolve(startPack(value));
