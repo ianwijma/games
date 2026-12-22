@@ -548,8 +548,11 @@ export type Action =
   | { type: "machinePut"; x: number; y: number; from: number; item: ItemId; slot: number }
   | { type: "machineTake"; x: number; y: number; slot: number }
   | { type: "machineRecipe"; x: number; y: number; recipe: string }
-  /** Opens the slot stream of the machine covering a tile (replaces an open inventory); `closeInv` closes it. */
-  | { type: "openMachine"; x: number; y: number };
+  /**
+   * Opens the slot stream of the machine covering a tile (replaces an open inventory); `closeInv`
+   * closes it. `id` is the building the page means: another building there is refused.
+   */
+  | { type: "openMachine"; x: number; y: number; id: number };
 
 /** What a Continue lobby reads of the saved world (`savedLobby`; the shell hands it to `Settings`). */
 export interface SavedLobby {

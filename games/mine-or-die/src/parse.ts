@@ -211,6 +211,7 @@ export function parseAction(raw: unknown): Action {
         type: "openMachine",
         x: whole(raw.x, WORLD.maxSide, M.notATile),
         y: whole(raw.y, WORLD.maxSide, M.notATile),
+        id: whole(raw.id, Number.MAX_SAFE_INTEGER, M.notAMachine),
       };
     default:
       throw new GameError(M.unknownAction);

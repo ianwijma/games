@@ -260,6 +260,19 @@ describe("a refused openMachine closes the panel (finding 2)", () => {
     expect(wantedMachine(b.cache())).toBeNull();
   }, 60_000);
 
+  it("a machine replaced on the same tile before the page heard: the host refuses and the panel closes", async () => {
+    const b = await boot();
+    removeBuilding(b.r, b.first.at);
+    const next = b.smelter(0);
+    expect(next.id).not.toBe(b.first.id);
+    b.tap(b.first.at);
+    expect(panel()).not.toBeNull();
+    await b.pass(300);
+    expect($(".mod-note").textContent).toBe(M.machineReplaced);
+    expect(panel()).toBeNull();
+    expect(wantedMachine(b.cache())).toBeNull();
+  }, 60_000);
+
   it("a reset that finds the machine gone does not leave the old slots standing", async () => {
     const b = await boot();
     b.tap(b.first.at);

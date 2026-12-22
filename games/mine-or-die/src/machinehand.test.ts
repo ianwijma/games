@@ -443,7 +443,12 @@ describe("parseAction of the machine actions", () => {
       y: 6,
       recipe: "gear",
     });
-    expect(ok({ type: "openMachine", x: 5, y: 6 })).toEqual({ type: "openMachine", x: 5, y: 6 });
+    expect(ok({ type: "openMachine", x: 5, y: 6, id: 7 })).toEqual({
+      type: "openMachine",
+      x: 5,
+      y: 6,
+      id: 7,
+    });
   });
 
   it("refuses every malformed field", () => {
@@ -458,8 +463,11 @@ describe("parseAction of the machine actions", () => {
       { type: "machineTake", x: -1, y: 6, slot: 0 },
       { type: "machineRecipe", x: 5, y: 6 },
       { type: "machineRecipe", x: 5, y: 6, recipe: 7 },
-      { type: "openMachine", x: "5", y: 6 },
-      { type: "openMachine", y: 6 },
+      { type: "openMachine", x: "5", y: 6, id: 7 },
+      { type: "openMachine", y: 6, id: 7 },
+      { type: "openMachine", x: 5, y: 6 }, // no building id
+      { type: "openMachine", x: 5, y: 6, id: -1 },
+      { type: "openMachine", x: 5, y: 6, id: 1.5 },
     ];
     for (const a of bad) expect(() => parseAction(a)).toThrow(GameError);
   });

@@ -114,7 +114,7 @@ Every action checks day phase and reach first: the nearest tile of the machine i
 | `machinePut {x, y, from, item, slot}`        | Moves `min(stack, room)` from inventory slot `from`. `item` must be what is there. Moving nothing is a refusal.                         |
 | `machineTake {x, y, slot}`                   | Moves what fits of that slot (inputs, fuel or output) into the inventory. Moving nothing is a refusal.                                  |
 | `machineRecipe {x, y, recipe}`               | All or nothing. The input slots, the output slot and the inputs of the running craft go to the changer, or it is refused. `f` and `b` stay. Picking the recipe it already has changes nothing. |
-| `openMachine {x, y}`, `closeInv`             | Opens and closes the slot stream (Sync).                                                                                               |
+| `openMachine {x, y, id}`, `closeInv`         | Opens and closes the slot stream (Sync). `id` is the building the page tapped; another building on that tile is refused.              |
 | `remove`                                     | As today, with all slots, the fuel and the inputs of the running craft, or refused. The burning buffer `b` is lost.                      |
 | `grab`                                       | The slots and the fuel as far as they fit. The running craft goes on.                                                                    |
 

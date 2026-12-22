@@ -472,6 +472,8 @@ export function openMachine(
   a: Extract<Action, { type: "openMachine" }>,
 ): void {
   const { b } = machineAtTile(world, p, a.x, a.y);
+  // The page tapped a building it saw; another one on the tile now is not the one it means.
+  if (b.id !== a.id) throw new GameError(M.machineReplaced);
   const s = seatAreaOf(world, actor);
   s.invOpen = null;
   s.openSent = null;

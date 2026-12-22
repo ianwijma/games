@@ -44,6 +44,7 @@ export const M = {
   badPriceMode: "Prices are fixed, random or by demand.",
   notAnItem: "That is not an item.",
   notAMachine: "That is not a machine.",
+  machineReplaced: "That machine was replaced.",
   machineRefuses: "The machine does not take that there.",
   nothingToTake: "There is nothing to take there.",
   cannotMakeThat: "That machine cannot make that.",

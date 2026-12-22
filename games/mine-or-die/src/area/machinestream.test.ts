@@ -9,7 +9,7 @@ import { M } from "../messages";
 import { type Rig, rigFrom } from "../testing";
 import { SMELTER_COAL_TICKS } from "../tuning";
 import type { BuildingKind, MachineState } from "../types";
-import { deltaOf, locate } from "../world";
+import { buildingAt, deltaOf, locate } from "../world";
 import { applyArea, createAreaCache, openedMachine, resetArea, wantMachine } from "./guest";
 import { openTable, type TableRig } from "./harness";
 import { machineSlots, seatAreaOf } from "./host";
@@ -59,8 +59,9 @@ function opening() {
 const mcOf = (pieces: readonly Json[]): MachinePiece[] =>
   pieces.filter((p) => (p as { k: string }).k === "mc") as unknown as MachinePiece[];
 
+/** The seat opens the machine at (x, y), meaning the building that stands there now. */
 const open = (rig: Rig, seat: number, x = X, y = Y): void => {
-  rig.act(seat, { type: "openMachine", x, y });
+  rig.act(seat, { type: "openMachine", x, y, id: buildingAt(rig.world, x, y)?.id ?? 0 });
 };
 
 describe("an opened machine goes to the opener only", () => {
@@ -144,6 +145,16 @@ describe("what opens and closes it", () => {
     if (far) far.x -= 20;
     rig.head.phase = "shift";
     expect(() => open(rig, 1)).toThrow(M.dayOver);
+  });
+
+  it("is refused when the building on the tile is not the one the page tapped", () => {
+    const { rig, b } = opening();
+    const act = (id: number) => () => rig.act(1, { type: "openMachine", x: X, y: Y, id });
+    expect(act(b.id)).not.toThrow();
+    rig.act(1, { type: "closeInv" });
+    // Crafter II stands where Crafter I stood: another id on the same tile.
+    expect(act(b.id + 1)).toThrow(M.machineReplaced);
+    expect(seatAreaOf(rig.world, rig.ids[1] as string).mcOpen).toBeNull();
   });
 
   it("a seat has one thing open: a machine replaces an inventory and the other way round; closeInv closes either", () => {
@@ -393,7 +404,7 @@ describe("an opened machine over the real session", () => {
     const tr = trace(r);
     const home = r.head().players[r.idOf(1)] as { x: number; y: number };
     const at = { x: Math.floor(home.x), y: Math.floor(home.y) };
-    expect((await r.t.act(1, { type: "openMachine", x, y })).outcome).toBe("accepted");
+    expect((await r.t.act(1, { type: "openMachine", x, y, id: b.id })).outcome).toBe("accepted");
     await r.t.advance(1_000);
     const opened = openedMachine(caches[1] as never);
     expect(opened?.s).toEqual(machineSlots(b, m));
@@ -419,7 +430,7 @@ describe("an opened machine over the real session", () => {
 
     // Back, asked again, then the building is removed.
     await jump(r, 1, at.x, at.y);
-    expect((await r.t.act(1, { type: "openMachine", x, y })).outcome).toBe("accepted");
+    expect((await r.t.act(1, { type: "openMachine", x, y, id: b.id })).outcome).toBe("accepted");
     await r.t.advance(1_000);
     expect(openedMachine(caches[1] as never)?.s?.out).toBe(11);
     const { key, index } = locate(x, y);
@@ -432,9 +443,9 @@ describe("an opened machine over the real session", () => {
     // A new machine on the same tile is another building: the old id stays closed.
     const next = machineNearSeat(r, STILL);
     expect(next.b.id).not.toBe(b.id);
-    expect((await r.t.act(1, { type: "openMachine", x: next.x, y: next.y })).outcome).toBe(
-      "accepted",
-    );
+    expect(
+      (await r.t.act(1, { type: "openMachine", x: next.x, y: next.y, id: next.b.id })).outcome,
+    ).toBe("accepted");
     wantMachine(caches[1] as never, { id: next.b.id, x: next.x, y: next.y });
     await r.t.advance(1_000);
     expect(openedMachine(caches[1] as never)?.id).toBe(next.b.id);
@@ -456,7 +467,7 @@ describe("an opened machine over the real session", () => {
     const { b, x, y } = machineNearSeat(r, { r: "iron-plate", in: [3], f: 2, b: 5, w: 1, t: 10 });
     const cache = r.cacheOf(1);
     wantMachine(cache, { id: b.id, x, y });
-    expect((await r.t.act(1, { type: "openMachine", x, y })).outcome).toBe("accepted");
+    expect((await r.t.act(1, { type: "openMachine", x, y, id: b.id })).outcome).toBe("accepted");
     await r.t.advance(1_000);
     expect(openedMachine(cache)?.id).toBe(b.id);
     // The machine works, so a piece goes out every 8 ticks (267 ms): in 600 ms at least two are
@@ -501,9 +512,9 @@ describe("an owner drop with machines partly filled", () => {
     await t.advance(1_000);
     const cache = r.cacheOf(1);
     wantMachine(cache, open);
-    expect((await t.act(1, { type: "openMachine", x: open.x, y: open.y })).outcome).toBe(
-      "accepted",
-    );
+    expect(
+      (await t.act(1, { type: "openMachine", x: open.x, y: open.y, id: open.id })).outcome,
+    ).toBe("accepted");
     await t.advance(500);
     expect(openedMachine(cache)?.s).toMatchObject({ r: "copper-plate", in: [2], out: 6 });
     const tr = trace(r);

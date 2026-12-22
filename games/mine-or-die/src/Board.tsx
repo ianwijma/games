@@ -683,7 +683,7 @@ export function Board(props: BoardProps) {
       }
       owedMachine.current = false;
       const ask = ++asked.current;
-      p.handle.act({ type: "openMachine", x: want.x, y: want.y }).then(
+      p.handle.act({ type: "openMachine", x: want.x, y: want.y, id: want.id }).then(
         (ans) => {
           if (ans.outcome !== "refused") return;
           showNote(ans.message ?? "Not now.");

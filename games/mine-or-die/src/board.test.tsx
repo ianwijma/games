@@ -2862,7 +2862,12 @@ describe("Board: the machine panel (3A)", () => {
 
   it("a tap on a machine in reach opens its panel and asks for its slots", () => {
     const { m, machine } = open("smelter");
-    expect(m.act).toHaveBeenCalledWith({ type: "openMachine", x: machine.x, y: machine.y });
+    expect(m.act).toHaveBeenCalledWith({
+      type: "openMachine",
+      x: machine.x,
+      y: machine.y,
+      id: machine.id,
+    });
     expect(panel().getAttribute("aria-label")).toBe("Smelter panel");
     expect(host.querySelector(".mod-sheet")).toBeNull();
     // The chat button gives way, as it does for the inventory sheet.
@@ -3256,7 +3261,9 @@ describe("Board: the machine panel (3A)", () => {
     expect(m.act).not.toHaveBeenCalled();
     resetArea(m.cache);
     m.pump(3);
-    expect(m.act.mock.calls).toEqual([[{ type: "openMachine", x: machine.x, y: machine.y }]]);
+    expect(m.act.mock.calls).toEqual([
+      [{ type: "openMachine", x: machine.x, y: machine.y, id: machine.id }],
+    ]);
     esc();
     m.act.mockClear();
     resetArea(m.cache);
@@ -3391,7 +3398,12 @@ describe("Board: the machine panel (3A)", () => {
     expect(host.querySelector(".mod-machine")).toBeNull();
     // On the machine itself: its panel. The second tile of the 2 x 2 counts too.
     tapTile(w.rig, { x: w.machine.x + 1, y: w.machine.y + 1 }, 2);
-    expect(m.act).toHaveBeenCalledWith({ type: "openMachine", x: w.machine.x, y: w.machine.y });
+    expect(m.act).toHaveBeenCalledWith({
+      type: "openMachine",
+      x: w.machine.x,
+      y: w.machine.y,
+      id: w.machine.id,
+    });
     expect(host.querySelector(".mod-machine")).not.toBeNull();
   });
 
@@ -3403,7 +3415,12 @@ describe("Board: the machine panel (3A)", () => {
     click(slot(0));
     m.pump();
     tapTile(w.rig, w.machine);
-    expect(m.act).toHaveBeenCalledWith({ type: "openMachine", x: w.machine.x, y: w.machine.y });
+    expect(m.act).toHaveBeenCalledWith({
+      type: "openMachine",
+      x: w.machine.x,
+      y: w.machine.y,
+      id: w.machine.id,
+    });
     expect(host.querySelector(".mod-machine")).not.toBeNull();
   });
 });
