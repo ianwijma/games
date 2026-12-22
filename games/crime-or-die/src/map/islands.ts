@@ -78,14 +78,17 @@ function shape(settings: Settings, seed: number, index: number, size: number, th
   const rng = new Rng(seed, 11, index);
   const same = settings["same-direction"] === true && theme < 0;
   // Islands that point the same way are all stretched as much as they may be.
-  const most = numberOf(settings, "coast-stretch") / 100;
+  // An islet stays round enough for a street: a wild one gets pinched where its bridges meet.
+  const tame = (name: string, most: number) =>
+    Math.min(numberOf(settings, name), theme < 0 ? Infinity : most) / 100;
+  const most = tame("coast-stretch", 34);
   const stretch = 1 - most * (same ? rng.range(0.85, 1) : rng.range(0.3, 1));
   const own = rng.range(0, TAU);
   const spin = same ? (numberOf(settings, "island-direction") / 360) * TAU + TAU / 4 : own;
   const lobes = Math.round(numberOf(settings, "coast-lobes"));
-  const lobeSize = numberOf(settings, "coast-lobe-size") / 100;
-  const rough = numberOf(settings, "coast-roughness") / 100;
-  const bay = numberOf(settings, "harbour-depth") / 100;
+  const lobeSize = tame("coast-lobe-size", 13);
+  const rough = tame("coast-roughness", 6);
+  const bay = tame("harbour-depth", 18);
   const bayWidth = (numberOf(settings, "harbour-width") / 360) * TAU;
   const anywhere = rng.range(0, TAU);
   const working = sideOf(settings, "harbour-side") ?? anywhere;

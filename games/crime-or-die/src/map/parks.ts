@@ -6,21 +6,36 @@ import { blob, circle, type Extras, type Point, pointsOf, smooth } from "./extra
 import { clamp, cos, type Rng, sin, TAU } from "./num";
 import { area, centroid, holds, inset, type Poly, tightBox } from "./poly";
 import { numberOf, type Settings } from "./settings";
-import { PARK, PATH, SPORT, SPOT } from "./types";
+import { laySports, type SportRule, type SportRules } from "./sports";
+import { PARK, PATH, SPOT } from "./types";
 
 export interface ParkRules {
-  /** How often each kind of park and each sport, compared with the others. */
+  /** How often each kind of park, compared with the others. */
   kinds: [number, number, number];
-  sports: [number, number, number];
+  sports: SportRules;
   /** Half the width of a path. */
   half: number;
 }
 
 export function parkRules(settings: Settings): ParkRules {
   const at = (name: string) => numberOf(settings, name);
+  const sport = (name: string): SportRule => ({
+    parks: at(name),
+    least: at(`${name}-min`),
+    most: at(`${name}-max`),
+  });
   return {
     kinds: [at("sports-parks"), at("walking-parks"), at("forest-parks")],
-    sports: [at("football-fields"), at("baseball-fields"), at("basketball-courts")],
+    sports: {
+      football: sport("football-fields"),
+      baseball: sport("baseball-fields"),
+      basketball: sport("basketball-courts"),
+      tennis: sport("tennis-courts"),
+      grass: at("sports-park-grass") / 100,
+      track: at("running-tracks"),
+      playground: at("playgrounds"),
+      skatepark: at("skateparks"),
+    },
     half: at("park-path-width") / 2,
   };
 }
@@ -68,7 +83,9 @@ export function layPark(
   if (size < 14_000) kinds[2] = 0;
   if (kinds.every((k) => k === 0)) return PARK.green;
   const kind = pick(kinds, rng);
-  if (kind === 0 && sports(out, land, size, urban, rules, rng)) return PARK.sports;
+  if (kind === 0 && laySports(out, land, size, urban, rules.sports, rules.half, rng)) {
+    return PARK.sports;
+  }
   if (kind === 2) {
     forest(out, land, urban, rules, rng);
     return PARK.forest;
@@ -240,152 +257,3 @@ function forest(out: Extras, land: Poly, urban: boolean, rules: ParkRules, rng: 
   }
 }
 
-/** Sizes to try, biggest first: width and depth in metres. */
-const SIZES: Record<number, Point[]> = {
-  [SPORT.football]: [
-    [104, 68],
-    [66, 44],
-  ],
-  [SPORT.baseball]: [
-    [98, 98],
-    [66, 66],
-  ],
-  // Four courts together, two, or one.
-  [SPORT.basketball]: [
-    [62, 36],
-    [28, 36],
-    [28, 15],
-  ],
-};
-
-/** Puts as many fields side by side as fit. False when not even one does. */
-function sports(
-  out: Extras,
-  land: Poly,
-  size: number,
-  urban: boolean,
-  rules: ParkRules,
-  rng: Rng,
-): boolean {
-  const big = size > 9000;
-  const room = inset(land, () => (big ? 15 : 3));
-  if (room.x.length < 3) return false;
-  const weights = [
-    rules.sports[0],
-    rules.sports[1] * (urban ? 0.3 : 1.5),
-    rules.sports[2] * (urban ? 2.5 : 0.6),
-  ];
-  if (weights.every((w) => w === 0)) return false;
-  const box = tightBox(land);
-  const placed: { u0: number; u1: number; v0: number; v1: number }[] = [];
-  const world = (u: number, v: number): Point => [u * box.ux - v * box.uy, u * box.uy + v * box.ux];
-  const fits = (u: number, v: number, w: number, d: number): boolean => {
-    for (const [a, b] of [
-      [0, 0],
-      [w, d],
-      [w, 0],
-      [0, d],
-      [w / 2, 0],
-      [w / 2, d],
-      [0, d / 2],
-      [w, d / 2],
-    ] as const) {
-      if (!holds(room, ...world(u + a, v + b))) return false;
-    }
-    return !placed.some(
-      (p) => u < p.u1 + 9 && u + w > p.u0 - 9 && v < p.v1 + 9 && v + d > p.v0 - 9,
-    );
-  };
-  const wanted = clamp(Math.round(size / 11_000), 1, 9);
-  for (let i = 0; i < wanted; i++) {
-    const sport = pick(weights, rng);
-    const flip = rng.next() < 0.5;
-    search: for (const [w, d] of SIZES[sport] as Point[]) {
-      for (const turned of [flip, !flip]) {
-        const [a, b] = turned ? [d, w] : [w, d];
-        for (let v = box.v0; v + b < box.v1; v += 11) {
-          for (let u = box.u0; u + a < box.u1; u += 11) {
-            if (!fits(u, v, a, b)) continue;
-            placed.push({ u0: u, u1: u + a, v0: v, v1: v + b });
-            field(out, world, u, v, a, b, w, sport, turned, box.ux, box.uy);
-            break search;
-          }
-        }
-      }
-    }
-  }
-  if (placed.length === 0) return false;
-  if (big) {
-    const [cx, cy] = centroid(land);
-    const paving = urban ? PATH.paved : PATH.dirt;
-    const loop = smooth(pointsOf(inset(land, () => 8)), true, 1);
-    out.stroke(loop, true, rules.half, paving);
-    out.along(loop, true, urban ? 32 : 55, rules.half + 0.9, SPOT.lamp);
-    for (const [dx, dy] of [
-      [box.ux, box.uy],
-      [-box.ux, -box.uy],
-      [-box.uy, box.ux],
-      [box.uy, -box.ux],
-    ] as const) {
-      const [gx, gy] = edgePoint(land, cx, cy, dx, dy);
-      out.stroke(
-        [
-          [gx, gy],
-          [gx - dx * 9, gy - dy * 9],
-        ],
-        false,
-        rules.half * 1.4,
-        paving,
-      );
-    }
-  }
-  return true;
-}
-
-function field(
-  out: Extras,
-  world: (u: number, v: number) => Point,
-  u: number,
-  v: number,
-  a: number,
-  b: number,
-  w: number,
-  sport: number,
-  turned: boolean,
-  ux: number,
-  uy: number,
-) {
-  const m = 2.5;
-  const ground = sport === SPORT.basketball ? PATH.court : PATH.pitch;
-  out.path(
-    [
-      world(u - m, v - m),
-      world(u + a + m, v - m),
-      world(u + a + m, v + b + m),
-      world(u - m, v + b + m),
-    ],
-    ground,
-  );
-  const [fx, fy] = turned ? [-uy, ux] : [ux, uy];
-  if (sport === SPORT.basketball) {
-    const [cw, cd] = turned ? [15, 28] : [28, 15];
-    for (let i = 0; u + i * (cw + 6) + cw <= u + a + 0.01; i++) {
-      for (let k = 0; v + k * (cd + 6) + cd <= v + b + 0.01; k++) {
-        const [x, y] = world(u + i * (cw + 6) + cw / 2, v + k * (cd + 6) + cd / 2);
-        out.field(x, y, fx, fy, 28, 15, sport);
-      }
-    }
-  } else {
-    const [x, y] = world(u + a / 2, v + b / 2);
-    out.field(x, y, fx, fy, w, turned ? a : b, sport);
-  }
-  for (const [s, t] of [
-    [-m, -m],
-    [a + m, -m],
-    [a + m, b + m],
-    [-m, b + m],
-  ] as const) {
-    out.spot(SPOT.lamp, ...world(u + s, v + t), ux, uy);
-  }
-  for (const s of [0.35, 0.65]) out.spot(SPOT.bench, ...world(u + a * s, v - m - 1.2), ux, uy);
-}

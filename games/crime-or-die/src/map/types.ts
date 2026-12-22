@@ -151,7 +151,7 @@ const SPOT_LIST = {
   funfair: "coaster carousel droptower swings arcade tickets seastack",
   shops: "terrace sign icecream rack fruit billboard",
   roofs: "aircon solar watertower helipad roofbar poolroof hottub dish",
-  sport: "stand dugout goal scoreboard skatepark",
+  sport: "stand dugout goal scoreboard skatepark clubhouse",
 } as const;
 type Words<S extends string> = S extends `${infer A} ${infer B}` ? A | Words<B> : S;
 export type SpotName = Words<(typeof SPOT_LIST)[keyof typeof SPOT_LIST]>;

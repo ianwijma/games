@@ -182,9 +182,9 @@ export function layShoreline(
   const rng = new Rng(seed, 13, index);
   const perRay = (mean * TAU) / RAYS;
   const rays = (metres: number) => Math.max(1, Math.round(metres / perRay));
-  const wild = numberOf(settings, "coast-wildness") / 100;
-  // A small island has no room for a deep port or a wide park along the water.
+  // A small island has no room for a deep port, a wide park along the water or deep bays.
   const fit = clamp(mean / 1100, 0.22, 1);
+  const wild = (numberOf(settings, "coast-wildness") / 100) * clamp(fit * 2, 0.5, 1);
   const beachWide = numberOf(settings, "beach-width") * Math.sqrt(fit);
   const parkWide = numberOf(settings, "coast-park-width") * fit;
   const portDeep = numberOf(settings, "port-depth") * fit;
@@ -229,7 +229,10 @@ export function layShoreline(
       case SHORE.sand: {
         // A bay between two rocky points, hollowed out most in its sheltered half. A long beach is a
         // wide beach: about 1.85 times the root of its length, measured on real ones.
-        const sag = clamp(s.long * rng.range(0.1, 0.25), 10, 230) * wild;
+        // Even on a wild coast a bay is no deeper than a quarter of its length.
+        const sag = Math.min(clamp(s.long * rng.range(0.1, 0.25), 10, 230) * wild, s.long * 0.25);
+        /** Over how many metres a point turns into the bay. The deeper the bay, the blunter. */
+        const blunt = clamp(sag * 1.7, 130, Math.max(130, s.long * 0.38));
         const sheltered = rng.next() < 0.5;
         const luck = rng.range(0.7, 1.45);
         const wide = 1.85 * Math.sqrt(s.long) * luck * (beachWide / 55);
@@ -246,10 +249,13 @@ export function layShoreline(
           const u = sheltered ? x : 1 - x;
           const t = Math.sqrt(u) * 0.6 + u * 0.4;
           const bay = 4 * t * (1 - t);
-          const ends = clamp(Math.min(x, 1 - x) * s.long, 0, 130) / 130;
+          const off = Math.min(x, 1 - x) * s.long;
+          const ends = clamp(off, 0, 130) / 130;
           const taper = ends * ends * (3 - 2 * ends);
+          const turned = clamp(off, 0, blunt) / blunt;
+          const into = turned * turned * (3 - 2 * turned);
           const tooth = walls > 0 ? (((m / walls) % 1) - 0.5) * 17 * taper : 0;
-          shift[i] = (-sag * bay * taper + (1 - taper) * points) * wild + tooth;
+          shift[i] = -sag * bay * into + (1 - taper) * points * Math.min(wild, 1.3) + tooth;
           const full = wide * (0.72 + 0.34 * bay) * (0.9 + 0.22 * bump(41, i, 210)) + tooth;
           sand[i] = Math.max(0, full * taper);
           rock[i] = (1 - taper) * (12 + bump(46, i, 45) * 5);

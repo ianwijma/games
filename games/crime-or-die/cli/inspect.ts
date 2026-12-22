@@ -117,6 +117,21 @@ function check(island: Island, note: (what: string, x: number, y: number) => voi
     city.y.push(island.city[i + 1] as number);
     city.tag.push(0);
   }
+  // A road is never so wide that you can't see a block from the middle of it.
+  const [x0, y0, x1, y1] = boxOf(city);
+  const ring = Array.from({ length: 16 }, (_, i): [number, number] => {
+    const [a, r] = [(i / 8) * Math.PI * 2, i < 8 ? 20 : 40];
+    return [Math.cos(a) * r, Math.sin(a) * r];
+  });
+  const paved = (x: number, y: number) =>
+    holds(city, x, y) && !blocks.at(x, y).some((p) => holds(p, x, y));
+  for (let x = x0; x < x1; x += 30) {
+    for (let y = y0; y < y1; y += 30) {
+      if (paved(x, y) && ring.every(([a, b]) => paved(x + a, y + b))) {
+        note("a plain of asphalt where a block should be", x, y);
+      }
+    }
+  }
   for (let s = 0; s < island.spotKind.length; s++) {
     const x = island.spots[s * SPOT_STRIDE] as number;
     const y = island.spots[s * SPOT_STRIDE + 1] as number;

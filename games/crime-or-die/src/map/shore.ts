@@ -289,8 +289,8 @@ export function dressShore(
     }
   }
 
-  /** Is this spot between road and water, near point i, with `r` metres to spare? */
-  function onStrip(i: number, x: number, y: number, r: number): boolean {
+  /** The piece of shore this spot belongs to, looking round point i, and how far off it is. */
+  function nearest(i: number, x: number, y: number): { p: Piece; off: number } {
     const n = coast.shoreKind.length;
     let best = Infinity;
     let near = i;
@@ -304,10 +304,15 @@ export function dressShore(
         near = j;
       }
     }
-    const p = pieceOf(coast, near);
+    return { p: pieceOf(coast, near), off: best };
+  }
+
+  /** Is this spot between road and water, near point i, with `r` metres to spare? */
+  function onStrip(i: number, x: number, y: number, r: number): boolean {
+    const { p, off } = nearest(i, x, y);
     const [sx, sy] = p.at(0);
     const inland = (sx - x) * p.ox + (sy - y) * p.oy;
-    return best < 14 && inland > p.sand + p.rock + r && inland < p.deep - r + 2;
+    return off < 14 && inland > p.sand + p.rock + r && inland < p.deep - r + 2;
   }
 
   /** A path that follows the shore, halfway between the edge and the road. */
@@ -484,11 +489,15 @@ export function dressShore(
       if (deep < 24 || !taken.free(...p.at(deep / 2), 8)) return;
       const line: Point[] = [];
       let off = 0;
-      for (let d = -6; d <= deep; d += 9) {
+      for (let d = 1; d <= deep; d += 9) {
         line.push(p.at(d, off));
         off += rng.range(-9, 9);
       }
       const neat = smooth(line, false, 1);
+      // It stays in the marsh, and off whatever lies there.
+      const wet = ([x, y]: Point) =>
+        coast.shoreKind[nearest(p.i, x, y).p.i] === SHORE.marsh && taken.free(x, y, 4);
+      if (!neat.every(wet)) return;
       for (const [x, y] of neat) taken.add(x, y, 6);
       // It gets narrower inland.
       const third = Math.ceil(neat.length / 3);
@@ -503,7 +512,7 @@ export function dressShore(
     }
     every(run, 24, (p) => {
       const name = rng.next() < 0.3 ? "tree" : "bush";
-      put(name, p.at(p.sand + 6 + rng.next() * (p.deep - p.sand - 14)), 1, 0, 2);
+      put(name, p.at(p.sand + 6 + rng.next() * (p.deep - p.sand - 14)), 1, 0, 4);
     });
     every(run, 260, (p) => put("boat", p.at(-6), p.ax, p.ay, 4));
   }

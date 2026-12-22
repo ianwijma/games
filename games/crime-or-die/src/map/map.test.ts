@@ -173,7 +173,7 @@ describe("the city", () => {
   test("the code of the default city does not change by accident", () => {
     // Also checked in Chromium, Firefox and WebKit. When this changes on purpose, raise
     // GENERATOR_VERSION in link.ts, so the page can warn about old links.
-    expect(makeCity(defaults()).code).toMatchInlineSnapshot(`"T3SG5C"`);
+    expect(makeCity(defaults()).code).toMatchInlineSnapshot(`"KD5U4Q"`);
   });
 
   test("every zone is there, close to its share", () => {
@@ -345,6 +345,82 @@ describe("the city", () => {
       }
     }
     expect(sports.size).toBe(3);
+  });
+
+  /** The fields of every sports park, as numbers: x, y, ux, uy, width, depth, sport. */
+  const sportsParks = (settings: Settings): { size: number; fields: number[][] }[] => {
+    const only = { "walking-parks": 0, "forest-parks": 0, "parks-share": 16 };
+    const city = makeCity(withSettings({ ...only, ...settings }));
+    return bigOnes(city).flatMap((island) => {
+      const fields = Array.from({ length: island.fields.length / FIELD_STRIDE }, (_, f) => [
+        ...island.fields.slice(f * FIELD_STRIDE, (f + 1) * FIELD_STRIDE),
+      ]);
+      return [...island.lotPark.keys()]
+        .filter((l) => island.lotPark[l] === PARK.sports)
+        .map((l) => {
+          const p = polyAt(island.lots, l);
+          return {
+            size: area(p),
+            // The car park lies by the street, away from the fields.
+            fields: fields.filter(
+              (f) => f[6] !== SPORT.parking && holds(p, f[0] as number, f[1] as number),
+            ),
+          };
+        });
+    });
+  };
+  const count = (fields: number[][], sport: number) => fields.filter((f) => f[6] === sport).length;
+
+  test("a sports park has as many fields of a sport as the settings say", () => {
+    const parks = sportsParks({
+      "football-fields": 100,
+      "football-fields-min": 1,
+      "football-fields-max": 1,
+      "baseball-fields": 100,
+      "baseball-fields-min": 0,
+      "baseball-fields-max": 2,
+      "basketball-courts-max": 0,
+      "tennis-courts": 0,
+    });
+    expect(parks.length).toBeGreaterThan(10);
+    for (const { size, fields } of parks) {
+      expect(count(fields, SPORT.football)).toBeLessThanOrEqual(1);
+      expect(count(fields, SPORT.baseball)).toBeLessThanOrEqual(2);
+      expect(count(fields, SPORT.basketball) + count(fields, SPORT.tennis)).toBe(0);
+      if (size > 50_000) expect(count(fields, SPORT.football)).toBe(1);
+    }
+    const four = { "football-fields": 100, "football-fields-min": 4, "football-fields-max": 4 };
+    const big = sportsParks({ ...four, "sports-park-grass": 0 }).filter((p) => p.size > 90_000);
+    expect(big.length).toBeGreaterThan(0);
+    for (const p of big) expect(count(p.fields, SPORT.football)).toBe(4);
+  });
+
+  test("the fields of one park lie square to each other, close together, and never overlap", () => {
+    for (const { fields } of sportsParks({ "sports-park-grass": 10, "football-fields-max": 6 })) {
+      const [first] = fields;
+      if (!first) continue;
+      const [, , ux, uy] = first as [number, number, number, number];
+      const boxes = fields
+        // A football field lies inside its running track: the two are one thing.
+        .filter((f) => !fields.some((g) => g[6] === SPORT.track && g !== f && g[0] === f[0]))
+        .map(([x, y, dx, dy, w, d]) => {
+          const along = Math.abs((dx as number) * ux + (dy as number) * uy);
+          expect(Math.min(along, Math.abs(along - 1))).toBeLessThan(0.01);
+          const [a, b] = along > 0.5 ? [w, d] : [d, w];
+          const u = (x as number) * ux + (y as number) * uy;
+          const v = (y as number) * ux - (x as number) * uy;
+          return [u, v, (a as number) / 2, (b as number) / 2] as const;
+        });
+      boxes.forEach(([u, v, a, b], i) => {
+        const gaps = boxes
+          .filter((_, k) => k !== i)
+          .map(([u2, v2, a2, b2]) =>
+            Math.max(Math.abs(u - u2) - a - a2, Math.abs(v - v2) - b - b2),
+          );
+        for (const gap of gaps) expect(gap).toBeGreaterThan(0.9);
+        if (gaps.length > 0) expect(Math.min(...gaps)).toBeLessThan(60);
+      });
+    }
   });
 
   test("no building leaves its lot, and lots stay off the pavement", () => {

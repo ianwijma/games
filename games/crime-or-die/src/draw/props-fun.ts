@@ -193,4 +193,18 @@ export const FUNFAIR = {
     glow: [255, 200, 120, 70, 14, 0],
   },
   skatepark: { sprites: [flat("skatepark", 30, 18, { height: 0.1 })] },
+  /** Changing rooms and a bar, with a covered terrace at the front (the low side). */
+  clubhouse: {
+    big: true,
+    solids: (s, dice) => {
+      const c = one([RED, BLUE, [70, 128, 96]] as Colour[], dice);
+      s.box([-10, 10], [-2, 5], [0, 3.6], PAPER, PATTERN.planks);
+      s.box([-10.5, 10.5], [-2.5, 5.5], [3.6, 4.1], c, PATTERN.ribs);
+      s.box([-4, 4], [0.5, 3.5], [4.1, 5.4], STEEL);
+      s.box([-7, 7], [-5, -2.5], [2.9, 3.1], one(CLOTH, dice, 2), PATTERN.stripes);
+      for (const a of [-6.8, 6.8]) s.box([a - 0.1, a + 0.1], [-4.9, -4.7], [0, 2.9], STEEL);
+      s.box([-8, 8], [-2.1, -2], [1, 2.5], WARM, PATTERN.light);
+    },
+    glow: [255, 205, 140, 110, 12, 0],
+  },
 } satisfies Record<string, Prop>;

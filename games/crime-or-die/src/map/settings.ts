@@ -106,17 +106,45 @@ const PARK_SETTINGS: Setting[] = (
     ["sports-parks", "Sports parks", 35],
     ["walking-parks", "Walking parks", 35],
     ["forest-parks", "Forest parks", 30],
-    ["football-fields", "Football fields", 40],
-    ["baseball-fields", "Baseball fields", 30],
-    ["basketball-courts", "Basketball courts", 30],
   ] as const
-).map(([name, label, value], i) =>
+).map(([name, label, value]) =>
   num("Parks", name, label, value, [0, 100], [0, 100], 1, {
-    hint:
-      i < 3
-        ? "How many, compared with the other kinds of park"
-        : "How many, compared with the other sports. Downtown gets more courts, the suburbs more fields",
+    hint: "How many, compared with the other kinds of park",
   }),
+);
+
+/** Per sport: how many sports parks have it, and the least and the most in one park. */
+const SPORT_SETTINGS: Setting[] = (
+  [
+    ["football-fields", "Football", "football fields", 75, 1, 2, 8],
+    ["baseball-fields", "Baseball", "baseball fields", 40, 1, 2, 8],
+    ["basketball-courts", "Basketball", "basketball courts", 60, 2, 4, 12],
+    ["tennis-courts", "Tennis", "tennis courts", 40, 2, 6, 16],
+  ] as const
+).flatMap(([name, sport, fields, parks, least, most, high]) => [
+  num("Sports parks", name, `Parks with ${fields}`, parks, [0, 100], [0, 100], 1, {
+    unit: "%",
+    hint: "Of all sports parks. Downtown gets more courts, the suburbs more baseball",
+  }),
+  num("Sports parks", `${name}-min`, `${sport}: least in one park`, least, [0, high], [0, 200], 1),
+  num("Sports parks", `${name}-max`, `${sport}: most in one park`, most, [0, high], [0, 200], 1, {
+    hint: "A park never gets more than fit",
+  }),
+]);
+SPORT_SETTINGS.push(
+  num("Sports parks", "sports-park-grass", "Grass and trees that stay", 45, [0, 90], [0, 100], 1, {
+    unit: "%",
+    hint: "The part of a sports park that is left open, whatever the numbers above say",
+  }),
+  ...(
+    [
+      ["running-tracks", "Big parks with a running track", 35],
+      ["playgrounds", "Parks with a playground", 70],
+      ["skateparks", "Parks with a skatepark", 45],
+    ] as const
+  ).map(([name, label, value]) =>
+    num("Sports parks", name, label, value, [0, 100], [0, 100], 1, { unit: "%" }),
+  ),
 );
 
 function zoneSettings(zone: ZoneName): Setting[] {
@@ -137,6 +165,7 @@ function zoneSettings(zone: ZoneName): Setting[] {
     return out.concat(
       PARK_SETTINGS,
       num(g, "park-path-width", "Path width", 3.5, [1.5, 10], [0.5, 80], 0.5, { unit: "m" }),
+      SPORT_SETTINGS,
     );
   }
   return out.concat(

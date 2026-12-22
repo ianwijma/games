@@ -3,10 +3,10 @@
  * works out its own from the seed when someone looks at it. That is what makes a million possible.
  */
 import { polyAt } from "./lots";
-import { cos, hash, sin, TAU, unit } from "./num";
+import { cos, hash, noise, sin, TAU, unit } from "./num";
 import { area, holds, type Poly } from "./poly";
 import { ZONES, type ZoneName } from "./settings";
-import { BUILDING, BUILDING_STRIDE, type City, type Island, ROAD, SPOT } from "./types";
+import { BUILDING, BUILDING_STRIDE, type City, type Island, PARK, ROAD, SPOT } from "./types";
 
 /** How many there are per zone, compared with the other zones. Not named = none. */
 type Spread = Partial<Record<ZoneName, number>>;
@@ -295,7 +295,10 @@ export function thingsOnLot(city: City, totals: Totals, n: number, lot: number, 
   const paths = pathsOf(island, lot);
   for (const kind of kinds) {
     // A tree keeps its crown off the path too, or a forest would hide its own trails.
-    const room = (THINGS[kind] as ThingKind).size / 2;
+    const thing = THINGS[kind] as ThingKind;
+    const room = thing.size / 2;
+    const groves =
+      thing.setting === "park-trees" && size > 5000 && island.lotPark[lot] !== PARK.forest;
     each(city, totals, kind, n, lot, (_, i) => {
       for (let attempt = 0; attempt < 8; attempt++) {
         const roll = (k: number) => unit(hash(city.thingSeed, kind, i, 10 + attempt * 3 + k));
@@ -338,6 +341,8 @@ export function thingsOnLot(city: City, totals: Totals, n: number, lot: number, 
               holds(q.p, x, y - room)),
         );
         if (inTheWay) continue;
+        // Trees stand in groups with open grass between them. A few stand alone.
+        if (groves && attempt < 5 && noise(city.thingSeed, 40, x, y, 42) < 0.06) continue;
         emit(kind, x, y, 1, 0, unit(hash(city.thingSeed, kind, i, 2)), zone);
         return;
       }

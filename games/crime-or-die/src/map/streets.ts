@@ -336,6 +336,32 @@ function bend(p: Poly, warp: Warp): Poly {
   return out;
 }
 
+/**
+ * A block without its half of the roads round it. A block with deep dents can lose nearly
+ * everything that way, which leaves a plain of asphalt: then a street cuts it in two first.
+ */
+function kerbsOf(p: Poly, widths: Widths, tries = 4): Poly[] {
+  const half = (tag: number) => (widths[tag] as number) / 2;
+  const kerb = inset(p, half);
+  const size = kerb.x.length < 3 ? 0 : area(kerb);
+  let wanted = area(p);
+  p.x.forEach((x, i) => {
+    const j = (i + 1) % p.x.length;
+    const [ex, ey] = [(p.x[j] as number) - x, (p.y[j] as number) - (p.y[i] as number)];
+    wanted -= Math.sqrt(ex * ex + ey * ey) * half(p.tag[i] as number);
+  });
+  if (tries > 0 && wanted > 1500 && size < wanted * 0.7) {
+    const box = tightBox(p);
+    const at = (box.u0 + box.u1) / 2;
+    const pieces = [
+      ...cut(p, box.ux, box.uy, at, ROAD.street),
+      ...cut(p, -box.ux, -box.uy, -at, ROAD.street),
+    ];
+    return pieces.flatMap((piece) => kerbsOf(piece, widths, tries - 1));
+  }
+  return size < 250 ? [] : [kerb];
+}
+
 /** Cuts one big block into rows of blocks. Returns the blocks up to the middle of their roads. */
 function streets(p: Poly, depth: number, length: number, order: number, widths: Widths, rng: Rng) {
   const street = widths[ROAD.street] as number;
@@ -381,7 +407,9 @@ export function layStreets(
   warp: Warp,
   widths: Widths,
 ): Ground {
-  const edge = (angle: number) => cityRadiusAt(plan, angle);
+  // The blocks take a point every 30 m or so. On an islet a dent can lie between two of them.
+  const near = plan.theme < 0 ? [0] : [-12, -6, 0, 6, 12].map((m) => m / plan.mean);
+  const edge = (angle: number) => Math.min(...near.map((a) => cityRadiusAt(plan, angle + a)));
   const roads = new Rng(seeds.roads, 20, plan.index);
   const cells = bigBlocks(settings, plan, mainRoads(settings, plan, roads, edge), roads);
   const { zones, info } = zoneOf(settings, plan, cells, new Rng(seeds.zones, 21, plan.index), edge);
@@ -396,12 +424,11 @@ export function layStreets(
     const depth = numberOf(settings, `${name}-block-depth`);
     const length = numberOf(settings, `${name}-block-length`);
     for (const block of streets(cell, depth, length, order, widths, rng)) {
-      const kerb = inset(oriented(bend(block, warp)), (tag) => (widths[tag] as number) / 2);
-      const size = kerb.x.length < 3 ? 0 : area(kerb);
-      if (size < 250) continue;
-      // Scraps too small to build on, and now and then a whole block, become a small park.
-      const green = size < 1400 || rng.next() * 100 < pocket;
-      list.push(kerb, green && zone !== 7 ? PARKS : zone);
+      for (const kerb of kerbsOf(oriented(bend(block, warp)), widths)) {
+        // Scraps too small to build on, and now and then a whole block, become a small park.
+        const green = area(kerb) < 1400 || rng.next() * 100 < pocket;
+        list.push(kerb, green && zone !== 7 ? PARKS : zone);
+      }
     }
   });
 

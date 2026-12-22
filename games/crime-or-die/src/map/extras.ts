@@ -31,6 +31,27 @@ export function smooth(points: Point[], closed: boolean, times = 2): Point[] {
   return now;
 }
 
+/** A closed line with every corner turned into a bend of about this radius. */
+export function rounded(points: Point[], radius: number): Point[] {
+  const n = points.length;
+  const out: Point[] = [];
+  for (let i = 0; i < n; i++) {
+    const [x, y] = points[i] as Point;
+    const [a, b] = [points[(i + n - 1) % n] as Point, points[(i + 1) % n] as Point].map(
+      ([px, py]): Point => {
+        const len = Math.sqrt((px - x) * (px - x) + (py - y) * (py - y)) || 1;
+        const t = Math.min(radius, len * 0.45) / len;
+        return [x + (px - x) * t, y + (py - y) * t];
+      },
+    ) as [Point, Point];
+    for (const t of [0, 0.25, 0.5, 0.75, 1]) {
+      const [p, q, r] = [(1 - t) * (1 - t), 2 * t * (1 - t), t * t];
+      out.push([a[0] * p + x * q + b[0] * r, a[1] * p + y * q + b[1] * r]);
+    }
+  }
+  return out;
+}
+
 export function circle(x: number, y: number, r: number, corners = 16): Point[] {
   return Array.from({ length: corners }, (_, i): Point => {
     const a = (i / corners) * TAU;

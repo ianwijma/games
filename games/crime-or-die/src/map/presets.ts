@@ -61,12 +61,12 @@ const OWN: Preset[] = [
   { name: "Dusk City", settings: {} },
   {
     name: "One island",
-    settings: { ...crowd(0.5, 0.45, 0.9), "island-count": 1, "islet-count": 1, seed: "solo-1" },
+    settings: { ...crowd(0.47, 0.44, 0.25), "island-count": 1, "islet-count": 1, seed: "solo-1" },
   },
   {
     name: "Old town",
     settings: {
-      ...crowd(0.23, 0.05, 0.18),
+      ...crowd(0.21, 0.03, 0.07),
       ...coast(20, 10, 40, 25, 5),
       seed: "old-town",
       "island-count": 1,
@@ -89,7 +89,7 @@ const OWN: Preset[] = [
   {
     name: "Tower jungle",
     settings: {
-      ...crowd(0.33, 0.03, 0.4),
+      ...crowd(0.29, 0.04, 0.36),
       ...coast(15, 5, 60, 20, 0),
       seed: "towers",
       "island-count": 1,
@@ -104,7 +104,7 @@ const OWN: Preset[] = [
   {
     name: "Garden suburbs",
     settings: {
-      ...crowd(0.77, 2, 1.1),
+      ...crowd(0.83, 1.4, 1.37),
       ...coast(60, 15, 5, 5, 15),
       seed: "lawns",
       "island-count": 2,
@@ -119,7 +119,7 @@ const OWN: Preset[] = [
   {
     name: "Strict grid",
     settings: {
-      ...crowd(0.57, 0.6, 0.87),
+      ...crowd(0.6, 0.6, 0.37),
       ...coast(10, 0, 70, 20, 0),
       seed: "grid",
       "island-count": 1,
@@ -134,7 +134,7 @@ const OWN: Preset[] = [
   {
     name: "Riviera",
     settings: {
-      ...crowd(0.5, 0.5, 0.9),
+      ...crowd(0.61, 0.59, 0.8),
       ...coast(35, 60, 5, 0, 0),
       ...land(6, 6, 30, 6, 4, 14, 8, 8),
       seed: "riviera",
@@ -153,7 +153,7 @@ const OWN: Preset[] = [
   {
     name: "Port of call",
     settings: {
-      ...crowd(0.5, 0.2, 0.5),
+      ...crowd(0.54, 0.16, 0.43),
       ...coast(10, 0, 40, 40, 10),
       ...land(8, 18, 4, 26, 26, 2, 0, 4),
       seed: "port-of-call",
@@ -172,7 +172,7 @@ const OWN: Preset[] = [
   {
     name: "Twelve islands",
     settings: {
-      ...crowd(0.88, 0.47, 1.8),
+      ...crowd(0.91, 0.48, 1.34),
       seed: "archipelago",
       "island-count": 12,
       "islet-count": 8,
@@ -195,7 +195,7 @@ const STUDIES: Preset[] = [
     name: "Three river banks",
     like: "GTA 1, Liberty City",
     settings: {
-      ...crowd(0.45, 0.05, 0.4),
+      ...crowd(0.53, 0.07, 0.4),
       ...coast(10, 0, 70, 20, 0),
       ...land(42, 8, 6, 26, 6, 0, 0, 8),
       seed: "river-banks",
@@ -229,7 +229,7 @@ const STUDIES: Preset[] = [
     name: "Steep bay",
     like: "GTA 1, San Andreas",
     settings: {
-      ...crowd(0.3, 0.2, 0.5),
+      ...crowd(0.27, 0.1, 0.3),
       ...coast(25, 45, 20, 10, 0),
       ...land(24, 14, 14, 16, 8, 3, 0, 10),
       seed: "steep-bay",
@@ -250,7 +250,7 @@ const STUDIES: Preset[] = [
     name: "Neon strip",
     like: "GTA 1, Vice City",
     settings: {
-      ...crowd(0.4, 0.3, 0.5),
+      ...crowd(0.31, 0.13, 0.47),
       ...coast(35, 0, 35, 10, 20),
       ...land(16, 6, 12, 18, 6, 20, 0, 8),
       seed: "neon-strip",
@@ -276,7 +276,7 @@ const STUDIES: Preset[] = [
     name: "Smoke and river",
     like: "GTA London 1969",
     settings: {
-      ...crowd(0.35, 0.15, 0.5),
+      ...crowd(0.48, 0.13, 0.28),
       ...coast(15, 0, 60, 20, 5),
       ...land(6, 34, 12, 26, 8, 0, 0, 9),
       seed: "smoke-river",
@@ -311,7 +311,7 @@ const STUDIES: Preset[] = [
     name: "Ring district",
     like: "GTA 2, Downtown",
     settings: {
-      ...crowd(0.2, 0.02, 0.15),
+      ...crowd(0.18, 0.03, 0.19),
       ...coast(5, 0, 80, 15, 0),
       ...land(56, 0, 8, 18, 14, 0, 0, 4),
       seed: "ring-district",
@@ -339,7 +339,7 @@ const STUDIES: Preset[] = [
     name: "Quiet district",
     like: "GTA 2, Residential",
     settings: {
-      ...crowd(0.3, 0.7, 0.6),
+      ...crowd(0.22, 0.25, 0.5),
       ...coast(50, 5, 15, 10, 20),
       ...land(4, 0, 12, 24, 5, 0, 0, 17),
       seed: "quiet-district",
@@ -359,7 +359,7 @@ const STUDIES: Preset[] = [
     name: "Works district",
     like: "GTA 2, Industrial",
     settings: {
-      ...crowd(0.2, 0.05, 0.1),
+      ...crowd(0.16, 0, 0.05),
       ...coast(5, 0, 30, 55, 10),
       ...land(6, 6, 0, 38, 44, 0, 0, 3),
       seed: "works-district",
@@ -381,7 +381,7 @@ const STUDIES: Preset[] = [
     name: "Three in a row",
     like: "GTA III",
     settings: {
-      ...crowd(0.75, 0.6, 1.1),
+      ...crowd(0.78, 0.37, 0.47),
       ...coast(30, 40, 15, 15, 0),
       ...land(12, 6, 8, 24, 14, 3, 8, 9),
       seed: "three-in-a-row",
@@ -407,7 +407,7 @@ const STUDIES: Preset[] = [
     name: "Twin shores",
     like: "GTA Vice City",
     settings: {
-      ...crowd(0.6, 0.6, 0.9),
+      ...crowd(0.95, 0.64, 1.29),
       ...coast(50, 0, 25, 5, 20),
       ...land(9, 4, 16, 14, 7, 18, 0, 13),
       seed: "twin-shores",
@@ -437,7 +437,7 @@ const STUDIES: Preset[] = [
     name: "Three cities, one state",
     like: "GTA San Andreas",
     settings: {
-      ...crowd(1.05, 0.9, 3),
+      ...crowd(1.97, 1.51, 3.78),
       ...coast(40, 38, 8, 8, 6),
       ...land(5, 4, 5, 9, 7, 5, 44, 6),
       seed: "three-cities",
@@ -463,7 +463,7 @@ const STUDIES: Preset[] = [
     name: "Four boroughs",
     like: "GTA IV",
     settings: {
-      ...crowd(0.95, 0.35, 0.7),
+      ...crowd(1.16, 0.39, 0.27),
       ...coast(20, 5, 45, 28, 2),
       ...land(16, 9, 7, 30, 16, 3, 0, 6),
       seed: "four-boroughs",
@@ -492,7 +492,7 @@ const STUDIES: Preset[] = [
     name: "Three boroughs",
     like: "GTA Chinatown Wars",
     settings: {
-      ...crowd(0.62, 0.3, 0.5),
+      ...crowd(0.78, 0.26, 0.67),
       ...coast(20, 0, 50, 30, 0),
       ...land(18, 9, 8, 31, 13, 3, 0, 6),
       seed: "three-boroughs",
@@ -515,7 +515,7 @@ const STUDIES: Preset[] = [
     name: "City and county",
     like: "GTA V",
     settings: {
-      ...crowd(0.7, 0.55, 5),
+      ...crowd(0.8, 0.55, 2.6),
       ...coast(35, 50, 3, 8, 4),
       ...land(3, 2, 7, 7, 6, 4, 60, 4),
       seed: "city-and-county",
@@ -544,7 +544,7 @@ const STUDIES: Preset[] = [
     name: "Keys and marsh",
     like: "GTA VI",
     settings: {
-      ...crowd(0.9, 0.9, 4),
+      ...crowd(0.91, 0.64, 1.75),
       ...coast(28, 0, 6, 4, 62),
       ...land(4, 2, 8, 8, 4, 9, 46, 6),
       seed: "keys-and-marsh",
