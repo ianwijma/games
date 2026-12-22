@@ -893,6 +893,9 @@ export function createSaveStore(options: SaveStoreOptions = {}): SaveStore {
           fence();
           return stopped(revision);
         }
+        // A full save's transaction ended: IndexedDB ran every earlier one of this world first, so
+        // no copy's transaction is open any more.
+        openCopy = null;
         return verdict === "written"
           ? { status: "written", revision, sizeBytes: row.sizeBytes }
           : { status: verdict, revision };
@@ -998,12 +1001,21 @@ export function createSaveStore(options: SaveStoreOptions = {}): SaveStore {
     let recoveryRunning = false;
     let recoveryPending: Job | null = null;
 
+    /**
+     * The transaction of the last copy, until it completes or aborts. A copy that timed out gave up,
+     * but its transaction stays queued; a new one behind it would only make the queue longer (and a
+     * full save wait longer), so no copy starts while one is open.
+     */
+    let openCopy: object | null = null;
+
     /** One attempt at one copy. Never throws, never retries. */
     async function recoveryAttempt(envelope: SaveEnvelope): Promise<WriteResult> {
       const revision = envelope.revision;
       if (fenced || released) return stopped(revision);
       // A full save in flight comes first: it drops the copy when it lands anyway.
       if (running || pending) return { status: "stale", revision };
+      // An earlier copy's transaction is still open (its write hung): this one waits for the next turn.
+      if (openCopy !== null) return { status: "stale", revision };
       try {
         const { enc, body } = await encode(envelope);
         const row: RecoveryRow = {
@@ -1031,7 +1043,15 @@ export function createSaveStore(options: SaveStoreOptions = {}): SaveStore {
           enc,
           body,
         };
-        const verdict = await withTimeout(writeRecoveryRow(row, gen, worldId), writeTimeoutMs);
+        // Open until the transaction itself ends, completed or aborted, whatever the timeout says.
+        const mine = {};
+        openCopy = mine;
+        const ends = () => {
+          if (openCopy === mine) openCopy = null;
+        };
+        const transaction = writeRecoveryRow(row, gen, worldId);
+        transaction.then(ends, ends);
+        const verdict = await withTimeout(transaction, writeTimeoutMs);
         if (verdict === "fenced") {
           fence();
           return stopped(revision);

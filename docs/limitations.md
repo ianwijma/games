@@ -520,6 +520,9 @@ an answer that comes later while that sheet is open is written and the step goes
 that worked. When nothing reached the device for 3 minutes of play anyway, the owner sees a slip
 ("This world was not saved for a few minutes. This device may be too slow for it."); the next
 write that lands takes it away. A world at rest (nothing played) needs no write and shows none.
+A copy whose IndexedDB write hangs gives up after 10 s, but its transaction stays queued: no new
+copy starts until it completes or aborts (or a full save lands, which IndexedDB runs after it), so
+copies never pile up behind a stuck disk and a full save does not wait behind them.
 
 ## Not built yet (tracked here so it is not forgotten)
 

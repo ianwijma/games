@@ -1,7 +1,8 @@
 // @vitest-environment node
 import "fake-indexeddb/auto";
+import { createFakeClock } from "@games/relay-core";
 import { IDBFactory } from "fake-indexeddb";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { createSaveStore, type SaveStore, type WorldWriter } from "./save-store";
 import { createFakeLocks, type Faults, flakyFactory, toyEnvelope, toyGame } from "./save-test-util";
 
@@ -253,5 +254,54 @@ describe("the recovery copy", () => {
       kind: "background",
     });
     expect((await writer.saveRecovery(other)).status).toBe("failed");
+  });
+});
+
+describe("a copy whose write hangs", () => {
+  /** A store on a fake clock: the write timeout (2 s) passes only when the test says so. */
+  async function hanging() {
+    const faults: Faults = { failTx: 0, hangTx: false, blockedOpen: false };
+    const clock = createFakeClock();
+    const store = createSaveStore({
+      idb: flakyFactory(new IDBFactory(), faults),
+      locks: createFakeLocks(),
+      storage: null,
+      retryDelayMs: 1,
+      writeTimeoutMs: 2000,
+      clock,
+    });
+    const opened = await store.open(toyGame, W);
+    if (!opened.ok) throw new Error(opened.message);
+    return { store, writer: opened.writer, faults, clock };
+  }
+
+  /** Whether `pending` has settled once the promise chains of this moment ran (no time passes). */
+  const settledNow = async (pending: Promise<unknown>) => {
+    let done = false;
+    void pending.then(() => {
+      done = true;
+    });
+    for (let i = 0; i < 20; i++) await Promise.resolve();
+    return done;
+  };
+
+  test("no new copy starts while the transaction of an earlier one is still open, also after it timed out", async () => {
+    const { store, writer, faults, clock } = await hanging();
+    await full(writer, 100);
+    faults.hangTx = true; // the transaction runs, but its end is never reported
+    const first = copy(writer, 200);
+    await vi.waitFor(() => expect(clock.pendingTimers()).toBeGreaterThan(0));
+    clock.advance(2000);
+    expect((await first).status, "the copy gave up").toBe("failed");
+    // Its transaction is still open: the next copy does not queue another one behind it.
+    faults.hangTx = false;
+    const second = copy(writer, 300);
+    expect(await settledNow(second), "answered at once, without a transaction").toBe(true);
+    expect((await second).status).toBe("stale");
+    // A full save keeps priority: it goes, and once it landed every earlier transaction of the
+    // world has ended (IndexedDB runs them in order), so copies go again.
+    expect((await full(writer, 400)).status).toBe("written");
+    expect((await copy(writer, 500)).status).toBe("written");
+    expect(await moneyOf(store)).toBe(500);
   });
 });
