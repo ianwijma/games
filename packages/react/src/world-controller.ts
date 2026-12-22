@@ -47,6 +47,8 @@ export interface WorldSession {
     roomMeta: Json | null;
     status: string;
     phase: string | null;
+    /** This page hosts the room now. */
+    isHost?: boolean;
     /** The run's view: its load sheet (`saveLost`, `loadFailed`) says the world was never installed. */
     view?: { saveLost?: unknown; loadFailed?: unknown } | null;
   };
@@ -189,6 +191,8 @@ export interface WorldController {
    * worker a capture paused on its own; the controller does when its last hold ends.
    */
   holdsRun(): boolean;
+  /** This page hosts the room now (the fenced bar: leaving closes it for everyone). */
+  hosting?(): boolean;
   /** A recovery read the saved row after all (it was late): the world's name and dates are the row's. */
   setInfo(info: WorldInfo): void;
   /**
@@ -1334,6 +1338,13 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
     },
     stamp,
     holdsRun: () => !disposed && !discarded && isHeld(),
+    hosting() {
+      try {
+        return session.getSnapshot().isHost === true;
+      } catch {
+        return false;
+      }
+    },
     setInfo(next) {
       info = next;
     },

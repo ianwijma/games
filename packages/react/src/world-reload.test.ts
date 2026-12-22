@@ -923,6 +923,7 @@ describe("world game: every hold ends (the world runs with copies on, a sheet sa
     await idle(60);
     expect(host().tick, "this tab does not run the world").toBe(tick);
     expect(c.holdsRun()).toBe(true);
+    expect(c.hosting?.(), "still the host: the bar says leaving closes the room").toBe(true);
     other.writer.release();
   });
 

@@ -8,6 +8,8 @@ export { FENCED_MESSAGE, LOCKED_MESSAGE };
 
 /** Under `FENCED_MESSAGE`: this tab no longer runs the world either (2C, its owner is the other tab). */
 export const FENCED_STOPPED = "The world is stopped in this tab.";
+/** On the fenced bar while this tab still hosts the room: Leave ends it for the guests. */
+export const FENCED_LEAVE_CLOSES = "Leaving closes the room for everyone.";
 
 /** d120: iPhone Safari outside a Home Screen app. */
 export const HOME_SCREEN_LINE = "Add this site to your Home Screen to keep your worlds safe.";
