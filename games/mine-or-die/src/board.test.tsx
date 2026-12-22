@@ -3100,6 +3100,81 @@ describe("Board: the machine panel (3A)", () => {
       });
     });
 
+    type Finger = { identifier: number; clientX: number; clientY: number };
+    /** A touch event with these fingers down; whether the page cancelled it. */
+    const touch = (target: Element, type: string, fingers: Finger[]): boolean => {
+      const e = new globalThis.Event(type, { bubbles: true, cancelable: true });
+      Object.defineProperty(e, "touches", { value: fingers });
+      act(() => {
+        target.dispatchEvent(e);
+      });
+      return e.defaultPrevented;
+    };
+    const finger = (id: number, y: number): Finger => ({ identifier: id, clientX: 40, clientY: y });
+    /** An open panel with an item in its bag (slot 6), and a body that can scroll (jsdom has no layout). */
+    const phonePanel = () => {
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      const w = withMachine("smelter");
+      const inv = w.rig.state.players[w.rig.ids[0] as string]?.inv;
+      if (inv) inv[6] = { item: "iron-ore", n: 5 };
+      mount(1, { rig: w.rig });
+      tapTile(w.rig, w.machine);
+      feed(w.machine, slots({ r: "iron-plate", in: [1], st: "idle" }));
+      const body = $(".mod-mbody");
+      for (const [name, value] of [
+        ["scrollHeight", 600],
+        ["clientHeight", 200],
+        ["scrollTop", 0],
+      ] as const) {
+        Object.defineProperty(body, name, { value, configurable: true });
+      }
+      return { body, a: slot(6) };
+    };
+
+    it("on a phone a drag holds the panel still: every touch move is cancelled, a second finger too; a finger not dragging still scrolls", () => {
+      const { body, a } = phonePanel();
+
+      // No drag: the body scrolls, the move is the browser's.
+      touch(a, "touchstart", [finger(1, 300)]);
+      expect(touch(a, "touchmove", [finger(1, 240)])).toBe(false);
+      touch(a, "touchend", []);
+
+      // A hold starts the drag; from then on even the first small move is cancelled.
+      touch(a, "touchstart", [finger(1, 300)]);
+      pointer(a, "pointerdown", 4, 40, 300);
+      act(() => vi.advanceTimersByTime(HOLD_MS + 10));
+      expect($(".mod-dragghost")).not.toBeNull();
+      expect(touch(a, "touchmove", [finger(1, 297)])).toBe(true);
+      expect(touch(a, "touchmove", [finger(1, 240)])).toBe(true);
+      // A second finger lands, moves and lifts: still cancelled.
+      touch(a, "touchstart", [finger(1, 240), finger(2, 500)]);
+      expect(touch(body, "touchmove", [finger(1, 200), finger(2, 480)])).toBe(true);
+      touch(a, "touchend", [finger(1, 200)]);
+      expect(touch(a, "touchmove", [finger(1, 150)])).toBe(true);
+
+      // The drag is over: a finger on the body scrolls again.
+      pointer(a, "pointerup", 4, 40, 150);
+      expect(host.querySelector(".mod-dragghost")).toBeNull();
+      touch(a, "touchend", []);
+      touch(a, "touchstart", [finger(3, 300)]);
+      expect(touch(a, "touchmove", [finger(3, 240)])).toBe(false);
+    });
+
+    it("a drag the browser cancels lets the panel scroll again", () => {
+      const { a } = phonePanel();
+      pointer(a, "pointerdown", 4, 40, 300);
+      act(() => vi.advanceTimersByTime(HOLD_MS + 10));
+      expect($(".mod-dragghost")).not.toBeNull();
+      act(() => {
+        a.dispatchEvent(
+          new PointerEvent("pointercancel", { pointerId: 4, bubbles: true, cancelable: true }),
+        );
+      });
+      expect(host.querySelector(".mod-dragghost")).toBeNull();
+      touch(a, "touchstart", [finger(1, 300)]);
+      expect(touch(a, "touchmove", [finger(1, 240)])).toBe(false);
+    });
+
     it("dropped on a slot that refuses, on another machine slot, or outside, nothing is sent", () => {
       const { m, machine } = open("smelter", [["iron-ore", 5]]);
       feed(machine, slots({ r: "iron-plate", in: [1], out: 2, st: "working" }));

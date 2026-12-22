@@ -26,7 +26,7 @@ import { formatMoney } from "./format";
 import { useSheetGuard } from "./guard";
 import type { Mine } from "./model";
 import type { SeatPopups } from "./pickup";
-import { HOLD_MS, HOLD_SLOP } from "./sheet-touch";
+import { HOLD_MS, HOLD_SLOP, setItemDrag } from "./sheet-touch";
 import {
   HOTBAR,
   ITEM_NAMES,
@@ -101,6 +101,7 @@ export function useSlotDrag(onDrop: (from: number, to: number | null) => void): 
     };
     const begin = (x: number, y: number) => {
       active = true;
+      setItemDrag(true);
       document.querySelector(`[data-slot="${index}"]`)?.setAttribute("data-dragging", "");
       setDrag({ item: slot.item, x, y });
     };
@@ -144,7 +145,10 @@ export function useSlotDrag(onDrop: (from: number, to: number | null) => void): 
       over?.removeAttribute("data-drop");
       document.querySelector(`[data-slot="${index}"]`)?.removeAttribute("data-dragging");
       over = null;
-      if (active) setDrag(null);
+      if (active) {
+        setDrag(null);
+        setItemDrag(false);
+      }
       active = false;
       cleanup.current = null;
     };
