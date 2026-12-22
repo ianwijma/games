@@ -15,8 +15,9 @@ import {
   type OverviewCache,
   resetOverviewCache,
 } from "../overview";
-import { TUNING, WORLD } from "../tuning";
-import type { ChunkDelta, DayReport, MineStatus, WorldSettings } from "../types";
+import { RECIPE_LIST, type RecipeId, recipeOf } from "../recipes";
+import { SMELTER_COAL_TICKS, TUNING, WORLD } from "../tuning";
+import type { ChunkDelta, DayReport, MachineStatus, MineStatus, WorldSettings } from "../types";
 import type { WorldView } from "../world";
 import type { Item, NetRun } from "./beltnet";
 import {
@@ -28,7 +29,16 @@ import {
   takeAsks,
 } from "./beltstore";
 import { applyPart, blockedIn, deltaFrom, isPart, mergeParts, parseKey } from "./chunk";
-import type { AreaNews, ChunkContent, ChunkPart, ReportRow } from "./wire";
+import {
+  type AreaNews,
+  type ChunkContent,
+  type ChunkPart,
+  MACHINE_STATUS,
+  type MachinePiece,
+  type MachineSlots,
+  type MachineWant,
+  type ReportRow,
+} from "./wire";
 
 const CHUNK = WORLD.chunk;
 
@@ -77,6 +87,9 @@ export interface AreaCache {
   wantReport: number | null;
   own: Slot[] | null;
   openedInv: { who: string; slots: Slot[] } | null;
+  /** The building the page wants open, and the newest piece for it (`s: null`: the host closed it). */
+  wantMachine: MachineWant | null;
+  openedMachine: MachinePiece | null;
   /** Installed chunk versions, evicted and needed keys and completed reports since the last news. */
   iv: Record<string, number>;
   drop: Set<string>;
@@ -103,6 +116,8 @@ export function createAreaCache(): AreaCache {
     wantReport: null,
     own: null,
     openedInv: null,
+    wantMachine: null,
+    openedMachine: null,
     iv: {},
     drop: new Set(),
     need: new Set(),
@@ -313,6 +328,57 @@ function applyInventory(cache: AreaCache, d: Record<string, unknown>): boolean {
   return false;
 }
 
+// -- an opened machine ------------------------------------------------------------------------------
+
+/** The slots of an opened machine as the page keeps them, or null when anything in them is invalid. */
+function validMachine(s: unknown): MachineSlots | null {
+  if (!isRecord(s)) return null;
+  const { r, in: fed, f, b, out, t, st } = s;
+  const recipe = r === null ? undefined : recipeOf(r);
+  if (r !== null && !recipe) return null;
+  const most = TUNING.stackSize;
+  if (!Array.isArray(fed) || fed.length !== (recipe?.fed.length ?? 0)) return null;
+  if (!fed.every((n) => isInt(n, 0, most))) return null;
+  if (!isInt(f, 0, most) || !isInt(out, 0, most)) return null;
+  if (!isInt(b, 0, SMELTER_COAL_TICKS) || !isInt(t, 0, 1_000_000)) return null;
+  if (!MACHINE_STATUS.includes(st as MachineStatus)) return null;
+  return {
+    r: recipe ? recipe.id : null,
+    in: [...(fed as number[])],
+    f,
+    b,
+    out,
+    t,
+    st: st as MachineStatus,
+  };
+}
+
+function applyMachine(cache: AreaCache, d: Record<string, unknown>): boolean {
+  const { id, x, y, s } = d;
+  const side = WORLD.maxSide - 1;
+  if (!isInt(id, 0, Number.MAX_SAFE_INTEGER) || !isInt(x, 0, side) || !isInt(y, 0, side)) {
+    return false;
+  }
+  const slots = s === null ? null : validMachine(s);
+  if (s !== null && slots === null) return false;
+  // Only the building the page wants: a piece still on its way after Close opens nothing.
+  if (cache.wantMachine?.id === id) cache.openedMachine = { k: "mc", id, x, y, s: slots };
+  return false;
+}
+
+/** The page wants this building open (or, with null, none). A piece of any other building is let go. */
+export function wantMachine(cache: AreaCache, want: MachineWant | null): void {
+  if (cache.wantMachine?.id === want?.id) return;
+  cache.wantMachine = want;
+  cache.openedMachine = null;
+}
+
+/** The building the page wants open now, or null. */
+export const wantedMachine = (cache: AreaCache): MachineWant | null => cache.wantMachine;
+
+/** The newest piece for the wanted building, or null. Its `s` is null once the host closed it. */
+export const openedMachine = (cache: AreaCache): MachinePiece | null => cache.openedMachine;
+
 // -- the cache, as the core drives it ---------------------------------------------------------------
 
 /**
@@ -341,6 +407,8 @@ export function applyArea(cache: AreaCache, d: unknown): boolean {
     case "bl":
       applyBeltPiece(cache.belts, d);
       return false;
+    case "mc":
+      return applyMachine(cache, d);
     default:
       return false;
   }
@@ -499,6 +567,26 @@ export function armsOf(cache: AreaCache, key: string): ArmInfo[] {
       index: Number(k),
       item: item < 0 ? null : (ITEM_IDS[item] as ItemId),
       mode: mode as 0 | 1 | 2,
+    }))
+    .sort((a, b) => a.index - b.index);
+}
+
+/** A smelter or crafter of an installed chunk: its recipe (null: none) and the status its picture shows. */
+export interface MachineInfo {
+  index: number;
+  recipe: RecipeId | null;
+  status: MachineStatus;
+}
+
+/** The smelters and crafters of an installed chunk, in tile order. */
+export function machinesOf(cache: AreaCache, key: string): MachineInfo[] {
+  const have = cache.chunks.get(key);
+  if (!have) return [];
+  return Object.entries(have.content.mc)
+    .map(([k, [recipe, status]]) => ({
+      index: Number(k),
+      recipe: recipe < 0 ? null : (RECIPE_LIST[recipe]?.id ?? null),
+      status: MACHINE_STATUS[status] as MachineStatus,
     }))
     .sort((a, b) => a.index - b.index);
 }

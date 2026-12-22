@@ -153,6 +153,7 @@ import type {
   Controls,
   Event,
   Head,
+  MachineStatus,
   MineStatus,
   Rot,
   Snapshot,
@@ -552,12 +553,14 @@ export function Board(props: BoardProps) {
     ores: Map<string, ItemId>;
     chests: Map<string, boolean>;
     arms: Map<string, ArmPicture>;
+    machines: Map<string, MachineStatus>;
   }>({
     belts: new BeltRuns(),
     mines: new Map(),
     ores: new Map(),
     chests: new Map(),
     arms: new Map(),
+    machines: new Map(),
   });
 
   // The mines' pictures (status and ore) come from the installed chunks. A chunk is read again only
@@ -576,6 +579,7 @@ export function Board(props: BoardProps) {
       pics.ores.clear();
       pics.chests.clear();
       pics.arms.clear();
+      pics.machines.clear();
     }
     const keys = installedKeys(cache);
     for (const key of keys) {
