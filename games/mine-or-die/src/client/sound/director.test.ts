@@ -479,7 +479,39 @@ describe("chunk changes", () => {
     expect(r.run(500)).toEqual([]);
   });
 
-  it("a mine ran empty, and ore dug out by hand", () => {
+  it("ore dug out by hand (a `tk` diff), with no mine on the tile", () => {
+    // A tile of the map (seed 7) with ore in it, and the listener in its chunk.
+    const terrain = cacheView(createAreaCache(), 7, SETTINGS);
+    let found: { cx: number; cy: number; index: number; amount: number } | null = null;
+    for (let cy = 0; cy < SETTINGS.side / CHUNK && !found; cy++) {
+      for (let cx = 0; cx < SETTINGS.side / CHUNK && !found; cx++) {
+        const t = terrainOf(terrain, cx, cy);
+        for (let i = 0; i < CHUNK * CHUNK && !found; i++) {
+          const o = t.overlay[i] as number;
+          const amount = t.amount[i] as number;
+          if (o >= 1 && o <= 4 && amount >= 3) found = { cx, cy, index: i, amount };
+        }
+      }
+    }
+    if (!found) throw new Error("the test map has no ore");
+    const { cx, cy, index, amount } = found;
+    const key = `${cx},${cy}`;
+    const r = rig({ x: cx * CHUNK + 8, y: cy * CHUNK + 8 });
+    const taken = (n: number): ChunkContent =>
+      content((c) => {
+        c.tk[String(index)] = n;
+      });
+    put(r.cache, key, 1, taken(amount - 2));
+    r.settle();
+    // Some left: silent. Nothing left: heard, once.
+    putDiff(r.cache, key, 2, 1, taken(amount - 2), taken(amount - 1));
+    expect(r.run(300)).toEqual([]);
+    putDiff(r.cache, key, 3, 2, taken(amount - 1), taken(amount));
+    expect(r.frame()).toEqual(["oreOut"]);
+    expect(r.run(300)).toEqual([]);
+  });
+
+  it("a mine ran empty", () => {
     const r = rig();
     const mined = content((c) => {
       c.b[at(4, 4)] = ["mine", 0, nextId++, "p"];
@@ -526,14 +558,42 @@ describe("chunk changes", () => {
     r.settle();
     putDiff(r.cache, "7,7", 2, 1, base, felled(base, 3, 3));
     expect(r.run(300)).toEqual([]);
-    // Walk to it: the diff that came meanwhile is not heard, a later one is only after 2 s.
-    r.f.drawn = { x: 7 * CHUNK + 8, y: 7 * CHUNK + 8 };
-    r.f.camera = r.f.drawn;
-    r.f.scene = [player(0, r.f.drawn.x, r.f.drawn.y)];
+  });
+
+  it("a chunk that just came within hearing is heard only after 2 s, with no jump and no quiet time", () => {
+    const r = rig();
+    // Chunk 4,1 starts 44 tiles east of the listener; hearing is 14 tiles from its near edge.
+    const edge = 4 * CHUNK;
+    put(r.cache, "4,1", 1, base);
+    r.settle();
+    const go = (x: number): void => {
+      r.f.drawn = { x, y: 20 };
+      r.f.camera = r.f.drawn;
+      r.f.scene = [player(0, x, 20)];
+    };
+    const trees = (names: string[]): string[] => names.filter((n) => n === "treeFall");
+    // Approach in steps of 5 tiles (a jump is more than 8, a stride more than 2): the quiet time
+    // never starts. The last stop is just out of hearing.
+    const stop = edge - SOUND.hearingTiles - 1;
+    for (let x = 20; x < stop; x += 5) {
+      go(x);
+      r.run(100);
+    }
+    go(stop);
     r.run(100);
     const one = felled(base, 3, 3);
-    putDiff(r.cache, "7,7", 3, 2, one, felled(one, 4, 4));
-    expect(r.run(500)).toEqual([]);
+    putDiff(r.cache, "4,1", 2, 1, base, one);
+    expect(trees(r.run(300))).toEqual([]);
+    // Two tiles on: the chunk is within hearing now. A diff in the first 2 s is not heard...
+    go(stop + 2);
+    r.run(100);
+    const two = felled(one, 4, 4);
+    putDiff(r.cache, "4,1", 3, 2, one, two);
+    expect(trees(r.run(1000))).toEqual([]);
+    // ...one after it is.
+    r.run(1000);
+    putDiff(r.cache, "4,1", 4, 3, two, felled(two, 5, 5));
+    expect(trees(r.run(100))).toEqual(["treeFall"]);
   });
 
   it("another cache, a new stream or a quiet time makes the changes silent", () => {

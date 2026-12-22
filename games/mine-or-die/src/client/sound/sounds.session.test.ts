@@ -8,7 +8,7 @@
  * every time.
  */
 import type { ActionAnswer } from "@games/realtime";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it as vitestIt } from "vitest";
 import { type AreaCache, cacheView } from "../../area/guest";
 import { openTable, type TableRig } from "../../area/harness";
 import { GROUND } from "../../gen";
@@ -26,8 +26,18 @@ import { createMixer } from "./mixer";
 const STEP = 50;
 /** The fake seconds a page needs before it listens: the quiet time (3 s) and the listening (2 s). */
 const SETTLE_MS = 6000;
-/** Every sound the mixer let through, in any test of this file (the last test compares). */
+/** Every sound the mixer let through since the last test cleared it (the last test compares). */
 const HEARD = new Set<string>();
+
+/**
+ * Every session test, kept to be run again by the last one: that test fills `HEARD` itself, so it
+ * does not depend on which other tests of the file ran, or in which order.
+ */
+const SCENARIOS: (() => Promise<void>)[] = [];
+const it = (name: string, fn: () => Promise<void>, timeout?: number): void => {
+  SCENARIOS.push(fn);
+  vitestIt(name, fn, timeout);
+};
 
 interface Heard {
   name: string;
@@ -688,8 +698,15 @@ describe("the rest of the sounds, over the session", () => {
 });
 
 describe("the end of the file", () => {
-  it("every name in EFFECTS and LOOPS was heard somewhere", () => {
-    const names = [...EFFECT_NAMES, ...LOOP_NAMES];
-    expect(names.filter((n) => !HEARD.has(n))).toEqual([]);
-  });
+  vitestIt(
+    "every name in EFFECTS and LOOPS is heard when the session tests are run again here",
+    async () => {
+      HEARD.clear();
+      expect(SCENARIOS.length).toBeGreaterThan(10);
+      for (const scenario of SCENARIOS) await scenario();
+      const names = [...EFFECT_NAMES, ...LOOP_NAMES];
+      expect(names.filter((n) => !HEARD.has(n))).toEqual([]);
+    },
+    300_000,
+  );
 });
