@@ -792,7 +792,9 @@ describe("view", () => {
   });
 });
 
-describe("full games through the table", () => {
+// Up to 12 pages in one process: every commit packs the state and 11 views and 11 guests unpack
+// them (d171), about 1.8 times the time of the same games unpacked. 15 s keeps a slow CI runner safe.
+describe("full games through the table", { timeout: 15_000 }, () => {
   for (const n of [2, 3, 12]) {
     it(`plays one round to the end with ${n} players`, async () => {
       const table = await started(n, config({ goal: { mode: "rounds", target: 1 } }));

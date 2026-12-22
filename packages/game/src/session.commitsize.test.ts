@@ -3,8 +3,11 @@ import type { ClientMessage } from "@games/protocol";
 import { createFakeClock, Hub } from "@games/relay-core";
 import { describe, expect, it } from "vitest";
 import { createSessionCore, type PlayDriver } from "./driver";
-import { createTable } from "./testing";
+import { createTable, useFastPackCodec } from "./testing";
 import { defineGame } from "./types";
+
+// 20 sessions in one process: pack with Node's sync zlib (same bytes) like the tables do (d246).
+useFastPackCodec();
 
 const SEATS = 20;
 const MAX_COMMIT_BYTES = 32_000;
