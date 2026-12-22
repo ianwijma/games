@@ -1,5 +1,5 @@
 import { it } from "vitest";
-import { buildStep2, buildStep3 } from "./saves.fixtures";
+import { buildDemo, buildStep2, buildStep3 } from "./saves.fixtures";
 
 /** `PRINT_SAVE=1 npx vitest run src/saves.print.test.ts` prints the step 2 fixture (`test/saves/step2.json`). */
 it.skipIf(!process.env.PRINT_SAVE)("prints step2", () => {
@@ -9,4 +9,9 @@ it.skipIf(!process.env.PRINT_SAVE)("prints step2", () => {
 /** The same for the step 3 fixture (`test/saves/step3.json`). */
 it.skipIf(!process.env.PRINT_SAVE)("prints step3", () => {
   process.stdout.write(`@@step3.json\n${JSON.stringify(buildStep3())}\n@@end\n`);
+});
+
+/** The demo world for the designer's video (3A): a save to import, read from the printed text. */
+it.skipIf(!process.env.PRINT_SAVE)("prints demo", () => {
+  process.stdout.write(`@@demo.json\n${JSON.stringify(buildDemo())}\n@@end\n`);
 });
