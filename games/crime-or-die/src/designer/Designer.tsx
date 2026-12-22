@@ -10,19 +10,35 @@ import { type Camera, CityView, type Stats } from "../draw/index";
 import {
   BUILDING_STRIDE,
   type City,
+  type FromLink,
   fromQuery,
   GENERATOR_VERSION,
   type Label,
   LOOK_SETTINGS,
   MAP_SETTINGS,
   PRESETS,
+  type Preset,
   type Settings,
   toQuery,
   type Value,
 } from "../map/index";
 import { Groups } from "./controls";
 import { attachHands, limitZoom, zoomAt } from "./hands";
+import { Menu, NamePopup, SurePopup } from "./popups";
+import {
+  freeName,
+  fromFile,
+  isBuiltIn,
+  isTaken,
+  mapPart,
+  presetSettings,
+  readMine,
+  sameMap,
+  toFile,
+  writeMine,
+} from "./shelf";
 import { FLIGHT_MS, flight, type SpeedResult, score } from "./speed";
+import { readSpot, spotText } from "./spot";
 import { newSeed, surprise } from "./surprise";
 import type { FromWorker } from "./worker";
 import "./designer.css";
@@ -30,29 +46,31 @@ import "./designer.css";
 /** The bundler replaces `process.env.NEXT_PUBLIC_*`; this package does not load Node's types. */
 declare const process: { env: { NEXT_PUBLIC_TEST_TOOLS?: string } };
 
-const MINE = "crime-or-die-presets";
-type Mine = { name: string; settings: Settings }[];
-
-/** Storage can be full, blocked or edited by hand; then there are simply no own presets. */
-function readMine(): Mine {
-  try {
-    const list = JSON.parse(localStorage.getItem(MINE) ?? "[]");
-    return Array.isArray(list) ? list.filter((p) => typeof p?.name === "string" && p.settings) : [];
-  } catch {
-    return [];
-  }
-}
-function writeMine(list: Mine) {
-  try {
-    localStorage.setItem(MINE, JSON.stringify(list));
-  } catch {
-    // Not kept then.
-  }
+function download(name: string, content: Blob) {
+  const url = URL.createObjectURL(content);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
-const mapPart = (s: Settings): Settings =>
-  Object.fromEntries(MAP_SETTINGS.map((m) => [m.name, s[m.name] ?? m.value]));
-const sameMap = (a: Settings, b: Settings) => MAP_SETTINGS.every((m) => a[m.name] === b[m.name]);
+async function copy(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    // Only secure pages get the clipboard. A page on the local network has to do it the old way.
+    const area = document.createElement("textarea");
+    area.value = text;
+    area.style.position = "fixed";
+    document.body.append(area);
+    area.select();
+    const done = document.execCommand("copy");
+    area.remove();
+    return done;
+  }
+}
 
 /** The set with this key put in, or taken out when it was there. */
 function flip(set: Set<string>, key: string): Set<string> {
@@ -98,16 +116,13 @@ function Code({ link }: { link: string }) {
 
 /** The settings come from the address, which only exists in the browser. */
 export function Designer() {
-  const [first, setFirst] = useState<ReturnType<typeof fromQuery> | null>(null);
-  useEffect(() => setFirst(fromQuery(window.location.search)), []);
-  return (
-    <div className="cod-designer">
-      {first && <Studio first={first.settings} from={first.generator} />}
-    </div>
-  );
+  const [link, setLink] = useState<FromLink | null>(null);
+  useEffect(() => setLink(fromQuery(window.location.search)), []);
+  return <div className="cod-designer">{link && <Studio link={link} />}</div>;
 }
 
-function Studio({ first, from }: { first: Settings; from: number }) {
+function Studio({ link }: { link: FromLink }) {
+  const first = link.settings;
   const [values, setValues] = useState(first);
   const [made, setMade] = useState<Settings | null>(null);
   const [locks, setLocks] = useState(() => new Set<string>());
@@ -120,16 +135,25 @@ function Studio({ first, from }: { first: Settings; from: number }) {
   const [busy, setBusy] = useState<{ text: string; part: number } | null>(null);
   const [info, setInfo] = useState<Info | null>(null);
   const [message, setMessage] = useState<string | null>(
-    from === GENERATOR_VERSION
+    link.generator === GENERATOR_VERSION || link.code
       ? null
       : "This link was made with another version of the generator, so the map can differ.",
   );
+  /** Set when the generator no longer makes the map this link was made of. */
+  const [drift, setDrift] = useState<{ was: string; now: string } | null>(null);
   const [fps, setFps] = useState(0);
   const [stats, setStats] = useState<Stats>({ calls: 0, triangles: 0, things: 0 });
   const [result, setResult] = useState<SpeedResult | "running" | null>(null);
   const [labels, setLabels] = useState<Label[]>([]);
-  const [mine, setMine] = useState<Mine>([]);
-  const [name, setName] = useState("");
+  const [mine, setMine] = useState(readMine);
+  /** The preset these settings started from. They may have changed since. */
+  const [chosen, setChosen] = useState<string | null>(
+    () =>
+      link.preset ??
+      [...PRESETS, ...mine].find((p) => sameMap(presetSettings(p), first))?.name ??
+      null,
+  );
+  const [popup, setPopup] = useState<"save" | "rename" | "delete" | null>(null);
   const [showCode, setShowCode] = useState(false);
 
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -150,17 +174,32 @@ function Studio({ first, from }: { first: Settings; from: number }) {
   latest.current = values;
   const madeNow = useRef(made);
   madeNow.current = made;
+  const chosenNow = useRef(chosen);
+  chosenNow.current = chosen;
+  const codeNow = useRef<string | undefined>(undefined);
+  /** The map code in the link that opened this page, until the first map is there to compare. */
+  const promised = useRef(link.code);
+  const picker = useRef<HTMLInputElement>(null);
+  const spot = useRef<HTMLInputElement>(null);
 
-  /** What the address should say: the map on the screen, with the look and the spot of this moment. */
-  const linkFor = useCallback((changedOnly = false) => {
+  /**
+   * The map on the screen as a link, with the look and the spot of this moment. `whole` leaves the
+   * spot out, so it opens on the whole map.
+   */
+  const linkFor = useCallback((how: { changedOnly?: boolean; whole?: boolean } = {}) => {
     const v = view.current;
     const settings = { ...latest.current, ...(madeNow.current ?? {}) };
     if (v) {
-      settings["view-x"] = Math.round(v.camera.x);
-      settings["view-y"] = Math.round(v.camera.y);
-      settings["view-height"] = Math.round(v.camera.height);
+      settings["view-x"] = how.whole ? 0 : Math.round(v.camera.x);
+      settings["view-y"] = how.whole ? 0 : Math.round(v.camera.y);
+      settings["view-height"] = how.whole ? 0 : Math.round(v.camera.height);
     }
-    return `${window.location.origin}${window.location.pathname}${toQuery(settings, changedOnly)}`;
+    const query = toQuery(settings, {
+      changedOnly: how.changedOnly,
+      preset: chosenNow.current ?? undefined,
+      code: codeNow.current,
+    });
+    return `${window.location.origin}${window.location.pathname}${query}`;
   }, []);
 
   /** Browsers allow only so many address changes per second, so wait for a pause. */
@@ -209,7 +248,12 @@ function Studio({ first, from }: { first: Settings; from: number }) {
           w.terminate();
           setBusy(null);
           madeNow.current = wanted;
+          codeNow.current = step.city.code;
           setMade(wanted);
+          if (promised.current && promised.current !== step.city.code) {
+            setDrift({ was: promised.current, now: step.city.code });
+          }
+          promised.current = null;
           setInfo({
             code: step.city.code,
             ms: data.ms,
@@ -272,6 +316,12 @@ function Studio({ first, from }: { first: Settings; from: number }) {
       v.look = latest.current;
       v.draw(now);
       count++;
+      // Follows the camera, except while someone types in it.
+      const field = spot.current;
+      if (field && document.activeElement !== field) {
+        const text = spotText(v.camera);
+        if (field.value !== text) field.value = text;
+      }
       if (now - since > 500) {
         setFps(Math.round((count * 1000) / (now - since)));
         setStats(v.stats);
@@ -318,9 +368,10 @@ function Studio({ first, from }: { first: Settings; from: number }) {
   // Back and forward in the browser are undo and redo.
   useEffect(() => {
     const back = () => {
-      const { settings } = fromQuery(window.location.search);
+      const { settings, preset } = fromQuery(window.location.search);
       setValues(settings);
       latest.current = settings;
+      setChosen(preset);
       const v = view.current;
       const height = Number(settings["view-height"]);
       if (v && height > 0) {
@@ -331,8 +382,6 @@ function Studio({ first, from }: { first: Settings; from: number }) {
     window.addEventListener("popstate", back);
     return () => window.removeEventListener("popstate", back);
   }, [run]);
-
-  useEffect(() => setMine(readMine()), []);
 
   const dirty = made !== null && !sameMap(values, made);
   useEffect(() => {
@@ -361,12 +410,18 @@ function Studio({ first, from }: { first: Settings; from: number }) {
   const go = (settings: Settings, fit = false) => {
     setValues(settings);
     latest.current = settings;
+    promised.current = null;
+    setDrift(null);
     run(settings, "push", fit);
   };
-  const loadPreset = (settings: Settings) => {
-    const base = fromQuery("").settings;
-    const look = Object.fromEntries(LOOK_SETTINGS.map((s) => [s.name, values[s.name] ?? s.value]));
-    go({ ...base, ...look, ...settings }, true);
+  /** The address and the list both say which preset it is, so both change together. */
+  const choose = (name: string | null) => {
+    chosenNow.current = name;
+    setChosen(name);
+  };
+  const loadPreset = (preset: Preset, fit = true) => {
+    choose(preset.name);
+    go({ ...values, ...mapPart(presetSettings(preset)) }, fit);
   };
 
   /** A street corner near the middle of the screen, or in the main downtown when far away. */
@@ -398,6 +453,18 @@ function Studio({ first, from }: { first: Settings; from: number }) {
     if (camera && view.current) view.current.camera = camera;
     saveSoon();
   };
+  const goToSpot = () => {
+    const v = view.current;
+    if (!v || !spot.current) return;
+    const wanted = readSpot(spot.current.value, v.camera);
+    if (!wanted) {
+      setMessage("Type a spot like 300, -200, 180, or paste a link.");
+      return;
+    }
+    lookAt({ ...wanted, height: limitZoom(v, wanted.height) });
+    spot.current.blur();
+    setPanel(null);
+  };
   const zoom = (factor: number) => {
     const v = view.current;
     if (v) zoomAt(v, factor, v.canvas.clientWidth / 2, v.canvas.clientHeight / 2);
@@ -421,20 +488,22 @@ function Studio({ first, from }: { first: Settings; from: number }) {
     test.current = { start: 0, frames: [], all, street, back };
   };
 
-  const share = async () => {
-    const link = linkFor();
-    window.history.replaceState(null, "", link);
-    try {
-      if (navigator.share && matchMedia("(pointer: coarse)").matches) {
-        await navigator.share({ title: "Crime or Die map", url: link });
+  const share = async (whole: boolean) => {
+    const url = linkFor({ whole });
+    window.history.replaceState(null, "", linkFor());
+    if (navigator.share && matchMedia("(pointer: coarse)").matches) {
+      try {
+        await navigator.share({ title: "Crime or Die map", url });
         return;
+      } catch (e) {
+        // Closing the share sheet is not a problem; anything else falls back to copying.
+        if (e instanceof DOMException && e.name === "AbortError") return;
       }
-      await navigator.clipboard.writeText(link);
-      setMessage("Link copied.");
-    } catch (e) {
-      if (e instanceof DOMException && e.name === "AbortError") return;
-      setMessage("Could not copy. The link is in the address bar.");
     }
+    const what = whole ? "Link to the whole map" : "Link to this spot";
+    setMessage(
+      (await copy(url)) ? `${what} copied.` : "Could not copy. The link is in the address bar.",
+    );
   };
   const saveImage = () => {
     const v = view.current;
@@ -443,30 +512,63 @@ function Studio({ first, from }: { first: Settings; from: number }) {
     v.settle();
     v.draw(performance.now());
     v.canvas.toBlob((blob) => {
-      if (!blob) return;
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `crime-or-die-${values.seed}.png`;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      if (blob) download(`crime-or-die-${values.seed}.png`, blob);
     });
-  };
-  const keep = () => {
-    const title = name.trim();
-    if (!title) return;
-    const next = [
-      ...mine.filter((p) => p.name !== title),
-      { name: title, settings: mapPart(values) },
-    ];
-    setMine(next);
-    writeMine(next);
-    setName("");
   };
 
   const changes = made ? MAP_SETTINGS.filter((m) => made[m.name] !== values[m.name]).length : 0;
   const all = [...PRESETS, ...mine];
-  const current = all.find((p) => sameMap({ ...fromQuery("").settings, ...p.settings }, values));
+  const current = all.find((p) => p.name === chosen);
+  const own = current !== undefined && mine.includes(current);
+  const altered = current !== undefined && !sameMap(presetSettings(current), values);
+  const title = current ? `${current.name}${altered ? " (changed)" : ""}` : "Your own settings";
+
+  /** Keeps the list of own presets, and says so when the browser will not. */
+  const keep = (list: Preset[], done: string) => {
+    setMine(list);
+    setMessage(
+      writeMine(list)
+        ? done
+        : "This browser does not keep presets. Use Export to save it as a file.",
+    );
+    // At once: the old name in the address no longer means anything.
+    window.history.replaceState(null, "", linkFor());
+  };
+  const savePreset = (name: string) => {
+    const others = mine.filter((p) => !isTaken(p.name, [{ name, settings: {} }]));
+    choose(name);
+    keep([...others, { name, settings: mapPart(values) }], `Saved as ${name}.`);
+  };
+  const renamePreset = (name: string) => {
+    choose(name);
+    keep(
+      mine.map((p) => (p === current ? { ...p, name } : p)),
+      `Renamed to ${name}.`,
+    );
+  };
+  const deletePreset = () => {
+    choose(null);
+    keep(
+      mine.filter((p) => p !== current),
+      `${current?.name} deleted. Its settings are still on the screen.`,
+    );
+  };
+  const exportPreset = () => {
+    const file = toFile({ name: current?.name ?? String(values.seed), settings: values });
+    download(file.name, new Blob([file.text], { type: "application/json" }));
+  };
+  const importPreset = async (file: File) => {
+    // A preset is a few kilobytes; anything big is another file.
+    const found = file.size < 1_000_000 ? fromFile(await file.text()) : null;
+    if (!found) {
+      setMessage(`${file.name} is not a Crime or Die preset.`);
+      return;
+    }
+    const preset = { name: freeName(found.name, mine), settings: found.settings };
+    keep([...mine, preset], `Imported as ${preset.name}.`);
+    loadPreset(preset);
+  };
+  const locked = "Built-in presets stay as they are";
   const regenerate = busy ? (
     <button
       type="button"
@@ -510,28 +612,94 @@ function Studio({ first, from }: { first: Settings; from: number }) {
           aria-expanded={panel === "file"}
           onClick={() => setPanel(panel === "file" ? null : "file")}
         >
-          <span>{current?.name ?? String(values.seed)}</span>
+          <span>{current ? title : String(values.seed)}</span>
           <span aria-hidden="true">{panel === "file" ? "▴" : "▾"}</span>
         </button>
         <div className="cod-file" data-open={panel === "file" || undefined}>
           <strong className="cod-title">Crime or Die map</strong>
-          <label className="cod-field">
-            <span>Preset</span>
-            <select
-              value={current?.name ?? ""}
-              onChange={(e) => {
-                const p = all.find((q) => q.name === e.target.value);
-                if (p) loadPreset(p.settings);
-              }}
+          <div className="cod-preset">
+            <label className="cod-field">
+              <span>Preset</span>
+              <select
+                value={current?.name ?? ""}
+                onChange={(e) => {
+                  const p = all.find((q) => q.name === e.target.value);
+                  if (p) loadPreset(p);
+                }}
+              >
+                {!current && <option value="">{title}</option>}
+                <optgroup label="Built-in">
+                  {PRESETS.map((p) => (
+                    <option key={p.name} value={p.name}>
+                      {p === current ? title : p.name}
+                    </option>
+                  ))}
+                </optgroup>
+                {mine.length > 0 && (
+                  <optgroup label="Yours">
+                    {mine.map((p) => (
+                      <option key={p.name} value={p.name}>
+                        {p === current ? title : p.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
+              </select>
+            </label>
+            <Menu
+              label="Preset options"
+              className="cod-dots"
+              items={[
+                {
+                  label: "Save…",
+                  note: "Keep these settings under a name",
+                  onPick: () => setPopup("save"),
+                },
+                {
+                  label: "Rename…",
+                  note: own ? undefined : locked,
+                  disabled: !own,
+                  onPick: () => setPopup("rename"),
+                },
+                {
+                  label: "Reset",
+                  note: `Back to ${current?.name ?? "Dusk City"}`,
+                  disabled: current !== undefined && !altered,
+                  onPick: () => loadPreset(current ?? (PRESETS[0] as Preset), false),
+                },
+                { label: "Export", note: "Save as a file", onPick: exportPreset },
+                {
+                  label: "Import…",
+                  note: "Open a preset file",
+                  onPick: () => picker.current?.click(),
+                },
+                {
+                  label: "Delete…",
+                  note: own ? undefined : locked,
+                  disabled: !own,
+                  onPick: () => setPopup("delete"),
+                },
+              ]}
             >
-              {!current && <option value="">Your own settings</option>}
-              {all.map((p) => (
-                <option key={p.name} value={p.name}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
-          </label>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="5" r="2" />
+                <circle cx="12" cy="12" r="2" />
+                <circle cx="12" cy="19" r="2" />
+              </svg>
+            </Menu>
+            <input
+              ref={picker}
+              type="file"
+              accept=".json,application/json"
+              hidden
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                // Emptied, so the same file can be picked again.
+                e.target.value = "";
+                if (file) importPreset(file);
+              }}
+            />
+          </div>
           <label className="cod-field">
             <span>Seed</span>
             <input
@@ -551,7 +719,10 @@ function Studio({ first, from }: { first: Settings; from: number }) {
           <button
             type="button"
             title="Random settings. Locked ones stay as they are"
-            onClick={() => go(surprise(values, locks), true)}
+            onClick={() => {
+              choose(null);
+              go(surprise(values, locks), true);
+            }}
           >
             Surprise me
           </button>
@@ -563,13 +734,27 @@ function Studio({ first, from }: { first: Settings; from: number }) {
           <button type="button" onClick={saveImage}>
             Save image
           </button>
-          <button type="button" className="cod-main" onClick={share}>
-            Share link
-          </button>
+          <Menu
+            className="cod-main"
+            items={[
+              {
+                label: "This spot",
+                note: "Opens exactly where you look now",
+                onPick: () => share(false),
+              },
+              {
+                label: "The whole map",
+                note: "Opens with everything in view",
+                onPick: () => share(true),
+              },
+            ]}
+          >
+            Share link ▾
+          </Menu>
           {showCode && (
             <div className="cod-code">
-              <Code link={linkFor(true)} />
-              <p className="cod-note">Point your phone's camera here to open this map.</p>
+              <Code link={linkFor({ changedOnly: true })} />
+              <p className="cod-note">Point your phone's camera here to open this spot.</p>
             </div>
           )}
         </div>
@@ -619,51 +804,6 @@ function Studio({ first, from }: { first: Settings; from: number }) {
             onLock={toggleLock}
             find={find}
           />
-          <section className="cod-group">
-            <h3>
-              <button
-                type="button"
-                aria-expanded={open.has("My presets")}
-                onClick={() => toggleGroup("My presets")}
-              >
-                <span>My presets</span>
-                <span aria-hidden="true">{open.has("My presets") ? "−" : "+"}</span>
-              </button>
-            </h3>
-            {open.has("My presets") && (
-              <div className="cod-mine">
-                <input
-                  type="text"
-                  placeholder="Name"
-                  aria-label="Name for this preset"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                />
-                <button type="button" onClick={keep} disabled={name.trim() === ""}>
-                  Keep these settings
-                </button>
-                {mine.map((p) => (
-                  <div key={p.name} className="cod-kept">
-                    <button type="button" onClick={() => loadPreset(p.settings)}>
-                      {p.name}
-                    </button>
-                    <button
-                      type="button"
-                      aria-label={`Remove ${p.name}`}
-                      onClick={() => {
-                        const next = mine.filter((q) => q !== p);
-                        setMine(next);
-                        writeMine(next);
-                      }}
-                    >
-                      ×
-                    </button>
-                  </div>
-                ))}
-                <p className="cod-note">Kept on this device only.</p>
-              </div>
-            )}
-          </section>
         </div>
         <div className="cod-narrow-only cod-foot">{regenerate}</div>
       </aside>
@@ -726,9 +866,21 @@ function Studio({ first, from }: { first: Settings; from: number }) {
           )}
         </div>
         <div className="cod-narrow-only cod-bottom">{regenerate}</div>
-        {message && (
+        {(drift || message) && (
           <div className="cod-message" role="status">
-            {message}
+            {drift ? (
+              <>
+                <p>
+                  <strong>This map has changed since the link was made.</strong> The generator now
+                  makes another map from the same settings: {drift.was} became {drift.now}.
+                </p>
+                <button type="button" onClick={() => setDrift(null)}>
+                  OK
+                </button>
+              </>
+            ) : (
+              message
+            )}
           </div>
         )}
       </main>
@@ -743,6 +895,33 @@ function Studio({ first, from }: { first: Settings; from: number }) {
           <p className="cod-note">Changes at once.</p>
         </div>
         <div className="cod-scroll">
+          <form
+            className="cod-spot"
+            onSubmit={(e) => {
+              e.preventDefault();
+              goToSpot();
+            }}
+          >
+            <label htmlFor="cod-spot">Where you look: x, y, height</label>
+            <input
+              id="cod-spot"
+              ref={spot}
+              type="text"
+              autoComplete="off"
+              spellCheck={false}
+              onFocus={(e) => e.target.select()}
+            />
+            <button type="submit">Go</button>
+            <button
+              type="button"
+              onClick={async () => {
+                const text = view.current ? spotText(view.current.camera) : "";
+                setMessage((await copy(text)) ? `${text} copied.` : `Could not copy: ${text}`);
+              }}
+            >
+              Copy
+            </button>
+          </form>
           <Groups
             settings={LOOK_SETTINGS}
             values={values}
@@ -808,6 +987,46 @@ function Studio({ first, from }: { first: Settings; from: number }) {
           </section>
         </div>
       </aside>
+
+      {popup === "save" && (
+        <NamePopup
+          title="Save preset"
+          start={own ? (current?.name ?? "") : ""}
+          check={(name) =>
+            isBuiltIn(name)
+              ? { problem: "A built-in preset has that name.", button: "Save" }
+              : { button: isTaken(name, mine) ? "Replace" : "Save" }
+          }
+          onDone={savePreset}
+          onClose={() => setPopup(null)}
+        />
+      )}
+      {popup === "rename" && current && (
+        <NamePopup
+          title={`Rename ${current.name}`}
+          start={current.name}
+          check={(name) => ({
+            problem: isTaken(
+              name,
+              mine.filter((p) => p !== current),
+            )
+              ? "Another preset has that name."
+              : undefined,
+            button: "Rename",
+          })}
+          onDone={renamePreset}
+          onClose={() => setPopup(null)}
+        />
+      )}
+      {popup === "delete" && current && (
+        <SurePopup
+          title={`Delete ${current.name}?`}
+          text="It is gone from this browser for good. Export it first if you may want it back."
+          button="Delete"
+          onDone={deletePreset}
+          onClose={() => setPopup(null)}
+        />
+      )}
     </>
   );
 }

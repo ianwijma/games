@@ -104,6 +104,87 @@
   width: 184px;
   text-overflow: ellipsis;
 }
+.cod-preset {
+  display: flex;
+  gap: 4px;
+}
+.cod-designer .cod-dots {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  padding: 0;
+}
+.cod-dots svg {
+  width: 20px;
+  height: 20px;
+  fill: currentColor;
+}
+.cod-menu {
+  position: fixed;
+  inset: auto;
+  width: 270px;
+  margin: 0;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  color: var(--ink);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.5);
+}
+.cod-designer .cod-menu button {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 7px 12px;
+  border-color: transparent;
+  background: none;
+  text-align: left;
+  white-space: normal;
+}
+.cod-designer .cod-menu button:not(:disabled):hover {
+  background: var(--raised);
+}
+.cod-menu .cod-note {
+  display: block;
+}
+.cod-popup {
+  width: min(380px, calc(100vw - 32px));
+  margin: auto;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+  color: var(--ink);
+}
+.cod-popup::backdrop {
+  background: rgb(8 5 14 / 0.6);
+}
+.cod-popup h2 {
+  margin: 0 0 14px;
+  font:
+    700 18px / 1.3 system-ui,
+    sans-serif;
+}
+.cod-popup p {
+  margin: 0;
+}
+.cod-designer .cod-popup input {
+  width: 100%;
+  margin-top: 6px;
+}
+/* Always there, so the pop-up does not jump when a problem shows. */
+.cod-problem {
+  min-height: 34px;
+  padding-top: 6px;
+  color: var(--amber);
+  font-size: 13px;
+}
+.cod-choices {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 10px;
+}
 .cod-space {
   flex: 1;
 }
@@ -259,15 +340,20 @@
 .cod-designer .cod-lock[aria-pressed="true"] {
   color: var(--amber);
 }
-.cod-mine {
+.cod-spot {
   display: grid;
-  gap: 8px;
-  padding-bottom: 14px;
-}
-.cod-kept {
-  display: grid;
-  grid-template-columns: 1fr 44px;
+  grid-template-columns: 1fr auto auto;
   gap: 6px;
+  padding: 12px 16px 14px;
+  border-bottom: 1px solid var(--line);
+}
+.cod-spot label {
+  grid-column: 1 / -1;
+}
+.cod-designer .cod-spot input {
+  width: 100%;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
 }
 .cod-facts {
   display: grid;
@@ -371,6 +457,9 @@
   background: var(--panel);
   translate: -50% 0;
 }
+.cod-message p {
+  margin: 0 0 10px;
+}
 .cod-narrow-only {
   display: none;
 }
@@ -451,8 +540,16 @@
   .cod-zoom {
     grid-auto-flow: column;
   }
-  .cod-field {
+  .cod-field,
+  .cod-preset {
     grid-column: 1 / -1;
+  }
+  .cod-preset .cod-field {
+    flex: 1;
+    min-width: 0;
+  }
+  .cod-designer .cod-dots {
+    width: 44px;
   }
   .cod-field span {
     display: inline;

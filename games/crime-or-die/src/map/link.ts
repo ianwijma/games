@@ -7,20 +7,39 @@ import { ALL_SETTINGS, defaults, type Settings, tidy, type Value } from "./setti
  */
 export const GENERATOR_VERSION = 1;
 
+/** What a link remembers besides the settings. */
+export interface LinkExtras {
+  /** Leave out what has its default value, for a shorter link. */
+  changedOnly?: boolean;
+  /** The preset these settings started from. */
+  preset?: string;
+  /** The code of the map. Opening the link later shows whether the generator still makes it. */
+  code?: string;
+}
+
 const write = (v: Value): string => (v === true ? "yes" : v === false ? "no" : String(v));
 
-/** `?generator=1&seed=dusk-4821&island-count=3…`. With `changedOnly`, defaults are left out. */
-export function toQuery(settings: Settings, changedOnly = false): string {
+/** `?generator=1&seed=dusk-4821&island-count=3…` */
+export function toQuery(settings: Settings, extras: LinkExtras = {}): string {
   const q = new URLSearchParams({ generator: String(GENERATOR_VERSION) });
+  if (extras.preset) q.set("preset", extras.preset);
+  if (extras.code) q.set("map-code", extras.code);
   for (const s of ALL_SETTINGS) {
     const v = settings[s.name] ?? s.value;
-    if (!changedOnly || v !== s.value) q.set(s.name, write(v));
+    if (!extras.changedOnly || v !== s.value) q.set(s.name, write(v));
   }
   return `?${q}`;
 }
 
+export interface FromLink {
+  settings: Settings;
+  generator: number;
+  preset: string | null;
+  code: string | null;
+}
+
 /** Anything missing or unreadable gets its default, so any link gives a map. */
-export function fromQuery(query: string): { settings: Settings; generator: number } {
+export function fromQuery(query: string): FromLink {
   const q = new URLSearchParams(query);
   const settings = defaults();
   for (const s of ALL_SETTINGS) {
@@ -28,5 +47,11 @@ export function fromQuery(query: string): { settings: Settings; generator: numbe
     if (raw !== null) settings[s.name] = tidy(s, raw);
   }
   const generator = Number(q.get("generator") ?? GENERATOR_VERSION);
-  return { settings, generator: Number.isFinite(generator) ? generator : 0 };
+  const code = q.get("map-code");
+  return {
+    settings,
+    generator: Number.isFinite(generator) ? generator : 0,
+    preset: q.get("preset")?.slice(0, 60) ?? null,
+    code: code && /^[A-Z2-9]{6}$/.test(code) ? code : null,
+  };
 }

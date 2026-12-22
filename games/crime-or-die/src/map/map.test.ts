@@ -123,7 +123,7 @@ describe("settings and link", () => {
     const query = toQuery(settings);
     for (const s of ALL_SETTINGS) expect(query).toContain(`${s.name}=`);
     expect(fromQuery(query).settings).toEqual(settings);
-    expect(fromQuery(toQuery(settings, true)).settings).toEqual(settings);
+    expect(fromQuery(toQuery(settings, { changedOnly: true })).settings).toEqual(settings);
     // Web servers commonly refuse an address over 8,000 characters.
     expect(query.length).toBeLessThan(7000);
   });
