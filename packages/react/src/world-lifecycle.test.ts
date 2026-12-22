@@ -370,11 +370,13 @@ async function reload() {
 }
 
 /**
- * Steps until a recovery copy past the first `written` lands (at most 600 steps). A copy's cost is
- * measured in real time and spaces the next one, so a fixed number of steps is not enough.
+ * Steps (play goes on, so each copy sees a new tick) until a recovery copy past the first
+ * `written` lands. The copies run on real timers and real IndexedDB work: the end is the copy
+ * landing, not a number of steps. The deadline only guards against a hang.
  */
 async function untilCopy(written: number) {
-  for (let i = 0; i < 600 && copies.length <= written; i++) await step();
+  const giveUp = Date.now() + 20_000;
+  while (copies.length <= written && Date.now() < giveUp) await step();
 }
 
 const TOLD = (c: WorldController | null) => {
@@ -970,6 +972,10 @@ describe("real session: a worker that boots slowly (frozen before Start, woken a
 
   /** One full row of the run, each revision written once, and the world runs with copies on. */
   async function expectSaved(c: WorldController) {
+    // After the wake the first full save comes from a retry on a real timer (or at once, when a
+    // copy finds no row): wait for it to land, not for a time. The deadline guards against a hang.
+    const giveUp = Date.now() + 20_000;
+    while (!writes.some((w) => w.worldId === "w-first") && Date.now() < giveUp) await step();
     const mine = writes.filter((w) => w.worldId === "w-first");
     expect(mine.length, "the first full save landed").toBeGreaterThan(0);
     const revisions = mine.map((w) => w.revision);

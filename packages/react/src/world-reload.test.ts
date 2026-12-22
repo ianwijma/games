@@ -135,8 +135,17 @@ interface Written {
 }
 let writes: Written[];
 let store: SaveStore;
-/** Saves of this kind take this long (real ms) to land: the old tab's slow write. */
-let slow: { kind: string; ms: number } | null;
+/** Saves of this kind wait until the test releases them (each function once): the old tab's slow write. */
+let slow: { kind: string; waiting: (() => void)[] } | null;
+/** The pages' linger time (how long a page that went still lets its last write land), real ms. */
+let lingerMs = 400;
+/**
+ * While a list, every `store.get` waits here until the test releases it: a recovery that waits
+ * for the old tab's late row is held in that wait.
+ */
+let holdGets: (() => void)[] | null = null;
+/** The newest answer of the runtime's `restore.load` (the page's recovery), once asked. */
+let lastLoad: Promise<unknown> | null = null;
 /** Every save fails (a full disk) while true; the failed capture is kept for Retry. */
 let failSaves = false;
 /** Full saves of these kinds never reach the device: the page died before the write (a reload's pagehide). */
@@ -219,8 +228,9 @@ function loggedStore(inner: SaveStore): SaveStore {
         held = envelope;
         return { status: "failed", revision: 0, error: "disk full" };
       }
-      if (slow && envelope.kind === slow.kind) {
-        await new Promise((r) => setTimeout(r, slow?.ms));
+      const late = slow;
+      if (late && envelope.kind === late.kind) {
+        await new Promise<void>((resolve) => late.waiting.push(resolve));
       }
       const result = await writer.save(envelope, o);
       if (result.status === "written") {
@@ -251,7 +261,19 @@ function loggedStore(inner: SaveStore): SaveStore {
       const opened = await inner.open(game, worldId, o);
       return opened.ok ? { ...opened, writer: wrap(opened.writer) } : opened;
     },
+    async get(gameId, worldId) {
+      const gate = holdGets;
+      if (gate) await new Promise<void>((resolve) => gate.push(resolve));
+      return inner.get(gameId, worldId);
+    },
   };
+}
+
+/** Lets every held `store.get` go on, and holds no more. */
+function releaseGets() {
+  const gate = holdGets ?? [];
+  holdGets = null;
+  for (const release of gate.splice(0)) release();
 }
 
 const owner = () => t.sessions[0] as unknown as WiringSession & Table["sessions"][number];
@@ -295,12 +317,24 @@ function makePage(): Partial<RealtimeSessionOptions> {
     onController: followKey,
     lockWaitMs: 100,
     lateWriteMs: 1000,
-    lingerMs: 400,
+    lingerMs,
     ...(recoveryOn && { recovery: recoveryOn }),
   });
   page = wiring;
   nextOp = null;
-  return wiring.sessionOptions;
+  const { restore } = wiring.sessionOptions;
+  return {
+    ...wiring.sessionOptions,
+    // The page's recovery, kept so a test can wait until it settled (whichever way).
+    restore: {
+      load() {
+        const asked = restore?.load() ?? null;
+        if (asked) lastLoad = asked;
+        return asked;
+      },
+      loadForStart: () => restore?.loadForStart?.() ?? null,
+    },
+  };
 }
 
 async function step(ms = 10) {
@@ -342,7 +376,22 @@ async function until(done: () => boolean, ms = 250, maxSteps = 600) {
   if (!done()) throw new Error("the condition never came true");
 }
 
-async function newWorld() {
+/** Waits (real time, it is IndexedDB work) until `check` passes. A guard against a hang only. */
+const eventually = (check: () => unknown) =>
+  vi.waitFor(check as () => void, { timeout: 20_000, interval: 5 });
+
+/**
+ * A new world playing. `firstRow` (default): returns only once the world's first row is on the
+ * device, so no test reads, reloads or counts before that write landed.
+ */
+async function newWorld({ firstRow = true } = {}) {
+  await newWorldUnsaved();
+  if (firstRow) {
+    await eventually(async () => expect(await store.get(worldGame.id, "w-first")).not.toBeNull());
+  }
+}
+
+async function newWorldUnsaved() {
   const outcome = await startNewWorld(store, saveGame, "Ann's world", {
     newWorldId: () => "w-first",
   });
@@ -371,6 +420,9 @@ async function reload() {
 beforeEach(() => {
   writes = [];
   slow = null;
+  lingerMs = 400;
+  holdGets = null;
+  lastLoad = null;
   failSaves = false;
   dropKinds = [];
   loseFull = 0;
@@ -414,7 +466,8 @@ describe("a new world is saved at once", () => {
     await t.ticks(40);
     const guest = t.sessions[1]?.getSnapshot().me as string;
     await reload();
-    await idle(120);
+    // The reload reads the row (IndexedDB) before the world is built: wait for that, not a time.
+    await until(() => t.hostGame() !== null || owner().saveLost() !== null, 10);
     expect(view()?.loadFailed).toBeUndefined();
     expect(owner().saveLost()).toBeNull();
     expect(t.hub.snapshot().rooms).toHaveLength(1);
@@ -430,15 +483,22 @@ describe("a new world is saved at once", () => {
 
 describe("the old page's last write lands before the new page reads", () => {
   test("a slow write of the old page's teardown capture is waited for: the world goes on from it", async () => {
+    // The old page's teardown write is held until the test lets it land. Its linger time is long
+    // enough that only the landing, never the time, can end the new page's wait.
+    lingerMs = 600_000;
     await newWorld();
     await t.ticks(120); // the first row is at tick 0; nothing else was saved since
     const before = host().tick;
     expect(before).toBeGreaterThan(100);
-    slow = { kind: "linkLost", ms: 250 };
+    slow = { kind: "linkLost", waiting: [] };
+    const late = slow;
     await reload();
+    await eventually(() => expect(late.waiting).toHaveLength(1));
     // The new page holds while the old page's write is on its way; it reads after it.
     await idle(10);
     expect(t.hostGame(), "still waiting for the old page's write").toBeNull();
+    slow = null;
+    for (const land of late.waiting.splice(0)) land();
     await until(() => t.hostGame() !== null, 10);
     expect(view()?.loadFailed).toBeUndefined();
     expect(t.hub.snapshot().rooms).toHaveLength(1);
@@ -485,17 +545,26 @@ describe("a save that is really gone", () => {
     await t.ticks(20);
     const envelope = await readEnvelope(worldGame.id, "w-first");
     await store.delete(worldGame.id, "w-first");
+    // The new page's look for the old tab's late row is held in its read: it is still waiting
+    // when it goes, however slow the machine.
+    holdGets = [];
+    const held = holdGets;
+    lastLoad = null;
     await reload();
-    // The new page waits (up to 1 s, real time) for the old tab's last write. Meanwhile the world
-    // is played on in another tab, and this page goes (closed, or the room changed).
-    await idle(5);
+    await eventually(() => expect(held.length).toBeGreaterThan(0));
     expect(t.hostGame(), "still waiting for a late row").toBeNull();
+    const recovery = lastLoad as Promise<unknown> | null;
+    expect(recovery, "the page's recovery runs").not.toBeNull();
+    // Meanwhile the world is played on in another tab, and this page goes (closed, or the room
+    // changed).
     const live = await store.open(saveGame, "w-first", { steal: true });
     if (!live.ok) throw new Error(live.message);
     const open = vi.spyOn(store, "open");
     owner().destroy();
     page.dispose();
-    await new Promise((r) => setTimeout(r, 1300));
+    releaseGets();
+    // The recovery ends (whichever way): only then is "it opened nothing" a fact.
+    await recovery;
     expect(open, "the page that went opened the world").not.toHaveBeenCalled();
     expect(live.writer.fenced).toBe(false);
     const written = await live.writer.save({ ...envelope, revision: live.writer.nextRevision() });
@@ -512,20 +581,19 @@ describe("a save that is really gone", () => {
     const burnt = await store.open(saveGame, "w-first", { steal: true });
     if (!burnt.ok) throw new Error(burnt.message);
     burnt.writer.release();
-    // The old tab: it holds the world's lock and writes its last save a moment later (real time).
+    // The old tab: it holds the world's lock and writes its last save a moment later.
     const oldTab = await store.open(saveGame, "w-first", { steal: true });
     if (!oldTab.ok) throw new Error(oldTab.message);
-    const late = new Promise<WriteResult>((resolve) => {
-      setTimeout(() => {
-        oldTab.writer
-          .save({ ...envelope, revision: oldTab.writer.nextRevision() })
-          .then(resolve, () => resolve({ status: "failed", revision: 0 }));
-      }, 450);
-    });
-    // The new tab opens now, in the real order: the old one has not written yet.
+    // The new tab opens now, in the real order: the old one has not written yet. Its look for the
+    // late row is held in its read, so it is certainly waiting when the old tab writes.
+    holdGets = [];
+    const held = holdGets;
     await reload();
+    await eventually(() => expect(held.length).toBeGreaterThan(0));
+    const late = await oldTab.writer.save({ ...envelope, revision: oldTab.writer.nextRevision() });
+    releaseGets();
     await until(() => t.hostGame() !== null || owner().saveLost() !== null, 50);
-    expect((await late).status, "the old tab's write was not fenced").toBe("written");
+    expect(late.status, "the old tab's write was not fenced").toBe("written");
     expect(owner().saveLost()).toBeNull();
     expect(t.hostGame(), "the world was built from the late row").not.toBeNull();
     expect(t.hub.snapshot().rooms).toHaveLength(1);
@@ -708,11 +776,6 @@ describe("a plain reload loses a few seconds at most (2C, decision 281)", () => 
   test("30 s after the last full save, a reload goes back about 1 s, not 30 s", async () => {
     recoveryOn = { everyMs: 40, autosaveMs: 100_000_000 };
     await newWorld();
-    // The first row is written as the world starts; its write is real IndexedDB work.
-    await vi.waitFor(async () => expect(await store.get(worldGame.id, "w-first")).not.toBeNull(), {
-      timeout: 20_000,
-      interval: 5,
-    });
     const first = (await store.get(worldGame.id, "w-first"))?.revision;
     expect(first, "the first row").toBe(1);
     await play(30, "written");
@@ -735,25 +798,50 @@ describe("a plain reload loses a few seconds at most (2C, decision 281)", () => 
   });
 
   test("a worker that is busy all the time and a slow disk: the copies keep coming, a reload loses little", async () => {
-    recoveryOn = { everyMs: 100, autosaveMs: 100_000_000 };
-    await newWorld();
-    await idle(20);
-    // Every copy: the worker answers only after 60 ms (busy with something else), the write takes
-    // another 60 ms. The old interval (50 times the elapsed time) would be 6 s after three copies.
-    copyDelayMs = 60;
-    const before = recoveries.length;
-    const until = Date.now() + 4000;
-    while (Date.now() < until) {
-      t.freezeSimulation(0);
-      await new Promise((r) => setTimeout(r, 60));
-      await t.wakeSimulation(0);
-      await t.ticks(3);
+    // The waits the controller arms between two copies, read where they are armed: what is checked
+    // is the wait it chose, never how many copies a stretch of real time happened to hold.
+    const realSetTimeout = globalThis.setTimeout;
+    const copyWaits: number[] = [];
+    const armed = vi.spyOn(globalThis, "setTimeout").mockImplementation(((
+      fn: () => void,
+      ms?: number,
+      ...rest: unknown[]
+    ) => {
+      if (new Error().stack?.includes("scheduleRecovery")) copyWaits.push(ms ?? 0);
+      return realSetTimeout(fn, ms, ...rest);
+    }) as typeof setTimeout);
+    try {
+      recoveryOn = { everyMs: 100, autosaveMs: 100_000_000 };
+      await newWorld();
+      // Every copy: the worker answers only after 60 ms (busy with something else), the write
+      // takes another 60 ms. The old rule (50 times the elapsed time) would wait 6 s and more
+      // after three copies; a copy's own blocking time here is nothing (the worker's fake clock).
+      copyDelayMs = 60;
+      for (let copy = 0; copy < 6; copy++) {
+        const landed = recoveries.length;
+        const giveUp = Date.now() + 20_000; // a guard against a hang only
+        while (recoveries.length <= landed && Date.now() < giveUp) {
+          t.freezeSimulation(0);
+          await new Promise((r) => realSetTimeout(r, 60));
+          await t.wakeSimulation(0);
+          await t.ticks(3);
+        }
+        expect(recoveries.length, `copy ${copy + 1} landed`).toBeGreaterThan(landed);
+        // Each wait is the base interval or the short rest, never stretched by the busy worker
+        // or the slow disk.
+        expect(Math.max(...copyWaits), `the waits after copy ${copy + 1}`).toBeLessThanOrEqual(100);
+      }
+    } finally {
+      armed.mockRestore();
     }
-    // One about every 120 to 200 ms (100 ms is shorter than a copy takes, so it rests in between).
-    expect(recoveries.length - before, "copies in 4 s").toBeGreaterThan(8);
+    // Play stands still: the next copy holds this very tick, and the reload loses nothing of it.
     const played = host().game.ticks;
+    await eventually(() => {
+      const newest = recoveries.at(-1)?.data as { head: { ticks: number } } | undefined;
+      expect(newest?.head.ticks ?? -1).toBeGreaterThanOrEqual(played);
+    });
     await reloadThatDies();
-    expect(played - host().game.ticks).toBeLessThanOrEqual(30);
+    expect(host().game.ticks).toBeGreaterThanOrEqual(played);
   });
 
   test("without copies the same reload goes back to the last full save (the blocker, as it was)", async () => {
@@ -787,11 +875,11 @@ describe("a plain reload loses a few seconds at most (2C, decision 281)", () => 
     // retries (a growing wait, and at once when a copy finds no row) cannot write the row early.
     const gate: (() => void)[] = [];
     holdFull = gate;
-    await newWorld();
+    await newWorld({ firstRow: false });
     controller().onHidden();
     await t.setVisible(0, false);
     // Both lost saves reached the device layer (in whichever order the triggers came).
-    await vi.waitFor(() => expect(loseFull).toBe(0), { timeout: 20_000, interval: 5 });
+    await eventually(() => expect(loseFull).toBe(0));
     expect(await store.get(worldGame.id, "w-first"), "no row yet").toBeNull();
     holdFull = null;
     for (const release of gate.splice(0)) release();
@@ -839,9 +927,14 @@ describe("world game: every hold ends (the world runs with copies on, a sheet sa
     await t.setVisible(0, true);
     controller().onVisible();
   }
-  /** Steps until a recovery copy past the first `written` lands (copies are spaced by their cost). */
+  /**
+   * Steps (play goes on, so each copy sees a new tick) until a recovery copy past the first
+   * `written` lands. The copies run on real timers and real IndexedDB work: the end is the copy
+   * landing, not a number of steps; the deadline only guards against a hang.
+   */
   async function untilCopy(written: number) {
-    for (let i = 0; i < 600 && recoveries.length <= written; i++) await step();
+    const giveUp = Date.now() + 20_000;
+    while (recoveries.length <= written && Date.now() < giveUp) await step();
   }
   async function expectRunning() {
     await idle(10);
@@ -984,9 +1077,9 @@ describe("world game: every hold ends (the world runs with copies on, a sheet sa
     await hide();
     await idle(30);
     await show();
-    await idle(30);
     const c = controller();
-    expect(c.getState().fenced).toBe(true);
+    // The hide's save (or a copy) finds the takeover once its IndexedDB work is done.
+    await eventually(() => expect(c.getState().fenced).toBe(true));
     expect(c.getState().error).toBeNull();
     const tick = host().tick;
     await idle(60);

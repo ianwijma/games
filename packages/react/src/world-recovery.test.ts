@@ -349,9 +349,15 @@ describe("recovery copies", () => {
     });
     controller.onVisible();
     open();
-    // The slow capture is answered (its call is logged when it is), then everything is written.
-    await vi.waitFor(() => expect(session.calls.some((c) => c.kind === "background")).toBe(true));
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    // Both captures are answered (a call is logged when it is answered): the slow background one
+    // and the move's own.
+    await vi.waitFor(() => {
+      expect(session.calls.some((c) => c.kind === "background")).toBe(true);
+      expect(session.calls.some((c) => c.kind === "release")).toBe(true);
+    });
+    // From an answer to its write starting is a chain of promises only: one turn of the event
+    // loop runs it, and then `writing` says whether a write is still open.
+    await new Promise((resolve) => setImmediate(resolve));
     await vi.waitFor(() => expect(controller.getState().writing).toBe(false));
     controller.cancelFinalize();
     expect(session.resumeCapture).toHaveBeenCalled();
