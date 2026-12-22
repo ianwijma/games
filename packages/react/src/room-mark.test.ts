@@ -3,10 +3,14 @@ import { describe, expect, test } from "vitest";
 import {
   activeKey,
   createActiveMark,
+  MARK_HOLD_MS,
   MARK_INTERVAL_MS,
   type MarkStorage,
   prepareReload,
+  readWorldId,
   safeStorage,
+  sweepRoomMarks,
+  worldKey,
 } from "./room-mark";
 
 function fakeStore() {
@@ -14,20 +18,23 @@ function fakeStore() {
   const storage: MarkStorage = {
     set: (k, v) => void data.set(k, v),
     remove: (k) => void data.delete(k),
+    get: (k) => data.get(k) ?? null,
+    keys: () => [...data.keys()],
   };
   return { data, storage };
 }
 
-function setup(gameId = "tic") {
+function setup(gameId = "tic", code = "ABCDEF") {
   const clock = createFakeClock(1000);
   const store = fakeStore();
-  const mark = createActiveMark(store.storage, clock, gameId);
-  return { clock, store, mark, key: activeKey(gameId) };
+  const mark = createActiveMark(store.storage, clock, gameId, code);
+  return { clock, store, mark, key: activeKey(gameId, code) };
 }
 
 describe("active mark", () => {
-  test("the key is per game", () => {
-    expect(activeKey("tic-tac-toe")).toBe("games:active:tic-tac-toe");
+  test("the key is per game and per room", () => {
+    expect(activeKey("tic-tac-toe", "abcdef")).toBe("games:active:tic-tac-toe:ABCDEF");
+    expect(worldKey("mine-or-die", "abcdef")).toBe("games:world:mine-or-die:ABCDEF");
   });
 
   test("writes the time at once and about every minute", () => {
@@ -51,8 +58,10 @@ describe("active mark", () => {
         store.storage.set(k, v);
       },
       remove: store.storage.remove,
+      get: store.storage.get,
+      keys: store.storage.keys,
     };
-    const m = createActiveMark(counting, clock, "tic");
+    const m = createActiveMark(counting, clock, "tic", "ABCDEF");
     m.start();
     m.start();
     clock.advance(MARK_INTERVAL_MS);
@@ -95,28 +104,109 @@ describe("active mark", () => {
 
   test("another game's mark is left alone", () => {
     const { store, mark } = setup("tic");
-    store.data.set(activeKey("other"), "1");
+    store.data.set(activeKey("other", "ABCDEF"), "1");
     mark.start();
     mark.stop();
-    expect(store.data.get(activeKey("other"))).toBe("1");
+    expect(store.data.get(activeKey("other", "ABCDEF"))).toBe("1");
   });
 });
 
-describe("2B design repro", () => {
-  test("two tabs of one game share one active key", () => {
-    // R3-M2: the mark has no room or tab identity, so tab B's stop erases tab A's live mark.
+describe("room marks per room (2B, R3-M2)", () => {
+  test("two tabs of one game in two rooms keep one active key each", () => {
+    // Was the 2B design repro "two tabs of one game share one active key": the fact it pinned
+    // (one key per game, so tab B's stop erased tab A's live mark) is gone from 2B on.
     const clock = createFakeClock(1000);
     const store = fakeStore(); // one browser's localStorage, shared by both tabs
-    const tabA = createActiveMark(store.storage, clock, "mine-or-die"); // room ABCDEF
-    const tabB = createActiveMark(store.storage, clock, "mine-or-die"); // room GHJKLM
+    const tabA = createActiveMark(store.storage, clock, "mine-or-die", "ABCDEF");
+    const tabB = createActiveMark(store.storage, clock, "mine-or-die", "GHJKLM");
     tabA.start();
     tabB.start();
-    expect([...store.data.keys()]).toEqual(["games:active:mine-or-die"]);
+    expect([...store.data.keys()].sort()).toEqual([
+      "games:active:mine-or-die:ABCDEF",
+      "games:active:mine-or-die:GHJKLM",
+    ]);
     tabB.stop();
-    // Tab A is still live, yet the key is gone until its next 60 s refresh or touch.
-    expect(store.data.has(activeKey("mine-or-die"))).toBe(false);
-    tabA.touch();
-    expect(store.data.get(activeKey("mine-or-die"))).toBe("1000");
+    // Tab A's mark is untouched, with no refresh needed.
+    expect(store.data.get(activeKey("mine-or-die", "ABCDEF"))).toBe("1000");
+    expect(store.data.has(activeKey("mine-or-die", "GHJKLM"))).toBe(false);
+  });
+
+  test("the world key is written with the mark and removed with it", () => {
+    const clock = createFakeClock(1000);
+    const store = fakeStore();
+    const mark = createActiveMark(store.storage, clock, "mine-or-die", "ABCDEF", {
+      worldId: "w-1",
+    });
+    mark.start();
+    expect(store.data.get(worldKey("mine-or-die", "ABCDEF"))).toBe("w-1");
+    mark.stop();
+    expect(store.data.size).toBe(0);
+  });
+
+  test("a legacy per-game key is never written and never removed", () => {
+    const { store, mark } = setup("mine-or-die");
+    store.data.set("games:active:mine-or-die", "999");
+    mark.start();
+    expect(store.data.get("games:active:mine-or-die")).toBe("999");
+    mark.stop();
+    expect(store.data.get("games:active:mine-or-die")).toBe("999");
+  });
+
+  test("the world key binds only for the fixed owner of the same code", () => {
+    const { storage: store } = fakeStore();
+    store.set(worldKey("mine-or-die", "ABCDEF"), "w-1");
+    expect(readWorldId(store, "mine-or-die", "abcdef", true)).toBe("w-1");
+    expect(readWorldId(store, "mine-or-die", "GHJKLM", true)).toBeNull();
+    expect(readWorldId(store, "mine-or-die", "ABCDEF", false)).toBeNull();
+  });
+
+  describe("sweep", () => {
+    const NOW = 10 * MARK_HOLD_MS;
+    const seat = (gameId: string, code: string) => `games:seat:${gameId}:${code}`;
+
+    test("removes marks and world keys whose code has no seat token", () => {
+      const { data, storage } = fakeStore();
+      data.set(activeKey("mine-or-die", "OLDONE"), String(NOW));
+      data.set(worldKey("mine-or-die", "OLDONE"), "w-old");
+      data.set(activeKey("mine-or-die", "LIVEON"), String(NOW));
+      data.set(worldKey("mine-or-die", "LIVEON"), "w-live");
+      data.set(seat("mine-or-die", "LIVEON"), "token");
+      sweepRoomMarks(storage, "mine-or-die", { now: NOW, keep: "NEWONE" });
+      expect([...data.keys()].sort()).toEqual(
+        [
+          activeKey("mine-or-die", "LIVEON"),
+          worldKey("mine-or-die", "LIVEON"),
+          seat("mine-or-die", "LIVEON"),
+        ].sort(),
+      );
+    });
+
+    test("removes a world key whose active key is gone or older than the hold", () => {
+      const { data, storage } = fakeStore();
+      for (const code of ["GONEXX", "OLDXXX", "FRESHX"]) {
+        data.set(seat("mine-or-die", code), "token");
+        data.set(worldKey("mine-or-die", code), `w-${code}`);
+      }
+      data.set(activeKey("mine-or-die", "OLDXXX"), String(NOW - MARK_HOLD_MS - 1));
+      data.set(activeKey("mine-or-die", "FRESHX"), String(NOW - 1000));
+      sweepRoomMarks(storage, "mine-or-die", { now: NOW });
+      expect(data.has(worldKey("mine-or-die", "GONEXX"))).toBe(false);
+      expect(data.has(worldKey("mine-or-die", "OLDXXX"))).toBe(false);
+      expect(data.has(worldKey("mine-or-die", "FRESHX"))).toBe(true);
+      // A stale but seated active key is left to expire in the updater, as today.
+      expect(data.has(activeKey("mine-or-die", "OLDXXX"))).toBe(true);
+    });
+
+    test("leaves the room being opened, other games and the legacy key alone", () => {
+      const { data, storage } = fakeStore();
+      data.set(activeKey("mine-or-die", "NEWONE"), String(NOW));
+      data.set(worldKey("mine-or-die", "NEWONE"), "w-new");
+      data.set(activeKey("other", "ZZZZZZ"), String(NOW));
+      data.set(worldKey("other", "ZZZZZZ"), "w-other");
+      data.set("games:active:mine-or-die", "123");
+      sweepRoomMarks(storage, "mine-or-die", { now: NOW, keep: "newone" });
+      expect(data.size).toBe(5);
+    });
   });
 });
 
@@ -125,14 +215,14 @@ describe("prepareReload", () => {
     const local = fakeStore();
     local.data.set("games:last:tic", "ABCD");
     local.data.set("games:last:other", "WXYZ");
-    local.data.set(activeKey("tic"), "123");
-    local.data.set(activeKey("other"), "456");
+    local.data.set(activeKey("tic", "ABCD"), "123");
+    local.data.set(activeKey("other", "WXYZ"), "456");
     prepareReload("tic", local.storage);
     expect(local.data.has("games:last:tic")).toBe(false);
     expect(local.data.get("games:last:other")).toBe("WXYZ");
     // Another tab may be in a live room of the same game.
-    expect(local.data.get(activeKey("tic"))).toBe("123");
-    expect(local.data.get(activeKey("other"))).toBe("456");
+    expect(local.data.get(activeKey("tic", "ABCD"))).toBe("123");
+    expect(local.data.get(activeKey("other", "WXYZ"))).toBe("456");
   });
 });
 
@@ -167,7 +257,7 @@ describe("safeStorage", () => {
     expect(() => full.remove("a")).not.toThrow();
     // A controller on broken storage still runs.
     const clock = createFakeClock(0);
-    const mark = createActiveMark(broken, clock, "tic");
+    const mark = createActiveMark(broken, clock, "tic", "ABCDEF");
     mark.start();
     clock.advance(MARK_INTERVAL_MS);
     expect(() => mark.stop()).not.toThrow();

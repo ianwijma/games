@@ -8,7 +8,7 @@ import { parseCode } from "./code";
 import { Entry, OLD_BROWSER_TEXT } from "./Entry";
 import { createLeaver, finishLeave, isLeaving } from "./leave";
 import { Room } from "./Room";
-import { createActiveMark, localMarkStorage, prepareReload } from "./room-mark";
+import { createActiveMark, localMarkStorage, prepareReload, sweepRoomMarks } from "./room-mark";
 import { TestToolsGate } from "./tools/Gate";
 import type { ToolSession } from "./tools/types";
 import { type AnyGameModule, isRealtimeModule } from "./types";
@@ -409,17 +409,21 @@ function ToolsAround({
 // biome-ignore lint/suspicious/noExplicitAny: generic over every game
 function RoomMark({ session, gameId }: { session: Session<any, any, any>; gameId: string }) {
   const snap = useSession(session);
-  const active = snap.code !== null && !snap.closed;
+  const code = snap.code;
+  const active = code !== null && !snap.closed;
   useEffect(() => {
-    if (!active) return;
+    if (!active || code === null) return;
+    const storage = localMarkStorage();
+    sweepRoomMarks(storage, gameId, { now: Date.now(), keep: code });
     const mark = createActiveMark(
-      localMarkStorage(),
+      storage,
       {
         now: () => Date.now(),
         setTimer: (fn, ms) => setTimeout(fn, ms),
         clearTimer: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
       },
       gameId,
+      code,
     );
     mark.start();
     const onVisibility = () => {
@@ -433,7 +437,7 @@ function RoomMark({ session, gameId }: { session: Session<any, any, any>; gameId
       window.removeEventListener("pagehide", onHide);
       mark.stop();
     };
-  }, [active, gameId]);
+  }, [active, gameId, code]);
   return null;
 }
 

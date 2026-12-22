@@ -66,7 +66,7 @@ interface SaveEnvelope {
 - **Ended mark.** When the write of an `ended: true` capture ends as Failed, the store runs a small transaction `markEnded`: with the same `gen` check it puts the stored row back with `ended: true` and nothing else changed, so the row does not grow. Then the world is final even if the last day's data is missing (d31). Only when this fails too does the old row stay open; the save error shows as above.
 - Export: a download named `<world name>.mod.json.gz` holding the envelope. Import: check `gameId`, version (newer is refused), migrate and validate as above. Whoever imports it is the owner (d28).
 - **Import is always a copy (d151).** An import never writes over a row: every import gets a new `worldId`, so a world the device already has is kept next to it. One path, in this order:
-  1. Read, check and validate the file as above. A failure stores nothing.
+  1. Read, check and validate the file as above. A failure stores nothing. A file of an ended world is refused ("This world has ended and cannot be continued."): it could only be deleted again (d31).
   2. Set `worldId` to a new `crypto.randomUUID()`. Name, `savedAt` and `data` stay as in the file; `meta` is recomputed from the state `fromSave` returned (Security). `revision` becomes 1.
   3. Claim the new key (`gen` 0 → 1, `revision` 0) and take its Web Lock; both are always free, since no one else knows the id.
   4. Write as "Write order": no row, so the result is Written, or Failed (the save error with "Retry"; nothing else on the device changed). It cannot be Fenced or Stale.
