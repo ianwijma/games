@@ -140,7 +140,8 @@ describe("commit sizes", () => {
     expect(tr.pieces().some((p) => p.kind === "rep")).toBe(true);
     expect(tr.pieces().filter((p) => p.kind === "ch").length).toBeGreaterThan(20);
     const bare = Math.max(...tr.commits.map((c) => c.bare));
-    expect(bare).toBeGreaterThan(5_000);
+    // As it goes on the wire: the head is packed (decision 243), so this is far under the raw size.
+    expect(bare).toBeGreaterThan(1_500);
     expect(bare).toBeLessThanOrEqual(MAX_SAVE_BYTES);
     expect(Math.max(...tr.commits.map((c) => c.whole))).toBeLessThanOrEqual(AREA_COMMIT_BYTES);
     // The saved head holds neither the world nor a report.

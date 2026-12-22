@@ -54,6 +54,8 @@ describe("day report at a real table", () => {
     const got = reportsOf(r.cacheOf(1)).newest;
     expect(got).toEqual(reportOfWorld(r.world(), 1));
     expect(got?.rows).toHaveLength(48);
+    // The ack follows the install by its own tick (a frame is unpacked before the page sees it, 0C).
+    await t.advance(500);
     expect(reportAcks(tr, 1, 1)).toHaveLength(1);
     // One stream: its sequence did not start again.
     expect(new Set(tr.pieces(r.idOf(1)).map((p) => p.s)).size).toBe(1);

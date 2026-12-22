@@ -33,6 +33,23 @@ export const DEFAULT_CONFIG: WConfig = {
   headPad: 0,
 };
 
+/**
+ * `n` characters that do not compress (a fixed pseudo-random walk over the base64 alphabet): a head
+ * pad of them is as long on the wire, packed, as it is raw. The 48,000 limit counts packed bytes.
+ */
+export function noise(n: number): string {
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+  let x = 0x9e3779b9;
+  let out = "";
+  for (let i = 0; i < n; i++) {
+    x ^= x << 13;
+    x ^= x >>> 17;
+    x ^= x << 5;
+    out += alphabet[(x >>> 0) % 64];
+  }
+  return out;
+}
+
 export class TestWorld {
   /** `JSON.stringify` of the world: the core must never do it. */
   jsonCalls = 0;
@@ -124,7 +141,7 @@ export function createWorldGame(
       if ((raw as WAction)?.type !== "noop") throw new GameError("bad action");
       return raw as WAction;
     },
-    setup: ({ config: c }) => ({ ticks: 0, pad: "p".repeat(c.headPad) }),
+    setup: ({ config: c }) => ({ ticks: 0, pad: noise(c.headPad) }),
     createScratch: () => null,
     tick(state, _scratch, _inputs, ctx) {
       state.ticks++;

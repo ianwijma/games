@@ -19,7 +19,7 @@ import type {
   RoomMode,
   ServerMessage,
 } from "@games/protocol";
-import { LIMITS, normalizeCode, PROTOCOL_VERSION } from "@games/protocol";
+import { encode, LIMITS, normalizeCode, PROTOCOL_VERSION } from "@games/protocol";
 import { type Clock, systemClock } from "@games/relay-core";
 import {
   escapeFrame,
@@ -30,7 +30,7 @@ import {
   wireBytes,
 } from "./pack";
 import { memoryStorage, type TokenStorage } from "./storage";
-import type { Transport, TransportLink } from "./transport";
+import { type Transport, type TransportLink, utf8Length } from "./transport";
 
 /** What a sender can ask of one frame. */
 export interface SendOptions {
@@ -39,8 +39,13 @@ export interface SendOptions {
   /** Drop the frame, after packing, when its UTF-8 JSON is longer than this many bytes. */
   maxBytes?: number;
   /**
+   * `commit` with `out` only: also drop the frame when the commit without its `out` (the checkpoint
+   * part, as packed on the wire) is longer than this many bytes. `onWire` still gets the whole size.
+   */
+  headMaxBytes?: number;
+  /**
    * Called once, never inside the call that queued the frame: `sent` true when the frame went to
-   * the relay, false when it was dropped for `maxBytes`. Not called when the link ended first, or
+   * the relay, false when it was dropped for `maxBytes` or `headMaxBytes`. Not called when the link ended first, or
    * a newer commit replaced this one while it waited. `bytes` is the frame's wire size.
    */
   onWire?: (bytes: number, sent: boolean) => void;
@@ -86,6 +91,17 @@ const newOutbox = (): Outbox => ({
   detached: false,
   onDrained: null,
 });
+
+/** Whether a frame of `bytes` wire bytes is within the limits its sender asked for. */
+function fitsLimits(frame: ClientMessage, bytes: number, opts: SendOptions | undefined): boolean {
+  if (opts?.maxBytes !== undefined && bytes > opts.maxBytes) return false;
+  if (opts?.headMaxBytes !== undefined) {
+    const head =
+      frame.t === "commit" && frame.out.length > 0 ? wireBytes({ ...frame, out: [] }) : bytes;
+    if (head > opts.headMaxBytes) return false;
+  }
+  return true;
+}
 
 /** How long `leave()` waits for queued frames to go out before it tells the relay anyway. */
 const LEAVE_FLUSH_MS = 1000;
@@ -150,7 +166,8 @@ export interface RoomEvents {
   alarm: string;
   /** The relay stored the host's commit with this `seq` (host only). */
   committed: number;
-  error: { code: ErrorCode; message: string };
+  /** `seq`: the relay's echo of the commit it refused, when the error is about one. */
+  error: { code: ErrorCode; message: string; seq?: number };
   /**
    * `why: "update"`: the relay closed the room because a newer version replaces it (only with
    * `reason: "room-closed"`). `reason: "outdated"`: a reconnect was refused because this page is too
@@ -242,6 +259,8 @@ export class RoomClient {
   private inbox: Inbox = { items: [], running: false, dead: true };
   /** Set the moment the transport reports the close, before the inbox has worked through what came earlier. */
   private linkClosed = false;
+  /** UTF-8 bytes written to any socket of this client, packed frames counted packed. */
+  private sent = 0;
 
   constructor(options: RoomClientOptions) {
     this.options = options;
@@ -255,6 +274,25 @@ export class RoomClient {
 
   get epoch(): number {
     return this.room?.epoch ?? 0;
+  }
+
+  /**
+   * UTF-8 bytes of every frame actually written to a socket (after packing; a frame dropped for
+   * `maxBytes` is not counted), for the client's whole lifetime: it never goes down.
+   */
+  sentBytes(): number {
+    return this.sent;
+  }
+
+  /** Bytes the current socket has accepted but not yet sent; 0 without an open socket. */
+  queuedBytes(): number {
+    return this.link?.queuedBytes?.() ?? 0;
+  }
+
+  /** The one place a frame is written to a link: counts the bytes. */
+  private write(link: TransportLink, frame: ClientMessage) {
+    const written = link.send(frame);
+    this.sent += typeof written === "number" ? written : utf8Length(encode(frame));
   }
 
   /**
@@ -383,7 +421,7 @@ export class RoomClient {
       this.leaveAfterFlush(link, outbox);
       return;
     }
-    if (this.status === "connected") link?.send({ t: "leave" });
+    if (this.status === "connected" && link) this.write(link, { t: "leave" });
     this.forgetToken();
     this.shutdown("closed", { reason: "local" });
   }
@@ -410,7 +448,7 @@ export class RoomClient {
       box.dead = true;
       for (const entry of box.entries) entry.release();
       box.entries = [];
-      link.send({ t: "leave" });
+      this.write(link, { t: "leave" });
       link.close();
     };
     box.onDrained = finish;
@@ -523,7 +561,9 @@ export class RoomClient {
     this.linkClosed = false;
     try {
       this.link = this.transport.open({
-        onOpen: () => live() && this.link?.send(first),
+        onOpen: () => {
+          if (live() && this.link) this.write(this.link, first);
+        },
         onMessage: (message) => live() && this.receive(inbox, message),
         onClose: () => {
           if (!live()) return;
@@ -741,7 +781,7 @@ export class RoomClient {
   private ping() {
     const n = ++this.pingN;
     this.lastPing = { n, sentAt: this.clock.now() };
-    this.link?.send({ t: "ping", n });
+    if (this.link) this.write(this.link, { t: "ping", n });
     this.pingTimer = this.clock.setTimer(() => this.ping(), this.options.pingIntervalMs ?? 10_000);
   }
 
@@ -775,7 +815,11 @@ export class RoomClient {
       this.setStatus("idle");
       return;
     }
-    this.emit("error", { code: message.code, message: message.message });
+    this.emit("error", {
+      code: message.code,
+      message: message.message,
+      ...(message.seq !== undefined && { seq: message.seq }),
+    });
     // An error while reconnecting means the resume was refused (the relay closes the socket after it).
     if (this.status === "reconnecting") {
       if (message.code === "bad-token" || message.code === "room-not-found") {
@@ -911,9 +955,11 @@ export class RoomClient {
 
   /** The frame goes to the relay unless it is over `maxBytes`. Reports to `onWire` later, never inside the caller. */
   private deliver(link: TransportLink, frame: ClientMessage, opts?: SendOptions) {
-    const bytes = opts?.maxBytes !== undefined || opts?.onWire ? wireBytes(frame) : 0;
-    const sent = opts?.maxBytes === undefined || bytes <= opts.maxBytes;
-    if (sent) link.send(frame);
+    const measured =
+      opts?.maxBytes !== undefined || opts?.headMaxBytes !== undefined || opts?.onWire;
+    const bytes = measured ? wireBytes(frame) : 0;
+    const sent = fitsLimits(frame, bytes, opts);
+    if (sent) this.write(link, frame);
     const onWire = opts?.onWire;
     if (onWire) queueMicrotask(() => onWire(bytes, sent));
   }
@@ -940,8 +986,10 @@ export class RoomClient {
   /** Sends an unpacked frame unless it is over `maxBytes` (or the relay's message limit). */
   private deliverRaw(link: TransportLink, frame: ClientMessage, opts?: SendOptions) {
     const bytes = wireBytes(frame);
-    const sent = bytes <= (opts?.maxBytes ?? LIMITS.maxMessageBytes);
-    if (sent) link.send(frame);
+    const sent =
+      (opts?.maxBytes !== undefined || bytes <= LIMITS.maxMessageBytes) &&
+      fitsLimits(frame, bytes, opts);
+    if (sent) this.write(link, frame);
     const onWire = opts?.onWire;
     if (onWire) queueMicrotask(() => onWire(bytes, sent));
   }

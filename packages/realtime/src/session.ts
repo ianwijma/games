@@ -1218,26 +1218,33 @@ export function createRealtimeSession<
     const onRebound = (r: Run, message: Extract<SimToPage, { t: "captured" }>) => {
       if (r.mode !== "rebinding" || !runValid(r)) return;
       const state = message.state as Round;
-      const bytes = (message.bytes ?? 0) + ctx.commitOverhead();
-      if (message.bytes !== undefined && bytes > MAX_SAVE_BYTES) {
-        reportTooBig("save", bytes, MAX_SAVE_BYTES);
-        loadFailed = true;
-        stopRun();
-        invalidate();
-        return;
-      }
-      saveTooBig = false;
-      latest = state;
       if (lateJoin) {
         // The worker's seating is the truth: the departed seats go, the page's run follows it.
         const seated = new Set(state.seats);
         for (const id of [...r.seats]) if (!seated.has(id)) dropSeat(r, id);
         for (const id of seated) r.seats.add(id);
       }
+      // The size limit is on the packed frame, checked by the net client. A capture over it fails
+      // the run like a refused one: it cannot be committed, so it cannot be the page's head.
       const seq = ctx.commit(
         state,
         undefined,
         ownerInfo() === null ? undefined : inFront() ? "ready" : "away",
+        {
+          ...(message.bytes !== undefined && { maxBytes: MAX_SAVE_BYTES }),
+          onWire: (bytes, sent) => {
+            if (sent) {
+              saveTooBig = false;
+              latest = state;
+              return;
+            }
+            reportTooBig("save", bytes, MAX_SAVE_BYTES);
+            if (disposed || run !== r || r.mode !== "confirming") return;
+            loadFailed = true;
+            stopRun();
+            invalidate();
+          },
+        },
       );
       // No link: the status change that follows holds the run again (W5).
       if (seq === null) return;
@@ -1389,8 +1396,10 @@ export function createRealtimeSession<
           // The world has moved on from what the run was built from: a restart must not rebuild it.
           worldBoot = null;
           if (area) takeArea(r, message.area);
-          // TODO(2C after 0C): the raw size only plans the area allowance (raw >= packed); the
-          // limits themselves are checked on the packed frame by the net client (`maxBytes`).
+          // The raw size (never less than the packed one) only plans the area allowance, so the
+          // pieces always fit the whole commit. The limits themselves are enforced by the net client
+          // on the packed frame: the whole commit within `AREA_COMMIT_BYTES`, the commit without
+          // `out` (the checkpoint part) within `MAX_SAVE_BYTES`.
           const bytes = (message.bytes ?? 0) + ctx.commitOverhead();
           // Area pieces ride as `out`. The pieces are numbered only once sent.
           const plan = area ? planArea(r, bytes) : null;
@@ -1406,12 +1415,15 @@ export function createRealtimeSession<
             {
               ...(message.bytes !== undefined && {
                 maxBytes: plan && plan.out.length > 0 ? AREA_COMMIT_BYTES : MAX_SAVE_BYTES,
+                headMaxBytes: MAX_SAVE_BYTES,
               }),
               onWire: (bytes, sent) => {
                 const q = seqBox.seq;
                 if (!sent) {
                   // No commit, so no confirmation, and the simulation pauses 500 ms ahead.
                   reportTooBig("save", bytes, MAX_SAVE_BYTES);
+                  // Its pieces reached nobody: the seats' streams restart.
+                  if (q !== null) area?.commitRefused(q);
                   if (q !== null) {
                     sentSaves.delete(q);
                     commitTicks.delete(q);

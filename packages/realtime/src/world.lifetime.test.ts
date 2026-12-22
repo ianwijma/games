@@ -4,6 +4,7 @@
  * object, loses no belt item or held item against what a run without a drop makes (the fixture's
  * world is a function of the tick), and never lowers the head's tick.
  */
+import { unpackNow } from "@games/game/testing";
 import { utf8Length } from "@games/net";
 import type { ClientMessage } from "@games/protocol";
 import { encode } from "@games/protocol";
@@ -61,9 +62,9 @@ function commitsOf(t: WorldTable) {
   const pieces: { to: string; we: number; s: number; seq: number }[] = [];
   const off = t.rewriteUp(0, (m: ClientMessage) => {
     if (m.t === "commit") {
-      const game = (m.state as { game?: RoundState<Head> | null } | null)?.game;
+      const game = (unpackNow(m.state) as { game?: RoundState<Head> | null } | null)?.game;
       for (const entry of m.out ?? []) {
-        const d = entry.d as { k?: string; we: number; s: number } | null;
+        const d = unpackNow(entry.d) as { k?: string; we: number; s: number } | null;
         if (d?.k === "ar") pieces.push({ to: entry.to as string, we: d.we, s: d.s, seq: m.seq });
       }
       list.push({
@@ -327,7 +328,7 @@ function refuseCapture(t: WorldTable, epoch: number, how: "lose" | "stale") {
   let done = false;
   return t.rewriteUp(0, (m: ClientMessage) => {
     if (done || m.t !== "commit") return undefined;
-    const game = (m.state as { game?: RoundState<Head> | null } | null)?.game;
+    const game = (unpackNow(m.state) as { game?: RoundState<Head> | null } | null)?.game;
     if (game?.worldEpoch !== epoch) return undefined;
     done = true;
     return how === "lose" ? null : { ...m, epoch: m.epoch - 1 };
@@ -406,7 +407,7 @@ function refuseCaptures(t: WorldTable, epoch: number, limit: number) {
   const heads = new Set<number>();
   const off = t.rewriteUp(0, (m: ClientMessage) => {
     if (m.t !== "commit" || heads.size >= limit) return undefined;
-    const game = (m.state as { game?: RoundState<Head> | null } | null)?.game;
+    const game = (unpackNow(m.state) as { game?: RoundState<Head> | null } | null)?.game;
     if ((game?.worldEpoch ?? 0) < epoch) return undefined;
     heads.add(game?.worldEpoch as number);
     return { ...m, epoch: m.epoch - 1 };

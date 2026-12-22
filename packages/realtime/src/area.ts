@@ -36,6 +36,10 @@ import type { PageToSim } from "./worker";
  * The whole relay message a guest receives for room message `d` from `from`, in UTF-8: the wrapper
  * `{t: "msg", from, ch, d}`, escapes included. The owner measures a piece with it before it sends
  * and the guest measures what arrived with it, so both charge the same number to the window.
+ * This is the unpacked message, as the guest's handler sees it: on the wire `d` may travel packed
+ * (decision 240), which is never longer, so the window and the commit allowance are planned on an
+ * upper bound. The 64,000 and 48,000 limits themselves are checked on the packed frame by the net
+ * client.
  */
 export function relayMessageBytes(from: PlayerId, d: Json): number {
   return utf8Length(JSON.stringify({ t: "msg", from, ch: "reliable", d }));

@@ -3,11 +3,18 @@
  * socket (commits with the area pieces riding in `out`), and what each guest is sent and sends back.
  * Read only; sizes are measured as the relay measures them.
  */
+import { unpackNow } from "@games/game/testing";
 import { relayMessageBytes } from "@games/realtime";
 import type { Table, TableRig } from "./harness";
 import type { Json } from "./wire";
 
 export const bytesOf = (v: unknown): number => new TextEncoder().encode(JSON.stringify(v)).length;
+
+/**
+ * A value of a client frame as the game made it. A commit's `state` and `out[].d` go on the wire
+ * packed when worth it (decision 241); the trace reads the frame the relay gets and unpacks it.
+ */
+const plain = unpackNow;
 
 export const kindOf = (data: unknown): string | undefined =>
   (data as { k?: string } | null)?.k ?? undefined;
@@ -78,7 +85,7 @@ export function trace(r: TableRig, charged: () => number = () => 0) {
     if (m.t === "commit") {
       const out: Placed[] = [];
       for (const entry of m.out ?? []) {
-        const d = entry.d as {
+        const d = plain(entry.d) as {
           k?: string;
           s: number;
           q: number;
@@ -107,7 +114,7 @@ export function trace(r: TableRig, charged: () => number = () => 0) {
           d: d.d as Json,
         });
       }
-      const game = (m.state as { game?: { worldEpoch?: number } } | null)?.game;
+      const game = (plain(m.state) as { game?: { worldEpoch?: number } } | null)?.game;
       commits.push({
         at,
         seq: m.seq,

@@ -5,6 +5,7 @@
  * R3-M4). The rows of the tables one by one, with no relay, are in `area.test.ts`.
  */
 import { loadSave } from "@games/game";
+import { unpackNow } from "@games/game/testing";
 import { utf8Length } from "@games/net";
 import type { ClientMessage, Json } from "@games/protocol";
 import { encode } from "@games/protocol";
@@ -81,7 +82,8 @@ function trace(t: WorldTable, charged: () => number = () => 0) {
     if (m.t === "commit") {
       const out: Placed[] = [];
       for (const entry of m.out ?? []) {
-        const d = entry.d as { k?: string; s: number; q: number } | null;
+        // A piece goes up packed when worth it; the window counts it as the guest's page reads it.
+        const d = unpackNow(entry.d) as { k?: string; s: number; q: number } | null;
         if (d?.k !== "ar") continue;
         out.push({
           at,
@@ -760,8 +762,11 @@ describe("commit sizes", () => {
     expect(Math.max(...tr.commits.map((c) => c.whole))).toBeLessThanOrEqual(AREA_COMMIT_BYTES);
     expect(Math.max(...tr.commits.map((c) => c.bare))).toBeLessThanOrEqual(MAX_SAVE_BYTES);
     // Several seats' pieces in one commit, well over the 8 KB one seat gets, but not past the room.
-    const extra = Math.max(...tr.commits.map((c) => c.whole - c.bare));
-    expect(extra).toBeGreaterThan(8_000);
+    // The pieces are measured as the guests read them (a piece of filler packs to almost nothing on
+    // the wire, so `whole - bare` says little); the room is planned on the raw head, an upper bound.
+    const placed = Math.max(...tr.commits.map((c) => c.out.reduce((sum, p) => sum + p.bytes, 0)));
+    expect(placed).toBeGreaterThan(8_000);
+    expect(placed).toBeLessThanOrEqual(AREA_COMMIT_BYTES - 30_000);
   });
 
   it("a head over the guard is not sent and no area rides on it", async () => {
@@ -792,7 +797,7 @@ describe("R3-B5: refusal is proven by the relay, never timed", () => {
     const off = t.rewriteUp(0, (m) => {
       if (done || m.t !== "commit") return undefined;
       const hit = (m.out ?? []).some((e) => {
-        const d = e.d as { k?: string; s?: number; q?: number } | null;
+        const d = unpackNow(e.d) as { k?: string; s?: number; q?: number } | null;
         return e.to === g && d?.k === "ar" && d.s === 1 && d.q === q;
       });
       if (!hit) return undefined;
@@ -893,7 +898,8 @@ describe("a reload of a world game", () => {
       const checkpoint = t.savedGame()?.tick as number;
       const heads: number[] = [];
       t.rewriteUp(0, (m) => {
-        if (m.t === "commit") heads.push((m.state as { game: { tick: number } }).game.tick);
+        if (m.t === "commit")
+          heads.push((unpackNow(m.state) as { game: { tick: number } }).game.tick);
         return undefined;
       });
       await t.reload(0);

@@ -1,7 +1,9 @@
+import type { ClientMessage } from "@games/protocol";
 import { encode } from "@games/protocol";
 import { createFakeClock, Hub } from "@games/relay-core";
 import { describe, expect, it } from "vitest";
 import { RoomClient } from "./client";
+import { packBusy, packIdle } from "./pack";
 import { memoryStorage } from "./storage";
 import {
   localTransport,
@@ -22,15 +24,18 @@ function setup() {
     do {
       while (queue.length) queue.shift()?.();
       await Promise.resolve();
-    } while (queue.length);
+      await packIdle();
+      await Promise.resolve();
+    } while (queue.length > 0 || packBusy());
   };
   /** Links report real UTF-8 bytes and a settable queue, like the WebSocket link does. */
-  const state = { queued: 0, links: [] as TransportLink[] };
+  const state = { queued: 0, links: [] as TransportLink[], frames: [] as ClientMessage[] };
   const transport: Transport = {
     open: (handlers) => {
       const link = base.open(handlers);
       const wrapped: TransportLink = {
         send: (message) => {
+          state.frames.push(message);
           link.send(message);
           return bytesOf(encode(message));
         },
@@ -121,6 +126,107 @@ describe("RoomClient upload counters", () => {
     const afterResume = c.sentBytes();
     c.send("host", { n: 2 });
     expect(c.sentBytes()).toBeGreaterThan(afterResume);
+  });
+
+  it("counts a packed commit packed, and not a frame dropped for maxBytes", async () => {
+    const { flush, state, client } = setup();
+    const c = client();
+    const created = c.create({ name: "Ann" });
+    await flush();
+    await created;
+    const rows = Array.from({ length: 800 }, (_, i) => ({ id: i % 7, name: "repeats-a-lot" }));
+    const before = c.sentBytes();
+    const seen: [number, boolean][] = [];
+    c.commit(1, { rows }, [], undefined, undefined, {
+      onWire: (bytes, sent) => seen.push([bytes, sent]),
+    });
+    await flush();
+    const frame = state.frames.at(-1) as ClientMessage;
+    expect(frame.t).toBe("commit");
+    const packed = bytesOf(encode(frame));
+    expect(packed).toBeLessThan(bytesOf(JSON.stringify({ rows })) / 4);
+    expect(c.sentBytes() - before).toBe(packed);
+    await Promise.resolve();
+    expect(seen).toEqual([[packed, true]]);
+
+    // Over its own limit: nothing is written, nothing is counted.
+    const mid = c.sentBytes();
+    const frames = state.frames.length;
+    c.commit(2, { rows }, [], undefined, undefined, {
+      maxBytes: 10,
+      onWire: (bytes, sent) => seen.push([bytes, sent]),
+    });
+    await flush();
+    await Promise.resolve();
+    expect(state.frames).toHaveLength(frames);
+    expect(c.sentBytes()).toBe(mid);
+    expect(seen.at(-1)).toEqual([expect.any(Number), false]);
+  });
+
+  it("headMaxBytes limits the commit without its out, on the packed frame; maxBytes the whole", async () => {
+    const { flush, state, client } = setup();
+    const c = client();
+    const created = c.create({ name: "Ann" });
+    await flush();
+    await created;
+    const rows = Array.from({ length: 800 }, (_, i) => ({ id: i % 7, name: "repeats-a-lot" }));
+    const out = [{ to: "all" as const, d: { text: "y".repeat(5_000) + Math.random() } }];
+    const seen: [number, boolean][] = [];
+    const onWire = (bytes: number, sent: boolean) => seen.push([bytes, sent]);
+    const head = (frames: ClientMessage[]) => {
+      const frame = frames.at(-1) as Extract<ClientMessage, { t: "commit" }>;
+      return bytesOf(encode({ ...frame, out: [] }));
+    };
+
+    // The head (packed) fits, the whole fits: sent.
+    c.commit(1, { rows }, out, undefined, undefined, {
+      headMaxBytes: 1_000,
+      maxBytes: 20_000,
+      onWire,
+    });
+    await flush();
+    await Promise.resolve();
+    expect(seen).toHaveLength(1);
+    expect(seen[0]?.[1]).toBe(true);
+    expect(head(state.frames)).toBeLessThanOrEqual(1_000);
+    // The raw head would not have fit: the limit is on the packed one.
+    expect(bytesOf(JSON.stringify({ rows }))).toBeGreaterThan(1_000);
+
+    // The head is over its limit though the whole is under its own: dropped, nothing written.
+    const frames = state.frames.length;
+    const mid = c.sentBytes();
+    c.commit(2, { rows }, out, undefined, undefined, {
+      headMaxBytes: 50,
+      maxBytes: 20_000,
+      onWire,
+    });
+    await flush();
+    await Promise.resolve();
+    expect(state.frames).toHaveLength(frames);
+    expect(c.sentBytes()).toBe(mid);
+    expect(seen.at(-1)?.[1]).toBe(false);
+
+    // The whole is over `maxBytes`: dropped.
+    c.commit(3, { rows }, out, undefined, undefined, {
+      headMaxBytes: 1_000,
+      maxBytes: 100,
+      onWire,
+    });
+    await flush();
+    await Promise.resolve();
+    expect(state.frames).toHaveLength(frames);
+    expect(seen.at(-1)?.[1]).toBe(false);
+  });
+
+  it("counts the leave frame too", async () => {
+    const { flush, client } = setup();
+    const c = client();
+    const created = c.create({ name: "Ann" });
+    await flush();
+    await created;
+    const before = c.sentBytes();
+    c.leave();
+    expect(c.sentBytes() - before).toBe(bytesOf(encode({ t: "leave" })));
   });
 
   it("queuedBytes reads the current link, and is 0 without one", async () => {
