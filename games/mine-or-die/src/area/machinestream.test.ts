@@ -456,11 +456,18 @@ describe("an opened machine over the real session", () => {
     const cache = r.cacheOf(1);
     wantMachine(cache, { id: b.id, x, y });
     expect((await r.t.act(1, { type: "openMachine", x, y })).outcome).toBe("accepted");
-    // The machine works, so a piece goes out at every change: close while some are on their way.
-    await r.t.advance(60);
+    await r.t.advance(1_000);
+    expect(openedMachine(cache)?.id).toBe(b.id);
+    // The machine works, so a piece goes out every 8 ticks (267 ms): in 600 ms at least two are
+    // placed, and with 1,000 ms added to everything the seat receives, none has arrived yet.
+    const undo = r.t.delay(1, "down", 1_000);
+    await r.t.advance(600);
     wantMachine(cache, null);
+    expect(openedMachine(cache)).toBeNull();
     expect((await r.t.act(1, { type: "closeInv" })).outcome).toBe("accepted");
-    await r.t.advance(2_000);
+    undo();
+    await r.t.advance(3_000);
+    // The pieces placed before Close have arrived by now, and opened nothing.
     expect(openedMachine(cache)).toBeNull();
     expect(seatAreaOf(r.world(), r.idOf(1)).mcOpen).toBeNull();
   }, 60_000);
@@ -498,6 +505,7 @@ describe("an owner drop with machines partly filled", () => {
     );
     await t.advance(500);
     expect(openedMachine(cache)?.s).toMatchObject({ r: "copper-plate", in: [2], out: 6 });
+    const tr = trace(r);
     const resets = cache.resets;
     const epoch0 = r.round().worldEpoch as number;
     const worker = r.world();
@@ -510,13 +518,18 @@ describe("an owner drop with machines partly filled", () => {
     await t.advance(3_000);
     expect(r.world()).toBe(worker);
     expect(r.round().worldEpoch).toBe(epoch0 + 1);
-    // Every seat's stream started again; the page asks for its machine once more.
+    // Every seat's stream started again. The owner still has the machine open for seat 1 and the
+    // machine did not change, yet the slots go out once more with no new `openMachine`: the new
+    // stream's page holds nothing of them.
     const later = r.cacheOf(1);
     expect(later.resets).toBeGreaterThan(resets);
-    expect((await t.act(1, { type: "openMachine", x: open.x, y: open.y })).outcome).toBe(
-      "accepted",
-    );
-    await t.advance(1_000);
+    const sent = tr.pieces(r.idOf(1)).filter((p) => p.kind === "mc");
+    tr.off();
+    expect(sent.length).toBeGreaterThanOrEqual(1);
+    expect(sent.at(-1)?.d).toMatchObject({
+      id: open.id,
+      s: { r: "copper-plate", in: [2], out: 6 },
+    });
     // Two plates' worth of ore, no coal: it waits for fuel.
     expect(openedMachine(later)?.s).toMatchObject({
       r: "copper-plate",
