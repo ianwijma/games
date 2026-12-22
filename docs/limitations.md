@@ -355,52 +355,64 @@ server, so the browser decides how long a save lives.
 
 ## Mine or Die: 20 players, measured (2C)
 
-Measured 2026-12-22 by `npm run loadtest:mine-or-die -w @games/relay` (slice 2C, d127; the
-script's header lists the flags). **These come from one development machine, on loopback (about
-0 ms ping), with the real relay as a child process and the owner plus 19 guests as real
-real-time sessions in one Node process on real WebSockets.** The owner's simulation runs in
-that process too (the in-process worker), so the process is the busiest part (72 to 79% of a
-core, event loop delay p99 105 to 164 ms); the relay's worst event-loop second was 15 ms. They
-are not what a phone on wifi will see.
+Measured 2026-12-23 on head 88cccea (the second of two runs) by
+`npm run loadtest:mine-or-die -w @games/relay` (slice 2C, d127; the script's header lists the
+flags). **These come from one development machine, on loopback (about 0 ms ping), with the
+real relay as a child process and the owner plus 19 guests as real real-time sessions in one
+Node process on real WebSockets.** The owner's simulation runs in that process too (the
+in-process worker), so the process is the busiest part (67 to 81% of a core, event loop delay
+p99 97 to 121 ms); the relay's worst event-loop second was 9 ms. They are not what a phone on
+wifi will see.
 
 The world is 2,048 tiles a side with 6,084 belts in 39 closed rings, two iron ore on every
 tile, so the belts move all the time. The 20 seats start spread over the rings, then walk
 (random headings, `ghost` set so terrain never holds one) for a 60 s window after every seat has
-its first full view and 5 s of warm-up. A seat holds 1,200 to 3,700 of the belts in its area
+its first full view and 5 s of warm-up. A seat holds 800 to 4,000 of the belts in its area
 cache. "Worst roster" is 20 names of 32 three-byte characters with chat (100 characters, one a
 player every 4 s) and actions (open and close an inventory, one refused action every sixth)
 running. "Mixed" is the owner and 10 guests at a desktop view (96 x 96, radius 4) and 9 guests
 at a phone view (32 x 32, radius 2); "all radius 4" puts all 19 guests at the desktop view.
 
-| What                                            | Mixed, short names    | Mixed, worst roster   | All radius 4, short names | All radius 4, worst roster |
-| ----------------------------------------------- | --------------------- | --------------------- | ------------------------- | -------------------------- |
-| Owner upload, mean (limit 250 kB/s = 2 Mbit/s)  | 65.3 kB/s (0.52)      | 96.4 kB/s (0.77)      | 64.4 kB/s (0.52)          | 103.5 kB/s (0.83)          |
-| Owner upload, worst 5 s / worst 1 s             | 83.4 / 117.9 kB/s     | 115.6 / 132.0 kB/s    | 93.8 / 128.2 kB/s         | 118.8 / 141.4 kB/s         |
-| Area in the owner's commits                     | 20.9 kB/s             | 18.8 kB/s             | 20.5 kB/s                 | 26.1 kB/s                  |
-| Each guest down (min / mean / max)              | 13.6 / 14.2 / 15.0    | 17.2 / 17.9 / 19.1    | 13.3 / 14.1 / 14.9        | 17.4 / 18.3 / 19.7         |
-| Area at a guest (mean / max)                    | 1.1 / 2.0 kB/s        | 1.0 / 2.2 kB/s        | 1.1 / 2.0 kB/s            | 1.4 / 2.9 kB/s             |
-| Relay messages a second (in / out)              | 407 / 711             | 460 / 1,017           | 337 / 639                 | 409 / 972                  |
-| Busiest connection (limit 60, owner 120)        | guest 25, owner 22    | guest 28, owner 40    | guest 25, owner 22        | guest 26, owner 40         |
-| Largest commit (limit 64,000) / checkpoint part | 43,515 / 6,428 B      | 43,641 / 13,068 B     | 43,517 / 6,429 B          | 43,640 / 13,033 B          |
-| Largest commit in the window                    | 34,190 B              | 37,407 B              | 34,925 B                  | 35,966 B                   |
-| Snapshots at every guest (need 15)              | 14.99 a second        | 15.00 a second        | 14.87 a second            | 15.00 a second             |
-| Rate-limit refusals                             | 0                     | 0                     | 0                         | 0                          |
-| First full view, radius 2 (p50 / max)           | 8.2 / 8.9 s           | 11.1 / 15.3 s         | none in this run          | none in this run           |
-| First full view, radius 4 (p50 / max)           | 13.6 / 15.0 s         | 13.4 / 16.7 s         | 15.3 / 18.8 s             | 18.3 / 22.1 s              |
-| 21st client                                     | refused, 20 unchanged | refused, 20 unchanged | refused, 20 unchanged     | refused, 20 unchanged      |
+| What                                           | Mixed, short names    | Mixed, worst roster   | All radius 4, short names | All radius 4, worst roster |
+| ---------------------------------------------- | --------------------- | --------------------- | ------------------------- | -------------------------- |
+| Owner upload, mean (limit 250 kB/s = 2 Mbit/s) | 48.2 kB/s (0.39)      | 58.6 kB/s (0.47)      | 53.3 kB/s (0.43)          | 60.1 kB/s (0.48)           |
+| Owner upload, worst 5 s / worst 1 s            | 63.3 / 77.4 kB/s      | 73.4 / 92.0 kB/s      | 72.0 / 95.9 kB/s          | 69.5 / 89.9 kB/s           |
+| Area in the owner's commits                    | 22.6 kB/s             | 25.3 kB/s             | 27.4 kB/s                 | 27.4 kB/s                  |
+| Each guest down (min / mean / max)             | 13.6 / 14.4 / 15.7    | 17.2 / 18.4 / 19.5    | 13.5 / 14.6 / 15.5        | 17.5 / 18.3 / 19.0         |
+| Area at a guest (mean / max)                   | 1.1 / 2.3 kB/s        | 1.2 / 2.0 kB/s        | 1.3 / 2.0 kB/s            | 1.3 / 2.0 kB/s             |
+| Relay messages a second (in / out)             | 453 / 799             | 495 / 1,112           | 392 / 759                 | 422 / 1,031                |
+| Busiest connection (limit 60, owner 120)       | guest 25, owner 22    | guest 29, owner 39    | guest 25, owner 22        | guest 27, owner 40         |
+| Largest commit in the run (limit 64,000)       | 25,707 B              | 24,413 B              | 24,888 B                  | 28,330 B                   |
+| Checkpoint part (limit 48,000)                 | 2,113 B               | 2,425 B               | 2,117 B                   | 2,429 B                    |
+| Largest commit in the window                   | 20,323 B              | 20,295 B              | 24,888 B                  | 24,801 B                   |
+| Snapshots at every guest (need 14.70)          | 15.02 a second        | 15.02 a second        | 15.03 a second            | 14.98 a second             |
+| Process CPU (owner + 19 guests)                | 67% of a core         | 70% of a core         | 77% of a core             | 81% of a core              |
+| Rate-limit refusals                            | 0                     | 0                     | 0                         | 0                          |
+| First full view, radius 2 (p50 / max)          | 5.7 / 6.9 s           | 5.2 / 8.1 s           | none in this run          | none in this run           |
+| First full view, radius 4 (p50 / max)          | 9.9 / 10.4 s          | 9.0 / 10.6 s          | 10.6 / 14.4 s             | 12.2 / 15.4 s              |
+| 21st client                                    | refused, 20 unchanged | refused, 20 unchanged | refused, 20 unchanged     | refused, 20 unchanged      |
 
-**All criteria pass in all four runs**: owner upload under 2 Mbit/s (at most 0.83 mean, 1.13 in
+**All criteria pass in all four runs**: owner upload under 2 Mbit/s (at most 0.48 mean, 0.77 in
 the worst second), no commit over 64,000 bytes, 15 snapshots a second at every guest, no relay
 rate-limit refusals, the 21st client refused with `room is full` and the roster, the relay's
 peer count and every socket unchanged. Notes:
 
-- The snapshot gate allows 98% of 15 a second (14.7). One run shows 14.87: the test process
-  stalled 455 ms once (its event loop, with 20 sessions and the simulation in it), so the owner
-  made 29.70 ticks a second that minute. The relay was not involved (its worst second was 15 ms).
-  A run in a separate process for the guests would remove this; it is not built.
-- The largest commit of a run (43.5 kB) came before the measured window (Start and the 20 first
-  views). In the window the largest is 34 to 37 kB, and the checkpoint part (what the 48,000
-  limit counts) is 6.4 kB with short names and 13.1 kB at the worst roster.
+- The snapshot gate allows 98% of 15 a second (14.7). Baseline comparison: the same four runs
+  were made twice on the 2C baseline (dc80a00) and twice on this head, alternating baseline,
+  head, baseline, head, from separate worktrees, with other agents on the machine (load average
+  at the start of each run: 3.0, 5.6, 1.7, 3.3; 5.2 at the end). Snapshots a second at the
+  slowest guest, in the order mixed-short, mixed-worst, all-r4-short, all-r4-worst:
+  baseline 13.92, 14.43, 14.47, 14.40 (5 gates missed) and 15.02, 15.02, 13.03, 15.02 (2
+  missed); head 15.02, 15.03, 14.73, 15.02 and 15.02, 15.02, 15.03, 14.98 (none missed). Process
+  CPU was 70 to 82% on the baseline and 67 to 81% on the head. The misses come from stalls in
+  the test process (its event loop holds 20 sessions and the simulation; baseline max stalls of
+  520 to 1,081 ms, head 125 to 182 ms in the second run) and from what else the machine is
+  doing, not from the head: it is never slower than the baseline. The head sends more (owner
+  upload 0.39 to 0.48 Mbit/s against 0.28 to 0.38) because belts, arms and splitters are now
+  streamed. A run in a separate process for the guests would remove the stalls; it is not built.
+- The largest commit of a run (24 to 31 kB) can come before the measured window (Start and the
+  20 first views). In the window the largest is 20 to 25 kB, and the checkpoint part (what the
+  48,000 limit counts) is 2.1 kB with short names and 2.4 kB at the worst roster.
 - The first full view is measured from Start for all 20 seats at once: the whole square of the
   seat's radius held in its cache. 20 seats share one upload, so it is the slowest moment of a
   run; the time was not measured for a single seat that joins alone.
