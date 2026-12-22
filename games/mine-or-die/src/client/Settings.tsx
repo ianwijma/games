@@ -7,7 +7,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { SEED_MAX, validSide } from "../parse";
 import { TUNING, WORLD } from "../tuning";
-import type { Character, Config, Difficulty, OrePlenty } from "../types";
+import type { Character, Config, Difficulty, OrePlenty, PriceMode } from "../types";
 import { LobbyCharacters, type LobbySeat } from "./LobbyCharacters";
 
 /** A 32-bit seed from the browser's own random source. */
@@ -27,6 +27,13 @@ const DIFFICULTY: { id: Difficulty; label: string }[] = [
   { id: "easy", label: "Easy" },
   { id: "normal", label: "Normal" },
   { id: "hard", label: "Hard" },
+];
+
+/** The price modes (d129) as the lobby words them. */
+export const PRICE_CHOICES: { id: PriceMode; label: string; help: string }[] = [
+  { id: "fixed", label: "Fixed", help: "Every item always pays its normal price." },
+  { id: "random", label: "Random", help: "Prices change every day, within a band." },
+  { id: "demand", label: "Demand", help: "What you sold most falls in price, then climbs back." },
 ];
 
 /** A typed seed: a whole number from 0 to `SEED_MAX`, or null for anything else. */
@@ -125,6 +132,9 @@ export function Settings({
   const bad = draft !== null && parseSeed(draft) === null;
 
   const set = (patch: Partial<Config>) => onChange({ ...config, ...patch });
+
+  // A Continue room starts from a saved world, whose price mode is locked (d130).
+  const locked = saved !== undefined;
 
   // The map size: a named preset, or "Custom" with a number field (2C, "Size field"). A typed value
   // reaches the config only when `validSide` takes it, so a refused one never gets to Start.
@@ -274,6 +284,28 @@ export function Settings({
             </option>
           ))}
         </select>
+      </div>
+
+      <div>
+        <label htmlFor={`${id}-prices`}>Price mode</label>
+        <select
+          id={`${id}-prices`}
+          disabled={disabled || locked}
+          value={config.priceMode ?? "fixed"}
+          aria-describedby={`${id}-prices-help`}
+          onChange={(e) => set({ priceMode: e.target.value as PriceMode })}
+        >
+          {PRICE_CHOICES.map((o) => (
+            <option key={o.id} value={o.id}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+        <p id={`${id}-prices-help`} className="muted">
+          {locked
+            ? "Chosen when this world began. It cannot change."
+            : PRICE_CHOICES.find((o) => o.id === (config.priceMode ?? "fixed"))?.help}
+        </p>
       </div>
 
       <div>

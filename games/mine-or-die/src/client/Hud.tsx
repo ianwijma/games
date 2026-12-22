@@ -11,7 +11,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { AreaCache } from "../area/guest";
 import type { ItemId } from "../items";
 import { PIT_VALUES } from "../tuning";
-import type { BuildingKind, State } from "../types";
+import type { BuildingKind, PriceMode, State } from "../types";
 import { type ReportsGame, ReportsSection } from "./dayend";
 import { formatClock, formatMoney, groupDigits, quotaShare } from "./format";
 import { useSheetGuard } from "./guard";
@@ -97,27 +97,82 @@ export function Hud({
 /** The items the pit pays for, in the order of the price table. */
 const PRICED = Object.keys(PIT_VALUES) as ItemId[];
 
-/** Item and name on the left, price on the right. Shared by the slip and the menu. */
-export function PriceList({ prices }: { prices: State["prices"] }) {
+/** How a price stands against the pit value: a direction, a whole percentage and words for a screen reader. */
+export interface PriceChange {
+  dir: "up" | "down" | "same";
+  percent: number;
+  text: string;
+}
+
+/** The change of `price` against the item's pit value, rounded to a whole percent; "same" when it rounds to none. */
+export function priceChange(item: ItemId, price: number): PriceChange {
+  const pit = (PIT_VALUES as Partial<Record<ItemId, number>>)[item] ?? 0;
+  const percent = pit > 0 ? Math.round(((price - pit) * 100) / pit) : 0;
+  if (percent === 0) return { dir: "same", percent: 0, text: "same as normal" };
+  const dir = percent > 0 ? "up" : "down";
+  return {
+    dir,
+    percent,
+    text: `${Math.abs(percent)} percent ${dir === "up" ? "above" : "below"} normal`,
+  };
+}
+
+/**
+ * Item and name on the left, price on the right. Shared by the slip and the menu. In the random and
+ * the demand mode each row also shows the change against the pit value: an arrow and a percentage, so
+ * colour is never the only signal.
+ */
+export function PriceList({
+  prices,
+  mode = "fixed",
+}: {
+  prices: State["prices"];
+  mode?: PriceMode;
+}) {
   return (
-    <ul className="mod-prices">
-      {PRICED.map((item) => (
-        <li key={item}>
-          <ItemIcon item={item} />
-          <span className="mod-price-name">{ITEM_NAMES[item]}</span>
-          <span className="mod-price">{formatMoney(prices[item] ?? 0)}</span>
-        </li>
-      ))}
+    <ul className="mod-prices" data-mode={mode}>
+      {PRICED.map((item) => {
+        const price = prices[item] ?? 0;
+        const change = mode === "fixed" ? null : priceChange(item, price);
+        return (
+          <li key={item} data-item={item}>
+            <ItemIcon item={item} />
+            <span className="mod-price-name">{ITEM_NAMES[item]}</span>
+            {change && (
+              <span
+                className="mod-change"
+                data-dir={change.dir}
+                role="img"
+                aria-label={change.text}
+              >
+                <span aria-hidden="true">
+                  {change.dir === "up" ? "▲" : change.dir === "down" ? "▼" : "="}
+                  {change.dir !== "same" && ` ${Math.abs(change.percent)}%`}
+                </span>
+              </span>
+            )}
+            <span className="mod-price">{formatMoney(price)}</span>
+          </li>
+        );
+      })}
     </ul>
   );
 }
 
 /** Today's prices, a slip over the world for a few seconds or until it is tapped (Defaults). */
-export function PriceSlip({ prices, onClose }: { prices: State["prices"]; onClose(): void }) {
+export function PriceSlip({
+  prices,
+  mode,
+  onClose,
+}: {
+  prices: State["prices"];
+  mode?: PriceMode;
+  onClose(): void;
+}) {
   return (
     <button type="button" className="mod-slip" data-control onClick={onClose}>
       <span className="mod-slip-title">Today's prices</span>
-      <PriceList prices={prices} />
+      <PriceList prices={prices} {...(mode && { mode })} />
       <span className="mod-slip-hint">Tap to close</span>
     </button>
   );
