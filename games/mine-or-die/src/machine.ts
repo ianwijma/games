@@ -200,7 +200,11 @@ export function machineInReach(
   });
 }
 
-/** The machine covering (x, y), when its nearest tile is within reach. */
+/**
+ * The machine covering (x, y), when its nearest tile is within reach (the sent tile need not be).
+ * Out of reach says "too far" whatever stands there, so a guest cannot find where distant machines
+ * are; "not a machine" is only said of a tile in reach.
+ */
 export function machineAtTile(
   world: World,
   p: Pick<PlayerHead, "x" | "y">,
@@ -209,9 +213,14 @@ export function machineAtTile(
 ): { b: Building; m: MachineState } {
   const b = buildingAt(world, x, y);
   const m = b ? machineOf(world, b) : undefined;
-  if (!b || !m) throw new GameError(M.notAMachine);
-  if (!machineInReach(b, p)) throw new GameError(M.tooFar);
-  return { b, m };
+  if (b && m) {
+    if (!machineInReach(b, p)) throw new GameError(M.tooFar);
+    return { b, m };
+  }
+  const dx = x + 0.5 - p.x;
+  const dy = y + 0.5 - p.y;
+  const reach = TUNING.buildReachTiles;
+  throw new GameError(dx * dx + dy * dy <= reach * reach ? M.notAMachine : M.tooFar);
 }
 
 /** Moves what fits of an inventory slot into a machine slot. Not an action in the stats. */
