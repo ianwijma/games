@@ -51,13 +51,13 @@ Items leave a smelter or crafter only by arm or by hand (decision 273): the art 
 
 Approved by the owner (decisions 290 to 293). Only the chosen option is in each image, drawn by the final game code. The drawing code is in `games/mine-or-die/src/art/tools.ts` and `youngtree.ts`.
 
-| File                | What                                                                                                  |
-| ------------------- | ----------------------------------------------------------------------------------------------------- |
-| `g5-tools.webp`     | The axe (broad head) and the pickaxe (twin spikes, tilted): large, and in the hotbar at scale 2.      |
-| `g5-sapling.webp`   | The sapling item (roots in a sack): large, in the hotbar, and next to the young trees it grows into.  |
+| File                 | What                                                                                                          |
+| -------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `g5-tools.webp`      | The axe (broad head) and the pickaxe (twin spikes, tilted): large, and in the hotbar at scale 2.              |
+| `g5-sapling.webp`    | The sapling item (roots in a sack): large, in the hotbar, and next to the young trees it grows into.          |
 | `g5-young-tree.webp` | The fenced young tree, conifer and leafy, sprout and young tree: large, beside full trees, at zoom 1 and 0.7. |
 
-The pickaxe is drawn a little larger than first approved, with thicker spikes and lighter iron, so it reads on the dark hotbar slot at device scale 1 and 2. The shape is the approved one. The sapling item replaces the old sprout everywhere the item is drawn. The axe and pickaxe are not in `ITEM_IDS` yet.
+The pickaxe is drawn a little larger than first approved, with thicker spikes and lighter iron, so it reads on the dark hotbar slot at device scale 1 and 2. The shape is the approved one. The sapling item replaces the old sprout everywhere the item is drawn. Stage two of the leafy tree is drawn smaller than first approved, so the last step to the full tree shows.
 
 ## Layout wireframes (decision 136)
 

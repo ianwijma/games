@@ -43,11 +43,11 @@ Saplings come from trees: a felled tree gives one 80% of the time (`saplingChanc
 
 ### Data
 
-| Where            | Field                         | Values                                                                                      |
-| ---------------- | ----------------------------- | ------------------------------------------------------------------------------------------- |
-| World and save   | `ChunkDelta.trees[index]`     | 0 cut, 1 full tree, 2 young tree                                                            |
-| World and save   | `ChunkDelta.grow[index]`      | ticks of play left, 1 or more; there exactly when `trees[index]` is 2                       |
-| Chunk on the wire | `tr[index]`                  | 0 cut, 1 full, 2 young stage one (sprout), 3 young stage two. The page keeps these in `trees` |
+| Where             | Field                     | Values                                                                                        |
+| ----------------- | ------------------------- | --------------------------------------------------------------------------------------------- |
+| World and save    | `ChunkDelta.trees[index]` | 0 cut, 1 full tree, 2 young tree                                                              |
+| World and save    | `ChunkDelta.grow[index]`  | ticks of play left, 1 or more; there exactly when `trees[index]` is 2                         |
+| Chunk on the wire | `tr[index]`               | 0 cut, 1 full, 2 young stage one (sprout), 3 young stage two. The page keeps these in `trees` |
 
 - `grow` is host truth and never goes on the wire. The encoder turns 2 into 2 or 3 from `grow`: stage two starts when half of the time or less is left. So a chunk changes three times in a tree's life, not every tick.
 - `WorldTile` keeps `tree` (a full tree, choppable) and gains `young: 0 | 1 | 2` (none, stage one, stage two). One shared helper in `world.ts`, `youngStage(delta, index)`, is the only place that reads the stage: value 3 is stage two; value 2 is stage two when `grow` has the tile at half or less, else stage one (a page has no `grow`). `tileAt`, `client/terrain.ts` and the encoder all use it.
@@ -60,13 +60,13 @@ Saplings come from trees: a felled tree gives one 80% of the time (`saplingChanc
 
 `{ type: "plant"; slot: number; x: number; y: number }`, phase "day" only: add it to `parse.ts` (like the other tile actions) and to `PHASE_TAKES.day` in `act.ts`. New file `plant.ts` holds `plant(head, world, actor, p, action)`, which checks the slot first, and a pure `plantProblem(world, who, bodies, x, y): string | null` for the rest. Only the host calls them. The order:
 
-| Check                                                                                                                         | Refusal (`M`)                                    |
-| ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
-| The slot is empty / holds something else                                                                                      | `nothingInSlot` / `slotChanged`                  |
-| Tile further than `buildReachTiles` (6)                                                                                       | `tooFar`                                         |
-| Off the map, the pit, a building, water, mountain, a tree, a young tree, or ore left in the tile                               | `cannotPlantThere` "You cannot plant there."     |
-| A player's box overlaps the tile (seated, unassigned character or bot: the `standsOn` of `build.ts`, moved so both can use it) | `playerInTheWay`                                 |
-| It would shut someone in (below)                                                                                              | `shutsIn` "That would shut someone in."          |
+| Check                                                                                                                          | Refusal (`M`)                                |
+| ------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------- |
+| The slot is empty / holds something else                                                                                       | `nothingInSlot` / `slotChanged`              |
+| Tile further than `buildReachTiles` (6)                                                                                        | `tooFar`                                     |
+| Off the map, the pit, a building, water, mountain, a tree, a young tree, or ore left in the tile                               | `cannotPlantThere` "You cannot plant there." |
+| A player's box overlaps the tile (seated, unassigned character or bot: the `standsOn` of `build.ts`, moved so both can use it) | `playerInTheWay`                             |
+| It would shut someone in (below)                                                                                               | `shutsIn` "That would shut someone in."      |
 
 - Then: one sapling off the slot (not with cheat `free`), `trees[index] = 2`, `grow[index] = GROW_TICKS`, `overview.touch`, `countAction`.
 - Ore left in a tile refuses, because a tap there means mining and the ore would hide the tree. An emptied ore tile and a stump are fine.
@@ -94,14 +94,14 @@ A young tree blocks walking and building like a full tree; the fence shows it (d
 - A reload goes on from the copy. The whole world goes back to it: a tree planted after the copy is gone, and its sapling is back in the inventory. The time never starts again at the full 3 minutes.
 - What follows from running in `stepClock`:
 
-| Situation                                                       | Growth                                                |
-| --------------------------------------------------------------- | ----------------------------------------------------- |
-| Day end (phase "shift", "over")                                 | Stands still, goes on the next day with the same rest |
-| Owner away, room paused, "Go on" slip, cheat rate 0             | Stands still                                          |
-| Cheat time rate 2 to 10                                         | That many times faster                                |
-| Nobody near, chunk not on any page                              | Grows: the owner's device steps every chunk           |
-| A guest comes back to a chunk                                   | The next version of the chunk shows the current stage |
-| Save and load                                                   | `grow` is saved, the rest stays                       |
+| Situation                                           | Growth                                                |
+| --------------------------------------------------- | ----------------------------------------------------- |
+| Day end (phase "shift", "over")                     | Stands still, goes on the next day with the same rest |
+| Owner away, room paused, "Go on" slip, cheat rate 0 | Stands still                                          |
+| Cheat time rate 2 to 10                             | That many times faster                                |
+| Nobody near, chunk not on any page                  | Grows: the owner's device steps every chunk           |
+| A guest comes back to a chunk                       | The next version of the chunk shows the current stage |
+| Save and load                                       | `grow` is saved, the rest stays                       |
 
 ### On the page
 
