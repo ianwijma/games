@@ -226,9 +226,11 @@ describe("lobby settings: the rest", () => {
 
   it("the module declares the generator version and the saved lobby (2B)", () => {
     expect(mineOrDie.generatorVersion).toBe(GENERATOR_VERSION);
-    // The shell hands `savedLobby` the envelope's data migrated to this build.
+    // The shell hands `savedLobby` the envelope's data migrated to this build: `loadSave` chains
+    // 15 -> 16 -> 17 one step at a time.
+    const migrated = saves.migrate(saves.migrate(d4.data, 15), 16);
     const rows = mineOrDie.savedLobby?.(
-      saves.migrate(d4.data, 15) as Parameters<NonNullable<typeof mineOrDie.savedLobby>>[0],
+      migrated as Parameters<NonNullable<typeof mineOrDie.savedLobby>>[0],
     ) as { id: string; name: string }[];
     // The D4 fixture: Bo plays c1, Cy plays c2, and c3 waits unassigned.
     expect(rows.map((r) => [r.id, r.name])).toEqual([

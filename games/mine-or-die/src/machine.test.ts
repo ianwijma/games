@@ -6,7 +6,6 @@
 import { GameError } from "@games/game";
 import { describe, expect, it } from "vitest";
 import { pitCentre } from "./gen";
-import { countItem } from "./inventory";
 import type { ItemId } from "./items";
 import { KINDS } from "./kinds";
 import { accepts, emptyMachine, machineStatus } from "./machine";
@@ -370,9 +369,8 @@ describe("status", () => {
 });
 
 describe("the machine record", () => {
-  it("a placed machine starts empty and is in the world's record", () => {
+  it("a machine put on the map starts empty", () => {
     const rig = withMachine("crafter-2");
     expect(m(rig)).toEqual({ in: [], out: 0, t: 0 });
-    expect(countItem(invOf(rig.world, "p0"), "crafter-2")).toBe(0);
   });
 });

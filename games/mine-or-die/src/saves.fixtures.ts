@@ -143,7 +143,7 @@ export function buildStep3(): SaveEnvelope {
     ended: false,
     revision: 9,
     generatorVersion: GENERATOR_VERSION,
-    run: { rng: 0x2345bcde, tick: rig.tick, round: 1, acts: { p1: { n: 0, ok: true } } },
+    run: { rng: 0x2345bcde, tick: rig.tick, round: 1, acts: {} },
     state: captureOf(rig),
   });
 }
