@@ -464,6 +464,29 @@ describe("a save that is really gone", () => {
     expect(t.sessions[1]?.getSnapshot().closed).not.toBeNull();
   });
 
+  test("a page that goes during the wait for a late row opens nothing and fences no one", async () => {
+    await newWorld();
+    await t.ticks(20);
+    const envelope = await readEnvelope(worldGame.id, "w-first");
+    await store.delete(worldGame.id, "w-first");
+    await reload();
+    // The new page waits (up to 1 s, real time) for the old tab's last write. Meanwhile the world
+    // is played on in another tab, and this page goes (closed, or the room changed).
+    await idle(5);
+    expect(t.hostGame(), "still waiting for a late row").toBeNull();
+    const live = await store.open(saveGame, "w-first", { steal: true });
+    if (!live.ok) throw new Error(live.message);
+    const open = vi.spyOn(store, "open");
+    owner().destroy();
+    page.dispose();
+    await new Promise((r) => setTimeout(r, 1300));
+    expect(open, "the page that went opened the world").not.toHaveBeenCalled();
+    expect(live.writer.fenced).toBe(false);
+    const written = await live.writer.save({ ...envelope, revision: live.writer.nextRevision() });
+    expect(written.status).toBe("written");
+    live.writer.release();
+  });
+
   test("the old tab is still writing when the new tab opens: its write is waited for, not fenced", async () => {
     await newWorld();
     await t.ticks(60);

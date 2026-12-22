@@ -178,6 +178,11 @@ export function createWorldWiring(options: WorldWiringOptions): WorldWiring {
       if (first) writer.release();
       return loadError("unreadable");
     }
+    // The page went during the read: no controller is adopted for it, its lock goes back.
+    if (cancelled) {
+      if (first) writer.release();
+      return loadError("unreadable");
+    }
     if (!loaded.ok) {
       // Only a row that is not there starts from the room's copy. A row the page could not read
       // is never replaced: no writer is adopted, so nothing of this page can overwrite it.
@@ -239,7 +244,11 @@ export function createWorldWiring(options: WorldWiringOptions): WorldWiring {
   const recover = async (worldId: string): Promise<RestoreOutcome> => {
     const lingers = awaitLingering(saveGame.id, worldId);
     if (lingers) await lingers;
+    // A page that went during a wait opens nothing: `open` claims the world and so fences the tab
+    // that plays it now.
+    if (cancelled) return loadError("unreadable");
     await awaitLateRow(worldId);
+    if (cancelled) return loadError("unreadable");
     let opened: Awaited<ReturnType<SaveStore["open"]>>;
     try {
       opened = await store.open(saveGame, worldId, { steal: true, waitMs: lockWaitMs });
