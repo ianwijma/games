@@ -61,7 +61,14 @@ import {
 } from "./client/builder";
 import { caretsOf, ghostCarets } from "./client/carets";
 import { noteChatColours } from "./client/chat-colours";
-import { type ArmClock, armClock, factoryRate } from "./client/clock";
+import {
+  type ArmClock,
+  factoryRate,
+  HOST_AHEAD_TICKS,
+  ownerAway,
+  SmoothClock,
+  stepArmClock,
+} from "./client/clock";
 import { DayEnd, DayEndMemory } from "./client/dayend";
 import { formatMoney, groupDigits } from "./client/format";
 import { GoOnSlip } from "./client/GoOn";
@@ -1304,6 +1311,7 @@ export function Board(props: BoardProps) {
 
     let buildShown: BuildUi = NO_BUILD;
     let armClockNow: ArmClock | null = null;
+    const hostClock = new SmoothClock(HOST_AHEAD_TICKS);
 
     const loop = (now: number): void => {
       raf = requestAnimationFrame(loop);
@@ -1468,7 +1476,12 @@ export function Board(props: BoardProps) {
       }
 
       // Belt items, arms and machines all move at the rate the factory runs at.
-      const rate = factoryRate(dayOn, head.waiting === true, frame.latest?.snapshot.rate);
+      const rate = factoryRate(
+        dayOn,
+        head.waiting === true,
+        frame.latest?.snapshot.rate,
+        ownerAway(p.isOwner, p.view),
+      );
       pics.belts.advance(now, area, world, rate);
       // Carets: on the ghost being placed, and on the building whose options menu is open.
       const opened = optionsRef.current;
@@ -1478,11 +1491,8 @@ export function Board(props: BoardProps) {
       // The host tick now, from the newest snapshot, for the arms and machines (a pause never runs ahead).
       const newest = frame.latest;
       if (newest) {
-        armClockNow = armClock(
-          armClockNow,
-          newest.tick + Math.min(10, Math.max(0, (frame.now - newest.at) / STEP_MS)),
-          rate,
-        );
+        // The same smoothing as the belts' clock: towards the newest tick, never still, never back.
+        armClockNow = stepArmClock(hostClock, armClockNow, frame.now, newest.tick, rate);
       }
       const clock = newest ? (armClockNow ?? undefined) : undefined;
       const extras: Extras = {

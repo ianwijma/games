@@ -9,7 +9,7 @@ import { createRandom, type Random } from "@games/game";
 import type { ActionContext, RealtimeContext, TickInput } from "@games/realtime";
 import { emptyChest } from "./contents";
 import { ensureCounts } from "./day";
-import { footprint } from "./factory";
+import { footprint, touchBuildings } from "./factory";
 import { game } from "./game";
 import { GROUND } from "./gen";
 import { addItem } from "./inventory";
@@ -265,6 +265,7 @@ export function rigFrom(head: Head, world: World, options: { random?: Random } =
       const b: Building = { id: world.nextId, kind, x, y, rot, by };
       world.nextId += 1;
       delta.b = { ...delta.b, [index]: b };
+      touchBuildings(world);
       world.overview.buildingAdded(x, y);
       if (kind === "belt") delta.belt = { ...delta.belt, [index]: { q: [] } };
       else if (kind === "splitter") {

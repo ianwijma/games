@@ -418,6 +418,37 @@ peer count and every socket unchanged. Notes:
   seat's radius held in its cache. 20 seats share one upload, so it is the slowest moment of a
   run; the time was not measured for a single seat that joins alone.
 
+## Mine or Die: the owner's CPU, measured (2C)
+
+The owner's device runs the rules and builds every seat's area. Measured on one development
+machine, one thread, in ms of CPU per simulated second (30 ticks a second, an area every 7 ticks,
+phone view of 5 x 5 chunks, seats 24 tiles apart). "Dense" is 4,700 belts all carrying items.
+"Phone x4" is an estimate: this machine's number times 4 (no real phone was measured), over one
+core. The belt links are kept between ticks and made again only when a building is placed,
+removed or turned, or a world is made or loaded (`touchBuildings` in `factory.ts`); before, they
+were made every tick and were about 105 of the 120 ms a second of rules in dense. Other agents
+were loading the machine during the "after" runs (load average 9), so the small worlds vary.
+
+| World, seats | Rules before | Rules after | Total before | Total after | Phone x4 before | Phone x4 after |
+| ------------ | ------------ | ----------- | ------------ | ----------- | --------------- | -------------- |
+| dense 1      | 120          | 7.6         | 147.7        | 40.3        | 57.5%           | 14.4%          |
+| dense 8      | 116.5        | 7.9         | 163.0        | 60.6        | 63.5%           | 22.3%          |
+| dense 20     | 121.2        | 12.7        | 181.5        | 84.5        | 71.3%           | 31.8%          |
+| normal 20    | 4.4          | 1.6         | 9.4          | 7.6         | 3.8%            | 3.0%           |
+| demo 20      | 1.8          | 1.9         | 6.0          | 6.9         | 2.4%            | 2.8%           |
+
+The normal and demo rows are within noise of before (a first pass of them under heavier load
+read 14 and 30 ms a second in total; the second pass is shown).
+
+Run it alone, it takes minutes (the test is skipped unless `MEASURE_CPU=1`; see the header of
+`games/mine-or-die/src/cpu.measure.test.ts`):
+
+```sh
+cd games/mine-or-die
+MEASURE_CPU=1 MEASURE_OUT=/tmp/cpu.json MEASURE_SET=dense:1,dense:8,dense:20,normal:20,demo:20 \
+  npx vitest run src/cpu.measure.test.ts
+```
+
 ## Mine or Die: what a save loses, and what one costs (2C)
 
 A world is saved at: its first moment (a new world's round, so a reload never finds no row), each

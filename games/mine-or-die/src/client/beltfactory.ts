@@ -5,6 +5,7 @@
  * one through a seat's page (`beltprobe.ts`). The random numbers are made from the seed, so a
  * failure names a seed to replay. Not a test itself.
  */
+import { touchBuildings } from "../factory";
 import { type ItemId, ORE_ITEMS } from "../items";
 import type { Rig } from "../testing";
 import { locate, terrainOf } from "../world";
@@ -52,6 +53,7 @@ export function removeBelt(rig: Rig, x: number, y: number): void {
   const delta = rig.world.chunks[key];
   if (delta?.b) delete delta.b[index];
   if (delta?.belt) delete delta.belt[index];
+  touchBuildings(rig.world);
 }
 
 interface Line {

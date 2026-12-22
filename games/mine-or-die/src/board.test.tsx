@@ -99,7 +99,10 @@ vi.mock("@games/react", async (importOriginal) => ({
 }));
 
 // The renderer is the real one; what it was given as its clock each frame is kept for a test.
-const drawn = vi.hoisted(() => ({ clocks: [] as ({ tick: number; rate: number } | undefined)[] }));
+const drawn = vi.hoisted(() => ({
+  clocks: [] as ({ tick: number; rate: number } | undefined)[],
+  standing: [] as (boolean | undefined)[],
+}));
 vi.mock("./client/render", async (importOriginal) => {
   const real = await importOriginal<typeof import("./client/render")>();
   return {
@@ -110,6 +113,7 @@ vi.mock("./client/render", async (importOriginal) => {
         ...renderer,
         draw: (...a: Parameters<typeof renderer.draw>) => {
           drawn.clocks.push(a[4]?.clock && { tick: a[4].clock.tick, rate: a[4].clock.rate });
+          drawn.standing.push(a[4]?.standing);
           return renderer.draw(...a);
         },
       };
@@ -190,6 +194,7 @@ beforeEach(() => {
   clock = 0;
   hostTick = 1;
   drawn.clocks = [];
+  drawn.standing = [];
   vi.stubGlobal("requestAnimationFrame", (cb: FrameRequestCallback) => queue.push(cb));
   vi.stubGlobal("cancelAnimationFrame", () => {});
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
@@ -319,7 +324,7 @@ function mount(
     const events = pending.map((event) => ({ event }));
     pending = [];
     return {
-      now: 0,
+      now: clock,
       latest: { tick: hostTick, at: 0, acks: [], snapshot: snapshot() },
       shown: null,
       predicted: me ? { x: me.x, y: me.y } : null,
@@ -2476,21 +2481,54 @@ describe("Board: the factory's clock (3A)", () => {
     m.pump(2);
     expect(drawnClock()).toEqual({ tick: 100, rate: 1 });
     expect(beltRate()).toBe(0);
-    // Go on: the clock runs on from 100, not at 140.
+    // Go on: the clock runs on from 100 at the pace of the page (about a tick a frame), not at 140.
     delete rig.state.waiting;
     hostTick = 140;
     m.pump();
-    expect(drawnClock()).toEqual({ tick: 110, rate: 1 });
+    const first = drawnClock()?.tick as number;
+    expect(first).toBeGreaterThan(100);
+    expect(first).toBeLessThan(102);
+    expect(drawnClock()?.rate).toBe(1);
     expect(beltRate()).toBe(1);
     hostTick = 145;
     m.pump();
-    expect(drawnClock()).toEqual({ tick: 115, rate: 1 });
-    // The day ends: everything stands again, at 115.
+    const second = drawnClock()?.tick as number;
+    expect(second).toBeGreaterThan(first);
+    expect(second).toBeLessThan(first + 2);
+    // The day ends: everything stands again, where it was.
     rig.state.phase = "shift";
     hostTick = 160;
     m.pump();
-    expect(drawnClock()).toEqual({ tick: 115, rate: 1 });
+    expect(drawnClock()).toEqual({ tick: second, rate: 1 });
     expect(beltRate()).toBe(0);
+  });
+
+  it("everything stands on a guest's page while the owner is away, and runs on when it is back", () => {
+    const advance = vi.spyOn(BeltRuns.prototype, "advance");
+    const beltRate = (): unknown => advance.mock.calls.at(-1)?.[3];
+    const input = { on: true };
+    hostTick = 100;
+    const m = mount(2, { isOwner: false, input });
+    expect(beltRate()).toBe(1);
+    expect(drawn.standing.at(-1)).toBe(false);
+    // The owner goes away: the guest's input is off and the overlay is null (the shell's own slip).
+    input.on = false;
+    hostTick = 130;
+    m.refresh();
+    m.pump(2);
+    expect(beltRate()).toBe(0);
+    expect(drawn.standing.at(-1)).toBe(true);
+    expect(drawn.clocks.at(-1)).toEqual({ tick: 100, rate: 1 });
+    // The owner is back: it runs on from where it stood.
+    input.on = true;
+    hostTick = 140;
+    m.refresh();
+    m.pump();
+    expect(beltRate()).toBe(1);
+    expect(drawn.standing.at(-1)).toBe(false);
+    const back = drawn.clocks.at(-1)?.tick as number;
+    expect(back).toBeGreaterThan(100);
+    expect(back).toBeLessThan(102);
   });
 });
 

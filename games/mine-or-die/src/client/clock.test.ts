@@ -1,7 +1,7 @@
 /** The arms' clock while the cheat time rate pauses and speeds the host. */
 import { describe, expect, it } from "vitest";
 import { armCycle } from "../art/arm";
-import { armClock, factoryRate } from "./clock";
+import { armClock, factoryRate, ownerAway } from "./clock";
 
 describe("factoryRate", () => {
   it("is the host's rate in a running day, and 0 at a day's end or before Go on", () => {
@@ -10,6 +10,21 @@ describe("factoryRate", () => {
     expect(factoryRate(true, false, 0)).toBe(0);
     expect(factoryRate(false, false, 1)).toBe(0);
     expect(factoryRate(true, true, 1)).toBe(0);
+  });
+
+  it("is 0 while the owner is away", () => {
+    expect(factoryRate(true, false, 3, true)).toBe(0);
+    expect(factoryRate(true, false, 3, false)).toBe(3);
+  });
+
+  it("the owner is away on a guest's page that plays, has no input and no overlay", () => {
+    const view = { seat: 1, inputEnabled: false, overlay: null, result: null };
+    expect(ownerAway(false, view)).toBe(true);
+    expect(ownerAway(true, view)).toBe(false);
+    expect(ownerAway(false, { ...view, inputEnabled: true })).toBe(false);
+    expect(ownerAway(false, { ...view, overlay: "reconnecting" })).toBe(false);
+    expect(ownerAway(false, { ...view, result: {} })).toBe(false);
+    expect(ownerAway(false, { ...view, seat: null })).toBe(false);
   });
 
   it("a world that waits holds every pose, though host ticks go on, and runs on after Go on", () => {
