@@ -100,6 +100,12 @@ export const TUNING = {
   /** The widest view a seat may ask for, tiles, and the range its `vw` and `vh` are clamped to. */
   viewMaxTiles: 96,
   viewFieldMax: 256,
+  /**
+   * Characters one world holds, played and unassigned together (2C). A new character beyond it is
+   * refused at the let-in; a saved one always rejoins. Far below what a save accepts (256 in
+   * `saves.ts`), so a world at the cap still saves and loads.
+   */
+  maxCharacters: 64,
   /** Picks for players waiting to be let in that State keeps (2B); the oldest goes first. */
   picksMax: 4,
   /** Longest device id (a UUID) and character name (32 characters, as a seat's). */

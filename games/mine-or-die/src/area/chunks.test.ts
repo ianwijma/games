@@ -5,7 +5,8 @@
  */
 import { relayMessageBytes } from "@games/realtime";
 import { describe, expect, it } from "vitest";
-import { deltaOf, isBlocked } from "../world";
+import { GROUND } from "../gen";
+import { deltaOf, isBlocked, isPit, tileAt } from "../world";
 import { createWorld, dataOf } from "../worldstate";
 import {
   applyArea,
@@ -348,6 +349,106 @@ describe("what is in a chunk", () => {
         expect(cache, `${gx},${gy}`).toBe(isBlocked(rig.world, gx, gy));
       }
     }
+  });
+});
+
+describe("a building across a chunk edge", () => {
+  /** A free 2 x 2 spot without ore whose left column is the last of a chunk, near the pit. */
+  function edgeSpot(rig: ReturnType<typeof rigOf>): { x: number; y: number } {
+    const c = rig.head.settings.side / 2;
+    for (let x = c - 64 + 15; x < c + 64; x += 16) {
+      for (let y = c - 40; y < c + 40; y++) {
+        const tiles = [
+          [x, y],
+          [x + 1, y],
+          [x, y + 1],
+          [x + 1, y + 1],
+        ] as const;
+        const free = tiles.every(([tx, ty]) => {
+          const t = tileAt(rig.world, tx, ty);
+          return t.ground === GROUND && !t.tree && t.ore === null && !isPit(rig.world, tx, ty);
+        });
+        if (free) return { x, y };
+      }
+    }
+    throw new Error("no edge spot");
+  }
+
+  /** Every tile of the two chunks: what the guest predicts is what the host walks. */
+  function sameBlocked(l: ReturnType<typeof link>, x: number, y: number): void {
+    for (const cx of [Math.floor(x / 16), Math.floor(x / 16) + 1]) {
+      for (let ty = 0; ty < 16; ty++) {
+        for (let tx = 0; tx < 16; tx++) {
+          const gx = cx * 16 + tx;
+          const gy = Math.floor(y / 16) * 16 + ty;
+          expect(cacheBlocked(l.cache, gx, gy), `${gx},${gy}`).toBe(isBlocked(l.rig.world, gx, gy));
+        }
+      }
+    }
+  }
+
+  it("placed and removed with no ore across the edge: the guest predicts what the host walks, also after a reconnect", () => {
+    const rig = rigOf(1);
+    const { x, y } = edgeSpot(rig);
+    const p = rig.head.players[rig.ids[0] as string];
+    if (p) {
+      p.x = x + 0.5;
+      p.y = y + 0.5;
+    }
+    const l = link(rig, 0);
+    l.step();
+    sameBlocked(l, x, y);
+    expect(cacheBlocked(l.cache, x + 1, y)).toBe(false);
+
+    const mine = rig.put("mine", x, y, 0);
+    l.step();
+    expect(cacheBlocked(l.cache, x + 1, y)).toBe(true); // the far half blocks
+    sameBlocked(l, x, y);
+
+    // Remove it: the host tile is free again.
+    const key = `${Math.floor(x / 16)},${Math.floor(y / 16)}`;
+    const index = (y % 16) * 16 + (x % 16);
+    const delta = rig.world.chunks[key];
+    expect(delta?.b?.[index]?.id).toBe(mine.id);
+    delete delta?.b?.[index];
+    delete delta?.mine?.[index];
+    expect(isBlocked(rig.world, x + 1, y)).toBe(false);
+    l.step();
+    expect(cacheBlocked(l.cache, x + 1, y)).toBe(false);
+    sameBlocked(l, x, y);
+
+    l.reconnect();
+    l.step();
+    sameBlocked(l, x, y);
+    l.reload();
+    l.step();
+    sameBlocked(l, x, y);
+  });
+});
+
+describe("a forged acknowledgement", () => {
+  it("names 10,000 chunks that were never sent: the seat's tracked maps stay as they were", () => {
+    const rig = rigOf(1);
+    const l = link(rig, 0);
+    l.step();
+    const s = rig.world.area.seats.get(l.id);
+    const installed = new Map(s?.installed);
+    const sent = new Map(s?.sent);
+    expect(installed.size).toBeGreaterThan(0);
+    const forged: Record<string, number> = {};
+    const keys: string[] = [];
+    for (let i = 0; keys.length < 10_000; i++) {
+      const key = `${3000 + (i % 1000)},${3000 + Math.floor(i / 1000)}`;
+      keys.push(key);
+      forged[key] = 1 + i;
+    }
+    for (let round = 0; round < 3; round++) {
+      areaAck(rig.world, l.id, { iv: forged, drop: keys, need: keys });
+      areaAck(rig.world, l.id, { iv: Object.fromEntries(keys.slice(5000).map((k) => [k, 7])) });
+    }
+    expect(s?.installed).toEqual(installed);
+    expect(s?.sent).toEqual(sent);
+    expect(s?.installed.size).toBe(installed.size);
   });
 });
 

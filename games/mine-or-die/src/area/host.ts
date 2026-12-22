@@ -75,7 +75,10 @@ function chunkRec(world: World, key: string, cx: number, cy: number): ChunkRec {
   let rec = A.chunks.get(key);
   if (rec && rec.stamp === A.stamp) return rec;
   const delta = world.chunks[key];
-  if (rec && !delta && !rec.hadDelta && !neighbourBuildings(world, cx, cy)) {
+  const near = neighbourBuildings(world, cx, cy);
+  // Terrain stays as encoded only if it was encoded with nothing beside it either: a building that
+  // reached in (a mine across the edge) and is gone leaves blocked tiles to clear.
+  if (rec && !delta && !rec.hadDelta && !rec.hadNear && !near) {
     rec.stamp = A.stamp;
     return rec;
   }
@@ -87,6 +90,7 @@ function chunkRec(world: World, key: string, cx: number, cy: number): ChunkRec {
       ver: A.nextVer,
       stamp: A.stamp,
       hadDelta: delta !== undefined,
+      hadNear: near,
       content,
       history: new Map([[A.nextVer, content]]),
       pieces: new Map(),
@@ -101,6 +105,7 @@ function chunkRec(world: World, key: string, cx: number, cy: number): ChunkRec {
   }
   rec.stamp = A.stamp;
   rec.hadDelta = delta !== undefined;
+  rec.hadNear = near;
   if (!sameContent(rec.content, content)) {
     A.nextVer += 1;
     rec.ver = A.nextVer;
@@ -300,13 +305,14 @@ export function areaAck(world: World, seat: PlayerId, news: unknown): void {
   const n = news as Record<string, unknown>;
   if (typeof n.iv === "object" && n.iv !== null && !Array.isArray(n.iv)) {
     for (const [key, ver] of Object.entries(n.iv).slice(0, NEWS_MAX)) {
-      if (parseKey(key) && isVersion(ver)) s.installed.set(key, ver);
+      // Only a chunk that was sent to this seat can be installed there: `sent` is bounded by the view.
+      if (s.sent.has(key) && parseKey(key) && isVersion(ver)) s.installed.set(key, ver);
     }
   }
   for (const list of [n.drop, n.need]) {
     if (!Array.isArray(list)) continue;
     for (const key of list.slice(0, NEWS_MAX)) {
-      if (!parseKey(key)) continue;
+      if (typeof key !== "string" || !(s.sent.has(key) || s.installed.has(key))) continue;
       s.installed.delete(key as string);
       s.sent.delete(key as string);
     }

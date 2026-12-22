@@ -56,6 +56,7 @@ import {
   type ActionRecord,
   AREA_COMMIT_ALLOWANCE_BYTES,
   AREA_COMMIT_BYTES,
+  AREA_PIECE_BYTES,
   CAPTURE_TIMEOUT_MS,
   CONTROLS_PER_SECOND,
   HERE_EVERY_MS,
@@ -577,6 +578,13 @@ export function createRealtimeSession<
     /** The shell's text when the load settled as an error (shown with `loadFailed`). */
     let loadMessage: string | null = null;
     /**
+     * Wire bytes over raw bytes of the last commit this run sent without pieces (the head packs
+     * well or not), or null before one. The area plan counts the head by its packed size.
+     */
+    let headRatio: number | null = null;
+    /** Streaming to the guests is stopped because the head leaves no room for pieces (`areaStopped`). */
+    let areaStopped = false;
+    /**
      * This page took over hidden, or hid itself in a round and sent `away`: when it is visible
      * again it tells the relay (`ownerBack`) and, with no run to restart, commits `ready`.
      */
@@ -800,6 +808,11 @@ export function createRealtimeSession<
       fullFor.clear();
       fullInflight = false;
       commitTicks.clear();
+      headRatio = null;
+      if (areaStopped) {
+        areaStopped = false;
+        invalidate();
+      }
       if (!current) return;
       if (current.rebindTimer !== null) clock.clearTimer(current.rebindTimer);
       current.rebindTimer = null;
@@ -1108,19 +1121,47 @@ export function createRealtimeSession<
       }
     };
 
+    /**
+     * What the head (with the commit's overhead) takes on the wire, estimated from `raw` bytes: the
+     * raw size until a commit without pieces has shown how well it packs, then that ratio with a
+     * tenth to spare (the net client still enforces the limits on the real frame).
+     */
+    const packedHeadBytes = (raw: number): number =>
+      headRatio === null ? raw : Math.min(raw, Math.ceil(raw * Math.min(1, headRatio * 1.1)));
+
+    /** Says once, and shows the owner (`RealtimeView.areaStopped`), that no pieces fit beside the head. */
+    const setAreaStopped = (stopped: boolean, headBytes: number) => {
+      if (stopped === areaStopped) return;
+      areaStopped = stopped;
+      if (stopped) {
+        console.error(
+          `realtime: the head takes ${headBytes} of the ${AREA_COMMIT_BYTES} bytes of a commit, so no area piece fits beside it; the area stream to the guests is stopped until the head is smaller`,
+        );
+      }
+      invalidate();
+    };
+
     /** The pieces this commit carries, within what is left of the 64,000 bytes after the head. */
     const planArea = (r: Run, headAndOverhead: number): AreaPlan | null => {
       const host = me();
       if (!area || host === null) return null;
       const open = new Set(areaSeats(r));
-      return area.plan({
+      const order = [...r.seats].filter((id) => id !== host);
+      const room = AREA_COMMIT_BYTES - headAndOverhead - 2;
+      const plan = area.plan({
         host,
         round: r.round,
         worldEpoch: r.worldEpoch,
-        order: [...r.seats].filter((id) => id !== host),
+        order,
         eligible: (id) => open.has(id),
-        maxBytes: AREA_COMMIT_BYTES - headAndOverhead - 2,
+        maxBytes: room,
       });
+      // Stopped: there are guests and not even a piece of the largest size fits beside the head.
+      // Streaming is back as soon as a commit has room, or carries pieces.
+      if (room < AREA_PIECE_BYTES && plan.out.length === 0) {
+        if (order.length > 0) setAreaStopped(true, headAndOverhead);
+      } else setAreaStopped(false, headAndOverhead);
+      return plan;
     };
 
     /**
@@ -1276,6 +1317,22 @@ export function createRealtimeSession<
       area?.resetAll();
       ownAsked = false;
       const own = me();
+      // The owner's own seat has no stream (its items go straight into its cache), so `resetAll`
+      // skips it: what the worker sent it while the link was down was dropped here, yet the game
+      // marked it sent. Its stream restarts like a guest's: the game forgets what it holds, and the
+      // cache drops what was half received.
+      if (worldDef && own !== null && r.seats.has(own)) {
+        const cache = replica.cache as Cache | undefined;
+        if (cache !== undefined) {
+          try {
+            worldDef.cache.reset(cache);
+          } catch (error) {
+            console.error("realtime: the area cache threw on a reset", error);
+          }
+          bumpArea();
+        }
+        r.port.post({ t: "areaReset", seat: own });
+      }
       if (own !== null && r.seats.has(own)) fullFor.add(own);
       if (fullFor.size > 0 && !fullInflight) {
         fullInflight = true;
@@ -1344,6 +1401,17 @@ export function createRealtimeSession<
               }
             }
             guestFull(clone(state), r.restore);
+            // This answer may be to a request of the resume (W4), not the load's own full game
+            // (the load's was dropped while the run was held): it ends that request too, and a seat
+            // that asked meanwhile and is not served by it gets its own.
+            fullInflight = false;
+            for (const id of [...fullFor]) {
+              if (id === me() || ready.has(id)) fullFor.delete(id);
+            }
+            if (fullFor.size > 0) {
+              fullInflight = true;
+              r.port.post({ t: "full" });
+            }
           } else {
             fullInflight = false;
             const peers = ctx.room()?.peers ?? [];
@@ -1409,7 +1477,10 @@ export function createRealtimeSession<
           // pieces always fit the whole commit. The limits themselves are enforced by the net client
           // on the packed frame: the whole commit within `AREA_COMMIT_BYTES`, the commit without
           // `out` (the checkpoint part) within `MAX_SAVE_BYTES`.
-          const bytes = (message.bytes ?? 0) + ctx.commitOverhead();
+          const rawBytes = (message.bytes ?? 0) + ctx.commitOverhead();
+          // The head goes on the wire packed: the plan counts it so (a head over 64,000 raw that
+          // packs small must not stop the stream).
+          const bytes = packedHeadBytes(rawBytes);
           // Area pieces ride as `out`. The pieces are numbered only once sent.
           const plan = area ? planArea(r, bytes) : null;
           // A fixed owner marks its run's commits: `ready` while visible (the session sends it
@@ -1429,6 +1500,8 @@ export function createRealtimeSession<
               onWire: (bytes, sent) => {
                 const q = seqBox.seq;
                 if (!sent) {
+                  // The estimate of the packed head may have been too low: plan with raw again.
+                  headRatio = null;
                   // No commit, so no confirmation, and the simulation pauses 500 ms ahead.
                   // The limit that applied: the whole commit within `AREA_COMMIT_BYTES` when it
                   // carried pieces and was over that, else the head within `MAX_SAVE_BYTES`.
@@ -1449,6 +1522,10 @@ export function createRealtimeSession<
                   return;
                 }
                 saveTooBig = false;
+                // A frame with no pieces is the head alone: how well it packed.
+                if (!(plan && plan.out.length > 0) && message.bytes !== undefined && rawBytes > 0) {
+                  headRatio = Math.min(1, bytes / rawBytes);
+                }
                 // `latest` is where a restart without a confirmed save begins: it moves only for
                 // a frame that was not dropped.
                 latest = state;
@@ -3151,6 +3228,7 @@ export function createRealtimeSession<
         spectate,
         ...(loadFailed && { loadFailed: true as const }),
         ...(loadFailed && loadMessage !== null && { loadMessage }),
+        ...(areaStopped && ctx.isHost() && { areaStopped: true as const }),
         ...(saveLost && { saveLost }),
         ...(ownerGap &&
           needFull &&

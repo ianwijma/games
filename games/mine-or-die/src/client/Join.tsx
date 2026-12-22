@@ -13,6 +13,7 @@
 import { type CSSProperties, useState } from "react";
 import { createPortal } from "react-dom";
 import { joinOptions } from "../characters";
+import { TUNING } from "../tuning";
 import type { Character, State } from "../types";
 import { OWNER_THEME } from "./owner-theme";
 
@@ -104,6 +105,11 @@ function Prompt({
   return (
     <li className="mod-join" data-joiner={joiner.id}>
       <span className="mod-join-text">{text}</span>
+      {o.full && (
+        <span className="mod-join-why" data-world-full>
+          {`The world holds ${TUNING.maxCharacters} characters. A new one cannot join; pick one that is free, or refuse.`}
+        </span>
+      )}
       {joiner.why !== null && <span className="mod-join-why">{joiner.why}</span>}
       {error !== null && (
         <span className="mod-join-why" role="alert">

@@ -16,6 +16,8 @@ export interface ChunkRec {
   stamp: number;
   /** The chunk had changes of its own (`world.chunks[key]`) when it was encoded. */
   hadDelta: boolean;
+  /** A building beside it (its footprint may reach in) was there when it was encoded. */
+  hadNear: boolean;
   content: ChunkContent;
   /** The last few versions' content, the newest included, by version. */
   history: Map<number, ChunkContent>;

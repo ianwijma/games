@@ -6,7 +6,7 @@
 import { MAX_AHEAD_TICKS, type RealtimeCapture } from "@games/realtime";
 import { describe, expect, it } from "vitest";
 import type { Head } from "../types";
-import { chunkInstalled } from "./guest";
+import { chunkInstalled, overviewGrid, ownInventory } from "./guest";
 import { openTable, type TableRig } from "./harness";
 import { interestChunks } from "./interest";
 import { centreOfSeat, digest, digestOf, factory, runTo, unnamed, until } from "./scene";
@@ -109,6 +109,33 @@ describe("world lifetime with the D5-like world", () => {
     await t.advance(2_000);
     expect(r.world()).not.toBe(before); // a world built from the save
     expect(r.round().tick).toBeGreaterThanOrEqual(cap.tick);
+  }, 120_000);
+});
+
+describe("the owner's own cache over a delayed worker", () => {
+  /** The link drops `at` ms after the start, while the worker's answer for the owner is on its way. */
+  const ownStreamAfterDrop = async (at: number) => {
+    const r = await openTable(2, {}, 21, { workerDelayMs: 40 });
+    const { t } = r;
+    await t.advance(at);
+    await t.disconnect(0);
+    await t.advance(300);
+    await t.reconnect(0);
+    await t.advance(6_000);
+    const cache = r.cacheOf(0);
+    const me = r.head().players[r.idOf(0)];
+    const view = interestChunks(me?.x ?? 0, me?.y ?? 0, r.head().settings.side, 2);
+    expect(view.filter((c) => chunkInstalled(cache, c.key)).length).toBe(view.length);
+    expect(overviewGrid(cache).grid).not.toBeNull();
+    expect(ownInventory(cache)).not.toBeNull();
+  };
+
+  it("repro owner-own-stream: the link drops while the owner's own items are on their way from the worker; after the resume its view, overview and inventory arrive", async () => {
+    await ownStreamAfterDrop(400);
+  }, 120_000);
+
+  it("repro owner-own-stream (other moment): the same, a little later", async () => {
+    await ownStreamAfterDrop(450);
   }, 120_000);
 });
 

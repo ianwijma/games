@@ -176,8 +176,21 @@ export function suggestFor(
   return best ? best.id : null;
 }
 
+/** The characters a world holds: the unassigned ones and the ones seats play. */
+export function characterCount(state: Pick<Head, "characters" | "plays">): number {
+  const ids = new Set(Object.keys(state.characters));
+  for (const p of Object.values(state.plays)) ids.add(p.c);
+  return ids.size;
+}
+
+/** The world holds as many characters as it may: a new one cannot join (`TUNING.maxCharacters`). */
+export const worldFull = (state: Pick<Head, "characters" | "plays">): boolean =>
+  characterCount(state) >= TUNING.maxCharacters;
+
 /** What the owner's prompt for a joiner offers (d162, d227, d228). */
 export interface JoinOptions {
+  /** The world is at its character cap: only an unassigned character can be let in. */
+  full: boolean;
   /** The unassigned character the joiner's device played last, or null. */
   suggested: string | null;
   /** Unassigned characters the owner may pick (not already picked for another joiner). */
@@ -197,7 +210,12 @@ export function joinOptions(state: State, player: PlayerId, device: string): Joi
       .map(([, p]) => p.c),
   );
   const free = freeCharacters(state).filter((c) => !taken.has(c.id));
-  return { suggested: suggestFor(free, device), free, choice: free.length > 0 };
+  return {
+    full: worldFull(state),
+    suggested: suggestFor(free, device),
+    free,
+    choice: free.length > 0,
+  };
 }
 
 /** The pick that holds for this joiner, or undefined (no pick: a new character). */

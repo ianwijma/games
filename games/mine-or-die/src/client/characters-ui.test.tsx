@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { emptyInventory } from "../inventory";
 import { M } from "../messages";
 import { createRig } from "../testing";
+import { TUNING } from "../tuning";
 import type { Character, Config, State } from "../types";
 import { GoOnSlip } from "./GoOn";
 import { type JoinControls, JoinSection } from "./Join";
@@ -92,6 +93,21 @@ function controls(over: Partial<JoinControls> = {}): JoinControls & {
 
 const show = (game: State, c: JoinControls) =>
   act(() => root.render(<JoinSection game={game} controls={c} />));
+
+describe("the join prompt in a full world", () => {
+  it("tells the owner that a new character cannot join, and only then", () => {
+    const game = world(character("c5", "Rook", DEVICE_A));
+    show(game, controls());
+    expect(host.querySelector("[data-world-full]")).toBeNull();
+    for (let i = 10; Object.keys(game.characters).length + 2 < TUNING.maxCharacters; i++) {
+      game.characters[`c${i}`] = character(`c${i}`, `N${i}`, DEVICE_B);
+    }
+    show(game, controls());
+    expect(host.querySelector("[data-world-full]")?.textContent).toBe(
+      "The world holds 64 characters. A new one cannot join; pick one that is free, or refuse.",
+    );
+  });
+});
 
 describe("the join prompt (d123, d162, d227, d228)", () => {
   it("a free character of this device: play as it, pick another, new character, refuse", async () => {

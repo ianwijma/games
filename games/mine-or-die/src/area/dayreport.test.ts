@@ -215,7 +215,7 @@ describe("day report at a real table", () => {
     tr.off();
   });
 
-  it("churn: 70 distinct players in one day (20 seats, players leaving and joining): 70 rows, every piece within the limit, a guest lists all 70 names", async () => {
+  it("churn: 64 distinct players in one day (20 seats, players leaving and joining; 64 is the character cap): 64 rows, every piece within the limit, a guest lists all 64 names", async () => {
     const names = Array.from({ length: 20 }, (_, i) => `Player ${i}`);
     const r = await openTable(names, { dayMinutes: 10 });
     const { t } = r;
@@ -225,8 +225,8 @@ describe("day report at a real table", () => {
     let made = 20;
     // Each batch lives across a minute of the day (a row exists once a minute has been sampled).
     await t.advance(65_000);
-    while (made < 70) {
-      const batch = Math.min(live.length, 70 - made);
+    while (made < 64) {
+      const batch = Math.min(live.length, 64 - made);
       for (const j of live.slice(0, batch)) {
         await t.run(t.sessions[j]?.leaveConfirmed() as Promise<void>);
       }
@@ -241,13 +241,13 @@ describe("day report at a real table", () => {
       live = [...live.slice(batch), ...joined];
       made += batch;
     }
-    expect(Object.keys(r.world().samples.players)).toHaveLength(70);
+    expect(Object.keys(r.world().samples.players)).toHaveLength(64);
     await endDay(r);
     await t.advance(3_000);
     const report = reportOfWorld(r.world(), 1);
-    expect(report.rows).toHaveLength(70);
+    expect(report.rows).toHaveLength(64);
     for (const row of report.rows) expect(row.act.length).toBeGreaterThanOrEqual(0);
-    expect(new Set(report.rows.map((row) => row.p)).size).toBe(70);
+    expect(new Set(report.rows.map((row) => row.p)).size).toBe(64);
     const reportPieces = tr.received.filter((x) => (x.ar.d as { k?: string }).k === "rep");
     expect(reportPieces.length).toBeGreaterThan(0);
     for (const x of reportPieces) expect(x.bytes).toBeLessThanOrEqual(AREA_PIECE_BYTES);

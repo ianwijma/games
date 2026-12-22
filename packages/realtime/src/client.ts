@@ -114,6 +114,12 @@ export interface RealtimeView<State> {
   /** With `loadFailed` from a load that settled as an error: the shell's text for the owner. */
   loadMessage?: string;
   /**
+   * `world` games, owner only: the world's head leaves no room beside it for the pieces of the area
+   * stream (the head takes the whole 64,000 bytes of a commit, counted packed), so the guests get no
+   * more of the map until it gets smaller. The shell or the game may say so. The core logs it once.
+   */
+  areaStopped?: true;
+  /**
    * `world` games, owner only: a reload found this world's save missing or damaged on this device
    * (2B's load settled "missing" or "invalid", also a new world that was never saved). Nothing was
    * installed and the owner left the room, which closed it for everyone. The shell shows

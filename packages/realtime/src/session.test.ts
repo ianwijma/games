@@ -413,6 +413,7 @@ describe("real-time table", () => {
     const savedTick = saved.game.tick;
     await t.ticks(30); // play on, then the relay "crashes" back to the file
     await t.restart({ snapshot: file });
+    await t.advance(10); // the new worker's first full game is a message away
     expect(t.hostIndex()).toBeGreaterThanOrEqual(0);
     for (const i of [0, 1, 2]) expect(t.game(i)?.tick).toBe(savedTick);
     await t.ticks(30);
@@ -537,6 +538,7 @@ describe("review fixes (host tab)", () => {
     await t.setVisible(h, false);
     await t.setVisible(h, true);
     expect(t.hostIndex()).toBe(h);
+    await t.advance(10); // the worker's load is a message away
     expect(host(t).tick).toBeLessThan(7);
     await release();
   });
@@ -1004,6 +1006,7 @@ describe("2A design repro", () => {
     expect(stored).toBeGreaterThan(confirmed);
     const next = await t.killHost();
     expect(next).toBeGreaterThan(0);
+    await t.advance(10); // the worker's load is a message away
     // The new host starts from the stored head: at or past it, well past the last confirmed.
     expect(host(t).tick).toBeGreaterThanOrEqual(stored);
     expect(host(t).tick).toBeGreaterThan(confirmed);

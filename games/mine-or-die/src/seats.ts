@@ -8,7 +8,7 @@
 import type { PlayerId } from "@games/game";
 import type { RealtimeContext } from "@games/realtime";
 import { forgetSeat } from "./area/host";
-import { applyLeft, charId, headOf, noteCharacter, pickOf, shelve } from "./characters";
+import { applyLeft, charId, headOf, noteCharacter, pickOf, shelve, worldFull } from "./characters";
 import { pitCentre } from "./gen";
 import { cloneInventory, emptyInventory } from "./inventory";
 import { M } from "./messages";
@@ -164,11 +164,12 @@ export function leavePlayer(
 /**
  * `admit`: why the owner's let-in of this player must wait, or null. The run being over refuses;
  * a running day and the day shift both pass (d227). A pick whose character is gone (another seat
- * took it) waits for a new pick. There is no size limit any more (2C).
+ * took it) waits for a new pick. A world holds `TUNING.maxCharacters` characters: a new one beyond
+ * that is refused; an existing character always passes.
  */
 export function admitReason(head: Head, player: { id: PlayerId; name: string }): string | null {
   if (head.phase === "over") return M.runOver;
   const pick = pickOf(head, player.id);
-  if (pick?.c != null && !Object.hasOwn(head.characters, pick.c)) return M.charTaken;
-  return null;
+  if (pick?.c != null) return Object.hasOwn(head.characters, pick.c) ? null : M.charTaken;
+  return worldFull(head) ? M.noRoomForCharacter : null;
 }

@@ -364,7 +364,7 @@ Arms, machines, price modes (step 3).
 
 ## Design pass (2C, 2026-12-22)
 
-Done against the code at the 2B head. Reproductions first, in `packages/relay-core/src/repro2c.test.ts`, `packages/realtime/src/repro2c.test.ts` and `games/mine-or-die/src/repro2c.test.ts` (each named `repro R3-xx`); they become the regression tests once the fix lands. Decisions 255 to 267 (264 to 267 are defaults for the owner to confirm).
+Done against the code at the 2B head. Reproductions first, in `packages/relay-core/src/repro2c.test.ts`, `packages/realtime/src/repro2c.test.ts` and `games/mine-or-die/src/repro2c.test.ts` (each named `repro R3-xx`); they become the regression tests once the fix lands. Decisions 255 to 268 (264 to 268 are defaults for the owner to confirm).
 
 What the code showed, against the text above:
 

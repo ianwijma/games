@@ -35,6 +35,7 @@ export const M = {
   runOver: "This run is over.",
   waiting: "Waiting for the owner to go on.",
   charTaken: "That character is taken.",
+  noRoomForCharacter: "This world has no room for a new character.",
   notAPlayer: "That is not a player.",
   notACharacter: "That is not a character.",
   alreadySeated: "That player is already in.",

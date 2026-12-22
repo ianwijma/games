@@ -274,6 +274,7 @@ describe("teardown capture", () => {
     await t.start();
     await t.ticks(50);
     await t.disconnect(0);
+    await t.advance(50); // the worker's answer is a message away
     expect(captures).toHaveLength(1);
     expect(captures[0]?.kind).toBe("linkLost");
     expect(captures[0]?.tick).toBeGreaterThanOrEqual((t.savedGame() as { tick: number }).tick);
@@ -317,6 +318,7 @@ describe("teardown capture", () => {
     await t.start();
     await t.ticks(70);
     await t.disconnect(0);
+    await t.advance(50); // the worker's answer is a message away
     const cap = captures[0] as RealtimeCapture<SaveState>;
     expect(cap.kept).toEqual({ "day:1": { t: 30 }, "day:2": { t: 60 } });
     expect(cap.run.tick).toBe(cap.tick);
@@ -403,6 +405,7 @@ describe("teardown capture", () => {
     await t.ticks(40);
     await t.drain(t.clock.now() + 60_000);
     await t.disconnect(0);
+    await t.advance(50); // the worker's answer is a message away
     expect(captures).toHaveLength(1);
     expect(captures[0]?.kind).toBe("release");
   });
@@ -480,6 +483,7 @@ describe("teardown capture", () => {
     await t.run(t.sessions[0]?.capture({ pause: false }) as Promise<unknown>);
     await t.ticks(20);
     await t.disconnect(0);
+    await t.advance(50); // the worker's answer is a message away
     expect(captures).toHaveLength(1);
   });
 

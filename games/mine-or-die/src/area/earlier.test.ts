@@ -6,6 +6,7 @@
 import { gzipSync } from "node:zlib";
 import type { RealtimeCapture } from "@games/realtime";
 import { AREA_PIECE_BYTES, AREA_WINDOW_BYTES } from "@games/realtime";
+import { delayedWorkerByDefault } from "@games/realtime/testing";
 import { describe, expect, it } from "vitest";
 import { endDay as endTheDay } from "../day";
 import { toSave } from "../saves";
@@ -65,7 +66,11 @@ describe("earlier reports at a real table", () => {
     tr.off();
   }, 120_000);
 
-  it("a request is replaced before anything was sent; one that is sending finishes, then the last request goes", async () => {
+  // The premise is two requests the host hears in one turn: the page sends the second when the
+  // first is answered, which a synchronous worker port does at once. A delayed one lets the first
+  // start sending, which is the next case of this test anyway.
+  it("a request is replaced before anything was sent; one that is sending finishes, then the last request goes", async (ctx) => {
+    if (delayedWorkerByDefault) ctx.skip();
     const { r } = await played(3, 8, true);
     const { t } = r;
     await t.advance(1_500);

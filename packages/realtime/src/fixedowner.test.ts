@@ -119,6 +119,7 @@ describe("owner: fixed, real-time: the owner drops", () => {
 
     // Back in time: the same game goes on from the relay's last save (at most 0.5 s replayed).
     await t.reconnect(0);
+    await t.advance(50); // the worker's load is a message away
     expect(t.hostIndex()).toBe(0);
     expect(t.hostGame()?.tick as number).toBeGreaterThanOrEqual(saved);
     await t.ticks(20);
@@ -284,6 +285,7 @@ describe("owner: fixed, real-time: loading", () => {
     const commits = recordCommits(t);
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
     await t.reconnect(0);
+    await t.advance(50); // the worker's failure is a message away
     expect(snap(t, 0)?.view?.loadFailed).toBe(true);
     expect(t.ownerState()).toMatchObject({ deadline: null, loading: true });
     await t.advance(10_000);
@@ -349,6 +351,7 @@ describe("owner: fixed, real-time: loading", () => {
     failLoad = true;
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
     await t.reconnect(0);
+    await t.advance(50); // the worker's failure is a message away
     expect(snap(t, 0)?.view?.loadFailed).toBe(true);
     await t.run(t.sessions[0]?.leaveConfirmed() as Promise<void>);
     for (const i of [1, 2]) {

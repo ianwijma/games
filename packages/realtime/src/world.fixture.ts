@@ -24,6 +24,8 @@ export interface WConfig {
   pieceBytes: number;
   /** Characters of filler in the head. */
   headPad: number;
+  /** Characters of one repeated letter added after `headPad` (they pack to almost nothing). */
+  headFlat?: number;
 }
 
 export const DEFAULT_CONFIG: WConfig = {
@@ -143,7 +145,10 @@ export function createWorldGame(
       if ((raw as WAction)?.type !== "noop") throw new GameError("bad action");
       return raw as WAction;
     },
-    setup: ({ config: c }) => ({ ticks: 0, pad: noise(c.headPad) }),
+    setup: ({ config: c }) => ({
+      ticks: 0,
+      pad: noise(c.headPad) + "a".repeat(c.headFlat ?? 0),
+    }),
     createScratch: () => null,
     tick(state, _scratch, _inputs, ctx) {
       state.ticks++;

@@ -79,6 +79,14 @@ export interface RealtimeTableOptions {
   profile?: "fast" | "real";
   /** One-way delay of every message, ms. Default 0. */
   latencyMs?: number;
+  /**
+   * One-way delay, ms, of every message between a page and its worker, in both directions, as a real
+   * `Worker` delivers them (asynchronously). Default 0: a synchronous port, the answer lands inside
+   * the call. A test that shows a race between the page and its worker sets this. Messages still
+   * arrive in order, and a terminated worker drops what is on the way. Default: the environment's
+   * `REALTIME_WORKER_DELAY_MS` (see `npm run test:async`), else 0.
+   */
+  workerDelayMs?: number;
   /** Host tool code for every in-process simulation (test tools); rounds started are tools rounds. */
   tools?: AnyHostTools;
   /**
@@ -249,6 +257,21 @@ interface Lane {
 }
 
 const STEP_MS = 10;
+
+/**
+ * The default `workerDelayMs` of every table: `REALTIME_WORKER_DELAY_MS` in the environment (the
+ * packages' `test:async` script sets it), so a whole suite runs again over a delayed worker port
+ * without a second copy of its files.
+ */
+function envWorkerDelayMs(): number {
+  const raw = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process
+    ?.env?.REALTIME_WORKER_DELAY_MS;
+  const n = raw === undefined ? 0 : Number(raw);
+  return Number.isFinite(n) && n > 0 ? n : 0;
+}
+
+/** True when this run's tables default to a delayed worker port (`npm run test:async`). */
+export const delayedWorkerByDefault = envWorkerDelayMs() > 0;
 const jsonCopy = <T>(value: T): T => JSON.parse(JSON.stringify(value));
 
 export async function createRealtimeTable<
@@ -287,6 +310,7 @@ export async function createRealtimeTable<
       : [...count];
   const fast = (options.profile ?? "fast") === "fast";
   const latency = options.latencyMs ?? 0;
+  const workerDelayMs = options.workerDelayMs ?? envWorkerDelayMs();
   const clock = createFakeClock();
 
   // -- deliveries: timers on the fake clock, remembered so a test can lose one -------------
@@ -478,21 +502,32 @@ export async function createRealtimeTable<
     const lane = lanes[i] as Lane;
     const listeners = new Set<(message: SimToPage) => void>();
     let ended = false;
+    const workerDelay = workerDelayMs;
+    const toPage = (message: SimToPage) => {
+      if (!ended) for (const listener of [...listeners]) listener(message);
+    };
     const simulation = new RealtimeSimulation(
       definition,
       simClock(i),
       (message) => {
-        if (!ended) for (const listener of [...listeners]) listener(message);
+        if (ended) return;
+        if (workerDelay > 0) clock.setTimer(() => toPage(message), workerDelay);
+        else toPage(message);
       },
       options.tools ?? null,
     );
     sims[i] = simulation;
+    const toWorker = (message: Parameters<RealtimeSimulation["handle"]>[0]) => {
+      if (ended) return;
+      if (lane.frozen || lane.simFrozen)
+        lane.simPending.push({ key: null, fn: () => simulation.handle(message) });
+      else simulation.handle(message);
+    };
     return {
       post(message) {
         if (ended) return;
-        if (lane.frozen || lane.simFrozen)
-          lane.simPending.push({ key: null, fn: () => simulation.handle(message) });
-        else simulation.handle(message);
+        if (workerDelay > 0) clock.setTimer(() => toWorker(message), workerDelay);
+        else toWorker(message);
       },
       listen(listener) {
         listeners.add(listener);
