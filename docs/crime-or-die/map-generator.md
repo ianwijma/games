@@ -44,6 +44,13 @@ page by its full name, a preset, or a link from the page. Pictures land in
 | `presets`                            | Every preset as a whole map, glued into sheets                                          |
 | `crowd`                              | How full every preset is, compared with the first one                                   |
 | `link`                               | The same map as a link for the page and as a command. Works both ways                   |
+| `guide`                              | A web page about this tool, with a builder that turns links into commands and back      |
+
+After a change that moves the whole map, `compare before --by kind` puts the same
+kind of place next to each other instead of the same spot.
+
+The page of `guide` comes from `cli/guide.html`, with the real settings, presets
+and pictures filled in. Make it again after a new setting.
 
 The names are the same everywhere: `?island-count=4&time-of-day=12` in a link is
 `--island-count 4 --time-of-day 12` here. You can also paste a whole link as a

@@ -23,6 +23,7 @@ Commands
   check                Looks for mistakes on many maps: overlaps, things inside walls, empty land.
   browsers             Is the map the same in Chromium, Firefox and WebKit?
   settings [words]     Every setting with its range.
+  guide                A web page about this tool, with a builder for commands and links.
 
 Where
   street:downtown      A place by kind. "places" lists them all. Add #2 for the second one, #3…
@@ -43,11 +44,18 @@ Pictures
   --columns <n>        In a sheet. Default 3.
   --each <n>           How many places of each kind in a tour. Default 1.
   --only <words>       A tour of only these kinds: --only alley,park
+  --by kind            For compare: the same kind of place, not the same spot.
   --out <file or dir>  Default: ~/.cache/crime-map
   --seeds <n>          For check: how many maps. Default 20.
+  --site <address>     For guide: the map page its links open.
 `;
 
 const HEIGHTS = { walker: 55, driver: 150, bird: 600 };
+/** One picture for every sort of place in the guide. */
+const GUIDE_PLACES = (
+  "alley:poor-side bridge:suspension building:downtown coast:cliff corner:leisure-coast " +
+  "design:strip-mall empty:waterfront island park:sports road:highway spot:gantry street:rich-side"
+).split(" ");
 const here = dirname(fileURLToPath(import.meta.url));
 /** "--name value" pairs and loose words. Every option takes a value, so -300,20,55 stays a word. */
 const flags = {};
@@ -61,7 +69,7 @@ for (let i = 0; i < args.length; i++) {
   else flags[args[i].slice(2)] = args[++i];
 }
 const [command = "help", ...rest] = words;
-const OWN = "as height size columns each only out seeds preset preset-file link".split(" ");
+const OWN = "as height size columns each only by out seeds site preset preset-file link".split(" ");
 
 function fail(why) {
   console.error(why);
@@ -378,12 +386,27 @@ const commands = {
     const code = await page.evaluate(
       ([s, w, h]) => window.cod.load(s, w, h),
       // Settings that are newer than the saved pictures get their defaults.
-      [{ ...cod.defaults(), ...saved.settings, ...changedSettings() }, saved.width, saved.height],
+      [
+        flags.by === "kind"
+          ? settings
+          : { ...cod.defaults(), ...saved.settings, ...changedSettings() },
+        saved.width,
+        saved.height,
+      ],
     );
-    const pairs = saved.pictures.flatMap((p) => [
-      { ...p, label: `Before: ${p.label}` },
-      { camera: p.camera, label: "After" },
-    ]);
+    const only = flags.only && String(flags.only).split(",");
+    const kept = saved.pictures.filter((p) => !only || only.some((w) => p.label.includes(w)));
+    // On a map that changed a lot the same spot is something else: then compare kind with kind.
+    const now = flags.by === "kind" ? cod.allPlaces(cod.makeCity(settings)) : null;
+    const kindOf = (p) => p.label.split(" ")[0];
+    const pairs = kept.flatMap((p, i) => {
+      const nth = kept.slice(0, i + 1).filter((q) => kindOf(q) === kindOf(p)).length;
+      const camera = now ? whereIs(`${kindOf(p)}#${nth}`, now).camera : p.camera;
+      return [
+        { ...p, label: `Before: ${p.label}` },
+        { camera, label: "After" },
+      ];
+    });
     const columns = Number(flags.columns ?? 2) * 2;
     const perSheet = columns * 3;
     const title = `${name}: ${saved.code} and now ${code}`;
@@ -424,6 +447,61 @@ const commands = {
     console.log(
       `${count} maps, slowest ${slowest.toFixed(0)} ms${total.size === 0 ? ", nothing wrong" : ""}`,
     );
+  },
+
+  /** The page is `guide.html` with the real settings, presets, places and pictures filled in. */
+  async guide() {
+    const dir = resolve(String(flags.out ?? join(outDir, "guide")));
+    mkdirSync(dir, { recursive: true });
+    const places = cod.allPlaces(cod.makeCity(settings));
+    const count = new Map();
+    for (const { kind } of places) count.set(kind, (count.get(kind) ?? 0) + 1);
+    const { browser, page } = await openPage();
+    await load(page);
+    const pictures = [];
+    const take = async (name, camera, more) => {
+      const image = await page.evaluate((c) => window.cod.single(c), camera);
+      const file = `${name.replace(/[^a-z0-9]+/gi, "-")}.png`;
+      writeFileSync(join(dir, file), Buffer.from(image.split(",")[1], "base64"));
+      pictures.push({ file, height: camera.height, ...more });
+    };
+    const [street] = cod.placesLike(places, "street:waterfront");
+    for (const [who, height] of Object.entries(HEIGHTS)) {
+      await take(who, { x: street.x, y: street.y, height }, { who });
+    }
+    for (const kind of GUIDE_PLACES) {
+      const { camera } = whereIs(count.has(kind) ? kind : kind.split(":")[0], places);
+      await take(kind, camera, { kind });
+    }
+    await browser.close();
+    /** The lines of one part of the help text: what you type and what it does. */
+    const part = (title) =>
+      HELP.split(`\n${title}\n`)[1]
+        .split("\n\n")[0]
+        .split("\n")
+        .map((line) => line.trim().split(/ {2,}/))
+        .filter(([, what]) => what);
+    const data = {
+      generator: cod.GENERATOR_VERSION,
+      site: String(flags.site ?? "http://localhost:3000/crime-or-die/map/"),
+      heights: HEIGHTS,
+      settings: cod.ALL_SETTINGS.filter((s) => s.group !== "View"),
+      presets: cod.PRESETS,
+      commands: part("Commands").map(([typed, what]) => {
+        const [name, ...takes] = typed.split(" ");
+        return { name, takes: takes.join(" "), what };
+      }),
+      options: part("Pictures").map(([name, what]) => ({ name, what })),
+      kinds: [...count].sort().map(([kind, n]) => ({ kind, n })),
+      pictures,
+    };
+    const json = JSON.stringify(data).replaceAll("<", "\\u003c");
+    const html = readFileSync(join(here, "guide.html"), "utf8");
+    writeFileSync(
+      join(dir, "index.html"),
+      html.replace('"GUIDE_DATA"', () => json),
+    );
+    console.log(join(dir, "index.html"));
   },
 
   async browsers() {
