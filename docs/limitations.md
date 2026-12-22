@@ -455,7 +455,7 @@ A world is saved at: its first moment (a new world's round, so a reload never fi
 day end, the page going to the background, a relay drain notice, the first link loss, Leave, the
 final close and game over, and (decision 281) about every 5 minutes while playing, when something
 was played since the last one. Between them a **recovery copy** of the world goes to the device
-every 3 seconds (further apart for a large world: see the table below), next to the full save and never
+every 2.5 seconds (further apart for a huge world: see the table below), next to the full save and never
 over it; it is the whole capture, replaced by each write (a delta of the changed chunks saves
 nothing in a busy world, and replaying the inputs takes minutes on a large one: measured in
 `docs/mine-or-die/specs/2c-stream-scale.md`, "Recovery copy and autosave"). **What is lost is
@@ -487,18 +487,29 @@ never a mix. Restoring a save a minute old
 into the room that played on is tested (`saves.minute.test.ts`): the save wins, money, quota and
 every item are those of the save, and a day end that came after it is run once more, once.
 
-**How often a copy is made, and what a reload loses (2C).** A copy that costs more should not
-stutter the game, so the next one waits 50 times as long as the last one took (capture, envelope
-and write), which keeps copies at 2% of the time; never under 3 s, at most 60 s. Measured on a
-development machine with `MEASURE_RECOVERY=1` (`games/mine-or-die/src/recovery.measure.test.ts`:
-capture + JSON + gzip in Node; the write to IndexedDB is added, 189 ms in all for the huge world,
-see above). A phone is 3 to 6 times slower: the column "On a phone" takes 4 times.
+**How often a copy is made, and what a reload loses (2C).** A copy should not stutter the game,
+so only the time its capture **blocks the worker** counts (the worker measures it: `toSave`,
+clone and post). The next copy starts `clamp(50 x median block, 2.5 s, 60 s)` after the start of
+the last one, which keeps the blocking at 2% of the time. Waiting for the worker, the message
+queue and the IndexedDB write do not count; they only keep two copies from overlapping (at least
+0.5 s rest between them). Before this change the whole elapsed copy counted, so a busy device
+stretched the interval: an owner reload lost about 5 s (2C's browser pass), 7 to 12 s (3A's) and
+9 to 11 s at 5x CPU throttling. A copy's elapsed time at 5x, running factory: block 0.7 to 1 ms,
+ask to answer about 175 ms, write about 350 ms, about 1.2 s in all (1.2 to 2 s at 5-6x), so a
+reload loses the interval plus one copy's commit. Block times measured in Node; "x6" multiplies
+them, it is not measured on a phone.
 
-| World  | Buildings | One copy (dev) | Copy interval | A reload loses at most | On a phone (4 times slower) |
-| ------ | --------- | -------------- | ------------- | ---------------------- | --------------------------- |
-| Normal | 144       | 1.5 ms         | 3 s           | about 3 s              | 3 s (6 ms a copy)           |
-| Large  | 1,520     | 5 ms           | 3 s           | about 3 s              | 3 s (20 ms a copy)          |
-| Huge   | 25,760    | 189 ms         | 9.5 s         | about 10 s             | 38 s (0.76 s a copy)        |
+| World  | Size         | Worker block (dev/x6) | Copy interval (phone-like)  | A reload loses (phone-like)    |
+| ------ | ------------ | --------------------- | --------------------------- | ------------------------------ |
+| Normal | 144 bldgs    | 1 ms / 6 ms           | 2.5 s                       | about 3 to 4 s                 |
+| Large  | 1,520 belts  | 5.4 ms / 32 ms        | 2.5 s                       | about 3 to 4 s                 |
+| Huge   | 25,760 belts | 89 ms / 532 ms        | 26.6 s (4.4 s on a desktop) | up to about 28 s (5 s desktop) |
+
+Measured in headless Chromium (software rendering), five owner reloads each, seconds lost: 5x
+CPU, 462 buildings with belts running: 1.5, 2.1, 2.8, 1.5, 2.8; 6x CPU on one core, 2,890
+buildings and 1,607 items: 0.9, 2.5, 1.8, 2.5, 2.3 (worst case there about 5 s). A last copy on
+`pagehide` or `beforeunload` was tried and left out: in 20 reloads the page was gone (within about
+150 ms) before the worker answered.
 
 ## Not built yet (tracked here so it is not forgotten)
 
