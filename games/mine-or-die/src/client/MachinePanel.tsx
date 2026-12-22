@@ -4,10 +4,11 @@
  * place and dark plate style. The machine's slots on top, the player's bag below, the hotbar stays
  * where it is. A machine with no recipe opens on the recipe list (rows, one tap picks and goes back).
  *
- * It draws what it is given: the streamed slots (`MachineSlots`, see `machinefeed.ts`) and the
+ * It draws what it is given: the streamed slots (`MachineSlots`, see `area/wire.ts`) and the
  * player's items. Every tap and drag goes out through `onSlot` and `onDrag`, the same as the sheet's.
  */
 import { type ReactNode, useRef } from "react";
+import type { MachineSlots } from "../area/wire";
 import type { ItemId, Slot } from "../items";
 import { KINDS } from "../kinds";
 import { craftTicks } from "../machine";
@@ -15,7 +16,6 @@ import { type Recipe, type RecipeId, recipesFor } from "../recipes";
 import { TICK_RATE } from "../tuning";
 import type { BuildingKind } from "../types";
 import { useSheetGuard } from "./guard";
-import type { MachineSlots } from "./machinefeed";
 import {
   burnSeconds,
   machineName,

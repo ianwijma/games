@@ -5,7 +5,7 @@
  */
 import { GameError, type PlayerId } from "@games/game";
 import type { ActionContext } from "@games/realtime";
-import { closeInventory, openInventory, seatAreaOf } from "./area/host";
+import { closeInventory, openInventory, openMachine, seatAreaOf } from "./area/host";
 import { openReport } from "./area/reports";
 import { grab, place, remove, sell, setMineOre } from "./build";
 import { assignCharacter, goOn, pickCharacter } from "./characters";
@@ -309,6 +309,9 @@ export function applyAction(
       break;
     case "closeInv":
       closeInventory(world, actor);
+      break;
+    case "openMachine":
+      openMachine(world, actor, p, action);
       break;
     case "machinePut":
       machinePut(world, actor, p, action);

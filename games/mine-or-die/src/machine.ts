@@ -201,7 +201,7 @@ export function machineInReach(
 }
 
 /** The machine covering (x, y), when its nearest tile is within reach. */
-function machineAtTile(
+export function machineAtTile(
   world: World,
   p: Pick<PlayerHead, "x" | "y">,
   x: number,

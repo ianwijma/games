@@ -22,14 +22,20 @@ import {
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { encodeContent, fullPart, parseKey } from "./area/chunk";
-import { type AreaCache, applyArea, createAreaCache, openedInventory } from "./area/guest";
+import {
+  type AreaCache,
+  applyArea,
+  createAreaCache,
+  openedInventory,
+  resetArea,
+} from "./area/guest";
+import type { MachineSlots } from "./area/wire";
 import { Board, type BoardProps } from "./Board";
 import { placeProblem } from "./client/builder";
 import { chatSeatColours } from "./client/chat-colours";
 import { toScreen } from "./client/geometry";
 import { TAP_MS } from "./client/gestures";
 import { CHAT_LIFT } from "./client/layout";
-import { feedMachine, type MachineSlots, resetMachineFeed } from "./client/machinefeed";
 import type { Frame } from "./client/model";
 import { perfStats } from "./client/perfstats";
 import { HOLD_MS } from "./client/sheet-touch";
@@ -197,6 +203,9 @@ interface Mounted {
   /** The shell hands the board the head and the cache as they are now (a new `view`, a new area version). */
   refresh(): void;
 }
+
+/** The board mounted last: the machine tests send the opened machine's pieces into its cache. */
+let lastMounted: Mounted | null = null;
 
 /** The chunks around a point: the page has them installed, so nothing near it is smog. */
 function chunksAround(x: number, y: number, radius: number): string[] {
@@ -390,6 +399,7 @@ function mount(
       }
     },
   };
+  lastMounted = m;
   m.pump();
   // The first controls carry the view; what the tests count starts after them.
   m.firstControls = setControls.mock.calls[0]?.[0] as Controls | undefined;
@@ -2748,7 +2758,7 @@ describe("Board: reports in the menu (2C, d154)", () => {
 
 describe("Board: the machine panel (3A)", () => {
   const SLOT_OUT = 4;
-  /** The streamed slots of an opened machine: made up here; the stream is built in a later step. */
+  /** The streamed slots of an opened machine, made up here. */
   const slots = (o: Partial<MachineSlots> = {}): MachineSlots => ({
     r: null,
     in: [],
@@ -2759,8 +2769,12 @@ describe("Board: the machine panel (3A)", () => {
     st: "norecipe",
     ...o,
   });
-  const feed = (b: { id: number; x: number; y: number }, s: MachineSlots | null): void =>
-    act(() => feedMachine({ id: b.id, x: b.x, y: b.y, s }));
+  /** An opened machine's piece reaches the page's cache, and the board's next frame shows it. */
+  const feed = (b: { id: number; x: number; y: number }, s: MachineSlots | null): void => {
+    const m = lastMounted as Mounted;
+    applyArea(m.cache, { k: "mc", id: b.id, x: b.x, y: b.y, s });
+    m.pump();
+  };
 
   /** A player with a clear spot two tiles ahead for a machine of `kind`, and the machine standing there. */
   function withMachine(kind: BuildingKind, items: [ItemId, number][] = [], gap = 2) {
@@ -2798,8 +2812,6 @@ describe("Board: the machine panel (3A)", () => {
     return { ...w, m };
   };
   const esc = () => key("Escape");
-
-  afterEach(() => resetMachineFeed());
 
   it("a tap on a machine in reach opens its panel and asks for its slots", () => {
     const { m, machine } = open("smelter");
@@ -3077,7 +3089,7 @@ describe("Board: the machine panel (3A)", () => {
     expect(host.querySelector(".mod-machine")).toBeNull();
     expect(m.act.mock.calls).toHaveLength(sent);
     // A piece of another building is ignored: it opens nothing.
-    feedMachine({ id: machine.id + 99, x: 1, y: 1, s: slots() });
+    feed({ id: machine.id + 99, x: 1, y: 1 }, slots());
     expect(host.querySelector(".mod-machine")).toBeNull();
     // The day's end closes an open panel.
     tapTile(m.rig, machine, 2);
@@ -3098,6 +3110,22 @@ describe("Board: the machine panel (3A)", () => {
     feed(machine, slots({ r: "brick", in: [0], st: "idle" }));
     expect(host.querySelector(".mod-machine")).toBeNull();
     expect(m.act).toHaveBeenLastCalledWith({ type: "closeInv" });
+  });
+
+  it("a new stream asks for the open machine again, once, and after Close it asks for nothing", () => {
+    const { m, machine } = open("smelter");
+    feed(machine, slots({ r: "brick", in: [0], st: "idle" }));
+    m.act.mockClear();
+    m.pump(3);
+    expect(m.act).not.toHaveBeenCalled();
+    resetArea(m.cache);
+    m.pump(3);
+    expect(m.act.mock.calls).toEqual([[{ type: "openMachine", x: machine.x, y: machine.y }]]);
+    esc();
+    m.act.mockClear();
+    resetArea(m.cache);
+    m.pump(3);
+    expect(m.act).not.toHaveBeenCalled();
   });
 
   it("a hotbar tap with the panel open picks the item and never starts a ghost", () => {

@@ -34,7 +34,7 @@ function station(
 ): MachineState {
   rig.put(kind, x, y, 0);
   const m = rig.machineAt(x, y) as MachineState;
-  Object.assign(m, patch);
+  Object.assign(m, structuredClone(patch));
   return m;
 }
 

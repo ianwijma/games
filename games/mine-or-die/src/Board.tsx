@@ -25,8 +25,11 @@ import {
   minesOf,
   noteCentre,
   openedInventory,
+  openedMachine,
   ownInventory,
   reportsOf,
+  wantedMachine,
+  wantMachine,
 } from "./area/guest";
 import { sharedSprites } from "./art/shared";
 import { botName, botsOf } from "./bots";
@@ -93,7 +96,6 @@ import { JoinBanner, type JoinControls } from "./client/Join";
 import { keyMove, MOVE_KEYS, typing } from "./client/keys";
 import { MachinePanel } from "./client/MachinePanel";
 import { Minimap, Overview } from "./client/Minimap";
-import { useOpenedMachine, wantMachine } from "./client/machinefeed";
 import { viewOf } from "./client/machineview";
 import { emptyLive, type MinimapLive, viewCorners } from "./client/mapview";
 import { type Mine, mineChanged, mineOf, readMine, readPlayers } from "./client/model";
@@ -304,15 +306,21 @@ export function Board(props: BoardProps) {
   }, []);
 
   // The machine whose panel is open: the page has asked the host for it (`wantMachine`), and its
-  // slots come as the stream's pieces (`useOpenedMachine`, see `client/machinefeed.ts`). `list` is
-  // the recipe list showing; null leaves the choice to the machine (no recipe: the list).
+  // slots come as the stream's pieces, which the cache keeps for the wanted building only
+  // (`openedMachine`; like another player's items, the loop compares the cache's copy each frame).
+  // `list` is the recipe list showing; null leaves the choice to the machine (no recipe: the list).
   const [machineSel, setMachineSelState] = useState<MachineSel | null>(null);
   const machineSelRef = useRef(machineSel);
   const setMachineSel = useCallback((m: MachineSel | null) => {
     machineSelRef.current = m;
     setMachineSelState(m);
   }, []);
-  const machinePiece = useOpenedMachine();
+  const [machinePiece, setMachinePieceState] = useState(() => openedMachine(cache));
+  const machinePieceRef = useRef(machinePiece);
+  const setMachinePiece = useCallback((p: ReturnType<typeof openedMachine>) => {
+    machinePieceRef.current = p;
+    setMachinePieceState(p);
+  }, []);
   const machineSlots =
     machineSel && machinePiece && machinePiece.id === machineSel.id ? machinePiece.s : null;
   const machineView =
@@ -648,11 +656,12 @@ export function Board(props: BoardProps) {
     (tell: boolean) => {
       if (!machineSelRef.current) return;
       setMachineSel(null);
-      wantMachine(null);
+      wantMachine(cacheRef.current, null);
+      setMachinePiece(null);
       if (uiRef.current.open) setUi(setOpen(uiRef.current, false));
       if (tell) run({ type: "closeInv" });
     },
-    [run, setMachineSel, setUi],
+    [run, setMachinePiece, setMachineSel, setUi],
   );
   /**
    * A tap on a machine opens its panel in the sheet's place, or says "Too far away". Another
@@ -668,13 +677,14 @@ export function Board(props: BoardProps) {
         closeOpenedInventory(cacheRef.current);
         setOthers(null);
       }
-      wantMachine({ id: b.id, x: b.x, y: b.y });
+      wantMachine(cacheRef.current, { id: b.id, x: b.x, y: b.y });
+      setMachinePiece(openedMachine(cacheRef.current));
       const same = machineSelRef.current?.id === b.id;
       if (!same) setMachineSel({ id: b.id, x: b.x, y: b.y, kind: b.kind, list: null });
       if (!uiRef.current.open) setUi(setOpen(uiRef.current, true));
       run({ type: "openMachine", x: b.x, y: b.y });
     },
-    [run, setMachineSel, setOthers, setUi, showNote],
+    [run, setMachinePiece, setMachineSel, setOthers, setUi, showNote],
   );
   const showRecipes = useCallback(
     (on: boolean) => {
@@ -801,6 +811,7 @@ export function Board(props: BoardProps) {
     showNote,
     setMine,
     setOthers,
+    setMachinePiece,
     setUi,
     pickup,
     setHud,
@@ -819,6 +830,7 @@ export function Board(props: BoardProps) {
     showNote,
     setMine,
     setOthers,
+    setMachinePiece,
     setUi,
     pickup,
     setHud,
@@ -898,6 +910,8 @@ export function Board(props: BoardProps) {
     let raf = 0;
     let lastAt = 0;
     let mineShown: Mine | null = mineRef.current;
+    /** The cache and its stream restarts as of the last frame (`resets`). */
+    let resetsSeen = { cache: cacheRef.current, n: cacheRef.current.resets };
     /** Whether each seat's head was on screen in the last drawn frame (no popup for those off screen). */
     const onScreen: boolean[] = [];
     const motion = window.matchMedia?.("(prefers-reduced-motion: reduce)");
@@ -1419,6 +1433,16 @@ export function Board(props: BoardProps) {
       // Another player's items, when the owner sent or changed them.
       const looked = openedInventory(area);
       if (looked !== othersRef.current) api.current.setOthers(looked);
+      // The opened machine's slots, the same way. A new stream (`resets`: a new owner run, a
+      // rejoin) forgot what this seat had open: ask for the wanted machine again.
+      const slots = openedMachine(area);
+      if (slots !== machinePieceRef.current) api.current.setMachinePiece(slots);
+      if (resetsSeen.cache !== area) resetsSeen = { cache: area, n: area.resets };
+      else if (resetsSeen.n !== area.resets) {
+        resetsSeen.n = area.resets;
+        const want = wantedMachine(area);
+        if (want) api.current.run({ type: "openMachine", x: want.x, y: want.y });
+      }
     };
     raf = requestAnimationFrame(loop);
 

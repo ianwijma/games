@@ -3,13 +3,13 @@
  * their items and counts, the status in words, the progress of the craft and the seconds a coal has
  * left. Read from the streamed `MachineSlots`; nothing here changes anything.
  */
+import type { MachineSlots } from "../area/wire";
 import type { ItemId } from "../items";
 import { KINDS } from "../kinds";
 import { craftTicks, SLOT_FUEL, SLOT_OUT } from "../machine";
 import { type Recipe, recipeOf } from "../recipes";
 import { TICK_RATE } from "../tuning";
 import type { BuildingKind, MachineState } from "../types";
-import type { MachineSlots } from "./machinefeed";
 import { ITEM_NAMES, type MachineView, secondsText } from "./slots";
 
 /** The slots as the rules number them (`machine.ts`) become `MachineState` for `accepts` and `slotItem`. */

@@ -1,15 +1,17 @@
 /**
  * The owner's side of the area (2C): `area` makes a seat's next items at a save tick, `areaAck`
  * takes what the seat's cache reports installed, dropped or needed, and `areaReset` forgets what
- * the seat holds when its stream restarts. An item is a chunk version, the overview, a report or an
- * inventory, each in whole pieces back to back. Everything runs in the worker, where the world is.
+ * the seat holds when its stream restarts. An item is a chunk version, the overview, a report, an
+ * inventory or an opened machine, each in whole pieces back to back. Everything runs in the worker, where the world is.
  */
 import { GameError, type PlayerId } from "@games/game";
 import { AREA_PIECE_BYTES } from "@games/realtime";
+import { machineAtTile, machineInReach, machineOf, machineStatus, recipeIn } from "../machine";
 import { M } from "../messages";
 import { createOverviewDelivery, type OverviewDelivery, type OverviewOut } from "../overview";
 import { TUNING } from "../tuning";
-import type { Head, World } from "../types";
+import type { Action, Building, Head, MachineState, PlayerHead, World } from "../types";
+import { buildingAt } from "../world";
 import { invOf } from "../worldstate";
 import { beltNews, dropChunk, newBeltSeat, packBelts } from "./beltsend";
 import { diffContent, encodeContent, fullPart, packChunk, parseKey } from "./chunk";
@@ -23,7 +25,15 @@ import {
   waitingReports,
 } from "./reports";
 import { type ChunkRec, newSeatArea, type SeatArea } from "./state";
-import { type ChunkContent, hostIdOf, type InventoryPiece, type Json, pieceBytes } from "./wire";
+import {
+  type ChunkContent,
+  hostIdOf,
+  type InventoryPiece,
+  type Json,
+  type MachinePiece,
+  type MachineSlots,
+  pieceBytes,
+} from "./wire";
 
 /** What packing a piece may use: a little under the limit, so a longer host id later still fits. */
 const PIECE_LIMIT = AREA_PIECE_BYTES - 64;
@@ -281,6 +291,28 @@ export function area(
     }
   }
 
+  // An opened machine: its slots to the opener only, as they change, at most every `invMinTicks`.
+  // It closes (`s: null`) out of reach, when that building is gone or another stands there, and at
+  // the day's end; nothing more is sent after.
+  if (s.mcOpen !== null && !full()) {
+    const open = s.mcOpen;
+    const b = buildingAt(world, open.x, open.y);
+    const m = b && b.id === open.id ? machineOf(world, b) : undefined;
+    if (!b || !m || !me || head.phase !== "day" || !machineInReach(b, me)) {
+      s.mcOpen = null;
+      s.mcSent = null;
+      add([{ k: "mc", id: open.id, x: open.x, y: open.y, s: null } satisfies MachinePiece]);
+    } else {
+      const slots = machineSlots(b, m);
+      const json = JSON.stringify(slots);
+      if (json !== s.mcSent && A.ticks - s.mcAt >= TUNING.invMinTicks) {
+        s.mcSent = json;
+        s.mcAt = A.ticks;
+        add([{ k: "mc", id: open.id, x: open.x, y: open.y, s: slots } satisfies MachinePiece]);
+      }
+    }
+  }
+
   // Chunks, nearest first.
   if (me) {
     const radius = radiusOf(s.view);
@@ -377,6 +409,8 @@ export function areaReset(world: World, seat: PlayerId): void {
   s.belts = null;
   s.ownSent = null;
   s.openSent = null;
+  // What is open stays open; the page asks again, and the slots go out again either way.
+  s.mcSent = null;
   s.since = 0;
   reportsReset(s);
   world.area.overview?.leave(seat);
@@ -394,15 +428,54 @@ export function openInventory(head: Head, world: World, actor: PlayerId, target:
   if (!me || !them) throw new GameError(M.notAPlayer);
   if (dist(me, them) > TUNING.buildReachTiles) throw new GameError(M.tooFar);
   const s = seatAreaOf(world, actor);
+  s.mcOpen = null;
+  s.mcSent = null;
   s.invOpen = target;
   s.openSent = null;
   s.openAt = world.area.ticks - TUNING.invMinTicks;
 }
 
-/** The action `closeInv`: nothing more of the opened inventory is sent. */
+/** The action `closeInv`: nothing more of the opened inventory or machine is sent. */
 export function closeInventory(world: World, actor: PlayerId): void {
   const s = world.area.seats.get(actor);
   if (!s) return;
   s.invOpen = null;
   s.openSent = null;
+  s.mcOpen = null;
+  s.mcSent = null;
+}
+
+// -- machines (actions) ------------------------------------------------------------------------------
+
+/** What the opener sees of a machine: the slots as counts, one input per input of the recipe. */
+export function machineSlots(b: Building, m: MachineState): MachineSlots {
+  const recipe = recipeIn(m);
+  return {
+    r: recipe ? recipe.id : null,
+    in: recipe ? recipe.fed.map((_, i) => m.in[i] ?? 0) : [],
+    f: m.f ?? 0,
+    b: m.b ?? 0,
+    out: m.out,
+    t: m.t,
+    st: machineStatus(b, m),
+  };
+}
+
+/**
+ * The action `openMachine`: the machine at (x, y) is sent to the opener, on change, while in reach.
+ * It replaces an open inventory (a seat has one thing open).
+ */
+export function openMachine(
+  world: World,
+  actor: PlayerId,
+  p: PlayerHead,
+  a: Extract<Action, { type: "openMachine" }>,
+): void {
+  const { b } = machineAtTile(world, p, a.x, a.y);
+  const s = seatAreaOf(world, actor);
+  s.invOpen = null;
+  s.openSent = null;
+  s.mcOpen = { id: b.id, x: b.x, y: b.y };
+  s.mcSent = null;
+  s.mcAt = world.area.ticks - TUNING.invMinTicks;
 }
