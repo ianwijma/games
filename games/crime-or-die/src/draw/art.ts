@@ -497,6 +497,11 @@ const SURFACES = {
   wall: [0.2, 0.18, 0.24],
   mud: [0.25, 0.22, 0.2],
   reeds: [0.27, 0.32, 0.17],
+  basin: [0.085, 0.14, 0.27],
+  ballast: [0.31, 0.27, 0.29],
+  coal: [0.15, 0.13, 0.17],
+  ore: [0.38, 0.22, 0.17],
+  track: [0.5, 0.24, 0.2],
 } as const satisfies Record<string, Rgb>;
 
 export type SurfaceName = keyof typeof SURFACES;
@@ -544,6 +549,15 @@ export const PATH_SURFACE = surfaces(
   "crops",
   "soil",
   "picket",
+  "basin",
+  "quay",
+  "ballast",
+  "coal",
+  "ore",
+  "rock",
+  "wall",
+  "grass",
+  "track",
 );
 
 /** For the "zone colours" layer, in the order of `ZONES`. */

@@ -305,7 +305,7 @@ export const MAP_SETTINGS: Setting[] = [
   num("Harbour", "harbour-width", "Harbour bay, how wide", 16, [4, 60], [1, 180], 1, {
     unit: "°",
   }),
-  num("Harbour", "port-depth", "Port between road and quay", 210, [60, 500], [20, 3000], 10, {
+  num("Harbour", "port-depth", "Port between road and quay", 270, [60, 500], [20, 3000], 10, {
     unit: "m",
   }),
   num("Harbour", "harbour-life", "Containers, cranes and ships", 100, [0, 160], [0, 1000], 5, {

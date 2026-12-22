@@ -1,6 +1,6 @@
 /** What lies on top of the lots: alleys, paths, sports fields and things with their own place. */
 import { cos, type Rng, sin, TAU } from "./num";
-import { clip, holds, type Poly, PolyList } from "./poly";
+import { area, clip, holds, oriented, type Poly, PolyList } from "./poly";
 import { SPOT } from "./types";
 
 export type Point = [number, number];
@@ -97,9 +97,19 @@ export class Extras {
     }
   }
 
-  spot(kind: number, x: number, y: number, dx = 1, dy = 0) {
-    this.spots.push(x, y, dx, dy);
+  spot(kind: number, x: number, y: number, dx = 1, dy = 0, floor = 0) {
+    this.spots.push(x, y, dx, dy, floor);
     this.spotKind.push(kind);
+  }
+
+  /** Ground with water next to it: the sides that end in the water show a wall. */
+  deck(points: Point[], kind: number, wet: (side: number) => boolean = () => true) {
+    const p = oriented(polyOf(points));
+    // Turned round, side i lies elsewhere in the list.
+    const turned = area(polyOf(points)) < 0;
+    const n = p.x.length;
+    p.tag = p.x.map((_, i) => (wet(turned ? (n * 2 - 2 - i) % n : i) ? 1 : 0));
+    this.path(p, kind);
   }
 
   field(x: number, y: number, ux: number, uy: number, width: number, depth: number, sport: number) {

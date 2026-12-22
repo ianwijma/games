@@ -9,13 +9,15 @@ import {
   SPOT,
   SPOT_LIFE,
   SPOT_STRIDE,
+  type SpotName,
   THINGS,
   type Totals,
   thingsOnBlock,
   thingsOnLot,
 } from "../map/index";
 import { Packer } from "./gl";
-import { type Prop, SPOT_PROPS, type SpriteLook, thingProp } from "./props";
+import type { Prop, SpriteLook } from "./palette";
+import { SPOT_PROPS, thingProp } from "./props";
 import { Solids } from "./solids";
 import { cellOf } from "./sprites";
 
@@ -157,7 +159,7 @@ export function boxShape(): Float32Array {
 }
 
 /** What each spot looks like, in the order of `SPOT`. */
-const SPOTS = Object.keys(SPOT).map((name) => SPOT_PROPS[name] as Prop);
+const SPOTS = (Object.keys(SPOT) as SpotName[]).map((name): Prop => SPOT_PROPS[name]);
 /** Always the same throw for the same spot. */
 const diceOf = (spot: number): number => ((spot * 37) % 101) / 101;
 
@@ -234,7 +236,7 @@ export function bigSolids(b: Built): Uint8Array<ArrayBuffer> {
     const prop = SPOTS[b.spotKind[s] as number] as Prop;
     if (!prop.big) continue;
     const at = (k: number) => b.spots[s * SPOT_STRIDE + k] as number;
-    prop.solids?.(solids.at(at(0), at(1), at(2), at(3)), diceOf(s));
+    prop.solids?.(solids.at(at(0), at(1), at(2), at(3), at(4)), diceOf(s));
   }
   return solids.out.done();
 }
@@ -249,7 +251,7 @@ export interface ThingPatch {
   solids: Uint8Array<ArrayBuffer>;
 }
 
-export const SPRITE_BYTES = 32;
+export const SPRITE_BYTES = 36;
 const SHADOW = cellOf("shadow");
 
 /**
@@ -276,6 +278,7 @@ export function thingPatch(
     dx: number,
     dy: number,
     dice: number,
+    floor: number,
   ) => {
     const size = 1 + (dice * 2 - 1) * look.vary;
     const colour = look.colours[Math.floor(dice * 997) % look.colours.length] as [
@@ -284,10 +287,10 @@ export function thingPatch(
       number,
     ];
     const [w, d] = [look.width * size, look.depth * size];
-    out.f(x, y, dx, dy, w, d, look.height);
+    out.f(x, y, dx, dy, w, d, look.height, floor);
     out.b(look.cell, colour[0], colour[1], colour[2]);
     if (!look.shadow) return;
-    shades.f(x + look.height * 0.5, y + look.height * 0.6, 1, 0, w, d, 0.05);
+    shades.f(x + look.height * 0.5, y + look.height * 0.6, 1, 0, w, d, 0.05, floor);
     shades.b(SHADOW, 255, 255, 255);
   };
   const put = (
@@ -298,18 +301,19 @@ export function thingPatch(
     dx: number,
     dy: number,
     dice: number,
+    floor = 0,
   ) => {
     for (const look of prop.sprites ?? []) {
       // Drawn together with the street things of about its size.
       const size = Math.max(look.width, look.depth);
       const list = like >= 0 ? like : THINGS.findIndex((t) => t.size <= size + 0.4);
       const out = perKind[list < 0 ? perKind.length - 1 : list] as Packer;
-      picture(look, out, x, y, dx, dy, dice);
+      picture(look, out, x, y, dx, dy, dice, floor);
     }
-    if (!prop.big) prop.solids?.(solids.at(x, y, dx, dy), dice);
+    if (!prop.big) prop.solids?.(solids.at(x, y, dx, dy, floor), dice);
     if (prop.glow) {
       const [red, greenish, blue, strength, across, out] = prop.glow;
-      glows.f(x + dy * out, y - dx * out, 1, 0, across, across);
+      glows.f(x + dy * out, y - dx * out, 1, 0, across, across, floor);
       glows.b(red, greenish, blue, strength);
     }
   };
@@ -334,7 +338,7 @@ export function thingPatch(
       const at = (k: number) => island.spots[s * SPOT_STRIDE + k] as number;
       const kind = island.spotKind[s] as number;
       if (empty(SPOT_LIFE[kind])) continue;
-      put(SPOTS[kind] as Prop, -1, at(0), at(1), at(2), at(3), diceOf(s));
+      put(SPOTS[kind] as Prop, -1, at(0), at(1), at(2), at(3), diceOf(s), at(4));
     }
     for (const s of e.shops) {
       const at = (k: number) => island.buildings[s * BUILDING_STRIDE + k] as number;
@@ -348,6 +352,7 @@ export function thingPatch(
         at(BUILDING.uy),
         width * 1.15,
         15,
+        0,
       );
       if (pink) glows.b(255, 90, 170, 110);
       else glows.b(255, 170, 70, 130);

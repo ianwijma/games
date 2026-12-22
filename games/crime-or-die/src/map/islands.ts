@@ -347,8 +347,30 @@ export function layIslands(settings: Settings, seed: number, warp: Warp, widths:
       city[i * 2 + 1] = cy;
       shoreKind[i] = coast.kind[i * step] as number;
     }
+    // The whole map is bent a little, but a quay is built straight.
+    const quays = coast.quays.map(([a, b]): [number, number] => [a / step, b / step]);
+    for (const [a, b] of quays) {
+      const count = (b - a + points) % points;
+      const at = (i: number) => {
+        const angle = (i / points) * TAU;
+        const r = coast.water[(i % points) * step] as number;
+        return [cos(angle) * r, sin(angle) * r] as const;
+      };
+      const [ax, ay] = at(a);
+      const [bx, by] = at(a + count);
+      const long = (bx - ax) * (bx - ax) + (by - ay) * (by - ay) || 1;
+      const [sx, sy] = [shore[a * 2] as number, shore[a * 2 + 1] as number];
+      const [ex, ey] = [(shore[b * 2] as number) - sx, (shore[b * 2 + 1] as number) - sy];
+      for (let k = 1; k < count; k++) {
+        const [px, py] = at(a + k);
+        const t = ((px - ax) * (bx - ax) + (py - ay) * (by - ay)) / long;
+        const i = (a + k) % points;
+        shore[i * 2] = sx + ex * t;
+        shore[i * 2 + 1] = sy + ey * t;
+      }
+    }
     const { index, name, x, y } = plan;
-    return { index, name, x, y, shore, shoreKind, city, sand, rock, drop };
+    return { index, name, x, y, shore, shoreKind, city, sand, rock, drop, quays };
   });
 
   const half = numberOf(settings, "bridge-width") / 2;

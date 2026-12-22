@@ -1,5 +1,5 @@
 /** Everything that lies flat: coast, blocks, lots, paths and road lines, as triangles. */
-import { type Built, type Coast, type Ground, PARK, ROAD, type Widths } from "../map/index";
+import { type Built, type Coast, type Ground, PARK, PATH, ROAD, type Widths } from "../map/index";
 import { polyAt } from "../map/lots";
 import type { Poly, PolySet } from "../map/poly";
 import { LOT_SURFACE, PARK_SURFACE, PATH_SURFACE, SURFACE } from "./art";
@@ -285,9 +285,35 @@ export const lotsMesh = (b: Built) =>
     const park = b.lotPark[i] as number;
     return (park === PARK.none ? LOT_SURFACE[zone] : PARK_SURFACE[park]) as number;
   });
-/** Alleys, and the paths, ponds and fields in parks. */
-export const pathsMesh = (b: Built) =>
-  polysMesh(b.paths, (kind) => PATH_SURFACE[kind] as number, false);
+/** How far a pier stands above the water, in quarter metres. */
+const PIER_HIGH = 14;
+
+/** Alleys, piers, and the paths, ponds and fields in parks. */
+export function pathsMesh({ paths }: Built): Uint8Array<ArrayBuffer> {
+  const out = new Packer();
+  for (let i = 0; i < paths.kind.length; i++) {
+    const kind = paths.kind[i] as number;
+    const p = polyAt(paths, i);
+    // The sides of a pier go down to the water. They lie under its deck.
+    const n = p.x.length;
+    for (let k = 0; k < n; k++) {
+      if (p.tag[k] !== 1) continue;
+      const j = (k + 1) % n;
+      const corner = (c: number, down: number) => {
+        out.f(p.x[c] as number, p.y[c] as number);
+        out.b(kind === PATH.rock ? SURFACE.rock : SURFACE.wall, NO_ZONE, 255, down);
+      };
+      corner(k, 0);
+      corner(j, 0);
+      corner(j, PIER_HIGH);
+      corner(k, 0);
+      corner(j, PIER_HIGH);
+      corner(k, PIER_HIGH);
+    }
+    fill(out, p, PATH_SURFACE[kind] as number, NO_ZONE);
+  }
+  return out.done();
+}
 
 /** One side of a block, with the half of the road that lies along it. */
 interface Kerb {

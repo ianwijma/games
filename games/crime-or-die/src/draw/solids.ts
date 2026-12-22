@@ -27,13 +27,18 @@ export class Solids {
   private y = 0;
   private dx = 1;
   private dy = 0;
+  private floor = 0;
 
-  /** What follows is placed from here: `a` metres along the direction, `b` metres to its side. */
-  at(x: number, y: number, dx = 1, dy = 0): this {
+  /**
+   * What follows is placed from here: `a` metres along the direction, `b` metres to its side, and
+   * heights from the floor it stands on.
+   */
+  at(x: number, y: number, dx = 1, dy = 0, floor = 0): this {
     this.x = x;
     this.y = y;
     this.dx = dx;
     this.dy = dy;
+    this.floor = floor;
     return this;
   }
 
@@ -48,8 +53,35 @@ export class Solids {
     colour: Colour,
     pattern: number,
   ) {
-    this.out.f(...ends, ...heights, width);
+    const [a, b, c, d] = heights;
+    const { floor } = this;
+    this.out.f(...ends, a + floor, b + floor, c + floor, d + floor, width);
     this.out.b(colour[0], colour[1], colour[2], pattern);
+  }
+
+  /** A pitched roof over a box, with its ridge along the direction. */
+  gable(
+    [a0, a1]: readonly [number, number],
+    [b0, b1]: readonly [number, number],
+    [z0, z1]: readonly [number, number],
+    colour: Colour,
+    pattern: number = PATTERN.plain,
+  ) {
+    const a = (a0 + a1) / 2;
+    const middle = this.world(a, (b0 + b1) / 2);
+    for (const b of [b0, b1]) {
+      const ends = [...this.world(a, b), ...middle] as [number, number, number, number];
+      this.push(ends, [z0, z0 + 0.1, z0, z1], a1 - a0, colour, pattern);
+    }
+  }
+
+  /** A heap: rounds on top of each other, each smaller than the one below. */
+  heap(a: number, b: number, r: number, high: number, colour: Colour) {
+    for (let k = 0; k < 4; k++) {
+      const shade = 0.82 + k * 0.1;
+      const c: Colour = [colour[0] * shade, colour[1] * shade, colour[2] * shade];
+      this.round(a, b, r * (1 - k * 0.24), [(high * k) / 4, (high * (k + 1)) / 4], c);
+    }
   }
 
   /** From a0 to a1, from b0 to b1, from height z0 to z1. `far` is the top at the a1 end. */

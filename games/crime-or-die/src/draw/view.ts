@@ -103,7 +103,7 @@ const BUILDING_FIELDS: Field[] = [
 const SQUARE_FIELDS: Field[] = [{ place: 0, size: 2 }];
 const SPRITE_FIELDS: Field[] = [
   { place: 1, size: 4 },
-  { place: 2, size: 3 },
+  { place: 2, size: 4 },
   { place: 3, size: 4, bytes: true },
 ];
 const SOLID_FIELDS: Field[] = [
@@ -118,7 +118,7 @@ const SPORT_FIELDS: Field[] = [
 ];
 const GLOW_FIELDS: Field[] = [
   { place: 1, size: 4 },
-  { place: 2, size: 2 },
+  { place: 2, size: 3 },
   { place: 3, size: 4, bytes: true },
 ];
 

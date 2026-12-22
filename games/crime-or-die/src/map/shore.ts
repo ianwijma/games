@@ -161,10 +161,6 @@ export function dressShore(
   }
   const life = numberOf(settings, "beach-life") / 100;
   for (const run of sand) for (const [n, i] of run.entries()) sunbathers(pieceOf(coast, i), n);
-  const work = numberOf(settings, "harbour-life") / 100;
-  for (const run of runsOf(coast, SHORE.quay)) {
-    for (const [n, i] of run.entries()) docks(pieceOf(coast, i), n);
-  }
   const wild = runsOf(coast, SHORE.park);
   const tower = wild[0]?.[Math.floor((wild[0]?.length ?? 0) / 2)];
   if (tower !== undefined) {
@@ -262,35 +258,6 @@ export function dressShore(
       if (rng.next() < 0.45) put("parasol", [at[0] + p.ax * 1.7, at[1] + p.ay * 1.7], 1, 0, 0);
     }
     if (rng.next() < 0.1) put("boat", p.at(0.5, 0.93), p.ox, p.oy, 3);
-  }
-
-  function docks(p: Piece, n: number) {
-    if (work === 0 || p.deep < 14) return;
-    for (const f of [0.2, 0.7]) put("bollard", p.at(f, 1 - 1.6 / p.deep), p.ax, p.ay, 0.6);
-    if (n % 4 === 1 && rng.next() < 0.75 * work) {
-      put("gantry", p.at(0.5, 1 - 10 / p.deep), p.ox, p.oy, 14);
-    }
-    if (n % 9 === 4 && rng.next() < 0.8 * work) {
-      const at = p.at(0.5, 1);
-      const sea: Point = [at[0] + p.ox * 11, at[1] + p.oy * 11];
-      if (!underBridge(sea, 60)) out.spot(SPOT.ship, sea[0], sea[1], p.ax, p.ay);
-    }
-    for (let d = 16; d < p.deep - 26; d += (d - 16) % 14 < 3 ? 2.9 : 11.1) {
-      for (let along = 7; along + 6 < p.long; along += 13.2) {
-        if (rng.next() > 0.62 * work) continue;
-        const at = p.at(along / p.long, d / p.deep);
-        if (free(at, 5)) out.spot(SPOT.container, at[0], at[1], p.ax, p.ay);
-      }
-    }
-    if (rng.next() < 0.3 * work) {
-      put("truck", p.at(rng.next(), 1 - 22 / p.deep), p.ax, p.ay, 5);
-    }
-    for (let k = 0; k < 2; k++) {
-      if (rng.next() < 0.5 * work) {
-        const name = rng.next() < 0.5 ? "pallet" : rng.next() < 0.5 ? "crate" : "barrel";
-        put(name, p.at(rng.next(), 1 - rng.range(3, 8) / p.deep), p.ax, p.ay, 1.2);
-      }
-    }
   }
 
   function footpath(run: Run) {

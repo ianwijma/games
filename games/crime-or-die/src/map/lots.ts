@@ -1,6 +1,7 @@
 /** Step 6: blocks become lots, and every lot gets one building that lies fully inside it. */
 import { DESIGNS, type Design, LANDMARK, pickDesign } from "./designs";
 import { band, Extras, type Point } from "./extras";
+import { layHarbour } from "./harbour";
 import { cityRadiusAt, type Plan } from "./islands";
 import { atan2, clamp, Rng } from "./num";
 import { layPark, parkRules } from "./parks";
@@ -181,6 +182,7 @@ export function buildLots(
   /** The designs of the two buildings before this one. */
   let last: [number, number] = [-1, -1];
   dressShore(extras, settings, coast, bridges, new Rng(seed, 43, plan.index));
+  layHarbour(extras, settings, coast, bridges, new Rng(seed, 44, plan.index));
 
   const addLot = (lot: Poly, zone: number, building: number, park: number, firstPath: number) => {
     lots.push(lot, zone);

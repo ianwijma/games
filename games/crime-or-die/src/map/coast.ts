@@ -34,6 +34,8 @@ export interface Shoreline {
   /** How far the land stands above the sea. */
   drop: Float32Array;
   stretches: Stretch[];
+  /** The straight sides of the harbour, from ray to ray. */
+  quays: [number, number][];
 }
 
 /** Which way things lie on this island, as angles. */
@@ -321,7 +323,14 @@ export function layShoreline(
   // Bays and points run into each other; only a sea wall and a quay keep their hard corners.
   const soft = blur(shift, rays(9), 2);
   for (let i = 0; i < RAYS; i++) water[i] = (water[i] as number) + (soft[i] as number);
-  for (const s of stretches) if (s.kind === SHORE.quay) straighten(water, s, perRay, rng);
+  const quays: [number, number][] = [];
+  for (const s of stretches) {
+    if (s.kind !== SHORE.quay) continue;
+    const corners = straighten(water, s, perRay, rng, 330, 820);
+    for (let k = 0; k + 1 < corners.length; k++) {
+      quays.push([wrap(corners[k] as number), wrap(corners[k + 1] as number)]);
+    }
+  }
   const wall = rays(16);
   for (const s of stretches) {
     if (s.kind !== SHORE.wall) continue;
@@ -356,24 +365,27 @@ export function layShoreline(
     sand[i] = ((sand[i] as number) * room) / both;
     rock[i] = ((rock[i] as number) * room) / both;
   }
-  return { water, road, kind, sand, rock, drop, stretches };
+  return { water, road, kind, sand, rock, drop, stretches, quays };
 }
 
-/** Replaces a stretch by straight sides, like a quay that people built. */
+/**
+ * Replaces a stretch by straight sides, like a quay that people built. Returns the rays of its
+ * corners. They are multiples of 4, so an island with fewer points keeps them.
+ */
 function straighten(
   water: Float64Array,
   s: Stretch,
   perRay: number,
   rng: Rng,
-  least = 260,
-  most = 560,
-) {
+  least: number,
+  most: number,
+): number[] {
   const count = s.to - s.from;
-  if (count < 3) return;
+  if (count < 8) return [];
   const sides = Math.max(1, Math.round((count * perRay) / rng.range(least, most)));
   const corner = (k: number) => {
     const wobble = k > 0 && k < sides ? rng.range(-0.18, 0.18) : 0;
-    return s.from + Math.round((count * (k + wobble)) / sides);
+    return Math.round((s.from + (count * (k + wobble)) / sides) / 4) * 4;
   };
   const corners = Array.from({ length: sides + 1 }, (_, k) => corner(k));
   const from = Float64Array.from(water);
@@ -389,4 +401,5 @@ function straighten(
       water[wrap(i)] = (ax * ey - ay * ex) / cross;
     }
   }
+  return corners;
 }

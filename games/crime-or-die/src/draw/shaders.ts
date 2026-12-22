@@ -2,6 +2,7 @@
  * The camera hangs straight above the map at `uEye.z` metres. A point at height z is drawn as if
  * seen from there, so tall buildings lean away from the middle of the screen by themselves.
  */
+import { RAIL_GAP } from "../map/index";
 import { SURFACE, SURFACE_COLOURS, ZONE_COLOURS } from "./art";
 import { PATTERN } from "./solids";
 
@@ -76,7 +77,7 @@ void main() {
   float n = (hash(fine, 1) - 0.5) * seen(0.25) * 0.10
           + (hash(mid, 2) - 0.5) * seen(1.5) * 0.12
           + (hash(wide, 3) - 0.5) * seen(11.0) * 0.12;
-  if (s == ${S.sea} || s == ${S.shallow}) {
+  if (s == ${S.sea} || s == ${S.shallow} || s == ${S.basin}) {
     ivec2 wave = ivec2(floor(vPos / vec2(7.0, 2.0)));
     n = (hash(wave, 4) > 0.93 ? 0.35 : 0.0) * seen(2.0) + (hash(ivec2(floor(vPos / 60.0)), 5) - 0.5) * 0.10;
   } else if (s == ${S.park} || s == ${S.field} || s == ${S.lawn} || s == ${S.grass}) {
@@ -201,6 +202,29 @@ void main() {
       vec2 b = vec2(i == 1 || i == 2 ? 27.4 : 0.0, i > 1 ? 27.4 : 0.0);
       if (max(abs(q.x - b.x), abs(q.y - b.y)) < 0.7) ink = 1.0;
     }
+  } else if (vSize.z > 7.5) {
+    // A running track: six lanes round a field, with straights and two half circles.
+    float r = h.y;
+    vec2 q = vec2(max(p.x - (h.x - r), 0.0), vAt.y);
+    float d = r - length(q);
+    if (d < 0.0 || d > 7.4) discard;
+    c = vec3(0.50, 0.24, 0.20);
+    draw(abs(mod(d + 0.6, 1.2) - 0.6) + (d < 0.3 || d > 7.0 ? 9.0 : 0.0));
+    if (abs(vAt.x) < 0.3 && vAt.y > 0.0) ink = 1.0;
+  } else if (vSize.z > 6.5) {
+    // The strip where the cranes ride: two rails, lanes, and hatching at the water.
+    c = vec3(${(SURFACE_COLOURS[S.quay] ?? []).map((v) => (v * 0.92).toFixed(3)).join(",")});
+    float in_ = vAt.y + h.y;
+    if (abs(in_ - 3.0) < 0.35 || abs(in_ - 19.0) < 0.35) c = vec3(0.13, 0.12, 0.16);
+    if (in_ < 1.6 && mod(vAt.x + in_, 2.4) < 1.2) c = mix(c, vec3(0.86, 0.64, 0.24), 0.8 * seen(0.8));
+    if (abs(in_ - 24.5) < 0.16 || abs(in_ - 29.0) < 0.16) c = mix(c, vec3(0.86, 0.64, 0.24), seen(0.3));
+    if (abs(in_ - 11.0) < 0.16 && mod(vAt.x, 6.0) < 3.0) c = mix(c, vec3(0.8), 0.7 * seen(0.3));
+  } else if (vSize.z > 5.5) {
+    // Railway tracks: sleepers and two rails each, ${RAIL_GAP} metres apart.
+    c = vec3(${(SURFACE_COLOURS[S.ballast] ?? []).map((v) => v.toFixed(3)).join(",")});
+    float t = abs(mod(vAt.y + h.y, ${RAIL_GAP}.0) - ${RAIL_GAP / 2});
+    if (t < 1.35 && mod(vAt.x, 0.9) < 0.38) c = mix(c, vec3(0.24, 0.18, 0.16), 0.85 * seen(0.4));
+    if (abs(t - 0.78) < max(0.11, uMpp * 0.4)) c = mix(c, vec3(0.62, 0.58, 0.62), 0.9 * seen(0.16) + 0.1);
   } else if (vSize.z > 4.5) {
     // A car park: rows of places on both sides of a lane, as deep as in PARKING.
     c = vec3(${(SURFACE_COLOURS[S.lot] ?? []).map((v) => v.toFixed(3)).join(",")});
@@ -566,7 +590,7 @@ void main() {
 export const SPRITE_VERTEX = `${COMMON}
 layout(location=0) in vec2 aCorner;  // -0.5 to 0.5
 layout(location=1) in vec4 iPos;     // x, y, direction
-layout(location=2) in vec3 iSize;    // width, depth, height above the ground
+layout(location=2) in vec4 iSize;    // width, depth, height above the floor, height of that floor
 layout(location=3) in vec4 iLook;    // picture + 64 * flag, colour
 uniform float uGrow;
 out vec2 vUv;
@@ -580,7 +604,7 @@ void main() {
   vUv = (vec2(cell % 8, cell / 8) + aCorner * 0.998 + 0.5) / 8.0;
   vTint = iLook.yzw / 255.0;
   vFlag = code >> 6;
-  gl_Position = place(p, iSize.z);
+  gl_Position = place(p, iSize.z + iSize.w * uTall);
 }`;
 
 export const SPRITE_FRAGMENT = `
@@ -605,15 +629,15 @@ void main() {
 export const GLOW_VERTEX = `${COMMON}
 layout(location=0) in vec2 aCorner;
 layout(location=1) in vec4 iPos;
-layout(location=2) in vec2 iSize;
+layout(location=2) in vec3 iSize;    // width, depth, floor it lies on
 layout(location=3) in vec4 iLook;    // colour, strength
 out vec2 vAt;
 flat out vec4 vLook;
 void main() {
-  vec2 l = aCorner * iSize;
+  vec2 l = aCorner * iSize.xy;
   vAt = aCorner * 2.0;
   vLook = iLook / 255.0;
-  gl_Position = place(iPos.xy + vec2(l.x * iPos.z - l.y * iPos.w, l.x * iPos.w + l.y * iPos.z), 0.3);
+  gl_Position = place(iPos.xy + vec2(l.x * iPos.z - l.y * iPos.w, l.x * iPos.w + l.y * iPos.z), 0.3 + iSize.z * uTall);
 }`;
 
 export const GLOW_FRAGMENT = `
