@@ -478,9 +478,12 @@ describe("day reports (2C: built at the day's end, kept in the world)", () => {
       rig.state.earned = rig.state.quota;
       rig.state.money += 100 * day;
       rig.state.samples.cur.p0 = { act: day, walk: 0 };
+      // Only the last minute of each day is played (40 whole days are 480,000 rules ticks, 5 s on a
+      // busy machine); the full day's samples are checked in the tests above.
+      rig.state.dayTick = lengthOf(rig) - TICKS_PER_MINUTE;
       endDay(rig);
       seen.push(reportOf(rig.head, rig.world));
-      expect(rig.state.samples.minute).toBe(10); // one day in the samples, never more
+      expect(rig.state.samples.minute).toBe(1); // one day in the samples, never more
       rig.act(0, { type: "continueDay" });
     }
     expect(Object.keys(rig.world.reports)).toEqual(

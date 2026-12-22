@@ -44,13 +44,14 @@ describe("a seat's view", () => {
   });
 
   it("a desktop view (96 tiles) gets radius 4: 9 x 9 chunks", () => {
-    const rig = rigOf(1);
+    const rig = rigOf(1, 512); // 9 x 9 chunks do not fit the small map
     const l = link(rig, 0);
     expect(chunkKeys(l.step(1e9, VIEW_DESKTOP)).length).toBe(81);
   });
 
   it("a chunk is sent again only after it changed, as a diff on the version the seat holds", () => {
-    const rig = rigOf(2);
+    // 512 tiles: on the small map a belt changes an overview cell, and its delta is the first piece.
+    const rig = rigOf(2, 512);
     const l = link(rig, 0);
     l.step();
     const c = centreOf(rig, 0);
@@ -84,7 +85,7 @@ describe("a seat's view", () => {
 
 describe("interest", () => {
   it("a seat without controls gets radius 2; a view is kept when later samples carry none", () => {
-    const rig = rigOf(1);
+    const rig = rigOf(1, 512); // 9 x 9 chunks do not fit the small map
     const l = link(rig, 0);
     expect(chunkKeys(l.step(1e9, null)).length).toBe(25);
     // A desktop view, then samples without it (stale for 2 s): the last accepted view stays.
@@ -130,7 +131,7 @@ describe("interest", () => {
 
 describe("the guest's cache", () => {
   it("keeps what it last saw of a chunk it left, and a smog tile becomes real when its chunk arrives", () => {
-    const rig = rigOf(1);
+    const rig = rigOf(1, 512); // the player walks 40 chunks away
     const l = link(rig, 0);
     const c = centreOf(rig, 0);
     const far = `${c.cx + 2},${c.cy}`;

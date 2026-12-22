@@ -69,8 +69,8 @@ export function link(rig: Rig, seat: number): Link {
  */
 export const SMALL_SIDE = 128;
 
-/** A rig of `players` seats on a map of `side` tiles (512 unless said). */
-export function rigOf(players: number, side = 512, config: Config = {}): Rig {
+/** A rig of `players` seats on a map of `side` tiles (`SMALL_SIDE` unless said). */
+export function rigOf(players: number, side = SMALL_SIDE, config: Config = {}): Rig {
   return createRig(players, { seed: 5, config: { side, ...config } });
 }
 

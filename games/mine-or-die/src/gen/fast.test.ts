@@ -72,11 +72,18 @@ describe("generateTileFast", () => {
             const c = generateChunk(seed, cx, cy, settings);
             for (let i = 0; i < 256; i++) {
               const t = generateTileFast(seed, cx * 16 + (i % 16), cy * 16 + (i >> 4), settings);
-              expect([t.ground, t.overlay, t.amount]).toEqual([
-                c.ground[i],
-                c.overlay[i],
-                c.amount[i],
-              ]);
+              // Not one `expect` per tile: 150,000 of them cost more than the generator did.
+              if (
+                t.ground !== c.ground[i] ||
+                t.overlay !== c.overlay[i] ||
+                t.amount !== c.amount[i]
+              ) {
+                expect([t.ground, t.overlay, t.amount]).toEqual([
+                  c.ground[i],
+                  c.overlay[i],
+                  c.amount[i],
+                ]);
+              }
             }
           }
         }
@@ -115,9 +122,11 @@ describe("overview build with the default point query", () => {
     observeLookups((l) => seen.push(l));
     try {
       const o = createOverview({ side, readTile: () => undefined, seed: 7 });
-      o.build();
-      expect(o.built).toBe(true);
-      expect(o.grid().length).toBe(o.gridSide * o.gridSide);
+      // A slice of the grid, not all of it: the whole grid of this map takes seconds on a busy
+      // machine, and every cell asks the same way.
+      const SLICE = 3_000;
+      expect(o.buildStep(SLICE)).toBe(false);
+      expect(o.buildDone()).toBe(SLICE);
     } finally {
       observeLookups(null);
     }
@@ -125,7 +134,8 @@ describe("overview build with the default point query", () => {
   });
 
   it("gives the same grid as the plain point query, and counts 16 calls per cell", () => {
-    const settings: WorldSettings = { side: 1024, orePlenty: "normal" };
+    // 256 tiles: the plain point query resolves a whole region for each call.
+    const settings: WorldSettings = { side: 256, orePlenty: "normal" };
     let calls = 0;
     const counted = createOverview({
       side: settings.side,

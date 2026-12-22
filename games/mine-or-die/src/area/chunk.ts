@@ -9,6 +9,7 @@
 import { exitLanes, splitterLayout } from "../art/pieces";
 import { chestFull } from "../contents";
 import { footprint, mineStatus } from "../factory";
+import { GROUND, OVERLAY_TREE } from "../gen";
 import { ITEM_IDS, type ItemId, ORE_ITEMS } from "../items";
 import { DIRS, KINDS, lanesOf } from "../kinds";
 import { BELT_TICKS_PER_TILE, NODE_TICKS, TUNING, WORLD } from "../tuning";
@@ -58,25 +59,58 @@ export function parseKey(key: unknown): { cx: number; cy: number } | null {
 function blockedBits(world: World, cx: number, cy: number): string {
   // A building covers a tile from at most one tile away (a mine's corner, a splitter's lane), so
   // with none in this chunk or the eight around it `buildingAt` can only answer nothing: skip it.
-  let built = false;
-  for (let dy = -1; dy <= 1 && !built; dy++) {
-    for (let dx = -1; dx <= 1 && !built; dx++) {
+  // `buildingAt` looks at the origins within one tile of the tile (itself, the 2 x 2 corner, the
+  // lane neighbours), so only a tile within one tile of an origin can have an answer at all.
+  const x0 = cx * CHUNK;
+  const y0 = cy * CHUNK;
+  const near = new Uint8Array(TILES);
+  for (let dy = -1; dy <= 1; dy++) {
+    for (let dx = -1; dx <= 1; dx++) {
       const b = world.chunks[`${cx + dx},${cy + dy}`]?.b;
-      built = b !== undefined && Object.keys(b).length > 0;
+      if (b === undefined) continue;
+      const bx = (cx + dx) * CHUNK;
+      const by = (cy + dy) * CHUNK;
+      for (const at of Object.keys(b)) {
+        const ox = bx + (Number(at) % CHUNK);
+        const oy = by + Math.floor(Number(at) / CHUNK);
+        for (let ty = Math.max(oy - 1, y0); ty <= Math.min(oy + 1, y0 + CHUNK - 1); ty++) {
+          for (let tx = Math.max(ox - 1, x0); tx <= Math.min(ox + 1, x0 + CHUNK - 1); tx++) {
+            near[(ty - y0) * CHUNK + (tx - x0)] = 1;
+          }
+        }
+      }
     }
   }
+  // The terrain and the chunk's changes are read once, not through `tileAt` for each tile.
+  const side = world.settings.side;
+  const whole = x0 + CHUNK <= side && y0 + CHUNK <= side;
+  const terrain = whole ? terrainOf(world, cx, cy) : null;
+  const delta = world.chunks[`${cx},${cy}`];
+  const tile = { ground: GROUND, ore: null, left: 0, tree: false };
   let out = "";
   for (let d = 0; d < TILES / 4; d++) {
     let nibble = 0;
     for (let k = 0; k < 4; k++) {
       const index = d * 4 + k;
-      const x = cx * CHUNK + (index % CHUNK);
-      const y = cy * CHUNK + Math.floor(index / CHUNK);
-      const open = walkable(
-        tileAt(world, x, y),
-        built ? buildingAt(world, x, y) : undefined,
-        isPit(world, x, y),
-      );
+      const x = x0 + (index % CHUNK);
+      const y = y0 + Math.floor(index / CHUNK);
+      let open: boolean;
+      if (terrain) {
+        tile.ground = terrain.ground[index] as number;
+        const changed = delta?.trees?.[index];
+        tile.tree = changed === undefined ? terrain.overlay[index] === OVERLAY_TREE : changed === 1;
+        open = walkable(
+          tile,
+          near[index] ? buildingAt(world, x, y) : undefined,
+          isPit(world, x, y),
+        );
+      } else {
+        open = walkable(
+          tileAt(world, x, y),
+          near[index] ? buildingAt(world, x, y) : undefined,
+          isPit(world, x, y),
+        );
+      }
       nibble = nibble * 2 + (open ? 0 : 1);
     }
     out += nibble.toString(16);
