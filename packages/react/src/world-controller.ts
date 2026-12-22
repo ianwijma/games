@@ -43,7 +43,13 @@ export interface WorldSession {
   /** Ends the pause of a capture (the worker goes on from now). */
   resumeCapture?(): void;
   setRoomMeta(meta: Json): void;
-  getSnapshot(): { roomMeta: Json | null; status: string; phase: string | null };
+  getSnapshot(): {
+    roomMeta: Json | null;
+    status: string;
+    phase: string | null;
+    /** The run's view: its load sheet (`saveLost`, `loadFailed`) says the world was never installed. */
+    view?: { saveLost?: unknown; loadFailed?: unknown } | null;
+  };
   /**
    * The page that is going has a last (teardown) capture on its way. A session without it is
    * taken to have none: a recovery then does not wait for the linger time.
@@ -716,12 +722,9 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
         if (await saveRun(f)) await evaluate();
         return;
       }
-      try {
-        await finalCapture(opts.kind);
-      } catch {
-        // a capture that could not be taken: the queue below decides
-      }
-      await evaluate();
+      // A final capture that came back with nothing (the worker did not answer in time) is no
+      // save: the error sheet says so, as on Retry, never a silent leave or move.
+      if (await saveRun(f)) await evaluate();
     })();
     return promise;
   }
@@ -742,11 +745,31 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
 
   /** A finalization whose run could not be captured on Retry: its sheet stays until it is. */
   let runUnsaved: Finalizing | null = null;
+  /** The run whose teardown capture (the worker's last state of it) was handed to the writer. */
+  let tornDownRun: number | null = null;
+  const linkUp = () => {
+    try {
+      return session.getSnapshot().status === "connected";
+    } catch {
+      return false;
+    }
+  };
+  /** The load sheet shows: no world was installed on this page, so there is nothing to capture. */
+  const neverLoaded = () => {
+    try {
+      const view = session.getSnapshot().view;
+      return view != null && (view.saveLost != null || view.loadFailed != null);
+    } catch {
+      return false;
+    }
+  };
 
   /**
-   * Retry's save of a run whose final capture was not written. The run may have stopped meanwhile
-   * (the page hid, the fence keeps it stopped): the newest capture this run handed in is written
-   * instead. With none, the error sheet stays (false): nothing goes on silently.
+   * The final save of a finalization (and Retry's, when it was not written). The run may have
+   * stopped meanwhile (the page hid, the fence keeps it stopped, the worker did not answer): the
+   * newest capture this run handed in while it had no world is written instead, or the run's
+   * teardown capture (its last state) settles it. With neither, the error sheet shows (false):
+   * nothing goes on silently.
    */
   async function saveRun(f: Finalizing): Promise<boolean> {
     runUnsaved = null;
@@ -762,14 +785,23 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
       await submit(held.capture, held.given);
       return true;
     }
-    // A capture of this run was already handed to the writer (e.g. the link dropped while the
-    // world opened): the queue decides, as for any write.
-    if (bound.lastTick !== null) return true;
+    // The run's teardown capture (its last state) was handed to the writer (e.g. the link dropped
+    // while the world opened), or the link is down and a capture of this run was handed in (the
+    // run is gone with the link, 2B "tap while reconnecting"): the queue decides, as for any
+    // write. The load sheet shows (no world was installed here): it already told the owner, and
+    // its Leave goes on. A worker that did not answer on a live link is no save.
+    if (tornDownRun === bound.runId || (bound.lastTick !== null && !linkUp()) || neverLoaded()) {
+      return true;
+    }
     runUnsaved = f;
     f.fence.setError(true);
     set({
       waiting: null,
-      error: { phase: f.options.phase, canDiscard: f.options.canDiscard, canExport: false },
+      error: {
+        phase: f.options.phase,
+        canDiscard: f.options.canDiscard,
+        canExport: failedExportable() || (options.store != null && haveFull && !unbound()),
+      },
     });
     return false;
   }
@@ -872,6 +904,7 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
     }
     // Final: a capture after an ended one is dropped, so a Leave or a closing page keeps it.
     if (endedKnown && !capture.ended) return landing?.();
+    if (capture.stamp && capture.stamp.runId === bound.runId) tornDownRun = bound.runId;
     void submit(capture, capture.stamp).finally(() => landing?.());
   }
 

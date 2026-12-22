@@ -430,6 +430,43 @@ describe("Leave and Back to lobby (Final capture)", () => {
     expect(session.fenceHandle.release).toHaveBeenCalledTimes(1);
   });
 
+  test("the final capture times out and there is no row yet: the error sheet, never a silent leave", async () => {
+    const { controller, session, store } = await setup();
+    session.running = false; // the worker does not answer: the capture comes back with nothing
+    const proceed = vi.fn(async () => {});
+    const done = controller.finalize(leaveOptions(proceed));
+    await untilError(controller);
+    expect(proceed).not.toHaveBeenCalled();
+    expect(controller.getState().error).toMatchObject({ phase: "leave", canDiscard: true });
+    expect(controller.getState().waiting).toBeNull();
+    expect(session.fenceHandle.setError).toHaveBeenLastCalledWith(true);
+    expect(await rowOf(store)).toBeNull();
+    // Retry: the worker answers now, the world is written, then the leave runs.
+    session.running = true;
+    await controller.retry();
+    expect(await done).toBe("done");
+    expect(proceed).toHaveBeenCalledTimes(1);
+    expect((await rowOf(store))?.kind).toBe("leave");
+  });
+
+  test("the final capture times out: Leave without saving still leaves; Export offers the stored row", async () => {
+    const { controller, session } = await setup();
+    await controller.saveDayEnd();
+    session.running = false;
+    const proceed = vi.fn(async () => {});
+    const done = controller.finalize(leaveOptions(proceed));
+    await untilError(controller);
+    expect(controller.getState().error).toEqual({
+      phase: "leave",
+      canDiscard: true,
+      canExport: true,
+    });
+    expect(proceed).not.toHaveBeenCalled();
+    await controller.leaveWithoutSaving();
+    expect(await done).toBe("done");
+    expect(proceed).toHaveBeenCalledTimes(1);
+  });
+
   test("the link drops while the error shows: Retry and Export still work, no second capture", async () => {
     const { controller, session, faults: f } = await setup();
     f.failTx = 2;
@@ -498,6 +535,20 @@ describe("the move (steps 1 to 3)", () => {
     expect(await done).toBe("stopped");
     expect(session.fenceHandle.cancel).toHaveBeenCalledTimes(1);
     expect(controller.getState().error).toBeNull();
+  });
+
+  test("the final capture times out: the move stops at the error sheet, Stay here lifts the fence", async () => {
+    const { controller, session } = await setup();
+    session.running = false;
+    const proceed = vi.fn(async () => {});
+    const done = controller.finalize(moveOptions(proceed));
+    await untilError(controller);
+    expect(controller.getState().error).toMatchObject({ phase: "move", canDiscard: false });
+    expect(proceed).not.toHaveBeenCalled();
+    controller.cancelFinalize();
+    expect(await done).toBe("stopped");
+    expect(proceed).not.toHaveBeenCalled();
+    expect(session.fenceHandle.cancel).toHaveBeenCalledTimes(1);
   });
 
   test("a Fenced writer stops the move", async () => {
