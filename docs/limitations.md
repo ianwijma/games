@@ -516,8 +516,12 @@ first save of a new world) may take up to 15 s (`BACKGROUND_CAPTURE_TIMEOUT_MS`)
 so on a device where every capture takes over a second (a huge world on a slow phone) saves still
 land, and their blocking time still sets the interval. Day end and game over get the same 15 s
 (never skipped for a copy), and an answer after that is still written. A lost world stays lost
-whatever arrives first: once game over is asked for, every later capture of that run (a teardown,
-a Leave, a late answer) is written ended, and no copy is made on top of the old row. A capture
+whatever arrives first: once game over is asked for, every capture of that run asked for after it
+(a teardown, a Leave, a late answer) is written ended, and no copy is made on top of the old row. A
+capture asked for before the game over is written as it is, so the game-over save (with the last
+seconds and the report) is never refused behind it; only when the game over's own capture is lost
+does every capture of the run carry the end. A Leave asked during the game-over capture waits for
+it. A capture
 someone waits for (Leave, Back to lobby, the move) keeps the 1 s limit and the save error sheet;
 an answer that comes later while that sheet is open is written and the step goes on, as a Retry
 that worked (not once the page has gone). The page going to the background keeps 1 s too, with no
@@ -531,6 +535,18 @@ the next write that lands takes it away. Dismissed, it stays away until a save h
 none came for 3 minutes again. It never shows once the game is over, and time in the lobby does
 not count (the clock starts with each run). A world at rest (nothing played) needs no write and
 shows none.
+**What the pages show on an owner reload.** Until the saved world is read and installed the owner's
+page shows its own "Loading the world" slip and the guests keep their last picture under
+"Waiting for (owner)…" or "(Owner) is back, loading the world"; then both go straight to the
+saved world (the newest copy). Nothing older is ever shown (tested on the real session in
+`world-reload.test.ts`). The saved world is the play of a second or two ago, so whatever happened
+in those seconds happens again. In the demo world a machine kit is sold about every 8 s for
+$12,000: when a sale falls in the lost seconds, money shows $12,000 less with the clock about 2 s
+back, and the same sale comes again a moment later. Measured in headless Chromium (software
+rendering), demo world plus a guest, five reloads: money before, first after (clock back): $80,800
+to $80,400 (2 s), $120,500 to $120,100 (2 s), $160,600 to $160,400 (2 s), $200,200 to $187,800
+(2 s; the lost sale came again 2.3 s later), $227,900 to $227,600 (2 s); the owner's first picture
+came 0.2 to 0.3 s after the reload, and both pages showed the same values.
 A copy whose IndexedDB write hangs gives up after 10 s, but its transaction stays queued: no new
 copy starts until it completes or aborts (or a full save lands, which IndexedDB runs after it), so
 copies never pile up behind a stuck disk and a full save does not wait behind them.
