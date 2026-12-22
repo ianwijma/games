@@ -129,6 +129,24 @@ describe("same-room recovery: the owner's page reloads", () => {
     expect(down1.restoreFulls()).toBe(1);
   });
 
+  it("a slow link (1.2 s each way): holding for 20 s, the watchdog never removes the owner", async () => {
+    const { t, commits } = await reloaded({
+      before: async (table) => {
+        table.delay(0, "up", 1_200);
+        table.delay(0, "down", 1_200);
+      },
+    });
+    const epoch = t.epoch();
+    const fromHere = commits.list.length;
+    await t.advance(20_000);
+    expect(t.epoch()).toBe(epoch);
+    expect(t.hostIndex()).toBe(0);
+    expect(t.ownerState()).toMatchObject({ deadline: null, loading: true });
+    expect(snap(t, 0)?.closed).toBeNull();
+    // On schedule from the send: one beat about every 2 s, not one per 2 s plus the round trip.
+    expect(commits.list.length - fromHere).toBeGreaterThanOrEqual(9);
+  });
+
   it("hidden while holding: the next commit carries away, a fresh countdown runs; visible again sends ownerBack and the load installs once", async () => {
     const { t, cap, env, load, commits, down1 } = await reloaded();
     await t.setVisible(0, false);
@@ -291,6 +309,37 @@ describe("same-room recovery: the owner's page reloads", () => {
     expect(load.calls).toBe(1);
     expect(t.hostGame()).not.toBeNull();
     expect(inputOn(t, 1)).toBe(true);
+  });
+
+  it("a round this page started itself is never restored: the first re-election loads nothing and goes on", async () => {
+    const load = makeLoad();
+    const t = await makeTable({ current: { restore: load.restore } });
+    await t.start();
+    await t.ticks(60);
+    const before = host(t).tick;
+    await t.disconnect(0);
+    await t.reconnect(0);
+    await t.advance(500);
+    expect(load.calls).toBe(0);
+    expect(host(t).tick).toBeGreaterThan(before);
+    expect(inputOn(t, 1)).toBe(true);
+  });
+
+  it("a round continued from a save into a new room is never restored: the first re-election loads nothing", async () => {
+    const a = await makeTable({ current: {} });
+    await a.start();
+    await a.ticks(60);
+    const { env } = await takeEnvelope(a);
+    const load = makeLoad();
+    const t = await makeTable({ current: { fromSave: env, restore: load.restore } });
+    await t.start();
+    await t.ticks(30);
+    const before = host(t).tick;
+    await t.disconnect(0);
+    await t.reconnect(0);
+    await t.advance(500);
+    expect(load.calls).toBe(0);
+    expect(host(t).tick).toBeGreaterThan(before);
   });
 
   it("a restore that has no world for this room holds nothing back", async () => {

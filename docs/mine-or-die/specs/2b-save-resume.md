@@ -433,12 +433,18 @@ Done against the code at `f6107f7` (1A, 1B, 1C, the chunk-cache renderer and 2A 
 
 Where the build differs from the text above, this list wins:
 
-- **Heartbeat timing.** The holding and fence heartbeat is one rolling re-commit `HOLD_HEARTBEAT_MS` (2,000 ms) after the relay confirmed the last commit (so about 2.1 s between sends), not a fixed 2,000 ms timer. A slow `committed` then never stacks commits, and the gap stays well under the relay's 3 s `WATCHDOG_MS`.
+- **Heartbeat timing.** The holding and fence heartbeat is one re-commit every `HOLD_HEARTBEAT_MS` (2,000 ms, plus 100 ms) after the previous one was sent, not after the relay confirmed it, so the gap the relay sees stays about 2.1 s whatever the round trip and under its 3 s `WATCHDOG_MS` (only the confirmation of a commit made after the last beat, 2A's loading heartbeat, pushes the next beat back).
 - **`DriverContext`** (`packages/game/src/driver.ts`) gains `drainAt()` and `closeInfo()`, so the realtime driver classifies a teardown capture without reaching into the net client.
 - **Refused seat on restore.** When `rejoin` refuses a connected seat, the host sends it `pj` with `drop: 1`: the guest drops its round copy and shows the pending screen.
 - **Worker on `stopRun`.** While a capture is pending, `stopRun` keeps the worker until it answers or `CAPTURE_TIMEOUT_MS` (1 s) passes, then ends it.
 - **Names.** `handle.capture({ pause, kind, ended })`, `handle.resumeCapture()` (not `resume`, which is the session's room resume), `handle.fence()` with `release`, `cancel`, `setError`. Session options `onCapture`, `restore: { load() }`, `fromSave`.
 - **Start from a save** happens on the page in `setup` (the worker `start` message is unchanged); `rng` and `tick` go into the started round.
+
+### As built (Mine or Die)
+
+- **Fixtures are plain JSON.** `games/mine-or-die/test/saves/d4.json` and `d4-at-limit.json` (not `.json.gz`): readable diffs in review; gzip is tested in the store, not in the fixtures.
+- **Leaving returns the craft queue.** A seated player who leaves gets the inputs of its queued crafts back into its character's inventory as far as they fit, so an unassigned character holds no half-done jobs.
+- **`rejoin` mode.** `rejoin` gets `ctx.mode`: `"recover"` (same-room recovery) or `"continue"` (a new room from a save); the game never guesses from seed, day or counters.
 
 ### Questions for the owner (safe defaults used meanwhile)
 

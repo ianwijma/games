@@ -26,10 +26,14 @@ const snap = (t: SaveTable, i: number) => t.sessions[i]?.getSnapshot();
 const host = (t: SaveTable) => t.hostGame() as NonNullable<ReturnType<SaveTable["hostGame"]>>;
 
 /** A running round whose owner has taken the Leave's capture: the worker is paused at `cap.tick`. */
-async function leaving() {
+async function leaving(slowMs = 0) {
   const captures: RealtimeCapture[] = [];
   const page: Page = { current: { onCapture: (c) => captures.push(c) } };
   const t = await makeTable(page);
+  if (slowMs > 0) {
+    t.delay(0, "up", slowMs);
+    t.delay(0, "down", slowMs);
+  }
   await t.start();
   await t.ticks(40);
   const cap = (await t.run(
@@ -59,6 +63,17 @@ describe("finalization fence: a write that outlasts the watchdog", () => {
     expect(snap(t, 1)?.closed).toMatchObject({ why: "owner-left" });
     expect(t.snapshot().rooms).toHaveLength(0);
     expect(captures).toHaveLength(0); // the capture of the closing session is the Leave's own tick
+  });
+
+  it("a slow link (1.2 s each way): a write held for 20 s, no watchdog removal, the epoch is unchanged", async () => {
+    const { t, cap, fence } = await leaving(1_200);
+    const epoch = t.epoch();
+    await t.advance(20_000);
+    expect(t.epoch()).toBe(epoch);
+    expect(t.hostIndex()).toBe(0);
+    expect(host(t).tick).toBe(cap.tick);
+    expect(snap(t, 0)?.closed).toBeNull();
+    fence.release();
   });
 
   it("the same with an owner reconnect during the write: the run does not restart", async () => {

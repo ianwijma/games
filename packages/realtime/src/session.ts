@@ -1509,10 +1509,14 @@ export function createRealtimeSession<
 
     // -- capture (2B) ------------------------------------------------------------------------
 
-    /** Builds the capture of a round copy the worker posted, with the host store as it is now. */
+    /**
+     * Builds the capture of a round copy the worker posted, with the host store as it is now (or
+     * `store`: the copy a teardown took at its trigger, the session's own is cleared by then).
+     */
     const buildCapture = (
       state: Round,
       opts: { kind: SaveKind; ended: boolean },
+      store: Map<string, Json> = kept,
     ): RealtimeCapture<State> => {
       const saved: SaveRun = {
         rng: state.rng,
@@ -1520,7 +1524,7 @@ export function createRealtimeSession<
         round: state.round,
         acts: clone(state.acts as Record<string, ActionRecord>),
       };
-      const copy = kept.size > 0 ? clone(Object.fromEntries(kept)) : undefined;
+      const copy = store.size > 0 ? clone(Object.fromEntries(store)) : undefined;
       const capture: RealtimeCapture<State> = {
         kind: opts.kind,
         tick: state.tick,
@@ -1545,12 +1549,14 @@ export function createRealtimeSession<
     /**
      * Asks a worker for a capture and resolves with it, or with null when it does not answer within
      * `CAPTURE_TIMEOUT_MS`. `detached`: the run is no longer the session's (teardown), so its `keep`
-     * messages that come before the answer are taken here, and its worker is the caller's to end.
+     * messages that come before the answer are taken here (into `store`, the teardown's copy of
+     * the host store, when given), and its worker is the caller's to end.
      */
     const requestCapture = (
       target: Run,
       opts: { pause: boolean; kind: SaveKind; ended: boolean },
       detached: boolean,
+      store?: Map<string, Json>,
     ): Promise<RealtimeCapture<State> | null> =>
       new Promise((resolve) => {
         const id = ++captureCounter;
@@ -1572,11 +1578,11 @@ export function createRealtimeSession<
           if (message.t === "keep") {
             // Before the answer, by the worker's order: the store must hold every key up to the
             // tick. A run the session no longer listens to cannot do it itself.
-            if (detached || target.stopped) kept.set(message.key, message.value);
+            if (detached || target.stopped) (store ?? kept).set(message.key, message.value);
           } else if (message.t === "captured" && message.id === id) {
             let capture: RealtimeCapture<State> | null = null;
             try {
-              capture = buildCapture(message.state as Round, opts);
+              capture = buildCapture(message.state as Round, opts, store);
             } catch (error) {
               console.error("realtime: the capture could not be built", error);
             }
@@ -1628,12 +1634,15 @@ export function createRealtimeSession<
         ctx.drainAt() !== null || info?.why === "update" || info?.reason === "outdated"
           ? "release"
           : "linkLost";
+      // The session's store goes with `closed` and `dispose`, before the worker answers: the
+      // capture keeps its own copy, which the worker's late `keep` messages still update.
+      const store = new Map(kept);
       run = null;
       fullFor.clear();
       fullInflight = false;
       commitTicks.clear();
       r.off();
-      void requestCapture(r, { pause: true, kind, ended: false }, true).then((result) => {
+      void requestCapture(r, { pause: true, kind, ended: false }, true, store).then((result) => {
         r.port.terminate();
         if (!result || sameTickAsLast(result)) return;
         noteCapture(result);
@@ -1645,20 +1654,24 @@ export function createRealtimeSession<
 
     /**
      * Keeps the keepalive in step with what holds: armed while a restore holds or a fence is held,
-     * cleared otherwise. `push`: a commit of this page just went out or was confirmed, so the next
-     * beat is due a full interval from now; any other call leaves a running timer where it is.
+     * cleared otherwise. `push`: a commit of this page was just sent (never "confirmed": the round
+     * trip must not add to the gap), so the next beat is due a full interval from now; any other
+     * call leaves a running timer where it is.
      */
+    /** Seq of the keepalive's latest own commit: older confirmations do not move the next beat. */
+    let beatSeq: number | null = null;
     function armKeep(push = false) {
       const needed = !disposed && (restoreState === "holding" || fenced());
       if (!needed || push) {
         if (keepTimer !== null) clock.clearTimer(keepTimer);
         keepTimer = null;
       }
+      if (!needed) beatSeq = null;
       if (!needed || keepTimer !== null) return;
       keepTimer = clock.setTimer(() => {
         keepTimer = null;
         if (disposed || (restoreState !== "holding" && !fenced())) return;
-        if (ctx.isHost()) ctx.recommit();
+        if (ctx.isHost()) beatSeq = ctx.recommit() ?? beatSeq;
         armKeep(true);
       }, HOLD_HEARTBEAT_MS + 100);
     }
@@ -1870,7 +1883,7 @@ export function createRealtimeSession<
     const fence = (): FinalizationFence => {
       const entry = { error: false };
       fences.add(entry);
-      // Its own keepalive: 2A's heartbeat stops for good once `ready` went out in a term.
+      // Its own keepalive: 2A's heartbeat stops for good once `ready` went out in a term. The
       armKeep();
       const end = () => {
         if (!fences.delete(entry)) return false;
@@ -2100,8 +2113,13 @@ export function createRealtimeSession<
       },
 
       committed(seq) {
-        // A confirmed commit pushes the keepalive back: it only fires when nothing else commits.
-        if (restoreState === "holding" || fenced()) armKeep(true);
+        // The keepalive is timed from each send, not from a confirmation: the relay re-arms on every
+        // commit it receives, so a slow link must not stretch the gap. Only a commit made after
+        // our last beat (2A's loading heartbeat) is confirmed here, and then it stands in for the
+        // next beat; the confirmations of older commits (the worker's) say nothing about the gap.
+        if (beatSeq !== null && seq > beatSeq && (restoreState === "holding" || fenced())) {
+          armKeep(true);
+        }
         evalApprove();
         if (stats && commitSentAt.size > 0) {
           const at = wall();
@@ -2167,7 +2185,12 @@ export function createRealtimeSession<
             }
             // Only a Start made on this page is fresh: a reload (`rejoin`) or a round with ticks
             // behind it comes from a save and keeps the flag it was saved with.
-            if (inFront()) startRun(play, false, !rejoin && play.tick === 0 && play.batch === 0);
+            if (inFront()) {
+              // A round this page started (Start, or Continue into a new room) is its own world:
+              // a later re-election never loads a stored one over it (teardown capture, step 6).
+              if (!rejoin) installed = true;
+              startRun(play, false, !rejoin && play.tick === 0 && play.batch === 0);
+            }
           }
         } else {
           stopPump();

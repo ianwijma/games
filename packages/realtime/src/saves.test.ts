@@ -321,6 +321,54 @@ describe("teardown capture", () => {
     expect(snap(t, 0)?.closed).toMatchObject({ why: "update" });
     expect(captures).toHaveLength(1);
     expect(captures[0]?.kind).toBe("release");
+    expect(captures[0]?.kept).toEqual({ "day:1": { t: 30 } });
+  });
+
+  it("final bye, the worker answers late: the capture still holds the reports kept before", async () => {
+    const { captures, page } = withCaptures();
+    const t = await makeTable(page);
+    await t.start();
+    await t.ticks(40);
+    t.freezeSimulation(0); // the answer comes after the session's `closed` handler ran
+    await t.drain(t.clock.now());
+    await t.advance(100);
+    expect(snap(t, 0)?.closed).toMatchObject({ why: "update" });
+    expect(captures).toHaveLength(0);
+    await t.wakeSimulation(0);
+    await t.advance(100);
+    expect(captures).toHaveLength(1);
+    expect(captures[0]?.kind).toBe("release");
+    expect(captures[0]?.kept).toMatchObject({ "day:1": { t: 30 } });
+  });
+
+  it("final bye, the worker answers late: a keep posted before the captured tick is in the capture", async () => {
+    const { captures, page } = withCaptures();
+    const t = await makeTable(page);
+    await t.start();
+    await t.ticks(55);
+    t.freezeSimulation(0); // the worker goes on; its messages wait
+    await t.advance(1_000); // past tick 60: day:2 is posted while the page is deaf
+    await t.drain(t.clock.now());
+    await t.advance(100);
+    await t.wakeSimulation(0);
+    await t.advance(100);
+    expect(captures).toHaveLength(1);
+    const cap = captures[0] as RealtimeCapture<SaveState>;
+    expect(cap.tick).toBeGreaterThanOrEqual(60);
+    expect(cap.kept).toMatchObject({ "day:1": { t: 30 }, "day:2": { t: 60 } });
+  });
+
+  it("dispose while the worker is slow: the capture holds the reports kept before", async () => {
+    const { captures, page } = withCaptures();
+    const t = await makeTable(page);
+    await t.start();
+    await t.ticks(70);
+    t.freezeSimulation(0);
+    t.sessions[0]?.destroy();
+    await t.wakeSimulation(0);
+    await t.advance(100);
+    expect(captures).toHaveLength(1);
+    expect(captures[0]?.kept).toEqual({ "day:1": { t: 30 }, "day:2": { t: 60 } });
   });
 
   it("a drain time is known and the link is lost: release", async () => {
