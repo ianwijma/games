@@ -142,7 +142,7 @@ describe("recovery copies", () => {
     expect(session.calls).toEqual([]);
   });
 
-  test("a copy about every 3 s: a capture that does not pause, written on top of the full save", async () => {
+  test("a copy about every 2.5 s: a capture that does not pause, written on top of the full save", async () => {
     const { controller, session, copies, store, live, fire, writer } = await setup();
     expect(live(false)[0]?.ms).toBe(RECOVERY_EVERY_MS);
     await controller.saveDayEnd();
@@ -215,7 +215,7 @@ describe("recovery copies", () => {
     expect(copies).toHaveBeenCalledTimes(2);
   });
 
-  test("a busy worker, a slow page or a slow write does not stretch the interval: copies keep starting every 3 s", async () => {
+  test("a busy worker, a slow page or a slow write does not stretch the interval: copies keep starting every 2.5 s", async () => {
     const { controller, session, copies, live, fire } = await setup();
     await controller.saveDayEnd();
     session.blockMs = 3; // what the capture itself costs the worker: nothing
@@ -259,7 +259,7 @@ describe("recovery copies", () => {
     expect(timers.length).toBeGreaterThan(0);
   });
 
-  test("a world whose capture blocks the worker long gets copies further apart, 3 s to 60 s", async () => {
+  test("a world whose capture blocks the worker long gets copies further apart, 2.5 s to 60 s", async () => {
     const { controller, session, live, fire } = await setup();
     await controller.saveDayEnd();
     /** Copies that block this long until the interval follows (the median of the recent ones). */
@@ -268,7 +268,7 @@ describe("recovery copies", () => {
       for (let i = 0; i < 3; i++) await fire();
       return live(false)[0]?.ms;
     };
-    // A copy that costs less than 3 s / 50 stays at 3 s.
+    // A copy that blocks for less than 2.5 s / 50 stays at 2.5 s.
     expect(await settleAt(20)).toBe(RECOVERY_EVERY_MS);
     // A huge world on a development machine: 190 ms = 2% of 9.5 s.
     expect(await settleAt(190)).toBe(9500);
@@ -375,7 +375,7 @@ describe("a new world's first full save", () => {
     const made = await setup();
     made.controller.roomCreated(null);
     await made.controller.runStarted({ usedSave: false, round: 1 });
-    /** The timers of the first-save loop (not the copy's 3 s, not the autosave's 5 minutes). */
+    /** The timers of the first-save loop (not the copy's 2.5 s, not the autosave's 5 minutes). */
     const retries = () =>
       made.timers.filter((t) => t.live && t.ms !== RECOVERY_EVERY_MS && t.ms !== AUTOSAVE_EVERY_MS);
     const fireRetry = async () => {

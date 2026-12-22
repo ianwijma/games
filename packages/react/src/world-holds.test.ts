@@ -21,6 +21,7 @@ import {
   createWorldController,
   type FinalizeOptions,
   type FinalizePhase,
+  RECOVERY_EVERY_MS,
   type WorldSession,
 } from "./world-controller";
 
@@ -357,7 +358,7 @@ describe("another tab took the world (fenced): this tab stops it, says so, offer
     await settle(s);
   };
   const finders: [string, boolean, (s: Setup) => Promise<void>][] = [
-    ["a recovery copy", false, (s) => fireTimer(s, 3000)],
+    ["a recovery copy", false, (s) => fireTimer(s, RECOVERY_EVERY_MS)],
     ["the first save", true, (s) => fireTimer(s, 500)],
     [
       "autosave",
@@ -367,7 +368,7 @@ describe("another tab took the world (fenced): this tab stops it, says so, offer
         // The autosave writes only when a copy saw play since the last full save.
         const copies = vi.spyOn(s.controller.writer, "saveRecovery");
         copies.mockResolvedValueOnce({ status: "written", revision: 1 });
-        await fireTimer(s, 3000);
+        await fireTimer(s, RECOVERY_EVERY_MS);
         await fireTimer(s, AUTOSAVE_EVERY_MS);
       },
     ],
@@ -407,7 +408,7 @@ describe("another tab took the world (fenced): this tab stops it, says so, offer
     const stored = s.session.tick; // the day end's row
     s.session.tick += 500; // minutes of play since then, kept only in copies
     await s.store.claim("toy", W);
-    await fireTimer(s, 3000); // a copy finds the takeover; the world stops at a capture
+    await fireTimer(s, RECOVERY_EVERY_MS); // a copy finds the takeover; the world stops at a capture
     await vi.waitFor(() => expect(s.session.paused).toBe(true));
     const stoppedAt = s.session.tick;
     expect(stoppedAt).toBeGreaterThan(stored + 500);

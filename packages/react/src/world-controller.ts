@@ -155,8 +155,12 @@ export interface RecoveryOptions {
   autosaveMs?: number;
 }
 
-/** A recovery copy about this often (decision 281). A reload loses at most this much play, and a bit more for a huge world. */
-export const RECOVERY_EVERY_MS = 3_000;
+/**
+ * A recovery copy starts about this often (decision 281). A reload loses at most this much play plus
+ * the time a copy needs to reach the device (0.2 s on a desktop, up to 1.5 s on a phone-like page
+ * slowed 5 to 6 times): about 4 s there. More for a huge world, see `RECOVERY_COST_FACTOR`.
+ */
+export const RECOVERY_EVERY_MS = 2_500;
 /**
  * From the start of one copy to the start of the next: at least this many times as long as a
  * capture blocks the worker (`RealtimeCapture.blockMs`), so copies take at most about 2% of the

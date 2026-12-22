@@ -147,6 +147,8 @@ let loseFull = 0;
 let recoveries: SaveEnvelope[] = [];
 /** Every recovery copy fails on the device while true. */
 let failCopies = false;
+/** Every recovery copy takes this long (real ms) to reach the device: a slow disk. */
+let copyDelayMs = 0;
 /** The pages of this test keep recovery copies and autosave (2C, decision 281); null: they do not. */
 let recoveryOn: RecoveryOptions | null = null;
 let held: SaveEnvelope | null = null;
@@ -188,6 +190,7 @@ function loggedStore(inner: SaveStore): SaveStore {
     currentRevision: () => writer.currentRevision(),
     async saveRecovery(envelope) {
       if (failCopies) return { status: "failed", revision: envelope.revision, error: "crash" };
+      if (copyDelayMs > 0) await new Promise((r) => setTimeout(r, copyDelayMs));
       const result = await writer.saveRecovery(envelope);
       if (result.status === "written") recoveries.push(envelope);
       return result;
@@ -363,6 +366,7 @@ beforeEach(() => {
   loseFull = 0;
   recoveries = [];
   failCopies = false;
+  copyDelayMs = 0;
   recoveryOn = null;
   held = null;
   marks = memoryMarks();
@@ -692,6 +696,28 @@ describe("a plain reload loses a few seconds at most (2C, decision 281)", () => 
     const tick = host().tick;
     await t.ticks(20);
     expect(host().tick).toBeGreaterThan(tick);
+  });
+
+  test("a worker that is busy all the time and a slow disk: the copies keep coming, a reload loses little", async () => {
+    recoveryOn = { everyMs: 100, autosaveMs: 100_000_000 };
+    await newWorld();
+    await idle(20);
+    // Every copy: the worker answers only after 60 ms (busy with something else), the write takes
+    // another 60 ms. The old interval (50 times the elapsed time) would be 6 s after three copies.
+    copyDelayMs = 60;
+    const before = recoveries.length;
+    const until = Date.now() + 4000;
+    while (Date.now() < until) {
+      t.freezeSimulation(0);
+      await new Promise((r) => setTimeout(r, 60));
+      await t.wakeSimulation(0);
+      await t.ticks(3);
+    }
+    // One about every 120 to 200 ms (100 ms is shorter than a copy takes, so it rests in between).
+    expect(recoveries.length - before, "copies in 4 s").toBeGreaterThan(8);
+    const played = host().game.ticks;
+    await reloadThatDies();
+    expect(played - host().game.ticks).toBeLessThanOrEqual(30);
   });
 
   test("without copies the same reload goes back to the last full save (the blocker, as it was)", async () => {
