@@ -382,6 +382,19 @@ export const MAP_SETTINGS: Setting[] = [
     unit: "%",
     hint: "At 0% every zone has one design",
   }),
+  num("Buildings", "shop-terraces", "Tables and goods outside shops", 100, [0, 180], [0, 180], 5, {
+    unit: "%",
+    hint: "At 100% a bit more than half of the shops have something outside",
+  }),
+  num("Buildings", "car-park-shops", "Shops with a car park", 5, [0, 30], [0, 100], 1, {
+    unit: "%",
+    hint: "Strip malls, supermarkets and diners. In the suburbs mostly on corners",
+  }),
+  num("Buildings", "roof-terraces", "Roofs with a terrace", 45, [0, 100], [0, 100], 1, {
+    unit: "%",
+    hint: "Bars, pools and gardens, where the roof has room for one",
+  }),
+  num("Buildings", "roof-things", "Machines on roofs", 100, [0, 200], [0, 500], 5, { unit: "%" }),
   num("Buildings", "yard-things", "Lots with something on them", 92, [0, 100], [0, 100], 1, {
     unit: "%",
     hint: "Fences, drives, pools, car parks, building sites",

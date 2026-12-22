@@ -49,6 +49,8 @@ export interface Label {
 export interface Coast {
   index: number;
   name: string;
+  /** An islet is one zone all over: that zone's number. -1 for a normal island. */
+  theme: number;
   x: number;
   y: number;
   /** Points of the water line, as x, y pairs. */
@@ -67,6 +69,8 @@ export interface Coast {
   drop: Float32Array;
   /** The straight sides of the harbour, as pairs of points: from and to. */
   quays: [number, number][];
+  /** Points where a wall runs into the sea to hold the sand of a beach. */
+  groynes: number[];
 }
 
 /** Ground that lies on top of a lot or a block: alleys, paths and what is in a park. */

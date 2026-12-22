@@ -86,6 +86,16 @@ function mainRoads(settings: Settings, plan: Plan, rng: Rng, edge: (a: number) =
   const kind = chosen === "mixed" ? PLANS[(plan.index + rng.int(5)) % 5] : chosen;
   const shore: Ring = { road: ROAD.avenue, at: edge };
   const whole = () => sectors(plan, [{ inner: null, outer: shore, rays: [] }]);
+  if (plan.theme >= 0) {
+    // An islet: the bridge roads run to the middle, with a few more so it has a corner to go round.
+    const arms: Ray[] = plan.anchors.map((a) => ({ ...a }));
+    const start = arms[0]?.angle ?? rng.range(0, TAU);
+    for (let k = 1; k < 4 && arms.length < 3; k++) {
+      const angle = round(start + (k * TAU) / 4);
+      if (arms.every((a) => turn(a.angle, angle) > 0.6)) arms.push({ angle, road: ROAD.avenue });
+    }
+    return sectors(plan, [{ inner: null, outer: shore, rays: arms.sort(byAngle) }]);
+  }
   if (kind === "none") return whole();
   if (kind === "main-street") return mainStreet(plan, oriented(whole()[0] as Poly), rng);
 

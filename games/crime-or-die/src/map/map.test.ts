@@ -1,4 +1,5 @@
 import { describe, expect, test, vi } from "vitest";
+import { indexPatches, thingPatch } from "../draw/meshes";
 import { DESIGNS, LANDMARK } from "./designs";
 import { makeCity } from "./generate";
 import { fromQuery, toQuery } from "./link";
@@ -23,6 +24,7 @@ import {
   type Island,
   PARK,
   PATH,
+  SHORE,
   SPORT,
   SPOT,
 } from "./types";
@@ -44,6 +46,9 @@ const small = withSettings({
   "island-size-max": 1.5,
   "island-size-min": 1,
 });
+
+/** The islands with a whole city on them, so not the islets. */
+const bigOnes = (city: City): Island[] => city.islands.filter((i) => i.theme < 0);
 
 /** How many buildings stick out of the lot they stand on. */
 function strays(city: City): number {
@@ -168,12 +173,12 @@ describe("the city", () => {
   test("the code of the default city does not change by accident", () => {
     // Also checked in Chromium, Firefox and WebKit. When this changes on purpose, raise
     // GENERATOR_VERSION in link.ts, so the page can warn about old links.
-    expect(makeCity(defaults()).code).toMatchInlineSnapshot(`"ZEYRMY"`);
+    expect(makeCity(defaults()).code).toMatchInlineSnapshot(`"T3SG5C"`);
   });
 
   test("every zone is there, close to its share", () => {
     const city = makeCity(defaults());
-    for (const island of city.islands) {
+    for (const island of bigOnes(city)) {
       const land = new Array(ZONES.length).fill(0);
       let total = 0;
       for (let b = 0; b < island.blocks.kind.length; b++) {
@@ -193,7 +198,7 @@ describe("the city", () => {
   test("no land gets lost: the city is blocks and roads, with no big empty patches", () => {
     for (const roughness of [0, 4, 20]) {
       const city = makeCity({ ...defaults(), "coast-roughness": roughness });
-      for (const island of city.islands) {
+      for (const island of bigOnes(city)) {
         let slab = 0;
         for (let i = 0, j = island.city.length - 2; i < island.city.length; j = i, i += 2) {
           const [ax, ay] = [island.city[j] as number, island.city[j + 1] as number];
@@ -401,6 +406,107 @@ describe("the city", () => {
   });
 });
 
+describe("the coast", () => {
+  test("the road stays on land, and sand and rock fit between road and water", () => {
+    for (const preset of PRESETS) {
+      const city = makeCity(withSettings(preset.settings));
+      for (const i of city.islands) {
+        const n = i.shoreKind.length;
+        for (let k = 0; k < n; k++) {
+          const at = (a: Float32Array, o: number) => a[k * 2 + o] as number;
+          const wide = Math.hypot(at(i.shore, 0) - at(i.city, 0), at(i.shore, 1) - at(i.city, 1));
+          expect(wide, preset.name).toBeGreaterThan(0.4);
+          const both = (i.sand[k] as number) + (i.rock[k] as number);
+          expect(both, preset.name).toBeLessThan(wide + 1);
+        }
+      }
+    }
+  });
+
+  test("the strip along the water differs in width, and every kind of shore is there", () => {
+    const [island] = makeCity(withSettings({ "island-count": 1 })).islands as [Island];
+    const wide = Array.from(island.shoreKind, (_, k) =>
+      Math.hypot(
+        (island.shore[k * 2] as number) - (island.city[k * 2] as number),
+        (island.shore[k * 2 + 1] as number) - (island.city[k * 2 + 1] as number),
+      ),
+    ).sort((a, b) => a - b);
+    const part = (t: number) => wide[Math.floor(t * (wide.length - 1))] as number;
+    expect(part(0.95)).toBeGreaterThan(part(0.05) * 5);
+    const city = makeCity(withSettings({ "island-count": 4 }));
+    const kinds = new Set(city.islands.flatMap((i) => [...i.shoreKind]));
+    for (const kind of Object.values(SHORE)) expect(kinds).toContain(kind);
+  });
+
+  test("a share of 0 leaves out the harbour and the beach", () => {
+    const city = makeCity(withSettings({ "harbour-coast": 0, "beach-coast": 0, "islet-count": 0 }));
+    const kinds = new Set(city.islands.flatMap((i) => [...i.shoreKind]));
+    expect(kinds).not.toContain(SHORE.quay);
+    expect(kinds).not.toContain(SHORE.sand);
+  });
+
+  test("the harbour and the beach lie on the side you choose", () => {
+    const city = makeCity(
+      withSettings({ "harbour-side": "south", "beach-side": "east", "islet-count": 0 }),
+    );
+    for (const i of city.islands) {
+      const middle = (kind: number, axis: number) => {
+        const own = [...i.shoreKind.keys()].filter((k) => i.shoreKind[k] === kind);
+        const sum = own.reduce((s, k) => s + (i.shore[k * 2 + axis] as number), 0);
+        return sum / own.length - (axis === 0 ? i.x : i.y);
+      };
+      expect(middle(SHORE.quay, 1)).toBeGreaterThan(200);
+      expect(middle(SHORE.sand, 0)).toBeGreaterThan(200);
+    }
+  });
+
+  test("a quay is straight", () => {
+    const city = makeCity(defaults());
+    for (const i of city.islands) {
+      const n = i.shoreKind.length;
+      for (const [a, b] of i.quays) {
+        const at = (k: number) => [i.shore[(k % n) * 2], i.shore[(k % n) * 2 + 1]] as number[];
+        const [ax, ay] = at(a) as [number, number];
+        const [bx, by] = at(b) as [number, number];
+        const long = Math.hypot(bx - ax, by - ay);
+        for (let k = a; k % n !== b; k++) {
+          const [x, y] = at(k) as [number, number];
+          const off = ((x - ax) * (by - ay) - (y - ay) * (bx - ax)) / long;
+          expect(Math.abs(off)).toBeLessThan(0.1);
+        }
+      }
+    }
+  });
+
+  test("islands in a row lie in a row", () => {
+    const row = { "island-layout": "row", "island-row-direction": 90, "islet-count": 0 };
+    const city = makeCity(withSettings({ ...row, "island-count": 3 }));
+    const xs = city.islands.map((i) => i.x);
+    const ys = city.islands.map((i) => i.y);
+    const spread = (v: number[]) => Math.max(...v) - Math.min(...v);
+    expect(spread(ys)).toBeGreaterThan(spread(xs) * 3);
+    // The main island is the one in the middle.
+    expect([...ys].sort((a, b) => a - b)[1]).toBe(ys[0]);
+  });
+});
+
+describe("cars and people", () => {
+  test("they are only places: without examples the drawer shows none", () => {
+    const city = makeCity(small);
+    const totals = measure(city.islands);
+    const index = indexPatches(city);
+    let shown = 0;
+    let bare = 0;
+    for (const key of index.keys()) {
+      bare += thingPatch(city, totals, index, key, []).sprites.length;
+      shown += thingPatch(city, totals, index, key, ["cars", "people"]).sprites.length;
+    }
+    expect(shown).toBeGreaterThan(bare);
+    // The map code covers everything the game stands on. Another number of people changes none of it.
+    expect(makeCity({ ...small, people: 5, "parked-cars": 5 }).code).toBe(city.code);
+  });
+});
+
 describe("variety", () => {
   test("no design fills a zone, and never three the same in a row", () => {
     const city = makeCity(defaults());
@@ -428,7 +534,7 @@ describe("variety", () => {
     DESIGNS.forEach((d, k) => {
       expect(used.has(k), d.name).toBe(true);
     });
-    for (const { buildingKind } of city.islands) {
+    for (const { buildingKind } of bigOnes(city)) {
       expect(buildingKind.filter((k) => k === LANDMARK).length).toBe(1);
     }
   });
@@ -464,8 +570,17 @@ describe("variety", () => {
       expect(count(busy, spot)).toBeGreaterThan(0);
     }
     const bare = makeCity({ ...small, "beach-life": 0, "harbour-life": 0, piers: 0, marinas: 0 });
-    for (const spot of [SPOT.towel, SPOT.ship, SPOT.wheel, SPOT.boat]) {
-      expect(count(bare, spot)).toBe(0);
+    for (const spot of [SPOT.towel, SPOT.ship, SPOT.boat]) expect(count(bare, spot)).toBe(0);
+  });
+
+  test("a funfair pier has a roller coaster and a wheel, and you can leave it out", () => {
+    const count = (n: number, spot: number) =>
+      makeCity(withSettings({ "funfair-piers": n }))
+        .islands.map((i) => i.spotKind.filter((k) => k === spot).length)
+        .reduce((a, b) => a + b, 0);
+    for (const spot of [SPOT.coaster, SPOT.wheel, SPOT.arcade]) {
+      expect(count(1, spot)).toBeGreaterThan(0);
+      expect(count(0, spot)).toBe(0);
     }
   });
 });
@@ -484,6 +599,7 @@ describe("street things", () => {
     expect(of("fire-hydrants")).toBe(20_000);
     // A few find no room between the paths, however often they try.
     expect(of("park-trees")).toBeGreaterThan(4_600);
-    expect(of("parked-cars")).toBeGreaterThan(20_000);
+    // One car in each parking place, so a small map runs out of places.
+    expect(of("parked-cars")).toBeGreaterThan(4_000);
   });
 });

@@ -249,7 +249,8 @@ function link(a: Plan, b: Plan, count: number, out: Crossing[]) {
     const step = Math.floor((k + 1) / 2) * (k % 2 === 1 ? 1 : -1);
     const da = clamp(step * 0.3, -1.2, 1.2);
     const db = clamp((da * a.mean) / b.mean, -1.2, 1.2);
-    const road = k === 0 ? ROAD.highway : ROAD.boulevard;
+    const quiet = a.theme >= 0 || b.theme >= 0;
+    const road = k === 0 && !quiet ? ROAD.highway : ROAD.boulevard;
     out.push({
       a,
       b,
@@ -369,8 +370,20 @@ export function layIslands(settings: Settings, seed: number, warp: Warp, widths:
         shore[i * 2 + 1] = sy + ey * t;
       }
     }
-    const { index, name, x, y } = plan;
-    return { index, name, x, y, shore, shoreKind, city, sand, rock, drop, quays };
+    // Bending the map makes the strip along the water narrower in places. The sand gives way there.
+    for (let i = 0; i < points; i++) {
+      const dx = (shore[i * 2] as number) - (city[i * 2] as number);
+      const dy = (shore[i * 2 + 1] as number) - (city[i * 2 + 1] as number);
+      const room = Math.max(0, Math.sqrt(dx * dx + dy * dy) - 7.5);
+      const both = (sand[i] as number) + (rock[i] as number);
+      if (both <= room) continue;
+      sand[i] = ((sand[i] as number) * room) / both;
+      rock[i] = ((rock[i] as number) * room) / both;
+    }
+    const { index, name, theme, x, y } = plan;
+    const groynes = coast.groynes.map((ray) => Math.round(ray / step) % points);
+    const edge = { shore, shoreKind, city, sand, rock, drop, quays, groynes };
+    return { index, name, theme, x, y, ...edge };
   });
 
   const half = numberOf(settings, "bridge-width") / 2;

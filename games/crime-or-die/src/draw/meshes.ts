@@ -70,11 +70,12 @@ export function buildingPatches(b: Built): Map<string, Packer> {
         (part.shop ? 1 + at(BUILDING.corner) : 0) + (part.turned ? 8 : 0) + 16 * zone,
       );
     }
-    if (parts[0]?.shop) {
+    for (const part of parts) {
+      if (!part.shop) continue;
       // The awning over the shop windows, hanging out over the pavement.
-      const v = ((parts[0].y0 as number) - 0.5) * depth - AWNING / 2;
-      const from = (parts[0].x0 - 0.5) * width;
-      const to = (parts[0].x1 - 0.5) * width;
+      const v = (part.y0 - 0.5) * depth - AWNING / 2;
+      const from = (part.x0 - 0.5) * width;
+      const to = (part.x1 - 0.5) * width;
       const u = (from + to) / 2;
       out.f(x + u * ux - v * uy, y + u * uy + v * ux, ux, uy, to - from - 1, AWNING);
       out.f(3.2, 3.6, 0, at(BUILDING.dice), kind + 64 * CLOTH, 16 * zone);
@@ -342,7 +343,8 @@ export function thingPatch(
     }
     for (const s of e.shops) {
       const at = (k: number) => island.buildings[s * BUILDING_STRIDE + k] as number;
-      const out = at(BUILDING.depth) / 2 + 2;
+      const front = DESIGNS[island.buildingKind[s] as number]?.parts[0]?.y0 ?? 0;
+      const out = at(BUILDING.depth) * (0.5 - front) + 2;
       const width = at(BUILDING.width);
       const pink = (at(BUILDING.dice) * 97) % 1 > 0.7;
       glows.f(

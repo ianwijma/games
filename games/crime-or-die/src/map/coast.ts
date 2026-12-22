@@ -36,6 +36,8 @@ export interface Shoreline {
   stretches: Stretch[];
   /** The straight sides of the harbour, from ray to ray. */
   quays: [number, number][];
+  /** Rays where a wall runs into the sea to hold the sand. */
+  groynes: number[];
 }
 
 /** Which way things lie on this island, as angles. */
@@ -113,12 +115,14 @@ function stretchesOf(
   const add = (kind: number, from: number, to: number) => {
     if (to > from) out.push({ kind, from, to, long: (to - from) * perRay });
   };
-  /** Cuts a part of the coast into pieces of a natural length. */
-  const pieces = (from: number, to: number, least: number, most: number) => {
+  /** Cuts a part of the coast into pieces: many short ones and now and then a long one. */
+  const pieces = (from: number, to: number, least: number, most: number, pull = 1) => {
     const ends = [from];
     let at = from;
     for (;;) {
-      const next = Math.max(8, Math.round(rng.range(least, most) / perRay));
+      let t = rng.next();
+      for (let k = 1; k < pull; k++) t *= rng.next();
+      const next = Math.max(8, Math.round((least + (most - least) * t) / perRay));
       if (at + next * 1.5 > to) break;
       at += next;
       ends.push(at);
@@ -156,7 +160,7 @@ function stretchesOf(
   };
   rest(h0 + harbour, b0);
   if (beach > 0) {
-    const ends = pieces(b0, b0 + beach, 420, 1500);
+    const ends = pieces(b0, b0 + beach, 240, 2100, 2);
     for (let k = 0; k + 1 < ends.length; k++) {
       add(SHORE.sand, ends[k] as number, ends[k + 1] as number);
     }
@@ -194,6 +198,7 @@ export function layShoreline(
   const rock = new Float32Array(RAYS);
   const drop = new Float32Array(RAYS);
   const stretches = stretchesOf(settings, rng, sides, mean, theme);
+  const groynes: number[] = [];
   const bump = (channel: number, ray: number, metres: number) =>
     ringNoise(
       seed,
@@ -222,38 +227,53 @@ export function layShoreline(
         break;
       }
       case SHORE.sand: {
-        // A bay: the water comes in most a bit past the middle, and the sand is widest there.
-        const sag = clamp(s.long * rng.range(0.05, 0.13), 8, 90) * wild;
-        const lean = rng.range(0.62, 1.6);
-        const wide = beachWide * rng.range(0.7, 1.3);
-        each((i, x) => {
-          const t = Math.sqrt(x) * (lean < 1 ? 1 : 0) + x * (lean < 1 ? 0 : 1);
+        // A bay between two rocky points, hollowed out most in its sheltered half. A long beach is a
+        // wide beach: about 1.85 times the root of its length, measured on real ones.
+        const sag = clamp(s.long * rng.range(0.1, 0.25), 10, 230) * wild;
+        const sheltered = rng.next() < 0.5;
+        const luck = rng.range(0.7, 1.45);
+        const wide = 1.85 * Math.sqrt(s.long) * luck * (beachWide / 55);
+        const points = rng.range(16, 46);
+        const back = rng.range(8, 46);
+        // Walls of rock or wood that hold the sand. It piles up on one side of each of them.
+        const walls = s.long > 520 && rng.next() < 0.3 ? rng.range(110, 180) : 0;
+        if (walls > 0) {
+          for (let m = walls; m < s.long - 90; m += walls) {
+            groynes.push(wrap(s.from + Math.round(m / perRay)));
+          }
+        }
+        each((i, x, m) => {
+          const u = sheltered ? x : 1 - x;
+          const t = Math.sqrt(u) * 0.6 + u * 0.4;
           const bay = 4 * t * (1 - t);
-          const ends = clamp(Math.min(x, 1 - x) * s.long, 0, 160) / 160;
+          const ends = clamp(Math.min(x, 1 - x) * s.long, 0, 130) / 130;
           const taper = ends * ends * (3 - 2 * ends);
-          shift[i] = -sag * bay + (1 - taper) * 14 * wild;
-          sand[i] = Math.max(0, wide * (0.12 + 0.88 * taper) * (0.82 + 0.3 * bump(41, i, 170)));
-          if (ends < 0.12) sand[i] = 0;
-          rock[i] = (1 - taper) * 13;
-          wanted[i] = wide + 16 + (1 - bay) * 18 * wild + (bump(42, i, 700) + 1) * 14 * wild;
+          const tooth = walls > 0 ? (((m / walls) % 1) - 0.5) * 17 * taper : 0;
+          shift[i] = (-sag * bay * taper + (1 - taper) * points) * wild + tooth;
+          const full = wide * (0.72 + 0.34 * bay) * (0.9 + 0.22 * bump(41, i, 210)) + tooth;
+          sand[i] = Math.max(0, full * taper);
+          rock[i] = (1 - taper) * (12 + bump(46, i, 45) * 5);
+          wanted[i] = wide + 14 + back * (0.6 + 0.5 * bump(42, i, 640)) * wild;
           least[i] = 14;
-          drop[i] = (1 - taper) * 2.5;
+          drop[i] = (1 - taper) * 3;
         });
         break;
       }
       case SHORE.park: {
         // Coves with a small beach, rocky points in between.
         const coves: { at: number; half: number; deep: number; wide: number }[] = [];
-        for (let at = rng.range(60, 190); at < s.long - 60; ) {
-          const half = rng.range(32, 88);
+        for (let at = rng.range(60, 330); at < s.long - 60; ) {
+          const half = rng.range(28, 92);
           at += half;
           if (at > s.long - 50) break;
-          coves.push({ at, half, deep: rng.range(12, 34), wide: rng.range(9, 24) });
-          at += half + rng.range(50, 260);
+          // About a third as deep as it is wide, with 13 to 29 m of sand.
+          const deep = half * rng.range(0.45, 0.78);
+          coves.push({ at, half, deep, wide: 1.85 * Math.sqrt(half * 2) * rng.range(0.7, 1.2) });
+          at += half + rng.range(170, 640);
         }
         each((i, _, m) => {
-          const rough = bump(43, i, 60) * 5 + bump(44, i, 24) * 2.2;
-          shift[i] = (6 + rough + bump(45, i, 320) * 16) * wild;
+          const rough = bump(43, i, 64) * 8 + bump(44, i, 26) * 4;
+          shift[i] = (6 + rough + bump(45, i, 320) * 30) * wild;
           rock[i] = 6 + (bump(46, i, 45) + 1) * 4;
           drop[i] = 2 + (bump(47, i, 260) + 1) * 2.5;
           wanted[i] = parkWide * (0.8 + 0.42 * bump(48, i, 620));
@@ -273,15 +293,16 @@ export function layShoreline(
       case SHORE.cliff: {
         each((i, x) => {
           const ends = clamp(Math.min(x, 1 - x) * s.long, 0, 130) / 130;
-          const high = cliffHigh * (0.35 + 0.65 * ends) * (0.85 + 0.3 * bump(51, i, 240));
-          const jag = bump(52, i, 85) * 13 + bump(53, i, 32) * 5.5;
-          shift[i] = (10 + jag + bump(54, i, 380) * 20) * wild;
+          const high = cliffHigh * (0.35 + 0.65 * ends) * (0.8 + 0.45 * bump(51, i, 210));
+          // Points of hard rock and gullies where the soft rock fell into the sea.
+          const jag = bump(52, i, 130) * 33 + bump(53, i, 58) * 17 + bump(58, i, 30) * 7;
+          shift[i] = (12 + jag + bump(54, i, 420) * 40) * wild;
           drop[i] = Math.max(3, high);
-          rock[i] = 7 + high * 0.55 + (bump(55, i, 38) + 1) * 3;
-          // Here and there a strip of sand at the foot.
-          const cove = bump(56, i, 420);
-          sand[i] = cove > 0.35 ? Math.min(14, (cove - 0.35) * 60) : 0;
-          wanted[i] = parkWide * (0.62 + 0.3 * bump(57, i, 520)) + (rock[i] as number);
+          rock[i] = 6 + high * (0.5 + 0.34 * bump(55, i, 74)) + (bump(59, i, 34) + 1) * 3.4;
+          // Here and there a strip of sand at the foot, in a gully.
+          const cove = bump(56, i, 420) - 0.32 - bump(52, i, 130) * 0.2;
+          sand[i] = cove > 0 ? Math.min(15, cove * 50) * ends : 0;
+          wanted[i] = parkWide * (0.72 + 0.4 * bump(57, i, 520)) + (rock[i] as number);
           least[i] = (rock[i] as number) + 18;
         });
         break;
@@ -320,8 +341,17 @@ export function layShoreline(
     }
   }
 
-  // Bays and points run into each other; only a sea wall and a quay keep their hard corners.
-  const soft = blur(shift, rays(9), 2);
+  // Bays and points run into each other; only a sea wall and a quay keep their hard corners. Sand
+  // gets narrower until it is gone, instead of stopping.
+  const built = (i: number) => kind[i] === SHORE.quay || kind[i] === SHORE.wall;
+  for (const all of [sand, rock, drop]) {
+    const calm = blur(Float64Array.from(all), rays(9), 2);
+    for (let i = 0; i < RAYS; i++) {
+      if (!built(i)) all[i] = calm[i] as number;
+      else if (all !== drop) all[i] = 0;
+    }
+  }
+  const soft = blur(shift, rays(6), 2);
   for (let i = 0; i < RAYS; i++) water[i] = (water[i] as number) + (soft[i] as number);
   const quays: [number, number][] = [];
   for (const s of stretches) {
@@ -358,6 +388,7 @@ export function layShoreline(
   const road = blur(low, Math.max(1, Math.floor(reach / 2)), 2);
 
   for (let i = 0; i < RAYS; i++) {
+    road[i] = Math.min(road[i] as number, (water[i] as number) - 10.5);
     // Sand and rock never reach the road.
     const room = Math.max(0, (water[i] as number) - (road[i] as number) - 17);
     const both = (sand[i] as number) + (rock[i] as number);
@@ -365,7 +396,7 @@ export function layShoreline(
     sand[i] = ((sand[i] as number) * room) / both;
     rock[i] = ((rock[i] as number) * room) / both;
   }
-  return { water, road, kind, sand, rock, drop, stretches, quays };
+  return { water, road, kind, sand, rock, drop, stretches, quays, groynes };
 }
 
 /**
@@ -382,7 +413,9 @@ function straighten(
 ): number[] {
   const count = s.to - s.from;
   if (count < 8) return [];
-  const sides = Math.max(1, Math.round((count * perRay) / rng.range(least, most)));
+  // On a small island one long side would cut the whole island in two.
+  const fewest = Math.ceil(count / (RAYS / 9));
+  const sides = Math.max(1, fewest, Math.round((count * perRay) / rng.range(least, most)));
   const corner = (k: number) => {
     const wobble = k > 0 && k < sides ? rng.range(-0.18, 0.18) : 0;
     return Math.round((s.from + (count * (k + wobble)) / sides) / 4) * 4;

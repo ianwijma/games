@@ -134,7 +134,10 @@ void main() {
     n *= 1.6;
   } else if (s == ${S.reeds}) {
     n = n * 2.2 + (hash(ivec2(floor(vPos / vec2(0.5, 1.5))), 16) - 0.5) * 0.4 * seen(0.5);
-    if (hash(ivec2(floor(vPos / vec2(9.0, 5.0))), 17) > 0.83) c = mix(c, base[${S.shallow}], 0.8);
+    // Tufts in rings, and pools that hang together because two sizes of pool overlap.
+    float pool = hash(ivec2(floor(vPos / vec2(13.0, 8.0))), 17) * 0.5 + hash(ivec2(floor(vPos / vec2(3.0, 1.5))), 18) * 0.5;
+    if (pool > 0.76) c = mix(c, base[${S.shallow}], 0.75);
+    else if (pool < 0.22) c = mix(c, vec3(0.20, 0.29, 0.17), 0.7);
   }
   c *= 1.0 + n;
   if (vInfo.y < 200) c = mix(c, zone(vInfo.y), uZones);

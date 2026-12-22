@@ -42,8 +42,20 @@ export interface Design {
   most?: number;
   /** Compared with the height the zone gives it. */
   tall?: number;
+  /** The flat piece of roof where a terrace fits: on top of part number `part`. */
+  deck?: Pick<Part, "x0" | "x1" | "y0" | "y1"> & { part: number };
+  /** The front of the footprint is a car park for the shops behind it. 0 to 1 of the depth. */
+  park?: number;
   parts: Part[];
 }
+
+const deck = (x0: number, x1: number, y0: number, y1: number, part = 0): Design["deck"] => ({
+  x0,
+  x1,
+  y0,
+  y1,
+  part,
+});
 
 const box = (x0: number, x1: number, y0: number, y1: number, more: Partial<Part> = {}): Part => ({
   x0,
@@ -63,6 +75,7 @@ export const DESIGNS: Design[] = [
   {
     name: "tower",
     zones: { downtown: 26 },
+    deck: deck(0.02, 0.98, 0, 0.12),
     parts: [
       box(0, 1, 0, 1, { cap: 14, shop: true }),
       box(0.13, 0.87, 0.12, 0.88, { from: 20 }),
@@ -72,6 +85,7 @@ export const DESIGNS: Design[] = [
   {
     name: "slab-tower",
     zones: { downtown: 18, "leisure-coast": 6 },
+    deck: deck(0.02, 0.98, 0, 0.29),
     room: [30, 24],
     parts: [
       box(0, 1, 0, 1, { cap: 9, shop: true }),
@@ -83,6 +97,7 @@ export const DESIGNS: Design[] = [
   {
     name: "twin-towers",
     zones: { downtown: 13 },
+    deck: deck(0.02, 0.98, 0, 0.14),
     room: [42, 26],
     parts: [
       box(0, 1, 0, 1, { cap: 14, shop: true }),
@@ -94,6 +109,7 @@ export const DESIGNS: Design[] = [
   {
     name: "stepped-tower",
     zones: { downtown: 17 },
+    deck: deck(0.02, 0.98, 0, 0.12),
     parts: [
       box(0, 1, 0, 1, { z1: 0.42, shop: true }),
       box(0.12, 0.88, 0.12, 0.88, { z1: 0.72 }),
@@ -163,6 +179,7 @@ export const DESIGNS: Design[] = [
   {
     name: "loft",
     zones: { waterfront: 28, "poor-side": 6, downtown: 6 },
+    deck: deck(0.3, 0.98, 0.54, 0.98),
     parts: [
       box(0, 1, 0, 1, { shop: true }),
       roof(0.14, 0.26, 0.58, 0.78, 5, 2),
@@ -173,11 +190,13 @@ export const DESIGNS: Design[] = [
   {
     name: "terrace-flats",
     zones: { "rich-side": 24, "leisure-coast": 10 },
+    deck: deck(0.02, 0.98, 0, 0.2),
     parts: [box(0, 1, 0, 1), roof(0.16, 0.84, 0.2, 0.8, 3.5, 0)],
   },
   {
     name: "corner-flats",
     zones: { "rich-side": 20, "leisure-coast": 8 },
+    deck: deck(0.02, 0.44, 0.52, 0.98, 1),
     room: [22, 20],
     parts: [box(0, 1, 0, 0.5), box(0, 0.46, 0.5, 1, { z1: 0.8 }), roof(0.62, 0.78, 0.16, 0.36, 3)],
   },
@@ -207,6 +226,7 @@ export const DESIGNS: Design[] = [
   {
     name: "brick-block",
     zones: { "poor-side": 24, waterfront: 6 },
+    deck: deck(0.34, 0.98, 0.06, 0.94),
     parts: [box(0, 1, 0, 1, { shop: true }), roof(0.12, 0.24, 0.6, 0.76, 4, 2)],
   },
   {
@@ -225,6 +245,7 @@ export const DESIGNS: Design[] = [
   {
     name: "slab-flats",
     zones: { "poor-side": 17, suburbs: 1.5 },
+    deck: deck(0.24, 0.76, 0.14, 0.7),
     room: [28, 14],
     tall: 1.8,
     parts: [box(0, 1, 0.12, 0.72), roof(0.1, 0.2, 0.3, 0.55, 3), roof(0.8, 0.9, 0.3, 0.55, 3)],
@@ -333,12 +354,14 @@ export const DESIGNS: Design[] = [
   {
     name: "hotel",
     zones: { "leisure-coast": 22 },
+    deck: deck(0.04, 0.96, 0.46, 0.96),
     parts: [box(0, 1, 0, 1, { shop: true }), roof(0.4, 0.6, 0.1, 0.4, 4)],
   },
   {
     name: "hotel-court",
     zones: { "leisure-coast": 20 },
     room: [30, 22],
+    deck: deck(0.27, 0.73, 0.63, 0.99, 2),
     parts: [
       box(0, 0.26, 0, 1),
       box(0.74, 1, 0, 1),
@@ -350,6 +373,7 @@ export const DESIGNS: Design[] = [
     name: "arcade",
     zones: { "leisure-coast": 20 },
     most: 2,
+    deck: deck(0.04, 0.96, 0.16, 0.96),
     parts: [
       box(0, 1, 0, 1, { cap: 7, shop: true }),
       box(0.3, 0.7, 0, 0.1, { cap: 7, up: 4, skin: 2 }),
@@ -361,6 +385,67 @@ export const DESIGNS: Design[] = [
     room: [30, 22],
     most: 2,
     parts: [box(0, 1, 0.68, 1), box(0, 0.24, 0, 0.68), box(0.8, 1, 0, 0.24, { cap: 4 })],
+  },
+  // Shops
+  {
+    name: "department-store",
+    zones: { downtown: 8, "rich-side": 3 },
+    room: [34, 28],
+    most: 6,
+    deck: deck(0.04, 0.96, 0.04, 0.36),
+    parts: [box(0, 1, 0, 1, { shop: true }), roof(0.38, 0.62, 0.44, 0.66, 3.5)],
+  },
+  {
+    name: "cinema",
+    zones: { downtown: 5, "poor-side": 2, "leisure-coast": 5 },
+    room: [24, 26],
+    most: 3,
+    parts: [
+      box(0, 1, 0, 1, { cap: 13, shop: true }),
+      box(0.3, 0.7, 0, 0.1, { cap: 13, up: 7, skin: 2 }),
+    ],
+  },
+  {
+    name: "boutiques",
+    zones: { "rich-side": 15, waterfront: 7, downtown: 4 },
+    room: [24, 12],
+    most: 4,
+    deck: deck(0.34, 0.66, 0.1, 0.96, 1),
+    parts: [
+      box(0, 0.33, 0, 1, { z1: 0.82, shop: true }),
+      box(0.33, 0.67, 0, 1, { shop: true }),
+      box(0.67, 1, 0, 0.94, { z1: 0.7, shop: true }),
+    ],
+  },
+  {
+    name: "strip-mall",
+    zones: { suburbs: 5, "poor-side": 5, industry: 3, "leisure-coast": 4 },
+    most: 1,
+    park: 0.56,
+    parts: [
+      box(0, 1, 0, 1, { cap: 5, shop: true }),
+      box(0.36, 0.64, 0, 0.3, { cap: 5, up: 2.4, skin: 1 }),
+    ],
+  },
+  {
+    name: "supermarket",
+    zones: { suburbs: 4, "poor-side": 4, industry: 4 },
+    most: 1,
+    park: 0.46,
+    parts: [
+      box(0, 1, 0, 1, { cap: 7.5, shop: true }),
+      box(0.4, 0.6, 0, 0.12, { cap: 7.5, up: 2, skin: 2 }),
+    ],
+  },
+  {
+    name: "diner",
+    zones: { suburbs: 4, "poor-side": 2, industry: 5, "leisure-coast": 6 },
+    most: 1,
+    park: 0.6,
+    parts: [
+      box(0.12, 0.88, 0, 1, { cap: 4.2, shop: true }),
+      box(0.4, 0.6, 0.1, 0.5, { cap: 4.2, up: 4, skin: 2 }),
+    ],
   },
   // Countryside
   {
@@ -406,10 +491,13 @@ export function pickDesign(
   variety: number,
   last: [number, number],
   rng: Rng,
+  /** A shop with a car park in front of it, and nothing else. */
+  mall = false,
 ): number {
   const name = ZONES[zone] as ZoneName;
   if (rng.next() >= variety) return FIRST[zone] as number;
   const weights = DESIGNS.map((d, i) => {
+    if ((d.park !== undefined) !== mall) return 0;
     if (d.room && (width < d.room[0] || depth < d.room[1])) return 0;
     if (last[0] === i && last[1] === i) return 0;
     return (d.zones[name] ?? 0) * (last[0] === i ? 0.4 : 1);

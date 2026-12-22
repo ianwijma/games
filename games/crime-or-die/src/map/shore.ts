@@ -1,21 +1,79 @@
 /**
- * What lies between the coast road and the sea: a beach with towels, a pier and a marina on the
- * leisure side, cranes and ships on the working side, rocks and a footpath in between. And the lamps
- * on the bridges.
+ * What lies between the coast road and the sea, except in the harbour: beaches with towels, green
+ * shores with a path and little coves, cliffs, a promenade on the sea wall, marsh with a boardwalk.
+ * And the lamps on the bridges.
  */
-import type { Extras, Point } from "./extras";
-import { clamp, type Rng } from "./num";
-import { holds, type Poly } from "./poly";
+import { type Extras, type Point, smooth } from "./extras";
+import { clamp, cos, type Rng, sin, TAU } from "./num";
+import { layFunfairPier, layMarina, layPier } from "./piers";
+import { holds } from "./poly";
 import { numberOf, type Settings } from "./settings";
-import { type Bridge, type Coast, PATH, SHORE, SPORT, SPOT, type SpotName } from "./types";
+import { type Land, outline, roadsTaken } from "./taken";
+import {
+  type Bridge,
+  type Coast,
+  PARKING,
+  PATH,
+  SHORE,
+  SPORT,
+  SPOT,
+  type SpotName,
+} from "./types";
 
-/** A stretch of one kind of shore: the numbers of its points, in order. */
-type Run = number[];
+/** One point of the coast. */
+export interface Piece {
+  i: number;
+  /** Metres to the next point, and from the road to the water. */
+  long: number;
+  deep: number;
+  sand: number;
+  rock: number;
+  drop: number;
+  /** Along the coast, and out to sea. */
+  ax: number;
+  ay: number;
+  ox: number;
+  oy: number;
+  /** A spot so many metres inland from the water, and so many further along the coast. */
+  at: (inland: number, along?: number) => Point;
+}
 
-function runsOf(coast: Coast, kind: number): Run[] {
+export function pieceOf(coast: Coast, i: number): Piece {
+  const { shore, city } = coast;
+  const n = coast.shoreKind.length;
+  const get = (a: Float32Array, k: number): Point => [
+    a[((k + n) % n) * 2] as number,
+    a[((k + n) % n) * 2 + 1] as number,
+  ];
+  const [sx, sy] = get(shore, i);
+  const [cx, cy] = get(city, i);
+  const [px, py] = get(shore, i - 1);
+  const [qx, qy] = get(shore, i + 1);
+  const long = Math.sqrt((qx - sx) * (qx - sx) + (qy - sy) * (qy - sy)) || 1;
+  const wide = Math.sqrt((qx - px) * (qx - px) + (qy - py) * (qy - py)) || 1;
+  const deep = Math.sqrt((sx - cx) * (sx - cx) + (sy - cy) * (sy - cy)) || 1;
+  const [ax, ay] = [(qx - px) / wide, (qy - py) / wide];
+  const [ox, oy] = [(sx - cx) / deep, (sy - cy) / deep];
+  return {
+    i,
+    long,
+    deep,
+    sand: coast.sand[i] as number,
+    rock: coast.rock[i] as number,
+    drop: coast.drop[i] as number,
+    ax,
+    ay,
+    ox,
+    oy,
+    at: (inland, along = 0) => [sx - ox * inland + ax * along, sy - oy * inland + ay * along],
+  };
+}
+
+/** Stretches of one kind of shore: the numbers of their points, in order. */
+function runsOf(coast: Coast, kind: number): number[][] {
   const n = coast.shoreKind.length;
   const is = (i: number) => coast.shoreKind[(i + n) % n] === kind;
-  const out: Run[] = [];
+  const out: number[][] = [];
   for (let i = 0; i < n; i++) {
     if (!is(i) || is(i - 1)) continue;
     const run = [i];
@@ -26,305 +84,488 @@ function runsOf(coast: Coast, kind: number): Run[] {
   return out.sort((a, b) => b.length - a.length);
 }
 
-/** One step of the shore: from the promenade (t = 0) to the water line (t = 1). */
-interface Piece {
-  /** Metres along the coast, and from the road to the water. */
-  long: number;
-  deep: number;
-  /** Along the coast, and out to sea. */
-  ax: number;
-  ay: number;
-  ox: number;
-  oy: number;
-  at: (f: number, t: number) => Point;
-}
-
-function pieceOf(coast: Coast, i: number): Piece {
-  const { shore, city } = coast;
-  const j = (i + 1) % coast.shoreKind.length;
-  const [cx, cy] = [city[i * 2] as number, city[i * 2 + 1] as number];
-  const [sx, sy] = [shore[i * 2] as number, shore[i * 2 + 1] as number];
-  const [dx, dy] = [(city[j * 2] as number) - cx, (city[j * 2 + 1] as number) - cy];
-  const [ex, ey] = [(shore[j * 2] as number) - sx, (shore[j * 2 + 1] as number) - sy];
-  const long = Math.sqrt(dx * dx + dy * dy) || 1;
-  const deep = Math.sqrt((sx - cx) * (sx - cx) + (sy - cy) * (sy - cy)) || 1;
-  return {
-    long,
-    deep,
-    ax: dx / long,
-    ay: dy / long,
-    ox: (sx - cx) / deep,
-    oy: (sy - cy) / deep,
-    at: (f, t) => [
-      cx + dx * f + (sx + ex * f - cx - dx * f) * t,
-      cy + dy * f + (sy + ey * f - cy - dy * f) * t,
-    ],
-  };
-}
-
-/** Remembers what stands where, on a grid, so ten thousand towels stay fast. */
-class Taken {
-  /** Bigger than any two radii together. */
-  private static readonly CELL = 40;
-  private readonly cells = new Map<number, { x: number; y: number; r: number }[]>();
-  private static key(i: number, j: number) {
-    return i * 1_000_003 + j;
-  }
-  add(x: number, y: number, r: number) {
-    const key = Taken.key(Math.floor(x / Taken.CELL), Math.floor(y / Taken.CELL));
-    const list = this.cells.get(key);
-    if (list) list.push({ x, y, r });
-    else this.cells.set(key, [{ x, y, r }]);
-  }
-  free(x: number, y: number, r: number): boolean {
-    const [ci, cj] = [Math.floor(x / Taken.CELL), Math.floor(y / Taken.CELL)];
-    for (let i = ci - 1; i <= ci + 1; i++) {
-      for (let j = cj - 1; j <= cj + 1; j++) {
-        for (const t of this.cells.get(Taken.key(i, j)) ?? []) {
-          const reach = t.r + r;
-          if ((t.x - x) * (t.x - x) + (t.y - y) * (t.y - y) < reach * reach) return false;
-        }
-      }
-    }
-    return true;
-  }
-}
-
 export function dressShore(
   out: Extras,
   settings: Settings,
   coast: Coast,
-  allBridges: Bridge[],
+  bridges: Bridge[],
+  land: Land,
   rng: Rng,
 ) {
-  const water = numberOf(settings, "water-between");
-  const bridges = allBridges.filter((b) => b.from === coast.index || b.to === coast.index);
-  /** True close to a bridge, where nothing may stand. */
-  const underBridge = ([x, y]: Point, room = 24): boolean =>
-    bridges.some(({ line }) => {
-      for (let i = 0; i + 3 < line.length; i += 3) {
-        const [ax, ay] = [line[i] as number, line[i + 1] as number];
-        const [ex, ey] = [(line[i + 3] as number) - ax, (line[i + 4] as number) - ay];
-        const len = ex * ex + ey * ey || 1;
-        const t = clamp(((x - ax) * ex + (y - ay) * ey) / len, 0, 1);
-        const [px, py] = [ax + ex * t - x, ay + ey * t - y];
-        if (px * px + py * py < room * room) return true;
-      }
-      return false;
-    });
-  const taken = new Taken();
-  const free = ([x, y]: Point, r: number) => taken.free(x, y, r);
-  const put = (name: SpotName, at: Point, dx: number, dy: number, r: number): boolean => {
-    if (!free(at, r)) return false;
-    if (r > 1.5) taken.add(at[0], at[1], r);
-    out.spot(SPOT[name], at[0], at[1], dx, dy);
+  const at = (name: string) => numberOf(settings, name);
+  const taken = roadsTaken(bridges, coast);
+  const town = outline(coast.city);
+  const life = at("beach-life") / 100;
+  const put = (name: SpotName, p: Point, dx: number, dy: number, r: number): boolean => {
+    if (!taken.free(p[0], p[1], r) || (name === "boat" && life === 0)) return false;
+    // Two steps along a sharp bend can end up on the other side of the road.
+    if (r > 1 && name !== "boat" && holds(town, p[0], p[1])) return false;
+    if (r > 1.5) taken.add(p[0], p[1], r);
+    out.spot(SPOT[name], p[0], p[1], dx, dy);
     return true;
   };
-  // Nothing under or against a bridge.
-  for (const { line } of bridges) {
-    for (let i = 0; i + 3 < line.length; i += 3) {
-      const [ax, ay] = [line[i] as number, line[i + 1] as number];
-      const [ex, ey] = [(line[i + 3] as number) - ax, (line[i + 4] as number) - ay];
-      const steps = Math.max(1, Math.ceil(Math.sqrt(ex * ex + ey * ey) / 10));
-      for (let k = 0; k <= steps; k++) {
-        taken.add(ax + (ex * k) / steps, ay + (ey * k) / steps, 19);
-      }
+  /** Visits a run every so many metres. */
+  const every = (run: number[], step: number, visit: (p: Piece, k: number) => void) => {
+    let next = step * rng.range(0.3, 0.7);
+    let k = 0;
+    for (const i of run) {
+      const p = pieceOf(coast, i);
+      for (; next < p.long; next += step) visit(p, k++);
+      next -= p.long;
     }
-  }
+  };
 
   for (const kind of Object.values(SHORE)) {
-    // Lamps along the promenade, on every shore.
+    if (kind === SHORE.marsh || kind === SHORE.cliff) continue;
+    // The arm of a lamp hangs over the road, so it faces the other way along the coast.
     for (const run of runsOf(coast, kind)) {
-      let next = 10;
-      for (const i of run) {
-        const p = pieceOf(coast, i);
-        for (; next < p.long; next += 32) {
-          // The arm of a lamp hangs over the road, so it faces the other way along the coast.
-          put("lamp", p.at(next / p.long, 2 / p.deep), p.ax, p.ay, 0.5);
-        }
-        next -= p.long;
+      every(run, 32, (p) => put("lamp", p.at(p.deep - 2.4), p.ax, p.ay, 0.5));
+    }
+  }
+
+  const beaches = runsOf(coast, SHORE.sand);
+  // The big things first; towels go wherever there is room left.
+  const wide = beaches.flat().filter((i) => (coast.sand[i] as number) > 16);
+  const pickAt = (part: number): Piece | null => {
+    const i = wide[Math.floor(clamp(part, 0, 0.999) * wide.length)];
+    return i === undefined ? null : pieceOf(coast, i);
+  };
+  // An islet is smaller than such a pier.
+  const around = coast.shoreKind.length * (pieceOf(coast, 0).long || 1);
+  const fairs = around > 5000 ? Math.round(at("funfair-piers")) : 0;
+  for (let k = 0; k < fairs; k++) {
+    // A few tries: a bridge or another pier can be in the way.
+    for (let t = 0; t < 6; t++) {
+      const p = pickAt((k + rng.range(0.25, 0.75)) / fairs);
+      const site = p && { p, taken, land, town };
+      if (site && layFunfairPier(out, site, at("funfair-pier-length"), rng)) break;
+    }
+  }
+  const piers = Math.round(at("piers"));
+  for (let k = 0; k < piers; k++) {
+    for (let t = 0; t < 6; t++) {
+      const p = pickAt((k + rng.next()) / piers);
+      if (p && layPier(out, { p, taken, land, town }, rng)) break;
+    }
+  }
+  const marinas = Math.round(at("marinas"));
+  const calm = [...runsOf(coast, SHORE.wall), ...runsOf(coast, SHORE.rocks), ...beaches].flat();
+  for (let k = 0; k < marinas && calm.length > 0; k++) {
+    for (let t = 0; t < 8; t++) {
+      const i = calm[Math.floor(((k + rng.next()) / marinas) * calm.length)] as number;
+      if (layMarina(out, { p: pieceOf(coast, i), taken, land, town }, rng)) break;
+    }
+  }
+  for (const i of coast.groynes) groyne(pieceOf(coast, i));
+  for (const run of beaches) beach(run);
+  for (const run of runsOf(coast, SHORE.park)) park(run);
+  for (const run of runsOf(coast, SHORE.cliff)) cliff(run);
+  for (const run of runsOf(coast, SHORE.wall)) promenade(run);
+  for (const run of runsOf(coast, SHORE.rocks)) rocks(run);
+  for (const run of runsOf(coast, SHORE.marsh)) marsh(run);
+  lighthouse();
+  lampsOnBridges(out, coast, bridges, rng);
+
+  /** A wall of boulders or old posts, from the dry sand into the sea. */
+  function groyne(p: Piece) {
+    const line: Point[] = [p.at(Math.min(24, p.sand * 0.6)), p.at(-34)];
+    if (!taken.free(...p.at(-10), 14)) return;
+    const wood = rng.next() < 0.5;
+    out.stroke(line, false, wood ? 1.1 : 2.6, wood ? PATH.planks : PATH.rock);
+    for (let d = 20; d > -36; d -= wood ? 9 : 4) {
+      if (!wood) out.spot(SPOT.rock, ...p.at(d, rng.range(-2, 2)), p.ax, p.ay);
+    }
+    for (let d = 20; d > -36; d -= 6) taken.add(...p.at(d), 3);
+  }
+
+  function beach(run: number[]) {
+    every(run, 300, (p) => {
+      if (p.sand < 14) return;
+      const spot = p.at(p.sand - 3);
+      if (!put("kiosk", spot, p.ox, p.oy, 5) || life === 0) return;
+      for (let k = 0; k < 7; k++) {
+        const t = p.at(p.sand - rng.range(9, 19), rng.range(-13, 13));
+        if (put("table", t, p.ax, p.ay, 1.6)) put("parasol", t, 1, 0, 0);
       }
-    }
-  }
-
-  const sand = runsOf(coast, SHORE.sand);
-  const piers = Math.round(numberOf(settings, "piers"));
-  const marinas = Math.round(numberOf(settings, "marinas"));
-  const beach = sand.flat();
-  const spread = (count: number, k: number) =>
-    beach[Math.floor(((k + 0.5) / count) * beach.length)];
-  if (beach.length > 8) {
-    for (let k = 0; k < piers; k++) pier(spread(piers, k) as number);
-    for (let k = 0; k < marinas; k++) {
-      marina(beach[Math.floor(((k + 0.12) / marinas) * beach.length)] as number);
-    }
-  }
-  const life = numberOf(settings, "beach-life") / 100;
-  for (const run of sand) for (const [n, i] of run.entries()) sunbathers(pieceOf(coast, i), n);
-  const wild = runsOf(coast, SHORE.park);
-  const tower = wild[0]?.[Math.floor((wild[0]?.length ?? 0) / 2)];
-  if (tower !== undefined) {
-    const p = pieceOf(coast, tower);
-    put("lighthouse", p.at(0.5, 0.78), 1, 0, 7);
-  }
-  for (const run of wild) footpath(run);
-  lampsOnBridges();
-
-  function pier(i: number) {
-    const p = pieceOf(coast, i);
-    const start = p.at(0.5, 3 / p.deep);
-    const reach = p.deep + clamp(water * 0.18, 30, 170);
-    const to = (d: number, side = 0): Point => [
-      start[0] + p.ox * d - p.oy * side,
-      start[1] + p.oy * d + p.ox * side,
-    ];
-    if (underBridge(start, 70) || underBridge(to(reach), 70)) return;
-    const line = [to(0), to(reach)];
-    out.stroke(line, false, 7.5, PATH.fence);
-    out.stroke(line, false, 7, PATH.planks);
-    const wide = 24;
-    out.stroke([to(reach - 4), to(reach + 44)], false, wide + 0.5, PATH.fence);
-    out.stroke([to(reach - 3.5), to(reach + 43.5)], false, wide, PATH.planks);
-    out.along(line, false, 14, 6, SPOT.lamp);
-    for (let d = p.deep + 10; d < reach - 10; d += 13) {
-      const side = rng.next() < 0.5 ? 1 : -1;
-      out.spot(SPOT[rng.next() < 0.6 ? "stall" : "bench"], ...to(d, side * 4.6), p.ox, p.oy);
-    }
-    out.spot(SPOT.wheel, ...to(reach + 24), p.ox, p.oy);
-    for (const side of [-1, 1]) {
-      out.spot(SPOT.kiosk, ...to(reach + 6, side * 15), p.ox, p.oy);
-      out.spot(SPOT.stall, ...to(reach + 38, side * 17), p.ox, p.oy);
-      out.spot(SPOT.stall, ...to(reach + 30, side * 18), p.ox, p.oy);
-      out.spot(SPOT.lamp, ...to(reach + 40, side * 21), -p.oy * side, p.ox * side);
-    }
-    for (let d = 0; d < p.deep; d += 8) taken.add(...to(d), 10);
-  }
-
-  function marina(i: number) {
-    for (let k = -1; k <= 1; k++) {
+    });
+    every(run, 190, (p) => {
+      if (p.sand > 18) put("lifeguard", p.at(Math.min(16, p.sand * 0.4)), p.ox, p.oy, 3);
+    });
+    every(run, 230, (p) => {
+      if (p.sand < 34 || life === 0) return;
+      const [x, y] = p.at(p.sand * 0.62);
+      if (!taken.free(x, y, 11)) return;
+      out.field(x, y, p.ax, p.ay, 17, 8.5, SPORT.volleyball);
+      taken.add(x, y, 11);
+    });
+    // Between the sand and the road: a lawn with palms, and a car park now and then.
+    every(run, 260, (p) => {
+      if (p.deep - p.sand - p.rock > 34) carPark(p, 14);
+    });
+    every(run, 13, (p) => {
+      const back = p.deep - p.sand - p.rock;
+      if (back > 6) put("palm", p.at(p.deep - rng.range(6.5, 9)), 1, 0, 1.6);
+      if (back > 17) {
+        const name = rng.next() < 0.5 ? "palm" : rng.next() < 0.5 ? "bush" : "bench";
+        put(name, p.at(p.deep - rng.range(11, back - 2)), p.ax, p.ay, 1.6);
+      }
+    });
+    for (const i of run) {
       const p = pieceOf(coast, i);
-      const base = p.at(0.5, 0.86);
-      const start: Point = [base[0] + p.ax * k * 30, base[1] + p.ay * k * 30];
-      if (!free(start, 16)) continue;
-      const long = clamp(water * 0.08, 20, 62) + p.deep * 0.14;
-      const to = (d: number, side = 0): Point => [
-        start[0] + p.ox * d + p.ax * side,
-        start[1] + p.oy * d + p.ay * side,
-      ];
-      out.stroke([to(0), to(long)], false, 1.6, PATH.planks);
-      for (let d = p.deep * 0.14 + 8; d < long; d += 7) {
-        for (const side of [-1, 1]) {
-          if (rng.next() < 0.25) continue;
-          out.spot(SPOT.boat, ...to(d, side * 6.4), p.ax * side, p.ay * side);
-        }
-      }
-      out.spot(SPOT.lamp, ...to(long - 1), p.ox, p.oy);
-      taken.add(...start, 8);
+      if (p.sand < 7) continue;
+      const many = ((p.long * p.sand) / 120) * life * rng.range(0.4, 1.5);
+      for (let k = Math.floor(many + rng.next()); k > 0; k--) towel(p);
+      if (rng.next() < 0.02) put("boat", p.at(4), p.ox, p.oy, 3);
+    }
+    boulders(run, 0.5);
+  }
+
+  function towel(p: Piece) {
+    const spot = p.at(rng.range(5.5, Math.max(6, p.sand - 2)), rng.next() * p.long);
+    const lean = rng.range(-0.4, 0.4);
+    const [dx, dy] = [p.ox + p.ax * lean, p.oy + p.ay * lean];
+    const len = Math.sqrt(dx * dx + dy * dy);
+    if (!put(rng.next() < 0.18 ? "lounger" : "towel", spot, dx / len, dy / len, 1.2)) return;
+    taken.add(...spot, 0.9);
+    if (rng.next() < 0.45) {
+      put("parasol", [spot[0] + p.ax * 1.7, spot[1] + p.ay * 1.7], 1, 0, 0);
     }
   }
 
-  function sunbathers(p: Piece, n: number) {
-    if (life === 0 || p.deep < 14) return;
-    // Every so often a bar, a lifeguard or a net; towels and parasols fill the rest.
-    if (n % 11 === 5) {
-      const at = p.at(0.5, Math.min(0.4, 15 / p.deep));
-      if (put("kiosk", at, p.ax, p.ay, 5)) {
-        for (let k = 0; k < 6; k++) {
-          const f = 0.5 + rng.range(-12, 12) / p.long;
-          const spot = p.at(f, rng.range(20, 32) / p.deep);
-          if (put("table", spot, p.ax, p.ay, 1.6)) put("parasol", spot, 1, 0, 0);
-        }
-      }
+  /** Loose rocks where the shore is rocky, some of them in the water. */
+  function boulders(run: number[], much: number) {
+    for (const i of run) {
+      const p = pieceOf(coast, i);
+      if (p.rock < 3 || rng.next() > much) continue;
+      out.spot(SPOT.rock, ...p.at(rng.range(-9, p.rock * 0.7), rng.next() * p.long), p.ax, p.ay);
     }
-    if (n % 8 === 2) put("lifeguard", p.at(0.5, 0.72), p.ox, p.oy, 3);
-    if (n % 9 === 7 && p.deep > 40) {
-      const at = p.at(0.5, 0.42);
-      if (free(at, 11)) {
-        out.field(at[0], at[1], p.ax, p.ay, 17, 8.5, SPORT.volleyball);
-        taken.add(...at, 11);
-      }
-    }
-    for (let d = rng.range(2, 12); d < p.long; d += rng.range(10, 19)) {
-      put("palm", p.at(d / p.long, rng.range(6, 9) / p.deep), 1, 0, 1.6);
-    }
-    const count = Math.round(((p.long * p.deep) / 130) * life * rng.range(0.5, 1.4));
-    for (let k = 0; k < count; k++) {
-      const at = p.at(rng.next(), rng.range(Math.min(0.5, 16 / p.deep), 0.9));
-      const lean = rng.range(-0.4, 0.4);
-      const [dx, dy] = [p.ox + p.ax * lean, p.oy + p.ay * lean];
-      const len = Math.sqrt(dx * dx + dy * dy);
-      if (!put(rng.next() < 0.18 ? "lounger" : "towel", at, dx / len, dy / len, 1.2)) continue;
-      taken.add(...at, 0.9);
-      if (rng.next() < 0.45) put("parasol", [at[0] + p.ax * 1.7, at[1] + p.ay * 1.7], 1, 0, 0);
-    }
-    if (rng.next() < 0.1) put("boat", p.at(0.5, 0.93), p.ox, p.oy, 3);
   }
 
-  function footpath(run: Run) {
+  /** A row of places beside the coast road, with the sea in view. */
+  function carPark(p: Piece, places: number) {
+    const long = places * PARKING.wide;
+    const middle = p.at(p.deep - 7 - PARKING.row / 2);
+    const [ux, uy] = [p.ax, p.ay];
+    for (const s of [-1, 0, 1]) {
+      const [x, y] = [middle[0] + ux * s * long * 0.5, middle[1] + uy * s * long * 0.5];
+      if (!taken.free(x, y, 9)) return;
+    }
+    // The road bends, so check that both ends are still on this strip.
+    for (const s of [-1, 1]) {
+      const [x, y] = [middle[0] + ux * s * long * 0.5, middle[1] + uy * s * long * 0.5];
+      if (!onStrip(p.i, x, y, 9)) return;
+      if (holds(town, x - p.ox * 10, y - p.oy * 10)) return;
+    }
+    const box = (l: number, w: number): Point[] =>
+      (
+        [
+          [-1, -1],
+          [1, -1],
+          [1, 1],
+          [-1, 1],
+        ] as const
+      ).map(([a, b]) => [
+        middle[0] + ux * a * l + p.ox * b * w,
+        middle[1] + uy * a * l + p.oy * b * w,
+      ]);
+    out.path(box(long / 2 + 3, PARKING.row / 2 + 1), PATH.lot);
+    out.field(...middle, ux, uy, long, PARKING.row, SPORT.parking);
+    for (let k = 0; k < places; k++) {
+      for (const side of [-1, 1]) {
+        if (rng.next() < 0.4) continue;
+        const along = (k + 0.5 - places / 2) * PARKING.wide;
+        const off = side * (PARKING.row / 2 - PARKING.place / 2);
+        out.spot(
+          SPOT.car,
+          middle[0] + ux * along + p.ox * off,
+          middle[1] + uy * along + p.oy * off,
+          p.ox * side,
+          p.oy * side,
+        );
+      }
+    }
+    for (let s = -long / 2; s <= long / 2; s += 8) {
+      taken.add(middle[0] + ux * s, middle[1] + uy * s, 10);
+    }
+  }
+
+  /** Is this spot between road and water, near point i, with `r` metres to spare? */
+  function onStrip(i: number, x: number, y: number, r: number): boolean {
+    const n = coast.shoreKind.length;
+    let best = Infinity;
+    let near = i;
+    for (let k = -14; k <= 14; k++) {
+      const j = (i + k + n) % n;
+      const p = pieceOf(coast, j);
+      const [mx, my] = p.at(p.deep / 2);
+      const d = Math.abs((x - mx) * p.ax + (y - my) * p.ay);
+      if (d < best) {
+        best = d;
+        near = j;
+      }
+    }
+    const p = pieceOf(coast, near);
+    const [sx, sy] = p.at(0);
+    const inland = (sx - x) * p.ox + (sy - y) * p.oy;
+    return best < 14 && inland > p.sand + p.rock + r && inland < p.deep - r + 2;
+  }
+
+  /** A path that follows the shore, halfway between the edge and the road. */
+  function trail(run: number[], part: number, half: number, ground: number): Point[] {
     const line: Point[] = [];
-    let wood = false;
-    for (const [n, i] of run.entries()) {
-      const p = pieceOf(coast, i);
-      if (p.deep < 20) continue;
-      line.push(p.at(0, 0.45 + rng.range(-0.08, 0.08)));
-      if (n % 3 === 1) put("bench", p.at(0, 0.45 + 3.4 / p.deep), p.ax, p.ay, 1);
-      if (n % 7 === 4) put("table", p.at(0.5, 0.45 - 5 / p.deep), p.ax, p.ay, 2);
-      // Woods and open grass take turns along the path.
-      if (rng.next() < 0.35) wood = !wood;
-      const plants = Math.round(Math.min(120, (p.long * p.deep) / (wood ? 85 : 330)));
-      for (let k = 0; k < plants; k++) {
-        const t = rng.next() < 0.5 ? rng.range(0.12, 0.34) : rng.range(0.58, 0.85);
-        const roll = rng.next();
-        put(roll < 0.5 ? "bush" : roll < 0.88 ? "tree" : "rock", p.at(rng.next(), t), 1, 0, 1.9);
-      }
-      for (let k = 0; k < 3; k++) {
-        if (rng.next() < 0.6) put("rock", p.at(rng.next(), rng.range(0.94, 1.03)), p.ax, p.ay, 1.6);
-      }
-    }
-    if (line.length > 3) out.stroke(line, false, 1.4, PATH.dirt);
+    let sway = 0;
+    every(run, 38, (p) => {
+      const edge = p.sand + p.rock + 5;
+      if (p.deep - edge < 12) return;
+      sway = clamp(sway + rng.range(-0.16, 0.16), -0.24, 0.24);
+      line.push(p.at(edge + (p.deep - edge - 6) * clamp(part + sway, 0.08, 0.9)));
+    });
+    if (line.length < 3) return [];
+    const neat = smooth(line, false, 2);
+    // Where a bridge comes over, or two parts of the shore are not next to each other, it stops.
+    let piece: Point[] = [];
+    const flush = () => {
+      if (piece.length > 2) out.stroke(piece, false, half, ground);
+      piece = [];
+    };
+    neat.forEach((q, k) => {
+      const last = neat[k - 1];
+      const gap = last ? Math.abs(last[0] - q[0]) + Math.abs(last[1] - q[1]) : 0;
+      if (gap > 90 || !taken.free(q[0], q[1], 1)) flush();
+      if (taken.free(q[0], q[1], 1)) piece.push(q);
+    });
+    flush();
+    for (const [x, y] of neat) taken.add(x, y, half + 1.2);
+    return neat;
   }
 
-  function lampsOnBridges() {
-    const town: Poly = { x: [], y: [], tag: [] };
-    for (let i = 0; i < coast.city.length; i += 2) {
-      town.x.push(coast.city[i] as number);
-      town.y.push(coast.city[i + 1] as number);
-    }
-    for (const { line, from, kind } of bridges) {
-      // Each island lights its own half. A bridge can come in along the coast road, where the side
-      // of the bridge is the middle of that road.
-      const points = line.length / 3;
-      const own = (i: number) => (from === coast.index ? i < points / 2 : i >= points / 2);
-      const onLand = (x: number, y: number) => holds(town, x, y);
-      let next = 30;
-      let side = 1;
-      for (let i = 0; i + 3 < line.length; i += 3) {
-        const [ax, ay, half] = [0, 1, 2].map((k) => line[i + k] as number) as [
-          number,
-          number,
-          number,
-        ];
-        const [ex, ey] = [(line[i + 3] as number) - ax, (line[i + 4] as number) - ay];
-        const len = Math.sqrt(ex * ex + ey * ey);
-        if (len === 0) continue;
-        const [ux, uy] = [ex / len, ey / len];
-        // A causeway lies on a bank of rocks.
-        const overWater = i > 0 && i + 6 < line.length && own(i / 3);
-        for (let d = 0; kind === "causeway" && overWater && d < len; d += 5) {
-          for (const s of [-1, 1]) {
-            const off = (half + rng.range(3, 7)) * s;
-            const at = d + rng.range(0, 4);
-            out.spot(SPOT.rock, ax + ux * at - uy * off, ay + uy * at + ux * off, ux, uy);
-          }
-        }
-        for (; next < len; next += 28) {
-          const off = (half + 0.6) * side;
-          const [x, y] = [ax + ux * next - uy * off, ay + uy * next + ux * off];
-          if (own(i / 3) && !onLand(x, y)) out.spot(SPOT.lamp, x, y, ux * side, uy * side);
-          side = -side;
-        }
-        next -= len;
+  /** Woods and open grass take turns. */
+  function plants(run: number[], thick: number) {
+    let wood = false;
+    let left = 0;
+    for (const i of run) {
+      const p = pieceOf(coast, i);
+      left -= p.long;
+      if (left < 0) {
+        wood = rng.next() < 0.45;
+        left = rng.range(40, 170);
       }
+      const edge = p.sand + p.rock + 3;
+      const room = p.deep - edge - 7;
+      if (room < 4) continue;
+      const many = ((p.long * room) / (wood ? 62 : 420)) * thick;
+      for (let k = Math.floor(many + rng.next()); k > 0; k--) {
+        const roll = rng.next();
+        const name = roll < (wood ? 0.72 : 0.3) ? "tree" : roll < 0.92 ? "bush" : "rock";
+        put(name, p.at(edge + rng.next() * room, rng.next() * p.long), 1, 0, 1.9);
+      }
+    }
+  }
+
+  function park(run: number[]) {
+    every(run, 950, (p) => {
+      if (p.deep - p.sand - p.rock > 52) carPark(p, 16);
+    });
+    every(run, 420, (p) => viewpoint(p));
+    trail(run, 0.42, 1.5, PATH.dirt);
+    // A little beach: a few towels, and steps down to it.
+    let sandy = false;
+    for (const i of run) {
+      const p = pieceOf(coast, i);
+      if (p.sand > 9 && !sandy) {
+        const top = p.at(p.sand + p.rock + 7, p.long * 3);
+        if (taken.free(...p.at(p.sand, p.long * 3), 2)) {
+          out.stroke([top, p.at(p.sand - 3, p.long * 3)], false, 1.1, PATH.planks);
+        }
+      }
+      sandy = p.sand > 9;
+      if (p.sand > 6 && rng.next() < 0.16 * life * (p.sand / 10)) towel(p);
+      if (p.sand > 9 && rng.next() < 0.03) put("boat", p.at(4), p.ox, p.oy, 3);
+    }
+    every(run, 95, (p) => {
+      const edge = p.sand + p.rock + 4;
+      if (p.deep - edge > 14) put(rng.next() < 0.7 ? "bench" : "table", p.at(edge), p.ax, p.ay, 1.6);
+    });
+    plants(run, 1);
+    boulders(run, 0.42);
+    skerries(run, 330);
+  }
+
+  /** A paved round spot on a point, with benches that look out to sea. */
+  function viewpoint(p: Piece) {
+    const edge = p.sand + p.rock + 8;
+    if (p.deep - edge < 26 || p.sand > 3) return;
+    const [x, y] = p.at(edge);
+    if (!taken.free(x, y, 7)) return;
+    const ring = Array.from({ length: 14 }, (_, k): Point => {
+      const a = (k / 14) * TAU;
+      return [x + cos(a) * 5.5, y + sin(a) * 5.5];
+    });
+    out.stroke([[x, y], p.at(p.deep - 4)], false, 1.4, PATH.paved);
+    out.path(ring, PATH.paved);
+    for (const s of [-2.6, 2.6]) out.spot(SPOT.bench, ...p.at(edge - 3, s), p.ax, p.ay);
+    out.spot(SPOT.lamp, ...p.at(edge + 4, 3), p.ax, p.ay);
+    taken.add(x, y, 7);
+  }
+
+  /** Rocks out in the water. */
+  function skerries(run: number[], step: number) {
+    every(run, step, (p) => {
+      if (p.sand > 4) return;
+      const far = -rng.range(12, 46);
+      for (let k = 0; k < 5; k++) {
+        const [x, y] = p.at(far + rng.range(-7, 7), rng.range(-11, 11));
+        if (taken.free(x, y, 2)) out.spot(SPOT.rock, x, y, p.ax, p.ay);
+      }
+    });
+  }
+
+  function cliff(run: number[]) {
+    every(run, 480, (p) => viewpoint(p));
+    trail(run, 0.16, 1.2, PATH.dirt);
+    every(run, 210, (p) => {
+      if (rng.next() < 0.6 && p.drop > 8) {
+        put("seastack", p.at(-rng.range(18, 58), rng.range(-20, 20)), p.ox, p.oy, 9);
+      }
+    });
+    plants(run, 0.55);
+    boulders(run, 0.6);
+    skerries(run, 150);
+  }
+
+  /** Paving on the sea wall: benches, trees, and stairs and boats where it is a good address. */
+  function promenade(run: number[]) {
+    every(run, 11, (p, k) => {
+      const spot = p.at(clamp(p.deep - 6.5, 3, 8));
+      if (k % 4 === 1) put("bench", spot, p.ax, p.ay, 1.4);
+      else if (k % 4 === 3) put("planter", spot, p.ax, p.ay, 1.4);
+      else if (p.deep > 13) put(k % 8 === 0 ? "palm" : "tree", spot, 1, 0, 1.8);
+    });
+    every(run, 210, (p) => {
+      if (p.deep > 12) put("kiosk", p.at(p.deep - 6), p.ox, p.oy, 4);
+    });
+    // Private little jetties, a boat or two at each.
+    let jetties = rng.next() < 0.55;
+    every(run, 34, (p, k) => {
+      if (k % 9 === 8) jetties = rng.next() < 0.55;
+      if (!jetties || rng.next() < 0.3) return;
+      const long = rng.range(13, 24);
+      if (!taken.free(...p.at(-long / 2), long / 2 + 4)) return;
+      const side = (d: number, s: number): Point => p.at(-d, s);
+      out.deck([side(-1, -1), side(long, -1), side(long, 1), side(-1, 1)], PATH.planks);
+      for (const s of [-1, 1]) {
+        if (rng.next() < 0.6 * Math.min(1, life)) {
+          out.spot(SPOT.boat, ...p.at(-long * 0.55, s * 3), p.ox, p.oy);
+        }
+      }
+      taken.add(...p.at(-long / 2), long / 2 + 3);
+    });
+    every(run, 23, (p) => out.spot(SPOT.bollard, ...p.at(1.2), p.ax, p.ay));
+  }
+
+  /** Tipped stone along the water, and a paved path behind it. */
+  function rocks(run: number[]) {
+    trail(run, 0.5, 1.3, PATH.paved);
+    for (const i of run) {
+      const p = pieceOf(coast, i);
+      for (let k = 0; k < 2; k++) {
+        const spot = p.at(rng.range(-3, p.rock), rng.next() * p.long);
+        if (rng.next() < 0.7) out.spot(SPOT.rock, ...spot, p.ax, p.ay);
+      }
+    }
+    every(run, 60, (p) => put("bench", p.at(p.rock + 3), p.ax, p.ay, 1.4));
+    plants(run, 0.7);
+  }
+
+  /** Creeks that wind to the sea, and a boardwalk over the reeds. */
+  function marsh(run: number[]) {
+    every(run, 105, (p) => {
+      const deep = p.deep * rng.range(0.4, 0.85);
+      if (deep < 24 || !taken.free(...p.at(deep / 2), 8)) return;
+      const line: Point[] = [];
+      let off = 0;
+      for (let d = -6; d <= deep; d += 9) {
+        line.push(p.at(d, off));
+        off += rng.range(-9, 9);
+      }
+      const neat = smooth(line, false, 1);
+      for (const [x, y] of neat) taken.add(x, y, 6);
+      // It gets narrower inland.
+      const third = Math.ceil(neat.length / 3);
+      for (let k = 0; k < 3; k++) {
+        out.stroke(neat.slice(k * third, (k + 1) * third + 1), false, 3.4 - k, PATH.water);
+      }
+    });
+    const walk = trail(run, 0.34, 1, PATH.planks);
+    for (let k = 40; k < walk.length; k += 60) {
+      const [x, y] = walk[k] as Point;
+      put("shed", [x + 4, y + 3], 1, 0, 1.4);
+    }
+    every(run, 24, (p) => {
+      const name = rng.next() < 0.3 ? "tree" : "bush";
+      put(name, p.at(p.sand + 6 + rng.next() * (p.deep - p.sand - 14)), 1, 0, 2);
+    });
+    every(run, 260, (p) => put("boat", p.at(-6), p.ax, p.ay, 4));
+  }
+
+  /** One for every island, on its boldest point. */
+  function lighthouse() {
+    let best: Piece | null = null;
+    let score = 0;
+    const n = coast.shoreKind.length;
+    for (let i = 0; i < n; i += 3) {
+      const kind = coast.shoreKind[i];
+      if (kind !== SHORE.cliff && kind !== SHORE.park && kind !== SHORE.rocks) continue;
+      const p = pieceOf(coast, i);
+      if (p.sand > 2 || p.deep - p.rock < 22) continue;
+      const [x, y] = p.at(0);
+      const far = Math.sqrt((x - coast.x) * (x - coast.x) + (y - coast.y) * (y - coast.y));
+      const s = far + p.drop * 40;
+      if (s <= score || !taken.free(...p.at(p.rock + 11), 11)) continue;
+      score = s;
+      best = p;
+    }
+    if (best) put("lighthouse", best.at(best.rock + 11), best.ax, best.ay, 8);
+  }
+}
+
+function lampsOnBridges(out: Extras, coast: Coast, bridges: Bridge[], rng: Rng) {
+  const town = outline(coast.city);
+  for (const { line, from, to, kind } of bridges) {
+    if (from !== coast.index && to !== coast.index) continue;
+    // Each island lights its own half. A bridge can come in along the coast road, where the side
+    // of the bridge is the middle of that road.
+    const points = line.length / 3;
+    const own = (i: number) => (from === coast.index ? i < points / 2 : i >= points / 2);
+    let next = 30;
+    let side = 1;
+    for (let i = 0; i + 3 < line.length; i += 3) {
+      const [ax, ay, half] = [0, 1, 2].map((k) => line[i + k] as number) as [
+        number,
+        number,
+        number,
+      ];
+      const [ex, ey] = [(line[i + 3] as number) - ax, (line[i + 4] as number) - ay];
+      const len = Math.sqrt(ex * ex + ey * ey);
+      if (len === 0) continue;
+      const [ux, uy] = [ex / len, ey / len];
+      // A causeway lies on a bank of rocks.
+      const overWater = i > 0 && i + 6 < line.length && own(i / 3);
+      for (let d = 0; kind === "causeway" && overWater && d < len; d += 5) {
+        for (const s of [-1, 1]) {
+          const off = (half + rng.range(3, 7)) * s;
+          const at = d + rng.range(0, 4);
+          const [x, y] = [ax + ux * at - uy * off, ay + uy * at + ux * off];
+          if (!holds(town, x, y)) out.spot(SPOT.rock, x, y, ux, uy);
+        }
+      }
+      for (; next < len; next += 28) {
+        const off = (half + 0.6) * side;
+        const [x, y] = [ax + ux * next - uy * off, ay + uy * next + ux * off];
+        if (own(i / 3) && !holds(town, x, y)) out.spot(SPOT.lamp, x, y, ux * side, uy * side);
+        side = -side;
+      }
+      next -= len;
     }
   }
 }

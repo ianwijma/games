@@ -215,6 +215,23 @@ export function coastMesh(coast: Coast): Uint8Array<ArrayBuffer> {
     () => [235, 0],
     (i) => [below(i), below(i)],
   );
+  // The shadow of high ground on the water, on the side away from the sun.
+  const SUN = [0.55, 0.65];
+  const shaded = (i: number): number => {
+    const [x, y] = [at(shore, i * 2) - mx, at(shore, i * 2 + 1) - my];
+    const d = Math.hypot(x, y) || 1;
+    return Math.max(0, (x * (SUN[0] as number) + y * (SUN[1] as number)) / d) * at(drop, i);
+  };
+  strip(
+    edge,
+    (i) => {
+      const [x, y] = spot(i, 0);
+      const long = at(drop, i) * 0.9;
+      return [x + (SUN[0] as number) * long, y + (SUN[1] as number) * long];
+    },
+    (i) => (shaded(i) > 1.2 ? SURFACE.shade : -1),
+    () => [105, 105],
+  );
   // What covers the drop: a slope of rock, or a straight wall when there is no rock.
   const wallTop = (i: number) => at(sand, i) + at(rock, i);
   strip(

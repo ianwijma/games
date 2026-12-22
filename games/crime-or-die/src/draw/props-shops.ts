@@ -73,8 +73,9 @@ export const ROOFS = {
       const c: Colour = dice < 0.6 ? [128, 88, 60] : [112, 74, 62];
       for (const a of [-1.5, 1.5]) for (const b of [-1.5, 1.5]) s.beam([a, b, 0], [a * 0.9, b * 0.9, 4], 0.3, DARK);
       s.round(0, 0, 2.2, [4, 7.6], c, PATTERN.planks);
-      s.round(0, 0, 2.4, [7.6, 8.1], [84, 62, 56]);
-      s.round(0, 0, 1.4, [8.1, 9], [96, 72, 62]);
+      s.round(0, 0, 2.4, [7.6, 8.1], [176, 138, 104]);
+      s.round(0, 0, 1.5, [8.1, 8.9], [204, 166, 128]);
+      s.round(0, 0, 0.5, [8.9, 9.4], [226, 196, 160]);
     },
   },
   helipad: { sprites: [flat("helipad", 15, 15, { height: 0.3 })], glow: [150, 220, 255, 70, 20, 0] },

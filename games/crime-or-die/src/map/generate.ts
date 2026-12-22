@@ -75,7 +75,7 @@ export function* generate(settings: Settings): Generator<Step, City> {
     const ground = layStreets(settings, plan, seeds, warp, widths);
     yield { type: "ground", ground };
     const coast = coasts[plan.index] as Coast;
-    const built = buildLots(settings, plan, coast, bridges, ground.blocks, buildingSeed, pavement);
+    const built = buildLots(settings, plan, coasts, bridges, ground.blocks, buildingSeed, pavement);
     yield { type: "built", built };
     islands.push({ ...coast, ...ground, ...built });
   }

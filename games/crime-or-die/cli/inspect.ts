@@ -120,7 +120,15 @@ function check(island: Island, note: (what: string, x: number, y: number) => voi
   for (let s = 0; s < island.spotKind.length; s++) {
     const x = island.spots[s * SPOT_STRIDE] as number;
     const y = island.spots[s * SPOT_STRIDE + 1] as number;
+    // On a roof.
+    if ((island.spots[s * SPOT_STRIDE + 4] as number) > 0) continue;
     const name = names.find((n) => SPOT[n as keyof typeof SPOT] === island.spotKind[s]);
+    // A sign hangs on a wall, and boats and rocks belong in the water.
+    if (name === "sign") continue;
+    if (name === "boat" || name === "rock") {
+      if (holds(city, x, y)) note(`${name} in the city`, x, y);
+      continue;
+    }
     if (buildings.at(x, y).some((b) => within(b, x, y, 0.4)))
       note(`${name} inside a building`, x, y);
     if (water.at(x, y).some((p) => holds(p, x, y))) note(`${name} in a pond or a pool`, x, y);
@@ -144,7 +152,8 @@ function check(island: Island, note: (what: string, x: number, y: number) => voi
   }
   for (const [zone, z] of zones) {
     const share = z.empty / z.lots;
-    if (zone !== "countryside" && share > 0.2) {
+    // A handful of lots on a small island says nothing.
+    if (zone !== "countryside" && share > 0.2 && z.lots > 60_000) {
       note(`${zone}: ${Math.round(share * 20) * 5}% of the lots are empty on an island`, z.x, z.y);
     }
   }

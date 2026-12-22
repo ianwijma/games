@@ -7,7 +7,7 @@ import type { Extras, Point } from "./extras";
 import { clamp, type Rng } from "./num";
 import { holds, type Poly } from "./poly";
 import { numberOf, type Settings } from "./settings";
-import { type Taken, underBridges } from "./taken";
+import { type Land, roadsTaken, type Taken } from "./taken";
 import {
   type Bridge,
   type Coast,
@@ -38,6 +38,7 @@ class Berth {
     [from, to]: [number, number],
     readonly rng: Rng,
     private readonly bridges: Taken,
+    private readonly islands: Land,
     private readonly ax = coast.shore[from * 2] as number,
     private readonly ay = coast.shore[from * 2 + 1] as number,
     private dx = 0,
@@ -132,7 +133,7 @@ class Berth {
   clear(s0: number, s1: number, q0: number, q1: number): boolean {
     for (let s = s0; ; s = Math.min(s1, s + 24)) {
       for (let q = q0; ; q = Math.min(q1, q + 24)) {
-        if (!this.free(s, q, 3)) return false;
+        if (!this.free(s, q, 3) || (q < -12 && this.islands.at(...this.at(s, q)))) return false;
         if (q >= q1) break;
       }
       if (s >= s1) break;
@@ -195,12 +196,13 @@ export function layHarbour(
   settings: Settings,
   coast: Coast,
   bridges: Bridge[],
+  land: Land,
   rng: Rng,
 ) {
   const life = numberOf(settings, "harbour-life") / 100;
   if (life === 0 || coast.quays.length === 0) return;
-  const taken = underBridges(bridges, coast.index);
-  const berths = coast.quays.map((q) => new Berth(out, coast, q, rng, taken));
+  const taken = roadsTaken(bridges, coast);
+  const berths = coast.quays.map((q) => new Berth(out, coast, q, rng, taken, land));
   const kinds: (Terminal | null)[] = berths.map(() => null);
   const used = new Map<string, number>();
   const give = (i: number, t: Terminal) => {
@@ -234,7 +236,7 @@ export function layHarbour(
       }
     }
   }
-  breakwaters(out, coast, taken, rng);
+  breakwaters(out, coast, taken, land, rng);
   berths.forEach((b, i) => {
     const t = kinds[i];
     for (let s = 11; s < b.long - 5; s += 22) b.put("bollard", s, 1.4, "along", 0.5);
@@ -679,7 +681,7 @@ function cruise(b: Berth, deep: number, life: number) {
 }
 
 /** Two arms of rock that keep the waves out, with a light at each end. */
-function breakwaters(out: Extras, coast: Coast, taken: Taken, rng: Rng) {
+function breakwaters(out: Extras, coast: Coast, taken: Taken, land: Land, rng: Rng) {
   const n = coast.shoreKind.length;
   const isQuay = (i: number) => coast.shoreKind[(i + n) % n] === SHORE.quay;
   const at = (i: number): Point => [
@@ -705,7 +707,7 @@ function breakwaters(out: Extras, coast: Coast, taken: Taken, rng: Rng) {
       const line: Point[] = [];
       let [px, py] = [x - ox * 10, y - oy * 10];
       for (let d = 0; d <= long; d += 12) {
-        if (!taken.free(px, py, 34)) break;
+        if (!taken.free(px, py, 34) || (d > 40 && land.at(px, py))) break;
         line.push([px, py]);
         const turnIn = Math.min(1, d / long) * 0.85;
         const [vx, vy] = [ox * (1 - turnIn) + mx * turnIn, oy * (1 - turnIn) + my * turnIn];

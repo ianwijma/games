@@ -2,6 +2,7 @@
  * What stands around the buildings: fences, driveways and pools in the suburbs, dumpsters in alleys,
  * containers in industry, crops on the land. And what an open lot is used for.
  */
+import type { Design } from "./designs";
 import { band, type Extras, type Point } from "./extras";
 import { clamp, type Rng } from "./num";
 import { type Box, extent, holds, type Poly } from "./poly";
@@ -150,9 +151,11 @@ export class Yard {
   }
 }
 
-/** Around a building. `design` is the name of that building's design. */
-export function dressYard(y: Yard, zone: number, design: string) {
-  if (design === "church") return churchyard(y);
+/** Around a building of this design. */
+export function dressYard(y: Yard, zone: number, design: Design) {
+  if (design.name === "church") return churchyard(y);
+  if (design.park) return shopPark(y);
+  if (design.parts[0]?.shop && ZONES[zone] === "rich-side") return shopFront(y);
   switch (ZONES[zone]) {
     case "suburbs":
       return home(y);
@@ -176,6 +179,54 @@ export function dressYard(y: Yard, zone: number, design: string) {
 /** A strip from the street to the building. */
 function drive(y: Yard, u: number, half: number, kind: number, to: number) {
   y.ground([u - half, u + half, y.e.v0 - 1, to], kind);
+}
+
+/** A car park between the street and the shops behind it, with a sign you can read from a car. */
+function shopPark(y: Yard) {
+  const { rng, e } = y;
+  const w = y.walls as Walls;
+  const front = w.v - w.depth / 2;
+  y.ground([e.u0, e.u1, e.v0, front + 1], PATH.lot);
+  // A strip to walk on along the shops.
+  y.ground([w.u - w.width / 2, w.u + w.width / 2, front - 4, front + 0.2], PATH.paved);
+  const deep = front - 5 - (e.v0 + 1.5);
+  const rows = Math.floor(deep / PARKING.row);
+  const single = rows === 0 && deep > PARKING.place + 5;
+  const places = Math.floor((w.width - 9) / PARKING.wide);
+  const wide = places * PARKING.wide;
+  const full = rng.range(0.3, 0.85);
+  const middle = w.u + 3;
+  const fill = (v: number) => {
+    for (let i = 0; i < places; i++) {
+      const u = middle - wide / 2 + (i + 0.5) * PARKING.wide;
+      if (rng.next() < full && y.inside(u, v, 2)) y.put("car", u, v, rng.next() < 0.5 ? 1 : 3);
+    }
+  };
+  if (rows > 0) {
+    const tall = rows * PARKING.row;
+    const v0 = e.v0 + 1.5 + (deep - tall) / 2;
+    y.out.field(...y.at(middle, v0 + tall / 2), y.ux, y.uy, wide, tall, SPORT.parking);
+    for (let r = 0; r < rows; r++) {
+      fill(v0 + r * PARKING.row + PARKING.place / 2);
+      fill(v0 + (r + 1) * PARKING.row - PARKING.place / 2);
+    }
+  } else if (single) {
+    const v = front - 5.5 - PARKING.place / 2;
+    y.out.field(...y.at(middle, v), y.ux, y.uy, wide, PARKING.place, SPORT.parking);
+    fill(v);
+  }
+  y.put("billboard", e.u0 + 8, e.v0 + 1.6, 2);
+  for (const s of [-1, 1]) y.put("lamp", w.u + s * (w.width / 2 - 1.5), front - 5, 3);
+  for (let i = 0; i < 2; i++) y.drop("dumpster", 1.8, y.back, 0);
+}
+
+/** Shops among the villas: paving up to the door and some trees behind. */
+function shopFront(y: Yard) {
+  const { e } = y;
+  const w = y.walls as Walls;
+  y.ground([e.u0, e.u1, e.v0, w.v - w.depth / 2 + 0.5], PATH.paved);
+  for (let i = 0; i < 3; i++) y.drop(i === 0 ? "tree" : "bush", 2, y.back);
+  if (y.rng.next() < 0.5) y.drop("dumpster", 1.8, y.back, 0);
 }
 
 /** Rows of graves behind and beside a church, inside a low fence. */

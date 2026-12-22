@@ -18,8 +18,10 @@ import {
   spanAt,
   tightBox,
 } from "./poly";
-import { numberOf, PARKS, type Settings, ZONES } from "./settings";
+import { numberOf, PARKS, type Settings, SUBURBS, ZONES } from "./settings";
+import { dressRoof, dressShops, type House } from "./shops";
 import { dressShore } from "./shore";
+import { Land } from "./taken";
 import {
   type Bridge,
   BUILDING,
@@ -78,8 +80,16 @@ function rulesFor(settings: Settings, zone: number): ZoneRules {
 }
 
 /** Next to a highway it is a verge with a crash barrier instead of a pavement. */
-export const pavementOf = (tag: number, pavement: number): number =>
-  tag === ROAD.highway ? pavement * 1.4 : tag === ROAD.boulevard ? pavement * 1.6 : pavement;
+export const pavementOf = (tag: number, pavement: number, zone = -1): number => {
+  if (tag === ROAD.highway) return pavement * 1.4;
+  // Shopping streets have room for tables outside.
+  const shops = SHOPPING[zone] ?? 1;
+  return pavement * Math.max(tag === ROAD.boulevard ? 1.6 : 1, shops);
+};
+/** How wide the pavement is in each zone, compared with a normal one, in the order of `ZONES`. */
+const SHOPPING = [1.75, 1.55, 1.25, 1.35, 1, 1, 1.75, 1, 1];
+/** Zones where shops with a car park in front come up on any lot. */
+const MALLS = [3, 5, 6];
 
 /** How much lies about in the alleys of each zone, in the order of `ZONES`. */
 const DIRTY = [1, 0.9, 0.3, 1.2, 0.25, 0.8, 0.5, 0.2, 0];
@@ -151,7 +161,7 @@ function roomIn(lot: Poly, ux: number, uy: number, garden: number, size: number)
 export function buildLots(
   settings: Settings,
   plan: Plan,
-  coast: Coast,
+  coasts: Coast[],
   bridges: Bridge[],
   blocks: PolySet,
   seed: number,
@@ -178,11 +188,23 @@ export function buildLots(
   const variety = numberOf(settings, "building-variety") / 100;
   const yardThings = numberOf(settings, "yard-things") / 100;
   const alleyDirt = numberOf(settings, "alley-rubbish") / 100;
+  const malls = variety > 0 ? numberOf(settings, "car-park-shops") / 100 : 0;
+  const shopLife = numberOf(settings, "shop-terraces") / 100;
+  const roofLife = numberOf(settings, "roof-terraces") / 100;
+  const roofThings = numberOf(settings, "roof-things") / 100;
+  const mallDice = new Rng(seed, 45, plan.index);
+  const shopDice = new Rng(seed, 46, plan.index);
+  const roofDice = new Rng(seed, 47, plan.index);
   const zones: number[] = [];
+  /** Per building: its block. */
+  const blockOf: number[] = [];
+  let blockNow = 0;
   /** The designs of the two buildings before this one. */
   let last: [number, number] = [-1, -1];
-  dressShore(extras, settings, coast, bridges, new Rng(seed, 43, plan.index));
-  layHarbour(extras, settings, coast, bridges, new Rng(seed, 44, plan.index));
+  const coast = coasts[plan.index] as Coast;
+  const sea = new Land(coasts, plan.index);
+  dressShore(extras, settings, coast, bridges, sea, new Rng(seed, 43, plan.index));
+  layHarbour(extras, settings, coast, bridges, sea, new Rng(seed, 44, plan.index));
 
   const addLot = (lot: Poly, zone: number, building: number, park: number, firstPath: number) => {
     lots.push(lot, zone);
@@ -200,11 +222,14 @@ export function buildLots(
     corner: number,
   ): boolean => {
     const size = area(lot);
-    const spot = roomIn(lot, ux, uy, r.garden, size);
+    // Now and then shops with a car park in front, on a corner where everybody passes.
+    const odds = zone === SUBURBS ? (corner > 0 ? 3 : 0.4) : MALLS.includes(zone) ? 1 : 0;
+    const mall = odds > 0 && mallDice.next() < malls * odds;
+    const spot = roomIn(lot, ux, uy, mall ? 2 : r.garden, size);
     if (!spot) return false;
     // Along a street the fronts close up and only the depth shrinks; elsewhere both do.
-    const street = r.garden === 0;
-    const goal = clamp(r.cover, 0.01, 1) * size;
+    const street = r.garden === 0 || mall;
+    const goal = clamp(mall ? 0.86 : r.cover, 0.01, 1) * size;
     let width = spot.hi - spot.lo;
     let deep = spot.deep;
     if (street) deep = clamp(goal / width, Math.min(10, deep), deep);
@@ -215,7 +240,15 @@ export function buildLots(
     }
     const slack = spot.hi - spot.lo - width;
     const u = spot.lo + width / 2 + slack * (street ? 0.5 : rng.range(0.25, 0.75));
-    const v = spot.front + deep / 2;
+    let v = spot.front + deep / 2;
+    let kind = -1;
+    if (mall && width > 22 && deep > 26) {
+      kind = pickDesign(zone, width, deep, 1, last, mallDice, true);
+      // The shops stand at the back of the lot.
+      const front = deep * ((DESIGNS[kind] as Design).park ?? 0);
+      v += front / 2;
+      deep -= front;
+    }
     const x = u * ux - v * uy;
     const y = u * uy + v * ux;
     const dx = x - plan.x;
@@ -224,7 +257,7 @@ export function buildLots(
     const centre = zone === 0 ? 1 - skyline * clamp(far, 0, 1) : 1;
     const dice = rng.next();
     const top = Math.max(r.floorsMin, r.floorsMax * tall);
-    const kind = pickDesign(zone, width, deep, variety, last, rng);
+    if (kind < 0) kind = pickDesign(zone, width, deep, variety, last, rng);
     last = [kind, last[0]];
     const design = DESIGNS[kind] as Design;
     const wanted = r.floorsMin + (top - r.floorsMin) * centre * dice * (0.4 + 0.6 * dice);
@@ -232,6 +265,7 @@ export function buildLots(
     buildings.push(x, y, ux, uy, width, deep, floors * r.floorHeight, rng.next(), corner);
     kinds.push(kind);
     zones.push(zone);
+    blockOf.push(blockNow);
     return true;
   };
 
@@ -248,7 +282,7 @@ export function buildLots(
         depth: at(BUILDING.depth),
       };
       const design = DESIGNS[kinds[kinds.length - 1] as number] as Design;
-      dressYard(new Yard(extras, lot, ux, uy, walls, dress), zone, design.name);
+      dressYard(new Yard(extras, lot, ux, uy, walls, dress), zone, design);
       return;
     }
     const room = roomIn(lot, ux, uy, 1, area(lot));
@@ -262,9 +296,10 @@ export function buildLots(
   };
 
   for (let b = 0; b < blocks.kind.length; b++) {
+    blockNow = b;
     const zone = blocks.kind[b] as number;
     const kerb = polyAt(blocks, b);
-    const land = inset(kerb, (tag) => pavementOf(tag, pavement));
+    const land = inset(kerb, (tag) => pavementOf(tag, pavement, zone));
     if (land.x.length < 3) continue;
     verge(kerb, zone);
     const r = rules[zone];
@@ -416,6 +451,48 @@ export function buildLots(
     }
   }
   crown();
+  let line: Poly = { x: [], y: [], tag: [] };
+  let lineOf = -1;
+  for (let b = 0; b < kinds.length; b++) {
+    const at = (k: number) => buildings[b * BUILDING_STRIDE + k] as number;
+    const zone = zones[b] as number;
+    const house: House = {
+      x: at(BUILDING.x),
+      y: at(BUILDING.y),
+      ux: at(BUILDING.ux),
+      uy: at(BUILDING.uy),
+      width: at(BUILDING.width),
+      depth: at(BUILDING.depth),
+      height: at(BUILDING.height),
+      corner: at(BUILDING.corner),
+      zone,
+      design: kinds[b] as number,
+    };
+    const garden = (rules[zone] as ZoneRules).garden;
+    const block = blockOf[b] as number;
+    if (lineOf !== block) {
+      line = inset(polyAt(blocks, block), () => 0.7);
+      lineOf = block;
+    }
+    const kerb = line;
+    const free = (px: number, py: number) => {
+      if (!holds(kerb, px, py)) return false;
+      // The buildings of one block come one after the other. This one is among them.
+      for (const way of [-1, 1]) {
+        for (let o = way < 0 ? b - 1 : b; blockOf[o] === block; o += way) {
+          const its = (k: number) => buildings[o * BUILDING_STRIDE + k] as number;
+          const [dx, dy] = [px - its(BUILDING.x), py - its(BUILDING.y)];
+          const u = Math.abs(dx * its(BUILDING.ux) + dy * its(BUILDING.uy));
+          const v = Math.abs(dy * its(BUILDING.ux) - dx * its(BUILDING.uy));
+          if (u < its(BUILDING.width) / 2 - 0.3 && v < its(BUILDING.depth) / 2 - 0.3) return false;
+        }
+      }
+      return true;
+    };
+    const room = pavementOf(ROAD.street, pavement, zone) + garden;
+    dressShops(extras, house, room, shopLife, free, shopDice);
+    dressRoof(extras, house, roofLife, roofThings, roofDice);
+  }
   return {
     index: plan.index,
     lots: lots.pack(),
