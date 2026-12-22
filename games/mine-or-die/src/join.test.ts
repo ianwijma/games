@@ -301,7 +301,9 @@ describe("admit (d143, d227)", () => {
 
   it("a let-in after the run is over is refused and the joiner stays pending", async () => {
     const t = await newTable(2, { dayMinutes: 10 });
-    await t.advance(10 * 60_000 + 2000);
+    // The day's end by the test tool, not ten minutes of ticks with an area encode in each.
+    expect((await t.tool(0, "dayEnd")).outcome).toBe("accepted");
+    await t.advance(300);
     expect(hostRound(t).game.phase).toBe("over");
     const j = await join(t);
     expect(owner(t).letIn(idOf(t, j))).toBe(true);

@@ -101,7 +101,9 @@ describe("upload budget, 20 seats, the worst legal roster", () => {
     expect(bare).toBeLessThanOrEqual(MAX_SAVE_BYTES);
     expect(whole).toBeLessThanOrEqual(AREA_COMMIT_BYTES);
     tr.off();
-  });
+    // The timeout: this is 6 s of play for 20 seats, 1.2 s alone but 4 to 6 s on a loaded CI
+    // runner, so the default 5 s is no margin. Cutting the seats or the time would cut what it proves.
+  }, 30_000);
 
   it("with queuedBytes() above 64 KB no area piece is placed and snapshots go on; it resumes when the queue drains", async () => {
     const r = await worstTable(5);

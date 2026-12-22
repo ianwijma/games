@@ -62,7 +62,14 @@ export function link(rig: Rig, seat: number): Link {
   return l;
 }
 
-/** A rig of `players` seats on a map of `side` tiles. */
+/**
+ * A small test map for tests that need no room: a seat's first save ticks build the overview of
+ * the whole map (a tile generator call per cell), about 0.6 s a test at 512 tiles and a sixteenth
+ * of that at 128. A view of 9 x 9 chunks or more does not fit in it.
+ */
+export const SMALL_SIDE = 128;
+
+/** A rig of `players` seats on a map of `side` tiles (512 unless said). */
 export function rigOf(players: number, side = 512, config: Config = {}): Rig {
   return createRig(players, { seed: 5, config: { side, ...config } });
 }

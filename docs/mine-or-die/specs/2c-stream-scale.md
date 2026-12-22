@@ -391,6 +391,7 @@ What the code showed, against the text above:
 - The page asks the worker for area per seat (`{t: "areaWant", seats: [{seat, budget}]}`) when a seat's queue is empty; the worker answers in its next `save` message (`area: [{seat, pieces}]`).
 - `predict(snapshot, seat, controls, shared, cache)`; `cache` is undefined for games without `world`.
 - `@games/net` client: `sentBytes()`, `queuedBytes()`.
+- Splitter sampling (measured, 3,000 ticks, the owner encodes once per commit): an item is inside a splitter 4 ticks, so sampling every 4 ticks or faster misses none; every 5 ticks it misses 33% (busy, 6 mines) and 100% (one mine, items arrive 5 ticks apart), every 7 ticks 48% and 52%. That is why the page draws crossings itself (`BeltRuns.cross`) and `sp` lists only items standing in a blocked splitter.
 - Mine or Die: `maxPlayers` 20; version 16; map side a multiple of 16 from 64 to 65,536 (today a multiple of 64); `vw`, `vh` measured at the widest zoom 0.7 (d259); the "Zoom out" cheat does not widen the view.
 
 ## Open design findings (closed above; kept for the record)

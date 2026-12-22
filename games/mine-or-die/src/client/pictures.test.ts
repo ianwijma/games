@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { armsOf, cacheView, chestsFullOf } from "../area/guest";
-import { link, rigOf } from "../area/link";
+import { link, rigOf as rigOfSide, SMALL_SIDE } from "../area/link";
 import { type Json, pieceBytes } from "../area/wire";
 import { ARM_FRAMES } from "../art/arm";
 import type { Sprite, Sprites } from "../art/sprites";
@@ -22,7 +22,10 @@ import { type PictureMaps, readChunkPictures } from "./pictures";
 import { createRenderer, type Extras, NO_EXTRAS, type ScenePlayer } from "./render";
 import { createTileReader } from "./terrain";
 
-const C = pitCentre(512);
+/** A small map: the overview of a 512 map cost about 0.6 s in every test (see `SMALL_SIDE`). */
+const rigOf = (players: number, side = SMALL_SIDE): Rig => rigOfSide(players, side);
+
+const C = pitCentre(SMALL_SIDE);
 const X = C + 5;
 const Y = C + 6;
 const SEATS = [0, 1] as const;
@@ -241,9 +244,12 @@ describe("terrain, work highlight and carets on the owner's page and a guest's",
   });
 
   it("the tile a player is mining is lit while ore is left in it, from the page's own terrain", () => {
-    const rig = rigOf(2);
+    // The 512 map: the small test map has no ore beside its pit (this seed).
+    const side = 512;
+    const rig = rigOf(2, side);
+    const near = pitCentre(side);
     const ore = rig.find(
-      (tile, x, y) => tile.ore !== null && Math.abs(x - X) < 8 && Math.abs(y - Y) < 8,
+      (tile, x, y) => tile.ore !== null && Math.abs(x - near - 5) < 8 && Math.abs(y - near - 6) < 8,
     );
     if (!ore) throw new Error("no ore near");
     const player: ScenePlayer = {
@@ -305,7 +311,9 @@ describe("what a busy picture costs the stream", () => {
     expect(seen.size).toBeGreaterThan(0);
     expect(seen.size).toBeLessThanOrEqual(5);
     expect(rig.chestAt(X + 1, Y)?.some((s) => s !== null)).toBe(true); // it did move items
-  });
+    // The timeout: 60 s of play, 15 rules ticks and a save tick each second of it. About 1 s alone
+    // and 5 s on a loaded CI runner; shortening the minute would weaken the "at most 5" claim.
+  }, 30_000);
 
   it("an arm that stops shows idle within the hold, and not before it", () => {
     const rig = rigOf(2);

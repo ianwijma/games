@@ -56,6 +56,15 @@ export function parseKey(key: unknown): { cx: number; cy: number } | null {
 
 /** The blocked tiles of a chunk as 64 hex digits, from the same `walkable` the tick uses. */
 function blockedBits(world: World, cx: number, cy: number): string {
+  // A building covers a tile from at most one tile away (a mine's corner, a splitter's lane), so
+  // with none in this chunk or the eight around it `buildingAt` can only answer nothing: skip it.
+  let built = false;
+  for (let dy = -1; dy <= 1 && !built; dy++) {
+    for (let dx = -1; dx <= 1 && !built; dx++) {
+      const b = world.chunks[`${cx + dx},${cy + dy}`]?.b;
+      built = b !== undefined && Object.keys(b).length > 0;
+    }
+  }
   let out = "";
   for (let d = 0; d < TILES / 4; d++) {
     let nibble = 0;
@@ -63,7 +72,11 @@ function blockedBits(world: World, cx: number, cy: number): string {
       const index = d * 4 + k;
       const x = cx * CHUNK + (index % CHUNK);
       const y = cy * CHUNK + Math.floor(index / CHUNK);
-      const open = walkable(tileAt(world, x, y), buildingAt(world, x, y), isPit(world, x, y));
+      const open = walkable(
+        tileAt(world, x, y),
+        built ? buildingAt(world, x, y) : undefined,
+        isPit(world, x, y),
+      );
       nibble = nibble * 2 + (open ? 0 : 1);
     }
     out += nibble.toString(16);

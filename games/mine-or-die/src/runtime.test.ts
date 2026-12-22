@@ -10,6 +10,7 @@ import { describe, expect, it } from "vitest";
 import { pitCentre } from "./gen";
 import { countItem } from "./inventory";
 import { trackedGame } from "./testing";
+import { tools } from "./tools/host";
 import type { Action, Config, Controls, Event, Head, Snapshot } from "./types";
 import { NEUTRAL_CONTROLS } from "./types";
 import { isBlocked, tileAt, type WorldView } from "./world";
@@ -31,10 +32,19 @@ function must<T>(v: T | undefined | null): T {
 
 async function open(players: number, config: Config = {}): Promise<Table> {
   tracked = trackedGame();
-  const t = (await createRealtimeTable(tracked.game, { players })) as Table;
+  const t = (await createRealtimeTable(tracked.game, { players, tools })) as Table;
   await t.run(t.sessions[0]?.configure({ seed: SEED, ...config }) as Promise<void>);
   await t.start();
   return t;
+}
+
+/**
+ * The day's end by the test tool (the clock jumps to one tick before it, the next tick runs the
+ * normal end), instead of ten minutes of ticks, each with an area encode for every seat.
+ */
+async function endOfDay(t: Table): Promise<void> {
+  expect((await t.tool(0, "dayEnd")).outcome).toBe("accepted");
+  await t.advance(300);
 }
 
 const newTable = (players = 2): Promise<Table> => open(players);
@@ -263,7 +273,7 @@ describe("runtime: a full round and refusals after the end (required tests 1 and
       outcome: "refused",
       message: "The day is over.",
     });
-    await t.advance(10 * 60 * 1000 + 2000);
+    await endOfDay(t);
     expect(hostRound(t).game.phase).toBe("over");
     expect(hostRound(t).game.earned).toBe(0);
     for (let i = 0; i < 2; i++) {
@@ -306,7 +316,7 @@ describe("runtime: a full round and refusals after the end (required tests 1 and
       (s) => s !== null && (s.item === "wood" || s.item === "plank"),
     );
     expect(await t.act(0, { type: "sell", slot })).toEqual({ outcome: "accepted" });
-    await t.advance(10 * 60 * 1000 + 2000);
+    await endOfDay(t);
     const earned = hostRound(t).game.earned;
     expect(earned).toBeGreaterThan(0);
     expect(hostRound(t).game.phase).not.toBe("day");
