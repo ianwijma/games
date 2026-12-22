@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Crime or Die: design overview</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script src="app.js"></script>
+</head>
+<body data-page="index">
+<main>
+  <h1>Crime or Die</h1>
+  <p class="lede">A top-down city game for 1 to 8 friends, on phone and desktop. Smash things all day for cash. Bank it before the police catch you. Spend it at night. Miss the daily quota and the run ends.</p>
+  <p><span class="b b-dec">Decided</span> means the owner confirmed it. <span class="b b-prop">Proposed</span> means a starting idea, tuned by playing. Nothing is built yet (decision 3). "Crime or Die" is a codename.</p>
+
+  <div class="cards">
+    <div class="card"><p class="small muted">Players</p><p class="big">1 to 8</p><span data-d="4,17"></span></div>
+    <div class="card o"><p class="small muted">One day</p><p class="big">15 min</p><span data-d="16"></span></div>
+    <div class="card t"><p class="small muted">Day 1 quota, solo</p><p class="big">$5,000</p><span data-d="82"></span></div>
+    <div class="card"><p class="small muted">Islands</p><p class="big">1 to 4</p><span data-d="36"></span></div>
+    <div class="card o"><p class="small muted">Owner decisions</p><p class="big">114</p><a href="decisions.html">See all</a></div>
+  </div>
+
+  <h2>The loop</h2>
+  <p>One run is this loop, repeated. Tap a step to read more.</p>
+  <div class="loop" role="list">
+    <a class="node day" href="earning.html" role="listitem"><b><span class="n">1</span>Day</b>15 minutes. Wreck things, steal cars, rob stores, do jobs. Cash is carried, not safe.</a>
+    <div class="arrow" aria-hidden="true">&darr;<span class="side"></span></div>
+    <a class="node day" href="journey.html#bank" role="listitem"><b><span class="n">2</span>Bank</b>Take cash to a banking spot or safehouse. Only banked cash counts.</a>
+    <div class="arrow" aria-hidden="true">&darr;</div>
+    <a class="node night" href="gear.html#night" role="listitem"><b><span class="n">3</span>Night</b>Shop screen. Spend the team wallet on gear for tomorrow.</a>
+    <div class="arrow" aria-hidden="true">&darr;</div>
+    <a class="node q" href="coop.html#quota" role="listitem"><b><span class="n">4</span>Quota</b>The team must bank the daily quota. It grows every day.</a>
+  </div>
+  <div class="loopnote">
+    <div><b>Quota hit</b><br>Next morning. The quota is higher (10, 20 or 30% by difficulty).</div>
+    <div><b>Quota missed</b><br>Game over: "LIGHTS OUT". The save is marked ended.</div>
+  </div>
+  <p class="small muted">The loop comes from <span data-d="5,15,18,25"></span></p>
+
+  <h2>What makes it different</h2>
+  <div class="cards">
+    <div class="card o"><h3>Greed against getting home</h3><p>Every hit shows +$ at once. But the cash sits in your pocket until you bank it. Downed or arrested means you lose it.</p><span data-d="18,23,30"></span></div>
+    <div class="card t"><h3>Co-op with friendly fire</h3><p>One team wallet, personal gear. Teammates revive you and hand over cash. Friendly fire is on by default.</p><span data-d="25,48,69"></span></div>
+    <div class="card"><h3>Deep police</h3><p>Sight cones, witnesses who phone it in, a search circle, and police who remember your car.</p><span data-d="22"></span></div>
+    <div class="card o"><h3>A new city every run</h3><p>1 to 4 generated islands. Same map every day, new traffic and jobs.</p><span data-d="9,36,46"></span></div>
+  </div>
+
+  <h2>Look and tone</h2>
+  <div class="kv">
+    <div><dt>Art</dt><dd>Gritty pixel art, "Dusk shopfronts": lit shopfronts, neon doors, pools of light. <span data-d="11,29"></span></dd></div>
+    <div><dt>Camera</dt><dd>Straight top-down. Tall buildings lean outward. Zooms out with speed. <span data-d="12"></span></dd></div>
+    <div><dt>Tone</dt><dd>Cartoon, no gore. People knocked over see stars, then get up and run. <span data-d="14"></span></dd></div>
+    <div><dt>Own identity</dt><dd>Its own city, cars, names and art. Nothing copied from an existing game. <span data-d="11,47"></span></dd></div>
+  </div>
+  <figure>
+    <img src="img/town-r2-landscape.webp" alt="Mockup of the chosen look: a pixel town street at dusk with lit shopfronts" loading="lazy">
+    <figcaption>The accepted look, "R2: Dusk shopfronts". Tap to enlarge. More on the <a href="screens.html">Screens</a> page.</figcaption>
+  </figure>
+
+  <h2>Where the design stands</h2>
+  <div class="kv">
+    <div><dt><span class="b b-dec">Decided</span></dt><dd>Loop, quota, cash and banking, police, downed and arrested, vehicles, weapons, shop, settings, HUD, day end, game over, audio, and the map rules. No open owner questions.</dd></div>
+    <div><dt><span class="b b-later">Waits</span></dt><dd>Exact timings, respawn spots, item and target prices, inside the confirmed bands (decision 96). Every map range.</dd></div>
+    <div><dt><span class="b b-prop">Next</span></dt><dd>A map generator prototype with a simple explorer, <b>only when the owner says go</b> (decision 85). Nothing else is built before that.</dd></div>
+  </div>
+
+  <h2>Pages</h2>
+  <div class="cards">
+    <a class="card" href="journey.html"><h3>Player journey</h3><p>Lobby to game over, step by step.</p></a>
+    <a class="card o" href="earning.html"><h3>Earning</h3><p>Damage, theft, hit list, hold-ups, jumps. Pay calculator.</p></a>
+    <a class="card t" href="police.html"><h3>Police and heat</h3><p>Five heat levels. Downed and arrested.</p></a>
+    <a class="card" href="gear.html"><h3>Gear and shop</h3><p>Weapons, vehicles, transit, the night shop.</p></a>
+    <a class="card o" href="coop.html"><h3>Co-op rules</h3><p>Owner, joining, leaving, quota calculator.</p></a>
+    <a class="card t" href="screens.html"><h3>Screens</h3><p>Mockups of the look, HUD and menus.</p></a>
+    <a class="card" href="map.html"><h3>Map</h3><p>Islands, zoning, transit, generator numbers.</p></a>
+    <a class="card o" href="decisions.html"><h3>Decisions</h3><p>All 114 rows. Search and filter.</p></a>
+    <a class="card t" href="research.html"><h3>Research</h3><p>What was measured and what was guessed.</p></a>
+  </div>
+  <p class="small muted">Source: <code>docs/crime-or-die/</code> in the games repo. The repo files win if this site disagrees.</p>
+</main>
+</body>
+</html>

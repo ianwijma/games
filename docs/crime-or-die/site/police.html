@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Police and heat | Crime or Die</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script src="app.js"></script>
+</head>
+<body data-page="police">
+<main>
+  <h1>Police and heat</h1>
+  <p class="lede">Heat has five levels, shown as colour-safe siren lights. Heat is per player: police chase the one who did it. <span data-d="22,49,79"></span></p>
+
+  <h2>Five heat levels</h2>
+  <p>Who shoots is decided (decision 57). The triggers and units are <span class="b b-prop">Proposed</span>.</p>
+  <div class="heat">
+    <div class="heatrow"><div class="heatlvl"><span class="num">1</span><span class="sir"><i class="on"></i><i></i><i></i><i></i><i></i></span></div><div class="txt"><b>Chase and arrest. No shooting.</b>Trigger: a crime seen by a cop, or reported. One patrol car chases and tries to arrest you.</div></div>
+    <div class="heatrow"><div class="heatlvl"><span class="num">2</span><span class="sir"><i class="on"></i><i class="on"></i><i></i><i></i><i></i></span></div><div class="txt"><b>More police. Still no shooting.</b>Trigger: shots fired, a hold-up, a stolen patrol car. Patrol boats start here.</div></div>
+    <div class="heatrow shoot"><div class="heatlvl"><span class="num">3</span><span class="sir"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i></span></div><div class="txt"><b>Police shoot and ram. They can down you.</b>Trigger: a police car wrecked. Roadblocks, spike strips. Bridges blocked. Transit stops refuse you.</div></div>
+    <div class="heatrow shoot"><div class="heatlvl"><span class="num">4</span><span class="sir"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i></span></div><div class="txt"><b>Helicopter and armoured vans.</b>Trigger: lots of police wrecked. Helicopter spotlight.</div></div>
+    <div class="heatrow shoot"><div class="heatlvl"><span class="num">5</span><span class="sir"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span></div><div class="txt"><b>Riot trucks ram you.</b>Trigger: it keeps going. Pays the most: x2 on damage.</div></div>
+  </div>
+  <p class="small muted">Shooting and bridge blocks: <span data-d="42,57"></span> Transit refusal: <span data-d="98"></span></p>
+
+  <h2>Ask a question</h2>
+  <div class="widget" id="ask">
+    <label for="lvl">My heat level</label>
+    <select id="lvl">
+      <option value="0">0: nobody is after me</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option>
+    </select>
+    <label for="chased">Police are chasing me right now</label>
+    <select id="chased"><option value="yes">Yes</option><option value="no">No, I am hiding</option></select>
+    <div class="result" aria-live="polite"><div id="answers"></div></div>
+  </div>
+
+  <h2>How police find and lose you</h2>
+  <div class="cards">
+    <div class="card"><h3>Sight cones</h3><p>Police see in cones, not all round.</p><span data-d="22"></span></div>
+    <div class="card o"><h3>Witnesses</h3><p>A witness gets a phone icon and calls it in after 3 s. Scare or outrun them first and there is no heat.</p><span data-d="22,84"></span></div>
+    <div class="card t"><h3>Search circle</h3><p>When they lose you, a circle shows on the minimap. Leave it unseen and heat drops to 0 at once.</p><span data-d="22,58"></span></div>
+    <div class="card"><h3>Your car</h3><p>Police remember your car. Swap cars or pay about $500 at a respray shop.</p><span data-d="22,84"></span></div>
+  </div>
+
+  <h2>Rules that matter in co-op</h2>
+  <div class="kv">
+    <div><dt>Per player</dt><dd>Police chase the one who did it. <span data-d="49"></span></dd></div>
+    <div><dt>In a vehicle</dt><dd>The vehicle carries the highest heat of anyone inside. Each player keeps their own heat on getting out. Heat from a shot goes to the shooter. <span data-d="100"></span></dd></div>
+    <div><dt>Handing over cash</dt><dd>Allowed while chased, but the receiver's heat goes up by 1. <span data-d="97"></span></dd></div>
+    <div><dt>Police cars</dt><dd>Patrol cars can be stolen (instant heat 2). Armoured and riot trucks cannot. <span data-d="59"></span></dd></div>
+    <div><dt>Strength</dt><dd>A locked lobby setting: low, normal or high police count per heat level and reaction speed. <span data-d="52,92"></span></dd></div>
+    <div><dt>Transit</dt><dd>Riding freezes heat: no cool-off, no chase. Stops refuse you at heat 3 or more. <span data-d="84,98"></span></dd></div>
+    <div><dt>Water</dt><dd>The storm channel is a concrete lane cars can drive in to lose police. <span data-d="89"></span></dd></div>
+  </div>
+
+  <h2 id="downed">Downed and arrested</h2>
+  <p>You are never "killed". You are downed (health zero) or arrested. A teammate gets a short window to help. <span data-d="23"></span></p>
+  <div class="cards">
+    <div class="card o"><h3>Downed</h3><p>Health hits zero. You lie dazed, still holding your cash. A countdown starts.</p><p class="small"><span class="b b-prop">Proposed</span> 20 s window.</p></div>
+    <div class="card"><h3>Arrested</h3><p>At heat 1 or more, caught on foot, or in a car stuck still for 3 s with a cop next to it. You are cuffed in a patrol car that drives to the station.</p><span data-d="23,60"></span></div>
+    <div class="card t"><h3>Revive or free</h3><p>A teammate holds Help next to you for 3 s, or wrecks the patrol car to free you.</p><p class="small"><span class="b b-prop">Proposed</span> times</p></div>
+  </div>
+  <div class="kv">
+    <div><dt>Give up</dt><dd>A button skips the wait.</dd></div>
+    <div><dt>Window runs out</dt><dd>You lose all the cash you carry. It is gone, not dropped. <span class="b b-prop">Proposed</span> when police or an accident did it.</dd></div>
+    <div><dt>Downed by a teammate</dt><dd>Your carried cash drops at once as a pickup anyone can grab. <span data-d="93,108"></span></dd></div>
+    <div><dt>Respawn</dt><dd>After 5 s. Heat clears. At the nearest hospital (downed) or the station (arrested). <span data-d="84"></span></dd></div>
+    <div><dt>Kept</dt><dd>Bought gear stays. Pickup guns were today-only anyway. A wrecked bought car can be repaired for a fee. <span data-d="23,64,104"></span></dd></div>
+    <div><dt>Solo</dt><dd>No revive window: a lone player loses carried cash at once and respawns. <span data-d="34"></span></dd></div>
+    <div><dt>Co-op down to one</dt><dd>Keeps co-op rules, window included. <span data-d="112"></span></dd></div>
+    <div><dt>Friendly fire</dt><dd>On by default. Never hits teammates in the same vehicle. <span data-d="48,99"></span></dd></div>
+  </div>
+</main>
+<script>
+(function () {
+  var lvl = document.getElementById("lvl"), ch = document.getElementById("chased"), out = document.getElementById("answers");
+  function row(q, a) { return "<p style='margin:0 0 .6rem'><b>" + q + "</b><br>" + a + "</p>"; }
+  function go() {
+    var h = +lvl.value, chased = ch.value === "yes" && h > 0;
+    if (h === 0) chased = false;
+    var s = "";
+    s += row("Can I bank at a normal banking spot?", chased ? "No. Banking spots refuse cash while police chase you. Lose them first, or run to a safehouse." : "Yes.");
+    s += row("Can I bank at a safehouse?", "Yes, even while chased.");
+    s += row("Can police shoot me?", h >= 3 ? "Yes. From heat 3 they shoot, ram and can down you." : "No. They try to arrest you.");
+    s += row("Can I use transit?", h >= 3 ? "No. Stops refuse players at heat 3 or more." : "Yes. Riding freezes your heat.");
+    s += row("Are bridges blocked?", h >= 3 ? "Police can block the crossing ahead. Use the other crossing, water or the channel." : "Not yet.");
+    s += row("How do I lose them?", h === 0 ? "Nothing to lose." : "Leave the search circle unseen: heat drops to 0 at once. Or swap cars, or pay for a respray (about $500).");
+    s += row("Heat payout bonus", "x" + (1 + h * 0.2).toFixed(1) + " on damage (a straight line from x1 to x2, my guess).");
+    out.innerHTML = s;
+  }
+  lvl.addEventListener("input", go); ch.addEventListener("input", go); go();
+})();
+</script>
+</body>
+</html>

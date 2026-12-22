@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Decisions | Crime or Die</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script src="app.js"></script>
+<script src="decisions-data.js"></script>
+</head>
+<body data-page="decisions">
+<main>
+  <h1>Decisions</h1>
+  <p class="lede">All 114 rows the owner confirmed. The log is append only: a changed decision gets a new row that names the row it changes.</p>
+  <p><span class="b b-game">GAME</span> is about this game. <span class="b b-core">CORE</span> is about the shared libraries. Only 2 rows are CORE: 17 (1 to 8 players) and 19 (city repair and saving at night). The topic tags are added on this site to help you filter. They are not in the source.</p>
+
+  <div class="widget">
+    <label for="q">Search words or a number</label>
+    <input id="q" class="search" type="search" placeholder="for example: heat, quota, 48" autocomplete="off">
+    <label style="margin-top:1rem">Type</label>
+    <div class="chips" id="types">
+      <button class="chip" type="button" data-type="" aria-pressed="true">All</button>
+      <button class="chip" type="button" data-type="G" aria-pressed="false">GAME</button>
+      <button class="chip" type="button" data-type="C" aria-pressed="false">CORE</button>
+    </div>
+    <label>Topic</label>
+    <div class="chips" id="topics"></div>
+    <div class="chips"><button class="chip" type="button" id="changed" aria-pressed="false">Only rows that were changed later</button><button class="chip" type="button" id="reset">Clear all filters</button></div>
+  </div>
+
+  <p class="count" id="count" aria-live="polite"></p>
+  <div class="dlist" id="list"></div>
+  <p class="muted" id="none" hidden>No decision matches. Try fewer words, or clear the filters.</p>
+</main>
+<script>
+(function () {
+  var D = window.DECISIONS, T = window.DECISION_TOPICS;
+  var topicOf = {};
+  Object.keys(T).forEach(function (t) { T[t].forEach(function (n) { topicOf[n] = t; }); });
+
+  // Which rows change other rows
+  var changes = {}, changedBy = {};
+  D.forEach(function (d) {
+    var re = /(Refines|Replaces|Fills in)\s+rows?\s+(\d+(?:\s*(?:,|and)\s*\d+)*)/g, m;
+    while ((m = re.exec(d[2]))) {
+      m[2].match(/\d+/g).forEach(function (n) {
+        n = +n;
+        (changes[d[0]] = changes[d[0]] || []).push([m[1], n]);
+        (changedBy[n] = changedBy[n] || []).push([m[1], d[0]]);
+      });
+    }
+  });
+  (changedBy[76] = changedBy[76] || []).push(["Wording set by", 94]);
+  var replaced = {};
+  D.forEach(function (d) { if (/Replaces row \d+/.test(d[2])) replaced[+d[2].match(/Replaces row (\d+)/)[1]] = d[0]; });
+
+  function link(n) { return '<a href="#d' + n + '">' + n + "</a>"; }
+  function esc(s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;"); }
+
+  var list = document.getElementById("list");
+  var rows = D.map(function (d) {
+    var n = d[0], a = document.createElement("article");
+    a.className = "drow" + (replaced[n] ? " old" : "");
+    a.id = "d" + n;
+    var meta = '<span class="b ' + (d[1] === "C" ? "b-core" : "b-game") + '">' + (d[1] === "C" ? "CORE" : "GAME") + "</span>" +
+      '<span class="b b-later">' + topicOf[n] + "</span>";
+    if (replaced[n]) meta += ' <span class="b b-prop">Replaced by ' + replaced[n] + "</span>";
+    var after = (changedBy[n] || []).filter(function (c) { return !(replaced[n] && c[1] === replaced[n]); })
+      .map(function (c) { return (c[0] === "Refines" ? "Refined by " : c[0] === "Fills in" ? "Filled in by " : c[0] === "Replaces" ? "Replaced by " : c[0] + " ") + link(c[1]); });
+    var before = (changes[n] || []).map(function (c) { return (c[0] === "Fills in" ? "Fills in " : c[0] === "Replaces" ? "Replaces " : "Refines ") + link(c[1]); });
+    var extra = before.concat(after);
+    if (extra.length) meta += ' <span class="small muted">' + extra.join(" &middot; ") + "</span>";
+    a.innerHTML = '<div class="no">' + n + "</div><div><p>" + esc(d[2]) + '</p><div class="meta">' + meta + "</div></div>";
+    list.appendChild(a);
+    return { n: n, type: d[1], topic: topicOf[n], text: (n + " " + d[2] + " " + topicOf[n]).toLowerCase(), el: a, changed: !!(changedBy[n] || replaced[n]), };
+  });
+
+  var st = { q: "", type: "", topic: "", changed: false };
+  var $q = document.getElementById("q"), $count = document.getElementById("count"), $none = document.getElementById("none");
+  var typeBtns = document.querySelectorAll("#types .chip"), topicBox = document.getElementById("topics"), topicBtns = [];
+
+  function mkTopic(label, val) {
+    var b = document.createElement("button");
+    b.type = "button"; b.className = "chip"; b.setAttribute("data-topic", val);
+    b.setAttribute("aria-pressed", val === "" ? "true" : "false"); b.textContent = label;
+    b.addEventListener("click", function () { st.topic = val; render(); });
+    topicBox.appendChild(b); topicBtns.push(b);
+  }
+  mkTopic("All topics", "");
+  Object.keys(T).forEach(function (t) { mkTopic(t + " (" + T[t].length + ")", t); });
+  typeBtns.forEach(function (b) { b.addEventListener("click", function () { st.type = b.getAttribute("data-type"); render(); }); });
+  $q.addEventListener("input", function () { st.q = $q.value.trim().toLowerCase(); render(); });
+  var $ch = document.getElementById("changed");
+  $ch.addEventListener("click", function () { st.changed = !st.changed; render(); });
+  document.getElementById("reset").addEventListener("click", function () { st = { q: "", type: "", topic: "", changed: false }; $q.value = ""; render(); });
+
+  function render() {
+    var words = st.q ? st.q.split(/\s+/) : [], shown = 0;
+    rows.forEach(function (r) {
+      var ok = (!st.type || r.type === st.type) && (!st.topic || r.topic === st.topic) && (!st.changed || r.changed) &&
+        words.every(function (w) { return /^\d+$/.test(w) ? String(r.n) === w || r.text.indexOf(w) >= 0 : r.text.indexOf(w) >= 0; });
+      r.el.hidden = !ok; if (ok) shown++;
+    });
+    typeBtns.forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-type") === st.type)); });
+    topicBtns.forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-topic") === st.topic)); });
+    $ch.setAttribute("aria-pressed", String(st.changed));
+    $count.textContent = "Showing " + shown + " of " + rows.length + " decisions";
+    $none.hidden = shown !== 0;
+  }
+  function jump() {
+    var h = location.hash;
+    if (!/^#d\d+$/.test(h)) return;
+    var r = rows.filter(function (x) { return "#d" + x.n === h; })[0];
+    if (!r) return;
+    if (r.el.hidden) { st = { q: "", type: "", topic: "", changed: false }; $q.value = ""; render(); }
+    r.el.scrollIntoView({ block: "center" });
+  }
+  window.addEventListener("hashchange", jump);
+  render();
+  setTimeout(jump, 50);
+})();
+</script>
+</body>
+</html>

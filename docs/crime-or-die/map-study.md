@@ -2,17 +2,21 @@
 
 The study behind [map.md](map.md), the recipe the map generator will follow
 (decision 85). The owner's map decisions that came out of it are 86 to 91:
-a random transit mix, hub ~7.5 km, random hilliness, a river plus a storm
-channel, swimming, one airport on the hub. It covers the main GTA maps, real-world urbanism and procedural
+a random transit mix, island sizes (now decision 138), random hilliness, a river
+plus a storm channel, swimming, one airport on the hub. Decisions 134 to 138
+refine them. It covers the main GTA maps, real-world urbanism and procedural
 generation. Patterns only: our map copies no places, shapes or names
 (decision 47).
 
-**Sources and confidence.** Sixteen research reports, saved outside the repo.
-They are listed at the end. Wiki sizes are fan estimates and often disagree by
-±20%. The block, road and bridge numbers come from a visual study that measured
-overview maps against their known scale. Those are marked **M** (measured) or
-**E** (estimated, ±30%). Drawn road widths on game maps are stylised and run
-wide.
+**Sources and confidence.** Nineteen research reports in
+[research/](research/README.md). Wiki sizes are fan estimates and often disagree by
+±20%; for GTA VI the reports and fan maps disagree even more. The block, road
+and bridge numbers come from a visual study that measured overview maps against
+their known scale. Those are marked **M** (measured) or **E** (estimated, ±30%).
+GTA IV's bounding box differs between reports, so its M blocks carry about ±15%.
+Vice City's M values are weak: its sketch does not match other sources. Drawn
+road widths on game maps are stylised and run wide. A plain "V" means GTA V;
+only the Source column of section 6 uses V for "verified" and I for "inferred".
 
 ## 1. The maps at a glance
 
@@ -20,18 +24,20 @@ wide.
 | ------------------ | -------------------------- | ---------- | ------------------------------------------- | ------------------ | -------------------------------------------- | ------------------------------------- | -------------------------------- | ---------------- |
 | GTA 1 (97)         | 3 cities, ~1 km² each      | ~50% M     | River city: 3 landmasses + islets           | ~100%              | 3 short, 100–150 m M; tunnel system          | Two avenues crossing like a plus      | none                             | ?                |
 | GTA 2 (99)         | 3 districts, ~1 km² each   | ~95% M     | Districts, water at the edge                | ~100%              | 0                                            | Two nested arterial rings             | none                             | ? (roads stack)  |
-| GTA III (01)       | 8.1 km² (4.4)              | ~32% M     | 3 in a row                                  | ~75%               | 2 big (610, 750 m M) + a 4-portal tunnel     | Rim road per island                   | SW corner, 2 runways, ~1 × 0.7 km | 20 (8/4/8)      |
-| Vice City (02)     | 9.1 km² (5.6)              | ~24–62%    | 2 big + 6 islets                            | ~85%               | 4 bay crossings, 190–410 m M                 | One coastal trunk + 3 spurs           | SW peninsula, 4 runways, ~1.6 × 1 km | 36           |
-| San Andreas (04)   | 38 km² (31.5)              | ~70% M     | 1 state, bays, 3 lakes                      | ~36% (3 cities)    | ~6, 150–600 m E; dams, causeway              | Ring round one city + spokes          | One per city                     | 70 (51 in cities) |
+| GTA III (01)       | 8.1 km² (4.4)              | ~32% E of a 4 × 4 km sheet | 3 in a row                                  | ~75%               | 2 big (610, 750 m M) + a 4-portal tunnel     | Rim road per island                   | SW corner, 2 runways, ~1 × 0.7 km | 20 (8/4/8)      |
+| Vice City (02)     | 9.1 km² (5.6)              | ~24–62%    | 2 big + 6 islets                            | ~85%               | 4 bay crossings; 3 measured, 190–410 m M     | One coastal trunk + 3 spurs           | SW peninsula, 2–4 runways (sources differ), ~1.6 × 1 km | 36 |
+| San Andreas (04)   | 38 km² (31.5)              | ~70% M     | 1 state, bays, 3 lakes                      | ~36% E (3 cities); the sizes in section 2 give ~47% | ~6, 150–600 m E; dams, causeway              | Ring round one city + spokes          | One per city                     | 70 (51 in cities) |
 | GTA IV (08)        | 16 km² (7–8.4)             | ~45% M     | 4 big + 3 tiny islands                      | ~100%              | 7 bridges + 1 tunnel, 400–760 m M            | One freeway per island, shore loops   | East edge, ~0.9 × 1 km           | 50               |
 | GTA V (13)         | 76 km² (48)                | ~63%       | 1 island                                    | ~31%               | ~1 big 650 m M; tunnels in passes            | Radial spokes, coastal highway        | SW tip, 3 runways 595–740 m      | 50 (38–40 city)  |
 | GTA VI (26)        | ~150–175 km² (85–114) E    | ~24% E     | Mainland, barrier island, keys chain        | ~25%               | Causeways, a ~3.6 km chain E                 | N–S trunk + E–W spur, no ring         | Inland S, 2 runways, 1.5 × 1.7 km | ?               |
 
 **Scale lesson.** A GTA city island is 1.5 to 2.5 km across, with straits of
-400 to 900 m (III, IV, M). Our buildings are 3x the lot size (decision 35), so a
-5 km island holds about as many blocks across as a GTA city island
-(see section 6). Decision 45's 5 to 7.5 km is right **because** of the 3x
-scale, not in spite of it.
+400 to 900 m (III, IV, M). That is 10 to 17 residential blocks across. Our 3x
+(decision 35) compares with our own mockup, not with GTA, so it does not explain
+bigger islands. The owner has since made ours smaller: the hub 5 to 7 km, the
+others 3.5 to 5 km (decision 138). Four islands are about 40 to 95 km² of land,
+against about 48 km² for GTA V. That is still a lot to fill (pattern 15), so
+every island needs its own reason to visit ([map.md](map.md) section 5).
 
 ## 2. Per island and per region
 
@@ -67,6 +73,8 @@ scale, not in spite of it.
 
 Drawn by the visual study from the overview maps, 12 × 8 cells over each whole
 image, same legend, so they compare side by side. Not to scale between maps.
+**The Vice City sketch is unreliable:** it shows downtown in the lower half,
+but the era report puts it at the north end (section 2). Do not build from it.
 
 ```
 Legend  ~ water  D downtown  p poor dense  r rich  s suburbs  P park  B beach
@@ -92,15 +100,16 @@ Legend  ~ water  D downtown  p poor dense  r rich  s suburbs  P park  B beach
 | ----------- | ------------------------------------------- | ---------------------------------------------- | -------------- | ------------------------- | -------------------- | ------------------------- |
 | GTA 1       | 130–155 / 80–100 / 100–130 M                | — / 26 / 13 M                                  | ~8 M           | ~5 E                      | ~70 E                | Smooth stair-step         |
 | GTA 2       | 130–170 / 80–100 / 200 M                    | — / 16–20 / 10 M                               | 3–4 E          | ~15 E                     | ~70 E                | Straight, docks           |
-| GTA III     | 135–150 / 135–160 / 270–340 M               | — / 28–32 / 15–18 M                            | ~5 E           | ~10 E                     | ~35 E                | Smooth, bays, hills       |
+| GTA III     | 135–150, south core 270–340 / 135–160 / — M | — / 28–32 / 15–18 M                            | ~5 E           | ~10 E                     | ~35 E                | Smooth, bays, hills       |
 | Vice City   | 125–200 / ~200 / — E                        | — / 29–37 / 17 M                               | ~15 E (golf)   | ~5 E                      | ~20 E                | Smooth, long beach        |
-| San Andreas | 125–155 / 60–125 / 190–310 M                | 25 / 12–15 / 8–10 E                            | ~1 in cities E | ~5 E                      | ~36 E                | Bays and lakes, medium    |
+| San Andreas | 125–155, casino strip 190–310 / 60–125 / — M | 25 / 12–15 / 8–10 E                            | ~1 in cities E | ~5 E                      | ~36 E                | Bays and lakes, medium    |
 | GTA IV      | 80–105 / 105–170 / 150–250 M                | 18–20 / 13 / 8 M                               | ~3 M           | ~12 E                     | ~45 E                | Jagged at docks           |
 | GTA V       | 160–220 / 100–185 / 250–400 E               | 22 / 12–14 / 6–8 E                             | ~2 E           | ~8 of urban E             | ~22 E                | Smooth, beach arcs        |
 | GTA VI      | not visible                                 | not visible                                    | ~3 E           | ~5 E                      | ~25 E                | Very jagged, keys         |
 
-Across III to V: downtown blocks 80–220 m; urban 20–45% of land; parks 1–5% of
-land; big bridges 400–760 m; straits 400–900 m; airport 1–1.7 km on one edge;
+Across III to V: normal downtown blocks 80–155 m M, up to 220 m E (V), with two
+special areas up to 340 m M; industry 150–250 m M (only IV) and 250–400 m E (V);
+urban 20–45% of land; parks 1–5% of land (Vice City ~15% with golf); big bridges 400–760 m; straits 400–900 m; airport 1–1.7 km on one edge;
 port 0.8 km of 150–250 m comb piers.
 
 ## 5. Topic studies
@@ -127,7 +136,7 @@ port 0.8 km of 150–250 m comb piers.
 | Map       | Where                            | Size and runways                       | Reached by                         | Gate                          |
 | --------- | -------------------------------- | -------------------------------------- | ---------------------------------- | ----------------------------- |
 | III       | SW corner of the suburban peninsula, behind a river | ~1 × 0.7 km, 2 runways  | Main road, metro stop              | none                          |
-| Vice City | Own SW peninsula, beside a base  | ~1.6 × 1 km, 4 runways (one curved, one into the sea) | 4 bridges, road        | Weapons taken at the doors    |
+| Vice City | Own SW peninsula, beside a base  | ~1.6 × 1 km, 2–4 runways (sources differ), one into the sea | 4 bridges, road        | Weapons taken at the doors    |
 | SA        | City edges; one on an artificial islet | 2 runways in a U; freeway tunnel under one | Freeway                   | 4 stars for an early stunt jump |
 | IV        | East edge, water on 3 sides      | ~0.9 × 1 km                            | Two expressway exits + rail        | 4 stars on the runway         |
 | V         | SW tip of the city               | 3 runways, 595–740 m                   | Freeway exits, metro terminus      | 3 stars in secure zones       |
@@ -170,7 +179,7 @@ a mountain. The hills sit at the edge, away from the flat downtown.
 | Splits            | Every map splits its land into 3+ parts, each pair joined by at least one bridge.           |
 | Bridge kinds      | Suspension (the long icon), lift (can close), low arch or causeway (short), tunnel (passes police roadblocks). |
 | Coasts            | Leisure side: beach, pier, marina. Working side: cargo port, docks, industry.               |
-| Rivers, channels  | A concrete storm channel below street level, drivable, used to lose pursuers (SA, V). One main channel of 380–630 m between landmasses (IV, M). Thin concrete channels of 60–100 m through industry (M). |
+| Rivers, channels  | A concrete storm channel below street level, drivable, used to lose pursuers (SA, V). One main channel of 380–630 m between landmasses (IV, M). Thin concrete channels through industry, 60–100 m as a rule of thumb (E; no map section measured it). |
 | Canals and islets | Canals cut a beach district into islets (VC, V). Rich islets with jetties near downtown (VC). |
 | Lakes             | An inland lake or dam gives the countryside a destination (III, SA, V, VI).                  |
 | Boats             | Shortcuts and escapes; police boats in IV.                                                  |
@@ -209,24 +218,30 @@ a mountain. The hills sit at the edge, away from the flat downtown.
 | Lots         | OBB recursive split with minimum frontage, then a repair pass                                         | 50–300 ms                     | Slivers, landlocked lots                            |
 | Buildings    | A footprint grammar per zone (rectangle, L, U, courtyard, podium + tower, warehouse row) and a height from land value | ms                    | Repetition                                         |
 
-Whole pipeline: an estimated 1 to 3 s, with retries capped at 5 to 10 seeds. No
-source gives a benchmark. Seeded reproducibility needs a seeded PRNG with one
+Speeds are guesses for **one pass over one island**; the coast and terrain rows
+assume a 7.7 km grid. One pass: an estimated 1 to 3 s. No source gives a
+benchmark. Up to 4 islands with full retries would take far longer, so
+[map.md](map.md) section 10 retries single stages of single islands. The lots
+report's 10,000 to 40,000 lots of 100+ m is too high: at most about 2,500 fit on
+5 × 5 km and 4,900 on 7 × 7 km. Seeded reproducibility needs a seeded PRNG with one
 named stream per stage, sorted iteration, index tie-breaks, no engine-dependent
 maths in hashed data, and a generator version stored with the run.
 
-**Scoring a map automatically** (starting values, to be tuned by playing):
+**Scoring a map automatically.** These are the research reports' own guesses.
+The values to build from, adapted to our scale, are in [map.md](map.md)
+section 11.
 
 | Check                | Target                                                                 |
 | -------------------- | ---------------------------------------------------------------------- |
 | Landmass count       | Exactly the islands asked for; no islets under 0.05 km²                |
-| Harbour              | Mouth 150–600 m, enclosure > 0.6, low wave exposure                    |
-| Strait width         | Within the range set (ours: 1–2 km)                                     |
+| Harbour              | Mouth 150–600 m (ours: 300–500 m, hub 400–800 m), enclosure > 0.6, low wave exposure |
+| Strait width         | Within the range set (ours: 0.8–1.5 km)                                     |
 | River                | Reaches the sea; crosses the city                                       |
 | Road connectivity    | One component per island; islands joined                               |
-| Detour ratio         | 1.15–1.4                                                               |
+| Detour ratio         | 1.15–1.4 over random point pairs. Not Boeing's circuity, which works per street segment (1.01–1.15 in real cities) |
 | Dead-end share       | 5–15%                                                                  |
 | Junctions            | Mostly degree 3 and 4; none under 30°                                  |
-| Chase loops          | Several loops of 600 m–2 km per district                               |
+| Chase loops          | Several loops of 600 m–2 km per district (too weak for us: one block already passes) |
 | Straight runs        | Some ≥ 150 m per district                                              |
 | Dead zones           | < 3% of land farther than X from a road                                |
 | Orientation entropy  | Mid-range: not a pure grid, not chaos                                  |
@@ -234,14 +249,14 @@ maths in hashed data, and a generator version stored with the run.
 | Lots                 | 0 landlocked, 0 slivers after repair                                   |
 | Repetition           | Top footprint template < 25%; no run of 3 identical neighbours         |
 | Landmarks            | One per district, visible, ≥ 600 m apart                               |
-| Park access          | > 80% of homes within 400 m of a park                                  |
+| Park access          | > 80% of homes within 400 m of a park (ours: 600 m, for 3x lots)       |
 
 ## 8. Recurring patterns
 
 | #  | Pattern                                                                                                         | Seen in                     |
 | -- | --------------------------------------------------------------------------------------------------------------- | --------------------------- |
 | 1  | Water splits land into 3+ parts. Every link is a bridge or tunnel and a chokepoint.                              | all                         |
-| 2  | Downtown is central or faces the neighbour island across the water, never in a corner.                          | all                         |
+| 2  | Downtown is usually central or faces the neighbour island across the water. Exceptions: GTA 1's northeast corner, Vice City's north end. | most |
 | 3  | Two coasts, two jobs: leisure (beach, pier, marina, rich) and working (port, docks, industry).                   | III, VC, SA, IV, V, VI      |
 | 4  | Wealth by direction: rich hills and coast one way, poor dense blocks toward the port.                           | SA, V, VI                   |
 | 5  | One or two highway patterns per landmass: loop, ring, coastal trunk or spokes.                                  | SA, IV, V, VI               |
@@ -261,7 +276,7 @@ maths in hashed data, and a generator version stored with the run.
 1. **Dense centre, purposeful edge.** Keep the city compact. Everything outside it has a job and a destination.
 2. **Two coasts, two moods,** on opposite sides of each island.
 3. **Wealth by direction:** rich on high ground and the leisure coast, poor and dense toward the port.
-4. **At most two highway patterns per island,** usually a loop round downtown plus spokes to every crossing, the port and the airport.
+4. **At most two highway patterns per island,** linked to every crossing, the port and the airport. (Our islands draw from 5 skeletons, decision 136.)
 5. **Every crossing is a chokepoint, and every chokepoint offers a choice:** two links of different kinds per island pair, plus water.
 6. **One off-grid fast lane per island:** a channel or a river from the hills through the city to the port.
 7. **Long straights end in a choice:** a bridge, a tunnel, an interchange or a jump.
@@ -277,7 +292,7 @@ maths in hashed data, and a generator version stored with the run.
 
 The full reports are in [research/](research/README.md).
 
-Research reports (outside the repo, in the lead's scratchpad): first round per
+They cover: a first round per
 game; transit and metro; airports, highways and countryside; water; 2D era and
 VI; III era; HD era; visual measurements; urbanism; procedural survey;
 coastline and terrain; road networks; districts, lots and buildings. Their

@@ -1,434 +1,552 @@
 # Crime or Die: game design draft
 
-Status: design phase, nothing built (decision 3). "Crime or Die" is a codename (decision 1).
-Mechanics only. No tech, no build specs. Decided points carry their number from
-[decisions.md](decisions.md), the source of truth. Everything else says **(proposed)**.
+Status: design phase, nothing built (row 3). "Crime or Die" is a codename (row 1).
+Mechanics only. No tech, no build specs.
+
+- "Row 52" is a row in [decisions.md](decisions.md), the source of truth.
+- **(proposed)** means not decided yet.
+- "Like Mine or Die" means that game's decision.
 
 A top-down city game in the style of the late-90s top-down crime sandboxes, for
-1 to 8 friends on phone and desktop (decisions 4, 17). Its own city, cars, names
+1 to 8 friends on phone and desktop (rows 4, 17). Its own city, cars, names
 and art: nothing copied from an existing commercial game.
 
 It is a sibling of [Mine or Die](../mine-or-die/README.md) and reuses its frame:
 a run of days, a rising daily quota, day end, owner leads, save and resume.
-"Like Mine or Die" means that game's decision.
 
 ## Design status
 
 | State                      | What                                                                                              |
 | -------------------------- | ------------------------------------------------------------------------------------------------- |
-| Decided (decisions 1–96)   | Loop, quota, carried cash and banking, police, death and arrest, vehicles, weapons, shop, settings, HUD, day end, game over, audio, and the map rules: islands, sizes, zoning, water, airport, transit mix, countryside. No open owner questions. |
-| Waits for playtest numbers | Exact timings, respawn spots, item and target prices, inside the confirmed bands (decision 96). Every map range in [map.md](map.md). |
-| Next                       | The map generator prototype with a simple explorer (decision 85), **only when the owner says go**. Nothing else is built before that. |
+| Decided (rows 1 to 143)    | Loop, quota, cash and banking, police, death and arrest, vehicles, weapons, shop, settings, controls, HUD, day end, game over, audio, and the main map rules. |
+| No rule yet                | A short list in [Open points](#open-points).                                                      |
+| Waits for playtest numbers | Exact timings, respawn spots, item and target prices (row 96). Every map range in [map.md](map.md). |
+| Next                       | The map generator prototype with a simple explorer (row 85), **only when the owner says go**.     |
 
 ## Player journey
 
 One run, end to end. Each step links to its section.
 
-1. **Lobby**: the owner sets island count, difficulty, seed and police strength; friends join with the code ([Lobby and settings](#lobby-and-settings)).
+1. **Lobby**: the owner picks the settings; friends join with the code ([Lobby and settings](#lobby-and-settings)).
 2. **Run start**: everyone has fists and a bat, $0 and no car ([Lobby and settings](#lobby-and-settings)).
-3. **Morning**: a 15 s vote picks the team's safehouse; bought cars wait there ([The day](#the-day)).
-4. **Day, 15 min**: earn by damage, car theft, your own hit list and store hold-ups ([Earning: damage to cash](#earning-damage-to-cash), [Earning routes](#earning-routes)); move on foot, by car, bike, boat or tram ([Getting around](#getting-around-decision-24)); use weapons and pickups ([Weapons and pickups](#weapons-and-pickups)).
-5. **Carry and bank**: cash is carried until banked; hand it over to a runner ([Carried cash and banking](#carried-cash-and-banking)).
-6. **Heat**: police chase, block, shoot from heat 3; lose them in the search circle ([Police](#police-decision-22)). Downed or arrested: a teammate revives or frees you ([Downed, arrested, respawn](#downed-arrested-respawn-decision-23)).
-7. **Last call** at 2 min left, then the day ends; carried cash is lost ([The day](#the-day)).
+3. **Morning**: a 15 s vote picks the team's safehouse; bought cars wait there. Then the clock starts ([The day](#the-day)).
+4. **Day, 15 min**: earn by damage, car theft, jobs and store hold-ups ([Earning: damage to cash](#earning-damage-to-cash), [Earning routes](#earning-routes)); move on foot, by car, bike, boat or transit ([Getting around](#getting-around-decision-24)); use weapons and pickups ([Weapons and pickups](#weapons-and-pickups)).
+5. **Carry and bank**: cash is at risk until banked; you can hand your bag to a runner ([Carried cash and banking](#carried-cash-and-banking)).
+6. **Heat**: police chase, and shoot from heat 3; get out of the search circle unseen to lose them ([Police](#police-decision-22)). Downed or arrested: a teammate can save you ([Downed, arrested, respawn](#downed-arrested-respawn-decision-23)).
+7. **Last call** at 2 min left. Or, once the quota is banked, everyone taps "End day" ([The day](#the-day)).
 8. **Day end**: quota hit or failed, graphs, best moments and "worst" awards ([Day end](#day-end)).
-9. **Night**: the shop screen; spend the team wallet on anyone's gear, then Ready ([The night](#the-night-shop-screen-decision-25)). The game saves ([Co-op, owner, save](#co-op-owner-save)).
+9. **Night**: spend the team wallet in the shop, then Ready ([The night](#the-night-shop-screen-decision-25)). The game saves at day end and again at Ready ([Co-op, owner, save](#co-op-owner-save)).
 10. **Next morning** with a higher quota ([Quota and run](#quota-and-run)), until a quota is missed: **game over** ([Game over](#game-over)).
 
 The screens on the way: [HUD and screens](#hud-and-screens). Sound, hints and access: [Audio, onboarding, accessibility](#audio-onboarding-accessibility).
 
 ## The loop
 
-1. **Day** (15 min, decision 16): wreck things, hit people, steal cars, rob stores, do jobs (decisions 5, 20).
-2. **Carry**: every act shows +$ live, but the cash is carried, not safe (decision 18).
-3. **Bank**: take it to a banking spot or a safehouse. Only banked cash counts (decisions 18, 31).
-4. **Quota**: the team must bank a daily cash quota. Miss it and the run ends: the "or die" (decision 15).
-5. **Day end**: hit or fail splash, graphs, best moments, "worst" awards, chat (decision 75).
-6. **Night**: the shop screen. Spend the team wallet on gear for tomorrow (decision 25).
+1. **Day** (15 min, row 16): wreck things, hit people, steal cars, rob stores, do jobs (rows 5, 20).
+2. **Carry**: every act shows +$ live, but the cash is carried, not safe (row 18).
+3. **Bank**: take it to a banking spot or a safehouse. Only banked cash counts (rows 18, 31).
+4. **Quota**: the team must bank a daily cash quota. Miss it and the run ends: the "or die" (row 15).
+5. **Day end**: hit or fail splash, graphs, best moments, "worst" awards, chat (row 75).
+6. **Night**: buy gear and income upgrades, to earn more tomorrow (rows 5, 25, 124).
 
 ## Look and tone
 
 | Point     | Rule                                                                                          |
 | --------- | --------------------------------------------------------------------------------------------- |
-| Art       | Gritty pixel art, close in spirit to the late-90s genre. No copied sprites, logos or names (decision 11). |
-| Style     | "R2: Dusk shopfronts": lit shopfronts, neon doors, pools of light (decision 29).             |
-| Scale     | Buildings at 3x the R2 lot size; player, car and tram keep their size (decision 35).          |
+| Art       | Gritty pixel art, close in spirit to the late-90s genre. No copied sprites, logos or names (row 11). |
+| Style     | "R2: Dusk shopfronts": lit shopfronts, neon doors, pools of light (row 29).                   |
+| Scale     | Buildings at 3x the R2 lot size; player, car and tram keep their size (row 35).               |
 | On screen | On foot, one building front about fills a landscape phone. Driving fast, the zoom-out shows a few streets around you. (proposed) |
-| Camera    | Straight top-down. Tall buildings lean outward. Zooms out with speed (decision 12).          |
-| Tone      | Cartoon, no gore. People knocked over see stars, then get up and run (decision 14).          |
-| People    | Hitting people pays like hitting objects (decision 14).                                      |
-| Police    | Our own force, "the Patrol" (proposed name). Sirens, roadblocks.                             |
-| Deaths    | A player is "downed", not killed (decision 23 wording). Comic pop. (proposed look)           |
+| Camera    | Straight top-down. Tall buildings lean outward. Zooms out with speed (row 12).                |
+| Tone      | Cartoon, no gore (row 14). People knocked over see stars, then get up and run. (proposed)     |
+| People    | Hitting people pays like hitting objects (row 14).                                            |
+| Police    | Our own force, "the Patrol". (name proposed)                                                  |
+| Deaths    | A player is "downed", not killed (row 23). Comic pop. (look proposed)                         |
 
-Accepted look (decision 29):
+Accepted look (row 29):
 
 ![Dusk shopfronts, landscape](mockups/town-r2-landscape.webp)
 
 ![Dusk shopfronts, zoomed out](mockups/town-r2-zoomed-out.webp)
 
-Building scale (decision 35), drawn at 3x:
+Building scale (row 35), drawn at 3x:
 
 ![Building scale 3x](mockups/scale-s3.webp)
 
-Scale history: [sheet](mockups/scale-sheet.webp), [1.5x](mockups/scale-s1.5.webp), [2x](mockups/scale-s2.webp), [2x zoomed out](mockups/scale-s2-zoomed-out.webp). The R2 images above show the lot size before decision 35.
+Scale history: [sheet](mockups/scale-sheet.webp), [1.5x](mockups/scale-s1.5.webp), [2x](mockups/scale-s2.webp), [2x zoomed out](mockups/scale-s2-zoomed-out.webp). The R2 images above show the lot size before row 35.
 
 History, not the chosen style: round 1 styles ([a](mockups/a-sunny-poster.webp), [b](mockups/b-neon-night.webp), [c](mockups/c-pixel-grit.webp), [d](mockups/d-toy-diorama.webp), [art direction](mockups/art-direction.webp)), grit round ([sheet](mockups/grit-sheet.webp), [c1 landscape](mockups/grit-c1-landscape.webp), [c1 controls](mockups/grit-c1-landscape-controls.webp), [c1 portrait](mockups/grit-c1-portrait-controls.webp), [c2](mockups/grit-c2-landscape.webp), [c3](mockups/grit-c3-landscape.webp)), town round ([sheet](mockups/town-sheet.webp), [r1](mockups/town-r1-landscape.webp), [r3](mockups/town-r3-landscape.webp)). See [mockups/](mockups/README.md).
 
 ## Lobby and settings
 
-| Setting         | When                     | Values                                                                 |
-| --------------- | ------------------------ | ---------------------------------------------------------------------- |
-| Island count    | Locked for the run (52)  | 1 to 4 (decision 36).                                                  |
-| Difficulty      | Locked for the run (52)  | Changes only quota growth: 10, 20 or 30% a day (decision 53).          |
-| Seed            | Locked for the run (52)  | Random or typed.                                                       |
-| Police strength | Locked for the run (52)  | Low, normal, high: police count per heat level and reaction speed (decision 92). |
-| Banking spots   | Lobby (114)              | Density. Default: 4 to 6 per 5 to 6 km island, 8 to 12 on the hub (decision 114). Other levels, such as sparse and dense: playtest (proposed). |
-| Owner wait      | In game (52)             | Like Mine or Die 2A (decision 84).                                     |
-| Late joiners    | Always                   | Always need the owner's let-in, as in Mine or Die. No approval setting (decision 106). |
-| Friendly fire   | In game, owner (48, 52)  | On by default. The owner can switch it on the fly (decision 48).       |
-| Steering        | Personal (52)            | Screen-relative or car-relative (decision 21).                         |
+**Locked for the run** (rows 52, 114, 135). Settings start on Normal (row 135).
 
-Settings open from the lobby and from the in-game phone (decision 84).
+| Setting         | Values                                                                                     | Default |
+| --------------- | ------------------------------------------------------------------------------------------ | ------- |
+| Island count    | 1 to 4; sets the map size (row 36)                                                         | 1 (row 143) |
+| Difficulty      | Changes only quota growth: 10, 20 or 30% (rows 53, 115)                                    | Normal: 20% |
+| Quota growth    | Same step every day, or stacking on the day before (row 115)                               | Same step |
+| Police strength | Low, normal, high: police per heat level and reaction speed (row 92)                       | Normal  |
+| Banking spots   | How many per island (row 114). Other levels, such as sparse and dense (proposed)           | 4 to 6; hub 8 to 12 |
+| Seed            | Random or typed                                                                            | Random (proposed) |
 
-**Run start**: every player has fists and a bat, $0 and no car (decision 54). Day 1 shows context hints (decision 78).
+Quota growth has no lock rule of its own; locking it like difficulty is (proposed).
+
+**Can change during the run:**
+
+| Setting       | Who      | Rule                                                                 |
+| ------------- | -------- | -------------------------------------------------------------------- |
+| Owner wait    | Owner    | How long the game waits for a dropped owner, like Mine or Die (rows 52, 84). |
+| Friendly fire | Owner    | On by default; can be switched on the fly (row 48).                  |
+| Steering      | Personal | Screen-relative or car-relative (rows 21, 52).                       |
+
+- Late joiners always need the owner's let-in. There is no setting for it (row 106).
+- Settings open from the lobby and from the in-game phone (row 84).
+
+**Run start**: fists and a bat, $0 and no car (row 54). Day 1 shows context hints (row 78).
 
 ## The day
 
 | Point          | Rule                                                                                                      |
 | -------------- | --------------------------------------------------------------------------------------------------------- |
-| Length         | Fixed 15 minutes (decision 16). Room for 3 to 4 heat cycles and banking runs.                              |
-| Start          | The team starts together at one safehouse (decision 43), picked by a 15 s vote on the map. Majority wins; the owner breaks ties (decision 55). |
-| Bought cars    | Wait at the morning safehouse (decisions 25, 43).                                                         |
-| Changes daily  | Traffic, people, parked cars, wanted cars, the hit list, open stores, police patrols (decision 9).        |
-| Same every day | The map: islands, bridges, streets, buildings, ramps, transit lines, safehouses (decision 9).             |
-| City overnight | Fully repaired every night (decision 19).                                                                  |
-| Last call      | Warning at 2 min left: "bank it or lose it" (decision 84).                                                |
-| Pause          | No pause in co-op (decision 84). Solo: the phone menu pauses.                                             |
-| End early      | The team can end the day early when everyone taps "End day" (decision 113).                               |
-| Unbanked cash  | Cash still carried when the day ends is lost (decision 30).                                               |
+| Start          | One safehouse for the whole team (row 43), picked by a 15 s vote on the map. Majority wins; the owner breaks ties (row 55). No votes: yesterday's safehouse (row 135). |
+| Length         | 15 minutes (row 16). The clock starts after the vote (row 135).                                           |
+| Bought cars    | Wait at the morning safehouse (proposed). Boats: see [The night](#the-night-shop-screen-decision-25).     |
+| Changes daily  | Traffic, people, parked cars, wanted cars, jobs, open stores, police patrols (row 9).                     |
+| Same every day | The map: islands, bridges, streets, buildings, ramps, transit lines, safehouses (row 9).                  |
+| Smashed things | Return the next day: the city is repaired overnight (rows 19, 135). Traffic and people return during the day (row 135). |
+| Last call      | Warning at 2 min left: "bank it or lose it" (row 84).                                                     |
+| Pause          | No pause in co-op (row 84), except while waiting for the owner ([Co-op](#co-op-owner-save)). Solo: the phone menu pauses. (proposed) |
+| End early      | "End day" shows only once the quota is banked. Everyone must tap it; disconnected players don't count (rows 113, 128). |
+| Unbanked cash  | Cash still carried when the day ends is lost (row 30).                                                    |
 
 ## Earning: damage to cash
 
 Every hit shows a floating +$ with its combo, boredom and heat multipliers live
-(decision 18). The value goes into the player's carried cash.
+(row 18). The value goes into the player's carried cash.
 
 | Target                                         | Pays (proposed, tune by play)        |
 | ---------------------------------------------- | ------------------------------------ |
-| Small props: bins, lamps, signs, benches       | $10 to $50                           |
-| A person knocked over (decision 14)            | $50, boredom applies like any prop   |
-| Shop window, bus shelter, hydrant              | $100 to $300                         |
-| Parked car wrecked / blown up                  | $300 / $600                          |
-| Moving traffic car blown up                    | $800                                 |
-| Police car wrecked                             | $1,500 (and heat)                    |
-| Big set pieces: fuel station, billboard, crane | $2,000 to $5,000, one per district a day |
+| Small props: bins, lamps, signs, benches       | $10 to $30                           |
+| A person knocked over (row 14)                 | $30, boredom applies like any prop   |
+| Shop window, bus shelter, hydrant              | $50 to $150                          |
+| Parked car wrecked / blown up                  | $150 / $300                          |
+| Moving traffic car blown up                    | $350                                 |
+| Police car wrecked                             | $100 (little: row 118), and heat     |
+| Big set pieces: fuel station, billboard, crane | $1,000 to $2,500, one per district a day |
 
-Multipliers (decision 18 names them; decision 80 sets the start values, tuned by play):
+**Check:** two wrecked cars must never beat one stolen car (row 143). Two traffic
+cars pay $700, or $1,400 at heat 5. The cheapest stolen car pays $1,500 at full
+health (row 126). A high combo can still break this: see [Open points](#open-points).
 
-| Rule             | Effect                                                                              |
-| ---------------- | ----------------------------------------------------------------------------------- |
-| Boredom          | Each target type pays 15% less per repeat within a minute. Recovers over a minute.  |
-| Combo            | Different hits within 3 s chain a multiplier, up to x3. Variety pays.               |
-| Heat bonus       | Payout x1 at heat 0, up to x2 at heat 5. Risk pays.                                 |
-| District fatigue | A district pays 25% less once wrecked a lot. Pushes travel.                         |
-| Jump bonus       | $20 per 0.5 s of airtime off a ramp, plus one combo step on landing (decisions 41, 81). |
+Multipliers (row 18). Start values from row 80, tuned by play:
+
+| Rule             | Counts for         | Effect                                                             |
+| ---------------- | ------------------ | ------------------------------------------------------------------ |
+| Boredom          | Player (row 123)   | Each target type pays 15% less per repeat within a minute. Recovers over a minute. (time proposed) |
+| Combo            | Player (row 123)   | Different hits within 3 s chain a multiplier, up to x3. (time proposed) |
+| Heat bonus       | Player: your own heat, also in a hotter car (row 135) | x1 at heat 0, up to x2 at heat 5. |
+| District fatigue | Team (row 123)     | A district pays 25% less once wrecked a lot. Pushes travel.        |
+| Jump bonus       | Player             | $20 per 0.5 s of airtime off a ramp, plus one combo step on landing (rows 41, 81). |
+| Same car type    | Team (row 143)     | Wrecking or selling the same type again pays less each time. The drop carries over to the next days (row 118) and recovers a little every night (row 143). |
 
 ## Carried cash and banking
 
-The core tension of a day: greed against getting home (decision 18). Design (proposed unless numbered):
+The core tension of a day: greed against getting home (row 18).
 
-| Point            | Design                                                                                                    |
+**"Chased" means heat 2 or more (row 116).** That decides where you can bank:
+
+| Place          | Heat 0 or 1 | Heat 2+ (chased) | How many                                     |
+| -------------- | ----------- | ---------------- | -------------------------------------------- |
+| Banking spot   | Yes         | No (row 31)      | 4 to 6 per island, 8 to 12 on the hub (rows 114, 143) |
+| Safehouse      | Yes         | Yes (row 31), as often as you like for now (row 117) | 1 per island, 2 on the hub (row 111) |
+
+| Point            | Rule                                                                                                      |
 | ---------------- | --------------------------------------------------------------------------------------------------------- |
-| Two numbers      | HUD shows **carried** (mine, at risk) and **banked today / quota** (team) (decision 72).                  |
-| Banking spots    | Common, marked on the minimap. Refuse your cash while police chase you (decision 31). Density is a lobby setting; default 4 to 6 on a 5 to 6 km island, 8 to 12 on the hub (decisions 111, 114). |
-| Safehouses       | Rarer: 1 on a 5 to 6 km island, 2 on the hub (decision 111), each with a water door (proposed). Take your cash even while chased (decision 31). |
-| Banking          | Walk or drive in: all carried cash moves to the team wallet with a cash-count jingle. (proposed)          |
-| Chased choice    | With police on you: lose them and use a near spot, or run the long way to a safehouse. (follows from 31)  |
-| Banking run      | Cash bags are visible on a player who carries over $2,000: police and witnesses notice faster (decision 84). |
-| Handing over     | Teammates can hand cash to each other (decision 32). Stand close, one tap on Hand over gives all you carry; a runner banks for the crew (decision 84). Allowed even while chased, but the receiver's heat goes up by 1 (decision 97). |
-| Theft and jobs   | Delivered cars, hold-up tills and hit-list bounties are carried cash too, banked the same way (decision 51). |
-| Leaving          | A player who leaves on purpose mid-day loses the cash they carry (decision 84). A dropped connection keeps it: the player stays in place, idle, until they reconnect (decision 107). |
-| Quota            | Only cash banked today, at a banking spot or a safehouse, counts toward today's quota (decisions 15, 18, 31). |
+| Two numbers      | **Carried** (mine, at risk) and **banked today / quota** (team), in one HUD element (rows 72, 139).       |
+| Banking          | Walk or drive in: your whole bag moves to the team wallet, with a cash-count jingle. (proposed)           |
+| Together         | Everyone below heat 2 banks at once. In a hotter car, get out first (row 135).                            |
+| One bag          | You hand over or drop the whole bag, or nothing (row 120).                                                |
+| Handing over     | Stand close and use Hand over (rows 32, 84). Allowed while chased (row 97). The receiver gets +1 heat only if the giver is at heat 2 or more (row 143). |
+| Big bag          | Over $2,000 your cash is visible: police and witnesses notice faster (row 84). The cash bag upgrade raises that line, for example to $5,000, $15,000 and $40,000 (row 131). |
+| Theft and jobs   | Car, till and job pay is carried cash too (row 51).                                                       |
+| Leaving          | Leave on purpose mid-day: you lose your bag (row 84). Connection drops: you stay in place, idle, and keep it (row 107). |
+| Quota            | Only cash banked today counts toward today's quota (rows 15, 18).                                         |
 
 ## Earning routes
 
-| Rank | Route             | How it works                                                                                   | When                 |
-| ---- | ----------------- | ---------------------------------------------------------------------------------------------- | -------------------- |
-| 1    | Damage            | Above. Fast, low pay per act, heat builds.                                                     | v1 (decision 20)     |
-| 2    | Car theft         | A wanted board lists 3 to 5 models today. Deliver one to the chop shop, one per island. Pay = list price x car health %; under 40% health the car is refused (decision 61). Bought cars and police cars are refused (decision 109). Slower, pays more (decision 6). | v1 (decision 20) |
-| 3    | Hit list          | Each player gets their own 3 jobs a day (decision 50). Types: wreck a target, deliver a package in time, escape at heat 4, hold up a named store (decision 62). Jobs are reserved for their player, placed near today's safehouse, and only need gear the player has (decision 110). Fixed bounty. | v1 (decision 20) |
-| 4    | Store hold-ups    | Needs a drawn gun. The gun fills a bar; a teammate at the door fills it faster. The till pays by district, then the store closes for the rest of the day (decision 63). Witnesses call it in. | v1 (decision 20) |
-| 5    | Jump bonus        | Ramp airtime pays inside the combo: $20 per 0.5 s, plus one combo step (decisions 38, 41, 81). | v1 (decision 41)     |
-| 5b   | Stunt routes      | Paying for flips and set stunt jumps beyond the jump bonus.                                    | later (proposed)     |
-| 6    | Cash van heist    | A van drives a route. Stop it, crack it while a teammate holds off the police.                 | later                |
-| 7    | Fronts            | Buy a business at night; it pays a cut every day.                                              | later                |
-| 8    | Smuggling         | Crates from the docks taken by boat to another island.                                             | later (boats are v1) |
-| 9    | Turf              | Rival gang zones. Clear one for a bounty.                                                      | later                |
+Car, job and till pay are rough start ranges (row 126). Theft is slower than damage but must pay more, search and drive included (row 6).
 
-Theft pace (proposed): a delivered car is worth about 2 minutes of good damage, takes about 3 minutes, and raises no heat unless seen.
+| Route          | Pay              | How it works                                                                                   |
+| -------------- | ---------------- | ---------------------------------------------------------------------------------------------- |
+| Damage         | See above        | Fast, low pay per act, heat builds.                                                            |
+| Car theft      | $1,500 to $3,000 | Deliver to the chop shop, one per island. Pay = list price x car health %. Under 40% health: refused (row 61). |
+| Hit list       | $500 to $1,000   | Your own 3 jobs a day (row 50).                                                                |
+| Crew job       | Pays well (amount open) | One a day, needs 2 or more players (row 127). Everyone who helped gets the same share (row 143). |
+| Store hold-ups | $250 to $750     | Needs a drawn gun. The till pays by district, then the store closes for the day (row 63).      |
+| Jump bonus     | See above        | Ramp airtime inside the combo (rows 41, 81).                                                   |
+
+**Car theft**
+
+- 3 to 5 wanted models a day. Each pays once a day for the whole team (row 135).
+- They can be on other islands. Every island has at least one a day (row 143).
+- Cars that are not wanted today sell at a low price (row 143). So do police cars (row 118).
+- Bought cars are refused (row 109).
+
+**Hit list**
+
+- Types: wreck a target, deliver a package in time, escape at heat 4, hold up a named store (row 62), deliver by boat (row 133).
+- Jobs are reserved for their player and only use gear that player has (row 110).
+- They are spread over the whole island (row 129), and can be on other islands (row 143).
+- If something else destroys your target, you get a new one (row 135).
+- Each job shows a fixed bounty. (proposed)
+
+**Store hold-ups**
+
+- Takes a few seconds. A teammate at the door speeds it up. Witnesses call it in (row 135).
+
+**Later, not in v1:**
+
+| Route          | Idea                                                                               |
+| -------------- | ---------------------------------------------------------------------------------- |
+| Stunt routes   | Pay for flips and set stunt jumps. (proposed)                                      |
+| Cash van heist | Stop a van, crack it while a teammate holds off the police.                        |
+| Fronts         | Buy a business at night; it pays a cut every day.                                  |
+| Smuggling      | Crates from the docks, by boat to another island.                                  |
+| Turf           | Clear a rival gang zone for a bounty.                                              |
 
 ## Police (decision 22)
 
-Heat has five levels, shown as colour-safe siren lights (our own symbol, decision 79). Who shoots is decision 57; triggers and units are proposed.
+Heat has five levels, shown as colour-safe siren lights (row 79; the symbol is proposed). Rows 42 and 57 set who arrests, shoots and blocks bridges; other triggers and units are proposed.
 
-| Heat | Trigger (examples)                         | Response                                                                 |
-| ---- | ------------------------------------------ | ------------------------------------------------------------------------ |
-| 1    | A crime seen by a cop, or reported         | One patrol car chases and tries to arrest. No shooting (decision 57).    |
-| 2    | Shots fired, a hold-up, a stolen patrol car (decision 59) | More police, still no shooting (decision 57).             |
-| 3    | A police car wrecked                       | Police shoot and ram and can down you (decision 57). Roadblocks, spike strips, bridges blocked (decision 42). |
-| 4    | Lots of police wrecked                     | Helicopter spotlight, armoured vans.                                     |
-| 5    | Keeps going                                | Riot trucks ram you.                                                     |
+| Heat | Trigger (examples)                         | Response                                                                 | Bank at a normal spot? |
+| ---- | ------------------------------------------ | ------------------------------------------------------------------------ | ---- |
+| 1    | A crime seen by a cop, or reported         | One patrol car chases and tries to arrest. No shooting (row 57).         | Yes  |
+| 2    | Shots fired, a hold-up, a stolen patrol car (row 59) | More police, still no shooting (row 57).                       | No   |
+| 3    | Police cars wrecked                        | Police shoot, ram and can down you (row 57). Bridges blocked (row 42), spike strips. | No |
+| 4    | Lots of police wrecked                     | Helicopter spotlight, armoured vans.                                     | No   |
+| 5    | Keeps going                                | Riot trucks ram you.                                                     | No   |
 
-| Point        | Rule                                                                                                         |
-| ------------ | ------------------------------------------------------------------------------------------------------------ |
-| Sight cones  | Police see in cones (decision 22).                                                                            |
-| Search circle | When they lose you, a circle shows on the minimap (decision 22). Leave it unseen and heat drops to 0 at once (decision 58). |
-| Witnesses    | A witness gets a phone icon and calls it in after 3 s; scare or outrun them first and no heat (decisions 22, 84). |
-| Your car     | Police remember your car. Swap cars or respray to shake it (decision 22). The memory clears when your heat reaches 0 and when you respawn. (proposed) |
-| Respray      | A respray shop clears the remembered car for about $500 (decision 84).                                        |
-| Team heat    | Per player; police chase the one who did it (decision 49). A vehicle carries the highest heat of anyone inside; each player keeps their own heat on getting out; heat from a shot goes to the shooter (decision 100). |
-| Transit      | Riding transit freezes heat (decision 84). Stops refuse players at heat 3 or more (decision 98).             |
-| Police cars  | Patrol cars can be stolen (instant heat 2). Armoured and riot trucks cannot (decision 59).                    |
-| Strength     | A locked lobby setting (decision 52): low, normal or high police count per heat level and reaction speed (decision 92). |
+**Losing them**
+
+| Point         | Rule                                                                                                        |
+| ------------- | ----------------------------------------------------------------------------------------------------------- |
+| Sight cones   | Police see in cones (row 22).                                                                               |
+| Search circle | When they lose sight of you, a circle shows on the minimap (row 22). Leave it unseen and heat drops to 0 at once (row 58). |
+| Your car      | Police remember it for 3 more minutes after you lose them, or until a respray (row 122). If they see it in that time: heat 1 (row 143). |
+| Respray       | About $500 (row 84), from carried cash (row 135).                                                           |
+| Transit       | A fair way to escape heat 1 and 2 (row 121). Stops refuse heat 3 or more (row 98).                          |
+| Storm channel | Drive into it to lose police (row 89).                                                                      |
+| Alleys        | Walkers and bikes fit, cars don't (row 143).                                                                |
+
+**Who gets heat**
+
+| Point         | Rule                                                                                                        |
+| ------------- | ----------------------------------------------------------------------------------------------------------- |
+| Players       | Heat is per player (row 49).                                                                                |
+| In a vehicle  | It carries the highest heat of anyone inside. You keep your own heat when you get out. A shot heats the shooter (row 100). |
+| Witnesses     | A witness calls it in after 3 s; stop them first and there is no heat (rows 22, 84).                        |
+| Taking a bag  | +1 heat, by handover (row 97) or by picking up a bag dropped after a teammate's attack (row 119). Only if the giver is at heat 2 or more (row 143). |
+| Police cars   | Stealing a patrol car: heat 2 at once. Armoured and riot trucks cannot be stolen (row 59).                  |
+| Bigger crews  | More wanted players means more police, up to a team maximum (row 135).                                      |
+| Arrest        | Only players with heat can be arrested (row 135).                                                           |
 
 ## Downed, arrested, respawn (decision 23)
 
-| Point          | Rule                                                                                                      |
-| -------------- | --------------------------------------------------------------------------------------------------------- |
-| Downed         | Health hits zero: you lie dazed, still holding your cash. A countdown starts (decision 23).               |
-| Arrested       | At heat 1+, caught on foot, or in a car stuck still for 3 s with a cop next to it (decision 60): cuffed in the back of a patrol car, which drives to the station (decision 23). |
-| Window         | 20 s downed, until the car reaches the station when arrested. (proposed)                                  |
-| Revive / free  | A teammate holds Help next to you for 3 s, or wrecks the patrol car to free you (decision 23; times proposed). |
-| Give up        | A button to skip the wait (decision 23).                                                                  |
-| Window runs out | You lose all the cash you carry (decision 23). Downed by police or an accident, it is gone, not dropped (proposed). Downed by a teammate, see Friendly fire. |
-| Respawn        | 5 s, and heat clears (decision 84). At the nearest hospital (downed) or the station (arrested). (place proposed) |
-| Kept           | Bought gear is kept (decision 23). Pickup guns are today-only anyway (decision 64). A wrecked bought car can be repaired for a fee overnight or in the morning; its upgrades stay (decision 104). |
-| Friendly fire  | On by default (decision 48). It never hits teammates in the same vehicle (decision 99). Downed by a teammate, your carried cash drops at once as a pickup anyone can grab (decisions 93, 108). |
-| Solo           | No revive window (decision 34): a lone player loses carried cash at once and respawns. A co-op game that drops to one player keeps co-op rules, revive window included (decision 112). |
+| Point        | Downed                                                  | Arrested                                                       |
+| ------------ | ------------------------------------------------------- | -------------------------------------------------------------- |
+| When         | Health hits zero                                        | Caught on foot, or in a car stuck still for 3 s with a cop next to it (row 60) |
+| Window       | About 45 s (row 127)                                    | The drive to the station (row 135)                             |
+| Teammate     | Holds Help next to you for 3 s (time proposed)          | Wrecks the police car (row 135)                                |
+| You return   | Nearest hospital (row 135)                              | The station (row 135)                                          |
+
+| Point           | Rule                                                                                                      |
+| --------------- | --------------------------------------------------------------------------------------------------------- |
+| Give up         | A button to skip the wait (row 23).                                                                       |
+| Nobody helps    | You lose all the cash you carry (row 23). It is gone, not dropped. (proposed)                             |
+| Respawn         | 5 s, and heat clears (row 84).                                                                            |
+| Kept            | Bought gear (row 23), and today's guns and ammo (row 135).                                                |
+| By a teammate   | Your cash drops at once as a pickup anyone can grab (rows 93, 108). Whoever grabs it gets +1 heat if you were at heat 2 or more (rows 119, 143). |
+| Solo            | No window: you lose carried cash at once and respawn (row 34).                                            |
+| One player left | Co-op rules stay for that day, window included (row 112). Solo or co-op rules are set again each morning (row 135). |
 
 ## Getting around (decision 24)
 
 | Vehicle    | Role                                                                                          |
 | ---------- | --------------------------------------------------------------------------------------------- |
-| On foot    | Shooting, hold-ups, banking. Slow, with a short sprint (decision 39).                        |
-| Cars       | 8 classes: small, sedan, sports, van, truck, police, taxi, bus (decision 66). Steal any, carjack drivers; police: patrol cars only (decision 59). |
-| Passengers | Up to 4 per car: the driver drives, passengers shoot from the windows (decision 67).          |
-| Motorbikes | Fast, fragile, lane splitting. You fly off on a hard crash.                                   |
-| Boats      | Round the coast, up the river, through the canals, across the straits. See "The city (map)". (uses proposed) |
-| Transit    | Fast travel across the map (decision 8; decision 86 replaces the "trams" of row 8). Details below. |
+| On foot    | Shooting, hold-ups, banking. Slow, with a short sprint (row 39).                              |
+| Cars       | 8 classes: small, sedan, sports, van, truck, police, taxi, bus (row 66). Police: patrol cars only (row 59). |
+| Passengers | Up to 4 per car: the driver drives, passengers shoot from the windows (row 67). A passenger can take the wheel when the driver's connection drops (row 135). |
+| Motorbikes | Fit between cars; you fly off in a crash (row 135). Fit in alleys (row 143).                  |
+| Boats      | Round the coast, on the river and between islands. One job type needs one (row 133).          |
+| Transit    | Fast travel across the map (rows 8, 86).                                                      |
+| Swimming   | Slowly to shore (row 90).                                                                     |
 
-**Transit (decision 86):**
+**A car in the water** sinks. A stolen car is lost; a bought car can be repaired (row 130), and so can a bought bike or boat (row 143).
 
-- The game supports street trams, an elevated express and an underground metro. Each generated map picks a random mix: one, two or all three. Layouts are in [map.md](map.md) section 7. (proposed)
-- Trams: 2 to 4 lines per island, stops every 400 to 500 m. (proposed)
-- Express: a viaduct in the highway median and over the lift bridges, stops every 1 to 1.5 km. (proposed)
-- Metro: underground between nuclei and islands, with street entrances. Its own view, like the building interiors. (proposed)
-- Walk into any stop: a network map opens; pick any stop on any network. The ride takes 5 to 20 s. (proposed)
-- Safe while riding. Heat freezes: no cool off, no chase (decision 84). Stops refuse players at heat 3 or more (decision 98).
-- Trams also run in the world: they never stop, they flatten cars, a car on the track gets smashed (pays damage).
-- Not steerable or stealable.
+**Transit (row 86):** each map gets a random mix of street trams, an elevated express and an underground metro.
+
+- Walk into any stop, pick any other stop on the network map. The ride takes 5 to 20 s, the walk not included. (proposed)
+- You are safe while riding, and heat freezes (row 84). Getting out beyond the search circle still loses the police (rows 58, 121).
+- Trams in the street don't brake for cars and can't be stolen (row 135).
+- Lines, stops and layouts are in [map.md](map.md).
 
 ## Weapons and pickups
 
-The 8 weapons of v1 (decision 65). Notes are proposed.
+The 8 weapons of v1 (row 65). Notes are proposed unless numbered.
 
 | Weapon            | Note                                 |
 | ----------------- | ------------------------------------ |
-| Fists, bat        | Always there, from run start (decision 54). Smash props. |
-| Pistol            | First shop buy.                      |
+| Fists, bat        | Yours from run start (row 54).       |
+| Pistol            | First shop buy. Free for a friend who joins on a later day (row 135). |
 | SMG               | Spray from a car window too.         |
 | Shotgun           | Close, big knockback on cars.        |
 | Molotov / grenade | Area damage, chain reactions.        |
 | Flamethrower      | Short cone, sets cars and props on fire. |
-| Rocket launcher   | Late shop item. About 2 free rockets each morning; extra rockets are bought (decision 103). |
+| Rocket launcher   | Late shop item. About 2 free rockets each morning; buy the rest (row 103). |
 
 | Point         | Rule                                                                                          |
 | ------------- | --------------------------------------------------------------------------------------------- |
-| Unlocks       | The shop unlocks a weapon for the run; ammo refills each morning (decision 64), rockets only about 2 (decision 103). |
-| Pickups       | Spare ammo and today-only guns lie in the world (decision 64).                                |
-| Aim           | Auto-aim toward the nearest target in front (decision 13); hold-to-aim for free aim (proposed). |
-| Friendly fire | On by default; the owner can switch it on the fly (decision 48). Never hits teammates in the same vehicle (decision 99). |
-
-World pickups (decision 68): health, armour, ammo, today-only weapons, and the odd cash crate (its cash is carried, decision 51).
+| Unlocks       | The shop unlocks a weapon for the run; ammo refills each morning (row 64), except rockets (row 103). |
+| Aim           | Auto-aim (row 13). Hold to aim freely. (proposed)                                             |
+| Friendly fire | On by default (row 48). Never hits teammates in the same vehicle (row 99).                    |
+| Pickups       | Health, armour, ammo, today-only weapons, and the odd cash crate (row 68).                    |
 
 ## Day end
 
-When the clock runs out the game pauses on a sequence, like Mine or Die (decision 75):
+When the clock runs out, or the team ends the day, a sequence plays (row 75):
 
 1. Quota hit or failed splash.
-2. Graphs: banked vs quota, earned per player, heat over time.
+2. Graphs: banked vs quota, earned per player, heat over time. Cash counts for whoever earned it, not who banked it (row 135).
 3. A best-moments card (for example the biggest combo, the longest jump).
 4. Funny "worst" awards (for example most money lost).
 5. The graphs with the chat. Then the night, or [Game over](#game-over).
 
 ## The night: shop screen (decision 25)
 
-After the day end comes a shop screen, not a walkable place (decision 25).
+After the day end comes a shop screen, not a walkable place (row 25).
 
 | Tab      | Rule                                                                                         |
 | -------- | -------------------------------------------------------------------------------------------- |
-| Guns     | Unlock a weapon for the run; ammo refills each morning (decision 64); rockets: about 2 free, extras bought (decision 103). |
-| Garage   | Buy a car, bike or boat. A car or bike waits at the morning safehouse; a boat at the nearest water-door safehouse (decision 109). A wrecked bought vehicle is repaired here for a fee, overnight or in the morning; its upgrades stay (decision 104). |
-| Upgrades | Armour, health, nitro, tyres, cash bag, revive speed. 3 levels each, the price rises per level (decision 71). |
+| Guns     | Unlock a weapon for the run (row 64). Buy extra rockets (row 103).                           |
+| Garage   | Buy a car, bike or boat. A boat waits at the nearest water-door safehouse (row 109).         |
+| Repairs  | A bought car, bike or boat, wrecked or sunk, can always be repaired, overnight or in the morning. Fixed fee per vehicle; its upgrades stay (rows 104, 130, 143). |
+| Upgrades | 3 levels each, the price rises per level (row 71). See below.                                |
+
+| Upgrade                                        | Belongs to          |
+| ---------------------------------------------- | ------------------- |
+| Armour, health, cash bag, revive speed         | The player (row 135) |
+| Nitro, tyres                                   | The car (row 135)   |
+| Income: for example +10% per level on car prices, tills or job pay (row 124) | The whole team (row 143) |
 
 | Point          | Rule                                                                             |
 | -------------- | -------------------------------------------------------------------------------- |
-| Wallet         | One team wallet (decision 25). Anyone can spend it on gear for anyone (decision 69). |
-| Gear           | Personal: it belongs to the player it was bought for (decisions 25, 69).         |
-| Prices         | Day-1 buys $1,000 to $3,000; late items $20,000 or more (decision 83). Item prices tuned by play. |
-| Quota vs spend | Spending never lowers the quota count (decision 84).                             |
-| Ending night   | When everyone is Ready; the owner can force it after 60 s (decisions 25, 84).    |
+| Wallet         | One team wallet (row 25). Anyone can spend it on gear for anyone (row 69). It also pays repairs (row 135). |
+| Prices         | Day-1 buys $1,000 to $3,000; late items $20,000 or more (row 83).                |
+| Undo           | Shop buys can be undone until everyone is Ready (row 135).                       |
+| Quota vs spend | Spending never lowers the quota count (row 84).                                  |
+| Ending night   | When everyone is Ready; the owner can force it after 60 s (rows 25, 84).         |
 
 ## Quota and run
 
 | Point      | Rule                                                                                           |
 | ---------- | ---------------------------------------------------------------------------------------------- |
-| Quota      | A daily cash quota; missing it ends the run (decision 15).                                     |
-| Numbers    | Day 1 needs $5,000 banked solo (decision 82); grows 10, 20 or 30% a day by difficulty (decision 53). |
-| Players    | +25% per extra player (decisions 33, 82). Unlike Mine or Die. The count is fixed at day start; mid-day joiners and leavers don't change it (decision 101). |
-| Islands    | The island count does not change the quota (decision 40).                                      |
-| Run length | Endless until a quota is missed. Score = days survived, then total banked (decision 84).       |
-| Meta       | None between runs in v1 (decision 27).                                                         |
-| Later      | Crew roles and a fame meter (decision 26).                                                     |
+| Quota      | A daily cash quota; missing it ends the run (row 15).                                          |
+| Day 1      | $5,000 solo (row 82).                                                                          |
+| Growth     | Default: the same step every day, 10, 20 or 30% of the day-1 quota by difficulty. Lobby option: stacking on the day before (row 115). |
+| Players    | Each extra player adds a flat 25% (row 115). The count is fixed at day start; joiners and leavers change nothing that day (row 101). |
+| Islands    | The island count does not change the quota (row 40).                                           |
+| Run length | Endless until a quota is missed. Score = days survived, then total banked (row 84).            |
+| Meta       | None between runs in v1 (row 27).                                                              |
+
+What the team must bank on Normal (20%):
+
+| Players                     | Day 1   | Day 2   | Day 5   | Day 10  |
+| --------------------------- | ------- | ------- | ------- | ------- |
+| Solo, same step (default)   | $5,000  | $6,000  | $9,000  | $14,000 |
+| 4 players, same step        | $8,750  | $10,500 | $15,750 | $24,500 |
+| 8 players, same step        | $13,750 | $16,500 | $24,750 | $38,500 |
+| Solo, stacking (option)     | $5,000  | $6,000  | $10,368 | $25,799 |
 
 ## Game over
 
-A missed quota ends the run (decision 15). The screen (decision 76):
+A missed quota ends the run (row 15). The screen (row 76):
 
 | Part        | Rule                                                              |
 | ----------- | ----------------------------------------------------------------- |
-| Splash      | Our own splash, reading "LIGHTS OUT" (decisions 76, 94).          |
+| Splash      | "LIGHTS OUT" (row 94).                                            |
 | Stats       | Days survived, total banked, per-player highlights.               |
 | Button      | New run.                                                          |
-| Save        | Marked ended, cannot be resumed, like Mine or Die (decision 95).                           |
+| Save        | Marked ended, like Mine or Die (row 95).                          |
 
 ## The city (map)
 
-| Point        | Rule                                                                                              |
+A short summary. The full recipe is in [map.md](map.md), the study behind it in
+[map-study.md](map-study.md) and [research/](research/).
+
+| Topic        | Rule                                                                                              |
 | ------------ | ------------------------------------------------------------------------------------------------- |
-| Generation   | Generated once per run; same map every day (decision 9). The seed is locked for the run (decision 52). |
-| Buildings    | Much bigger, lined up into real streets: it feels like walking through a town (decision 28).      |
-| Scale        | 3x the R2 lot size; people, cars and trams unchanged (decision 35).                               |
-| Interiors    | Entering buildings comes later; plan for it now (decision 28). Doors exist from v1. (proposed)    |
-| Not a grid   | Real-city layout: varied building shapes, districts, parks, bridges (decision 37).                |
-| Ramps        | Jumps and ramps that cars can drive over, for pseudo-3D height (decision 38); 15 to 30 per island, 70% in the city. (count proposed) |
-| Minimap      | Islands, streets, transit lines, bridges, safehouses, teammates, the search circle. No fog. (proposed) |
-
-The full recipe is in [map.md](map.md). The study behind it, covering every
-main GTA map plus urbanism and procedural generation, is in
-[map-study.md](map-study.md), and the full research reports behind it are in
-[research/](research/). In short:
-
-| Topic           | Rule                                                                                                                  |
-| --------------- | --------------------------------------------------------------------------------------------------------------------- |
-| Islands         | 1 to 4 (decision 36), generated each run from the seed (decision 46). The hub is the biggest, ~7.5 km, in the centre, with the main downtown and the airport; the others are 5 to 6 km with smaller centres (decisions 87, 111). Straits 1 to 2 km. (straits proposed) |
-| Links           | Hub and spokes. Two crossings of different kinds per link: a suspension highway bridge plus a lift bridge or a tunnel. Police block bridges from heat 3 (decision 42). |
-| Zoning          | City centre in the middle, suburbs around it, parks, docks and industry on the edge (decision 44). Rich side toward the leisure coast and hills; poor side toward the port. (direction proposed) |
-| Scale           | Our lots are 3x (decision 35), so blocks are 150 to 600 m by zone. A 5 km island holds about as many blocks as a GTA city island. (proposed) |
-| Roads           | A highway loop round downtown plus spokes; at most two highway patterns per island. Boulevards, avenues every 600 to 1000 m, streets, alleys. Not a grid (decision 37). (proposed) |
-| Water           | A river for boats plus a concrete storm channel cars drive in to lose police (decision 89). A harbour bay on the working side, a beach on the leisure side, a canal pocket. (layout proposed) |
-| Countryside     | Random per island: none, a single hill, up to a mostly hilly or rural island, on top of the decision 44 zones (decision 88). |
-| Airport         | One per map, on the hub island; the runway raises heat (decision 91). On a flat coastal corner, fenced. (place proposed) |
-| In the water    | You swim slowly to shore; a car sinks and is lost (decision 90).                                                      |
-| Transit         | A random mix per map of trams, elevated express and metro (decision 86).                                              |
-| Signature       | Each island gets one feel: tight, long and flat, hilly, or watery. (proposed)                                         |
-| Chop shop       | One per island, in industry (decision 61).                                                                            |
-| Quality         | An automatic checklist scores every generated map; a failed seed moves to the next variant ([map.md](map.md) section 11). |
-| Generator       | A fast prototype with a map explorer comes later, when the owner says so (decision 85).                              |
+| Generation   | Once per run, from the seed; same map every day (rows 9, 46).                                     |
+| Islands      | 1 to 4, linked by bridges (row 36). A 1-island map is the hub. (proposed)                         |
+| Sizes        | Hub 5 to 7 km, always the biggest. Others 3.5 to 5 km (row 138).                                  |
+| Straits      | 0.8 to 1.5 km of water. Two different crossings per hub link, such as a bridge and a tunnel. (proposed) |
+| Hub          | In the centre, with the main downtown and the one airport (rows 91, 111). At most one hilly side (row 134). |
+| Zones        | Every island: a centre, suburbs around it, parks, docks and industry on the edge (row 44).        |
+| Worth a trip | Every island has enough to do (row 138). Each gets one special found nowhere else, such as a stunt ground or a mega store; the hub has the airport. (specials proposed) |
+| Countryside  | Random: from none to mostly hilly or rural (row 88). The hub stays under row 134.                 |
+| Main roads   | Each island draws one of 5 skeletons, no repeats on one map: loop and spokes, shore ring, coastal trunk with spurs, cross, twin riverside roads (row 136). |
+| Blocks       | Big blocks between main roads, with smaller roads inside (row 137). Big blocks are 300 to 700 m a side, by zone. (size proposed) Not a grid (row 37). |
+| Alleys       | Narrow, between some buildings (row 137). For walkers and bikes, not cars (row 143). 3 m wide, never a dead end. (proposed) |
+| Variety      | A deck of about 20 district themes (row 136).                                                     |
+| Buildings    | Big, lined up into real streets. Entering them comes later (row 28).                              |
+| Jumps        | 25 to 50 per island, 50 to 100 on the hub (row 135). At least 70% in the city. (proposed)         |
+| Transit      | A random mix of the three systems (row 86). Trams: 2 to 3 lines per island, 3 to 5 on the hub. Most of the city is within 800 m of a stop, or 1.2 km without trams. (numbers proposed) |
+| Bank distance | At the default density, 90% of city streets are within 1.4 km of a banking spot, in a straight line. (proposed) |
+| Water        | A river for boats and a concrete storm channel for cars (row 89).                                 |
+| Water doors  | Every island has a safehouse with one (row 135).                                                  |
+| Prototype    | A fast generator with a map explorer, when the owner says so (row 85).                            |
 
 ## Co-op, owner, save
 
-| Point       | Rule                                                                                       |
-| ----------- | ------------------------------------------------------------------------------------------ |
-| Players     | Solo or co-op, 1 to 8 (decision 17).                                                       |
-| Owner leads | The Mine or Die 2A rules: the owner runs the city and keeps the save (decision 84).        |
-| Owner drops | Pause with the same countdown as Mine or Die (decision 84).                                |
-| Joining     | Anyone with the code, also mid-day (decision 84), always after the owner's let-in (decision 106). A mid-day joiner appears at today's safehouse with $0 carried and their own gear (decision 56). |
-| Leaving     | Leaving on purpose loses the cash you carry (decision 84). A dropped connection keeps it; you stay in place, idle, until you reconnect (decision 107). Gear stays with the character. |
-| One left    | A co-op game that drops to one player keeps co-op rules, including the revive window (decision 112). |
-| Ready       | The night ends when all are Ready; the owner can force it after 60 s (decision 84).        |
-| Save        | Only at night; quitting mid-day replays that day (decisions 19, 102).                      |
-| Saved       | Seed, day, quota, wallet, each player's gear and vehicles. Not the city (decision 19).     |
-| Mode        | Co-op, with friendly fire / PvP on by default (decision 48). A real versus mode later. (proposed) |
+| Point         | Rule                                                                                       |
+| ------------- | ------------------------------------------------------------------------------------------ |
+| Players       | Solo or co-op, 1 to 8 (row 17). Friendly fire is on by default (row 48).                   |
+| Owner leads   | The Mine or Die 2A rules (row 84), but no mid-day save (rows 19, 132).                     |
+| Joining       | Anyone with the code, also mid-day, after the owner's let-in (rows 84, 106).               |
+| Mid-day joiner | Starts at today's safehouse with $0 carried and their own gear (row 56). New on a later day: a free pistol (row 135). |
+| Ready         | The night ends when all are Ready; the owner can force it after 60 s (row 84).             |
+
+**When someone goes away mid-day**
+
+| Who                              | What happens                                                              |
+| -------------------------------- | ------------------------------------------------------------------------- |
+| A player drops                   | Stays in place, idle, and keeps their cash until they reconnect (row 107). |
+| A player leaves on purpose       | Loses the cash they carry (row 84). Gear stays with the character. (proposed) |
+| The owner drops, or their app goes to the background | Pause for everyone, with the owner-wait countdown (row 84). |
+| The owner's page reloads         | The day starts again (row 132).                                           |
+| The owner leaves                 | The whole lobby disconnects (row 84). Continuing replays that day (row 102). |
+
+**Save**
+
+| Point | Rule                                                                                               |
+| ----- | -------------------------------------------------------------------------------------------------- |
+| When  | Only at night (row 19): at day end, and again when everyone is Ready (row 143).                    |
+| What  | Seed and locked settings, day, wallet, total banked, player highlights, each player's gear and vehicles, and the lasting pay drop per car type (rows 52, 76, 84, 118). |
+| Not   | Damage to the city (row 19).                                                                       |
 
 ## Controls
 
-| Point     | Rule                                                                                                  |
-| --------- | ----------------------------------------------------------------------------------------------------- |
-| Landscape | Twin-thumb: left stick; Fire, Enter, Brake on the right; auto-aim (decision 13).                      |
-| Portrait  | Stick at the bottom, buttons stacked on the right (decision 13).                                      |
-| Steering  | A personal setting: screen-relative (push where the car should go) or car-relative (turn plus gas and brake) (decisions 21, 52). Default screen-relative. (proposed) |
-| Context   | A button shows only when its action is possible: sprint on foot; drive, brake and nitro in a vehicle; give up while downed (decision 105). Hand over and Help appear the same way. |
-| Extra     | Weapon swap: tap the gun icon. (proposed)                                                             |
-| Desktop   | WASD or arrows, mouse aim, click to fire, E enter, Space brake (decision 84).                         |
+**Phone**
+
+| Point         | Rule                                                                                                  |
+| ------------- | ----------------------------------------------------------------------------------------------------- |
+| Stick         | Left thumb in landscape, at the bottom in portrait (row 13).                                          |
+| Main button   | Large. It changes with the situation, see below (row 142). Auto-aim (row 13).                         |
+| Wheel button  | Smaller, above or beside the main button. For actions used less often: press and swipe a way (row 142). |
+| Weapon wheel  | Swipe up on the wheel button, then swipe on to the weapon, in one movement (row 142).                 |
+| Only what works | An action shows only when it is possible (row 105).                                                 |
+
+| Situation                | Main button (row 142) |
+| ------------------------ | --------------------- |
+| On foot                  | Attack                |
+| Driving                  | Gas                   |
+| Beside a money bag       | Pick up               |
+| Beside a downed teammate | Help                  |
+
+Other actions that need a place: sprint, brake, nitro, give up (row 105), enter and
+get out (row 13), hand over (row 32). Which swipe does what, and how sprint and
+nitro work, is question 126.
+
+**All devices**
+
+| Point    | Rule                                                                                                  |
+| -------- | ----------------------------------------------------------------------------------------------------- |
+| Steering | Personal: screen-relative (push where the car should go) or car-relative (turn plus gas and brake) (rows 21, 52). Default screen-relative. (proposed) |
+| Desktop  | Keys accepted in row 84: WASD or arrows, mouse aim, click to fire, E enter, Space brake.              |
 
 ## HUD and screens
 
-| Screen          | Rule                                                                                                   |
-| --------------- | ------------------------------------------------------------------------------------------------------ |
-| HUD, landscape  | "Corners": carried $ and the banked/quota bar top-left, minimap and clock top-right, heat lights under the minimap (decision 72). |
-| HUD, portrait   | "Top band" across the top, the minimap below it (decision 73).                                         |
-| In-game phone   | The menu is a phone with app tiles: hit list, wanted cars, transit map, team, chat, settings (decision 74). |
-| Lobby           | See [Lobby and settings](#lobby-and-settings).                                                         |
-| Day end         | See [Day end](#day-end).                                                                               |
-| Night shop      | See [The night](#the-night-shop-screen-decision-25).                                                   |
-| Game over       | See [Game over](#game-over).                                                                           |
+| Part             | Rule                                                                                                   |
+| ---------------- | ------------------------------------------------------------------------------------------------------ |
+| Landscape        | "Corners": cash top-left, minimap and clock top-right, heat lights under the minimap (row 72).          |
+| Portrait         | "Top band" across the top, the minimap below it (row 73).                                              |
+| Cash             | Carried and banked / quota in one element (row 139).                                                   |
+| Health           | One bar: blue armour over red health. Armour drains first (row 139).                                   |
+| Day clock        | Shaped like a phone. Tap it to open the phone menu (row 139).                                          |
+| Phone menu       | App tiles: hit list, wanted cars, transit map, team, chat, settings (rows 74, 86).                     |
+| Combo            | Shown live with the floating +$ (row 18).                                                              |
+| Minimap          | Islands, streets, transit, bridges, safehouses, banking spots, teammates, the search circle. No fog. (proposed) |
 
-Screen mockups (decisions 72 to 76): [HUD landscape](mockups/screen-hud-landscape.webp), [HUD portrait](mockups/screen-hud-portrait.webp), [phone](mockups/screen-phone.webp), [day end](mockups/screen-day-end.webp), [game over](mockups/screen-game-over.webp).
+Other screens: [Lobby](#lobby-and-settings), [Day end](#day-end), [Night shop](#the-night-shop-screen-decision-25), [Game over](#game-over).
+
+Mockups: [HUD landscape](mockups/screen-hud-landscape.webp), [HUD portrait](mockups/screen-hud-portrait.webp), [phone](mockups/screen-phone.webp), [day end](mockups/screen-day-end.webp), [game over](mockups/screen-game-over.webp). Where a picture and a row differ, the row wins. No picture yet (review of 2026-12-22): lobby, morning vote, night shop, downed and arrested.
 
 ## Audio, onboarding, accessibility
 
 | Point          | Rule                                                                                         |
 | -------------- | -------------------------------------------------------------------------------------------- |
-| Audio          | Sound effects, plus a car radio of a few original looping tunes. Quiet ambience on foot (decision 77). |
-| Onboarding     | Day-1 context hints: first car, first +$, first bank, first heat. Off from day 2 (decision 78). |
-| Accessibility  | Reduce flashes, screen shake off, colour-safe heat lights, text size, haptics toggle (decision 79). |
-| Cheat menu     | Test builds only, on the core cheat panel of Mine or Die 1C (decision 84).                    |
+| Audio          | Sound effects, plus a car radio of a few original looping tunes. Quiet ambience on foot (row 77). |
+| Onboarding     | Day-1 context hints: first car, first +$, first bank, first heat. Off from day 2 (row 78).   |
+| Accessibility  | Reduce flashes, screen shake off, colour-safe heat lights, text size, haptics toggle (row 79). |
+| Cheat menu     | Test builds only (row 84).                                                                   |
 
 ## Borrowed concepts (decision 10)
 
 Mechanics from modern open-world crime games, reworked into our own identity. No names, characters, places, missions or content taken.
 
-| Concept                  | How we adapt it                                                                      | When                       |
-| ------------------------ | ------------------------------------------------------------------------------------ | -------------------------- |
-| Sight cones, search zone | See "Police".                                                                        | v1 (decision 22)           |
-| Witnesses call it in     | Phone icon over a witness; a few seconds to stop the call.                           | v1 (decision 22)           |
-| Police remember the car  | Swap or respray to shake it.                                                         | v1 (decision 22)           |
-| Store hold-ups           | Bar fills faster with a teammate at the door.                                        | v1 (decision 20)           |
-| Revive a downed partner  | The carried-cash window of decision 23.                                              | v1 (decision 23)           |
-| In-game phone            | The menu is a phone: hit list, wanted cars, transit map, team, chat, settings.       | v1 (decision 74)           |
-| Random street events     | One or two kinds a day: a runaway truck, a street party.                             | later (proposed)           |
-| Stunt jumps              | Ramps (decision 38) and a small airtime bonus in the combo (decisions 41, 81).       | v1                         |
-| Heists with prep         | Day 1 preps, day 2 the job; quiet or loud.                                           | later                      |
-| Crew roles               | Driver, Gunner, Wrecker, Thief, each with a perk and a special.                      | later (decision 26)        |
-| Fame meter               | Bystanders film chaos; clout multiplies cash, fades when nobody films.               | later (decision 26)        |
-| Businesses               | Fronts bought at night pay a daily cut.                                              | later                      |
-| Duo play                 | Up to 4 per car: one drives, the others shoot from the windows.                      | v1 (decision 67)           |
+| Concept                  | How we adapt it                                                                      | When                  |
+| ------------------------ | ------------------------------------------------------------------------------------ | --------------------- |
+| Sight cones, search zone | See [Police](#police-decision-22).                                                   | v1 (row 22)           |
+| Witnesses call it in     | A few seconds to stop the call.                                                      | v1 (rows 22, 84)      |
+| Police remember the car  | For 3 minutes, or until a respray.                                                   | v1 (rows 22, 122)     |
+| Store hold-ups           | Faster with a teammate at the door.                                                  | v1 (rows 20, 135)     |
+| Revive a downed partner  | About 45 s to save them and their cash.                                              | v1 (rows 23, 127)     |
+| In-game phone            | The menu is a phone, opened from the clock.                                          | v1 (rows 74, 139)     |
+| Stunt jumps              | Ramps and a small airtime bonus in the combo.                                        | v1 (rows 38, 41, 81)  |
+| Duo play                 | Up to 4 per car: one drives, the others shoot from the windows.                      | v1 (row 67)           |
+| Daily twists             | For example a runaway truck or a street party.                                       | later (row 125)       |
+| Crew roles               | Driver, Gunner, Wrecker, Thief, each with a perk and a special. (details proposed)   | later (row 26)        |
+| Fame meter               | Bystanders film chaos; clout multiplies cash. (details proposed)                     | later (row 26)        |
+| Heists with prep         | Day 1 preps, day 2 the job; quiet or loud.                                           | later (proposed)      |
+| Businesses               | Fronts bought at night pay a daily cut.                                              | later (proposed)      |
 
 ## First version scope
 
 | In v1                                                                  | Later                                         |
 | ---------------------------------------------------------------------- | --------------------------------------------- |
-| A generated city of 1 to 4 islands, districts, bridges, ramps, transit (9, 24, 28, 36 to 38, 86) | Entering buildings (28), weather              |
-| On foot, cars (8 classes), motorbikes, boats, passengers (24, 66, 67)  | Smuggling, heists, fronts, turf, cash van     |
-| Damage, jump bonus, car theft, hit list, store hold-ups (20, 41)       | Crew roles, fame meter (26)                   |
-| Carried cash, banking spots and safehouses (18, 31)                    | Versus mode, stunt routes                     |
-| Deep police model (22), downed and arrested windows (23)               | Meta progression between runs (27)            |
-| 8 weapons and world pickups (65, 68)                                   |                                               |
-| Quota, day end, night shop, game over, save at night (15, 19, 25, 75, 76) |                                            |
-| HUD, phone menu, audio, day-1 hints, accessibility (72 to 74, 77 to 79) |                                              |
+| A generated city of 1 to 4 islands, districts, bridges, jumps, transit (rows 9, 28, 36 to 38, 86) | Entering buildings (row 28), weather |
+| On foot, cars (8 classes), motorbikes, boats, passengers (rows 24, 66, 67) | Smuggling, heists, fronts, turf, cash van |
+| Damage, jump bonus, car theft, hit list, crew job, store hold-ups (rows 20, 41, 127) | Crew roles, fame meter (row 26), daily twists (row 125) |
+| Carried cash, banking spots and safehouses (rows 18, 31)               | Versus mode, stunt routes                     |
+| Deep police model (row 22), downed and arrested windows (row 23)       | Meta progression between runs (row 27)        |
+| 8 weapons and world pickups (rows 65, 68)                              |                                               |
+| Quota, day end, night shop, income upgrades, game over, save at night (rows 15, 19, 25, 75, 76, 124) |                 |
+| HUD, phone menu, audio, day-1 hints, accessibility (rows 72 to 74, 77 to 79, 139) |                                    |
 
 ## Open points
 
-There are no open owner questions. Exact timings, respawn spots and item and
-target prices are set in the first playtest, inside the confirmed bands
-(decision 96). Still marked (proposed):
+**No rule yet, or two rules that clash.** The advice is not decided.
+
+| Topic                | What is missing                                                                          | Advice (proposed)                      |
+| -------------------- | ---------------------------------------------------------------------------------------- | -------------------------------------- |
+| Shooting while driving | The driver's main button is gas (row 142), and only passengers shoot (row 67). Question 123. | The driver can fire light guns    |
+| HUD drawing          | Is the compact HUD right (row 139)? Weapon and ammo have no place yet. Question 125.      | As drawn; show ammo by the main button |
+| Button drawing       | Which swipe does what; sprint and nitro. Question 126.                                    | Sprint: stick to its edge. Nitro: double-tap gas |
+| Brake                | You must hold it, but row 142 gives it no place                                           | Settle it with question 126            |
+| Main button order    | Which action wins when two fit, such as attack and help (row 142)?                        | Help first                             |
+| Wrecks in a combo    | At x3 combo and heat 5, two traffic cars pay up to $4,200, more than a stolen car (rows 80, 143) | Car wrecks don't get the combo bonus |
+| Crew job             | What you do in it, and how much it pays (row 127)                                         | Decide before the first playtest       |
+| Quota growth setting | Is it locked for the run (row 115)?                                                       | Yes, like difficulty                   |
+
+**Waits for the playtest (row 96):**
 
 | Spot                 | What is left                                                            |
 | -------------------- | ----------------------------------------------------------------------- |
-| Police name, downed look | "The Patrol" and the comic pop are proposed.                        |
-| Windows and times    | Downed window 20 s, Help 3 s, respawn places, hold-up bar time: playtest (96). |
-| Prices per item      | Only the bands are set (decision 83); exact prices and chop-shop list prices: playtest (96). |
-| Damage target pays   | The per-target table is proposed; only the multipliers are set (80); exact values: playtest (96). |
-| Map numbers          | Every range in [map.md](map.md) is a starting range for the generator prototype. |
+| Names and looks      | "The Patrol" and the comic pop are proposed.                            |
+| Times                | Help 3 s, hold-up time, exact respawn spots.                            |
+| Prices               | Items inside the bands of row 83; car, till and job pay inside row 126.  |
+| Damage pay           | Every target amount. Start multipliers are set (row 80).                |
+| Safehouse banking    | Banking again and again during a chase (row 117).                       |
+| Map numbers          | Every range in [map.md](map.md).                                        |
 
 Questions go in [open-questions.md](open-questions.md).

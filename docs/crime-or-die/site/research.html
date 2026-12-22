@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Research | Crime or Die</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script src="app.js"></script>
+</head>
+<body data-page="research">
+<main>
+  <h1>Research</h1>
+  <p class="lede">The map rules come from a study of the main GTA maps, real-world urbanism and procedural generation. We copy patterns only: no places, shapes or names. <span data-d="47"></span></p>
+
+  <h2>How sure is each number?</h2>
+  <div class="cards">
+    <div class="card t"><span class="b b-dec">M: measured</span><h3>Measured</h3><p>Taken from overview maps and checked against their known scale. Good to about the nearest block.</p></div>
+    <div class="card o"><span class="b b-prop">E: estimated</span><h3>Estimated</h3><p>Worked out indirectly. Treat as plus or minus 30%. Wiki sizes from fans often disagree by 20%.</p></div>
+    <div class="card"><span class="b b-later">Proposed</span><h3>Our own starting range</h3><p>A design guess, taken from the study. Tuned by playing the generator.</p></div>
+    <div class="card o"><span class="b b-dec">Decided</span><h3>Owner decision</h3><p>Confirmed. Has a number in the <a href="decisions.html">decision log</a>.</p></div>
+  </div>
+  <p class="small muted">The raw reports tag each fact: V or M (verified or measured), I, G or E (inferred, guessed or estimated). Drawn road widths on game maps are stylised and run wide.</p>
+
+  <h2>What is measured, and what is ours</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Thing</th><th>Measured in the classics</th><th>Our value</th><th>Status</th></tr></thead>
+    <tbody>
+      <tr><td>Island size</td><td>1.5 to 2.5 km (M)</td><td>Hub ~7.5 km, others 5 to 6 km</td><td><span class="b b-dec">Decided</span> (45, 87)</td></tr>
+      <tr><td>Strait</td><td>400 to 900 m (M)</td><td>1 to 2 km</td><td><span class="b b-prop">Proposed</span></td></tr>
+      <tr><td>Big bridge</td><td>400 to 760 m (M)</td><td>1.2 to 2.2 km</td><td><span class="b b-prop">Proposed</span></td></tr>
+      <tr><td>Downtown block</td><td>80 to 220 m (M)</td><td>150 to 250 m</td><td><span class="b b-prop">Proposed</span></td></tr>
+      <tr><td>Street widths</td><td>8 to 13 m street, 13 to 18 avenue, 26 to 32 boulevard, 20 to 25 highway</td><td>Same, car-sized</td><td><span class="b b-prop">Proposed</span></td></tr>
+      <tr><td>Jumps per map</td><td>20 to 70 (counts from fans)</td><td>15 to 30 per island, 70% in the city</td><td><span class="b b-prop">Proposed</span> (count)</td></tr>
+      <tr><td>Building scale</td><td>n/a</td><td>3x the R2 lot size</td><td><span class="b b-dec">Decided</span> (35)</td></tr>
+      <tr><td>Hilliness weights</td><td>n/a</td><td>None 15%, one hill 35%, wedge 30%, hilly 12%, rural 8%</td><td><span class="b b-prop">Proposed</span> (rule is decided: 88)</td></tr>
+      <tr><td>Prices and timings</td><td>n/a</td><td>Bands set. Exact values at playtest</td><td><span class="b b-later">Waits</span> (96)</td></tr>
+    </tbody>
+  </table></div>
+  <div class="callout"><p><b>Scale lesson.</b> A classic city island is 1.5 to 2.5 km across. Our buildings are 3x bigger, so a 5 km island holds about as many blocks across as one of those. Decision 45's 5 to 7.5 km is right because of the 3x scale.</p></div>
+
+  <h2>The maps at a glance</h2>
+  <p class="muted small">Land area in km<sup>2</sup>, with the playable core in brackets where the study gives one. E means estimated.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Map (year)</th><th>Land</th><th>Landmasses</th><th>Bridges and tunnels</th><th>Jumps</th></tr></thead>
+    <tbody>
+      <tr><td>GTA 1 (97)</td><td>3 cities, ~1 each</td><td>River city: 3 landmasses and islets</td><td>3 short, 100 to 150 m. Tunnel system</td><td>unknown</td></tr>
+      <tr><td>GTA 2 (99)</td><td>3 districts, ~1 each</td><td>Districts, water at the edge</td><td>none</td><td>unknown</td></tr>
+      <tr><td>GTA III (01)</td><td>8.1 (4.4)</td><td>3 in a row</td><td>2 big (610, 750 m) and a 4-portal tunnel</td><td>20</td></tr>
+      <tr><td>Vice City (02)</td><td>9.1 (5.6)</td><td>2 big and 6 islets</td><td>4 bay crossings, 190 to 410 m</td><td>36</td></tr>
+      <tr><td>San Andreas (04)</td><td>38 (31.5)</td><td>1 state, bays, 3 lakes</td><td>~6, 150 to 600 m (E)</td><td>70</td></tr>
+      <tr><td>GTA IV (08)</td><td>16 (7 to 8.4)</td><td>4 big and 3 tiny islands</td><td>7 bridges and 1 tunnel, 400 to 760 m</td><td>50</td></tr>
+      <tr><td>GTA V (13)</td><td>76 (48)</td><td>1 island</td><td>~1 big, 650 m. Tunnels in passes</td><td>50</td></tr>
+      <tr><td>GTA VI (26)</td><td>~150 to 175 (E)</td><td>Mainland, barrier island, keys chain</td><td>Causeways, a ~3.6 km chain (E)</td><td>unknown</td></tr>
+    </tbody>
+  </table></div>
+
+  <h2>The 14 rules for a good map</h2>
+  <details class="fold"><summary><span class="sumtxt">Show the 14 rules</span></summary>
+    <div class="body"><ol class="tidy">
+      <li><b>Dense centre, purposeful edge.</b> Everything outside the city has a job and a destination.</li>
+      <li><b>Two coasts, two moods</b>, on opposite sides of each island.</li>
+      <li><b>Wealth by direction.</b> Rich on high ground and the leisure coast. Poor and dense toward the port.</li>
+      <li><b>At most two highway patterns per island.</b></li>
+      <li><b>Every crossing is a chokepoint with a choice.</b> Two links of different kinds, plus water.</li>
+      <li><b>One off-grid fast lane per island</b>: a channel or a river.</li>
+      <li><b>Long straights end in a choice</b>: a bridge, tunnel, interchange or jump.</li>
+      <li><b>A landmark per district</b>, visible from above.</li>
+      <li><b>Jumps where you already drive</b>, most in the city.</li>
+      <li><b>Height is rare</b>, in one zone at the edge.</li>
+      <li><b>Islets as pockets</b>, each with one special place.</li>
+      <li><b>Transit you can see from above, or a metro with enough stops.</b></li>
+      <li><b>No dead zones, no monotony.</b></li>
+      <li><b>The core must flow.</b> Traffic must never block a chase downtown.</li>
+    </ol></div></details>
+
+  <h2>15 patterns that recur</h2>
+  <details class="fold"><summary><span class="sumtxt">Show the patterns and which games had them</span></summary>
+    <div class="body"><div class="table-wrap"><table>
+      <thead><tr><th>#</th><th>Pattern</th><th>Seen in</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td>Water splits land into 3 or more parts. Every link is a chokepoint.</td><td>all</td></tr>
+        <tr><td>2</td><td>Downtown is central or faces the neighbour island, never in a corner.</td><td>all</td></tr>
+        <tr><td>3</td><td>Two coasts, two jobs: leisure and working.</td><td>III, VC, SA, IV, V, VI</td></tr>
+        <tr><td>4</td><td>Wealth by direction.</td><td>SA, V, VI</td></tr>
+        <tr><td>5</td><td>One or two highway patterns per landmass.</td><td>SA, IV, V, VI</td></tr>
+        <tr><td>6</td><td>Crossings in pairs of different kinds.</td><td>III, IV, SA</td></tr>
+        <tr><td>7</td><td>One off-grid fast lane: a concrete channel, river or rail corridor.</td><td>SA, V</td></tr>
+        <tr><td>8</td><td>Airport on a flat coastal corner, 1 to 1.7 km.</td><td>III, VC, SA, IV, V</td></tr>
+        <tr><td>9</td><td>Elevated rail as a landmark. Underground to link islands and the airport.</td><td>GTA 1, III, IV, V, VI</td></tr>
+        <tr><td>10</td><td>One signature feel per island.</td><td>III, SA, VI</td></tr>
+        <tr><td>11</td><td>Jumps where you already drive. 60 to 80% in the city.</td><td>VC, SA, IV, V</td></tr>
+        <tr><td>12</td><td>The countryside needs destinations: a town, a lake, a mountain.</td><td>SA, V</td></tr>
+        <tr><td>13</td><td>Tiny islets as single pockets.</td><td>VC, IV</td></tr>
+        <tr><td>14</td><td>Hills are rare, at the edge, never downtown.</td><td>III, SA, V, VI</td></tr>
+        <tr><td>15</td><td>Size is not the goal. Smaller, denser maps are praised. Empty space is criticised.</td><td>III, SA vs V, VI</td></tr>
+      </tbody>
+    </table></div></div></details>
+
+  <h2>The research files</h2>
+  <details class="fold"><summary><span class="sumtxt">19 report files in <code>research/</code></span></summary>
+    <div class="body"><div class="table-wrap"><table>
+      <thead><tr><th>File</th><th>Covers</th></tr></thead>
+      <tbody>
+        <tr><td>01 to 07</td><td>One report per game: GTA 1 and 2, III, Vice City, San Andreas, IV, V, VI (public info)</td></tr>
+        <tr><td>08</td><td>Trains, subways and trams across the series</td></tr>
+        <tr><td>08b</td><td>Airports, highways and countryside</td></tr>
+        <tr><td>08c</td><td>Water, bridges, boats and swimming</td></tr>
+        <tr><td>09</td><td>Urban models, land-use shares, block sizes, transit spacing</td></tr>
+        <tr><td>10</td><td>Survey of island and city generation methods, recommended pipeline</td></tr>
+        <tr><td>11</td><td>GTA 1, 2 and VI in depth, plus generator units</td></tr>
+        <tr><td>12</td><td>GTA III, Vice City and San Andreas in depth, area figures</td></tr>
+        <tr><td>13</td><td>Measurements from whole-map images, GTA 1 to VI</td></tr>
+        <tr><td>14</td><td>GTA IV and V in depth: bridges, freeways, interchanges, jumps</td></tr>
+        <tr><td>15</td><td>Procedural generation: coastline, harbour, hills, erosion, rivers, seeding, scoring</td></tr>
+        <tr><td>16</td><td>Procedural generation: road networks, hierarchy, scoring</td></tr>
+        <tr><td>17</td><td>Procedural generation: districts, lots, buildings, parks, landmarks, scoring</td></tr>
+      </tbody>
+    </table></div>
+    <p class="small muted">The study cites fan wikis and map sites, plus papers on procedural city generation (Parish and Muller 2001, Chen 2008, Lechner 2004, Galin 2010, Vanegas 2012, Boeing 2019) and the Red Blob Games map generators. The raw reports are in the repo, not on this site.</p></div></details>
+
+  <h2>What the research says about next steps</h2>
+  <div class="kv">
+    <div><dt>Next</dt><dd>A map generator prototype with a simple explorer, started only when the owner says so. <span data-d="85"></span></dd></div>
+    <div><dt>Quality</dt><dd>An automatic checklist scores every generated map. A failed seed moves to the next variant. See the <a href="map.html">Map page</a>.</dd></div>
+    <div><dt>Open owner questions</dt><dd>None right now.</dd></div>
+  </div>
+</main>
+</body>
+</html>

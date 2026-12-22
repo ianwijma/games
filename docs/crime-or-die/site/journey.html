@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Player journey | Crime or Die</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script src="app.js"></script>
+</head>
+<body data-page="journey">
+<main>
+  <h1>Player journey</h1>
+  <p class="lede">One run, from the lobby to game over. Open a step for the rules.</p>
+
+  <h2>The day clock</h2>
+  <p>A day is a fixed 15 minutes. It has room for 3 to 4 heat cycles and banking runs. <span data-d="16"></span></p>
+  <div class="timeline" role="img" aria-label="A 15 minute bar. A 15 second vote at the start. Last call warning at 13 minutes. Day ends at 15 minutes.">
+    <div class="zone" style="left:86.7%;right:0"></div>
+    <div class="mk c" style="left:0"><span>Start: 15 s vote</span></div>
+    <div class="mk a" style="left:86.7%"><span>Last call at 2 min left</span></div>
+    <div class="mk b" style="right:0"><span>15:00 day ends</span></div>
+  </div>
+  <p class="small muted">No pause in co-op. Solo: the phone menu pauses. The team can end early when everyone taps "End day". <span data-d="84,113"></span></p>
+
+  <h2>Step by step</h2>
+  <ol class="steps">
+    <li id="lobby">
+      <details class="fold" open><summary><span class="sumtxt">Lobby</span> <span class="phase">Before</span></summary>
+      <div class="body">
+        <p>The owner sets the run. Friends join with the code. Late joiners always need the owner's let-in. <span data-d="52,106"></span></p>
+        <div class="kv">
+          <div><dt>Island count</dt><dd>1 to 4. Locked for the run.</dd></div>
+          <div><dt>Difficulty</dt><dd>Only changes how fast the quota grows: 10, 20 or 30% a day.</dd></div>
+          <div><dt>Seed</dt><dd>Random or typed. Locked.</dd></div>
+          <div><dt>Police strength</dt><dd>Low, normal or high. Locked.</dd></div>
+          <div><dt>Banking spots</dt><dd>How many. Set in the lobby. <span data-d="114"></span></dd></div>
+          <div><dt>Friendly fire</dt><dd>On by default. The owner can switch it during play. <span data-d="48"></span></dd></div>
+          <div><dt>Steering</dt><dd>Personal: screen-relative or car-relative. <span data-d="21"></span></dd></div>
+        </div>
+      </div></details>
+    </li>
+    <li>
+      <details class="fold"><summary><span class="sumtxt">Run start</span> <span class="phase">Before</span></summary>
+      <div class="body">
+        <p>Everyone has fists and a bat, $0 and no car. Day 1 shows hints: first car, first +$, first bank, first heat. They stop from day 2. <span data-d="54,78"></span></p>
+      </div></details>
+    </li>
+    <li>
+      <details class="fold"><summary><span class="sumtxt">Morning vote</span> <span class="phase day">Day</span></summary>
+      <div class="body">
+        <p>A 15 s vote on the map picks the team's safehouse. Majority wins. The owner breaks ties. Bought cars wait there. <span data-d="43,55"></span></p>
+      </div></details>
+    </li>
+    <li>
+      <details class="fold" open><summary><span class="sumtxt">Earn all day</span> <span class="phase day">Day</span></summary>
+      <div class="body">
+        <p>Four ways to earn in v1. See <a href="earning.html">Earning</a>.</p>
+        <ul class="tidy">
+          <li>Damage: smash props, cars, shops, people.</li>
+          <li>Car theft: deliver wanted cars to the chop shop.</li>
+          <li>Hit list: your own 3 jobs a day.</li>
+          <li>Store hold-ups: draw a gun, fill the bar.</li>
+        </ul>
+        <p>Move on foot, by car, bike, boat or transit. See <a href="gear.html">Gear and shop</a>.</p>
+        <p class="muted small">The map is the same every day. Traffic, people, parked cars, wanted cars, the hit list, open stores and patrols change. <span data-d="9"></span></p>
+      </div></details>
+    </li>
+    <li id="bank">
+      <details class="fold" open><summary><span class="sumtxt">Carry and bank</span> <span class="phase day">Day</span></summary>
+      <div class="body">
+        <p>Cash is carried until you bank it. Only banked cash counts toward the quota. <span data-d="18,31"></span></p>
+        <div class="kv">
+          <div><dt>Two numbers</dt><dd>The HUD shows <b>carried</b> (yours, at risk) and <b>banked / quota</b> (the team). <span data-d="72"></span></dd></div>
+          <div><dt>Banking spot</dt><dd>Common. Marked on the minimap. <b>Refuses your cash while police chase you.</b></dd></div>
+          <div><dt>Safehouse</dt><dd>Rarer. Takes your cash even while chased. Has a water door for boats. <span data-d="31,109"></span></dd></div>
+          <div><dt>Hand over</dt><dd>Stand close, one tap gives a teammate all you carry. Allowed while chased, but the receiver gets +1 heat. <span data-d="32,97"></span></dd></div>
+          <div><dt>Big carry</dt><dd>Over $2,000 shows cash bags on you. Police and witnesses notice faster. <span data-d="84"></span></dd></div>
+        </div>
+      </div></details>
+    </li>
+    <li>
+      <details class="fold"><summary><span class="sumtxt">Heat, downed, arrested</span> <span class="phase day">Day</span></summary>
+      <div class="body">
+        <p>Police chase, block roads, and shoot from heat 3. Lose them inside the search circle. If you go down, a teammate can revive or free you. See <a href="police.html">Police and heat</a>.</p>
+      </div></details>
+    </li>
+    <li>
+      <details class="fold"><summary><span class="sumtxt">Last call, then day end</span> <span class="phase day">Day</span></summary>
+      <div class="body">
+        <p>A warning at 2 minutes left: "bank it or lose it". When the clock runs out, <b>cash still carried is lost</b>. <span data-d="30,84"></span></p>
+      </div></details>
+    </li>
+    <li id="dayend">
+      <details class="fold"><summary><span class="sumtxt">Day end screen</span> <span class="phase end">Result</span></summary>
+      <div class="body">
+        <p>The game pauses on a short sequence. <span data-d="75"></span></p>
+        <ol class="tidy">
+          <li>Quota hit or failed splash.</li>
+          <li>Graphs: banked vs quota, earned per player, heat over time.</li>
+          <li>Best-moments card (biggest combo, longest jump).</li>
+          <li>Funny "worst" awards (most money lost).</li>
+          <li>The graphs with the chat. Then the night, or game over.</li>
+        </ol>
+      </div></details>
+    </li>
+    <li>
+      <details class="fold"><summary><span class="sumtxt">Night: shop and save</span> <span class="phase night">Night</span></summary>
+      <div class="body">
+        <p>A shop screen, not a place you walk around. One team wallet. Anyone can buy gear for anyone. The night ends when everyone taps Ready (the owner can force it after 60 s). The game saves now, and only now. <span data-d="19,25,69"></span></p>
+        <p><a href="gear.html#night">Shop details</a></p>
+      </div></details>
+    </li>
+    <li>
+      <details class="fold"><summary><span class="sumtxt">Next morning</span> <span class="phase night">Night</span></summary>
+      <div class="body">
+        <p>The city is fully repaired. The quota is higher. Same map, new spawns. Repeat. <span data-d="9,19"></span></p>
+      </div></details>
+    </li>
+    <li id="gameover">
+      <details class="fold" open><summary><span class="sumtxt">Game over</span> <span class="phase end">End</span></summary>
+      <div class="body">
+        <p>A missed quota ends the run. <span data-d="15,76,94,95"></span></p>
+        <div class="kv">
+          <div><dt>Splash</dt><dd>Our own splash that reads "LIGHTS OUT".</dd></div>
+          <div><dt>Stats</dt><dd>Days survived, total banked, per-player highlights.</dd></div>
+          <div><dt>Score</dt><dd>Days survived first, then total banked. <span data-d="84"></span></dd></div>
+          <div><dt>Button</dt><dd>New run.</dd></div>
+          <div><dt>Save</dt><dd>Marked ended. It cannot be resumed.</dd></div>
+        </div>
+      </div></details>
+    </li>
+  </ol>
+
+  <h2>What changes, what stays</h2>
+  <div class="cards">
+    <div class="card t"><h3>Same every day</h3><p>Islands, bridges, streets, buildings, ramps, transit lines, safehouses.</p></div>
+    <div class="card o"><h3>Changes every day</h3><p>Traffic, people, parked cars, wanted cars, the hit list, open stores, police patrols.</p></div>
+    <div class="card"><h3>Kept at night</h3><p>Seed, day, quota, wallet, each player's gear and vehicles. Not the city.</p><span data-d="19"></span></div>
+  </div>
+</main>
+</body>
+</html>

@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Earning | Crime or Die</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script src="app.js"></script>
+</head>
+<body data-page="earning">
+<main>
+  <h1>Earning</h1>
+  <p class="lede">Four ways to earn in v1. Damage is fast and low pay. Theft is slower and pays more. All cash is carried until banked. <span data-d="5,6,20,51"></span></p>
+
+  <h2>The routes</h2>
+  <div class="cards">
+    <div class="card o"><h3>1. Damage</h3><span class="b b-dec">v1</span><p>Hit props, cars, shops and people. Fast. Low pay per hit. Heat builds.</p><span data-d="14,18,20"></span></div>
+    <div class="card"><h3>2. Car theft</h3><span class="b b-dec">v1</span><p>A wanted board lists 3 to 5 models a day. Deliver one to the chop shop (one per island).</p>
+      <ul class="tidy"><li>Pay = list price x car health %.</li><li>Under 40% health: refused.</li><li>Bought cars and police cars: refused.</li></ul><span data-d="6,61,109"></span></div>
+    <div class="card t"><h3>3. Hit list</h3><span class="b b-dec">v1</span><p>Each player gets their own 3 jobs a day. Fixed bounty.</p>
+      <ul class="tidy"><li>Wreck a target.</li><li>Deliver a package in time.</li><li>Escape at heat 4.</li><li>Hold up a named store.</li></ul>
+      <p class="small">Jobs are placed near today's safehouse and only need gear you own.</p><span data-d="50,62,110"></span></div>
+    <div class="card o"><h3>4. Store hold-ups</h3><span class="b b-dec">v1</span><p>Needs a drawn gun. The gun fills a bar. A teammate at the door fills it faster. The till pays by district. Then the store closes for the day. Witnesses call it in.</p><span data-d="63"></span></div>
+    <div class="card"><h3>5. Jump bonus</h3><span class="b b-dec">v1</span><p>Airtime off a ramp pays inside the combo: $20 per 0.5 s, plus one combo step on landing.</p><span data-d="38,41,81"></span></div>
+  </div>
+  <details class="fold"><summary><span class="sumtxt">Later routes (not in v1)</span></summary>
+    <div class="body"><ul class="tidy">
+      <li><b>Stunt routes</b>: paid flips and set jumps. <span class="b b-prop">Proposed</span></li>
+      <li><b>Cash van heist</b>: stop a van, crack it while a teammate holds off police.</li>
+      <li><b>Fronts</b>: buy a business at night, it pays a daily cut.</li>
+      <li><b>Smuggling</b>: crates from the docks by boat. Boats are v1.</li>
+      <li><b>Turf</b>: clear a rival gang zone for a bounty.</li>
+    </ul></div></details>
+  <p class="muted small">Theft pace <span class="b b-prop">Proposed</span>: a delivered car is worth about 2 minutes of good damage, takes about 3 minutes, and raises no heat unless seen.</p>
+
+  <h2>What damage pays</h2>
+  <p><span class="b b-prop">Proposed</span> The per-target values are a starting table. Exact numbers wait for playtest (decision 96). Bars are not to scale.</p>
+  <div class="bars">
+    <div class="bar"><div class="lab"><b>Small props: bins, lamps, signs, benches</b><span>$10 to $50</span></div><div class="track"><div class="fill" style="width:10%"></div></div></div>
+    <div class="bar"><div class="lab"><b>A person knocked over</b><span>$50</span></div><div class="track"><div class="fill" style="width:14%"></div></div></div>
+    <div class="bar"><div class="lab"><b>Shop window, bus shelter, hydrant</b><span>$100 to $300</span></div><div class="track"><div class="fill" style="width:30%"></div></div></div>
+    <div class="bar"><div class="lab"><b>Parked car wrecked / blown up</b><span>$300 / $600</span></div><div class="track"><div class="fill" style="width:45%"></div></div></div>
+    <div class="bar"><div class="lab"><b>Moving traffic car blown up</b><span>$800</span></div><div class="track"><div class="fill" style="width:55%"></div></div></div>
+    <div class="bar"><div class="lab"><b>Police car wrecked (and heat)</b><span>$1,500</span></div><div class="track"><div class="fill" style="width:70%"></div></div></div>
+    <div class="bar"><div class="lab"><b>Big set piece: fuel station, billboard, crane</b><span>$2,000 to $5,000, one per district a day</span></div><div class="track"><div class="fill" style="width:92%"></div></div></div>
+  </div>
+
+  <h2>The four multipliers</h2>
+  <p><span class="b b-dec">Decided</span> Start values <span data-d="18,80"></span> Tuned by play.</p>
+  <div class="cards">
+    <div class="card"><h3>Boredom</h3><p class="big">-15%</p><p>Each repeat of the same target type within a minute pays 15% less. Recovers over a minute.</p></div>
+    <div class="card o"><h3>Combo</h3><p class="big">up to x3</p><p>Different hits within 3 seconds chain a multiplier. Variety pays.</p></div>
+    <div class="card t"><h3>Heat bonus</h3><p class="big">x1 to x2</p><p>x1 at heat 0, up to x2 at heat 5. Risk pays.</p></div>
+    <div class="card"><h3>District fatigue</h3><p class="big">-25%</p><p>A district that is wrecked a lot pays 25% less. This pushes you to travel.</p></div>
+  </div>
+
+  <h2>Try the pay maths</h2>
+  <div class="widget" id="calc">
+    <p class="small muted">A rough guide, not game code. Assumes the four multipliers multiply, boredom compounds per repeat, and heat grows evenly from x1 to x2. The design text does not say how they combine.</p>
+    <label for="base">Target</label>
+    <select id="base">
+      <option value="30">Small prop (about $30)</option>
+      <option value="50">Person knocked over ($50)</option>
+      <option value="200">Shop window, shelter, hydrant (about $200)</option>
+      <option value="300">Parked car wrecked ($300)</option>
+      <option value="600">Parked car blown up ($600)</option>
+      <option value="800">Traffic car blown up ($800)</option>
+      <option value="1500">Police car wrecked ($1,500)</option>
+      <option value="3500">Set piece (about $3,500)</option>
+    </select>
+    <label for="rep">Repeats of this target type in the last minute: <span id="repv">0</span></label>
+    <input id="rep" type="range" min="0" max="10" step="1" value="0">
+    <label for="combo">Combo multiplier: x<span id="combov">1</span></label>
+    <input id="combo" type="range" min="1" max="3" step="0.5" value="1">
+    <label for="heat">Heat level: <span id="heatv">0</span></label>
+    <input id="heat" type="range" min="0" max="5" step="1" value="0">
+    <div class="check"><input id="fat" type="checkbox"><label for="fat" style="margin:0">District is worn out (-25%)</label></div>
+    <div class="result" aria-live="polite"><p class="small muted" style="margin:0">This hit pays about</p><p class="big" id="out" style="margin:0">$30</p></div>
+
+    <label for="air" style="margin-top:1.4rem">Jump airtime: <span id="airv">0</span> seconds</label>
+    <input id="air" type="range" min="0" max="6" step="0.5" value="0">
+    <div class="result"><p class="small muted" style="margin:0">Jump bonus (before combo)</p><p class="big" id="jout" style="margin:0">$0</p></div>
+  </div>
+
+  <h2>Carried cash and the risk</h2>
+  <div class="kv">
+    <div><dt>Live +$</dt><dd>Every hit shows a floating +$ with its multipliers. <span data-d="18"></span></dd></div>
+    <div><dt>At risk</dt><dd>Downed or arrested and not saved in time: you lose it all. Unbanked cash at day end is lost. <span data-d="23,30"></span></dd></div>
+    <div><dt>Jobs and loot</dt><dd>Delivered cars, hold-up tills and bounties are carried cash too. <span data-d="51"></span></dd></div>
+    <div><dt>Cash crates</dt><dd>The odd cash crate lies in the world. Its cash is carried. <span data-d="68"></span></dd></div>
+  </div>
+</main>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  function fmt(n) { return "$" + Math.round(n).toLocaleString("en-US"); }
+  function calc() {
+    var base = +$("base").value, rep = +$("rep").value, combo = +$("combo").value, heat = +$("heat").value;
+    $("repv").textContent = rep; $("combov").textContent = combo; $("heatv").textContent = heat;
+    var v = base * Math.pow(0.85, rep) * combo * (1 + heat * 0.2) * ($("fat").checked ? 0.75 : 1);
+    $("out").textContent = fmt(v);
+    var air = +$("air").value; $("airv").textContent = air;
+    $("jout").textContent = fmt(Math.floor(air / 0.5) * 20);
+  }
+  ["base", "rep", "combo", "heat", "fat", "air"].forEach(function (id) { $(id).addEventListener("input", calc); });
+  calc();
+})();
+</script>
+</body>
+</html>
