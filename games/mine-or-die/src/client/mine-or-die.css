@@ -1279,12 +1279,18 @@ body:has(.mod-menu-joins) .join-banner {
   left: 50%;
   translate: -50% 0;
   width: min(320px, calc(100% - 32px));
-  /* The whole list (14 items) is taller than a phone on its side: the slip scrolls inside itself. */
+  /*
+   * The whole list (14 items) is taller than a phone on its side: the slip scrolls inside itself. It
+   * ends above the chat button (it floats over the button row, 56 px tall with its gap), or on a
+   * tall phone it would sit over the last prices.
+   */
   max-height: calc(
     100% -
     max(8px, env(safe-area-inset-top, 0px)) -
     70px -
     var(--mod-hotbar) -
+    var(--mod-btn-h) -
+    56px -
     16px
   );
   overflow-y: auto;
@@ -1311,6 +1317,19 @@ body:has(.mod-menu-joins) .join-banner {
   font-weight: 700;
   text-align: center;
   opacity: 0.6;
+}
+
+/* A short phone on its side has no button row above the hotbar: the slip may use that room. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .mod-slip {
+    max-height: calc(
+      100% -
+      max(8px, env(safe-area-inset-top, 0px)) -
+      70px -
+      var(--mod-hotbar) -
+      16px
+    );
+  }
 }
 
 /* The turn and confirm buttons, above the hotbar (and the inventory button's row). */
