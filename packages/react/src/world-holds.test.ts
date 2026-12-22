@@ -240,8 +240,9 @@ async function run(kind: Kind, way: Way): Promise<"running" | "sheet" | "left" |
       if (kind === "background" || kind === "sheet") controller.onVisible();
       await settle(s);
       expect(controller.getState().error, "the sheet is up").not.toBeNull();
+      // The move offers no Leave without saving: Stay here.
       if (way === "fail+retry") await controller.retry();
-      else if (kind === "move") controller.cancelFinalize(); // no Leave without saving for the move
+      else if (kind === "move") controller.cancelFinalize();
       else await controller.leaveWithoutSaving();
       break;
     case "cancel":
