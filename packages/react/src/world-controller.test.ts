@@ -15,7 +15,12 @@ import {
   toyRun,
   toyState,
 } from "./save-test-util";
-import { createWorldController, releaseLingering, type WorldSession } from "./world-controller";
+import {
+  createWorldController,
+  releaseLingering,
+  type WorldController,
+  type WorldSession,
+} from "./world-controller";
 
 const W = "world-1";
 
@@ -114,6 +119,15 @@ async function setup(options: { session?: FakeSession; faults?: Faults; store?: 
 const rowOf = (store: SaveStore) => store.get("toy", W);
 const flush = () => new Promise((resolve) => setTimeout(resolve, 5));
 
+/**
+ * A write is gzip + an IndexedDB transaction + the store's automatic retry: how long that takes
+ * depends on the machine, so tests wait for the state the controller shows, never for a fixed time.
+ */
+const untilError = (controller: WorldController) =>
+  vi.waitFor(() => expect(controller.getState().error).not.toBeNull());
+const untilIdle = (controller: WorldController) =>
+  vi.waitFor(() => expect(controller.getState().writing).toBe(false));
+
 describe("save triggers", () => {
   test("day end writes one row, tells the lobby the size, and a second call for the tick is one save", async () => {
     const { controller, session, store } = await setup();
@@ -140,9 +154,8 @@ describe("save triggers", () => {
   test("going to the background captures and pauses; not while a leave is under way", async () => {
     const { controller, session, store } = await setup();
     controller.onHidden();
-    await flush();
     expect(session.calls).toEqual([{ pause: true, kind: "background", ended: false }]);
-    expect((await rowOf(store))?.kind).toBe("background");
+    await vi.waitFor(async () => expect((await rowOf(store))?.kind).toBe("background"));
     void controller.finalize({
       phase: "leave",
       kind: "leave",
@@ -150,25 +163,24 @@ describe("save triggers", () => {
       onProceedError: "release",
       proceed: () => new Promise(() => {}),
     });
-    await flush();
+    // `finalize` sets `waiting` and takes its capture in the same tick: nothing to wait for.
+    expect(controller.getState().waiting).toBe("leave");
     session.calls.length = 0;
     controller.onHidden();
-    await flush();
+    // `onHidden` takes its capture synchronously or not at all.
     expect(session.calls).toEqual([]);
   });
 
   test("a drain captures once without pausing; a changed time adds nothing; called off, a new drain captures again", async () => {
     const { controller, session, store } = await setup();
     controller.onDrain(1000);
-    await flush();
     controller.onDrain(2000);
-    await flush();
     expect(session.calls).toEqual([{ pause: false, kind: "release", ended: false }]);
-    expect((await rowOf(store))?.kind).toBe("release");
+    await vi.waitFor(async () => expect((await rowOf(store))?.kind).toBe("release"));
     controller.onDrain(null);
     controller.onDrain(3000);
-    await flush();
     expect(session.calls).toHaveLength(2);
+    await untilIdle(controller);
   });
 
   test("the runtime's teardown capture is written with the next revision", async () => {
@@ -203,7 +215,7 @@ describe("save triggers", () => {
     const before = session.setRoomMeta.mock.calls.length;
     f.failTx = 2;
     await controller.saveDayEnd();
-    await flush();
+    await untilError(controller);
     expect(session.setRoomMeta.mock.calls.length).toBe(before);
     expect(controller.getState().error).toEqual({
       phase: "auto",
@@ -282,8 +294,7 @@ describe("Leave and Back to lobby (Final capture)", () => {
     f.failTx = 2;
     const proceed = vi.fn(async () => {});
     const done = controller.finalize(leaveOptions(proceed));
-    await flush();
-    await flush();
+    await untilError(controller);
     expect(controller.getState().error).toEqual({
       phase: "leave",
       canDiscard: true,
@@ -305,8 +316,7 @@ describe("Leave and Back to lobby (Final capture)", () => {
     f.failTx = 3;
     const proceed = vi.fn(async () => {});
     void controller.finalize(leaveOptions(proceed));
-    await flush();
-    await flush();
+    await untilError(controller);
     await controller.retry();
     expect(controller.getState().error?.phase).toBe("leave");
     expect(proceed).not.toHaveBeenCalled();
@@ -318,8 +328,7 @@ describe("Leave and Back to lobby (Final capture)", () => {
     const stored = await rowOf(store);
     f.failTx = 2;
     void controller.finalize(leaveOptions(async () => {}));
-    await flush();
-    await flush();
+    await untilError(controller);
     expect(await controller.exportBackup()).toBe(true);
     expect(downloads).toHaveLength(1);
     const { gunzipBytes } = await import("./gzip");
@@ -338,8 +347,7 @@ describe("Leave and Back to lobby (Final capture)", () => {
     f.failTx = 2;
     const proceed = vi.fn(async () => {});
     const done = controller.finalize(leaveOptions(proceed));
-    await flush();
-    await flush();
+    await untilError(controller);
     await controller.leaveWithoutSaving();
     expect(await done).toBe("done");
     expect(proceed).toHaveBeenCalledTimes(1);
@@ -392,7 +400,8 @@ describe("Leave and Back to lobby (Final capture)", () => {
     // The write is slow too: the capture is in, the row is not.
     f.hangTx = true;
     release();
-    await flush();
+    // The capture is in and the write has started (and hangs): `writing` is the proof.
+    await vi.waitFor(() => expect(controller.getState().writing).toBe(true));
     expect(session.capture).toHaveBeenCalledTimes(1);
     expect(controller.getState().waiting).toBe("finish");
     expect(proceed).not.toHaveBeenCalled();
@@ -423,8 +432,7 @@ describe("Leave and Back to lobby (Final capture)", () => {
     const { controller, session, faults: f } = await setup();
     f.failTx = 2;
     const done = controller.finalize(leaveOptions(async () => {}));
-    await flush();
-    await flush();
+    await untilError(controller);
     session.status = "reconnecting";
     session.running = false;
     await controller.retry();
@@ -476,8 +484,7 @@ describe("the move (steps 1 to 3)", () => {
     f.failTx = 2;
     const proceed = vi.fn(async () => {});
     const done = controller.finalize(moveOptions(proceed));
-    await flush();
-    await flush();
+    await untilError(controller);
     expect(controller.getState().error).toEqual({
       phase: "move",
       canDiscard: false,
@@ -530,8 +537,7 @@ describe("holding the lock", () => {
     expect(release).not.toHaveBeenCalled();
     again.dispose();
     releaseLingering("toy", W);
-    await flush();
-    expect(release).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(release).toHaveBeenCalledTimes(1));
     void store;
   });
 
@@ -540,16 +546,13 @@ describe("holding the lock", () => {
     const capture = (await session.capture({ kind: "linkLost" })) as RealtimeCapture;
     controller.dispose();
     controller.onTeardown(capture);
-    await flush();
-    expect((await rowOf(store))?.kind).toBe("linkLost");
-    await new Promise((resolve) => setTimeout(resolve, 40));
+    await vi.waitFor(async () => expect((await rowOf(store))?.kind).toBe("linkLost"));
   });
 
   test("immediate dispose releases at once", async () => {
     const { controller, writer } = await setup();
     const release = vi.spyOn(writer, "release");
     controller.dispose({ immediate: true });
-    await flush();
-    expect(release).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(release).toHaveBeenCalledTimes(1));
   });
 });
