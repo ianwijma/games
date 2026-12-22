@@ -22,9 +22,14 @@ import { buildingAt, locate, type WorldView } from "./world";
  * do not belong to one run: it starts again, so someone coming back to a chunk does not see the
  * label at once. A chunk a guest holds is looked at every `SAVE_EVERY` (7) host ticks.
  */
-export const LOOK_GAP = 30;
+export const LOOK_GAP = 60;
+/**
+ * Host ticks a look without the blocker changes nothing after the blocker was last seen (a chunk is
+ * looked at every 7): one or two missed looks do not end the label.
+ */
+export const MISS_TICKS = 10;
 /** Host ticks between two sweeps of the memory. */
-const SWEEP_EVERY = 30;
+const SWEEP_EVERY = LOOK_GAP;
 
 /** The record of the building `b` of the state, by its kind. */
 function recordAt(world: WorldView, b: Building): unknown {
@@ -180,15 +185,21 @@ export function shownStatus(world: World, b: Building, m: MachineState): Machine
   sweepJams(world);
   const looks = KINDS[b.kind].works?.makes === "smelter" && (base === "idle" || base === "nofuel");
   const item = looks ? blockerOf(world, b, m, base) : null;
+  let jam = area.jams.get(b.id);
   if (item === null) {
+    // A look without the blocker, the smelter still waiting: what was shown stays for a moment, so a
+    // splitter's front item that moves for a few ticks does not make the label flicker. `seen` stays.
+    if (looks && jam && host >= jam.seen && host - jam.seen <= MISS_TICKS) {
+      return belt - jam.from >= TUNING.jamTicks ? jamStatus(jam.item) : base;
+    }
     area.jams.delete(b.id);
     return base;
   }
-  let jam = area.jams.get(b.id);
   if (!jam || host - jam.seen > LOOK_GAP || host < jam.seen) {
-    jam = { from: belt, seen: host };
+    jam = { from: belt, seen: host, item };
     area.jams.set(b.id, jam);
   }
   jam.seen = host;
+  jam.item = item;
   return belt - jam.from >= TUNING.jamTicks ? jamStatus(item) : base;
 }

@@ -8,7 +8,7 @@ import { addRow, jamLine } from "./area/jamline";
 import { rigOf } from "./area/link";
 import { pitCentre } from "./gen";
 import type { ItemId } from "./items";
-import { LOOK_GAP, shownStatus, sweepJams } from "./jam";
+import { LOOK_GAP, MISS_TICKS, shownStatus, sweepJams } from "./jam";
 import { TUNING } from "./tuning";
 import type { MachineState } from "./types";
 
@@ -57,8 +57,58 @@ describe("a blocked smelter", () => {
     expect(look(TUNING.jamTicks)).toBe("muchcoal");
     expect(rig.world.area.jams.size).toBe(1);
     m.f = 5; // room for coal: the arm takes it
-    expect(look(TUNING.jamTicks + 1)).toBe("idle");
+    // One look without the blocker changes nothing (it may come back), a later one ends it.
+    expect(look(TUNING.jamTicks + 1)).toBe("muchcoal");
+    expect(rig.world.area.jams.size).toBe(1);
+    expect(look(TUNING.jamTicks + 200)).toBe("idle");
     expect(rig.world.area.jams.size).toBe(0);
+  });
+
+  it("a look without the blocker keeps what is shown for MISS_TICKS host ticks after the last sighting, counted in ticks, not looks", () => {
+    const { rig, m, look } = line({ r: "iron-plate", in: [0], f: 20 }, COAL, "iron-ore");
+    look(0, 0);
+    expect(look(100, 7)).toBe("muchcoal");
+    m.f = 5;
+    // Looks 2 ticks apart: several misses in a row, but not more than 10 ticks since the sighting.
+    expect(look(110, 9)).toBe("muchcoal");
+    expect(look(120, 11)).toBe("muchcoal");
+    expect(look(130, 13)).toBe("muchcoal");
+    expect(look(140, 7 + MISS_TICKS)).toBe("muchcoal");
+    // `seen` did not move on the misses: one tick more and it is over.
+    expect(look(150, 7 + MISS_TICKS + 1)).toBe("idle");
+    expect(rig.world.area.jams.size).toBe(0);
+  });
+
+  it("a miss while the blocker comes back keeps it, and it never goes off", () => {
+    const { rig, m, look } = line({ r: "iron-plate", in: [0], f: 20 }, COAL, "iron-ore");
+    look(0, 0);
+    for (let host = 7; host < 200; host += 7) {
+      expect(look(host * 10, host), `host ${host}`).toBe("muchcoal");
+      // Every other look the front item has moved for a moment.
+      const q = rig.beltAt(X - 2, Y)?.q ?? [];
+      const front = q[0];
+      if (front) front[1] = host % 14 === 0 ? 3 : 16;
+    }
+    expect(m.f).toBe(20);
+  });
+
+  it("goes at once when the smelter works, is full or has no recipe", () => {
+    for (const patch of [{ in: [1] }, { in: [1], out: 20 }, { r: undefined }]) {
+      const { rig, m, look } = line({ r: "iron-plate", in: [0], f: 20 }, COAL, "iron-ore");
+      look(0, 0);
+      expect(look(100, 7)).toBe("muchcoal");
+      Object.assign(m, patch);
+      if (patch.r === undefined && "r" in patch) delete m.r;
+      expect(look(110, 8)).not.toBe("muchcoal");
+      expect(rig.world.area.jams.size).toBe(0);
+    }
+  });
+
+  it("a gap of 45 host ticks between looks keeps the run", () => {
+    const { look } = line({ r: "iron-plate", in: [0], f: 20 }, COAL, "iron-ore");
+    look(0, 0);
+    expect(look(30, 45)).toBe("idle"); // 30 belt ticks of the 60: not yet
+    expect(look(80, 90)).toBe("muchcoal"); // 80 belt ticks since the start: the run went on
   });
 
   it("starts again after a look without a blocker: no flicker from a blocker that comes and goes", () => {

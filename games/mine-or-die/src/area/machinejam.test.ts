@@ -43,7 +43,7 @@ async function start(
       const cy = Math.floor(me.y) + sy;
       let clear = true;
       for (let dx = -14; dx <= 1; dx++) {
-        for (let dy = -1; dy <= 2; dy++) if (isPit(r.world(), cx + dx, cy + dy)) clear = false;
+        for (let dy = -1; dy <= 6; dy++) if (isPit(r.world(), cx + dx, cy + dy)) clear = false;
       }
       if (clear && sx * sx + sy * sy < best) {
         best = sx * sx + sy * sy;
@@ -353,6 +353,48 @@ describe("a blocked smelter and what is missing (condition 4), over the real ses
       const runs = await watch(line, 200);
       expect(runs.includes("muchcoal"), `standing ${standing}`).toBe(standing);
     }
+  }, 240_000);
+
+  it("stays on, once, while ore waits behind a splitter whose front item keeps crossing for a moment", async () => {
+    // Both belts before the arm are full of coal, so no ore can get onto them.
+    const line = await start(STILL, ["coal", "coal", "coal", "coal"], "coal");
+    const { rig, x, y } = line;
+    rig.put("splitter", x - 4, y, 0);
+    rig.put("belt", x - 5, y, 0);
+    rig.fill(x - 4, y, [["coal", 1]], 16);
+    rig.fill(x - 5, y, [["iron-ore", 4]]);
+    // The other lane slowly lets items go (a second smelter takes them), so a new item reaches the
+    // splitter's front every few ticks: here for 8 ticks in every 20 (4 reset, 4 to cross) the
+    // front item is still crossing, and no look can see it standing. The label must not flicker.
+    const runs: string[] = [];
+    for (let tick = 0; tick < 600; tick++) {
+      const front = rig.splitAt(x - 4, y)?.q[0];
+      if (front && tick % 20 < 4) front[1] = 0;
+      await line.r.t.ticks(1);
+      const s = line.page();
+      if (s !== "none" && runs[runs.length - 1] !== s) runs.push(s);
+    }
+    expect(runs).toEqual(["idle", "muchcoal"]);
+  }, 120_000);
+
+  it("goes within 15 host ticks when the belt is cleared, and at once when the smelter works", async () => {
+    const line = await start(STILL, COAL, "iron-ore");
+    const jams = () => line.r.world().area.jams.size;
+    expect(await until(line, "muchcoal", 200)).toBeGreaterThan(0);
+    for (const dx of [2, 3]) (line.rig.beltAt(line.x - dx, line.y) as { q: unknown[] }).q = [];
+    let ticks = 0;
+    while (jams() > 0 && ticks < 60) {
+      await line.r.t.ticks(1);
+      ticks += 1;
+    }
+    expect(ticks).toBeLessThanOrEqual(15);
+    // It shows again, and now the smelter gets what it needs.
+    const again = await start(STILL, COAL, "iron-ore");
+    expect(await until(again, "muchcoal", 200)).toBeGreaterThan(0);
+    (again.m as MachineState).in = [1];
+    await again.r.t.ticks(8);
+    expect(again.r.world().area.jams.size).toBe(0);
+    expect(again.page()).not.toBe("muchcoal");
   }, 240_000);
 
   it("coming back to a chunk after 10 s starts the 2 s again, at the rates 1 and 10", async () => {

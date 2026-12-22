@@ -4,6 +4,7 @@
  * starts every seat from nothing, and every stream reset (`areaReset`) clears a seat's record.
  */
 import type { PlayerId } from "@games/game";
+import type { ItemId } from "../items";
 import type { OverviewDelivery, OverviewOut } from "../overview";
 import type { BeltSeat, RealRuns } from "./beltsend";
 import type { SeatView } from "./interest";
@@ -101,11 +102,12 @@ export interface AreaWorld {
   stream: number;
   /**
    * What `shownStatus` saw of blocked smelters, by building id: the belt tick of the first look of
-   * the run, and the host tick (`ticks`) of the last look (`jam.ts`). Shared by the chunk picture
+   * the run, the host tick (`ticks`) of the last look that saw the blocker, and the item that
+   * blocked then (`jam.ts`). Shared by the chunk picture
    * and the opened machine, so both say the same. Not saved. An entry goes at the first look
    * without a blocker, and one not looked at for a while is swept.
    */
-  jams: Map<number, { from: number; seen: number }>;
+  jams: Map<number, { from: number; seen: number; item: ItemId }>;
   /** The host tick the jams were last swept at. */
   jamSweep: number;
 }
