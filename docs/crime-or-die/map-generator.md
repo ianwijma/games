@@ -1,6 +1,6 @@
 # Crime or Die: map generator
 
-Status: chunk 1 is built (rows 155 to 159 in [decisions.md](decisions.md)).
+Status: chunk 1 is built (rows 155 to 165 in [decisions.md](decisions.md)).
 What a map must contain is in [map.md](map.md). This page is about the tool that
 makes and shows it. Wireframes: [mockups/map-generator/](mockups/map-generator/).
 
@@ -33,6 +33,10 @@ city, `CityView` draws it.
 | Limits       | The slider covers the normal range. The number box takes far more. Stop ends a run that takes too long.                                                                          |
 | Same map     | Only maths that is the same in every browser, and a test that guards it. The page shows a map code: same code = same map. Checked on 2026-12-22 in Chromium, Firefox and WebKit. |
 | Old links    | When the map maker changes, an old link can give another map. Raise `GENERATOR_VERSION` in `link.ts`: the page then warns. Until chunk 4 there is no way to keep a map for good. |
+| Map code     | A link also carries the map code. Open it after a change to the generator, and the page says so when the map is no longer the same. |
+| Presets      | Own presets live in the browser, and go in and out as a JSON file (`designer/shelf.ts`). A preset holds the map settings, not the look. |
+| Road plans   | Loop and spokes, shore ring, cross, main street, or none. Roads cross in the centre; a loop always goes round the whole downtown (row 165). In the map study no game has a small roundabout there: they use a loop round downtown, a ring near the coast, or two crossing roads. |
+| Parks        | `parks.ts` lays out sports, walking and forest parks. Close to downtown they are paved, lit and have more courts; further out they get a pond, dirt paths and bigger fields. |
 | Blocks       | Main roads cut the island in big blocks, each big block gets a zone, streets cut it in blocks, blocks become lots. Whatever is city and not a block is road.                     |
 | Curves       | The whole map is bent a little at the end, everywhere in the same way, so roads and blocks keep fitting.                                                                         |
 | Small things | Lamps, hydrants, trees, cars and people are never stored. Each patch of 250 m works out its own from the seed when you look at it.                                               |
@@ -43,7 +47,7 @@ city, `CityView` draws it.
 
 | #   | Chunk             | What is in it                                                                                                                                                                                                                                                          | State |
 | --- | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
-| 1   | A city end to end | The page, link, presets, any number of islands, coast with a harbour bay, bridges, zones, 3 main road plans, streets, blocks, alleys, lots, one building per zone, lamps, hydrants, bins, benches, trees, parked cars, standing people, light over the day, speed test | Built |
+| 1   | A city end to end | The page, link, presets, any number of islands, coast with a harbour bay, bridges, zones, 4 main road plans, streets, blocks, alleys, hidden courts, 3 kinds of park, lots, one building per zone, lamps, hydrants, bins, benches, trees, parked cars, standing people, light over the day, speed test | Built |
 | 2   | The full recipe   | The rest of map.md: the 2 other road plans, river, storm channel, hills with height, airport, transit, jumps, banking spots, safehouses, landmarks, district themes. The map score, with failed checks shown on the map                                                | Next  |
 | 3   | Life and art      | Cars that drive, people that walk, trams, boats, more buildings per zone, a page to look at one building up close, walk or drive around yourself                                                                                                                       | Later |
 | 4   | Into the game     | Save a map as a level file that never changes, the game loads it, walls and roads the game can use, speed work for phones                                                                                                                                              | Later |
