@@ -5,7 +5,10 @@ export { type FromLink, fromQuery, GENERATOR_VERSION, type LinkExtras, toQuery }
 export { PRESETS, type Preset } from "./presets";
 export * from "./settings";
 export {
+  CAR_WIDTH,
+  type Life,
   measure,
+  SPOT_LIFE,
   THINGS,
   type ThingKind,
   type Totals,

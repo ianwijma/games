@@ -1,5 +1,5 @@
 /** Everything that lies flat: coast, blocks, lots, paths and road lines, as triangles. */
-import { type Built, type Coast, type Ground, PARK, ROAD, type Widths } from "../map/index";
+import { type Built, type Coast, type Ground, PARK, PATH, ROAD, type Widths } from "../map/index";
 import { polyAt } from "../map/lots";
 import type { Poly, PolySet } from "../map/poly";
 import { LOT_SURFACE, PARK_SURFACE, PATH_SURFACE, SURFACE } from "./art";
@@ -118,71 +118,158 @@ export function quad(
   ]);
 }
 
-/** The island before anything is built: shallow water, beach and one big slab of asphalt. */
+/**
+ * Per kind of shore, in the order of `SHORE`: the ground behind the sand and rock, what covers the
+ * drop to the water, how far out the water stays shallow, and how clearly you see that.
+ */
+const SHORE_LOOK: { back: number; face: number; shallow: number; clear: number; foam: number }[] = [
+  { back: SURFACE.grass, face: SURFACE.rock, shallow: 42, clear: 215, foam: 5 },
+  { back: SURFACE.grass, face: SURFACE.rock, shallow: 95, clear: 245, foam: 6 },
+  { back: SURFACE.quay, face: SURFACE.wall, shallow: 14, clear: 60, foam: 0 },
+  { back: SURFACE.pavement, face: SURFACE.wall, shallow: 22, clear: 130, foam: 2 },
+  { back: SURFACE.grass, face: SURFACE.cliff, shallow: 28, clear: 170, foam: 8 },
+  { back: SURFACE.grass, face: SURFACE.rock, shallow: 30, clear: 160, foam: 5 },
+  { back: SURFACE.reeds, face: SURFACE.mud, shallow: 70, clear: 200, foam: 0 },
+];
+
+/** The island before anything is built: the water's edge and one big slab of asphalt. */
 export function coastMesh(coast: Coast): Uint8Array<ArrayBuffer> {
   const out = new Packer();
   const n = coast.shoreKind.length;
-  const kinds = [SURFACE.grass, SURFACE.sand, SURFACE.quay];
   const at = (a: Float32Array, i: number) => a[i] as number;
-  const { shore, city } = coast;
+  const { shore, city, sand, rock, drop } = coast;
   const [mx, my] = [coast.x, coast.y];
-  for (let i = 0; i < n; i++) {
-    const j = (i + 1) % n;
-    const [ax, ay, bx, by] = [
-      at(shore, i * 2),
-      at(shore, i * 2 + 1),
-      at(shore, j * 2),
-      at(shore, j * 2 + 1),
-    ];
-    const push = (x: number, y: number, m: number): [number, number] => {
-      const d = Math.hypot(x - mx, y - my) || 1;
-      return [x + ((x - mx) / d) * m, y + ((y - my) / d) * m];
-    };
-    const near = Math.hypot(ax - mx, ay - my) * 0.03 + 25;
-    quad(
-      out,
-      [ax, ay, bx, by, ...push(bx, by, near), ...push(ax, ay, near)],
-      SURFACE.shallow,
-      [230, 90],
-    );
-    quad(
-      out,
-      [
-        ...push(ax, ay, near),
-        ...push(bx, by, near),
-        ...push(bx, by, near * 4),
-        ...push(ax, ay, near * 4),
-      ],
-      SURFACE.shallow,
-      [90, 0],
-    );
-  }
-  for (let i = 0; i < n; i++) {
-    const j = (i + 1) % n;
-    const [ax, ay, bx, by] = [
-      at(shore, i * 2),
-      at(shore, i * 2 + 1),
-      at(shore, j * 2),
-      at(shore, j * 2 + 1),
-    ];
-    const [cx, cy, dx, dy] = [
-      at(city, j * 2),
-      at(city, j * 2 + 1),
-      at(city, i * 2),
-      at(city, i * 2 + 1),
-    ];
-    quad(out, [ax, ay, bx, by, cx, cy, dx, dy], kinds[coast.shoreKind[i] as number] as number);
-    // A promenade between the coast road and the beach.
-    const toward = (x: number, y: number, sx: number, sy: number) => {
-      const t = Math.min(1, PROMENADE / (Math.hypot(sx - x, sy - y) || 1));
-      return [x + (sx - x) * t, y + (sy - y) * t];
-    };
-    quad(
-      out,
-      [...toward(dx, dy, ax, ay), ...toward(cx, cy, bx, by), cx, cy, dx, dy],
-      SURFACE.pavement,
-    );
-  }
+  const look = (i: number) => SHORE_LOOK[coast.shoreKind[i] as number] as (typeof SHORE_LOOK)[0];
+  /** A spot at point i, so many metres from the water inland. Less than 0 is out at sea. */
+  const spot = (i: number, inland: number): [number, number] => {
+    const [x, y] = [at(shore, i * 2), at(shore, i * 2 + 1)];
+    const [ex, ey] = [at(city, i * 2) - x, at(city, i * 2 + 1) - y];
+    const d = Math.hypot(ex, ey) || 1;
+    const t = Math.min(inland, d) / d;
+    return [x + ex * t, y + ey * t];
+  };
+  const out2sea = (i: number, m: number): [number, number] => {
+    const [x, y] = [at(shore, i * 2), at(shore, i * 2 + 1)];
+    const d = Math.hypot(x - mx, y - my) || 1;
+    return [x + ((x - mx) / d) * m, y + ((y - my) / d) * m];
+  };
+  type Side = (i: number) => [number, number];
+  const strip = (
+    from: Side,
+    to: Side,
+    surface: (i: number) => number,
+    alpha: (i: number) => [number, number] = () => [255, 255],
+    deep: (i: number) => [number, number] = () => [0, 0],
+  ) => {
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n;
+      const s = surface(i);
+      if (s < 0) continue;
+      const [a, b] = [alpha(i), alpha(j)];
+      const [p, q] = [deep(i), deep(j)];
+      const corners = [
+        [...from(i), a[0], p[0]],
+        [...from(j), b[0], q[0]],
+        [...to(j), b[1], q[1]],
+        [...to(i), a[1], p[1]],
+      ] as [number, number, number, number][];
+      for (const k of [0, 1, 2, 0, 2, 3]) {
+        const [x, y, see, down] = corners[k] as [number, number, number, number];
+        out.f(x, y);
+        out.b(s, NO_ZONE, Math.round(see), Math.min(255, Math.round(down * 4)));
+      }
+    }
+  };
+  // Kinds run into each other over a few points, or the water would show a seam.
+  const soft = (pick: (i: number) => number, reach: number) => {
+    const from = Array.from({ length: n }, (_, i) => pick(i));
+    return from.map((_, i) => {
+      let sum = 0;
+      for (let k = -reach; k <= reach; k++) sum += from[(i + k + n) % n] as number;
+      return sum / (reach * 2 + 1);
+    });
+  };
+  const shallow = soft((i) => look(i).shallow, 7);
+  const clear = soft((i) => look(i).clear, 7);
+  const foam = soft((i) => look(i).foam, 3);
+  const of = (list: number[], i: number) => list[i] as number;
+  const edge: Side = (i) => spot(i, 0);
+  const below = (i: number): number => at(drop, i);
+
+  strip(
+    edge,
+    (i) => out2sea(i, of(shallow, i)),
+    () => SURFACE.shallow,
+    (i) => [of(clear, i), of(clear, i) * 0.4],
+  );
+  strip(
+    (i) => out2sea(i, of(shallow, i)),
+    (i) => out2sea(i, of(shallow, i) * 3.4),
+    () => SURFACE.shallow,
+    (i) => [of(clear, i) * 0.4, 0],
+  );
+  strip(
+    edge,
+    (i) => out2sea(i, of(foam, i)),
+    (i) => (of(foam, i) > 0.5 ? SURFACE.foam : -1),
+    () => [235, 0],
+    (i) => [below(i), below(i)],
+  );
+  // The shadow of high ground on the water, on the side away from the sun.
+  const SUN = [0.55, 0.65];
+  const shaded = (i: number): number => {
+    const [x, y] = [at(shore, i * 2) - mx, at(shore, i * 2 + 1) - my];
+    const d = Math.hypot(x, y) || 1;
+    return Math.max(0, (x * (SUN[0] as number) + y * (SUN[1] as number)) / d) * at(drop, i);
+  };
+  strip(
+    edge,
+    (i) => {
+      const [x, y] = spot(i, 0);
+      const long = at(drop, i) * 0.9;
+      return [x + (SUN[0] as number) * long, y + (SUN[1] as number) * long];
+    },
+    (i) => (shaded(i) > 1.2 ? SURFACE.shade : -1),
+    () => [105, 105],
+  );
+  // What covers the drop: a slope of rock, or a straight wall when there is no rock.
+  const wallTop = (i: number) => at(sand, i) + at(rock, i);
+  strip(
+    (i) => spot(i, at(sand, i)),
+    (i) => spot(i, wallTop(i)),
+    (i) => (at(drop, i) > 0.2 || at(rock, i) > 0.5 ? look(i).face : -1),
+    undefined,
+    (i) => [below(i), 0],
+  );
+  const beach = (i: number) => (at(sand, i) > 0.3 || at(sand, (i + 1) % n) > 0.3 ? 1 : 0);
+  const mud = (i: number) => look(i).face === SURFACE.mud;
+  strip(
+    edge,
+    (i) => spot(i, at(sand, i)),
+    (i) => (beach(i) ? (mud(i) ? SURFACE.mud : SURFACE.sand) : -1),
+    undefined,
+    (i) => [below(i), below(i)],
+  );
+  strip(
+    edge,
+    (i) => spot(i, Math.min(5, at(sand, i) * 0.4)),
+    (i) => (beach(i) && !mud(i) ? SURFACE.wet : -1),
+    () => [255, 150],
+    (i) => [below(i), below(i)],
+  );
+  const road: Side = (i) => [at(city, i * 2), at(city, i * 2 + 1)];
+  strip(
+    (i) => spot(i, wallTop(i)),
+    road,
+    (i) => look(i).back,
+  );
+  // A promenade next to the coast road.
+  const wide = (i: number) => {
+    const [x, y] = road(i);
+    const d = Math.hypot(at(shore, i * 2) - x, at(shore, i * 2 + 1) - y);
+    return spot(i, Math.max(wallTop(i), d - PROMENADE));
+  };
+  strip(wide, road, () => SURFACE.pavement);
   for (let i = 0; i < n; i++) {
     const j = (i + 1) % n;
     triangle(
@@ -219,54 +306,172 @@ export const lotsMesh = (b: Built) =>
     const park = b.lotPark[i] as number;
     return (park === PARK.none ? LOT_SURFACE[zone] : PARK_SURFACE[park]) as number;
   });
-/** Alleys, and the paths, ponds and fields in parks. */
-export const pathsMesh = (b: Built) =>
-  polysMesh(b.paths, (kind) => PATH_SURFACE[kind] as number, false);
+/** How far a pier stands above the water, in quarter metres. */
+const PIER_HIGH = 14;
+
+/** Alleys, piers, and the paths, ponds and fields in parks. */
+export function pathsMesh({ paths }: Built): Uint8Array<ArrayBuffer> {
+  const out = new Packer();
+  for (let i = 0; i < paths.kind.length; i++) {
+    const kind = paths.kind[i] as number;
+    const p = polyAt(paths, i);
+    // The sides of a pier go down to the water. They lie under its deck.
+    const n = p.x.length;
+    for (let k = 0; k < n; k++) {
+      if (p.tag[k] !== 1) continue;
+      const j = (k + 1) % n;
+      const corner = (c: number, down: number) => {
+        out.f(p.x[c] as number, p.y[c] as number);
+        out.b(kind === PATH.rock ? SURFACE.rock : SURFACE.wall, NO_ZONE, 255, down);
+      };
+      corner(k, 0);
+      corner(j, 0);
+      corner(j, PIER_HIGH);
+      corner(k, 0);
+      corner(j, PIER_HIGH);
+      corner(k, PIER_HIGH);
+    }
+    fill(out, p, PATH_SURFACE[kind] as number, NO_ZONE);
+  }
+  return out.done();
+}
+
+/** One side of a block, with the half of the road that lies along it. */
+interface Kerb {
+  road: number;
+  half: number;
+  ax: number;
+  ay: number;
+  ux: number;
+  uy: number;
+  len: number;
+  /** 1 when the road ends in a corner there. */
+  start: number;
+  end: number;
+  /** Metres of the same road before this side, so the dashes run on through a bend. */
+  before: number;
+}
+
+function kerbsOf(g: Ground, widths: Widths): Kerb[] {
+  const out: Kerb[] = [];
+  for (let b = 0; b < g.blocks.kind.length; b++) {
+    const p = polyAt(g.blocks, b);
+    const n = p.x.length;
+    const dir = (i: number): [number, number, number] => {
+      const j = (i + 1) % n;
+      const dx = (p.x[j] as number) - (p.x[i] as number);
+      const dy = (p.y[j] as number) - (p.y[i] as number);
+      const len = Math.hypot(dx, dy) || 1;
+      return [dx / len, dy / len, len];
+    };
+    let before = 0;
+    for (let i = 0; i < n; i++) {
+      const road = p.tag[i] as number;
+      const [ux, uy, len] = dir(i);
+      const [px, py] = dir((i - 1 + n) % n);
+      const [qx, qy] = dir((i + 1) % n);
+      const start = px * ux + py * uy < 0.85 ? 1 : 0;
+      const end = qx * ux + qy * uy < 0.85 ? 1 : 0;
+      if (start === 1) before = 0;
+      const [ax, ay] = [p.x[i] as number, p.y[i] as number];
+      const half = (widths[road] ?? 0) / 2;
+      if (half > 0) out.push({ road, half, ax, ay, ux, uy, len, start, end, before });
+      before += len;
+    }
+  }
+  return out;
+}
+
+/**
+ * The parts of every side where it draws the middle line. The side across the road covers the same
+ * middle, so only one of the two may draw it: the first one in the list.
+ */
+function middles(kerbs: Kerb[]): [number, number][][] {
+  const CELL = 60;
+  const cells = new Map<string, number[]>();
+  const mid = (k: Kerb, t: number): [number, number] => [
+    k.ax + k.ux * t + k.uy * k.half,
+    k.ay + k.uy * t - k.ux * k.half,
+  ];
+  const cellsOf = (k: Kerb): Set<string> => {
+    const keys = new Set<string>();
+    const steps = Math.ceil(k.len / (CELL / 2));
+    for (let s = 0; s <= steps; s++) {
+      const [x, y] = mid(k, (k.len * s) / steps);
+      for (const dx of [-3, 3]) {
+        for (const dy of [-3, 3]) {
+          keys.add(`${Math.floor((x + dx) / CELL)},${Math.floor((y + dy) / CELL)}`);
+        }
+      }
+    }
+    return keys;
+  };
+  return kerbs.map((k, i) => {
+    const keys = cellsOf(k);
+    const others = new Set<number>();
+    for (const key of keys) for (const o of cells.get(key) ?? []) others.add(o);
+    for (const key of keys) {
+      const list = cells.get(key);
+      if (list) list.push(i);
+      else cells.set(key, [i]);
+    }
+    let own: [number, number][] = [[0, k.len]];
+    for (const o of others) {
+      const q = kerbs[o] as Kerb;
+      if (q.road !== k.road || q.ux * k.ux + q.uy * k.uy > -0.9) continue;
+      const along = (t: number) => {
+        const [x, y] = mid(q, t);
+        const [dx, dy] = [x - k.ax, y - k.ay];
+        return [dx * k.ux + dy * k.uy, dx * k.uy - dy * k.ux - k.half] as const;
+      };
+      const [from, offA] = along(q.len);
+      const [to, offB] = along(0);
+      if (Math.min(Math.abs(offA), Math.abs(offB)) > 3 || Math.abs(offA + offB) > 8) continue;
+      own = own.flatMap(([s, t]): [number, number][] => {
+        const parts: [number, number][] = [];
+        if (from > s + 0.3) parts.push([s, Math.min(t, from)]);
+        if (to < t - 0.3) parts.push([Math.max(s, to), t]);
+        return parts;
+      });
+    }
+    return own;
+  });
+}
+
+/** How far a side reaches over the middle, so it can draw the whole middle line. */
+export const OVER = 0.5;
 
 /** The lines on the roads, taken from the kerbs, so they always fit the streets. */
 export function roadsMesh(g: Ground, widths: Widths): Uint8Array<ArrayBuffer> {
   const out = new Packer();
+  const kerbs = kerbsOf(g, widths);
+  const own = middles(kerbs);
+  const strip = (k: Kerb, from: number, to: number, middle: number) => {
+    const wide = k.half + OVER * middle;
+    const point = (along: number, across: number) => {
+      out.f(k.ax + k.ux * along + k.uy * across, k.ay + k.uy * along - k.ux * across);
+      out.f(along, across, k.len, k.half, k.before + along);
+      out.b(k.road, k.start, k.end, middle);
+    };
+    point(from, 0);
+    point(to, 0);
+    point(to, wide);
+    point(from, 0);
+    point(to, wide);
+    point(from, wide);
+  };
   // Small roads first: where two meet, the bigger one keeps its lines.
   for (const road of [4, 3, 2, 1]) {
-    const half = (widths[road] as number) / 2;
-    for (let b = 0; b < g.blocks.kind.length; b++) {
-      const p = polyAt(g.blocks, b);
-      const n = p.x.length;
-      const dir = (i: number): [number, number, number] => {
-        const j = (i + 1) % n;
-        const dx = (p.x[j] as number) - (p.x[i] as number);
-        const dy = (p.y[j] as number) - (p.y[i] as number);
-        const len = Math.hypot(dx, dy) || 1;
-        return [dx / len, dy / len, len];
-      };
-      for (let i = 0; i < n; i++) {
-        if (p.tag[i] !== road) continue;
-        const [ux, uy, len] = dir(i);
-        const [px, py] = dir((i - 1 + n) % n);
-        const [qx, qy] = dir((i + 1) % n);
-        const start = px * ux + py * uy < 0.85 ? 1 : 0;
-        const end = qx * ux + qy * uy < 0.85 ? 1 : 0;
-        const ax = p.x[i] as number;
-        const ay = p.y[i] as number;
-        const point = (along: number, across: number) => {
-          out.f(
-            ax + ux * along + uy * across,
-            ay + uy * along - ux * across,
-            along,
-            across,
-            len,
-            half,
-          );
-          out.b(road, start, end, 0);
-        };
-        point(0, 0);
-        point(len, 0);
-        point(len, half);
-        point(0, 0);
-        point(len, half);
-        point(0, half);
+    kerbs.forEach((k, i) => {
+      if (k.road !== road) return;
+      let at = 0;
+      for (const [from, to] of own[i] as [number, number][]) {
+        if (from > at) strip(k, at, from, 0);
+        strip(k, from, to, 1);
+        at = to;
       }
-    }
+      if (at < k.len) strip(k, at, k.len, 0);
+    });
   }
   return out.done();
 }
@@ -287,7 +492,8 @@ export function coastRoadMesh(coasts: Coast[], widths: Widths): Uint8Array<Array
       const len = Math.hypot(dx, dy) || 1;
       const point = (t: number, across: number) => {
         out.f(ax + dx * t - (dy / len) * across, ay + dy * t + (dx / len) * across);
-        out.f(along + len * t, across, 1e6, half);
+        // The blocks on the land side draw the middle line.
+        out.f(along + len * t, across, 1e6, half, along + len * t);
         out.b(road, 0, 0, 0);
       };
       point(0, 0);

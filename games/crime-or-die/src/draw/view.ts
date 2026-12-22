@@ -7,6 +7,7 @@ import {
   type City,
   defaults,
   type Label,
+  type Life,
   measure,
   numberOf,
   type Settings,
@@ -87,7 +88,8 @@ const GROUND_FIELDS: Field[] = [
 const ROAD_FIELDS: Field[] = [
   { place: 0, size: 2 },
   { place: 1, size: 4 },
-  { place: 2, size: 4, bytes: true },
+  { place: 2, size: 1 },
+  { place: 3, size: 4, bytes: true },
 ];
 const BOX_FIELDS: Field[] = [
   { place: 0, size: 3 },
@@ -101,7 +103,7 @@ const BUILDING_FIELDS: Field[] = [
 const SQUARE_FIELDS: Field[] = [{ place: 0, size: 2 }];
 const SPRITE_FIELDS: Field[] = [
   { place: 1, size: 4 },
-  { place: 2, size: 3 },
+  { place: 2, size: 4 },
   { place: 3, size: 4, bytes: true },
 ];
 const SOLID_FIELDS: Field[] = [
@@ -116,7 +118,7 @@ const SPORT_FIELDS: Field[] = [
 ];
 const GLOW_FIELDS: Field[] = [
   { place: 1, size: 4 },
-  { place: 2, size: 2 },
+  { place: 2, size: 3 },
   { place: 3, size: 4, bytes: true },
 ];
 
@@ -191,6 +193,8 @@ export class CityView {
   private bigs: Layer[] = [];
   private buildings: Patch[] = [];
   private things = new Map<string, Things>();
+  /** Which examples the patches above were made with. */
+  private examples = "";
   private city: City | null = null;
   private totals: Totals | null = null;
   private index: PatchIndex = new Map();
@@ -485,7 +489,10 @@ export class CityView {
     layer(this.blocks);
     layer(this.lots);
     layer(this.paths);
-    begin(this.programs.field);
+    const lines = begin(this.programs.field);
+    // Too far away for small things: the containers in the harbour are painted on the ground.
+    const far = !on("show-things") || camera.height > numberOf(look, "detail-distance");
+    gl.uniform1f(lines.at("uFar"), far && on("show-things") ? 1 : 0);
     for (const f of this.fields) if (visible(f.bounds)) copies(f.mesh, this.square.count);
     if (on("show-markings")) {
       begin(this.programs.road);
@@ -601,6 +608,13 @@ export class CityView {
   private visibleThings(view: Bounds, now: number): Things[] {
     const { city, totals, camera } = this;
     if (!city || !totals || camera.height > numberOf(this.look, "detail-distance")) return [];
+    const examples: Life[] = [];
+    if (this.look["show-cars"] === true) examples.push("cars");
+    if (this.look["show-people"] === true) examples.push("people");
+    if (examples.join() !== this.examples) {
+      this.examples = examples.join();
+      this.dropThings();
+    }
     const out: Things[] = [];
     let made = 0;
     const wanted: { key: string; far: number }[] = [];
@@ -617,7 +631,7 @@ export class CityView {
       let t = this.things.get(key);
       if (!t && made < PATCHES_PER_FRAME) {
         made++;
-        const p = thingPatch(city, totals, this.index, key);
+        const p = thingPatch(city, totals, this.index, key, examples);
         t = {
           sprites: makeMesh(this.gl, p.sprites, SPRITE_FIELDS, this.square),
           upTo: p.upTo,

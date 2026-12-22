@@ -387,6 +387,93 @@ const PICTURES = {
     pen("#d9d9d9", 3, 18, 26, 5);
     pen("#c23a34", 20, 4, 3, 6);
   },
+  /** Six cars side by side, nose down. */
+  newcars: (pen: Pen) => {
+    for (let k = 0; k < 6; k++) {
+      const x = 1 + k * 5;
+      pen("#120f1a", x, 1, 5, 30);
+      pen(k % 4 === 3 ? "#d8d4d0" : "#ffffff", x + 1, 2, 3, 28);
+      pen("#1a2233", x + 1, 8, 3, 4);
+      pen("#1a2233", x + 1, 21, 3, 4);
+    }
+  },
+  /** A round table with four chairs. The chairs take the colour. */
+  terrace: (pen: Pen) => {
+    for (const [x, y] of [
+      [12, 0],
+      [12, 24],
+      [0, 12],
+      [24, 12],
+    ] as const) {
+      pen("#1d1720", x, y, 8, 8);
+      pen("#ffffff", x + 1, y + 1, 6, 6);
+    }
+    disc(pen, 16, 16, 8, "#1d1720");
+    disc(pen, 16, 16, 7, "#b9a58e");
+    disc(pen, 15, 15, 4, "#d8c8b0");
+    pen("#e6dcc8", 18, 13, 3, 3);
+    pen("#8a4a3a", 12, 17, 2, 2);
+  },
+  rack: (pen: Pen) => {
+    pen("#2a2430", 0, 14, 32, 3);
+    const cloth = ["#ffffff", "#d8cba9", "#5f86b8", "#c25a50", "#ffffff", "#7aa06a", "#d8b45c"];
+    cloth.forEach((c, i) => {
+      pen("#1a1420", 2 + i * 4, 4, 4, 24);
+      pen(c, 2 + i * 4, 5, 3, 22);
+    });
+  },
+  fruit: (pen: Pen) => {
+    pen("#3a2a1f", 0, 2, 32, 28);
+    const kinds = ["#c8433a", "#e0a53a", "#6f9a3e", "#d8d06a", "#8a4a86", "#d9762e"];
+    kinds.forEach((c, i) => {
+      const [x, y] = [1 + (i % 3) * 10, 3 + Math.floor(i / 3) * 13];
+      pen("#8a6440", x, y, 10, 12);
+      for (let k = 0; k < 9; k++) pen(c, x + 1 + (k % 3) * 3, y + 1 + Math.floor(k / 3) * 3, 2, 2);
+    });
+  },
+  solar: (pen: Pen) => {
+    pen("#9a96a6", 0, 1, 32, 30);
+    for (let i = 0; i < 4; i++) {
+      for (let k = 0; k < 2; k++) {
+        const [x, y] = [1 + i * 8, 2 + k * 14];
+        pen("#1b2c52", x, y, 7, 13);
+        pen("#2c4678", x, y, 7, 2);
+        pen("#24396a", x + 3, y, 1, 13);
+      }
+    }
+  },
+  helipad: (pen: Pen) => {
+    disc(pen, 15, 15, 15, "#d8d4de");
+    disc(pen, 15, 15, 14, "#3c4a56");
+    disc(pen, 15, 15, 11, "#d8d4de");
+    disc(pen, 15, 15, 10, "#4a5a66");
+    pen("#f0ead8", 10, 9, 3, 13);
+    pen("#f0ead8", 18, 9, 3, 13);
+    pen("#f0ead8", 10, 14, 11, 3);
+  },
+  pool: (pen: Pen) => {
+    pen("#cfc6c2", 0, 0, 32, 32);
+    pen("#3f9ac8", 2, 3, 28, 26);
+    pen("#62b9dc", 3, 4, 26, 8);
+    for (const y of [10, 17, 24]) pen("#8ed0e6", 4, y, 24, 1);
+    pen("#e6e0dc", 26, 0, 3, 5);
+  },
+  /** Bowls, ramps and rails on smooth concrete. */
+  skatepark: (pen: Pen) => {
+    pen("#8d8794", 0, 0, 32, 32);
+    pen("#a19ba8", 1, 1, 30, 30);
+    disc(pen, 8, 9, 7, "#6d6876");
+    disc(pen, 8, 9, 5, "#544f5e");
+    disc(pen, 8, 9, 2, "#48434f");
+    pen("#6d6876", 17, 2, 13, 6);
+    pen("#c0bac6", 17, 2, 13, 2);
+    pen("#5f7f9a", 18, 13, 12, 6);
+    pen("#7fa2be", 18, 13, 12, 2);
+    pen("#c25a3c", 3, 21, 14, 2);
+    pen("#6d6876", 20, 23, 10, 7);
+    pen("#c0bac6", 20, 28, 10, 2);
+    pen("#d8b45c", 4, 27, 9, 1);
+  },
 };
 
 function lights(pen: Pen, left: number, right: number) {

@@ -5,7 +5,7 @@ import { ALL_SETTINGS, defaults, type Settings, tidy, type Value } from "./setti
  * Goes up when the same settings start to give another map. A link stores it, so the page can say
  * that an old link was made by an older generator.
  */
-export const GENERATOR_VERSION = 3;
+export const GENERATOR_VERSION = 4;
 
 /** What a link remembers besides the settings. */
 export interface LinkExtras {

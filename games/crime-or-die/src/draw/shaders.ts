@@ -2,7 +2,9 @@
  * The camera hangs straight above the map at `uEye.z` metres. A point at height z is drawn as if
  * seen from there, so tall buildings lean away from the middle of the screen by themselves.
  */
+import { RAIL_GAP, STACK } from "../map/index";
 import { SURFACE, SURFACE_COLOURS, ZONE_COLOURS } from "./art";
+import { BOXES } from "./palette";
 import { PATTERN } from "./solids";
 
 const COMMON = `
@@ -42,23 +44,31 @@ const S = Object.fromEntries(Object.entries(SURFACE)) as Record<keyof typeof SUR
 
 export const GROUND_VERTEX = `${COMMON}
 layout(location=0) in vec2 aPos;
-layout(location=1) in vec4 aInfo;  // surface, zone (255 = none), see-through, 0
+layout(location=1) in vec4 aInfo;  // surface, zone (255 = none), see-through, quarter metres below the city
 out vec2 vPos;
 flat out ivec2 vInfo;
 out float vAlpha;
+out float vDeep;
 void main() {
   vPos = aPos;
   vInfo = ivec2(aInfo.xy + 0.5);
   vAlpha = aInfo.z / 255.0;
+  vDeep = aInfo.w / 4.0;
   gl_Position = place(aPos, 0.0);
+  // Below the city: the foot of a cliff or a quay lies further from the camera.
+  if (vDeep > 0.0) {
+    gl_Position.xy *= gl_Position.w / (gl_Position.w + vDeep * 0.7);
+  }
 }`;
 
 export const GROUND_FRAGMENT = `${LIGHT}
 in vec2 vPos;
 flat in ivec2 vInfo;
 in float vAlpha;
+in float vDeep;
 out vec4 colour;
 void main() {
+  float alpha = vAlpha;
   vec3 base[${SURFACE_COLOURS.length}] = vec3[](${SURFACE_COLOURS.map((c) => `vec3(${c.map((v) => v.toFixed(3)).join(",")})`).join(",")});
   int s = vInfo.x;
   vec3 c = base[s];
@@ -68,7 +78,7 @@ void main() {
   float n = (hash(fine, 1) - 0.5) * seen(0.25) * 0.10
           + (hash(mid, 2) - 0.5) * seen(1.5) * 0.12
           + (hash(wide, 3) - 0.5) * seen(11.0) * 0.12;
-  if (s == ${S.sea} || s == ${S.shallow}) {
+  if (s == ${S.sea} || s == ${S.shallow} || s == ${S.basin}) {
     ivec2 wave = ivec2(floor(vPos / vec2(7.0, 2.0)));
     n = (hash(wave, 4) > 0.93 ? 0.35 : 0.0) * seen(2.0) + (hash(ivec2(floor(vPos / 60.0)), 5) - 0.5) * 0.10;
   } else if (s == ${S.park} || s == ${S.field} || s == ${S.lawn} || s == ${S.grass}) {
@@ -104,10 +114,35 @@ void main() {
     float row = fract((vPos.x + vPos.y * 0.3) / 1.6);
     if (row < 0.36) c = mix(c, vec3(0.27, 0.20, 0.15), (s == ${S.crops} ? 0.75 : 0.35) * seen(0.6));
     n = n * 1.5 + (hash(ivec2(floor(vPos / 14.0)), 6) - 0.5) * 0.12;
+  } else if (s == ${S.foam}) {
+    // White water in loose flecks, thicker against the shore.
+    float fleck = hash(ivec2(floor(vPos / 0.5)), 11) * 0.45 + hash(ivec2(floor(vPos / vec2(2.5, 1.5))), 12) * 0.55;
+    alpha = fleck < vAlpha * 0.95 ? 0.35 + 0.5 * vAlpha : 0.0;
+    alpha = mix(vAlpha * 0.4, alpha, seen(0.8));
+  } else if (s == ${S.rock} || s == ${S.cliff}) {
+    // Boulders: light on top, dark in the cracks. A cliff has layers as well.
+    float big = hash(ivec2(floor(vPos / 2.4)), 13), small = hash(ivec2(floor(vPos / 0.9)), 14);
+    n += (big - 0.5) * 0.5 * seen(1.6) + (small - 0.5) * 0.42 * seen(0.7);
+    if (small < 0.13) n -= 0.3 * seen(0.7);
+    if (s == ${S.cliff}) n += (mod(floor(vDeep / 1.7), 2.0) - 0.5) * 0.2 * seen(1.2);
+    n -= clamp(vDeep / 26.0, 0.0, 1.0) * 0.34;
+  } else if (s == ${S.wall}) {
+    n += (mod(floor(vPos.x + vPos.y), 6.0) < 1.0 ? -0.25 : 0.0) * seen(0.8);
+  } else if (s == ${S.mud}) {
+    // Wet mud with little streams in it.
+    float vein = hash(ivec2(floor(vPos / vec2(3.0, 1.0))), 15);
+    if (vein > 0.86) c = mix(c, base[${S.shallow}], 0.55 * seen(1.0));
+    n *= 1.6;
+  } else if (s == ${S.reeds}) {
+    n = n * 2.2 + (hash(ivec2(floor(vPos / vec2(0.5, 1.5))), 16) - 0.5) * 0.4 * seen(0.5);
+    // Tufts in rings, and pools that hang together because two sizes of pool overlap.
+    float pool = hash(ivec2(floor(vPos / vec2(13.0, 8.0))), 17) * 0.5 + hash(ivec2(floor(vPos / vec2(3.0, 1.5))), 18) * 0.5;
+    if (pool > 0.76) c = mix(c, base[${S.shallow}], 0.75);
+    else if (pool < 0.22) c = mix(c, vec3(0.20, 0.29, 0.17), 0.7);
   }
   c *= 1.0 + n;
   if (vInfo.y < 200) c = mix(c, zone(vInfo.y), uZones);
-  colour = vec4(c * uTint, vAlpha);
+  colour = vec4(c * uTint, alpha);
 }`;
 
 /** A sports field, lying flat, with its own lines. */
@@ -117,16 +152,20 @@ layout(location=1) in vec4 iPos;     // x, y, direction
 layout(location=2) in vec3 iSize;    // width, depth, sport
 out vec2 vAt;                        // metres from the middle
 flat out vec3 vSize;
+flat out float vDice;
 void main() {
   vec2 l = aCorner * iSize.xy;
   vAt = l;
   vSize = iSize;
+  vDice = fract(iPos.x * 0.137 + iPos.y * 0.291);
   gl_Position = place(iPos.xy + vec2(l.x * iPos.z - l.y * iPos.w, l.x * iPos.w + l.y * iPos.z), 0.0);
 }`;
 
 export const FIELD_FRAGMENT = `${LIGHT}
+uniform float uFar;                  // 1 when small things are not drawn
 in vec2 vAt;
 flat in vec3 vSize;
+flat in float vDice;
 out vec4 colour;
 float ink = 0.0;
 // A line where d is 0. It never gets thinner than a pixel, but fades from far away.
@@ -171,6 +210,40 @@ void main() {
       vec2 b = vec2(i == 1 || i == 2 ? 27.4 : 0.0, i > 1 ? 27.4 : 0.0);
       if (max(abs(q.x - b.x), abs(q.y - b.y)) < 0.7) ink = 1.0;
     }
+  } else if (vSize.z > 8.5) {
+    // Containers from far away: a colour per place, and here and there none.
+    if (uFar < 0.5) discard;
+    vec2 q = (vAt + h) / vec2(${STACK.long}, ${STACK.wide});
+    ivec2 cell = ivec2(floor(q)) + ivec2(floor(vSize.x * 7.0 + vDice * 991.0), 0);
+    if (int(floor(q.x)) % 7 == 6 || hash(cell, 31) > 0.5 + vDice * 0.45) discard;
+    vec3 boxes[${BOXES.length}] = vec3[](${BOXES.map((b) => `vec3(${b.map((v) => (v / 255).toFixed(3)).join(",")})`).join(",")});
+    c = boxes[int(hash(cell, 32) * ${BOXES.length - 0.01})];
+    if (fract(q.x) > 0.95) c *= 0.4;
+    c = mix(vec3(0.40, 0.36, 0.38), c, 0.35 + 0.65 * seen(${STACK.wide}));
+    n = 0.0;
+  } else if (vSize.z > 7.5) {
+    // A running track: six lanes round a field, with straights and two half circles.
+    float r = h.y;
+    vec2 q = vec2(max(p.x - (h.x - r), 0.0), vAt.y);
+    float d = r - length(q);
+    if (d < 0.0 || d > 7.4) discard;
+    c = vec3(0.50, 0.24, 0.20);
+    draw(abs(mod(d + 0.6, 1.2) - 0.6) + (d < 0.3 || d > 7.0 ? 9.0 : 0.0));
+    if (abs(vAt.x) < 0.3 && vAt.y > 0.0) ink = 1.0;
+  } else if (vSize.z > 6.5) {
+    // The strip where the cranes ride: two rails, lanes, and hatching at the water.
+    c = vec3(${(SURFACE_COLOURS[S.quay] ?? []).map((v) => (v * 0.92).toFixed(3)).join(",")});
+    float in_ = vAt.y + h.y;
+    if (abs(in_ - 3.0) < 0.35 || abs(in_ - 19.0) < 0.35) c = vec3(0.13, 0.12, 0.16);
+    if (in_ < 1.6 && mod(vAt.x + in_, 2.4) < 1.2) c = mix(c, vec3(0.86, 0.64, 0.24), 0.8 * seen(0.8));
+    if (abs(in_ - 24.5) < 0.16 || abs(in_ - 29.0) < 0.16) c = mix(c, vec3(0.86, 0.64, 0.24), seen(0.3));
+    if (abs(in_ - 11.0) < 0.16 && mod(vAt.x, 6.0) < 3.0) c = mix(c, vec3(0.8), 0.7 * seen(0.3));
+  } else if (vSize.z > 5.5) {
+    // Railway tracks: sleepers and two rails each, ${RAIL_GAP} metres apart.
+    c = vec3(${(SURFACE_COLOURS[S.ballast] ?? []).map((v) => v.toFixed(3)).join(",")});
+    float t = abs(mod(vAt.y + h.y, ${RAIL_GAP}.0) - ${RAIL_GAP / 2});
+    if (t < 1.35 && mod(vAt.x, 0.9) < 0.38) c = mix(c, vec3(0.24, 0.18, 0.16), 0.85 * seen(0.4));
+    if (abs(t - 0.78) < max(0.11, uMpp * 0.4)) c = mix(c, vec3(0.62, 0.58, 0.62), 0.9 * seen(0.16) + 0.1);
   } else if (vSize.z > 4.5) {
     // A car park: rows of places on both sides of a lane, as deep as in PARKING.
     c = vec3(${(SURFACE_COLOURS[S.lot] ?? []).map((v) => v.toFixed(3)).join(",")});
@@ -211,31 +284,36 @@ void main() {
 export const ROAD_VERTEX = `${COMMON}
 layout(location=0) in vec2 aPos;
 layout(location=1) in vec4 aAt;    // along, across from the kerb, length of the edge, half the width
-layout(location=2) in vec4 aInfo;  // road class, corner at the start, corner at the end, 0
+layout(location=2) in float aRun;  // metres along the whole road, for the dashes
+layout(location=3) in vec4 aInfo;  // road class, corner at the start, corner at the end, draws the middle line
 out vec4 vAt;
-flat out ivec3 vInfo;
+out float vRun;
+flat out ivec4 vInfo;
 void main() {
   vAt = aAt;
-  vInfo = ivec3(aInfo.xyz + 0.5);
+  vRun = aRun;
+  vInfo = ivec4(aInfo + 0.5);
   gl_Position = place(aPos, 0.0);
 }`;
 
 export const ROAD_FRAGMENT = `${LIGHT}
 in vec4 vAt;
-flat in ivec3 vInfo;
+in float vRun;
+flat in ivec4 vInfo;
 out vec4 colour;
 void main() {
   float along = vAt.x, across = vAt.y, len = vAt.z, half_ = vAt.w;
-  float mid = half_ - across;
+  // The block across the road leaves the middle to this one, or the other way round.
+  float mid = vInfo.w == 1 ? abs(half_ - across) : max(half_ - across, 1.0);
   float a = 0.0;
   vec3 c = vec3(0.62, 0.55, 0.60);
   float fromCorner = min(vInfo.y == 1 ? along : 1e6, vInfo.z == 1 ? len - along : 1e6);
   bool open_ = fromCorner > 6.0;
-  float dash = step(mod(along, 9.0), 4.0);
+  float dash = step(mod(vRun, 9.0), 4.0);
   if (vInfo.x == 1) {
     // Highway: solid edge, yellow middle, dashed lanes.
     c = vec3(0.95, 0.70, 0.30);
-    if (mid < 0.5) a = 1.0 * seen(0.6);
+    if (mid < 0.45) a = 1.0 * seen(0.6);
     else if (across > 0.6 && across < 0.9) { a = 0.8 * seen(0.3); c = vec3(0.75); }
     else if (half_ > 7.0 && abs(mod(mid - 0.5, 3.6)) < 0.2 && across > 2.0) { a = dash * 0.6 * seen(0.25); c = vec3(0.75); }
   } else {
@@ -531,7 +609,7 @@ void main() {
 export const SPRITE_VERTEX = `${COMMON}
 layout(location=0) in vec2 aCorner;  // -0.5 to 0.5
 layout(location=1) in vec4 iPos;     // x, y, direction
-layout(location=2) in vec3 iSize;    // width, depth, height above the ground
+layout(location=2) in vec4 iSize;    // width, depth, height above the floor, height of that floor
 layout(location=3) in vec4 iLook;    // picture + 64 * flag, colour
 uniform float uGrow;
 out vec2 vUv;
@@ -545,7 +623,7 @@ void main() {
   vUv = (vec2(cell % 8, cell / 8) + aCorner * 0.998 + 0.5) / 8.0;
   vTint = iLook.yzw / 255.0;
   vFlag = code >> 6;
-  gl_Position = place(p, iSize.z);
+  gl_Position = place(p, iSize.z + iSize.w * uTall);
 }`;
 
 export const SPRITE_FRAGMENT = `
@@ -570,15 +648,15 @@ void main() {
 export const GLOW_VERTEX = `${COMMON}
 layout(location=0) in vec2 aCorner;
 layout(location=1) in vec4 iPos;
-layout(location=2) in vec2 iSize;
+layout(location=2) in vec3 iSize;    // width, depth, floor it lies on
 layout(location=3) in vec4 iLook;    // colour, strength
 out vec2 vAt;
 flat out vec4 vLook;
 void main() {
-  vec2 l = aCorner * iSize;
+  vec2 l = aCorner * iSize.xy;
   vAt = aCorner * 2.0;
   vLook = iLook / 255.0;
-  gl_Position = place(iPos.xy + vec2(l.x * iPos.z - l.y * iPos.w, l.x * iPos.w + l.y * iPos.z), 0.3);
+  gl_Position = place(iPos.xy + vec2(l.x * iPos.z - l.y * iPos.w, l.x * iPos.w + l.y * iPos.z), 0.3 + iSize.z * uTall);
 }`;
 
 export const GLOW_FRAGMENT = `

@@ -4,7 +4,7 @@ import { buildLots } from "./lots";
 import { hash, hashText } from "./num";
 import { numberOf, type Settings } from "./settings";
 import { layStreets } from "./streets";
-import { THINGS } from "./things";
+import { CAR_WIDTH, THINGS } from "./things";
 import {
   BRIDGES,
   type Bridge,
@@ -75,7 +75,7 @@ export function* generate(settings: Settings): Generator<Step, City> {
     const ground = layStreets(settings, plan, seeds, warp, widths);
     yield { type: "ground", ground };
     const coast = coasts[plan.index] as Coast;
-    const built = buildLots(settings, plan, coast, bridges, ground.blocks, buildingSeed, pavement);
+    const built = buildLots(settings, plan, coasts, bridges, ground.blocks, buildingSeed, pavement);
     yield { type: "built", built };
     islands.push({ ...coast, ...ground, ...built });
   }
@@ -84,6 +84,10 @@ export function* generate(settings: Settings): Generator<Step, City> {
     bridges,
     widths,
     pavement,
+    parkedOver: Math.min(
+      (numberOf(settings, "parked-on-pavement") / 100) * CAR_WIDTH,
+      pavement * 0.5,
+    ),
     thingSeed: seedOf(settings, "things"),
     thingCounts: THINGS.map((t) => Math.round(numberOf(settings, t.setting))),
     code: codeOf(islands, bridges),

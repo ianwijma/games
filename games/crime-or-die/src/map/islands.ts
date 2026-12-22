@@ -1,18 +1,8 @@
 /** Step 1 and 2: which islands there are, where they lie, their coast and the bridges. */
+import { layShoreline, RAYS, type Shoreline, type Sides } from "./coast";
 import { atan2, clamp, cos, noise, Rng, ringNoise, sin, TAU, turn } from "./num";
 import { numberOf, type Settings } from "./settings";
-import {
-  BRIDGES,
-  type Bridge,
-  type BridgeKind,
-  type Coast,
-  ROAD,
-  SHORE,
-  type Widths,
-} from "./types";
-
-/** Directions in which the coast is measured, evenly round the island. */
-const RAYS = 720;
+import { BRIDGES, type Bridge, type BridgeKind, type Coast, ROAD, type Widths } from "./types";
 
 /** A road from the centre to the coast at this angle, because a bridge lands there. */
 export interface Anchor {
@@ -20,20 +10,17 @@ export interface Anchor {
   road: number;
 }
 
-export interface Plan {
+/** `Sides`: where the port, the beach, the rich side, the poor side and the hills lie. */
+export interface Plan extends Sides {
   index: number;
   name: string;
   x: number;
   y: number;
-  /** Distance from the centre to the water, per direction. */
-  radius: Float64Array;
+  coast: Shoreline;
+  /** An islet is one zone all over, such as a rich side full of villas. -1 for a normal island. */
+  theme: number;
+  /** Average distance from the centre to the water. */
   mean: number;
-  /** Where the port, the beach, the rich side, the poor side and the hills lie. */
-  working: number;
-  leisure: number;
-  rich: number;
-  poor: number;
-  hills: number;
   anchors: Anchor[];
 }
 
@@ -56,30 +43,55 @@ export function islandName(rng: Rng, taken: Set<string>): string {
   return name;
 }
 
-export function radiusAt(plan: Plan, angle: number): number {
+function rayAt(rays: ArrayLike<number>, angle: number): number {
   const t = (angle / TAU - Math.floor(angle / TAU)) * RAYS;
   const i = Math.floor(t);
-  const a = plan.radius[i % RAYS] as number;
-  const b = plan.radius[(i + 1) % RAYS] as number;
+  const a = rays[i % RAYS] as number;
+  const b = rays[(i + 1) % RAYS] as number;
   return a + (b - a) * (t - i);
 }
 
-/** Distance from the centre to the outer edge of the city: the coast without the beach. */
-export function cityRadiusAt(plan: Plan, angle: number, beach: number): number {
-  const r = radiusAt(plan, angle);
-  return Math.max(r - beach, r * 0.5);
+/** Distance from the centre to the water. */
+export const radiusAt = (plan: Plan, angle: number): number => rayAt(plan.coast.water, angle);
+/** Distance from the centre to the outer edge of the city, where the coast road runs. */
+export const cityRadiusAt = (plan: Plan, angle: number): number => rayAt(plan.coast.road, angle);
+
+/** What an islet can be, by zone number, with how often. */
+const THEMES: [zone: number, often: number][] = [
+  [2, 45],
+  [4, 15],
+  [6, 15],
+  [8, 15],
+  [5, 10],
+];
+
+function themeOf(seed: number, index: number): number {
+  let roll = new Rng(seed, 15, index).next() * 100;
+  for (const [zone, often] of THEMES) {
+    roll -= often;
+    if (roll < 0) return zone;
+  }
+  return 2;
 }
 
-function shape(settings: Settings, seed: number, index: number, size: number): Plan {
+function shape(settings: Settings, seed: number, index: number, size: number, theme: number): Plan {
   const rng = new Rng(seed, 11, index);
-  const stretch = 1 - (numberOf(settings, "coast-stretch") / 100) * rng.range(0.3, 1);
-  const spin = rng.range(0, TAU);
+  const same = settings["same-direction"] === true && theme < 0;
+  // Islands that point the same way are all stretched as much as they may be.
+  // An islet stays round enough for a street: a wild one gets pinched where its bridges meet.
+  const tame = (name: string, most: number) =>
+    Math.min(numberOf(settings, name), theme < 0 ? Infinity : most) / 100;
+  const most = tame("coast-stretch", 34);
+  const stretch = 1 - most * (same ? rng.range(0.85, 1) : rng.range(0.3, 1));
+  const own = rng.range(0, TAU);
+  const spin = same ? (numberOf(settings, "island-direction") / 360) * TAU + TAU / 4 : own;
   const lobes = Math.round(numberOf(settings, "coast-lobes"));
-  const lobeSize = numberOf(settings, "coast-lobe-size") / 100;
-  const rough = numberOf(settings, "coast-roughness") / 100;
-  const bay = numberOf(settings, "harbour-depth") / 100;
+  const lobeSize = tame("coast-lobe-size", 13);
+  const rough = tame("coast-roughness", 6);
+  const bay = tame("harbour-depth", 18);
   const bayWidth = (numberOf(settings, "harbour-width") / 360) * TAU;
-  const working = rng.range(0, TAU);
+  const anywhere = rng.range(0, TAU);
+  const working = sideOf(settings, "harbour-side") ?? anywhere;
   const waves: { k: number; w: number; phase: number }[] = [];
   let total = 0;
   for (let k = 2; k <= lobes; k++) {
@@ -87,9 +99,13 @@ function shape(settings: Settings, seed: number, index: number, size: number): P
     waves.push({ k, w, phase: rng.range(0, TAU) });
     total += w;
   }
-  // Bumps of about 700, 280 and 120 metres, whatever the size of the island.
-  const bumps = (metres: number) => Math.round(clamp((size * 2.8) / metres, 5, RAYS / 4));
-  const [wide, medium, fine] = [bumps(700), bumps(280), bumps(120)] as const;
+  // Bays and points of about 2400, 900 and 330 metres, whatever the size of the island. None is
+  // deeper than a quarter of its width, or the coast would be all spikes.
+  const swells = ([2400, 900, 330] as const).map((metres, k) => ({
+    corners: Math.round(clamp((size * 2.8) / metres, 4, RAYS / 4)),
+    deep: Math.min(rough * 2 * ([0.5, 0.33, 0.17][k] as number), (metres * 0.5) / size),
+    channel: 200 + 1000 * k + index,
+  }));
   const radius = new Float64Array(RAYS);
   let x0 = 0;
   let x1 = 0;
@@ -102,12 +118,9 @@ function shape(settings: Settings, seed: number, index: number, size: number): P
     let r = stretch / Math.sqrt(c * c + s * s);
     let lobe = 0;
     for (const wave of waves) lobe += sin(wave.k * angle + wave.phase) * wave.w;
-    const t = i / RAYS;
-    const edge =
-      ringNoise(seed, 200 + index, t, wide) * 0.55 +
-      ringNoise(seed, 1200 + index, t, medium) * 0.3 +
-      ringNoise(seed, 2200 + index, t, fine) * 0.15;
-    r *= Math.max(0.2, 1 + (lobeSize * lobe * 1.6) / total + rough * edge * 2);
+    let edge = 0;
+    for (const w of swells) edge += ringNoise(seed, w.channel, i / RAYS, w.corners) * w.deep;
+    r *= Math.max(0.2, 1 + (lobeSize * lobe * 1.6) / total + edge);
     const b = turn(angle, working) / bayWidth;
     if (b < 1) r *= 1 - bay * (1 - b * b) * (1 - b * b);
     radius[i] = r;
@@ -122,66 +135,98 @@ function shape(settings: Settings, seed: number, index: number, size: number): P
     radius[i] = (radius[i] as number) * scale;
     mean += (radius[i] as number) / RAYS;
   }
-  const leisure = working + TAU / 2 + rng.range(-0.6, 0.6);
+  const opposite = working + TAU / 2 + rng.range(-0.6, 0.6);
+  const leisure = sideOf(settings, "beach-side") ?? opposite;
   const side = rng.next() < 0.5 ? 1 : -1;
-  return {
-    index,
-    name: "",
-    x: 0,
-    y: 0,
-    radius,
-    mean,
+  const sides: Sides = {
     working,
     leisure,
     rich: leisure + side * rng.range(0.2, 0.9),
     poor: working - side * rng.range(0.5, 1),
     hills: working + side * rng.range(1.3, 1.9),
-    anchors: [],
   };
+  const coast = layShoreline(settings, seed, index, radius, mean, sides, theme);
+  return { ...sides, index, name: "", x: 0, y: 0, coast, theme, mean, anchors: [] };
 }
 
-/** Puts every island next to one that is already there, as close to the main island as it fits. */
-function place(plans: Plan[], water: number, seed: number): [number, number][] {
+/** East is 0 and south is a quarter turn, because y runs south. */
+const COMPASS = ["east", "south", "west", "north"];
+
+/** A side of the island someone chose, as an angle. Null: roll for it. */
+function sideOf(settings: Settings, name: string): number | null {
+  const k = COMPASS.indexOf(String(settings[name]));
+  return k < 0 ? null : (k * TAU) / 4;
+}
+
+/**
+ * Puts every island next to one that is already there: round the main island, or in a row. Islets
+ * come last and lie in the straits between the others.
+ */
+function place(settings: Settings, plans: Plan[], water: number, seed: number): [number, number][] {
   const links: [number, number][] = [];
   const hub = plans[0] as Plan;
+  const layout = settings["island-layout"];
+  const lane = (numberOf(settings, "island-row-direction") / 360) * TAU;
   for (let i = 1; i < plans.length; i++) {
     const me = plans[i] as Plan;
+    const islet = me.theme >= 0;
+    const strait = islet ? Math.max(water * 0.3, 60) : water;
     const rng = new Rng(seed, 12, i);
     let best = Infinity;
     let parent = 0;
-    const tries = Math.min(i, 14);
-    const turns = i < 40 ? 36 : 18;
-    const start = rng.range(0, TAU);
-    for (let t = 0; t < tries; t++) {
-      const p = i <= 14 ? t : rng.int(i);
+    /** Tries one spot next to island `p`, or `more` metres further out. */
+    const consider = (p: number, angle: number, more = 0) => {
       const them = plans[p] as Plan;
-      for (let k = 0; k < turns; k++) {
-        const angle = start + (k / turns) * TAU;
-        const d = radiusAt(them, angle) + radiusAt(me, angle + TAU / 2) + water;
-        const x = them.x + cos(angle) * d;
-        const y = them.y + sin(angle) * d;
-        let free = true;
-        for (let q = 0; q < i && free; q++) {
-          if (q === p) continue;
-          const other = plans[q] as Plan;
-          const dx = x - other.x;
-          const dy = y - other.y;
-          const gap = Math.sqrt(dx * dx + dy * dy);
-          const at = atan2(dy, dx);
-          free = gap > (radiusAt(other, at) + radiusAt(me, at + TAU / 2)) * 1.08 + water * 0.8;
-        }
-        if (!free) continue;
-        let score = Math.sqrt((x - hub.x) * (x - hub.x) + (y - hub.y) * (y - hub.y));
-        score += rng.range(0, 0.35) * hub.mean + (p === 0 ? 0 : hub.mean * 0.5);
-        // A bridge does not land in the middle of a harbour bay.
-        if (turn(angle, them.working) < 0.45) score += hub.mean;
-        if (turn(angle + TAU / 2, me.working) < 0.45) score += hub.mean;
-        if (score < best) {
-          best = score;
-          parent = p;
-          me.x = x;
-          me.y = y;
-        }
+      const d = radiusAt(them, angle) + radiusAt(me, angle + TAU / 2) + strait + more;
+      const x = them.x + cos(angle) * d;
+      const y = them.y + sin(angle) * d;
+      const gaps: number[] = [];
+      for (let q = 0; q < i; q++) {
+        if (q === p) continue;
+        const other = plans[q] as Plan;
+        const dx = x - other.x;
+        const dy = y - other.y;
+        const at = atan2(dy, dx);
+        const reach = radiusAt(other, at) + radiusAt(me, at + TAU / 2);
+        const gap = Math.sqrt(dx * dx + dy * dy) - reach;
+        if (gap < reach * (islet ? 0.02 : 0.08) + strait * 0.8) return;
+        if (other.theme < 0) gaps.push(gap);
+      }
+      // Beside a main bridge, not under it.
+      for (const [a, b] of islet ? links : []) {
+        const [from, to] = [plans[a] as Plan, plans[b] as Plan];
+        const [ex, ey] = [to.x - from.x, to.y - from.y];
+        const long = Math.sqrt(ex * ex + ey * ey) || 1;
+        const along = ((x - from.x) * ex + (y - from.y) * ey) / long;
+        const off = Math.abs((x - from.x) * ey - (y - from.y) * ex) / long;
+        if (along > 0 && along < long && off < me.mean * 1.15 + 60) return;
+      }
+      let score = Math.sqrt((x - hub.x) * (x - hub.x) + (y - hub.y) * (y - hub.y));
+      score += rng.range(0, 0.35) * hub.mean + (p === 0 ? 0 : hub.mean * 0.5);
+      // Between two big islands an islet is a stepping stone.
+      if (islet) score = score * 0.25 + Math.min(...gaps, water * 6);
+      // A bridge does not land in the middle of a harbour bay.
+      if (turn(angle, them.working) < 0.45) score += hub.mean;
+      if (turn(angle + TAU / 2, me.working) < 0.45) score += hub.mean;
+      if (score >= best) return;
+      best = score;
+      parent = p;
+      me.x = x;
+      me.y = y;
+    };
+    if (layout !== "around" && !islet) {
+      // A row grows to both sides of the main island, a chain only to one.
+      const [p, way] =
+        layout === "chain" ? [i - 1, lane] : [Math.max(0, i - 2), i % 2 ? lane : lane + TAU / 2];
+      consider(p, way + rng.range(-0.1, 0.1));
+    }
+    // No room next to anything: then a bit further out.
+    for (let out = 0; best === Infinity && out < 40; out++) {
+      const turns = i < 40 ? 36 : 18;
+      const start = rng.range(0, TAU);
+      for (let t = 0; t < Math.min(i, 14); t++) {
+        const p = i <= 14 ? t : rng.int(i);
+        for (let k = 0; k < turns; k++) consider(p, start + (k / turns) * TAU, out * me.mean);
       }
     }
     links.push([parent, i]);
@@ -210,14 +255,38 @@ interface Crossing {
   road: number;
 }
 
-function link(a: Plan, b: Plan, count: number, out: Crossing[]) {
+/** Does a bridge from `a` at one angle to `b` at another run over an island that has no part in it? */
+function overLand(a: Plan, from: number, b: Plan, to: number, all: Plan[]): boolean {
+  const end = (p: Plan, angle: number) => {
+    const r = radiusAt(p, angle);
+    return [p.x + cos(angle) * r, p.y + sin(angle) * r] as const;
+  };
+  const [ax, ay] = end(a, from);
+  const [bx, by] = end(b, to);
+  const steps = clamp(Math.ceil(Math.max(Math.abs(bx - ax), Math.abs(by - ay)) / 60), 2, 200);
+  for (const p of all) {
+    if (p === a || p === b) continue;
+    for (let k = 0; k <= steps; k++) {
+      const x = ax + ((bx - ax) * k) / steps - p.x;
+      const y = ay + ((by - ay) * k) / steps - p.y;
+      const d = Math.sqrt(x * x + y * y);
+      if (d < p.mean * 3 && d < radiusAt(p, atan2(y, x)) + 45) return true;
+    }
+  }
+  return false;
+}
+
+/** The first bridge of a `sure` link always comes, or part of the map could not be reached. */
+function link(a: Plan, b: Plan, count: number, sure: boolean, all: Plan[], out: Crossing[]) {
   const angle = atan2(b.y - a.y, b.x - a.x);
   for (let k = 0; k < count; k++) {
     // 0, 1, -1, 2, -2…: the first one on the straight line between the centres.
     const step = Math.floor((k + 1) / 2) * (k % 2 === 1 ? 1 : -1);
     const da = clamp(step * 0.3, -1.2, 1.2);
     const db = clamp((da * a.mean) / b.mean, -1.2, 1.2);
-    const road = k === 0 ? ROAD.highway : ROAD.boulevard;
+    if ((k > 0 || !sure) && overLand(a, angle + da, b, angle + TAU / 2 - db, all)) continue;
+    const quiet = a.theme >= 0 || b.theme >= 0;
+    const road = k === 0 && !quiet ? ROAD.highway : ROAD.boulevard;
     out.push({
       a,
       b,
@@ -246,7 +315,9 @@ export interface Layout {
 }
 
 export function layIslands(settings: Settings, seed: number, warp: Warp, widths: Widths): Layout {
-  const count = Math.round(numberOf(settings, "island-count"));
+  const big = Math.round(numberOf(settings, "island-count"));
+  const count = big + Math.round(numberOf(settings, "islet-count"));
+  const tiny = numberOf(settings, "islet-size") * 1000;
   const rng = new Rng(seed, 10);
   const lo = numberOf(settings, "island-size-min") * 1000;
   const hi = Math.max(lo, numberOf(settings, "island-size-max") * 1000);
@@ -254,15 +325,22 @@ export function layIslands(settings: Settings, seed: number, warp: Warp, widths:
   const plans: Plan[] = [];
   for (let i = 0; i < count; i++) {
     const size = i === 0 ? numberOf(settings, "hub-size") * 1000 : rng.range(lo, hi);
-    const plan = shape(settings, seed, i, size);
+    const plan =
+      i < big
+        ? shape(settings, seed, i, size, -1)
+        : shape(settings, seed, i, tiny * rng.range(0.75, 1.3), themeOf(seed, i));
     plan.name = islandName(rng, taken);
     plans.push(plan);
   }
   const water = numberOf(settings, "water-between");
-  const links = place(plans, water, seed);
+  const links = place(settings, plans, water, seed);
   const crossings: Crossing[] = [];
   const perLink = Math.round(numberOf(settings, "bridges-per-link"));
-  for (const [a, b] of links) link(plans[a] as Plan, plans[b] as Plan, perLink, crossings);
+  for (const [a, b] of links) {
+    const islet = b >= big;
+    const many = islet ? Math.min(1, perLink) : perLink;
+    link(plans[a] as Plan, plans[b] as Plan, many, true, plans, crossings);
+  }
   if (perLink > 0) {
     const linked = new Set(links.map(([a, b]) => a * 1000 + b));
     for (let a = 0; a < count; a++) {
@@ -274,41 +352,77 @@ export function layIslands(settings: Settings, seed: number, warp: Warp, widths:
         const dy = q.y - p.y;
         const at = atan2(dy, dx);
         const gap = Math.sqrt(dx * dx + dy * dy) - radiusAt(p, at) - radiusAt(q, at + TAU / 2);
-        if (gap < water * 1.7) link(p, q, 1, crossings);
+        const islets = (a >= big ? 1 : 0) + (b >= big ? 1 : 0);
+        if (gap < water * (islets === 0 ? 1.7 : islets === 1 ? 0.9 : 0.5)) {
+          link(p, q, 1, false, plans, crossings);
+        }
       }
     }
   }
 
-  const beach = numberOf(settings, "beach-width");
   const coasts = plans.map((plan): Coast => {
-    const points = Math.round(clamp((plan.mean * TAU) / 35, 64, 4000));
+    const { coast } = plan;
+    // Every ray is a point, but small islands need fewer.
+    const step = plan.mean > 1200 ? 1 : plan.mean > 500 ? 2 : 4;
+    const points = RAYS / step;
     const shore = new Float32Array(points * 2);
     const city = new Float32Array(points * 2);
     const shoreKind = new Uint8Array(points);
+    const [sand, rock, drop] = [coast.sand, coast.rock, coast.drop].map((all) =>
+      Float32Array.from({ length: points }, (_, i) => all[i * step] as number),
+    ) as [Float32Array, Float32Array, Float32Array];
     for (let i = 0; i < points; i++) {
       const angle = (i / points) * TAU;
       const c = cos(angle);
       const s = sin(angle);
-      const r = radiusAt(plan, angle);
+      const r = coast.water[i * step] as number;
       // The blocks end in the middle of the coast road; the other half of that road is outside them.
-      const inner = Math.min(
-        r,
-        cityRadiusAt(plan, angle, beach) + (widths[ROAD.avenue] as number) / 2,
-      );
+      const road = coast.road[i * step] as number;
+      const inner = Math.min(r - 0.5, road + (widths[ROAD.avenue] as number) / 2);
       const [x, y] = warp(plan.x + c * r, plan.y + s * r);
       const [cx, cy] = warp(plan.x + c * inner, plan.y + s * inner);
       shore[i * 2] = x;
       shore[i * 2 + 1] = y;
       city[i * 2] = cx;
       city[i * 2 + 1] = cy;
-      shoreKind[i] =
-        turn(angle, plan.working) < 0.75
-          ? SHORE.quay
-          : turn(angle, plan.leisure) < 0.85
-            ? SHORE.sand
-            : SHORE.grass;
+      shoreKind[i] = coast.kind[i * step] as number;
     }
-    return { index: plan.index, name: plan.name, x: plan.x, y: plan.y, shore, shoreKind, city };
+    // The whole map is bent a little, but a quay is built straight.
+    const quays = coast.quays.map(([a, b]): [number, number] => [a / step, b / step]);
+    for (const [a, b] of quays) {
+      const count = (b - a + points) % points;
+      const at = (i: number) => {
+        const angle = (i / points) * TAU;
+        const r = coast.water[(i % points) * step] as number;
+        return [cos(angle) * r, sin(angle) * r] as const;
+      };
+      const [ax, ay] = at(a);
+      const [bx, by] = at(a + count);
+      const long = (bx - ax) * (bx - ax) + (by - ay) * (by - ay) || 1;
+      const [sx, sy] = [shore[a * 2] as number, shore[a * 2 + 1] as number];
+      const [ex, ey] = [(shore[b * 2] as number) - sx, (shore[b * 2 + 1] as number) - sy];
+      for (let k = 1; k < count; k++) {
+        const [px, py] = at(a + k);
+        const t = ((px - ax) * (bx - ax) + (py - ay) * (by - ay)) / long;
+        const i = (a + k) % points;
+        shore[i * 2] = sx + ex * t;
+        shore[i * 2 + 1] = sy + ey * t;
+      }
+    }
+    // Bending the map makes the strip along the water narrower in places. The sand gives way there.
+    for (let i = 0; i < points; i++) {
+      const dx = (shore[i * 2] as number) - (city[i * 2] as number);
+      const dy = (shore[i * 2 + 1] as number) - (city[i * 2 + 1] as number);
+      const room = Math.max(0, Math.sqrt(dx * dx + dy * dy) - 7.5);
+      const both = (sand[i] as number) + (rock[i] as number);
+      if (both <= room) continue;
+      sand[i] = ((sand[i] as number) * room) / both;
+      rock[i] = ((rock[i] as number) * room) / both;
+    }
+    const { index, name, theme, x, y } = plan;
+    const groynes = coast.groynes.map((ray) => Math.round(ray / step) % points);
+    const edge = { shore, shoreKind, city, sand, rock, drop, quays, groynes };
+    return { index, name, theme, x, y, ...edge };
   });
 
   const half = numberOf(settings, "bridge-width") / 2;
@@ -317,7 +431,7 @@ export function layIslands(settings: Settings, seed: number, warp: Warp, widths:
   /** What the bridges before this one are, so neighbours differ. */
   const used: BridgeKind[] = [];
   const bridges = crossings.map((c): Bridge => {
-    const { line, span } = bridge(c, beach, half, warp, widths);
+    const { line, span } = bridge(c, half, warp, widths);
     // The road decides what fits: a highway gets a big one, and nobody hangs a short gap on cables.
     const fits = BRIDGES.filter((k) => {
       const [road, least] = BRIDGE_FITS[k];
@@ -341,10 +455,10 @@ const BRIDGE_FITS: Record<BridgeKind, [number[], number]> = {
 };
 
 /** A smooth line that leaves both islands straight on from the road that ends at the coast there. */
-function bridge(c: Crossing, beach: number, half: number, warp: Warp, widths: Widths) {
+function bridge(c: Crossing, half: number, warp: Warp, widths: Widths) {
   const end = (plan: Plan, angle: number) => {
     const at = (r: number) => warp(plan.x + cos(angle) * r, plan.y + sin(angle) * r);
-    const road = cityRadiusAt(plan, angle, beach);
+    const road = cityRadiusAt(plan, angle);
     const [x, y] = at(road);
     const [sx, sy] = at(Math.max(road, radiusAt(plan, angle)));
     const [ix, iy] = at(road - 40);

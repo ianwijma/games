@@ -4,8 +4,19 @@ import type { PolySet } from "./poly";
 /** Road classes, also the tags on the edges of blocks. */
 export const ROAD = { none: 0, highway: 1, boulevard: 2, avenue: 3, street: 4 } as const;
 
-/** What the shore looks like at a point of the coast. */
-export const SHORE = { grass: 0, sand: 1, quay: 2 } as const;
+/**
+ * What the shore looks like at a point of the coast. park: green, with coves and rocky points.
+ * wall: the city right at the water. rocks: a bank of loose stone. marsh: mud and reeds.
+ */
+export const SHORE = {
+  park: 0,
+  sand: 1,
+  quay: 2,
+  wall: 3,
+  cliff: 4,
+  rocks: 5,
+  marsh: 6,
+} as const;
 
 /** Numbers per building in `Island.buildings`: see `BUILDING`. */
 export const BUILDING_STRIDE = 9;
@@ -38,6 +49,8 @@ export interface Label {
 export interface Coast {
   index: number;
   name: string;
+  /** An islet is one zone all over: that zone's number. -1 for a normal island. */
+  theme: number;
   x: number;
   y: number;
   /** Points of the water line, as x, y pairs. */
@@ -49,6 +62,15 @@ export interface Coast {
    * coast road runs just inside it.
    */
   city: Float32Array;
+  /** Per point, in metres: sand from the water inland, then rock, then the rest up to `city`. */
+  sand: Float32Array;
+  rock: Float32Array;
+  /** Per point: how far the land stands above the sea. The rock or a wall covers that height. */
+  drop: Float32Array;
+  /** The straight sides of the harbour, as pairs of points: from and to. */
+  quays: [number, number][];
+  /** Points where a wall runs into the sea to hold the sand of a beach. */
+  groynes: number[];
 }
 
 /** Ground that lies on top of a lot or a block: alleys, paths and what is in a park. */
@@ -72,14 +94,31 @@ export const PATH = {
   crops: 15,
   soil: 16,
   picket: 17,
+  /** Sea, where people dug a basin into the land. */
+  basin: 18,
+  /** Concrete: a quay, and piers that stand in the water. */
+  quay: 19,
+  /** Loose stone under rails. */
+  ballast: 20,
+  /** Black and red dust round heaps of coal and ore. */
+  coal: 21,
+  ore: 22,
+  rock: 23,
+  /** The side of a quay or a pier, seen from above. */
+  wall: 24,
+  grass: 25,
+  /** A running track. */
+  track: 26,
 } as const;
+/** Where you swim. */
+export const WATER: number[] = [PATH.water, PATH.basin];
 
 /** What kind of green a lot is. `none` for every lot that is not a park. */
 export const PARK = { none: 0, sports: 1, walking: 2, forest: 3, green: 4 } as const;
 
 /** Numbers per sports field in `Built.fields`: centre, direction, width, depth, sport. */
 export const FIELD_STRIDE = 7;
-/** `parking` is not a sport, but it is lines on the ground just the same. */
+/** `parking`, `rails` and `apron` are no sports, but they are lines on the ground just the same. */
 export const SPORT = {
   football: 0,
   baseball: 1,
@@ -87,86 +126,49 @@ export const SPORT = {
   volleyball: 3,
   tennis: 4,
   parking: 5,
+  /** Railway tracks side by side. */
+  rails: 6,
+  /** The strip along a quay where the cranes ride: two rails and lanes for trucks. */
+  apron: 7,
+  /** The lanes of a running track; the football field inside it is a field of its own. */
+  track: 8,
+  /** Rows of containers as a painting, for when you are too far away to see the real ones. */
+  stacks: 9,
 } as const;
+/** One place in a stack of containers: how long and how wide, in metres. */
+export const STACK = { long: 12.9, wide: 2.7 } as const;
+/** Metres from one railway track to the next. */
+export const RAIL_GAP = 5;
 /** A car park has rows this deep: places, a lane, places. And places this wide. In metres. */
 export const PARKING = { row: 16, place: 5, wide: 2.7 } as const;
 
-const SPOT_NAMES = [
-  ...["lamp", "bench", "tree", "bush", "person", "tent", "fire", "crate", "hatch", "fountain"],
-  // Backyards, alleys and industry
-  ...["dumpster", "trash", "barrel", "pallet", "container", "truck", "car", "wreck", "tyres"],
-  ...["spool", "tank", "silo", "crane", "digger", "pipes", "cone", "vent"],
-  // The coast
-  ...["gantry", "ship", "boat", "bollard", "towel", "parasol", "lifeguard", "kiosk", "palm"],
-  ...["rock", "wheel", "lighthouse", "lounger"],
-  // Homes, parks and squares
-  ...["stall", "planter", "statue", "table", "trampoline", "shed", "playset", "clothesline"],
-  ...["wheelie", "hoop", "pump", "canopy", "bales", "tractor", "windmill", "grave"],
-] as const;
-export type SpotName =
-  | "lamp"
-  | "bench"
-  | "tree"
-  | "bush"
-  | "person"
-  | "tent"
-  | "fire"
-  | "crate"
-  | "hatch"
-  | "fountain"
-  | "dumpster"
-  | "trash"
-  | "barrel"
-  | "pallet"
-  | "container"
-  | "truck"
-  | "car"
-  | "wreck"
-  | "tyres"
-  | "spool"
-  | "tank"
-  | "silo"
-  | "crane"
-  | "digger"
-  | "pipes"
-  | "cone"
-  | "vent"
-  | "gantry"
-  | "ship"
-  | "boat"
-  | "bollard"
-  | "towel"
-  | "parasol"
-  | "lifeguard"
-  | "kiosk"
-  | "palm"
-  | "rock"
-  | "wheel"
-  | "lighthouse"
-  | "lounger"
-  | "stall"
-  | "planter"
-  | "statue"
-  | "table"
-  | "trampoline"
-  | "shed"
-  | "playset"
-  | "clothesline"
-  | "wheelie"
-  | "hoop"
-  | "pump"
-  | "canopy"
-  | "bales"
-  | "tractor"
-  | "windmill"
-  | "grave";
+/** Single things. A map stores the number of a name, so new ones go at the end. */
+const SPOT_LIST = {
+  street: "lamp bench tree bush person tent fire crate hatch fountain",
+  yard: "dumpster trash barrel pallet container truck car wreck tyres spool tank silo crane digger",
+  yard2: "pipes cone vent",
+  coast:
+    "gantry ship boat bollard towel parasol lifeguard kiosk palm rock wheel lighthouse lounger",
+  home: "stall planter statue table trampoline shed playset clothesline wheelie hoop pump canopy",
+  farm: "bales tractor windmill grave",
+  harbour:
+    "hall mast goliath coal ore gravel scrap conveyor bigtank wagon loco newcars gate beacon",
+  ships: "tanker cruiser ferry trawler tug barge",
+  funfair: "coaster carousel droptower swings arcade tickets seastack",
+  shops: "terrace sign icecream rack fruit billboard",
+  roofs: "aircon solar watertower helipad roofbar poolroof hottub dish",
+  sport: "stand dugout goal scoreboard skatepark clubhouse",
+} as const;
+type Words<S extends string> = S extends `${infer A} ${infer B}` ? A | Words<B> : S;
+export type SpotName = Words<(typeof SPOT_LIST)[keyof typeof SPOT_LIST]>;
 /** A single thing with its own place, unlike the street things that are spread evenly. */
-export const SPOT = Object.fromEntries(SPOT_NAMES.map((name, i) => [name, i])) as Record<
-  SpotName,
-  number
->;
-/** x, y and which way it faces. */
-export const SPOT_STRIDE = 4;
+export const SPOT = Object.fromEntries(
+  Object.values(SPOT_LIST)
+    .flatMap((names) => names.split(" "))
+    .map((name, i) => [name, i]),
+) as Record<SpotName, number>;
+/** x, y, which way it faces, and how high the floor it stands on is: 0, or that of a roof. */
+export const SPOT_STRIDE = 5;
 
 /** Streets are not stored as shapes: whatever is city and not a block is road. */
 export interface Ground {
@@ -227,6 +229,8 @@ export interface City {
   bridges: Bridge[];
   widths: Widths;
   pavement: number;
+  /** How many metres of a parked car stand on the pavement. */
+  parkedOver: number;
   /** For street things: the seed of that step and how many of each kind. */
   thingSeed: number;
   thingCounts: number[];

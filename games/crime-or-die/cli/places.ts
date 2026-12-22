@@ -37,7 +37,12 @@ const BIG: Record<string, number> = {
   ship: 190,
   gantry: 130,
   crane: 130,
+  goliath: 160,
+  bigtank: 160,
+  coal: 160,
   wheel: 120,
+  coaster: 150,
+  clubhouse: 90,
   lighthouse: 100,
   windmill: 80,
 };
@@ -168,7 +173,11 @@ export const TOUR = [
   "park:forest",
   "coast:sand",
   "coast:quay",
-  "coast:grass",
+  "coast:park",
+  "coast:cliff",
+  "coast:wall",
+  "coast:rocks",
+  "coast:marsh",
   "bridge:middle",
   "bridge:end",
   "road:highway",
@@ -180,8 +189,13 @@ export const TOUR = [
   "building:industry",
   "building:countryside",
   ...ZONES.filter((z) => z !== "parks").map((z) => `empty:${z}`),
-  ...["wheel", "boat", "ship", "gantry", "lighthouse", "crane", "stall", "canopy", "grave"].map(
-    (s) => `spot:${s}`,
-  ),
+  ...(
+    "wheel coaster boat ship gantry bigtank goliath coal lighthouse crane stall canopy grave " +
+    "terrace rack roofbar poolroof clubhouse skatepark"
+  )
+    .split(" ")
+    .map((s) => `spot:${s}`),
+  "design:strip-mall",
+  "design:supermarket",
   ...["suspension", "cable-stayed", "arch", "truss", "lift", "causeway"].map((k) => `bridge:${k}`),
 ];

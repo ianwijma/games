@@ -1,0 +1,618 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Map command line</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Chakra+Petch:wght@600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<!-- Made by "npm run map -w @games/crime-or-die -- guide". Change the template, not the result. -->
+<style>
+/* Layout: the builder stays in sight on the left, everything you can put in it is on the right. */
+:root {
+  color-scheme: dark;
+  --ground: #100c19;
+  --panel: #1b1527;
+  --raised: #2a2039;
+  --line: #44365b;
+  --ink: #f4eef8;
+  --soft: #bfb0cc;
+  --command: #f3b254;
+  --link: #74d3c8;
+  --bad: #ff8f86;
+  --head: "Chakra Petch", "Trebuchet MS", sans-serif;
+  --text: "Atkinson Hyperlegible", Verdana, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  background: var(--ground);
+  color: var(--ink);
+  font: 400 17px/1.5 var(--text);
+  padding-block: 24px 80px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+header, main { max-width: 1320px; margin-inline: auto; }
+header { margin-bottom: 24px; }
+h1, h2, h3 { font-family: var(--head); line-height: 1.15; margin: 0; text-wrap: balance; }
+h1 { font-size: clamp(30px, 5vw, 44px); }
+h2 { font-size: 26px; }
+h3 { font-size: 18px; }
+p { margin: 0; max-width: 62ch; }
+header p { margin-top: 8px; color: var(--soft); }
+main { display: grid; gap: 40px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 1020px) {
+  main { grid-template-columns: 420px minmax(0, 1fr); align-items: start; }
+  #builder { position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow-y: auto; }
+}
+#builder {
+  display: grid;
+  gap: 16px;
+  padding: 18px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+#builder > * { min-width: 0; }
+.sections { display: grid; gap: 48px; min-width: 0; }
+section { display: grid; gap: 16px; min-width: 0; scroll-margin-top: 16px; }
+
+button, select, input, textarea { font: inherit; color: inherit; }
+button, select, input[type="text"], input[type="search"], input[type="number"], textarea {
+  min-height: 44px;
+  padding: 8px 12px;
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+button { cursor: pointer; }
+button:hover { border-color: var(--command); }
+:focus-visible { outline: 3px solid var(--link); outline-offset: 2px; }
+select, input[type="text"], input[type="search"], textarea { width: 100%; }
+textarea { resize: vertical; min-height: 72px; font: 400 14px/1.45 var(--mono); }
+input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--command); }
+input[type="checkbox"] { width: 22px; height: 22px; accent-color: var(--command); margin: 0; }
+code { font: 400 0.88em var(--mono); }
+.field { display: grid; gap: 6px; }
+.field > label, .name { font-weight: 700; }
+.note { color: var(--soft); font-size: 15px; }
+.note.bad { color: var(--bad); }
+
+.who { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.who button { padding-inline: 4px; line-height: 1.2; }
+.who small { display: block; color: var(--soft); }
+[aria-pressed="true"] { border-color: var(--command); background: color-mix(in oklab, var(--command) 22%, var(--raised)); }
+
+.out { display: grid; gap: 6px; }
+.out > div { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.out h3 { color: var(--hue); }
+.out output {
+  display: block;
+  padding: 12px;
+  background: var(--ground);
+  border: 1px solid color-mix(in oklab, var(--hue) 45%, var(--line));
+  border-radius: 8px;
+  font: 400 14px/1.6 var(--mono);
+  overflow-wrap: anywhere;
+}
+.out.command { --hue: var(--command); }
+.out.link { --hue: var(--link); }
+.out [data-s] { color: var(--hue); border-radius: 4px; }
+.out [data-s].lit { background: var(--hue); color: var(--ground); }
+.out .copy { min-height: 40px; }
+.open { color: var(--link); padding-block: 8px; }
+
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chips button { min-height: 36px; padding: 4px 10px; font: 400 14px var(--mono); }
+.chips .count { color: var(--soft); }
+
+.commands { display: grid; gap: 0; border-top: 1px solid var(--line); }
+.commands > div {
+  display: grid;
+  grid-template-columns: minmax(0, 170px) minmax(0, 1fr) auto;
+  gap: 4px 16px;
+  align-items: center;
+  padding-block: 10px;
+  border-bottom: 1px solid var(--line);
+}
+.commands code { color: var(--command); font-weight: 600; }
+@media (max-width: 620px) {
+  .commands > div { grid-template-columns: minmax(0, 1fr) auto; }
+  .commands > div > span { grid-row: 2; grid-column: 1 / -1; }
+}
+
+.steps { display: grid; gap: 24px 20px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); }
+.steps > div { display: grid; gap: 8px; align-content: start; }
+.steps button { text-align: left; font: 400 14px/1.45 var(--mono); color: var(--command); }
+
+.pictures { display: grid; gap: 20px 16px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); }
+figure { margin: 0; display: grid; gap: 8px; align-content: start; min-width: 0; }
+figure img { width: 100%; aspect-ratio: 8 / 5; object-fit: cover; border-radius: 10px; display: block; background: var(--panel); }
+figcaption { display: grid; gap: 8px; }
+.scale { position: relative; }
+.scale i {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  height: 8px;
+  border: 2px solid #fff;
+  border-top: 0;
+  filter: drop-shadow(0 1px 2px #000);
+}
+.scale b { position: absolute; left: 12px; bottom: 20px; font: 600 13px var(--mono); text-shadow: 0 1px 3px #000, 0 0 6px #000; }
+
+.filter { display: grid; gap: 10px 16px; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.filter label { display: flex; gap: 8px; align-items: center; }
+details { border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+summary { padding: 12px 14px; cursor: pointer; font: 600 18px var(--head); }
+summary .count { color: var(--soft); font: 400 15px var(--text); margin-left: 6px; }
+.where details { border: 0; background: none; }
+.where summary { padding: 6px 0; font: 400 15px var(--text); color: var(--soft); }
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 6px 20px;
+  padding: 12px 14px;
+  border-top: 1px solid var(--line);
+  content-visibility: auto;
+  contain-intrinsic-size: auto 76px;
+}
+.row .control { display: grid; grid-template-columns: minmax(0, 1fr) 118px; gap: 10px; align-items: center; }
+.row .control > :only-child { grid-column: 1 / -1; }
+.row .control > input[type="checkbox"]:only-child { grid-column: 1; }
+.row input[type="number"] { width: 100%; font-variant-numeric: tabular-nums; }
+.row code { color: var(--soft); overflow-wrap: anywhere; }
+.row.changed code { color: var(--command); }
+.row .note { grid-column: 1 / -1; }
+@media (max-width: 620px) { .row { grid-template-columns: minmax(0, 1fr); } }
+
+.options { display: grid; grid-template-columns: minmax(0, 190px) minmax(0, 1fr); gap: 8px 16px; margin: 0; }
+.options dt { font: 600 15px var(--mono); color: var(--command); }
+.options dd { margin: 0; }
+@media (max-width: 620px) { .options { grid-template-columns: minmax(0, 1fr); gap: 2px; } .options dd { margin-bottom: 10px; } }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Map command line</h1>
+  <p>Every setting has one name. The link of the map page and the command both use it. Change something here and copy the one you need.</p>
+</header>
+<main>
+  <div id="builder">
+    <div class="field">
+      <label for="paste">Paste a link or a command</label>
+      <textarea id="paste" spellcheck="false" autocomplete="off" placeholder="?island-count=4&amp;time-of-day=12"></textarea>
+      <p class="note" id="read" role="status"></p>
+    </div>
+    <div class="field">
+      <label for="preset">Start from a preset</label>
+      <select id="preset"></select>
+    </div>
+    <div class="field">
+      <label for="command">What should it do?</label>
+      <select id="command"></select>
+      <p class="note" id="about"></p>
+    </div>
+    <div class="field" id="word-field">
+      <label for="word" id="word-label">Where</label>
+      <input type="text" id="word" spellcheck="false" autocomplete="off">
+    </div>
+    <div class="field" id="who-field">
+      <span class="name">How much do you see?</span>
+      <div class="who" id="who"></div>
+    </div>
+    <div class="out command">
+      <div><h3>Command</h3><button class="copy" type="button" data-copy="command-out">Copy</button></div>
+      <output id="command-out"></output>
+    </div>
+    <div class="out link">
+      <div><h3>Link</h3><button class="copy" type="button" data-copy="link-out">Copy</button></div>
+      <output id="link-out"></output>
+      <a class="open" id="open" href="?" target="_blank" rel="noopener">Open this map on the page</a>
+    </div>
+    <div class="field" id="changed-field">
+      <span class="name">Changed settings</span>
+      <div class="chips" id="changed"></div>
+    </div>
+  </div>
+
+  <div class="sections">
+    <section id="often">
+      <h2>What you will use most</h2>
+      <div class="steps" id="steps"></div>
+    </section>
+    <section id="all-commands">
+      <h2>Commands</h2>
+      <div class="commands" id="commands"></div>
+      <p class="note">Pictures land in <code>~/.cache/crime-map</code>. The command prints where.</p>
+    </section>
+    <section id="heights">
+      <h2>Walker, driver or bird</h2>
+      <p>The same street, from three heights. Say which with <code>--as</code>.</p>
+      <div class="pictures" id="height-pictures"></div>
+    </section>
+    <section id="places" class="where">
+      <h2>Places you can name</h2>
+      <p>Tap one to take its picture. Add <code>#2</code> for the second one of its kind, <code>#3</code> for the third.</p>
+      <div class="pictures" id="place-pictures"></div>
+    </section>
+    <section id="settings">
+      <h2>Settings</h2>
+      <div class="filter">
+        <input type="search" id="find" placeholder="Find a setting: beach, football, lamps…" aria-label="Find a setting">
+        <label><input type="checkbox" id="only"> Only changed</label>
+      </div>
+      <p class="note" id="found" role="status"></p>
+      <div id="groups" style="display:grid;gap:10px"></div>
+    </section>
+    <section id="more">
+      <h2>More options</h2>
+      <dl class="options" id="options"></dl>
+    </section>
+  </div>
+</main>
+<script type="application/json" id="data">"GUIDE_DATA"</script>
+<script>
+const D = JSON.parse(document.getElementById("data").textContent);
+const $ = (id) => document.getElementById(id);
+const el = (tag, props = {}, ...children) => {
+  const e = Object.assign(document.createElement(tag), props);
+  e.append(...children);
+  return e;
+};
+const SETTINGS = new Map(D.settings.map((s) => [s.name, s]));
+const COMMANDS = new Map(D.commands.map((c) => [c.name, c]));
+const START = "npm run map -w @games/crime-or-die --";
+/** Commands that take a word, what it is, and an example. */
+const WORDS = {
+  shot: ["Where: a place, x,y,height or all", "street:downtown"],
+  save: ["A name for these pictures", "before"],
+  compare: ["The name you saved them under", "before"],
+  places: ["One kind, or empty for all kinds", ""],
+  settings: ["Words to look for", "beach"],
+};
+const WITH_WHO = ["shot", "tour", "save"];
+
+const state = { command: "tour", word: "", who: "driver", preset: "", own: {}, spot: null };
+
+/* ---- the same rules as the generator ---- */
+function tidy(s, raw) {
+  if (s.kind === "number") {
+    const n = typeof raw === "string" && raw.trim() === "" ? NaN : Number(raw);
+    return Number.isFinite(n) ? Math.min(s.max, Math.max(s.min, n)) : s.value;
+  }
+  if (s.kind === "toggle") return raw === true || raw === "yes" ? true : raw === false || raw === "no" ? false : s.value;
+  if (s.kind === "choice") return s.options.some((o) => o.value === raw) ? raw : s.value;
+  return typeof raw === "string" && raw.trim() !== "" ? raw.trim().slice(0, 60) : s.value;
+}
+const presetOf = (name) => D.presets.find((p) => p.name.toLowerCase() === String(name).toLowerCase());
+const base = (name) => presetOf(state.preset)?.settings[name] ?? SETTINGS.get(name).value;
+const current = (name) => state.own[name] ?? base(name);
+function change(name, raw) {
+  const v = tidy(SETTINGS.get(name), raw);
+  if (v === base(name)) delete state.own[name];
+  else state.own[name] = v;
+}
+const text = (v) => (v === true ? "yes" : v === false ? "no" : String(v));
+
+/** Splits a command the way a shell does, as far as we need it. */
+const split = (line) => [...line.matchAll(/"([^"]*)"|'([^']*)'|(\S+)/g)].map((m) => m[1] ?? m[2] ?? m[3]);
+
+/** Reads a link or a command into the builder. Returns what it did not know. */
+function read(line) {
+  const unknown = [];
+  let settings = 0;
+  Object.assign(state, { preset: "", own: {}, spot: null });
+  const set = (name, raw) => {
+    if (!SETTINGS.has(name)) return unknown.push(name);
+    settings++;
+    change(name, raw);
+  };
+  const query = (link) => {
+    const q = new URLSearchParams(link.slice(link.indexOf("?") + 1));
+    const all = [...q];
+    // A whole link has every setting in it, so the preset is only a name there. Here it is a start.
+    const preset = presetOf(q.get("preset") ?? "");
+    if (preset) state.preset = preset.name;
+    // A setting that is not in a link has its normal value, whatever the preset says.
+    if (preset) for (const name of Object.keys(preset.settings)) change(name, SETTINGS.get(name).value);
+    for (const [name, raw] of all) {
+      if (["generator", "preset", "map-code", "view-x", "view-y", "view-height"].includes(name)) continue;
+      set(name, raw);
+    }
+    const height = Number(q.get("view-height") ?? 0);
+    if (height > 0) {
+      state.spot = [q.get("view-x"), q.get("view-y"), height].map((v) => Math.round(Number(v) || 0)).join(",");
+      state.command = "shot";
+      state.word = state.spot;
+    }
+  };
+  const words = split(line);
+  if (!line.includes("--") && line.includes("=") && !line.includes("?")) query(`?${line.trim()}`);
+  else {
+    const loose = [];
+    const later = [];
+    for (let i = 0; i < words.length; i++) {
+      const w = words[i];
+      if (/^(https?:|\?)/.test(w)) query(w);
+      else if (w === "--") loose.length = 0;
+      else if (w === "-w") i++;
+      else if (w.startsWith("--")) {
+        const next = words[i + 1];
+        const value = next === undefined || next.startsWith("--") ? "yes" : words[++i];
+        if (w === "--link") query(value);
+        else later.push([w.slice(2), value]);
+      } else loose.push(w);
+    }
+    if (loose[0] === "npm") loose.length = 0;
+    const [command, ...rest] = loose;
+    if (COMMANDS.has(command)) Object.assign(state, { command, word: rest.join(" ") });
+    for (const [name, value] of later.sort(([a]) => (a === "preset" ? -1 : 0))) {
+      if (name === "preset") {
+        const p = presetOf(value);
+        if (p) state.preset = p.name;
+        else unknown.push(`preset ${value}`);
+      } else if (name === "as") state.who = value;
+      else if (!D.options.some((o) => o.name.startsWith(`--${name} `))) set(name, value);
+    }
+  }
+  return { unknown, settings };
+}
+
+/* ---- the two results ---- */
+const quote = (v) => (/^[\w.,:#-]+$/.test(v) ? v : `"${v}"`);
+function commandParts() {
+  const parts = [[null, `${START} ${state.command}`]];
+  for (const w of WORDS[state.command] ? split(state.word) : []) parts.push([null, quote(w)]);
+  if (state.command === "settings") return parts;
+  if (WITH_WHO.includes(state.command) && state.who !== "walker") parts.push([null, `--as ${state.who}`]);
+  if (state.preset && presetOf(state.preset) !== D.presets[0]) parts.push(["preset", `--preset ${quote(state.preset)}`]);
+  for (const [name, v] of Object.entries(state.own)) parts.push([name, `--${name} ${quote(text(v))}`]);
+  return parts;
+}
+function linkParts() {
+  const code = (v) => new URLSearchParams({ v }).toString().slice(2);
+  const parts = [[null, `generator=${D.generator}`]];
+  if (state.preset) parts.push(["preset", `preset=${code(state.preset)}`]);
+  for (const s of D.settings) {
+    const v = current(s.name);
+    if (v !== s.value) parts.push([s.name, `${s.name}=${code(text(v))}`]);
+  }
+  const spot = /^-?\d+,-?\d+,\d+$/.test(state.word) && state.command === "shot" ? state.word : state.spot;
+  if (spot) {
+    const [x, y, h] = spot.split(",");
+    parts.push([null, `view-x=${x}`], [null, `view-y=${y}`], [null, `view-height=${h}`]);
+  }
+  return parts;
+}
+const spans = (parts, between) =>
+  parts.flatMap(([name, t], i) => {
+    const e = el("span", { textContent: t });
+    if (name) e.dataset.s = name;
+    return i ? [between, e] : [e];
+  });
+
+function light(name) {
+  for (const e of document.querySelectorAll(".out [data-s]")) e.classList.toggle("lit", e.dataset.s === name);
+}
+
+/* ---- everything on the page that shows the state ---- */
+const rows = new Map();
+function show() {
+  $("preset").value = state.preset || D.presets[0].name;
+  $("command").value = state.command;
+  $("about").textContent = COMMANDS.get(state.command).what;
+  const word = WORDS[state.command];
+  $("word-field").hidden = !word;
+  if (word) {
+    $("word-label").textContent = word[0];
+    $("word").placeholder = word[1];
+    if (document.activeElement !== $("word")) $("word").value = state.word;
+  }
+  $("who-field").hidden = !WITH_WHO.includes(state.command);
+  for (const b of $("who").children) b.setAttribute("aria-pressed", String(b.value === state.who));
+  $("command-out").replaceChildren(...spans(commandParts(), " "));
+  $("link-out").replaceChildren("?", ...spans(linkParts(), "&"));
+  $("open").href = `${D.site}${$("link-out").textContent}`;
+  const own = Object.entries(state.own);
+  $("changed-field").hidden = own.length === 0;
+  $("changed").replaceChildren(
+    ...own.map(([name, v]) =>
+      el("button", { type: "button", textContent: `${name} ${text(v)} ×`, title: "Back to normal", onclick: () => update(() => delete state.own[name]) }),
+    ),
+    el("button", { type: "button", textContent: "All back to normal", onclick: () => update(() => (state.own = {})) }),
+  );
+  for (const row of rows.values()) row.show();
+}
+function update(act) {
+  act();
+  show();
+  if ($("only").checked) filter();
+}
+
+/** Sliders for amounts go in ever bigger steps, as on the map page. */
+const toSlider = (s, v) => (s.curve ? 1000 * Math.cbrt(Math.min(1, v / s.high)) : v);
+const fromSlider = (s, t) => (s.curve ? Math.round(s.high * (t / 1000) ** 3) : t);
+
+function settingRow(s) {
+  const id = `s-${s.name}`;
+  const label = el("label", { htmlFor: id, textContent: s.label, className: "name" });
+  const code = el("code", { textContent: `--${s.name}` });
+  const control = el("div", { className: "control" });
+  const set = (v) => update(() => change(s.name, v));
+  let put;
+  if (s.kind === "number") {
+    const slider = el("input", { type: "range", id, min: s.curve ? 0 : s.low, max: s.curve ? 1000 : s.high, step: s.curve ? 1 : s.step });
+    const box = el("input", { type: "number", id: `${id}-exact`, min: s.min, max: s.max, step: "any", title: `${s.min} to ${s.max} ${s.unit ?? ""}` });
+    box.setAttribute("aria-label", `${s.label}, exact`);
+    slider.oninput = () => set(fromSlider(s, Number(slider.value)));
+    box.onchange = () => set(box.value);
+    put = (v) => {
+      slider.value = toSlider(s, v);
+      if (document.activeElement !== box) box.value = v;
+    };
+    control.append(slider, box);
+  } else if (s.kind === "choice") {
+    const pick = el("select", { id }, ...s.options.map((o) => el("option", { value: o.value, textContent: `${o.label} (${o.value})` })));
+    pick.onchange = () => set(pick.value);
+    put = (v) => (pick.value = v);
+    control.append(pick);
+  } else if (s.kind === "toggle") {
+    const check = el("input", { type: "checkbox", id });
+    check.onchange = () => set(check.checked);
+    put = (v) => (check.checked = v);
+    control.append(check);
+  } else {
+    const input = el("input", { type: "text", id });
+    input.oninput = () => set(input.value);
+    put = (v) => {
+      if (document.activeElement !== input) input.value = v;
+    };
+    control.append(input);
+  }
+  const unit = s.unit ? ` ${s.unit}` : "";
+  const range = s.kind === "number" ? `Normal: ${text(s.value)}${unit}. The box takes ${s.min} to ${s.max}.` : "";
+  const row = el("div", { className: "row" }, el("div", { className: "field" }, label, code), control);
+  const note = [s.hint && `${s.hint}.`, range].filter(Boolean).join(" ");
+  if (note) row.append(el("p", { className: "note", textContent: note }));
+  row.onpointerenter = row.onfocus = () => light(s.name);
+  row.addEventListener("focusin", () => light(s.name));
+  row.onpointerleave = () => light(null);
+  rows.set(s.name, {
+    row,
+    find: `${s.name} ${s.label} ${s.group} ${s.hint ?? ""}`.toLowerCase(),
+    show() {
+      put(current(s.name));
+      row.classList.toggle("changed", s.name in state.own);
+    },
+  });
+  return row;
+}
+
+function filter() {
+  const words = $("find").value.toLowerCase().split(/\s+/).filter(Boolean);
+  const only = $("only").checked;
+  let n = 0;
+  for (const group of $("groups").children) {
+    let here = 0;
+    for (const [name, r] of rows) {
+      if (r.row.parentElement !== group) continue;
+      r.row.hidden = !(words.every((w) => r.find.includes(w)) && (!only || name in state.own));
+      if (!r.row.hidden) here++;
+    }
+    group.hidden = here === 0;
+    if (words.length || only) group.open = here > 0;
+    n += here;
+  }
+  $("found").textContent = n === 0 ? "Nothing found. Try another word." : `${n} of ${rows.size} settings`;
+}
+
+/* ---- fill the page ---- */
+$("preset").append(
+  ...D.presets.map((p) => el("option", { value: p.name, textContent: p.like ? `${p.name} (like ${p.like})` : p.name })),
+);
+$("command").append(...D.commands.map((c) => el("option", { value: c.name, textContent: c.name })));
+$("who").append(
+  ...Object.entries(D.heights).map(([name, h]) =>
+    el("button", { type: "button", value: name, onclick: () => update(() => (state.who = name)) }, name, el("small", { textContent: `${h} m` })),
+  ),
+);
+$("commands").append(
+  ...D.commands.map((c) =>
+    el("div", {}, el("code", { textContent: `${c.name} ${c.takes}` }), el("span", { textContent: c.what }),
+      el("button", { type: "button", textContent: "Use", onclick: () => use({ command: c.name, word: WORDS[c.name]?.[1] ?? "" }) })),
+  ),
+);
+$("options").append(...D.options.flatMap((o) => [el("dt", { textContent: o.name }), el("dd", { textContent: o.what })]));
+
+function use(next) {
+  update(() => Object.assign(state, next));
+  if (innerWidth < 1020) $("command-out").scrollIntoView({ block: "center" });
+}
+const STEPS = [
+  ["Look around", "Sheets with a picture of every sort of place.", ["tour --as driver"]],
+  ["Before and after", "Save, change something in the code, then compare the same spots.", ["save before --as driver", "compare before"]],
+  ["A link from your phone", "Paste the link of the map page. You get the same map and the same spot.", ['shot "?seed=dusk-4821&view-x=300&view-y=-200&view-height=180"']],
+  ["Find mistakes", "Makes 60 maps and lists what makes no sense.", ["check --seeds 60"]],
+];
+$("steps").append(
+  ...STEPS.map(([title, what, lines]) =>
+    el("div", {}, el("h3", { textContent: title }), el("p", { className: "note", textContent: what }),
+      ...lines.map((line) => el("button", { type: "button", textContent: line, onclick: () => { read(line); use({}); } }))),
+  ),
+);
+$("height-pictures").append(
+  ...D.pictures.filter((p) => p.who).map((p) => {
+    // The bar is as long as 20 metres are in this picture.
+    const metres = p.height > 300 ? 200 : p.height > 100 ? 50 : 20;
+    const bar = el("i");
+    bar.style.width = `${(metres / (p.height * 1.6)) * 100}%`;
+    return el("figure", {},
+      el("div", { className: "scale" }, el("img", { src: p.file, alt: `A street as a ${p.who} sees it`, loading: "lazy" }), bar, el("b", { textContent: `${metres} m` })),
+      el("figcaption", {}, el("button", { type: "button", textContent: `--as ${p.who}`, onclick: () => use({ who: p.who, command: WITH_WHO.includes(state.command) ? state.command : "tour" }) })));
+  }),
+);
+const kinds = Map.groupBy(D.kinds, (k) => k.kind.split(":")[0]);
+$("place-pictures").append(
+  ...[...kinds].map(([first, list]) => {
+    const p = D.pictures.find((q) => !q.who && q.kind.split(":")[0] === first);
+    const chips = el("div", { className: "chips" }, ...list.map(({ kind, n }) =>
+      el("button", { type: "button", title: `${n} on the first preset`, textContent: kind, onclick: () => use({ command: "shot", word: kind }) })));
+    return el("figure", {}, ...(p ? [el("img", { src: p.file, alt: p.kind, loading: "lazy" })] : []),
+      el("figcaption", {}, el("h3", { textContent: first }),
+        list.length > 7 ? el("details", {}, el("summary", { textContent: `Show all ${list.length}` }), chips) : chips));
+  }),
+);
+for (const [group, list] of Map.groupBy(D.settings, (s) => s.group)) {
+  $("groups").append(
+    el("details", {}, el("summary", {}, group, el("span", { className: "count", textContent: `${list.length}` })), ...list.map(settingRow)),
+  );
+}
+
+/* ---- what people do ---- */
+$("paste").addEventListener("input", () => {
+  const line = $("paste").value.trim();
+  const note = $("read");
+  note.classList.remove("bad");
+  note.textContent = "";
+  if (line === "") return;
+  const { unknown, settings } = read(line);
+  show();
+  if ($("only").checked) filter();
+  note.textContent = `Read ${settings} setting${settings === 1 ? "" : "s"}${state.spot ? " and a spot" : ""}.`;
+  if (unknown.length) {
+    note.classList.add("bad");
+    note.textContent += ` Not known: ${unknown.join(", ")}.`;
+  }
+});
+$("preset").onchange = () => update(() => Object.assign(state, { preset: $("preset").value, own: {} }));
+$("command").onchange = () => update(() => Object.assign(state, { command: $("command").value, word: WORDS[$("command").value]?.[1] ?? "" }));
+$("word").oninput = () => update(() => (state.word = $("word").value));
+$("find").oninput = filter;
+$("only").onchange = filter;
+for (const b of document.querySelectorAll("[data-copy]")) {
+  b.onclick = async () => {
+    const from = $(b.dataset.copy);
+    try {
+      await navigator.clipboard.writeText(from.textContent);
+      b.textContent = "Copied";
+    } catch {
+      // Not allowed here: select it, so one key press copies it.
+      getSelection().selectAllChildren(from);
+      b.textContent = document.execCommand("copy") ? "Copied" : "Selected, now copy";
+    }
+    setTimeout(() => (b.textContent = "Copy"), 1600);
+  };
+}
+// Something to look at from the start.
+read('tour --as driver --island-count 4 --time-of-day 12 --football-fields-max 1');
+show();
+filter();
+</script>
+</body>
+</html>

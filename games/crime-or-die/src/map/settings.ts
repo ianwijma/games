@@ -106,17 +106,45 @@ const PARK_SETTINGS: Setting[] = (
     ["sports-parks", "Sports parks", 35],
     ["walking-parks", "Walking parks", 35],
     ["forest-parks", "Forest parks", 30],
-    ["football-fields", "Football fields", 40],
-    ["baseball-fields", "Baseball fields", 30],
-    ["basketball-courts", "Basketball courts", 30],
   ] as const
-).map(([name, label, value], i) =>
+).map(([name, label, value]) =>
   num("Parks", name, label, value, [0, 100], [0, 100], 1, {
-    hint:
-      i < 3
-        ? "How many, compared with the other kinds of park"
-        : "How many, compared with the other sports. Downtown gets more courts, the suburbs more fields",
+    hint: "How many, compared with the other kinds of park",
   }),
+);
+
+/** Per sport: how many sports parks have it, and the least and the most in one park. */
+const SPORT_SETTINGS: Setting[] = (
+  [
+    ["football-fields", "Football", "football fields", 75, 1, 2, 8],
+    ["baseball-fields", "Baseball", "baseball fields", 40, 1, 2, 8],
+    ["basketball-courts", "Basketball", "basketball courts", 60, 2, 4, 12],
+    ["tennis-courts", "Tennis", "tennis courts", 40, 2, 6, 16],
+  ] as const
+).flatMap(([name, sport, fields, parks, least, most, high]) => [
+  num("Sports parks", name, `Parks with ${fields}`, parks, [0, 100], [0, 100], 1, {
+    unit: "%",
+    hint: "Of all sports parks. Downtown gets more courts, the suburbs more baseball",
+  }),
+  num("Sports parks", `${name}-min`, `${sport}: least in one park`, least, [0, high], [0, 200], 1),
+  num("Sports parks", `${name}-max`, `${sport}: most in one park`, most, [0, high], [0, 200], 1, {
+    hint: "A park never gets more than fit",
+  }),
+]);
+SPORT_SETTINGS.push(
+  num("Sports parks", "sports-park-grass", "Grass and trees that stay", 45, [0, 90], [0, 100], 1, {
+    unit: "%",
+    hint: "The part of a sports park that is left open, whatever the numbers above say",
+  }),
+  ...(
+    [
+      ["running-tracks", "Big parks with a running track", 35],
+      ["playgrounds", "Parks with a playground", 70],
+      ["skateparks", "Parks with a skatepark", 45],
+    ] as const
+  ).map(([name, label, value]) =>
+    num("Sports parks", name, label, value, [0, 100], [0, 100], 1, { unit: "%" }),
+  ),
 );
 
 function zoneSettings(zone: ZoneName): Setting[] {
@@ -137,6 +165,7 @@ function zoneSettings(zone: ZoneName): Setting[] {
     return out.concat(
       PARK_SETTINGS,
       num(g, "park-path-width", "Path width", 3.5, [1.5, 10], [0.5, 80], 0.5, { unit: "m" }),
+      SPORT_SETTINGS,
     );
   }
   return out.concat(
@@ -180,6 +209,22 @@ const many = (
     hint: "On the whole map",
   });
 
+/** A side of the island, or leave it to the dice. */
+const side = (group: string, name: string, label: string, free: string): Setting => ({
+  kind: "choice",
+  group,
+  name,
+  label,
+  value: "any",
+  options: [
+    { value: "any", label: free },
+    { value: "north", label: "North" },
+    { value: "east", label: "East" },
+    { value: "south", label: "South" },
+    { value: "west", label: "West" },
+  ],
+});
+
 /** Everything that decides what the map IS. Changing one of these needs Regenerate. */
 export const MAP_SETTINGS: Setting[] = [
   { kind: "text", group: "Islands", name: "seed", label: "Seed", value: "dusk-4821" },
@@ -194,6 +239,37 @@ export const MAP_SETTINGS: Setting[] = [
   num("Islands", "water-between", "Water between islands", 1000, [100, 3000], [20, 50_000], 10, {
     unit: "m",
   }),
+  {
+    kind: "choice",
+    group: "Islands",
+    name: "island-layout",
+    label: "How the islands lie",
+    value: "around",
+    options: [
+      { value: "around", label: "Around the main island" },
+      { value: "row", label: "In a row, main island in the middle" },
+      { value: "chain", label: "In a row, main island at the end" },
+    ],
+  },
+  num("Islands", "island-row-direction", "Direction of the row", 0, [0, 360], [0, 360], 5, {
+    unit: "°",
+    hint: "0 runs to the east, 90 to the south",
+  }),
+  {
+    kind: "toggle",
+    group: "Islands",
+    name: "same-direction",
+    label: "All stretched the same way",
+    value: false,
+  },
+  num("Islands", "island-direction", "Stretched in this direction", 0, [0, 180], [0, 360], 5, {
+    unit: "°",
+    hint: "0 is north to south, 90 is west to east",
+  }),
+  num("Islands", "islet-count", "Islets", 2, [0, 12], [0, 300], 1, {
+    hint: "Tiny islands with one use each, such as villas or a park",
+  }),
+  num("Islands", "islet-size", "Islet size", 0.6, [0.3, 1.5], [0.2, 10], 0.05, { unit: "km" }),
   num("Islands", "bridges-per-link", "Bridges to each island", 2, [0, 5], [0, 16], 1),
   num("Islands", "bridge-width", "Bridge width", 24, [8, 60], [4, 300], 1, { unit: "m" }),
   {
@@ -216,16 +292,54 @@ export const MAP_SETTINGS: Setting[] = [
   num("Coast", "coast-stretch", "Stretched", 25, [0, 60], [0, 85], 1, { unit: "%" }),
   num("Coast", "coast-lobes", "Bulges", 4, [2, 9], [2, 60], 1),
   num("Coast", "coast-lobe-size", "Bulge size", 14, [0, 40], [0, 90], 1, { unit: "%" }),
-  num("Coast", "coast-roughness", "Rough edge", 4, [0, 20], [0, 60], 1, { unit: "%" }),
-  num("Coast", "harbour-depth", "Harbour bay, how deep", 22, [0, 50], [0, 80], 1, { unit: "%" }),
-  num("Coast", "harbour-width", "Harbour bay, how wide", 16, [4, 60], [1, 180], 1, { unit: "°" }),
-  num("Coast", "beach-width", "Beach and quay", 90, [10, 300], [0, 3000], 5, { unit: "m" }),
-  num("Coast", "beach-life", "Towels and parasols", 100, [0, 300], [0, 3000], 5, { unit: "%" }),
-  num("Coast", "harbour-life", "Containers and cranes", 100, [0, 160], [0, 1000], 5, {
+  num("Coast", "coast-roughness", "Rough edge", 7, [0, 25], [0, 60], 1, { unit: "%" }),
+  num("Coast", "coast-wildness", "Bays and points", 100, [0, 200], [0, 500], 5, {
+    unit: "%",
+    hint: "At 0% the water follows the outline of the island",
+  }),
+  num("Coast", "coast-park-width", "Green between road and sea", 105, [30, 300], [10, 2000], 5, {
+    unit: "m",
+  }),
+  num("Coast", "cliff-height", "Height of the cliffs", 20, [4, 45], [0, 60], 1, { unit: "m" }),
+  ...(
+    [
+      ["park-coast", "Green shore with coves", 34],
+      ["cliff-coast", "Cliffs", 24],
+      ["sea-wall-coast", "Sea wall", 16],
+      ["rocky-coast", "Rock bank", 14],
+      ["marsh-coast", "Marsh", 12],
+    ] as const
+  ).map(([name, label, value]) =>
+    num("Coast", name, label, value, [0, 100], [0, 100], 1, {
+      hint: "How much, compared with the others. Harbour and beach are taken off first",
+    }),
+  ),
+
+  num("Beach", "beach-coast", "Coast that is beach", 24, [0, 60], [0, 100], 1, { unit: "%" }),
+  side("Beach", "beach-side", "Beach side", "Across from the harbour"),
+  num("Beach", "beach-width", "Beach width", 55, [15, 160], [0, 1500], 5, { unit: "m" }),
+  num("Beach", "beach-life", "Towels and parasols", 100, [0, 300], [0, 3000], 5, { unit: "%" }),
+  num("Beach", "piers", "Small piers on each island", 1, [0, 4], [0, 60], 1),
+  num("Beach", "funfair-piers", "Funfair piers on each island", 1, [0, 3], [0, 40], 1, {
+    hint: "A big pier with a roller coaster, a wheel and arcades",
+  }),
+  num("Beach", "funfair-pier-length", "Funfair pier length", 380, [150, 800], [80, 5000], 10, {
+    unit: "m",
+  }),
+  num("Beach", "marinas", "Marinas on each island", 1, [0, 4], [0, 60], 1),
+
+  num("Harbour", "harbour-coast", "Coast that is harbour", 20, [0, 60], [0, 100], 1, { unit: "%" }),
+  side("Harbour", "harbour-side", "Harbour side", "Anywhere"),
+  num("Harbour", "harbour-depth", "Harbour bay, how deep", 22, [0, 50], [0, 80], 1, { unit: "%" }),
+  num("Harbour", "harbour-width", "Harbour bay, how wide", 16, [4, 60], [1, 180], 1, {
+    unit: "°",
+  }),
+  num("Harbour", "port-depth", "Port between road and quay", 270, [60, 500], [20, 3000], 10, {
+    unit: "m",
+  }),
+  num("Harbour", "harbour-life", "Containers, cranes and ships", 100, [0, 160], [0, 1000], 5, {
     unit: "%",
   }),
-  num("Coast", "piers", "Piers on each island", 1, [0, 4], [0, 60], 1),
-  num("Coast", "marinas", "Marinas on each island", 1, [0, 4], [0, 60], 1),
 
   {
     kind: "choice",
@@ -297,6 +411,19 @@ export const MAP_SETTINGS: Setting[] = [
     unit: "%",
     hint: "At 0% every zone has one design",
   }),
+  num("Buildings", "shop-terraces", "Tables and goods outside shops", 100, [0, 180], [0, 180], 5, {
+    unit: "%",
+    hint: "At 100% a bit more than half of the shops have something outside",
+  }),
+  num("Buildings", "car-park-shops", "Shops with a car park", 5, [0, 30], [0, 100], 1, {
+    unit: "%",
+    hint: "Strip malls, supermarkets and diners. In the suburbs mostly on corners",
+  }),
+  num("Buildings", "roof-terraces", "Roofs with a terrace", 45, [0, 100], [0, 100], 1, {
+    unit: "%",
+    hint: "Bars, pools and gardens, where the roof has room for one",
+  }),
+  num("Buildings", "roof-things", "Machines on roofs", 100, [0, 200], [0, 500], 5, { unit: "%" }),
   num("Buildings", "yard-things", "Lots with something on them", 92, [0, 100], [0, 100], 1, {
     unit: "%",
     hint: "Fences, drives, pools, car parks, building sites",
@@ -312,8 +439,21 @@ export const MAP_SETTINGS: Setting[] = [
   many("bins", "Bins", 15_000, 200_000),
   many("benches", "Benches", 6_000, 100_000),
   many("street-trees", "Street trees", 25_000, 300_000),
-  many("parked-cars", "Parked cars", 30_000, 300_000),
-  many("people", "People", 25_000, 300_000),
+  many("parked-cars", "Places for a parked car", 30_000, 300_000),
+  num(
+    "Street things",
+    "parked-on-pavement",
+    "Cars park on the pavement",
+    40,
+    [0, 100],
+    [0, 100],
+    5,
+    {
+      unit: "%",
+      hint: "This part of a car stands on the pavement, so the road keeps more room",
+    },
+  ),
+  many("people", "Places for a person", 25_000, 300_000),
   many("bus-stops", "Bus stops", 1_200, 40_000),
   many("planters", "Planters", 5_000, 100_000),
   many("trash-bags", "Rubbish bags", 9_000, 200_000),
@@ -345,6 +485,22 @@ export const MAP_SETTINGS: Setting[] = [
 export const LOOK_SETTINGS: Setting[] = [
   { kind: "toggle", group: "Show", name: "show-buildings", label: "Buildings", value: true },
   { kind: "toggle", group: "Show", name: "show-things", label: "Street things", value: true },
+  {
+    kind: "toggle",
+    group: "Show",
+    name: "show-cars",
+    label: "Example cars",
+    value: true,
+    hint: "Only to see how it looks. The game fills these places itself",
+  },
+  {
+    kind: "toggle",
+    group: "Show",
+    name: "show-people",
+    label: "Example people",
+    value: false,
+    hint: "Only to see how it looks. The game fills these places itself",
+  },
   { kind: "toggle", group: "Show", name: "show-shadows", label: "Shadows", value: true },
   { kind: "toggle", group: "Show", name: "show-markings", label: "Road lines", value: true },
   { kind: "toggle", group: "Show", name: "show-names", label: "Names", value: true },
