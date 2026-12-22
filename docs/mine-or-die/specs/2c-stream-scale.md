@@ -423,6 +423,15 @@ What the code showed, against the text above:
 - Measured through the real game, store and worker (`saves.recovery.test.ts`): after 30 s of play with money, buildings, belt items and a walking player, the reload loads the copy and loses 30 ticks (the last second). Normal world: 3 ms a copy, 3.3 kB, load 7 ms. Huge world (about 25,000 belts, 1,610 chunks): 189 ms a copy (capture, envelope, gzip, write), 261 kB, load 329 ms; the full save's own cost on that world is the same capture (about 53 ms in the worker, no extra hitch from the copy path).
 - Crash, iOS kill, old tab: a write is one IndexedDB transaction, so a page that dies mid-write leaves the older copy or none, never half of one; a killed page loses at most the interval since its last committed copy; a tab of an older release writes full saves (higher revision) and never copies, so the copy it leaves is ignored and dropped.
 
+**As built: save follow-ups (2026-12-23).**
+
+- Copy interval: `max(3 s, 50 x the median cost of the last 5 copies that got a capture)`, at most 60 s, and 3 s until 3 such copies exist. A timed-out or skipped copy is no sample, so one slow copy no longer pushes the next one 50 s away.
+- A final capture (Leave, Back to lobby, the move) that comes back with nothing on a live link shows the save error sheet: Retry, Export backup when a capture or a stored row exists, Leave without saving (Leave and Back to lobby); the move stops (Stay here). It goes on without one only after the run's teardown capture, on a dropped link with a capture of the run handed in, or when the load sheet shows (no world was installed).
+- Same-room recovery checks that the page is still there after each wait (the old tab's linger, the late-row wait, the read): a page that went opens nothing, so it never claims, and so never fences, the tab that plays the world.
+- Export (`readNewest` with the game) runs the game's `loadSave` on the recovery copy, as `load` does; a copy the game refuses exports the full save, so the file always imports.
+- Holds: one registry in the world controller (`acquire(kind)` returns its release). Kinds `hidden`, `capture`, `finalize`, `sheet` (follows `error`), `fenced` (follows `fenced`). While any is held there are no copies, autosaves or first-save tries; when the last ends, a worker the background capture paused resumes, once. Retry with no kept capture (the game's `toSave` threw) ends the sheet and takes a new save; a failed Back to lobby or move ends its hold, so the world and its copies go on.
+- Tested: `world-holds.test.ts` (each hold × each way out ends running with copies on, on a sheet, or left); `world-lifecycle.test.ts` on the real session (holds; a worker frozen before Start and woken after 1.5 s: one first full save, no revision twice, copies on, Leave on the sheet until Retry).
+
 ## Open design findings (closed above; kept for the record)
 
 From the third build-readiness review. Line numbers are from the review and may have moved. Each entry is closed only with a `createTable` / `createRealtimeTable` reproduction first, then a fix, then an independent review. R3-M5 was fixed in the Overview text; R3-M7 is in 2B.
