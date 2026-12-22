@@ -277,6 +277,39 @@ describe("the interface", () => {
     expect(r.frame()).toEqual([]);
   });
 
+  it("chat: your own sending line at the end does not hide the lines of others", () => {
+    const r = rig();
+    r.settle();
+    const theirs = { id: "c", from: "you", at: 2000 };
+    const mine = { id: "d", from: "me", at: 2100 };
+    r.d.chat([theirs, mine], "me", 1000);
+    expect(r.frame()).toEqual(["chat!"]);
+    r.d.chat([theirs, mine], "me", 1000);
+    expect(r.frame()).toEqual([]);
+    r.d.chat([theirs, mine, { id: "e", from: "you", at: 2200 }], "me", 1000);
+    expect(r.frame()).toEqual(["chat!"]);
+    // Yours again at the end: nothing new from others.
+    r.d.chat(
+      [theirs, mine, { id: "e", from: "you", at: 2200 }, { id: "f", from: "me", at: 2300 }],
+      "me",
+      1000,
+    );
+    expect(r.frame()).toEqual([]);
+  });
+
+  it("a chat line that came while the page was hidden is silent on return", () => {
+    const r = rig();
+    r.settle();
+    r.d.chat([{ id: "c", from: "you", at: 2000 }], "me", 1000);
+    // No frames while hidden: the next one comes after a gap.
+    expect(r.frame(5000)).toEqual([]);
+    expect(r.run(500)).toEqual([]);
+    // A line after the return sounds again.
+    r.run(4000, 100);
+    r.d.chat([{ id: "d", from: "you", at: 9000 }], "me", 1000);
+    expect(r.frame()).toEqual(["chat!"]);
+  });
+
   it("a chat line in quiet time is silent", () => {
     const r = rig();
     r.frame();

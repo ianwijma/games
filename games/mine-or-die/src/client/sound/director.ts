@@ -231,6 +231,8 @@ export function createDirector(): Director {
   let armed = true;
   let lastBumpAt = -1e9;
   let lastChatId: string | null = null;
+  /** A line of someone else came since the last frame; a hard restart drops it. */
+  let chatPending = false;
   let loopAt = -1e9;
   let leftSeen = -1;
   let leftAt = 0;
@@ -303,6 +305,8 @@ export function createDirector(): Director {
     if (hard || soft) quietUntil = now + QUIET_MS;
     const quiet = now < quietUntil;
     const stateOn = now >= hardUntil;
+    if (chatPending && !quiet) plain("chat");
+    chatPending = false;
 
     // -- the game's state -------------------------------------------------------------------------
     const phase = head.phase;
@@ -602,12 +606,20 @@ export function createDirector(): Director {
       queuePlain(name);
     },
     chat(messages, myId, since) {
-      const last = messages[messages.length - 1];
+      // Your own line, failed or still sending, may be last: look back for the last of others.
+      let last: ChatLine | undefined;
+      for (let i = messages.length - 1; i >= 0; i--) {
+        const line = messages[i] as ChatLine;
+        if (line.from !== myId) {
+          last = line;
+          break;
+        }
+      }
       if (!last || last.id === lastChatId) return;
       lastChatId = last.id;
-      if (last.from === myId || last.at <= since) return;
+      if (last.at <= since) return;
       if (!started || lastNow < quietUntil) return;
-      queuePlain("chat");
+      chatPending = true;
     },
     reset() {
       sources.forget();
@@ -615,6 +627,7 @@ export function createDirector(): Director {
       chunks.clear();
       notes.length = 0;
       queued.length = 0;
+      chatPending = false;
       started = false;
       lastCache = null;
       lastWorld = null;
