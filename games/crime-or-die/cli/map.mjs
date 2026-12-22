@@ -319,7 +319,12 @@ const commands = {
     const { browser, page } = await openPage();
     const code = await page.evaluate(
       ([s, w, h]) => window.cod.load(s, w, h),
-      [{ ...saved.settings, ...changedSettings() }, saved.width, saved.height],
+      // Settings that are newer than the saved pictures get their defaults.
+      [
+        { ...cod.defaults(), ...saved.settings, ...changedSettings() },
+        saved.width,
+        saved.height,
+      ],
     );
     const pairs = saved.pictures.flatMap((p) => [
       { ...p, label: `Before: ${p.label}` },
