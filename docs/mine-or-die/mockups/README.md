@@ -47,6 +47,18 @@ Approved by the owner (decisions 269 to 272). Only the chosen option is in each 
 
 Items leave a smelter or crafter only by arm or by hand (decision 273): the art has no output chute.
 
+## G5: tools and saplings (decisions 290 to 293)
+
+Approved by the owner (decisions 290 to 293). Only the chosen option is in each image, drawn by the final game code. The drawing code is in `games/mine-or-die/src/art/tools.ts` and `youngtree.ts`.
+
+| File                | What                                                                                                  |
+| ------------------- | ----------------------------------------------------------------------------------------------------- |
+| `g5-tools.webp`     | The axe (broad head) and the pickaxe (twin spikes, tilted): large, and in the hotbar at scale 2.      |
+| `g5-sapling.webp`   | The sapling item (roots in a sack): large, in the hotbar, and next to the young trees it grows into.  |
+| `g5-young-tree.webp` | The fenced young tree, conifer and leafy, sprout and young tree: large, beside full trees, at zoom 1 and 0.7. |
+
+The pickaxe is drawn a little larger than first approved, with thicker spikes and lighter iron, so it reads on the dark hotbar slot at device scale 1 and 2. The shape is the approved one. The sapling item replaces the old sprout everywhere the item is drawn. The axe and pickaxe are not in `ITEM_IDS` yet.
+
 ## Layout wireframes (decision 136)
 
 Approved wireframes. They fix the layout, not the art; the art is Furnace Night as above. Item names and numbers in them are illustrations only. The day-end sample numbers count total money against the quota, which differs from decision 99 (only today's earnings count); spec 1B follows decision 99.
@@ -85,6 +97,7 @@ Never commit the PNG.
 | Spot                  | Problem                                |
 | --------------------- | -------------------------------------- |
 | Mountains             | They read as flat blocks.              |
-| Trees                 | All trees are bare. Forests look dead. |
 | Hidden player outline | The outline behind a machine is faint. |
 | Wrench                | It looks like a hook.                  |
+
+The "Trees" row is gone: the game's own full trees (`drawConifer`, `drawLeafy`) are drawn with foliage, as seen in `g5-young-tree.webp`. Mountains and the hidden outline were not checked in the running game, so they stay.

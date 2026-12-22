@@ -6,7 +6,8 @@
 import type { ItemId } from "../items";
 import { type Ctx, circle, darken, lighten, OR, type Pt, pathD, poly, rect, seg } from "./draw";
 import { drawMachineIcon } from "./machineicons";
-import { drawOre, drawSapling, type OreKind } from "./things";
+import { drawOre, type OreKind } from "./things";
+import { drawSapling } from "./tools";
 
 const shade = {
   top: (c: string) => lighten(c, 0.196),

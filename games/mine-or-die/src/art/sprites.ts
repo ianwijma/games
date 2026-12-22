@@ -54,11 +54,12 @@ import {
   drawPit,
   drawPitGlow,
   drawPitShadow,
-  drawSapling,
   drawStump,
   drawWorkTile,
   type OreKind,
 } from "./things";
+import { drawSapling } from "./tools";
+import { drawYoungTree, type YoungKind, type YoungStage } from "./youngtree";
 
 export interface Sprite {
   canvas: HTMLCanvasElement;
@@ -87,6 +88,8 @@ export interface Sprites {
   ore(kind: OreKind): Sprite | null;
   tree(kind: TreeKind): Sprite | null;
   stump(): Sprite | null;
+  /** A planted young tree: a mound in a fence, `stage` 1 a sprout, 2 nearly grown. Anchored on its foot, like `tree`. */
+  youngTree(kind: YoungKind, stage: YoungStage): Sprite | null;
   sapling(): Sprite | null;
   pit(): Sprite | null;
   pitShadow(): Sprite | null;
@@ -341,11 +344,17 @@ export function createSprites(devicePixelRatio = 1): Sprites {
         }),
       ),
     stump: () => cached("stump", () => makeSprite(44, 28, 20, 18, scale, drawStump)),
+    // The box is a tree's (52 x 66, foot at 24, 54); the fence, mound shadow and the tallest leafy
+    // crown (33 above the foot) all lie inside it.
+    youngTree: (kind, stage) =>
+      cached(`young-tree:${kind}:${stage}`, () =>
+        makeSprite(52, 66, 24, 54, scale, (c) => drawYoungTree(c, kind, stage)),
+      ),
     workTile: (colour) =>
       cached(`work-tile:${colour}`, () =>
         makeSprite(72, 44, 36, 9, scale, (c) => drawWorkTile(c, colour)),
       ),
-    sapling: () => cached("sapling", () => makeSprite(32, 38, 14, 32, scale, drawSapling)),
+    sapling: () => cached("sapling", () => makeSprite(32, 44, 16, 40, scale, drawSapling)),
     pit: () => cached("pit", () => makeSprite(168, 108, 84, 14, scale, drawPit)),
     pitShadow: () => cached("pit-shadow", () => makeSprite(176, 96, 84, 4, scale, drawPitShadow)),
     pitGlow: () =>
