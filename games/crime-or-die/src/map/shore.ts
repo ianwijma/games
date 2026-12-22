@@ -151,7 +151,8 @@ export function dressShore(
   const piers = Math.round(numberOf(settings, "piers"));
   const marinas = Math.round(numberOf(settings, "marinas"));
   const beach = sand.flat();
-  const spread = (count: number, k: number) => beach[Math.floor(((k + 0.5) / count) * beach.length)];
+  const spread = (count: number, k: number) =>
+    beach[Math.floor(((k + 0.5) / count) * beach.length)];
   if (beach.length > 8) {
     for (let k = 0; k < piers; k++) pier(spread(piers, k) as number);
     for (let k = 0; k < marinas; k++) {

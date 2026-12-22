@@ -234,17 +234,7 @@ export class CityView {
     gl.bindTexture(gl.TEXTURE_2D, this.looks);
     const rows = looksTexture();
     const lines = rows.length / 4 / LOOK_COLUMNS;
-    gl.texImage2D(
-      gl.TEXTURE_2D,
-      0,
-      gl.RGBA32F,
-      LOOK_COLUMNS,
-      lines,
-      0,
-      gl.RGBA,
-      gl.FLOAT,
-      rows,
-    );
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, LOOK_COLUMNS, lines, 0, gl.RGBA, gl.FLOAT, rows);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
     // The sea follows the camera; its corners are filled in every frame.

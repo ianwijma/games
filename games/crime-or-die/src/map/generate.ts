@@ -5,7 +5,15 @@ import { hash, hashText } from "./num";
 import { numberOf, type Settings } from "./settings";
 import { layStreets } from "./streets";
 import { THINGS } from "./things";
-import { BRIDGES, type Bridge, type City, type Coast, type Island, type Step, type Widths } from "./types";
+import {
+  BRIDGES,
+  type Bridge,
+  type City,
+  type Coast,
+  type Island,
+  type Step,
+  type Widths,
+} from "./types";
 
 /** Each step gets its own seed, so a reroll of one leaves the dice of the others alone. */
 function seedOf(settings: Settings, step: string): number {
@@ -67,15 +75,7 @@ export function* generate(settings: Settings): Generator<Step, City> {
     const ground = layStreets(settings, plan, seeds, warp, widths);
     yield { type: "ground", ground };
     const coast = coasts[plan.index] as Coast;
-    const built = buildLots(
-      settings,
-      plan,
-      coast,
-      bridges,
-      ground.blocks,
-      buildingSeed,
-      pavement,
-    );
+    const built = buildLots(settings, plan, coast, bridges, ground.blocks, buildingSeed, pavement);
     yield { type: "built", built };
     islands.push({ ...coast, ...ground, ...built });
   }

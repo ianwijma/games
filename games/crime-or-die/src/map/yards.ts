@@ -49,7 +49,8 @@ export class Yard {
   /** Room for something with this radius? */
   free(u: number, v: number, r: number): boolean {
     const w = this.walls;
-    if (w && Math.abs(u - w.u) < w.width / 2 + r && Math.abs(v - w.v) < w.depth / 2 + r) return false;
+    if (w && Math.abs(u - w.u) < w.width / 2 + r && Math.abs(v - w.v) < w.depth / 2 + r)
+      return false;
     for (const t of this.taken) {
       const reach = t.r + r;
       if ((t.u - u) * (t.u - u) + (t.v - v) * (t.v - v) < reach * reach) return false;
@@ -345,7 +346,12 @@ function works(y: Yard) {
 function containers(y: Yard, [u0, u1, v0, v1]: Area) {
   for (let v = v0 + 2; v + 2 < v1; v += (v - v0) % 12 < 3 ? 2.9 : 8) {
     for (let u = u0 + 7; u + 7 < u1; u += 13.2) {
-      if (y.rng.next() < 0.28 || !y.free(u, v, 1.4) || !y.free(u - 5, v, 1.4) || !y.free(u + 5, v, 1.4)) {
+      if (
+        y.rng.next() < 0.28 ||
+        !y.free(u, v, 1.4) ||
+        !y.free(u - 5, v, 1.4) ||
+        !y.free(u + 5, v, 1.4)
+      ) {
         continue;
       }
       y.put("container", u, v);
@@ -392,7 +398,14 @@ type Use = (y: Yard, room: Walls | null) => void;
 const USES: [Use, Partial<Record<(typeof ZONES)[number], number>>][] = [
   [
     carPark,
-    { downtown: 42, waterfront: 30, "rich-side": 10, "poor-side": 32, industry: 14, "leisure-coast": 38 },
+    {
+      downtown: 42,
+      waterfront: 30,
+      "rich-side": 10,
+      "poor-side": 32,
+      industry: 14,
+      "leisure-coast": 38,
+    },
   ],
   [
     buildingSite,
@@ -427,7 +440,11 @@ export function fillLot(y: Yard, zone: number, room: Walls | null) {
 function scrap(y: Yard, zone: number) {
   const neat = [0, 2, 4, 6].includes(zone);
   for (let i = 0; i < 3; i++) {
-    y.drop(neat ? (i === 0 ? "tree" : "planter") : i === 0 ? "pallet" : "trash", neat ? 1.8 : 1.1, y.whole);
+    y.drop(
+      neat ? (i === 0 ? "tree" : "planter") : i === 0 ? "pallet" : "trash",
+      neat ? 1.8 : 1.1,
+      y.whole,
+    );
   }
 }
 

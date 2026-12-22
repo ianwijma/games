@@ -254,10 +254,7 @@ export const DESIGNS: Design[] = [
   {
     name: "house-garage",
     zones: { suburbs: 30, countryside: 10 },
-    parts: [
-      box(0, 0.68, 0, 1, { ridge: 3.6 }),
-      box(0.68, 1, 0.16, 0.78, { cap: 3.2, ridge: 1.6 }),
-    ],
+    parts: [box(0, 0.68, 0, 1, { ridge: 3.6 }), box(0.68, 1, 0.16, 0.78, { cap: 3.2, ridge: 1.6 })],
   },
   {
     name: "corner-house",

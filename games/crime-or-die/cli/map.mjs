@@ -50,11 +50,12 @@ const words = [];
 const args = process.argv.slice(2);
 for (let i = 0; i < args.length; i++) {
   if (!args[i].startsWith("--")) words.push(args[i]);
-  else if (args[i + 1] === undefined || args[i + 1].startsWith("--")) flags[args[i].slice(2)] = true;
+  else if (args[i + 1] === undefined || args[i + 1].startsWith("--"))
+    flags[args[i].slice(2)] = true;
   else flags[args[i].slice(2)] = args[++i];
 }
 const [command = "help", ...rest] = words;
-const OWN ="as height size columns each only out seeds preset preset-file link".split(" ");
+const OWN = "as height size columns each only out seeds preset preset-file link".split(" ");
 
 function fail(why) {
   console.error(why);
@@ -84,7 +85,8 @@ function readSettings() {
   if (flags.preset) {
     const wanted = String(flags.preset).toLowerCase();
     const preset = cod.PRESETS.find((p) => p.name.toLowerCase() === wanted);
-    if (!preset) fail(`No preset "${flags.preset}". There is: ${cod.PRESETS.map((p) => p.name).join(", ")}`);
+    if (!preset)
+      fail(`No preset "${flags.preset}". There is: ${cod.PRESETS.map((p) => p.name).join(", ")}`);
     Object.assign(settings, preset.settings);
   }
   if (flags["preset-file"]) {
@@ -104,7 +106,9 @@ function readSettings() {
 }
 
 const { settings, spot } = readSettings();
-const [width, height] = String(flags.size ?? "640x400").split("x").map(Number);
+const [width, height] = String(flags.size ?? "640x400")
+  .split("x")
+  .map(Number);
 const eyes = Number(flags.height) || HEIGHTS[flags.as ?? "walker"] || fail(`Who is "${flags.as}"?`);
 const outDir = join(homedir(), ".cache", "crime-map");
 
@@ -122,15 +126,25 @@ function write(name, image) {
 }
 const linkTo = (c) =>
   cod.toQuery(
-    { ...settings, "view-x": Math.round(c.x), "view-y": Math.round(c.y), "view-height": Math.round(c.height) },
+    {
+      ...settings,
+      "view-x": Math.round(c.x),
+      "view-y": Math.round(c.y),
+      "view-height": Math.round(c.height),
+    },
     { changedOnly: true },
   );
-const label = (kind, c) => `${kind}   ${Math.round(c.x)}, ${Math.round(c.y)}, ${Math.round(c.height)}`;
+const label = (kind, c) =>
+  `${kind}   ${Math.round(c.x)}, ${Math.round(c.y)}, ${Math.round(c.height)}`;
 
 /** Finds the browsers Playwright downloaded before, also when its own version moved on. */
 function browserPath(name) {
   const home = join(homedir(), ".cache", "ms-playwright");
-  const inside = { chromium: "chrome-linux64/chrome", firefox: "firefox/firefox", webkit: "pw_run.sh" };
+  const inside = {
+    chromium: "chrome-linux64/chrome",
+    firefox: "firefox/firefox",
+    webkit: "pw_run.sh",
+  };
   const dirs = existsSync(home) ? readdirSync(home).filter((d) => d.startsWith(`${name}-`)) : [];
   return dirs
     .sort((a, b) => Number(b.split("-")[1]) - Number(a.split("-")[1]))
@@ -178,7 +192,10 @@ function tourPictures(places) {
     ? [...new Set(places.map((p) => p.kind))].filter((k) => only.some((w) => k.includes(w))).sort()
     : cod.TOUR;
   return kinds.flatMap((kind) =>
-    cod.placesLike(places, kind).slice(0, each).map((_, i) => whereIs(`${kind}#${i + 1}`, places)),
+    cod
+      .placesLike(places, kind)
+      .slice(0, each)
+      .map((_, i) => whereIs(`${kind}#${i + 1}`, places)),
   );
 }
 
@@ -206,7 +223,9 @@ const commands = {
     const sum = (pick) => city.islands.reduce((n, i) => n + pick(i), 0);
     console.log(`code ${city.code}, made in ${ms.toFixed(0)} ms`);
     console.log(`${city.islands.length} islands, ${city.bridges.length} bridges`);
-    console.log(`${sum((i) => i.blocks.kind.length)} blocks, ${sum((i) => i.lots.kind.length)} lots`);
+    console.log(
+      `${sum((i) => i.blocks.kind.length)} blocks, ${sum((i) => i.lots.kind.length)} lots`,
+    );
     cod.ZONES.forEach((zone, z) => {
       const n = sum((i) => i.buildingZone.filter((k) => k === z).length);
       if (n === 0) return;
@@ -234,10 +253,15 @@ const commands = {
       for (const [kind, n] of [...count].sort()) console.log(`${String(n).padStart(6)}  ${kind}`);
       return;
     }
-    cod.placesLike(places, rest[0]).slice(0, Number(flags.each ?? 5)).forEach((p, i) => {
-      const c = { x: p.x, y: p.y, height: p.height ?? eyes };
-      console.log(`${rest[0]}#${i + 1}  ${Math.round(c.x)},${Math.round(c.y)},${Math.round(c.height)}  ${linkTo(c)}`);
-    });
+    cod
+      .placesLike(places, rest[0])
+      .slice(0, Number(flags.each ?? 5))
+      .forEach((p, i) => {
+        const c = { x: p.x, y: p.y, height: p.height ?? eyes };
+        console.log(
+          `${rest[0]}#${i + 1}  ${Math.round(c.x)},${Math.round(c.y)},${Math.round(c.height)}  ${linkTo(c)}`,
+        );
+      });
   },
 
   async shot() {
@@ -265,7 +289,10 @@ const commands = {
     for (let i = 0; i * perSheet < pictures.length; i++) {
       const part = pictures.slice(i * perSheet, (i + 1) * perSheet);
       const title = `Tour of ${code}, ${flags.as ?? "walker"}`;
-      const image = await page.evaluate(([t, p, c]) => window.cod.sheet(t, p, c), [title, part, columns]);
+      const image = await page.evaluate(
+        ([t, p, c]) => window.cod.sheet(t, p, c),
+        [title, part, columns],
+      );
       write(`tour-${flags.as ?? "walker"}-${i + 1}`, image);
     }
     await browser.close();
@@ -303,7 +330,10 @@ const commands = {
     const title = `${name}: ${saved.code} and now ${code}`;
     for (let i = 0; i * perSheet < pairs.length; i++) {
       const part = pairs.slice(i * perSheet, (i + 1) * perSheet);
-      const image = await page.evaluate(([t, p, c]) => window.cod.sheet(t, p, c), [title, part, columns]);
+      const image = await page.evaluate(
+        ([t, p, c]) => window.cod.sheet(t, p, c),
+        [title, part, columns],
+      );
       write(`compare-${name}-${i + 1}`, image);
     }
     await browser.close();
@@ -328,9 +358,13 @@ const commands = {
       }
     }
     for (const [what, t] of [...total].sort((a, b) => b[1].count - a[1].count)) {
-      console.log(`${String(t.count).padStart(6)}  on ${t.maps} maps  ${what}\n          shot ${t.first}`);
+      console.log(
+        `${String(t.count).padStart(6)}  on ${t.maps} maps  ${what}\n          shot ${t.first}`,
+      );
     }
-    console.log(`${count} maps, slowest ${slowest.toFixed(0)} ms${total.size === 0 ? ", nothing wrong" : ""}`);
+    console.log(
+      `${count} maps, slowest ${slowest.toFixed(0)} ms${total.size === 0 ? ", nothing wrong" : ""}`,
+    );
   },
 
   async browsers() {
@@ -340,7 +374,11 @@ const commands = {
       codes[name] = await load(page);
       await browser.close();
     }
-    console.log(Object.entries(codes).map(([n, c]) => `${n} ${c}`).join(", "));
+    console.log(
+      Object.entries(codes)
+        .map(([n, c]) => `${n} ${c}`)
+        .join(", "),
+    );
     if (new Set(Object.values(codes)).size > 1) fail("The maps are different!");
     console.log("The same map everywhere.");
   },

@@ -28,15 +28,7 @@ function disc(pen: Pen, cx: number, cy: number, r: number, colour: string) {
 }
 
 /** A line of small squares, for ropes, leaves and legs. */
-function line(
-  pen: Pen,
-  colour: string,
-  x0: number,
-  y0: number,
-  x1: number,
-  y1: number,
-  thick = 1,
-) {
+function line(pen: Pen, colour: string, x0: number, y0: number, x1: number, y1: number, thick = 1) {
   const steps = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1);
   for (let i = 0; i <= steps; i++) {
     const t = i / steps;
@@ -345,7 +337,13 @@ const PICTURES = {
       pen("#b8b0bd", 0, y, 32, 1);
       for (let k = 0; k < 4; k++) {
         if ((i + k * 2) % 5 === 4) continue;
-        pen(cloth[(i * 5 + k * 2) % cloth.length] as string, 3 + k * 7, y - 1, 5, 4 + ((i + k) % 3));
+        pen(
+          cloth[(i * 5 + k * 2) % cloth.length] as string,
+          3 + k * 7,
+          y - 1,
+          5,
+          4 + ((i + k) % 3),
+        );
       }
     }
   },

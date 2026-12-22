@@ -121,7 +121,8 @@ function check(island: Island, note: (what: string, x: number, y: number) => voi
     const x = island.spots[s * SPOT_STRIDE] as number;
     const y = island.spots[s * SPOT_STRIDE + 1] as number;
     const name = names.find((n) => SPOT[n as keyof typeof SPOT] === island.spotKind[s]);
-    if (buildings.at(x, y).some((b) => within(b, x, y, 0.4))) note(`${name} inside a building`, x, y);
+    if (buildings.at(x, y).some((b) => within(b, x, y, 0.4)))
+      note(`${name} inside a building`, x, y);
     if (water.at(x, y).some((p) => holds(p, x, y))) note(`${name} in a pond or a pool`, x, y);
     if (!blocks.at(x, y).some((p) => holds(p, x, y)) && holds(city, x, y)) {
       note(`${name} on a road`, x, y);

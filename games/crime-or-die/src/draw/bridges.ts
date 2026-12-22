@@ -75,7 +75,10 @@ export function bridgesMesh(
           o.x + o.nx * (o.half + more) * s + shift,
           o.y + o.ny * (o.half + more) * s + shift * 1.2,
         ];
-        quad(decks, [...side(p, 1), ...side(q, 1), ...side(q, -1), ...side(p, -1)], surface, [a, a]);
+        quad(decks, [...side(p, 1), ...side(q, 1), ...side(q, -1), ...side(p, -1)], surface, [
+          a,
+          a,
+        ]);
       }
     };
     const outside = part(points, crossing, total - crossing);
@@ -129,14 +132,7 @@ const BEACON: Colour = [255, 70, 60];
 
 type At = readonly [d: number, side: number, z: number];
 
-function build(
-  s: Solids,
-  b: Bridge,
-  points: LinePoint[],
-  from: number,
-  to: number,
-  index: number,
-) {
+function build(s: Solids, b: Bridge, points: LinePoint[], from: number, to: number, index: number) {
   const span = to - from;
   const paint = PAINT[(index * 2 + BRIDGES.indexOf(b.kind)) % PAINT.length] as Colour;
   /** A bar between two spots: so far along the bridge, so far past its edge, so high. */
@@ -149,7 +145,14 @@ function build(
     s.at(0, 0).beam(world(a), world(c), thick, colour, pattern, high);
   };
   /** A post beside the road, square to the bridge. */
-  const post = (d: number, side: number, [a, w]: [number, number], z: [number, number], c: Colour, pattern = 0) => {
+  const post = (
+    d: number,
+    side: number,
+    [a, w]: [number, number],
+    z: [number, number],
+    c: Colour,
+    pattern = 0,
+  ) => {
     const p = spotAt(points, d);
     const off = Math.sign(side) * (p.half + Math.abs(side));
     s.at(p.x + p.nx * off, p.y + p.ny * off, p.ny, -p.nx);
@@ -184,7 +187,17 @@ function build(
   for (const side of sides) {
     // A causeway has a low wall, the others an open rail.
     const low = b.kind === "causeway";
-    run(from, to, 40, side * 2.2, () => (low ? 0.4 : 1), low ? 0.6 : 0.25, low ? STONE : RAIL, 0, low ? 0.8 : 0.3);
+    run(
+      from,
+      to,
+      40,
+      side * 2.2,
+      () => (low ? 0.4 : 1),
+      low ? 0.6 : 0.25,
+      low ? STONE : RAIL,
+      0,
+      low ? 0.8 : 0.3,
+    );
   }
   if (span < 60) return;
 
@@ -233,7 +246,12 @@ function build(
             for (const way of [-1, 1]) {
               const q = spotAt(points, d + way * far);
               const off = s1 * (q.half + 1.4);
-              s.at(0, 0).beam([p.x, p.y, top], [q.x + q.nx * off, q.y + q.ny * off, 0.6], 0.4, CABLE);
+              s.at(0, 0).beam(
+                [p.x, p.y, top],
+                [q.x + q.nx * off, q.y + q.ny * off, 0.6],
+                0.4,
+                CABLE,
+              );
             }
           }
         }
@@ -290,8 +308,25 @@ function build(
         bar([d, 2.6, 34.6], [d, -2.6, 34.6], 5, paint, PATTERN.plain, 1.4);
       }
       for (const s1 of sides) {
-        bar([middle - gap, s1 * 2.6, 34.4], [middle + gap, s1 * 2.6, 34.4], 1.2, paint, PATTERN.lattice, 2.4);
-        run(middle - gap + 3, middle + gap - 3, 30, s1 * 1.2, () => 2.6, 0.7, paint, PATTERN.lattice, 5);
+        bar(
+          [middle - gap, s1 * 2.6, 34.4],
+          [middle + gap, s1 * 2.6, 34.4],
+          1.2,
+          paint,
+          PATTERN.lattice,
+          2.4,
+        );
+        run(
+          middle - gap + 3,
+          middle + gap - 3,
+          30,
+          s1 * 1.2,
+          () => 2.6,
+          0.7,
+          paint,
+          PATTERN.lattice,
+          5,
+        );
         for (const d of [middle - gap, middle + gap]) {
           post(d, s1 * 2.6, [0.9, 0.9], [35.3, 36.2], BEACON, PATTERN.light);
         }

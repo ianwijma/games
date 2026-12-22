@@ -46,7 +46,11 @@ const cod = {
   single: (camera: Camera): string => cod.photo(camera).toDataURL("image/png"),
 
   /** Pictures with their labels in rows. `rows` of several pictures each, or one long list. */
-  sheet(title: string, pictures: (Picture & { image?: string })[], columns: number): Promise<string> {
+  sheet(
+    title: string,
+    pictures: (Picture & { image?: string })[],
+    columns: number,
+  ): Promise<string> {
     const [w, h] = [canvas.clientWidth, canvas.clientHeight];
     const [gap, bar, top] = [12, 30, 52];
     const rows = Math.ceil(pictures.length / columns);

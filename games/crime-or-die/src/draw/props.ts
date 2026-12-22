@@ -265,7 +265,13 @@ export const SPOT_PROPS: Record<string, Prop> = {
       for (let k = 0; k < levels; k++) {
         const shift = ((dice * 31 * (k + 1)) % 1) * 0.5;
         const c = one(BOXES, dice, k + 1);
-        s.box([-6.1 + shift, 5.9 + shift], [-1.22, 1.22], [k * 2.6, k * 2.6 + 2.55], c, PATTERN.ribs);
+        s.box(
+          [-6.1 + shift, 5.9 + shift],
+          [-1.22, 1.22],
+          [k * 2.6, k * 2.6 + 2.55],
+          c,
+          PATTERN.ribs,
+        );
       }
     },
   },
@@ -325,7 +331,8 @@ export const SPOT_PROPS: Record<string, Prop> = {
   },
   digger: {
     solids: (s) => {
-      for (const b of [-1.2, 1.2]) s.box([-2, 1.9], [b - 0.35, b + 0.35], [0, 0.9], DARK, PATTERN.ribs);
+      for (const b of [-1.2, 1.2])
+        s.box([-2, 1.9], [b - 0.35, b + 0.35], [0, 0.9], DARK, PATTERN.ribs);
       s.box([-2.1, 1.4], [-1.3, 1.3], [0.9, 2.2], YELLOW);
       s.box([-0.2, 1.3], [0.1, 1.25], [2.2, 3.1], GLASS);
       s.beam([1.2, -0.5, 2], [3.4, -0.5, 4], 0.5, YELLOW);
@@ -365,7 +372,15 @@ export const SPOT_PROPS: Record<string, Prop> = {
   ship: {
     big: true,
     solids: (s, dice) => {
-      const hull = one([[126, 48, 46], [40, 58, 92], [44, 44, 54], [54, 92, 84]] as Colour[], dice);
+      const hull = one(
+        [
+          [126, 48, 46],
+          [40, 58, 92],
+          [44, 44, 54],
+          [54, 92, 84],
+        ] as Colour[],
+        dice,
+      );
       const long = dice < 0.62 ? 38 : 22;
       s.box([-50, long], [-9, 9], [0, 6], hull);
       s.box([long, long + 7], [-6.8, 6.8], [0, 6.4], hull);

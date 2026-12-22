@@ -203,14 +203,7 @@ export interface Built {
 export type Island = Coast & Ground & Built;
 
 /** How a bridge is built. The two bridges between the same islands are never the same kind. */
-export const BRIDGES = [
-  "suspension",
-  "cable-stayed",
-  "arch",
-  "truss",
-  "lift",
-  "causeway",
-] as const;
+export const BRIDGES = ["suspension", "cable-stayed", "arch", "truss", "lift", "causeway"] as const;
 export type BridgeKind = (typeof BRIDGES)[number];
 
 export interface Bridge {
