@@ -24,3 +24,7 @@ All rows below are from 2026-12-23.
 | 205 | GAME | Day turns into night as smoothly as possible. Around sunrise and sunset the light turns orange before it slowly gets darker. |
 | 206 | GAME | Weather: rain, snow, and fog in three densities. It has to look right from straight above, so no rain that falls from the top of the screen to the bottom, and it never blocks the view completely. Nothing extreme, such as ash. |
 | 207 | GAME | Weather is only where it makes sense. Not in buildings, and not in the metro. On a tram or a bus you still see the rain and the fog. |
+| 208 | GAME | The order for chunk 3: driving, then vehicles and traffic, then people, then day, night and weather, then shops and neon. |
+| 209 | GAME | Only trams cannot be stolen. Armoured police vans and riot trucks can. Replaces that part of row 59, and settles question 139. |
+| 210 | GAME | No children on the streets. Playgrounds and chalk drawings still show that families live there. |
+| 211 | GAME | You can buy everything in the shops by day too, guns as well. The night shop of rows 25 and 69 stays, but gets less important. |
