@@ -172,6 +172,41 @@ describe("playing", () => {
     expect(blast?.size).toBe(26);
   });
 
+  test("you walk into a shop, pay at the till and walk out again", () => {
+    for (const kind of ["corner", "guns", "coffee", "chicken", "supermarket", "laundry"]) {
+      const { world, run } = start(0, 0);
+      const { hero } = world;
+      expect(world.visit(kind)?.kind.id).toBe(kind);
+      const outside = { x: hero.x, y: hero.y };
+      /** Walks to a spot in the shop, over the free floor. */
+      const go = (to: { a: number; b: number }) => {
+        const shop = world.inside;
+        if (!shop) throw new Error(`not in ${kind}`);
+        for (const p of shop.room.grid.path(shop.toRoom(hero.x, hero.y), to) ?? []) {
+          for (let k = 0; k < 40; k++) {
+            const [x, y] = shop.toMap(p.a, p.b);
+            if (Math.hypot(x - hero.x, y - hero.y) < 0.35) break;
+            run(STEP * 3, { toward: Math.atan2(y - hero.y, x - hero.x), push: 0.6 });
+          }
+        }
+      };
+      run(1.1, { toward: Math.atan2(hero.dy, hero.dx), push: 0.8 });
+      expect(world.inside, kind).not.toBeNull();
+      expect(world.within()).toBeNull();
+      const { room } = world.inside as NonNullable<typeof world.inside>;
+      go(room.tills[0]?.pay as { a: number; b: number });
+      expect(world.offer()?.goods.length, kind).toBeGreaterThan(1);
+      const money = world.score;
+      const cheap = world.offer()?.goods.findIndex((g) => g.price < 100) ?? 0;
+      expect(world.buy(cheap)).toBe(true);
+      expect(world.score).toBeLessThan(money);
+      go({ a: room.door, b: 1 });
+      run(1.2, { toward: Math.atan2(outside.y - hero.y, outside.x - hero.x), push: 0.8 });
+      expect(world.inside, `out of ${kind}`).toBeNull();
+      expect(world.buy(0)).toBe(false);
+    }
+  });
+
   test("water: you swim, a car sinks", () => {
     const { world, run } = start(0, 0);
     const [x, y] = [(hub.shore[0] as number) + 400, hub.shore[1] as number];

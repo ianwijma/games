@@ -607,6 +607,33 @@
 .cod-play meter {
   width: 76px;
 }
+/* What a shop sells, once you stand at the till. */
+.cod-play-goods {
+  position: relative;
+  display: grid;
+  gap: 8px;
+  align-self: start;
+  width: min(270px, calc(100% - 140px));
+  margin: auto 12px 0;
+  padding: 0;
+  list-style: none;
+}
+.cod-designer .cod-play-goods button {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 8px 14px;
+  text-align: left;
+}
+.cod-play-goods b {
+  color: #8fe09a;
+}
+.cod-play select {
+  max-width: 150px;
+  min-height: 48px;
+  pointer-events: auto;
+}
 .cod-designer .cod-play button {
   min-height: 48px;
   pointer-events: auto;

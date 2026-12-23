@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { CityView } from "../draw/index";
 import { speedOf, STEP } from "../drive/car";
+import { type Goods, SHOP_KINDS } from "../shops/kinds";
 import type { Wish } from "../play/world";
 
 const KEYS: Record<string, "up" | "down" | "left" | "right" | "hand" | "run"> = {
@@ -28,6 +29,10 @@ interface Seen {
   damage: number;
   score: number;
   swims: boolean;
+  /** The shop they are in, and what they can buy when they stand at the till. */
+  shop: { name: string; slogan: string } | null;
+  goods: readonly Goods[];
+  bag: number;
 }
 
 export function Play({ view, onStop }: { view: CityView; onStop: () => void }) {
@@ -70,6 +75,9 @@ export function Play({ view, onStop }: { view: CityView; onStop: () => void }) {
         damage: car?.damage ?? 0,
         score: world.score,
         swims,
+        shop: world.inside?.unit.kind ?? null,
+        goods: world.offer()?.goods ?? [],
+        bag: world.bag.length,
       });
     }, 120);
     const down = (e: KeyboardEvent) => {
@@ -148,17 +156,49 @@ export function Play({ view, onStop }: { view: CityView; onStop: () => void }) {
       </div>
       <header>
         <p>
-          <strong>{inCar ? `${seen.speed} km/h` : seen?.swims ? "Swimming" : "On foot"}</strong>
-          <span>{seen?.car ?? "Drag to walk, further to run"}</span>
+          <strong>
+            {inCar
+              ? `${seen.speed} km/h`
+              : (seen?.shop?.name ?? (seen?.swims ? "Swimming" : "On foot"))}
+          </strong>
+          <span>{seen?.car ?? seen?.shop?.slogan ?? "Drag to walk, further to run"}</span>
         </p>
         {inCar && seen.damage > 5 && (
           <meter min={0} max={100} value={100 - seen.damage} aria-label="How whole the car is" />
         )}
         <output>${(seen?.score ?? 0).toLocaleString("en")}</output>
+        {!inCar && (
+          <select
+            aria-label="Go to a shop"
+            value=""
+            onChange={(e) => {
+              world?.visit(e.target.value);
+              e.target.blur();
+            }}
+          >
+            <option value="">Go to a shop</option>
+            {SHOP_KINDS.map((k) => (
+              <option key={k.id} value={k.id}>
+                {k.name}
+              </option>
+            ))}
+          </select>
+        )}
         <button type="button" onClick={onStop}>
           Stop
         </button>
       </header>
+      {seen && seen.goods.length > 0 && (
+        <ul className="cod-play-goods" aria-label="For sale">
+          {seen.goods.map((g, i) => (
+            <li key={g.name}>
+              <button type="button" disabled={g.price > seen.score} onClick={() => world?.buy(i)}>
+                <span>{g.name}</span> <b>${g.price}</b>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
       <footer>
         {seen?.trailer && (
           <button type="button" onClick={() => world?.drop()}>

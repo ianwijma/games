@@ -95,6 +95,9 @@ export class Finder {
   housesIn(x0: number, y0: number, x1: number, y1: number): Set<House> {
     return this.all(this.houses, x0, y0, x1, y1);
   }
+  everyHouse(): Set<House> {
+    return new Set([...this.houses.values()].flat());
+  }
   private all<T>(map: Map<number, T[]>, x0: number, y0: number, x1: number, y1: number): Set<T> {
     const out = new Set<T>();
     for (let i = Math.floor(x0 / CELL); i <= Math.floor(x1 / CELL); i++) {

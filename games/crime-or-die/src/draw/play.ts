@@ -208,13 +208,26 @@ export function drawPlay(life: Life, world: World, clock: number) {
             : "stand";
   const pose = { x: hero.x, y: hero.y, dx: hero.dx, dy: hero.dy, steps: hero.steps, pace: hero.v };
   // In the water only the head and shoulders stick out.
-  drawPerson(s, HERO, { ...pose, z: hero.swims ? -1.05 : hero.z, clock, state });
+  // What they bought shows.
+  const { top, hair } = world.style;
+  const look: Look = { ...HERO, top: top ?? HERO.top, hair: hair ?? HERO.hair };
+  if (hair) look.head = "hair";
+  if (world.inside) {
+    drawPerson(life.inner, look, { ...pose, z: 0.05, clock, state });
+    return;
+  }
+  drawPerson(s, look, { ...pose, z: hero.swims ? -1.05 : hero.z, clock, state });
   life.glow(hero.x, hero.y, 5, [255, 214, 120, 20 + 50 * life.dark]);
 }
 
 /** How many metres belong on the short side of the screen: closer on foot, further when you go fast. */
 export function reachOf(world: World): number {
   const { car } = world.hero;
+  // A small shop would look lost in the middle of the street, so the camera comes a bit closer.
+  if (world.inside) {
+    const { wide, deep } = world.inside.unit;
+    return Math.min(46, Math.max(30, Math.max(wide, deep) * 1.9));
+  }
   if (!car) return 46;
   const big = car.trailer ? 1.3 : car.long > 6.9 ? 1.15 : 1;
   return (58 + Math.min(1, speedOf(car) / 38) * 78) * big;

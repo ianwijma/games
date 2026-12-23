@@ -1,5 +1,5 @@
 /** The sky of one picture: the clock, the light and the weather, and what the shaders have to know of it. */
-import { hash, numberOf, type Settings } from "../map/index";
+import { hash, hashText, numberOf, type Settings } from "../map/index";
 import { type Light, lightAt, type Rgb } from "../sky/day";
 import { flashAt, fogOf, type Weather, weatherAt } from "../sky/weather";
 import type { Mesh, Program } from "./gl";
@@ -67,7 +67,7 @@ export class Sky {
     const day = numberOf(look, "day-length");
     if (day > 0) this.hour = (this.hour + (passed * 24) / (day * 60)) % 24;
 
-    const seed = hash(textNumber(String(look.seed)), 9, 0, 0);
+    const seed = hash(hashText(String(look.seed)), 9, 0, 0);
     this.weather = weatherAt(
       String(look.weather),
       seed,
@@ -78,7 +78,7 @@ export class Sky {
     const w = this.weather;
     this.light = lightAt(this.hour, w.clouds);
     this.dark = Math.max(this.light.lamps, w.rain * 0.4, w.fog * 0.55, w.snow * 0.3);
-    if (look["lightning"] === true) {
+    if (look.lightning === true) {
       const flash = flashAt(w, seed, now);
       if (flash > 0) {
         const up = (c: Rgb): Rgb => [c[0] + flash * 0.5, c[1] + flash * 0.52, c[2] + flash * 0.6];
@@ -183,6 +183,8 @@ export class Sky {
     eye: Eye,
     width: number,
     height: number,
+    /** The shop somebody is in: there it stays dry. */
+    dry: { x: number; y: number; ux: number; uy: number; wide: number; deep: number } | null,
   ): number {
     const count = this.drops(eye);
     if (count < 1) return 0;
@@ -193,6 +195,8 @@ export class Sky {
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     gl.depthMask(false);
     const halfH = eye.height / 2;
+    if (dry) gl.uniform4f(p.at("uRoom"), dry.x, dry.y, dry.ux, dry.uy);
+    gl.uniform2f(p.at("uRoomSize"), dry?.wide ?? 0, dry?.deep ?? 0);
     gl.uniform3f(p.at("uEye"), eye.x, eye.y, eye.up);
     gl.uniform2f(p.at("uZoom"), eye.up / (halfH * eye.wide), eye.up / halfH);
     gl.uniform2f(p.at("uBox"), ...this.box(eye));
@@ -219,11 +223,4 @@ export class Sky {
     gl.depthMask(true);
     return count;
   }
-}
-
-/** A number for a seed that is a word. */
-function textNumber(text: string): number {
-  let n = 7;
-  for (let i = 0; i < text.length; i++) n = Math.imul(n, 31) + text.charCodeAt(i);
-  return n >>> 0;
 }

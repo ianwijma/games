@@ -1,0 +1,188 @@
+/** Who is in a shop: they look at things, queue up, pay and make room for you. No screen. */
+import { Rng } from "../map/index";
+import { FOLK, type Look, lookOf } from "../traffic/folk";
+import { type Point, type Room, type Stand, WALL } from "./layout";
+import { type Unit } from "./units";
+
+export interface Person extends Point {
+  da: number;
+  db: number;
+  /** Metres per second, and metres walked. */
+  v: number;
+  steps: number;
+  look: Look;
+  staff: boolean;
+  /** Where they go now, and how long they still stand still. */
+  path: Point[];
+  goal: Stand;
+  wait: number;
+}
+
+const [PACE, SPACE] = [1.25, 0.72];
+
+export class Inside {
+  readonly people: Person[] = [];
+  private readonly rng: Rng;
+  constructor(
+    readonly unit: Unit,
+    readonly room: Room,
+  ) {
+    this.rng = new Rng(unit.seed, 5);
+    const { kind } = unit;
+    const { rng } = this;
+    const count = ([lo, hi]: readonly [number, number]) => lo + rng.int(hi - lo + 1);
+    const staff = count(kind.staff);
+    for (let k = 0; k < staff; k++) {
+      const till = room.tills[k % room.tills.length];
+      if (!till) break;
+      const goal = k < room.tills.length ? till.serve : this.browse();
+      this.add(goal, true);
+    }
+    for (let k = count(kind.guests); k > 0; k--) this.add(this.browse(), false);
+  }
+
+  private add(goal: Stand, staff: boolean) {
+    const { rng } = this;
+    const plain = FOLK.filter((k) => k.item === "none" && !k.runs && k.group === 1 && !k.rain);
+    const kind = plain[rng.int(plain.length)] as (typeof plain)[number];
+    const look = lookOf(kind, this.unit.seed + this.people.length * 7919);
+    if (staff) {
+      // The colours of the shop, so you see who works there.
+      const [board, letters] = this.unit.kind.colours;
+      look.top = [...(board[0] + board[1] + board[2] < 150 ? letters : board)];
+      look.legs = [52, 50, 66];
+    }
+    const wait = staff ? Number.POSITIVE_INFINITY : 1 + rng.next() * 8;
+    this.people.push({ ...goal, v: 0, steps: 0, look, staff, path: [], goal, wait });
+  }
+
+  private browse(): Stand {
+    const { spots } = this.room;
+    return (
+      spots[this.rng.int(Math.max(1, spots.length))] ?? { a: this.room.door, b: 2, da: 0, db: 1 }
+    );
+  }
+
+  /** One step of so many seconds. The hero is somebody they walk round, if they are here. */
+  step(dt: number, hero: Point | null) {
+    const { rng, room } = this;
+    for (const p of this.people) {
+      if (p.path.length === 0) {
+        p.v = 0;
+        p.wait -= dt;
+        turn(p, p.goal.da, p.goal.db, dt);
+        // Who stands in the way of the hero takes half a step aside.
+        if (p.wait > 0) continue;
+        const till = room.tills[rng.int(room.tills.length)];
+        p.goal = rng.next() < 0.2 && till ? till.pay : this.browse();
+        p.path = room.grid.path(p, p.goal) ?? [];
+        p.wait = 3 + rng.next() * 9;
+        continue;
+      }
+      const next = p.path[0] as Point;
+      const [da, db] = [next.a - p.a, next.b - p.b];
+      const far = Math.hypot(da, db);
+      if (far < 0.12) {
+        p.path.shift();
+        continue;
+      }
+      const ahead = (q: Point) => {
+        const [ea, eb] = [q.a - p.a, q.b - p.b];
+        const near = Math.hypot(ea, eb);
+        return near < SPACE && ea * da + eb * db > 0.4 * near * far;
+      };
+      const blocked = this.people.some((q) => q !== p && ahead(q)) || (hero && ahead(hero));
+      // Nobody waits for ever: after a moment they squeeze past.
+      p.wait = blocked ? p.wait - dt : Math.max(3, p.wait);
+      const goal = blocked && p.wait > 0 ? 0 : PACE;
+      p.v += Math.max(-6 * dt, Math.min(4 * dt, goal - p.v));
+      const move = Math.min(far, p.v * dt);
+      p.a += (da / far) * move;
+      p.b += (db / far) * move;
+      p.steps += move;
+      turn(p, da / far, db / far, dt);
+    }
+  }
+
+  /** The hero, pushed out of the walls, of what stands there and of everybody inside. */
+  push(p: Point, r: number): Point {
+    let { a, b } = p;
+    const { room } = this;
+    for (let k = 0; k < 3; k++) {
+      for (const w of room.walls) [a, b] = outOf(w.a0, w.a1, w.b0, w.b1, a, b, r);
+      for (const w of room.counters) [a, b] = outOf(w.a0, w.a1, w.b0, w.b1, a, b, r);
+      for (const w of room.things) {
+        if (w.a0 > a + 1 || w.a1 < a - 1 || w.b0 > b + 1 || w.b1 < b - 1) continue;
+        [a, b] = outOf(w.a0 + 0.06, w.a1 - 0.06, w.b0 + 0.06, w.b1 - 0.06, a, b, r);
+      }
+    }
+    for (const q of this.people) {
+      const far = Math.hypot(a - q.a, b - q.b);
+      if (far > 0.55 || far === 0) continue;
+      [a, b] = [q.a + ((a - q.a) / far) * 0.55, q.b + ((b - q.b) / far) * 0.55];
+    }
+    return { a, b };
+  }
+
+  /** Whether somebody stands where you can pay. */
+  canPay(p: Point): boolean {
+    return this.room.tills.some((t) => Math.hypot(t.pay.a - p.a, t.pay.b - p.b) < 1.8);
+  }
+
+  /** From the map to the shop, and back. */
+  toRoom(x: number, y: number): Point {
+    const { unit: u } = this;
+    const [dx, dy] = [x - u.x, y - u.y];
+    return { a: dx * u.ux + dy * u.uy, b: dy * u.ux - dx * u.uy };
+  }
+  toMap(a: number, b: number): [number, number] {
+    const { unit: u } = this;
+    return [u.x + a * u.ux - b * u.uy, u.y + a * u.uy + b * u.ux];
+  }
+  /** A direction in the shop, on the map. */
+  wayOnMap(da: number, db: number): [number, number] {
+    const { ux, uy } = this.unit;
+    return [da * ux - db * uy, da * uy + db * ux];
+  }
+
+  /** In the shop, or in its doorway: there the walls of the building do not count. */
+  holds(p: Point): boolean {
+    const { wide, deep, door, half } = this.room;
+    if (p.b > WALL && p.b < deep && p.a > 0 && p.a < wide) return true;
+    return p.b > -1.4 && p.b <= WALL && Math.abs(p.a - door) < half - 0.1;
+  }
+}
+
+function turn(p: Person, da: number, db: number, dt: number) {
+  const k = 1 - Math.exp(-dt * 9);
+  let [a, b] = [p.da + (da - p.da) * k, p.db + (db - p.db) * k];
+  const len = Math.hypot(a, b);
+  // Right about: round one side instead of through the middle.
+  if (len < 0.1) [a, b] = [-p.db, p.da];
+  const l = Math.hypot(a, b) || 1;
+  [p.da, p.db] = [a / l, b / l];
+}
+
+/** A round body out of a rectangle, the shortest way. */
+function outOf(
+  a0: number,
+  a1: number,
+  b0: number,
+  b1: number,
+  a: number,
+  b: number,
+  r: number,
+): [number, number] {
+  const [ca, cb] = [Math.max(a0, Math.min(a1, a)), Math.max(b0, Math.min(b1, b))];
+  const [da, db] = [a - ca, b - cb];
+  const far = Math.hypot(da, db);
+  if (far >= r) return [a, b];
+  if (far > 0) return [ca + (da / far) * r, cb + (db / far) * r];
+  // Its middle is inside: out through the closest side.
+  const sides = [a - a0, a1 - a, b - b0, b1 - b];
+  const least = Math.min(...sides);
+  if (least === sides[0]) return [a0 - r, b];
+  if (least === sides[1]) return [a1 + r, b];
+  if (least === sides[2]) return [a, b0 - r];
+  return [a, b1 + r];
+}

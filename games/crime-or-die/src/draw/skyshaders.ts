@@ -15,6 +15,7 @@ uniform vec4 uFog;      // how much you lose close by and far away, and from how
 uniform vec4 uFogMore;  // how high it reaches, x and y of the clear spot, how far it drifted
 uniform vec3 uFogColour;
 uniform vec4 uBeam;     // headlights in the fog: which way, how far, on or off
+uniform float uDim;     // 1, or less for the street while you are in a shop
 float dice3(ivec2 c, int k) {
   uint h = uint(c.x) * 0x8da6b343u ^ uint(c.y) * 0xd8163841u ^ uint(k) * 0xcb1ab31fu;
   h ^= h >> 13; h *= 0x5bd1e995u; h ^= h >> 15; h *= 0x27d4eb2du; h ^= h >> 14;
@@ -90,7 +91,7 @@ float fogAt() {
 // The last step of every pixel: the strength of the colours, and the fog over it.
 vec3 finish(vec3 c) {
   c = max(mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, uSat), 0.0);
-  return mix(c, uFogColour, fogAt());
+  return mix(c, uFogColour, fogAt()) * uDim;
 }
 `;
 
@@ -107,6 +108,8 @@ uniform vec2 uScroll;  // how far the air moved over the screen, from 0 to 1
 uniform vec2 uSlip;    // metres to the side for every metre down
 uniform vec2 uPixel;   // one pixel of the canvas
 uniform vec4 uFall;    // how often each fell, how long a streak is, how wide in pixels, 1 for snow
+uniform vec4 uRoom;    // the shop you are in: the left end of its front, and the way that runs
+uniform vec2 uRoomSize; // how wide and deep it is. 0 when you are outside
 out float vFade;
 float roll(int a, int b, int k) {
   uint h = uint(a) * 0x8da6b343u ^ uint(b) * 0xd8163841u ^ uint(k) * 0xcb1ab31fu;
@@ -132,6 +135,10 @@ void main() {
   // Nothing right in front of the lens, and little where you look most.
   vFade = (1.0 - smoothstep(0.62, 0.78, h / uEye.z)) * smoothstep(0.02, 0.35, length(a)) ;
   if (uFall.w > 0.5) vFade = 0.35 + 0.65 * vFade;
+  // It never rains inside.
+  vec2 q = uEye.xy + p - uRoom.xy;
+  vec2 inside = vec2(dot(q, uRoom.zw), q.y * uRoom.z - q.x * uRoom.w);
+  if (inside.x > 0.0 && inside.x < uRoomSize.x && inside.y > 0.0 && inside.y < uRoomSize.y) vFade = 0.0;
   float w = uEye.z - h, near = uEye.z * 0.08, far = uEye.z * 1.05 + 700.0;
   gl_Position = vec4(at.x * w, -at.y * w, (far + near) / (far - near) * w - 2.0 * far * near / (far - near), w);
 }`;

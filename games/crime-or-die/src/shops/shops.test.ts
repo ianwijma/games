@@ -1,0 +1,107 @@
+import { describe, expect, it } from "vitest";
+import { defaults, Finder, makeCity } from "../map/index";
+import { SHOP_KINDS, type ShopKind, THING_SIZE } from "./kinds";
+import { layoutOf, passes, type Room } from "./layout";
+import { unitOf } from "./units";
+
+/** Rooms of several sizes for one kind, from the smallest it takes to the biggest. */
+function rooms(kind: ShopKind, seeds: number): Room[] {
+  const out: Room[] = [];
+  for (let k = 0; k < seeds; k++) {
+    const t = seeds > 1 ? k / (seeds - 1) : 0;
+    const wide = kind.wide[0] + (kind.wide[1] - kind.wide[0]) * t;
+    const deep = kind.deep[0] + (kind.deep[1] - kind.deep[0]) * ((k * 7) % seeds) / seeds;
+    out.push(layoutOf(kind, wide, deep, 1000 + k));
+  }
+  return out;
+}
+
+describe("the shops", () => {
+  it("have a name, a sign and prices of their own", () => {
+    expect(new Set(SHOP_KINDS.map((k) => k.id)).size).toBe(32);
+    expect(new Set(SHOP_KINDS.map((k) => k.name)).size).toBe(32);
+    for (const k of SHOP_KINDS) {
+      expect(k.sign.length, k.name).toBeLessThanOrEqual(8);
+      expect(k.goods.length, k.name).toBeGreaterThan(1);
+      for (const g of k.goods) expect(g.price, g.name).toBeGreaterThan(0);
+    }
+  });
+
+  it("can always be walked through, from the door to the till and the back", () => {
+    for (const kind of SHOP_KINDS) {
+      for (const room of rooms(kind, 24)) {
+        expect(passes(room), `${kind.name} of ${room.wide} by ${room.deep}`).toBe(true);
+        expect(room.tills.length).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it("have nothing that stands in something else or in a wall", () => {
+    for (const kind of SHOP_KINDS) {
+      for (const room of rooms(kind, 8)) {
+        const all = [...room.things, ...room.counters];
+        all.forEach((a, i) => {
+          expect(a.a0, kind.name).toBeGreaterThan(0.29);
+          expect(a.a1, kind.name).toBeLessThan(room.wide - 0.29);
+          expect(a.b1, kind.name).toBeLessThan(room.deep - 0.29);
+          for (const b of all.slice(i + 1)) {
+            const over =
+              Math.min(a.a1, b.a1) - Math.max(a.a0, b.a0) > 0.3 &&
+              Math.min(a.b1, b.b1) - Math.max(a.b0, b.b0) > 0.3;
+            const what = "thing" in a ? a.thing : "counter";
+            expect(over, `${kind.name}: ${what} on ${"thing" in b ? b.thing : "counter"}`).toBe(
+              false,
+            );
+          }
+        });
+      }
+    }
+  });
+
+  it("are full enough to look like a shop, and differ from each other", () => {
+    for (const kind of SHOP_KINDS) {
+      const seen = new Set<string>();
+      for (const room of rooms(kind, 8)) {
+        const floor = room.wide * Math.min(room.split, room.deep);
+        const taken = room.things
+          .filter((t) => !t.behind)
+          .reduce((sum, t) => sum + (t.a1 - t.a0) * (t.b1 - t.b0), 0);
+        const part = taken / floor;
+        expect(part, `${kind.name}, ${room.wide} by ${room.deep}`).toBeGreaterThan(0.035);
+        expect(part, kind.name).toBeLessThan(0.6);
+        expect(room.spots.length, kind.name).toBeGreaterThan(0);
+        const one = layoutOf(kind, kind.wide[1], kind.deep[1], seen.size + 5);
+        seen.add(JSON.stringify(one.things.map((t) => [t.thing, t.a0, t.b0])));
+      }
+      expect(seen.size, kind.name).toBe(8);
+      const again = () => JSON.stringify(layoutOf(kind, kind.wide[0], kind.deep[1], 77).things);
+      expect(again()).toBe(again());
+    }
+  });
+
+  it("know the size of everything they use", () => {
+    for (const [name, [long, deep]] of Object.entries(THING_SIZE)) {
+      expect((long * 2) % 1, name).toBe(0);
+      expect((deep * 2) % 1, name).toBe(0);
+    }
+  });
+
+  it("open in a good part of the buildings of a city, inside the walls of that building", () => {
+    const city = makeCity(defaults());
+    const finder = new Finder(city);
+    const kinds = new Map<string, number>();
+    let open = 0;
+    for (const house of finder.housesIn(-9000, -9000, 9000, 9000)) {
+      const unit = unitOf(city, house);
+      if (!unit) continue;
+      open++;
+      kinds.set(unit.kind.id, (kinds.get(unit.kind.id) ?? 0) + 1);
+      expect(unit.wide).toBeLessThanOrEqual(house.width + 0.01);
+      expect(unit.deep).toBeLessThanOrEqual(house.depth + 0.01);
+      expect(unit.wide).toBeGreaterThanOrEqual(unit.kind.wide[0] - 0.01);
+      expect(unitOf(city, house)).toEqual(unit);
+    }
+    expect(open).toBeGreaterThan(400);
+    console.log(open, "open shops:", [...kinds].sort((a, b) => b[1] - a[1]).join(" "));
+  });
+});

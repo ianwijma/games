@@ -80,12 +80,17 @@ import {
   ROAD_VERTEX,
   SHADOW_FRAGMENT,
   SHADOW_VERTEX,
+  SIGNS_FRAGMENT,
+  SIGNS_VERTEX,
   SOLID_FRAGMENT,
   SOLID_SHADOW_VERTEX,
   SOLID_VERTEX,
   SPRITE_FRAGMENT,
   SPRITE_VERTEX,
 } from "./shaders";
+import type { Inside } from "../shops/inside";
+import { drawInside, roomSolids } from "./room";
+import { signSheet } from "./signs";
 import { FALL_FRAGMENT, FALL_VERTEX } from "./skyshaders";
 import { SOLID_BYTES } from "./solids";
 import { drawSprites } from "./sprites";
@@ -155,6 +160,13 @@ const GLOW_FIELDS: Field[] = [
   { place: 3, size: 4, bytes: true },
 ];
 
+const SIGN_FIELDS: Field[] = [
+  { place: 1, size: 4 },
+  { place: 2, size: 4 },
+  { place: 3, size: 4 },
+  { place: 4, size: 4, bytes: true },
+];
+
 interface Layer {
   mesh: Mesh;
   bounds: Bounds;
@@ -171,6 +183,7 @@ interface Things {
   shades: Mesh;
   upTo: { size: number; count: number }[];
   glows: Mesh;
+  signs: Mesh;
   solids: Mesh;
   used: number;
   born: number;
@@ -223,6 +236,7 @@ export class CityView {
     | "solidShadow"
     | "sprite"
     | "glow"
+    | "sign"
     | "fall",
     Program
   >;
@@ -278,6 +292,14 @@ export class CityView {
   private alive: LifeSolids | null = null;
   private readonly living: Mesh;
   private readonly beams: Mesh;
+  /** Words on awnings and roofs. */
+  private readonly signs: WebGLTexture;
+  /** The shops close to who plays, and who and what moves in the one they are in. */
+  private readonly rooms = new Map<string, Mesh>();
+  private readonly inner: Mesh;
+  /** The shop they are in or just left, and how far its building is gone, from 0 to 1. */
+  private shop: Inside | null = null;
+  private gone = 0;
   /** Cranes, ships and towers, per island. */
   private bigs: Layer[] = [];
   private buildings: Patch[] = [];
@@ -312,6 +334,7 @@ export class CityView {
       solidShadow: makeProgram(gl, SOLID_SHADOW_VERTEX, SHADOW_FRAGMENT),
       sprite: makeProgram(gl, SPRITE_VERTEX, SPRITE_FRAGMENT),
       glow: makeProgram(gl, GLOW_VERTEX, GLOW_FRAGMENT),
+      sign: makeProgram(gl, SIGNS_VERTEX, SIGNS_FRAGMENT),
       fall: makeProgram(gl, FALL_VERTEX, FALL_FRAGMENT),
     };
     this.box = makeShape(gl, boxShape(), BOX_FIELDS);
@@ -325,6 +348,11 @@ export class CityView {
     this.sheet = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, this.sheet);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, drawSprites());
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    this.signs = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, this.signs);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, signSheet());
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
     this.looks = gl.createTexture();
@@ -341,6 +369,7 @@ export class CityView {
     this.riding = makeMesh(gl, new Uint8Array(0), SOLID_FIELDS, this.box);
     this.living = makeMesh(gl, new Uint8Array(0), SOLID_FIELDS, this.box);
     this.beams = makeMesh(gl, new Uint8Array(0), GLOW_FIELDS, this.square);
+    this.inner = makeMesh(gl, new Uint8Array(0), SOLID_FIELDS, this.box);
   }
 
   /** Gives a mesh that changes every frame what it has to draw now. */
@@ -389,14 +418,14 @@ export class CityView {
     this.dug = 0;
     this.rides.clear();
     this.rides.live = null;
-    this.play = null;
+    this.stopPlay();
     this.flow = null;
     this.alive = null;
     this.follow = null;
   }
 
   private dropPatch(t: Things) {
-    for (const mesh of [t.sprites, t.shades, t.glows, t.solids]) dropMesh(this.gl, mesh);
+    for (const mesh of [t.sprites, t.shades, t.glows, t.solids, t.signs]) dropMesh(this.gl, mesh);
   }
 
   private dropThings() {
@@ -684,6 +713,7 @@ export class CityView {
     const bright =
       share("brightness") * (camera.height > 2500 ? 1.3 : 1 + (camera.height / 2500) * 0.3);
     const zones = on("show-zones") ? 0.7 : 0;
+    const dim = 1 - 0.55 * this.gone;
 
     const begin = (p: Program): Program => {
       // biome-ignore lint/correctness/useHookAtTopLevel: a WebGL call, not a React hook
@@ -699,6 +729,14 @@ export class CityView {
       gl.uniform1f(p.at("uMpp"), mpp);
       gl.uniform1f(p.at("uZones"), zones);
       sky.tell(gl, p, this.width, this.height);
+      // The street gets darker while you are in a shop, and the building over your head is gone.
+      gl.uniform1f(p.at("uDim"), dim);
+      const { shop, gone } = this;
+      if (shop) {
+        const { house: h } = shop.unit;
+        gl.uniform4f(p.at("uHole"), h.x, h.y, h.ux, h.uy);
+        gl.uniform3f(p.at("uHoleSize"), h.width / 2, h.depth / 2, gone);
+      } else gl.uniform3f(p.at("uHoleSize"), 0, 0, 0);
       return p;
     };
     const near = (b: Bounds) =>
@@ -858,7 +896,16 @@ export class CityView {
         if (moves) gl.uniform1f(p.at("uCover"), 1);
       }
     }
-    const glow = share("lamp-glow");
+    if (things.length > 0) {
+      const p = begin(this.programs.sign);
+      gl.activeTexture(gl.TEXTURE3);
+      gl.bindTexture(gl.TEXTURE_2D, this.signs);
+      gl.uniform1i(p.at("uSigns"), 3);
+      gl.uniform1f(p.at("uClock"), this.moment % 3600);
+      for (const t of things) copies(t.signs, this.square.count);
+    }
+    const { shop } = this;
+    const glow = share("lamp-glow") * dim;
     if (glow > 0.01 && floor >= 0 && (things.length > 0 || lively)) {
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.ONE, gl.ONE);
@@ -880,7 +927,28 @@ export class CityView {
       }
       gl.depthMask(true);
     }
-    const drops = sky.fall(gl, this.programs.fall, this.drop, above, this.width, this.height);
+    const room = shop && this.gone > 0 ? this.rooms.get(shop.unit.key) : undefined;
+    if (shop && room) {
+      gl.disable(gl.BLEND);
+      // Only their own building could stand over the shop, and that is gone. So the shop wins from all.
+      if (this.gone >= 1) gl.clear(gl.DEPTH_BUFFER_BIT);
+      // It has light of its own, and no weather.
+      const p = begin(this.programs.solid);
+      const { light } = shop.unit.kind;
+      gl.uniform3f(p.at("uTint"), light[0], light[1], light[2]);
+      gl.uniform1f(p.at("uDark"), 0.7);
+      gl.uniform1f(p.at("uSat"), 1);
+      gl.uniform1f(p.at("uDim"), 1);
+      gl.uniform1f(p.at("uCover"), 0);
+      gl.uniform2f(p.at("uWall"), -0.22, -0.14);
+      gl.uniform4f(p.at("uWet"), 0, 0, 0, 0);
+      gl.uniform4f(p.at("uFog"), 0, 0, 1, 2);
+      gl.uniform3f(p.at("uHoleSize"), 0, 0, 0);
+      copies(room, this.box.count);
+      copies(this.inner, this.box.count);
+    }
+    const dry = shop && this.gone > 0 ? shop.unit : null;
+    const drops = sky.fall(gl, this.programs.fall, this.drop, above, this.width, this.height, dry);
     if (drops > 0) {
       this.stats.calls++;
       this.stats.triangles += drops * 2;
@@ -932,6 +1000,10 @@ export class CityView {
   }
   stopPlay() {
     this.play = null;
+    this.shop = null;
+    this.gone = 0;
+    for (const mesh of this.rooms.values()) dropMesh(this.gl, mesh);
+    this.rooms.clear();
     if (this.flow) this.flow.others = [];
     this.dropThings();
   }
@@ -959,6 +1031,7 @@ export class CityView {
       this.played += STEP;
       play.step(this.wish());
     }
+    this.enter(play, passed);
     const { hero } = play;
     const [vx, vy] = hero.car ? [hero.car.vx, hero.car.vy] : [hero.dx * hero.v, hero.dy * hero.v];
     const short = reachOf(play);
@@ -968,10 +1041,40 @@ export class CityView {
     const zoom = 1 - Math.exp(-passed / (goal > camera.height ? 0.5 : 1.2));
     camera.height += (goal - camera.height) * zoom;
     const speed = Math.hypot(vx, vy);
-    const look = Math.min(short * 0.3, speed * 0.6) / Math.max(0.1, speed);
+    // In a shop the camera hangs right above you, so no wall leans over the floor.
+    const look = play.inside ? 0 : Math.min(short * 0.3, speed * 0.6) / Math.max(0.1, speed);
     const pull = 1 - Math.exp(-passed * 6);
     camera.x += (hero.x + vx * look - camera.x) * pull;
     camera.y += (hero.y + vy * look - camera.y) * pull;
+  }
+
+  /** How high the floor of a shop lies: that of its door. */
+  private levelOf({ unit: u, room }: Inside): number {
+    return heightAt(this.terrain, u.x + room.door * u.ux, u.y + room.door * u.uy);
+  }
+
+  /** Takes the building over their head away, and has the shops close by ready before they walk in. */
+  private enter(play: World, passed: number) {
+    if (play.inside && this.shop !== play.inside) {
+      this.shop = play.inside;
+      this.gone = 0;
+    }
+    this.gone = Math.min(1, Math.max(0, this.gone + (play.inside ? passed : -passed) / 0.25));
+    if (this.gone === 0 && !play.inside) this.shop = null;
+    for (const [key, mesh] of this.rooms) {
+      if (play.shops.has(key)) continue;
+      dropMesh(this.gl, mesh);
+      this.rooms.delete(key);
+    }
+    for (const [key, shop] of play.shops) {
+      // One in every picture, but the one they stand in right away.
+      if (this.rooms.has(key)) continue;
+      const { house } = shop.unit;
+      const design = this.city?.islands[house.island]?.buildingKind[house.index] ?? 0;
+      const data = roomSolids(shop, design, this.levelOf(shop)).out.done();
+      this.rooms.set(key, makeMesh(this.gl, data, SOLID_FIELDS, this.box));
+      break;
+    }
   }
 
   /** Lets the streets live up to this moment, and hands them to the graphics card. */
@@ -991,7 +1094,15 @@ export class CityView {
     alive.dark = this.sky.dark;
     flow.advance(this.moment, view);
     alive.fill(flow, this.moment, view, camera.height, people);
-    if (this.play) drawPlay(alive, this.play, this.moment);
+    if (this.play) {
+      const { shop } = this;
+      if (shop) {
+        alive.level = this.levelOf(shop);
+        if (this.gone > 0) drawInside(alive.inner, shop, this.moment);
+      }
+      drawPlay(alive, this.play, this.moment);
+      this.refill(this.inner, alive.inner.out.done(), SOLID_BYTES);
+    }
     this.refill(this.living, alive.solids.out.done(), SOLID_BYTES);
     this.refill(this.beams, alive.glows.done(), GLOW_BYTES);
     this.stats.alive = flow.bodies.length + flow.people.walkers.length;
@@ -1081,6 +1192,7 @@ export class CityView {
           shades: makeMesh(this.gl, p.shades, SPRITE_FIELDS, this.square),
           glows: makeMesh(this.gl, p.glows, GLOW_FIELDS, this.square),
           solids: makeMesh(this.gl, p.solids, SOLID_FIELDS, this.box),
+          signs: makeMesh(this.gl, p.signs, SIGN_FIELDS, this.square),
           used: 0,
           born: again.has(key) ? Number.NEGATIVE_INFINITY : now,
         };

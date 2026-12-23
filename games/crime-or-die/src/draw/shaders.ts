@@ -6,6 +6,7 @@ import { RAIL_GAP, STACK } from "../map/index";
 import { SURFACE, SURFACE_COLOURS, ZONE_COLOURS } from "./art";
 import { ROW_WAYS } from "./ground";
 import { BOXES } from "./palette";
+import { SIGN_FRAGMENT, SIGN_VERTEX } from "./signs";
 import { SKY } from "./skyshaders";
 import { PATTERN } from "./solids";
 
@@ -40,6 +41,16 @@ vec4 lift(vec2 p, float z) {
   float n = uEye.z * 0.08, f = uEye.z * 1.05 + 700.0;
   return vec4(r.x * uZoom.x, -r.y * uZoom.y, (f + n) / (f - n) * w - 2.0 * f * n / (f - n), w);
 }
+uniform vec4 uHole;     // the building you are in: its middle, and the way its front runs
+uniform vec3 uHoleSize; // half its width and depth, and how far it is gone, from 0 to 1
+bool inHole(vec2 p) {
+  if (uHoleSize.z <= 0.0) return false;
+  vec2 q = p - uHole.xy;
+  // A bit more at the front, for what hangs over the pavement.
+  return abs(dot(q, uHole.zw)) < uHoleSize.x + 0.5 && abs(q.y * uHole.z - q.x * uHole.w) < uHoleSize.y + 3.0;
+}
+// What stands on that building, or hangs on it.
+bool hidden(vec2 p, float foot) { return uHoleSize.z > 0.4 && foot > 2.5 && inHole(p); }
 // A point z metres above the ground right there.
 vec4 place(vec2 p, float z) { return lift(p, land(p).x - uGround + z); }
 `;
@@ -517,7 +528,7 @@ layout(location=1) in vec3 aFace;    // which way it looks (x, y); 0 wall, 1 roo
 const BUILDING_INPUT = `${BOX_INPUT}
 layout(location=2) in vec4 iPos;     // x, y, direction of the front
 layout(location=3) in vec4 iSize;    // width, depth, from height, to height
-layout(location=4) in vec4 iMore;    // ridge, dice, design + 64 * skin, shop + 8 if turned + 16 * zone
+layout(location=4) in vec4 iMore;    // ridge, dice, design + 256 * skin, shop + 8 if turned + 16 * zone
 uniform float uGrow;
 float heightOf() {
   float z = aCorner.z < 0.5 ? iSize.z : iSize.w + (aCorner.z > 1.5 ? iMore.x : 0.0);
@@ -534,7 +545,9 @@ out vec3 vAt;        // walls: metres along, metres up. Roofs: metres from the m
 flat out vec3 vFace;
 flat out vec4 vSize; // width of this side, depth, height, how dark this side is
 flat out vec4 vMore;
+flat out float vGone;
 void main() {
+  vGone = inHole(iPos.xy) ? uHoleSize.z : 0.0;
   vec2 l = aCorner.xy * iSize.xy;
   float z = heightOf();
   bool side = abs(aFace.x) > 0.5;
@@ -558,11 +571,19 @@ in vec3 vAt;
 flat in vec3 vFace;
 flat in vec4 vSize;
 flat in vec4 vMore;
+flat in float vGone;
 out vec4 colour;
 void main() {
+  if (vGone > 0.0) {
+    // It goes pixel by pixel, in a pattern of four by four.
+    ivec2 q = ivec2(gl_FragCoord.xy) & 3;
+    int m = q.x ^ q.y;
+    int order = ((m & 1) << 3) | ((q.y & 1) << 2) | (m & 2) | ((q.y & 2) >> 1);
+    if (vGone * 16.5 > float(order) + 0.5) discard;
+  }
   int code = int(vMore.z + 0.5);
-  int look = code & 63;
-  int skin = code >> 6;
+  int look = code & 255;
+  int skin = code >> 8;
   int more = int(vMore.w + 0.5);
   bool front = (more & 8) == 8 ? vFace.x < -0.5 : vFace.y < -0.5;
   vec4 WALL = texelFetch(uLooks, ivec2(0, look), 0);
@@ -692,6 +713,7 @@ export const SHADOW_VERTEX = `${COMMON}${BUILDING_INPUT}
 uniform vec2 uSun;
 uniform float uCap;  // no shadow gets longer than this
 void main() {
+  if (iSize.z > 2.5 && inHole(iPos.xy)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   float z = heightOf();
   z = uCap * z / (uCap + z);
   gl_Position = lift(spot() + uSun * z, land(iPos.xy).x - uGround + 0.02);
@@ -740,6 +762,7 @@ void main() {
   vec2 look = vec2(aFace.x * d.x - aFace.y * d.y, aFace.x * d.y + aFace.y * d.x);
   vLight = vec2(top ? 1.12 : 0.80 + dot(look, uWall), top ? 1.0 : 0.0);
   vLook = vec4(iLook.rgb / 255.0, iLook.a);
+  if (hidden((iEnds.xy + iEnds.zw) * 0.5, iHigh.x)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   gl_Position = lift(p.xy, iBase - uGround + p.z);
 }`;
 
@@ -834,6 +857,7 @@ void main() {
   vUv = (vec2(cell % 8, cell / 8) + aCorner * 0.998 + 0.5) / 8.0;
   vTint = iLook.yzw / 255.0;
   vFlag = code >> 6;
+  if (hidden(iPos.xy, iSize.w)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   gl_Position = lift(p, land(iPos.xy).x - uGround + iSize.z + iSize.w * uTall);
 }`;
 
@@ -876,8 +900,12 @@ void main() {
   vLook = iLook / 255.0;
   float on = 0.35 + 0.28 * fract(iPos.x * 0.137 + iPos.y * 0.291);
   vLook.a *= smoothstep(on, on + 0.03, uLamps);
+  if (hidden(iPos.xy, iSize.z)) vLook.a = 0.0;
   gl_Position = place(iPos.xy + vec2(l.x * iPos.z - l.y * iPos.w, l.x * iPos.w + l.y * iPos.z), 0.3 + iSize.z * uTall);
 }`;
+
+export const SIGNS_VERTEX = SIGN_VERTEX(COMMON);
+export const SIGNS_FRAGMENT = SIGN_FRAGMENT(LIGHT);
 
 export const GLOW_FRAGMENT = `
 uniform float uGlow;

@@ -18,10 +18,14 @@ import {
   thingsOnLot,
 } from "../map/index";
 import { keyOf } from "../play/world";
+import { doorOf } from "../shops/layout";
+import { type Unit, unitOf } from "../shops/units";
 import { Packer, type Tile, tilesOf } from "./gl";
 import type { Prop, SpriteLook } from "./palette";
 import { SPOT_PROPS, thingProp } from "./props";
-import { Solids } from "./solids";
+import { buildingSigns } from "./roofsigns";
+import { putSign } from "./signs";
+import { type Colour, PATTERN, Solids } from "./solids";
 import { cellOf } from "./sprites";
 
 /** Side of a square patch of small things, in metres. Patches off the screen are not drawn. */
@@ -71,11 +75,11 @@ function building(out: Packer, b: Built, i: number) {
     if (part.turned) out.f(-uy, ux, d, w);
     else out.f(ux, uy, w, d);
     out.f(
-      part.z0 * height,
+      part.low ?? part.z0 * height,
       top,
       part.ridge ?? 0,
       at(BUILDING.dice),
-      kind + 64 * (part.skin ?? 0),
+      kind + 256 * (part.skin ?? 0),
       (part.shop ? 1 + at(BUILDING.corner) : 0) + (part.turned ? 8 : 0) + 16 * zone,
     );
   }
@@ -87,7 +91,7 @@ function building(out: Packer, b: Built, i: number) {
     const to = (part.x1 - 0.5) * width;
     const u = (from + to) / 2;
     out.f(x + u * ux - v * uy, y + u * uy + v * ux, ux, uy, to - from - 1, AWNING);
-    out.f(3.2, 3.6, 0, at(BUILDING.dice), kind + 64 * CLOTH, 16 * zone);
+    out.f(3.2, 3.6, 0, at(BUILDING.dice), kind + 256 * CLOTH, 16 * zone);
   }
 }
 
@@ -217,7 +221,7 @@ export function indexPatches(city: City): PatchIndex {
       }
     }
     for (let b = 0; b < island.buildingKind.length; b++) {
-      if (!DESIGNS[island.buildingKind[b] as number]?.parts[0]?.shop) continue;
+      if (!DESIGNS[island.buildingKind[b] as number]?.parts.some((p) => p.shop)) continue;
       const at = b * BUILDING_STRIDE;
       const [x, y] = [island.buildings[at] as number, island.buildings[at + 1] as number];
       const { patch, part } = entry(x, y);
@@ -257,6 +261,7 @@ export interface ThingPatch {
   shades: Uint8Array<ArrayBuffer>;
   glows: Uint8Array<ArrayBuffer>;
   solids: Uint8Array<ArrayBuffer>;
+  signs: Uint8Array<ArrayBuffer>;
 }
 
 export const SPRITE_BYTES = 36;
@@ -279,6 +284,7 @@ export function thingPatch(
   const perKind = THINGS.map(() => new Packer());
   const shades = new Packer();
   const glows = new Packer();
+  const signs = new Packer();
   const solids = new Solids((x, y) => heightAt(city.terrain, x, y));
   const picture = (
     look: SpriteLook,
@@ -367,6 +373,20 @@ export function thingPatch(
       );
       if (pink) glows.b(255, 90, 170, 110);
       else glows.b(255, 170, 70, 130);
+      const house = {
+        island: e.island,
+        index: s,
+        x: at(BUILDING.x),
+        y: at(BUILDING.y),
+        ux: at(BUILDING.ux),
+        uy: at(BUILDING.uy),
+        width,
+        depth: at(BUILDING.depth),
+        height: at(BUILDING.height),
+      };
+      const unit = unitOf(city, house);
+      if (unit) shopFront(unit, solids, glows, signs);
+      buildingSigns(house, island.buildingKind[s] as number, at(BUILDING.dice), solids, glows, signs);
     }
   }
   const sprites = new Uint8Array(perKind.reduce((n, p) => n + p.size, 0));
@@ -383,5 +403,30 @@ export function thingPatch(
     shades: shades.done(),
     glows: glows.done(),
     solids: solids.out.done(),
+    signs: signs.done(),
   };
+}
+
+/** What you see of an open shop from the street: its name on the awning, and light at the door. */
+function shopFront(u: Unit, solids: Solids, glows: Packer, signs: Packer) {
+  const { door, half } = doorOf(u.kind, u.wide, u.seed);
+  const [board, letters] = u.kind.colours as [Colour, Colour];
+  const o = solids.at(u.x, u.y, u.ux, u.uy);
+  const at = (a: number, b: number): [number, number] => [
+    u.x + a * u.ux - b * u.uy,
+    u.y + a * u.uy + b * u.ux,
+  ];
+  // A mat in a lit frame: here you can go in.
+  o.box([door - half, door + half], [-1.3, 0], [0.03, 0.06], letters, PATTERN.light);
+  o.box([door - half + 0.18, door + half - 0.18], [-1.15, 0], [0.06, 0.08], [58, 52, 64]);
+  glows.f(...at(door, -2), u.ux, u.uy, half * 4, 5, 0);
+  glows.b(255, 226, 170, 150);
+  // The board covers the awning, as wide as the word.
+  const wide = Math.min(u.wide - 0.6, 10.5);
+  const [x, y] = at(u.wide / 2, -1.05);
+  o.box([(u.wide - wide) / 2, (u.wide + wide) / 2], [-2.15, 0.05], [3.55, 3.75], board);
+  const mood = (u.seed % 97) / 97;
+  putSign(signs, u.kind.sign, x, y, [u.ux, u.uy], 3.8, 0.31, [wide - 0.3, 2.1], letters, mood);
+  glows.f(...at(u.wide / 2, -1.6), u.ux, u.uy, wide + 4, 8, 3.8);
+  glows.b(...letters, 70);
 }

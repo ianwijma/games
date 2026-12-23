@@ -21,6 +21,9 @@ const [PLAIN_CARS, PLAIN_FOLK, NO_FOLK] = [420, 150, 520];
 export class Life {
   readonly solids: Solids;
   readonly glows = new Packer();
+  /** Whoever is in a shop. That has light and a floor of its own, `level` metres high. */
+  readonly inner = new Solids(() => this.level);
+  level = 0;
   /** How much light the lamps give, from 0 at noon to 1 at night. */
   dark = 1;
   constructor(terrain: Terrain) {
@@ -30,6 +33,7 @@ export class Life {
   /** Works out one picture. `now` in seconds, `height` is how many metres fit on the screen. */
   fill(flow: Flow, now: number, view: Bounds, height: number, people: boolean) {
     this.solids.out.clear();
+    this.inner.out.clear();
     this.glows.clear();
     const part = flow.part(now);
     const on = (x: number, y: number, more: number) =>

@@ -41,6 +41,10 @@ import {
   ZONES,
   type ZoneName,
 } from "../map/index";
+import { Inside } from "../shops/inside";
+import type { Goods } from "../shops/kinds";
+import { doorOf, layoutOf, WALL } from "../shops/layout";
+import { type Unit, unitOf } from "../shops/units";
 import { Body, type Flow } from "../traffic/flow";
 
 /** Which car stands on a parking place: the drawer knows, because it painted it there. */
@@ -124,6 +128,12 @@ const BREAKS = new Set([
   "trash-bags",
 ]);
 const TOW = vehicleOf("goliard");
+/** From how far a shop is furnished, and how many stay so. */
+const [NEAR_DOOR, MOST_SHOPS] = [28, 12];
+/** What you have in your pocket when you begin. */
+const POCKET = 250;
+/** Seconds a coffee works. */
+const AWAKE = 60;
 
 export class World {
   readonly hero: Hero;
@@ -138,7 +148,16 @@ export class World {
   /** How much grip the weather leaves: 1 when it is dry. */
   grip = 1;
   now = 0;
-  score = 0;
+  score = POCKET;
+  /** The shop they are in, and those close by that are ready. */
+  inside: Inside | null = null;
+  readonly shops = new Map<string, Inside>();
+  /** What they bought. Some of it can be seen or felt at once, the rest is carried along. */
+  readonly bag: string[] = [];
+  readonly style = { top: null as Rgb | null, hair: null as Rgb | null, shoes: 1, awake: 0 };
+  private last: Loose | null = null;
+  private readonly units = new Map<House, Unit | null>();
+  private doors: Unit[] = [];
   shake = 0;
   private readonly city: City;
   private readonly totals: Totals;
@@ -261,7 +280,7 @@ export class World {
     const parts = DESIGNS[buildingKind[h.index] as number]?.parts ?? [];
     const dir = Math.atan2(h.uy, h.ux);
     const made = parts.flatMap((p): Box[] => {
-      if (p.z0 > 0.01 || (p.from && h.height < p.from)) return [];
+      if (p.z0 > 0.01 || p.low || (p.from && h.height < p.from)) return [];
       const u = ((p.x0 + p.x1) / 2 - 0.5) * h.width;
       const v = ((p.y0 + p.y1) / 2 - 0.5) * h.depth;
       const [x, y] = [h.x + u * h.ux - v * h.uy, h.y + u * h.uy + v * h.ux];
@@ -303,10 +322,101 @@ export class World {
   private lookRound(x: number, y: number) {
     if (Math.hypot(x - this.near.x, y - this.near.y) < 9) return;
     const walls: Box[] = [];
+    this.doors = [];
     for (const h of this.flow.finder.housesIn(x - CLOSE, y - CLOSE, x + CLOSE, y + CLOSE)) {
       walls.push(...this.wallsOf(h));
+      let unit = this.units.get(h);
+      if (unit === undefined) {
+        unit = unitOf(this.city, h);
+        this.units.set(h, unit);
+      }
+      if (unit) this.doors.push(unit);
     }
     this.near = { x, y, walls, kerbs: this.kerbsNear(x, y) };
+  }
+
+  // --- Shops ---
+
+  /** Furnishes the closest shop that is not ready yet. One at a time, so no picture waits for it. */
+  private openShops() {
+    const { x, y } = this.hero;
+    let [best, least] = [null as Unit | null, NEAR_DOOR];
+    for (const u of this.doors) {
+      if (this.shops.has(u.key)) continue;
+      const far = doorTo(u, x, y);
+      if (far < least) [best, least] = [u, far];
+    }
+    if (!best) return;
+    const room = layoutOf(best.kind, best.wide, best.deep, best.seed);
+    this.shops.set(best.key, new Inside(best, room));
+    if (this.shops.size <= MOST_SHOPS) return;
+    const away = [...this.shops.values()]
+      .filter((s) => s !== this.inside)
+      .sort((a, b) => doorTo(b.unit, x, y) - doorTo(a.unit, x, y))[0];
+    if (away) this.shops.delete(away.unit.key);
+  }
+
+  private shopAt(x: number, y: number): Inside | null {
+    for (const s of this.shops.values()) if (s.holds(s.toRoom(x, y))) return s;
+    return null;
+  }
+
+  /** Every shop of the city, worked out when somebody asks for the first time. */
+  private everyShop: Unit[] | null = null;
+  get open(): Unit[] {
+    this.everyShop ??= [...this.flow.finder.everyHouse()].flatMap(
+      (h) => unitOf(this.city, h) ?? [],
+    );
+    return this.everyShop;
+  }
+  /** Puts them before the door of the closest shop of a kind. Again gives the next one. */
+  visit(kind: string): Unit | null {
+    const { hero } = this;
+    const here = this.inside?.unit;
+    const [unit] = this.open
+      .filter((u) => u.kind.id === kind && u !== here && doorTo(u, hero.x, hero.y) > 6)
+      .sort((a, b) => doorTo(a, hero.x, hero.y) - doorTo(b, hero.x, hero.y));
+    if (!unit) return null;
+    const { door } = doorOf(unit.kind, unit.wide, unit.seed);
+    hero.car = null;
+    this.inside = null;
+    Object.assign(hero, {
+      x: unit.x + door * unit.ux + 2 * unit.uy,
+      y: unit.y + door * unit.uy - 2 * unit.ux,
+      dx: -unit.uy,
+      dy: unit.ux,
+      v: 0,
+    });
+    return unit;
+  }
+
+  /** What they can buy from here. */
+  offer(): { shop: string; slogan: string; goods: readonly Goods[] } | null {
+    const { inside, hero } = this;
+    if (!inside?.canPay(inside.toRoom(hero.x, hero.y))) return null;
+    const { name, slogan, goods } = inside.unit.kind;
+    return { shop: name, slogan, goods };
+  }
+
+  /** Buys number so much of the shop they are in. False when they cannot pay for it. */
+  buy(index: number): boolean {
+    const wanted = this.offer()?.goods[index];
+    if (!wanted || wanted.price > this.score) return false;
+    this.score -= wanted.price;
+    const { style, hero } = this;
+    // Another look every time: the dice are the clock.
+    const roll = (k: number) => Math.floor((Math.sin(this.now * 91.7 + k * 12.9) * 0.5 + 0.5) * 215) + 30;
+    if (wanted.does === "clothes") style.top = [roll(1), roll(2), roll(3)];
+    else if (wanted.does === "hair") style.hair = [roll(4), roll(5), roll(6)];
+    else if (wanted.does === "shoes") style.shoes = 1.12;
+    else if (wanted.does === "coffee") style.awake = this.now + AWAKE;
+    else if (wanted.does === "repair") {
+      const { last } = this;
+      if (last && last.damage < 100) Object.assign(last, { damage: 0, fuse: Infinity });
+    }
+    if (wanted.does === "bag" || wanted.does === "snack") this.bag.push(wanted.name);
+    this.effects.push({ kind: "money", x: hero.x, y: hero.y, since: this.now, size: 1 });
+    return true;
   }
 
   /** What lies under a spot: how much grip it gives, how much it slows down, and whether it is water. */
@@ -409,7 +519,7 @@ export class World {
   /** What they could get into from here. */
   within(): { label: string; get: () => Loose | null } | null {
     const { x, y, car, down, z } = this.hero;
-    if (car || down > 0 || z > 0) return null;
+    if (car || down > 0 || z > 0 || this.inside) return null;
     let [best, least] = [null as { label: string; get: () => Loose | null } | null, 1.9];
     const try_ = (b: Box, label: string, get: () => Loose | null) => {
       const [dx, dy, c, s] = [x - b.x, y - b.y, Math.cos(b.dir), Math.sin(b.dir)];
@@ -447,6 +557,7 @@ export class World {
     const car = near?.get();
     if (!car) return false;
     hero.car = car;
+    this.last = car;
     car.idle = 0;
     // Who sees that runs off.
     this.flow.people.alarm(car.x, car.y, 7);
@@ -513,6 +624,9 @@ export class World {
     this.now += STEP;
     this.shake *= Math.exp(-STEP * 12);
     this.lookRound(hero.car?.x ?? hero.x, hero.car?.y ?? hero.y);
+    this.openShops();
+    if (hero.car) this.inside = null;
+    this.inside?.step(STEP, this.inside.toRoom(hero.x, hero.y));
     if (hero.car) {
       this.steer(hero.car, wish);
     } else if (hero.z > 0 || hero.vz > 0 || hero.down > 0) this.tumble();
@@ -549,7 +663,7 @@ export class World {
       if (c.trailer) put(c.trailer, who);
     }
     for (const t of this.trailers) put(t, new Body(-2e9, "car", t.long, t.wide, 0));
-    if (!hero.car && hero.down <= 0) {
+    if (!hero.car && hero.down <= 0 && !this.inside) {
       const who = new Body(-2e9, "car", 0.7, 0.7, 0);
       [who.dx, who.dy, who.v] = [hero.dx, hero.dy, Math.min(4, hero.v)];
       list.push({ x: hero.x, y: hero.y, r: 0.4, who });
@@ -568,9 +682,10 @@ export class World {
       const len = Math.hypot(ax, ay);
       if (len > 0) [ax, ay, push] = [ax / len, ay / len, Math.min(1, len)];
     }
-    const { water } = this.ground(hero.x, hero.y);
+    const { water } = this.inside ? { water: false } : this.ground(hero.x, hero.y);
     hero.swims = water;
-    const goal = push * (water ? SWIM : wish.run || push > 0.97 ? RUN : WALK);
+    const quick = this.style.shoes * (this.now < this.style.awake ? 1.12 : 1);
+    const goal = push * (water ? SWIM : wish.run || push > 0.97 ? RUN * quick : WALK);
     hero.v += Math.max(-28 * STEP, Math.min(22 * STEP, goal - hero.v));
     if (push > 0) {
       const turn = turnTo(Math.atan2(hero.dy, hero.dx), Math.atan2(ay, ax));
@@ -582,6 +697,16 @@ export class World {
       hero.y + (push > 0 ? ay : hero.dy) * hero.v * STEP,
     ];
     hero.steps += hero.v * STEP;
+    const shop = this.shopAt(x, y);
+    if (shop) {
+      // In a shop only its own walls count, and those of the building do not.
+      const p = shop.push(shop.toRoom(x, y), 0.3);
+      [hero.x, hero.y] = shop.toMap(p.a, p.b);
+      const stays = this.inside === shop && p.b > -0.5;
+      this.inside = p.b > WALL || stays ? shop : null;
+      return;
+    }
+    this.inside = null;
     const met = this.flow.people.bump(x, y, BODY, hero.v > 5.5);
     [x, y] = [met.x, met.y];
     if (met.bumped && hero.v > 5.5) {
@@ -883,6 +1008,13 @@ export class World {
     this.shake = Math.min(0.9, this.shake + pushes / 24);
     this.earn(tank ? 1000 : 350, x, y);
   }
+}
+
+/** Metres from a spot to the front of a shop. */
+function doorTo(u: Unit, x: number, y: number): number {
+  const [dx, dy] = [x - u.x, y - u.y];
+  const a = dx * u.ux + dy * u.uy;
+  return Math.hypot(a - Math.max(0, Math.min(u.wide, a)), dy * u.ux - dx * u.uy);
 }
 
 /** The name of a small thing, the same for the drawer. */

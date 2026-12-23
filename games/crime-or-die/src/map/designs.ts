@@ -17,6 +17,8 @@ export interface Part {
   /** From and to, as a part of the height. */
   z0: number;
   z1: number;
+  /** Starts this many metres up: a canopy, or a sign on a wall. */
+  low?: number;
   /** Extra metres on top of `z1`. */
   up?: number;
   /** At most this many metres high. */
