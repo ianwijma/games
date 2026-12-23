@@ -284,7 +284,8 @@ export function buildLots(
       const pick = rng.next() < 0.6 ? 0 : 1 + rng.int(HILLSIDE.length - 1);
       kind = HILLSIDE[pick] as number;
       // Never three the same in a row.
-      if (last[0] === kind && last[1] === kind) kind = HILLSIDE[(pick + 1) % HILLSIDE.length] ?? kind;
+      if (last[0] === kind && last[1] === kind)
+        kind = HILLSIDE[(pick + 1) % HILLSIDE.length] ?? kind;
     }
     if (kind < 0) kind = pickDesign(zone, width, deep, variety, last, rng);
     last = [kind, last[0]];

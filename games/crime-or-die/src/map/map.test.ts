@@ -446,30 +446,32 @@ describe("the city", () => {
 
   // One test for all of it: a preset takes long to make, so each is made once. In three parts, which
   // can run side by side.
-  test.each([
-    0, 1, 2,
-  ])("every preset makes a city, with all of it where it belongs: part %i", (part) => {
-    for (const p of PRESETS.filter((_, i) => i % 3 === part)) {
-      const city = makeCity(withSettings(p.settings));
-      const buildings = city.islands.reduce((n, i) => n + i.buildingKind.length, 0);
-      expect(buildings, p.name).toBeGreaterThan(500);
-      expect(strays(city), `${p.name}: buildings outside their lot`).toBe(0);
-      expect(overEdge(city), `${p.name}: blocks over the edge of the city`).toBe(0);
-      // The road stays on land, and sand and rock fit between road and water.
-      let narrow = Infinity;
-      let tooWide = 0;
-      for (const i of city.islands) {
-        for (let k = 0; k < i.shoreKind.length; k++) {
-          const at = (a: Float32Array, o: number) => a[k * 2 + o] as number;
-          const wide = Math.hypot(at(i.shore, 0) - at(i.city, 0), at(i.shore, 1) - at(i.city, 1));
-          narrow = Math.min(narrow, wide);
-          tooWide = Math.max(tooWide, (i.sand[k] as number) + (i.rock[k] as number) - wide);
+  test.each([0, 1, 2])(
+    "every preset makes a city, with all of it where it belongs: part %i",
+    (part) => {
+      for (const p of PRESETS.filter((_, i) => i % 3 === part)) {
+        const city = makeCity(withSettings(p.settings));
+        const buildings = city.islands.reduce((n, i) => n + i.buildingKind.length, 0);
+        expect(buildings, p.name).toBeGreaterThan(500);
+        expect(strays(city), `${p.name}: buildings outside their lot`).toBe(0);
+        expect(overEdge(city), `${p.name}: blocks over the edge of the city`).toBe(0);
+        // The road stays on land, and sand and rock fit between road and water.
+        let narrow = Infinity;
+        let tooWide = 0;
+        for (const i of city.islands) {
+          for (let k = 0; k < i.shoreKind.length; k++) {
+            const at = (a: Float32Array, o: number) => a[k * 2 + o] as number;
+            const wide = Math.hypot(at(i.shore, 0) - at(i.city, 0), at(i.shore, 1) - at(i.city, 1));
+            narrow = Math.min(narrow, wide);
+            tooWide = Math.max(tooWide, (i.sand[k] as number) + (i.rock[k] as number) - wide);
+          }
         }
+        expect(narrow, `${p.name}: metres between road and water`).toBeGreaterThan(0.4);
+        expect(tooWide, `${p.name}: metres of beach on the road`).toBeLessThan(1);
       }
-      expect(narrow, `${p.name}: metres between road and water`).toBeGreaterThan(0.4);
-      expect(tooWide, `${p.name}: metres of beach on the road`).toBeLessThan(1);
-    }
-  }, 60_000);
+    },
+    60_000,
+  );
 
   test("the lowest and the highest slider values work", () => {
     const sliders = MAP_SETTINGS.filter((s): s is NumberSetting => s.kind === "number" && !s.curve);
@@ -822,7 +824,8 @@ describe("hills", () => {
       const { up, wide, cell } = terrain;
       let most = 0;
       for (let k = 1; k < up.length; k++) {
-        if (k % wide > 0) most = Math.max(most, Math.abs((up[k] as number) - (up[k - 1] as number)));
+        if (k % wide > 0)
+          most = Math.max(most, Math.abs((up[k] as number) - (up[k - 1] as number)));
       }
       expect((most / cell) * 100).toBeLessThan(steep + 0.1);
       expect((most / cell) * 100).toBeGreaterThan(steep * 0.8);
