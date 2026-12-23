@@ -120,7 +120,26 @@ export const PATH = {
   ramp: 33,
   /** Asphalt on a bridge. */
   deck: 34,
+  /** More of what grows on farmland. */
+  hay: 35,
+  rapeseed: 36,
+  maize: 37,
+  vines: 38,
+  orchard: 39,
+  tulips: 40,
 } as const;
+/** Fields with rows, which run along the longest side of the field. */
+export const ROWS: number[] = [
+  PATH.wheat,
+  PATH.crops,
+  PATH.soil,
+  PATH.hay,
+  PATH.rapeseed,
+  PATH.maize,
+  PATH.vines,
+  PATH.orchard,
+  PATH.tulips,
+];
 /** Where you swim. */
 export const WATER: number[] = [PATH.water, PATH.basin, PATH.river];
 /**
@@ -138,8 +157,8 @@ export const SUNK: number[] = [
 ];
 export const FADES = 128;
 
-/** What kind of green a lot is. `none` for every lot that is not a park. */
-export const PARK = { none: 0, sports: 1, walking: 2, forest: 3, green: 4 } as const;
+/** What kind of green a lot is. `none` for every lot that is not a park or a block of fields. */
+export const PARK = { none: 0, sports: 1, walking: 2, forest: 3, green: 4, farmland: 5 } as const;
 
 /** Numbers per sports field in `Built.fields`: centre, direction, width, depth, sport. */
 export const FIELD_STRIDE = 7;
@@ -163,6 +182,8 @@ export const SPORT = {
   taxiway: 11,
   /** Where a plane parks, with its nose in the direction of the field. */
   stand: 12,
+  /** A round field on a farm, watered by an arm that turns round the middle. */
+  watered: 13,
 } as const;
 /** One place in a stack of containers: how long and how wide, in metres. */
 export const STACK = { long: 12.9, wide: 2.7 } as const;
@@ -190,6 +211,7 @@ const SPOT_LIST = {
   hills: "boulder radiomast observatory telescope cabin",
   channel: "culvert",
   airport: "jet propplane heli jetbridge baggage stairs fueltruck runlight windsock radar",
+  fields: "fruittree",
 } as const;
 type Words<S extends string> = S extends `${infer A} ${infer B}` ? A | Words<B> : S;
 export type SpotName = Words<(typeof SPOT_LIST)[keyof typeof SPOT_LIST]>;

@@ -95,8 +95,8 @@ export const THINGS: ThingKind[] = [
   { setting: "people", on: "kerb", spread: WALKERS, jitter: 0.45, size: 0.8, life: "people" },
 ];
 
-/** How close the trees stand in each kind of park (`PARK`). Farmland and gardens count as 1. */
-const CLOSE = [1, 0.4, 0.5, 5, 1.5];
+/** How close the trees stand on each kind of green (`PARK`). Gardens and small farms count as 1. */
+const CLOSE = [1, 0.4, 0.5, 5, 1.5, 0.4];
 
 /** Running totals over the whole map, for one spread: per island, per block or lot. */
 interface Line {
@@ -262,6 +262,20 @@ export function thingsOnBlock(city: City, totals: Totals, n: number, block: numb
   });
 }
 
+/** No dents: every corner turns the same way. */
+function isRound(p: Poly): boolean {
+  const n = p.x.length;
+  return p.x.every((x, i) => {
+    const [j, k] = [(i + 1) % n, (i + 2) % n];
+    const [ax, ay] = [(p.x[j] as number) - x, (p.y[j] as number) - (p.y[i] as number)];
+    const [bx, by] = [
+      (p.x[k] as number) - (p.x[j] as number),
+      (p.y[k] as number) - (p.y[j] as number),
+    ];
+    return ax * by - ay * bx >= -0.01;
+  });
+}
+
 /** The paths of a lot, each with the box it lies in, so most can be skipped at a glance. */
 function pathsOf(island: Island, lot: number) {
   const from = island.lotPaths[lot * 2] as number;
@@ -296,6 +310,7 @@ export function thingsOnLot(city: City, totals: Totals, n: number, lot: number, 
   const ox = p.x[0] as number;
   const oy = p.y[0] as number;
   const paths = pathsOf(island, lot);
+  const dented = !isRound(p);
   for (const kind of kinds) {
     // A tree keeps its crown off the path too, or a forest would hide its own trails.
     const thing = THINGS[kind] as ThingKind;
@@ -324,6 +339,8 @@ export function thingsOnLot(city: City, totals: Totals, n: number, lot: number, 
         }
         const x = ox + ((p.x[t] as number) - ox) * u + ((p.x[t + 1] as number) - ox) * v;
         const y = oy + ((p.y[t] as number) - oy) * u + ((p.y[t + 1] as number) - oy) * v;
+        // Where a lot has a dent, a triangle can lie partly outside it.
+        if (dented && !holds(p, x, y)) continue;
         if (b >= 0) {
           const dx = x - at(BUILDING.x);
           const dy = y - at(BUILDING.y);

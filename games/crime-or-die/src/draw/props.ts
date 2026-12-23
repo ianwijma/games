@@ -154,6 +154,21 @@ export const SPOT_PROPS: Record<SpotName, Prop> = {
   lamp: LAMP,
   bench: BENCH,
   tree: STREET_TREE,
+  /** In rows in an orchard, some of them in blossom. */
+  fruittree: {
+    sprites: [
+      flat("tree", 5.2, 5.2, {
+        height: 3,
+        vary: 0.15,
+        shadow: true,
+        colours: [
+          [232, 250, 200],
+          [255, 240, 180],
+          [255, 214, 214],
+        ],
+      }),
+    ],
+  },
   bush: BUSH,
   person: PERSON,
   tent: {

@@ -4,6 +4,7 @@
  */
 import { RAIL_GAP, STACK } from "../map/index";
 import { SURFACE, SURFACE_COLOURS, ZONE_COLOURS } from "./art";
+import { ROW_WAYS } from "./ground";
 import { BOXES } from "./palette";
 import { PATTERN } from "./solids";
 
@@ -131,11 +132,40 @@ void main() {
     n += (hash(ivec2(floor(vPos.x / 0.75), floor(vPos.y / 4.0)), 7) - 0.5) * 0.24 * seen(0.75);
   } else if (s == ${S.hedge}) {
     n = n * 3.4 + (hash(ivec2(floor(vPos / 0.5)), 6) - 0.4) * 0.5 * seen(0.5);
-  } else if (s == ${S.wheat} || s == ${S.crops} || s == ${S.soil}) {
-    // Rows. Between the plants you see the earth.
-    float row = fract((vPos.x + vPos.y * 0.3) / 1.6);
-    if (row < 0.36) c = mix(c, vec3(0.27, 0.20, 0.15), (s == ${S.crops} ? 0.75 : 0.35) * seen(0.6));
-    n = n * 1.5 + (hash(ivec2(floor(vPos / 14.0)), 6) - 0.5) * 0.12;
+  } else if (s == ${S.wheat} || s == ${S.crops} || s == ${S.soil} || s == ${S.hay} || s == ${S.rapeseed} || s == ${S.maize} || s == ${S.vines} || s == ${S.orchard} || s == ${S.tulips}) {
+    // Rows, along the field. Between the plants you see the earth.
+    float a = float(vInfo.y - 200) * ${(Math.PI / ROW_WAYS).toFixed(6)};
+    vec2 q = vec2(vPos.x * cos(a) + vPos.y * sin(a), vPos.y * cos(a) - vPos.x * sin(a));
+    vec3 earth = vec3(0.27, 0.20, 0.15);
+    n = n * 1.5 + (hash(ivec2(floor(q / vec2(40.0, 9.0))), 6) - 0.5) * 0.12;
+    if (s == ${S.vines}) {
+      // Green walls with bare earth in between.
+      float row = abs(fract(q.y / 3.4) - 0.5) * 3.4;
+      float leaf = hash(ivec2(floor(q / 0.5)), 6);
+      vec3 green = vec3(0.19, 0.31, 0.15) * (0.8 + leaf * 0.5);
+      c = mix(mix(c, green, 0.62), row < 0.62 + leaf * 0.3 ? green : c, seen(1.6));
+    } else if (s == ${S.tulips}) {
+      // A few rows of one colour, then a few of the next.
+      float kind = hash(ivec2(int(floor(q.y / 7.5)), 3), 25);
+      vec3 petal = kind < 0.24 ? vec3(0.74, 0.24, 0.42) : kind < 0.44 ? vec3(0.84, 0.62, 0.24) : kind < 0.62 ? vec3(0.50, 0.32, 0.68) : kind < 0.8 ? vec3(0.74, 0.68, 0.72) : vec3(0.70, 0.22, 0.20);
+      vec3 leaf = vec3(0.20, 0.32, 0.18);
+      c = mix(mix(c, petal, 0.8), hash(ivec2(floor(q / 0.5)), 8) > 0.42 ? petal : leaf, seen(0.5));
+      if (fract(q.y / 1.25) < 0.3) c = mix(c, earth, 0.7 * seen(0.6));
+      if (fract(q.y / 7.5) < 0.12) c = mix(c, earth, 0.8 * seen(1.0));
+    } else if (s == ${S.orchard}) {
+      // From far away the trees are not drawn, so dots stand in for them.
+      vec2 g = fract(q / vec2(8.0, 9.0)) - 0.5;
+      if (dot(g, g) < 0.075) c = mix(c, vec3(0.13, 0.23, 0.12), seen(4.5) * (1.0 - seen(1.1)) * 0.9);
+      if (abs(g.y) > 0.36) n += 0.09 * seen(2.0);
+    } else if (s == ${S.hay}) {
+      n += (mod(floor(q.y / 6.0), 2.0) - 0.5) * 0.13 * seen(4.0);
+    } else {
+      float wide = s == ${S.maize} ? 2.2 : 1.6;
+      if (fract(q.y / wide) < 0.34) c = mix(c, earth, (s == ${S.crops} ? 0.7 : s == ${S.maize} ? 0.55 : 0.32) * seen(0.6));
+      // Tracks of the tractor, two by two.
+      float lane = abs(mod(q.y, 24.0) - 12.0);
+      if (s != ${S.soil} && abs(lane - 0.9) < 0.3) c = mix(c, earth, 0.6 * seen(0.6));
+    }
   } else if (s == ${S.foam}) {
     // White water in loose flecks, thicker against the shore.
     float fleck = hash(ivec2(floor(vPos / 0.5)), 11) * 0.45 + hash(ivec2(floor(vPos / vec2(2.5, 1.5))), 12) * 0.55;
@@ -260,6 +290,24 @@ void main() {
       vec2 b = vec2(i == 1 || i == 2 ? 27.4 : 0.0, i > 1 ? 27.4 : 0.0);
       if (max(abs(q.x - b.x), abs(q.y - b.y)) < 0.7) ink = 1.0;
     }
+  } else if (vSize.z > 12.5) {
+    // A round field, watered by an arm on wheels: rings, and a part that was cut before the rest.
+    float r = length(vAt);
+    if (r > h.x) discard;
+    float turn = fract(atan(vAt.y, vAt.x) / 6.28318 + vDice);
+    float arm = fract(vDice * 7.0);
+    vec3 green = vec3(0.24, 0.37, 0.16), gold = vec3(0.50, 0.41, 0.20), earth = vec3(0.31, 0.22, 0.17);
+    c = vDice < 0.45 ? green : vDice < 0.75 ? gold : vec3(0.31, 0.38, 0.17);
+    if (turn < 0.12 + fract(vDice * 3.0) * 0.4) c = vDice < 0.45 ? vec3(0.34, 0.41, 0.19) : vDice < 0.7 ? earth : green;
+    n += (hash(ivec2(int(floor(r / 9.0)), int(vDice * 97.0)), 24) - 0.5) * 0.16;
+    if (fract(r / 1.6) < 0.34) c = mix(c, earth, 0.35 * seen(0.6));
+    // The wheels leave rings, and it is still wet behind the arm.
+    if (abs(mod(r, 38.0) - 19.0) < 0.5) c = mix(c, earth, 0.7 * seen(0.8));
+    float behind = fract(turn - arm);
+    if (behind < 0.09) n -= 0.2 * (1.0 - behind / 0.09);
+    vec2 way = vec2(cos((arm - vDice) * 6.28318), sin((arm - vDice) * 6.28318));
+    if (dot(vAt, way) > 0.0 && abs(vAt.x * way.y - vAt.y * way.x) < max(0.5, uMpp * 0.5)) c = vec3(0.72, 0.70, 0.74);
+    if (r < 2.2) c = vec3(0.5, 0.48, 0.52);
   } else if (vSize.z > 11.5) {
     // Where a plane parks: a yellow line for the nose wheel, and where to stop.
     bool line = (abs(vAt.y) < 0.28 && vAt.x < h.x * 0.62) || (abs(vAt.x - h.x * 0.62) < 0.3 && abs(vAt.y) < 2.6);

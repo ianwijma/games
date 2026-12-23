@@ -9,6 +9,7 @@ import {
   PARK,
   PATH,
   ROAD,
+  ROWS,
   Stream,
   SUNK,
   type Terrain,
@@ -21,6 +22,8 @@ import { LOT_SURFACE, PARK_SURFACE, PATH_SURFACE, SURFACE } from "./art";
 import { boundsIn, Packer, type Tile, tilesOf } from "./gl";
 
 const NO_ZONE = 255;
+/** In how many directions the rows of a field can run. */
+export const ROW_WAYS = 55;
 /** Width of the pavement along the beach, in metres. */
 const PROMENADE = 5;
 
@@ -471,7 +474,27 @@ function path(out: Packer, paths: PolySet, i: number, land: Terrain) {
     corner(j, PIER_HIGH);
     corner(k, PIER_HIGH);
   }
-  fill(out, p, PATH_SURFACE[kind] as number, NO_ZONE, land);
+  fill(out, p, PATH_SURFACE[kind] as number, ROWS.includes(kind) ? rowsOf(p) : NO_ZONE, land);
+}
+
+/**
+ * Which way the rows of a field run: along its longest side. Goes where a zone would be, as 200 for
+ * the direction of x and 254 for almost half a turn.
+ */
+function rowsOf(p: Poly): number {
+  const n = p.x.length;
+  let long = 0;
+  let angle = 0;
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n;
+    const dx = (p.x[j] as number) - (p.x[i] as number);
+    const dy = (p.y[j] as number) - (p.y[i] as number);
+    if (dx * dx + dy * dy <= long) continue;
+    long = dx * dx + dy * dy;
+    angle = Math.atan2(dy, dx);
+  }
+  const turn = (angle / Math.PI + 1) % 1;
+  return 200 + (Math.round(turn * ROW_WAYS) % ROW_WAYS);
 }
 
 /** One side of a block, with the half of the road that lies along it. */

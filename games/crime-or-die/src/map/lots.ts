@@ -3,6 +3,7 @@ import { layAirport, type Raise } from "./airport";
 import { dressWaters } from "./banks";
 import { DESIGNS, type Design, LANDMARK, pickDesign } from "./designs";
 import { band, Extras, type Point } from "./extras";
+import { farmRules, layFarm, styleOf } from "./farms";
 import { layHarbour } from "./harbour";
 import { layPeak, wildLot } from "./hilltop";
 import { cityRadiusAt, type Plan } from "./islands";
@@ -219,6 +220,8 @@ export function buildLots(
   let hilly = false;
   const hillDice = new Rng(seed, 50, plan.index);
   const hillWoods = numberOf(settings, "hill-woods");
+  const farmland = farmRules(settings);
+  const fieldDice = new Rng(seed, 51, plan.index);
   /** The designs of the two buildings before this one. */
   let last: [number, number] = [-1, -1];
   const coast = coasts[plan.index] as Coast;
@@ -336,14 +339,14 @@ export function buildLots(
     const land = inset(kerb, (tag) => pavementOf(tag, pavement, zone));
     if (land.x.length < 3) continue;
     verge(kerb, zone);
+    const raise: Raise = (x, y, ux, uy, width, depth, height, design) => {
+      buildings.push(x, y, ux, uy, width, depth, height, dress.next(), 0);
+      kinds.push(DESIGNS.findIndex((d) => d.name === design));
+      zones.push(zone);
+      blockOf.push(b);
+    };
     if (zone === AIRPORT && plan.airport) {
       const from = extras.pathCount;
-      const raise: Raise = (x, y, ux, uy, width, depth, height, design) => {
-        buildings.push(x, y, ux, uy, width, depth, height, dress.next(), 0);
-        kinds.push(DESIGNS.findIndex((d) => d.name === design));
-        zones.push(AIRPORT);
-        blockOf.push(b);
-      };
       layAirport(
         settings,
         extras,
@@ -375,6 +378,21 @@ export function buildLots(
         continue;
       }
     }
+    if (zone === COUNTRY && plan.theme < 0) {
+      // On a slope it is villas and rough grass, or now and then a vineyard.
+      const style = hilly
+        ? hillDice.next() < 0.35
+          ? "fruit"
+          : "small"
+        : styleOf(farmland, fieldDice);
+      if (style !== "small") {
+        const from = extras.pathCount;
+        const some = hilly ? { ...farmland, farms: farmland.farms / 2 } : farmland;
+        layFarm(extras, land, style, some, !tilted(land), raise, fieldDice);
+        addLot(land, zone, -1, PARK.farmland, from);
+        continue;
+      }
+    }
     if (!r) {
       const [cx, cy] = centroid(land);
       const dx = cx - plan.x;
@@ -395,7 +413,8 @@ export function buildLots(
     const box = tightBox(land);
     const deep = box.v1 - box.v0;
     const long = box.u1 - box.u0;
-    const rows = clamp(Math.round(deep / r.lotDepth), 1, 60);
+    // On the land every lot lies at a road.
+    const rows = clamp(Math.round(deep / r.lotDepth), 1, zone === COUNTRY ? 2 : 60);
     const columns = clamp(Math.round(long / r.lotWidth), 1, 400);
     /** Where the lots of every row meet: the same places in each row, so alleys run straight on. */
     const bounds: number[] = [];

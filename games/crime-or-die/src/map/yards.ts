@@ -96,8 +96,10 @@ export class Yard {
   }
 
   ground([u0, u1, v0, v1]: Area, kind: number) {
-    const part = band(this.lot, this.ux, this.uy, u0, u1);
-    this.out.path(band(part, -this.uy, this.ux, v0, v1), kind);
+    const part = band(band(this.lot, this.ux, this.uy, u0, u1), -this.uy, this.ux, v0, v1);
+    // On a lot the tags are roads. On a path they would be the walls of a pier.
+    part.tag.fill(0);
+    this.out.path(part, kind);
   }
 
   /** Behind the building, or most of the lot when there is none. */

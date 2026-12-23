@@ -101,7 +101,7 @@ const ZONE_START: Record<Shared, number[]> = {
   suburbs: [0, 1, 2, 112, 230, 40, 52, 26, 9, 10, 4, 10, 2],
   industry: [14, 1, 3, 250, 320, 120, 118, 55, 8, 0, 10, 0, 0],
   "leisure-coast": [7, 2, 8, 110, 170, 58, 52, 55, 3, 40, 5, 25, 5],
-  countryside: [7, 1, 2, 330, 420, 150, 150, 6, 24, 0, 45, 0, 0],
+  countryside: [7, 1, 2, 460, 620, 150, 150, 6, 24, 0, 45, 0, 0],
   parks: [8, 0, 0, 380, 420, 0, 0, 0, 0, 0, 0, 0, 0],
 };
 
@@ -152,6 +152,37 @@ SPORT_SETTINGS.push(
   ),
 );
 
+/** What the countryside is used for. The lots and buildings of the zone are for small farms. */
+const FARM_SETTINGS: Setting[] = [
+  {
+    kind: "choice",
+    group: ZONE_LABELS.countryside,
+    name: "farmland",
+    label: "Farmland",
+    value: "mixed",
+    options: [
+      { value: "mixed", label: "A different kind per block" },
+      { value: "open", label: "Big open fields" },
+      { value: "hedges", label: "Smaller fields with hedges" },
+      { value: "strips", label: "Long strips with ditches" },
+      { value: "fruit", label: "Orchards, vines and greenhouses" },
+      { value: "small", label: "Many small farms" },
+    ],
+  },
+  num(ZONE_LABELS.countryside, "field-width", "Width of a field", 190, [80, 500], [30, 5000], 5, {
+    unit: "m",
+    hint: "In big open fields. The other kinds of farmland get smaller ones",
+  }),
+  num(ZONE_LABELS.countryside, "farms", "Blocks with a farm", 42, [0, 100], [0, 100], 1, {
+    unit: "%",
+    hint: "At 0% it is all land, without one house. Small farms and hills do not listen to this",
+  }),
+  num(ZONE_LABELS.countryside, "farm-tracks", "Blocks with a dirt track", 70, [0, 100], [0, 100], 1, {
+    unit: "%",
+    hint: "From road to road, straight through the fields",
+  }),
+];
+
 function zoneSettings(zone: Shared): Setting[] {
   const v = ZONE_START[zone];
   const at = (i: number) => v[i] as number;
@@ -162,10 +193,16 @@ function zoneSettings(zone: Shared): Setting[] {
       num(g, `${zone}-share`, "Share of the land", at(0), [0, 40], [0, 100], 1, { unit: "%" }),
     );
   }
+  const open = zone === "countryside" ? 2 : 1;
   out.push(
-    num(g, `${zone}-block-depth`, "Block depth", at(3), [60, 400], [20, 5000], 1, { unit: "m" }),
-    num(g, `${zone}-block-length`, "Block length", at(4), [60, 500], [20, 5000], 1, { unit: "m" }),
+    num(g, `${zone}-block-depth`, "Block depth", at(3), [60, 400 * open], [20, 5000], 1, {
+      unit: "m",
+    }),
+    num(g, `${zone}-block-length`, "Block length", at(4), [60, 500 * open], [20, 5000], 1, {
+      unit: "m",
+    }),
   );
+  if (zone === "countryside") out.push(...FARM_SETTINGS);
   if (zone === "parks") {
     return out.concat(
       PARK_SETTINGS,

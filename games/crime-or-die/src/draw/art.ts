@@ -628,6 +628,12 @@ const SURFACES = {
   slope: [0.36, 0.34, 0.39],
   puddle: [0.2, 0.24, 0.31],
   ramp: [0.31, 0.28, 0.34],
+  hay: [0.45, 0.42, 0.25],
+  rapeseed: [0.62, 0.53, 0.17],
+  maize: [0.17, 0.29, 0.13],
+  vines: [0.36, 0.28, 0.21],
+  orchard: [0.24, 0.35, 0.2],
+  tulips: [0.52, 0.28, 0.36],
 } as const satisfies Record<string, Rgb>;
 
 export type SurfaceName = keyof typeof SURFACES;
@@ -654,7 +660,7 @@ export const LOT_SURFACE = surfaces(
 );
 
 /** The ground of each kind of park, in the order of `PARK`. */
-export const PARK_SURFACE = surfaces("park", "meadow", "park", "wood", "park");
+export const PARK_SURFACE = surfaces("park", "meadow", "park", "wood", "park", "lawn");
 
 /** In the order of `PATH`. */
 export const PATH_SURFACE = surfaces(
@@ -693,6 +699,12 @@ export const PATH_SURFACE = surfaces(
   "puddle",
   "ramp",
   "asphalt",
+  "hay",
+  "rapeseed",
+  "maize",
+  "vines",
+  "orchard",
+  "tulips",
 );
 
 /** For the "zone colours" layer, in the order of `ZONES`. */
