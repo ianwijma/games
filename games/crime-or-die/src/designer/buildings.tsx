@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { CityView } from "../draw/index";
 import { DESIGNS, type House } from "../map/index";
-import { floorsOf, mallOf } from "../shops/mall";
+import { levelsOf, towerOf } from "../shops/floors";
 import { type Unit, unitsOf } from "../shops/units";
 
 /** What the names in the code look like to people. */
@@ -51,8 +51,8 @@ export function Buildings({ view, onClose }: { view: CityView; onClose: () => vo
   const house = list[at % Math.max(1, list.length)];
   const shown = useMemo<Example | null>(() => {
     if (!house || !view.city) return null;
-    const mall = mallOf(view.city, house);
-    const units = mall ? floorsOf(mall) : unitsOf(view.city, house);
+    const tower = towerOf(view.city, house);
+    const units = [...(tower ? levelsOf(tower) : []), ...unitsOf(view.city, house)];
     return { house, unit: units[which % Math.max(1, units.length)] ?? null, count: units.length };
   }, [house, view, which]);
 

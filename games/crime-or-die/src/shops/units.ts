@@ -16,6 +16,7 @@ import {
   type ZoneName,
 } from "../map/index";
 import { backWish } from "./back";
+import { siteOf } from "./hotelsite";
 import { SHOP_KINDS, type ShopKind } from "./kinds";
 import { doorOf } from "./layout";
 import type { Mall } from "./mall";
@@ -111,14 +112,18 @@ function findUnits(city: City, house: House): Unit[] {
   const seed = hash(hashText(city.code), house.island, house.index, 301);
   const rng = new Rng(seed, 1);
   const out: Unit[] = [];
+  // The shops before a hotel are shallow, and leave its way in free.
+  const site = siteOf(city, house);
+  if (site?.shops === 0) return [];
   const add = (part: Part, left: number, wide: number, kind: ShopKind) => {
     const own = hash(seed, out.length, 7, 302);
-    const u = place(city, house, design, part, left, wide, kind, own, out.length, rng);
+    const most = site?.shops ?? Number.POSITIVE_INFINITY;
+    const u = place(city, house, design, part, left, wide, most, kind, own, out.length, rng);
     if (u) out.push(u);
   };
 
   // A furniture store sells furniture, and has the whole front for it.
-  for (const part of fronts) {
+  for (const part of site ? [] : fronts) {
     const [room, depth] = sizeOf(part, house);
     const kind = pickKind(design.name, zone, room, depth, [], rng, { made: true });
     if (!kind) continue;
@@ -130,9 +135,19 @@ function findUnits(city: City, house: House): Unit[] {
   // Among the factories most doors are not those of a shop.
   const works = zone === "industry";
   if (works && rng.next() > WORKS_OPEN) return [];
-  for (const part of fronts) {
-    const [room, depth] = sizeOf(part, house);
-    let at = 0;
+  const spans = fronts.flatMap(
+    (part): { part: Part; at: number; room: number; depth: number }[] => {
+      const [room, depth] = sizeOf(part, house);
+      if (!site) return [{ part, at: 0, room, depth }];
+      const [left, right] = [room / 2 - site.way, room / 2 + site.way];
+      return [
+        { part, at: 0, room: left, depth: site.shops },
+        { part, at: right, room, depth: site.shops },
+      ];
+    },
+  );
+  for (const { part, at: from, room, depth } of spans) {
+    let at = from;
     while (room - at >= LEAST && out.length < (works ? 2 : MOST)) {
       const rest = room - at;
       const kind = pickKind(design.name, zone, rest, depth, used, rng, { turn: house.index });
@@ -158,7 +173,7 @@ function findUnits(city: City, house: House): Unit[] {
       const right = (corner & 2) > 0 && house.width / 2 - u1 < 0.3;
       if (left || right) u.corner = { left, right };
     }
-    addSides(city, house, design.name, zone, fronts, out, used, seed);
+    if (!site) addSides(city, house, design.name, zone, fronts, out, used, seed);
   }
   return out;
 }
@@ -175,6 +190,7 @@ function place(
   part: Part,
   left: number,
   wide: number,
+  most: number,
   kind: ShopKind,
   seed: number,
   number: number,
@@ -186,7 +202,7 @@ function place(
     .filter((p) => p.z0 === 0 && !p.low && p.y1 >= part.y0 && p.y0 > part.y0 - 0.12)
     .filter((p) => p.x0 * house.width < left + wide && p.x1 * house.width > left)
     .reduce((least, p) => Math.min(least, p.y0), part.y0);
-  const deep = Math.min((part.y1 - lead) * house.depth, deepest);
+  const deep = Math.min((part.y1 - lead) * house.depth, deepest, most);
   const u = left - house.width / 2;
   const v = (lead - 0.5) * house.depth;
   const { ux, uy } = house;

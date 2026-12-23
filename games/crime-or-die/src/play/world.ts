@@ -51,10 +51,11 @@ import {
   type ZoneName,
 } from "../map/index";
 import { type Cart, cartSize } from "../shops/carts";
+import { doorsOf, levelsOf, roomOf, towerOf } from "../shops/floors";
 import { Inside } from "../shops/inside";
 import type { Goods } from "../shops/kinds";
 import { doorOf, WALL } from "../shops/layout";
-import { floorsOf, LIFT, type Lift, mallOf, roomOf } from "../shops/mall";
+import { LIFT, type Lift } from "../shops/mall";
 import { onMapOf, type Unit, unitsOf } from "../shops/units";
 import { ALLEY_ROUND, alleysOf } from "../traffic/alleys";
 import type { Blaze, Jet } from "../traffic/brigade";
@@ -296,6 +297,10 @@ const TOW = vehicleOf("goliard");
 const TRACTOR = vehicleOf("clodhopper");
 /** From how far a shop is furnished, and how many stay so. */
 const [NEAR_DOOR, MOST_SHOPS] = [24, 16];
+/** Seconds against a locked door before it gives way. */
+const KICK = 0.8;
+/** The building of a floor, without the number of the floor. */
+const hotelKey = (floor: string) => floor.slice(0, floor.lastIndexOf(":"));
 /** What you have in your pocket when you begin. */
 const POCKET = 250;
 /** Seconds a coffee works. */
@@ -609,8 +614,7 @@ export class World {
       walls.push(...this.wallsOf(h));
       let units = this.units.get(h);
       if (units === undefined) {
-        const mall = mallOf(this.city, h);
-        units = mall ? floorsOf(mall).slice(0, 1) : unitsOf(this.city, h);
+        units = doorsOf(this.city, h);
         this.units.set(h, units);
       }
       this.doors.push(...units);
@@ -857,7 +861,16 @@ export class World {
       if (!away || doorTo(away.unit, x, y) < least + 4) return;
       this.shops.delete(away.unit.key);
     }
-    this.shops.set(best.key, new Inside(best, roomOf(best)));
+    this.furnish(best);
+  }
+  private furnish(unit: Unit): Inside {
+    const inside = new Inside(unit, roomOf(unit));
+    for (const [key, how] of this.keys) {
+      const [floor, number] = key.split("#");
+      if (floor === unit.key) inside.opened.set(Number(number), how);
+    }
+    this.shops.set(unit.key, inside);
+    return inside;
   }
 
   private shopAt(x: number, y: number): Inside | null {
@@ -870,18 +883,82 @@ export class World {
     return null;
   }
 
+  // --- Hotels ---
+
+  /** Rooms they rented or broke into: the floor and the number, for as long as they play. */
+  private readonly keys = new Map<string, "key" | "kicked">();
+  /** The room they rented last. */
+  private rented: { house: string; floor: number; number: number } | null = null;
+  /** How long they have been pushing against a locked door. */
+  private kick = 0;
+
+  /** A free room of the hotel they stand in, on any floor. */
+  private rent(): boolean {
+    const { mall, key } = this.inside?.unit ?? {};
+    if (!mall?.hotel || !key) return false;
+    const floors = levelsOf(mall);
+    const rooms = floors.flatMap((u, floor) =>
+      (roomOf(u).halls?.locks ?? [])
+        .filter((l) => !l.open && !this.keys.has(`${u.key}#${l.number}`))
+        .map((l) => ({ floor, number: l.number, key: u.key })),
+    );
+    const one = rooms[Math.floor((Math.sin(this.now * 37.1) * 0.5 + 0.5) * rooms.length * 0.999)];
+    if (!one) return false;
+    this.unlock(one.key, one.number, "key");
+    this.rented = { house: hotelKey(key), floor: one.floor, number: one.number };
+    return true;
+  }
+  private unlock(floor: string, number: number, how: "key" | "kicked") {
+    this.keys.set(`${floor}#${number}`, how);
+    this.shops.get(floor)?.opened.set(number, how);
+  }
+  /** Whoever keeps walking against a locked door kicks it in. */
+  private force(shop: Inside, da: number, db: number) {
+    const { hero } = this;
+    const lock = shop.lockAt(shop.toRoom(hero.x, hero.y), da, db);
+    this.kick = lock ? this.kick + STEP : 0;
+    if (!lock || this.kick < KICK) return;
+    this.kick = 0;
+    this.unlock(shop.unit.key, lock.number, "kicked");
+    this.shake = Math.max(this.shake, 0.35);
+  }
+
+  /** In the lift: to which floor, and how long the ride takes already. */
+  private hoist: { from: Inside; next: Inside; t: number; long: number } | null = null;
+  private floorsHere(): Goods[] {
+    const { mall } = this.inside?.unit ?? {};
+    if (!mall) return [];
+    return Array.from({ length: mall.levels }, (_, k) => k)
+      .filter((k) => k !== mall.level)
+      .map((k) => ({ name: k === 0 ? "Lobby" : `Floor ${k + 1}`, price: 0, does: "floor" }));
+  }
+  private goTo(name: string) {
+    const from = this.inside;
+    const mall = from?.unit.mall;
+    if (!from || !mall || this.hoist) return;
+    const to = name === "Lobby" ? 0 : Number(name.slice(6)) - 1;
+    const unit = levelsOf(mall)[to];
+    if (!unit) return;
+    const next = this.shops.get(unit.key) ?? this.furnish(unit);
+    this.hoist = { from, next, t: 0, long: Math.min(4, 1.2 + Math.abs(to - mall.level) * 0.5) };
+  }
+  private hoisted() {
+    const { hoist: on, hero } = this;
+    if (!on) return;
+    on.t += STEP;
+    hero.v = 0;
+    this.inside = on.t < on.long / 2 ? on.from : on.next;
+    if (on.t >= on.long) this.hoist = null;
+  }
+
   // --- Malls ---
 
-  /** By escalator to another floor of the mall. */
+  /** By escalator or stairs to another floor. */
   private ride(from: Inside, lift: Lift) {
     const { mall } = from.unit;
-    const unit = mall && floorsOf(mall)[lift.to];
+    const unit = mall && levelsOf(mall)[lift.to];
     if (!unit) return;
-    let next = this.shops.get(unit.key);
-    if (!next) {
-      next = new Inside(unit, roomOf(unit));
-      this.shops.set(unit.key, next);
-    }
+    const next = this.shops.get(unit.key) ?? this.furnish(unit);
     // From where they are, and from there to the middle of the steps.
     const p = from.toRoom(this.hero.x, this.hero.y);
     const d = (p.a - lift.a) * lift.da;
@@ -906,8 +983,8 @@ export class World {
     const long = Math.abs(lift.out.a - lift.a);
     const [dx, dy] = from.wayOnMap(lift.da, lift.db);
     const [ax, ay, push] = this.towards(wish);
-    const own = push * (runs(wish) ? RUN : WALK) * (ax * dx + ay * dy) * 0.6;
-    on.d += (1.5 + own) * STEP;
+    const own = push * (runs(wish) ? RUN : WALK) * (ax * dx + ay * dy) * (lift.stairs ? 0.75 : 0.6);
+    on.d += ((lift.stairs ? 0 : 1.5) + own) * STEP;
     hero.v = Math.abs(own);
     hero.steps += hero.v * STEP;
     [hero.dx, hero.dy] = own < -0.5 ? [-dx, -dy] : [dx, dy];
@@ -920,7 +997,8 @@ export class World {
   }
   /** On an escalator: how high above the floor they are, and how much light is left between two floors. */
   get between(): { up: number; light: number } | null {
-    const { lifting: on } = this;
+    const { lifting: on, hoist } = this;
+    if (hoist) return { up: 0, light: Math.min(1, 0.1 + Math.abs(hoist.t / hoist.long - 0.5) * 3) };
     if (!on) return null;
     const part = Math.max(0, on.d / Math.abs(on.lift.out.a - on.lift.a));
     const way = on.lift.to > (on.from.unit.mall?.level ?? 0) ? 1 : -1;
@@ -928,18 +1006,33 @@ export class World {
     return { up: Math.max(0, up), light: Math.min(1, 0.12 + Math.abs(part - 0.5) * 3.2) };
   }
   private everyMall: Unit[] | null = null;
-  /** The ground floor of every mall of the city. */
-  get malls(): Unit[] {
+  /** The ground floor of every mall and hotel of the city. */
+  private get towers(): Unit[] {
     this.everyMall ??= [...this.flow.finder.everyHouse()].flatMap((h) => {
-      const mall = mallOf(this.city, h);
-      return mall ? floorsOf(mall).slice(0, 1) : [];
+      const tower = towerOf(this.city, h);
+      return tower ? levelsOf(tower).slice(0, 1) : [];
     });
     return this.everyMall;
   }
-  /** Puts them before the front door of a mall. */
+  get malls(): Unit[] {
+    return this.towers.filter((u) => !u.mall?.hotel);
+  }
+  /** One of every kind of hotel: the closest. */
+  get hotels(): Unit[] {
+    const { x, y } = this.hero;
+    const far = (u: Unit) => Math.hypot(u.x - x, u.y - y);
+    const best = new Map<string, Unit>();
+    for (const u of this.towers) {
+      if (!u.mall?.hotel || u === this.inside?.unit) continue;
+      const other = best.get(u.title.name);
+      if (!other || far(u) < far(other)) best.set(u.title.name, u);
+    }
+    return [...best.values()].sort((p, q) => p.title.name.localeCompare(q.title.name));
+  }
+  /** Puts them before the front door of a mall or hotel. */
   visitMall(key: string): boolean {
     const { hero } = this;
-    const unit = this.malls.find((u) => u.key === key);
+    const unit = this.towers.find((u) => u.key === key);
     const door = unit && roomOf(unit).halls?.exits[0];
     if (!unit || !door) return false;
     if (this.travels) this.travels.now = null;
@@ -950,8 +1043,13 @@ export class World {
   }
   /** What the shop or cart is called where they are. */
   place(): { name: string; slogan: string } | null {
-    const { inside, hero } = this;
-    if (inside) return inside.shopAt(inside.toRoom(hero.x, hero.y)).title;
+    const { inside, hero, rented } = this;
+    if (inside) {
+      const { title, key, mall } = inside.shopAt(inside.toRoom(hero.x, hero.y));
+      if (!mall?.hotel || !rented || rented.house !== hotelKey(key)) return title;
+      const floor = rented.floor === mall.level ? "this floor" : `floor ${rented.floor + 1}`;
+      return { name: title.name, slogan: `Your room is ${rented.number}, on ${floor}` };
+    }
     return this.cart()?.vendor ?? null;
   }
 
@@ -1014,6 +1112,10 @@ export class World {
     const { inside, hero } = this;
     const { vendor } = this.cart() ?? {};
     if (vendor) return { shop: vendor.name, slogan: vendor.slogan, goods: vendor.goods };
+    if (this.hoist) return null;
+    if (inside?.inCabin(inside.toRoom(hero.x, hero.y))) {
+      return { shop: "Lift", slogan: "Where to?", goods: this.floorsHere() };
+    }
     const shop = inside?.tillAt(inside.toRoom(hero.x, hero.y));
     if (!shop) return null;
     const { title, kind } = shop;
@@ -1024,6 +1126,11 @@ export class World {
   buy(index: number): boolean {
     const wanted = this.offer()?.goods[index];
     if (!wanted || wanted.price > this.score) return false;
+    if (wanted.does === "floor") {
+      this.goTo(wanted.name);
+      return true;
+    }
+    if (wanted.does === "room" && !this.rent()) return false;
     this.score -= wanted.price;
     const { style, hero } = this;
     // Another look every time: the dice are the clock.
@@ -1590,7 +1697,7 @@ export class World {
     this.openShops();
     if (hero.car || this.travels?.now) this.inside = null;
     // Somebody sent them elsewhere.
-    if (!this.inside) this.lifting = null;
+    if (!this.inside) [this.lifting, this.hoist] = [null, null];
     if (sent || hero.car || hero.z > 0) [this.climbing, this.above] = [null, 0];
     this.inside?.step(STEP, this.inside.toRoom(hero.x, hero.y));
     if (this.machines.run && (sent || hero.down > 0 || hero.z > 0)) this.machines.stop();
@@ -1599,7 +1706,8 @@ export class World {
     } else if (this.machines.run) {
       const [ax, ay, push] = this.towards(wish);
       this.machines.step(ax, ay, push, lowers(wish));
-    } else if (this.lifting) this.carry(wish);
+    } else if (this.hoist) this.hoisted();
+    else if (this.lifting) this.carry(wish);
     else if (this.climbing && hero.down <= 0 && hero.z <= 0) this.climb();
     else if (hero.z > 0 || hero.vz > 0 || hero.down > 0) this.tumble();
     // On a platform or on board nothing on the street can touch them.
@@ -1757,6 +1865,8 @@ export class World {
       const { ux, uy } = shop.unit;
       const lift = push > 0 ? shop.liftAt(p, ax * ux + ay * uy, ay * ux - ax * uy) : null;
       if (lift && this.inside) this.ride(shop, lift);
+      if (push > 0.3) this.force(shop, ax * ux + ay * uy, ay * ux - ax * uy);
+      else this.kick = 0;
       return;
     }
     this.inside = null;

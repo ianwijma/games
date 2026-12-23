@@ -15,7 +15,8 @@ import {
   ZONES,
   type ZoneName,
 } from "../map/index";
-import { type ShopKind, THING_SIZE } from "./kinds";
+import type { Hotel, Lock } from "./hotel";
+import { type Rgb, type ShopKind, THING_SIZE } from "./kinds";
 import {
   Grid,
   layoutOf,
@@ -36,6 +37,8 @@ export interface Mall {
   levels: number;
   seed: number;
   title: Title;
+  /** It is no mall but a hotel: see `hotel.ts`. */
+  hotel?: Hotel;
 }
 
 /** What the halls look like. Nobody sells anything there. */
@@ -147,6 +150,8 @@ export const LIFT = { long: 8, wide: 3.6, lane: 0.9, high: 2.6 } as const;
 export interface Lift extends Stand {
   to: number;
   out: Stand;
+  /** Stairs: nothing carries you, you walk. */
+  stairs?: boolean;
 }
 /** A door to the street: its middle on the wall, and the way out. */
 export interface Exit extends Stand {
@@ -163,6 +168,15 @@ export interface Halls {
   things: Placed[];
   /** How many of the walls of the room are those round the building. They come first. */
   outer: number;
+  // Only in a hotel:
+  /** The doors of the rooms, and floors in another colour. */
+  locks?: Lock[];
+  rugs?: (Rect & { colour: Rgb })[];
+  /** Floor of ordinary shops with a door of their own on the street. */
+  others?: Rect[];
+  /** Who stands in here is in the lift. */
+  cabin?: Rect;
+  desk?: Rect & { colour: Rgb };
 }
 
 const EATS = new Set(["snack", "coffee"]);
@@ -532,7 +546,7 @@ function counterRoom(kind: ShopKind, wide: number, deep: number, seed: number): 
 }
 
 /** The four walls, with a gap for every door. */
-function outerWalls(wide: number, deep: number, exits: Exit[]): Rect[] {
+export function outerWalls(wide: number, deep: number, exits: Exit[]): Rect[] {
   const out: Rect[] = [];
   for (const side of [0, 1, 2, 3]) {
     const flat = side < 2;
@@ -542,9 +556,9 @@ function outerWalls(wide: number, deep: number, exits: Exit[]): Rect[] {
         : e.db === 0 && (side === 2 ? e.da < 0 : e.da > 0),
     );
     const cuts = here
-      .map((e) => (flat ? e.a : e.b))
-      .sort((p, q) => p - q)
-      .flatMap((m) => [m - 2.2, m + 2.2]);
+      .map((e) => [flat ? e.a : e.b, e.half] as const)
+      .sort(([p], [q]) => p - q)
+      .flatMap(([m, half]) => [m - half, m + half]);
     const edges = [0, ...cuts, flat ? wide : deep];
     for (let k = 0; k < edges.length; k += 2) {
       const [p, q] = [edges[k] as number, edges[k + 1] as number];
@@ -557,7 +571,3 @@ function outerWalls(wide: number, deep: number, exits: Exit[]): Rect[] {
   }
   return out;
 }
-
-/** The room behind a door, whatever kind of building it is in. */
-export const roomOf = (unit: Unit): Room =>
-  unit.mall ? mallRoom(unit) : layoutOf(unit.kind, unit.wide, unit.deep, unit.seed);

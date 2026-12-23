@@ -329,6 +329,13 @@ export function Play({ view, onStop }: { view: CityView; onStop: () => void }) {
                 </option>
               ))}
             </optgroup>
+            <optgroup label="Closest hotel">
+              {world?.hotels.map((u) => (
+                <option key={u.key} value={u.key}>
+                  {u.title.name} ({u.mall?.levels} floors)
+                </option>
+              ))}
+            </optgroup>
             <optgroup label="Food carts">
               {VENDORS.map((v) => (
                 <option key={v.id} value={v.id}>
@@ -365,7 +372,7 @@ export function Play({ view, onStop }: { view: CityView; onStop: () => void }) {
                 <span>
                   {!fingers && <kbd>{i + 1}</kbd>} {g.name}
                 </span>{" "}
-                <b>${g.price}</b>
+                {g.does !== "floor" && <b>${g.price}</b>}
               </button>
             </li>
           ))}

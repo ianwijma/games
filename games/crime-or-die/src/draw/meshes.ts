@@ -19,6 +19,7 @@ import {
 } from "../map/index";
 import { type Garage, garagesOf } from "../play/garages";
 import { keyOf } from "../play/world";
+import { hotelDoor, hotelFloors, hotelOf } from "../shops/hotel";
 import { doorOf } from "../shops/layout";
 import { exitsOf, floorsOf, type Mall, mallOf } from "../shops/mall";
 import { onMapOf, type Unit, unitsOf } from "../shops/units";
@@ -449,6 +450,8 @@ export function thingPatch(
       for (const unit of unitsOf(city, house)) shopFront(unit, solids, glows, signs);
       const mall = mallOf(city, house);
       if (mall) mallDoors(mall, solids, glows, signs);
+      const hotel = mall ? null : hotelOf(city, house);
+      if (hotel) hotelDoorway(hotel, solids, glows, signs);
       buildingSigns(
         house,
         island.buildingKind[s] as number,
@@ -558,6 +561,38 @@ function wayIn(g: Garage, solids: Solids, glows: Packer, signs: Packer) {
   glows.b(255, 226, 170, 200);
   glows.f(...at(middle, -1.6), ux, uy, 14, 8, 3.8);
   glows.b(...letters, 60);
+}
+
+/** The way into a hotel: a canopy over the pavement with its name, wide or squeezed between two shops. */
+function hotelDoorway(hotel: Mall, solids: Solids, glows: Packer, signs: Packer) {
+  const [ground] = hotelFloors(hotel);
+  const site = hotel.hotel?.site;
+  if (!ground || !site) return;
+  const [board, letters] = ground.kind.colours as [Colour, Colour];
+  const { a, half } = hotelDoor(site);
+  const o = solids.at(ground.x, ground.y, ground.ux, ground.uy);
+  entrance(o, a, half, board, letters);
+  const at = (p: number, q: number) => onMapOf(ground, p, q);
+  const along: [number, number] = [ground.ux, ground.uy];
+  glows.f(...at(a, -3.4), ...along, half * 7, 9, 0);
+  glows.b(255, 226, 170, 220);
+  // The canopy is higher than every awning, so its letters lie free.
+  const wide = site.style === "grand" ? 6.2 : 4.8;
+  const [far, near] = [-5.4, -2.5];
+  o.box([a - wide, a + wide], [far, near], [4.6, 4.9], board);
+  for (const s of [-1, 1]) {
+    const p = a + s * (wide - 0.3);
+    o.box([p - 0.14, p + 0.14], [far + 0.2, far + 0.48], [0, 4.6], [70, 64, 78]);
+    // Bulbs along both ends.
+    for (let q = far + 0.3; q < near; q += 0.6) {
+      o.box([p - 0.1, p + 0.1], [q, q + 0.22], [4.9, 5], letters, PATTERN.light);
+    }
+  }
+  const middle = (far + near) / 2;
+  const size: [number, number] = [wide * 2 - 1.4, 2.4];
+  putSign(signs, ground.title.sign, ...at(a, middle), along, 5, 0.42, size, letters);
+  glows.f(...at(a, middle), ...along, wide * 2 + 4, 8, 5);
+  glows.b(...letters, 90);
 }
 
 /** Every door of a mall, with its name beside the ones at the front and the back. */

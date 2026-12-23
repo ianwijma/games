@@ -1,6 +1,7 @@
 /** Who is in a shop: they look at things, queue up, pay and make room for you. No screen. */
 import { Rng } from "../map/index";
 import { FOLK, type Look, lookOf } from "../traffic/folk";
+import type { Lock } from "./hotel";
 import { type Point, type Room, type Stand, WALL } from "./layout";
 import type { Lift } from "./mall";
 import { onMapOf, type Unit } from "./units";
@@ -121,6 +122,9 @@ export class Inside {
     for (let k = 0; k < 3; k++) {
       for (const w of room.halls?.dark ?? []) [a, b] = outOf(w.a0, w.a1, w.b0, w.b1, a, b, r);
       for (const w of room.walls) [a, b] = outOf(w.a0, w.a1, w.b0, w.b1, a, b, r);
+      for (const w of room.halls?.locks ?? []) {
+        if (!this.isOpen(w)) [a, b] = outOf(w.a0, w.a1, w.b0, w.b1, a, b, r);
+      }
       for (const w of room.belt?.cells ?? []) [a, b] = outOf(w.a0, w.a1, w.b0, w.b1, a, b, r);
       for (const w of room.counters) [a, b] = outOf(w.a0, w.a1, w.b0, w.b1, a, b, r);
       for (const w of room.things) {
@@ -136,6 +140,27 @@ export class Inside {
       [a, b] = [q.a + ((a - q.a) / far) * 0.55, q.b + ((b - q.b) / far) * 0.55];
     }
     return { a, b };
+  }
+
+  /** Doors of a hotel that somebody has the key of, or that were kicked in, by the number of the room. */
+  readonly opened = new Map<number, "key" | "kicked">();
+  isOpen(l: Lock): boolean {
+    return l.open || this.opened.has(l.number);
+  }
+  /** The locked door somebody walks into. */
+  lockAt(p: Point, da: number, db: number): Lock | null {
+    for (const l of this.room.halls?.locks ?? []) {
+      if (this.isOpen(l)) continue;
+      const { before: at } = l;
+      const [ea, eb] = [p.a - at.a, p.b - at.b];
+      const near = ea * at.da + eb * at.db;
+      if (Math.abs(ea) < 0.7 && near > 0 && near < 0.8 && da * at.da + db * at.db > 0.6) return l;
+    }
+    return null;
+  }
+  inCabin(p: Point): boolean {
+    const c = this.room.halls?.cabin;
+    return c !== undefined && p.a > c.a0 && p.a < c.a1 && p.b > c.b0 && p.b < c.b1;
   }
 
   /** The shop whose till somebody stands at, or null when they cannot pay from there. */
@@ -179,6 +204,10 @@ export class Inside {
   holds(p: Point): boolean {
     const { wide, deep, door, half, halls } = this.room;
     if (halls) {
+      // The shops along the front of a hotel have doors of their own.
+      if (halls.others?.some((r) => p.a > r.a0 && p.a < r.a1 && p.b > r.b0 && p.b < r.b1)) {
+        return false;
+      }
       if (p.b > WALL && p.b < deep - WALL && p.a > WALL && p.a < wide - WALL) return true;
       return halls.exits.some((e) => {
         const [ea, eb] = [p.a - e.a, p.b - e.b];

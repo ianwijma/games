@@ -179,6 +179,13 @@ export const THING_SIZE = {
   dancefloor: [8, 6, 0.1],
   djbooth: [2, 1.5, 1.2],
   velvet: [2.5, 2.5, 0.9],
+  // Hotels: see `draw/hotelthings.ts`.
+  doublebed: [2, 2, 0.8],
+  shower: [1, 1, 2],
+  tvbench: [2, 0.5, 1.1],
+  suitcases: [1, 0.5, 0.7],
+  cleancart: [1.5, 1, 1],
+  pod: [1, 2, 1.8],
 } as const satisfies Record<string, readonly [number, number, number]>;
 export type ThingName = keyof typeof THING_SIZE;
 
@@ -203,7 +210,17 @@ export interface Fixture {
   tone?: number;
 }
 
-export type Effect = "snack" | "hair" | "clothes" | "shoes" | "repair" | "bag" | "coffee";
+/** `room`: the key of a hotel room. `floor`: the lift goes there. */
+export type Effect =
+  | "snack"
+  | "hair"
+  | "clothes"
+  | "shoes"
+  | "repair"
+  | "bag"
+  | "coffee"
+  | "room"
+  | "floor";
 export interface Goods {
   name: string;
   price: number;

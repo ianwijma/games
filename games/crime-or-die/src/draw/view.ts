@@ -29,8 +29,8 @@ import {
 } from "../map/index";
 import type { Garage } from "../play/garages";
 import { type Wish, World } from "../play/world";
+import { roomOf } from "../shops/floors";
 import { Inside } from "../shops/inside";
-import { roomOf } from "../shops/mall";
 import type { Unit } from "../shops/units";
 import { gripOf } from "../sky/weather";
 import { Flow } from "../traffic/flow";
