@@ -6,12 +6,13 @@ removed from this file.
 
 GAME = about this game. CORE = about the shared libraries.
 
-The next new question is number 137. Design draft: [README.md](README.md).
+The next new question is number 140 (135 to 138 are used in pull request 53). Design draft: [README.md](README.md).
 
 ## Open
 
 Questions the lead cannot answer alone.
 
+- 139 GAME: Row 199 says every vehicle can be stolen. Rows 59 and 135 say armoured trucks, riot trucks and trams cannot. Do those three stay the exception?
 - 134 GAME: What is behind a hidden hatch in a court (row 163)? A tunnel to another hatch, a way into the metro, or something else. For now it is only drawn.
 
 ## To be confirmed
