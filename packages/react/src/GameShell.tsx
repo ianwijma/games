@@ -17,6 +17,7 @@ import { deviceMeta } from "./device";
 import { downloadFile, sharedSaveStore } from "./download";
 import { Entry, OLD_BROWSER_TEXT } from "./Entry";
 import { createLeaver, finishLeave, isLeaving, seatKey } from "./leave";
+import { type LobbySave, watchLobbySave } from "./lobby-save";
 import {
   clearHandoff,
   handoffOnLoad,
@@ -386,6 +387,8 @@ function Active({
     () => undefined,
   );
   const worldRef = useRef<WorldController | null>(null);
+  /** What the lobby may show of a save (2B, `watchLobbySave`). */
+  const [lobbySave, setLobbySave] = useState<LobbySave>({ data: null, spent: false });
   /** The leave or the move finished: the world's lock goes back at once. */
   const finished = useRef(false);
   /** The move closed the old room: its mark and seat are gone, the page waits for the new one. */
@@ -479,6 +482,7 @@ function Active({
       leaver.current = createLeaver({ session: s, storage, transport, gameId: game.definition.id });
     }
     wiring?.start();
+    const unwatchLobby = wiring && watchLobbySave(s, () => wiring.lobbySave(), setLobbySave);
     // Every page of a game with saves tells the room which device it is (2B d123).
     const meta = realtime && online && game.definition.saves !== undefined ? deviceMeta() : null;
 
@@ -546,6 +550,7 @@ function Active({
     return () => {
       cancelled = true;
       clearTimeout(timer);
+      unwatchLobby?.();
       leaver.current = null;
       s.destroy();
       // The teardown capture of `destroy` answers within a second; the world's lock waits for it.
@@ -693,6 +698,7 @@ function Active({
         session={session}
         onExit={(left) => onExit(undefined, undefined, left)}
         onReload={onReload}
+        lobbySave={lobbySave}
         chat={run.op.kind !== "local"}
         {...(leaver.current && { onLeave: leave })}
       />

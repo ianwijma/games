@@ -2,7 +2,8 @@
  * Plays the blocks of a tune (`arrange.ts`) on an audio context: notes are handed to the context a
  * little ahead of time, so a slow frame is never heard. One oscillator per note, about 15 a second.
  */
-import type { Block } from "./arrange";
+import { SOUND } from "../../tuning";
+import { type Block, levelAt, levelsOf, type Point } from "./arrange";
 import { type Layer, playLayer } from "./synth";
 import { barSeconds, hzOf, type Note, type Score, scoreOf, type Tune } from "./tunes";
 
@@ -69,23 +70,37 @@ export function playTune(
   if (fade > 0) bus.gain.linearRampToValueAtTime(tune.level, at + fade);
   bus.connect(out);
 
+  // The fades into and out of the rests, as far as they are still to come.
+  const levels = levelsOf(blocks, SOUND.musicRestFadeSeconds);
+  const faded = (points: readonly Point[]): GainNode => {
+    const node = ctx.createGain();
+    node.gain.setValueAtTime(levelAt(points, begin), at);
+    for (const p of points) {
+      if (p.at > begin) node.gain.linearRampToValueAtTime(p.level, zero + p.at);
+    }
+    node.connect(bus);
+    return node;
+  };
+  const band = faded(levels.band);
+  const bassLevel = faded(levels.bass);
+
   const leadOut = ctx.createBiquadFilter();
   leadOut.type = "lowpass";
   leadOut.frequency.value = 2600;
-  leadOut.connect(bus);
+  leadOut.connect(band);
   // A quiet echo three sixteenths later makes the few voices sound wider.
   const echo = ctx.createDelay(1);
   echo.delayTime.value = 45 / tune.bpm;
   const back = ctx.createGain();
   back.gain.value = 0.22;
-  leadOut.connect(echo).connect(back).connect(bus);
+  leadOut.connect(echo).connect(back).connect(band);
   const bassOut = ctx.createBiquadFilter();
   bassOut.type = "lowpass";
   bassOut.frequency.value = 1100;
-  bassOut.connect(bus);
+  bassOut.connect(bassLevel);
   const drumOut = ctx.createGain();
   drumOut.gain.value = tune.drumVolume;
-  drumOut.connect(bus);
+  drumOut.connect(band);
 
   const leadWave = pulse(ctx, tune.leadDuty);
   const thin = pulse(ctx, 0.25);
@@ -101,7 +116,7 @@ export function playTune(
   ): Cue => ({
     at: block.at + note.at,
     play(t) {
-      const vol = volume * block.level;
+      const vol = volume;
       const osc = ctx.createOscillator();
       osc.setPeriodicWave(wave);
       osc.frequency.value = hzOf(note.midi);
@@ -154,30 +169,34 @@ export function playTune(
   let cues: Cue[] | null = null;
   let next = 0;
 
-  return {
-    schedule(now, until) {
-      for (;;) {
-        const b = blocks[block];
-        if (!b || zero + b.at >= until) return;
-        if (!cues) {
-          cues = cuesOf(b);
-          next = cues.findIndex((c) => c.at >= begin - 1e-6);
-          if (next < 0) next = cues.length;
-        }
-        for (; next < cues.length; next++) {
-          const c = cues[next] as Cue;
-          if (zero + c.at >= until) return;
-          if (zero + c.at >= now) c.play(zero + c.at);
-        }
-        block++;
-        cues = null;
+  function schedule(now: number, until: number): void {
+    for (;;) {
+      const b = blocks[block];
+      if (!b || zero + b.at >= until) return;
+      if (!cues) {
+        cues = cuesOf(b);
+        next = cues.findIndex((c) => c.at >= begin - 1e-6);
+        if (next < 0) next = cues.length;
       }
-    },
+      for (; next < cues.length; next++) {
+        const c = cues[next] as Cue;
+        if (zero + c.at >= until) return;
+        if (zero + c.at >= now) c.play(zero + c.at);
+      }
+      block++;
+      cues = null;
+    }
+  }
+
+  return {
+    schedule,
     position: (now) => Math.max(begin, now - zero),
     stop(now, fadeOut) {
+      // The notes of the whole fade: with only the lookahead it would end in a cut.
+      schedule(now, now + fadeOut);
       // Worked out, not read: a browser may not report a gain that is still fading in.
-      const faded = fade > 0 ? Math.min(1, Math.max(0, (now - at) / fade)) : 1;
-      const level = tune.level * faded;
+      const reached = fade > 0 ? Math.min(1, Math.max(0, (now - at) / fade)) : 1;
+      const level = tune.level * reached;
       bus.gain.cancelScheduledValues(now);
       bus.gain.setValueAtTime(level, now);
       bus.gain.linearRampToValueAtTime(0, now + fadeOut);

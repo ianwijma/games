@@ -103,7 +103,9 @@ A chunk change makes sound only when it is news, not when the page catches up.
 - The tune is `phaseAt(dayMinutes, elapsed)`, with elapsed = day length less the snapshot's `left`: the morning and the last tune 15% of the day each, 3 to 5 minutes, the busy tune between them.
 - The order of sections is `arrange(tune, day, ...)`: as written first, then varied, with a rest of 16 bars after every 9 sections of the busy tune.
 - Position: seconds since the start of the phase on the day clock. So a pause and a reload go on at the right place, at the start of the bar.
-- It fades to the next tune over 2 s, comes back over 1 s, and fades out over 0.5 s when it stops.
+- It never stops or starts with a cut (d323). It fades to the next tune over 4 s, comes in over 3 s, and fades out over 2 s when the factory stands or the day ends. A jump or a long gap cross-fades over 1.5 s.
+- A rest fades in and out over 5 s, on its louder side: the lead, arpeggio and drums go to nothing before it, the bass to its soft level (or nothing), and they come back after it (`levelsOf`). The line follows from the blocks alone, so music that starts halfway a fade starts at that level.
+- A tune that fades out is handed its notes up to the end of the fade.
 - It stops while the factory stands and when no snapshot came for 2 s.
 - The music runs on its own time once started. The day clock only ever falls a little behind it, and that is taken up at the next tune. A jump of the day clock itself (more than 4 s between two readings, at rate 1; a new `day`) starts the music again at the right place. At any other cheat rate only the tune follows the clock.
 - Notes are handed over 1 s ahead. After a gap longer than that the music starts again at a bar; a late note is never played.
@@ -115,8 +117,8 @@ A chunk change makes sound only when it is news, not when the page catches up.
 - Not running at a tap (iOS "interrupted" after a call, or "suspended"): `resume()`. Still not running, or `currentTime` standing still, at the next tap more than 0.5 s later: close it and make a new one.
 - Nothing is started while `state` is not "running": the clock stands still then, and all of it would sound at once later.
 - One noise buffer; the patches are baked one after another, loops last, and kept for a next context with the same sample rate. An effect that is not baked yet is skipped.
-- Hidden page: cut off the effects, the music and the loops at once, then `suspend()`. Shown: `resume()`, and music and loops start again as above. Every `statechange` back to "running" does the same, so music never goes on in the middle of a note.
-- The shared switch off (`useSound()`): nothing is made; an existing context drops everything and is suspended. On again: resume.
+- Hidden page: the effects and the loops are cut at once, the music fades over 1 s, then `suspend()`. Shown: `resume()`, and music and loops start again as above. Every `statechange` back to "running" does the same, so music never goes on in the middle of a note. Back within the fade: the music comes up again from where it is.
+- The shared switch off (`useSound()`): nothing is made; an existing context does the same as for a hidden page. On again: resume. Leaving the game fades the music over 1 s, then closes the context.
 - Any error while making or using the context: no sound, never a broken board.
 - `prefers-reduced-motion` does not affect sound.
 
@@ -126,7 +128,7 @@ The shared sound switch is only in the lobby. The in-game menu gets a section "S
 
 ## Tuning (`SOUND` in `src/tuning.ts`, d108)
 
-`musicFadeSeconds` 2, `maxMachineVoices` 6, `maxEffectVoices` 12, `effectVolume` 0.6, `musicVolume` 0.35, `hearingTiles` 14, `stepTiles` 3. All ours. The music phases are d110's.
+`musicFadeSeconds` 4, `musicInSeconds` 3, `musicOutSeconds` 2, `musicRestFadeSeconds` 5, `musicAgainSeconds` 1.5, `musicQuietSeconds` 1, `maxMachineVoices` 6, `maxEffectVoices` 12, `effectVolume` 0.6, `musicVolume` 0.35, `hearingTiles` 14, `stepTiles` 3. All ours. The music phases are d110's.
 
 ## Tests
 

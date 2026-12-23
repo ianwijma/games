@@ -28,7 +28,13 @@ export type SettingsComponent<C> = ComponentType<{
    * 2B, a game with `savedLobby`: the room's seats (with the device each joined with), so the
    * lobby can show who plays which saved character.
    */
-  seats?: readonly { id: PlayerId; name: string; device?: string | undefined }[];
+  seats?: readonly {
+    id: PlayerId;
+    name: string;
+    device?: string | undefined;
+    /** Set on the owner's seat. */
+    isOwner?: boolean;
+  }[];
   /**
    * 2B, a Continue room's lobby: what the game's `savedLobby` made of the loaded save's data
    * (the owner's page only). Absent in a new world. Each game types its own.
@@ -113,6 +119,12 @@ export interface GameModule<S, A extends { type: string }, V, C> {
    * sender's own message in the peek. Absent: no checkbox, nothing changes.
    */
   chatAutoClose?: boolean;
+  /**
+   * Enter opens the chat with its field focused, and after sending or Escape the keyboard is the
+   * game's again. It leaves Enter alone on a control or field, under a dialog, with a modifier and
+   * while the chat is hidden. Absent: off.
+   */
+  chatEnterKey?: boolean;
   /** Colours for the owner slips of a fixed-owner game (`definition.owner`). Absent: cream paper. */
   ownerTheme?: OwnerTheme;
   /** Cheat and debug tools for testing; see `TestToolsOption`. Absent: none. */
@@ -199,6 +211,12 @@ export interface RealtimeGameModule<
    * sender's own message in the peek. Absent: no checkbox, nothing changes.
    */
   chatAutoClose?: boolean;
+  /**
+   * Enter opens the chat with its field focused, and after sending or Escape the keyboard is the
+   * game's again. It leaves Enter alone on a control or field, under a dialog, with a modifier and
+   * while the chat is hidden. Absent: off.
+   */
+  chatEnterKey?: boolean;
   /** Colours for the owner slips of a fixed-owner game (`definition.owner`). Absent: cream paper. */
   ownerTheme?: OwnerTheme;
   /** Cheat and debug tools for testing; see `TestToolsOption`. Absent: none. */

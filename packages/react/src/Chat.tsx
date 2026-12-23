@@ -71,6 +71,54 @@ export function themeStyle(theme: ChatTheme | undefined): CSSProperties | undefi
   return Object.keys(style).length > 0 ? (style as CSSProperties) : undefined;
 }
 
+/** What Enter belongs to when it has the focus: a field to type in, or a control it presses. */
+const ENTER_TAKERS =
+  'input, textarea, select, button, a[href], summary, [contenteditable], [role="button"], [tabindex]:not([tabindex="-1"])';
+/** A dialog on screen, the chat's own sheet aside. */
+const OPEN_DIALOGS =
+  'dialog[open]:not(.chat), [role="dialog"], [role="alertdialog"], [aria-modal="true"]';
+
+/**
+ * Tells which button got its focus from a mouse or a finger: such a button was clicked, not
+ * walked to, so Enter is not meant for it. `:focus-visible` cannot say this, as it turns on with
+ * the next key press. Focus that follows a key (Tab, or Escape giving it back) does not count.
+ */
+function watchPointerFocus(set: (button: Element | null) => void): () => void {
+  let byPointer = false;
+  const pointer = () => {
+    byPointer = true;
+  };
+  const key = () => {
+    byPointer = false;
+  };
+  const focus = (event: FocusEvent) => {
+    const target = event.target;
+    set(byPointer && target instanceof Element && target.matches("button") ? target : null);
+  };
+  window.addEventListener("pointerdown", pointer, true);
+  window.addEventListener("keydown", key, true);
+  window.addEventListener("focusin", focus, true);
+  return () => {
+    window.removeEventListener("pointerdown", pointer, true);
+    window.removeEventListener("keydown", key, true);
+    window.removeEventListener("focusin", focus, true);
+  };
+}
+
+/**
+ * True for an Enter that nothing else on the page has a use for. `clicked` is the button that has
+ * its focus from a pointer, if any.
+ */
+function freeEnter(event: globalThis.KeyboardEvent, clicked: Element | null): boolean {
+  if (event.key !== "Enter" || event.repeat || event.isComposing || event.defaultPrevented) {
+    return false;
+  }
+  if (event.shiftKey || event.ctrlKey || event.altKey || event.metaKey) return false;
+  const taker = event.target instanceof Element ? event.target.closest(ENTER_TAKERS) : null;
+  if (taker && taker !== clicked) return false;
+  return !document.querySelector(OPEN_DIALOGS);
+}
+
 const closeKey = (gameId: string | undefined) => `games:chat-close-after-send:${gameId ?? ""}`;
 
 /** The player's saved choice for "Close after sending" on this device; `fallback` if none or unreadable. */
@@ -137,6 +185,7 @@ export function Chat({
   autoClose,
   gameId,
   inline = false,
+  enterKey = false,
 }: {
   chat: ChatChannel;
   players: SessionPlayer[];
@@ -179,6 +228,11 @@ export function Chat({
    * it, always open, in the same theme (`theme`). For a board that lays the chat out itself.
    */
   inline?: boolean;
+  /**
+   * Enter opens the chat with the field focused, and after sending or Escape the keyboard is the
+   * page's again (`chatEnterKey`). Off: nothing listens.
+   */
+  enterKey?: boolean;
 }) {
   const skin = themeStyle(theme);
   const [closeAfter, setCloseAfter] = useState(() => readCloseAfter(gameId, autoClose ?? false));
@@ -245,14 +299,47 @@ export function Chat({
     if (open && log && stick.current) log.scrollTop = log.scrollHeight;
   }, [open, last]);
 
+  /** The player came in with Enter: the keyboard goes back to the page, not to the chat button. */
+  const byKey = useRef(false);
+
   useEffect(() => {
     if (moved.current === "opened" && open) {
-      // A keyboard that pops up over the messages helps nobody: focus the field only with a mouse.
-      if (window.matchMedia("(pointer: fine)").matches) inputRef.current?.focus();
+      // A keyboard that pops up over the messages helps nobody: focus the field only with a mouse,
+      // or when a keyboard is what opened it.
+      if (byKey.current || window.matchMedia("(pointer: fine)").matches) inputRef.current?.focus();
       else panelRef.current?.focus();
-    } else if (moved.current === "closed" && !open) fabRef.current?.focus();
+    } else if (moved.current === "closed" && !open && !byKey.current) fabRef.current?.focus();
     moved.current = null;
   }, [open]);
+
+  // Watched also while hidden: a button clicked then still has its focus when the chat is back.
+  const clicked = useRef<Element | null>(null);
+  useEffect(() => {
+    if (!enterKey || inline) return;
+    return watchPointerFocus((button) => {
+      clicked.current = button;
+    });
+  }, [enterKey, inline]);
+
+  // Hidden (`useHideChat`): Enter is left alone, there is nothing to show it in.
+  useEffect(() => {
+    if (!enterKey || inline || hidden) return;
+    const onKey = (event: globalThis.KeyboardEvent) => {
+      if (!freeEnter(event, clicked.current)) return;
+      // The same press must not go on to send or to type.
+      event.preventDefault();
+      byKey.current = true;
+      if (open) {
+        inputRef.current?.focus();
+        return;
+      }
+      moved.current = "opened";
+      stick.current = true;
+      setChoice(true);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [enterKey, inline, hidden, open]);
 
   // A sheet must stay above the on-screen keyboard, which a fixed element does not do by itself.
   const sheet = open && !docked && !inline;
@@ -333,7 +420,10 @@ export function Chat({
 
   const show = (next: boolean) => {
     moved.current = next ? "opened" : "closed";
-    if (next) stick.current = true;
+    if (next) {
+      stick.current = true;
+      byKey.current = false;
+    }
     setChoice(next);
   };
 
@@ -422,6 +512,8 @@ export function Chat({
     if (result === "sent") {
       setDraft("");
       stick.current = true;
+      // Came in with Enter: the keyboard is the page's again, also when the chat stays open.
+      if (byKey.current) inputRef.current?.blur();
       if (!inline && autoClose !== undefined && closeAfter) {
         // Closed by itself: the keyboard goes, and the sender sees the message in the peek.
         inputRef.current?.blur();

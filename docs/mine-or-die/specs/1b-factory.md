@@ -26,7 +26,7 @@ Rules, simulation and tests do not wait.
 
 ## Out of scope
 
-Arm, smelter, crafter, price modes other than fixed (step 3). Saves, owner wait, joining mid-round (step 2). Minimap (2C, d124). A chest screen: the chest has no UI beyond "Grab all items" (d191, d192).
+Arm, smelter, crafter, price modes other than fixed (step 3). Saves, owner wait, joining mid-round (step 2). Minimap (2C, d124). A chest screen: the chest has no UI beyond "Grab all items" (d191, d192); added later by d324, see [3a-full-chain.md](3a-full-chain.md).
 
 ## State additions
 
@@ -204,7 +204,7 @@ The `slot` of `place` is any slot 0..14 that holds the building item, and `item`
 More rules from the D2 play test (each a normal action, all within `buildReachTiles` 6 of the target, none in phases other than "day"):
 
 - **Remove (d190).** The building item must fit ("Your inventory has no room for that.") and so must everything the building holds ("Make room first."); if either fails nothing changes. A belt's items, a mine's held ore and a chest's stacks all come along; a future machine adds an entry to `CONTENTS`.
-- **Chest (d191).** 1x1, `chestSlots` 3 slots with inventory rules (stack size, same item stacks). Crafted by hand from 4 plank (`recipes.md`). It takes an item from a belt that ends on it, from any side, and a mine's held ore when its output tile is the chest, while an item fits. When it cannot take the item, the belt's front item waits at the tile's end (the belt backs up) and the mine waits. The `chest` event says `full` when it just refused something or every slot is a full stack; the board draws "Full". No chest screen; its items come out by "Grab all items" or by removing it. Rotation changes nothing.
+- **Chest (d191).** 1x1, `chestSlots` 3 slots with inventory rules (stack size, same item stacks). Crafted by hand from 4 plank (`recipes.md`). It takes an item from a belt that ends on it, from any side, and a mine's held ore when its output tile is the chest, while an item fits. When it cannot take the item, the belt's front item waits at the tile's end (the belt backs up) and the mine waits. The `chest` event says `full` when it just refused something or every slot is a full stack; the board draws "Full". No chest screen in 1B (added by d324); its items came out by "Grab all items" or by removing it. Rotation changes nothing.
 - **`grab {x, y}` (d192).** Moves what the building holds into the inventory, in order, as far as it fits; the rest stays. Refused: "Nothing to grab." when it holds nothing, "Your inventory is full." when not even one fits. Counts as 1 action. Which kinds hold items, and what, is the table `CONTENTS` in `src/contents.ts` (belt, mine, chest); `remove` and `grab` both read it, so a new machine gets both by adding an entry.
 - **`setMineOre {x, y, ore}` (d198).** Changes the ore a mine takes to another kind still under it ("That ore is not under it." otherwise). The mine keeps its held item and progress. Counts as 1 action.
 - **`voteEndDay {on}` (d196).** Phase "day", any player. `on` true needs `earned >= quota` ("Meet the quota first."). Votes are idempotent. Each tick `voters` is set to the seated players who are connected; a player no longer seated loses the vote; when all of them have voted the day ends at once through "Day end". `votes` is emptied at every day start. Event `votes` carries the sorted list.

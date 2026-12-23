@@ -949,6 +949,25 @@ describe("Board: hotbar and sheet (d155)", () => {
     expect(m.act.mock.calls).toEqual([[{ type: "craft", recipe: "plank", n: 1 }]]);
   });
 
+  it("a click on a recipe with Shift held sends n 10, also while a walk key is down", () => {
+    const rig = createRig(1);
+    rig.give(0, "wood", 20);
+    const m = mount(1, { rig });
+    openCraft();
+    expect($(".mod-shift-hint").textContent).toContain("Shift: 10");
+    act(() => {
+      window.dispatchEvent(
+        new KeyboardEvent("keydown", { code: "KeyW", shiftKey: true, bubbles: true }),
+      );
+      $('[data-recipe="plank"]').dispatchEvent(
+        new MouseEvent("click", { bubbles: true, shiftKey: true }),
+      );
+    });
+    expect(m.act.mock.calls).toEqual([[{ type: "craft", recipe: "plank", n: 10 }]]);
+    // The run goes on.
+    expect(m.setControls.mock.calls.at(-1)?.[0]?.x).toBeLessThan(0);
+  });
+
   it("the page never scrolls while the board is on screen", () => {
     expect(document.documentElement.classList.contains("mod-noscroll")).toBe(false);
     mount();
@@ -1255,6 +1274,22 @@ describe("Board: chat spot and keyboard (d166, d168)", () => {
     expect(host.querySelector(".mod-sheet")).not.toBeNull();
     expect(document.activeElement).toBe(b);
     b.remove();
+  });
+
+  it("a field taking the focus lets go of the held keys, whose release goes to the field", () => {
+    const m = mount();
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyW", bubbles: true }));
+    });
+    const field = document.createElement("input");
+    document.body.append(field);
+    act(() => field.focus());
+    expect(m.setControls.mock.calls.at(-1)?.[0]).toMatchObject({ x: 0, y: 0 });
+    field.remove();
+  });
+
+  it("Enter is asked of the shell's chat", () => {
+    expect(mineOrDie.chatEnterKey).toBe(true);
   });
 
   it("keys typed in a field are not the board's", () => {

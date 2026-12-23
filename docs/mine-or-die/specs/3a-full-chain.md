@@ -122,6 +122,16 @@ Every action checks day phase and reach first: the nearest tile of the machine i
 
 `x, y` is any tile of the machine. None of the first three counts as an action in the stats; placing, removing and grabbing count as today. Actions run one at a time on the host: the second of two takers finds the slot empty and is refused.
 
+## Chests and mines by hand (d324 to d327)
+
+Added after 3A. A chest and a mine use the machine's panel, stream and actions (`src/storage.ts`).
+
+- **Opening** is as for a machine ("Screens"), with the same reach, "Too far away", Escape, E, day end and removal. With a building in hand, a tap on the picture of a machine, chest or mine above its own tiles opens it too when the ghost could not go there (d327). The hold menu stays.
+- **Panel:** the chest's 3 slots, or one slot with the mine's held ore (named after its ore), above the player's items. No status, no recipe button.
+- **Actions:** `openMachine`, `machinePut` (chest only; slots 0 to 2; empty takes, same merges, another swaps) and `machineTake` (a chest's slot, or slot 0 of a mine). Not counted as actions in the stats.
+- **Stream:** `{k: "mc", id, x, y, s: {c, ore?}}` to the opener only, on change (by hand, arm or mine), at most every `invMinTicks`.
+- No state, version or protocol change. An owner on an older build refuses a newer guest's tap on a chest ("That is not a machine.").
+
 ## Price modes (d129, d130)
 
 `settings.priceMode: "fixed" | "random" | "demand"`, a locked world setting, default fixed. A config without it means fixed.
@@ -224,4 +234,4 @@ The tests pass, plus the full check in [README.md](README.md).
 
 ## Out of scope
 
-Tools and planting (3B). Sound (step 4, d139). Upgrades (step 5). A chest screen.
+Tools and planting (3B). Sound (step 4, d139). Upgrades (step 5).

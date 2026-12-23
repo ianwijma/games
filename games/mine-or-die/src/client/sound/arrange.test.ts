@@ -1,6 +1,6 @@
 /** Which tune when, and the order of sections of a day. */
 import { describe, expect, it } from "vitest";
-import { arrange, type Block, phaseAt, phasesOf } from "./arrange";
+import { arrange, type Block, levelAt, levelsOf, phaseAt, phasesOf } from "./arrange";
 import { barSeconds, TUNE_NAMES, TUNES } from "./tunes";
 
 const DAYS = Array.from({ length: 20 }, (_, i) => i + 1);
@@ -130,6 +130,31 @@ describe("the sections of a day", () => {
       }
     }
     expect([...kinds].sort()).toEqual(["bass", "silence"]);
+  });
+
+  it("fades into and out of every rest, and never jumps", () => {
+    const fade = 5;
+    for (const day of DAYS) {
+      const blocks = arrange("busy", day, LONG);
+      const { band, bass } = levelsOf(blocks, fade);
+      for (const line of [band, bass]) {
+        let before = levelAt(line, 0);
+        for (let at = 0.1; at < LONG; at += 0.1) {
+          const level = levelAt(line, at);
+          // A whole fade from 1 to 0 in `fade` seconds is the steepest there is.
+          expect(Math.abs(level - before)).toBeLessThanOrEqual(0.1 / fade + 1e-6);
+          before = level;
+        }
+      }
+      for (const b of blocks.filter(isRest)) {
+        const middle = b.at + b.seconds / 2;
+        expect(levelAt(band, middle)).toBe(0);
+        expect(levelAt(bass, middle)).toBeCloseTo(b.level, 6);
+      }
+      const first = blocks.find(isRest) as Block;
+      expect(levelAt(band, first.at - fade / 2)).toBeCloseTo(0.5, 6);
+      expect(levelAt(band, first.at)).toBeCloseTo(0, 6);
+    }
   });
 
   it("blocks join up, are whole bars and cover the phase", () => {

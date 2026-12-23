@@ -390,6 +390,17 @@ html.mod-noscroll body {
   }
 }
 
+/* The crafting caption's "Shift" hint (d322): a mouse only. */
+.mod-shift-hint {
+  display: none;
+}
+
+@media (pointer: fine) {
+  .mod-shift-hint {
+    display: inline;
+  }
+}
+
 /* Above the hotbar, over the world: the note, the button, the sheet. */
 .mod-dock {
   position: absolute;
@@ -1759,6 +1770,8 @@ body:has(.mod-menu-joins) .join-banner {
 .mod-dialog {
   width: min(420px, calc(100% - 16px));
   max-height: calc(100% - 16px);
+  /* The site's reset takes away the margin a modal is centred by (d319). */
+  margin: auto;
   padding: 0;
   border: 2px solid var(--mod-panel-edge);
   border-radius: 12px;

@@ -58,6 +58,7 @@ export function RealtimePlay({
       theme={game.chatTheme}
       peek={game.chatPeek}
       autoClose={game.chatAutoClose}
+      enterKey={game.chatEnterKey}
       gameId={game.definition.id}
     />
   );

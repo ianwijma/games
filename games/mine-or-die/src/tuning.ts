@@ -175,7 +175,16 @@ export const SPLITTER_SLOTS = 2;
 /** Sound (spec 4, d108). The length of the music phases is in `client/sound/arrange.ts`. */
 export const SOUND = {
   /** Seconds one tune takes to fade into the next. */
-  musicFadeSeconds: 2,
+  musicFadeSeconds: 4,
+  /** Seconds the music takes to come in, and to go when the factory stands or the day ends (d323). */
+  musicInSeconds: 3,
+  musicOutSeconds: 2,
+  /** Seconds the music fades out before a rest and back in after it. */
+  musicRestFadeSeconds: 5,
+  /** Seconds of the cross-fade when the music starts again somewhere else: a jump or a long gap. */
+  musicAgainSeconds: 1.5,
+  /** Seconds of the fade when you turn sound off, hide the page or leave: short, you asked for it. */
+  musicQuietSeconds: 1,
   /** Machines that sound at once. */
   maxMachineVoices: 6,
   /** Effects that sound at once. */

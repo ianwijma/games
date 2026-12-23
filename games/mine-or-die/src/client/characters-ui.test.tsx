@@ -371,6 +371,58 @@ describe("the lobby of a continued world (d123)", () => {
     expect(labels().some((l) => l.startsWith("Play as"))).toBe(false);
   });
 
+  function ownerLobby(config: Config, characters = saved, device = DEVICE_A) {
+    const onChange = vi.fn();
+    act(() =>
+      root.render(
+        <Settings
+          config={{ seed: 1, seedTyped: true, ...config }}
+          onChange={onChange}
+          disabled={false}
+          seats={[
+            { id: "p0", name: "Ann", device, isOwner: true },
+            { id: "p1", name: "Bo", device: DEVICE_B },
+          ]}
+          saved={{ characters, priceMode: "fixed" }}
+        />,
+      ),
+    );
+    return onChange;
+  }
+
+  it("starts the owner's seat on the character this device played last, not a guest's (d331)", () => {
+    const onChange = ownerLobby({});
+    expect(lastConfig(onChange).picks).toEqual({ p0: { c: "c5", device: DEVICE_A } });
+    // One write holds everything the lobby filled in: the price mode is not lost.
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(lastConfig(onChange).priceMode).toBe("fixed");
+  });
+
+  it("starts the owner's seat on the only character, whatever the device", () => {
+    const onChange = ownerLobby({}, [character("c6", "Sable", DEVICE_B)], "other-device");
+    expect(lastConfig(onChange).picks).toEqual({ p0: { c: "c6", device: "other-device" } });
+  });
+
+  it("preselects nothing when several characters and none is this device's", () => {
+    const onChange = ownerLobby({}, saved, "other-device");
+    expect(lastConfig(onChange).picks).toBeUndefined();
+  });
+
+  it("keeps New character once the owner chose it", () => {
+    const onChange = ownerLobby({ picks: { p0: { c: "c5", device: DEVICE_A } } });
+    choose(select("p0"), "");
+    const picks = lastConfig(onChange).picks;
+    expect(picks).toEqual({ p0: { c: null, device: DEVICE_A } });
+    onChange.mockClear();
+    ownerLobby({ picks: picks as NonNullable<Config["picks"]> });
+    expect(select("p0").value).toBe("");
+  });
+
+  it("puts the characters above the world settings", () => {
+    ownerLobby({});
+    expect(host.querySelector(".stack")?.firstElementChild?.className).toBe("mod-lobby-chars");
+  });
+
   it("a new world's lobby (no saved characters) shows no list", () => {
     act(() =>
       root.render(

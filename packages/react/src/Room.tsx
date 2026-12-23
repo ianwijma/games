@@ -5,6 +5,7 @@ import { Chat } from "./Chat";
 import { inviteLink } from "./code";
 import { copyText } from "./copy";
 import { minPlayersFor, playersNeeded, seatLayout, startLabel } from "./lobby";
+import type { LobbySave } from "./lobby-save";
 import { OwnerSlip } from "./OwnerSlips";
 import { ownerClosed, ownerClosedText, ownerClosedTitle, ownerScreen } from "./owner";
 import { leaveLabel, RealtimePlay } from "./RealtimePlay";
@@ -164,7 +165,10 @@ export function Room({
   onLeave,
   onReload,
   chat = true,
+  lobbySave,
 }: {
+  /** The save read for a room reloaded in the lobby, and whether a save is still used (2B). */
+  lobbySave?: LobbySave;
   game: AnyGame;
   session: AnySession;
   onExit(left?: boolean): void;
@@ -189,7 +193,7 @@ export function Room({
   if (roomMeta?.moved === true) movedRoom.current = true;
   const world = useWorldSave();
   // A Continue room's lobby shows what the game makes of the loaded save (owner's page only).
-  const savedData = world?.savedData ?? null;
+  const savedData = lobbySave?.spent ? null : (world?.savedData ?? lobbySave?.data ?? null);
   const saved = useMemo(
     () =>
       savedData !== null && isRealtimeModule(game) && game.savedLobby
@@ -465,6 +469,7 @@ export function Room({
                             id: p.id,
                             name: p.name,
                             ...(p.device !== undefined && { device: p.device }),
+                            ...(p.isOwner && { isOwner: true }),
                           })),
                           ...(saved !== undefined && { saved }),
                         })}
@@ -604,6 +609,7 @@ export function Room({
           theme={game.chatTheme}
           peek={game.chatPeek}
           autoClose={game.chatAutoClose}
+          enterKey={game.chatEnterKey}
           gameId={game.definition.id}
         />
       )}

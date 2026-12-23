@@ -135,7 +135,7 @@ describe("machinePut", () => {
 
   it("refuses a building that is not a machine, and bare ground", () => {
     const rig = setup("smelter");
-    rig.put("chest", X0 + 5, Y, 0);
+    rig.put("belt", X0 + 5, Y, 0);
     rig.give(0, "coal", 1);
     // Both tiles are in reach of the player at (X0+1.5, Y+4.5): 4 and 3 tiles across, 4 down.
     for (const x of [X0 + 5, X0 + 4]) {
@@ -170,22 +170,22 @@ describe("machinePut", () => {
     expect(m(rig).in[0]).toBe(2);
   });
 
-  it("out of reach says the same for a machine, a chest and bare ground; a machine in reach works from a far tile", () => {
+  it("out of reach says the same for a machine, a belt and bare ground; a machine in reach works from a far tile", () => {
     const rig = createRig(1);
     rig.put("crafter-1", X0, Y, 0); // tiles X0..X0+2 by Y..Y+2
-    rig.put("chest", X0 + 5, Y, 0);
+    rig.put("belt", X0 + 5, Y, 0);
     rig.give(0, "iron-plate", 2);
     const from = inv(rig).findIndex((s) => s?.item === "iron-plate");
     const putAt = (x: number, y: number) =>
       rig.act(0, { type: "machinePut", x, y, from, item: "iron-plate", slot: 0 });
     rig.place(0, X0 + 1.5, Y + 3.5);
     recipe(rig, "gear");
-    // 20 tiles away: the machine, the chest and the bare tile all say "too far", never "not a machine".
+    // 20 tiles away: the machine, the belt and the bare tile all say "too far", never "not a machine".
     rig.place(0, X0 + 21.5, Y + 3.5);
     for (const x of [X0, X0 + 5, X0 + 9]) {
       expect(() => putAt(x, Y)).toThrow(new GameError(M.tooFar));
     }
-    // In reach, the bare tile and the chest are "not a machine".
+    // In reach, the bare tile and the belt are "not a machine".
     rig.place(0, X0 + 7.5, Y + 3.5);
     for (const x of [X0 + 5, X0 + 9]) {
       expect(() => putAt(x, Y)).toThrow(new GameError(M.notAMachine));

@@ -83,13 +83,17 @@ export function setupRound(ctx: RealtimeSetup<Config>): Head {
   players.forEach((p, seat) => {
     const at = spawnOf(side, seat);
     state.players[p.id] = { ...at, job: null, craft: [] };
-    // Each seat plays a new character (d162); a room that continues a saved world says which
-    // saved one a seat plays (`config.picks`), and `saves.rejoin` puts it there. A seat with no
-    // pick is `fresh`: when a save is continued, `rejoin` gives it a real new id.
+    // Each seat plays a new character (d162). A room that continues a saved world says which
+    // saved one a seat plays (`config.picks`): that is only noted here, as `want`, and
+    // `saves.rejoin` puts it there. A Start without a save keeps the new characters.
     const pick = config.picks && Object.hasOwn(config.picks, p.id) ? config.picks[p.id] : undefined;
-    state.plays[p.id] = pick?.c
-      ? { c: pick.c, name: p.name, device: pick.device }
-      : { c: charId(seat + 1), name: p.name, device: pick?.device ?? p.device ?? "", fresh: true };
+    state.plays[p.id] = {
+      c: charId(seat + 1),
+      name: p.name,
+      device: pick?.device ?? p.device ?? "",
+      fresh: true,
+      ...(pick?.c && { want: pick.c }),
+    };
   });
   state.nextChar = players.length + 1;
   return state;
