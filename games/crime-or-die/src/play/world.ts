@@ -46,6 +46,7 @@ import type { Goods } from "../shops/kinds";
 import { doorOf, layoutOf, WALL } from "../shops/layout";
 import { type Unit, unitOf } from "../shops/units";
 import { Body, type Flow } from "../traffic/flow";
+import type { Rounder } from "../traffic/rounds";
 
 /** Which car stands on a parking place: the drawer knows, because it painted it there. */
 export type ParkedLook = (zone: ZoneName, dice: number) => { vehicle: Vehicle; colour: Rgb };
@@ -128,6 +129,7 @@ const BREAKS = new Set([
   "trash-bags",
 ]);
 const TOW = vehicleOf("goliard");
+const TRACTOR = vehicleOf("clodhopper");
 /** From how far a shop is furnished, and how many stay so. */
 const [NEAR_DOOR, MOST_SHOPS] = [28, 12];
 /** What you have in your pocket when you begin. */
@@ -514,6 +516,26 @@ export class World {
     return car;
   }
 
+  /** Tractors at work close by. */
+  private tractors(x: number, y: number): Rounder[] {
+    const all = this.flow.rounds.at(this.flow.time, x - 15, y - 15, x + 15, y + 15);
+    return all.filter((r) => r.tractor);
+  }
+  /** A tractor somebody takes or runs into. The machine behind it stays in the field. */
+  private offField(r: Rounder): Loose {
+    this.flow.rounds.take(r);
+    const car = this.free(
+      TRACTOR,
+      colourOf(TRACTOR, r.dice),
+      r.dice,
+      r.x,
+      r.y,
+      Math.atan2(r.dy, r.dx),
+    );
+    [car.vx, car.vy] = [r.dx * r.v, r.dy * r.v];
+    return car;
+  }
+
   // --- Getting in and out ---
 
   /** What they could get into from here. */
@@ -530,6 +552,9 @@ export class World {
       if (out < least) [best, least] = [{ label, get }, out];
     };
     for (const c of this.loose) if (c.damage < 100) try_(c, c.vehicle.label, () => c);
+    for (const r of this.tractors(x, y)) {
+      try_(boxOfTractor(r), TRACTOR.label, () => this.offField(r));
+    }
     for (const k of this.near.kerbs) {
       if (k.what !== "car") continue;
       const v = k.name ? vehicleOf(k.name) : this.look(k.zone, k.dice).vehicle;
@@ -777,7 +802,7 @@ export class World {
       out.push(this.boxOfKerb(k, v));
     }
     for (const c of this.loose) out.push(c, ...(c.trailer ? [c.trailer] : []));
-    out.push(...this.trailers);
+    out.push(...this.trailers, ...this.tractors(x, y).map(boxOfTractor));
     for (const b of this.flow.bodies) {
       if (Math.abs(b.x - x) + Math.abs(b.y - y) < b.long + 6) out.push(...boxesOf(b));
     }
@@ -861,6 +886,9 @@ export class World {
       }
       const other = this.outOfTraffic(b);
       if (other) this.meet(car, other, hurt);
+    }
+    for (const r of this.tractors(car.x, car.y)) {
+      if (collide({ ...car }, boxOfTractor(r)) > 0) this.offField(r);
     }
     for (const o of this.loose) if (o !== car) this.meet(car, o, hurt);
     for (const t of this.trailers) {
@@ -1009,6 +1037,18 @@ export class World {
     this.earn(tank ? 1000 : 350, x, y);
   }
 }
+
+const boxOfTractor = (r: Rounder): Box => ({
+  x: r.x,
+  y: r.y,
+  dir: Math.atan2(r.dy, r.dx),
+  vx: 0,
+  vy: 0,
+  spin: 0,
+  long: TRACTOR.long,
+  wide: TRACTOR.wide,
+  mass: 5000,
+});
 
 /** Metres from a spot to the front of a shop. */
 function doorTo(u: Unit, x: number, y: number): number {

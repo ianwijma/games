@@ -48,7 +48,7 @@ const SIGNS: Record<string, Neon> = {
   "pencil-row": { blades: { part: 1, most: 4 }, roof: { part: 2, words: BARS, chance: 0.7 } },
   "karaoke-tower": {
     roof: { part: 0, words: ["KARAOKE"], chance: 1 },
-    blades: { part: 0, most: 3 },
+    blades: { part: 0, most: 0 },
   },
   "screen-corner": { screen: { part: 0 }, blades: { part: 0, most: 2 } },
   theatre: { flat: { part: 2, words: ["THEATRE"] } },
@@ -147,6 +147,21 @@ export function buildingSigns(
           o.box([a - 0.12, a + 0.12], [e - 0.12, e + 0.12], [p.top, p.top + 0.15], [255, 226, 150], PATTERN.light);
         }
       }
+    }
+  }
+  if (blades && roll(dice, 90) < 0.5) {
+    // A line of light along the edge of the roof: the thing you see best from straight above.
+    const p = partAt(blades.part);
+    if (p) {
+      const colour = colourOf(dice, 91);
+      const z: [number, number] = [p.top, p.top + 0.25];
+      o.box([p.u0, p.u1], [p.v0, p.v0 + 0.35], z, colour, PATTERN.light);
+      if (roll(dice, 92) < 0.6) {
+        for (const u of [p.u0, p.u1 - 0.35]) {
+          o.box([u, u + 0.35], [p.v0, p.v1], z, colour, PATTERN.light);
+        }
+      }
+      halo(glows, at((p.u0 + p.u1) / 2, p.v0), way, (p.u1 - p.u0) * 1.15, 12, p.top, colour, 75);
     }
   }
   if (blades) {

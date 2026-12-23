@@ -39,6 +39,8 @@ export class Solids {
   private dx = 1;
   private dy = 0;
   private floor = 0;
+  /** Boxes with their middle there are left out: what sails under a bridge. */
+  covered: ((x: number, y: number) => boolean) | null = null;
 
   /**
    * What follows is placed from here: `a` metres along the direction, `b` metres to its side, and
@@ -65,6 +67,7 @@ export class Solids {
     colour: Colour,
     pattern: number,
   ) {
+    if (this.covered?.((ends[0] + ends[2]) / 2, (ends[1] + ends[3]) / 2)) return;
     const [a, b, c, d] = heights;
     const { floor } = this;
     this.out.f(...ends, a + floor, b + floor, c + floor, d + floor, width, this.base);

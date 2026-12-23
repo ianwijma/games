@@ -25,6 +25,7 @@ import { type Crossing, Junctions, type Light, lightOf, type Mover } from "./jun
 import { type Dot, Line } from "./line";
 import { People, type Walker } from "./people";
 import { type Junction, type Lane, Roads, type Stretch, type Turn } from "./roads";
+import { Rounds } from "./rounds";
 
 export interface Area {
   x0: number;
@@ -183,6 +184,10 @@ export class Flow {
   bodies: Body[] = [];
   /** The time of the last step, in seconds. */
   now = Number.NaN;
+  /** The moment somebody looks at: a bit after that step. */
+  time = 0;
+  /** Tractors at work and boats. */
+  readonly rounds: Rounds;
   /** Cars per kilometre of street, people per kilometre of pavement, and the hour of the day. */
   cars = 25;
   walkers = 0;
@@ -218,6 +223,7 @@ export class Flow {
     this.seed = hash(city.thingSeed, 90, 1, 1);
     this.rng = new Rng(this.seed, 91);
     this.people = new People(this);
+    this.rounds = new Rounds(city, this.finder);
     this.lines = services.flatMap((s) => s.legs.map((_, leg): [Service, number] => [s, leg]));
   }
 
@@ -242,6 +248,7 @@ export class Flow {
 
   /** Brings everything to this moment, for what lies in and round `view`. */
   advance(now: number, view: Area) {
+    this.time = now;
     if (!(now - this.now < GAP && now >= this.now - TICK)) this.reset(now);
     this.view = view;
     this.look();

@@ -27,7 +27,7 @@ export { LANDMARK_SPOT } from "./landmarks";
 export { type FromLink, fromQuery, GENERATOR_VERSION, type LinkExtras, toQuery } from "./link";
 export { Ways } from "./network";
 export { hash, hashText, Rng, unit } from "./num";
-export { holds, inset, type Poly, polyAt } from "./poly";
+export { centroid, extent, holds, inset, type Poly, polyAt, spanAt } from "./poly";
 export { PRESETS, type Preset } from "./presets";
 export * from "./settings";
 export {

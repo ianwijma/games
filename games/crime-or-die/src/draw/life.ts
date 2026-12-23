@@ -6,6 +6,7 @@ import type { Body, Flow } from "../traffic/flow";
 import { lightOf } from "../traffic/junctions";
 import { drawPerson } from "./folk";
 import { type Bounds, Packer } from "./gl";
+import { drawLeft, drawRound } from "./rounds";
 import { type Colour, PATTERN, Solids } from "./solids";
 import { drawTrailer, drawVehicle } from "./vehicles";
 
@@ -41,6 +42,11 @@ export class Life {
     for (const b of flow.bodies) {
       if (b.car && on(b.x, b.y, 14)) this.car(b, part, now, height > PLAIN_CARS);
     }
+    for (const r of flow.rounds.at(now, view.x0 - 40, view.y0 - 40, view.x1 + 40, view.y1 + 40)) {
+      const under = r.boat ? flow.rounds.under(r) : null;
+      drawRound(this, r, now, height > PLAIN_CARS, under);
+    }
+    for (const r of flow.rounds.left) if (on(r.x, r.y, 12)) drawLeft(this, r);
     if (height < 700) this.signals(flow, now, on);
     if (!people || height > NO_FOLK) return;
     const plain = height > PLAIN_FOLK;
