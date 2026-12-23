@@ -33,20 +33,20 @@ Numbers in `[ ]` point to the sources. 10 m/s = 36 km/h. 1 g = 9.8 m/s².
 
 ## 1. Top-down driving games
 
-| Game                   | Praised                                                                         | Hated                                                                                 | Tag     |
-| ---------------------- | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- | ------- |
-| **GTA 1**              | Zooms out with speed.                                                           | Crashes into things you could not see. "Cars turn like shopping trolleys."            | V 4, 5  |
-| **GTA 2**              | Every car has its own 17 handling numbers.                                      | No good review of the driving found.                                                  | V 6, 7  |
-| **Chinatown Wars**     | The car straightens itself along the street.                                    | "Seriously touchy" steering. Many crashes.                                            | V 8     |
-| **Retro City Rampage** | Camera shifts ahead of the car. One reviewer loved steering by stick direction. | The same reviewer found car-relative steering "very awkward".                         | V 9, 10 |
-| **Micro Machines V4**  | Pure arcade racing.                                                             | Camera hides sharp bends. The leader sees less road.                                  | V 11    |
-| **Absolute Drift**     | A clean corner feels great. [S]                                                 | On phones nearly every tester blamed the controls: "sluggish", "fiddly", too drifty.  | V 12    |
-| **Art of Rally**       | "Being able to see everything". Made more predictable than Absolute Drift.      | The maker: fixing one handling value usually changes others.                          | V 13, 14 |
-| **Circuit Superstars** | "Sheer amount of subtlety". Smooth driving wins.                                | One review calls it unpredictable. [S]                                                | V 15    |
-| **Pako**               | Two touch zones. A slide works as a brake. [S]                                  | A small correction swerves you across the street.                                     | V 16    |
-| **Reckless Getaway 2** | Simple arrows. [S]                                                              | Cars drift off a straight line, no throttle. [S]                                      | S       |
-| **Geneshift**          | "Damn fun".                                                                     | No natural loss of grip. One player disliked steering by stick direction.             | V 17, 18 |
-| **American Fugitive**  | Full speed is "incredibly satisfying".                                          | Fast cars "felt like jello". Trees and traffic show up too late.                      | V 19    |
+| Game                   | Praised                                                                         | Hated                                                                                | Tag      |
+| ---------------------- | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | -------- |
+| **GTA 1**              | Zooms out with speed.                                                           | Crashes into things you could not see. "Cars turn like shopping trolleys."           | V 4, 5   |
+| **GTA 2**              | Every car has its own 17 handling numbers.                                      | No good review of the driving found.                                                 | V 6, 7   |
+| **Chinatown Wars**     | The car straightens itself along the street.                                    | "Seriously touchy" steering. Many crashes.                                           | V 8      |
+| **Retro City Rampage** | Camera shifts ahead of the car. One reviewer loved steering by stick direction. | The same reviewer found car-relative steering "very awkward".                        | V 9, 10  |
+| **Micro Machines V4**  | Pure arcade racing.                                                             | Camera hides sharp bends. The leader sees less road.                                 | V 11     |
+| **Absolute Drift**     | A clean corner feels great. [S]                                                 | On phones nearly every tester blamed the controls: "sluggish", "fiddly", too drifty. | V 12     |
+| **Art of Rally**       | "Being able to see everything". Made more predictable than Absolute Drift.      | The maker: fixing one handling value usually changes others.                         | V 13, 14 |
+| **Circuit Superstars** | "Sheer amount of subtlety". Smooth driving wins.                                | One review calls it unpredictable. [S]                                               | V 15     |
+| **Pako**               | Two touch zones. A slide works as a brake. [S]                                  | A small correction swerves you across the street.                                    | V 16     |
+| **Reckless Getaway 2** | Simple arrows. [S]                                                              | Cars drift off a straight line, no throttle. [S]                                     | S        |
+| **Geneshift**          | "Damn fun".                                                                     | No natural loss of grip. One player disliked steering by stick direction.            | V 17, 18 |
+| **American Fugitive**  | Full speed is "incredibly satisfying".                                          | Fast cars "felt like jello". Trees and traffic show up too late.                     | V 19     |
 
 For Hotline Miami I found nothing useful about driving. **Lessons (I):**
 
@@ -69,16 +69,16 @@ For Hotline Miami I found nothing useful about driving. **Lessons (I):**
 
 **GTA V `handling.meta`** [V 21, 22]
 
-| Field                          | Meaning                                                                        |
-| ------------------------------ | ------------------------------------------------------------------------------ |
-| `fMass`                        | Kilos. Only matters in crashes, not for speed or handling.                     |
-| `fInitialDriveForce`           | Pull. Times 10 is roughly m/s².                                                |
-| `fInitialDriveMaxFlatVel`      | Top speed of the engine, without drag.                                         |
-| `fBrakeForce`, `fHandBrakeForce` | Brake strength. The handbrake locks the rear wheels only.                    |
-| `fSteeringLock`                | Largest wheel angle in degrees. Shrinks with speed.                            |
-| `fTractionCurveMax` / `Min`    | Grip before sliding / while sliding, roughly in g.                             |
-| `fTractionCurveLateral`        | Slip angle range in degrees.                                                   |
-| `fDriveBiasFront`              | 0 = rear drive, 1 = front drive. [S]                                           |
+| Field                            | Meaning                                                    |
+| -------------------------------- | ---------------------------------------------------------- |
+| `fMass`                          | Kilos. Only matters in crashes, not for speed or handling. |
+| `fInitialDriveForce`             | Pull. Times 10 is roughly m/s².                            |
+| `fInitialDriveMaxFlatVel`        | Top speed of the engine, without drag.                     |
+| `fBrakeForce`, `fHandBrakeForce` | Brake strength. The handbrake locks the rear wheels only.  |
+| `fSteeringLock`                  | Largest wheel angle in degrees. Shrinks with speed.        |
+| `fTractionCurveMax` / `Min`      | Grip before sliding / while sliding, roughly in g.         |
+| `fTractionCurveLateral`          | Slip angle range in degrees.                               |
+| `fDriveBiasFront`                | 0 = rear drive, 1 = front drive. [S]                       |
 
 Real values, from a community copy of the stock file: [V 24]
 
@@ -98,29 +98,29 @@ Real values, from a community copy of the stock file: [V 24]
 Sliding costs only 1 to 20% of the grip: a slide is soft, not a cliff. The muscle car loses the most. [M]
 Vice City worked the same way: bus 5500 kg with grip 0.65, Cheetah 1200 kg with grip 1.3. [V 25b]
 
-| Game             | Point                                                                                                                       | Tag  |
-| ---------------- | --------------------------------------------------------------------------------------------------------------------------- | ---- |
-| **GTA IV vs V**  | Fans of IV want weight; V is "super arcadey and twitchy". They admit IV has "chronic understeer". (A GTA IV forum.)          | V 26 |
-| **Driver**       | "Big tail-out slides", "soft suspension, too much power for the chassis".                                                   | V 27 |
-| **Mafia**        | You feel weight and differences between cars. But slow cars make flat chases.                                                | V 28 |
-| **Saints Row**   | (2022) Handbrake so strong that any car drifts. Easy side swipe. Small bumps can launch you.                                 | V 29 |
-| **Burnout**      | A quick brake tap starts the drift.                                                                                         | S    |
-| **NFS Heat**     | The throttle sets the drift angle. Older ones felt "on-rails".                                                               | V 30 |
-| **Rocket League** | No gearbox, a force curve, mass left out of driving, simple side grip, 120 fixed steps a second. "Start simple."            | V 31 |
-| **Criterion talk** | Physics first, small help on top, the camera is part of handling.                                                         | S 32 |
+| Game               | Point                                                                                                               | Tag  |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------- | ---- |
+| **GTA IV vs V**    | Fans of IV want weight; V is "super arcadey and twitchy". They admit IV has "chronic understeer". (A GTA IV forum.) | V 26 |
+| **Driver**         | "Big tail-out slides", "soft suspension, too much power for the chassis".                                           | V 27 |
+| **Mafia**          | You feel weight and differences between cars. But slow cars make flat chases.                                       | V 28 |
+| **Saints Row**     | (2022) Handbrake so strong that any car drifts. Easy side swipe. Small bumps can launch you.                        | V 29 |
+| **Burnout**        | A quick brake tap starts the drift.                                                                                 | S    |
+| **NFS Heat**       | The throttle sets the drift angle. Older ones felt "on-rails".                                                      | V 30 |
+| **Rocket League**  | No gearbox, a force curve, mass left out of driving, simple side grip, 120 fixed steps a second. "Start simple."    | V 31 |
+| **Criterion talk** | Physics first, small help on top, the camera is part of handling.                                                   | S 32 |
 
 **For us (I):** weight means slow to answer and slow to stop. It must not mean "does not turn". From above you cannot see a
 car dive, so show weight with a small lean, tyre marks and sound.
 
 ## 3. Which physics model
 
-| Model                      | How                                                   | Good                                               | Bad                                                        | Use             |
-| -------------------------- | ----------------------------------------------------- | -------------------------------------------------- | ---------------------------------------------------------- | --------------- |
-| **A. On rails**            | A position along a lane                               | Almost free                                        | Cannot be pushed                                           | Traffic         |
-| **B. Split speed**         | Sideways speed fades away                             | 20 lines                                           | No front and rear, no real countersteer                    | Old test car    |
-| **C. Two axles, limited**  | Each axle stops its side slip, up to its grip         | Drift and understeer come by themselves. Stable.   | Needs tuning                                               | **Player cars** |
-| **D. Tyre curve**          | Force from a curve over the slip angle                | Realistic                                          | Divides by speed: shakes near standstill [V 33]. Many numbers. | No          |
-| **E. Four wheels, springs** | Full 3D                                              | Real weight and jumps                              | Costly, and mostly invisible from above                    | No              |
+| Model                       | How                                           | Good                                             | Bad                                                            | Use             |
+| --------------------------- | --------------------------------------------- | ------------------------------------------------ | -------------------------------------------------------------- | --------------- |
+| **A. On rails**             | A position along a lane                       | Almost free                                      | Cannot be pushed                                               | Traffic         |
+| **B. Split speed**          | Sideways speed fades away                     | 20 lines                                         | No front and rear, no real countersteer                        | Old test car    |
+| **C. Two axles, limited**   | Each axle stops its side slip, up to its grip | Drift and understeer come by themselves. Stable. | Needs tuning                                                   | **Player cars** |
+| **D. Tyre curve**           | Force from a curve over the slip angle        | Realistic                                        | Divides by speed: shakes near standstill [V 33]. Many numbers. | No              |
+| **E. Four wheels, springs** | Full 3D                                       | Real weight and jumps                            | Costly, and mostly invisible from above                        | No              |
 
 - C is close to the well-known Box2D top-down tutorial: cancel side slip up to a maximum. Lower maximum = more skid. [V 34]
 - **Friction circle:** `side² + along² <= limit²`. [V 36] We keep it: braking and power eat side grip.
@@ -128,12 +128,12 @@ car dive, so show weight with a small lean, tyre marks and sound.
 
 **The old test car** (model B), judged from its code. Numbers are M.
 
-| Good: keep it                                          | Missing or wrong                                                               |
-| ------------------------------------------------------ | ------------------------------------------------------------------------------ |
-| Steering by thumb direction works and is short         | No handbrake, no clean reverse, no slowing for corners                         |
-| Fixed steps of 1/120 s, so a drive can be repeated     | One car. No classes, no mass.                                                  |
-| Slopes, jumps, water, tunnels and rain                 | Turns like a toy: 39 m/s² (4 g) at 20 m/s                                      |
-| Slides along walls. Camera looks ahead and zooms.      | A round body of 1.3 m. A bus does not fit, and a hit never turns the car.      |
+| Good: keep it                                      | Missing or wrong                                                          |
+| -------------------------------------------------- | ------------------------------------------------------------------------- |
+| Steering by thumb direction works and is short     | No handbrake, no clean reverse, no slowing for corners                    |
+| Fixed steps of 1/120 s, so a drive can be repeated | One car. No classes, no mass.                                             |
+| Slopes, jumps, water, tunnels and rain             | Turns like a toy: 39 m/s² (4 g) at 20 m/s                                 |
+| Slides along walls. Camera looks ahead and zooms.  | A round body of 1.3 m. A bus does not fit, and a hit never turns the car. |
 
 It reaches 46 m/s and stops in 36 m. Fun, but every vehicle would feel the same.
 
@@ -154,42 +154,64 @@ const DT = 1 / 60; // two of these per game tick of 1/30 s
 function step(car, p, input, GRIP) {
   let u = car.vx * cos(car.h) + car.vy * sin(car.h);
   let v = -car.vx * sin(car.h) + car.vy * cos(car.h);
-  const speed = hypot(u, v), au = max(abs(u), 1), H = car.h;
+  const speed = hypot(u, v),
+    au = max(abs(u), 1),
+    H = car.h;
   const slide = u > 3 ? abs(atan2(v - p.b * car.w, u)) : 0;
   // 1. The handbrake fades in a big slide, and so does the gas.
   const hand = input.hand ? 1 - clamp((slide - 0.6) / 0.25, 0, 1) : 0;
-  let gas = input.gas, brake = input.brake;
+  let gas = input.gas,
+    brake = input.brake;
   if (slide > 0.5) gas *= 1 - 0.8 * clamp((slide - 0.5) / 0.35, 0, 1);
   // 2. The most spin allowed now.
   const grip = min(p.gripFront, p.gripRear) * GRIP;
   let most = min(au / p.minRadius, (0.95 * grip) / au);
   if (input.hand) most = min(au / p.minRadius, max(most, p.steerRate * 0.5));
   // 3. Thumb direction to wanted spin. Slow down when the corner is sharp.
-  const off = turnTo(car.h, input.direction), sharp = abs(off);
+  const off = turnTo(car.h, input.direction),
+    sharp = abs(off);
   const spin = clamp(p.steerRate * off, -most, most);
   if (!input.hand && sharp > 0.35) {
     const corner = sqrt(0.9 * grip * p.minRadius * 1.6);
     const allowed = p.top + (corner - p.top) * sqrt(clamp((sharp - 0.35) / 0.9, 0, 1));
-    if (u > allowed) { gas = 0; brake = max(brake, clamp((u - allowed) / 2, 0, 0.8)); }
-    else gas = min(gas, clamp((allowed - u) / 2, 0, 1));
+    if (u > allowed) {
+      gas = 0;
+      brake = max(brake, clamp((u - allowed) / 2, 0, 0.8));
+    } else gas = min(gas, clamp((allowed - u) / 2, 0, 1));
   }
   // 4. Turn the front wheels. 0.9 is the countersteer help.
-  const want = clamp(0.9 * atan2(v + p.a * spin, au) + 0.1 * atan2(p.L * spin, au), -p.lock, p.lock);
+  const want = clamp(
+    0.9 * atan2(v + p.a * spin, au) + 0.1 * atan2(p.L * spin, au),
+    -p.lock,
+    p.lock,
+  );
   car.steer += clamp(want - car.steer, -p.steerRate * DT, p.steerRate * DT);
   // 5. Tyres: stop the side slip, never harder than the grip.
-  let vf = v + p.a * car.w, vr = v - p.b * car.w; const bite = 1 - exp(-DT / p.bite);
+  let vf = v + p.a * car.w,
+    vr = v - p.b * car.w;
+  const bite = 1 - exp(-DT / p.bite);
   const curve = (s) => 1 - 0.2 * clamp((abs(s) / max(speed, 3) - 0.12) / 0.35, 0, 1); // a slide costs 20%
   const slipF = vf * cos(car.steer) - u * sin(car.steer);
-  const useF = brake * 0.5, useR = max(useF, p.loose * gas * clamp(1 - u / p.top, 0, 1));
+  const useF = brake * 0.5,
+    useR = max(useF, p.loose * gas * clamp(1 - u / p.top, 0, 1));
   const capF = p.gripFront * GRIP * DT * curve(slipF) * sqrt(1 - useF * useF);
-  const capR = p.gripRear * GRIP * DT * curve(vr) * sqrt(1 - useR * useR) * (1 + (p.handGrip - 1) * hand);
-  const jf = clamp(-slipF * bite, -capF, capF), jr = clamp(-vr * bite, -capR, capR);
+  const capR =
+    p.gripRear * GRIP * DT * curve(vr) * sqrt(1 - useR * useR) * (1 + (p.handGrip - 1) * hand);
+  const jf = clamp(-slipF * bite, -capF, capF),
+    jr = clamp(-vr * bite, -capR, capR);
   const before = u * u + v * v;
-  vf += jf * cos(car.steer); vr += jr; u -= (jf * sin(car.steer) * p.b) / p.L;
-  v = (vf * p.b + vr * p.a) / p.L; car.w = (vf - vr) / p.L;
+  vf += jf * cos(car.steer);
+  vr += jr;
+  u -= (jf * sin(car.steer) * p.b) / p.L;
+  v = (vf * p.b + vr * p.a) / p.L;
+  car.w = (vf - vr) / p.L;
   // 6. On the gas, give back half of the energy the bend ate.
   const after = u * u + v * v;
-  if (gas > 0 && before > after && speed > 1) { const k = sqrt((after + before) / 2 / after); u *= k; v *= k; }
+  if (gas > 0 && before > after && speed > 1) {
+    const k = sqrt((after + before) / 2 / after);
+    u *= k;
+    v *= k;
+  }
   // 7. Engine, brake, handbrake, rolling out. toward0 never passes zero.
   const goal = p.top * input.push; // thumb push, 0..1
   const pull = p.launch * gas * max(0, 1 - (max(u, 0) / (1.02 * p.top)) ** 2);
@@ -197,23 +219,26 @@ function step(car, p, input, GRIP) {
   u = toward0(u, p.brake * (brake + 0.35 * hand) * GRIP * DT);
   if (gas === 0 && brake === 0) u = toward0(u, (1.5 + 0.06 * abs(u)) * DT);
   // 8. Move.
-  car.vx = cos(H) * u - sin(H) * v; car.vy = sin(H) * u + cos(H) * v;
-  car.h += car.w * DT; car.x += car.vx * DT; car.y += car.vy * DT;
+  car.vx = cos(H) * u - sin(H) * v;
+  car.vy = sin(H) * u + cos(H) * v;
+  car.h += car.w * DT;
+  car.x += car.vx * DT;
+  car.y += car.vy * DT;
 }
 ```
 
 Input: `minRadius = sqrt(R² - L²)` and `lock = asin(L / R)`, with `R` = half the turning circle minus half the width.
 Not in the prototype: reverse, slopes, air, crashes. Take slopes and air from the old car. In the air tyres do nothing.
 
-| Point            | Finding                                                                                                          | Tag  |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------- | ---- |
-| Cost             | About 160 ns a step on the dev machine. Finding walls will cost more than tyres. Phones not tested.               | M    |
-| Step size        | A 6 s drive ended about 2 m apart at 1/60 and 1/120. At 1/30 it was 12 m off. Never mix steps.                    | M    |
-| Same result      | `sin`, `exp` and `atan2` may differ slightly between browsers. So predict and correct; never expect equal bits.   | S    |
-| Today            | `@games/realtime`: 30 ticks and 15 snapshots a second. `predict` replays unhandled controls, but returns a point. | V 40 |
-| Needed           | Own car in the snapshot: x, y, heading, vx, vy, spin, steer. Replay from there.                                   | I    |
-| Correction       | Small error: fade the picture over 0.1 to 0.2 s. Big error or crash: jump.                                        | I    |
-| Other cars       | Hard to predict, says Rocket League. [V 31] Show them a bit late. The host decides crashes.                       | V, I |
+| Point       | Finding                                                                                                           | Tag  |
+| ----------- | ----------------------------------------------------------------------------------------------------------------- | ---- |
+| Cost        | About 160 ns a step on the dev machine. Finding walls will cost more than tyres. Phones not tested.               | M    |
+| Step size   | A 6 s drive ended about 2 m apart at 1/60 and 1/120. At 1/30 it was 12 m off. Never mix steps.                    | M    |
+| Same result | `sin`, `exp` and `atan2` may differ slightly between browsers. So predict and correct; never expect equal bits.   | S    |
+| Today       | `@games/realtime`: 30 ticks and 15 snapshots a second. `predict` replays unhandled controls, but returns a point. | V 40 |
+| Needed      | Own car in the snapshot: x, y, heading, vx, vy, spin, steer. Replay from there.                                   | I    |
+| Correction  | Small error: fade the picture over 0.1 to 0.2 s. Big error or crash: jump.                                        | I    |
+| Other cars  | Hard to predict, says Rocket League. [V 31] Show them a bit late. The host decides crashes.                       | V, I |
 
 **Traffic (I):** rail (model A) until hit, shot or fleeing. Then loose (model C). Nearly still for 2 s near a lane: glide
 back to the rail. Driver: San Francisco also took far cars out of the physics and placed them on their path. [V 3]
@@ -222,15 +247,15 @@ back to the rail. Driver: San Francisco also took far cars out of the physics an
 
 **Thumb to car** (all I; the first three are what the prototype does)
 
-| Thumb                                                        | Car                                                                                      |
-| ------------------------------------------------------------ | ---------------------------------------------------------------------------------------- |
-| Push (dead zone 12%)                                         | Sets the wanted speed                                                                    |
-| Up to 20 degrees off                                         | Turns without slowing                                                                    |
-| 20 to 70 degrees off, or more                                | Brakes to corner speed while turning                                                     |
-| Almost straight back (over 165 degrees), moving              | U-turn. Pick a side and keep it, or it flickers left and right.                          |
-| Back at standstill (under 1.5 m/s, over 120 degrees)         | **Reverse** (row 151): the tail goes to the thumb                                        |
-| While reversing                                              | Stay in reverse until released, or until the thumb is under 60 degrees from the nose     |
-| Nose stuck: gas, under 0.5 m/s for 0.4 s, thumb 35+ degrees off | Reverse up to 1 s with opposite steering, then go. Only if it is free behind.         |
+| Thumb                                                           | Car                                                                                  |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| Push (dead zone 12%)                                            | Sets the wanted speed                                                                |
+| Up to 20 degrees off                                            | Turns without slowing                                                                |
+| 20 to 70 degrees off, or more                                   | Brakes to corner speed while turning                                                 |
+| Almost straight back (over 165 degrees), moving                 | U-turn. Pick a side and keep it, or it flickers left and right.                      |
+| Back at standstill (under 1.5 m/s, over 120 degrees)            | **Reverse** (row 151): the tail goes to the thumb                                    |
+| While reversing                                                 | Stay in reverse until released, or until the thumb is under 60 degrees from the nose |
+| Nose stuck: gas, under 0.5 m/s for 0.4 s, thumb 35+ degrees off | Reverse up to 1 s with opposite steering, then go. Only if it is free behind.        |
 
 - Reverse is the same code with `off = turnTo(car.h + pi, direction)`, and the wheels the other way. Top 8 m/s, big ones 4.
 - **Road help:** within 12 degrees of the street and with a calm thumb, line up gently. Chinatown Wars and GTA 1 did it.
@@ -240,11 +265,11 @@ back to the rail. Driver: San Francisco also took far cars out of the physics an
 
 **Delay**
 
-| Fact                                                                                                         | Tag  |
-| ------------------------------------------------------------------------------------------------------------ | ---- |
-| Racing study: 50 ms is hardly noticed, 100 ms is acceptable, 200 ms is clearly seen.                         | V 37 |
-| Touch screens alone take 50 to 200 ms. While dragging, people can notice 11 ms.                              | V 38 |
-| Prototype following a line: under 0.5 m off in all vehicles with 200 ms. At 300 ms the muscle car weaves 1.1 m. | M |
+| Fact                                                                                                            | Tag  |
+| --------------------------------------------------------------------------------------------------------------- | ---- |
+| Racing study: 50 ms is hardly noticed, 100 ms is acceptable, 200 ms is clearly seen.                            | V 37 |
+| Touch screens alone take 50 to 200 ms. While dragging, people can notice 11 ms.                                 | V 38 |
+| Prototype following a line: under 0.5 m off in all vehicles with 200 ms. At 300 ms the muscle car weaves 1.1 m. | M    |
 
 So the own car moves on the next frame, before the host answers. Add no smoothing filter: the steer rate is the smoothing. [I]
 
@@ -258,21 +283,21 @@ So the own car moves on the next frame, before the host answers. Add no smoothin
 
 **Picture and sound (I)**
 
-| Part             | Rule                                                                                                  |
-| ---------------- | ----------------------------------------------------------------------------------------------------- |
-| Speed-up         | Strong first, then fading. 90% of top speed in 3 to 9 s.                                              |
-| Gears            | Sound only, 4 to 6 of them.                                                                           |
-| Rolling out      | Slow: a sedan needs 13 s from top speed. [M]                                                          |
-| Marks and smoke  | When a tyre is at its limit. Smoke from the rear only, never hiding the road.                         |
-| Shake            | On hits only. At most 0.3 m, gone in 0.2 s. Can be switched off.                                      |
-| Weight           | Body leans 0.1 to 0.2 m outwards, slower for big ones. Squeal starts just before the grip ends.       |
+| Part            | Rule                                                                                            |
+| --------------- | ----------------------------------------------------------------------------------------------- |
+| Speed-up        | Strong first, then fading. 90% of top speed in 3 to 9 s.                                        |
+| Gears           | Sound only, 4 to 6 of them.                                                                     |
+| Rolling out     | Slow: a sedan needs 13 s from top speed. [M]                                                    |
+| Marks and smoke | When a tyre is at its limit. Smoke from the rear only, never hiding the road.                   |
+| Shake           | On hits only. At most 0.3 m, gone in 0.2 s. Can be switched off.                                |
+| Weight          | Body leans 0.1 to 0.2 m outwards, slower for big ones. Squeal starts just before the grip ends. |
 
 **Camera.** Needed view ahead = half a second to react plus a full stop. [M]
 
-| At         | Hatch | Van | Sedan | Sports | Muscle | Bus |
-| ---------- | ----- | --- | ----- | ------ | ------ | --- |
-| Top speed  | 30 m  | 35 m | 39 m | 49 m   | 56 m   | 35 m |
-| 60% of top | 14 m  | 16 m | 18 m | 22 m   | 25 m   | 15 m |
+| At         | Hatch | Van  | Sedan | Sports | Muscle | Bus  |
+| ---------- | ----- | ---- | ----- | ------ | ------ | ---- |
+| Top speed  | 30 m  | 35 m | 39 m  | 49 m   | 56 m   | 35 m |
+| 60% of top | 14 m  | 16 m | 18 m  | 22 m   | 25 m   | 15 m |
 
 - Look ahead 0.6 s of travel, at most 30% of the screen. Follow the **travel direction**, not the nose. [I]
 - Short side of the screen: 60 m standing, 110 m at 20 m/s, 150 m at 38 m/s. Lorries 15% more. [I]
@@ -297,29 +322,29 @@ So the own car moves on the next frame, before the host answers. Add no smoothin
 
 Real masses already give the lorry its power. No trick needed.
 
-| Thing (all I)         | What happens                                                                                |
-| --------------------- | ------------------------------------------------------------------------------------------- |
+| Thing (all I)         | What happens                                                                                                        |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------- |
 | Fence, bin, lamp post | Fences and bins break: 5 to 10% speed lost. A lamp post breaks above 8 m/s (lorry 3 m/s): 25% lost. Slower: a wall. |
-| Tree, pillar, tram    | A wall. A tram also pushes and never brakes (row 135).                                      |
-| Person                | Falls from 3 m/s. Costs 0.5 m/s. Never blocks the car.                                      |
-| Rider on a bike       | Flies off above 7 m/s of hit speed (row 135).                                               |
-| Kerb                  | Never a wall. A thump, a tiny hop, 3% speed lost. Never turns the car.                      |
+| Tree, pillar, tram    | A wall. A tram also pushes and never brakes (row 135).                                                              |
+| Person                | Falls from 3 m/s. Costs 0.5 m/s. Never blocks the car.                                                              |
+| Rider on a bike       | Flies off above 7 m/s of hit speed (row 135).                                                                       |
+| Kerb                  | Never a wall. A thump, a tiny hop, 3% speed lost. Never turns the car.                                              |
 
 **Damage (I):** `(hit speed - 4)² x 0.35 x other mass / both masses`, at most 90 per hit. A wall counts as share 1. So a
 wall at 12 m/s costs 22, at 20 m/s 90. [M] One crash never kills a healthy car.
 
-| Damage | 0 to 25 | 25 to 60                          | 60 to 85                              | 85 to 100                              | 100                                |
-| ------ | ------- | --------------------------------- | ------------------------------------- | -------------------------------------- | ---------------------------------- |
-| State  | Dents   | Broken glass. Pull drops to 75%.  | Grey smoke. Steers 3 degrees crooked. | Black smoke, then fire. 6 s to get out. | Explodes. Tanker: twice as wide.   |
+| Damage | 0 to 25 | 25 to 60                         | 60 to 85                              | 85 to 100                               | 100                              |
+| ------ | ------- | -------------------------------- | ------------------------------------- | --------------------------------------- | -------------------------------- |
+| State  | Dents   | Broken glass. Pull drops to 75%. | Grey smoke. Steers 3 degrees crooked. | Black smoke, then fire. 6 s to get out. | Explodes. Tanker: twice as wide. |
 
-| Surface       | Game grip (I) | Extra drag (I) | Real peak grip [V 25] | Sedan, 90 degrees at 15 m/s [M] |
-| ------------- | ------------- | -------------- | --------------------- | ------------------------------- |
-| Dry road      | 1.0           | 0              | 0.8 to 0.9            | 14 m, 1.9 s                     |
-| Wet road      | 0.7           | 0              | 0.5 to 0.7            | 18 m, 2.5 s                     |
-| Dirt, gravel  | 0.65          | 1 m/s²         | 0.6 to 0.68           | not run                         |
-| Grass         | 0.5           | 2.5 m/s²       | not found             | 24 m, 3.4 s (without the drag)  |
-| Sand          | 0.4           | 5 m/s²         | not found             | 30 m, 4.1 s (without the drag)  |
-| Snow, ice     | 0.25          | 0              | 0.2, 0.1              | 47 m, 6.5 s                     |
+| Surface      | Game grip (I) | Extra drag (I) | Real peak grip [V 25] | Sedan, 90 degrees at 15 m/s [M] |
+| ------------ | ------------- | -------------- | --------------------- | ------------------------------- |
+| Dry road     | 1.0           | 0              | 0.8 to 0.9            | 14 m, 1.9 s                     |
+| Wet road     | 0.7           | 0              | 0.5 to 0.7            | 18 m, 2.5 s                     |
+| Dirt, gravel | 0.65          | 1 m/s²         | 0.6 to 0.68           | not run                         |
+| Grass        | 0.5           | 2.5 m/s²       | not found             | 24 m, 3.4 s (without the drag)  |
+| Sand         | 0.4           | 5 m/s²         | not found             | 30 m, 4.1 s (without the drag)  |
+| Snow, ice    | 0.25          | 0              | 0.2, 0.1              | 47 m, 6.5 s                     |
 
 Drag x 0.4 for SUV, pickup and tractor. Read the surface under each axle: rear on grass = the tail steps out. [I]
 
@@ -335,26 +360,26 @@ inside a ring of 12.5 m outer and 5.3 m inner radius. [V 41]
 - **Bite** = seconds the tyres need to grab: the best knob for weight. **Rate** = steering speed. **Loose** = how much the gas
   eats rear grip: the muscle car knob.
 
-| Vehicle       | Mass kg | Length x width | Axles       | Circle | Top m/s | 0-90% s (M) | Stop m (M) | U-turn m (M) | Grip front / rear | Hand | Pull / brake | Bite / rate / loose | Drift     | Feel                                              |
-| ------------- | ------- | -------------- | ----------- | ------ | ------- | ----------- | ---------- | ------------ | ----------------- | ---- | ------------ | ------------------- | --------- | ------------------------------------------------- |
-| Small hatch   | 1100    | 4.0 x 1.75     | 2.5 (0.42)  | 10.0   | 26      | 3.7         | 17         | 11.0         | 22 / 23           | 0.30 | 10 / 20      | 0.05 / 7 / 0        | Low       | Eager and nimble, never scary.                    |
-| Sedan         | 1450    | 4.7 x 1.85     | 2.8 (0.46)  | 11.0   | 30      | 4.2         | 23         | 12.3         | 20 / 21           | 0.28 | 10 / 19      | 0.07 / 6 / 0.15     | Medium    | The honest one: does what you ask.                |
-| Taxi          | 1600    | 4.9 x 1.9      | 2.9 (0.47)  | 10.5   | 29      | 4.3         | 23         | 11.9         | 19 / 19.5         | 0.25 | 9.5 / 18     | 0.09 / 6 / 0.15     | Medium    | Soft and worn, but turns tight.                   |
-| Sports car    | 1350    | 4.4 x 1.9      | 2.55 (0.52) | 11.0   | 38      | 3.6         | 30         | 11.6         | 27 / 28           | 0.28 | 15 / 24      | 0.035 / 8 / 0.3     | On demand | Sharp: sticks until you pull the brake.           |
-| Muscle car    | 1700    | 5.0 x 1.95     | 2.9 (0.48)  | 12.0   | 36      | 3.4         | 38         | 13.6         | 21 / 19           | 0.20 | 15 / 17      | 0.08 / 5.5 / 0.6    | High      | All engine: the tail wants to come round.         |
-| SUV           | 2300    | 4.9 x 2.0      | 2.9 (0.49)  | 12.0   | 29      | 4.5         | 24         | 14.3         | 16 / 17.5         | 0.28 | 9 / 17       | 0.12 / 5 / 0.1      | Low       | A sofa that does not mind grass.                  |
-| Pickup        | 2100    | 5.5 x 2.0      | 3.4 (0.46)  | 13.0   | 28      | 4.4         | 24         | 15.2         | 16.5 / 15         | 0.22 | 9 / 16       | 0.12 / 5 / 0.4      | Medium    | Light at the back, happy on dirt.                 |
-| Van           | 2400    | 5.8 x 2.05     | 3.5 (0.47)  | 13.0   | 25      | 5.4         | 22         | 15.4         | 14 / 15.5         | 0.28 | 6.5 / 14     | 0.14 / 4.5 / 0      | Very low  | Slow to answer, but carries the crew.             |
-| Box truck     | 6500    | 7.5 x 2.4      | 4.2 (0.52)  | 16.5   | 22      | 6.9         | 22         | 19.8         | 11 / 12.5         | 0.40 | 4.5 / 11     | 0.18 / 3.2 / 0      | None      | Plan ahead, then push through.                    |
-| Lorry, alone  | 8000    | 6.0 x 2.5      | 3.7 (0.35)  | 14.5   | 23      | 9.3         | 29         | 19.2         | 10 / 11.5         | 0.50 | 3.5 / 9      | 0.20 / 2.8 / 0      | None      | A short, angry brick.                             |
-| + trailer (I) | 26000   | 16.5 x 2.55    | + 7.7       | 22     | 20      | about 13    | about 34   | about 22     | 10 / 11.5         | off  | 2.3 / 6      | 0.20 / 2.8 / 0      | Trailer   | A moving wall that needs two lanes.               |
-| Tanker (I)    | 30000   | 15 x 2.55      | + 7.0       | 21     | 19      | about 14    | about 33   | about 21     | 9 / 10.5          | off  | 2 / 5.5      | 0.22 / 2.6 / 0      | Trailer   | The same wall, but everyone fears it.             |
-| Bus           | 12000   | 12 x 2.55      | 5.9 (0.58)  | 21.5   | 21      | 8.5         | 24         | 25.4         | 9.5 / 11          | 0.50 | 3.5 / 9      | 0.22 / 2.6 / 0      | None      | A ship: slow to turn, hard to stop.               |
-| Tractor       | 4500    | 4.5 x 2.2      | 2.6 (0.60)  | 10.0   | 12      | 4.2         | 7          | 11.2         | 10 / 11           | 0.60 | 4 / 10       | 0.10 / 3 / 0        | None      | Slow and silly, goes anywhere. Implement: + 3 m.  |
-| Police car    | 1750    | 5.0 x 1.95     | 2.95 (0.48) | 11.0   | 36      | 3.8         | 29         | 11.7         | 24 / 25           | 0.27 | 13.5 / 22    | 0.05 / 7 / 0.2      | On demand | The best all-rounder: worth stealing.             |
-| Motorbike     | 230     | 2.2 x 0.8      | 1.45 (0.50) | 6.5    | 38      | 3.1         | 40         | 7.2          | 24 / 25           | 0.55 | 17 / 18      | 0.03 / 9 / 0.15     | Medium    | Fastest through traffic. One hit throws you off.  |
-| Ambulance     | 3500    | 6.2 x 2.1      | 3.7 (0.50)  | 13.5   | 28      | 5.6         | 28         | 15.5         | 14.5 / 16         | 0.32 | 7 / 14       | 0.13 / 4.5 / 0      | Very low  | A van in a hurry.                                 |
-| Fire engine   | 13000   | 9.0 x 2.5      | 4.6 (0.52)  | 18.5   | 24      | 7.9         | 29         | 22.4         | 11 / 12.5         | 0.45 | 4.3 / 10     | 0.19 / 2.8 / 0      | None      | Nothing stops it, not even you.                   |
+| Vehicle       | Mass kg | Length x width | Axles       | Circle | Top m/s | 0-90% s (M) | Stop m (M) | U-turn m (M) | Grip front / rear | Hand | Pull / brake | Bite / rate / loose | Drift     | Feel                                             |
+| ------------- | ------- | -------------- | ----------- | ------ | ------- | ----------- | ---------- | ------------ | ----------------- | ---- | ------------ | ------------------- | --------- | ------------------------------------------------ |
+| Small hatch   | 1100    | 4.0 x 1.75     | 2.5 (0.42)  | 10.0   | 26      | 3.7         | 17         | 11.0         | 22 / 23           | 0.30 | 10 / 20      | 0.05 / 7 / 0        | Low       | Eager and nimble, never scary.                   |
+| Sedan         | 1450    | 4.7 x 1.85     | 2.8 (0.46)  | 11.0   | 30      | 4.2         | 23         | 12.3         | 20 / 21           | 0.28 | 10 / 19      | 0.07 / 6 / 0.15     | Medium    | The honest one: does what you ask.               |
+| Taxi          | 1600    | 4.9 x 1.9      | 2.9 (0.47)  | 10.5   | 29      | 4.3         | 23         | 11.9         | 19 / 19.5         | 0.25 | 9.5 / 18     | 0.09 / 6 / 0.15     | Medium    | Soft and worn, but turns tight.                  |
+| Sports car    | 1350    | 4.4 x 1.9      | 2.55 (0.52) | 11.0   | 38      | 3.6         | 30         | 11.6         | 27 / 28           | 0.28 | 15 / 24      | 0.035 / 8 / 0.3     | On demand | Sharp: sticks until you pull the brake.          |
+| Muscle car    | 1700    | 5.0 x 1.95     | 2.9 (0.48)  | 12.0   | 36      | 3.4         | 38         | 13.6         | 21 / 19           | 0.20 | 15 / 17      | 0.08 / 5.5 / 0.6    | High      | All engine: the tail wants to come round.        |
+| SUV           | 2300    | 4.9 x 2.0      | 2.9 (0.49)  | 12.0   | 29      | 4.5         | 24         | 14.3         | 16 / 17.5         | 0.28 | 9 / 17       | 0.12 / 5 / 0.1      | Low       | A sofa that does not mind grass.                 |
+| Pickup        | 2100    | 5.5 x 2.0      | 3.4 (0.46)  | 13.0   | 28      | 4.4         | 24         | 15.2         | 16.5 / 15         | 0.22 | 9 / 16       | 0.12 / 5 / 0.4      | Medium    | Light at the back, happy on dirt.                |
+| Van           | 2400    | 5.8 x 2.05     | 3.5 (0.47)  | 13.0   | 25      | 5.4         | 22         | 15.4         | 14 / 15.5         | 0.28 | 6.5 / 14     | 0.14 / 4.5 / 0      | Very low  | Slow to answer, but carries the crew.            |
+| Box truck     | 6500    | 7.5 x 2.4      | 4.2 (0.52)  | 16.5   | 22      | 6.9         | 22         | 19.8         | 11 / 12.5         | 0.40 | 4.5 / 11     | 0.18 / 3.2 / 0      | None      | Plan ahead, then push through.                   |
+| Lorry, alone  | 8000    | 6.0 x 2.5      | 3.7 (0.35)  | 14.5   | 23      | 9.3         | 29         | 19.2         | 10 / 11.5         | 0.50 | 3.5 / 9      | 0.20 / 2.8 / 0      | None      | A short, angry brick.                            |
+| + trailer (I) | 26000   | 16.5 x 2.55    | + 7.7       | 22     | 20      | about 13    | about 34   | about 22     | 10 / 11.5         | off  | 2.3 / 6      | 0.20 / 2.8 / 0      | Trailer   | A moving wall that needs two lanes.              |
+| Tanker (I)    | 30000   | 15 x 2.55      | + 7.0       | 21     | 19      | about 14    | about 33   | about 21     | 9 / 10.5          | off  | 2 / 5.5      | 0.22 / 2.6 / 0      | Trailer   | The same wall, but everyone fears it.            |
+| Bus           | 12000   | 12 x 2.55      | 5.9 (0.58)  | 21.5   | 21      | 8.5         | 24         | 25.4         | 9.5 / 11          | 0.50 | 3.5 / 9      | 0.22 / 2.6 / 0      | None      | A ship: slow to turn, hard to stop.              |
+| Tractor       | 4500    | 4.5 x 2.2      | 2.6 (0.60)  | 10.0   | 12      | 4.2         | 7          | 11.2         | 10 / 11           | 0.60 | 4 / 10       | 0.10 / 3 / 0        | None      | Slow and silly, goes anywhere. Implement: + 3 m. |
+| Police car    | 1750    | 5.0 x 1.95     | 2.95 (0.48) | 11.0   | 36      | 3.8         | 29         | 11.7         | 24 / 25           | 0.27 | 13.5 / 22    | 0.05 / 7 / 0.2      | On demand | The best all-rounder: worth stealing.            |
+| Motorbike     | 230     | 2.2 x 0.8      | 1.45 (0.50) | 6.5    | 38      | 3.1         | 40         | 7.2          | 24 / 25           | 0.55 | 17 / 18      | 0.03 / 9 / 0.15     | Medium    | Fastest through traffic. One hit throws you off. |
+| Ambulance     | 3500    | 6.2 x 2.1      | 3.7 (0.50)  | 13.5   | 28      | 5.6         | 28         | 15.5         | 14.5 / 16         | 0.32 | 7 / 14       | 0.13 / 4.5 / 0      | Very low  | A van in a hurry.                                |
+| Fire engine   | 13000   | 9.0 x 2.5      | 4.6 (0.52)  | 18.5   | 24      | 7.9         | 29         | 22.4         | 11 / 12.5         | 0.45 | 4.3 / 10     | 0.19 / 2.8 / 0      | None      | Nothing stops it, not even you.                  |
 
 **U-turns:** in an 11 m street only the motorbike has room to spare. The hatch needs exactly 11 m. All cars and vans fit an
 18 m avenue. The bus and fire engine need the 28 m boulevard. [M]
@@ -370,19 +395,19 @@ t += ((hitchSpeed.y * cos(t) - hitchSpeed.x * sin(t)) / D) * DT;   // hitchSpeed
 trailerAxle = hitch - D * (cos t, sin t);
 ```
 
-| Subject               | Rule                                                                                                                         | Tag |
-| --------------------- | ---------------------------------------------------------------------------------------------------------------------------- | --- |
-| **Folding in a bend** | In a steady bend `sin(angle)` is about `D / R`. On the lorry's own full lock (R = 5.1 m, D = 7.7 m) it folds in 3 s.          | M   |
-| **Fix**               | With a trailer: turning radius at least 8.5 m. Angle 69 degrees, front corner at 11.0 m, inside the EU ring.                  | M   |
-| **Stop**              | The angle never passes 80 degrees. At the stop both turn together.                                                           | I   |
-| **Reversing**         | A small error doubles every `0.69 x D` metres: in 2.7 s at 2 m/s. Not possible by thumb alone.                                | M   |
+| Subject               | Rule                                                                                                                                                                                                           | Tag  |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- |
+| **Folding in a bend** | In a steady bend `sin(angle)` is about `D / R`. On the lorry's own full lock (R = 5.1 m, D = 7.7 m) it folds in 3 s.                                                                                           | M    |
+| **Fix**               | With a trailer: turning radius at least 8.5 m. Angle 69 degrees, front corner at 11.0 m, inside the EU ring.                                                                                                   | M    |
+| **Stop**              | The angle never passes 80 degrees. At the stop both turn together.                                                                                                                                             | I    |
+| **Reversing**         | A small error doubles every `0.69 x D` metres: in 2.7 s at 2 m/s. Not possible by thumb alone.                                                                                                                 | M    |
 | **Reverse help**      | The thumb sets the wanted angle `g`, at most 35 degrees: `steer = atan(L x (sin(angle) / D + angle - g))`. It recovered from 20 degrees off. The thumb points where the trailer's tail must go. At most 3 m/s. | M, I |
-| **Swing out**         | If `speed x trailer spin` is above 9 m/s², the tail slides out, at most 25 degrees, and comes back in 0.6 s.                  | I   |
-| **Jackknife**         | Only by a big hit at speed. No handbrake with a trailer.                                                                     | I   |
-| **Crash**             | The trailer has its own box. A push goes 70% to the lorry. The rest turns the trailer.                                       | I   |
-| **Detach**            | A button under 2 m/s, or a hit above 14 m/s. It rolls on, slows by 3 m/s² and is then an obstacle.                            | I   |
-| **Attach**            | Reverse to within 1 m and 25 degrees. It clicks on.                                                                          | I   |
-| **Implement**         | Same code with D = 2.5 m, or simply a longer box.                                                                            | I   |
+| **Swing out**         | If `speed x trailer spin` is above 9 m/s², the tail slides out, at most 25 degrees, and comes back in 0.6 s.                                                                                                   | I    |
+| **Jackknife**         | Only by a big hit at speed. No handbrake with a trailer.                                                                                                                                                       | I    |
+| **Crash**             | The trailer has its own box. A push goes 70% to the lorry. The rest turns the trailer.                                                                                                                         | I    |
+| **Detach**            | A button under 2 m/s, or a hit above 14 m/s. It rolls on, slows by 3 m/s² and is then an obstacle.                                                                                                             | I    |
+| **Attach**            | Reverse to within 1 m and 25 degrees. It clicks on.                                                                                                                                                            | I    |
+| **Implement**         | Same code with D = 2.5 m, or simply a longer box.                                                                                                                                                              | I    |
 
 **Tried on the test track afterwards** (`driving-page/`), M: turn the countersteer help of section 4 off with a trailer.
 With it the tightest circle was 13.9 m instead of 9.5 m. Without it a U-turn takes 23 m: a boulevard, not an avenue. The
@@ -392,22 +417,22 @@ reverse help works: from a bend of 20 degrees it backs up straight. The swing ou
 
 **Automatic checks**, in Node, on every change. Sedan unless named.
 
-| #   | Check                                                            | Pass                                             | Prototype (M)                      |
-| --- | ---------------------------------------------------------------- | ------------------------------------------------ | ---------------------------------- |
-| 1   | Stop from top speed; 0 to 90%                                    | Within 10% of the table                          | 23 m; 4.2 s                        |
-| 2   | Wet stop                                                         | 1.3 to 1.6 times the dry one                     | 34 m                               |
-| 3   | U-turn at 4 m/s                                                  | Cars under 18 m, bus under 28 m                  | 12.3 m, bus 25.4 m                 |
-| 4   | Corner between two 11 m streets, body never over the kerb        | Possible from top speed if the thumb is in time  | Yes, all 16                        |
-| 5   | The same without corner braking                                  | Only for information                             | 19 m/s; sports 24; bus 12          |
-| 6   | Thumb jumps 90 degrees at 14 m/s                                 | Cars under 2 s, never below 8 m/s                | 1.7 s, 10 m/s                      |
-| 7   | Turning too far after that jump                                  | Under 2 degrees, never back and forth            | 0                                  |
-| 8   | Follow a line with 0.2 s delay                                   | Under 0.5 m off                                  | 0.04 m; lorry 0.44 m               |
-| 9   | Random thumb for 10 minutes, all vehicles                        | No broken numbers, not over top speed, slide under 10 degrees | Passed without handbrake: 7 degrees |
-| 10  | Handbrake U-turn at 14 m/s                                       | Inside 18 m, under 2.5 s, no full spin           | 17 m, **2.7 s: too slow**          |
-| 11  | Wall at 20 degrees                                               | Keeps over 75%, drives on by itself in 0.5 s     | 84% by formula                     |
-| 12  | Standing still for 60 s on a slope; same input twice             | Moves under 1 cm; exactly the same               | Not tested                         |
-| 13  | Trailer: random driving, then 30 s in reverse                    | Angle under 80 degrees                           | Reverse help only                  |
-| 14  | 8 player cars and 300 traffic cars                               | Under 2 ms a tick on a mid-range phone           | Not tested                         |
+| #   | Check                                                     | Pass                                                          | Prototype (M)                       |
+| --- | --------------------------------------------------------- | ------------------------------------------------------------- | ----------------------------------- |
+| 1   | Stop from top speed; 0 to 90%                             | Within 10% of the table                                       | 23 m; 4.2 s                         |
+| 2   | Wet stop                                                  | 1.3 to 1.6 times the dry one                                  | 34 m                                |
+| 3   | U-turn at 4 m/s                                           | Cars under 18 m, bus under 28 m                               | 12.3 m, bus 25.4 m                  |
+| 4   | Corner between two 11 m streets, body never over the kerb | Possible from top speed if the thumb is in time               | Yes, all 16                         |
+| 5   | The same without corner braking                           | Only for information                                          | 19 m/s; sports 24; bus 12           |
+| 6   | Thumb jumps 90 degrees at 14 m/s                          | Cars under 2 s, never below 8 m/s                             | 1.7 s, 10 m/s                       |
+| 7   | Turning too far after that jump                           | Under 2 degrees, never back and forth                         | 0                                   |
+| 8   | Follow a line with 0.2 s delay                            | Under 0.5 m off                                               | 0.04 m; lorry 0.44 m                |
+| 9   | Random thumb for 10 minutes, all vehicles                 | No broken numbers, not over top speed, slide under 10 degrees | Passed without handbrake: 7 degrees |
+| 10  | Handbrake U-turn at 14 m/s                                | Inside 18 m, under 2.5 s, no full spin                        | 17 m, **2.7 s: too slow**           |
+| 11  | Wall at 20 degrees                                        | Keeps over 75%, drives on by itself in 0.5 s                  | 84% by formula                      |
+| 12  | Standing still for 60 s on a slope; same input twice      | Moves under 1 cm; exactly the same                            | Not tested                          |
+| 13  | Trailer: random driving, then 30 s in reverse             | Angle under 80 degrees                                        | Reverse help only                   |
+| 14  | 8 player cars and 300 traffic cars                        | Under 2 ms a tick on a mid-range phone                        | Not tested                          |
 
 **Weak spots seen (M):** a handbrake corner is no quicker than a normal one (both 1.7 s for the sedan at 14 m/s). The muscle
 car needs 3.6 s for 90 degrees at 29 m/s. Big vehicles need 24 to 29 m for a corner at 14 m/s: turn the thumb early.
@@ -417,13 +442,13 @@ empty square, a long wall, parked cars, wet, grass and sand strips, a loading do
 
 **Judging feel:** phone first, 4 to 8 people, 10 minutes, no explanation. (Targets are first guesses, I)
 
-| Ask or count                                                        | Good                     |
-| ------------------------------------------------------------------- | ------------------------ |
-| Crashes a minute after 5 minutes, sedan, light traffic              | Under 2                  |
-| After a crash: "I did not see it" or "it did not do what I wanted"  | Each under 1 in 5        |
-| **Blind test:** all drawn as the same box. Which vehicle is this?   | 4 of 6 right             |
-| Getting out of the dead end                                         | Under 5 s, first try     |
-| Do they do handbrake turns for fun?                                 | Yes, without being asked |
+| Ask or count                                                       | Good                     |
+| ------------------------------------------------------------------ | ------------------------ |
+| Crashes a minute after 5 minutes, sedan, light traffic             | Under 2                  |
+| After a crash: "I did not see it" or "it did not do what I wanted" | Each under 1 in 5        |
+| **Blind test:** all drawn as the same box. Which vehicle is this?  | 4 of 6 right             |
+| Getting out of the dead end                                        | Under 5 s, first try     |
+| Do they do handbrake turns for fun?                                | Yes, without being asked |
 
 **Order (I):** sedan, camera, handbrake. Then sports car, van and bus as extremes. Then crashes, the rest, and trailers last.
 

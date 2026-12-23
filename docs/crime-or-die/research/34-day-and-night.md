@@ -27,31 +27,31 @@ How the light changes over a day, as smoothly as possible. Research date: 2026-1
 
 ## What we have now
 
-| Fact                                                                                       | Tag | Where                            |
-| ------------------------------------------------------------------------------------------ | --- | -------------------------------- |
-| `lightAt` has 9 moments with one colour and one darkness, and straight lines in between    | V   | `draw/art.ts`                    |
-| A shadow is dark violet laid over the ground at 42%, also at midnight                      | V   | `uShade` in `draw/view.ts`       |
-| The sun is fixed: 0.55 right, 0.65 down per metre. That is about 50 degrees high           | V, M | `uSun` in `draw/view.ts`        |
-| Shadow length is squeezed: `70z / (70 + z)`. A 100 m tower gives 35 m                      | V, M | `SHADOW_VERTEX`                 |
-| Wall light and hill light use a fixed sun too                                              | V   | `BUILDING_VERTEX`, `fillLand`    |
-| All lamps fade in together (`uGlow`). Windows already go on one at a time (`uLit`)         | V   | `draw/view.ts`, `draw/shaders.ts` |
-| A day is 15 minutes, last call at 2 minutes left, night is a shop screen                   | V   | rows 16, 25, 84                  |
-| The clock in the mockup counts down (2:41) and shows no hour. **So the hour may run unevenly** | V, I | `mockups/town-r2-landscape.webp` |
+| Fact                                                                                           | Tag  | Where                             |
+| ---------------------------------------------------------------------------------------------- | ---- | --------------------------------- |
+| `lightAt` has 9 moments with one colour and one darkness, and straight lines in between        | V    | `draw/art.ts`                     |
+| A shadow is dark violet laid over the ground at 42%, also at midnight                          | V    | `uShade` in `draw/view.ts`        |
+| The sun is fixed: 0.55 right, 0.65 down per metre. That is about 50 degrees high               | V, M | `uSun` in `draw/view.ts`          |
+| Shadow length is squeezed: `70z / (70 + z)`. A 100 m tower gives 35 m                          | V, M | `SHADOW_VERTEX`                   |
+| Wall light and hill light use a fixed sun too                                                  | V    | `BUILDING_VERTEX`, `fillLand`     |
+| All lamps fade in together (`uGlow`). Windows already go on one at a time (`uLit`)             | V    | `draw/view.ts`, `draw/shaders.ts` |
+| A day is 15 minutes, last call at 2 minutes left, night is a shop screen                       | V    | rows 16, 25, 84                   |
+| The clock in the mockup counts down (2:41) and shows no hour. **So the hour may run unevenly** | V, I | `mockups/town-r2-landscape.webp`  |
 
 ## 1. How games do it
 
-| Game                      | Real time for one day        | Day and night                                 | Tag                                                        |
-| ------------------------- | ---------------------------- | --------------------------------------------- | ---------------------------------------------------------- |
-| GTA III, Vice City, SA    | 24 min                       | Even clock                                    | V [GTA Wiki](https://gta.fandom.com/wiki/Time)             |
-| GTA IV, V, Online         | 48 min                       | Even clock. Online: same time for all players | V same page                                                |
-| GTA 2                     | None                         | PC: pick "noon" or "dusk"                     | V [iGTA](https://www.igrandtheftauto.com/gta2/the-setting) |
-| Chinatown Wars            | Has a cycle, length not found | -                                            | S [WikiGTA](https://en.wikigta.org/wiki/Grand_Theft_Auto:_Chinatown_Wars) |
-| **Stardew Valley**        | 14 min for 06:00 to 02:00    | You sleep through the rest. Closest to us     | V [Wiki](https://stardewvalleywiki.com/Day_Cycle)          |
-| Factorio                  | 7 min                        | 50% day, 20% dusk, 10% night, 20% dawn        | V [Wiki](https://wiki.factorio.com/Time)                   |
-| Don't Starve              | 8 min                        | Autumn: 8 parts day, 6 dusk, 2 night          | V [Wiki](https://dontstarve.wiki.gg/wiki/Day-Night_Cycle), split S |
-| Zelda: Ocarina of Time    | 2:30 day, 1:20 night         | Night runs twice as fast                      | V [Zelda Wiki](https://zeldawiki.wiki/wiki/Time)           |
-| Zelda: Breath of the Wild | 24 min                       | Night starts at 21:00                         | V same page                                                |
-| Project Zomboid           | 1 h or 1.5 h, sources differ | Settings for length and darkness of the night | S [guide](https://projectzom.com/day-length.html)          |
+| Game                      | Real time for one day         | Day and night                                 | Tag                                                                       |
+| ------------------------- | ----------------------------- | --------------------------------------------- | ------------------------------------------------------------------------- |
+| GTA III, Vice City, SA    | 24 min                        | Even clock                                    | V [GTA Wiki](https://gta.fandom.com/wiki/Time)                            |
+| GTA IV, V, Online         | 48 min                        | Even clock. Online: same time for all players | V same page                                                               |
+| GTA 2                     | None                          | PC: pick "noon" or "dusk"                     | V [iGTA](https://www.igrandtheftauto.com/gta2/the-setting)                |
+| Chinatown Wars            | Has a cycle, length not found | -                                             | S [WikiGTA](https://en.wikigta.org/wiki/Grand_Theft_Auto:_Chinatown_Wars) |
+| **Stardew Valley**        | 14 min for 06:00 to 02:00     | You sleep through the rest. Closest to us     | V [Wiki](https://stardewvalleywiki.com/Day_Cycle)                         |
+| Factorio                  | 7 min                         | 50% day, 20% dusk, 10% night, 20% dawn        | V [Wiki](https://wiki.factorio.com/Time)                                  |
+| Don't Starve              | 8 min                         | Autumn: 8 parts day, 6 dusk, 2 night          | V [Wiki](https://dontstarve.wiki.gg/wiki/Day-Night_Cycle), split S        |
+| Zelda: Ocarina of Time    | 2:30 day, 1:20 night          | Night runs twice as fast                      | V [Zelda Wiki](https://zeldawiki.wiki/wiki/Time)                          |
+| Zelda: Breath of the Wild | 24 min                        | Night starts at 21:00                         | V same page                                                               |
+| Project Zomboid           | 1 h or 1.5 h, sources differ  | Settings for length and darkness of the night | S [guide](https://projectzom.com/day-length.html)                         |
 
 ### Real values: Vice City, sunny
 
@@ -73,14 +73,14 @@ A line holds: ambient, direct light, sky, sun, three shadow strengths, fog, ligh
 V, [Vice City timecyc.dat](https://gta.fandom.com/wiki/Timecyc.dat/GTAVC). Lessons: the evening has a **pink step** at 19:00,
 shadows are **weakest at dawn and dusk**, and night ambient is still 44% of noon (M).
 
-| Game         | From its files                                                                                    | Tag |
-| ------------ | ------------------------------------------------------------------------------------------------- | --- |
-| San Andreas  | 8 moments: 00, 05, 06, 07, 12, 19, 20, 22. Low sky 200 144 85 at 06:00, 167 118 65 at 20:00       | V [file](http://gta.rockstarvision.com/files/timecycle/timecyc_PC.dat) |
-| GTA V        | 13 moments. Sun 1.0 0.30 0.0 at 06:00, 1.0 0.94 0.99 at 12:00, 1.0 0.19 0.0 at 20:00               | V, but a [modded file](https://github.com/HumanTree92/VENT_FiveM_ModPack) |
-| Stardew      | Darkness 0.30 at 18:00, 0.75 at 20:00, at most 0.93. Changes every frame                          | V [Game1.cs](https://github.com/veywrn/StardewValley/blob/master/StardewValley/Game1.cs) |
-| Don't Starve | Day 255 230 158, dusk 150 150 150, night 0 0 0. Fades take 4, 6 and 8 s                           | V [script](https://github.com/penguin0616/dst_gamescripts) |
-| RimWorld     | Shadows fade out between day and night, sweep from side to side, but **always point down**        | V [GenCelestial.cs](https://github.com/josh-m/RW-Decompile/blob/master/RimWorld/GenCelestial.cs) |
-| Octopath II  | Day and night are run by the film timeline of Unreal                                              | S [interview](https://www.unrealengine.com/en-US/developer-interviews/octopath-traveler-ii-builds-a-bigger-bolder-world-in-its-stunning-hd-2d-style) |
+| Game         | From its files                                                                              | Tag                                                                                                                                                  |
+| ------------ | ------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| San Andreas  | 8 moments: 00, 05, 06, 07, 12, 19, 20, 22. Low sky 200 144 85 at 06:00, 167 118 65 at 20:00 | V [file](http://gta.rockstarvision.com/files/timecycle/timecyc_PC.dat)                                                                               |
+| GTA V        | 13 moments. Sun 1.0 0.30 0.0 at 06:00, 1.0 0.94 0.99 at 12:00, 1.0 0.19 0.0 at 20:00        | V, but a [modded file](https://github.com/HumanTree92/VENT_FiveM_ModPack)                                                                            |
+| Stardew      | Darkness 0.30 at 18:00, 0.75 at 20:00, at most 0.93. Changes every frame                    | V [Game1.cs](https://github.com/veywrn/StardewValley/blob/master/StardewValley/Game1.cs)                                                             |
+| Don't Starve | Day 255 230 158, dusk 150 150 150, night 0 0 0. Fades take 4, 6 and 8 s                     | V [script](https://github.com/penguin0616/dst_gamescripts)                                                                                           |
+| RimWorld     | Shadows fade out between day and night, sweep from side to side, but **always point down**  | V [GenCelestial.cs](https://github.com/josh-m/RW-Decompile/blob/master/RimWorld/GenCelestial.cs)                                                     |
+| Octopath II  | Day and night are run by the film timeline of Unreal                                        | S [interview](https://www.unrealengine.com/en-US/developer-interviews/octopath-traveler-ii-builds-a-bigger-bolder-world-in-its-stunning-hd-2d-style) |
 
 ### What players hate
 
@@ -92,15 +92,15 @@ shadows are **weakest at dawn and dusk**, and night ambient is still 44% of noon
 
 ## 2. The real sky
 
-| Moment          | Sun height  | Light             | Colour           | What you see from above (I)                                | Tag |
-| --------------- | ----------- | ----------------- | ---------------- | ---------------------------------------------------------- | --- |
-| Noon            | High        | -                 | 5,500 to 6,000 K | Bright roofs, short shadows, least colour                  | V [colour](https://en.wikipedia.org/wiki/Color_temperature) |
-| Golden hour     | About 0 to 6° | -               | About 3,500 K    | Orange roofs, violet streets with orange strips of light   | V [golden hour](https://en.wikipedia.org/wiki/Golden_hour_(photography)) |
-| Sunrise, sunset | 0°          | About 400 lux     | 1,850 to 2,000 K | Shadows melt away, neon starts                             | V colour, S [lux](https://en.wikipedia.org/wiki/Lux) |
-| Civil twilight  | 0 to -6°    | Down to 3.4 lux   | Pink, violet (I) | Lamps come on                                              | V [twilight](https://en.wikipedia.org/wiki/Twilight), S lux |
-| Blue hour       | -4 to -8°   | -                 | Deep blue        | Warm pools on cool ground. **This is our mockup**          | V [blue hour](https://en.wikipedia.org/wiki/Blue_hour) |
-| Nautical        | -6 to -12°  | Down to 0.008 lux | Dark blue (I)    | You read the street by its lights                          | V angle, S [lux](https://arxiv.org/pdf/1709.09558) |
-| Full moon       | -           | 0.05 to 0.3 lux   | -                | Same                                                       | S [lux](https://en.wikipedia.org/wiki/Lux) |
+| Moment          | Sun height    | Light             | Colour           | What you see from above (I)                              | Tag                                                                      |
+| --------------- | ------------- | ----------------- | ---------------- | -------------------------------------------------------- | ------------------------------------------------------------------------ |
+| Noon            | High          | -                 | 5,500 to 6,000 K | Bright roofs, short shadows, least colour                | V [colour](https://en.wikipedia.org/wiki/Color_temperature)              |
+| Golden hour     | About 0 to 6° | -                 | About 3,500 K    | Orange roofs, violet streets with orange strips of light | V [golden hour](https://en.wikipedia.org/wiki/Golden_hour_(photography)) |
+| Sunrise, sunset | 0°            | About 400 lux     | 1,850 to 2,000 K | Shadows melt away, neon starts                           | V colour, S [lux](https://en.wikipedia.org/wiki/Lux)                     |
+| Civil twilight  | 0 to -6°      | Down to 3.4 lux   | Pink, violet (I) | Lamps come on                                            | V [twilight](https://en.wikipedia.org/wiki/Twilight), S lux              |
+| Blue hour       | -4 to -8°     | -                 | Deep blue        | Warm pools on cool ground. **This is our mockup**        | V [blue hour](https://en.wikipedia.org/wiki/Blue_hour)                   |
+| Nautical        | -6 to -12°    | Down to 0.008 lux | Dark blue (I)    | You read the street by its lights                        | V angle, S [lux](https://arxiv.org/pdf/1709.09558)                       |
+| Full moon       | -             | 0.05 to 0.3 lux   | -                | Same                                                     | S [lux](https://en.wikipedia.org/wiki/Lux)                               |
 
 - At golden hour shadows are longer and **less dark** (V, golden hour page).
 - Shade looks blue because only the sky lights it (I). A clear blue sky is 15,000 to 27,000 K (V, colour page).
@@ -120,12 +120,12 @@ I mixed orange (255 158 76, strength 0.150) half and half with night blue (102 1
 **Oklab alone does not save us.** It gives [even steps](https://bottosson.github.io/posts/oklab/) (V), but opposite colours still cross grey.
 A hand-picked colour in between does work. A [pixel art guide](https://www.spritecook.ai/blog/pixel-art-day-night-cycle-color-lookup-table) does the same with a blue hour row (V).
 
-| Way                        | Verdict (I)                                                                     |
-| -------------------------- | ------------------------------------------------------------------------------- |
-| Few moments, straight lines | What we have. Kinks                                                            |
-| **Many moments, curve**    | **Take this.** Smooth, easy to tune, almost free                                |
-| Oklab between moments      | Not needed: the moments lie close together                                      |
-| Lookup texture             | Maybe later. Costs a pass, and also changes the lamps                           |
+| Way                         | Verdict (I)                                           |
+| --------------------------- | ----------------------------------------------------- |
+| Few moments, straight lines | What we have. Kinks                                   |
+| **Many moments, curve**     | **Take this.** Smooth, easy to tune, almost free      |
+| Oklab between moments       | Not needed: the moments lie close together            |
+| Lookup texture              | Maybe later. Costs a pass, and also changes the lamps |
 
 ### Our table
 
@@ -173,8 +173,10 @@ function slopes(sky: number[][], k: number): number[] {
 }
 /** From y0 to y1 with t from 0 to 1. m0 and m1 are the slopes times the hours in between. */
 const curve = (y0: number, m0: number, y1: number, m1: number, t: number) =>
-  y0 * (2 * t ** 3 - 3 * t * t + 1) + m0 * (t ** 3 - 2 * t * t + t) +
-  y1 * (3 * t * t - 2 * t ** 3) + m1 * (t ** 3 - t * t);
+  y0 * (2 * t ** 3 - 3 * t * t + 1) +
+  m0 * (t ** 3 - 2 * t * t + t) +
+  y1 * (3 * t * t - 2 * t ** 3) +
+  m1 * (t ** 3 - t * t);
 ```
 
 Work out the slopes once. After that it is 8 curves a frame. Background: [monotone cubic](https://en.wikipedia.org/wiki/Monotone_cubic_interpolation) (S).
@@ -205,23 +207,23 @@ function sunAt(hour: number): [number, number] {
 // In the shader, s = length of that vector: z = C * z / (C + z), with C = 70 / (1 + (s / 1.2)²)
 ```
 
-| Hour           | Vector      | House 6 m | Shop 12 m | Flat 30 m | Tower 100 m |
-| -------------- | ----------- | --------- | --------- | --------- | ----------- |
-| Now, all day   | 0.55 0.65   | 4.7 m     | 8.7 m     | 17.9 m    | 35.1 m      |
-| 06:30, 19:00   | ±1.70 0.30  | 8.2 m     | 13.6 m    | 22.4 m    | 32.1 m      |
-| 10:00, 15:30   | ±0.75 0.46  | 4.7 m     | 8.3 m     | 15.9 m    | 27.5 m      |
-| 12:45          | 0.00 0.50   | 2.7 m     | 5.0 m     | 10.0 m    | 18.7 m      |
-| 18:00          | 1.43 0.36   | 7.3 m     | 12.4 m    | 21.3 m    | 32.2 m      |
+| Hour         | Vector     | House 6 m | Shop 12 m | Flat 30 m | Tower 100 m |
+| ------------ | ---------- | --------- | --------- | --------- | ----------- |
+| Now, all day | 0.55 0.65  | 4.7 m     | 8.7 m     | 17.9 m    | 35.1 m      |
+| 06:30, 19:00 | ±1.70 0.30 | 8.2 m     | 13.6 m    | 22.4 m    | 32.1 m      |
+| 10:00, 15:30 | ±0.75 0.46 | 4.7 m     | 8.3 m     | 15.9 m    | 27.5 m      |
+| 12:45        | 0.00 0.50  | 2.7 m     | 5.0 m     | 10.0 m    | 18.7 m      |
+| 18:00        | 1.43 0.36  | 7.3 m     | 12.4 m    | 21.3 m    | 32.2 m      |
 
 All M. Without the cap the tower would reach 170 m at sunset.
 
-| Point   | Do this (I)                                                                                                  |
-| ------- | ------------------------------------------------------------------------------------------------------------ |
-| Fade    | Comes from the table: shadow and light become equal at 19:45                                                 |
-| Moon    | Fixed vector 0.45 0.55, about 14% darker than the light (M). Swap between 19:45 and 20:15, and at 06:00      |
-| Softness | Keep hard edges, they fit pixel art. At night a small dark spot under cars and people                       |
-| Walls   | `0.80 + 0.26 * dot(wall, sun)` instead of fixed numbers. The sun part goes to 0 at dusk                      |
-| Hills   | Store the slope (2 numbers) in the texture, not finished light. The shader does the rest                     |
+| Point    | Do this (I)                                                                                             |
+| -------- | ------------------------------------------------------------------------------------------------------- |
+| Fade     | Comes from the table: shadow and light become equal at 19:45                                            |
+| Moon     | Fixed vector 0.45 0.55, about 14% darker than the light (M). Swap between 19:45 and 20:15, and at 06:00 |
+| Softness | Keep hard edges, they fit pixel art. At night a small dark spot under cars and people                   |
+| Walls    | `0.80 + 0.26 * dot(wall, sun)` instead of fixed numbers. The sun part goes to 0 at dusk                 |
+| Hills    | Store the slope (2 numbers) in the texture, not finished light. The shader does the rest                |
 
 **Shimmer.** The fastest shadow is at noon: 0.09 m/s for a shop, 0.35 m/s for a 100 m tower. One 0.25 m pixel takes 2.7 s and 0.7 s (M).
 
@@ -256,13 +258,13 @@ every night, but homes and offices as a group are regular (S, [Dobler 2015](http
 | 22:00 | 45%   | 10%     | 35%        | 100%        | 100% |
 | 03:00 | 5%    | 4%      | 5%         | 60%         | 80%  |
 
-| Light          | Rule (I)                                                                                     |
-| -------------- | -------------------------------------------------------------------------------------------- |
-| Head lights    | On per car when `lamps > 0.35 + 0.25 * dice`. A flat cone in two steps                       |
-| Brake lights   | Always work. Small glow by day, bigger at night                                              |
-| Traffic lights | Always on. Glow on the ground only at night. Police lights always at full strength           |
-| Neon           | Steady, with a slow pulse under 10%                                                          |
-| Fire in barrel | Always on. Size and strength wobble about 8%                                                 |
+| Light          | Rule (I)                                                                                                                                      |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| Head lights    | On per car when `lamps > 0.35 + 0.25 * dice`. A flat cone in two steps                                                                        |
+| Brake lights   | Always work. Small glow by day, bigger at night                                                                                               |
+| Traffic lights | Always on. Glow on the ground only at night. Police lights always at full strength                                                            |
+| Neon           | Steady, with a slow pulse under 10%                                                                                                           |
+| Fire in barrel | Always on. Size and strength wobble about 8%                                                                                                  |
 | **Limit**      | Nothing big flashes more than 3 times a second (V, [WCAG](https://www.w3.org/WAI/WCAG22/Understanding/three-flashes-or-below-threshold.html)) |
 
 **On a phone outdoors.** Contrast with asphalt, for a phone of 800 nits that reflects 4.5% (both assumed), M:
@@ -283,12 +285,12 @@ So outdoors **the ground nearly disappears at night, but lights stay visible**. 
 
 ## 6. The orange
 
-| Source                         | Red divided by blue | Tag |
-| ------------------------------ | ------------------- | --- |
-| Our light now, at 18:30        | 1.39                | M   |
-| Vice City, 19:00, direct light | 1.46, more pink     | M   |
+| Source                         | Red divided by blue | Tag                                                                           |
+| ------------------------------ | ------------------- | ----------------------------------------------------------------------------- |
+| Our light now, at 18:30        | 1.39                | M                                                                             |
+| Vice City, 19:00, direct light | 1.46, more pink     | M                                                                             |
 | Pixel game, evening            | 1.67                | M, from [Crosley](https://blakecrosley.com/blog/pixel-art-light-weather-time) |
-| **Our new peak, 18:30**        | **1.86**            | M   |
+| **Our new peak, 18:30**        | **1.86**            | M                                                                             |
 
 - Up to about 2.0 it should read as light, above that as a filter (I, test by eye).
 - Orange light **next to** violet shade looks real. Orange everywhere looks fake (I).
@@ -311,30 +313,30 @@ lamps = Math.min(1, lamps + 0.25 * mute); // lamps come on earlier
 
 ## 7. Inside, metro and stations
 
-| Place                  | Light                                                                                    | Tag |
-| ---------------------- | ---------------------------------------------------------------------------------------- | --- |
-| Metro and halls        | Own fixed light 1.12 1.04 1.00, city above nearly black (row 177). Already built         | V   |
-| Rooms, later (row 28)  | Own light. Shop 1.15 1.05 0.90, office 1.05 1.10 1.12, bar 0.90 0.65 0.85                | I   |
-| Elevated station       | Follows the sun, plus own lamps when `lamps > 0.3`                                       | I   |
-| Windows and doors      | By day a patch of outside light on the floor. At night a warm wedge on the pavement      | I   |
+| Place                 | Light                                                                               | Tag |
+| --------------------- | ----------------------------------------------------------------------------------- | --- |
+| Metro and halls       | Own fixed light 1.12 1.04 1.00, city above nearly black (row 177). Already built    | V   |
+| Rooms, later (row 28) | Own light. Shop 1.15 1.05 0.90, office 1.05 1.10 1.12, bar 0.90 0.65 0.85           | I   |
+| Elevated station      | Follows the sun, plus own lamps when `lamps > 0.3`                                  | I   |
+| Windows and doors     | By day a patch of outside light on the floor. At night a warm wedge on the pavement | I   |
 
 **Eyes that adjust.** Real eyes need seconds for light and much longer for dark (S, [Wikipedia](https://en.wikipedia.org/wiki/Adaptation_(eye))).
 In an action game keep it short (I):
 
-| Move            | Timing                                                                   |
-| --------------- | ------------------------------------------------------------------------ |
-| Between floors  | Fade of 250 ms. This is all you get at night or with "reduce flashes"    |
-| Going out, day  | Start 25% too bright, normal after 500 ms                                |
-| Going in, day   | Start 20% too dark, normal after 700 ms                                  |
+| Move           | Timing                                                                |
+| -------------- | --------------------------------------------------------------------- |
+| Between floors | Fade of 250 ms. This is all you get at night or with "reduce flashes" |
+| Going out, day | Start 25% too bright, normal after 500 ms                             |
+| Going in, day  | Start 20% too dark, normal after 700 ms                               |
 
 ## 8. Time in the game
 
 Run the same smooth curve through these 7 points (I):
 
-| Real minute | 0     | 2     | 7     | 9     | 11    | 13        | 15    |
-| ----------- | ----- | ----- | ----- | ----- | ----- | --------- | ----- |
-| Hour        | 06:00 | 07:45 | 16:30 | 18:15 | 19:20 | 20:30     | 22:30 |
-| Moment      | Dawn  | Gold ends | Warm | Golden hour | Lamps | Last call | End |
+| Real minute | 0     | 2         | 7     | 9           | 11    | 13        | 15    |
+| ----------- | ----- | --------- | ----- | ----------- | ----- | --------- | ----- |
+| Hour        | 06:00 | 07:45     | 16:30 | 18:15       | 19:20 | 20:30     | 22:30 |
+| Moment      | Dawn  | Gold ends | Warm  | Golden hour | Lamps | Last call | End   |
 
 | Part (M)  | Dawn    | Bright day | Golden hour | Dusk    | Night   |
 | --------- | ------- | ---------- | ----------- | ------- | ------- |
@@ -343,34 +345,34 @@ Run the same smooth curve through these 7 points (I):
 The pace goes from 0.5 hours a minute at dusk to 2.1 at noon (M). Traffic, trams and jobs keep using **real seconds**.
 Only light, windows and who is on the street use the hour.
 
-| Case                    | What happens (I)                                                                        |
-| ----------------------- | --------------------------------------------------------------------------------------- |
-| Co-op, joining mid-day  | Everyone computes the hour from the shared day clock, so the light is right at once     |
-| Your clock is a bit off | Slide to the right time in 2 seconds, never jump                                        |
-| Paused                  | Solo menu, or waiting for the owner: the light stands still. Fires and neon go on       |
-| Day end                 | "End day" early: the rest runs by in 4 seconds. Next morning fades in from black        |
+| Case                    | What happens (I)                                                                    |
+| ----------------------- | ----------------------------------------------------------------------------------- |
+| Co-op, joining mid-day  | Everyone computes the hour from the shared day clock, so the light is right at once |
+| Your clock is a bit off | Slide to the right time in 2 seconds, never jump                                    |
+| Paused                  | Solo menu, or waiting for the owner: the light stands still. Fires and neon go on   |
+| Day end                 | "End day" early: the rest runs by in 4 seconds. Next morning fades in from black    |
 
 **Map page** (I). The slider now has steps of 15 minutes (V). Make it 0.01 hour. Add play and pause at 1x (a real day), 10x and 60x.
 Add jump buttons: dawn, noon, golden hour, blue hour, night. Show the hour and the real minute. Keep 19:30 as the start.
 
 ## 9. Cost
 
-| Number                  | Size | Used by                                | Second pass |
-| ----------------------- | ---- | -------------------------------------- | ----------- |
-| Light, saturation, lamps | 5   | All shaders (`uTint`, `uDark` and one new) | No      |
-| Shadow divided by light | 3    | Shadows, tree shadows                  | No          |
-| Sun vector and cap      | 3    | Shadows, walls, hills                  | No          |
-| Windows lit, by kind    | 4    | Buildings, solids                      | No          |
-| Milder light            | 3    | Cars and people                        | No          |
+| Number                   | Size | Used by                                    | Second pass |
+| ------------------------ | ---- | ------------------------------------------ | ----------- |
+| Light, saturation, lamps | 5    | All shaders (`uTint`, `uDark` and one new) | No          |
+| Shadow divided by light  | 3    | Shadows, tree shadows                      | No          |
+| Sun vector and cap       | 3    | Shadows, walls, hills                      | No          |
+| Windows lit, by kind     | 4    | Buildings, solids                          | No          |
+| Milder light             | 3    | Cars and people                            | No          |
 
 So about 18 numbers a frame and **no second pass**. Not measured on a phone yet.
 
-| Part (I)                                   | Low          | Mid        | High                          |
-| ------------------------------------------ | ------------ | ---------- | ----------------------------- |
-| Table, coloured moving shadows, noise      | Yes          | Yes        | Yes                           |
-| Pools of light                             | Street lamps | All        | All                           |
-| Head light cones                           | Own car      | Nearest 12 | All on screen                 |
-| Glints                                     | No           | Water      | Water and glass               |
+| Part (I)                                   | Low          | Mid        | High                            |
+| ------------------------------------------ | ------------ | ---------- | ------------------------------- |
+| Table, coloured moving shadows, noise      | Yes          | Yes        | Yes                             |
+| Pools of light                             | Street lamps | All        | All                             |
+| Head light cones                           | Own car      | Nearest 12 | All on screen                   |
+| Glints                                     | No           | Water      | Water and glass                 |
 | Soft glow round neon (needs a second pass) | No           | No         | Later, at a quarter of the size |
 
 The sky is cheap. Pools of light on top of each other are likely the costly part (I).

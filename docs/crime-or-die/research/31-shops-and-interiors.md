@@ -64,22 +64,22 @@ back doors. Goods stand outside (167). You see the floors of the place you are i
 
 ### Sizes
 
-| Kind                      | Real size                                            | Mark   |
-| ------------------------- | ---------------------------------------------------- | ------ |
-| Convenience store         | about 230 m²; all formats up to 465 m²               | V1     |
-| Gas station shop, sample  | 18.3 x 15.2 m; sales floor 159 m² of 253 m²          | V2     |
-| Supermarket               | 3,870 m² on average in 2018, 33,000 products         | V3     |
-| Restaurant, order at bar  | 260 m² with 100 seats                                | V4     |
-| Jeweller in a mall        | 150 m², of which 130 m² sales floor                  | V5     |
-| Car parts                 | 615 m² on average, 85 to 90% sales floor             | V6     |
-| Laundromat                | 93 to 465 m², average 202 m² (2014)                  | V7     |
-| Barber, 3 chairs          | 74 m²; 19 to 23 m² per chair                         | V8     |
-| Drugstore                 | about 1,250 m²                                       | S1     |
-| Hardware warehouse        | 9,660 m² plus 2,230 m² garden                        | V9     |
-| Target-like general store | middle group 11,600 m², small ones 2,800 m²          | V10, M |
-| Warehouse club            | 13,700 m², under 4,000 products                      | V11    |
-| Furniture, city format    | 5,800 m² on three floors                             | V12    |
-| Furniture, full size      | about 28,000 m²                                      | S2     |
+| Kind                      | Real size                                    | Mark   |
+| ------------------------- | -------------------------------------------- | ------ |
+| Convenience store         | about 230 m²; all formats up to 465 m²       | V1     |
+| Gas station shop, sample  | 18.3 x 15.2 m; sales floor 159 m² of 253 m²  | V2     |
+| Supermarket               | 3,870 m² on average in 2018, 33,000 products | V3     |
+| Restaurant, order at bar  | 260 m² with 100 seats                        | V4     |
+| Jeweller in a mall        | 150 m², of which 130 m² sales floor          | V5     |
+| Car parts                 | 615 m² on average, 85 to 90% sales floor     | V6     |
+| Laundromat                | 93 to 465 m², average 202 m² (2014)          | V7     |
+| Barber, 3 chairs          | 74 m²; 19 to 23 m² per chair                 | V8     |
+| Drugstore                 | about 1,250 m²                               | S1     |
+| Hardware warehouse        | 9,660 m² plus 2,230 m² garden                | V9     |
+| Target-like general store | middle group 11,600 m², small ones 2,800 m²  | V10, M |
+| Warehouse club            | 13,700 m², under 4,000 products              | V11    |
+| Furniture, city format    | 5,800 m² on three floors                     | V12    |
+| Furniture, full size      | about 28,000 m²                              | S2     |
 
 Our supermarket of 36 x 24 m is 22% of a real one (M). That suits the game: small
 enough to read, big enough to hide in (I).
@@ -103,12 +103,12 @@ No good source for shelf length in a supermarket. Our 6 to 10 m is a guess (I).
 
 ### Four ways to walk through a shop
 
-| Flow      | Where                        | Fixtures cover | Till                       | Mark    |
-| --------- | ---------------------------- | -------------- | -------------------------- | ------- |
-| Grid      | Supermarket, pharmacy        | 35 to 45%      | A row at the front         | V14     |
-| Racetrack | Department and general store | 25 to 35%      | Front or per department    | V14, S6 |
-| Free-flow | Clothes, gifts               | 15 to 25%      | Two thirds in, at a side   | V14     |
-| One way   | Furniture store              | not found      | At the end                 | V16, S2 |
+| Flow      | Where                        | Fixtures cover | Till                     | Mark    |
+| --------- | ---------------------------- | -------------- | ------------------------ | ------- |
+| Grid      | Supermarket, pharmacy        | 35 to 45%      | A row at the front       | V14     |
+| Racetrack | Department and general store | 25 to 35%      | Front or per department  | V14, S6 |
+| Free-flow | Clothes, gifts               | 15 to 25%      | Two thirds in, at a side | V14     |
+| One way   | Furniture store              | not found      | At the end               | V16, S2 |
 
 - The one-way store also has **shortcuts**: plain doors that are easy to miss (V16). In a
   chase that is gold. Order: showroom, restaurant, market hall, warehouse, tills (S2).
@@ -116,16 +116,16 @@ No good source for shelf length in a supermarket. Our 6 to 10 m is a guess (I).
 
 ### What makes the plan per kind
 
-| Kind           | Real layout                                                                | Mark  |
-| -------------- | -------------------------------------------------------------------------- | ----- |
-| Gas station    | 2 islands of 1.2 x 12 m, 9.1 m heart to heart. Roof 24 x 18 m, 4.6 m high  | V2    |
-| Pharmacy       | Counter at the back: you pass everything, thieves have far to run          | V17   |
-| Car parts      | A long counter splits the shop: you in front, parts racks behind           | V6    |
-| Gun shop       | Long guns on the wall behind the counter, 3 to 5 locked glass cases        | S7    |
-| Warehouse club | Goods on pallets, stock on racks above, entrance and exit controlled       | V11   |
-| Laundromat     | Dryers along the walls, washers in the middle                              | S8    |
-| Fast food      | Kitchen and back: 30 to 55% of the floor. 40 to 80 seats                   | S9    |
-| Department     | Cosmetics at the door: most profit                                         | S6    |
+| Kind           | Real layout                                                               | Mark |
+| -------------- | ------------------------------------------------------------------------- | ---- |
+| Gas station    | 2 islands of 1.2 x 12 m, 9.1 m heart to heart. Roof 24 x 18 m, 4.6 m high | V2   |
+| Pharmacy       | Counter at the back: you pass everything, thieves have far to run         | V17  |
+| Car parts      | A long counter splits the shop: you in front, parts racks behind          | V6   |
+| Gun shop       | Long guns on the wall behind the counter, 3 to 5 locked glass cases       | S7   |
+| Warehouse club | Goods on pallets, stock on racks above, entrance and exit controlled      | V11  |
+| Laundromat     | Dryers along the walls, washers in the middle                             | S8   |
+| Fast food      | Kitchen and back: 30 to 55% of the floor. 40 to 80 seats                  | S9   |
+| Department     | Cosmetics at the door: most profit                                        | S6   |
 
 ### People and robbers
 
@@ -172,15 +172,15 @@ We save space with **fewer** aisles, not narrower ones.
 
 ### What makes a hold-up fun (I)
 
-| Part       | Rule                                                                        |
-| ---------- | --------------------------------------------------------------------------- |
-| Sight line | From the door you see the till, not the whole shop                          |
-| Cover      | Low cover every 4 to 6 m, no line of fire along the whole shop              |
-| Two exits  | Front, and back to an alley or yard                                         |
-| Two jobs   | One aims at the clerk, one watches customers and door                       |
-| Alarm      | A button at the till and in the office. A free clerk needs 4 to 8 s for it  |
-| Safe       | In the back room. Takes longer, pays more. Only some shops have one         |
-| Risk       | Gun shop and pawn shop: the clerk shoots back                               |
+| Part       | Rule                                                                       |
+| ---------- | -------------------------------------------------------------------------- |
+| Sight line | From the door you see the till, not the whole shop                         |
+| Cover      | Low cover every 4 to 6 m, no line of fire along the whole shop             |
+| Two exits  | Front, and back to an alley or yard                                        |
+| Two jobs   | One aims at the clerk, one watches customers and door                      |
+| Alarm      | A button at the till and in the office. A free clerk needs 4 to 8 s for it |
+| Safe       | In the back room. Takes longer, pays more. Only some shops have one        |
+| Risk       | Gun shop and pawn shop: the clerk shoots back                              |
 
 ## 3. Our shops
 
@@ -203,40 +203,40 @@ Choking Hazard, Carat & Stick, Late Fees, Reasonable Clout, Sorry Grandma.
 Size: S = 6 to 12 m wide, 8 to 18 m deep. M = 14 to 30 x 12 to 25 m. L = 30 m or wider.
 Till: low, mid, high inside the $250 to $750 of row 126.
 
-| #   | Name                    | Winks at             | Size | Fits in                                 | You get                      | Till | Free |
-| --- | ----------------------- | -------------------- | ---- | --------------------------------------- | ---------------------------- | ---- | ---- |
-| 1   | Kickback & Sons         | Gun shop             | S    | brick-block, warehouse, strip-mall      | Guns, ammo                   | high | 0    |
-| 2   | Surplus to Requirements | Army surplus         | S, M | warehouse, loft, strip-mall             | Armour, bags                 | mid  | 2    |
-| 3   | Cartful Dodger          | Supermarket          | L    | supermarket, market-hall                | Food: heal now or later      | high | 0    |
-| 4   | 25 O'Clock              | Convenience store    | S, M | terrace, brick-block, tenement corners  | Snack: small heal            | low  | n    |
-| 5   | Gas Pains               | Gas station          | M    | **new: gas-station**                    | Repair kit, snack            | mid  | 0    |
-| 6   | Deacon Drumstick        | Fried chicken chain  | M    | diner, strip-mall                       | Big heal                     | mid  | 0    |
-| 7   | Patty Larceny           | Burger chain         | M    | diner, tower                            | Big heal                     | mid  | n    |
-| 8   | Cheesy Alibi            | Pizza slices         | S    | terrace, brick-block, arcade            | Heal                         | low  | 0    |
-| 9   | The Wrap Sheet          | Burrito chain        | S    | strip-mall, tower, boutiques            | Heal                         | low  | 2    |
-| 10  | Broth Case Scenario     | Noodle bar           | S    | terrace, loft, market-hall              | Slow heal                    | low  | 0    |
-| 11  | Grounds for Arrest      | Coffee and doughnuts | S    | tower, boutiques, loft                  | Coffee: sprint longer        | low  | 2    |
-| 12  | Over Queasy             | Roadside diner       | M    | diner                                   | Big heal, slow               | low  | n    |
-| 13  | Aimless                 | Target-like store    | L    | **new: big-box**, or department-store   | Food, clothes                | high | n    |
-| 14  | Pallet Cleanser         | Warehouse club       | L    | **new: big-box**                        | Team packs: heal, ammo       | high | n    |
-| 15  | Skrüloos                | Flat-pack furniture  | L    | **new: big-box**                        | Safehouse furniture          | high | 0    |
-| 16  | Haughty & Daughters     | Old department store | L    | department-store                        | Fancy clothes                | high | 0    |
-| 17  | Hems & Misdemeanors     | Fast fashion         | S, M | boutiques, strip-mall, tower            | Clothes                      | mid  | 0    |
-| 18  | Sole Suspect            | Trainers             | S    | boutiques, strip-mall, arcade           | Shoes: a bit faster          | mid  | 2    |
-| 19  | Dead Man's Cardigan     | Thrift shop          | S, M | terrace, warehouse, tenement            | Odd clothes, cheap           | low  | 0    |
-| 20  | Mild Side Effects       | Drugstore chain      | S, M | strip-mall, brick-block, tower          | Medkit                       | mid  | 0    |
-| 21  | Proof of Purchase       | Liquor store         | S    | corners, strip-mall                     | Bottles to throw             | mid  | 2    |
-| 22  | Pawnbroken              | Pawn shop            | S    | brick-block, tenement, strip-mall       | Sell loot, old guns          | mid  | n    |
-| 23  | Two Months' Salary      | Jeweller             | S    | boutiques, tower                        | Nothing: only loot           | high | 0    |
-| 24  | Warranty Void           | Electronics          | S, M | strip-mall, tower                       | Police scanner               | high | 0    |
-| 25  | Measure Never           | Hardware store       | M, L | warehouse, supermarket                  | Tools, repair kit            | mid  | 0    |
-| 26  | Bits Fell Off           | Car parts chain      | M    | strip-mall, warehouse                   | Car parts, nitro             | mid  | 0    |
-| 27  | Short Back & Lies       | Barber               | S    | terrace, brick-block                    | New hair: a little less heat | low  | 0    |
-| 28  | Inkriminated            | Tattoo shop          | S    | terrace, arcade, loft                   | Tattoos                      | low  | 0    |
-| 29  | Spotless Record         | Laundromat           | S    | tenement, brick-block, strip-mall       | Nothing. Big safe in back    | low  | 0    |
-| 30  | Some Assembly Regretted | Toy store            | M    | strip-mall, boutiques                   | Masks                        | mid  | n    |
-| 31  | Must Love Fleas         | Pet shop             | S, M | strip-mall, terrace                     | Nothing yet                  | low  | 0    |
-| 32  | Rewind or Else          | Video rental         | S    | strip-mall, arcade                      | Nothing yet                  | low  | n    |
+| #   | Name                    | Winks at             | Size | Fits in                                | You get                      | Till | Free |
+| --- | ----------------------- | -------------------- | ---- | -------------------------------------- | ---------------------------- | ---- | ---- |
+| 1   | Kickback & Sons         | Gun shop             | S    | brick-block, warehouse, strip-mall     | Guns, ammo                   | high | 0    |
+| 2   | Surplus to Requirements | Army surplus         | S, M | warehouse, loft, strip-mall            | Armour, bags                 | mid  | 2    |
+| 3   | Cartful Dodger          | Supermarket          | L    | supermarket, market-hall               | Food: heal now or later      | high | 0    |
+| 4   | 25 O'Clock              | Convenience store    | S, M | terrace, brick-block, tenement corners | Snack: small heal            | low  | n    |
+| 5   | Gas Pains               | Gas station          | M    | **new: gas-station**                   | Repair kit, snack            | mid  | 0    |
+| 6   | Deacon Drumstick        | Fried chicken chain  | M    | diner, strip-mall                      | Big heal                     | mid  | 0    |
+| 7   | Patty Larceny           | Burger chain         | M    | diner, tower                           | Big heal                     | mid  | n    |
+| 8   | Cheesy Alibi            | Pizza slices         | S    | terrace, brick-block, arcade           | Heal                         | low  | 0    |
+| 9   | The Wrap Sheet          | Burrito chain        | S    | strip-mall, tower, boutiques           | Heal                         | low  | 2    |
+| 10  | Broth Case Scenario     | Noodle bar           | S    | terrace, loft, market-hall             | Slow heal                    | low  | 0    |
+| 11  | Grounds for Arrest      | Coffee and doughnuts | S    | tower, boutiques, loft                 | Coffee: sprint longer        | low  | 2    |
+| 12  | Over Queasy             | Roadside diner       | M    | diner                                  | Big heal, slow               | low  | n    |
+| 13  | Aimless                 | Target-like store    | L    | **new: big-box**, or department-store  | Food, clothes                | high | n    |
+| 14  | Pallet Cleanser         | Warehouse club       | L    | **new: big-box**                       | Team packs: heal, ammo       | high | n    |
+| 15  | Skrüloos                | Flat-pack furniture  | L    | **new: big-box**                       | Safehouse furniture          | high | 0    |
+| 16  | Haughty & Daughters     | Old department store | L    | department-store                       | Fancy clothes                | high | 0    |
+| 17  | Hems & Misdemeanors     | Fast fashion         | S, M | boutiques, strip-mall, tower           | Clothes                      | mid  | 0    |
+| 18  | Sole Suspect            | Trainers             | S    | boutiques, strip-mall, arcade          | Shoes: a bit faster          | mid  | 2    |
+| 19  | Dead Man's Cardigan     | Thrift shop          | S, M | terrace, warehouse, tenement           | Odd clothes, cheap           | low  | 0    |
+| 20  | Mild Side Effects       | Drugstore chain      | S, M | strip-mall, brick-block, tower         | Medkit                       | mid  | 0    |
+| 21  | Proof of Purchase       | Liquor store         | S    | corners, strip-mall                    | Bottles to throw             | mid  | 2    |
+| 22  | Pawnbroken              | Pawn shop            | S    | brick-block, tenement, strip-mall      | Sell loot, old guns          | mid  | n    |
+| 23  | Two Months' Salary      | Jeweller             | S    | boutiques, tower                       | Nothing: only loot           | high | 0    |
+| 24  | Warranty Void           | Electronics          | S, M | strip-mall, tower                      | Police scanner               | high | 0    |
+| 25  | Measure Never           | Hardware store       | M, L | warehouse, supermarket                 | Tools, repair kit            | mid  | 0    |
+| 26  | Bits Fell Off           | Car parts chain      | M    | strip-mall, warehouse                  | Car parts, nitro             | mid  | 0    |
+| 27  | Short Back & Lies       | Barber               | S    | terrace, brick-block                   | New hair: a little less heat | low  | 0    |
+| 28  | Inkriminated            | Tattoo shop          | S    | terrace, arcade, loft                  | Tattoos                      | low  | 0    |
+| 29  | Spotless Record         | Laundromat           | S    | tenement, brick-block, strip-mall      | Nothing. Big safe in back    | low  | 0    |
+| 30  | Some Assembly Regretted | Toy store            | M    | strip-mall, boutiques                  | Masks                        | mid  | n    |
+| 31  | Must Love Fleas         | Pet shop             | S, M | strip-mall, terrace                    | Nothing yet                  | low  | 0    |
+| 32  | Rewind or Else          | Video rental         | S    | strip-mall, arcade                     | Nothing yet                  | low  | n    |
 
 "You get" is a wish list. Rows 25 and 69 say you buy gear at night from the team wallet.
 Buying by day needs a decision from the owner.
@@ -267,40 +267,40 @@ with similar names exist).
 Every shop also has a till, an alarm button, a back room, a bin and a sign.
 The first prop is the hero. People: staff / customers.
 
-| #   | Slogan                                | Zones                                                           | Props                                                                                                                                             | Look and sign                                          | People       |
-| --- | ------------------------------------- | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ | ------------ |
-| 1   | Family owned. Family armed.           | Sales floor, glass counter, staff aisle, store                  | Gun wall, glass cases, ammo island, vest dummies, paper targets, gun safe, crates, cleaning bench, stuffed bear, camera                           | Dark planks, olive walls. Orange on black              | 1 armed / 0-2 |
-| 2   | They lost. You save.                  | Free floor, side counter, big store                             | Tent with camo net, vest rack, boot rows, helmet bin, ammo boxes, jerrycans, bunk bed, sandbags, stretchers, gas mask dummy                       | Concrete, sand walls. White stencil on green           | 1 / 0-3      |
-| 3   | You came for milk. Good luck.         | Fresh, grid, dairy wall, tills, stock, office                   | Row of tills, shelves, fruit crates, milk fridges, freezers, trolleys, baskets, bread racks, meat counter, promo pile, pallets, cardboard press   | Pale tiles, white. Yellow on blue-green                | 4-6 / 6-15   |
-| 4   | Open one hour longer than possible.   | Till at the door, 2 or 3 aisles, fridge wall, back room         | Fridge wall, shelves, slush machine, coffee corner, hot dog roller, magazines, lottery stand, cash machine, ice chest, mop bucket                 | Scuffed white tiles. Magenta clock with 25             | 1 / 0-4      |
-| 5   | It hurts at the pump.                 | Forecourt, shop, counter, toilets, office, stock                | Pump roof, pumps, price sign, air post, tank lids, gas bottle cage, ice chest, squeegee bucket, tyres, oil rack, fridges, coffee corner           | Stained concrete. Orange and cream                     | 1-2 / 1-5    |
-| 6   | Let us fry.                           | Queue, 3 tills, open kitchen, booths, toilets, cold store       | Rooster statue, pressure fryers, warm cabinet, breading table, buckets, booths, pew benches, drinks machine, tray stand, freezer, grease bin      | Plum and mustard tiles. Rooster with collar            | 3-5 / 3-10   |
-| 7   | A steal at any price.                 | Queue, counter, grill line, booths, play corner                 | Giant burger, long grill, fries bay, booths, stools, drinks machine, order screens, ball pit, high chairs, tray stand, ketchup barrel             | Mint and brown checker. Masked burger                  | 3-5 / 3-10   |
-| 8   | We were here all night.               | Counter in front, oven behind it, high tables                   | Round oven, dough table, slice cabinet, box towers, high tables, flour sacks, soda fridge, tomato tins, peel rack, wall phone                     | Red-brown tiles, brick. Neon slice                     | 1-2 / 0-5    |
-| 9   | Guilty of extra guac.                 | One long line: order, fill, pay. Window tables                  | Line of food trays, tortilla press, foil rolls, salsa bar, stools, cactus pots, lime crates, hot plate, ice tub, paper lanterns                   | Terracotta. Burrito in a striped jacket                | 2 / 1-6      |
-| 10  | Soup happens.                         | Long bar, open kitchen, two tables, toilet                      | Steaming pots, bar with bowls, stools, noodle crates, chopstick jars, door curtain, hanging lamps, fish tank, ticket machine, bone sack           | Dark wood, warm lamps. Tall neon bowl                  | 2 / 2-8      |
-| 11  | You have the right to remain awake.   | Counter with display, small tables, sofa corner                 | Doughnut case, espresso machine, bean sacks, sofas, small tables, sugar station, cup towers, chalk sign, plant, police cap on a peg               | Navy, cream, wood. Cup in cuffs                        | 2 / 2-8      |
-| 12  | Breakfast all day. Regret all night.  | Long bar, window booths, kitchen hatch, toilets                 | Chrome bar, round stools, booths, jukebox, pie case, coffee pots, gum machine, coat rack, griddle, egg boxes, pinball                             | Black and white checker. Green fried egg               | 2-3 / 2-9    |
-| 13  | Come for soap. Leave with a kayak.    | Loop, clothes, food, toys, electronics, garden, tills           | Kayak, clothes rails, shelves, basket bins, TV wall, bikes, grill display, bean bags, fitting rooms, coffee corner, trolleys, bargain bin         | White floor, teal loop. Teal bent arrow                | 6-10 / 10-20 |
-| 14  | You'll need a bigger house.           | Guarded entrance, tyres, electronics, racks, cold rooms, tills  | Pallet racks, forklift, giant mayo tubs, toilet paper mountain, flat carts, sample stand, freezers, tyre stacks, TV stacks, garden shed           | Bare concrete, steel. Lime on black                    | 6-10 / 10-20 |
-| 15  | One screw left over. Always.          | One-way showroom, restaurant, market hall, racks, tills         | Show bedrooms, show kitchens, sofas, floor arrows, pencil stand, flat-pack racks, lamp forest, plants, rug piles, flat carts, lost man on a sofa  | Grey path, wood rooms. Pink on green                   | 6-8 / 10-20  |
-| 16  | If you have to ask, leave.            | Cosmetics, bags, jewels, clothes, escalators, fitting rooms     | Escalators, perfume islands, glass cases, dummies, marble columns, piano, hat stands, gift desk, shoe chairs, flower vase                         | Marble, brass, wine red. Gold script                   | 5-8 / 5-15   |
-| 17  | Look like somebody else.              | Free floor, till at the side, fitting rooms at the back         | Round rails, wall rails, folding tables, dummies, mirrors, fitting rooms, hat wall, sale bin, bench, sunglasses stand                             | Light wood, one bright wall. Pink thread               | 1-2 / 1-6    |
-| 18  | Leave no prints.                      | Shoe walls, benches, till at the back, box store                | Giant trainer, shoe wall, benches, size gauge, box towers, floor mirrors, sock rack, treadmill, foot stools, ladder                               | Grey carpet, running lane. White footprint             | 1-2 / 1-5    |
-| 19  | He would have wanted you to have it.  | Crammed free floor, till at the door, sorting room              | Packed rails, bookcases, lamp group, old TVs, crockery table, record crates, stuffed owl, rocking chair, suitcases, walking frames                | Worn lino, wallpaper. Brown and cream                  | 1 / 0-4      |
-| 20  | May cause savings.                    | Grid, prescription counter at the back, till at the front       | Pill wall, high counter, shelves, waiting chairs, blood pressure machine, wheelchair, scales, sunscreen stand, cane rack, photo booth             | White, pale green. Purple frowning pill                | 2 / 1-6      |
-| 21  | Please regret responsibly.            | Wall shelves, wine island, till behind glass, cold room         | Bottle walls, wine racks, beer fridge, barrel table, crate piles, kegs, small bottles, ice chest, tasting table, ladder                           | Dark tiles, amber light. Neon bottle                   | 1 / 0-4      |
-| 22  | Your loss is our shelf.               | Small customer area, barred counter, big store                  | Barred counter, guitars, watch cases, TV pile, bikes, golf clubs, drill rack, wedding dress, gold scale, safe, tuba                               | Brown carpet, yellowed walls. Cracked piggy bank       | 1 armed / 0-2 |
-| 23  | Love is measurable.                   | Glass cases, staff side, workshop, safe room                    | Middle case, wall cases, velvet chairs, ring stand, mirror, workbench, lamp, safe, plant, champagne tray, grille                                  | Dark blue carpet, spotlights. Thin silver              | 2 + guard / 0-3 |
-| 24  | It worked in the shop.                | Device tables, TV wall, repair desk, caged store                | TV wall, phone tables, game corner, speaker stacks, washing machines, cable wall, repair desk, drone stand, printers, box towers                  | Black floor, blue light. Torn sticker                  | 2 / 1-6      |
-| 25  | Cut twice. Come back.                 | Wide grid, wood hall, paint desk, tills, yard                   | Wood racks, tool wall, paint tins, mixing machine, saw bench, screw bins, ladders, cement bags, show toilets, doors in a rack, garden gnomes      | Concrete, plywood. Bent ruler                          | 3 / 2-8      |
-| 26  | If it rattles, we sell it.            | Short aisles, long counter, deep parts racks behind             | Engine on a stand, parts racks, tyre wall, batteries, oil pyramid, rims, exhausts, wiper rack, car seat, jack, catalogue desk                     | Grey paint, tyre marks. A loose wheel                  | 2 / 0-4      |
-| 27  | We tell you it looks great.           | Chairs at one wall, waiting bench at the other                  | Barber chairs, mirrors, sinks, waiting bench, magazines, hair on the floor, broom, pole, razor jar, coat rack, radio                              | Green and white tiles. Green and gold pole             | 1-3 / 0-4    |
-| 28  | Think. Then don't.                    | Desk with flash wall, 2 to 4 cabins, sterile room               | Tattoo beds, stools, ink racks, flash wall, lamp arms, folding screens, skull, sofa, steriliser, aquarium                                         | Black floor, dark red. Violet fingerprint              | 1-3 / 0-3    |
-| 29  | Everything comes out in the wash.     | Washers in the middle, dryers on the walls, locked office       | Washer rows, dryers, folding tables, laundry carts, soap machine, change machine, plastic chairs, sock box, TV, wet floor sign                    | Pale blue tiles, cold light. White bubbles             | 0-1 / 1-5    |
-| 30  | Batteries: your problem.              | Free floor with train track, wall aisles, castle till           | Giant bear, train table, block pit, ball cage, doll shelf, toy cars, kites, masks, rocking horse, board games                                     | Bright blocks. Orange, one letter missing              | 1-2 / 1-6    |
-| 31  | They picked you. Sorry.               | Cages on the walls, fish room, food aisle, till                 | Puppy pen, fish tanks, bird cage, reptile lamps, food sacks, leash rack, cat tree, hamster wheels, bath tub, parrot                               | Green lino. Scratching dog                             | 1 / 0-4      |
-| 32  | We know where you live.               | Low tape racks, till at the door, curtain corner, arcade corner | Tape racks, new films wall, rewinder, TV, popcorn stand, cardboard hero, returns box, arcade cabinet, beaded curtain, sofa                        | Purple carpet with dots. Pink tape                     | 1 / 0-3      |
+| #   | Slogan                               | Zones                                                           | Props                                                                                                                                            | Look and sign                                    | People          |
+| --- | ------------------------------------ | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------ | --------------- |
+| 1   | Family owned. Family armed.          | Sales floor, glass counter, staff aisle, store                  | Gun wall, glass cases, ammo island, vest dummies, paper targets, gun safe, crates, cleaning bench, stuffed bear, camera                          | Dark planks, olive walls. Orange on black        | 1 armed / 0-2   |
+| 2   | They lost. You save.                 | Free floor, side counter, big store                             | Tent with camo net, vest rack, boot rows, helmet bin, ammo boxes, jerrycans, bunk bed, sandbags, stretchers, gas mask dummy                      | Concrete, sand walls. White stencil on green     | 1 / 0-3         |
+| 3   | You came for milk. Good luck.        | Fresh, grid, dairy wall, tills, stock, office                   | Row of tills, shelves, fruit crates, milk fridges, freezers, trolleys, baskets, bread racks, meat counter, promo pile, pallets, cardboard press  | Pale tiles, white. Yellow on blue-green          | 4-6 / 6-15      |
+| 4   | Open one hour longer than possible.  | Till at the door, 2 or 3 aisles, fridge wall, back room         | Fridge wall, shelves, slush machine, coffee corner, hot dog roller, magazines, lottery stand, cash machine, ice chest, mop bucket                | Scuffed white tiles. Magenta clock with 25       | 1 / 0-4         |
+| 5   | It hurts at the pump.                | Forecourt, shop, counter, toilets, office, stock                | Pump roof, pumps, price sign, air post, tank lids, gas bottle cage, ice chest, squeegee bucket, tyres, oil rack, fridges, coffee corner          | Stained concrete. Orange and cream               | 1-2 / 1-5       |
+| 6   | Let us fry.                          | Queue, 3 tills, open kitchen, booths, toilets, cold store       | Rooster statue, pressure fryers, warm cabinet, breading table, buckets, booths, pew benches, drinks machine, tray stand, freezer, grease bin     | Plum and mustard tiles. Rooster with collar      | 3-5 / 3-10      |
+| 7   | A steal at any price.                | Queue, counter, grill line, booths, play corner                 | Giant burger, long grill, fries bay, booths, stools, drinks machine, order screens, ball pit, high chairs, tray stand, ketchup barrel            | Mint and brown checker. Masked burger            | 3-5 / 3-10      |
+| 8   | We were here all night.              | Counter in front, oven behind it, high tables                   | Round oven, dough table, slice cabinet, box towers, high tables, flour sacks, soda fridge, tomato tins, peel rack, wall phone                    | Red-brown tiles, brick. Neon slice               | 1-2 / 0-5       |
+| 9   | Guilty of extra guac.                | One long line: order, fill, pay. Window tables                  | Line of food trays, tortilla press, foil rolls, salsa bar, stools, cactus pots, lime crates, hot plate, ice tub, paper lanterns                  | Terracotta. Burrito in a striped jacket          | 2 / 1-6         |
+| 10  | Soup happens.                        | Long bar, open kitchen, two tables, toilet                      | Steaming pots, bar with bowls, stools, noodle crates, chopstick jars, door curtain, hanging lamps, fish tank, ticket machine, bone sack          | Dark wood, warm lamps. Tall neon bowl            | 2 / 2-8         |
+| 11  | You have the right to remain awake.  | Counter with display, small tables, sofa corner                 | Doughnut case, espresso machine, bean sacks, sofas, small tables, sugar station, cup towers, chalk sign, plant, police cap on a peg              | Navy, cream, wood. Cup in cuffs                  | 2 / 2-8         |
+| 12  | Breakfast all day. Regret all night. | Long bar, window booths, kitchen hatch, toilets                 | Chrome bar, round stools, booths, jukebox, pie case, coffee pots, gum machine, coat rack, griddle, egg boxes, pinball                            | Black and white checker. Green fried egg         | 2-3 / 2-9       |
+| 13  | Come for soap. Leave with a kayak.   | Loop, clothes, food, toys, electronics, garden, tills           | Kayak, clothes rails, shelves, basket bins, TV wall, bikes, grill display, bean bags, fitting rooms, coffee corner, trolleys, bargain bin        | White floor, teal loop. Teal bent arrow          | 6-10 / 10-20    |
+| 14  | You'll need a bigger house.          | Guarded entrance, tyres, electronics, racks, cold rooms, tills  | Pallet racks, forklift, giant mayo tubs, toilet paper mountain, flat carts, sample stand, freezers, tyre stacks, TV stacks, garden shed          | Bare concrete, steel. Lime on black              | 6-10 / 10-20    |
+| 15  | One screw left over. Always.         | One-way showroom, restaurant, market hall, racks, tills         | Show bedrooms, show kitchens, sofas, floor arrows, pencil stand, flat-pack racks, lamp forest, plants, rug piles, flat carts, lost man on a sofa | Grey path, wood rooms. Pink on green             | 6-8 / 10-20     |
+| 16  | If you have to ask, leave.           | Cosmetics, bags, jewels, clothes, escalators, fitting rooms     | Escalators, perfume islands, glass cases, dummies, marble columns, piano, hat stands, gift desk, shoe chairs, flower vase                        | Marble, brass, wine red. Gold script             | 5-8 / 5-15      |
+| 17  | Look like somebody else.             | Free floor, till at the side, fitting rooms at the back         | Round rails, wall rails, folding tables, dummies, mirrors, fitting rooms, hat wall, sale bin, bench, sunglasses stand                            | Light wood, one bright wall. Pink thread         | 1-2 / 1-6       |
+| 18  | Leave no prints.                     | Shoe walls, benches, till at the back, box store                | Giant trainer, shoe wall, benches, size gauge, box towers, floor mirrors, sock rack, treadmill, foot stools, ladder                              | Grey carpet, running lane. White footprint       | 1-2 / 1-5       |
+| 19  | He would have wanted you to have it. | Crammed free floor, till at the door, sorting room              | Packed rails, bookcases, lamp group, old TVs, crockery table, record crates, stuffed owl, rocking chair, suitcases, walking frames               | Worn lino, wallpaper. Brown and cream            | 1 / 0-4         |
+| 20  | May cause savings.                   | Grid, prescription counter at the back, till at the front       | Pill wall, high counter, shelves, waiting chairs, blood pressure machine, wheelchair, scales, sunscreen stand, cane rack, photo booth            | White, pale green. Purple frowning pill          | 2 / 1-6         |
+| 21  | Please regret responsibly.           | Wall shelves, wine island, till behind glass, cold room         | Bottle walls, wine racks, beer fridge, barrel table, crate piles, kegs, small bottles, ice chest, tasting table, ladder                          | Dark tiles, amber light. Neon bottle             | 1 / 0-4         |
+| 22  | Your loss is our shelf.              | Small customer area, barred counter, big store                  | Barred counter, guitars, watch cases, TV pile, bikes, golf clubs, drill rack, wedding dress, gold scale, safe, tuba                              | Brown carpet, yellowed walls. Cracked piggy bank | 1 armed / 0-2   |
+| 23  | Love is measurable.                  | Glass cases, staff side, workshop, safe room                    | Middle case, wall cases, velvet chairs, ring stand, mirror, workbench, lamp, safe, plant, champagne tray, grille                                 | Dark blue carpet, spotlights. Thin silver        | 2 + guard / 0-3 |
+| 24  | It worked in the shop.               | Device tables, TV wall, repair desk, caged store                | TV wall, phone tables, game corner, speaker stacks, washing machines, cable wall, repair desk, drone stand, printers, box towers                 | Black floor, blue light. Torn sticker            | 2 / 1-6         |
+| 25  | Cut twice. Come back.                | Wide grid, wood hall, paint desk, tills, yard                   | Wood racks, tool wall, paint tins, mixing machine, saw bench, screw bins, ladders, cement bags, show toilets, doors in a rack, garden gnomes     | Concrete, plywood. Bent ruler                    | 3 / 2-8         |
+| 26  | If it rattles, we sell it.           | Short aisles, long counter, deep parts racks behind             | Engine on a stand, parts racks, tyre wall, batteries, oil pyramid, rims, exhausts, wiper rack, car seat, jack, catalogue desk                    | Grey paint, tyre marks. A loose wheel            | 2 / 0-4         |
+| 27  | We tell you it looks great.          | Chairs at one wall, waiting bench at the other                  | Barber chairs, mirrors, sinks, waiting bench, magazines, hair on the floor, broom, pole, razor jar, coat rack, radio                             | Green and white tiles. Green and gold pole       | 1-3 / 0-4       |
+| 28  | Think. Then don't.                   | Desk with flash wall, 2 to 4 cabins, sterile room               | Tattoo beds, stools, ink racks, flash wall, lamp arms, folding screens, skull, sofa, steriliser, aquarium                                        | Black floor, dark red. Violet fingerprint        | 1-3 / 0-3       |
+| 29  | Everything comes out in the wash.    | Washers in the middle, dryers on the walls, locked office       | Washer rows, dryers, folding tables, laundry carts, soap machine, change machine, plastic chairs, sock box, TV, wet floor sign                   | Pale blue tiles, cold light. White bubbles       | 0-1 / 1-5       |
+| 30  | Batteries: your problem.             | Free floor with train track, wall aisles, castle till           | Giant bear, train table, block pit, ball cage, doll shelf, toy cars, kites, masks, rocking horse, board games                                    | Bright blocks. Orange, one letter missing        | 1-2 / 1-6       |
+| 31  | They picked you. Sorry.              | Cages on the walls, fish room, food aisle, till                 | Puppy pen, fish tanks, bird cage, reptile lamps, food sacks, leash rack, cat tree, hamster wheels, bath tub, parrot                              | Green lino. Scratching dog                       | 1 / 0-4         |
+| 32  | We know where you live.              | Low tape racks, till at the door, curtain corner, arcade corner | Tape racks, new films wall, rewinder, TV, popcorn stand, cardboard hero, returns box, arcade cabinet, beaded curtain, sofa                       | Purple carpet with dots. Pink tape               | 1 / 0-3         |
 
 ## 4. Layout algorithm
 
@@ -350,15 +350,15 @@ interior(unit, kind, seed):
 
 ### Rules a prop can have
 
-| Rule      | Means                                     | Example                    |
-| --------- | ----------------------------------------- | -------------------------- |
-| `wall`    | Back against a wall, facing in            | Fridge, gun wall           |
-| `row`     | Parallel lines with a fixed aisle         | Shelves, washers           |
-| `island`  | Free in the zone, space on all sides      | Ammo island, perfume       |
-| `at`      | Next to something else                    | Gum rack at the till       |
-| `group`   | A small set that moves as one             | Table with chairs, bedroom |
-| `corner`  | In a corner away from the door            | Plant, statue              |
-| `scatter` | Random spots, never two closer than x     | Boxes, puddles             |
+| Rule      | Means                                 | Example                    |
+| --------- | ------------------------------------- | -------------------------- |
+| `wall`    | Back against a wall, facing in        | Fridge, gun wall           |
+| `row`     | Parallel lines with a fixed aisle     | Shelves, washers           |
+| `island`  | Free in the zone, space on all sides  | Ammo island, perfume       |
+| `at`      | Next to something else                | Gum rack at the till       |
+| `group`   | A small set that moves as one         | Table with chairs, bedroom |
+| `corner`  | In a corner away from the door        | Plant, statue              |
+| `scatter` | Random spots, never two closer than x | Boxes, puddles             |
 
 A prop has: size, height (low 0.6, half 1.2, high 2 m), clearance in front, solid, cover, breaks.
 
@@ -366,8 +366,11 @@ A prop has: size, height (low 0.6, half 1.2, high 2 m), clearance in front, soli
 
 ```ts
 const KICKBACK: ShopKind = {
-  id: "gun-shop", name: "Kickback & Sons", flow: "free",
-  wide: [7, 12], deep: [11, 18],
+  id: "gun-shop",
+  name: "Kickback & Sons",
+  flow: "free",
+  wide: [7, 12],
+  deep: [11, 18],
   zones: { "poor-side": 3, industry: 2, suburbs: 1 },
   look: { floor: "dark-planks", wall: "olive", sign: ["orange", "black"] },
   rooms: [{ kind: "stock", deep: [3, 5], safe: 0.6 }],
@@ -392,17 +395,17 @@ places is already 18 plans, before any prop (M).
 
 ### Checks
 
-| Check         | Pass when                                                               |
-| ------------- | ----------------------------------------------------------------------- |
-| Walk          | A round body of 1.4 m gets from door to till to back door               |
-| All rooms     | A body of 0.8 m reaches every room and the front of every `must` prop   |
-| No overlap    | No two solid props overlap, none in a wall or in a door                 |
-| Density       | Solid props cover 15 to 45% of the sales floor, within the shop's range |
-| Till visible  | A straight line from door to till meets nothing higher than 1.2 m       |
-| Cover         | Low cover within 6 m of the till, and of the door                       |
-| Recognisable  | The hero prop is there                                                  |
-| Same again    | The same seed gives the same numbers on every phone                     |
-| Speed         | Under 5 ms for a small shop, 20 ms for a big one (target, not measured) |
+| Check        | Pass when                                                               |
+| ------------ | ----------------------------------------------------------------------- |
+| Walk         | A round body of 1.4 m gets from door to till to back door               |
+| All rooms    | A body of 0.8 m reaches every room and the front of every `must` prop   |
+| No overlap   | No two solid props overlap, none in a wall or in a door                 |
+| Density      | Solid props cover 15 to 45% of the sales floor, within the shop's range |
+| Till visible | A straight line from door to till meets nothing higher than 1.2 m       |
+| Cover        | Low cover within 6 m of the till, and of the door                       |
+| Recognisable | The hero prop is there                                                  |
+| Same again   | The same seed gives the same numbers on every phone                     |
+| Speed        | Under 5 ms for a small shop, 20 ms for a big one (target, not measured) |
 
 Test 200 seeds x 32 kinds x 5 sizes, as `map.test.ts` does. Print the seed on a failure.
 
@@ -598,14 +601,14 @@ t tills, s hidden shortcut.
 
 ## 6. More floors, basements, flats
 
-| Thing                  | First version                       | Later                                 |
-| ---------------------- | ----------------------------------- | ------------------------------------- |
+| Thing                  | First version                       | Later                                  |
+| ---------------------- | ----------------------------------- | -------------------------------------- |
 | Upper floor of a store | Escalators with a chain across      | A floor of its own, seen as in row 192 |
-| Basement               | None                                | Gun range, vault under the laundromat |
-| Flats above            | A locked door in the street         | Stairs to the roof as an escape       |
-| Mall                   | Closed                              | Units along an inner street           |
-| Toilets                | A small empty room                  | Hide, change clothes                  |
-| Car into the window    | Glass breaks, car stops at the wall | Ram raid                              |
+| Basement               | None                                | Gun range, vault under the laundromat  |
+| Flats above            | A locked door in the street         | Stairs to the roof as an escape        |
+| Mall                   | Closed                              | Units along an inner street            |
+| Toilets                | A small empty room                  | Hide, change clothes                   |
+| Car into the window    | Glass breaks, car stops at the wall | Ram raid                               |
 
 `ways` in `stations.ts` knows stairs, and `holesIn` cuts the hole in the floor. So a second
 floor needs no new ideas later.
@@ -615,18 +618,18 @@ who walk a whole shopping route, police inside big stores.
 
 ## 7. Build order
 
-| Step | Shop                | Why                                       | New in the code            |
-| ---- | ------------------- | ----------------------------------------- | -------------------------- |
-| 1    | 25 O'Clock          | The most common hold-up. Small            | Units, rooms, path, checks |
-| 2    | Kickback & Sons     | Must-have. Counter with a staff side      | Staff aisle, armed clerk   |
-| 3    | Gas Pains           | Must-have. Reuses most of number 1        | New building, pump roof    |
-| 4    | Deacon Drumstick    | Must-have. Kitchen, booths, toilets       | Groups, open kitchen       |
-| 5    | Cartful Dodger      | Must-have. Food heals                     | Rows, many tills           |
-| 6    | Hems & Misdemeanors | Free floor. New clothes help to hide      | Islands, fitting rooms     |
-| 7    | Two Months' Salary  | Best hold-up: glass cases, guard, safe    | Smashing cases, guard      |
-| 8    | Mild Side Effects   | Medkits. Till at the back: long way out   | Second till                |
-| 9    | Pawnbroken          | Sells your loot. Bars and a steel door    | Barred counter             |
-| 10   | Pallet Cleanser     | First big box. Proves section 5           | Modules, loop, big box     |
+| Step | Shop                | Why                                     | New in the code            |
+| ---- | ------------------- | --------------------------------------- | -------------------------- |
+| 1    | 25 O'Clock          | The most common hold-up. Small          | Units, rooms, path, checks |
+| 2    | Kickback & Sons     | Must-have. Counter with a staff side    | Staff aisle, armed clerk   |
+| 3    | Gas Pains           | Must-have. Reuses most of number 1      | New building, pump roof    |
+| 4    | Deacon Drumstick    | Must-have. Kitchen, booths, toilets     | Groups, open kitchen       |
+| 5    | Cartful Dodger      | Must-have. Food heals                   | Rows, many tills           |
+| 6    | Hems & Misdemeanors | Free floor. New clothes help to hide    | Islands, fitting rooms     |
+| 7    | Two Months' Salary  | Best hold-up: glass cases, guard, safe  | Smashing cases, guard      |
+| 8    | Mild Side Effects   | Medkits. Till at the back: long way out | Second till                |
+| 9    | Pawnbroken          | Sells your loot. Bars and a steel door  | Barred counter             |
+| 10   | Pallet Cleanser     | First big box. Proves section 5         | Modules, loop, big box     |
 
 Then Patty Larceny, Over Queasy, Spotless Record and Bits Fell Off (they reuse props), then
 Aimless and Skrüloos, then the rest. Show number 1 and 2 in a playable link before number 3.

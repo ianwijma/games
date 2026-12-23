@@ -23,18 +23,18 @@ How rain, snow and fog can look right with our camera. Research date: 2026-12-23
 
 Cost is an estimate (I): **S** = extra sums in a shader we already run. **M** = an extra draw call or more blending.
 
-| Kind           | On the ground                       | In the air                         | Light                        | Cost  | When   |
-| -------------- | ----------------------------------- | ---------------------------------- | ---------------------------- | ----- | ------ |
-| Overcast       | Big soft cloud shadows that drift   | Nothing                            | Softer shadows               | S     | First  |
-| Drizzle        | Darker road, few rings              | 200 faint streaks                  | Light pools 1.2x brighter    | S + M | First  |
-| Rain           | Dark road, puddles, rings, drips    | 600 streaks, spray behind cars     | Pools 1.5x, stretched        | S + M | First  |
-| Thunderstorm   | Big puddles, many rings             | 900 streaks, more wind             | One soft flash now and then  | S + M | Second |
-| Light fog      | A little pale                       | Slow banks                         | Small halos                  | S     | First  |
-| Medium fog     | Pale from 22 m                      | Slow banks, high roofs clear       | Halos, headlights help       | S     | First  |
-| Dense fog      | Clear circle of about 20 m          | Thick banks, only tall roofs clear | Big halos                    | S     | Second |
-| Snow           | White, grey lanes, tracks           | 250 to 500 drifting flakes         | Brighter at night            | S + M | Second |
-| Slush, melting | Patches, wet road, drips from roofs | Nothing                            | As after rain                | S     | Second |
-| Windy          | Trees move, litter rolls            | At most 40 leaves or papers        | None                         | M     | Later  |
+| Kind           | On the ground                       | In the air                         | Light                       | Cost  | When   |
+| -------------- | ----------------------------------- | ---------------------------------- | --------------------------- | ----- | ------ |
+| Overcast       | Big soft cloud shadows that drift   | Nothing                            | Softer shadows              | S     | First  |
+| Drizzle        | Darker road, few rings              | 200 faint streaks                  | Light pools 1.2x brighter   | S + M | First  |
+| Rain           | Dark road, puddles, rings, drips    | 600 streaks, spray behind cars     | Pools 1.5x, stretched       | S + M | First  |
+| Thunderstorm   | Big puddles, many rings             | 900 streaks, more wind             | One soft flash now and then | S + M | Second |
+| Light fog      | A little pale                       | Slow banks                         | Small halos                 | S     | First  |
+| Medium fog     | Pale from 22 m                      | Slow banks, high roofs clear       | Halos, headlights help      | S     | First  |
+| Dense fog      | Clear circle of about 20 m          | Thick banks, only tall roofs clear | Big halos                   | S     | Second |
+| Snow           | White, grey lanes, tracks           | 250 to 500 drifting flakes         | Brighter at night           | S + M | Second |
+| Slush, melting | Patches, wet road, drips from roofs | Nothing                            | As after rain               | S     | Second |
+| Windy          | Trees move, litter rolls            | At most 40 leaves or papers        | None                        | M     | Later  |
 
 **Tags.** **V** = read on a source (link) or in our own files. **M** = calculated by me, or worked out from our code.
 **I** = my own idea; such numbers are starting values. **S** = search summary only. Web pages came through a tool that sums them up. **Not done:** I read the code of the proof of concept, but did not see it on a screen. I measured nothing on a phone.
@@ -52,47 +52,47 @@ Our camera, from `draw/view.ts` and `draw/shaders.ts` (M):
 
 Branch `t3/crime-or-die-custom-map-research`: `draw/weather.ts`, `weathered` in `draw/shaders.ts`, `map/weather.ts`, `map-from-sketch.md`. What the code does is V. The verdict is I.
 
-| Part           | What the code does                                           | Verdict                                                                            |
-| -------------- | ------------------------------------------------------------ | ---------------------------------------------------------------------------------- |
-| Rain streaks   | Lines slide from top to bottom with a fixed slant            | **Wrong.** This is the weird part. It is rain on a window, not from above          |
-| Zooming        | Line width follows the zoom, the pattern hangs on the map    | **Wrong.** 3 km from the centre, 1% zoom shifts it 46 lines (M). I expect flicker  |
-| Rings of drops | Painted over the finished picture, placed by the land below  | **Wrong.** They can appear on roofs and walls                                      |
-| Snowfall       | 3 layers of square flakes, from top to bottom                | **Half.** Layers are good, the direction is not                                    |
-| Wet ground     | 24% darker, puddles from noise on roads and pavement         | **Keep.** The best part                                                            |
-| Snow cover     | White on top faces, less on roads and steep rock             | **Keep**, but let it grow slowly. It also whitens cars and people: change that     |
-| Fog            | A flat layer, a bit clearer in the middle                    | **Half.** The clear middle is right. Roofs should stick out                        |
-| Lightning      | At most one flash per 6 s, 34% white, fades in 0.7 s         | **Nearly right.** Softer, and with a switch                                        |
-| Place          | A full-screen square. It knows no roofs, rooms or metro      | **Wrong for the game.** Section 6                                                  |
-| Grip           | Rain 72%, storm 58%, snow 38%                                | **Too slippery** for thumbs on a phone                                             |
+| Part           | What the code does                                          | Verdict                                                                           |
+| -------------- | ----------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| Rain streaks   | Lines slide from top to bottom with a fixed slant           | **Wrong.** This is the weird part. It is rain on a window, not from above         |
+| Zooming        | Line width follows the zoom, the pattern hangs on the map   | **Wrong.** 3 km from the centre, 1% zoom shifts it 46 lines (M). I expect flicker |
+| Rings of drops | Painted over the finished picture, placed by the land below | **Wrong.** They can appear on roofs and walls                                     |
+| Snowfall       | 3 layers of square flakes, from top to bottom               | **Half.** Layers are good, the direction is not                                   |
+| Wet ground     | 24% darker, puddles from noise on roads and pavement        | **Keep.** The best part                                                           |
+| Snow cover     | White on top faces, less on roads and steep rock            | **Keep**, but let it grow slowly. It also whitens cars and people: change that    |
+| Fog            | A flat layer, a bit clearer in the middle                   | **Half.** The clear middle is right. Roofs should stick out                       |
+| Lightning      | At most one flash per 6 s, 34% white, fades in 0.7 s        | **Nearly right.** Softer, and with a switch                                       |
+| Place          | A full-screen square. It knows no roofs, rooms or metro     | **Wrong for the game.** Section 6                                                 |
+| Grip           | Rain 72%, storm 58%, snow 38%                               | **Too slippery** for thumbs on a phone                                            |
 
 ## 1. How other games do it
 
-| Game                 | What they do                                                                                                                             | Lesson for us                                     |
-| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
-| GTA 1 and 2          | No source found on rain, snow or fog. A fan wiki only says every GTA has cloudy weather ([V][gtw]). Also nothing found for Zelda and Running with Rifles | No example to copy                |
-| Chinatown Wars       | Two strengths of rain, storms, fog. People run for cover ([V](https://gamrconnect.vgchartz.com/thread/57592/kikizocoms-grand-theft-auto-china-wars-preview/)). Umbrellas and nice lightning ([V](https://gamingtarget.com/article.php?artid=9673))                            | People who react sell the weather                 |
-| San Andreas, IV      | Fewer people and cars in heavy rain ([V][gtw])                                                                                           | Easy, and saves work for the phone                |
-| Hotline Miami 2      | Rain is a switch in the level editor, only for looks ([S](https://hotlinemiami.fandom.com/wiki/Level_Editor))                            | Mood without rules is fine                        |
-| Project Zomboid      | Rain and fog only outside ([S](https://pzwiki.net/wiki/Rain)). Full fog cuts zombie sight from 20 to 13 ([V](https://pzfans.com/how-does-fog-affect-zombie-vision-and-how-to-make-it-go-away/))                       | Fog works both ways                               |
-| RimWorld             | Aim: fog 50%, rain 80%. Walking in hard snow: 80% ([V](https://rimworldwiki.com/wiki/Weather))                                          | Small, clear numbers                              |
-| Stardew Valley       | Drops stop where they meet the ground ([V][ffo], a player). A slider for snow ([V][sdv])                                                 | The landing matters more than the falling         |
-| Factorio             | Rain on one planet. The makers planned to change the rain in front ([V](https://factorio.com/blog/post/fff-413))                         | Hard for them too                                 |
-| Diablo IV            | Characters get wet and dry off inside ([V](https://news.blizzard.com/en-gb/article/23964183/peeling-back-the-varnish-the-graphics-of-diablo-iv)) | Inside must feel dry                      |
-| Foxhole              | Snowstorm: you see 25 to 50 m, white fog further on. Rain: puddles and mud, no less sight ([V](https://foxhole.wiki.gg/wiki/Weather))     | Rain need not cost sight. Announce bad weather    |
-| Cities: Skylines II  | White roofs next to green gardens, white moving cars ([V][cs2])                                                                          | Cover everything, but not moving cars             |
-| Frostpunk            | A map of snow height, a mask for streets and heat. Feet draw into it ([V](https://www.intel.com/content/dam/develop/external/us/en/documents/intel-gpaa-assists-snow-simulation-in-frostpunk.pdf))                                                           | Too heavy: almost 3 ms on built-in Intel graphics |
+| Game                | What they do                                                                                                                                                                                                                                       | Lesson for us                                     |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| GTA 1 and 2         | No source found on rain, snow or fog. A fan wiki only says every GTA has cloudy weather ([V][gtw]). Also nothing found for Zelda and Running with Rifles                                                                                           | No example to copy                                |
+| Chinatown Wars      | Two strengths of rain, storms, fog. People run for cover ([V](https://gamrconnect.vgchartz.com/thread/57592/kikizocoms-grand-theft-auto-china-wars-preview/)). Umbrellas and nice lightning ([V](https://gamingtarget.com/article.php?artid=9673)) | People who react sell the weather                 |
+| San Andreas, IV     | Fewer people and cars in heavy rain ([V][gtw])                                                                                                                                                                                                     | Easy, and saves work for the phone                |
+| Hotline Miami 2     | Rain is a switch in the level editor, only for looks ([S](https://hotlinemiami.fandom.com/wiki/Level_Editor))                                                                                                                                      | Mood without rules is fine                        |
+| Project Zomboid     | Rain and fog only outside ([S](https://pzwiki.net/wiki/Rain)). Full fog cuts zombie sight from 20 to 13 ([V](https://pzfans.com/how-does-fog-affect-zombie-vision-and-how-to-make-it-go-away/))                                                    | Fog works both ways                               |
+| RimWorld            | Aim: fog 50%, rain 80%. Walking in hard snow: 80% ([V](https://rimworldwiki.com/wiki/Weather))                                                                                                                                                     | Small, clear numbers                              |
+| Stardew Valley      | Drops stop where they meet the ground ([V][ffo], a player). A slider for snow ([V][sdv])                                                                                                                                                           | The landing matters more than the falling         |
+| Factorio            | Rain on one planet. The makers planned to change the rain in front ([V](https://factorio.com/blog/post/fff-413))                                                                                                                                   | Hard for them too                                 |
+| Diablo IV           | Characters get wet and dry off inside ([V](https://news.blizzard.com/en-gb/article/23964183/peeling-back-the-varnish-the-graphics-of-diablo-iv))                                                                                                   | Inside must feel dry                              |
+| Foxhole             | Snowstorm: you see 25 to 50 m, white fog further on. Rain: puddles and mud, no less sight ([V](https://foxhole.wiki.gg/wiki/Weather))                                                                                                              | Rain need not cost sight. Announce bad weather    |
+| Cities: Skylines II | White roofs next to green gardens, white moving cars ([V][cs2])                                                                                                                                                                                    | Cover everything, but not moving cars             |
+| Frostpunk           | A map of snow height, a mask for streets and heat. Feet draw into it ([V](https://www.intel.com/content/dam/develop/external/us/en/documents/intel-gpaa-assists-snow-simulation-in-frostpunk.pdf))                                                 | Too heavy: almost 3 ms on built-in Intel graphics |
 
 ### What players complain about
 
-| Complaint                                                                                                       | Tag                                                                                  | What we do                         |
-| --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ---------------------------------- |
-| Factorio: "the 'angle' of the rain is wrong, which breaks the perspective"                                      | [V][ffo]                                                                             | Streaks to one spot                |
-| Zomboid: in thick fog "driving is all but impossible", "Headlights seem to have no effect"                      | [V](https://steamcommunity.com/app/108600/discussions/0/581680338186693919/)         | Bigger circle at speed, real beams |
-| Zomboid: always foggy, and the setting "did nothing"                                                            | [V](https://steamcommunity.com/app/108600/discussions/2/595136999981118478/)         | Rare, short, a slider that works   |
-| Zomboid: "when I'm inside a building, I can see snow and rain everywhere on my screen"                          | [V](https://steamcommunity.com/app/108600/discussions/0/1744479698793083562/)        | Section 6                          |
-| Stardew: blowing leaves and snow, for someone with motion sickness                                              | [V][sdv]                                                                             | Few leaves, reduced motion         |
-| Against the Storm: "let me turn it off so I don't have to watch raindrops fall". Flashes pulse even when off    | [V](https://steamcommunity.com/app/1336490/discussions/0/3825289217676992765)        | 0% is really 0. Off is really off  |
-| RimWorld: a mod exists that removes every weather picture                                                       | [V](https://github.com/YipNZ/RemoveWeatherOverlays)                                  | Build that switch in               |
+| Complaint                                                                                                    | Tag                                                                           | What we do                         |
+| ------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------- | ---------------------------------- |
+| Factorio: "the 'angle' of the rain is wrong, which breaks the perspective"                                   | [V][ffo]                                                                      | Streaks to one spot                |
+| Zomboid: in thick fog "driving is all but impossible", "Headlights seem to have no effect"                   | [V](https://steamcommunity.com/app/108600/discussions/0/581680338186693919/)  | Bigger circle at speed, real beams |
+| Zomboid: always foggy, and the setting "did nothing"                                                         | [V](https://steamcommunity.com/app/108600/discussions/2/595136999981118478/)  | Rare, short, a slider that works   |
+| Zomboid: "when I'm inside a building, I can see snow and rain everywhere on my screen"                       | [V](https://steamcommunity.com/app/108600/discussions/0/1744479698793083562/) | Section 6                          |
+| Stardew: blowing leaves and snow, for someone with motion sickness                                           | [V][sdv]                                                                      | Few leaves, reduced motion         |
+| Against the Storm: "let me turn it off so I don't have to watch raindrops fall". Flashes pulse even when off | [V](https://steamcommunity.com/app/1336490/discussions/0/3825289217676992765) | 0% is really 0. Off is really off  |
+| RimWorld: a mod exists that removes every weather picture                                                    | [V](https://github.com/YipNZ/RemoveWeatherOverlays)                           | Build that switch in               |
 
 The maker of the rain in Remember Me says the same about a flat rain layer: look down, and the rain seems to fall along the ground ([V][l2a]).
 
@@ -112,12 +112,12 @@ length  = |S0 - S| * L / (E - h)       length of the streak on the screen
 
 I checked this with drops at three heights, standing still and driving, against the real projection: it fits (M). **`S0` does not depend on the height of the drop**, so one spot is right for all of them.
 
-| Walking view, v = 9 m/s | `S0` from the middle (M)     | What you see                            |
-| ----------------------- | ---------------------------- | --------------------------------------- |
-| No wind, standing still | 0                            | A quiet star of short lines             |
-| Wind 3 m/s              | 14 m, half way to the edge   | The star sits off centre                |
-| Wind 8 m/s              | 38 m, outside the screen     | Slanting lines, nearly side by side     |
-| Driving 15 m/s          | 71 m behind you              | Rain comes at you, like in a real car   |
+| Walking view, v = 9 m/s | `S0` from the middle (M)   | What you see                          |
+| ----------------------- | -------------------------- | ------------------------------------- |
+| No wind, standing still | 0                          | A quiet star of short lines           |
+| Wind 3 m/s              | 14 m, half way to the edge | The star sits off centre              |
+| Wind 8 m/s              | 38 m, outside the screen   | Slanting lines, nearly side by side   |
+| Driving 15 m/s          | 71 m behind you            | Rain comes at you, like in a real car |
 
 - **Always add 2 to 4 m/s of wind.** A perfect star round the player looks like a warp tunnel (I). Big drops really fall at about 9 m/s ([V][l2a]).
 - With `L` = 1.4 m a streak half way up is 1 pixel long near the middle, 6 at the top edge and 15 in the corner (M, walking).
@@ -158,17 +158,17 @@ void main() {
 
 ### On the ground
 
-| Thing             | How (numbers are I)                                                                                | Why                                                                    |
-| ----------------- | -------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| Wet surfaces      | Colour x `mix(1.0, 0.72, wet)`. Asphalt, stone, roofs full. Grass half. Water not                  | Remember Me goes down to 0.3 ([V][l2b]). Our dusk is dark already      |
-| Puddles           | Noise, plus the kerb side of the road. Hard pixel edge                                              | Last to fill and last to dry ([V][l2b])                                |
-| Rings             | One per cell of 1.6 m, 3 steps in 0.45 s. On roofs only dots                                        | A ring of 1.1 m is 4 pixels. Smaller is hard to see (M)                |
-| Drop and ring     | Do **not** link them                                                                               | Two loose systems are simpler, and that is enough ([V][l2a])           |
-| Light pools       | 1.5x as strong                                                                                     | We have the pools already: most mood for the least work                |
-| Stretched lights  | Stretch each pool along the line to the middle: `1 + 0.9 * distance / E`                            | See below                                                              |
-| Drips             | Dots on the ground along edges of roofs, shelters, elevated railway. Until 60 s after the rain      | No falling drop needed                                                 |
-| Spray behind cars | 2 pale puffs per car above 8 m/s, 0.4 s, at most 60                                                | Shows speed and a wet road                                             |
-| Wipers            | A line of 1 pixel that jumps between 2 places. No drops on the lens: they block the view            | A windscreen is about 4 x 2 pixels (M). Last on the list               |
+| Thing             | How (numbers are I)                                                                            | Why                                                               |
+| ----------------- | ---------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| Wet surfaces      | Colour x `mix(1.0, 0.72, wet)`. Asphalt, stone, roofs full. Grass half. Water not              | Remember Me goes down to 0.3 ([V][l2b]). Our dusk is dark already |
+| Puddles           | Noise, plus the kerb side of the road. Hard pixel edge                                         | Last to fill and last to dry ([V][l2b])                           |
+| Rings             | One per cell of 1.6 m, 3 steps in 0.45 s. On roofs only dots                                   | A ring of 1.1 m is 4 pixels. Smaller is hard to see (M)           |
+| Drop and ring     | Do **not** link them                                                                           | Two loose systems are simpler, and that is enough ([V][l2a])      |
+| Light pools       | 1.5x as strong                                                                                 | We have the pools already: most mood for the least work           |
+| Stretched lights  | Stretch each pool along the line to the middle: `1 + 0.9 * distance / E`                       | See below                                                         |
+| Drips             | Dots on the ground along edges of roofs, shelters, elevated railway. Until 60 s after the rain | No falling drop needed                                            |
+| Spray behind cars | 2 pale puffs per car above 8 m/s, 0.4 s, at most 60                                            | Shows speed and a wet road                                        |
+| Wipers            | A line of 1 pixel that jumps between 2 places. No drops on the lens: they block the view       | A windscreen is about 4 x 2 pixels (M). Last on the list          |
 
 **Why lights stretch to the middle.** The lamp is at `P * E / (E - z)`. Its mirror image in the road is at `P * E / (E + z)`. Both lie on the line to the middle (M). Shine that runs straight down the screen would be wrong, just like the rain.
 
@@ -206,15 +206,15 @@ float grain = smoothNoise(p / 6.0) * 0.6 + hash(ivec2(floor(p * 2.0)), 63) * 0.4
 c = mix(c, vec3(0.62, 0.67, 0.77), up * most * smoothstep(0.0, 0.25, (uSnow - start) * 1.6 - grain * 0.5));
 ```
 
-| Order | Surface (all I)                        | `start` | `most` | Note                                                  |
-| ----- | -------------------------------------- | ------- | ------ | ----------------------------------------------------- |
-| 1     | Grass, parks, fields, tree tops        | 0.00    | 0.95   | Must join in: see Skylines II                         |
-| 1     | Roofs, canopies, containers            | 0.05    | 0.90   | Nobody walks there                                    |
-| 2     | Parked cars, benches, bins             | 0.10    | 0.80   | They stand still                                      |
-| 2     | Pavement, squares                      | 0.20    | 0.75   | Grey path where people walk                           |
-| 3     | Side streets                           | 0.30    | 0.65   | Two dark wheel tracks per lane                        |
-| 4     | Main roads, highway                    | 0.50    | 0.30   | Traffic keeps them wet and grey                       |
-| -     | Moving cars, people, water, walls      | never   | 0      | Players disliked white moving cars ([V][cs2])         |
+| Order | Surface (all I)                   | `start` | `most` | Note                                          |
+| ----- | --------------------------------- | ------- | ------ | --------------------------------------------- |
+| 1     | Grass, parks, fields, tree tops   | 0.00    | 0.95   | Must join in: see Skylines II                 |
+| 1     | Roofs, canopies, containers       | 0.05    | 0.90   | Nobody walks there                            |
+| 2     | Parked cars, benches, bins        | 0.10    | 0.80   | They stand still                              |
+| 2     | Pavement, squares                 | 0.20    | 0.75   | Grey path where people walk                   |
+| 3     | Side streets                      | 0.30    | 0.65   | Two dark wheel tracks per lane                |
+| 4     | Main roads, highway               | 0.50    | 0.30   | Traffic keeps them wet and grey               |
+| -     | Moving cars, people, water, walls | never   | 0      | Players disliked white moving cars ([V][cs2]) |
 
 - Not pure white: the dusk must stay. Road lines stay visible at 30% or more, or driving gets unfair (I).
 - **Wheel tracks**: fixed dark lanes for traffic. For players a ring list of 1,024 dark quads; the oldest goes first (I). Another browser game uses 4,096 ([V](https://github.com/mastro993/gta-lunigiana/issues/223)). **Footprints** use the same list, 2 pixels per step, only close by.
@@ -222,13 +222,13 @@ c = mix(c, vec3(0.62, 0.67, 0.77), up * most * smoothstep(0.0, 0.25, (uSnow - st
 
 ## 4. Fog
 
-| Way                               | Looks                                              | Cost           | Verdict                                        |
-| --------------------------------- | -------------------------------------------------- | -------------- | ---------------------------------------------- |
-| Flat layer over the screen        | Like a dirty window. Roofs and street equally pale | One extra pass | No                                             |
-| By height                         | Street pale, tall roofs clear. The city gets depth | S              | **Yes.** Our leaning towers show this well     |
-| By distance from the player       | You see around you, the edge is gone               | S              | **Yes.** This is "still see a little"          |
-| Drifting noise                    | Banks that move. Without it, it looks like a filter | S             | **Yes**, slow: 1 to 2 m/s                      |
-| Clear cone in front of headlights | You see further where you drive                    | S              | **Yes**, for your own car                      |
+| Way                               | Looks                                               | Cost           | Verdict                                    |
+| --------------------------------- | --------------------------------------------------- | -------------- | ------------------------------------------ |
+| Flat layer over the screen        | Like a dirty window. Roofs and street equally pale  | One extra pass | No                                         |
+| By height                         | Street pale, tall roofs clear. The city gets depth  | S              | **Yes.** Our leaning towers show this well |
+| By distance from the player       | You see around you, the edge is gone                | S              | **Yes.** This is "still see a little"      |
+| Drifting noise                    | Banks that move. Without it, it looks like a filter | S              | **Yes**, slow: 1 to 2 m/s                  |
+| Clear cone in front of headlights | You see further where you drive                     | S              | **Yes**, for your own car                  |
 
 From above, real fog would look much the same everywhere: you look through one thin layer. **So the clear circle is a game rule, not nature** (I).
 Each pixel already knows its height: `gl_FragCoord.w` is `1 / (E - h)` in our projection (M). So no extra pass is needed.
@@ -254,11 +254,11 @@ To do for this (M): pass `uEye` and the spot `p` to every pixel shader. Building
 
 ### Three densities
 
-| Fog (I) | Least | Most | Fades from, to | Half gone at (M) | Top of the layer | On foot, in a view of 119 x 55 m        |
-| ------- | ----- | ---- | -------------- | ---------------- | ---------------- | --------------------------------------- |
-| Light   | 8%    | 25%  | 40 to 90 m     | Never            | 15 m             | You see all. Only the mood changes      |
+| Fog (I) | Least | Most | Fades from, to | Half gone at (M) | Top of the layer | On foot, in a view of 119 x 55 m         |
+| ------- | ----- | ---- | -------------- | ---------------- | ---------------- | ---------------------------------------- |
+| Light   | 8%    | 25%  | 40 to 90 m     | Never            | 15 m             | You see all. Only the mood changes       |
 | Medium  | 12%   | 60%  | 22 to 50 m     | 42 m             | 20 m             | Left and right pale, top and bottom fine |
-| Dense   | 15%   | 88%  | 12 to 28 m     | 20 m             | 30 m             | A clear circle, shapes behind it        |
+| Dense   | 15%   | 88%  | 12 to 28 m     | 20 m             | 30 m             | A clear circle, shapes behind it         |
 
 **At speed the circle must grow.** At 25 m/s, 20 m is only 0.8 s (M).
 
@@ -275,24 +275,24 @@ To do for this (M): pass `uEye` and the spot `p` to every pixel shader. Building
 
 ## 5. Other weather that fits (I)
 
-| Kind                    | What you see from above                                  | Worth it?                                                       |
-| ----------------------- | -------------------------------------------------------- | --------------------------------------------------------------- |
-| Overcast, cloud shadows | Big soft shapes glide over roofs and streets             | **Yes, first.** Nearly free. Links dry and rain                 |
-| Low sun after rain      | Wet road with warm, bright pools                         | **Yes.** Free: wet road plus the colours of file 34             |
-| Clear cold night        | Sharp lights, small puffs of breath and exhaust          | **Yes, small**                                                  |
-| Wind, leaves, litter    | Papers roll along the kerb, trees shake                  | **Later.** At most 40. Can make people sick ([V][sdv])          |
-| Sea mist                | Fog on the water and the first streets                   | **Later.** The shader needs the distance to the coast           |
-| Light haze              | The far edge a bit pale                                  | It is light fog in a warm colour                                |
-| Heat shimmer, rainbow   | We look down, not across and not at the sky              | **No.** Shimmer also needs an extra pass                        |
+| Kind                    | What you see from above                         | Worth it?                                              |
+| ----------------------- | ----------------------------------------------- | ------------------------------------------------------ |
+| Overcast, cloud shadows | Big soft shapes glide over roofs and streets    | **Yes, first.** Nearly free. Links dry and rain        |
+| Low sun after rain      | Wet road with warm, bright pools                | **Yes.** Free: wet road plus the colours of file 34    |
+| Clear cold night        | Sharp lights, small puffs of breath and exhaust | **Yes, small**                                         |
+| Wind, leaves, litter    | Papers roll along the kerb, trees shake         | **Later.** At most 40. Can make people sick ([V][sdv]) |
+| Sea mist                | Fog on the water and the first streets          | **Later.** The shader needs the distance to the coast  |
+| Light haze              | The far edge a bit pale                         | It is light fog in a warm colour                       |
+| Heat shimmer, rainbow   | We look down, not across and not at the sky     | **No.** Shimmer also needs an extra pass               |
 
 ## 6. Where it applies
 
-| Tool, cheapest first     | What it does                                                                        | Cost                              |
-| ------------------------ | ----------------------------------------------------------------------------------- | --------------------------------- |
-| **1. Floor of the view** | `floor < 0` is the metro: skip all weather. The code has this number already        | Saves time                        |
-| **2. Depth test**        | A roof that is drawn hides the drops below it                                       | Free                              |
-| **3. Room rectangle**    | One turned rectangle for the place you are in, when its roof is cut away            | One test per drop and per pixel   |
-| **4. Roof map**          | 256 x 256 cells of 1 m from above: how high bridges, shelters and roofs are         | 64 KB, drawn again every 32 m     |
+| Tool, cheapest first     | What it does                                                                 | Cost                            |
+| ------------------------ | ---------------------------------------------------------------------------- | ------------------------------- |
+| **1. Floor of the view** | `floor < 0` is the metro: skip all weather. The code has this number already | Saves time                      |
+| **2. Depth test**        | A roof that is drawn hides the drops below it                                | Free                            |
+| **3. Room rectangle**    | One turned rectangle for the place you are in, when its roof is cut away     | One test per drop and per pixel |
+| **4. Roof map**          | 256 x 256 cells of 1 m from above: how high bridges, shelters and roofs are  | 64 KB, drawn again every 32 m   |
 
 - **Start with 1, 2 and 3.** Add 4 for dry strips under bridges. Remember Me does this with 256 x 256 for 20 x 20 m ([V][l2a]).
 - No stencil: the canvas asks for none, and file 32 does not need it either.
@@ -300,31 +300,31 @@ To do for this (M): pass `uEye` and the spot `p` to every pixel shader. Building
 
 ### Rules per place (I, from the owner's wishes)
 
-| Place                              | Falling rain or snow | Floor                        | Fog                    | Sound of the weather              | Tool |
-| ---------------------------------- | -------------------- | ---------------------------- | ---------------------- | --------------------------------- | ---- |
-| Street, park, on a roof            | Yes                  | Wet or white                 | Yes                    | Full                              | -    |
-| Bus shelter, awning, roof edge     | Hidden by the roof   | Dry strip, drips at the edge | Yes                    | 75%, ticking on the roof          | 2, 4 |
-| Under a bridge, elevated railway   | Hidden by the deck   | Dry strip, drips at the edge | Yes                    | 70%, with echo                    | 2, 4 |
-| Road tunnel                        | No                   | Dry after 10 m               | Fades out in 15 m      | Fades out in 20 m                 | 3    |
-| Tram or bus, roof drawn            | Yes, on its roof     | Its roof is wet or white     | Yes, as on foot        | Muffled, ticking on the roof      | 2    |
-| Tram or bus, roof cut away         | Not in the vehicle   | Dry inside                   | None inside, yes outside | Muffled, ticking on the roof    | 3, moves along |
-| Car you drive                      | Yes, on its roof     | -                            | Yes                    | Muffled, wipers, wet tyres        | 2    |
-| Elevated station with a roof       | None on the platform | Dry, wet at the open ends    | Half                   | 75%, loud ticking                 | 2, 3 |
-| Shop with windows, hall over a street | No                | Dry, wet steps at the door   | No                     | Muffled                           | 3    |
-| Room without windows               | No                   | Dry                          | No                     | Very soft                         | 3    |
-| Stairs to the metro                | Fades going down     | Wet steps at the top         | Fades out              | Fades out in 10 m                 | 1    |
-| Metro: halls, platforms, trains    | No                   | Dry                          | No                     | **None**                          | 1    |
+| Place                                 | Falling rain or snow | Floor                        | Fog                      | Sound of the weather         | Tool           |
+| ------------------------------------- | -------------------- | ---------------------------- | ------------------------ | ---------------------------- | -------------- |
+| Street, park, on a roof               | Yes                  | Wet or white                 | Yes                      | Full                         | -              |
+| Bus shelter, awning, roof edge        | Hidden by the roof   | Dry strip, drips at the edge | Yes                      | 75%, ticking on the roof     | 2, 4           |
+| Under a bridge, elevated railway      | Hidden by the deck   | Dry strip, drips at the edge | Yes                      | 70%, with echo               | 2, 4           |
+| Road tunnel                           | No                   | Dry after 10 m               | Fades out in 15 m        | Fades out in 20 m            | 3              |
+| Tram or bus, roof drawn               | Yes, on its roof     | Its roof is wet or white     | Yes, as on foot          | Muffled, ticking on the roof | 2              |
+| Tram or bus, roof cut away            | Not in the vehicle   | Dry inside                   | None inside, yes outside | Muffled, ticking on the roof | 3, moves along |
+| Car you drive                         | Yes, on its roof     | -                            | Yes                      | Muffled, wipers, wet tyres   | 2              |
+| Elevated station with a roof          | None on the platform | Dry, wet at the open ends    | Half                     | 75%, loud ticking            | 2, 3           |
+| Shop with windows, hall over a street | No                   | Dry, wet steps at the door   | No                       | Muffled                      | 3              |
+| Room without windows                  | No                   | Dry                          | No                       | Very soft                    | 3              |
+| Stairs to the metro                   | Fades going down     | Wet steps at the top         | Fades out                | Fades out in 10 m            | 1              |
+| Metro: halls, platforms, trains       | No                   | Dry                          | No                       | **None**                     | 1              |
 
 Two traps in our code (M):
 
 - When you look at a lower floor, `isSeen` in `map/floors.ts` leaves out the station roofs. **Then nothing hides the drops.** A covered platform needs its rectangle at that moment.
 - In the metro, the street is still drawn at 9% brightness. Switch drops, rings and fog off there completely.
 
-| Mixed picture                            | What to draw (I)                                                                               |
-| ---------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| You in a shop, the street in view        | Room dry and clear. The street, dimmed to 45% (file 32), keeps its rain and fog. That is cosy  |
-| A friend in a shop or metro, you outside | A closed building with rain on its roof. Each phone draws its own floor                        |
-| Walking through a door                   | Weather in the room fades in the same 250 ms as the roof. Sound in 400 ms                      |
+| Mixed picture                            | What to draw (I)                                                                              |
+| ---------------------------------------- | --------------------------------------------------------------------------------------------- |
+| You in a shop, the street in view        | Room dry and clear. The street, dimmed to 45% (file 32), keeps its rain and fog. That is cosy |
+| A friend in a shop or metro, you outside | A closed building with rain on its roof. Each phone draws its own floor                       |
+| Walking through a door                   | Weather in the room fades in the same 250 ms as the roof. Sound in 400 ms                     |
 
 **Sound** (I): four loops: soft rain, hard rain, ticking on a roof, wind. Muffled = 9 dB softer with a low-pass filter at 700 Hz: a small game engine does exactly that ([V](https://github.com/rornic/ochre/pull/206)). Snow makes the city quieter: traffic at 70%. Fog has no sound of its own, but a fog horn at the harbour fits.
 
@@ -394,15 +394,15 @@ Nothing is measured. A sum for a made-up chip: 4 cores, 800 MHz, 80% used, one s
 
 **In the shaders we have**: wet, puddles and rings in the ground; snow on ground, roads, roofs and solids; fog in all of them; brighter pools in the glow. **New**: one program and one draw call for rain and snow. Build each shader with and without weather, both at the start. Then a dry day costs nothing, and the first drop gives no hiccup (I).
 
-| Setting (I)              | Low          | Mid      | High     | Reduced motion    |
-| ------------------------ | ------------ | -------- | -------- | ----------------- |
+| Setting (I)              | Low          | Mid       | High      | Reduced motion   |
+| ------------------------ | ------------ | --------- | --------- | ---------------- |
 | Copies, rain / snow      | 200 / 150    | 600 / 350 | 900 / 500 | At most 100 / 60 |
-| Rings                    | Off          | On       | On       | Stand still       |
-| Wet, snow cover, fog     | On           | On       | On       | On                |
-| Fog banks                | Off          | On       | On       | On, not moving    |
-| Puddles, stretched light | Puddles only | Both     | Both     | Both              |
-| Spray, drips, leaves     | Off          | 30 puffs | 60 puffs | Off               |
-| Player's snow tracks     | 128          | 512      | 1,024    | As set            |
+| Rings                    | Off          | On        | On        | Stand still      |
+| Wet, snow cover, fog     | On           | On        | On        | On               |
+| Fog banks                | Off          | On        | On        | On, not moving   |
+| Puddles, stretched light | Puddles only | Both      | Both      | Both             |
+| Spray, drips, leaves     | Off          | 30 puffs  | 60 puffs  | Off              |
+| Player's snow tracks     | 128          | 512       | 1,024     | As set           |
 
 Start with Mid. Go one step down when frames take over 20 ms for 3 s. The rules of play are the same in every setting.
 
@@ -414,14 +414,14 @@ Start with Mid. Go one step down when frames take over 20 ms for 3 s. The rules 
 
 ## 10. With a tilted camera
 
-| Part             | Straight down (now)           | Tilted (M for the angles, I for the rest)                                                                                 |
-| ---------------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| Rain             | To the middle                 | The spot moves down. At 20 degrees just over half way to the bottom edge, **at 33 degrees on that edge**. Beyond that, all rain runs down the screen |
-| Fog              | Clear circle, roofs stick out | More fog at the top of the screen: you look through more of it                                                            |
-| Snow             | On top faces                  | The same, and ledges become visible                                                                                       |
-| Reflections      | Stretched to the middle       | Stretched down the screen, and longer                                                                                     |
-| Roofs hide rain  | Always                        | No longer: you look under shelters. **The roof map becomes needed**                                                       |
-| Room rectangle   | Works                         | Drops in front of the room fall over it. Test their height as well                                                        |
+| Part            | Straight down (now)           | Tilted (M for the angles, I for the rest)                                                                                                            |
+| --------------- | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Rain            | To the middle                 | The spot moves down. At 20 degrees just over half way to the bottom edge, **at 33 degrees on that edge**. Beyond that, all rain runs down the screen |
+| Fog             | Clear circle, roofs stick out | More fog at the top of the screen: you look through more of it                                                                                       |
+| Snow            | On top faces                  | The same, and ledges become visible                                                                                                                  |
+| Reflections     | Stretched to the middle       | Stretched down the screen, and longer                                                                                                                |
+| Roofs hide rain | Always                        | No longer: you look under shelters. **The roof map becomes needed**                                                                                  |
+| Room rectangle  | Works                         | Drops in front of the room fall over it. Test their height as well                                                                                   |
 
 That is why rain down the screen looks fine in games with a slanted view (I). Write drops as real points in space, as in section 2. Then a tilt only changes the projection.
 

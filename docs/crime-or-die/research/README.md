@@ -40,14 +40,14 @@ Tags mark confidence: V/M = verified or measured, I/G/E = inferred, guessed or e
 
 For chunk 3 (row 194 of [decisions-2.md](../decisions-2.md)). The lists, names and numbers in these are proposals.
 
-| File                                       | Covers                                                                                            |
-| ------------------------------------------ | ------------------------------------------------------------------------------------------------- |
-| `28-driving.md`                            | How cars should feel, the car model, 18 vehicles with their numbers, trailers, crashes, tests     |
-| `driving-page/`                            | The page about it, with a test track to drive on. Published with `pa`, page `3jctx8ux`            |
-| `29-vehicles-and-traffic.md`               | 49 vehicles and 7 trailers, what drives where, tractors on fields, the fuel tanker, phone budgets |
-| `30-people.md`                             | 44 kinds of people, walking, bumping, reactions, being hit by a car                               |
-| `31-shops-and-interiors.md`                | 32 shops with names, how interiors are laid out, six worked plans                                 |
-| `32-entering-buildings-and-downtown.md`    | Walking in without loading, 32 new buildings, neon and signs                                      |
-| `33-weather.md`                            | Rain, snow and fog from above, and where weather does not come                                    |
-| `34-day-and-night.md`                      | A smooth day with an orange morning and evening: light table, shadows, lamps                      |
-| `35-traffic-at-scale.md`                   | How other games keep traffic cheap, and what we take from that                                    |
+| File                                    | Covers                                                                                            |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `28-driving.md`                         | How cars should feel, the car model, 18 vehicles with their numbers, trailers, crashes, tests     |
+| `driving-page/`                         | The page about it, with a test track to drive on. Published with `pa`, page `3jctx8ux`            |
+| `29-vehicles-and-traffic.md`            | 49 vehicles and 7 trailers, what drives where, tractors on fields, the fuel tanker, phone budgets |
+| `30-people.md`                          | 44 kinds of people, walking, bumping, reactions, being hit by a car                               |
+| `31-shops-and-interiors.md`             | 32 shops with names, how interiors are laid out, six worked plans                                 |
+| `32-entering-buildings-and-downtown.md` | Walking in without loading, 32 new buildings, neon and signs                                      |
+| `33-weather.md`                         | Rain, snow and fog from above, and where weather does not come                                    |
+| `34-day-and-night.md`                   | A smooth day with an orange morning and evening: light table, shadows, lamps                      |
+| `35-traffic-at-scale.md`                | How other games keep traffic cheap, and what we take from that                                    |

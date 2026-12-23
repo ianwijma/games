@@ -26,15 +26,15 @@ GTA code numbers come from fan rebuilds of the code, not from Rockstar.
 
 ## 1. What GTA does
 
-| Game           | Vehicles              | Tag | Good to know                                                                |
-| -------------- | --------------------- | --- | --------------------------------------------------------------------------- |
-| GTA 1          | 59                    | [S](https://gta.fandom.com/wiki/Vehicles_in_GTA) | Counts some you cannot drive. Has a tanker |
-| GTA 2          | 69                    | [V](https://gta.wiki/w/Vehicles_in_GTA_2) | 12 trucks and vans, 7 gang cars, 3 trailers: container, tanker, transporter |
+| Game           | Vehicles              | Tag                                                    | Good to know                                                                                   |
+| -------------- | --------------------- | ------------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
+| GTA 1          | 59                    | [S](https://gta.fandom.com/wiki/Vehicles_in_GTA)       | Counts some you cannot drive. Has a tanker                                                     |
+| GTA 2          | 69                    | [V](https://gta.wiki/w/Vehicles_in_GTA_2)              | 12 trucks and vans, 7 gang cars, 3 trailers: container, tanker, transporter                    |
 | Chinatown Wars | 70                    | [V](https://gta.wiki/w/Vehicles_in_GTA_Chinatown_Wars) | 28 cars, 5 vans and SUVs, 4 motorbikes, 7 emergency, 9 work, 3 public, 10 boats, 4 helicopters |
-| III, Vice City | 56, 101 or 102        | [S](https://www.gtabase.com/gta-6/vehicles/) | A wiki says 112 for III, which looks wrong |
-| San Andreas    | 212                   | [V](https://gtamods.com/wiki/SA_Limit_Adjuster) | The most its vehicle list can hold |
-| IV             | 123 to 127            | [S](https://gta.fandom.com/wiki/Vehicles_in_GTA_IV) | Without the episodes |
-| V              | 262 (2020), 347 (now) | [S](https://gta.fandom.com/wiki/Vehicles_in_GTA_V) | Grew with the online game |
+| III, Vice City | 56, 101 or 102        | [S](https://www.gtabase.com/gta-6/vehicles/)           | A wiki says 112 for III, which looks wrong                                                     |
+| San Andreas    | 212                   | [V](https://gtamods.com/wiki/SA_Limit_Adjuster)        | The most its vehicle list can hold                                                             |
+| IV             | 123 to 127            | [S](https://gta.fandom.com/wiki/Vehicles_in_GTA_IV)    | Without the episodes                                                                           |
+| V              | 262 (2020), 347 (now) | [S](https://gta.fandom.com/wiki/Vehicles_in_GTA_V)     | Grew with the online game                                                                      |
 
 **So:** 49 is close to GTA 1 and III. A top-down game does not need more (I).
 
@@ -107,71 +107,71 @@ Vehicles per day are V, same report. Cars per km is M: 7.5% of the day in the bu
 - **Value** at the chop shop, as a wanted car: low $1,500, mid $2,200, high $3,000. That fits the README.
 - Names are made up. I did no brand search. Do one before release.
 
-| #  | Vehicle                       | Size                         | From above                                | Colours, weight %                          | Zones                                       | Roads | When, what is special                       | Value |
-| -- | ----------------------------- | ---------------------------- | ----------------------------------------- | ------------------------------------------ | ------------------------------------------- | ----- | ------------------------------------------- | ----- |
-| 1  | **Small:** Pipkin, city car   | 3.6 x 1.65 x 1.5 (2.3) S     | Almost square, big roof                   | cream 25, red 20, mint 20, grey 20, yellow 15 | DT4 PS4 SU3 LC3 WF3 PK3 AP2 RS1          | All   | Always. Fits small gaps                     | low   |
-| 2  | Nubbin, bubble car            | 2.9 x 1.4 x 1.4 (1.9) I      | Egg with one round window                 | orange 35, sky 35, cream 30                | LC2 DT1 PS1                                 | B A S | Day. Rolls over easily                      | mid   |
-| 3  | Tamsin, hatchback             | 4.3 x 1.8 x 1.45 (2.65) S    | Short bonnet, roof runs to the back       | grey 30, white 20, blue 20, red 15, black 15 | All 3, CO2 IN2                            | All   | Always                                      | low   |
-| 4  | **Family:** Merrow, saloon    | 4.7 x 1.85 x 1.45 (2.8) I    | Bonnet, roof, boot: three clear parts     | grey 30, black 20, white 20, blue 15, brown 15 | All 5, IN3                              | All   | Rush hour                                   | low   |
-| 5  | Merrow Long, estate           | 4.8 x 1.85 x 1.5 (2.8) I     | Long roof, rack with cases or a surfboard | grey 35, blue 25, green 20, brown 20       | SU5 CO4 PK4 LC3, rest 2                     | All   | Always. Roof load flies off                 | low   |
-| 6  | Oxbow, SUV                    | 4.8 x 1.95 x 1.75 (2.9) I    | Wide block, spare wheel at the back       | black 30, white 25, grey 25, dark green 20 | RS5 SU4 CO3, rest 2                         | All T | Always. Good off the road                   | mid   |
-| 7  | **Taxi:** Merrow Cab          | 4.7 x 1.85 x 1.6 (2.8) I     | Checked band, lit sign on the roof        | amber 100                                  | DT5 AP5 WF2 LC2 RS1 PS1                     | All   | More at night. Waits at ranks               | low   |
-| 8  | **Sporty:** Skarn, coupe      | 4.4 x 1.85 x 1.3 (2.5) I     | Long bonnet, small cabin far back         | red 30, blue 25, black 25, white 20        | LC3 RS3 DT2 WF2                             | All   | Evening. Fast                               | mid   |
-| 9  | Zephrel, supercar             | 4.5 x 2.0 x 1.15 (2.65) I    | Wedge, slats over the engine, wing        | yellow 25, red 25, orange 20, white 15, violet 15 | RS2 LC2 DT1                          | All   | Night. Fastest                              | high  |
-| 10 | Thrumm, muscle car            | 4.9 x 1.95 x 1.35 (2.8) I    | Two stripes, air scoop, wide rear wheels  | red 30, black 25, orange 25, green 20      | PS3 LC2 IN1 CO1                             | All   | Night. Slides, loud                         | mid   |
-| 11 | **Luxury:** Aldermere, big saloon | 5.3 x 1.95 x 1.5 (3.2) I | Long, dark, glass roof, chrome edge       | black 60, dark blue 20, silver 20          | RS5 DT3 AP3                                 | All   | Day                                         | high  |
-| 12 | Aldermere Stretch             | 8.5 x 1.95 x 1.5 (6.3) S     | A car pulled out like gum                 | black 70, white 30                         | DT1 LC1 AP1                                 | H B A | Night. Seats 4 with room to shoot           | high  |
-| 13 | Halcyne, open car             | 4.6 x 1.85 x 1.25 (2.7) I    | No roof: you see seats and two heads      | cream 30, red 30, teal 20, silver 20       | LC4 RS3 WF1                                 | All   | Day. You are easier to hit                  | high  |
-| 14 | **Classic:** Marquessa, 1950s cruiser | 5.6 x 2.0 x 1.5 (3.2) I | Tail fins, white roof                    | teal 30, cream 25, black 25, pink 20       | LC3 PS2 RS1 CO1                             | All   | Day. Heavy                                  | high  |
-| 15 | Tinrod, hot rod               | 3.9 x 1.7 x 1.4 (2.6) I      | Open engine, wheels outside, flames       | black 40, red 40, purple 20                | PS1 LC1 CO1                                 | All   | Evening. Rare                               | high  |
-| 16 | **Vans:** Tinker, small van   | 4.5 x 1.85 x 1.85 (2.8) I    | Car nose, plain box, ladder on top        | white 50, blue 20, red 15, yellow 15       | PS4 SU4 DT3, rest 2                         | All   | Working hours. Ladder falls off             | low   |
-| 17 | Packhorse, panel van          | 6.0 x 2.05 x 2.55 (3.75) S   | Long flat ribbed roof                     | white 60, grey 15, blue 15, red 10         | IN5 DT4 WF4, rest 3                         | All   | Morning. Parcels                            | low   |
-| 18 | Breadbox, parcel van          | 7.0 x 2.3 x 3.0 (4.2) I      | Pure rectangle, light hatch, stripe       | brown 40, cream 40, teal 20                | DT4 SU3 RS2 WF2                             | B A S | Until noon. Stops 20 s, blinks              | mid   |
-| 19 | **Pickups:** Mulligan         | 5.4 x 1.95 x 1.85 (3.27) S   | Cabin in the middle, open bed             | white 25, black 25, red 20, blue 15, green 15 | CO5 IN4 PS3 SU2                          | All T | Always. Load falls out                      | mid   |
-| 20 | Mudlark, old farm pickup      | 5.2 x 1.9 x 1.8 (3.1) I      | Rust, one odd door, bales or a dog        | rust 40, faded blue 30, faded green 30     | CO5 PS1                                     | All T | Day. The dog jumps out                      | low   |
-| 21 | Hookjaw, tow truck            | 7.2 x 2.3 x 2.6 (4.2) I      | Crane arm like a Y, amber bar             | yellow 50, white 30, red 20                | IN3 PS3 DT1 WF1                             | All   | Always. Tows a car to the chop shop         | mid   |
-| 22 | **Trucks:** Cratewell, box truck | 7.2 x 2.3 x 3.6 (4.2) S   | Cab, gap, tall light box                  | white 50, blue 20, green 15, red 15        | IN5 WF3 DT2 PS2 AP2                         | All   | Morning. Goods                              | mid   |
-| 23 | Cratewell Flat, flatbed       | 7.5 x 2.3 x 2.6 (4.4) I      | Wooden deck with pipes or pallets         | blue 35, green 35, red 30                  | IN4 CO3 WF2                                 | All   | Working hours. Pipes roll                   | mid   |
-| 24 | **Lorry:** Goliard, tractor unit | 6.0 x 2.5 x 3.8 (3.8) I   | Square cab, bare frame, round coupling    | white 25, red 25, blue 25, green 15, black 10 | IN5 CO2 WF1, highway 4                   | H B A, S in IN | Most at night. Trailer comes loose | high  |
-| 25 | **Bus:** city bus             | 12.1 x 2.55 x 3.1 (5.9) [V](https://www.mercedes-benz-bus.com/en_DE/models/citaro/facts/facts-citaro.html), axles S | Three roof boxes, line number | colour of its line | On its line | Line | Every 6 min (row 185). Leaves a gap when stolen | mid |
-| 26 | Farhaven, coach               | 13.0 x 2.55 x 3.7 (8.0) I    | Dark glass roof, two-colour swoosh        | silver 40, blue 30, purple 30              | LC3 AP3 DT1                                 | H B A | Day. Tourists with cameras                  | mid   |
-| 27 | **Emergency:** Patrol car     | 4.8 x 1.85 x 1.5 (2.8) I     | Light bar, big roof number                | black and white 100                        | Patrol rounds                               | All   | Siren. Heat 2 when stolen (row 59)          | little |
-| 28 | Patrol armoured van           | 6.4 x 2.3 x 2.8 (3.9) I      | Dark box, hatch, bull bar                 | dark blue 100                              | From heat 4                                 | All   | Not stealable (row 59)                      | -     |
-| 29 | Patrol riot truck             | 8.0 x 2.5 x 3.4 (4.5) I      | Ram plate, water gun on the roof          | dark blue 100                              | From heat 5                                 | H B A | Rams. Not stealable (row 59)                | -     |
-| 30 | Ambulance                     | 6.6 x 2.4 x 2.8 (4.0) S      | Cross on the roof, lights on four corners | white and orange 100                       | Hospital, calls                             | All   | Siren: cars move over                       | mid   |
-| 31 | Fire engine                   | 8.7 x 2.5 x 3.4 (3.8) S      | Long silver ladder on top                 | red 100                                    | Fire station, calls                         | All   | Siren. Puts fires out                       | mid   |
-| 32 | **City service:** Gulper, garbage truck | 9.5 x 2.5 x 3.6 (4.7) S | Flat cab, ribbed box, open mouth behind | green 60, orange 40                      | SU3 DT2 PS2 RS2 WF1                         | B A S | Early. Slow. Bags fly out                   | mid   |
-| 33 | Whiskers, street sweeper      | 4.3 x 1.65 x 2.2 (2.2) S     | Two round brushes that spin               | orange 50, white 50                        | DT2 WF2 LC2                                 | B A S | Late, early. 8 km/h, clean wet trail        | low   |
-| 34 | Roadcrew truck                | 7.0 x 2.3 x 2.8 (4.0) I      | Lit arrow board, cones in the bed         | orange 100                                 | IN2, rest 1                                 | All   | Working hours. Closes one lane              | low   |
-| 35 | Vaultline, cash van           | 6.2 x 2.2 x 2.7 (3.7) I      | Bolted roof plates, tiny windows          | steel 100                                  | DT1 WF1 RS1                                 | B A S | Day. The cash van of the crew job           | mid   |
-| 36 | **Building site:** Earthmaw, tipper | 9.2 x 2.5 x 3.4 (6.6) S | Open tub with sand or rubble             | yellow 40, orange 30, white 30             | IN4, near sites 3, CO1                      | All   | Working hours. Drops its load               | mid   |
-| 37 | Slurry Sue, concrete mixer    | 10.0 x 2.5 x 3.9 (6.3) S     | Striped drum that turns                   | white 40, red 20, blue 20, green 20        | IN3, near sites 3                           | All   | Working hours. Wet concrete                 | mid   |
-| 38 | Longreach, mobile crane       | 11.8 x 2.75 x 3.7 (7.8) S    | Thick arm over the whole length           | yellow 100                                 | IN1, near sites 1                           | H B A | Early. Very slow and heavy                  | high  |
-| 39 | Scrabbler, digger loader      | 5.8 x 2.25 x 3.6 (2.2) S     | Wide bucket in front, folded arm behind   | yellow 100                                 | Sites, CO1                                  | A S T Y | Working hours. Digs things out            | mid   |
-| 40 | **Harbour:** Quayhopper, yard tractor | 5.6 x 2.5 x 3.2 (3.3) S | Half-width cab, very short             | white 60, yellow 40                        | Terminals                                   | Y     | Always. Pulls any trailer                   | low   |
-| 41 | Boxgrabber, container stacker | 11.5 x 4.15 x 4.0 (6.3) S, length I | Huge arm with a wide frame         | red 50, orange 50                          | Terminals                                   | Y     | Always. Lifts cars                          | high  |
-| 42 | Prongs, forklift              | 3.8 x 1.25 x 2.2 (1.7) I     | Two forks, cage roof                      | orange 60, green 40                        | Terminals, IN yards                         | Y     | Always. Lifts crates                        | low   |
-| 43 | **Airport:** Snaketrain, baggage tractor | 3.2 x 1.45 x 1.5 (1.8) S | Tiny, pulls 3 or 4 carts           | yellow 60, white 40                        | Airside                                     | Y     | Always. Carts swing                         | low   |
-| 44 | Wingfeeder, plane fuel truck  | 8.4 x 2.5 x 3.3 (4.8) I      | Red cab, pale tank, hose reel             | red and white 100                          | Airside                                     | Y     | Always. Blast of 18 m                       | mid   |
-| 45 | **Farm:** Clodhopper, tractor | 4.75 x 2.5 x 3.0 (2.77) S    | Huge rear wheels, small front ones        | green 35, red 30, blue 20, orange 15       | CO                                          | F T S A | Day. Pulls every implement                | mid   |
-| 46 | Chaffinch, combine harvester  | 8.6 x 3.7 x 3.9 (3.8) S      | Fat body, reel of 6 m in front, grain pipe | green 40, yellow 30, red 30               | CO                                          | F T S | Day. Reel throws things, no gore            | high  |
-| 47 | **Two-wheelers:** Zizzer, scooter | 1.9 x 0.75 x 1.1 (1.35) S | Foot board, sometimes a pizza box        | cream 40, mint 30, red 30                  | DT4 LC4 PS3 WF3 PK3                         | B A S | Noon, evening. Fits in alleys (row 143)     | low   |
-| 48 | Gravelgrin, motorbike         | 2.1 x 0.8 x 1.1 (1.45) S     | Thin, wide handlebar, rider leans         | black 50, red 20, blue 15, green 15        | All 2, CO3                                  | All T | Always. You fly off in a crash (row 135)    | mid   |
-| 49 | **Odd:** Drippy's, ice cream van | 4.6 x 1.95 x 2.6 (2.8) S  | Giant cone on the roof                    | pink and cream 100                         | LC3 PK3 SU2                                 | A S   | Afternoon. Tune, people walk to it          | mid   |
+| #   | Vehicle                                  | Size                                                                                                                | From above                                 | Colours, weight %                                 | Zones                           | Roads          | When, what is special                           | Value  |
+| --- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ | ------------------------------------------------- | ------------------------------- | -------------- | ----------------------------------------------- | ------ |
+| 1   | **Small:** Pipkin, city car              | 3.6 x 1.65 x 1.5 (2.3) S                                                                                            | Almost square, big roof                    | cream 25, red 20, mint 20, grey 20, yellow 15     | DT4 PS4 SU3 LC3 WF3 PK3 AP2 RS1 | All            | Always. Fits small gaps                         | low    |
+| 2   | Nubbin, bubble car                       | 2.9 x 1.4 x 1.4 (1.9) I                                                                                             | Egg with one round window                  | orange 35, sky 35, cream 30                       | LC2 DT1 PS1                     | B A S          | Day. Rolls over easily                          | mid    |
+| 3   | Tamsin, hatchback                        | 4.3 x 1.8 x 1.45 (2.65) S                                                                                           | Short bonnet, roof runs to the back        | grey 30, white 20, blue 20, red 15, black 15      | All 3, CO2 IN2                  | All            | Always                                          | low    |
+| 4   | **Family:** Merrow, saloon               | 4.7 x 1.85 x 1.45 (2.8) I                                                                                           | Bonnet, roof, boot: three clear parts      | grey 30, black 20, white 20, blue 15, brown 15    | All 5, IN3                      | All            | Rush hour                                       | low    |
+| 5   | Merrow Long, estate                      | 4.8 x 1.85 x 1.5 (2.8) I                                                                                            | Long roof, rack with cases or a surfboard  | grey 35, blue 25, green 20, brown 20              | SU5 CO4 PK4 LC3, rest 2         | All            | Always. Roof load flies off                     | low    |
+| 6   | Oxbow, SUV                               | 4.8 x 1.95 x 1.75 (2.9) I                                                                                           | Wide block, spare wheel at the back        | black 30, white 25, grey 25, dark green 20        | RS5 SU4 CO3, rest 2             | All T          | Always. Good off the road                       | mid    |
+| 7   | **Taxi:** Merrow Cab                     | 4.7 x 1.85 x 1.6 (2.8) I                                                                                            | Checked band, lit sign on the roof         | amber 100                                         | DT5 AP5 WF2 LC2 RS1 PS1         | All            | More at night. Waits at ranks                   | low    |
+| 8   | **Sporty:** Skarn, coupe                 | 4.4 x 1.85 x 1.3 (2.5) I                                                                                            | Long bonnet, small cabin far back          | red 30, blue 25, black 25, white 20               | LC3 RS3 DT2 WF2                 | All            | Evening. Fast                                   | mid    |
+| 9   | Zephrel, supercar                        | 4.5 x 2.0 x 1.15 (2.65) I                                                                                           | Wedge, slats over the engine, wing         | yellow 25, red 25, orange 20, white 15, violet 15 | RS2 LC2 DT1                     | All            | Night. Fastest                                  | high   |
+| 10  | Thrumm, muscle car                       | 4.9 x 1.95 x 1.35 (2.8) I                                                                                           | Two stripes, air scoop, wide rear wheels   | red 30, black 25, orange 25, green 20             | PS3 LC2 IN1 CO1                 | All            | Night. Slides, loud                             | mid    |
+| 11  | **Luxury:** Aldermere, big saloon        | 5.3 x 1.95 x 1.5 (3.2) I                                                                                            | Long, dark, glass roof, chrome edge        | black 60, dark blue 20, silver 20                 | RS5 DT3 AP3                     | All            | Day                                             | high   |
+| 12  | Aldermere Stretch                        | 8.5 x 1.95 x 1.5 (6.3) S                                                                                            | A car pulled out like gum                  | black 70, white 30                                | DT1 LC1 AP1                     | H B A          | Night. Seats 4 with room to shoot               | high   |
+| 13  | Halcyne, open car                        | 4.6 x 1.85 x 1.25 (2.7) I                                                                                           | No roof: you see seats and two heads       | cream 30, red 30, teal 20, silver 20              | LC4 RS3 WF1                     | All            | Day. You are easier to hit                      | high   |
+| 14  | **Classic:** Marquessa, 1950s cruiser    | 5.6 x 2.0 x 1.5 (3.2) I                                                                                             | Tail fins, white roof                      | teal 30, cream 25, black 25, pink 20              | LC3 PS2 RS1 CO1                 | All            | Day. Heavy                                      | high   |
+| 15  | Tinrod, hot rod                          | 3.9 x 1.7 x 1.4 (2.6) I                                                                                             | Open engine, wheels outside, flames        | black 40, red 40, purple 20                       | PS1 LC1 CO1                     | All            | Evening. Rare                                   | high   |
+| 16  | **Vans:** Tinker, small van              | 4.5 x 1.85 x 1.85 (2.8) I                                                                                           | Car nose, plain box, ladder on top         | white 50, blue 20, red 15, yellow 15              | PS4 SU4 DT3, rest 2             | All            | Working hours. Ladder falls off                 | low    |
+| 17  | Packhorse, panel van                     | 6.0 x 2.05 x 2.55 (3.75) S                                                                                          | Long flat ribbed roof                      | white 60, grey 15, blue 15, red 10                | IN5 DT4 WF4, rest 3             | All            | Morning. Parcels                                | low    |
+| 18  | Breadbox, parcel van                     | 7.0 x 2.3 x 3.0 (4.2) I                                                                                             | Pure rectangle, light hatch, stripe        | brown 40, cream 40, teal 20                       | DT4 SU3 RS2 WF2                 | B A S          | Until noon. Stops 20 s, blinks                  | mid    |
+| 19  | **Pickups:** Mulligan                    | 5.4 x 1.95 x 1.85 (3.27) S                                                                                          | Cabin in the middle, open bed              | white 25, black 25, red 20, blue 15, green 15     | CO5 IN4 PS3 SU2                 | All T          | Always. Load falls out                          | mid    |
+| 20  | Mudlark, old farm pickup                 | 5.2 x 1.9 x 1.8 (3.1) I                                                                                             | Rust, one odd door, bales or a dog         | rust 40, faded blue 30, faded green 30            | CO5 PS1                         | All T          | Day. The dog jumps out                          | low    |
+| 21  | Hookjaw, tow truck                       | 7.2 x 2.3 x 2.6 (4.2) I                                                                                             | Crane arm like a Y, amber bar              | yellow 50, white 30, red 20                       | IN3 PS3 DT1 WF1                 | All            | Always. Tows a car to the chop shop             | mid    |
+| 22  | **Trucks:** Cratewell, box truck         | 7.2 x 2.3 x 3.6 (4.2) S                                                                                             | Cab, gap, tall light box                   | white 50, blue 20, green 15, red 15               | IN5 WF3 DT2 PS2 AP2             | All            | Morning. Goods                                  | mid    |
+| 23  | Cratewell Flat, flatbed                  | 7.5 x 2.3 x 2.6 (4.4) I                                                                                             | Wooden deck with pipes or pallets          | blue 35, green 35, red 30                         | IN4 CO3 WF2                     | All            | Working hours. Pipes roll                       | mid    |
+| 24  | **Lorry:** Goliard, tractor unit         | 6.0 x 2.5 x 3.8 (3.8) I                                                                                             | Square cab, bare frame, round coupling     | white 25, red 25, blue 25, green 15, black 10     | IN5 CO2 WF1, highway 4          | H B A, S in IN | Most at night. Trailer comes loose              | high   |
+| 25  | **Bus:** city bus                        | 12.1 x 2.55 x 3.1 (5.9) [V](https://www.mercedes-benz-bus.com/en_DE/models/citaro/facts/facts-citaro.html), axles S | Three roof boxes, line number              | colour of its line                                | On its line                     | Line           | Every 6 min (row 185). Leaves a gap when stolen | mid    |
+| 26  | Farhaven, coach                          | 13.0 x 2.55 x 3.7 (8.0) I                                                                                           | Dark glass roof, two-colour swoosh         | silver 40, blue 30, purple 30                     | LC3 AP3 DT1                     | H B A          | Day. Tourists with cameras                      | mid    |
+| 27  | **Emergency:** Patrol car                | 4.8 x 1.85 x 1.5 (2.8) I                                                                                            | Light bar, big roof number                 | black and white 100                               | Patrol rounds                   | All            | Siren. Heat 2 when stolen (row 59)              | little |
+| 28  | Patrol armoured van                      | 6.4 x 2.3 x 2.8 (3.9) I                                                                                             | Dark box, hatch, bull bar                  | dark blue 100                                     | From heat 4                     | All            | Not stealable (row 59)                          | -      |
+| 29  | Patrol riot truck                        | 8.0 x 2.5 x 3.4 (4.5) I                                                                                             | Ram plate, water gun on the roof           | dark blue 100                                     | From heat 5                     | H B A          | Rams. Not stealable (row 59)                    | -      |
+| 30  | Ambulance                                | 6.6 x 2.4 x 2.8 (4.0) S                                                                                             | Cross on the roof, lights on four corners  | white and orange 100                              | Hospital, calls                 | All            | Siren: cars move over                           | mid    |
+| 31  | Fire engine                              | 8.7 x 2.5 x 3.4 (3.8) S                                                                                             | Long silver ladder on top                  | red 100                                           | Fire station, calls             | All            | Siren. Puts fires out                           | mid    |
+| 32  | **City service:** Gulper, garbage truck  | 9.5 x 2.5 x 3.6 (4.7) S                                                                                             | Flat cab, ribbed box, open mouth behind    | green 60, orange 40                               | SU3 DT2 PS2 RS2 WF1             | B A S          | Early. Slow. Bags fly out                       | mid    |
+| 33  | Whiskers, street sweeper                 | 4.3 x 1.65 x 2.2 (2.2) S                                                                                            | Two round brushes that spin                | orange 50, white 50                               | DT2 WF2 LC2                     | B A S          | Late, early. 8 km/h, clean wet trail            | low    |
+| 34  | Roadcrew truck                           | 7.0 x 2.3 x 2.8 (4.0) I                                                                                             | Lit arrow board, cones in the bed          | orange 100                                        | IN2, rest 1                     | All            | Working hours. Closes one lane                  | low    |
+| 35  | Vaultline, cash van                      | 6.2 x 2.2 x 2.7 (3.7) I                                                                                             | Bolted roof plates, tiny windows           | steel 100                                         | DT1 WF1 RS1                     | B A S          | Day. The cash van of the crew job               | mid    |
+| 36  | **Building site:** Earthmaw, tipper      | 9.2 x 2.5 x 3.4 (6.6) S                                                                                             | Open tub with sand or rubble               | yellow 40, orange 30, white 30                    | IN4, near sites 3, CO1          | All            | Working hours. Drops its load                   | mid    |
+| 37  | Slurry Sue, concrete mixer               | 10.0 x 2.5 x 3.9 (6.3) S                                                                                            | Striped drum that turns                    | white 40, red 20, blue 20, green 20               | IN3, near sites 3               | All            | Working hours. Wet concrete                     | mid    |
+| 38  | Longreach, mobile crane                  | 11.8 x 2.75 x 3.7 (7.8) S                                                                                           | Thick arm over the whole length            | yellow 100                                        | IN1, near sites 1               | H B A          | Early. Very slow and heavy                      | high   |
+| 39  | Scrabbler, digger loader                 | 5.8 x 2.25 x 3.6 (2.2) S                                                                                            | Wide bucket in front, folded arm behind    | yellow 100                                        | Sites, CO1                      | A S T Y        | Working hours. Digs things out                  | mid    |
+| 40  | **Harbour:** Quayhopper, yard tractor    | 5.6 x 2.5 x 3.2 (3.3) S                                                                                             | Half-width cab, very short                 | white 60, yellow 40                               | Terminals                       | Y              | Always. Pulls any trailer                       | low    |
+| 41  | Boxgrabber, container stacker            | 11.5 x 4.15 x 4.0 (6.3) S, length I                                                                                 | Huge arm with a wide frame                 | red 50, orange 50                                 | Terminals                       | Y              | Always. Lifts cars                              | high   |
+| 42  | Prongs, forklift                         | 3.8 x 1.25 x 2.2 (1.7) I                                                                                            | Two forks, cage roof                       | orange 60, green 40                               | Terminals, IN yards             | Y              | Always. Lifts crates                            | low    |
+| 43  | **Airport:** Snaketrain, baggage tractor | 3.2 x 1.45 x 1.5 (1.8) S                                                                                            | Tiny, pulls 3 or 4 carts                   | yellow 60, white 40                               | Airside                         | Y              | Always. Carts swing                             | low    |
+| 44  | Wingfeeder, plane fuel truck             | 8.4 x 2.5 x 3.3 (4.8) I                                                                                             | Red cab, pale tank, hose reel              | red and white 100                                 | Airside                         | Y              | Always. Blast of 18 m                           | mid    |
+| 45  | **Farm:** Clodhopper, tractor            | 4.75 x 2.5 x 3.0 (2.77) S                                                                                           | Huge rear wheels, small front ones         | green 35, red 30, blue 20, orange 15              | CO                              | F T S A        | Day. Pulls every implement                      | mid    |
+| 46  | Chaffinch, combine harvester             | 8.6 x 3.7 x 3.9 (3.8) S                                                                                             | Fat body, reel of 6 m in front, grain pipe | green 40, yellow 30, red 30                       | CO                              | F T S          | Day. Reel throws things, no gore                | high   |
+| 47  | **Two-wheelers:** Zizzer, scooter        | 1.9 x 0.75 x 1.1 (1.35) S                                                                                           | Foot board, sometimes a pizza box          | cream 40, mint 30, red 30                         | DT4 LC4 PS3 WF3 PK3             | B A S          | Noon, evening. Fits in alleys (row 143)         | low    |
+| 48  | Gravelgrin, motorbike                    | 2.1 x 0.8 x 1.1 (1.45) S                                                                                            | Thin, wide handlebar, rider leans          | black 50, red 20, blue 15, green 15               | All 2, CO3                      | All T          | Always. You fly off in a crash (row 135)        | mid    |
+| 49  | **Odd:** Drippy's, ice cream van         | 4.6 x 1.95 x 2.6 (2.8) S                                                                                            | Giant cone on the roof                     | pink and cream 100                                | LC3 PK3 SU2                     | A S            | Afternoon. Tune, people walk to it              | mid    |
 
 - **The first 20:** 1, 3, 4, 5, 6, 7, 9, 10, 11, 14, 17, 19, 22, 24 (with box, container, tanker), 25, 27, 30, 32, 45, 48.
 - **Hot dog cart** (2.0 x 1.3 m, S): a prop on the pavement. Push it, tip it over, see sausages fly.
 - **Colours:** new cars of 2025 are 81% white, black, grey or silver ([S](https://www.axalta.com/au/en_GB/newsroom/news-releases/axalta-releases-73rd-global-automotive-colour-popularity-report-.html)). At dusk that looks dead. So we use about half (I).
 
-| Trailer         | Size                   | From above                             | Special                                  |
-| --------------- | ---------------------- | -------------------------------------- | ---------------------------------------- |
-| Box             | 13.6 x 2.55 x 4.0 S    | Long light roof, faded logo            | Breaks open: parcels                     |
-| Container       | 12.2 x 2.45 x 3.9 I    | Ribbed steel, one or two boxes         | Ties in with smuggling later             |
-| **Fuel tanker** | 11.5 x 2.5 x 3.6 I     | Round shiny tank, 5 lids, red diamonds | The big blast                            |
-| Car carrier     | 13.6 x 2.55 x 4.0 I    | Six cars in two rows                   | Cars roll off. You can drive up its ramp |
-| Low loader      | 13.5 x 2.75 x 1.0 S    | Low flat deck with a digger            | A moving ramp                            |
-| Logs            | 12.5 x 2.55 x 3.6 I    | Round tree ends, stakes                | Logs roll over the road                  |
-| Livestock       | 12.0 x 2.55 x 3.8 I    | Slats, pink or woolly spots            | Pigs run away, unharmed                  |
+| Trailer         | Size                | From above                             | Special                                  |
+| --------------- | ------------------- | -------------------------------------- | ---------------------------------------- |
+| Box             | 13.6 x 2.55 x 4.0 S | Long light roof, faded logo            | Breaks open: parcels                     |
+| Container       | 12.2 x 2.45 x 3.9 I | Ribbed steel, one or two boxes         | Ties in with smuggling later             |
+| **Fuel tanker** | 11.5 x 2.5 x 3.6 I  | Round shiny tank, 5 lids, red diamonds | The big blast                            |
+| Car carrier     | 13.6 x 2.55 x 4.0 I | Six cars in two rows                   | Cars roll off. You can drive up its ramp |
+| Low loader      | 13.5 x 2.75 x 1.0 S | Low flat deck with a digger            | A moving ramp                            |
+| Logs            | 12.5 x 2.55 x 3.6 I | Round tree ends, stakes                | Logs roll over the road                  |
+| Livestock       | 12.0 x 2.55 x 3.8 I | Slats, pink or woolly spots            | Pigs run away, unharmed                  |
 
 Lorry with trailer: 16.5 m in all, because the trailer lies over the bare frame. Implements are in [section 5](#5-farm).
 
@@ -224,14 +224,14 @@ All S:
 - Not in the table: city buses (timetable), police and ambulances (calls), terminal and airside vehicles (own rounds).
 - Trailers: box 30%, container 30%, livestock 10%, tanker, cars and logs 8% each, low loader 6%. Never more than **one tanker per 1.5 km** of road near you.
 
-| Road       | Width | Longest vehicle       | Not allowed                             | Cars against a street (M, `flow.ts`) |
-| ---------- | ----- | --------------------- | --------------------------------------- | ------------------------------------ |
-| Highway    | 24 m  | 16.5 m                | Tractor, sweeper, scooter               | 2.6x                                 |
-| Boulevard  | 28 m  | 16.5 m, downtown 13 m | Combine                                 | 2.4x                                 |
-| Avenue     | 18 m  | 16.5 m, downtown 13 m | Combine                                 | 2.0x                                 |
-| Street     | 11 m  | 10 m, industry 16.5 m | Coach. A city bus only on its line      | 1x                                   |
-| Alley      | 3 m   | 2.2 m                 | Everything but two wheels (row 143)     | None                                 |
-| Dirt track | 4.6 m | 9 m, plus trailer     | Lorries, low sports cars                | Farm only                            |
+| Road       | Width | Longest vehicle       | Not allowed                         | Cars against a street (M, `flow.ts`) |
+| ---------- | ----- | --------------------- | ----------------------------------- | ------------------------------------ |
+| Highway    | 24 m  | 16.5 m                | Tractor, sweeper, scooter           | 2.6x                                 |
+| Boulevard  | 28 m  | 16.5 m, downtown 13 m | Combine                             | 2.4x                                 |
+| Avenue     | 18 m  | 16.5 m, downtown 13 m | Combine                             | 2.0x                                 |
+| Street     | 11 m  | 10 m, industry 16.5 m | Coach. A city bus only on its line  | 1x                                   |
+| Alley      | 3 m   | 2.2 m                 | Everything but two wheels (row 143) | None                                 |
+| Dirt track | 4.6 m | 9 m, plus trailer     | Lorries, low sports cars            | Farm only                            |
 
 A long lorry must swing wide on an 11 m street. Check every turn once: if the trailer cuts the corner, it may not take it.
 
@@ -267,42 +267,42 @@ const colour = pick(model.colours, roll(204));
 6. Higher density adds cars. The ones that were there stay.
 7. Special rounds: route and start time from the seed. `Service` in `flow.ts` already does this for buses.
 
-**Honest limit:** after minutes of driving, cars near you depend on what happened. The same map gives the same *start*, not the
+**Honest limit:** after minutes of driving, cars near you depend on what happened. The same map gives the same _start_, not the
 same film. An exact film needs every car simulated everywhere.
 
-| When players change things  | The game does (I)                                                                   |
-| --------------------------- | ----------------------------------------------------------------------------------- |
-| Car stolen                  | Its slot goes on a "gone until" list. The car becomes a thing of its own            |
+| When players change things  | The game does (I)                                                                       |
+| --------------------------- | --------------------------------------------------------------------------------------- |
+| Car stolen                  | Its slot goes on a "gone until" list. The car becomes a thing of its own                |
 | Moving car wrecked          | Slot empty for 2 to 3 min, then filled out of sight (row 135: traffic returns that day) |
-| Parked car taken or wrecked | Place stays empty until the next day (row 135)                                      |
-| You leave your car          | It stays, up to 8 per player. The oldest goes first, out of sight                   |
-| Bus stolen                  | That bus is missing for one round of its line                                       |
-| Wrecks block the road       | Cars wait 6 s, then turn round. Out of sight the wreck goes after 60 s              |
-| You come back later         | Fresh from the slots, minus the "gone" list                                         |
-| Several players             | One host decides. A slot key gives everybody the same model and colour: few bytes   |
+| Parked car taken or wrecked | Place stays empty until the next day (row 135)                                          |
+| You leave your car          | It stays, up to 8 per player. The oldest goes first, out of sight                       |
+| Bus stolen                  | That bus is missing for one round of its line                                           |
+| Wrecks block the road       | Cars wait 6 s, then turn round. Out of sight the wreck goes after 60 s                  |
+| You come back later         | Fresh from the slots, minus the "gone" list                                             |
+| Several players             | One host decides. A slot key gives everybody the same model and colour: few bytes       |
 
 ## 5. Farm
 
-| Field in `farms.ts`         | Machine                                        | Trail                    | Real speed        |
-| --------------------------- | ---------------------------------------------- | ------------------------ | ----------------- |
-| soil                        | Tractor with plough, cultivator or seed drill  | Dark, fresh lines        | 7, 11 km/h        |
-| wheat, rapeseed, maize      | Combine, grain trailer beside it. Or a sprayer | Pale stubble             | 5, 10.5 km/h      |
-| crops                       | Sprayer                                        | Two wheel lines          | 10.5 km/h         |
-| hay                         | Mower, or baler that drops bales               | Light rows, bales        | about 9 km/h (I)  |
-| tulips, vines, orchard      | Small tractor with a cart, between the rows    | None                     | 4 to 5 km/h (I)   |
-| pasture                     | Mudlark pickup at the gate                     | None                     |                   |
-| solar, wood, glass, watered | Nothing drives                                 |                          |                   |
+| Field in `farms.ts`         | Machine                                        | Trail             | Real speed       |
+| --------------------------- | ---------------------------------------------- | ----------------- | ---------------- |
+| soil                        | Tractor with plough, cultivator or seed drill  | Dark, fresh lines | 7, 11 km/h       |
+| wheat, rapeseed, maize      | Combine, grain trailer beside it. Or a sprayer | Pale stubble      | 5, 10.5 km/h     |
+| crops                       | Sprayer                                        | Two wheel lines   | 10.5 km/h        |
+| hay                         | Mower, or baler that drops bales               | Light rows, bales | about 9 km/h (I) |
+| tulips, vines, orchard      | Small tractor with a cart, between the rows    | None              | 4 to 5 km/h (I)  |
+| pasture                     | Mudlark pickup at the gate                     | None              |                  |
+| solar, wood, glass, watered | Nothing drives                                 |                   |                  |
 
 Speeds without I are [S](https://www.dept.psu.edu/agsciences/agsci/elearning/0course-samples/abe_885_sample/Ln_5/L5_6.htm). In the game use 1.5 times as much, or it looks frozen (I).
 
-| Implement     | Working width       | Length behind | From above                      | Tag |
-| ------------- | ------------------- | ------------- | ------------------------------- | --- |
-| Plough        | 2 m                 | 3.8 m         | Slanted row of blades           | [S](https://grapak.com/en/product/reversible-mounted-ploughs-ecomat-5-8-furrows), length I |
-| Cultivator    | 6 m                 | 3 m           | Wide comb                       | I   |
-| Seed drill    | 4 m                 | 3 m           | Long bin with thin tubes        | I   |
-| Sprayer       | 24 m, 2.5 folded    | 5 m           | Two thin arms, white tank, mist | I   |
-| Mower         | 3 m                 | 2.5 m         | Flat plate at one side          | I   |
-| Round baler   | 2.2 m               | 4.3 m         | Drum that drops bales           | [S](https://dtaengineering.com.au/balers/) |
+| Implement   | Working width    | Length behind | From above                      | Tag                                                                                        |
+| ----------- | ---------------- | ------------- | ------------------------------- | ------------------------------------------------------------------------------------------ |
+| Plough      | 2 m              | 3.8 m         | Slanted row of blades           | [S](https://grapak.com/en/product/reversible-mounted-ploughs-ecomat-5-8-furrows), length I |
+| Cultivator  | 6 m              | 3 m           | Wide comb                       | I                                                                                          |
+| Seed drill  | 4 m              | 3 m           | Long bin with thin tubes        | I                                                                                          |
+| Sprayer     | 24 m, 2.5 folded | 5 m           | Two thin arms, white tank, mist | I                                                                                          |
+| Mower       | 3 m              | 2.5 m         | Flat plate at one side          | I                                                                                          |
+| Round baler | 2.2 m            | 4.3 m         | Drum that drops bales           | [S](https://dtaengineering.com.au/balers/)                                                 |
 
 The grain trailer is 7.3 x 2.55 m ([S](https://harrywest.co.uk/machine/14t-16t-grain-silage-trailer/)).
 
@@ -335,13 +335,13 @@ The seed says how far it is in the morning. **Trail:** each finished row is one 
 
 ## 6. Tanker and other special loads
 
-| Other games                   | Radius                       | Before it goes off                | Tag |
-| ----------------------------- | ---------------------------- | --------------------------------- | --- |
-| Vice City: car, barrel, rocket | 9, 7, 10 m                  | A car under 250 health burns for 5 s | V: [blasts](https://github.com/mrxenginner/reVC/blob/HEAD/src/weapons/Explosion.cpp), [fire](https://github.com/mrxenginner/reVC/blob/HEAD/src/vehicles/Automobile.cpp) |
-| San Andreas: car, aircraft    | 9, 25 m                      |                                   | [V](https://github.com/gta-reversed/gta-reversed/blob/master/source/game_sa/Explosion.cpp) |
-| GTA V: tanker                 | Its own type. No number found |                                  | [S](https://wiki.rage.mp/index.php?title=Explosions) |
-| Doom: barrel                  | 128 units, 0 damage at the edge | Short gap, so chains roll      | [S](https://doomwiki.org/wiki/Barrel) |
-| Doom 3, Rogue Legacy 2        |                              | Yellow barrel burns first; a ring shows the danger | [S](https://tvtropes.org/pmwiki/pmwiki.php/Main/ExplodingBarrels) |
+| Other games                    | Radius                          | Before it goes off                                 | Tag                                                                                                                                                                     |
+| ------------------------------ | ------------------------------- | -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Vice City: car, barrel, rocket | 9, 7, 10 m                      | A car under 250 health burns for 5 s               | V: [blasts](https://github.com/mrxenginner/reVC/blob/HEAD/src/weapons/Explosion.cpp), [fire](https://github.com/mrxenginner/reVC/blob/HEAD/src/vehicles/Automobile.cpp) |
+| San Andreas: car, aircraft     | 9, 25 m                         |                                                    | [V](https://github.com/gta-reversed/gta-reversed/blob/master/source/game_sa/Explosion.cpp)                                                                              |
+| GTA V: tanker                  | Its own type. No number found   |                                                    | [S](https://wiki.rage.mp/index.php?title=Explosions)                                                                                                                    |
+| Doom: barrel                   | 128 units, 0 damage at the edge | Short gap, so chains roll                          | [S](https://doomwiki.org/wiki/Barrel)                                                                                                                                   |
+| Doom 3, Rogue Legacy 2         |                                 | Yellow barrel burns first; a ring shows the danger | [S](https://tvtropes.org/pmwiki/pmwiki.php/Main/ExplodingBarrels)                                                                                                       |
 
 Real: 20 t of gas gives a fireball of about 157 m (M, with this [S](https://www.icheme.org/media/10224/xv-paper-09.pdf) formula). Far too much for us.
 
@@ -371,25 +371,25 @@ prints in it. The cash van rains notes and people grab them. Garbage makes cars 
 
 ## 7. How much traffic
 
-| Others at once          | Number                                             | Tag |
-| ----------------------- | -------------------------------------------------- | --- |
-| III, Vice City          | 12 cars in use by default, at most 30 random ones   | V: [III](https://github.com/hottabxp/re3/blob/HEAD/src/control/CarCtrl.cpp), [VC](https://github.com/mrxenginner/reVC/blob/HEAD/src/control/CarCtrl.cpp) |
-| III                     | Room for 110 vehicles, 70 on PlayStation 2          | [V](https://github.com/hottabxp/re3/blob/HEAD/src/core/config.h) |
-| San Andreas             | At most 45 random cars                              | [V](https://github.com/gta-reversed/gta-reversed/blob/master/source/game_sa/CarCtrl.cpp) |
-| III to San Andreas, PS2 | Only 8 car **models** in memory                     | [S](https://x.com/ObbeVermeij/status/1790730197286752530) |
-| V, PC                   | Room for 300                                        | [S](https://github.com/pnwparksfan/gameconfig/blob/master/versions/latest/gameconfig.xml) |
-| Cities: Skylines        | 16,384 moving, 32,768 parked, in the whole city     | [S](https://steamcommunity.com/sharedfiles/filedetails/?id=2712549268) |
-| The Matrix Awakens      | 45,073 parked, about 17,000 moving                  | [S](https://gamesbeat.com/epic-games-shows-off-unreal-engine-5-realism-with-stunning-the-matrix-awakens-demo/) |
+| Others at once          | Number                                            | Tag                                                                                                                                                      |
+| ----------------------- | ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| III, Vice City          | 12 cars in use by default, at most 30 random ones | V: [III](https://github.com/hottabxp/re3/blob/HEAD/src/control/CarCtrl.cpp), [VC](https://github.com/mrxenginner/reVC/blob/HEAD/src/control/CarCtrl.cpp) |
+| III                     | Room for 110 vehicles, 70 on PlayStation 2        | [V](https://github.com/hottabxp/re3/blob/HEAD/src/core/config.h)                                                                                         |
+| San Andreas             | At most 45 random cars                            | [V](https://github.com/gta-reversed/gta-reversed/blob/master/source/game_sa/CarCtrl.cpp)                                                                 |
+| III to San Andreas, PS2 | Only 8 car **models** in memory                   | [S](https://x.com/ObbeVermeij/status/1790730197286752530)                                                                                                |
+| V, PC                   | Room for 300                                      | [S](https://github.com/pnwparksfan/gameconfig/blob/master/versions/latest/gameconfig.xml)                                                                |
+| Cities: Skylines        | 16,384 moving, 32,768 parked, in the whole city   | [S](https://steamcommunity.com/sharedfiles/filedetails/?id=2712549268)                                                                                   |
+| The Matrix Awakens      | 45,073 parked, about 17,000 moving                | [S](https://gamesbeat.com/epic-games-shows-off-unreal-engine-5-realism-with-stunning-the-matrix-awakens-demo/)                                           |
 
 GTA III made a city with 12 cars. **The trick beats the number.** GTA's side of this table: [V](https://80.lv/articles/former-gta-3-developer-created-deathmatch-mode-for-the-game).
 
-| Trick          | GTA                                                             | Us (I)                                                                 |
-| -------------- | --------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| Ring           | In sight: comes at 70 m, goes at 90. Out of sight: 15 and 25 m  | Now 90 m round the screen (M). Try 60, and 120 where you drive to      |
-| Not too eager  | San Andreas: 2 s out of sight before it goes                    | Same                                                                   |
-| Cheap far cars | Over 20 m: simple physics                                       | On rails until something touches it or a player is within 25 m         |
-| Sleeping cars  |                                                                 | Parked cars are only a picture. They wake when hit, shot or entered    |
-| Think less     |                                                                 | 10 times per second on screen, 5 off screen. Only the first in a queue looks around |
+| Trick          | GTA                                                            | Us (I)                                                                              |
+| -------------- | -------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| Ring           | In sight: comes at 70 m, goes at 90. Out of sight: 15 and 25 m | Now 90 m round the screen (M). Try 60, and 120 where you drive to                   |
+| Not too eager  | San Andreas: 2 s out of sight before it goes                   | Same                                                                                |
+| Cheap far cars | Over 20 m: simple physics                                      | On rails until something touches it or a player is within 25 m                      |
+| Sleeping cars  |                                                                | Parked cars are only a picture. They wake when hit, shot or entered                 |
+| Think less     |                                                                | 10 times per second on screen, 5 off screen. Only the first in a queue looks around |
 
 **My test (M).** Our real `Crowd` code, straight lanes of 40 cars, one step of 0.1 s. Node 22 on a fast laptop chip (Ryzen 9 7945HX).
 
@@ -408,27 +408,27 @@ GTA III made a city with 12 cars. **The trick beats the number.** GTA's side of 
 **The density setting** = cars per km of a normal street. Downtown has 15.4 km of road per km2 (M). View while driving
 260 x 120 m, big roads count 1.5x on average (both I). That gives 0.48 km of road on screen, and 2.0 km with the ring (M).
 
-| Setting  | Per km | On screen | Simulated | Feels like                               |
-| -------- | ------ | --------- | --------- | ---------------------------------------- |
-| Quiet    | 10     | 7         | 30        | Late night. This is the value now        |
-| Normal   | 25     | 18        | 76        | Avenues as in a real rush hour           |
-| Busy     | 40     | 29        | 122       | A queue at every light                   |
-| Gridlock | 60     | 43        | 183       | Chaos, hard to drive. For fun            |
+| Setting  | Per km | On screen | Simulated | Feels like                        |
+| -------- | ------ | --------- | --------- | --------------------------------- |
+| Quiet    | 10     | 7         | 30        | Late night. This is the value now |
+| Normal   | 25     | 18        | 76        | Avenues as in a real rush hour    |
+| Busy     | 40     | 29        | 122       | A queue at every light            |
+| Gridlock | 60     | 43        | 183       | Chaos, hard to drive. For fun     |
 
 It is a **game** setting, the same for the whole crew, because the host decides the cars. How a phone draws them (shadows, lights,
 dirt) is a **personal** setting.
 
-| Budget, all I: targets to test | Low phone      | Mid phone | High phone, desktop |
-| ------------------------------ | -------------- | --------- | ------------------- |
-| Frames per second              | 30             | 60        | 60                  |
-| Work per frame, all together   | 22 ms          | 11 ms     | 11 ms               |
-| Moving vehicles, at most       | 80             | 160       | 300                 |
-| Parked in the ring             | 150            | 300       | 500                 |
-| With real physics at once      | 6              | 12        | 24                  |
-| Traffic, per step of 0.1 s     | 2 ms           | 2 ms      | 2 ms                |
-| Boxes; draw calls              | 500; 2         | 1,400; 3  | 3,000; 3            |
-| Memory: atlas; traffic data    | 1; 2 MB        | 1; 4 MB   | 1; 8 MB             |
-| Highest density                | Normal         | Busy      | Gridlock            |
+| Budget, all I: targets to test | Low phone | Mid phone | High phone, desktop |
+| ------------------------------ | --------- | --------- | ------------------- |
+| Frames per second              | 30        | 60        | 60                  |
+| Work per frame, all together   | 22 ms     | 11 ms     | 11 ms               |
+| Moving vehicles, at most       | 80        | 160       | 300                 |
+| Parked in the ring             | 150       | 300       | 500                 |
+| With real physics at once      | 6         | 12        | 24                  |
+| Traffic, per step of 0.1 s     | 2 ms      | 2 ms      | 2 ms                |
+| Boxes; draw calls              | 500; 2    | 1,400; 3  | 3,000; 3            |
+| Memory: atlas; traffic data    | 1; 2 MB   | 1; 4 MB   | 1; 8 MB             |
+| Highest density                | Normal    | Busy      | Gridlock            |
 
 - **Automatic brake:** a traffic step over 4 ms for 3 s? Ring from 60 to 40 m, then density one step down.
 - **Host with 8 players:** up to 8 rings. All together at most 300 on a phone. Rings that overlap count once.
@@ -439,11 +439,11 @@ dirt) is a **personal** setting.
 **Now (M):** the atlas has 8 x 8 square pictures of 32 px. The number has only 6 bits for the picture, so 64 is the end. A bus
 gets 2.7 px per metre, a car 7. Parked cars are baked into the map piece, so you cannot take one out.
 
-| Way                             | For                                | Against                                          |
-| ------------------------------- | ---------------------------------- | ------------------------------------------------ |
-| Flat picture                    | Cheapest, very clear pixel art     | A lorry looks like a sticker next to tall houses |
-| Only coloured boxes (`Solids`)  | Real height, exists already        | From straight above all cars look alike          |
-| **Boxes with a picture on top** | Height and detail, one call        | Small shader and a new atlas                     |
+| Way                             | For                            | Against                                          |
+| ------------------------------- | ------------------------------ | ------------------------------------------------ |
+| Flat picture                    | Cheapest, very clear pixel art | A lorry looks like a sticker next to tall houses |
+| Only coloured boxes (`Solids`)  | Real height, exists already    | From straight above all cars look alike          |
+| **Boxes with a picture on top** | Height and detail, one call    | Small shader and a new atlas                     |
 
 **Choose boxes with a picture on top.** The camera looks straight down, so most of what you see is roof.
 
@@ -452,15 +452,15 @@ gets 2.7 px per metre, a car 7. Parked cars are baked into the map piece, so you
 - **Atlas:** 512 x 512, 1 MB. A saloon is 38 x 15 px, a trailer 109 x 20. All roofs fill about a quarter (M, estimate).
 - **Far away:** under 2 px per metre one box per vehicle. Under 0.7 none.
 
-| Many looks  | How                                                                     |
-| ----------- | ----------------------------------------------------------------------- |
-| Two colours | White takes colour 1, as now. Pure magenta takes colour 2: stripe, roof |
-| Parts, load | Rack, ladder, surfboard, sign. Same bed: pipes, sand, bales, dog        |
-| Dirt, rust  | One grey pattern, strength by dice and zone. Rust only on old models    |
-| Damage      | 3 steps for all: scratches, dents with dark glass, burnt                |
-| Plate       | 2 light pixels. Text only on the "wanted car" screen                    |
+| Many looks  | How                                                                                                         |
+| ----------- | ----------------------------------------------------------------------------------------------------------- |
+| Two colours | White takes colour 1, as now. Pure magenta takes colour 2: stripe, roof                                     |
+| Parts, load | Rack, ladder, surfboard, sign. Same bed: pipes, sand, bales, dog                                            |
+| Dirt, rust  | One grey pattern, strength by dice and zone. Rust only on old models                                        |
+| Damage      | 3 steps for all: scratches, dents with dark glass, burnt                                                    |
+| Plate       | 2 light pixels. Text only on the "wanted car" screen                                                        |
 | Lights      | Warm wedge with the glow code we have, only on screen. Two red pixels, brighter when braking. Amber blinker |
-| Siren       | Red and blue glow in turn. Softer with "less flashing"                  |
+| Siren       | Red and blue glow in turn. Softer with "less flashing"                                                      |
 
 49 vehicles x 4 colours x 3 loads or roofs x 3 levels of dirt = about 1,760 looks (M).
 
@@ -469,11 +469,11 @@ first 20. 4. Parked cars out of the baked map. 5. Trailers and turns. 6. Tractor
 
 ## Open points
 
-| Point               | Clash or question                                                                     | Proposal                                              |
-| ------------------- | ------------------------------------------------------------------------------------- | ----------------------------------------------------- |
-| Steal everything    | Row 59: not the armoured van and riot truck. Row 135: not trams                       | Keep both rows. "Every vehicle" = all others          |
-| 8 classes           | Row 66 has 8 car classes for v1                                                       | Keep 8 ways of driving, add "heavy" and "farm"        |
-| Same type pays less | Row 143: is a type a model or a class?                                                | A model. That pushes you to look for others           |
-| Parked cars         | Row 171: only examples now                                                            | The game uses the same places, with the slot recipe   |
-| Time of day         | The art is always dusk, yet traffic changes over the day                              | Three parts of 5 min. The sky changes only a little   |
-| Not known           | No test on a real phone. Names not checked. Many sizes are only from a search          | Test first, search names before release               |
+| Point               | Clash or question                                                             | Proposal                                            |
+| ------------------- | ----------------------------------------------------------------------------- | --------------------------------------------------- |
+| Steal everything    | Row 59: not the armoured van and riot truck. Row 135: not trams               | Keep both rows. "Every vehicle" = all others        |
+| 8 classes           | Row 66 has 8 car classes for v1                                               | Keep 8 ways of driving, add "heavy" and "farm"      |
+| Same type pays less | Row 143: is a type a model or a class?                                        | A model. That pushes you to look for others         |
+| Parked cars         | Row 171: only examples now                                                    | The game uses the same places, with the slot recipe |
+| Time of day         | The art is always dusk, yet traffic changes over the day                      | Three parts of 5 min. The sky changes only a little |
+| Not known           | No test on a real phone. Names not checked. Many sizes are only from a search | Test first, search names before release             |

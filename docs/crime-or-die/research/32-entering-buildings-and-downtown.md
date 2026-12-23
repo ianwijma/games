@@ -27,25 +27,25 @@ Everything called "proposal" is I.
 
 Default map, on a desktop (Ryzen 9 7945HX, Node). **Not on a phone.**
 
-| Fact                                     | Number                    | Why it matters                              |
-| ---------------------------------------- | ------------------------- | ------------------------------------------- |
-| Buildings / with a shop front            | 5,295 / 2,094             | Too many to store interiors for             |
-| Downtown buildings                       | 370                       | 227 of them (61%) are one of 4 tower designs |
-| Downtown footprint and height, middle    | 48 x 42 m, 39 m high      | A whole ground floor is about 2,000 m²      |
-| Downtown shop fronts / units of 9 m      | 357 / 1,760               | About 5 shops per building                  |
-| Doors within 25 m of a downtown door     | Middle 1, most 2          | Few rooms are needed at once                |
-| Designs / sprite pictures / kinds of spot | 53 / 60 of 64 / 148 of 256 | Only 4 pictures left                       |
-| Work for one 250 m patch of small things | Middle 0.38 ms, 95% 1.6 ms | Interiors are the same sort of work        |
+| Fact                                      | Number                     | Why it matters                               |
+| ----------------------------------------- | -------------------------- | -------------------------------------------- |
+| Buildings / with a shop front             | 5,295 / 2,094              | Too many to store interiors for              |
+| Downtown buildings                        | 370                        | 227 of them (61%) are one of 4 tower designs |
+| Downtown footprint and height, middle     | 48 x 42 m, 39 m high       | A whole ground floor is about 2,000 m²       |
+| Downtown shop fronts / units of 9 m       | 357 / 1,760                | About 5 shops per building                   |
+| Doors within 25 m of a downtown door      | Middle 1, most 2           | Few rooms are needed at once                 |
+| Designs / sprite pictures / kinds of spot | 53 / 60 of 64 / 148 of 256 | Only 4 pictures left                         |
+| Work for one 250 m patch of small things  | Middle 0.38 ms, 95% 1.6 ms | Interiors are the same sort of work          |
 
-| In the code                                                               | Effect                                          |
-| ------------------------------------------------------------------------- | ----------------------------------------------- |
-| Design and skin share one number: `kind + 64 * skin`                      | Design 64 would become another skin             |
-| Buildings sit in tiles of 1 km or more, without a number of their own     | The shader has to hide one, not the draw call   |
-| Roof tanks, machines and billboards are in other meshes                   | The same rule must hide them, or they float     |
-| A door is only drawn on a front **without** a shop                        | Shops have no visible door now                  |
-| `map.md` asks for a stored door point, `types.ts` has none                | Calculate it from the front                     |
-| The building shader already uses `discard`                                | A pixel fade is not a new kind of cost          |
-| The metro is a second pass with its own light                             | A room can use the same trick                   |
+| In the code                                                           | Effect                                        |
+| --------------------------------------------------------------------- | --------------------------------------------- |
+| Design and skin share one number: `kind + 64 * skin`                  | Design 64 would become another skin           |
+| Buildings sit in tiles of 1 km or more, without a number of their own | The shader has to hide one, not the draw call |
+| Roof tanks, machines and billboards are in other meshes               | The same rule must hide them, or they float   |
+| A door is only drawn on a front **without** a shop                    | Shops have no visible door now                |
+| `map.md` asks for a stored door point, `types.ts` has none            | Calculate it from the front                   |
+| The building shader already uses `discard`                            | A pixel fade is not a new kind of cost        |
+| The metro is a second pass with its own light                         | A room can use the same trick                 |
 
 **The screen.** The walking view of our command line tool is 55 m from top to bottom. The game's own height is
 not decided. One game pixel is 2 x 2 screen points up close, on a phone of 844 x 390 points.
@@ -62,21 +62,21 @@ not decided. One game pixel is 2 x 2 screen points up close, on a phone of 844 x
 
 ## A1. How other games do it
 
-| Game               | What it does                                                                                     | Tag and source |
-| ------------------ | ------------------------------------------------------------------------------------------------ | -------------- |
-| Fallout 1 and 2    | Under a roof, it fills outward from your square and hides **that one connected roof**. Other roofs near you get a see-through "egg" hole | V [tile.cc](https://raw.githubusercontent.com/alexbatalov/fallout2-ce/main/src/tile.cc), [object.cc](https://raw.githubusercontent.com/alexbatalov/fallout2-ce/main/src/object.cc) |
-| Project Zomboid    | The two walls on the camera side become low stubs. They still block you. Behind a building, its upper floors fold away | V [guide](https://pzfans.com/project-zomboid-walls-not-disappearing/) |
-| The Sims 4         | Walls down, cutaway or up. Walls of floors above are hidden                                      | V [lessons](https://simsvip.com/2014/08/06/the-sims-4-build-mode-lessons/) |
-| Door Kickers       | Level from above. What nobody sees is under a fog                                                | V [Wikipedia](https://en.wikipedia.org/wiki/Door_Kickers) |
-| RimWorld           | Roofs are an overlay with an on/off button                                                       | V [guide](https://www.slythergames.com/2021/09/03/rimworld-why-is-my-room-outdoors/) |
-| Hotline Miami      | Levels look like an architect's floor plan                                                       | S [paper](https://www.researchgate.net/publication/324208835_Levels_for_Hotline_Miami_2_Wrong_Number_Using_Procedural_Content_Generations) |
-| Streets of Rogue   | Hand-made building pieces with random contents: fully random ones were more work and uglier       | S [thread](https://forums.tigsource.com/index.php?topic=51579.0) |
-| GTA Chinatown Wars | No gun shop to walk into: you buy on a website in the game                                       | S [wiki](https://gta.fandom.com/wiki/AmmuNation.net) |
-| Shadowrun Returns  | The editor can hide props when someone enters a region                                           | S [notes](https://store.steampowered.com/news/posts/?appids=234650&enddate=1387821899) |
-| CrossCode          | Nothing found                                                                                    | -              |
-| GTA V              | Rooms joined by portals. It draws only rooms seen through an opening. The outside is room 0       | V [guide](https://gtahash.com/guides/room-optimizer) |
-| Cyberpunk 2077     | No loading screens except fast travel. Interiors use a finer grid (32) than outside (64)          | V [interview](https://www.cgmagonline.com/interviews/the-world-of-cyberpunk-2077/), [modders](https://wiki.redmodding.org/cyberpunk-2077-modding/for-mod-creators-theory/files-and-what-they-do/file-formats/the-whole-world-.streamingsector) |
-| SimCity 2013       | A shader fakes box rooms behind windows. Spider-Man very likely too, but not confirmed            | V [article](https://www.gamedeveloper.com/programming/interior-mapping-rendering-real-rooms-without-geometry) |
+| Game               | What it does                                                                                                                             | Tag and source                                                                                                                                                                                                                                 |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Fallout 1 and 2    | Under a roof, it fills outward from your square and hides **that one connected roof**. Other roofs near you get a see-through "egg" hole | V [tile.cc](https://raw.githubusercontent.com/alexbatalov/fallout2-ce/main/src/tile.cc), [object.cc](https://raw.githubusercontent.com/alexbatalov/fallout2-ce/main/src/object.cc)                                                             |
+| Project Zomboid    | The two walls on the camera side become low stubs. They still block you. Behind a building, its upper floors fold away                   | V [guide](https://pzfans.com/project-zomboid-walls-not-disappearing/)                                                                                                                                                                          |
+| The Sims 4         | Walls down, cutaway or up. Walls of floors above are hidden                                                                              | V [lessons](https://simsvip.com/2014/08/06/the-sims-4-build-mode-lessons/)                                                                                                                                                                     |
+| Door Kickers       | Level from above. What nobody sees is under a fog                                                                                        | V [Wikipedia](https://en.wikipedia.org/wiki/Door_Kickers)                                                                                                                                                                                      |
+| RimWorld           | Roofs are an overlay with an on/off button                                                                                               | V [guide](https://www.slythergames.com/2021/09/03/rimworld-why-is-my-room-outdoors/)                                                                                                                                                           |
+| Hotline Miami      | Levels look like an architect's floor plan                                                                                               | S [paper](https://www.researchgate.net/publication/324208835_Levels_for_Hotline_Miami_2_Wrong_Number_Using_Procedural_Content_Generations)                                                                                                     |
+| Streets of Rogue   | Hand-made building pieces with random contents: fully random ones were more work and uglier                                              | S [thread](https://forums.tigsource.com/index.php?topic=51579.0)                                                                                                                                                                               |
+| GTA Chinatown Wars | No gun shop to walk into: you buy on a website in the game                                                                               | S [wiki](https://gta.fandom.com/wiki/AmmuNation.net)                                                                                                                                                                                           |
+| Shadowrun Returns  | The editor can hide props when someone enters a region                                                                                   | S [notes](https://store.steampowered.com/news/posts/?appids=234650&enddate=1387821899)                                                                                                                                                         |
+| CrossCode          | Nothing found                                                                                                                            | -                                                                                                                                                                                                                                              |
+| GTA V              | Rooms joined by portals. It draws only rooms seen through an opening. The outside is room 0                                              | V [guide](https://gtahash.com/guides/room-optimizer)                                                                                                                                                                                           |
+| Cyberpunk 2077     | No loading screens except fast travel. Interiors use a finer grid (32) than outside (64)                                                 | V [interview](https://www.cgmagonline.com/interviews/the-world-of-cyberpunk-2077/), [modders](https://wiki.redmodding.org/cyberpunk-2077-modding/for-mod-creators-theory/files-and-what-they-do/file-formats/the-whole-world-.streamingsector) |
+| SimCity 2013       | A shader fakes box rooms behind windows. Spider-Man very likely too, but not confirmed                                                   | V [article](https://www.gamedeveloper.com/programming/interior-mapping-rendering-real-rooms-without-geometry)                                                                                                                                  |
 
 **What we take (I):** hide one building (Fallout), low walls (Zomboid), floors as a lift (The Sims), fixed plans
 with random goods (Streets of Rogue).
@@ -88,12 +88,12 @@ Chases are the heart of our game.
 **Why no fake rooms behind the glass?** A 3 m high shop front, 10 m from the middle of the screen, is only 0.69 m
 on the screen: 2 or 3 game pixels (M). A warm flat colour does the same.
 
-| Way to uncover a room | Looks                              | Problem                                 | Verdict (I)       |
-| --------------------- | ---------------------------------- | --------------------------------------- | ----------------- |
-| Pop                   | Hard                               | You lose your place for a moment        | For "less motion" |
-| **Pixel fade**        | Pixels vanish in a 4 x 4 pattern   | A bit grainy, but that fits pixel art   | **Yes**           |
-| Building sinks        | Our growing city, backwards        | A 200 m tower falls in 0.25 s: too wild | No                |
-| Stencil hole          | A window in the roof               | Extra buffer, and not needed            | No                |
+| Way to uncover a room | Looks                            | Problem                                 | Verdict (I)       |
+| --------------------- | -------------------------------- | --------------------------------------- | ----------------- |
+| Pop                   | Hard                             | You lose your place for a moment        | For "less motion" |
+| **Pixel fade**        | Pixels vanish in a 4 x 4 pattern | A bit grainy, but that fits pixel art   | **Yes**           |
+| Building sinks        | Our growing city, backwards      | A 200 m tower falls in 0.25 s: too wild | No                |
+| Stencil hole          | A window in the roof             | Extra buffer, and not needed            | No                |
 
 ## A2. The tall building above you
 
@@ -107,29 +107,29 @@ The camera hangs 42.6 m up in our formula, at 55 m view and 45% lean. A spot 10 
 camera to a spot in your room never leaves the room. That holds for a room without dents, with the camera above
 someone in it. 200,000 random lines gave no exception (M). So: no look-ahead of the camera inside.
 
-| Choice                           | Do you see the room?                 | Work                       | Feel                            |
-| -------------------------------- | ------------------------------------ | -------------------------- | ------------------------------- |
-| **A. Remove the whole building** | Yes                                  | One rule in the shaders    | Clear, also on a small screen   |
-| B. Cut at 3 m                    | No: the box has a lid there          | Needs hollow buildings     | Nice, but only with a new shell |
-| C. Fade only over the room       | Yes, but a tower stands round it     | Needs a mask               | Messy: walls lean across        |
-| D. Dim the outside               | No, not alone                        | None                       | Good together with A            |
+| Choice                           | Do you see the room?             | Work                    | Feel                            |
+| -------------------------------- | -------------------------------- | ----------------------- | ------------------------------- |
+| **A. Remove the whole building** | Yes                              | One rule in the shaders | Clear, also on a small screen   |
+| B. Cut at 3 m                    | No: the box has a lid there      | Needs hollow buildings  | Nice, but only with a new shell |
+| C. Fade only over the room       | Yes, but a tower stands round it | Needs a mask            | Messy: walls lean across        |
+| D. Dim the outside               | No, not alone                    | None                    | Good together with A            |
 
 **Advice: A with a low shell, plus D.** The interior brings its own outer walls of 2.8 m. Shops you cannot enter
 become dark blocks of 2.8 m. It looks like a cut at 3 m, and the outline stays.
 
-| Going in         | What happens                                                                        |
-| ---------------- | ----------------------------------------------------------------------------------- |
-| Door at 25 m     | Work out the room and send it to the graphics card. Draw nothing                    |
-| Door at 3 to 4 m | The door slides open in 200 ms. A strip of light falls on the pavement              |
-| 0 ms             | You are 0.3 m past the door line. The room is drawn under the building              |
-| 0 to 250 ms      | The building and all on its roof fade. The outside goes from 100% to 45% light      |
-| 0 to 300 ms      | The camera slides until it hangs right above you                                    |
+| Going in         | What happens                                                                   |
+| ---------------- | ------------------------------------------------------------------------------ |
+| Door at 25 m     | Work out the room and send it to the graphics card. Draw nothing               |
+| Door at 3 to 4 m | The door slides open in 200 ms. A strip of light falls on the pavement         |
+| 0 ms             | You are 0.3 m past the door line. The room is drawn under the building         |
+| 0 to 250 ms      | The building and all on its roof fade. The outside goes from 100% to 45% light |
+| 0 to 300 ms      | The camera slides until it hangs right above you                               |
 
-| Going out        | What happens                                                                        |
-| ---------------- | ----------------------------------------------------------------------------------- |
-| 0 ms             | You are 0.6 m outside. The 0.9 m between the two lines stops flicker in the doorway |
-| 0 to 200 ms      | The building and the light of the street come back                                  |
-| 200 ms           | The room is no longer drawn. It stays in memory                                     |
+| Going out   | What happens                                                                        |
+| ----------- | ----------------------------------------------------------------------------------- |
+| 0 ms        | You are 0.6 m outside. The 0.9 m between the two lines stops flicker in the doorway |
+| 0 to 200 ms | The building and the light of the street come back                                  |
+| 200 ms      | The room is no longer drawn. It stays in memory                                     |
 
 You can walk and shoot the whole time.
 
@@ -189,15 +189,15 @@ Even 0.7 s is about 40 frames (M, speeds from `map.md`).
 
 **Budget for a mid-range phone at 60 frames a second, 16.7 ms each (proposal)**
 
-| What                          | Budget              | Why                                            |
-| ----------------------------- | ------------------- | ---------------------------------------------- |
-| Work per frame                | 2 ms                | Leaves room for the game                       |
-| Whole layout of 400 things    | 8 ms, in 4 slices   | 6 ms plus some room                            |
-| To the graphics card          | 60 KB, one room a frame |                                            |
-| Rooms ready at once           | 12                  | At most 9 doors within 60 m of a door (M)      |
-| Memory on the graphics card   | 0.7 MB              | 12 x 53 KB, plus pictures                      |
-| Boxes per room                | 1,200               | 14 triangles each: 16,800                      |
-| Extra draw calls              | 4 inside, 0 outside | Boxes, pictures, glow, signs                   |
+| What                        | Budget                  | Why                                       |
+| --------------------------- | ----------------------- | ----------------------------------------- |
+| Work per frame              | 2 ms                    | Leaves room for the game                  |
+| Whole layout of 400 things  | 8 ms, in 4 slices       | 6 ms plus some room                       |
+| To the graphics card        | 60 KB, one room a frame |                                           |
+| Rooms ready at once         | 12                      | At most 9 doors within 60 m of a door (M) |
+| Memory on the graphics card | 0.7 MB                  | 12 x 53 KB, plus pictures                 |
+| Boxes per room              | 1,200                   | 14 triangles each: 16,800                 |
+| Extra draw calls            | 4 inside, 0 outside     | Boxes, pictures, glow, signs              |
 
 **Throwing away:** keep a room while someone is inside or within 60 m. Above 12, drop the one not used for the
 longest time. It comes back exactly the same.
@@ -210,13 +210,13 @@ longest time. It comes back exactly the same.
 
 **Over the network.** The host decides. It makes the same rooms from the same seed, near **every** player.
 
-| Change                     | Who        | What is sent                        | Bytes (I) | Until                       |
-| -------------------------- | ---------- | ----------------------------------- | --------- | --------------------------- |
-| Nothing                    | -          | Nothing                             | 0         | -                           |
-| Till emptied, shop closed  | Host       | Event: building, "closed"           | 5         | End of the day (row 63)     |
-| Window, door, shelf broken | Host       | Event: building, number of the thing | 6        | Night: the city is repaired |
-| Player goes in             | Host       | Building and floor, in the snapshot | 3         | -                           |
-| Loose goods, sliding door  | Own device | Nothing                             | 0         | -                           |
+| Change                     | Who        | What is sent                         | Bytes (I) | Until                       |
+| -------------------------- | ---------- | ------------------------------------ | --------- | --------------------------- |
+| Nothing                    | -          | Nothing                              | 0         | -                           |
+| Till emptied, shop closed  | Host       | Event: building, "closed"            | 5         | End of the day (row 63)     |
+| Window, door, shelf broken | Host       | Event: building, number of the thing | 6         | Night: the city is repaired |
+| Player goes in             | Host       | Building and floor, in the snapshot  | 3         | -                           |
+| Loose goods, sliding door  | Own device | Nothing                              | 0         | -                           |
 
 Who joins late gets the whole list. 500 changes of 6 bytes are 3,000 bytes, or 4,000 as text. A save may be 48,000
 bytes (M). Set a limit of 64 changes per building.
@@ -253,12 +253,12 @@ both. 4. Signs and name tags. Do not clear the depth between 1 and 2.
 
 ## A5. Doors (proposal)
 
-| Kind            | Free width | Opens                                    | Where                      |
-| --------------- | ---------- | ---------------------------------------- | -------------------------- |
-| Sliding         | 2.4 m      | By itself, in 200 ms                     | Shops, banks, hotels       |
-| Swing           | 1.6 m      | Push through, slows nobody               | Corner shops, bars         |
-| Back door       | 1.4 m      | Push from inside, kick from outside (1 s) | To the alley or yard      |
-| Roller door     | 5 m        | By itself, for a car you may bring in    | Chop shop, respray         |
+| Kind        | Free width | Opens                                     | Where                |
+| ----------- | ---------- | ----------------------------------------- | -------------------- |
+| Sliding     | 2.4 m      | By itself, in 200 ms                      | Shops, banks, hotels |
+| Swing       | 1.6 m      | Push through, slows nobody                | Corner shops, bars   |
+| Back door   | 1.4 m      | Push from inside, kick from outside (1 s) | To the alley or yard |
+| Roller door | 5 m        | By itself, for a car you may bring in     | Chop shop, respray   |
 
 Real doors need 0.815 m free in the US ([article](https://idighardware.com/2014/06/understanding-new-accessibility-requirements-for-doors/)) (S).
 Ours are wider: a thumb steers less exactly.
@@ -276,16 +276,16 @@ Ours are wider: a thumb steers less exactly.
 
 ## B1. What makes a busy centre work from straight above
 
-| Place             | Fact (feet turned into metres by me)                                                        | Tag and source | Lesson |
-| ----------------- | ------------------------------------------------------------------------------------------- | -------------- | ------ |
-| Times Square      | The law asks for 3.7 m² of lit signs per metre of front, plus 15.2 m² more, that part up to 1,115 m² per lot. A theatre needs a canopy of 46 m² | V [rule](https://zr.planning.nyc.gov/article-viii/chapter-1/81-732) | Signs **are** the fronts |
-| Hong Kong         | A sign may stick out 4.2 m and be 0.6 m thick, 3.5 m above the pavement and 5.8 m above the road | V [rule](https://www.bd.gov.hk/en/building-works/minor-works/minor-works-items/index_mwcs_items_c6b.html) | Blades over the street |
-| Hong Kong         | In the 1970s, neon hung over big roads in layers, upright and flat                          | V [article](https://www.goldthread2.com/travel/hong-kong-fading-neon-lights/article/3019495) | Overlap is the look |
-| Shinjuku          | A sign may stick out 1.5 m from the wall, 1 m over the road                                 | S [guide](https://www.city.shinjuku.lg.jp/content/000195176.pdf) | Narrow blades |
-| Fremont Street    | A screen roof 419 m long, 27 m high at the top                                              | V [Wikipedia](https://en.wikipedia.org/wiki/Fremont_Street_Experience) | Seen from above, a street roof is all sign |
-| Piccadilly Circus | One screen of 17.56 x 44.62 m                                                               | V [article](https://billboardinsider.com/londons-iconic-piccadilly-lights-are-switched-back-on/) | One huge screen on a corner is enough |
+| Place             | Fact (feet turned into metres by me)                                                                                                            | Tag and source                                                                                            | Lesson                                     |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| Times Square      | The law asks for 3.7 m² of lit signs per metre of front, plus 15.2 m² more, that part up to 1,115 m² per lot. A theatre needs a canopy of 46 m² | V [rule](https://zr.planning.nyc.gov/article-viii/chapter-1/81-732)                                       | Signs **are** the fronts                   |
+| Hong Kong         | A sign may stick out 4.2 m and be 0.6 m thick, 3.5 m above the pavement and 5.8 m above the road                                                | V [rule](https://www.bd.gov.hk/en/building-works/minor-works/minor-works-items/index_mwcs_items_c6b.html) | Blades over the street                     |
+| Hong Kong         | In the 1970s, neon hung over big roads in layers, upright and flat                                                                              | V [article](https://www.goldthread2.com/travel/hong-kong-fading-neon-lights/article/3019495)              | Overlap is the look                        |
+| Shinjuku          | A sign may stick out 1.5 m from the wall, 1 m over the road                                                                                     | S [guide](https://www.city.shinjuku.lg.jp/content/000195176.pdf)                                          | Narrow blades                              |
+| Fremont Street    | A screen roof 419 m long, 27 m high at the top                                                                                                  | V [Wikipedia](https://en.wikipedia.org/wiki/Fremont_Street_Experience)                                    | Seen from above, a street roof is all sign |
+| Piccadilly Circus | One screen of 17.56 x 44.62 m                                                                                                                   | V [article](https://billboardinsider.com/londons-iconic-piccadilly-lights-are-switched-back-on/)          | One huge screen on a corner is enough      |
 
-**What you really see of a sign (M).** Rule of thumb: a low wall *d* metres from the middle shows about *d* / 43 of
+**What you really see of a sign (M).** Rule of thumb: a low wall _d_ metres from the middle shows about _d_ / 43 of
 its height, when walking.
 
 | Sign    | On a wall, 6 m away | 12 m away          | 20 m away | 12 m away, driving | On an awning or canopy |
@@ -295,12 +295,12 @@ its height, when walking.
 **A trap.** Houses above the street on the screen show their letters the right way up. Houses below the street lean
 down, so their letters hang **upside down** (M). Words on walls can never work on both sides. Flat words can: turn them.
 
-| Layer (proposal) | Height     | What (sizes of signs: see B3)                                          |
-| ---------------- | ---------- | ---------------------------------------------------------------------- |
-| Street           | 0 to 5 m   | Light, wet spots, stalls, queues, awnings, canopies                    |
-| Blades           | 4 to 14 m  | Narrow boxes that stick out                                            |
-| Step back, walls | From 9 m   | Terraces, bars, billboards, lit windows, screens on corners            |
-| Roof             | Top        | Tank 4.4 m wide, machines, helipad 15 m, sign of 14 to 20 m on legs     |
+| Layer (proposal) | Height    | What (sizes of signs: see B3)                                       |
+| ---------------- | --------- | ------------------------------------------------------------------- |
+| Street           | 0 to 5 m  | Light, wet spots, stalls, queues, awnings, canopies                 |
+| Blades           | 4 to 14 m | Narrow boxes that stick out                                         |
+| Step back, walls | From 9 m  | Terraces, bars, billboards, lit windows, screens on corners         |
+| Roof             | Top       | Tank 4.4 m wide, machines, helipad 15 m, sign of 14 to 20 m on legs |
 
 Three rules (I): mix high and low. One big thing per crossing. Leave 1 in 4 fronts dark, because neon needs dark
 next to it.
@@ -370,40 +370,40 @@ None of these has been drawn yet. The code was checked for form only (M).
 
 **Bold** = open these eight first. All others can follow. "Things" is a guess of how much stands inside.
 
-| #  | Design              | What you see                          | On the roof             | Main sign             | Inside                      | Things |
-| -- | ------------------- | ------------------------------------- | ----------------------- | --------------------- | --------------------------- | ------ |
-| 1  | crown-tower         | Tower with a lit glass top            | Machines                | The top glows         | Coffee bar                  | 60     |
-| 2  | blade-tower         | Slim tower, sign over its full height | Machines, tank          | Blade                 | Record shop                 | 90     |
-| 3  | stack-tower         | Boxes not straight on top of each other | Terrace bars on steps | Awnings               | Clothes                     | 120    |
-| 4  | plaza-tower         | Tower behind a square, glass hall     | Machines, dish          | Pylon                 | Office hall                 | 40     |
-| 5  | **pencil-row**      | Four thin buildings, bars on each floor | Tanks, washing        | Blades                | Noodle bar                  | 50     |
-| 6  | karaoke-tower       | Closed block with a light strip       | Sign on legs            | Roof, blade           | Desk, small rooms           | 80     |
-| 7  | screen-corner       | Block with one giant screen           | Machines                | Screen                | Electronics                 | 140    |
-| 8  | **theatre**         | High stage at the back                | Vents                   | Canopy                | Hall, bar, seats            | 200    |
-| 9  | casino              | Wide and low, canopy for cars         | Glass dome              | Canopy, light tower   | Machines, tables            | 220    |
-| 10 | grand-hotel         | Two wings on a base                   | Pool between the wings  | Roof letters          | Lobby, bar                  | 100    |
-| 11 | shopping-arcade     | Street with a glass roof              | Glass                   | Gate at both ends     | Passage with 6 shops        | 250    |
-| 12 | **shop-row**        | Low shops between the towers          | Machines, washing       | Awnings               | Pawn shop                   | 70     |
-| 13 | night-club          | No windows, lit entrance, a queue     | Big sign                | Roof                  | Dance floor, bar            | 80     |
-| 14 | garage-shops        | Parking decks over shops              | Parked cars             | Big "P"               | Car parts                   | 90     |
-| 15 | news-tower          | Band of moving light round the base   | Mast                    | Light band            | Lobby                       | 40     |
-| 16 | **food-hall**       | Three glass ridges                    | Glass                   | Gate                  | 12 stalls, long tables      | 220    |
-| 17 | drugstore           | Two floors, large windows             | Turning sign            | Awning, green cross   | Shelves, medicine desk      | 120    |
-| 18 | capsule-hotel       | Small boxes stuck on a core           | Machines                | Blade                 | Desk, lockers               | 60     |
-| 19 | **gas-station**     | Canopy with pumps in front            | Flat canopy             | Pylon                 | Small shop, coolers         | 70     |
-| 20 | **drive-through**   | Lane round a low box                  | Big icon                | Roof icon, pylon      | Counter, kitchen, 8 tables  | 70     |
-| 21 | **big-box**         | One flat hall, high entrance          | Skylights, solar        | Front board           | Rows of shelves, 6 tills    | 350    |
-| 22 | warehouse-club      | Higher hall, tyre shop at the side    | Skylights               | Front board           | High racks, pallets         | 400    |
-| 23 | furniture-store     | Closed box, two floors                | Solar                   | Tall pylon            | One route past sample rooms | 400    |
-| 24 | **corner-shop**     | Shop with flats on top                | Vents, washing          | Awning                | 4 shelves, coolers, till    | 60     |
-| 25 | wash-block          | Old flats, laundrette                 | Washing                 | Awning                | Machines in two rows        | 40     |
-| 26 | tyre-shop           | Three roller doors                    | Tyres                   | Front board           | 3 work bays                 | 60     |
-| 27 | bowling-hall        | Low front, high hall                  | Giant pin               | Roof icon             | 8 lanes, bar                | 90     |
-| 28 | beach-club          | Two wings round a pool                | Loungers, parasols      | Awning                | Bar                         | 80     |
-| 29 | brewery             | Old hall and a glass box with tanks   | Chimney                 | Painted roof          | Bar, tanks                  | 90     |
-| 30 | gallery             | Glass front, white boxes              | White gravel            | None                  | Paintings: good to rob      | 50     |
-| 31 | garden-centre       | Greenhouses behind a shop             | Glass                   | Front board           | Tables with plants          | 200    |
-| 32 | roadhouse           | Bar with a porch                      | Vents                   | Roof                  | Bar, pool tables            | 60     |
+| #   | Design            | What you see                            | On the roof            | Main sign           | Inside                      | Things |
+| --- | ----------------- | --------------------------------------- | ---------------------- | ------------------- | --------------------------- | ------ |
+| 1   | crown-tower       | Tower with a lit glass top              | Machines               | The top glows       | Coffee bar                  | 60     |
+| 2   | blade-tower       | Slim tower, sign over its full height   | Machines, tank         | Blade               | Record shop                 | 90     |
+| 3   | stack-tower       | Boxes not straight on top of each other | Terrace bars on steps  | Awnings             | Clothes                     | 120    |
+| 4   | plaza-tower       | Tower behind a square, glass hall       | Machines, dish         | Pylon               | Office hall                 | 40     |
+| 5   | **pencil-row**    | Four thin buildings, bars on each floor | Tanks, washing         | Blades              | Noodle bar                  | 50     |
+| 6   | karaoke-tower     | Closed block with a light strip         | Sign on legs           | Roof, blade         | Desk, small rooms           | 80     |
+| 7   | screen-corner     | Block with one giant screen             | Machines               | Screen              | Electronics                 | 140    |
+| 8   | **theatre**       | High stage at the back                  | Vents                  | Canopy              | Hall, bar, seats            | 200    |
+| 9   | casino            | Wide and low, canopy for cars           | Glass dome             | Canopy, light tower | Machines, tables            | 220    |
+| 10  | grand-hotel       | Two wings on a base                     | Pool between the wings | Roof letters        | Lobby, bar                  | 100    |
+| 11  | shopping-arcade   | Street with a glass roof                | Glass                  | Gate at both ends   | Passage with 6 shops        | 250    |
+| 12  | **shop-row**      | Low shops between the towers            | Machines, washing      | Awnings             | Pawn shop                   | 70     |
+| 13  | night-club        | No windows, lit entrance, a queue       | Big sign               | Roof                | Dance floor, bar            | 80     |
+| 14  | garage-shops      | Parking decks over shops                | Parked cars            | Big "P"             | Car parts                   | 90     |
+| 15  | news-tower        | Band of moving light round the base     | Mast                   | Light band          | Lobby                       | 40     |
+| 16  | **food-hall**     | Three glass ridges                      | Glass                  | Gate                | 12 stalls, long tables      | 220    |
+| 17  | drugstore         | Two floors, large windows               | Turning sign           | Awning, green cross | Shelves, medicine desk      | 120    |
+| 18  | capsule-hotel     | Small boxes stuck on a core             | Machines               | Blade               | Desk, lockers               | 60     |
+| 19  | **gas-station**   | Canopy with pumps in front              | Flat canopy            | Pylon               | Small shop, coolers         | 70     |
+| 20  | **drive-through** | Lane round a low box                    | Big icon               | Roof icon, pylon    | Counter, kitchen, 8 tables  | 70     |
+| 21  | **big-box**       | One flat hall, high entrance            | Skylights, solar       | Front board         | Rows of shelves, 6 tills    | 350    |
+| 22  | warehouse-club    | Higher hall, tyre shop at the side      | Skylights              | Front board         | High racks, pallets         | 400    |
+| 23  | furniture-store   | Closed box, two floors                  | Solar                  | Tall pylon          | One route past sample rooms | 400    |
+| 24  | **corner-shop**   | Shop with flats on top                  | Vents, washing         | Awning              | 4 shelves, coolers, till    | 60     |
+| 25  | wash-block        | Old flats, laundrette                   | Washing                | Awning              | Machines in two rows        | 40     |
+| 26  | tyre-shop         | Three roller doors                      | Tyres                  | Front board         | 3 work bays                 | 60     |
+| 27  | bowling-hall      | Low front, high hall                    | Giant pin              | Roof icon           | 8 lanes, bar                | 90     |
+| 28  | beach-club        | Two wings round a pool                  | Loungers, parasols     | Awning              | Bar                         | 80     |
+| 29  | brewery           | Old hall and a glass box with tanks     | Chimney                | Painted roof        | Bar, tanks                  | 90     |
+| 30  | gallery           | Glass front, white boxes                | White gravel           | None                | Paintings: good to rob      | 50     |
+| 31  | garden-centre     | Greenhouses behind a shop               | Glass                  | Front board         | Tables with plants          | 200    |
+| 32  | roadhouse         | Bar with a porch                        | Vents                  | Roof                | Bar, pool tables            | 60     |
 
 Watch out (M, from the code):
 
@@ -414,42 +414,42 @@ Watch out (M, from the code):
 
 **Special shops: real against ours**
 
-| Shop            | Real                                                                    | Tag and source | Ours (proposal)              |
-| --------------- | ----------------------------------------------------------------------- | -------------- | ---------------------------- |
-| Gas station     | Canopy 4.3 to 4.9 m free, for example 24.4 x 18.3 m. Pump rows 7.5 to 9 m apart. Shop 230 to 465 m² | V [guide](https://plan7architect.com/how-to-create-a-gas-station-floor-plan-ai1/) | 16 x 10 m canopy, 14 x 11 m shop |
-| Drive-through   | Lane often 3.7 m wide. About 18 to 24 m from menu to window             | S [town rule](https://goodyear.municipal.codes/ZoningOrds/4-2-18) | Lane 4.5 m, 14 m to the window |
-| Big box store   | Over 4,650 m², up to about 18,600 m². One floor, flat roof              | V [Wikipedia](https://en.wikipedia.org/wiki/Big-box_store) | 60 x 35 m |
-| Warehouse club  | About 13,700 m², 9 to 10 m high inside, 700 to 800 or more parking places | V [article](https://www.innowave-studio.com/post/warehouse-club-site-requirements-inside-the-costco-class-development-prototype) | 80 x 45 m, 60 places |
-| Furniture store | About 27,900 m², one fixed route, over 50 sample rooms                  | V [article](https://thehustle.co/how-ikea-tricks-you-into-buying-more-stuff) | 70 x 45 m, 10 rooms |
-| Corner shop     | 8 shelf pieces is the middle value                                      | V [guide](https://txstorefixtures.com/convenience-store-setup-guide/) | 9 x 12 m, 4 to 6 shelves |
-| Shopping arcade | One in Leipzig: 6 to 7 m wide, glass at about 13 m                      | S [Wikipedia](https://en.wikipedia.org/wiki/M%C3%A4dler_Arcade_Gallery) | 7 m wide, 40 m long, 9 m high |
+| Shop            | Real                                                                                                | Tag and source                                                                                                                   | Ours (proposal)                  |
+| --------------- | --------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
+| Gas station     | Canopy 4.3 to 4.9 m free, for example 24.4 x 18.3 m. Pump rows 7.5 to 9 m apart. Shop 230 to 465 m² | V [guide](https://plan7architect.com/how-to-create-a-gas-station-floor-plan-ai1/)                                                | 16 x 10 m canopy, 14 x 11 m shop |
+| Drive-through   | Lane often 3.7 m wide. About 18 to 24 m from menu to window                                         | S [town rule](https://goodyear.municipal.codes/ZoningOrds/4-2-18)                                                                | Lane 4.5 m, 14 m to the window   |
+| Big box store   | Over 4,650 m², up to about 18,600 m². One floor, flat roof                                          | V [Wikipedia](https://en.wikipedia.org/wiki/Big-box_store)                                                                       | 60 x 35 m                        |
+| Warehouse club  | About 13,700 m², 9 to 10 m high inside, 700 to 800 or more parking places                           | V [article](https://www.innowave-studio.com/post/warehouse-club-site-requirements-inside-the-costco-class-development-prototype) | 80 x 45 m, 60 places             |
+| Furniture store | About 27,900 m², one fixed route, over 50 sample rooms                                              | V [article](https://thehustle.co/how-ikea-tricks-you-into-buying-more-stuff)                                                     | 70 x 45 m, 10 rooms              |
+| Corner shop     | 8 shelf pieces is the middle value                                                                  | V [guide](https://txstorefixtures.com/convenience-store-setup-guide/)                                                            | 9 x 12 m, 4 to 6 shelves         |
+| Shopping arcade | One in Leipzig: 6 to 7 m wide, glass at about 13 m                                                  | S [Wikipedia](https://en.wikipedia.org/wiki/M%C3%A4dler_Arcade_Gallery)                                                          | 7 m wide, 40 m long, 9 m high    |
 
 A real warehouse club has sides of about 117 m. Our middle industry building is 88 x 74 m (M). So shrink the shops
 and keep the shapes. Our own names and colours, never those of real chains.
 
 **Themes**
 
-| Theme                  | Add, with weight                                                                      | Share of its own designs |
-| ---------------------- | ------------------------------------------------------------------------------------- | ------------------------ |
-| Money Row              | crown 18, stack 14, plaza 14, grand-hotel 6, news 5                                   | 80% to 70%               |
-| Night Mile             | pencil-row 24, theatre 14, karaoke 14, club 12, casino 10, screen-corner 8            | 62% to 75%               |
-| New: **Lantern Lanes** | pencil-row 34, shop-row 22, food-hall 10, karaoke 10, arcade street 10, capsule 6     | 80%                      |
+| Theme                  | Add, with weight                                                                  | Share of its own designs |
+| ---------------------- | --------------------------------------------------------------------------------- | ------------------------ |
+| Money Row              | crown 18, stack 14, plaza 14, grand-hotel 6, news 5                               | 80% to 70%               |
+| Night Mile             | pencil-row 24, theatre 14, karaoke 14, club 12, casino 10, screen-corner 8        | 62% to 75%               |
+| New: **Lantern Lanes** | pencil-row 34, shop-row 22, food-hall 10, karaoke 10, arcade street 10, capsule 6 | 80%                      |
 
 Lantern Lanes is a low, tight night district full of alleys, with a gate over the street as landmark. Outside themes
 the new designs weigh 126 in downtown and the old ones 117 (M). So about half of it will be new.
 
 ## B3. A system for signs (proposal)
 
-| Kind         | Size                                | Where                              | Words?                      |
-| ------------ | ----------------------------------- | ---------------------------------- | --------------------------- |
-| Fascia       | 8.1 x 2.2 m                         | Flat on the awning, 3.6 m high     | **Yes**, 3 to 6 letters     |
-| Canopy       | 10 to 16 x 4 to 5 m                 | Flat over the pavement             | **Yes**, 2 lines            |
-| Roof         | 12 to 20 x 4 m                      | On legs, tilted 45 degrees or flatter | **Yes**, 3 to 5 big letters |
-| Painted roof | 12 to 24 x 5 m                      | Flat on the roof, no light         | Yes                         |
-| Blade        | 1.8 m out, 0.4 m thick, 3 to 12 m high | At a wall, from 4 m up          | No: colour, one icon        |
-| Pylon        | 3 x 3 m, 6 to 14 m high             | At the road, by a car park         | Icon on top                 |
-| Window       | 1 x 0.6 m                           | Behind the glass                   | No: a dot of colour         |
-| Screen       | 8 to 14 x 5 to 8 m                  | On a corner, tilted a little       | Moving blocks of colour     |
+| Kind         | Size                                   | Where                                 | Words?                      |
+| ------------ | -------------------------------------- | ------------------------------------- | --------------------------- |
+| Fascia       | 8.1 x 2.2 m                            | Flat on the awning, 3.6 m high        | **Yes**, 3 to 6 letters     |
+| Canopy       | 10 to 16 x 4 to 5 m                    | Flat over the pavement                | **Yes**, 2 lines            |
+| Roof         | 12 to 20 x 4 m                         | On legs, tilted 45 degrees or flatter | **Yes**, 3 to 5 big letters |
+| Painted roof | 12 to 24 x 5 m                         | Flat on the roof, no light            | Yes                         |
+| Blade        | 1.8 m out, 0.4 m thick, 3 to 12 m high | At a wall, from 4 m up                | No: colour, one icon        |
+| Pylon        | 3 x 3 m, 6 to 14 m high                | At the road, by a car park            | Icon on top                 |
+| Window       | 1 x 0.6 m                              | Behind the glass                      | No: a dot of colour         |
+| Screen       | 8 to 14 x 5 to 8 m                     | On a corner, tilted a little          | Moving blocks of colour     |
 
 **Words you can read.** A font of 3 x 5 points. One point is **0.35 m**: 1.2 game pixels in landscape. At 0.25 m it would
 be smaller than a game pixel and shimmer (M). A letter is then 1.05 x 1.75 m.
@@ -465,30 +465,30 @@ be smaller than a game pixel and shimmer (M). A letter is then 1.05 x 1.75 m.
 - **Icons** of 9 x 9 points: cup, glass, note, burger, bowl, fish, shoe, shirt, book, dice, card, star, key, bed,
   wrench, tyre, drop, bolt, arrow, dollar. A green cross for the drugstore.
 
-| Colour   | Halo      | Core      | For                    | Share downtown |
-| -------- | --------- | --------- | ---------------------- | -------------- |
-| Hot pink | `#ff3d9a` | `#ffd6ea` | Bars, clubs            | 24%            |
-| Amber    | `#ffa63d` | `#fff0cf` | Food, hotels           | 24%            |
-| Cyan     | `#35d6f0` | `#dcfaff` | Electronics, music     | 20%            |
-| Red      | `#ff4338` | `#ffd9cf` | Noodles, pawn          | 12%            |
-| Violet   | `#a05cff` | `#eadcff` | Karaoke, clubs         | 10%            |
-| Green    | `#4fe08a` | `#dcffe8` | Drugstore, gas         | 7%             |
-| White    | `#ffe9c4` | `#ffffff` | Theatres               | 3%             |
+| Colour   | Halo      | Core      | For                | Share downtown |
+| -------- | --------- | --------- | ------------------ | -------------- |
+| Hot pink | `#ff3d9a` | `#ffd6ea` | Bars, clubs        | 24%            |
+| Amber    | `#ffa63d` | `#fff0cf` | Food, hotels       | 24%            |
+| Cyan     | `#35d6f0` | `#dcfaff` | Electronics, music | 20%            |
+| Red      | `#ff4338` | `#ffd9cf` | Noodles, pawn      | 12%            |
+| Violet   | `#a05cff` | `#eadcff` | Karaoke, clubs     | 10%            |
+| Green    | `#4fe08a` | `#dcffe8` | Drugstore, gas     | 7%             |
+| White    | `#ffe9c4` | `#ffffff` | Theatres           | 3%             |
 
 One main colour per building. Neighbours differ. Loot, police lights and markers must move or have an outline, or
 they drown in the neon.
 
 **How many**, per 100 m of shop street, both sides together. That is about 22 units of 9 m.
 
-| Zone                | Lit fascia | Blade | Roof | Screen or canopy | Dark fronts |
-| ------------------- | ---------- | ----- | ---- | ---------------- | ----------- |
-| Night district      | 18         | 14    | 2    | 1                | 10%         |
-| Downtown            | 14         | 7     | 1    | 0.5              | 25%         |
-| Leisure coast       | 12         | 5     | 1    | 0.3              | 25%         |
-| Waterfront          | 8          | 3     | 0.3  | 0                | 40%         |
-| Poor side           | 8          | 4     | 0.2  | 0                | 45%         |
-| Rich side           | 6          | 0.5   | 0    | 0                | 40%         |
-| Suburbs, industry   | 1 to 2     | 0     | 0.1  | A pylon per car park | -       |
+| Zone              | Lit fascia | Blade | Roof | Screen or canopy     | Dark fronts |
+| ----------------- | ---------- | ----- | ---- | -------------------- | ----------- |
+| Night district    | 18         | 14    | 2    | 1                    | 10%         |
+| Downtown          | 14         | 7     | 1    | 0.5                  | 25%         |
+| Leisure coast     | 12         | 5     | 1    | 0.3                  | 25%         |
+| Waterfront        | 8          | 3     | 0.3  | 0                    | 40%         |
+| Poor side         | 8          | 4     | 0.2  | 0                    | 45%         |
+| Rich side         | 6          | 0.5   | 0    | 0                    | 40%         |
+| Suburbs, industry | 1 to 2     | 0     | 0.1  | A pylon per car park | -           |
 
 **Flicker:** 80% steady, 8% breathing in 3 s, 6% two colours every 1.2 s, 4% broken (two dips, then 4 to 9 s calm), 2%
 running dots. The shader does it from the time and the sign's number. The light on the street dips too. The web's
@@ -521,23 +521,23 @@ Limits: 3 screens of glow in total, 6 layers on one spot, 0.25 to 0.45 strength 
 
 ## Plan, questions, doubts
 
-| # | Step                                                              | You see                      |
-| - | ----------------------------------------------------------------- | ---------------------------- |
-| 1 | Raise the limit of 64. Five new downtown designs, theme lists     | One street, before and after |
-| 2 | Signs: sheet, fascia, roof, blade, halo                           | A night street on your phone |
-| 3 | The other 27 designs, in groups                                   | Pictures per zone            |
-| 4 | One corner shop by hand. Tap it on the map page to open it        | The fade                     |
-| 5 | Room plans from the seed, slices, memory                          | Every corner shop opens      |
-| 6 | Test on an iPhone and a mid-range Android                         | Numbers instead of guesses   |
-| 7 | Walls, doors, host, network: together with the character          | You walk in                  |
-| 8 | Cars through fronts, back doors, floors and roofs                 | -                            |
+| #   | Step                                                          | You see                      |
+| --- | ------------------------------------------------------------- | ---------------------------- |
+| 1   | Raise the limit of 64. Five new downtown designs, theme lists | One street, before and after |
+| 2   | Signs: sheet, fascia, roof, blade, halo                       | A night street on your phone |
+| 3   | The other 27 designs, in groups                               | Pictures per zone            |
+| 4   | One corner shop by hand. Tap it on the map page to open it    | The fade                     |
+| 5   | Room plans from the seed, slices, memory                      | Every corner shop opens      |
+| 6   | Test on an iPhone and a mid-range Android                     | Numbers instead of guesses   |
+| 7   | Walls, doors, host, network: together with the character      | You walk in                  |
+| 8   | Cars through fronts, back doors, floors and roofs             | -                            |
 
-| Question for the owner (all GAME)              | My advice                            |
-| ---------------------------------------------- | ------------------------------------ |
-| Can you go into every shop?                    | One per building, where the light is on |
-| Does the street stay visible when you are in?  | Yes, at 45%                          |
-| Do police follow you in?                       | On foot, when they saw you           |
-| Can a car drive through a shop front?          | Yes, 2 to 4 m deep                   |
+| Question for the owner (all GAME)             | My advice                               |
+| --------------------------------------------- | --------------------------------------- |
+| Can you go into every shop?                   | One per building, where the light is on |
+| Does the street stay visible when you are in? | Yes, at 45%                             |
+| Do police follow you in?                      | On foot, when they saw you              |
+| Can a car drive through a shop front?         | Yes, 2 to 4 m deep                      |
 
 **Not sure about**
 
