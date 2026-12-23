@@ -592,6 +592,83 @@ describe("what changed in a chunk", () => {
     ]);
   });
 
+  it("a tree felled is a full tree: a young one that goes is no fall", () => {
+    const before = content((c) => {
+      c.tr[at(1, 1)] = 2;
+      c.tr[at(2, 2)] = 3;
+      c.tr[at(3, 3)] = 1;
+    });
+    const after = content((c) => {
+      c.tr[at(1, 1)] = 0;
+      c.tr[at(2, 2)] = 0;
+      c.tr[at(3, 3)] = 0;
+      c.tr[at(4, 4)] = 0; // one the map had
+    });
+    expect(compare(before, after)).toEqual([
+      ["treeFall", 3, 3, 1],
+      ["treeFall", 4, 4, 1],
+    ]);
+  });
+
+  it("a young tree: planted where there was none, grown up; the second stage is silent", () => {
+    const before = content((c) => {
+      c.tr[at(1, 1)] = 2; // stage two: silent
+      c.tr[at(2, 2)] = 3; // grown up
+      c.tr[at(3, 3)] = 2; // grown up (a stage never seen)
+      c.tr[at(4, 4)] = 1; // a full tree stays
+      c.tr[at(6, 6)] = 0; // cut, then planted
+    });
+    const after = content((c) => {
+      c.tr[at(1, 1)] = 3;
+      c.tr[at(2, 2)] = 1;
+      c.tr[at(3, 3)] = 1;
+      c.tr[at(4, 4)] = 1;
+      c.tr[at(5, 5)] = 2; // planted on the map's open ground
+      c.tr[at(6, 6)] = 2;
+      c.tr[at(7, 7)] = 3; // a diff that skipped stage one
+    });
+    expect(compare(before, after)).toEqual([
+      ["treeGrown", 2, 2, 1],
+      ["treeGrown", 3, 3, 1],
+      ["plant", 5, 5, 1],
+      ["plant", 6, 6, 1],
+      ["plant", 7, 7, 1],
+    ]);
+  });
+
+  it("a smelter that shows Too much coal, ore or stone where it did not; one jam turning into another is silent", () => {
+    const smelter = (c: ChunkContent, x: number, y: number, id: number, status: number): void => {
+      c.b[at(x, y)] = ["smelter", 0, id, "p"];
+      c.mc[at(x, y)] = [-1, status];
+    };
+    // MACHINE_STATUS: 0 working, 1 idle, 3 nofuel, 5 muchcoal, 6 muchore, 7 muchstone.
+    const before = content((c) => {
+      smelter(c, 1, 1, 1, 1);
+      smelter(c, 5, 1, 2, 5);
+      smelter(c, 9, 1, 3, 0);
+      smelter(c, 1, 5, 4, 3);
+      smelter(c, 5, 5, 5, 6);
+      smelter(c, 9, 5, 6, 7);
+    });
+    const after = content((c) => {
+      smelter(c, 1, 1, 1, 5); // jam
+      smelter(c, 5, 1, 2, 6); // coal to ore: silent
+      smelter(c, 9, 1, 3, 7); // jam
+      smelter(c, 1, 5, 4, 1); // nofuel to idle
+      smelter(c, 5, 5, 5, 1); // the jam goes
+      smelter(c, 9, 5, 6, 7); // stays
+      smelter(c, 1, 9, 7, 6); // a smelter new in the chunk, jammed
+      c.mc[at(5, 9)] = [-1, 5]; // a record with no building known
+    });
+    expect(compare(before, after)).toEqual([
+      ["place", 1, 9, 2], // the new smelter, as a building
+      ["jam", 1, 1, 2],
+      ["jam", 9, 1, 2],
+      ["jam", 1, 9, 2],
+      ["jam", 5, 9, 1],
+    ]);
+  });
+
   it("a mine gone empty, not one that waits or was empty", () => {
     const before = content((c) => {
       mine(c, 2, 2);

@@ -1633,6 +1633,8 @@ export function Board(props: BoardProps) {
       const k = keyMove(keys, run);
       api.current.sounds.frame({
         now: frame.now,
+        // The swing is drawn on this time: the strike sounds on it too.
+        drawAt: now,
         restored: frame.restored,
         head,
         latest: frame.latest,

@@ -11,13 +11,22 @@
 import type { ActionOutcome, ReceivedSnapshot } from "@games/realtime";
 import { type AreaCache, chunkContent, chunkVersion, chunkWhole } from "../../area/guest";
 import type { ChunkContent } from "../../area/wire";
+import { POSE_FRAMES } from "../../art/figure";
 import { GROUND } from "../../gen";
 import { ORE_ITEMS } from "../../items";
 import { SOUND, WORLD } from "../../tuning";
 import type { Action, Event, Head, Snapshot } from "../../types";
 import { buildingAt, chunkKey, tileAt, type WorldView } from "../../world";
 import type { BeltReader } from "../beltruns";
-import { type ScenePlayer, SWING_FRAME_MS, swingFrame } from "../render";
+import {
+  type Motion,
+  newMotion,
+  type ScenePlayer,
+  STRIKE_FRAME,
+  SWING_CYCLE_MS,
+  stepMotion,
+  swingFrame,
+} from "../render";
 import type { EffectName } from "./effects";
 import { panAt, placeWish, plainWish, volumeAt, type Wish } from "./mixer";
 import type { LoopVoice, MusicWish } from "./player";
@@ -52,6 +61,11 @@ const NEW_DAY_RECENT_MS = 1000;
 const DAY_END_QUIET_MS = 500;
 /** Most wishes one frame's chunk changes make: a whole line of belts is the nearest few anyway. */
 const MAX_CHANGE_WISHES = 48;
+/** A strike with a tool is a little softer: it comes twice as often. */
+const TOOL_STRIKE_VOLUME = 0.8;
+/** One smelter's "Too much ..." sounds at most this often (ms), and the memory is swept this often. */
+const JAM_EVERY_MS = 30000;
+const JAM_SWEEP_MS = 1000;
 
 /** Items that work gives: the rest of what a player gains comes from a craft. */
 const WORK_ITEMS: readonly string[] = [...ORE_ITEMS, "wood", "sapling"];
@@ -60,6 +74,12 @@ const WORK_ITEMS: readonly string[] = [...ORE_ITEMS, "wood", "sapling"];
 export interface FrameFacts {
   /** The frame's time in ms (`frame.now`). */
   now: number;
+  /**
+   * The time the renderer draws this frame with (the animation frame's own, `renderer.draw`'s
+   * `now`): a strike is read on the same clock as the swing that is drawn. It is another scale than
+   * `now`, which is the session's.
+   */
+  drawAt: number;
   /** The round's copy was replaced since the last frame (`frame.restored`). */
   restored: boolean;
   /** The page's copy of the round's head. */
@@ -116,7 +136,7 @@ export interface ChatLine {
 
 export interface Director {
   frame(facts: FrameFacts): FrameSounds;
-  /** An action went out. A place or remove notes its tile, so its chunk change is not heard twice. */
+  /** An action went out. A place, remove or plant notes its tile, so its chunk change is not heard twice. */
   sent(action: Action): void;
   /** The action's answer. The sound is its answer's; `turned`: a place that turned a belt. */
   answered(action: Action, outcome: ActionOutcome, how?: { turned?: boolean }): void;
@@ -137,6 +157,10 @@ interface Walk {
   /** Tiles walked since the last step sound. */
   acc: number;
   seen: number;
+  /** The drawn figure's clocks, stepped as the renderer steps them: the swing's strike is read here. */
+  motion: Motion;
+  /** The swing frame (0 to 3) the last frame was in. */
+  swing: number;
 }
 
 interface ChunkSeen {
@@ -198,6 +222,9 @@ export function createDirector(): Director {
   const walks = new Map<string, Walk>();
   const chunks = new Map<string, ChunkSeen>();
   const notes: Note[] = [];
+  /** When each smelter's "Too much ..." last sounded, by tile. Swept every second: it never grows. */
+  const jams = new Map<number, number>();
+  let jamSweepAt = 0;
 
   let started = false;
   let frameNo = 0;
@@ -219,7 +246,6 @@ export function createDirector(): Director {
   let haveDrawn = false;
   let drawnX = 0;
   let drawnY = 0;
-  let prevTick = -1;
   let havePos = false;
   let posX = 0;
   let posY = 0;
@@ -239,6 +265,7 @@ export function createDirector(): Director {
   let hearY = 0;
   let hearing = false;
   let changeWishes = 0;
+  let changeNow = 0;
 
   const plain = (name: EffectName): void => {
     wishes.push(plainWish(frames.next(), name));
@@ -250,16 +277,26 @@ export function createDirector(): Director {
 
   /** One chunk change: your own build's is taken by its note, the rest sounds if the chunk is listened to. */
   const onChange = (change: ChunkChange, x: number, y: number, size: number): void => {
-    if (change === "place" || change === "remove" || change === "turn") {
+    // A planting is noted by a `plant`, a building by a `place` or `remove`: one tile may have both,
+    // and the one's change must not take the other's note.
+    const planting = change === "plant";
+    if (planting || change === "place" || change === "remove" || change === "turn") {
       for (let i = 0; i < notes.length; i++) {
         const n = notes[i] as Note;
-        if (n.x === x && n.y === y) {
+        if (n.x === x && n.y === y && (n.action.type === "plant") === planting) {
           notes.splice(i, 1);
           return;
         }
       }
     }
     if (!hearing || changeWishes >= MAX_CHANGE_WISHES) return;
+    if (change === "jam") {
+      // One smelter's label comes and goes while a belt stays jammed: once per 30 s is enough.
+      const id = y * 65536 + x;
+      const last = jams.get(id);
+      if (last !== undefined && changeNow - last < JAM_EVERY_MS) return;
+      jams.set(id, changeNow);
+    }
     changeWishes++;
     const mid = size / 2;
     wishes.push(placeWish(frames.next(), change, false, hearX, hearY, x + mid, y + mid));
@@ -366,14 +403,49 @@ export function createDirector(): Director {
     }
 
     // -- moving -----------------------------------------------------------------------------------
+    // Strikes only while the day runs and the factory with it: the snapshot's row still says
+    // "working" under the report screen.
+    const digging = !quiet && head.phase === "day" && f.rate > 0;
     for (const p of f.scene) {
       const id = idOf(head, p.seat);
-      const w = walks.get(id);
+      let w = walks.get(id);
       if (!w) {
-        walks.set(id, { x: p.x, y: p.y, acc: 0, seen: frameNo });
+        const motion = newMotion();
+        stepMotion(motion, p.x, p.y, f.drawAt, p.tool === true);
+        w = {
+          x: p.x,
+          y: p.y,
+          acc: 0,
+          seen: frameNo,
+          motion,
+          swing: swingFrame(f.drawAt + motion.extra),
+        };
+        walks.set(id, w);
         continue;
       }
       w.seen = frameNo;
+      // The swing's clock, stepped each frame as the renderer steps it (also when nothing sounds),
+      // so a strike is heard when the swing that is drawn enters its strike frame.
+      const was = w.motion.at;
+      const tool = p.tool === true;
+      stepMotion(w.motion, p.x, p.y, f.drawAt, tool);
+      const swing = swingFrame(f.drawAt + w.motion.extra);
+      if (digging && p.working && (p.job === 1 || p.job === 2)) {
+        // `extra` wraps by whole swings, so the frame is compared, not the time. A gap of a whole
+        // swing or more went through the strike for sure.
+        const ran = Math.max(0, f.drawAt - was) * (tool ? 2 : 1);
+        let strike = ran >= SWING_CYCLE_MS;
+        for (let k = 1; !strike && k <= (swing - w.swing + POSE_FRAMES) % POSE_FRAMES; k++) {
+          strike = (w.swing + k) % POSE_FRAMES === STRIKE_FRAME;
+        }
+        if (strike) {
+          const name = p.job === 1 ? "mineHit" : "chopHit";
+          const wish = placeWish(frames.next(), name, p.seat === f.seat, lx, ly, p.x, p.y);
+          if (tool) wish.volume *= TOOL_STRIKE_VOLUME;
+          wishes.push(wish);
+        }
+      }
+      w.swing = swing;
       const d = Math.hypot(p.x - w.x, p.y - w.y);
       if (quiet || d > STEP_JUMP_TILES) {
         w.acc = 0;
@@ -423,29 +495,15 @@ export function createDirector(): Director {
       pushSince = -1;
     }
 
-    // -- digging: the strike that is drawn --------------------------------------------------------
-    const tick = Math.floor(now / SWING_FRAME_MS);
-    // Only while the day runs and the factory with it: the snapshot's row still says "working"
-    // under the report screen.
-    if (prevTick >= 0 && tick !== prevTick && !quiet && head.phase === "day" && f.rate > 0) {
-      let strike = false;
-      for (let t = prevTick + 1; t <= tick && t <= prevTick + 4; t++) {
-        if (swingFrame(t * SWING_FRAME_MS) === 2) strike = true;
-      }
-      if (strike) {
-        for (const p of f.scene) {
-          if (!p.working || (p.job !== 1 && p.job !== 2)) continue;
-          const name = p.job === 1 ? "mineHit" : "chopHit";
-          wishes.push(placeWish(frames.next(), name, p.seat === f.seat, lx, ly, p.x, p.y));
-        }
-      }
-    }
-    prevTick = tick;
-
     // -- chunk changes near you -------------------------------------------------------------------
     hearX = lx;
     hearY = ly;
     changeWishes = 0;
+    changeNow = now;
+    if (jams.size > 0 && now - jamSweepAt >= JAM_SWEEP_MS) {
+      jamSweepAt = now;
+      for (const [id, at] of jams) if (now - at >= JAM_EVERY_MS || now < at) jams.delete(id);
+    }
     const reach = SOUND.hearingTiles;
     const c0y = Math.max(0, Math.floor((ly - reach) / CHUNK));
     const c1y = Math.floor((ly + reach) / CHUNK);
@@ -549,7 +607,7 @@ export function createDirector(): Director {
     sent(action) {
       let x: number;
       let y: number;
-      if (action.type === "place") {
+      if (action.type === "place" || action.type === "plant") {
         x = action.x;
         y = action.y;
       } else if (action.type === "remove") {
@@ -576,6 +634,9 @@ export function createDirector(): Director {
           break;
         case "remove":
           queuePlain("remove");
+          break;
+        case "plant":
+          queuePlain("plant");
           break;
         case "move":
         case "machinePut":
@@ -635,10 +696,10 @@ export function createDirector(): Director {
       pricesAt = -1;
       seatIds = [];
       haveDrawn = false;
-      prevTick = -1;
       havePos = false;
       pushSince = -1;
       armed = true;
+      jams.clear();
       loopAt = -1e9;
       leftSeen = -1;
       daySeen = -1;

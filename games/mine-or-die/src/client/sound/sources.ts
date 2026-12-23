@@ -14,7 +14,7 @@ import {
   machinesOf,
   minesOf,
 } from "../../area/guest";
-import type { ChunkContent } from "../../area/wire";
+import { type ChunkContent, MACHINE_STATUS } from "../../area/wire";
 import { KINDS } from "../../kinds";
 import { SOUND, WORLD } from "../../tuning";
 import { buildingAt, chunkKey, tileAt, type WorldView } from "../../world";
@@ -296,13 +296,29 @@ export function createSources(): Sources {
 // -- what changed in a chunk ----------------------------------------------------------------------------
 
 /** What a chunk's change is, as sound hears it. */
-export type ChunkChange = "place" | "remove" | "turn" | "treeFall" | "oreOut";
+export type ChunkChange =
+  | "place"
+  | "remove"
+  | "turn"
+  | "treeFall"
+  | "oreOut"
+  | "plant"
+  | "treeGrown"
+  | "jam";
+
+/** Whether a number of `MACHINE_STATUS` is one of the three "Too much ..." labels. */
+const isJam = (status: number | undefined): boolean => {
+  const s = status === undefined ? undefined : MACHINE_STATUS[status];
+  return s === "muchcoal" || s === "muchore" || s === "muchstone";
+};
 
 /**
  * Tells what happened between two contents of one chunk: a building placed (a new kind or another
- * building on the tile counts too), removed or turned, a tree felled, a mine gone empty, ore dug out
- * where no mine stands. `world` is the cache's view with `after` in it. `x`, `y` is the origin tile
- * and `size` its side. Nothing is allocated.
+ * building on the tile counts too), removed or turned, a tree felled (a full one: a young tree that
+ * goes is silent), planted (a young tree where there was none) or grown up, a mine gone empty, ore
+ * dug out where no mine stands, a machine that shows "Too much ..." where it did not. A young tree's
+ * second stage and a jam that turns into another are no news. `world` is the cache's view with
+ * `after` in it. `x`, `y` is the origin tile and `size` its side. Nothing is allocated.
  */
 export function diffChunk(
   key: string,
@@ -331,7 +347,21 @@ export function diffChunk(
     onChange("remove", tx(k), ty(k), KINDS[was[0] as keyof typeof KINDS]?.size ?? 1);
   }
   for (const k in after.tr) {
-    if (after.tr[k] === 0 && before.tr[k] !== 0) onChange("treeFall", tx(k), ty(k), 1);
+    const now = after.tr[k];
+    const was = before.tr[k];
+    if (now === 0) {
+      // No entry before is a tree the map grew; 1 a full one. A young tree cut (2 or 3) is silent.
+      if (was === undefined || was === 1) onChange("treeFall", tx(k), ty(k), 1);
+    } else if (now === 1) {
+      if (was === 2 || was === 3) onChange("treeGrown", tx(k), ty(k), 1);
+    } else if (was === undefined || was === 0) {
+      onChange("plant", tx(k), ty(k), 1);
+    }
+  }
+  for (const k in after.mc) {
+    if (!isJam((after.mc[k] as [number, number])[1]) || isJam(before.mc[k]?.[1])) continue;
+    const size = KINDS[after.b[k]?.[0] as keyof typeof KINDS]?.size ?? 1;
+    onChange("jam", tx(k), ty(k), size);
   }
   for (const k in after.mn) {
     const was = before.mn[k];

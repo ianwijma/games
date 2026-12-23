@@ -66,7 +66,10 @@ interface Rig {
   /** The snapshot's whole seconds left. */
   left: number;
   /** What the last frame asked for. */
-  last: { wishes: { name: string; own: boolean; distance: number }[]; loops: unknown[] | null };
+  last: {
+    wishes: { name: string; own: boolean; distance: number; volume: number }[];
+    loops: unknown[] | null;
+  };
   /** One frame later; the names heard. */
   frame(dt?: number): string[];
   /** Frames for `ms`; all the names heard. */
@@ -87,6 +90,8 @@ function rig(where = { x: 20, y: 20 }): Rig {
     ({ p: [], day: 1, phase: "day", left, money: 0, earned: 0, quota: 0 }) as unknown as Snapshot;
   const f: FrameFacts = {
     now: 1000,
+    // Another scale than `now`, as the animation frame's is: a strike must follow this one.
+    drawAt: 7013,
     restored: false,
     head,
     latest: { at: 1000, snapshot: snap(600) },
@@ -115,13 +120,19 @@ function rig(where = { x: 20, y: 20 }): Rig {
     last: { wishes: [], loops: null },
     frame(dt = 16) {
       f.now += dt;
+      f.drawAt += dt;
       if (r.fresh) f.latest = { at: f.now, snapshot: snap(r.left) };
       f.world = cacheView(f.cache, 7, SETTINGS);
       const out = d.frame(f);
       f.events = [];
       f.restored = false;
       r.last = {
-        wishes: out.wishes.map((w) => ({ name: w.name, own: w.own, distance: w.distance })),
+        wishes: out.wishes.map((w) => ({
+          name: w.name,
+          own: w.own,
+          distance: w.distance,
+          volume: w.volume,
+        })),
         loops: out.loops ? out.loops.map((l) => ({ ...l })) : null,
       };
       return r.last.wishes.map(label);
@@ -434,9 +445,11 @@ describe("digging", () => {
       player(1, 24, 20, { working: true, job: 2 }),
       player(2, 22, 24, { working: false, job: 1 }),
     ];
-    const t0 = r.f.now;
+    // A player seen for the first time only sets the memory.
+    r.frame();
+    const t0 = r.f.drawAt;
     const heard = r.run(2000);
-    const want = strikes(t0, r.f.now);
+    const want = strikes(t0, r.f.drawAt);
     expect(want).toBeGreaterThanOrEqual(4);
     expect(heard.filter((n) => n === "mineHit!")).toHaveLength(want);
     expect(heard.filter((n) => n === "chopHit")).toHaveLength(want);
@@ -449,9 +462,81 @@ describe("digging", () => {
     const r = rig();
     r.settle();
     r.f.scene = [player(0, 20, 20, { working: true, job: 1 })];
-    const t0 = r.f.now;
+    const t0 = r.f.drawAt;
     const heard = r.run(2000, 300);
-    expect(heard.filter((n) => n === "mineHit!")).toHaveLength(strikes(t0, r.f.now));
+    expect(heard.filter((n) => n === "mineHit!")).toHaveLength(strikes(t0, r.f.drawAt));
+  });
+
+  it("follows the drawn clock, not the session's: a frame's `now` that jumps does not strike", () => {
+    const r = rig();
+    r.settle();
+    r.f.scene = [player(0, 20, 20, { working: true, job: 1 })];
+    r.frame();
+    // The animation clock stands where it is (one frame of the swing); the session clock moves on.
+    const heard: string[] = [];
+    for (let i = 0; i < 50; i++) {
+      r.f.now += 16;
+      r.f.latest = { at: r.f.now, snapshot: r.f.latest?.snapshot as Snapshot };
+      heard.push(...r.d.frame(r.f).wishes.map(label));
+    }
+    expect(heard.filter((n) => n.includes("Hit"))).toEqual([]);
+  });
+
+  it("with a tool the strikes come twice as often and a little softer, per player", () => {
+    const r = rig();
+    r.settle();
+    r.f.scene = [
+      player(0, 20, 20, { working: true, job: 1, tool: true }),
+      player(1, 24, 20, { working: true, job: 1 }),
+    ];
+    r.frame();
+    const mine: number[] = [];
+    const theirs: number[] = [];
+    for (let t = 0; t < 4000; t += 16) {
+      r.frame(16);
+      for (const w of r.last.wishes) {
+        if (w.name !== "mineHit") continue;
+        (w.own ? mine : theirs).push(w.volume);
+      }
+    }
+    // 4 s of swings of 440 ms: 9 whole ones; with a tool twice that.
+    expect(theirs.length).toBeGreaterThanOrEqual(8);
+    expect(mine.length).toBeGreaterThanOrEqual(2 * theirs.length - 1);
+    expect(mine.length).toBeLessThanOrEqual(2 * theirs.length + 1);
+    expect(Math.max(...mine)).toBeCloseTo(0.8, 5);
+    // The other player is heard from 4 tiles away: the same volume without a tool for either.
+    expect(Math.max(...theirs)).toBeLessThan(1);
+    const away = theirs[0] as number;
+    expect(theirs.every((v) => v === away)).toBe(true);
+  });
+
+  it("another player's tool doubles their strikes too, and not yours", () => {
+    const r = rig();
+    r.settle();
+    r.f.scene = [
+      player(0, 20, 20, { working: true, job: 2 }),
+      player(1, 24, 20, { working: true, job: 2, tool: true }),
+    ];
+    r.frame();
+    const heard = r.run(2000);
+    const own = heard.filter((n) => n === "chopHit!").length;
+    const other = heard.filter((n) => n === "chopHit").length;
+    // 2 s is 4.5 swings.
+    expect(own).toBeGreaterThanOrEqual(4);
+    expect(other).toBeGreaterThanOrEqual(2 * own - 1);
+    expect(other).toBeLessThanOrEqual(2 * own + 1);
+  });
+
+  it("a tool turned on does not make a burst: the clock gains time, a frame strikes once", () => {
+    const r = rig();
+    r.settle();
+    r.f.scene = [player(0, 20, 20, { working: true, job: 1 })];
+    r.run(1000);
+    r.f.scene = [player(0, 20, 20, { working: true, job: 1, tool: true })];
+    for (let i = 0; i < 100; i++) {
+      r.frame();
+      expect(r.last.wishes.filter((w) => w.name === "mineHit").length).toBeLessThanOrEqual(1);
+    }
   });
 
   it("no strike once the day is over or the factory stands, though the row still says working", () => {
@@ -476,6 +561,27 @@ describe("digging", () => {
     r.f.rate = 1;
     expect(r.run(1000).filter((n) => n.includes("Hit"))).not.toEqual([]);
   });
+
+  it("a pause (the owner away, a connection slip) holds the strikes and brings them back without a burst", () => {
+    const r = rig();
+    r.settle();
+    r.f.scene = [
+      player(0, 20, 20, { working: true, job: 1 }),
+      player(1, 24, 20, { working: true, job: 2, tool: true }),
+    ];
+    r.run(1000);
+    r.f.rate = 0;
+    // The animation clock runs on while the factory stands: the picture's swing does.
+    expect(r.run(5000, 100).filter((n) => n.includes("Hit"))).toEqual([]);
+    r.f.rate = 1;
+    const t0 = r.f.drawAt;
+    const heard = r.run(2000);
+    const want = strikes(t0, r.f.drawAt);
+    expect(heard.filter((n) => n === "mineHit!")).toHaveLength(want);
+    const chops = heard.filter((n) => n === "chopHit").length;
+    expect(chops).toBeGreaterThanOrEqual(2 * want - 1);
+    expect(chops).toBeLessThanOrEqual(2 * want + 1);
+  });
 });
 
 describe("chunk changes", () => {
@@ -495,6 +601,167 @@ describe("chunk changes", () => {
     expect(r.frame()).toEqual(["treeFall"]);
     expect(r.last.wishes[0]?.distance).toBeGreaterThan(0);
     expect(r.run(500)).toEqual([]);
+  });
+
+  /** `from` with the tree on tile (x, y) of the chunk in this state: 0 cut, 1 full, 2 and 3 young. */
+  const treeIs = (from: ChunkContent, x: number, y: number, v: 0 | 1 | 2 | 3): ChunkContent =>
+    content((c) => {
+      c.tr[at(x, y)] = v;
+    }, from);
+
+  it("a tree fell: only a full tree makes the sound, a young one that goes is silent", () => {
+    const r = listening();
+    let cur = base;
+    let ver = 1;
+    const go = (x: number, y: number, v: 0 | 1 | 2 | 3): void => {
+      const next = treeIs(cur, x, y, v);
+      putDiff(r.cache, "1,1", ver + 1, ver, cur, next);
+      ver++;
+      cur = next;
+    };
+    // The map's own tree has no entry before; the cut is a 0.
+    go(3, 3, 0);
+    expect(r.frame()).toEqual(["treeFall"]);
+    // A grown tree: a 1 that is cut.
+    go(6, 6, 1);
+    expect(r.run(200)).toEqual([]);
+    go(6, 6, 0);
+    expect(r.frame()).toEqual(["treeFall"]);
+    // A young tree, in either stage, that goes.
+    go(8, 8, 2);
+    expect(r.frame()).toEqual(["plant"]);
+    go(8, 8, 0);
+    expect(r.run(300)).toEqual([]);
+    go(9, 9, 2);
+    expect(r.frame()).toEqual(["plant"]);
+    go(9, 9, 3);
+    expect(r.run(100)).toEqual([]);
+    go(9, 9, 0);
+    expect(r.run(300)).toEqual([]);
+  });
+
+  it("a sapling planted by someone else, and a tree that grew up", () => {
+    const r = listening();
+    const one = treeIs(base, 4, 4, 2);
+    putDiff(r.cache, "1,1", 2, 1, base, one);
+    expect(r.frame()).toEqual(["plant"]);
+    expect(r.last.wishes[0]?.distance).toBeGreaterThan(0);
+    // The second stage is silent.
+    const two = treeIs(base, 4, 4, 3);
+    putDiff(r.cache, "1,1", 3, 2, one, two);
+    expect(r.run(300)).toEqual([]);
+    // Full size.
+    const full = treeIs(base, 4, 4, 1);
+    putDiff(r.cache, "1,1", 4, 3, two, full);
+    expect(r.frame()).toEqual(["treeGrown"]);
+    expect(r.run(300)).toEqual([]);
+    // Planted on a tile where a tree was cut.
+    const cut = treeIs(full, 4, 4, 0);
+    putDiff(r.cache, "1,1", 5, 4, full, cut);
+    expect(r.frame()).toEqual(["treeFall"]);
+    putDiff(r.cache, "1,1", 6, 5, cut, treeIs(cut, 4, 4, 2));
+    expect(r.frame()).toEqual(["plant"]);
+  });
+
+  it("a full chunk with young trees, and a young tree out of hearing, are silent", () => {
+    const r = listening();
+    put(r.cache, "1,1", 5, treeIs(base, 4, 4, 2));
+    expect(r.run(300)).toEqual([]);
+    const far = rig();
+    put(far.cache, "7,7", 1, base);
+    put(far.cache, "1,1", 1, base);
+    far.settle();
+    putDiff(far.cache, "7,7", 2, 1, base, treeIs(base, 4, 4, 2));
+    expect(far.run(300)).toEqual([]);
+  });
+
+  describe("a jammed smelter", () => {
+    const MUCH = { coal: 5, ore: 6, stone: 7 } as const;
+    const smelter = (status: number): ChunkContent =>
+      content((c) => {
+        c.b[at(4, 4)] = ["smelter", 0, 77, "p"];
+        c.mc[at(4, 4)] = [-1, status];
+      });
+    const next = (r: Rig, ver: number, a: ChunkContent, b: ChunkContent): void => {
+      putDiff(r.cache, "1,1", ver, ver - 1, a, b);
+    };
+
+    it("sounds once when the label appears, for each of the three", () => {
+      for (const much of [MUCH.coal, MUCH.ore, MUCH.stone]) {
+        const r = rig();
+        put(r.cache, "1,1", 1, smelter(1));
+        r.settle();
+        next(r, 2, smelter(1), smelter(much));
+        expect(r.frame()).toEqual(["jam"]);
+        expect(r.last.wishes[0]?.distance).toBeGreaterThan(0);
+        expect(r.run(500)).toEqual([]);
+      }
+    });
+
+    it("is silent for the other statuses and for one jam turning into another", () => {
+      const r = rig();
+      put(r.cache, "1,1", 1, smelter(0));
+      r.settle();
+      let ver = 1;
+      let was = smelter(0);
+      for (const st of [1, 2, 3, 4, 0]) {
+        next(r, ++ver, was, smelter(st));
+        was = smelter(st);
+        expect(r.run(100)).toEqual([]);
+      }
+      next(r, ++ver, was, smelter(MUCH.coal));
+      expect(r.frame()).toEqual(["jam"]);
+      was = smelter(MUCH.coal);
+      next(r, ++ver, was, smelter(MUCH.ore));
+      expect(r.run(100)).toEqual([]);
+      next(r, ++ver, smelter(MUCH.ore), smelter(MUCH.stone));
+      expect(r.run(100)).toEqual([]);
+    });
+
+    it("a smelter that flickers is heard once per 30 s, each smelter by itself", () => {
+      const r = rig();
+      const two = (a: number, b: number): ChunkContent =>
+        content((c) => {
+          c.b[at(4, 4)] = ["smelter", 0, 77, "p"];
+          c.mc[at(4, 4)] = [-1, a];
+          c.b[at(10, 4)] = ["smelter", 0, 78, "p"];
+          c.mc[at(10, 4)] = [-1, b];
+        });
+      put(r.cache, "1,1", 1, two(1, 1));
+      r.settle();
+      next(r, 2, two(1, 1), two(MUCH.coal, 1));
+      expect(r.frame()).toEqual(["jam"]);
+      // Off and on again within 30 s: silent. Another smelter has its own time.
+      next(r, 3, two(MUCH.coal, 1), two(1, 1));
+      r.run(1000);
+      next(r, 4, two(1, 1), two(MUCH.coal, 1));
+      expect(r.run(1000)).toEqual([]);
+      next(r, 5, two(MUCH.coal, 1), two(MUCH.coal, MUCH.ore));
+      expect(r.frame()).toEqual(["jam"]);
+      // After 30 s it is news again.
+      next(r, 6, two(MUCH.coal, MUCH.ore), two(1, MUCH.ore));
+      r.run(30000, 100);
+      next(r, 7, two(1, MUCH.ore), two(MUCH.coal, MUCH.ore));
+      expect(r.frame()).toEqual(["jam"]);
+    });
+
+    it("quiet time and a full chunk are silent, and a jam heard in quiet time does not start the 30 s", () => {
+      const r = rig();
+      put(r.cache, "1,1", 1, smelter(1));
+      r.settle();
+      put(r.cache, "1,1", 2, smelter(MUCH.coal));
+      expect(r.run(300)).toEqual([]);
+      resetArea(r.cache);
+      put(r.cache, "1,1", 3, smelter(1));
+      r.frame();
+      next(r, 4, smelter(1), smelter(MUCH.coal));
+      expect(r.run(300)).toEqual([]);
+      r.settle();
+      next(r, 5, smelter(MUCH.coal), smelter(1));
+      r.run(100);
+      next(r, 6, smelter(1), smelter(MUCH.coal));
+      expect(r.frame()).toEqual(["jam"]);
+    });
   });
 
   it("ore dug out by hand (a `tk` diff), with no mine on the tile", () => {
@@ -763,6 +1030,109 @@ describe("your own builds and their chunk change", () => {
     r.d.sent(a);
     r.d.answered(a, "accepted", { turned: true });
     expect(r.frame()).toEqual(["turn!"]);
+  });
+});
+
+describe("your own planting and its chunk change", () => {
+  const base = blank();
+  const plant = (x: number, y: number): Action => ({ type: "plant", slot: 0, x, y });
+  const T = { x: CHUNK + 5, y: CHUNK + 5 };
+  const sapling = content((c) => (c.tr[at(5, 5)] = 2), base);
+  const belt = content((c) => (c.b[at(5, 5)] = ["belt", 0, nextId++, "p"]), base);
+
+  function listening(): Rig {
+    const r = rig();
+    put(r.cache, "1,1", 1, base);
+    r.settle();
+    return r;
+  }
+
+  it("the change before the answer: the answer plays, the change does not", () => {
+    const r = listening();
+    const a = plant(T.x, T.y);
+    r.d.sent(a);
+    putDiff(r.cache, "1,1", 2, 1, base, sapling);
+    expect(r.frame()).toEqual([]);
+    r.d.answered(a, "accepted");
+    expect(r.frame()).toEqual(["plant!"]);
+    expect(r.run(500)).toEqual([]);
+  });
+
+  it("the change after the answer", () => {
+    const r = listening();
+    const a = plant(T.x, T.y);
+    r.d.sent(a);
+    r.d.answered(a, "accepted");
+    expect(r.frame()).toEqual(["plant!"]);
+    r.run(200);
+    putDiff(r.cache, "1,1", 2, 1, base, sapling);
+    expect(r.frame()).toEqual([]);
+    // The tree growing up is news again.
+    putDiff(
+      r.cache,
+      "1,1",
+      3,
+      2,
+      sapling,
+      content((c) => (c.tr[at(5, 5)] = 1), base),
+    );
+    expect(r.frame()).toEqual(["treeGrown"]);
+  });
+
+  it("a refused or cancelled plant takes its note away", () => {
+    const r = listening();
+    const a = plant(T.x, T.y);
+    r.d.sent(a);
+    r.d.answered(a, "refused");
+    expect(r.frame()).toEqual(["refused!"]);
+    putDiff(r.cache, "1,1", 2, 1, base, sapling);
+    expect(r.frame()).toEqual(["plant"]);
+  });
+
+  it("a plant's note takes no building change on its tile, and a building's note no planting", () => {
+    const r = listening();
+    const a = plant(T.x, T.y);
+    r.d.sent(a);
+    putDiff(r.cache, "1,1", 2, 1, base, belt);
+    expect(r.frame()).toEqual(["place"]);
+    putDiff(r.cache, "1,1", 3, 2, belt, base);
+    expect(r.frame()).toEqual(["remove"]);
+    r.d.answered(a, "accepted");
+    expect(r.frame()).toEqual(["plant!"]);
+    // The note is still there: the plant's own change is silent.
+    putDiff(r.cache, "1,1", 4, 3, base, sapling);
+    expect(r.frame()).toEqual([]);
+
+    const r2 = listening();
+    const b: Action = { type: "place", slot: 0, item: "belt", x: T.x, y: T.y, rot: 0 };
+    r2.d.sent(b);
+    putDiff(r2.cache, "1,1", 2, 1, base, sapling);
+    expect(r2.frame()).toEqual(["plant"]);
+    r2.d.answered(b, "accepted");
+    expect(r2.frame()).toEqual(["place!"]);
+    putDiff(
+      r2.cache,
+      "1,1",
+      3,
+      2,
+      sapling,
+      content((c) => (c.b[at(5, 5)] = ["belt", 0, 9, "p"])),
+    );
+    expect(r2.frame()).toEqual([]);
+  });
+
+  it("a plant in quiet time sounds as an answer and takes its note", () => {
+    const r = rig();
+    put(r.cache, "1,1", 1, base);
+    r.run(500, 100);
+    const a = plant(T.x, T.y);
+    r.d.sent(a);
+    r.d.answered(a, "accepted");
+    putDiff(r.cache, "1,1", 2, 1, base, sapling);
+    expect(r.frame()).toEqual(["plant!"]);
+    r.settle();
+    putDiff(r.cache, "1,1", 3, 2, sapling, base);
+    expect(r.frame()).toEqual([]);
   });
 });
 

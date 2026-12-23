@@ -107,6 +107,8 @@ vi.mock("@games/react", async (importOriginal) => ({
 const drawn = vi.hoisted(() => ({
   clocks: [] as ({ tick: number; rate: number } | undefined)[],
   standing: [] as (boolean | undefined)[],
+  /** The time each draw was given: the swing is drawn on it. */
+  nows: [] as number[],
 }));
 vi.mock("./client/render", async (importOriginal) => {
   const real = await importOriginal<typeof import("./client/render")>();
@@ -119,6 +121,7 @@ vi.mock("./client/render", async (importOriginal) => {
         draw: (...a: Parameters<typeof renderer.draw>) => {
           drawn.clocks.push(a[4]?.clock && { tick: a[4].clock.tick, rate: a[4].clock.rate });
           drawn.standing.push(a[4]?.standing);
+          drawn.nows.push(a[3] as number);
           return renderer.draw(...a);
         },
       };
@@ -214,6 +217,7 @@ beforeEach(() => {
   hostTick = 1;
   drawn.clocks = [];
   drawn.standing = [];
+  drawn.nows = [];
   sound.args.length = 0;
   for (const fn of Object.values(sound.api)) fn.mockClear();
   vi.stubGlobal("requestAnimationFrame", (cb: FrameRequestCallback) => queue.push(cb));
@@ -4357,6 +4361,57 @@ describe("Board: sound (step 4)", () => {
     m.refresh();
     m.pump();
     expect(facts().open).toBe(0);
+  });
+
+  it("the swing is read on the time the renderer draws with (`drawAt`), each frame", () => {
+    const m = mount(1);
+    m.pump(3);
+    const f = facts() as { drawAt: number };
+    expect(Number.isFinite(f.drawAt)).toBe(true);
+    expect(f.drawAt).toBe(drawn.nows.at(-1));
+    // Every frame: what was drawn and what sounds share the clock.
+    frame.mockClear();
+    drawn.nows = [];
+    m.pump(4);
+    expect(frame.mock.calls.map((c) => (c[0] as { drawAt: number }).drawAt)).toEqual(drawn.nows);
+  });
+
+  it("the sound gets the rate the factory runs at: 0 for a wait, an owner who is away, an overlay, a day's end", () => {
+    const advance = vi.spyOn(BeltRuns.prototype, "advance");
+    const beltRate = (): unknown => advance.mock.calls.at(-1)?.[3];
+    const input = { on: true };
+    const overlay: { at: "reconnecting" | "waiting" | "switching-host" | null } = { at: null };
+    const m = mount(2, { isOwner: false, input, overlay });
+    const same = (rate: number): void => {
+      expect(beltRate()).toBe(rate);
+      expect(facts().rate).toBe(rate);
+      expect(drawn.standing.at(-1)).toBe(rate === 0);
+    };
+    same(1);
+    // The owner is away: the guest's input is off, no overlay.
+    input.on = false;
+    m.refresh();
+    m.pump(2);
+    same(0);
+    input.on = true;
+    m.refresh();
+    m.pump();
+    same(1);
+    for (const kind of ["reconnecting", "waiting", "switching-host"] as const) {
+      overlay.at = kind;
+      m.refresh();
+      m.pump(2);
+      same(0);
+      overlay.at = null;
+      m.refresh();
+      m.pump();
+      same(1);
+    }
+    // The day ends.
+    m.rig.state.phase = "shift";
+    m.refresh();
+    m.pump();
+    same(0);
   });
 
   it("the price slip is up at a day's start and gone when it is closed", () => {

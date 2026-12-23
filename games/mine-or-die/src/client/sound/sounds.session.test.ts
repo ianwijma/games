@@ -11,6 +11,7 @@ import type { ActionAnswer } from "@games/realtime";
 import { describe, expect, it as vitestIt } from "vitest";
 import { type AreaCache, cacheView } from "../../area/guest";
 import { openTable, type TableRig } from "../../area/harness";
+import { jamLine } from "../../area/jamline";
 import { GROUND } from "../../gen";
 import { rigFrom } from "../../testing";
 import type { Action, Rot } from "../../types";
@@ -87,6 +88,8 @@ function makePage(r: Table, seat: number) {
       page.belts.advance(fr.now, cache, world, rate);
       const out = page.director.frame({
         now: fr.now,
+        // The board's animation time is another scale than the session's.
+        drawAt: fr.now - 1_000_000 + 13,
         restored: fr.restored,
         head,
         latest: fr.latest,
@@ -433,8 +436,131 @@ describe("work, near the owner", () => {
   }, 120_000);
 });
 
+/** The average ms between the hits of a log, from the first to the last. */
+function beat(log: readonly Heard[], label_: string): number {
+  const hits = log.filter((h) => label(h) === label_);
+  expect(hits.length).toBeGreaterThanOrEqual(4);
+  return ((hits.at(-1) as Heard).at - (hits[0] as Heard).at) / (hits.length - 1);
+}
+
+describe("trees, machines and tools, near the owner", () => {
+  it("a plant: the planter hears it once, a guest near once, a guest far none; the tree growing up is heard near, not far", async () => {
+    const w = await boot();
+    w.rig.give(0, "sapling", 2);
+    await w.teleport(2, FAR.x, FAR.y);
+    await w.settle();
+    const [owner, near, far] = w.pages as [Page, Page, Page];
+    const me = w.pos(0);
+    // Within the hand's reach: it is chopped down at the end.
+    const spot = freeFrom(w.world(), Math.floor(me.x) - 2, Math.floor(me.y));
+    const slot = invOf(w.r.world(), w.r.idOf(0)).findIndex((s) => s?.item === "sapling");
+    const names = ["plant", "treeGrown", "treeFall"];
+
+    expect((await w.act(0, { type: "plant", slot, x: spot.x, y: spot.y })).outcome).toBe(
+      "accepted",
+    );
+    await w.run(1500);
+    expect(tileAt(w.world(), spot.x, spot.y).young).toBeGreaterThan(0);
+    expect(only(owner.raw, ...names)).toEqual(["plant!"]);
+    expect(only(owner.mixed, ...names)).toEqual(["plant!"]);
+    expect(only(near.raw, ...names)).toEqual(["plant"]);
+    expect(only(near.mixed, ...names)).toEqual(["plant"]);
+    expect(only(far.raw, ...names)).toEqual([]);
+    w.clear();
+
+    // Three minutes of play at ten times the speed: stage two is silent, the full tree is heard once.
+    await w.tool(0, "rate", { rate: 10 });
+    await w.run(20000);
+    expect(tileAt(w.world(), spot.x, spot.y)).toMatchObject({ tree: true, young: 0 });
+    expect(only(owner.raw, ...names)).toEqual(["treeGrown"]);
+    expect(only(near.raw, ...names)).toEqual(["treeGrown"]);
+    expect(only(near.mixed, ...names)).toEqual(["treeGrown"]);
+    expect(only(far.raw, ...names)).toEqual([]);
+    w.clear();
+
+    // Felled, it is a full tree that goes.
+    await w.tool(0, "rate", { rate: 1 });
+    expect((await w.act(0, { type: "work", x: spot.x, y: spot.y })).outcome).toBe("accepted");
+    await w.run(3000);
+    expect(only(owner.raw, ...names)).toEqual(["treeFall"]);
+    expect(only(near.raw, ...names)).toEqual(["treeFall"]);
+  }, 180_000);
+
+  it("a jammed smelter: Too much coal is heard once near, not far", async () => {
+    const w = await boot();
+    await w.teleport(2, FAR.x, FAR.y);
+    await w.settle();
+    const [owner, near, far] = w.pages as [Page, Page, Page];
+    const me = w.pos(0);
+    // A smelter with its row of belts and arm, on free land a few tiles from the owner.
+    let spot: { x: number; y: number } | null = null;
+    for (let dy = -9; dy <= 9 && !spot; dy++) {
+      for (let dx = 4; dx <= 10 && !spot; dx++) {
+        const x = Math.floor(me.x) + dx;
+        const y = Math.floor(me.y) + dy;
+        // The belts, the arm and the smelter's top row; then its bottom row.
+        let ok = true;
+        for (let tx = x - 3; tx <= x + 1; tx++) ok = ok && isFree(w.world(), tx, y);
+        for (let tx = x; tx <= x + 1; tx++) ok = ok && isFree(w.world(), tx, y + 1);
+        if (ok) spot = { x, y };
+      }
+    }
+    if (!spot) throw new Error("no room for a smelter");
+    const COAL = ["coal", "iron-ore", "iron-ore", "iron-ore"] as const;
+    jamLine(w.rig, spot.x, spot.y, { r: "iron-plate", in: [0], f: 20 }, [...COAL], "iron-ore");
+    await w.run(10000);
+    expect(only(owner.raw, "jam")).toEqual(["jam"]);
+    expect(only(near.raw, "jam")).toEqual(["jam"]);
+    expect(only(near.mixed, "jam")).toEqual(["jam"]);
+    expect(only(far.raw, "jam")).toEqual([]);
+    // It stays jammed: nothing more is heard.
+    w.clear();
+    await w.run(5000);
+    expect(only(owner.raw, "jam")).toEqual([]);
+    expect(only(near.raw, "jam")).toEqual([]);
+  }, 120_000);
+
+  it("a tool makes the strikes twice as fast, for the one who holds it and for who watches", async () => {
+    const w = await boot();
+    const ore = w.rig.find((t) => t.ore !== null && t.left >= 8) as { x: number; y: number };
+    const stand = freeFrom(w.world(), ore.x + 1, ore.y);
+    await w.teleport(0, stand.x, stand.y);
+    // The guest stands on another side of the ore, in reach too.
+    const side = [
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+      [1, 1],
+      [1, -1],
+      [-1, 1],
+      [-1, -1],
+    ].find(([dx, dy]) => isFree(w.world(), ore.x + (dx as number), ore.y + (dy as number))) as [
+      number,
+      number,
+    ];
+    await w.teleport(1, ore.x + side[0], ore.y + side[1]);
+    await w.teleport(2, FAR.x, FAR.y);
+    w.rig.give(0, "pickaxe", 1);
+    await w.settle();
+    const [owner, guest] = w.pages as [Page, Page];
+
+    expect((await w.act(0, { type: "work", x: ore.x, y: ore.y })).outcome).toBe("accepted");
+    expect((await w.act(1, { type: "work", x: ore.x, y: ore.y })).outcome).toBe("accepted");
+    await w.run(5000);
+    // On the owner's page: his own tooled strikes against the guest's plain ones; the guest's page
+    // has the same two the other way round, and hears the owner's at the same beat.
+    const tooled = beat(owner.raw, "mineHit!");
+    const plain = beat(owner.raw, "mineHit");
+    expect(plain / tooled).toBeGreaterThan(1.6);
+    expect(plain / tooled).toBeLessThan(2.4);
+    const watched = beat(guest.raw, "mineHit"); // the owner's, tooled
+    expect(beat(guest.raw, "mineHit!") / watched).toBeGreaterThan(1.6);
+    expect(Math.abs(watched - tooled)).toBeLessThan(60);
+  }, 120_000);
+});
+
 /** What changes in a world: the sounds a catch-up must never make. */
-const WORLD_NEWS = ["place", "remove", "turn", "treeFall", "oreOut"];
+const WORLD_NEWS = ["place", "remove", "turn", "treeFall", "oreOut", "plant", "treeGrown", "jam"];
 
 /** The page's own copy of the world has a building at (x, y). */
 function pageHas(p: Page, w: World, x: number, y: number): boolean {
