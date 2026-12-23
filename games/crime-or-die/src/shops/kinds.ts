@@ -10,6 +10,7 @@ import { FAMILY } from "./family";
 import { GADGETS } from "./gadgets";
 import type { Family } from "./names";
 import { BOTTLES, GREEN, HIGH_END, TRAINS } from "./special";
+import { STREETS } from "./streets";
 import { made } from "./variant";
 
 export type Rgb = readonly [number, number, number];
@@ -108,6 +109,22 @@ export const THING_SIZE = {
   barbecue: [1.5, 1, 1.2],
   stall: [1.5, 1.5, 1.9],
   basins: [2, 0.5, 1.7],
+  // Post, butchers, florists and restaurants.
+  parcels: [2, 1, 1.7],
+  lockers: [2, 0.5, 1.9],
+  rope: [3, 0.5, 1],
+  icecase: [2, 1, 1],
+  hams: [2, 0.5, 2],
+  flowers: [1, 1, 1.1],
+  wheels: [1.5, 1, 1.3],
+  coffin: [2.5, 1, 0.9],
+  cloth: [2, 0.5, 1.9],
+  boards: [2, 0.5, 2.2],
+  guitars: [2, 0.5, 1.9],
+  copier: [1.5, 1, 1.2],
+  traybar: [3, 1, 1.2],
+  grilltable: [2, 2, 0.8],
+  linen: [2, 2, 0.8],
 } as const satisfies Record<string, readonly [number, number, number]>;
 export type ThingName = keyof typeof THING_SIZE;
 
@@ -1752,6 +1769,7 @@ export const SHOP_KINDS: ShopKind[] = [
   ...made(GREEN, OWN, 0.35),
   ...made(GADGETS, OWN, 1.4),
   ...made(BACK, OWN, 1),
+  ...made(STREETS, OWN, 1.3),
 ];
 
 export const shopKind = (id: string): ShopKind =>
