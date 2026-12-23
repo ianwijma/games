@@ -107,7 +107,7 @@ export function startDrive(
     cheer -= seconds;
     const speed = speedOf(car);
     // Further away with speed and in the air, and looking ahead.
-    const wanted = 64 + speed * 1.7 + Math.min(80, car.air * 30);
+    const wanted = 54 + speed * 1.7 + Math.min(80, car.air * 30);
     const soon = (rate: number) => 1 - Math.exp(-rate * seconds);
     height += (wanted - height) * soon(1.8);
     const { camera } = view;
@@ -117,6 +117,7 @@ export function startDrive(
       height,
     };
     view.moving = showCar(car, world, steer.gas < 0);
+    view.through = car.tunnel !== null;
     const slope = Math.round(car.pitch * 100);
     const arrow = Math.abs(slope) < 3 ? "→ level" : `${slope > 0 ? "↗" : "↘"} ${Math.abs(slope)}%`;
     const parts = [`${Math.round(speed * 3.6)} km/h`, arrow, `${Math.round(car.z)} m high`];
@@ -146,6 +147,7 @@ export function startDrive(
       pad.removeEventListener("pointercancel", up);
       delete pad.dataset.held;
       view.moving = null;
+      view.through = false;
     },
   };
 }

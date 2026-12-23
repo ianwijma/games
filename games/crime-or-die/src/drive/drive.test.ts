@@ -1,6 +1,11 @@
 import { expect, test, vi } from "vitest";
-import { ROAD, type Sky, ZONES } from "../map/index";
-import { emptySketch, makeSketchCity, type Sketch } from "../sketch/index";
+import { seedOf } from "../map/generate";
+import { defaults, ROAD, type Sky, ZONES } from "../map/index";
+import { emptySketch, makeSketchCity, SKETCH_DEFAULTS, type Sketch } from "../sketch/index";
+import { terrainOf } from "../sketch/land";
+import { walk } from "../sketch/lines";
+import { winding } from "../sketch/shape-land";
+import { MOUNTAIN } from "../sketcher/example";
 import { type Car, drive, park, STEP, type Steering, speedOf } from "./car";
 import { World } from "./world";
 
@@ -96,6 +101,33 @@ test("a bridge carries the car over a river, and next to it the car sinks and co
   expect(sank).toBe(true);
   run(world, wet, 1.6, { gas: 0 });
   expect(world.under(wet.x, wet.y, wet.z).what).not.toBe("water");
+});
+
+test("the hairpins of the mountain island can be driven, all the way to the top", () => {
+  const { city } = makeSketchCity(MOUNTAIN);
+  const world = new World(city);
+  const seed = seedOf({ ...defaults(), ...SKETCH_DEFAULTS }, "islands");
+  const wound = winding(MOUNTAIN.roads, terrainOf(MOUNTAIN, 1, seed), () => false);
+  const up = wound.find((r) => r.line[0] === -900 && r.line[1] === 640);
+  const stops = walk(up?.line ?? [], 12);
+  expect(stops.length).toBeGreaterThan(120);
+  const car = park(world, -900, 640) as Car;
+  let next = 1;
+  let off = 0;
+  let seconds = 0;
+  for (; seconds < 240 && next < stops.length; seconds += STEP) {
+    const goal = stops[next] as (typeof stops)[number];
+    const [dx, dy] = [goal.x - car.x, goal.y - car.y];
+    const far = Math.hypot(dx, dy);
+    if (far < 11) next++;
+    // A careful driver: slow before a bend.
+    const gas = speedOf(car) > 13 ? 0.2 : 1;
+    drive(car, { gas: 0, turn: 0, toward: [(dx / far) * gas, (dy / far) * gas] }, world, "clear");
+    if (world.under(car.x, car.y, car.z).what === "land") off += STEP;
+  }
+  expect(next).toBe(stops.length);
+  expect(off / seconds).toBeLessThan(0.12);
+  expect(car.z).toBeGreaterThan(200);
 });
 
 test("a tunnel goes through the mountain instead of over it", () => {

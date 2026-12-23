@@ -31,13 +31,16 @@ block is road. So a sketch only has to deliver blocks.
 | Nature        | `src/sketch/world.ts`          | What grows where, from the weather of a whole year         |
 | Land          | `src/sketch/land.ts`           | Heights, drawn hills and nature as one grid                |
 | Heights       | `src/sketcher/earth.ts`        | Fetches real heights and weather                           |
+| Roads, rivers | `src/sketch/shape-land.ts`     | Hairpins, level roads, river beds, falls and bridges       |
 | City          | `src/sketch/city.ts`           | Roads get their width, the rest becomes blocks             |
+| Test car      | `src/drive`                    | Drives over a finished city                                |
 | Shapes        | `src/sketch/clip.ts`           | Adding and subtracting shapes in whole centimetres         |
 | Page          | `src/sketcher`                 | Pick a place, draw, look                                   |
 | Command line  | `npm run map … real`, `sketch` | Pictures and checks without the page                       |
 
 `src/map` and `src/draw` know nothing about sketches, apart from: `Coast.edge`
-(a map with a hard edge), the roadblock, the extra zones, and `City.terrain`.
+(a map with a hard edge), the roadblock, the extra zones, the landmarks,
+`City.terrain`, and the bridges and tunnels in `Built`.
 
 ## The edge of the map
 
@@ -77,7 +80,70 @@ come after the old ones in the list, so every existing map stays exactly the sam
 - The camera hangs above the land under it, so a mountain rises towards you when
   you come close. Every shader reads the same grid.
 - "Mountains" makes them flat, or up to 4 times as high. A whole island gets 2×.
-- Draw your own with **Hill**: a hill, a mountain, or a volcano with a crater.
+- Draw your own with **Hill**: a hill, a mountain, or a volcano with a crater. A
+  high mountain gets bare rock and, outside hot countries, a white top.
+
+## Roads and water in the hills
+
+All of it in `src/sketch/shape-land.ts`, in this order:
+
+| Step          | What it does                                                                                     |
+| ------------- | ------------------------------------------------------------------------------------------------ |
+| Hairpins      | A road steeper than 17% winds up instead. Not a highway, and not a real street: that has its own |
+| Level roads   | The land lies flat across every road and smooth along it. Also under every landmark              |
+| Rivers        | Cut a bed. On a slope they run nearly level and then fall, again and again: waterfalls           |
+| Wide rivers   | The edge of falls such as Niagara is too soft in the height data, so it is sharpened             |
+| Bridges       | Every road over water, from solid ground to solid ground, also over a gorge                      |
+| Tunnels       | A road drawn as a tunnel, or one from the map data, goes under everything                        |
+
+A river always runs down, whichever way you draw it. Rivers, streams and canals of
+real places come along, and so do waterfalls with a name.
+
+## Landmarks
+
+21 of them, about as big as the real ones, on flat ground of their own. A real
+place gets them by itself, by latitude and longitude. **Landmark** in Draw puts one
+anywhere. "Map… → All landmarks" shows them side by side.
+
+| Where         | Which                                                                                              |
+| ------------- | -------------------------------------------------------------------------------------------------- |
+| Europe        | Eiffel Tower, Arc de Triomphe, Big Ben, Colosseum, Leaning Tower, Stonehenge                       |
+| Americas      | Statue of Liberty, Christ the Redeemer, the statues of Easter Island                               |
+| Africa, India | Two sizes of pyramid, the Sphinx, the Taj Mahal                                                    |
+| Australia     | Sydney Opera House                                                                                 |
+| Japan         | Tokyo Tower, Skytree, the torii in the sea, a row of torii to drive through, castle, pagoda, Buddha |
+
+What a car bumps into is in `src/map/landmarks.ts`, so you can drive under the
+Eiffel Tower. The looks are in `src/draw/props-landmarks.ts`. Before a release:
+check whether the name and shape of the modern ones (Opera House, Skytree, Tokyo
+Tower) may be used in a game that is sold.
+
+## Weather
+
+Rain, tropical storm, snow, sandstorm, fog and volcanic ash. Choose one on the City
+tab, or **Belongs here**: then every place has the weather of its own nature, all at
+the same time. Jungle storms, deserts have sandstorms, peaks have snow.
+
+- It changes the ground as well: puddles, white roofs, dust.
+- From high up you see clouds, up close what falls out of them.
+- Only a picture and grip for now: no wind that pushes, no wet clothes, no sound.
+
+## The test car
+
+**Drive** on the City tab. Arrow keys or WASD, or drag anywhere on the screen the way
+the car should go. It is there to feel the map, not the car of the game.
+
+| What        | How it feels                                                                       |
+| ----------- | ---------------------------------------------------------------------------------- |
+| Uphill      | Slower, and too steep is a wall. Slopes pull twice as hard as real ones            |
+| Downhill    | Faster                                                                             |
+| Edge, crest | You fly. The screen shows how long and how far, and a hard landing costs speed     |
+| Weather     | Grip on asphalt: rain 72%, storm 58%, snow 38%. Grass has less again               |
+| Water       | You sink, and come back on the last road                                           |
+| Tunnel      | The road leads you. You see the car through the ground                             |
+
+The rules are in `src/drive/car.ts`: fixed steps, no screen, tested. An autopilot
+drives the hairpins of the example island in the tests.
 
 ## Whole islands
 
@@ -170,10 +236,14 @@ ship an exact copy of another game's map.
 
 ## Known gaps
 
-- Everything is on one level: highways cross streets, bridges have no towers.
-- Roads go straight up a slope, however steep. The game does nothing with height yet.
-- Rivers without banks on the map are left out, so jungles miss their small rivers.
-- Tunnels are left out. Railway yards are there, the lines between them are not.
+- Roads that cross are on one level: a highway crosses a street. Bridges have no
+  towers, and you can't drive under one.
+- The height grid has a point every 12 to 30 m. Smaller cliffs and walls are gone.
+- Hairpins zigzag evenly; they do not look for the easiest way round a mountain.
+- In a tunnel you can't turn round or crash, and there is no other traffic.
+- The test car goes through trees and street things. It hits buildings and landmarks.
+- Not measured on a phone: how smooth hills, weather and driving are.
+- Railway yards are there, the lines between them are not.
 - Buildings follow the kind of neighbourhood, not the real outline or height.
 - A drawn point cannot be moved afterwards; erase the line and draw it again.
 - A part of the map that no road reaches stays on it. The page only warns.

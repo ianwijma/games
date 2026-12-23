@@ -13,8 +13,10 @@ export function showCar(car: Car, world: World, braking: boolean): Solids {
   s.level = true;
   const tube = car.tunnel && world.tubes[car.tunnel.id];
   if (tube) {
-    // The road down there, with a row of lamps, so you see where it goes.
-    for (let at = 0; at < tube.long; at += 12) {
+    // The road close by down there, with a row of lamps, so you see where it goes.
+    const { at: here } = car.tunnel as NonNullable<Car["tunnel"]>;
+    const first = Math.max(0, Math.floor((here - 70) / 12) * 12);
+    for (let at = first; at < Math.min(tube.long, here + 70); at += 12) {
       const [a, b] = [inTube(tube, at), inTube(tube, Math.min(tube.long, at + 12.4))];
       const long = Math.hypot(b.x - a.x, b.y - a.y);
       if (long < 0.1) continue;

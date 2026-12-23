@@ -174,6 +174,8 @@ export class CityView {
   weather: { sky: Sky | "local"; much: number } = { sky: "clear", much: 0 };
   /** What moves, such as a car. Filled in again for every frame. */
   moving: Solids | null = null;
+  /** Show what moves through trees, hills and houses: it is in a tunnel. */
+  through = false;
 
   private readonly gl: WebGL2RenderingContext;
   private readonly programs: Record<
@@ -603,7 +605,7 @@ export class CityView {
       gl.bindBuffer(gl.ARRAY_BUFFER, this.actors.buffer);
       gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW);
       this.actors.count = data.length / SOLID_BYTES;
-      solids.push(this.actors);
+      if (!this.through) solids.push(this.actors);
     }
     if (on("show-shadows")) {
       // All shadows lie at one height, so where two overlap it does not get darker.
@@ -663,6 +665,12 @@ export class CityView {
       gl.uniform1f(p.at("uGlow"), glow);
       for (const t of things) copies(t.glows, this.square.count);
       gl.depthMask(true);
+    }
+    if (this.moving && this.through && this.actors) {
+      gl.disable(gl.BLEND);
+      gl.clear(gl.DEPTH_BUFFER_BIT);
+      begin(this.programs.solid);
+      copies(this.actors, this.box.count);
     }
     if (sky !== 0 && weather.much > 0.01) {
       gl.enable(gl.BLEND);
