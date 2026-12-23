@@ -1,7 +1,7 @@
 # Crime or Die: research
 
 Raw research notes behind the map study (01 to 17), the phone controls (20) and
-the map generator (18, 19, 21 to 24). Files are verbatim researcher reports, except 18,
+the map generator (18, 19, 21 to 25). Files are verbatim researcher reports, except 18,
 19 and 21: those are shortened.
 
 Tags mark confidence: V/M = verified or measured, I/G/E = inferred, guessed or estimated. File 20 also uses S = search summary only.
@@ -34,3 +34,4 @@ Tags mark confidence: V/M = verified or measured, I/G/E = inferred, guessed or e
 | `22-metro-and-elevated.md`             | Metro and elevated rail in real cities: lines, stations, viaducts, entrances, with sizes                   |
 | `23-trams-and-buses.md`                | Trams and buses in real cities: lines, stops, streets, stations, with sizes                                |
 | `24-transit-in-games.md`               | Trains, trams and buses you can get into in GTA and other games, and ways to go under the map              |
+| `25-airports.md`                       | Airports: runways, taxiways, terminals, size against city, and five plans with coordinates                 |
