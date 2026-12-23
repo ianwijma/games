@@ -15,7 +15,7 @@ export interface Pose {
   /** Metres walked, for the legs, and metres per second. */
   steps: number;
   pace: number;
-  state: "stand" | "walk" | "run" | "fly" | "lie" | "hands" | "sit" | "phone";
+  state: "stand" | "walk" | "run" | "fly" | "flail" | "lie" | "hands" | "sit" | "phone";
   /** Seconds on the clock. */
   clock: number;
   /** Only the main boxes. */
@@ -50,7 +50,8 @@ function dog(s: Solids, a: number, b: number, k: number, steps: number) {
 
 /** Draws one person. The spot and the direction come from the pose. */
 export function drawPerson(s: Solids, l: Look, p: Pose) {
-  if (p.state === "lie" || p.state === "fly") tumble(s, l, p);
+  if (p.state === "flail") flail(s.at(p.x, p.y, p.dx, p.dy, p.z), l, p.clock);
+  else if (p.state === "lie" || p.state === "fly") tumble(s, l, p);
   else figure(s.at(p.x, p.y, p.dx, p.dy, p.z), l, p);
 }
 
@@ -321,6 +322,30 @@ function item(o: Solids, l: Look, p: Pick<Pose, "steps" | "clock">, swing: numbe
       break;
     default:
       break;
+  }
+}
+
+/** Head first through the air: the arms go round like windmills, and the legs kick. */
+function flail(o: Solids, l: Look, clock: number) {
+  const [top, legs, skin] = [l.top as Colour, l.legs as Colour, l.skin as Colour];
+  o.box([-0.35, 0.35], [-0.27, 0.27], [0.1, 0.38], top);
+  o.box([0.35, 0.74], [-0.19, 0.19], [0.12, 0.48], skin);
+  o.box([0.44, 0.78], [-0.21, 0.21], [0.2, 0.5], l.head === "bald" ? skin : (l.hair as Colour));
+  for (const side of [1, -1]) {
+    // Not the same at both sides, or it looks like swimming.
+    const turn = clock * 15 + (side > 0 ? 0 : 2.2);
+    const [on, out, up] = [Math.cos(turn), 0.62 + 0.16 * Math.sin(turn), Math.sin(turn)];
+    const hand: [number, number, number] = [0.2 + on * 0.55, side * out, 0.3 + up * 0.28];
+    o.beam([0.2, side * 0.24, 0.24], hand, 0.15, top);
+    const [a, b, z] = hand;
+    o.box([a - 0.09, a + 0.09], [b - 0.09, b + 0.09], [z, z + 0.14], skin);
+    const kick = Math.sin(clock * 13 + (side > 0 ? 0 : Math.PI));
+    o.beam(
+      [-0.3, side * 0.13, 0.24],
+      [-0.98 + Math.abs(kick) * 0.14, side * (0.26 + kick * 0.16), 0.22 + kick * 0.2],
+      0.19,
+      legs,
+    );
   }
 }
 

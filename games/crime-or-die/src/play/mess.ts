@@ -18,7 +18,7 @@ export interface Stain {
 }
 /** Something small that flies, and then lies there. */
 export interface Bit {
-  kind: "blood" | "wreck" | "spark" | "plank" | "mesh" | "leaf";
+  kind: "blood" | "wreck" | "spark" | "plank" | "mesh" | "leaf" | "paper";
   x: number;
   y: number;
   z: number;
@@ -165,21 +165,22 @@ export class Mess {
     }
   }
 
-  /** A panel of a fence flies apart, on with the car that hit it. */
+  /** Something a car drives through flies apart, on with that car. `what` is what it was made of. */
   shatter(x: number, y: number, vx: number, vy: number, what: string) {
-    const leaves = what === "hedge" || what === "thick";
-    const count = leaves ? 10 : 6;
+    const leaves = what === "hedge" || what === "thick" || what === "plants";
+    const wood = what === "picket" || what === "boards" || what === "wood";
+    const count = leaves ? 10 : what === "bags" ? 9 : 7;
     for (let k = 0; k < count; k++) {
       const [on, aside] = [0.5 + this.roll() * 0.6, (this.roll() - 0.5) * 6];
       this.bit({
-        kind: leaves ? "leaf" : what === "picket" || what === "boards" ? "plank" : "mesh",
+        kind: leaves ? "leaf" : wood ? "plank" : what === "bags" ? "paper" : "mesh",
         x: x + (this.roll() - 0.5) * 2,
         y: y + (this.roll() - 0.5) * 2,
         z: 0.4 + this.roll(),
         vx: vx * on + aside,
         vy: vy * on - aside,
         vz: 2 + this.roll() * 4,
-        size: leaves ? 0.14 + this.roll() * 0.12 : 0.35 + this.roll() * 0.4,
+        size: leaves || what === "bags" ? 0.14 + this.roll() * 0.12 : 0.3 + this.roll() * 0.35,
       });
     }
   }

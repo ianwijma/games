@@ -108,6 +108,8 @@ export interface Hero {
   vz: number;
   vx: number;
   vy: number;
+  /** Thrown out of a car or off a bike: head first with waving arms, instead of over and over. */
+  flails: boolean;
 }
 
 export interface Wish extends Steering {
@@ -145,7 +147,29 @@ interface Kerb {
   size?: readonly [number, number] | undefined;
   /** How high it stands: below zero on the floor of a storm drain. */
   h: number;
+  /** What it is made of, for the pieces that fly when a car drives through it. */
+  made?: string | undefined;
 }
+/** By the setting that counts them on the street, and by their name on a place of their own. */
+const MADE: Record<string, string> = {
+  benches: "wood",
+  planters: "plants",
+  "trash-bags": "bags",
+};
+const MADE_SPOT: Partial<Record<number, string>> = {
+  [SPOT.terrace]: "wood",
+  [SPOT.table]: "wood",
+  [SPOT.bench]: "wood",
+  [SPOT.pallet]: "wood",
+  [SPOT.crate]: "wood",
+  [SPOT.spool]: "wood",
+  [SPOT.stall]: "wood",
+  [SPOT.fruit]: "plants",
+  [SPOT.planter]: "plants",
+  [SPOT.rack]: "bags",
+  [SPOT.wheelie]: "bags",
+  [SPOT.trash]: "bags",
+};
 /** One panel of a fence. */
 interface Panel extends Box {
   key: string;
@@ -351,6 +375,7 @@ export class World {
       vz: 0,
       vx: 0,
       vy: 0,
+      flails: false,
     };
   }
 
@@ -429,6 +454,7 @@ export class World {
           name: name?.(dice),
           size: block,
           h: Math.min(0, at(4)),
+          made: MADE_SPOT[kind],
         };
         const list = this.spots.get(key);
         if (list) list.push(own);
@@ -474,7 +500,8 @@ export class World {
           if (what === "loose" && !BREAKS.has(setting)) return;
           const pole = setting === "street-lamps";
           const at = { key: keyOf(kind, px, py), x: px, y: py, dx, dy };
-          own.push({ ...at, dice, zone: b.zone, what, pole, round: ROUND[setting], h: 0 });
+          const more = { round: ROUND[setting], h: 0, made: MADE[setting] };
+          own.push({ ...at, dice, zone: b.zone, what, pole, ...more });
         });
         this.kerbs.set(key, list);
       }
@@ -1169,6 +1196,7 @@ export class World {
         const keep = Math.min(0.85, 15 / v);
         const [vx, vy] = [car.vx * keep - s * side * 3, car.vy * keep + c * side * 3];
         Object.assign(hero, { vx, vy, vz: 1.6, z: 0.05, down: 0.5 + Math.min(0.9, v * 0.05) });
+        hero.flails = false;
         if (v > 7) this.mess.splash(x, y, vx, vy);
         this.shake = Math.max(this.shake, Math.min(0.6, v / 30));
         car.wild = true;
@@ -1497,6 +1525,7 @@ export class World {
       vz: Math.min(6, v * 0.3),
       z: 0.05,
       down: 1.4,
+      flails: false,
     });
   }
 
@@ -1677,7 +1706,9 @@ export class World {
     if (hero.car !== car) return;
     const bike = car.vehicle.family === "bike";
     const slip = Math.abs(vy * Math.cos(car.dir) - vx * Math.sin(car.dir));
-    const chance = bike ? (hardest - 3) / 3 : (hardest - 12) / 16;
+    // On a bike every real blow does it, also one that comes a bit from the side.
+    const lost = Math.hypot(vx - car.vx, vy - car.vy);
+    const chance = bike ? (Math.max(hardest, lost) > 2.2 ? 1 : 0) : (hardest - 12) / 16;
     const dice = Math.abs(Math.sin(this.now * 77.7 + car.dice * 40));
     if (chance <= dice * 0.9 && !(bike && slip > SLIP)) return;
     const v = Math.hypot(vx, vy);
@@ -1685,11 +1716,12 @@ export class World {
     const keep = Math.min(0.75, 15 / v);
     Object.assign(hero, { car: null, v: 0, x: car.x, y: car.y, dx: vx / v, dy: vy / v });
     Object.assign(hero, { vx: vx * keep, vy: vy * keep });
-    const high = hardest > 3 ? 1.6 : 0.4;
+    const blow = Math.max(hardest, lost) > 2.2;
     Object.assign(hero, {
-      z: high,
-      vz: hardest > 3 ? Math.min(5, 1.5 + v * 0.14) : 0.5,
+      z: blow ? 1.6 : 0.4,
+      vz: blow ? Math.min(5, 1.5 + v * 0.14) : 0.5,
       down: 1.4,
+      flails: true,
     });
     car.wild = speedOf(car) > 3;
     this.mess.splash(car.x, car.y, vx * 0.5, vy * 0.5);
@@ -1717,6 +1749,9 @@ export class World {
       // Lunch is over.
       this.flow.carts.smashed.add(c.key);
       this.near.carts = this.near.carts.filter((o) => o !== c);
+      for (const what of ["wood", "metal", "bags"]) {
+        this.mess.shatter(c.x, c.y, car.vx, car.vy, what);
+      }
       this.effects.push({ kind: "shout", x: c.x, y: c.y, since: this.now, size: 1 });
       this.shake = Math.min(0.35, this.shake + 0.12);
       const keep = car.mass > 5000 ? 0.97 : 0.85;
@@ -1754,6 +1789,7 @@ export class World {
         // It breaks, and costs a bit of speed. A lamp falls over.
         this.take(k);
         if (k.pole) this.mess.topple(k.x, k.y, car.vx, car.vy);
+        else this.mess.shatter(k.x, k.y, car.vx, car.vy, k.made ?? "metal");
         const keep = car.mass > 5000 ? 0.985 : 0.93;
         [car.vx, car.vy] = [car.vx * keep, car.vy * keep];
       }

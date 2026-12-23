@@ -22,6 +22,7 @@ import { doorOf } from "../shops/layout";
 import { exitsOf, floorsOf, type Mall, mallOf } from "../shops/mall";
 import { onMapOf, type Unit, unitsOf } from "../shops/units";
 import { type Fence, fencesOf } from "../traffic/fences";
+import { type Bed, bedsOf, drawBed } from "./beds";
 import { drawFence } from "./fences";
 import { Packer, type Tile, tilesOf } from "./gl";
 import type { Prop, SpriteLook } from "./palette";
@@ -187,6 +188,7 @@ export interface PatchEntry {
   y1: number;
   parts: { island: number; blocks: number[]; lots: number[]; shops: number[]; spots: number[] }[];
   fences?: Fence[];
+  beds?: Bed[];
 }
 export type PatchIndex = Map<string, PatchEntry>;
 
@@ -243,22 +245,28 @@ export function indexPatches(city: City): PatchIndex {
       reach(patch, x, y);
     }
   });
-  for (const f of fencesOf(city).all) {
-    const key = `${Math.floor(f.x / THING_PATCH)},${Math.floor(f.y / THING_PATCH)}`;
+  /** The patch where something with these points begins, made big enough for all of them. */
+  const patchOf = (xs: readonly number[], ys: readonly number[]): PatchEntry => {
+    const [x, y] = [xs[0] as number, ys[0] as number];
+    const key = `${Math.floor(x / THING_PATCH)},${Math.floor(y / THING_PATCH)}`;
     let patch = index.get(key);
     if (!patch) {
-      patch = { x0: f.x, y0: f.y, x1: f.x, y1: f.y, parts: [] };
+      patch = { x0: x, y0: y, x1: x, y1: y, parts: [] };
       index.set(key, patch);
     }
+    [patch.x0, patch.y0] = [Math.min(patch.x0, ...xs), Math.min(patch.y0, ...ys)];
+    [patch.x1, patch.y1] = [Math.max(patch.x1, ...xs), Math.max(patch.y1, ...ys)];
+    return patch;
+  };
+  for (const f of fencesOf(city).all) {
+    const patch = patchOf([f.x, f.x + f.dx * f.long], [f.y, f.y + f.dy * f.long]);
     patch.fences ??= [];
     patch.fences.push(f);
-    for (const [x, y] of [
-      [f.x, f.y],
-      [f.x + f.dx * f.long, f.y + f.dy * f.long],
-    ] as const) {
-      [patch.x0, patch.y0] = [Math.min(patch.x0, x), Math.min(patch.y0, y)];
-      [patch.x1, patch.y1] = [Math.max(patch.x1, x), Math.max(patch.y1, y)];
-    }
+  }
+  for (const b of bedsOf(city)) {
+    const patch = patchOf(b.shape.x, b.shape.y);
+    patch.beds ??= [];
+    patch.beds.push(b);
   }
   return index;
 }
@@ -368,6 +376,7 @@ export function thingPatch(
     put(thingProp(kind, zone, dice), kind, x, y, dx, dy, dice);
   };
   for (const f of index.get(key)?.fences ?? []) drawFence(solids, f, taken);
+  for (const b of index.get(key)?.beds ?? []) drawBed(solids, b);
   for (const e of index.get(key)?.parts ?? []) {
     for (const b of e.blocks) thingsOnBlock(city, totals, e.island, b, emit);
     for (const l of e.lots) thingsOnLot(city, totals, e.island, l, emit);

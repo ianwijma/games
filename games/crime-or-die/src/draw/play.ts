@@ -191,6 +191,13 @@ function small(s: Solids, e: Effect, now: number) {
 }
 
 const BLOOD: Colour = [132, 14, 24];
+/** What is left of things somebody drove through. */
+const DEBRIS: Record<string, Colour | undefined> = {
+  plank: [178, 134, 92],
+  mesh: [156, 160, 172],
+  leaf: [74, 126, 66],
+  paper: [214, 206, 190],
+};
 
 /** Blood on the ground, pieces that fly or lie there, and who is on fire. */
 function drawMess(life: Life, flow: Flow, mess: Mess, clock: number) {
@@ -231,10 +238,10 @@ function drawMess(life: Life, flow: Flow, mess: Mess, clock: number) {
       o.box([-r, r], [-r / 2, r / 2], [b.z, b.z + r], BLOOD);
       continue;
     }
-    if (b.kind === "plank" || b.kind === "mesh" || b.kind === "leaf") {
-      const c: Colour =
-        b.kind === "plank" ? [168, 128, 88] : b.kind === "mesh" ? [150, 154, 166] : [70, 120, 62];
-      const w = b.kind === "leaf" ? r : r * 0.2;
+    const debris = DEBRIS[b.kind];
+    if (debris) {
+      const c = by(debris, 0.8 + b.dice * 0.35);
+      const w = b.kind === "leaf" || b.kind === "paper" ? r : r * 0.2;
       o.box([-r, r], [-w, w], [b.z + 0.03, b.z + 0.1], c, b.kind === "mesh" ? PATTERN.lattice : 0);
       continue;
     }
@@ -342,9 +349,9 @@ function traveller(s: Solids, world: World, look: Look, clock: number, up: numbe
   drawPerson(s, look, { ...pose, state: stateOf(hero) });
 }
 
-function stateOf({ z, vz, down, v, vx, vy }: World["hero"]) {
-  // As long as they go fast over the ground they roll.
-  if (z > 0 || vz > 0 || (down > 0 && Math.hypot(vx, vy) > 2)) return "fly";
+function stateOf({ z, vz, down, v, vx, vy, flails }: World["hero"]) {
+  // As long as they go fast over the ground they roll, or slide on when they were thrown out of a car.
+  if (z > 0 || vz > 0 || (down > 0 && Math.hypot(vx, vy) > 2)) return flails ? "flail" : "fly";
   if (down > 0) return "lie";
   return v > 5.5 ? "run" : v > 0.2 ? "walk" : "stand";
 }

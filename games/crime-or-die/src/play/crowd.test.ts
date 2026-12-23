@@ -193,7 +193,13 @@ describe("people in cars", () => {
     }
     expect(fast).toBeGreaterThan(2);
     expect(slow).toBe(0);
-    expect(crash("gravelgrin", 14, 0.3)).toBe(true);
+    // Off a bike also at the speed of a quiet street, and whatever the dice say.
+    for (const v of [6, 9, 14]) {
+      for (const dice of [0.05, 0.3, 0.6, 0.95]) {
+        expect(crash("gravelgrin", v, dice), `bike at ${v} m/s`).toBe(true);
+        expect(world.hero.flails).toBe(true);
+      }
+    }
   });
 
   test("a pier carries you to the boat", () => {

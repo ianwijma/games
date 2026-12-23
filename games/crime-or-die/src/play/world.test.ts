@@ -173,6 +173,32 @@ describe("playing", () => {
     expect(blast?.size).toBe(26);
   });
 
+  test("a table you drive through flies apart, on with the car", () => {
+    const { world, run } = start(0, 0);
+    const { spots, spotKind } = hub;
+    const make = (world as unknown as { free: (...a: unknown[]) => Loose }).free.bind(world);
+    let tried = 0;
+    for (let n = 0; n < spotKind.length && tried < 5; n++) {
+      if (spotKind[n] !== SPOT.terrace || (spots[n * SPOT_STRIDE + 4] as number) > 0.5) continue;
+      const [x, y] = [spots[n * SPOT_STRIDE] as number, spots[n * SPOT_STRIDE + 1] as number];
+      // One before the door of a shop is put away as soon as somebody comes near.
+      Object.assign(world.hero, { car: null, x: x - 2, y, down: 0, z: 0 });
+      run(STEP * 2, {});
+      if (world.taken.has(`spot:0:${n}`)) continue;
+      const car = make(vehicleOf("merrow"), [200, 60, 60], 0.4, x - 1, y, 0);
+      Object.assign(car, { vx: 14, vy: 0 });
+      Object.assign(world.hero, { car, x, y, down: 0, z: 0 });
+      world.mess.bits.length = 0;
+      run(STEP * 2, {});
+      if (!world.taken.has(`spot:0:${n}`)) continue;
+      tried++;
+      const planks = world.mess.bits.filter((b) => b.kind === "plank");
+      expect(planks.length).toBeGreaterThan(4);
+      expect(planks.reduce((sum, b) => sum + b.vx, 0) / planks.length).toBeGreaterThan(4);
+    }
+    expect(tried).toBeGreaterThan(2);
+  });
+
   test("the bigger the vehicle, the bigger the bang", () => {
     const sizes = ["gravelgrin", "merrow", "ambulance", "citybus"].map((name) => {
       const { world } = start(0, 0);
