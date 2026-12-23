@@ -4,6 +4,7 @@
  * camera, call `draw` every frame.
  */
 import {
+  Assembly,
   type City,
   defaults,
   type Label,
@@ -18,6 +19,7 @@ import {
 import { LOOK_COLUMNS, lightAt, looksTexture } from "./art";
 import { bridgesMesh, crossingSolids } from "./bridges";
 import {
+  type Bounds,
   dropMesh,
   type Field,
   type Mesh,
@@ -26,13 +28,22 @@ import {
   makeShape,
   type Program,
   type Shape,
+  type Tile,
+  tileSide,
 } from "./gl";
-import { blocksMesh, coastMesh, coastRoadMesh, lotsMesh, pathsMesh, roadsMesh } from "./ground";
 import {
-  BUILDING_PATCH,
+  blockTiles,
+  coastMesh,
+  coastRoadMesh,
+  fenceTiles,
+  lotTiles,
+  pathTiles,
+  roadTiles,
+} from "./ground";
+import {
   bigSolids,
   boxShape,
-  buildingPatches,
+  buildingTiles,
   indexPatches,
   type PatchIndex,
   thingPatch,
@@ -63,13 +74,6 @@ export interface Camera {
   y: number;
   /** Metres from the top to the bottom of the screen. */
   height: number;
-}
-
-export interface Bounds {
-  x0: number;
-  y0: number;
-  x1: number;
-  y1: number;
 }
 
 /** What was drawn in the last frame. */
@@ -186,6 +190,7 @@ export class CityView {
   private blocks: Layer[] = [];
   private lots: Layer[] = [];
   private paths: Layer[] = [];
+  private fences: Layer[] = [];
   private fields: Layer[] = [];
   private roads: Layer[] = [];
   private bridges: { decks: Mesh; lines: Mesh; solids: Mesh; coastRoads: Mesh } | null = null;
@@ -197,7 +202,9 @@ export class CityView {
   private things = new Map<string, Things>();
   /** Which examples the patches above were made with. */
   private examples = "";
-  private city: City | null = null;
+  /** The city, once it is complete, and the parts of it that came in so far. */
+  city: City | null = null;
+  private parts = new Assembly();
   private totals: Totals | null = null;
   private index: PatchIndex = new Map();
   private widths: Widths = [];
@@ -255,6 +262,7 @@ export class CityView {
       this.blocks,
       this.lots,
       this.paths,
+      this.fences,
       this.fields,
       this.roads,
       this.crossings,
@@ -268,6 +276,7 @@ export class CityView {
     this.dropThings();
     this.bridges = null;
     this.city = null;
+    this.parts = new Assembly();
     this.totals = null;
     this.index = new Map();
     this.labels = [];
@@ -285,9 +294,10 @@ export class CityView {
   /** Adds a part of the city as the map maker hands it out. */
   add(step: Step) {
     const { gl } = this;
+    if (step.type === "coast") this.clear();
+    this.city = this.parts.add(step);
     switch (step.type) {
       case "coast": {
-        this.clear();
         this.widths = step.widths;
         const all: Bounds = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
         for (const coast of step.coasts) {
@@ -314,11 +324,9 @@ export class CityView {
       }
       case "ground": {
         const bounds = boundsOf(step.ground.blocks.xy, 40);
-        this.blocks.push({ mesh: makeMesh(gl, blocksMesh(step.ground), GROUND_FIELDS), bounds });
-        this.roads.push({
-          mesh: makeMesh(gl, roadsMesh(step.ground, this.widths), ROAD_FIELDS),
-          bounds,
-        });
+        const side = tileSide(Math.max(bounds.x1 - bounds.x0, bounds.y1 - bounds.y0));
+        this.pile(this.blocks, blockTiles(step.ground, side), GROUND_FIELDS);
+        this.pile(this.roads, roadTiles(step.ground, this.widths, side), ROAD_FIELDS);
         this.crossings.push({
           mesh: makeMesh(
             gl,
@@ -333,11 +341,12 @@ export class CityView {
       }
       case "built": {
         const { built } = step;
-        const bounds = boundsOf(built.lots.xy, 10);
-        this.lots.push({ mesh: makeMesh(gl, lotsMesh(built), GROUND_FIELDS), bounds });
         // Piers and ships lie outside every lot.
         const wide = boundsOf(built.paths.xy, 150);
-        this.paths.push({ mesh: makeMesh(gl, pathsMesh(built), GROUND_FIELDS), bounds: wide });
+        const side = tileSide(Math.max(wide.x1 - wide.x0, wide.y1 - wide.y0));
+        this.pile(this.lots, lotTiles(built, side), GROUND_FIELDS);
+        this.pile(this.paths, pathTiles(built, side), GROUND_FIELDS);
+        this.pile(this.fences, fenceTiles(built, side), GROUND_FIELDS);
         this.fields.push({
           mesh: makeMesh(gl, built.fields.slice(), SPORT_FIELDS, this.square),
           bounds: wide,
@@ -347,33 +356,37 @@ export class CityView {
           bounds: wide,
         });
         const now = performance.now();
-        for (const [key, data] of buildingPatches(step.built)) {
-          const [px, py] = key.split(",").map(Number) as [number, number];
+        for (const { data, bounds: b } of buildingTiles(step.built, side)) {
           this.buildings.push({
-            mesh: makeMesh(gl, data.done(), BUILDING_FIELDS, this.box),
-            bounds: {
-              x0: px * BUILDING_PATCH - 200,
-              y0: py * BUILDING_PATCH - 200,
-              x1: (px + 1) * BUILDING_PATCH + 200,
-              y1: (py + 1) * BUILDING_PATCH + 200,
-            },
-            // Patches rise one after the other, so you see the city grow.
+            mesh: makeMesh(gl, data, BUILDING_FIELDS, this.box),
+            // Tall ones lean out far past the spot they stand on.
+            bounds: { x0: b.x0 - 200, y0: b.y0 - 200, x1: b.x1 + 200, y1: b.y1 + 200 },
+            // Tiles rise one after the other, so you see the city grow.
             born: now + (this.buildings.length % 40) * 25,
           });
         }
         return;
       }
-      case "done":
-        this.city = step.city;
-        this.totals = measure(step.city.islands);
-        this.index = indexPatches(step.city);
+      case "done": {
+        const { city } = this;
+        if (!city) return;
+        this.totals = measure(city.islands);
+        this.index = indexPatches(city);
         return;
+      }
+    }
+  }
+
+  /** Puts tiles on the graphics card one by one. */
+  private pile(list: Layer[], tiles: Iterable<Tile>, fields: Field[]) {
+    for (const { data, bounds } of tiles) {
+      list.push({ mesh: makeMesh(this.gl, data, fields), bounds });
     }
   }
 
   /** A finished city in one go. */
-  addCity(city: City) {
-    const { islands, bridges, widths, pavement } = city;
+  addCity({ islands, ...city }: City) {
+    const { bridges, widths, pavement } = city;
     this.add({ type: "coast", coasts: islands, bridges, widths, pavement });
     for (const island of islands) {
       this.add({ type: "ground", ground: island });
@@ -501,6 +514,8 @@ export class CityView {
     layer(this.blocks);
     layer(this.lots);
     layer(this.paths);
+    // A fence is 0.3 m wide: with fewer than one pixel per two metres it only costs time.
+    if (mpp < 2) layer(this.fences);
     const lines = begin(this.programs.field);
     // Too far away for small things: the containers in the harbour are painted on the ground.
     const far = !on("show-things") || camera.height > numberOf(look, "detail-distance");

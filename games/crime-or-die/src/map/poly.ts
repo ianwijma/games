@@ -1,3 +1,5 @@
+import { bytes, floats, words } from "./grow";
+
 /** Polygons whose edges remember what they touch: edge i runs from point i to point i + 1. */
 export interface Poly {
   x: number[];
@@ -565,10 +567,13 @@ export interface PolySet {
 
 /** Collects polygons and packs them into a `PolySet`. */
 export class PolyList {
-  private start = [0];
-  private xy: number[] = [];
-  private tag: number[] = [];
-  private kind: number[] = [];
+  private start = words();
+  private xy = floats();
+  private tag = bytes();
+  private kind = bytes();
+  constructor() {
+    this.start.push(0);
+  }
   push(p: Poly, kind: number) {
     for (let i = 0; i < p.x.length; i++) {
       this.xy.push(p.x[i] as number, p.y[i] as number);
@@ -577,12 +582,30 @@ export class PolyList {
     this.start.push(this.tag.length);
     this.kind.push(kind);
   }
+  /** Hands over all of it. The list is empty after this. */
   pack(): PolySet {
     return {
-      start: Uint32Array.from(this.start),
-      xy: Float32Array.from(this.xy),
-      tag: Uint8Array.from(this.tag),
-      kind: Uint8Array.from(this.kind),
+      start: this.start.take(),
+      xy: this.xy.take(),
+      tag: this.tag.take(),
+      kind: this.kind.take(),
     };
   }
+}
+
+/** The area of one polygon of a set, without taking it out. */
+export function areaIn(set: PolySet, i: number): number {
+  const from = set.start[i] as number;
+  const to = set.start[i + 1] as number;
+  const { xy } = set;
+  // Measured from the first point: far from the middle of the map the numbers get big.
+  const ox = xy[from * 2] as number;
+  const oy = xy[from * 2 + 1] as number;
+  let a = 0;
+  for (let k = from, j = to - 1; k < to; j = k++) {
+    a +=
+      ((xy[j * 2] as number) - ox) * ((xy[k * 2 + 1] as number) - oy) -
+      ((xy[k * 2] as number) - ox) * ((xy[j * 2 + 1] as number) - oy);
+  }
+  return a / 2;
 }

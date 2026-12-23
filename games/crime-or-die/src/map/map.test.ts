@@ -175,7 +175,7 @@ describe("the city", () => {
   test("the code of the default city does not change by accident", () => {
     // Also checked in Chromium, Firefox and WebKit. When this changes on purpose, raise
     // GENERATOR_VERSION in link.ts, so the page can warn about old links.
-    expect(makeCity(defaults()).code).toMatchInlineSnapshot(`"ETY49M"`);
+    expect(makeCity(defaults()).code).toMatchInlineSnapshot(`"PUNDQ6"`);
   });
 
   test("every zone is there, close to its share", () => {
@@ -593,6 +593,34 @@ describe("rivers and storm channels", () => {
           expect(holds(slab, ...s.spot(water.town[1] - 1, 0))).toBe(true);
           // A river that rises starts inland. The others come from the other coast.
           expect(holds(slab, ...s.spot(0, 0))).toBe(water.rises);
+        }
+      }
+    }
+  });
+
+  test("a storm channel runs on until the land ends, also on a narrow beach", () => {
+    // The first one is the map where it was seen to stop halfway the beach.
+    const maps: Settings[] = [{ "island-count": 1, "hub-size": 10 }, { seed: "a" }, { seed: "b" }];
+    for (const settings of maps) {
+      for (const island of bigOnes(makeCity(withSettings(settings)))) {
+        const shore = {
+          x: Array.from(island.shoreKind, (_, i) => island.shore[i * 2] as number),
+          y: Array.from(island.shoreKind, (_, i) => island.shore[i * 2 + 1] as number),
+          tag: [],
+        };
+        const floors = [...island.paths.kind.keys()]
+          .filter((i) => island.paths.kind[i] === PATH.channel)
+          .map((i) => polyAt(island.paths, i));
+        for (const water of island.waters.filter((w) => w.kind === "channel")) {
+          const s = new Stream(water);
+          for (let at = water.town[1] - 1; at < s.count - 1; at += 0.05) {
+            const spot = s.spot(at, 3);
+            if (!holds(shore, ...spot)) break;
+            expect(
+              floors.some((p) => holds(p, ...spot)),
+              `${JSON.stringify(settings)}: land at ${spot.map(Math.round)}`,
+            ).toBe(true);
+          }
         }
       }
     }

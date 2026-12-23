@@ -1,4 +1,5 @@
 /** What lies on top of the lots: alleys, paths, sports fields and things with their own place. */
+import { bytes, floats } from "./grow";
 import { cos, type Rng, sin, TAU } from "./num";
 import { area, clip, holds, oriented, type Poly, PolyList } from "./poly";
 import { SPOT } from "./types";
@@ -72,9 +73,9 @@ export function blob(x: number, y: number, r: number, rng: Rng): Point[] {
 export class Extras {
   readonly paths = new PolyList();
   pathCount = 0;
-  readonly fields: number[] = [];
-  readonly spots: number[] = [];
-  readonly spotKind: number[] = [];
+  readonly fields = floats();
+  readonly spots = floats();
+  readonly spotKind = bytes();
   /** x, y and radius of water where `along` puts nothing. */
   pond: [number, number, number] | null = null;
   /** The land `along` stays on. */

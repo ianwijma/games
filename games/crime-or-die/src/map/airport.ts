@@ -6,7 +6,7 @@
 import { band, type Extras, type Point, polyOf } from "./extras";
 import type { Plan, Warp } from "./islands";
 import { edgeOf } from "./mainroads";
-import { atan2, clamp, cos, type Rng, sin, TAU, turn } from "./num";
+import { clamp, cos, type Rng, sin, TAU, turn } from "./num";
 import { type CutLine, holds, inset, type Poly, split } from "./poly";
 import { numberOf, type Settings } from "./settings";
 import { PARKING, PATH, ROAD, SHORE, SPORT, SPOT, type SpotName, type Widths } from "./types";

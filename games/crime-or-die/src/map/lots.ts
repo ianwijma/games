@@ -214,6 +214,7 @@ export function buildLots(
   dressShore(extras, settings, coast, bridges, waters, sea, new Rng(seed, 43, plan.index));
   layHarbour(extras, settings, coast, bridges, waters, sea, new Rng(seed, 44, plan.index));
   dressWaters(extras, settings, ground, widths, sea, new Rng(seed, 48, plan.index));
+  const shorePaths = extras.pathCount;
 
   const addLot = (lot: Poly, zone: number, building: number, park: number, firstPath: number) => {
     lots.push(lot, zone);
@@ -525,9 +526,10 @@ export function buildLots(
     lotPark: Uint8Array.from(lotPark),
     paths: extras.paths.pack(),
     lotPaths: Uint32Array.from(lotPaths),
-    fields: Float32Array.from(extras.fields),
-    spots: Float32Array.from(extras.spots),
-    spotKind: Uint8Array.from(extras.spotKind),
+    shorePaths,
+    fields: extras.fields.take(),
+    spots: extras.spots.take(),
+    spotKind: extras.spotKind.take(),
   };
 
   /** A crash barrier along every highway, on grass outside the dense parts of town. */

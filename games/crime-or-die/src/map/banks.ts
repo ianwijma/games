@@ -28,6 +28,11 @@ function sink(out: Extras, points: Sunk[], kind: number) {
   out.path(p, kind);
 }
 
+/** The first and the last spot along the water that has land beside it, on one bank. */
+type Ends = [first: number, last: number];
+/** How precisely those are found, as a part of the distance between two points of the line. */
+const STEP = 0.1;
+
 export function dressWaters(
   out: Extras,
   settings: Settings,
@@ -40,13 +45,19 @@ export function dressWaters(
   ground.waters.forEach((water, w) => {
     const s = new Stream(water);
     const bridges = ground.crossings.filter((c) => c.water === w);
-    // From the first to the last point that has land of this island beside it.
-    let last = water.town[1];
-    while (last + 1 < s.count && land.at(...s.spot(last + 1, 0))) last++;
-    let first = water.town[0];
-    while (first > 0 && land.at(...s.spot(first - 1, 0))) first--;
-    if (water.kind === "river") river(out, s, bridges, [first, last], widths, life, rng);
-    else channel(out, s, bridges, last, widths, life, rng);
+    // The coast rarely lies square to the water, so each bank has its own ends. Measured in steps of
+    // a few metres: with whole points the water stopped short of a narrow beach.
+    const endsOf = (side: number): Ends => {
+      const dry = (at: number) => land.at(...s.spot(at, side * (s.half(at) + 2)));
+      let [first, last] = water.town;
+      while (last + STEP < s.count - 1 && dry(last + STEP)) last += STEP;
+      while (first - STEP > 0 && dry(first - STEP)) first -= STEP;
+      return [first, last];
+    };
+    const [right, left] = [endsOf(-1), endsOf(1)];
+    if (water.kind === "river") {
+      river(out, s, bridges, (side) => (side > 0 ? left : right), widths, life, rng);
+    } else channel(out, s, bridges, Math.max(right[1], left[1]), widths, life, rng);
   });
   for (const c of ground.crossings) deck(out, c, widths);
 }
@@ -91,7 +102,7 @@ function river(
   out: Extras,
   s: Stream,
   bridges: Crossing[],
-  [shoreFrom, shore]: [number, number],
+  ends: (side: number) => Ends,
   widths: Widths,
   life: number,
   rng: Rng,
@@ -111,6 +122,11 @@ function river(
   const wild = (at: number): boolean => at < s.water.wild;
   const stops: number[] = [from];
   for (let i = Math.floor(from) + 1; i < s.count; i++) stops.push(i);
+  // The walls stop where the land does, not at the next point of the line.
+  for (const end of [...ends(-1), ...ends(1)]) {
+    if (end > from && !stops.includes(end)) stops.push(end);
+  }
+  stops.sort((a, b) => a - b);
 
   // Water first, then the walls down to it, then the banks: what is higher covers what is lower.
   if (rises) {
@@ -143,10 +159,10 @@ function river(
       ],
       PATH.river,
     );
-    if (a >= shore || b <= shoreFrom) continue;
     const natural = wild(a);
     const [top0, foot0] = natural ? [1.5, -4.5] : [0, -0.7];
     for (const side of [-1, 1]) {
+      if (a >= ends(side)[1] || b <= ends(side)[0]) continue;
       sink(
         out,
         [
@@ -182,13 +198,13 @@ function river(
   };
   const water = (more: number) => (at: number) => s.half(at) + more;
   const paved = (side: number) => (at: number) => s.half(at) + bank(at, side) * 0.42;
-  const begin = rises ? from : shoreFrom;
+  const begin = rises ? from : Math.min(ends(-1)[0], ends(1)[0]);
   for (const [k, a] of stops.entries()) {
     const b = stops[k + 1];
-    if (b === undefined || a >= shore) break;
-    if (a < begin) continue;
+    if (b === undefined) break;
     const natural = wild(a);
     for (const side of [-1, 1]) {
+      if (a >= ends(side)[1] || b <= ends(side)[0]) continue;
       if (a >= town || b <= townFrom) {
         strip(a, b, side, water(0), water(4), PATH.quay);
         continue;
@@ -302,7 +318,8 @@ function channel(
   const back = ((widths[s.water.road] as number) / 2 + 4) / step;
   const from = back + lean / step;
   const stops = [from];
-  for (let i = Math.floor(from) + 1; i <= shore; i++) stops.push(i);
+  for (let i = Math.floor(from) + 1; i < shore; i++) stops.push(i);
+  stops.push(shore);
   const quad = (
     [a, b]: [number, number],
     one: (h: number) => number,
@@ -348,6 +365,19 @@ function channel(
       );
     }
   }
+  // The floor runs on under the sea a little, until you can no longer see it.
+  const wet = Math.min(shore + 0.7, s.count - 1);
+  const [hs, hw] = [s.half(shore) - lean * 0.5, s.half(wet) - lean * 0.5];
+  sink(
+    out,
+    [
+      [s.spot(shore, hs), deep],
+      [s.spot(shore, -hs), deep],
+      [s.spot(wet, -hw), deep, true],
+      [s.spot(wet, hw), deep, true],
+    ],
+    PATH.channel,
+  );
   // The closed end inland: a sloping wall with the mouth of a sewer in it.
   const h0 = s.half(from);
   sink(

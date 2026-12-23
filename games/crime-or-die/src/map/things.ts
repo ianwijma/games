@@ -4,7 +4,7 @@
  */
 import { polyAt } from "./lots";
 import { cos, hash, noise, sin, TAU, unit } from "./num";
-import { area, holds, type Poly } from "./poly";
+import { area, areaIn, holds, type Poly } from "./poly";
 import { ZONES, type ZoneName } from "./settings";
 import { BUILDING, BUILDING_STRIDE, type City, type Island, PARK, ROAD, SPOT } from "./types";
 
@@ -128,11 +128,14 @@ export function measure(islands: Island[]): Totals {
   );
   const greens = islands.map(({ lots, lotPark, lotPaths, paths }) =>
     Array.from({ length: lots.kind.length }, (_, l) => {
-      const all = area(polyAt(lots, l));
+      const all = areaIn(lots, l);
+      // Only where trees stand is it worth the work.
+      const zone = ZONES[lots.kind[l] as number] as ZoneName;
+      if (!(zone in WILD) && !(zone in GARDENS)) return all;
       let free = all;
       // Nothing grows on a path or between the crops.
       for (let i = lotPaths[l * 2] as number; i < (lotPaths[l * 2 + 1] as number); i++) {
-        free -= area(polyAt(paths, i));
+        free -= areaIn(paths, i);
       }
       return Math.max(free, all * 0.05) * (CLOSE[lotPark[l] as number] as number);
     }),

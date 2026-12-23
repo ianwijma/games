@@ -283,6 +283,8 @@ export interface Built {
   paths: PolySet;
   /** Per lot, two numbers: its first path and the one after its last. Trees stay off them. */
   lotPaths: Uint32Array;
+  /** The first so many paths belong to no lot: the shore, the harbour, the river and its banks. */
+  shorePaths: number;
   /** Sports fields, for the lines on them. Their ground is a path too. */
   fields: Float32Array;
   spots: Float32Array;
@@ -331,4 +333,5 @@ export type Step =
   | { type: "coast"; coasts: Coast[]; bridges: Bridge[]; widths: Widths; pavement: number }
   | { type: "ground"; ground: Ground }
   | { type: "built"; built: Built }
-  | { type: "done"; city: City };
+  /** Everything but the islands: those went out before. `Assembly` puts them together. */
+  | { type: "done"; city: Omit<City, "islands"> };

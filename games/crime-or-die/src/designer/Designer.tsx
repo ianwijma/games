@@ -40,8 +40,11 @@ import {
 import { FLIGHT_MS, flight, type SpeedResult, score } from "./speed";
 import { readSpot, spotText } from "./spot";
 import { newSeed, surprise } from "./surprise";
+import { warningFor } from "./weight";
 import type { FromWorker } from "./worker";
 import "./designer.css";
+
+const isPhone = () => matchMedia("(pointer: coarse)").matches;
 
 /** The bundler replaces `process.env.NEXT_PUBLIC_*`; this package does not load Node's types. */
 declare const process: { env: { NEXT_PUBLIC_TEST_TOOLS?: string } };
@@ -155,6 +158,13 @@ function Studio({ link }: { link: FromLink }) {
   );
   const [popup, setPopup] = useState<"save" | "rename" | "delete" | null>(null);
   const [showCode, setShowCode] = useState(false);
+  /** A map that may be too big for this device, waiting for a yes. */
+  const [heavy, setHeavy] = useState<{
+    settings: Settings;
+    history: "push" | "keep";
+    fit: boolean;
+    warning: string;
+  } | null>(null);
 
   const canvas = useRef<HTMLCanvasElement>(null);
   const names = useRef<HTMLDivElement>(null);
@@ -209,9 +219,14 @@ function Studio({ link }: { link: FromLink }) {
   }, [linkFor]);
 
   const run = useCallback(
-    (settings: Settings, history: "push" | "keep", fit: boolean) => {
+    (settings: Settings, history: "push" | "keep", fit: boolean, sure = false) => {
       const v = view.current;
       if (!v) return;
+      const warning = sure ? null : warningFor(settings, isPhone());
+      if (warning) {
+        setHeavy({ settings, history, fit, warning });
+        return;
+      }
       worker.current?.terminate();
       const w = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
       worker.current = w;
@@ -244,7 +259,7 @@ function Studio({ link }: { link: FromLink }) {
           buildings += step.built.buildings.length / BUILDING_STRIDE;
           setBusy({ text: "Laying the roads", part: done / total });
         } else {
-          city.current = step.city;
+          city.current = v.city;
           w.terminate();
           setBusy(null);
           madeNow.current = wanted;
@@ -257,7 +272,7 @@ function Studio({ link }: { link: FromLink }) {
           setInfo({
             code: step.city.code,
             ms: data.ms,
-            islands: step.city.islands.length,
+            islands: v.city?.islands.length ?? 0,
             buildings,
           });
           if (history === "push") window.history.pushState(null, "", linkFor());
@@ -385,7 +400,8 @@ function Studio({ link }: { link: FromLink }) {
 
   const dirty = made !== null && !sameMap(values, made);
   useEffect(() => {
-    if (!live || !dirty) return;
+    // A map that needs a yes first waits for the button.
+    if (!live || !dirty || warningFor(values, isPhone())) return;
     const timer = setTimeout(() => run(values, "keep", false), 160);
     return () => clearTimeout(timer);
   }, [live, dirty, values, run]);
@@ -995,6 +1011,15 @@ function Studio({ link }: { link: FromLink }) {
         </div>
       </aside>
 
+      {heavy && (
+        <SurePopup
+          title="A very big map"
+          text={heavy.warning}
+          button="Make it anyway"
+          onDone={() => run(heavy.settings, heavy.history, heavy.fit, true)}
+          onClose={() => setHeavy(null)}
+        />
+      )}
       {popup === "save" && (
         <NamePopup
           title="Save preset"

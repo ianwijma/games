@@ -8,8 +8,10 @@ import { CAR_WIDTH, THINGS } from "./things";
 import {
   BRIDGES,
   type Bridge,
+  type Built,
   type City,
   type Coast,
+  type Ground,
   type Island,
   type Step,
   type Widths,
@@ -27,33 +29,48 @@ function seedOf(settings: Settings, step: string): number {
 
 const LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
-/** A short code over every number of the map. */
-function codeOf(islands: Island[], bridges: Bridge[]): string {
-  let h = 0x811c9dc5;
-  const eat = (a: Float32Array | Uint32Array | Uint8Array | Int32Array) => {
+/** A short code over every number of the map, worked out island by island. */
+class Code {
+  private h = 0x811c9dc5;
+  private eat(a: Float32Array | Uint32Array | Uint8Array | Int32Array) {
+    let h = this.h;
     const bytes = new Uint8Array(a.buffer, a.byteOffset, a.byteLength);
     for (let i = 0; i < bytes.length; i++) h = Math.imul(h ^ (bytes[i] as number), 0x01000193);
-  };
-  for (const i of islands) {
-    for (const a of [i.shore, i.city, i.blocks.xy, i.blocks.tag, i.blocks.kind, i.lots.xy]) eat(a);
-    for (const a of [i.lots.kind, i.lotBuilding, i.buildings, i.buildingKind]) eat(a);
-    for (const a of [i.lotPark, i.paths.xy, i.paths.kind, i.fields, i.spots, i.spotKind]) eat(a);
-    eat(i.buildingZone);
-    for (const w of i.waters) eat(w.line);
-    eat(Float32Array.from(i.crossings.flatMap((c) => [c.ax, c.ay, c.bx, c.by, c.road])));
+    this.h = h;
   }
-  for (const b of bridges) {
-    eat(b.line);
-    h = hash(h, BRIDGES.indexOf(b.kind), b.road, 7);
+  coast(c: Coast) {
+    this.eat(c.shore);
+    this.eat(c.city);
   }
-  h = hash(h, islands.length, 5, 5);
-  let code = "";
-  for (let i = 0; i < 6; i++) code += LETTERS[(h >>> (i * 5)) & 31];
-  return code;
+  ground(g: Ground) {
+    for (const a of [g.blocks.xy, g.blocks.tag, g.blocks.kind]) this.eat(a);
+    for (const w of g.waters) this.eat(w.line);
+    this.eat(Float32Array.from(g.crossings.flatMap((c) => [c.ax, c.ay, c.bx, c.by, c.road])));
+  }
+  built(b: Built) {
+    for (const a of [b.lots.xy, b.lots.kind, b.lotBuilding, b.buildings, b.buildingKind]) {
+      this.eat(a);
+    }
+    for (const a of [b.buildingZone, b.lotPark, b.paths.xy, b.paths.kind]) this.eat(a);
+    for (const a of [b.fields, b.spots, b.spotKind]) this.eat(a);
+  }
+  bridge(b: Bridge) {
+    this.eat(b.line);
+    this.h = hash(this.h, BRIDGES.indexOf(b.kind), b.road, 7);
+  }
+  get text(): string {
+    let code = "";
+    const h = hash(this.h, 5, 5, 5);
+    for (let i = 0; i < 6; i++) code += LETTERS[(h >>> (i * 5)) & 31];
+    return code;
+  }
 }
 
-/** Hands out each part of the city as soon as it is ready, so it can be drawn while it grows. */
-export function* generate(settings: Settings): Generator<Step, City> {
+/**
+ * Hands out each part of the city as soon as it is ready, so it can be drawn while it grows. What it
+ * hands out with `built` is no longer used here, so that can be given away instead of copied.
+ */
+export function* generate(settings: Settings): Generator<Step, void> {
   const widths: Widths = [
     0,
     numberOf(settings, "highway-width"),
@@ -74,13 +91,15 @@ export function* generate(settings: Settings): Generator<Step, City> {
     makeWarp(settings, coastSeed),
     widths,
   );
+  const code = new Code();
+  for (const c of coasts) code.coast(c);
+  for (const b of bridges) code.bridge(b);
   yield { type: "coast", coasts, bridges, widths, pavement };
-  const islands: Island[] = [];
   const buildingSeed = seedOf(settings, "buildings");
   for (const plan of plans) {
     const ground = layStreets(settings, plan, seeds, warp, widths);
+    code.ground(ground);
     yield { type: "ground", ground };
-    const coast = coasts[plan.index] as Coast;
     const built = buildLots(
       settings,
       plan,
@@ -91,11 +110,10 @@ export function* generate(settings: Settings): Generator<Step, City> {
       buildingSeed,
       pavement,
     );
+    code.built(built);
     yield { type: "built", built };
-    islands.push({ ...coast, ...ground, ...built });
   }
-  const city: City = {
-    islands,
+  const city = {
     bridges,
     widths,
     pavement,
@@ -105,17 +123,44 @@ export function* generate(settings: Settings): Generator<Step, City> {
     ),
     thingSeed: seedOf(settings, "things"),
     thingCounts: THINGS.map((t) => Math.round(numberOf(settings, t.setting))),
-    code: codeOf(islands, bridges),
+    code: code.text,
   };
   yield { type: "done", city };
-  return city;
+}
+
+/** Puts the parts that `generate` hands out together again. */
+export class Assembly {
+  private coasts: Coast[] = [];
+  private grounds: Ground[] = [];
+  private readonly islands: Island[] = [];
+  /** The city, once the last step is in. */
+  add(step: Step): City | null {
+    switch (step.type) {
+      case "coast":
+        this.coasts = step.coasts;
+        this.islands.length = 0;
+        return null;
+      case "ground":
+        this.grounds.push(step.ground);
+        return null;
+      case "built": {
+        const ground = this.grounds.shift() as Ground;
+        const coast = this.coasts[ground.index] as Coast;
+        this.islands.push({ ...coast, ...ground, ...step.built });
+        return null;
+      }
+      case "done":
+        return { ...step.city, islands: this.islands };
+    }
+  }
 }
 
 /** The whole city at once, for the game and the tests. */
 export function makeCity(settings: Settings): City {
-  const steps = generate(settings);
-  for (;;) {
-    const step = steps.next();
-    if (step.done) return step.value;
+  const parts = new Assembly();
+  for (const step of generate(settings)) {
+    const city = parts.add(step);
+    if (city) return city;
   }
+  throw new Error("The map maker stopped halfway");
 }

@@ -47,6 +47,7 @@ Pictures
   --by kind            For compare: the same kind of place, not the same spot.
   --out <file or dir>  Default: ~/.cache/crime-map
   --seeds <n>          For check: how many maps. Default 20.
+  --from <n>           For check: start at this map, to run several parts side by side. Default 0.
   --site <address>     For guide: the map page its links open.
 `;
 
@@ -69,7 +70,7 @@ for (let i = 0; i < args.length; i++) {
   else flags[args[i].slice(2)] = args[++i];
 }
 const [command = "help", ...rest] = words;
-const OWN = "as height size columns each only by out seeds site preset preset-file link".split(" ");
+const OWN = "as height size columns each only by out seeds from site preset preset-file link".split(" ");
 
 function fail(why) {
   console.error(why);
@@ -425,8 +426,9 @@ const commands = {
   check() {
     const total = new Map();
     const count = Number(flags.seeds ?? 20);
+    const from = Number(flags.from ?? 0);
     let slowest = 0;
-    for (let i = 0; i < count; i++) {
+    for (let i = from; i < from + count; i++) {
       const preset = cod.PRESETS[i % cod.PRESETS.length];
       const s = flags.preset || flags.link ? settings : { ...settings, ...preset.settings };
       const start = performance.now();
