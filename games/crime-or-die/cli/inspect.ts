@@ -164,14 +164,37 @@ function check(island: Island, note: (what: string, x: number, y: number) => voi
     const p = polyAt(island.paths, i);
     water.add(...boxOf(p), p);
   }
+  /** The water of the river and the floor of the storm channel, and how close a bridge is. */
+  const sunk = new Near<Poly>(100);
+  for (let i = 0; i < island.paths.kind.length; i++) {
+    const kind = island.paths.kind[i];
+    if (kind !== PATH.river && kind !== PATH.channel) continue;
+    const p = polyAt(island.paths, i);
+    sunk.add(...boxOf(p), p);
+  }
+  const wet = (x: number, y: number) => sunk.at(x, y).some((p) => holds(p, x, y));
+  for (let b = 0; b < island.blocks.kind.length; b++) {
+    const p = polyAt(island.blocks, b);
+    const k = p.x.findIndex((x, i) => wet(x, p.y[i] as number));
+    if (k >= 0) note("a block lies in a river or a channel", p.x[k] as number, p.y[k] as number);
+  }
   const town = new Town(island);
   // A road is never so wide that you can't see a block from the middle of it.
   const ring = Array.from({ length: 16 }, (_, i): [number, number] => {
     const [a, r] = [(i / 8) * Math.PI * 2, i < 8 ? 20 : 40];
     return [Math.cos(a) * r, Math.sin(a) * r];
   });
+  // The banks of a river are neither block nor road.
+  const banks = new Near<Poly>(100);
+  for (let i = 0; i < island.paths.kind.length; i++) {
+    const p = polyAt(island.paths, i);
+    const [x, y] = [p.x[0] as number, p.y[0] as number];
+    if (!blocks.at(x, y).some((q) => holds(q, x, y))) banks.add(...boxOf(p), p);
+  }
   const paved = (x: number, y: number) =>
-    town.holds(x, y) && !blocks.at(x, y).some((p) => holds(p, x, y));
+    town.holds(x, y) &&
+    !blocks.at(x, y).some((p) => holds(p, x, y)) &&
+    !banks.at(x, y).some((p) => holds(p, x, y));
   for (let x = town.x0; x < town.x1; x += 30) {
     for (let y = town.y0; y < town.y1; y += 30) {
       if (paved(x, y) && ring.every(([a, b]) => paved(x + a, y + b))) {
@@ -182,11 +205,13 @@ function check(island: Island, note: (what: string, x: number, y: number) => voi
   for (let s = 0; s < island.spotKind.length; s++) {
     const x = island.spots[s * SPOT_STRIDE] as number;
     const y = island.spots[s * SPOT_STRIDE + 1] as number;
-    // On a roof.
-    if ((island.spots[s * SPOT_STRIDE + 4] as number) > 0) continue;
+    // On a roof, on the river or in the storm channel.
+    if ((island.spots[s * SPOT_STRIDE + 4] as number) !== 0) continue;
     const name = names[island.spotKind[s] as number];
     // A sign hangs on a wall, and boats and rocks belong in the water.
     if (name === "sign") continue;
+    // Lamps stand on the bridges.
+    if (name !== "lamp" && wet(x, y)) note(`${name} in a river or a channel`, x, y);
     if (name === "boat" || name === "rock") {
       if (town.holds(x, y)) note(`${name} in the city`, x, y);
       continue;

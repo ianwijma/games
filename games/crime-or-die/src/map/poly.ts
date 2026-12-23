@@ -173,6 +173,168 @@ export function cut(p: Poly, nx: number, ny: number, c: number, tag: number): Po
   return out;
 }
 
+/** A bent line to cut with. Edge i runs from point i to point i + 1. */
+export interface CutLine {
+  x: number[];
+  y: number[];
+  /**
+   * Per edge: the tag it gets on the shape on its (-dy, dx) side, and on the one across. All of the
+   * map calls the first side left.
+   */
+  left: number[];
+  right: number[];
+}
+
+interface Hit {
+  /** How far along the line: edge number plus the part of that edge. */
+  at: number;
+  x: number;
+  y: number;
+}
+
+/** Everywhere the line crosses the outline, in the order of the line. */
+function hitsOf(p: Poly, line: CutLine): Hit[] {
+  const hits: Hit[] = [];
+  const n = p.x.length;
+  for (let k = 0; k + 1 < line.x.length; k++) {
+    const ax = line.x[k] as number;
+    const ay = line.y[k] as number;
+    const ex = (line.x[k + 1] as number) - ax;
+    const ey = (line.y[k + 1] as number) - ay;
+    for (let i = 0; i < n; i++) {
+      const j = i + 1 === n ? 0 : i + 1;
+      const cx = (p.x[i] as number) - ax;
+      const cy = (p.y[i] as number) - ay;
+      const fx = (p.x[j] as number) - (p.x[i] as number);
+      const fy = (p.y[j] as number) - (p.y[i] as number);
+      const cross = ex * fy - ey * fx;
+      if (Math.abs(cross) < 1e-9) continue;
+      const t = (cx * fy - cy * fx) / cross;
+      const u = (cx * ey - cy * ex) / cross;
+      // A little too far, or a crossing at a corner point could slip through by rounding.
+      if (t < -1e-7 || t > 1 + 1e-7 || u < -1e-7 || u > 1 + 1e-7) continue;
+      hits.push({ at: k + Math.min(1, Math.max(0, t)), x: ax + ex * t, y: ay + ey * t });
+    }
+  }
+  hits.sort((a, b) => a.at - b.at);
+  // A line through a corner meets both edges there.
+  return hits.filter((h, i) => {
+    const last = hits[i - 1];
+    return !last || Math.abs(last.x - h.x) + Math.abs(last.y - h.y) > NEAR;
+  });
+}
+
+/** The edge of the outline that comes closest to this point, and how close. */
+function edgeNear(p: Poly, x: number, y: number): [edge: number, gap: number] {
+  let best = Infinity;
+  let edge = 0;
+  const n = p.x.length;
+  for (let i = 0; i < n; i++) {
+    const j = i + 1 === n ? 0 : i + 1;
+    const ax = p.x[i] as number;
+    const ay = p.y[i] as number;
+    const ex = (p.x[j] as number) - ax;
+    const ey = (p.y[j] as number) - ay;
+    const len = ex * ex + ey * ey;
+    const t = len === 0 ? 0 : Math.min(1, Math.max(0, ((x - ax) * ex + (y - ay) * ey) / len));
+    const dx = ax + ex * t - x;
+    const dy = ay + ey * t - y;
+    const d = dx * dx + dy * dy;
+    if (d < best) {
+      best = d;
+      edge = i;
+    }
+  }
+  return [edge, Math.sqrt(best)];
+}
+
+/**
+ * Cuts a shape along a bent line, such as a river. The line must start and end outside the shape; a
+ * part that ends inside it cuts nothing. `p` must be oriented, and so is every piece.
+ */
+export function split(p: Poly, line: CutLine): Poly[] {
+  const hits = hitsOf(p, line);
+  if (hits.length < 2) return [p];
+  let pieces = [p];
+  const spot = (at: number): [number, number] => {
+    const k = Math.min(Math.floor(at), line.x.length - 2);
+    const t = at - k;
+    const ax = line.x[k] as number;
+    const ay = line.y[k] as number;
+    return [
+      ax + ((line.x[k + 1] as number) - ax) * t,
+      ay + ((line.y[k + 1] as number) - ay) * t,
+    ];
+  };
+  for (let h = 0; h + 1 < hits.length; h++) {
+    const a = hits[h] as Hit;
+    const b = hits[h + 1] as Hit;
+    const [mx, my] = spot((a.at + b.at) / 2);
+    if (!holds(p, mx, my)) continue;
+    // The piece this part of the line runs through: earlier parts may have cut the shape already.
+    const own = pieces.findIndex((q) => holds(q, mx, my));
+    if (own < 0) continue;
+    const q = pieces[own] as Poly;
+    const [ea, gapA] = edgeNear(q, a.x, a.y);
+    const [eb, gapB] = edgeNear(q, b.x, b.y);
+    if (gapA > 0.5 || gapB > 0.5) continue;
+    /** The line from a to b, with the tag of the edge that follows each point. */
+    const chord: [number, number, number, number][] = [];
+    const tagAt = (at: number): [number, number] => {
+      const k = Math.min(Math.floor(at), line.x.length - 2);
+      return [line.left[k] as number, line.right[k] as number];
+    };
+    chord.push([a.x, a.y, ...tagAt(a.at)]);
+    for (let k = Math.floor(a.at) + 1; k < b.at; k++) {
+      chord.push([line.x[k] as number, line.y[k] as number, ...tagAt(k)]);
+    }
+    /** The outline of q from one point on it to another, the way it runs. */
+    const walk = (from: Hit, ef: number, to: Hit, et: number, out: Poly) => {
+      const n = q.x.length;
+      add(out, from.x, from.y, q.tag[ef] as number);
+      let count = (et - ef + n) % n;
+      if (count === 0) {
+        // Both on one edge: straight on, or all the way round.
+        const ox = q.x[ef] as number;
+        const oy = q.y[ef] as number;
+        const far = (at: Hit) => (at.x - ox) * (at.x - ox) + (at.y - oy) * (at.y - oy);
+        if (far(to) < far(from)) count = n;
+      }
+      for (let s = 1; s <= count; s++) {
+        const i = (ef + s) % n;
+        add(out, q.x[i] as number, q.y[i] as number, q.tag[i] as number);
+      }
+    };
+    const one = emptyPoly();
+    for (const [x, y, left] of chord) add(one, x, y, left);
+    walk(b, eb, a, ea, one);
+    const two = emptyPoly();
+    walk(a, ea, b, eb, two);
+    add(two, b.x, b.y, chord[chord.length - 1]?.[3] as number);
+    for (let k = chord.length - 1; k > 0; k--) {
+      const [x, y] = chord[k] as [number, number, number, number];
+      add(two, x, y, chord[k - 1]?.[3] as number);
+    }
+    const parts = [one, two].map(closed).filter((r) => r.x.length >= 3 && area(r) > 1);
+    pieces = [...pieces.slice(0, own), ...parts, ...pieces.slice(own + 1)];
+  }
+  return pieces;
+}
+
+/** Without a last point that lies on the first one. */
+function closed(p: Poly): Poly {
+  const m = p.x.length;
+  if (m < 2) return p;
+  const dx = (p.x[m - 1] as number) - (p.x[0] as number);
+  const dy = (p.y[m - 1] as number) - (p.y[0] as number);
+  if (dx * dx + dy * dy < NEAR * NEAR) {
+    p.x.pop();
+    p.y.pop();
+    p.tag.pop();
+  }
+  return p;
+}
+
 interface Side {
   /** The ends of the edge after it moved. */
   ax: number;

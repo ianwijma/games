@@ -57,6 +57,9 @@ const land = (
   "parks-share": parks,
 });
 
+/** No river and no storm channel. */
+const dry = { "river-route": "none", "channel-route": "none" };
+
 const OWN: Preset[] = [
   { name: "Dusk City", settings: {} },
   {
@@ -198,6 +201,7 @@ const STUDIES: Preset[] = [
       ...crowd(0.53, 0.07, 0.4),
       ...coast(10, 0, 70, 20, 0),
       ...land(42, 8, 6, 26, 6, 0, 0, 8),
+      ...dry,
       seed: "river-banks",
       "island-count": 3,
       "island-layout": "row",
@@ -253,6 +257,7 @@ const STUDIES: Preset[] = [
       ...crowd(0.31, 0.13, 0.47),
       ...coast(35, 0, 35, 10, 20),
       ...land(16, 6, 12, 18, 6, 20, 0, 8),
+      ...dry,
       seed: "neon-strip",
       "island-count": 2,
       "island-layout": "row",
@@ -279,6 +284,7 @@ const STUDIES: Preset[] = [
       ...crowd(0.48, 0.13, 0.28),
       ...coast(15, 0, 60, 20, 5),
       ...land(6, 34, 12, 26, 8, 0, 0, 9),
+      ...dry,
       seed: "smoke-river",
       "island-count": 2,
       "island-layout": "chain",
@@ -314,6 +320,7 @@ const STUDIES: Preset[] = [
       ...crowd(0.18, 0.03, 0.19),
       ...coast(5, 0, 80, 15, 0),
       ...land(56, 0, 8, 18, 14, 0, 0, 4),
+      ...dry,
       seed: "ring-district",
       "island-count": 1,
       "islet-count": 0,
@@ -384,6 +391,7 @@ const STUDIES: Preset[] = [
       ...crowd(0.78, 0.37, 0.47),
       ...coast(30, 40, 15, 15, 0),
       ...land(12, 6, 8, 24, 14, 3, 8, 9),
+      ...dry,
       seed: "three-in-a-row",
       "island-count": 3,
       "island-layout": "row",
@@ -410,6 +418,7 @@ const STUDIES: Preset[] = [
       ...crowd(0.95, 0.64, 1.29),
       ...coast(50, 0, 25, 5, 20),
       ...land(9, 4, 16, 14, 7, 18, 0, 13),
+      ...dry,
       seed: "twin-shores",
       "island-count": 2,
       "island-layout": "chain",
@@ -466,6 +475,7 @@ const STUDIES: Preset[] = [
       ...crowd(1.16, 0.39, 0.62),
       ...coast(20, 5, 45, 28, 2),
       ...land(16, 9, 7, 30, 16, 3, 0, 6),
+      ...dry,
       seed: "four-boroughs",
       "island-count": 4,
       "islet-count": 3,
@@ -495,6 +505,7 @@ const STUDIES: Preset[] = [
       ...crowd(0.78, 0.26, 0.67),
       ...coast(20, 0, 50, 30, 0),
       ...land(18, 9, 8, 31, 13, 3, 0, 6),
+      ...dry,
       seed: "three-boroughs",
       "island-count": 3,
       "islet-count": 2,
@@ -518,6 +529,8 @@ const STUDIES: Preset[] = [
       ...crowd(0.8, 0.55, 2.6),
       ...coast(35, 50, 3, 8, 4),
       ...land(3, 2, 7, 7, 6, 4, 60, 4),
+      "river-route": "none",
+      "channel-route": "port",
       seed: "city-and-county",
       "island-count": 1,
       "islet-count": 1,

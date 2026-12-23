@@ -19,6 +19,7 @@ import {
   SPOT,
   type SpotName,
   STACK,
+  type Water,
 } from "./types";
 
 /** Which way a thing on a quay looks. */
@@ -203,12 +204,13 @@ export function layHarbour(
   settings: Settings,
   coast: Coast,
   bridges: Bridge[],
+  waters: Water[],
   land: Land,
   rng: Rng,
 ) {
   const life = numberOf(settings, "harbour-life") / 100;
   if (life === 0 || coast.quays.length === 0) return;
-  const taken = roadsTaken(bridges, coast);
+  const taken = roadsTaken(bridges, coast, waters);
   const berths = coast.quays.map((q) => new Berth(out, coast, q, rng, taken, land));
   const kinds: (Terminal | null)[] = berths.map(() => null);
   const used = new Map<string, number>();

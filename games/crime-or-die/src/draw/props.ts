@@ -22,6 +22,7 @@ import {
   WOOD,
   YELLOW,
 } from "./palette";
+import { CITY } from "./props-city";
 import { FUNFAIR } from "./props-fun";
 import { HARBOUR } from "./props-harbour";
 import { ROOFS, SHOPS } from "./props-shops";
@@ -146,6 +147,7 @@ export function thingProp(kind: number, zone: number, dice: number): Prop {
 /** What a thing with its own place looks like, by its name in `SPOT`. */
 export const SPOT_PROPS: Record<SpotName, Prop> = {
   ...HARBOUR,
+  ...CITY,
   ...FUNFAIR,
   ...SHOPS,
   ...ROOFS,

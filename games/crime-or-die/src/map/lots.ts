@@ -1,4 +1,5 @@
 /** Step 6: blocks become lots, and every lot gets one building that lies fully inside it. */
+import { dressWaters } from "./banks";
 import { DESIGNS, type Design, LANDMARK, pickDesign } from "./designs";
 import { band, Extras, type Point } from "./extras";
 import { layHarbour } from "./harbour";
@@ -28,10 +29,12 @@ import {
   BUILDING_STRIDE,
   type Built,
   type Coast,
+  type Ground,
   PARK,
   PATH,
   ROAD,
   SPOT,
+  type Widths,
 } from "./types";
 import { dressAlley, dressYard, fillLot, Yard } from "./yards";
 
@@ -163,7 +166,8 @@ export function buildLots(
   plan: Plan,
   coasts: Coast[],
   bridges: Bridge[],
-  blocks: PolySet,
+  ground: Ground,
+  widths: Widths,
   seed: number,
   pavement: number,
 ): Built {
@@ -203,8 +207,10 @@ export function buildLots(
   let last: [number, number] = [-1, -1];
   const coast = coasts[plan.index] as Coast;
   const sea = new Land(coasts, plan.index);
-  dressShore(extras, settings, coast, bridges, sea, new Rng(seed, 43, plan.index));
-  layHarbour(extras, settings, coast, bridges, sea, new Rng(seed, 44, plan.index));
+  const { blocks, waters } = ground;
+  dressShore(extras, settings, coast, bridges, waters, sea, new Rng(seed, 43, plan.index));
+  layHarbour(extras, settings, coast, bridges, waters, sea, new Rng(seed, 44, plan.index));
+  dressWaters(extras, settings, ground, widths, sea, new Rng(seed, 48, plan.index));
 
   const addLot = (lot: Poly, zone: number, building: number, park: number, firstPath: number) => {
     lots.push(lot, zone);

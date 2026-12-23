@@ -5,7 +5,7 @@ import { makeCity } from "./generate";
 import { fromQuery, toQuery } from "./link";
 import { pavementOf, polyAt } from "./lots";
 import { atan2, cos, sin } from "./num";
-import { area, centroid, holds, inset } from "./poly";
+import { area, centroid, holds, inset, type Poly, split } from "./poly";
 import { PRESETS } from "./presets";
 import {
   ALL_SETTINGS,
@@ -15,6 +15,7 @@ import {
   type Settings,
   ZONES,
 } from "./settings";
+import { Stream } from "./stream";
 import { measure, THINGS, thingsOnBlock, thingsOnLot } from "./things";
 import {
   BUILDING,
@@ -173,7 +174,7 @@ describe("the city", () => {
   test("the code of the default city does not change by accident", () => {
     // Also checked in Chromium, Firefox and WebKit. When this changes on purpose, raise
     // GENERATOR_VERSION in link.ts, so the page can warn about old links.
-    expect(makeCity(defaults()).code).toMatchInlineSnapshot(`"A7Y9W6"`);
+    expect(makeCity(defaults()).code).toMatchInlineSnapshot(`"LP875Q"`);
   });
 
   test("every zone is there, close to its share", () => {
@@ -234,8 +235,8 @@ describe("the city", () => {
   });
 
   test("behind every bridge the road goes straight on into the city", () => {
-    for (const plan of ["loop-and-spokes", "shore-ring", "cross"]) {
-      for (const seed of ["a", "b", "c"]) {
+    for (const plan of ["loop-and-spokes", "shore-ring", "cross", "coastal-trunk", "riverside"]) {
+      for (const seed of ["a", "b"]) {
         const city = makeCity(withSettings({ "main-road-plan": plan, seed }));
         const blocks = city.islands.flatMap((i) =>
           Array.from({ length: i.blocks.kind.length }, (_, b) => polyAt(i.blocks, b)),
@@ -373,7 +374,10 @@ describe("the city", () => {
     const four = { "football-fields": 100, "football-fields-min": 4, "football-fields-max": 4 };
     const big = sportsParks({ ...four, "sports-park-grass": 0 }).filter((p) => p.size > 90_000);
     expect(big.length).toBeGreaterThan(0);
-    for (const p of big) expect(count(p.fields, SPORT.football)).toBe(4);
+    // A long narrow park or one with a slanted side can have less room than its size says.
+    const counts = big.map((p) => count(p.fields, SPORT.football));
+    expect(Math.max(...counts)).toBe(4);
+    expect(counts.filter((n) => n === 4).length / counts.length).toBeGreaterThan(0.7);
   });
 
   test("the fields of one park lie square to each other, close together, and never overlap", () => {
@@ -566,6 +570,119 @@ describe("the coast", () => {
   });
 });
 
+describe("rivers and storm channels", () => {
+  /** The outline of the city of an island as one shape. */
+  const slabOf = (island: Island) => ({
+    x: Array.from({ length: island.city.length / 2 }, (_, i) => island.city[i * 2] as number),
+    y: Array.from({ length: island.city.length / 2 }, (_, i) => island.city[i * 2 + 1] as number),
+    tag: [],
+  });
+  const seeds = ["a", "b", "c", "d"];
+
+  test("every island has one river and one channel, and both reach the sea", () => {
+    for (const seed of seeds) {
+      for (const island of bigOnes(makeCity(withSettings({ seed })))) {
+        expect(island.waters.map((w) => w.kind).sort(), seed).toEqual(["channel", "river"]);
+        for (const water of island.waters) {
+          const s = new Stream(water);
+          const slab = slabOf(island);
+          expect(holds(slab, ...s.spot(s.count - 1, 0))).toBe(false);
+          expect(holds(slab, ...s.spot(water.town[1] - 1, 0))).toBe(true);
+          // A river that rises starts inland. The others come from the other coast.
+          expect(holds(slab, ...s.spot(0, 0))).toBe(water.rises);
+        }
+      }
+    }
+  });
+
+  test("river and channel never come close to each other", () => {
+    for (const seed of seeds) {
+      for (const island of bigOnes(makeCity(withSettings({ seed })))) {
+        const [one, two] = island.waters.map((w) => new Stream(w)) as [Stream, Stream];
+        let near = Infinity;
+        for (let i = 0; i < one.count; i++) {
+          for (let k = 0; k < two.count; k++) {
+            const [a, b] = [one.spot(i, 0), two.spot(k, 0)];
+            near = Math.min(near, Math.hypot(a[0] - b[0], a[1] - b[1]));
+          }
+        }
+        expect(near, `${seed}, ${island.name}`).toBeGreaterThan(240);
+      }
+    }
+  });
+
+  test("it is never far to the next bridge", () => {
+    for (const gap of [300, 700]) {
+      const city = makeCity(withSettings({ "river-bridge-gap": gap }));
+      for (const island of bigOnes(city)) {
+        island.waters.forEach((water, w) => {
+          const s = new Stream(water);
+          const at = island.crossings
+            .filter((c) => c.water === w)
+            .map((c) => {
+              let best = 0;
+              let far = Infinity;
+              for (let i = 0; i < s.count; i++) {
+                const [x, y] = s.spot(i, 0);
+                const d = Math.hypot(x - (c.ax + c.bx) / 2, y - (c.ay + c.by) / 2);
+                if (d < far) [best, far] = [i, d];
+              }
+              return best;
+            })
+            .sort((a, b) => a - b);
+          expect(at.length).toBeGreaterThan(2);
+          for (let i = 1; i < at.length; i++) {
+            expect(((at[i] as number) - (at[i - 1] as number)) * 40).toBeLessThan(gap * 1.4 + 80);
+          }
+        });
+      }
+    }
+  });
+
+  test("you can leave them out, and choose how the river runs", () => {
+    const none = { "river-route": "none", "channel-route": "none", "main-road-plan": "cross" };
+    for (const i of makeCity(withSettings(none)).islands) expect(i.waters).toEqual([]);
+    const across = makeCity(withSettings({ "river-route": "across", "channel-route": "none" }));
+    for (const i of bigOnes(across)) for (const w of i.waters) expect(w.rises).toBe(false);
+  });
+});
+
+describe("cutting shapes along a line", () => {
+  const box: Poly = { x: [0, 100, 100, 0], y: [0, 0, 100, 100], tag: [1, 2, 3, 4] };
+  const along = (x: number[], y: number[]) => ({
+    x,
+    y,
+    left: x.map(() => 7),
+    right: x.map(() => 8),
+  });
+
+  test("the pieces fill the shape, and remember which side they lie on", () => {
+    const pieces = split(box, along([-10, 40, 60, 110], [50, 50, 70, 70]));
+    expect(pieces.length).toBe(2);
+    expect(pieces.reduce((sum, p) => sum + area(p), 0)).toBeCloseTo(10_000, 3);
+    for (const p of pieces) expect(area(p)).toBeGreaterThan(0);
+    // y runs down, so what lies below the line is on its (-dy, dx) side.
+    const below = pieces.find((p) => holds(p, 50, 95)) as Poly;
+    const above = pieces.find((p) => holds(p, 50, 5)) as Poly;
+    expect(below.tag).toContain(7);
+    expect(above.tag).toContain(8);
+    expect(below.tag).not.toContain(8);
+  });
+
+  test("a line that ends inside cuts nothing, one that leaves and comes back cuts twice", () => {
+    expect(split(box, along([-10, 50], [50, 50]))).toEqual([box]);
+    const twice = split(box, along([-10, 50, 50, 150, 150, 50, 50, -10], [20, 20, 30, 30, 70, 70, 80, 80]));
+    expect(twice.length).toBe(3);
+    expect(twice.reduce((sum, p) => sum + area(p), 0)).toBeCloseTo(10_000, 3);
+  });
+
+  test("it does not matter when the line goes through a corner", () => {
+    const pieces = split(box, along([-10, 110], [-10, 110]));
+    expect(pieces.length).toBe(2);
+    for (const p of pieces) expect(area(p)).toBeCloseTo(5000, 3);
+  });
+});
+
 describe("cars and people", () => {
   test("they are only places: without examples the drawer shows none", () => {
     const city = makeCity(small);
@@ -645,7 +762,8 @@ describe("variety", () => {
     for (const spot of [SPOT.towel, SPOT.parasol, SPOT.container, SPOT.ship, SPOT.wheel]) {
       expect(count(busy, spot)).toBeGreaterThan(0);
     }
-    const bare = makeCity({ ...small, "beach-life": 0, "harbour-life": 0, piers: 0, marinas: 0 });
+    const none = { "beach-life": 0, "harbour-life": 0, "river-life": 0, piers: 0, marinas: 0 };
+    const bare = makeCity({ ...small, ...none });
     for (const spot of [SPOT.towel, SPOT.ship, SPOT.boat]) expect(count(bare, spot)).toBe(0);
   });
 

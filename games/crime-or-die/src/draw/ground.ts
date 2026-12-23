@@ -1,5 +1,18 @@
 /** Everything that lies flat: coast, blocks, lots, paths and road lines, as triangles. */
-import { type Built, type Coast, type Ground, PARK, PATH, ROAD, type Widths } from "../map/index";
+import {
+  type Built,
+  type Coast,
+  type Crossing,
+  FADES,
+  type Ground,
+  PARK,
+  PATH,
+  ROAD,
+  Stream,
+  SUNK,
+  type Water,
+  type Widths,
+} from "../map/index";
 import { polyAt } from "../map/lots";
 import type { Poly, PolySet } from "../map/poly";
 import { LOT_SURFACE, PARK_SURFACE, PATH_SURFACE, SURFACE } from "./art";
@@ -315,6 +328,20 @@ export function pathsMesh({ paths }: Built): Uint8Array<ArrayBuffer> {
   for (let i = 0; i < paths.kind.length; i++) {
     const kind = paths.kind[i] as number;
     const p = polyAt(paths, i);
+    if (SUNK.includes(kind)) {
+      // Round shapes all of them, so a fan will do. The tags say how deep every corner lies.
+      const corner = (c: number) => {
+        const tag = p.tag[c] as number;
+        out.f(p.x[c] as number, p.y[c] as number);
+        out.b(PATH_SURFACE[kind] as number, NO_ZONE, tag >= FADES ? 0 : 255, tag % FADES);
+      };
+      for (let k = 1; k + 1 < p.x.length; k++) {
+        corner(0);
+        corner(k);
+        corner(k + 1);
+      }
+      continue;
+    }
     // The sides of a pier go down to the water. They lie under its deck.
     const n = p.x.length;
     for (let k = 0; k < n; k++) {
@@ -460,6 +487,8 @@ export function roadsMesh(g: Ground, widths: Widths): Uint8Array<ArrayBuffer> {
     point(to, wide);
     point(from, wide);
   };
+  for (const w of g.waters) bankLines(out, w, g.crossings, widths);
+  for (const c of g.crossings) crossingLines(out, c, widths);
   // Small roads first: where two meet, the bigger one keeps its lines.
   for (const road of [4, 3, 2, 1]) {
     kerbs.forEach((k, i) => {
@@ -474,6 +503,71 @@ export function roadsMesh(g: Ground, widths: Widths): Uint8Array<ArrayBuffer> {
     });
   }
   return out.done();
+}
+
+/** The lines on a low bridge, from bank to bank. */
+function crossingLines(out: Packer, c: Crossing, widths: Widths) {
+  const [ex, ey] = [c.bx - c.ax, c.by - c.ay];
+  const len = Math.hypot(ex, ey) || 1;
+  const [nx, ny] = [-ey / len, ex / len];
+  const half = (widths[c.road] as number) / 2;
+  for (const side of [1, -1]) {
+    // One of the two halves draws the middle line.
+    const over = side === 1 ? OVER : 0;
+    const point = (t: number, kerb: boolean) => {
+      const off = kerb ? half * side : -over;
+      const a = t + (off * c.skew) / len;
+      out.f(c.ax + ex * a + nx * off, c.ay + ey * a + ny * off);
+      out.f(len * t, kerb ? 0 : half + over, len, half, len * t);
+      out.b(c.road, 0, 0, side === 1 ? 1 : 0);
+    };
+    point(0, true);
+    point(1, true);
+    point(1, false);
+    point(0, true);
+    point(1, false);
+    point(0, false);
+  }
+}
+
+/** The half of a road along a river that lies at the water. The blocks draw the other half. */
+function bankLines(out: Packer, w: Water, crossings: Crossing[], widths: Widths) {
+  const s = new Stream(w);
+  const half = (widths[w.road] as number) / 2;
+  const [from, town] = w.town;
+  for (const side of [1, -1]) {
+    const bank = w.banks[side > 0 ? 0 : 1];
+    const kerb = (at: number, across: number) => s.spot(at, side * (bank + across));
+    let along = 0;
+    const parts = 4;
+    for (let k = from * parts; k < town * parts; k++) {
+      const [a, b] = [k / parts, (k + 1) / parts];
+      const [ax, ay] = kerb(a, 0);
+      const [bx, by] = kerb(b, 0);
+      const len = Math.hypot(bx - ax, by - ay);
+      const [mx, my] = [(ax + bx) / 2, (ay + by) / 2];
+      const open = crossings.some((c) => {
+        const r = (widths[c.road] as number) / 2 + 6;
+        return (
+          Math.hypot(c.ax - mx, c.ay - my) < r || Math.hypot(c.bx - mx, c.by - my) < r
+        );
+      });
+      if (!open) {
+        const point = (at: number, run: number, across: number) => {
+          out.f(...kerb(at, across));
+          out.f(run, across, 1e6, half, run);
+          out.b(w.road, 0, 0, 0);
+        };
+        point(a, along, 0);
+        point(b, along + len, 0);
+        point(b, along + len, half);
+        point(a, along, 0);
+        point(b, along + len, half);
+        point(a, along, half);
+      }
+      along += len;
+    }
+  }
 }
 
 /** The outer half of the coast road, which no block draws. */

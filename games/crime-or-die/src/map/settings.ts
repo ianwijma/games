@@ -343,6 +343,55 @@ export const MAP_SETTINGS: Setting[] = [
 
   {
     kind: "choice",
+    group: "River and channel",
+    name: "river-route",
+    label: "River",
+    value: "mixed",
+    options: [
+      { value: "mixed", label: "A different one per island" },
+      { value: "straight", label: "Straight past downtown" },
+      { value: "bend", label: "In a bend round downtown" },
+      { value: "across", label: "Right across the island" },
+      { value: "none", label: "No river" },
+    ],
+  },
+  num("River and channel", "river-width", "River width", 84, [30, 160], [12, 600], 2, {
+    unit: "m",
+    hint: "Small islands get a narrower one",
+  }),
+  num("River and channel", "river-park-width", "Park on one bank", 34, [7, 120], [0, 600], 1, {
+    unit: "m",
+  }),
+  num("River and channel", "river-bridge-gap", "Most between two bridges", 460, [200, 900], [100, 9000], 10, {
+    unit: "m",
+  }),
+  num("River and channel", "river-life", "Boats, jetties and benches", 100, [0, 200], [0, 1000], 5, {
+    unit: "%",
+  }),
+  {
+    kind: "choice",
+    group: "River and channel",
+    name: "channel-route",
+    label: "Storm channel",
+    value: "mixed",
+    options: [
+      { value: "mixed", label: "A different one per island" },
+      { value: "port", label: "Out at the port" },
+      { value: "side", label: "Out at another coast" },
+      { value: "arc", label: "In an arc round downtown" },
+      { value: "none", label: "No storm channel" },
+    ],
+  },
+  num("River and channel", "channel-width", "Storm channel width", 46, [24, 90], [14, 400], 2, {
+    unit: "m",
+  }),
+  num("River and channel", "channel-ramp-gap", "Between two ramps", 700, [250, 1500], [120, 9000], 10, {
+    unit: "m",
+    hint: "Ramps to drive in and out of the storm channel",
+  }),
+
+  {
+    kind: "choice",
     group: "Main roads",
     name: "main-road-plan",
     label: "Main road plan",
@@ -352,6 +401,8 @@ export const MAP_SETTINGS: Setting[] = [
       { value: "loop-and-spokes", label: "Loop and spokes" },
       { value: "shore-ring", label: "Shore ring" },
       { value: "cross", label: "Cross" },
+      { value: "coastal-trunk", label: "Trunk along the coast" },
+      { value: "riverside", label: "Highways along the river" },
       { value: "main-street", label: "Main street" },
       { value: "none", label: "No plan, streets only" },
     ],

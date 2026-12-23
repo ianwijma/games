@@ -39,6 +39,8 @@ function codeOf(islands: Island[], bridges: Bridge[]): string {
     for (const a of [i.lots.kind, i.lotBuilding, i.buildings, i.buildingKind]) eat(a);
     for (const a of [i.lotPark, i.paths.xy, i.paths.kind, i.fields, i.spots, i.spotKind]) eat(a);
     eat(i.buildingZone);
+    for (const w of i.waters) eat(w.line);
+    eat(Float32Array.from(i.crossings.flatMap((c) => [c.ax, c.ay, c.bx, c.by, c.road])));
   }
   for (const b of bridges) {
     eat(b.line);
@@ -67,7 +69,12 @@ export function* generate(settings: Settings): Generator<Step, City> {
     streets: seedOf(settings, "streets"),
   };
   const warp = makeWarp(settings, coastSeed);
-  const { plans, coasts, bridges } = layIslands(settings, coastSeed, warp, widths);
+  const { plans, coasts, bridges } = layIslands(
+    settings,
+    { coast: coastSeed, roads: seeds.roads },
+    warp,
+    widths,
+  );
   yield { type: "coast", coasts, bridges, widths, pavement };
   const islands: Island[] = [];
   const buildingSeed = seedOf(settings, "buildings");
@@ -75,7 +82,16 @@ export function* generate(settings: Settings): Generator<Step, City> {
     const ground = layStreets(settings, plan, seeds, warp, widths);
     yield { type: "ground", ground };
     const coast = coasts[plan.index] as Coast;
-    const built = buildLots(settings, plan, coasts, bridges, ground.blocks, buildingSeed, pavement);
+    const built = buildLots(
+      settings,
+      plan,
+      coasts,
+      bridges,
+      ground,
+      widths,
+      buildingSeed,
+      pavement,
+    );
     yield { type: "built", built };
     islands.push({ ...coast, ...ground, ...built });
   }

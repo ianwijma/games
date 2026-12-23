@@ -1,5 +1,6 @@
-/** Step 3 to 5: main roads cut an island into big blocks, zones colour them, streets cut them up. */
-import { cityRadiusAt, type Plan, type Warp } from "./islands";
+/** Step 5: avenues cut an island into big blocks, zones colour them, streets cut them up. */
+import type { Plan, Warp } from "./islands";
+import { edgeOf } from "./mainroads";
 import { atan2, clamp, cos, Rng, sin, TAU, turn } from "./num";
 import {
   area,
@@ -14,195 +15,9 @@ import {
   PolyList,
   tightBox,
 } from "./poly";
+import { cutAlong, toWater } from "./rivers";
 import { numberOf, PARKS, type Settings, SUBURBS, ZONE_LABELS, ZONES } from "./settings";
 import { type Ground, type Label, ROAD, type Widths } from "./types";
-
-interface Ring {
-  road: number;
-  at: (angle: number) => number;
-}
-interface Ray {
-  angle: number;
-  road: number;
-}
-
-/** From one ring to the next, cut up by the roads that run out from the centre. */
-interface Layer {
-  /** Null: the pieces meet in the centre itself, on a normal crossing. */
-  inner: Ring | null;
-  outer: Ring;
-  /** Sorted by angle. None: one round piece. */
-  rays: Ray[];
-}
-
-const PLANS = ["loop-and-spokes", "shore-ring", "cross", "main-street", "none"];
-
-const round = (angle: number) => angle - TAU * Math.floor(angle / TAU);
-const byAngle = (a: Ray, b: Ray) => a.angle - b.angle;
-
-/** Four roads that cross in the centre. They go straight on into a bridge where there is one. */
-function fourArms(anchors: Ray[], road: number, rng: Rng): Ray[] {
-  const start = anchors[0]?.angle ?? rng.range(0, TAU);
-  const arms: Ray[] = [];
-  for (let k = 0; k < 4; k++) {
-    const angle = round(start + (k * TAU) / 4 + (k === 0 ? 0 : rng.range(-0.12, 0.12)));
-    const near = anchors.find(
-      (a) => turn(a.angle, angle) < 0.32 && !arms.some((b) => b.angle === a.angle),
-    );
-    arms.push({ angle: near?.angle ?? angle, road });
-  }
-  return arms.sort(byAngle);
-}
-
-/** Both lists as one. A bridge road keeps its class where an arm runs into it. */
-function together(arms: Ray[], anchors: Ray[]): Ray[] {
-  const extra = anchors.filter((a) => !arms.some((b) => turn(a.angle, b.angle) < 0.01));
-  return [...arms, ...extra].sort(byAngle);
-}
-
-/** Straight cuts through the whole island: one long main street and a few roads across it. */
-function mainStreet(plan: Plan, shape: Poly, rng: Rng): Poly[] {
-  const angle = plan.anchors[0]?.angle ?? rng.range(0, TAU);
-  const split = (shapes: Poly[], direction: number, shift: number, road: number) => {
-    const nx = -sin(direction);
-    const ny = cos(direction);
-    const c = nx * plan.x + ny * plan.y + shift;
-    return shapes.flatMap((p) => [...cut(p, nx, ny, c, road), ...cut(p, -nx, -ny, -c, road)]);
-  };
-  let shapes = split([shape], angle, 0, ROAD.boulevard);
-  const gap = Math.max(450, plan.mean * 0.62);
-  const count = Math.floor((plan.mean * 0.8) / gap);
-  const first = rng.range(-0.15, 0.15) * gap;
-  for (let k = -count; k <= count; k++) {
-    const lean = rng.range(-0.1, 0.1);
-    shapes = split(shapes, angle + TAU / 4 + lean, first + k * gap, ROAD.boulevard);
-  }
-  return shapes;
-}
-
-/** The big shapes one island starts from, by its main road plan. */
-function mainRoads(settings: Settings, plan: Plan, rng: Rng, edge: (a: number) => number): Poly[] {
-  const chosen = settings["main-road-plan"];
-  const kind = chosen === "mixed" ? PLANS[(plan.index + rng.int(5)) % 5] : chosen;
-  const shore: Ring = { road: ROAD.avenue, at: edge };
-  const whole = () => sectors(plan, [{ inner: null, outer: shore, rays: [] }]);
-  if (plan.theme >= 0) {
-    // An islet: the bridge roads run to the middle, with a few more so it has a corner to go round.
-    const arms: Ray[] = plan.anchors.map((a) => ({ ...a }));
-    const start = arms[0]?.angle ?? rng.range(0, TAU);
-    for (let k = 1; k < 4 && arms.length < 3; k++) {
-      const angle = round(start + (k * TAU) / 4);
-      if (arms.every((a) => turn(a.angle, angle) > 0.6)) arms.push({ angle, road: ROAD.avenue });
-    }
-    return sectors(plan, [{ inner: null, outer: shore, rays: arms.sort(byAngle) }]);
-  }
-  if (kind === "none") return whole();
-  if (kind === "main-street") return mainStreet(plan, oriented(whole()[0] as Poly), rng);
-
-  const rays: Ray[] = plan.anchors.map((a) => ({ ...a })).sort(byAngle);
-  // A loop goes round the whole downtown, never just round a square. Small islands get a smaller one.
-  const downtown = Math.sqrt(numberOf(settings, "downtown-share") / 100) * plan.mean;
-  const wanted = (plan.mean * numberOf(settings, "loop-size")) / 100;
-  const r = Math.max(wanted, downtown * 1.2, 320);
-  const loop: Ring = { road: ROAD.highway, at: (a) => Math.min(r, edge(a) * 0.62) };
-
-  if (kind === "cross") {
-    const arms = fourArms(plan.anchors, ROAD.highway, rng);
-    const all = together(arms, rays);
-    // More bridges than arms: a loop round downtown catches the roads that are left.
-    if (all.length === arms.length)
-      return sectors(plan, [{ inner: null, outer: shore, rays: arms }]);
-    return sectors(plan, [
-      { inner: null, outer: loop, rays: arms },
-      { inner: loop, outer: shore, rays: all },
-    ]);
-  }
-  if (kind === "shore-ring") {
-    // A highway follows the big shape of the coast, not every bump in it.
-    const smooth = (a: number) => {
-      let sum = 0;
-      for (let k = -6; k <= 6; k++) sum += edge(a + k * 0.05);
-      return Math.min((sum / 13) * 0.76, edge(a) * 0.86);
-    };
-    const ring: Ring = { road: ROAD.highway, at: smooth };
-    const arms = fourArms(plan.anchors, ROAD.boulevard, rng);
-    return sectors(plan, [
-      { inner: null, outer: ring, rays: arms },
-      { inner: ring, outer: shore, rays: together(arms, rays) },
-    ]);
-  }
-  const spokes = Math.round(numberOf(settings, "spokes"));
-  if (rays.length === 0) rays.push({ angle: rng.range(0, TAU), road: ROAD.boulevard });
-  // Every new road goes in the widest gap that is left.
-  while (rays.length < spokes) {
-    rays.sort((a, b) => a.angle - b.angle);
-    let widest = 0;
-    let from = 0;
-    for (let i = 0; i < rays.length; i++) {
-      const a = (rays[i] as Ray).angle;
-      const b = i + 1 < rays.length ? (rays[i + 1] as Ray).angle : (rays[0] as Ray).angle + TAU;
-      if (b - a > widest) {
-        widest = b - a;
-        from = a;
-      }
-    }
-    rays.push({ angle: round(from + widest * rng.range(0.42, 0.58)), road: ROAD.boulevard });
-  }
-  rays.sort(byAngle);
-  return sectors(plan, [
-    { inner: null, outer: loop, rays: [] },
-    { inner: loop, outer: shore, rays },
-  ]);
-}
-
-/** The shapes between the rings and the roads out of the centre. */
-function sectors(plan: Plan, layers: Layer[]): Poly[] {
-  /** How many points a ring gets: one every 30 m or so. */
-  const samples = (ring: Ring) => {
-    const r = (ring.at(0) + ring.at(TAU / 4) + ring.at(TAU / 2) + ring.at((TAU * 3) / 4)) / 4;
-    return Math.round(clamp((r * TAU) / 30, 20, 4000));
-  };
-  const at = (p: Poly, angle: number, r: number, tag: number) => {
-    p.x.push(plan.x + cos(angle) * r);
-    p.y.push(plan.y + sin(angle) * r);
-    p.tag.push(tag);
-  };
-  const circle = (ring: Ring): Poly => {
-    const p = emptyPoly();
-    const count = samples(ring);
-    for (let i = 0; i < count; i++) {
-      const a = (i / count) * TAU;
-      at(p, a, ring.at(a), ring.road);
-    }
-    return p;
-  };
-  const out: Poly[] = [];
-  for (const { inner, outer, rays } of layers) {
-    if (rays.length === 0) out.push(circle(outer));
-    for (let i = 0; i < rays.length; i++) {
-      const a = rays[i] as Ray;
-      const b = rays[(i + 1) % rays.length] as Ray;
-      const end = i + 1 < rays.length ? b.angle : b.angle + TAU;
-      const stepsOf = (ring: Ring) =>
-        Math.max(1, Math.round(((end - a.angle) / TAU) * samples(ring)));
-      const p = emptyPoly();
-      let steps = stepsOf(outer);
-      for (let s = 0; s <= steps; s++) {
-        const angle = a.angle + ((end - a.angle) * s) / steps;
-        at(p, angle, outer.at(angle), s === steps ? b.road : outer.road);
-      }
-      if (inner) {
-        steps = stepsOf(inner);
-        for (let s = steps; s >= 0; s--) {
-          const angle = a.angle + ((end - a.angle) * s) / steps;
-          at(p, angle, inner.at(angle), s === 0 ? a.road : inner.road);
-        }
-      } else at(p, 0, 0, a.road);
-      out.push(p);
-    }
-  }
-  return out;
-}
 
 const middle = (b: Box, t: number): [number, number] => {
   const u = b.u0 + (b.u1 - b.u0) * t;
@@ -337,11 +152,12 @@ function bend(p: Poly, warp: Warp): Poly {
 }
 
 /**
- * A block without its half of the roads round it. A block with deep dents can lose nearly
- * everything that way, which leaves a plain of asphalt: then a street cuts it in two first.
+ * A block without its half of the roads round it. `reach` is that half per road class. A block with
+ * deep dents can lose nearly everything that way, which leaves a plain of asphalt: then a street cuts
+ * it in two first.
  */
-function kerbsOf(p: Poly, widths: Widths, tries = 4): Poly[] {
-  const half = (tag: number) => (widths[tag] as number) / 2;
+function kerbsOf(p: Poly, reach: number[], tries = 4): Poly[] {
+  const half = (tag: number) => reach[tag] as number;
   const kerb = inset(p, half);
   const size = kerb.x.length < 3 ? 0 : area(kerb);
   let wanted = area(p);
@@ -357,22 +173,18 @@ function kerbsOf(p: Poly, widths: Widths, tries = 4): Poly[] {
       ...cut(p, box.ux, box.uy, at, ROAD.street),
       ...cut(p, -box.ux, -box.uy, -at, ROAD.street),
     ];
-    return pieces.flatMap((piece) => kerbsOf(piece, widths, tries - 1));
+    return pieces.flatMap((piece) => kerbsOf(piece, reach, tries - 1));
   }
   return size < 250 ? [] : [kerb];
 }
 
 /** Cuts one big block into rows of blocks. Returns the blocks up to the middle of their roads. */
-function streets(p: Poly, depth: number, length: number, order: number, widths: Widths, rng: Rng) {
-  const street = widths[ROAD.street] as number;
+function streets(p: Poly, depth: number, length: number, order: number, reach: number[], rng: Rng) {
+  const street = (reach[ROAD.street] as number) * 2;
   const box = tightBox(p);
-  // The rows are shared out over what is left between the main roads around it.
-  const edge = Math.min((widths[ROAD.avenue] as number) / 2, (box.v1 - box.v0) / 4);
-  const e = extent(p, box.ux, box.uy);
-  e.u0 += edge;
-  e.u1 -= edge;
-  e.v0 += edge;
-  e.v1 -= edge;
+  // The rows are shared out over what is left between the main roads and the water around it.
+  const land = inset(p, (tag) => reach[tag] as number);
+  const e = extent(land.x.length < 3 ? p : land, box.ux, box.uy);
   const lines = (lo: number, hi: number, size: number, jitter: number) => {
     const count = Math.max(1, Math.round((hi - lo + street) / (size + street)));
     const pitch = (hi - lo + street) / count;
@@ -407,11 +219,10 @@ export function layStreets(
   warp: Warp,
   widths: Widths,
 ): Ground {
-  // The blocks take a point every 30 m or so. On an islet a dent can lie between two of them.
-  const near = plan.theme < 0 ? [0] : [-12, -6, 0, 6, 12].map((m) => m / plan.mean);
-  const edge = (angle: number) => Math.min(...near.map((a) => cityRadiusAt(plan, angle + a)));
-  const roads = new Rng(seeds.roads, 20, plan.index);
-  const cells = bigBlocks(settings, plan, mainRoads(settings, plan, roads, edge), roads);
+  const edge = edgeOf(plan);
+  const { shapes, crossings } = cutAlong(settings, plan.roads.shapes, plan.routes, warp);
+  const reach = widths.map((w) => w / 2);
+  const cells = bigBlocks(settings, plan, shapes, new Rng(seeds.roads, 23, plan.index));
   const { zones, info } = zoneOf(settings, plan, cells, new Rng(seeds.zones, 21, plan.index), edge);
 
   const rng = new Rng(seeds.streets, 22, plan.index);
@@ -423,8 +234,8 @@ export function layStreets(
     const name = ZONES[zone];
     const depth = numberOf(settings, `${name}-block-depth`);
     const length = numberOf(settings, `${name}-block-length`);
-    for (const block of streets(cell, depth, length, order, widths, rng)) {
-      for (const kerb of kerbsOf(oriented(bend(block, warp)), widths)) {
+    for (const block of streets(cell, depth, length, order, reach, rng)) {
+      for (const kerb of kerbsOf(oriented(bend(block, warp)), reach)) {
         // Scraps too small to build on, and now and then a whole block, become a small park.
         const green = area(kerb) < 1400 || rng.next() * 100 < pocket;
         list.push(kerb, green && zone !== 7 ? PARKS : zone);
@@ -461,5 +272,14 @@ export function layStreets(
     });
     labels.push({ text: ZONE_LABELS[name], x: bx, y: by, big: false });
   });
-  return { index: plan.index, blocks: list.pack(), labels };
+  const waters = plan.routes.map((r, i) =>
+    toWater(
+      settings,
+      plan,
+      r,
+      warp,
+      crossings.filter((c) => c.water === i),
+    ),
+  );
+  return { index: plan.index, blocks: list.pack(), waters, crossings, labels };
 }

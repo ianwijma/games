@@ -16,7 +16,7 @@ import {
   type Widths,
 } from "../map/index";
 import { LOOK_COLUMNS, lightAt, looksTexture } from "./art";
-import { bridgesMesh } from "./bridges";
+import { bridgesMesh, crossingSolids } from "./bridges";
 import {
   dropMesh,
   type Field,
@@ -189,6 +189,8 @@ export class CityView {
   private fields: Layer[] = [];
   private roads: Layer[] = [];
   private bridges: { decks: Mesh; lines: Mesh; solids: Mesh; coastRoads: Mesh } | null = null;
+  /** What stands on the low bridges over rivers, per island. */
+  private crossings: Layer[] = [];
   /** Cranes, ships and towers, per island. */
   private bigs: Layer[] = [];
   private buildings: Patch[] = [];
@@ -255,6 +257,7 @@ export class CityView {
       this.paths,
       this.fields,
       this.roads,
+      this.crossings,
       this.bigs,
       this.buildings,
     ]) {
@@ -314,6 +317,15 @@ export class CityView {
         this.blocks.push({ mesh: makeMesh(gl, blocksMesh(step.ground), GROUND_FIELDS), bounds });
         this.roads.push({
           mesh: makeMesh(gl, roadsMesh(step.ground, this.widths), ROAD_FIELDS),
+          bounds,
+        });
+        this.crossings.push({
+          mesh: makeMesh(
+            gl,
+            crossingSolids(step.ground.crossings, this.widths),
+            SOLID_FIELDS,
+            this.box,
+          ),
           bounds,
         });
         this.labels = [...this.labels, ...step.ground.labels];
@@ -520,7 +532,12 @@ export class CityView {
     if (on("show-things") && camera.height < BIG_THINGS) {
       for (const b of this.bigs) if (visible(b.bounds)) solids.push(b.mesh);
     }
-    if (on("show-buildings") && this.bridges) solids.push(this.bridges.solids);
+    if (on("show-buildings")) {
+      if (this.bridges) solids.push(this.bridges.solids);
+      if (camera.height < BIG_THINGS) {
+        for (const c of this.crossings) if (visible(c.bounds)) solids.push(c.mesh);
+      }
+    }
     if (on("show-shadows")) {
       // All shadows lie at one height, so where two overlap it does not get darker.
       for (const program of [this.programs.shadow, this.programs.solidShadow]) {

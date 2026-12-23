@@ -109,9 +109,34 @@ export const PATH = {
   grass: 25,
   /** A running track. */
   track: 26,
+  /** Water of a river, and its bank below the city. For these the tags say how deep: `SUNK`. */
+  river: 27,
+  bank: 28,
+  stones: 29,
+  /** The floor and the sides of a storm channel, and what runs down the middle of it. */
+  channel: 30,
+  slope: 31,
+  puddle: 32,
+  ramp: 33,
+  /** Asphalt on a bridge. */
+  deck: 34,
 } as const;
 /** Where you swim. */
-export const WATER: number[] = [PATH.water, PATH.basin];
+export const WATER: number[] = [PATH.water, PATH.basin, PATH.river];
+/**
+ * Ground that lies below the city. The tag of every point is how far below, in quarter metres, up to
+ * 63. Add `FADES` to a point where it turns see-through, for a river that runs out into the sea.
+ */
+export const SUNK: number[] = [
+  PATH.river,
+  PATH.bank,
+  PATH.stones,
+  PATH.channel,
+  PATH.slope,
+  PATH.puddle,
+  PATH.ramp,
+];
+export const FADES = 128;
 
 /** What kind of green a lot is. `none` for every lot that is not a park. */
 export const PARK = { none: 0, sports: 1, walking: 2, forest: 3, green: 4 } as const;
@@ -158,6 +183,7 @@ const SPOT_LIST = {
   shops: "terrace sign icecream rack fruit billboard",
   roofs: "aircon solar watertower helipad roofbar poolroof hottub dish",
   sport: "stand dugout goal scoreboard skatepark clubhouse",
+  channel: "culvert",
 } as const;
 type Words<S extends string> = S extends `${infer A} ${infer B}` ? A | Words<B> : S;
 export type SpotName = Words<(typeof SPOT_LIST)[keyof typeof SPOT_LIST]>;
@@ -167,14 +193,70 @@ export const SPOT = Object.fromEntries(
     .flatMap((names) => names.split(" "))
     .map((name, i) => [name, i]),
 ) as Record<SpotName, number>;
-/** x, y, which way it faces, and how high the floor it stands on is: 0, or that of a roof. */
+/**
+ * x, y, which way it faces, and how high the floor it stands on is: 0, that of a roof, or less than
+ * 0 on a river or in a storm channel.
+ */
 export const SPOT_STRIDE = 5;
+
+export const WATER_STRIDE = 7;
+/** A river you can sail on, or a dry storm channel you can drive in. */
+export interface Water {
+  kind: "river" | "channel";
+  /**
+   * The middle line from the source to the sea, `WATER_STRIDE` numbers per point: x, y, half the
+   * width of the water, and what one metre to the left and one metre to the right is, as x and y.
+   * The first point lies inland, the last one out at sea. `Stream` reads it.
+   */
+  line: Float32Array;
+  /** Metres from the middle line to the road on the left and on the right bank. */
+  banks: [number, number];
+  /** The class of the road along both banks. */
+  road: number;
+  /** The part of the line where it runs through the city, as point numbers. After it comes the coast. */
+  town: [number, number];
+  /** It starts inland, at a source. If not, it runs from one coast to another. */
+  rises: boolean;
+  /** Up to this point the banks are rocks and grass, after it walls. */
+  wild: number;
+  /** Metres from the ground down to the water, or to the floor of the channel. */
+  deep: number;
+  /** Ways to drive into a channel, from the road on its bank. */
+  ramps: Ramp[];
+}
+export interface Ramp {
+  /** Where on the line the top lies, as a point number with a fraction, and where the foot. */
+  top: number;
+  foot: number;
+  /** 1 on the left bank, -1 on the right. */
+  side: number;
+}
+
+/** A low bridge that takes a road over a river or a channel. */
+export interface Crossing {
+  /** Where the road leaves one bank and reaches the other. */
+  ax: number;
+  ay: number;
+  bx: number;
+  by: number;
+  /**
+   * The banks need not lie square to the road. So many metres further along for every metre to the
+   * left of the middle of the road, the bank is reached.
+   */
+  skew: number;
+  /** A road class. */
+  road: number;
+  /** Which of `waters` it crosses. */
+  water: number;
+}
 
 /** Streets are not stored as shapes: whatever is city and not a block is road. */
 export interface Ground {
   index: number;
   /** One polygon per block, up to the kerb. Kind = zone. Tag = the road along that edge. */
   blocks: PolySet;
+  waters: Water[];
+  crossings: Crossing[];
   labels: Label[];
 }
 

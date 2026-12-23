@@ -1,6 +1,7 @@
 /** Remembers what stands where, on a grid, so ten thousand towels stay fast. */
 import { holds, type Poly } from "./poly";
-import type { Bridge, Coast } from "./types";
+import { Stream } from "./stream";
+import type { Bridge, Coast, Water } from "./types";
 
 /** Points in pairs as one shape. */
 export const outline = (points: Float32Array): Poly => ({
@@ -67,9 +68,30 @@ export class Taken {
   }
 }
 
-/** Everything under or against a bridge is taken, and so is the kerb of the coast road. */
-export function roadsTaken(bridges: Bridge[], { index, city }: Coast): Taken {
+/** The mouths of the river and the storm channel, from the coast road out to sea. */
+export function mouthsTaken(waters: Water[]): Taken {
   const taken = new Taken();
+  for (const water of waters) {
+    const s = new Stream(water);
+    // Only the ends reach the coast. A river that rises inland has one end.
+    for (let at = 0; at < s.count - 1; at += 0.5) {
+      if (at > water.town[0] && at < water.town[1] - 1) continue;
+      const wide = s.half(at) + 8;
+      const across = Math.max(1, Math.ceil(wide / 11));
+      for (let k = -across; k <= across; k++) {
+        taken.add(...s.spot(at, ((wide - 11) * k) / across), 14);
+      }
+    }
+  }
+  return taken;
+}
+
+/**
+ * Everything under or against a bridge is taken, and so is the kerb of the coast road, and the mouth
+ * of a river.
+ */
+export function roadsTaken(bridges: Bridge[], { index, city }: Coast, waters: Water[]): Taken {
+  const taken = mouthsTaken(waters);
   const points = city.length / 2;
   for (let i = 0; i < points; i++) {
     const [x, y] = [city[i * 2] as number, city[i * 2 + 1] as number];

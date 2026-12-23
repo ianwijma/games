@@ -78,7 +78,7 @@ void main() {
   float n = (hash(fine, 1) - 0.5) * seen(0.25) * 0.10
           + (hash(mid, 2) - 0.5) * seen(1.5) * 0.12
           + (hash(wide, 3) - 0.5) * seen(11.0) * 0.12;
-  if (s == ${S.sea} || s == ${S.shallow} || s == ${S.basin}) {
+  if (s == ${S.sea} || s == ${S.shallow} || s == ${S.basin} || s == ${S.river}) {
     ivec2 wave = ivec2(floor(vPos / vec2(7.0, 2.0)));
     n = (hash(wave, 4) > 0.93 ? 0.35 : 0.0) * seen(2.0) + (hash(ivec2(floor(vPos / 60.0)), 5) - 0.5) * 0.10;
   } else if (s == ${S.park} || s == ${S.field} || s == ${S.lawn} || s == ${S.grass}) {
@@ -126,6 +126,20 @@ void main() {
     if (small < 0.13) n -= 0.3 * seen(0.7);
     if (s == ${S.cliff}) n += (mod(floor(vDeep / 1.7), 2.0) - 0.5) * 0.2 * seen(1.2);
     n -= clamp(vDeep / 26.0, 0.0, 1.0) * 0.34;
+  } else if (s == ${S.concrete} || s == ${S.slope} || s == ${S.ramp}) {
+    // Slabs with dark joints, stains, and here and there paint on the sloping sides.
+    vec2 slab = fract(vPos / 6.0);
+    if (slab.x < 0.04 || slab.y < 0.04) n -= 0.22 * seen(0.35);
+    float stain = hash(ivec2(floor(vPos / vec2(2.0, 5.0))), 19);
+    if (stain > 0.9) n -= 0.12 * seen(2.0);
+    if (s == ${S.slope}) {
+      ivec2 tag = ivec2(floor(vPos / vec2(7.0, 5.0)));
+      if (hash(tag, 20) > 0.86 && hash(ivec2(floor(vPos / 0.5)), 21) > 0.45) {
+        float tone = hash(tag, 22);
+        c = mix(c, tone > 0.66 ? vec3(0.78, 0.34, 0.52) : tone > 0.33 ? vec3(0.32, 0.62, 0.68) : vec3(0.84, 0.66, 0.30), 0.6 * seen(0.6));
+      }
+    } else if (s == ${S.ramp} && mod(floor(vPos.x + vPos.y), 3.0) < 1.0) n += 0.12 * seen(0.6);
+    n -= clamp(vDeep / 5.0, 0.0, 1.0) * 0.12;
   } else if (s == ${S.wall}) {
     n += (mod(floor(vPos.x + vPos.y), 6.0) < 1.0 ? -0.25 : 0.0) * seen(0.8);
   } else if (s == ${S.mud}) {

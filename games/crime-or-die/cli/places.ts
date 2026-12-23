@@ -14,6 +14,7 @@ import {
   SHORE,
   SPOT,
   SPOT_STRIDE,
+  Stream,
   ZONES,
 } from "../src/map/index";
 import { polyAt } from "../src/map/lots";
@@ -123,6 +124,22 @@ export function allPlaces(city: City): Place[] {
         height: BIG[name],
       });
     }
+    for (const water of island.waters) {
+      const s = new Stream(water);
+      const [from, to] = water.town;
+      const spot = (kind: string, at: number, height?: number) => {
+        const [x, y] = s.spot(at, 0);
+        out.push({ kind: `${water.kind}:${kind}`, x, y, height });
+      };
+      for (let i = from + 4; i < to - 2; i += 3) spot("middle", i, 230);
+      spot("start", 1, 260);
+      spot("mouth", to, 420);
+      for (const r of water.ramps) spot("ramp", (r.top + r.foot) / 2, 110);
+    }
+    for (const c of island.crossings) {
+      const kind = `crossing:${island.waters[c.water]?.kind}`;
+      out.push({ kind, x: (c.ax + c.bx) / 2, y: (c.ay + c.by) / 2, height: 170 });
+    }
     for (let i = 0; i < island.shoreKind.length; i += 3) {
       const at = (a: Float32Array, k: number) => a[i * 2 + k] as number;
       out.push({
@@ -178,6 +195,10 @@ export const TOUR = [
   "coast:wall",
   "coast:rocks",
   "coast:marsh",
+  ...["start", "middle", "mouth"].map((k) => `river:${k}`),
+  ...["start", "middle", "ramp", "mouth"].map((k) => `channel:${k}`),
+  "crossing:river",
+  "crossing:channel",
   "bridge:middle",
   "bridge:end",
   "road:highway",
