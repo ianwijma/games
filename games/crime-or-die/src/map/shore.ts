@@ -3,6 +3,7 @@
  * shores with a path and little coves, cliffs, a promenade on the sea wall, marsh with a boardwalk.
  * And the lamps on the bridges.
  */
+import { clearSea, type Site } from "./airport";
 import { type Extras, type Point, smooth } from "./extras";
 import { clamp, cos, type Rng, sin, TAU } from "./num";
 import { layFunfairPier, layMarina, layPier } from "./piers";
@@ -92,10 +93,12 @@ export function dressShore(
   bridges: Bridge[],
   waters: Water[],
   land: Land,
+  airport: Site | null,
   rng: Rng,
 ) {
   const at = (name: string) => numberOf(settings, name);
   const taken = roadsTaken(bridges, coast, waters);
+  if (airport) clearSea(airport, taken);
   const town = outline(coast.city);
   const life = at("beach-life") / 100;
   const put = (name: SpotName, p: Point, dx: number, dy: number, r: number): boolean => {

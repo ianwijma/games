@@ -223,8 +223,8 @@ class Berth {
     if (fenced) for (const line of lines(EDGE - 0.4, 8)) out.stroke(line, false, 0.2, PATH.fence);
   }
 
-  /** Where the port ends and another kind of shore begins: a fence, a hedge and trees. */
-  end(first: boolean) {
+  /** Where the port ends and another kind of shore begins: a fence, a hedge and trees if it is dry. */
+  end(first: boolean, dry: boolean) {
     const n = this.gate.length;
     const road = this.gate[first ? 0 : n - 1] as Point;
     const sea = this.at(first ? 0 : this.long, 0);
@@ -240,6 +240,7 @@ class Berth {
       );
     const { out, rng } = this;
     out.stroke(line(-0.6, 7, long - 2), false, 0.2, PATH.fence);
+    if (!dry) return;
     out.stroke(line(1.4, 8, long - 16), false, 0.9, PATH.hedge);
     for (let d = 14; d < long - 22; d += rng.range(7, 13)) {
       const [x, y] = line(rng.range(4, 7), d, d)[0] as Point;
@@ -331,7 +332,8 @@ export function layHarbour(
       [1, 1],
     ] as const) {
       const n = coast.shoreKind.length;
-      if (coast.shoreKind[((quay[k] as number) + way + n) % n] !== SHORE.quay) b.end(k === 0);
+      const next = coast.shoreKind[((quay[k] as number) + way + n) % n];
+      if (next !== SHORE.quay) b.end(k === 0, next !== SHORE.marsh);
     }
     // Now and then a ship waits out in the bay.
     if (b.long > 300 && rng.next() < 0.4 * life) {

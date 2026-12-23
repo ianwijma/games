@@ -4,6 +4,7 @@ import {
   BUILDING,
   BUILDING_STRIDE,
   type City,
+  DESIGNS,
   heightAt,
   type Island,
   PARK,
@@ -180,6 +181,8 @@ function check(island: Island, note: (what: string, x: number, y: number) => voi
     const r = Math.hypot(at(b, BUILDING.width), at(b, BUILDING.depth)) / 2;
     buildings.add(x - r, y - r, x + r, y + r, b);
   }
+  const terminal = (b: number) =>
+    ["terminal", "concourse"].includes(DESIGNS[island.buildingKind[b] as number]?.name ?? "");
   const names: string[] = [];
   for (const [name, kind] of Object.entries(SPOT)) names[kind] = name;
   for (let b = 0; b < island.buildingKind.length; b++) {
@@ -196,7 +199,9 @@ function check(island: Island, note: (what: string, x: number, y: number) => voi
       // Just inside the corner: a wall that stands exactly on the kerb is fine.
       const px = x + s * (w - 0.7) * ux - t * (d - 0.7) * uy;
       const py = y + s * (w - 0.7) * uy + t * (d - 0.7) * ux;
-      if (buildings.at(px, py).some((o) => o !== b && within(o, px, py, 0.5))) {
+      // The halls and piers of an airport are one building.
+      const joined = (o: number) => terminal(o) && terminal(b);
+      if (buildings.at(px, py).some((o) => o !== b && !joined(o) && within(o, px, py, 0.5))) {
         note(`${zone}: buildings overlap`, px, py);
         break;
       }

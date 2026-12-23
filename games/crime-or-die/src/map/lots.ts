@@ -1,5 +1,6 @@
 /** Step 6: blocks become lots, and every lot gets one building that lies fully inside it. */
-import { layAirport, type Raise } from "./airport";
+import { layAirport } from "./airground";
+import { fenced, type Raise } from "./airport";
 import { dressWaters } from "./banks";
 import { DESIGNS, type Design, LANDMARK, pickDesign } from "./designs";
 import { band, Extras, type Point } from "./extras";
@@ -227,7 +228,8 @@ export function buildLots(
   const coast = coasts[plan.index] as Coast;
   const sea = new Land(coasts, plan.index);
   const { blocks, waters } = ground;
-  dressShore(extras, settings, coast, bridges, waters, sea, new Rng(seed, 43, plan.index));
+  const shoreDice = new Rng(seed, 43, plan.index);
+  dressShore(extras, settings, coast, bridges, waters, sea, plan.airport, shoreDice);
   layHarbour(extras, settings, coast, bridges, waters, sea, new Rng(seed, 44, plan.index));
   dressWaters(extras, settings, ground, widths, sea, new Rng(seed, 48, plan.index));
   const shorePaths = extras.pathCount;
@@ -346,17 +348,24 @@ export function buildLots(
       blockOf.push(b);
     };
     if (zone === AIRPORT && plan.airport) {
+      const air = new Rng(seed, 49, plan.index);
+      const { inside, outside } = fenced(plan.airport, land);
+      const field = inside.sort((p, q) => area(q) - area(p))[0] ?? land;
       const from = extras.pathCount;
-      layAirport(
-        settings,
-        extras,
-        plan.airport,
-        land,
-        widths,
-        raise,
-        new Rng(seed, 49, plan.index),
-      );
-      addLot(land, AIRPORT, -1, PARK.none, from);
+      layAirport(settings, extras, plan.airport, field, raise, air);
+      addLot(field, AIRPORT, -1, PARK.none, from);
+      // A green strip along the coast road, with room to stop and watch the planes.
+      for (const piece of outside) {
+        if (area(piece) < 300) continue;
+        const first = extras.pathCount;
+        extras.land = piece;
+        const calm = area(piece) > 20_000;
+        const park = calm
+          ? layPark(extras, piece, false, { ...parks, kinds: [0, 1, 2] }, air)
+          : PARK.green;
+        extras.land = null;
+        addLot(piece, PARKS, -1, park, first);
+      }
       continue;
     }
     const r = rules[zone];

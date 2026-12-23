@@ -1,5 +1,5 @@
 /** Step 5: avenues cut an island into big blocks, zones colour them, streets cut them up. */
-import { cutOut, outlineOf } from "./airport";
+import { cutOut, middleOf } from "./airport";
 import type { Plan, Warp } from "./islands";
 import { edgeOf } from "./mainroads";
 import { atan2, clamp, cos, Rng, sin, TAU, turn } from "./num";
@@ -363,7 +363,7 @@ export function layStreets(
     labels.push({ text: ZONE_LABELS[name], x: bx, y: by, big: false });
   });
   if (site) {
-    const [x, y] = centroid(outlineOf(site));
+    const [x, y] = middleOf(site);
     labels.push({ text: ZONE_LABELS.airport, x, y, big: false });
   }
   const waters = plan.routes.map((r, i) =>

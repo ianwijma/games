@@ -131,6 +131,16 @@ export const CITY = {
     glow: [255, 200, 120, 90, 12, 0],
   },
 
+  /** Eight metres of the bridge that takes planes over a road and over water. It hangs in the air. */
+  taxideck: {
+    big: true,
+    solids: (s) => {
+      s.box([-4.4, 4.4], [-16, 16], [-1.4, 0], [74, 68, 84]);
+      s.box([-4.4, 4.4], [-10, 10], [0, 0.05], [60, 52, 73]);
+      s.box([-4.4, 4.4], [-0.3, 0.3], [0.05, 0.1], YELLOW);
+      for (const b of [-15.6, 15.6]) s.box([-4.4, 4.4], [b - 0.4, b + 0.4], [0, 1.1], PAPER);
+    },
+  },
   /** An airliner of 38 m, nose in its own direction. */
   jet: {
     big: true,

@@ -433,7 +433,8 @@ export function layIslands(
   let airports = Math.round(numberOf(settings, "airports"));
   for (const plan of order) {
     if (airports <= 0) break;
-    plan.airport = siteFor(settings, plan, new Rng(seeds.roads, 70, plan.index));
+    const dice = new Rng(seeds.roads, 70, plan.index);
+    plan.airport = siteFor(settings, plan, plans, plan.index > 0, dice);
     if (plan.airport) airports--;
   }
   for (const plan of plans) plan.hill = planHill(settings, plan, seeds.hills);

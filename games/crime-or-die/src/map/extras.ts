@@ -1,6 +1,6 @@
 /** What lies on top of the lots: alleys, paths, sports fields and things with their own place. */
 import { bytes, floats } from "./grow";
-import { cos, type Rng, sin, TAU } from "./num";
+import { clamp, cos, type Rng, sin, TAU } from "./num";
 import { area, clip, holds, oriented, type Poly, PolyList } from "./poly";
 import { SPOT } from "./types";
 
@@ -50,6 +50,41 @@ export function rounded(points: Point[], radius: number): Point[] {
       out.push([a[0] * p + x * q + b[0] * r, a[1] * p + y * q + b[1] * r]);
     }
   }
+  return out;
+}
+
+/** An open line with every corner turned into a bend of this radius, or as wide as fits. */
+export function bendy(points: Point[], radius: number): Point[] {
+  const n = points.length;
+  if (n < 3) return points;
+  const out: Point[] = [points[0] as Point];
+  for (let i = 1; i + 1 < n; i++) {
+    const [px, py] = points[i - 1] as Point;
+    const [x, y] = points[i] as Point;
+    const [qx, qy] = points[i + 1] as Point;
+    const [a, b] = [
+      Math.sqrt((x - px) * (x - px) + (y - py) * (y - py)) || 1,
+      Math.sqrt((qx - x) * (qx - x) + (qy - y) * (qy - y)) || 1,
+    ];
+    const [ax, ay, bx, by] = [(x - px) / a, (y - py) / a, (qx - x) / b, (qy - y) / b];
+    const c = clamp(ax * bx + ay * by, -0.98, 1);
+    // From the corner to where the bend begins.
+    const t = Math.min(radius * Math.sqrt((1 - c) / (1 + c)), a * 0.49, b * 0.49);
+    if (t < 1) {
+      out.push([x, y]);
+      continue;
+    }
+    const steps = c > 0.9 ? 3 : c > 0.5 ? 5 : 8;
+    for (let k = 0; k <= steps; k++) {
+      const s = k / steps;
+      const [p, q, r] = [(1 - s) * (1 - s), 2 * s * (1 - s), s * s];
+      out.push([
+        (x - ax * t) * p + x * q + (x + bx * t) * r,
+        (y - ay * t) * p + y * q + (y + by * t) * r,
+      ]);
+    }
+  }
+  out.push(points[n - 1] as Point);
   return out;
 }
 

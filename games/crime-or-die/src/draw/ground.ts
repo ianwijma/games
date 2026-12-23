@@ -436,7 +436,7 @@ export function* pathTiles(b: Built, land: Terrain, side: number): Generator<Til
 }
 
 /** Too thin to see from far away, and more than half of all there is to draw. */
-const THIN: number[] = [PATH.fence, PATH.picket, PATH.hedge];
+const THIN: number[] = [PATH.fence, PATH.picket, PATH.hedge, PATH.marking];
 /** Fences and hedges round the lots. They lie on top of everything of `pathTiles`. */
 export const fenceTiles = (b: Built, land: Terrain, side: number): Generator<Tile> =>
   lotPathTiles(b, land, side, (kind) => THIN.includes(kind));

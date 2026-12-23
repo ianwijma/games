@@ -177,7 +177,7 @@ describe("the city", () => {
   test("the code of the default city does not change by accident", () => {
     // Also checked in Chromium, Firefox and WebKit. When this changes on purpose, raise
     // GENERATOR_VERSION in link.ts, so the page can warn about old links.
-    expect(makeCity(defaults()).code).toMatchInlineSnapshot(`"K7SKA8"`);
+    expect(makeCity(defaults()).code).toMatchInlineSnapshot(`"6WUKT2"`);
   });
 
   test("every zone is there, close to its share", () => {
@@ -735,14 +735,14 @@ describe("the airport", () => {
       .filter((l) => island.lots.kind[l] === AIRPORT)
       .map((l) => polyAt(island.lots, l));
 
-  test("the main island has one, with two straight runways that stay on its ground", () => {
+  test("the main island has one, with runways that stay on its ground or lie in the sea", () => {
     for (const seed of ["a", "b", "c", "d", "e"]) {
       const city = makeCity(withSettings({ seed }));
       const grounds = city.islands.map(airportOf);
       expect(grounds.map((g) => g.length)).toEqual(grounds.map((_, i) => (i === 0 ? 1 : 0)));
       const [ground] = grounds[0] as [Poly];
       const runways = fieldsOf(city, SPORT.runway);
-      expect(runways.length, seed).toBe(2);
+      expect(runways.length, seed).toBeGreaterThan(0);
       for (const [x, y, ux, uy, w, d] of runways as [
         number,
         number,
@@ -752,6 +752,7 @@ describe("the airport", () => {
         number,
       ][]) {
         expect(w).toBeGreaterThan(400);
+        const inTheSea = !holds(ground, x, y);
         for (const [s, t] of [
           [-1, -1],
           [1, -1],
@@ -759,9 +760,83 @@ describe("the airport", () => {
           [-1, 1],
         ] as const) {
           const [u, v] = [(s * w) / 2, (t * d) / 2];
-          expect(holds(ground, x + u * ux - v * uy, y + u * uy + v * ux), seed).toBe(true);
+          const [px, py] = [x + u * ux - v * uy, y + u * uy + v * ux];
+          expect(holds(ground, px, py), seed).toBe(!inTheSea);
         }
       }
+    }
+  });
+
+  const longest = (city: City): number =>
+    Math.max(0, ...fieldsOf(city, SPORT.runway).map((f) => f[4] as number));
+  const alone = { "island-count": 1, "islet-count": 0 };
+
+  test("you can choose the kind: each has its own number of runways", () => {
+    const kinds: [layout: string, km: number, runways: number][] = [
+      ["airfield", 3, 1],
+      ["strip", 5.5, 1],
+      ["crossed", 5.5, 2],
+      ["sea", 5.5, 1],
+      ["hub", 8, 2],
+      ["hub", 13, 4],
+    ];
+    for (const [layout, km, runways] of kinds) {
+      const city = makeCity(withSettings({ ...alone, "airport-layout": layout, "hub-size": km }));
+      expect(fieldsOf(city, SPORT.runway).length, `${layout}, ${km} km`).toBe(runways);
+      // The one in the sea lies outside the city.
+      const [island] = city.islands as [Island];
+      const [x, y] = fieldsOf(city, SPORT.runway)[0] as [number, number];
+      const slab = {
+        x: Array.from(island.shoreKind, (_, i) => island.shore[i * 2] as number),
+        y: Array.from(island.shoreKind, (_, i) => island.shore[i * 2 + 1] as number),
+        tag: [],
+      };
+      expect(holds(slab, x, y), layout).toBe(layout !== "sea");
+    }
+  });
+
+  test("the bigger the city, the bigger its airport, and you can make it bigger or smaller", () => {
+    const sizes = [2, 4, 5.5, 9, 14].map((km) =>
+      longest(makeCity(withSettings({ ...alone, "hub-size": km }))),
+    );
+    for (let i = 1; i < sizes.length; i++) {
+      expect(sizes[i], sizes.join()).toBeGreaterThan(sizes[i - 1] as number);
+    }
+    const strip = { ...alone, "airport-layout": "strip" };
+    const [small, normal] = [70, 100].map((size) =>
+      longest(makeCity(withSettings({ ...strip, "airport-size": size }))),
+    ) as [number, number];
+    expect(small).toBeLessThan(normal * 0.85);
+  });
+
+  test("parked planes never touch, and none stands in a building", () => {
+    for (const layout of ["strip", "crossed", "sea", "hub"]) {
+      const city = makeCity(
+        withSettings({ ...alone, "airport-layout": layout, "hub-size": 8, "airport-life": 140 }),
+      );
+      const [island] = city.islands as [Island];
+      const jets: [number, number][] = [];
+      island.spotKind.forEach((kind, s) => {
+        if (kind !== SPOT.jet) return;
+        jets.push([
+          island.spots[s * SPOT_STRIDE] as number,
+          island.spots[s * SPOT_STRIDE + 1] as number,
+        ]);
+      });
+      expect(jets.length, layout).toBeGreaterThan(5);
+      jets.forEach(([x, y], i) => {
+        for (const [px, py] of jets.slice(0, i)) {
+          expect(Math.hypot(x - px, y - py), layout).toBeGreaterThan(36);
+        }
+        for (let b = 0; b < island.buildingKind.length; b++) {
+          const at = (k: number) => island.buildings[b * BUILDING_STRIDE + k] as number;
+          const [dx, dy] = [x - at(BUILDING.x), y - at(BUILDING.y)];
+          const u = Math.abs(dx * at(BUILDING.ux) + dy * at(BUILDING.uy));
+          const v = Math.abs(dy * at(BUILDING.ux) - dx * at(BUILDING.uy));
+          const inside = u < at(BUILDING.width) / 2 + 8 && v < at(BUILDING.depth) / 2 + 8;
+          expect(inside, `${layout}: a plane at ${x}, ${y}`).toBe(false);
+        }
+      });
     }
   });
 

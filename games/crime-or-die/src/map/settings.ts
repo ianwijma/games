@@ -596,12 +596,25 @@ export const MAP_SETTINGS: Setting[] = [
   num("Airport", "airports", "Airports", 1, [0, 3], [0, 400], 1, {
     hint: "The main island gets the first one. An island without room for one gets none",
   }),
-  num("Airport", "airport-length", "Length along the coast", 1380, [800, 2200], [600, 9000], 10, {
-    unit: "m",
-    hint: "On a normal main island. Smaller islands get a smaller airport",
-  }),
-  num("Airport", "airport-depth", "Depth, from sea to road", 760, [500, 1200], [380, 6000], 10, {
-    unit: "m",
+  {
+    kind: "choice",
+    group: "Airport",
+    name: "airport-layout",
+    label: "Kind of airport",
+    value: "mixed",
+    hint: "Without room for this kind you get a smaller one",
+    options: [
+      { value: "mixed", label: "What fits the size of the island" },
+      { value: "airfield", label: "Small airfield" },
+      { value: "strip", label: "One runway, curved terminal" },
+      { value: "crossed", label: "Two runways that cross" },
+      { value: "sea", label: "Runway in the sea" },
+      { value: "hub", label: "Big hub" },
+    ],
+  },
+  num("Airport", "airport-size", "Size", 100, [60, 160], [30, 300], 5, {
+    unit: "%",
+    hint: "At 100% it fits the island: a big city gets a big airport, a small one an airfield",
   }),
   num("Airport", "airport-life", "Planes and carts", 100, [0, 140], [0, 400], 5, { unit: "%" }),
 

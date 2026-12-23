@@ -127,6 +127,10 @@ export const PATH = {
   vines: 38,
   orchard: 39,
   tulips: 40,
+  /** Where planes drive, the weaker edge along it, and the yellow line down the middle. */
+  taxi: 41,
+  shoulder: 42,
+  marking: 43,
 } as const;
 /** Fields with rows, which run along the longest side of the field. */
 export const ROWS: number[] = [
@@ -179,7 +183,8 @@ export const SPORT = {
   /** Rows of containers as a painting, for when you are too far away to see the real ones. */
   stacks: 9,
   runway: 10,
-  taxiway: 11,
+  /** The strip past the end of a runway where nobody may land: yellow arrows towards the runway. */
+  blast: 11,
   /** Where a plane parks, with its nose in the direction of the field. */
   stand: 12,
   /** A round field on a farm, watered by an arm that turns round the middle. */
@@ -212,6 +217,7 @@ const SPOT_LIST = {
   channel: "culvert",
   airport: "jet propplane heli jetbridge baggage stairs fueltruck runlight windsock radar",
   fields: "fruittree",
+  runways: "taxideck",
 } as const;
 type Words<S extends string> = S extends `${infer A} ${infer B}` ? A | Words<B> : S;
 export type SpotName = Words<(typeof SPOT_LIST)[keyof typeof SPOT_LIST]>;

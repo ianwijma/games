@@ -634,6 +634,9 @@ const SURFACES = {
   vines: [0.36, 0.28, 0.21],
   orchard: [0.24, 0.35, 0.2],
   tulips: [0.52, 0.28, 0.36],
+  taxi: [0.235, 0.205, 0.285],
+  shoulder: [0.31, 0.29, 0.31],
+  marking: [0.88, 0.66, 0.24],
 } as const satisfies Record<string, Rgb>;
 
 export type SurfaceName = keyof typeof SURFACES;
@@ -705,6 +708,9 @@ export const PATH_SURFACE = surfaces(
   "vines",
   "orchard",
   "tulips",
+  "taxi",
+  "shoulder",
+  "marking",
 );
 
 /** For the "zone colours" layer, in the order of `ZONES`. */

@@ -121,7 +121,7 @@ void main() {
     float tile = s == ${S.alley} ? 1.0 : s == ${S.pavement} || s == ${S.path} ? 1.5 : 3.0;
     vec2 g = fract(vPos / tile);
     if (g.x < 0.25 / tile || g.y < 0.25 / tile) n -= 0.16 * seen(0.25);
-  } else if (s == ${S.asphalt} || s == ${S.yard} || s == ${S.lot}) {
+  } else if (s == ${S.asphalt} || s == ${S.yard} || s == ${S.lot} || s == ${S.taxi} || s == ${S.shoulder}) {
     if (hash(ivec2(floor(vPos / vec2(0.5, 3.0))), 7) > 0.985) n -= 0.22 * seen(0.5);
   } else if (s == ${S.sand}) {
     // Ripples, and here and there a shell.
@@ -320,11 +320,10 @@ void main() {
     if (!line && !edge) discard;
     c = line ? vec3(0.88, 0.66, 0.24) : vec3(0.66, 0.28, 0.26);
   } else if (vSize.z > 10.5) {
-    // A taxiway: a yellow middle line, a double one along the edge.
-    c = vec3(${(SURFACE_COLOURS[S.lot] ?? []).map((v) => (v * 1.12).toFixed(3)).join(",")});
+    // Past the end of a runway: yellow arrows that point at it.
+    c = vec3(0.19, 0.17, 0.22);
     n += (hash(ivec2(floor(vAt / 3.0)), 22) - 0.5) * 0.12 * seen(3.0);
-    float e = h.y - abs(vAt.y);
-    if (abs(vAt.y) < 0.24 || abs(e - 1.0) < 0.14 || abs(e - 1.6) < 0.14) c = mix(c, vec3(0.88, 0.66, 0.24), 0.9 * seen(0.3));
+    if (mod(vAt.x + abs(vAt.y), 15.0) < 1.8) c = mix(c, vec3(0.80, 0.60, 0.24), 0.85 * seen(1.2));
   } else if (vSize.z > 9.5) {
     // A runway: edges, a dashed middle, piano keys at both ends, numbers and black rubber.
     c = vec3(0.145, 0.13, 0.18);
