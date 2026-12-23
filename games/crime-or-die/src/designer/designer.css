@@ -667,6 +667,22 @@
 .cod-legs time {
   font-variant-numeric: tabular-nums;
 }
+/* The time before a ride: footsteps for the walk, and what is left of it in green. */
+.cod-legs .cod-gap {
+  --left: #46c98a;
+  height: 10px;
+  margin: 4px 0 3px;
+  border-radius: 3px;
+  background:
+    linear-gradient(to right, transparent var(--walk), var(--left) var(--walk)),
+    radial-gradient(circle, #cfc4dd 2.5px, transparent 3px) left center / 11px 10px repeat-x;
+}
+.cod-legs .cod-gap[data-tight] {
+  --left: var(--amber);
+}
+.cod-legs .cod-tight {
+  color: var(--amber);
+}
 .cod-legs b.cod-exit {
   display: inline-block;
   min-width: 20px;

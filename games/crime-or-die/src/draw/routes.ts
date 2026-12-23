@@ -44,11 +44,19 @@ export class Route {
   }
 }
 
+/** Where it stands still for a while. */
+export interface Halt {
+  /** Metres along the route. */
+  at: number;
+  /** A place in `TransitLine.stops`, and whether it goes along the path of the line or back. */
+  stop: number;
+  way: 1 | -1;
+}
+
 /** One stretch without turning back: a whole round, or only there or only back. */
 export interface Leg {
   route: Route;
-  /** Where it stops, in metres along the route. */
-  halts: number[];
+  halts: Halt[];
   /** The end is where it began. */
   ring: boolean;
   /** It comes from the sea, or goes there, instead of from a stop. */
@@ -122,15 +130,15 @@ export function overSwitch(line: TransitLine, d: number, way: number): number {
   return 2 * soft(way > 0 ? t : 1 - t) - 1;
 }
 
-/** Everything a line drives in one round. */
+/** Everything a line drives in one round. One that goes over the sea starts there, and ends there. */
 export function legsOf(t: Transit, line: TransitLine): Leg[] {
   const track = new Track(line);
   const bus = line.system === "bus";
   const bays = bus ? baysOf(t, line, track) : [];
+  // They are in order along the path already.
   const stops = line.stops
     .map((n) => t.stops[n])
-    .map((s) => (s ? along(line.path, s.x, s.y) : 0))
-    .sort((a, b) => a - b);
+    .map((s) => (s ? along(line.path, s.x, s.y) : 0));
   const side = (p: Spot, way: number): number =>
     way * (bus ? busSide(line, bays, p.d, way) : p.apart * overSwitch(line, p.d, way));
 
@@ -153,9 +161,10 @@ export function legsOf(t: Transit, line: TransitLine): Leg[] {
       if (way < 0) spots.reverse();
       for (const p of spots) {
         leg.route.add(...beside(p, side(p, way)), p.high);
-        const { halts } = leg;
-        if (stops.includes(p.d) && halts[halts.length - 1] !== leg.route.long) {
-          halts.push(leg.route.long);
+        const { halts, route } = leg;
+        const stop = stops.indexOf(p.d);
+        if (stop >= 0 && halts[halts.length - 1]?.at !== route.long) {
+          halts.push({ at: route.long, stop, way });
         }
       }
     }
@@ -215,5 +224,5 @@ export function legsOf(t: Transit, line: TransitLine): Leg[] {
   const [out, back] = [leg("stop", sea), leg(sea, "stop")];
   drive(out, 1);
   drive(back, -1);
-  return [out, back];
+  return sea === "sea" ? [back, out] : [out, back];
 }

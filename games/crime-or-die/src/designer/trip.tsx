@@ -2,8 +2,9 @@
  * The trip planner: tap where you are and where you want to go, and it says where to walk, get on,
  * change and get off. A first version of the transit app on the phone in the game.
  */
+import type { CSSProperties } from "react";
 import { lineColour } from "../draw/transit";
-import type { Island, Journey, Leg, TransitLine } from "../map/index";
+import type { Island, Journey, Leg, Ride, TransitLine, Walk } from "../map/index";
 
 export interface Spot {
   x: number;
@@ -35,35 +36,65 @@ const WORDS = {
   bus: "the bus",
 };
 
-function Walk({ leg, islands }: { leg: Leg & { kind: "walk" }; islands: Island[] }) {
+/** With less time left than this you have to hurry, in seconds. */
+const TIGHT = 20;
+/** Closer than this you are there already, in metres. */
+const THERE = 8;
+
+/** How much of the time before a ride goes to walking, and how much is left. */
+function Gap({ walk, ride }: { walk: Walk; ride: Ride }) {
+  const tight = ride.wait < TIGHT;
+  const part = (100 * walk.seconds) / (walk.seconds + ride.wait);
+  return (
+    <>
+      <span
+        className="cod-gap"
+        aria-hidden="true"
+        data-tight={tight || undefined}
+        style={{ "--walk": `${part.toFixed(1)}%` } as CSSProperties}
+      />
+      <span>
+        {clock(walk.seconds)} to get there, <b>{clock(ride.wait)} to spare</b>
+      </span>
+      {tight && <span className="cod-tight">Tight. The next one is {clock(ride.every)} later.</span>}
+    </>
+  );
+}
+
+function OnFoot({ leg, next, islands }: { leg: Walk; next?: Ride; islands: Island[] }) {
   const { from, to } = leg;
   const system = islands[to.island]?.transit.stops[to.stop]?.system;
-  // On your way out of a station the exit counts, on your way in the entrance.
   const change = from.stop >= 0 && to.stop >= 0;
+  const stay = leg.metres < THERE;
   return (
     <>
       <strong>
-        {change ? "Change: walk" : "Walk"} {metres(leg.metres)}
-        {system && change ? ` to ${WORDS[system]}` : ""}
+        {change ? "Change" : stay ? (next ? "Wait here" : "You are there") : "Walk"}
+        {system && change ? ` to ${stay ? "the other line" : WORDS[system]}` : ""}
+        {stay ? "" : change ? `, ${metres(leg.metres)}` : ` ${metres(leg.metres)}`}
       </strong>
+      {next && <Gap walk={leg} ride={next} />}
+      {/* On your way out of a station the exit counts, on your way in the entrance. */}
       {from.exit && (
         <span>
           Out by exit <b className="cod-exit">{from.exit}</b> {from.leads}
         </span>
       )}
-      <span>
-        To {to.name}
-        {to.exit && (
-          <>
-            , in by <b className="cod-exit">{to.exit}</b>
-          </>
-        )}
-      </span>
+      {!stay && (
+        <span>
+          To {to.stop < 0 ? "where you want to be" : to.name}
+          {to.exit && (
+            <>
+              , in by <b className="cod-exit">{to.exit}</b>
+            </>
+          )}
+        </span>
+      )}
     </>
   );
 }
 
-function Ride({ leg }: { leg: Leg & { kind: "ride" } }) {
+function OnBoard({ leg }: { leg: Ride }) {
   return (
     <>
       <strong>
@@ -131,7 +162,8 @@ export function TripPanel({
           ⇅
         </button>
       </div>
-      <div className="cod-board-body" aria-live="polite">
+      {/* The times count down, so they are not read out by themselves. */}
+      <div className="cod-board-body" aria-live={journey ? "off" : "polite"}>
         {journey === null && (
           <p className="cod-note cod-lost">
             No way there. Pick spots on land, on islands that are joined.
@@ -149,6 +181,8 @@ export function TripPanel({
               {journey.legs.map((leg, i) => {
                 const lines = leg.kind === "ride" ? (islands[leg.island]?.transit.lines ?? []) : [];
                 const line = leg.kind === "ride" ? (lines[leg.line] as TransitLine) : null;
+                const after = journey.legs[i + 1];
+                const next = after?.kind === "ride" ? after : undefined;
                 return (
                   // biome-ignore lint/suspicious/noArrayIndexKey: a trip can pass the same stop twice
                   <li key={`${i} ${leg.kind} ${leg.to.name}`}>
@@ -160,20 +194,23 @@ export function TripPanel({
                       />
                       <div>
                         {leg.kind === "walk" ? (
-                          <Walk leg={leg} islands={islands} />
+                          <OnFoot leg={leg} next={next} islands={islands} />
                         ) : (
-                          <Ride leg={leg} />
+                          <OnBoard leg={leg} />
                         )}
                       </div>
-                      <time>{clock(leg.seconds + (leg.kind === "ride" ? leg.wait : 0))}</time>
+                      {/* Before a ride: all the time you have until it leaves. */}
+                      <time>{clock(Math.round(leg.seconds) + Math.round(next?.wait ?? 0))}</time>
                     </button>
                   </li>
                 );
               })}
             </ol>
-            <p className="cod-note cod-lost">
-              Waiting is in it: about half of the time between two.
-            </p>
+            {journey.legs.length > 1 && (
+              <p className="cod-note cod-lost">
+                For when you leave now, with the timetable of what drives on the map.
+              </p>
+            )}
           </>
         )}
       </div>

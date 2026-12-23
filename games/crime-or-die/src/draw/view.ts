@@ -20,6 +20,7 @@ import {
   type Storeys,
   storeysAt,
   type Terrain,
+  type Timetable,
   type Totals,
   type Transit,
   type Widths,
@@ -551,6 +552,14 @@ export class CityView {
       const [sx, sy] = this.toScreen(cx + (x - cx) * grow, cy + (y - cy) * grow);
       return Math.hypot(sx - px, sy - py);
     });
+  }
+
+  /** When everything on the lines drives, and the time on that clock now, in seconds. */
+  get timetable(): Timetable {
+    return this.rides;
+  }
+  get clock(): number {
+    return this.moment;
   }
 
   /** What the one you follow is called. */

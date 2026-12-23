@@ -1,5 +1,5 @@
 import { expect, test, vi } from "vitest";
-import { DRIVE, defaults, makeCity } from "../map/index";
+import { type City, DRIVE, defaults, makeCity } from "../map/index";
 import { Rides } from "./rides";
 import { baysOf, busSide } from "./routes";
 
@@ -60,6 +60,52 @@ test("nothing ever jumps: it speeds up, brakes, and drives round at the end of t
     "tram switch",
   ]);
 });
+
+test("a train through the sea drives on to the next island, and comes back", () => {
+  const map = makeCity({ ...defaults(), "transit-mix": "tram-and-express-and-metro" });
+  const rides = Rides.of(map);
+  const lines = map.islands.flatMap((i) => i.transit.lines.map((line) => ({ line, name: i.name })));
+  let seen = 0;
+  lines.forEach(({ line, name }, service) => {
+    if (line.ends[1].kind !== "sea") return;
+    seen++;
+    const there = lines.findIndex(
+      (o) => o.name === line.to && o.line.to === name && o.line.system === line.system,
+    );
+    const [run, back] = [service, there].map((n) => {
+      const { island, index } = placeOf(map, n);
+      return rides.run(island, index, 1);
+    });
+    expect(run?.round).toBe(back?.round);
+    const round = run?.round as number;
+    const count = Math.round(round / (run?.every as number));
+    const step = 0.5;
+    let last = rides.where({ service, number: 0 }, 0);
+    for (let t = step; t < round; t += step) {
+      const now = rides.where({ service, number: 0 }, t);
+      if (!now || !last) throw new Error(`${line.name} to ${line.to} is gone after ${t} seconds`);
+      const jump = Math.hypot(now.x - last.x, now.y - last.y);
+      expect(jump, `${name} to ${line.to} after ${t} s`).toBeLessThan(DRIVE.metro.speed * step + 2);
+      last = now;
+    }
+    // From both sides it is the same train.
+    for (let number = 0; number < count; number++) {
+      const [a, b] = [service, there].map((n) => rides.where({ service: n, number }, 777));
+      expect(a).toEqual(b);
+    }
+  });
+  expect(seen).toBeGreaterThan(1);
+});
+
+/** Which island and which line the `n`th of everything that drives is. */
+function placeOf(map: City, n: number): { island: number; index: number } {
+  let [island, index] = [0, n];
+  while (index >= (map.islands[island]?.transit.lines.length ?? Infinity)) {
+    index -= map.islands[island]?.transit.lines.length ?? 0;
+    island++;
+  }
+  return { island, index };
+}
 
 test("a bus stands along the kerb at its stop, and drives in its lane everywhere else", () => {
   let seen = 0;

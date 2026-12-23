@@ -1,21 +1,24 @@
 /** What drives on the lines: trams, elevated trains, the metro and buses, each with its timetable. */
 import {
   boardOf,
+  type City,
   DRIVE,
   floorOfLine,
   heightAt,
   isSeen,
+  type Run,
   rideAt,
   rideTime,
   type System,
   type Terrain,
+  type Timetable,
   type Transit,
   type TransitLine,
   titleOf,
 } from "../map/index";
 import type { Bounds } from "./gl";
 import { DARK, PAPER } from "./palette";
-import { type Leg, legsOf } from "./routes";
+import { type Halt, type Leg, legsOf } from "./routes";
 import { type Colour, PATTERN, Solids } from "./solids";
 import { lineColour } from "./transit";
 
@@ -43,11 +46,23 @@ interface Phase {
 
 /** One line with its timetable. */
 interface Service {
+  /** A place in the list of islands, and in `Transit.lines` there. */
+  island: number;
+  index: number;
   line: TransitLine;
   colour: Colour;
   legs: Leg[];
   phases: Phase[];
+  /** When it comes in at every stop, in seconds since the start of its round. */
+  calls: { time: number; stop: number; way: 1 | -1 }[];
+  /** Seconds it drives here. */
+  own: number;
+  /** Seconds until it is back where it was. Longer when it goes to the next island in between. */
   round: number;
+  /** When in that round the part on this island starts. */
+  begin: number;
+  /** The other half of a line through the sea. The same trains drive there. */
+  other?: Service;
   count: number;
   /** From 0 to 1: how far the first one is on its way to where the next one starts. */
   start: number;
@@ -72,24 +87,39 @@ export interface RideSpot {
   dy: number;
 }
 
+/** What is left of `a` after as many times `b` as fit in it. Never below zero. */
+const rest = (a: number, b: number): number => ((a % b) + b) % b;
+
 /** Examples of what drives on the lines. Only to look at: the game runs its own. */
-export class Rides {
+export class Rides implements Timetable {
   private readonly services: Service[] = [];
   private readonly out = new Solids();
+  private islands = 0;
 
+  /** Everything that drives in a whole city. */
+  static of(city: City): Rides {
+    const rides = new Rides();
+    for (const { transit } of city.islands) rides.add(transit, city.terrain);
+    return rides;
+  }
+
+  /** Adds the lines of the next island. */
   add(t: Transit, terrain: Terrain) {
-    for (const line of t.lines) {
+    const island = this.islands++;
+    t.lines.forEach((line, index) => {
       const legs = legsOf(t, line);
-      if (legs.some((l) => l.halts.length === 0)) continue;
+      if (legs.some((l) => l.halts.length === 0)) return;
       const { system } = line;
       const { wait } = DRIVE[system];
       const phases: Phase[] = [];
+      const calls: Service["calls"] = [];
       let time = 0;
       legs.forEach((leg, n) => {
         const { halts, route, ring } = leg;
-        const [first, last] = [halts[0] as number, halts[halts.length - 1] as number];
-        const stand = (at: number) => {
+        const [first, last] = [(halts[0] as Halt).at, (halts[halts.length - 1] as Halt).at];
+        const stand = ({ at, stop, way }: Halt) => {
           phases.push({ time, leg: n, from: at, to: at });
+          calls.push({ time, stop, way });
           time += wait;
         };
         const ride = (from: number, to: number, half?: Phase["half"]) => {
@@ -98,39 +128,76 @@ export class Rides {
           time += half ? rideTime(system, metres * 2) / 2 : rideTime(system, metres);
         };
         if (leg.from === "sea") ride(0, first, "from");
-        halts.forEach((at, k) => {
-          stand(at);
+        halts.forEach((halt, k) => {
+          stand(halt);
           const next = halts[k + 1];
-          if (next !== undefined) ride(at, next);
+          if (next) ride(halt.at, next.at);
         });
         if (leg.to === "sea") ride(last, route.long, "to");
         if (ring) ride(last, first + route.long);
       });
-      const ends = t.lines.indexOf(line);
-      const names = boardOf(t, line.stops[0] as number).lines.find((l) => l.line === ends)?.stops;
-      this.services.push({
+      const names = boardOf(t, line.stops[0] as number).lines.find((l) => l.line === index)?.stops;
+      const service: Service = {
+        island,
+        index,
         line,
         colour: lineColour(line, t.lines),
         legs,
         phases,
+        calls,
+        own: time,
         round: time,
+        begin: 0,
         count: Math.max(1, Math.round(time / t.every[system])),
         // Lines that share a road do not all leave at the same moment.
         start: (this.services.length * 0.618) % 1,
         floor: floorOfLine(line),
         towards: names ? `${names[0]?.name} – ${names[names.length - 1]?.name}` : "",
         ground: (x, y) => heightAt(terrain, x, y),
-      });
-    }
+      };
+      this.join(service, t.every[system]);
+      this.services.push(service);
+    });
+  }
+
+  /** The two halves of a line through the sea have the same trains: first here, then there. */
+  private join(s: Service, every: number) {
+    if (s.line.ends[1].kind !== "sea") return;
+    const [x, y] = s.line.path.slice(-2) as unknown as [number, number];
+    const half = this.services.find((o) => {
+      if (o.other || o.line.ends[1].kind !== "sea") return false;
+      const [ox, oy] = o.line.path.slice(-2) as unknown as [number, number];
+      return Math.hypot(ox - x, oy - y) < 1;
+    });
+    if (!half) return;
+    const round = half.own + s.own;
+    const count = Math.max(1, Math.round(round / every));
+    Object.assign(half, { other: s, round, count });
+    Object.assign(s, { other: half, round, count, start: half.start, begin: half.own });
   }
 
   clear() {
     this.services.length = 0;
+    this.islands = 0;
   }
 
-  /** On which leg one is at this moment, and how far along it. */
-  private state(s: Service, number: number, now: number): [leg: Leg, at: number] {
-    const time = (now + ((number + s.start) * s.round) / s.count) % s.round;
+  /** When a line is at its stops, for who wants to plan a trip. */
+  run(island: number, line: number, way: 1 | -1): Run | undefined {
+    const s = this.services.find((o) => o.island === island && o.index === line);
+    if (!s) return undefined;
+    const every = s.round / s.count;
+    const comes = s.line.stops.map((_, stop) => {
+      const call = s.calls.find((c) => c.stop === stop && c.way === way);
+      return s.begin + (call?.time ?? 0) - s.start * every;
+    });
+    const { wait } = DRIVE[s.line.system];
+    return { every, round: s.round, comes, leaves: comes.map((time) => time + wait) };
+  }
+
+  /** On which leg one is at this moment, and how far along it. Null when it is on the other island. */
+  private state(s: Service, number: number, now: number): [leg: Leg, at: number] | null {
+    const time = rest(now + ((number + s.start) * s.round) / s.count - s.begin, s.round);
+    if (time >= s.own) return null;
     const { phases } = s;
     let [lo, hi] = [0, phases.length - 1];
     while (lo < hi) {
@@ -151,11 +218,21 @@ export class Rides {
     return [own, from + (metres > 0 ? rideAt(system, metres, seconds) : 0)];
   }
 
-  /** Where on its way a car is, or null when that part is already out at sea. */
-  private spot({ route, ring }: Leg, at: number): [number, number, number] | null {
-    if (ring) return route.spot(((at % route.long) + route.long) % route.long);
-    if (at < -0.01 || at > route.long + 0.01) return null;
-    return route.spot(at);
+  /**
+   * Where on its way a car is. In the middle of the sea the first cars are on the other half of the line
+   * already. Null past the end of the rails.
+   */
+  private spot(s: Service, leg: Leg, at: number): [number, number, number] | null {
+    const { route, ring } = leg;
+    if (ring) return route.spot(rest(at, route.long));
+    if (at >= -0.01 && at <= route.long + 0.01) return route.spot(at);
+    const there = s.other?.legs ?? [];
+    if (at > 0) {
+      const on = leg.to === "sea" ? there.find((l) => l.from === "sea") : undefined;
+      return on ? on.route.spot(at - route.long) : null;
+    }
+    const back = leg.from === "sea" ? there.find((l) => l.to === "sea") : undefined;
+    return back ? back.route.spot(back.route.long + at) : null;
   }
 
   /** Every tram, train and bus on the screen, of the floors you ask for. `now` in seconds. */
@@ -164,8 +241,9 @@ export class Rides {
     for (const s of this.services) {
       if (!wanted(s.floor)) continue;
       for (let k = 0; k < s.count; k++) {
-        const [leg, at] = this.state(s, k, now);
-        const middle = this.spot(leg, at);
+        const [leg, at] = this.state(s, k, now) ?? [];
+        if (!leg || at === undefined) continue;
+        const middle = this.spot(s, leg, at);
         if (!middle) continue;
         const [x, y] = middle;
         if (x < view.x0 - 50 || x > view.x1 + 50 || y < view.y0 - 50 || y > view.y1 + 50) continue;
@@ -177,11 +255,15 @@ export class Rides {
 
   /** Where one is now, to keep the camera on it. */
   where(id: RideId, now: number): RideSpot | null {
-    const s = this.services[id.service];
-    if (!s || id.number >= s.count) return null;
-    const [leg, at] = this.state(s, id.number, now);
-    const [p, q] = [this.spot(leg, at - 1) ?? this.spot(leg, at), this.spot(leg, at + 1)];
-    const middle = this.spot(leg, at);
+    const here = this.services[id.service];
+    if (!here || id.number >= here.count) return null;
+    // Over the sea you stay with it.
+    const on = this.state(here, id.number, now);
+    const s = on ? here : (here.other ?? here);
+    const [leg, at] = on ?? this.state(s, id.number, now) ?? [];
+    if (!leg || at === undefined) return null;
+    const middle = this.spot(s, leg, at);
+    const [p, q] = [this.spot(s, leg, at - 1) ?? middle, this.spot(s, leg, at + 1)];
     if (!p || !middle) return null;
     const [ex, ey] = [(q ?? middle)[0] - p[0], (q ?? middle)[1] - p[1]];
     const len = Math.hypot(ex, ey) || 1;
@@ -201,9 +283,10 @@ export class Rides {
       if (!isSeen(s.floor, floor)) return;
       const { cars, long } = CARS[s.line.system];
       for (let number = 0; number < s.count; number++) {
-        const [leg, at] = this.state(s, number, now);
+        const [leg, at] = this.state(s, number, now) ?? [];
+        if (!leg || at === undefined) continue;
         for (let k = 0; k < cars; k++) {
-          const spot = this.spot(leg, at + (k - (cars - 1) / 2) * long);
+          const spot = this.spot(s, leg, at + (k - (cars - 1) / 2) * long);
           if (!spot) continue;
           const { x, y, high } = this.lift(s, spot);
           const off = screen(x, y, high);
@@ -230,7 +313,8 @@ export class Rides {
     const { cars, long, wide, floor, high } = CARS[s.line.system];
     for (let k = 0; k < cars; k++) {
       const middle = at + (k - (cars - 1) / 2) * long;
-      const [p, q] = [this.spot(leg, middle - long * 0.36), this.spot(leg, middle + long * 0.36)];
+      const p = this.spot(s, leg, middle - long * 0.36);
+      const q = this.spot(s, leg, middle + long * 0.36);
       if (!p || !q) continue;
       const [dx, dy] = [q[0] - p[0], q[1] - p[1]];
       const len = Math.hypot(dx, dy) || 1;

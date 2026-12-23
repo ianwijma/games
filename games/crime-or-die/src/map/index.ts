@@ -11,7 +11,17 @@ export {
   storeysAt,
 } from "./floors";
 export { Assembly, generate, makeCity } from "./generate";
-export { type Journey, type Leg, type Place as TripPlace, Trips } from "./journey";
+export {
+  type Journey,
+  type Leg,
+  leavingAt,
+  type Ride,
+  type Run,
+  type Timetable,
+  type Place as TripPlace,
+  Trips,
+  type Walk,
+} from "./journey";
 export { LANDMARK_SPOT } from "./landmarks";
 export { type FromLink, fromQuery, GENERATOR_VERSION, type LinkExtras, toQuery } from "./link";
 export { Ways } from "./network";

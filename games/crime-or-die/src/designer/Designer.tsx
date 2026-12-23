@@ -17,6 +17,7 @@ import {
   type Label,
   LOOK_SETTINGS,
   landOn,
+  leavingAt,
   MAP_SETTINGS,
   PRESETS,
   type Preset,
@@ -457,6 +458,18 @@ function Studio({ link }: { link: FromLink }) {
     };
   }, [first, run, saveSoon, letGo]);
 
+  // A trip is for when you leave now, so its times go on while you look at it.
+  const planned = Boolean(trip?.journey);
+  useEffect(() => {
+    if (!planned) return;
+    const timer = setInterval(() => {
+      const v = view.current;
+      if (!v) return;
+      setTrip((t) => (t?.journey ? { ...t, journey: leavingAt(t.journey, v.clock) } : t));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [planned]);
+
   // Back and forward in the browser are undo and redo.
   useEffect(() => {
     const back = () => {
@@ -587,15 +600,15 @@ function Studio({ link }: { link: FromLink }) {
     setBoard(picked);
   };
   const plan = (next: Trip) => {
-    const c = city.current;
-    if (!c) return;
+    const [c, v] = [city.current, view.current];
+    if (!c || !v) return;
     setBoard(null);
     if (!next.from || !next.to) {
       setTrip({ ...next, journey: undefined });
       return;
     }
-    trips.current ??= new Trips(c);
-    const journey = trips.current.plan(next.from, next.to);
+    trips.current ??= new Trips(c, v.timetable);
+    const journey = trips.current.plan(next.from, next.to, v.clock);
     setTrip({ ...next, journey });
     if (!journey) return;
     const box = [Infinity, -Infinity, Infinity, -Infinity] as [number, number, number, number];
