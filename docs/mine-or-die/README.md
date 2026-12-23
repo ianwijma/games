@@ -1,6 +1,6 @@
 # Mine or Die: plan
 
-Status: slices 1A to 3B are built (the owner leads, a world can be saved, continued, exported and imported, the world streams to up to 20 players on maps up to 65,536 tiles a side, smelters and crafters make the whole recipe tree, tools speed up hand work and planted trees grow). Slice 4 (sound) is specced. The public release is called "Mine or Die" (decision 131).
+Status: slices 1A to 4 are built (sound and music, in PR 48; demo D8 waits for the owner; the owner leads, a world can be saved, continued, exported and imported, the world streams to up to 20 players on maps up to 65,536 tiles a side, smelters and crafters make the whole recipe tree, tools speed up hand work and planted trees grow). The public release is called "Mine or Die" (decision 131).
 
 Mine or Die is a co-op factory game for up to 20 friends, on phone and desktop. Its real job is to force one core feature: **save and resume beyond the life of a room, client-side only** (see [save-and-resume.md](save-and-resume.md)). The world rules are in [world.md](world.md).
 
@@ -166,7 +166,7 @@ The order is decided (decision 78): game slice first, each core piece when the g
 | 2    | 2B Save and resume         | Device id, save store, entry screen, continue, export and import, characters, the reload, release and iPhone handling (decisions 114 to 123).                                                                            | D4: video of play, close and continue with a new friend; preview link                            | [2b-save-resume.md](specs/2b-save-resume.md)   |
 | 2    | 2C Streaming, 20 players   | Head-only save, chunks streamed to guests, overview and minimap (decision 124), every map size, 20 players and the load test (decisions 121, 126, 127).                                                                  | D5: video, load-test table, one real phone session by the owner. Then the owner releases step 2. | [2c-stream-scale.md](specs/2c-stream-scale.md) |
 | 3    | 3A Full chain              | Arm (decision 98), smelter, crafter tiers, machine slots and "pick recipe" (decision 128), every recipe, price modes (decision 129).                                                                                     | D6: video ore to machine kit, preview link                                                       | [3a-full-chain.md](specs/3a-full-chain.md)     |
-| 3    | 3B Finish                  | Tools, planting, polish. Still silent.                                                                                                                                                                                   | D7: a full-day playtest. Then the owner releases step 3.                                         | [3b-finish.md](specs/3b-finish.md)             |
+| 3    | 3B Finish                  | Tools, planting, polish.                                                                                                                                                                                                 | D7: a full-day playtest. Then the owner releases step 3.                                         | [3b-finish.md](specs/3b-finish.md)             |
 | 4    | 4 Sound                    | Effect sounds for about everything (decision 139) and the chiptune music (decision 110).                                                                                                                                 | D8: video with sound, preview link. Then the owner releases step 4.                              | [4-sound.md](specs/4-sound.md)                 |
 | 5    | Upgrades (future)          | Spend money at day end on upgrades (decision 100). Not specced.                                                                                                                                                          | none yet                                                                                         | none                                           |
 
@@ -176,18 +176,18 @@ Strict order from 1A to 2C. 3A needs 2C, because machines sync through the strea
 
 ### Slice status
 
-| Slice | Status                               |
-| ----- | ------------------------------------ |
-| 0C    | Done                                 |
-| 1A    | Done                                 |
-| 1B    | Done                                 |
-| 1C    | Done                                 |
-| 2A    | Done                                 |
-| 2B    | Done                                 |
-| 2C    | Done                                 |
-| 3A    | Done                                 |
-| 3B    | Done                                 |
-| 4     | Design pass first (it depends on 2C) |
+| Slice | Status |
+| ----- | ------ |
+| 0C    | Done   |
+| 1A    | Done   |
+| 1B    | Done   |
+| 1C    | Done   |
+| 2A    | Done   |
+| 2B    | Done   |
+| 2C    | Done   |
+| 3A    | Done   |
+| 3B    | Done   |
+| 4     | Done   |
 
 Rule: slices 0C, 2A, 2B and 2C each start with a design pass against the real code in `packages/`. The pass must close the spec's "Open design findings", with `createTable` / `createRealtimeTable` reproductions first, and get an independent review before coding starts.
 

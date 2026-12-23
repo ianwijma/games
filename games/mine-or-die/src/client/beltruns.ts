@@ -113,6 +113,8 @@ function holdWork(h: Held, wire: readonly { item: ItemId; from: number; to: numb
 export interface BeltReader {
   /** The items on the belt tile at `k`, `i` as `[item, ticks along the tile]`, or undefined. */
   tile(k: string, i: number): BeltQueue | undefined;
+  /** The id of the run the belt tile at `k`, `i` is on, or undefined (no run, chunk not here). */
+  runOf(k: string, i: number): number | undefined;
   /** Where an item of `tile` is drawn, in ticks along its tile. */
   drawPos(e: readonly [unknown, number]): number;
   /** Splitters carry no items on a page; kept so a reader can stand in for the old simulation. */
@@ -398,6 +400,10 @@ export class BeltRuns implements BeltReader {
     }
     this.laneOf = `${k}:${i}`;
     return q.length > 0 ? q : undefined;
+  }
+
+  runOf(k: string, i: number): number | undefined {
+    return this.chunk(k)?.tiles.get(i)?.id;
   }
 
   tile(k: string, i: number): BeltQueue | undefined {

@@ -575,6 +575,20 @@ copies never pile up behind a stuck disk and a full save does not wait behind th
   is stuck on the same belt within 64 belt pieces. In every other case the old text stays. A crafter
   with a blocked belt says nothing yet.
 
+## Mine or Die: sound (step 4)
+
+- **An iPhone's silent switch mutes the game.** The page asks the browser for an "ambient" audio
+  session where it has one, so the player's own music goes on and the switch is obeyed. The
+  switch is the player's, and no setting in the game turns that off.
+- **Sounds are made in code.** Every effect and machine loop is a patch the page bakes into a
+  buffer once per audio context, and the music is played live from oscillators, so there are no
+  sound files and the 20 MB asset budget is not used. The cost is a short bake after the first tap:
+  an effect or loop that is not baked yet is skipped.
+- **One switch, no separate volumes.** Music and effects share the lobby's and the menu's sound
+  switch. There are no sliders for music, effects or machines.
+- **Only what is near is heard.** Effects and machine loops reach 14 tiles, with at most 12 effects
+  and 6 machine loops at once; a farther change in the world is silent.
+
 ## Not built yet (tracked here so it is not forgotten)
 
 - Server-side authority and matchmaking

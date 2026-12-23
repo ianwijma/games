@@ -45,6 +45,11 @@ const CHUNK = WORLD.chunk;
 /** One installed chunk. */
 export interface InstalledChunk {
   ver: number;
+  /**
+   * Page memory, not wire: a number new for every full install, carried on by the diffs on it. Two
+   * versions with the same `whole` are one line of changes (`chunkWhole`).
+   */
+  whole: number;
   content: ChunkContent;
   /** What `tileAt` and the drawing read: taken ore, trees, buildings. */
   delta: ChunkDelta;
@@ -103,6 +108,8 @@ export interface AreaCache {
   view: { seed: number; side: number; world: WorldView } | null;
   /** The items on belts (`advanceBelts`). */
   belts: BeltStore;
+  /** How many full installs this cache made: the last one's number is the next `whole`. */
+  wholes: number;
 }
 
 export function createAreaCache(): AreaCache {
@@ -128,6 +135,7 @@ export function createAreaCache(): AreaCache {
     resets: 0,
     view: null,
     belts: newBeltStore(),
+    wholes: 0,
   };
 }
 
@@ -165,9 +173,16 @@ function farthest(cache: AreaCache, spare: string): string | null {
   return far;
 }
 
-function install(cache: AreaCache, key: string, ver: number, content: ChunkContent): void {
+/** `whole`: that of the chunk a diff builds on; absent for a full chunk, which gets a new one. */
+function install(
+  cache: AreaCache,
+  key: string,
+  ver: number,
+  content: ChunkContent,
+  whole?: number,
+): void {
   const delta = deltaFrom(key, content);
-  cache.chunks.set(key, { ver, content, delta });
+  cache.chunks.set(key, { ver, whole: whole ?? ++cache.wholes, content, delta });
   cache.deltas[key] = delta;
   cache.iv[key] = ver;
   cache.drop.delete(key);
@@ -223,6 +238,7 @@ function applyChunk(cache: AreaCache, d: Record<string, unknown>): boolean {
   cache.asm = null;
   const merged = mergeParts(Array.from({ length: n }, (_, at) => asm.parts.get(at) as ChunkPart));
   let base: ChunkContent | null = null;
+  let whole: number | undefined;
   if (from !== undefined) {
     const have = cache.chunks.get(k);
     // A diff builds on one version only: a missing or other base is ignored and asked again.
@@ -231,13 +247,14 @@ function applyChunk(cache: AreaCache, d: Record<string, unknown>): boolean {
       return true;
     }
     base = have.content;
+    whole = have.whole;
   }
   const content = applyPart(base, merged);
   if (!content) {
     needAgain(cache, k);
     return true;
   }
-  install(cache, k, ver as number, content);
+  install(cache, k, ver as number, content, whole);
   return true;
 }
 
@@ -478,6 +495,17 @@ export const chunkInstalled = (cache: AreaCache, key: string): boolean => cache.
 /** The version of an installed chunk, or undefined. */
 export const chunkVersion = (cache: AreaCache, key: string): number | undefined =>
   cache.chunks.get(key)?.ver;
+
+/**
+ * The `whole` of an installed chunk, or undefined: new for every full install, the same across the
+ * diffs on it. A reader that compares two versions of a chunk does so only under one `whole`.
+ */
+export const chunkWhole = (cache: AreaCache, key: string): number | undefined =>
+  cache.chunks.get(key)?.whole;
+
+/** The content of an installed chunk, or undefined. Read only: a new version is a new object. */
+export const chunkContent = (cache: AreaCache, key: string): ChunkContent | undefined =>
+  cache.chunks.get(key)?.content;
 
 /** The keys of the installed chunks. */
 export const installedKeys = (cache: AreaCache): string[] => [...cache.chunks.keys()];

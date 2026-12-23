@@ -130,6 +130,7 @@ import {
   tipMs,
   type UiState,
 } from "./client/slots";
+import { useSounds } from "./client/sound/useSounds";
 import { tagLifts } from "./client/tags";
 import {
   Hotbar,
@@ -190,6 +191,9 @@ export type BoardProps = RealtimeBoardProps<
 const NOTE_MS = 2600;
 /** How long the price slip stays at a day's start (Defaults). */
 const SLIP_MS = 5000;
+
+/** No key and no stick pushes. */
+const NO_PUSH = { x: 0, y: 0 };
 
 /** Stands in for the price list before the round's state is known. */
 const NO_PRICES: Head["prices"] = {};
@@ -281,6 +285,10 @@ export function Board(props: BoardProps) {
   const testTools = useTestTools();
   const toolsRef = useRef(testTools);
   toolsRef.current = testTools;
+  // Sound: the frame loop and the actions below feed it (`client/sound`); it never throws.
+  const sounds = useSounds(props.chat, props.me, props.serverNow, props.phase);
+  /** What the frame's sound needs of the screen: how many things are open, and the price slip. */
+  const soundRef = useRef({ open: 0, slip: false });
 
   const rootRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -402,28 +410,36 @@ export function Board(props: BoardProps) {
     (action: Action): Promise<void> => {
       const p = propsRef.current;
       if (!enabledOf(p)) return Promise.resolve();
+      sounds.sent(action);
       return p.handle.act(action).then(
         (ans) => {
+          sounds.answered(action, ans.outcome);
           if (ans.outcome === "refused") showNote(ans.message ?? "Not now.");
         },
-        () => {},
+        () => sounds.answered(action, "cancelled"),
       );
     },
-    [showNote],
+    [showNote, sounds],
   );
 
   /**
    * An owner action whose verdict the screen waits for (a pick, then the let-in; an assign): the
    * refusal text, or null once the rules accepted it.
    */
-  const ask = useCallback(async (action: Action): Promise<string | null> => {
-    try {
-      const ans = await propsRef.current.handle.act(action);
-      return ans.outcome === "refused" ? (ans.message ?? "Not now.") : null;
-    } catch {
-      return "Not now.";
-    }
-  }, []);
+  const ask = useCallback(
+    async (action: Action): Promise<string | null> => {
+      sounds.sent(action);
+      try {
+        const ans = await propsRef.current.handle.act(action);
+        sounds.answered(action, ans.outcome);
+        return ans.outcome === "refused" ? (ans.message ?? "Not now.") : null;
+      } catch {
+        sounds.answered(action, "cancelled");
+        return "Not now.";
+      }
+    },
+    [sounds],
+  );
 
   // --- the HUD, the menu, the price slip ---------------------------------------------------------
 
@@ -502,6 +518,7 @@ export function Board(props: BoardProps) {
     if (tiles.length === 0) {
       const t = g.tiles[0] as GhostTile;
       showNote(g.problem(kind, t.x, t.y, t.rot) ?? M.cannotBuildThere);
+      sounds.ui("refused");
       return;
     }
     // A belt over a belt of the same way has nothing to do; one over another way turns it and
@@ -513,6 +530,7 @@ export function Board(props: BoardProps) {
     const slots = planSlots(inv, kind, uiRef.current.held, fresh);
     if (fresh > 0 && slots.length === 0) {
       showNote(M.nothingInSlot);
+      sounds.ui("refused");
       return;
     }
     const plan: { t: GhostTile; slot: number }[] = [];
@@ -526,10 +544,12 @@ export function Board(props: BoardProps) {
     layingRef.current = true;
     setLaying(todo.length);
     pendingRef.current = todo.map((t) => ({ kind, ...t, ok: null }));
+    /** The action sent that has no answer yet: the one a closed session leaves hanging. */
+    let unanswered: Action | null = null;
     try {
       for (let i = 0; i < todo.length; i++) {
         const t = todo[i] as GhostTile;
-        const ans = await propsRef.current.handle.act({
+        const action: Action = {
           type: "place",
           slot: (plan[i] as { slot: number }).slot,
           item: kind,
@@ -538,7 +558,12 @@ export function Board(props: BoardProps) {
           rot: t.rot,
           // A mine names the ore it was shown with, so the host builds what the ghost said.
           ...(kind === "mine" && g.ore ? { ore: g.ore } : {}),
-        });
+        };
+        sounds.sent(action);
+        unanswered = action;
+        const ans = await propsRef.current.handle.act(action);
+        unanswered = null;
+        sounds.answered(action, ans.outcome, t.over === "turn" ? { turned: true } : undefined);
         pendingRef.current = pendingRef.current.slice(1);
         setLaying(pendingRef.current.length);
         if (ans.outcome === "refused") {
@@ -549,22 +574,30 @@ export function Board(props: BoardProps) {
       }
     } catch {
       // The session closed under it: there is nothing more to place.
+      if (unanswered) sounds.answered(unanswered, "cancelled");
     } finally {
       pendingRef.current = [];
       layingRef.current = false;
       buildRef.current = unpin(dropGhost(buildRef.current));
       setLaying(0);
     }
-  }, [showNote]);
+  }, [showNote, sounds]);
 
   const turnBuild = useCallback(() => {
-    buildRef.current = turn(buildRef.current);
-  }, []);
+    const next = turn(buildRef.current);
+    if (next === buildRef.current) return;
+    buildRef.current = next;
+    sounds.ui("turn");
+  }, [sounds]);
 
   /** The player picked an ore for the mine ghost: the ghost wears it and the place names it. */
-  const pickBuildOre = useCallback((ore: ItemId) => {
-    buildRef.current = pickOre(buildRef.current, ore);
-  }, []);
+  const pickBuildOre = useCallback(
+    (ore: ItemId) => {
+      buildRef.current = pickOre(buildRef.current, ore);
+      sounds.ui("select");
+    },
+    [sounds],
+  );
 
   const picsRef = useRef<{
     belts: BeltRuns;
@@ -639,12 +672,16 @@ export function Board(props: BoardProps) {
     (i: number) => {
       const inv = mineRef.current?.inv ?? [];
       const r = slotTap(uiRef.current, i, inv, machineViewRef.current);
-      if (r.ui !== uiRef.current) setUi(r.ui);
+      const changed = r.ui !== uiRef.current;
+      if (changed) setUi(r.ui);
       if (r.send) run(r.send);
-      // The tap does what it did; the label only names what is in the slot (not after a move).
-      else if (inv[i]) showTip(i, tipMs(inv[i]));
+      else {
+        // The tap does what it did; the label only names what is in the slot (not after a move).
+        if (inv[i]) showTip(i, tipMs(inv[i]));
+        if (changed || inv[i]) sounds.ui("select");
+      }
     },
-    [run, setUi, showTip],
+    [run, setUi, showTip, sounds],
   );
   // A drag from one slot to another: the same `move` as tap-then-tap.
   const dropSlot = useCallback(
@@ -714,8 +751,10 @@ export function Board(props: BoardProps) {
     const action: Action = machine
       ? { type: "openMachine", x: machine.x, y: machine.y, id: machine.id }
       : { type: "openInv", player: who as string };
+    sounds.sent(action);
     p.handle.act(action).then(
       (ans) => {
+        sounds.answered(action, ans.outcome);
         if (ans.outcome !== "refused") return;
         showNote(ans.message ?? "Not now.");
         if (ask !== asked.current) return;
@@ -729,9 +768,9 @@ export function Board(props: BoardProps) {
           tellClose();
         }
       },
-      () => {},
+      () => sounds.answered(action, "cancelled"),
     );
-  }, [closeMachine, tellClose, setOthers, showNote]);
+  }, [closeMachine, tellClose, setOthers, showNote, sounds]);
   const inputOn = enabledOf(props);
   useEffect(() => {
     if (!inputOn) return;
@@ -764,6 +803,7 @@ export function Board(props: BoardProps) {
     (b: Building, who: { x: number; y: number } | null) => {
       if (who && !machineInReach(b, who)) {
         showNote(M.tooFar);
+        sounds.ui("refused");
         return;
       }
       // Another player's items, shown or still on their way, give way: nothing of them is kept now.
@@ -777,7 +817,7 @@ export function Board(props: BoardProps) {
       if (!uiRef.current.open) setUi(setOpen(uiRef.current, true));
       askOpen();
     },
-    [askOpen, setMachinePiece, setMachineSel, setOthers, setUi, showNote],
+    [askOpen, setMachinePiece, setMachineSel, setOthers, setUi, showNote, sounds],
   );
   const showRecipes = useCallback(
     (on: boolean) => {
@@ -870,13 +910,14 @@ export function Board(props: BoardProps) {
       if (!enabledOf(propsRef.current)) return;
       if (Math.hypot(them.x - me.x, them.y - me.y) > TUNING.buildReachTiles) {
         showNote(M.tooFar);
+        sounds.ui("refused");
         return;
       }
       closeMachine(false);
       wantInventory(cacheRef.current, who);
       askOpen();
     },
-    [askOpen, closeMachine, showNote],
+    [askOpen, closeMachine, showNote, sounds],
   );
   const toggleMenu = useCallback(() => setMenuOpen((open) => !open), []);
   const closeOptions = useCallback(() => setOptions(null), []);
@@ -931,6 +972,7 @@ export function Board(props: BoardProps) {
     openMachine,
     openOthers,
     askOpen,
+    sounds,
   });
   api.current = {
     run,
@@ -952,6 +994,7 @@ export function Board(props: BoardProps) {
     openMachine,
     openOthers,
     askOpen,
+    sounds,
   };
 
   // A held or highlighted slot that has been emptied is let go.
@@ -967,6 +1010,16 @@ export function Board(props: BoardProps) {
   // The bag's slots are on screen: the sheet's Items tab, or the machine panel (whatever tab was last).
   const bagShown = sheetShown && (machineSel !== null || ui.tab === "items");
   overlayRef.current = menuOpen || worldOpen || playersOpen || overviewOpen || options !== null;
+  // What is open, for the sound of opening and closing: the sheet or a machine's panel or another's
+  // items (one place on the screen), the menu, the overview, an options menu. None between days.
+  soundRef.current.open =
+    phase !== "day"
+      ? 0
+      : Number(sheetShown || others !== null) +
+        Number(menuOpen) +
+        Number(overviewOpen) +
+        Number(options !== null);
+  soundRef.current.slip = slip;
   // Between days the day-end sequence owns the screen (its report mounts the chat inline): the
   // floating button would sit over the player list. The options menu can open anywhere.
   useHideChat(
@@ -1187,6 +1240,7 @@ export function Board(props: BoardProps) {
       // host's own words for the other places that cannot take a tree.
       if (buildingAt(world, pick.tx, pick.ty)) {
         api.current.showNote(M.cannotPlantThere);
+        api.current.sounds.ui("refused");
         return;
       }
       const key = `${pick.tx},${pick.ty}`;
@@ -1576,6 +1630,29 @@ export function Board(props: BoardProps) {
         resetsSeen.n = area.resets;
         api.current.askOpen();
       }
+      // Last: what sounds is read from everything this frame has settled.
+      const k = keyMove(keys, run);
+      api.current.sounds.frame({
+        now: frame.now,
+        // The swing is drawn on this time: the strike sounds on it too.
+        drawAt: now,
+        restored: frame.restored,
+        head,
+        latest: frame.latest,
+        events: frame.events,
+        scene,
+        seat,
+        drawn: me ? drawn : null,
+        predicted: frame.predicted,
+        camera: cam,
+        push: !enabledOf(p) || !dayOn ? NO_PUSH : k.x !== 0 || k.y !== 0 ? k : stick,
+        cache: area,
+        world,
+        belts: pics.belts,
+        rate,
+        open: soundRef.current.open,
+        slip: soundRef.current.slip,
+      });
     };
     raf = requestAnimationFrame(loop);
 

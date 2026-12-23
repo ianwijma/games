@@ -217,7 +217,7 @@ function AttachedBoard({
               backToLobby={() => (world ? world.backToLobby() : session.backToLobby())}
               leave={leave}
               serverNow={session.serverNow}
-              chat={{ inline: inlineChat }}
+              chat={{ inline: inlineChat, messages: session.chat }}
               kept={session.kept}
               {...(joinActions && { joinActions })}
               {...(area && { areaCache: area.get(), areaVersion })}

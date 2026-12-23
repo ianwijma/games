@@ -206,7 +206,21 @@ export interface Motion {
 }
 
 /** One whole swing: its four frames. */
-const SWING_CYCLE_MS = SWING_FRAME_MS * POSE_FRAMES;
+export const SWING_CYCLE_MS = SWING_FRAME_MS * POSE_FRAMES;
+
+/** The frame of the swing that is the strike: the one the sound follows. */
+export const STRIKE_FRAME = 2;
+
+/** A memory for a player seen for the first time. */
+export const newMotion = (): Motion => ({
+  x: 0,
+  y: 0,
+  phase: 0,
+  movedAt: -1e9,
+  seen: false,
+  at: Number.NEGATIVE_INFINITY,
+  extra: 0,
+});
 
 /**
  * Moves the memory to the new position: walking adds to the stride, a jump only resets it. With
@@ -1123,15 +1137,7 @@ export function createRenderer(
       const p = players[i] as ScenePlayer;
       let m = motions[p.seat];
       if (!m) {
-        m = {
-          x: 0,
-          y: 0,
-          phase: 0,
-          movedAt: -1e9,
-          seen: false,
-          at: Number.NEGATIVE_INFINITY,
-          extra: 0,
-        };
+        m = newMotion();
         motions[p.seat] = m;
       }
       stepMotion(m, p.x, p.y, now, p.tool === true);

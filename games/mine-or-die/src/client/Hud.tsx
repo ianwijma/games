@@ -6,7 +6,7 @@
  * options menu of a building. Plain buttons, all `data-control`, in the dark skin of the inventory sheet.
  */
 import type { PlayerId } from "@games/game";
-import { useTestTools, useWorldSave } from "@games/react";
+import { SoundToggle, useTestTools, useWorldSave } from "@games/react";
 import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
 import type { AreaCache } from "../area/guest";
 import type { ItemId } from "../items";
@@ -278,8 +278,8 @@ export function EndDayVote({
 }
 
 /**
- * The menu sheet: the vote to end the day, "Waiting to join" (owner, while anyone is pending),
- * reports, the seed, and (owner) the world settings.
+ * The menu sheet: the vote to end the day, the sound switch, "Waiting to join" (owner, while anyone
+ * is pending), reports, the seed, and (owner) the world settings.
  */
 export function Menu({
   game,
@@ -333,6 +333,11 @@ export function Menu({
       <div className="mod-menu-scroll" data-scroll="y">
         <Section title="Day">
           <EndDayVote hud={hud} onVote={onVote} />
+        </Section>
+        <Section title="Sound">
+          <div className="mod-menu-sound">
+            <SoundToggle />
+          </div>
         </Section>
         {isOwner && joins && joins.joiners.length > 0 && (
           // The shell's own banner steps aside while this is on screen (`mine-or-die.css`).

@@ -4,6 +4,7 @@
  * frame per animation frame. Frames never go through React state.
  */
 import type {
+  ChatChannel,
   Phase,
   PlayerId,
   SaveEnvelope,
@@ -375,7 +376,11 @@ export interface RealtimeBoardProps<
    * in (transcript and composer, no button). While mounted, the shell hides the floating chat.
    * Absent when the shell has no chat.
    */
-  chat?: { inline(): ReactNode };
+  chat?: {
+    inline(): ReactNode;
+    /** The room's messages, to read (a sound for a new line): not to send with. */
+    messages: Pick<ChatChannel, "subscribe" | "getSnapshot">;
+  };
   /**
    * Host store reader (see `RealtimeContext.keep`). The host reads its own map; a guest asks the
    * host and the board re-renders when the answer arrives. `keys()` is null until known.

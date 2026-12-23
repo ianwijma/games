@@ -9,6 +9,8 @@
  * `hidden` while any mounted caller of `useHideChat` passes true). The real one is tested in
  * `packages/react`.
  */
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import type { RealtimeHandle } from "@games/realtime";
 import {
   act,
@@ -105,6 +107,8 @@ vi.mock("@games/react", async (importOriginal) => ({
 const drawn = vi.hoisted(() => ({
   clocks: [] as ({ tick: number; rate: number } | undefined)[],
   standing: [] as (boolean | undefined)[],
+  /** The time each draw was given: the swing is drawn on it. */
+  nows: [] as number[],
 }));
 vi.mock("./client/render", async (importOriginal) => {
   const real = await importOriginal<typeof import("./client/render")>();
@@ -117,12 +121,27 @@ vi.mock("./client/render", async (importOriginal) => {
         draw: (...a: Parameters<typeof renderer.draw>) => {
           drawn.clocks.push(a[4]?.clock && { tick: a[4].clock.tick, rate: a[4].clock.rate });
           drawn.standing.push(a[4]?.standing);
+          drawn.nows.push(a[3] as number);
           return renderer.draw(...a);
         },
       };
     },
   };
 });
+
+// The sound hook is replaced by one that records what the board asks of it (`client/sound` has its
+// own tests, and `sounds.session.test.ts` plays real sessions through the real director).
+const sound = vi.hoisted(() => ({
+  /** The arguments the board gave the hook each render. */
+  args: [] as unknown[][],
+  api: { frame: vi.fn(), ui: vi.fn(), sent: vi.fn(), answered: vi.fn() },
+}));
+vi.mock("./client/sound/useSounds", () => ({
+  useSounds: (...args: unknown[]) => {
+    sound.args.push(args);
+    return sound.api;
+  },
+}));
 
 type Register = () => () => void;
 const HideChat = createContext<Register | null>(null);
@@ -198,6 +217,9 @@ beforeEach(() => {
   hostTick = 1;
   drawn.clocks = [];
   drawn.standing = [];
+  drawn.nows = [];
+  sound.args.length = 0;
+  for (const fn of Object.values(sound.api)) fn.mockClear();
   vi.stubGlobal("requestAnimationFrame", (cb: FrameRequestCallback) => queue.push(cb));
   vi.stubGlobal("cancelAnimationFrame", () => {});
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
@@ -3967,10 +3989,12 @@ describe("Board: planting by tap (3B)", () => {
     plantTree(rig.world, young.x, young.y, GROW_TICKS);
     const m = mount(1, { rig });
     click(slot(0));
+    sound.api.ui.mockClear();
     tapAt(rig, tile);
     await act(async () => {});
     expect(m.act).not.toHaveBeenCalled();
     expect($('[role="status"]').textContent).toBe(M.cannotPlantThere);
+    expect(sound.api.ui.mock.calls).toEqual([["refused"]]);
     tapAt(rig, next, 2);
     expect(m.act).toHaveBeenLastCalledWith({ type: "work", x: next.x, y: next.y });
     // The tile is a young tree by what the page holds: the host will say it is still growing.
@@ -4046,5 +4070,381 @@ describe("Board: the tip of a tool and of a sapling (3B)", () => {
     expect($(".mod-tip-name").textContent).toBe("Sapling ×4");
     expect(hint(3)).toBeNull();
     expect($(".mod-tip-name").textContent).toBe("Wood ×3");
+  });
+});
+
+// --- step 4: sound ---------------------------------------------------------------------------------
+
+describe("Board: sound (step 4)", () => {
+  const { frame, ui, sent, answered } = sound.api;
+  /** The facts the board gave the sound on its newest frame. */
+  const facts = (): Record<string, unknown> => {
+    const call = frame.mock.calls[frame.mock.calls.length - 1];
+    if (!call) throw new Error("no frame call");
+    return call[0] as Record<string, unknown>;
+  };
+  const uiNames = (): unknown[] => ui.mock.calls.map((c) => c[0]);
+
+  it("makes the hook with the room's chat, your id and the relay's clock", () => {
+    const rig = createRig(1);
+    mount(1, { rig });
+    const [chat, me, now] = sound.args[0] as [unknown, unknown, unknown];
+    expect(chat).toBeUndefined();
+    expect(me).toBe(rig.ids[0]);
+    expect(typeof now).toBe("function");
+  });
+
+  it("one frame call at the end of each frame, with what the frame settled", () => {
+    const m = mount(1);
+    frame.mockClear();
+    m.pump(3);
+    expect(frame).toHaveBeenCalledTimes(3);
+    expect(facts()).toMatchObject({
+      seat: 0,
+      restored: false,
+      open: 0,
+      rate: 1,
+      push: { x: 0, y: 0 },
+    });
+    const f = facts() as unknown as {
+      head: Head;
+      cache: AreaCache;
+      scene: { seat: number }[];
+      drawn: unknown;
+    };
+    expect(f.head.phase).toBe("day");
+    expect(f.cache).toBe(m.cache);
+    expect(f.scene.map((s) => s.seat)).toEqual([0]);
+    expect(f.drawn).not.toBeNull();
+  });
+
+  it("the round's phase goes to the hook, not through the frames: the end is heard from the shell", () => {
+    const options: { phase: "playing" | "ended" } = { phase: "playing" };
+    const m = mount(1, options);
+    const last = (): unknown => (sound.args[sound.args.length - 1] as unknown[])[3];
+    expect(last()).toBe("playing");
+    expect(facts()).not.toHaveProperty("round");
+    // The round ends while the board is up.
+    options.phase = "ended";
+    m.refresh();
+    m.pump();
+    expect(last()).toBe("ended");
+    expect(facts()).not.toHaveProperty("round");
+    act(() => root.render(null));
+    // A board that comes up on the results is told "ended" from its first render.
+    sound.args.length = 0;
+    mount(1, { phase: "ended" });
+    expect((sound.args[0] as unknown[])[3]).toBe("ended");
+    act(() => root.render(null));
+  });
+
+  it("a movement key reaches the frame", () => {
+    const walker = mount(1);
+    key("KeyD");
+    walker.pump();
+    expect(facts().push).toMatchObject({ x: expect.any(Number), y: expect.any(Number) });
+    expect(facts().push).not.toEqual({ x: 0, y: 0 });
+    key("KeyD", "keyup");
+    walker.pump();
+    expect(facts().push).toEqual({ x: 0, y: 0 });
+  });
+
+  it("every action is sent before it is answered: a move", async () => {
+    const rig = createRig(1);
+    rig.give(0, "wood", 3);
+    mount(1, { rig });
+    click($('button[aria-label="Open inventory"]'));
+    click(slot(0));
+    expect(sent).not.toHaveBeenCalled();
+    await act(async () => {
+      slot(7).click();
+    });
+    const move = { type: "move", from: 0, to: 7 };
+    expect(sent).toHaveBeenCalledTimes(1);
+    expect(sent).toHaveBeenCalledWith(move);
+    expect(answered).toHaveBeenCalledTimes(1);
+    expect(answered).toHaveBeenCalledWith(move, "accepted");
+    expect(
+      (sent.mock.invocationCallOrder[0] ?? 0) < (answered.mock.invocationCallOrder[0] ?? 0),
+    ).toBe(true);
+  });
+
+  it("a refusal is answered once as refused, and the page adds no second sound of its own", async () => {
+    const rig = createRig(1);
+    rig.give(0, "wood", 3);
+    mount(1, { rig, answer: { outcome: "refused", message: "Too far away." } });
+    click($('button[aria-label="Open inventory"]'));
+    click(slot(0));
+    ui.mockClear();
+    await act(async () => {
+      slot(7).click();
+    });
+    expect(answered).toHaveBeenCalledWith({ type: "move", from: 0, to: 7 }, "refused");
+    expect($(".mod-note").textContent).toBe("Too far away.");
+    expect(ui).not.toHaveBeenCalled();
+  });
+
+  it("an action whose session closed is answered as cancelled", async () => {
+    const rig = createRig(1);
+    rig.give(0, "wood", 3);
+    mount(1, {
+      rig,
+      respond: () => Promise.reject(new Error("closed")),
+    });
+    click($('button[aria-label="Open inventory"]'));
+    click(slot(0));
+    await act(async () => {
+      slot(7).click();
+    });
+    expect(answered).toHaveBeenCalledWith({ type: "move", from: 0, to: 7 }, "cancelled");
+  });
+
+  it("an ask the owner waits for (Go on) is sent and answered too", async () => {
+    const rig = createRig(2);
+    rig.state.waiting = true;
+    mount(2, { rig });
+    const goOn = [...host.querySelectorAll<HTMLButtonElement>("button")].find((b) =>
+      b.textContent?.startsWith("Go on"),
+    );
+    await act(async () => {
+      goOn?.click();
+    });
+    expect(sent).toHaveBeenCalledWith({ type: "goOn" });
+    expect(answered).toHaveBeenCalledWith({ type: "goOn" }, "accepted");
+  });
+
+  it("a tap on another player: openInv is sent and answered", async () => {
+    const rig = createRig(2);
+    const flat = rig.find((t) => t.ground === 0 && t.ore === null && !t.tree) as {
+      x: number;
+      y: number;
+    };
+    rig.place(0, flat.x + 0.5, flat.y + 0.5);
+    rig.place(1, flat.x + 1.5, flat.y + 0.5);
+    mount(2, { rig });
+    const me = rig.head.players[rig.ids[0] as string] as { x: number; y: number };
+    const p = rig.head.players[rig.ids[1] as string] as { x: number; y: number };
+    const feet = toScreen({ x: me.x, y: me.y, zoom: 1, w: W, h: WORLD_H }, p.x, p.y);
+    pointer($(".mod-canvas"), "pointerdown", 1, feet.x, feet.y - 22);
+    await act(async () => {
+      $(".mod-canvas").dispatchEvent(
+        new PointerEvent("pointerup", {
+          pointerId: 1,
+          pointerType: "touch",
+          clientX: feet.x + 1,
+          clientY: feet.y - 21,
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+    });
+    const open = { type: "openInv", player: rig.ids[1] };
+    expect(sent).toHaveBeenCalledWith(open);
+    expect(answered).toHaveBeenCalledWith(open, "accepted");
+  });
+
+  it("a confirmed build whose session closed is answered as cancelled", async () => {
+    const rig = createRig(1);
+    const at = standBeforeRun(rig, 1);
+    rig.give(0, "belt", 3);
+    const m = mount(1, { rig, respond: () => Promise.reject(new Error("closed")) });
+    click(slot(0));
+    m.pump();
+    await act(async () => {
+      $(".mod-confirm").click();
+    });
+    const place = { type: "place", slot: 0, item: "belt", x: at.x + 2, y: at.y, rot: 0 };
+    expect(sent).toHaveBeenCalledWith(place);
+    expect(answered).toHaveBeenCalledTimes(1);
+    expect(answered).toHaveBeenCalledWith(place, "cancelled");
+  });
+
+  it("a belt placed is sent and answered; one that turns a belt says so", async () => {
+    const rig = createRig(1);
+    const at = standBeforeRun(rig, 1);
+    rig.give(0, "belt", 3);
+    const m = mount(1, { rig });
+    click(slot(0));
+    m.pump();
+    await act(async () => {
+      $(".mod-confirm").click();
+    });
+    const place = { type: "place", slot: 0, item: "belt", x: at.x + 2, y: at.y, rot: 0 };
+    expect(sent).toHaveBeenCalledWith(place);
+    expect(answered).toHaveBeenCalledWith(place, "accepted", undefined);
+
+    // A belt there already, pointing another way: the same ghost turns it.
+    sent.mockClear();
+    answered.mockClear();
+    rig.put("belt", at.x + 2, at.y, 1);
+    m.refresh();
+    m.pump();
+    await act(async () => {
+      $(".mod-confirm").click();
+    });
+    expect(sent).toHaveBeenCalledWith(place);
+    expect(answered).toHaveBeenCalledWith(place, "accepted", { turned: true });
+  });
+
+  it("a refused place in a line is answered as refused and the rest is not sent", async () => {
+    const rig = createRig(1);
+    standBeforeRun(rig, 1);
+    rig.give(0, "belt", 3);
+    const m = mount(1, { rig, answer: { outcome: "refused", message: "You cannot build there." } });
+    click(slot(0));
+    m.pump();
+    ui.mockClear();
+    await act(async () => {
+      $(".mod-confirm").click();
+    });
+    expect(sent).toHaveBeenCalledTimes(1);
+    expect(answered).toHaveBeenCalledTimes(1);
+    expect((answered.mock.calls[0] as unknown[])[1]).toBe("refused");
+    expect(ui).not.toHaveBeenCalled();
+  });
+
+  it("the page's own sounds: a slot tapped that sends nothing, the ghost turned", () => {
+    const rig = createRig(1);
+    standBeforeRun(rig, 1);
+    rig.give(0, "wood", 3);
+    rig.give(0, "belt", 3);
+    const m = mount(1, { rig });
+    click(slot(0));
+    expect(uiNames()).toEqual(["select"]);
+    click(slot(1));
+    m.pump();
+    expect(uiNames()).toEqual(["select", "select"]);
+    ui.mockClear();
+    // A belt in hand: the button and the key both turn the ghost.
+    click($(".mod-turn"));
+    key("KeyR");
+    expect(uiNames()).toEqual(["turn", "turn"]);
+    // Keys with nothing to turn make no sound.
+    ui.mockClear();
+    click(slot(1));
+    m.pump();
+    key("KeyR");
+    expect(uiNames()).toEqual(["select"]);
+  });
+
+  it("a refusal of the page itself sounds once: confirm over the pit, with the note", () => {
+    const rig = createRig(1);
+    const c = pitCentre(rig.state.settings.side);
+    rig.place(0, c - 2 + 0.5, c + 0.5);
+    (rig.state.players[rig.ids[0] as string] as { face: number }).face = 0;
+    rig.give(0, "belt", 3);
+    const m = mount(1, { rig });
+    click(slot(0));
+    m.pump();
+    ui.mockClear();
+    click($(".mod-confirm"));
+    expect(m.act).not.toHaveBeenCalled();
+    expect($('[role="status"]').textContent).toBe("You cannot build there.");
+    expect(uiNames()).toEqual(["refused"]);
+    expect(sent).not.toHaveBeenCalled();
+  });
+
+  it("counts what is open: the sheet, the menu, both; none when the day ends", () => {
+    const m = mount(1);
+    m.pump();
+    expect(facts().open).toBe(0);
+    click($(".mod-invbtn"));
+    m.pump();
+    expect(facts().open).toBe(1);
+    click($(".mod-menubtn"));
+    m.pump();
+    expect(facts().open).toBe(2);
+    click($(".mod-invbtn"));
+    m.pump();
+    expect(facts().open).toBe(1);
+    // The day ends under the page's eyes: nothing counts, and nothing of it is a sound.
+    m.rig.state.phase = "shift";
+    m.rig.head.reportId = m.rig.head.day;
+    m.refresh();
+    m.pump();
+    expect(facts().open).toBe(0);
+  });
+
+  it("the swing is read on the time the renderer draws with (`drawAt`), each frame", () => {
+    const m = mount(1);
+    m.pump(3);
+    const f = facts() as { drawAt: number };
+    expect(Number.isFinite(f.drawAt)).toBe(true);
+    expect(f.drawAt).toBe(drawn.nows.at(-1));
+    // Every frame: what was drawn and what sounds share the clock.
+    frame.mockClear();
+    drawn.nows = [];
+    m.pump(4);
+    expect(frame.mock.calls.map((c) => (c[0] as { drawAt: number }).drawAt)).toEqual(drawn.nows);
+  });
+
+  it("the sound gets the rate the factory runs at: 0 for a wait, an owner who is away, an overlay, a day's end", () => {
+    const advance = vi.spyOn(BeltRuns.prototype, "advance");
+    const beltRate = (): unknown => advance.mock.calls.at(-1)?.[3];
+    const input = { on: true };
+    const overlay: { at: "reconnecting" | "waiting" | "switching-host" | null } = { at: null };
+    const m = mount(2, { isOwner: false, input, overlay });
+    const same = (rate: number): void => {
+      expect(beltRate()).toBe(rate);
+      expect(facts().rate).toBe(rate);
+      expect(drawn.standing.at(-1)).toBe(rate === 0);
+    };
+    same(1);
+    // The owner is away: the guest's input is off, no overlay.
+    input.on = false;
+    m.refresh();
+    m.pump(2);
+    same(0);
+    input.on = true;
+    m.refresh();
+    m.pump();
+    same(1);
+    for (const kind of ["reconnecting", "waiting", "switching-host"] as const) {
+      overlay.at = kind;
+      m.refresh();
+      m.pump(2);
+      same(0);
+      overlay.at = null;
+      m.refresh();
+      m.pump();
+      same(1);
+    }
+    // The day ends.
+    m.rig.state.phase = "shift";
+    m.refresh();
+    m.pump();
+    same(0);
+  });
+
+  it("the price slip is up at a day's start and gone when it is closed", () => {
+    const m = mount(1);
+    m.pump();
+    expect(facts().slip).toBe(true);
+    click($(".mod-slip"));
+    m.pump();
+    expect(facts().slip).toBe(false);
+  });
+
+  it("the menu has a Sound section after Day, with the shared switch, for the owner and for a guest", () => {
+    for (const isOwner of [true, false]) {
+      const m = mount(1, { isOwner });
+      m.pump();
+      click($(".mod-menubtn"));
+      const titles = [...host.querySelectorAll(".mod-menu .mod-section h3")].map(
+        (h) => h.textContent,
+      );
+      expect(titles.slice(0, 2)).toEqual(["Day", "Sound"]);
+      const toggle = $<HTMLInputElement>('.mod-menu .mod-menu-sound input[role="switch"]');
+      expect(toggle.closest("label")?.textContent).toContain("Sound");
+      act(() => root.render(null));
+    }
+  });
+
+  it("the menu's switch is a 44 px target in the menu's skin", () => {
+    const css = readFileSync(join(__dirname, "client", "mine-or-die.css"), "utf8");
+    const rule = /\.mod-menu-sound \.switch \{([^}]*)\}/.exec(css)?.[1] ?? "";
+    expect(Number(/min-height:\s*(\d+)px/.exec(rule)?.[1])).toBeGreaterThanOrEqual(44);
+    // Its text may wrap in the 320 px a small phone leaves it.
+    expect(css).toMatch(/\.mod-menu-sound \.switch-text \{[^}]*min-width: 0/);
   });
 });

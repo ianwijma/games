@@ -1698,6 +1698,53 @@ body:has(.mod-menu-joins) .join-banner {
   margin-top: 6px;
 }
 
+/*
+ * The shared sound switch (`SoundToggle`, classes `switch*` from the shell's table.css) in the
+ * menu's dark skin: a plate like the menu's buttons, 48 px high, the whole row the touch target.
+ * At 320 px the text column is still 190 px wide, and it wraps below that.
+ */
+.mod-menu-sound .switch {
+  min-height: 48px;
+  padding: 0 12px;
+  border: 2px solid var(--mod-plate-edge);
+  border-radius: 8px;
+  background: var(--mod-plate);
+  color: var(--mod-ink);
+}
+
+.mod-menu-sound .switch-track {
+  background: #4a4e58;
+  box-shadow: none;
+}
+
+.mod-menu-sound .switch input:checked + .switch-track {
+  background: #3f9b6b;
+}
+
+.mod-menu-sound .switch input:focus-visible + .switch-track {
+  outline-color: var(--mod-ink);
+}
+
+.mod-menu-sound .switch-knob {
+  background: var(--mod-ink);
+  box-shadow: none;
+}
+
+.mod-menu-sound .switch-text {
+  min-width: 0;
+}
+
+.mod-menu-sound .switch-name {
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.mod-menu-sound .switch .muted {
+  color: var(--mod-ink);
+  font-size: 14px;
+  opacity: 0.72;
+}
+
 .mod-menu-btn[aria-pressed="true"] {
   background: repeating-linear-gradient(135deg, #30333b 0 6px, #2a2d34 6px 12px);
   border-color: var(--mod-ink);

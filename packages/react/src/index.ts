@@ -7,6 +7,7 @@ export { useHideChat } from "./hide-chat";
 export { JoinBanner, JoinList, PendingSlip } from "./JoinSlips";
 export type { Handoff, MoveResult, MoveSite } from "./move";
 export { formatCountdown, type Joiner, joinTitle, type OwnerTheme } from "./owner";
+export { SoundToggle } from "./SoundToggle";
 export { SOUND_KEY, type SoundStore, soundStore, useSound } from "./sound";
 export {
   definePageTools,

@@ -35,7 +35,10 @@ const setControls = vi.fn();
 
 type Props = RealtimeBoardProps<unknown, unknown, never, unknown, unknown, unknown>;
 
+let boardChat: Props["chat"];
+
 function Board({ chat, handle }: Props) {
+  boardChat = chat;
   const [report, setReport] = useState(false);
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -194,6 +197,19 @@ test("a message sent in the day shows in the report and the other way round", ()
   const log = host.querySelector('dialog.chat [role="log"]');
   expect(log?.querySelectorAll(".chat-msg")).toHaveLength(2);
   expect(log?.textContent).toContain("from the report");
+});
+
+test("the board can read the room's messages", () => {
+  const channel = makeChannel();
+  mount(channel);
+  const messages = boardChat?.messages;
+  expect(messages?.getSnapshot()).toEqual([]);
+  const heard = vi.fn();
+  const stop = messages?.subscribe(heard);
+  act(() => void channel.send("hello"));
+  expect(heard).toHaveBeenCalledTimes(1);
+  expect(messages?.getSnapshot().map((m) => m.text)).toEqual(["hello"]);
+  stop?.();
 });
 
 test("typing wasd in the composer sends no controls", () => {
