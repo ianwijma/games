@@ -1371,6 +1371,11 @@ export function Board(props: BoardProps) {
     const onVisibility = (): void => {
       if (document.visibilityState === "hidden") neutral();
     };
+    // Focus moving into a field (the chat, on Enter): its key releases never get here, so let go.
+    const onFocusIn = (e: FocusEvent): void => {
+      if (typing(e.target)) neutral();
+    };
+    window.addEventListener("focusin", onFocusIn);
     window.addEventListener("keydown", onKeyDown);
     window.addEventListener("keyup", onKeyUp);
     window.addEventListener("blur", neutral);
@@ -1662,6 +1667,7 @@ export function Board(props: BoardProps) {
       root.removeEventListener("wheel", onWheel);
       root.removeEventListener("contextmenu", onContext);
       window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("focusin", onFocusIn);
       window.removeEventListener("keyup", onKeyUp);
       window.removeEventListener("blur", neutral);
       document.removeEventListener("visibilitychange", onVisibility);

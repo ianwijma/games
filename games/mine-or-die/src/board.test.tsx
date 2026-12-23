@@ -1257,6 +1257,22 @@ describe("Board: chat spot and keyboard (d166, d168)", () => {
     b.remove();
   });
 
+  it("a field taking the focus lets go of the held keys, whose release goes to the field", () => {
+    const m = mount();
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyW", bubbles: true }));
+    });
+    const field = document.createElement("input");
+    document.body.append(field);
+    act(() => field.focus());
+    expect(m.setControls.mock.calls.at(-1)?.[0]).toMatchObject({ x: 0, y: 0 });
+    field.remove();
+  });
+
+  it("Enter is asked of the shell's chat", () => {
+    expect(mineOrDie.chatEnterKey).toBe(true);
+  });
+
   it("keys typed in a field are not the board's", () => {
     const m = mount();
     const field = document.createElement("input");

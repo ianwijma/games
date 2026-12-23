@@ -113,6 +113,12 @@ export interface GameModule<S, A extends { type: string }, V, C> {
    * sender's own message in the peek. Absent: no checkbox, nothing changes.
    */
   chatAutoClose?: boolean;
+  /**
+   * Enter opens the chat with its field focused, and after sending or Escape the keyboard is the
+   * game's again. It leaves Enter alone on a control or field, under a dialog, with a modifier and
+   * while the chat is hidden. Absent: off.
+   */
+  chatEnterKey?: boolean;
   /** Colours for the owner slips of a fixed-owner game (`definition.owner`). Absent: cream paper. */
   ownerTheme?: OwnerTheme;
   /** Cheat and debug tools for testing; see `TestToolsOption`. Absent: none. */
@@ -199,6 +205,12 @@ export interface RealtimeGameModule<
    * sender's own message in the peek. Absent: no checkbox, nothing changes.
    */
   chatAutoClose?: boolean;
+  /**
+   * Enter opens the chat with its field focused, and after sending or Escape the keyboard is the
+   * game's again. It leaves Enter alone on a control or field, under a dialog, with a modifier and
+   * while the chat is hidden. Absent: off.
+   */
+  chatEnterKey?: boolean;
   /** Colours for the owner slips of a fixed-owner game (`definition.owner`). Absent: cream paper. */
   ownerTheme?: OwnerTheme;
   /** Cheat and debug tools for testing; see `TestToolsOption`. Absent: none. */
