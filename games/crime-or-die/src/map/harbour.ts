@@ -235,10 +235,9 @@ class Berth {
     const s = first ? 1 : -1;
     const [nx, ny] = [(s * ey) / long, (-s * ex) / long];
     const line = (off: number, from: number, to: number): Point[] =>
-      [from, to].map((d): Point => [
-        road[0] + (ex * d) / long + nx * off,
-        road[1] + (ey * d) / long + ny * off,
-      ]);
+      [from, to].map(
+        (d): Point => [road[0] + (ex * d) / long + nx * off, road[1] + (ey * d) / long + ny * off],
+      );
     const { out, rng } = this;
     out.stroke(line(-0.6, 7, long - 2), false, 0.2, PATH.fence);
     out.stroke(line(1.4, 8, long - 16), false, 0.9, PATH.hedge);
@@ -368,7 +367,10 @@ function corners(b: Berth, deep: number, life: number) {
       let wide = 1;
       while (wide < most && free(i + wide, j)) wide++;
       let tall = 1;
-      while (tall < 2 && Array.from({ length: wide }, (_, k) => free(i + k, j + tall)).every(Boolean))
+      while (
+        tall < 2 &&
+        Array.from({ length: wide }, (_, k) => free(i + k, j + tall)).every(Boolean)
+      )
         tall++;
       for (let y = j; y < j + tall; y++) open.fill(false, y * across + i, y * across + i + wide);
       const [s0, q0] = spot(i, j).map((v) => v - cell / 2) as Point;
@@ -394,7 +396,7 @@ function leftover(
   if (use < 3) b.ground(s0, s1, q0, q1, PATH.lot);
   if (use === 0) {
     // Empty containers, in blocks with room to drive between them.
-    for (let q = q0 + 5; q < q1 - 3; q += (Math.round((q - q0 - 5) / 2.8) % 5) === 3 ? 9 : 2.8) {
+    for (let q = q0 + 5; q < q1 - 3; q += Math.round((q - q0 - 5) / 2.8) % 5 === 3 ? 9 : 2.8) {
       for (let s = s0 + 9; s < s1 - 7; s += 13.2) {
         if (rng.next() < 0.72 * life) b.put("container", s, q, "along", 1);
       }

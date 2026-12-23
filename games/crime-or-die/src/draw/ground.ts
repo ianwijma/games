@@ -345,7 +345,10 @@ export function coastMesh(coast: Coast): Uint8Array<ArrayBuffer> {
   strip(
     top,
     road,
-    (i) => (of(marsh, i) + of(marsh, (i + 1) % n) > 0 && look(i).back !== SURFACE.quay ? SURFACE.reeds : -1),
+    (i) =>
+      of(marsh, i) + of(marsh, (i + 1) % n) > 0 && look(i).back !== SURFACE.quay
+        ? SURFACE.reeds
+        : -1,
     (i) => [of(marsh, i) * 255, of(marsh, i) * 255],
   );
   strip(
