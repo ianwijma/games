@@ -1200,11 +1200,7 @@ describe("roads and transit", () => {
   test("you choose which systems there are, and the dice give a different mix per map", () => {
     const systems = (settings: Settings) =>
       // An island of two kilometres is too short for some lines, so this one is bigger.
-      [
-        ...new Set(
-          linesOf(makeCity({ ...small, "hub-size": 4, ...settings })).map((l) => l.system),
-        ),
-      ]
+      [...new Set(linesOf(makeCity({ ...small, "hub-size": 4, ...settings })).map((l) => l.system))]
         .sort()
         .join();
     expect(systems(ALL)).toBe("bus,express,metro,tram");

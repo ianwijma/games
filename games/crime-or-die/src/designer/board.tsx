@@ -118,7 +118,14 @@ function Diagram({ island, stops, focus }: { island: Island; stops: number[]; fo
       })}
       {here && (
         <g>
-          <circle cx={here.x} cy={here.y} r={px * 9} fill="#ffd166" stroke="#170f24" strokeWidth={px * 2} />
+          <circle
+            cx={here.x}
+            cy={here.y}
+            r={px * 9}
+            fill="#ffd166"
+            stroke="#170f24"
+            strokeWidth={px * 2}
+          />
           <circle cx={here.x} cy={here.y} r={px * 3.4} fill="#170f24" />
         </g>
       )}
@@ -141,7 +148,11 @@ function Strip({
     <ol className="cod-strip" style={inColour(lines[own.line] as TransitLine, lines)}>
       {own.stops.map((s, i) => (
         <li key={`${s.stop} ${s.name}`} data-here={i === own.here || undefined}>
-          <button type="button" disabled={s.stop < 0 || i === own.here} onClick={() => onStop(s.stop)}>
+          <button
+            type="button"
+            disabled={s.stop < 0 || i === own.here}
+            onClick={() => onStop(s.stop)}
+          >
             <span>{s.name}</span>
             {i === own.here && <small>You are here</small>}
             {s.stop < 0 && <small>Next island</small>}

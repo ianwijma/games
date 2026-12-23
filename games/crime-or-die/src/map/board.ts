@@ -65,6 +65,8 @@ export function boardOf(t: Transit, stop: number): Board {
   const exits = t.kerbs
     .filter((k) => k.exit !== "" && stops.includes(k.stop))
     .map(({ exit, leads, system, x, y }) => ({ exit, leads, system, x, y }))
-    .sort((a, b) => ORDER.indexOf(a.system) - ORDER.indexOf(b.system) || (a.exit < b.exit ? -1 : 1));
+    .sort(
+      (a, b) => ORDER.indexOf(a.system) - ORDER.indexOf(b.system) || (a.exit < b.exit ? -1 : 1),
+    );
   return { name, stops, lines, exits };
 }

@@ -62,7 +62,12 @@ export class Icons {
     if (lines) drawTransit(c, view.transit, (px, py) => view.toScreen(px, py), height);
     if (on) this.places(c, view, height, wide, high);
     if (signs) {
-      drawStopSigns(c, view.transit, (px, py) => view.toScreen(px, py), { height, wide, high, under });
+      drawStopSigns(c, view.transit, (px, py) => view.toScreen(px, py), {
+        height,
+        wide,
+        high,
+        under,
+      });
     }
     // The spots of a rule of the score: rings, and a bigger one round where you are.
     tour?.check.spots.forEach((s, i) => {

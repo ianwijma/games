@@ -918,7 +918,12 @@ function nameStops(
     special.push({ at: { x: airport[0], y: airport[1] }, name: "Airport", reach: 700, bus: false });
   }
   if (station) {
-    special.push({ at: { x: station[0], y: station[1] }, name: "Bus station", reach: 170, bus: true });
+    special.push({
+      at: { x: station[0], y: station[1] },
+      name: "Bus station",
+      reach: 170,
+      bus: true,
+    });
   }
   const order: System[] = ["metro", "express", "tram", "bus"];
   for (const { at, name, reach, bus } of special) {
@@ -934,7 +939,8 @@ function nameStops(
     const todo = [...stops.keys()]
       .filter((n) => stops[n]?.system === system && stops[n]?.name === "")
       .sort((a, b) => {
-        const off = (n: number) => apart(own[n] ?? (stops[n] as TransitStop), stops[n] as TransitStop);
+        const off = (n: number) =>
+          apart(own[n] ?? (stops[n] as TransitStop), stops[n] as TransitStop);
         return off(a) - off(b) || a - b;
       });
     for (const n of todo) {
