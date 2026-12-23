@@ -3,8 +3,8 @@
  * back to normal, because a release has no menu to switch them off. Money, items and everything the
  * players built stay. In a build with test tools nothing here runs: the cheats stay as saved.
  */
-import { boxFree, nearestFree } from "./move";
 import type { Head, World } from "./types";
+import { unstick } from "./unstick";
 
 /** What the test tools changed in a loaded world, back to normal. Deterministic; never throws. */
 export function withoutTools(head: Head, world: World): void {
@@ -16,17 +16,8 @@ export function withoutTools(head: Head, world: World): void {
     delete p.speed;
     delete p.instant;
     delete p.free;
-    if (p.ghost) {
-      delete p.ghost;
-      // A ghost may stand inside a wall: it steps to the nearest free tile.
-      if (!boxFree(world, p.x, p.y)) {
-        const at = nearestFree(world, p.x, p.y);
-        if (at) {
-          p.x = at.x;
-          p.y = at.y;
-          p.job = null;
-        }
-      }
-    }
+    delete p.ghost;
+    // A ghost may stand inside a wall.
+    unstick(world, p);
   }
 }

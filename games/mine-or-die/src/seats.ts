@@ -14,6 +14,7 @@ import { cloneInventory, emptyInventory } from "./inventory";
 import { M } from "./messages";
 import { boxFree } from "./move";
 import type { Event, Face, Head, World } from "./types";
+import { unstick } from "./unstick";
 import { closedPocket, type WorldView } from "./world";
 import { charInvOf } from "./worldstate";
 
@@ -138,12 +139,15 @@ export function joinPlayer(
   let e: Extract<Event, { t: "join" }>;
   let items = emptyInventory();
   if (taken) {
+    // Put down by a ghost, the character may be inside a wall.
+    const at = { x: taken.x, y: taken.y };
+    unstick(world, at);
     e = {
       t: "join",
       p: player.id,
       name: player.name,
-      x: taken.x,
-      y: taken.y,
+      x: at.x,
+      y: at.y,
       face: 0,
       c: taken.id,
       cn: taken.name,

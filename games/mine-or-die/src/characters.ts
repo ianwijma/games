@@ -28,6 +28,7 @@ import type {
   State,
   World,
 } from "./types";
+import { unstick } from "./unstick";
 import { charInvOf, invOf } from "./worldstate";
 
 /** The id of a character made by the rules: "c" and a number. */
@@ -275,6 +276,9 @@ export function assignCharacter(
   const device = plays.device;
   // The seat's items become the taken character's (or a new character's empty ones).
   const items = taken ? cloneInventory(charInvOf(world, taken.id)) : emptyInventory();
+  // Put down by a ghost, the taken character may be inside a wall; a ghost's seat may stay there.
+  const stand = taken && { x: taken.x, y: taken.y, ghost: p.ghost };
+  if (stand) unstick(world, stand);
   const e: Extract<Event, { t: "assign" }> = taken
     ? {
         t: "assign",
@@ -282,8 +286,8 @@ export function assignCharacter(
         c: taken.id,
         cn: taken.name,
         dev: device,
-        x: taken.x,
-        y: taken.y,
+        x: (stand as { x: number }).x,
+        y: (stand as { y: number }).y,
         drop: headOf(drop),
       }
     : (() => {

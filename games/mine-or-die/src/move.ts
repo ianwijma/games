@@ -8,7 +8,7 @@
 import { DIRS } from "./kinds";
 import { TICK_RATE, TUNING } from "./tuning";
 import type { Controls, Face } from "./types";
-import { buildingOrigin, inMap, isBlocked, type WorldView } from "./world";
+import { buildingOrigin, closedPocket, inMap, isBlocked, type WorldView } from "./world";
 
 export interface Pose {
   x: number;
@@ -60,7 +60,10 @@ export function boxFree(world: WorldView, x: number, y: number, ghost = false): 
   return true;
 }
 
-/** The nearest tile centre (to the pose) that a player can stand on, rings outward; null if none. */
+/**
+ * The nearest tile centre (to the pose) that a player can stand on and is no closed pocket, rings
+ * outward; null if none.
+ */
 export function nearestFree(
   world: WorldView,
   x: number,
@@ -70,16 +73,17 @@ export function nearestFree(
   const cy = Math.floor(y);
   let best: { x: number; y: number } | null = null;
   let bestD = Infinity;
+  const look = (tx: number, ty: number): void => {
+    const d = (tx + 0.5 - x) ** 2 + (ty + 0.5 - y) ** 2;
+    if (d >= bestD || !inMap(world, tx, ty) || isBlocked(world, tx, ty)) return;
+    if (closedPocket(world, tx, ty) !== null) return;
+    bestD = d;
+    best = { x: tx + 0.5, y: ty + 0.5 };
+  };
   for (let r = 0; r <= world.settings.side && best === null; r++) {
     for (let ty = cy - r; ty <= cy + r; ty++) {
       for (let tx = cx - r; tx <= cx + r; tx++) {
-        if (Math.max(Math.abs(tx - cx), Math.abs(ty - cy)) !== r) continue;
-        if (!inMap(world, tx, ty) || isBlocked(world, tx, ty)) continue;
-        const d = (tx + 0.5 - x) ** 2 + (ty + 0.5 - y) ** 2;
-        if (d < bestD) {
-          bestD = d;
-          best = { x: tx + 0.5, y: ty + 0.5 };
-        }
+        if (Math.max(Math.abs(tx - cx), Math.abs(ty - cy)) === r) look(tx, ty);
       }
     }
   }
@@ -87,14 +91,7 @@ export function nearestFree(
   if (best) {
     const r = Math.ceil(Math.sqrt(bestD)) + 1;
     for (let ty = cy - r; ty <= cy + r; ty++) {
-      for (let tx = cx - r; tx <= cx + r; tx++) {
-        if (!inMap(world, tx, ty) || isBlocked(world, tx, ty)) continue;
-        const d = (tx + 0.5 - x) ** 2 + (ty + 0.5 - y) ** 2;
-        if (d < bestD) {
-          bestD = d;
-          best = { x: tx + 0.5, y: ty + 0.5 };
-        }
-      }
+      for (let tx = cx - r; tx <= cx + r; tx++) look(tx, ty);
     }
   }
   return best;

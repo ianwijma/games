@@ -4,6 +4,7 @@
  * tools working in a tools build; a build without tool code loads the same save with them off.
  */
 import { GameError } from "@games/game";
+import { createFakeClock } from "@games/relay-core";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   failRejoin,
@@ -14,9 +15,11 @@ import {
   rejoinModes,
   type SaveState,
   type SaveTable,
+  saveGame,
   takeEnvelope,
 } from "./savegame.fixture";
-import { defineHostTools } from "./types";
+import { defineHostTools, type RoundState } from "./types";
+import { inProcessSimulation } from "./worker";
 
 afterEach(() => {
   refuseSeats.clear();
@@ -179,5 +182,44 @@ describe("test tools in a loaded world", () => {
     expect(host(t).tools).toBeUndefined();
     expect(await t.tool(0, "give", { v: 1 })).toEqual(refused);
     expect(await t.tool(1, "give", { v: 1 })).toEqual(refused);
+  });
+
+  // The session hands the worker a state of its own making; whatever flag that carries, the worker
+  // goes by its build.
+  it("a run start takes the flag from the worker's build, not from the state it is given", () => {
+    const loadedFlag = (withTools: boolean, carried: boolean) => {
+      const port = inProcessSimulation(saveGame, {
+        clock: createFakeClock(),
+        ...(withTools && { tools }),
+      });
+      let state: RoundState<SaveState> | undefined;
+      port.listen((m) => {
+        if (m.t === "full") state = m.state as RoundState<SaveState>;
+      });
+      port.post({
+        t: "load",
+        sim: 1,
+        state: {
+          f: 1,
+          round: 1,
+          tick: 0,
+          rng: 1,
+          seats: ["a"],
+          game: { ticks: 0, sum: 0, draws: [], total: 0, owned: {}, gone: [], done: false },
+          batch: 0,
+          acts: {},
+          ...(carried && { tools: true as const }),
+        },
+        offset: 0,
+        own: true,
+      });
+      port.post({ t: "full" });
+      if (!state) throw new Error("no full state");
+      return state.tools;
+    };
+    expect(loadedFlag(false, true)).toBeUndefined();
+    expect(loadedFlag(false, false)).toBeUndefined();
+    expect(loadedFlag(true, false)).toBe(true);
+    expect(loadedFlag(true, true)).toBe(true);
   });
 });

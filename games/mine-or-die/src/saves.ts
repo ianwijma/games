@@ -66,6 +66,7 @@ import type {
   World,
   WorldData,
 } from "./types";
+import { unstick } from "./unstick";
 import { GAME_VERSION } from "./version";
 import { locate } from "./world";
 import { dataOf } from "./worldstate";
@@ -673,6 +674,8 @@ export function fromSave(data: Json, _ctx: SaveContext): WorldSave<Head> {
   const r = rec(data, "save");
   const head = parseHead(r.head);
   const world = parseWorld(r.world, head);
+  for (const p of Object.values(head.players)) unstick(world, p);
+  for (const ch of Object.values(head.characters)) unstick(world, ch);
   if (head.phase === "day") head.waiting = true;
   return { head, world: world as unknown as Json };
 }
@@ -836,6 +839,8 @@ function rejoinState(
       out.samples.cur[spec.seat] = { act: 0, walk: 0 };
     noteCharacter(out, spec.c);
   }
+  // A character taken up again has no ghost flag any more, wherever it was left.
+  for (const p of Object.values(out.players)) unstick(out, p);
   out.votes = saved.votes.filter((v) => out.seats.includes(v));
   out.voters = out.seats.length;
   out.ownerWait = current.ownerWait;
