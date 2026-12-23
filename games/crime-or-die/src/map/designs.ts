@@ -811,7 +811,7 @@ DESIGNS.push(
   },
   {
     name: "big-box",
-    zones: { suburbs: 4, industry: 6, "poor-side": 2 },
+    zones: { suburbs: 20, industry: 26, "poor-side": 10 },
     room: [33, 40],
     most: 1,
     park: 0.42,

@@ -23,7 +23,7 @@ import {
   type Trailer,
   turnTo,
 } from "../drive/car";
-import { colourOf, HITCH, type Rgb, type Vehicle, vehicleOf } from "../drive/vehicles";
+import { colourOf, HITCH, type Rgb, TRUCKS, type Vehicle, vehicleOf } from "../drive/vehicles";
 import {
   BUILDING_STRIDE,
   type City,
@@ -44,7 +44,7 @@ import {
 import { Inside } from "../shops/inside";
 import type { Goods } from "../shops/kinds";
 import { doorOf, layoutOf, WALL } from "../shops/layout";
-import { type Unit, unitOf } from "../shops/units";
+import { type Unit, unitsOf } from "../shops/units";
 import { Body, type Flow } from "../traffic/flow";
 import type { Rounder } from "../traffic/rounds";
 
@@ -107,10 +107,22 @@ interface Kerb {
   dy: number;
   dice: number;
   zone: ZoneName;
-  what: "car" | "tree" | "loose";
+  what: "car" | "tree" | "loose" | "block";
   /** For a vehicle on a place of its own: which one. */
-  name?: string;
+  name?: string | undefined;
+  /** For a block: how long and how wide. */
+  size?: readonly [number, number] | undefined;
 }
+/** Big things on lots that nobody drives through: how long and how wide they are. */
+const BLOCKS: Partial<Record<number, readonly [number, number]>> = {
+  [SPOT.container]: [12, 2.5],
+  [SPOT.dumpster]: [2.2, 1.4],
+  [SPOT.wreck]: [4, 2],
+  [SPOT.tank]: [10.5, 10.5],
+  [SPOT.silo]: [4.4, 4.4],
+  [SPOT.digger]: [4, 3],
+  [SPOT.pump]: [1.4, 1],
+};
 
 const [WALK, RUN, SWIM] = [4, 7, 1.7];
 const BODY = 0.35;
@@ -131,7 +143,7 @@ const BREAKS = new Set([
 const TOW = vehicleOf("goliard");
 const TRACTOR = vehicleOf("clodhopper");
 /** From how far a shop is furnished, and how many stay so. */
-const [NEAR_DOOR, MOST_SHOPS] = [28, 12];
+const [NEAR_DOOR, MOST_SHOPS] = [24, 16];
 /** What you have in your pocket when you begin. */
 const POCKET = 250;
 /** Seconds a coffee works. */
@@ -158,7 +170,7 @@ export class World {
   readonly bag: string[] = [];
   readonly style = { top: null as Rgb | null, hair: null as Rgb | null, shoes: 1, awake: 0 };
   private last: Loose | null = null;
-  private readonly units = new Map<House, Unit | null>();
+  private readonly units = new Map<House, Unit[]>();
   private doors: Unit[] = [];
   shake = 0;
   private readonly city: City;
@@ -169,7 +181,13 @@ export class World {
   private readonly shores: { poly: Poly; box: [number, number, number, number] }[];
   private readonly rivers: { stream: Stream; box: [number, number, number, number] }[];
   /** The walls and small things near the hero, looked up again when they moved on. */
-  private near = { x: Infinity, y: Infinity, walls: [] as Box[], kerbs: [] as Kerb[] };
+  private near = {
+    x: Infinity,
+    y: Infinity,
+    walls: [] as Box[],
+    kerbs: [] as Kerb[],
+    rails: [] as Box[],
+  };
   private readonly shadow = new Body(-1e9, "car", 4.5, 1.9, 0);
 
   constructor(
@@ -243,27 +261,36 @@ export class World {
 
   /** Trucks, tractors and buses that stand on places of their own. */
   private findVehicles() {
-    const names: Partial<Record<number, [string, ...string[]]>> = {
-      [SPOT.tractor]: ["clodhopper"],
-      [SPOT.bus]: ["citybus"],
+    /** The same throw as in `draw/props.ts`. */
+    const truck = (dice: number) => TRUCKS[Math.floor(((dice * 613 * 5) % 1) * TRUCKS.length)];
+    const names: Partial<Record<number, (dice: number) => string | undefined>> = {
+      [SPOT.tractor]: () => "clodhopper",
+      [SPOT.bus]: () => "citybus",
+      [SPOT.truck]: truck,
+      // An ordinary car, as in the car parks of the suburbs.
+      [SPOT.car]: () => undefined,
     };
     this.city.islands.forEach((island, n) => {
       for (let s = 0; s < island.spotKind.length; s++) {
         const kind = island.spotKind[s] as number;
         const name = names[kind];
-        if (!name) continue;
+        const block = BLOCKS[kind];
         const at = (k: number) => island.spots[s * SPOT_STRIDE + k] as number;
+        // What stands on a roof is out of reach.
+        if ((!name && !block) || at(4) > 0.5) continue;
         const key = `${Math.floor(at(0) / 60)},${Math.floor(at(1) / 60)}`;
+        const dice = this.diceOf(s);
         const own: Kerb = {
           key: `spot:${n}:${s}`,
           x: at(0),
           y: at(1),
           dx: at(2),
           dy: at(3),
-          dice: this.diceOf(s),
-          zone: "countryside",
-          what: "car",
-          name: name[0],
+          dice,
+          zone: "suburbs",
+          what: block ? "block" : "car",
+          name: name?.(dice),
+          size: block,
         };
         const list = this.spots.get(key);
         if (list) list.push(own);
@@ -327,14 +354,53 @@ export class World {
     this.doors = [];
     for (const h of this.flow.finder.housesIn(x - CLOSE, y - CLOSE, x + CLOSE, y + CLOSE)) {
       walls.push(...this.wallsOf(h));
-      let unit = this.units.get(h);
-      if (unit === undefined) {
-        unit = unitOf(this.city, h);
-        this.units.set(h, unit);
+      let units = this.units.get(h);
+      if (units === undefined) {
+        units = unitsOf(this.city, h);
+        this.units.set(h, units);
       }
-      if (unit) this.doors.push(unit);
+      this.doors.push(...units);
     }
-    this.near = { x, y, walls, kerbs: this.kerbsNear(x, y) };
+    const kerbs = this.kerbsNear(x, y);
+    const still = { vx: 0, vy: 0, spin: 0, mass: 0 };
+    for (const { x: bx, y: by, dx, dy, size } of kerbs) {
+      if (size) {
+        walls.push({
+          x: bx,
+          y: by,
+          dir: Math.atan2(dy, dx),
+          long: size[0],
+          wide: size[1],
+          ...still,
+        });
+      }
+    }
+    this.near = { x, y, walls, kerbs, rails: this.railsNear(x, y) };
+  }
+
+  /** The railings of the bridges close by. They stop a car, but not somebody in the water below. */
+  private railsNear(x: number, y: number): Box[] {
+    const thick = 1.4;
+    return this.flow.decks.near(x, y, CLOSE).flatMap((d) => {
+      const [from, to] = d.rail;
+      if (to - from < 0.5) return [];
+      const dir = Math.atan2(d.dy, d.dx);
+      return [-1, 1].map((side): Box => {
+        const off = side * (d.half + thick / 2);
+        const along = (from + to) / 2 + off * d.skew;
+        return {
+          x: d.x + d.dx * along - d.dy * off,
+          y: d.y + d.dy * along + d.dx * off,
+          dir,
+          long: to - from,
+          wide: thick,
+          vx: 0,
+          vy: 0,
+          spin: 0,
+          mass: 0,
+        };
+      });
+    });
   }
 
   // --- Shops ---
@@ -349,13 +415,16 @@ export class World {
       if (far < least) [best, least] = [u, far];
     }
     if (!best) return;
+    if (this.shops.size >= MOST_SHOPS) {
+      // Only for one that is really closer, or two of them would keep on taking turns.
+      const away = [...this.shops.values()]
+        .filter((s) => s !== this.inside)
+        .sort((a, b) => doorTo(b.unit, x, y) - doorTo(a.unit, x, y))[0];
+      if (!away || doorTo(away.unit, x, y) < least + 4) return;
+      this.shops.delete(away.unit.key);
+    }
     const room = layoutOf(best.kind, best.wide, best.deep, best.seed);
     this.shops.set(best.key, new Inside(best, room));
-    if (this.shops.size <= MOST_SHOPS) return;
-    const away = [...this.shops.values()]
-      .filter((s) => s !== this.inside)
-      .sort((a, b) => doorTo(b.unit, x, y) - doorTo(a.unit, x, y))[0];
-    if (away) this.shops.delete(away.unit.key);
   }
 
   private shopAt(x: number, y: number): Inside | null {
@@ -366,9 +435,7 @@ export class World {
   /** Every shop of the city, worked out when somebody asks for the first time. */
   private everyShop: Unit[] | null = null;
   get open(): Unit[] {
-    this.everyShop ??= [...this.flow.finder.everyHouse()].flatMap(
-      (h) => unitOf(this.city, h) ?? [],
-    );
+    this.everyShop ??= [...this.flow.finder.everyHouse()].flatMap((h) => unitsOf(this.city, h));
     return this.everyShop;
   }
   /** Puts them before the door of the closest shop of a kind. Again gives the next one. */
@@ -423,14 +490,21 @@ export class World {
   }
 
   /** What lies under a spot: how much grip it gives, how much it slows down, and whether it is water. */
-  ground(x: number, y: number): { grip: number; drag: number; water: boolean } {
+  ground(
+    x: number,
+    y: number,
+    /** Somebody who swims is below the bridges. Everybody else is on them. */
+    below = false,
+  ): { grip: number; drag: number; water: boolean } {
     const road = { grip: 1, drag: 0, water: false };
     const block = this.flow.finder.blockAt(x, y);
     if (block) {
       const soft = block.zone === "parks" || block.zone === "countryside";
       return soft ? { grip: 0.6, drag: 1.6, water: false } : road;
     }
-    if (this.onRoad(x, y)) return road;
+    const deck = this.flow.decks.over(x, y) !== null;
+    if (deck && !below) return road;
+    if (!deck && this.onRoad(x, y)) return road;
     for (const { stream, box } of this.rivers) {
       if (x < box[0] - 90 || x > box[2] + 90 || y < box[1] - 90 || y > box[3] + 90) continue;
       const { line } = stream.water;
@@ -708,7 +782,7 @@ export class World {
       const len = Math.hypot(ax, ay);
       if (len > 0) [ax, ay, push] = [ax / len, ay / len, Math.min(1, len)];
     }
-    const { water } = this.inside ? { water: false } : this.ground(hero.x, hero.y);
+    const { water } = this.inside ? { water: false } : this.ground(hero.x, hero.y, hero.swims);
     hero.swims = water;
     const quick = this.style.shoes * (this.now < this.style.awake ? 1.12 : 1);
     const goal = push * (water ? SWIM : wish.run || push > 0.97 ? RUN * quick : WALK);
@@ -733,6 +807,12 @@ export class World {
       return;
     }
     this.inside = null;
+    if (water) {
+      // Down there nobody bumps into who is on the bridge.
+      for (const b of this.near.walls) [x, y] = pushOut(b, x, y, BODY);
+      [hero.x, hero.y] = [x, y];
+      return;
+    }
     const met = this.flow.people.bump(x, y, BODY, hero.v > 5.5);
     [x, y] = [met.x, met.y];
     if (met.bumped && hero.v > 5.5) {
@@ -794,7 +874,7 @@ export class World {
 
   /** Every box somebody on foot can stand against. */
   private around(x: number, y: number): Box[] {
-    const out = this.near.walls.filter(
+    const out = [...this.near.walls, ...this.near.rails].filter(
       (w) => Math.abs(w.x - x) + Math.abs(w.y - y) < w.long + w.wide + 2,
     );
     for (const k of this.near.kerbs) {
@@ -836,7 +916,7 @@ export class World {
       if (hard > 6)
         this.effects.push({ kind: "glass", x: car.x, y: car.y, since: this.now, size: 1 });
     };
-    for (const w of this.near.walls) {
+    for (const w of [...this.near.walls, ...this.near.rails]) {
       hurt(collide(car, w), 0);
       if (car.trailer) hurt(collideTrailer(car, w) * 0.5, 0);
     }
@@ -851,6 +931,8 @@ export class World {
         this.meet(car, other, hurt);
         continue;
       }
+      // A block is one of the walls.
+      if (k.what === "block") continue;
       if (!inBox(car, k.x, k.y, k.what === "tree" ? 0.3 : 0.15)) continue;
       if (k.what === "tree") {
         const trunk = {
@@ -942,7 +1024,7 @@ export class World {
     this.slide(car, 7);
     if (car.trailer) drive(car, HANDS_OFF, 1);
     if (Math.hypot(car.x - hx, car.y - hy) < CLOSE) {
-      for (const w of this.near.walls) {
+      for (const w of [...this.near.walls, ...this.near.rails]) {
         car.damage = Math.min(100, car.damage + harm(collide(car, w), car.mass, 0));
       }
       for (const o of this.loose) if (o !== car && o !== this.hero.car) collide(car, o);

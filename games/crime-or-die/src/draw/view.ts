@@ -1002,7 +1002,7 @@ export class CityView {
     if (!this.flow) return null;
     this.follow = null;
     this.play = new World(this.flow, this.camera.x, this.camera.y, parkedIn, diceOf);
-    this.camera.height = Math.min(this.camera.height, 90);
+    this.camera.height = Math.min(this.camera.height, 45);
     this.played = this.moment;
     return this.play;
   }
@@ -1039,7 +1039,7 @@ export class CityView {
     this.enter(play, passed);
     const { hero } = play;
     const [vx, vy] = hero.car ? [hero.car.vx, hero.car.vy] : [hero.dx * hero.v, hero.dy * hero.v];
-    const short = reachOf(play);
+    const short = (reachOf(play) * numberOf(this.look, "play-distance")) / 100;
     const goal = short * Math.max(1, 1 / wide);
     const { camera } = this;
     // Out quickly, in slowly, so a short brake does not make the picture jump.
@@ -1047,7 +1047,9 @@ export class CityView {
     camera.height += (goal - camera.height) * zoom;
     const speed = Math.hypot(vx, vy);
     // In a shop the camera hangs right above you, so no wall leans over the floor.
-    const look = play.inside ? 0 : Math.min(short * 0.3, speed * 0.6) / Math.max(0.1, speed);
+    // In a fast car you see mostly what comes.
+    const ahead = Math.min(short * (hero.car ? 0.38 : 0.12), speed * (hero.car ? 0.75 : 0.3));
+    const look = play.inside ? 0 : ahead / Math.max(0.1, speed);
     const pull = 1 - Math.exp(-passed * 6);
     camera.x += (hero.x + vx * look - camera.x) * pull;
     camera.y += (hero.y + vy * look - camera.y) * pull;

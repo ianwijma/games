@@ -19,6 +19,8 @@ import {
   unit,
 } from "../map/index";
 
+import type { Decks } from "./decks";
+
 export type Implement = "plough" | "drill" | "sprayer" | "mower" | "cart";
 export type BoatName = "speedboat" | "sailboat" | "trawler" | "ferry" | "barge" | "tug";
 
@@ -57,14 +59,6 @@ export interface Rounder {
   dice: number;
   tractor: Implement | null;
   boat: BoatName | null;
-}
-/** A piece of bridge: a boat goes under it. */
-interface Span {
-  ax: number;
-  ay: number;
-  bx: number;
-  by: number;
-  half: number;
 }
 interface Actor {
   id: string;
@@ -116,27 +110,16 @@ export class Rounds {
   /** The machines that stayed behind in the field. */
   readonly left: Rounder[] = [];
 
-  private readonly spans: Span[] = [];
   /** Islands nobody came near yet. Working all of them out at once would take seconds on a big map. */
   private readonly later: { box: Actor["box"]; make: () => void }[] = [];
 
   constructor(
     private readonly city: City,
     private readonly finder: Finder,
+    private readonly decks: Decks,
   ) {
-    for (const { line, road } of city.bridges) {
-      for (let i = 0; i + 5 < line.length; i += 3) {
-        const at = (k: number) => line[i + k] as number;
-        const half = (city.widths[road] as number) / 2 + 4;
-        this.spans.push({ ax: at(0), ay: at(1), bx: at(3), by: at(4), half });
-      }
-    }
     const shores = city.islands.map((i) => shoreOf(i.shore));
-    city.islands.forEach((island, n) => {
-      for (const { ax, ay, bx, by, road } of island.crossings) {
-        const half = (city.widths[road] as number) / 2 + 3;
-        this.spans.push({ ax, ay, bx, by, half });
-      }
+    city.islands.forEach((_, n) => {
       // A runway in the sea can push the boats a good way out.
       const { box } = shores[n] as Shore;
       const wide: Actor["box"] = [box[0] - REACH, box[1] - REACH, box[2] + REACH, box[3] + REACH];
@@ -278,14 +261,8 @@ export class Rounds {
   }
   /** Tells for a boat which spots lie under a bridge. Nothing when there is none close by. */
   under(r: Rounder): ((x: number, y: number) => boolean) | null {
-    const off = (s: Span, x: number, y: number): number => {
-      const [ex, ey] = [s.bx - s.ax, s.by - s.ay];
-      const t = ((x - s.ax) * ex + (y - s.ay) * ey) / (ex * ex + ey * ey || 1);
-      const k = Math.max(0, Math.min(1, t));
-      return Math.hypot(x - s.ax - ex * k, y - s.ay - ey * k) - s.half;
-    };
-    const near = this.spans.filter((s) => off(s, r.x, r.y) < 60);
-    return near.length > 0 ? (x, y) => near.some((s) => off(s, x, y) < 0) : null;
+    const { decks } = this;
+    return decks.near(r.x, r.y, 60).length > 0 ? (x, y) => decks.over(x, y) !== null : null;
   }
   get size(): { tractors: number; boats: number } {
     const boats = this.actors.filter((a) => a.boat).length;

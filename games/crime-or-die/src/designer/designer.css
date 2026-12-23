@@ -553,6 +553,15 @@
   > :is(.cod-zoom, .cod-lift, .cod-status, .cod-bottom, .cod-names, .cod-follow) {
   display: none;
 }
+/* A thumb that stays down on a phone would select the whole page. The map is never text to select. */
+.cod-map,
+body:has(.cod-play),
+body:has(.cod-play) * {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
 /* Walking and driving around yourself. */
 .cod-play {
   position: absolute;
@@ -651,7 +660,7 @@
   color: #8fe09a;
 }
 .cod-play select {
-  max-width: 150px;
+  width: 92px;
   min-height: 48px;
   pointer-events: auto;
 }

@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { CityView } from "../draw/index";
 import { DESIGNS, type House } from "../map/index";
-import { type Unit, unitOf } from "../shops/units";
+import { type Unit, unitsOf } from "../shops/units";
 
 /** What the names in the code look like to people. */
 const nice = (name: string) => {
@@ -13,6 +13,8 @@ const nice = (name: string) => {
 interface Example {
   house: House;
   unit: Unit | null;
+  /** How many shops it has. */
+  count: number;
 }
 
 /** The buildings of this map per design, those closest to where you look first. */
@@ -42,12 +44,15 @@ export function Buildings({ view, onClose }: { view: CityView; onClose: () => vo
   const [design, setDesign] = useState(() => designs[0]?.i ?? 0);
   const [at, setAt] = useState(0);
   const [inside, setInside] = useState(false);
+  /** Which of the shops in this building. */
+  const [which, setWhich] = useState(0);
   const list = all.get(design) ?? [];
   const house = list[at % Math.max(1, list.length)];
   const shown = useMemo<Example | null>(() => {
     if (!house || !view.city) return null;
-    return { house, unit: unitOf(view.city, house) };
-  }, [house, view]);
+    const units = unitsOf(view.city, house);
+    return { house, unit: units[which % Math.max(1, units.length)] ?? null, count: units.length };
+  }, [house, view, which]);
 
   useEffect(() => {
     if (!shown) return;
@@ -101,6 +106,11 @@ export function Buildings({ view, onClose }: { view: CityView; onClose: () => vo
       <button type="button" aria-pressed={inside} onClick={() => setInside(!inside)}>
         Inside
       </button>
+      {shown.count > 1 && (
+        <button type="button" onClick={() => setWhich((which % shown.count) + 1)}>
+          Shop {(which % shown.count) + 1}/{shown.count}
+        </button>
+      )}
       <button type="button" aria-label="The one before" onClick={() => step(-1)}>
         ‹
       </button>

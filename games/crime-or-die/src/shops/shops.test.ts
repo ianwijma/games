@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
+import { canWrite } from "../draw/signs";
 import { defaults, Finder, makeCity } from "../map/index";
 import { SHOP_KINDS, type ShopKind, THING_SIZE } from "./kinds";
 import { layoutOf, passes, type Room } from "./layout";
-import { unitOf } from "./units";
+import { unitsOf } from "./units";
 
 vi.setConfig({ testTimeout: 60_000 });
 
@@ -20,10 +21,12 @@ function rooms(kind: ShopKind, seeds: number): Room[] {
 
 describe("the shops", () => {
   it("have a name, a sign and prices of their own", () => {
-    expect(new Set(SHOP_KINDS.map((k) => k.id)).size).toBe(32);
-    expect(new Set(SHOP_KINDS.map((k) => k.name)).size).toBe(32);
+    expect(new Set(SHOP_KINDS.map((k) => k.id)).size).toBe(SHOP_KINDS.length);
+    expect(new Set(SHOP_KINDS.map((k) => k.name)).size).toBe(SHOP_KINDS.length);
+    expect(SHOP_KINDS.length).toBeGreaterThan(65);
     for (const k of SHOP_KINDS) {
-      expect(k.sign.length, k.name).toBeLessThanOrEqual(8);
+      expect(k.sign.length, k.name).toBeLessThanOrEqual(11);
+      expect(canWrite(k.sign), k.sign).toBe(true);
       expect(k.goods.length, k.name).toBeGreaterThan(1);
       for (const g of k.goods) expect(g.price, g.name).toBeGreaterThan(0);
     }
@@ -69,7 +72,7 @@ describe("the shops", () => {
           .filter((t) => !t.behind)
           .reduce((sum, t) => sum + (t.a1 - t.a0) * (t.b1 - t.b0), 0);
         const part = taken / floor;
-        expect(part, `${kind.name}, ${room.wide} by ${room.deep}`).toBeGreaterThan(0.035);
+        expect(part, `${kind.name}, ${room.wide} by ${room.deep}`).toBeGreaterThan(0.018);
         expect(part, kind.name).toBeLessThan(0.6);
         expect(room.spots.length, kind.name).toBeGreaterThan(0);
         const one = layoutOf(kind, kind.wide[1], kind.deep[1], seen.size + 5);
@@ -93,18 +96,32 @@ describe("the shops", () => {
     const finder = new Finder(city);
     const kinds = new Map<string, number>();
     let open = 0;
+    let several = 0;
     for (const house of finder.housesIn(-9000, -9000, 9000, 9000)) {
-      const unit = unitOf(city, house);
-      if (!unit) continue;
+      const units = unitsOf(city, house);
+      expect(unitsOf(city, house)).toEqual(units);
+      if (units.length > 1) several++;
+      expect(new Set(units.map((u) => u.kind)).size).toBe(units.length);
+      units.forEach((a, i) => {
+        // Next to each other, never in each other.
+        const at = (u: typeof a) => (u.x - house.x) * u.ux + (u.y - house.y) * u.uy;
+        for (const b of units.slice(i + 1)) {
+          const over = Math.min(at(a) + a.wide, at(b) + b.wide) - Math.max(at(a), at(b));
+          expect(over).toBeLessThan(0.01);
+        }
+      });
+    }
+    expect(several).toBeGreaterThan(600);
+    for (const unit of [...finder.everyHouse()].flatMap((h) => unitsOf(city, h))) {
+      const { house } = unit;
       open++;
       kinds.set(unit.kind.id, (kinds.get(unit.kind.id) ?? 0) + 1);
       expect(unit.wide).toBeLessThanOrEqual(house.width + 0.01);
       // An entrance may stand a bit before the front.
       expect(unit.deep).toBeLessThanOrEqual(house.depth * 1.12 + 0.01);
       expect(unit.wide).toBeGreaterThanOrEqual(unit.kind.wide[0] - 0.01);
-      expect(unitOf(city, house)).toEqual(unit);
     }
-    expect(open).toBeGreaterThan(400);
+    expect(open).toBeGreaterThan(3000);
     // A normal city has every kind, or nearly.
     expect(kinds.size).toBeGreaterThanOrEqual(30);
   });

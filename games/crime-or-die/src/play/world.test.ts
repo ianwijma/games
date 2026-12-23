@@ -224,6 +224,65 @@ describe("playing", () => {
     expect(open / tried).toBeGreaterThan(0.93);
   });
 
+  test("a bridge has two levels: you drive over it, and swim under it", () => {
+    const { world, run } = start(0, 0);
+    const { decks } = world.flow;
+    const long = decks.all.filter((d) => d.long > 60);
+    expect(long.length).toBeGreaterThan(10);
+    let water = 0;
+    for (const d of long) {
+      // Every spot of the deck, up to the railing, is dry for who is on it.
+      for (let t = 2; t < d.long - 2; t += 3) {
+        for (const off of [-0.98, -0.5, 0, 0.5, 0.98]) {
+          const b = off * d.half;
+          const a = t + b * d.skew;
+          const [x, y] = [d.x + d.dx * a - d.dy * b, d.y + d.dy * a + d.dx * b];
+          expect(world.ground(x, y).water).toBe(false);
+          if (world.ground(x, y, true).water) water++;
+        }
+      }
+    }
+    expect(water).toBeGreaterThan(1000);
+
+    // A car that steers into the railing stays on the bridge.
+    const car = steal(world, run);
+    for (const d of long.slice(0, 12)) {
+      const middle = d.long * 0.3;
+      Object.assign(car, {
+        x: d.x + d.dx * middle,
+        y: d.y + d.dy * middle,
+        dir: Math.atan2(d.dy, d.dx) + 0.3,
+        vx: d.dx * 24,
+        vy: d.dy * 24,
+        spin: 0,
+        damage: 0,
+        fuse: Infinity,
+      });
+      for (let k = 0; k < 90; k++) {
+        run(STEP, { gas: 1, turn: 0.4 });
+        expect(world.hero.car, "still in the car").toBe(car);
+      }
+    }
+  });
+
+  test("cars and trucks on a lot are solid, and yours to take", () => {
+    const { world, run } = start(0, 0);
+    const { spots } = world as unknown as {
+      spots: Map<string, { key: string; what: string; x: number; y: number; name?: string }[]>;
+    };
+    const lots = [...spots.values()].flat().filter((k) => k.what === "car");
+    expect(lots.length).toBeGreaterThan(300);
+    for (const k of [lots[5], lots[60], lots[200]]) {
+      if (!k) throw new Error("no car on a lot");
+      Object.assign(world.hero, { x: k.x + 1.6, y: k.y + 1.6, car: null });
+      run(0.1, {});
+      expect(world.within(), k.name).not.toBeNull();
+      expect(world.use()).toBe(true);
+      expect(world.taken.size).toBeGreaterThan(0);
+      Object.assign(world.hero, { car: null });
+    }
+  });
+
   test("water: you swim, a car sinks", () => {
     const { world, run } = start(0, 0);
     const [x, y] = [(hub.shore[0] as number) + 400, hub.shore[1] as number];

@@ -21,6 +21,7 @@ import {
 } from "../drive/vehicles";
 import { type City, Finder, hash, Rng, ROAD, unit, type ZoneName } from "../map/index";
 import { Crowd } from "./crowd";
+import { Decks } from "./decks";
 import { type Crossing, Junctions, type Light, lightOf, type Mover } from "./junctions";
 import { type Dot, Line } from "./line";
 import { People, type Walker } from "./people";
@@ -188,6 +189,8 @@ export class Flow {
   time = 0;
   /** Tractors at work and boats. */
   readonly rounds: Rounds;
+  /** Where roads go over water. */
+  readonly decks: Decks;
   /** Cars per kilometre of street, people per kilometre of pavement, and the hour of the day. */
   cars = 25;
   walkers = 0;
@@ -223,7 +226,8 @@ export class Flow {
     this.seed = hash(city.thingSeed, 90, 1, 1);
     this.rng = new Rng(this.seed, 91);
     this.people = new People(this);
-    this.rounds = new Rounds(city, this.finder);
+    this.decks = new Decks(city);
+    this.rounds = new Rounds(city, this.finder, this.decks);
     this.lines = services.flatMap((s) => s.legs.map((_, leg): [Service, number] => [s, leg]));
   }
 

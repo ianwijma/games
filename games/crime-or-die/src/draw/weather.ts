@@ -26,6 +26,8 @@ export interface Seer {
 const [DROPS, FAINT_DROPS] = [900, 450];
 /** Drops on a wide screen when it pours, and flakes when it snows. */
 const [MOST_DROPS, MOST_FLAKES] = [900, 620];
+/** Seconds the slant of the rain takes to follow you, and how much of your speed it shows. */
+const [SLOW, SLANT] = [1.6, 0.3];
 const fract = (v: number) => v - Math.floor(v);
 
 /** The sun of the pictures under the ground, where there is none. */
@@ -42,6 +44,8 @@ export class Sky {
   private seen = { x: 0, y: 0 };
   private scroll = { x: 0, y: 0 };
   private slip = { x: 0, y: 0 };
+  /** The speed of the camera the slant of the rain knows of. */
+  private going = { x: 0, y: 0 };
   private fell = 0;
   private drifted = 0;
   private seconds = 0;
@@ -112,7 +116,11 @@ export class Sky {
     const box = this.box(eye);
     this.scroll.x = fract(this.scroll.x + ((windX - vx) * passed) / box[0]);
     this.scroll.y = fract(this.scroll.y + ((windY - vy) * passed) / box[1]);
-    this.slip = { x: (windX - vx) / speed, y: (windY - vy) / speed };
+    // The slant follows the way you go slowly and only a bit, or all rain spins when you turn quickly.
+    const follow = 1 - Math.exp(-passed / SLOW);
+    this.going.x += (vx * SLANT - this.going.x) * follow;
+    this.going.y += (vy * SLANT - this.going.y) * follow;
+    this.slip = { x: (windX - this.going.x) / speed, y: (windY - this.going.y) / speed };
     this.fell = (this.fell + (speed * passed) / (eye.up * 0.78)) % 64;
     this.seen = { x: eye.x, y: eye.y };
   }

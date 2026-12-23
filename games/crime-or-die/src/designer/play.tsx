@@ -112,6 +112,21 @@ export function Play({ view, onStop }: { view: CityView; onStop: () => void }) {
     };
   }, [view, onStop]);
 
+  // Safari begins to select text or shows its magnifier when a thumb stays down, whatever the styles say.
+  // Only stopping the touch itself helps, and React cannot do that. Buttons and lists keep theirs.
+  const whole = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const el = whole.current;
+    if (!el) return;
+    const stop = (e: TouchEvent) => {
+      const on = e.target as Element;
+      const main = on.closest(".cod-play-main") !== null;
+      if (e.cancelable && (main || !on.closest("button, select"))) e.preventDefault();
+    };
+    el.addEventListener("touchstart", stop, { passive: false });
+    return () => el.removeEventListener("touchstart", stop);
+  }, []);
+
   /** Shows the stick where the thumb went down. */
   const show = () => {
     const t = touch.current;
@@ -132,7 +147,7 @@ export function Play({ view, onStop }: { view: CityView; onStop: () => void }) {
   const world = view.play;
   const inCar = seen?.car !== null && seen !== null;
   return (
-    <section className="cod-play" aria-label="Walk and drive around">
+    <section className="cod-play" aria-label="Walk and drive around" ref={whole}>
       <div
         className="cod-play-pad"
         onPointerDown={(e) => {
@@ -176,7 +191,7 @@ export function Play({ view, onStop }: { view: CityView; onStop: () => void }) {
               e.target.blur();
             }}
           >
-            <option value="">Go to a shop</option>
+            <option value="">Shops</option>
             {SHOP_KINDS.map((k) => (
               <option key={k.id} value={k.id}>
                 {k.name}

@@ -189,6 +189,16 @@ export const HITCH = { behind: 2.1, middle: 4.6, axle: 7.7, wide: 2.55 } as cons
 const TOWN: ZoneName[] = ["downtown", "waterfront", "leisure-coast", "poor-side", "parks"];
 const LAND: ZoneName[] = ["industry", "countryside", "waterfront"];
 
+/** What stands where a map wants a truck. */
+export const TRUCKS = [
+  "cratewell",
+  "flatbed",
+  "cratewell",
+  "goliard",
+  "earthmaw",
+  "packhorse",
+] as const;
+
 export const VEHICLES: Vehicle[] = [
   make(
     "pipkin",

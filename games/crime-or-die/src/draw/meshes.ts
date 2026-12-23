@@ -19,7 +19,7 @@ import {
 } from "../map/index";
 import { keyOf } from "../play/world";
 import { doorOf } from "../shops/layout";
-import { type Unit, unitOf } from "../shops/units";
+import { type Unit, unitsOf } from "../shops/units";
 import { Packer, type Tile, tilesOf } from "./gl";
 import type { Prop, SpriteLook } from "./palette";
 import { SPOT_PROPS, thingProp } from "./props";
@@ -384,8 +384,7 @@ export function thingPatch(
         depth: at(BUILDING.depth),
         height: at(BUILDING.height),
       };
-      const unit = unitOf(city, house);
-      if (unit) shopFront(unit, solids, glows, signs);
+      for (const unit of unitsOf(city, house)) shopFront(unit, solids, glows, signs);
       buildingSigns(
         house,
         island.buildingKind[s] as number,
@@ -423,17 +422,51 @@ function shopFront(u: Unit, solids: Solids, glows: Packer, signs: Packer) {
     u.x + a * u.ux - b * u.uy,
     u.y + a * u.uy + b * u.ux,
   ];
-  // A mat in a lit frame: here you can go in.
-  o.box([door - half, door + half], [-1.3, 0], [0.03, 0.06], letters, PATTERN.light);
-  o.box([door - half + 0.18, door + half - 0.18], [-1.15, 0], [0.06, 0.08], [58, 52, 64]);
-  glows.f(...at(door, -2), u.ux, u.uy, half * 4, 5, 0);
-  glows.b(255, 226, 170, 150);
-  // The board covers the awning, as wide as the word.
-  const wide = Math.min(u.wide - 0.6, 10.5);
-  const [x, y] = at(u.wide / 2, -1.05);
-  o.box([(u.wide - wide) / 2, (u.wide + wide) / 2], [-2.15, 0.05], [3.55, 3.75], board);
+  // From above the awning hides the door. So a carpet runs out from under it, in a lit frame, with arrows
+  // that point inside.
+  const [c0, c1, end] = [door - half, door + half, -CARPET];
+  o.box([c0, c1], [end, 0], [0.03, 0.06], letters, PATTERN.light);
+  o.box([c0 + 0.2, c1 - 0.2], [end + 0.2, 0], [0.06, 0.09], [44, 38, 50]);
+  for (const b of [end + 0.75, end + 1.6]) {
+    for (const s of [-1, 1]) {
+      o.beam([door + s * 0.62, b - 0.3, 0.12], [door, b + 0.3, 0.12], 0.26, letters, PATTERN.light);
+    }
+  }
+  // Two posts with a light on top, so nobody parks there.
+  for (const a of [c0 - 0.15, c1 + 0.15]) {
+    o.box([a - 0.12, a + 0.12], [end - 0.12, end + 0.12], [0, 0.9], [70, 64, 78]);
+    o.box([a - 0.17, a + 0.17], [end - 0.17, end + 0.17], [0.9, 1.15], letters, PATTERN.light);
+  }
+  // A gate over the door, brighter than every awning around it.
+  o.box([c0 - 0.3, c1 + 0.3], [-2.3, 0.1], [3.6, 3.95], board);
+  for (const a of [c0 - 0.3, c1 + 0.1]) {
+    o.box([a, a + 0.2], [-2.3, 0.1], [3.95, 4.05], letters, PATTERN.light);
+  }
+  for (const s of [-1, 1]) {
+    o.beam([door + s * 0.8, -1.7, 4.02], [door, -0.6, 4.02], 0.34, letters, PATTERN.light, 0.12);
+  }
+  glows.f(...at(door, end + 0.6), u.ux, u.uy, half * 5, 7.5, 0);
+  glows.b(255, 226, 170, 190);
+  // The name goes on the side of the door that has the most room.
+  const [left, right] = [c0 - 0.5, u.wide - c1 - 0.5];
+  const [from, to] = left > right ? [0.2, c0 - 0.4] : [c1 + 0.4, u.wide - 0.2];
+  const wide = Math.min(to - from, 10.5);
+  const mid = left > right ? to - wide / 2 : from + wide / 2;
+  o.box([mid - wide / 2, mid + wide / 2], [-2.15, 0.05], [3.55, 3.75], board);
   const mood = (u.seed % 97) / 97;
-  putSign(signs, u.kind.sign, x, y, [u.ux, u.uy], 3.8, 0.31, [wide - 0.3, 2.1], letters, mood);
-  glows.f(...at(u.wide / 2, -1.6), u.ux, u.uy, wide + 4, 8, 3.8);
+  putSign(
+    signs,
+    u.kind.sign,
+    ...at(mid, -1.05),
+    [u.ux, u.uy],
+    3.8,
+    0.31,
+    [wide - 0.3, 2.1],
+    letters,
+    mood,
+  );
+  glows.f(...at(mid, -1.6), u.ux, u.uy, wide + 4, 8, 3.8);
   glows.b(...letters, 70);
 }
+/** Metres the carpet before a shop reaches over the pavement. An awning is two metres deep. */
+const CARPET = 4;

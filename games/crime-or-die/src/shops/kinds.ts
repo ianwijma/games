@@ -4,6 +4,7 @@
  * things. The names and the ideas are in docs/crime-or-die/research/31-shops-and-interiors.md.
  */
 import type { ZoneName } from "../map/index";
+import { chainsOf } from "./chains";
 
 export type Rgb = readonly [number, number, number];
 
@@ -127,7 +128,7 @@ export interface ShopKind {
   id: string;
   name: string;
   slogan: string;
-  /** The word on the sign: at most eight letters. */
+  /** The word on the sign: at most eleven letters, and only those of the font in `draw/signs.ts`. */
   sign: string;
   /** The board, and the letters that shine. */
   colours: readonly [Rgb, Rgb];
@@ -174,7 +175,8 @@ const MIXED: Rgb[] = [
 ];
 const item = (name: string, price: number, does: Effect = "bag"): Goods => ({ name, price, does });
 
-export const SHOP_KINDS: ShopKind[] = [
+/** Shops of one owner. The chains in `chains.ts` are made from these. */
+const OWN: ShopKind[] = [
   {
     id: "guns",
     name: "Kickback & Sons",
@@ -623,6 +625,273 @@ export const SHOP_KINDS: ShopKind[] = [
       item("Black coffee", 3, "coffee"),
       item("Doughnut", 3, "snack"),
       item("Triple shot", 6, "coffee"),
+    ],
+  },
+  {
+    id: "cafe",
+    name: "Latte for the Defence",
+    slogan: "Nothing further, your honour.",
+    sign: "CAFE",
+    colours: [
+      [70, 40, 34],
+      [255, 206, 140],
+    ],
+    wide: [6.5, 14],
+    deep: [8, 17],
+    zones: {
+      downtown: 6,
+      "rich-side": 6,
+      waterfront: 6,
+      "leisure-coast": 5,
+      suburbs: 3,
+      "poor-side": 2.4,
+    },
+    floor: { colour: [156, 116, 82], pattern: "planks" },
+    wall: [134, 96, 84],
+    tones: [
+      [214, 178, 130],
+      [104, 66, 48],
+      [120, 150, 120],
+    ],
+    light: WARM,
+    back: [2.5, 3.5],
+    till: "side",
+    staffRoom: 2,
+    staff: [1, 2],
+    guests: [3, 8],
+    things: [
+      { thing: "coffee", rule: "staff", count: [1, 2] },
+      { thing: "worktop", rule: "staff", fill: 0.6 },
+      { thing: "books", rule: "wall", count: [0, 2] },
+      { thing: "highbar", rule: "wall", count: [0, 2] },
+      { thing: "plant", rule: "corner", count: [1, 3] },
+      { thing: "cafe", rule: "rows", aisle: 1, fill: 0.85, tone: 1 },
+      { thing: "sofa", rule: "island", count: [0, 1], tone: 2 },
+      { thing: "sacks", rule: "back", count: [2, 4] },
+    ],
+    goods: [
+      item("Flat white", 4, "coffee"),
+      item("Cheese toastie", 7, "snack"),
+      item("Cake of the day", 5, "snack"),
+    ],
+  },
+  {
+    id: "bakery",
+    name: "Guilty as Flour",
+    slogan: "Caught bread-handed.",
+    sign: "BAKERY",
+    colours: [
+      [112, 72, 34],
+      [255, 238, 190],
+    ],
+    wide: [8, 14],
+    deep: [11.5, 17],
+    zones: {
+      "rich-side": 4.4,
+      "poor-side": 3,
+      suburbs: 3,
+      waterfront: 3,
+      downtown: 2.4,
+      "leisure-coast": 2,
+    },
+    floor: { colour: [206, 182, 146], pattern: "tiles" },
+    wall: [226, 200, 158],
+    tones: [
+      [214, 156, 82],
+      [236, 206, 150],
+      [172, 104, 54],
+      [240, 226, 200],
+    ],
+    light: WARM,
+    back: [3, 4],
+    till: "back",
+    staffRoom: 3,
+    staff: [2, 2],
+    guests: [1, 6],
+    things: [
+      { thing: "oven", rule: "staff", count: [1, 2] },
+      { thing: "worktop", rule: "staff", fill: 0.8 },
+      { thing: "wallshelf", rule: "wall", fill: 0.7 },
+      { thing: "goods", rule: "island", count: [1, 3] },
+      { thing: "cafe", rule: "rows", aisle: 1, fill: 0.7, tone: 1 },
+      { thing: "sacks", rule: "back", count: [3, 6] },
+    ],
+    goods: [
+      item("Loaf, still warm", 4, "snack"),
+      item("Cinnamon roll", 3, "snack"),
+      item("Yesterday's roll", 1, "snack"),
+    ],
+  },
+  {
+    id: "icecream",
+    name: "Soft Serve Time",
+    slogan: "Two scoops, no parole.",
+    sign: "GELATO",
+    colours: [
+      [230, 110, 150],
+      [255, 250, 236],
+    ],
+    wide: [6.5, 12],
+    deep: [8, 14],
+    zones: { "leisure-coast": 6, waterfront: 3, "rich-side": 2, downtown: 2, suburbs: 1.4 },
+    floor: { colour: [236, 214, 220], pattern: "check" },
+    wall: [160, 222, 214],
+    tones: [
+      [244, 150, 180],
+      [250, 232, 160],
+      [150, 214, 180],
+      [150, 100, 70],
+    ],
+    light: WHITE,
+    back: [2.5, 3],
+    till: "back",
+    staffRoom: 2,
+    staff: [1, 2],
+    guests: [2, 7],
+    things: [
+      { thing: "freezer", rule: "staff", fill: 0.8 },
+      { thing: "slushies", rule: "wall", count: [1, 1] },
+      { thing: "plant", rule: "corner", count: [0, 2] },
+      { thing: "cafe", rule: "rows", aisle: 1, fill: 0.8, tone: 0 },
+      { thing: "icebox", rule: "back", count: [1, 3] },
+    ],
+    goods: [
+      item("Two scoops", 5, "snack"),
+      item("Life sentence, 9 scoops", 16, "snack"),
+      item("Just the cone", 1, "snack"),
+    ],
+  },
+  {
+    id: "bubbletea",
+    name: "Bubble & Squeal",
+    slogan: "Snitches get straws.",
+    sign: "BUBBLES",
+    colours: [
+      [64, 36, 96],
+      [190, 255, 220],
+    ],
+    wide: [6.5, 12],
+    deep: [8, 15],
+    zones: { downtown: 4, "leisure-coast": 3, waterfront: 2, "rich-side": 1.6, "poor-side": 1 },
+    fits: { "shopping-arcade": 2, "pencil-row": 1.6 },
+    floor: { colour: [196, 180, 214], pattern: "stars" },
+    wall: [168, 132, 200],
+    tones: [
+      [196, 150, 220],
+      [240, 200, 160],
+      [140, 210, 180],
+    ],
+    light: WHITE,
+    back: [2.5, 3],
+    till: "side",
+    staffRoom: 2,
+    staff: [2, 2],
+    guests: [2, 7],
+    things: [
+      { thing: "drinks", rule: "staff", count: [1, 2] },
+      { thing: "worktop", rule: "staff", fill: 0.7 },
+      { thing: "highbar", rule: "wall", count: [1, 3] },
+      { thing: "arcadegame", rule: "corner", count: [0, 1] },
+      { thing: "cafe", rule: "rows", aisle: 1, fill: 0.7, tone: 0 },
+      { thing: "crates", rule: "back", count: [2, 4] },
+    ],
+    goods: [
+      item("Milk tea with pearls", 6, "coffee"),
+      item("Pearls, no tea", 3, "snack"),
+      item("Very wide straw", 1),
+    ],
+  },
+  {
+    id: "brunch",
+    name: "Brunch of Crooks",
+    slogan: "Eggs done dirty.",
+    sign: "BRUNCH",
+    colours: [
+      [34, 78, 70],
+      [255, 214, 90],
+    ],
+    wide: [8, 18],
+    deep: [9, 18],
+    zones: { "rich-side": 5, waterfront: 4, downtown: 3, "leisure-coast": 3, suburbs: 2 },
+    fits: { brewery: 2, boutiques: 1.4 },
+    floor: { colour: [174, 160, 136], pattern: "planks" },
+    wall: [120, 160, 146],
+    tones: [
+      [230, 190, 90],
+      [92, 130, 118],
+      [226, 120, 90],
+    ],
+    light: WARM,
+    back: [2.5, 3.5],
+    till: "back",
+    staffRoom: 3,
+    staff: [2, 3],
+    guests: [4, 10],
+    things: [
+      { thing: "fryer", rule: "staff", fill: 0.6 },
+      { thing: "coffee", rule: "staff", count: [1, 1] },
+      { thing: "stool", rule: "counter", count: [2, 6] },
+      { thing: "booth", rule: "wall", count: [2, 5], tone: 1 },
+      { thing: "plant", rule: "corner", count: [1, 3] },
+      { thing: "cafe", rule: "rows", aisle: 1, fill: 0.85, tone: 0 },
+      { thing: "icebox", rule: "back", count: [1, 2] },
+      { thing: "toilet", rule: "back", count: [1, 1] },
+    ],
+    goods: [
+      item("Avocado on something", 14, "snack"),
+      item("Eggs, any crime", 11, "snack"),
+      item("Bottomless coffee", 5, "coffee"),
+    ],
+  },
+  {
+    id: "bar",
+    name: "Drunk & Orderly",
+    slogan: "Nobody saw anything.",
+    sign: "BAR",
+    colours: [
+      [26, 18, 30],
+      [255, 90, 110],
+    ],
+    wide: [7, 18],
+    deep: [9, 20],
+    zones: {
+      downtown: 4,
+      waterfront: 4,
+      "leisure-coast": 4,
+      "poor-side": 3,
+      industry: 2,
+      countryside: 2,
+    },
+    fits: { brewery: 2.5, "karaoke-tower": 2, roadhouse: 2 },
+    floor: { colour: [92, 62, 48], pattern: "planks" },
+    wall: [88, 46, 52],
+    tones: [
+      [150, 50, 56],
+      [90, 60, 44],
+      [70, 120, 80],
+      [210, 160, 70],
+    ],
+    light: DIM,
+    back: [2.5, 4],
+    till: "side",
+    staffRoom: 2,
+    staff: [1, 2],
+    guests: [3, 9],
+    things: [
+      { thing: "bottles", rule: "staff", fill: 0.95 },
+      { thing: "stool", rule: "counter", count: [4, 9] },
+      { thing: "jukebox", rule: "wall", count: [1, 1] },
+      { thing: "arcadegame", rule: "corner", count: [0, 2] },
+      { thing: "booth", rule: "wall", count: [1, 4], tone: 0 },
+      { thing: "barrel", rule: "island", count: [0, 2] },
+      { thing: "cafe", rule: "rows", aisle: 1, fill: 0.6, tone: 1 },
+      { thing: "barrel", rule: "back", count: [2, 5] },
+      { thing: "toilet", rule: "back", count: [1, 2] },
+    ],
+    goods: [
+      item("Beer", 5, "snack"),
+      item("Peanuts from the bar", 2, "snack"),
+      item("A round for everybody", 90),
     ],
   },
   {
@@ -1452,6 +1721,8 @@ export const SHOP_KINDS: ShopKind[] = [
     goods: [item("Film without the end", 5), item("Popcorn", 3, "snack"), item("Late fee", 40)],
   },
 ];
+
+export const SHOP_KINDS: ShopKind[] = [...OWN, ...chainsOf(OWN)];
 
 export const shopKind = (id: string): ShopKind =>
   SHOP_KINDS.find((k) => k.id === id) ?? (SHOP_KINDS[0] as ShopKind);

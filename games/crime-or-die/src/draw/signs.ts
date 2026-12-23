@@ -41,6 +41,11 @@ const FONT: Record<string, string> = {
   "4": "#..# #..# #### ...# ...#",
   "5": "#### #... ###. ...# ###.",
   "7": "#### ...# ..#. .#.. .#..",
+  "3": "###. ...# .##. ...# ###.",
+  Å: ".##. .... .##. #### #..#",
+  c: "... .## #.. #.. .##",
+  "'": "# # . . .",
+  ".": ". . . . #",
   "-": "... ... ### ... ...",
   "&": ".#.. #.#. .#.. #.#. .#.#",
   "!": "# # # . #",
@@ -96,7 +101,9 @@ interface Cell {
   h: number;
   rows: string[];
 }
-const [WIDE, HIGH] = [256, 256];
+const [WIDE, HIGH] = [256, 512];
+/** Whether the font has every letter of a word. */
+export const canWrite = (word: string): boolean => [...word].every((c) => c in FONT);
 const CELLS = new Map<string, Cell>();
 
 function rowsOf(word: string): string[] {

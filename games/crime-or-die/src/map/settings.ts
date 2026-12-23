@@ -645,7 +645,7 @@ export const MAP_SETTINGS: Setting[] = [
     unit: "%",
     hint: "At 100% a bit more than half of the shops have something outside",
   }),
-  num("Buildings", "car-park-shops", "Shops with a car park", 5, [0, 30], [0, 100], 1, {
+  num("Buildings", "car-park-shops", "Shops with a car park", 9, [0, 30], [0, 100], 1, {
     unit: "%",
     hint: "Strip malls, supermarkets and diners. In the suburbs mostly on corners",
   }),
@@ -858,6 +858,10 @@ export const LOOK_SETTINGS: Setting[] = [
   num("Light", "lamp-glow", "Lamp glow", 70, [0, 100], [0, 400], 1, { unit: "%" }),
   num("Light", "lit-windows", "Lit windows", 38, [0, 100], [0, 100], 1, { unit: "%" }),
   num("Light", "brightness", "Brightness", 100, [40, 200], [5, 800], 1, { unit: "%" }),
+  num("Camera", "play-distance", "Distance while you play", 100, [60, 200], [30, 400], 5, {
+    unit: "%",
+    hint: "How far the camera hangs above you when you walk and drive",
+  }),
   num("Camera", "building-lean", "Buildings lean out", 45, [0, 100], [0, 100], 1, { unit: "%" }),
   num("Camera", "building-height", "Stretch buildings", 100, [0, 200], [0, 2000], 1, { unit: "%" }),
   num("Camera", "pixel-size", "Pixel size up close", 2, [0.5, 6], [0.25, 40], 0.5, { unit: "px" }),

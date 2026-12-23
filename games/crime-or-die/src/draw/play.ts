@@ -216,6 +216,15 @@ export function drawPlay(life: Life, world: World, clock: number) {
     drawPerson(life.inner, look, { ...pose, z: 0.05, clock, state });
     return;
   }
+  if (hero.swims && world.flow.decks.over(hero.x, hero.y)) {
+    // Under a bridge you do not see them. An arrow on the deck says where they are.
+    const z = 0.6 + Math.sin(clock * 4) * 0.15;
+    const o = s.at(hero.x, hero.y, hero.dx, hero.dy);
+    for (const b of [-1, 1]) {
+      o.beam([-0.4, b * 0.45, z], [0.4, 0, z], 0.2, YELLOW, PATTERN.light, 0.1);
+    }
+    return;
+  }
   drawPerson(s, look, { ...pose, z: hero.swims ? -1.05 : hero.z, clock, state });
   life.glow(hero.x, hero.y, 5, [255, 214, 120, 20 + 50 * life.dark]);
 }
@@ -223,14 +232,14 @@ export function drawPlay(life: Life, world: World, clock: number) {
 /** How many metres belong on the short side of the screen: closer on foot, further when you go fast. */
 export function reachOf(world: World): number {
   const { car } = world.hero;
-  // A small shop would look lost in the middle of the street, so the camera comes a bit closer.
   if (world.inside) {
+    // Close, but a big shop still shows a few of its aisles.
     const { wide, deep } = world.inside.unit;
-    return Math.min(46, Math.max(30, Math.max(wide, deep) * 1.9));
+    return Math.min(26, Math.max(18, Math.max(wide, deep) * 1.2));
   }
-  if (!car) return 46;
-  const big = car.trailer ? 1.3 : car.long > 6.9 ? 1.15 : 1;
-  return (58 + Math.min(1, speedOf(car) / 38) * 78) * big;
+  if (!car) return 20;
+  const big = car.trailer ? 1.35 : car.long > 6.9 ? 1.15 : 1;
+  return (44 + Math.min(1, speedOf(car) / 38) * 14) * big;
 }
 export const isBack = (world: World): boolean => {
   const { car } = world.hero;

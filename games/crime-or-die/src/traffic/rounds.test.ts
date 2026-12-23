@@ -1,5 +1,6 @@
 import { describe, expect, test, vi } from "vitest";
 import { defaults, Finder, holds, makeCity, PATH, type Poly, polyAt } from "../map/index";
+import { Decks } from "./decks";
 import { Rounds as Real } from "./rounds";
 
 vi.setConfig({ testTimeout: 60_000 });
@@ -7,7 +8,7 @@ const city = makeCity(defaults());
 const finder = new Finder(city);
 class Rounds extends Real {
   constructor(of: typeof city) {
-    super(of, finder);
+    super(of, finder, new Decks(of));
   }
 }
 const FAR = 1e5;
