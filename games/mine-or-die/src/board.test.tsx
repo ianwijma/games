@@ -3989,10 +3989,12 @@ describe("Board: planting by tap (3B)", () => {
     plantTree(rig.world, young.x, young.y, GROW_TICKS);
     const m = mount(1, { rig });
     click(slot(0));
+    sound.api.ui.mockClear();
     tapAt(rig, tile);
     await act(async () => {});
     expect(m.act).not.toHaveBeenCalled();
     expect($('[role="status"]').textContent).toBe(M.cannotPlantThere);
+    expect(sound.api.ui.mock.calls).toEqual([["refused"]]);
     tapAt(rig, next, 2);
     expect(m.act).toHaveBeenLastCalledWith({ type: "work", x: next.x, y: next.y });
     // The tile is a young tree by what the page holds: the host will say it is still growing.

@@ -1240,6 +1240,7 @@ export function Board(props: BoardProps) {
       // host's own words for the other places that cannot take a tree.
       if (buildingAt(world, pick.tx, pick.ty)) {
         api.current.showNote(M.cannotPlantThere);
+        api.current.sounds.ui("refused");
         return;
       }
       const key = `${pick.tx},${pick.ty}`;
