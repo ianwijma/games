@@ -293,7 +293,7 @@ export function layStreets(
     : { shapes: dry, field: null };
   const reach = widths.map((w) => w / 2);
   const cells = bigBlocks(settings, plan, shapes, new Rng(seeds.roads, 23, plan.index));
-  const { zones, info } = zoneOf(settings, plan, cells, new Rng(seeds.zones, 21, plan.index), edge);
+  const { zones } = zoneOf(settings, plan, cells, new Rng(seeds.zones, 21, plan.index), edge);
 
   const rng = new Rng(seeds.streets, 22, plan.index);
   const order = numberOf(settings, "street-order");
