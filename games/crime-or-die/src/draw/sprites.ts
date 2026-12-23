@@ -458,6 +458,66 @@ const PICTURES = {
     for (const y of [10, 17, 24]) pen("#8ed0e6", 4, y, 24, 1);
     pen("#e6e0dc", 26, 0, 3, 5);
   },
+  // The signs on the roofs of places. Dark round edge, one bright shape.
+  markbank: (pen: Pen) => {
+    badge(pen, "#1f6b45");
+    for (const y of [8, 15, 22]) pen("#f6ecc0", 10, y, 12, 3);
+    pen("#f6ecc0", 9, 9, 4, 7);
+    pen("#f6ecc0", 19, 17, 4, 7);
+    pen("#f6ecc0", 14, 5, 4, 23);
+  },
+  marksafe: (pen: Pen) => {
+    badge(pen, "#6a4390");
+    for (let k = 0; k < 8; k++) pen("#f4e6ff", 15 - k, 6 + k, 2 + k * 2, 1);
+    pen("#f4e6ff", 10, 14, 12, 10);
+    pen("#6a4390", 14, 18, 4, 6);
+  },
+  markhospital: (pen: Pen) => {
+    badge(pen, "#f2eeee");
+    pen("#d23b3b", 13, 6, 6, 20);
+    pen("#d23b3b", 6, 13, 20, 6);
+  },
+  markpolice: (pen: Pen) => {
+    badge(pen, "#274a9a");
+    for (const [x, y, w, h] of [
+      [14, 5, 4, 22],
+      [5, 12, 22, 4],
+      [10, 10, 12, 12],
+      [8, 20, 5, 5],
+      [19, 20, 5, 5],
+    ] as const) pen("#ffe08a", x, y, w, h);
+    disc(pen, 15, 15, 3, "#274a9a");
+  },
+  markchop: (pen: Pen) => {
+    badge(pen, "#8a4a24");
+    // A spanner from corner to corner.
+    line(pen, "#f3e4cf", 11, 11, 21, 21, 4);
+    pen("#f3e4cf", 6, 6, 8, 8);
+    pen("#8a4a24", 6, 6, 4, 4);
+    pen("#f3e4cf", 20, 20, 7, 7);
+    pen("#8a4a24", 24, 24, 3, 3);
+  },
+  markspray: (pen: Pen) => {
+    badge(pen, "#1f7f88");
+    for (let k = 0; k < 8; k++) pen("#ff8fc0", 15 - Math.floor(k * 0.75), 5 + k, 2 + Math.floor(k * 1.5), 1);
+    disc(pen, 15, 18, 7, "#ff8fc0");
+    pen("#ffd6e8", 11, 16, 3, 5);
+  },
+  /** Only on the map from far away: the jump itself is big enough up close. */
+  markjump: (pen: Pen) => {
+    badge(pen, "#d8a42e");
+    for (let k = 0; k < 8; k++) pen("#241a10", 15 - k, 7 + k, 2 + k * 2, 1);
+    for (let k = 0; k < 8; k++) pen("#241a10", 15 - k, 16 + k, 2 + k * 2, 1);
+  },
+  markstore: (pen: Pen) => {
+    badge(pen, "#a8641e");
+    pen("#fff0cf", 9, 13, 14, 13);
+    pen("#fff0cf", 12, 6, 2, 8);
+    pen("#fff0cf", 18, 6, 2, 8);
+    pen("#fff0cf", 12, 6, 8, 2);
+    pen("#a8641e", 12, 15, 2, 2);
+    pen("#a8641e", 18, 15, 2, 2);
+  },
   /** Bowls, ramps and rails on smooth concrete. */
   skatepark: (pen: Pen) => {
     pen("#8d8794", 0, 0, 32, 32);
@@ -475,6 +535,12 @@ const PICTURES = {
     pen("#d8b45c", 4, 27, 9, 1);
   },
 };
+
+/** The round field of a sign. */
+function badge(pen: Pen, colour: string) {
+  disc(pen, 15, 15, 15, "#171225");
+  disc(pen, 15, 15, 13, colour);
+}
 
 function lights(pen: Pen, left: number, right: number) {
   for (const y of [left, right]) {

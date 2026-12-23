@@ -205,7 +205,9 @@ export const CAR_WIDTH = 2.2;
 
 /** Everything along the kerb of one block. */
 export function thingsOnBlock(city: City, totals: Totals, n: number, block: number, emit: Emit) {
-  const { blocks } = city.islands[n] as Island;
+  const { blocks, places } = city.islands[n] as Island;
+  /** Where nobody parks: in front of a jump, and where you land. */
+  const jumps = places.filter((p) => p.block === block);
   const zone = blocks.kind[block] as number;
   const p = polyAt(blocks, block);
   const points = p.x.length;
@@ -246,6 +248,13 @@ export function thingsOnBlock(city: City, totals: Totals, n: number, block: numb
           if (along < 9 || along > len - 9 || last === edge * 1000 + place) return;
           last = edge * 1000 + place;
           off = city.parkedOver - CAR_WIDTH / 2 - 0.1;
+          const [x, y] = [ax + ux * along, ay + uy * along];
+          const inTheWay = jumps.some((j) => {
+            const ahead = (x - j.x) * j.dx + (y - j.y) * j.dy;
+            const beside = Math.abs((y - j.y) * j.dx - (x - j.x) * j.dy);
+            return ahead > -60 && ahead < 70 && beside < 12;
+          });
+          if (inTheWay) return;
         }
         let dx = ux;
         let dy = uy;

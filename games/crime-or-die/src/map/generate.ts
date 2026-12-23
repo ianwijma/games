@@ -60,6 +60,7 @@ class Code {
     }
     for (const a of [b.buildingZone, b.lotPark, b.paths.xy, b.paths.kind]) this.eat(a);
     for (const a of [b.fields, b.spots, b.spotKind]) this.eat(a);
+    this.eat(Float32Array.from(b.places.flatMap((p) => [p.x, p.y, p.dx, p.dy, p.building])));
   }
   bridge(b: Bridge) {
     this.eat(b.line);

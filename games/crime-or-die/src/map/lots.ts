@@ -11,6 +11,7 @@ import { cityRadiusAt, type Plan } from "./islands";
 import { layLandmark } from "./landmarks";
 import { atan2, clamp, Rng } from "./num";
 import { layPark, parkRules } from "./parks";
+import { type Candidate, choosePlaces, JOBS } from "./places";
 import {
   area,
   centroid,
@@ -39,6 +40,7 @@ import {
   type Ground,
   PARK,
   PATH,
+  type Place,
   ROAD,
   SPOT,
   type Terrain,
@@ -238,6 +240,8 @@ export function buildLots(
   const themeDice = new Rng(seed, 53, plan.index);
   /** The theme of the block that is being built, as a place in `THEMES`. */
   let themeNow = -1;
+  /** Buildings that could become a bank, a hospital, a store… */
+  const candidates: Candidate[] = [];
   /** The designs of the two buildings before this one. */
   let last: [number, number] = [-1, -1];
   const coast = coasts[plan.index] as Coast;
@@ -585,10 +589,40 @@ export function buildLots(
           else furnish(site, zone, box.ux, box.uy, made);
         }
         addLot(lot, zone, made ? kinds.length - 1 : -1, PARK.none, from);
+        if (!made) continue;
+        const at = (k: number) => buildings[buildings.length - BUILDING_STRIDE + k] as number;
+        candidates.push({
+          building: kinds.length - 1,
+          x: at(BUILDING.x),
+          y: at(BUILDING.y),
+          zone,
+          size: at(BUILDING.width) * at(BUILDING.depth),
+          main: lot.tag.some((tag) => tag === ROAD.avenue || tag === ROAD.boulevard),
+          district: ground.blockDistrict[b] as number,
+        });
       }
     }
   }
   crown();
+  const places = choosePlaces(
+    settings,
+    plan,
+    coast,
+    ground,
+    bridges,
+    candidates.filter((c) => kinds[c.building] !== LANDMARK),
+    extras.tracks,
+    [coast.x, coast.y],
+    new Rng(seed, 54, plan.index),
+  );
+  /** Buildings with a job. Nothing else comes on their roof. */
+  const jobs = new Set<number>();
+  for (const p of places) {
+    if (p.kind === "jump" || p.kind === "ramp") {
+      extras.spot(p.kind === "jump" ? SPOT.ramptruck : SPOT.dirtramp, p.x, p.y, p.dx, p.dy);
+    } else if (p.kind === "jetty") extras.spot(SPOT.waterdoor, p.x, p.y, p.dx, p.dy);
+    else hire(p);
+  }
   let line: Poly = { x: [], y: [], tag: [] };
   let lineOf = -1;
   for (let b = 0; b < kinds.length; b++) {
@@ -630,7 +664,7 @@ export function buildLots(
     };
     const room = pavementOf(ROAD.street, pavement, zone) + garden;
     dressShops(extras, house, room, shopLife, free, shopDice);
-    dressRoof(extras, house, roofLife, roofThings, roofDice);
+    if (!jobs.has(b)) dressRoof(extras, house, roofLife, roofThings, roofDice);
   }
   return {
     index: plan.index,
@@ -646,7 +680,20 @@ export function buildLots(
     fields: extras.fields.take(),
     spots: extras.spots.take(),
     spotKind: extras.spotKind.take(),
+    places,
   };
+
+  /** Turns a building into a bank, a hospital and so on, with its sign on the roof. */
+  function hire(p: Place) {
+    const job = JOBS[p.kind];
+    if (!job) return;
+    const kind = DESIGNS.findIndex((d) => d.name === job.design);
+    kinds[p.building] = kind;
+    jobs.add(p.building);
+    buildings[p.building * BUILDING_STRIDE + BUILDING.height] = job.high;
+    // Always upright, whichever way the building stands.
+    extras.spot(SPOT[job.mark], p.x, p.y, 1, 0, job.high);
+  }
 
   /** Does the ground climb more than a few metres from one end of this land to the other? */
   function tilted(land: Poly): boolean {

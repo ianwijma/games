@@ -135,6 +135,9 @@ const farm: Look = {
   roof: 2,
 };
 
+/** The same roof on every building of this design. */
+const one = (c: Rgb): Look["roofs"] => [c, c, c];
+
 const PAINT: Record<string, Look> = {
   tower: base,
   "slab-tower": {
@@ -563,6 +566,28 @@ const PAINT: Record<string, Look> = {
     lit: 1.7,
     roof: 0,
   },
+  // The places a player looks for: one clear colour each, so you know the roof.
+  bank: { ...pale, wall: [0.56, 0.52, 0.4], roofs: one([0.3, 0.46, 0.34]), trim: [0.9, 0.8, 0.5] },
+  safehouse: { ...brick, roofs: one([0.42, 0.3, 0.5]), trim: [0.86, 0.7, 0.94], roof: 0 },
+  hospital: {
+    ...pale,
+    wall: [0.66, 0.66, 0.68],
+    roofs: one([0.62, 0.62, 0.66]),
+    trim: [0.92, 0.4, 0.4],
+    lit: 1.7,
+    roof: 0,
+  },
+  "police-station": {
+    ...pale,
+    wall: [0.4, 0.44, 0.56],
+    roofs: one([0.24, 0.32, 0.54]),
+    trim: [0.7, 0.8, 1],
+    lit: 1.6,
+    roof: 0,
+  },
+  "chop-shop": { ...works, roofs: one([0.44, 0.34, 0.26]), trim: [0.86, 0.56, 0.3] },
+  respray: { ...works, wall: [0.36, 0.48, 0.52], roofs: one([0.3, 0.5, 0.54]), trim: [0.96, 0.5, 0.7] },
+  store: { ...pale, wall: [0.5, 0.4, 0.3], roofs: one([0.54, 0.4, 0.24]), trim: [1, 0.76, 0.36], roof: 0 },
   mall: {
     ...pale,
     wall: [0.56, 0.5, 0.52],

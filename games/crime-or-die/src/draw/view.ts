@@ -12,6 +12,7 @@ import {
   type Life,
   measure,
   numberOf,
+  type Place,
   type Settings,
   type Step,
   type Terrain,
@@ -170,6 +171,8 @@ export class CityView {
   look: Settings = defaults();
   stats: Stats = { calls: 0, triangles: 0, things: 0, waiting: 0 };
   labels: Label[] = [];
+  /** Banks, hospitals, jumps and so on, of the islands that are there. */
+  places: Place[] = [];
   bounds: Bounds = { x0: -4000, y0: -4000, x1: 4000, y1: 4000 };
 
   private readonly gl: WebGL2RenderingContext;
@@ -298,6 +301,7 @@ export class CityView {
     this.totals = null;
     this.index = new Map();
     this.labels = [];
+    this.places = [];
   }
 
   private dropPatch(t: Things) {
@@ -365,6 +369,7 @@ export class CityView {
       }
       case "built": {
         const { built } = step;
+        this.places = [...this.places, ...built.places];
         // Piers and ships lie outside every lot.
         const wide = boundsOf(built.paths.xy, 150);
         const side = tileSide(Math.max(wide.x1 - wide.x0, wide.y1 - wide.y0));

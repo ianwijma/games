@@ -242,7 +242,11 @@ export function layFarm(
     if (style === "strips")
       b.ground([whole[1] - 1.1, whole[1] + 1.1, whole[2], whole[3]], PATH.water, 20);
   }
-  if (track !== null) b.ground([track - half, track + half, v0 - 9, v1 + 9], PATH.dirt);
+  if (track !== null) {
+    b.ground([track - half, track + half, v0 - 9, v1 + 9], PATH.dirt);
+    const ends = b.across(track);
+    if (ends) out.tracks.push([b.at(track, ends[0]), b.at(track, ends[1])]);
+  }
   if (style === "open" || style === "strips") windbreak(b);
 }
 

@@ -24,6 +24,7 @@ import {
 } from "../map/index";
 import { Groups } from "./controls";
 import { attachHands, limitZoom, zoomAt } from "./hands";
+import { Icons } from "./icons";
 import { Menu, NamePopup, SurePopup } from "./popups";
 import {
   freeName,
@@ -168,6 +169,7 @@ function Studio({ link }: { link: FromLink }) {
 
   const canvas = useRef<HTMLCanvasElement>(null);
   const names = useRef<HTMLDivElement>(null);
+  const signs = useRef<HTMLCanvasElement>(null);
   const view = useRef<CityView | null>(null);
   const worker = useRef<Worker | null>(null);
   const city = useRef<City | null>(null);
@@ -310,6 +312,7 @@ function Studio({ link }: { link: FromLink }) {
     const restored = () => window.location.reload();
     el.addEventListener("webglcontextlost", lost);
     el.addEventListener("webglcontextrestored", restored);
+    const icons = new Icons();
     let frame = 0;
     let last = performance.now();
     let since = last;
@@ -342,6 +345,9 @@ function Studio({ link }: { link: FromLink }) {
         setStats(v.stats);
         since = now;
         count = 0;
+      }
+      if (signs.current) {
+        icons.draw(signs.current, v, latest.current["show-places"] !== false);
       }
       const list = names.current?.children;
       if (list) {
@@ -837,6 +843,7 @@ function Studio({ link }: { link: FromLink }) {
           tabIndex={0}
           aria-label="The map. Drag to move, scroll or pinch to zoom."
         />
+        <canvas className="cod-signs" ref={signs} aria-hidden="true" />
         <div
           className="cod-names"
           ref={names}

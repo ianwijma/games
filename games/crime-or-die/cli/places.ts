@@ -12,6 +12,7 @@ import {
   heightAt,
   PARK,
   PATH,
+  type PlaceKind,
   ROAD,
   SHORE,
   SPOT,
@@ -144,6 +145,10 @@ export function allPlaces(city: City): Place[] {
       );
       out.push({ kind: `landmark:${theme.landmark}`, x, y, height: size * 0.95 });
     }
+    for (const p of island.places) {
+      const height = p.kind === "jump" || p.kind === "ramp" || p.kind === "jetty" ? 70 : 95;
+      out.push({ kind: `place:${p.kind}`, x: p.x, y: p.y, height });
+    }
     // The highest spot, and the blocks on a real slope: 12 metres up over 80 metres, or more.
     let top = { x: 0, y: 0, up: 0 };
     blocks.forEach((p) => {
@@ -235,6 +240,9 @@ export const TOUR = [
   "crossing:river",
   "crossing:channel",
   ...THEMES.map((t) => `landmark:${t.landmark}`),
+  ...(
+    "bank safehouse jetty hospital police chop-shop respray store jump ramp".split(" ") as PlaceKind[]
+  ).map((kind) => `place:${kind}`),
   "hill:all",
   "hill:top",
   "hill:side",

@@ -247,6 +247,8 @@ const SPOT_LIST = {
   runways: "taxideck",
   landmarks:
     "obelisk bigsign customsdome clockhall domedvilla library marketroof archway paintedslab carpole bandstand grandstand filmtank bucketwheel",
+  places:
+    "markbank marksafe markhospital markpolice markchop markspray markstore ramptruck dirtramp waterdoor",
 } as const;
 type Words<S extends string> = S extends `${infer A} ${infer B}` ? A | Words<B> : S;
 export type SpotName = Words<(typeof SPOT_LIST)[keyof typeof SPOT_LIST]>;
@@ -326,8 +328,35 @@ export interface Ground {
   labels: Label[];
 }
 
+/** What the game uses a spot for. The generator shows them, and the score counts them. */
+export type PlaceKind =
+  | "bank"
+  | "safehouse"
+  /** The way a safehouse has out over the water. */
+  | "jetty"
+  | "hospital"
+  | "police"
+  | "chop-shop"
+  | "respray"
+  | "store"
+  /** A truck with its ramp down on a main road, and a ramp of earth on a track. */
+  | "jump"
+  | "ramp";
+export interface Place {
+  kind: PlaceKind;
+  x: number;
+  y: number;
+  /** Where a jump goes, or the water lies. */
+  dx: number;
+  dy: number;
+  /** The building that has the job, and the block a jump lies along. Or -1. */
+  building: number;
+  block: number;
+}
+
 export interface Built {
   index: number;
+  places: Place[];
   /** Kind = zone; a pocket park is a lot of the zone "parks". */
   lots: PolySet;
   /** Per lot: which building stands on it, or -1. */

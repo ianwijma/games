@@ -268,6 +268,8 @@ function check(island: Island, note: (what: string, x: number, y: number) => voi
     const name = names[island.spotKind[s] as number];
     // A sign hangs on a wall, and boats and rocks belong in the water.
     if (name === "sign") continue;
+    // A jump stands on the road and a jetty in the water. Their own tests look at those.
+    if (name === "ramptruck" || name === "waterdoor") continue;
     // Lamps stand on the bridges.
     if (name !== "lamp" && wet(x, y)) note(`${name} in a river or a channel`, x, y);
     if (name === "boat" || name === "rock") {

@@ -520,6 +520,29 @@ export const MAP_SETTINGS: Setting[] = [
     hint: "Such as Night Mile, Market Maze or Racecourse, each with its own buildings and landmark",
   }),
 
+  num("Places", "bank-density", "Banks", 100, [25, 250], [0, 2000], 5, {
+    unit: "%",
+    hint: "At 100% a normal island has 4 to 6 and the main island 8 to 12",
+  }),
+  num("Places", "safehouses", "Safehouses on each island", 1, [0, 4], [0, 40], 1, {
+    hint: "At the water, with a jetty. The main island gets one more",
+  }),
+  num("Places", "emergency-services", "Hospitals and police stations", 100, [0, 300], [0, 3000], 10, {
+    unit: "%",
+    hint: "At 100% one of each for every 8 km² of city",
+  }),
+  num("Places", "car-services", "Chop shop and respray", 1, [0, 4], [0, 60], 1, {
+    hint: "At 1 every island has one chop shop and two places for another colour",
+  }),
+  num("Places", "stores", "Stores", 100, [0, 300], [0, 3000], 10, {
+    unit: "%",
+    hint: "At 100% about five in a district downtown and two or three elsewhere",
+  }),
+  num("Places", "jumps", "Jumps", 2.5, [0, 8], [0, 200], 0.1, {
+    unit: "per km²",
+    hint: "Trucks with a ramp on main roads, and ramps of earth on farm tracks",
+  }),
+
   num("Streets", "street-width", "Street width", 11, [5, 30], [2, 200], 1, { unit: "m" }),
   num("Streets", "pavement-width", "Pavement width", 3, [1, 12], [0, 100], 0.5, { unit: "m" }),
   num("Streets", "street-order", "Streets line up", 55, [0, 100], [0, 100], 1, {
@@ -701,6 +724,14 @@ export const LOOK_SETTINGS: Setting[] = [
   { kind: "toggle", group: "Show", name: "show-shadows", label: "Shadows", value: true },
   { kind: "toggle", group: "Show", name: "show-markings", label: "Road lines", value: true },
   { kind: "toggle", group: "Show", name: "show-names", label: "Names", value: true },
+  {
+    kind: "toggle",
+    group: "Show",
+    name: "show-places",
+    label: "Icons of places",
+    value: true,
+    hint: "Banks, safehouses, hospitals, police, stores and jumps",
+  },
   { kind: "toggle", group: "Show", name: "show-zones", label: "Zone colours", value: false },
   num("Light", "time-of-day", "Time of day", 19.5, [0, 24], [0, 24], 0.25, { unit: "h" }),
   num("Light", "lamp-glow", "Lamp glow", 70, [0, 100], [0, 400], 1, { unit: "%" }),

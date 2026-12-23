@@ -26,6 +26,7 @@ import { CITY } from "./props-city";
 import { FUNFAIR } from "./props-fun";
 import { HARBOUR } from "./props-harbour";
 import { LANDMARKS } from "./props-landmarks";
+import { PLACES } from "./props-places";
 import { ROOFS, SHOPS } from "./props-shops";
 import { type Colour, PATTERN } from "./solids";
 
@@ -153,6 +154,7 @@ export const SPOT_PROPS: Record<SpotName, Prop> = {
   ...SHOPS,
   ...ROOFS,
   ...LANDMARKS,
+  ...PLACES,
   lamp: LAMP,
   bench: BENCH,
   tree: STREET_TREE,

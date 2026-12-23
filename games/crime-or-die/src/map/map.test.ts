@@ -29,6 +29,7 @@ import {
   type Island,
   PARK,
   PATH,
+  type PlaceKind,
   SHORE,
   SPORT,
   SPOT,
@@ -179,7 +180,7 @@ describe("the city", () => {
   test("the code of the default city does not change by accident", () => {
     // Also checked in Chromium, Firefox and WebKit. When this changes on purpose, raise
     // GENERATOR_VERSION in link.ts, so the page can warn about old links.
-    expect(makeCity(defaults()).code).toMatchInlineSnapshot(`"SFZ4P8"`);
+    expect(makeCity(defaults()).code).toMatchInlineSnapshot(`"JG86JR"`);
   });
 
   test("every zone is there, close to its share", () => {
@@ -1074,6 +1075,74 @@ describe("districts", () => {
   });
 });
 
+describe("places", () => {
+  const of = (island: Island, kind: PlaceKind) => island.places.filter((p) => p.kind === kind);
+  const apart = (list: { x: number; y: number }[]) =>
+    Math.min(
+      Infinity,
+      ...list.flatMap((a, i) => list.slice(0, i).map((b) => Math.hypot(a.x - b.x, a.y - b.y))),
+    );
+
+  test("every island has what a day needs, and the main island more of it", () => {
+    for (const seed of ["a", "b", "c", "d"]) {
+      const city = makeCity(withSettings({ seed }));
+      for (const island of bigOnes(city)) {
+        const hub = island.index === 0;
+        const count = (kind: PlaceKind) => of(island, kind).length;
+        const where = `${seed}, ${island.name}`;
+        expect(count("bank"), where).toBeGreaterThan(hub ? 6 : 2);
+        expect(count("bank"), where).toBeLessThan(hub ? 13 : 8);
+        expect(count("safehouse"), where).toBe(hub ? 2 : 1);
+        expect(count("jetty"), where).toBe(count("safehouse"));
+        expect(count("hospital"), where).toBeGreaterThan(0);
+        expect(count("police"), where).toBeGreaterThan(0);
+        expect(count("chop-shop"), where).toBe(1);
+        expect(count("respray"), where).toBe(2);
+        expect(count("store"), where).toBeGreaterThan(8);
+        expect(count("jump") + count("ramp"), where).toBeGreaterThan(hub ? 25 : 10);
+        // A bank next door to a bank helps nobody.
+        expect(apart(of(island, "bank")), where).toBeGreaterThan(240);
+        expect(apart([...of(island, "jump"), ...of(island, "ramp")]), where).toBeGreaterThan(150);
+        // One building never has two jobs.
+        const jobs = island.places.filter((p) => p.building >= 0 && p.kind !== "jetty");
+        expect(new Set(jobs.map((p) => p.building)).size).toBe(jobs.length);
+      }
+    }
+  });
+
+  test("a jump has a straight road in front of it and a clear landing", () => {
+    for (const seed of ["a", "b"]) {
+      for (const island of makeCity(withSettings({ seed })).islands) {
+        const blocks = Array.from({ length: island.blocks.kind.length }, (_, b) =>
+          polyAt(island.blocks, b),
+        );
+        const built = (x: number, y: number) => blocks.some((p) => holds(p, x, y));
+        for (const { x, y, dx, dy } of of(island, "jump")) {
+          for (let d = -110; d <= 85; d += 15) {
+            expect(built(x + dx * d, y + dy * d), `${seed}: ${x}, ${y}`).toBe(false);
+          }
+        }
+      }
+    }
+  });
+
+  test("the settings make more or fewer of them, and none at zero", () => {
+    const none = makeCity({
+      ...small,
+      "bank-density": 0,
+      safehouses: 0,
+      "emergency-services": 0,
+      "car-services": 0,
+      stores: 0,
+      jumps: 0,
+    });
+    expect(none.islands.flatMap((i) => i.places)).toEqual([]);
+    const banks = (density: number) =>
+      makeCity({ ...small, "bank-density": density }).islands.flatMap((i) => of(i, "bank")).length;
+    expect(banks(200)).toBeGreaterThan(banks(100) * 1.4);
+  });
+});
+
 describe("loose trees", () => {
   test("none stands outside its lot, also where a block bends round the airport", () => {
     const city = makeCity(
@@ -1188,7 +1257,10 @@ describe("variety", () => {
     const city = makeCity({ ...small, "building-variety": 0, "district-themes": 0 });
     const kinds = new Map<number, Set<number>>();
     for (const i of city.islands) {
+      // A bank always looks like a bank.
+      const jobs = new Set(i.places.map((p) => p.building));
       i.buildingKind.forEach((k, b) => {
+        if (jobs.has(b)) return;
         const zone = i.buildingZone[b] as number;
         kinds.set(zone, (kinds.get(zone) ?? new Set()).add(k));
       });

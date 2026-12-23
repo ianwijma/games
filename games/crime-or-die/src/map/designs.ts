@@ -476,6 +476,73 @@ export const DESIGNS: Design[] = [
   },
 ];
 
+// The places a player looks for. All of them have a flat roof, for the sign on it.
+DESIGNS.push(
+  {
+    name: "bank",
+    zones: {},
+    parts: [
+      box(0.04, 0.96, 0.1, 1),
+      box(0, 1, 0, 0.12, { z1: 0.86, skin: 1 }),
+      box(0, 1, 0.94, 1, { up: 0.8, skin: 1 }),
+    ],
+  },
+  {
+    name: "safehouse",
+    zones: {},
+    parts: [
+      box(0, 1, 0.08, 1),
+      box(0.1, 0.34, 0, 0.1, { cap: 3.4 }),
+      box(0.62, 0.9, 0, 0.1, { cap: 3, skin: 2 }),
+    ],
+  },
+  {
+    name: "hospital",
+    zones: {},
+    parts: [
+      box(0, 1, 0.12, 1),
+      box(0.3, 0.7, 0, 0.14, { cap: 5, skin: 4 }),
+      box(0, 0.12, 0.16, 0.5, { up: 3.4 }),
+      box(0.88, 1, 0.16, 0.5, { up: 3.4 }),
+    ],
+  },
+  {
+    name: "police-station",
+    zones: {},
+    parts: [
+      box(0, 1, 0.1, 1),
+      box(0.36, 0.64, 0, 0.12, { cap: 5 }),
+      box(0.03, 0.1, 0.84, 0.94, { up: 13, skin: 2 }),
+    ],
+  },
+  {
+    name: "chop-shop",
+    zones: {},
+    parts: [
+      box(0, 1, 0.06, 1),
+      box(0.08, 0.44, 0, 0.08, { cap: 4.6, skin: 2 }),
+      box(0.56, 0.92, 0, 0.08, { cap: 4.6, skin: 2 }),
+    ],
+  },
+  {
+    name: "respray",
+    zones: {},
+    parts: [
+      box(0, 1, 0.2, 1),
+      box(0, 1, 0, 0.22, { cap: 4.6, skin: 2 }),
+      box(0.03, 0.12, 0.84, 0.94, { up: 5, skin: 2 }),
+    ],
+  },
+  {
+    name: "store",
+    zones: {},
+    parts: [
+      box(0, 1, 0.04, 1, { shop: true }),
+      box(0.2, 0.8, 0, 0.06, { cap: 5, up: 2, skin: 2 }),
+    ],
+  },
+);
+
 // The airport and the landmarks put these up themselves, so they are in no zone.
 DESIGNS.push(
   {

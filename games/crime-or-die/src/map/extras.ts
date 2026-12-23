@@ -111,6 +111,8 @@ export class Extras {
   readonly fields = floats();
   readonly spots = floats();
   readonly spotKind = bytes();
+  /** Dirt tracks through the fields, from end to end. */
+  readonly tracks: [Point, Point][] = [];
   /** x, y and radius of water where `along` puts nothing. */
   pond: [number, number, number] | null = null;
   /** The land `along` stays on. */
