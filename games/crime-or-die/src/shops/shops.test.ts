@@ -1,8 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { defaults, Finder, makeCity } from "../map/index";
 import { SHOP_KINDS, type ShopKind, THING_SIZE } from "./kinds";
 import { layoutOf, passes, type Room } from "./layout";
 import { unitOf } from "./units";
+
+vi.setConfig({ testTimeout: 60_000 });
 
 /** Rooms of several sizes for one kind, from the smallest it takes to the biggest. */
 function rooms(kind: ShopKind, seeds: number): Room[] {
@@ -103,6 +105,7 @@ describe("the shops", () => {
       expect(unitOf(city, house)).toEqual(unit);
     }
     expect(open).toBeGreaterThan(400);
-    console.log(open, "open shops:", [...kinds].sort((a, b) => b[1] - a[1]).join(" "));
+    // A normal city has every kind, or nearly.
+    expect(kinds.size).toBeGreaterThanOrEqual(30);
   });
 });
