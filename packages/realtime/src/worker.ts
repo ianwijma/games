@@ -61,9 +61,7 @@ export type PageToSim =
       missing?: PlayerId[];
       /** The room owner now (`ctx.owner`); absent or null: none known. */
       owner?: PlayerId | null;
-      /** Additive: `state` is the round just made by Start, not a saved one (tools flag is set on it). */
-      fresh?: true;
-      /** Additive: `state` is a loaded world; the tools flag is this worker's own build, on or off. */
+      /** Additive: the tools flag of `state` is this worker's own build, on or off (every run start). */
       own?: true;
       /** Additive: the room's config, for the definition's `ownerWaitMs` and `approveJoiners`. */
       config?: unknown;

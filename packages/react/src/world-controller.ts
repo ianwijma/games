@@ -1752,7 +1752,7 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
       if (disposed) return;
       // A game over whose capture was lost, or is still on its way (Leave without saving, a page
       // that goes): the row is marked ended before the writer lets go. A late game-over capture
-      // that still lands writes its ended row over it.
+      // that still lands changes nothing: the store refuses a write to an ended row.
       if (gameOver && gameOver.runId === bound.runId && !gameOver.landed) gameOver.lost = true;
       markLostGameOver();
       disposed = true;

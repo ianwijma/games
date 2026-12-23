@@ -1024,12 +1024,11 @@ export function createRealtimeSession<
     };
 
     /**
-     * `fresh`: `state` is the round a real Start just made (never one loaded from a save).
      * Every run start tells the worker `own`: whether the test tools are on is this page's own
      * build, never what a save, the room's checkpoint or an earlier run said (a restart before the
      * first save, a Continue, an import, a restore, a takeover).
      */
-    const startRun = (state: Round, restore: boolean, fresh = false) => {
+    const startRun = (state: Round, restore: boolean) => {
       stopRun();
       loadFailed = false;
       loadMessage = null;
@@ -1091,7 +1090,6 @@ export function createRealtimeSession<
         offset: ctx.serverNow() - clock.now(),
         missing,
         owner: ctx.owner(),
-        ...(fresh && { fresh: true as const }),
         own: true as const,
         ...(ctx.config() !== null && { config: ctx.config() }),
         ...(world && { world }),
@@ -2742,7 +2740,7 @@ export function createRealtimeSession<
         game,
         batch: play.batch,
         acts: mergeActs(play, envelope.run),
-        // No tools flag: the worker sets it from this page's own build (`own` on the load).
+        // No tools flag: the worker sets it from this page's own build (`own` on every load).
       };
       // A seat left out is a joiner again: gone from the player list this commit rides with.
       for (const id of refused) ctx.removePlayer(id);
@@ -3259,13 +3257,14 @@ export function createRealtimeSession<
               startKept = null;
             }
             // Only a Start made on this page is fresh: a reload (`rejoin`) or a round with ticks
-            // behind it comes from a save and keeps the flag it was saved with.
+            // behind it comes from a save. The tools flag is no part of that: every run start
+            // takes it from this page's own build.
             if (inFront()) {
               // A round this page started (Start, or Continue into a new room) is its own world:
               // a later re-election never loads a stored one over it (teardown capture, step 6).
               if (!rejoin) installed = true;
               const fresh = !rejoin && play.tick === 0 && play.batch === 0;
-              startRun(play, false, fresh);
+              startRun(play, false);
               // A new world has a row from its first moment: a reload before the first day end,
               // background or drain save finds this one, never "no row" (2C, "Missing save").
               if (fresh && worldDef) linkCapture("background");

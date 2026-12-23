@@ -162,9 +162,9 @@ export interface RoundState<S> {
   /** Per player: last handled action and its verdict. */
   acts: Record<PlayerId, ActionRecord>;
   /**
-   * Set at Start by a host whose worker has tool code (a test build): this round may take
-   * `@tools` actions. Saved and restored with the round; a host without tool code that loads it
-   * keeps the flag but refuses the calls.
+   * Set by a host whose worker has tool code (a test build): this round may take `@tools`
+   * actions. Every run start takes it from the loading page's own build (on or off), never from a
+   * save or a checkpoint; a stored flag is overwritten.
    */
   tools?: true;
 }
@@ -336,6 +336,12 @@ export interface WorldDef<Head, World, Controls, Config, Cache> {
    * pass `budget` (bytes the core can take for the seat now) only by its last item.
    */
   area(world: World, head: Head, seat: PlayerId, controls: Controls | null, budget: number): Json[];
+  /**
+   * Runs in the worker when a loaded run starts in a build without tool code (`own`, no tools):
+   * puts what the test tools changed (cheat flags, time rate, bots) back to normal, in `head` and
+   * `world` as they were loaded. A build with tool code keeps them as saved.
+   */
+  withoutTools?(head: Head, world: World): void;
   /** The seat reported news from its cache (`WorldCache.news`). */
   areaAck(world: World, seat: PlayerId, news: Json): void;
   /** The seat's stream restarted: forget what the seat holds. */

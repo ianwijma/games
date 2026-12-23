@@ -153,8 +153,9 @@ runRealtimeWorker(game, { tools?: () => Promise<HostTools<...>> });
 
 - The worker waits for the loader before it handles `start` or `load` (messages queue), so tool
   code is always there when the round runs.
-- `RoundState.tools?: true`: set at `start` when a loader was given; saved and restored with the
-  round. A host without tool code that loads a tools round keeps the flag but refuses calls.
+- `RoundState.tools?: true`: set at `start` when a loader was given. Every run start (Start,
+  Continue, import, restore, takeover) takes the flag from the loading page's own build, on or off
+  (`own` on the load message); what a save or checkpoint carried is overwritten.
 - An action with `type: "@tools"` never reaches the game's `parseAction`. It is applied only when
   `round.tools` and tools are present; else refused. Refusals use the normal action verdict.
 - Accepted: the simulation posts `{ t: "note", text }` (when not null) to the host page, which

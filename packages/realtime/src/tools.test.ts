@@ -290,13 +290,10 @@ describe("host tools: the simulation", () => {
     without.start();
     expect(without.state().tools).toBeUndefined();
 
-    // A saved round (not fresh) never gains the flag; a fresh one does; a flagged one keeps it.
+    // A load without `own` leaves the state's flag as it is: none stays none, a flag stays.
     const saved = sim(tools);
     saved.port.post({ t: "load", sim: 1, state: saved.saved({ tick: 9 }), offset: 0 });
     expect(saved.state().tools).toBeUndefined();
-    const fresh = sim(tools);
-    fresh.port.post({ t: "load", sim: 1, state: fresh.saved(), offset: 0, fresh: true });
-    expect(fresh.state().tools).toBe(true);
     const flagged = sim(null);
     flagged.port.post({
       t: "load",

@@ -16,6 +16,7 @@ import {
   resetArea,
 } from "./area/guest";
 import { area, areaAck, areaReset } from "./area/host";
+import { withoutTools } from "./notools";
 import { checkConfig, normaliseConfig, parseAction, parseControls, validConfig } from "./parse";
 import { saves } from "./saves";
 import { admitReason, joinPlayer, leavePlayer } from "./seats";
@@ -160,6 +161,8 @@ export const game = defineRealtimeGame<
     area,
     areaAck,
     areaReset,
+    // A release loads a world saved with cheats on with the cheats off (`notools.ts`).
+    withoutTools,
     ...saves,
     cache: {
       create: createAreaCache,
