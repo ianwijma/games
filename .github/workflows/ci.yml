@@ -31,5 +31,7 @@ jobs:
       - run: npm run lint
       - run: npm run check
       - run: npm run typecheck
-      - run: npm test
+      # Crime or Die builds whole cities on every core. Next to it the tests that measure time fail.
+      - run: npm test -- --filter='!@games/crime-or-die'
+      - run: npm test -- --filter=@games/crime-or-die
       - run: npm run build
