@@ -4,11 +4,12 @@
  * there on it is the normal generator: lots, buildings, yards, alleys, parks and street things.
  */
 import { RAYS } from "../map/coast";
-import { Extras, type Point } from "../map/extras";
+import { blob, Extras, type Point, smooth } from "../map/extras";
 import { codeOf, seedOf } from "../map/generate";
 import type { Plan } from "../map/islands";
+import { landmarkOf } from "../map/landmarks";
 import { buildLots, pavementOf } from "../map/lots";
-import { clamp, Rng, TAU } from "../map/num";
+import { clamp, cos, Rng, sin, TAU } from "../map/num";
 import {
   area,
   centroid,
@@ -36,6 +37,7 @@ import {
   SHORE,
   SPOT,
   type Step,
+  type Tunnel,
   type Widths,
 } from "../map/types";
 import {
@@ -56,8 +58,18 @@ import {
 } from "./clip";
 import { type Guess, guessAt } from "./guess";
 import { terrainOf } from "./land";
+import { Mask, Near } from "./lines";
 import { insideFrame } from "./osm";
-import { inShape, type Ring, type Sketch } from "./sketch";
+import {
+  carveRivers,
+  clearSea,
+  decksOf,
+  levelRoads,
+  onLand,
+  sharpenFalls,
+  winding,
+} from "./shape-land";
+import { inShape, type Ring, type River, type Sketch, type SketchLandmark } from "./sketch";
 
 /** What differs from the generator's own defaults. Real streets are narrower than generated ones. */
 export const SKETCH_DEFAULTS: Settings = {
@@ -79,8 +91,15 @@ export interface SketchOptions {
   roadblocks: boolean;
   /** How high the land is, compared with the real world. 1 is as it is, 0 is flat. */
   mountains: number;
+  /** Hairpins where a road goes straight up a mountain. */
+  windingRoads: boolean;
 }
-export const SKETCH_OPTIONS: SketchOptions = { fillStreets: true, roadblocks: true, mountains: 1 };
+export const SKETCH_OPTIONS: SketchOptions = {
+  fillStreets: true,
+  roadblocks: true,
+  mountains: 1,
+  windingRoads: true,
+};
 
 /** What the page tells about a map, besides the city itself. */
 export interface SketchReport {
@@ -238,7 +257,8 @@ function toTheEdge({ roads, width, height }: Sketch): Sketch["roads"] {
   const near = 25;
   const pull = (v: number, h: number) =>
     Math.abs(v) <= h && Math.abs(v) > h - near ? (v > 0 ? h + near : -h - near) : v;
-  return roads.map(({ road, line }) => {
+  return roads.map((r) => {
+    const { line } = r;
     const out = [...line];
     for (const i of [0, line.length - 2]) {
       const [x, y] = [line[i] as number, line[i + 1] as number];
@@ -248,7 +268,7 @@ function toTheEdge({ roads, width, height }: Sketch): Sketch["roads"] {
       if (px !== x) out[i] = px;
       else out[i + 1] = py;
     }
-    return { road, line: out };
+    return { ...r, line: out };
   });
 }
 
@@ -399,7 +419,6 @@ export function* generateSketch(
   settings: Settings,
   options: SketchOptions = SKETCH_OPTIONS,
 ): Generator<Step, { city: City; report: SketchReport }> {
-  const sketch: Sketch = { ...drawn, roads: toTheEdge(drawn) };
   const widths: Widths = [
     0,
     numberOf(settings, "highway-width"),
@@ -408,17 +427,83 @@ export function* generateSketch(
     numberOf(settings, "street-width"),
   ];
   const pavement = numberOf(settings, "pavement-width");
-  const [hw, hh] = [sketch.width / 2, sketch.height / 2];
-  const coast = frameOf(sketch);
-  const terrain = terrainOf(sketch, options.mountains, seedOf(settings, "islands"));
-  yield { type: "coast", coasts: [coast], bridges: [], widths, pavement, terrain };
+  const [hw, hh] = [drawn.width / 2, drawn.height / 2];
+  const coast = frameOf(drawn);
+  const before = terrainOf(drawn, options.mountains, seedOf(settings, "islands"));
 
   const frame = box(-hw, -hh, hw, hh);
-  const cuts = both(areaOf(sketch.cuts), frame);
+  const cuts = both(areaOf(drawn.cuts), frame);
   // A pond of a few metres is not worth a hole in the town.
-  const water = (sketch.base === "land" ? parts(cuts) : [minus(frame, cuts)])
-    .filter((p) => sketch.base === "water" || sizeOf(p) > 900)
+  const still = (drawn.base === "land" ? parts(cuts) : [minus(frame, cuts)])
+    .filter((p) => drawn.base === "water" || sizeOf(p) > 900)
     .flat();
+  const maskOf = (paths: Paths) =>
+    new Mask(
+      drawn.width,
+      drawn.height,
+      ringsOf(paths).map((r) => r.flat()),
+    );
+  const all = toTheEdge(drawn);
+  const lake = maskOf(still);
+  const wound = options.windingRoads
+    ? winding(
+        all,
+        before,
+        (x, y) => lake.has(x, y) || Math.abs(x) > hw - 20 || Math.abs(y) > hh - 20,
+      )
+    : all;
+  const landmarks = standing(drawn.landmarks ?? []);
+  levelRoads(
+    before,
+    wound,
+    widths,
+    landmarks.map(({ kind, x, y }): [number, number, number] => {
+      const [a, b] = landmarkOf(kind).plot;
+      return [x, y, Math.sqrt(a * a + b * b) * 0.92];
+    }),
+  );
+  const terrain = { ...before, heights: before.heights.slice() };
+  // Water takes no sharp corners.
+  const bent = (drawn.rivers ?? [])
+    .filter((r) => r.line.length >= 4)
+    .map(({ line, wide }) => {
+      const points: Point[] = [];
+      for (let i = 0; i < line.length; i += 2) {
+        points.push([line[i] as number, line[i + 1] as number]);
+      }
+      return { wide, line: smooth(points, false, 2).flat() };
+    });
+  const rivers = onLand(bent, lake);
+  clearSea(terrain, lake);
+  sharpenFalls(terrain, lake);
+  const falls = (drawn.falls ?? []).map((f) => ({ ...f, high: f.high * options.mountains }));
+  const drops = carveRivers(terrain, rivers, falls);
+  yield { type: "coast", coasts: [coast], bridges: [], widths, pavement, terrain };
+
+  const sketch: Sketch = { ...drawn, roads: wound.filter((r) => !r.tunnel) };
+  const tunnels = wound
+    .filter((r) => r.tunnel)
+    .flatMap(({ road, line }): Tunnel[] =>
+      insideFrame(line, hw, hh).map((part) => ({
+        road,
+        half: (widths[road] as number) / 2,
+        line: part,
+      })),
+    );
+  const running = minus(
+    both(union(rivers.flatMap((r) => widen([r.line], r.wide / 2))), frame),
+    still,
+  );
+  const water = running.length > 0 ? union([...still, ...running]) : still;
+  // In the data a canal often stops at a bridge and goes on behind it. Its line runs through.
+  const crossed = [...water, ...bent.flatMap((r) => widen([r.line], r.wide / 2))];
+  const plots = landmarks.map(({ kind, x, y, turn }) => {
+    const [a, b] = landmarkOf(kind).plot;
+    const [c, s] = [cos((turn * TAU) / 360), sin((turn * TAU) / 360)];
+    const at = (p: number, q: number) => [x + p * c - q * s, y + p * s + q * c];
+    const ring = [at(-a, -b), at(a, -b), at(a, b), at(-a, b)].flat();
+    return minus(both(areaOf([[ring]]), frame), water);
+  });
   const beach = minus(both(areaOf(sketch.beaches), frame), water);
 
   const wide = [1, 2, 3, 4].flatMap((road) =>
@@ -429,11 +514,32 @@ export function* generateSketch(
   );
   const networks = parts(both(union(wide), frame)).map((paths) => ({ paths, size: sizeOf(paths) }));
   const biggest = networks.reduce((most, n) => Math.max(most, n.size), 0);
-  const kept = networks.filter((n) => n.size > biggest * 0.04);
+  /** Which network both mouths of each tunnel are on. */
+  const joins = tunnels.map(({ line }) =>
+    [line.slice(0, 2), line.slice(-2)].map(([x = 0, y = 0]) =>
+      networks.find((n) =>
+        inShape(
+          ringsOf(n.paths).map((r) => r.flat()),
+          x,
+          y,
+        ),
+      ),
+    ),
+  );
+  const kept = networks.filter(
+    (n) => n.size > biggest * 0.04 || joins.some((both_) => both_.includes(n)),
+  );
   const asphalt = kept.flatMap((n) => n.paths);
+  let loose = kept.map((n) => new Set([n]));
+  for (const ends of joins) {
+    const touched = loose.filter((g) => ends.some((n) => n && g.has(n)));
+    if (touched.length < 2) continue;
+    loose = loose.filter((g) => !touched.includes(g));
+    loose.push(new Set(touched.flatMap((g) => [...g])));
+  }
 
   const roads = new RoadMap(sketch, widths);
-  const free = minus(minus(minus(frame, asphalt), water), beach);
+  const free = minus(minus(minus(minus(frame, asphalt), water), beach), plots.flat());
   const lived = livedIn(sketch);
   // When all that nobody claims becomes nature, there is no need to cut the nature out first.
   const rested = sketch.wild !== undefined || (sketch.guess !== undefined && lived.length === 0);
@@ -586,17 +692,61 @@ export function* generateSketch(
   const lots = buildLots(settings, plan, [coast], [], ground.blocks, seed, pavement);
 
   const extras = new Extras();
-  const waterOnly = minus(water, asphalt);
+  const waterOnly = minus(still, asphalt);
   for (const p of tiles(waterOnly, 300)) extras.path(p, PATH.basin);
+  // The river is there under the bridges too: they lie high above it.
+  for (const p of tiles(running, 300)) extras.path(p, PATH.river);
   layBeach(extras, minus(beach, asphalt), new Rng(seed, 61));
-  for (const ring of ringsOf(waterOnly)) {
-    // A wall along the water, but not where the water runs on over the edge.
-    for (let i = 0; i < ring.length; i++) {
-      const [a, b] = [ring[i] as Point, ring[(i + 1) % ring.length] as Point];
-      const edge = ([x, y]: Point) => Math.abs(x) > hw - 0.1 || Math.abs(y) > hh - 0.1;
-      if (!(edge(a) && edge(b))) extras.stroke([a, b], false, 0.7, PATH.wall);
+  const byRiver = new Near(
+    rivers.map((r) => r.line),
+    60,
+  );
+  const atRiver = (x: number, y: number) => {
+    const { far, id } = byRiver.at(x, y);
+    return id >= 0 && far < (rivers[id] as River).wide / 2 + 1;
+  };
+  for (const [shore, kind, half] of [
+    [waterOnly, PATH.wall, 0.7],
+    [running, PATH.rock, 1.3],
+  ] as const) {
+    for (const ring of ringsOf(shore)) {
+      // A wall along the water, but not where the water runs on over the edge or into a river.
+      for (let i = 0; i < ring.length; i++) {
+        const [a, b] = [ring[i] as Point, ring[(i + 1) % ring.length] as Point];
+        const edge = ([x, y]: Point) => Math.abs(x) > hw - 0.1 || Math.abs(y) > hh - 0.1;
+        if (edge(a) && edge(b)) continue;
+        const wall = kind === PATH.wall;
+        if (atRiver((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) === wall && rivers.length > 0) continue;
+        extras.stroke([a, b], false, half, kind);
+      }
     }
   }
+  const spray = new Rng(seed, 62);
+  for (const d of drops) {
+    // White water where it lands, and what came down with it.
+    const [x, y] = [d.x + d.dx * (d.half * 0.5 + 8), d.y + d.dy * (d.half * 0.5 + 8)];
+    if (Math.abs(x) > hw - 30 || Math.abs(y) > hh - 30) continue;
+    const pool = areaOf([[blob(x, y, d.half * 1.3 + 5, spray).flat()]]);
+    for (const p of solid(both(pool, running))) extras.path(p, PATH.foam);
+    for (let k = 0; k < 6; k++) {
+      const [along, side] = [spray.range(-4, d.half + 14), (k % 2 ? 1 : -1) * d.half];
+      const off = side * spray.range(0.75, 1.25);
+      extras.spot(
+        SPOT.rock,
+        d.x + d.dx * along - d.dy * off,
+        d.y + d.dy * along + d.dx * off,
+        d.dx,
+        d.dy,
+      );
+    }
+  }
+  landmarks.forEach(({ kind, x, y, turn }, i) => {
+    const under = { paved: PATH.paved, clearing: PATH.clearing, sand: PATH.sand, dirt: PATH.dirt };
+    for (const p of tiles(minus(plots[i] as Paths, asphalt), 300)) {
+      extras.path(p, under[landmarkOf(kind).ground]);
+    }
+    extras.spot(SPOT[kind], x, y, cos((turn * TAU) / 360), sin((turn * TAU) / 360));
+  });
   const exits = exitsOf(sketch, widths);
   if (options.roadblocks && sketch.base === "land") {
     const on = (x: number, y: number) => Math.abs(x) < hw - 0.5 && Math.abs(y) < hh - 0.5;
@@ -608,6 +758,10 @@ export function* generateSketch(
     paths: joinSets(lots.paths, more),
     spots: Float32Array.from([...lots.spots, ...extras.spots]),
     spotKind: Uint8Array.from([...lots.spotKind, ...extras.spotKind]),
+    decks: Float32Array.from(
+      decksOf(sketch.roads, widths, maskOf(union(crossed)), terrain, before),
+    ),
+    tunnels,
   };
   yield { type: "built", built };
 
@@ -639,7 +793,7 @@ export function* generateSketch(
       blocks: ground.blocks.kind.length,
       exits: exits.length,
       loose: networks.length - kept.length,
-      networks: kept.length,
+      networks: loose.length,
     },
   };
 }
@@ -679,6 +833,21 @@ function inTheSea({ width, height, cuts }: Sketch): boolean {
     }
   }
   return true;
+}
+
+/** On the map of a whole island two landmarks can end up on top of each other. The first one stays. */
+function standing(all: SketchLandmark[]): SketchLandmark[] {
+  const reach = (l: SketchLandmark) => Math.max(...landmarkOf(l.kind).plot);
+  const out: SketchLandmark[] = [];
+  for (const l of all) {
+    const free = out.every((o) => {
+      const far = (o.x - l.x) * (o.x - l.x) + (o.y - l.y) * (o.y - l.y);
+      const least = (reach(o) + reach(l)) * 0.9;
+      return far > least * least;
+    });
+    if (free) out.push(l);
+  }
+  return out;
 }
 
 /** The whole map as one flat "island", so everything that works on islands works on it. */

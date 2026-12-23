@@ -4,6 +4,7 @@
  *
  * Metres; x runs east, y runs south, (0, 0) is the middle of the map.
  */
+import { LANDMARK_NAMES, type LandmarkName } from "../map/landmarks";
 import { isWild, ZONES } from "../map/settings";
 import type { Guess } from "./guess";
 
@@ -16,6 +17,26 @@ export interface SketchRoad {
   /** A `ROAD` value: 1 highway, 2 boulevard, 3 avenue, 4 street. */
   road: number;
   line: Ring;
+  /** Under the ground from its first point to its last. */
+  tunnel?: true;
+}
+export interface River {
+  line: Ring;
+  /** Metres from bank to bank. It runs down by itself, whichever way it was drawn. */
+  wide: number;
+}
+/** A waterfall with a name. A river on a slope makes others by itself. */
+export interface Fall {
+  x: number;
+  y: number;
+  high: number;
+}
+export interface SketchLandmark {
+  kind: LandmarkName;
+  x: number;
+  y: number;
+  /** Degrees clockwise from east. */
+  turn: number;
 }
 export interface SketchArea {
   /** A place in `ZONES`. */
@@ -66,6 +87,9 @@ export interface Sketch {
   /** Metres above the sea on a grid from the top left corner, row by row. */
   relief?: Relief;
   hills?: Hill[];
+  rivers?: River[];
+  falls?: Fall[];
+  landmarks?: SketchLandmark[];
   /** Iron in the ground, so the rocks are red. */
   red?: boolean;
   /** Who has to be thanked for the data. Shown on the map. */
@@ -177,15 +201,30 @@ export function readSketch(text: string): Sketch | null {
     const known = HILLS.find((name) => name === kind);
     return known && isRing(ring, 3) && isNumber(high) ? [{ kind: known, ring, high }] : [];
   });
+  const rivers = list(v.rivers).flatMap((r) => {
+    const { line, wide } = record(r);
+    return isRing(line, 2) && isNumber(wide) && wide >= 2 && wide <= 400 ? [{ line, wide }] : [];
+  });
+  const falls = list(v.falls).flatMap((f) => {
+    const { x, y, high } = record(f);
+    return isNumber(x) && isNumber(y) && isNumber(high) ? [{ x, y, high }] : [];
+  });
+  const landmarks = list(v.landmarks).flatMap((l) => {
+    const { kind, x, y, turn } = record(l);
+    const known = LANDMARK_NAMES.find((name) => name === kind);
+    return known && isNumber(x) && isNumber(y) && isNumber(turn)
+      ? [{ kind: known, x, y, turn }]
+      : [];
+  });
   return {
     name: typeof v.name === "string" ? v.name.slice(0, 60) : "Map",
     width: clampSize(v.width),
     height: clampSize(v.height),
     base: v.base === "water" ? "water" : "land",
     roads: list(v.roads).flatMap((r) => {
-      const { road, line } = record(r);
+      const { road, line, tunnel } = record(r);
       return isNumber(road) && [1, 2, 3, 4].includes(road) && isRing(line, 2)
-        ? [{ road, line }]
+        ? [{ road, line, ...(tunnel === true ? { tunnel } : {}) }]
         : [];
     }),
     areas: list(v.areas).flatMap((a) => {
@@ -204,6 +243,9 @@ export function readSketch(text: string): Sketch | null {
     ...(zoneOk(v.wild) && isWild(v.wild) ? { wild: v.wild } : {}),
     ...(relief && relief.heights.length >= relief.across * 2 ? { relief } : {}),
     ...(hills.length > 0 ? { hills } : {}),
+    ...(rivers.length > 0 ? { rivers } : {}),
+    ...(falls.length > 0 ? { falls } : {}),
+    ...(landmarks.length > 0 ? { landmarks } : {}),
     ...(v.red === true ? { red: true } : {}),
     ...(typeof v.credit === "string" ? { credit: v.credit.slice(0, 200) } : {}),
   };

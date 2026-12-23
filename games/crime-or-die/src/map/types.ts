@@ -115,9 +115,13 @@ export const PATH = {
   grass: 25,
   /** A running track. */
   track: 26,
+  /** Water that runs down the land. */
+  river: 27,
+  /** White water at the foot of a waterfall. */
+  foam: 28,
 } as const;
 /** Where you swim. */
-export const WATER: number[] = [PATH.water, PATH.basin];
+export const WATER: number[] = [PATH.water, PATH.basin, PATH.river];
 
 /** What kind of green a lot is. `none` for every lot that is not a park. */
 export const PARK = { none: 0, sports: 1, walking: 2, forest: 3, green: 4 } as const;
@@ -165,6 +169,9 @@ const SPOT_LIST = {
   roofs: "aircon solar watertower helipad roofbar poolroof hottub dish",
   sport: "stand dugout goal scoreboard skatepark clubhouse",
   edge: "roadblock",
+  /** The same names as in `LANDMARKS`. */
+  west: "eiffel arch liberty bigben colosseum pisa stonehenge christ opera moai",
+  east: "pyramid pyramidsmall sphinx taj tokyotower skytree torii toriirow castle pagoda buddha",
 } as const;
 type Words<S extends string> = S extends `${infer A} ${infer B}` ? A | Words<B> : S;
 export type SpotName = Words<(typeof SPOT_LIST)[keyof typeof SPOT_LIST]>;
@@ -207,6 +214,23 @@ export interface Built {
   spots: Float32Array;
   /** Per spot: a `SPOT` value. */
   spotKind: Uint8Array;
+  /** Only on a map made from a sketch: roads that leave the ground. See `DECK_STRIDE`. */
+  decks?: Float32Array;
+  tunnels?: Tunnel[];
+}
+
+/**
+ * A straight piece of bridge: x, y and height of one end, the same of the other end, half the width
+ * and the road class. Heights are above the sea, not above the ground.
+ */
+export const DECK_STRIDE = 8;
+
+/** A road under the ground, from one mouth to the other. */
+export interface Tunnel {
+  road: number;
+  half: number;
+  /** x, y, x, y… */
+  line: number[];
 }
 
 export type Island = Coast & Ground & Built;

@@ -5,6 +5,7 @@ import {
   type City,
   type Island,
   isOpen,
+  LANDMARKS,
   PARK,
   PATH,
   SPOT,
@@ -171,11 +172,12 @@ function check(island: Island, note: (what: string, x: number, y: number) => voi
     const [a, r] = [(i / 8) * Math.PI * 2, i < 8 ? 20 : 40];
     return [Math.cos(a) * r, Math.sin(a) * r];
   });
-  // On a map made from a sketch the water and the beach lie inside the city, between the blocks.
+  // On a map made from a sketch the water, the beach and the ground under a landmark lie inside the
+  // city, between the blocks.
   const shore = new Near<Poly>(100);
+  const between: number[] = [PATH.basin, PATH.river, PATH.sand, PATH.paved, PATH.clearing];
   for (let i = 0; island.edge && i < island.paths.kind.length; i++) {
-    const kind = island.paths.kind[i];
-    if (kind !== PATH.basin && kind !== PATH.sand) continue;
+    if (!between.includes(island.paths.kind[i] as number)) continue;
     const p = polyAt(island.paths, i);
     shore.add(...boxOf(p), p);
   }
@@ -200,6 +202,8 @@ function check(island: Island, note: (what: string, x: number, y: number) => voi
     if (name === "sign") continue;
     // These close off a road, so that is where they belong.
     if (island.edge && (name === "roadblock" || name === "cone")) continue;
+    // A landmark has its own ground, and rocks lie at the foot of every waterfall.
+    if (island.edge && name && (name === "rock" || name in LANDMARKS)) continue;
     if (name === "boat" || name === "rock") {
       if (town.holds(x, y)) note(`${name} in the city`, x, y);
       continue;

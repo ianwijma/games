@@ -24,6 +24,7 @@ import {
 } from "./palette";
 import { FUNFAIR } from "./props-fun";
 import { HARBOUR } from "./props-harbour";
+import { LANDMARK_PROPS } from "./props-landmarks";
 import { plantOf } from "./props-nature";
 import { ROOFS, SHOPS } from "./props-shops";
 import { type Colour, PATTERN } from "./solids";
@@ -154,6 +155,7 @@ export const SPOT_PROPS: Record<SpotName, Prop> = {
   ...FUNFAIR,
   ...SHOPS,
   ...ROOFS,
+  ...LANDMARK_PROPS,
   lamp: LAMP,
   bench: BENCH,
   tree: STREET_TREE,

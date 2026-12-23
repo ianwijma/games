@@ -3,15 +3,18 @@
  * This file only asks the question and reads the answer. Who fetches it, and from where, is up to the
  * page or the CLI.
  */
+import { LANDMARK_NAMES, landmarkOf } from "../map/landmarks";
 import { ZONES, type ZoneName } from "../map/settings";
 import { ROAD } from "../map/types";
 import { type Building, guessFrom } from "./guess";
 import {
+  type Fall,
   inShape,
   LIMIT,
   type Ring,
   type Shape,
   type Sketch,
+  type SketchLandmark,
   type SketchRoad,
   simpler,
 } from "./sketch";
@@ -84,6 +87,7 @@ export function question(place: Place): string {
       ];
   // Too small to see: anything with an outline shorter than this.
   const least = region ? `(if:length()>${Math.round(wide / 32)})` : "";
+  const rivers = region ? "river" : "river|stream|canal";
   const places = region ? "city|town|village|suburb" : "suburb|quarter|neighbourhood";
   return `[out:json][timeout:60][maxsize:268435456][bbox:${s},${w},${n},${e}];(
 way["highway"~"^(${ROADS.slice(0, upTo).join("|")})(_link)?$"]["area"!="yes"];
@@ -91,6 +95,8 @@ way["natural"="coastline"];
 ${area.map((a) => `way${a}${least};relation["type"="multipolygon"]${a}${least};`).join("\n")}
 node["place"~"^(${places})$"];
 node["natural"="volcano"];
+way["waterway"~"^(${rivers})$"]["tunnel"!~"."]["intermittent"!="yes"]${least};
+node["waterway"="waterfall"];
 );out geom qt;
 ${region ? "" : '(way["building"];relation["building"];);out tags bb qt;'}`;
 }
@@ -398,6 +404,15 @@ function joined(roads: { road: number; line: Ring; from: number; to: number }[])
   return roads.filter((_, i) => !gone.has(i)).map(({ road, line }) => ({ road, line }));
 }
 
+function lengthOf(line: Ring): number {
+  let sum = 0;
+  for (let i = 0; i + 3 < line.length; i += 2) {
+    const [ax, ay, bx, by] = line.slice(i, i + 4) as [number, number, number, number];
+    sum += Math.sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay));
+  }
+  return sum;
+}
+
 const middleOf = (ring: Ring): [number, number] => {
   let [x, y] = [0, 0];
   for (let i = 0; i < ring.length; i += 2) {
@@ -482,6 +497,10 @@ export function sketchOf(place: Place, answer: unknown, land?: Land): Sketch {
     return x0 < hw && x1 > -hw && y0 < hh && y1 > -hh;
   };
   const roads: { road: number; line: Ring; from: number; to: number }[] = [];
+  const tunnels: typeof roads = [];
+  /** Rivers in pieces, by how wide they are. */
+  const streams = new Map<number, Ring[]>();
+  const falls: Fall[] = [];
   const coast: Ring[] = [];
   const buildings: Building[] = [];
   const grounds: { line: number; shape: Shape; big: boolean }[] = [];
@@ -525,6 +544,12 @@ export function sketchOf(place: Place, answer: unknown, land?: Land): Sketch {
     if (e.type === "node") {
       const [x, y] = ringOf([{ lat: e.lat ?? 0, lon: e.lon ?? 0 }]) as [number, number];
       if (Math.abs(x) >= hw || Math.abs(y) >= hh) continue;
+      if (t.waterway) {
+        const high = (Number.parseFloat(t.height ?? "") || 12) * place.stretch;
+        // Shrunk with the rest of a country, a small one is only a splash.
+        if (high >= 4) falls.push({ x, y, high });
+        continue;
+      }
       if (t.name) sketch.names.push({ text: t.name, x, y });
       if (t.place) towns.push({ x, y, kind: t.place });
       continue;
@@ -552,14 +577,25 @@ export function sketchOf(place: Place, answer: unknown, land?: Land): Sketch {
       continue;
     }
     if (t.highway && t.area !== "yes" && e.type === "way") {
-      // Under the ground is not on this map.
-      if (t.tunnel && t.tunnel !== "no") continue;
       const line = ringOf(e.geometry);
       if (line.length < 4 || !touches(line)) continue;
       const [from, to] = [e.nodes?.[0] ?? -1, e.nodes?.at(-1) ?? -2];
       // A slip road is one lane wide, whatever it leads to.
       const road = CLASS[t.highway] ?? ROAD.street;
-      roads.push({ road, line, from, to });
+      // A way through a building, or under a railway, is not a tunnel you drive into.
+      if (t.tunnel && t.tunnel !== "no") {
+        if (t.tunnel === "yes") tunnels.push({ road, line, from, to });
+      } else roads.push({ road, line, from, to });
+      continue;
+    }
+    if (has("river|stream|canal", t.waterway)) {
+      const line = ringOf(e.geometry);
+      if (line.length < 4 || !touches(line)) continue;
+      const real = { river: 24, canal: 13, stream: 5 }[t.waterway as "river"] * place.stretch;
+      const wide = (Number.parseFloat(t.width ?? "") || 0) * place.stretch;
+      // On the map of an island a real river would be a hair wide.
+      const m = Math.round(region ? 14 : Math.min(120, Math.max(4, wide || real)));
+      streams.set(m, [...(streams.get(m) ?? []), line]);
       continue;
     }
     if (t.natural === "coastline") {
@@ -613,12 +649,31 @@ export function sketchOf(place: Place, answer: unknown, land?: Land): Sketch {
       heights: land.heights.map((h) => Math.round(Math.max(0, h) * place.stretch * 10) / 10),
     };
   }
+  // A bit past the edge, so a road or a river runs right up to it.
+  const onMap = (line: Ring): Ring[] =>
+    insideFrame(simpler(line, region ? 3 : 0.8), hw + 30, hh + 30).map((part) => part.map(tidy));
   sketch.roads = joined(roads).flatMap(({ road, line }) =>
-    // A bit past the edge, so the road runs right up to it.
-    insideFrame(simpler(line, region ? 3 : 0.8), hw + 30, hh + 30).map((part) => ({
-      road,
-      line: part.map(tidy),
-    })),
+    onMap(line).map((part) => ({ road, line: part })),
   );
+  for (const { road, line } of joined(tunnels)) {
+    for (const part of onMap(line)) {
+      if (lengthOf(part) > 45) sketch.roads.push({ road, line: part, tunnel: true });
+    }
+  }
+  const rivers = [...streams].flatMap(([wide, lines]) =>
+    glue(lines, false)
+      .flatMap(onMap)
+      .filter((line) => lengthOf(line) > 120)
+      .map((line) => ({ line, wide })),
+  );
+  if (rivers.length > 0) sketch.rivers = rivers;
+  if (falls.length > 0) sketch.falls = falls.map((f) => ({ ...f, high: tidy(f.high) }));
+  const landmarks = LANDMARK_NAMES.flatMap((kind) =>
+    landmarkOf(kind).places.flatMap(([lat, lon, turn]): SketchLandmark[] => {
+      const [x = 0, y = 0] = ringOf([{ lat, lon }]);
+      return Math.abs(x) < hw - 25 && Math.abs(y) < hh - 25 ? [{ kind, x, y, turn }] : [];
+    }),
+  );
+  if (landmarks.length > 0) sketch.landmarks = landmarks;
   return sketch;
 }

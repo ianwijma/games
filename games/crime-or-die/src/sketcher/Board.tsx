@@ -3,8 +3,25 @@
  * wheel or the right mouse button move the paper, whatever the tool is.
  */
 import { useEffect, useImperativeHandle, useRef, useState } from "react";
-import { type Hill, type Ring, type Shape, type Sketch, simpler } from "../sketch/index";
-import { erase, HILL_NAMES, ROAD_COLOURS, ROAD_WIDE, snap, type Tool, ZONE_COLOURS } from "./edit";
+import { landmarkOf } from "../map/landmarks";
+import {
+  type Hill,
+  type Ring,
+  type Shape,
+  type Sketch,
+  type SketchLandmark,
+  simpler,
+} from "../sketch/index";
+import {
+  erase,
+  HILL_NAMES,
+  isLine,
+  ROAD_COLOURS,
+  ROAD_WIDE,
+  snap,
+  type Tool,
+  ZONE_COLOURS,
+} from "./edit";
 
 /** A picture under the drawing, to trace. It never leaves this browser. */
 export interface Picture {
@@ -24,6 +41,11 @@ interface Props {
   road: number;
   zone: number;
   hill: Pick<Hill, "kind" | "high">;
+  /** Draw this road under the ground. */
+  tunnel: boolean;
+  /** Metres from bank to bank. */
+  river: number;
+  landmark: Pick<SketchLandmark, "kind" | "turn">;
   picture: Picture | null;
   onChange: (sketch: Sketch) => void;
   ref?: React.Ref<BoardHandle>;
@@ -67,11 +89,16 @@ export function Board(props: Props) {
     const el = canvas.current;
     const points = pending.current;
     setPending([]);
-    if (!el || (tool === "road" ? points.length < 4 : points.length < 6)) return;
+    if (!el || (isLine(tool) ? points.length < 4 : points.length < 6)) return;
     const metres = camera.current.height / el.clientHeight;
     const line = simpler(points, metres * 2).map((v) => Math.round(v * 10) / 10);
-    if (tool === "road") onChange({ ...sketch, roads: [...sketch.roads, { road, line }] });
-    else if (line.length < 6) return;
+    const { tunnel, river } = now.current;
+    if (tool === "road") {
+      const next = tunnel ? { road, line, tunnel: true as const } : { road, line };
+      onChange({ ...sketch, roads: [...sketch.roads, next] });
+    } else if (tool === "river") {
+      onChange({ ...sketch, rivers: [...(sketch.rivers ?? []), { line, wide: river }] });
+    } else if (line.length < 6) return;
     else if (tool === "zone") {
       onChange({ ...sketch, areas: [...sketch.areas, { zone, shape: [line] }] });
     } else if (tool === "water") onChange({ ...sketch, cuts: [...sketch.cuts, [line]] });
@@ -176,6 +203,17 @@ export function Board(props: Props) {
         if (next) onChange(next);
         return;
       }
+      if (tool === "landmark") {
+        stroke = null;
+        dirty.current = true;
+        if (moved) return;
+        const [x, y] = toMap(p.x, p.y).map((v) => Math.round(v)) as [number, number];
+        const { width, height } = sketch;
+        if (Math.abs(x) > width / 2 || Math.abs(y) > height / 2) return;
+        const next = { ...now.current.landmark, x, y };
+        onChange({ ...sketch, landmarks: [...(sketch.landmarks ?? []), next] });
+        return;
+      }
       if (!stroke) return;
       const drawn = stroke;
       stroke = null;
@@ -194,7 +232,7 @@ export function Board(props: Props) {
         return Math.hypot(x - (drawn[0] as number), y - (drawn[1] as number)) < 12 * scale();
       };
       // A tap on the last point, or on the first one of a shape, means done.
-      if (old.length >= 4 && (close(old.length - 2) || (tool !== "road" && close(0)))) finish();
+      if (old.length >= 4 && (close(old.length - 2) || (!isLine(tool) && close(0)))) finish();
       else setPending([...old, ...drawn]);
     };
     const cancel = (e: PointerEvent) => {
@@ -283,7 +321,7 @@ const LAND = "#3a3046";
 
 function paint(
   c: CanvasRenderingContext2D,
-  { sketch, picture, tool, road, zone }: Props,
+  { sketch, picture, tool, road, zone, river }: Props,
   camera: { x: number; y: number; height: number },
   drawing: Ring,
 ) {
@@ -380,13 +418,29 @@ function paint(
   }
   c.lineCap = "round";
   c.lineJoin = "round";
+  c.strokeStyle = "#5b9be0";
+  for (const { line, wide } of sketch.rivers ?? []) {
+    c.lineWidth = Math.max(wide, 2 / scale);
+    trace([line], false);
+    c.stroke();
+  }
+  // Under the ground: only dashes.
+  c.setLineDash([10 / scale, 9 / scale]);
+  for (const r of sketch.roads) {
+    if (!r.tunnel) continue;
+    c.strokeStyle = ROAD_COLOURS[r.road] as string;
+    c.lineWidth = Math.max((ROAD_WIDE[r.road] as number) * 0.6, 2 / scale);
+    trace([r.line], false);
+    c.stroke();
+  }
+  c.setLineDash([]);
   for (const kind of [4, 3, 2, 1]) {
     c.strokeStyle = ROAD_COLOURS[kind] as string;
     // From far away a street would be thinner than a pixel.
     c.lineWidth = Math.max(ROAD_WIDE[kind] as number, ((5 - kind) * 0.4) / scale + 1 / scale);
     c.beginPath();
     for (const r of sketch.roads) {
-      if (r.road !== kind) continue;
+      if (r.road !== kind || r.tunnel) continue;
       for (let i = 0; i < r.line.length; i += 2) {
         const [x, y] = [r.line[i] as number, r.line[i + 1] as number];
         if (i === 0) c.moveTo(x, y);
@@ -395,12 +449,32 @@ function paint(
     }
     c.stroke();
   }
+  for (const { kind, x, y, turn } of sketch.landmarks ?? []) {
+    const { label, plot } = landmarkOf(kind);
+    c.save();
+    c.translate(x, y);
+    c.rotate((turn * Math.PI) / 180);
+    c.fillStyle = "rgb(240 173 74 / 0.55)";
+    c.strokeStyle = "#fff";
+    c.lineWidth = 1.5 / scale;
+    c.beginPath();
+    c.rect(-plot[0], -plot[1], plot[0] * 2, plot[1] * 2);
+    c.fill();
+    c.stroke();
+    c.restore();
+    c.fillStyle = "#fff";
+    c.textAlign = "center";
+    c.font = `600 ${12 / scale}px system-ui, sans-serif`;
+    c.fillText(label, x, y - Math.max(...plot) - 6 / scale);
+  }
   c.restore();
   c.strokeStyle = "#f0ad4a";
   c.lineWidth = 2 / scale;
   c.strokeRect(-width / 2, -height / 2, width, height);
   if (drawing.length === 0) return;
-  const shape = tool !== "road";
+  if (tool === "landmark") return;
+  const shape = !isLine(tool);
+  const wide = tool === "river" ? river : (ROAD_WIDE[road] as number);
   const colour = shape
     ? tool === "water"
       ? sea
@@ -409,7 +483,9 @@ function paint(
       : tool === "beach" || tool === "hill"
         ? "#e2bd86"
         : (ZONE_COLOURS[zone] as string)
-    : (ROAD_COLOURS[road] as string);
+    : tool === "river"
+      ? "#5b9be0"
+      : (ROAD_COLOURS[road] as string);
   trace([drawing], shape);
   if (shape) {
     c.fillStyle = colour;
@@ -418,7 +494,7 @@ function paint(
     c.globalAlpha = 1;
   }
   c.strokeStyle = shape ? "#fff" : colour;
-  c.lineWidth = shape ? 2 / scale : Math.max(ROAD_WIDE[road] as number, 3 / scale);
+  c.lineWidth = shape ? 2 / scale : Math.max(wide, 3 / scale);
   c.stroke();
   c.fillStyle = "#fff";
   const last = drawing.length - 2;

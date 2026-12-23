@@ -3,48 +3,15 @@ import { clamp, noise, Rng } from "../map/num";
 import { isWild, ZONES } from "../map/settings";
 import type { Terrain } from "../map/terrain";
 import { guessAt } from "./guess";
-import type { Hill, Shape, Sketch } from "./sketch";
+import { each } from "./lines";
+import type { Hill, Sketch } from "./sketch";
 
 const GRASS = ZONES.indexOf("grassland");
+const HOT = (["jungle", "savanna", "desert", "red-desert", "mangrove"] as const).map((name) =>
+  ZONES.indexOf(name),
+);
 /** At most this many points next to each other: it is one texture on a phone. */
 const MOST = 384;
-
-/** Visits every point of a grid that lies in a shape, row by row. */
-function each(
-  shape: Shape,
-  grid: { x: number; y: number; cell: number; across: number; down: number },
-  visit: (i: number) => void,
-) {
-  let [top, low] = [Infinity, -Infinity];
-  for (const ring of shape) {
-    for (let k = 1; k < ring.length; k += 2) {
-      top = Math.min(top, ring[k] as number);
-      low = Math.max(low, ring[k] as number);
-    }
-  }
-  const from = Math.max(0, Math.ceil((top - grid.y) / grid.cell));
-  const to = Math.min(grid.down - 1, Math.floor((low - grid.y) / grid.cell));
-  for (let j = from; j <= to; j++) {
-    const y = grid.y + j * grid.cell;
-    const cuts: number[] = [];
-    for (const ring of shape) {
-      for (let i = 0, h = ring.length - 2; i < ring.length; h = i, i += 2) {
-        const [ax, ay] = [ring[h] as number, ring[h + 1] as number];
-        const [bx, by] = [ring[i] as number, ring[i + 1] as number];
-        if (ay > y !== by > y) cuts.push(ax + ((bx - ax) * (y - ay)) / (by - ay));
-      }
-    }
-    cuts.sort((a, b) => a - b);
-    for (let k = 0; k + 1 < cuts.length; k += 2) {
-      const first = Math.max(0, Math.ceil(((cuts[k] as number) - grid.x) / grid.cell));
-      const last = Math.min(
-        grid.across - 1,
-        Math.floor(((cuts[k + 1] as number) - grid.x) / grid.cell),
-      );
-      for (let i = first; i <= last; i++) visit(j * grid.across + i);
-    }
-  }
-}
 
 /** Metres from a spot to the edge of a ring. */
 function toEdge(ring: number[], x: number, y: number): number {
@@ -90,8 +57,15 @@ function raise(terrain: Terrain, hill: Hill, seed: number) {
       up += noise(seed, 73, x, y, deepest * 0.3 + 20) * 0.05 * t;
     }
     terrain.heights[i] = (terrain.heights[i] as number) + up * hill.high;
-    if (hill.kind === "volcano" && t > 0.3 + noise(seed, 74, x, y, 90) * 0.18) {
+    const patchy = noise(seed, 74, x, y, 90);
+    if (hill.kind === "volcano" && t > 0.3 + patchy * 0.18) {
       terrain.zones[i] = ZONES.indexOf("lava");
+    } else if (hill.kind === "mountain" && hill.high >= 200) {
+      // Bare from halfway up, and white at the top when it is not in a hot country.
+      const hot = HOT.includes(terrain.zones[i] as number);
+      const up_ = up + patchy * 0.1;
+      if (up_ > 0.62 && !hot) terrain.zones[i] = ZONES.indexOf("snow");
+      else if (up_ > 0.4) terrain.zones[i] = ZONES.indexOf("rock");
     }
   }
 }
@@ -99,7 +73,7 @@ function raise(terrain: Terrain, hill: Hill, seed: number) {
 /** `exaggerate`: 1 is as high as the sketch says. */
 export function terrainOf(sketch: Sketch, exaggerate: number, seed: number): Terrain {
   const { width, height, relief, hills = [], wild } = sketch;
-  const cell = Math.max(16, Math.max(width, height) / MOST);
+  const cell = Math.max(12, Math.max(width, height) / MOST);
   const across = Math.ceil(width / cell) + 1;
   const down = Math.ceil(height / cell) + 1;
   const terrain: Terrain = {

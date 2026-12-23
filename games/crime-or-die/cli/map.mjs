@@ -29,7 +29,10 @@ Commands
                        makes it bigger than life, --name is what it is called. After it: x,y,height
                        for more pictures. The data is kept, so a second time asks nobody.
                        --km 150 is a whole island. --mountains 2 makes them twice as high.
-  sketch <file>        A map saved on the drawing page. Also "zones" (every zone once) and "example".
+                       --weather local, rain, storm, snow, sandstorm, fog or ash. --straight: no
+                       hairpins.
+  sketch <file>        A map saved on the drawing page. Also "zones" and "landmarks" (each one once),
+                       "example" and "mountain".
 
 Where
   street:downtown      A place by kind. "places" lists them all. Add #2 for the second one, #3…
@@ -75,10 +78,10 @@ for (let i = 0; i < args.length; i++) {
   else flags[args[i].slice(2)] = args[++i];
 }
 const [command = "help", ...rest] = words;
-const OWN =
-  "as height size columns each only by out seeds site preset preset-file link km stretch name mountains".split(
-    " ",
-  );
+const OWN = (
+  "as height size columns each only by out seeds site preset preset-file link km stretch name " +
+  "mountains weather straight"
+).split(" ");
 
 function fail(why) {
   console.error(why);
@@ -539,7 +542,7 @@ const commands = {
         }).catch((e) => ({ ok: false, status: 0, text: () => String(e) }));
         const text = await answer.text();
         const remark = text.slice(-600).match(/"remark": "([^"]*)/)?.[1];
-        if (answer.ok && text.startsWith("{") && !remark) return writeFileSync(kept("map4"), text);
+        if (answer.ok && text.startsWith("{") && !remark) return writeFileSync(kept("map5"), text);
         why += `${server}: ${answer.status} ${remark ?? text.slice(0, 200)}\n`;
       }
       fail(why);
@@ -551,19 +554,26 @@ const commands = {
       writeFileSync(kept("land"), JSON.stringify(land));
     };
     await Promise.all([
-      existsSync(kept("map4")) || getMap(),
+      existsSync(kept("map5")) || getMap(),
       existsSync(kept("land")) || getLand(),
     ]);
-    const [map, land] = ["map4", "land"].map((w) => JSON.parse(readFileSync(kept(w), "utf8")));
+    const [map, land] = ["map5", "land"].map((w) => JSON.parse(readFileSync(kept(w), "utf8")));
     const high = land.heights.reduce((most, h) => Math.max(most, h), 0);
     const weather = land.climate.map((c) => `${c.warm}°/${c.rain}mm`);
     console.log(`  highest ${Math.round(high)} m, weather ${weather.join(" ")}`);
+    // Real roads have their own hairpins. On the map of an island they are too small to see.
+    if (!cod.isRegion(place)) flags.straight = true;
     await showSketch(cod.sketchOf(place, map, land));
   },
 
   async sketch() {
-    const own = { zones: cod.ZONE_SAMPLES, example: cod.EXAMPLE };
-    const what = rest[0] ?? fail("Which one? sketch zones, sketch example or a saved file");
+    const own = {
+      zones: cod.ZONE_SAMPLES,
+      landmarks: cod.LANDMARK_SAMPLES,
+      example: cod.EXAMPLE,
+      mountain: cod.MOUNTAIN,
+    };
+    const what = rest[0] ?? fail(`Which one? ${Object.keys(own).join(", ")} or a saved file`);
     const file = resolve(process.env.INIT_CWD ?? process.cwd(), what);
     const sketch = own[what] ?? cod.readSketch(existsSync(file) ? readFileSync(file, "utf8") : "");
     await showSketch(sketch ?? fail(`${what} is not a saved map.`));
@@ -589,7 +599,11 @@ const commands = {
 /** Makes the city of a sketch, tells about it and takes pictures of the places after the first word. */
 async function showSketch(sketch) {
   const s = { ...settings, ...cod.SKETCH_DEFAULTS, ...changedSettings() };
-  const options = { ...cod.SKETCH_OPTIONS, mountains: Number(flags.mountains ?? 1) };
+  const options = {
+    ...cod.SKETCH_OPTIONS,
+    mountains: Number(flags.mountains ?? 1),
+    windingRoads: flags.straight === undefined,
+  };
   const start = performance.now();
   const { city, report } = cod.makeSketchCity(sketch, s, options);
   const ms = performance.now() - start;
@@ -614,8 +628,8 @@ async function showSketch(sketch) {
   const { browser, page } = await openPage();
   const [w, h] = flags.size ? [width, height] : [900, 900];
   const code = await page.evaluate(
-    ([k, s, o, w, h]) => window.cod.loadSketch(k, s, o, w, h),
-    [sketch, s, options, w, h],
+    ([k, s, o, w, h, sky]) => window.cod.loadSketch(k, s, o, w, h, sky),
+    [sketch, s, options, w, h, String(flags.weather ?? "clear")],
   );
   if (code !== city.code) console.log(`  the browser made another map: ${code}`);
   for (const where of ["0,0,0", ...rest.slice(1)]) {

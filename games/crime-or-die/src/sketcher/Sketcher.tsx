@@ -5,7 +5,7 @@
  * place, draw, look at the city. A proof of concept, next to the map generator page.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ZONE_LABELS } from "../map/index";
+import { LANDMARK_NAMES, type LandmarkName, landmarkOf, ZONE_LABELS } from "../map/index";
 import {
   emptySketch,
   HILLS,
@@ -28,7 +28,7 @@ import {
   ZONE_GROUPS,
   zoneNumber,
 } from "./edit";
-import { EXAMPLE, ZONE_SAMPLES } from "./example";
+import { EXAMPLE, LANDMARK_SAMPLES, MOUNTAIN, ZONE_SAMPLES } from "./example";
 import { Pick } from "./Pick";
 import "../designer/designer.css";
 import "./sketcher.css";
@@ -68,6 +68,12 @@ function Studio({ first }: { first: Sketch }) {
   const [hill, setHill] = useState<{ kind: (typeof HILLS)[number]; high: number }>({
     kind: "mountain",
     high: HILL_HIGH.mountain,
+  });
+  const [tunnel, setTunnel] = useState(false);
+  const [river, setRiver] = useState(20);
+  const [landmark, setLandmark] = useState<{ kind: LandmarkName; turn: number }>({
+    kind: "eiffel",
+    turn: 0,
   });
   const [picture, setPicture] = useState<Picture | null>(null);
   const [options, setOptions] = useState<SketchOptions>(SKETCH_OPTIONS);
@@ -174,9 +180,14 @@ function Studio({ first }: { first: Sketch }) {
         <div className="cos-fill" hidden={step !== "place"}>
           <Pick
             onPick={(s, region) => {
-              // Shrunk to a tenth, a mountain needs some help to look like one.
-              setOptions((o) => ({ ...o, mountains: region ? 2 : 1 }));
+              // Shrunk to a tenth, a mountain needs some help to look like one, and the bends of its
+              // roads are gone. Real streets have theirs already.
+              setOptions((o) => ({ ...o, mountains: region ? 2 : 1, windingRoads: region }));
               load(s, "city");
+            }}
+            onMountain={() => {
+              setOptions((o) => ({ ...o, mountains: 1, windingRoads: true }));
+              load(MOUNTAIN, "city");
             }}
           />
         </div>
@@ -188,8 +199,10 @@ function Studio({ first }: { first: Sketch }) {
               {toolButton("road", "Road")}
               {toolButton("zone", "Zone")}
               {toolButton("water", sketch.base === "land" ? "Water" : "Land")}
+              {toolButton("river", "River")}
               {toolButton("beach", "Beach")}
               {toolButton("hill", "Hill")}
+              {toolButton("landmark", "Landmark")}
               {toolButton("erase", "Erase")}
               <span className="cos-gap" />
               <button type="button" disabled={past.length === 0} onClick={undo}>
@@ -214,6 +227,54 @@ function Studio({ first }: { first: Sketch }) {
                     <i style={{ background: ROAD_COLOURS[r] }} /> {ROAD_NAMES[r]}
                   </button>
                 ))}
+                <button type="button" aria-pressed={tunnel} onClick={() => setTunnel(!tunnel)}>
+                  Tunnel
+                </button>
+              </div>
+            )}
+            {tool === "river" && (
+              <div className="cos-row" role="toolbar" aria-label="River">
+                <label className="cos-slide">
+                  <span>{river} m wide</span>
+                  <input
+                    type="range"
+                    min={6}
+                    max={80}
+                    step={2}
+                    value={river}
+                    onChange={(e) => setRiver(Number(e.target.value))}
+                  />
+                </label>
+                <span className="cos-hint">Over a hill it makes waterfalls by itself.</span>
+              </div>
+            )}
+            {tool === "landmark" && (
+              <div className="cos-row" role="toolbar" aria-label="Landmark">
+                <select
+                  aria-label="Which landmark"
+                  value={landmark.kind}
+                  onChange={(e) =>
+                    setLandmark({ ...landmark, kind: e.target.value as LandmarkName })
+                  }
+                >
+                  {LANDMARK_NAMES.map((kind) => (
+                    <option key={kind} value={kind}>
+                      {landmarkOf(kind).label}
+                    </option>
+                  ))}
+                </select>
+                <label className="cos-slide">
+                  <span>Turned {landmark.turn}°</span>
+                  <input
+                    type="range"
+                    min={0}
+                    max={345}
+                    step={15}
+                    value={landmark.turn}
+                    onChange={(e) => setLandmark({ ...landmark, turn: Number(e.target.value) })}
+                  />
+                </label>
+                <span className="cos-hint">Tap the map to put it there.</span>
               </div>
             )}
             {tool === "hill" && (
@@ -271,6 +332,9 @@ function Studio({ first }: { first: Sketch }) {
             road={road}
             zone={zone}
             hill={hill}
+            tunnel={tunnel}
+            river={river}
+            landmark={landmark}
             picture={picture}
             onChange={change}
           />
@@ -309,8 +373,14 @@ function Studio({ first }: { first: Sketch }) {
                 <button type="button" onClick={() => load(EXAMPLE, "draw")}>
                   Example
                 </button>
+                <button type="button" onClick={() => load(MOUNTAIN, "draw")}>
+                  Mountain island
+                </button>
                 <button type="button" onClick={() => load(ZONE_SAMPLES, "city")}>
                   All zones
+                </button>
+                <button type="button" onClick={() => load(LANDMARK_SAMPLES, "city")}>
+                  All landmarks
                 </button>
               </fieldset>
               <label>
@@ -404,6 +474,14 @@ function Studio({ first }: { first: Sketch }) {
                   onChange={(e) => setOptions({ ...options, fillStreets: e.target.checked })}
                 />
                 Fill big blocks with small streets
+              </label>
+              <label className="cod-check">
+                <input
+                  type="checkbox"
+                  checked={options.windingRoads}
+                  onChange={(e) => setOptions({ ...options, windingRoads: e.target.checked })}
+                />
+                Hairpins on steep roads
               </label>
               <label className="cod-check">
                 <input

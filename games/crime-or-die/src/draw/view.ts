@@ -12,6 +12,8 @@ import {
   measure,
   numberOf,
   type Settings,
+  SKIES,
+  type Sky,
   type Step,
   type Terrain,
   type Totals,
@@ -58,7 +60,10 @@ import {
   SPRITE_FRAGMENT,
   SPRITE_VERTEX,
 } from "./shaders";
+import { SOLID_BYTES, type Solids } from "./solids";
 import { drawSprites } from "./sprites";
+import { structures } from "./structures";
+import { WEATHER_FRAGMENT, WEATHER_VERTEX } from "./weather";
 
 export interface Camera {
   x: number;
@@ -165,6 +170,10 @@ export class CityView {
   stats: Stats = { calls: 0, triangles: 0, things: 0, waiting: 0 };
   labels: Label[] = [];
   bounds: Bounds = { x0: -4000, y0: -4000, x1: 4000, y1: 4000 };
+  /** "local" is the weather that belongs to the nature there. `much` runs from 0 to 1. */
+  weather: { sky: Sky | "local"; much: number } = { sky: "clear", much: 0 };
+  /** What moves, such as a car. Filled in again for every frame. */
+  moving: Solids | null = null;
 
   private readonly gl: WebGL2RenderingContext;
   private readonly programs: Record<
@@ -176,7 +185,8 @@ export class CityView {
     | "solid"
     | "solidShadow"
     | "sprite"
-    | "glow",
+    | "glow"
+    | "weather",
     Program
   >;
   private readonly box: Shape;
@@ -184,6 +194,9 @@ export class CityView {
   private readonly sheet: WebGLTexture;
   private readonly looks: WebGLTexture;
   private readonly sea: Mesh;
+  private actors: Mesh | null = null;
+  /** All of the screen, for the weather. */
+  private readonly screen: Mesh;
   private coasts: Layer[] = [];
   private blocks: Layer[] = [];
   private lots: Layer[] = [];
@@ -229,14 +242,13 @@ export class CityView {
       solidShadow: makeProgram(gl, SOLID_SHADOW_VERTEX, SHADOW_FRAGMENT),
       sprite: makeProgram(gl, SPRITE_VERTEX, SPRITE_FRAGMENT),
       glow: makeProgram(gl, GLOW_VERTEX, GLOW_FRAGMENT),
+      weather: makeProgram(gl, WEATHER_VERTEX, WEATHER_FRAGMENT),
     };
     this.box = makeShape(gl, boxShape(), BOX_FIELDS);
     const h = 0.5;
-    this.square = makeShape(
-      gl,
-      Float32Array.from([-h, -h, h, -h, h, h, -h, -h, h, h, -h, h]),
-      SQUARE_FIELDS,
-    );
+    const corners = Float32Array.from([-h, -h, h, -h, h, h, -h, -h, h, h, -h, h]);
+    this.square = makeShape(gl, corners, SQUARE_FIELDS);
+    this.screen = makeMesh(gl, corners, SQUARE_FIELDS);
     this.sheet = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, this.sheet);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, drawSprites());
@@ -294,7 +306,7 @@ export class CityView {
     const { gl } = this;
     this.terrain = terrain;
     // Somewhat coarser than the grid itself: enough to follow it, and light enough for a phone.
-    this.finest = terrain ? Math.max(30, terrain.cell * 1.6) : Number.POSITIVE_INFINITY;
+    this.finest = terrain ? Math.max(20, terrain.cell * 1.6) : Number.POSITIVE_INFINITY;
     const { across, down, heights, zones } = terrain ?? {
       across: 1,
       down: 1,
@@ -375,6 +387,10 @@ export class CityView {
           mesh: makeMesh(gl, bigSolids(built), SOLID_FIELDS, this.box),
           bounds: wide,
         });
+        const roads = structures(built, this.terrain);
+        if (roads.length > 0) {
+          this.bigs.push({ mesh: makeMesh(gl, roads, SOLID_FIELDS, this.box), bounds: wide });
+        }
         const now = performance.now();
         for (const [key, data] of buildingPatches(step.built)) {
           const [px, py] = key.split(",").map(Number) as [number, number];
@@ -488,6 +504,10 @@ export class CityView {
     const bright =
       share("brightness") * (camera.height > 2500 ? 1.3 : 1 + (camera.height / 2500) * 0.3);
     const zones = on("show-zones") ? 0.7 : 0;
+    const { weather } = this;
+    const sky = weather.sky === "local" ? -1 : SKIES.indexOf(weather.sky);
+    // Only a map with land of its own moves; the map generator page stands still.
+    const seconds = this.terrain ? (now / 1000) % 1000 : 0;
 
     const begin = (p: Program): Program => {
       // biome-ignore lint/correctness/useHookAtTopLevel: a WebGL call, not a React hook
@@ -502,6 +522,9 @@ export class CityView {
       gl.uniform1i(p.at("uLand"), 2);
       gl.uniform4f(p.at("uLandAt"), x, y, cell, this.terrain ? (this.terrain.red ? 2 : 1) : 0);
       gl.uniform1f(p.at("uBase"), base);
+      gl.uniform1i(p.at("uSky"), sky);
+      gl.uniform1f(p.at("uMuch"), weather.much);
+      gl.uniform1f(p.at("uTime"), seconds);
       return p;
     };
     const visible = (b: Bounds) =>
@@ -574,6 +597,14 @@ export class CityView {
       for (const b of this.bigs) if (visible(b.bounds)) solids.push(b.mesh);
     }
     if (on("show-buildings") && this.bridges) solids.push(this.bridges.solids);
+    if (this.moving) {
+      const data = this.moving.out.done();
+      this.actors ??= makeMesh(gl, new Uint8Array(0), SOLID_FIELDS, this.box);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.actors.buffer);
+      gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW);
+      this.actors.count = data.length / SOLID_BYTES;
+      solids.push(this.actors);
+    }
     if (on("show-shadows")) {
       // All shadows lie at one height, so where two overlap it does not get darker.
       for (const program of [this.programs.shadow, this.programs.solidShadow]) {
@@ -632,6 +663,15 @@ export class CityView {
       gl.uniform1f(p.at("uGlow"), glow);
       for (const t of things) copies(t.glows, this.square.count);
       gl.depthMask(true);
+    }
+    if (sky !== 0 && weather.much > 0.01) {
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+      gl.disable(gl.DEPTH_TEST);
+      const p = begin(this.programs.weather);
+      gl.uniform4f(p.at("uView"), camera.x, camera.y, camera.height, wide);
+      gl.uniform1i(p.at("uEdge"), this.endless ? 1 : 0);
+      triangles(this.screen);
     }
     gl.bindVertexArray(null);
   }

@@ -40,6 +40,7 @@ export function codeOf(islands: Island[], bridges: Bridge[], terrain?: Terrain):
     for (const a of [i.lots.kind, i.lotBuilding, i.buildings, i.buildingKind]) eat(a);
     for (const a of [i.lotPark, i.paths.xy, i.paths.kind, i.fields, i.spots, i.spotKind]) eat(a);
     eat(i.buildingZone);
+    if (i.decks) eat(i.decks);
   }
   for (const b of bridges) {
     eat(b.line);

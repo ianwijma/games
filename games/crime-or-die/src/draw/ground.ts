@@ -410,13 +410,15 @@ function kerbsOf(g: Ground, widths: Widths): Kerb[] {
       return [dx / len, dy / len, len];
     };
     let before = 0;
+    // Nobody paints a zebra crossing in a hairpin on a mountain.
+    const wild = isWild(g.blocks.kind[b] as number);
     for (let i = 0; i < n; i++) {
       const road = p.tag[i] as number;
       const [ux, uy, len] = dir(i);
       const [px, py] = dir((i - 1 + n) % n);
       const [qx, qy] = dir((i + 1) % n);
-      const start = px * ux + py * uy < 0.85 ? 1 : 0;
-      const end = qx * ux + qy * uy < 0.85 ? 1 : 0;
+      const start = !wild && px * ux + py * uy < 0.85 ? 1 : 0;
+      const end = !wild && qx * ux + qy * uy < 0.85 ? 1 : 0;
       if (start === 1) before = 0;
       const [ax, ay] = [p.x[i] as number, p.y[i] as number];
       const half = (widths[road] ?? 0) / 2;

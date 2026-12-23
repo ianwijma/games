@@ -28,6 +28,15 @@ interface Look {
 
 /** Places that show what it can do: name, latitude, longitude, kilometres. */
 const EXAMPLES: [string, number, number, number][] = [
+  ["Paris, Eiffel Tower", 48.8606, 2.2945, 2.6],
+  ["New York, Statue of Liberty", 40.6975, -74.029, 3.2],
+  ["Tokyo Tower", 35.6586, 139.7454, 2],
+  ["Miyajima, torii in the sea", 34.2965, 132.32, 2.6],
+  ["Himeji castle", 34.8394, 134.6939, 1.8],
+  ["Pyramids of Giza", 29.9765, 31.133, 2.2],
+  ["Niagara Falls", 43.08, -79.073, 2.8],
+  ["Iguazú Falls", -25.69, -54.441, 3.4],
+  ["Stelvio Pass", 46.531, 10.453, 5],
   ["Amsterdam", 52.3702, 4.8952, 2.4],
   ["Hawaii, Big Island", 19.58, -155.43, 165],
   ["Uluru", -25.345, 131.036, 9],
@@ -49,7 +58,14 @@ const round = (km: number) => (km < 10 ? Math.round(km * 10) / 10 : Math.round(k
 /** A neighbourhood gets a bit bigger than life, so cars fit in its streets. An island shrinks. */
 const mapSize = (km: number) => round(Math.min(km * 1.3, 7 + km / 60));
 
-export function Pick({ onPick }: { onPick: (sketch: Sketch, region: boolean) => void }) {
+export function Pick({
+  onPick,
+  onMountain,
+}: {
+  onPick: (sketch: Sketch, region: boolean) => void;
+  /** The made-up island that has everything. It needs no server. */
+  onMountain: () => void;
+}) {
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [look, setLook] = useState<Look>({ lat: 52.3702, lon: 4.8952, zoom: 14 });
@@ -262,6 +278,9 @@ export function Pick({ onPick }: { onPick: (sketch: Sketch, region: boolean) => 
           />
         </label>
         <div className="cos-row cos-examples" role="toolbar" aria-label="Places to try">
+          <button type="button" className="cod-main" onClick={onMountain}>
+            Mountain island (made up)
+          </button>
           {EXAMPLES.map(([called, lat, lon, wide]) => (
             <button key={called} type="button" onClick={() => show(called, lat, lon, wide)}>
               {called}

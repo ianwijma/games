@@ -1,6 +1,7 @@
 import { describe, expect, test, vi } from "vitest";
 import { inspect } from "../../cli/inspect";
 import { makeCity } from "../map/generate";
+import { LANDMARK_NAMES, landmarkOf } from "../map/landmarks";
 import { polyAt } from "../map/lots";
 import { area, centroid, holds } from "../map/poly";
 import { defaults, isOpen, ZONES } from "../map/settings";
@@ -26,7 +27,7 @@ const cross: Sketch = {
   ],
 };
 const settings = () => ({ ...defaults(), "street-width": 10, "boulevard-width": 20 });
-const plain = { fillStreets: false, roadblocks: true, mountains: 1 };
+const plain = { fillStreets: false, roadblocks: true, mountains: 1, windingRoads: false };
 
 describe("a city from a sketch", () => {
   test("a cross of two roads makes four blocks, with the right road along each side", () => {
@@ -121,6 +122,122 @@ describe("a city from a sketch", () => {
     expect(city.islands[0]?.buildingKind.length).toBe(0);
   });
 
+  const ramp = (high: number) => ({
+    cell: 25,
+    across: 41,
+    // Highest in the north, level in the last quarter.
+    heights: Array.from({ length: 41 * 41 }, (_, i) =>
+      Math.max(0, high * (1 - Math.floor(i / 41) / 30)),
+    ),
+  });
+
+  test("a road straight up a mountain gets hairpins, and a highway does not", () => {
+    const up = (road: number) => ({
+      ...emptySketch(1000, 1000),
+      wild: ZONES.indexOf("rock"),
+      relief: ramp(300),
+      roads: [{ road, line: [0, -450, 0, 450] }],
+    });
+    const wide = (road: number, windingRoads: boolean) => {
+      const { city } = makeSketchCity(up(road), settings(), { ...plain, windingRoads });
+      // Is there asphalt, 40 metres to the side of the straight line?
+      const { blocks } = city.islands[0] as (typeof city.islands)[0];
+      const polys = [...blocks.kind].map((_, b) => polyAt(blocks, b));
+      let found = 0;
+      for (let y = -440; y < 200; y += 4) if (!polys.some((p) => holds(p, 40, y))) found++;
+      return found;
+    };
+    expect(wide(ROAD.street, true)).toBeGreaterThan(8);
+    expect(wide(ROAD.street, false)).toBe(0);
+    expect(wide(ROAD.highway, true)).toBe(0);
+  });
+
+  test("a road lies level from kerb to kerb across a slope", () => {
+    const { terrain } = makeSketchCity(
+      {
+        ...emptySketch(1000, 1000),
+        relief: ramp(300),
+        roads: [{ road: ROAD.boulevard, line: [-500, -100, 500, -100] }],
+      },
+      settings(),
+      plain,
+    ).city;
+    const tilt = heightAt(terrain, 0, -108) - heightAt(terrain, 0, -92);
+    expect(Math.abs(tilt)).toBeLessThan(1);
+    // The land further on is as steep as ever.
+    expect(heightAt(terrain, 0, -240) - heightAt(terrain, 0, -200)).toBeGreaterThan(12);
+  });
+
+  test("a river runs down, falls in steps, and a road over it stays up", () => {
+    const sketch: Sketch = {
+      ...emptySketch(1000, 1000),
+      wild: ZONES.indexOf("jungle"),
+      relief: ramp(200),
+      // Drawn from the foot to the top: water does not care.
+      rivers: [{ line: [0, 500, 0, -500], wide: 20 }],
+      roads: [{ road: ROAD.avenue, line: [-500, -50, 500, -50] }],
+    };
+    const { city } = makeSketchCity(sketch, settings(), plain);
+    const own = city.islands[0] as (typeof city.islands)[0];
+    let last = Infinity;
+    let deepest = 0;
+    for (let y = -480; y < 480; y += 12) {
+      const high = heightAt(city.terrain, 0, y);
+      expect(high).toBeLessThan(last + 0.5);
+      if (last !== Infinity) deepest = Math.max(deepest, last - high);
+      last = high;
+    }
+    expect(deepest).toBeGreaterThan(12);
+    expect(own.paths.kind).toContain(PATH.river);
+    expect(own.paths.kind).toContain(PATH.foam);
+    const [ax, , za, bx, , zb] = own.decks ?? [];
+    expect(ax).toBeLessThan(-12);
+    expect(bx).toBeGreaterThan(12);
+    expect(Math.min(za ?? 0, zb ?? 0)).toBeGreaterThan(heightAt(city.terrain, 0, -50));
+  });
+
+  test("a landmark stands on level ground of its own, without houses", () => {
+    const { city } = makeSketchCity(
+      {
+        ...cross,
+        relief: ramp(80),
+        landmarks: [
+          { kind: "eiffel", x: 200, y: 200, turn: 45 },
+          // On top of the other one: that can't be.
+          { kind: "pagoda", x: 210, y: 200, turn: 0 },
+        ],
+      },
+      settings(),
+      plain,
+    );
+    const own = city.islands[0] as (typeof city.islands)[0];
+    expect(own.spotKind).toContain(SPOT.eiffel);
+    expect(own.spotKind).not.toContain(SPOT.pagoda);
+    for (const [x, y] of [
+      [150, 200],
+      [250, 200],
+      [200, 260],
+    ] as const) {
+      const off = heightAt(city.terrain, x, y) - heightAt(city.terrain, 200, 200);
+      expect(Math.abs(off)).toBeLessThan(0.5);
+    }
+    for (let b = 0; b < own.blocks.kind.length; b++) {
+      expect(holds(polyAt(own.blocks, b), 200, 200)).toBe(false);
+    }
+  });
+
+  test("the pieces of a landmark fit on its ground", () => {
+    for (const name of LANDMARK_NAMES) {
+      const { plot, feet } = landmarkOf(name);
+      for (const [a0, a1, b0, b1] of feet) {
+        expect(a1, name).toBeGreaterThan(a0);
+        expect(b1, name).toBeGreaterThan(b0);
+        expect(Math.max(-a0, a1), name).toBeLessThanOrEqual(plot[0]);
+        expect(Math.max(-b0, b1), name).toBeLessThanOrEqual(plot[1]);
+      }
+    }
+  });
+
   test("a road over water is a bridge: the water stops at the road", () => {
     const river: Sketch = {
       ...cross,
@@ -194,6 +311,14 @@ describe("a city from a sketch", () => {
 describe("a sketch as a file", () => {
   test("goes out and comes back the same", () => {
     expect(readSketch(writeSketch(EXAMPLE))).toEqual(EXAMPLE);
+    const full: Sketch = {
+      ...EXAMPLE,
+      roads: [{ road: 2, line: [0, 0, 90, 0], tunnel: true }],
+      rivers: [{ line: [0, 0, 5, 90], wide: 12 }],
+      falls: [{ x: 1, y: 2, high: 30 }],
+      landmarks: [{ kind: "torii", x: 3, y: 4, turn: 90 }],
+    };
+    expect(readSketch(writeSketch(full))).toEqual(full);
   });
   test("other files are refused and broken parts are left out", () => {
     expect(readSketch("nope")).toBeNull();
@@ -323,16 +448,50 @@ describe("a real place", () => {
     expect(ZONES[wildAt(city.terrain, 0, 0)]).not.toBe("jungle");
   });
 
-  test("streets cut up in the data are one road again; tunnels are left out", () => {
+  test("rivers, waterfalls and landmarks come along from the real world", () => {
+    const paris: Place = { ...place, lat: 48.8584, lon: 2.2945, stretch: 1.5 };
+    const near = (ring: number[]) =>
+      spots(ring).map((p) => ({ lat: p.lat + paris.lat, lon: p.lon + paris.lon }));
+    const river = (tags: Record<string, string>, ring: number[]) => ({
+      type: "way",
+      tags,
+      geometry: near(ring),
+    });
+    const fall = near([20, 20])[0];
+    const sketch = sketchOf(paris, {
+      elements: [
+        river({ waterway: "stream" }, [-300, 100, 0, 110]),
+        river({ waterway: "stream" }, [0, 110, 200, 120]),
+        river({ waterway: "canal", width: "20" }, [-300, -200, 300, -200]),
+        { type: "node", ...fall, tags: { waterway: "waterfall", height: "10" } },
+      ],
+    });
+    // Two pieces of one stream are one river again.
+    expect(sketch.rivers?.map((r) => [r.wide, r.line.length]).sort()).toEqual([
+      [30, 4],
+      [8, 6],
+    ]);
+    expect(sketch.falls).toEqual([expect.objectContaining({ high: 15 })]);
+    expect(sketch.landmarks?.map((l) => l.kind)).toEqual(["eiffel"]);
+    expect(Math.hypot(sketch.landmarks?.[0]?.x ?? 99, sketch.landmarks?.[0]?.y ?? 99)).toBeLessThan(
+      10,
+    );
+    expect(question(place)).toContain('"waterway"="waterfall"');
+  });
+
+  test("streets cut up in the data are one road again; a tunnel is a road under the ground", () => {
     const sketch = sketchOf(place, {
       elements: [
         way({ highway: "residential" }, [1, 2], [0, 0, 100, 0]),
         way({ highway: "residential" }, [3, 2], [200, 40, 100, 0]),
         way({ highway: "primary", tunnel: "yes" }, [4, 5], [0, 90, 100, 90]),
+        way({ highway: "service", tunnel: "building_passage" }, [8, 9], [0, 190, 100, 190]),
         way({ highway: "motorway" }, [6, 7], [0, 50, 100, 50]),
       ],
     });
-    expect(sketch.roads.map((r) => r.road).sort()).toEqual([ROAD.highway, ROAD.street]);
+    const open = sketch.roads.filter((r) => !r.tunnel);
+    expect(open.map((r) => r.road).sort()).toEqual([ROAD.highway, ROAD.street]);
+    expect(sketch.roads.filter((r) => r.tunnel).map((r) => r.road)).toEqual([ROAD.boulevard]);
     const street = sketch.roads.find((r) => r.road === ROAD.street);
     expect(street?.line.length).toBe(6);
     expect(sketch.credit).toContain("OpenStreetMap");

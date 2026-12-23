@@ -822,6 +822,7 @@ const SURFACES = {
   lava: [0.13, 0.11, 0.12],
   paddy: [0.27, 0.42, 0.2],
   rows: [0.2, 0.32, 0.15],
+  river: [0.1, 0.22, 0.33],
 } as const satisfies Record<string, Rgb>;
 
 export type SurfaceName = keyof typeof SURFACES;
@@ -918,6 +919,8 @@ export const PATH_SURFACE = surfaces(
   "wall",
   "grass",
   "track",
+  "river",
+  "foam",
 );
 
 /** For the "zone colours" layer, in the order of `ZONES`. */

@@ -1,9 +1,21 @@
 /** Changing a sketch: what lies under the finger, and where a new road should join an old one. */
 import { ZONE_COLOURS as LAYER } from "../draw/art";
+import { landmarkOf } from "../map/landmarks";
 import { ZONES, type ZoneName } from "../map/settings";
 import { type Hill, inShape, type Ring, type Sketch } from "../sketch/index";
 
-export type Tool = "move" | "road" | "zone" | "water" | "beach" | "hill" | "erase";
+export type Tool =
+  | "move"
+  | "road"
+  | "zone"
+  | "water"
+  | "river"
+  | "beach"
+  | "hill"
+  | "landmark"
+  | "erase";
+/** A line, not a shape. */
+export const isLine = (tool: Tool): boolean => tool === "road" || tool === "river";
 
 export const ROAD_NAMES = ["", "Highway", "Boulevard", "Avenue", "Street"] as const;
 export const ROAD_COLOURS = ["", "#f0ad4a", "#ff8fb8", "#f3ecf7", "#b9aac6"] as const;
@@ -123,8 +135,14 @@ const lastIndex = <T>(list: T[], test: (item: T) => boolean): number => {
   return -1;
 };
 
-/** The sketch without what lies here: a road first, then a zone, then water. Null: nothing here. */
+/** The sketch without what lies here: what lies on top goes first. Null: nothing here. */
 export function erase(sketch: Sketch, x: number, y: number, reach: number): Sketch | null {
+  const landmarks = sketch.landmarks ?? [];
+  const mark = lastIndex(landmarks, (l) => {
+    const r = Math.max(reach, Math.max(...landmarkOf(l.kind).plot));
+    return (l.x - x) ** 2 + (l.y - y) ** 2 < r * r;
+  });
+  if (mark >= 0) return { ...sketch, landmarks: without(landmarks, mark) };
   let best = Infinity;
   let road = -1;
   sketch.roads.forEach((r, i) => {
@@ -134,6 +152,9 @@ export function erase(sketch: Sketch, x: number, y: number, reach: number): Sket
     road = i;
   });
   if (road >= 0) return { ...sketch, roads: without(sketch.roads, road) };
+  const rivers = sketch.rivers ?? [];
+  const river = lastIndex(rivers, (r) => Math.sqrt(nearest(r.line, x, y).far) < reach + r.wide / 2);
+  if (river >= 0) return { ...sketch, rivers: without(rivers, river) };
   const area = lastIndex(sketch.areas, (a) => inShape(a.shape, x, y));
   if (area >= 0) return { ...sketch, areas: without(sketch.areas, area) };
   const beach = lastIndex(sketch.beaches, (s) => inShape(s, x, y));
