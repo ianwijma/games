@@ -8,6 +8,7 @@ import { BACK } from "./back";
 import { CHAINS } from "./chains";
 import { FAMILY } from "./family";
 import { GADGETS } from "./gadgets";
+import { NIGHT } from "./games";
 import type { Family } from "./names";
 import { BOTTLES, GREEN, HIGH_END, TRAINS } from "./special";
 import { STREETS } from "./streets";
@@ -125,6 +126,59 @@ export const THING_SIZE = {
   traybar: [3, 1, 1.2],
   grilltable: [2, 2, 0.8],
   linen: [2, 2, 0.8],
+  // Arcades: see `draw/gamethings.ts`.
+  fighter: [1, 1, 1.8],
+  lightgun: [1, 1, 1.8],
+  cocktail: [1, 1, 0.7],
+  racer: [1, 2, 1.9],
+  racers: [4, 2, 1.9],
+  moto: [1, 2, 1.8],
+  jetski: [1, 2, 1.6],
+  dance: [2, 2.5, 2.1],
+  drums: [1.5, 1.5, 1.9],
+  gunbooth: [2, 2.5, 2.3],
+  photobooth: [1.5, 1, 2],
+  hammer: [1, 1, 1.4],
+  roller: [1, 3, 1.1],
+  hoops: [1, 2.5, 2.5],
+  bigwheel: [1.5, 1, 1.4],
+  stopper: [1.5, 1.5, 1.9],
+  boxer: [1, 1.5, 2.1],
+  horserace: [5, 3, 1.2],
+  claw: [1, 1, 1.9],
+  claws: [2, 1, 1.9],
+  giantclaw: [2.5, 2.5, 2.9],
+  capsules: [2, 0.5, 1.5],
+  pusher: [1, 1, 1.9],
+  roundpusher: [2, 2, 2.2],
+  pennycarousel: [4, 4, 2.4],
+  evidence: [1, 1, 1.9],
+  picklock: [1, 1, 1.6],
+  changer: [1, 0.5, 1.5],
+  prizewall: [3, 0.5, 2.1],
+  hockey: [1.5, 2.5, 0.9],
+  pinball: [1, 1.5, 1.8],
+  pool: [1.5, 2.5, 0.8],
+  foosball: [1, 1.5, 0.9],
+  darts: [1, 0.5, 2.1],
+  // Casinos and clubs.
+  blackjack: [2.5, 2, 0.9],
+  roulette: [3, 2, 0.9],
+  craps: [4, 2, 1],
+  poker: [3.5, 2, 0.8],
+  moneywheel: [2.5, 2.5, 1.9],
+  sicbo: [3, 1.5, 0.8],
+  twoup: [5, 5, 0.3],
+  slot: [1, 1.5, 1.6],
+  bandit: [1, 1.5, 1.5],
+  slotring: [4, 4, 2.8],
+  robotroulette: [3, 3, 1],
+  taxman: [1.5, 1.5, 2.2],
+  stage: [3.5, 6, 0.7],
+  smallstage: [3, 3, 0.7],
+  dancefloor: [8, 6, 0.1],
+  djbooth: [2, 1.5, 1.2],
+  velvet: [2.5, 2.5, 0.9],
 } as const satisfies Record<string, readonly [number, number, number]>;
 export type ThingName = keyof typeof THING_SIZE;
 
@@ -1770,6 +1824,7 @@ export const SHOP_KINDS: ShopKind[] = [
   ...made(GADGETS, OWN, 1.4),
   ...made(BACK, OWN, 1),
   ...made(STREETS, OWN, 1.3),
+  ...made(NIGHT, OWN, 1),
 ];
 
 export const shopKind = (id: string): ShopKind =>

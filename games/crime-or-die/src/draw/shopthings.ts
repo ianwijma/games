@@ -3,6 +3,7 @@
  * in colours on a shelf, the drum of a washing machine, a table with chairs round it.
  */
 import type { Rgb, ThingName } from "../shops/kinds";
+import { type Ask, GAMES, GAMES_STILL } from "./gamethings";
 import { type Colour, PATTERN, type Solids } from "./solids";
 
 const WOOD: Colour = [150, 104, 68];
@@ -28,19 +29,6 @@ const by = (c: Rgb, k: number): Colour => [
   Math.min(255, c[2] * k),
 ];
 
-/**
- * One thing. `o` stands in its middle with its direction to the right for who stands before it, so the
- * front is at -b. `tone` picks one colour of the shop, or a mix of them.
- */
-interface Ask {
-  o: Solids;
-  /** Half its length and half its depth. */
-  l: number;
-  d: number;
-  dice: number;
-  tone: (k: number) => Colour;
-  clock: number;
-}
 type Drawing = (ask: Ask) => void;
 
 /** Goods in little blocks on a board. */
@@ -92,6 +80,8 @@ const steam = (o: Solids, a: number, b: number, z: number, clock: number, seed: 
 };
 
 const DRAW: Record<ThingName, Drawing> = {
+  ...GAMES,
+  smallstage: GAMES.stage,
   shelf(k) {
     const { o, l, d } = k;
     o.box([-l, l], [-d, d], [0, 0.95], [150, 150, 160]);
@@ -1273,7 +1263,7 @@ export function drawThing(
   clock: number,
 ) {
   const tone = (k: number): Colour =>
-    (one === undefined ? tones[Math.abs(k) % tones.length] : tones[one % tones.length]) as Colour;
+    tones[Math.floor(Math.abs(one ?? k)) % tones.length] as Colour;
   DRAW[thing]({ o, l: long / 2, d: deep / 2, dice, tone, clock });
 }
 
@@ -1295,4 +1285,6 @@ export const MOVES = new Set<ThingName>([
   "consoles",
   "copier",
   "grilltable",
+  "smallstage",
+  ...(Object.keys(GAMES) as (keyof typeof GAMES)[]).filter((k) => !GAMES_STILL.has(k)),
 ]);

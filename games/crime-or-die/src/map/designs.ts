@@ -762,7 +762,7 @@ DESIGNS.push(
     name: "night-club",
     zones: { downtown: 6, waterfront: 4, "leisure-coast": 4 },
     most: 3,
-    parts: [box(0, 1, 0.08, 1, { up: 2 }), box(0.36, 0.64, 0, 0.1, { cap: 5, skin: 2 })],
+    parts: [box(0, 1, 0.08, 1, { up: 2, ...shop }), box(0.36, 0.64, 0, 0.1, { cap: 5, skin: 2 })],
   },
   {
     name: "garage-shops",
