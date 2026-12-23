@@ -149,6 +149,21 @@ function paint(s: Solids, unit: Unit, room: Room) {
   const cap = by(kind.wall, 1.25);
   for (const w of room.walls) {
     if (w.b1 <= WALL + 0.01) continue;
+    const glass =
+      (unit.corner?.left && w.a1 <= WALL + 0.01) ||
+      (unit.corner?.right && w.a0 >= wide - WALL - 0.01);
+    if (glass) {
+      // At a corner the side is a shop window too, with a post now and then.
+      box(w, [0, 0.8], wall);
+      const mid = (w.a0 + w.a1) / 2;
+      box({ ...w, a0: mid - 0.05, a1: mid + 0.05 }, [0.8, 0.9], [176, 222, 236], PATTERN.light);
+      const posts = Math.max(1, Math.round((w.b1 - w.b0) / 3.5));
+      for (let k = 0; k <= posts; k++) {
+        const b = w.b0 + ((w.b1 - w.b0 - 0.2) * k) / posts;
+        box({ ...w, b0: b, b1: b + 0.2 }, [0, HIGH], cap);
+      }
+      continue;
+    }
     box(w, [0, HIGH], wall);
     box(grow(w, -0.07), [HIGH, HIGH + 0.03], cap);
   }
@@ -257,10 +272,15 @@ function rest(inside: Inside, design: number, s: Solids) {
   const { unit, room } = inside;
   const { house } = unit;
   s.at(house.x, house.y, house.ux, house.uy);
-  // The corner of the shop, from the middle of the building.
-  const [dx, dy] = [unit.x - house.x, unit.y - house.y];
-  const [u0, v0] = [dx * house.ux + dy * house.uy, dy * house.ux - dx * house.uy];
-  const [u1, v1] = [u0 + room.wide, v0 + room.deep];
+  // Two corners of the shop, from the middle of the building. It can be on any side of it.
+  const spot = (a: number, b: number) => {
+    const [x, y] = onMapOf(unit, a, b);
+    const [dx, dy] = [x - house.x, y - house.y];
+    return [dx * house.ux + dy * house.uy, dy * house.ux - dx * house.uy] as const;
+  };
+  const [p0, p1] = [spot(0, 0), spot(room.wide, room.deep)];
+  const [u0, u1] = [Math.min(p0[0], p1[0]), Math.max(p0[0], p1[0])];
+  const [v0, v1] = [Math.min(p0[1], p1[1]), Math.max(p0[1], p1[1])];
   const block = (a0: number, a1: number, b0: number, b1: number) => {
     if (a1 - a0 < 0.25 || b1 - b0 < 0.25) return;
     s.box([a0, a1], [b0, b1], [0, REST], DARK);

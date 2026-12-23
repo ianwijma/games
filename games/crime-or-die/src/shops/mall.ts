@@ -127,6 +127,7 @@ export function floorsOf(mall: Mall): Unit[] {
       wide: h.width,
       deep: h.depth,
       seed: hash(seed, level, 1, 312),
+      face: "front",
       mall: { ...mall, level },
     };
   });
@@ -323,6 +324,7 @@ export function mallRoom(unit: Unit): Room {
       wide: w,
       deep: d,
       seed,
+      face: "front",
     };
     halls.stalls.push({ unit: shop, room: own, rect, flip });
     /** From the shop to the floor. */

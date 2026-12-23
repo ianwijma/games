@@ -98,6 +98,18 @@ function building(out: Packer, b: Built, i: number) {
     const u = (from + to) / 2;
     out.f(x + u * ux - v * uy, y + u * uy + v * ux, ux, uy, to - from - 1, AWNING);
     out.f(3.2, 3.6, 0, at(BUILDING.dice), kind + 256 * CLOTH, 16 * zone);
+    // On a corner it goes on round the side.
+    const long = (part.y1 - part.y0) * depth;
+    const mid = ((part.y0 + part.y1) / 2 - 0.5) * depth;
+    for (const [bit, on, s] of [
+      [1, part.x0 < 0.02, -1],
+      [2, part.x1 > 0.98, 1],
+    ] as const) {
+      if (!on || (at(BUILDING.corner) & bit) === 0) continue;
+      const side = (s < 0 ? from : to) + (s * AWNING) / 2;
+      out.f(x + side * ux - mid * uy, y + side * uy + mid * ux, -uy, ux, long - 1, AWNING);
+      out.f(3.2, 3.6, 0, at(BUILDING.dice), kind + 256 * CLOTH, 16 * zone);
+    }
   }
 }
 
@@ -464,6 +476,27 @@ function shopFront(u: Unit, solids: Solids, glows: Packer, signs: Packer) {
   const [board, letters] = u.kind.colours as [Colour, Colour];
   const o = solids.at(u.x, u.y, u.ux, u.uy);
   const at = (a: number, b: number) => onMapOf(u, a, b);
+  if (u.face === "alley") {
+    // A back door does not shout: a step, a small lit board over it, and a bulb.
+    o.box([door - half, door + half], [-1.3, 0], [0.03, 0.08], [58, 52, 60]);
+    o.box([door - half, door + half], [-1.3, -1.15], [0.08, 0.1], letters, PATTERN.light);
+    o.box([door - 1.9, door + 1.9], [-1.05, 0.05], [2.7, 2.9], board);
+    const dim = 0.6 + ((u.seed % 97) / 97) * 0.4;
+    putSign(
+      signs,
+      u.title.sign,
+      ...at(door, -0.5),
+      [u.ux, u.uy],
+      2.95,
+      0.2,
+      [3.6, 1],
+      letters,
+      dim,
+    );
+    glows.f(...at(door, -1.2), u.ux, u.uy, 6, 5, 0);
+    glows.b(...letters, 120);
+    return;
+  }
   const { c0, c1 } = entrance(o, door, half, board, letters);
   glows.f(...at(door, -CARPET + 0.6), u.ux, u.uy, half * 5, 7.5, 0);
   glows.b(255, 226, 170, 190);
@@ -487,6 +520,16 @@ function shopFront(u: Unit, solids: Solids, glows: Packer, signs: Packer) {
   );
   glows.f(...at(mid, -1.6), u.ux, u.uy, wide + 4, 8, 3.8);
   glows.b(...letters, 70);
+  // A corner shop has its name on the other street too.
+  const long = Math.min(u.deep - 1, 10.5);
+  for (const a of [u.corner?.left ? -1.05 : null, u.corner?.right ? u.wide + 1.05 : null]) {
+    if (a === null || long < 5) continue;
+    const [x, y] = at(a, u.deep / 2);
+    solids.at(x, y, -u.uy, u.ux).box([-long / 2, long / 2], [-1.1, 1.1], [3.55, 3.75], board);
+    putSign(signs, u.title.sign, x, y, [-u.uy, u.ux], 3.8, 0.31, [long - 0.3, 2.1], letters, mood);
+    glows.f(x, y, -u.uy, u.ux, long + 4, 8, 3.8);
+    glows.b(...letters, 70);
+  }
 }
 
 /** Every door of a mall, with its name beside the ones at the front and the back. */

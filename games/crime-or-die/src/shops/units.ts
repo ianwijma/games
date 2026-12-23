@@ -15,9 +15,21 @@ import {
   ZONES,
   type ZoneName,
 } from "../map/index";
+import { backWish } from "./back";
 import { SHOP_KINDS, type ShopKind } from "./kinds";
+import { doorOf } from "./layout";
 import type { Mall } from "./mall";
 import { type Title, titleFor } from "./names";
+import {
+  around,
+  cornerOf,
+  type Face,
+  faceOf,
+  onFace,
+  onHouse,
+  roomBehind,
+  type Taken,
+} from "./sides";
 
 /** One shop: a rectangle in a building with its front on the street. */
 export interface Unit {
@@ -35,6 +47,10 @@ export interface Unit {
   wide: number;
   deep: number;
   seed: number;
+  /** On which wall: the front, a side along another street, or one along an alley. */
+  face: "front" | "side" | "alley";
+  /** Which of its own side walls are on a street too, and have windows. */
+  corner?: { left: boolean; right: boolean };
   /** One floor of a mall: a room with other shops in it. See `mall.ts`. */
   mall?: Mall & { level: number };
 }
@@ -59,11 +75,31 @@ const MADE_FOR = 4;
 const LEVEL = 0.6;
 /** Metres of front the smallest shop needs, and the most shops in one building. */
 const [LEAST, MOST] = [6.5, 8];
+/** The same for a back door, how deep any shop is at least, and the most shops all round a building. */
+const [LEAST_BACK, LEAST_DEEP, MOST_ROUND] = [5.5, 6.5, 12];
+/** How many walls along an alley have a back door, and the most of them in one building. */
+const [BACK_DOORS, MOST_BACKS] = [0.6, 2];
 
 const isMadeFor = (k: ShopKind, design: string) => (k.fits?.[design] ?? 0) >= MADE_FOR;
 
-/** The open shops of a building, next to each other along its front. */
+const known = new WeakMap<City, Map<string, Unit[]>>();
+/** The open shops of a building: next to each other along its front, round the corner, and at the back. */
 export function unitsOf(city: City, house: House): Unit[] {
+  let own = known.get(city);
+  if (!own) {
+    own = new Map();
+    known.set(city, own);
+  }
+  const key = `${house.island}:${house.index}`;
+  let units = own.get(key);
+  if (!units) {
+    units = findUnits(city, house);
+    own.set(key, units);
+  }
+  return units;
+}
+
+function findUnits(city: City, house: House): Unit[] {
   const island = city.islands[house.island];
   const design = DESIGNS[island?.buildingKind[house.index] ?? -1];
   if (!island || !design) return [];
@@ -113,6 +149,17 @@ export function unitsOf(city: City, house: House): Unit[] {
       at += wide;
     }
   }
+  if (!works) {
+    // A shop at the corner looks out on both streets.
+    const corner = cornerOf(city, house);
+    for (const u of out) {
+      const { u0, u1 } = floorOf(u);
+      const left = (corner & 1) > 0 && u0 + house.width / 2 < 0.3;
+      const right = (corner & 2) > 0 && house.width / 2 - u1 < 0.3;
+      if (left || right) u.corner = { left, right };
+    }
+    addSides(city, house, design.name, zone, fronts, out, used, seed);
+  }
   return out;
 }
 
@@ -148,17 +195,143 @@ function place(
     house.y + a * uy + b * ux,
   ];
   const [x, y] = at(u, v);
+  if (!isLevel(city, { x, y, ux, uy }, wide, deep)) return null;
+  const key = `${house.island}:${house.index}:${number}`;
+  const title = titleFor(kind, seed);
+  return { key, house, kind, title, x, y, ux, uy, wide, deep, seed, face: "front" };
+}
+
+function isLevel(city: City, u: Pick<Unit, "x" | "y" | "ux" | "uy">, wide: number, deep: number) {
   const heights = (
     [
-      [u, v],
-      [u + wide, v],
-      [u, v + deep],
-      [u + wide, v + deep],
+      [0, 0],
+      [wide, 0],
+      [0, deep],
+      [wide, deep],
     ] as const
-  ).map(([a, b]) => heightAt(city.terrain, ...at(a, b)));
-  if (Math.max(...heights) - Math.min(...heights) > LEVEL) return null;
+  ).map(([a, b]) => heightAt(city.terrain, ...onMapOf(u, a, b)));
+  return Math.max(...heights) - Math.min(...heights) <= LEVEL;
+}
+
+/** The floor a shop takes, in the measures of its building. */
+export function floorOf(u: Unit): Taken {
+  const { house } = u;
+  const [p, q] = [onMapOf(u, 0, 0), onMapOf(u, u.wide, u.deep)].map(([x, y]) => {
+    const [dx, dy] = [x - house.x, y - house.y];
+    return [dx * house.ux + dy * house.uy, dy * house.ux - dx * house.uy] as const;
+  }) as [readonly [number, number], readonly [number, number]];
+  return {
+    u0: Math.min(p[0], q[0]),
+    u1: Math.max(p[0], q[0]),
+    v0: Math.min(p[1], q[1]),
+    v1: Math.max(p[1], q[1]),
+  };
+}
+
+/** The shops round the corner, and the back doors, on what the ones at the front leave free. */
+function addSides(
+  city: City,
+  house: House,
+  design: string,
+  zone: ZoneName,
+  fronts: readonly Part[],
+  out: Unit[],
+  used: ShopKind[],
+  seed: number,
+) {
+  const corner = cornerOf(city, house);
+  const rng = new Rng(seed, 9);
+  const taken = out.map(floorOf);
+  let backs = 0;
+  for (const part of fronts) {
+    for (const side of ["left", "right", "back"] as const) {
+      const street =
+        (side === "left" && (corner & 1) > 0 && part.x0 < 0.02) ||
+        (side === "right" && (corner & 2) > 0 && part.x1 > 0.98);
+      if (!street && (backs >= MOST_BACKS || zone === "industry")) continue;
+      // Always the same dice, whatever comes of it.
+      const luck = rng.next();
+      if (!street && luck > BACK_DOORS) continue;
+      const face = faceOf(side, part, house);
+      const least = street ? LEAST : LEAST_BACK;
+      // On both sides a street: each gets half of the floor.
+      const most = street && corner === 3 ? face.deep / 2 : face.deep;
+      let a = 0.2;
+      while (face.long - a >= least && out.length < MOST_ROUND) {
+        const deep = Math.min(most, roomBehind(face, a, a + least, taken));
+        if (deep < LEAST_DEEP) {
+          a += 1;
+          continue;
+        }
+        // As far along the wall as it is about as deep.
+        let room = least;
+        while (
+          a + room + 1 <= face.long &&
+          roomBehind(face, a, a + room + 1, taken) >= Math.min(deep, 9)
+        ) {
+          room++;
+        }
+        const depth = Math.min(most, roomBehind(face, a, a + room, taken));
+        const kind = pickKind(design, zone, room, depth, used, rng, {
+          turn: street ? house.index : undefined,
+          back: !street,
+        });
+        if (!kind) {
+          a += 2;
+          continue;
+        }
+        const wide = Math.min(room, rng.range(kind.wide[0], widest(kind)));
+        const inside = Math.min(depth, rng.range(kind.deep[0], kind.deep[1]));
+        const own = hash(seed, out.length, 7, 302);
+        const unit = onSide(city, house, street, face, a, wide, inside, kind, own, out.length);
+        if (!unit || (street && rng.next() > OPEN)) {
+          a += street ? wide : 2;
+          continue;
+        }
+        out.push(unit);
+        used.push(kind);
+        taken.push(floorOf(unit));
+        a += wide;
+        if (!street) {
+          backs++;
+          break;
+        }
+      }
+    }
+  }
+}
+
+const widest = (k: ShopKind) => k.wide[0] + Math.max(3, (k.wide[1] - k.wide[0]) * 0.45);
+
+function onSide(
+  city: City,
+  house: House,
+  street: boolean,
+  face: Face,
+  a: number,
+  wide: number,
+  deep: number,
+  kind: ShopKind,
+  seed: number,
+  number: number,
+): Unit | null {
+  const [x, y] = onHouse(house, ...onFace(face, a, 0));
+  const [au, av] = face.along;
+  const [ux, uy] = [au * house.ux - av * house.uy, au * house.uy + av * house.ux];
+  if (!isLevel(city, { x, y, ux, uy }, wide, deep)) return null;
+  // There has to be a way to its door: nothing built, and for a back door an alley.
+  const { door, half } = doorOf(kind, wide, seed);
+  const town = around(city);
+  for (const off of [door - half, door, door + half]) {
+    for (const out of [0.8, 2]) {
+      if (town.built(...onMapOf({ x, y, ux, uy }, off, -out))) return null;
+    }
+  }
+  if (!street && !town.inAlley(...onMapOf({ x, y, ux, uy }, door, -1.6))) return null;
   const key = `${house.island}:${house.index}:${number}`;
-  return { key, house, kind, title: titleFor(kind, seed), x, y, ux, uy, wide, deep, seed };
+  const title = titleFor(kind, seed);
+  const where = street ? ("side" as const) : ("alley" as const);
+  return { key, house, kind, title, x, y, ux, uy, wide, deep, seed, face: where };
 }
 
 /** A kind that fits. `made`: only one that belongs in this design. Never one the building has already. */
@@ -173,9 +346,19 @@ export function pickKind(
     made = false,
     only,
     turn,
-  }: { made?: boolean; only?: (k: ShopKind) => boolean; turn?: number } = {},
+    back = false,
+  }: {
+    made?: boolean;
+    only?: (k: ShopKind) => boolean;
+    turn?: number | undefined;
+    back?: boolean;
+  } = {},
 ): ShopKind | null {
   const weights = SHOP_KINDS.map((k, i) => {
+    if (back) {
+      const fits = !used.includes(k) && room >= k.wide[0] && depth >= k.deep[0];
+      return fits ? backWish(k) : 0;
+    }
     if (only) {
       if (used.includes(k) || !only(k) || room < k.wide[0] || depth < k.deep[0]) return 0;
       return k.only ? 1 : (k.zones[zone] ?? 0) * (k.fits?.[design] ?? 1);

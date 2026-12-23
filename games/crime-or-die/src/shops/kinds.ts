@@ -4,6 +4,7 @@
  * things. The names and the ideas are in docs/crime-or-die/research/31-shops-and-interiors.md.
  */
 import type { ZoneName } from "../map/index";
+import { BACK } from "./back";
 import { CHAINS } from "./chains";
 import { FAMILY } from "./family";
 import { GADGETS } from "./gadgets";
@@ -105,6 +106,8 @@ export const THING_SIZE = {
   timber: [4, 1, 2.4],
   mower: [1.5, 1, 1],
   barbecue: [1.5, 1, 1.2],
+  stall: [1.5, 1.5, 1.9],
+  basins: [2, 0.5, 1.7],
 } as const satisfies Record<string, readonly [number, number, number]>;
 export type ThingName = keyof typeof THING_SIZE;
 
@@ -1748,6 +1751,7 @@ export const SHOP_KINDS: ShopKind[] = [
   ...made(BOTTLES, OWN, 1),
   ...made(GREEN, OWN, 0.35),
   ...made(GADGETS, OWN, 1.4),
+  ...made(BACK, OWN, 1),
 ];
 
 export const shopKind = (id: string): ShopKind =>

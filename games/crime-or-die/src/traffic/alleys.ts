@@ -5,6 +5,7 @@
 import {
   type City,
   Finder,
+  type House,
   hash,
   holds,
   PATH,
@@ -14,6 +15,8 @@ import {
   unit,
   type ZoneName,
 } from "../map/index";
+import { doorOf } from "../shops/layout";
+import { onMapOf, unitsOf } from "../shops/units";
 
 export type AlleyThing =
   | "door"
@@ -172,11 +175,29 @@ export class Alleys {
       if (!what || roll(4) > 0.82 || isFull(px, py)) continue;
       // Not on the crossing with another alley.
       if (others.some((o) => holds(o.shape, px, py))) continue;
+      if (this.atDoor(city, finder, px, py)) continue;
       const [dx, dy] = left ? [vx, vy] : [-vx, -vy];
       const key = `alley:${island}:${i}:${k}`;
       this.put({ key, what, x: px, y: py, dx, dy, wide, dice: roll(5), zone }, seed, k);
     }
   }
+
+  /** Whether a spot lies before the back door of a shop. */
+  private atDoor(city: City, finder: Finder, x: number, y: number): boolean {
+    for (const h of finder.housesIn(x - 4, y - 4, x + 4, y + 4)) {
+      let doors = this.doors.get(h);
+      if (!doors) {
+        doors = unitsOf(city, h).flatMap((u) => {
+          if (u.face !== "alley") return [];
+          return [onMapOf(u, doorOf(u.kind, u.wide, u.seed).door, -1.2)];
+        });
+        this.doors.set(h, doors);
+      }
+      if (doors.some(([dx, dy]) => Math.hypot(x - dx, y - dy) < 3)) return true;
+    }
+    return false;
+  }
+  private readonly doors = new Map<House, [number, number][]>();
 
   private put(item: AlleyItem, seed: number, k: number) {
     this.items.push(item);
