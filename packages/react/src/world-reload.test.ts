@@ -205,11 +205,11 @@ function loggedStore(inner: SaveStore): SaveStore {
     },
     nextRevision: () => writer.nextRevision(),
     currentRevision: () => writer.currentRevision(),
-    async saveRecovery(envelope) {
+    async saveRecovery(envelope, copyOptions) {
       copyTries++;
       if (failCopies) return { status: "failed", revision: envelope.revision, error: "crash" };
       if (copyDelayMs > 0) await new Promise((r) => setTimeout(r, copyDelayMs));
-      const result = await writer.saveRecovery(envelope);
+      const result = await writer.saveRecovery(envelope, copyOptions);
       if (result.status === "written") recoveries.push(envelope);
       return result;
     },
@@ -252,7 +252,7 @@ function loggedStore(inner: SaveStore): SaveStore {
       return this.save(envelope);
     },
     failedCapture: () => held ?? writer.failedCapture(),
-    markEnded: () => writer.markEnded(),
+    markEnded: (expected) => writer.markEnded(expected),
     settled: () => writer.settled(),
     discard: () => writer.discard(),
     release: () => writer.release(),

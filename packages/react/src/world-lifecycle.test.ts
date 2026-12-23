@@ -179,8 +179,8 @@ function loggedStore(inner: SaveStore): SaveStore {
       },
       nextRevision: () => writer.nextRevision(),
       currentRevision: () => writer.currentRevision(),
-      saveRecovery: async (envelope) => {
-        const r = await writer.saveRecovery(envelope);
+      saveRecovery: async (envelope, copyOptions) => {
+        const r = await writer.saveRecovery(envelope, copyOptions);
         if (r.status === "written") copies.push((envelope.data as { ticks: number }).ticks);
         return r;
       },
@@ -191,7 +191,7 @@ function loggedStore(inner: SaveStore): SaveStore {
         return failed ? log(failed, result) : result;
       },
       failedCapture: () => writer.failedCapture(),
-      markEnded: () => writer.markEnded(),
+      markEnded: (expected) => writer.markEnded(expected),
       settled: () => writer.settled(),
       discard: () => writer.discard(),
       release: () => writer.release(),

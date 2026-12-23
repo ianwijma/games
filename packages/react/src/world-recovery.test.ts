@@ -1052,6 +1052,105 @@ describe("a game over whose capture is lost for good", () => {
     controller.dispose();
     await vi.waitFor(async () => expect((await row(store))?.ended).toBe(true));
   });
+
+  test("a run without a world loses its game over: the world of the run before is never marked", async () => {
+    const made = await setup({ openWorld: async () => null });
+    const { controller, store, writer } = made;
+    await controller.saveDayEnd(); // world A: a healthy row of the run before
+    const before = await row(store);
+    // Back to lobby, Start: the new run's world cannot be opened; it plays on with no world.
+    await controller.runStarted({ usedSave: false, round: 2 });
+    made.session.round = 2;
+    expect(controller.boundWorldId).toBeNull();
+    // Its game over has nowhere to go: lost at once.
+    expect(await controller.saveDayEnd({ ended: true })).toBeNull();
+    // Another run, then the page goes: world A must stay as it was.
+    await controller.runStarted({ usedSave: false, round: 3 });
+    controller.dispose();
+    await writer.settled();
+    expect(await row(store), "world A untouched").toEqual(before);
+    expect((await startContinue(store, toyGame, W, { steal: true })).ok, "A can be continued").toBe(
+      true,
+    );
+  });
+
+  test("Leave without saving while the game-over capture is on its way: the row ends up ended", async () => {
+    const { controller, session, store } = await setup();
+    await controller.saveDayEnd();
+    // The game over's capture never comes (the worker is stuck).
+    session.before = async (options) => {
+      if (options.ended) await new Promise<void>(() => {});
+    };
+    void controller.saveDayEnd({ ended: true });
+    const done = controller.finalize({
+      phase: "leave",
+      kind: "leave",
+      canDiscard: true,
+      onProceedError: "release",
+      proceed: async () => {},
+    });
+    await controller.leaveWithoutSaving();
+    expect(await done).toBe("done");
+    controller.dispose();
+    await vi.waitFor(async () => expect((await row(store))?.ended).toBe(true));
+  });
+
+  test("a mark that failed is tried again at the next chance", async () => {
+    const { controller, session, store, timers, writer } = await setup();
+    await controller.saveDayEnd();
+    session.workMs = 20_000;
+    expect(await controller.saveDayEnd({ ended: true })).toBeNull();
+    const marks = vi.spyOn(writer, "markEnded");
+    marks.mockResolvedValueOnce({ status: "failed", revision: 1, error: "disk" });
+    const mark = timers.filter((t) => t.live && t.ms === BACKGROUND_CAPTURE_TIMEOUT_MS).at(-1);
+    mark?.fn();
+    await vi.waitFor(() => expect(marks).toHaveBeenCalledTimes(1));
+    expect((await row(store))?.ended).toBe(false);
+    controller.dispose(); // the next chance
+    await vi.waitFor(async () => expect((await row(store))?.ended, "tried again").toBe(true));
+  });
+});
+
+describe("Leave without saving while the day end is saved, and the save lands meanwhile", () => {
+  test("the leave runs once: never a second exit, never Back to lobby twice", async () => {
+    const { controller, session } = await setup();
+    let open!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      open = resolve;
+    });
+    session.before = async (options) => {
+      if (options.kind === "dayEnd") await gate;
+    };
+    const dayEnd = controller.saveDayEnd();
+    let leaving!: () => void;
+    const left = new Promise<void>((resolve) => {
+      leaving = resolve;
+    });
+    const proceed = vi.fn(() => left);
+    const done = controller.finalize({
+      phase: "leave",
+      kind: "leave",
+      canDiscard: true,
+      onProceedError: "release",
+      proceed,
+    });
+    const leaveNow = controller.leaveWithoutSaving();
+    expect(proceed).toHaveBeenCalledTimes(1);
+    // While the leave is under way the day end's save lands.
+    open();
+    await dayEnd;
+    await new Promise((resolve) => setImmediate(resolve));
+    // The leave that waited for it does not go on a second time: no capture of its own now.
+    expect(
+      session.calls.filter((c) => c.kind === "leave"),
+      "no second leave",
+    ).toEqual([]);
+    leaving();
+    await leaveNow;
+    expect(await done).toBe("done");
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(proceed, "one leave").toHaveBeenCalledTimes(1);
+  });
 });
 
 describe("Leave on the loading slip of a reload", () => {

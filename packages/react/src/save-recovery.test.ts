@@ -257,6 +257,38 @@ describe("the recovery copy", () => {
   });
 });
 
+describe("markEnded marks only the row of the run that asks", () => {
+  test("a row the run never wrote (another run's, or none of its copies on it) is refused and left as it is", async () => {
+    const { store, writer } = await setup();
+    await writer.save(toyEnvelope(writer, { state: { money: 100 } }), { stamp: "page:1" });
+    await writer.settled();
+    const before = await store.get("toy", W);
+    // Another run asks (it never wrote this row): refused.
+    expect((await writer.markEnded({ worldId: W, stamp: "page:2" })).status).toBe("stale");
+    expect(await store.get("toy", W)).toEqual(before);
+    // Another world's id: refused.
+    expect((await writer.markEnded({ worldId: "other", stamp: "page:1" })).status).toBe("stale");
+    expect((await store.get("toy", W))?.ended).toBe(false);
+    // The run that wrote it: marked.
+    expect((await writer.markEnded({ worldId: W, stamp: "page:1" })).status).toBe("final");
+    expect((await store.get("toy", W))?.ended).toBe(true);
+  });
+
+  test("a run whose only writes were copies on the row: marked", async () => {
+    const { store, writer } = await setup();
+    await writer.save(toyEnvelope(writer, { state: { money: 100 } }), { stamp: "page:1" });
+    await writer.settled();
+    const copy = toyEnvelope(writer, {
+      revision: writer.currentRevision(),
+      kind: "background",
+      state: { money: 150 },
+    });
+    expect((await writer.saveRecovery(copy, { stamp: "page:2" })).status).toBe("written");
+    expect((await writer.markEnded({ worldId: W, stamp: "page:2" })).status).toBe("final");
+    expect((await store.get("toy", W))?.ended).toBe(true);
+  });
+});
+
 describe("a copy whose write hangs", () => {
   /** A store on a fake clock: the write timeout (2 s) passes only when the test says so. */
   async function hanging() {
