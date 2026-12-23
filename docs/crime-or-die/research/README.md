@@ -1,7 +1,7 @@
 # Crime or Die: research
 
-Raw research notes behind the map study (01 to 17), the phone controls (20) and
-the map generator (18, 19, 21 to 25). Files are verbatim researcher reports, except 18,
+Raw research notes behind the map study (01 to 17), the phone controls (20), the
+map generator (18, 19, 21 to 27) and life in the city (28 to 35). Files are verbatim researcher reports, except 18,
 19 and 21: those are shortened.
 
 Tags mark confidence: V/M = verified or measured, I/G/E = inferred, guessed or estimated. File 20 also uses S = search summary only.
@@ -37,3 +37,20 @@ Tags mark confidence: V/M = verified or measured, I/G/E = inferred, guessed or e
 | `25-airports.md`                       | Airports: runways, taxiways, terminals, size against city, and five plans with coordinates                 |
 | `26-stations-metro-and-elevated.md`    | Metro and elevated stations all over the world: layouts, levels, exits, looks, and 13 plans to draw        |
 | `27-train-stations-and-tram-stops.md`  | European train stations and tram stops in 18 cities: layouts, sizes, crossings, and 15 plans to draw       |
+
+For chunk 3 (row 194 of [decisions-2.md](../decisions-2.md)). The lists, names and numbers in these are proposals.
+
+| File                                    | Covers                                                                                            |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `28-driving.md`                         | How cars should feel, the car model, 18 vehicles with their numbers, trailers, crashes, tests     |
+| `driving-page/`                         | The page about it, with a test track to drive on. Published with `pa`, page `3jctx8ux`            |
+| `29-vehicles-and-traffic.md`            | 49 vehicles and 7 trailers, what drives where, tractors on fields, the fuel tanker, phone budgets |
+| `30-people.md`                          | 44 kinds of people, walking, bumping, reactions, being hit by a car                               |
+| `31-shops-and-interiors.md`             | 32 shops with names, how interiors are laid out, six worked plans                                 |
+| `32-entering-buildings-and-downtown.md` | Walking in without loading, 32 new buildings, neon and signs                                      |
+| `33-weather.md`                         | Rain, snow and fog from above, and where weather does not come                                    |
+| `34-day-and-night.md`                   | A smooth day with an orange morning and evening: light table, shadows, lamps                      |
+| `36-industry-and-harbour.md`            | Jobs, machines and their rhythm in a harbour, factories, building sites and a quarry, and fences  |
+| `38-more-zones.md`                      | Schools, hospitals, more open land and deserts: looks, neighbours, settings and a plan            |
+| `37-malls-and-food-courts.md`           | Plans of real malls, car parks you can drive up, food courts, and 44 new shops                    |
+| `35-traffic-at-scale.md`                | How other games keep traffic cheap, and what we take from that                                    |

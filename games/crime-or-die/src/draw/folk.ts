@@ -1,0 +1,348 @@
+/**
+ * What people look like from above: shoulders, a head with hair or a hat, and what they carry. Boxes, so
+ * arms and legs really move and somebody who flies through the air turns over.
+ */
+import type { Look } from "../traffic/folk";
+import { type Colour, PATTERN, type Solids } from "./solids";
+
+export interface Pose {
+  x: number;
+  y: number;
+  dx: number;
+  dy: number;
+  /** How high above the ground. */
+  z: number;
+  /** Metres walked, for the legs, and metres per second. */
+  steps: number;
+  pace: number;
+  state: "stand" | "walk" | "run" | "fly" | "lie" | "hands" | "sit" | "phone";
+  /** Seconds on the clock. */
+  clock: number;
+  /** Only the main boxes. */
+  plain?: boolean;
+  /** Hurt so badly that they wait for an ambulance. */
+  out?: boolean;
+}
+
+const dark = (c: readonly [number, number, number], by = 0.75): Colour => [
+  c[0] * by,
+  c[1] * by,
+  c[2] * by,
+];
+const TAN: Colour = [150, 108, 70];
+const BLACK: Colour = [32, 28, 38];
+const STEEL: Colour = [150, 152, 164];
+const WHITE: Colour = [236, 232, 224];
+const DOGS: Colour[] = [
+  [196, 156, 104],
+  [66, 50, 42],
+  [226, 218, 204],
+  [140, 92, 56],
+];
+
+function dog(s: Solids, a: number, b: number, k: number, steps: number) {
+  const c = DOGS[k % DOGS.length] as Colour;
+  const hop = Math.sin(steps * 5 + k) * 0.05;
+  s.box([a - 0.3, a + 0.25], [b - 0.13, b + 0.13], [0.2, 0.48], c);
+  s.box([a + 0.2 + hop, a + 0.45 + hop], [b - 0.1, b + 0.1], [0.34, 0.6], c);
+  s.box([a - 0.48, a - 0.3], [b - 0.03 + hop, b + 0.03 + hop], [0.42, 0.52], c);
+}
+
+/** Draws one person. The spot and the direction come from the pose. */
+export function drawPerson(s: Solids, l: Look, p: Pose) {
+  if (p.state === "lie" || p.state === "fly") tumble(s, l, p);
+  else figure(s.at(p.x, p.y, p.dx, p.dy, p.z), l, p);
+}
+
+/** Somebody upright, on the spot where `o` was put and looking along its direction. */
+export function figure(
+  o: Solids,
+  l: Look,
+  p: Pick<Pose, "steps" | "pace" | "state" | "clock" | "plain">,
+) {
+  const { size } = l;
+  const swing = p.pace > 0.1 ? Math.sin(p.steps * (p.state === "run" ? 2.6 : 3.6)) : 0;
+  const run = p.state === "run" || l.kind.runs === true;
+  const [top, legs] = [l.top as Colour, l.legs as Colour];
+  const w = 0.5 * size;
+  const shoes: Colour = l.kind.name === "nurse" ? WHITE : BLACK;
+  const riding = l.item === "wheelchair" || l.item === "board";
+  if (!p.plain) {
+    const reach = (run ? 0.42 : 0.28) * swing;
+    if (riding) o.box([-0.1, 0.4], [-0.2, 0.2], [0.35, 0.6], legs);
+    else {
+      o.box([-0.12 + reach, 0.2 + reach], [0.06, 0.26], [0, 0.8], legs);
+      o.box([-0.12 - reach, 0.2 - reach], [-0.26, -0.06], [0, 0.8], legs);
+      o.box([0.1 + reach, 0.3 + reach], [0.06, 0.26], [0, 0.14], shoes);
+      o.box([0.1 - reach, 0.3 - reach], [-0.26, -0.06], [0, 0.14], shoes);
+    }
+  }
+  // Shoulders, and arms that swing against the legs.
+  o.box([-0.19, 0.19], [-w, w], [0.8, 1.42], top);
+  if (!p.plain) {
+    const arm = p.state === "hands" ? null : swing * (run ? 0.3 : 0.17);
+    for (const side of [1, -1]) {
+      const [b0, b1] = side > 0 ? [w - 0.02, w + 0.13] : [-w - 0.13, -w + 0.02];
+      if (arm === null) {
+        o.box([0.05, 0.22], [b0, b1], [1.3, 2], top);
+        o.box([0.03, 0.24], [b0, b1], [2, 2.15], l.skin as Colour);
+        continue;
+      }
+      const holds = (l.item === "phone" || p.state === "phone") && side > 0;
+      const a = holds ? 0.24 : -arm * side;
+      o.box([a - 0.13, a + 0.15], [b0, b1], [0.85, 1.36], dark(l.top, 0.9));
+      o.box(
+        [a + (holds ? 0.1 : -0.05), a + (holds ? 0.28 : 0.13)],
+        [b0, b1],
+        [holds ? 1.1 : 0.74, holds ? 1.25 : 0.88],
+        l.skin as Colour,
+      );
+    }
+  }
+  head(o, l, 0.02, p);
+  if (!p.plain) item(o, l, p, swing);
+}
+
+function head(o: Solids, l: Look, a: number, p: Pick<Pose, "plain">) {
+  const [skin, hair] = [l.skin as Colour, l.hair as Colour];
+  const r = 0.21;
+  o.box([a - r, a + r], [-r + 0.02, r - 0.02], [1.42, 1.76], skin);
+  if (p.plain) {
+    o.box([a - r, a + r], [-r, r], [1.7, 1.86], l.head === "bald" ? skin : hair);
+    return;
+  }
+  // The nose says which way somebody looks.
+  o.box([a + r, a + r + 0.07], [-0.05, 0.05], [1.55, 1.63], skin);
+  const cap = (c: Colour, peak: number, more = 0.02) => {
+    o.box([a - r - more, a + r + more], [-r - more, r + more], [1.7, 1.86], c);
+    if (peak > 0) o.box([a + r, a + r + peak], [-r + 0.03, r - 0.03], [1.71, 1.76], dark(c, 0.8));
+  };
+  const thing = l.thing as Colour;
+  switch (l.head) {
+    case "hair":
+      o.box([a - r - 0.02, a + r - 0.06], [-r, r], [1.62, 1.84], hair);
+      break;
+    case "long":
+      o.box([a - r - 0.08, a + r - 0.07], [-r - 0.03, r + 0.03], [1.45, 1.84], hair);
+      break;
+    case "bun":
+      o.box([a - r - 0.02, a + r - 0.06], [-r, r], [1.62, 1.82], hair);
+      o.box([a - r - 0.16, a - r + 0.04], [-0.1, 0.1], [1.66, 1.88], hair);
+      break;
+    case "bald":
+      o.box([a - r - 0.02, a - 0.02], [-r - 0.02, r + 0.02], [1.56, 1.68], hair);
+      break;
+    case "cap":
+      cap(thing, 0.17);
+      break;
+    case "beanie":
+      cap(dark(l.thing, 0.8), 0);
+      break;
+    case "band":
+      o.box([a - r - 0.02, a + r - 0.05], [-r, r], [1.66, 1.84], hair);
+      o.box([a - r - 0.03, a + r + 0.03], [-r - 0.03, r + 0.03], [1.6, 1.68], thing);
+      break;
+    case "sunhat":
+      o.round(a, 0, 0.42, [1.72, 1.78], [226, 196, 132]);
+      o.round(a, 0, 0.21, [1.78, 1.92], [236, 210, 150]);
+      o.round(a, 0, 0.23, [1.78, 1.82], thing);
+      break;
+    case "hardhat":
+      o.round(a, 0, 0.29, [1.7, 1.76], [240, 190, 50]);
+      o.round(a, 0, 0.23, [1.76, 1.92], [250, 206, 70]);
+      o.box([a - 0.22, a + 0.22], [-0.04, 0.04], [1.92, 1.95], [220, 166, 40]);
+      break;
+    case "chef":
+      o.round(a, 0, 0.22, [1.72, 1.95], WHITE as Colour);
+      o.round(a, 0, 0.3, [1.95, 2.15], WHITE as Colour);
+      break;
+    case "helmet":
+      o.round(a, 0, 0.27, [1.6, 1.9], thing);
+      break;
+    case "party":
+      o.round(a, 0, 0.2, [1.76, 1.92], thing);
+      o.round(a, 0, 0.11, [1.92, 2.1], WHITE as Colour);
+      o.round(a, 0, 0.06, [2.1, 2.2], [255, 220, 90], PATTERN.light);
+      break;
+    case "drivercap":
+      // A stiff cap with a shiny peak and a badge.
+      o.round(a, 0, 0.28, [1.74, 1.88], [28, 44, 104]);
+      o.box([a + r - 0.02, a + r + 0.16], [-r, r], [1.7, 1.75], BLACK);
+      o.box([a + 0.16, a + 0.26], [-0.06, 0.06], [1.86, 1.92], [250, 206, 70]);
+      break;
+    case "hood":
+      cap(dark(l.top, 0.9), 0, 0.04);
+      break;
+  }
+}
+
+function item(o: Solids, l: Look, p: Pick<Pose, "steps" | "clock">, swing: number) {
+  const w = 0.5 * l.size;
+  const c = l.thing as Colour;
+  switch (l.item) {
+    case "case":
+      o.box(
+        [-0.24 + swing * 0.15, 0.24 + swing * 0.15],
+        [w + 0.1, w + 0.24],
+        [0.3, 0.68],
+        [92, 62, 46],
+      );
+      break;
+    case "phone":
+      o.box([0.36, 0.5], [w - 0.02, w + 0.1], [1.14, 1.3], [170, 214, 255], PATTERN.light);
+      break;
+    case "camera":
+      o.box([0.18, 0.36], [-0.12, 0.12], [1.12, 1.28], BLACK as Colour);
+      o.box([-0.38, -0.18], [-0.22, 0.22], [0.9, 1.36], c);
+      break;
+    case "backpack":
+      o.box([-0.52, -0.18], [-0.3, 0.3], [0.85, 1.5], c);
+      o.box([-0.5, -0.24], [-0.36, 0.36], [1.5, 1.68], dark(l.thing));
+      break;
+    case "bags":
+      for (const side of [1, -1]) {
+        const [b0, b1] = side > 0 ? [w + 0.08, w + 0.36] : [-w - 0.36, -w - 0.08];
+        o.box([-0.2, 0.14], [b0, b1], [0.3, 0.76], side > 0 ? c : [240, 204, 96]);
+      }
+      break;
+    case "stick":
+      o.beam([0.3, w + 0.08, 0.95], [0.42 + swing * 0.1, w + 0.1, 0], 0.05, TAN as Colour);
+      break;
+    case "cane": {
+      const side = Math.sin(p.clock * 4) * 0.5;
+      o.beam([0.25, 0.2, 0.95], [1.35, side, 0.03], 0.05, WHITE as Colour);
+      break;
+    }
+    case "wheelchair":
+      for (const b of [-0.42, 0.42])
+        o.box([-0.32, 0.32], [b - 0.05, b + 0.05], [0, 0.68], BLACK as Colour);
+      o.box([-0.32, 0.3], [-0.34, 0.34], [0.4, 0.52], STEEL as Colour);
+      o.box([-0.42, -0.3], [-0.34, 0.34], [0.5, 1.2], BLACK as Colour);
+      break;
+    case "board":
+      o.box([-0.45, 0.5], [-0.14, 0.14], [0.08, 0.16], c);
+      break;
+    case "dog":
+      dog(o, 0.95, 0.42, Math.floor(l.dice * 7), p.steps);
+      o.beam([0.2, w, 0.95], [0.9, 0.42, 0.45], 0.03, BLACK as Colour);
+      break;
+    case "dogs":
+      for (let k = 0; k < 5; k++) {
+        const [a, b] = [1.2 + (k % 2) * 0.55 + Math.sin(p.clock * 2 + k * 2) * 0.12, (k - 2) * 0.5];
+        dog(o, a, b, k, p.steps);
+        o.beam([0.2, w * 0.6, 0.95], [a, b, 0.45], 0.03, c);
+      }
+      break;
+    case "pram":
+      o.box([0.4, 1.15], [-0.24, 0.24], [0.45, 0.85], c);
+      o.box([0.4, 0.8], [-0.27, 0.27], [0.85, 1.12], dark(l.thing, 0.8));
+      // Somebody small and furry looks out.
+      o.box([0.85, 1.02], [-0.08, 0.08], [0.85, 0.98], TAN as Colour);
+      for (const a of [0.5, 1.05])
+        for (const b of [-0.27, 0.27])
+          o.box([a - 0.12, a + 0.12], [b - 0.03, b + 0.03], [0, 0.24], BLACK as Colour);
+      break;
+    case "cup":
+      o.box([0.26, 0.38], [-w - 0.06, -w + 0.06], [1.1, 1.3], WHITE as Colour);
+      break;
+    case "plank":
+      o.box([-1.3, 1.5], [w - 0.02, w + 0.2], [1.42, 1.5], [196, 154, 96]);
+      break;
+    case "broom": {
+      const push = Math.sin(p.clock * 3) * 0.2;
+      o.beam([0.1, 0.15, 1.1], [1 + push, 0.15, 0.1], 0.05, TAN as Colour);
+      o.box([0.95 + push, 1.12 + push], [-0.25, 0.55], [0, 0.16], [120, 84, 52]);
+      break;
+    }
+    case "boxes":
+      o.box([0.2, 0.72], [-0.32, 0.32], [0.9, 1.25], [186, 140, 92]);
+      o.box([0.24, 0.66], [-0.26, 0.26], [1.25, 1.55], [172, 126, 82]);
+      break;
+    case "foodbag":
+      o.box([-0.72, -0.18], [-0.32, 0.32], [0.85, 1.5], c);
+      o.box([-0.6, -0.3], [-0.14, 0.14], [1.5, 1.52], WHITE as Colour);
+      break;
+    case "tray":
+      o.round(0.45, w * 0.8, 0.26, [1.4, 1.44], STEEL as Colour);
+      for (const [a, b] of [
+        [0.38, 0.08],
+        [0.55, -0.06],
+      ] as const)
+        o.box(
+          [a - 0.05, a + 0.05],
+          [w * 0.8 + b - 0.05, w * 0.8 + b + 0.05],
+          [1.44, 1.62],
+          [240, 190, 90],
+        );
+      break;
+    case "rope":
+      o.round(-0.05, w * 0.7, 0.24, [1.42, 1.52], [206, 178, 120]);
+      break;
+    case "towel":
+      o.box([-0.22, 0.12], [-w - 0.05, -w + 0.2], [1.42, 1.5], c, PATTERN.stripes);
+      break;
+    case "surfboard":
+      o.box([-1.05, 1.15], [w, w + 0.14], [0.75, 1.3], c);
+      break;
+    case "icecream":
+      o.box([0.3, 0.42], [w - 0.06, w + 0.06], [1.1, 1.24], [208, 158, 92]);
+      o.box([0.27, 0.45], [w - 0.09, w + 0.09], [1.24, 1.4], c);
+      break;
+    case "golfbag":
+      o.beam([-0.3, -0.3, 0.6], [-0.3, 0.35, 1.55], 0.24, c);
+      break;
+    case "guitar":
+      o.box([0.18, 0.32], [-0.35, 0.2], [0.85, 1.2], [176, 104, 54]);
+      o.box([0.2, 0.28], [0.2, 0.9], [1.05, 1.13], TAN as Colour);
+      o.box([1, 1.5], [-0.5, 0.5], [0, 0.12], BLACK as Colour);
+      o.box([1.1, 1.4], [-0.36, 0.36], [0.12, 0.14], [230, 180, 70]);
+      break;
+    case "suitcase":
+      o.box([-1.05, -0.7], [0.12, 0.56], [0.08, 0.7], c);
+      o.beam([-0.1, w, 0.85], [-0.75, 0.34, 0.95], 0.04, STEEL as Colour);
+      break;
+    case "medkit":
+      // A band that lights up over the shoulders, and a bag with a cross.
+      o.box([-0.2, 0.2], [-w * 0.55, -w * 0.3], [1.42, 1.45], [236, 240, 190], PATTERN.light);
+      o.box([-0.2, 0.2], [w * 0.3, w * 0.55], [1.42, 1.45], [236, 240, 190], PATTERN.light);
+      o.box([-0.22, 0.22], [w + 0.1, w + 0.38], [0.4, 0.8], WHITE);
+      o.box([-0.13, 0.13], [w + 0.2, w + 0.28], [0.8, 0.83], [214, 40, 44]);
+      o.box([-0.04, 0.04], [w + 0.12, w + 0.36], [0.8, 0.83], [214, 40, 44]);
+      break;
+    case "umbrella":
+      o.round(0.05, 0, 0.72, [2, 2.08], c);
+      o.round(0.05, 0, 0.42, [2.08, 2.18], dark(l.thing, 0.86));
+      o.round(0.05, 0, 0.1, [2.18, 2.3], BLACK as Colour);
+      break;
+    case "flag":
+      o.beam([0.15, w, 1.2], [0.2, w, 2.5], 0.05, STEEL as Colour);
+      o.box([-0.35, 0.2], [w - 0.03, w + 0.03], [2.1, 2.5], [240, 196, 60]);
+      o.box([-0.35, 0.2], [w - 0.18, w + 0.18], [2.5, 2.53], [240, 196, 60]);
+      break;
+    default:
+      break;
+  }
+}
+
+/** Turning over through the air, or flat on the ground with stars round the head. */
+function tumble(s: Solids, l: Look, p: Pose) {
+  const flat = p.state === "lie";
+  const turn = flat ? 0 : p.clock * 9 + l.dice * 6;
+  const [c, d] = [Math.cos(turn), Math.sin(turn)];
+  const o = s.at(p.x, p.y, p.dx * c - p.dy * d, p.dy * c + p.dx * d, p.z);
+  const [top, legs, skin] = [l.top as Colour, l.legs as Colour, l.skin as Colour];
+  o.box([-0.35, 0.35], [-0.27, 0.27], [0.06, 0.34], top);
+  o.box([0.35, 0.74], [-0.19, 0.19], [0.06, 0.42], skin);
+  o.box([0.5, 0.78], [-0.21, 0.21], [0.1, 0.44], l.head === "bald" ? skin : (l.hair as Colour));
+  for (const side of [1, -1]) {
+    o.beam([0.25, side * 0.2, 0.18], [0.55, side * 0.75, 0.14], 0.15, top);
+    o.beam([-0.3, side * 0.12, 0.18], [-1.05, side * 0.42, 0.14], 0.19, legs);
+  }
+  // No stars for who does not get up again by themselves.
+  if (!flat || p.plain || p.out) return;
+  for (let k = 0; k < 4; k++) {
+    const angle = p.clock * 3 + (k * Math.PI) / 2;
+    const [a, b] = [0.6 + Math.cos(angle) * 0.55, Math.sin(angle) * 0.55];
+    o.box([a - 0.08, a + 0.08], [b - 0.08, b + 0.08], [1, 1.12], [255, 224, 90], PATTERN.light);
+  }
+}

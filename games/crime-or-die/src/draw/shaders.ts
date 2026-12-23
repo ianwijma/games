@@ -6,15 +6,20 @@ import { RAIL_GAP, STACK } from "../map/index";
 import { SURFACE, SURFACE_COLOURS, ZONE_COLOURS } from "./art";
 import { ROW_WAYS } from "./ground";
 import { BOXES } from "./palette";
+import { SIGN_FRAGMENT, SIGN_VERTEX } from "./signs";
+import { SKY } from "./skyshaders";
 import { PATTERN } from "./solids";
 
+/** The same as `CLOTH` in `meshes.ts`. */
+const AWNING_SKIN = 3;
 const COMMON = `
-uniform vec3 uEye;      // x, y of the middle of the screen, and how high the camera hangs
+uniform vec3 uEye;     // x, y of the middle of the screen, and how high the camera hangs
 uniform vec2 uZoom;     // from metres to screen, at ground level
 uniform float uTall;    // stretches buildings
 uniform highp sampler2D uLand; // the hills: how high, and how much light the slope catches
 uniform vec4 uLandBox;  // x, y of the first point, metres between two points, 1 when there are hills
 uniform float uGround;  // how high the ground is in the middle of the screen
+uniform vec2 uWall;     // where the light comes from: a wall that looks there is lighter
 // How high the ground is at a spot, and its light: 0 is flat, more than 0 looks at the sun.
 vec2 land(vec2 p) {
   if (uLandBox.w < 0.5) return vec2(0.0);
@@ -38,9 +43,34 @@ vec4 lift(vec2 p, float z) {
   float n = uEye.z * 0.08, f = uEye.z * 1.05 + 700.0;
   return vec4(r.x * uZoom.x, -r.y * uZoom.y, (f + n) / (f - n) * w - 2.0 * f * n / (f - n), w);
 }
+uniform vec4 uHole;     // the building you are in: its middle, and the way its front runs
+uniform vec3 uHoleSize; // half its width and depth, and how far it is gone, from 0 to 1
+bool inHole(vec2 p) {
+  if (uHoleSize.z <= 0.0) return false;
+  vec2 q = p - uHole.xy;
+  // A bit more at the front, for what hangs over the pavement.
+  return abs(dot(q, uHole.zw)) < uHoleSize.x + 0.5 && abs(q.y * uHole.z - q.x * uHole.w) < uHoleSize.y + 3.0;
+}
+// What stands on that building, or hangs on it.
+bool hidden(vec2 p, float foot) { return uHoleSize.z > 0.4 && foot > 2.5 && inHole(p); }
 // A point z metres above the ground right there.
 vec4 place(vec2 p, float z) { return lift(p, land(p).x - uGround + z); }
+uniform vec4 uSeer;     // who plays: where, how high, and from how many metres a roof fades. 0: nobody
+uniform float uVeiled;  // 0 draws what is solid, 1 what they look through
+flat out float vVeil;   // how see-through it is, from 0 to 1
+// How much something that hangs over their head is in the way: its middle, the way it runs, half its size.
+float overhead(vec2 middle, vec2 way, vec2 half_, float foot) {
+  float up = foot - uSeer.z;
+  if (uSeer.w <= 0.0 || up < 2.0 || up > 11.0) return 0.0;
+  vec2 q = uSeer.xy - middle;
+  vec2 off = max(abs(vec2(dot(q, way), q.y * way.x - q.x * way.y)) - half_, 0.0);
+  return 1.0 - smoothstep(uSeer.w * 0.3, uSeer.w, length(off));
+}
+// It is drawn in the one round or in the other.
+bool elsewhere(float veil) { vVeil = veil; return (veil > 0.02) != (uVeiled > 0.5); }
 `;
+/** What is left of something you look through. */
+export const SHEER = "flat in float vVeil;\nfloat sheer() { return 1.0 - 0.8 * vVeil; }\n";
 
 const LIGHT = `
 uniform vec3 uTint;
@@ -58,7 +88,7 @@ vec3 zone(int z) {
   vec3 c[${ZONE_COLOURS.length}] = vec3[](${ZONE_COLOURS.map((c) => `vec3(${c.map((v) => v.toFixed(3)).join(",")})`).join(",")});
   return c[clamp(z, 0, ${ZONE_COLOURS.length - 1})];
 }
-`;
+${SKY}`;
 
 const S = Object.fromEntries(Object.entries(SURFACE)) as Record<keyof typeof SURFACE, number>;
 
@@ -226,8 +256,14 @@ void main() {
     }
   }
   c *= 1.0 + n;
+  if (uWet.x + uWet.w > 0.01) {
+    bool water = s == ${S.sea} || s == ${S.shallow} || s == ${S.basin} || s == ${S.river} || s == ${S.foam} || s == ${S.puddle};
+    bool road = s == ${S.asphalt} || s == ${S.lot} || s == ${S.taxi} || s == ${S.shoulder} || s == ${S.alley};
+    bool paved = s == ${S.pavement} || s == ${S.plaza} || s == ${S.quay} || s == ${S.path} || s == ${S.concrete} || s == ${S.slope} || s == ${S.ramp} || s == ${S.yard} || s == ${S.court} || s == ${S.planks} || s == ${S.marking};
+    c = outside(c, vPos, water ? 0 : road ? 1 : paved ? 2 : 3);
+  }
   if (vInfo.y < 200) c = mix(c, zone(vInfo.y), uZones);
-  colour = vec4(c * uTint, alpha);
+  colour = vec4(finish(c * uTint), alpha);
 }`;
 
 /** A sports field, lying flat, with its own lines. */
@@ -419,7 +455,11 @@ void main() {
     if (length(vAt - hoop) < 0.55) { c = vec3(0.95, 0.50, 0.20); ink = 0.0; }
   }
   c = mix(c * (1.0 + n), vec3(0.82, 0.80, 0.84), ink * 0.85) * (1.0 + vSlope);
-  colour = vec4(c * uTint, 1.0);
+  if (uWet.x + uWet.w > 0.01) {
+    bool hard = vSize.z > 4.5 && vSize.z < 5.5 || vSize.z > 6.5 && vSize.z < 7.5 || vSize.z > 9.5 && vSize.z < 12.5 || vSize.z > 13.5;
+    c = outside(c, spotAt(), hard ? 1 : vSize.z > 1.5 && vSize.z < 4.5 ? 2 : 3);
+  }
+  colour = vec4(finish(c * uTint), 1.0);
 }`;
 
 /** Half a road: from the kerb of one block to the middle line. The block opposite draws the rest. */
@@ -491,8 +531,10 @@ void main() {
     vec3 line = vInfo.x == 1 ? vec3(0.95, 0.68, 0.28) : vInfo.x == 2 ? vec3(0.62, 0.50, 0.52) : vec3(0.40, 0.33, 0.46);
     if (far > a) { a = far * (vInfo.x == 3 ? 0.7 : 0.95); c = line; }
   }
+  // Snow hides the lines, but not where the road runs.
+  a *= 1.0 - 0.6 * uWet.w;
   if (a < 0.02) discard;
-  colour = vec4(c * uTint * (0.9 + 0.1 * uDark), a);
+  colour = vec4(finish(c * uTint * (0.9 + 0.1 * uDark)), a);
 }`;
 
 const BOX_INPUT = `
@@ -503,7 +545,7 @@ layout(location=1) in vec3 aFace;    // which way it looks (x, y); 0 wall, 1 roo
 const BUILDING_INPUT = `${BOX_INPUT}
 layout(location=2) in vec4 iPos;     // x, y, direction of the front
 layout(location=3) in vec4 iSize;    // width, depth, from height, to height
-layout(location=4) in vec4 iMore;    // ridge, dice, design + 64 * skin, shop + 8 if turned + 16 * zone
+layout(location=4) in vec4 iMore;    // ridge, dice, design + 256 * skin, shop + 8 if turned + 16 * zone
 uniform float uGrow;
 float heightOf() {
   float z = aCorner.z < 0.5 ? iSize.z : iSize.w + (aCorner.z > 1.5 ? iMore.x : 0.0);
@@ -513,6 +555,12 @@ vec2 spot() {
   vec2 l = aCorner.xy * iSize.xy;
   return iPos.xy + vec2(l.x * iPos.z - l.y * iPos.w, l.x * iPos.w + l.y * iPos.z);
 }
+// They stand right below it.
+bool nearUnder() {
+  vec2 q = uSeer.xy - iPos.xy;
+  vec2 at = abs(vec2(dot(q, iPos.zw), q.y * iPos.z - q.x * iPos.w));
+  return at.x < iSize.x * 0.5 - 0.1 && at.y < iSize.y * 0.5 - 0.1;
+}
 `;
 
 export const BUILDING_VERTEX = `${COMMON}${BUILDING_INPUT}
@@ -520,7 +568,9 @@ out vec3 vAt;        // walls: metres along, metres up. Roofs: metres from the m
 flat out vec3 vFace;
 flat out vec4 vSize; // width of this side, depth, height, how dark this side is
 flat out vec4 vMore;
+flat out float vGone;
 void main() {
+  vGone = inHole(iPos.xy) ? uHoleSize.z : 0.0;
   vec2 l = aCorner.xy * iSize.xy;
   float z = heightOf();
   bool side = abs(aFace.x) > 0.5;
@@ -530,25 +580,37 @@ void main() {
   if (aFace.z < 0.5) vAt = vec3((side ? l.y : l.x) + across * 0.5, z / max(uTall, 0.01), 0.0);
   else vAt = vec3(l, aCorner.z);
   vec2 look = vec2(aFace.x * iPos.z - aFace.y * iPos.w, aFace.x * iPos.w + aFace.y * iPos.z);
-  float light = 0.80 - 0.22 * look.x - 0.14 * look.y;
+  float light = 0.80 + dot(look, uWall);
   vSize = vec4(aFace.z < 0.5 ? across : iSize.x, iSize.y, iSize.w, light);
   // It stands upright on a slope: the walls reach down to the ground at every corner.
   bool foot = aCorner.z < 0.5 && iSize.z < 0.01;
   gl_Position = lift(spot(), (foot ? land(spot()).x : land(iPos.xy).x + z) - uGround);
+  // An awning fades when they come near, a floor that sticks out only when they stand under it.
+  float under = iSize.z > 2.0 ? overhead(iPos.xy, iPos.zw, iSize.xy * 0.5, land(iPos.xy).x + iSize.z) : 0.0;
+  if (int(iMore.z + 0.5) >> 8 != ${AWNING_SKIN}) under = under > 0.99 && nearUnder() ? 1.0 : 0.0;
+  if (elsewhere(under)) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
 }`;
 
-export const BUILDING_FRAGMENT = `${LIGHT}
+export const BUILDING_FRAGMENT = `${LIGHT}${SHEER}
 uniform float uLit;
 uniform sampler2D uLooks;  // a row per design: see looksTexture
 in vec3 vAt;
 flat in vec3 vFace;
 flat in vec4 vSize;
 flat in vec4 vMore;
+flat in float vGone;
 out vec4 colour;
 void main() {
+  if (vGone > 0.0) {
+    // It goes pixel by pixel, in a pattern of four by four.
+    ivec2 q = ivec2(gl_FragCoord.xy) & 3;
+    int m = q.x ^ q.y;
+    int order = ((m & 1) << 3) | ((q.y & 1) << 2) | (m & 2) | ((q.y & 2) >> 1);
+    if (vGone * 16.5 > float(order) + 0.5) discard;
+  }
   int code = int(vMore.z + 0.5);
-  int look = code & 63;
-  int skin = code >> 6;
+  int look = code & 255;
+  int skin = code >> 8;
   int more = int(vMore.w + 0.5);
   bool front = (more & 8) == 8 ? vFace.x < -0.5 : vFace.y < -0.5;
   vec4 WALL = texelFetch(uLooks, ivec2(0, look), 0);
@@ -665,23 +727,30 @@ void main() {
       }
     }
   }
+  if (vFace.z > 0.5 && uWet.x + uWet.w > 0.01) {
+    c *= mix(1.0, 0.78, uWet.x);
+    c = whiten(c, spotAt(), 0.05, skin == 4 ? 0.45 : vMore.x > 0.0 ? 0.78 : 0.84);
+  }
   c = mix(c, zone(more >> 4), uZones * 0.75);
-  colour = vec4(c * uTint + glow, 1.0);
+  colour = vec4(finish(c * uTint + glow), sheer());
 }`;
 
 /** The same buildings, pressed flat along the light. Each pixel is darkened once. */
 export const SHADOW_VERTEX = `${COMMON}${BUILDING_INPUT}
 uniform vec2 uSun;
+uniform float uCap;  // no shadow gets longer than this
 void main() {
+  if (iSize.z > 2.5 && inHole(iPos.xy)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   float z = heightOf();
-  z = 70.0 * z / (70.0 + z);
+  z = uCap * z / (uCap + z);
   gl_Position = lift(spot() + uSun * z, land(iPos.xy).x - uGround + 0.02);
 }`;
 
+/** A shadow multiplies what is there, so it keeps the colour of the street and gets that of the sky. */
 export const SHADOW_FRAGMENT = `
-uniform float uShade;
+uniform vec3 uShadow;  // half of what is left of the light
 out vec4 colour;
-void main() { colour = vec4(0.03, 0.02, 0.08, uShade); }`;
+void main() { colour = vec4(uShadow, 1.0); }`;
 
 const SOLID_INPUT = `${BOX_INPUT}
 layout(location=2) in vec4 iEnds;    // x, y of one end and of the other
@@ -718,12 +787,15 @@ void main() {
   if (top) vAt = vec3(long_ * t, (aCorner.y + 0.5) * iWidth, iWidth);
   else vAt = vec3(end ? (aCorner.y + 0.5) * iWidth : long_ * t, aCorner.z < 0.5 ? 0.0 : high, high);
   vec2 look = vec2(aFace.x * d.x - aFace.y * d.y, aFace.x * d.y + aFace.y * d.x);
-  vLight = vec2(top ? 1.12 : 0.80 - 0.22 * look.x - 0.14 * look.y, top ? 1.0 : 0.0);
+  vLight = vec2(top ? 1.12 : 0.80 + dot(look, uWall), top ? 1.0 : 0.0);
   vLook = vec4(iLook.rgb / 255.0, iLook.a);
+  if (hidden((iEnds.xy + iEnds.zw) * 0.5, iHigh.x)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   gl_Position = lift(p.xy, iBase - uGround + p.z);
+  float veil = overhead((iEnds.xy + iEnds.zw) * 0.5, d, vec2(long_, iWidth) * 0.5, iBase + min(iHigh.x, iHigh.z));
+  if (elsewhere(veil)) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
 }`;
 
-export const SOLID_FRAGMENT = `${LIGHT}
+export const SOLID_FRAGMENT = `${LIGHT}${SHEER}
 in vec3 vAt;
 flat in vec4 vLook;
 flat in vec2 vLight;
@@ -732,7 +804,7 @@ void main() {
   int pattern = int(vLook.a + 0.5);
   vec3 c = vLook.rgb;
   if (pattern == ${PATTERN.light}) {
-    colour = vec4(mix(c * uTint * 0.8, c * 1.1, uDark), 1.0);
+    colour = vec4(mix(mix(c * uTint * 0.8, c * 1.1, uDark), uFogColour, fogAt() * 0.6), sheer());
     return;
   }
   float grain = hash(ivec2(floor(vAt.xy * 4.0)), 31);
@@ -781,14 +853,19 @@ void main() {
     bool bar = up < 0.12 || up > 0.88 || abs(along - up) < 0.09 || abs(1.0 - along - up) < 0.09 || along < 0.05 || along > 0.95;
     if (!bar) { if (h * 0.3 > uMpp) discard; c *= 0.55; }
   }
-  colour = vec4(c * uTint + glow, 1.0);
+  if (vLight.y > 0.5 && uCover > 0.5) {
+    c *= mix(1.0, 0.84, uWet.x);
+    c = whiten(c, spotAt(), 0.05, 0.62);
+  }
+  colour = vec4(finish(c * uTint + glow), sheer());
 }`;
 
 export const SOLID_SHADOW_VERTEX = `${COMMON}${SOLID_INPUT}
 uniform vec2 uSun;
+uniform float uCap;
 void main() {
   vec3 p = solid();
-  float z = 70.0 * p.z / (70.0 + p.z);
+  float z = uCap * p.z / (uCap + p.z);
   gl_Position = lift(p.xy + uSun * z, iBase - uGround + 0.02);
 }`;
 
@@ -809,11 +886,15 @@ void main() {
   vUv = (vec2(cell % 8, cell / 8) + aCorner * 0.998 + 0.5) / 8.0;
   vTint = iLook.yzw / 255.0;
   vFlag = code >> 6;
-  gl_Position = lift(p, land(iPos.xy).x - uGround + iSize.z + iSize.w * uTall);
+  if (hidden(iPos.xy, iSize.w)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  float base = land(iPos.xy).x + iSize.z + iSize.w * uTall;
+  gl_Position = lift(p, base - uGround);
+  if (elsewhere(vFlag == 3 ? 0.0 : overhead(iPos.xy, iPos.zw, iSize.xy * 0.4, base))) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
 }`;
 
-export const SPRITE_FRAGMENT = `
+export const SPRITE_FRAGMENT = `${SKY}${SHEER}
 uniform sampler2D uSheet;
+uniform vec3 uShadow;
 uniform vec3 uTint;
 uniform float uDark;
 in vec2 vUv;
@@ -823,36 +904,70 @@ out vec4 colour;
 void main() {
   vec4 t = texture(uSheet, vUv);
   if (t.a < 0.5) discard;
-  if (vFlag == 3) { colour = vec4(0.03, 0.02, 0.08, 0.42); return; }
+  if (vFlag == 3) { colour = vec4(uShadow, 1.0); return; }
   vec3 c = t.rgb * mix(vec3(1.0), vTint, vFlag == 1 || t.r + t.g + t.b > 2.4 ? 1.0 : 0.0);
   // A lamp head gives light, it does not catch it.
-  bool lamp = vFlag == 2 && t.r > 0.7;
-  colour = vec4(lamp ? mix(c * 0.8, c * 1.1, uDark) : c * uTint * 0.8, 1.0);
+  if (vFlag == 2 && t.r > 0.7) {
+    colour = vec4(mix(mix(c * 0.8, c * 1.1, uDark), uFogColour, fogAt() * 0.6), sheer());
+    return;
+  }
+  // Snow lies on trees and bushes, thickest where the light falls.
+  if (vFlag == 1) c = whiten(c, spotAt(), 0.1, 0.35 + 0.5 * t.g);
+  colour = vec4(finish(c * uTint * 0.8), sheer());
 }`;
 
-/** Pools of light on the street, in a few flat steps like the rest of the pixel art. */
+/**
+ * Light that falls on the street. It fades out softly: bright and pale at the lamp, warmer and deeper
+ * further off. With a depth below zero it is the beam of a headlight, that gets wider.
+ */
 export const GLOW_VERTEX = `${COMMON}
 layout(location=0) in vec2 aCorner;
 layout(location=1) in vec4 iPos;
 layout(location=2) in vec3 iSize;    // width, depth, floor it lies on
 layout(location=3) in vec4 iLook;    // colour, strength
+uniform float uLamps;                // how dark it is: every lamp comes on at a moment of its own
 out vec2 vAt;
 flat out vec4 vLook;
+flat out float vBeam;
 void main() {
-  vec2 l = aCorner * iSize.xy;
+  vec2 l = aCorner * abs(iSize.xy);
   vAt = aCorner * 2.0;
+  vBeam = iSize.y < 0.0 ? 1.0 : 0.0;
   vLook = iLook / 255.0;
+  float on = 0.35 + 0.28 * fract(iPos.x * 0.137 + iPos.y * 0.291);
+  vLook.a *= smoothstep(on, on + 0.03, uLamps);
+  if (hidden(iPos.xy, iSize.z)) vLook.a = 0.0;
   gl_Position = place(iPos.xy + vec2(l.x * iPos.z - l.y * iPos.w, l.x * iPos.w + l.y * iPos.z), 0.3 + iSize.z * uTall);
 }`;
 
+export const SIGNS_VERTEX = SIGN_VERTEX(COMMON);
+export const SIGNS_FRAGMENT = SIGN_FRAGMENT(LIGHT);
+
 export const GLOW_FRAGMENT = `
 uniform float uGlow;
+uniform float uLift;  // 1: it lights up what lies there. 0: the haze round the lamp itself
 in vec2 vAt;
 flat in vec4 vLook;
+flat in float vBeam;
 out vec4 colour;
 void main() {
-  float d = 1.0 - length(vAt);
-  if (d <= 0.0) discard;
-  d = floor(d * d * 7.0 + 0.5) / 7.0;
-  colour = vec4(vLook.rgb * d * vLook.a * uGlow, 0.0);
+  float d;
+  if (vBeam > 0.5) {
+    float t = vAt.x * 0.5 + 0.5;
+    float across = abs(vAt.y) / mix(0.22, 1.0, t);
+    if (across >= 1.0) discard;
+    float side = 1.0 - across * across;
+    d = side * side * (1.0 - t) * smoothstep(0.0, 0.05, t) * 0.85;
+  } else {
+    float r = dot(vAt, vAt);
+    if (r >= 1.0) discard;
+    // Like a real lamp some way up: flat right below it, and gone at the rim without an edge.
+    float edge = 1.0 - r;
+    d = edge * edge / (1.0 + 5.0 * r);
+  }
+  // A grain too fine to see, so the dark does not fall apart in rings.
+  float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5;
+  vec3 warm = vLook.rgb * mix(vec3(1.0, 0.8, 0.66), vec3(1.0), sqrt(d));
+  float much = d * vLook.a * uGlow * mix(0.45, 2.2, uLift);
+  colour = vec4(max(warm * much + grain / 255.0, 0.0), 0.0);
 }`;

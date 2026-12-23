@@ -187,7 +187,7 @@ describe("the city", () => {
   test("the code of the default city does not change by accident", () => {
     // Also checked in Chromium, Firefox and WebKit. When this changes on purpose, raise
     // GENERATOR_VERSION in link.ts, so the page can warn about old links.
-    expect(makeCity(defaults()).code).toMatchInlineSnapshot(`"J3DXQB"`);
+    expect(makeCity(defaults()).code).toMatchInlineSnapshot(`"3B76D7"`);
   });
 
   test("every zone is there, close to its share", () => {
@@ -1447,8 +1447,8 @@ describe("cars and people", () => {
     let shown = 0;
     let bare = 0;
     for (const key of index.keys()) {
-      bare += thingPatch(city, totals, index, key, []).sprites.length;
-      shown += thingPatch(city, totals, index, key, ["cars", "people"]).sprites.length;
+      bare += thingPatch(city, totals, index, key, []).solids.length;
+      shown += thingPatch(city, totals, index, key, ["cars", "people"]).solids.length;
     }
     expect(shown).toBeGreaterThan(bare);
     // The map code covers everything the game stands on. Another number of people changes none of it.

@@ -1,0 +1,216 @@
+/** People in and out of cars, the ambulance, and how busy it is. */
+import { describe, expect, test, vi } from "vitest";
+import { parkedIn } from "../draw/props";
+import { Rides } from "../draw/rides";
+import { HANDS_OFF, STEP, speedOf } from "../drive/car";
+import { vehicleOf } from "../drive/vehicles";
+import { type City, defaults, makeCity, SPOT, SPOT_STRIDE } from "../map/index";
+import { type Body, Flow } from "../traffic/flow";
+import { outside } from "../traffic/people";
+import { type Loose, type Wish, World } from "./world";
+
+vi.setConfig({ testTimeout: 60_000 });
+
+const city: City = makeCity(defaults());
+const hub = city.islands[0] as City["islands"][0];
+const HERE = { x: hub.x + 40, y: hub.y + 200 };
+
+type Run = (seconds: number, wish: Partial<Wish>, each?: () => void) => void;
+function start(cars = 25, walkers = 40, at = HERE, hour = 14) {
+  const rides = Rides.of(city);
+  const flow = new Flow(city, rides.street());
+  Object.assign(flow, { cars, walkers, hour });
+  const look = (x: number, y: number) => ({ x0: x - 40, y0: y - 30, x1: x + 40, y1: y + 30 });
+  flow.advance(100, look(at.x, at.y));
+  const world = new World(flow, at.x, at.y, parkedIn);
+  let now = 100;
+  const run: Run = (seconds, wish, each) => {
+    for (let t = 0; t < seconds; t += STEP) {
+      now += STEP;
+      flow.advance(now, look(world.hero.x, world.hero.y));
+      world.step({ ...HANDS_OFF, run: false, ...wish });
+      each?.();
+    }
+  };
+  return { world, flow, run };
+}
+type Hidden = {
+  outOfTraffic: (b: Body) => Loose;
+  free: (...a: unknown[]) => Loose;
+};
+const hidden = (world: World) => world as unknown as Hidden;
+/** Stands beside something in the traffic and gets in. */
+function take(world: World, b: Body): Loose {
+  b.v = 0;
+  const off = b.wide / 2 + 0.6;
+  Object.assign(world.hero, { x: b.x + b.dy * off, y: b.y - b.dx * off, down: 0, z: 0, car: null });
+  expect(world.use()).toBe(true);
+  return world.hero.car as Loose;
+}
+
+describe("people on the street", () => {
+  test("who is hit hard stays down until an ambulance comes, who is hit softly gets up", () => {
+    const { flow, run } = start(20, 40);
+    const near = flow.people.walkers.filter((w) => w.state === "walk" && !w.leader);
+    const [hard, soft] = near as [(typeof near)[0], (typeof near)[0]];
+    expect(flow.people.hit(soft, 5, 0)).toBe(true);
+    expect(flow.people.hit(hard, 14, 0)).toBe(true);
+    run(7, {});
+    expect(soft.state).not.toBe("lie");
+    expect(hard.state).toBe("lie");
+    let [came, medics, seconds] = [false, 0, 7];
+    while (hard.hurt && seconds < 100) {
+      run(0.5, {});
+      seconds += 0.5;
+      came ||= flow.bodies.some((b) => b.vehicle?.name === "ambulance" && b.stop !== null);
+      medics = Math.max(medics, flow.people.walkers.filter((w) => w.kind.name === "medic").length);
+    }
+    expect(came).toBe(true);
+    expect(medics).toBe(2);
+    expect(seconds).toBeLessThan(75);
+    run(3, {});
+    expect(hard.state).not.toBe("lie");
+    // And then it drives off again, with both of them.
+    run(25, {});
+    expect(flow.rescue.runs.length).toBe(0);
+    expect(flow.people.walkers.some((w) => w.state === "work")).toBe(false);
+  });
+
+  test("downtown is much busier than a suburb, and the night is quiet", () => {
+    const zoneAt = (zone: string) => {
+      const all = [...new Flow(city).finder.blocksIn(-9e3, -9e3, 9e3, 9e3)].filter(
+        (b) => b.zone === zone && b.shape.x.length > 3,
+      );
+      const { shape } = all[Math.floor(all.length / 2)] as (typeof all)[0];
+      return { x: shape.x[0] as number, y: shape.y[0] as number };
+    };
+    const count = (zone: string, hour: number) =>
+      start(0, 55, zoneAt(zone), hour).flow.people.walkers.length;
+    const [town, homes, night] = [count("downtown", 14), count("suburbs", 14), count("suburbs", 3)];
+    expect(town).toBeGreaterThan(homes * 3);
+    expect(night).toBeLessThan(homes * 0.4);
+    expect(outside(3, "suburbs")).toBeLessThan(0.1);
+    expect(outside(1, "downtown")).toBeGreaterThan(0.3);
+    expect(outside(24, "suburbs")).toBeCloseTo(outside(0, "suburbs"));
+  });
+});
+
+describe("people in cars", () => {
+  test("the driver of a car you steal gets out, and the others only when it stands still", () => {
+    const { world, flow, run } = start(60, 0);
+    let [drivers, most] = [0, 0];
+    for (let k = 0; k < 14; k++) {
+      run(1, {});
+      const b = flow.bodies.find((o) => o.vehicle?.family === "family" && o.v < 5);
+      if (!b) continue;
+      const before = flow.people.walkers.length;
+      const car = take(world, b);
+      if (flow.people.walkers.length > before) drivers++;
+      most = Math.max(most, car.aboard.length);
+      const left = car.aboard.length;
+      Object.assign(car, { vx: Math.cos(car.dir) * 9, vy: Math.sin(car.dir) * 9 });
+      run(0.5, { gas: 1 });
+      if (speedOf(car) > 2) expect(car.aboard.length).toBe(left);
+      Object.assign(car, { vx: 0, vy: 0 });
+      run(4, { brake: 0 });
+      expect(car.aboard.length).toBe(0);
+    }
+    expect(drivers).toBeGreaterThan(4);
+    expect(most).toBeGreaterThan(0);
+  });
+
+  test("a bus has a driver in uniform and passengers", () => {
+    const stop = hub.transit.stops.find((s) => s.system === "bus") ?? HERE;
+    const { world, flow, run } = start(0, 1, stop);
+    let bus: Body | undefined;
+    for (let k = 0; k < 400 && !bus; k++) {
+      run(0.5, {});
+      bus = flow.bodies.find((b) => b.kind === "bus");
+    }
+    if (!bus) throw new Error("No bus");
+    const car = take(world, bus);
+    expect(flow.people.walkers.some((w) => w.kind.name === "driver")).toBe(true);
+    expect(car.aboard.length).toBeGreaterThan(3);
+  });
+
+  test("they run from a car that burns, and who stays flops out of it", () => {
+    const { world, flow, run } = start(60, 0);
+    let [ran, flew] = [0, 0];
+    for (let k = 0; k < 8; k++) {
+      run(1, {});
+      const b = flow.bodies.find((o) => o.vehicle?.family === "family");
+      if (!b) continue;
+      const car = hidden(world).outOfTraffic(b);
+      Object.assign(car, { vx: 0, vy: 0, damage: 90 });
+      const riders = car.aboard.length;
+      expect(riders).toBeGreaterThan(0);
+      run(3, {});
+      if (car.aboard.length < riders) ran++;
+      car.aboard = [...car.aboard, ...hidden(world).outOfTraffic(b).aboard].slice(0, 2);
+      const inside = car.aboard.length;
+      car.dice = 0.1;
+      car.fuse = STEP / 2;
+      run(STEP * 2, {});
+      if (inside > 0 && flow.people.walkers.some((w) => w.hurt && world.mess.burns(w))) flew++;
+    }
+    expect(ran).toBeGreaterThan(2);
+    expect(flew).toBeGreaterThan(2);
+  });
+
+  test("you jump out of a car that drives, roll on, and the car goes on without you", () => {
+    const { world, run } = start(0, 0);
+    const car = hidden(world).free(vehicleOf("merrow"), [9, 9, 9], 0.5, HERE.x, HERE.y, 0);
+    Object.assign(car, { vx: 14, vy: 0 });
+    world.hero.car = car;
+    expect(world.use()).toBe(true);
+    expect(world.hero.car).toBeNull();
+    expect(car.wild).toBe(true);
+    const x = world.hero.x;
+    run(0.6, {});
+    expect(world.hero.x - x).toBeGreaterThan(2);
+    expect(world.mess.stains.length).toBeGreaterThan(0);
+    run(5, {});
+    expect(world.hero.down).toBeLessThanOrEqual(0);
+  });
+
+  test("a hard crash can throw you out, and a bike always does", () => {
+    const { world } = start(0, 0);
+    const crash = (name: string, v: number, dice: number) => {
+      const car = hidden(world).free(vehicleOf(name), [9, 9, 9], dice, HERE.x, HERE.y, 0);
+      Object.assign(world.hero, { car, down: 0, z: 0 });
+      world.step({ ...HANDS_OFF, run: false });
+      Object.assign(car, { x: HERE.x, y: HERE.y, vx: v, vy: 0, dir: 0, damage: 0 });
+      const x = HERE.x + car.long / 2 + 0.45;
+      const box = { x, y: HERE.y, dir: 0, long: 1, wide: 30, vx: 0, vy: 0, spin: 0, mass: 0 };
+      (world as unknown as { near: { walls: unknown[] } }).near.walls = [box];
+      world.step({ ...HANDS_OFF, run: false });
+      return world.hero.car === null;
+    };
+    let [fast, slow] = [0, 0];
+    for (let k = 0; k < 12; k++) {
+      if (crash("merrow", 24, k / 12)) fast++;
+      if (crash("merrow", 7, k / 12)) slow++;
+    }
+    expect(fast).toBeGreaterThan(2);
+    expect(slow).toBe(0);
+    expect(crash("gravelgrin", 14, 0.3)).toBe(true);
+  });
+
+  test("a pier carries you to the boat", () => {
+    const { world } = start(0, 0);
+    let piers = 0;
+    for (const { spots, spotKind } of city.islands) {
+      for (let n = 0; n < spotKind.length; n++) {
+        if (spotKind[n] !== SPOT.waterdoor) continue;
+        const at = (k: number) => spots[n * SPOT_STRIDE + k] as number;
+        const spot = (a: number, b: number) =>
+          [at(0) + a * at(2) - b * at(3), at(1) + a * at(3) + b * at(2)] as const;
+        piers++;
+        for (let a = -4; a < 14; a += 0.5) expect(world.ground(...spot(a, 0)).water).toBe(false);
+        expect(world.ground(...spot(7, 3.2)).water).toBe(false);
+        expect(world.ground(...spot(12, 5)).water).toBe(false);
+      }
+    }
+    expect(piers).toBeGreaterThan(0);
+  });
+});

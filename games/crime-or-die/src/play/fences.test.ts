@@ -1,0 +1,118 @@
+/** Fences: what stops you, what you drive through, and what you climb. */
+import { describe, expect, test, vi } from "vitest";
+import { parkedIn } from "../draw/props";
+import { HANDS_OFF, STEP, speedOf } from "../drive/car";
+import { vehicleOf } from "../drive/vehicles";
+import { type City, defaults, makeCity } from "../map/index";
+import { FENCES, type Fence, fencesOf } from "../traffic/fences";
+import { Flow } from "../traffic/flow";
+import { type Loose, type Wish, World } from "./world";
+
+vi.setConfig({ testTimeout: 60_000 });
+
+const city: City = makeCity(defaults());
+const { all } = fencesOf(city);
+type Name = keyof typeof FENCES;
+
+/** Stands `off` metres before the middle of a panel, on open ground on both sides. */
+function setUp(name: Name, off: number, room: number) {
+  const flow = new Flow(city);
+  Object.assign(flow, { cars: 0, walkers: 0, hour: 14 });
+  const free = (f: Fence, x: number, y: number) =>
+    flow.finder.housesIn(x - room, y - room, x + room, y + room).size === 0 &&
+    [...fencesOf(city).near(x - room, y - room, x + room, y + room)].every((o) => {
+      if (o === f) return true;
+      const [ex, ey] = [x - o.x, y - o.y];
+      const a = Math.max(0, Math.min(o.long, ex * o.dx + ey * o.dy));
+      return Math.hypot(ex - o.dx * a, ey - o.dy * a) > room;
+    });
+  for (const f of all) {
+    if (f.kind.name !== name || f.long < 6) continue;
+    const at = (Math.floor(f.count / 2) + 0.5) * (f.long / f.count);
+    const [x, y] = [f.x + f.dx * at, f.y + f.dy * at];
+    if (!free(f, x, y)) continue;
+    const [nx, ny] = [-f.dy, f.dx];
+    // Inside a block on both sides, so no road and no water.
+    const dry = [-room, room].every((d) => flow.finder.blockAt(x + nx * d, y + ny * d));
+    if (!dry) continue;
+    const look = { x0: x - 40, y0: y - 30, x1: x + 40, y1: y + 30 };
+    flow.advance(100, look);
+    const world = new World(flow, x, y, parkedIn);
+    const secret = world as unknown as {
+      free: (...a: unknown[]) => Loose;
+      near: { kerbs: unknown[]; walls: unknown[] };
+    };
+    Object.assign(world.hero, { x: x - nx * off, y: y - ny * off });
+    const run = (seconds: number, wish: Partial<Wish>) => {
+      for (let t = 0; t < seconds; t += STEP) {
+        world.step({ ...HANDS_OFF, run: false, ...wish });
+        // Only the fence counts here.
+        [secret.near.kerbs, secret.near.walls] = [[], []];
+      }
+    };
+    /** Metres past the fence. */
+    const past = (o: { x: number; y: number }) => (o.x - x) * nx + (o.y - y) * ny;
+    const car = (vehicle: string, v: number) => {
+      const c = secret.free(vehicleOf(vehicle), [9, 9, 9], 0.5, x - nx * off, y - ny * off, 0);
+      Object.assign(c, { dir: Math.atan2(ny, nx), vx: nx * v, vy: ny * v });
+      world.hero.car = c;
+      return c;
+    };
+    run(STEP, {});
+    return { world, run, past, car, way: Math.atan2(ny, nx) };
+  }
+  throw new Error(`No free ${name}`);
+}
+
+describe("fences", () => {
+  test("there are many of them, of every kind", () => {
+    const names = new Map<string, number>();
+    for (const f of all) names.set(f.kind.name, (names.get(f.kind.name) ?? 0) + 1);
+    for (const name of ["picket", "hedge", "boards", "wire", "railing"]) {
+      expect(names.get(name) ?? 0, name).toBeGreaterThan(40);
+    }
+  });
+
+  test("a car goes through when it is fast enough, and stops when it is not", () => {
+    for (const name of ["picket", "boards", "wire"] as const) {
+      const { breaks } = FENCES[name];
+      const slow = setUp(name, 4, 7);
+      const a = slow.car("merrow", breaks * 0.55);
+      slow.run(1.4, {});
+      expect(slow.past(a), `${name}, slow`).toBeLessThan(0);
+      const fast = setUp(name, 4, 7);
+      const b = fast.car("merrow", breaks + 7);
+      fast.run(0.7, { gas: 1 });
+      expect(fast.past(b), `${name}, fast`).toBeGreaterThan(1);
+      expect(speedOf(b)).toBeGreaterThan(3);
+      expect([...fast.world.taken].some((k) => k.startsWith("fence:"))).toBe(true);
+      expect(fast.world.mess.bits.length).toBeGreaterThan(3);
+    }
+  });
+
+  test("on foot it stops you, and when you keep on pushing you climb over", () => {
+    for (const name of ["picket", "wire"] as const) {
+      const { world, run, past, way } = setUp(name, 1.2, 5);
+      const on = { toward: way, push: 0.7 };
+      let highest = 0;
+      let seconds = 0;
+      while ((past(world.hero) < 0.3 || world.above > 0) && seconds < 6) {
+        run(0.1, on);
+        seconds += 0.1;
+        highest = Math.max(highest, world.above);
+      }
+      expect(past(world.hero), name).toBeGreaterThan(0.25);
+      expect(highest).toBeGreaterThan(FENCES[name].high * 0.8);
+      expect(seconds).toBeGreaterThan(FENCES[name].climb);
+      run(1, {});
+      expect(world.above).toBe(0);
+    }
+  });
+
+  test("walking along it you do not climb by accident", () => {
+    const { world, run, past, way } = setUp("boards", 0.6, 5);
+    run(0.5, { toward: way + Math.PI / 2, push: 0.7 });
+    expect(world.above).toBe(0);
+    expect(past(world.hero)).toBeLessThan(0);
+  });
+});

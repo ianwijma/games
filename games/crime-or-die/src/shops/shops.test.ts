@@ -1,0 +1,192 @@
+import { describe, expect, it, vi } from "vitest";
+import { canWrite } from "../draw/signs";
+import { defaults, Finder, makeCity, ZONES } from "../map/index";
+import { onBelt } from "./belt";
+import { SHOP_KINDS, type ShopKind, THING_SIZE } from "./kinds";
+import { layoutOf, passes, type Room } from "./layout";
+import { titleFor } from "./names";
+import { HIGH_END } from "./special";
+import { unitsOf } from "./units";
+
+vi.setConfig({ testTimeout: 60_000 });
+
+/** Rooms of several sizes for one kind, from the smallest it takes to the biggest. */
+function rooms(kind: ShopKind, seeds: number): Room[] {
+  const out: Room[] = [];
+  for (let k = 0; k < seeds; k++) {
+    const t = seeds > 1 ? k / (seeds - 1) : 0;
+    const wide = kind.wide[0] + (kind.wide[1] - kind.wide[0]) * t;
+    const deep = kind.deep[0] + ((kind.deep[1] - kind.deep[0]) * ((k * 7) % seeds)) / seeds;
+    out.push(layoutOf(kind, wide, deep, 1000 + k));
+  }
+  return out;
+}
+
+describe("the shops", () => {
+  it("have a name, a sign and prices of their own", () => {
+    expect(new Set(SHOP_KINDS.map((k) => k.id)).size).toBe(SHOP_KINDS.length);
+    expect(new Set(SHOP_KINDS.map((k) => k.name)).size).toBe(SHOP_KINDS.length);
+    expect(SHOP_KINDS.length).toBeGreaterThan(65);
+    for (const k of SHOP_KINDS) {
+      expect(k.sign.length, k.name).toBeLessThanOrEqual(11);
+      expect(canWrite(k.sign), k.sign).toBe(true);
+      expect(k.goods.length, k.name).toBeGreaterThan(1);
+      for (const g of k.goods) expect(g.price, g.name).toBeGreaterThan(0);
+    }
+  });
+
+  it("of one family each have a name of their own, that fits on the front", () => {
+    const family = SHOP_KINDS.filter((k) => k.family);
+    expect(family.length).toBeGreaterThanOrEqual(16);
+    for (const kind of family) {
+      const names = new Set<string>();
+      for (let seed = 0; seed < 200; seed++) {
+        const { name, slogan, sign } = titleFor(kind, seed);
+        expect(titleFor(kind, seed).name).toBe(name);
+        expect(name).not.toMatch(/[{}]/);
+        expect(slogan.length, name).toBeGreaterThan(5);
+        expect(sign.length, sign).toBeLessThanOrEqual(11);
+        expect(canWrite(sign), sign).toBe(true);
+        names.add(name);
+      }
+      expect(names.size, kind.name).toBeGreaterThan(11);
+    }
+  });
+
+  it("can always be walked through, from the door to the till and the back", () => {
+    for (const kind of SHOP_KINDS) {
+      for (const room of rooms(kind, 24)) {
+        expect(passes(room), `${kind.name} of ${room.wide} by ${room.deep}`).toBe(true);
+        expect(room.tills.length).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it("have nothing that stands in something else or in a wall", () => {
+    for (const kind of SHOP_KINDS) {
+      for (const room of rooms(kind, 8)) {
+        const all = [...room.things, ...room.counters];
+        all.forEach((a, i) => {
+          expect(a.a0, kind.name).toBeGreaterThan(0.29);
+          expect(a.a1, kind.name).toBeLessThan(room.wide - 0.29);
+          expect(a.b1, kind.name).toBeLessThan(room.deep - 0.29);
+          for (const b of all.slice(i + 1)) {
+            const over =
+              Math.min(a.a1, b.a1) - Math.max(a.a0, b.a0) > 0.3 &&
+              Math.min(a.b1, b.b1) - Math.max(a.b0, b.b0) > 0.3;
+            const what = "thing" in a ? a.thing : "counter";
+            expect(over, `${kind.name}: ${what} on ${"thing" in b ? b.thing : "counter"}`).toBe(
+              false,
+            );
+          }
+        });
+      }
+    }
+  });
+
+  it("are full enough to look like a shop, and differ from each other", () => {
+    for (const kind of SHOP_KINDS) {
+      const seen = new Set<string>();
+      for (const room of rooms(kind, 8)) {
+        const floor = room.wide * Math.min(room.split, room.deep);
+        const taken = room.things
+          .filter((t) => !t.behind)
+          .reduce((sum, t) => sum + (t.a1 - t.a0) * (t.b1 - t.b0), 0);
+        const part = taken / floor;
+        expect(part, `${kind.name}, ${room.wide} by ${room.deep}`).toBeGreaterThan(0.018);
+        expect(part, kind.name).toBeLessThan(0.6);
+        expect(room.spots.length, kind.name).toBeGreaterThan(0);
+        const one = layoutOf(kind, kind.wide[1], kind.deep[1], seen.size + 5);
+        seen.add(JSON.stringify(one.things.map((t) => [t.thing, t.a0, t.b0])));
+      }
+      expect(seen.size, kind.name).toBe(8);
+      const again = () => JSON.stringify(layoutOf(kind, kind.wide[0], kind.deep[1], 77).things);
+      expect(again()).toBe(again());
+    }
+  });
+
+  it("with a sushi train come in many shapes, and the belt goes all the way round", () => {
+    const shapes = new Set<string>();
+    for (const kind of SHOP_KINDS.filter((k) => k.belt)) {
+      let without = 0;
+      for (const room of rooms(kind, 60)) {
+        const { belt } = room;
+        if (!belt) {
+          without++;
+          continue;
+        }
+        shapes.add(belt.shape);
+        expect(belt.stools.length).toBeGreaterThan(5);
+        const inIsland = (a: number, b: number) =>
+          belt.cells.some((c) => a > c.a0 && a < c.a1 && b > c.b0 && b < c.b1);
+        let last = onBelt(belt, 0);
+        for (let t = 0.1; t <= belt.long + 0.1; t += 0.1) {
+          const p = onBelt(belt, t);
+          expect(Math.hypot(p.a - last.a, p.b - last.b)).toBeLessThan(0.11);
+          // A hair aside, because it can be right between two rectangles.
+          expect(inIsland(p.a + 0.01, p.b + 0.01), belt.shape).toBe(true);
+          last = p;
+        }
+        for (const s of belt.stools) {
+          expect(inIsland(s.a, s.b), `stool of ${belt.shape}`).toBe(false);
+          // The belt is right before their nose.
+          expect(inIsland(s.a + s.da * 0.8, s.b + s.db * 0.8)).toBe(true);
+        }
+      }
+      expect(without, kind.name).toBeLessThan(6);
+    }
+    expect(shapes.size).toBeGreaterThanOrEqual(6);
+  });
+
+  it("know the size of everything they use", () => {
+    for (const [name, [long, deep]] of Object.entries(THING_SIZE)) {
+      expect((long * 2) % 1, name).toBe(0);
+      expect((deep * 2) % 1, name).toBe(0);
+    }
+  });
+
+  it("open in a good part of the buildings of a city, inside the walls of that building", () => {
+    const city = makeCity(defaults());
+    const finder = new Finder(city);
+    const kinds = new Map<string, number>();
+    let open = 0;
+    let several = 0;
+    for (const house of finder.housesIn(-9000, -9000, 9000, 9000)) {
+      const units = unitsOf(city, house);
+      expect(unitsOf(city, house)).toEqual(units);
+      if (units.length > 1) several++;
+      expect(new Set(units.map((u) => u.kind)).size).toBe(units.length);
+      units.forEach((a, i) => {
+        // Next to each other, never in each other.
+        const at = (u: typeof a) => (u.x - house.x) * u.ux + (u.y - house.y) * u.uy;
+        for (const b of units.slice(i + 1)) {
+          const over = Math.min(at(a) + a.wide, at(b) + b.wide) - Math.max(at(a), at(b));
+          expect(over).toBeLessThan(0.01);
+        }
+      });
+    }
+    expect(several).toBeGreaterThan(600);
+    for (const unit of [...finder.everyHouse()].flatMap((h) => unitsOf(city, h))) {
+      const { house } = unit;
+      open++;
+      kinds.set(unit.kind.id, (kinds.get(unit.kind.id) ?? 0) + 1);
+      expect(unit.wide).toBeLessThanOrEqual(house.width + 0.01);
+      // An entrance may stand a bit before the front.
+      expect(unit.deep).toBeLessThanOrEqual(house.depth * 1.12 + 0.01);
+      expect(unit.wide).toBeGreaterThanOrEqual(unit.kind.wide[0] - 0.01);
+    }
+    expect(open).toBeGreaterThan(3000);
+    // A normal city has every kind, or nearly.
+    expect(kinds.size / SHOP_KINDS.length).toBeGreaterThan(0.93);
+    // Whoever sells handbags of three thousand does it where the money is.
+    const rich = [...finder.everyHouse()]
+      .flatMap((h) => unitsOf(city, h))
+      .filter((u) => HIGH_END.some((k) => k.id === u.kind.id));
+    expect(new Set(rich.map((u) => u.kind.id)).size).toBeGreaterThanOrEqual(12);
+    const zones = rich.map(
+      (u) => ZONES[city.islands[u.house.island]?.buildingZone[u.house.index] ?? -1],
+    );
+    const good = zones.filter((z) => z === "rich-side" || z === "downtown").length;
+    expect(good / zones.length).toBeGreaterThan(0.85);
+  });
+});

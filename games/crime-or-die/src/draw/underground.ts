@@ -8,18 +8,17 @@ import {
   floorOfLine,
   HALF_METRO as HALF,
   heightAt,
-  holesIn,
   onMap,
-  piecesOf,
   STATION_LOOKS,
   type Station,
   type Terrain,
   type Transit,
   type TransitLine,
 } from "../map/index";
+import { isFree, standersOf } from "../play/standers";
 import { Packer } from "./gl";
 import { WARM } from "./palette";
-import { SPOT_PROPS } from "./props";
+import { PERSON_PICTURE } from "./props";
 import { overSwitch } from "./routes";
 import { type Colour, PATTERN, Solids } from "./solids";
 import { type Inside, insideOf, shade } from "./stationlooks";
@@ -27,7 +26,6 @@ import {
   type Area,
   areasOf,
   edgesOf,
-  isFree,
   plank,
   rims,
   slab,
@@ -272,9 +270,10 @@ function station(
   for (const w of o.ways) {
     if (w.kind !== "stairs" && w.kind !== "shaft") continue;
     const shaft = w.kind === "shaft";
-    // The stairs of a platform stay when you take the hall off. Those from the street go with it.
+    // The stairs of a platform stay when you take the hall off. Those from the street go with what they
+    // lead to: a hall, or in a shallow station the floor of the platforms.
     const foot = Math.min(w.from[2], w.to[2]);
-    const s = w.kerb !== undefined ? halls : to(o.ground + foot);
+    const s = w.kerb !== undefined ? on(foot) : to(o.ground + foot);
     stairs(s, o, w, {
       step: shade(look.floor, 0.82),
       side: shaft ? shade(look.wall, 0.75) : line,
@@ -286,9 +285,14 @@ function station(
     const [[a, b, z], [ea, eb]] = [w.from, w.to];
     const long = Math.hypot(a - ea, b - eb) || 1;
     const out = [a + ((a - ea) / long) * 1.3, b + ((b - eb) / long) * 1.3, z] as const;
-    halls
-      .at(o.x, o.y, o.dx, o.dy, o.ground)
-      .beam([a, b, z], out, w.wide, [255, 236, 196], PATTERN.light, 0.1);
+    s.at(o.x, o.y, o.dx, o.dy, o.ground).beam(
+      [a, b, z],
+      out,
+      w.wide,
+      [255, 236, 196],
+      PATTERN.light,
+      0.1,
+    );
   }
   for (const w of o.ways) {
     if (w.leads === undefined) continue;
@@ -507,39 +511,26 @@ function special(
   }
 }
 
-/** People on the platforms and in the halls, as pictures. Examples only, like those on the street. */
+/** People on the platforms and in the halls, as pictures. Who plays bumps into them. */
 export function waiting(t: Transit, terrain: Terrain): Below[] {
   const floors = new Map<number, Packer>();
-  const look = SPOT_PROPS.person.sprites?.[0];
-  for (const s of look ? t.stations : []) {
+  for (const s of t.stations) {
     const line = t.lines[s.line];
     if (line?.system !== "metro") continue;
     const low = s.floors.find((f) => f.kind === "platform")?.z ?? 0;
-    s.floors.forEach((f, n) => {
-      const pieces = piecesOf(f, holesIn(f, s.ways)).filter((p) => p.b[1] - p.b[0] > 1.4);
-      const size = pieces.reduce((sum, p) => sum + (p.a[1] - p.a[0]) * (p.b[1] - p.b[0]), 0);
-      for (let k = 0; k < Math.min(26, size / 40); k++) {
-        const dice =
-          Math.abs(Math.sin(s.stop * 12.9 + n * 4.1 + k * 78.2 + s.rails) * 43_758.5) % 1;
-        const again = (dice * 37) % 1;
-        const p = pieces[Math.floor(dice * 991) % pieces.length];
-        if (!p) continue;
-        const a = p.a[0] + 0.6 + (p.a[1] - p.a[0] - 1.2) * dice;
-        const b = p.b[0] + 1 + (p.b[1] - p.b[0] - 2) * again;
-        if (!isFree(s, a, b, f.z, 0.5)) continue;
-        const angle = again * 6.28;
-        const [x, y] = onMap(s, a, b);
-        const { colours, width, depth, cell } = look as NonNullable<typeof look>;
-        const colour = colours[Math.floor(dice * 997) % colours.length] as Colour;
-        const floor = f.z > low + 2.4 ? -1 : floorOfLine(line);
-        const to = floors.get(floor) ?? new Packer();
-        floors.set(floor, to);
-        // A picture stands on the ground where it is, a station on that of its middle.
-        const high = s.ground + f.z + 1 - heightAt(terrain, x, y);
-        to.f(x, y, Math.cos(angle), Math.sin(angle), width, depth, high, 0);
-        to.b(cell, colour[0], colour[1], colour[2]);
-      }
-    });
+    for (const { a, b, z, dice, turn } of standersOf(s)) {
+      const angle = turn * 6.28;
+      const [x, y] = onMap(s, a, b);
+      const { colours, width, depth, cell } = PERSON_PICTURE;
+      const colour = colours[Math.floor(dice * 997) % colours.length] as Colour;
+      const floor = z > low + 2.4 ? -1 : floorOfLine(line);
+      const to = floors.get(floor) ?? new Packer();
+      floors.set(floor, to);
+      // A picture stands on the ground where it is, a station on that of its middle.
+      const high = s.ground + z + 1 - heightAt(terrain, x, y);
+      to.f(x, y, Math.cos(angle), Math.sin(angle), width, depth, high, 0);
+      to.b(cell, colour[0], colour[1], colour[2]);
+    }
   }
   return [...floors].map(([floor, p]) => ({ floor, data: p.done() }));
 }

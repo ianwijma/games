@@ -154,6 +154,7 @@ export function* generate(settings: Settings): Generator<Step, void> {
       (numberOf(settings, "parked-on-pavement") / 100) * CAR_WIDTH,
       pavement * 0.5,
     ),
+    trafficLights: numberOf(settings, "traffic-lights"),
     thingSeed: seedOf(settings, "things"),
     thingCounts: THINGS.map((t) => Math.round(numberOf(settings, t.setting))),
     code: code.text,

@@ -10,6 +10,7 @@ import { layHarbour } from "./harbour";
 import { layPeak, wildLot } from "./hilltop";
 import { cityRadiusAt, type Plan } from "./islands";
 import { layLandmark } from "./landmarks";
+import { chooseMalls, layMall, mallSize } from "./malls";
 import { atan2, clamp, Rng } from "./num";
 import { overheadOf } from "./overhead";
 import { layPark, parkRules } from "./parks";
@@ -27,7 +28,7 @@ import {
   spanAt,
   tightBox,
 } from "./poly";
-import { AIRPORT, numberOf, PARKS, type Settings, SUBURBS, ZONES } from "./settings";
+import { AIRPORT, numberOf, PARKS, type Settings, SUBURBS, ZONES, type ZoneName } from "./settings";
 import { dressRoof, dressShops, type House } from "./shops";
 import { dressShore } from "./shore";
 import { Land } from "./taken";
@@ -351,6 +352,29 @@ export function buildLots(
     fillLot(new Yard(extras, lot, ux, uy, null, dress), zone, free, THEMES[themeNow]?.uses);
   };
 
+  const landOf = (b: number): Poly => {
+    const zone = blocks.kind[b] as number;
+    return inset(polyAt(blocks, b), (tag) => pavementOf(tag, pavement, zone));
+  };
+  /** Only tries whether it fits: puts nothing down, but remembers where the building would come. */
+  const mallDiceOwn = new Rng(seed, 56, plan.index);
+  const marks = new Set(ground.districts.map((d) => d.landmark));
+  const mallBlocks = chooseMalls(
+    Array.from({ length: blocks.kind.length }, (_, block) => {
+      const [x, y] = centroid(polyAt(blocks, block));
+      return { block, zone: ZONES[blocks.kind[block] as number] as ZoneName, x, y };
+    }).filter(({ block }) => !marks.has(block) && ground.station !== block),
+    plan.index === 0,
+    variety > 0 ? numberOf(settings, "malls") / 100 : 0,
+    mallDiceOwn,
+    (b, style) => {
+      const land = landOf(b);
+      if (land.x.length < 3 || tilted(land)) return false;
+      const size = mallSize(land, mallDiceOwn, style);
+      return size !== null && !overhead.over(...size);
+    },
+  );
+
   for (let b = 0; b < blocks.kind.length; b++) {
     blockNow = b;
     const zone = blocks.kind[b] as number;
@@ -422,6 +446,13 @@ export function buildLots(
       const dice = new Rng(seed, 52, plan.index * 1000 + b);
       const before = [last[1], last[0]].map((k) => DESIGNS[k]?.name ?? "");
       layLandmark(extras, land, theme.landmark, raise, dice, before);
+      addLot(land, zone, -1, PARK.landmark, from);
+      continue;
+    }
+    const mall = mallBlocks.get(b);
+    if (mall) {
+      const from = extras.pathCount;
+      layMall(extras, land, raise, new Rng(seed, 57, plan.index * 1000 + b), mall);
       addLot(land, zone, -1, PARK.landmark, from);
       continue;
     }

@@ -21,7 +21,7 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | Decided (rows 1 to 166)    | Loop, quota, cash and banking, police, death and arrest, vehicles, weapons, shop, settings, controls, HUD, day end, game over, audio, and the main map rules. |
 | Open owner questions       | See [open-questions.md](open-questions.md). Small gaps with a proposed answer are in [Open points](#open-points).                                             |
 | Waits for playtest numbers | Exact timings, respawn spots, item and target prices (row 96). Every map range in [map.md](map.md).                                                           |
-| Next                       | The [map generator](map-generator.md): chunks 1 and 2 are built, chunk 3 is life and art (row 158), then a railway (row 183).                                 |
+| Next                       | The [map generator](map-generator.md): chunks 1 and 2 and the first version of chunk 3, life and art (row 194), are built. Then a railway (row 183).          |
 
 ## Player journey
 
@@ -58,7 +58,7 @@ The screens on the way: [HUD and screens](#hud-and-screens). Sound, hints and ac
 | Scale     | Buildings at 3x the R2 lot size; player, car and tram keep their size (row 35).                                                  |
 | On screen | On foot, one building front about fills a landscape phone. Driving fast, the zoom-out shows a few streets around you. (proposed) |
 | Camera    | Straight top-down. Tall buildings lean outward. Zooms out with speed (row 12).                                                   |
-| Tone      | Cartoon, no gore (row 14). People knocked over see stars, then get up and run. (proposed)                                        |
+| Tone      | Cartoon (row 14), with a little blood (row 220). People knocked over get up again and run. (proposed)                            |
 | People    | Hitting people pays like hitting objects (row 14).                                                                               |
 | Police    | Our own force, "the Patrol". (name proposed)                                                                                     |
 | Deaths    | A player is "downed", not killed (row 23). Comic pop. (look proposed)                                                            |

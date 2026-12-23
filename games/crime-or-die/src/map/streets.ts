@@ -311,6 +311,8 @@ export function layStreets(
     return { name: q.name, zone: q.zone, theme: q.theme, landmark: -1, x, y };
   });
   const list = new PolyList();
+  /** The blocks up to the middle of their roads. */
+  const whole: Poly[] = [];
   const blockDistrict: number[] = [];
   // The airport is one block, whatever its shape.
   if (field) {
@@ -339,6 +341,7 @@ export function layStreets(
       Math.abs(hy - hill.y) < hill.along + hill.deep;
     // A racecourse, a mall or a quarry takes the whole big block.
     const parts = heart && theme.big ? [cell] : streets(cell, depth, length, order, reach, rng);
+    whole.push(...parts);
     const kerbs: { kerb: Poly; kind: number }[] = [];
     for (const block of parts) {
       // Along its border a zone runs into the next one, a block here and a block there.
@@ -410,6 +413,7 @@ export function layStreets(
     districts,
     blockDistrict: Int16Array.from(blockDistrict),
     roads,
+    streets: makeNetwork(whole, crossings, warp, true),
     transit,
     station,
     labels,

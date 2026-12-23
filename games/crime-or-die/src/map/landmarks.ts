@@ -10,7 +10,7 @@ import type { LandmarkName } from "./themes";
 import { PARKING, PATH, SPORT, SPOT, type SpotName } from "./types";
 
 /** `a` runs along the long side from the middle of the plot, `b` across. */
-class Plot {
+export class Plot {
   readonly box: Box;
   readonly x: number;
   readonly y: number;

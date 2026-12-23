@@ -28,21 +28,8 @@ export const PLACES = {
   markchop: sign("markchop"),
   markspray: sign("markspray"),
   markstore: sign("markstore"),
-  /** A car transporter with its ramp down. You drive up from behind and fly over the cab. */
-  ramptruck: {
-    big: true,
-    solids: (s, dice) => {
-      const c = one([RED, [66, 104, 150], [206, 150, 60]] as Colour[], dice);
-      s.box([6.4, 9], [-1.25, 1.25], [0.5, 2.5], c);
-      s.box([7.4, 8.8], [-1.1, 1.1], [1.6, 2.4], GLASS);
-      s.box([-7.5, 6], [-1.7, 1.7], [0.05, 0.3], STEEL, PATTERN.stripes, 2.9);
-      for (const b of [-1.75, 1.75])
-        s.box([-7.5, 6], [b - 0.12, b + 0.12], [0.1, 0.5], YELLOW, PATTERN.plain, 3.1);
-      for (const a of [1, 4.6]) s.box([a - 0.2, a + 0.2], [-1.4, 1.4], [0, 1.6], DARK);
-      for (const a of [2.8, 7])
-        for (const b of [-1.3, 1.3]) s.box([a - 0.5, a + 0.5], [b - 0.2, b + 0.2], [0, 1], DARK);
-    },
-  },
+  /** The map still has a place for it, but these trucks drive around now: see `drive/vehicles.ts`. */
+  ramptruck: {},
   /** A heap of earth that somebody drove smooth, with old tyres along it. */
   dirtramp: {
     big: true,
@@ -53,20 +40,29 @@ export const PLACES = {
         for (const a of [-4, -1.4, 1.2, 3.6]) s.round(a, b, 0.6, [0, 0.7], DARK);
     },
   },
-  /** A jetty with a lit door: the way in by boat. */
+  /** A jetty with a lit roof you walk under: the way in by boat. `traffic/piers.ts` knows its floor. */
   waterdoor: {
     big: true,
     solids: (s, dice) => {
-      s.box([-3, 14], [-2, 2], [0.2, 0.8], WOOD, PATTERN.planks);
-      s.box([10, 14], [-6, 6], [0.2, 0.8], WOOD, PATTERN.planks);
-      for (const a of [2, 7, 12]) for (const b of [-2, 2]) s.round(a, b, 0.25, [-2, 1.8], DARK);
-      s.box([-4, 0], [-2.6, 2.6], [0, 3.4], CONCRETE);
-      s.box([-0.1, 0.2], [-1.4, 1.4], [0.8, 3], WARM, PATTERN.light);
+      // Its floor lies as high as the street, or you would walk in it up to your knees.
+      // A bit above the shadows, that lie on 0.02.
+      s.box([-4.4, 10], [-2, 2], [-0.6, 0.06], WOOD, PATTERN.planks);
+      s.box([10, 14], [-6, 6], [-0.6, 0.06], WOOD, PATTERN.planks);
+      for (const a of [2, 7, 12]) for (const b of [-2, 2]) s.round(a, b, 0.25, [-2, 1], DARK);
+      for (const a of [-4, 0.2])
+        for (const b of [-2.6, 2.6])
+          s.box([a - 0.14, a + 0.14], [b - 0.14, b + 0.14], [0, 3.4], CONCRETE);
+      for (const b of [-2.6, 2.6]) s.box([-4, 0.2], [b - 0.07, b + 0.07], [0, 1.1], CONCRETE);
+      s.box([-3.4, -0.4], [-0.12, 0.12], [3.2, 3.36], WARM, PATTERN.light);
       s.box([-4.4, 0.6], [-3, 3], [3.4, 3.8], [106, 74, 130]);
-      // The boat that waits there.
+      // The boat that waits there, with a floor to stand on between its sides.
       const c = one([RED, PAPER, [70, 120, 170]] as Colour[], dice, 3);
-      s.box([4, 9.6], [3, 5], [-0.6, 0.6], c);
-      s.box([5, 7], [3.3, 4.7], [0.6, 1.4], GLASS);
+      s.box([4, 9.6], [2.25, 4.3], [-0.6, 0.06], [128, 92, 62], PATTERN.planks);
+      for (const b of [2.25, 4.14]) s.box([4, 9.2], [b, b + 0.16], [0.02, 0.6], c);
+      s.box([4, 4.16], [2.25, 4.3], [0.02, 0.6], c);
+      s.box([8.6, 9.6], [2.6, 3.95], [0.02, 0.5], c);
+      s.box([7.4, 7.6], [2.45, 4.1], [0.5, 1.4], GLASS);
+      s.box([5, 5.5], [2.6, 3.95], [0.02, 0.4], [150, 104, 70]);
     },
     glow: [255, 206, 140, 130, 16, 0],
   },

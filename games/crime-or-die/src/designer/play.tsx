@@ -1,0 +1,414 @@
+/** Walking and driving through the map yourself: the thumb stick, the keys, the buttons and what you see. */
+import { useEffect, useRef, useState } from "react";
+import type { CityView } from "../draw/index";
+import { STEP, speedOf } from "../drive/car";
+import type { System } from "../map/index";
+import type { Choice, Departure } from "../play/travel";
+import type { Wish, World } from "../play/world";
+import { VENDORS } from "../shops/carts";
+import { type Goods, SHOP_KINDS } from "../shops/kinds";
+
+const KEYS: Record<string, "up" | "down" | "left" | "right" | "hand" | "run"> = {
+  ArrowUp: "up",
+  KeyW: "up",
+  ArrowDown: "down",
+  KeyS: "down",
+  ArrowLeft: "left",
+  KeyA: "left",
+  ArrowRight: "right",
+  KeyD: "right",
+  Space: "hand",
+  ShiftLeft: "run",
+  ShiftRight: "run",
+};
+/** Pixels: nothing happens below the first, and the second is as far as it goes. */
+const [DEAD, FULL] = [8, 62];
+
+interface Seen {
+  car: string | null;
+  speed: number;
+  near: string | null;
+  trailer: boolean;
+  damage: number;
+  score: number;
+  swims: boolean;
+  /** The shop they are in, and what they can buy when they stand at the till. */
+  shop: { name: string; slogan: string } | null;
+  /** They are really in it, not at a cart on the street. */
+  indoors: boolean;
+  goods: readonly Goods[];
+  bag: number;
+  /** The sign of the stop they stand at, and what they can do there. */
+  board: { name: string; list: Departure[] } | null;
+  choices: Choice[];
+  /** The tram or train they are in, and where it stops next. */
+  ride: { title: string; next: string; stops: { name: string; seconds: number }[] } | null;
+  station: boolean;
+}
+
+/** The stops you can go to at once, to try them. */
+const STOPS: [System, string][] = [
+  ["bus", "Bus"],
+  ["tram", "Tram"],
+  ["metro", "Metro"],
+  ["express", "Elevated train"],
+];
+
+/** "now", "40 s", "3 min". */
+const waitText = (seconds: number) =>
+  seconds < 1
+    ? "now"
+    : seconds < 60
+      ? `${Math.ceil(seconds)} s`
+      : `${Math.round(seconds / 60)} min`;
+
+function rideOf(world: World, view: CityView): Seen["ride"] {
+  const now = world.travels?.now;
+  if (now?.kind !== "ride") return null;
+  const stops = view.nextStops(now.id);
+  return { title: now.title, next: stops[0] ? `Next: ${stops[0].name}` : "", stops };
+}
+
+export function Play({ view, onStop }: { view: CityView; onStop: () => void }) {
+  const [seen, setSeen] = useState<Seen | null>(null);
+  const stick = useRef<HTMLDivElement>(null);
+  const knob = useRef<HTMLElement>(null);
+  const touch = useRef<{ id: number; x: number; y: number; dx: number; dy: number } | null>(null);
+  const held = useRef(new Set<string>());
+  const hand = useRef(false);
+  const ease = useRef(0);
+  /** With fingers there is a stick and a big button. With keys and a mouse those are only in the way. */
+  const [fingers, setFingers] = useState(() => window.matchMedia("(pointer: coarse)").matches);
+  /** Two fingers on the map: how far apart they were. */
+  const pinch = useRef<{ points: Map<number, [number, number]>; far: number }>({
+    points: new Map(),
+    far: 0,
+  });
+
+  useEffect(() => {
+    const world = view.startPlay();
+    if (!world) return;
+    const { current: keys } = held;
+    view.wish = (): Wish => {
+      const t = touch.current;
+      const goal = (keys.has("right") ? 1 : 0) - (keys.has("left") ? 1 : 0);
+      // Keys are all or nothing, so the wheel turns there in a moment instead of at once.
+      const most = STEP / (goal === 0 ? 0.08 : 0.12);
+      ease.current += Math.max(-most, Math.min(most, goal - ease.current));
+      const push = t ? Math.min(1, Math.max(0, Math.hypot(t.dx, t.dy) - DEAD) / FULL) : 0;
+      return {
+        toward: t ? Math.atan2(t.dy, t.dx) : 0,
+        push,
+        gas: keys.has("up") ? 1 : 0,
+        brake: keys.has("down") ? 1 : 0,
+        turn: world.hero.car ? ease.current : goal,
+        hand: hand.current || keys.has("hand"),
+        run: hand.current || keys.has("run"),
+      };
+    };
+    const timer = setInterval(() => {
+      const { car, swims } = world.hero;
+      setSeen({
+        car: car?.vehicle.label ?? null,
+        speed: car ? Math.round(speedOf(car) * 3.6) : 0,
+        near: world.within()?.label ?? null,
+        trailer: Boolean(car?.trailer) && car !== null && speedOf(car) < 2,
+        damage: car?.damage ?? 0,
+        score: world.score,
+        swims,
+        shop: world.place(),
+        indoors: world.inside !== null,
+        goods: world.offer()?.goods ?? [],
+        bag: world.bag.length,
+        board: world.board(),
+        choices: world.choices(),
+        ride: rideOf(world, view),
+        station: world.travels?.now?.kind === "station",
+      });
+    }, 120);
+    const down = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const k = KEYS[e.code];
+      const number = /^(?:Digit|Numpad)([1-9])$/.exec(e.code)?.[1];
+      if (k) keys.add(k);
+      else if ((e.code === "KeyE" || e.code === "Enter") && !e.repeat) world.use();
+      else if (e.code === "KeyQ" && !e.repeat) world.drop();
+      else if (number && !e.repeat) world.buy(Number(number) - 1);
+      else if (e.key === "+" || e.key === "=") view.zoomBy(0.85);
+      else if (e.key === "-") view.zoomBy(1 / 0.85);
+      else if (e.code === "Escape") onStop();
+      else return;
+      setFingers(false);
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    const up = (e: KeyboardEvent) => {
+      const k = KEYS[e.code];
+      if (k) keys.delete(k);
+    };
+    const away = () => {
+      keys.clear();
+      touch.current = null;
+      hand.current = false;
+    };
+    const wheel = (e: WheelEvent) => {
+      if ((e.target as Element).closest("select, .cod-play-board")) return;
+      e.preventDefault();
+      // A mouse counts in lines in some browsers, a touchpad always in pixels.
+      const pixels = e.deltaMode === 1 ? e.deltaY * 24 : e.deltaY;
+      view.zoomBy(Math.exp(Math.max(-120, Math.min(120, pixels)) * (e.ctrlKey ? 0.008 : 0.0016)));
+    };
+    window.addEventListener("wheel", wheel, { passive: false });
+    window.addEventListener("keydown", down, true);
+    window.addEventListener("keyup", up, true);
+    window.addEventListener("blur", away);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("wheel", wheel);
+      window.removeEventListener("keydown", down, true);
+      window.removeEventListener("keyup", up, true);
+      window.removeEventListener("blur", away);
+      view.stopPlay();
+    };
+  }, [view, onStop]);
+
+  // Safari begins to select text or shows its magnifier when a thumb stays down, whatever the styles say.
+  // Only stopping the touch itself helps, and React cannot do that. Buttons and lists keep theirs.
+  const whole = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const el = whole.current;
+    if (!el) return;
+    const stop = (e: TouchEvent) => {
+      const on = e.target as Element;
+      const main = on.closest(".cod-play-main") !== null;
+      if (e.cancelable && (main || !on.closest("button, select"))) e.preventDefault();
+    };
+    el.addEventListener("touchstart", stop, { passive: false });
+    return () => el.removeEventListener("touchstart", stop);
+  }, []);
+
+  /** Shows the stick where the thumb went down. */
+  const show = () => {
+    const t = touch.current;
+    const [box, dot] = [stick.current, knob.current];
+    if (!box || !dot) return;
+    box.hidden = t === null;
+    if (!t) return;
+    const area = box.parentElement?.getBoundingClientRect();
+    box.style.translate = `${t.x - (area?.left ?? 0)}px ${t.y - (area?.top ?? 0)}px`;
+    const far = Math.max(1, Math.hypot(t.dx, t.dy) / FULL);
+    dot.style.translate = `${t.dx / far}px ${t.dy / far}px`;
+  };
+  /** Metres between two fingers on the map, or 0. */
+  const apart = () => {
+    const [p, q] = [...pinch.current.points.values()];
+    return p && q ? Math.hypot(p[0] - q[0], p[1] - q[1]) : 0;
+  };
+  const end = (id: number) => {
+    pinch.current.points.delete(id);
+    if (touch.current?.id !== id) return;
+    touch.current = null;
+    show();
+  };
+  const world = view.play;
+  const inCar = seen?.car !== null && seen !== null;
+  return (
+    <section className="cod-play" aria-label="Walk and drive around" ref={whole}>
+      <div
+        className="cod-play-pad"
+        onPointerDown={(e) => {
+          setFingers(e.pointerType !== "mouse");
+          if (e.pointerType === "mouse") return;
+          e.currentTarget.setPointerCapture(e.pointerId);
+          const { points } = pinch.current;
+          points.set(e.pointerId, [e.clientX, e.clientY]);
+          if (points.size === 2) {
+            // A second finger: no more walking, but closer or further away.
+            pinch.current.far = apart();
+            touch.current = null;
+            show();
+            return;
+          }
+          if (touch.current) return;
+          touch.current = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0 };
+          show();
+        }}
+        onPointerMove={(e) => {
+          const { points } = pinch.current;
+          if (points.has(e.pointerId)) points.set(e.pointerId, [e.clientX, e.clientY]);
+          const far = apart();
+          if (far > 0) {
+            if (pinch.current.far > 0) view.zoomBy(pinch.current.far / far);
+            pinch.current.far = far;
+            return;
+          }
+          const t = touch.current;
+          if (t?.id !== e.pointerId) return;
+          [t.dx, t.dy] = [e.clientX - t.x, e.clientY - t.y];
+          show();
+        }}
+        onPointerUp={(e) => end(e.pointerId)}
+        onPointerCancel={(e) => end(e.pointerId)}
+      >
+        <div className="cod-play-stick" ref={stick} hidden>
+          <i ref={knob} />
+        </div>
+      </div>
+      <header>
+        <p>
+          <strong>
+            {inCar
+              ? `${seen.speed} km/h`
+              : (seen?.ride?.title ??
+                seen?.shop?.name ??
+                (seen?.station ? "Station" : seen?.swims ? "Swimming" : "On foot"))}
+          </strong>
+          <span>
+            {seen?.car ??
+              seen?.ride?.next ??
+              seen?.shop?.slogan ??
+              (fingers ? "Drag to walk, further to run" : "WASD to walk, Shift to run")}
+          </span>
+        </p>
+        {inCar && seen.damage > 5 && (
+          <meter min={0} max={100} value={100 - seen.damage} aria-label="How whole the car is" />
+        )}
+        <output>${(seen?.score ?? 0).toLocaleString("en")}</output>
+        {!inCar && (
+          <select
+            aria-label="Go to a shop or a stop"
+            value=""
+            onChange={(e) => {
+              const stop = STOPS.find(([system]) => `stop-${system}` === e.target.value);
+              if (stop) world?.visitStop(stop[0]);
+              else if (e.target.value.startsWith("cart-")) world?.visitCart(e.target.value);
+              else if (e.target.value.startsWith("mall:")) world?.visitMall(e.target.value);
+              else world?.visit(e.target.value);
+              e.target.blur();
+            }}
+          >
+            <option value="">Go to</option>
+            <optgroup label="Closest stop">
+              {STOPS.map(([system, label]) => (
+                <option key={system} value={`stop-${system}`}>
+                  {label}
+                </option>
+              ))}
+            </optgroup>
+            <optgroup label="Malls">
+              {world?.malls.map((u) => (
+                <option key={u.key} value={u.key}>
+                  {u.title.name} ({u.mall?.levels} floor{u.mall?.levels === 1 ? "" : "s"})
+                </option>
+              ))}
+            </optgroup>
+            <optgroup label="Food carts">
+              {VENDORS.map((v) => (
+                <option key={v.id} value={v.id}>
+                  {v.name}
+                </option>
+              ))}
+            </optgroup>
+            <optgroup label="Shops">
+              {SHOP_KINDS.map((k) => (
+                <option key={k.id} value={k.id}>
+                  {k.name}
+                </option>
+              ))}
+            </optgroup>
+          </select>
+        )}
+        <button type="button" onClick={onStop}>
+          Stop
+        </button>
+      </header>
+      {seen?.indoors && seen.shop && (
+        // Another shop is another label, so it comes up again.
+        <p className="cod-play-enter" key={seen.shop.name} role="status">
+          <small>Now entering</small>
+          <strong>{seen.shop.name}</strong>
+          <span>{seen.shop.slogan}</span>
+        </p>
+      )}
+      {seen && seen.goods.length > 0 && (
+        <ul className="cod-play-goods" aria-label="For sale">
+          {seen.goods.map((g, i) => (
+            <li key={g.name}>
+              <button type="button" disabled={g.price > seen.score} onClick={() => world?.buy(i)}>
+                <span>
+                  {!fingers && <kbd>{i + 1}</kbd>} {g.name}
+                </span>{" "}
+                <b>${g.price}</b>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {seen?.ride && (
+        <section className="cod-play-board" aria-label="Next stops">
+          <ol>
+            {seen.ride.stops.map((s) => (
+              <li key={s.name}>
+                <span>{s.name}</span>
+                <time>{waitText(s.seconds)}</time>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
+      {seen?.board && (
+        <section className="cod-play-board" aria-label="Departures">
+          <strong>{seen.board.name}</strong>
+          <ul>
+            {seen.board.list.slice(0, 5).map((d) => (
+              <li key={`${d.title} ${d.towards}`}>
+                <b style={{ background: `rgb(${d.colour.join(" ")})` }}>{d.title}</b>
+                <span>{d.towards}</span>
+                <time>{waitText(d.in)}</time>
+                {d.via.length > 0 && <small>{d.via.join(" · ")}</small>}
+              </li>
+            ))}
+          </ul>
+          {seen.board.list.length === 0 && <span>Nothing comes here now</span>}
+        </section>
+      )}
+      <footer>
+        {seen?.choices.map((c, i) => (
+          <button key={c.label} type="button" onClick={c.act}>
+            {!fingers && i === 0 && <kbd>E</kbd>} {c.label}
+          </button>
+        ))}
+        {seen?.trailer && (
+          <button type="button" onClick={() => world?.drop()}>
+            {!fingers && <kbd>Q</kbd>} Drop trailer
+          </button>
+        )}
+        {(inCar || seen?.near) && (
+          <button type="button" onClick={() => world?.use()}>
+            {!fingers && !seen?.choices.length && <kbd>E</kbd>}{" "}
+            {inCar ? "Get out" : `Steal ${seen?.near}`}
+          </button>
+        )}
+        {fingers && (
+          <button
+            type="button"
+            className="cod-play-main"
+            onPointerDown={(e) => {
+              e.currentTarget.setPointerCapture(e.pointerId);
+              hand.current = true;
+            }}
+            onPointerUp={() => {
+              hand.current = false;
+            }}
+            onPointerCancel={() => {
+              hand.current = false;
+            }}
+            onContextMenu={(e) => e.preventDefault()}
+          >
+            {inCar ? "Hand­brake" : "Run"}
+          </button>
+        )}
+      </footer>
+    </section>
+  );
+}

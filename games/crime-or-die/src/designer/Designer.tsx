@@ -29,10 +29,12 @@ import {
 } from "../map/index";
 import { type Check, type Score, scoreMap } from "../score/score";
 import { type Picked, StopBoard, stopAt } from "./board";
+import { Buildings } from "./buildings";
 import { Groups } from "./controls";
 import { attachHands, limitZoom, zoomAt } from "./hands";
 import { Icons } from "./icons";
 import { FollowBar, type Followed, Lift } from "./lift";
+import { Play } from "./play";
 import { Menu, NamePopup, SurePopup } from "./popups";
 import { Scores, type Tour, TourBar } from "./scores";
 import {
@@ -161,7 +163,14 @@ function Studio({ link }: { link: FromLink }) {
   /** Set when the generator no longer makes the map this link was made of. */
   const [drift, setDrift] = useState<{ was: string; now: string } | null>(null);
   const [fps, setFps] = useState(0);
-  const [stats, setStats] = useState<Stats>({ calls: 0, triangles: 0, things: 0, waiting: 0 });
+  const [stats, setStats] = useState<Stats>({
+    calls: 0,
+    triangles: 0,
+    things: 0,
+    waiting: 0,
+    alive: 0,
+    living: 0,
+  });
   const [result, setResult] = useState<SpeedResult | "running" | null>(null);
   const [labels, setLabels] = useState<Label[]>([]);
   const [mine, setMine] = useState(readMine);
@@ -192,6 +201,11 @@ function Studio({ link }: { link: FromLink }) {
   const [followed, setFollowed] = useState<Followed | null>(null);
   /** The floors of what is on the screen. Changes when you move over the map. */
   const [storeys, setStoreys] = useState<Storeys[]>([]);
+  /** Somebody walks and drives around in the map. */
+  const [playing, setPlaying] = useState(false);
+  /** Somebody looks at the buildings one by one. */
+  const [buildings, setBuildings] = useState(false);
+  const stopPlaying = useCallback(() => setPlaying(false), []);
   /** Plans trips over this map. Made when someone plans the first one. */
   const trips = useRef<Trips | null>(null);
   /** What a tap on the map does: it opens a board, or fills in a trip. */
@@ -274,6 +288,8 @@ function Studio({ link }: { link: FromLink }) {
         return;
       }
       letGo();
+      setPlaying(false);
+      setBuildings(false);
       worker.current?.terminate();
       const w = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
       worker.current = w;
@@ -405,6 +421,12 @@ function Studio({ link }: { link: FromLink }) {
       if (now - since > 500) {
         setFps(Math.round((count * 1000) / (now - since)));
         setStats(v.stats);
+        // The clock goes on, and the slider goes with it.
+        const hour = v.sky.readHour();
+        if (hour !== latest.current["time-of-day"]) {
+          latest.current = { ...latest.current, "time-of-day": hour };
+          setValues((s) => ({ ...s, "time-of-day": hour }));
+        }
         since = now;
         count = 0;
       }
@@ -564,6 +586,20 @@ function Studio({ link }: { link: FromLink }) {
       }
     }
     return camera;
+  };
+  /** On the street in the middle of the screen, or in downtown when you look from far away. */
+  const startPlaying = () => {
+    const v = view.current;
+    if (!v) return;
+    letGo();
+    if (v.camera.height > 700) v.camera = nearestStreet() ?? v.camera;
+    // From below the ground there is no street to walk on.
+    if (floorOf(values) < 0) change("show-level", "all");
+    [setBoard, setTrip, setTour, setPanel].forEach((close) => {
+      close(null);
+    });
+    setBuildings(false);
+    setPlaying(true);
   };
   const lookAt = (camera: Camera | null) => {
     letGo();
@@ -1086,7 +1122,32 @@ function Studio({ link }: { link: FromLink }) {
           >
             Trip
           </button>
+          <button
+            type="button"
+            title="Look at every building up close, also from the inside"
+            aria-pressed={buildings}
+            disabled={!info || busy !== null}
+            onClick={() => {
+              setTour(null);
+              if (floorOf(values) < 0) change("show-level", "all");
+              setBuildings(!buildings);
+            }}
+          >
+            Buildings
+          </button>
+          <button
+            type="button"
+            title="Walk around, steal a car and drive it"
+            disabled={!info || busy !== null}
+            onClick={startPlaying}
+          >
+            Play
+          </button>
         </div>
+        {playing && view.current && <Play view={view.current} onStop={stopPlaying} />}
+        {buildings && !playing && view.current && (
+          <Buildings view={view.current} onClose={() => setBuildings(false)} />
+        )}
         {info && (
           <Lift
             storeys={storeys}
@@ -1251,6 +1312,10 @@ function Studio({ link }: { link: FromLink }) {
                 <dd>{stats.calls}</dd>
                 <dt>Small things</dt>
                 <dd>{stats.things.toLocaleString("en")}</dd>
+                <dt>Cars and people</dt>
+                <dd>
+                  {stats.alive}, in {stats.living.toFixed(1)} ms
+                </dd>
                 {info && (
                   <>
                     <dt>Islands</dt>

@@ -433,29 +433,3 @@ export function thing(s: Solids, o: Station, t: StationThing, look: ThingLook) {
     p.box([ma - 0.8, ma + 0.8], [mb - 0.12, mb + 0.12], [z + 2.4, z + 2.46], PAPER, PATTERN.light);
   }
 }
-
-/** Whether nothing stands on this spot of a floor, `room` metres around it. */
-export function isFree(o: Station, a: number, b: number, z: number, room: number): boolean {
-  if (
-    o.things.some(
-      (t) =>
-        t.kind !== "roof" &&
-        Math.abs(t.z - z) < 1.5 &&
-        a > t.a[0] - room &&
-        a < t.a[1] + room &&
-        b > t.b[0] - room &&
-        b < t.b[1] + room,
-    )
-  ) {
-    return false;
-  }
-  return o.ways.every(({ from, to, wide }) => {
-    const long = Math.hypot(to[0] - from[0], to[1] - from[1]) || 1;
-    const [ux, uy] = [(to[0] - from[0]) / long, (to[1] - from[1]) / long];
-    const d = (a - from[0]) * ux + (b - from[1]) * uy;
-    if (d < -room || d > long + room) return true;
-    if (Math.abs((b - from[1]) * ux - (a - from[0]) * uy) > wide / 2 + room) return true;
-    const high = from[2] + ((to[2] - from[2]) * Math.min(long, Math.max(0, d))) / long - z;
-    return high > 2.6 || high < -4;
-  });
-}

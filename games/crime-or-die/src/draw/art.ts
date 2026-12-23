@@ -566,6 +566,245 @@ const PAINT: Record<string, Look> = {
     lit: 1.7,
     roof: 0,
   },
+  // A busier city. Dark walls for what lives at night, so the neon has something to shine against.
+  "crown-tower": {
+    ...base,
+    wall: [0.24, 0.22, 0.32],
+    trim: [0.9, 0.74, 0.44],
+    bay: 2.4,
+    glass: 0.7,
+    lit: 1.3,
+  },
+  "blade-tower": {
+    ...base,
+    wall: [0.16, 0.24, 0.3],
+    trim: [0.44, 0.72, 0.76],
+    bay: 2.8,
+    glass: 0.62,
+  },
+  "stack-tower": {
+    ...pale,
+    roofs: [
+      [0.44, 0.42, 0.46],
+      [0.36, 0.42, 0.44],
+      [0.48, 0.42, 0.38],
+    ],
+    bay: 3.2,
+    glass: 0.74,
+  },
+  "plaza-tower": { ...pale, wall: [0.3, 0.34, 0.4], bay: 2.4, glass: 0.82, lit: 1.2 },
+  "pencil-row": {
+    ...brick,
+    wall: [0.3, 0.2, 0.26],
+    roofs: [
+      [0.3, 0.26, 0.32],
+      [0.34, 0.24, 0.24],
+      [0.24, 0.28, 0.34],
+    ],
+    bay: 2.4,
+    glass: 0.62,
+    lit: 1.5,
+  },
+  "karaoke-tower": {
+    ...base,
+    wall: [0.24, 0.14, 0.32],
+    roofs: one([0.28, 0.2, 0.36]),
+    bay: 6,
+    glass: 0.24,
+    lit: 1.6,
+  },
+  "screen-corner": {
+    ...base,
+    wall: [0.18, 0.18, 0.24],
+    roofs: one([0.26, 0.26, 0.33]),
+    glass: 0.7,
+  },
+  theatre: {
+    ...brick,
+    wall: [0.42, 0.18, 0.18],
+    roofs: one([0.36, 0.2, 0.22]),
+    trim: [0.88, 0.7, 0.42],
+    bay: 7,
+    glass: 0.3,
+  },
+  casino: {
+    ...seaside,
+    wall: [0.4, 0.16, 0.24],
+    roofs: one([0.46, 0.2, 0.28]),
+    trim: [0.94, 0.76, 0.4],
+    lit: 1.6,
+  },
+  "grand-hotel": {
+    ...pale,
+    wall: [0.5, 0.44, 0.38],
+    roofs: one([0.38, 0.48, 0.42]),
+    trim: [0.9, 0.8, 0.56],
+    bay: 3,
+    lit: 1.3,
+  },
+  "shopping-arcade": {
+    ...pale,
+    wall: [0.46, 0.38, 0.32],
+    roofs: one([0.46, 0.34, 0.28]),
+    trim: [0.8, 0.7, 0.54],
+  },
+  "shop-row": {
+    ...brick,
+    roofs: [
+      [0.36, 0.26, 0.3],
+      [0.28, 0.32, 0.38],
+      [0.42, 0.32, 0.24],
+    ],
+    bay: 3.4,
+    lit: 1.3,
+  },
+  "night-club": {
+    ...base,
+    wall: [0.12, 0.1, 0.18],
+    roofs: one([0.2, 0.16, 0.28]),
+    trim: [0.72, 0.3, 0.7],
+    bay: 0,
+    roof: 0,
+  },
+  "garage-shops": {
+    ...works,
+    wall: [0.4, 0.38, 0.42],
+    roofs: one([0.3, 0.29, 0.34]),
+    bay: 5,
+    floor: 3.4,
+    lit: 0.8,
+    roof: 4,
+  },
+  "news-tower": { ...base, wall: [0.2, 0.26, 0.36], trim: [0.92, 0.6, 0.36], bay: 2.8, glass: 0.6 },
+  "food-hall": {
+    ...brick,
+    wall: [0.4, 0.22, 0.18],
+    roofs: one([0.34, 0.3, 0.3]),
+    trim: [0.86, 0.68, 0.42],
+  },
+  drugstore: {
+    ...pale,
+    wall: [0.44, 0.48, 0.46],
+    roofs: one([0.44, 0.52, 0.48]),
+    trim: [0.4, 0.84, 0.6],
+    lit: 1.4,
+  },
+  "capsule-hotel": {
+    ...pale,
+    wall: [0.5, 0.5, 0.54],
+    roofs: one([0.54, 0.54, 0.58]),
+    bay: 2.6,
+    glass: 0.36,
+  },
+  "gas-station": {
+    ...pale,
+    wall: [0.66, 0.6, 0.5],
+    roofs: one([0.6, 0.34, 0.2]),
+    trim: [0.94, 0.9, 0.8],
+    bay: 0,
+    lit: 1.6,
+  },
+  "drive-through": {
+    ...pale,
+    wall: [0.6, 0.5, 0.36],
+    roofs: [
+      [0.5, 0.2, 0.36],
+      [0.24, 0.46, 0.36],
+      [0.58, 0.38, 0.18],
+    ],
+    trim: [0.94, 0.82, 0.5],
+    bay: 0,
+    lit: 1.6,
+  },
+  "big-box": {
+    ...works,
+    wall: [0.5, 0.52, 0.54],
+    roofs: [
+      [0.22, 0.44, 0.46],
+      [0.46, 0.46, 0.5],
+      [0.5, 0.44, 0.38],
+    ],
+    trim: [0.84, 0.86, 0.86],
+    bay: 0,
+  },
+  "warehouse-club": {
+    ...works,
+    wall: [0.44, 0.44, 0.46],
+    roofs: one([0.38, 0.4, 0.42]),
+    trim: [0.62, 0.86, 0.3],
+    bay: 0,
+  },
+  "furniture-store": {
+    ...works,
+    wall: [0.2, 0.36, 0.28],
+    roofs: one([0.24, 0.4, 0.32]),
+    trim: [0.92, 0.56, 0.74],
+    bay: 0,
+  },
+  "corner-shop": {
+    ...brick,
+    wall: [0.44, 0.3, 0.24],
+    roofs: [
+      [0.4, 0.26, 0.24],
+      [0.32, 0.3, 0.36],
+      [0.44, 0.36, 0.26],
+    ],
+    bay: 3.6,
+  },
+  "wash-block": {
+    ...brick,
+    wall: [0.32, 0.36, 0.44],
+    roofs: one([0.3, 0.34, 0.42]),
+    trim: [0.6, 0.76, 0.86],
+    bay: 3.4,
+  },
+  "tyre-shop": {
+    ...works,
+    wall: [0.44, 0.24, 0.2],
+    roofs: one([0.42, 0.3, 0.28]),
+    trim: [0.86, 0.74, 0.4],
+    bay: 0,
+  },
+  "bowling-hall": {
+    ...seaside,
+    wall: [0.24, 0.3, 0.5],
+    roofs: one([0.3, 0.38, 0.58]),
+    trim: [0.92, 0.88, 0.8],
+    bay: 0,
+  },
+  "beach-club": {
+    ...seaside,
+    wall: [0.7, 0.64, 0.56],
+    roofs: one([0.66, 0.56, 0.44]),
+    trim: [0.4, 0.74, 0.78],
+  },
+  brewery: {
+    ...brick,
+    wall: [0.4, 0.2, 0.16],
+    roofs: one([0.36, 0.24, 0.2]),
+    trim: [0.86, 0.6, 0.3],
+    bay: 5,
+  },
+  gallery: {
+    ...pale,
+    wall: [0.7, 0.68, 0.68],
+    roofs: one([0.62, 0.6, 0.6]),
+    trim: [0.86, 0.84, 0.84],
+    bay: 0,
+  },
+  "garden-centre": {
+    ...farm,
+    wall: [0.36, 0.44, 0.3],
+    roofs: one([0.34, 0.46, 0.3]),
+    trim: [0.8, 0.84, 0.6],
+  },
+  roadhouse: {
+    ...farm,
+    wall: [0.34, 0.22, 0.16],
+    roofs: one([0.36, 0.26, 0.2]),
+    trim: [0.86, 0.5, 0.3],
+    lit: 1.6,
+  },
   // The places a player looks for: one clear colour each, so you know the roof.
   bank: { ...pale, wall: [0.56, 0.52, 0.4], roofs: one([0.3, 0.46, 0.34]), trim: [0.9, 0.8, 0.5] },
   safehouse: { ...brick, roofs: one([0.42, 0.3, 0.5]), trim: [0.86, 0.7, 0.94], roof: 0 },
@@ -610,6 +849,42 @@ const PAINT: Record<string, Look> = {
     trim: [0.92, 0.5, 0.62],
     bay: 6,
     lit: 1.8,
+  },
+  "mall-grand": {
+    ...pale,
+    wall: [0.6, 0.55, 0.6],
+    roofs: [
+      [0.54, 0.5, 0.58],
+      [0.58, 0.5, 0.52],
+      [0.48, 0.52, 0.6],
+    ],
+    trim: [0.96, 0.72, 0.36],
+    bay: 6,
+    lit: 1.9,
+  },
+  "mall-low": {
+    ...pale,
+    wall: [0.58, 0.5, 0.44],
+    roofs: [
+      [0.5, 0.46, 0.46],
+      [0.54, 0.46, 0.4],
+      [0.46, 0.46, 0.5],
+    ],
+    trim: [0.9, 0.42, 0.36],
+    bay: 6,
+    lit: 1.6,
+  },
+  "mall-flats": {
+    ...pale,
+    wall: [0.52, 0.5, 0.54],
+    roofs: [
+      [0.44, 0.42, 0.48],
+      [0.48, 0.42, 0.42],
+      [0.4, 0.44, 0.5],
+    ],
+    trim: [0.4, 0.74, 0.8],
+    bay: 4,
+    lit: 1.5,
   },
   greenhouses: { ...farm, wall: [0.42, 0.5, 0.46], trim: [0.7, 0.78, 0.72], lit: 1.5, roof: 3 },
 };
@@ -778,26 +1053,3 @@ export const ZONE_COLOURS: Rgb[] = [
   [0.25, 0.72, 0.38],
   [0.42, 0.62, 0.92],
 ];
-
-/** Light over the day: hour, colour of the light, how dark it is (0 to 1). */
-export const DAY: [number, Rgb, number][] = [
-  [0, [0.5, 0.55, 0.95], 1],
-  [5, [0.55, 0.58, 0.95], 0.95],
-  [7, [1.2, 1.0, 1.0], 0.3],
-  [9, [1.42, 1.38, 1.32], 0],
-  [16, [1.45, 1.36, 1.22], 0],
-  [18.5, [1.25, 0.95, 0.9], 0.4],
-  [20, [0.98, 0.82, 1.05], 0.8],
-  [22, [0.58, 0.58, 0.98], 1],
-  [24, [0.5, 0.55, 0.95], 1],
-];
-
-export function lightAt(hour: number): { tint: Rgb; dark: number } {
-  let i = 1;
-  while (i < DAY.length - 1 && (DAY[i] as (typeof DAY)[number])[0] < hour) i++;
-  const [h0, a, d0] = DAY[i - 1] as (typeof DAY)[number];
-  const [h1, b, d1] = DAY[i] as (typeof DAY)[number];
-  const t = Math.min(1, Math.max(0, (hour - h0) / (h1 - h0)));
-  const mix = (k: 0 | 1 | 2) => a[k] + (b[k] - a[k]) * t;
-  return { tint: [mix(0), mix(1), mix(2)], dark: d0 + (d1 - d0) * t };
-}
