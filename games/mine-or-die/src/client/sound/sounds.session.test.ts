@@ -9,7 +9,7 @@
  */
 import type { ActionAnswer } from "@games/realtime";
 import { describe, expect, it as vitestIt } from "vitest";
-import { type AreaCache, cacheView } from "../../area/guest";
+import { type AreaCache, cacheView, chunkVersion, chunkWhole } from "../../area/guest";
 import { openTable, type TableRig } from "../../area/harness";
 import { jamLine } from "../../area/jamline";
 import { GROUND } from "../../gen";
@@ -569,6 +569,13 @@ function pageHas(p: Page, w: World, x: number, y: number): boolean {
   return buildingAt(cacheView(cache, head.seed, head.settings), x, y) !== undefined;
 }
 
+/** The page's copy of the chunk that holds (x, y): its version and which full install it is of. */
+function pageChunk(p: Page, x: number, y: number): { ver?: number; whole?: number } {
+  const cache = p.session.area?.get() as AreaCache;
+  const { key } = locate(x, y);
+  return { ver: chunkVersion(cache, key), whole: chunkWhole(cache, key) };
+}
+
 describe("a page that catches up is silent", () => {
   it("a chunk that comes in whole: a guest walks up to a built, planted corner", async () => {
     const w = await boot(2);
@@ -588,6 +595,17 @@ describe("a page that catches up is silent", () => {
     await w.walkTo(1, 92);
     await w.run(6000);
     expect(pageHas(guest, w, row.x, row.y)).toBe(true);
+    expect(only(guest.raw, ...WORLD_NEWS)).toEqual([]);
+
+    // Now a chunk the guest listens to comes in whole again, with news in it: the owner lets go of
+    // what it encoded (as when its cache is full), so it has no version left to build a diff on.
+    const more = freeFrom(w.world(), tree.x + 1, tree.y);
+    const before = pageChunk(guest, more.x, more.y);
+    w.rig.put("belt", more.x, more.y, 0);
+    w.r.world().area.chunks.delete(locate(more.x, more.y).key);
+    await w.run(1500);
+    expect(pageHas(guest, w, more.x, more.y)).toBe(true);
+    expect(pageChunk(guest, more.x, more.y).whole).not.toBe(before.whole);
     expect(only(guest.raw, ...WORLD_NEWS)).toEqual([]);
   }, 120_000);
 
@@ -619,35 +637,49 @@ describe("a page that catches up is silent", () => {
     expect((await w.act(0, place(slot, at.x, at.y, 0))).outcome).toBe("accepted");
     await w.run(1500);
     w.clear();
+    // Built just as the restart begins: no page hears of it before the world comes again.
+    const more = freeFrom(w.world(), at.x + 1, at.y);
+    w.rig.put("belt", more.x, more.y, 0);
+    for (const p of w.pages) expect(pageHas(p, w, more.x, more.y)).toBe(false);
     await w.r.t.restart();
     await w.run(10000);
     for (const p of w.pages) {
       expect(only(p.raw, ...WORLD_NEWS)).toEqual([]);
       expect(pageHas(p, w, at.x, at.y)).toBe(true);
+      expect(pageHas(p, w, more.x, more.y)).toBe(true);
     }
   }, 120_000);
 
   it("a walk back to a chunk that changed while the guest was away", async () => {
     const w = await boot(2);
     const slot = belts(w, 20);
-    await w.teleport(1, 100, 52);
     await w.settle();
     const guest = w.pages[1] as Page;
     const me = w.pos(0);
     const row = freeRow(w.world(), Math.floor(me.x) - 3, Math.floor(me.y) + 2, 4);
+    const end = { x: row.x + 3, y: row.y };
+    // Away: out of hearing of the row's end, but near enough that its chunk is still sent.
+    await w.teleport(1, (Math.floor(end.x / 16) + 2) * 16 + 4, 52);
+    await w.run(SETTLE_MS);
+    w.clear();
+    const before = pageChunk(guest, end.x, end.y);
+
     for (let i = 0; i < 4; i++) {
       expect((await w.act(0, place(slot, row.x + i, row.y, 0))).outcome).toBe("accepted");
     }
     await w.run(1500);
-    expect(pageHas(guest, w, row.x, row.y)).toBe(false);
+    // The guest's page got it as a diff, while it was out of hearing.
+    expect(pageHas(guest, w, end.x, end.y)).toBe(true);
+    expect(pageChunk(guest, end.x, end.y).whole).toBe(before.whole);
+    expect(pageChunk(guest, end.x, end.y).ver).not.toBe(before.ver);
+    expect(only(guest.raw, ...WORLD_NEWS)).toEqual([]);
     w.clear();
 
     await w.walkTo(1, 68);
     await w.run(6000);
-    expect(pageHas(guest, w, row.x, row.y)).toBe(true);
     expect(only(guest.raw, ...WORLD_NEWS)).toEqual([]);
     // The owner, who was here all the time, heard nothing of it either.
-    expect(only((w.pages[0] as Page).raw, "place!")).toEqual([]);
+    expect(only((w.pages[0] as Page).raw, ...WORLD_NEWS)).toEqual([]);
   }, 180_000);
 });
 
@@ -719,7 +751,10 @@ describe("the rest of the sounds, over the session", () => {
     w.rig.give(0, "gear", 1);
     await w.settle();
     const owner = w.pages[0] as Page;
-    const own = ["select", "moveItem", "sell", "refused", "craftDone", "pickUp", "open", "close"];
+    const own = [
+      ...["select", "moveItem", "sell", "turn", "refused"],
+      ...["craftDone", "pickUp", "open", "close"],
+    ];
     const inv = () => invOf(w.r.world(), w.r.idOf(0));
     const slotOf = (item: string) => inv().findIndex((s) => s?.item === item);
     const heard = async (ms = 300): Promise<string[]> => {
@@ -750,8 +785,7 @@ describe("the rest of the sounds, over the session", () => {
     owner.open = 2;
     await w.run(300);
     owner.open = 0;
-    expect(await heard()).toEqual(["select!", "refused!", "open!", "close!"]);
-    expect(only(owner.mixed, "turn")).toEqual([]);
+    expect(await heard()).toEqual(["select!", "turn!", "refused!", "open!", "close!"]);
   }, 120_000);
 
   it("a bump into the water, once, and again only after a step", async () => {
