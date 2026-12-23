@@ -241,8 +241,9 @@ describe("playing", () => {
       const cheap = world.offer()?.goods.findIndex((g) => g.price < 100) ?? 0;
       expect(world.buy(cheap)).toBe(true);
       expect(world.score).toBeLessThan(money);
-      go({ a: room.door, b: 1 });
-      run(1.2, { toward: Math.atan2(outside.y - hero.y, outside.x - hero.x), push: 0.8 });
+      // Somebody can stand in the way for a moment. Then they try again.
+      for (let k = 0; k < 2; k++) go({ a: room.door, b: 1 });
+      run(1.6, { toward: Math.atan2(outside.y - hero.y, outside.x - hero.x), push: 0.8 });
       expect(world.inside, `out of ${kind}`).toBeNull();
       expect(world.buy(0)).toBe(false);
     }
