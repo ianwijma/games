@@ -262,6 +262,8 @@ interface RecoveryRow {
   sizeBytes: number;
   enc: "gzip" | "json";
   body: Uint8Array;
+  /** The run that wrote it, as on `SaveRow`: a run whose only writes were copies may mark the row. */
+  stamp?: string;
 }
 const lockName = (gameId: string, worldId: string) => `games-world:${gameId}:${worldId}`;
 
