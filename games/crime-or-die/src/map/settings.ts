@@ -521,6 +521,10 @@ export const MAP_SETTINGS: Setting[] = [
   num("Streets", "pocket-parks", "Blocks that are a small park", 3, [0, 30], [0, 100], 1, {
     unit: "%",
   }),
+  num("Streets", "zone-mixing", "Zones run into each other", 35, [0, 80], [0, 100], 1, {
+    unit: "%",
+    hint: "Blocks along the border of a zone that go over to the next one. At 0% a zone ends at a road",
+  }),
 
   num(
     "Buildings",

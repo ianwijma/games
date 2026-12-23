@@ -321,14 +321,21 @@ export function dressShore(
   /** A path that follows the shore, halfway between the edge and the road. */
   function trail(run: number[], part: number, half: number, ground: number): Point[] {
     const line: Point[] = [];
+    /** Where the first and the last piece it passes meet the road. */
+    let ends: [Point, Point] | null = null;
     let sway = 0;
     every(run, 38, (p) => {
       const edge = p.sand + p.rock + 5;
       if (p.deep - edge < 12) return;
       sway = clamp(sway + rng.range(-0.16, 0.16), -0.24, 0.24);
       line.push(p.at(edge + (p.deep - edge - 6) * clamp(part + sway, 0.08, 0.9)));
+      const road = p.at(p.deep - 3);
+      ends = [ends ? ends[0] : road, road];
     });
-    if (line.length < 3) return [];
+    if (line.length < 3 || !ends) return [];
+    // It starts and ends at the road, not in the middle of the grass.
+    line.unshift((ends as [Point, Point])[0]);
+    line.push((ends as [Point, Point])[1]);
     const neat = smooth(line, false, 2);
     // Where a bridge comes over, or two parts of the shore are not next to each other, it stops.
     let piece: Point[] = [];

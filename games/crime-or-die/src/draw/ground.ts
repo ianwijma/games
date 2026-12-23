@@ -61,6 +61,11 @@ const isRound = (p: Poly): boolean => {
   return true;
 };
 
+const minus = (a: [number, number], b: [number, number]): [number, number] => [
+  a[0] - b[0],
+  a[1] - b[1],
+];
+
 /** On a hill no side of a triangle is longer than this, in metres, so the ground bends with it. */
 const HILL_STEP = 44;
 
@@ -327,10 +332,30 @@ export function coastMesh(coast: Coast): Uint8Array<ArrayBuffer> {
     (i) => [below(i), below(i)],
   );
   const road: Side = (i) => [at(city, i * 2), at(city, i * 2 + 1)];
+  // Behind it lies grass, or the concrete of the port. Marsh and paving lie on top of the grass, and
+  // end little by little: marsh in loose clumps, paving in a curve towards the road.
+  let round = 0;
+  for (let i = 0; i < n; i++) round += Math.hypot(...minus(road(i), road((i + 1) % n)));
+  const back = (s: number, metres: number) =>
+    soft((i) => (look(i).back === s ? 1 : 0), Math.max(1, Math.round((metres * n) / round)));
+  const [marsh, paved] = [back(SURFACE.reeds, 45), back(SURFACE.pavement, 75)];
+  const ease = (t: number) => t * t * (3 - 2 * t);
+  const top: Side = (i) => spot(i, wallTop(i));
+  strip(top, road, (i) => (look(i).back === SURFACE.quay ? SURFACE.quay : SURFACE.grass));
   strip(
-    (i) => spot(i, wallTop(i)),
+    top,
     road,
-    (i) => look(i).back,
+    (i) => (of(marsh, i) + of(marsh, (i + 1) % n) > 0 && look(i).back !== SURFACE.quay ? SURFACE.reeds : -1),
+    (i) => [of(marsh, i) * 255, of(marsh, i) * 255],
+  );
+  strip(
+    (i) => {
+      const [[ax, ay], [bx, by]] = [top(i), road(i)];
+      const t = ease(Math.max(0, of(paved, i) * 2 - 1));
+      return [bx + (ax - bx) * t, by + (ay - by) * t];
+    },
+    road,
+    (i) => (of(paved, i) + of(paved, (i + 1) % n) > 0 ? SURFACE.pavement : -1),
   );
   // A promenade next to the coast road.
   const wide = (i: number) => {

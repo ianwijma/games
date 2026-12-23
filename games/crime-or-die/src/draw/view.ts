@@ -415,7 +415,7 @@ export class CityView {
         // The sun stands in the north-west: what rises towards the south-east faces it.
         const light = (east * 0.65 + south * 0.76) * 3.4;
         data[(j * w + i) * 2] = up(i, j);
-        data[(j * w + i) * 2 + 1] = Math.max(-0.5, Math.min(0.6, light));
+        data[(j * w + i) * 2 + 1] = Math.max(-0.5, Math.min(0.34, light));
       }
     }
     gl.bindTexture(gl.TEXTURE_2D, this.landSheet);

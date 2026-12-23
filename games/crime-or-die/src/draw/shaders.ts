@@ -205,6 +205,11 @@ void main() {
     float pool = hash(ivec2(floor(vPos / vec2(13.0, 8.0))), 17) * 0.5 + hash(ivec2(floor(vPos / vec2(3.0, 1.5))), 18) * 0.5;
     if (pool > 0.76) c = mix(c, base[${S.shallow}], 0.75);
     else if (pool < 0.22) c = mix(c, vec3(0.20, 0.29, 0.17), 0.7);
+    // Where the marsh ends it falls apart in clumps, big ones and small ones.
+    if (vAlpha < 0.995) {
+      float clump = hash(ivec2(floor(vPos / vec2(17.0, 13.0))), 26) * 0.45 + hash(ivec2(floor(vPos / vec2(6.0, 5.0))), 27) * 0.35 + hash(ivec2(floor(vPos / 1.5)), 28) * 0.2;
+      alpha = clump < vAlpha * 0.9 + 0.05 ? 1.0 : 0.0;
+    }
   }
   if (vLand.x > 0.05) {
     // A hill: one side catches the light. On grass a fine line at every step of 8 metres.

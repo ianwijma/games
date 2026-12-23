@@ -10,6 +10,7 @@ import {
   cut,
   emptyPoly,
   extent,
+  holds,
   inset,
   oriented,
   type Poly,
@@ -220,6 +221,61 @@ function streets(p: Poly, depth: number, length: number, order: number, reach: n
   });
 }
 
+const [DOWNTOWN, OLD, RICH, POOR, HOMES, WORKS, LEISURE, LAND] = [0, 1, 2, 3, 4, 5, 6, 7];
+/**
+ * Which zones a block along the border can go over to, per zone. Blocks of the works and the land are
+ * too big for houses, so those only grow outwards.
+ */
+const OVER: Record<number, (number | undefined)[]> = {
+  [DOWNTOWN as number]: [OLD, RICH, POOR, HOMES, LEISURE],
+  [OLD as number]: [DOWNTOWN, RICH, POOR, HOMES, WORKS, LEISURE],
+  [RICH as number]: [DOWNTOWN, OLD, HOMES, LEISURE, LAND],
+  [POOR as number]: [DOWNTOWN, OLD, HOMES, WORKS, LEISURE, LAND],
+  [HOMES as number]: [OLD, RICH, POOR, WORKS, LEISURE, LAND],
+  [LEISURE as number]: [DOWNTOWN, OLD, RICH, HOMES],
+};
+
+/** Tells which big block lies at a spot, or -1. */
+function finder(cells: Poly[]): (x: number, y: number) => number {
+  const boxes = cells.map((p) => [
+    Math.min(...p.x),
+    Math.max(...p.x),
+    Math.min(...p.y),
+    Math.max(...p.y),
+  ]) as [number, number, number, number][];
+  return (x, y) =>
+    boxes.findIndex(
+      ([x0, x1, y0, y1], i) =>
+        x >= x0 && x <= x1 && y >= y0 && y <= y1 && holds(cells[i] as Poly, x, y),
+    );
+}
+
+/** The other zone a block looks at over a main road, if it can become a part of that one. */
+function neighbour(
+  block: Poly,
+  zone: number,
+  zones: Uint8Array,
+  at: (x: number, y: number) => number,
+): number {
+  const n = block.x.length;
+  let best = -1;
+  let long = 40;
+  for (let i = 0; i < n; i++) {
+    if (block.tag[i] === ROAD.street) continue;
+    const j = (i + 1) % n;
+    const [ax, ay] = [block.x[i] as number, block.y[i] as number];
+    const [ex, ey] = [(block.x[j] as number) - ax, (block.y[j] as number) - ay];
+    const len = Math.sqrt(ex * ex + ey * ey);
+    if (len <= long) continue;
+    // Outside lies to the other side of the edge than the block.
+    const cell = at(ax + ex / 2 + (ey / len) * 30, ay + ey / 2 - (ex / len) * 30);
+    const other = cell < 0 ? zone : (zones[cell] as number);
+    if (other === zone || !OVER[zone]?.includes(other)) continue;
+    [best, long] = [other, len];
+  }
+  return best;
+}
+
 export function layStreets(
   settings: Settings,
   plan: Plan,
@@ -240,6 +296,9 @@ export function layStreets(
   const rng = new Rng(seeds.streets, 22, plan.index);
   const order = numberOf(settings, "street-order");
   const pocket = numberOf(settings, "pocket-parks");
+  const mixing = numberOf(settings, "zone-mixing");
+  const mixDice = new Rng(seeds.zones, 24, plan.index);
+  const cellAt = finder(cells);
   const list = new PolyList();
   // The airport is one block, whatever its shape.
   if (field)
@@ -260,10 +319,16 @@ export function layStreets(
       Math.abs(hx - hill.x) < hill.along + hill.deep &&
       Math.abs(hy - hill.y) < hill.along + hill.deep;
     for (const block of streets(cell, depth, length, order, reach, rng)) {
+      // Along its border a zone runs into the next one, a block here and a block there.
+      const other =
+        plan.theme < 0 && mixDice.next() * 100 < mixing
+          ? neighbour(oriented(block), zone, zones, cellAt)
+          : -1;
+      const own = other < 0 ? zone : other;
       for (const kerb of kerbsOf(oriented(bend(block, warp, steep ? 42 : 90)), reach)) {
         // Scraps too small to build on, and now and then a whole block, become a small park.
         const green = area(kerb) < 1400 || rng.next() * 100 < pocket;
-        list.push(kerb, green && zone !== 7 ? PARKS : zone);
+        list.push(kerb, green && own !== LAND ? PARKS : own);
       }
     }
   });

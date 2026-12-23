@@ -177,7 +177,7 @@ describe("the city", () => {
   test("the code of the default city does not change by accident", () => {
     // Also checked in Chromium, Firefox and WebKit. When this changes on purpose, raise
     // GENERATOR_VERSION in link.ts, so the page can warn about old links.
-    expect(makeCity(defaults()).code).toMatchInlineSnapshot(`"647N43"`);
+    expect(makeCity(defaults()).code).toMatchInlineSnapshot(`"K7SKA8"`);
   });
 
   test("every zone is there, close to its share", () => {
@@ -199,6 +199,19 @@ describe("the city", () => {
       expect(industry).toBeGreaterThan(8);
       expect(industry).toBeLessThan(22);
     }
+  });
+
+  test("zones run into each other along their borders, as much as you ask for", () => {
+    const kinds = (mixing: number) =>
+      makeCity({ ...small, "zone-mixing": mixing, "pocket-parks": 0 }).islands.flatMap((i) => [
+        ...i.blocks.kind,
+      ]);
+    const [none, some, all] = [kinds(0), kinds(35), kinds(100)] as [number[], number[], number[]];
+    const moved = (list: number[]) => list.filter((k, i) => k !== none[i]).length;
+    expect(some.length).toBe(none.length);
+    expect(moved(some)).toBeGreaterThan(5);
+    expect(moved(all)).toBeGreaterThan(moved(some) * 1.5);
+    expect(moved(all)).toBeLessThan(none.length / 2);
   });
 
   test("no land gets lost: the city is blocks and roads, with no big empty patches", () => {
@@ -563,6 +576,31 @@ describe("the coast", () => {
           const [x, y] = at(k) as [number, number];
           const off = ((x - ax) * (by - ay) - (y - ay) * (bx - ax)) / long;
           expect(Math.abs(off)).toBeLessThan(0.1);
+        }
+      }
+    }
+  });
+
+  test("the ground of the port stops before the road", () => {
+    const grounds: number[] = [PATH.lot, PATH.dirt, PATH.soil, PATH.quay, PATH.coal, PATH.ore];
+    for (const seed of ["a", "b"]) {
+      const city = makeCity(withSettings({ seed, "harbour-coast": 40 }));
+      for (const i of city.islands) {
+        const road = {
+          x: Array.from(i.shoreKind, (_, k) => i.city[k * 2] as number),
+          y: Array.from(i.shoreKind, (_, k) => i.city[k * 2 + 1] as number),
+          tag: [],
+        };
+        for (let p = 0; p < i.shorePaths; p++) {
+          if (!grounds.includes(i.paths.kind[p] as number)) continue;
+          const [x, y] = centroid(polyAt(i.paths, p));
+          const wet = i.waters.some((w) => {
+            const s = new Stream(w);
+            return Array.from({ length: s.count }, (_, k) => s.spot(k, 0)).some(
+              ([sx, sy]) => Math.hypot(sx - x, sy - y) < 160,
+            );
+          });
+          if (!wet) expect(holds(road, x, y), `${seed}: ${x}, ${y}`).toBe(false);
         }
       }
     }
