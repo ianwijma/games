@@ -778,26 +778,3 @@ export const ZONE_COLOURS: Rgb[] = [
   [0.25, 0.72, 0.38],
   [0.42, 0.62, 0.92],
 ];
-
-/** Light over the day: hour, colour of the light, how dark it is (0 to 1). */
-export const DAY: [number, Rgb, number][] = [
-  [0, [0.5, 0.55, 0.95], 1],
-  [5, [0.55, 0.58, 0.95], 0.95],
-  [7, [1.2, 1.0, 1.0], 0.3],
-  [9, [1.42, 1.38, 1.32], 0],
-  [16, [1.45, 1.36, 1.22], 0],
-  [18.5, [1.25, 0.95, 0.9], 0.4],
-  [20, [0.98, 0.82, 1.05], 0.8],
-  [22, [0.58, 0.58, 0.98], 1],
-  [24, [0.5, 0.55, 0.95], 1],
-];
-
-export function lightAt(hour: number): { tint: Rgb; dark: number } {
-  let i = 1;
-  while (i < DAY.length - 1 && (DAY[i] as (typeof DAY)[number])[0] < hour) i++;
-  const [h0, a, d0] = DAY[i - 1] as (typeof DAY)[number];
-  const [h1, b, d1] = DAY[i] as (typeof DAY)[number];
-  const t = Math.min(1, Math.max(0, (hour - h0) / (h1 - h0)));
-  const mix = (k: 0 | 1 | 2) => a[k] + (b[k] - a[k]) * t;
-  return { tint: [mix(0), mix(1), mix(2)], dark: d0 + (d1 - d0) * t };
-}

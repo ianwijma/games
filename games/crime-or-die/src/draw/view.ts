@@ -30,7 +30,8 @@ import { type Wish, World } from "../play/world";
 import { Flow } from "../traffic/flow";
 import { drawPlay, reachOf } from "./play";
 import { parkedIn } from "./props";
-import { LOOK_COLUMNS, lightAt, looksTexture } from "./art";
+import { gripOf } from "../sky/weather";
+import { LOOK_COLUMNS, looksTexture } from "./art";
 import { bridgesMesh, crossingSolids } from "./bridges";
 import {
   type Bounds,
@@ -85,10 +86,12 @@ import {
   SPRITE_FRAGMENT,
   SPRITE_VERTEX,
 } from "./shaders";
+import { FALL_FRAGMENT, FALL_VERTEX } from "./skyshaders";
 import { SOLID_BYTES } from "./solids";
 import { drawSprites } from "./sprites";
 import { trackMesh, transitGlows, transitSolids } from "./transit";
 import { undergroundSolids, waiting } from "./underground";
+import { type Eye, type Seer, Sky } from "./weather";
 
 export interface Camera {
   x: number;
@@ -219,11 +222,16 @@ export class CityView {
     | "solid"
     | "solidShadow"
     | "sprite"
-    | "glow",
+    | "glow"
+    | "fall",
     Program
   >;
   private readonly box: Shape;
   private readonly square: Shape;
+  /** One drop of rain or flake of snow. Its copies work out their own place. */
+  private readonly drop: Mesh;
+  /** The clock, the light and the weather. */
+  readonly sky = new Sky();
   private readonly sheet: WebGLTexture;
   private readonly looks: WebGLTexture;
   private readonly landSheet: WebGLTexture;
@@ -304,6 +312,7 @@ export class CityView {
       solidShadow: makeProgram(gl, SOLID_SHADOW_VERTEX, SHADOW_FRAGMENT),
       sprite: makeProgram(gl, SPRITE_VERTEX, SPRITE_FRAGMENT),
       glow: makeProgram(gl, GLOW_VERTEX, GLOW_FRAGMENT),
+      fall: makeProgram(gl, FALL_VERTEX, FALL_FRAGMENT),
     };
     this.box = makeShape(gl, boxShape(), BOX_FIELDS);
     const h = 0.5;
@@ -312,6 +321,7 @@ export class CityView {
       Float32Array.from([-h, -h, h, -h, h, h, -h, -h, h, h, -h, h]),
       SQUARE_FIELDS,
     );
+    this.drop = makeMesh(gl, new Uint8Array(0), [], this.square);
     this.sheet = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, this.sheet);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, drawSprites());
@@ -661,11 +671,14 @@ export class CityView {
       y1: camera.y + halfH * more,
     };
     const mpp = camera.height / this.height;
-    const day = lightAt(numberOf(look, "time-of-day"));
     // Under the ground you do not see the street. A trace of it stays, to know where you are.
     const floor = floorOf(look);
     const faint = floor < 0 ? 0.09 : 1;
-    let { tint, dark } = day;
+    const { sky } = this;
+    const above: Eye = { x: camera.x, y: camera.y, height: camera.height, wide, up: eye };
+    sky.move(look, this.moment, above, this.seer(), floor < 0);
+    let tint = sky.light.light;
+    let { dark } = sky;
     if (faint < 1) [tint, dark] = [[tint[0] * faint, tint[1] * faint, tint[2] * faint], 0];
     // From far away the dusk is too dark to read a map.
     const bright =
@@ -685,6 +698,7 @@ export class CityView {
       gl.uniform1f(p.at("uDark"), dark);
       gl.uniform1f(p.at("uMpp"), mpp);
       gl.uniform1f(p.at("uZones"), zones);
+      sky.tell(gl, p, this.width, this.height);
       return p;
     };
     const near = (b: Bounds) =>
@@ -787,12 +801,13 @@ export class CityView {
     const lively = this.enliven(view, floor);
     if (riding && floor >= 0) solids.push(ride((own) => isSeen(own, floor)));
     if (lively) solids.push(this.living);
+    // A shadow multiplies what is there. Two times, because the shader can only make things darker.
+    if (on("show-shadows")) gl.blendFunc(gl.DST_COLOR, gl.SRC_COLOR);
     if (on("show-shadows")) {
       // All shadows lie at one height, so where two overlap it does not get darker.
       for (const program of [this.programs.shadow, this.programs.solidShadow]) {
         const p = begin(program);
-        gl.uniform2f(p.at("uSun"), 0.55, 0.65);
-        gl.uniform1f(p.at("uShade"), 0.42);
+        sky.shade(gl, p);
         if (program === this.programs.solidShadow) {
           for (const mesh of solids) copies(mesh, this.box.count);
           continue;
@@ -809,6 +824,7 @@ export class CityView {
       gl.bindTexture(gl.TEXTURE_2D, this.sheet);
       gl.uniform1i(p.at("uSheet"), 0);
       gl.uniform1f(p.at("uGrow"), 1);
+      sky.shade(gl, p);
       if (on("show-shadows")) for (const t of things) copies(t.shades, this.square.count);
       gl.disable(gl.BLEND);
       for (const t of things) {
@@ -826,27 +842,48 @@ export class CityView {
       gl.activeTexture(gl.TEXTURE1);
       gl.bindTexture(gl.TEXTURE_2D, this.looks);
       gl.uniform1i(p.at("uLooks"), 1);
-      gl.uniform1f(p.at("uLit"), share("lit-windows") * (0.25 + 0.75 * dark));
+      gl.uniform1f(p.at("uLit"), share("lit-windows") * sky.light.windows);
       for (const b of buildings) {
         gl.uniform1f(p.at("uGrow"), grow(b.born));
         copies(b.mesh, this.box.count);
       }
     }
     if (solids.length > 0) {
-      begin(this.programs.solid);
-      for (const mesh of solids) copies(mesh, this.box.count);
+      const p = begin(this.programs.solid);
+      for (const mesh of solids) {
+        // No snow stays on what drives and walks.
+        const moves = mesh === this.living || mesh === this.riding;
+        if (moves) gl.uniform1f(p.at("uCover"), 0);
+        copies(mesh, this.box.count);
+        if (moves) gl.uniform1f(p.at("uCover"), 1);
+      }
     }
-    const glow = share("lamp-glow") * dark;
-    if (things.length > 0 && glow > 0.01) {
+    const glow = share("lamp-glow");
+    if (glow > 0.01 && floor >= 0 && (things.length > 0 || lively)) {
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.ONE, gl.ONE);
       gl.depthMask(false);
       const p = begin(this.programs.glow);
-      gl.uniform1f(p.at("uGlow"), glow);
-      for (const t of things) copies(t.glows, this.square.count);
-      for (const s of this.stopGlows) if (visible(s.bounds)) copies(s.mesh, this.square.count);
-      if (lively) copies(this.beams, this.square.count);
+      // On a wet street and in fog you see more of every lamp.
+      const { wet, fog } = sky.weather;
+      gl.uniform1f(p.at("uGlow"), glow * (0.55 + 0.45 * dark) * (1 + 0.1 * wet + 0.1 * fog));
+      gl.uniform1f(p.at("uLamps"), dark);
+      if (dark > 0.34) {
+        for (const t of things) copies(t.glows, this.square.count);
+        for (const s of this.stopGlows) if (visible(s.bounds)) copies(s.mesh, this.square.count);
+      }
+      if (lively) {
+        // Headlights and fire know themselves how bright they are.
+        gl.uniform1f(p.at("uGlow"), glow);
+        gl.uniform1f(p.at("uLamps"), 1);
+        copies(this.beams, this.square.count);
+      }
       gl.depthMask(true);
+    }
+    const drops = sky.fall(gl, this.programs.fall, this.drop, above, this.width, this.height);
+    if (drops > 0) {
+      this.stats.calls++;
+      this.stats.triangles += drops * 2;
     }
     if (floor < 0) {
       // The metro lies over all that, in the light of its own lamps.
@@ -899,8 +936,18 @@ export class CityView {
     this.dropThings();
   }
 
+  /** Who looks around in the fog, and where their headlights point. */
+  private seer(): Seer | null {
+    const { play } = this;
+    if (!play) return null;
+    const { x, y, car } = play.hero;
+    if (!car) return { x, y, speed: 0, beam: null };
+    return { x, y, speed: Math.hypot(car.vx, car.vy), beam: [Math.cos(car.dir), Math.sin(car.dir)] };
+  }
+
   /** Lets them move up to this moment, and keeps the camera on them. */
   private runPlay(play: World, wide: number) {
+    play.grip = gripOf(this.sky.weather);
     const passed = Math.min(0.1, this.moment - this.played);
     this.played = Math.max(this.played, this.moment - 0.1);
     while (this.played + STEP <= this.moment) {
@@ -929,12 +976,14 @@ export class CityView {
     const [cars, people] = [look["show-cars"] === true, look["show-people"] === true];
     if (!cars && !people && !this.play) return false;
     const start = performance.now();
-    const hour = numberOf(look, "time-of-day");
+    const { hour } = this.sky;
     const day = hour < 5 ? 0.35 : hour < 7 ? 0.7 : hour < 21 ? 1 : 0.65;
     flow.cars = cars ? numberOf(look, "traffic") * day : 0;
     // Nobody can see a person from high up.
     flow.walkers = people && camera.height < 520 ? numberOf(look, "walkers") * day : 0;
     flow.hour = hour;
+    flow.people.wet = this.sky.weather.rain;
+    alive.dark = this.sky.dark;
     flow.advance(this.moment, view);
     alive.fill(flow, this.moment, view, camera.height, people);
     if (this.play) drawPlay(alive, this.play, this.moment);

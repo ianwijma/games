@@ -166,7 +166,7 @@ export function drawPlay(life: Life, world: World, clock: number) {
   const pose = { x: hero.x, y: hero.y, dx: hero.dx, dy: hero.dy, steps: hero.steps, pace: hero.v };
   // In the water only the head and shoulders stick out.
   drawPerson(s, HERO, { ...pose, z: hero.swims ? -1.05 : hero.z, clock, state });
-  life.glow(hero.x, hero.y, 5, [255, 214, 120, 70]);
+  life.glow(hero.x, hero.y, 5, [255, 214, 120, 20 + 50 * life.dark]);
 }
 
 /** How many metres belong on the short side of the screen: closer on foot, further when you go fast. */

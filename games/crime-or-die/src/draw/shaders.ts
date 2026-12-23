@@ -6,6 +6,7 @@ import { RAIL_GAP, STACK } from "../map/index";
 import { SURFACE, SURFACE_COLOURS, ZONE_COLOURS } from "./art";
 import { ROW_WAYS } from "./ground";
 import { BOXES } from "./palette";
+import { SKY } from "./skyshaders";
 import { PATTERN } from "./solids";
 
 const COMMON = `
@@ -15,6 +16,7 @@ uniform float uTall;    // stretches buildings
 uniform highp sampler2D uLand; // the hills: how high, and how much light the slope catches
 uniform vec4 uLandBox;  // x, y of the first point, metres between two points, 1 when there are hills
 uniform float uGround;  // how high the ground is in the middle of the screen
+uniform vec2 uWall;     // where the light comes from: a wall that looks there is lighter
 // How high the ground is at a spot, and its light: 0 is flat, more than 0 looks at the sun.
 vec2 land(vec2 p) {
   if (uLandBox.w < 0.5) return vec2(0.0);
@@ -58,7 +60,7 @@ vec3 zone(int z) {
   vec3 c[${ZONE_COLOURS.length}] = vec3[](${ZONE_COLOURS.map((c) => `vec3(${c.map((v) => v.toFixed(3)).join(",")})`).join(",")});
   return c[clamp(z, 0, ${ZONE_COLOURS.length - 1})];
 }
-`;
+${SKY}`;
 
 const S = Object.fromEntries(Object.entries(SURFACE)) as Record<keyof typeof SURFACE, number>;
 
@@ -226,8 +228,14 @@ void main() {
     }
   }
   c *= 1.0 + n;
+  if (uWet.x + uWet.w > 0.01) {
+    bool water = s == ${S.sea} || s == ${S.shallow} || s == ${S.basin} || s == ${S.river} || s == ${S.foam} || s == ${S.puddle};
+    bool road = s == ${S.asphalt} || s == ${S.lot} || s == ${S.taxi} || s == ${S.shoulder} || s == ${S.alley};
+    bool paved = s == ${S.pavement} || s == ${S.plaza} || s == ${S.quay} || s == ${S.path} || s == ${S.concrete} || s == ${S.slope} || s == ${S.ramp} || s == ${S.yard} || s == ${S.court} || s == ${S.planks} || s == ${S.marking};
+    c = outside(c, vPos, water ? 0 : road ? 1 : paved ? 2 : 3);
+  }
   if (vInfo.y < 200) c = mix(c, zone(vInfo.y), uZones);
-  colour = vec4(c * uTint, alpha);
+  colour = vec4(finish(c * uTint), alpha);
 }`;
 
 /** A sports field, lying flat, with its own lines. */
@@ -419,7 +427,11 @@ void main() {
     if (length(vAt - hoop) < 0.55) { c = vec3(0.95, 0.50, 0.20); ink = 0.0; }
   }
   c = mix(c * (1.0 + n), vec3(0.82, 0.80, 0.84), ink * 0.85) * (1.0 + vSlope);
-  colour = vec4(c * uTint, 1.0);
+  if (uWet.x + uWet.w > 0.01) {
+    bool hard = vSize.z > 4.5 && vSize.z < 5.5 || vSize.z > 6.5 && vSize.z < 7.5 || vSize.z > 9.5 && vSize.z < 12.5 || vSize.z > 13.5;
+    c = outside(c, spotAt(), hard ? 1 : vSize.z > 1.5 && vSize.z < 4.5 ? 2 : 3);
+  }
+  colour = vec4(finish(c * uTint), 1.0);
 }`;
 
 /** Half a road: from the kerb of one block to the middle line. The block opposite draws the rest. */
@@ -491,8 +503,10 @@ void main() {
     vec3 line = vInfo.x == 1 ? vec3(0.95, 0.68, 0.28) : vInfo.x == 2 ? vec3(0.62, 0.50, 0.52) : vec3(0.40, 0.33, 0.46);
     if (far > a) { a = far * (vInfo.x == 3 ? 0.7 : 0.95); c = line; }
   }
+  // Snow hides the lines, but not where the road runs.
+  a *= 1.0 - 0.6 * uWet.w;
   if (a < 0.02) discard;
-  colour = vec4(c * uTint * (0.9 + 0.1 * uDark), a);
+  colour = vec4(finish(c * uTint * (0.9 + 0.1 * uDark)), a);
 }`;
 
 const BOX_INPUT = `
@@ -530,7 +544,7 @@ void main() {
   if (aFace.z < 0.5) vAt = vec3((side ? l.y : l.x) + across * 0.5, z / max(uTall, 0.01), 0.0);
   else vAt = vec3(l, aCorner.z);
   vec2 look = vec2(aFace.x * iPos.z - aFace.y * iPos.w, aFace.x * iPos.w + aFace.y * iPos.z);
-  float light = 0.80 - 0.22 * look.x - 0.14 * look.y;
+  float light = 0.80 + dot(look, uWall);
   vSize = vec4(aFace.z < 0.5 ? across : iSize.x, iSize.y, iSize.w, light);
   // It stands upright on a slope: the walls reach down to the ground at every corner.
   bool foot = aCorner.z < 0.5 && iSize.z < 0.01;
@@ -665,23 +679,29 @@ void main() {
       }
     }
   }
+  if (vFace.z > 0.5 && uWet.x + uWet.w > 0.01) {
+    c *= mix(1.0, 0.78, uWet.x);
+    c = whiten(c, spotAt(), 0.05, skin == 4 ? 0.45 : vMore.x > 0.0 ? 0.78 : 0.84);
+  }
   c = mix(c, zone(more >> 4), uZones * 0.75);
-  colour = vec4(c * uTint + glow, 1.0);
+  colour = vec4(finish(c * uTint + glow), 1.0);
 }`;
 
 /** The same buildings, pressed flat along the light. Each pixel is darkened once. */
 export const SHADOW_VERTEX = `${COMMON}${BUILDING_INPUT}
 uniform vec2 uSun;
+uniform float uCap;  // no shadow gets longer than this
 void main() {
   float z = heightOf();
-  z = 70.0 * z / (70.0 + z);
+  z = uCap * z / (uCap + z);
   gl_Position = lift(spot() + uSun * z, land(iPos.xy).x - uGround + 0.02);
 }`;
 
+/** A shadow multiplies what is there, so it keeps the colour of the street and gets that of the sky. */
 export const SHADOW_FRAGMENT = `
-uniform float uShade;
+uniform vec3 uShadow;  // half of what is left of the light
 out vec4 colour;
-void main() { colour = vec4(0.03, 0.02, 0.08, uShade); }`;
+void main() { colour = vec4(uShadow, 1.0); }`;
 
 const SOLID_INPUT = `${BOX_INPUT}
 layout(location=2) in vec4 iEnds;    // x, y of one end and of the other
@@ -718,7 +738,7 @@ void main() {
   if (top) vAt = vec3(long_ * t, (aCorner.y + 0.5) * iWidth, iWidth);
   else vAt = vec3(end ? (aCorner.y + 0.5) * iWidth : long_ * t, aCorner.z < 0.5 ? 0.0 : high, high);
   vec2 look = vec2(aFace.x * d.x - aFace.y * d.y, aFace.x * d.y + aFace.y * d.x);
-  vLight = vec2(top ? 1.12 : 0.80 - 0.22 * look.x - 0.14 * look.y, top ? 1.0 : 0.0);
+  vLight = vec2(top ? 1.12 : 0.80 + dot(look, uWall), top ? 1.0 : 0.0);
   vLook = vec4(iLook.rgb / 255.0, iLook.a);
   gl_Position = lift(p.xy, iBase - uGround + p.z);
 }`;
@@ -732,7 +752,7 @@ void main() {
   int pattern = int(vLook.a + 0.5);
   vec3 c = vLook.rgb;
   if (pattern == ${PATTERN.light}) {
-    colour = vec4(mix(c * uTint * 0.8, c * 1.1, uDark), 1.0);
+    colour = vec4(mix(mix(c * uTint * 0.8, c * 1.1, uDark), uFogColour, fogAt() * 0.6), 1.0);
     return;
   }
   float grain = hash(ivec2(floor(vAt.xy * 4.0)), 31);
@@ -781,14 +801,19 @@ void main() {
     bool bar = up < 0.12 || up > 0.88 || abs(along - up) < 0.09 || abs(1.0 - along - up) < 0.09 || along < 0.05 || along > 0.95;
     if (!bar) { if (h * 0.3 > uMpp) discard; c *= 0.55; }
   }
-  colour = vec4(c * uTint + glow, 1.0);
+  if (vLight.y > 0.5 && uCover > 0.5) {
+    c *= mix(1.0, 0.84, uWet.x);
+    c = whiten(c, spotAt(), 0.05, 0.62);
+  }
+  colour = vec4(finish(c * uTint + glow), 1.0);
 }`;
 
 export const SOLID_SHADOW_VERTEX = `${COMMON}${SOLID_INPUT}
 uniform vec2 uSun;
+uniform float uCap;
 void main() {
   vec3 p = solid();
-  float z = 70.0 * p.z / (70.0 + p.z);
+  float z = uCap * p.z / (uCap + p.z);
   gl_Position = lift(p.xy + uSun * z, iBase - uGround + 0.02);
 }`;
 
@@ -812,8 +837,9 @@ void main() {
   gl_Position = lift(p, land(iPos.xy).x - uGround + iSize.z + iSize.w * uTall);
 }`;
 
-export const SPRITE_FRAGMENT = `
+export const SPRITE_FRAGMENT = `${SKY}
 uniform sampler2D uSheet;
+uniform vec3 uShadow;
 uniform vec3 uTint;
 uniform float uDark;
 in vec2 vUv;
@@ -823,11 +849,16 @@ out vec4 colour;
 void main() {
   vec4 t = texture(uSheet, vUv);
   if (t.a < 0.5) discard;
-  if (vFlag == 3) { colour = vec4(0.03, 0.02, 0.08, 0.42); return; }
+  if (vFlag == 3) { colour = vec4(uShadow, 1.0); return; }
   vec3 c = t.rgb * mix(vec3(1.0), vTint, vFlag == 1 || t.r + t.g + t.b > 2.4 ? 1.0 : 0.0);
   // A lamp head gives light, it does not catch it.
-  bool lamp = vFlag == 2 && t.r > 0.7;
-  colour = vec4(lamp ? mix(c * 0.8, c * 1.1, uDark) : c * uTint * 0.8, 1.0);
+  if (vFlag == 2 && t.r > 0.7) {
+    colour = vec4(mix(mix(c * 0.8, c * 1.1, uDark), uFogColour, fogAt() * 0.6), 1.0);
+    return;
+  }
+  // Snow lies on trees and bushes, thickest where the light falls.
+  if (vFlag == 1) c = whiten(c, spotAt(), 0.1, 0.35 + 0.5 * t.g);
+  colour = vec4(finish(c * uTint * 0.8), 1.0);
 }`;
 
 /** Pools of light on the street, in a few flat steps like the rest of the pixel art. */
@@ -836,12 +867,15 @@ layout(location=0) in vec2 aCorner;
 layout(location=1) in vec4 iPos;
 layout(location=2) in vec3 iSize;    // width, depth, floor it lies on
 layout(location=3) in vec4 iLook;    // colour, strength
+uniform float uLamps;                // how dark it is: every lamp comes on at a moment of its own
 out vec2 vAt;
 flat out vec4 vLook;
 void main() {
   vec2 l = aCorner * iSize.xy;
   vAt = aCorner * 2.0;
   vLook = iLook / 255.0;
+  float on = 0.35 + 0.28 * fract(iPos.x * 0.137 + iPos.y * 0.291);
+  vLook.a *= smoothstep(on, on + 0.03, uLamps);
   gl_Position = place(iPos.xy + vec2(l.x * iPos.z - l.y * iPos.w, l.x * iPos.w + l.y * iPos.z), 0.3 + iSize.z * uTall);
 }`;
 

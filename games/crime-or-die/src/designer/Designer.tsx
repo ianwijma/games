@@ -417,6 +417,12 @@ function Studio({ link }: { link: FromLink }) {
       if (now - since > 500) {
         setFps(Math.round((count * 1000) / (now - since)));
         setStats(v.stats);
+        // The clock goes on, and the slider goes with it.
+        const hour = v.sky.readHour();
+        if (hour !== latest.current["time-of-day"]) {
+          latest.current = { ...latest.current, "time-of-day": hour };
+          setValues((s) => ({ ...s, "time-of-day": hour }));
+        }
         since = now;
         count = 0;
       }

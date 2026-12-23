@@ -21,6 +21,8 @@ const [PLAIN_CARS, PLAIN_FOLK, NO_FOLK] = [420, 150, 520];
 export class Life {
   readonly solids: Solids;
   readonly glows = new Packer();
+  /** How much light the lamps give, from 0 at noon to 1 at night. */
+  dark = 1;
   constructor(terrain: Terrain) {
     this.solids = new Solids((x, y) => heightAt(terrain, x, y));
   }
@@ -102,11 +104,14 @@ export class Life {
   /** The light in front of a car, and the red behind it. */
   beams(x: number, y: number, dx: number, dy: number, long: number, braking: boolean) {
     const g = this.glows;
+    const { dark } = this;
     const a = long / 2 + 5;
-    g.f(x + dx * a, y + dy * a, dx, dy, 13, 6.5, 0);
-    g.b(255, 226, 160, 105);
+    if (dark > 0.05) {
+      g.f(x + dx * a, y + dy * a, dx, dy, 13, 6.5, 0);
+      g.b(255, 226, 160, 105 * dark);
+    }
     g.f(x - dx * (long / 2 + 0.8), y - dy * (long / 2 + 0.8), dx, dy, 3.4, 3.4, 0);
-    g.b(255, 40, 30, braking ? 170 : 60);
+    g.b(255, 40, 30, (braking ? 170 : 60) * (braking ? 0.3 + 0.7 * dark : dark));
   }
 
   private signals(flow: Flow, now: number, on: (x: number, y: number, more: number) => boolean) {
@@ -142,7 +147,7 @@ export class Life {
         }
         const [r, g, b] = LIGHTS[light];
         this.glows.f(x + dy * reach, y - dx * reach, 1, 0, 6, 6, 0);
-        this.glows.b(r, g, b, 90);
+        this.glows.b(r, g, b, 25 + 65 * this.dark);
       }
     }
   }
