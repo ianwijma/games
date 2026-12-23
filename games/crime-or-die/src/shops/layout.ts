@@ -6,6 +6,8 @@
 import { Rng } from "../map/index";
 import type { Fixture, ShopKind } from "./kinds";
 import { THING_SIZE, type ThingName } from "./kinds";
+import type { Halls } from "./mall";
+import type { Unit } from "./units";
 
 /** Which way the front of a thing looks: 0 the street, 1 the right, 2 the back, 3 the left. */
 export type Turn = 0 | 1 | 2 | 3;
@@ -38,6 +40,8 @@ export interface Till extends Rect {
   /** Where a customer pays, and where the one behind it stands. */
   pay: Stand;
   serve: Stand;
+  /** In a mall: whose till it is. */
+  of?: Unit;
 }
 export interface Room {
   kind: ShopKind;
@@ -56,6 +60,8 @@ export interface Room {
   /** Spots where a customer can look at something, all within reach of the door. */
   spots: Stand[];
   grid: Grid;
+  /** For a floor of a mall: its shops, escalators and doors. */
+  halls?: Halls;
 }
 
 export const WALL = 0.3;

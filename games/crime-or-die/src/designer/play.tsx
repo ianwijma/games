@@ -40,7 +40,7 @@ interface Seen {
   board: { name: string; list: Departure[] } | null;
   choices: Choice[];
   /** The tram or train they are in, and where it stops next. */
-  ride: { title: string; next: string } | null;
+  ride: { title: string; next: string; stops: { name: string; seconds: number }[] } | null;
   platform: boolean;
 }
 
@@ -63,8 +63,8 @@ const waitText = (seconds: number) =>
 function rideOf(world: World, view: CityView): Seen["ride"] {
   const now = world.travels?.now;
   if (now?.kind !== "ride") return null;
-  const next = view.nextStop(now.id);
-  return { title: now.title, next: next ? `Next: ${next.name}, ${waitText(next.seconds)}` : "" };
+  const stops = view.nextStops(now.id);
+  return { title: now.title, next: stops[0] ? `Next: ${stops[0].name}` : "", stops };
 }
 
 export function Play({ view, onStop }: { view: CityView; onStop: () => void }) {
@@ -107,7 +107,7 @@ export function Play({ view, onStop }: { view: CityView; onStop: () => void }) {
         damage: car?.damage ?? 0,
         score: world.score,
         swims,
-        shop: world.inside?.unit.title ?? world.cart()?.vendor ?? null,
+        shop: world.place(),
         goods: world.offer()?.goods ?? [],
         bag: world.bag.length,
         board: world.board(),
@@ -230,6 +230,7 @@ export function Play({ view, onStop }: { view: CityView; onStop: () => void }) {
               const stop = STOPS.find(([system]) => `stop-${system}` === e.target.value);
               if (stop) world?.visitStop(stop[0]);
               else if (e.target.value.startsWith("cart-")) world?.visitCart(e.target.value);
+              else if (e.target.value.startsWith("mall:")) world?.visitMall(e.target.value);
               else world?.visit(e.target.value);
               e.target.blur();
             }}
@@ -239,6 +240,13 @@ export function Play({ view, onStop }: { view: CityView; onStop: () => void }) {
               {STOPS.map(([system, label]) => (
                 <option key={system} value={`stop-${system}`}>
                   {label}
+                </option>
+              ))}
+            </optgroup>
+            <optgroup label="Malls">
+              {world?.malls.map((u) => (
+                <option key={u.key} value={u.key}>
+                  {u.title.name} ({u.mall?.levels} floor{u.mall?.levels === 1 ? "" : "s"})
                 </option>
               ))}
             </optgroup>
@@ -273,6 +281,18 @@ export function Play({ view, onStop }: { view: CityView; onStop: () => void }) {
           ))}
         </ul>
       )}
+      {seen?.ride && (
+        <section className="cod-play-board" aria-label="Next stops">
+          <ol>
+            {seen.ride.stops.map((s) => (
+              <li key={s.name}>
+                <span>{s.name}</span>
+                <time>{waitText(s.seconds)}</time>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
       {seen?.board && (
         <section className="cod-play-board" aria-label="Departures">
           <strong>{seen.board.name}</strong>
@@ -282,6 +302,7 @@ export function Play({ view, onStop }: { view: CityView; onStop: () => void }) {
                 <b style={{ background: `rgb(${d.colour.join(" ")})` }}>{d.title}</b>
                 <span>{d.towards}</span>
                 <time>{waitText(d.in)}</time>
+                {d.via.length > 0 && <small>{d.via.join(" · ")}</small>}
               </li>
             ))}
           </ul>

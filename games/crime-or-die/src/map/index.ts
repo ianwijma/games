@@ -25,6 +25,7 @@ export {
 } from "./journey";
 export { LANDMARK_SPOT } from "./landmarks";
 export { type FromLink, fromQuery, GENERATOR_VERSION, type LinkExtras, toQuery } from "./link";
+export { FLATS_LEVELS, MALL_FLOOR, type MallStyle } from "./malls";
 export { Ways } from "./network";
 export { hash, hashText, Rng, unit } from "./num";
 export { centroid, extent, holds, inset, type Poly, polyAt, spanAt } from "./poly";

@@ -24,8 +24,6 @@ import {
   turnTo,
 } from "../drive/car";
 import { colourOf, HITCH, type Rgb, TRUCKS, type Vehicle, vehicleOf } from "../drive/vehicles";
-import { type Cart, cartSize } from "../shops/carts";
-import { type Choice, type Departure, Travels, type Vehicles } from "./travel";
 import {
   BUILDING_STRIDE,
   type City,
@@ -36,20 +34,24 @@ import {
   type Poly,
   SPOT,
   SPOT_STRIDE,
-  type System,
   Stream,
+  type System,
   THINGS,
   type Totals,
   thingsOnBlock,
   ZONES,
   type ZoneName,
 } from "../map/index";
+import { type Cart, cartSize } from "../shops/carts";
 import { Inside } from "../shops/inside";
 import type { Goods } from "../shops/kinds";
-import { doorOf, layoutOf, WALL } from "../shops/layout";
-import { type Unit, unitsOf } from "../shops/units";
+import { doorOf, WALL } from "../shops/layout";
+import { floorsOf, type Lift, mallOf, roomOf } from "../shops/mall";
+import { onMapOf, type Unit, unitsOf } from "../shops/units";
 import { Body, type Flow } from "../traffic/flow";
 import type { Rounder } from "../traffic/rounds";
+import { Mess } from "./mess";
+import { type Choice, type Departure, Travels, type Vehicles } from "./travel";
 
 /** Which car stands on a parking place: the drawer knows, because it painted it there. */
 export type ParkedLook = (zone: ZoneName, dice: number) => { vehicle: Vehicle; colour: Rgb };
@@ -111,6 +113,8 @@ interface Kerb {
   dice: number;
   zone: ZoneName;
   what: "car" | "tree" | "loose" | "block";
+  /** A street lamp: thin, but you do not fly through it. */
+  pole?: boolean;
   /** For a vehicle on a place of its own: which one. */
   name?: string | undefined;
   /** For a block: how long and how wide. */
@@ -167,8 +171,8 @@ export class World {
   /** How much grip the weather leaves: 1 when it is dry. */
   grip = 1;
   now = 0;
-  /** For how many seconds drivers have had them in sight. */
-  private seen = 0;
+  /** Blood, fire and wreckage. */
+  readonly mess = new Mess();
   /** The time on the clock of the trams and trains. Who shows the world sets it. */
   time = 0;
   /** Going by public transport. `travels.now` says where, when they do. */
@@ -349,7 +353,9 @@ export class World {
           const what =
             setting === "parked-cars" ? "car" : setting === "street-trees" ? "tree" : "loose";
           if (what === "loose" && !BREAKS.has(setting)) return;
-          own.push({ key: keyOf(kind, px, py), x: px, y: py, dx, dy, dice, zone: b.zone, what });
+          const pole = setting === "street-lamps";
+          const at = { key: keyOf(kind, px, py), x: px, y: py, dx, dy };
+          own.push({ ...at, dice, zone: b.zone, what, pole });
         });
         this.kerbs.set(key, list);
       }
@@ -371,7 +377,8 @@ export class World {
       walls.push(...this.wallsOf(h));
       let units = this.units.get(h);
       if (units === undefined) {
-        units = unitsOf(this.city, h);
+        const mall = mallOf(this.city, h);
+        units = mall ? floorsOf(mall).slice(0, 1) : unitsOf(this.city, h);
         this.units.set(h, units);
       }
       this.doors.push(...units);
@@ -442,13 +449,63 @@ export class World {
       if (!away || doorTo(away.unit, x, y) < least + 4) return;
       this.shops.delete(away.unit.key);
     }
-    const room = layoutOf(best.kind, best.wide, best.deep, best.seed);
-    this.shops.set(best.key, new Inside(best, room));
+    this.shops.set(best.key, new Inside(best, roomOf(best)));
   }
 
   private shopAt(x: number, y: number): Inside | null {
-    for (const s of this.shops.values()) if (s.holds(s.toRoom(x, y))) return s;
+    const { inside } = this;
+    // The floors of a mall lie above each other: you stay on yours.
+    if (inside?.holds(inside.toRoom(x, y))) return inside;
+    for (const s of this.shops.values()) {
+      if (!s.unit.mall?.level && s.holds(s.toRoom(x, y))) return s;
+    }
     return null;
+  }
+
+  // --- Malls ---
+
+  /** By escalator to another floor of the mall. */
+  private ride(from: Inside, lift: Lift) {
+    const { mall } = from.unit;
+    const unit = mall && floorsOf(mall)[lift.to];
+    if (!unit) return;
+    let next = this.shops.get(unit.key);
+    if (!next) {
+      next = new Inside(unit, roomOf(unit));
+      this.shops.set(unit.key, next);
+    }
+    const { hero } = this;
+    const { out } = lift;
+    [hero.x, hero.y] = next.toMap(out.a, out.b);
+    [hero.dx, hero.dy] = next.wayOnMap(out.da, out.db);
+    this.inside = next;
+  }
+  private everyMall: Unit[] | null = null;
+  /** The ground floor of every mall of the city. */
+  get malls(): Unit[] {
+    this.everyMall ??= [...this.flow.finder.everyHouse()].flatMap((h) => {
+      const mall = mallOf(this.city, h);
+      return mall ? floorsOf(mall).slice(0, 1) : [];
+    });
+    return this.everyMall;
+  }
+  /** Puts them before the front door of a mall. */
+  visitMall(key: string): boolean {
+    const { hero } = this;
+    const unit = this.malls.find((u) => u.key === key);
+    const door = unit && roomOf(unit).halls?.exits[0];
+    if (!unit || !door) return false;
+    if (this.travels) this.travels.now = null;
+    this.inside = null;
+    const [x, y] = onMapOf(unit, door.a, door.b - 4);
+    Object.assign(hero, { x, y, dx: -unit.uy, dy: unit.ux, v: 0, car: null });
+    return true;
+  }
+  /** What the shop or cart is called where they are. */
+  place(): { name: string; slogan: string } | null {
+    const { inside, hero } = this;
+    if (inside) return inside.shopAt(inside.toRoom(hero.x, hero.y)).title;
+    return this.cart()?.vendor ?? null;
   }
 
   /** Every shop of the city, worked out when somebody asks for the first time. */
@@ -510,8 +567,9 @@ export class World {
     const { inside, hero } = this;
     const { vendor } = this.cart() ?? {};
     if (vendor) return { shop: vendor.name, slogan: vendor.slogan, goods: vendor.goods };
-    if (!inside?.canPay(inside.toRoom(hero.x, hero.y))) return null;
-    const { title, kind } = inside.unit;
+    const shop = inside?.tillAt(inside.toRoom(hero.x, hero.y));
+    if (!shop) return null;
+    const { title, kind } = shop;
     return { shop: title.name, slogan: title.slogan, goods: kind.goods };
   }
 
@@ -789,11 +847,37 @@ export class World {
     for (const c of this.loose) if (c !== hero.car) this.roll(c);
     for (const t of this.trailers) this.slide(t, 5);
     for (const c of [...this.loose]) this.burn(c);
+    this.dirty();
     for (let i = this.effects.length - 1; i >= 0; i--) {
       const e = this.effects[i] as Effect;
       if (this.now - e.since > (e.kind === "blast" ? 9 : 1.6)) this.effects.splice(i, 1);
     }
     this.tell();
+  }
+
+  /** Blood under who lies there, and on the wheels that drive through it. Water puts a fire out. */
+  private dirty() {
+    const { mess, hero, flow } = this;
+    mess.step(STEP);
+    if (hero.swims) mess.fires.delete(hero);
+    const onStreet = !this.inside && !this.travels?.now && !hero.car;
+    if (hero.down <= 0) mess.gotUp(hero);
+    else if (onStreet && hero.z <= 0 && hero.vx === 0 && hero.vy === 0) {
+      mess.rests(hero, hero.x, hero.y);
+    }
+    for (const w of flow.people.walkers) {
+      if (w.state === "lie") mess.rests(w, w.x, w.y);
+      else if (w.state !== "fly") mess.gotUp(w);
+    }
+    if (mess.stains.length === 0) return;
+    for (const c of this.loose) {
+      const v = speedOf(c);
+      if (v > 1) mess.tread(c, c.x, c.y, c.vx / v, c.vy / v, c.long, c.wide / 2 - 0.25);
+    }
+    for (const b of flow.bodies) {
+      const close = Math.abs(b.x - hero.x) + Math.abs(b.y - hero.y) < 70;
+      if (b.v > 1 && close) mess.tread(b, b.x, b.y, b.dx, b.dy, b.long, b.wide / 2 - 0.25);
+    }
   }
 
   /** Lets the traffic and the people see what they have to stay away from. */
@@ -818,10 +902,8 @@ export class World {
       if (c.trailer) put(c.trailer, who);
     }
     for (const t of this.trailers) put(t, new Body(-2e9, "car", t.long, t.wide, 0));
-    // Nobody can brake for somebody who runs into the road. For who walks, they do their best.
-    this.seen = hero.v > WALK + 1 ? 0 : this.seen + STEP;
-    const there = !hero.car && hero.down <= 0 && !this.inside && !this.travels?.now;
-    if (there && this.seen > 0.6) {
+    // Drivers brake for them, but no harder than a car can. In the air nobody can do a thing.
+    if (!hero.car && hero.z <= 0 && !this.inside && !this.travels?.now) {
       const who = new Body(-2e9, "car", 0.7, 0.7, 0);
       [who.dx, who.dy, who.v] = [hero.dx, hero.dy, Math.min(4, hero.v)];
       list.push({ x: hero.x, y: hero.y, r: 0.4, who });
@@ -896,8 +978,12 @@ export class World {
       // In a shop only its own walls count, and those of the building do not.
       const p = shop.push(shop.toRoom(x, y), 0.3);
       [hero.x, hero.y] = shop.toMap(p.a, p.b);
-      const stays = this.inside === shop && p.b > -0.5;
-      this.inside = p.b > WALL || stays ? shop : null;
+      const over = shop.within(p);
+      const stays = this.inside === shop && over > -0.5;
+      this.inside = over > WALL || stays ? shop : null;
+      const { ux, uy } = shop.unit;
+      const lift = push > 0 ? shop.liftAt(p, ax * ux + ay * uy, ay * ux - ax * uy) : null;
+      if (lift && this.inside) this.ride(shop, lift);
       return;
     }
     this.inside = null;
@@ -954,6 +1040,7 @@ export class World {
     const push = Math.min(15, 5 + v * 0.75);
     const off = (Math.sign(side) || 1) * push * 0.35;
     this.knock(ux * push - uy * off, uy * push + ux * off);
+    if (!this.travels?.now) this.mess.splash(hero.x, hero.y, hero.vx, hero.vy);
     hero.vz = Math.min(6.5, 2.5 + v * 0.3);
     this.shake = Math.max(this.shake, Math.min(1, v / 14));
     const { x, y } = hero;
@@ -975,12 +1062,9 @@ export class World {
 
   private tumble() {
     const { hero } = this;
-    const [x, y] = [hero.x + hero.vx * STEP, hero.y + hero.vy * STEP];
-    const below = this.travels?.now;
-    const blocked = !below && this.near.walls.some((w) => inBox(w, x, y, BODY));
-    if (blocked) [hero.vx, hero.vy] = [-hero.vx * 0.3, -hero.vy * 0.3];
-    else [hero.x, hero.y] = [x, y];
-    if (below) this.travels?.keepIn(hero);
+    [hero.x, hero.y] = [hero.x + hero.vx * STEP, hero.y + hero.vy * STEP];
+    if (this.travels?.now) this.travels.keepIn(hero);
+    else this.bounce();
     if (hero.z > 0 || hero.vz > 0) {
       hero.z = Math.max(0, hero.z + hero.vz * STEP);
       hero.vz -= 9.8 * STEP;
@@ -992,6 +1076,53 @@ export class World {
     if (v > 0) [hero.vx, hero.vy] = [(hero.vx * next) / v, (hero.vy * next) / v];
     if (next === 0) hero.down -= STEP;
     hero.v = 0;
+  }
+
+  /** Who flies does not go through things: off walls, cars, trees and poles, and over other people. */
+  private bounce() {
+    const { hero, near } = this;
+    const speed = Math.hypot(hero.vx, hero.vy);
+    if (speed < 0.5) return;
+    const { x, y } = hero;
+    let [px, py] = [x, y];
+    for (const b of this.around(px, py)) {
+      // High in the air they pass over a car, but never over a house.
+      const low = hero.z < 1.5 || near.walls.includes(b);
+      if (low) [px, py] = pushOut(b, px, py, BODY);
+    }
+    for (const t of near.kerbs) {
+      if (t.what !== "tree" && !t.pole) continue;
+      const room = BODY + (t.pole ? 0.12 : 0.28);
+      const far = Math.hypot(px - t.x, py - t.y);
+      if (far >= room || far === 0) continue;
+      [px, py] = [t.x + ((px - t.x) / far) * room, t.y + ((py - t.y) / far) * room];
+    }
+    const [ex, ey] = [px - x, py - y];
+    const deep = Math.hypot(ex, ey);
+    if (deep > 1e-4) {
+      [hero.x, hero.y] = [px, py];
+      const [nx, ny] = [ex / deep, ey / deep];
+      const into = hero.vx * nx + hero.vy * ny;
+      if (into < 0) {
+        hero.vx -= 1.45 * into * nx;
+        hero.vy -= 1.45 * into * ny;
+        if (into < -5) {
+          this.shake = Math.min(0.5, this.shake + 0.15);
+          this.effects.push({ kind: "shout", x: px, y: py, since: this.now, size: 1 });
+        }
+      }
+    }
+    if (hero.z > 1.6 || speed < 3) return;
+    for (const w of this.flow.people.walkers) {
+      if (Math.hypot(w.x - hero.x, w.y - hero.y) > 0.9) continue;
+      // They go down too, and take some of the speed.
+      const before = w.state;
+      this.flow.people.hit(w, hero.vx, hero.vy);
+      if (w.state === before) continue;
+      this.mess.splash(w.x, w.y, hero.vx, hero.vy);
+      if (this.mess.burns(hero)) this.mess.ignite(w, 3);
+      [hero.vx, hero.vy] = [hero.vx * 0.8, hero.vy * 0.8];
+    }
   }
 
   /** Every box somebody on foot can stand against. */
@@ -1117,7 +1248,10 @@ export class World {
       if (Math.abs(w.x - car.x) + Math.abs(w.y - car.y) > car.long + 2) continue;
       const boxes = car.trailer ? [car, car.trailer] : [car];
       if (!boxes.some((b) => inBox(b, w.x, w.y, 0.3))) continue;
-      if (!this.flow.people.hit(w, car.vx, car.vy)) continue;
+      const stood = w.state !== "fly" && w.state !== "lie";
+      const counts = this.flow.people.hit(w, car.vx, car.vy);
+      if (stood && w.state === "fly") this.mess.splash(w.x, w.y, car.vx, car.vy);
+      if (!counts) continue;
       const keep = car.mass / (car.mass + 75);
       [car.vx, car.vy] = [car.vx * keep, car.vy * keep];
       this.earn(25, w.x, w.y);
@@ -1207,6 +1341,7 @@ export class World {
     const at = car.trailer && tank ? car.trailer : car;
     const { x, y } = at;
     this.effects.push({ kind: "blast", x, y, since: this.now, size: pushes });
+    this.mess.wreckage(x, y, pushes);
     if (tank) car.trailer = null;
     const { hero } = this;
     const away = (px: number, py: number): [number, number, number] => {
@@ -1217,8 +1352,10 @@ export class World {
     if (hero.car === car) Object.assign(hero, { car: null, x: car.x + 1.5, y: car.y + 1.5 });
     if (!hero.car && !this.travels?.now) {
       const [nx, ny, far] = away(hero.x, hero.y);
-      if (far < pushes)
+      if (far < pushes) {
         this.knock(nx * (18 - (far / pushes) * 10), ny * (18 - (far / pushes) * 10));
+        this.mess.ignite(hero, 5);
+      }
     }
     // Parked cars and those in traffic come loose first, then all of them fly.
     for (const k of [...this.near.kerbs]) {
@@ -1246,7 +1383,7 @@ export class World {
     }
     for (const w of this.flow.people.walkers) {
       const [nx, ny, far] = away(w.x, w.y);
-      if (far < pushes) this.flow.people.hit(w, nx * 16, ny * 16);
+      if (far < pushes && this.flow.people.hit(w, nx * 16, ny * 16)) this.mess.ignite(w, 5.5);
     }
     this.flow.people.alarm(x, y, pushes * 2.4);
     this.shake = Math.min(0.9, this.shake + pushes / 24);
@@ -1269,8 +1406,10 @@ const boxOfTractor = (r: Rounder): Box => ({
 /** Metres from a spot to the front of a shop. */
 function doorTo(u: Unit, x: number, y: number): number {
   const [dx, dy] = [x - u.x, y - u.y];
-  const a = dx * u.ux + dy * u.uy;
-  return Math.hypot(a - Math.max(0, Math.min(u.wide, a)), dy * u.ux - dx * u.uy);
+  const [a, b] = [dx * u.ux + dy * u.uy, dy * u.ux - dx * u.uy];
+  const beside = a - Math.max(0, Math.min(u.wide, a));
+  // A mall has doors on every side.
+  return Math.hypot(beside, u.mall ? b - Math.max(0, Math.min(u.deep, b)) : b);
 }
 
 /** The name of a small thing, the same for the drawer. */

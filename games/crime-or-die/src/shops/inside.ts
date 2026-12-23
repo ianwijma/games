@@ -2,7 +2,8 @@
 import { Rng } from "../map/index";
 import { FOLK, type Look, lookOf } from "../traffic/folk";
 import { type Point, type Room, type Stand, WALL } from "./layout";
-import type { Unit } from "./units";
+import type { Lift } from "./mall";
+import { onMapOf, type Unit } from "./units";
 
 export interface Person extends Point {
   da: number;
@@ -31,24 +32,25 @@ export class Inside {
     const { kind } = unit;
     const { rng } = this;
     const count = ([lo, hi]: readonly [number, number]) => lo + rng.int(hi - lo + 1);
-    const staff = count(kind.staff);
+    const staff = room.halls ? room.tills.length : count(kind.staff);
     for (let k = 0; k < staff; k++) {
       const till = room.tills[k % room.tills.length];
       if (!till) break;
       const goal = k < room.tills.length ? till.serve : this.browse();
-      this.add(goal, true);
+      this.add(goal, till.of ?? unit);
     }
-    for (let k = count(kind.guests); k > 0; k--) this.add(this.browse(), false);
+    for (let k = count(kind.guests); k > 0; k--) this.add(this.browse(), null);
   }
 
-  private add(goal: Stand, staff: boolean) {
+  private add(goal: Stand, works: Unit | null) {
     const { rng } = this;
+    const staff = works !== null;
     const plain = FOLK.filter((k) => k.item === "none" && !k.runs && k.group === 1 && !k.rain);
     const kind = plain[rng.int(plain.length)] as (typeof plain)[number];
     const look = lookOf(kind, this.unit.seed + this.people.length * 7919);
-    if (staff) {
+    if (works) {
       // The colours of the shop, so you see who works there.
-      const [board, letters] = this.unit.kind.colours;
+      const [board, letters] = works.kind.colours;
       look.top = [...(board[0] + board[1] + board[2] < 150 ? letters : board)];
       look.legs = [52, 50, 66];
     }
@@ -109,6 +111,7 @@ export class Inside {
     let { a, b } = p;
     const { room } = this;
     for (let k = 0; k < 3; k++) {
+      for (const w of room.halls?.dark ?? []) [a, b] = outOf(w.a0, w.a1, w.b0, w.b1, a, b, r);
       for (const w of room.walls) [a, b] = outOf(w.a0, w.a1, w.b0, w.b1, a, b, r);
       for (const w of room.counters) [a, b] = outOf(w.a0, w.a1, w.b0, w.b1, a, b, r);
       for (const w of room.things) {
@@ -124,9 +127,27 @@ export class Inside {
     return { a, b };
   }
 
-  /** Whether somebody stands where you can pay. */
-  canPay(p: Point): boolean {
-    return this.room.tills.some((t) => Math.hypot(t.pay.a - p.a, t.pay.b - p.b) < 1.8);
+  /** The shop whose till somebody stands at, or null when they cannot pay from there. */
+  tillAt(p: Point): Unit | null {
+    const till = this.room.tills.find((t) => Math.hypot(t.pay.a - p.a, t.pay.b - p.b) < 1.8);
+    return till ? (till.of ?? this.unit) : null;
+  }
+  /** The shop somebody is in: in a mall one of its shops, or the mall itself when they are in the hall. */
+  shopAt(p: Point): Unit {
+    const stall = this.room.halls?.stalls.find(
+      ({ rect: r }) => p.a > r.a0 && p.a < r.a1 && p.b > r.b0 && p.b < r.b1,
+    );
+    return stall?.unit ?? this.unit;
+  }
+  /** The escalator somebody steps on, when they walk this way. */
+  liftAt(p: Point, da: number, db: number): Lift | null {
+    const lifts = this.room.halls?.lifts ?? [];
+    return (
+      lifts.find(
+        (l) =>
+          Math.abs(p.a - l.a) < 0.75 && Math.abs(p.b - l.b) < 1.4 && da * l.da + db * l.db > 0.5,
+      ) ?? null
+    );
   }
 
   /** From the map to the shop, and back. */
@@ -136,8 +157,7 @@ export class Inside {
     return { a: dx * u.ux + dy * u.uy, b: dy * u.ux - dx * u.uy };
   }
   toMap(a: number, b: number): [number, number] {
-    const { unit: u } = this;
-    return [u.x + a * u.ux - b * u.uy, u.y + a * u.uy + b * u.ux];
+    return onMapOf(this.unit, a, b);
   }
   /** A direction in the shop, on the map. */
   wayOnMap(da: number, db: number): [number, number] {
@@ -147,9 +167,22 @@ export class Inside {
 
   /** In the shop, or in its doorway: there the walls of the building do not count. */
   holds(p: Point): boolean {
-    const { wide, deep, door, half } = this.room;
+    const { wide, deep, door, half, halls } = this.room;
+    if (halls) {
+      if (p.b > WALL && p.b < deep - WALL && p.a > WALL && p.a < wide - WALL) return true;
+      return halls.exits.some((e) => {
+        const [ea, eb] = [p.a - e.a, p.b - e.b];
+        const out = ea * e.da + eb * e.db;
+        return out > -WALL - 0.1 && out < 1.4 && Math.abs(ea * e.db - eb * e.da) < e.half - 0.1;
+      });
+    }
     if (p.b > WALL && p.b < deep && p.a > 0 && p.a < wide) return true;
     return p.b > -1.4 && p.b <= WALL && Math.abs(p.a - door) < half - 0.1;
+  }
+  /** How many metres over the doorstep somebody is. Below zero they are still outside. */
+  within(p: Point): number {
+    const { wide, deep, halls } = this.room;
+    return halls ? Math.min(p.a, wide - p.a, p.b, deep - p.b) : p.b;
   }
 }
 

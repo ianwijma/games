@@ -558,6 +558,40 @@ DESIGNS.push(
       box(0.44, 0.56, -0.02, 0.06, { up: 5, skin: 2 }),
     ],
   },
+  // Malls you can walk through: see `malls.ts`. The glass runs over the hall in the middle.
+  {
+    name: "mall-grand",
+    zones: {},
+    parts: [
+      box(0, 1, 0, 1),
+      box(0.03, 0.97, 0.42, 0.58, { up: 2, ridge: 3, skin: 4 }),
+      box(0.41, 0.59, 0.2, 0.8, { up: 5, ridge: 5, turned: true, skin: 4 }),
+      roof(0.03, 0.2, 0.06, 0.3, 3),
+      roof(0.8, 0.97, 0.7, 0.94, 3),
+      roof(0.72, 0.8, 0.1, 0.24, 4, 2),
+    ],
+  },
+  {
+    name: "mall-low",
+    zones: {},
+    parts: [
+      box(0, 1, 0, 1),
+      box(0.04, 0.96, 0.43, 0.57, { up: 1, ridge: 2, skin: 4 }),
+      box(0.42, 0.58, 0, 0.43, { up: 1.6, ridge: 2, turned: true, skin: 4 }),
+      roof(0.08, 0.22, 0.7, 0.9, 1.6, 2),
+      roof(0.76, 0.9, 0.1, 0.28, 1.6, 2),
+    ],
+  },
+  {
+    name: "mall-flats",
+    zones: {},
+    parts: [
+      box(0, 1, 0, 1, { cap: 15 }),
+      box(0.05, 0.38, 0.14, 0.86, { from: 18 }),
+      box(0.62, 0.95, 0.14, 0.86, { z1: 0.86, from: 18 }),
+      { ...roof(0.14, 0.28, 0.4, 0.6, 3), from: 18 },
+    ],
+  },
   {
     name: "terminal",
     zones: {},

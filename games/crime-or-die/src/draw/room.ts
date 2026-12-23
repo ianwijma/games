@@ -1,9 +1,12 @@
 /** Draws a shop from the inside: floor, walls, what stands there and who is in it. */
 import { DESIGNS } from "../map/index";
 import type { Inside } from "../shops/inside";
-import { type Placed, type Rect, WALL } from "../shops/layout";
+import { type Placed, type Rect, type Room, type Stand, WALL } from "../shops/layout";
+import type { Halls } from "../shops/mall";
+import { onMapOf, type Unit } from "../shops/units";
 import { drawPerson } from "./folk";
 import { drawThing, MOVES } from "./shopthings";
+import { dotsOf } from "./signs";
 import { type Colour, PATTERN, Solids } from "./solids";
 
 /** Metres high: the walls you see, and the dark rest of the building round it. */
@@ -18,14 +21,97 @@ const by = (c: readonly [number, number, number], k: number): Colour => [
 /** Everything that never moves. Made once, when somebody comes near the door. */
 export function roomSolids(inside: Inside, design: number, ground: number): Solids {
   const { unit, room } = inside;
-  const { kind } = unit;
   const s = new Solids(() => ground);
-  const here = () => s.at(unit.x, unit.y, unit.ux, unit.uy);
-  const box = (r: Rect, z: [number, number], c: Colour, pattern: number = PATTERN.plain) =>
-    here().box([r.a0, r.a1], [r.b0, r.b1], z, c, pattern);
-  const { wide, deep, door, half, split } = room;
-
   rest(inside, design, s);
+  if (room.halls) {
+    hall(s, unit, room, room.halls);
+    for (const stall of room.halls.stalls) {
+      paint(s, stall.unit, stall.room);
+      nameOnFloor(s, stall.unit, stall.room);
+    }
+  } else paint(s, unit, room);
+  return s;
+}
+
+/** Boxes in the measures of a room. */
+const boxesIn =
+  (s: Solids, u: Unit) =>
+  (r: Rect, z: [number, number], c: Colour, pattern: number = PATTERN.plain) =>
+    s.at(u.x, u.y, u.ux, u.uy).box([r.a0, r.a1], [r.b0, r.b1], z, c, pattern);
+
+/** The hall of a mall: floor, outer walls, storerooms, the doors to the street and the escalators. */
+function hall(s: Solids, unit: Unit, room: Room, halls: Halls) {
+  const box = boxesIn(s, unit);
+  const { kind, wide, deep } = unit;
+  const letters = kind.colours[1] as Colour;
+  box(
+    { a0: 0, a1: wide, b0: 0, b1: deep },
+    [-0.4, 0.04],
+    kind.floor.colour as Colour,
+    PATTERN.tiles,
+  );
+  for (const w of room.walls.slice(0, halls.outer)) {
+    box(w, [0, HIGH], by(kind.wall, 1));
+    box(grow(w, -0.07), [HIGH, HIGH + 0.03], by(kind.wall, 1.2));
+  }
+  for (const d of halls.dark) {
+    box(d, [0, REST], DARK);
+    box(grow(d, -0.2), [REST, REST + 0.05], [42, 38, 54]);
+  }
+  for (const e of halls.exits) {
+    // A lit mat with an arrow: here you get out.
+    const [w, d] = e.da === 0 ? [e.half, 1.2] : [1.2, e.half];
+    const [a, b] = [e.a - e.da * 1.2, e.b - e.db * 1.2];
+    box({ a0: a - w, a1: a + w, b0: b - d, b1: b + d }, [0.04, 0.06], letters, PATTERN.light);
+    const inner = { a0: a - w + 0.2, a1: a + w - 0.2, b0: b - d + 0.2, b1: b + d - 0.2 };
+    box(inner, [0.06, 0.08], [58, 52, 66]);
+    arrow(s, unit, { a, b, da: e.da, db: e.db }, letters);
+  }
+  for (const l of halls.lifts) {
+    const up = l.to > (unit.mall?.level ?? 0);
+    const c: Colour = up ? [120, 240, 160] : [255, 170, 90];
+    box({ a0: l.a - 0.9, a1: l.a + 0.9, b0: l.b - 1.3, b1: l.b + 1.3 }, [0.04, 0.06], [46, 42, 56]);
+    arrow(s, unit, l, c);
+  }
+  for (const t of halls.things) if (!MOVES.has(t.thing)) thing(s, unit, t, 0);
+}
+
+function arrow(s: Solids, u: Unit, p: Stand, c: Colour) {
+  const [x, y] = onMapOf(u, p.a, p.b);
+  const o = s.at(x, y, p.da * u.ux - p.db * u.uy, p.da * u.uy + p.db * u.ux);
+  for (const b of [-0.75, 0.75]) o.beam([-0.4, b, 0.1], [0.45, 0, 0.1], 0.26, c, PATTERN.light);
+}
+
+/** What a shop in a mall is called, in lit letters on the floor before it. */
+function nameOnFloor(s: Solids, u: Unit, room: Room) {
+  const { wide, door, half } = room;
+  const [left, right] = [door - half - 0.3, wide - door - half - 0.3];
+  const [from, to] = left > right ? [0.2, left] : [door + half + 0.3, wide - 0.2];
+  const rows = dotsOf(u.title.sign);
+  const across = Math.max(...rows.map((r) => r.length));
+  const dot = Math.min(0.2, (to - from - 0.4) / across);
+  const [mid, high] = [(from + to) / 2, 1.8];
+  const [board, letters] = u.kind.colours as unknown as [Colour, Colour];
+  boxesIn(s, u)({ a0: from, a1: to, b0: -high, b1: -0.1 }, [0.04, 0.07], board);
+  // Always the right way up for who looks at the screen.
+  const back = Math.abs(u.ux) > 0.3 ? u.ux < 0 : u.uy < 0;
+  const [x, y] = onMapOf(u, mid, -high / 2 - 0.05);
+  const o = back ? s.at(x, y, -u.ux, -u.uy) : s.at(x, y, u.ux, u.uy);
+  rows.forEach((row, j) => {
+    for (const run of row.matchAll(/#+/g)) {
+      const a = (run.index - across / 2) * dot;
+      const b = (j - rows.length / 2) * dot * 1.3;
+      const z: [number, number] = [0.07, 0.1];
+      o.box([a, a + run[0].length * dot], [b, b + dot * 1.3], z, letters, PATTERN.light);
+    }
+  });
+}
+
+/** One shop: what you see when you stand in it. */
+function paint(s: Solids, unit: Unit, room: Room) {
+  const { kind } = unit;
+  const box = boxesIn(s, unit);
+  const { wide, deep, door, half, split } = room;
   const floor = kind.floor.colour as Colour;
   box({ a0: 0, a1: wide, b0: 0, b1: split }, [-0.4, 0.05], floor, PATTERN[kind.floor.pattern]);
   if (split < deep) {
@@ -80,8 +166,7 @@ export function roomSolids(inside: Inside, design: number, ground: number): Soli
       PATTERN.light,
     );
   }
-  for (const t of room.things) if (!MOVES.has(t.thing)) thing(s, inside, t, 0);
-  return s;
+  for (const t of room.things) if (!MOVES.has(t.thing)) thing(s, unit, t, 0);
 }
 
 const grow = (r: Rect, by_: number): Rect => ({
@@ -129,20 +214,36 @@ const TURNS = [
   [0, -1],
 ] as const;
 
-function thing(s: Solids, inside: Inside, t: Placed, clock: number) {
-  const [x, y] = inside.toMap((t.a0 + t.a1) / 2, (t.b0 + t.b1) / 2);
+function thing(s: Solids, u: Unit, t: Placed, clock: number) {
+  const [x, y] = onMapOf(u, (t.a0 + t.a1) / 2, (t.b0 + t.b1) / 2);
   const [da, db] = TURNS[t.turn];
-  const [dx, dy] = inside.wayOnMap(da, db);
+  const [dx, dy] = [da * u.ux - db * u.uy, da * u.uy + db * u.ux];
   const size: [number, number] =
     t.turn % 2 === 0 ? [t.a1 - t.a0, t.b1 - t.b0] : [t.b1 - t.b0, t.a1 - t.a0];
-  drawThing(t.thing, s.at(x, y, dx, dy, 0.05), size, t.dice, inside.unit.kind.tones, t.tone, clock);
+  drawThing(t.thing, s.at(x, y, dx, dy, 0.05), size, t.dice, u.kind.tones, t.tone, clock);
 }
 
 /** What moves: the people, and things like televisions and a toy train. */
-export function drawInside(s: Solids, inside: Inside, clock: number) {
-  for (const t of inside.room.things) if (MOVES.has(t.thing)) thing(s, inside, t, clock);
+export function drawInside(
+  s: Solids,
+  inside: Inside,
+  clock: number,
+  /** Whether a spot is close enough to the screen. */
+  seen: (x: number, y: number) => boolean,
+) {
+  const { unit, room } = inside;
+  const moving = (u: Unit, things: readonly Placed[]) => {
+    for (const t of things) {
+      if (MOVES.has(t.thing) && seen(...onMapOf(u, t.a0, t.b0))) thing(s, u, t, clock);
+    }
+  };
+  if (room.halls) {
+    moving(unit, room.halls.things);
+    for (const stall of room.halls.stalls) moving(stall.unit, stall.room.things);
+  } else moving(unit, room.things);
   for (const p of inside.people) {
     const [x, y] = inside.toMap(p.a, p.b);
+    if (!seen(x, y)) continue;
     const [dx, dy] = inside.wayOnMap(p.da, p.db);
     const state = p.v > 0.1 ? "walk" : "stand";
     drawPerson(s, p.look, { x, y, dx, dy, z: 0.05, steps: p.steps, pace: p.v, state, clock });

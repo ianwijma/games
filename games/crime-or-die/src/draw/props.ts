@@ -49,9 +49,16 @@ const DRUMS: Colour[] = [
 
 const tree = (size: number, height: number, vary: number) =>
   flat("tree", size, size, { height, vary, shadow: true, colours: LEAVES });
-const TREE: Prop = { sprites: [tree(7, 5, 0.3)] };
-const STREET_TREE: Prop = { sprites: [tree(5, 4.5, 0.15)] };
-const PARK_TREE: Prop = { sprites: [tree(8.5, 6, 0.3)] };
+/** A plain trunk, up into the leaves. You see it when a tree is not right below you. */
+const trunk =
+  (high: number, thick: number): NonNullable<Prop["solids"]> =>
+  (s) => {
+    const t = thick / 2;
+    s.box([-t, t], [-t, t], [0, high], [112, 78, 52]);
+  };
+const TREE: Prop = { sprites: [tree(7, 5, 0.3)], solids: trunk(4.8, 0.55) };
+const STREET_TREE: Prop = { sprites: [tree(5, 4.5, 0.15)], solids: trunk(4.3, 0.5) };
+const PARK_TREE: Prop = { sprites: [tree(8.5, 6, 0.3)], solids: trunk(5.8, 0.65) };
 const PALM: Prop = {
   sprites: [flat("palm", 6.4, 6.4, { height: 7, vary: 0.2, shadow: true, colours: LEAVES })],
   solids: (s) => s.beam([0.7, 0.2, 0], [0, 0, 6.8], 0.4, [112, 80, 54], PATTERN.plain, 0.6),
@@ -61,6 +68,10 @@ const BUSH: Prop = {
 };
 const LAMP: Prop = {
   sprites: [flat("lamp", 1.6, 1.6, { height: 6 })],
+  solids: (s) => {
+    s.box([-0.09, 0.09], [-0.09, 0.09], [0, 5.9], [92, 90, 104]);
+    s.box([-0.2, 0.2], [-0.2, 0.2], [0, 0.5], [70, 68, 82]);
+  },
   glow: [255, 176, 84, 120, 17, 1.5],
 };
 const BENCH: Prop = { sprites: [flat("bench", 2, 2, { height: 0.3 })] };
@@ -162,6 +173,7 @@ export const SPOT_PROPS: Record<SpotName, Prop> = {
   tree: STREET_TREE,
   /** In rows in an orchard, some of them in blossom. */
   fruittree: {
+    solids: trunk(2.8, 0.4),
     sprites: [
       flat("tree", 5.2, 5.2, {
         height: 3,

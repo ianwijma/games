@@ -28,7 +28,7 @@ import {
 } from "../map/index";
 import { type Wish, World } from "../play/world";
 import { Inside } from "../shops/inside";
-import { layoutOf } from "../shops/layout";
+import { roomOf } from "../shops/mall";
 import type { Unit } from "../shops/units";
 import { gripOf } from "../sky/weather";
 import { Flow } from "../traffic/flow";
@@ -638,9 +638,9 @@ export class CityView {
     return this.moment;
   }
 
-  /** Where one stops next, and in how many seconds. */
-  nextStop(id: RideId) {
-    return this.rides.next(id, this.moment);
+  /** Where one stops next, and in how many seconds: five stops at most. */
+  nextStops(id: RideId) {
+    return this.rides.ahead(id, this.moment, 5);
   }
 
   /** What the one you follow is called. */
@@ -1085,8 +1085,7 @@ export class CityView {
       this.leaveShop();
       return;
     }
-    const room = layoutOf(unit.kind, unit.wide, unit.deep, unit.seed);
-    const inside = new Inside(unit, room);
+    const inside = new Inside(unit, roomOf(unit));
     this.peeked = { inside, shops: new Map([[unit.key, inside]]) };
   }
   private peeked: Pick<World, "inside" | "shops"> | null = null;
@@ -1101,8 +1100,9 @@ export class CityView {
   /** Takes the building over their head away, and has the shops close by ready before they walk in. */
   private enter(play: Pick<World, "inside" | "shops">, passed: number) {
     if (play.inside && this.shop !== play.inside) {
+      // From floor to floor in a mall the roof stays off.
+      if (this.shop?.unit.house !== play.inside.unit.house) this.gone = 0;
       this.shop = play.inside;
-      this.gone = 0;
     }
     this.gone = Math.min(1, Math.max(0, this.gone + (play.inside ? passed : -passed) / 0.25));
     if (this.gone === 0 && !play.inside) this.shop = null;
@@ -1144,7 +1144,9 @@ export class CityView {
       const { shop } = this;
       if (shop) {
         alive.level = this.levelOf(shop);
-        if (this.gone > 0) drawInside(alive.inner, shop, this.moment);
+        const seen = (x: number, y: number) =>
+          x > view.x0 - 5 && x < view.x1 + 5 && y > view.y0 - 5 && y < view.y1 + 5;
+        if (this.gone > 0) drawInside(alive.inner, shop, this.moment, seen);
       }
       if (this.play) drawPlay(alive, this.play, this.moment);
       this.refill(this.inner, alive.inner.out.done(), SOLID_BYTES);

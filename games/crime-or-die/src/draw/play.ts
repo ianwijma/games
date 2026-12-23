@@ -1,6 +1,7 @@
 /** What somebody who plays brings into the picture: themselves, loose cars, smoke and explosions. */
 import { forwards, speedOf } from "../drive/car";
 import { heightAt } from "../map/index";
+import { type Mess, STAIN_LIFE, WRECK_BURNS } from "../play/mess";
 import type { Effect, Loose, World } from "../play/world";
 import type { Look } from "../traffic/folk";
 import { FOLK } from "../traffic/folk";
@@ -176,9 +177,60 @@ function small(s: Solids, e: Effect, now: number) {
   }
 }
 
+const BLOOD: Colour = [132, 14, 24];
+
+/** Blood on the ground, pieces that fly or lie there, and who is on fire. */
+function drawMess(life: Life, mess: Mess, clock: number) {
+  const s = life.solids;
+  for (const t of mess.stains) {
+    // It dries up: smaller and darker.
+    const old = (mess.now - t.since) / STAIN_LIFE;
+    const k = old > 0.8 ? (1 - old) * 5 : 1;
+    const [a, b] = [(t.long / 2) * k, (t.wide / 2) * k];
+    const c = by(BLOOD, 1 - old * 0.45);
+    s.at(t.x, t.y, t.dx, t.dy).box([-a, a], [-b, b], [0.03, 0.05], c);
+    // Without corners, so it looks like a puddle.
+    if (t.wide > 0.5) s.box([-a * 0.7, a * 0.7], [-b * 1.35, b * 1.35], [0.03, 0.05], c);
+  }
+  for (const b of mess.bits) {
+    const o = s.at(b.x, b.y, Math.cos(b.turn), Math.sin(b.turn));
+    const r = b.size;
+    if (b.kind === "blood") {
+      o.box([-r, r], [-r / 2, r / 2], [b.z, b.z + r], BLOOD);
+      continue;
+    }
+    const dark = 26 + b.dice * 40;
+    if (b.dice < 0.25) o.round(0, 0, r, [b.z, b.z + 0.22], [30, 28, 34]);
+    else
+      o.box([-r, r], [-r * 0.6, r * 0.6], [b.z, b.z + 0.12 + b.dice * 0.2], [dark, dark, dark + 8]);
+    const left = 1 - (mess.now - b.since) / WRECK_BURNS;
+    if (left <= 0) continue;
+    flames(o, b.z + 0.1, r * (0.6 + left * 0.8), clock + b.dice * 9);
+    if (b.dice > 0.5) life.glow(b.x, b.y, 4, [255, 150, 60, 110 * left]);
+  }
+  for (const who of mess.fires.keys()) {
+    const z = who.z ?? 0;
+    flames(s.at(who.x, who.y, 1, 0), z + 0.5, 0.75, clock);
+    life.glow(who.x, who.y, 9, [255, 140, 50, 200]);
+  }
+}
+
+function flames(o: Solids, z: number, size: number, clock: number) {
+  for (let k = 0; k < 5; k++) {
+    const t = (clock * 2.4 + k * 0.41) % 1;
+    const [a, b] = [Math.sin(k * 2.4) * size * 0.45, Math.cos(k * 2.4) * size * 0.45];
+    const r = size * 0.34 * (1.1 - t);
+    const high = z + t * size * 1.7;
+    o.box([a - r, a + r], [b - r, b + r], [high, high + r], FIRE[k % 3] as Colour, PATTERN.light);
+  }
+}
+
+const by = (c: Colour, k: number): Colour => [c[0] * k, c[1] * k, c[2] * k];
+
 export function drawPlay(life: Life, world: World, clock: number) {
   const s = life.solids;
   const { hero } = world;
+  drawMess(life, world.mess, clock);
   for (const c of world.loose) vehicle(life, c, clock, c === hero.car);
   for (const t of world.trailers) {
     drawTrailer(s.at(t.x, t.y, Math.cos(t.dir), Math.sin(t.dir)), t.kind, {
@@ -267,7 +319,8 @@ export function reachOf(world: World): number {
   if (going) return going.kind === "ride" ? 46 : 26;
   if (world.inside) {
     // Close, but a big shop still shows a few of its aisles.
-    const { wide, deep } = world.inside.unit;
+    const { wide, deep, mall } = world.inside.unit;
+    if (mall) return 24;
     return Math.min(26, Math.max(18, Math.max(wide, deep) * 1.2));
   }
   if (!car) return 20;

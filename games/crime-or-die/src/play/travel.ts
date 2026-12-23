@@ -11,10 +11,10 @@ import {
   type Station,
   type StationFloor,
   type System,
-  titleOf,
   type Transit,
   type TransitLine,
   type TransitStop,
+  titleOf,
 } from "../map/index";
 
 /** One tram, train or bus: which line, and which one of that line. */
@@ -30,7 +30,9 @@ export interface Departure {
   colour: readonly [number, number, number];
   /** Seconds until it comes in. 0: it stands here now. And until the one after it. */
   in: number;
-  then: number;
+  after: number;
+  /** The next stops after this one, four at most. */
+  via: string[];
 }
 /** One that stands still and lets people on and off. */
 export interface Standing {
@@ -43,8 +45,13 @@ export interface Standing {
   line: number;
 }
 export interface Vehicles {
-  /** What calls at these stops of an island, the first one first. */
-  departures(island: number, stops: readonly number[], now: number): Departure[];
+  /** What calls at these stops of an island, the first one first. `side`: only what drives that way. */
+  departures(
+    island: number,
+    stops: readonly number[],
+    now: number,
+    side?: readonly [number, number],
+  ): Departure[];
   /** The closest one that stands still, no more than `reach` metres from its side. */
   standing(
     x: number,
@@ -61,8 +68,8 @@ export interface Vehicles {
     id: VehicleId,
     now: number,
   ): { x: number; y: number; high: number; dx: number; dy: number } | null;
-  /** Where it stops next, and in how many seconds. */
-  next(id: VehicleId, now: number): { name: string; seconds: number } | null;
+  /** Where it stops next, and in how many seconds. The closest one first. */
+  ahead(id: VehicleId, now: number, many: number): { name: string; seconds: number }[];
 }
 
 /** On a platform of a station, or on board. */
@@ -117,10 +124,11 @@ export class Travels {
     };
     city.islands.forEach(({ transit }, island) => {
       for (const [stop, s] of transit.stops.entries()) {
-        if (STREET.includes(s.system)) put(s.x, s.y, { island, stop, kerb: null });
+        if (s.system === "tram") put(s.x, s.y, { island, stop, kerb: null });
       }
+      // A bus stops on one side of the road. A tram has its own platform in the middle.
       for (const kerb of transit.kerbs) {
-        if (!STREET.includes(kerb.system)) put(kerb.x, kerb.y, { island, stop: kerb.stop, kerb });
+        if (kerb.system !== "tram") put(kerb.x, kerb.y, { island, stop: kerb.stop, kerb });
       }
     });
   }
@@ -138,12 +146,14 @@ export class Travels {
         for (const near of this.cells.get(key) ?? []) {
           // How far away, compared with how far you may be.
           let far: number;
-          if (near.kerb) far = Math.hypot(near.kerb.x - x, near.kerb.y - y) / STAIRS;
+          const bus = near.kerb?.system === "bus";
+          if (near.kerb && !bus) far = Math.hypot(near.kerb.x - x, near.kerb.y - y) / STAIRS;
           else {
             const s = this.transit(near.island).stops[near.stop] as TransitStop;
-            const [ex, ey] = [x - s.x, y - s.y];
-            const along = Math.abs(ex * s.dx + ey * s.dy) / (s.system === "tram" ? 26 : 16);
-            const across = Math.abs(ey * s.dx - ex * s.dy) / (s.half + 6);
+            const mid = near.kerb ?? s;
+            const [ex, ey] = [x - mid.x, y - mid.y];
+            const along = Math.abs(ex * mid.dx + ey * mid.dy) / (bus ? 12 : 26);
+            const across = Math.abs(ey * mid.dx - ex * mid.dy) / (bus ? 5 : s.half + 6);
             far = Math.max(along, across);
           }
           if (far < least) [best, least] = [near, far];
@@ -174,7 +184,14 @@ export class Travels {
     if (!near) return null;
     const { stops } = this.transit(near.island);
     const own = stops[near.stop] as TransitStop;
-    // A bus stop has a sign on both sides of the road, often as two stops with one name.
+    const { kerb } = near;
+    if (kerb && own.system === "bus") {
+      // Only what stops on this side of the road.
+      const side = [kerb.dx, kerb.dy] as const;
+      const list = this.vehicles.departures(near.island, [near.stop], time, side);
+      return { name: own.name, list };
+    }
+    // A big station can be several stops with one name.
     const all = [...stops.keys()].filter((k) => {
       const s = stops[k] as TransitStop;
       return s.system === own.system && s.name === own.name;

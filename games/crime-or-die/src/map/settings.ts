@@ -649,6 +649,10 @@ export const MAP_SETTINGS: Setting[] = [
     unit: "%",
     hint: "Strip malls, supermarkets and diners. In the suburbs mostly on corners",
   }),
+  num("Buildings", "malls", "Shopping malls", 100, [0, 200], [0, 500], 10, {
+    unit: "%",
+    hint: "Big ones with many floors downtown, low ones with a car park or under flats elsewhere",
+  }),
   num("Buildings", "roof-terraces", "Roofs with a terrace", 45, [0, 100], [0, 100], 1, {
     unit: "%",
     hint: "Bars, pools and gardens, where the roof has room for one",

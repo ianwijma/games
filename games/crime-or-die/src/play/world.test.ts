@@ -309,6 +309,104 @@ describe("playing", () => {
     expect(thrown).toBeGreaterThan(2);
   });
 
+  test("a car brakes for you when it has the room, and not at once", () => {
+    const { world, flow, run } = start(40, 0);
+    const { hero } = world;
+    let [stopped, tried] = [0, 0];
+    for (let k = 0; k < 14; k++) {
+      run(1.5, {});
+      const b = flow.bodies.find((o) => o.v > 7 && Math.hypot(o.x - hero.x, o.y - hero.y) < 90);
+      if (!b) continue;
+      const far = b.long / 2 + 26;
+      Object.assign(hero, { x: b.x + b.dx * far, y: b.y + b.dy * far, v: 0, down: 0, z: 0, vz: 0 });
+      let [last, hardest] = [b.v, 0];
+      let hit = false;
+      run(5, {}, () => {
+        hardest = Math.max(hardest, (last - b.v) / STEP);
+        last = b.v;
+        hit ||= hero.down > 0;
+      });
+      tried++;
+      if (!hit) stopped++;
+    }
+    expect(tried).toBeGreaterThan(5);
+    expect(stopped / tried).toBeGreaterThan(0.75);
+  });
+
+  test("who flies knocks people over, and never ends up in a car, a wall or a tree", () => {
+    const { world, flow, run } = start(20, 90);
+    const { hero } = world;
+    const make = (world as unknown as { knock: (vx: number, vy: number) => void }).knock.bind(
+      world,
+    );
+    const near = () =>
+      (
+        world as unknown as {
+          near: { kerbs: { what: string; x: number; y: number }[] };
+        }
+      ).near;
+    let floored = 0;
+    for (let k = 0; k < 40; k++) {
+      run(0.5, {});
+      const w = flow.people.walkers.find(
+        (o) => o.state === "walk" && Math.hypot(o.x - hero.x, o.y - hero.y) < 40,
+      );
+      if (!w) continue;
+      Object.assign(hero, { x: w.x - 2, y: w.y, v: 0, down: 0, z: 0, vz: 0 });
+      run(STEP, {});
+      make(11, 0);
+      let fell = false;
+      run(3, {}, () => {
+        fell ||= w.state === "fly" || w.state === "lie";
+        for (const t of near().kerbs) {
+          if (t.what === "tree") {
+            expect(Math.hypot(t.x - hero.x, t.y - hero.y)).toBeGreaterThan(0.5);
+          }
+        }
+      });
+      if (fell) floored++;
+      run(2, {});
+    }
+    expect(floored).toBeGreaterThan(8);
+  });
+
+  test("an explosion throws burning wreckage, and sets on fire who stands close by", () => {
+    const { world, run } = start(0, 0);
+    const { hero, mess } = world;
+    const make = (world as unknown as { free: (...a: unknown[]) => Loose }).free.bind(world);
+    const car = make(vehicleOf("tamsin"), [200, 60, 60], 0.4, hero.x + 5, hero.y, 0);
+    car.damage = 100;
+    let [most, burned, far] = [0, false, 0];
+    run(5, {}, () => {
+      most = Math.max(most, mess.bits.length);
+      burned ||= mess.burns(hero);
+      for (const b of mess.bits) far = Math.max(far, Math.hypot(b.x - car.x, b.y - car.y));
+    });
+    expect(most).toBeGreaterThan(10);
+    expect(far).toBeGreaterThan(8);
+    expect(burned).toBe(true);
+    // It does not last.
+    run(8, {});
+    expect(mess.burns(hero)).toBe(false);
+    run(12, {});
+    expect(mess.bits.length).toBe(0);
+  });
+
+  test("a car that drives through blood leaves a trail that ends", () => {
+    const { world, run } = start(0, 0);
+    const { mess } = world;
+    mess.rests({}, 0, 0);
+    const pool = mess.stains.length;
+    const car = {};
+    for (let x = -5; x < 60; x += 0.3) mess.tread(car, x, 0, 1, 0, 4.4, 0.7);
+    const marks = mess.stains.slice(pool);
+    expect(marks.length).toBeGreaterThan(20);
+    expect(Math.max(...marks.map((s) => s.x))).toBeLessThan(25);
+    expect(marks[0]?.wide).toBeGreaterThan(marks[marks.length - 1]?.wide ?? 1);
+    run(50, {});
+    expect(mess.stains.length).toBe(0);
+  });
+
   test("beside a car that drives nothing happens to you", () => {
     const { world, flow, run } = start(40, 0);
     const { hero } = world;

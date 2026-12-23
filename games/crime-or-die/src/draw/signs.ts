@@ -107,6 +107,9 @@ const [WIDE, HIGH] = [512, 512];
 export const canWrite = (word: string): boolean => [...word].every((c) => c in FONT);
 const CELLS = new Map<string, Cell>();
 
+/** A word as five rows of dots: `#` where one burns. */
+export const dotsOf = (word: string): string[] => rowsOf(word);
+
 function rowsOf(word: string): string[] {
   const letters = [...word].map((c) => (FONT[c] ?? FONT[" "] ?? "").split(" "));
   return Array.from({ length: 5 }, (_, r) => letters.map((l) => l[r] ?? "").join("."));

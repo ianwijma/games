@@ -16,6 +16,7 @@ import {
   type ZoneName,
 } from "../map/index";
 import { SHOP_KINDS, type ShopKind } from "./kinds";
+import type { Mall } from "./mall";
 import { type Title, titleFor } from "./names";
 
 /** One shop: a rectangle in a building with its front on the street. */
@@ -34,7 +35,16 @@ export interface Unit {
   wide: number;
   deep: number;
   seed: number;
+  /** One floor of a mall: a room with other shops in it. See `mall.ts`. */
+  mall?: Mall & { level: number };
 }
+
+/** From a room to the map: `a` metres along its front, `b` metres inwards. */
+export const onMapOf = (
+  u: Pick<Unit, "x" | "y" | "ux" | "uy">,
+  a: number,
+  b: number,
+): [number, number] => [u.x + a * u.ux - b * u.uy, u.y + a * u.uy + b * u.ux];
 
 /** How many of the places for a shop have one that is open. */
 const OPEN = 0.88;
@@ -69,7 +79,7 @@ export function unitsOf(city: City, house: House): Unit[] {
   // A furniture store sells furniture, and has the whole front for it.
   for (const part of fronts) {
     const [room, depth] = sizeOf(part, house);
-    const kind = pickKind(design.name, zone, room, depth, [], rng, true);
+    const kind = pickKind(design.name, zone, room, depth, [], rng, { made: true });
     if (!kind) continue;
     const wide = Math.min(room, kind.wide[1]);
     add(part, part.x0 * house.width + (room - wide) * rng.next(), wide, kind);
@@ -144,16 +154,20 @@ function place(
 }
 
 /** A kind that fits. `made`: only one that belongs in this design. Never one the building has already. */
-function pickKind(
+export function pickKind(
   design: string,
   zone: ZoneName,
   room: number,
   depth: number,
   used: ShopKind[],
   rng: Rng,
-  made = false,
+  { made = false, only }: { made?: boolean; only?: (k: ShopKind) => boolean } = {},
 ): ShopKind | null {
   const weights = SHOP_KINDS.map((k) => {
+    if (only) {
+      if (used.includes(k) || !only(k) || room < k.wide[0] || depth < k.deep[0]) return 0;
+      return k.only ? 1 : (k.zones[zone] ?? 0) * (k.fits?.[design] ?? 1);
+    }
     const wish = k.fits?.[design];
     if (used.includes(k) || (made && !isMadeFor(k, design)) || (k.only && !wish)) return 0;
     if (room < k.wide[0] || depth < k.deep[0]) return 0;

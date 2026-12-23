@@ -650,7 +650,7 @@ body:has(.cod-play) * {
 .cod-play-board strong {
   font-size: 16px;
 }
-.cod-play-board ul {
+.cod-play-board :is(ul, ol) {
   display: grid;
   gap: 5px;
   margin: 6px 0 0;
@@ -674,6 +674,17 @@ body:has(.cod-play) * {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+.cod-play-board ol li {
+  grid-template-columns: 1fr auto;
+}
+/* The stops after this one. */
+.cod-play-board small {
+  grid-column: 1 / -1;
+  margin: -2px 0 4px;
+  color: #b9b3c6;
+  font-size: 12px;
+  line-height: 1.35;
 }
 .cod-play-board time {
   color: #f2b04c;

@@ -19,7 +19,8 @@ import {
 } from "../map/index";
 import { keyOf } from "../play/world";
 import { doorOf } from "../shops/layout";
-import { type Unit, unitsOf } from "../shops/units";
+import { exitsOf, floorsOf, type Mall, mallOf } from "../shops/mall";
+import { onMapOf, type Unit, unitsOf } from "../shops/units";
 import { Packer, type Tile, tilesOf } from "./gl";
 import type { Prop, SpriteLook } from "./palette";
 import { SPOT_PROPS, thingProp } from "./props";
@@ -221,7 +222,8 @@ export function indexPatches(city: City): PatchIndex {
       }
     }
     for (let b = 0; b < island.buildingKind.length; b++) {
-      if (!DESIGNS[island.buildingKind[b] as number]?.parts.some((p) => p.shop)) continue;
+      const design = DESIGNS[island.buildingKind[b] as number];
+      if (!design?.parts.some((p) => p.shop) && !design?.name.startsWith("mall-")) continue;
       const at = b * BUILDING_STRIDE;
       const [x, y] = [island.buildings[at] as number, island.buildings[at + 1] as number];
       const { patch, part } = entry(x, y);
@@ -385,6 +387,8 @@ export function thingPatch(
         height: at(BUILDING.height),
       };
       for (const unit of unitsOf(city, house)) shopFront(unit, solids, glows, signs);
+      const mall = mallOf(city, house);
+      if (mall) mallDoors(mall, solids, glows, signs);
       buildingSigns(
         house,
         island.buildingKind[s] as number,
@@ -418,10 +422,68 @@ function shopFront(u: Unit, solids: Solids, glows: Packer, signs: Packer) {
   const { door, half } = doorOf(u.kind, u.wide, u.seed);
   const [board, letters] = u.kind.colours as [Colour, Colour];
   const o = solids.at(u.x, u.y, u.ux, u.uy);
-  const at = (a: number, b: number): [number, number] => [
-    u.x + a * u.ux - b * u.uy,
-    u.y + a * u.uy + b * u.ux,
-  ];
+  const at = (a: number, b: number) => onMapOf(u, a, b);
+  const { c0, c1 } = entrance(o, door, half, board, letters);
+  glows.f(...at(door, -CARPET + 0.6), u.ux, u.uy, half * 5, 7.5, 0);
+  glows.b(255, 226, 170, 190);
+  // The name goes on the side of the door that has the most room.
+  const [left, right] = [c0 - 0.5, u.wide - c1 - 0.5];
+  const [from, to] = left > right ? [0.2, c0 - 0.4] : [c1 + 0.4, u.wide - 0.2];
+  const wide = Math.min(to - from, 10.5);
+  const mid = left > right ? to - wide / 2 : from + wide / 2;
+  o.box([mid - wide / 2, mid + wide / 2], [-2.15, 0.05], [3.55, 3.75], board);
+  const mood = (u.seed % 97) / 97;
+  putSign(
+    signs,
+    u.title.sign,
+    ...at(mid, -1.05),
+    [u.ux, u.uy],
+    3.8,
+    0.31,
+    [wide - 0.3, 2.1],
+    letters,
+    mood,
+  );
+  glows.f(...at(mid, -1.6), u.ux, u.uy, wide + 4, 8, 3.8);
+  glows.b(...letters, 70);
+}
+
+/** Every door of a mall, with its name beside the ones at the front and the back. */
+function mallDoors(mall: Mall, solids: Solids, glows: Packer, signs: Packer) {
+  const [ground] = floorsOf(mall);
+  if (!ground) return;
+  const [board, letters] = ground.kind.colours as [Colour, Colour];
+  for (const e of exitsOf(ground.wide, ground.deep)) {
+    const [x, y] = onMapOf(ground, e.a, e.b);
+    // Along the wall, seen from the street: inwards is to its left.
+    const [ia, ib] = [-e.da, -e.db];
+    const [nx, ny] = [ia * ground.ux - ib * ground.uy, ia * ground.uy + ib * ground.ux];
+    const [ux, uy] = [ny, -nx];
+    const o = solids.at(x, y, ux, uy);
+    entrance(o, 0, e.half, board, letters);
+    glows.f(x - nx * 3.4, y - ny * 3.4, ux, uy, 13, 9, 0);
+    glows.b(255, 226, 170, 220);
+    // A big sign over the door, on legs before the wall.
+    o.box([-7.5, 7.5], [-6.6, -3], [5.6, 5.9], board);
+    for (const a of [-7, 7]) o.box([a - 0.2, a + 0.2], [-5, -4.6], [0, 5.6], [70, 64, 78]);
+    putSign(
+      signs,
+      ground.title.sign,
+      x - nx * 4.8,
+      y - ny * 4.8,
+      [ux, uy],
+      6,
+      0.62,
+      [14.4, 3.4],
+      letters,
+    );
+    glows.f(x - nx * 5, y - ny * 5, ux, uy, 18, 9, 6);
+    glows.b(...letters, 90);
+  }
+}
+
+/** A way in that you see from above: `door` is its middle along the wall. */
+function entrance(o: Solids, door: number, half: number, board: Colour, letters: Colour) {
   // From above the awning hides the door. So a carpet runs out from under it, in a lit frame, with arrows
   // that point inside.
   const [c0, c1, end] = [door - half, door + half, -CARPET];
@@ -445,28 +507,7 @@ function shopFront(u: Unit, solids: Solids, glows: Packer, signs: Packer) {
   for (const s of [-1, 1]) {
     o.beam([door + s * 0.8, -1.7, 4.02], [door, -0.6, 4.02], 0.34, letters, PATTERN.light, 0.12);
   }
-  glows.f(...at(door, end + 0.6), u.ux, u.uy, half * 5, 7.5, 0);
-  glows.b(255, 226, 170, 190);
-  // The name goes on the side of the door that has the most room.
-  const [left, right] = [c0 - 0.5, u.wide - c1 - 0.5];
-  const [from, to] = left > right ? [0.2, c0 - 0.4] : [c1 + 0.4, u.wide - 0.2];
-  const wide = Math.min(to - from, 10.5);
-  const mid = left > right ? to - wide / 2 : from + wide / 2;
-  o.box([mid - wide / 2, mid + wide / 2], [-2.15, 0.05], [3.55, 3.75], board);
-  const mood = (u.seed % 97) / 97;
-  putSign(
-    signs,
-    u.title.sign,
-    ...at(mid, -1.05),
-    [u.ux, u.uy],
-    3.8,
-    0.31,
-    [wide - 0.3, 2.1],
-    letters,
-    mood,
-  );
-  glows.f(...at(mid, -1.6), u.ux, u.uy, wide + 4, 8, 3.8);
-  glows.b(...letters, 70);
+  return { c0, c1 };
 }
 /** Metres the carpet before a shop reaches over the pavement. An awning is two metres deep. */
 const CARPET = 4;

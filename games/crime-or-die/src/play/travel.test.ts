@@ -93,6 +93,31 @@ describe("public transport", () => {
     });
   }
 
+  test("the board of a bus stop is about its own side of the road, with the stops that follow", () => {
+    const { world, run } = start();
+    let pairs = 0;
+    for (const { transit } of city.islands.slice(0, 1)) {
+      for (const [stop] of transit.stops.entries()) {
+        const sides = transit.kerbs.filter((k) => k.system === "bus" && k.stop === stop);
+        if (sides.length !== 2) continue;
+        const boards = sides.map((k) => {
+          Object.assign(world.hero, { x: k.x - k.dy * 1.5, y: k.y + k.dx * 1.5 });
+          return world.board()?.list ?? [];
+        });
+        const [here, there] = boards.map((l) => l.map((d) => `${d.title} ${d.towards}`));
+        if (!here?.length || !there?.length) continue;
+        pairs++;
+        for (const d of here) expect(there).not.toContain(d);
+        for (const d of boards.flat()) {
+          expect(d.via.length).toBeGreaterThan(0);
+          expect(d.via.length).toBeLessThanOrEqual(4);
+        }
+      }
+    }
+    expect(pairs).toBeGreaterThan(5);
+    run(0.1);
+  });
+
   test("on the rails a train throws you back onto the platform", () => {
     const { world, run, choose } = start();
     world.visitStop("metro");

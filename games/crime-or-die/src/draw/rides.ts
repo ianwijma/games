@@ -52,6 +52,15 @@ interface Phase {
   half?: "to" | "from";
 }
 
+/** It comes in at a stop: a place in `TransitLine.stops`, going there or back, and where on which leg. */
+interface Call {
+  time: number;
+  stop: number;
+  way: 1 | -1;
+  leg: number;
+  at: number;
+}
+
 /** One line with its timetable. */
 interface Service {
   /** A place in the list of islands, and in `Transit.lines` there. */
@@ -62,7 +71,7 @@ interface Service {
   legs: Leg[];
   phases: Phase[];
   /** When it comes in at every stop, in seconds since the start of its round. */
-  calls: { time: number; stop: number; way: 1 | -1 }[];
+  calls: Call[];
   /** Seconds it drives here. */
   own: number;
   /** Seconds until it is back where it was. Longer when it goes to the next island in between. */
@@ -130,7 +139,7 @@ export class Rides implements Timetable, Vehicles {
         const [first, last] = [(halts[0] as Halt).at, (halts[halts.length - 1] as Halt).at];
         const stand = ({ at, stop, way }: Halt) => {
           phases.push({ time, leg: n, from: at, to: at });
-          calls.push({ time, stop, way });
+          calls.push({ time, stop, way, leg: n, at });
           time += wait;
         };
         const ride = (from: number, to: number, half?: Phase["half"]) => {
@@ -357,37 +366,69 @@ export class Rides implements Timetable, Vehicles {
     return this.names[s.island]?.[last] ?? "";
   }
 
-  departures(island: number, stops: readonly number[], now: number): Departure[] {
+  /** Whether it drives this way while it stands at a stop, so its doors are on that side of the road. */
+  private drives(s: Service, c: Call, [dx, dy]: readonly [number, number]): boolean {
+    const leg = s.legs[c.leg] as Leg;
+    const [p, q] = [this.spot(s, leg, c.at - 1), this.spot(s, leg, c.at + 1)];
+    if (!p || !q) return true;
+    return (q[0] - p[0]) * dx + (q[1] - p[1]) * dy > 0;
+  }
+
+  /** What the stops after a call are called, until the end of the line. */
+  private after(s: Service, call: Call, many: number): string[] {
+    const from = s.calls.indexOf(call);
+    const out: string[] = [];
+    for (let k = 1; k < s.calls.length && out.length < many; k++) {
+      const c = s.calls[(from + k) % s.calls.length] as Call;
+      if (c.way !== call.way) break;
+      const name = this.names[s.island]?.[s.line.stops[c.stop] as number] ?? "";
+      if (name !== out[out.length - 1]) out.push(name);
+    }
+    return out;
+  }
+
+  departures(
+    island: number,
+    stops: readonly number[],
+    now: number,
+    side?: readonly [number, number],
+  ): Departure[] {
     const out: Departure[] = [];
     for (const s of this.services) {
       if (s.island !== island) continue;
-      const own = s.calls.filter((c) => stops.includes(s.line.stops[c.stop] as number));
+      const own = s.calls.filter(
+        (c) => stops.includes(s.line.stops[c.stop] as number) && (!side || this.drives(s, c, side)),
+      );
       if (own.length === 0) continue;
       const { wait } = DRIVE[s.line.system];
       const times: number[] = [];
       for (let k = 0; k < s.count; k++) times.push(this.really(s, k, now));
       for (const way of [1, -1] as const) {
         let [first, second] = [Infinity, Infinity];
+        let soon: Call | null = null;
         for (const c of own) {
           if (c.way !== way) continue;
           for (const time of times) {
             const comes = rest(c.time - time, s.round);
             // It came in a moment ago and still stands here.
             const seconds = comes > s.round - wait ? 0 : comes;
-            if (seconds < first) [first, second] = [seconds, first];
+            if (seconds < first) [first, second, soon] = [seconds, first, c];
             else if (seconds < second) second = seconds;
           }
         }
         const towards = this.endOf(s, way);
         const here = stops.some((n) => this.names[island]?.[n] === towards);
-        if (first === Infinity || here) continue;
+        const via = soon ? this.after(s, soon, 4) : [];
+        // Without another stop it ends here, so nobody wants to get on.
+        if (via.length === 0 || here) continue;
         out.push({
           title: titleOf(s.line),
           towards,
           system: s.line.system,
           colour: s.colour as [number, number, number],
           in: first,
-          then: second === Infinity ? first + s.round : second,
+          after: second === Infinity ? first + s.round : second,
+          via,
         });
       }
     }
@@ -497,20 +538,22 @@ export class Rides implements Timetable, Vehicles {
     return null;
   }
 
-  next(id: RideId, now: number): { name: string; seconds: number } | null {
+  ahead(id: RideId, now: number, many: number): { name: string; seconds: number }[] {
     const here = this.services[id.service];
-    if (!here) return null;
-    let [best, least] = [null as string | null, Infinity];
+    if (!here) return [];
+    const all: { name: string; seconds: number }[] = [];
     for (const s of here.other ? [here, here.other] : [here]) {
       const time = this.really(s, id.number, now);
       for (const c of s.calls) {
         const seconds = rest(c.time - time, s.round);
-        if (seconds < 0.5 || seconds >= least) continue;
-        least = seconds;
-        best = this.names[s.island]?.[s.line.stops[c.stop] as number] ?? "";
+        const name = this.names[s.island]?.[s.line.stops[c.stop] as number] ?? "";
+        if (seconds > 0.5) all.push({ name, seconds });
       }
     }
-    return best === null ? null : { name: best, seconds: least };
+    return all
+      .sort((a, b) => a.seconds - b.seconds)
+      .filter((c, k, list) => c.name !== list[k - 1]?.name)
+      .slice(0, many);
   }
 
   /** What to call it: "M1", and from where to where it runs. */

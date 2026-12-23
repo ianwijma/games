@@ -20,13 +20,13 @@ import {
   vehicleOf,
 } from "../drive/vehicles";
 import { type City, Finder, hash, Rng, ROAD, unit, type ZoneName } from "../map/index";
+import { Carts } from "../shops/carts";
 import { Crowd } from "./crowd";
 import { Decks } from "./decks";
 import { type Crossing, Junctions, type Light, lightOf, type Mover } from "./junctions";
 import { type Dot, Line } from "./line";
 import { People, type Walker } from "./people";
 import { type Junction, type Lane, Roads, type Stretch, type Turn } from "./roads";
-import { Carts } from "../shops/carts";
 import { Rounds } from "./rounds";
 
 export interface Area {
