@@ -1,7 +1,6 @@
 "use client";
 import { createSession, type Session } from "@games/game";
 import { browserStorage, localTransport, type TokenStorage, webSocketTransport } from "@games/net";
-import type { Json } from "@games/protocol";
 import { createRealtimeSession, type Visibility, workerPort } from "@games/realtime";
 import { Hub } from "@games/relay-core";
 import {
@@ -18,6 +17,7 @@ import { deviceMeta } from "./device";
 import { downloadFile, sharedSaveStore } from "./download";
 import { Entry, OLD_BROWSER_TEXT } from "./Entry";
 import { createLeaver, finishLeave, isLeaving, seatKey } from "./leave";
+import { type LobbySave, watchLobbySave } from "./lobby-save";
 import {
   clearHandoff,
   handoffOnLoad,
@@ -387,8 +387,8 @@ function Active({
     () => undefined,
   );
   const worldRef = useRef<WorldController | null>(null);
-  /** The save a reloaded lobby starts from (2B): this page was not made from the world. */
-  const [lobbySaved, setLobbySaved] = useState<Json | null>(null);
+  /** What the lobby may show of a save (2B, `watchLobbySave`). */
+  const [lobbySave, setLobbySave] = useState<LobbySave>({ data: null, spent: false });
   /** The leave or the move finished: the world's lock goes back at once. */
   const finished = useRef(false);
   /** The move closed the old room: its mark and seat are gone, the page waits for the new one. */
@@ -482,22 +482,7 @@ function Active({
       leaver.current = createLeaver({ session: s, storage, transport, gameId: game.definition.id });
     }
     wiring?.start();
-    // Read once per stay in the lobby, as soon as this page is known to be the owner's.
-    let asked = false;
-    const readLobbySave = () => {
-      const snap = s.getSnapshot() as { phase: string | null; isOwner?: boolean };
-      if (snap.phase !== "lobby" || !snap.isOwner) {
-        if (asked) setLobbySaved(null);
-        asked = false;
-        return;
-      }
-      if (asked) return;
-      asked = true;
-      void wiring?.lobbySave().then((data) => {
-        if (!cancelled && asked) setLobbySaved(data);
-      });
-    };
-    const unwatchLobby = wiring && s.subscribe(readLobbySave);
+    const unwatchLobby = wiring && watchLobbySave(s, () => wiring.lobbySave(), setLobbySave);
     // Every page of a game with saves tells the room which device it is (2B d123).
     const meta = realtime && online && game.definition.saves !== undefined ? deviceMeta() : null;
 
@@ -713,7 +698,7 @@ function Active({
         session={session}
         onExit={(left) => onExit(undefined, undefined, left)}
         onReload={onReload}
-        lobbySaved={lobbySaved}
+        lobbySave={lobbySave}
         chat={run.op.kind !== "local"}
         {...(leaver.current && { onLeave: leave })}
       />
