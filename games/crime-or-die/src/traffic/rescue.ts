@@ -75,7 +75,7 @@ export class Rescue {
   }
 
   /** The shortest way there that begins where nobody looks. */
-  private routeTo(x: number, y: number): Route | null {
+  routeTo(x: number, y: number): Route | null {
     const { flow } = this;
     const lanes = flow.lanesNear();
     let [goal, least] = [null as Lane["stretch"] | null, 80];

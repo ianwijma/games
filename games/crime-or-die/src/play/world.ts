@@ -48,6 +48,7 @@ import type { Goods } from "../shops/kinds";
 import { doorOf, WALL } from "../shops/layout";
 import { floorsOf, LIFT, type Lift, mallOf, roomOf } from "../shops/mall";
 import { onMapOf, type Unit, unitsOf } from "../shops/units";
+import type { Blaze, Jet } from "../traffic/brigade";
 import { type FenceKind, type Fences, fencesOf, panelKey } from "../traffic/fences";
 import { Body, type Flow } from "../traffic/flow";
 import type { Look } from "../traffic/folk";
@@ -81,6 +82,8 @@ export interface Loose extends Car {
   /** Metres above the street, or below it, and metres per second up. */
   h: number;
   vh: number;
+  /** A wreck that was hosed down. */
+  doused: boolean;
 }
 /** A trailer that nobody pulls. */
 export interface Dropped extends Trailer {
@@ -114,6 +117,13 @@ export interface Hero {
 
 export interface Wish extends Steering {
   run: boolean;
+  /** The special thing of what they drive, such as a water cannon. */
+  special?: boolean;
+}
+/** Something that burns: a tree, or what is left of a car. */
+interface Fire extends Blaze {
+  tree: Kerb | null;
+  car: Loose | null;
 }
 
 export interface Effect {
@@ -243,6 +253,8 @@ const runs = (wish: Wish): boolean => wish.run || wish.push > 0.97;
 const HIT = 2.5;
 /** Faster than this nobody steps out of a car: they jump, and roll over the ground. */
 const JUMP = 4;
+/** Metres the water of a fire engine reaches. */
+const CANNON = 19;
 /** Metres per second a bike can go sideways before it slips away under you. */
 const SLIP = 5.5;
 const BODY = 0.35;
@@ -982,6 +994,7 @@ export class World {
       wild: false,
       h: 0,
       vh: 0,
+      doused: false,
     });
     this.loose.push(car);
     if (this.loose.length > MOST_LOOSE) {
@@ -1277,6 +1290,9 @@ export class World {
       this.burn(c);
       this.empties(c);
     }
+    this.jet = null;
+    if (wish.special && hero.car && hero.car.damage < 100 && this.special()) this.spray(hero.car);
+    this.blaze();
     this.dirty();
     for (let i = this.effects.length - 1; i >= 0; i--) {
       const e = this.effects[i] as Effect;
@@ -1932,6 +1948,69 @@ export class World {
     if (car.fuse <= 0) this.explode(car);
   }
 
+  // --- Fire and water ---
+
+  readonly fires: Fire[] = [];
+  /** The water of their own cannon, when they shoot with it. */
+  jet: Jet | null = null;
+
+  /** A tree or a wreck begins to burn. */
+  private kindle(tree: Kerb | null, car: Loose | null) {
+    const at = tree ?? car;
+    if (!at || this.fires.some((f) => f.tree === at || f.car === at)) return;
+    const own = tree
+      ? { high: 4.4, size: 2.6, left: 45, water: 4 }
+      : { high: 0.8, size: 1.4, left: 150, water: 3 };
+    this.fires.push({ x: at.x, y: at.y, h: at.h, since: this.flow.now, tree, car, ...own });
+    if (this.fires.length > 30) this.fires.shift();
+  }
+
+  private blaze() {
+    for (let i = this.fires.length - 1; i >= 0; i--) {
+      const f = this.fires[i] as Fire;
+      f.left -= STEP;
+      if (f.car) [f.x, f.y, f.h] = [f.car.x, f.car.y, f.car.h];
+      const gone = f.car !== null && !this.loose.includes(f.car);
+      if (f.water > 0 && f.left > 0 && !gone) continue;
+      if (f.car) f.car.doused = true;
+      // Nobody came in time: only a black spot is left of the tree.
+      else if (f.tree && f.water > 0) this.take(f.tree);
+      this.fires.splice(i, 1);
+    }
+    this.flow.blazes = this.fires;
+  }
+
+  /** The cannon of a fire engine: straight ahead, and everything in the way gets it. */
+  private spray(car: Loose) {
+    const [c, s] = [Math.cos(car.dir), Math.sin(car.dir)];
+    const from = { x: car.x + c * 1.5, y: car.y + s * 1.5 };
+    this.jet = { ...from, tx: from.x + c * CANNON, ty: from.y + s * CANNON };
+    const inJet = (x: number, y: number, more: number) => {
+      const [dx, dy] = [x - from.x, y - from.y];
+      const a = dx * c + dy * s;
+      return a > 2 && a < CANNON + 1 && Math.abs(dy * c - dx * s) < 0.6 + a * 0.05 + more;
+    };
+    for (const w of this.flow.people.walkers) {
+      if (!inJet(w.x, w.y, 0.3)) continue;
+      this.mess.fires.delete(w);
+      // It throws them over, but nobody needs an ambulance for that.
+      this.flow.people.hit(w, c * 11, s * 11, true);
+    }
+    for (const o of this.loose) {
+      if (o === car || Math.abs(o.h - car.h) > APART || !inJet(o.x, o.y, o.wide / 2)) continue;
+      const push = (9000 / o.mass) * STEP;
+      [o.vx, o.vy] = [o.vx + c * push, o.vy + s * push];
+      // In time: it does not explode any more.
+      if (o.damage < 100 && o.fuse !== Infinity) [o.damage, o.fuse] = [80, Infinity];
+    }
+    for (const f of this.fires) if (inJet(f.x, f.y, f.size / 2)) f.water -= STEP * 2;
+  }
+
+  /** What the vehicle they are in can do besides driving. */
+  special(): string | null {
+    return this.hero.car?.vehicle.name === "fire-engine" ? "Water" : null;
+  }
+
   /** Bang. A tank full of fuel reaches three times as far as a car. */
   private explode(car: Loose) {
     const tank = car.trailer?.kind === "tank" || car.vehicle.name === "wingfeeder";
@@ -1941,6 +2020,7 @@ export class World {
     const [wrecks, pushes] = tank ? [18, 26] : [reach, reach * 1.75];
     car.damage = 100;
     car.fuse = -2;
+    this.kindle(null, car);
     const at = car.trailer && tank ? car.trailer : car;
     const { x, y } = at;
     this.effects.push({ kind: "blast", x, y, since: this.now, size: pushes, h: car.h });
@@ -1967,7 +2047,9 @@ export class World {
       const [nx, ny, far] = away(k.x, k.y);
       if (far > pushes) continue;
       if (k.what === "car") this.unpark(k);
-      else if (k.what === "loose") {
+      else if (k.what === "tree") {
+        if (far < wrecks * 1.3) this.kindle(k, null);
+      } else if (k.what === "loose") {
         this.take(k);
         if (k.pole) this.mess.topple(k.x, k.y, nx, ny);
       }

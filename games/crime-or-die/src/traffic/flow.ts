@@ -21,6 +21,7 @@ import {
 } from "../drive/vehicles";
 import { type City, Finder, hash, Rng, ROAD, unit, type ZoneName } from "../map/index";
 import { Carts } from "../shops/carts";
+import { type Blaze, Brigade } from "./brigade";
 import { Crowd } from "./crowd";
 import { Decks } from "./decks";
 import { Hollows } from "./hollows";
@@ -188,6 +189,9 @@ export class Flow {
   readonly crowd = new Crowd<Body | Walker>();
   readonly people: People;
   readonly rescue: Rescue;
+  readonly brigade: Brigade;
+  /** What burns now. Whoever plays sets it. */
+  blazes: readonly Blaze[] = [];
   bodies: Body[] = [];
   /** The time of the last step, in seconds. */
   now = Number.NaN;
@@ -236,6 +240,7 @@ export class Flow {
     this.rng = new Rng(this.seed, 91);
     this.people = new People(this);
     this.rescue = new Rescue(this);
+    this.brigade = new Brigade(this);
     this.decks = new Decks(city);
     this.hollows = new Hollows(city);
     this.rounds = new Rounds(city, this.finder, this.decks);
@@ -256,6 +261,7 @@ export class Flow {
     this.junctions.clear();
     this.people.clear();
     this.rescue.clear();
+    this.brigade.clear();
     this.crowd.clear();
     this.known.clear();
     this.near = [];
@@ -404,6 +410,7 @@ export class Flow {
     }
     this.people.step();
     this.rescue.step();
+    this.brigade.step();
   }
 
   /** Every lane in the area. */

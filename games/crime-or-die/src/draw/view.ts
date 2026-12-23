@@ -1149,7 +1149,7 @@ export class CityView {
     this.play = null;
     this.climb = 0;
     this.peek(null);
-    if (this.flow) this.flow.others = [];
+    if (this.flow) [this.flow.others, this.flow.blazes] = [[], []];
     this.dropThings();
   }
 

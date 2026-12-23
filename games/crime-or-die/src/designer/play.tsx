@@ -8,7 +8,8 @@ import type { Wish, World } from "../play/world";
 import { VENDORS } from "../shops/carts";
 import { type Goods, SHOP_KINDS } from "../shops/kinds";
 
-const KEYS: Record<string, "up" | "down" | "left" | "right" | "hand" | "run"> = {
+const KEYS: Record<string, "up" | "down" | "left" | "right" | "hand" | "run" | "special"> = {
+  KeyF: "special",
   ArrowUp: "up",
   KeyW: "up",
   ArrowDown: "down",
@@ -28,6 +29,8 @@ interface Seen {
   car: string | null;
   speed: number;
   near: string | null;
+  /** What their vehicle can do besides driving. */
+  special: string | null;
   trailer: boolean;
   damage: number;
   score: number;
@@ -76,6 +79,8 @@ export function Play({ view, onStop }: { view: CityView; onStop: () => void }) {
   const touch = useRef<{ id: number; x: number; y: number; dx: number; dy: number } | null>(null);
   const held = useRef(new Set<string>());
   const hand = useRef(false);
+  /** The button for what a vehicle can do besides driving is held. */
+  const special = useRef(false);
   const ease = useRef(0);
   /** With fingers there is a stick and a big button. With keys and a mouse those are only in the way. */
   const [fingers, setFingers] = useState(() => window.matchMedia("(pointer: coarse)").matches);
@@ -104,14 +109,18 @@ export function Play({ view, onStop }: { view: CityView; onStop: () => void }) {
         turn: world.hero.car ? ease.current : goal,
         hand: hand.current || keys.has("hand"),
         run: hand.current || keys.has("run"),
+        special: special.current || keys.has("special"),
       };
     };
     const timer = setInterval(() => {
       const { car, swims } = world.hero;
+      // Who gets out with the button still down does not come back with it held.
+      if (!world.special()) special.current = false;
       setSeen({
         car: car?.vehicle.label ?? null,
         speed: car ? Math.round(speedOf(car) * 3.6) : 0,
         near: world.within()?.label ?? null,
+        special: world.special(),
         trailer: Boolean(car?.trailer) && car !== null && speedOf(car) < 2,
         damage: car?.damage ?? 0,
         score: world.score,
@@ -150,6 +159,7 @@ export function Play({ view, onStop }: { view: CityView; onStop: () => void }) {
       keys.clear();
       touch.current = null;
       hand.current = false;
+      special.current = false;
     };
     const wheel = (e: WheelEvent) => {
       if ((e.target as Element).closest("select, .cod-play-board")) return;
@@ -381,6 +391,24 @@ export function Play({ view, onStop }: { view: CityView; onStop: () => void }) {
         {seen?.trailer && (
           <button type="button" onClick={() => world?.drop()}>
             {!fingers && <kbd>Q</kbd>} Drop trailer
+          </button>
+        )}
+        {seen?.special && (
+          <button
+            type="button"
+            onPointerDown={(e) => {
+              e.currentTarget.setPointerCapture(e.pointerId);
+              special.current = true;
+            }}
+            onPointerUp={() => {
+              special.current = false;
+            }}
+            onPointerCancel={() => {
+              special.current = false;
+            }}
+            onContextMenu={(e) => e.preventDefault()}
+          >
+            {!fingers && <kbd>F</kbd>} {seen.special}
           </button>
         )}
         {(inCar || seen?.near) && (

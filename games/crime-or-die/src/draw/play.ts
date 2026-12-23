@@ -3,6 +3,7 @@ import { forwards, speedOf } from "../drive/car";
 import { heightAt } from "../map/index";
 import { type Mess, POLE, STAIN_LIFE, WRECK_BURNS } from "../play/mess";
 import type { Effect, Loose, World } from "../play/world";
+import type { Jet } from "../traffic/brigade";
 import type { Flow } from "../traffic/flow";
 import type { Look } from "../traffic/folk";
 import { FOLK } from "../traffic/folk";
@@ -67,7 +68,7 @@ function vehicle(life: Life, flow: Flow, c: Loose, clock: number, mine: boolean)
     o.round(0, 0, wide, [1.2 + t * 4, 1.5 + t * 4.4], [grey, grey, grey + 6]);
   }
   if (!burning) {
-    if (c.damage < 100) return;
+    if (c.damage < 100 || c.doused) return;
     // What is left of the engine keeps on burning a little.
     const [x, y] = [c.x + dx * front, c.y + dy * front];
     flames(s.at(x, y, dx, dy, h), 0.85, 0.85, clock + c.dice * 7);
@@ -269,6 +270,46 @@ function drawMess(life: Life, flow: Flow, mess: Mess, clock: number) {
   }
 }
 
+/** A tree on fire: flames all over its crown, black smoke, and light on the street around it. */
+function burningTree(life: Life, f: World["fires"][number], clock: number) {
+  const s = life.solids;
+  const less = Math.min(1, f.water / 3, f.left / 4);
+  for (let k = 0; k < 7; k++) {
+    const [a, r] = [k * 2.4 + f.x, k === 0 ? 0 : 0.9 + (k % 3) * 0.35];
+    const o = s.at(f.x + Math.cos(a) * r, f.y + Math.sin(a) * r, 1, 0, f.h);
+    flames(o, f.high + (k % 2) * 0.8, (1.1 + (k % 3) * 0.3) * less, clock + k * 1.7);
+  }
+  for (let k = 0; k < 4; k++) {
+    const t = (clock * 0.5 + k / 4) % 1;
+    // It drifts off to the side, or you would not see the flames below it.
+    const o = s.at(f.x + 1.6 + t * 4, f.y - 0.8 - t * 1.6, 1, 0, f.h);
+    o.round(0, 0, 0.25 + t * 0.6, [6 + t * 5, 6.3 + t * 5.4], [58, 56, 62]);
+  }
+  life.glow(f.x, f.y, 15 + Math.sin(clock * 8 + f.y), [255, 140, 50, 200 * less]);
+}
+
+/** Water in an arc: many drops, close behind each other, and a splash where it lands. */
+function water(life: Life, j: Jet, clock: number) {
+  const [ex, ey] = [j.tx - j.x, j.ty - j.y];
+  const far = Math.hypot(ex, ey) || 1;
+  const [dx, dy] = [ex / far, ey / far];
+  const o = life.solids.at(j.x, j.y, dx, dy);
+  const pale: Colour = [206, 230, 246];
+  for (let k = 0; k < 30; k++) {
+    const t = (clock * 1.7 + k / 30) % 1;
+    const wide = 0.09 + t * 0.2;
+    const side = Math.sin(k * 7.3 + clock * 5) * t * 0.7;
+    const z = 3.1 + Math.sin(t * Math.PI) * 1.6 - t * 2.9;
+    const a = t * far;
+    o.box([a - 0.4, a + 0.4], [side - wide, side + wide], [z, z + wide * 1.6], pale);
+  }
+  for (let k = 0; k < 8; k++) {
+    const t = (clock * 2.6 + k / 8) % 1;
+    const [a, b] = [far + Math.cos(k * 2.4) * t * 1.7, Math.sin(k * 2.4) * t * 1.7];
+    o.box([a - 0.12, a + 0.12], [b - 0.12, b + 0.12], [0.1 + t * 0.9, 0.3 + t * 0.9], pale);
+  }
+}
+
 function flames(o: Solids, z: number, size: number, clock: number) {
   for (let k = 0; k < 5; k++) {
     const t = (clock * 2.4 + k * 0.41) % 1;
@@ -287,6 +328,8 @@ export function drawPlay(life: Life, world: World, clock: number) {
   const { flow } = world;
   drawMess(life, flow, world.mess, clock);
   for (const c of world.loose) vehicle(life, flow, c, clock, c === hero.car);
+  for (const f of world.fires) if (f.tree) burningTree(life, f, clock);
+  for (const j of [...flow.brigade.jets, ...(world.jet ? [world.jet] : [])]) water(life, j, clock);
   for (const t of world.trailers) {
     drawTrailer(s.at(t.x, t.y, Math.cos(t.dir), Math.sin(t.dir)), t.kind, {
       colour: [0, 0, 0],
