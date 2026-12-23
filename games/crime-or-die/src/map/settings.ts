@@ -177,10 +177,19 @@ const FARM_SETTINGS: Setting[] = [
     unit: "%",
     hint: "At 0% it is all land, without one house. Small farms and hills do not listen to this",
   }),
-  num(ZONE_LABELS.countryside, "farm-tracks", "Blocks with a dirt track", 70, [0, 100], [0, 100], 1, {
-    unit: "%",
-    hint: "From road to road, straight through the fields",
-  }),
+  num(
+    ZONE_LABELS.countryside,
+    "farm-tracks",
+    "Blocks with a dirt track",
+    70,
+    [0, 100],
+    [0, 100],
+    1,
+    {
+      unit: "%",
+      hint: "From road to road, straight through the fields",
+    },
+  ),
 ];
 
 function zoneSettings(zone: Shared): Setting[] {

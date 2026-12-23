@@ -207,7 +207,8 @@ export function layFarm(
   const long = u1 - u0;
   const look = LOOKS[style];
   const half = 2.3;
-  const track = long > 110 && rng.next() * 100 < rules.tracks ? u0 + long * rng.range(0.32, 0.68) : null;
+  const track =
+    long > 110 && rng.next() * 100 < rules.tracks ? u0 + long * rng.range(0.32, 0.68) : null;
   let fields: Area[] =
     track === null
       ? [[u0, u1, v0, v1]]
@@ -222,7 +223,9 @@ export function layFarm(
   let last: Use | null = null;
   let glass = 0;
   const target = rules.field * look.size;
-  const all = fields.flatMap((f) => (style === "strips" ? strips(f, target, rules.field, rng) : split(f, target, rng)));
+  const all = fields.flatMap((f) =>
+    style === "strips" ? strips(f, target, rules.field, rng) : split(f, target, rng),
+  );
   for (const whole of all) {
     const g = look.gap / 2;
     const f: Area = [whole[0] + g, whole[1] - g, whole[2] + g, whole[3] - g];
@@ -236,7 +239,8 @@ export function layFarm(
     grow(b, f, use);
     if (style === "hedges") hedge(b, whole);
     // A ditch on one side of every strip.
-    if (style === "strips") b.ground([whole[1] - 1.1, whole[1] + 1.1, whole[2], whole[3]], PATH.water, 20);
+    if (style === "strips")
+      b.ground([whole[1] - 1.1, whole[1] + 1.1, whole[2], whole[3]], PATH.water, 20);
   }
   if (track !== null) b.ground([track - half, track + half, v0 - 9, v1 + 9], PATH.dirt);
   if (style === "open" || style === "strips") windbreak(b);
@@ -281,14 +285,19 @@ function strips(f: Area, target: number, field: number, rng: Rng): Area[] {
   const at = [f[0]];
   for (let k = 1; k < count; k++) at.push(f[0] + (wide * (k + rng.range(-0.18, 0.18))) / count);
   at.push(f[1]);
-  return at.slice(1).flatMap((u1, k) =>
-    Array.from({ length: rows }, (_, r): Area => [
-      at[k] as number,
-      u1,
-      f[2] + (deep * r) / rows,
-      f[2] + (deep * (r + 1)) / rows,
-    ]),
-  );
+  return at
+    .slice(1)
+    .flatMap((u1, k) =>
+      Array.from(
+        { length: rows },
+        (_, r): Area => [
+          at[k] as number,
+          u1,
+          f[2] + (deep * r) / rows,
+          f[2] + (deep * (r + 1)) / rows,
+        ],
+      ),
+    );
 }
 
 /** A round field with an arm that waters it, or two side by side. False when there is no room. */
@@ -379,7 +388,8 @@ function grow(b: Block, f: Area, use: Use) {
     default: {
       const kind = PATH[use];
       // One field that is being worked on: half of it is ploughed, with the tractor in between.
-      const busy = use !== "tulips" && use !== "soil" && wide > 60 && deep > 40 && rng.next() < 0.16;
+      const busy =
+        use !== "tulips" && use !== "soil" && wide > 60 && deep > 40 && rng.next() < 0.16;
       if (busy) {
         const at = u0 + wide * rng.range(0.3, 0.7);
         b.ground([u0, at, v0, v1], PATH.soil, 100);
@@ -389,7 +399,8 @@ function grow(b: Block, f: Area, use: Use) {
       if (use === "hay") {
         // Bales in the rows they fell in.
         for (let v = v0 + 9; v < v1 - 5; v += 17) {
-          for (let u = u0 + rng.range(6, 22); u < u1 - 4; u += rng.range(15, 34)) b.put("bales", u, v);
+          for (let u = u0 + rng.range(6, 22); u < u1 - 4; u += rng.range(15, 34))
+            b.put("bales", u, v);
         }
       }
     }
@@ -415,7 +426,12 @@ function fence(b: Block, [u0, u1, v0, v1]: Area) {
 function hedge(b: Block, [u0, u1, v0, v1]: Area) {
   const { rng } = b;
   const thick = 0.9;
-  const side = (from: number, to: number, line: (a: number, z: number) => Area, tree: (a: number) => [number, number]) => {
+  const side = (
+    from: number,
+    to: number,
+    line: (a: number, z: number) => Area,
+    tree: (a: number) => [number, number],
+  ) => {
     if (to - from < 24) return;
     const gap = from + (to - from) * rng.range(0.2, 0.75);
     b.ground(line(from, gap), PATH.hedge, 3);
@@ -424,8 +440,18 @@ function hedge(b: Block, [u0, u1, v0, v1]: Area) {
       if (Math.abs(a - gap - 3.5) > 6) b.put("tree", ...tree(a));
     }
   };
-  side(v0, v1, (a, z) => [u0 - thick, u0 + thick, a, z], (a) => [u0, a]);
-  side(u0, u1, (a, z) => [a, z, v0 - thick, v0 + thick], (a) => [a, v0]);
+  side(
+    v0,
+    v1,
+    (a, z) => [u0 - thick, u0 + thick, a, z],
+    (a) => [u0, a],
+  );
+  side(
+    u0,
+    u1,
+    (a, z) => [a, z, v0 - thick, v0 + thick],
+    (a) => [a, v0],
+  );
 }
 
 /** A row of trees against the wind along one side of the block. */
@@ -467,15 +493,12 @@ function layYard(b: Block, beside: number | null, style: FarmStyle, flat: boolea
   const side = ways[rng.int(Math.max(1, ways.length))];
   if (side === undefined || box.v1 - box.v0 < deep + 30) return null;
   const middle =
-    beside === null
-      ? box.u0 + (box.u1 - box.u0) * rng.range(0.25, 0.75)
-      : beside + wide / 2;
+    beside === null ? box.u0 + (box.u1 - box.u0) * rng.range(0.25, 0.75) : beside + wide / 2;
   // Where the road is slanted, the yard begins where all of it lies on the land.
   const ends = [-wide / 2, 0, wide / 2].map((d) => b.across(middle + d));
   if (ends.some((e) => e === null)) return null;
   const reach = ends as [number, number][];
-  const line =
-    side < 0 ? Math.max(...reach.map((e) => e[0])) : Math.min(...reach.map((e) => e[1]));
+  const line = side < 0 ? Math.max(...reach.map((e) => e[0])) : Math.min(...reach.map((e) => e[1]));
   /** Metres along the road from the middle of the yard, and metres away from the road. */
   const at = (a: number, d: number): [number, number] => [middle + a, line - d * side];
   if (![-0.49, 0.49].every((a) => b.has(...at(a * wide, deep)))) return null;
