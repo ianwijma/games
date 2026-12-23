@@ -46,6 +46,8 @@ export const M = {
   notAMachine: "That is not a machine.",
   machineReplaced: "That machine was replaced.",
   machineRefuses: "The machine does not take that there.",
+  slotFull: "That slot is full.",
+  takeOnly: "You can only take from a mine.",
   nothingToTake: "There is nothing to take there.",
   cannotMakeThat: "That machine cannot make that.",
   cannotPlantThere: "You cannot plant there.",

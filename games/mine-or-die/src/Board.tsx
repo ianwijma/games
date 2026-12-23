@@ -156,6 +156,7 @@ import { M } from "./messages";
 import { characterColour, playerColour, seatColour } from "./palette";
 import { pictureOf } from "./picture";
 import type { RecipeId } from "./recipes";
+import { opens } from "./storage";
 import { TUNING } from "./tuning";
 import type {
   Action,
@@ -1210,11 +1211,19 @@ export function Board(props: BoardProps) {
         return;
       }
       const bs = buildRef.current;
-      // A machine in reach opens its panel. With a building in hand only a tap on the machine's own
-      // tile does; anywhere else the ghost is placed as before.
+      // A machine, chest or mine in reach opens its panel. With a building in hand a tap on its own
+      // tile does, and one on its picture where the ghost could not go anyway (d329); anywhere else
+      // the ghost is placed as before.
       const tapped = bs.kind ? tileUnder(cx, cy) : null;
-      const machine = tapped ? buildingAt(world, tapped.x, tapped.y) : buildingUnder(cx, cy);
-      if (machine && KINDS[machine.kind].works) {
+      let machine = tapped ? buildingAt(world, tapped.x, tapped.y) : buildingUnder(cx, cy);
+      if (tapped && !(machine && opens(machine.kind))) {
+        const over = buildingUnder(cx, cy);
+        const g = ghostRef.current;
+        const fits =
+          g !== null && ghostTiles(moveTo(bs, tapped), g.problem, () => null).some((t) => t.ok);
+        if (over && opens(over.kind) && !fits) machine = over;
+      }
+      if (machine && opens(machine.kind)) {
         api.current.openMachine(machine, drawn);
         return;
       }
@@ -1320,9 +1329,9 @@ export function Board(props: BoardProps) {
         // A mouse always drags or clicks the ghost; a finger must start on it (or just beside it).
         if (mouse) return true;
         const t = tileUnder(x, y);
-        // A machine's own tiles are left out, so one beside the ghost can still be tapped.
+        // The tiles of a building with a panel are left out, so one beside the ghost can be tapped.
         const on = world ? buildingAt(world, t.x, t.y) : undefined;
-        if (on && KINDS[on.kind].works) return false;
+        if (on && opens(on.kind)) return false;
         return ghostFootprint().some((g) => Math.abs(g.x - t.x) <= 1 && Math.abs(g.y - t.y) <= 1);
       },
       building(x, y) {

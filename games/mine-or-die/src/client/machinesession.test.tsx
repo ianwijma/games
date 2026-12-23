@@ -38,6 +38,24 @@ vi.mock("@games/react", async (importOriginal) => ({
   useWorldSave: () => null,
 }));
 
+// The renderer is the real one; jsdom draws nothing, so a test that needs a picture under the
+// finger puts it here.
+const pictured = vi.hoisted(() => ({ list: [] as unknown[] }));
+vi.mock("./render", async (importOriginal) => {
+  const real = await importOriginal<typeof import("./render")>();
+  return {
+    ...real,
+    createRenderer: (...args: Parameters<typeof real.createRenderer>) => {
+      const renderer = real.createRenderer(...args);
+      return {
+        ...renderer,
+        pickables: () =>
+          pictured.list.length > 0 ? (pictured.list as never) : renderer.pickables(),
+      };
+    },
+  };
+});
+
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
 const W = 390;
@@ -217,6 +235,111 @@ const removeBuilding = (r: TableRig, at: Spot): void => {
   delete delta.b?.[index];
   delete delta.machine?.[index];
 };
+
+describe("a chest and a mine open the panel (d324)", () => {
+  const click = (sel: string): void => {
+    act(() => {
+      $<HTMLButtonElement>(sel).click();
+    });
+  };
+  const slot = (n: number): string => `.mod-machine [data-slot="${n}"]`;
+  const hotbar = (n: number): string => `.mod-hotbar [data-slot="${n}"]`;
+
+  /** A building two tiles west of the owner and two south: in reach, clear of the smelter. */
+  async function withBuilding(kind: "chest" | "mine") {
+    const b = await boot();
+    const rig = rigFrom(b.r.head(), b.r.world());
+    const at = { x: Math.floor(b.me().x) - 2, y: Math.floor(b.me().y) + 3 };
+    rig.put(kind, at.x, at.y, 0);
+    const mine = () => invOf(b.r.world(), b.r.idOf(0));
+    const give = async (item: "stone" | "belt", n: number) => {
+      rig.give(0, item, n);
+      await b.pass(500);
+    };
+    await b.pass(500);
+    return { ...b, rig, at, mine, give };
+  }
+
+  afterEach(() => {
+    pictured.list = [];
+  });
+
+  it("a chest shows its 3 slots; an item goes in and comes out by tap", async () => {
+    const b = await withBuilding("chest");
+    await b.give("stone", 7);
+    b.tap(b.at);
+    await b.pass(500);
+    expect($(".mod-machine").getAttribute("aria-label")).toBe("Chest panel");
+    expect(host.querySelectorAll(".mod-mcell")).toHaveLength(3);
+    expect(host.querySelector(".mod-mbtn")).toBeNull();
+    expect(host.querySelector(".mod-status")).toBeNull();
+    click(hotbar(0));
+    click(slot(101));
+    await b.pass(600);
+    expect(b.rig.chestAt(b.at.x, b.at.y)?.[1]).toEqual({ item: "stone", n: 7 });
+    expect($(slot(101)).getAttribute("aria-label")).toBe("Chest slot 2: Stone, 7");
+    click(slot(101));
+    await b.pass(600);
+    expect(countItem(b.mine(), "stone")).toBe(7);
+    expect($(slot(101)).getAttribute("aria-label")).toBe("Chest slot 2: empty");
+  });
+
+  it("a mine shows the ore it holds, take only", async () => {
+    const b = await withBuilding("mine");
+    const record = b.rig.mineAt(b.at.x, b.at.y) as NonNullable<ReturnType<typeof b.rig.mineAt>>;
+    record.ore = "iron-ore";
+    record.held = "iron-ore";
+    b.tap(b.at);
+    await b.pass(500);
+    expect($(".mod-machine").getAttribute("aria-label")).toBe("Mine panel");
+    expect(host.querySelectorAll(".mod-mcell")).toHaveLength(1);
+    expect($(slot(100)).getAttribute("aria-label")).toBe("Ore: Iron ore, 1");
+    click(slot(100));
+    await b.pass(600);
+    expect(record.held).toBeNull();
+    expect(countItem(b.mine(), "iron-ore")).toBe(1);
+    expect($(slot(100)).getAttribute("aria-label")).toBe("Ore: empty");
+  });
+
+  it("with a building held, a tap on a chest still opens it", async () => {
+    const b = await withBuilding("chest");
+    await b.give("belt", 5);
+    click(hotbar(0));
+    await b.pass(300);
+    b.tap(b.at);
+    await b.pass(500);
+    expect(panel()?.getAttribute("aria-label")).toBe("Chest panel");
+  });
+
+  it("with a building held, a tap on a picture opens it only where the ghost cannot go", async () => {
+    const b = await withBuilding("chest");
+    await b.give("belt", 5);
+    // No belt can go on an arm's tile, and an arm has no panel.
+    const taken = { x: b.at.x, y: b.at.y - 1 };
+    b.rig.put("arm", taken.x, taken.y, 0);
+    await b.pass(500);
+    click(hotbar(0));
+    await b.pass(300);
+    // As if the chest's picture stood over the whole screen.
+    pictured.list = [
+      {
+        kind: "chest",
+        tx: b.at.x,
+        ty: b.at.y,
+        x: -5_000,
+        y: -5_000,
+        zs: 1,
+        sprite: { w: 10_000, h: 10_000, solid: () => true },
+      },
+    ];
+    b.tap({ x: b.at.x + 2, y: b.at.y });
+    await b.pass(500);
+    expect(panel()).toBeNull();
+    b.tap(taken);
+    await b.pass(500);
+    expect(panel()?.getAttribute("aria-label")).toBe("Chest panel");
+  });
+});
 
 describe("an owner restart gives the page a new cache (finding 4)", () => {
   /** How many `openMachine` the board has sent through the real handle. */

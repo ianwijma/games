@@ -60,19 +60,33 @@ export const machinePlace = (slot: number): number => MACHINE_BASE + slot;
 export const machineSlotOf = (place: number): number | null =>
   place >= MACHINE_BASE && place <= MACHINE_BASE + SLOT_OUT ? place - MACHINE_BASE : null;
 
-/** The machine the panel shows: where it stands, what it is and what its slots hold now. */
+/**
+ * The building the panel shows: where it stands, what it is and what its slots hold now. A smelter
+ * or crafter has its `state`, a chest or a mine its `store`.
+ */
 export interface MachineView {
   x: number;
   y: number;
   kind: BuildingKind;
-  state: MachineState;
+  state?: MachineState;
+  store?: readonly Slot[];
 }
 
-/** True when the machine's slot holds something to take. */
+/** True when the building's slot holds something to take. */
 const hasContent = (m: MachineView, slot: number): boolean =>
-  slotItem(m, m.state, slot) !== null && slotCount(m.state, slot) > 0;
+  m.state
+    ? slotItem(m, m.state, slot) !== null && slotCount(m.state, slot) > 0
+    : Boolean(m.store?.[slot]);
 
-/** The `machinePut` of the stack in inventory slot `from` into machine slot `slot`, or null when the slot refuses it. */
+/** Whether the building's slot takes any of this stack. A chest swaps another item; a mine takes nothing. */
+function takes(m: MachineView, slot: number, have: NonNullable<Slot>): boolean {
+  if (m.state) return accepts(m, m.state, slot, have.item) > 0;
+  if (m.kind === "mine" || !m.store || slot >= m.store.length) return false;
+  const there = m.store[slot];
+  return !there || there.item !== have.item || there.n < stackSize(have.item);
+}
+
+/** The `machinePut` of the stack in inventory slot `from` into the building's slot `slot`, or null when it refuses it. */
 function putOf(
   m: MachineView,
   from: number,
@@ -80,7 +94,7 @@ function putOf(
   inv: readonly Slot[],
 ): Extract<Action, { type: "machinePut" }> | null {
   const have = inv[from];
-  if (!have || accepts(m, m.state, slot, have.item) <= 0) return null;
+  if (!have || !takes(m, slot, have)) return null;
   return { type: "machinePut", x: m.x, y: m.y, from, item: have.item, slot };
 }
 
@@ -97,7 +111,7 @@ export function isMuted(
   const slot = machineSlotOf(place);
   const have = ui.open && ui.picked !== null ? inv[ui.picked] : null;
   if (slot === null || !machine || !have) return false;
-  return accepts(machine, machine.state, slot, have.item) <= 0;
+  return !takes(machine, slot, have);
 }
 
 /**
