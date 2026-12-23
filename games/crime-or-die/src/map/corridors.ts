@@ -44,7 +44,10 @@ const inBox = (o: Box, [a, b]: Spot, more: number): boolean =>
   a > o.a[0] - more && a < o.a[1] + more && b > o.b[0] - more && b < o.b[1] + more;
 
 const overlap = (p: Box, q: Box, more: number): boolean =>
-  p.a[0] < q.a[1] + more && p.a[1] > q.a[0] - more && p.b[0] < q.b[1] + more && p.b[1] > q.b[0] - more;
+  p.a[0] < q.a[1] + more &&
+  p.a[1] > q.a[0] - more &&
+  p.b[0] < q.b[1] + more &&
+  p.b[1] > q.b[0] - more;
 
 /** The floor of a straight piece, with a square corner at the end of it. */
 function boxOf([a0, b0]: Spot, [a1, b1]: Spot): Box {

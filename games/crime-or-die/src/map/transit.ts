@@ -749,7 +749,9 @@ class Planner {
     const points = drivable(
       way.map((k, i) => ({
         at: [ways.x(k), ways.y(k)],
-        half: Math.min(...[pieces[i - 1], pieces[i]].map((e) => (e === undefined ? 99 : halfOf(e)))),
+        half: Math.min(
+          ...[pieces[i - 1], pieces[i]].map((e) => (e === undefined ? 99 : halfOf(e))),
+        ),
       })),
       BENDS[system],
     );

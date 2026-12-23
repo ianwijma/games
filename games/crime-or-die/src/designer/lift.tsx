@@ -62,7 +62,11 @@ export function Lift({
         {levels[at]?.name}
         <span aria-hidden="true">
           {levels.map((l, n) => (
-            <i key={l.value} data-on={n === at || undefined} data-below={l.floor < 0 || undefined} />
+            <i
+              key={l.value}
+              data-on={n === at || undefined}
+              data-below={l.floor < 0 || undefined}
+            />
           ))}
         </span>
       </p>

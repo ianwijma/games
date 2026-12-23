@@ -142,7 +142,8 @@ export function layEnds(
       for (const size of LOOPS[system]) {
         const loop = dropLoop(x, y, ex / len, ey / len, apart, size);
         if (!free(line, loop, high, last)) continue;
-        const legs = system === "metro" ? new Float32Array(0) : legsOf(loop, shapes, blocks, terrain);
+        const legs =
+          system === "metro" ? new Float32Array(0) : legsOf(loop, shapes, blocks, terrain);
         if (!legs) continue;
         loops.push({ path: loop, high });
         return { kind: "loop", path: loop, high, legs };

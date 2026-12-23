@@ -24,7 +24,8 @@ export function overStation(
   const areas = areasOf(o);
   const deck = Math.max(...o.floors.filter((f) => f.kind === "platform").map((f) => f.z));
   /** The street, a hall above it, the platforms, or the roofs and the bridge over the trains. */
-  const on = (z: number): Floor => floors[z > deck + 1.9 ? 3 : z > deck - 1.2 ? 2 : z > 2.5 ? 1 : 0];
+  const on = (z: number): Floor =>
+    floors[z > deck + 1.9 ? 3 : z > deck - 1.2 ? 2 : z > 2.5 ? 1 : 0];
 
   for (const f of o.floors) {
     const { big, small } = on(f.z);
@@ -86,20 +87,19 @@ export function overStation(
     if (w.kind !== "stairs") continue;
     // Stairs belong to the floor they start on. Those to the bridge over the trains go with it.
     const [foot, top] = [Math.min(w.from[2], w.to[2]), Math.max(w.from[2], w.to[2])];
-    stairs(on(top > deck + 1.9 ? top : foot).big, o, w, { step: look.stair, side: look.frame, high: 1.1, thick: 0.14 });
+    stairs(on(top > deck + 1.9 ? top : foot).big, o, w, {
+      step: look.stair,
+      side: look.frame,
+      high: 1.1,
+      thick: 0.14,
+    });
     if (w.kerb === undefined) continue;
     // The sign at the foot of the stairs, in the colour of the line.
     const [a, b, z] = w.from;
     const sign = a + Math.sign(a - w.to[0]) * 0.8;
     const p = at(small, z);
     p.box([sign - 0.1, sign + 0.1], [b - 0.1, b + 0.1], [0, 2.6], STEEL);
-    p.box(
-      [sign - 0.4, sign + 0.4],
-      [b - 0.55, b + 0.55],
-      [2.6, 3.4],
-      line,
-      PATTERN.light,
-    );
+    p.box([sign - 0.4, sign + 0.4], [b - 0.55, b + 0.55], [2.6, 3.4], line, PATTERN.light);
   }
   const things = { frame: look.frame, seat: [150, 108, 70] as Colour, line, wall: look.wall };
   for (const t of o.things) {

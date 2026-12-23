@@ -92,7 +92,9 @@ test("nothing stands under an elevated loop, and its legs never in a street", ()
           const at = (k: number) => buildings[b + k] as number;
           const [x, y] = [at(BUILDING.x), at(BUILDING.y)];
           const near = Math.min(at(BUILDING.width), at(BUILDING.depth)) / 2 + 2;
-          expect(toPath(end.path, x, y).off, `${name}: a house at ${x}, ${y}`).toBeGreaterThan(near);
+          expect(toPath(end.path, x, y).off, `${name}: a house at ${x}, ${y}`).toBeGreaterThan(
+            near,
+          );
         }
         expect(end.legs.length).toBeGreaterThanOrEqual(12);
         for (let i = 0; i < end.legs.length; i += 4) {

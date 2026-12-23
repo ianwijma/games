@@ -117,7 +117,11 @@ function across(from: Station, above: Station[], base: Base, depth: number): Cha
     [last + 3.4, HALF_METRO - 5],
     [5 - HALF_METRO, -last - 3.4],
   ];
-  const walls = wallsOf(platforms, free.filter(([p, q]) => q > p), []);
+  const walls = wallsOf(
+    platforms,
+    free.filter(([p, q]) => q > p),
+    [],
+  );
   for (const long of [stairLong(top - foot), (top - foot) * 1.75]) {
     // As close as a passage and its room fit, or a bit further along the lower platform.
     const least = (WALL + LEAST) / steep + TO_ROOM;
