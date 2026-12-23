@@ -47,8 +47,10 @@ export function Board(props: Props) {
     const el = canvas.current;
     if (!el) return;
     const { width, height } = now.current.sketch;
-    const wide = el.clientWidth / Math.max(1, el.clientHeight);
-    camera.current = { x: 0, y: 0, height: Math.max(height, width / wide) * 1.08 };
+    // Hidden, so there is no size to fit it in yet. 0 means: do it when the board comes up.
+    const hidden = el.clientHeight === 0 || el.clientWidth === 0;
+    const wide = hidden ? 1 : el.clientWidth / el.clientHeight;
+    camera.current = { x: 0, y: 0, height: hidden ? 0 : Math.max(height, width / wide) * 1.08 };
     dirty.current = true;
   };
   useImperativeHandle(props.ref, () => ({ showAll }));
@@ -309,6 +311,18 @@ function paint(
   const sea = sketch.base === "water";
   c.fillStyle = sea ? WATER : LAND;
   c.fillRect(-width / 2, -height / 2, width, height);
+  if (sketch.guess) {
+    // What the real buildings say. Faint, because a drawn zone wins from it.
+    const { cell, across, zones } = sketch.guess;
+    c.globalAlpha = 0.3;
+    zones.forEach((kind, k) => {
+      if (kind < 0) return;
+      c.fillStyle = ZONE_COLOURS[kind] as string;
+      const [i, j] = [k % across, Math.floor(k / across)];
+      c.fillRect(i * cell - width / 2, j * cell - height / 2, cell, cell);
+    });
+    c.globalAlpha = 1;
+  }
   c.fillStyle = sea ? LAND : WATER;
   for (const shape of sketch.cuts) {
     trace(shape, true);

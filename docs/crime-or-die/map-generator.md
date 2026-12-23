@@ -5,6 +5,8 @@ in [decisions.md](decisions.md)).
 What a map must contain is in [map.md](map.md). This page is about the tool that
 makes and shows it. Wireframes: [mockups/map-generator/](mockups/map-generator/).
 
+Maps from a drawing or a real place: [map-from-sketch.md](map-from-sketch.md).
+
 ## Open it
 
 - On your machine: `npm run dev`, then `http://localhost:3000/crime-or-die/map/`.

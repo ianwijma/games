@@ -9,6 +9,9 @@ export interface Building {
   /** Metres on the map. */
   x: number;
   y: number;
+  /** The box round it, in metres on the map. Left out: small enough to be one spot. */
+  wide?: number;
+  deep?: number;
   /** Real square metres of the ground it covers, roughly. */
   size: number;
   /** 0: not known. */
@@ -37,8 +40,11 @@ const FLATS = words("apartments residential dormitory");
 /** Not a building anybody notices. */
 const SMALL = words("shed garage garages roof carport hut houseboat static_caravan service bridge");
 
+/** The part of a building in one square, and the size of the whole building. */
+type Part = Building & { whole: number };
+
 /** One square with the squares around it. `ground` is their size in real square metres. */
-function zoneOf(near: Building[], ground: number): number {
+function zoneOf(near: Part[], ground: number): number {
   // Nothing stands here. How big the block is decides whether that is a square or a field.
   if (near.length === 0) return z("grassland");
   let all = 0;
@@ -59,7 +65,7 @@ function zoneOf(near: Building[], ground: number): number {
     }
   }
   const cover = all / ground;
-  const each = all / near.length;
+  const each = near.reduce((sum, b) => sum + b.whole, 0) / near.length;
   const floors = known > all * 0.15 ? tall / known : 0;
   if (cover < 0.025) return z("grassland");
   if (share.learn > all * 0.5) return z("campus");
@@ -86,15 +92,23 @@ export function guessFrom(
   const cell = 50 * stretch;
   const across = Math.ceil(width / cell);
   const down = Math.ceil(height / cell);
-  const cells: Building[][] = Array.from({ length: across * down }, () => []);
+  const cells: Part[][] = Array.from({ length: across * down }, () => []);
   for (const b of buildings) {
     if (SMALL.has(b.kind) || b.size < 18) continue;
-    const [i, j] = [Math.floor((b.x + width / 2) / cell), Math.floor((b.y + height / 2) / cell)];
-    if (i >= 0 && j >= 0 && i < across && j < down) cells[j * across + i]?.push(b);
+    // A hall that covers several squares counts in each of them, for its part.
+    const [w, d] = [b.wide ?? 0, b.deep ?? 0];
+    const [m, n] = [Math.max(1, Math.ceil(w / cell)), Math.max(1, Math.ceil(d / cell))];
+    const part: Part = { ...b, size: b.size / (m * n), whole: b.size };
+    for (let k = 0; k < m * n; k++) {
+      const x = b.x + (((k % m) + 0.5) / m - 0.5) * w;
+      const y = b.y + ((Math.floor(k / m) + 0.5) / n - 0.5) * d;
+      const [i, j] = [Math.floor((x + width / 2) / cell), Math.floor((y + height / 2) / cell)];
+      if (i >= 0 && j >= 0 && i < across && j < down) cells[j * across + i]?.push(part);
+    }
   }
   const zones = cells.map((_, k) => {
     const [i, j] = [k % across, Math.floor(k / across)];
-    const near: Building[] = [];
+    const near: Part[] = [];
     let squares = 0;
     for (let a = Math.max(0, i - 1); a <= Math.min(across - 1, i + 1); a++) {
       for (let b = Math.max(0, j - 1); b <= Math.min(down - 1, j + 1); b++) {

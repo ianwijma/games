@@ -520,7 +520,7 @@ const commands = {
     const width = Number(flags.km ?? 2.4) * 1000;
     const name = String(flags.name ?? "Real place");
     const place = { name, lat, lon, width, height: width, stretch: Number(flags.stretch ?? 1.3) };
-    const kept = join(outDir, "osm", `${lat},${lon},${width}-2.json`);
+    const kept = join(outDir, "osm", `${lat},${lon},${width}-3.json`);
     if (!existsSync(kept)) {
       // Node gives up on an address after a quarter of a second, too soon for the other side of
       // the world.

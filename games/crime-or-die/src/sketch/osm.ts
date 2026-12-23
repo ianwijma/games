@@ -58,7 +58,7 @@ way["natural"="coastline"];
 ${area.map((a) => `way${a};relation["type"="multipolygon"]${a};`).join("\n")}
 node["place"~"^(suburb|quarter|neighbourhood)$"];
 );out geom qt;
-way["building"];out tags bb qt;`;
+(way["building"];relation["building"];);out tags bb qt;`;
 }
 
 interface Spot {
@@ -366,7 +366,7 @@ export function sketchOf(place: Place, answer: unknown): Sketch {
       if (t.name && Math.abs(x) < hw && Math.abs(y) < hh) sketch.names.push({ text: t.name, x, y });
       continue;
     }
-    if (t.building && !e.geometry) {
+    if (t.building && !e.geometry && !e.members) {
       if (!e.bounds) continue;
       const { minlat, minlon, maxlat, maxlon } = e.bounds;
       const [x0, y0, x1, y1] = ringOf([
@@ -380,6 +380,8 @@ export function sketchOf(place: Place, answer: unknown): Sketch {
       buildings.push({
         x: (x0 + x1) / 2,
         y: (y0 + y1) / 2,
+        wide: x1 - x0,
+        deep: y1 - y0,
         size,
         floors: floors || high / 3.2,
         kind: t.building,

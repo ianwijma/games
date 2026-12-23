@@ -182,7 +182,7 @@ describe("a real place", () => {
 
   test("asks for a box, and for the size of buildings but not their outline", () => {
     expect(question(place)).toContain("[bbox:-0.00449,-0.00449,0.00449,0.00449]");
-    expect(question(place)).toMatch(/way\["building"\];out tags bb qt;$/);
+    expect(question(place)).toMatch(/\["building"\];\);out tags bb qt;$/);
   });
 
   test("the buildings tell what kind of neighbourhood it is", () => {
@@ -204,6 +204,10 @@ describe("a real place", () => {
     expect(middle(rows(60, 1600, 1, "warehouse"))).toBe("industry");
     expect(middle(rows(60, 1200, 3, "school"))).toBe("campus");
     expect(middle([])).toBe("grassland");
+    // One hall as big as the map is not grass with something in the middle.
+    const hall = { x: 0, y: 0, wide: 380, deep: 380, size: 90_000, floors: 1, kind: "yes" };
+    const halls = guessFrom([hall], 400, 400, 1).zones.map((zone) => ZONES[zone]);
+    expect(new Set(halls)).toEqual(new Set(["industry"]));
     // Sheds do not make a neighbourhood.
     expect(middle(rows(14, 90, 1, "shed"))).toBe("grassland");
   });
