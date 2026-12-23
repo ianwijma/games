@@ -135,6 +135,54 @@ test("a focused control, a field or a dialog keeps Enter", () => {
   expect(field()).toBeNull();
 });
 
+/** A button outside the chat, focused after a press of the pointer or of a key. */
+function focusedButton(by: "pointerdown" | "keydown") {
+  const button = document.createElement("button");
+  document.body.append(button);
+  act(() => {
+    button.dispatchEvent(new KeyboardEvent(by, { key: "Tab", bubbles: true }));
+    button.focus();
+  });
+  return button;
+}
+
+test("a clicked button does not keep Enter, also after other keys", () => {
+  mount(chat(makeChannel().channel));
+  focusedButton("pointerdown");
+  press("w");
+  expect(press("Enter").defaultPrevented).toBe(true);
+  expect(document.activeElement).toBe(field());
+});
+
+test("a button walked to with the keyboard keeps Enter, also one clicked before", () => {
+  mount(chat(makeChannel().channel));
+  const button = focusedButton("pointerdown");
+  act(() => button.blur());
+  press("Tab");
+  act(() => button.focus());
+  expect(press("Enter").defaultPrevented).toBe(false);
+  expect(field()).toBeNull();
+});
+
+test("a clicked button keeps Enter in a game that does not ask for it", () => {
+  mount(chat(makeChannel().channel, { enterKey: false }));
+  focusedButton("pointerdown");
+  expect(press("Enter").defaultPrevented).toBe(false);
+  expect(field()).toBeNull();
+});
+
+test("a button clicked while the chat was hidden does not keep Enter once it is back", () => {
+  const { channel } = makeChannel();
+  const screen = (hiding: boolean) => (
+    <HideChatScope board={hiding ? <HidingBoard /> : null} chat={chat(channel)} />
+  );
+  mount(screen(true));
+  focusedButton("pointerdown");
+  mount(screen(false));
+  press("Enter");
+  expect(document.activeElement).toBe(field());
+});
+
 test("after sending and after Escape the keyboard is the page's again", () => {
   const { channel, sent } = makeChannel();
   mount(chat(channel, { autoClose: true }));
