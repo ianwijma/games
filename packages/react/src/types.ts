@@ -28,7 +28,13 @@ export type SettingsComponent<C> = ComponentType<{
    * 2B, a game with `savedLobby`: the room's seats (with the device each joined with), so the
    * lobby can show who plays which saved character.
    */
-  seats?: readonly { id: PlayerId; name: string; device?: string | undefined }[];
+  seats?: readonly {
+    id: PlayerId;
+    name: string;
+    device?: string | undefined;
+    /** Set on the owner's seat. */
+    isOwner?: boolean;
+  }[];
   /**
    * 2B, a Continue room's lobby: what the game's `savedLobby` made of the loaded save's data
    * (the owner's page only). Absent in a new world. Each game types its own.

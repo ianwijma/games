@@ -485,6 +485,18 @@ describe("real session: reload", () => {
     expectI1();
   });
 
+  test("reload in the lobby of a Continue room: the save is still there for the lobby to read", async () => {
+    await seedRow("w-old", 50, "LS");
+    await continueWorld("w-old");
+    marks.set(worldKey(lifeGame.id, code()), "w-old");
+    await reload();
+    expect(await page.lobbySave()).toEqual({ ticks: 50, note: "LS" });
+    // Read only: the Start still loads it and saves under it.
+    await start();
+    expect(host().game.note).toBe("LS");
+    expect(controller().boundWorldId).toBe("w-old");
+  });
+
   test("the real session asks for the load before its phase is known (REAL_RELOAD_ORDER)", async () => {
     await playing();
     events.length = 0;

@@ -8,7 +8,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { SEED_MAX, validSide } from "../parse";
 import { TUNING, WORLD } from "../tuning";
 import type { Config, Difficulty, OrePlenty, PriceMode, SavedLobby } from "../types";
-import { LobbyCharacters, type LobbySeat } from "./LobbyCharacters";
+import { LobbyCharacters, type LobbySeat, ownerDefault } from "./LobbyCharacters";
 
 /** A 32-bit seed from the browser's own random source. */
 export function drawSeed(): number {
@@ -121,6 +121,12 @@ export function Settings({
   // guests to read. One write carries both, so neither overwrites the other.
   const mounted = useRef(false);
   const savedMode = saved?.priceMode;
+  // The owner's own seat starts on a character (d331), in the same write as the rest.
+  const preset =
+    !disabled && seats && saved ? ownerDefault(seats, saved.characters, config.picks ?? {}) : null;
+  const presetKey = preset ? `${preset.seat}:${preset.pick.c}` : null;
+  const latestPreset = useRef(preset);
+  latestPreset.current = preset;
   useEffect(() => {
     const first = !mounted.current;
     mounted.current = true;
@@ -129,8 +135,10 @@ export function Settings({
     const patch: Partial<Config> = {};
     if (c.seedTyped !== true && (first || c.seed === undefined)) patch.seed = drawSeed();
     if (savedMode !== undefined && c.priceMode !== savedMode) patch.priceMode = savedMode;
+    const own = latestPreset.current;
+    if (presetKey !== null && own) patch.picks = { ...c.picks, [own.seat]: own.pick };
     if (Object.keys(patch).length > 0) write({ ...c, ...patch });
-  }, [disabled, savedMode]);
+  }, [disabled, savedMode, presetKey]);
 
   const seed = config.seed;
   const [draft, setDraft] = useState<string | null>(null);
@@ -170,6 +178,17 @@ export function Settings({
 
   return (
     <div className="stack">
+      {/* First, so that it is seen: below the world settings it sat under the fold. */}
+      {seats && saved && saved.characters.length > 0 && (
+        <LobbyCharacters
+          seats={seats}
+          saved={saved.characters}
+          picks={config.picks ?? {}}
+          disabled={disabled}
+          onChange={(picks) => set({ picks })}
+        />
+      )}
+
       <div>
         <label htmlFor={`${id}-size`}>Map size</label>
         <select
@@ -348,16 +367,6 @@ export function Settings({
         </select>
         <p className="muted">How long everyone waits when the owner is away.</p>
       </div>
-
-      {seats && saved && saved.characters.length > 0 && (
-        <LobbyCharacters
-          seats={seats}
-          saved={saved.characters}
-          picks={config.picks ?? {}}
-          disabled={disabled}
-          onChange={(picks) => set({ picks })}
-        />
-      )}
     </div>
   );
 }
