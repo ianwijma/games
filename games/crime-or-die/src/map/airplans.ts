@@ -157,7 +157,7 @@ const AIRFIELD: AirPlan = {
 const STEP = 4.55;
 const ring = (r: number, degrees: number): Spot => {
   // Written out, so the numbers are the same in every browser.
-  const a = (degrees * 3.141592653589793) / 180;
+  const a = (degrees * Math.PI) / 180;
   const a2 = a * a;
   const sin = a * (1 - (a2 / 6) * (1 - (a2 / 20) * (1 - a2 / 42)));
   const cos = 1 - (a2 / 2) * (1 - (a2 / 12) * (1 - a2 / 30));
