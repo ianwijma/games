@@ -53,5 +53,6 @@ For chunk 3 (row 194 of [decisions-2.md](../decisions-2.md)). The lists, names a
 | `36-industry-and-harbour.md`            | Jobs, machines and their rhythm in a harbour, factories, building sites and a quarry, and fences  |
 | `38-more-zones.md`                      | Schools, hospitals, more open land and deserts: looks, neighbours, settings and a plan            |
 | `39-arcades-casinos-clubs.md`           | 60 arcade machines, casino tables and slot machines, levels of casinos and clubs, and a plan      |
+| `40-missing-shops-and-buildings.md`     | What shops we have and miss per zone, post offices, 53 new shops, hotels and 22 other buildings   |
 | `37-malls-and-food-courts.md`           | Plans of real malls, car parks you can drive up, food courts, and 44 new shops                    |
 | `35-traffic-at-scale.md`                | How other games keep traffic cheap, and what we take from that                                    |
