@@ -51,6 +51,8 @@ class Code {
     for (const a of [g.blocks.xy, g.blocks.tag, g.blocks.kind]) this.eat(a);
     for (const w of g.waters) this.eat(w.line);
     this.eat(Float32Array.from(g.crossings.flatMap((c) => [c.ax, c.ay, c.bx, c.by, c.road])));
+    this.eat(Float32Array.from(g.districts.flatMap((d) => [d.zone, d.theme, d.landmark])));
+    this.h = hash(this.h, hashText(g.districts.map((d) => d.name).join()), 3, 3);
   }
   built(b: Built) {
     for (const a of [b.lots.xy, b.lots.kind, b.lotBuilding, b.buildings, b.buildingKind]) {
@@ -88,6 +90,7 @@ export function* generate(settings: Settings): Generator<Step, void> {
   const seeds = {
     roads: seedOf(settings, "roads"),
     zones: seedOf(settings, "zones"),
+    districts: seedOf(settings, "districts"),
     streets: seedOf(settings, "streets"),
   };
   const { plans, coasts, bridges, warp, terrain } = layIslands(

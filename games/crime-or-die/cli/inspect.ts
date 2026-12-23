@@ -12,10 +12,11 @@ import {
   SPOT,
   SPOT_STRIDE,
   Stream,
+  THEMES,
   ZONES,
 } from "../src/map/index";
 import { polyAt } from "../src/map/lots";
-import { area, holds, type Poly } from "../src/map/poly";
+import { area, centroid, holds, type Poly } from "../src/map/poly";
 
 export interface Finding {
   what: string;
@@ -232,6 +233,10 @@ function check(island: Island, note: (what: string, x: number, y: number) => voi
     if (k >= 0) note("a block lies in a river or a channel", p.x[k] as number, p.y[k] as number);
   }
   const town = new Town(island);
+  // In a district full of boats some stand on the shore for repairs.
+  const plots = island.districts
+    .filter((d) => d.landmark >= 0)
+    .map((d) => polyAt(island.blocks, d.landmark));
   // A road is never so wide that you can't see a block from the middle of it.
   const ring = Array.from({ length: 16 }, (_, i): [number, number] => {
     const [a, r] = [(i / 8) * Math.PI * 2, i < 8 ? 20 : 40];
@@ -266,7 +271,7 @@ function check(island: Island, note: (what: string, x: number, y: number) => voi
     // Lamps stand on the bridges.
     if (name !== "lamp" && wet(x, y)) note(`${name} in a river or a channel`, x, y);
     if (name === "boat" || name === "rock") {
-      if (town.holds(x, y)) note(`${name} in the city`, x, y);
+      if (town.holds(x, y) && !plots.some((p) => holds(p, x, y))) note(`${name} in the city`, x, y);
       continue;
     }
     if (buildings.at(x, y).some((b) => within(b, x, y, 0.4)))
@@ -276,11 +281,20 @@ function check(island: Island, note: (what: string, x: number, y: number) => voi
       note(`${name} on a road`, x, y);
     }
   }
+  // Some themes ask for open lots: container yards, building sites, wrecks.
+  const meant = new Near<Poly>(200);
+  island.blockDistrict.forEach((d, b) => {
+    if (THEMES[island.districts[d]?.theme ?? -1]?.empty === undefined) return;
+    const p = polyAt(island.blocks, b);
+    meant.add(...boxOf(p), p);
+  });
   const zones = new Map<string, { lots: number; empty: number; x: number; y: number }>();
   for (let l = 0; l < island.lots.kind.length; l++) {
     if (island.lotPark[l] !== PARK.none || island.lots.kind[l] === AIRPORT) continue;
     const zone = ZONES[island.lots.kind[l] as number] as string;
     const p = polyAt(island.lots, l);
+    const [lx, ly] = centroid(p);
+    if (meant.at(lx, ly).some((q) => holds(q, lx, ly))) continue;
     const z = zones.get(zone) ?? { lots: 0, empty: 0, x: 0, y: 0 };
     z.lots += area(p);
     if ((island.lotBuilding[l] as number) < 0) {

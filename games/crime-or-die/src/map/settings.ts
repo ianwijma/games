@@ -511,6 +511,15 @@ export const MAP_SETTINGS: Setting[] = [
   num("Main roads", "boulevard-width", "Boulevard width", 28, [10, 60], [4, 400], 1, { unit: "m" }),
   num("Main roads", "avenue-width", "Avenue width", 18, [8, 40], [4, 400], 1, { unit: "m" }),
 
+  num("Districts", "district-size", "Size of a district", 1.3, [0.4, 4], [0.05, 100], 0.1, {
+    unit: "km²",
+    hint: "Neighbouring blocks of one zone form a district with a name of its own",
+  }),
+  num("Districts", "district-themes", "Districts with a theme", 100, [0, 100], [0, 100], 1, {
+    unit: "%",
+    hint: "Such as Night Mile, Market Maze or Racecourse, each with its own buildings and landmark",
+  }),
+
   num("Streets", "street-width", "Street width", 11, [5, 30], [2, 200], 1, { unit: "m" }),
   num("Streets", "pavement-width", "Pavement width", 3, [1, 12], [0, 100], 0.5, { unit: "m" }),
   num("Streets", "street-order", "Streets line up", 55, [0, 100], [0, 100], 1, {
@@ -657,6 +666,7 @@ export const MAP_SETTINGS: Setting[] = [
       ["roads", "Main roads"],
       ["hills", "Hills"],
       ["zones", "Zones"],
+      ["districts", "Districts"],
       ["streets", "Streets"],
       ["buildings", "Lots and buildings"],
       ["things", "Street things and green"],

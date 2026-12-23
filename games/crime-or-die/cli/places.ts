@@ -17,6 +17,7 @@ import {
   SPOT,
   SPOT_STRIDE,
   Stream,
+  THEMES,
   ZONES,
 } from "../src/map/index";
 import { polyAt } from "../src/map/lots";
@@ -129,6 +130,20 @@ export function allPlaces(city: City): Place[] {
         height: BIG[name],
       });
     }
+    for (const d of island.districts) {
+      const theme = THEMES[d.theme];
+      if (!theme) continue;
+      const slug = theme.name.toLowerCase().replaceAll(" ", "-");
+      out.push({ kind: `district:${slug}`, x: d.x, y: d.y, height: 520 });
+      const plot = blocks[d.landmark];
+      if (!plot) continue;
+      const [x, y] = centroid(plot);
+      const size = Math.max(
+        Math.max(...plot.x) - Math.min(...plot.x),
+        Math.max(...plot.y) - Math.min(...plot.y),
+      );
+      out.push({ kind: `landmark:${theme.landmark}`, x, y, height: size * 0.95 });
+    }
     // The highest spot, and the blocks on a real slope: 12 metres up over 80 metres, or more.
     let top = { x: 0, y: 0, up: 0 };
     blocks.forEach((p) => {
@@ -219,6 +234,7 @@ export const TOUR = [
   ...["start", "middle", "ramp", "mouth"].map((k) => `channel:${k}`),
   "crossing:river",
   "crossing:channel",
+  ...THEMES.map((t) => `landmark:${t.landmark}`),
   "hill:all",
   "hill:top",
   "hill:side",

@@ -171,7 +171,11 @@ void main() {
     float fleck = hash(ivec2(floor(vPos / 0.5)), 11) * 0.45 + hash(ivec2(floor(vPos / vec2(2.5, 1.5))), 12) * 0.55;
     alpha = fleck < vAlpha * 0.95 ? 0.35 + 0.5 * vAlpha : 0.0;
     alpha = mix(vAlpha * 0.4, alpha, seen(0.8));
-  } else if (s == ${S.rock} || s == ${S.cliff}) {
+  } else if (s == ${S.pit}) {
+    // Gravel, darker the deeper it lies.
+    n = n * 2.0 + (hash(ivec2(floor(vPos / 5.0)), 6) - 0.5) * 0.16 * seen(5.0);
+    n -= vDeep / 15.0 * 0.22;
+  } else if (s == ${S.rock} || s == ${S.cliff} || s == ${S.pitwall}) {
     // Boulders: light on top, dark in the cracks. A cliff has layers as well.
     float big = hash(ivec2(floor(vPos / 2.4)), 13), small = hash(ivec2(floor(vPos / 0.9)), 14);
     n += (big - 0.5) * 0.5 * seen(1.6) + (small - 0.5) * 0.42 * seen(0.7);

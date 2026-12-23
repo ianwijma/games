@@ -1,5 +1,6 @@
 /** Step 5: avenues cut an island into big blocks, zones colour them, streets cut them up. */
 import { cutOut, middleOf } from "./airport";
+import { layDistricts } from "./districts";
 import type { Plan, Warp } from "./islands";
 import { edgeOf } from "./mainroads";
 import { atan2, clamp, cos, Rng, sin, TAU, turn } from "./num";
@@ -19,7 +20,8 @@ import {
 } from "./poly";
 import { cutAlong, toWater } from "./rivers";
 import { AIRPORT, numberOf, PARKS, type Settings, SUBURBS, ZONE_LABELS, ZONES } from "./settings";
-import { type Ground, type Label, ROAD, type Widths } from "./types";
+import { THEMES } from "./themes";
+import { type District, type Ground, type Label, ROAD, type Widths } from "./types";
 
 const middle = (b: Box, t: number): [number, number] => {
   const u = b.u0 + (b.u1 - b.u0) * t;
@@ -279,7 +281,7 @@ function neighbour(
 export function layStreets(
   settings: Settings,
   plan: Plan,
-  seeds: { roads: number; zones: number; streets: number },
+  seeds: { roads: number; zones: number; districts: number; streets: number },
   warp: Warp,
   widths: Widths,
 ): Ground {
@@ -299,14 +301,27 @@ export function layStreets(
   const mixing = numberOf(settings, "zone-mixing");
   const mixDice = new Rng(seeds.zones, 24, plan.index);
   const cellAt = finder(cells);
+  const { quarters, of } = layDistricts(settings, plan, cells, zones, cellAt, seeds.districts);
+  const districts = quarters.map((q): District => {
+    const [x, y] = warp(q.x, q.y);
+    return { name: q.name, zone: q.zone, theme: q.theme, landmark: -1, x, y };
+  });
   const list = new PolyList();
+  const blockDistrict: number[] = [];
   // The airport is one block, whatever its shape.
-  if (field)
+  if (field) {
     list.push(
       inset(oriented(bend(field, warp)), (tag) => reach[tag] as number),
       AIRPORT,
     );
+    blockDistrict.push(-1);
+  }
   cells.forEach((cell, i) => {
+    const quarter = quarters[of[i] as number];
+    const district = districts[of[i] as number];
+    const theme = THEMES[quarter?.theme ?? -1];
+    /** Its landmark comes on one of these blocks. */
+    const heart = theme !== undefined && quarter?.heart === i;
     const zone = zones[i] as number;
     const name = ZONES[zone];
     const depth = numberOf(settings, `${name}-block-depth`);
@@ -318,7 +333,10 @@ export function layStreets(
       hill &&
       Math.abs(hx - hill.x) < hill.along + hill.deep &&
       Math.abs(hy - hill.y) < hill.along + hill.deep;
-    for (const block of streets(cell, depth, length, order, reach, rng)) {
+    // A racecourse, a mall or a quarry takes the whole big block.
+    const parts = heart && theme.big ? [cell] : streets(cell, depth, length, order, reach, rng);
+    const kerbs: { kerb: Poly; kind: number }[] = [];
+    for (const block of parts) {
       // Along its border a zone runs into the next one, a block here and a block there.
       const other =
         plan.theme < 0 && mixDice.next() * 100 < mixing
@@ -328,40 +346,23 @@ export function layStreets(
       for (const kerb of kerbsOf(oriented(bend(block, warp, steep ? 42 : 90)), reach)) {
         // Scraps too small to build on, and now and then a whole block, become a small park.
         const green = area(kerb) < 1400 || rng.next() * 100 < pocket;
-        list.push(kerb, green && own !== LAND ? PARKS : own);
+        kerbs.push({ kerb, kind: green && own !== LAND ? PARKS : own });
       }
     }
+    const chosen = heart ? plotOf(kerbs.map((k) => k.kerb)) : -1;
+    kerbs.forEach(({ kerb, kind }, k) => {
+      if (k === chosen && district) district.landmark = blockDistrict.length;
+      list.push(kerb, k === chosen ? zone : kind);
+      blockDistrict.push(of[i] as number);
+    });
   });
 
   const [nx, ny] = warp(plan.x, plan.y - edge(TAU * 0.75) * 1.0);
   const labels: Label[] = [{ text: plan.name, x: nx, y: ny, big: true }];
-  ZONES.forEach((name, zone) => {
-    // The biggest big block near the middle of the zone carries the name.
-    let sx = 0;
-    let sy = 0;
-    let sum = 0;
-    info.forEach((c, i) => {
-      if (zones[i] !== zone) return;
-      sx += c.x * c.size;
-      sy += c.y * c.size;
-      sum += c.size;
-    });
-    if (sum === 0) return;
-    let best = Infinity;
-    let bx = 0;
-    let by = 0;
-    info.forEach((c, i) => {
-      if (zones[i] !== zone) return;
-      const dx = c.x - sx / sum;
-      const dy = c.y - sy / sum;
-      const d = dx * dx + dy * dy;
-      if (d < best) {
-        best = d;
-        [bx, by] = warp(c.x, c.y);
-      }
-    });
-    labels.push({ text: ZONE_LABELS[name], x: bx, y: by, big: false });
-  });
+  for (const { name, zone, theme, x, y } of districts) {
+    const about = THEMES[theme]?.name ?? ZONE_LABELS[ZONES[zone] as (typeof ZONES)[number]];
+    labels.push({ text: name, sub: about, x, y, big: false });
+  }
   if (site) {
     const [x, y] = middleOf(site);
     labels.push({ text: ZONE_LABELS.airport, x, y, big: false });
@@ -375,5 +376,30 @@ export function layStreets(
       crossings.filter((c) => c.water === i),
     ),
   );
-  return { index: plan.index, blocks: list.pack(), waters, crossings, labels };
+  return {
+    index: plan.index,
+    blocks: list.pack(),
+    waters,
+    crossings,
+    districts,
+    blockDistrict: Int16Array.from(blockDistrict),
+    labels,
+  };
+}
+
+/** The best block for a landmark: not too small, not too thin, and on a main road. */
+function plotOf(kerbs: Poly[]): number {
+  let best = -1;
+  let most = 0;
+  kerbs.forEach((p, k) => {
+    const size = area(p);
+    if (size < 5000) return;
+    const box = tightBox(p);
+    const thin = (box.v1 - box.v0) / (box.u1 - box.u0);
+    const full = size / ((box.v1 - box.v0) * (box.u1 - box.u0));
+    const seen = p.tag.some((tag) => tag === ROAD.avenue || tag === ROAD.boulevard) ? 1.3 : 1;
+    const score = Math.min(1, size / 12_000) * Math.min(1, thin * 2) * full * full * seen;
+    if (score > most) [best, most] = [k, score];
+  });
+  return best;
 }

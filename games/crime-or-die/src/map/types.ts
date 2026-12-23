@@ -41,8 +41,22 @@ export interface Label {
   text: string;
   x: number;
   y: number;
-  /** An island's own name is drawn bigger than a zone name. */
+  /** An island's own name is drawn bigger than the name of a district. */
   big: boolean;
+  /** What the district is about. */
+  sub?: string;
+}
+
+/** A part of an island with its own name. Its blocks point at it: `Ground.blockDistrict`. */
+export interface District {
+  name: string;
+  zone: number;
+  /** A place in `THEMES`, or -1 for a district without one. */
+  theme: number;
+  /** The block its landmark stands on, or -1. */
+  landmark: number;
+  x: number;
+  y: number;
 }
 
 /** The outline of an island, known before anything on it. */
@@ -131,6 +145,9 @@ export const PATH = {
   taxi: 41,
   shoulder: 42,
   marking: 43,
+  /** The floors of a quarry, and the steep sides between them. The tags say how deep: `SUNK`. */
+  pit: 44,
+  pitwall: 45,
 } as const;
 /** Fields with rows, which run along the longest side of the field. */
 export const ROWS: number[] = [
@@ -158,11 +175,21 @@ export const SUNK: number[] = [
   PATH.slope,
   PATH.puddle,
   PATH.ramp,
+  PATH.pit,
+  PATH.pitwall,
 ];
 export const FADES = 128;
 
-/** What kind of green a lot is. `none` for every lot that is not a park or a block of fields. */
-export const PARK = { none: 0, sports: 1, walking: 2, forest: 3, green: 4, farmland: 5 } as const;
+/** What a lot of its own kind is: a park, a block of fields, the landmark of a district. */
+export const PARK = {
+  none: 0,
+  sports: 1,
+  walking: 2,
+  forest: 3,
+  green: 4,
+  farmland: 5,
+  landmark: 6,
+} as const;
 
 /** Numbers per sports field in `Built.fields`: centre, direction, width, depth, sport. */
 export const FIELD_STRIDE = 7;
@@ -218,6 +245,8 @@ const SPOT_LIST = {
   airport: "jet propplane heli jetbridge baggage stairs fueltruck runlight windsock radar",
   fields: "fruittree",
   runways: "taxideck",
+  landmarks:
+    "obelisk bigsign customsdome clockhall domedvilla library marketroof archway paintedslab carpole bandstand grandstand filmtank bucketwheel",
 } as const;
 type Words<S extends string> = S extends `${infer A} ${infer B}` ? A | Words<B> : S;
 export type SpotName = Words<(typeof SPOT_LIST)[keyof typeof SPOT_LIST]>;
@@ -291,6 +320,9 @@ export interface Ground {
   blocks: PolySet;
   waters: Water[];
   crossings: Crossing[];
+  districts: District[];
+  /** Per block: which of `districts` it belongs to, or -1. */
+  blockDistrict: Int16Array;
   labels: Label[];
 }
 

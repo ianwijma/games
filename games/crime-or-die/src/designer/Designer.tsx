@@ -356,7 +356,7 @@ function Studio({ link }: { link: FromLink }) {
             // A name that would lie over another one stays away until you zoom in.
             const half = label.text.length * (label.big ? 5.5 : 4);
             shown = !taken.some(
-              ([tx, ty, th]) => Math.abs(tx - x) < th + half && Math.abs(ty - y) < 18,
+              ([tx, ty, th]) => Math.abs(tx - x) < th + half && Math.abs(ty - y) < 30,
             );
             if (shown) {
               taken.push([x, y, half]);
@@ -846,6 +846,7 @@ function Studio({ link }: { link: FromLink }) {
           {labels.map((l) => (
             <span key={`${l.text}${l.x}`} data-big={l.big || undefined}>
               {l.text}
+              {l.sub && <small>{l.sub}</small>}
             </span>
           ))}
         </div>

@@ -5,6 +5,7 @@
  */
 import type { Rng } from "./num";
 import { ZONES, type ZoneName } from "./settings";
+import { THEMES } from "./themes";
 
 /** One box. Places are parts of the building's own width and depth, seen from the street. */
 export interface Part {
@@ -475,8 +476,20 @@ export const DESIGNS: Design[] = [
   },
 ];
 
-// The airport puts these up itself, so they are in no zone.
+// The airport and the landmarks put these up themselves, so they are in no zone.
 DESIGNS.push(
+  {
+    name: "mall",
+    zones: {},
+    parts: [
+      box(0, 1, 0, 1, { shop: true }),
+      box(0.02, 0.2, 0.06, 0.94, { up: 4 }),
+      box(0.8, 0.98, 0.06, 0.94, { up: 4 }),
+      box(0.2, 0.8, 0.42, 0.58, { up: 2, ridge: 3, skin: 4 }),
+      box(0.4, 0.6, 0.24, 0.76, { up: 6, ridge: 5, turned: true, skin: 4 }),
+      box(0.44, 0.56, -0.02, 0.06, { up: 5, skin: 2 }),
+    ],
+  },
   {
     name: "terminal",
     zones: {},
@@ -518,6 +531,31 @@ export const LANDMARK = DESIGNS.findIndex((d) => d.name === "landmark-tower");
 
 /** The first design of each zone, for a map without variety. */
 const FIRST = ZONES.map((zone) => DESIGNS.findIndex((d) => (d.zones[zone] ?? 0) > 0));
+
+/** Per theme: how often each design comes up when a building is one of the theme's own. */
+const THEMED = THEMES.map((t) => DESIGNS.map((d) => t.designs[d.name] ?? 0));
+
+/** One of the designs a theme is known for, or -1 when none fits here. */
+export function pickThemed(
+  theme: number,
+  width: number,
+  depth: number,
+  last: [number, number],
+  rng: Rng,
+): number {
+  const weights = (THEMED[theme] as number[]).map((w, i) => {
+    const room = (DESIGNS[i] as Design).room;
+    if (room && (width < room[0] || depth < room[1])) return 0;
+    if (last[0] === i && last[1] === i) return 0;
+    return w * (last[0] === i ? 0.5 : 1);
+  });
+  let roll = rng.next() * weights.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < weights.length; i++) {
+    roll -= weights[i] as number;
+    if (roll < 0) return i;
+  }
+  return -1;
+}
 
 /**
  * Picks a design that fits. `last` holds the designs of the two buildings before it: three of the

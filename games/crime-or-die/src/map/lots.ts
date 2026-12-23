@@ -2,12 +2,13 @@
 import { layAirport } from "./airground";
 import { fenced, type Raise } from "./airport";
 import { dressWaters } from "./banks";
-import { DESIGNS, type Design, LANDMARK, pickDesign } from "./designs";
+import { DESIGNS, type Design, LANDMARK, pickDesign, pickThemed } from "./designs";
 import { band, Extras, type Point } from "./extras";
 import { farmRules, layFarm, styleOf } from "./farms";
 import { layHarbour } from "./harbour";
 import { layPeak, wildLot } from "./hilltop";
 import { cityRadiusAt, type Plan } from "./islands";
+import { layLandmark } from "./landmarks";
 import { atan2, clamp, Rng } from "./num";
 import { layPark, parkRules } from "./parks";
 import {
@@ -28,6 +29,7 @@ import { dressRoof, dressShops, type House } from "./shops";
 import { dressShore } from "./shore";
 import { Land } from "./taken";
 import { heightAt } from "./terrain";
+import { THEMES, type Theme } from "./themes";
 import {
   type Bridge,
   BUILDING,
@@ -87,6 +89,16 @@ function rulesFor(settings: Settings, zone: number): ZoneRules {
     floorHeight: ZONES[zone] === "industry" ? 8 : 3.5,
   };
 }
+
+/** The rules of a zone, with what the theme of the district says instead. */
+const withTheme = (r: ZoneRules, t: Theme): ZoneRules => ({
+  ...r,
+  empty: t.empty ?? r.empty,
+  alleys: t.alleys ?? r.alleys,
+  courts: t.courts ?? r.courts,
+  floorsMax: Math.max(r.floorsMin, r.floorsMax * (t.tall ?? 1)),
+  floorsMin: r.floorsMin * Math.min(1, t.tall ?? 1),
+});
 
 const COUNTRY = ZONES.indexOf("countryside");
 const RICH = ZONES.indexOf("rich-side");
@@ -223,6 +235,9 @@ export function buildLots(
   const hillWoods = numberOf(settings, "hill-woods");
   const farmland = farmRules(settings);
   const fieldDice = new Rng(seed, 51, plan.index);
+  const themeDice = new Rng(seed, 53, plan.index);
+  /** The theme of the block that is being built, as a place in `THEMES`. */
+  let themeNow = -1;
   /** The designs of the two buildings before this one. */
   let last: [number, number] = [-1, -1];
   const coast = coasts[plan.index] as Coast;
@@ -292,6 +307,10 @@ export function buildLots(
       if (last[0] === kind && last[1] === kind)
         kind = HILLSIDE[(pick + 1) % HILLSIDE.length] ?? kind;
     }
+    const own = THEMES[themeNow];
+    if (kind < 0 && own && variety > 0 && themeDice.next() < own.share) {
+      kind = pickThemed(themeNow, width, deep, last, themeDice);
+    }
     if (kind < 0) kind = pickDesign(zone, width, deep, variety, last, rng);
     last = [kind, last[0]];
     const design = DESIGNS[kind] as Design;
@@ -331,7 +350,7 @@ export function buildLots(
       width: room.hi - room.lo,
       depth: room.deep,
     };
-    fillLot(new Yard(extras, lot, ux, uy, null, dress), zone, free);
+    fillLot(new Yard(extras, lot, ux, uy, null, dress), zone, free, THEMES[themeNow]?.uses);
   };
 
   for (let b = 0; b < blocks.kind.length; b++) {
@@ -343,7 +362,9 @@ export function buildLots(
     verge(kerb, zone);
     const raise: Raise = (x, y, ux, uy, width, depth, height, design) => {
       buildings.push(x, y, ux, uy, width, depth, height, dress.next(), 0);
-      kinds.push(DESIGNS.findIndex((d) => d.name === design));
+      const kind = DESIGNS.findIndex((d) => d.name === design);
+      kinds.push(kind);
+      last = [kind, last[0]];
       zones.push(zone);
       blockOf.push(b);
     };
@@ -368,7 +389,11 @@ export function buildLots(
       }
       continue;
     }
-    const r = rules[zone];
+    // A block that went over to the next zone does not follow the theme of its district.
+    const district = ground.districts[ground.blockDistrict[b] as number];
+    themeNow = district?.zone === zone ? district.theme : -1;
+    const theme = THEMES[themeNow];
+    const r = rules[zone] && theme ? withTheme(rules[zone], theme) : rules[zone];
     const [hx, hy] = centroid(land);
     hilly = zone === COUNTRY && plan.hill !== null && heightAt(terrain, hx, hy) > 9;
     if (plan.hill && zone === COUNTRY) {
@@ -379,13 +404,21 @@ export function buildLots(
         addLot(land, zone, -1, PARK.green, from);
         continue;
       }
-      if (hilly && hillDice.next() * 100 < hillWoods) {
+      if (hilly && district?.landmark !== b && hillDice.next() * 100 < hillWoods) {
         extras.land = land;
         const park = layPark(extras, land, false, { ...parks, kinds: [0, 0, 1] }, hillDice);
         extras.land = null;
         addLot(land, zone, -1, park, from);
         continue;
       }
+    }
+    if (theme && district?.landmark === b) {
+      const from = extras.pathCount;
+      const dice = new Rng(seed, 52, plan.index * 1000 + b);
+      const before = [last[1], last[0]].map((k) => DESIGNS[k]?.name ?? "");
+      layLandmark(extras, land, theme.landmark, raise, dice, before);
+      addLot(land, zone, -1, PARK.landmark, from);
+      continue;
     }
     if (zone === COUNTRY && plan.theme < 0) {
       // On a slope it is villas and rough grass, or now and then a vineyard.

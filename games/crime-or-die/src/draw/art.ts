@@ -563,6 +563,18 @@ const PAINT: Record<string, Look> = {
     lit: 1.7,
     roof: 0,
   },
+  mall: {
+    ...pale,
+    wall: [0.56, 0.5, 0.52],
+    roofs: [
+      [0.5, 0.48, 0.54],
+      [0.54, 0.48, 0.5],
+      [0.46, 0.48, 0.54],
+    ],
+    trim: [0.92, 0.5, 0.62],
+    bay: 6,
+    lit: 1.8,
+  },
   greenhouses: { ...farm, wall: [0.42, 0.5, 0.46], trim: [0.7, 0.78, 0.72], lit: 1.5, roof: 3 },
 };
 
@@ -637,6 +649,8 @@ const SURFACES = {
   taxi: [0.235, 0.205, 0.285],
   shoulder: [0.31, 0.29, 0.31],
   marking: [0.88, 0.66, 0.24],
+  pit: [0.42, 0.34, 0.27],
+  pitwall: [0.3, 0.23, 0.2],
 } as const satisfies Record<string, Rgb>;
 
 export type SurfaceName = keyof typeof SURFACES;
@@ -663,7 +677,7 @@ export const LOT_SURFACE = surfaces(
 );
 
 /** The ground of each kind of park, in the order of `PARK`. */
-export const PARK_SURFACE = surfaces("park", "meadow", "park", "wood", "park", "lawn");
+export const PARK_SURFACE = surfaces("park", "meadow", "park", "wood", "park", "lawn", "lawn");
 
 /** In the order of `PATH`. */
 export const PATH_SURFACE = surfaces(
@@ -711,6 +725,8 @@ export const PATH_SURFACE = surfaces(
   "taxi",
   "shoulder",
   "marking",
+  "pit",
+  "pitwall",
 );
 
 /** For the "zone colours" layer, in the order of `ZONES`. */

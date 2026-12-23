@@ -2,6 +2,7 @@ import { describe, expect, test, vi } from "vitest";
 import { indexPatches, thingPatch } from "../draw/meshes";
 import { DESIGNS, LANDMARK } from "./designs";
 import { makeCity } from "./generate";
+import { LANDMARK_SPOT } from "./landmarks";
 import { fromQuery, toQuery } from "./link";
 import { pavementOf, polyAt } from "./lots";
 import { atan2, cos, sin } from "./num";
@@ -18,6 +19,7 @@ import {
 } from "./settings";
 import { Stream } from "./stream";
 import { heightAt } from "./terrain";
+import { THEMES } from "./themes";
 import { measure, THINGS, thingsOnBlock, thingsOnLot } from "./things";
 import {
   BUILDING,
@@ -177,7 +179,7 @@ describe("the city", () => {
   test("the code of the default city does not change by accident", () => {
     // Also checked in Chromium, Firefox and WebKit. When this changes on purpose, raise
     // GENERATOR_VERSION in link.ts, so the page can warn about old links.
-    expect(makeCity(defaults()).code).toMatchInlineSnapshot(`"6WUKT2"`);
+    expect(makeCity(defaults()).code).toMatchInlineSnapshot(`"SFZ4P8"`);
   });
 
   test("every zone is there, close to its share", () => {
@@ -234,7 +236,8 @@ describe("the city", () => {
   });
 
   test("nearly every lot that should have a building has one", () => {
-    const city = makeCity(withSettings({ "island-count": 1 }));
+    // Some themes ask for more open lots than their zone.
+    const city = makeCity(withSettings({ "island-count": 1, "district-themes": 0 }));
     const island = city.islands[0] as Island;
     ZONES.forEach((zone, z) => {
       if (zone === "parks") return;
@@ -948,7 +951,12 @@ describe("hills", () => {
 
 describe("farmland", () => {
   const COUNTRY = ZONES.indexOf("countryside");
-  const land = { "countryside-share": 30, hilliness: "none", "island-count": 1 };
+  const land = {
+    "countryside-share": 30,
+    hilliness: "none",
+    "island-count": 1,
+    "district-themes": 0,
+  };
   const farmsOf = (settings: Settings) => {
     const [island] = makeCity(withSettings({ ...land, ...settings })).islands as [Island];
     const lots = [...island.lots.kind.keys()].filter((l) => island.lotPark[l] === PARK.farmland);
@@ -992,6 +1000,77 @@ describe("farmland", () => {
       }
     }
     expect(seen.size).toBe(4);
+  });
+});
+
+describe("districts", () => {
+  test("every themed district has its landmark, in a zone where the theme belongs", () => {
+    for (const seed of ["a", "b", "c"]) {
+      for (const island of bigOnes(makeCity(withSettings({ seed })))) {
+        const used = new Map<number, number>();
+        expect(island.districts.length).toBeGreaterThan(5);
+        for (const d of island.districts) {
+          const theme = THEMES[d.theme];
+          if (!theme) continue;
+          used.set(d.theme, (used.get(d.theme) ?? 0) + 1);
+          const zone = ZONES[d.zone] as (typeof ZONES)[number];
+          expect(theme.zones[zone], `${theme.name} in ${zone}`).toBeGreaterThan(0);
+          if (d.landmark < 0) continue;
+          expect(island.blocks.kind[d.landmark]).toBe(d.zone);
+          expect(island.districts[island.blockDistrict[d.landmark] as number]).toBe(d);
+          // The thing itself stands on that block.
+          const spot = LANDMARK_SPOT[theme.landmark];
+          if (!spot || theme.zones.countryside) continue;
+          const plot = polyAt(island.blocks, d.landmark);
+          const there = island.spotKind.some(
+            (k, s) =>
+              k === SPOT[spot] &&
+              holds(
+                plot,
+                island.spots[s * SPOT_STRIDE] as number,
+                island.spots[s * SPOT_STRIDE + 1] as number,
+              ),
+          );
+          expect(there, `${seed}: ${theme.landmark} of ${d.name}`).toBe(true);
+        }
+        for (const [theme, times] of used) expect(times, THEMES[theme]?.name).toBeLessThan(3);
+      }
+    }
+  });
+
+  test("no name comes back on a map, and without themes there are none", () => {
+    const city = makeCity(withSettings({ "island-count": 5 }));
+    const names = city.islands.flatMap((i) => i.districts.map((d) => d.name));
+    expect(names.length).toBeGreaterThan(30);
+    expect(new Set(names).size).toBe(names.length);
+    const plain = makeCity({ ...small, "district-themes": 0 });
+    expect(plain.islands.flatMap((i) => i.districts).every((d) => d.theme === -1)).toBe(true);
+  });
+
+  test("a theme shows in the buildings of its district", () => {
+    // Over a few maps, or a theme can be missing.
+    let [slabs, homes] = [0, 0];
+    const slab = DESIGNS.findIndex((d) => d.name === "slab-flats");
+    const estate = THEMES.findIndex((t) => t.name === "Slab Estate");
+    for (const seed of ["a", "b", "c", "d"]) {
+      for (const island of makeCity(withSettings({ seed })).islands) {
+        island.districts.forEach((d, n) => {
+          if (d.theme !== estate) return;
+          const own = [...island.blockDistrict.keys()]
+            .filter((b) => island.blockDistrict[b] === n && island.blocks.kind[b] === d.zone)
+            .map((b) => polyAt(island.blocks, b));
+          island.buildingKind.forEach((kind, b) => {
+            const at = (k: number) => island.buildings[b * BUILDING_STRIDE + k] as number;
+            if (!own.some((p) => holds(p, at(BUILDING.x), at(BUILDING.y)))) return;
+            homes++;
+            if (kind === slab) slabs++;
+          });
+        });
+      }
+    }
+    expect(homes).toBeGreaterThan(40);
+    // Many lots are too narrow for one. Elsewhere it is one in thirty at most.
+    expect(slabs / homes).toBeGreaterThan(0.22);
   });
 });
 
@@ -1106,7 +1185,7 @@ describe("variety", () => {
   });
 
   test("without variety a zone has one design", () => {
-    const city = makeCity({ ...small, "building-variety": 0 });
+    const city = makeCity({ ...small, "building-variety": 0, "district-themes": 0 });
     const kinds = new Map<number, Set<number>>();
     for (const i of city.islands) {
       i.buildingKind.forEach((k, b) => {
@@ -1142,7 +1221,7 @@ describe("variety", () => {
 
   test("a funfair pier has a roller coaster and a wheel, and you can leave it out", () => {
     const count = (n: number, spot: number) =>
-      makeCity(withSettings({ "funfair-piers": n }))
+      makeCity(withSettings({ "funfair-piers": n, "district-themes": 0 }))
         .islands.map((i) => i.spotKind.filter((k) => k === spot).length)
         .reduce((a, b) => a + b, 0);
     for (const spot of [SPOT.coaster, SPOT.wheel, SPOT.arcade]) {
