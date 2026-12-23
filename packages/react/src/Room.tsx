@@ -1,11 +1,11 @@
 "use client";
 import { GameError, type Session } from "@games/game";
-import type { Json } from "@games/protocol";
 import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Chat } from "./Chat";
 import { inviteLink } from "./code";
 import { copyText } from "./copy";
 import { minPlayersFor, playersNeeded, seatLayout, startLabel } from "./lobby";
+import type { LobbySave } from "./lobby-save";
 import { OwnerSlip } from "./OwnerSlips";
 import { ownerClosed, ownerClosedText, ownerClosedTitle, ownerScreen } from "./owner";
 import { leaveLabel, RealtimePlay } from "./RealtimePlay";
@@ -165,10 +165,10 @@ export function Room({
   onLeave,
   onReload,
   chat = true,
-  lobbySaved = null,
+  lobbySave,
 }: {
-  /** The owner's save of a room reloaded in the lobby, which has no world on the page yet (2B). */
-  lobbySaved?: Json | null;
+  /** The save read for a room reloaded in the lobby, and whether a save is still used (2B). */
+  lobbySave?: LobbySave;
   game: AnyGame;
   session: AnySession;
   onExit(left?: boolean): void;
@@ -193,7 +193,7 @@ export function Room({
   if (roomMeta?.moved === true) movedRoom.current = true;
   const world = useWorldSave();
   // A Continue room's lobby shows what the game makes of the loaded save (owner's page only).
-  const savedData = world?.savedData ?? lobbySaved;
+  const savedData = lobbySave?.spent ? null : (world?.savedData ?? lobbySave?.data ?? null);
   const saved = useMemo(
     () =>
       savedData !== null && isRealtimeModule(game) && game.savedLobby

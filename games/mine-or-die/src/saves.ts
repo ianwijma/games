@@ -12,6 +12,7 @@ import type { GameSaves, PlayerId, RejoinContext, SaveContext, SaveMeta } from "
 import type { WorldSave } from "@games/realtime";
 import {
   charactersIn,
+  charId,
   charNumber,
   isCharId,
   isDevice,
@@ -436,7 +437,10 @@ function samplesOf(v: unknown, names: Record<PlayerId, string>, what: string): D
 export function toSave(head: Head, world: World): Json {
   const h = structuredClone(head) as unknown as Rec;
   delete h.waiting;
-  for (const play of Object.values(h.plays as Record<string, Rec>)) delete play.fresh;
+  for (const play of Object.values(h.plays as Record<string, Rec>)) {
+    delete play.fresh;
+    delete play.want;
+  }
   // Names only for who still needs one: a seat, a waiting pick, a row of today's samples. A player
   // who left and came back under a new id would otherwise grow `names` past what a save takes.
   const keep = new Set<string>([
@@ -498,12 +502,20 @@ function parseHead(v: unknown): Head {
     if (ch.id !== id) bad("characters id");
     characters[id] = ch;
   }
-  const ids = [...Object.keys(characters), ...Object.values(plays).map((p) => p.c)];
-  if (new Set(ids).size !== ids.length) bad("character ids");
-  const nextChar = int(r.nextChar, "nextChar", 1, MONEY_MAX);
-  for (const id of ids) {
+  // Repair (d332): up to v0.4.0 the lobby's picks reached a Start without a save, which left
+  // `nextChar` too low or two seats with one id. `nextChar` goes above every id, and a seat whose
+  // id is taken gets a new one. No item moves: a seat's are under the seat, a put-down
+  // character's under its id, which it keeps.
+  let nextChar = int(r.nextChar, "nextChar", 1, MONEY_MAX);
+  for (const id of [...Object.keys(characters), ...Object.values(plays).map((p) => p.c)]) {
     const n = charNumber(id);
-    if (n !== null && n >= nextChar) bad("nextChar");
+    if (n !== null) nextChar = Math.max(nextChar, n + 1);
+  }
+  const taken = new Set(Object.keys(characters));
+  for (const seat of seatList) {
+    const play = plays[seat] as Plays;
+    if (taken.has(play.c)) play.c = charId(nextChar++);
+    taken.add(play.c);
   }
 
   const picksRec = rec(r.picks, "picks");
@@ -731,8 +743,9 @@ function rejoinState(
   let created = 0;
   const wantOf = (seat: PlayerId): string => {
     const cur = own(current.plays, seat);
-    // A lobby seat of a room that continues a save (not the same room) picked no saved character.
-    return !cur || (!lineage && cur.fresh) ? "" : cur.c;
+    // A lobby seat of a room that continues a save (not the same room) has only its pick.
+    if (!cur) return "";
+    return !lineage && cur.fresh ? (cur.want ?? "") : cur.c;
   };
   // The owner is decided first and always gets in: a world at its cap gives them an existing
   // character, a free one no other seat asked for by name.

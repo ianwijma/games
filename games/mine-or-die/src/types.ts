@@ -300,11 +300,16 @@ export interface Plays {
   name: string;
   device: string;
   /**
-   * Set by `setupRound` for a lobby seat that picked no saved character: when a room continues a
-   * saved world, `rejoin` gives such a seat a new character with a real id (the lobby's `c<seat>`
-   * could be an id the save already has). Never saved; a same-room recovery ignores it.
+   * Set by `setupRound` for every lobby seat: its `c<seat>` id is the new world's. When the room
+   * continues a saved world, `rejoin` gives the seat the saved character it wants, or else a new
+   * one with a real id. Never saved; a same-room recovery ignores it.
    */
   fresh?: true;
+  /**
+   * The lobby's pick for a `fresh` seat (`config.picks`). Only `rejoin` reads it: a Start without
+   * a save must not take an id of the world the config was made for. Never saved.
+   */
+  want?: string;
 }
 
 /**
