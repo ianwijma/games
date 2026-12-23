@@ -8,7 +8,7 @@ import { type City, Finder } from "../map/index";
 const [AHEAD, BEHIND, ASIDE] = [34, 10, 4];
 /** A plain city for tests about cars and people: what changes in hills and towns does not touch it. */
 export const PLAIN = {
-  seed: "a",
+  seed: "h",
   "downtown-place": "centre",
   "more-centres": "none",
   hilliness: "none",

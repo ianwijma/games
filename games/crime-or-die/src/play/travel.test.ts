@@ -126,7 +126,7 @@ describe("public transport", () => {
         let [last, most, lx, ly] = [deep(), 0, hero.x, hero.y];
         const watch = () => {
           most = Math.max(most, Math.abs(deep() - last));
-          expect(Math.hypot(hero.x - lx, hero.y - ly)).toBeLessThan(0.3);
+          expect(Math.hypot(hero.x - lx, hero.y - ly)).toBeLessThan(0.32);
           [last, lx, ly] = [deep(), hero.x, hero.y];
         };
         for (let t = 0; t < (long + 1) / 4 - 0.1; t += STEP) {

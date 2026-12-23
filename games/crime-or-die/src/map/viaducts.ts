@@ -18,6 +18,12 @@ import {
   type Widths,
 } from "./types";
 
+/**
+ * What a map needs to get highways on legs. They are switched off for now, because they look like a deck
+ * put on top of a street. Not in the list of settings, so no panel, link or preset turns them on.
+ */
+export const RAISED = { viaducts: true, "interchange-gap": 800 };
+
 /** How high the deck lies above the road, and above the rails and another deck. In metres. */
 export const DECK_HIGH = 7;
 const [OVER_RAILS, OVER_DECK] = [13.4, 6.6];

@@ -113,6 +113,7 @@ State: **done** is in the preview, **busy** is being built, **open** waits.
 | 102 | done  | Highways are missed very much. In-depth research into how they are laid out, then more variation: round a whole island, on to another island, with interchanges, and at different heights                                                                                                           |
 | 103 | done  | Towns. A big enough island can have several towns, or even several cities with a downtown of their own, suburbs round it, a poor area and maybe a small industrial area, joined by a highway with interchanges. A possibility, not a must. In-depth research first                                  |
 | 104 | done  | The parking garage is loved. Its one ramp has to be wide enough for two cars, one up and one down. And the change to the next level should be smooth: halfway up the ramp one floor fades into the other. Now you only see the next level when you are at the top                                   |
+| 105 | done  | The highways do not look good: they are just put above the road that is already there. Switch them off for now, in the map and in the UI. Refine them later (L11)                                                                                                                                   |
 
 ### More zones (70)
 
@@ -142,15 +143,16 @@ State: **done** is in the preview, **busy** is being built, **open** waits.
 
 ### For later
 
-| #   | Idea                                                                                                                 | Waits for              |
-| --- | -------------------------------------------------------------------------------------------------------------------- | ---------------------- |
-| L1  | You become the supplier of a coffee shop, and have to bring the goods without drawing heat                           | missions               |
-| L2  | You can drink what you bought in the alcohol store                                                                   | an inventory           |
-| L3  | You can punch people                                                                                                 | fighting               |
-| L5  | Play the games of a casino, and win or lose money                                                                    | casinos (71)           |
-| L6  | Play the machines of an arcade, coin pushers too. Prizes can be shady: guns, grenades, or things you only find there | arcades (72), fighting |
-| L7  | Steal machines and supplies from building sites and factories, load them on a flatbed and sell them                  | industry (61)          |
-| L8  | Sail away with a boat                                                                                                | boats                  |
-| L9  | Pick the lock of a hotel room without noise, and steal what is in it. Other buildings: bank, flats, offices, church  | an inventory, police   |
-| L10 | More kinds of beach with dunes, and dirt roads instead of avenues through wild land                                  | -                      |
-| L4  | More police downtown, and heat that comes sooner and rises faster there. It balances the money you make in the crowd | police                 |
+| #   | Idea                                                                                                                             | Waits for              |
+| --- | -------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
+| L1  | You become the supplier of a coffee shop, and have to bring the goods without drawing heat                                       | missions               |
+| L2  | You can drink what you bought in the alcohol store                                                                               | an inventory           |
+| L3  | You can punch people                                                                                                             | fighting               |
+| L5  | Play the games of a casino, and win or lose money                                                                                | casinos (71)           |
+| L6  | Play the machines of an arcade, coin pushers too. Prizes can be shady: guns, grenades, or things you only find there             | arcades (72), fighting |
+| L7  | Steal machines and supplies from building sites and factories, load them on a flatbed and sell them                              | industry (61)          |
+| L8  | Sail away with a boat                                                                                                            | boats                  |
+| L9  | Pick the lock of a hotel room without noise, and steal what is in it. Other buildings: bank, flats, offices, church              | an inventory, police   |
+| L10 | More kinds of beach with dunes, and dirt roads instead of avenues through wild land                                              | -                      |
+| L11 | Highways with land and interchanges of their own, instead of a deck above a street. The code of 102 is still there, switched off | -                      |
+| L4  | More police downtown, and heat that comes sooner and rises faster there. It balances the money you make in the crowd             | police                 |

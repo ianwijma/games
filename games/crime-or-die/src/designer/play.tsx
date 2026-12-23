@@ -330,7 +330,6 @@ export function Play({ view, onStop }: { view: CityView; onStop: () => void }) {
               if (stop) world?.visitStop(stop[0]);
               else if (buyer) world?.visitDealer(buyer[0]);
               else if (e.target.value === "airport") world?.visitAirport();
-              else if (e.target.value === "highway") world?.visitHighway();
               else if (e.target.value.startsWith("cart-")) world?.visitCart(e.target.value);
               else if (e.target.value.startsWith("mall:")) world?.visitMall(e.target.value);
               else world?.visit(e.target.value);
@@ -345,8 +344,7 @@ export function Play({ view, onStop }: { view: CityView; onStop: () => void }) {
                 </option>
               ))}
             </optgroup>
-            <option value="airport">Closest airport</option>
-            <option value="highway">Closest highway, in a car</option>
+            <option value="airport">Closest airport</option>{" "}
             <optgroup label="Sell what you stole">
               {BUYERS.map(([what, label]) => (
                 <option key={what} value={`buyer-${what}`}>

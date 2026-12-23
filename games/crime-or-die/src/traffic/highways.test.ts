@@ -1,11 +1,11 @@
 import { describe, expect, test, vi } from "vitest";
-import { DECK_HIGH, defaults, Highline, makeCity, type Viaduct } from "../map/index";
+import { DECK_HIGH, defaults, Highline, makeCity, RAISED, type Viaduct } from "../map/index";
 import { type Body, Flow } from "./flow";
 import { feetOf } from "./highways";
 
 vi.setConfig({ testTimeout: 60_000 });
 
-const city = makeCity({ ...defaults(), seed: "a", "more-centres": "none" });
+const city = makeCity({ ...defaults(), ...RAISED, seed: "a", "more-centres": "none" });
 const all = city.islands.flatMap((i) => i.viaducts);
 /** One with a full interchange: on and off, both ways. */
 const own = all.find((v) => v.ramps.length >= 4) as Viaduct;
@@ -15,6 +15,10 @@ const middle = line.spot(
 );
 
 describe("highways on legs", () => {
+  test("they are off: a normal map has none", () => {
+    expect(makeCity(defaults()).islands.flatMap((i) => i.viaducts)).toEqual([]);
+  });
+
   test("they climb no steeper than a real ramp, and lie high enough for a lorry", () => {
     expect(all.length).toBeGreaterThan(3);
     for (const v of all) {
@@ -58,7 +62,8 @@ describe("highways on legs", () => {
   });
 
   test("one goes all round an island, and you never have to get off it", () => {
-    const round = makeCity({ ...defaults(), seed: "a", "main-road-plan": "shore-ring" });
+    const plan = { seed: "a", "main-road-plan": "shore-ring" };
+    const round = makeCity({ ...defaults(), ...RAISED, ...plan });
     const rings = round.islands.flatMap((i) => i.viaducts.filter((v) => v.ring));
     expect(rings.length).toBeGreaterThan(0);
     const longest = Math.max(...rings.map((v) => new Highline(v.line).long));

@@ -1,13 +1,13 @@
 import { describe, expect, test, vi } from "vitest";
 import { HANDS_OFF, parked, STEP } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
-import { DECK_HIGH, defaults, Highline, makeCity, type Viaduct } from "../map/index";
+import { DECK_HIGH, defaults, Highline, makeCity, RAISED, type Viaduct } from "../map/index";
 import { Flow } from "../traffic/flow";
 import { type Loose, World } from "./world";
 
 vi.setConfig({ testTimeout: 60_000 });
 
-const city = makeCity({ ...defaults(), seed: "a" });
+const city = makeCity({ ...defaults(), ...RAISED, seed: "a" });
 const all = city.islands.flatMap((i) => i.viaducts);
 const own = all.find((v) => v.ramps.some((r) => r.way === 1 && !r.off)) as Viaduct;
 const line = new Highline(own.line);

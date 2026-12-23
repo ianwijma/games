@@ -592,26 +592,6 @@ export const MAP_SETTINGS: Setting[] = [
     unit: "m",
   }),
   num("Main roads", "highway-width", "Highway width", 24, [12, 60], [4, 400], 1, { unit: "m" }),
-  {
-    kind: "toggle",
-    group: "Main roads",
-    name: "viaducts",
-    label: "Highways on legs",
-    value: true,
-    hint: "Over the streets, with ramps at the big crossings. Highways narrower than 22 m stay on the ground",
-  },
-  num(
-    "Main roads",
-    "interchange-gap",
-    "Between interchanges",
-    800,
-    [300, 3000],
-    [200, 20_000],
-    50,
-    {
-      unit: "m",
-    },
-  ),
   num("Main roads", "boulevard-width", "Boulevard width", 28, [10, 60], [4, 400], 1, { unit: "m" }),
   num("Main roads", "avenue-width", "Avenue width", 18, [8, 40], [4, 400], 1, { unit: "m" }),
 

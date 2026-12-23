@@ -29,7 +29,9 @@ Sources: [Wisconsin](https://wisconsindot.gov/rdwy/fdm/fd-11-30.pdf),
 [the design manual](https://www.scribd.com/document/379595885/Highway-Manual-Full) and
 [the design code](https://www.scribd.com/document/618918637/%D9%85%D8%AF%D9%88%D9%86%D8%A9-%D8%A7%D9%84%D8%AA%D8%B5%D9%85%D9%8A%D9%85-%D8%A7%D9%84%D9%87%D9%86%D8%AF%D8%B3%D9%8A-%D9%84%D9%84%D8%B7%D8%B1%D9%82).
 
-## What we build
+## What we built
+
+Switched off since 2026-12-24, because it looks like a deck put on top of a street (feedback 105).
 
 A highway stands on legs over the road that was there already. That road stays, with its side streets.
 

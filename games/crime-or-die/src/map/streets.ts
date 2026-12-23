@@ -488,6 +488,7 @@ export function layStreets(
     seed: seeds.transit,
   });
   const small = makeNetwork(whole, crossings, warp, true);
+  // Off for now: there is no setting for it, so only the tests ask for them. See `RAISED`.
   const viaducts =
     plan.theme < 0 && settings.viaducts === true
       ? layViaducts({
