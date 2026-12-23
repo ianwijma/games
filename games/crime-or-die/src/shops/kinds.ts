@@ -7,6 +7,7 @@ import type { ZoneName } from "../map/index";
 import { BACK } from "./back";
 import type { CasinoFloor } from "./casino";
 import { CHAINS } from "./chains";
+import { type DiningStyle, withDining } from "./dining";
 import { FAMILY } from "./family";
 import { GADGETS } from "./gadgets";
 import { NIGHT } from "./games";
@@ -180,6 +181,7 @@ export const THING_SIZE = {
   dancefloor: [8, 6, 0.1],
   djbooth: [2, 1.5, 1.2],
   velvet: [2.5, 2.5, 0.9],
+  longtable: [4, 1.5, 0.8],
   baccarat: [4, 2, 0.8],
   podium: [1, 1, 1.2],
   pitrope: [2, 0.5, 1],
@@ -269,6 +271,8 @@ export interface ShopKind {
   belt?: boolean;
   /** Tables in pits, slots in banks and a cage: see `casino.ts`. */
   casino?: CasinoFloor;
+  /** How the tables stand, for a place where you eat: see `dining.ts`. */
+  dining?: DiningStyle;
   /** Every one of them has a name of its own, made from this. */
   family?: Family;
 }
@@ -1849,7 +1853,7 @@ export const SHOP_KINDS: ShopKind[] = [
   ...made(BACK, OWN, 1),
   ...made(STREETS, OWN, 1.3),
   ...made(NIGHT, OWN, 1),
-];
+].map(withDining);
 
 export const shopKind = (id: string): ShopKind =>
   SHOP_KINDS.find((k) => k.id === id) ?? (SHOP_KINDS[0] as ShopKind);

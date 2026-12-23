@@ -38,7 +38,7 @@ import { animalsAt } from "../traffic/herds";
 import { drawAnimal } from "./animals";
 import { LOOK_COLUMNS, looksTexture } from "./art";
 import { bridgesMesh, crossingSolids } from "./bridges";
-import { garageSolids, roofOf, shownFloor } from "./garage";
+import { garageSolids, nextFloor, rampSolids, roofOf, shownFloor } from "./garage";
 import {
   type Bounds,
   dropMesh,
@@ -1088,21 +1088,30 @@ export class CityView {
       copies(this.inner, this.box.count);
     }
     if (this.parking && !room) {
-      const { mesh, garage, floor } = this.parking;
+      const { garage, floor, parts } = this.parking;
       gl.disable(gl.BLEND);
       gl.clear(gl.DEPTH_BUFFER_BIT);
-      const p = begin(this.programs.solid);
-      // On the roof the sky does the light. Below it hang lamps, day and night the same.
-      if (floor < garage.floors) {
-        gl.uniform3f(p.at("uTint"), 0.82, 0.8, 0.78);
-        gl.uniform1f(p.at("uDark"), 0.75);
-        gl.uniform4f(p.at("uWet"), 0, 0, 0, 0);
-        gl.uniform4f(p.at("uFog"), 0, 0, 1, 2);
-        gl.uniform1f(p.at("uCover"), 0);
+      const lit = (own: number) => {
+        const p = begin(this.programs.solid);
+        // On the roof the sky does the light. Below it hang lamps, day and night the same.
+        if (own < garage.floors) {
+          gl.uniform3f(p.at("uTint"), 0.82, 0.8, 0.78);
+          gl.uniform1f(p.at("uDark"), 0.75);
+          gl.uniform4f(p.at("uWet"), 0, 0, 0, 0);
+          gl.uniform4f(p.at("uFog"), 0, 0, 1, 2);
+          gl.uniform1f(p.at("uCover"), 0);
+        }
+        gl.uniform3f(p.at("uHoleSize"), 0, 0, 0);
+        gl.uniform4f(p.at("uSeer"), 0, 0, 0, 0);
+        return p;
+      };
+      for (const { mesh, on, seen } of parts) {
+        if (seen <= 0) continue;
+        gl.uniform1f(lit(on).at("uThin"), 1 - seen);
+        copies(mesh, this.box.count);
       }
-      gl.uniform3f(p.at("uHoleSize"), 0, 0, 0);
-      gl.uniform4f(p.at("uSeer"), 0, 0, 0, 0);
-      copies(mesh, this.box.count);
+      const p = lit(floor);
+      gl.uniform1f(p.at("uThin"), 0);
       gl.uniform1f(p.at("uCover"), 0);
       copies(this.inner, this.box.count);
     }
@@ -1303,32 +1312,73 @@ export class CityView {
     this.rooms.clear();
   }
 
-  /** The floor of a car park building they are on, made again when they go up or a car leaves. */
-  private parking: { garage: Garage; floor: number; key: string; mesh: Mesh } | null = null;
+  /**
+   * What to show of a car park building they are in: the floor they are on with its ramp, and on that ramp
+   * the next floor, more of it the higher they are. Every part is a mesh, made again when a car leaves.
+   */
+  private parking: {
+    garage: Garage;
+    floor: number;
+    parts: { mesh: Mesh; on: number; seen: number }[];
+  } | null = null;
+  private readonly parkParts = new Map<string, Mesh>();
+  /** How much there is of the ramp over a floor they just came onto, and which floor that is. */
+  private ramp = { floor: -1, seen: 1, since: 0 };
   private park(play: World | null) {
     const garage = play?.garage ?? null;
     const { alive } = this;
     if (!play || !garage || !alive) {
-      if (this.parking) dropMesh(this.gl, this.parking.mesh);
+      for (const mesh of this.parkParts.values()) dropMesh(this.gl, mesh);
+      this.parkParts.clear();
       this.parking = null;
       if (alive) alive.garage = null;
       return;
     }
     const { x, y, h, z } = play.hero;
     const floor = shownFloor(garage, x, y, h + z);
+    const next = floor < garage.floors ? nextFloor(garage, x, y, h + z) : 0;
     const left = garage.bays.reduce((n, b) => n + (play.taken.has(b.key) ? 1 : 0), 0);
-    const key = `${garage.key}:${floor}:${left}`;
     const land = heightAt(this.terrain, garage.house.x, garage.house.y);
-    if (this.parking?.key !== key) {
-      if (this.parking) dropMesh(this.gl, this.parking.mesh);
-      const data = garageSolids(garage, floor, land, play.taken).out.done();
-      this.parking = { garage, floor, key, mesh: makeMesh(this.gl, data, SOLID_FIELDS, this.box) };
+    // Who comes up onto a floor stood below its ramp a moment ago: that comes in bit by bit too.
+    if (this.ramp.floor !== floor) {
+      const up =
+        this.parking?.garage === garage && floor > this.ramp.floor && floor < garage.floors;
+      this.ramp = { floor, seen: up ? 0 : 1, since: this.moment };
+    }
+    if (this.ramp.seen < 1) this.ramp.seen = Math.min(1, (this.moment - this.ramp.since) / 0.45);
+    const used = new Set<string>();
+    const part = (key: string, on: number, seen: number, make: () => Solids) => {
+      used.add(key);
+      let mesh = this.parkParts.get(key);
+      if (!mesh) {
+        mesh = makeMesh(this.gl, make().out.done(), SOLID_FIELDS, this.box);
+        this.parkParts.set(key, mesh);
+      }
+      return { mesh, on, seen };
+    };
+    const own = `${garage.key}:${left}`;
+    const level = (n: number, seen: number) =>
+      part(`${own}:${n}`, n, seen, () => garageSolids(garage, n, land, play.taken));
+    const parts = [
+      level(floor, 1),
+      part(`${garage.key}:ramp:${floor}`, floor, this.ramp.seen, () =>
+        rampSolids(garage, floor, land),
+      ),
+    ];
+    if (next > 0) parts.push(level(floor + 1, next));
+    this.parking = { garage, floor, parts };
+    for (const [key, mesh] of this.parkParts) {
+      if (used.has(key)) continue;
+      dropMesh(this.gl, mesh);
+      this.parkParts.delete(key);
     }
     alive.garage = garage;
     alive.level = land;
     const top = floor === garage.floors;
     const low = (top ? floor - 1 : floor) * garage.storey;
-    alive.storey = { low, high: top ? Infinity : low + garage.storey - 0.1 };
+    // Halfway up you see who is on the next floor.
+    const high = low + garage.storey * (next > 0.5 ? 2 : 1) - 0.1;
+    alive.storey = { low, high: top ? Infinity : high };
   }
 
   /** Takes the building over their head away, and has the shops close by ready before they walk in. */

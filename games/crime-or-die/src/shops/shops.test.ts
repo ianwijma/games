@@ -133,6 +133,25 @@ describe("the shops", () => {
     }
   });
 
+  it("where you eat have a dining room: many tables, and a palace fewer than a burger place", () => {
+    const TABLES = ["cafe", "linen", "booth", "grilltable", "longtable"];
+    const perTen = (id: string) => {
+      const kind = SHOP_KINDS.find((k) => k.id === id);
+      if (!kind) throw new Error(`No ${id}`);
+      const all = rooms(kind, 20).map((room) => {
+        const tables = room.things.filter((t) => TABLES.includes(t.thing)).length;
+        return (tables / (room.wide * room.split)) * 100;
+      });
+      return all.reduce((a, b) => a + b, 0) / all.length;
+    };
+    for (const id of ["pizzeria", "nonna", "curry", "pasta", "pleabargain", "burger", "thai"]) {
+      expect(perTen(id), id).toBeGreaterThan(3);
+    }
+    expect(perTen("gruel")).toBeGreaterThan(1.5);
+    expect(perTen("larceny")).toBeGreaterThan(1.8);
+    expect(perTen("larceny")).toBeLessThan(perTen("burger") * 0.75);
+  });
+
   it("with a sushi train come in many shapes, and the belt goes all the way round", () => {
     const shapes = new Set<string>();
     for (const kind of SHOP_KINDS.filter((k) => k.belt)) {

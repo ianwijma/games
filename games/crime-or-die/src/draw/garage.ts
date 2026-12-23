@@ -17,6 +17,15 @@ export function shownFloor(g: Garage, x: number, y: number, h: number): number {
   return Math.max(0, Math.min(g.floors, Math.floor(h / g.storey + 0.005)));
 }
 
+/** How much of the next floor to show for somebody on a ramp: none at the foot, all of it near the top. */
+export function nextFloor(g: Garage, x: number, y: number, h: number): number {
+  const [a, b] = g.toPlan(x, y);
+  if (b < g.strip || a <= g.a0 || a >= g.a1) return 0;
+  const part = h / g.storey - Math.floor(h / g.storey + 0.005);
+  const t = Math.max(0, Math.min(1, (part - 0.25) / 0.5));
+  return t * t * (3 - 2 * t);
+}
+
 /** What stays dry below its roof. */
 export function roofOf(g: Garage | undefined) {
   if (!g) return null;
@@ -25,6 +34,44 @@ export function roofOf(g: Garage | undefined) {
   return { x, y, ux, uy, wide: width, deep: depth };
 }
 
+/** The ramp up from a floor, or on the roof the one that leads down: one lane each way. */
+export function rampSolids(g: Garage, floor: number, ground: number): Solids {
+  const s = new Solids(() => ground);
+  const { ux, uy, depth: d } = g.house;
+  const { a0, a1, strip, storey, floors } = g;
+  const [x, y] = g.toMap(0, 0);
+  const o = () => s.at(x, y, ux, uy, floor * storey);
+  const mid = strip + (d - EDGE - strip) / 2;
+  const wide = d - EDGE - strip;
+  const [z0, z1] = floor === floors ? [-storey, 0] : [0, storey];
+  const rise = (z1 - z0) / (a1 - a0);
+  o().beam([a0, mid, z0 - 0.15], [a1, mid, z1 - 0.15], wide, [112, 106, 118], PATTERN.plain, 0.3);
+  const line = (from: number, to: number, b: number, thick: number, colour: Colour) => {
+    const z = (a: number) => z0 + (a - a0) * rise + 0.05;
+    o().beam([from, b, z(from)], [to, b, z(to)], thick, colour, PATTERN.plain, 0.05);
+  };
+  // Up on the right, down on the other side, with dashes in between.
+  for (let a = a0 + 0.6; a < a1 - 1.2; a += 2.6) line(a, a + 1.4, mid, 0.14, LINE);
+  for (const b of [strip + 0.45, d - EDGE - 0.35]) line(a0, a1, b, 0.12, YELLOW);
+  for (const way of [1, -1]) {
+    const lane = mid - (way * wide) / 4;
+    for (let k = 0; k < 3; k++) {
+      const a = a0 + ((a1 - a0) * (k + 0.5)) / 3;
+      const z = (p: number) => z0 + (p - a0) * rise + 0.08;
+      const [p, q] = [a - way * 0.8, a + way * 0.4];
+      for (const side of [-1, 1]) {
+        const [from, to] = [
+          [p, lane + side * 0.95, z(p)],
+          [q, lane, z(q)],
+        ] as const;
+        o().beam(from, to, 0.28, way > 0 ? YELLOW : LINE, PATTERN.plain, 0.06);
+      }
+    }
+  }
+  return s;
+}
+
+/** One floor, without its ramp. */
 export function garageSolids(
   g: Garage,
   floor: number,
@@ -46,29 +93,7 @@ export function garageSolids(
   o().box([0, w], [0, strip], slab, FLOOR);
   o().box([0, a0], [strip, d], slab, FLOOR);
   o().box([a1, w], [strip, d], slab, FLOOR);
-  const mid = strip + (d - EDGE - strip) / 2;
-  const wide = d - EDGE - strip;
   const top = floor === floors;
-  // Up to the next floor, or on the roof down to the last one.
-  const [z0, z1] = top ? [-storey, 0] : [0, storey];
-  o().beam([a0, mid, z0 - 0.15], [a1, mid, z1 - 0.15], wide, [112, 106, 118], PATTERN.plain, 0.3);
-  for (let k = 0; k < 4; k++) {
-    // Arrows that point up.
-    const t = (k + 0.5) / 4;
-    const [a, z] = [a0 + (a1 - a0) * t, z0 + (z1 - z0) * t + 0.08];
-    const rise = (z1 - z0) / (a1 - a0);
-    for (const side of [-1, 1]) {
-      const [p, q] = [a - 0.9, a + 0.5];
-      o().beam(
-        [p, mid + side * 1.3, z - 0.9 * rise],
-        [q, mid, z + 0.5 * rise],
-        0.34,
-        YELLOW,
-        PATTERN.plain,
-        0.06,
-      );
-    }
-  }
 
   // Places with their lines.
   const from = (w - Math.floor((w - 2 * a0) / 2.7) * 2.7) / 2;

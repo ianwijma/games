@@ -815,8 +815,14 @@ export const SOLID_FRAGMENT = `${LIGHT}${SHEER}
 in vec3 vAt;
 flat in vec4 vLook;
 flat in vec2 vLight;
+uniform float uThin;  // 0: all of it is there, 1: nothing. In between it goes pixel by pixel.
 out vec4 colour;
 void main() {
+  if (uThin > 0.0) {
+    ivec2 at = ivec2(gl_FragCoord.xy) & 3;
+    int order = (((at.x ^ at.y) & 1) << 3) | ((at.y & 1) << 2) | ((((at.x ^ at.y) >> 1) & 1) << 1) | ((at.y >> 1) & 1);
+    if ((float(order) + 0.5) / 16.0 < uThin) discard;
+  }
   int pattern = int(vLook.a + 0.5);
   vec3 c = vLook.rgb;
   if (pattern == ${PATTERN.light}) {

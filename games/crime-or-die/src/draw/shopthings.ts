@@ -1025,6 +1025,20 @@ const DRAW: Record<ThingName, Drawing> = {
         o.beam([a + e + 0.03, -d + 0.1, 0.9], [a + e + 0.03, d - 0.1, 2.1], 0.09, GOLD);
     }
   },
+  /** A long table with a bench on both sides, and plates of people who do not know each other. */
+  longtable({ o, dice }) {
+    o.box([-1.9, 1.9], [-0.34, 0.34], [0.68, 0.76], WOOD);
+    for (const a of [-1.6, 1.6]) o.box([a - 0.07, a + 0.07], [-0.28, 0.28], [0, 0.68], DARK);
+    for (const s of [-1, 1]) {
+      o.box([-1.85, 1.85], [s * 0.6 - 0.13, s * 0.6 + 0.13], [0.36, 0.44], by(WOOD, 0.8));
+      for (let k = 0; k < 4; k++) {
+        if (roll(dice, k + s * 3) < 0.4) continue;
+        const a = -1.4 + k * 0.93;
+        o.round(a, s * 0.18, 0.12, [0.76, 0.79], WHITE);
+        o.round(a, s * 0.18, 0.07, [0.79, 0.81], [206, 140, 70]);
+      }
+    }
+  },
   piano({ o }) {
     o.box([-0.75, 0.75], [-0.25, 0.7], [0.6, 0.95], BLACK);
     o.box([-0.75, 0.1], [0.7, 0.95], [0.6, 0.95], BLACK);

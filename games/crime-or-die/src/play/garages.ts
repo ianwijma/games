@@ -39,7 +39,7 @@ export interface GarageWall extends Box {
 /** The smallest building that has room for it, in metres wide and deep. */
 const [LEAST_WIDE, LEAST_DEEP] = [33, 28];
 /** Metres: about one storey, the strip with the ramps, the lanes at both ends, a row, a lane, a place. */
-const [STOREY, STRIP, END, ROW, LANE, PLACE] = [3.3, 7, 6, 5, 6, 2.7];
+const [STOREY, STRIP, END, ROW, LANE, PLACE] = [3.3, 8.6, 6, 5, 6, 2.7];
 export const EDGE = 0.4;
 /** How many places have a car. */
 const TAKEN = 0.46;
