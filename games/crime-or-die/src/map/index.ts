@@ -15,10 +15,10 @@ export {
   type Journey,
   type Leg,
   leavingAt,
+  type Place as TripPlace,
   type Ride,
   type Run,
   type Timetable,
-  type Place as TripPlace,
   Trips,
   type Walk,
 } from "./journey";

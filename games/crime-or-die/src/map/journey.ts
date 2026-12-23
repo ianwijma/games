@@ -534,8 +534,9 @@ export class Trips {
         paths.push(pieceOf(path, lo, Math.max(from, to, hi)));
       }
       // How you got on says when it leaves.
-      const on = this.edges[(chain[k - 1] as Moment).node]?.find((o) => o.to === chain[k]?.node);
-      const { leaves, every } = on?.next as { leaves: number; every: number };
+      const ways = this.edges[(chain[k - 1] as Moment).node] as Edge[];
+      const on = ways.find((o) => o.to === chain[k]?.node) as Edge;
+      const { leaves, every } = on.next as NonNullable<Edge["next"]>;
       out.push({
         kind: "ride",
         from: this.placeAt(now.island, now.stop, this.stop(now.island, now.stop), now),
