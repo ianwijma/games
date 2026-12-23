@@ -2917,6 +2917,8 @@ body:has(.mod-joinbar) .join-banner:not(.mod-joinbar) {
   }
 
   .mod-desk .mod-recipes {
+    /* As tall as its rows, and it gives way and scrolls when the panel is full. */
+    flex: 0 1 auto;
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     grid-auto-rows: max-content;
