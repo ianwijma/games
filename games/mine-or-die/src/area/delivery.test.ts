@@ -104,6 +104,27 @@ describe("inventories", () => {
     expect(invPieces(l.step()).filter((p) => p.who === id0)).toEqual([]);
   });
 
+  it("at the day's end an opened inventory is streamed until the page sends closeInv, which every phase takes (3B)", () => {
+    const rig = rigOf(2);
+    const l = link(rig, 1);
+    const id0 = rig.ids[0] as string;
+    l.step();
+    rig.act(1, { type: "openInv", player: id0 });
+    rig.head.phase = "shift";
+    // The host does not close it by itself: it goes on, so the page must say it is closed.
+    rig.run(8);
+    rig.give(0, "stone", 1);
+    expect(invPieces(l.step()).filter((p) => p.who === id0)).toHaveLength(1);
+    rig.act(1, { type: "closeInv" });
+    expect(seatAreaOf(rig.world, l.id).invOpen).toBeNull();
+    rig.run(8);
+    rig.give(0, "stone", 1);
+    expect(invPieces(l.step()).filter((p) => p.who === id0)).toEqual([]);
+    // The last phase takes it too.
+    rig.head.phase = "over";
+    expect(() => rig.act(1, { type: "closeInv" })).not.toThrow();
+  });
+
   it("opening needs reach and a seated player; close stops it", () => {
     const rig = rigOf(3);
     const p0 = rig.head.players[rig.ids[0] as string];

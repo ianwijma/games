@@ -17,7 +17,7 @@ import {
 } from "react";
 import { sharedSprites } from "../art/shared";
 import { canQueue, type InputCount, inputCounts } from "../craft";
-import type { ItemId, Slot } from "../items";
+import { type ItemId, type Slot, TOOL_ITEMS } from "../items";
 import { seatColour } from "../palette";
 import { RECIPE_LIST, type Recipe, type RecipeId, recipeOf } from "../recipes";
 import { TUNING } from "../tuning";
@@ -35,6 +35,8 @@ import {
   SLOTS,
   secondsText,
   slotLabel,
+  tipHint,
+  tipMs,
   tipText,
   type UiState,
 } from "./slots";
@@ -200,6 +202,8 @@ export function SlotButton({
   const held = !ui.open && ui.held === index;
   const picked = ui.open && ui.picked === index;
   const ghost = !slot && look?.ghost;
+  // A tool works from any slot, so holding it does nothing: its ring is a quiet one (thin, no lift).
+  const quiet = held && slot !== null && TOOL_ITEMS.includes(slot.item);
   return (
     <button
       type="button"
@@ -207,6 +211,7 @@ export function SlotButton({
       data-control
       data-slot={index}
       data-held={held || undefined}
+      data-quiet={quiet || undefined}
       data-picked={picked || undefined}
       data-muted={look?.muted || undefined}
       data-ghost={ghost ? "" : undefined}
@@ -268,14 +273,17 @@ export function Hotbar({
   ui,
   onTap,
   onDrag,
+  inert,
 }: {
   inv: readonly Slot[];
   ui: UiState;
   onTap(i: number): void;
   onDrag?: DragStart;
+  /** Under the day-end screen: no focus, no taps. */
+  inert?: boolean;
 }) {
   return (
-    <div className="mod-hotbar" role="toolbar" aria-label="Hotbar" data-control>
+    <div className="mod-hotbar" role="toolbar" aria-label="Hotbar" data-control inert={inert}>
       {Array.from({ length: HOTBAR }, (_, i) => (
         <SlotButton
           // biome-ignore lint/suspicious/noArrayIndexKey: a slot is its place; nothing reorders
@@ -461,7 +469,14 @@ function Chip({
   );
 }
 
-/** A fixed-height row, empty or not, so the recipe list below never moves (d175). */
+/** How long after a press on a recipe the list is still kept steady when the queue changes size. */
+const QUEUE_PRESS_MS = 1500;
+
+/**
+ * The queue: its row of chips (fixed height) and a caption line (d175). With nothing queued it is
+ * one short line instead, so a short phone has room for more than one recipe; `CraftView` keeps
+ * the pressed recipe in place when it grows.
+ */
 function Queue({
   mine,
   onCancelGroup,
@@ -473,7 +488,7 @@ function Queue({
 }) {
   const empty = mine.groups.length === 0;
   return (
-    <section className="mod-queue" aria-label="Crafting queue">
+    <section className="mod-queue" aria-label="Crafting queue" data-empty={empty || undefined}>
       <div className="mod-qrow">
         <ol className="mod-chips" data-scroll="x">
           {mine.groups.map((g, i) => (
@@ -585,10 +600,39 @@ function CraftView({
   onCancelAll(): void;
 }) {
   const p = { inv: mine.inv, craft: mine.craftRef };
+  const listRef = useRef<HTMLUListElement>(null);
+  const press = useRef<{ row: Element; top: number; at: number } | null>(null);
+  const empty = mine.groups.length === 0;
+  const wasEmpty = useRef(empty);
+  // The queue is compact when empty and full-size otherwise, so the list below moves when the first
+  // craft is queued (and when the last one ends). The row the finger just pressed is kept where it
+  // is, so a second tap lands on the same recipe; a row that the full queue would now cover goes
+  // to the top of the list instead.
+  useLayoutEffect(() => {
+    if (wasEmpty.current === empty) return;
+    wasEmpty.current = empty;
+    const list = listRef.current;
+    const pressed = press.current;
+    press.current = null;
+    if (!list || !pressed?.row.isConnected) return;
+    if (performance.now() - pressed.at > QUEUE_PRESS_MS) return;
+    const target = Math.max(pressed.top, list.getBoundingClientRect().top);
+    list.scrollTop += pressed.row.getBoundingClientRect().top - target;
+  }, [empty]);
   return (
     <div className="mod-craft">
       <Queue mine={mine} onCancelGroup={onCancelGroup} onCancelAll={onCancelAll} />
-      <ul className="mod-recipes" data-scroll="y">
+      <ul
+        ref={listRef}
+        className="mod-recipes"
+        data-scroll="y"
+        onPointerDownCapture={(e) => {
+          const row = (e.target as Element).closest(".mod-recipe");
+          press.current = row
+            ? { row, top: row.getBoundingClientRect().top, at: performance.now() }
+            : null;
+        }}
+      >
         {RECIPE_LIST.map((r) => (
           <li key={r.id}>
             <RecipeRow
@@ -694,15 +738,25 @@ export function SlotTip({
   slot,
   stamp,
   prices,
+  sheetOpen,
+  controls,
+  note,
 }: {
   index: number;
   slot: Slot;
   stamp: number;
+  /** The sheet is open: a tap on the world does not plant then. */
+  sheetOpen: boolean;
+  /** The build buttons (Turn, Place, the ore picker) are up: the label stays clear of them. */
+  controls: boolean;
+  /** The refusal note on screen, if any: the label does not cover it either. */
+  note: string | null;
   /** Today's pit prices: the label shows the unit price only. */
   prices: State["prices"];
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const text = tipText(slot);
+  const hint = tipHint(slot, sheetOpen, index);
   const worth = slotWorth(slot, prices);
   // The text and the stamp are not read inside: a new one means a new label to place.
   // biome-ignore lint/correctness/useExhaustiveDependencies: see above
@@ -719,19 +773,43 @@ export function SlotTip({
       Math.max(at.left + at.width / 2 - area.left - w / 2, 6),
       area.width - w - 6,
     );
-    const above = at.top - area.top - h - 6;
+    let above = at.top - area.top - h - 6;
+    // The build buttons sit just above the hotbar, where this label goes: it must not hide Place.
+    // Whatever of them it would overlap, it rides above (the ore picker sits over the other two).
+    if (controls || note) {
+      const x0 = left + area.left;
+      const x1 = x0 + w;
+      const bars = [...root.querySelectorAll(".mod-buildbar, .mod-ores, .mod-note span")].map((c) =>
+        c.getBoundingClientRect(),
+      );
+      for (let pass = 0; pass < bars.length; pass++) {
+        const y0 = above + area.top;
+        const hit = bars.find(
+          (b) => x0 < b.right && x1 > b.left && y0 < b.bottom && y0 + h > b.top,
+        );
+        if (!hit) break;
+        above = hit.top - area.top - h - 6;
+      }
+    }
     el.style.left = `${Math.round(left)}px`;
     el.style.top = `${Math.round(above >= 4 ? above : at.bottom - area.top + 6)}px`;
-  }, [index, text, stamp]);
+  }, [index, text, stamp, controls, note]);
   if (!text) return null;
   return (
-    <div key={stamp} ref={ref} className="mod-tip" aria-hidden="true">
+    <div
+      key={stamp}
+      ref={ref}
+      className="mod-tip"
+      aria-hidden="true"
+      style={{ "--tip-ms": `${tipMs(slot)}ms` } as CSSProperties}
+    >
       <span className="mod-tip-name">{text}</span>
       {worth && (
         <span className="mod-tip-worth">
           <span className="mod-tip-price">{formatMoney(worth.unit)}</span>
         </span>
       )}
+      {hint && <span className="mod-tip-hint">{hint}</span>}
     </div>
   );
 }

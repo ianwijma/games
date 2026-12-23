@@ -88,6 +88,10 @@ export const game = defineRealtimeGame<
   //    `machineRecipe` and `openMachine` actions, sizes up to 3 x 3), nine more items and a new
   //    recipe order, the price modes (`settings.priceMode`, the `day` event carries `prices`,
   //    `world.market`). A version 16 save is migrated (`saves.migrate`).
+  // 18: 3B, tools and planting: the items `axe` and `pickaxe` (one to a slot, a job runs `toolSpeed`
+  //    times faster with its tool, the snapshot row's `FLAG_TOOL`), the `plant` action, young trees
+  //    (`delta.trees` 2 and `delta.grow`, the chunk's `tr` 2 and 3) and the messages for them. A
+  //    version 17 save needs no change.
   version: GAME_VERSION,
   minPlayers: 1,
   maxPlayers: TUNING.maxSeats,
@@ -109,11 +113,11 @@ export const game = defineRealtimeGame<
 
   setup: setupRound,
   createScratch: newScratch,
-  tick(state, _scratch, inputs, ctx) {
+  tick(state, scratch, inputs, ctx) {
     // A chunk is encoded for the area at most once a stamp: every tick and action raises it.
     ctx.world.area.stamp += 1;
     ctx.world.area.ticks += 1;
-    stepRound(state, ctx.world, inputs, ctx);
+    stepRound(state, ctx.world, inputs, ctx, scratch);
   },
   action(state, _scratch, actor, action, ctx) {
     ctx.world.area.stamp += 1;
@@ -132,7 +136,7 @@ export const game = defineRealtimeGame<
   // The placements list everyone who played this room, a departed player included (their name stays).
   result: (state) =>
     state.finished ? { winner: null, placements: Object.keys(state.names) } : null,
-  snapshot: (state) => snapshotOf(state),
+  snapshot: (state, scratch) => snapshotOf(state, scratch),
   applyEvent: applyEventTo,
   predict: predictFrom,
   // The owner's device holds the world and saves it to continue later, also in another room (2B,

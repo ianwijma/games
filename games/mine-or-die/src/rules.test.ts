@@ -547,13 +547,17 @@ describe("hand crafting (d146)", () => {
       "crafter-1": 2,
       "crafter-2": 2,
       "crafter-3": 2,
+      axe: 0.5,
+      pickaxe: 0.5,
     });
-    // The list is in the crafting view's order: materials first, then the buildings.
+    // The list is in the crafting view's order: materials first, the two tools right after plank, then the buildings.
     expect(RECIPE_LIST.map((r) => r.id)).toEqual([
       "iron-plate",
       "copper-plate",
       "brick",
       "plank",
+      "axe",
+      "pickaxe",
       "gear",
       "wire",
       "crate",
@@ -570,7 +574,7 @@ describe("hand crafting (d146)", () => {
       "crafter-3",
     ]);
     expect(RECIPE_LIST.map((r) => r.ticks)).toEqual([
-      96, 96, 96, 15, 15, 15, 15, 60, 300, 15, 60, 15, 60, 30, 60, 60, 60, 60,
+      96, 96, 96, 15, 15, 15, 15, 15, 15, 60, 300, 15, 60, 15, 60, 30, 60, 60, 60, 60,
     ]);
     const rig = createRig(1);
     rig.give(0, "iron-ore", 1);

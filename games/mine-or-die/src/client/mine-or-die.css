@@ -121,6 +121,9 @@ html.mod-noscroll body {
   height: 0;
   pointer-events: none;
   will-change: transform;
+  /* Over the HUD row (12): on a phone on its side the head is near the top, and a popup that rises
+     under the Quota tile cannot be read. It is gone after a second. */
+  z-index: 13;
 }
 
 .mod-pop {
@@ -188,14 +191,26 @@ html.mod-noscroll body {
   line-height: 22px;
   white-space: nowrap;
   pointer-events: none;
-  animation: mod-tip 1.5s linear both;
-  display: flex;
+  animation: mod-tip var(--tip-ms, 1.5s) linear both;
+  /* Two columns, name and price; the hint spans both, so the label is as wide as its widest line
+     and no wider (in a wrapping flex row the hint's count next to the name widened it). */
+  display: grid;
+  grid-template-columns: 1fr auto;
   align-items: baseline;
-  gap: 20px;
+}
+
+/* A tool or a sapling: what it does, on a line of its own under the name (14 px, the smallest label). */
+.mod-tip-hint {
+  grid-column: 1 / -1;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  color: rgb(242 239 230 / 0.78);
 }
 
 /* Name and count on the left; the unit price on the right. */
 .mod-tip-worth {
+  margin-left: 20px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -286,6 +301,13 @@ html.mod-noscroll body {
   border-color: var(--mod-ink);
   box-shadow: inset 0 0 0 2px var(--mod-ink);
   transform: translateY(-2px);
+}
+
+/* A tool held (it works from any slot, so holding it changes nothing): a quiet ring, thin, no lift. */
+.mod-slot[data-held][data-quiet] {
+  border-color: rgb(242 239 230 / 0.5);
+  box-shadow: none;
+  transform: none;
 }
 
 /* The source of a move (sheet open): a dashed ring, so it is not the same signal as held. */
@@ -451,6 +473,18 @@ html.mod-noscroll body {
   touch-action: none;
 }
 
+/*
+ * A short phone on its side (667 wide and the like): the minimap (96 px and its edge, 8 px from the
+ * screen's edge) reaches the same rows as the sheet, and a centred 480 px sheet runs 5 px under it,
+ * tabs included. The sheet keeps clear of it instead: 116 px free on the right, 8 px of air.
+ */
+@media (max-width: 711px) and (max-height: 520px) {
+  .mod-sheet {
+    margin-right: 116px;
+    width: min(480px, calc(100% - 124px));
+  }
+}
+
 .mod-sheet-main {
   min-height: 0;
   min-width: 0;
@@ -534,6 +568,23 @@ html.mod-noscroll body {
   height: clamp(48px, calc((100dvh - 250px) / 3), 88px);
 }
 
+/*
+ * A phone 320 px tall has room for neither the head (44 px) above three rows nor the rows themselves:
+ * the head moves to the left of the grid and the whole panel fits between the HUD row and the hotbar.
+ */
+@media (orientation: landscape) and (max-height: 360px) {
+  .mod-others {
+    grid-template-columns: 112px minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .mod-others-head {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: flex-start;
+  }
+}
+
 .mod-slot--look {
   cursor: default;
 }
@@ -578,7 +629,7 @@ html.mod-noscroll body {
   min-height: 0;
 }
 
-/* The queue: a row of fixed height (empty or not) and a caption line, so the list never moves. */
+/* The queue: a row of fixed height and a caption line; empty, it is one short line (below). */
 .mod-queue {
   flex: none;
   display: flex;
@@ -713,6 +764,46 @@ html.mod-noscroll body {
 .mod-cancel:disabled {
   opacity: 0.4;
   cursor: default;
+}
+
+/* The empty queue's button is 32 px high: the touch area grows to 44 px, the look stays. */
+.mod-cancel {
+  position: relative;
+}
+
+.mod-cancel::after {
+  content: "";
+  position: absolute;
+  inset: -8px 0; /* from the padding edge: 2 px border and 6 px more */
+}
+
+/*
+ * Nothing queued: one short line, the caption left and the (off) cancel button right. `:where`
+ * keeps the descendants at the weight of the rules above, so they only win by coming later.
+ */
+.mod-queue[data-empty] {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+}
+
+:where(.mod-queue[data-empty]) .mod-qrow {
+  display: contents;
+}
+
+:where(.mod-queue[data-empty]) .mod-chips {
+  display: none;
+}
+
+:where(.mod-queue[data-empty]) .mod-caption {
+  flex: 1 1 auto;
+  min-width: 0;
+  order: -1;
+}
+
+:where(.mod-queue[data-empty]) .mod-cancel {
+  height: 32px;
 }
 
 /* The list of every known recipe scrolls inside itself. */
@@ -959,16 +1050,17 @@ html.mod-noscroll body {
     border-color: var(--mod-ink);
   }
 
-  /* No button above the sheet any more: it can use that room. */
+  /* No button above the sheet any more: it can use that room, but its top, with the Items and Craft
+     tabs, stays under the HUD row (78 px, as the machine panel) so it can always be tapped. */
   .mod-sheet {
     height: min(
       max(240px, 50dvh),
       calc(
         100dvh -
         var(--mod-hotbar) -
+        78px -
         env(safe-area-inset-bottom, 0px) -
-        var(--mod-kb, 0px) -
-        16px
+        var(--mod-kb, 0px)
       )
     );
   }
@@ -1151,6 +1243,15 @@ body:has(.mod-menu-joins) .join-banner {
   overflow-y: auto;
   overscroll-behavior: contain;
   touch-action: pan-y;
+  /* A pale glow on the edge that has more behind it (the covers scroll with the content and hide
+     the glows at the ends), so a short phone sees there is more menu below. */
+  background:
+    linear-gradient(var(--mod-panel) 30%, transparent) top / 100% 28px no-repeat local,
+    linear-gradient(transparent, var(--mod-panel) 70%) bottom / 100% 28px no-repeat local,
+    radial-gradient(farthest-side at 50% 0, rgb(242 239 230 / 0.4), transparent) top / 100% 14px
+    no-repeat,
+    radial-gradient(farthest-side at 50% 100%, rgb(242 239 230 / 0.4), transparent) bottom / 100%
+    14px no-repeat;
 }
 
 .mod-section h3 {
@@ -2054,8 +2155,8 @@ body:has(.mod-joinbar) .join-banner:not(.mod-joinbar) {
   );
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 8px max(8px, env(safe-area-inset-right)) 8px max(8px, env(safe-area-inset-left));
+  gap: 4px;
+  padding: 6px max(8px, env(safe-area-inset-right)) 6px max(8px, env(safe-area-inset-left));
   background: var(--mod-panel);
   border: 2px solid var(--mod-panel-edge);
   border-bottom: 0;
@@ -2132,7 +2233,10 @@ body:has(.mod-joinbar) .join-banner:not(.mod-joinbar) {
 }
 
 .mod-status[data-st="full"],
-.mod-status[data-st="nofuel"] {
+.mod-status[data-st="nofuel"],
+.mod-status[data-st="muchcoal"],
+.mod-status[data-st="muchore"],
+.mod-status[data-st="muchstone"] {
   border: 2px dashed var(--mod-short);
 }
 
@@ -2181,10 +2285,19 @@ body:has(.mod-joinbar) .join-banner:not(.mod-joinbar) {
   min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
   overflow-y: auto;
   overscroll-behavior: contain;
   touch-action: pan-y;
+  /* The menu's cue: a pale glow on the edge that has more behind it (the covers scroll with the
+     content and hide the glows at the ends), so a short phone sees "Your items" is below. */
+  background:
+    linear-gradient(var(--mod-panel) 30%, transparent) top / 100% 28px no-repeat local,
+    linear-gradient(transparent, var(--mod-panel) 70%) bottom / 100% 28px no-repeat local,
+    radial-gradient(farthest-side at 50% 0, rgb(242 239 230 / 0.4), transparent) top / 100% 14px
+    no-repeat,
+    radial-gradient(farthest-side at 50% 100%, rgb(242 239 230 / 0.4), transparent) bottom / 100%
+    14px no-repeat;
 }
 
 .mod-mbody > * {
@@ -2290,7 +2403,7 @@ body:has(.mod-joinbar) .join-banner:not(.mod-joinbar) {
   margin: 0;
   font-size: 14px;
   font-weight: 700;
-  line-height: 20px;
+  line-height: 16px;
   opacity: 0.7;
 }
 

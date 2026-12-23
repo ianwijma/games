@@ -17,6 +17,12 @@ describe("factoryRate", () => {
     expect(factoryRate(true, false, 3, false)).toBe(3);
   });
 
+  it("is 0 while a connection overlay shows, whatever the rate, and the rate again after", () => {
+    expect(factoryRate(true, false, 1, false, true)).toBe(0);
+    expect(factoryRate(true, false, 10, false, true)).toBe(0);
+    expect(factoryRate(true, false, 10, false, false)).toBe(10);
+  });
+
   it("the owner is away on a guest's page that plays, has no input and no overlay", () => {
     const view = { seat: 1, inputEnabled: false, overlay: null, result: null };
     expect(ownerAway(false, view)).toBe(true);

@@ -13,9 +13,18 @@ import { game } from "./game";
 import { GENERATOR_VERSION, pitCentre } from "./gen";
 import type { ItemId } from "./items";
 import { saves } from "./saves";
-import { buildStep3, captureOf, finishDay, saveGame, step3Rig } from "./saves.fixtures";
+import {
+  buildStep3,
+  buildStep3b,
+  captureOf,
+  finishDay,
+  STEP3B_TREES,
+  saveGame,
+  step3Rig,
+} from "./saves.fixtures";
 import { createRig, type Rig, rigFrom } from "./testing";
-import type { Head, WorldData } from "./types";
+import type { ChunkDelta, Head, WorldData } from "./types";
+import { locate, youngStage } from "./world";
 import { invOf } from "./worldstate";
 
 const dir = new URL("../test/saves/", import.meta.url);
@@ -45,12 +54,13 @@ function loaded(envelope: Doc): WorldSave<Head> {
 
 describe("the step 3 fixture", () => {
   it("is what buildStep3 makes", () => {
-    expect(json(buildStep3())).toEqual(fixture("step3.json"));
+    // Version 18 changed nothing in a save that has no young tree: the same world, only the number.
+    expect({ ...json(buildStep3()), gameVersion: 17 }).toEqual(fixture("step3.json"));
   });
 
   it("is a version 17 save with a smelter and a crafter mid-craft, an arm mid-swing and demand mid-recovery", () => {
     const e = fixture("step3.json");
-    expect(e.gameVersion).toBe(game.version);
+    expect(e.gameVersion).toBe(17);
     const state = loaded(e);
     const world = state.world as unknown as WorldData;
     const delta = must(world.chunks["4,3"]);
@@ -60,6 +70,114 @@ describe("the step 3 fixture", () => {
     expect(world.market).toEqual({ sold: { "copper-ore": 2 }, stage: { stone: 1 } });
     // stone is in stage 1 of its recovery: floor((100 x 4 + 3) / 6) = 67
     expect(state.head.prices.stone).toBe(67);
+  });
+});
+
+describe("the step 3b fixture", () => {
+  const { grown, cut, stageTwo, stageOne } = STEP3B_TREES;
+  const at = (t: { x: number; y: number }) => locate(t.x, t.y);
+
+  it("is what buildStep3b makes", () => {
+    expect(json(buildStep3b())).toEqual(fixture("step3b.json"));
+  });
+
+  it("is a version 18 save with a young tree in each stage, a grown one, a cut one and both tools", () => {
+    const e = fixture("step3b.json");
+    expect(e.gameVersion).toBe(18);
+    expect(e.gameVersion).toBe(game.version);
+    const state = loaded(e);
+    const world = state.world as unknown as WorldData;
+    const delta = must(world.chunks[at(grown).key]);
+    expect(delta.trees?.[at(grown).index]).toBe(1);
+    expect(delta.trees?.[at(cut).index]).toBe(0);
+    expect(delta.trees?.[at(stageTwo).index]).toBe(2);
+    expect(delta.trees?.[at(stageOne).index]).toBe(2);
+    // `grow` comes through the load as it was written
+    expect(delta.grow).toEqual({ [at(stageTwo).index]: 2550, [at(stageOne).index]: 5350 });
+    expect(youngStage(delta, at(stageTwo).index)).toBe(2);
+    expect(youngStage(delta, at(stageOne).index)).toBe(1);
+    const items = must(world.inv.p0).map((s) => s?.item);
+    expect(items).toContain("axe");
+    expect(items).toContain("pickaxe");
+  });
+
+  it("goes on for a minute: the young trees grow, the stage-two one is full first", () => {
+    const rig = rigOfSave(loaded(fixture("step3b.json")));
+    const delta = (): ChunkDelta => must(rig.world.chunks[at(grown).key]);
+    rig.run(1800);
+    expect(delta().grow?.[at(stageTwo).index]).toBe(750);
+    expect(delta().grow?.[at(stageOne).index]).toBe(3550);
+    rig.run(750);
+    expect(delta().trees?.[at(stageTwo).index]).toBe(1);
+    expect(delta().grow?.[at(stageTwo).index]).toBeUndefined();
+    expect(delta().trees?.[at(stageOne).index]).toBe(2);
+  });
+});
+
+describe("the load checks of a young tree", () => {
+  const { stageTwo, stageOne, grown } = STEP3B_TREES;
+  const chunk = (e: Doc) => e.data.world.chunks[locate(stageTwo.x, stageTwo.y).key];
+  const index = (t: { x: number; y: number }) => String(locate(t.x, t.y).index);
+  /** The fixture with one change, tried by the load. */
+  const loads = (change: (e: Doc) => void): boolean => {
+    const e = fixture("step3b.json");
+    change(e);
+    return loadSave(saveGame, e).ok;
+  };
+
+  it("takes the fixture as it is", () => {
+    expect(loads(() => {})).toBe(true);
+  });
+
+  it("refuses a tree value of 3 (only a page's copy has it) or any other", () => {
+    for (const v of [3, 4, -1, 1.5, "2", null]) {
+      expect(
+        loads((e) => (chunk(e).trees[index(stageOne)] = v)),
+        `${v}`,
+      ).toBe(false);
+    }
+  });
+
+  it("refuses a time that is not a whole number from 1 to 1,000,000", () => {
+    for (const v of [0, -5, 1_000_001, 12.5, "100", null]) {
+      expect(
+        loads((e) => (chunk(e).grow[index(stageOne)] = v)),
+        `${v}`,
+      ).toBe(false);
+    }
+    expect(loads((e) => (chunk(e).grow[index(stageOne)] = 1))).toBe(true);
+    expect(loads((e) => (chunk(e).grow[index(stageOne)] = 1_000_000))).toBe(true);
+  });
+
+  it("refuses a young tree without its time, and a time without a young tree", () => {
+    expect(loads((e) => delete chunk(e).grow[index(stageOne)])).toBe(false);
+    expect(loads((e) => (chunk(e).grow[index(grown)] = 100))).toBe(false); // a full tree
+    expect(loads((e) => (chunk(e).grow[String(index({ x: 1, y: 1 }))] = 100))).toBe(false); // none
+    expect(loads((e) => (chunk(e).trees[index(grown)] = 2))).toBe(false); // young, no time
+  });
+
+  it("refuses a young tree on the origin tile of a building", () => {
+    /** A chest on the tile of the sprout; `young` keeps the sprout, else the tile is a stump. */
+    const chestOnIt = (young: boolean) => (e: Doc) => {
+      const at = index(stageOne);
+      const c = chunk(e);
+      c.b = { [at]: { id: 1, kind: "chest", x: stageOne.x, y: stageOne.y, rot: 0, by: "p0" } };
+      c.chest = { [at]: [null, null, null] };
+      e.data.world.nextId = 2;
+      if (!young) {
+        c.trees[at] = 0;
+        delete c.grow[at];
+      }
+    };
+    expect(loads(chestOnIt(false))).toBe(true); // the same chest on a stump is a fine save
+    expect(loads(chestOnIt(true))).toBe(false);
+  });
+
+  it("takes the time as the 3A save wrote it: a version 17 save has none", () => {
+    const e = fixture("step3.json");
+    expect(e.gameVersion).toBe(17);
+    expect(JSON.stringify(e)).not.toContain('"grow"');
+    expect(loadSave(saveGame, e).ok).toBe(true);
   });
 });
 

@@ -67,6 +67,8 @@ The pit values above are the normal prices, in whole money on a x100 scale (deci
 | Axe     | 2 planks + 1 iron plate  | Faster chopping |
 | Pickaxe | 2 planks + 2 iron plates | Faster mining   |
 
+- A tool makes its work 2 times faster from any slot of the inventory (decision 294). One tool takes one slot and is worth nothing in the pit.
+
 - There is no hammer and no wrench. Hand crafting has one speed.
 
 ## Building costs (decision 76)
@@ -89,4 +91,4 @@ Costs apply from the first slice; buildings are never free (decision 95). The cr
 
 Wood is used for planks, crates, belts and mines.
 
-Chopping a tree gives wood and usually one sapling (decision 26). Plant the sapling to grow a tree.
+Chopping a tree gives wood and usually one sapling (decision 26). Plant the sapling on free ground: it is a full tree after 3 minutes of play (decision 296).

@@ -82,7 +82,7 @@ function onScreen(view: View, cx: number, cy: number): boolean {
 }
 
 export function createChunkFrame(reader: TileReader, cache: ChunkCache): ChunkFrame {
-  const tile: TileView = { ground: 0, ore: 0, tree: false, stump: false };
+  const tile: TileView = { ground: 0, ore: 0, tree: false, stump: false, young: 0 };
   const vis: ChunkEntry[] = [];
   const stands: ChunkEntry[] = [];
   let level = 0;

@@ -144,7 +144,20 @@ export const TUNING = {
   keyWalkFraction: 0.5,
   /** The lowest zoom with the "Zoom out" cheat on (the normal lowest is in `geometry.ts`). */
   cheatZoomMin: 0.2,
+
+  // -- 3B: tools and planting -------------------------------------------------------------------
+  /** Work ticks a tick takes off a job whose worker carries its tool (a whole number, d104). */
+  toolSpeed: 2,
+  /** Minutes of play a planted tree takes to grow up (d108). */
+  treeGrowMinutes: 3,
+  /** A closed pocket of fewer open tiles than this counts as being shut in. */
+  shutInTiles: 40,
+  /** Belt ticks a blocked smelter must have been blocked at every look before it says so (d299). */
+  jamTicks: 60,
 } as const;
+
+/** Ticks of play a planted tree takes to grow up. */
+export const GROW_TICKS = TUNING.treeGrowMinutes * 60 * TICK_RATE;
 
 /** Ticks an item (or a carried player) takes to cross one belt tile: 30 / 1.875 = 16. */
 export const BELT_TICKS_PER_TILE = TICK_RATE / TUNING.beltTilesPerSec;
@@ -273,4 +286,6 @@ export const RECIPE_SECONDS = {
   "crafter-1": 2,
   "crafter-2": 2,
   "crafter-3": 2,
+  axe: 0.5,
+  pickaxe: 0.5,
 } as const;

@@ -234,7 +234,7 @@ Mine or Die is the first. A game without the opt-in is unchanged (see "Boxed In"
   It sees "Waiting for the owner to let you in." and the game's reason if `admit` said no.
 - **The game may refuse.** `admit` can keep a joiner out: Mine or Die refuses at its world-full
   limit and once the run is over. The owner and the joiner see why.
-- **Room size.** The roster, pending seats included, stays within `maxPlayers` (Mine or Die: 4).
+- **Room size.** The roster, pending seats included, stays within `maxPlayers` (Mine or Die: 20).
 - **A leaver's record.** A seat that leaves is removed from `seats`; what the game keeps of the
   player is its own choice (Mine or Die keeps the record, out of reach, counted in `bound`). A
   socket drop is not a leave.
@@ -534,6 +534,18 @@ shows none.
 A copy whose IndexedDB write hangs gives up after 10 s, but its transaction stays queued: no new
 copy starts until it completes or aborts (or a full save lands, which IndexedDB runs after it), so
 copies never pile up behind a stuck disk and a full save does not wait behind them.
+
+## Mine or Die: tools, trees and labels (3B)
+
+- **A young tree stays put.** It cannot be dug up or chopped before it is full (3 minutes of play).
+  A sapling in the wrong place blocks its tile until then.
+- **Shut in means a small pocket.** Planting is refused only when it would close someone into fewer
+  than 40 tiles. A mine or an arm can still close a gap: anyone can take it away by hand.
+- **A reload takes back what is newer than the last copy.** A tree planted after it is gone and its
+  sapling is back in the inventory (see the save section above).
+- **The "Too much coal" label is careful.** It shows only on smelters, and only when the missing item
+  is stuck on the same belt within 64 belt pieces. In every other case the old text stays. A crafter
+  with a blocked belt says nothing yet.
 
 ## Not built yet (tracked here so it is not forgotten)
 

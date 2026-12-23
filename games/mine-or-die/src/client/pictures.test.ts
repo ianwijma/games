@@ -338,7 +338,7 @@ describe("terrain, work highlight and carets on the owner's page and a guest's",
     const read = (l: ReturnType<typeof link>) => {
       const reader = createTileReader();
       reader.begin(cacheView(l.cache, rig.head.seed, rig.head.settings));
-      return reader.tile(t.x, t.y, { ground: 0, ore: 0, tree: false, stump: false });
+      return reader.tile(t.x, t.y, { ground: 0, ore: 0, tree: false, stump: false, young: 0 });
     };
     for (const l of linked(rig)) expect(read(l)).toMatchObject({ tree: true, stump: false });
     const at = locate(t.x, t.y);

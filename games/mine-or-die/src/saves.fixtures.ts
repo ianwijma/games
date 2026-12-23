@@ -1,13 +1,17 @@
 /**
- * Builders of worlds the save tests use and of the checked-in step 2 save under `test/saves/` (2C).
- * The version 15 fixtures of 2B (`d4.json`, `d4-at-limit.json`) are checked-in files: this build
- * writes version 16 saves, so it cannot make them again. The step 2 fixture is made here, printed
- * by `saves.print.test.ts` (`PRINT_SAVE=1`) and stored as `.json` (the spec names `.json.gz`; gzip is
- * the shell's, the fixture is the envelope itself).
+ * Builders of worlds the save tests use and of the checked-in saves under `test/saves/`. The
+ * version 15 fixtures of 2B (`d4.json`, `d4-at-limit.json`) are checked-in files: this build writes
+ * version 18 saves, so it cannot make them again. The step 2 (version 16) and step 3b (version 18)
+ * fixtures are made here (`buildStep2`, `buildStep3b`), printed by `saves.print.test.ts`
+ * (`PRINT_SAVE=1`) and stored as `.json` (the spec names `.json.gz`; gzip is the shell's, the
+ * fixture is the envelope itself). The step 3 fixture (version 17, 3A) is a checked-in file that
+ * stays as 3A made it; `buildStep3` still makes the same world. The demo world (`demoRig`) is
+ * printed the same way for the designer's video.
  */
 import { createEnvelope, type GameSaves, type SaveEnvelope, type SaveGame } from "@games/game";
 import type { WorldSave } from "@games/realtime";
 import { dayTicks } from "./day";
+import { plantTree } from "./edit";
 import { game } from "./game";
 import { GENERATOR_VERSION } from "./gen";
 import type { ItemId } from "./items";
@@ -15,7 +19,7 @@ import type { RecipeId } from "./recipes";
 import { toSave } from "./saves";
 import { joinPlayer, leavePlayer } from "./seats";
 import { createRig, type Rig } from "./testing";
-import { BELT_TICKS_PER_TILE } from "./tuning";
+import { BELT_TICKS_PER_TILE, GROW_TICKS } from "./tuning";
 import type { BuildingKind, Controls, Head, Rot } from "./types";
 import { invOf } from "./worldstate";
 
@@ -196,9 +200,9 @@ export interface DemoChest {
  *  63   ~  .  #  #  #  .  .  @  v  s  >  B  B  .  .  v  .  .     W wire crafter (Crafter I)
  *  64   ~  ~  #  #  #  .  .  K  K  K  <  B  B  .  M  M  M  .     C crate crafter (Crafter II)
  *  65   .  .  #  #  #  ~  <  K  K  K  <  ~  ~  <  M  M  M  .     M motor crafter (Crafter II)
- *  66   .  .  .  .  .  .  .  K  K  K  .  .  .  .  M  M  M  .     K the kit crafter (Crafter III)
+ *  66   .  .  .  .  .  .  t  K  K  K  .  .  .  .  M  M  M  .     K the kit crafter (Crafter III)
  *  67   .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  ^  .  .     X an extra Crafter III, for the walk
- *  68   .  .  .  .  .  .  .  .  .  .  .  .  .  .  W  W  W  .     I iron plates, U copper plates, B bricks
+ *  68   .  .  .  .  .  .  .  T  .  .  .  .  .  .  W  W  W  .     I iron plates, U copper plates, B bricks
  *  69   .  .  .  .  .  .  .  .  .  c  >  U  U  >  W  W  W  .     (smelters)
  *  70   .  a  >  X  X  X  .  .  .  .  .  U  U  .  W  W  W  .     @        Ola's spot (68.5, 63.5); Gus stands at (65.5, 66.5)
  *  71   .  b  >  X  X  X  .  .  .  .  .  .  .  .  .  .  .  .
@@ -232,6 +236,13 @@ export interface DemoChest {
  *    chests a and b (crates, motors, bricks) feed it by two arms, an arm puts its kits in chest z.
  *
  * Smelters hold coal (the iron one also gets it from the belt); nothing is lit or fed by hand.
+ *
+ * 3B, planted after the warm-up so the chain's state stays as it was (`DEMO_TREES`):
+ *  - t (67, 66) a young leafy tree early in stage one, T (68, 68) a young conifer early in stage
+ *    two (the kind is the tile's: `H(x, y, 10) > 0.35` is a conifer). Both are on the screen of
+ *    a phone from Ola's spot and shut nobody in.
+ *  - Row 67 from x 67 to 75 is open ground, the room to plant in for the video.
+ *  - Ola carries an axe, a pickaxe and 5 saplings; Gus an axe and 3 saplings.
  */
 export const DEMO_MACHINES: readonly DemoMachine[] = [
   { name: "iron", kind: "smelter", x: 72, y: 60, recipe: "iron-plate", in: [20], f: 20, out: 16 },
@@ -365,6 +376,15 @@ export const DEMO_SPOTS: readonly (readonly [number, number])[] = [
 ];
 
 /**
+ * The two young trees of the demo world (3B): where they stand and how many ticks of play they
+ * have left. Stage one lasts from `GROW_TICKS` down to half of it, stage two from there to 0.
+ */
+export const DEMO_TREES: readonly { x: number; y: number; grow: number }[] = [
+  { x: 67, y: 66, grow: GROW_TICKS - 120 }, // leafy, stage one, 4 seconds old
+  { x: 68, y: 68, grow: GROW_TICKS / 2 - 120 }, // conifer, stage two, 4 seconds in
+];
+
+/**
  * The demo world: a 30 minute day, half over, with the chain of `DEMO_MACHINES` built and warmed up
  * until every machine has crafted and all four kinds (smelter, Crafter I, II and III) are in the
  * middle of a craft. Nobody builds or feeds anything by hand: arms do it all.
@@ -425,6 +445,13 @@ export function demoRig(): Rig {
           slots[j] = { item, n };
         });
       }
+      // 3B: tools and saplings in the hotbars, and the two young trees, after the warm-up.
+      rig.give(0, "axe", 1);
+      rig.give(0, "pickaxe", 1);
+      rig.give(0, "sapling", 5);
+      rig.give(1, "axe", 1);
+      rig.give(1, "sapling", 3);
+      for (const t of DEMO_TREES) plantTree(rig.world, t.x, t.y, t.grow);
       return rig;
     }
   }
@@ -444,6 +471,64 @@ export function buildDemo(): SaveEnvelope {
     revision: 1,
     generatorVersion: GENERATOR_VERSION,
     run: { rng: 0x2345bcde, tick: rig.tick, round: 1, acts: {} },
+    state: captureOf(rig),
+  });
+}
+
+/** The tiles of the step 3b world, a block of four trees east of the pit with the player between them. */
+export const STEP3B_TREES = {
+  grown: { x: 74, y: 70 },
+  cut: { x: 76, y: 70 },
+  stageTwo: { x: 74, y: 72 },
+  stageOne: { x: 76, y: 72 },
+} as const;
+
+/**
+ * The step 3b world (3B): version 18. Four saplings are planted by the rules in a clear spot: the
+ * first two grow up (one is felled with the axe, which leaves a stump), the third is planted after
+ * them and a little over half grown, the fourth a few ticks before the save and a sprout. The
+ * player carries an axe and a pickaxe. This is the live rig the fixture is saved from.
+ */
+export function step3bRig(): Rig {
+  const rig = createRig(2, { seed: 2024, config: { dayMinutes: 10 } });
+  rig.state.names.p0 = "Bo";
+  rig.state.names.p1 = "Cy";
+  rig.state.plays.p0 = { c: "c1", name: "Bo", device: "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee" };
+  rig.state.plays.p1 = { c: "c2", name: "Cy", device: "" };
+  rig.place(0, 75.5, 71.5);
+  rig.give(0, "sapling", 4);
+  rig.give(0, "axe", 1);
+  rig.give(0, "pickaxe", 1);
+  const plant = (at: { x: number; y: number }): void => {
+    const slot = invOf(rig.world, rig.ids[0] as string).findIndex((s) => s?.item === "sapling");
+    rig.act(0, { type: "plant", slot, x: at.x, y: at.y });
+  };
+  plant(STEP3B_TREES.grown);
+  plant(STEP3B_TREES.cut);
+  rig.run(GROW_TICKS);
+  const { cut } = STEP3B_TREES;
+  rig.act(0, { type: "work", x: cut.x, y: cut.y });
+  rig.run(20);
+  plant(STEP3B_TREES.stageTwo);
+  rig.run(GROW_TICKS / 2 + 100);
+  plant(STEP3B_TREES.stageOne);
+  rig.run(50);
+  return rig;
+}
+
+/** The step 3b fixture (`test/saves/step3b.json`), made by `step3bRig`. */
+export function buildStep3b(): SaveEnvelope {
+  const rig = step3bRig();
+  return createEnvelope(saveGame, {
+    worldId: "00000000-0000-4000-8000-000000000019",
+    name: "Fixture step 3b",
+    createdAt: 1_700_000_000_000,
+    savedAt: 1_700_000_100_000,
+    kind: "background",
+    ended: false,
+    revision: 11,
+    generatorVersion: GENERATOR_VERSION,
+    run: { rng: 0x3456cdef, tick: rig.tick, round: 1, acts: {} },
     state: captureOf(rig),
   });
 }

@@ -22,8 +22,8 @@ export type Json = ReturnType<GameSaves<unknown>["toSave"]>;
 export interface ChunkContent {
   /** Ore taken from a tile (terrain as it is now, d80). */
   tk: Record<string, number>;
-  /** A tree cut (0) or planted (1). */
-  tr: Record<string, 0 | 1>;
+  /** A tree cut (0), a full tree (1), a young tree in stage one (2) or stage two (3). */
+  tr: Record<string, 0 | 1 | 2 | 3>;
   /** A building: `[kind, rot, id, by]`. Its tile is the key. */
   b: Record<string, [string, number, number, string]>;
   /** A mine: `[ore kind (0..3), status (0 working, 1 waiting, 2 empty), ore left in tenths (0..10)]`. */
@@ -60,6 +60,9 @@ export const MACHINE_STATUS: readonly MachineStatus[] = [
   "full",
   "nofuel",
   "norecipe",
+  "muchcoal",
+  "muchore",
+  "muchstone",
 ];
 export type Section = (typeof SECTIONS)[number];
 

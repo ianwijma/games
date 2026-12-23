@@ -26,6 +26,9 @@ export const FULL = "Full";
 export const EMPTY = "Empty";
 export const NO_RECIPE = "No recipe";
 export const NO_COAL = "No coal";
+export const MUCH_COAL = "Too much coal";
+export const MUCH_ORE = "Too much ore";
+export const MUCH_STONE = "Too much stone";
 
 export function labels(state: WorldView, b: Building, pictured: Pictured = {}): string[] {
   const out: string[] = [];
@@ -51,6 +54,9 @@ export function labels(state: WorldView, b: Building, pictured: Pictured = {}): 
       if (status === "norecipe") out.push(NO_RECIPE);
       else if (status === "nofuel") out.push(NO_COAL);
       else if (status === "full") out.push(FULL);
+      else if (status === "muchcoal") out.push(MUCH_COAL);
+      else if (status === "muchore") out.push(MUCH_ORE);
+      else if (status === "muchstone") out.push(MUCH_STONE);
       break;
     }
   }

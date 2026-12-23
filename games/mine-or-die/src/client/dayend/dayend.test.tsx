@@ -146,6 +146,15 @@ describe("the sequence", () => {
     expect(host.textContent).toContain("Day 4 report");
   });
 
+  it("the report of a failed quota says the game is over, a met quota keeps its title", () => {
+    const failed = mount(makeGame({ day: 4, phase: "over", earned: 640, quota: 900 }), {
+      start: "report",
+    });
+    expect(q(failed.host, ".mod-de-head h2").textContent).toBe("Day 4: game over");
+    const hit = mount(makeGame({ day: 4, earned: 1000, quota: 900 }), { start: "report" });
+    expect(q(hit.host, ".mod-de-head h2").textContent).toBe("Day 4 report");
+  });
+
   it("a tap on the splash skips to the report", () => {
     const { host } = mount(makeGame());
     click(host.querySelector(".mod-de-splash"));

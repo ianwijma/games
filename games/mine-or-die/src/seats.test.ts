@@ -38,7 +38,7 @@ describe("spawn spots", () => {
     expect(spawnOf(128, 0)).toEqual({ x: 62, y: 64.5, face: 0 });
     expect(spawnOf(128, 3)).toEqual({ x: 64.5, y: 67, face: 3 });
     const rig = createRig(5);
-    const free = freeSpawn(rig.head);
+    const free = freeSpawn(rig.head, rig.world);
     expect(free).toEqual(spawnOf(128, 5));
   });
 });

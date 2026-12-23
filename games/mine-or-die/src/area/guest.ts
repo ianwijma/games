@@ -8,7 +8,7 @@
  * Read it through the helpers at the end (`cacheView`, `beltsOf`, `ownInventory`, `reportsOf`,
  * `overviewGrid`, ...), never through its fields.
  */
-import { ITEM_IDS, type ItemId, ORE_ITEMS, type Slot } from "../items";
+import { ITEM_IDS, type ItemId, isItem, ORE_ITEMS, type Slot, stackSize } from "../items";
 import {
   applyOverviewPiece,
   createOverviewCache,
@@ -309,9 +309,7 @@ function validSlots(s: unknown): s is Slot[] {
     s.every(
       (slot) =>
         slot === null ||
-        (isRecord(slot) &&
-          (ITEM_IDS as readonly unknown[]).includes(slot.item) &&
-          isInt(slot.n, 1, TUNING.stackSize)),
+        (isRecord(slot) && isItem(slot.item) && isInt(slot.n, 1, stackSize(slot.item))),
     )
   );
 }

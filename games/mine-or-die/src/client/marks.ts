@@ -52,27 +52,76 @@ export interface LabelStack {
 const PILL_H = 20;
 const PILL_GAP = 3;
 
-/** Draws every stack: a dark pill per label with a coloured rim and text, one above the other. */
-export function drawLabelStack(c: CanvasRenderingContext2D, view: View, s: LabelStack): void {
+/** One pill on the screen: its centre, size and look. */
+interface Pill {
+  text: string;
+  colour: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** A rectangle on the screen, px. */
+export interface ScreenBox {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+/**
+ * Where a stack's pills are on the screen: each pill's centre and size, and the box around all of
+ * them. The one place the sizes live: `drawLabelStack` paints from it and the name tags avoid it.
+ * `width` measures a text in the stack's font (`labelFont`).
+ */
+export function stackLayout(
+  width: (text: string) => number,
+  view: View,
+  s: LabelStack,
+): { pills: Pill[]; box: ScreenBox } {
   const z = view.zoom;
-  c.font = `800 ${Math.round(13 * z)}px system-ui, sans-serif`;
-  c.textAlign = "center";
-  c.textBaseline = "middle";
   const base = toScreen(view, s.x, s.y, s.lift);
+  const h = PILL_H * z;
+  const box: ScreenBox = { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity };
+  const pills: Pill[] = [];
   for (const r of stackRows(s.labels)) {
     const y = base.y - r.row * (PILL_H + PILL_GAP) * z;
-    const w = c.measureText(r.text).width + 16 * z;
-    const h = PILL_H * z;
+    const w = width(r.text) + 16 * z;
+    pills.push({ text: r.text, colour: r.colour, x: base.x, y, w, h });
+    // The rim is 2 px wide, centred on the edge: 1 px of it lies outside.
+    box.left = Math.min(box.left, base.x - w / 2 - 1);
+    box.right = Math.max(box.right, base.x + w / 2 + 1);
+    box.top = Math.min(box.top, y - h / 2 - 1);
+    box.bottom = Math.max(box.bottom, y + h / 2 + 1);
+  }
+  return { pills, box };
+}
+
+/** The font a stack is drawn in. */
+export const labelFont = (z: number): string => `800 ${Math.round(13 * z)}px system-ui, sans-serif`;
+
+/**
+ * Draws every stack: a dark pill per label with a coloured rim and text, one above the other.
+ * Returns the box the stack covers on the screen.
+ */
+export function drawLabelStack(c: CanvasRenderingContext2D, view: View, s: LabelStack): ScreenBox {
+  c.font = labelFont(view.zoom);
+  c.textAlign = "center";
+  c.textBaseline = "middle";
+  const { pills, box } = stackLayout((t) => c.measureText(t).width, view, s);
+  for (const p of pills) {
     c.fillStyle = "rgba(12,11,10,0.92)";
     c.beginPath();
-    c.roundRect(base.x - w / 2, y - h / 2, w, h, h / 2);
+    c.roundRect(p.x - p.w / 2, p.y - p.h / 2, p.w, p.h, p.h / 2);
     c.fill();
     c.lineWidth = 2;
-    c.strokeStyle = r.colour;
+    c.strokeStyle = p.colour;
     c.stroke();
-    c.fillStyle = r.colour;
-    c.fillText(r.text, base.x, y + 1);
+    c.fillStyle = p.colour;
+    c.fillText(p.text, p.x, p.y + 1);
   }
+  return box;
 }
 
 /** A tile-space point of a tile, lifted `lift` px, on the screen. */

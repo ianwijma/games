@@ -44,8 +44,8 @@ describe("item icons", () => {
     expect(seen.size).toBe(ITEM_IDS.length);
   });
 
-  it("the ten new icons are the ten new items of the list, the last ones in it", () => {
+  it("the ten new icons are the ten new items of 3A, in the list before the two tools", () => {
     expect(MACHINE_ICON_IDS).toHaveLength(10);
-    expect([...MACHINE_ICON_IDS]).toEqual(ITEM_IDS.slice(-10));
+    expect([...MACHINE_ICON_IDS]).toEqual(ITEM_IDS.slice(-12, -2));
   });
 });

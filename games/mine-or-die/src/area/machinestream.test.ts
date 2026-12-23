@@ -407,7 +407,7 @@ describe("an opened machine over the real session", () => {
     expect((await r.t.act(1, { type: "openMachine", x, y, id: b.id })).outcome).toBe("accepted");
     await r.t.advance(1_000);
     const opened = openedMachine(caches[1] as never);
-    expect(opened?.s).toEqual(machineSlots(b, m));
+    expect(opened?.s).toEqual(machineSlots(r.world(), b, m));
     expect(opened?.s).toEqual({ r: "iron-plate", in: [1], f: 0, b: 0, out: 4, t: 0, st: "nofuel" });
     for (const seat of [0, 2]) {
       expect(openedMachine(caches[seat] as never), `seat ${seat}`).toBeNull();

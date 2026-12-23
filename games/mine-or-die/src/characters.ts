@@ -287,7 +287,7 @@ export function assignCharacter(
         drop: headOf(drop),
       }
     : (() => {
-        const at = freeSpawn(head);
+        const at = freeSpawn(head, world);
         return {
           t: "assign" as const,
           p: a.player,

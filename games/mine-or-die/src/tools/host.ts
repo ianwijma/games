@@ -109,7 +109,10 @@ function nearestFree(world: WorldView, x: number, y: number): { x: number; y: nu
   return best;
 }
 
-/** Gives the ore back in the player's chunk and the chunks around it; the overview reads the tiles again. */
+/**
+ * Gives the ore back in the player's chunk and the chunks around it; the overview reads the tiles
+ * again. A planted tree (young or grown) keeps its tile's count, so no ore comes back under it.
+ */
 function refillAround(world: World, p: PlayerHead): void {
   const cx = Math.floor(p.x / WORLD.chunk);
   const cy = Math.floor(p.y / WORLD.chunk);
@@ -118,8 +121,15 @@ function refillAround(world: World, p: PlayerHead): void {
       const key = `${x},${y}`;
       const delta = world.chunks[key];
       if (!delta?.taken) continue;
-      const indexes = Object.keys(delta.taken).map(Number);
-      delete delta.taken;
+      const kept: Record<string, number> = {};
+      const indexes: number[] = [];
+      for (const [at, count] of Object.entries(delta.taken)) {
+        const tree = delta.trees?.[at];
+        if (tree === 1 || tree === 2) kept[at] = count;
+        else indexes.push(Number(at));
+      }
+      if (Object.keys(kept).length > 0) delta.taken = kept;
+      else delete delta.taken;
       pruneChunk(world, key);
       for (const i of indexes) {
         world.overview.touch(

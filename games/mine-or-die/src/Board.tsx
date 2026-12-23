@@ -127,7 +127,7 @@ import {
   setTab,
   slotDrop,
   slotTap,
-  TIP_MS,
+  tipMs,
   type UiState,
 } from "./client/slots";
 import { tagLifts } from "./client/tags";
@@ -361,10 +361,10 @@ export function Board(props: BoardProps) {
   // The name label of the item just tapped (hotbar or sheet); `stamp` restarts its fade.
   const [tip, setTip] = useState<{ index: number; stamp: number } | null>(null);
   const tipTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const showTip = useCallback((index: number) => {
+  const showTip = useCallback((index: number, ms: number) => {
     setTip((cur) => ({ index, stamp: (cur?.stamp ?? 0) + 1 }));
     if (tipTimer.current) clearTimeout(tipTimer.current);
-    tipTimer.current = setTimeout(() => setTip(null), TIP_MS);
+    tipTimer.current = setTimeout(() => setTip(null), ms);
   }, []);
   useEffect(
     () => () => {
@@ -397,12 +397,12 @@ export function Board(props: BoardProps) {
     [],
   );
 
-  /** Sends a one-off action; a refusal comes back as a note. */
+  /** Sends a one-off action; a refusal comes back as a note. Resolves once the host has answered. */
   const run = useCallback(
-    (action: Action) => {
+    (action: Action): Promise<void> => {
       const p = propsRef.current;
-      if (!enabledOf(p)) return;
-      p.handle.act(action).then(
+      if (!enabledOf(p)) return Promise.resolve();
+      return p.handle.act(action).then(
         (ans) => {
           if (ans.outcome === "refused") showNote(ans.message ?? "Not now.");
         },
@@ -642,7 +642,7 @@ export function Board(props: BoardProps) {
       if (r.ui !== uiRef.current) setUi(r.ui);
       if (r.send) run(r.send);
       // The tap does what it did; the label only names what is in the slot (not after a move).
-      else if (inv[i]) showTip(i);
+      else if (inv[i]) showTip(i, tipMs(inv[i]));
     },
     [run, setUi, showTip],
   );
@@ -889,12 +889,13 @@ export function Board(props: BoardProps) {
   }, [tellClose, setOthers]);
   useEffect(() => {
     // Also while their items are only wanted, not on screen yet: a wish left over would open them
-    // again on the next day.
+    // again on the next day. The owner is told too, once, so it stops streaming them.
     if (phase !== "day" && (othersRef.current || wantedInventory(cacheRef.current) !== null)) {
       closeOpenedInventory(cacheRef.current);
       setOthers(null);
+      tellClose();
     }
-  }, [phase, setOthers]);
+  }, [phase, setOthers, tellClose]);
   // The Reports list asks for an earlier day, and says when its screen closed.
   const openReport = useCallback((id: number | null) => run({ type: "openReport", id }), [run]);
   // What this page has seen of the day-end sequences: one look per report id (page memory only).
@@ -1041,6 +1042,8 @@ export function Board(props: BoardProps) {
     let run = false;
     /** The tile you last tapped to work: the renderer lights it while you work (it checks it). */
     let workTarget: { x: number; y: number } | null = null;
+    /** The tiles a `plant` is on its way for (`"x,y"`): a second tap on one waits for the answer. */
+    const planting = new Set<string>();
     const held = (): boolean => sent.x !== 0 || sent.y !== 0;
     /**
      * Sends the move and the view when either changed. The view (`vw`, `vh`) is what the canvas shows
@@ -1171,7 +1174,27 @@ export function Board(props: BoardProps) {
       }
       const action = actionFor(world, pick);
       if (action?.type === "work") workTarget = { x: action.x, y: action.y };
-      if (action) api.current.run(action);
+      if (action) {
+        api.current.run(action);
+        return;
+      }
+      // A sapling in hand and nothing else to do with the tile (not a building, not the pit): plant.
+      // The host decides, and its refusal says why (water, rock). One `plant` per tile at a time.
+      const slot = uiRef.current.open ? null : uiRef.current.held;
+      const inv = mineRef.current?.inv ?? [];
+      if (slot === null || inv[slot]?.item !== "sapling") return;
+      // A belt, a chest or an arm covers the tile: nothing to ask the host, but say it, with the
+      // host's own words for the other places that cannot take a tree.
+      if (buildingAt(world, pick.tx, pick.ty)) {
+        api.current.showNote(M.cannotPlantThere);
+        return;
+      }
+      const key = `${pick.tx},${pick.ty}`;
+      if (planting.has(key)) return;
+      planting.add(key);
+      void api.current
+        .run({ type: "plant", slot, x: pick.tx, y: pick.ty })
+        .then(() => planting.delete(key));
     };
 
     let ghostMoved = false;
@@ -1481,6 +1504,7 @@ export function Board(props: BoardProps) {
         head.waiting === true,
         frame.latest?.snapshot.rate,
         ownerAway(p.isOwner, p.view),
+        p.view.overlay !== null,
       );
       pics.belts.advance(now, area, world, rate);
       // Carets: on the ghost being placed, and on the building whose options menu is open.
@@ -1518,7 +1542,7 @@ export function Board(props: BoardProps) {
       perfStats.players = scene.length;
       if (newest && newest.tick !== perfStats.tick) perfStats.snapshots++;
       perfStats.tick = newest ? newest.tick : 0;
-      const lifts = tagLifts(out.labels);
+      const lifts = tagLifts(out.labels, out.boxes);
       for (const l of out.labels) {
         const el = tagRefs.current[l.seat];
         if (!el) continue;
@@ -1754,7 +1778,7 @@ export function Board(props: BoardProps) {
           onClose={closeOptions}
         />
       )}
-      <div ref={dockRef} className="mod-dock">
+      <div ref={dockRef} className="mod-dock" inert={!dayOn}>
         <Note text={note} />
         {buildShown && buildUi.kind && (
           <BuildBar
@@ -1805,13 +1829,16 @@ export function Board(props: BoardProps) {
           />
         )}
       </div>
-      <Hotbar inv={mine?.inv ?? []} ui={ui} onTap={tapSlot} onDrag={drag.start} />
+      <Hotbar inv={mine?.inv ?? []} ui={ui} onTap={tapSlot} onDrag={drag.start} inert={!dayOn} />
       {drag.ghost}
       {tip && mine && (tip.index < HOTBAR || bagShown) && (
         <SlotTip
           index={tip.index}
           slot={mine.inv[tip.index] ?? null}
           stamp={tip.stamp}
+          sheetOpen={ui.open}
+          controls={buildShown && !!buildUi.kind}
+          note={note}
           prices={state?.prices ?? NO_PRICES}
         />
       )}

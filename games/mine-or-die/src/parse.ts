@@ -94,6 +94,13 @@ export function parseAction(raw: unknown): Action {
         x: whole(raw.x, WORLD.maxSide, M.notATile),
         y: whole(raw.y, WORLD.maxSide, M.notATile),
       };
+    case "plant":
+      return {
+        type: "plant",
+        slot: whole(raw.slot, 1000, M.notASlot),
+        x: whole(raw.x, WORLD.maxSide, M.notATile),
+        y: whole(raw.y, WORLD.maxSide, M.notATile),
+      };
     case "craft":
       if (typeof raw.recipe !== "string") throw new GameError(M.unknownRecipe);
       // A client from before d176 sends no n: one craft.

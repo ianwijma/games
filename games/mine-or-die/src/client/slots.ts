@@ -13,7 +13,7 @@
  * is there (`machineTake`).
  */
 import { countItem } from "../inventory";
-import type { ItemId, Slot } from "../items";
+import { type ItemId, type Slot, stackSize } from "../items";
 import { accepts, SLOT_OUT, slotCount, slotItem } from "../machine";
 import { RECIPE_LIST, type Recipe } from "../recipes";
 import { TUNING } from "../tuning";
@@ -207,6 +207,8 @@ export const ITEM_NAMES: Record<ItemId, string> = {
   "crafter-1": "Crafter I",
   "crafter-2": "Crafter II",
   "crafter-3": "Crafter III",
+  axe: "Axe",
+  pickaxe: "Pickaxe",
 };
 
 /** What a recipe is called in the list: what it makes. */
@@ -217,9 +219,39 @@ export const secondsText = (s: number): string => `${Number.isInteger(s) ? s : s
 /** How long the name label stays after a tap on an item. */
 export const TIP_MS = 1500;
 
-/** The name label shown after a tap on an item: the name and the count, or null for an empty slot. */
-export const tipText = (slot: Slot): string | null =>
-  slot ? `${ITEM_NAMES[slot.item]} ×${slot.n}` : null;
+/** A label with a second line (a tool, a sapling) has more to read: it stays longer. */
+export const TIP_HINT_MS = 2800;
+
+/** The name label shown after a tap on an item: the name and the count, or null for an empty slot.
+ * A tool is always one to a slot, so its "×1" says nothing and is left out. */
+export const tipText = (slot: Slot): string | null => {
+  if (!slot) return null;
+  return stackSize(slot.item) === 1 ? ITEM_NAMES[slot.item] : `${ITEM_NAMES[slot.item]} ×${slot.n}`;
+};
+
+/**
+ * The extra line under the name of an item that does something when held: a tool or a sapling.
+ * With the sheet open a tap on the world does not plant (a tap on a slot picks it up to move), so
+ * the sapling's line says what to do instead of promising what does not work.
+ */
+export const tipHint = (slot: Slot, sheetOpen = false, index = 0): string | null => {
+  switch (slot?.item) {
+    case "axe":
+      return `Chops ${TUNING.toolSpeed}x faster`;
+    case "pickaxe":
+      return `Mines ${TUNING.toolSpeed}x faster`;
+    case "sapling":
+      if (!sheetOpen) return "Tap the ground to plant";
+      return index < HOTBAR
+        ? "Close the bag, then tap the ground"
+        : "Move it to the hotbar to plant";
+    default:
+      return null;
+  }
+};
+
+/** How long the label of this slot stays: longer when it has the extra line. */
+export const tipMs = (slot: Slot): number => (tipHint(slot) ? TIP_HINT_MS : TIP_MS);
 
 /** The accessible label of a slot. */
 export const slotLabel = (slot: Slot): string =>

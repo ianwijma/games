@@ -11,12 +11,21 @@ import { chestFull } from "../contents";
 import { footprint, mineStatus } from "../factory";
 import { GROUND, OVERLAY_TREE } from "../gen";
 import { ITEM_IDS, type ItemId, ORE_ITEMS } from "../items";
+import { shownStatus, sweepJams } from "../jam";
 import { KINDS, lanesOf } from "../kinds";
-import { machineStatus } from "../machine";
 import { RECIPE_LIST, recipesFor } from "../recipes";
 import { NODE_TICKS, TUNING, WORLD } from "../tuning";
 import type { Building, BuildingKind, ChunkDelta, MineState, Rot, World } from "../types";
-import { buildingAt, isPit, locate, terrainOf, tileAt, walkable } from "../world";
+import {
+  buildingAt,
+  isPit,
+  locate,
+  terrainOf,
+  tileAt,
+  type WorldTile,
+  walkable,
+  youngStage,
+} from "../world";
 import {
   type ChunkContent,
   type ChunkPart,
@@ -105,7 +114,7 @@ function blockedBits(world: World, cx: number, cy: number): string {
   const whole = x0 + CHUNK <= side && y0 + CHUNK <= side;
   const terrain = whole ? terrainOf(world, cx, cy) : null;
   const delta = world.chunks[`${cx},${cy}`];
-  const tile = { ground: GROUND, ore: null, left: 0, tree: false };
+  const tile: WorldTile = { ground: GROUND, ore: null, left: 0, tree: false, young: 0 };
   let out = "";
   for (let d = 0; d < TILES / 4; d++) {
     let nibble = 0;
@@ -118,6 +127,7 @@ function blockedBits(world: World, cx: number, cy: number): string {
         tile.ground = terrain.ground[index] as number;
         const changed = delta?.trees?.[index];
         tile.tree = changed === undefined ? terrain.overlay[index] === OVERLAY_TREE : changed === 1;
+        tile.young = youngStage(delta, index);
         open = walkable(
           tile,
           near[index] ? buildingAt(world, x, y) : undefined,
@@ -173,6 +183,8 @@ function statePictures(
 ): void {
   const now = world.area.ticks;
   const hold = TUNING.pictureHoldTicks;
+  // A blocked smelter that is gone from every look leaves nothing behind either.
+  sweepJams(world);
   // Every tile-keyed streak key written in this encode: the others are of a building that is gone.
   const live = new Set<string>();
   const keep = (name: string, index: string): string => {
@@ -240,7 +252,7 @@ function statePictures(
     const b = delta.b?.[index];
     if (!b || !KINDS[b.kind].works) continue;
     for (const name of ["mr", "ms", "mw"]) keep(name, index);
-    const real = MACHINE_STATUS.indexOf(machineStatus(b, m));
+    const real = MACHINE_STATUS.indexOf(shownStatus(world, b, m));
     const recipe = m.r === undefined ? -1 : RECIPE_LIST.findIndex((r) => r.id === m.r);
     const was = streak[`ms${index}`];
     const fresh = was === undefined || streak[`mr${index}`] !== recipe + 1;
@@ -319,7 +331,11 @@ export function encodeContent(
   const out = emptyContent();
   if (delta) {
     for (const [index, n] of Object.entries(delta.taken ?? {})) if (n > 0) out.tk[index] = n;
-    for (const [index, v] of Object.entries(delta.trees ?? {})) out.tr[index] = v;
+    // A young tree goes out as its stage (2 or 3): `grow` stays with the host, and the chunk changes
+    // three times in a tree's life, not every tick.
+    for (const [index, v] of Object.entries(delta.trees ?? {})) {
+      out.tr[index] = v === 2 && youngStage(delta, Number(index)) === 2 ? 3 : v;
+    }
     for (const [index, b] of Object.entries(delta.b ?? {})) {
       out.b[index] = [b.kind, b.rot, b.id, b.by];
     }
@@ -497,7 +513,7 @@ const BUILDING_KINDS = Object.keys(KINDS) as BuildingKind[];
 /** Each section's value check; `null` means the entry is valid. */
 const VALID: Record<Section, (v: unknown) => boolean> = {
   tk: (v) => isInt(v, 1, 1_000_000),
-  tr: (v) => v === 0 || v === 1,
+  tr: (v) => v === 0 || v === 1 || v === 2 || v === 3,
   b: (v) =>
     Array.isArray(v) &&
     v.length === 4 &&

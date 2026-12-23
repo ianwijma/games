@@ -11,6 +11,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   type AreaCache,
+  cacheView,
   createAreaCache,
   openedInventory,
   openedMachine,
@@ -19,12 +20,16 @@ import {
   wantedMachine,
 } from "../area/guest";
 import { openTable, type TableRig } from "../area/harness";
+import { until } from "../area/scene";
 import { Board, type BoardProps } from "../Board";
+import { countItem } from "../inventory";
 import { M } from "../messages";
 import { rigFrom } from "../testing";
 import type { MachineState } from "../types";
 import { deltaOf, locate } from "../world";
+import { invOf } from "../worldstate";
 import { toScreen } from "./geometry";
+import { createTileReader } from "./terrain";
 
 vi.mock("@games/react", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@games/react")>()),
@@ -83,14 +88,14 @@ interface Spot {
  * The owner's board on the owner's session of a one-seat table, with smelters standing west of the
  * owner (the pit is east of them), in reach and in the owner's chunks.
  */
-async function boot(seats = 1) {
+async function boot(seats = 1, seat = 0) {
   const r = await openTable(seats, { side: 512 });
-  const session = r.t.sessions[0] as (typeof r.t.sessions)[number];
+  const session = r.t.sessions[seat] as (typeof r.t.sessions)[number];
   const handle = session.attach();
   // Every action goes to the real session; the spy only counts them.
   const send = vi.spyOn(handle, "act");
   const rig = rigFrom(r.head(), r.world());
-  const me = r.head().players[r.idOf(0)] as Spot;
+  const me = r.head().players[r.idOf(seat)] as Spot;
   const smelter = (dy: number) => {
     const at = { x: Math.floor(me.x) - 3, y: Math.floor(me.y) + dy };
     const building = rig.put("smelter", at.x, at.y, 0);
@@ -136,7 +141,7 @@ async function boot(seats = 1) {
     }
   };
   const tap = (tile: Spot): void => {
-    const p = r.head().players[r.idOf(0)] as Spot;
+    const p = r.head().players[r.idOf(seat)] as Spot;
     const s = toScreen({ x: p.x, y: p.y, zoom: 1, w: W, h: WORLD_H }, tile.x + 0.5, tile.y + 0.5);
     for (const type of ["pointerdown", "pointerup"] as const) {
       act(() => {
@@ -189,7 +194,20 @@ async function boot(seats = 1) {
   const first = smelter(0);
   show();
   await pass(1_500);
-  return { r, smelter, first, pass, tap, tapPlayer, cache, send, swapCache, swapBack, setInput };
+  return {
+    r,
+    smelter,
+    first,
+    pass,
+    tap,
+    tapPlayer,
+    cache,
+    send,
+    swapCache,
+    swapBack,
+    setInput,
+    me: () => r.head().players[r.idOf(seat)] as Spot,
+  };
 }
 
 /** The building at `at` is gone in the host's world; the page's copy of its chunk is not told yet. */
@@ -323,6 +341,45 @@ describe("the minimap and the panel", () => {
     });
     expect(panel()).toBeNull();
     expect(host.querySelector(".mod-minimap")).not.toBeNull();
+  }, 60_000);
+});
+
+describe("planting by tap over the real session (3B)", () => {
+  it("a guest holds a sapling, taps the ground, and both pages show the sprout", async () => {
+    const b = await boot(2, 1);
+    const id = b.r.idOf(1);
+    invOf(b.r.world(), id)[0] = { item: "sapling", n: 3 };
+    await b.pass(500);
+    const me = b.me();
+    const at = { x: Math.floor(me.x), y: Math.floor(me.y) + 2 };
+    /** What a seat's page reads of the tile: the picture's tile, as the reader gives it. */
+    const pageOf = (seat: number) => {
+      const reader = createTileReader();
+      const head = b.r.head();
+      const cache = seat === 1 ? b.cache() : b.r.cacheOf(seat);
+      reader.begin(cacheView(cache, head.seed, head.settings));
+      return reader.tile(at.x, at.y, { ground: 0, ore: 0, tree: false, stump: false, young: 0 });
+    };
+    expect(pageOf(1)).toMatchObject({ tree: false, young: 0 });
+    act(() => {
+      $<HTMLButtonElement>('[data-slot="0"]').click();
+    });
+    b.tap(at);
+    await b.pass(500);
+    const planted = b.send.mock.calls.filter(([a]) => a.type === "plant");
+    expect(planted).toEqual([[{ type: "plant", slot: 0, x: at.x, y: at.y }]]);
+    expect($(".mod-note").textContent).toBe("");
+    // The host planted it, took one sapling, and both pages hold a sprout on the tile.
+    const { key, index } = locate(at.x, at.y);
+    expect(b.r.world().chunks[key]?.trees?.[index]).toBe(2);
+    expect(countItem(invOf(b.r.world(), id), "sapling")).toBe(2);
+    await until(b.r, () => pageOf(1).young === 1 && pageOf(0).young === 1);
+    expect(pageOf(1)).toMatchObject({ tree: false, young: 1 });
+    expect(pageOf(0)).toMatchObject({ tree: false, young: 1 });
+    // A second tap on the planted tile is work, and the host says why it does not happen.
+    b.tap(at);
+    await b.pass(300);
+    expect($(".mod-note").textContent).toBe(M.stillGrowing);
   }, 60_000);
 });
 

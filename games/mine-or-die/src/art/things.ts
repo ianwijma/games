@@ -223,16 +223,6 @@ export function drawWorkTile(c: Ctx, colour: string): void {
   poly(c, tile, { stroke: colour, width: 3, join: "round" });
 }
 
-/** A planted sapling (planting comes in step 3; the sprite is part of the approved set). */
-export function drawSapling(c: Ctx): void {
-  ellipse(c, 4, 0, 7, 2.6, { fill: "#000", alpha: 0.45 });
-  pathD(c, "M0 0V-13", { stroke: LC, width: 4.2, cap: "round" });
-  pathD(c, "M0 0V-13", { stroke: "#8a7a5a", width: 2, cap: "round" });
-  ellipse(c, -4.5, -13, 4.8, 2.6, { ...OR, fill: "#7ea040" }, (-25 * Math.PI) / 180);
-  ellipse(c, 4.5, -15, 4.8, 2.6, { ...OR, fill: "#8fb44c" }, (25 * Math.PI) / 180);
-  ellipse(c, 0, -19, 2.4, 3.6, { ...OR, fill: "#9cc458" });
-}
-
 /** The pit, 3 x 3 tiles, its north corner at the origin: a rim, a furnace glow, hazard stripes. */
 export function drawPit(c: Ctx): void {
   const w = 3;

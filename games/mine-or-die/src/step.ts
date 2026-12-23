@@ -22,14 +22,15 @@ import { cutTree, takeOre } from "./edit";
 import { emitGain, emitQueue } from "./emit";
 import { stepFactory } from "./factory";
 import { addItem, canTake } from "./inventory";
-import type { Stack } from "./items";
+import type { ItemId, Stack } from "./items";
 import { M } from "./messages";
 import { type Body, type MoveMode, modeOf, moveStepBodies, NORMAL_MODE, shove } from "./move";
+import { stepGrowth } from "./plant";
 import { recipeOf } from "./recipes";
 import { TUNING, ticksOf } from "./tuning";
-import type { Controls, Event, Head, JobKind, PlayerHead, World } from "./types";
+import type { Controls, Event, Head, Job, JobKind, PlayerHead, Scratch, World } from "./types";
 import { stepVotes } from "./vote";
-import { tileAt } from "./world";
+import { tileAt, type WorldTile } from "./world";
 import { invOf } from "./worldstate";
 
 /** Stands in for a seat with no player: too far to touch anyone. */
@@ -51,7 +52,16 @@ type Worker = Pick<PlayerHead, "job">;
 
 type Ctx = RealtimeContext<Event, World>;
 
-function runJob(world: World, id: PlayerId, p: Worker, ctx: Ctx): void {
+/** The tool that speeds up a kind of job (3B): any slot of the inventory will do (d74). */
+const TOOL_OF: Record<JobKind, ItemId> = { mine: "pickaxe", chop: "axe" };
+
+/**
+ * One tick of a work job. `Job.left` counts the work of bare hands: with the job's tool in the
+ * inventory a tick takes `toolSpeed` off it, so a tool that comes or goes in the middle counts from
+ * the next tick and the progress in the snapshot stays right. A worker whose job still runs with
+ * its tool goes into `scratch.tools` (the snapshot's `FLAG_TOOL`).
+ */
+function runJob(world: World, id: PlayerId, p: Worker, ctx: Ctx, scratch: Scratch): void {
   const job = p.job;
   if (!job) return;
   const tile = tileAt(world, job.x, job.y);
@@ -60,8 +70,22 @@ function runJob(world: World, id: PlayerId, p: Worker, ctx: Ctx): void {
     p.job = null;
     return;
   }
-  job.left -= 1;
-  if (job.left > 0) return;
+  const tool = TOOL_OF[job.kind];
+  const tooled = invOf(world, id).some((s) => s?.item === tool);
+  job.left -= tooled ? TUNING.toolSpeed : 1;
+  if (job.left <= 0) finishJob(world, id, p, job, tile, ctx);
+  if (tooled && p.job) scratch.tools.add(id);
+}
+
+/** The job's work is done: the ore or the tree is gained, and the job repeats or ends. */
+function finishJob(
+  world: World,
+  id: PlayerId,
+  p: Worker,
+  job: Job,
+  tile: WorldTile,
+  ctx: Ctx,
+): void {
   const inv = invOf(world, id);
   if (job.kind === "mine") {
     const item = tile.ore;
@@ -171,6 +195,8 @@ function stepClock(
   head.dayTick += 1;
   // The belts' own clock goes up exactly when the factory moves its belts (see `WorldData.beltTick`).
   world.beltTick += 1;
+  // Trees grow only here: when the factory advances, never by a world tick (3B, "Growth").
+  stepGrowth(world);
   stepFactory(head, world);
   const atMinute = head.dayTick % TICKS_PER_MINUTE === 0;
   if (atMinute) endOfMinute(head, world, inputs, ctx);
@@ -191,7 +217,9 @@ export function stepRound(
   world: World,
   inputs: readonly TickInput<Controls>[],
   ctx: Ctx,
+  scratch: Scratch,
 ): void {
+  scratch.tools.clear(); // filled anew each tick by `runJob`
   if (head.phase !== "day") return; // controls are ignored and nothing moves
   if (head.waiting) return; // a world resumed from the entry screen waits for "Go on" (2B)
   ensureCounts(head, world);
@@ -239,13 +267,13 @@ export function stepRound(
       walk(p, input.controls, head.seats.indexOf(input.player), modeOf(p)),
     );
     if (rate > 0) {
-      runJob(world, input.player, p, ctx);
+      runJob(world, input.player, p, ctx, scratch);
       runCraft(world, input.player, p, ctx);
     }
   }
   bots.forEach(([id, bot], i) => {
     walk(bot, bot.controls, seats + i, NORMAL_MODE);
-    if (rate > 0) runJob(world, id, bot, ctx);
+    if (rate > 0) runJob(world, id, bot, ctx, scratch);
   });
   if (rate === 0) return; // paused: only walking
   stepClock(head, world, inputs, ctx);
@@ -253,10 +281,10 @@ export function stepRound(
     for (const input of inputs) {
       const p = Object.hasOwn(head.players, input.player) ? head.players[input.player] : undefined;
       if (!p) continue;
-      runJob(world, input.player, p, ctx);
+      runJob(world, input.player, p, ctx, scratch);
       runCraft(world, input.player, p, ctx);
     }
-    for (const [id, bot] of bots) runJob(world, id, bot, ctx);
+    for (const [id, bot] of bots) runJob(world, id, bot, ctx, scratch);
     stepClock(head, world, inputs, ctx);
   }
 }

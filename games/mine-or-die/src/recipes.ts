@@ -46,7 +46,7 @@ const make = (
   };
 };
 
-/** The recipes in the order the crafting view lists them: materials, then buildings. */
+/** The recipes in the order the crafting view lists them: materials, the two tools (right after "plank", the first thing you make by hand), then buildings. */
 export const RECIPE_LIST: readonly Recipe[] = [
   make(
     "iron-plate",
@@ -76,6 +76,22 @@ export const RECIPE_LIST: readonly Recipe[] = [
     "smelter",
   ),
   make("plank", [["wood", 1]], ["plank", 2], "crafter"),
+  make(
+    "axe",
+    [
+      ["plank", 2],
+      ["iron-plate", 1],
+    ],
+    ["axe", 1],
+  ),
+  make(
+    "pickaxe",
+    [
+      ["plank", 2],
+      ["iron-plate", 2],
+    ],
+    ["pickaxe", 1],
+  ),
   make("gear", [["iron-plate", 1]], ["gear", 1], "crafter"),
   make("wire", [["copper-plate", 1]], ["wire", 2], "crafter"),
   make(

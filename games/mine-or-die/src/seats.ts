@@ -12,7 +12,9 @@ import { applyLeft, charId, headOf, noteCharacter, pickOf, shelve, worldFull } f
 import { pitCentre } from "./gen";
 import { cloneInventory, emptyInventory } from "./inventory";
 import { M } from "./messages";
+import { boxFree } from "./move";
 import type { Event, Face, Head, World } from "./types";
+import { closedPocket, type WorldView } from "./world";
 import { charInvOf } from "./worldstate";
 
 /** The spots beside the pit: four on its sides, then two rings of eight (20 seats, one each). */
@@ -59,19 +61,54 @@ export function spawnOf(side: number, seat: number): { x: number; y: number; fac
 /** A new player stands at least this far (tiles, either axis) from everyone seated. */
 const SPAWN_CLEAR = 1.5;
 
-/** The first spot beside the pit that nobody stands on, else the one of the next seat index. */
+/** The farthest ring of tile middles round the pit that `freeSpawn` looks at, tiles out from its centre. */
+const RING_MAX = 32;
+
+/** Tile middles on the square ring `r` tiles out from the pit centre, in a fixed order, facing the pit. */
+function ringTiles(side: number, r: number): ReturnType<typeof spawnOf>[] {
+  const c = pitCentre(side);
+  const out: ReturnType<typeof spawnOf>[] = [];
+  for (let ty = c - r; ty <= c + r; ty++) {
+    for (let tx = c - r; tx <= c + r; tx++) {
+      if (Math.max(Math.abs(tx - c), Math.abs(ty - c)) !== r) continue;
+      const dx = tx - c;
+      const dy = ty - c;
+      const face: Face = Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 2 : 0) : dy > 0 ? 3 : 1;
+      out.push({ x: tx + 0.5, y: ty + 0.5, face });
+    }
+  }
+  return out;
+}
+
+/**
+ * Where a new player starts (3B, "Nobody is shut in"): a spot where the box is free, which is no
+ * closed pocket of fewer than `shutInTiles` tiles and, at first, `SPAWN_CLEAR` from every seat.
+ * In this order: the 20 spots beside the pit with all three tests; tile middles on rings 2 to
+ * `RING_MAX` tiles out with all three; the same rings without the seats test; the same rings with
+ * the box test alone; and last the spot of the next seat index, as before.
+ */
 export function freeSpawn(
   state: Pick<Head, "settings" | "seats" | "players">,
+  world: WorldView,
 ): ReturnType<typeof spawnOf> {
-  for (let spot = 0; spot < SPAWN_SPOTS; spot++) {
-    const at = spawnOf(state.settings.side, spot);
-    const taken = state.seats.some((id) => {
+  const side = state.settings.side;
+  const apart = (at: { x: number; y: number }): boolean =>
+    !state.seats.some((id) => {
       const p = Object.hasOwn(state.players, id) ? state.players[id] : undefined;
       return p !== undefined && Math.max(Math.abs(p.x - at.x), Math.abs(p.y - at.y)) < SPAWN_CLEAR;
     });
-    if (!taken) return at;
-  }
-  return spawnOf(state.settings.side, state.seats.length);
+  const open = (at: { x: number; y: number }): boolean =>
+    boxFree(world, at.x, at.y) && closedPocket(world, Math.floor(at.x), Math.floor(at.y)) === null;
+  const spots = Array.from({ length: SPAWN_SPOTS }, (_, spot) => spawnOf(side, spot));
+  const found = spots.find((at) => apart(at) && open(at));
+  if (found) return found;
+  const rings: ReturnType<typeof spawnOf>[] = [];
+  for (let r = 2; r <= RING_MAX; r++) rings.push(...ringTiles(side, r));
+  const ringed =
+    rings.find((at) => apart(at) && open(at)) ??
+    rings.find((at) => open(at)) ??
+    rings.find((at) => boxFree(world, at.x, at.y));
+  return ringed ?? spawnOf(side, state.seats.length);
 }
 
 /**
@@ -115,7 +152,7 @@ export function joinPlayer(
     items = cloneInventory(charInvOf(world, taken.id));
     delete world.charInv[taken.id];
   } else {
-    const at = freeSpawn(head);
+    const at = freeSpawn(head, world);
     e = {
       t: "join",
       p: player.id,
