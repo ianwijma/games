@@ -949,6 +949,25 @@ describe("Board: hotbar and sheet (d155)", () => {
     expect(m.act.mock.calls).toEqual([[{ type: "craft", recipe: "plank", n: 1 }]]);
   });
 
+  it("a click on a recipe with Shift held sends n 10, also while a walk key is down", () => {
+    const rig = createRig(1);
+    rig.give(0, "wood", 20);
+    const m = mount(1, { rig });
+    openCraft();
+    act(() => {
+      window.dispatchEvent(
+        new KeyboardEvent("keydown", { code: "KeyW", shiftKey: true, bubbles: true }),
+      );
+      $('[data-recipe="plank"]').dispatchEvent(
+        new MouseEvent("click", { bubbles: true, shiftKey: true }),
+      );
+    });
+    expect(m.act.mock.calls).toEqual([[{ type: "craft", recipe: "plank", n: 10 }]]);
+    // The run goes on.
+    expect((m.setControls.mock.calls.at(-1)?.[0] as Controls).x).toBeLessThan(0);
+    expect($(".mod-shift-hint").textContent).toContain("Shift + click: 10");
+  });
+
   it("the page never scrolls while the board is on screen", () => {
     expect(document.documentElement.classList.contains("mod-noscroll")).toBe(false);
     mount();

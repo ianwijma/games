@@ -338,9 +338,15 @@ export function InventoryButton({ open, onToggle }: { open: boolean; onToggle():
  * What the press is about is read once, at pointerdown (`aim`), and handed to the tap or the hold:
  * the chips shift when a group finishes, and a press must act on what was under the finger.
  */
-function useHold<T>(aim: () => T, onTap: (aimed: T) => void, onHold: (aimed: T) => void) {
-  const fns = useRef({ aim, onTap, onHold });
-  fns.current = { aim, onTap, onHold };
+function useHold<T>(
+  aim: () => T,
+  onTap: (aimed: T) => void,
+  onHold: (aimed: T) => void,
+  /** A click with Shift held, by mouse or by Enter or Space. Absent: it is a tap. */
+  onShift?: (aimed: T) => void,
+) {
+  const fns = useRef({ aim, onTap, onHold, onShift });
+  fns.current = { aim, onTap, onHold, onShift };
   const aimed = useRef<{ value: T; at: number } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const reset = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -391,7 +397,7 @@ function useHold<T>(aim: () => T, onTap: (aimed: T) => void, onHold: (aimed: T) 
     onPointerUp: release,
     onPointerCancel: release,
     onPointerLeave: release,
-    onClick() {
+    onClick(e: { shiftKey: boolean }) {
       if (fired.current) {
         fired.current = false;
         return;
@@ -400,7 +406,8 @@ function useHold<T>(aim: () => T, onTap: (aimed: T) => void, onHold: (aimed: T) 
       const press = aimed.current;
       aimed.current = null;
       const fresh = press !== null && Date.now() - press.at < HOLD_MS + 250;
-      fns.current.onTap(fresh && press ? press.value : fns.current.aim());
+      const act = (e.shiftKey && fns.current.onShift) || fns.current.onTap;
+      act(fresh && press ? press.value : fns.current.aim());
     },
   };
 }
@@ -520,7 +527,13 @@ function Queue({
       {mine.waiting ? (
         <p className="mod-caption mod-wait">Waiting for room</p>
       ) : (
-        <p className="mod-caption">{empty ? "Queue empty" : "Tap cancels one, hold cancels all"}</p>
+        <p className="mod-caption">
+          {empty ? "Queue empty" : "Tap cancels one, hold cancels all"}
+          {/* Only where there is a mouse, and so a Shift key. */}
+          <span className="mod-shift-hint">
+            {" · "}Shift + click: {TUNING.craftHold}
+          </span>
+        </p>
       )}
     </section>
   );
@@ -539,10 +552,13 @@ function RecipeRow({
   prices: State["prices"];
   onCraft(id: string, n: number): void;
 }) {
+  const many = (id: string) => onCraft(id, TUNING.craftHold);
+  // Shift + click queues as many as a hold does (d323).
   const hold = useHold(
     () => r.id,
     (id) => onCraft(id, 1),
-    (id) => onCraft(id, TUNING.craftHold),
+    many,
+    many,
   );
   const worth = recipeWorth(r, prices);
   return (

@@ -390,6 +390,17 @@ html.mod-noscroll body {
   }
 }
 
+/* The crafting caption's "Shift + click" (d323): a mouse only. */
+.mod-shift-hint {
+  display: none;
+}
+
+@media (pointer: fine) {
+  .mod-shift-hint {
+    display: inline;
+  }
+}
+
 /* Above the hotbar, over the world: the note, the button, the sheet. */
 .mod-dock {
   position: absolute;
