@@ -88,6 +88,7 @@ State: **done** is in the preview, **busy** is being built, **open** waits.
 | 77  | done  | The bigger the vehicle, the bigger the blast radius, and the explosion too                                                                                                                                                                                                                          |
 | 78  | open  | A deep analysis of the shops and the categories of shops per place: which do we miss? Certainly a post office, in three versions, inspired by those of the Netherlands, Australia and Britain. More restaurants too                                                                                 |
 | 79  | open  | Research into other buildings you want to enter. Hotels for example: from a roadside motel with doors on a balcony to a big hotel with halls, and everything in between. You go in and to the other floors by stairs or lift. Rooms are locked: later you rent one, or pick the lock and steal      |
+| 80  | open  | The busy streets and the shops are loved. But the alleys between the buildings feel empty and abandoned. More props there, a few dingy characters, back entrances to shops you cannot reach another way, maybe a toilet you can use                                                                 |
 
 ### More zones (70)
 
