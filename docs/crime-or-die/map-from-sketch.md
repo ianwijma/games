@@ -1,8 +1,8 @@
 # Crime or Die: maps from a drawing or a real place
 
 Status: proof of concept (2026-12-23), next to the map generator and not part of
-its page yet. What is still open is in [open-questions.md](open-questions.md),
-from question 135 on.
+its page yet. Decided: rows 173 to 175 in [decisions.md](decisions.md). Still
+open: question 136 in [open-questions.md](open-questions.md).
 
 ## Open it
 
@@ -93,8 +93,27 @@ Overpass server refused two of the first four requests because it was full.
 | Own Overpass server, the world         | the public ones have 128 to 256 GB memory     | Everything                                                          | Far too heavy                                                      |
 | A cache in front of the public server  | small                                         | Quick to make                                                       | New places still depend on them                                    |
 
-Proposed: the world file. Players never need any of this when a finished map is
-saved as a sketch and shipped with the game.
+Decided (row 173): the free servers stay for now, while only the owner uses this.
+Hosting comes later.
+
+### Plan for later: our own map data
+
+Start when more people than the owner use the page, or when the free servers get
+in the way. Proposed: the world file.
+
+| Step       | What                                                                                                                  | Go on when                                                     |
+| ---------- | --------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| 1. Try     | Cut one city out of the world file (`pmtiles extract`) and make a sketch from it, next to the same city from Overpass | Streets, water and the kind of neighbourhood look as good      |
+| 2. Reader  | A second reader next to `osm.ts`: tiles in, the same sketch out. Shapes cut up by tiles are joined again              | The tests of `osm.ts` pass on it, for three cities             |
+| 3. Host    | The file on a plain file server that can send parts of a file. Asked for in a homelab thread                          | The page works with only the addresses in `sources.ts` changed |
+| 4. Picture | Draw the map you pick from out of the same file, so the OpenStreetMap tiles are not needed either                     | No request goes to a free server except the search             |
+| 5. Refresh | A new file now and then, by hand. A saved sketch never changes                                                        | -                                                              |
+
+- When step 1 looks bad, the second choice is an own Overpass server for a few
+  countries: nothing has to be rewritten, but it is not the whole world.
+- Search can stay with Nominatim: a few questions a day fit its rules.
+- Players never need any of this when a finished map is saved as a sketch and
+  shipped with the game.
 
 ### Licence
 
