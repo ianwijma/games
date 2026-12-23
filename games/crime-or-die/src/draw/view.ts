@@ -199,6 +199,8 @@ export class CityView {
   private totals: Totals | null = null;
   private index: PatchIndex = new Map();
   private widths: Widths = [];
+  /** Nothing at all round the map, instead of the sea. */
+  private endless = false;
   private frame = 0;
   private width = 0;
   private height = 0;
@@ -285,6 +287,7 @@ export class CityView {
     switch (step.type) {
       case "coast": {
         this.clear();
+        this.endless = step.coasts.some((c) => c.edge === "void");
         this.widths = step.widths;
         const all: Bounds = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
         for (const coast of step.coasts) {
@@ -483,8 +486,10 @@ export class CityView {
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     begin(this.programs.ground);
-    this.fillSea(view);
-    triangles(this.sea);
+    if (!this.endless) {
+      this.fillSea(view);
+      triangles(this.sea);
+    }
     layer(this.coasts);
     layer(this.blocks);
     layer(this.lots);

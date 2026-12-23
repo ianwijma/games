@@ -71,6 +71,11 @@ export interface Coast {
   quays: [number, number][];
   /** Points where a wall runs into the sea to hold the sand of a beach. */
   groynes: number[];
+  /**
+   * Only on a map made from a sketch: it is flat right up to a straight edge. Behind that lies
+   * nothing at all, or the sea.
+   */
+  edge?: "void" | "sea";
 }
 
 /** Ground that lies on top of a lot or a block: alleys, paths and what is in a park. */
@@ -158,6 +163,7 @@ const SPOT_LIST = {
   shops: "terrace sign icecream rack fruit billboard",
   roofs: "aircon solar watertower helipad roofbar poolroof hottub dish",
   sport: "stand dugout goal scoreboard skatepark clubhouse",
+  edge: "roadblock",
 } as const;
 type Words<S extends string> = S extends `${infer A} ${infer B}` ? A | Words<B> : S;
 export type SpotName = Words<(typeof SPOT_LIST)[keyof typeof SPOT_LIST]>;

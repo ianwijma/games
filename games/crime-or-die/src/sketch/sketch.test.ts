@@ -1,0 +1,297 @@
+import { describe, expect, test, vi } from "vitest";
+import { inspect } from "../../cli/inspect";
+import { makeCity } from "../map/generate";
+import { polyAt } from "../map/lots";
+import { area, centroid, holds } from "../map/poly";
+import { defaults, isOpen, ZONES } from "../map/settings";
+import { measure } from "../map/things";
+import { PATH, ROAD, SPOT, SPOT_STRIDE } from "../map/types";
+import { erase, snap } from "../sketcher/edit";
+import { EXAMPLE, ZONE_SAMPLES } from "../sketcher/example";
+import { makeSketchCity, STANDARD } from "./city";
+import { type Building, guessAt, guessFrom } from "./guess";
+import { closeRings, insideFrame, type Place, question, seaFrom, sketchOf } from "./osm";
+import { emptySketch, readSketch, type Sketch, simpler, writeSketch } from "./sketch";
+
+// Whole cities take a while on a slow machine, such as the one that runs the checks.
+vi.setConfig({ testTimeout: 60_000 });
+
+const cross: Sketch = {
+  ...emptySketch(1000, 1000),
+  roads: [
+    { road: ROAD.boulevard, line: [-500, 0, 500, 0] },
+    { road: ROAD.street, line: [0, -500, 0, 500] },
+  ],
+};
+const settings = () => ({ ...defaults(), "street-width": 10, "boulevard-width": 20 });
+const plain = { fillStreets: false, roadblocks: true };
+
+describe("a city from a sketch", () => {
+  test("a cross of two roads makes four blocks, with the right road along each side", () => {
+    const { city, report } = makeSketchCity(cross, settings(), plain);
+    const { blocks } = city.islands[0] as (typeof city.islands)[0];
+    expect(blocks.kind.length).toBe(4);
+    for (let b = 0; b < 4; b++) {
+      const p = polyAt(blocks, b);
+      expect(area(p)).toBeCloseTo(495 * 490, -2);
+      expect([...p.tag].sort()).toEqual([ROAD.none, ROAD.none, ROAD.boulevard, ROAD.street]);
+    }
+    expect(report).toMatchObject({ exits: 4, networks: 1, loose: 0 });
+  });
+
+  test("every road over the edge gets a roadblock, and none lies outside the map", () => {
+    const { city } = makeSketchCity(cross, settings(), plain);
+    const { spots, spotKind } = city.islands[0] as (typeof city.islands)[0];
+    const sides = new Set<string>();
+    spotKind.forEach((kind, i) => {
+      if (kind !== SPOT.roadblock) return;
+      const [x, y] = [spots[i * SPOT_STRIDE] as number, spots[i * SPOT_STRIDE + 1] as number];
+      expect(Math.max(Math.abs(x), Math.abs(y))).toBeLessThan(500);
+      sides.add(Math.abs(x) > Math.abs(y) ? `x${Math.sign(x)}` : `y${Math.sign(y)}`);
+    });
+    expect([...sides].sort()).toEqual(["x-1", "x1", "y-1", "y1"]);
+  });
+
+  test("an island in the sea has no edge to block", () => {
+    const island: Sketch = {
+      ...cross,
+      base: "water",
+      cuts: [[[-300, -300, 300, -300, 300, 300, -300, 300]]],
+      roads: [{ road: ROAD.street, line: [-250, 0, 250, 0] }],
+    };
+    const { city } = makeSketchCity(island, settings(), plain);
+    const own = city.islands[0] as (typeof city.islands)[0];
+    expect(own.edge).toBe("sea");
+    expect(own.spotKind).not.toContain(SPOT.roadblock);
+    expect(own.paths.kind).toContain(PATH.basin);
+    for (const v of own.blocks.xy) expect(Math.abs(v)).toBeLessThan(300.5);
+  });
+
+  test("a road over water is a bridge: the water stops at the road", () => {
+    const river: Sketch = {
+      ...cross,
+      cuts: [[[-500, 100, 500, 100, 500, 200, -500, 200]]],
+    };
+    const { city } = makeSketchCity(river, settings(), plain);
+    const { paths } = city.islands[0] as (typeof city.islands)[0];
+    const wet = (x: number, y: number) =>
+      [...paths.kind].some((k, i) => k === PATH.basin && holds(polyAt(paths, i), x, y));
+    expect(wet(50, 150)).toBe(true);
+    expect(wet(1, 150)).toBe(false);
+  });
+
+  test("a drawn zone decides what is built there, and a later one wins", () => {
+    const zoned: Sketch = {
+      ...cross,
+      areas: [
+        { zone: 5, shape: [[-500, -500, 500, -500, 500, 500, -500, 500]] },
+        { zone: 8, shape: [[0, 0, 500, 0, 500, 500, 0, 500]] },
+      ],
+    };
+    const { city } = makeSketchCity(zoned, settings(), plain);
+    const { blocks } = city.islands[0] as (typeof city.islands)[0];
+    for (let b = 0; b < blocks.kind.length; b++) {
+      const [x, y] = centroid(polyAt(blocks, b));
+      expect(blocks.kind[b]).toBe(x > 0 && y > 0 ? 8 : 5);
+    }
+  });
+
+  test("small streets fill the blocks when only the main roads are drawn", () => {
+    const bare = makeSketchCity(EXAMPLE, undefined, plain).report.blocks;
+    const full = makeSketchCity(EXAMPLE).report.blocks;
+    expect(full).toBeGreaterThan(bare * 3);
+  });
+
+  test("a bit of road that is joined to nothing is left out", () => {
+    const loose = { ...cross, roads: [...cross.roads, { road: 4, line: [200, 200, 240, 200] }] };
+    expect(makeSketchCity(loose, settings(), plain).report).toMatchObject({
+      networks: 1,
+      loose: 1,
+    });
+  });
+
+  test("the example makes sense and is the same every time", () => {
+    const { city } = makeSketchCity(EXAMPLE);
+    expect(inspect(city)).toEqual([]);
+    expect(makeSketchCity(EXAMPLE).city.code).toBe(city.code);
+  });
+
+  test("every zone can be drawn, and each one with lots gets buildings of its own", () => {
+    const { city } = makeSketchCity(ZONE_SAMPLES);
+    expect(inspect(city)).toEqual([]);
+    const own = city.islands[0] as (typeof city.islands)[0];
+    ZONES.forEach((name, zone) => {
+      expect(own.lots.kind, name).toContain(zone);
+      const built = own.buildingZone.includes(zone);
+      expect(built, name).toBe(!isOpen(zone));
+    });
+  });
+
+  test("the numbers for street things still fit the standard map", () => {
+    const { lines } = measure(makeCity(defaults()).islands);
+    lines.forEach((l, i) => {
+      expect(Math.abs(l.all / (STANDARD[i] as number) - 1)).toBeLessThan(0.1);
+    });
+    expect(STANDARD.length).toBe(lines.length);
+  });
+});
+
+describe("a sketch as a file", () => {
+  test("goes out and comes back the same", () => {
+    expect(readSketch(writeSketch(EXAMPLE))).toEqual(EXAMPLE);
+  });
+  test("other files are refused and broken parts are left out", () => {
+    expect(readSketch("nope")).toBeNull();
+    expect(readSketch('{"a":1}')).toBeNull();
+    const broken = {
+      ...EXAMPLE,
+      roads: [
+        { road: 9, line: [0, 0, 1, 1] },
+        { road: 1, line: [0] },
+      ],
+    };
+    expect(readSketch(writeSketch(broken as Sketch))?.roads).toEqual([]);
+  });
+  test("simpler keeps corners and drops what lies on the line", () => {
+    expect(simpler([0, 0, 5, 0.1, 10, 0, 10, 10], 1)).toEqual([0, 0, 10, 0, 10, 10]);
+  });
+});
+
+describe("drawing", () => {
+  test("a new road joins a road that is close, and its end first of all", () => {
+    expect(snap(cross, 100, 6, 10)).toEqual([100, 0]);
+    expect(snap(cross, 494, 5, 10)).toEqual([500, 0]);
+    expect(snap(cross, 100, 60, 10)).toBeNull();
+  });
+  test("erase takes the road and leaves the rest", () => {
+    expect(erase(cross, 200, 3, 5)?.roads).toEqual([cross.roads[1]]);
+    expect(erase(cross, 200, 200, 5)).toBeNull();
+  });
+});
+
+describe("a real place", () => {
+  const place: Place = { name: "T", lat: 0, lon: 0, width: 1000, height: 1000, stretch: 1 };
+  const deg = (m: number) => m / 111_320;
+  const spots = (ring: number[]) => {
+    const out: { lat: number; lon: number }[] = [];
+    for (let i = 0; i < ring.length; i += 2) {
+      out.push({ lon: deg(ring[i] as number), lat: -deg(ring[i + 1] as number) });
+    }
+    return out;
+  };
+
+  test("asks for a box, and for the size of buildings but not their outline", () => {
+    expect(question(place)).toContain("[bbox:-0.00449,-0.00449,0.00449,0.00449]");
+    expect(question(place)).toMatch(/way\["building"\];out tags bb qt;$/);
+  });
+
+  test("the buildings tell what kind of neighbourhood it is", () => {
+    const rows = (each: number, size: number, floors: number, kind: string): Building[] =>
+      Array.from({ length: Math.round((400 * 400) / (each * each)) }, (_, i) => {
+        const across = Math.floor(400 / each);
+        const [x, y] = [(i % across) * each - 195, Math.floor(i / across) * each - 195];
+        return { x, y, size, floors, kind };
+      });
+    const middle = (list: Building[]) => {
+      const zone = guessAt(guessFrom(list, 400, 400, 1), 400, 400, 5, 5);
+      return ZONES[zone];
+    };
+    expect(middle(rows(14, 90, 4, "house"))).toBe("old-town");
+    expect(middle(rows(15, 65, 2, "house"))).toBe("row-houses");
+    expect(middle(rows(30, 150, 1, "house"))).toBe("suburbs");
+    expect(middle(rows(30, 420, 6, "yes"))).toBe("city-blocks");
+    expect(middle(rows(70, 900, 8, "apartments"))).toBe("apartments");
+    expect(middle(rows(60, 1600, 1, "warehouse"))).toBe("industry");
+    expect(middle(rows(60, 1200, 3, "school"))).toBe("campus");
+    expect(middle([])).toBe("grassland");
+    // Sheds do not make a neighbourhood.
+    expect(middle(rows(14, 90, 1, "shed"))).toBe("grassland");
+  });
+
+  test("grass is grass and a park is a park, and a verge is nothing", () => {
+    const square = (x: number, size: number) => [x, 0, x + size, 0, x + size, size, x, size, x, 0];
+    const sketch = sketchOf(place, {
+      elements: [
+        way({ leisure: "park" }, [], square(0, 100)),
+        way({ landuse: "grass" }, [], square(200, 100)),
+        way({ landuse: "grass" }, [], square(320, 10)),
+        way({ natural: "wood" }, [], square(-200, 100)),
+      ],
+    });
+    expect(sketch.areas.map((a) => ZONES[a.zone])).toEqual(["parks", "grassland", "woodland"]);
+  });
+
+  test("streets cut up in the data are one road again; tunnels are left out", () => {
+    const sketch = sketchOf(place, {
+      elements: [
+        way({ highway: "residential" }, [1, 2], [0, 0, 100, 0]),
+        way({ highway: "residential" }, [3, 2], [200, 40, 100, 0]),
+        way({ highway: "primary", tunnel: "yes" }, [4, 5], [0, 90, 100, 90]),
+        way({ highway: "motorway" }, [6, 7], [0, 50, 100, 50]),
+      ],
+    });
+    expect(sketch.roads.map((r) => r.road).sort()).toEqual([ROAD.highway, ROAD.street]);
+    const street = sketch.roads.find((r) => r.road === ROAD.street);
+    expect(street?.line.length).toBe(6);
+    expect(sketch.credit).toContain("OpenStreetMap");
+  });
+  const way = (tags: Record<string, string>, nodes: number[], ring: number[]) => ({
+    type: "way",
+    tags,
+    nodes,
+    geometry: spots(ring),
+  });
+
+  test("outlines in pieces become one ring", () => {
+    const rings = closeRings([
+      [0, 0, 10, 0],
+      [10, 10, 10, 0],
+      [10, 10, 0, 10, 0, 0],
+    ]);
+    expect(rings.map((r) => r.length)).toEqual([8]);
+  });
+
+  test("a line is cut at the frame, also when it leaves and comes back", () => {
+    expect(insideFrame([-20, 0, 20, 0], 10, 10)).toEqual([[-10, 0, 10, 0]]);
+    expect(insideFrame([0, 0, 20, 0, 20, 5, 0, 5], 10, 10)).toEqual([
+      [0, 0, 10, 0],
+      [10, 5, 0, 5],
+    ]);
+  });
+
+  test("the sea lies on the right of a coastline", () => {
+    // Going north, so the east is water.
+    const [sea] = seaFrom([[0, 600, 0, -600]], 500, 500);
+    const wet = (x: number, y: number) => inEvenOdd(sea as number[][], x, y);
+    expect([wet(200, 0), wet(-200, 0)]).toEqual([true, false]);
+    // Going south, in two pieces: now the west is.
+    const [west] = seaFrom(
+      [
+        [0, 0, 0, 600],
+        [0, -600, 0, 0],
+      ],
+      500,
+      500,
+    );
+    expect(inEvenOdd(west as number[][], -200, 0)).toBe(true);
+    expect(inEvenOdd(west as number[][], 200, 0)).toBe(false);
+  });
+
+  test("an island in the frame makes everything round it sea", () => {
+    // Land on the left: against the clock, seen with north up.
+    const island = [-100, -100, -100, 100, 100, 100, 100, -100, -100, -100];
+    const [sea] = seaFrom([island], 500, 500);
+    expect(inEvenOdd(sea as number[][], 300, 0)).toBe(true);
+    expect(inEvenOdd(sea as number[][], 0, 0)).toBe(false);
+  });
+
+  const inEvenOdd = (shape: number[][], x: number, y: number) =>
+    shape.reduce((inside, r) => {
+      const p = {
+        x: r.filter((_, i) => i % 2 === 0),
+        y: r.filter((_, i) => i % 2 === 1),
+        tag: [],
+      };
+      return inside !== holds(p, x, y);
+    }, false);
+});

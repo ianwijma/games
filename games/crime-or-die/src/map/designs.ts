@@ -119,7 +119,7 @@ export const DESIGNS: Design[] = [
   },
   {
     name: "office-court",
-    zones: { downtown: 11, "rich-side": 5 },
+    zones: { downtown: 11, "rich-side": 5, campus: 18 },
     room: [36, 28],
     most: 14,
     parts: [
@@ -212,7 +212,7 @@ export const DESIGNS: Design[] = [
   },
   {
     name: "courtyard-block",
-    zones: { "rich-side": 18, "poor-side": 8 },
+    zones: { "rich-side": 18, "poor-side": 8, "city-blocks": 14 },
     room: [32, 28],
     most: 7,
     parts: [
@@ -244,7 +244,7 @@ export const DESIGNS: Design[] = [
   },
   {
     name: "slab-flats",
-    zones: { "poor-side": 17, suburbs: 1.5 },
+    zones: { "poor-side": 17, suburbs: 1.5, apartments: 26 },
     deck: deck(0.24, 0.76, 0.14, 0.7),
     room: [28, 14],
     tall: 1.8,
@@ -263,7 +263,14 @@ export const DESIGNS: Design[] = [
   },
   {
     name: "church",
-    zones: { "poor-side": 0.8, suburbs: 0.15, waterfront: 1, "rich-side": 0.6 },
+    zones: {
+      "poor-side": 0.8,
+      suburbs: 0.15,
+      waterfront: 1,
+      "rich-side": 0.6,
+      "old-town": 1.2,
+      "city-blocks": 0.8,
+    },
     room: [14, 18],
     most: 3,
     parts: [
@@ -389,7 +396,7 @@ export const DESIGNS: Design[] = [
   // Shops
   {
     name: "department-store",
-    zones: { downtown: 8, "rich-side": 3 },
+    zones: { downtown: 8, "rich-side": 3, shopping: 10 },
     room: [34, 28],
     most: 6,
     deck: deck(0.04, 0.96, 0.04, 0.36),
@@ -419,7 +426,7 @@ export const DESIGNS: Design[] = [
   },
   {
     name: "strip-mall",
-    zones: { suburbs: 5, "poor-side": 5, industry: 3, "leisure-coast": 4 },
+    zones: { suburbs: 5, "poor-side": 5, industry: 3, "leisure-coast": 4, shopping: 24 },
     most: 1,
     park: 0.56,
     parts: [
@@ -429,7 +436,7 @@ export const DESIGNS: Design[] = [
   },
   {
     name: "supermarket",
-    zones: { suburbs: 4, "poor-side": 4, industry: 4 },
+    zones: { suburbs: 4, "poor-side": 4, industry: 4, shopping: 24 },
     most: 1,
     park: 0.46,
     parts: [
@@ -471,6 +478,151 @@ export const DESIGNS: Design[] = [
       box(0, 0.3, 0, 1, { cap: 3, ridge: 2, turned: true, skin: 4 }),
       box(0.35, 0.65, 0, 1, { cap: 3, ridge: 2, turned: true, skin: 4 }),
       box(0.7, 1, 0, 1, { cap: 3, ridge: 2, turned: true, skin: 4 }),
+    ],
+  },
+  // Old town: narrow and deep, each a bit higher or lower than its neighbours
+  {
+    name: "canal-houses",
+    zones: { "old-town": 40 },
+    room: [22, 8],
+    most: 5,
+    parts: [
+      box(0, 0.2, 0, 0.94, { z1: 0.9, ridge: 3.6, turned: true }),
+      box(0.2, 0.41, 0, 1, { ridge: 4.2, turned: true }),
+      box(0.41, 0.59, 0, 0.9, { z1: 0.82, ridge: 3.4, turned: true }),
+      box(0.59, 0.8, 0, 1, { z1: 0.96, ridge: 4, turned: true }),
+      box(0.8, 1, 0, 0.92, { z1: 0.86, ridge: 3.6, turned: true }),
+    ],
+  },
+  {
+    name: "merchant-houses",
+    zones: { "old-town": 26 },
+    room: [18, 8],
+    most: 5,
+    parts: [
+      box(0, 0.36, 0, 1, { ridge: 3 }),
+      box(0.36, 0.62, 0, 0.92, { z1: 0.84, ridge: 3.8, turned: true }),
+      box(0.62, 1, 0, 0.96, { z1: 0.94 }),
+      roof(0.76, 0.82, 0.4, 0.52, 1.8, 2),
+    ],
+  },
+  {
+    name: "old-shops",
+    zones: { "old-town": 24 },
+    most: 4,
+    parts: [
+      box(0, 0.3, 0, 1, { z1: 0.86, ridge: 3.4, turned: true, shop: true }),
+      box(0.3, 0.68, 0, 0.94, { ridge: 2.8, shop: true }),
+      box(0.68, 1, 0, 1, { z1: 0.92, ridge: 3.8, turned: true, shop: true }),
+    ],
+  },
+  // City blocks: closed along the street, a court behind
+  {
+    name: "street-flats",
+    zones: { "city-blocks": 34 },
+    parts: [
+      box(0, 1, 0, 0.62, { shop: true }),
+      box(0, 0.3, 0.62, 1, { z1: 0.9 }),
+      roof(0.4, 0.56, 0.2, 0.36, 3),
+    ],
+  },
+  {
+    name: "mansard-flats",
+    zones: { "city-blocks": 30, "old-town": 3 },
+    parts: [box(0, 1, 0, 0.72, { ridge: 3.4, shop: true }), box(0.34, 0.66, 0.72, 1, { z1: 0.8 })],
+  },
+  {
+    name: "balcony-flats",
+    zones: { "city-blocks": 22 },
+    deck: deck(0.06, 0.94, 0.1, 0.6),
+    parts: [
+      box(0, 1, 0.06, 0.7, { shop: true }),
+      box(0.14, 0.34, 0, 0.08, { z1: 0.9 }),
+      box(0.66, 0.86, 0, 0.08, { z1: 0.9 }),
+    ],
+  },
+  // Row houses: one long roof along the street
+  {
+    name: "row-houses",
+    zones: { "row-houses": 46 },
+    most: 3,
+    parts: [
+      box(0, 1, 0.1, 0.86, { ridge: 3.2 }),
+      box(0.04, 0.13, 0, 0.12, { cap: 3 }),
+      box(0.29, 0.38, 0, 0.12, { cap: 3 }),
+      box(0.54, 0.63, 0, 0.12, { cap: 3 }),
+      box(0.79, 0.88, 0, 0.12, { cap: 3 }),
+      box(0.12, 0.3, 0.86, 1, { cap: 3 }),
+      box(0.6, 0.8, 0.86, 1, { cap: 3 }),
+    ],
+  },
+  {
+    name: "stepped-row",
+    zones: { "row-houses": 32 },
+    most: 3,
+    parts: [
+      box(0, 0.34, 0.08, 0.94, { ridge: 3 }),
+      box(0.34, 0.67, 0, 0.88, { ridge: 3 }),
+      box(0.67, 1, 0.08, 0.94, { ridge: 3 }),
+    ],
+  },
+  // Apartment blocks: slabs and towers that stand loose on the grass
+  {
+    name: "gallery-flats",
+    zones: { apartments: 40 },
+    parts: [
+      box(0, 1, 0.3, 0.66),
+      box(0, 0.07, 0.2, 0.34, { up: 2.6, skin: 1 }),
+      box(0.93, 1, 0.2, 0.34, { up: 2.6, skin: 1 }),
+      roof(0.44, 0.56, 0.4, 0.56, 3),
+    ],
+  },
+  {
+    name: "point-block",
+    zones: { apartments: 24 },
+    tall: 1.5,
+    parts: [
+      box(0.26, 0.74, 0.14, 0.86),
+      box(0.2, 0.8, 0.34, 0.66, { z1: 0.96 }),
+      roof(0.42, 0.58, 0.4, 0.6, 3.4),
+    ],
+  },
+  // Schools and hospitals
+  {
+    name: "school",
+    zones: { campus: 36 },
+    most: 3,
+    parts: [
+      box(0, 1, 0.06, 0.3),
+      box(0, 0.2, 0.3, 0.86, { z1: 0.8 }),
+      box(0.4, 0.6, 0.3, 0.86, { z1: 0.8 }),
+      box(0.8, 1, 0.3, 1, { cap: 8, ridge: 2 }),
+      box(0.42, 0.58, 0, 0.08, { cap: 4, skin: 1 }),
+    ],
+  },
+  {
+    name: "hospital",
+    zones: { campus: 26 },
+    room: [40, 30],
+    tall: 1.3,
+    parts: [
+      box(0, 1, 0, 1, { cap: 5 }),
+      box(0.04, 0.3, 0.06, 0.94),
+      box(0.7, 0.96, 0.06, 0.94),
+      box(0.3, 0.7, 0.38, 0.6, { z1: 0.86 }),
+      roof(0.12, 0.22, 0.4, 0.56, 3.4),
+    ],
+  },
+  // Shopping centre
+  {
+    name: "big-box",
+    zones: { shopping: 44 },
+    most: 1,
+    park: 0.44,
+    parts: [
+      box(0, 0.62, 0, 1, { cap: 10, shop: true }),
+      box(0.62, 1, 0.08, 1, { cap: 8, shop: true }),
+      box(0.22, 0.4, 0, 0.1, { cap: 10, up: 2.6, skin: 2 }),
     ],
   },
 ];

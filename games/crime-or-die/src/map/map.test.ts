@@ -13,6 +13,7 @@ import {
   MAP_SETTINGS,
   type NumberSetting,
   type Settings,
+  SKETCH_ZONES,
   ZONES,
 } from "./settings";
 import { measure, THINGS, thingsOnBlock, thingsOnLot } from "./things";
@@ -187,7 +188,8 @@ describe("the city", () => {
         total += a;
       }
       ZONES.forEach((zone, z) => {
-        expect(land[z], `${zone} on ${island.name}`).toBeGreaterThan(0);
+        if (z < SKETCH_ZONES) expect(land[z], `${zone} on ${island.name}`).toBeGreaterThan(0);
+        else expect(land[z], `${zone} is only for sketches`).toBe(0);
       });
       const industry = (land[ZONES.indexOf("industry")] / total) * 100;
       expect(industry).toBeGreaterThan(8);
@@ -607,7 +609,9 @@ describe("variety", () => {
   test("every design is used somewhere, and every island has one landmark", () => {
     const city = makeCity(withSettings({ "island-count": 5 }));
     const used = new Set(city.islands.flatMap((i) => [...i.buildingKind]));
+    const here = ZONES.slice(0, SKETCH_ZONES);
     DESIGNS.forEach((d, k) => {
+      if (k !== LANDMARK && !here.some((zone) => d.zones[zone])) return;
       expect(used.has(k), d.name).toBe(true);
     });
     for (const { buildingKind } of bigOnes(city)) {

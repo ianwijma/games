@@ -147,6 +147,16 @@ export const HARBOUR = {
   newcars: {
     sprites: [flat("newcars", 16.4, 5, { height: 0.7, colours: CARS })],
   },
+  /** Concrete with a striped board and a lamp on it, across a road that ends at the edge. */
+  roadblock: {
+    solids: (s) => {
+      s.box([-0.45, 0.45], [-1.5, 1.5], [0, 0.45], CONCRETE);
+      s.box([-0.2, 0.2], [-1.5, 1.5], [0.45, 1.1], CONCRETE);
+      s.box([-0.3, -0.2], [-1.4, 1.4], [0.9, 1.7], RED, PATTERN.stripes);
+      s.box([-0.12, 0.12], [-0.12, 0.12], [1.7, 2], WARM, PATTERN.light);
+    },
+    glow: [255, 120, 70, 120, 7, 0],
+  },
   /** A roof over the lanes, with booths and barriers. */
   gate: {
     solids: (s) => {

@@ -36,6 +36,8 @@ const STREET: Partial<Record<ZoneName, Partial<Record<Front, number>>>> = {
   suburbs: { cafe: 24, fruit: 12, ice: 14, plain: 50 },
   "leisure-coast": { cafe: 46, ice: 16, bar: 22, clothes: 8, plain: 8 },
   industry: { bar: 14, cafe: 10, plain: 76 },
+  "old-town": { cafe: 40, fruit: 10, clothes: 12, ice: 6, bar: 14, plain: 18 },
+  "city-blocks": { cafe: 24, fruit: 16, clothes: 10, bar: 10, plain: 40 },
 };
 
 function pick<K extends string>(weights: Partial<Record<K, number>>, rng: Rng): K {
@@ -141,6 +143,7 @@ const ROOFS: Partial<Record<ZoneName, Partial<Record<Roof, number>>>> = {
   "rich-side": { bar: 18, pool: 34, garden: 40, yard: 8 },
   "poor-side": { bar: 10, garden: 14, yard: 76 },
   "leisure-coast": { bar: 44, pool: 44, garden: 12 },
+  "city-blocks": { bar: 10, garden: 60, yard: 30 },
 };
 
 /** How high the top of a part of a building is. */

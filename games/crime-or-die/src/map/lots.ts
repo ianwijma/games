@@ -4,6 +4,7 @@ import { band, Extras, type Point } from "./extras";
 import { layHarbour } from "./harbour";
 import { cityRadiusAt, type Plan } from "./islands";
 import { atan2, clamp, Rng } from "./num";
+import { layOpen } from "./open";
 import { layPark, parkRules } from "./parks";
 import {
   area,
@@ -18,7 +19,7 @@ import {
   spanAt,
   tightBox,
 } from "./poly";
-import { numberOf, PARKS, type Settings, SUBURBS, ZONES } from "./settings";
+import { isOpen, numberOf, PARKS, type Settings, SUBURBS, ZONES } from "./settings";
 import { dressRoof, dressShops, type House } from "./shops";
 import { dressShore } from "./shore";
 import { Land } from "./taken";
@@ -87,15 +88,18 @@ export const pavementOf = (tag: number, pavement: number, zone = -1): number => 
   return pavement * Math.max(tag === ROAD.boulevard ? 1.6 : 1, shops);
 };
 /** How wide the pavement is in each zone, compared with a normal one, in the order of `ZONES`. */
-const SHOPPING = [1.75, 1.55, 1.25, 1.35, 1, 1, 1.75, 1, 1];
+const SHOPPING = [1.75, 1.55, 1.25, 1.35, 1, 1, 1.75, 1, 1, 1.1, 1.5];
 /** Zones where shops with a car park in front come up on any lot. */
 const MALLS = [3, 5, 6];
 
 /** How much lies about in the alleys of each zone, in the order of `ZONES`. */
-const DIRTY = [1, 0.9, 0.3, 1.2, 0.25, 0.8, 0.5, 0.2, 0];
+const DIRTY = [1, 0.9, 0.3, 1.2, 0.25, 0.8, 0.5, 0.2, 0, 0.35, 0.6, 0.4, 0.4, 0.2, 0.6];
+/** Houses in a row close up along the street, although they have a front garden. */
+const ROWS = ZONES.indexOf("row-houses");
+const MALL_ZONE = ZONES.indexOf("shopping");
 
 /** Zones without a blade of grass next to the highway: downtown, both coasts and the works. */
-const STONY = [0, 1, 3, 5, 6];
+const STONY = [0, 1, 3, 5, 6, 9, 10, 14, 15, 20];
 
 interface Room {
   /** Left and right end, the front line and the depth, in the lot's own directions. */
@@ -168,7 +172,7 @@ export function buildLots(
   pavement: number,
 ): Built {
   const rng = new Rng(seed, 40, plan.index);
-  const rules = ZONES.map((_, z) => (z === PARKS ? null : rulesFor(settings, z)));
+  const rules = ZONES.map((_, z) => (isOpen(z) ? null : rulesFor(settings, z)));
   const alley = numberOf(settings, "alley-width");
   const skyline = numberOf(settings, "skyline") / 100;
   const tall = plan.index === 0 ? 1 : numberOf(settings, "small-island-height") / 100;
@@ -202,9 +206,12 @@ export function buildLots(
   /** The designs of the two buildings before this one. */
   let last: [number, number] = [-1, -1];
   const coast = coasts[plan.index] as Coast;
-  const sea = new Land(coasts, plan.index);
-  dressShore(extras, settings, coast, bridges, sea, new Rng(seed, 43, plan.index));
-  layHarbour(extras, settings, coast, bridges, sea, new Rng(seed, 44, plan.index));
+  // A map made from a sketch has no shore of its own: its water lies inside it.
+  if (!coast.edge) {
+    const sea = new Land(coasts, plan.index);
+    dressShore(extras, settings, coast, bridges, sea, new Rng(seed, 43, plan.index));
+    layHarbour(extras, settings, coast, bridges, sea, new Rng(seed, 44, plan.index));
+  }
 
   const addLot = (lot: Poly, zone: number, building: number, park: number, firstPath: number) => {
     lots.push(lot, zone);
@@ -223,12 +230,13 @@ export function buildLots(
   ): boolean => {
     const size = area(lot);
     // Now and then shops with a car park in front, on a corner where everybody passes.
-    const odds = zone === SUBURBS ? (corner > 0 ? 3 : 0.4) : MALLS.includes(zone) ? 1 : 0;
+    const some = MALLS.includes(zone) ? 1 : zone === MALL_ZONE ? Infinity : 0;
+    const odds = zone === SUBURBS ? (corner > 0 ? 3 : 0.4) : some;
     const mall = odds > 0 && mallDice.next() < malls * odds;
     const spot = roomIn(lot, ux, uy, mall ? 2 : r.garden, size);
     if (!spot) return false;
     // Along a street the fronts close up and only the depth shrinks; elsewhere both do.
-    const street = r.garden === 0 || mall;
+    const street = r.garden === 0 || mall || zone === ROWS;
     const goal = clamp(mall ? 0.86 : r.cover, 0.01, 1) * size;
     let width = spot.hi - spot.lo;
     let deep = spot.deep;
@@ -310,9 +318,13 @@ export function buildLots(
       const far = Math.sqrt(dx * dx + dy * dy) / cityRadiusAt(plan, atan2(dy, dx));
       const from = extras.pathCount;
       extras.land = land;
-      const park = layPark(extras, land, far < middle * 1.7, parks, green);
+      const urban = far < middle * 1.7;
+      const park =
+        zone === PARKS
+          ? layPark(extras, land, urban, parks, green)
+          : layOpen(extras, land, zone, urban, parks, green);
       extras.land = null;
-      addLot(land, PARKS, -1, park, from);
+      addLot(land, zone, -1, park, from);
       continue;
     }
     const box = tightBox(land);

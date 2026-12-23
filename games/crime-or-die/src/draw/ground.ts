@@ -196,6 +196,25 @@ export function coastMesh(coast: Coast): Uint8Array<ArrayBuffer> {
   const edge: Side = (i) => spot(i, 0);
   const below = (i: number): number => at(drop, i);
 
+  const slab = () => {
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n;
+      triangle(
+        out,
+        mx,
+        my,
+        at(city, i * 2),
+        at(city, i * 2 + 1),
+        at(city, j * 2),
+        at(city, j * 2 + 1),
+        SURFACE.asphalt,
+        NO_ZONE,
+      );
+    }
+    return out.done();
+  };
+  if (coast.edge) return slab();
+
   strip(
     edge,
     (i) => out2sea(i, of(shallow, i)),
@@ -270,21 +289,7 @@ export function coastMesh(coast: Coast): Uint8Array<ArrayBuffer> {
     return spot(i, Math.max(wallTop(i), d - PROMENADE));
   };
   strip(wide, road, () => SURFACE.pavement);
-  for (let i = 0; i < n; i++) {
-    const j = (i + 1) % n;
-    triangle(
-      out,
-      mx,
-      my,
-      at(city, i * 2),
-      at(city, i * 2 + 1),
-      at(city, j * 2),
-      at(city, j * 2 + 1),
-      SURFACE.asphalt,
-      NO_ZONE,
-    );
-  }
-  return out.done();
+  return slab();
 }
 
 function polysMesh(
@@ -481,7 +486,8 @@ export function coastRoadMesh(coasts: Coast[], widths: Widths): Uint8Array<Array
   const out = new Packer();
   const road = ROAD.avenue;
   const half = (widths[road] as number) / 2;
-  for (const { city } of coasts) {
+  for (const { city, edge } of coasts) {
+    if (edge) continue;
     const n = city.length / 2;
     let along = 0;
     for (let i = 0; i < n; i++) {

@@ -49,6 +49,18 @@ const TOWN: Spread = {
   industry: 1,
   "leisure-coast": 1,
   parks: 1,
+  "old-town": 1,
+  "city-blocks": 1,
+  "row-houses": 1,
+  apartments: 1,
+  campus: 1,
+  shopping: 1,
+  railway: 0.4,
+  grassland: 0.4,
+  woodland: 0.3,
+  wetland: 0.2,
+  cemetery: 0.6,
+  square: 1,
 };
 const LAMPS: Spread = { ...TOWN, suburbs: 0.75, industry: 0.8, countryside: 0.05 };
 const TREES: Spread = {
@@ -70,9 +82,25 @@ const RUBBISH: Spread = {
   "leisure-coast": 0.5,
 };
 const HOMES: Spread = { suburbs: 1 };
-const NEAT: Spread = { downtown: 1, "rich-side": 1.4, "leisure-coast": 1 };
-const WILD: Spread = { parks: 1, countryside: 1 };
-const GARDENS: Spread = { suburbs: 1, "rich-side": 1 };
+const NEAT: Spread = {
+  downtown: 1,
+  "rich-side": 1.4,
+  "leisure-coast": 1,
+  "old-town": 0.8,
+  "city-blocks": 0.6,
+};
+/** Grassland is open: a lone tree now and then. */
+const WILD: Spread = {
+  parks: 1,
+  countryside: 1,
+  grassland: 0.08,
+  woodland: 1,
+  wetland: 0.15,
+  cemetery: 0.6,
+  campus: 0.3,
+  apartments: 0.4,
+};
+const GARDENS: Spread = { suburbs: 1, "rich-side": 1, "row-houses": 0.4 };
 
 /** Big kinds first: from far away only the first few are drawn. */
 export const THINGS: ThingKind[] = [
@@ -229,6 +257,9 @@ export function thingsOnBlock(city: City, totals: Totals, n: number, block: numb
           passed += len;
           continue;
         }
+        // Beside water, a path or the edge of the map there is no road to stand on.
+        const onRoad = thing.setting === "parked-cars" || (thing.offset ?? 0) < 0;
+        if (onRoad && p.tag[edge] === ROAD.none) return;
         let along = at - passed;
         const dice = unit(hash(city.thingSeed, kind, i, 2));
         const ux = ex / len;

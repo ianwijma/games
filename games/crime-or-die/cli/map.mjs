@@ -1,7 +1,8 @@
 // The map generator from the command line: look around, take pictures and compare versions.
 // Run `npm run map -w @games/crime-or-die -- help`.
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { setDefaultAutoSelectFamilyAttemptTimeout } from "node:net";
+import { homedir, tmpdir } from "node:os";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createServer } from "vite";
@@ -24,6 +25,10 @@ Commands
   browsers             Is the map the same in Chromium, Firefox and WebKit?
   settings [words]     Every setting with its range.
   guide                A web page about this tool, with a builder for commands and links.
+  real <lat,lon>       A real place as a map, from OpenStreetMap. --km 2.4 is how wide, --stretch 1.3
+                       makes it bigger than life, --name is what it is called. After it: x,y,height
+                       for more pictures. The data is kept, so a second time asks nobody.
+  sketch <file>        A map saved on the drawing page. Also "zones" (every zone once) and "example".
 
 Where
   street:downtown      A place by kind. "places" lists them all. Add #2 for the second one, #3…
@@ -69,7 +74,10 @@ for (let i = 0; i < args.length; i++) {
   else flags[args[i].slice(2)] = args[++i];
 }
 const [command = "help", ...rest] = words;
-const OWN = "as height size columns each only by out seeds site preset preset-file link".split(" ");
+const OWN =
+  "as height size columns each only by out seeds site preset preset-file link km stretch name".split(
+    " ",
+  );
 
 function fail(why) {
   console.error(why);
@@ -82,7 +90,9 @@ const server = await createServer({
   logLevel: "error",
   appType: "mpa",
   server: { port: 0, host: "127.0.0.1", hmr: false, watch: null },
-  optimizeDeps: { noDiscovery: true },
+  // Several of these can run at once, so each keeps its own prepared packages.
+  cacheDir: join(tmpdir(), `crime-map-${process.pid}`),
+  optimizeDeps: { noDiscovery: true, include: ["clipper-lib"] },
 });
 const cod = await server.ssrLoadModule("/cli/node.ts");
 
@@ -505,6 +515,37 @@ const commands = {
     console.log(join(dir, "index.html"));
   },
 
+  async real() {
+    const [lat, lon] = (rest[0] ?? fail("Where? real 52.3702,4.8952")).split(",").map(Number);
+    const width = Number(flags.km ?? 2.4) * 1000;
+    const name = String(flags.name ?? "Real place");
+    const place = { name, lat, lon, width, height: width, stretch: Number(flags.stretch ?? 1.3) };
+    const kept = join(outDir, "osm", `${lat},${lon},${width}-2.json`);
+    if (!existsSync(kept)) {
+      // Node gives up on an address after a quarter of a second, too soon for the other side of
+      // the world.
+      setDefaultAutoSelectFamilyAttemptTimeout(5000);
+      const answer = await fetch("https://overpass-api.de/api/interpreter", {
+        method: "POST",
+        headers: { "User-Agent": "map-import-prototype/0.1" },
+        body: new URLSearchParams({ data: cod.question(place) }),
+      });
+      const text = await answer.text();
+      if (!answer.ok || !text.startsWith("{")) fail(`${answer.status} ${text.slice(0, 300)}`);
+      mkdirSync(dirname(kept), { recursive: true });
+      writeFileSync(kept, text);
+    }
+    await showSketch(cod.sketchOf(place, JSON.parse(readFileSync(kept, "utf8"))));
+  },
+
+  async sketch() {
+    const own = { zones: cod.ZONE_SAMPLES, example: cod.EXAMPLE };
+    const what = rest[0] ?? fail("Which one? sketch zones, sketch example or a saved file");
+    const file = resolve(process.env.INIT_CWD ?? process.cwd(), what);
+    const sketch = own[what] ?? cod.readSketch(existsSync(file) ? readFileSync(file, "utf8") : "");
+    await showSketch(sketch ?? fail(`${what} is not a saved map.`));
+  },
+
   async browsers() {
     const codes = {};
     for (const name of ["chromium", "firefox", "webkit"]) {
@@ -522,6 +563,48 @@ const commands = {
   },
 };
 
+/** Makes the city of a sketch, tells about it and takes pictures of the places after the first word. */
+async function showSketch(sketch) {
+  const s = { ...settings, ...cod.SKETCH_DEFAULTS, ...changedSettings() };
+  const start = performance.now();
+  const { city, report } = cod.makeSketchCity(sketch, s);
+  const ms = performance.now() - start;
+  const [island] = city.islands;
+  console.log(
+    `${sketch.name}: ${city.code}, ${island.buildingKind.length} buildings, ${JSON.stringify(report)}, ` +
+      `${sketch.roads.length} roads, sketch ${Math.round(cod.writeSketch(sketch).length / 1024)} KB, ` +
+      `made ${Math.round(ms)} ms`,
+  );
+  const zones = cod.ZONES.map((zone, z) => [
+    zone,
+    island.blocks.kind.filter((k) => k === z).length,
+  ]);
+  console.log(
+    `  blocks: ${zones
+      .filter(([, n]) => n > 0)
+      .sort((a, b) => b[1] - a[1])
+      .map(([zone, n]) => `${zone} ${n}`)
+      .join(", ")}`,
+  );
+  for (const f of cod.inspect(city)) console.log(`  ${f.count} ${f.what} at ${f.x},${f.y}`);
+  const { browser, page } = await openPage();
+  const [w, h] = flags.size ? [width, height] : [900, 900];
+  const code = await page.evaluate(
+    ([k, s, w, h]) => window.cod.loadSketch(k, s, w, h),
+    [sketch, s, w, h],
+  );
+  if (code !== city.code) console.log(`  the browser made another map: ${code}`);
+  for (const where of ["0,0,0", ...rest.slice(1)]) {
+    const [x, y, high] = where.split(",").map(Number);
+    const image = await page.evaluate((c) => window.cod.single(c), { x, y, height: high });
+    write(
+      `sketch-${sketch.name}-${high === 0 ? "all" : where}`.replace(/[^a-z0-9-]+/gi, "-"),
+      image,
+    );
+  }
+  await browser.close();
+}
+
 /** Only the settings given on the command line. */
 function changedSettings() {
   return Object.fromEntries(
@@ -535,4 +618,5 @@ try {
   await (commands[command] ?? (() => fail(`No command "${command}".\n\n${HELP}`)))();
 } finally {
   await server.close();
+  rmSync(server.config.cacheDir, { recursive: true, force: true });
 }

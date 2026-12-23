@@ -1,6 +1,7 @@
 /** The page the CLI drives: makes a city, takes pictures of it and glues them together. */
 import { type Camera, CityView } from "../src/draw/index";
 import { makeCity, type Settings } from "../src/map/index";
+import { makeSketchCity, type Sketch } from "../src/sketch/index";
 
 export interface Picture {
   label: string;
@@ -16,6 +17,17 @@ const cod = {
     canvas.style.width = `${width}px`;
     canvas.style.height = `${height}px`;
     const city = makeCity(settings);
+    view.look = settings;
+    view.addCity(city);
+    view.settle();
+    return city.code;
+  },
+
+  /** The same for a map made from a drawing or a real place. */
+  loadSketch(sketch: Sketch, settings: Settings, width: number, height: number) {
+    canvas.style.width = `${width}px`;
+    canvas.style.height = `${height}px`;
+    const { city } = makeSketchCity(sketch, settings);
     view.look = settings;
     view.addCity(city);
     view.settle();

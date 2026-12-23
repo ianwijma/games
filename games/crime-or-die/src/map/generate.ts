@@ -16,7 +16,7 @@ import {
 } from "./types";
 
 /** Each step gets its own seed, so a reroll of one leaves the dice of the others alone. */
-function seedOf(settings: Settings, step: string): number {
+export function seedOf(settings: Settings, step: string): number {
   return hash(
     hashText(String(settings.seed)),
     hashText(step),
@@ -28,7 +28,7 @@ function seedOf(settings: Settings, step: string): number {
 const LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
 /** A short code over every number of the map. */
-function codeOf(islands: Island[], bridges: Bridge[]): string {
+export function codeOf(islands: Island[], bridges: Bridge[]): string {
   let h = 0x811c9dc5;
   const eat = (a: Float32Array | Uint32Array | Uint8Array | Int32Array) => {
     const bytes = new Uint8Array(a.buffer, a.byteOffset, a.byteLength);
