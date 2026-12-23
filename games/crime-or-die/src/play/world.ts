@@ -12,14 +12,14 @@ import {
   drive,
   driveOf,
   HANDS_OFF,
+  type Help,
   hang,
   harm,
-  type Help,
   inBox,
   parked,
-  speedOf,
   STEP,
   type Steering,
+  speedOf,
   type Trailer,
   turnTo,
 } from "../drive/car";
@@ -28,8 +28,8 @@ import {
   BUILDING_STRIDE,
   type City,
   DESIGNS,
-  holds,
   type House,
+  holds,
   measure,
   type Poly,
   SPOT,
@@ -407,7 +407,8 @@ export class World {
     this.score -= wanted.price;
     const { style, hero } = this;
     // Another look every time: the dice are the clock.
-    const roll = (k: number) => Math.floor((Math.sin(this.now * 91.7 + k * 12.9) * 0.5 + 0.5) * 215) + 30;
+    const roll = (k: number) =>
+      Math.floor((Math.sin(this.now * 91.7 + k * 12.9) * 0.5 + 0.5) * 215) + 30;
     if (wanted.does === "clothes") style.top = [roll(1), roll(2), roll(3)];
     else if (wanted.does === "hair") style.hair = [roll(4), roll(5), roll(6)];
     else if (wanted.does === "shoes") style.shoes = 1.12;

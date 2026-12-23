@@ -86,7 +86,8 @@ export class Grid {
   }
   /** True when every cell of a rectangle passes. Outside the shop is solid. */
   all(i0: number, j0: number, i1: number, j1: number, ok: (cell: number) => boolean): boolean {
-    for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) if (!ok(this.at(i, j))) return false;
+    for (let j = j0; j < j1; j++)
+      for (let i = i0; i < i1; i++) if (!ok(this.at(i, j))) return false;
     return true;
   }
   fill(i0: number, j0: number, i1: number, j1: number, value: number, over = true) {
@@ -433,7 +434,11 @@ function attempt(
     grid.fill(i - r, j - r, i + r + 1, j + r + 1, KEPT, false);
   };
   const enter = { a: room.door, b: 1 };
-  grid.fill(...cell({ a0: room.door - half, a1: room.door + half, b0: WALL, b1: 2.3 }), KEPT, false);
+  grid.fill(
+    ...cell({ a0: room.door - half, a1: room.door + half, b0: WALL, b1: 2.3 }),
+    KEPT,
+    false,
+  );
   const walk = (from: Point, to: Point) => {
     for (const p of grid.path(from, to) ?? []) keep(p, 1);
   };
@@ -509,12 +514,9 @@ function furnish(
       const room = flat ? cols : j1 - j0;
       let at = spread ? rng.int(Math.max(1, room - n)) : 0;
       for (let k = 0; k + n <= room && done < wanted; ) {
-        const [i, j] = flat
-          ? [at, turn === 0 ? j1 - m : j0]
-          : [turn === 1 ? 0 : cols - m, j0 + at];
+        const [i, j] = flat ? [at, turn === 0 ? j1 - m : j0] : [turn === 1 ? 0 : cols - m, j0 + at];
         const fits = at + n <= room;
-        const put =
-          fits && rng.next() < fill && f.try(thing, i, j, turn, { front, round: 0 });
+        const put = fits && rng.next() < fill && f.try(thing, i, j, turn, { front, round: 0 });
         if (put) done++;
         const step = put ? n : 1;
         k += step;
@@ -616,9 +618,7 @@ function furnish(
             if (at + size > block - 4) t += block - at - 1;
             continue;
           }
-          const [i, j] = across
-            ? [i0 + t, j0 + off + k * pitch]
-            : [i0 + off + k * pitch, j0 + t];
+          const [i, j] = across ? [i0 + t, j0 + off + k * pitch] : [i0 + off + k * pitch, j0 + t];
           if (done >= wanted) return;
           const turn = (across ? (k % 2 === 0 ? 0 : 2) : k % 2 === 0 ? 1 : 3) as Turn;
           if (rng.next() < fill && besides(grid, i, j, w, d, across, aisle)) {

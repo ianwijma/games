@@ -59,7 +59,10 @@ const SIGNS: Record<string, Neon> = {
   "garage-shops": { roof: { part: 1, words: ["PARKING"], chance: 1 } },
   "news-tower": { screen: { part: 0 } },
   "food-hall": { roof: { part: 0, words: ["FOOD", "EATS"], chance: 1 } },
-  "capsule-hotel": { roof: { part: 0, words: ["SLEEP"], chance: 0.8 }, blades: { part: 0, most: 1 } },
+  "capsule-hotel": {
+    roof: { part: 0, words: ["SLEEP"], chance: 0.8 },
+    blades: { part: 0, most: 1 },
+  },
   "bowling-hall": { flat: { part: 0, words: ["BOWLING"] } },
   brewery: { flat: { part: 1, words: ["BEER"] } },
   gallery: { flat: { part: 0, words: ["ART"] } },
@@ -123,11 +126,22 @@ export function buildingSigns(
       const deep = 4.6;
       const [u, v] = [(p.u0 + p.u1) / 2, p.v0 + deep / 2 + 0.3];
       const z = p.top + 1.6;
-      const got = putSign(signs, word, ...at(u, v), way, z + 0.25, 0.6, [wide, deep], colour, roll(dice, 4));
+      const got = putSign(
+        signs,
+        word,
+        ...at(u, v),
+        way,
+        z + 0.25,
+        0.6,
+        [wide, deep],
+        colour,
+        roll(dice, 4),
+      );
       const w = got / 2 + 0.4;
       o.box([u - w, u + w], [v - 2.3, v + 2.3], [z, z + 0.18], [30, 24, 40]);
       for (const a of [u - w + 0.4, u + w - 0.4]) {
-        for (const b of [v - 1.6, v + 1.6]) o.box([a - 0.12, a + 0.12], [b - 0.12, b + 0.12], [p.top, z], [70, 62, 78]);
+        for (const b of [v - 1.6, v + 1.6])
+          o.box([a - 0.12, a + 0.12], [b - 0.12, b + 0.12], [p.top, z], [70, 62, 78]);
       }
       halo(glows, at(u, v), way, got + 9, 13, z, colour, 95);
     }
@@ -139,12 +153,28 @@ export function buildingSigns(
       const colour = colourOf(dice, 6);
       const [u, v] = [(p.u0 + p.u1) / 2, (p.v0 + p.v1) / 2];
       const [w, b] = [p.u1 - p.u0, p.v1 - p.v0];
-      putSign(signs, word, ...at(u, v), way, p.top + 0.12, 0.55, [w - 1, b - 0.6], colour, roll(dice, 7) * 0.9);
+      putSign(
+        signs,
+        word,
+        ...at(u, v),
+        way,
+        p.top + 0.12,
+        0.55,
+        [w - 1, b - 0.6],
+        colour,
+        roll(dice, 7) * 0.9,
+      );
       halo(glows, at(u, v), way, w + 6, b + 6, p.top, colour, 90);
       // Light bulbs round the edge.
       for (let a = p.u0 + 0.4; a < p.u1; a += 1.5) {
         for (const e of [p.v0 + 0.2, p.v1 - 0.2]) {
-          o.box([a - 0.12, a + 0.12], [e - 0.12, e + 0.12], [p.top, p.top + 0.15], [255, 226, 150], PATTERN.light);
+          o.box(
+            [a - 0.12, a + 0.12],
+            [e - 0.12, e + 0.12],
+            [p.top, p.top + 0.15],
+            [255, 226, 150],
+            PATTERN.light,
+          );
         }
       }
     }
@@ -174,9 +204,21 @@ export function buildingSigns(
       const colour = colourOf(dice, 20 + k);
       // Seen from above it is a bright bar over the pavement, with a darker frame.
       o.box([u - 0.34, u + 0.34], [p.v0 - 2.3, p.v0], [5.2, high], [40, 32, 52]);
-      o.box([u - 0.2, u + 0.2], [p.v0 - 2.2, p.v0 - 0.15], [high, high + 0.1], colour, PATTERN.light);
+      o.box(
+        [u - 0.2, u + 0.2],
+        [p.v0 - 2.2, p.v0 - 0.15],
+        [high, high + 0.1],
+        colour,
+        PATTERN.light,
+      );
       for (const s of [-0.36, 0.34]) {
-        o.box([u + s, u + s + 0.02], [p.v0 - 2.1, p.v0 - 0.3], [5.6, high - 0.4], colour, PATTERN.light);
+        o.box(
+          [u + s, u + s + 0.02],
+          [p.v0 - 2.1, p.v0 - 0.3],
+          [5.6, high - 0.4],
+          colour,
+          PATTERN.light,
+        );
       }
       halo(glows, at(u, p.v0 - 1.4), way, 6.5, 7.5, high, colour, 105);
       halo(glows, at(u, p.v0 - 3), way, 8, 9, 0, colour, 60);
@@ -200,7 +242,13 @@ export function buildingSigns(
           const a = u - w + (2 * w * i) / cols;
           const c = roll(dice, 40 + i * 7 + k) < 0.45 ? colour : colourOf(dice, 60 + i + k * 9);
           const dim = 0.55 + 0.45 * roll(dice, 80 + i * 3 + k);
-          o.box([a + 0.04, a + (2 * w) / cols - 0.04], [v0, v1], [z, z + 0.3], [c[0] * dim, c[1] * dim, c[2] * dim], PATTERN.light);
+          o.box(
+            [a + 0.04, a + (2 * w) / cols - 0.04],
+            [v0, v1],
+            [z, z + 0.3],
+            [c[0] * dim, c[1] * dim, c[2] * dim],
+            PATTERN.light,
+          );
         }
       }
       halo(glows, at(u, p.v0 - 3), way, w * 2 + 9, 14, low, colour, 120);

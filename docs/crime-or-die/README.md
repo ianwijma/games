@@ -21,7 +21,7 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | Decided (rows 1 to 166)    | Loop, quota, cash and banking, police, death and arrest, vehicles, weapons, shop, settings, controls, HUD, day end, game over, audio, and the main map rules. |
 | Open owner questions       | See [open-questions.md](open-questions.md). Small gaps with a proposed answer are in [Open points](#open-points).                                             |
 | Waits for playtest numbers | Exact timings, respawn spots, item and target prices (row 96). Every map range in [map.md](map.md).                                                           |
-| Next                       | The [map generator](map-generator.md): chunks 1 and 2 are built, chunk 3 is life and art (row 158), then a railway (row 183).                                 |
+| Next                       | The [map generator](map-generator.md): chunks 1 and 2 and the first version of chunk 3, life and art (row 194), are built. Then a railway (row 183).          |
 
 ## Player journey
 

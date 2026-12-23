@@ -10,7 +10,7 @@ function rooms(kind: ShopKind, seeds: number): Room[] {
   for (let k = 0; k < seeds; k++) {
     const t = seeds > 1 ? k / (seeds - 1) : 0;
     const wide = kind.wide[0] + (kind.wide[1] - kind.wide[0]) * t;
-    const deep = kind.deep[0] + (kind.deep[1] - kind.deep[0]) * ((k * 7) % seeds) / seeds;
+    const deep = kind.deep[0] + ((kind.deep[1] - kind.deep[0]) * ((k * 7) % seeds)) / seeds;
     out.push(layoutOf(kind, wide, deep, 1000 + k));
   }
   return out;
@@ -97,7 +97,8 @@ describe("the shops", () => {
       open++;
       kinds.set(unit.kind.id, (kinds.get(unit.kind.id) ?? 0) + 1);
       expect(unit.wide).toBeLessThanOrEqual(house.width + 0.01);
-      expect(unit.deep).toBeLessThanOrEqual(house.depth + 0.01);
+      // An entrance may stand a bit before the front.
+      expect(unit.deep).toBeLessThanOrEqual(house.depth * 1.12 + 0.01);
       expect(unit.wide).toBeGreaterThanOrEqual(unit.kind.wide[0] - 0.01);
       expect(unitOf(city, house)).toEqual(unit);
     }

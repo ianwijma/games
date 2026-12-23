@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from "vitest";
 import { parkedIn } from "../draw/props";
-import { HANDS_OFF, hang, speedOf, STEP } from "../drive/car";
+import { HANDS_OFF, hang, STEP, speedOf } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
 import { type City, defaults, makeCity } from "../map/index";
 import { Flow } from "../traffic/flow";
@@ -205,6 +205,23 @@ describe("playing", () => {
       expect(world.inside, `out of ${kind}`).toBeNull();
       expect(world.buy(0)).toBe(false);
     }
+  });
+
+  test("nothing of the building or the street stands before the door of a shop", () => {
+    const { world, run } = start(0, 0);
+    const { hero } = world;
+    let [tried, open] = [0, 0];
+    for (const kind of new Set(world.open.map((u) => u.kind.id))) {
+      for (let k = 0; k < 3; k++) {
+        if (!world.visit(kind)) continue;
+        tried++;
+        run(1.3, { toward: Math.atan2(hero.dy, hero.dx), push: 0.8 });
+        if (world.inside) open++;
+      }
+    }
+    // Now and then a tree or a parked car is in the way: then you walk round it.
+    expect(tried).toBeGreaterThan(80);
+    expect(open / tried).toBeGreaterThan(0.93);
   });
 
   test("water: you swim, a car sinks", () => {

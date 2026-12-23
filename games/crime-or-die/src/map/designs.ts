@@ -41,6 +41,8 @@ export interface Design {
   zones: Partial<Record<ZoneName, number>>;
   /** Needs a footprint of at least this width and depth. */
   room?: [number, number];
+  /** Looks silly on a footprint wider than this. */
+  widest?: number;
   /** Never higher than this many floors. */
   most?: number;
   /** Compared with the height the zone gives it. */
@@ -782,7 +784,9 @@ DESIGNS.push(
   // With a car park in front.
   {
     name: "gas-station",
-    zones: { suburbs: 6, "poor-side": 4, industry: 5 },
+    zones: { suburbs: 9, "poor-side": 7, industry: 8 },
+    room: [22, 31],
+    widest: 44,
     most: 1,
     park: 0.6,
     parts: [
@@ -795,6 +799,8 @@ DESIGNS.push(
   {
     name: "drive-through",
     zones: { suburbs: 5, "poor-side": 2, industry: 4, "leisure-coast": 4 },
+    room: [22, 28],
+    widest: 50,
     most: 1,
     park: 0.5,
     parts: [
@@ -933,10 +939,7 @@ DESIGNS.push(
     zones: { countryside: 14, industry: 9, suburbs: 1 },
     room: [16, 10],
     most: 1,
-    parts: [
-      box(0, 1, 0.04, 0.8, { up: 1, ...shop }),
-      box(0.62, 0.94, 0.8, 1, { cap: 3, skin: 1 }),
-    ],
+    parts: [box(0, 1, 0.04, 0.8, { up: 1, ...shop }), box(0.62, 0.94, 0.8, 1, { cap: 3, skin: 1 })],
   },
 );
 
@@ -989,6 +992,7 @@ export function pickDesign(
   const weights = DESIGNS.map((d, i) => {
     if ((d.park !== undefined) !== mall) return 0;
     if (d.room && (width < d.room[0] || depth < d.room[1])) return 0;
+    if (d.widest && width > d.widest) return 0;
     if (last[0] === i && last[1] === i) return 0;
     return (d.zones[name] ?? 0) * (last[0] === i ? 0.4 : 1);
   });

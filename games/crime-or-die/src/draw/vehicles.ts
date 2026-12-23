@@ -3,7 +3,7 @@
  * straight down, so what you know them by is the roof: its shape, and what lies on it. Everything is
  * measured from the middle, along the way it looks.
  */
-import { type Rgb, type TrailerName, type Vehicle } from "../drive/vehicles";
+import type { Rgb, TrailerName, Vehicle } from "../drive/vehicles";
 import { type Colour, PATTERN, type Solids } from "./solids";
 
 export interface Dress {

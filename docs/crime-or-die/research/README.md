@@ -1,7 +1,7 @@
 # Crime or Die: research
 
 Raw research notes behind the map study (01 to 17), the phone controls (20), the
-map generator (18, 19, 21 to 27) and life in the city (28 to 34). Files are verbatim researcher reports, except 18,
+map generator (18, 19, 21 to 27) and life in the city (28 to 35). Files are verbatim researcher reports, except 18,
 19 and 21: those are shortened.
 
 Tags mark confidence: V/M = verified or measured, I/G/E = inferred, guessed or estimated. File 20 also uses S = search summary only.
@@ -50,3 +50,4 @@ For chunk 3 (row 194 of [decisions-2.md](../decisions-2.md)). The lists, names a
 | `32-entering-buildings-and-downtown.md`    | Walking in without loading, 32 new buildings, neon and signs                                      |
 | `33-weather.md`                            | Rain, snow and fog from above, and where weather does not come                                    |
 | `34-day-and-night.md`                      | A smooth day with an orange morning and evening: light table, shadows, lamps                      |
+| `35-traffic-at-scale.md`                   | How other games keep traffic cheap, and what we take from that                                    |

@@ -1,9 +1,9 @@
 /** Walking and driving through the map yourself: the thumb stick, the keys, the buttons and what you see. */
 import { useEffect, useRef, useState } from "react";
 import type { CityView } from "../draw/index";
-import { speedOf, STEP } from "../drive/car";
-import { type Goods, SHOP_KINDS } from "../shops/kinds";
+import { STEP, speedOf } from "../drive/car";
 import type { Wish } from "../play/world";
+import { type Goods, SHOP_KINDS } from "../shops/kinds";
 
 const KEYS: Record<string, "up" | "down" | "left" | "right" | "hand" | "run"> = {
   ArrowUp: "up",

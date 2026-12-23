@@ -99,15 +99,7 @@ export type ThingName = keyof typeof THING_SIZE;
  * free on the floor, `corner`, `staff` against the wall behind the counter, `kitchen` free behind the
  * counter, `counter` near the till, `back` in the room behind.
  */
-export type Rule =
-  | "wall"
-  | "rows"
-  | "island"
-  | "corner"
-  | "staff"
-  | "kitchen"
-  | "counter"
-  | "back";
+export type Rule = "wall" | "rows" | "island" | "corner" | "staff" | "kitchen" | "counter" | "back";
 
 export interface Fixture {
   thing: ThingName;
@@ -263,7 +255,12 @@ export const SHOP_KINDS: ShopKind[] = [
       { thing: "sacks", rule: "corner", count: [1, 2] },
       { thing: "crates", rule: "back", count: [3, 7], tone: 0 },
     ],
-    goods: [item("Helmet", 120), item("Big bag", 90), item("Rope", 25), item("Army coat", 110, "clothes")],
+    goods: [
+      item("Helmet", 120),
+      item("Big bag", 90),
+      item("Rope", 25),
+      item("Army coat", 110, "clothes"),
+    ],
   },
   {
     id: "supermarket",
@@ -276,7 +273,14 @@ export const SHOP_KINDS: ShopKind[] = [
     ],
     wide: [24, 60],
     deep: [15, 34],
-    zones: { suburbs: 4, "poor-side": 4, industry: 1, downtown: 2, waterfront: 2, "rich-side": 1.5 },
+    zones: {
+      suburbs: 4,
+      "poor-side": 4,
+      industry: 1,
+      downtown: 2,
+      waterfront: 2,
+      "rich-side": 1.5,
+    },
     fits: { supermarket: 9, "market-hall": 4, "food-hall": 2 },
     floor: { colour: [206, 204, 198], pattern: "tiles" },
     wall: [212, 216, 210],
@@ -297,7 +301,12 @@ export const SHOP_KINDS: ShopKind[] = [
       { thing: "pallet", rule: "back", count: [4, 9] },
       { thing: "safe", rule: "back", count: [1, 1] },
     ],
-    goods: [item("Sandwich", 8, "snack"), item("Milk", 4, "snack"), item("Frozen lasagne", 9), item("One lemon", 1)],
+    goods: [
+      item("Sandwich", 8, "snack"),
+      item("Milk", 4, "snack"),
+      item("Frozen lasagne", 9),
+      item("One lemon", 1),
+    ],
   },
   {
     id: "corner",
@@ -310,7 +319,14 @@ export const SHOP_KINDS: ShopKind[] = [
     ],
     wide: [8, 18],
     deep: [9, 18],
-    zones: { downtown: 4, "poor-side": 5, waterfront: 3, "leisure-coast": 4, suburbs: 1.6, "rich-side": 1.6 },
+    zones: {
+      downtown: 4,
+      "poor-side": 5,
+      waterfront: 3,
+      "leisure-coast": 4,
+      suburbs: 1.6,
+      "rich-side": 1.6,
+    },
     fits: { "corner-shop": 5, store: 2, tenement: 1.6 },
     floor: { colour: [192, 194, 200], pattern: "tiles" },
     wall: [200, 196, 206],
@@ -331,7 +347,12 @@ export const SHOP_KINDS: ShopKind[] = [
       { thing: "crates", rule: "back", count: [3, 6] },
       { thing: "toilet", rule: "back", count: [0, 1] },
     ],
-    goods: [item("Slush", 3, "snack"), item("Hot dog", 5, "snack"), item("Lucky ticket", 2), item("Battery", 6)],
+    goods: [
+      item("Slush", 3, "snack"),
+      item("Hot dog", 5, "snack"),
+      item("Lucky ticket", 2),
+      item("Battery", 6),
+    ],
   },
   {
     id: "gas",
@@ -364,7 +385,12 @@ export const SHOP_KINDS: ShopKind[] = [
       { thing: "toilet", rule: "back", count: [1, 2] },
       { thing: "crates", rule: "back", count: [2, 5] },
     ],
-    goods: [item("Repair kit", 80, "repair"), item("Coffee", 3, "coffee"), item("Crisps", 3, "snack"), item("Jerrycan", 25)],
+    goods: [
+      item("Repair kit", 80, "repair"),
+      item("Coffee", 3, "coffee"),
+      item("Crisps", 3, "snack"),
+      item("Jerrycan", 25),
+    ],
   },
   {
     id: "chicken",
@@ -402,7 +428,11 @@ export const SHOP_KINDS: ShopKind[] = [
       { thing: "icebox", rule: "back", count: [2, 3] },
       { thing: "toilet", rule: "back", count: [1, 2] },
     ],
-    goods: [item("Holy bucket", 14, "snack"), item("Three wings", 6, "snack"), item("Gravy", 2, "snack")],
+    goods: [
+      item("Holy bucket", 14, "snack"),
+      item("Three wings", 6, "snack"),
+      item("Gravy", 2, "snack"),
+    ],
   },
   {
     id: "burger",
@@ -440,7 +470,11 @@ export const SHOP_KINDS: ShopKind[] = [
       { thing: "icebox", rule: "back", count: [1, 3] },
       { thing: "toilet", rule: "back", count: [1, 2] },
     ],
-    goods: [item("Double Felony", 9, "snack"), item("Small fries", 4, "snack"), item("Paper crown", 2, "hair")],
+    goods: [
+      item("Double Felony", 9, "snack"),
+      item("Small fries", 4, "snack"),
+      item("Paper crown", 2, "hair"),
+    ],
   },
   {
     id: "pizza",
@@ -475,7 +509,11 @@ export const SHOP_KINDS: ShopKind[] = [
       { thing: "cafe", rule: "rows", aisle: 1, fill: 0.7, tone: 0 },
       { thing: "sacks", rule: "back", count: [2, 4] },
     ],
-    goods: [item("Slice", 4, "snack"), item("Whole pizza", 15, "snack"), item("Garlic knot", 2, "snack")],
+    goods: [
+      item("Slice", 4, "snack"),
+      item("Whole pizza", 15, "snack"),
+      item("Garlic knot", 2, "snack"),
+    ],
   },
   {
     id: "wraps",
@@ -581,7 +619,11 @@ export const SHOP_KINDS: ShopKind[] = [
       { thing: "plant", rule: "corner", count: [1, 2] },
       { thing: "sacks", rule: "back", count: [2, 5] },
     ],
-    goods: [item("Black coffee", 3, "coffee"), item("Doughnut", 3, "snack"), item("Triple shot", 6, "coffee")],
+    goods: [
+      item("Black coffee", 3, "coffee"),
+      item("Doughnut", 3, "snack"),
+      item("Triple shot", 6, "coffee"),
+    ],
   },
   {
     id: "diner",
@@ -619,7 +661,11 @@ export const SHOP_KINDS: ShopKind[] = [
       { thing: "toilet", rule: "back", count: [1, 2] },
       { thing: "icebox", rule: "back", count: [1, 2] },
     ],
-    goods: [item("Eggs over queasy", 8, "snack"), item("Pie of the day", 5, "snack"), item("Endless coffee", 2, "coffee")],
+    goods: [
+      item("Eggs over queasy", 8, "snack"),
+      item("Pie of the day", 5, "snack"),
+      item("Endless coffee", 2, "coffee"),
+    ],
   },
   {
     id: "aimless",
@@ -664,7 +710,12 @@ export const SHOP_KINDS: ShopKind[] = [
       { thing: "pallet", rule: "back", count: [8, 18] },
       { thing: "safe", rule: "back", count: [1, 1] },
     ],
-    goods: [item("Kayak", 180), item("Soap", 2), item("Teal hoodie", 35, "clothes"), item("Scented candle", 12)],
+    goods: [
+      item("Kayak", 180),
+      item("Soap", 2),
+      item("Teal hoodie", 35, "clothes"),
+      item("Scented candle", 12),
+    ],
   },
   {
     id: "club",
@@ -707,7 +758,12 @@ export const SHOP_KINDS: ShopKind[] = [
       { thing: "pallet", rule: "back", count: [8, 20] },
       { thing: "safe", rule: "back", count: [1, 1] },
     ],
-    goods: [item("Tub of mayo, 20 kg", 30, "snack"), item("96 toilet rolls", 40), item("Tyres", 160, "repair"), item("Shed", 700)],
+    goods: [
+      item("Tub of mayo, 20 kg", 30, "snack"),
+      item("96 toilet rolls", 40),
+      item("Tyres", 160, "repair"),
+      item("Shed", 700),
+    ],
   },
   {
     id: "furniture",
@@ -750,7 +806,12 @@ export const SHOP_KINDS: ShopKind[] = [
       { thing: "rack", rule: "back", count: [3, 8] },
       { thing: "safe", rule: "back", count: [1, 1] },
     ],
-    goods: [item("Chair called Nils", 40), item("Shelf, some screws", 70), item("Lamp", 25), item("Meatballs", 6, "snack")],
+    goods: [
+      item("Chair called Nils", 40),
+      item("Shelf, some screws", 70),
+      item("Lamp", 25),
+      item("Meatballs", 6, "snack"),
+    ],
   },
   {
     id: "department",
@@ -793,7 +854,12 @@ export const SHOP_KINDS: ShopKind[] = [
       { thing: "crates", rule: "back", count: [4, 9] },
       { thing: "safe", rule: "back", count: [1, 1] },
     ],
-    goods: [item("Silk suit", 600, "clothes"), item("Perfume", 90), item("Umbrella", 140), item("Gloves", 60)],
+    goods: [
+      item("Silk suit", 600, "clothes"),
+      item("Perfume", 90),
+      item("Umbrella", 140),
+      item("Gloves", 60),
+    ],
   },
   {
     id: "fashion",
@@ -831,7 +897,11 @@ export const SHOP_KINDS: ShopKind[] = [
       { thing: "dummy", rule: "island", count: [2, 4] },
       { thing: "crates", rule: "back", count: [3, 5] },
     ],
-    goods: [item("Plain jacket", 45, "clothes"), item("Loud shirt", 30, "clothes"), item("Hat", 15, "hair")],
+    goods: [
+      item("Plain jacket", 45, "clothes"),
+      item("Loud shirt", 30, "clothes"),
+      item("Hat", 15, "hair"),
+    ],
   },
   {
     id: "shoes",
@@ -867,7 +937,11 @@ export const SHOP_KINDS: ShopKind[] = [
       { thing: "chairs", rule: "rows", aisle: 2, fill: 0.7 },
       { thing: "crates", rule: "back", count: [4, 8] },
     ],
-    goods: [item("Fast trainers", 95, "shoes"), item("Quiet boots", 120, "shoes"), item("Socks", 5)],
+    goods: [
+      item("Fast trainers", 95, "shoes"),
+      item("Quiet boots", 120, "shoes"),
+      item("Socks", 5),
+    ],
   },
   {
     id: "thrift",
@@ -905,7 +979,11 @@ export const SHOP_KINDS: ShopKind[] = [
       { thing: "goods", rule: "island", count: [2, 5] },
       { thing: "crates", rule: "back", count: [4, 8] },
     ],
-    goods: [item("Dead man's cardigan", 12, "clothes"), item("Old wig", 8, "hair"), item("Stuffed owl", 30)],
+    goods: [
+      item("Dead man's cardigan", 12, "clothes"),
+      item("Old wig", 8, "hair"),
+      item("Stuffed owl", 30),
+    ],
   },
   {
     id: "drugs",
@@ -1124,7 +1202,12 @@ export const SHOP_KINDS: ShopKind[] = [
       { thing: "shelf", rule: "rows", aisle: 2, fill: 0.85 },
       { thing: "pallet", rule: "back", count: [3, 8] },
     ],
-    goods: [item("Repair kit", 75, "repair"), item("Crowbar", 30), item("Garden gnome", 20), item("Duct tape", 6)],
+    goods: [
+      item("Repair kit", 75, "repair"),
+      item("Crowbar", 30),
+      item("Garden gnome", 20),
+      item("Duct tape", 6),
+    ],
   },
   {
     id: "carparts",
@@ -1296,7 +1379,11 @@ export const SHOP_KINDS: ShopKind[] = [
       { thing: "shelf", rule: "rows", aisle: 1.5, fill: 0.7 },
       { thing: "crates", rule: "back", count: [3, 6] },
     ],
-    goods: [item("Rubber mask", 14, "hair"), item("Water pistol", 9), item("Board game, no dice", 22)],
+    goods: [
+      item("Rubber mask", 14, "hair"),
+      item("Water pistol", 9),
+      item("Board game, no dice", 22),
+    ],
   },
   {
     id: "pets",

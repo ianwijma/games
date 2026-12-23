@@ -168,12 +168,12 @@ export class Rounds {
     city.islands.forEach((island, n) => {
       for (const [w, water] of island.waters.entries()) {
         if (water.kind !== "river") continue;
-        this.fleet(upAndDown(new Stream(water), solid), hash(city.thingSeed, n, w, 408), RIVER_GAP, [
-          "speedboat",
-          "barge",
-          "barge",
-          "tug",
-        ]);
+        this.fleet(
+          upAndDown(new Stream(water), solid),
+          hash(city.thingSeed, n, w, 408),
+          RIVER_GAP,
+          ["speedboat", "barge", "barge", "tug"],
+        );
       }
     });
     shores.forEach((shore, n) => {
@@ -184,12 +184,12 @@ export class Rounds {
         "sailboat",
         "sailboat",
       ]);
-      this.fleet(roundIsland(shore, others, 210, solid), hash(city.thingSeed, n, 2, 409), SEA_GAP * 2, [
-        "trawler",
-        "ferry",
-        "tug",
-        "sailboat",
-      ]);
+      this.fleet(
+        roundIsland(shore, others, 210, solid),
+        hash(city.thingSeed, n, 2, 409),
+        SEA_GAP * 2,
+        ["trawler", "ferry", "tug", "sailboat"],
+      );
     });
   }
 
@@ -230,7 +230,8 @@ export class Rounds {
     const out: Rounder[] = [];
     for (const a of this.actors) {
       const { box } = a;
-      if (box[2] < x0 || box[0] > x1 || box[3] < y0 || box[1] > y1 || this.taken.has(a.id)) continue;
+      if (box[2] < x0 || box[0] > x1 || box[3] < y0 || box[1] > y1 || this.taken.has(a.id))
+        continue;
       const loop = a.loop();
       if (!loop) continue;
       const s = (a.dice * loop.long + now * a.speed) % loop.long;

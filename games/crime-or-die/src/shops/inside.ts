@@ -2,7 +2,7 @@
 import { Rng } from "../map/index";
 import { FOLK, type Look, lookOf } from "../traffic/folk";
 import { type Point, type Room, type Stand, WALL } from "./layout";
-import { type Unit } from "./units";
+import type { Unit } from "./units";
 
 export interface Person extends Point {
   da: number;

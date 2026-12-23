@@ -52,7 +52,8 @@ function implement(o: Solids, kind: Implement, clock: number) {
       o.box([-6.6, -3.1], [-1.1, 1.1], [0.6, 1.3], WOOD, PATTERN.planks);
       for (let k = 0; k < 8; k++) {
         const [a, b] = [-6.1 + (k % 4) * 0.85, k < 4 ? -0.5 : 0.5];
-        const c: Colour = k % 3 === 0 ? [214, 70, 110] : k % 3 === 1 ? [240, 190, 70] : [150, 90, 180];
+        const c: Colour =
+          k % 3 === 0 ? [214, 70, 110] : k % 3 === 1 ? [240, 190, 70] : [150, 90, 180];
         o.box([a - 0.34, a + 0.34], [b - 0.38, b + 0.38], [1.3, 1.55], c);
       }
   }
@@ -131,7 +132,14 @@ const BOAT: Record<BoatName, (o: Solids, dice: number, clock: number) => void> =
     for (let k = 0; k < 6; k++) {
       const z = 2 + k * 1.6;
       const deep = 4.4 * (1 - k / 6.4);
-      o.beam([0.9, 0, z], [0.9 - deep, deep * 0.34 * swing, z], 0.62 - k * 0.05, c, PATTERN.plain, 1.5);
+      o.beam(
+        [0.9, 0, z],
+        [0.9 - deep, deep * 0.34 * swing, z],
+        0.62 - k * 0.05,
+        c,
+        PATTERN.plain,
+        1.5,
+      );
     }
     o.beam([4.7, 0, 1.2], [1.2, 0.5 * swing, 7], 0.5, WHITE, PATTERN.plain, 0.3);
   },
@@ -200,7 +208,12 @@ export function drawRound(
     BOAT[r.boat](o, r.dice, clock);
     o.covered = null;
     if (life.dark > 0.2) {
-      life.glow(r.x + r.dx * long * 0.4, r.y + r.dy * long * 0.4, long * 0.7 + 4, [255, 230, 170, 90 * life.dark]);
+      life.glow(r.x + r.dx * long * 0.4, r.y + r.dy * long * 0.4, long * 0.7 + 4, [
+        255,
+        230,
+        170,
+        90 * life.dark,
+      ]);
     }
     return;
   }

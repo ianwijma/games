@@ -3,6 +3,7 @@
  * React, so the game can use it as it is: give it the steps of `generate` or a finished city, set the
  * camera, call `draw` every frame.
  */
+import { HANDS_OFF, STEP } from "../drive/car";
 import {
   Assembly,
   type City,
@@ -25,12 +26,12 @@ import {
   type Transit,
   type Widths,
 } from "../map/index";
-import { HANDS_OFF, STEP } from "../drive/car";
 import { type Wish, World } from "../play/world";
-import { Flow } from "../traffic/flow";
-import { drawPlay, reachOf } from "./play";
-import { parkedIn } from "./props";
+import { Inside } from "../shops/inside";
+import { layoutOf } from "../shops/layout";
+import type { Unit } from "../shops/units";
 import { gripOf } from "../sky/weather";
+import { Flow } from "../traffic/flow";
 import { LOOK_COLUMNS, looksTexture } from "./art";
 import { bridgesMesh, crossingSolids } from "./bridges";
 import {
@@ -66,7 +67,10 @@ import {
   type PatchIndex,
   thingPatch,
 } from "./meshes";
+import { drawPlay, reachOf } from "./play";
+import { parkedIn } from "./props";
 import { type RideId, Rides } from "./rides";
+import { drawInside, roomSolids } from "./room";
 import {
   BUILDING_FRAGMENT,
   BUILDING_VERTEX,
@@ -88,8 +92,6 @@ import {
   SPRITE_FRAGMENT,
   SPRITE_VERTEX,
 } from "./shaders";
-import type { Inside } from "../shops/inside";
-import { drawInside, roomSolids } from "./room";
 import { signSheet } from "./signs";
 import { FALL_FRAGMENT, FALL_VERTEX } from "./skyshaders";
 import { SOLID_BYTES } from "./solids";
@@ -674,6 +676,12 @@ export class CityView {
     if (with_) [camera.x, camera.y] = [with_.x, with_.y];
     const { clientWidth, clientHeight } = this.canvas;
     if (this.play) this.runPlay(this.play, clientWidth / clientHeight);
+    else if (this.peeked) {
+      const passed = Math.min(0.1, Math.max(0, this.moment - this.peekedAt));
+      this.peekedAt = this.moment;
+      this.peeked.inside?.step(passed, null);
+      this.enter(this.peeked, passed);
+    }
     this.resize();
     this.frame++;
     this.stats = { ...NO_STATS };
@@ -1000,10 +1008,7 @@ export class CityView {
   }
   stopPlay() {
     this.play = null;
-    this.shop = null;
-    this.gone = 0;
-    for (const mesh of this.rooms.values()) dropMesh(this.gl, mesh);
-    this.rooms.clear();
+    this.peek(null);
     if (this.flow) this.flow.others = [];
     this.dropThings();
   }
@@ -1053,8 +1058,28 @@ export class CityView {
     return heightAt(this.terrain, u.x + room.door * u.ux, u.y + room.door * u.uy);
   }
 
+  /** Shows one shop from the inside without anybody playing, or closes it again with `null`. */
+  peek(unit: Unit | null) {
+    if (!unit) {
+      this.peeked = null;
+      this.leaveShop();
+      return;
+    }
+    const room = layoutOf(unit.kind, unit.wide, unit.deep, unit.seed);
+    const inside = new Inside(unit, room);
+    this.peeked = { inside, shops: new Map([[unit.key, inside]]) };
+  }
+  private peeked: Pick<World, "inside" | "shops"> | null = null;
+  private peekedAt = 0;
+  private leaveShop() {
+    this.shop = null;
+    this.gone = 0;
+    for (const mesh of this.rooms.values()) dropMesh(this.gl, mesh);
+    this.rooms.clear();
+  }
+
   /** Takes the building over their head away, and has the shops close by ready before they walk in. */
-  private enter(play: World, passed: number) {
+  private enter(play: Pick<World, "inside" | "shops">, passed: number) {
     if (play.inside && this.shop !== play.inside) {
       this.shop = play.inside;
       this.gone = 0;
@@ -1066,10 +1091,11 @@ export class CityView {
       dropMesh(this.gl, mesh);
       this.rooms.delete(key);
     }
-    for (const [key, shop] of play.shops) {
-      // One in every picture, but the one they stand in right away.
+    const here = play.inside;
+    for (const shop of here ? [here, ...play.shops.values()] : play.shops.values()) {
+      // One in every picture, and the one they stand in before all others.
+      const { house, key } = shop.unit;
       if (this.rooms.has(key)) continue;
-      const { house } = shop.unit;
       const design = this.city?.islands[house.island]?.buildingKind[house.index] ?? 0;
       const data = roomSolids(shop, design, this.levelOf(shop)).out.done();
       this.rooms.set(key, makeMesh(this.gl, data, SOLID_FIELDS, this.box));
@@ -1082,7 +1108,7 @@ export class CityView {
     const { flow, alive, camera, look } = this;
     if (!flow || !alive || camera.height > RIDES || floor < 0) return false;
     const [cars, people] = [look["show-cars"] === true, look["show-people"] === true];
-    if (!cars && !people && !this.play) return false;
+    if (!cars && !people && !this.play && !this.peeked) return false;
     const start = performance.now();
     const { hour } = this.sky;
     const day = hour < 5 ? 0.35 : hour < 7 ? 0.7 : hour < 21 ? 1 : 0.65;
@@ -1094,13 +1120,13 @@ export class CityView {
     alive.dark = this.sky.dark;
     flow.advance(this.moment, view);
     alive.fill(flow, this.moment, view, camera.height, people);
-    if (this.play) {
+    if (this.play || this.peeked) {
       const { shop } = this;
       if (shop) {
         alive.level = this.levelOf(shop);
         if (this.gone > 0) drawInside(alive.inner, shop, this.moment);
       }
-      drawPlay(alive, this.play, this.moment);
+      if (this.play) drawPlay(alive, this.play, this.moment);
       this.refill(this.inner, alive.inner.out.done(), SOLID_BYTES);
     }
     this.refill(this.living, alive.solids.out.done(), SOLID_BYTES);

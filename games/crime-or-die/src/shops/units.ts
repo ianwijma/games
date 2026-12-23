@@ -5,10 +5,10 @@
 import {
   type City,
   DESIGNS,
+  type House,
   hash,
   hashText,
   heightAt,
-  type House,
   Rng,
   ZONES,
   type ZoneName,
@@ -64,9 +64,16 @@ export function unitOf(city: City, house: House): Unit | null {
   const least = Math.min(most, Math.max(kind.wide[0], kind.wide[0] * 0.6 + kind.wide[1] * 0.4));
   let wide = rng.range(least, most);
   if (room - wide < 3) wide = room;
-  const deep = Math.min(depth, rng.range(Math.max(kind.deep[0], kind.deep[1] * 0.75), kind.deep[1]));
-  const u = (part.x0 - 0.5) * house.width + (room - wide) * rng.next();
-  const v = (part.y0 - 0.5) * house.depth;
+  const deepest = rng.range(Math.max(kind.deep[0], kind.deep[1] * 0.75), kind.deep[1]);
+  const left = part.x0 * house.width + (room - wide) * rng.next();
+  // An entrance or a sign can stand a bit before the front. Then the door is in that, not behind it.
+  const lead = design.parts
+    .filter((p) => p.z0 === 0 && !p.low && p.y1 >= part.y0 && p.y0 > part.y0 - 0.12)
+    .filter((p) => p.x0 * house.width < left + wide && p.x1 * house.width > left)
+    .reduce((least, p) => Math.min(least, p.y0), part.y0);
+  const deep = Math.min(depth + (part.y0 - lead) * house.depth, deepest);
+  const u = left - house.width / 2;
+  const v = (lead - 0.5) * house.depth;
   const { ux, uy } = house;
   const at = (a: number, b: number): [number, number] => [
     house.x + a * ux - b * uy,
@@ -100,6 +107,11 @@ function pickKind(
     // A building made for something has it in every zone.
     return (wish && wish >= MADE_FOR ? Math.max(own, 1) * 4 : own) * (wish ?? 1);
   });
+  // A furniture store sells furniture, and nothing else moves in.
+  const made = SHOP_KINDS.map((k) => (k.fits?.[design] ?? 0) >= MADE_FOR);
+  if (weights.some((w, i) => made[i] && w > 0)) {
+    for (let i = 0; i < weights.length; i++) if (!made[i]) weights[i] = 0;
+  }
   let roll = rng.next() * weights.reduce((a, b) => a + b, 0);
   for (let i = 0; i < weights.length; i++) {
     roll -= weights[i] as number;

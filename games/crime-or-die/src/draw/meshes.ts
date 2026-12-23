@@ -386,7 +386,14 @@ export function thingPatch(
       };
       const unit = unitOf(city, house);
       if (unit) shopFront(unit, solids, glows, signs);
-      buildingSigns(house, island.buildingKind[s] as number, at(BUILDING.dice), solids, glows, signs);
+      buildingSigns(
+        house,
+        island.buildingKind[s] as number,
+        at(BUILDING.dice),
+        solids,
+        glows,
+        signs,
+      );
     }
   }
   const sprites = new Uint8Array(perKind.reduce((n, p) => n + p.size, 0));

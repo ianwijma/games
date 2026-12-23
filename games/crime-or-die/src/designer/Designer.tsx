@@ -29,10 +29,12 @@ import {
 } from "../map/index";
 import { type Check, type Score, scoreMap } from "../score/score";
 import { type Picked, StopBoard, stopAt } from "./board";
+import { Buildings } from "./buildings";
 import { Groups } from "./controls";
 import { attachHands, limitZoom, zoomAt } from "./hands";
 import { Icons } from "./icons";
 import { FollowBar, type Followed, Lift } from "./lift";
+import { Play } from "./play";
 import { Menu, NamePopup, SurePopup } from "./popups";
 import { Scores, type Tour, TourBar } from "./scores";
 import {
@@ -49,7 +51,6 @@ import {
 } from "./shelf";
 import { FLIGHT_MS, flight, type SpeedResult, score } from "./speed";
 import { readSpot, spotText } from "./spot";
-import { Play } from "./play";
 import { newSeed, surprise } from "./surprise";
 import { type Trip, TripPanel } from "./trip";
 import { warningFor } from "./weight";
@@ -202,6 +203,8 @@ function Studio({ link }: { link: FromLink }) {
   const [storeys, setStoreys] = useState<Storeys[]>([]);
   /** Somebody walks and drives around in the map. */
   const [playing, setPlaying] = useState(false);
+  /** Somebody looks at the buildings one by one. */
+  const [buildings, setBuildings] = useState(false);
   const stopPlaying = useCallback(() => setPlaying(false), []);
   /** Plans trips over this map. Made when someone plans the first one. */
   const trips = useRef<Trips | null>(null);
@@ -286,6 +289,7 @@ function Studio({ link }: { link: FromLink }) {
       }
       letGo();
       setPlaying(false);
+      setBuildings(false);
       worker.current?.terminate();
       const w = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
       worker.current = w;
@@ -594,6 +598,7 @@ function Studio({ link }: { link: FromLink }) {
     [setBoard, setTrip, setTour, setPanel].forEach((close) => {
       close(null);
     });
+    setBuildings(false);
     setPlaying(true);
   };
   const lookAt = (camera: Camera | null) => {
@@ -1119,6 +1124,19 @@ function Studio({ link }: { link: FromLink }) {
           </button>
           <button
             type="button"
+            title="Look at every building up close, also from the inside"
+            aria-pressed={buildings}
+            disabled={!info || busy !== null}
+            onClick={() => {
+              setTour(null);
+              if (floorOf(values) < 0) change("show-level", "all");
+              setBuildings(!buildings);
+            }}
+          >
+            Buildings
+          </button>
+          <button
+            type="button"
             title="Walk around, steal a car and drive it"
             disabled={!info || busy !== null}
             onClick={startPlaying}
@@ -1127,6 +1145,9 @@ function Studio({ link }: { link: FromLink }) {
           </button>
         </div>
         {playing && view.current && <Play view={view.current} onStop={stopPlaying} />}
+        {buildings && !playing && view.current && (
+          <Buildings view={view.current} onClose={() => setBuildings(false)} />
+        )}
         {info && (
           <Lift
             storeys={storeys}

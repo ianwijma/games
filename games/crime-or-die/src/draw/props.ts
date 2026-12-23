@@ -9,7 +9,6 @@ import { figure } from "./folk";
 import {
   BEACON,
   BOXES,
-  CARS,
   CLOTH,
   CONCRETE,
   DARK,

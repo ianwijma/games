@@ -2,8 +2,7 @@
  * What stands in the shops, as boxes. You look straight down, so the tops have to tell what it is: goods
  * in colours on a shelf, the drum of a washing machine, a table with chairs round it.
  */
-import type { Rgb } from "../shops/kinds";
-import type { ThingName } from "../shops/kinds";
+import type { Rgb, ThingName } from "../shops/kinds";
 import { type Colour, PATTERN, type Solids } from "./solids";
 
 const WOOD: Colour = [150, 104, 68];
@@ -45,15 +44,29 @@ interface Ask {
 type Drawing = (ask: Ask) => void;
 
 /** Goods in little blocks on a board. */
-function goods({ o, dice, tone }: Ask, [a0, a1]: number[], [b0, b1]: number[], z: number, step = 0.5) {
+function goods(
+  { o, dice, tone }: Ask,
+  [a0, a1]: number[],
+  [b0, b1]: number[],
+  z: number,
+  step = 0.5,
+) {
   let k = 0;
   const [a, b, c, e] = [a0 as number, a1 as number, b0 as number, b1 as number];
   for (let p = a; p < b - step * 0.6; p += step) {
     k++;
     if (roll(dice, k) < 0.08) continue;
     // Three or four of the same next to each other, as on a real shelf.
-    const colour = by(tone(Math.floor(roll(dice, Math.floor(k / 3) + 40) * 97)), 0.85 + 0.3 * roll(dice, k + 9));
-    o.box([p + 0.03, Math.min(b, p + step) - 0.03], [c, e], [z, z + 0.14 + 0.16 * roll(dice, k + 20)], colour);
+    const colour = by(
+      tone(Math.floor(roll(dice, Math.floor(k / 3) + 40) * 97)),
+      0.85 + 0.3 * roll(dice, k + 9),
+    );
+    o.box(
+      [p + 0.03, Math.min(b, p + step) - 0.03],
+      [c, e],
+      [z, z + 0.14 + 0.16 * roll(dice, k + 20)],
+      colour,
+    );
   }
 }
 const table = (o: Solids, l: number, d: number, z: number, c: Colour, legs: Colour = DARK) => {
@@ -62,7 +75,12 @@ const table = (o: Solids, l: number, d: number, z: number, c: Colour, legs: Colo
 };
 const chair = (o: Solids, a: number, b: number, back: number, c: Colour) => {
   o.box([a - 0.2, a + 0.2], [b - 0.2, b + 0.2], [0, 0.45], c);
-  o.box([a - 0.2, a + 0.2], [b + back * 0.2 - 0.04, b + back * 0.2 + 0.04], [0.45, 0.85], by(c, 0.75));
+  o.box(
+    [a - 0.2, a + 0.2],
+    [b + back * 0.2 - 0.04, b + back * 0.2 + 0.04],
+    [0.45, 0.85],
+    by(c, 0.75),
+  );
 };
 const steam = (o: Solids, a: number, b: number, z: number, clock: number, seed: number) => {
   for (let k = 0; k < 3; k++) {
@@ -126,18 +144,26 @@ const DRAW: Record<ThingName, Drawing> = {
     for (let k = 0; k < 4; k++) {
       const [a, b] = [(k % 2) * l - l / 2, k < 2 ? -d / 2 : d / 2];
       const z = 0.5 + 0.3 * Math.floor(roll(dice, k + 3) * 3);
-      o.box([a - l / 2 + 0.05, a + l / 2 - 0.05], [b - d / 2 + 0.05, b + d / 2 - 0.05], [0.14, z], by(c, 0.86 + 0.24 * roll(dice, k)));
+      o.box(
+        [a - l / 2 + 0.05, a + l / 2 - 0.05],
+        [b - d / 2 + 0.05, b + d / 2 - 0.05],
+        [0.14, z],
+        by(c, 0.86 + 0.24 * roll(dice, k)),
+      );
     }
   },
   rack({ o, l, d, dice, tone }) {
-    for (const a of [-l + 0.06, 0, l - 0.06]) o.box([a - 0.07, a + 0.07], [-d, d], [0, 3.4], [226, 118, 44]);
-    for (const b of [-d + 0.05, d - 0.05]) o.box([-l, l], [b - 0.05, b + 0.05], [2.1, 2.24], [58, 96, 160]);
+    for (const a of [-l + 0.06, 0, l - 0.06])
+      o.box([a - 0.07, a + 0.07], [-d, d], [0, 3.4], [226, 118, 44]);
+    for (const b of [-d + 0.05, d - 0.05])
+      o.box([-l, l], [b - 0.05, b + 0.05], [2.1, 2.24], [58, 96, 160]);
     for (let k = 0; k < 4; k++) {
       const a = -l + (l / 2) * (k + 0.5);
       const c = roll(dice, k) < 0.45 ? CARD : by(tone(Math.floor(roll(dice, k + 5) * 97)), 0.95);
       const w = l / 4 - 0.12;
       o.box([a - w, a + w], [-d + 0.12, d - 0.12], [0.1, 1.3], by(c, 0.75));
-      if (roll(dice, k + 11) < 0.85) o.box([a - w, a + w], [-d + 0.14, d - 0.14], [2.24, 2.7 + 0.6 * roll(dice, k + 15)], c);
+      if (roll(dice, k + 11) < 0.85)
+        o.box([a - w, a + w], [-d + 0.14, d - 0.14], [2.24, 2.7 + 0.6 * roll(dice, k + 15)], c);
     }
   },
   gunwall({ o, l, d, dice }) {
@@ -147,12 +173,19 @@ const DRAW: Record<ThingName, Drawing> = {
       const long = 0.2 + 0.18 * roll(dice, k);
       // Tilted out a little, so you see them from above.
       o.beam([a, -d + 0.02, 1.1], [a, 0.05 + long * 0.2, 1.95], 0.09, BLACK);
-      if (roll(dice, k + 9) < 0.6) o.beam([a, -d + 0.02, 1.0], [a, -0.06, 1.3], 0.13, [142, 84, 46]);
+      if (roll(dice, k + 9) < 0.6)
+        o.beam([a, -d + 0.02, 1.0], [a, -0.06, 1.3], 0.13, [142, 84, 46]);
     }
   },
   glasscase({ o, l, d, dice, tone }) {
     o.box([-l, l], [-d, d], [0, 0.7], DARK);
-    o.box([-l + 0.06, l - 0.06], [-d + 0.06, d - 0.06], [0.7, 0.74], [214, 236, 244], PATTERN.light);
+    o.box(
+      [-l + 0.06, l - 0.06],
+      [-d + 0.06, d - 0.06],
+      [0.7, 0.74],
+      [214, 236, 244],
+      PATTERN.light,
+    );
     for (let k = 0; k < 6; k++) {
       const [a, b] = [-l + 0.25 + (k % 3) * 0.75, k < 3 ? -d / 2 : d / 2];
       const s = 0.06 + 0.08 * roll(dice, k);
@@ -163,7 +196,8 @@ const DRAW: Record<ThingName, Drawing> = {
   },
   rail({ o, l, d, dice, tone }) {
     o.box([-l, l], [-0.03, 0.03], [1.42, 1.48], STEEL);
-    for (const a of [-l + 0.05, l - 0.05]) o.box([a - 0.04, a + 0.04], [-d + 0.1, d - 0.1], [0, 0.08], IRON);
+    for (const a of [-l + 0.05, l - 0.05])
+      o.box([a - 0.04, a + 0.04], [-d + 0.1, d - 0.1], [0, 0.08], IRON);
     const main = Math.floor(dice * 97);
     for (let k = 0; k < 11; k++) {
       const a = -l + 0.12 + k * 0.17;
@@ -241,7 +275,12 @@ const DRAW: Record<ThingName, Drawing> = {
     o.box([-l, l], [-d, d], [0, 0.9], STEEL);
     for (const a of [-l / 2, l / 2]) {
       const hot = roll(dice, a) > 0.5;
-      o.box([a - 0.26, a + 0.26], [-d + 0.16, d - 0.24], [0.9, 0.92], hot ? [226, 150, 52] : [62, 58, 62]);
+      o.box(
+        [a - 0.26, a + 0.26],
+        [-d + 0.16, d - 0.24],
+        [0.9, 0.92],
+        hot ? [226, 150, 52] : [62, 58, 62],
+      );
       if (hot) steam(o, a, 0, 1, clock, dice + a);
       else o.round(a, -0.05, 0.2, [0.92, 1.12], IRON);
     }
@@ -260,7 +299,12 @@ const DRAW: Record<ThingName, Drawing> = {
       const a = -l + 0.24 + k * 0.38;
       const b = -0.18 + 0.36 * roll(dice, k);
       if (roll(dice, k + 3) < 0.25) continue;
-      o.box([a - 0.14, a + 0.14], [b - 0.14, b + 0.14], [0.88, 0.94 + 0.12 * roll(dice, k)], by(tone(k), 1));
+      o.box(
+        [a - 0.14, a + 0.14],
+        [b - 0.14, b + 0.14],
+        [0.88, 0.94 + 0.12 * roll(dice, k)],
+        by(tone(k), 1),
+      );
     }
   },
   drinks({ o, l, d }) {
@@ -285,7 +329,13 @@ const DRAW: Record<ThingName, Drawing> = {
   },
   dryer({ o, d, dice }) {
     o.box([-0.47, 0.47], [-d + 0.12, d], [0, 1.85], [214, 218, 226]);
-    o.box([-0.3, 0.3], [-d, -d + 0.12], [0.9, 1.5], dice > 0.4 ? [255, 176, 90] : [90, 100, 120], PATTERN.light);
+    o.box(
+      [-0.3, 0.3],
+      [-d, -d + 0.12],
+      [0.9, 1.5],
+      dice > 0.4 ? [255, 176, 90] : [90, 100, 120],
+      PATTERN.light,
+    );
     o.box([-0.36, 0.36], [0.1, 0.36], [1.85, 1.95], IRON);
   },
   chairs({ o, l, tone }) {
@@ -333,7 +383,12 @@ const DRAW: Record<ThingName, Drawing> = {
     for (let k = 0; k < 5; k++) {
       const angle = k * 1.257 + dice * 6;
       const [a, b] = [Math.cos(angle) * 0.24, Math.sin(angle) * 0.24];
-      o.box([a - 0.17, a + 0.17], [b - 0.17, b + 0.17], [0.7 + 0.1 * k, 0.86 + 0.1 * k], by(GREEN, 0.75 + 0.12 * k));
+      o.box(
+        [a - 0.17, a + 0.17],
+        [b - 0.17, b + 0.17],
+        [0.7 + 0.1 * k, 0.86 + 0.1 * k],
+        by(GREEN, 0.75 + 0.12 * k),
+      );
     }
   },
   crates({ o, dice, tone }) {
@@ -368,7 +423,11 @@ const DRAW: Record<ThingName, Drawing> = {
     for (let k = 0; k < 4; k++) {
       const a = -l + 0.4 + k * 0.74;
       const t = Math.floor(clock * 0.7 + roll(dice, k) * 9);
-      const c: Colour = [80 + 170 * roll(dice, t), 80 + 170 * roll(dice, t + 3), 110 + 140 * roll(dice, t + 5)];
+      const c: Colour = [
+        80 + 170 * roll(dice, t),
+        80 + 170 * roll(dice, t + 3),
+        110 + 140 * roll(dice, t + 5),
+      ];
       // They lean forward, so you see the picture.
       o.box([a - 0.32, a + 0.32], [-d + 0.04, 0.02], [1.2, 1.24], c, PATTERN.light);
       o.box([a - 0.36, a + 0.36], [-d, 0.04], [1.1, 1.2], BLACK);
@@ -385,7 +444,8 @@ const DRAW: Record<ThingName, Drawing> = {
     o.box([-0.42, 0.42], [-0.36, 0.42], [0.5, 0.54], [196, 172, 120]);
     const c = by(tone(Math.floor(dice * 97)), 1);
     o.box([-0.1 + dice * 0.2, 0.14 + dice * 0.2], [-0.08, 0.1], [0.54, 0.74], c);
-    for (const a of [-0.42, -0.14, 0.14, 0.42]) o.box([a - 0.015, a + 0.015], [-0.36, 0.42], [1.1, 1.13], STEEL);
+    for (const a of [-0.42, -0.14, 0.14, 0.42])
+      o.box([a - 0.015, a + 0.015], [-0.36, 0.42], [1.1, 1.13], STEEL);
   },
   aquarium({ o, l, d, dice, clock }) {
     o.box([-l, l], [-d, d], [0, 0.7], DARK);
@@ -401,7 +461,13 @@ const DRAW: Record<ThingName, Drawing> = {
     o.box([-0.38, 0.38], [-0.1, 0.48], [0, 1.8], c);
     o.box([-0.38, 0.38], [-0.46, -0.1], [0, 0.95], by(c, 0.8));
     const t = Math.floor(clock * 2 + dice * 9);
-    o.box([-0.3, 0.3], [-0.28, -0.1], [0.98, 1.02], [90 + 160 * roll(dice, t), 230, 160 + 90 * roll(dice, t + 1)], PATTERN.light);
+    o.box(
+      [-0.3, 0.3],
+      [-0.28, -0.1],
+      [0.98, 1.02],
+      [90 + 160 * roll(dice, t), 230, 160 + 90 * roll(dice, t + 1)],
+      PATTERN.light,
+    );
     o.box([-0.18, -0.1], [-0.42, -0.34], [0.95, 1.06], [240, 60, 60]);
   },
   trolleys({ o, l }) {
@@ -436,14 +502,23 @@ const DRAW: Record<ThingName, Drawing> = {
     for (let k = 0; k < 6; k++) {
       const b = -d + 0.1 + k * 0.15;
       const z = 0.7 + 0.5 * roll(dice, k);
-      o.box([-l + 0.2 * roll(dice, k), l - 0.2 * roll(dice, k + 7)], [b, b + 0.13], [0, z], by([204, 158, 100], 0.82 + 0.3 * roll(dice, k + 2)));
+      o.box(
+        [-l + 0.2 * roll(dice, k), l - 0.2 * roll(dice, k + 7)],
+        [b, b + 0.13],
+        [0, z],
+        by([204, 158, 100], 0.82 + 0.3 * roll(dice, k + 2)),
+      );
     }
   },
   paint({ o, l, d, dice }) {
     o.box([-l, l], [-d, d], [0, 1.5], [150, 150, 158]);
     for (let k = 0; k < 7; k++) {
       const a = -l + 0.15 + k * 0.28;
-      const c: Colour = [70 + 180 * roll(dice, k), 70 + 180 * roll(dice, k + 20), 70 + 180 * roll(dice, k + 40)];
+      const c: Colour = [
+        70 + 180 * roll(dice, k),
+        70 + 180 * roll(dice, k + 20),
+        70 + 180 * roll(dice, k + 40),
+      ];
       o.box([a - 0.1, a + 0.1], [-0.12, 0.1], [1.5, 1.68], STEEL);
       o.box([a - 0.07, a + 0.07], [-0.09, 0.07], [1.68, 1.7], c);
     }
@@ -470,7 +545,12 @@ const DRAW: Record<ThingName, Drawing> = {
     o.box([-l, l], [-d + 0.05, d], [0, 1.9], [104, 72, 52]);
     for (let k = 0; k < 12; k++) {
       const a = -l + 0.06 + k * 0.16;
-      o.box([a, a + 0.12], [-d + 0.08, 0.05], [1.9, 2 + 0.06 * roll(dice, k)], by([190, 130, 90], 0.5 + 0.8 * roll(dice, k + 5)));
+      o.box(
+        [a, a + 0.12],
+        [-d + 0.08, 0.05],
+        [1.9, 2 + 0.06 * roll(dice, k)],
+        by([190, 130, 90], 0.5 + 0.8 * roll(dice, k + 5)),
+      );
     }
   },
   tapes({ o, l, d, dice }) {
@@ -478,7 +558,11 @@ const DRAW: Record<ThingName, Drawing> = {
     for (const s of [-1, 1]) {
       for (let k = 0; k < 12; k++) {
         const a = -l + 0.05 + k * 0.245;
-        const c: Colour = [80 + 170 * roll(dice, k + s), 60 + 150 * roll(dice, k + 30), 90 + 160 * roll(dice, k + 60)];
+        const c: Colour = [
+          80 + 170 * roll(dice, k + s),
+          60 + 150 * roll(dice, k + 30),
+          90 + 160 * roll(dice, k + 60),
+        ];
         o.box([a, a + 0.18], [s * 0.24 - 0.13, s * 0.24 + 0.13], [1, 1.12], c);
       }
     }
@@ -487,7 +571,8 @@ const DRAW: Record<ThingName, Drawing> = {
     o.box([-l, l], [-d, d], [0, 1.9], [228, 232, 232]);
     for (let k = 0; k < 16; k++) {
       const [a, b] = [-l + 0.13 + (k % 8) * 0.245, k < 8 ? -0.12 : 0.1];
-      const c: Colour = roll(dice, k) < 0.5 ? WHITE : roll(dice, k) < 0.75 ? [230, 150, 70] : [120, 190, 210];
+      const c: Colour =
+        roll(dice, k) < 0.5 ? WHITE : roll(dice, k) < 0.75 ? [230, 150, 70] : [120, 190, 210];
       o.box([a - 0.07, a + 0.07], [b - 0.07, b + 0.07], [1.9, 2 + 0.1 * roll(dice, k + 3)], c);
     }
   },
@@ -496,7 +581,12 @@ const DRAW: Record<ThingName, Drawing> = {
     o.box([-l, l], [d - 0.06, d], [1.6, 1.64], [255, 190, 100], PATTERN.light);
     for (let k = 0; k < 20; k++) {
       const [a, b] = [-l + 0.1 + (k % 10) * 0.2, k < 10 ? -0.14 : 0.05];
-      o.box([a - 0.05, a + 0.05], [b - 0.05, b + 0.05], [1.6, 1.86], by(tone(Math.floor(roll(dice, k) * 97)), 0.8 + 0.5 * roll(dice, k + 8)));
+      o.box(
+        [a - 0.05, a + 0.05],
+        [b - 0.05, b + 0.05],
+        [1.6, 1.86],
+        by(tone(Math.floor(roll(dice, k) * 97)), 0.8 + 0.5 * roll(dice, k + 8)),
+      );
     }
   },
   bear({ o }) {
@@ -515,7 +605,13 @@ const DRAW: Record<ThingName, Drawing> = {
     o.box([-0.06, 0.06], [-0.4, 0.12], [2.1, 2.4], [220, 44, 40]);
     o.box([-0.08, 0.08], [-0.62, -0.42], [1.75, 1.9], [244, 170, 50]);
     o.box([-0.24, 0.24], [-0.36, -0.28], [1.34, 1.5], WHITE);
-    for (let k = -2; k <= 2; k++) o.beam([k * 0.06, 0.4, 1.3], [k * 0.2, 0.74, 1.9], 0.12, k % 2 ? [70, 30, 60] : [190, 60, 50]);
+    for (let k = -2; k <= 2; k++)
+      o.beam(
+        [k * 0.06, 0.4, 1.3],
+        [k * 0.2, 0.74, 1.9],
+        0.12,
+        k % 2 ? [70, 30, 60] : [190, 60, 50],
+      );
   },
   burger({ o }) {
     o.round(0, 0, 0.92, [0, 0.4], [206, 140, 72]);
@@ -525,7 +621,10 @@ const DRAW: Record<ThingName, Drawing> = {
     o.round(0, 0, 0.82, [0.9, 1.25], [220, 152, 80]);
     o.round(0, 0, 0.55, [1.25, 1.42], [232, 168, 96]);
     for (let k = 0; k < 7; k++) {
-      const [a, b] = [Math.cos(k * 2.4) * 0.14 * Math.sqrt(k * 6), Math.sin(k * 2.4) * 0.14 * Math.sqrt(k * 6)];
+      const [a, b] = [
+        Math.cos(k * 2.4) * 0.14 * Math.sqrt(k * 6),
+        Math.sin(k * 2.4) * 0.14 * Math.sqrt(k * 6),
+      ];
       o.box([a - 0.05, a + 0.05], [b - 0.03, b + 0.03], [1.42, 1.46], [250, 236, 200]);
     }
     // The mask of a robber.
@@ -535,14 +634,20 @@ const DRAW: Record<ThingName, Drawing> = {
     o.gable([-l + 0.1, l - 0.1], [-d + 0.1, d - 0.1], [0.05, 1.7], [98, 112, 66]);
     for (let k = 0; k < 9; k++) {
       const [a, b] = [-l + 0.5 + (k % 5) * 0.62, ((k * 37) % 17) * 0.11 - 0.9];
-      o.box([a - 0.2, a + 0.2], [b - 0.14, b + 0.14], [1.62 - Math.abs(b), 1.72 - Math.abs(b)], k % 2 ? [70, 82, 50] : [140, 128, 84]);
+      o.box(
+        [a - 0.2, a + 0.2],
+        [b - 0.14, b + 0.14],
+        [1.62 - Math.abs(b), 1.72 - Math.abs(b)],
+        k % 2 ? [70, 82, 50] : [140, 128, 84],
+      );
     }
   },
   ammoisle({ o, l, d, dice }) {
     o.box([-l, l], [-d, d], [0, 0.6], [96, 90, 66]);
     for (let k = 0; k < 8; k++) {
       const [a, b] = [-l + 0.26 + (k % 4) * 0.49, k < 4 ? -0.24 : 0.24];
-      const c: Colour = roll(dice, k) < 0.4 ? [190, 52, 44] : roll(dice, k) < 0.75 ? [212, 170, 66] : [74, 96, 60];
+      const c: Colour =
+        roll(dice, k) < 0.4 ? [190, 52, 44] : roll(dice, k) < 0.75 ? [212, 170, 66] : [74, 96, 60];
       o.box([a - 0.19, a + 0.19], [b - 0.17, b + 0.17], [0.6, 0.72 + 0.2 * roll(dice, k + 4)], c);
     }
   },
@@ -563,7 +668,12 @@ const DRAW: Record<ThingName, Drawing> = {
         if (t < 2 * r) [a, b] = [r - t, q];
         else [a, b] = [-r, q - (t - 2 * r)];
       }
-      o.box([a - 0.1, a + 0.1], [b - 0.1, b + 0.1], [0.73, 0.9], k === 0 ? [214, 48, 44] : [60, 110, 190]);
+      o.box(
+        [a - 0.1, a + 0.1],
+        [b - 0.1, b + 0.1],
+        [0.73, 0.9],
+        k === 0 ? [214, 48, 44] : [60, 110, 190],
+      );
     }
     o.box([-0.3, 0.1], [-0.2, 0.2], [0.7, 0.95], [226, 190, 120]);
   },
@@ -580,15 +690,30 @@ const DRAW: Record<ThingName, Drawing> = {
       for (let j = 0; j < 6; j++) {
         const [a, b] = [-l + 0.22 + i * 0.43, -d + 0.22 + j * 0.43];
         const z = 0.3 + 0.12 * roll(dice, i * 6 + j);
-        o.box([a, a + 0.4], [b, b + 0.4], [0, z], balls[Math.floor(roll(dice, i * 7 + j * 3) * 4)] as Colour);
+        o.box(
+          [a, a + 0.4],
+          [b, b + 0.4],
+          [0, z],
+          balls[Math.floor(roll(dice, i * 7 + j * 3) * 4)] as Colour,
+        );
       }
     }
   },
   kayak({ o, d }) {
     o.box([-0.34, 0.34], [-d + 0.9, d - 0.9], [0.2, 0.62], [240, 120, 44]);
     for (const s of [-1, 1]) {
-      o.box([-0.24, 0.24], [s * (d - 0.68) - 0.24, s * (d - 0.68) + 0.24], [0.24, 0.6], [240, 120, 44]);
-      o.box([-0.12, 0.12], [s * (d - 0.25) - 0.22, s * (d - 0.25) + 0.22], [0.3, 0.58], [226, 100, 36]);
+      o.box(
+        [-0.24, 0.24],
+        [s * (d - 0.68) - 0.24, s * (d - 0.68) + 0.24],
+        [0.24, 0.6],
+        [240, 120, 44],
+      );
+      o.box(
+        [-0.12, 0.12],
+        [s * (d - 0.25) - 0.22, s * (d - 0.25) + 0.22],
+        [0.3, 0.58],
+        [226, 100, 36],
+      );
     }
     o.round(0, 0, 0.26, [0.62, 0.64], BLACK);
     o.beam([-0.44, -1, 0.7], [0.44, 1.1, 0.7], 0.06, WHITE);
@@ -601,14 +726,16 @@ const DRAW: Record<ThingName, Drawing> = {
         const z = 0.1 + ((b + d) / (2 * d)) * 1.3;
         o.box([a - 0.42, a + 0.42], [b, Math.min(d, b + 0.42)], [0, z], [110, 112, 124]);
       }
-      for (const e of [-0.52, 0.46]) o.beam([a + e + 0.03, -d + 0.1, 0.9], [a + e + 0.03, d - 0.1, 2.1], 0.09, GOLD);
+      for (const e of [-0.52, 0.46])
+        o.beam([a + e + 0.03, -d + 0.1, 0.9], [a + e + 0.03, d - 0.1, 2.1], 0.09, GOLD);
     }
   },
   piano({ o }) {
     o.box([-0.75, 0.75], [-0.25, 0.7], [0.6, 0.95], BLACK);
     o.box([-0.75, 0.1], [0.7, 0.95], [0.6, 0.95], BLACK);
     o.box([-0.7, 0.7], [-0.5, -0.25], [0.6, 0.72], [244, 240, 232]);
-    for (let k = 0; k < 9; k++) o.box([-0.62 + k * 0.145, -0.56 + k * 0.145], [-0.42, -0.25], [0.72, 0.75], BLACK);
+    for (let k = 0; k < 9; k++)
+      o.box([-0.62 + k * 0.145, -0.56 + k * 0.145], [-0.42, -0.25], [0.72, 0.75], BLACK);
     o.box([-0.35, 0.35], [-0.98, -0.7], [0, 0.5], DARK);
     for (const a of [-0.6, 0.6]) o.box([a - 0.05, a + 0.05], [0, 0.1], [0, 0.6], BLACK);
   },
@@ -619,7 +746,12 @@ const DRAW: Record<ThingName, Drawing> = {
     for (let k = 0; k < 6; k++) {
       const t = (clock * 0.9 + k / 6) % 1;
       const [a, b] = [Math.cos(k * 1.05) * t * 0.7, Math.sin(k * 1.05) * t * 0.7];
-      o.box([a - 0.05, a + 0.05], [b - 0.05, b + 0.05], [1.1 + t * 0.5 - t * t, 1.16 + t * 0.5 - t * t], WHITE);
+      o.box(
+        [a - 0.05, a + 0.05],
+        [b - 0.05, b + 0.05],
+        [1.1 + t * 0.5 - t * t, 1.16 + t * 0.5 - t * t],
+        WHITE,
+      );
     }
   },
   forklift({ o }) {
@@ -683,14 +815,24 @@ const DRAW: Record<ThingName, Drawing> = {
   rugs({ o, dice, tone }) {
     for (let k = 0; k < 5; k++) {
       const t = 0.03 * k;
-      o.box([-0.95 + t, 0.95 - t], [-0.68 + t, 0.68 - t], [k * 0.12, k * 0.12 + 0.11], by(tone(Math.floor(roll(dice, k) * 97)), 0.9));
+      o.box(
+        [-0.95 + t, 0.95 - t],
+        [-0.68 + t, 0.68 - t],
+        [k * 0.12, k * 0.12 + 0.11],
+        by(tone(Math.floor(roll(dice, k) * 97)), 0.9),
+      );
     }
     o.box([-0.5, 0.5], [-0.32, 0.32], [0.59, 0.61], by(tone(Math.floor(dice * 97) + 1), 1.1));
   },
   bikes({ o, l, dice }) {
     for (let a = -l + 0.3; a < l; a += 0.6) {
-      const c: Colour = [80 + 170 * roll(dice, a), 80 + 130 * roll(dice, a + 3), 90 + 150 * roll(dice, a + 6)];
-      for (const b of [-0.45, 0.45]) o.box([a - 0.03, a + 0.03], [b - 0.3, b + 0.3], [0, 0.62], BLACK);
+      const c: Colour = [
+        80 + 170 * roll(dice, a),
+        80 + 130 * roll(dice, a + 3),
+        90 + 150 * roll(dice, a + 6),
+      ];
+      for (const b of [-0.45, 0.45])
+        o.box([a - 0.03, a + 0.03], [b - 0.3, b + 0.3], [0, 0.62], BLACK);
       o.beam([a, -0.4, 0.7], [a, 0.4, 0.8], 0.08, c);
       o.box([a - 0.24, a + 0.24], [-0.45, -0.39], [0.95, 1], STEEL);
       o.box([a - 0.06, a + 0.06], [0.22, 0.48], [0.86, 0.94], BLACK);
@@ -708,7 +850,8 @@ const DRAW: Record<ThingName, Drawing> = {
     o.box([-0.92, 0.3], [-0.36, 0.36], [0.26, 0.8], [230, 72, 52]);
     o.box([-0.92, -0.2], [-0.32, 0.32], [0.8, 1.3], [230, 72, 52]);
     o.box([0.3, 0.92], [-0.34, 0.34], [0.26, 0.55], WHITE);
-    for (let k = 0; k < 4; k++) o.box([-0.12 + k * 0.13, -0.05 + k * 0.13], [-0.2, 0.2], [0.82, 0.87], WHITE);
+    for (let k = 0; k < 4; k++)
+      o.box([-0.12 + k * 0.13, -0.05 + k * 0.13], [-0.2, 0.2], [0.82, 0.87], WHITE);
     o.box([-0.75, -0.35], [-0.18, 0.18], [1.3, 1.31], BLACK);
   },
   tuba({ o }) {
@@ -721,7 +864,8 @@ const DRAW: Record<ThingName, Drawing> = {
     o.round(0, 0, 0.3, [0, 0.5], DARK);
     o.round(0, 0, 0.27, [0.5, 1.1], [150, 112, 74]);
     o.round(0, -0.04, 0.22, [1.1, 1.42], [178, 140, 98]);
-    for (const a of [-0.1, 0.1]) o.box([a - 0.05, a + 0.05], [-0.24, -0.1], [1.36, 1.46], [255, 214, 70], PATTERN.light);
+    for (const a of [-0.1, 0.1])
+      o.box([a - 0.05, a + 0.05], [-0.24, -0.1], [1.36, 1.46], [255, 214, 70], PATTERN.light);
   },
   gnomes({ o, dice }) {
     for (let k = 0; k < 5; k++) {
@@ -761,7 +905,8 @@ const DRAW: Record<ThingName, Drawing> = {
     o.box([-l, l], [-d, d], [0, 0.9], DARK);
     o.box([-0.5, 0.4], [-0.1, d - 0.05], [0.9, 1.4], [196, 60, 52]);
     o.box([-0.44, 0.34], [-0.28, -0.1], [0.9, 1.05], STEEL);
-    for (let k = 0; k < 3; k++) o.box([-0.4 + k * 0.26, -0.24 + k * 0.26], [0.05, 0.2], [1.4, 1.5], WHITE);
+    for (let k = 0; k < 3; k++)
+      o.box([-0.4 + k * 0.26, -0.24 + k * 0.26], [0.05, 0.2], [1.4, 1.5], WHITE);
     steam(o, 0.55, -0.1, 1, clock, dice);
     o.round(0.56, -0.1, 0.1, [0.9, 1.05], [70, 44, 34]);
   },
@@ -770,7 +915,12 @@ const DRAW: Record<ThingName, Drawing> = {
       const a = -0.42 + (k % 3) * 0.42;
       const z = k === 3 ? 0.32 : 0;
       const b = (roll(dice, k) - 0.5) * 0.2;
-      o.box([a - 0.22 + (k === 3 ? 0.4 : 0), a + 0.22 + (k === 3 ? 0.4 : 0)], [b - 0.34, b + 0.34], [z, z + 0.3], by([192, 160, 112], 0.8 + 0.3 * roll(dice, k)));
+      o.box(
+        [a - 0.22 + (k === 3 ? 0.4 : 0), a + 0.22 + (k === 3 ? 0.4 : 0)],
+        [b - 0.34, b + 0.34],
+        [z, z + 0.3],
+        by([192, 160, 112], 0.8 + 0.3 * roll(dice, k)),
+      );
     }
   },
   icebox({ o, l, d }) {
@@ -784,7 +934,12 @@ const DRAW: Record<ThingName, Drawing> = {
     for (let k = 0; k < 4; k++) {
       const t = (clock * 1.4 + k / 4) % 1;
       const a = -0.2 + k * 0.13;
-      o.box([a - 0.04, a + 0.04], [-0.04, 0.04], [1.4 + t * 0.4 - t * t * 0.4, 1.46 + t * 0.4 - t * t * 0.4], WHITE);
+      o.box(
+        [a - 0.04, a + 0.04],
+        [-0.04, 0.04],
+        [1.4 + t * 0.4 - t * t * 0.4, 1.46 + t * 0.4 - t * t * 0.4],
+        WHITE,
+      );
     }
     o.box([-0.38, 0.38], [-0.32, -0.2], [1.4, 1.6], [204, 44, 48]);
   },
@@ -793,7 +948,13 @@ const DRAW: Record<ThingName, Drawing> = {
 /** Three thin walls and a floor: a room to look at in the furniture shop. */
 function room({ o, l, d, dice, tone }: Omit<Ask, "clock">) {
   const c = by(tone(Math.floor(dice * 31) + 3), 0.95);
-  o.box([-l, l], [-d, d], [0, 0.015], dice > 0.5 ? [184, 142, 98] : [206, 200, 196], dice > 0.5 ? PATTERN.planks : PATTERN.plain);
+  o.box(
+    [-l, l],
+    [-d, d],
+    [0, 0.015],
+    dice > 0.5 ? [184, 142, 98] : [206, 200, 196],
+    dice > 0.5 ? PATTERN.planks : PATTERN.plain,
+  );
   o.box([-l, l], [d - 0.1, d], [0, 1.5], c);
   for (const a of [-l, l - 0.1]) o.box([a, a + 0.1], [-d + 0.8, d], [0, 1.5], c);
 }

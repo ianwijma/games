@@ -461,6 +461,27 @@
   padding: 0;
   font-size: 20px;
 }
+/* One building up close. On a phone it takes two rows. */
+.cod-building {
+  z-index: 3;
+  flex-wrap: wrap;
+  justify-content: center;
+  width: max-content;
+}
+.cod-building select {
+  max-width: 190px;
+  min-height: 44px;
+}
+.cod-building p {
+  min-width: 190px;
+}
+.cod-designer .cod-building button {
+  padding: 0 12px;
+  font-size: 16px;
+}
+.cod-designer .cod-building button[aria-pressed="true"] {
+  border-color: var(--amber);
+}
 
 .cod-designer .cod-zoom button[aria-pressed="true"] {
   border-color: var(--amber);
@@ -1197,7 +1218,39 @@
     display: none;
   }
   .cod-zoom {
-    grid-auto-flow: column;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: end;
+    left: 12px;
+    pointer-events: none;
+  }
+  .cod-designer .cod-zoom button {
+    padding: 0 9px;
+    pointer-events: auto;
+  }
+  /* Below the row of buttons. On a phone the name of the building gets a row of its own. */
+  .cod-building {
+    top: 66px;
+  }
+  @media (max-width: 560px) {
+    .cod-zoom {
+      gap: 4px;
+    }
+    .cod-designer .cod-zoom button {
+      padding: 0 5px;
+      font-size: 14px;
+    }
+    .cod-building {
+      width: calc(100% - 24px);
+    }
+    .cod-building select {
+      flex: 1 1 100%;
+      max-width: none;
+    }
+    .cod-building p {
+      flex: 1;
+      min-width: 0;
+    }
   }
   .cod-field,
   .cod-preset {

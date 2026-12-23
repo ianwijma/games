@@ -32,8 +32,17 @@ export function roomSolids(inside: Inside, design: number, ground: number): Soli
     box({ a0: 0, a1: wide, b0: split, b1: deep }, [-0.4, 0.05], [104, 100, 106]);
   }
   // The mat, with light round it: that is the way out.
-  box({ a0: door - half + 0.1, a1: door + half - 0.1, b0: 0, b1: 1.7 }, [0.05, 0.07], by(kind.colours[1], 0.8), PATTERN.light);
-  box({ a0: door - half + 0.25, a1: door + half - 0.25, b0: 0, b1: 1.55 }, [0.07, 0.09], [62, 56, 66]);
+  box(
+    { a0: door - half + 0.1, a1: door + half - 0.1, b0: 0, b1: 1.7 },
+    [0.05, 0.07],
+    by(kind.colours[1], 0.8),
+    PATTERN.light,
+  );
+  box(
+    { a0: door - half + 0.25, a1: door + half - 0.25, b0: 0, b1: 1.55 },
+    [0.07, 0.09],
+    [62, 56, 66],
+  );
 
   const wall = by(kind.wall, 1);
   const cap = by(kind.wall, 1.25);
@@ -64,7 +73,12 @@ export function roomSolids(inside: Inside, design: number, ground: number): Soli
     const [a, b] = [(t.a0 + t.a1) / 2, (t.b0 + t.b1) / 2];
     box({ a0: a - 0.26, a1: a + 0.26, b0: b - 0.22, b1: b + 0.22 }, [1.02, 1.24], [48, 48, 58]);
     // The same green light in every shop: here you pay.
-    box({ a0: a - 0.17, a1: a + 0.17, b0: b - 0.13, b1: b + 0.13 }, [1.24, 1.28], [90, 255, 150], PATTERN.light);
+    box(
+      { a0: a - 0.17, a1: a + 0.17, b0: b - 0.13, b1: b + 0.13 },
+      [1.24, 1.28],
+      [90, 255, 150],
+      PATTERN.light,
+    );
   }
   for (const t of room.things) if (!MOVES.has(t.thing)) thing(s, inside, t, 0);
   return s;
