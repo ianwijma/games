@@ -14,7 +14,7 @@ import { pruneChunk } from "../edit";
 import { hash, unit } from "../gen/hash";
 import { addItem, canTake } from "../inventory";
 import { type ItemId, isItem, type Slot, stackSize } from "../items";
-import { boxFree } from "../move";
+import { boxFree, nearestFree as nearestFreeTile } from "../move";
 import { TUNING, WORLD } from "../tuning";
 import type { BotHead, Controls, Event, Head, PlayerHead, Scratch, World } from "../types";
 import { buildingAt, inMap, isBlocked, locate, tileAt, type WorldView } from "../world";
@@ -72,41 +72,11 @@ function emitFlags(actor: PlayerId, p: PlayerHead, emit: (e: Event) => void): vo
 
 const onOff = (on: boolean): string => (on ? "on" : "off");
 
-/** The nearest tile centre (to the pose) that a player can stand on, rings outward. */
+/** The nearest tile a player can stand on, or a refusal. */
 function nearestFree(world: WorldView, x: number, y: number): { x: number; y: number } {
-  const cx = Math.floor(x);
-  const cy = Math.floor(y);
-  let best: { x: number; y: number } | null = null;
-  let bestD = Infinity;
-  for (let r = 0; r <= world.settings.side && best === null; r++) {
-    for (let ty = cy - r; ty <= cy + r; ty++) {
-      for (let tx = cx - r; tx <= cx + r; tx++) {
-        if (Math.max(Math.abs(tx - cx), Math.abs(ty - cy)) !== r) continue;
-        if (!inMap(world, tx, ty) || isBlocked(world, tx, ty)) continue;
-        const d = (tx + 0.5 - x) ** 2 + (ty + 0.5 - y) ** 2;
-        if (d < bestD) {
-          bestD = d;
-          best = { x: tx + 0.5, y: ty + 0.5 };
-        }
-      }
-    }
-  }
-  // A ring can hold a nearer tile than the first one found; look one ring further for it.
-  if (best) {
-    const r = Math.ceil(Math.sqrt(bestD)) + 1;
-    for (let ty = cy - r; ty <= cy + r; ty++) {
-      for (let tx = cx - r; tx <= cx + r; tx++) {
-        if (!inMap(world, tx, ty) || isBlocked(world, tx, ty)) continue;
-        const d = (tx + 0.5 - x) ** 2 + (ty + 0.5 - y) ** 2;
-        if (d < bestD) {
-          bestD = d;
-          best = { x: tx + 0.5, y: ty + 0.5 };
-        }
-      }
-    }
-  }
-  if (!best) throw new GameError(REFUSE.blocked);
-  return best;
+  const at = nearestFreeTile(world, x, y);
+  if (!at) throw new GameError(REFUSE.blocked);
+  return at;
 }
 
 /**

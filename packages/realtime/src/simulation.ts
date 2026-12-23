@@ -440,11 +440,8 @@ export class RealtimeSimulation {
     this.cancelTimer();
     this.owner = m.owner ?? null;
     const state = clone(m.state);
-    // A round the page just made at Start is a tools round when this worker has tool code; a saved
-    // round keeps what it had.
-    if (m.fresh && this.tools) state.tools = true;
-    // A loaded world (Continue, import, restore) is on or off by this build alone, whatever the
-    // save or the room's checkpoint carried.
+    // Every run start (Start, Continue, import, restore, takeover) is on or off by this build
+    // alone, whatever the save or the room's checkpoint carried.
     if (m.own) {
       if (this.tools) state.tools = true;
       else delete state.tools;
@@ -456,6 +453,8 @@ export class RealtimeSimulation {
       // The world is built before anything runs on the head: `playerGone` of a missing seat sees it.
       if (!m.world) throw new Error("a world game needs its world to load (no `world` in `load`)");
       this.world = worldDef.create({ config: this.config, seed: m.world.seed, save: m.world.save });
+      // A build without tool code takes the cheats a loaded world carried back to normal.
+      if (m.own && !this.tools) worldDef.withoutTools?.(state.game, this.world);
     }
     this.install(m.sim, state, m.offset);
     // All missing seats first, then the result (the order of the relay's list decides nothing).

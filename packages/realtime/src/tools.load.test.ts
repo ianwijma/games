@@ -161,9 +161,15 @@ describe("test tools in a loaded world", () => {
     const t = await makeTable(page, 3);
     await t.start();
     await t.ticks(60);
-    // A round that carries the flag (as an older save of a tools run in this room would).
-    const room = t.snapshot().rooms[0] as { checkpoint?: { state?: { game?: { tools?: true } } } };
-    expect(room.checkpoint?.state?.game?.tools).toBeUndefined();
+    // The room's checkpoint round carries the flag (a round of a tools run): the relay comes back
+    // from it, and the restored round must not take the flag from it.
+    const snap = t.snapshot();
+    const room = snap.rooms[0] as { checkpoint?: { state?: { game?: { tools?: true } } } };
+    const round = room.checkpoint?.state?.game;
+    expect(round, "the checkpoint round is readable").toBeDefined();
+    (round as { tools?: true }).tools = true;
+    await t.restart({ snapshot: snap });
+    await t.settle();
     const load = makeLoad();
     page.current = { restore: load.restore };
     await t.reload(0);
