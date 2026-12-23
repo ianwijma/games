@@ -7,7 +7,15 @@ import { GROUND } from "../../gen";
 import { SOUND, WORLD } from "../../tuning";
 import type { Action, Event, Head, Snapshot } from "../../types";
 import { terrainOf } from "../../world";
-import { type ScenePlayer, SWING_FRAME_MS } from "../render";
+import {
+  type Motion,
+  newMotion,
+  type ScenePlayer,
+  STRIKE_FRAME,
+  SWING_FRAME_MS,
+  stepMotion,
+  swingFrame,
+} from "../render";
 import { createDirector, type FrameFacts, type UiSound } from "./director";
 
 const CHUNK = WORLD.chunk;
@@ -123,7 +131,7 @@ function rig(where = { x: 20, y: 20 }): Rig {
       f.drawAt += dt;
       if (r.fresh) f.latest = { at: f.now, snapshot: snap(r.left) };
       f.world = cacheView(f.cache, 7, SETTINGS);
-      const out = d.frame(f);
+      const out = r.d.frame(f);
       f.events = [];
       f.restored = false;
       r.last = {
@@ -254,6 +262,24 @@ describe("the interface", () => {
     r.run(600);
     r.f.open = 1;
     expect(r.frame()).toEqual(["open!"]);
+  });
+
+  it("is silent when another cache empties a panel and brings it back", () => {
+    const r = rig();
+    r.settle();
+    r.f.open = 1;
+    r.frame();
+    r.run(1000);
+    r.f.cache = createAreaCache();
+    r.f.open = 0;
+    expect(r.frame()).toEqual([]);
+    r.run(100);
+    r.f.open = 1;
+    expect(r.run(300)).toEqual([]);
+    // Soon after, your own taps are heard again, well inside the quiet time.
+    r.run(300);
+    r.f.open = 0;
+    expect(r.frame()).toEqual(["close!"]);
   });
 
   it("joined and left: other players' seats, not your own", () => {
@@ -562,6 +588,44 @@ describe("digging", () => {
     expect(r.run(1000).filter((n) => n.includes("Hit"))).not.toEqual([]);
   });
 
+  it("keeps the swing clock by seat, as the renderer does: after a seat shifts the strikes stay on the drawn swing", () => {
+    const r = rig();
+    r.head.seats = ["me", "gone", "third"];
+    r.settle();
+    // What the renderer keeps: one clock for each seat, never cleared.
+    const drawn = [newMotion(), newMotion(), newMotion()];
+    const want: number[] = [];
+    const heard: number[] = [];
+    let n = 0;
+    const frame = (): void => {
+      n++;
+      const names = r.frame();
+      for (const p of r.f.scene) {
+        const m = drawn[p.seat] as Motion;
+        const was = swingFrame(m.at + m.extra);
+        stepMotion(m, p.x, p.y, r.f.drawAt, p.tool === true);
+        const is = swingFrame(r.f.drawAt + m.extra);
+        if (p.job === 2 && was !== STRIKE_FRAME && is === STRIKE_FRAME) want.push(n);
+      }
+      if (names.includes("chopHit")) heard.push(n);
+    };
+    const me = player(0, 20, 20);
+    r.f.scene = [
+      me,
+      player(1, 24, 20, { working: true, job: 1, tool: true }),
+      player(2, 28, 20, { working: true, job: 2 }),
+    ];
+    for (let t = 0; t < 5000; t += 16) frame();
+    // The one at seat 1 leaves: the third moves down.
+    r.head.seats = ["me", "third"];
+    r.f.scene = [me, player(1, 28, 20, { working: true, job: 2 })];
+    want.length = 0;
+    heard.length = 0;
+    for (let t = 0; t < 2000; t += 16) frame();
+    expect(want.length).toBeGreaterThanOrEqual(4);
+    expect(heard).toEqual(want);
+  });
+
   it("a pause (the owner away, a connection slip) holds the strikes and brings them back without a burst", () => {
     const r = rig();
     r.settle();
@@ -742,6 +806,31 @@ describe("chunk changes", () => {
       next(r, 6, two(MUCH.coal, MUCH.ore), two(1, MUCH.ore));
       r.run(30000, 100);
       next(r, 7, two(1, MUCH.ore), two(MUCH.coal, MUCH.ore));
+      expect(r.frame()).toEqual(["jam"]);
+    });
+
+    it("a jam out of hearing is no wish and does not start the 30 s", () => {
+      const r = rig();
+      // Tile (42, 20): its chunk is within hearing of the listener at x 20, the smelter is not.
+      const there = (status: number): ChunkContent =>
+        content((c) => {
+          c.b[at(10, 4)] = ["smelter", 0, 79, "p"];
+          c.mc[at(10, 4)] = [-1, status];
+        });
+      put(r.cache, "2,1", 1, there(1));
+      r.settle();
+      putDiff(r.cache, "2,1", 2, 1, there(1), there(MUCH.coal));
+      expect(r.frame()).toEqual([]);
+      // Walk up to it, in steps too short to count as a jump.
+      for (const x of [25, 30, 35]) {
+        r.f.drawn = { x, y: 20 };
+        r.f.camera = r.f.drawn;
+        r.f.scene = [player(0, x, 20)];
+        r.run(100);
+      }
+      putDiff(r.cache, "2,1", 3, 2, there(MUCH.coal), there(1));
+      r.run(100);
+      putDiff(r.cache, "2,1", 4, 3, there(1), there(MUCH.coal));
       expect(r.frame()).toEqual(["jam"]);
     });
 
@@ -1440,10 +1529,10 @@ describe("the whole", () => {
     expect(r.run(300)).toEqual([]);
   });
 
-  it("reset forgets the memory: the next frame is a first one", () => {
+  it("a new director has no memory: its first frame only sets it", () => {
     const r = rig();
     r.settle();
-    r.d.reset();
+    r.d = createDirector();
     r.head.phase = "shift";
     expect(r.frame()).toEqual([]);
   });

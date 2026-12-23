@@ -57,8 +57,11 @@ const NOTE_LOST_MS = 30000;
 /** The price slip sounds this long after a `newDay` that just played (ms). */
 const PRICES_AFTER_NEW_DAY_MS = 600;
 const NEW_DAY_RECENT_MS = 1000;
-/** Open and close are silent this long after a day ends: the board closes its sheets then (ms). */
-const DAY_END_QUIET_MS = 500;
+/**
+ * Open and close are silent this long after a day ends or the area cache is replaced: the board
+ * closes its sheets then, or empties another's panel and fills it again (ms).
+ */
+const BOARD_OPENS_QUIET_MS = 500;
 /** Most wishes one frame's chunk changes make: a whole line of belts is the nearest few anyway. */
 const MAX_CHANGE_WISHES = 48;
 /** A strike with a tool is a little softer: it comes twice as often. */
@@ -147,8 +150,6 @@ export interface Director {
    * history. A new last line from someone else sounds.
    */
   chat(messages: readonly ChatLine[], myId: string | undefined, since: number): void;
-  /** Forgets everything (a new world). */
-  reset(): void;
 }
 
 interface Walk {
@@ -157,10 +158,17 @@ interface Walk {
   /** Tiles walked since the last step sound. */
   acc: number;
   seen: number;
-  /** The drawn figure's clocks, stepped as the renderer steps them: the swing's strike is read here. */
+}
+
+/**
+ * The drawn figure's clocks of one seat, stepped as the renderer steps them: the swing's strike is
+ * read here. By seat and never cleared, as the renderer keeps them.
+ */
+interface Swing {
   motion: Motion;
   /** The swing frame (0 to 3) the last frame was in. */
-  swing: number;
+  frame: number;
+  seen: number;
 }
 
 interface ChunkSeen {
@@ -220,6 +228,7 @@ export function createDirector(): Director {
     music: null,
   };
   const walks = new Map<string, Walk>();
+  const swings: (Swing | undefined)[] = [];
   const chunks = new Map<string, ChunkSeen>();
   const notes: Note[] = [];
   /** When each smelter's "Too much ..." last sounded, by tile. Swept every second: it never grows. */
@@ -241,6 +250,7 @@ export function createDirector(): Director {
   let prevWaiting = false;
   let newDayAt = -1e9;
   let endedAt = -1e9;
+  let cacheAt = -1e9;
   let pricesAt = -1;
   let seatIds: string[] = [];
   let haveDrawn = false;
@@ -290,7 +300,10 @@ export function createDirector(): Director {
       }
     }
     if (!hearing || changeWishes >= MAX_CHANGE_WISHES) return;
+    const mid = size / 2;
     if (change === "jam") {
+      // Too far to be heard: it takes no place among the wishes and starts no 30 s.
+      if (volumeAt(Math.hypot(x + mid - hearX, y + mid - hearY)) <= 0) return;
       // One smelter's label comes and goes while a belt stays jammed: once per 30 s is enough.
       const id = y * 65536 + x;
       const last = jams.get(id);
@@ -298,7 +311,6 @@ export function createDirector(): Director {
       jams.set(id, changeNow);
     }
     changeWishes++;
-    const mid = size / 2;
     wishes.push(placeWish(frames.next(), change, false, hearX, hearY, x + mid, y + mid));
   };
 
@@ -370,7 +382,9 @@ export function createDirector(): Director {
     prevSlip = f.slip;
 
     // -- the interface ----------------------------------------------------------------------------
-    if (started && !f.restored && f.open !== prevOpen && now - endedAt > DAY_END_QUIET_MS) {
+    if (cache !== lastCache) cacheAt = now;
+    const boardAt = Math.max(endedAt, cacheAt);
+    if (started && !f.restored && f.open !== prevOpen && now - boardAt > BOARD_OPENS_QUIET_MS) {
       plain(f.open > prevOpen ? "open" : "close");
     }
     prevOpen = f.open;
@@ -407,36 +421,37 @@ export function createDirector(): Director {
     // "working" under the report screen.
     const digging = !quiet && head.phase === "day" && f.rate > 0;
     for (const p of f.scene) {
+      // The swing's clock, stepped each frame as the renderer steps it (also when nothing sounds),
+      // so a strike is heard when the swing that is drawn enters its strike frame.
+      let s = swings[p.seat];
+      if (!s) {
+        s = { motion: newMotion(), frame: 0, seen: -1 };
+        swings[p.seat] = s;
+      }
+      const was = s.motion.at;
+      const before = s.frame;
+      // A seat that was empty a frame ago only sets the memory.
+      const drawnBefore = s.seen === frameNo - 1;
+      const tool = p.tool === true;
+      stepMotion(s.motion, p.x, p.y, f.drawAt, tool);
+      const swing = swingFrame(f.drawAt + s.motion.extra);
+      s.frame = swing;
+      s.seen = frameNo;
+
       const id = idOf(head, p.seat);
-      let w = walks.get(id);
+      const w = walks.get(id);
       if (!w) {
-        const motion = newMotion();
-        stepMotion(motion, p.x, p.y, f.drawAt, p.tool === true);
-        w = {
-          x: p.x,
-          y: p.y,
-          acc: 0,
-          seen: frameNo,
-          motion,
-          swing: swingFrame(f.drawAt + motion.extra),
-        };
-        walks.set(id, w);
+        walks.set(id, { x: p.x, y: p.y, acc: 0, seen: frameNo });
         continue;
       }
       w.seen = frameNo;
-      // The swing's clock, stepped each frame as the renderer steps it (also when nothing sounds),
-      // so a strike is heard when the swing that is drawn enters its strike frame.
-      const was = w.motion.at;
-      const tool = p.tool === true;
-      stepMotion(w.motion, p.x, p.y, f.drawAt, tool);
-      const swing = swingFrame(f.drawAt + w.motion.extra);
-      if (digging && p.working && (p.job === 1 || p.job === 2)) {
+      if (drawnBefore && digging && p.working && (p.job === 1 || p.job === 2)) {
         // `extra` wraps by whole swings, so the frame is compared, not the time. A gap of a whole
         // swing or more went through the strike for sure.
         const ran = Math.max(0, f.drawAt - was) * (tool ? 2 : 1);
         let strike = ran >= SWING_CYCLE_MS;
-        for (let k = 1; !strike && k <= (swing - w.swing + POSE_FRAMES) % POSE_FRAMES; k++) {
-          strike = (w.swing + k) % POSE_FRAMES === STRIKE_FRAME;
+        for (let k = 1; !strike && k <= (swing - before + POSE_FRAMES) % POSE_FRAMES; k++) {
+          strike = (before + k) % POSE_FRAMES === STRIKE_FRAME;
         }
         if (strike) {
           const name = p.job === 1 ? "mineHit" : "chopHit";
@@ -445,7 +460,6 @@ export function createDirector(): Director {
           wishes.push(wish);
         }
       }
-      w.swing = swing;
       const d = Math.hypot(p.x - w.x, p.y - w.y);
       if (quiet || d > STEP_JUMP_TILES) {
         w.acc = 0;
@@ -675,36 +689,6 @@ export function createDirector(): Director {
       if (last.at <= since) return;
       if (!started || lastNow < quietUntil) return;
       chatPending = true;
-    },
-    reset() {
-      sources.forget();
-      walks.clear();
-      chunks.clear();
-      notes.length = 0;
-      queued.length = 0;
-      chatPending = false;
-      started = false;
-      lastCache = null;
-      lastWorld = null;
-      quietUntil = 0;
-      hardUntil = 0;
-      lastSnapAt = -1;
-      prevPhase = null;
-      prevSlip = false;
-      prevOpen = 0;
-      prevWaiting = false;
-      pricesAt = -1;
-      seatIds = [];
-      haveDrawn = false;
-      havePos = false;
-      pushSince = -1;
-      armed = true;
-      jams.clear();
-      loopAt = -1e9;
-      leftSeen = -1;
-      daySeen = -1;
-      newDayAt = -1e9;
-      endedAt = -1e9;
     },
   };
 }
