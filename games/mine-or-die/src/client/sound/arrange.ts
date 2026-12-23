@@ -48,7 +48,7 @@ export interface Point {
 }
 
 /**
- * How loud the band (lead, arp, drums) and the bass are over a phase (d321): straight lines
+ * How loud the band (lead, arp, drums) and the bass are over a phase (d323): straight lines
  * between the points, flat before the first and after the last. A change fades over `fade` seconds
  * on its louder side: out before a rest begins, in after it ends. It follows from the blocks alone,
  * so music that starts halfway a fade starts at the right level.

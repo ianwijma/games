@@ -103,7 +103,7 @@ A chunk change makes sound only when it is news, not when the page catches up.
 - The tune is `phaseAt(dayMinutes, elapsed)`, with elapsed = day length less the snapshot's `left`: the morning and the last tune 15% of the day each, 3 to 5 minutes, the busy tune between them.
 - The order of sections is `arrange(tune, day, ...)`: as written first, then varied, with a rest of 16 bars after every 9 sections of the busy tune.
 - Position: seconds since the start of the phase on the day clock. So a pause and a reload go on at the right place, at the start of the bar.
-- It never stops or starts with a cut (d321). It fades to the next tune over 4 s, comes in over 3 s, and fades out over 2 s when the factory stands or the day ends. A jump or a long gap cross-fades over 1.5 s.
+- It never stops or starts with a cut (d323). It fades to the next tune over 4 s, comes in over 3 s, and fades out over 2 s when the factory stands or the day ends. A jump or a long gap cross-fades over 1.5 s.
 - A rest fades in and out over 5 s, on its louder side: the lead, arpeggio and drums go to nothing before it, the bass to its soft level (or nothing), and they come back after it (`levelsOf`). The line follows from the blocks alone, so music that starts halfway a fade starts at that level.
 - A tune that fades out is handed its notes up to the end of the fade.
 - It stops while the factory stands and when no snapshot came for 2 s.

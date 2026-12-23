@@ -954,6 +954,7 @@ describe("Board: hotbar and sheet (d155)", () => {
     rig.give(0, "wood", 20);
     const m = mount(1, { rig });
     openCraft();
+    expect($(".mod-shift-hint").textContent).toContain("Shift: 10");
     act(() => {
       window.dispatchEvent(
         new KeyboardEvent("keydown", { code: "KeyW", shiftKey: true, bubbles: true }),
@@ -965,7 +966,6 @@ describe("Board: hotbar and sheet (d155)", () => {
     expect(m.act.mock.calls).toEqual([[{ type: "craft", recipe: "plank", n: 10 }]]);
     // The run goes on.
     expect((m.setControls.mock.calls.at(-1)?.[0] as Controls).x).toBeLessThan(0);
-    expect($(".mod-shift-hint").textContent).toContain("Shift + click: 10");
   });
 
   it("the page never scrolls while the board is on screen", () => {

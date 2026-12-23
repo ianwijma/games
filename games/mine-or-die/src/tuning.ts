@@ -176,7 +176,7 @@ export const SPLITTER_SLOTS = 2;
 export const SOUND = {
   /** Seconds one tune takes to fade into the next. */
   musicFadeSeconds: 4,
-  /** Seconds the music takes to come in, and to go when the factory stands or the day ends (d321). */
+  /** Seconds the music takes to come in, and to go when the factory stands or the day ends (d323). */
   musicInSeconds: 3,
   musicOutSeconds: 2,
   /** Seconds the music fades out before a rest and back in after it. */

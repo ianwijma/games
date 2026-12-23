@@ -529,10 +529,12 @@ function Queue({
       ) : (
         <p className="mod-caption">
           {empty ? "Queue empty" : "Tap cancels one, hold cancels all"}
-          {/* Only where there is a mouse, and so a Shift key. */}
-          <span className="mod-shift-hint">
-            {" · "}Shift + click: {TUNING.craftHold}
-          </span>
+          {/* Only where there is a mouse, and so a Shift key; a longer caption has no room. */}
+          {empty && (
+            <span className="mod-shift-hint">
+              {" · "}Shift: {TUNING.craftHold}
+            </span>
+          )}
         </p>
       )}
     </section>
@@ -553,7 +555,7 @@ function RecipeRow({
   onCraft(id: string, n: number): void;
 }) {
   const many = (id: string) => onCraft(id, TUNING.craftHold);
-  // Shift + click queues as many as a hold does (d323).
+  // Shift + click queues as many as a hold does (d322).
   const hold = useHold(
     () => r.id,
     (id) => onCraft(id, 1),

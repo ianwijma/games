@@ -53,7 +53,7 @@ export const mineOrDie: RealtimeGameModule<
   chatPeek: true,
   // "Close after sending" is on by default; the peek then confirms your own message (d185).
   chatAutoClose: true,
-  // Enter opens the chat and the keyboard comes back to walk with (d322).
+  // Enter opens the chat and the keyboard comes back to walk with (d321).
   chatEnterKey: true,
   // The owner slips and the let-in banner wear the game's dark skin too (2A, d227).
   ownerTheme: OWNER_THEME,
