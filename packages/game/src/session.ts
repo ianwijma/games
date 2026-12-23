@@ -1323,7 +1323,7 @@ export function createSessionCore<A, P, Slice, C>(
     return null;
   };
 
-  const build = ():SessionSnapshot<Slice, C> => {
+  const build = (): SessionSnapshot<Slice, C> => {
     const room = client.room;
     const me = client.me;
     const v = view?.v;
