@@ -965,7 +965,7 @@ describe("Board: hotbar and sheet (d155)", () => {
     });
     expect(m.act.mock.calls).toEqual([[{ type: "craft", recipe: "plank", n: 10 }]]);
     // The run goes on.
-    expect((m.setControls.mock.calls.at(-1)?.[0] as Controls).x).toBeLessThan(0);
+    expect(m.setControls.mock.calls.at(-1)?.[0]?.x).toBeLessThan(0);
   });
 
   it("the page never scrolls while the board is on screen", () => {

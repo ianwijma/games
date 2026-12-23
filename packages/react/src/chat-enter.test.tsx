@@ -169,13 +169,14 @@ test("opened by hand, it gives the focus back to its button as before", () => {
   expect(document.activeElement).toBe(fab());
 });
 
+const HidingBoard = () => {
+  useHideChat(true);
+  return null;
+};
+
 test("hidden by the board, Enter does nothing", () => {
-  const Board = () => {
-    useHideChat(true);
-    return null;
-  };
   const { channel } = makeChannel();
-  mount(<HideChatScope board={<Board />} chat={chat(channel)} />);
+  mount(<HideChatScope board={<HidingBoard />} chat={chat(channel)} />);
   expect(press("Enter").defaultPrevented).toBe(false);
   expect(field()).toBeNull();
 });
