@@ -34,6 +34,8 @@ interface Seen {
   swims: boolean;
   /** The shop they are in, and what they can buy when they stand at the till. */
   shop: { name: string; slogan: string } | null;
+  /** They are really in it, not at a cart on the street. */
+  indoors: boolean;
   goods: readonly Goods[];
   bag: number;
   /** The sign of the stop they stand at, and what they can do there. */
@@ -115,6 +117,7 @@ export function Play({ view, onStop }: { view: CityView; onStop: () => void }) {
         score: world.score,
         swims,
         shop: world.place(),
+        indoors: world.inside !== null,
         goods: world.offer()?.goods ?? [],
         bag: world.bag.length,
         board: world.board(),
@@ -319,6 +322,14 @@ export function Play({ view, onStop }: { view: CityView; onStop: () => void }) {
           Stop
         </button>
       </header>
+      {seen?.indoors && seen.shop && (
+        // Another shop is another label, so it comes up again.
+        <p className="cod-play-enter" key={seen.shop.name} role="status">
+          <small>Now entering</small>
+          <strong>{seen.shop.name}</strong>
+          <span>{seen.shop.slogan}</span>
+        </p>
+      )}
       {seen && seen.goods.length > 0 && (
         <ul className="cod-play-goods" aria-label="For sale">
           {seen.goods.map((g, i) => (

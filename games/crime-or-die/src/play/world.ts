@@ -1899,8 +1899,10 @@ export class World {
   /** Bang. A tank full of fuel reaches three times as far as a car. */
   private explode(car: Loose) {
     const tank = car.trailer?.kind === "tank" || car.vehicle.name === "wingfeeder";
-    const big = car.long > 6.9;
-    const [wrecks, pushes] = tank ? [18, 26] : big ? [7, 12] : [5, 9];
+    // The bigger it is, the further it reaches: a motorbike 5 m, a car 9, a bus 18, a lorry more.
+    const long = car.long + (car.trailer ? car.trailer.long * 0.6 : 0);
+    const reach = 1.6 + 0.72 * long;
+    const [wrecks, pushes] = tank ? [18, 26] : [reach, reach * 1.75];
     car.damage = 100;
     car.fuse = -2;
     const at = car.trailer && tank ? car.trailer : car;

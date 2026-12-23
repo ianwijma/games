@@ -173,6 +173,20 @@ describe("playing", () => {
     expect(blast?.size).toBe(26);
   });
 
+  test("the bigger the vehicle, the bigger the bang", () => {
+    const sizes = ["gravelgrin", "merrow", "ambulance", "citybus"].map((name) => {
+      const { world } = start(0, 0);
+      const make = (world as unknown as { free: (...a: unknown[]) => Loose }).free.bind(world);
+      const it = make(vehicleOf(name), [200, 60, 60], 0.4, HERE.x, HERE.y, 0);
+      Object.assign(it, { damage: 100, fuse: STEP });
+      for (let k = 0; k < 4; k++) world.step({ ...HANDS_OFF, run: false });
+      return world.effects.find((e) => e.kind === "blast")?.size ?? 0;
+    });
+    expect(sizes).toEqual([...sizes].sort((a, b) => a - b));
+    expect(sizes[3]).toBeGreaterThan((sizes[1] ?? 99) * 1.7);
+    expect(sizes[0]).toBeGreaterThan(4);
+  });
+
   test("you walk into a shop, pay at the till and walk out again", () => {
     for (const kind of ["corner", "guns", "coffee", "chicken", "supermarket", "laundry"]) {
       const { world, run } = start(0, 0);

@@ -611,6 +611,47 @@ body:has(.cod-play) * {
 .cod-play header {
   align-items: center;
 }
+/* Comes up when you walk into a shop, and goes away by itself. */
+.cod-play .cod-play-enter {
+  position: absolute;
+  top: calc(76px + env(safe-area-inset-top));
+  left: 50%;
+  display: grid;
+  gap: 2px;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  padding: 10px 18px 12px;
+  text-align: center;
+  pointer-events: none;
+  background: rgb(24 18 36 / 0.88);
+  border-radius: 12px;
+  translate: -50% 0;
+  animation: cod-enter 3.4s ease-out both;
+}
+.cod-play-enter small,
+.cod-play-enter span {
+  font-size: 14px;
+  opacity: 0.8;
+}
+.cod-play-enter strong {
+  font-size: 24px;
+  line-height: 1.15;
+}
+@keyframes cod-enter {
+  0% {
+    opacity: 0;
+    translate: -50% -10px;
+  }
+  8%,
+  80% {
+    opacity: 1;
+    translate: -50% 0;
+  }
+  100% {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
 .cod-play footer {
   flex-wrap: wrap;
   align-items: end;

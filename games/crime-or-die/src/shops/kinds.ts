@@ -6,6 +6,7 @@
 import type { ZoneName } from "../map/index";
 import { CHAINS } from "./chains";
 import { FAMILY } from "./family";
+import { GADGETS } from "./gadgets";
 import type { Family } from "./names";
 import { BOTTLES, GREEN, HIGH_END, TRAINS } from "./special";
 import { made } from "./variant";
@@ -96,6 +97,14 @@ export const THING_SIZE = {
   sacks: [1.5, 1, 0.8],
   icebox: [1.5, 1, 1],
   popcorn: [1, 1, 1.7],
+  // Electronics, games and tools.
+  laptops: [2.5, 1, 1.1],
+  headphones: [2, 0.5, 1.9],
+  consoles: [1.5, 1, 1.9],
+  figures: [2, 1, 1.5],
+  timber: [4, 1, 2.4],
+  mower: [1.5, 1, 1],
+  barbecue: [1.5, 1, 1.2],
 } as const satisfies Record<string, readonly [number, number, number]>;
 export type ThingName = keyof typeof THING_SIZE;
 
@@ -1738,6 +1747,7 @@ export const SHOP_KINDS: ShopKind[] = [
   ...made(TRAINS, OWN, 1.6),
   ...made(BOTTLES, OWN, 1),
   ...made(GREEN, OWN, 0.35),
+  ...made(GADGETS, OWN, 1.4),
 ];
 
 export const shopKind = (id: string): ShopKind =>

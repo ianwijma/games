@@ -553,6 +553,106 @@ const DRAW: Record<ThingName, Drawing> = {
       );
     }
   },
+  /** Open laptops on a pale table, back to back, each with a picture on its screen. */
+  laptops({ o, l, d, dice }) {
+    table(o, l, d, 0.8, [206, 196, 180]);
+    for (let k = 0; k < 6; k++) {
+      const [a, side] = [-l + 0.42 + (k % 3) * 0.83, k < 3 ? -1 : 1];
+      const [near, far] = side < 0 ? [-0.42, -0.14] : [0.14, 0.42];
+      o.box([a - 0.17, a + 0.17], [near, far], [0.8, 0.84], [120, 122, 132]);
+      const c: Colour = [
+        60 + 190 * roll(dice, k),
+        90 + 150 * roll(dice, k + 9),
+        140 + 110 * roll(dice, k + 18),
+      ];
+      // The screens lean back, so you see them.
+      const edge = side < 0 ? [-0.14, -0.02] : [0.02, 0.14];
+      o.box([a - 0.17, a + 0.17], edge as [number, number], [0.98, 1.04], c, PATTERN.light);
+    }
+  },
+  headphones({ o, l, d, dice, tone }) {
+    o.box([-l, l], [0.05, d], [0, 1.9], [50, 50, 60]);
+    for (let k = 0; k < 6; k++) {
+      const a = -l + 0.18 + k * 0.33;
+      const c = tone(k + Math.floor(dice * 9));
+      o.box([a - 0.12, a - 0.04], [-0.2, 0.05], [1.2, 1.4], c);
+      o.box([a + 0.04, a + 0.12], [-0.2, 0.05], [1.2, 1.4], c);
+      o.box([a - 0.12, a + 0.12], [-0.08, 0], [1.4, 1.46], c);
+    }
+  },
+  /** A screen where you can try a game, with a controller on a wire before it. */
+  consoles({ o, l, d, dice, clock }) {
+    o.box([-l, l], [0, d], [0, 1.9], [36, 34, 46]);
+    const t = Math.floor(clock * 2 + dice * 9);
+    const sky: Colour = [60 + 60 * roll(dice, t % 5), 90, 190];
+    o.box([-l + 0.1, l - 0.1], [-0.12, 0.06], [1.3, 1.34], sky, PATTERN.light);
+    const jump = Math.abs(Math.sin(clock * 3 + dice * 6)) * 0.06;
+    const run = ((clock * 0.35 + dice) % 1) * (2 * l - 0.4) - l + 0.2;
+    o.box([run - 0.05, run + 0.05], [-0.1 + jump, 0 + jump], [1.34, 1.38], GOLD, PATTERN.light);
+    o.box([-l + 0.1, l - 0.1], [-0.12, -0.08], [1.34, 1.36], [70, 170, 80], PATTERN.light);
+    o.box([-0.3, 0.3], [-d + 0.1, -0.2], [0.8, 0.95], [60, 58, 72]);
+    o.box([-0.16, 0.16], [-d + 0.16, -0.26], [0.95, 1.02], WHITE);
+  },
+  /** Boxes with a window, and figures with far too big heads on top. */
+  figures({ o, l, d, dice }) {
+    o.box([-l, l], [-d + 0.05, d - 0.05], [0, 1], [226, 226, 232]);
+    for (let k = 0; k < 14; k++) {
+      const [a, b] = [-l + 0.16 + (k % 7) * 0.28, k < 7 ? -0.22 : 0.22];
+      const body: Colour = [
+        60 + 190 * roll(dice, k),
+        60 + 170 * roll(dice, k + 20),
+        70 + 180 * roll(dice, k + 40),
+      ];
+      o.box([a - 0.1, a + 0.1], [b - 0.1, b + 0.1], [1, 1.14], body);
+      const face = roll(dice, k + 60) < 0.7 ? SKIN : ([110, 190, 110] as Colour);
+      o.box([a - 0.075, a + 0.075], [b - 0.075, b + 0.075], [1.14, 1.32], face);
+      o.box(
+        [a - 0.08, a + 0.08],
+        [b - 0.02, b + 0.085],
+        [1.24, 1.35],
+        [body[2] * 0.6, body[0] * 0.5, body[1] * 0.5],
+      );
+    }
+  },
+  /** Beams and planks on arms along a wall, longest at the bottom. */
+  timber({ o, l, d, dice }) {
+    for (const a of [-l + 0.3, 0, l - 0.3])
+      o.box([a - 0.06, a + 0.06], [d - 0.16, d], [0, 2.4], IRON);
+    for (let k = 0; k < 3; k++) {
+      const [z, out] = [0.25 + k * 0.75, d - 0.16 - (3 - k) * 0.24];
+      for (let n = 0; n < 4 - k; n++) {
+        const b = d - 0.36 - n * 0.23;
+        const c: Colour = roll(dice, k * 5 + n) < 0.5 ? [206, 166, 110] : [184, 138, 86];
+        const less = roll(dice, k + n * 7) * 0.5;
+        o.box([-l + 0.05 + less, l - 0.05], [Math.max(out, b), b + 0.2], [z, z + 0.3], c);
+      }
+    }
+  },
+  mower({ o, dice, tone }) {
+    const c = dice < 0.5 ? tone(Math.floor(dice * 40)) : ([198, 44, 36] as Colour);
+    for (const a of [-0.45, 0.42])
+      for (const b of [-0.36, 0.36])
+        o.box([a - 0.17, a + 0.17], [b - 0.09, b + 0.09], [0, 0.36], BLACK);
+    o.box([-0.68, 0.1], [-0.28, 0.28], [0.25, 0.55], c);
+    o.box([0.1, 0.7], [-0.24, 0.24], [0.3, 0.72], c);
+    o.box([-0.42, -0.06], [-0.2, 0.2], [0.55, 0.68], BLACK);
+    o.box([-0.5, -0.42], [-0.2, 0.2], [0.6, 0.95], BLACK);
+    o.round(0.1, 0, 0.13, [0.86, 0.9], IRON);
+    for (const b of [-0.16, 0.16])
+      o.box([0.68, 0.72], [b - 0.05, b + 0.05], [0.5, 0.6], GOLD, PATTERN.light);
+  },
+  barbecue({ o, l }) {
+    o.box([-0.45, 0.45], [-0.28, 0.32], [0, 0.85], IRON);
+    o.box([-0.42, 0.42], [-0.26, 0.24], [0.85, 0.9], BLACK);
+    for (let k = 0; k < 5; k++)
+      o.box([-0.38 + k * 0.17, -0.31 + k * 0.17], [-0.24, 0.22], [0.9, 0.92], STEEL);
+    // The lid stands open at the back.
+    o.box([-0.45, 0.45], [0.24, 0.4], [0.85, 1.2], [150, 40, 36]);
+    for (const side of [-1, 1])
+      o.box([side < 0 ? -l : 0.45, side < 0 ? -0.45 : l], [-0.22, 0.26], [0.78, 0.84], STEEL);
+    o.round(-0.18, -0.05, 0.08, [0.92, 0.96], [150, 84, 50]);
+    o.round(0.12, 0.04, 0.08, [0.92, 0.96], [150, 84, 50]);
+  },
   tapes({ o, l, d, dice }) {
     o.box([-l, l], [-d + 0.05, d - 0.05], [0, 1], [58, 44, 70]);
     for (const s of [-1, 1]) {
@@ -989,4 +1089,5 @@ export const MOVES = new Set<ThingName>([
   "slushies",
   "coffee",
   "popcorn",
+  "consoles",
 ]);

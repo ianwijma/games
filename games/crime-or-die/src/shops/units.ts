@@ -48,6 +48,11 @@ export const onMapOf = (
 
 /** How many of the places for a shop have one that is open. */
 const OPEN = 0.88;
+/** How many buildings of the industrial area have a shop, and how much a kind has to belong there. */
+const [WORKS_OPEN, WORKS_LEAST] = [0.5, 2.5];
+/** Buildings next to each other take turns: each has another part of the list to choose from first. */
+const [TURNS, NOT_MY_TURN] = [5, 0.04];
+const turnOf = SHOP_KINDS.map((k) => hash(hashText(k.id), 5, 5, 5) % TURNS);
 /** From this wish on a kind and a building belong together, and nothing else moves in. */
 const MADE_FOR = 4;
 /** The front may not climb more than this, or the floor would stick out of the hill. */
@@ -86,12 +91,15 @@ export function unitsOf(city: City, house: House): Unit[] {
     return out;
   }
   const used: ShopKind[] = [];
+  // Among the factories most doors are not those of a shop.
+  const works = zone === "industry";
+  if (works && rng.next() > WORKS_OPEN) return [];
   for (const part of fronts) {
     const [room, depth] = sizeOf(part, house);
     let at = 0;
-    while (room - at >= LEAST && out.length < MOST) {
+    while (room - at >= LEAST && out.length < (works ? 2 : MOST)) {
       const rest = room - at;
-      const kind = pickKind(design.name, zone, rest, depth, used, rng);
+      const kind = pickKind(design.name, zone, rest, depth, used, rng, { turn: house.index });
       if (!kind) break;
       // Rather one shop more than one that is far too wide.
       const least = kind.wide[0];
@@ -161,9 +169,13 @@ export function pickKind(
   depth: number,
   used: ShopKind[],
   rng: Rng,
-  { made = false, only }: { made?: boolean; only?: (k: ShopKind) => boolean } = {},
+  {
+    made = false,
+    only,
+    turn,
+  }: { made?: boolean; only?: (k: ShopKind) => boolean; turn?: number } = {},
 ): ShopKind | null {
-  const weights = SHOP_KINDS.map((k) => {
+  const weights = SHOP_KINDS.map((k, i) => {
     if (only) {
       if (used.includes(k) || !only(k) || room < k.wide[0] || depth < k.deep[0]) return 0;
       return k.only ? 1 : (k.zones[zone] ?? 0) * (k.fits?.[design] ?? 1);
@@ -172,7 +184,9 @@ export function pickKind(
     if (used.includes(k) || (made && !isMadeFor(k, design)) || (k.only && !wish)) return 0;
     if (room < k.wide[0] || depth < k.deep[0]) return 0;
     const own = k.zones[zone] ?? 0;
-    return (made ? 1 : own) * (wish ?? 1);
+    if (!made && zone === "industry" && own < WORKS_LEAST) return 0;
+    const mine = turn === undefined || turnOf[i] === turn % TURNS ? 1 : NOT_MY_TURN;
+    return (made ? 1 : own * mine) * (wish ?? 1);
   });
   let roll = rng.next() * weights.reduce((a, b) => a + b, 0);
   for (let i = 0; i < weights.length; i++) {
