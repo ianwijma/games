@@ -200,13 +200,16 @@ void main() {
     bright = f < 0.5 && throw_(floor(uClock * 7.0) + own) < 0.5 ? 0.25 : 1.0;
   } else if (m > 0.8) bright = 0.72 + 0.28 * sin(uClock * 2.1 + own * 6.0);
   vLook = vec4(iLook.rgb / 255.0, bright);
-  gl_Position = hidden(iPos.xy, iSize.z) ? vec4(2.0, 2.0, 2.0, 1.0) : lift(p, land(iPos.xy).x - uGround + iSize.z * uTall);
+  float base = land(iPos.xy).x + iSize.z * uTall;
+  bool away = hidden(iPos.xy, iSize.z) || elsewhere(overhead(iPos.xy, iPos.zw, iSize.xy * 0.5, base));
+  gl_Position = away ? vec4(2.0, 2.0, 2.0, 1.0) : lift(p, base - uGround);
 }`;
 
 export const SIGN_FRAGMENT = (light: string) => `${light}
 uniform sampler2D uSigns;
 in vec2 vUv;
 flat in vec4 vLook;
+flat in float vVeil;
 out vec4 colour;
 void main() {
   vec4 t = texture(uSigns, vUv);
@@ -216,5 +219,5 @@ void main() {
   vec3 paint = (core ? vLook.rgb : vLook.rgb * 0.22) * uTint * 0.85;
   vec3 neon = core ? mix(vLook.rgb, vec3(1.0), 0.55) * 1.05 : vLook.rgb * 0.55;
   vec3 c = mix(paint, neon, clamp(0.25 + uDark, 0.0, 1.0) * vLook.a);
-  colour = vec4(mix(c, uFogColour, fogAt() * 0.6) * uDim, 1.0);
+  colour = vec4(mix(c, uFogColour, fogAt() * 0.6) * uDim, 1.0 - 0.8 * vVeil);
 }`;

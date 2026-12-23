@@ -1,19 +1,10 @@
 /**
  * The people on the pavement near the camera. Everybody walks round a block, looks in a window now and
  * then, and crosses at a zebra when there is time. They jump away from a car that comes at them, run from
- * danger, and fly through the air when they are hit. They always get up again.
+ * danger, and fly through the air when they are hit. After a soft hit they get up again. After a hard one
+ * they stay down until an ambulance comes: see `rescue.ts`.
  */
-import {
-  type BlockAt,
-  hash,
-  inset,
-  type Poly,
-  Rng,
-  ROAD,
-  THINGS,
-  unit,
-  type ZoneName,
-} from "../map/index";
+import { type BlockAt, hash, inset, type Poly, Rng, ROAD, unit, type ZoneName } from "../map/index";
 import type { Area, Flow } from "./flow";
 import { type Kind, kindFor, type Look, lookOf } from "./folk";
 import { type Crossing, lightOf, type Mover } from "./junctions";
@@ -21,14 +12,35 @@ import { Line } from "./line";
 
 /** Metres of kerb from one place for a person to the next. */
 const PLACE = 11;
-const MOST = 420;
+/** More than this many never walk at once. When a view holds more places, every place gets fewer. */
+const MOST = 1100;
+/** How many one place gives on average, because some walk together. */
+const TOGETHER = 1.5;
+/** Metres round the screen where people walk. Less than for cars, because there are so many more. */
+const ROUND = 45;
 const GRAVITY = 9.8;
 const TICK = 0.1;
 /** Metres from the kerb that people walk, one of these each. */
-const LANES = [1.0, 1.6, 2.2];
+const LANES = [1.0, 1.6, 2.2, 0.7, 2.7];
 const BODY = 0.35;
+/** Hit with this many metres per second or more, somebody stays down. */
+const HARD = 9;
 
-export type State = "walk" | "stand" | "wait" | "cross" | "dodge" | "flee" | "fly" | "lie" | "back";
+export type State =
+  | "walk"
+  | "stand"
+  | "wait"
+  | "cross"
+  | "dodge"
+  | "flee"
+  | "fly"
+  | "lie"
+  | "back"
+  /** On duty: somebody else moves them. */
+  | "work";
+
+/** In these states somebody can be in the way of a car. */
+const ON_ROAD = new Set<State>(["cross", "back", "flee", "lie", "work"]);
 
 export interface Zebra {
   /** From one kerb straight to the other. */
@@ -71,6 +83,9 @@ export class Walker implements Mover {
   zebra: Zebra | null = null;
   /** After a hit nobody pays for the same person for a while. */
   paid = 0;
+  /** Does not get up without help, and since when they lie there. */
+  hurt = false;
+  since = 0;
   phoning = false;
   ring: Ring;
   constructor(
@@ -90,9 +105,47 @@ export class Walker implements Mover {
   }
 }
 
-const SPREAD = THINGS.find((t) => t.setting === "people")?.spread ?? {};
-const crowdIn = (zone: ZoneName): number =>
-  zone === "countryside" ? 0.12 : zone === "airport" ? 0.6 : (SPREAD[zone] ?? 0);
+/** How busy it is, compared with an ordinary street. Downtown you wade through the crowd. */
+const CROWD: Record<ZoneName, number> = {
+  downtown: 7,
+  "leisure-coast": 4.5,
+  waterfront: 2.6,
+  "poor-side": 2,
+  "rich-side": 1.6,
+  airport: 1,
+  parks: 1,
+  suburbs: 0.8,
+  industry: 0.4,
+  countryside: 0.12,
+};
+/** How busy it is over the day: the hour, and which part of everybody is outside. */
+const DAY: readonly (readonly [hour: number, part: number])[] = [
+  [0, 0.2],
+  [3, 0.05],
+  [5, 0.08],
+  [7, 0.6],
+  [8.5, 1],
+  [10, 0.8],
+  [12.5, 1.1],
+  [15, 0.9],
+  [17.5, 1.15],
+  [20, 0.8],
+  [22, 0.4],
+  [24, 0.2],
+];
+/** Where people go out: there it stays busy until late. */
+const LATE = new Set<ZoneName>(["downtown", "leisure-coast"]);
+export function outside(hour: number, zone: ZoneName): number {
+  let k = 0;
+  while (k < DAY.length - 2 && (DAY[k + 1]?.[0] ?? 24) <= hour) k++;
+  const [[h0, p0], [h1, p1]] = [DAY[k] as [number, number], DAY[k + 1] as [number, number]];
+  const part = p0 + ((p1 - p0) * (hour - h0)) / (h1 - h0);
+  const late = LATE.has(zone) ? (hour > 19 ? 0.55 : hour < 4 ? 0.55 - hour * 0.12 : 0) : 0;
+  return Math.max(part, late);
+}
+const NOWHERE: Area = { x0: 0, y0: 0, x1: 0, y1: 0 };
+const holdsSpot = (a: Area, x: number, y: number, more = 0): boolean =>
+  x > a.x0 - more && x < a.x1 + more && y > a.y0 - more && y < a.y1 + more;
 
 export class People {
   walkers: Walker[] = [];
@@ -100,7 +153,10 @@ export class People {
   wet = 0;
   private readonly rings = new Map<string, Ring>();
   private near: BlockAt[] = [];
-  private known = new Set<BlockAt>();
+  private area: Area = NOWHERE;
+  /** Which part of everybody there is room for. */
+  private thin = 1;
+  private guests = 0;
   private readonly out = new Set<number>();
   private readonly rng: Rng;
   private readonly seed: number;
@@ -113,28 +169,57 @@ export class People {
 
   clear() {
     this.walkers = [];
-    this.known.clear();
+    this.area = NOWHERE;
     this.out.clear();
     this.near = [];
   }
 
-  look(area: Area) {
+  /** Somebody looks at another part of the city now. */
+  look() {
     if (this.flow.walkers <= 0) {
       if (this.walkers.length > 0) this.clear();
       return;
     }
-    const { finder } = this.flow;
+    const { finder, view } = this.flow;
+    const before = this.area;
+    const area = {
+      x0: view.x0 - ROUND,
+      y0: view.y0 - ROUND,
+      x1: view.x1 + ROUND,
+      y1: view.y1 + ROUND,
+    };
+    this.area = area;
     const blocks = [...finder.blocksIn(area.x0, area.y0, area.x1, area.y1)];
     blocks.sort((a, b) => a.island - b.island || a.block - b.block);
     this.near = blocks;
-    const now = new Set(blocks);
     this.walkers = this.walkers.filter((w) => {
-      if (now.has(w.block)) return true;
+      if (holdsSpot(area, w.x, w.y, 12)) return true;
       this.drop(w);
       return false;
     });
-    for (const b of blocks) if (!this.known.has(b)) this.populate(b, null);
-    this.known = now;
+    this.thin = Math.min(1, MOST / 1.1 / Math.max(1, this.expected()));
+    for (const b of blocks) this.populate(b, before);
+  }
+
+  /** How many people belong in the area when nobody counts them. */
+  private expected(): number {
+    let sum = 0;
+    const spot = { x: 0, y: 0 };
+    for (const b of this.near) {
+      const much = this.muchOf(b) / this.thin;
+      if (much <= 0) continue;
+      const { line } = this.ringOf(b, 1);
+      for (let s = PLACE / 2; s < line.long; s += PLACE) {
+        line.locate(s, spot);
+        if (holdsSpot(this.area, spot.x, spot.y)) sum += much * TOGETHER;
+      }
+    }
+    return sum;
+  }
+  /** How many people there are on average for one place. */
+  private muchOf(b: BlockAt): number {
+    const busy = CROWD[b.zone] * outside(this.flow.hour, b.zone);
+    return Math.min(8, (this.flow.walkers * busy * PLACE * this.thin) / 1000);
   }
 
   private drop(w: Walker) {
@@ -194,18 +279,21 @@ export class People {
   }
 
   /** Everybody that belongs on a block. `hidden`: only out of this view. */
-  private populate(b: BlockAt, hidden: Area | null) {
-    const much = (this.flow.walkers * crowdIn(b.zone) * PLACE) / 1000;
+  private populate(b: BlockAt, hidden: Area) {
+    const much = this.muchOf(b);
     if (much <= 0) return;
     const ring = this.ringOf(b, 1);
     const places = Math.floor(ring.line.long / PLACE);
-    for (let k = 0; k < places && this.walkers.length < MOST; k++) {
-      this.enter(b, k, much, hidden);
+    for (let k = 0; k < places; k++) {
+      for (let n = 0; n < much && this.walkers.length < MOST; n++) {
+        this.enter(b, k, n, much - n, hidden);
+      }
     }
   }
 
-  private enter(b: BlockAt, place: number, much: number, hidden: Area | null): boolean {
-    const id = (b.island * 65_536 + b.block) * 256 + (place & 255);
+  /** Number `n` of the people of one place. */
+  private enter(b: BlockAt, place: number, n: number, much: number, hidden: Area): boolean {
+    const id = ((b.island * 65_536 + b.block) * 256 + (place & 255)) * 8 + n;
     if (this.out.has(id)) return false;
     const roll = (k: number) => unit(hash(this.seed, k, id, 0));
     if (roll(1) >= much) return false;
@@ -218,8 +306,7 @@ export class People {
     const way = roll(4) < 0.5 ? 1 : -1;
     const s = (((place + roll(5)) * PLACE) % ring.line.long) + (kind.pace > 0 ? 0 : 6);
     ring.line.locate(s % ring.line.long, spot);
-    const inView = hidden && spot.x > hidden.x0 && spot.x < hidden.x1;
-    if (hidden && inView && spot.y > hidden.y0 && spot.y < hidden.y1) return false;
+    if (holdsSpot(hidden, spot.x, spot.y) || !holdsSpot(this.area, spot.x, spot.y)) return false;
     let leader: Walker | null = null;
     for (let k = 0; k < kind.group; k++) {
       const look = lookOf(kind, hash(this.seed, 6, id, k));
@@ -239,12 +326,52 @@ export class People {
     return true;
   }
 
+  /** Somebody who was not on the pavement: out of a car, or a medic. Null when no block is close. */
+  join(x: number, y: number, look: Look): Walker | null {
+    let [block, least] = [this.flow.finder.blockAt(x, y), Infinity];
+    if (!block) {
+      for (const b of this.flow.finder.blocksIn(x - 60, y - 60, x + 60, y + 60)) {
+        const { off } = this.ringOf(b, 0).line.nearest(x, y);
+        if (off < least) [block, least] = [b, off];
+      }
+    }
+    if (!block) return null;
+    const lane = Math.floor(look.dice * LANES.length);
+    const w = new Walker(
+      -1e12 - ++this.guests,
+      look,
+      block,
+      lane,
+      null,
+      0,
+      this.ringOf(block, lane),
+    );
+    [w.x, w.y, w.px, w.py] = [x, y, x, y];
+    w.s = w.ring.line.nearest(x, y).s;
+    w.state = "back";
+    this.walkers.push(w);
+    return w;
+  }
+  /** Runs a few metres that way, and then on over the pavement. */
+  away(w: Walker, dx: number, dy: number, seconds: number) {
+    w.state = "flee";
+    w.left = seconds;
+    [w.dx, w.dy, w.vx, w.vy] = [dx, dy, dx * 4, dy * 4];
+  }
+  leave(w: Walker) {
+    this.drop(w);
+    this.walkers = this.walkers.filter((o) => o !== w);
+  }
+  /** Back on their feet. */
+  revive(w: Walker) {
+    w.hurt = false;
+    w.left = 0.5;
+  }
+
   /** Those who are on the road, so cars see them. */
   mark() {
     for (const w of this.walkers) {
-      if (w.state === "cross" || w.state === "lie" || w.state === "back" || w.state === "flee") {
-        this.flow.crowd.add(w.x, w.y, BODY + 0.1, w);
-      }
+      if (ON_ROAD.has(w.state)) this.flow.crowd.add(w.x, w.y, BODY + 0.1, w);
     }
   }
 
@@ -258,11 +385,25 @@ export class People {
 
   private refill() {
     const { view } = this.flow;
-    for (let k = 0; k < 6 && this.near.length > 0 && this.walkers.length < MOST; k++) {
+    // As it gets late people go home, but never before your eyes.
+    if (this.ticks % 100 === 0) {
+      this.thin = Math.min(1, MOST / 1.1 / Math.max(1, this.expected()));
+      let spare = this.walkers.length - this.expected() * this.thin * 1.15 - 8;
+      this.walkers = this.walkers.filter((w) => {
+        const stays = w.leader || w.hurt || w.state === "work" || holdsSpot(view, w.x, w.y, 4);
+        if (spare <= 0 || stays || w.kind.group > 1) return true;
+        spare--;
+        this.drop(w);
+        return false;
+      });
+    }
+    for (let k = 0; k < 24 && this.near.length > 0 && this.walkers.length < MOST; k++) {
       const b = this.near[this.rng.int(this.near.length)] as BlockAt;
-      const much = (this.flow.walkers * crowdIn(b.zone) * PLACE) / 1000;
+      const much = this.muchOf(b);
       const places = Math.floor(this.ringOf(b, 1).line.long / PLACE);
-      if (much > 0 && places > 0) this.enter(b, this.rng.int(places), much, view);
+      if (much <= 0 || places === 0) continue;
+      const n = this.rng.int(Math.ceil(much));
+      this.enter(b, this.rng.int(places), n, much - n, view);
     }
   }
 
@@ -274,9 +415,11 @@ export class People {
         return this.fly(w);
       case "lie":
         w.left -= TICK;
-        if (w.left > 0) return;
+        if (w.hurt || w.left > 0) return;
         w.phoning = w.look.dice < 0.25;
         return this.calm(w);
+      case "work":
+        return;
       case "dodge":
       case "flee":
         return this.run(w);
@@ -312,7 +455,8 @@ export class People {
     }
     for (const z of zebras) {
       const passed = (z.at - before) * (z.at - w.s) <= 0;
-      if (!passed || this.rng.next() > 0.4) continue;
+      // In a crowd fewer of them, or no car would ever get through.
+      if (!passed || this.rng.next() > (CROWD[w.block.zone] > 2 ? 0.2 : 0.4)) continue;
       w.zebra = z;
       w.crossing = this.askFor(w, z);
       if (!w.crossing) continue;
@@ -482,13 +626,18 @@ export class People {
     [w.vx, w.vy] = v > 0 ? [(w.vx * next) / v, (w.vy * next) / v] : [0, 0];
     if (next > 0) return;
     w.state = "lie";
+    w.since = this.flow.now;
     w.left = 2.6 + w.look.dice * 1.6;
   }
 
-  /** A car hit them. They fly in an arc, slide on, and get up a bit later. Says whether it counts. */
-  hit(w: Walker, vx: number, vy: number): boolean {
+  /**
+   * A car hit them. They fly in an arc and slide on. After a soft hit they get up a bit later, after a hard
+   * one they stay down. Says whether it counts.
+   */
+  hit(w: Walker, vx: number, vy: number, soft = false): boolean {
     const v = Math.hypot(vx, vy);
     if (w.state === "fly" || w.state === "lie" || v < 3) return false;
+    w.hurt = v >= HARD && !soft;
     if (w.crossing) this.flow.junctions.leave(w, w.crossing);
     [w.crossing, w.zebra] = [null, null];
     // Never further than about 25 metres, or they are off the screen.
@@ -506,6 +655,7 @@ export class People {
   alarm(x: number, y: number, far: number) {
     for (const w of this.walkers) {
       if (w.state === "fly" || w.state === "lie" || w.state === "cross") continue;
+      if (w.state === "work") continue;
       const [dx, dy] = [w.x - x, w.y - y];
       const d = Math.hypot(dx, dy);
       if (d > far * 1.6 || w.kind.name === "statue") continue;
@@ -535,6 +685,7 @@ export class People {
       if (car.v < 5) continue;
       for (const w of this.walkers) {
         if (w.state === "fly" || w.state === "lie" || w.state === "dodge") continue;
+        if (w.state === "work") continue;
         const [dx, dy] = [w.x - o.x, w.y - o.y];
         const ahead = dx * car.dx + dy * car.dy;
         if (ahead < 0 || ahead > car.v * 1.1 + 3) continue;

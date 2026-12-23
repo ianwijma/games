@@ -109,6 +109,7 @@ export class Life {
         pace: w.v,
         clock: now,
         plain,
+        out: w.hurt,
       };
       const state =
         w.state === "fly" || w.state === "lie"
@@ -150,6 +151,10 @@ export class Life {
     drawVehicle(this.solids, vehicle, dress);
     if (plain) return;
     this.beams(x, y, dx, dy, long, b.braking);
+    if (b.stop === null) return;
+    // An ambulance on its way lights up the street, red and blue in turn.
+    const red = Math.sin(now * 11) > 0;
+    this.glow(x + dx * 1.5, y + dy * 1.5, 15, red ? [255, 40, 40, 150] : [50, 90, 255, 170]);
   }
 
   /** A round pool of light. The last number is how strong it is, up to 255. */
@@ -162,10 +167,11 @@ export class Life {
   beams(x: number, y: number, dx: number, dy: number, long: number, braking: boolean) {
     const g = this.glows;
     const { dark } = this;
-    const a = long / 2 + 5;
+    const a = long / 2 + 8;
     if (dark > 0.05) {
-      g.f(x + dx * a, y + dy * a, dx, dy, 13, 6.5, 0);
-      g.b(255, 226, 160, 105 * dark);
+      // A depth below zero makes it a beam that gets wider.
+      g.f(x + dx * a, y + dy * a, dx, dy, 17, -9, 0);
+      g.b(255, 232, 180, 190 * dark);
     }
     g.f(x - dx * (long / 2 + 0.8), y - dy * (long / 2 + 0.8), dx, dy, 3.4, 3.4, 0);
     g.b(255, 40, 30, (braking ? 170 : 60) * (braking ? 0.3 + 0.7 * dark : dark));

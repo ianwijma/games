@@ -64,6 +64,7 @@ export const DRIVES = {
   sedan: drive(1450, 2.8, 0.46, 11, 30, 20, 21, 0.28, 10, 19, 0.07, 6, 0.15),
   taxi: drive(1600, 2.9, 0.47, 10.5, 29, 19, 19.5, 0.25, 9.5, 18, 0.09, 6, 0.15),
   sports: drive(1350, 2.55, 0.52, 11, 38, 27, 28, 0.28, 15, 24, 0.035, 8, 0.3),
+  super: drive(1300, 2.6, 0.55, 11, 46, 30, 32, 0.28, 20, 28, 0.03, 8.5, 0.25),
   muscle: drive(1700, 2.9, 0.48, 12, 36, 21, 19, 0.2, 15, 17, 0.08, 5.5, 0.6),
   heavy: drive(2000, 3.2, 0.48, 12.5, 30, 17, 18, 0.28, 9, 17, 0.12, 5, 0.15),
   offroad: drive(2300, 2.9, 0.49, 12, 29, 16, 17.5, 0.28, 9, 17, 0.12, 5, 0.1),
@@ -189,6 +190,8 @@ export const HITCH = { behind: 2.1, middle: 4.6, axle: 7.7, wide: 2.55 } as cons
 const TOWN: ZoneName[] = ["downtown", "waterfront", "leisure-coast", "poor-side", "parks"];
 const LAND: ZoneName[] = ["industry", "countryside", "waterfront"];
 
+const RICH: ZoneName[] = ["downtown", "rich-side", "leisure-coast", "waterfront", "airport"];
+
 /** What stands where a map wants a truck. */
 export const TRUCKS = [
   "cratewell",
@@ -281,6 +284,51 @@ export const VEHICLES: Vehicle[] = [
     { yellow: 25, red: 25, orange: 20, white: 15, violet: 15 },
     1,
     "high",
+  ),
+  // The ones people turn their heads for. Mostly where the money lives.
+  make(
+    "rossante",
+    "Fierro Rossante",
+    "sporty",
+    [4.6, 2, 1.15],
+    "super",
+    { red: 70, yellow: 20, black: 10 },
+    1.2,
+    "high",
+    { only: RICH },
+  ),
+  make(
+    "furioso",
+    "Bullario Furioso",
+    "sporty",
+    [4.75, 2.08, 1.1],
+    "super",
+    { yellow: 35, orange: 30, green: 20, white: 15 },
+    1.2,
+    "high",
+    { only: RICH },
+  ),
+  make(
+    "fulmine",
+    "Fulmine Nove",
+    "luxury",
+    [4.7, 2.05, 1.05],
+    "super",
+    { silver: 40, blue: 30, black: 30 },
+    1.6,
+    "high",
+    { only: RICH },
+  ),
+  make(
+    "vantaggio",
+    "Ventarello Spyder",
+    "luxury",
+    [4.6, 2, 1.05],
+    "super",
+    { teal: 30, red: 30, white: 25, violet: 15 },
+    1.4,
+    "high",
+    { only: RICH },
   ),
   make(
     "thrumm",

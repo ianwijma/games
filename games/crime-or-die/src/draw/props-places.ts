@@ -53,20 +53,29 @@ export const PLACES = {
         for (const a of [-4, -1.4, 1.2, 3.6]) s.round(a, b, 0.6, [0, 0.7], DARK);
     },
   },
-  /** A jetty with a lit door: the way in by boat. */
+  /** A jetty with a lit roof you walk under: the way in by boat. `traffic/piers.ts` knows its floor. */
   waterdoor: {
     big: true,
     solids: (s, dice) => {
-      s.box([-3, 14], [-2, 2], [0.2, 0.8], WOOD, PATTERN.planks);
-      s.box([10, 14], [-6, 6], [0.2, 0.8], WOOD, PATTERN.planks);
-      for (const a of [2, 7, 12]) for (const b of [-2, 2]) s.round(a, b, 0.25, [-2, 1.8], DARK);
-      s.box([-4, 0], [-2.6, 2.6], [0, 3.4], CONCRETE);
-      s.box([-0.1, 0.2], [-1.4, 1.4], [0.8, 3], WARM, PATTERN.light);
+      // Its floor lies as high as the street, or you would walk in it up to your knees.
+      // A bit above the shadows, that lie on 0.02.
+      s.box([-4.4, 10], [-2, 2], [-0.6, 0.06], WOOD, PATTERN.planks);
+      s.box([10, 14], [-6, 6], [-0.6, 0.06], WOOD, PATTERN.planks);
+      for (const a of [2, 7, 12]) for (const b of [-2, 2]) s.round(a, b, 0.25, [-2, 1], DARK);
+      for (const a of [-4, 0.2])
+        for (const b of [-2.6, 2.6])
+          s.box([a - 0.14, a + 0.14], [b - 0.14, b + 0.14], [0, 3.4], CONCRETE);
+      for (const b of [-2.6, 2.6]) s.box([-4, 0.2], [b - 0.07, b + 0.07], [0, 1.1], CONCRETE);
+      s.box([-3.4, -0.4], [-0.12, 0.12], [3.2, 3.36], WARM, PATTERN.light);
       s.box([-4.4, 0.6], [-3, 3], [3.4, 3.8], [106, 74, 130]);
-      // The boat that waits there.
+      // The boat that waits there, with a floor to stand on between its sides.
       const c = one([RED, PAPER, [70, 120, 170]] as Colour[], dice, 3);
-      s.box([4, 9.6], [3, 5], [-0.6, 0.6], c);
-      s.box([5, 7], [3.3, 4.7], [0.6, 1.4], GLASS);
+      s.box([4, 9.6], [2.25, 4.3], [-0.6, 0.06], [128, 92, 62], PATTERN.planks);
+      for (const b of [2.25, 4.14]) s.box([4, 9.2], [b, b + 0.16], [0.02, 0.6], c);
+      s.box([4, 4.16], [2.25, 4.3], [0.02, 0.6], c);
+      s.box([8.6, 9.6], [2.6, 3.95], [0.02, 0.5], c);
+      s.box([7.4, 7.6], [2.45, 4.1], [0.5, 1.4], GLASS);
+      s.box([5, 5.5], [2.6, 3.95], [0.02, 0.4], [150, 104, 70]);
     },
     glow: [255, 206, 140, 130, 16, 0],
   },

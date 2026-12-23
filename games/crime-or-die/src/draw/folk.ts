@@ -20,6 +20,8 @@ export interface Pose {
   clock: number;
   /** Only the main boxes. */
   plain?: boolean;
+  /** Hurt so badly that they wait for an ambulance. */
+  out?: boolean;
 }
 
 const dark = (c: readonly [number, number, number], by = 0.75): Colour => [
@@ -162,6 +164,12 @@ function head(o: Solids, l: Look, a: number, p: Pick<Pose, "plain">) {
       o.round(a, 0, 0.11, [1.92, 2.1], WHITE as Colour);
       o.round(a, 0, 0.06, [2.1, 2.2], [255, 220, 90], PATTERN.light);
       break;
+    case "drivercap":
+      // A stiff cap with a shiny peak and a badge.
+      o.round(a, 0, 0.28, [1.74, 1.88], [28, 44, 104]);
+      o.box([a + r - 0.02, a + r + 0.16], [-r, r], [1.7, 1.75], BLACK);
+      o.box([a + 0.16, a + 0.26], [-0.06, 0.06], [1.86, 1.92], [250, 206, 70]);
+      break;
     case "hood":
       cap(dark(l.top, 0.9), 0, 0.04);
       break;
@@ -293,6 +301,14 @@ function item(o: Solids, l: Look, p: Pick<Pose, "steps" | "clock">, swing: numbe
       o.box([-1.05, -0.7], [0.12, 0.56], [0.08, 0.7], c);
       o.beam([-0.1, w, 0.85], [-0.75, 0.34, 0.95], 0.04, STEEL as Colour);
       break;
+    case "medkit":
+      // A band that lights up over the shoulders, and a bag with a cross.
+      o.box([-0.2, 0.2], [-w * 0.55, -w * 0.3], [1.42, 1.45], [236, 240, 190], PATTERN.light);
+      o.box([-0.2, 0.2], [w * 0.3, w * 0.55], [1.42, 1.45], [236, 240, 190], PATTERN.light);
+      o.box([-0.22, 0.22], [w + 0.1, w + 0.38], [0.4, 0.8], WHITE);
+      o.box([-0.13, 0.13], [w + 0.2, w + 0.28], [0.8, 0.83], [214, 40, 44]);
+      o.box([-0.04, 0.04], [w + 0.12, w + 0.36], [0.8, 0.83], [214, 40, 44]);
+      break;
     case "umbrella":
       o.round(0.05, 0, 0.72, [2, 2.08], c);
       o.round(0.05, 0, 0.42, [2.08, 2.18], dark(l.thing, 0.86));
@@ -322,7 +338,8 @@ function tumble(s: Solids, l: Look, p: Pose) {
     o.beam([0.25, side * 0.2, 0.18], [0.55, side * 0.75, 0.14], 0.15, top);
     o.beam([-0.3, side * 0.12, 0.18], [-1.05, side * 0.42, 0.14], 0.19, legs);
   }
-  if (!flat || p.plain) return;
+  // No stars for who does not get up again by themselves.
+  if (!flat || p.plain || p.out) return;
   for (let k = 0; k < 4; k++) {
     const angle = p.clock * 3 + (k * Math.PI) / 2;
     const [a, b] = [0.6 + Math.cos(angle) * 0.55, Math.sin(angle) * 0.55];

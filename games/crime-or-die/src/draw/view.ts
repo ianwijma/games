@@ -766,8 +766,14 @@ export class CityView {
         gl.uniform4f(p.at("uHole"), h.x, h.y, h.ux, h.uy);
         gl.uniform3f(p.at("uHoleSize"), h.width / 2, h.depth / 2, gone);
       } else gl.uniform3f(p.at("uHoleSize"), 0, 0, 0);
+      // What hangs over who plays: from this close by it turns see-through.
+      if (seer) gl.uniform4f(p.at("uSeer"), seer.x, seer.y, seer.z, seer.reach);
+      else gl.uniform4f(p.at("uSeer"), 0, 0, 0, 0);
+      gl.uniform1f(p.at("uVeiled"), veiled ? 1 : 0);
       return p;
     };
+    const seer = own >= 0 ? this.under() : null;
+    let veiled = false;
     const near = (b: Bounds) =>
       b.x1 > view.x0 && b.x0 < view.x1 && b.y1 > view.y0 && b.y0 < view.y1;
     const visible = (b: Bounds) => faint > 0 && near(b);
@@ -893,6 +899,13 @@ export class CityView {
       gl.uniform1f(p.at("uGrow"), 1);
       sky.shade(gl, p);
       if (on("show-shadows")) for (const t of things) copies(t.shades, this.square.count);
+    }
+    // Shadows lie at street level. Left in the depth they would hide what stands lower: in a storm
+    // channel, or in a quarry.
+    gl.clear(gl.DEPTH_BUFFER_BIT);
+    if (things.length > 0) {
+      const p = begin(this.programs.sprite);
+      gl.uniform1i(p.at("uSheet"), 0);
       gl.disable(gl.BLEND);
       for (const t of things) {
         // Anything smaller than a pixel is left out.
@@ -920,39 +933,84 @@ export class CityView {
       for (const mesh of solids) {
         // No snow stays on what drives and walks.
         const moves = mesh === this.living || mesh === this.riding;
-        if (moves) gl.uniform1f(p.at("uCover"), 0);
+        if (moves) {
+          gl.uniform1f(p.at("uCover"), 0);
+          gl.uniform4f(p.at("uSeer"), 0, 0, 0, 0);
+        }
         copies(mesh, this.box.count);
-        if (moves) gl.uniform1f(p.at("uCover"), 1);
+        if (!moves) continue;
+        gl.uniform1f(p.at("uCover"), 1);
+        if (seer) gl.uniform4f(p.at("uSeer"), seer.x, seer.y, seer.z, seer.reach);
       }
     }
-    if (things.length > 0) {
+    const words = () => {
+      if (things.length === 0) return;
       const p = begin(this.programs.sign);
       gl.activeTexture(gl.TEXTURE3);
       gl.bindTexture(gl.TEXTURE_2D, this.signs);
       gl.uniform1i(p.at("uSigns"), 3);
       gl.uniform1f(p.at("uClock"), this.moment % 3600);
       for (const t of things) copies(t.signs, this.square.count);
+    };
+    words();
+    if (seer) {
+      // A second round for what they look through, over everything else.
+      veiled = true;
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+      const by = 30;
+      const close = buildings.filter(
+        ({ bounds: b }) =>
+          b.x1 > seer.x - by && b.x0 < seer.x + by && b.y1 > seer.y - by && b.y0 < seer.y + by,
+      );
+      if (close.length > 0) {
+        const p = begin(this.programs.building);
+        gl.uniform1i(p.at("uLooks"), 1);
+        gl.uniform1f(p.at("uLit"), share("lit-windows") * sky.light.windows);
+        gl.uniform1f(p.at("uGrow"), 1);
+        for (const b of close) copies(b.mesh, this.box.count);
+      }
+      begin(this.programs.solid);
+      for (const mesh of solids) {
+        if (mesh !== this.living && mesh !== this.riding) copies(mesh, this.box.count);
+      }
+      words();
+      if (things.length > 0) {
+        const p = begin(this.programs.sprite);
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, this.sheet);
+        gl.uniform1i(p.at("uSheet"), 0);
+        gl.uniform1f(p.at("uGrow"), 1);
+        for (const t of things) copies(t.sprites, this.square.count);
+      }
+      gl.disable(gl.BLEND);
+      veiled = false;
     }
     const { shop } = this;
     const glow = share("lamp-glow") * dim * seen;
     if (glow > 0.01 && floor >= 0 && (things.length > 0 || lively)) {
       gl.enable(gl.BLEND);
-      gl.blendFunc(gl.ONE, gl.ONE);
       gl.depthMask(false);
       const p = begin(this.programs.glow);
       // On a wet street and in fog you see more of every lamp.
       const { wet, fog } = sky.weather;
-      gl.uniform1f(p.at("uGlow"), glow * (0.55 + 0.45 * dark) * (1 + 0.1 * wet + 0.1 * fog));
-      gl.uniform1f(p.at("uLamps"), dark);
-      if (dark > 0.34) {
-        for (const t of things) copies(t.glows, this.square.count);
-        for (const s of this.stopGlows) if (visible(s.bounds)) copies(s.mesh, this.square.count);
-      }
-      if (lively) {
-        // Headlights and fire know themselves how bright they are.
-        gl.uniform1f(p.at("uGlow"), glow);
-        gl.uniform1f(p.at("uLamps"), 1);
-        copies(this.beams, this.square.count);
+      // First the light on what lies there, so the street keeps its own colours. Then the haze over it.
+      for (const lifts of [1, 0]) {
+        gl.blendFunc(lifts ? gl.DST_COLOR : gl.ONE, gl.ONE);
+        gl.uniform1f(p.at("uLift"), lifts);
+        const damp = lifts ? 1 : 1 + 0.25 * wet + 0.5 * fog;
+        gl.uniform1f(p.at("uGlow"), glow * (0.55 + 0.45 * dark) * damp);
+        gl.uniform1f(p.at("uLamps"), dark);
+        if (dark > 0.34) {
+          for (const t of things) copies(t.glows, this.square.count);
+          for (const s of this.stopGlows) if (visible(s.bounds)) copies(s.mesh, this.square.count);
+        }
+        if (lively) {
+          // Headlights and fire know themselves how bright they are.
+          gl.uniform1f(p.at("uGlow"), glow);
+          gl.uniform1f(p.at("uLamps"), 1);
+          copies(this.beams, this.square.count);
+        }
       }
       gl.depthMask(true);
     }
@@ -1069,6 +1127,15 @@ export class CityView {
     this.peek(null);
     if (this.flow) this.flow.others = [];
     this.dropThings();
+  }
+
+  /** Where they stand, how high, and from how many metres what hangs there fades. */
+  private under(): { x: number; y: number; z: number; reach: number } | null {
+    const { play } = this;
+    if (!play || play.inside) return null;
+    const { x, y, car } = play.hero;
+    const z = play.travels?.level?.high ?? heightAt(this.terrain, x, y);
+    return { x, y, z, reach: car ? 2.5 : 5 };
   }
 
   /** Who looks around in the fog, and where their headlights point. */
@@ -1190,7 +1257,7 @@ export class CityView {
     const day = hour < 5 ? 0.35 : hour < 7 ? 0.7 : hour < 21 ? 1 : 0.65;
     flow.cars = cars ? numberOf(look, "traffic") * day : 0;
     // Nobody can see a person from high up.
-    flow.walkers = people && camera.height < 520 ? numberOf(look, "walkers") * day : 0;
+    flow.walkers = people && camera.height < 520 ? numberOf(look, "walkers") : 0;
     flow.hour = hour;
     flow.people.wet = this.sky.weather.rain;
     alive.dark = this.sky.dark;

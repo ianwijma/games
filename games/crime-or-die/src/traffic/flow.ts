@@ -26,6 +26,7 @@ import { Decks } from "./decks";
 import { type Crossing, Junctions, type Light, lightOf, type Mover } from "./junctions";
 import { type Dot, Line } from "./line";
 import { People, type Walker } from "./people";
+import { Rescue, type Route } from "./rescue";
 import { type Junction, type Lane, Roads, type Stretch, type Turn } from "./roads";
 import { Rounds } from "./rounds";
 
@@ -131,6 +132,8 @@ export class Body implements Mover {
   changing = 0;
   /** How many junctions it chose a way at: the dice of the next one follow from it. */
   turns = 0;
+  /** For an ambulance on its way: where it has to be. It keeps to its way and drives through red. */
+  stop: number | null = null;
   /** For cars: what it is. */
   vehicle: Vehicle | undefined;
   colour: Rgb = [200, 200, 200];
@@ -183,6 +186,7 @@ export class Flow {
   readonly junctions = new Junctions();
   readonly crowd = new Crowd<Body | Walker>();
   readonly people: People;
+  readonly rescue: Rescue;
   bodies: Body[] = [];
   /** The time of the last step, in seconds. */
   now = Number.NaN;
@@ -228,6 +232,7 @@ export class Flow {
     this.seed = hash(city.thingSeed, 90, 1, 1);
     this.rng = new Rng(this.seed, 91);
     this.people = new People(this);
+    this.rescue = new Rescue(this);
     this.decks = new Decks(city);
     this.rounds = new Rounds(city, this.finder, this.decks);
     this.carts = new Carts(city, this.finder);
@@ -246,6 +251,7 @@ export class Flow {
     this.out.clear();
     this.junctions.clear();
     this.people.clear();
+    this.rescue.clear();
     this.crowd.clear();
     this.known.clear();
     this.near = [];
@@ -315,7 +321,7 @@ export class Flow {
       this.populate(s, this.known.has(s.id) ? before : null);
     }
     this.known = known;
-    this.people.look(want);
+    this.people.look();
     const more = AHEAD;
     this.soon = this.roads
       .stretchesIn(want.x0 - more, want.y0 - more, want.x1 + more, want.y1 + more)
@@ -369,7 +375,7 @@ export class Flow {
 
   private keep(b: Body): boolean {
     if (this.inside(b.x, b.y, this.area, 40)) return true;
-    if (b.car) this.memory.set(b.id, { b, until: this.now + REMEMBER });
+    if (b.car && b.id >= 0) this.memory.set(b.id, { b, until: this.now + REMEMBER });
     this.drop(b);
     return false;
   }
@@ -393,7 +399,42 @@ export class Flow {
       this.bodies = this.bodies.filter((b) => this.keep(b));
     }
     this.people.step();
+    this.rescue.step();
   }
+
+  /** Every lane in the area. */
+  lanesNear(): Lane[] {
+    return this.near.flatMap((s) => [...this.roads.lanesOf(s, 1), ...this.roads.lanesOf(s, -1)]);
+  }
+  /** Whether something so long can appear in a lane: nobody sees it, and nobody is there. */
+  unseen(lane: Lane, s: number, long: number): boolean {
+    const { spot } = this;
+    lane.line.locate(s, spot);
+    if (!this.inside(spot.x, spot.y, this.area) || this.inside(spot.x, spot.y, this.view, 12)) {
+      return false;
+    }
+    for (let d = -long / 2 - 3; d <= long / 2 + 5; d += 1.5) {
+      lane.line.locate(s + d, spot);
+      if (this.crowd.hit(spot.x, spot.y, 1.2, () => false)) return false;
+    }
+    return true;
+  }
+  /** Sends something with a siren along a way of its own. */
+  dispatch(name: string, { lane, s, turns, stop }: Route): Body {
+    const vehicle = vehicleOf(name);
+    const b = new Body(-1e9 - ++this.sent, "car", vehicle.long, vehicle.wide, 0.5);
+    b.vehicle = vehicle;
+    b.colour = colourOf(vehicle, 0.5);
+    b.pieces = [{ line: lane.line, start: 0, skip: 0, lane }];
+    [b.s, b.was, b.v, b.top] = [s, s, 9, 17];
+    for (const turn of turns) this.append(b, turn);
+    b.stop = (b.pieces[b.pieces.length - 1] as Piece).start + stop;
+    this.extend(b);
+    this.bodies.push(b);
+    this.put(b);
+    return b;
+  }
+  private sent = 0;
 
   /** Puts everybody in the crowd again. */
   private mark() {
@@ -485,6 +526,10 @@ export class Flow {
       const { to } = b.service.phases[b.phase] as Phase;
       limit = Math.min(limit, Math.sqrt(2 * brake * 0.75 * Math.max(0, to - b.s)) + 0.06);
     }
+    if (b.stop !== null) {
+      const left = b.stop - b.s;
+      limit = left < 0.3 ? 0 : Math.min(limit, Math.sqrt(2 * brake * 0.75 * left) + 0.06);
+    }
     if (v > limit) pull = Math.min(pull, (limit - v) / TICK, -0.01);
     else pull = Math.min(pull, gain * (1 - (v / Math.max(0.1, limit)) ** 4));
     const hard = Math.max(-7.5, pull);
@@ -494,7 +539,8 @@ export class Flow {
     b.s += b.v * TICK;
     b.still = b.v < 0.15 ? b.still + TICK : 0;
     if (b.still > 2) this.untangle(b);
-    else if (b.v > 2) b.past = null;
+    // Not before it is really past, or it would stop again halfway.
+    else if (b.v > 2 && b.past && this.clearOf(b, b.past)) b.past = null;
 
     const tail = b.s - b.long / 2;
     while (b.crossings[0] && tail > b.crossings[0].to) {
@@ -508,9 +554,9 @@ export class Flow {
     const stop = (b.v * b.v) / (2 * brake);
     const { junction } = c;
     if (b.v < 0.4 && far < 6 && c.since === Infinity) c.since = this.now;
-    // A tram has a light of its own: it goes as soon as the junction is free for it.
+    // A tram has a light of its own, and a siren needs none: they go as soon as the junction is free.
     const { light, left } =
-      junction.lit && b.kind !== "tram"
+      junction.lit && b.kind !== "tram" && b.stop === null
         ? lightOf(junction, c.arm.group, this.now)
         : { light: "green" as Light, left: 60 };
     if (c.granted) {
@@ -526,7 +572,7 @@ export class Flow {
     if (light === "red" || (light === "amber" && stop < far)) return false;
     if (light === "green" && left < 0.6 && stop < far) return false;
     if (!this.room(b, c)) {
-      if (b.car && b.still > 5 && far < 3) this.elsewhere(b, c);
+      if (b.car && b.stop === null && b.still > 5 && far < 3) this.elsewhere(b, c);
       return false;
     }
     return this.junctions.ask(b, c, this.now);
@@ -564,6 +610,10 @@ export class Flow {
       if (who.s - who.long / 2 < crossing.to) need += who.long + 2.4;
     }
     return this.scan(b, c.to + 0.5, c.to + need, 2.2).who === null;
+  }
+
+  private clearOf(b: Body, o: Body | Walker): boolean {
+    return Math.hypot(b.x - o.x, b.y - o.y) > (b.long + o.long) / 2 + 1;
   }
 
   /** Two that wait for each other: the one that came first goes, and a tram or bus before a car. */
@@ -705,7 +755,7 @@ export class Flow {
     // Too many, or stuck for good: they go when nobody looks.
     let spare = cars.length - want * 1.15;
     for (const b of cars) {
-      if (spare <= 0 && b.still < 45) continue;
+      if ((spare <= 0 && b.still < 45) || b.stop !== null) continue;
       if (this.inside(b.x, b.y, this.view, 14)) continue;
       this.drop(b);
       this.bodies.splice(this.bodies.indexOf(b), 1);
@@ -716,7 +766,7 @@ export class Flow {
   /** Goes to the lane next to it when the one in front is slow. */
   private maybeChange(b: Body) {
     b.changing -= TICK;
-    if (b.changing > 0 || b.v < 2 || b.long > 9) return;
+    if (b.changing > 0 || b.v < 2 || b.long > 9 || b.stop !== null) return;
     b.changing = 1.2 + b.dice;
     const i = b.pieces.findIndex((p, k) => {
       const end = b.pieces[k + 1]?.start ?? Infinity;

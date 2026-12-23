@@ -1,0 +1,37 @@
+/** Who sits in a car of the traffic. The first one drives. Always the same people for the same car. */
+import type { Vehicle } from "../drive/vehicles";
+import { hash, unit, type ZoneName } from "../map/index";
+import type { Body } from "../traffic/flow";
+import { CREW, FOLK, type Kind, kindFor, type Look, lookOf } from "../traffic/folk";
+
+const PASSER = FOLK.find((k) => k.name === "walker") as Kind;
+const FARMER = FOLK.find((k) => k.name === "farmer") as Kind;
+
+/** How many sit in it, with the driver. */
+function seats(v: Vehicle, dice: number): number {
+  if (v.name === "citybus" || v.family === "coach") return 5 + Math.floor(dice * 8);
+  if (v.family === "emergency") return 2;
+  const alone = ["bike", "truck", "lorry", "service", "farm", "van"].includes(v.family);
+  if (alone) return dice < 0.8 || v.family !== "van" ? 1 : 2;
+  const two = v.family === "sporty" || v.long < 3.2;
+  return dice < 0.5 ? 1 : dice < 0.8 || two ? 2 : dice < 0.93 ? 3 : 4;
+}
+
+export function ridersOf(b: Body, zone: ZoneName, hour: number): Look[] {
+  const { vehicle } = b;
+  if (!vehicle) return [];
+  const seed = hash(Math.abs(Math.round(b.id)), Math.floor(b.dice * 1e6), 31, 7);
+  const count = seats(vehicle, unit(hash(seed, 1, 0, 0)));
+  const crew = vehicle.family === "emergency" ? CREW.medic : CREW.driver;
+  const uniform = vehicle.name === "citybus" || ["emergency", "coach"].includes(vehicle.family);
+  return Array.from({ length: count }, (_, k) => {
+    const own = hash(seed, 2, k, 0);
+    const works = uniform && (k === 0 || vehicle.family === "emergency");
+    const kind = works ? crew : (kindFor(zone, hour, 0, own) ?? PASSER);
+    // A pram or five dogs do not fit through the door of a car.
+    const small = works || ["case", "phone", "camera", "none", "cup"].includes(kind.item);
+    return lookOf(small && kind.pace > 0 && kind.group === 1 ? kind : PASSER, own);
+  });
+}
+
+export const farmer = (dice: number): Look => lookOf(FARMER, Math.floor(dice * 1e6));

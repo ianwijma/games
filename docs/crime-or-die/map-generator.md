@@ -115,25 +115,25 @@ loose word, in quotes.
 
 ### What moves and lives (chunk 3)
 
-| Topic           | How                                                                                                                                                                                                                          |
-| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Driving         | `drive/car.ts` is one model for every car: grip per axle, weight, a trailer that can swing out. `drive/vehicles.ts` gives each vehicle its own way of driving (rows 195 to 199).                                             |
-| Traffic         | `traffic/flow.ts` works out cars only within 90 m of what you see. Which car stands on which stretch follows from the seed. Lights and turns are in `traffic/junctions.ts`. Far trams and buses only follow their timetable. |
-| People          | `traffic/folk.ts` lists 39 kinds, `traffic/people.ts` lets them walk, cross, make room, run away and fly.                                                                                                                    |
-| Tractors, boats | `traffic/rounds.ts`: each goes round the same way for ever. Where one is follows from the clock alone, so those you do not see cost nothing.                                                                                 |
-| Playing         | `play/world.ts`: walk, get in, drive, crash, explode, walk into a shop, buy. The button "Play" tries it.                                                                                                                     |
-| Day and night   | `sky/day.ts`: nineteen moments with a smooth curve through them. Shadows turn and get longer with the sun, lamps come on one by one. A day takes 24 minutes, or stands still.                                                |
-| Weather         | `sky/weather.ts`: nine kinds, from the seed and the clock. Wet and white ground, puddles and fog are in the shaders (`draw/skyshaders.ts`). Rain points to one spot, because you look straight down.                         |
-| Shops           | `shops/units.ts` picks up to eight open shops per building. `shops/layout.ts` furnishes one when you come near: first the way from the door to the till and the back, then the things beside it.                             |
-| Kinds of shops  | `shops/kinds.ts` holds the 32 basic ones. The others say only what is different from one of those: `chains.ts`, `family.ts` (names from `names.ts`) and `special.ts`. `belt.ts` lays the belt of a sushi train.              |
-| Malls           | `map/malls.ts` chooses the blocks and puts the building down. `shops/mall.ts` makes each floor one big room with ordinary shops in it, so walking, people and paying work as in any shop.                                    |
-| Food carts      | `shops/carts.ts` finds their places from the map, block by block when you come near. `draw/carts.ts` lays the food on the roof, so you know it from above.                                                                   |
-| Going by train  | `play/travel.ts`: the board of a stop, platforms, getting on and off. Where everything is comes from `draw/rides.ts`.                                                                                                        |
-| Mess            | `play/mess.ts`: blood, trails, burning wreckage and who is on fire. Only to look at.                                                                                                                                         |
-| Two levels      | `traffic/decks.ts` knows every bridge, so you can be on it or under it.                                                                                                                                                      |
-| Walking in      | The building fades in a quarter of a second, the street goes to 45% light, and the room lies on the same spot in the same world. No loading.                                                                                 |
-| Signs           | `draw/signs.ts` has all words on one sheet. They lie on awnings and roofs, because from straight above you hardly see a wall. `draw/roofsigns.ts` says which building has which neon.                                        |
-| Buildings page  | The button "Buildings" goes past every design of the map, also from the inside.                                                                                                                                              |
+| Topic           | How                                                                                                                                                                                                                                                                        |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Driving         | `drive/car.ts` is one model for every car: grip per axle, weight, a trailer that can swing out. `drive/vehicles.ts` gives each vehicle its own way of driving (rows 195 to 199).                                                                                           |
+| Traffic         | `traffic/flow.ts` works out cars only within 90 m of what you see. Which car stands on which stretch follows from the seed. Lights and turns are in `traffic/junctions.ts`. Far trams and buses only follow their timetable.                                               |
+| People          | `traffic/folk.ts` lists 39 kinds, `traffic/people.ts` lets them walk, cross, make room, run away and fly. How many there are follows from the zone and the hour. `traffic/rescue.ts` sends an ambulance to who is badly hurt, and `play/riders.ts` says who sits in a car. |
+| Tractors, boats | `traffic/rounds.ts`: each goes round the same way for ever. Where one is follows from the clock alone, so those you do not see cost nothing.                                                                                                                               |
+| Playing         | `play/world.ts`: walk, get in, drive, crash, explode, walk into a shop, buy. The button "Play" tries it.                                                                                                                                                                   |
+| Day and night   | `sky/day.ts`: nineteen moments with a smooth curve through them. Shadows turn and get longer with the sun, lamps come on one by one. A day takes 24 minutes, or stands still.                                                                                              |
+| Weather         | `sky/weather.ts`: nine kinds, from the seed and the clock. Wet and white ground, puddles and fog are in the shaders (`draw/skyshaders.ts`). Rain points to one spot, because you look straight down.                                                                       |
+| Shops           | `shops/units.ts` picks up to eight open shops per building. `shops/layout.ts` furnishes one when you come near: first the way from the door to the till and the back, then the things beside it.                                                                           |
+| Kinds of shops  | `shops/kinds.ts` holds the 32 basic ones. The others say only what is different from one of those: `chains.ts`, `family.ts` (names from `names.ts`) and `special.ts`. `belt.ts` lays the belt of a sushi train.                                                            |
+| Malls           | `map/malls.ts` chooses the blocks and puts the building down. `shops/mall.ts` makes each floor one big room with ordinary shops in it, so walking, people and paying work as in any shop.                                                                                  |
+| Food carts      | `shops/carts.ts` finds their places from the map, block by block when you come near. `draw/carts.ts` lays the food on the roof, so you know it from above.                                                                                                                 |
+| Going by train  | `play/travel.ts`: the board of a stop, platforms, getting on and off. Where everything is comes from `draw/rides.ts`.                                                                                                                                                      |
+| Mess            | `play/mess.ts`: blood, trails, burning wreckage and who is on fire. Only to look at.                                                                                                                                                                                       |
+| Two levels      | `traffic/decks.ts` knows every bridge, so you can be on it or under it.                                                                                                                                                                                                    |
+| Walking in      | The building fades in a quarter of a second, the street goes to 45% light, and the room lies on the same spot in the same world. No loading.                                                                                                                               |
+| Signs           | `draw/signs.ts` has all words on one sheet. They lie on awnings and roofs, because from straight above you hardly see a wall. `draw/roofsigns.ts` says which building has which neon.                                                                                      |
+| Buildings page  | The button "Buildings" goes past every design of the map, also from the inside.                                                                                                                                                                                            |
 
 ## Presets that follow a GTA map
 
@@ -204,6 +204,12 @@ countryside, settings for everything new.
 - In a shop you can only buy. Guns, armour and food do nothing yet, because there
   is no fighting and no health. No holding up, no back door. Only malls have
   upper floors.
+- Where two wide roads fork at a small angle their lanes lie over each other. Cars
+  that meet there squeeze past each other. Round the busiest junction that is about
+  0.6% of all moments a car is looked at.
+- An ambulance needs a road within 80 m. Without one, or when it cannot get there
+  in time, somebody gets up by themselves after almost two minutes.
+- Boats at a pier carry you, but they do not sail.
 - Under the ground the other people stand still, and a train that hits you leaves
   no blood.
 - A floor of a mall takes about 10 ms to furnish on a fast desktop, once, when you

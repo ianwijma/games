@@ -24,6 +24,8 @@ export interface Dress {
 }
 
 const GLASS: Colour = [30, 38, 56];
+/** The windscreen catches the sky. Only the front has it, so you see which way something looks. */
+const SCREEN: Colour = [122, 164, 196];
 const TYRE: Colour = [24, 21, 30];
 const FRAME: Colour = [48, 44, 58];
 const CHROME: Colour = [176, 176, 188];
@@ -51,10 +53,12 @@ type Draw = (s: Solids, v: Vehicle, d: Dress, c: Colour) => void;
 function lamps(s: Solids, v: Vehicle, d: Dress, z = 0.55) {
   const [l, w] = [v.long / 2, v.wide / 2];
   for (const side of [1, -1]) {
-    const [p, q] = side > 0 ? [w - 0.45, w - 0.1] : [-w + 0.1, -w + 0.45];
-    s.box([l - 0.16, l + 0.03], [p, q], [z, z + 0.22], LAMP, PATTERN.light);
+    const [p, q] = side > 0 ? [w - 0.55, w - 0.08] : [-w + 0.08, -w + 0.55];
+    // High enough to be seen from above: white in front, red behind.
+    const top = Math.max(z + 0.22, Math.min(0.9, v.high * 0.62));
+    s.box([l - 0.3, l + 0.03], [p, q], [z, top], LAMP, PATTERN.light);
     const on = d.braking === true;
-    s.box([-l - 0.03, -l + 0.16], [p, q], [z, z + 0.22], on ? BRAKE : TAIL, on ? PATTERN.light : 0);
+    s.box([-l - 0.03, -l + 0.2], [p, q], [z, top], on ? BRAKE : TAIL, on ? PATTERN.light : 0);
   }
 }
 
@@ -124,6 +128,8 @@ function saloon(s: Solids, v: Vehicle, d: Dress, c: Colour, o: Car) {
     s.box([back, front], [-w + 0.12, w - 0.12], [belt, v.high - 0.14], GLASS);
     const top = o.roof === "glass" ? ([44, 52, 74] as Colour) : (o.roof ?? paint);
     s.box([back + b, front - f], [-w + 0.24, w - 0.24], [v.high - 0.16, v.high], top);
+    const z = v.high - 0.14;
+    s.box([front - f + 0.04, front - 0.08], [-w + 0.2, w - 0.2], [z, z + 0.03], SCREEN);
   }
   lamps(s, v, d);
 }
@@ -134,6 +140,7 @@ function cab(s: Solids, v: Vehicle, d: Dress, c: Colour, back: number, high: num
   s.box([back, l - 0.1], [-w + 0.05, w - 0.05], [0.4, high], c);
   s.box([l - 0.62, l], [-w + 0.12, w - 0.12], [high * 0.52, high * 0.86], GLASS);
   if (d.plain) return;
+  s.box([l - 0.09, l + 0.04], [-w + 0.16, w - 0.16], [high * 0.55, high * 0.87], SCREEN);
   s.box([l - 0.72, l - 0.5], [-w + 0.2, w - 0.2], [high, high + 0.05], dark(c, 0.8));
   s.box([back + 0.25, l - 0.95], [-w + 0.3, w - 0.3], [high, high + 0.07], pale(c, 0.16));
   for (const side of [1, -1]) {
@@ -184,7 +191,104 @@ function rider(s: Solids, d: Dress, a: number, c: Colour) {
   s.box([a + 0.12, a + 0.23], [-0.13, 0.13], [1.4, 1.58], GLASS);
 }
 
+/**
+ * A supercar: a flat wedge that is narrow at the nose and wide over the rear wheels, with the cabin far
+ * forward and the engine behind it. `nose` is how much narrower the front is.
+ */
+function wedge(
+  s: Solids,
+  v: Vehicle,
+  d: Dress,
+  c: Colour,
+  o: { cabin: [number, number]; nose: number; roof?: "none" | undefined },
+) {
+  const [l, w] = [v.long / 2, v.wide / 2];
+  const paint = (d.damage ?? 0) >= 100 ? ([40, 34, 36] as Colour) : c;
+  const [front, back] = o.cabin;
+  const n = w - o.nose;
+  tyres(s, v, d, [l * 0.58, -l * 0.58], 0.35, 0.32);
+  // The nose slopes down, and gets narrower in steps.
+  s.box([-l, back + 0.5], [-w + 0.02, w - 0.02], [0.2, 0.82], paint);
+  s.box([back + 0.5, front + 0.3], [-w + 0.1, w - 0.1], [0.2, 0.76], paint);
+  s.beam([front + 0.3, 0, 0.72], [l - 0.35, 0, 0.48], (w - 0.08) * 2, paint, PATTERN.plain, 0.5);
+  s.box([l - 0.36, l], [-n, n], [0.16, 0.46], paint);
+  // The windscreen runs far onto the nose.
+  s.box([back, front], [-w + 0.3, w - 0.3], [0.76, v.high - 0.08], GLASS);
+  if (o.roof === "none") {
+    s.box(
+      [back + 0.2, front - 0.6],
+      [-w + 0.36, w - 0.36],
+      [v.high - 0.1, v.high - 0.06],
+      [70, 42, 36],
+    );
+    for (const b of [-0.34, 0.34])
+      s.box(
+        [back + 0.25, back + 0.75],
+        [b - 0.22, b + 0.22],
+        [v.high - 0.1, v.high + 0.06],
+        [196, 150, 104],
+      );
+    if (d.clock !== undefined)
+      s.box([back + 0.6, back + 0.9], [-0.48, -0.2], [v.high - 0.05, v.high + 0.22], SKIN);
+  } else s.box([back + 0.35, front - 0.75], [-w + 0.42, w - 0.42], [v.high - 0.1, v.high], paint);
+  s.box(
+    [front - 0.62, front - 0.04],
+    [-w + 0.36, w - 0.36],
+    [v.high - 0.08, v.high - 0.05],
+    SCREEN,
+  );
+  lamps(s, v, d, 0.5);
+}
+
 const SHAPES: Record<string, Draw> = {
+  rossante: (s, v, d, c) => {
+    wedge(s, v, d, c, { cabin: [0.95, -0.75], nose: 0.3 });
+    if (d.plain) return;
+    // The engine under glass, round tail lamps, and a small yellow shield on the nose.
+    s.box([-1.75, -0.85], [-0.5, 0.5], [0.82, 0.92], GLASS);
+    for (const a of [-1.55, -1.3, -1.05]) s.box([a, a + 0.08], [-0.42, 0.42], [0.92, 0.95], CHROME);
+    s.box([-0.7, 0.2], [-1.0, -0.86], [0.76, 0.8], dark(c, 0.5));
+    s.box([-0.7, 0.2], [0.86, 1.0], [0.76, 0.8], dark(c, 0.5));
+    s.box([1.75, 1.92], [-0.08, 0.08], [0.6, 0.68], [250, 210, 60]);
+    s.box([-2.3, -2.1], [-0.8, 0.8], [0.82, 0.92], dark(c, 0.75));
+  },
+  furioso: (s, v, d, c) => {
+    wedge(s, v, d, c, { cabin: [1.15, -0.6], nose: 0.16 });
+    if (d.plain) return;
+    // Slats over the engine, scoops at the shoulders, and a wing that stands high.
+    for (let k = 0; k < 5; k++)
+      s.box(
+        [-0.85 - k * 0.24, -0.72 - k * 0.24],
+        [-0.62 + k * 0.05, 0.62 - k * 0.05],
+        [0.82, 0.96 - k * 0.02],
+        TYRE,
+      );
+    for (const b of [-0.88, 0.88]) s.box([-1.1, -0.45], [b - 0.13, b + 0.13], [0.82, 0.92], TYRE);
+    for (const b of [-0.6, 0.6]) s.box([-2.2, -2], [b - 0.05, b + 0.05], [0.82, 1.2], TYRE);
+    s.box([-2.4, -1.95], [-1.02, 1.02], [1.2, 1.26], TYRE);
+    for (const b of [-0.42, 0.42])
+      s.beam([1.3, b, 0.74], [2.2, b * 0.55, 0.56], 0.07, dark(c, 0.55));
+  },
+  fulmine: (s, v, d, c) => {
+    wedge(s, v, d, c, { cabin: [1, -1.1], nose: 0.42 });
+    if (d.plain) return;
+    // Two broad stripes from nose to tail, and a fin down the middle of the back.
+    for (const b of [-0.26, 0.26]) {
+      s.box([-2.3, -1.15], [b - 0.12, b + 0.12], [0.82, 0.85], WHITE);
+      s.box([-0.7, 0.2], [b - 0.12, b + 0.12], [v.high, v.high + 0.02], WHITE);
+      s.beam([1.3, b, 0.74], [2.25, b * 0.8, 0.5], 0.24, WHITE, PATTERN.plain, 0.04);
+    }
+    s.box([-2.3, -1.1], [-0.05, 0.05], [0.85, 1.12], dark(c, 0.6));
+    s.box([-2.35, -2.2], [-0.85, 0.85], [0.7, 0.84], [255, 70, 60], d.braking ? PATTERN.light : 0);
+  },
+  vantaggio: (s, v, d, c) => {
+    wedge(s, v, d, c, { cabin: [0.95, -0.85], nose: 0.34, roof: "none" });
+    if (d.plain) return;
+    // Two humps behind the seats.
+    for (const b of [-0.36, 0.36])
+      s.box([-1.85, -0.85], [b - 0.2, b + 0.2], [0.82, 1.02], pale(c, 0.12));
+    s.box([-2.25, -1.95], [-0.7, 0.7], [0.82, 0.88], dark(c, 0.6));
+  },
   pipkin: (s, v, d, c) =>
     saloon(s, v, d, c, { cabin: [0.75, -1.65], slope: [0.6, 0.25], belt: 0.85 }),
   nubbin: (s, v, d, c) => {

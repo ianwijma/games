@@ -10,8 +10,10 @@ import { SIGN_FRAGMENT, SIGN_VERTEX } from "./signs";
 import { SKY } from "./skyshaders";
 import { PATTERN } from "./solids";
 
+/** The same as `CLOTH` in `meshes.ts`. */
+const AWNING_SKIN = 3;
 const COMMON = `
-uniform vec3 uEye;      // x, y of the middle of the screen, and how high the camera hangs
+uniform vec3 uEye;     // x, y of the middle of the screen, and how high the camera hangs
 uniform vec2 uZoom;     // from metres to screen, at ground level
 uniform float uTall;    // stretches buildings
 uniform highp sampler2D uLand; // the hills: how high, and how much light the slope catches
@@ -53,7 +55,22 @@ bool inHole(vec2 p) {
 bool hidden(vec2 p, float foot) { return uHoleSize.z > 0.4 && foot > 2.5 && inHole(p); }
 // A point z metres above the ground right there.
 vec4 place(vec2 p, float z) { return lift(p, land(p).x - uGround + z); }
+uniform vec4 uSeer;     // who plays: where, how high, and from how many metres a roof fades. 0: nobody
+uniform float uVeiled;  // 0 draws what is solid, 1 what they look through
+flat out float vVeil;   // how see-through it is, from 0 to 1
+// How much something that hangs over their head is in the way: its middle, the way it runs, half its size.
+float overhead(vec2 middle, vec2 way, vec2 half_, float foot) {
+  float up = foot - uSeer.z;
+  if (uSeer.w <= 0.0 || up < 2.0 || up > 11.0) return 0.0;
+  vec2 q = uSeer.xy - middle;
+  vec2 off = max(abs(vec2(dot(q, way), q.y * way.x - q.x * way.y)) - half_, 0.0);
+  return 1.0 - smoothstep(uSeer.w * 0.3, uSeer.w, length(off));
+}
+// It is drawn in the one round or in the other.
+bool elsewhere(float veil) { vVeil = veil; return (veil > 0.02) != (uVeiled > 0.5); }
 `;
+/** What is left of something you look through. */
+export const SHEER = "flat in float vVeil;\nfloat sheer() { return 1.0 - 0.8 * vVeil; }\n";
 
 const LIGHT = `
 uniform vec3 uTint;
@@ -538,6 +555,12 @@ vec2 spot() {
   vec2 l = aCorner.xy * iSize.xy;
   return iPos.xy + vec2(l.x * iPos.z - l.y * iPos.w, l.x * iPos.w + l.y * iPos.z);
 }
+// They stand right below it.
+bool nearUnder() {
+  vec2 q = uSeer.xy - iPos.xy;
+  vec2 at = abs(vec2(dot(q, iPos.zw), q.y * iPos.z - q.x * iPos.w));
+  return at.x < iSize.x * 0.5 - 0.1 && at.y < iSize.y * 0.5 - 0.1;
+}
 `;
 
 export const BUILDING_VERTEX = `${COMMON}${BUILDING_INPUT}
@@ -562,9 +585,13 @@ void main() {
   // It stands upright on a slope: the walls reach down to the ground at every corner.
   bool foot = aCorner.z < 0.5 && iSize.z < 0.01;
   gl_Position = lift(spot(), (foot ? land(spot()).x : land(iPos.xy).x + z) - uGround);
+  // An awning fades when they come near, a floor that sticks out only when they stand under it.
+  float under = iSize.z > 2.0 ? overhead(iPos.xy, iPos.zw, iSize.xy * 0.5, land(iPos.xy).x + iSize.z) : 0.0;
+  if (int(iMore.z + 0.5) >> 8 != ${AWNING_SKIN}) under = under > 0.99 && nearUnder() ? 1.0 : 0.0;
+  if (elsewhere(under)) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
 }`;
 
-export const BUILDING_FRAGMENT = `${LIGHT}
+export const BUILDING_FRAGMENT = `${LIGHT}${SHEER}
 uniform float uLit;
 uniform sampler2D uLooks;  // a row per design: see looksTexture
 in vec3 vAt;
@@ -705,7 +732,7 @@ void main() {
     c = whiten(c, spotAt(), 0.05, skin == 4 ? 0.45 : vMore.x > 0.0 ? 0.78 : 0.84);
   }
   c = mix(c, zone(more >> 4), uZones * 0.75);
-  colour = vec4(finish(c * uTint + glow), 1.0);
+  colour = vec4(finish(c * uTint + glow), sheer());
 }`;
 
 /** The same buildings, pressed flat along the light. Each pixel is darkened once. */
@@ -764,9 +791,11 @@ void main() {
   vLook = vec4(iLook.rgb / 255.0, iLook.a);
   if (hidden((iEnds.xy + iEnds.zw) * 0.5, iHigh.x)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   gl_Position = lift(p.xy, iBase - uGround + p.z);
+  float veil = overhead((iEnds.xy + iEnds.zw) * 0.5, d, vec2(long_, iWidth) * 0.5, iBase + min(iHigh.x, iHigh.z));
+  if (elsewhere(veil)) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
 }`;
 
-export const SOLID_FRAGMENT = `${LIGHT}
+export const SOLID_FRAGMENT = `${LIGHT}${SHEER}
 in vec3 vAt;
 flat in vec4 vLook;
 flat in vec2 vLight;
@@ -775,7 +804,7 @@ void main() {
   int pattern = int(vLook.a + 0.5);
   vec3 c = vLook.rgb;
   if (pattern == ${PATTERN.light}) {
-    colour = vec4(mix(mix(c * uTint * 0.8, c * 1.1, uDark), uFogColour, fogAt() * 0.6), 1.0);
+    colour = vec4(mix(mix(c * uTint * 0.8, c * 1.1, uDark), uFogColour, fogAt() * 0.6), sheer());
     return;
   }
   float grain = hash(ivec2(floor(vAt.xy * 4.0)), 31);
@@ -828,7 +857,7 @@ void main() {
     c *= mix(1.0, 0.84, uWet.x);
     c = whiten(c, spotAt(), 0.05, 0.62);
   }
-  colour = vec4(finish(c * uTint + glow), 1.0);
+  colour = vec4(finish(c * uTint + glow), sheer());
 }`;
 
 export const SOLID_SHADOW_VERTEX = `${COMMON}${SOLID_INPUT}
@@ -858,10 +887,12 @@ void main() {
   vTint = iLook.yzw / 255.0;
   vFlag = code >> 6;
   if (hidden(iPos.xy, iSize.w)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
-  gl_Position = lift(p, land(iPos.xy).x - uGround + iSize.z + iSize.w * uTall);
+  float base = land(iPos.xy).x + iSize.z + iSize.w * uTall;
+  gl_Position = lift(p, base - uGround);
+  if (elsewhere(vFlag == 3 ? 0.0 : overhead(iPos.xy, iPos.zw, iSize.xy * 0.4, base))) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
 }`;
 
-export const SPRITE_FRAGMENT = `${SKY}
+export const SPRITE_FRAGMENT = `${SKY}${SHEER}
 uniform sampler2D uSheet;
 uniform vec3 uShadow;
 uniform vec3 uTint;
@@ -877,15 +908,18 @@ void main() {
   vec3 c = t.rgb * mix(vec3(1.0), vTint, vFlag == 1 || t.r + t.g + t.b > 2.4 ? 1.0 : 0.0);
   // A lamp head gives light, it does not catch it.
   if (vFlag == 2 && t.r > 0.7) {
-    colour = vec4(mix(mix(c * 0.8, c * 1.1, uDark), uFogColour, fogAt() * 0.6), 1.0);
+    colour = vec4(mix(mix(c * 0.8, c * 1.1, uDark), uFogColour, fogAt() * 0.6), sheer());
     return;
   }
   // Snow lies on trees and bushes, thickest where the light falls.
   if (vFlag == 1) c = whiten(c, spotAt(), 0.1, 0.35 + 0.5 * t.g);
-  colour = vec4(finish(c * uTint * 0.8), 1.0);
+  colour = vec4(finish(c * uTint * 0.8), sheer());
 }`;
 
-/** Pools of light on the street, in a few flat steps like the rest of the pixel art. */
+/**
+ * Light that falls on the street. It fades out softly: bright and pale at the lamp, warmer and deeper
+ * further off. With a depth below zero it is the beam of a headlight, that gets wider.
+ */
 export const GLOW_VERTEX = `${COMMON}
 layout(location=0) in vec2 aCorner;
 layout(location=1) in vec4 iPos;
@@ -894,9 +928,11 @@ layout(location=3) in vec4 iLook;    // colour, strength
 uniform float uLamps;                // how dark it is: every lamp comes on at a moment of its own
 out vec2 vAt;
 flat out vec4 vLook;
+flat out float vBeam;
 void main() {
-  vec2 l = aCorner * iSize.xy;
+  vec2 l = aCorner * abs(iSize.xy);
   vAt = aCorner * 2.0;
+  vBeam = iSize.y < 0.0 ? 1.0 : 0.0;
   vLook = iLook / 255.0;
   float on = 0.35 + 0.28 * fract(iPos.x * 0.137 + iPos.y * 0.291);
   vLook.a *= smoothstep(on, on + 0.03, uLamps);
@@ -909,12 +945,29 @@ export const SIGNS_FRAGMENT = SIGN_FRAGMENT(LIGHT);
 
 export const GLOW_FRAGMENT = `
 uniform float uGlow;
+uniform float uLift;  // 1: it lights up what lies there. 0: the haze round the lamp itself
 in vec2 vAt;
 flat in vec4 vLook;
+flat in float vBeam;
 out vec4 colour;
 void main() {
-  float d = 1.0 - length(vAt);
-  if (d <= 0.0) discard;
-  d = floor(d * d * 7.0 + 0.5) / 7.0;
-  colour = vec4(vLook.rgb * d * vLook.a * uGlow, 0.0);
+  float d;
+  if (vBeam > 0.5) {
+    float t = vAt.x * 0.5 + 0.5;
+    float across = abs(vAt.y) / mix(0.22, 1.0, t);
+    if (across >= 1.0) discard;
+    float side = 1.0 - across * across;
+    d = side * side * (1.0 - t) * smoothstep(0.0, 0.05, t) * 0.85;
+  } else {
+    float r = dot(vAt, vAt);
+    if (r >= 1.0) discard;
+    // Like a real lamp some way up: flat right below it, and gone at the rim without an edge.
+    float edge = 1.0 - r;
+    d = edge * edge / (1.0 + 5.0 * r);
+  }
+  // A grain too fine to see, so the dark does not fall apart in rings.
+  float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5;
+  vec3 warm = vLook.rgb * mix(vec3(1.0, 0.8, 0.66), vec3(1.0), sqrt(d));
+  float much = d * vLook.a * uGlow * mix(0.45, 2.2, uLift);
+  colour = vec4(max(warm * much + grain / 255.0, 0.0), 0.0);
 }`;

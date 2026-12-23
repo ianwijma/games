@@ -110,6 +110,15 @@ export class Mess {
   gotUp(who: object) {
     this.bled.delete(who);
   }
+  private last = { x: 0, y: 0 };
+  /** Somebody rolls over the ground: a spot now and then, not a line. */
+  smear(x: number, y: number, vx: number, vy: number) {
+    if (Math.hypot(x - this.last.x, y - this.last.y) < 0.7) return;
+    this.last = { x, y };
+    const v = Math.hypot(vx, vy) || 1;
+    const long = 0.35 + this.roll() * 0.45;
+    this.stain({ x, y, dx: vx / v, dy: vy / v, long, wide: 0.18 + this.roll() * 0.2 });
+  }
 
   /** Something on wheels passes. Through a pool its wheels get wet, and draw two lines that fade. */
   tread(what: object, x: number, y: number, dx: number, dy: number, long: number, half: number) {

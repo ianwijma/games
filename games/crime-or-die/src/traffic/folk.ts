@@ -19,7 +19,8 @@ export type Head =
   | "helmet"
   | "party"
   | "band"
-  | "hood";
+  | "hood"
+  | "drivercap";
 export type Item =
   | "none"
   | "case"
@@ -50,7 +51,8 @@ export type Item =
   | "umbrella"
   | "flag"
   | "camera"
-  | "skates";
+  | "skates"
+  | "medkit";
 
 export interface Kind {
   name: string;
@@ -555,6 +557,31 @@ export const FOLK: Kind[] = [
     { group: 7 },
   ),
 ];
+
+/** Those who are only there for their work. Nobody meets them just like that on the pavement. */
+export const CREW = {
+  medic: kind(
+    "medic",
+    "Medic",
+    2,
+    {},
+    [1, 1, 1, 1],
+    [[236, 96, 40]],
+    [[40, 70, 60]],
+    ["hair", "bun", "bald"],
+    "medkit",
+  ),
+  driver: kind(
+    "driver",
+    "Bus driver",
+    1.7,
+    {},
+    [1, 1, 1, 1],
+    [[34, 58, 128]],
+    [T.dark],
+    ["drivercap"],
+  ),
+} as const;
 
 const SKINS: Rgb[] = [
   [244, 208, 178],

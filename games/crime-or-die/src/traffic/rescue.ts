@@ -1,0 +1,212 @@
+/**
+ * The ambulance. Whoever is hurt too badly to get up waits a moment, and then one drives there over the
+ * road, from out of sight and through red lights. Two medics get out, help everybody close by back on their
+ * feet, get in again and drive off.
+ */
+import { hash } from "../map/index";
+import type { Body, Flow } from "./flow";
+import { CREW, lookOf } from "./folk";
+import type { Walker } from "./people";
+import type { Lane, Turn } from "./roads";
+
+const TICK = 0.1;
+/** Seconds somebody lies there before a call is made, at least. */
+const WAIT = 7;
+/** Metres from an ambulance where its medics help. */
+const REACH = 50;
+/** So many are on their way at once. */
+const MOST = 2;
+/** Seconds to help one person, and metres per second of a medic. */
+const [HELP, PACE] = [4, 3.8];
+/** After so many seconds an ambulance that cannot get there gives up, and so does who waits. */
+const [LOST, FORGOTTEN] = [60, 110];
+
+interface Medic {
+  w: Walker;
+  task: Walker | null;
+  left: number;
+}
+interface Run {
+  b: Body;
+  /** Where somebody needs help. */
+  x: number;
+  y: number;
+  since: number;
+  medics: Medic[] | null;
+}
+
+/** A way over the road: from a spot in a lane, over these turns, to a spot in the last lane. */
+export interface Route {
+  lane: Lane;
+  s: number;
+  turns: Turn[];
+  stop: number;
+}
+
+export class Rescue {
+  runs: Run[] = [];
+  private sent = 0;
+  private again = 0;
+
+  constructor(private readonly flow: Flow) {}
+
+  clear() {
+    this.runs = [];
+    this.again = 0;
+  }
+
+  step() {
+    const { flow } = this;
+    const { now, people } = flow;
+    const hurt = people.walkers.filter((w) => w.hurt && w.state === "lie");
+    for (const r of [...this.runs]) this.go(r, hurt);
+    for (const w of hurt) if (now - w.since > FORGOTTEN) people.revive(w);
+    if (this.runs.length >= MOST || now < this.again) return;
+    const next = hurt.find(
+      (w) =>
+        now - w.since > WAIT + w.look.dice * 4 &&
+        !this.runs.some((r) => Math.hypot(r.x - w.x, r.y - w.y) < REACH),
+    );
+    if (!next) return;
+    this.again = now + 2;
+    const route = this.routeTo(next.x, next.y);
+    const b = route && flow.dispatch("ambulance", route);
+    if (b) this.runs.push({ b, x: next.x, y: next.y, since: now, medics: null });
+  }
+
+  /** The shortest way there that begins where nobody looks. */
+  private routeTo(x: number, y: number): Route | null {
+    const { flow } = this;
+    const lanes = flow.lanesNear();
+    let [goal, least] = [null as Lane["stretch"] | null, 80];
+    for (const { stretch } of lanes) {
+      const { off } = stretch.line.nearest(x, y);
+      if (off < least) [goal, least] = [stretch, off];
+    }
+    if (!goal) return null;
+    const into = new Map<Lane, { lane: Lane; turn: Turn }[]>();
+    for (const lane of lanes) {
+      for (const turn of flow.roads.turns(lane)) {
+        const list = into.get(turn.next);
+        if (list) list.push({ lane, turn });
+        else into.set(turn.next, [{ lane, turn }]);
+      }
+    }
+    // From the goal back, always the closest lane first. `far` counts from the start of a lane.
+    const known = new Map<Lane, { far: number; turn: Turn | null; stop: number }>();
+    const open: { lane: Lane; far: number }[] = [];
+    for (const lane of lanes) {
+      if (lane.stretch !== goal) continue;
+      const stop = Math.min(lane.line.long - 6, Math.max(8, lane.line.nearest(x, y).s - 5));
+      known.set(lane, { far: stop, turn: null, stop });
+      open.push({ lane, far: stop });
+    }
+    let best: { lane: Lane; s: number; far: number } | null = null;
+    const done = new Set<Lane>();
+    while (open.length > 0) {
+      let i = 0;
+      for (let k = 1; k < open.length; k++) {
+        if ((open[k]?.far ?? 0) < (open[i]?.far ?? 0)) i = k;
+      }
+      const [{ lane, far }] = open.splice(i, 1) as [{ lane: Lane; far: number }];
+      if (done.has(lane)) continue;
+      done.add(lane);
+      const own = known.get(lane);
+      const last = own?.turn ? lane.line.long - 10 : (own?.stop ?? 0) - 25;
+      for (let s = 8; s < last; s += 12) {
+        if ((best && far - s >= best.far) || far - s < 30 || !flow.unseen(lane, s, 7)) continue;
+        best = { lane, s, far: far - s };
+      }
+      for (const { lane: from, turn } of into.get(lane) ?? []) {
+        const more = far + turn.line.long + from.line.long;
+        if (done.has(from) || more >= (known.get(from)?.far ?? 700)) continue;
+        known.set(from, { far: more, turn, stop: 0 });
+        open.push({ lane: from, far: more });
+      }
+    }
+    if (!best) return null;
+    const turns: Turn[] = [];
+    let at = known.get(best.lane);
+    while (at?.turn) {
+      turns.push(at.turn);
+      at = known.get(at.turn.next);
+    }
+    return { lane: best.lane, s: best.s, turns, stop: at?.stop ?? 0 };
+  }
+
+  private go(r: Run, hurt: Walker[]) {
+    const { flow } = this;
+    const { b } = r;
+    if (!flow.bodies.includes(b)) {
+      // Somebody drove off with it, or it burned out.
+      for (const { w } of r.medics ?? []) if (w.state === "work") w.state = "back";
+      this.end(r);
+      return;
+    }
+    if (r.medics) {
+      r.medics = r.medics.filter((m) => m.w.state === "work" && flow.people.walkers.includes(m.w));
+      for (const m of [...r.medics]) this.help(r, m, hurt);
+      if (r.medics.length === 0) this.end(r);
+      return;
+    }
+    const close = Math.hypot(b.x - r.x, b.y - r.y) < REACH - 5;
+    const there = b.stop !== null && b.stop - b.s < 1.5 && b.v < 0.5;
+    if (there || (close && b.still > 3)) {
+      b.stop = b.s;
+      r.medics = [];
+      for (const side of [-1, 1]) {
+        const back = b.long / 2 + 0.7;
+        const look = lookOf(CREW.medic, hash(++this.sent, side + 2, 5, 77));
+        const [x, y] = [
+          b.x - b.dx * back - b.dy * side * 0.6,
+          b.y - b.dy * back + b.dx * side * 0.6,
+        ];
+        const w = flow.people.join(x, y, look);
+        if (!w) continue;
+        w.state = "work";
+        r.medics.push({ w, task: null, left: HELP });
+      }
+    } else if (flow.now - r.since > LOST || hurt.length === 0) this.end(r);
+  }
+
+  /** It drives on like everybody else. */
+  private end(r: Run) {
+    r.b.stop = null;
+    this.runs = this.runs.filter((o) => o !== r);
+  }
+
+  private help(r: Run, m: Medic, hurt: Walker[]) {
+    const { b, medics } = r;
+    const { w } = m;
+    if (m.task && !hurt.includes(m.task)) [m.task, m.left] = [null, HELP];
+    if (!m.task) {
+      // Somebody nobody helps yet, and otherwise together with the other one.
+      const taken = (medics ?? []).map((o) => o.task);
+      const near = hurt
+        .filter((o) => Math.hypot(o.x - b.x, o.y - b.y) < REACH)
+        .sort((p, q) => Math.hypot(p.x - w.x, p.y - w.y) - Math.hypot(q.x - w.x, q.y - w.y));
+      m.task = near.find((o) => !taken.includes(o)) ?? near[0] ?? null;
+    }
+    const { task } = m;
+    const back = b.long / 2 + 0.5;
+    const to = task ?? { x: b.x - b.dx * back, y: b.y - b.dy * back };
+    const [ex, ey] = [to.x - w.x, to.y - w.y];
+    const far = Math.hypot(ex, ey);
+    if (far > 0.01) [w.dx, w.dy] = [ex / far, ey / far];
+    if (far > (task ? 0.95 : 0.3)) {
+      const go = Math.min(far, PACE * TICK);
+      w.v = PACE;
+      w.steps += go;
+      [w.x, w.y] = [w.x + w.dx * go, w.y + w.dy * go];
+      return;
+    }
+    w.v = 0;
+    if (!task) {
+      this.flow.people.leave(w);
+      r.medics = (medics ?? []).filter((o) => o !== m);
+      return;
+    }
+    m.left -= TICK;
+    if (m.left <= 0) this.flow.people.revive(task);
+  }
+}

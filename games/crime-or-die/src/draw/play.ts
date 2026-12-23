@@ -272,15 +272,8 @@ export function drawPlay(life: Life, world: World, clock: number) {
   }
   for (const e of world.effects)
     e.kind === "blast" ? blast(life, e, world.now) : small(s, e, world.now);
-  if (hero.car) {
-    // An arrow over your own car, or you lose it in traffic.
-    const { car } = hero;
-    const z = car.vehicle.high + 1.2 + Math.sin(clock * 4) * 0.12;
-    const o = s.at(car.x, car.y, Math.cos(car.dir), Math.sin(car.dir));
-    for (const b of [-1, 1])
-      o.beam([-0.6, b * 0.62, z], [0.5, 0, z], 0.24, YELLOW, PATTERN.light, 0.12);
-    return;
-  }
+  // The camera stays with your car, and its lamps and windscreen say which side is the front.
+  if (hero.car) return;
   const state = stateOf(hero);
   const pose = { x: hero.x, y: hero.y, dx: hero.dx, dy: hero.dy, steps: hero.steps, pace: hero.v };
   // In the water only the head and shoulders stick out.
@@ -331,8 +324,9 @@ function traveller(s: Solids, world: World, look: Look, clock: number, up: numbe
   drawPerson(s, look, { ...pose, state: stateOf(hero) });
 }
 
-function stateOf({ z, vz, down, v }: World["hero"]) {
-  if (z > 0 || vz > 0) return "fly";
+function stateOf({ z, vz, down, v, vx, vy }: World["hero"]) {
+  // As long as they go fast over the ground they roll.
+  if (z > 0 || vz > 0 || (down > 0 && Math.hypot(vx, vy) > 2)) return "fly";
   if (down > 0) return "lie";
   return v > 5.5 ? "run" : v > 0.2 ? "walk" : "stand";
 }
