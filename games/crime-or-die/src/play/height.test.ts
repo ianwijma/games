@@ -10,7 +10,7 @@ import { type Loose, type Wish, World } from "./world";
 
 vi.setConfig({ testTimeout: 60_000 });
 
-const city: City = makeCity(defaults());
+const city: City = makeCity({ ...defaults(), "more-centres": "none" });
 
 function start(x: number, y: number) {
   const flow = new Flow(city);
@@ -81,13 +81,17 @@ describe("above and below the street", () => {
       tried++;
       let last = hero.h;
       let deepest = 0;
-      run(4, { toward: Math.atan2(-uy, -ux), push: 0.8 }, () => {
+      run(5, { toward: Math.atan2(-uy, -ux), push: 0.8 }, () => {
+        // Along some of them stands a railing.
+        if (world.canClimb()) world.climbOver();
         expect(Math.abs(hero.h - last)).toBeLessThan(0.5);
         last = hero.h;
         deepest = Math.min(deepest, hero.h);
       });
       expect(deepest).toBeLessThan(-2);
-      run(9, { toward: Math.atan2(uy, ux), push: 0.8 });
+      run(10, { toward: Math.atan2(uy, ux), push: 0.8 }, () => {
+        if (world.canClimb()) world.climbOver();
+      });
       expect(hero.h).toBeGreaterThan(-0.3);
       if (tried > 4) break;
     }

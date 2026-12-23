@@ -107,11 +107,11 @@
   <p class="small muted">Seven possible mixes, equal weight. More on the <a href="map.html#transit">Map page</a>.</p>
 </main>
 <script>
-(function () {
+(() => {
   var tabs = document.querySelectorAll("[data-tab]");
-  tabs.forEach(function (b) {
-    b.addEventListener("click", function () {
-      tabs.forEach(function (o) {
+  tabs.forEach((b) => {
+    b.addEventListener("click", () => {
+      tabs.forEach((o) => {
         var on = o === b;
         o.classList.toggle("on", on); o.setAttribute("aria-selected", on ? "true" : "false");
         document.getElementById("p-" + o.getAttribute("data-tab")).hidden = !on;

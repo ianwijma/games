@@ -7,6 +7,7 @@ import { emptyPoly } from "./poly";
 import { type Route, routesFor } from "./rivers";
 import { numberOf, type Settings } from "./settings";
 import { type Hill, makeTerrain, planHill, wind } from "./terrain";
+import { joinTowns, pickTowns, type Town } from "./towns";
 import {
   BRIDGES,
   type Bridge,
@@ -40,6 +41,8 @@ export interface Plan extends Sides {
   routes: Route[];
   airport: Site | null;
   hill: Hill | null;
+  /** A second city and towns, far from downtown. */
+  towns: Town[];
 }
 
 const TRAITS =
@@ -109,7 +112,7 @@ function shape(settings: Settings, seed: number, index: number, size: number, th
   const bay = tame("harbour-depth", 18);
   const bayWidth = (numberOf(settings, "harbour-width") / 360) * TAU;
   const anywhere = rng.range(0, TAU);
-  const working = sideOf(settings, "harbour-side") ?? anywhere;
+  const bayAt = sideOf(settings, "harbour-side") ?? anywhere;
   const waves: { k: number; w: number; phase: number }[] = [];
   let total = 0;
   for (let k = 2; k <= lobes; k++) {
@@ -139,7 +142,7 @@ function shape(settings: Settings, seed: number, index: number, size: number, th
     let edge = 0;
     for (const w of swells) edge += ringNoise(seed, w.channel, i / RAYS, w.corners) * w.deep;
     r *= Math.max(0.2, 1 + (lobeSize * lobe * 1.6) / total + edge);
-    const b = turn(angle, working) / bayWidth;
+    const b = turn(angle, bayAt) / bayWidth;
     if (b < 1) r *= 1 - bay * (1 - b * b) * (1 - b * b);
     radius[i] = r;
     x0 = Math.min(x0, r * cos(angle));
@@ -148,11 +151,21 @@ function shape(settings: Settings, seed: number, index: number, size: number, th
     y1 = Math.max(y1, r * sin(angle));
   }
   const scale = size / Math.max(x1 - x0, y1 - y0);
-  let mean = 0;
-  for (let i = 0; i < RAYS; i++) {
-    radius[i] = (radius[i] as number) * scale;
-    mean += (radius[i] as number) / RAYS;
+  for (let i = 0; i < RAYS; i++) radius[i] = (radius[i] as number) * scale;
+  // Everything on an island is laid out from its city centre: roads, rivers and areas. So when that lies
+  // somewhere else, the coast is measured again from there, and all of it follows.
+  const place = theme < 0 ? cityPlace(settings, bayAt, new Rng(seed, 17, index)) : null;
+  let working = bayAt;
+  if (place !== null) {
+    const away = numberOf(settings, "downtown-away") / 100;
+    const far = rayAt(radius, place) * away;
+    const [cx, cy] = [cos(place) * far, sin(place) * far];
+    const bay = rayAt(radius, bayAt);
+    working = atan2(sin(bayAt) * bay - cy, cos(bayAt) * bay - cx);
+    radius.set(seenFrom(radius, cx, cy));
   }
+  let mean = 0;
+  for (let i = 0; i < RAYS; i++) mean += (radius[i] as number) / RAYS;
   const opposite = working + TAU / 2 + rng.range(-0.6, 0.6);
   const leisure = sideOf(settings, "beach-side") ?? opposite;
   const side = rng.next() < 0.5 ? 1 : -1;
@@ -165,8 +178,56 @@ function shape(settings: Settings, seed: number, index: number, size: number, th
   };
   const coast = layShoreline(settings, seed, index, radius, mean, sides, theme);
   const roads: RoadPlan = { kind: "none", shapes: [], whole: emptyPoly(), loop: 0 };
-  const later = { anchors: [], roads, routes: [], airport: null, hill: null };
+  const later = { anchors: [], roads, routes: [], airport: null, hill: null, towns: [] };
   return { ...sides, index, name: "", x: 0, y: 0, coast, theme, mean, ...later };
+}
+
+/**
+ * On which side of an island the city centre lies, as an angle, or null for the middle. Cities mostly begin
+ * where ships can land, so more often than not it is on the side of the harbour.
+ */
+function cityPlace(settings: Settings, harbour: number, rng: Rng): number | null {
+  const chosen = String(settings["downtown-place"]);
+  if (chosen === "centre") return null;
+  if (chosen === "harbour") return harbour;
+  const side = sideOf(settings, "downtown-place");
+  if (side !== null) return side;
+  const roll = rng.next();
+  if (roll < 0.15) return null;
+  return roll < 0.65 ? harbour + rng.range(-0.7, 0.7) : rng.range(0, TAU);
+}
+
+/**
+ * The same coast, measured from another spot on the island. Where a bay hides behind a point seen from
+ * there, the point wins: the bay is filled up.
+ */
+function seenFrom(radius: Float64Array, cx: number, cy: number): Float64Array {
+  const out = new Float64Array(RAYS);
+  const spot = (i: number) => {
+    const angle = (i / RAYS) * TAU;
+    const r = radius[i % RAYS] as number;
+    return [cos(angle) * r - cx, sin(angle) * r - cy] as const;
+  };
+  for (let i = 0; i < RAYS; i++) {
+    const [ax, ay] = spot(i);
+    const [bx, by] = spot(i + 1);
+    const from = atan2(ay, ax);
+    let wide = atan2(by, bx) - from;
+    if (wide > TAU / 2) wide -= TAU;
+    if (wide < -TAU / 2) wide += TAU;
+    const [first, last] = [Math.min(from, from + wide), Math.max(from, from + wide)];
+    for (let k = Math.ceil((first / TAU) * RAYS); k <= Math.floor((last / TAU) * RAYS); k++) {
+      const [ux, uy] = [cos((k / RAYS) * TAU), sin((k / RAYS) * TAU)];
+      // Where the ray crosses this piece of coast.
+      const [ex, ey] = [bx - ax, by - ay];
+      const cross = ux * ey - uy * ex;
+      const far =
+        Math.abs(cross) < 1e-9 ? Math.sqrt(ax * ax + ay * ay) : (ax * ey - ay * ex) / cross;
+      const n = ((k % RAYS) + RAYS) % RAYS;
+      if (far > (out[n] as number)) out[n] = far;
+    }
+  }
+  return out;
 }
 
 /** East is 0 and south is a quarter turn, because y runs south. */
@@ -178,6 +239,13 @@ function sideOf(settings: Settings, name: string): number | null {
   return k < 0 ? null : (k * TAU) / 4;
 }
 
+/** From the city centre to the furthest coast. */
+function widest(p: Plan): number {
+  let most = 0;
+  for (let k = 0; k < 24; k++) most = Math.max(most, radiusAt(p, (k / 24) * TAU));
+  return most;
+}
+
 /**
  * The narrowest water between island `b` and island `a`, if `a` lay at x, y. Stretched islands can
  * come closer to each other than on the line between their centres.
@@ -185,8 +253,9 @@ function sideOf(settings: Settings, name: string): number | null {
 function waterBetween(a: Plan, x: number, y: number, b: Plan): number {
   const way = atan2(b.y - y, b.x - x);
   let least = Infinity;
-  for (let k = -12; k <= 12; k++) {
-    const angle = way + k * 0.11;
+  // Far round, because a city centre can lie close to one coast, and then the rest sticks out sideways.
+  for (let k = -24; k <= 24; k++) {
+    const angle = way + k * 0.1;
     const r = radiusAt(a, angle);
     const [dx, dy] = [x + cos(angle) * r - b.x, y + sin(angle) * r - b.y];
     least = Math.min(least, Math.sqrt(dx * dx + dy * dy) - radiusAt(b, atan2(dy, dx)));
@@ -204,6 +273,7 @@ function place(settings: Settings, plans: Plan[], water: number, seed: number): 
   const layout = settings["island-layout"];
   const lane = (numberOf(settings, "island-row-direction") / 360) * TAU;
   const bend = numberOf(settings, "road-bend");
+  const wide = plans.map(widest);
   for (let i = 1; i < plans.length; i++) {
     const me = plans[i] as Plan;
     const islet = me.theme >= 0;
@@ -219,11 +289,12 @@ function place(settings: Settings, plans: Plan[], water: number, seed: number): 
       let y = them.y + sin(angle) * d;
       // The map still bends after this, so a strait needs some water to spare.
       const least = Math.min(strait * 0.75, strait * 0.4 + bend * 0.7);
-      for (let k = 0; k < 4; k++) {
-        const short = least - waterBetween(me, x, y, them);
-        if (short <= 0) break;
+      let short = least - waterBetween(me, x, y, them);
+      for (let k = 0; k < 8 && short > 0; k++) {
         [x, y] = [x + cos(angle) * (short + 20), y + sin(angle) * (short + 20)];
+        short = least - waterBetween(me, x, y, them);
       }
+      if (short > 0) return;
       const gaps: number[] = [];
       for (let q = 0; q < i; q++) {
         if (q === p) continue;
@@ -234,7 +305,10 @@ function place(settings: Settings, plans: Plan[], water: number, seed: number): 
         const reach = radiusAt(other, at) + radiusAt(me, at + TAU / 2);
         const gap = Math.sqrt(dx * dx + dy * dy) - reach;
         if (gap < reach * (islet ? 0.02 : 0.08) + strait * 0.8) return;
-        if (gap < reach * 0.4 && waterBetween(me, x, y, other) < least) return;
+        // A city centre can lie close to one coast, so the far side of the island counts here too.
+        const most = (wide[i] as number) + (wide[q] as number) + least;
+        const close = Math.sqrt(dx * dx + dy * dy) < most;
+        if (close && waterBetween(me, x, y, other) < least) return;
         if (other.theme < 0) gaps.push(gap);
       }
       // Beside a main bridge, not under it.
@@ -425,6 +499,9 @@ export function layIslands(
   for (const plan of plans) {
     plan.roads = planRoads(settings, plan, seeds.roads);
     plan.routes = routesFor(settings, plan, plan.roads, seeds.roads, widths);
+    // After the rivers, so no town lies in the water. Before the airport and the hills: they stay away.
+    plan.towns = pickTowns(settings, plan, seeds.roads);
+    joinTowns(settings, plan);
   }
   // The main island gets the first airport. The next one goes to the biggest island that is left.
   const order = plans

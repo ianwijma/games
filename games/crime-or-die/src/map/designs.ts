@@ -358,13 +358,14 @@ export const DESIGNS: Design[] = [
   // Leisure coast
   {
     name: "hotel",
-    zones: { "leisure-coast": 22 },
+    zones: { "leisure-coast": 22, downtown: 18, waterfront: 20, "rich-side": 10, "poor-side": 9 },
+    room: [31, 20],
     deck: deck(0.04, 0.96, 0.46, 0.96),
     parts: [box(0, 1, 0, 1, { shop: true }), roof(0.4, 0.6, 0.1, 0.4, 4)],
   },
   {
     name: "hotel-court",
-    zones: { "leisure-coast": 20 },
+    zones: { "leisure-coast": 20, "rich-side": 5, waterfront: 3 },
     room: [30, 22],
     deck: deck(0.27, 0.73, 0.63, 0.99, 2),
     parts: [
@@ -386,7 +387,7 @@ export const DESIGNS: Design[] = [
   },
   {
     name: "motel",
-    zones: { "leisure-coast": 13, suburbs: 1, industry: 3 },
+    zones: { "leisure-coast": 13, suburbs: 2.4, industry: 6, "poor-side": 5, countryside: 5 },
     room: [30, 22],
     most: 2,
     parts: [box(0, 1, 0.68, 1), box(0, 0.24, 0, 0.68), box(0.8, 1, 0, 0.24, { cap: 4 })],
@@ -724,7 +725,7 @@ DESIGNS.push(
   },
   {
     name: "grand-hotel",
-    zones: { downtown: 8, "leisure-coast": 5 },
+    zones: { downtown: 18, "leisure-coast": 5, "rich-side": 5 },
     room: [34, 28],
     deck: deck(0.38, 0.62, 0.06, 0.48),
     parts: [
@@ -762,7 +763,7 @@ DESIGNS.push(
     name: "night-club",
     zones: { downtown: 6, waterfront: 4, "leisure-coast": 4 },
     most: 3,
-    parts: [box(0, 1, 0.08, 1, { up: 2 }), box(0.36, 0.64, 0, 0.1, { cap: 5, skin: 2 })],
+    parts: [box(0, 1, 0.08, 1, { up: 2, ...shop }), box(0.36, 0.64, 0, 0.1, { cap: 5, skin: 2 })],
   },
   {
     name: "garage-shops",
@@ -806,7 +807,8 @@ DESIGNS.push(
   },
   {
     name: "capsule-hotel",
-    zones: { downtown: 11 },
+    zones: { downtown: 13 },
+    room: [37, 18],
     most: 12,
     parts: [
       box(0.08, 0.92, 0.08, 0.92, shop),
@@ -974,6 +976,154 @@ DESIGNS.push(
     room: [16, 10],
     most: 1,
     parts: [box(0, 1, 0.04, 0.8, { up: 1, ...shop }), box(0.62, 0.94, 0.8, 1, { cap: 3, skin: 1 })],
+  },
+);
+
+/** Houses against each other, each with its own gable to the street. */
+const rowOf = (count: number, ridge: number, shift: number): Part[] =>
+  Array.from({ length: count }, (_, k) =>
+    box(k / count, (k + 1) / count, k % 2 === 0 ? 0 : shift, 1 - (k % 3) * shift, {
+      z1: 0.86 + ((k * 5) % 3) * 0.07,
+      ridge,
+      turned: true,
+    }),
+  );
+// What the themes at the end of `themes.ts` are known for.
+DESIGNS.push(
+  {
+    name: "lantern-block",
+    zones: {},
+    room: [14, 12],
+    most: 8,
+    parts: [
+      box(0, 1, 0, 1, { z1: 0.62, shop: true }),
+      box(-0.02, 1.02, -0.05, 0.08, { low: 4.2, cap: 4.8, skin: 2 }),
+      box(0.08, 0.92, 0.1, 0.9, { z0: 0.62, z1: 0.86 }),
+      box(0.04, 0.96, 0.06, 0.94, { z0: 0.86, z1: 0.86, up: 0.6, ridge: 2.6 }),
+      box(0.3, 0.7, 0.3, 0.7, { up: 2.4, ridge: 1.8 }),
+    ],
+  },
+  {
+    name: "column-hall",
+    zones: {},
+    room: [18, 16],
+    most: 9,
+    parts: [
+      box(0, 1, 0.12, 1, { shop: true }),
+      box(0.18, 0.82, 0.02, 0.14, { z1: 0.86, up: 0, ridge: 2.4, turned: true, skin: 1 }),
+      box(0.06, 0.94, 0.2, 0.92, { up: 2.4 }),
+      box(0.36, 0.64, 0.38, 0.72, { up: 7, skin: 4 }),
+    ],
+  },
+  {
+    name: "garden-tower",
+    zones: {},
+    room: [18, 18],
+    parts: [
+      box(0, 1, 0, 1, { cap: 9, shop: true }),
+      box(0.08, 0.92, 0.08, 0.92, { z1: 0.36, from: 18 }),
+      box(0.08, 0.7, 0.2, 0.92, { z1: 0.66, from: 18 }),
+      box(0.24, 0.7, 0.36, 0.92, { from: 18 }),
+      box(0.36, 0.56, 0.5, 0.76, { up: 4, skin: 4, from: 18 }),
+    ],
+  },
+  { name: "row-houses", zones: {}, room: [16, 8], most: 3, parts: rowOf(6, 2.6, 0.04) },
+  { name: "painted-houses", zones: {}, room: [14, 9], most: 4, parts: rowOf(5, 3.4, 0.07) },
+  {
+    name: "step-flats",
+    zones: {},
+    room: [18, 14],
+    most: 9,
+    parts: [
+      box(0, 1, 0, 1, { z1: 0.28 }),
+      box(0, 1, 0.22, 1, { z1: 0.52 }),
+      box(0, 1, 0.44, 1, { z1: 0.76 }),
+      box(0, 1, 0.66, 1),
+      box(0.44, 0.56, 0.62, 0.96, { up: 3, skin: 1 }),
+    ],
+  },
+  {
+    // Three towers on one low base, turned to the sun.
+    name: "round-flats",
+    zones: {},
+    room: [26, 16],
+    most: 10,
+    parts: [
+      box(0, 1, 0.2, 0.8, { cap: 4 }),
+      box(0.02, 0.28, 0.1, 0.9),
+      box(0.37, 0.63, 0, 0.8, { z1: 0.84 }),
+      box(0.72, 0.98, 0.2, 1),
+    ],
+  },
+);
+
+// Schools and hospitals with a block of their own: see `campus.ts`.
+DESIGNS.push(
+  {
+    name: "school-comb",
+    zones: {},
+    parts: [
+      box(0, 1, 0.72, 1, { ridge: 3 }),
+      box(0, 0.16, 0, 0.72, { z1: 0.86, ridge: 2.4, turned: true }),
+      box(0.28, 0.44, 0.06, 0.72, { z1: 0.86, ridge: 2.4, turned: true }),
+      box(0.56, 0.72, 0.06, 0.72, { z1: 0.86, ridge: 2.4, turned: true }),
+      box(0.84, 1, 0, 0.72, { z1: 0.86, ridge: 2.4, turned: true }),
+      box(0.45, 0.55, 0.66, 0.74, { up: 5, skin: 4 }),
+    ],
+  },
+  { name: "school-wing", zones: {}, parts: [box(0, 1, 0, 1, { ridge: 2.2 })] },
+  {
+    name: "school-high",
+    zones: {},
+    parts: [
+      box(0, 1, 0.08, 1),
+      box(0.66, 0.97, 0.3, 0.94, { up: 4.4, ridge: 2 }),
+      box(0.34, 0.6, 0, 0.14, { up: 2.4, skin: 4 }),
+      box(0.08, 0.28, 0.4, 0.7, { up: 1.4, skin: 4 }),
+    ],
+  },
+  {
+    name: "school-old",
+    zones: {},
+    parts: [
+      box(0, 0.24, 0, 1, { ridge: 4, turned: true }),
+      box(0.76, 1, 0, 1, { ridge: 4, turned: true }),
+      box(0.24, 0.76, 0.7, 1, { ridge: 4 }),
+      box(0.44, 0.56, 0.6, 0.82, { up: 9, ridge: 3 }),
+    ],
+  },
+  {
+    name: "hospital-tower",
+    zones: {},
+    parts: [
+      box(0, 1, 0, 1, { cap: 11 }),
+      box(0.06, 0.44, 0.26, 0.84, { z1: 0.82 }),
+      box(0.56, 0.94, 0.16, 0.84),
+      box(0.44, 0.56, 0.44, 0.6, { z0: 0.5, z1: 0.62, skin: 4 }),
+      box(0.36, 0.64, -0.1, 0.02, { low: 4.4, cap: 5.4, skin: 4 }),
+    ],
+  },
+  {
+    // From above it is its own sign.
+    name: "hospital-cross",
+    zones: {},
+    parts: [
+      box(0.34, 0.66, 0, 1),
+      box(0, 0.34, 0.34, 0.66),
+      box(0.66, 1, 0.34, 0.66),
+      box(0.38, 0.62, 0.38, 0.62, { up: 3.4 }),
+      box(0.4, 0.6, -0.08, 0.02, { low: 4.4, cap: 5.4, skin: 4 }),
+    ],
+  },
+  {
+    name: "hospital-park",
+    zones: {},
+    parts: [
+      box(0, 1, 0.3, 1, { z1: 0.7 }),
+      box(0.3, 0.7, 0.36, 0.94),
+      box(0.05, 0.25, 0, 0.3, { cap: 5, skin: 1 }),
+      box(0.4, 0.6, 0.12, 0.3, { cap: 5, skin: 4 }),
+    ],
   },
 );
 

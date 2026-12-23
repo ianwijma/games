@@ -5,6 +5,8 @@
  */
 import { Rng } from "../map/index";
 import { type Belt, beltIn } from "./belt";
+import { casinoFloor, type Tables } from "./casino";
+import { DINING_TABLES, dine, diningOf, KITCHEN } from "./dining";
 import type { Fixture, ShopKind } from "./kinds";
 import { THING_SIZE, type ThingName } from "./kinds";
 import type { Halls } from "./mall";
@@ -63,8 +65,12 @@ export interface Room {
   grid: Grid;
   /** For a sushi train. */
   belt?: Belt;
+  /** For a casino: who works and plays at its tables. For a restaurant: who sits there. */
+  tables?: Tables;
   /** For a floor of a mall: its shops, escalators and doors. */
   halls?: Halls;
+  /** A counter in a food court: no glass and no door, you stand before it. */
+  open?: boolean;
 }
 
 export const WALL = 0.3;
@@ -326,7 +332,13 @@ function attempt(
   const grid = new Grid(wide, deep);
   const snap = (v: number) => WALL + Math.round((v - WALL) / CELL) * CELL;
   // Without room for it there is nothing behind the shop.
-  const want = snap(rng.range(...kind.back));
+  const plan = busy > 0 && !kind.belt ? diningOf(kind) : null;
+  const behind = rng.range(...kind.back);
+  const want = snap(plan ? Math.min(KITCHEN.back, behind) : behind);
+  // An oven needs more room round it than a coffee machine.
+  const cooks = kind.things.some((t) => t.rule === "kitchen");
+  const least = cooks ? KITCHEN.oven : KITCHEN.staff;
+  const staffRoom = plan ? Math.min(least, kind.staffRoom) : kind.staffRoom;
   const split = deep - want > Math.max(6, deep * 0.45) ? snap(deep - want) : deep;
   const room: Room = {
     kind,
@@ -362,13 +374,14 @@ function attempt(
   let staff: Rect = { a0: 0, a1: 0, b0: 0, b1: 0 };
   let staffTurn: Turn = 0;
   if (kind.till === "back") {
-    const b1 = snap(split - Math.min(kind.staffRoom, split * 0.4));
+    const b1 = snap(split - Math.min(staffRoom, split * 0.4));
     const gap = 1.5;
     const [l, r] = mirror ? [grid.a0 + gap, wide - grid.a0] : [grid.a0, wide - grid.a0 - gap];
     const [a0, a1] = [snapA(grid, l), snapA(grid, r)];
     counter({ a0, a1, b0: b1 - 1, b1 });
     staff = { a0: grid.a0, a1: wide - grid.a0, b0: b1, b1: split };
-    const many = Math.max(1, Math.min(3, Math.round((a1 - a0) / 8)));
+    // Every till has a way to it, and a dining room has better use for that floor.
+    const many = plan ? 1 : Math.max(1, Math.min(3, Math.round((a1 - a0) / 8)));
     const behind = Math.min(0.8, (split - b1) / 2);
     for (let k = 0; k < many; k++) {
       const a = a0 + ((a1 - a0) * (k + 0.5)) / many;
@@ -448,6 +461,15 @@ function attempt(
   } else room.inner = wide / 2;
   shell(room);
 
+  // The tables of a casino come before the way, which goes round them.
+  if (kind.casino && busy > 0) {
+    room.tables = casinoFloor(
+      f,
+      kind.casino,
+      kind.till === "back" ? grid.row(staff.b0 - 1) : salesRows,
+    );
+  }
+
   // 3. The way: from the door to every till and to the back, wide enough for two.
   const keep = (p: Point, r: number) => {
     const [i, j] = [grid.col(p.a), grid.row(p.b)];
@@ -485,10 +507,17 @@ function attempt(
   const sales = { j0: 0, j1: kind.till === "back" ? grid.row(staff.b0 - 1) : salesRows };
   for (const thing of kind.things) {
     if (busy === 0 && thing.rule !== "wall" && thing.rule !== "staff") continue;
+    if (plan && DINING_TABLES.has(thing.thing)) continue;
+    // Along those walls stand tables.
+    if (plan?.wall && thing.thing === "highbar") continue;
     furnish(f, thing, sales, staff, staffTurn, salesRows, cell);
   }
+  // The tables of a place where you eat take the floor that is left.
+  if (plan) room.tables = { rugs: [], dealers: [], players: dine(f, plan, sales.j1) };
   // Whoever comes for the belt sits down at it.
   room.spots = room.belt ? room.belt.stools : lookSpots(room);
+  // With nothing to look at everybody stands in line.
+  if (room.spots.length === 0) room.spots = room.tills.map((t) => t.pay);
   return room;
 }
 

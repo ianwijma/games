@@ -13,7 +13,6 @@ import {
   CONCRETE,
   DARK,
   flat,
-  GLASS,
   LEAVES,
   legs,
   one,
@@ -28,6 +27,7 @@ import { CITY } from "./props-city";
 import { FUNFAIR } from "./props-fun";
 import { HARBOUR } from "./props-harbour";
 import { LANDMARKS } from "./props-landmarks";
+import { NATURE } from "./props-nature";
 import { PLACES } from "./props-places";
 import { ROOFS, SHOPS } from "./props-shops";
 import { type Colour, PATTERN } from "./solids";
@@ -168,6 +168,7 @@ export const SPOT_PROPS: Record<SpotName, Prop> = {
   ...ROOFS,
   ...LANDMARKS,
   ...PLACES,
+  ...NATURE,
   lamp: LAMP,
   bench: BENCH,
   tree: STREET_TREE,
@@ -275,6 +276,8 @@ export const SPOT_PROPS: Record<SpotName, Prop> = {
   car: CARS_IN[ZONES.indexOf("suburbs")] as Prop,
   tractor: oneOf(["clodhopper"]),
   bus: oneOf(["citybus"]),
+  schoolbus: oneOf(["cheesewagon"]),
+  ambulance: oneOf(["ambulance"]),
   wreck: { sprites: [flat("wreck", 4.4, 4.4, { height: 0.6, vary: 0.1 })] },
   tyres: { sprites: [flat("tyres", 2.2, 2.2, { height: 0.7, vary: 0.2 })] },
   spool: { sprites: [flat("spool", 2.4, 2.4, { height: 1.2, vary: 0.15 })] },
@@ -296,44 +299,23 @@ export const SPOT_PROPS: Record<SpotName, Prop> = {
       s.box([-0.3, 0.3], [-0.3, 0.3], [14, 15], DARK);
     },
   },
-  /** A tower crane that points somewhere else on every building site. */
+  /** The mast of a tower crane. Its arm turns: see `works.ts`. */
   crane: {
     big: true,
-    solids: (s, dice) => {
+    solids: (s) => {
       s.box([-2.6, 2.6], [-2.6, 2.6], [0, 1], CONCRETE);
       s.box([-0.9, 0.9], [-0.9, 0.9], [1, 47], YELLOW, PATTERN.lattice);
-      const angle = dice * Math.PI * 2;
-      const [c, n] = [Math.cos(angle), Math.sin(angle)];
-      const arm = (d: number, b: number, z: number) => [d * c - b * n, d * n + b * c, z] as const;
-      s.beam(arm(0, 0, 48), arm(40, 0, 48), 1.6, YELLOW, PATTERN.lattice, 1.8);
-      s.beam(arm(-13, 0, 47.6), arm(0, 0, 47.6), 1.8, YELLOW, PATTERN.lattice, 1);
-      s.beam(arm(-13, 0, 46), arm(-9.5, 0, 46), 2.4, CONCRETE, PATTERN.plain, 3.4);
       s.box([-0.6, 0.6], [-0.6, 0.6], [48, 54], YELLOW, PATTERN.lattice);
-      s.beam(arm(0, 0, 54), arm(27, 0, 49), 0.25, DARK);
-      s.beam(arm(-11, 0, 48), arm(0, 0, 54), 0.25, DARK);
-      s.beam(arm(1, 1.7, 45.6), arm(3, 1.7, 45.6), 1.6, GLASS, PATTERN.plain, 2.2);
-      const hook = arm(18 + dice * 14, 0, 0);
-      s.beam([hook[0], hook[1], 14], [hook[0], hook[1], 47], 0.2, DARK);
-      s.box([hook[0] - 1.5, hook[0] + 1.5], [hook[1] - 1, hook[1] + 1], [12.5, 14], WOOD);
       s.box([-0.35, 0.35], [-0.35, 0.35], [54, 54.7], BEACON, PATTERN.light);
     },
   },
-  digger: {
-    solids: (s) => {
-      for (const b of [-1.2, 1.2])
-        s.box([-2, 1.9], [b - 0.35, b + 0.35], [0, 0.9], DARK, PATTERN.ribs);
-      s.box([-2.1, 1.4], [-1.3, 1.3], [0.9, 2.2], YELLOW);
-      s.box([-0.2, 1.3], [0.1, 1.25], [2.2, 3.1], GLASS);
-      s.beam([1.2, -0.5, 2], [3.4, -0.5, 4], 0.5, YELLOW);
-      s.beam([3.3, -0.5, 4], [4.8, -0.5, 1.2], 0.4, YELLOW);
-      s.box([4.2, 5.1], [-1.1, 0.1], [0.1, 1], STEEL);
-    },
-  },
+  /** All of it moves: see `works.ts`. */
+  digger: {},
   pipes: { sprites: [flat("pipes", 6, 2.6, { height: 0.9 })] },
   cone: { sprites: [flat("cone", 0.9, 0.9, { height: 0.7 })] },
   vent: { sprites: [flat("vent", 2, 1.2, { height: 0.05 })], glow: [200, 200, 230, 50, 5, 0] },
 
-  /** A harbour crane. It faces the sea, with its arm out over the ship. */
+  /** A harbour crane. It faces the sea, with its arm out over the ship. What hangs on it: see `works.ts`. */
   gantry: {
     big: true,
     solids: (s, dice) => {
@@ -349,10 +331,6 @@ export const SPOT_PROPS: Record<SpotName, Prop> = {
       s.beam([4, 0, 39], [33, 0, 27.6], 0.35, DARK);
       s.beam([-14, 0, 27.6], [4, 0, 39], 0.35, DARK);
       s.box([-14, -6], [-2.6, 2.6], [27.8, 31], PAPER, PATTERN.ribs);
-      const load = 14 + dice * 14;
-      s.box([load - 2, load + 2], [-1.6, 1.6], [24, 25.2], DARK);
-      s.box([load - 1.2, load + 1.2], [-6, 6], [13, 15.6], one(BOXES, dice, 3), PATTERN.ribs);
-      for (const b of [-4, 4]) s.beam([load, b, 15.6], [load, b, 24], 0.2, DARK);
       s.box([3.6, 4.4], [-0.4, 0.4], [39, 39.8], BEACON, PATTERN.light);
     },
     glow: [255, 214, 150, 110, 34, 0],

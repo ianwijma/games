@@ -1,12 +1,16 @@
 import { describe, expect, it, vi } from "vitest";
 import { canWrite } from "../draw/signs";
 import { defaults, Finder, makeCity, ZONES } from "../map/index";
+import { BACK } from "./back";
 import { onBelt } from "./belt";
 import { SHOP_KINDS, type ShopKind, THING_SIZE } from "./kinds";
-import { layoutOf, passes, type Room } from "./layout";
+import { doorOf, layoutOf, passes, type Room } from "./layout";
 import { titleFor } from "./names";
+import { around } from "./sides";
 import { HIGH_END } from "./special";
-import { unitsOf } from "./units";
+import { floorOf, onMapOf, unitsOf } from "./units";
+
+const backOnly = (id: string) => BACK.some((k) => k.id === id);
 
 vi.setConfig({ testTimeout: 60_000 });
 
@@ -105,6 +109,49 @@ describe("the shops", () => {
     }
   });
 
+  it("that are casinos have tables with dealers, many slots, and pits you see as such", () => {
+    const TABLES = ["blackjack", "roulette", "craps", "poker", "sicbo", "baccarat"];
+    const casinos = SHOP_KINDS.filter((k) => k.casino);
+    expect(casinos.length).toBe(12);
+    for (const kind of casinos) {
+      for (const room of rooms(kind, 30)) {
+        const name = `${kind.name}, ${room.wide} by ${room.deep}`;
+        const tables = room.things.filter((t) => TABLES.includes(t.thing));
+        const slots = room.things.filter((t) => t.thing === "slot" || t.thing === "bandit");
+        expect(tables.length, name).toBeGreaterThan(1);
+        expect(slots.length, name).toBeGreaterThan(5);
+        expect(room.tables?.dealers.length, name).toBeGreaterThan(0);
+        for (const d of room.tables?.dealers ?? []) {
+          const on = (t: { a0: number; a1: number; b0: number; b1: number }) =>
+            d.a > t.a0 + 0.1 && d.a < t.a1 - 0.1 && d.b > t.b0 + 0.1 && d.b < t.b1 - 0.1;
+          expect(tables.some(on), `${name}: a dealer on a table`).toBe(false);
+        }
+      }
+      const big = layoutOf(kind, kind.wide[1], kind.deep[1], 5);
+      const many = big.things.filter((t) => TABLES.includes(t.thing)).length;
+      expect(many, kind.name).toBeGreaterThan(kind.only ? 7 : 3);
+    }
+  });
+
+  it("where you eat have a dining room: many tables, and a palace fewer than a burger place", () => {
+    const TABLES = ["cafe", "linen", "booth", "grilltable", "longtable"];
+    const perTen = (id: string) => {
+      const kind = SHOP_KINDS.find((k) => k.id === id);
+      if (!kind) throw new Error(`No ${id}`);
+      const all = rooms(kind, 20).map((room) => {
+        const tables = room.things.filter((t) => TABLES.includes(t.thing)).length;
+        return (tables / (room.wide * room.split)) * 100;
+      });
+      return all.reduce((a, b) => a + b, 0) / all.length;
+    };
+    for (const id of ["pizzeria", "nonna", "curry", "pasta", "pleabargain", "burger", "thai"]) {
+      expect(perTen(id), id).toBeGreaterThan(3);
+    }
+    expect(perTen("gruel")).toBeGreaterThan(1.5);
+    expect(perTen("larceny")).toBeGreaterThan(1.8);
+    expect(perTen("larceny")).toBeLessThan(perTen("burger") * 0.75);
+  });
+
   it("with a sushi train come in many shapes, and the belt goes all the way round", () => {
     const shapes = new Set<string>();
     for (const kind of SHOP_KINDS.filter((k) => k.belt)) {
@@ -153,29 +200,59 @@ describe("the shops", () => {
     let several = 0;
     for (const house of finder.housesIn(-9000, -9000, 9000, 9000)) {
       const units = unitsOf(city, house);
-      expect(unitsOf(city, house)).toEqual(units);
       if (units.length > 1) several++;
       expect(new Set(units.map((u) => u.kind)).size).toBe(units.length);
       units.forEach((a, i) => {
-        // Next to each other, never in each other.
-        const at = (u: typeof a) => (u.x - house.x) * u.ux + (u.y - house.y) * u.uy;
+        // Beside each other or back to back, never in each other, on whatever side they are.
+        const p = floorOf(a);
+        expect(p.u0).toBeGreaterThan(-house.width / 2 - 0.01);
+        expect(p.u1).toBeLessThan(house.width / 2 + 0.01);
+        expect(p.v1).toBeLessThan(house.depth / 2 + 0.01);
         for (const b of units.slice(i + 1)) {
-          const over = Math.min(at(a) + a.wide, at(b) + b.wide) - Math.max(at(a), at(b));
-          expect(over).toBeLessThan(0.01);
+          const q = floorOf(b);
+          const wide = Math.min(p.u1, q.u1) - Math.max(p.u0, q.u0);
+          const deep = Math.min(p.v1, q.v1) - Math.max(p.v0, q.v0);
+          expect(Math.min(wide, deep), `${a.key} and ${b.key}`).toBeLessThan(0.02);
         }
       });
+    }
+    // Another device finds the same ones.
+    const other = makeCity(defaults());
+    for (const house of [...finder.everyHouse()].filter((h) => h.index % 9 === 0)) {
+      expect(unitsOf(other, house)).toEqual(unitsOf(city, house));
     }
     expect(several).toBeGreaterThan(600);
     for (const unit of [...finder.everyHouse()].flatMap((h) => unitsOf(city, h))) {
       const { house } = unit;
       open++;
       kinds.set(unit.kind.id, (kinds.get(unit.kind.id) ?? 0) + 1);
-      expect(unit.wide).toBeLessThanOrEqual(house.width + 0.01);
-      // An entrance may stand a bit before the front.
-      expect(unit.deep).toBeLessThanOrEqual(house.depth * 1.12 + 0.01);
+      if (unit.face === "front") {
+        expect(unit.wide).toBeLessThanOrEqual(house.width + 0.01);
+        // An entrance may stand a bit before the front.
+        expect(unit.deep).toBeLessThanOrEqual(house.depth * 1.12 + 0.01);
+        expect(backOnly(unit.kind.id)).toBe(false);
+      }
       expect(unit.wide).toBeGreaterThanOrEqual(unit.kind.wide[0] - 0.01);
     }
     expect(open).toBeGreaterThan(3000);
+    // They go on round the corner, and some have their only door in an alley.
+    const all = [...finder.everyHouse()].flatMap((h) => unitsOf(city, h));
+    expect(all.filter((u) => u.face === "side").length).toBeGreaterThan(800);
+    expect(all.filter((u) => u.corner).length).toBeGreaterThan(500);
+    const behind = all.filter((u) => u.face === "alley");
+    expect(behind.length).toBeGreaterThan(250);
+    for (const { id } of BACK)
+      expect(
+        behind.some((u) => u.kind.id === id),
+        id,
+      ).toBe(true);
+    // Before every one of those doors you can stand.
+    const town = around(city);
+    for (const u of behind) {
+      const { door } = doorOf(u.kind, u.wide, u.seed);
+      expect(town.built(...onMapOf(u, door, -1)), u.key).toBe(false);
+      expect(town.inAlley(...onMapOf(u, door, -1.6)), u.key).toBe(true);
+    }
     // A normal city has every kind, or nearly.
     expect(kinds.size / SHOP_KINDS.length).toBeGreaterThan(0.93);
     // Whoever sells handbags of three thousand does it where the money is.

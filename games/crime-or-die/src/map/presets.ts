@@ -622,4 +622,69 @@ const STUDIES: Preset[] = [
   },
 ];
 
-export const PRESETS: Preset[] = [...OWN, ...STUDIES];
+/** Cities with a lot of wild land round them. */
+const wilds = (countryside: number, share: number, climate: string): Settings => ({
+  "countryside-share": countryside,
+  "wild-share": share,
+  "wild-climate": climate,
+});
+const WILDS: Preset[] = [
+  {
+    name: "Safari coast",
+    settings: {
+      ...crowd(0.8, 0.6, 0.7),
+      ...land(4, 2, 7, 8, 5, 9, 42, 3),
+      ...wilds(42, 85, "mild"),
+      "wild-savannah": 70,
+      "wild-woodland": 15,
+      "wild-wetland": 15,
+      seed: "safari",
+      "island-count": 2,
+      "hub-size": 6.5,
+      "beach-coast": 40,
+    },
+  },
+  {
+    name: "Desert strip",
+    settings: {
+      ...crowd(0.75, 0.5, 0.4),
+      ...land(9, 0, 6, 8, 5, 10, 45, 2),
+      ...wilds(45, 100, "dry"),
+      "wild-desert": 80,
+      "wild-grassland": 10,
+      "wild-savannah": 0,
+      "desert-kind": "sandy",
+      seed: "dust-and-neon",
+      "island-count": 1,
+      "hub-size": 8.5,
+      "river-route": "none",
+      "street-order": 90,
+    },
+  },
+  {
+    name: "Red centre",
+    settings: {
+      ...crowd(0.7, 0.5, 0.4),
+      ...land(5, 2, 6, 7, 7, 5, 52, 2),
+      ...wilds(52, 100, "dry"),
+      "wild-desert": 75,
+      "desert-kind": "red",
+      seed: "red-centre",
+      "island-count": 1,
+      "hub-size": 8.5,
+      "river-route": "none",
+      hilliness: "hilly",
+    },
+  },
+  {
+    name: "Four climates",
+    settings: {
+      ...land(6, 3, 7, 8, 6, 6, 40, 3),
+      ...wilds(40, 90, "all"),
+      seed: "all-weathers",
+      "island-count": 3,
+    },
+  },
+];
+
+export const PRESETS: Preset[] = [...OWN, ...WILDS, ...STUDIES];

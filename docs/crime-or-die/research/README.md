@@ -52,5 +52,12 @@ For chunk 3 (row 194 of [decisions-2.md](../decisions-2.md)). The lists, names a
 | `34-day-and-night.md`                   | A smooth day with an orange morning and evening: light table, shadows, lamps                      |
 | `36-industry-and-harbour.md`            | Jobs, machines and their rhythm in a harbour, factories, building sites and a quarry, and fences  |
 | `38-more-zones.md`                      | Schools, hospitals, more open land and deserts: looks, neighbours, settings and a plan            |
+| `39-arcades-casinos-clubs.md`           | 60 arcade machines, casino tables and slot machines, levels of casinos and clubs, and a plan      |
+| `40-missing-shops-and-buildings.md`     | What shops we have and miss per zone, post offices, 53 new shops, hotels and 22 other buildings   |
+| `41-casino-floors.md`                   | How a casino floor is laid out: pits, banks of slots, bar and cage                                |
+| `42-dining-rooms.md`                    | Seats and tables per kind of restaurant, and twelve new ones from soup canteen to palace          |
+| `43-planes-that-move.md`                | How a plane lands, taxis, parks and leaves, and how ours do that                                  |
+| `44-highways.md`                        | Interchanges, ramps and heights of real highways, and how ours stand on legs                      |
+| `45-towns-and-second-cities.md`         | Smaller centres round a big one, the open land in between, and what our islands get               |
 | `37-malls-and-food-courts.md`           | Plans of real malls, car parks you can drive up, food courts, and 44 new shops                    |
 | `35-traffic-at-scale.md`                | How other games keep traffic cheap, and what we take from that                                    |

@@ -76,6 +76,8 @@ export const DRIVES = {
   towing: drive(26000, 3.7, 0.35, 22, 20, 10, 11.5, 1, 2.3, 6, 0.2, 2.8, 0),
   bus: drive(12000, 5.9, 0.58, 21.5, 21, 9.5, 11, 0.5, 3.5, 9, 0.22, 2.6, 0),
   tractor: drive(4500, 2.6, 0.6, 10, 12, 10, 11, 0.6, 4, 10, 0.1, 3, 0),
+  /** On tracks: slow, heavy, and it turns nearly on the spot. */
+  tracks: drive(21000, 2.6, 0.5, 5, 6.5, 10, 11, 0.6, 3.4, 9, 0.2, 2.6, 0),
   police: drive(1750, 2.95, 0.48, 11, 36, 24, 25, 0.27, 13.5, 22, 0.05, 7, 0.2),
   ambulance: drive(3500, 3.7, 0.5, 13.5, 28, 14.5, 16, 0.32, 7, 14, 0.13, 4.5, 0),
   fire: drive(13000, 4.6, 0.52, 18.5, 24, 11, 12.5, 0.45, 4.3, 10, 0.19, 2.8, 0),
@@ -675,9 +677,41 @@ export const VEHICLES: Vehicle[] = [
   ),
   make("drippys", "Drippy's", "odd", [4.6, 1.95, 2.6], "van", { pink: 1 }, 1, "mid"),
   make("citybus", "City bus", "coach", [12, 2.55, 3.1], "bus", { orange: 1 }, 0, "mid"),
+  // In a row before every big school.
+  make("cheesewagon", "Cheese Wagon", "coach", [10.6, 2.5, 3], "bus", { yellow: 1 }, 0, "low"),
+  // Stands on every building site, and somebody always leaves the key in it.
+  make("moleclaw", "Moleclaw", "service", [4.2, 2.9, 3.1], "tracks", { yellow: 1 }, 0, "high"),
 ];
 
-const BY_NAME = new Map(VEHICLES.map((v) => [v.name, v]));
+/** Containers. They are no vehicles, but a crane can lift them, and they have weight when they fall. */
+const boxes = { red: 1, blue: 1, green: 1, orange: 1, wine: 1, grey: 1 };
+export const CARGO: Vehicle[] = [1, 2, 3].map((n) =>
+  make(
+    `steelbox${n}`,
+    "Container",
+    "service",
+    [12.2, 2.45, 2.6 * n],
+    n === 1 ? "truck" : "lorry",
+    boxes,
+    0,
+    "low",
+  ),
+);
+/** The colours of containers, and which one the box on some level of a pile has. */
+export const BOX_PAINT: Rgb[] = [
+  [172, 70, 52],
+  [54, 100, 148],
+  [72, 122, 92],
+  [196, 142, 58],
+  [128, 124, 136],
+  [122, 66, 104],
+];
+export const boxPaint = (dice: number, level: number): Rgb =>
+  BOX_PAINT[Math.floor(((dice * 997 * level) % 1) * BOX_PAINT.length)] as Rgb;
+const CARGO_NAMES = new Set(CARGO.map((v) => v.name));
+export const isCargo = (v: Vehicle): boolean => CARGO_NAMES.has(v.name);
+
+const BY_NAME = new Map([...VEHICLES, ...CARGO].map((v) => [v.name, v]));
 export function vehicleOf(name: string): Vehicle {
   const v = BY_NAME.get(name);
   if (!v) throw new Error(`No vehicle called ${name}`);

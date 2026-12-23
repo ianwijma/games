@@ -3,6 +3,7 @@
  * downtown they are paved, lit and tidy; further out they are greener and wilder.
  */
 import { blob, circle, type Extras, type Point, pointsOf, smooth } from "./extras";
+import { toPath } from "./lineends";
 import { clamp, cos, type Rng, sin, TAU } from "./num";
 import { area, centroid, holds, inset, type Poly, tightBox } from "./poly";
 import { numberOf, type Settings } from "./settings";
@@ -212,13 +213,36 @@ function walking(
   fence(out, land, gates, 5);
 }
 
+/**
+ * The middle of a piece of land, with `r` metres round it. The middle of a crescent lies outside it: then
+ * it is the spot furthest from every edge.
+ */
+function heartOf(land: Poly, r: number): Point {
+  const middle = centroid(land);
+  if (circle(...middle, r, 8).every(([x, y]) => holds(land, x, y))) return middle;
+  const [x0, x1] = [Math.min(...land.x), Math.max(...land.x)];
+  const [y0, y1] = [Math.min(...land.y), Math.max(...land.y)];
+  const edge = Float32Array.from([...pointsOf(land), pointsOf(land)[0] as Point].flat());
+  let [best, most]: [Point, number] = [middle, 0];
+  for (let i = 1; i < 16; i++) {
+    for (let j = 1; j < 16; j++) {
+      const [x, y] = [x0 + ((x1 - x0) * i) / 16, y0 + ((y1 - y0) * j) / 16];
+      if (!holds(land, x, y)) continue;
+      const { off } = toPath(edge, x, y);
+      if (off > most) [best, most] = [[x, y], off];
+    }
+  }
+  return best;
+}
+
 function forest(out: Extras, land: Poly, urban: boolean, rules: ParkRules, rng: Rng) {
-  const [cx, cy] = centroid(land);
+  const box = tightBox(land);
+  const wide = Math.min(box.u1 - box.u0, box.v1 - box.v0);
+  const clearing = clamp(wide * 0.06, 8, 20);
+  const [cx, cy] = heartOf(land, clearing);
   const half = rules.half * 0.75;
   const start = rng.range(0, TAU);
   const trails = 3;
-  const box = tightBox(land);
-  const wide = Math.min(box.u1 - box.u0, box.v1 - box.v0);
   /** A trail that wanders a few metres to the left and right. */
   const wander = (points: Point[], closed: boolean): Point[] => {
     const out: Point[] = [];
@@ -239,7 +263,6 @@ function forest(out: Extras, land: Poly, urban: boolean, rules: ParkRules, rng: 
     if (!closed) out.push(points[n - 1] as Point);
     return smooth(out, closed, 2);
   };
-  const clearing = clamp(wide * 0.06, 8, 20);
   out.path(blob(cx, cy, clearing, rng), PATH.clearing);
   const loop = pointsOf(inset(land, () => wide * 0.2));
   if (loop.length > 2) out.stroke(wander(loop, true), true, half, PATH.dirt);

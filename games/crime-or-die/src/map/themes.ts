@@ -40,7 +40,9 @@ export type LandmarkName =
   | "big-wheel"
   | "lighthouse"
   | "windmill"
-  | "quarry";
+  | "quarry"
+  | "lantern-gate"
+  | "glass-dome";
 
 export interface Theme {
   name: string;
@@ -287,6 +289,87 @@ export const THEMES: Theme[] = [
     share: 0.4,
     landmark: "quarry",
     big: true,
+  },
+  // Later ones go at the end, because a district remembers its theme by its number.
+  {
+    name: "Lantern Town",
+    zones: { downtown: 24, waterfront: 5 },
+    words: "Lanterns Gate Alleys Bazaar",
+    designs: {
+      "lantern-block": 46,
+      "shop-row": 14,
+      "food-hall": 10,
+      "karaoke-tower": 8,
+      terrace: 8,
+    },
+    share: 0.86,
+    uses: { market: 220 },
+    empty: 8,
+    alleys: 95,
+    courts: 40,
+    tall: 0.32,
+    landmark: "lantern-gate",
+  },
+  {
+    name: "Old Exchange",
+    zones: { downtown: 22 },
+    words: "Exchange Bourse Colonnade Court",
+    designs: {
+      "column-hall": 40,
+      "department-store": 12,
+      "courtyard-block": 14,
+      "corner-flats": 12,
+      theatre: 4,
+      "grand-hotel": 6,
+    },
+    share: 0.86,
+    uses: { square: 160 },
+    alleys: 15,
+    tall: 0.34,
+    landmark: "customs-dome",
+  },
+  {
+    name: "Glass Gardens",
+    zones: { downtown: 22, "rich-side": 8 },
+    words: "Gardens Glasshouse Terraces Canopy",
+    designs: { "garden-tower": 60, "plaza-tower": 8, "stepped-tower": 6 },
+    share: 0.84,
+    uses: { square: 260 },
+    empty: 14,
+    alleys: 10,
+    landmark: "glass-dome",
+  },
+  {
+    name: "Garden Rows",
+    zones: { suburbs: 22, "poor-side": 8 },
+    words: "Rows Lane Hedges Walk",
+    designs: { "row-houses": 80, terrace: 6 },
+    share: 0.92,
+    uses: { allotments: 160, playground: 60 },
+    empty: 6,
+    alleys: 60,
+    landmark: "bandstand",
+  },
+  {
+    name: "Step Flats",
+    zones: { suburbs: 16, "leisure-coast": 6 },
+    words: "Steps Balconies Hill Park",
+    designs: { "step-flats": 70, "round-flats": 24 },
+    share: 0.88,
+    uses: { playground: 120, "car-park": 60, tennis: 40 },
+    empty: 14,
+    tall: 3,
+    landmark: "glass-dome",
+  },
+  {
+    name: "Painted Rows",
+    zones: { "rich-side": 14, waterfront: 12, "leisure-coast": 10 },
+    words: "Colours Parade Hillside Row",
+    designs: { "painted-houses": 80, boutiques: 6 },
+    share: 0.9,
+    alleys: 30,
+    tall: 0.6,
+    landmark: "lighthouse",
   },
 ];
 

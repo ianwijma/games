@@ -3,7 +3,7 @@
  * straight down, so what you know them by is the roof: its shape, and what lies on it. Everything is
  * measured from the middle, along the way it looks.
  */
-import type { Rgb, TrailerName, Vehicle } from "../drive/vehicles";
+import { boxPaint, type Rgb, type TrailerName, type Vehicle } from "../drive/vehicles";
 import { type Colour, PATTERN, type Solids } from "./solids";
 
 export interface Dress {
@@ -21,6 +21,8 @@ export interface Dress {
   steer?: number;
   /** Somebody sits on it, for what has no roof. */
   rider?: boolean;
+  /** How far the arm of a digger is turned, in radians. */
+  arm?: number | undefined;
 }
 
 const GLASS: Colour = [30, 38, 56];
@@ -239,6 +241,13 @@ function wedge(
   );
   lamps(s, v, d, 0.5);
 }
+
+const steelbox = (s: Solids, k: number, c: Colour) => {
+  s.box([-6, 6], [-1.22, 1.22], [k * 2.6, k * 2.6 + 2.55], c, PATTERN.ribs);
+};
+const pile = (s: Solids, levels: number, dice: number) => {
+  for (let k = 0; k < levels; k++) steelbox(s, k, boxPaint(dice, k + 1) as Colour);
+};
 
 const SHAPES: Record<string, Draw> = {
   // `play/height.ts` knows how the ramp runs.
@@ -677,6 +686,27 @@ const SHAPES: Record<string, Draw> = {
     for (const b of [-0.3, 0.3]) s.box([0.9, 1.95], [b - 0.07, b + 0.07], [0.1, 0.2], CHROME);
     s.box([0.8, 0.95], [-0.5, 0.5], [0.1, v.high], FRAME);
   },
+  /** A digger, whose house and arm turn on the tracks. */
+  moleclaw: (s, _v, d, c) => {
+    const turn = d.arm ?? 0;
+    const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
+    const p = (a: number, b: number, z: number) =>
+      [a * cos - b * sin, a * sin + b * cos, z] as const;
+    for (const b of [-1.2, 1.2]) {
+      s.box([-2, 1.9], [b - 0.35, b + 0.35], [0, 0.9], TYRE, PATTERN.ribs);
+    }
+    s.beam(p(-2.1, 0, 1.55), p(1.4, 0, 1.55), 2.6, c, PATTERN.plain, 1.3);
+    s.beam(p(-0.2, 0.65, 2.65), p(1.3, 0.65, 2.65), 1.15, GLASS, PATTERN.plain, 0.9);
+    s.beam(p(1.1, 0.65, 2.75), p(1.34, 0.65, 2.75), 1, SCREEN, PATTERN.plain, 0.8);
+    s.beam(p(-2, 0, 2.3), p(-1, 0, 2.3), 2.2, TYRE, PATTERN.ribs, 0.3);
+    s.beam(p(1.2, -0.5, 2), p(3.2, -0.5, 3.6), 0.5, c);
+    s.beam(p(3.2, -0.5, 3.6), p(4.8, -0.5, 1.2), 0.4, c);
+    s.beam(p(4.4, -0.5, 0.8), p(5.4, -0.5, 0.8), 1.2, [96, 92, 108]);
+  },
+  // A single box has the colour of its place in the pile it came from.
+  steelbox1: (s, _v, _d, c) => steelbox(s, 0, c),
+  steelbox2: (s, _v, d) => pile(s, 2, d.dice),
+  steelbox3: (s, _v, d) => pile(s, 3, d.dice),
   snaketrain: (s, v, d, c) => {
     tyres(s, v, d, [1, -1], 0.3);
     s.box([-1.6, 1.6], [-0.7, 0.7], [0.3, 0.9], c);
@@ -755,6 +785,34 @@ const SHAPES: Record<string, Draw> = {
     s.round(-0.8, 0, 0.5, [2.5, 2.85], [250, 240, 226]);
     s.round(-0.8, 0, 0.3, [2.85, 3.15], c);
     s.round(-0.8, 0, 0.12, [3.15, 3.3], [206, 40, 60]);
+    lamps(s, v, d, 0.6);
+  },
+  cheesewagon: (s, v, d, c) => {
+    // A school bus: a nose before the windscreen, black lines along it, a white roof with hatches.
+    const [l, w] = [v.long / 2 - 0.1, v.wide / 2];
+    s.box([-l, l - 1.5], [-w, w], [0.3, v.high - 0.35], c, PATTERN.windows);
+    s.box(
+      [-l + 0.15, l - 1.7],
+      [-w + 0.14, w - 0.14],
+      [v.high - 0.35, v.high - 0.1],
+      [238, 236, 230],
+    );
+    s.box([l - 1.5, l], [-w + 0.15, w - 0.15], [0.3, 1.6], c);
+    s.box([l - 1.75, l - 1.45], [-w + 0.15, w - 0.15], [1.6, v.high - 0.5], GLASS);
+    if (!d.plain) {
+      for (const b of [-0.55, 0.55]) {
+        s.box(
+          [-l + 0.4, l - 1.9],
+          [b - 0.07, b + 0.07],
+          [v.high - 0.1, v.high - 0.05],
+          [40, 38, 42],
+        );
+      }
+      for (const a of [-2.6, 1.6]) {
+        s.box([a - 0.4, a + 0.4], [-0.4, 0.4], [v.high - 0.1, v.high + 0.08], c);
+      }
+      s.box([l - 1.9, l - 1.7], [-w + 0.3, w - 0.3], [v.high - 0.1, v.high + 0.12], [230, 70, 50]);
+    }
     lamps(s, v, d, 0.6);
   },
   citybus: (s, v, d, c) => {

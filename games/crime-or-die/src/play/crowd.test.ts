@@ -7,13 +7,15 @@ import { vehicleOf } from "../drive/vehicles";
 import { type City, defaults, makeCity, SPOT, SPOT_STRIDE } from "../map/index";
 import { type Body, Flow } from "../traffic/flow";
 import { outside } from "../traffic/people";
+import { planesAt } from "../traffic/planes";
+import { PLAIN, testSpot } from "./testspot";
 import { type Loose, type Wish, World } from "./world";
 
 vi.setConfig({ testTimeout: 60_000 });
 
-const city: City = makeCity(defaults());
+const city: City = makeCity({ ...defaults(), ...PLAIN });
 const hub = city.islands[0] as City["islands"][0];
-const HERE = { x: hub.x + 40, y: hub.y + 200 };
+const HERE = testSpot(city);
 
 type Run = (seconds: number, wish: Partial<Wish>, each?: () => void) => void;
 function start(cars = 25, walkers = 40, at = HERE, hour = 14) {
@@ -53,27 +55,61 @@ describe("people on the street", () => {
     const { flow, run } = start(20, 40);
     const near = flow.people.walkers.filter((w) => w.state === "walk" && !w.leader);
     const [hard, soft] = near as [(typeof near)[0], (typeof near)[0]];
-    expect(flow.people.hit(soft, 5, 0)).toBe(true);
+    expect(flow.people.hit(soft, 4, 0)).toBe(true);
     expect(flow.people.hit(hard, 14, 0)).toBe(true);
     run(7, {});
     expect(soft.state).not.toBe("lie");
     expect(hard.state).toBe("lie");
-    let [came, medics, seconds] = [false, 0, 7];
+    let [came, medics, seconds, knelt] = [false, 0, 7, 0];
     while (hard.hurt && seconds < 100) {
       run(0.5, {});
       seconds += 0.5;
       came ||= flow.bodies.some((b) => b.vehicle?.name === "ambulance" && b.stop !== null);
+      const beside = flow.people.walkers.some(
+        (w) => flow.rescue.kneels(w) && Math.hypot(w.x - hard.x, w.y - hard.y) < 1.2,
+      );
+      if (beside) knelt += 0.5;
       medics = Math.max(medics, flow.people.walkers.filter((w) => w.kind.name === "medic").length);
     }
     expect(came).toBe(true);
     expect(medics).toBe(2);
     expect(seconds).toBeLessThan(75);
-    run(3, {});
+    expect(knelt).toBeGreaterThan(3);
+    // They get up while the medic is still with them.
+    run(0.8, {});
     expect(hard.state).not.toBe("lie");
+    const near2 = (w: (typeof near)[0]) => Math.hypot(w.x - hard.x, w.y - hard.y) < 3.5;
+    expect(flow.people.walkers.some((w) => w.kind.name === "medic" && near2(w))).toBe(true);
     // And then it drives off again, with both of them.
     run(25, {});
     expect(flow.rescue.runs.length).toBe(0);
     expect(flow.people.walkers.some((w) => w.state === "work")).toBe(false);
+  });
+
+  test("the medics help on when somebody runs into their ambulance, and nobody gets up alone", () => {
+    const { world, flow, run } = start(20, 40);
+    const near = flow.people.walkers.filter((w) => w.state === "walk" && !w.leader);
+    const hurt = near.slice(0, 3);
+    for (const w of hurt) flow.people.hit(w, 8, 0);
+    const van = () => flow.bodies.find((b) => b.vehicle?.name === "ambulance" && b.stop !== null);
+    for (let t = 0; t < 60 && !van(); t += 0.5) run(0.5, {});
+    // Close by, but nobody is out yet.
+    const there = (b: Body) => hurt.some((w) => Math.hypot(w.x - b.x, w.y - b.y) < 25);
+    for (let t = 0; t < 40 && !there(van() as Body); t += STEP) run(STEP, {});
+    const b = van() as Body;
+    expect(flow.rescue.isOut(b)).toBe(false);
+    const car = hidden(world).outOfTraffic(b);
+    Object.assign(car, { vx: 0, vy: 0, scared: true });
+    const medics = () => flow.people.walkers.filter((w) => w.kind.name === "medic");
+    const helped = new Set<(typeof near)[0]>();
+    run(60, {}, () => {
+      for (const w of hurt) {
+        if (w.hurt || helped.has(w)) continue;
+        expect(medics().some((m) => Math.hypot(m.x - w.x, m.y - w.y) < 1.5)).toBe(true);
+        helped.add(w);
+      }
+    });
+    expect(helped.size).toBe(3);
   });
 
   test("downtown is much busier than a suburb, and the night is quiet", () => {
@@ -173,7 +209,7 @@ describe("people in cars", () => {
     expect(world.hero.down).toBeLessThanOrEqual(0);
   });
 
-  test("a hard crash can throw you out, and a bike always does", () => {
+  test("a hard crash can throw you out, and off a bike only a bit sooner", () => {
     const { world } = start(0, 0);
     const crash = (name: string, v: number, dice: number) => {
       const car = hidden(world).free(vehicleOf(name), [9, 9, 9], dice, HERE.x, HERE.y, 0);
@@ -186,14 +222,53 @@ describe("people in cars", () => {
       world.step({ ...HANDS_OFF, run: false });
       return world.hero.car === null;
     };
-    let [fast, slow] = [0, 0];
-    for (let k = 0; k < 12; k++) {
-      if (crash("merrow", 24, k / 12)) fast++;
-      if (crash("merrow", 7, k / 12)) slow++;
+    const often = (name: string, v: number) => {
+      let count = 0;
+      for (let k = 0; k < 40; k++) if (crash(name, v, k / 40)) count++;
+      return count / 40;
+    };
+    const [car, bike] = [often("merrow", 20), often("gravelgrin", 20)];
+    expect(car).toBeGreaterThan(0.1);
+    expect(often("merrow", 7)).toBe(0);
+    // A bump at the speed of a quiet street does nothing on a bike either.
+    expect(often("gravelgrin", 7)).toBe(0);
+    expect(bike).toBeGreaterThan(car);
+    expect(bike - car).toBeLessThan(0.45);
+    expect(often("gravelgrin", 32)).toBeGreaterThan(0.8);
+  });
+
+  test("a plane that taxis throws you aside, and one that stands is in the way", () => {
+    const { world, flow, run } = start(0, 0);
+    expect(world.visitAirport()).toBe(true);
+    const all = [-1e6, -1e6, 1e6, 1e6] as const;
+    const [parked] = planesAt(city, flow.time, all).filter((p) => p.what === "parked");
+    if (!parked) throw new Error("Nothing stands there");
+    // Walking at its body from the side.
+    const side = (off: number) => [parked.x - parked.dy * off, parked.y + parked.dx * off] as const;
+    const [x, y] = side(8);
+    Object.assign(world.hero, { x, y, v: 0, down: 0, h: 0, car: null });
+    run(3, { toward: Math.atan2(-parked.dx, parked.dy), push: 0.8 });
+    const off = Math.hypot(world.hero.x - parked.x, world.hero.y - parked.y);
+    expect(off).toBeGreaterThan(2);
+    expect(off).toBeLessThan(4);
+    // In the way of one that comes: found on the clock, because it follows that.
+    let hit = false;
+    for (let k = 0; k < 900 && !hit; k++) {
+      run(0.5, {});
+      const p = planesAt(city, flow.time, all).find((o) => o.v > 8 && o.z < 0.1);
+      if (!p || k % 4 !== 0) continue;
+      Object.assign(world.hero, {
+        x: p.x + p.dx * 21,
+        y: p.y + p.dy * 21,
+        v: 0,
+        down: 0,
+        z: 0,
+        h: 0,
+      });
+      run(1, {});
+      hit = world.hero.down > 0 || world.hero.z > 0;
     }
-    expect(fast).toBeGreaterThan(2);
-    expect(slow).toBe(0);
-    expect(crash("gravelgrin", 14, 0.3)).toBe(true);
+    expect(hit).toBe(true);
   });
 
   test("a pier carries you to the boat", () => {

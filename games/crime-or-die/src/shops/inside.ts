@@ -1,6 +1,7 @@
 /** Who is in a shop: they look at things, queue up, pay and make room for you. No screen. */
 import { Rng } from "../map/index";
 import { FOLK, type Look, lookOf } from "../traffic/folk";
+import type { Lock } from "./hotel";
 import { type Point, type Room, type Stand, WALL } from "./layout";
 import type { Lift } from "./mall";
 import { onMapOf, type Unit } from "./units";
@@ -40,6 +41,13 @@ export class Inside {
       this.add(goal, till.of ?? unit);
     }
     for (const c of room.belt?.cooks ?? []) this.add(c, unit);
+    for (const d of room.tables?.dealers ?? []) this.add(d, unit);
+    for (const p of room.tables?.players ?? []) {
+      this.add(p, null);
+      // Who sits at a table plays on for a while.
+      const last = this.people[this.people.length - 1] as Person;
+      last.wait = 30 + rng.next() * 150;
+    }
     for (const { room: own, unit: shop, flip, rect } of room.halls?.stalls ?? []) {
       for (const c of own.belt?.cooks ?? []) {
         const s = flip ? -1 : 1;
@@ -81,7 +89,6 @@ export class Inside {
         p.v = 0;
         p.wait -= dt;
         turn(p, p.goal.da, p.goal.db, dt);
-        // Who stands in the way of the hero takes half a step aside.
         if (p.wait > 0) continue;
         const till = room.tills[rng.int(room.tills.length)];
         p.goal = rng.next() < 0.2 && till ? till.pay : this.browse();
@@ -121,6 +128,9 @@ export class Inside {
     for (let k = 0; k < 3; k++) {
       for (const w of room.halls?.dark ?? []) [a, b] = outOf(w.a0, w.a1, w.b0, w.b1, a, b, r);
       for (const w of room.walls) [a, b] = outOf(w.a0, w.a1, w.b0, w.b1, a, b, r);
+      for (const w of room.halls?.locks ?? []) {
+        if (!this.isOpen(w)) [a, b] = outOf(w.a0, w.a1, w.b0, w.b1, a, b, r);
+      }
       for (const w of room.belt?.cells ?? []) [a, b] = outOf(w.a0, w.a1, w.b0, w.b1, a, b, r);
       for (const w of room.counters) [a, b] = outOf(w.a0, w.a1, w.b0, w.b1, a, b, r);
       for (const w of room.things) {
@@ -133,9 +143,45 @@ export class Inside {
     for (const q of this.people) {
       const far = Math.hypot(a - q.a, b - q.b);
       if (far > 0.55 || far === 0) continue;
+      this.giveWay(q, (q.a - a) / far, (q.b - b) / far);
       [a, b] = [q.a + ((a - q.a) / far) * 0.55, q.b + ((b - q.b) / far) * 0.55];
     }
     return { a, b };
+  }
+
+  /** Somebody who is walked into steps back, or aside when there is something behind them. */
+  private giveWay(q: Person, da: number, db: number) {
+    if (q.staff) return;
+    const { grid } = this.room;
+    for (const turn of [0, 0.9, -0.9, 1.5, -1.5]) {
+      const [c, s] = [Math.cos(turn), Math.sin(turn)];
+      const [ua, ub] = [da * c - db * s, db * c + da * s];
+      // With a bit of room behind their back, or they end up in a shelf.
+      if (grid.at(grid.col(q.a + ua * 0.4), grid.row(q.b + ub * 0.4)) === 1) continue;
+      [q.a, q.b] = [q.a + ua * 0.07, q.b + ub * 0.07];
+      return;
+    }
+  }
+
+  /** Doors of a hotel that somebody has the key of, or that were kicked in, by the number of the room. */
+  readonly opened = new Map<number, "key" | "kicked">();
+  isOpen(l: Lock): boolean {
+    return l.open || this.opened.has(l.number);
+  }
+  /** The locked door somebody walks into. */
+  lockAt(p: Point, da: number, db: number): Lock | null {
+    for (const l of this.room.halls?.locks ?? []) {
+      if (this.isOpen(l)) continue;
+      const { before: at } = l;
+      const [ea, eb] = [p.a - at.a, p.b - at.b];
+      const near = ea * at.da + eb * at.db;
+      if (Math.abs(ea) < 0.7 && near > 0 && near < 0.8 && da * at.da + db * at.db > 0.6) return l;
+    }
+    return null;
+  }
+  inCabin(p: Point): boolean {
+    const c = this.room.halls?.cabin;
+    return c !== undefined && p.a > c.a0 && p.a < c.a1 && p.b > c.b0 && p.b < c.b1;
   }
 
   /** The shop whose till somebody stands at, or null when they cannot pay from there. */
@@ -179,6 +225,10 @@ export class Inside {
   holds(p: Point): boolean {
     const { wide, deep, door, half, halls } = this.room;
     if (halls) {
+      // The shops along the front of a hotel have doors of their own.
+      if (halls.others?.some((r) => p.a > r.a0 && p.a < r.a1 && p.b > r.b0 && p.b < r.b1)) {
+        return false;
+      }
       if (p.b > WALL && p.b < deep - WALL && p.a > WALL && p.a < wide - WALL) return true;
       return halls.exits.some((e) => {
         const [ea, eb] = [p.a - e.a, p.b - e.b];

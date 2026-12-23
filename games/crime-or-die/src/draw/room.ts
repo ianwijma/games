@@ -1,6 +1,7 @@
 /** Draws a shop from the inside: floor, walls, what stands there and who is in it. */
 import { DESIGNS } from "../map/index";
 import { type Belt, onBelt } from "../shops/belt";
+import type { Lock } from "../shops/hotel";
 import type { Inside } from "../shops/inside";
 import { type Placed, type Rect, type Room, type Stand, WALL } from "../shops/layout";
 import { type Halls, LIFT, type Lift } from "../shops/mall";
@@ -49,11 +50,40 @@ function hall(s: Solids, unit: Unit, room: Room, halls: Halls) {
     { a0: 0, a1: wide, b0: 0, b1: deep },
     [-0.4, 0.04],
     kind.floor.colour as Colour,
-    PATTERN.tiles,
+    PATTERN[kind.floor.pattern],
   );
+  for (const r of halls.rugs ?? []) box(r, [0.04, 0.05], r.colour as Colour);
   for (const w of room.walls.slice(0, halls.outer)) {
     box(w, [0, HIGH], by(kind.wall, 1));
-    box(grow(w, -0.07), [HIGH, HIGH + 0.03], by(kind.wall, 1.2));
+    // A thin wall inside the building keeps a top you can see.
+    const less = Math.min(0.07, (w.a1 - w.a0) * 0.2, (w.b1 - w.b0) * 0.2);
+    box(grow(w, -less), [HIGH, HIGH + 0.03], by(kind.wall, 1.2));
+  }
+  for (const l of halls.locks ?? []) roomNumber(s, unit, l);
+  if (halls.cabin) {
+    const c = halls.cabin;
+    box(c, [0.04, 0.08], [120, 124, 138], PATTERN.tiles);
+    box(grow(c, -0.25), [0.08, 0.1], [92, 96, 110]);
+    // A line of light where its doors are. The one on the other side lies in the wall.
+    const mid = (c.a0 + c.a1) / 2;
+    for (const b of [c.b0 - 0.2, c.b1 + 0.1]) {
+      box(
+        { a0: mid - 0.9, a1: mid + 0.9, b0: b, b1: b + 0.1 },
+        [0.05, 0.07],
+        letters,
+        PATTERN.light,
+      );
+    }
+  }
+  if (halls.desk) {
+    box(halls.desk, [0, 0.98], by(halls.desk.colour, 1.1));
+    box(grow(halls.desk, -0.08), [0.98, 1.05], [216, 190, 156]);
+    for (const t of room.tills) {
+      const [a, b] = [(t.a0 + t.a1) / 2, (t.b0 + t.b1) / 2];
+      const screen = { a0: a - 0.22, a1: a + 0.22, b0: b - 0.26, b1: b + 0.26 };
+      box(screen, [1.05, 1.24], [48, 48, 58]);
+      box(grow(screen, -0.09), [1.24, 1.28], [90, 255, 150], PATTERN.light);
+    }
   }
   for (const d of halls.dark) {
     box(d, [0, REST], DARK);
@@ -97,29 +127,85 @@ function arrow(s: Solids, u: Unit, p: Stand, c: Colour) {
   for (const b of [-0.75, 0.75]) o.beam([-0.4, b, 0.1], [0.45, 0, 0.1], 0.26, c, PATTERN.light);
 }
 
-/** What a shop in a mall is called, in lit letters on the floor before it. */
-function nameOnFloor(s: Solids, u: Unit, room: Room) {
-  const { wide, door, half } = room;
-  const [left, right] = [door - half - 0.3, wide - door - half - 0.3];
-  const [from, to] = left > right ? [0.2, left] : [door + half + 0.3, wide - 0.2];
-  const rows = dotsOf(u.title.sign);
+/** Letters of dots flat on the floor, their middle at (a, b), always the right way up on the screen. */
+function onFloor(s: Solids, u: Unit, text: string, a: number, b: number, dot: number, c: Colour) {
+  const rows = dotsOf(text);
   const across = Math.max(...rows.map((r) => r.length));
-  const dot = Math.min(0.2, (to - from - 0.4) / across);
-  const [mid, high] = [(from + to) / 2, 1.8];
-  const [board, letters] = u.kind.colours as unknown as [Colour, Colour];
-  boxesIn(s, u)({ a0: from, a1: to, b0: -high, b1: -0.1 }, [0.04, 0.07], board);
-  // Always the right way up for who looks at the screen.
   const back = Math.abs(u.ux) > 0.3 ? u.ux < 0 : u.uy < 0;
-  const [x, y] = onMapOf(u, mid, -high / 2 - 0.05);
+  const [x, y] = onMapOf(u, a, b);
   const o = back ? s.at(x, y, -u.ux, -u.uy) : s.at(x, y, u.ux, u.uy);
   rows.forEach((row, j) => {
     for (const run of row.matchAll(/#+/g)) {
-      const a = (run.index - across / 2) * dot;
-      const b = (j - rows.length / 2) * dot * 1.3;
-      const z: [number, number] = [0.07, 0.1];
-      o.box([a, a + run[0].length * dot], [b, b + dot * 1.3], z, letters, PATTERN.light);
+      const p = (run.index - across / 2) * dot;
+      const q = (j - rows.length / 2) * dot * 1.3;
+      o.box([p, p + run[0].length * dot], [q, q + dot * 1.3], [0.07, 0.1], c, PATTERN.light);
     }
   });
+}
+
+/** The number of a hotel room, on the carpet before its door. */
+function roomNumber(s: Solids, u: Unit, l: Lock) {
+  const { a, b, db } = l.before;
+  onFloor(s, u, String(l.number), a, b + db * 0.05, 0.075, [250, 226, 160]);
+}
+
+/** The doors of the rooms: shut with a red light, green when it is yours, or open against the wall. */
+function roomDoors(s: Solids, inside: Inside, locks: readonly Lock[]) {
+  const box = boxesIn(s, inside.unit);
+  const wood = by(inside.unit.kind.colours[0], 1.1);
+  for (const l of locks) {
+    const { db } = l.before;
+    const how = inside.opened.get(l.number);
+    if (!inside.isOpen(l)) {
+      box(l, [0, 2.3], wood);
+      box(grow(l, -0.03), [2.3, 2.64], by(wood, 1.25));
+      const at = l.a1 - 0.22;
+      const b = (l.b0 + l.b1) / 2;
+      box(
+        { a0: at - 0.1, a1: at + 0.1, b0: b - 0.1, b1: b + 0.1 },
+        [2.64, 2.7],
+        [255, 70, 60],
+        PATTERN.light,
+      );
+      continue;
+    }
+    if (how === "kicked") {
+      // It lies in the room, in two pieces.
+      const from = db > 0 ? l.b1 + 0.2 : l.b0 - 1.9;
+      box({ a0: l.a0 + 0.1, a1: l.a0 + 0.75, b0: from, b1: from + 1.7 }, [0.05, 0.12], wood);
+      box(
+        { a0: l.a0 + 0.8, a1: l.a1 - 0.05, b0: from + 0.3, b1: from + 1.5 },
+        [0.05, 0.14],
+        by(wood, 0.8),
+      );
+      continue;
+    }
+    const [b0, b1] = db > 0 ? [l.b1, l.b1 + 1.1] : [l.b0 - 1.1, l.b0];
+    box({ a0: l.a0, a1: l.a0 + 0.1, b0, b1 }, [0, 2.3], by(wood, 1.25));
+    if (how === "key") {
+      const mat = { a0: l.a0, a1: l.a1, b0: l.b0 - 0.1, b1: l.b1 + 0.1 };
+      box(mat, [0.05, 0.08], [90, 255, 130], PATTERN.light);
+    }
+  }
+}
+
+/** What a shop in a mall is called, in lit letters on the floor before it. */
+function nameOnFloor(s: Solids, u: Unit, room: Room) {
+  const { wide, door, half, open } = room;
+  const [left, right] = [door - half - 0.3, wide - door - half - 0.3];
+  // A counter has it over its whole width.
+  const [from, to] = open
+    ? [0.15, wide - 0.15]
+    : left > right
+      ? [0.2, left]
+      : [door + half + 0.3, wide - 0.2];
+  const rows = dotsOf(u.title.sign);
+  const across = Math.max(...rows.map((r) => r.length));
+  const dot = Math.min(open ? 0.15 : 0.2, (to - from - 0.4) / across);
+  const [mid, high] = [(from + to) / 2, open ? 1.25 : 1.8];
+  const [board, letters] = u.kind.colours as unknown as [Colour, Colour];
+  boxesIn(s, u)({ a0: from, a1: to, b0: -high, b1: -0.1 }, [0.04, 0.07], board);
+  onFloor(s, u, u.title.sign, mid, -high / 2 - 0.05, dot, letters);
 }
 
 /** One shop: what you see when you stand in it. */
@@ -132,31 +218,65 @@ function paint(s: Solids, unit: Unit, room: Room) {
   if (split < deep) {
     box({ a0: 0, a1: wide, b0: split, b1: deep }, [-0.4, 0.05], [104, 100, 106]);
   }
-  // The mat, with light round it: that is the way out.
-  box(
-    { a0: door - half + 0.1, a1: door + half - 0.1, b0: 0, b1: 1.7 },
-    [0.05, 0.07],
-    by(kind.colours[1], 0.8),
-    PATTERN.light,
-  );
-  box(
-    { a0: door - half + 0.25, a1: door + half - 0.25, b0: 0, b1: 1.55 },
-    [0.07, 0.09],
-    [62, 56, 66],
-  );
+  for (const r of room.tables?.rugs ?? []) {
+    box(r, [0.05, 0.06], by(r.colour, 1.5));
+    box(grow(r, -0.15), [0.06, 0.07], r.colour as Colour);
+  }
+  if (room.open) {
+    // A counter in its own colour, with a line of light along it, and the menu over the kitchen.
+    const [sign, light] = [by(kind.colours[0], 1.2), by(kind.colours[1], 1)];
+    box({ a0: 0, a1: wide, b0: 0.1, b1: 0.3 }, [0, 1], sign);
+    box({ a0: 0, a1: wide, b0: 0.1, b1: 0.24 }, [1, 1.06], light, PATTERN.light);
+    box({ a0: 0.4, a1: wide - 0.4, b0: deep - 0.55, b1: deep - 0.3 }, [2.1, 2.5], sign);
+    box(
+      { a0: 0.6, a1: wide - 0.6, b0: deep - 0.5, b1: deep - 0.36 },
+      [2.5, 2.54],
+      light,
+      PATTERN.light,
+    );
+  } else {
+    // The mat, with light round it: that is the way out.
+    box(
+      { a0: door - half + 0.1, a1: door + half - 0.1, b0: 0, b1: 1.7 },
+      [0.05, 0.07],
+      by(kind.colours[1], 0.8),
+      PATTERN.light,
+    );
+    box(
+      { a0: door - half + 0.25, a1: door + half - 0.25, b0: 0, b1: 1.55 },
+      [0.07, 0.09],
+      [62, 56, 66],
+    );
+  }
 
   const wall = by(kind.wall, 1);
   const cap = by(kind.wall, 1.25);
   for (const w of room.walls) {
     if (w.b1 <= WALL + 0.01) continue;
+    const glass =
+      (unit.corner?.left && w.a1 <= WALL + 0.01) ||
+      (unit.corner?.right && w.a0 >= wide - WALL - 0.01);
+    if (glass) {
+      // At a corner the side is a shop window too, with a post now and then.
+      box(w, [0, 0.8], wall);
+      const mid = (w.a0 + w.a1) / 2;
+      box({ ...w, a0: mid - 0.05, a1: mid + 0.05 }, [0.8, 0.9], [176, 222, 236], PATTERN.light);
+      const posts = Math.max(1, Math.round((w.b1 - w.b0) / 3.5));
+      for (let k = 0; k <= posts; k++) {
+        const b = w.b0 + ((w.b1 - w.b0 - 0.2) * k) / posts;
+        box({ ...w, b0: b, b1: b + 0.2 }, [0, HIGH], cap);
+      }
+      continue;
+    }
     box(w, [0, HIGH], wall);
     box(grow(w, -0.07), [HIGH, HIGH + 0.03], cap);
   }
   // The street side is glass on a low wall, so you see who comes.
-  for (const [a0, a1] of [
+  const glass = [
     [0, door - half],
     [door + half, wide],
-  ] as const) {
+  ] as const;
+  for (const [a0, a1] of room.open ? [] : glass) {
     box({ a0, a1, b0: 0, b1: WALL }, [0, 0.8], wall);
     box({ a0, a1, b0: 0.1, b1: 0.2 }, [0.8, 0.9], [176, 222, 236], PATTERN.light);
     for (const a of [a0, a1 - 0.2]) {
@@ -169,6 +289,15 @@ function paint(s: Solids, unit: Unit, room: Room) {
   for (const c of room.counters) {
     box(c, [0, 0.95], by(board, 1.1));
     box(grow(c, -0.08), [0.95, 1.02], kind.till === "row" ? [66, 68, 78] : [206, 180, 148]);
+    if (!kind.casino) continue;
+    // The cage: brass bars, with an opening at every till.
+    const mid = (c.b0 + c.b1) / 2;
+    const brass: Colour = [226, 186, 92];
+    for (let a = c.a0 + 0.1; a < c.a1; a += 0.3) {
+      if (room.tills.some((t) => a > t.a0 - 0.1 && a < t.a1 + 0.1)) continue;
+      box({ a0: a - 0.03, a1: a + 0.03, b0: mid - 0.03, b1: mid + 0.03 }, [1.02, 2.1], brass);
+    }
+    box({ ...c, b0: mid - 0.06, b1: mid + 0.06 }, [2.1, 2.2], brass);
   }
   for (const t of room.tills) {
     const [a, b] = [(t.a0 + t.a1) / 2, (t.b0 + t.b1) / 2];
@@ -257,10 +386,15 @@ function rest(inside: Inside, design: number, s: Solids) {
   const { unit, room } = inside;
   const { house } = unit;
   s.at(house.x, house.y, house.ux, house.uy);
-  // The corner of the shop, from the middle of the building.
-  const [dx, dy] = [unit.x - house.x, unit.y - house.y];
-  const [u0, v0] = [dx * house.ux + dy * house.uy, dy * house.ux - dx * house.uy];
-  const [u1, v1] = [u0 + room.wide, v0 + room.deep];
+  // Two corners of the shop, from the middle of the building. It can be on any side of it.
+  const spot = (a: number, b: number) => {
+    const [x, y] = onMapOf(unit, a, b);
+    const [dx, dy] = [x - house.x, y - house.y];
+    return [dx * house.ux + dy * house.uy, dy * house.ux - dx * house.uy] as const;
+  };
+  const [p0, p1] = [spot(0, 0), spot(room.wide, room.deep)];
+  const [u0, u1] = [Math.min(p0[0], p1[0]), Math.max(p0[0], p1[0])];
+  const [v0, v1] = [Math.min(p0[1], p1[1]), Math.max(p0[1], p1[1])];
   const block = (a0: number, a1: number, b0: number, b1: number) => {
     if (a1 - a0 < 0.25 || b1 - b0 < 0.25) return;
     s.box([a0, a1], [b0, b1], [0, REST], DARK);
@@ -307,7 +441,8 @@ function steps(s: Solids, u: Unit, l: Lift, clock: number) {
   const o = s.at(x, y, l.da * u.ux, l.da * u.uy);
   const each = 0.5;
   for (const half of [1, -1]) {
-    const go = (((clock * 1.5 * half) % each) + each) % each;
+    // Stairs stand still.
+    const go = l.stairs ? 0 : (((clock * 1.5 * half) % each) + each) % each;
     // The half you take lies on the side the mat is on.
     const b = half * LIFT.lane;
     for (let a = go; a < LIFT.long - 0.05; a += each) {
@@ -315,7 +450,7 @@ function steps(s: Solids, u: Unit, l: Lift, clock: number) {
       // Up it climbs and stays light. Down it sinks away in the dark.
       const k = up ? 1 - part * 0.35 : 1 - part * 0.85;
       const z = up ? part * LIFT.high : 0.05;
-      const c: Colour = [132 * k, 134 * k, 150 * k];
+      const c: Colour = l.stairs ? [176 * k, 128 * k, 92 * k] : [132 * k, 134 * k, 150 * k];
       const end = Math.min(LIFT.long, a + each * 0.86);
       o.box([a, end], [b - 0.78, b + 0.78], [Math.max(0, z - 0.3), z + 0.06], c);
       o.box(
@@ -345,6 +480,7 @@ export function drawInside(
   if (room.halls) {
     moving(unit, room.halls.things);
     for (const l of room.halls.lifts) steps(s, unit, l, clock);
+    roomDoors(s, inside, room.halls.locks ?? []);
     for (const { unit: u, room: own } of room.halls.stalls) {
       moving(u, own.things);
       const [mid] = own.belt?.cells ?? [];

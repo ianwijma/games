@@ -1,4 +1,5 @@
 /** Colours that many things share, and the small helpers that every list of things uses. */
+import { BOX_PAINT } from "../drive/vehicles";
 import type { Colour, Solids } from "./solids";
 import { cellOf, type Picture } from "./sprites";
 
@@ -47,14 +48,7 @@ export const CLOTH: Colour[] = [
   [206, 104, 170],
   [240, 236, 226],
 ];
-export const BOXES: Colour[] = [
-  [172, 70, 52],
-  [54, 100, 148],
-  [72, 122, 92],
-  [196, 142, 58],
-  [128, 124, 136],
-  [122, 66, 104],
-];
+export const BOXES = BOX_PAINT as Colour[];
 export const STEEL: Colour = [96, 92, 108];
 export const DARK: Colour = [38, 34, 46];
 export const GLASS: Colour = [54, 72, 96];

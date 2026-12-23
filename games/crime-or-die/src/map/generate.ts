@@ -55,6 +55,9 @@ class Code {
     this.h = hash(this.h, hashText(g.districts.map((d) => d.name).join()), 3, 3);
     this.eat(g.roads.nodes);
     this.eat(g.roads.edges);
+    for (const v of g.viaducts) {
+      for (const a of [v.line, v.legs, ...v.ramps.map((r) => r.path)]) this.eat(a);
+    }
     for (const l of g.transit.lines) this.eat(l.path);
     this.eat(Float32Array.from(g.transit.stops.flatMap((s) => [s.x, s.y, s.dx, s.dy])));
     this.eat(Float32Array.from(g.transit.kerbs.flatMap((s) => [s.x, s.y, s.block])));

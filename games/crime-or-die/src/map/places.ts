@@ -66,6 +66,8 @@ export function choosePlaces(
   ground: Ground,
   bridges: Bridge[],
   candidates: Candidate[],
+  /** Hospitals with a block of their own. They come before any other building. */
+  wards: Candidate[],
   /** Dirt tracks through the fields, from road to road. */
   tracks: [Spot, Spot][],
   /** Where the middle of the island lies on the finished map. */
@@ -183,6 +185,9 @@ export function choosePlaces(
 
   // --- The police and the hospital, on main roads and never next to each other ---
   const city = candidates.length * 0.0042;
+  for (const { building, x, y } of share("emergency-services") > 0 ? wards : []) {
+    out.push({ kind: "hospital", x, y, dx: 1, dy: 0, building, block: -1 });
+  }
   if (!small) {
     const count = Math.max(1, Math.round((city / 8) * share("emergency-services")));
     for (let k = 0; k < count && share("emergency-services") > 0; k++) {
@@ -190,6 +195,7 @@ export function choosePlaces(
         ["hospital", HOSPITAL, POLICE],
         ["police", POLICE, HOSPITAL],
       ] as const) {
+        if (kind === "hospital" && k < wards.length) continue;
         const next = best((c) => {
           if (c.zone === LAND || c.zone === WORKS) return Infinity;
           const room = c.size < 420 ? (420 - c.size) * 3 : 0;
@@ -230,7 +236,8 @@ export function choosePlaces(
     for (let n = 0; n < count; n++) {
       const next = best((c) => {
         const near = away(c, STORE, 700);
-        if (near < 160) return Infinity;
+        // A factory stands behind a fence. There is no store in one.
+        if (near < 160 || c.zone === WORKS) return Infinity;
         return (c.main ? 0 : 400) - near + rng.range(0, 260);
       }, own);
       if (next) take("store", next);

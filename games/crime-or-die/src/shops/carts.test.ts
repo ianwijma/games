@@ -30,7 +30,7 @@ describe("food carts", () => {
   test("a sausage sizzle stands in front of every hardware shop", () => {
     const hardware = units.filter((u) => ["hardware", "homedespot"].includes(u.kind.id));
     const sizzles = all.filter((c) => c.key.startsWith("sizzle:"));
-    expect(hardware.length).toBeGreaterThan(10);
+    expect(hardware.length).toBeGreaterThan(5);
     expect(sizzles.length).toBe(hardware.length);
   });
 

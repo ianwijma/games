@@ -13,8 +13,26 @@ export class Line {
     readonly x: number[],
     readonly y: number[],
     readonly at: number[] = distances(x, y),
+    /** Metres above the street per point. Without it the whole line lies on the street. */
+    readonly high: number[] | null = null,
   ) {
     this.long = at[at.length - 1] ?? 0;
+  }
+
+  /** How many metres above the street it lies at a distance. */
+  highAt(s: number): number {
+    const { high, at } = this;
+    if (!high) return 0;
+    let [lo, hi] = [0, at.length - 2];
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1;
+      if ((at[mid] as number) <= s) lo = mid;
+      else hi = mid - 1;
+    }
+    const [a, b] = [at[lo] as number, at[lo + 1] as number];
+    const t = Math.min(1, Math.max(0, (s - a) / (b - a || 1)));
+    const h = high[lo] as number;
+    return h + ((high[lo + 1] ?? h) - h) * t;
   }
 
   /** Before the start and past the end it goes straight on. */

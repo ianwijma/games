@@ -9,6 +9,7 @@ import {
   type City,
   defaults,
   floorOf,
+  type House,
   heightAt,
   isSeen,
   type Label,
@@ -26,14 +27,19 @@ import {
   type Transit,
   type Widths,
 } from "../map/index";
+import type { Garage } from "../play/garages";
 import { type Wish, World } from "../play/world";
+import { roomOf } from "../shops/floors";
 import { Inside } from "../shops/inside";
-import { roomOf } from "../shops/mall";
 import type { Unit } from "../shops/units";
 import { gripOf } from "../sky/weather";
 import { Flow } from "../traffic/flow";
+import { animalsAt } from "../traffic/herds";
+import { planesAt } from "../traffic/planes";
+import { drawAnimal } from "./animals";
 import { LOOK_COLUMNS, looksTexture } from "./art";
 import { bridgesMesh, crossingSolids } from "./bridges";
+import { garageSolids, nextFloor, rampSolids, roofOf, shownFloor } from "./garage";
 import {
   type Bounds,
   dropMesh,
@@ -67,6 +73,7 @@ import {
   type PatchIndex,
   thingPatch,
 } from "./meshes";
+import { drawPlane } from "./planes";
 import { drawPlay, drawTraveller, reachOf } from "./play";
 import { parkedIn } from "./props";
 import { type RideId, Rides } from "./rides";
@@ -94,11 +101,13 @@ import {
 } from "./shaders";
 import { signSheet } from "./signs";
 import { FALL_FRAGMENT, FALL_VERTEX } from "./skyshaders";
-import { SOLID_BYTES } from "./solids";
+import { SOLID_BYTES, Solids } from "./solids";
 import { drawSprites } from "./sprites";
 import { trackMesh, transitGlows, transitSolids } from "./transit";
 import { undergroundSolids, waiting } from "./underground";
+import { viaductSolids } from "./viaducts";
 import { type Eye, type Seer, Sky } from "./weather";
+import { drawWorks } from "./works";
 
 export interface Camera {
   x: number;
@@ -200,6 +209,8 @@ const BIG_THINGS = 9000;
 /** The same for tram stops, poles and stairs, and for trams and buses. */
 const STOPS = 2600;
 const RIDES = 1600;
+/** The same for animals. */
+const HERDS = 700;
 /** Seconds in which one floor turns into the next while you walk down. */
 const FADE = 0.5;
 /** How bright a floor of the metro is below the one you are on: seen from the halls, and from a line. */
@@ -296,6 +307,9 @@ export class CityView {
   private alive: LifeSolids | null = null;
   private readonly living: Mesh;
   /** What is down in a storm drain, and what is below a bridge there. */
+  /** The arms and hooks of cranes, and diggers. */
+  private readonly movers: Mesh;
+  private readonly moving = new Solids((x, y) => (this.terrain ? heightAt(this.terrain, x, y) : 0));
   private readonly low: Mesh;
   private readonly ghost: Mesh;
   private readonly beams: Mesh;
@@ -375,6 +389,7 @@ export class CityView {
     this.sea = makeMesh(gl, new Uint8Array(6 * 12), GROUND_FIELDS);
     this.riding = makeMesh(gl, new Uint8Array(0), SOLID_FIELDS, this.box);
     this.living = makeMesh(gl, new Uint8Array(0), SOLID_FIELDS, this.box);
+    this.movers = makeMesh(gl, new Uint8Array(0), SOLID_FIELDS, this.box);
     this.low = makeMesh(gl, new Uint8Array(0), SOLID_FIELDS, this.box);
     this.ghost = makeMesh(gl, new Uint8Array(0), SOLID_FIELDS, this.box);
     this.beams = makeMesh(gl, new Uint8Array(0), GLOW_FIELDS, this.square);
@@ -499,6 +514,14 @@ export class CityView {
           this.viaducts.push({ mesh: makeMesh(gl, big, SOLID_FIELDS, this.box), bounds, floor });
           this.stops.push({ mesh: makeMesh(gl, small, SOLID_FIELDS, this.box), bounds, floor });
         }
+        const high = viaductSolids(step.ground.viaducts, this.terrain);
+        // The deck hides from below the street, like the railway.
+        this.viaducts.push({
+          mesh: makeMesh(gl, high.solids, SOLID_FIELDS, this.box),
+          bounds,
+          floor: 0,
+        });
+        this.stopGlows.push({ mesh: makeMesh(gl, high.glows, GLOW_FIELDS, this.square), bounds });
         const light = transitGlows(transit);
         this.stopGlows.push({ mesh: makeMesh(gl, light, GLOW_FIELDS, this.square), bounds });
         this.transit = [...this.transit, transit];
@@ -765,9 +788,11 @@ export class CityView {
       sky.tell(gl, p, this.width, this.height);
       // The street gets darker while you are in a shop, and the building over your head is gone.
       gl.uniform1f(p.at("uDim"), dim);
-      const { shop, gone } = this;
-      if (shop) {
-        const { house: h } = shop.unit;
+      const { shop } = this;
+      const garage = this.parking?.garage;
+      const gone = shop ? this.gone : 1;
+      if (shop || garage) {
+        const h = (shop?.unit.house ?? garage?.house) as House;
         gl.uniform4f(p.at("uHole"), h.x, h.y, h.ux, h.uy);
         gl.uniform3f(p.at("uHoleSize"), h.width / 2, h.depth / 2, gone);
       } else gl.uniform3f(p.at("uHoleSize"), 0, 0, 0);
@@ -875,6 +900,33 @@ export class CityView {
       gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW);
       return this.riding;
     };
+    if (on("show-things") && camera.height < BIG_THINGS && this.flow) {
+      const { works } = this.flow;
+      const moving = this.moving.out;
+      moving.clear();
+      const gone = this.play?.taken ?? null;
+      drawWorks(this.moving, works, this.moment, sky.hour, view, camera.height, gone);
+      if (camera.height < HERDS && this.city) {
+        const area = [view.x0 - 4, view.y0 - 4, view.x1 + 4, view.y1 + 4] as const;
+        const hero = this.play && !this.play.inside ? this.play.hero : null;
+        for (const a of animalsAt(this.city, this.moment, area, hero)) drawAnimal(this.moving, a);
+      }
+      if (this.city) {
+        // In the air it is drawn further out than it is, so look a bit beyond the edge.
+        const more = 60 + camera.height * 0.2;
+        const [x0, y0] = [view.x0 - more, view.y0 - more];
+        for (const p of planesAt(this.city, this.moment, [
+          x0,
+          y0,
+          view.x1 + more,
+          view.y1 + more,
+        ])) {
+          drawPlane(this.moving, p, this.moment, this.terrain);
+        }
+      }
+      this.refill(this.movers, moving.done(), SOLID_BYTES);
+      solids.push(this.movers);
+    }
     const riding = on("show-cars") && camera.height < RIDES;
     const lively = this.enliven(view, floor);
     if (riding && floor >= 0) solids.push(ride((own) => isSeen(own, floor)));
@@ -957,7 +1009,7 @@ export class CityView {
       gl.uniform1f(p.at("uClock"), this.moment % 3600);
       for (const t of things) copies(t.signs, this.square.count);
     };
-    if (lively && this.play) {
+    if (lively) {
       const p = begin(this.programs.solid);
       gl.uniform1f(p.at("uCover"), 0);
       gl.uniform4f(p.at("uSeer"), 0, 0, 0, 0);
@@ -1059,7 +1111,36 @@ export class CityView {
       copies(room, this.box.count);
       copies(this.inner, this.box.count);
     }
-    const dry = shop && this.gone > 0 ? shop.unit : null;
+    if (this.parking && !room) {
+      const { garage, floor, parts } = this.parking;
+      gl.disable(gl.BLEND);
+      gl.clear(gl.DEPTH_BUFFER_BIT);
+      const lit = (own: number) => {
+        const p = begin(this.programs.solid);
+        // On the roof the sky does the light. Below it hang lamps, day and night the same.
+        if (own < garage.floors) {
+          gl.uniform3f(p.at("uTint"), 0.82, 0.8, 0.78);
+          gl.uniform1f(p.at("uDark"), 0.75);
+          gl.uniform4f(p.at("uWet"), 0, 0, 0, 0);
+          gl.uniform4f(p.at("uFog"), 0, 0, 1, 2);
+          gl.uniform1f(p.at("uCover"), 0);
+        }
+        gl.uniform3f(p.at("uHoleSize"), 0, 0, 0);
+        gl.uniform4f(p.at("uSeer"), 0, 0, 0, 0);
+        return p;
+      };
+      for (const { mesh, on, seen } of parts) {
+        if (seen <= 0) continue;
+        gl.uniform1f(lit(on).at("uThin"), 1 - seen);
+        copies(mesh, this.box.count);
+      }
+      const p = lit(floor);
+      gl.uniform1f(p.at("uThin"), 0);
+      gl.uniform1f(p.at("uCover"), 0);
+      copies(this.inner, this.box.count);
+    }
+    const covered = this.parking && this.parking.floor < this.parking.garage.floors;
+    const dry = shop && this.gone > 0 ? shop.unit : covered ? roofOf(this.parking?.garage) : null;
     const drops = sky.fall(gl, this.programs.fall, this.drop, above, this.width, this.height, dry);
     if (drops > 0) {
       this.stats.calls++;
@@ -1147,9 +1228,10 @@ export class CityView {
   }
   stopPlay() {
     this.play = null;
+    this.park(null);
     this.climb = 0;
     this.peek(null);
-    if (this.flow) this.flow.others = [];
+    if (this.flow) [this.flow.others, this.flow.blazes] = [[], []];
     this.dropThings();
   }
 
@@ -1157,6 +1239,13 @@ export class CityView {
   private under(): { x: number; y: number; z: number; reach: number } | null {
     const { play } = this;
     if (!play || play.inside) return null;
+    const { run } = play.machines;
+    if (run) {
+      // Their own crane is in the way of everything below its hook.
+      const at = play.focus();
+      const arm = run.machine.what === "crane" ? 38 : 15;
+      return { x: at.x, y: at.y, z: heightAt(this.terrain, at.x, at.y) + arm, reach: 15 };
+    }
     const { x, y, car } = play.hero;
     const z = play.travels?.level?.high ?? heightAt(this.terrain, x, y) + play.hero.h;
     return { x, y, z, reach: car ? 2.5 : 5 };
@@ -1196,7 +1285,8 @@ export class CityView {
     }
     this.enter(play, passed);
     const { hero } = play;
-    const [vx, vy] = hero.car ? [hero.car.vx, hero.car.vy] : [hero.dx * hero.v, hero.dy * hero.v];
+    const at = play.focus();
+    const { vx, vy } = at;
     const short = ((reachOf(play) * numberOf(this.look, "play-distance")) / 100) * this.zoom;
     const goal = short * Math.max(1, 1 / wide);
     const { camera } = this;
@@ -1211,10 +1301,10 @@ export class CityView {
     const ahead = Math.min(short * (hero.car ? 0.38 : 0.12), speed * (hero.car ? 0.75 : 0.3));
     const look = play.inside ? 0 : ahead / Math.max(0.1, speed);
     // To another shop or stop the camera jumps along, instead of flying over the whole city.
-    const jumped = Math.hypot(hero.x - camera.x, hero.y - camera.y) > 120;
+    const jumped = Math.hypot(at.x - camera.x, at.y - camera.y) > 120;
     const pull = jumped ? 1 : 1 - Math.exp(-passed * 6);
-    camera.x += (hero.x + vx * look - camera.x) * pull;
-    camera.y += (hero.y + vy * look - camera.y) * pull;
+    camera.x += (at.x + vx * look - camera.x) * pull;
+    camera.y += (at.y + vy * look - camera.y) * pull;
     const { level } = play.travels ?? {};
     // Down into a storm drain it goes along, but not up with a jump: then you see the car come closer.
     const low = Math.min(0, hero.h);
@@ -1244,6 +1334,75 @@ export class CityView {
     this.gone = 0;
     for (const mesh of this.rooms.values()) dropMesh(this.gl, mesh);
     this.rooms.clear();
+  }
+
+  /**
+   * What to show of a car park building they are in: the floor they are on with its ramp, and on that ramp
+   * the next floor, more of it the higher they are. Every part is a mesh, made again when a car leaves.
+   */
+  private parking: {
+    garage: Garage;
+    floor: number;
+    parts: { mesh: Mesh; on: number; seen: number }[];
+  } | null = null;
+  private readonly parkParts = new Map<string, Mesh>();
+  /** How much there is of the ramp over a floor they just came onto, and which floor that is. */
+  private ramp = { floor: -1, seen: 1, since: 0 };
+  private park(play: World | null) {
+    const garage = play?.garage ?? null;
+    const { alive } = this;
+    if (!play || !garage || !alive) {
+      for (const mesh of this.parkParts.values()) dropMesh(this.gl, mesh);
+      this.parkParts.clear();
+      this.parking = null;
+      if (alive) alive.garage = null;
+      return;
+    }
+    const { x, y, h, z } = play.hero;
+    const floor = shownFloor(garage, x, y, h + z);
+    const next = floor < garage.floors ? nextFloor(garage, x, y, h + z) : 0;
+    const left = garage.bays.reduce((n, b) => n + (play.taken.has(b.key) ? 1 : 0), 0);
+    const land = heightAt(this.terrain, garage.house.x, garage.house.y);
+    // Who comes up onto a floor stood below its ramp a moment ago: that comes in bit by bit too.
+    if (this.ramp.floor !== floor) {
+      const up =
+        this.parking?.garage === garage && floor > this.ramp.floor && floor < garage.floors;
+      this.ramp = { floor, seen: up ? 0 : 1, since: this.moment };
+    }
+    if (this.ramp.seen < 1) this.ramp.seen = Math.min(1, (this.moment - this.ramp.since) / 0.45);
+    const used = new Set<string>();
+    const part = (key: string, on: number, seen: number, make: () => Solids) => {
+      used.add(key);
+      let mesh = this.parkParts.get(key);
+      if (!mesh) {
+        mesh = makeMesh(this.gl, make().out.done(), SOLID_FIELDS, this.box);
+        this.parkParts.set(key, mesh);
+      }
+      return { mesh, on, seen };
+    };
+    const own = `${garage.key}:${left}`;
+    const level = (n: number, seen: number) =>
+      part(`${own}:${n}`, n, seen, () => garageSolids(garage, n, land, play.taken));
+    const parts = [
+      level(floor, 1),
+      part(`${garage.key}:ramp:${floor}`, floor, this.ramp.seen, () =>
+        rampSolids(garage, floor, land),
+      ),
+    ];
+    if (next > 0) parts.push(level(floor + 1, next));
+    this.parking = { garage, floor, parts };
+    for (const [key, mesh] of this.parkParts) {
+      if (used.has(key)) continue;
+      dropMesh(this.gl, mesh);
+      this.parkParts.delete(key);
+    }
+    alive.garage = garage;
+    alive.level = land;
+    const top = floor === garage.floors;
+    const low = (top ? floor - 1 : floor) * garage.storey;
+    // Halfway up you see who is on the next floor.
+    const high = low + garage.storey * (next > 0.5 ? 2 : 1) - 0.1;
+    alive.storey = { low, high: top ? Infinity : high };
   }
 
   /** Takes the building over their head away, and has the shops close by ready before they walk in. */
@@ -1287,7 +1446,9 @@ export class CityView {
     flow.hour = hour;
     flow.people.wet = this.sky.weather.rain;
     alive.dark = this.sky.dark;
+    alive.gone = this.play?.taken ?? null;
     flow.advance(this.moment, view);
+    this.park(this.play);
     alive.fill(flow, this.moment, view, camera.height, people);
     if (this.play || this.peeked) {
       const { shop } = this;
@@ -1298,10 +1459,11 @@ export class CityView {
         if (this.gone > 0) drawInside(alive.inner, shop, this.moment, seen);
       }
       if (this.play) drawPlay(alive, this.play, this.moment);
-      this.refill(this.low, alive.low.out.done(), SOLID_BYTES);
-      this.refill(this.ghost, alive.ghost.out.done(), SOLID_BYTES);
       this.refill(this.inner, alive.inner.out.done(), SOLID_BYTES);
     }
+    // Down in a quarry or a storm drain there is life without a player too.
+    this.refill(this.low, alive.low.out.done(), SOLID_BYTES);
+    this.refill(this.ghost, alive.ghost.out.done(), SOLID_BYTES);
     this.refill(this.living, alive.solids.out.done(), SOLID_BYTES);
     this.refill(this.beams, alive.glows.done(), GLOW_BYTES);
     this.stats.alive = flow.bodies.length + flow.people.walkers.length;

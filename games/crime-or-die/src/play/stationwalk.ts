@@ -53,6 +53,8 @@ interface Block {
 const [STEP_UP, JUMP, BODY] = [0.6, 1.3, 0.28];
 /** Room over your head below stairs, and how deep a stair still is a hole in the pavement. */
 const [HEAD, PIT] = [2.1, 3.3];
+/** This far below the top of the stairs to the pavement you can still step off them. */
+const TOP = 1.5;
 /** Metres of the squares the station is looked up in. */
 const CELL = 6;
 /** From the middle of a track to the side. */
@@ -202,8 +204,19 @@ export class StationWalk {
     }
     if (best && (above > HEAD || best.on.kind === "way")) return best;
     if (best) return null;
+    if (!this.leads(from)) return null;
     const z = this.street(x, y);
     return Math.abs(z - from.z) <= reach && this.open(x, y) ? { on: { kind: "street" }, z } : null;
+  }
+
+  /**
+   * Whether you can step onto the street from there. Below a hill the street can be as low as a hall deep
+   * under the top, so from underground only the first steps of the stairs to the pavement lead out.
+   */
+  private leads({ on, z }: Stand): boolean {
+    if (on.kind === "street" || on.station.rails >= 0) return true;
+    if (on.kind !== "way" || on.way.kerb === undefined) return false;
+    return on.station.ground + on.way.from[2] - z < TOP;
   }
 
   /** Whether you can stand on the street there: not in a stairwell, nor where stairs are too low. */
@@ -215,6 +228,8 @@ export class StationWalk {
       if (p.on.kind !== "way" || p.on.way.kerb === undefined) return false;
       const here = this.on(p, x, y);
       if (!here || here.d < 0.3) return false;
+      // Deep below a hill they are no hole in the street, however low that lies there.
+      if (p.on.station.ground + p.on.way.from[2] - here.z > PIT) return false;
       const up = here.z - street;
       return up < HEAD && up > -PIT;
     });
@@ -231,7 +246,9 @@ export class StationWalk {
       const here = this.on(p, x, y);
       if (!here || Math.abs(here.z - street) > 0.5) continue;
       if (on.kind === "way" && here.d < 0.12) continue;
-      return { on, z: here.z };
+      const at = { on, z: here.z };
+      if (!this.leads(at)) continue;
+      return at;
     }
     return null;
   }

@@ -2,14 +2,19 @@
 
 import { HITCH } from "../drive/vehicles";
 import { type City, heightAt, ROAD, SPOT, SPOT_STRIDE, type Terrain } from "../map/index";
+import type { Garage } from "../play/garages";
+import { alleysOf } from "../traffic/alleys";
 import type { Body, Flow } from "../traffic/flow";
 import { lightOf } from "../traffic/junctions";
+import type { Walker } from "../traffic/people";
+import { drawAlleyLife } from "./alleys";
 import { drawCart } from "./carts";
 import { drawPerson } from "./folk";
 import { type Bounds, Packer } from "./gl";
 import { drawLeft, drawRound } from "./rounds";
 import { type Colour, PATTERN, Solids } from "./solids";
 import { drawTrailer, drawVehicle } from "./vehicles";
+import { drawHauler, drawWelding } from "./works";
 
 const LIGHTS: Record<"green" | "amber" | "red", Colour> = {
   green: [70, 255, 140],
@@ -59,6 +64,12 @@ function jets(o: Solids, now: number) {
   }
 }
 
+/** A foreman waves a machine in now and then, and so does who waits for a box. */
+const waves = (w: Walker, now: number) =>
+  (w.kind.name === "foreman" || w.kind.name === "lasher") &&
+  (now * 0.11 + w.look.dice) % 1 < 0.4 &&
+  (now * 1.3) % 1 < 0.6;
+
 export class Life {
   readonly solids: Solids;
   readonly glows = new Packer();
@@ -68,6 +79,12 @@ export class Life {
   /** What is down in a storm drain, and what is below a bridge there: you see that through the deck. */
   readonly low: Solids;
   readonly ghost: Solids;
+  /** The car park building whoever plays is in, and between which heights things are seen there. */
+  garage: Garage | null = null;
+  storey = { low: 0, high: 0 };
+  private readonly unseen = new Solids(() => 0);
+  /** What whoever plays took or broke. */
+  gone: ReadonlySet<string> | null = null;
   /** How much light the lamps give, from 0 at noon to 1 at night. */
   dark = 1;
   constructor(terrain: Terrain) {
@@ -76,9 +93,14 @@ export class Life {
     this.ghost = new Solids((x, y) => heightAt(terrain, x, y));
   }
   /** Where something at this height belongs. */
-  layer(flow: Flow, x: number, y: number, h: number): Solids {
+  layer(flow: Flow | null, x: number, y: number, h: number): Solids {
+    // In a car park building only what is on the floor you see, or on its ramp.
+    if (this.garage?.holds(x, y)) {
+      const { low, high } = this.storey;
+      return h > low - 0.5 && h < high ? this.inner : this.unseen;
+    }
     if (h > -1.2) return this.solids;
-    return flow.decks.over(x, y) ? this.ghost : this.low;
+    return flow?.decks.over(x, y) ? this.ghost : this.low;
   }
 
   /** Works out one picture. `now` in seconds, `height` is how many metres fit on the screen. */
@@ -87,6 +109,7 @@ export class Life {
     this.low.out.clear();
     this.ghost.out.clear();
     this.inner.out.clear();
+    this.unseen.out.clear();
     this.glows.clear();
     const part = flow.part(now);
     const on = (x: number, y: number, more: number) =>
@@ -99,11 +122,27 @@ export class Life {
       drawRound(this, r, now, height > PLAIN_CARS, under);
     }
     for (const r of flow.rounds.left) if (on(r.x, r.y, 12)) drawLeft(this, r);
+    const { works } = flow;
+    for (const h of works.haulers(now, view.x0 - 20, view.y0 - 20, view.x1 + 20, view.y1 + 20)) {
+      drawHauler(this, h, now, height > PLAIN_FOLK * 1.6);
+    }
+    if (people && height < PLAIN_FOLK * 1.6) {
+      const at = [view.x0 - 5, view.y0 - 5, view.x1 + 5, view.y1 + 5] as const;
+      for (const c of works.near(...at).crew) {
+        if (c.who === "welder" && flow.people.at(c.id)) drawWelding(this, c, now);
+      }
+    }
     if (height < NO_CARTS) {
       for (const [x, y] of fountainsOf(flow.city)) if (on(x, y, 6)) jets(this.solids.at(x, y), now);
       const { carts } = flow;
       for (const c of carts.near(view.x0 - 4, view.y0 - 4, view.x1 + 4, view.y1 + 4)) {
         drawCart(this, c, carts.smashed.has(c.key), now, people && height < PLAIN_FOLK);
+      }
+      if (height < PLAIN_FOLK) {
+        const { items } = alleysOf(flow.city).near(view.x0, view.y0, view.x1, view.y1);
+        for (const i of items) {
+          if (on(i.x, i.y, 4) && !this.gone?.has(i.key)) drawAlleyLife(this, i, now);
+        }
       }
     }
     if (height < 700) this.signals(flow, now, on);
@@ -130,7 +169,12 @@ export class Life {
             ? "run"
             : w.v > 0.1
               ? "walk"
-              : "stand";
+              : // At a fire they hold up their hands.
+                w.hangs && w.state === "stand" && (w.kind.name === "warmer" || waves(w, now))
+                ? "hands"
+                : w.state === "work" && flow.rescue.kneels(w)
+                  ? "kneel"
+                  : "stand";
       drawPerson(this.layer(flow, w.x, w.y, w.low), w.look, { ...pose, state });
     }
   }
@@ -148,7 +192,7 @@ export class Life {
       const len = Math.hypot(spot.x - px, spot.y - py) || 1;
       const [dx, dy] = [(spot.x - px) / len, (spot.y - py) / len];
       const [x, y] = [(spot.x + px) / 2, (spot.y + py) / 2];
-      this.solids.at(x, y, dx, dy);
+      this.solids.at(x, y, dx, dy, b.highAt(at));
       return [x, y, dx, dy];
     };
     const dress = { colour: b.colour, dice: b.dice, braking: b.braking, clock: now, plain };
@@ -162,7 +206,7 @@ export class Life {
     const [x, y, dx, dy] = lay(front, long * 0.3);
     drawVehicle(this.solids, vehicle, dress);
     if (plain) return;
-    this.beams(x, y, dx, dy, long, b.braking);
+    this.beams(x, y, dx, dy, long, b.braking, b.h);
     if (b.stop === null) return;
     // An ambulance on its way lights up the street, red and blue in turn.
     const red = Math.sin(now * 11) > 0;

@@ -614,7 +614,8 @@ body:has(.cod-play) * {
 /* Comes up when you walk into a shop, and goes away by itself. */
 .cod-play .cod-play-enter {
   position: absolute;
-  top: calc(76px + env(safe-area-inset-top));
+  /* Below the middle: above it hang the boards of the stops. */
+  bottom: calc(150px + env(safe-area-inset-bottom));
   left: 50%;
   display: grid;
   gap: 2px;

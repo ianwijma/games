@@ -816,6 +816,156 @@ const PAINT: Record<string, Look> = {
     lit: 1.7,
     roof: 0,
   },
+  "lantern-block": {
+    ...brick,
+    wall: [0.5, 0.18, 0.16],
+    roofs: [
+      [0.16, 0.42, 0.34],
+      [0.2, 0.36, 0.44],
+      [0.5, 0.2, 0.16],
+    ],
+    trim: [0.96, 0.72, 0.3],
+    lit: 1.7,
+  },
+  "column-hall": {
+    ...pale,
+    wall: [0.62, 0.57, 0.48],
+    roofs: [
+      [0.24, 0.42, 0.36],
+      [0.3, 0.4, 0.38],
+      [0.5, 0.46, 0.4],
+    ],
+    trim: [0.88, 0.78, 0.52],
+    bay: 3.6,
+    glass: 0.44,
+    lit: 0.9,
+  },
+  "garden-tower": {
+    ...pale,
+    wall: [0.7, 0.72, 0.7],
+    roofs: [
+      [0.24, 0.42, 0.24],
+      [0.3, 0.46, 0.26],
+      [0.22, 0.38, 0.28],
+    ],
+    trim: [0.86, 0.94, 0.86],
+    bay: 2.6,
+    glass: 0.76,
+    lit: 1.2,
+    roof: 5,
+  },
+  "row-houses": {
+    ...brick,
+    wall: [0.48, 0.28, 0.22],
+    roofs: [
+      [0.52, 0.26, 0.2],
+      [0.36, 0.28, 0.28],
+      [0.44, 0.34, 0.24],
+    ],
+    trim: [0.9, 0.86, 0.8],
+    roof: 1,
+  },
+  "painted-houses": {
+    ...pale,
+    wall: [0.72, 0.5, 0.5],
+    roofs: [
+      [0.7, 0.42, 0.46],
+      [0.36, 0.56, 0.62],
+      [0.76, 0.62, 0.34],
+    ],
+    trim: [0.98, 0.94, 0.88],
+    roof: 1,
+  },
+  "step-flats": {
+    ...pale,
+    wall: [0.66, 0.6, 0.54],
+    roofs: [
+      [0.34, 0.44, 0.26],
+      [0.4, 0.42, 0.28],
+      [0.3, 0.42, 0.32],
+    ],
+    trim: [0.94, 0.62, 0.36],
+    bay: 3.4,
+    roof: 5,
+  },
+  "round-flats": {
+    ...pale,
+    wall: [0.6, 0.62, 0.66],
+    roofs: [
+      [0.44, 0.48, 0.54],
+      [0.56, 0.46, 0.4],
+      [0.4, 0.5, 0.48],
+    ],
+    trim: [0.98, 0.76, 0.4],
+    bay: 3,
+  },
+  "hospital-tower": {
+    ...pale,
+    wall: [0.7, 0.71, 0.73],
+    roofs: one([0.56, 0.58, 0.62]),
+    trim: [0.92, 0.36, 0.38],
+    bay: 2.8,
+    glass: 0.7,
+    lit: 1.7,
+    roof: 0,
+  },
+  "hospital-cross": {
+    ...pale,
+    wall: [0.7, 0.71, 0.72],
+    roofs: one([0.56, 0.6, 0.62]),
+    trim: [0.92, 0.3, 0.32],
+    lit: 1.7,
+    roof: 0,
+  },
+  "hospital-park": {
+    ...pale,
+    wall: [0.62, 0.7, 0.68],
+    roofs: one([0.4, 0.54, 0.5]),
+    trim: [0.92, 0.4, 0.4],
+    lit: 1.6,
+    roof: 0,
+  },
+  "school-comb": {
+    ...brick,
+    wall: [0.56, 0.4, 0.3],
+    roofs: [
+      [0.62, 0.34, 0.26],
+      [0.3, 0.44, 0.56],
+      [0.6, 0.5, 0.28],
+    ],
+    trim: [0.94, 0.78, 0.36],
+    lit: 0.8,
+  },
+  "school-wing": {
+    ...pale,
+    wall: [0.68, 0.64, 0.56],
+    roofs: [
+      [0.3, 0.5, 0.52],
+      [0.7, 0.46, 0.3],
+      [0.42, 0.52, 0.36],
+    ],
+    trim: [0.98, 0.84, 0.5],
+    lit: 0.8,
+  },
+  "school-high": {
+    ...pale,
+    wall: [0.6, 0.56, 0.52],
+    roofs: [
+      [0.56, 0.54, 0.54],
+      [0.6, 0.55, 0.48],
+      [0.5, 0.54, 0.58],
+    ],
+    trim: [0.3, 0.42, 0.72],
+    lit: 0.8,
+    roof: 0,
+  },
+  "school-old": {
+    ...brick,
+    wall: [0.46, 0.24, 0.2],
+    roofs: one([0.3, 0.32, 0.38]),
+    trim: [0.82, 0.78, 0.68],
+    lit: 0.7,
+  },
   "police-station": {
     ...pale,
     wall: [0.4, 0.44, 0.56],
@@ -962,6 +1112,13 @@ const SURFACES = {
   marking: [0.88, 0.66, 0.24],
   pit: [0.42, 0.34, 0.27],
   pitwall: [0.3, 0.23, 0.2],
+  // Wild land.
+  prairie: [0.29, 0.37, 0.19],
+  marsh: [0.22, 0.29, 0.18],
+  savanna: [0.42, 0.36, 0.18],
+  scrub: [0.33, 0.31, 0.19],
+  dunes: [0.54, 0.43, 0.28],
+  redsand: [0.46, 0.2, 0.11],
 } as const satisfies Record<string, Rgb>;
 
 export type SurfaceName = keyof typeof SURFACES;
@@ -988,7 +1145,22 @@ export const LOT_SURFACE = surfaces(
 );
 
 /** The ground of each kind of park, in the order of `PARK`. */
-export const PARK_SURFACE = surfaces("park", "meadow", "park", "wood", "park", "lawn", "lawn");
+export const PARK_SURFACE = surfaces(
+  "park",
+  "meadow",
+  "park",
+  "wood",
+  "park",
+  "lawn",
+  "lawn",
+  "prairie",
+  "wood",
+  "marsh",
+  "savanna",
+  "scrub",
+  "dunes",
+  "redsand",
+);
 
 /** In the order of `PATH`. */
 export const PATH_SURFACE = surfaces(

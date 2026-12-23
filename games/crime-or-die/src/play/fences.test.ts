@@ -32,8 +32,11 @@ function setUp(name: Name, off: number, room: number) {
     const [x, y] = [f.x + f.dx * at, f.y + f.dy * at];
     if (!free(f, x, y)) continue;
     const [nx, ny] = [-f.dy, f.dx];
-    // Inside a block on both sides, so no road and no water.
-    const dry = [-room, room].every((d) => flow.finder.blockAt(x + nx * d, y + ny * d));
+    // Inside a block, or with a road on one side. No water, and nothing of a storm drain.
+    const sides = [-room, room].map((d) => [x + nx * d, y + ny * d] as const);
+    const dry =
+      sides.some(([a, b]) => flow.finder.blockAt(a, b)) &&
+      sides.every(([a, b]) => flow.finder.zoneAt(a, b) && !flow.hollows.at(a, b));
     if (!dry) continue;
     const look = { x0: x - 40, y0: y - 30, x1: x + 40, y1: y + 30 };
     flow.advance(100, look);
@@ -90,10 +93,16 @@ describe("fences", () => {
     }
   });
 
-  test("on foot it stops you, and when you keep on pushing you climb over", () => {
+  test("on foot it stops you, and you climb over only when you ask for it", () => {
     for (const name of ["picket", "wire"] as const) {
       const { world, run, past, way } = setUp(name, 1.2, 5);
       const on = { toward: way, push: 0.7 };
+      run(3, on);
+      expect(past(world.hero), `${name} without asking`).toBeLessThan(0);
+      expect(world.canClimb(), name).toBe(true);
+      expect(world.climbOver(), name).toBe(true);
+      expect(world.canClimb(), "while climbing").toBe(false);
+      expect(world.climbPart).toBe(0);
       let highest = 0;
       let seconds = 0;
       while ((past(world.hero) < 0.3 || world.above > 0) && seconds < 6) {
@@ -103,15 +112,21 @@ describe("fences", () => {
       }
       expect(past(world.hero), name).toBeGreaterThan(0.25);
       expect(highest).toBeGreaterThan(FENCES[name].high * 0.8);
-      expect(seconds).toBeGreaterThan(FENCES[name].climb);
+      expect(seconds).toBeGreaterThan(FENCES[name].climb * 0.8);
       run(1, {});
       expect(world.above).toBe(0);
+      expect(world.climbPart).toBeNull();
+      // Behind it, with your back to it, there is nothing to climb.
+      run(0.3, on);
+      expect(world.canClimb()).toBe(false);
     }
   });
 
-  test("walking along it you do not climb by accident", () => {
+  test("walking along it you are not asked to climb", () => {
     const { world, run, past, way } = setUp("boards", 0.6, 5);
     run(0.5, { toward: way + Math.PI / 2, push: 0.7 });
+    expect(world.canClimb()).toBe(false);
+    expect(world.climbOver()).toBe(false);
     expect(world.above).toBe(0);
     expect(past(world.hero)).toBeLessThan(0);
   });

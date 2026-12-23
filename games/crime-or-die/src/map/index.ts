@@ -1,4 +1,5 @@
 /** The map maker. Pure: no screen, no React. The map generator page and the game both use it. */
+export { deckHigh } from "./airground";
 export { type Board, type BoardLine, boardOf, titleOf } from "./board";
 export { DESIGNS, type Design, type Part } from "./designs";
 export { type BlockAt, Finder, type House } from "./finder";
@@ -31,6 +32,7 @@ export { hash, hashText, Rng, unit } from "./num";
 export { centroid, extent, holds, inset, type Poly, polyAt, spanAt } from "./poly";
 export { PRESETS, type Preset } from "./presets";
 export * from "./settings";
+export { hasAwning } from "./shops";
 export {
   HALF_METRO,
   holesIn,
@@ -59,3 +61,15 @@ export {
 export { TRAM_HALF } from "./tramstop";
 export { along, DRIVE, rideAt, rideTime, STOP_LONG, systemsOf } from "./transit";
 export * from "./types";
+export { DECK_HIGH, Highline, RAISED, RAMP_HALF } from "./viaducts";
+export {
+  type Kerb,
+  kerbsOf,
+  type Pair,
+  pairsOf,
+  shiftsOf,
+  ZONE,
+  type Zone,
+  zebraShift,
+  zonesOf,
+} from "./zebras";

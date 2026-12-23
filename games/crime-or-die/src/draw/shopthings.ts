@@ -3,6 +3,8 @@
  * in colours on a shelf, the drum of a washing machine, a table with chairs round it.
  */
 import type { Rgb, ThingName } from "../shops/kinds";
+import { type Ask, GAMES, GAMES_STILL } from "./gamethings";
+import { HOTEL } from "./hotelthings";
 import { type Colour, PATTERN, type Solids } from "./solids";
 
 const WOOD: Colour = [150, 104, 68];
@@ -28,19 +30,6 @@ const by = (c: Rgb, k: number): Colour => [
   Math.min(255, c[2] * k),
 ];
 
-/**
- * One thing. `o` stands in its middle with its direction to the right for who stands before it, so the
- * front is at -b. `tone` picks one colour of the shop, or a mix of them.
- */
-interface Ask {
-  o: Solids;
-  /** Half its length and half its depth. */
-  l: number;
-  d: number;
-  dice: number;
-  tone: (k: number) => Colour;
-  clock: number;
-}
 type Drawing = (ask: Ask) => void;
 
 /** Goods in little blocks on a board. */
@@ -92,6 +81,9 @@ const steam = (o: Solids, a: number, b: number, z: number, clock: number, seed: 
 };
 
 const DRAW: Record<ThingName, Drawing> = {
+  ...GAMES,
+  ...HOTEL,
+  smallstage: GAMES.stage,
   shelf(k) {
     const { o, l, d } = k;
     o.box([-l, l], [-d, d], [0, 0.95], [150, 150, 160]);
@@ -493,6 +485,209 @@ const DRAW: Record<ThingName, Drawing> = {
     o.round(0, -0.1, 0.24, [0, 0.42], [246, 246, 250]);
     o.round(0, -0.1, 0.14, [0.42, 0.43], [120, 180, 210]);
   },
+  stall({ o, l, d, dice, tone }) {
+    for (const a of [-l, l - 0.08]) o.box([a, a + 0.08], [-d, d], [0.15, 1.9], tone(0));
+    o.box([-0.24, 0.24], [d - 0.3, d - 0.02], [0, 0.8], WHITE);
+    o.round(0, d - 0.55, 0.24, [0, 0.42], [246, 246, 250]);
+    o.round(0, d - 0.55, 0.14, [0.42, 0.43], dice > 0.85 ? [150, 130, 70] : [120, 180, 210]);
+    o.box([0.4, 0.54], [d - 0.34, d - 0.2], [0.7, 0.84], WHITE);
+    // The door stands open, or it is taken.
+    if (dice < 0.6) o.box([-l + 0.08, -l + 0.16], [-d - 0.3, -d + 0.8], [0.15, 1.8], tone(1));
+    else o.box([-l + 0.08, l - 0.08], [-d, -d + 0.08], [0.15, 1.8], tone(1));
+  },
+  parcels({ o, l, d, dice }) {
+    // Boxes on boxes, each a bit askew.
+    for (let k = 0; k < 9; k++) {
+      const t = (dice * 97 + k * 0.618) % 1;
+      const [a, b] = [-l + 0.3 + (k % 4) * ((2 * l - 0.6) / 3), (k % 3) * 0.28 - 0.28];
+      const [w, z] = [0.2 + t * 0.12, Math.floor(k / 4) * 0.55];
+      const c: Colour = t > 0.8 ? [214, 206, 196] : [176 + t * 30, 134 + t * 26, 88 + t * 20];
+      const inner = Math.min(d - w, Math.max(w - d, b));
+      o.box([a - w, a + w], [inner - w, inner + w], [z, z + 0.52], c);
+      o.box([a - 0.03, a + 0.03], [inner - w, inner + w], [z + 0.52, z + 0.54], [226, 206, 160]);
+    }
+  },
+  lockers({ o, l, d, dice, tone }) {
+    o.box([-l, l], [-d, d], [0, 1.85], by(tone(0), 0.8));
+    for (let k = 0; k < 5; k++) {
+      const a = -l + 0.2 + k * ((2 * l - 0.4) / 4);
+      const lit = (dice * 31 + k * 0.37) % 1 > 0.7;
+      o.box([a - 0.15, a + 0.15], [-d + 0.04, d - 0.06], [1.85, 1.9], lit ? GOLD : tone(k + 1));
+      if (lit)
+        o.box(
+          [a - 0.04, a + 0.04],
+          [-d - 0.02, -d + 0.03],
+          [1, 1.1],
+          [120, 255, 150],
+          PATTERN.light,
+        );
+    }
+  },
+  rope({ o, l }) {
+    for (const a of [-l + 0.15, 0, l - 0.15]) {
+      o.round(a, 0, 0.13, [0, 0.05], DARK);
+      o.round(a, 0, 0.05, [0.05, 0.95], GOLD);
+    }
+    for (const s of [-1, 1]) o.beam([s * (l - 0.15), 0, 0.85], [0, 0, 0.85], 0.07, [170, 40, 50]);
+  },
+  icecase({ o, l, d, dice, tone }) {
+    o.box([-l, l], [-d, d], [0, 0.8], [206, 214, 220]);
+    o.box([-l + 0.08, l - 0.08], [-d + 0.08, d - 0.08], [0.8, 0.9], [232, 244, 250]);
+    for (let k = 0; k < 8; k++) {
+      const [a, b] = [-l + 0.3 + (k % 4) * ((2 * l - 0.6) / 3), k < 4 ? -0.18 : 0.2];
+      const c = tone(Math.floor(dice * 7) + k);
+      o.beam([a - 0.17, b - 0.04, 0.95], [a + 0.17, b + 0.05, 0.95], 0.14, c, PATTERN.plain, 0.1);
+    }
+    o.box([-l, l], [-d, -d + 0.05], [0.8, 1.15], [176, 222, 236]);
+  },
+  hams({ o, l, d, dice, tone }) {
+    o.box([-l, l], [d - 0.1, d], [0, 2], WOOD);
+    o.box([-l, l], [-0.04, 0.04], [1.92, 2], DARK);
+    for (let k = 0; k < 5; k++) {
+      const a = -l + 0.25 + k * ((2 * l - 0.5) / 4);
+      const c: Colour = (dice * 13 + k * 0.3) % 1 > 0.6 ? tone(k) : [156, 66, 52];
+      o.round(a, 0, 0.15, [1.2, 1.7], c);
+      o.round(a, 0, 0.08, [1.7, 1.94], [226, 200, 170]);
+    }
+  },
+  flowers({ o, dice, tone }) {
+    for (let k = 0; k < 4; k++) {
+      const [a, b] = [k % 2 ? 0.23 : -0.23, k < 2 ? -0.22 : 0.22];
+      o.round(a, b, 0.18, [0, 0.42], [120, 126, 134]);
+      o.round(a, b, 0.2, [0.42, 0.62], [70, 130, 70]);
+      for (let j = 0; j < 4; j++) {
+        const t = (dice * 7 + k * 0.3 + j * 0.25) * Math.PI * 2;
+        const [p, q] = [a + Math.cos(t) * 0.12, b + Math.sin(t) * 0.12];
+        o.box(
+          [p - 0.06, p + 0.06],
+          [q - 0.06, q + 0.06],
+          [0.62, 0.76],
+          tone(k + Math.floor(dice * 5)),
+        );
+      }
+    }
+  },
+  wheels({ o, l }) {
+    for (let k = 0; k < 6; k++) {
+      const [a, z] = [-l + 0.36 + (k % 3) * ((2 * l - 0.72) / 2), Math.floor(k / 3) * 0.32];
+      o.round(a, 0, 0.32, [z, z + 0.28], k % 4 === 3 ? [190, 60, 40] : [236, 190, 80]);
+      o.round(a, 0, 0.14, [z + 0.28, z + 0.29], [250, 226, 150]);
+    }
+  },
+  coffin({ o, l, d, tone }) {
+    const c = tone(0);
+    o.box([-l + 0.1, l - 0.1], [-0.3, 0.3], [0, 0.35], DARK);
+    o.box([-l + 0.45, l - 0.5], [-d + 0.14, d - 0.14], [0.35, 0.85], c);
+    o.box([-l + 0.1, -l + 0.45], [-0.24, 0.24], [0.35, 0.85], c);
+    o.box([l - 0.5, l - 0.1], [-0.2, 0.2], [0.35, 0.85], c);
+    o.box([-l + 0.3, l - 0.3], [-0.05, 0.05], [0.85, 0.9], GOLD);
+    o.box([-0.45, -0.35], [-0.2, 0.2], [0.85, 0.9], GOLD);
+  },
+  cloth({ o, l, d, dice, tone }) {
+    o.box([-l, l], [d - 0.08, d], [0, 1.9], WOOD);
+    for (let k = 0; k < 7; k++) {
+      const a = -l + 0.15 + k * ((2 * l - 0.3) / 6);
+      o.round(
+        a,
+        -0.02,
+        0.13,
+        [0.1, 1.6 + ((dice * 9 + k * 0.4) % 1) * 0.25],
+        tone(k + Math.floor(dice * 9)),
+      );
+    }
+  },
+  boards({ o, l, d, dice, tone }) {
+    o.box([-l, l], [d - 0.08, d], [0.3, 0.5], WOOD);
+    for (let k = 0; k < 5; k++) {
+      const a = -l + 0.22 + k * ((2 * l - 0.44) / 4);
+      const c = tone(k + Math.floor(dice * 9));
+      o.box([a - 0.17, a + 0.17], [-0.1, 0.06], [0, 2], c);
+      o.box([a - 0.03, a + 0.03], [-0.11, 0.07], [2, 2.05], WHITE);
+      o.box([a - 0.1, a + 0.1], [-0.08, 0.04], [2, 2.12], c);
+    }
+  },
+  guitars({ o, l, d, dice, tone }) {
+    o.box([-l, l], [d - 0.08, d], [0, 1.9], WOOD);
+    for (let k = 0; k < 4; k++) {
+      const a = -l + 0.28 + k * ((2 * l - 0.56) / 3);
+      const c = tone(k + Math.floor(dice * 9));
+      o.round(a, -0.04, 0.19, [0.7, 1.1], c);
+      o.box([a - 0.04, a + 0.04], [-0.1, 0.02], [1.1, 1.8], DARK);
+      o.box([a - 0.07, a + 0.07], [-0.12, 0.04], [1.8, 1.9], c);
+    }
+  },
+  copier({ o, l, d, clock, dice }) {
+    o.box([-l + 0.1, l - 0.1], [-d + 0.08, d - 0.08], [0, 1], [214, 214, 220]);
+    o.box([-l + 0.2, l - 0.35], [-d + 0.16, d - 0.14], [1, 1.12], [120, 124, 136]);
+    // The light under the lid goes to and fro.
+    const a = -l + 0.3 + ((clock * 0.4 + dice) % 1) * (2 * l - 0.8);
+    o.box(
+      [a - 0.05, a + 0.05],
+      [-d + 0.18, d - 0.16],
+      [1.12, 1.14],
+      [200, 255, 220],
+      PATTERN.light,
+    );
+    o.box([l - 0.3, l - 0.14], [-0.2, 0.2], [1, 1.2], [60, 150, 110]);
+  },
+  traybar({ o, l, d, dice }) {
+    o.box([-l, l], [-d, d], [0, 0.85], [150, 152, 160]);
+    const food: Colour[] = [
+      [206, 120, 50],
+      [98, 150, 70],
+      [236, 220, 180],
+      [176, 60, 40],
+      [226, 180, 70],
+      [120, 76, 48],
+    ];
+    for (let k = 0; k < 10; k++) {
+      const [a, b] = [-l + 0.3 + (k % 5) * ((2 * l - 0.6) / 4), k < 5 ? -0.22 : 0.22];
+      o.box([a - 0.23, a + 0.23], [b - 0.17, b + 0.17], [0.85, 0.9], [206, 208, 214]);
+      const c = food[(k + Math.floor(dice * 6)) % food.length] as Colour;
+      o.box([a - 0.18, a + 0.18], [b - 0.12, b + 0.12], [0.9, 0.95], c);
+    }
+    o.box([-l, l], [-0.04, 0.04], [1.15, 1.2], [255, 190, 110], PATTERN.light);
+  },
+  grilltable({ o, clock, dice }) {
+    o.box([-0.6, 0.6], [-0.45, 0.45], [0.6, 0.74], [84, 60, 48]);
+    o.round(0, 0, 0.27, [0.74, 0.78], DARK);
+    const hot = 0.6 + 0.4 * Math.sin(clock * 5 + dice * 20);
+    o.round(0, 0, 0.2, [0.78, 0.8], [255, 90 + 60 * hot, 30], PATTERN.light);
+    for (let k = 0; k < 3; k++) {
+      const t = k * 2.1 + dice * 6;
+      const [a, b] = [Math.cos(t) * 0.12, Math.sin(t) * 0.12];
+      o.box([a - 0.06, a + 0.06], [b - 0.04, b + 0.04], [0.8, 0.83], [130, 60, 44]);
+    }
+    for (const [a, b] of [
+      [-0.35, -0.75],
+      [0.35, -0.75],
+      [-0.35, 0.75],
+      [0.35, 0.75],
+    ] as const) {
+      o.box([a - 0.2, a + 0.2], [b - 0.18, b + 0.18], [0, 0.45], [120, 88, 66]);
+    }
+  },
+  linen({ o, dice, tone }) {
+    o.round(0, 0, 0.62, [0.1, 0.76], [246, 244, 240]);
+    o.round(0, 0, 0.05, [0.76, 0.98], [255, 220, 150], PATTERN.light);
+    for (let k = 0; k < 4; k++) {
+      const t = (k / 4) * Math.PI * 2 + 0.3;
+      const [a, b] = [Math.cos(t), Math.sin(t)];
+      o.round(a * 0.4, b * 0.4, 0.13, [0.76, 0.79], WHITE);
+      if ((dice * 7 + k * 0.4) % 1 > 0.4) o.round(a * 0.4, b * 0.4, 0.07, [0.79, 0.83], tone(k));
+      o.box(
+        [a * 0.85 - 0.16, a * 0.85 + 0.16],
+        [b * 0.85 - 0.16, b * 0.85 + 0.16],
+        [0, 0.5],
+        [92, 70, 60],
+      );
+    }
+  },
+  basins({ o, l, d }) {
+    o.box([-l, l], [-d, d - 0.06], [0.7, 0.85], [206, 214, 218]);
+    for (const a of [-l / 2, l / 2]) o.round(a, -0.04, 0.17, [0.85, 0.87], [130, 180, 204]);
+    o.box([-l + 0.06, l - 0.06], [d - 0.06, d], [1, 1.7], [176, 214, 226]);
+  },
   crane({ o }) {
     o.box([-0.8, 0.8], [-0.5, 0.5], [0, 0.4], GOLD);
     o.beam([-0.6, 0, 0.6], [0.8, 0, 1.2], 0.16, GOLD);
@@ -830,6 +1025,20 @@ const DRAW: Record<ThingName, Drawing> = {
         o.beam([a + e + 0.03, -d + 0.1, 0.9], [a + e + 0.03, d - 0.1, 2.1], 0.09, GOLD);
     }
   },
+  /** A long table with a bench on both sides, and plates of people who do not know each other. */
+  longtable({ o, dice }) {
+    o.box([-1.9, 1.9], [-0.34, 0.34], [0.68, 0.76], WOOD);
+    for (const a of [-1.6, 1.6]) o.box([a - 0.07, a + 0.07], [-0.28, 0.28], [0, 0.68], DARK);
+    for (const s of [-1, 1]) {
+      o.box([-1.85, 1.85], [s * 0.6 - 0.13, s * 0.6 + 0.13], [0.36, 0.44], by(WOOD, 0.8));
+      for (let k = 0; k < 4; k++) {
+        if (roll(dice, k + s * 3) < 0.4) continue;
+        const a = -1.4 + k * 0.93;
+        o.round(a, s * 0.18, 0.12, [0.76, 0.79], WHITE);
+        o.round(a, s * 0.18, 0.07, [0.79, 0.81], [206, 140, 70]);
+      }
+    }
+  },
   piano({ o }) {
     o.box([-0.75, 0.75], [-0.25, 0.7], [0.6, 0.95], BLACK);
     o.box([-0.75, 0.1], [0.7, 0.95], [0.6, 0.95], BLACK);
@@ -1070,7 +1279,7 @@ export function drawThing(
   clock: number,
 ) {
   const tone = (k: number): Colour =>
-    (one === undefined ? tones[Math.abs(k) % tones.length] : tones[one % tones.length]) as Colour;
+    tones[Math.floor(Math.abs(one ?? k)) % tones.length] as Colour;
   DRAW[thing]({ o, l: long / 2, d: deep / 2, dice, tone, clock });
 }
 
@@ -1090,4 +1299,10 @@ export const MOVES = new Set<ThingName>([
   "coffee",
   "popcorn",
   "consoles",
+  "copier",
+  "grilltable",
+  "smallstage",
+  "tvbench",
+  "pod",
+  ...(Object.keys(GAMES) as (keyof typeof GAMES)[]).filter((k) => !GAMES_STILL.has(k)),
 ]);

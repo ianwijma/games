@@ -48,6 +48,8 @@ export const SPOT_LIFE: Partial<Record<number, Life>> = {
   [SPOT.car]: "cars",
   [SPOT.truck]: "cars",
   [SPOT.bus]: "cars",
+  [SPOT.schoolbus]: "cars",
+  [SPOT.ambulance]: "cars",
   [SPOT.person]: "people",
 };
 
@@ -105,8 +107,11 @@ export const THINGS: ThingKind[] = [
   { setting: "people", on: "kerb", spread: WALKERS, jitter: 0.45, size: 0.8, life: "people" },
 ];
 
-/** How close the trees stand on each kind of green (`PARK`). Gardens and small farms count as 1. */
-const CLOSE = [1, 0.4, 0.5, 5, 1.5, 0.4, 0.3];
+/**
+ * How close the trees stand on each kind of green (`PARK`). Gardens and small farms count as 1. Wild land
+ * plants its own, or it would take the trees out of the parks.
+ */
+const CLOSE = [1, 0.4, 0.5, 5, 1.5, 0.4, 0.3, 0, 0, 0, 0, 0, 0, 0];
 
 /** Running totals over the whole map, for one spread: per island, per block or lot. */
 interface Line {

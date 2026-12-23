@@ -189,6 +189,14 @@ export const PARK = {
   green: 4,
   farmland: 5,
   landmark: 6,
+  // Wild land: see `nature.ts`.
+  grassland: 7,
+  woodland: 8,
+  wetland: 9,
+  savannah: 10,
+  bushland: 11,
+  sandy: 12,
+  red: 13,
 } as const;
 
 /** Numbers per sports field in `Built.fields`: centre, direction, width, depth, sport. */
@@ -252,6 +260,10 @@ const SPOT_LIST = {
   places:
     "markbank marksafe markhospital markpolice markchop markspray markstore ramptruck dirtramp waterdoor",
   transit: "bus bushall buscanopy",
+  campus: "schoolbus ambulance",
+  nature:
+    "acacia gum pine deadtree stump logs reeds cactus tuft turbine termite oilpump bones redrock column",
+  styles: "lanterngate glassdome",
 } as const;
 type Words<S extends string> = S extends `${infer A} ${infer B}` ? A | Words<B> : S;
 export type SpotName = Words<(typeof SPOT_LIST)[keyof typeof SPOT_LIST]>;
@@ -316,6 +328,37 @@ export interface Crossing {
   road: number;
   /** Which of `waters` it crosses. */
   water: number;
+  /** A highway on legs runs over it, so nothing tall can stand on it. */
+  below?: boolean;
+}
+
+/** Numbers per point of a deck or a ramp: x, y and metres above the road. */
+export const VIADUCT_STRIDE = 3;
+/** Numbers per leg: x, y, the direction of the deck, and how high it lies there. */
+export const VIADUCT_LEG = 5;
+
+/** A way up to a highway on legs, or down from it. */
+export interface ViaductRamp {
+  /** Whose way it is on: 1 for who drives along the line, -1 for who drives back. */
+  way: 1 | -1;
+  /** Off the highway. Otherwise it is a way onto it. */
+  off: boolean;
+  /** Between which metres of the deck it lies. */
+  from: number;
+  to: number;
+  /** Its middle, in the direction of the deck, whichever way it goes. */
+  path: Float32Array;
+}
+
+/** A highway on legs, over a road at street level. */
+export interface Viaduct {
+  line: Float32Array;
+  /** It goes round, and its last point is its first one. Otherwise both ends touch the road. */
+  ring: boolean;
+  /** Half the width of the deck. */
+  half: number;
+  ramps: ViaductRamp[];
+  legs: Float32Array;
 }
 
 /** The main roads of an island as points with pieces of road between them. `Ways` reads it. */
@@ -524,6 +567,8 @@ export interface Ground {
   /** The same with every small street in it, for what drives there. */
   streets: Network;
   transit: Transit;
+  /** Highways on legs. */
+  viaducts: Viaduct[];
   /** The block with the bus station, or -1. */
   station: number;
   labels: Label[];
@@ -557,9 +602,34 @@ export interface Place {
   deep?: number;
 }
 
+/** A stand that is kept free for planes that come and go, and the way to and from the runway. */
+export interface Gate {
+  x: number;
+  y: number;
+  /** Where the nose points. */
+  dx: number;
+  dy: number;
+  /** x and y of every spot: from the taxiway behind the stand to the start of the runway, and back. */
+  out: Float32Array;
+  into: Float32Array;
+}
+/** The runway in use at an airport, in the direction they take off and land. */
+export interface Airfield {
+  small: boolean;
+  ax: number;
+  ay: number;
+  bx: number;
+  by: number;
+  gates: Gate[];
+  /** Bridges to a runway in the sea: x and y of both ends. */
+  bridges: Float32Array[];
+}
+
 export interface Built {
   index: number;
   places: Place[];
+  /** One for every airport with room for planes that move. */
+  airfields: Airfield[];
   /** Kind = zone; a pocket park is a lot of the zone "parks". */
   lots: PolySet;
   /** Per lot: which building stands on it, or -1. */

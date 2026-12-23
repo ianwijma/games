@@ -141,6 +141,20 @@ void main() {
   } else if (s == ${S.wood}) {
     // Leaves and moss under the trees.
     n = n * 2.6 + (hash(ivec2(floor(vPos / 9.0)), 6) - 0.5) * 0.4;
+  } else if (s == ${S.prairie} || s == ${S.savanna} || s == ${S.scrub} || s == ${S.marsh}) {
+    // Wild ground runs from one colour into another in loose patches.
+    float lies = drift(vPos / 34.0, 54);
+    vec3 other = s == ${S.prairie} ? vec3(0.37, 0.41, 0.20) : s == ${S.savanna} ? vec3(0.47, 0.42, 0.21) : s == ${S.scrub} ? vec3(0.47, 0.33, 0.20) : vec3(0.15, 0.21, 0.15);
+    c = mix(c, other, smoothstep(0.05, 0.45, lies));
+    n = n * 2.0 + (hash(ivec2(floor(vPos / 7.0)), 55) > 0.8 ? -0.2 : 0.0) * seen(5.0);
+  } else if (s == ${S.dunes} || s == ${S.redsand}) {
+    // Dunes: long bent ridges with a light and a dark side, and ripples from close by.
+    bool gold = s == ${S.dunes};
+    float bent = drift(vPos / 420.0, 56) * 1.1 + drift(vPos / 110.0, 57) * 0.22;
+    float ridge = fract((vPos.x * 0.35 + vPos.y) / (gold ? 105.0 : 190.0) + bent);
+    n += (ridge < 0.62 ? ridge * 0.34 : -0.24) * (gold ? 0.9 : 0.45) * (0.25 + 0.75 * seen(9.0));
+    n += (mod(floor(vPos.y + 2.0 * sin(vPos.x * 0.15)), 3.0) < 1.0 ? -0.06 : 0.02) * seen(1.0);
+    if (!gold) c = mix(c, vec3(0.50, 0.29, 0.16), smoothstep(0.1, 0.5, drift(vPos / 120.0, 58)));
   } else if (s == ${S.meadow} || s == ${S.dirt}) {
     n *= 1.7;
   } else if (s == ${S.flowers}) {
@@ -489,7 +503,9 @@ void main() {
   float mid = vInfo.w == 1 ? abs(half_ - across) : max(half_ - across, 1.0);
   float a = 0.0;
   vec3 c = vec3(0.62, 0.55, 0.60);
-  float fromCorner = min(vInfo.y == 1 ? along : 1e6, vInfo.z == 1 ? len - along : 1e6);
+  // A corner is 1, and more when the zebra moves away from it to meet the half across the road.
+  float fromCorner = min(vInfo.y > 0 ? along - float(vInfo.y - 1) / 8.0 : 1e6,
+    vInfo.z > 0 ? len - along - float(vInfo.z - 1) / 8.0 : 1e6);
   bool open_ = fromCorner > 6.0;
   float dash = step(mod(vRun, 9.0), 4.0);
   if (vInfo.x == 5) {
@@ -799,8 +815,14 @@ export const SOLID_FRAGMENT = `${LIGHT}${SHEER}
 in vec3 vAt;
 flat in vec4 vLook;
 flat in vec2 vLight;
+uniform float uThin;  // 0: all of it is there, 1: nothing. In between it goes pixel by pixel.
 out vec4 colour;
 void main() {
+  if (uThin > 0.0) {
+    ivec2 at = ivec2(gl_FragCoord.xy) & 3;
+    int order = (((at.x ^ at.y) & 1) << 3) | ((at.y & 1) << 2) | ((((at.x ^ at.y) >> 1) & 1) << 1) | ((at.y >> 1) & 1);
+    if ((float(order) + 0.5) / 16.0 < uThin) discard;
+  }
   int pattern = int(vLook.a + 0.5);
   vec3 c = vLook.rgb;
   if (pattern == ${PATTERN.light}) {

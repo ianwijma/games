@@ -4,11 +4,16 @@
  * things. The names and the ideas are in docs/crime-or-die/research/31-shops-and-interiors.md.
  */
 import type { ZoneName } from "../map/index";
+import { BACK } from "./back";
+import type { CasinoFloor } from "./casino";
 import { CHAINS } from "./chains";
+import { type DiningStyle, withDining } from "./dining";
 import { FAMILY } from "./family";
 import { GADGETS } from "./gadgets";
+import { NIGHT } from "./games";
 import type { Family } from "./names";
 import { BOTTLES, GREEN, HIGH_END, TRAINS } from "./special";
+import { STREETS } from "./streets";
 import { made } from "./variant";
 
 export type Rgb = readonly [number, number, number];
@@ -105,6 +110,89 @@ export const THING_SIZE = {
   timber: [4, 1, 2.4],
   mower: [1.5, 1, 1],
   barbecue: [1.5, 1, 1.2],
+  stall: [1.5, 1.5, 1.9],
+  basins: [2, 0.5, 1.7],
+  // Post, butchers, florists and restaurants.
+  parcels: [2, 1, 1.7],
+  lockers: [2, 0.5, 1.9],
+  rope: [3, 0.5, 1],
+  icecase: [2, 1, 1],
+  hams: [2, 0.5, 2],
+  flowers: [1, 1, 1.1],
+  wheels: [1.5, 1, 1.3],
+  coffin: [2.5, 1, 0.9],
+  cloth: [2, 0.5, 1.9],
+  boards: [2, 0.5, 2.2],
+  guitars: [2, 0.5, 1.9],
+  copier: [1.5, 1, 1.2],
+  traybar: [3, 1, 1.2],
+  grilltable: [2, 2, 0.8],
+  linen: [2, 2, 0.8],
+  // Arcades: see `draw/gamethings.ts`.
+  fighter: [1, 1, 1.8],
+  lightgun: [1, 1, 1.8],
+  cocktail: [1, 1, 0.7],
+  racer: [1, 2, 1.9],
+  racers: [4, 2, 1.9],
+  moto: [1, 2, 1.8],
+  jetski: [1, 2, 1.6],
+  dance: [2, 2.5, 2.1],
+  drums: [1.5, 1.5, 1.9],
+  gunbooth: [2, 2.5, 2.3],
+  photobooth: [1.5, 1, 2],
+  hammer: [1, 1, 1.4],
+  roller: [1, 3, 1.1],
+  hoops: [1, 2.5, 2.5],
+  bigwheel: [1.5, 1, 1.4],
+  stopper: [1.5, 1.5, 1.9],
+  boxer: [1, 1.5, 2.1],
+  horserace: [5, 3, 1.2],
+  claw: [1, 1, 1.9],
+  claws: [2, 1, 1.9],
+  giantclaw: [2.5, 2.5, 2.9],
+  capsules: [2, 0.5, 1.5],
+  pusher: [1, 1, 1.9],
+  roundpusher: [2, 2, 2.2],
+  pennycarousel: [4, 4, 2.4],
+  evidence: [1, 1, 1.9],
+  picklock: [1, 1, 1.6],
+  changer: [1, 0.5, 1.5],
+  prizewall: [3, 0.5, 2.1],
+  hockey: [1.5, 2.5, 0.9],
+  pinball: [1, 1.5, 1.8],
+  pool: [1.5, 2.5, 0.8],
+  foosball: [1, 1.5, 0.9],
+  darts: [1, 0.5, 2.1],
+  // Casinos and clubs.
+  blackjack: [2.5, 2, 0.9],
+  roulette: [3, 2, 0.9],
+  craps: [4, 2, 1],
+  poker: [3.5, 2, 0.8],
+  moneywheel: [2.5, 2.5, 1.9],
+  sicbo: [3, 1.5, 0.8],
+  twoup: [5, 5, 0.3],
+  slot: [1, 1.5, 1.6],
+  bandit: [1, 1.5, 1.5],
+  slotring: [4, 4, 2.8],
+  robotroulette: [3, 3, 1],
+  taxman: [1.5, 1.5, 2.2],
+  stage: [3.5, 6, 0.7],
+  smallstage: [3, 3, 0.7],
+  dancefloor: [8, 6, 0.1],
+  djbooth: [2, 1.5, 1.2],
+  velvet: [2.5, 2.5, 0.9],
+  longtable: [4, 1.5, 0.8],
+  baccarat: [4, 2, 0.8],
+  podium: [1, 1, 1.2],
+  pitrope: [2, 0.5, 1],
+  roundbar: [6, 6, 1.1],
+  // Hotels: see `draw/hotelthings.ts`.
+  doublebed: [2, 2, 0.8],
+  shower: [1, 1, 2],
+  tvbench: [2, 0.5, 1.1],
+  suitcases: [1, 0.5, 0.7],
+  cleancart: [1.5, 1, 1],
+  pod: [1, 2, 1.8],
 } as const satisfies Record<string, readonly [number, number, number]>;
 export type ThingName = keyof typeof THING_SIZE;
 
@@ -129,7 +217,17 @@ export interface Fixture {
   tone?: number;
 }
 
-export type Effect = "snack" | "hair" | "clothes" | "shoes" | "repair" | "bag" | "coffee";
+/** `room`: the key of a hotel room. `floor`: the lift goes there. */
+export type Effect =
+  | "snack"
+  | "hair"
+  | "clothes"
+  | "shoes"
+  | "repair"
+  | "bag"
+  | "coffee"
+  | "room"
+  | "floor";
 export interface Goods {
   name: string;
   price: number;
@@ -171,6 +269,10 @@ export interface ShopKind {
   goods: readonly Goods[];
   /** Plates ride past on a belt: see `belt.ts`. */
   belt?: boolean;
+  /** Tables in pits, slots in banks and a cage: see `casino.ts`. */
+  casino?: CasinoFloor;
+  /** How the tables stand, for a place where you eat: see `dining.ts`. */
+  dining?: DiningStyle;
   /** Every one of them has a name of its own, made from this. */
   family?: Family;
 }
@@ -1748,7 +1850,10 @@ export const SHOP_KINDS: ShopKind[] = [
   ...made(BOTTLES, OWN, 1),
   ...made(GREEN, OWN, 0.35),
   ...made(GADGETS, OWN, 1.4),
-];
+  ...made(BACK, OWN, 1),
+  ...made(STREETS, OWN, 1.3),
+  ...made(NIGHT, OWN, 1),
+].map(withDining);
 
 export const shopKind = (id: string): ShopKind =>
   SHOP_KINDS.find((k) => k.id === id) ?? (SHOP_KINDS[0] as ShopKind);

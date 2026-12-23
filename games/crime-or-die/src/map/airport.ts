@@ -241,7 +241,12 @@ function placeFor(
       site.edge.some(([u, v]) => {
         const [x, y] = flat(site, u, v);
         const [dx, dy] = [x - plan.x, y - plan.y];
-        return v > 0 && dx * dx + dy * dy < core * core;
+        // Nor in the middle of a town.
+        const inTown = plan.towns.some((t) => {
+          const [ex, ey] = [x - t.x, y - t.y];
+          return ex * ex + ey * ey < t.r * t.r * 0.7;
+        });
+        return v > 0 && (inTown || dx * dx + dy * dy < core * core);
       })
     ) {
       continue;

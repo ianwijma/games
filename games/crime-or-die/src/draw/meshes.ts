@@ -5,6 +5,7 @@ import {
   type Built,
   type City,
   DESIGNS,
+  hasAwning,
   heightAt,
   type Life,
   SPOT,
@@ -16,12 +17,20 @@ import {
   type Totals,
   thingsOnBlock,
   thingsOnLot,
+  ZONES,
+  type ZoneName,
 } from "../map/index";
+import { type Garage, garagesOf } from "../play/garages";
 import { keyOf } from "../play/world";
+import { isOutOfPlace } from "../shops/fronts";
+import { hotelDoor, hotelFloors, hotelOf } from "../shops/hotel";
 import { doorOf } from "../shops/layout";
 import { exitsOf, floorsOf, type Mall, mallOf } from "../shops/mall";
 import { onMapOf, type Unit, unitsOf } from "../shops/units";
+import { type AlleyItem, alleysOf } from "../traffic/alleys";
 import { type Fence, fencesOf } from "../traffic/fences";
+import { drawAlleyItem } from "./alleys";
+import { type Bed, bedsOf, drawBed } from "./beds";
 import { drawFence } from "./fences";
 import { Packer, type Tile, tilesOf } from "./gl";
 import type { Prop, SpriteLook } from "./palette";
@@ -86,7 +95,8 @@ function building(out: Packer, b: Built, i: number) {
       (part.shop ? 1 + at(BUILDING.corner) : 0) + (part.turned ? 8 : 0) + 16 * zone,
     );
   }
-  for (const part of parts) {
+  const cloth = hasAwning(DESIGNS[kind]?.name ?? "", ZONES[zone] as ZoneName, at(BUILDING.dice));
+  for (const part of cloth ? parts : []) {
     if (!part.shop) continue;
     // The awning over the shop windows, hanging out over the pavement.
     const v = (part.y0 - 0.5) * depth - AWNING / 2;
@@ -95,6 +105,18 @@ function building(out: Packer, b: Built, i: number) {
     const u = (from + to) / 2;
     out.f(x + u * ux - v * uy, y + u * uy + v * ux, ux, uy, to - from - 1, AWNING);
     out.f(3.2, 3.6, 0, at(BUILDING.dice), kind + 256 * CLOTH, 16 * zone);
+    // On a corner it goes on round the side.
+    const long = (part.y1 - part.y0) * depth;
+    const mid = ((part.y0 + part.y1) / 2 - 0.5) * depth;
+    for (const [bit, on, s] of [
+      [1, part.x0 < 0.02, -1],
+      [2, part.x1 > 0.98, 1],
+    ] as const) {
+      if (!on || (at(BUILDING.corner) & bit) === 0) continue;
+      const side = (s < 0 ? from : to) + (s * AWNING) / 2;
+      out.f(x + side * ux - mid * uy, y + side * uy + mid * ux, -uy, ux, long - 1, AWNING);
+      out.f(3.2, 3.6, 0, at(BUILDING.dice), kind + 256 * CLOTH, 16 * zone);
+    }
   }
 }
 
@@ -187,6 +209,8 @@ export interface PatchEntry {
   y1: number;
   parts: { island: number; blocks: number[]; lots: number[]; shops: number[]; spots: number[] }[];
   fences?: Fence[];
+  beds?: Bed[];
+  alleys?: AlleyItem[];
 }
 export type PatchIndex = Map<string, PatchEntry>;
 
@@ -226,7 +250,8 @@ export function indexPatches(city: City): PatchIndex {
     }
     for (let b = 0; b < island.buildingKind.length; b++) {
       const design = DESIGNS[island.buildingKind[b] as number];
-      if (!design?.parts.some((p) => p.shop) && !design?.name.startsWith("mall-")) continue;
+      const other = design?.name.startsWith("mall-") || design?.name === "parking-garage";
+      if (!design?.parts.some((p) => p.shop) && !other) continue;
       const at = b * BUILDING_STRIDE;
       const [x, y] = [island.buildings[at] as number, island.buildings[at + 1] as number];
       const { patch, part } = entry(x, y);
@@ -243,22 +268,33 @@ export function indexPatches(city: City): PatchIndex {
       reach(patch, x, y);
     }
   });
-  for (const f of fencesOf(city).all) {
-    const key = `${Math.floor(f.x / THING_PATCH)},${Math.floor(f.y / THING_PATCH)}`;
+  /** The patch where something with these points begins, made big enough for all of them. */
+  const patchOf = (xs: readonly number[], ys: readonly number[]): PatchEntry => {
+    const [x, y] = [xs[0] as number, ys[0] as number];
+    const key = `${Math.floor(x / THING_PATCH)},${Math.floor(y / THING_PATCH)}`;
     let patch = index.get(key);
     if (!patch) {
-      patch = { x0: f.x, y0: f.y, x1: f.x, y1: f.y, parts: [] };
+      patch = { x0: x, y0: y, x1: x, y1: y, parts: [] };
       index.set(key, patch);
     }
+    [patch.x0, patch.y0] = [Math.min(patch.x0, ...xs), Math.min(patch.y0, ...ys)];
+    [patch.x1, patch.y1] = [Math.max(patch.x1, ...xs), Math.max(patch.y1, ...ys)];
+    return patch;
+  };
+  for (const f of fencesOf(city).all) {
+    const patch = patchOf([f.x, f.x + f.dx * f.long], [f.y, f.y + f.dy * f.long]);
     patch.fences ??= [];
     patch.fences.push(f);
-    for (const [x, y] of [
-      [f.x, f.y],
-      [f.x + f.dx * f.long, f.y + f.dy * f.long],
-    ] as const) {
-      [patch.x0, patch.y0] = [Math.min(patch.x0, x), Math.min(patch.y0, y)];
-      [patch.x1, patch.y1] = [Math.max(patch.x1, x), Math.max(patch.y1, y)];
-    }
+  }
+  for (const b of bedsOf(city)) {
+    const patch = patchOf(b.shape.x, b.shape.y);
+    patch.beds ??= [];
+    patch.beds.push(b);
+  }
+  for (const i of alleysOf(city).items) {
+    const patch = patchOf([i.x], [i.y]);
+    patch.alleys ??= [];
+    patch.alleys.push(i);
   }
   return index;
 }
@@ -368,6 +404,10 @@ export function thingPatch(
     put(thingProp(kind, zone, dice), kind, x, y, dx, dy, dice);
   };
   for (const f of index.get(key)?.fences ?? []) drawFence(solids, f, taken);
+  for (const b of index.get(key)?.beds ?? []) drawBed(solids, b);
+  for (const i of index.get(key)?.alleys ?? []) {
+    if (!taken?.has(i.key)) drawAlleyItem(solids, glows, i);
+  }
   for (const e of index.get(key)?.parts ?? []) {
     for (const b of e.blocks) thingsOnBlock(city, totals, e.island, b, emit);
     for (const l of e.lots) thingsOnLot(city, totals, e.island, l, emit);
@@ -377,10 +417,16 @@ export function thingPatch(
       const at = (k: number) => island.spots[s * SPOT_STRIDE + k] as number;
       const kind = island.spotKind[s] as number;
       if (empty(SPOT_LIFE[kind]) || taken?.has(`spot:${e.island}:${s}`)) continue;
+      if (isOutOfPlace(city, kind, at(0), at(1))) continue;
       put(SPOTS[kind] as Prop, -1, at(0), at(1), at(2), at(3), diceOf(s), at(4));
     }
     for (const s of e.shops) {
       const at = (k: number) => island.buildings[s * BUILDING_STRIDE + k] as number;
+      if (DESIGNS[island.buildingKind[s] as number]?.name === "parking-garage") {
+        const garage = garagesOf(city).byKey(e.island, s);
+        if (garage) wayIn(garage, solids, glows, signs);
+        continue;
+      }
       const front = DESIGNS[island.buildingKind[s] as number]?.parts[0]?.y0 ?? 0;
       const out = at(BUILDING.depth) * (0.5 - front) + 2;
       const width = at(BUILDING.width);
@@ -410,6 +456,8 @@ export function thingPatch(
       for (const unit of unitsOf(city, house)) shopFront(unit, solids, glows, signs);
       const mall = mallOf(city, house);
       if (mall) mallDoors(mall, solids, glows, signs);
+      const hotel = mall ? null : hotelOf(city, house);
+      if (hotel) hotelDoorway(hotel, solids, glows, signs);
       buildingSigns(
         house,
         island.buildingKind[s] as number,
@@ -444,6 +492,27 @@ function shopFront(u: Unit, solids: Solids, glows: Packer, signs: Packer) {
   const [board, letters] = u.kind.colours as [Colour, Colour];
   const o = solids.at(u.x, u.y, u.ux, u.uy);
   const at = (a: number, b: number) => onMapOf(u, a, b);
+  if (u.face === "alley") {
+    // A back door does not shout: a step, a small lit board over it, and a bulb.
+    o.box([door - half, door + half], [-1.3, 0], [0.03, 0.08], [58, 52, 60]);
+    o.box([door - half, door + half], [-1.3, -1.15], [0.08, 0.1], letters, PATTERN.light);
+    o.box([door - 1.9, door + 1.9], [-1.05, 0.05], [2.7, 2.9], board);
+    const dim = 0.6 + ((u.seed % 97) / 97) * 0.4;
+    putSign(
+      signs,
+      u.title.sign,
+      ...at(door, -0.5),
+      [u.ux, u.uy],
+      2.95,
+      0.2,
+      [3.6, 1],
+      letters,
+      dim,
+    );
+    glows.f(...at(door, -1.2), u.ux, u.uy, 6, 5, 0);
+    glows.b(...letters, 120);
+    return;
+  }
   const { c0, c1 } = entrance(o, door, half, board, letters);
   glows.f(...at(door, -CARPET + 0.6), u.ux, u.uy, half * 5, 7.5, 0);
   glows.b(255, 226, 170, 190);
@@ -467,6 +536,69 @@ function shopFront(u: Unit, solids: Solids, glows: Packer, signs: Packer) {
   );
   glows.f(...at(mid, -1.6), u.ux, u.uy, wide + 4, 8, 3.8);
   glows.b(...letters, 70);
+  // A corner shop has its name on the other street too.
+  const long = Math.min(u.deep - 1, 10.5);
+  for (const a of [u.corner?.left ? -1.05 : null, u.corner?.right ? u.wide + 1.05 : null]) {
+    if (a === null || long < 5) continue;
+    const [x, y] = at(a, u.deep / 2);
+    solids.at(x, y, -u.uy, u.ux).box([-long / 2, long / 2], [-1.1, 1.1], [3.55, 3.75], board);
+    putSign(signs, u.title.sign, x, y, [-u.uy, u.ux], 3.8, 0.31, [long - 0.3, 2.1], letters, mood);
+    glows.f(x, y, -u.uy, u.ux, long + 4, 8, 3.8);
+    glows.b(...letters, 70);
+  }
+}
+
+/** Where you drive into a car park building: a wide mat with arrows, and its sign beside it. */
+function wayIn(g: Garage, solids: Solids, glows: Packer, signs: Packer) {
+  const [board, letters]: [Colour, Colour] = [
+    [36, 62, 128],
+    [255, 226, 110],
+  ];
+  const { ux, uy } = g.house;
+  const mid = (g.door[0] + g.door[1]) / 2;
+  const o = solids.at(...g.toMap(0, 0), ux, uy);
+  entrance(o, mid, (g.door[1] - g.door[0]) / 2, board, letters);
+  const [from, to] = [g.door[1] + 0.8, g.door[1] + 11];
+  o.box([from, to], [-2.4, 0.05], [3.55, 3.75], board);
+  const at = (a: number, b: number) => g.toMap(a, b);
+  const middle = (from + to) / 2;
+  putSign(signs, "PARKING", ...at(middle, -1.15), [ux, uy], 3.8, 0.34, [9.8, 2.2], letters);
+  glows.f(...at(mid, -3.4), ux, uy, 13, 9, 0);
+  glows.b(255, 226, 170, 200);
+  glows.f(...at(middle, -1.6), ux, uy, 14, 8, 3.8);
+  glows.b(...letters, 60);
+}
+
+/** The way into a hotel: a canopy over the pavement with its name, wide or squeezed between two shops. */
+function hotelDoorway(hotel: Mall, solids: Solids, glows: Packer, signs: Packer) {
+  const [ground] = hotelFloors(hotel);
+  const site = hotel.hotel?.site;
+  if (!ground || !site) return;
+  const [board, letters] = ground.kind.colours as [Colour, Colour];
+  const { a, half } = hotelDoor(site);
+  const o = solids.at(ground.x, ground.y, ground.ux, ground.uy);
+  entrance(o, a, half, board, letters);
+  const at = (p: number, q: number) => onMapOf(ground, p, q);
+  const along: [number, number] = [ground.ux, ground.uy];
+  glows.f(...at(a, -3.4), ...along, half * 7, 9, 0);
+  glows.b(255, 226, 170, 220);
+  // The canopy is higher than every awning, so its letters lie free.
+  const wide = site.style === "grand" ? 6.2 : 4.8;
+  const [far, near] = [-5.4, -2.5];
+  o.box([a - wide, a + wide], [far, near], [4.6, 4.9], board);
+  for (const s of [-1, 1]) {
+    const p = a + s * (wide - 0.3);
+    o.box([p - 0.14, p + 0.14], [far + 0.2, far + 0.48], [0, 4.6], [70, 64, 78]);
+    // Bulbs along both ends.
+    for (let q = far + 0.3; q < near; q += 0.6) {
+      o.box([p - 0.1, p + 0.1], [q, q + 0.22], [4.9, 5], letters, PATTERN.light);
+    }
+  }
+  const middle = (far + near) / 2;
+  const size: [number, number] = [wide * 2 - 1.4, 2.4];
+  putSign(signs, ground.title.sign, ...at(a, middle), along, 5, 0.42, size, letters);
+  glows.f(...at(a, middle), ...along, wide * 2 + 4, 8, 5);
+  glows.b(...letters, 90);
 }
 
 /** Every door of a mall, with its name beside the ones at the front and the back. */

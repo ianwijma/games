@@ -68,14 +68,13 @@ export class Taken {
   }
 }
 
-/** The mouths of the river and the storm channel, from the coast road out to sea. */
-export function mouthsTaken(waters: Water[]): Taken {
+/** The river and the storm channel, out to sea. In between they can run along the coast too. */
+export function riversTaken(waters: Water[]): Taken {
   const taken = new Taken();
   for (const water of waters) {
     const s = new Stream(water);
-    // Only the ends reach the coast. A river that rises inland has one end.
-    for (let at = 0; at < s.count - 1; at += 0.5) {
-      if (at > water.town[0] && at < water.town[1] - 1) continue;
+    // Every 14 metres, so the circles leave no gaps.
+    for (let at = 0; at < s.count - 1; at += Math.min(0.5, 14 / s.step(Math.floor(at)))) {
       const wide = s.half(at) + 8;
       const across = Math.max(1, Math.ceil(wide / 11));
       for (let k = -across; k <= across; k++) {
@@ -91,7 +90,7 @@ export function mouthsTaken(waters: Water[]): Taken {
  * of a river.
  */
 export function roadsTaken(bridges: Bridge[], { index, city }: Coast, waters: Water[]): Taken {
-  const taken = mouthsTaken(waters);
+  const taken = riversTaken(waters);
   const points = city.length / 2;
   for (let i = 0; i < points; i++) {
     const [x, y] = [city[i * 2] as number, city[i * 2 + 1] as number];

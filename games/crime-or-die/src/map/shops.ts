@@ -23,6 +23,38 @@ export interface House {
   design: number;
 }
 
+/** Of how many buildings with shops the front has a cloth awning. Never in industry: nobody strolls there. */
+const AWNINGS: Partial<Record<ZoneName, number>> = {
+  downtown: 0.3,
+  waterfront: 0.6,
+  "rich-side": 0.6,
+  "poor-side": 0.65,
+  suburbs: 0.5,
+  "leisure-coast": 0.75,
+  parks: 1,
+};
+/** They have a front of their own: a canopy, a big sign, or just a wall with a door. */
+const PLAIN = new Set([
+  "casino",
+  "gas-station",
+  "drive-through",
+  "supermarket",
+  "big-box",
+  "warehouse-club",
+  "furniture-store",
+  "strip-mall",
+  "grand-hotel",
+  "capsule-hotel",
+  "landmark-tower",
+  "department-store",
+  "theatre",
+  "cinema",
+  "warehouse",
+]);
+export function hasAwning(design: string, zone: ZoneName, dice: number): boolean {
+  return !PLAIN.has(design) && (dice * 41.7) % 1 < (AWNINGS[zone] ?? 0);
+}
+
 /** The width of one shop, in metres. The awnings use it too. */
 export const SHOP = 9;
 
@@ -35,7 +67,6 @@ const STREET: Partial<Record<ZoneName, Partial<Record<Front, number>>>> = {
   "poor-side": { cafe: 12, fruit: 30, clothes: 12, bar: 18, plain: 28 },
   suburbs: { cafe: 24, fruit: 12, ice: 14, plain: 50 },
   "leisure-coast": { cafe: 46, ice: 16, bar: 22, clothes: 8, plain: 8 },
-  industry: { bar: 14, cafe: 10, plain: 76 },
 };
 
 function pick<K extends string>(weights: Partial<Record<K, number>>, rng: Rng): K {
@@ -68,7 +99,7 @@ export function dressShops(
 ) {
   const design = DESIGNS[h.design] as Design;
   const kinds = STREET[ZONES[h.zone] as ZoneName];
-  if (!kinds || busy <= 0) return;
+  if (!kinds || busy <= 0 || design.name === "casino") return;
   const deep = Math.min(4.4, room - 2.1);
   const sides: { from: Point; along: Point; out: Point; long: number }[] = [];
   const side = (

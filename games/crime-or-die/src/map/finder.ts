@@ -110,14 +110,27 @@ export class Finder {
 
   /** The zone at a spot. On a road that is the zone of the closest block. */
   zoneAt(x: number, y: number): ZoneName | null {
+    return this.closest(x, y)?.zone ?? null;
+  }
+  /** The part of an island with its own name at a spot, or on a road the one beside it. */
+  areaAt(x: number, y: number): { name: string; zone: ZoneName; island: string } | null {
+    const at = this.closest(x, y);
+    const island = this.city.islands[at?.island ?? -1];
+    const district = island?.districts[island.blockDistrict[at?.block ?? -1] ?? -1];
+    return at && island && district
+      ? { name: district.name, zone: at.zone, island: island.name }
+      : null;
+  }
+  /** The block at a spot, or on a road one beside it. */
+  private closest(x: number, y: number): BlockAt | null {
     const here = this.blockAt(x, y);
-    if (here) return here.zone;
+    if (here) return here;
     for (const r of [9, 17, 26]) {
       for (let k = 0; k < 8; k++) {
         // Eight ways round, without a sine: this is close enough.
         const [dx, dy] = AROUND[k] as readonly [number, number];
         const near = this.blockAt(x + dx * r, y + dy * r);
-        if (near) return near.zone;
+        if (near) return near;
       }
     }
     return null;

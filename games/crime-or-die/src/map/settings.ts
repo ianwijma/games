@@ -102,7 +102,7 @@ const ZONE_START: Record<Shared, number[]> = {
   "rich-side": [10, 4, 10, 112, 185, 52, 52, 55, 4, 25, 3, 15, 4],
   "poor-side": [12, 3, 6, 110, 150, 44, 52, 66, 0, 55, 4, 50, 16],
   suburbs: [0, 1, 2, 112, 230, 40, 52, 26, 9, 10, 4, 10, 2],
-  industry: [14, 1, 3, 250, 320, 120, 118, 55, 8, 0, 10, 0, 0],
+  industry: [14, 1, 3, 250, 320, 120, 118, 50, 14, 0, 10, 0, 0],
   "leisure-coast": [7, 2, 8, 110, 170, 58, 52, 55, 3, 40, 5, 25, 5],
   countryside: [7, 1, 2, 460, 620, 150, 150, 6, 24, 0, 45, 0, 0],
   parks: [8, 0, 0, 380, 420, 0, 0, 0, 0, 0, 0, 0, 0],
@@ -155,8 +155,49 @@ SPORT_SETTINGS.push(
   ),
 );
 
+const wild = (name: string, label: string, value: number, hint?: string) =>
+  num(ZONE_LABELS.countryside, `wild-${name}`, label, value, [0, 100], [0, 100], 5, {
+    hint: hint ?? "How much of it, compared with the others. 0 leaves it out",
+  });
 /** What the countryside is used for. The lots and buildings of the zone are for small farms. */
 const FARM_SETTINGS: Setting[] = [
+  num(ZONE_LABELS.countryside, "wild-share", "Wild land", 45, [0, 100], [0, 100], 5, {
+    unit: "%",
+    hint: "How much of the countryside is nature. The rest is farms. 0% has no nature",
+  }),
+  {
+    kind: "choice",
+    group: ZONE_LABELS.countryside,
+    name: "wild-climate",
+    label: "Climate",
+    value: "mixed",
+    options: [
+      { value: "mixed", label: "Another one on every island" },
+      { value: "green", label: "Green: grass, woods and marsh" },
+      { value: "mild", label: "Mild: green, with some savannah and bush" },
+      { value: "dry", label: "Dry: savannah, bush and desert" },
+      { value: "all", label: "Everything, from marsh to desert" },
+    ],
+    hint: "Neighbours always fit: a marsh never lies beside a desert",
+  },
+  wild("grassland", "Grassland", 25),
+  wild("woodland", "Woodland", 25),
+  wild("wetland", "Wetland", 12),
+  wild("savannah", "Savannah", 15),
+  wild("bushland", "Bushland", 18),
+  wild("desert", "Desert", 20),
+  {
+    kind: "choice",
+    group: ZONE_LABELS.countryside,
+    name: "desert-kind",
+    label: "Kind of desert",
+    value: "mixed",
+    options: [
+      { value: "mixed", label: "Another one on every island" },
+      { value: "sandy", label: "Golden dunes" },
+      { value: "red", label: "Red sand and rocks" },
+    ],
+  },
   {
     kind: "choice",
     group: ZONE_LABELS.countryside,
@@ -203,6 +244,46 @@ function zoneSettings(zone: Shared): Setting[] {
   if (zone !== "suburbs") {
     out.push(
       num(g, `${zone}-share`, "Share of the land", at(0), [0, 40], [0, 100], 1, { unit: "%" }),
+    );
+  }
+  if (zone === "downtown") {
+    out.push(
+      {
+        kind: "choice",
+        group: g,
+        name: "downtown-place",
+        label: "Where it lies",
+        value: "mixed",
+        options: [
+          { value: "mixed", label: "Another place per island" },
+          { value: "centre", label: "In the centre" },
+          { value: "harbour", label: "At the harbour" },
+          { value: "north", label: "At the top" },
+          { value: "east", label: "On the right" },
+          { value: "south", label: "At the bottom" },
+          { value: "west", label: "On the left" },
+        ],
+        hint: "The roads and the other areas grow round it",
+      },
+      num(g, "downtown-away", "How far from the centre", 52, [20, 70], [0, 78], 2, {
+        unit: "%",
+        hint: "Of the way to the coast. Not used when it lies in the centre",
+      }),
+      {
+        kind: "choice",
+        group: g,
+        name: "more-centres",
+        label: "More cities and towns",
+        value: "mixed",
+        options: [
+          { value: "mixed", label: "Another mix per island" },
+          { value: "none", label: "None, one city per island" },
+          { value: "towns", label: "One or two towns" },
+          { value: "city", label: "A second city" },
+          { value: "both", label: "A second city and a town" },
+        ],
+        hint: "Only on islands that are big enough, with open land in between and a highway that joins them",
+      },
     );
   }
   const open = zone === "countryside" ? 2 : 1;
@@ -652,6 +733,14 @@ export const MAP_SETTINGS: Setting[] = [
   num("Buildings", "malls", "Shopping malls", 100, [0, 200], [0, 500], 10, {
     unit: "%",
     hint: "Big ones with many floors downtown, low ones with a car park or under flats elsewhere",
+  }),
+  num("Buildings", "schools", "Schools", 100, [0, 200], [0, 500], 10, {
+    unit: "%",
+    hint: "A block of their own, with a yard, a field and buses",
+  }),
+  num("Buildings", "hospital-plots", "Big hospitals", 100, [0, 200], [0, 500], 10, {
+    unit: "%",
+    hint: "A block of their own, with a helipad, a garden and an ambulance bay",
   }),
   num("Buildings", "roof-terraces", "Roofs with a terrace", 45, [0, 100], [0, 100], 1, {
     unit: "%",

@@ -119,18 +119,18 @@
   </div>
 </main>
 <script>
-(function () {
-  var $ = function (id) { return document.getElementById(id); };
+(() => {
+  var $ = (id) => document.getElementById(id);
   function fmt(n) { return "$" + Math.round(n).toLocaleString("en-US"); }
   function calc() {
     var base = +$("base").value, rep = +$("rep").value, combo = +$("combo").value, heat = +$("heat").value;
     $("repv").textContent = rep; $("combov").textContent = combo; $("heatv").textContent = heat;
-    var v = base * Math.pow(0.85, rep) * combo * (1 + heat * 0.2) * ($("fat").checked ? 0.75 : 1);
+    var v = base * 0.85 ** rep * combo * (1 + heat * 0.2) * ($("fat").checked ? 0.75 : 1);
     $("out").textContent = fmt(v);
     var air = +$("air").value; $("airv").textContent = air;
     $("jout").textContent = fmt(Math.floor(air / 0.5) * 20);
   }
-  ["base", "rep", "combo", "heat", "fat", "air"].forEach(function (id) { $(id).addEventListener("input", calc); });
+  ["base", "rep", "combo", "heat", "fat", "air"].forEach((id) => { $(id).addEventListener("input", calc); });
   calc();
 })();
 </script>
