@@ -58,6 +58,8 @@ import {
   type PatchIndex,
   thingPatch,
 } from "./meshes";
+import { Flow } from "../traffic/flow";
+import { Life as LifeSolids } from "./life";
 import { type RideId, Rides } from "./rides";
 import {
   BUILDING_FRAGMENT,
@@ -97,7 +99,11 @@ export interface Stats {
   things: number;
   /** Patches of small things that are still to be worked out. */
   waiting: number;
+  /** Cars, trams, buses and people that move, and the milliseconds they took. */
+  alive: number;
+  living: number;
 }
+const NO_STATS: Stats = { calls: 0, triangles: 0, things: 0, waiting: 0, alive: 0, living: 0 };
 
 const GROUND_FIELDS: Field[] = [
   { place: 0, size: 2 },
@@ -162,6 +168,8 @@ interface Things {
   born: number;
 }
 
+/** Bytes of one pool of light: see `GLOW_FIELDS`. */
+const GLOW_BYTES = 32;
 /** Milliseconds a new building takes to rise. */
 const RISE = 900;
 /** From higher than this, in metres of map on the screen, cranes and ships are left out. */
@@ -188,7 +196,7 @@ function boundsOf(points: Float32Array, margin: number): Bounds {
 export class CityView {
   camera: Camera = { x: 0, y: 0, height: 12_000 };
   look: Settings = defaults();
-  stats: Stats = { calls: 0, triangles: 0, things: 0, waiting: 0 };
+  stats: Stats = { ...NO_STATS };
   labels: Label[] = [];
   /** Banks, hospitals, jumps and so on, of the islands that are there. */
   places: Place[] = [];
@@ -252,6 +260,11 @@ export class CityView {
   private moment = 0;
   /** What drives at this moment. Filled again in every frame. */
   private readonly riding: Mesh;
+  /** Cars, people and traffic lights near the camera. There once the city is complete. */
+  flow: Flow | null = null;
+  private alive: LifeSolids | null = null;
+  private readonly living: Mesh;
+  private readonly beams: Mesh;
   /** Cranes, ships and towers, per island. */
   private bigs: Layer[] = [];
   private buildings: Patch[] = [];
@@ -311,6 +324,16 @@ export class CityView {
     // The sea follows the camera; its corners are filled in every frame.
     this.sea = makeMesh(gl, new Uint8Array(6 * 12), GROUND_FIELDS);
     this.riding = makeMesh(gl, new Uint8Array(0), SOLID_FIELDS, this.box);
+    this.living = makeMesh(gl, new Uint8Array(0), SOLID_FIELDS, this.box);
+    this.beams = makeMesh(gl, new Uint8Array(0), GLOW_FIELDS, this.square);
+  }
+
+  /** Gives a mesh that changes every frame what it has to draw now. */
+  private refill(mesh: Mesh, data: Uint8Array<ArrayBuffer>, stride: number) {
+    const { gl } = this;
+    mesh.count = data.byteLength / stride;
+    gl.bindBuffer(gl.ARRAY_BUFFER, mesh.buffer);
+    gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW);
   }
 
   /** Forgets the city, for a new one. */
@@ -350,6 +373,9 @@ export class CityView {
     this.transit = [];
     this.dug = 0;
     this.rides.clear();
+    this.rides.live = null;
+    this.flow = null;
+    this.alive = null;
     this.follow = null;
   }
 
@@ -460,6 +486,9 @@ export class CityView {
         if (!city) return;
         this.totals = measure(city.islands);
         this.index = indexPatches(city);
+        this.flow = new Flow(city, this.rides.street());
+        this.rides.live = this.flow;
+        this.alive = new LifeSolids(city.terrain);
         return;
       }
     }
@@ -600,7 +629,7 @@ export class CityView {
     if (with_) [camera.x, camera.y] = [with_.x, with_.y];
     this.resize();
     this.frame++;
-    this.stats = { calls: 0, triangles: 0, things: 0, waiting: 0 };
+    this.stats = { ...NO_STATS };
     const on = (name: string) => look[name] === true;
     const share = (name: string) => numberOf(look, name) / 100;
     const wide = this.width / this.height;
@@ -747,7 +776,9 @@ export class CityView {
       return this.riding;
     };
     const riding = on("show-cars") && camera.height < RIDES;
+    const lively = this.enliven(view, floor);
     if (riding && floor >= 0) solids.push(ride((own) => isSeen(own, floor)));
+    if (lively) solids.push(this.living);
     if (on("show-shadows")) {
       // All shadows lie at one height, so where two overlap it does not get darker.
       for (const program of [this.programs.shadow, this.programs.solidShadow]) {
@@ -806,6 +837,7 @@ export class CityView {
       gl.uniform1f(p.at("uGlow"), glow);
       for (const t of things) copies(t.glows, this.square.count);
       for (const s of this.stopGlows) if (visible(s.bounds)) copies(s.mesh, this.square.count);
+      if (lively) copies(this.beams, this.square.count);
       gl.depthMask(true);
     }
     if (floor < 0) {
@@ -836,6 +868,28 @@ export class CityView {
       }
     }
     gl.bindVertexArray(null);
+  }
+
+  /** Lets the streets live up to this moment, and hands them to the graphics card. */
+  private enliven(view: Bounds, floor: number): boolean {
+    const { flow, alive, camera, look } = this;
+    if (!flow || !alive || camera.height > RIDES || floor < 0) return false;
+    const [cars, people] = [look["show-cars"] === true, look["show-people"] === true];
+    if (!cars && !people) return false;
+    const start = performance.now();
+    const hour = numberOf(look, "time-of-day");
+    const day = hour < 5 ? 0.35 : hour < 7 ? 0.7 : hour < 21 ? 1 : 0.65;
+    flow.cars = cars ? numberOf(look, "traffic") * day : 0;
+    // Nobody can see a person from high up.
+    flow.walkers = people && camera.height < 520 ? numberOf(look, "walkers") * day : 0;
+    flow.hour = hour;
+    flow.advance(this.moment, view);
+    alive.fill(flow, this.moment, view, camera.height, people);
+    this.refill(this.living, alive.solids.out.done(), SOLID_BYTES);
+    this.refill(this.beams, alive.glows.done(), GLOW_BYTES);
+    this.stats.alive = flow.bodies.length + flow.people.walkers.length;
+    this.stats.living = performance.now() - start;
+    return true;
   }
 
   /** Builds the metro of the islands that have none yet. Only when someone looks at it. */

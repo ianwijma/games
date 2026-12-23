@@ -603,7 +603,10 @@ export class Roads {
             : out[Math.min(lane.index, out.length - 1)];
       if (!next) continue;
       const line = over(lane.line, arm, next.line, to);
-      const speed = straight > 0.93 ? 30 : straight > 0.75 ? 10 : 4 + straight * 3 + 1.6;
+      // The wider the bend, the faster. A big junction has very wide ones.
+      const angle = Math.acos(Math.max(-1, Math.min(1, straight)));
+      const wide = (line.long * 0.7) / Math.max(0.1, angle);
+      const speed = straight > 0.93 ? 30 : Math.max(4.2, Math.min(16, Math.sqrt(3.2 * wide)));
       const turn = { id: this.turnCount++, junction, from: arm, to, line, next, speed };
       all.push({ turn, side });
     }

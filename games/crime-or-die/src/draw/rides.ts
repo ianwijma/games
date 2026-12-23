@@ -16,6 +16,7 @@ import {
   type TransitLine,
   titleOf,
 } from "../map/index";
+import type { Flow, Service as StreetLine } from "../traffic/flow";
 import type { Bounds } from "./gl";
 import { DARK, PAPER } from "./palette";
 import { type Halt, type Leg, legsOf } from "./routes";
@@ -32,6 +33,12 @@ const CARS: Record<
   metro: { cars: 5, long: 17, wide: 2.8, floor: 0.4, high: 3.2 },
   bus: { cars: 1, long: 12, wide: 2.55, floor: 0.3, high: 2.9 },
 };
+
+/**
+ * On the street it can go this much faster than its timetable says. So who waited for a red light or a
+ * queue is back on time at one of the next stops.
+ */
+const SPARE: Record<System, number> = { tram: 1.3, express: 1, metro: 1, bus: 1.45 };
 
 /** What it does from one moment on: stand at a stop, or ride to the next one. */
 interface Phase {
@@ -125,7 +132,9 @@ export class Rides implements Timetable {
         const ride = (from: number, to: number, half?: Phase["half"]) => {
           phases.push({ time, leg: n, from, to, ...(half ? { half } : {}) });
           const metres = to - from;
-          time += half ? rideTime(system, metres * 2) / 2 : rideTime(system, metres);
+          time += half
+            ? rideTime(system, metres * 2) / 2
+            : rideTime(system, metres) * SPARE[system];
         };
         if (leg.from === "sea") ride(0, first, "from");
         halts.forEach((halt, k) => {
@@ -194,9 +203,43 @@ export class Rides implements Timetable {
     return { every, round: s.round, comes, leaves: comes.map((time) => time + wait) };
   }
 
+  /** Trams and buses near the camera drive for real: then this knows better than the timetable. */
+  live: Flow | null = null;
+
+  /** Everything that drives on the street, for the traffic there. */
+  street(): StreetLine[] {
+    return this.services.flatMap((s, id): StreetLine[] => {
+      const { system } = s.line;
+      if (system !== "tram" && system !== "bus") return [];
+      const { cars, long, wide } = CARS[system];
+      const legs = s.legs.map(({ route, ring }) => ({
+        long: route.long,
+        ring,
+        spot: (at: number) => route.spot(at),
+      }));
+      const place = (number: number, now: number) => {
+        const [leg, at] = this.planned(s, number, now) ?? [];
+        return leg && at !== undefined ? { leg: s.legs.indexOf(leg), at } : null;
+      };
+      const timeOf = (number: number, now: number) => this.timeOf(s, number, now);
+      const own = { id, kind: system, long: cars * long, wide, count: s.count, round: s.round };
+      return [{ ...own, legs, phases: s.phases, timeOf, place }];
+    });
+  }
+
+  private timeOf(s: Service, number: number, now: number): number {
+    return rest(now + ((number + s.start) * s.round) / s.count - s.begin, s.round);
+  }
+
   /** On which leg one is at this moment, and how far along it. Null when it is on the other island. */
   private state(s: Service, number: number, now: number): [leg: Leg, at: number] | null {
-    const time = rest(now + ((number + s.start) * s.round) / s.count - s.begin, s.round);
+    const real = this.live?.riding(this.services.indexOf(s), number, now);
+    if (real) return [s.legs[real.leg] as Leg, real.at];
+    return this.planned(s, number, now);
+  }
+
+  private planned(s: Service, number: number, now: number): [leg: Leg, at: number] | null {
+    const time = this.timeOf(s, number, now);
     if (time >= s.own) return null;
     const { phases } = s;
     let [lo, hi] = [0, phases.length - 1];
@@ -215,7 +258,7 @@ export class Rides implements Timetable {
       const later = rideTime(system, metres * 2) / 2;
       return [own, from + rideAt(system, metres * 2, seconds + later) - metres];
     }
-    return [own, from + (metres > 0 ? rideAt(system, metres, seconds) : 0)];
+    return [own, from + (metres > 0 ? rideAt(system, metres, seconds / SPARE[system]) : 0)];
   }
 
   /**

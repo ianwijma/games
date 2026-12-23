@@ -2,7 +2,10 @@
  * What every small thing on the map is made of: flat pictures, solid boxes, or both, and the light it
  * gives. A solid is described from its own place, looking along its own direction.
  */
-import { type SpotName, THINGS, type ThingKind, ZONES } from "../map/index";
+import { colourOf, type Rgb, trafficIn, type Vehicle, vehicleOf } from "../drive/vehicles";
+import { type SpotName, THINGS, type ThingKind, type ZoneName, ZONES } from "../map/index";
+import { kindFor, type Look, lookOf } from "../traffic/folk";
+import { figure } from "./folk";
 import {
   BEACON,
   BOXES,
@@ -29,14 +32,8 @@ import { LANDMARKS } from "./props-landmarks";
 import { PLACES } from "./props-places";
 import { ROOFS, SHOPS } from "./props-shops";
 import { type Colour, PATTERN } from "./solids";
+import { drawVehicle } from "./vehicles";
 
-const VANS: Colour[] = [
-  [214, 210, 204],
-  [214, 210, 204],
-  [84, 110, 150],
-  [168, 84, 62],
-  [188, 156, 84],
-];
 const COATS: Colour[] = [
   [214, 116, 60],
   [74, 100, 172],
@@ -68,33 +65,51 @@ const LAMP: Prop = {
   glow: [255, 176, 84, 120, 17, 1.5],
 };
 const BENCH: Prop = { sprites: [flat("bench", 2, 2, { height: 0.3 })] };
-const CAR: Prop = { sprites: [flat("car", 4.5, 4.5, { height: 0.7, vary: 0.05, colours: CARS })] };
-const VAN: Prop = { sprites: [flat("van", 5.6, 3.6, { height: 1.4, colours: VANS })] };
-const PICKUP: Prop = { sprites: [flat("pickup", 5.2, 4, { height: 0.9, colours: CARS })] };
-const TAXI: Prop = { sprites: [flat("taxi", 4.5, 4.5, { height: 0.7 })] };
-/** Bigger than life, like in the mockups, or you would not see them. */
-const PERSON: Prop = {
-  sprites: [flat("person", 1.9, 1.9, { height: 1, vary: 0.1, colours: COATS })],
-};
+/** A person as a picture, for the many who wait in the metro. */
+export const PERSON_PICTURE = flat("person", 1.5, 1.5, { height: 1, vary: 0.1, colours: COATS });
 const TRASH: Prop = { sprites: [flat("trash", 1.9, 1.9, { height: 0.5, vary: 0.2 })] };
 const PLANTER: Prop = {
   sprites: [flat("planter", 1.8, 1.8, { height: 0.7, colours: CLOTH })],
 };
 
-/** Which car stands in a zone: a taxi in town, a van in industry, a pick-up on the land. */
-function carIn(zone: number, dice: number): Prop {
-  const roll = (dice * 613) % 1;
-  switch (ZONES[zone]) {
-    case "downtown":
-      return roll < 0.16 ? TAXI : roll < 0.28 ? VAN : CAR;
-    case "industry":
-      return roll < 0.45 ? VAN : roll < 0.7 ? PICKUP : CAR;
-    case "countryside":
-      return roll < 0.55 ? PICKUP : roll < 0.7 ? VAN : CAR;
-    default:
-      return roll < 0.12 ? VAN : roll < 0.24 ? PICKUP : roll < 0.28 ? TAXI : CAR;
-  }
+const again = (dice: number, k: number) => (dice * 613 * k) % 1;
+/** The longest car that fits in a parking place along the kerb. */
+const PARKS = 5.7;
+
+/** Which car stands in a zone. The same one every time for the same dice. */
+export function parkedIn(zone: ZoneName, dice: number): { vehicle: Vehicle; colour: Rgb } {
+  const vehicle = trafficIn(zone, PARKS, 12, [again(dice, 1), again(dice, 3)]);
+  return { vehicle, colour: colourOf(vehicle, again(dice, 7)) };
 }
+/** A parked vehicle: only its main boxes, because there are very many. */
+const standing = (which: (dice: number) => { vehicle: Vehicle; colour: Rgb }): Prop => ({
+  solids: (s, dice) => {
+    const { vehicle, colour } = which(dice);
+    drawVehicle(s, vehicle, { colour, dice, plain: true });
+  },
+});
+const CARS_IN = ZONES.map((zone) => standing((dice) => parkedIn(zone, dice)));
+const oneOf = (names: string[]) =>
+  standing((dice) => {
+    const vehicle = vehicleOf(names[Math.floor(again(dice, 5) * names.length)] as string);
+    return { vehicle, colour: colourOf(vehicle, again(dice, 7)) };
+  });
+
+/** Somebody who stands on the pavement, as fits the zone. */
+export function standingIn(zone: ZoneName, dice: number): Look | null {
+  const seed = Math.floor(dice * 1e9);
+  const kind = kindFor(zone, 14, 0, seed);
+  // Who belongs to a group or goes fast does not stand here alone.
+  return kind && kind.group === 1 && !kind.runs ? lookOf(kind, seed) : null;
+}
+const FOLK_IN = ZONES.map(
+  (zone): Prop => ({
+    solids: (s, dice) => {
+      const look = standingIn(zone, dice);
+      if (look) figure(s, look, { steps: 0, pace: 0, clock: dice * 9, state: "stand" });
+    },
+  }),
+);
 const LEISURE = ZONES.indexOf("leisure-coast");
 
 const PHONE: Prop = {
@@ -123,13 +138,13 @@ const STREET: Record<string, Prop> = {
     sprites: [flat("mailbox", 0.9, 0.9, { height: 1, colours: [DRUMS[0] as Colour, RED, PAPER] })],
   },
   "fire-hydrants": { sprites: [flat("hydrant", 0.9, 0.9, { height: 0.6 })] },
-  people: PERSON,
 };
 
 /** What a street thing looks like, in the order of `THINGS`. */
 export function thingProp(kind: number, zone: number, dice: number): Prop {
   const { setting } = THINGS[kind] as ThingKind;
-  if (setting === "parked-cars") return carIn(zone, dice);
+  if (setting === "parked-cars") return CARS_IN[zone] as Prop;
+  if (setting === "people") return FOLK_IN[zone] as Prop;
   if (setting === "street-trees" && zone === LEISURE && dice < 0.8) return PALM;
   return STREET[setting] as Prop;
 }
@@ -162,7 +177,7 @@ export const SPOT_PROPS: Record<SpotName, Prop> = {
     ],
   },
   bush: BUSH,
-  person: PERSON,
+  person: FOLK_IN[ZONES.indexOf("parks")] as Prop,
   tent: {
     sprites: [
       flat("tent", 4, 4, {
@@ -219,17 +234,10 @@ export const SPOT_PROPS: Record<SpotName, Prop> = {
       }
     },
   },
-  truck: {
-    solids: (s, dice) => {
-      s.box([-6, 5], [-1.05, 1.05], [0.4, 1], DARK);
-      s.box([-6.2, 2.2], [-1.25, 1.25], [1, 3.9], one([PAPER, ...BOXES], dice), PATTERN.ribs);
-      s.box([2.7, 5.2], [-1.2, 1.2], [0.5, 2.9], one(CARS, dice, 3));
-      s.box([4.5, 5.25], [-1.05, 1.05], [1.8, 2.75], GLASS);
-      s.box([5.2, 5.3], [-1, -0.6], [0.7, 1], [255, 240, 200], PATTERN.light);
-      s.box([5.2, 5.3], [0.6, 1], [0.7, 1], [255, 240, 200], PATTERN.light);
-    },
-  },
-  car: CAR,
+  truck: oneOf(["cratewell", "flatbed", "cratewell", "goliard", "earthmaw", "packhorse"]),
+  car: CARS_IN[ZONES.indexOf("suburbs")] as Prop,
+  tractor: oneOf(["clodhopper"]),
+  bus: oneOf(["citybus"]),
   wreck: { sprites: [flat("wreck", 4.4, 4.4, { height: 0.6, vary: 0.1 })] },
   tyres: { sprites: [flat("tyres", 2.2, 2.2, { height: 0.7, vary: 0.2 })] },
   spool: { sprites: [flat("spool", 2.4, 2.4, { height: 1.2, vary: 0.15 })] },
@@ -489,18 +497,6 @@ export const SPOT_PROPS: Record<SpotName, Prop> = {
     glow: [255, 240, 206, 190, 34, 0],
   },
   bales: { sprites: [flat("bales", 1.8, 1.5, { height: 1.2, vary: 0.1 })] },
-  tractor: {
-    solids: (s, dice) => {
-      const c = one([[70, 128, 66], RED, [62, 96, 150]] as Colour[], dice);
-      for (const b of [-1.05, 1.05]) {
-        s.box([-1.9, -0.3], [b - 0.25, b + 0.25], [0, 1.6], DARK);
-        s.box([1.1, 2], [b * 0.8 - 0.18, b * 0.8 + 0.18], [0, 0.9], DARK);
-      }
-      s.box([-0.3, 2.1], [-0.5, 0.5], [0.6, 1.6], c);
-      s.box([-1.6, -0.2], [-0.75, 0.75], [0.7, 2.4], GLASS);
-      s.box([-1.7, -0.1], [-0.85, 0.85], [2.4, 2.6], c);
-    },
-  },
   windmill: {
     big: true,
     solids: (s, dice) => {

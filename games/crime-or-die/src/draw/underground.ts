@@ -19,7 +19,7 @@ import {
 } from "../map/index";
 import { Packer } from "./gl";
 import { WARM } from "./palette";
-import { SPOT_PROPS } from "./props";
+import { PERSON_PICTURE } from "./props";
 import { overSwitch } from "./routes";
 import { type Colour, PATTERN, Solids } from "./solids";
 import { type Inside, insideOf, shade } from "./stationlooks";
@@ -510,8 +510,7 @@ function special(
 /** People on the platforms and in the halls, as pictures. Examples only, like those on the street. */
 export function waiting(t: Transit, terrain: Terrain): Below[] {
   const floors = new Map<number, Packer>();
-  const look = SPOT_PROPS.person.sprites?.[0];
-  for (const s of look ? t.stations : []) {
+  for (const s of t.stations) {
     const line = t.lines[s.line];
     if (line?.system !== "metro") continue;
     const low = s.floors.find((f) => f.kind === "platform")?.z ?? 0;
@@ -529,7 +528,7 @@ export function waiting(t: Transit, terrain: Terrain): Below[] {
         if (!isFree(s, a, b, f.z, 0.5)) continue;
         const angle = again * 6.28;
         const [x, y] = onMap(s, a, b);
-        const { colours, width, depth, cell } = look as NonNullable<typeof look>;
+        const { colours, width, depth, cell } = PERSON_PICTURE;
         const colour = colours[Math.floor(dice * 997) % colours.length] as Colour;
         const floor = f.z > low + 2.4 ? -1 : floorOfLine(line);
         const to = floors.get(floor) ?? new Packer();

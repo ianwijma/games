@@ -161,7 +161,14 @@ function Studio({ link }: { link: FromLink }) {
   /** Set when the generator no longer makes the map this link was made of. */
   const [drift, setDrift] = useState<{ was: string; now: string } | null>(null);
   const [fps, setFps] = useState(0);
-  const [stats, setStats] = useState<Stats>({ calls: 0, triangles: 0, things: 0, waiting: 0 });
+  const [stats, setStats] = useState<Stats>({
+    calls: 0,
+    triangles: 0,
+    things: 0,
+    waiting: 0,
+    alive: 0,
+    living: 0,
+  });
   const [result, setResult] = useState<SpeedResult | "running" | null>(null);
   const [labels, setLabels] = useState<Label[]>([]);
   const [mine, setMine] = useState(readMine);
@@ -1251,6 +1258,10 @@ function Studio({ link }: { link: FromLink }) {
                 <dd>{stats.calls}</dd>
                 <dt>Small things</dt>
                 <dd>{stats.things.toLocaleString("en")}</dd>
+                <dt>Cars and people</dt>
+                <dd>
+                  {stats.alive}, in {stats.living.toFixed(1)} ms
+                </dd>
                 {info && (
                   <>
                     <dt>Islands</dt>

@@ -24,18 +24,20 @@ export interface Crossing {
   /** Where it goes on: everybody with the same name needs room there. */
   out: string;
   granted: boolean;
+  /** The most it can be taken with, in metres per second. */
+  speed?: number;
   /** When it stood still before the line for the first time. */
   since: number;
 }
 
-export const GREEN = { main: 14, street: 8 };
+export const GREEN = { main: 11, street: 7 };
 /** Seconds of amber, and after it red for everybody. */
 export const AMBER = 3;
 export const CLEAR = 2;
 /** Two that come this close to each other are in each other's way. */
 const REACH = 2.35;
 /** After so many seconds before the line nobody goes first any more. */
-const PATIENCE = 14;
+const PATIENCE = 6;
 
 const met = new WeakMap<Line, WeakMap<Line, number>>();
 /** How far along `a` it still is in the way of `b`, or -1 when they never meet. */
@@ -67,10 +69,13 @@ export function clash(a: Line, b: Line): number {
   return last;
 }
 
+/** A big junction takes longer to get over, so its lights take more time too. */
 const greenOf = (j: Junction, group: number): number =>
-  j.arms.some((a) => a.group === group && a.stretch.road !== ROAD_STREET)
+  (j.arms.some((a) => a.group === group && a.stretch.road !== ROAD_STREET)
     ? GREEN.main
-    : GREEN.street;
+    : GREEN.street) +
+  Math.max(0, j.reach - 30) * 0.12;
+const clearOf = (j: Junction): number => CLEAR + Math.max(0, j.reach - 30) / 10;
 
 export type Light = "green" | "amber" | "red";
 /** What the lights for a road show, and how many seconds until they change to or from green. */
@@ -79,7 +84,7 @@ export function lightOf(j: Junction, group: number, now: number): { light: Light
   let start = 0;
   for (let g = 0; g < j.groups; g++) {
     if (g === group) start = cycle;
-    cycle += greenOf(j, g) + AMBER + CLEAR;
+    cycle += greenOf(j, g) + AMBER + clearOf(j);
   }
   const t = (((now + j.shift - start) % cycle) + cycle) % cycle;
   const green = greenOf(j, group);
@@ -90,6 +95,8 @@ export function lightOf(j: Junction, group: number, now: number): { light: Light
 interface Holder {
   who: Mover;
   crossing: Crossing;
+  /** When it asked for the last time, for who waits. */
+  asked?: number;
 }
 
 export class Junctions {
@@ -121,8 +128,10 @@ export class Junctions {
   ask(who: Mover, c: Crossing, now: number): boolean {
     if (!this.free(who, c)) return this.wait(who, c, now);
     for (const h of this.late.get(c.junction.id) ?? []) {
+      // Whoever has red now does not ask, and so does not count.
+      if (now - (h.asked ?? 0) > 0.35) continue;
       if (h.who === who || h.crossing.since >= c.since || follows(h.crossing, c)) continue;
-      if (clash(h.crossing.line, c.line) >= 0 && this.free(h.who, h.crossing)) return false;
+      if (clash(h.crossing.line, c.line) >= 0) return false;
     }
     this.take(who, c);
     return true;
@@ -131,7 +140,9 @@ export class Junctions {
   private wait(who: Mover, c: Crossing, now: number): false {
     if (now - c.since > PATIENCE) {
       const list = this.late.get(c.junction.id) ?? [];
-      if (!list.some((h) => h.who === who)) list.push({ who, crossing: c });
+      const own = list.find((h) => h.who === who);
+      if (own) [own.crossing, own.asked] = [c, now];
+      else list.push({ who, crossing: c, asked: now });
       this.late.set(c.junction.id, list);
     }
     return false;

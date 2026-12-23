@@ -34,7 +34,13 @@ const cod = {
       if (view.stats.waiting === 0) break;
       now += 16;
     }
-    view.draw(now + 5000);
+    // Then the traffic gets a few seconds to sort itself out.
+    const { flow } = view;
+    for (let k = 0; k < 60; k++) {
+      now += 100;
+      if (flow && view.camera.height < 1600) flow.advance(now / 1000, flow.view);
+    }
+    view.draw(now);
     const out = document.createElement("canvas");
     out.width = canvas.clientWidth;
     out.height = canvas.clientHeight;
