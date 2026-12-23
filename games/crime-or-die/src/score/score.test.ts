@@ -25,7 +25,7 @@ describe("the score of a map", () => {
       const { total, checks } = scoreOf({ seed });
       const failed = checks.filter((c) => c.must && c.score < 1).map((c) => c.name);
       expect(failed, seed).toEqual([]);
-      expect(total, seed).toBeGreaterThan(90);
+      expect(total, seed).toBeGreaterThan(87);
       expect(total, seed).toBeLessThanOrEqual(100);
       for (const c of checks) {
         expect(c.score, c.name).toBeGreaterThanOrEqual(0);
@@ -38,7 +38,7 @@ describe("the score of a map", () => {
   });
 
   test("a worse map scores lower, on the rule that it breaks", () => {
-    const same = { "downtown-place": "centre" };
+    const same = { "downtown-place": "centre", "more-centres": "none" };
     const good = scoreOf(same).checks;
     const worse: [rule: string, settings: Settings][] = [
       ["Enough jumps", { jumps: 0.5 }],

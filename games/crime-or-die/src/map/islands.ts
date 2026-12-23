@@ -7,6 +7,7 @@ import { emptyPoly } from "./poly";
 import { type Route, routesFor } from "./rivers";
 import { numberOf, type Settings } from "./settings";
 import { type Hill, makeTerrain, planHill, wind } from "./terrain";
+import { joinTowns, pickTowns, type Town } from "./towns";
 import {
   BRIDGES,
   type Bridge,
@@ -40,6 +41,8 @@ export interface Plan extends Sides {
   routes: Route[];
   airport: Site | null;
   hill: Hill | null;
+  /** A second city and towns, far from downtown. */
+  towns: Town[];
 }
 
 const TRAITS =
@@ -175,7 +178,7 @@ function shape(settings: Settings, seed: number, index: number, size: number, th
   };
   const coast = layShoreline(settings, seed, index, radius, mean, sides, theme);
   const roads: RoadPlan = { kind: "none", shapes: [], whole: emptyPoly(), loop: 0 };
-  const later = { anchors: [], roads, routes: [], airport: null, hill: null };
+  const later = { anchors: [], roads, routes: [], airport: null, hill: null, towns: [] };
   return { ...sides, index, name: "", x: 0, y: 0, coast, theme, mean, ...later };
 }
 
@@ -496,6 +499,9 @@ export function layIslands(
   for (const plan of plans) {
     plan.roads = planRoads(settings, plan, seeds.roads);
     plan.routes = routesFor(settings, plan, plan.roads, seeds.roads, widths);
+    // After the rivers, so no town lies in the water. Before the airport and the hills: they stay away.
+    plan.towns = pickTowns(settings, plan, seeds.roads);
+    joinTowns(settings, plan);
   }
   // The main island gets the first airport. The next one goes to the biggest island that is left.
   const order = plans

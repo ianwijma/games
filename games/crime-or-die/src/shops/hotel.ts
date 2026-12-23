@@ -261,11 +261,13 @@ export function hotelPlan(wide: number, deep: number, motel = false): FloorPlan 
   const core = (wide - 2 * NICHE - CABIN) / 2;
   if (deep < 13.5 || motel) {
     const edge = WALL + HALL;
+    // At the end. A motel has two floors only, so one stairs. A thin hotel has two of them and a lift.
+    const a0 = r - (motel ? NICHE : 2 * NICHE + CABIN);
+    const own = Math.min(9.5, deep - WALL - edge);
     return {
       halls: [{ a0: l, a1: r, b0: WALL, b1: edge }],
-      strips: [{ a0: l, a1: r, edge, into: 1, deep: Math.min(9.5, deep - WALL - edge) }],
-      // Two floors only, so one stairs. It lies at the end.
-      core: { a0: wide - WALL - NICHE, edge, into: 1 },
+      strips: [{ a0: l, a1: motel ? r : a0, edge, into: 1, deep: own }],
+      core: { a0, edge, into: 1 },
     };
   }
   if (deep < 23) {

@@ -139,7 +139,7 @@ describe("walking through stations", () => {
 
   test("on a hillside at the height of a hall below it, only the stairs lead in and out", () => {
     // Stroud Farms: the street beside it drops as far as its hall lies deep.
-    const city = makeCity({ ...defaults(), "downtown-place": "centre" });
+    const city = makeCity({ ...defaults(), "downtown-place": "centre", "more-centres": "none" });
     const wrong = new Set<string>();
     let level = 0;
     for (const { transit } of city.islands) {

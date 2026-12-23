@@ -24,6 +24,7 @@ import {
 import { cutAlong, toWater } from "./rivers";
 import { AIRPORT, numberOf, PARKS, type Settings, SUBURBS, ZONE_LABELS, ZONES } from "./settings";
 import { THEMES } from "./themes";
+import { BELT } from "./towns";
 import { layTransit } from "./transit";
 import { type District, type Ground, type Label, ROAD, type Widths } from "./types";
 import { layViaducts } from "./viaducts";
@@ -83,6 +84,8 @@ function zoneOf(
   cells: Poly[],
   rng: Rng,
   edge: (a: number) => number,
+  /** The big block with the top of the hill, or -1. */
+  peak: number,
 ) {
   const info = cells.map((p) => {
     const [x, y] = centroid(p);
@@ -105,10 +108,10 @@ function zoneOf(
     const y = plan.y + sin(angle) * r;
     return (c: Info) => Math.sqrt((c.x - x) * (c.x - x) + (c.y - y) * (c.y - y)) / plan.mean;
   };
-  const give = (zone: number, percent: number, score: (c: Info) => number) => {
-    if (percent <= 0) return;
-    const want = (total * percent) / 100;
-    const order = [...free]
+  /** Gives a zone so many square metres out of a set of big blocks, the lowest score first. */
+  const hand = (from: Set<number>, zone: number, want: number, score: (c: Info) => number) => {
+    if (want <= 0) return 0;
+    const order = [...from]
       .map((i) => ({ i, s: score(info[i] as Info) * rng.range(0.94, 1.06) }))
       .sort((a, b) => a.s - b.s || a.i - b.i);
     let got = 0;
@@ -116,10 +119,50 @@ function zoneOf(
       const size = (info[i] as Info).size;
       if (got > 0 && got + size / 2 > want) break;
       zones[i] = zone;
+      from.delete(i);
       free.delete(i);
       got += size;
     }
+    return got;
   };
+
+  // --- The second city and the towns, each a small city of its own with open land round it ---
+  let [townLand, belt] = [0, 0];
+  // The top of a hill is never built on: there is a lookout. It counts as open land too.
+  if (free.has(peak) && numberOf(settings, "countryside-share") > 0) {
+    zones[peak] = 7;
+    free.delete(peak);
+    belt += (info[peak] as Info).size;
+  }
+  for (const t of plan.towns) {
+    const off = (c: Info) => Math.sqrt((c.x - t.x) * (c.x - t.x) + (c.y - t.y) * (c.y - t.y));
+    const own = new Set([...free].filter((i) => off(info[i] as Info) < t.r));
+    const size = [...own].reduce((sum, i) => sum + (info[i] as Info).size, 0);
+    const side = (c: Info, angle: number) => turn(atan2(c.y - t.y, c.x - t.x), angle);
+    townLand += size;
+    hand(own, t.city ? 0 : 1, size * (t.city ? 0.13 : 0.18), off);
+    if (t.city) {
+      hand(own, 2, size * 0.17, (c) => side(c, t.rich) * 0.5 + off(c) / t.r);
+      hand(own, 3, size * 0.2, (c) => side(c, t.rich + TAU / 2) * 0.5 + off(c) / t.r);
+      hand(own, 5, size * 0.12, (c) => side(c, t.rich + TAU * 0.4) * 0.7 - off(c) / t.r + 3);
+    }
+    hand(own, PARKS, size * 0.05, (c) => Math.abs(off(c) / t.r - 0.6) + 0.1);
+    for (const i of own) {
+      zones[i] = SUBURBS;
+      free.delete(i);
+    }
+    for (const i of [...free]) {
+      const c = info[i] as Info;
+      // Not where it is closer to downtown: that is the city itself.
+      if (off(c) > t.r * (1 + BELT) || c.off * plan.mean < off(c)) continue;
+      zones[i] = 7;
+      free.delete(i);
+      belt += c.size;
+    }
+  }
+  const rest = total - townLand - belt;
+  const give = (zone: number, percent: number, score: (c: Info) => number) =>
+    hand(free, zone, (rest * percent) / 100, score);
   const share = (i: number) => numberOf(settings, `${ZONES[i]}-share`);
   const port = near(plan.working, 0.95);
   const old = near(plan.working, 0.6);
@@ -136,7 +179,8 @@ function zoneOf(
   give(5, share(5), port);
   give(6, share(6), (c) => turn(c.angle, plan.leisure) * 0.6 + (1 - c.far) * 1.8);
   // The land begins where the city stops: as far from the centre as can be, and rather in the hills.
-  give(7, share(7), (c) => hills(c) * 0.5 + (1 - c.off / most) * 1.4);
+  // What lies round the towns is a part of it.
+  hand(free, 7, (total * share(7)) / 100 - belt, (c) => hills(c) * 0.5 + (1 - c.off / most) * 1.4);
   give(
     PARKS,
     share(PARKS) * 0.5,
@@ -195,7 +239,33 @@ function kerbsOf(p: Poly, reach: number[], tries = 4): Poly[] {
     ];
     return pieces.flatMap((piece) => kerbsOf(piece, reach, tries - 1));
   }
-  return size < 250 ? [] : [kerb];
+  if (size >= 250) return [kerb];
+  return wanted > 1500 ? withoutTip(p, half) : [];
+}
+
+/**
+ * The kerb of a block with a thin point on one of its corners. That point folds over when the roads round
+ * it are taken off, and takes the whole block with it. So it goes: a few corners, the ones that leave most.
+ */
+function withoutTip(p: Poly, half: (tag: number) => number): Poly[] {
+  const n = p.x.length;
+  let [best, most]: [Poly | null, number] = [null, 250];
+  for (let first = 0; first < n; first++) {
+    for (let count = 1; count <= 3 && n - count >= 3; count++) {
+      const keep = [...p.x.keys()].filter((i) => (i - first + n) % n >= count);
+      const rest: Poly = {
+        x: keep.map((i) => p.x[i] as number),
+        y: keep.map((i) => p.y[i] as number),
+        tag: keep.map((i) => p.tag[i] as number),
+      };
+      const kerb = inset(rest, half);
+      if (kerb.x.length < 3 || area(kerb) <= most) continue;
+      // Never outside the block itself: there is a road.
+      if (!kerb.x.every((x, i) => holds(p, x, kerb.y[i] as number))) continue;
+      [best, most] = [kerb, area(kerb)];
+    }
+  }
+  return best ? [best] : [];
 }
 
 /** Cuts one big block into rows of blocks. Returns the blocks up to the middle of their roads. */
@@ -302,7 +372,10 @@ export function layStreets(
     : { shapes: dry, field: null };
   const reach = widths.map((w) => w / 2);
   const cells = bigBlocks(settings, plan, shapes, new Rng(seeds.roads, 23, plan.index));
-  const { zones } = zoneOf(settings, plan, cells, new Rng(seeds.zones, 21, plan.index), edge);
+  const [px, py] = plan.hill?.peak ?? [0, 0];
+  const peak = plan.hill ? cells.findIndex((p) => holds(bend(p, warp), px, py)) : -1;
+  const zoneDice = new Rng(seeds.zones, 21, plan.index);
+  const { zones } = zoneOf(settings, plan, cells, zoneDice, edge, peak);
 
   const rng = new Rng(seeds.streets, 22, plan.index);
   const order = numberOf(settings, "street-order");
@@ -374,6 +447,10 @@ export function layStreets(
   for (const { name, zone, theme, x, y } of districts) {
     const about = THEMES[theme]?.name ?? ZONE_LABELS[ZONES[zone] as (typeof ZONES)[number]];
     labels.push({ text: name, sub: about, x, y, big: false });
+  }
+  for (const t of plan.towns) {
+    const [x, y] = warp(t.x, t.y - t.r * 0.8);
+    labels.push({ text: t.name, x, y, big: true });
   }
   if (site) {
     const [x, y] = middleOf(site);

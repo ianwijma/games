@@ -8,7 +8,7 @@ import { Flow } from "../traffic/flow";
 import { type Wish, World } from "./world";
 
 vi.setConfig({ testTimeout: 60_000 });
-const city: City = makeCity(defaults());
+const city: City = makeCity({ ...defaults(), "more-centres": "none" });
 
 /** Before the door of the closest hotel with so many floors and a lift, and a way to walk about in it. */
 function start(levels: number) {

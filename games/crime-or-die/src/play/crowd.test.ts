@@ -8,12 +8,12 @@ import { type City, defaults, makeCity, SPOT, SPOT_STRIDE } from "../map/index";
 import { type Body, Flow } from "../traffic/flow";
 import { outside } from "../traffic/people";
 import { planesAt } from "../traffic/planes";
-import { testSpot } from "./testspot";
+import { PLAIN, testSpot } from "./testspot";
 import { type Loose, type Wish, World } from "./world";
 
 vi.setConfig({ testTimeout: 60_000 });
 
-const city: City = makeCity({ ...defaults(), "downtown-place": "centre" });
+const city: City = makeCity({ ...defaults(), ...PLAIN });
 const hub = city.islands[0] as City["islands"][0];
 const HERE = testSpot(city);
 

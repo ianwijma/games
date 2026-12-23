@@ -280,11 +280,13 @@ export class Roads {
     return {
       under: (x, y) => {
         let best: { stretch: Stretch; s: number } | null = null;
-        let least = 6;
+        let least = 9;
         for (const stretch of this.near.at(x - 10, y - 10, x + 10, y + 10)) {
-          if (stretch.deck || stretch.road !== ROAD.highway) continue;
+          if (stretch.deck) continue;
           const { s, off } = stretch.line.nearest(x, y);
-          if (off < least) [best, least] = [{ stretch, s }, off];
+          // A stretch has the class of its first piece, so a highway can start as something smaller.
+          const cost = off + (stretch.road === ROAD.highway ? 0 : 3);
+          if (off < 6 && cost < least) [best, least] = [{ stretch, s }, cost];
         }
         return best;
       },

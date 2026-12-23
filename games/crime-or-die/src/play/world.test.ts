@@ -5,12 +5,12 @@ import { vehicleOf } from "../drive/vehicles";
 import { type City, defaults, makeCity, SPOT, SPOT_STRIDE } from "../map/index";
 import { isOutOfPlace } from "../shops/fronts";
 import { Flow } from "../traffic/flow";
-import { testSpot } from "./testspot";
+import { PLAIN, testSpot } from "./testspot";
 import { type Loose, type Wish, World } from "./world";
 
 vi.setConfig({ testTimeout: 60_000 });
 
-const city: City = makeCity({ ...defaults(), "downtown-place": "centre" });
+const city: City = makeCity({ ...defaults(), ...PLAIN });
 const hub = city.islands[0] as City["islands"][0];
 const HERE = testSpot(city);
 

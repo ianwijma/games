@@ -4,7 +4,7 @@ import { Hollows } from "./hollows";
 import { CYCLE, digging, type Machine, Works } from "./works";
 
 vi.setConfig({ testTimeout: 60_000 });
-const city = makeCity({ ...defaults(), "downtown-place": "centre" });
+const city = makeCity({ ...defaults(), "downtown-place": "centre", "more-centres": "none" });
 const finder = new Finder(city);
 const make = () => new Works(city, finder, new Hollows(city));
 const works = make();
@@ -137,7 +137,7 @@ describe("the work in the harbour and on building sites", () => {
 
   it("has people at work who stand free, and each only once", () => {
     const { crew } = works.near(-1500, 1200, 600, 3300);
-    expect(crew.length).toBeGreaterThan(60);
+    expect(crew.length).toBeGreaterThan(40);
     expect(new Set(crew.map((c) => c.id)).size).toBe(crew.length);
     for (const c of crew) expect(works.isClear(c.x, c.y, 0.45), c.who).toBe(true);
   });

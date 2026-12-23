@@ -104,7 +104,8 @@ describe("hotels", () => {
 
 /** Every spot a body of 0.3 metres gets to. */
 function flood(inside: Inside, from: { a: number; b: number }) {
-  const step = 0.4;
+  // Small, or it depends on luck whether a step lands in the narrow door of a lift.
+  const step = 0.25;
   const out = [from];
   const known = new Set([`0,0`]);
   const queue: [number, number][] = [[0, 0]];

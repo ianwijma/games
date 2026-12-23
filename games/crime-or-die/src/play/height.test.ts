@@ -10,7 +10,7 @@ import { type Loose, type Wish, World } from "./world";
 
 vi.setConfig({ testTimeout: 60_000 });
 
-const city: City = makeCity(defaults());
+const city: City = makeCity({ ...defaults(), "more-centres": "none" });
 
 function start(x: number, y: number) {
   const flow = new Flow(city);

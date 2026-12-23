@@ -12,6 +12,7 @@ const city: City = makeCity({
   ...defaults(),
   "transit-mix": "tram-and-express-and-metro",
   "downtown-place": "centre",
+  "more-centres": "none",
 });
 const hub = city.islands[0] as City["islands"][0];
 const rides = Rides.of(city);

@@ -70,6 +70,11 @@ function roomOn(settings: Settings, plan: Plan): (x: number, y: number) => numbe
     const coast = edge(angle);
     const core = Math.max(cbd * coast, plan.roads.loop, 160) + more;
     let room = rise(coast - r, 45, 45 + fade) * rise(r, core, core + fade);
+    for (const t of plan.towns) {
+      const [ex, ey] = [x - t.x, y - t.y];
+      const flat = t.r * 0.7 + more;
+      room *= rise(Math.sqrt(ex * ex + ey * ey), flat, flat + fade);
+    }
     if (room === 0) return 0;
     if (airport) {
       const [ex, ey] = [x - airport.x, y - airport.y];

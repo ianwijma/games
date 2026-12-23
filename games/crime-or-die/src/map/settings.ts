@@ -269,6 +269,21 @@ function zoneSettings(zone: Shared): Setting[] {
         unit: "%",
         hint: "Of the way to the coast. Not used when it lies in the centre",
       }),
+      {
+        kind: "choice",
+        group: g,
+        name: "more-centres",
+        label: "More cities and towns",
+        value: "mixed",
+        options: [
+          { value: "mixed", label: "Another mix per island" },
+          { value: "none", label: "None, one city per island" },
+          { value: "towns", label: "One or two towns" },
+          { value: "city", label: "A second city" },
+          { value: "both", label: "A second city and a town" },
+        ],
+        hint: "Only on islands that are big enough, with open land in between and a highway that joins them",
+      },
     );
   }
   const open = zone === "countryside" ? 2 : 1;
