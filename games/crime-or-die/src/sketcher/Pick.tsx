@@ -1,6 +1,6 @@
 /** Pick a piece of the world: search, move the map under the frame, choose how big. */
 import { useEffect, useRef, useState } from "react";
-import { CREDIT, isRegion, type Place, type Sketch } from "../sketch/index";
+import { CREDIT, isRegion, LIMIT, type Place, type Sketch } from "../sketch/index";
 import { type Found, fetchSketch, search, tileUrl } from "./sources";
 
 const TILE = 256;
@@ -55,14 +55,25 @@ const MOST = 250;
 const toSlide = (km: number) => (Math.log(km / LEAST) / Math.log(MOST / LEAST)) * 100;
 const fromSlide = (v: number) => LEAST * (MOST / LEAST) ** (v / 100);
 const round = (km: number) => (km < 10 ? Math.round(km * 10) / 10 : Math.round(km));
-/** A neighbourhood gets a bit bigger than life, so cars fit in its streets. An island shrinks. */
-const mapSize = (km: number) => round(Math.min(km * 1.3, 7 + km / 60));
+/**
+ * The scale is how many metres of map one real metre becomes. By itself a neighbourhood gets a bit
+ * bigger than life, so cars fit in its streets, and an island shrinks.
+ */
+const ownScale = (km: number) => Math.min(1.3, (7 + km / 60) / km);
+/** The smallest and the biggest scale at which an area still makes a map of a size that works. */
+const scales = (km: number): [number, number] => [
+  Math.min(1, 1 / km),
+  Math.min(2, LIMIT.most / 1000 / km),
+];
+const scaleText = (scale: number) =>
+  scale < 1 ? `1 : ${Math.max(1.1, round(1 / scale))}` : `${round(scale)} : 1`;
 
 export function Pick({
   onPick,
   onMountain,
 }: {
-  onPick: (sketch: Sketch, region: boolean) => void;
+  /** `shrunk`: a big area made a lot smaller, so its mountains and bends shrank along. */
+  onPick: (sketch: Sketch, shrunk: boolean) => void;
   /** The made-up island that has everything. It needs no server. */
   onMountain: () => void;
 }) {
@@ -70,8 +81,10 @@ export function Pick({
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [look, setLook] = useState<Look>({ lat: 52.3702, lon: 4.8952, zoom: 14 });
   const [km, setKm] = useState(2.4);
-  /** How wide the map becomes, in kilometres. */
-  const [mapKm, setMapKm] = useState(mapSize(2.4));
+  /** The scale someone chose. Null: the one that fits the area best. */
+  const [chosen, setChosen] = useState<number | null>(null);
+  const [least, most] = scales(km);
+  const scale = Math.min(most, Math.max(least, chosen ?? ownScale(km)));
   const [text, setText] = useState("");
   const [name, setName] = useState("Amsterdam");
   const [found, setFound] = useState<Found[] | null>(null);
@@ -166,7 +179,8 @@ export function Pick({
 
   const show = (called: string, lat: number, lon: number, wide: number) => {
     setKm(wide);
-    setMapKm(mapSize(wide));
+    // Another place gets its own best scale again. Only who wants life size wants it everywhere.
+    setChosen((c) => (c === 1 ? 1 : null));
     setLook({ lat, lon, zoom: zoomFor(lat, wide) });
     setName(called);
     setFound(null);
@@ -197,10 +211,10 @@ export function Pick({
     setProblem(null);
     const wide = km * 1000;
     const { lat, lon } = now.current;
-    const place: Place = { name, lat, lon, width: wide, height: wide, stretch: mapKm / km };
+    const place: Place = { name, lat, lon, width: wide, height: wide, stretch: scale };
     try {
       const sketch = await fetchSketch(place, control.signal);
-      onPick(sketch, isRegion(place));
+      onPick(sketch, isRegion(place) && scale < 0.6);
     } catch (e) {
       if (!control.signal.aborted) setProblem((e as Error).message);
     }
@@ -259,24 +273,40 @@ export function Pick({
             onChange={(e) => {
               const wide = round(fromSlide(Number(e.target.value)));
               setKm(wide);
-              setMapKm(mapSize(wide));
               setLook((l) => ({ ...l, zoom: zoomFor(l.lat, wide) }));
             }}
           />
         </label>
-        <label className="cos-slide">
-          <span>
-            Map: {mapKm} km ({km > mapKm ? `1 : ${round(km / mapKm)}` : `${round(mapKm / km)}×`})
+        <div className="cos-scale">
+          <label className="cos-slide">
+            <span>Scale: {scaleText(scale)}</span>
+            <input
+              type="range"
+              min={0}
+              max={100}
+              step={1}
+              value={(Math.log(scale / least) / Math.log(most / least)) * 100}
+              aria-valuetext={scaleText(scale)}
+              onChange={(e) => {
+                const next = least * (most / least) ** (Number(e.target.value) / 100);
+                // Close to life size is life size.
+                setChosen(Math.abs(next - 1) < 0.05 ? 1 : next);
+              }}
+            />
+          </label>
+          <button
+            type="button"
+            aria-pressed={scale === 1}
+            disabled={most < 1}
+            title={most < 1 ? `Life size works up to ${LIMIT.most / 1000} km` : "Life size"}
+            onClick={() => setChosen(1)}
+          >
+            1 : 1
+          </button>
+          <span className="cos-size">
+            Map: {round(km * scale)} km{most < 1 && ` (1 : 1 up to ${LIMIT.most / 1000} km)`}
           </span>
-          <input
-            type="range"
-            min={1}
-            max={12}
-            step={0.1}
-            value={mapKm}
-            onChange={(e) => setMapKm(Number(e.target.value))}
-          />
-        </label>
+        </div>
         <div className="cos-row cos-examples" role="toolbar" aria-label="Places to try">
           <button type="button" className="cod-main" onClick={onMountain}>
             Mountain island (made up)

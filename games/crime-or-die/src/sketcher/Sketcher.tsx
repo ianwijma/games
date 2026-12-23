@@ -179,10 +179,10 @@ function Studio({ first }: { first: Sketch }) {
       <main className="cos-main">
         <div className="cos-fill" hidden={step !== "place"}>
           <Pick
-            onPick={(s, region) => {
+            onPick={(s, shrunk) => {
               // Shrunk to a tenth, a mountain needs some help to look like one, and the bends of its
               // roads are gone. Real streets have theirs already.
-              setOptions((o) => ({ ...o, mountains: region ? 2 : 1, windingRoads: region }));
+              setOptions((o) => ({ ...o, mountains: shrunk ? 2 : 1, windingRoads: shrunk }));
               load(s, "city");
             }}
             onMountain={() => {

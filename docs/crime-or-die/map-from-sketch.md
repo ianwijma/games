@@ -145,6 +145,15 @@ the car should go. It is there to feel the map, not the car of the game.
 The rules are in `src/drive/car.ts`: fixed steps, no screen, tested. An autopilot
 drives the hairpins of the example island in the tests.
 
+## Scale
+
+You choose the area and the **scale**; the page shows how big the map becomes.
+
+- By itself a neighbourhood is 1.3 times life size, so cars fit in its streets.
+  Bigger areas shrink.
+- **1 : 1** is exactly life size. It works up to an area of 12 km, the biggest map.
+- From 6.5 km on there are only the bigger roads, also at 1 : 1.
+
 ## Whole islands
 
 From 6.5 km on, an area is a region: no separate houses, only the bigger roads,

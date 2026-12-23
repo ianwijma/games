@@ -80,6 +80,21 @@
   height: 28px;
   margin: 0;
 }
+.cos-scale {
+  display: flex;
+  flex: 2 1 330px;
+  align-items: center;
+  gap: 10px;
+  max-width: 520px;
+}
+.cos-scale button {
+  flex: none;
+}
+.cos-size {
+  flex: 1 1 86px;
+  color: var(--soft);
+  font-variant-numeric: tabular-nums;
+}
 .cos-world {
   position: relative;
   flex: 1;
