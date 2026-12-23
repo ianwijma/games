@@ -21,6 +21,9 @@ export const PATTERN = {
   planks: 6,
 } as const;
 
+/** Added to a pattern: the heights of this box count from the sea, not from the ground under it. */
+export const LEVEL = 128;
+
 export class Solids {
   readonly out = new Packer();
   private x = 0;
@@ -28,6 +31,8 @@ export class Solids {
   private dx = 1;
   private dy = 0;
   private floor = 0;
+  /** For bridges and a jumping car: see `LEVEL`. */
+  level = false;
 
   /**
    * What follows is placed from here: `a` metres along the direction, `b` metres to its side, and
@@ -40,6 +45,14 @@ export class Solids {
     this.dy = dy;
     this.floor = floor;
     return this;
+  }
+
+  /** What `draw` adds lies a quarter further round the same spot. */
+  quarter(draw: () => void) {
+    const { dx, dy } = this;
+    [this.dx, this.dy] = [-dy, dx];
+    draw();
+    [this.dx, this.dy] = [dx, dy];
   }
 
   private world(a: number, b: number): [number, number] {
@@ -56,7 +69,7 @@ export class Solids {
     const [a, b, c, d] = heights;
     const { floor } = this;
     this.out.f(...ends, a + floor, b + floor, c + floor, d + floor, width);
-    this.out.b(colour[0], colour[1], colour[2], pattern);
+    this.out.b(colour[0], colour[1], colour[2], pattern + (this.level ? LEVEL : 0));
   }
 
   /** A pitched roof over a box, with its ridge along the direction. */

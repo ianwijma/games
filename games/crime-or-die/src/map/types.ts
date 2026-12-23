@@ -1,5 +1,6 @@
 /** What the map maker makes. Metres; x runs east and y runs south; (0, 0) is the main island. */
 import type { PolySet } from "./poly";
+import type { Terrain } from "./terrain";
 
 /** Road classes, also the tags on the edges of blocks. */
 export const ROAD = { none: 0, highway: 1, boulevard: 2, avenue: 3, street: 4 } as const;
@@ -71,6 +72,11 @@ export interface Coast {
   quays: [number, number][];
   /** Points where a wall runs into the sea to hold the sand of a beach. */
   groynes: number[];
+  /**
+   * Only on a map made from a sketch: it is flat right up to a straight edge. Behind that lies
+   * nothing at all, or the sea.
+   */
+  edge?: "void" | "sea";
 }
 
 /** Ground that lies on top of a lot or a block: alleys, paths and what is in a park. */
@@ -109,9 +115,15 @@ export const PATH = {
   grass: 25,
   /** A running track. */
   track: 26,
+  /** Water that runs down the land. */
+  river: 27,
+  /** White water at the foot of a waterfall. */
+  foam: 28,
+  /** Wide water round a waterfall: like a basin, but white where it is steep. */
+  rapids: 29,
 } as const;
 /** Where you swim. */
-export const WATER: number[] = [PATH.water, PATH.basin];
+export const WATER: number[] = [PATH.water, PATH.basin, PATH.river, PATH.rapids];
 
 /** What kind of green a lot is. `none` for every lot that is not a park. */
 export const PARK = { none: 0, sports: 1, walking: 2, forest: 3, green: 4 } as const;
@@ -158,6 +170,10 @@ const SPOT_LIST = {
   shops: "terrace sign icecream rack fruit billboard",
   roofs: "aircon solar watertower helipad roofbar poolroof hottub dish",
   sport: "stand dugout goal scoreboard skatepark clubhouse",
+  edge: "roadblock",
+  /** The same names as in `LANDMARKS`. */
+  west: "eiffel arch liberty bigben colosseum pisa stonehenge christ opera moai",
+  east: "pyramid pyramidsmall sphinx taj tokyotower skytree torii toriirow castle pagoda buddha",
 } as const;
 type Words<S extends string> = S extends `${infer A} ${infer B}` ? A | Words<B> : S;
 export type SpotName = Words<(typeof SPOT_LIST)[keyof typeof SPOT_LIST]>;
@@ -200,6 +216,23 @@ export interface Built {
   spots: Float32Array;
   /** Per spot: a `SPOT` value. */
   spotKind: Uint8Array;
+  /** Only on a map made from a sketch: roads that leave the ground. See `DECK_STRIDE`. */
+  decks?: Float32Array;
+  tunnels?: Tunnel[];
+}
+
+/**
+ * A straight piece of bridge: x, y and height of one end, the same of the other end, half the width
+ * and the road class. Heights are above the sea, not above the ground.
+ */
+export const DECK_STRIDE = 8;
+
+/** A road under the ground, from one mouth to the other. */
+export interface Tunnel {
+  road: number;
+  half: number;
+  /** x, y, x, y… */
+  line: number[];
 }
 
 export type Island = Coast & Ground & Built;
@@ -234,13 +267,22 @@ export interface City {
   /** For street things: the seed of that step and how many of each kind. */
   thingSeed: number;
   thingCounts: number[];
+  /** Only on a map made from a sketch: hills and nature. Without it the map is flat. */
+  terrain?: Terrain;
   /** Same code on two devices = exactly the same map. */
   code: string;
 }
 
 /** What the generator hands out while it works, in this order. */
 export type Step =
-  | { type: "coast"; coasts: Coast[]; bridges: Bridge[]; widths: Widths; pavement: number }
+  | {
+      type: "coast";
+      coasts: Coast[];
+      bridges: Bridge[];
+      widths: Widths;
+      pavement: number;
+      terrain?: Terrain;
+    }
   | { type: "ground"; ground: Ground }
   | { type: "built"; built: Built }
   | { type: "done"; city: City };

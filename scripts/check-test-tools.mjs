@@ -19,6 +19,10 @@ export const MARKERS = [
     text: "cod-designer",
     what: "the Crime or Die map generator (games/crime-or-die/src/designer)",
   },
+  {
+    text: "cos-board",
+    what: "the Crime or Die drawing board (games/crime-or-die/src/sketcher)",
+  },
 ];
 
 const EXTENSIONS = new Set([".js", ".css", ".html"]);

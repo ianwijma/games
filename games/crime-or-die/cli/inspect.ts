@@ -4,6 +4,8 @@ import {
   BUILDING_STRIDE,
   type City,
   type Island,
+  isOpen,
+  LANDMARKS,
   PARK,
   PATH,
   SPOT,
@@ -170,8 +172,26 @@ function check(island: Island, note: (what: string, x: number, y: number) => voi
     const [a, r] = [(i / 8) * Math.PI * 2, i < 8 ? 20 : 40];
     return [Math.cos(a) * r, Math.sin(a) * r];
   });
+  // On a map made from a sketch the water, the beach and the ground under a landmark lie inside the
+  // city, between the blocks.
+  const shore = new Near<Poly>(100);
+  const between: number[] = [
+    PATH.basin,
+    PATH.rapids,
+    PATH.river,
+    PATH.sand,
+    PATH.paved,
+    PATH.clearing,
+  ];
+  for (let i = 0; island.edge && i < island.paths.kind.length; i++) {
+    if (!between.includes(island.paths.kind[i] as number)) continue;
+    const p = polyAt(island.paths, i);
+    shore.add(...boxOf(p), p);
+  }
   const paved = (x: number, y: number) =>
-    town.holds(x, y) && !blocks.at(x, y).some((p) => holds(p, x, y));
+    town.holds(x, y) &&
+    !blocks.at(x, y).some((p) => holds(p, x, y)) &&
+    !shore.at(x, y).some((p) => holds(p, x, y));
   for (let x = town.x0; x < town.x1; x += 30) {
     for (let y = town.y0; y < town.y1; y += 30) {
       if (paved(x, y) && ring.every(([a, b]) => paved(x + a, y + b))) {
@@ -187,6 +207,10 @@ function check(island: Island, note: (what: string, x: number, y: number) => voi
     const name = names[island.spotKind[s] as number];
     // A sign hangs on a wall, and boats and rocks belong in the water.
     if (name === "sign") continue;
+    // These close off a road, so that is where they belong.
+    if (island.edge && (name === "roadblock" || name === "cone")) continue;
+    // A landmark has its own ground, and rocks lie at the foot of every waterfall.
+    if (island.edge && name && (name === "rock" || name in LANDMARKS)) continue;
     if (name === "boat" || name === "rock") {
       if (town.holds(x, y)) note(`${name} in the city`, x, y);
       continue;
@@ -200,7 +224,7 @@ function check(island: Island, note: (what: string, x: number, y: number) => voi
   }
   const zones = new Map<string, { lots: number; empty: number; x: number; y: number }>();
   for (let l = 0; l < island.lots.kind.length; l++) {
-    if (island.lotPark[l] !== PARK.none) continue;
+    if (island.lotPark[l] !== PARK.none || isOpen(island.lots.kind[l] as number)) continue;
     const zone = ZONES[island.lots.kind[l] as number] as string;
     const p = polyAt(island.lots, l);
     const z = zones.get(zone) ?? { lots: 0, empty: 0, x: 0, y: 0 };

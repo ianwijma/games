@@ -171,9 +171,140 @@ export function dressYard(y: Yard, zone: number, design: Design) {
       return resort(y);
     case "countryside":
       return farm(y);
+    case "old-town":
+    case "city-blocks":
+      return innerCourt(y);
+    case "row-houses":
+      return rowGardens(y);
+    case "apartments":
+      return commonGreen(y);
+    case "campus":
+      return grounds(y);
+    case "medina":
+    case "shanty-town":
+    case "village":
+      return hotYard(y, ZONES[zone] === "village");
     default:
       return;
   }
+}
+
+/** Life is outside where it is hot: washing, barrels and stalls, and in a village a field and a fire. */
+function hotYard(y: Yard, village: boolean) {
+  const { rng } = y;
+  const things: [SpotName, number, number][] = [
+    ["clothesline", 2, 0.4],
+    ["barrel", 0.8, 0.6],
+    ["crate", 1, 0.5],
+    ["palm", 2, village ? 0.7 : 0.25],
+    ["stall", 1.8, village ? 0.1 : 0.3],
+  ];
+  if (village) {
+    things.push(["fire", 1.4, 0.4], ["palm", 2, 0.5]);
+    const [u0, u1, v0, v1] = y.back;
+    if (rng.next() < 0.4 && v1 - v0 > 7) y.ground([u0 + 1, u1 - 1, v0 + 1, v1 - 1], PATH.crops);
+  }
+  for (const [name, r, chance] of things) if (rng.next() < chance) y.drop(name, r, y.whole);
+}
+
+/** Behind houses that close off the street: a bit of green, bikes, tables, and a shed. */
+function innerCourt(y: Yard) {
+  const { rng } = y;
+  const back = y.back;
+  if (back[3] - back[2] < 4) return;
+  if (rng.next() < 0.55) y.ground(back, PATH.clearing);
+  const things: [SpotName, number, number][] = [
+    ["tree", 2.4, 0.7],
+    ["bush", 1.2, 0.6],
+    ["table", 1.6, 0.45],
+    ["shed", 2.2, 0.25],
+    ["wheelie", 0.7, 0.6],
+    ["clothesline", 2.2, 0.2],
+    ["planter", 0.8, 0.4],
+  ];
+  for (const [name, r, chance] of things) if (rng.next() < chance) y.drop(name, r, back);
+}
+
+/** A row of narrow gardens, one behind each house, with a fence between neighbours. */
+function rowGardens(y: Yard) {
+  const { rng, e } = y;
+  const w = y.walls as Walls;
+  const [left, right] = [w.u - w.width / 2, w.u + w.width / 2];
+  const houses = Math.max(2, Math.round(w.width / 7));
+  const wide = w.width / houses;
+  const front = w.v - w.depth / 2;
+  const rear = w.v + w.depth / 2;
+  for (let k = 0; k < houses; k++) {
+    const u = left + (k + 0.5) * wide;
+    if (!y.closed && front - e.v0 > 1.5) {
+      y.ground([u - 0.6, u + 0.6, e.v0 - 0.5, front + 0.3], PATH.paved);
+    }
+    if (e.v1 - rear < 5) continue;
+    if (k > 0) y.ground([left + k * wide - 0.12, left + k * wide + 0.12, rear, e.v1], PATH.fence);
+    const garden: Area = [u - wide / 2 + 0.6, u + wide / 2 - 0.6, rear + 1, e.v1 - 1];
+    y.ground([garden[0], garden[1], rear, rear + 2.4], PATH.paved);
+    const roll = rng.next();
+    if (roll < 0.35) y.drop("shed", 1.8, [garden[0], garden[1], e.v1 - 4, e.v1 - 1], 0);
+    else if (roll < 0.55) y.drop("trampoline", 2, garden);
+    else if (roll < 0.75) y.drop("table", 1.4, garden);
+    else if (roll < 0.9) y.drop("tree", 2, garden);
+  }
+  if (e.v1 - rear > 5) {
+    for (const u of [left, right]) y.ground([u - 0.15, u + 0.15, rear, e.v1], PATH.hedge);
+  }
+}
+
+/** Grass that belongs to everybody: a path to the door, trees, a car park or something to play on. */
+function commonGreen(y: Yard) {
+  const { rng, e } = y;
+  const w = y.walls as Walls;
+  const front = w.v - w.depth / 2;
+  if (!y.closed) drive(y, w.u, 1.4, PATH.paved, front + w.depth * 0.3);
+  y.keep(w.u, (e.v0 + front) / 2, 2);
+  const back = y.back;
+  const deep = back[3] - back[2];
+  if (deep > 9 && rng.next() < 0.6) {
+    const places = Math.floor(Math.min(w.width, back[1] - back[0]) / PARKING.wide) - 1;
+    const v = back[2] + 5;
+    if (places > 3) {
+      const long = places * PARKING.wide;
+      y.ground([w.u - long / 2 - 1, w.u + long / 2 + 1, back[2], back[2] + 8], PATH.lot);
+      y.out.field(...y.at(w.u, v), y.ux, y.uy, long, PARKING.place, SPORT.parking);
+      const full = rng.range(0.3, 0.8);
+      for (let i = 0; i < places; i++) {
+        const u = w.u - long / 2 + (i + 0.5) * PARKING.wide;
+        if (rng.next() < full && y.free(u, v, 1.2)) y.put("car", u, v, rng.next() < 0.5 ? 1 : 3);
+      }
+      for (let u = w.u - long / 2; u < w.u + long / 2; u += 5) y.keep(u, v, 4);
+    }
+  }
+  if (rng.next() < 0.4) {
+    const spot: Area = [e.u0 + 6, e.u1 - 6, back[2] + 6, e.v1 - 5];
+    if (spot[3] > spot[2] && y.drop("playset", 3.4, spot, 0)) y.drop("bench", 1.4, spot);
+  }
+  for (let i = 0; i < 5; i++) y.drop("tree", 2.8, y.whole);
+  for (let i = 0; i < 3; i++) if (rng.next() < 0.5) y.drop("dumpster", 1.8, back, 0);
+}
+
+/** Lawns with paths, a schoolyard and trees. */
+function grounds(y: Yard) {
+  const { rng, e } = y;
+  const w = y.walls as Walls;
+  const front = w.v - w.depth / 2;
+  if (!y.closed) drive(y, w.u, 2.6, PATH.paved, front + 1);
+  y.keep(w.u, (e.v0 + front) / 2, 3);
+  const [left, right] = [w.u - w.width / 2, w.u + w.width / 2];
+  y.ground([left, right, front - 3, front + 0.5], PATH.paved);
+  const back = y.back;
+  if (back[3] - back[2] > 20 && right - left > 32) {
+    const v = back[2] + 10;
+    y.ground([w.u - 15.5, w.u + 15.5, v - 9, v + 9], PATH.court);
+    y.out.field(...y.at(w.u, v), y.ux, y.uy, 28, 15, SPORT.basketball);
+    for (const s of [-10, 0, 10]) y.keep(w.u + s, v, 10);
+  }
+  for (let i = 0; i < 3; i++) y.drop("bench", 1.2, [left, right, e.v0 + 2, front - 3], 0);
+  for (let i = 0; i < 7; i++) y.drop("tree", 2.8, y.whole);
+  if (rng.next() < 0.5) y.drop("statue", 1.6, [left, right, e.v0 + 2, front - 3]);
 }
 
 /** A strip from the street to the building. */
@@ -456,22 +587,51 @@ const USES: [Use, Partial<Record<(typeof ZONES)[number], number>>][] = [
       "poor-side": 32,
       industry: 14,
       "leisure-coast": 38,
+      "city-blocks": 24,
+      apartments: 30,
+      campus: 40,
+      shopping: 80,
     },
   ],
   [
     buildingSite,
     { downtown: 24, waterfront: 14, "rich-side": 20, "poor-side": 12, suburbs: 16, industry: 10 },
   ],
-  [square, { downtown: 24, "rich-side": 30, "leisure-coast": 14 }],
-  [market, { waterfront: 30, "poor-side": 12, "leisure-coast": 22 }],
+  [
+    square,
+    { downtown: 24, "rich-side": 30, "leisure-coast": 14, "old-town": 60, "city-blocks": 40 },
+  ],
+  [
+    market,
+    {
+      waterfront: 30,
+      "poor-side": 12,
+      "leisure-coast": 22,
+      medina: 80,
+      "shanty-town": 50,
+      village: 40,
+    },
+  ],
   [junkyard, { "poor-side": 14, industry: 30, waterfront: 8 }],
-  [playground, { "rich-side": 20, "poor-side": 14, suburbs: 34, "leisure-coast": 12 }],
-  [streetCourt, { "poor-side": 18, downtown: 6, suburbs: 10 }],
+  [
+    playground,
+    {
+      "rich-side": 20,
+      "poor-side": 14,
+      suburbs: 34,
+      "leisure-coast": 12,
+      "old-town": 30,
+      "city-blocks": 30,
+      "row-houses": 60,
+      apartments: 40,
+    },
+  ],
+  [streetCourt, { "poor-side": 18, downtown: 6, suburbs: 10, apartments: 30, campus: 60 }],
   [tennis, { "rich-side": 24, suburbs: 10, "leisure-coast": 10 }],
-  [allotments, { suburbs: 30, "rich-side": 10 }],
+  [allotments, { suburbs: 30, "rich-side": 10, "row-houses": 40 }],
   [containerYard, { industry: 40, waterfront: 14 }],
   [filling, { downtown: 5, "poor-side": 8, suburbs: 9, industry: 8, "leisure-coast": 10 }],
-  [cropField, { countryside: 100 }],
+  [cropField, { countryside: 100, village: 60 }],
 ];
 
 /** Finds a use for a lot without a building. `room` is the biggest rectangle that fits on it. */
@@ -489,7 +649,7 @@ export function fillLot(y: Yard, zone: number, room: Walls | null) {
 
 /** A corner too small for anything: some green in a neat zone, some rubbish in another. */
 function scrap(y: Yard, zone: number) {
-  const neat = [0, 2, 4, 6].includes(zone);
+  const neat = [0, 2, 4, 6, 9, 10, 11, 12, 13, 14].includes(zone);
   for (let i = 0; i < 3; i++) {
     y.drop(
       neat ? (i === 0 ? "tree" : "planter") : i === 0 ? "pallet" : "trash",

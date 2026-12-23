@@ -363,7 +363,14 @@ function kerbsOf(p: Poly, widths: Widths, tries = 4): Poly[] {
 }
 
 /** Cuts one big block into rows of blocks. Returns the blocks up to the middle of their roads. */
-function streets(p: Poly, depth: number, length: number, order: number, widths: Widths, rng: Rng) {
+export function streets(
+  p: Poly,
+  depth: number,
+  length: number,
+  order: number,
+  widths: Widths,
+  rng: Rng,
+): Poly[] {
   const street = widths[ROAD.street] as number;
   const box = tightBox(p);
   // The rows are shared out over what is left between the main roads around it.

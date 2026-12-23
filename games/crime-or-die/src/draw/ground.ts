@@ -1,5 +1,14 @@
 /** Everything that lies flat: coast, blocks, lots, paths and road lines, as triangles. */
-import { type Built, type Coast, type Ground, PARK, PATH, ROAD, type Widths } from "../map/index";
+import {
+  type Built,
+  type Coast,
+  type Ground,
+  isWild,
+  PARK,
+  PATH,
+  ROAD,
+  type Widths,
+} from "../map/index";
 import { polyAt } from "../map/lots";
 import type { Poly, PolySet } from "../map/poly";
 import { LOT_SURFACE, PARK_SURFACE, PATH_SURFACE, SURFACE } from "./art";
@@ -21,6 +30,30 @@ function triangle(
   zone: number,
   alpha = [255, 255, 255] as [number, number, number],
 ) {
+  if (out.finest < Number.POSITIVE_INFINITY) {
+    // Always the longest side, and always in its middle: then the neighbour cuts it there too.
+    const ab = Math.hypot(bx - ax, by - ay);
+    const bc = Math.hypot(cx - bx, cy - by);
+    const ca = Math.hypot(ax - cx, ay - cy);
+    const most = Math.max(ab, bc, ca);
+    if (most > out.finest) {
+      const [p, q, r] = alpha;
+      if (most === ab) {
+        const [mx, my, m] = [(ax + bx) / 2, (ay + by) / 2, Math.round((p + q) / 2)];
+        triangle(out, ax, ay, mx, my, cx, cy, surface, zone, [p, m, r]);
+        triangle(out, mx, my, bx, by, cx, cy, surface, zone, [m, q, r]);
+      } else if (most === bc) {
+        const [mx, my, m] = [(bx + cx) / 2, (by + cy) / 2, Math.round((q + r) / 2)];
+        triangle(out, ax, ay, bx, by, mx, my, surface, zone, [p, q, m]);
+        triangle(out, ax, ay, mx, my, cx, cy, surface, zone, [p, m, r]);
+      } else {
+        const [mx, my, m] = [(cx + ax) / 2, (cy + ay) / 2, Math.round((r + p) / 2)];
+        triangle(out, ax, ay, bx, by, mx, my, surface, zone, [p, q, m]);
+        triangle(out, mx, my, bx, by, cx, cy, surface, zone, [m, q, r]);
+      }
+      return;
+    }
+  }
   out.f(ax, ay);
   out.b(surface, zone, alpha[0], 0);
   out.f(bx, by);
@@ -133,8 +166,8 @@ const SHORE_LOOK: { back: number; face: number; shallow: number; clear: number; 
 ];
 
 /** The island before anything is built: the water's edge and one big slab of asphalt. */
-export function coastMesh(coast: Coast): Uint8Array<ArrayBuffer> {
-  const out = new Packer();
+export function coastMesh(coast: Coast, finest?: number): Uint8Array<ArrayBuffer> {
+  const out = new Packer(finest);
   const n = coast.shoreKind.length;
   const at = (a: Float32Array, i: number) => a[i] as number;
   const { shore, city, sand, rock, drop } = coast;
@@ -195,6 +228,25 @@ export function coastMesh(coast: Coast): Uint8Array<ArrayBuffer> {
   const of = (list: number[], i: number) => list[i] as number;
   const edge: Side = (i) => spot(i, 0);
   const below = (i: number): number => at(drop, i);
+
+  const slab = () => {
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n;
+      triangle(
+        out,
+        mx,
+        my,
+        at(city, i * 2),
+        at(city, i * 2 + 1),
+        at(city, j * 2),
+        at(city, j * 2 + 1),
+        SURFACE.asphalt,
+        NO_ZONE,
+      );
+    }
+    return out.done();
+  };
+  if (coast.edge) return slab();
 
   strip(
     edge,
@@ -270,48 +322,41 @@ export function coastMesh(coast: Coast): Uint8Array<ArrayBuffer> {
     return spot(i, Math.max(wallTop(i), d - PROMENADE));
   };
   strip(wide, road, () => SURFACE.pavement);
-  for (let i = 0; i < n; i++) {
-    const j = (i + 1) % n;
-    triangle(
-      out,
-      mx,
-      my,
-      at(city, i * 2),
-      at(city, i * 2 + 1),
-      at(city, j * 2),
-      at(city, j * 2 + 1),
-      SURFACE.asphalt,
-      NO_ZONE,
-    );
-  }
-  return out.done();
+  return slab();
 }
 
 function polysMesh(
   set: PolySet,
   surfaceOf: (kind: number, i: number) => number,
-  zoned = true,
+  finest?: number,
 ): Uint8Array<ArrayBuffer> {
-  const out = new Packer();
+  const out = new Packer(finest);
   for (let i = 0; i < set.kind.length; i++) {
     const kind = set.kind[i] as number;
-    fill(out, polyAt(set, i), surfaceOf(kind, i), zoned ? kind : NO_ZONE);
+    const surface = surfaceOf(kind, i);
+    if (surface >= 0) fill(out, polyAt(set, i), surface, kind);
   }
   return out.done();
 }
 
-export const blocksMesh = (g: Ground) => polysMesh(g.blocks, () => SURFACE.pavement);
-export const lotsMesh = (b: Built) =>
-  polysMesh(b.lots, (zone, i) => {
-    const park = b.lotPark[i] as number;
-    return (park === PARK.none ? LOT_SURFACE[zone] : PARK_SURFACE[park]) as number;
-  });
+/** Nature has no pavement, and its lot covers all of the block. */
+export const blocksMesh = (g: Ground, finest?: number) =>
+  polysMesh(g.blocks, (zone) => (isWild(zone) ? -1 : SURFACE.pavement), finest);
+export const lotsMesh = (b: Built, finest?: number) =>
+  polysMesh(
+    b.lots,
+    (zone, i) => {
+      const park = b.lotPark[i] as number;
+      return (park === PARK.none ? LOT_SURFACE[zone] : PARK_SURFACE[park]) as number;
+    },
+    finest,
+  );
 /** How far a pier stands above the water, in quarter metres. */
 const PIER_HIGH = 14;
 
 /** Alleys, piers, and the paths, ponds and fields in parks. */
-export function pathsMesh({ paths }: Built): Uint8Array<ArrayBuffer> {
-  const out = new Packer();
+export function pathsMesh({ paths }: Built, finest?: number): Uint8Array<ArrayBuffer> {
+  const out = new Packer(finest);
   for (let i = 0; i < paths.kind.length; i++) {
     const kind = paths.kind[i] as number;
     const p = polyAt(paths, i);
@@ -365,13 +410,15 @@ function kerbsOf(g: Ground, widths: Widths): Kerb[] {
       return [dx / len, dy / len, len];
     };
     let before = 0;
+    // Nobody paints a zebra crossing in a hairpin on a mountain.
+    const wild = isWild(g.blocks.kind[b] as number);
     for (let i = 0; i < n; i++) {
       const road = p.tag[i] as number;
       const [ux, uy, len] = dir(i);
       const [px, py] = dir((i - 1 + n) % n);
       const [qx, qy] = dir((i + 1) % n);
-      const start = px * ux + py * uy < 0.85 ? 1 : 0;
-      const end = qx * ux + qy * uy < 0.85 ? 1 : 0;
+      const start = !wild && px * ux + py * uy < 0.85 ? 1 : 0;
+      const end = !wild && qx * ux + qy * uy < 0.85 ? 1 : 0;
       if (start === 1) before = 0;
       const [ax, ay] = [p.x[i] as number, p.y[i] as number];
       const half = (widths[road] ?? 0) / 2;
@@ -442,11 +489,21 @@ function middles(kerbs: Kerb[]): [number, number][][] {
 export const OVER = 0.5;
 
 /** The lines on the roads, taken from the kerbs, so they always fit the streets. */
-export function roadsMesh(g: Ground, widths: Widths): Uint8Array<ArrayBuffer> {
+export function roadsMesh(
+  g: Ground,
+  widths: Widths,
+  finest = Number.POSITIVE_INFINITY,
+): Uint8Array<ArrayBuffer> {
   const out = new Packer();
   const kerbs = kerbsOf(g, widths);
   const own = middles(kerbs);
   const strip = (k: Kerb, from: number, to: number, middle: number) => {
+    if (to - from > finest) {
+      const half = (from + to) / 2;
+      strip(k, from, half, middle);
+      strip(k, half, to, middle);
+      return;
+    }
     const wide = k.half + OVER * middle;
     const point = (along: number, across: number) => {
       out.f(k.ax + k.ux * along + k.uy * across, k.ay + k.uy * along - k.ux * across);
@@ -481,7 +538,8 @@ export function coastRoadMesh(coasts: Coast[], widths: Widths): Uint8Array<Array
   const out = new Packer();
   const road = ROAD.avenue;
   const half = (widths[road] as number) / 2;
-  for (const { city } of coasts) {
+  for (const { city, edge } of coasts) {
+    if (edge) continue;
     const n = city.length / 2;
     let along = 0;
     for (let i = 0; i < n; i++) {

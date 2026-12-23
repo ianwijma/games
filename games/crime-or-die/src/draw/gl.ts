@@ -120,6 +120,8 @@ export class Packer {
   private floats = new Float32Array(this.buffer);
   private bytes = new Uint8Array(this.buffer);
   private length = 0;
+  /** Flat shapes are cut into triangles with no side longer than this, so they can follow hills. */
+  constructor(readonly finest = Number.POSITIVE_INFINITY) {}
   private room(extra: number) {
     if (this.length + extra <= this.buffer.byteLength) return;
     const bigger = new ArrayBuffer(Math.max(this.buffer.byteLength * 2, this.length + extra));

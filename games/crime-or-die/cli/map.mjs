@@ -1,7 +1,8 @@
 // The map generator from the command line: look around, take pictures and compare versions.
 // Run `npm run map -w @games/crime-or-die -- help`.
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { setDefaultAutoSelectFamilyAttemptTimeout } from "node:net";
+import { homedir, tmpdir } from "node:os";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createServer } from "vite";
@@ -24,6 +25,14 @@ Commands
   browsers             Is the map the same in Chromium, Firefox and WebKit?
   settings [words]     Every setting with its range.
   guide                A web page about this tool, with a builder for commands and links.
+  real <lat,lon>       A real place as a map, from OpenStreetMap. --km 2.4 is how wide, --stretch 1.3
+                       makes it bigger than life, --name is what it is called. After it: x,y,height
+                       for more pictures. The data is kept, so a second time asks nobody.
+                       --km 150 is a whole island. --mountains 2 makes them twice as high.
+                       --weather local, rain, storm, snow, sandstorm, fog or ash. --straight: no
+                       hairpins.
+  sketch <file>        A map saved on the drawing page. Also "zones" and "landmarks" (each one once),
+                       "example" and "mountain".
 
 Where
   street:downtown      A place by kind. "places" lists them all. Add #2 for the second one, #3…
@@ -69,7 +78,10 @@ for (let i = 0; i < args.length; i++) {
   else flags[args[i].slice(2)] = args[++i];
 }
 const [command = "help", ...rest] = words;
-const OWN = "as height size columns each only by out seeds site preset preset-file link".split(" ");
+const OWN = (
+  "as height size columns each only by out seeds site preset preset-file link km stretch name " +
+  "mountains weather straight"
+).split(" ");
 
 function fail(why) {
   console.error(why);
@@ -82,7 +94,9 @@ const server = await createServer({
   logLevel: "error",
   appType: "mpa",
   server: { port: 0, host: "127.0.0.1", hmr: false, watch: null },
-  optimizeDeps: { noDiscovery: true },
+  // Several of these can run at once, so each keeps its own prepared packages.
+  cacheDir: join(tmpdir(), `crime-map-${process.pid}`),
+  optimizeDeps: { noDiscovery: true, include: ["clipper-lib"] },
 });
 const cod = await server.ssrLoadModule("/cli/node.ts");
 
@@ -505,6 +519,66 @@ const commands = {
     console.log(join(dir, "index.html"));
   },
 
+  async real() {
+    const [lat, lon] = (rest[0] ?? fail("Where? real 52.3702,4.8952")).split(",").map(Number);
+    const width = Number(flags.km ?? 2.4) * 1000;
+    const name = String(flags.name ?? "Real place");
+    // A whole island becomes 9 km of map, a neighbourhood is a bit bigger than life.
+    const stretch = Number(flags.stretch ?? Math.min(1.3, 9000 / width));
+    const place = { name, lat, lon, width, height: width, stretch };
+    const kept = (what) => join(outDir, "osm", `${lat},${lon},${width}-${what}.json`);
+    mkdirSync(join(outDir, "osm"), { recursive: true });
+    const getMap = async () => {
+      // Node gives up on an address after a quarter of a second, too soon for the other side of
+      // the world.
+      setDefaultAutoSelectFamilyAttemptTimeout(5000);
+      let why = "";
+      for (const server of ["overpass-api.de", "overpass.private.coffee"]) {
+        const answer = await fetch(`https://${server}/api/interpreter`, {
+          method: "POST",
+          headers: { "User-Agent": "map-import-prototype/0.1" },
+          body: new URLSearchParams({ data: cod.question(place) }),
+          signal: AbortSignal.timeout(75_000),
+        }).catch((e) => ({ ok: false, status: 0, text: () => String(e) }));
+        const text = await answer.text();
+        const remark = text.slice(-600).match(/"remark": "([^"]*)/)?.[1];
+        if (answer.ok && text.startsWith("{") && !remark) return writeFileSync(kept("map5"), text);
+        why += `${server}: ${answer.status} ${remark ?? text.slice(0, 200)}\n`;
+      }
+      fail(why);
+    };
+    const getLand = async () => {
+      const { browser, page } = await openPage();
+      const land = await page.evaluate((p) => window.cod.land(p), place);
+      await browser.close();
+      writeFileSync(kept("land"), JSON.stringify(land));
+    };
+    await Promise.all([
+      existsSync(kept("map5")) || getMap(),
+      existsSync(kept("land")) || getLand(),
+    ]);
+    const [map, land] = ["map5", "land"].map((w) => JSON.parse(readFileSync(kept(w), "utf8")));
+    const high = land.heights.reduce((most, h) => Math.max(most, h), 0);
+    const weather = land.climate.map((c) => `${c.warm}°/${c.rain}mm`);
+    console.log(`  highest ${Math.round(high)} m, weather ${weather.join(" ")}`);
+    // Real roads have their own hairpins. On the map of an island they are too small to see.
+    if (!cod.isRegion(place)) flags.straight = true;
+    await showSketch(cod.sketchOf(place, map, land));
+  },
+
+  async sketch() {
+    const own = {
+      zones: cod.ZONE_SAMPLES,
+      landmarks: cod.LANDMARK_SAMPLES,
+      example: cod.EXAMPLE,
+      mountain: cod.MOUNTAIN,
+    };
+    const what = rest[0] ?? fail(`Which one? ${Object.keys(own).join(", ")} or a saved file`);
+    const file = resolve(process.env.INIT_CWD ?? process.cwd(), what);
+    const sketch = own[what] ?? cod.readSketch(existsSync(file) ? readFileSync(file, "utf8") : "");
+    await showSketch(sketch ?? fail(`${what} is not a saved map.`));
+  },
+
   async browsers() {
     const codes = {};
     for (const name of ["chromium", "firefox", "webkit"]) {
@@ -522,6 +596,53 @@ const commands = {
   },
 };
 
+/** Makes the city of a sketch, tells about it and takes pictures of the places after the first word. */
+async function showSketch(sketch) {
+  const s = { ...settings, ...cod.SKETCH_DEFAULTS, ...changedSettings() };
+  const options = {
+    ...cod.SKETCH_OPTIONS,
+    mountains: Number(flags.mountains ?? 1),
+    windingRoads: flags.straight === undefined,
+  };
+  const start = performance.now();
+  const { city, report } = cod.makeSketchCity(sketch, s, options);
+  const ms = performance.now() - start;
+  const [island] = city.islands;
+  console.log(
+    `${sketch.name}: ${city.code}, ${island.buildingKind.length} buildings, ${JSON.stringify(report)}, ` +
+      `${sketch.roads.length} roads, sketch ${Math.round(cod.writeSketch(sketch).length / 1024)} KB, ` +
+      `made ${Math.round(ms)} ms`,
+  );
+  const zones = cod.ZONES.map((zone, z) => [
+    zone,
+    island.blocks.kind.filter((k) => k === z).length,
+  ]);
+  console.log(
+    `  blocks: ${zones
+      .filter(([, n]) => n > 0)
+      .sort((a, b) => b[1] - a[1])
+      .map(([zone, n]) => `${zone} ${n}`)
+      .join(", ")}`,
+  );
+  for (const f of cod.inspect(city)) console.log(`  ${f.count} ${f.what} at ${f.x},${f.y}`);
+  const { browser, page } = await openPage();
+  const [w, h] = flags.size ? [width, height] : [900, 900];
+  const code = await page.evaluate(
+    ([k, s, o, w, h, sky]) => window.cod.loadSketch(k, s, o, w, h, sky),
+    [sketch, s, options, w, h, String(flags.weather ?? "clear")],
+  );
+  if (code !== city.code) console.log(`  the browser made another map: ${code}`);
+  for (const where of ["0,0,0", ...rest.slice(1)]) {
+    const [x, y, high] = where.split(",").map(Number);
+    const image = await page.evaluate((c) => window.cod.single(c), { x, y, height: high });
+    write(
+      `sketch-${sketch.name}-${high === 0 ? "all" : where}`.replace(/[^a-z0-9-]+/gi, "-"),
+      image,
+    );
+  }
+  await browser.close();
+}
+
 /** Only the settings given on the command line. */
 function changedSettings() {
   return Object.fromEntries(
@@ -535,4 +656,5 @@ try {
   await (commands[command] ?? (() => fail(`No command "${command}".\n\n${HELP}`)))();
 } finally {
   await server.close();
+  rmSync(server.config.cacheDir, { recursive: true, force: true });
 }

@@ -3,7 +3,7 @@
  * changing a row changes that building on the whole map. Colours are as seen at dusk; the time of
  * day tints them.
  */
-import { DESIGNS } from "../map/index";
+import { DESIGNS, isWild, type WILD_ZONES, ZONES, type ZoneName } from "../map/index";
 
 type Rgb = readonly [number, number, number];
 
@@ -132,6 +132,36 @@ const farm: Look = {
   bay: 6,
   glass: 0.3,
   lit: 0.6,
+  roof: 2,
+};
+
+const mud: Look = {
+  ...base,
+  wall: [0.6, 0.46, 0.33],
+  roofs: [
+    [0.64, 0.52, 0.39],
+    [0.58, 0.45, 0.33],
+    [0.68, 0.58, 0.46],
+  ],
+  trim: [0.74, 0.62, 0.48],
+  bay: 3.4,
+  glass: 0.26,
+  lit: 0.9,
+  roof: 0,
+};
+/** Rusty sheets, blue and green paint. */
+const shack: Look = {
+  ...base,
+  wall: [0.4, 0.4, 0.42],
+  roofs: [
+    [0.52, 0.32, 0.23],
+    [0.34, 0.46, 0.52],
+    [0.46, 0.45, 0.42],
+  ],
+  trim: [0.5, 0.42, 0.36],
+  bay: 3,
+  glass: 0.34,
+  lit: 1.1,
   roof: 2,
 };
 
@@ -519,6 +549,206 @@ const PAINT: Record<string, Look> = {
     roof: 1,
   },
   greenhouses: { ...farm, wall: [0.42, 0.5, 0.46], trim: [0.7, 0.78, 0.72], lit: 1.5, roof: 3 },
+  "canal-houses": {
+    ...brick,
+    wall: [0.36, 0.2, 0.17],
+    roofs: [
+      [0.4, 0.22, 0.17],
+      [0.28, 0.25, 0.28],
+      [0.44, 0.29, 0.2],
+    ],
+    trim: [0.86, 0.8, 0.7],
+    bay: 2.2,
+    glass: 0.6,
+    lit: 1.3,
+    roof: 1,
+  },
+  "merchant-houses": {
+    ...brick,
+    wall: [0.3, 0.2, 0.2],
+    roofs: [
+      [0.3, 0.27, 0.3],
+      [0.4, 0.24, 0.19],
+      [0.34, 0.28, 0.25],
+    ],
+    trim: [0.84, 0.78, 0.66],
+    bay: 2.4,
+    glass: 0.62,
+    lit: 1.2,
+    roof: 1,
+  },
+  "old-shops": {
+    ...brick,
+    wall: [0.46, 0.34, 0.27],
+    roofs: [
+      [0.42, 0.26, 0.2],
+      [0.36, 0.26, 0.24],
+      [0.3, 0.29, 0.32],
+    ],
+    trim: [0.82, 0.7, 0.52],
+    bay: 2.4,
+    glass: 0.6,
+    lit: 1.4,
+    roof: 1,
+  },
+  "street-flats": {
+    ...pale,
+    wall: [0.5, 0.43, 0.35],
+    roofs: [
+      [0.38, 0.32, 0.3],
+      [0.33, 0.31, 0.33],
+      [0.42, 0.33, 0.28],
+    ],
+    trim: [0.76, 0.68, 0.54],
+    bay: 2.8,
+    glass: 0.5,
+    roof: 0,
+  },
+  "mansard-flats": {
+    ...pale,
+    wall: [0.54, 0.48, 0.4],
+    roofs: [
+      [0.27, 0.3, 0.36],
+      [0.3, 0.31, 0.35],
+      [0.25, 0.28, 0.32],
+    ],
+    trim: [0.82, 0.76, 0.64],
+    bay: 2.6,
+    glass: 0.52,
+    lit: 1.2,
+    roof: 1,
+  },
+  "balcony-flats": {
+    ...brick,
+    wall: [0.44, 0.3, 0.24],
+    roofs: [
+      [0.36, 0.3, 0.3],
+      [0.4, 0.31, 0.27],
+      [0.31, 0.29, 0.32],
+    ],
+    trim: [0.74, 0.62, 0.5],
+    roof: 5,
+  },
+  "row-houses": {
+    ...home,
+    wall: [0.42, 0.25, 0.2],
+    roofs: [
+      [0.42, 0.25, 0.2],
+      [0.31, 0.27, 0.29],
+      [0.37, 0.28, 0.23],
+    ],
+    trim: [0.8, 0.74, 0.66],
+    bay: 3,
+    glass: 0.5,
+  },
+  "stepped-row": {
+    ...home,
+    wall: [0.48, 0.42, 0.37],
+    roofs: [
+      [0.34, 0.27, 0.27],
+      [0.43, 0.29, 0.22],
+      [0.29, 0.29, 0.33],
+    ],
+    bay: 3,
+    glass: 0.5,
+  },
+  "gallery-flats": {
+    ...pale,
+    wall: [0.42, 0.41, 0.42],
+    roofs: [
+      [0.34, 0.34, 0.38],
+      [0.38, 0.36, 0.36],
+      [0.31, 0.33, 0.37],
+    ],
+    trim: [0.44, 0.62, 0.68],
+    bay: 3,
+    glass: 0.6,
+    roof: 0,
+  },
+  "point-block": {
+    ...pale,
+    wall: [0.46, 0.42, 0.39],
+    roofs: [
+      [0.36, 0.34, 0.36],
+      [0.32, 0.34, 0.39],
+      [0.4, 0.36, 0.34],
+    ],
+    trim: [0.8, 0.6, 0.42],
+    bay: 3,
+    glass: 0.56,
+    roof: 0,
+  },
+  school: {
+    ...home,
+    wall: [0.44, 0.27, 0.21],
+    roofs: [
+      [0.4, 0.38, 0.38],
+      [0.36, 0.36, 0.4],
+      [0.43, 0.37, 0.33],
+    ],
+    trim: [0.84, 0.76, 0.5],
+    bay: 5,
+    glass: 0.7,
+    lit: 0.7,
+    roof: 3,
+  },
+  hospital: {
+    ...pale,
+    wall: [0.54, 0.54, 0.55],
+    roofs: [
+      [0.46, 0.47, 0.5],
+      [0.42, 0.45, 0.49],
+      [0.48, 0.47, 0.46],
+    ],
+    trim: [0.42, 0.66, 0.72],
+    lit: 1.7,
+    roof: 0,
+  },
+  "big-box": {
+    ...pale,
+    wall: [0.4, 0.42, 0.48],
+    roofs: [
+      [0.44, 0.44, 0.47],
+      [0.4, 0.42, 0.46],
+      [0.47, 0.45, 0.44],
+    ],
+    trim: [0.92, 0.66, 0.24],
+    bay: 0,
+    roof: 3,
+  },
+  "courtyard-house": mud,
+  "mud-houses": {
+    ...mud,
+    wall: [0.52, 0.37, 0.26],
+    roofs: [
+      [0.56, 0.42, 0.3],
+      [0.5, 0.36, 0.26],
+      [0.6, 0.48, 0.36],
+    ],
+  },
+  shacks: shack,
+  "stacked-shacks": {
+    ...shack,
+    wall: [0.5, 0.28, 0.2],
+    roofs: [
+      [0.36, 0.44, 0.5],
+      [0.56, 0.46, 0.24],
+      [0.44, 0.34, 0.3],
+    ],
+    roof: 0,
+  },
+  huts: {
+    ...farm,
+    wall: [0.44, 0.33, 0.23],
+    roofs: [
+      [0.5, 0.4, 0.23],
+      [0.44, 0.35, 0.21],
+      [0.54, 0.44, 0.28],
+    ],
+    trim: [0.6, 0.48, 0.32],
+    glass: 0.2,
+    roof: 1,
+  },
 };
 
 /** Six colours per design, for the texture the building shader reads. */
@@ -578,6 +808,23 @@ const SURFACES = {
   coal: [0.15, 0.13, 0.17],
   ore: [0.38, 0.22, 0.17],
   track: [0.5, 0.24, 0.2],
+  /** Whatever grows here by itself: the shader looks it up in the terrain, see `NATURE`. */
+  nature: [0.24, 0.36, 0.2],
+  jungle: [0.09, 0.22, 0.12],
+  savanna: [0.38, 0.33, 0.17],
+  dunes: [0.51, 0.4, 0.27],
+  redsand: [0.43, 0.18, 0.1],
+  salt: [0.55, 0.54, 0.54],
+  scrub: [0.31, 0.3, 0.18],
+  needles: [0.14, 0.23, 0.18],
+  tundra: [0.3, 0.3, 0.22],
+  snow: [0.5, 0.54, 0.62],
+  lava: [0.13, 0.11, 0.12],
+  paddy: [0.27, 0.42, 0.2],
+  rows: [0.2, 0.32, 0.15],
+  river: [0.1, 0.22, 0.33],
+  /** The same as `basin`, or you would see where one becomes the other. */
+  rapids: [0.085, 0.14, 0.27],
 } as const satisfies Record<string, Rgb>;
 
 export type SurfaceName = keyof typeof SURFACES;
@@ -589,8 +836,33 @@ export const SURFACE_COLOURS: Rgb[] = Object.values(SURFACES);
 
 const surfaces = (...names: SurfaceName[]): number[] => names.map((n) => SURFACE[n]);
 
+/** The ground of each kind of nature. */
+const NATURE: Record<(typeof WILD_ZONES)[number], SurfaceName> = {
+  grassland: "meadow",
+  woodland: "wood",
+  wetland: "reeds",
+  jungle: "jungle",
+  savanna: "savanna",
+  desert: "dunes",
+  "red-desert": "redsand",
+  "salt-flat": "salt",
+  bushland: "scrub",
+  "pine-forest": "needles",
+  tundra: "tundra",
+  snow: "snow",
+  rock: "rock",
+  lava: "lava",
+  mangrove: "mud",
+  "rice-fields": "paddy",
+  plantation: "rows",
+};
+/** The same for the shader: by zone number. */
+export const NATURE_SURFACE: number[] = ZONES.map(
+  (name) => SURFACE[(NATURE as Partial<Record<ZoneName, SurfaceName>>)[name] ?? "meadow"],
+);
+
 /** What an empty bit of a lot looks like, per zone. */
-export const LOT_SURFACE = surfaces(
+const TOWN_SURFACE = surfaces(
   "plaza",
   "yard",
   "lawn",
@@ -600,6 +872,21 @@ export const LOT_SURFACE = surfaces(
   "plaza",
   "field",
   "park",
+  "plaza",
+  "plaza",
+  "lawn",
+  "lawn",
+  "lawn",
+  "lot",
+  "ballast",
+  "meadow",
+  "wood",
+  "reeds",
+  "lawn",
+  "path",
+);
+export const LOT_SURFACE = ZONES.map((_, zone) =>
+  isWild(zone) ? SURFACE.nature : (TOWN_SURFACE[zone] ?? SURFACE.dirt),
 );
 
 /** The ground of each kind of park, in the order of `PARK`. */
@@ -634,6 +921,9 @@ export const PATH_SURFACE = surfaces(
   "wall",
   "grass",
   "track",
+  "river",
+  "foam",
+  "rapids",
 );
 
 /** For the "zone colours" layer, in the order of `ZONES`. */
@@ -647,6 +937,35 @@ export const ZONE_COLOURS: Rgb[] = [
   [0.95, 0.52, 0.74],
   [0.55, 0.68, 0.3],
   [0.25, 0.72, 0.38],
+  [0.93, 0.7, 0.36],
+  [0.84, 0.46, 0.5],
+  [0.9, 0.62, 0.5],
+  [0.5, 0.6, 0.85],
+  [0.95, 0.9, 0.5],
+  [0.96, 0.4, 0.55],
+  [0.42, 0.38, 0.42],
+  [0.62, 0.86, 0.42],
+  [0.12, 0.46, 0.24],
+  [0.36, 0.66, 0.62],
+  [0.6, 0.72, 0.6],
+  [0.86, 0.82, 0.76],
+  [0.05, 0.36, 0.16],
+  [0.8, 0.7, 0.3],
+  [0.94, 0.78, 0.5],
+  [0.8, 0.32, 0.16],
+  [0.92, 0.92, 0.9],
+  [0.56, 0.54, 0.26],
+  [0.14, 0.4, 0.36],
+  [0.52, 0.52, 0.4],
+  [0.86, 0.94, 1],
+  [0.5, 0.48, 0.54],
+  [0.3, 0.12, 0.12],
+  [0.24, 0.42, 0.36],
+  [0.6, 0.9, 0.6],
+  [0.5, 0.62, 0.16],
+  [0.9, 0.66, 0.42],
+  [0.7, 0.4, 0.3],
+  [0.74, 0.56, 0.3],
 ];
 
 /** Light over the day: hour, colour of the light, how dark it is (0 to 1). */

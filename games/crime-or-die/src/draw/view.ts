@@ -6,16 +6,20 @@
 import {
   type City,
   defaults,
+  heightAt,
   type Label,
   type Life,
   measure,
   numberOf,
   type Settings,
+  SKIES,
+  type Sky,
   type Step,
+  type Terrain,
   type Totals,
   type Widths,
 } from "../map/index";
-import { LOOK_COLUMNS, lightAt, looksTexture } from "./art";
+import { LOOK_COLUMNS, lightAt, looksTexture, SURFACE } from "./art";
 import { bridgesMesh } from "./bridges";
 import {
   dropMesh,
@@ -56,7 +60,10 @@ import {
   SPRITE_FRAGMENT,
   SPRITE_VERTEX,
 } from "./shaders";
+import { SOLID_BYTES, type Solids } from "./solids";
 import { drawSprites } from "./sprites";
+import { structures } from "./structures";
+import { WEATHER_FRAGMENT, WEATHER_VERTEX } from "./weather";
 
 export interface Camera {
   x: number;
@@ -163,6 +170,12 @@ export class CityView {
   stats: Stats = { calls: 0, triangles: 0, things: 0, waiting: 0 };
   labels: Label[] = [];
   bounds: Bounds = { x0: -4000, y0: -4000, x1: 4000, y1: 4000 };
+  /** "local" is the weather that belongs to the nature there. `much` runs from 0 to 1. */
+  weather: { sky: Sky | "local"; much: number } = { sky: "clear", much: 0 };
+  /** What moves, such as a car. Filled in again for every frame. */
+  moving: Solids | null = null;
+  /** Show what moves through trees, hills and houses: it is in a tunnel. */
+  through = false;
 
   private readonly gl: WebGL2RenderingContext;
   private readonly programs: Record<
@@ -174,7 +187,8 @@ export class CityView {
     | "solid"
     | "solidShadow"
     | "sprite"
-    | "glow",
+    | "glow"
+    | "weather",
     Program
   >;
   private readonly box: Shape;
@@ -182,6 +196,9 @@ export class CityView {
   private readonly sheet: WebGLTexture;
   private readonly looks: WebGLTexture;
   private readonly sea: Mesh;
+  private actors: Mesh | null = null;
+  /** All of the screen, for the weather. */
+  private readonly screen: Mesh;
   private coasts: Layer[] = [];
   private blocks: Layer[] = [];
   private lots: Layer[] = [];
@@ -199,6 +216,12 @@ export class CityView {
   private totals: Totals | null = null;
   private index: PatchIndex = new Map();
   private widths: Widths = [];
+  private terrain: Terrain | undefined;
+  private readonly land: WebGLTexture;
+  /** The longest side of a triangle on the ground, in metres. */
+  private finest = Number.POSITIVE_INFINITY;
+  /** Nothing at all round the map, instead of the sea. */
+  private endless = false;
   private frame = 0;
   private width = 0;
   private height = 0;
@@ -221,14 +244,13 @@ export class CityView {
       solidShadow: makeProgram(gl, SOLID_SHADOW_VERTEX, SHADOW_FRAGMENT),
       sprite: makeProgram(gl, SPRITE_VERTEX, SPRITE_FRAGMENT),
       glow: makeProgram(gl, GLOW_VERTEX, GLOW_FRAGMENT),
+      weather: makeProgram(gl, WEATHER_VERTEX, WEATHER_FRAGMENT),
     };
     this.box = makeShape(gl, boxShape(), BOX_FIELDS);
     const h = 0.5;
-    this.square = makeShape(
-      gl,
-      Float32Array.from([-h, -h, h, -h, h, h, -h, -h, h, h, -h, h]),
-      SQUARE_FIELDS,
-    );
+    const corners = Float32Array.from([-h, -h, h, -h, h, h, -h, -h, h, h, -h, h]);
+    this.square = makeShape(gl, corners, SQUARE_FIELDS);
+    this.screen = makeMesh(gl, corners, SQUARE_FIELDS);
     this.sheet = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, this.sheet);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, drawSprites());
@@ -241,6 +263,8 @@ export class CityView {
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, LOOK_COLUMNS, lines, 0, gl.RGBA, gl.FLOAT, rows);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    this.land = gl.createTexture();
+    this.setTerrain(undefined);
     // The sea follows the camera; its corners are filled in every frame.
     this.sea = makeMesh(gl, new Uint8Array(6 * 12), GROUND_FIELDS);
   }
@@ -279,12 +303,37 @@ export class CityView {
     this.things.clear();
   }
 
+  /** Hills and nature as a texture, so every shader can look them up. */
+  private setTerrain(terrain: Terrain | undefined) {
+    const { gl } = this;
+    this.terrain = terrain;
+    // Somewhat coarser than the grid itself: enough to follow it, and light enough for a phone.
+    this.finest = terrain ? Math.max(20, terrain.cell * 1.6) : Number.POSITIVE_INFINITY;
+    const { across, down, heights, zones } = terrain ?? {
+      across: 1,
+      down: 1,
+      heights: new Float32Array(1),
+      zones: new Uint8Array(1),
+    };
+    const data = new Float32Array(across * down * 2);
+    for (let i = 0; i < across * down; i++) {
+      data[i * 2] = heights[i] as number;
+      data[i * 2 + 1] = zones[i] as number;
+    }
+    gl.bindTexture(gl.TEXTURE_2D, this.land);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG32F, across, down, 0, gl.RG, gl.FLOAT, data);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+  }
+
   /** Adds a part of the city as the map maker hands it out. */
   add(step: Step) {
     const { gl } = this;
     switch (step.type) {
       case "coast": {
         this.clear();
+        this.endless = step.coasts.some((c) => c.edge === "void");
+        this.setTerrain(step.terrain);
         this.widths = step.widths;
         const all: Bounds = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
         for (const coast of step.coasts) {
@@ -295,7 +344,7 @@ export class CityView {
           all.y1 = Math.max(all.y1, own.y1);
           const margin = (own.x1 - own.x0) * 0.1 + 200;
           this.coasts.push({
-            mesh: makeMesh(gl, coastMesh(coast), GROUND_FIELDS),
+            mesh: makeMesh(gl, coastMesh(coast, this.finest), GROUND_FIELDS),
             bounds: boundsOf(coast.shore, margin),
           });
         }
@@ -311,9 +360,13 @@ export class CityView {
       }
       case "ground": {
         const bounds = boundsOf(step.ground.blocks.xy, 40);
-        this.blocks.push({ mesh: makeMesh(gl, blocksMesh(step.ground), GROUND_FIELDS), bounds });
+        const { finest } = this;
+        this.blocks.push({
+          mesh: makeMesh(gl, blocksMesh(step.ground, finest), GROUND_FIELDS),
+          bounds,
+        });
         this.roads.push({
-          mesh: makeMesh(gl, roadsMesh(step.ground, this.widths), ROAD_FIELDS),
+          mesh: makeMesh(gl, roadsMesh(step.ground, this.widths, finest), ROAD_FIELDS),
           bounds,
         });
         this.labels = [...this.labels, ...step.ground.labels];
@@ -322,10 +375,12 @@ export class CityView {
       case "built": {
         const { built } = step;
         const bounds = boundsOf(built.lots.xy, 10);
-        this.lots.push({ mesh: makeMesh(gl, lotsMesh(built), GROUND_FIELDS), bounds });
+        const lots = lotsMesh(built, this.finest);
+        this.lots.push({ mesh: makeMesh(gl, lots, GROUND_FIELDS), bounds });
         // Piers and ships lie outside every lot.
         const wide = boundsOf(built.paths.xy, 150);
-        this.paths.push({ mesh: makeMesh(gl, pathsMesh(built), GROUND_FIELDS), bounds: wide });
+        const paths = pathsMesh(built, this.finest);
+        this.paths.push({ mesh: makeMesh(gl, paths, GROUND_FIELDS), bounds: wide });
         this.fields.push({
           mesh: makeMesh(gl, built.fields.slice(), SPORT_FIELDS, this.square),
           bounds: wide,
@@ -334,6 +389,10 @@ export class CityView {
           mesh: makeMesh(gl, bigSolids(built), SOLID_FIELDS, this.box),
           bounds: wide,
         });
+        const roads = structures(built, this.terrain);
+        if (roads.length > 0) {
+          this.bigs.push({ mesh: makeMesh(gl, roads, SOLID_FIELDS, this.box), bounds: wide });
+        }
         const now = performance.now();
         for (const [key, data] of buildingPatches(step.built)) {
           const [px, py] = key.split(",").map(Number) as [number, number];
@@ -362,7 +421,8 @@ export class CityView {
   /** A finished city in one go. */
   addCity(city: City) {
     const { islands, bridges, widths, pavement } = city;
-    this.add({ type: "coast", coasts: islands, bridges, widths, pavement });
+    const { terrain } = city;
+    this.add({ type: "coast", coasts: islands, bridges, widths, pavement, terrain });
     for (const island of islands) {
       this.add({ type: "ground", ground: island });
       this.add({ type: "built", built: island });
@@ -425,12 +485,18 @@ export class CityView {
     const wide = this.width / this.height;
     const halfH = camera.height / 2;
     const halfW = halfH * wide;
+    // Land that lies lower than the middle is further away, so more of it fits on the screen.
+    const more = this.terrain ? 1.6 : 1;
     const view: Bounds = {
-      x0: camera.x - halfW,
-      y0: camera.y - halfH,
-      x1: camera.x + halfW,
-      y1: camera.y + halfH,
+      x0: camera.x - halfW * more,
+      y0: camera.y - halfH * more,
+      x1: camera.x + halfW * more,
+      y1: camera.y + halfH * more,
     };
+    const base = heightAt(this.terrain, camera.x, camera.y);
+    const { x, y, cell } = this.terrain ?? { x: 0, y: 0, cell: 1 };
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_2D, this.land);
     // A camera far away with a narrow lens sees no lean; close by with a wide lens a lot.
     const lens = 0.06 + share("building-lean") * 1.3;
     const eye = halfH / lens;
@@ -440,6 +506,10 @@ export class CityView {
     const bright =
       share("brightness") * (camera.height > 2500 ? 1.3 : 1 + (camera.height / 2500) * 0.3);
     const zones = on("show-zones") ? 0.7 : 0;
+    const { weather } = this;
+    const sky = weather.sky === "local" ? -1 : SKIES.indexOf(weather.sky);
+    // Only a map with land of its own moves; the map generator page stands still.
+    const seconds = this.terrain ? (now / 1000) % 1000 : 0;
 
     const begin = (p: Program): Program => {
       // biome-ignore lint/correctness/useHookAtTopLevel: a WebGL call, not a React hook
@@ -451,6 +521,12 @@ export class CityView {
       gl.uniform1f(p.at("uDark"), dark);
       gl.uniform1f(p.at("uMpp"), mpp);
       gl.uniform1f(p.at("uZones"), zones);
+      gl.uniform1i(p.at("uLand"), 2);
+      gl.uniform4f(p.at("uLandAt"), x, y, cell, this.terrain ? (this.terrain.red ? 2 : 1) : 0);
+      gl.uniform1f(p.at("uBase"), base);
+      gl.uniform1i(p.at("uSky"), sky);
+      gl.uniform1f(p.at("uMuch"), weather.much);
+      gl.uniform1f(p.at("uTime"), seconds);
       return p;
     };
     const visible = (b: Bounds) =>
@@ -483,8 +559,10 @@ export class CityView {
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     begin(this.programs.ground);
-    this.fillSea(view);
-    triangles(this.sea);
+    if (!this.endless) {
+      this.fillSea(view);
+      triangles(this.sea);
+    }
     layer(this.coasts);
     layer(this.blocks);
     layer(this.lots);
@@ -521,6 +599,14 @@ export class CityView {
       for (const b of this.bigs) if (visible(b.bounds)) solids.push(b.mesh);
     }
     if (on("show-buildings") && this.bridges) solids.push(this.bridges.solids);
+    if (this.moving) {
+      const data = this.moving.out.done();
+      this.actors ??= makeMesh(gl, new Uint8Array(0), SOLID_FIELDS, this.box);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.actors.buffer);
+      gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW);
+      this.actors.count = data.length / SOLID_BYTES;
+      if (!this.through) solids.push(this.actors);
+    }
     if (on("show-shadows")) {
       // All shadows lie at one height, so where two overlap it does not get darker.
       for (const program of [this.programs.shadow, this.programs.solidShadow]) {
@@ -580,6 +666,21 @@ export class CityView {
       for (const t of things) copies(t.glows, this.square.count);
       gl.depthMask(true);
     }
+    if (this.moving && this.through && this.actors) {
+      gl.disable(gl.BLEND);
+      gl.clear(gl.DEPTH_BUFFER_BIT);
+      begin(this.programs.solid);
+      copies(this.actors, this.box.count);
+    }
+    if (sky !== 0 && weather.much > 0.01) {
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+      gl.disable(gl.DEPTH_TEST);
+      const p = begin(this.programs.weather);
+      gl.uniform4f(p.at("uView"), camera.x, camera.y, camera.height, wide);
+      gl.uniform1i(p.at("uEdge"), this.endless ? 1 : 0);
+      triangles(this.screen);
+    }
     gl.bindVertexArray(null);
   }
 
@@ -598,7 +699,8 @@ export class CityView {
     points.forEach(([x, y], i) => {
       f[i * 3] = x as number;
       f[i * 3 + 1] = y as number;
-      b.set([0, 255, 255, 0], i * 12 + 8);
+      // The water inside a map made from a sketch looks like this too, so you see no border.
+      b.set([this.terrain ? SURFACE.basin : SURFACE.sea, 255, 255, 0], i * 12 + 8);
     });
     this.gl.bindBuffer(this.gl.ARRAY_BUFFER, this.sea.buffer);
     this.gl.bufferSubData(this.gl.ARRAY_BUFFER, 0, data);
