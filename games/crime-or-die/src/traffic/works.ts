@@ -143,6 +143,8 @@ interface Spot {
   floor: number;
   dice: number;
 }
+/** From the digger in the middle of the widest quarry to its rim, in metres. */
+const QUARRY = 420;
 const turnBy = (seed: number, k: number) => unit(hash(seed, k, 3, 881));
 /** The same as in the drawing of a spot. */
 const diceOf = (spot: number): number => ((spot * 37) % 101) / 101;
@@ -288,7 +290,7 @@ export class Works {
         ((y[a] as number) + (y[b] as number)) / 2,
       ];
       const [top, foot] = [mid(0, 1), mid(2, 3)];
-      if (Math.hypot(top[0] - m.x, top[1] - m.y) > 260) continue;
+      if (Math.hypot(top[0] - m.x, top[1] - m.y) > QUARRY) continue;
       const deep = (p: [number, number]) => ground.at(...p)?.z ?? 0;
       ramps.push({ top, foot, from: deep(top), to: deep(foot) });
     }
@@ -303,7 +305,7 @@ export class Works {
     /** The middle of a floor in one direction, between its two walls. */
     const middle = (turn: number, z: number): [number, number] | null => {
       const free: number[] = [];
-      for (let r = 20; r < 240; r += 2) {
+      for (let r = 20; r < QUARRY; r += 2) {
         if (Math.abs((ground.at(...spot(turn, r))?.z ?? 0) - z) < 0.2) free.push(r);
       }
       return free.length > 6 ? spot(turn, free[free.length >> 1] as number) : null;

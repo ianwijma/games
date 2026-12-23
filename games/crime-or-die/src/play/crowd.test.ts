@@ -13,7 +13,7 @@ import { type Loose, type Wish, World } from "./world";
 
 vi.setConfig({ testTimeout: 60_000 });
 
-const city: City = makeCity(defaults());
+const city: City = makeCity({ ...defaults(), "downtown-place": "centre" });
 const hub = city.islands[0] as City["islands"][0];
 const HERE = testSpot(city);
 

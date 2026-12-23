@@ -8,7 +8,11 @@ import { type Wish, World } from "./world";
 
 vi.setConfig({ testTimeout: 90_000 });
 
-const city: City = makeCity({ ...defaults(), "transit-mix": "tram-and-express-and-metro" });
+const city: City = makeCity({
+  ...defaults(),
+  "transit-mix": "tram-and-express-and-metro",
+  "downtown-place": "centre",
+});
 const hub = city.islands[0] as City["islands"][0];
 const rides = Rides.of(city);
 
@@ -41,16 +45,15 @@ function start() {
     throw new Error(`Never saw "${label}"`);
   };
   /** On a platform at once. How you walk there has a test of its own. */
-  const onPlatform = (system: System, plan?: string, floor?: number) => {
+  const onPlatform = (system: System, plan?: string, floor?: number, which = 0) => {
     const { travels, hero } = world;
-    const island = city.islands.findIndex(({ transit: t }) =>
-      t.stations.some((s) => t.lines[s.line]?.system === system && (!plan || s.plan === plan)),
-    );
-    const t = (city.islands[island] as City["islands"][0]).transit;
-    const station = t.stations.find(
-      (s) => t.lines[s.line]?.system === system && (!plan || s.plan === plan),
-    );
-    if (!travels || !station) throw new Error(`No station of the ${system}`);
+    const found = city.islands.flatMap(({ transit: t }, n) =>
+      t.stations
+        .filter((s) => t.lines[s.line]?.system === system && (!plan || s.plan === plan))
+        .map((s) => [n, s] as const),
+    )[which];
+    if (!travels || !found) throw new Error(`No station of the ${system}`);
+    const [island, station] = found;
     const walk = travels.walkOf(island, station.stop);
     const n = floor ?? station.floors.findIndex((f) => f.kind === "platform");
     const free = walk.onPlatform(station, n, station.x, station.y);
@@ -146,14 +149,19 @@ describe("public transport", () => {
 
   test("on a platform with trains on one side the board shows only those", () => {
     const { world, onPlatform } = start();
-    const s = onPlatform("metro", "sides");
-    const here = world.board()?.list.map((d) => `${d.title} ${d.towards}`) ?? [];
-    const other = s.floors.map((f) => f.kind).lastIndexOf("platform");
-    onPlatform("metro", "sides", other);
-    const there = world.board()?.list.map((d) => `${d.title} ${d.towards}`) ?? [];
-    expect(here.length).toBeGreaterThan(0);
-    expect(there.length).toBeGreaterThan(0);
-    for (const d of here) expect(there).not.toContain(d);
+    let both = 0;
+    for (let which = 0; which < 6; which++) {
+      const s = onPlatform("metro", "sides", undefined, which);
+      const here = world.board()?.list.map((d) => `${d.title} ${d.towards}`) ?? [];
+      const other = s.floors.map((f) => f.kind).lastIndexOf("platform");
+      onPlatform("metro", "sides", other, which);
+      const there = world.board()?.list.map((d) => `${d.title} ${d.towards}`) ?? [];
+      // At the end of a line nothing goes on from the other side.
+      if (here.length === 0 || there.length === 0) continue;
+      both++;
+      for (const d of here) expect(there).not.toContain(d);
+    }
+    expect(both).toBeGreaterThan(0);
   });
 
   test("the board of a bus stop is about its own side of the road, with the stops that follow", () => {

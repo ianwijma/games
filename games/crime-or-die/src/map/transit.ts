@@ -2,7 +2,7 @@
  * Step 5c: trams, elevated trains, the metro and buses. All but the metro run over the main roads.
  * The numbers come from docs/crime-or-die/research/22 and 23, the rules from map.md section 7.
  */
-import { type Drive, drivable } from "./bends";
+import { type Drive, drivable, tooTight } from "./bends";
 import type { Point } from "./extras";
 import { cityRadiusAt, type Plan } from "./islands";
 import { Kerbs } from "./kerbs";
@@ -81,6 +81,8 @@ const BENDS: Record<Exclude<System, "metro">, Drive> = {
   express: { spare: 1, least: 14, most: 34 },
   bus: { spare: 1, least: 8, most: 11 },
 };
+/** No rails go round a corner tighter than this. A bit more than what a tram and a train can take. */
+const TIGHTEST = { tram: 6.5, express: 11.5 };
 /** How long a stop is, in metres. */
 export const STOP_LONG: Record<System, number> = { tram: 36, express: 84, metro: 110, bus: 14 };
 /**
@@ -444,7 +446,7 @@ class Planner {
       const b = this.end(angle + TAU / 2, reach, ends);
       const via = a >= 0 && b >= 0 ? [a, this.hub, b] : [a >= 0 ? a : b, this.hub];
       if ((via[0] as number) < 0) continue;
-      const path = this.through(system, via);
+      const path = this.smooth(system, via);
       if (path.length < 6) continue;
       ends.push(a, b);
       this.add(
@@ -495,6 +497,54 @@ class Planner {
       } else i++;
     }
     return out;
+  }
+
+  /** A way over the roads as vehicles drive it, with a bend on every corner. */
+  private driven(system: Exclude<System, "metro">, way: number[]): Point[] {
+    const { ways } = this;
+    const half = (a: number | undefined, b: number | undefined) =>
+      a === undefined || b === undefined
+        ? 99
+        : (this.o.widths[ways.road(ways.between(a, b))] as number) / 2;
+    return drivable(
+      way.map((k, i) => ({
+        at: [ways.x(k), ways.y(k)],
+        half: Math.min(half(way[i - 1], k), half(k, way[i + 1])),
+      })),
+      BENDS[system],
+    );
+  }
+
+  /**
+   * The cheapest way that rails can follow. Where a corner is too tight for them, the streets at that
+   * corner cost more, and it looks for another way round.
+   */
+  private smooth(system: "tram" | "express", via: number[]): number[] {
+    const { ways } = this;
+    const dear = new Map<number, number>();
+    let [best, widest]: [number[], number] = [[], -1];
+    for (let tries = 0; tries < 10; tries++) {
+      const way = this.through(system, via, (e) => dear.get(e) ?? 1);
+      const tight = tooTight(this.driven(system, way).flat(), TIGHTEST[system]);
+      if (!tight) return way;
+      if (tight.radius > widest) [best, widest] = [way, tight.radius];
+      // The corner it belongs to, and the streets on both sides of it.
+      const off = (k: number) => {
+        const [dx, dy] = [ways.x(k) - tight.x, ways.y(k) - tight.y];
+        return dx * dx + dy * dy;
+      };
+      let near = 1;
+      for (let i = 1; i + 1 < way.length; i++) {
+        if (off(way[i] as number) < off(way[near] as number)) near = i;
+      }
+      for (const i of [near - 1, near]) {
+        const [a, b] = [way[i], way[i + 1]];
+        if (a === undefined || b === undefined) continue;
+        const e = ways.between(a, b);
+        dear.set(e, (dear.get(e) ?? 1) * 5);
+      }
+    }
+    return best;
   }
 
   /** Turns a way over the roads into a line with stops. */
@@ -746,16 +796,7 @@ class Planner {
     }
 
     // --- The line itself, with a bend on every corner ---
-    const points = drivable(
-      way.map((k, i) => ({
-        at: [ways.x(k), ways.y(k)],
-        half: Math.min(
-          ...[pieces[i - 1], pieces[i]].map((e) => (e === undefined ? 99 : halfOf(e))),
-        ),
-      })),
-      BENDS[system],
-    );
-    const whole = Float32Array.from(points.flat());
+    const whole = Float32Array.from(this.driven(system, way).flat());
     // The rails stop at the buffers of the first and the last stop.
     const buffers = (stop: number | undefined, side: -1 | 1): number | null => {
       if (stop === undefined || !fresh.includes(stop)) return null;

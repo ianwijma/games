@@ -236,7 +236,8 @@ export function choosePlaces(
     for (let n = 0; n < count; n++) {
       const next = best((c) => {
         const near = away(c, STORE, 700);
-        if (near < 160) return Infinity;
+        // A factory stands behind a fence. There is no store in one.
+        if (near < 160 || c.zone === WORKS) return Infinity;
         return (c.main ? 0 : 400) - near + rng.range(0, 260);
       }, own);
       if (next) take("store", next);

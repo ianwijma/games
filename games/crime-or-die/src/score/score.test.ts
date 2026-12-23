@@ -38,7 +38,8 @@ describe("the score of a map", () => {
   });
 
   test("a worse map scores lower, on the rule that it breaks", () => {
-    const good = scoreOf({}).checks;
+    const same = { "downtown-place": "centre" };
+    const good = scoreOf(same).checks;
     const worse: [rule: string, settings: Settings][] = [
       ["Enough jumps", { jumps: 0.5 }],
       ["A corner every few seconds", { "suburbs-block-length": 900, "downtown-block-length": 700 }],
@@ -53,7 +54,7 @@ describe("the score of a map", () => {
       ],
     ];
     for (const [rule, settings] of worse) {
-      const { checks } = scoreOf(settings);
+      const { checks } = scoreOf({ ...same, ...settings });
       expect(find(checks, rule).score, rule).toBeLessThan(find(good, rule).score);
       expect(find(checks, rule).spots.length, rule).toBeGreaterThan(0);
     }

@@ -246,6 +246,31 @@ function zoneSettings(zone: Shared): Setting[] {
       num(g, `${zone}-share`, "Share of the land", at(0), [0, 40], [0, 100], 1, { unit: "%" }),
     );
   }
+  if (zone === "downtown") {
+    out.push(
+      {
+        kind: "choice",
+        group: g,
+        name: "downtown-place",
+        label: "Where it lies",
+        value: "mixed",
+        options: [
+          { value: "mixed", label: "Another place per island" },
+          { value: "centre", label: "In the centre" },
+          { value: "harbour", label: "At the harbour" },
+          { value: "north", label: "At the top" },
+          { value: "east", label: "On the right" },
+          { value: "south", label: "At the bottom" },
+          { value: "west", label: "On the left" },
+        ],
+        hint: "The roads and the other areas grow round it",
+      },
+      num(g, "downtown-away", "How far from the centre", 52, [20, 70], [0, 78], 2, {
+        unit: "%",
+        hint: "Of the way to the coast. Not used when it lies in the centre",
+      }),
+    );
+  }
   const open = zone === "countryside" ? 2 : 1;
   out.push(
     num(g, `${zone}-block-depth`, "Block depth", at(3), [60, 400 * open], [20, 5000], 1, {

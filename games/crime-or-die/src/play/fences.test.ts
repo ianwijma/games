@@ -32,8 +32,11 @@ function setUp(name: Name, off: number, room: number) {
     const [x, y] = [f.x + f.dx * at, f.y + f.dy * at];
     if (!free(f, x, y)) continue;
     const [nx, ny] = [-f.dy, f.dx];
-    // Inside a block on both sides, so no road and no water.
-    const dry = [-room, room].every((d) => flow.finder.blockAt(x + nx * d, y + ny * d));
+    // Inside a block, or with a road on one side. No water, and nothing of a storm drain.
+    const sides = [-room, room].map((d) => [x + nx * d, y + ny * d] as const);
+    const dry =
+      sides.some(([a, b]) => flow.finder.blockAt(a, b)) &&
+      sides.every(([a, b]) => flow.finder.zoneAt(a, b) && !flow.hollows.at(a, b));
     if (!dry) continue;
     const look = { x0: x - 40, y0: y - 30, x1: x + 40, y1: y + 30 };
     flow.advance(100, look);

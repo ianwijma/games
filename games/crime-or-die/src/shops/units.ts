@@ -122,6 +122,8 @@ function findUnits(city: City, house: House): Unit[] {
     if (u) out.push(u);
   };
 
+  // In the middle of a deep block of factories nobody comes by.
+  if (zone === "industry" && !around(city).onStreet(house)) return [];
   // A furniture store sells furniture, and has the whole front for it.
   for (const part of site ? [] : fronts) {
     const [room, depth] = sizeOf(part, house);

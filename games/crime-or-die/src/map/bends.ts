@@ -68,6 +68,34 @@ function merged(way: Corner[]): Corner[] {
   return out;
 }
 
+/**
+ * The tightest bend of a line, measured over 8 metres of it, when that is tighter than `least`. With the
+ * spot where it is.
+ */
+export function tooTight(
+  path: ArrayLike<number>,
+  least: number,
+): { radius: number; x: number; y: number } | null {
+  const spots: Point[] = [];
+  for (let i = 0; i + 3 < path.length; i += 2) {
+    const a: Point = [path[i] as number, path[i + 1] as number];
+    const b: Point = [path[i + 2] as number, path[i + 3] as number];
+    const parts = Math.max(1, Math.ceil(far(a, b)));
+    for (let k = 0; k < parts; k++) {
+      spots.push([a[0] + ((b[0] - a[0]) * k) / parts, a[1] + ((b[1] - a[1]) * k) / parts]);
+    }
+  }
+  let found: { radius: number; x: number; y: number } | null = null;
+  for (let i = 4; i + 4 < spots.length; i++) {
+    const [p, s, q] = [spots[i - 4], spots[i], spots[i + 4]] as [Point, Point, Point];
+    const [ax, ay, bx, by] = [s[0] - p[0], s[1] - p[1], q[0] - s[0], q[1] - s[1]];
+    const turn = Math.abs(atan2(ax * by - ay * bx, ax * bx + ay * by));
+    const radius = (far(p, s) + far(s, q)) / 2 / Math.max(turn, 0.001);
+    if (radius < (found?.radius ?? least)) found = { radius, x: s[0], y: s[1] };
+  }
+  return found;
+}
+
 /** The way with a bend in every corner. */
 export function drivable(way: Corner[], { spare, least, most }: Drive): Point[] {
   const corners = merged(way);

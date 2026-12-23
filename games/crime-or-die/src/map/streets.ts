@@ -88,8 +88,11 @@ function zoneOf(
     const angle = atan2(y - plan.y, x - plan.x);
     const dx = x - plan.x;
     const dy = y - plan.y;
-    return { x, y, angle, far: Math.sqrt(dx * dx + dy * dy) / edge(angle), size: area(p) };
+    const metres = Math.sqrt(dx * dx + dy * dy);
+    // `far` is a part of the way to the coast, `off` counts in sizes of the island.
+    return { x, y, angle, far: metres / edge(angle), off: metres / plan.mean, size: area(p) };
   });
+  const most = info.reduce((far, c) => Math.max(far, c.off), 0) || 1;
   type Info = (typeof info)[number];
   const total = info.reduce((sum, c) => sum + c.size, 0);
   const zones = new Uint8Array(cells.length).fill(plan.theme < 0 ? SUBURBS : plan.theme);
@@ -127,19 +130,20 @@ function zoneOf(
     : near(plan.hills, 0.95);
   const parkAngle = rng.range(0, TAU);
   const parkFar = Math.sqrt(share(0) / 100) + 0.12;
-  give(0, share(0), (c) => c.far);
+  give(0, share(0), (c) => c.off);
   give(1, share(1), old);
   give(5, share(5), port);
   give(6, share(6), (c) => turn(c.angle, plan.leisure) * 0.6 + (1 - c.far) * 1.8);
-  give(7, share(7), hills);
+  // The land begins where the city stops: as far from the centre as can be, and rather in the hills.
+  give(7, share(7), (c) => hills(c) * 0.5 + (1 - c.off / most) * 1.4);
   give(
     PARKS,
     share(PARKS) * 0.5,
     (c) => Math.abs(c.far - parkFar) + turn(c.angle, parkAngle) * 0.3,
   );
   give(PARKS, share(PARKS) * 0.5, () => rng.range(0.1, 1));
-  give(2, share(2), (c) => c.far * 0.7 + turn(c.angle, plan.rich) * 0.45);
-  give(3, share(3), (c) => c.far * 0.7 + turn(c.angle, plan.poor) * 0.45);
+  give(2, share(2), (c) => c.off * 0.7 + turn(c.angle, plan.rich) * 0.45);
+  give(3, share(3), (c) => c.off * 0.7 + turn(c.angle, plan.poor) * 0.45);
   return { zones, info };
 }
 

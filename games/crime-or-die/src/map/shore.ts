@@ -9,7 +9,7 @@ import { clamp, cos, type Rng, sin, TAU } from "./num";
 import { layFunfairPier, layMarina, layPier } from "./piers";
 import { holds } from "./poly";
 import { numberOf, type Settings } from "./settings";
-import { type Land, mouthsTaken, outline, roadsTaken, type Taken } from "./taken";
+import { type Land, outline, riversTaken, roadsTaken, type Taken } from "./taken";
 import {
   type Bridge,
   type Coast,
@@ -169,7 +169,7 @@ export function dressShore(
   for (const run of runsOf(coast, SHORE.rocks)) rocks(run);
   for (const run of runsOf(coast, SHORE.marsh)) marsh(run);
   lighthouse();
-  lampsOnBridges(out, coast, bridges, mouthsTaken(waters), rng);
+  lampsOnBridges(out, coast, bridges, riversTaken(waters), rng);
 
   /** A wall of boulders or old posts, from the dry sand into the sea. */
   function groyne(p: Piece) {

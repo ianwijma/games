@@ -4,7 +4,7 @@ import { Hollows } from "./hollows";
 import { CYCLE, digging, type Machine, Works } from "./works";
 
 vi.setConfig({ testTimeout: 60_000 });
-const city = makeCity(defaults());
+const city = makeCity({ ...defaults(), "downtown-place": "centre" });
 const finder = new Finder(city);
 const make = () => new Works(city, finder, new Hollows(city));
 const works = make();
@@ -101,7 +101,7 @@ describe("the work in the harbour and on building sites", () => {
 
   it("has dumpers that follow the ramps down into the quarry and up again", () => {
     const wheel = works.machines.find((m) => m.what === "bucketwheel") as Machine;
-    const at = [wheel.x - 260, wheel.y - 260, wheel.x + 260, wheel.y + 260] as const;
+    const at = [wheel.x - 420, wheel.y - 420, wheel.x + 420, wheel.y + 420] as const;
     works.near(...at);
     const dumpers = (now: number) =>
       works.haulers(now, ...at).filter((h) => h.id.startsWith("pit:"));

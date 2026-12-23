@@ -113,6 +113,14 @@ class Around {
     return list?.some((s) => holds(s, x, y)) ?? false;
   }
 
+  /** Whether its front looks at a street, not at the back of another lot. */
+  onStreet(h: House): boolean {
+    for (const d of [8, 18, 28, 40, 52]) {
+      if (!this.finder.blockAt(...onHouse(h, 0, -h.depth / 2 - d))) return true;
+    }
+    return false;
+  }
+
   /** Whether a building stands there. */
   built(x: number, y: number): boolean {
     for (const h of this.finder.housesIn(x, y, x, y)) {

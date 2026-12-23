@@ -34,7 +34,8 @@ const FOOD = 24;
 export const COUNTER = 5.5;
 
 export function shapeOf(wide: number, deep: number, seed: number): MallShape {
-  if (deep >= 62 && wide >= 84) return "loop";
+  // Less deep, and the food court behind the loop has no room for one row of tables.
+  if (deep >= 66 && wide >= 84) return "loop";
   return deep >= 46 && wide >= 74 && seed % 3 !== 0 ? "square" : "straight";
 }
 

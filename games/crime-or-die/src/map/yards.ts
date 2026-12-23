@@ -44,6 +44,15 @@ export class Yard {
     return lot.tag.some((tag, i) => tag === ROAD.highway && (v(i) + v((i + 1) % n)) / 2 < near);
   }
 
+  /** There is a street along the front. In the middle of a deep block there is none anywhere. */
+  get reached(): boolean {
+    const { lot, ux, uy, e } = this;
+    const n = lot.x.length;
+    const v = (i: number) => (lot.y[i] as number) * ux - (lot.x[i] as number) * uy;
+    const near = e.v0 + (e.v1 - e.v0) * 0.2;
+    return lot.tag.some((tag, i) => tag !== ROAD.none && (v(i) + v((i + 1) % n)) / 2 < near);
+  }
+
   at(u: number, v: number): Point {
     return [u * this.ux - v * this.uy, u * this.uy + v * this.ux];
   }
@@ -415,7 +424,20 @@ function tradePark(y: Yard) {
   for (let i = rng.int(4); i > 0; i--) y.drop("pallet", 1.3, y.back);
 }
 
+/** No street comes here, so nothing is parked: what the works next door have no room for. */
+function storage(y: Yard) {
+  const { rng, e } = y;
+  const w = y.walls as Walls;
+  y.ground([e.u0 + 0.6, e.u1 - 0.6, e.v0 + 0.6, e.v1 - 0.6], PATH.lot);
+  containers(y, [e.u0 + 2, e.u1 - 2, w.v + w.depth / 2 + 3, e.v1 - 2]);
+  containers(y, [e.u0 + 2, e.u1 - 2, e.v0 + 2, w.v - w.depth / 2 - 3]);
+  for (let i = rng.int(3); i > 0; i--) y.drop("silo", 4, y.whole, 0);
+  for (let i = 3 + rng.int(5); i > 0; i--) y.drop("pallet", 1.3, y.whole);
+  for (let i = 2 + rng.int(4); i > 0; i--) y.drop("spool", 1.4, y.whole);
+}
+
 function works(y: Yard, design: Design) {
+  if (!y.reached) return storage(y);
   if (design.parts.some((p) => p.shop)) return tradePark(y);
   const { rng, e } = y;
   const w = y.walls as Walls;
