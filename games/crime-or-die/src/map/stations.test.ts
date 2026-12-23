@@ -230,7 +230,10 @@ describe("stations", () => {
             const seen = new Set<number>();
             for (let d = -reach; d <= reach; d += reach / 8) {
               const off = side * (stop.half + 2.4);
-              const [x, y] = [stop.x + stop.dx * d - stop.dy * off, stop.y + stop.dy * d + stop.dx * off];
+              const [x, y] = [
+                stop.x + stop.dx * d - stop.dy * off,
+                stop.y + stop.dy * d + stop.dx * off,
+              ];
               seen.add(shapes.findIndex((p) => holds(p, x, y)));
             }
             expect(seen.size, `${stop.system} ${stop.name} at ${stop.x}, ${stop.y}`).toBe(1);

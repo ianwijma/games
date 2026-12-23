@@ -595,19 +595,10 @@ export const MAP_SETTINGS: Setting[] = [
         unit: "m",
       },
     ),
-    num(
-      "Transit",
-      `${name}-every`,
-      `${label}: one every`,
-      every,
-      [1, 15],
-      [0.25, 240],
-      0.5,
-      {
-        unit: "min",
-        hint: "In each direction of a line. The trip planner counts on it too",
-      },
-    ),
+    num("Transit", `${name}-every`, `${label}: one every`, every, [1, 15], [0.25, 240], 0.5, {
+      unit: "min",
+      hint: "In each direction of a line. The trip planner counts on it too",
+    }),
   ]),
 
   num("Streets", "street-width", "Street width", 11, [5, 30], [2, 200], 1, { unit: "m" }),

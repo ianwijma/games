@@ -46,8 +46,10 @@ export const STOP_LONG: Record<System, number> = { tram: 36, express: 84, metro:
  * Metres of straight road between the end of a stop and any crossing, small streets too: what it should
  * be, and the least. A tram also has a ramp and a zebra there.
  */
-export const OFF_CROSSING: Record<Exclude<System, "metro">, readonly [far: number, close: number]> =
-  { tram: [24, 15], express: [12, 5], bus: [18, 10] };
+export const OFF_CROSSING: Record<
+  Exclude<System, "metro">,
+  readonly [far: number, close: number]
+> = { tram: [24, 15], express: [12, 5], bus: [18, 10] };
 /** A kerb that moves less than this many metres to the side is straight enough for a stop. */
 const SWAY = 2;
 /** How far a metro tunnel runs on past the middle of the last station. */
