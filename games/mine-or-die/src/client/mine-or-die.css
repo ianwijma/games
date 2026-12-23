@@ -1224,6 +1224,13 @@ body:has(.mod) {
   --join-banner-top-landscape: 74px;
 }
 
+/* A phone upright: the banner spans the width, so it goes under the minimap (78 px + 100 px + air). */
+@media (orientation: portrait) and (max-width: 560px) {
+  body:has(.mod) {
+    --join-banner-top: 190px;
+  }
+}
+
 body:has(.mod) .join-banner {
   max-height: min(
     40vh,
