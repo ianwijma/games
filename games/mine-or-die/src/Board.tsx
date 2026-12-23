@@ -70,6 +70,7 @@ import {
   stepArmClock,
 } from "./client/clock";
 import { DayEnd, DayEndMemory } from "./client/dayend";
+import { useDesk } from "./client/desk";
 import { formatMoney, groupDigits } from "./client/format";
 import { GoOnSlip } from "./client/GoOn";
 import {
@@ -133,6 +134,7 @@ import {
 import { useSounds } from "./client/sound/useSounds";
 import { tagLifts } from "./client/tags";
 import {
+  CraftView,
   Hotbar,
   InventoryButton,
   Note,
@@ -1009,7 +1011,9 @@ export function Board(props: BoardProps) {
   // Only while the sheet really renders (it needs your inventory). The menu hides it the same way.
   const sheetShown = ui.open && mine !== null;
   // The bag's slots are on screen: the sheet's Items tab, or the machine panel (whatever tab was last).
-  const bagShown = sheetShown && (machineSel !== null || ui.tab === "items");
+  // The desktop panel always shows the items.
+  const desk = useDesk();
+  const bagShown = sheetShown && (desk || machineSel !== null || ui.tab === "items");
   overlayRef.current = menuOpen || worldOpen || playersOpen || overviewOpen || options !== null;
   // What is open, for the sound of opening and closing: the sheet or a machine's panel or another's
   // items (one place on the screen), the menu, the overview, an options menu. None between days.
@@ -1212,7 +1216,7 @@ export function Board(props: BoardProps) {
       }
       const bs = buildRef.current;
       // A machine, chest or mine in reach opens its panel. With a building in hand a tap on its own
-      // tile does, and one on its picture where the ghost could not go anyway (d329); anywhere else
+      // tile does, and one on its picture where the ghost could not go anyway (d327); anywhere else
       // the ghost is placed as before.
       const tapped = bs.kind ? tileUnder(cx, cy) : null;
       let machine = tapped ? buildingAt(world, tapped.x, tapped.y) : buildingUnder(cx, cy);
@@ -1783,7 +1787,7 @@ export function Board(props: BoardProps) {
       {dayOn && hud && <Hud hud={hud} menuOpen={menuOpen} onMenu={toggleMenu} />}
       {/* Top right, under the HUD row (d124); a tap opens the whole-map overview. A machine panel
           is wider than the room left of it on a short phone (667 px): the map steps aside. */}
-      {dayOn && hud && !menuOpen && !machineSel && (
+      {dayOn && hud && !menuOpen && (desk || !machineSel) && (
         <Minimap cache={cache} live={liveRef} onOpen={openOverview} />
       )}
       {dayOn && overviewOpen && <Overview cache={cache} live={liveRef} onClose={closeOverview} />}
@@ -1905,6 +1909,17 @@ export function Board(props: BoardProps) {
             onList={showRecipes}
             onPick={pickRecipe}
             onClose={closePanel}
+            craft={
+              desk ? (
+                <CraftView
+                  mine={mine}
+                  prices={state?.prices ?? NO_PRICES}
+                  onCraft={onCraft}
+                  onCancelGroup={onCancelGroup}
+                  onCancelAll={onCancelAll}
+                />
+              ) : undefined
+            }
           />
         )}
         {sheetShown && mine && !machineSel && !(dayOn && others) && (
@@ -1918,6 +1933,7 @@ export function Board(props: BoardProps) {
             onCraft={onCraft}
             onCancelGroup={onCancelGroup}
             onCancelAll={onCancelAll}
+            desk={desk}
           />
         )}
       </div>

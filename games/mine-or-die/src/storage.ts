@@ -1,6 +1,6 @@
 /**
  * Which buildings open a panel, and moving items by hand in and out of the ones that only store them
- * (d324 to d330): a chest's stacks both ways, the ore a mine holds out. Smelters and crafters have
+ * (d324 to d327): a chest's stacks both ways, the ore a mine holds out. Smelters and crafters have
  * their own slot rules (`machine.ts`); the actions are the same ones. Pure and deterministic.
  */
 import { GameError } from "@games/game";

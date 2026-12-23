@@ -29,7 +29,7 @@ import {
 } from "./machineview";
 import type { Mine } from "./model";
 import { ITEM_NAMES, isMuted, machinePlace, recipeName, secondsText, type UiState } from "./slots";
-import { BagGrid, type DragStart, ItemIcon, SlotButton, type SlotLook } from "./Ui";
+import { type DragStart, ItemIcon, SlotButton, type SlotLook, Yours } from "./Ui";
 
 /** What the panel shows: where the machine stands, what it is, and its slots (null: not arrived yet). */
 export interface PanelMachine {
@@ -291,6 +291,10 @@ function RecipeRows({
 /**
  * The panel. `listing` shows the recipe list in place of the machine row; `onList` flips it, `onPick`
  * chooses a recipe (the board sends it and goes back), `onClose` closes the whole panel.
+ *
+ * The building's part and the player's items are two parts with a line between them (owner). With
+ * `craft` it is the desktop panel: the crafting view stays on top, the building is a strip above the
+ * items, and the recipe list takes the place of both.
  */
 export function MachinePanel({
   machine,
@@ -302,6 +306,7 @@ export function MachinePanel({
   onList,
   onPick,
   onClose,
+  craft,
 }: {
   machine: PanelMachine;
   mine: Mine;
@@ -312,6 +317,7 @@ export function MachinePanel({
   onList(on: boolean): void;
   onPick(id: RecipeId): void;
   onClose(): void;
+  craft?: ReactNode;
 }) {
   const ref = useRef<HTMLElement>(null);
   useSheetGuard(ref);
@@ -332,15 +338,19 @@ export function MachinePanel({
       {CLOSE_ICON}
     </button>
   );
+  const desk = craft !== undefined;
+  const yours = <Yours inv={mine.inv} ui={ui} onSlot={onSlot} onDrag={onDrag} />;
   return (
     <section
       ref={ref}
-      className="mod-machine"
+      className={desk ? "mod-desk mod-machine" : "mod-machine"}
       data-control
       data-view={listing ? "recipes" : "machine"}
+      data-store={works ? undefined : ""}
       aria-label={`${name} panel`}
       onContextMenu={(e) => e.preventDefault()}
     >
+      {!listing && craft}
       {listing ? (
         <>
           <header className="mod-mhead">
@@ -356,60 +366,66 @@ export function MachinePanel({
             {close}
           </header>
           <RecipeRows kind={kind} current={slots?.r ?? null} onPick={onPick} />
+          {desk && yours}
         </>
       ) : (
         <>
-          <header className="mod-mhead">
-            <span className="mod-micon">
-              <ItemIcon item={kind as ItemId} />
-            </span>
-            <h2 className="mod-mtitle">{name}</h2>
-            {slots && (
-              <span className="mod-status" data-st={slots.st} role="status">
-                <span aria-hidden="true">{statusMark(slots)}</span> {statusWords(slots)}
+          <div className="mod-mbuilding">
+            <header className="mod-mhead">
+              <span className="mod-micon">
+                <ItemIcon item={kind as ItemId} />
               </span>
-            )}
-            <span className="mod-mspace" />
-            {works && (
-              <button type="button" className="mod-mbtn" data-control onClick={() => onList(true)}>
-                Pick recipe
-              </button>
-            )}
-            {close}
-          </header>
-          <div className="mod-mbody" data-scroll="y">
-            {s ? (
-              <>
-                {isStore(s) ? (
-                  <StoreRow
-                    machine={machine}
-                    s={s}
-                    mine={mine}
-                    ui={ui}
-                    onSlot={onSlot}
-                    onDrag={onDrag}
-                  />
-                ) : (
-                  <MachineRow
-                    machine={machine}
-                    s={s}
-                    mine={mine}
-                    ui={ui}
-                    onSlot={onSlot}
-                    onDrag={onDrag}
-                  />
-                )}
-                <p className="mod-mhint">
-                  {kind === "mine"
-                    ? "Tap the ore to take it. Your items:"
-                    : "Your items: tap an item, then a slot"}
-                </p>
-                <BagGrid inv={mine.inv} ui={ui} onSlot={onSlot} onDrag={onDrag} />
-              </>
-            ) : (
-              <p className="mod-mhint">Opening…</p>
-            )}
+              <h2 className="mod-mtitle">{name}</h2>
+              {slots && (
+                <span className="mod-status" data-st={slots.st} role="status">
+                  <span aria-hidden="true">{statusMark(slots)}</span> {statusWords(slots)}
+                </span>
+              )}
+              <span className="mod-mspace" />
+              {works && (
+                <button
+                  type="button"
+                  className="mod-mbtn"
+                  data-control
+                  onClick={() => onList(true)}
+                >
+                  Pick recipe
+                </button>
+              )}
+              {close}
+            </header>
+            <div className="mod-mbody" data-scroll="y">
+              {s ? (
+                <>
+                  {isStore(s) ? (
+                    <StoreRow
+                      machine={machine}
+                      s={s}
+                      mine={mine}
+                      ui={ui}
+                      onSlot={onSlot}
+                      onDrag={onDrag}
+                    />
+                  ) : (
+                    <MachineRow
+                      machine={machine}
+                      s={s}
+                      mine={mine}
+                      ui={ui}
+                      onSlot={onSlot}
+                      onDrag={onDrag}
+                    />
+                  )}
+                  <p className="mod-mhint">
+                    {kind === "mine" ? "Tap the ore to take it" : "Tap an item, then a slot"}
+                  </p>
+                </>
+              ) : (
+                <p className="mod-mhint">Opening…</p>
+              )}
+            </div>
           </div>
+          {yours}
         </>
       )}
     </section>

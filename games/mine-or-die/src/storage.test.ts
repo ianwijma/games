@@ -1,6 +1,6 @@
 /// <reference types="node" />
 /**
- * Chests and mines by hand (d324 to d330): the same `machinePut` and `machineTake` as a machine's
+ * Chests and mines by hand (d324 to d327): the same `machinePut` and `machineTake` as a machine's
  * slots, with their refusals, reach, two players at once, nothing lost or made, and saves of every
  * version that has one.
  */

@@ -267,6 +267,37 @@ export function BagGrid({
   );
 }
 
+/**
+ * The player's own ten slots, always 2 rows of 5 (owner), under their label. The inventory sheet, the
+ * building panel and the desktop panel all show them this way, in the same place.
+ */
+export function Yours({
+  inv,
+  ui,
+  onSlot,
+  onDrag,
+  side,
+}: {
+  inv: readonly Slot[];
+  ui: UiState;
+  onSlot(i: number): void;
+  onDrag?: DragStart;
+  /** What stands to the right of the slots. */
+  side?: ReactNode;
+}) {
+  return (
+    <section className="mod-yours" aria-label="Your items">
+      <div className="mod-bag">
+        <p className="mod-label" aria-hidden="true">
+          Your items
+        </p>
+        <BagGrid inv={inv} ui={ui} onSlot={onSlot} onDrag={onDrag} />
+      </div>
+      {side}
+    </section>
+  );
+}
+
 /** The five hotbar slots, at the very bottom (d134). */
 export function Hotbar({
   inv,
@@ -604,19 +635,17 @@ function RecipeRow({
   );
 }
 
-function CraftView({
-  mine,
-  prices,
-  onCraft,
-  onCancelGroup,
-  onCancelAll,
-}: {
+/** What the crafting view needs, in the sheet and in the desktop panel. */
+export interface CraftProps {
   mine: Mine;
+  /** Today's pit prices, for the crafting list. */
   prices: State["prices"];
   onCraft(id: string, n: number): void;
   onCancelGroup(group: number, recipe: string, all: boolean): void;
   onCancelAll(): void;
-}) {
+}
+
+export function CraftView({ mine, prices, onCraft, onCancelGroup, onCancelAll }: CraftProps) {
   const p = { inv: mine.inv, craft: mine.craftRef };
   const listRef = useRef<HTMLUListElement>(null);
   const press = useRef<{ row: Element; top: number; at: number } | null>(null);
@@ -681,20 +710,41 @@ export function Sheet({
   onCraft,
   onCancelGroup,
   onCancelAll,
-}: {
-  mine: Mine;
-  /** Today's pit prices, for the crafting list. */
-  prices: State["prices"];
+  desk,
+}: CraftProps & {
   ui: UiState;
   onSlot(i: number): void;
   onDrag?: DragStart;
   onTab(t: SheetTab): void;
-  onCraft(id: string, n: number): void;
-  onCancelGroup(group: number, recipe: string, all: boolean): void;
-  onCancelAll(): void;
+  /** The desktop panel: the crafting view over the items, no tabs. */
+  desk?: boolean;
 }) {
   const rootRef = useRef<HTMLElement>(null);
   useSheetGuard(rootRef);
+  const craft = (
+    <CraftView
+      mine={mine}
+      prices={prices}
+      onCraft={onCraft}
+      onCancelGroup={onCancelGroup}
+      onCancelAll={onCancelAll}
+    />
+  );
+  const yours = <Yours inv={mine.inv} ui={ui} onSlot={onSlot} onDrag={onDrag} />;
+  if (desk) {
+    return (
+      <section
+        ref={rootRef}
+        className="mod-desk"
+        data-control
+        aria-label="Inventory sheet"
+        onContextMenu={(e) => e.preventDefault()}
+      >
+        {craft}
+        {yours}
+      </section>
+    );
+  }
 
   const tab = (t: SheetTab, label: string): ReactNode => (
     <button
@@ -715,19 +765,7 @@ export function Sheet({
       aria-label="Inventory sheet"
       onContextMenu={(e) => e.preventDefault()}
     >
-      <div className="mod-sheet-main">
-        {ui.tab === "items" ? (
-          <BagGrid inv={mine.inv} ui={ui} onSlot={onSlot} onDrag={onDrag} />
-        ) : (
-          <CraftView
-            mine={mine}
-            prices={prices}
-            onCraft={onCraft}
-            onCancelGroup={onCancelGroup}
-            onCancelAll={onCancelAll}
-          />
-        )}
-      </div>
+      <div className="mod-sheet-main">{ui.tab === "items" ? yours : craft}</div>
       <fieldset className="mod-tabs" aria-label="View">
         {tab("items", "Items")}
         {tab("craft", "Craft")}

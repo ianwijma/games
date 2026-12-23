@@ -496,9 +496,62 @@ html.mod-noscroll body {
   }
 }
 
+/* The bag stands at the bottom of the sheet, right above the hotbar, as under a building. */
 .mod-sheet-main {
   min-height: 0;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+
+.mod-sheet-main > .mod-craft {
+  flex: 1 1 auto;
+}
+
+/*
+ * The player's own ten slots: always 2 rows of 5 (owner), one size everywhere, under a small label.
+ * The slot's size follows the screen's width, so five fit beside the sheet's tabs.
+ */
+.mod {
+  --mod-bag-slot: clamp(44px, calc((min(100vw, 480px) - 100px) / 5), 64px);
+}
+
+@media (min-width: 560px) and (min-height: 501px) {
+  .mod {
+    --mod-bag-slot: 60px;
+  }
+}
+
+.mod-yours {
+  flex: none;
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+}
+
+.mod-label {
+  margin: 0 0 2px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 16px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  opacity: 0.72;
+}
+
+.mod-yours .mod-grid {
+  grid-template-columns: repeat(5, var(--mod-bag-slot));
+  grid-auto-rows: var(--mod-bag-slot);
+}
+
+.mod-yours .mod-grid .mod-slot {
+  width: var(--mod-bag-slot);
+  height: var(--mod-bag-slot);
+  min-width: 0;
+  min-height: 0;
+  aspect-ratio: auto;
 }
 
 .mod-grid {
@@ -2248,7 +2301,8 @@ body:has(.mod-joinbar) .join-banner:not(.mod-joinbar) {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  padding: 6px max(8px, env(safe-area-inset-right)) 6px max(8px, env(safe-area-inset-left));
+  /* The bottom is the sheet's 8 px, so the items stand in the same place in both. */
+  padding: 6px max(8px, env(safe-area-inset-right)) 8px max(8px, env(safe-area-inset-left));
   background: var(--mod-panel);
   border: 2px solid var(--mod-panel-edge);
   border-bottom: 0;
@@ -2370,6 +2424,26 @@ body:has(.mod-joinbar) .join-banner:not(.mod-joinbar) {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* The building: its head stays, the part under it scrolls. */
+.mod-mbuilding {
+  flex: 0 1 auto;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/*
+ * The player's items under a building: a clear line between the two (owner), with room around it. On
+ * a phone upright they stand where the sheet has them, left of the middle by half its tabs' column.
+ */
+.mod-machine .mod-yours {
+  margin-top: 4px;
+  padding: 8px 64px 0 0;
+  border-top: 2px solid rgb(242 239 230 / 0.55);
 }
 
 .mod-mbody {
@@ -2564,17 +2638,7 @@ body:has(.mod-joinbar) .join-banner:not(.mod-joinbar) {
   opacity: 0.35;
 }
 
-/* The bag under the machine: ten slots in a row where they fit, else two rows of five. */
-.mod-machine .mod-grid {
-  grid-template-columns: repeat(10, minmax(0, 60px));
-  justify-content: start;
-}
-
 @media (max-width: 560px) {
-  .mod-machine .mod-grid {
-    grid-template-columns: repeat(5, minmax(0, 64px));
-  }
-
   .mod-mcell {
     width: 62px;
   }
@@ -2681,6 +2745,321 @@ body:has(.mod-joinbar) .join-banner:not(.mod-joinbar) {
   width: 24px;
   height: 24px;
   font-size: 12px;
+}
+
+/*
+ * A low phone on its side (667 x 320, 844 x 390): the building stands beside the player's items with
+ * a vertical line between them, so the items stay 2 rows of 5 and in the sheet's place, at its left.
+ */
+@media (orientation: landscape) and (max-height: 500px) {
+  .mod {
+    --mod-bag-slot: 52px;
+  }
+
+  .mod-yours {
+    justify-content: flex-start;
+  }
+
+  .mod-machine[data-view="machine"] {
+    --mod-left: max(0px, calc((100% - 480px) / 2));
+    flex-direction: row;
+    align-items: stretch;
+    align-self: flex-start;
+    gap: 8px;
+    margin-left: var(--mod-left);
+    width: min(640px, calc(100% - var(--mod-left)));
+  }
+
+  .mod-machine[data-view="machine"] .mod-yours {
+    order: -1;
+    margin: 0;
+    padding: 0 8px 0 0;
+    border-top: 0;
+    border-right: 2px solid rgb(242 239 230 / 0.55);
+  }
+
+  .mod-machine[data-view="machine"] .mod-mbuilding {
+    flex: 1 1 0;
+  }
+
+  .mod-machine[data-view="machine"] .mod-mhead {
+    display: grid;
+    grid-template-columns: 36px minmax(0, 1fr) auto;
+  }
+
+  .mod-machine[data-view="machine"] .mod-micon {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .mod-machine[data-view="machine"] .mod-mtitle {
+    grid-column: 2;
+    grid-row: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .mod-machine[data-view="machine"] .mod-mclose {
+    grid-column: 3;
+    grid-row: 1;
+    justify-self: end;
+  }
+
+  .mod-machine[data-view="machine"] .mod-status {
+    grid-column: 1 / 3;
+    grid-row: 2;
+    justify-self: start;
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+  }
+
+  .mod-machine[data-view="machine"] .mod-mspace {
+    display: none;
+  }
+
+  .mod-machine[data-view="machine"] .mod-mbtn {
+    grid-column: 3;
+    grid-row: 2;
+    justify-self: end;
+  }
+
+  .mod-machine .mod-mrow {
+    gap: 6px;
+  }
+
+  .mod-machine .mod-marrow {
+    width: 56px;
+  }
+}
+
+/* The sheet keeps clear of the minimap there, so the building's panel starts where it does. */
+@media (orientation: landscape) and (max-width: 711px) and (max-height: 500px) {
+  .mod-machine[data-view="machine"] {
+    --mod-left: max(0px, calc((100% - 596px) / 2));
+  }
+}
+
+/*
+ * The desktop panel, option "C: Three columns" (the same query as `DESK_QUERY` in `desk.ts`): one
+ * panel above the hotbar, no tabs. The queue in one line, the recipes in three columns with picture
+ * only ingredients, an opened building in a strip, and the player's items centred at the bottom. It
+ * leaves 116 px each side, so the minimap stays free.
+ */
+@media (min-width: 1100px) and (min-height: 640px) {
+  .mod {
+    --mod-bag-slot: 60px;
+    --mod-desk-w: 850px;
+  }
+
+  .mod-dock:has(.mod-desk) .mod-btnrow {
+    width: var(--mod-desk-w);
+  }
+
+  .mod-desk,
+  .mod-desk.mod-machine {
+    pointer-events: auto;
+    align-self: center;
+    width: var(--mod-desk-w);
+    max-height: calc(
+      100dvh -
+      var(--mod-hotbar) -
+      var(--mod-btn-h) -
+      env(safe-area-inset-bottom, 0px) -
+      var(--mod-kb, 0px) -
+      78px
+    );
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 8px;
+    background: var(--mod-panel);
+    border: 2px solid var(--mod-panel-edge);
+    border-bottom: 0;
+    border-radius: 12px 12px 0 0;
+    touch-action: none;
+  }
+
+  .mod-desk .mod-craft {
+    flex: 0 1 auto;
+    height: auto;
+    min-height: 0;
+  }
+
+  .mod-desk .mod-queue {
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .mod-desk .mod-qrow {
+    display: contents;
+  }
+
+  .mod-desk .mod-chips {
+    flex: 0 1 auto;
+    height: 56px;
+  }
+
+  .mod-desk .mod-caption {
+    flex: 1 1 auto;
+    order: 0;
+  }
+
+  .mod-desk .mod-cancel {
+    order: 1;
+    height: 40px;
+  }
+
+  .mod-desk .mod-queue[data-empty] .mod-cancel {
+    height: 32px;
+  }
+
+  .mod-desk .mod-recipes {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-auto-rows: max-content;
+    align-content: start;
+    gap: 3px 6px;
+  }
+
+  .mod-desk .mod-recipes li {
+    display: flex;
+  }
+
+  .mod-desk .mod-recipe {
+    min-height: 50px;
+    gap: 6px;
+    padding: 1px 6px;
+  }
+
+  .mod-desk .mod-recipe > .mod-icon {
+    width: 34px;
+    height: 34px;
+  }
+
+  .mod-desk .mod-recipe-name {
+    gap: 6px;
+    line-height: 20px;
+  }
+
+  .mod-desk .mod-time {
+    display: none;
+  }
+
+  .mod-desk .mod-recipe-in {
+    margin-top: 0;
+  }
+
+  .mod-desk .mod-need {
+    position: relative;
+    padding-block: 0;
+  }
+
+  /* An ingredient is its picture and have/need; its name shows on hover, above it. */
+  .mod-desk .mod-need-name {
+    position: absolute;
+    left: 50%;
+    bottom: calc(100% + 3px);
+    translate: -50% 0;
+    z-index: 2;
+    padding: 0 8px;
+    border: 1px solid var(--mod-plate-edge);
+    border-radius: 6px;
+    background: rgb(12 11 10 / 0.95);
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .mod-desk .mod-need:hover .mod-need-name {
+    opacity: 1;
+  }
+
+  /* With the keyboard on a recipe, every ingredient of it is named in place. */
+  .mod-desk .mod-recipe:focus-visible .mod-need-name {
+    position: static;
+    translate: none;
+    padding: 0;
+    border: 0;
+    background: none;
+    opacity: 1;
+  }
+
+  /* The player's items: centred, what stands beside them on the right. */
+  .mod-desk .mod-yours,
+  .mod-desk.mod-machine .mod-yours {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .mod-desk .mod-bag {
+    grid-column: 2;
+  }
+
+  /* An opened building: the line above it, and the clear line between it and the player's items. */
+  .mod-desk.mod-machine .mod-yours {
+    padding-top: 10px;
+    border-top: 2px solid rgb(242 239 230 / 0.55);
+  }
+
+  .mod-desk .mod-mbuilding {
+    flex: none;
+    padding-top: 8px;
+    border-top: 2px solid var(--mod-panel-edge);
+  }
+
+  .mod-desk .mod-mbody {
+    background: none;
+    overflow: visible;
+  }
+
+  .mod-desk .mod-mrow {
+    justify-content: center;
+  }
+
+  .mod-desk .mod-msum {
+    margin-left: 0;
+  }
+
+  .mod-desk .mod-mhint {
+    text-align: center;
+  }
+
+  /* A chest or a mine is one line: its name, its slots, what to do, and Close. */
+  .mod-desk[data-store] .mod-mbuilding {
+    position: relative;
+    flex-direction: row;
+    justify-content: center;
+    align-items: center;
+    gap: 16px;
+    padding-inline: 52px;
+  }
+
+  .mod-desk[data-store] .mod-mspace {
+    display: none;
+  }
+
+  .mod-desk[data-store] .mod-mbody {
+    flex: none;
+    flex-direction: row;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .mod-desk[data-store] .mod-mclose {
+    position: absolute;
+    right: 0;
+    top: calc(50% - 18px);
+  }
+
+  .mod-desk .mod-mlist {
+    flex: 0 1 auto;
+  }
 }
 
 /* chat peek */
